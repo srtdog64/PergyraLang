@@ -165,6 +165,7 @@ if [[ "$PGY_CI_PUSH_LINUX_RUN_SELF_HOST_GATES" == "1" ]]; then
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_option_coalesce_owner.sh'
     run 'bash tests/self_hosted/parity/mir/mir_loop_flow_carriage_owner.sh'
     run 'bash tests/self_hosted/parity/semantic/slot_release_flow_owner.sh'
+    run 'bash tests/self_hosted/parity/mir/default_c_parameter_foreach_owner.sh'
     run 'bash tests/self_hosted/parity/domain/role_override_mir_replacement.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_scalar_safe_literal_divisor_owner.sh'
     run 'bash tests/backend/c_array_literal_element_store_smoke.sh'

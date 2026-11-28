@@ -1,0 +1,43 @@
+// for-each over an Array parameter in each passing mode, beside a local walk.
+func SumOwned(own values: Array<Int>) -> Int {
+    var total: Int = 0;
+    for v in values {
+        total = total + v;
+    }
+    return total;
+}
+
+func SumRead(values: Array<Int>) -> Int {
+    var total: Int = 0;
+    for v in values {
+        total = total + v * 2;
+    }
+    return total;
+}
+
+func SumRef(ref values: Array<Int>) -> Int {
+    var total: Int = 0;
+    for v in values {
+        if v > 1 {
+            total = total + v;
+        }
+    }
+    return total;
+}
+
+func CountLocal() -> Int {
+    let walked: Array<Int> = [4, 5];
+    var count: Int = 0;
+    for v in walked {
+        count = count + v;
+    }
+    return count;
+}
+
+func Main() -> Void {
+    let values: Array<Int> = [1, 2, 3];
+    Log(SumRead(values));
+    Log(SumRef(values));
+    Log(CountLocal());
+    Log(SumOwned(values));
+}

@@ -7,6 +7,7 @@ import "error_owner.pgy";
 import "../semantic/callable_receiver_carriage_policy_owner.pgy";
 import "routine_inventory_owner.pgy";
 import "routine_fact_index_owner.pgy";
+import "iteration_iterable_type_owner.pgy";
 import "routine_cfg_projection_owner.pgy";
 import "routine_instruction_view_owner.pgy";
 import "routine_instruction_use_fact_owner.pgy";
@@ -217,8 +218,8 @@ func LoopFlowSummaryProjectionReady(ref index: MirRoutineFactIndex,
                     scalar.expr1 == "" { return false; }
                 is_for = true;
                 if scalar.expr0 == scalar.expr1 {
-                    let iterable_type: String = MirRoutineFactIndexSourceLocalType(
-                        index, scalar.expr0);
+                    let iterable_type: String = MirIterationIterableSourceType(
+                        index, routines, routine_row, branch_global_row, scalar.expr0);
                     if MirIterationTypeIsSupportedCollection(iterable_type) {
                         let binding_type: String = MirRoutineFactIndexSourceLocalType(index, scalar.arg0);
                         if !MirIterationTypeFactsAdmitForEach(index.iteration_type_facts, binding_type, iterable_type) { return false; }

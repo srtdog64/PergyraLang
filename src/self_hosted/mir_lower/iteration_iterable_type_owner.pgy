@@ -1,0 +1,35 @@
+// The source type of a for-each iterable, from the loop instruction's carried
+// facts. A routine local is found among the routine's source locals. A formal
+// parameter is not a source local: its type comes from the routine's `params`
+// row whose source_syntax_id is the binding identity the expr0 graph leaf
+// carries. An unresolved iterable stays "", and the caller refuses it.
+import "collection_ownership_fact_owner.pgy";
+import "routine_fact_index_owner.pgy";
+import "../semantic/ast_expression/ast_expression_identity_fact_owner.pgy";
+
+func MirIterationIterableSourceType(ref index: MirRoutineFactIndex,
+    ref routines: MirProgramRoutineIndex, routine_row: Int, global_row: Int, name: String
+) -> String {
+    let local_type: String = MirRoutineFactIndexSourceLocalType(index, name);
+    if local_type != "" || !MirProgramRoutineIndexRowReady(routines, routine_row) ||
+        global_row < 0 || global_row >= ArrayLength(routines.instruction_starts) {
+        return local_type;
+    }
+    let expression: MirProgramInstructionExpressionFact =
+        MirProgramInstructionExpressionIndexAt(routines.instruction_expressions, global_row);
+    let graph: JsonObjectFactTable = MirProgramInstructionExpressionGraphTable(
+        routines.source_json, routines.source_json_extent, expression, 0);
+    let sequence: MirExpressionGraphSequence =
+        MirExpressionGraphSequenceAppend(MirExpressionGraphSequenceEmpty(), graph);
+    if !sequence.ok || ArrayLength(sequence.roots) != 1 { return ""; }
+    let root: Int = sequence.roots[0];
+    if root < 0 || root >= sequence.ready_node_count ||
+        sequence.arena.topology.node_kinds[root] != AstExpressionNodeLeaf() ||
+        sequence.arena.node_texts[root] != name ||
+        sequence.arena.identities.binding_kinds[root] != SemanticExpressionBindingFormalParameter() {
+        return "";
+    }
+    return MirCollectionOwnershipParameterType(routines.source_json, routines.source_json_extent,
+        routines.starts[routine_row], routines.ends[routine_row],
+        sequence.arena.identities.binding_syntax_ids[root]);
+}

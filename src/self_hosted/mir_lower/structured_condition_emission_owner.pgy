@@ -7,6 +7,7 @@ import "error_owner.pgy";
 import "json_fact_read.pgy";
 import "match_binding_render_owner.pgy";
 import "routine_fact_index_owner.pgy";
+import "iteration_iterable_type_owner.pgy";
 import "structured_expression_emission_order_owner.pgy";
 import "program_enum_variant_index_owner.pgy";
 
@@ -99,7 +100,8 @@ func BlockCondWithExpressionOrder(ref index: MirRoutineFactIndex,
         let start: String = scalar.expr0;
         let stop: String = scalar.expr1;
         if StringLength(binding) > 0 && StringLength(start) > 0 && StringLength(stop) > 0 {
-            let iter_type: String = MirRoutineFactIndexSourceLocalType(index, start);
+            let iter_type: String = MirIterationIterableSourceType(
+                index, routines, routine_row, instruction.global_row, start);
             let binding_type: String =
                 MirRoutineFactIndexSourceLocalType(index, binding);
             let header: String = MirIterationHeaderTextFromFacts(
