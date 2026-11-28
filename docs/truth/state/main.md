@@ -2,11 +2,11 @@
 
 Owner: Claude lane, holding the GPT root lane's work since 2026-11-19
 ([decision](../decisions/2026-11-19_claude_takes_over_gpt_root_lane.md)).
-Checked 2026-11-28.
+Checked 2026-11-29.
 
 | Item | Observed value |
 |---|---|
-| Last fully green published main | `6e10a73cd`: [CI 46127021079](https://github.com/srtdog64/PergyraLang/actions/runs/46127021079), all 34 jobs passed, including bootstrap, installed-driver contracts, formal proofs and the fixed-point join; `8ba5fef25` (docs only) deleted the GPT root lane card |
+| Last fully green published main | `cdcc4dbbb`: [CI 46194786815](https://github.com/srtdog64/PergyraLang/actions/runs/46194786815), all 34 jobs passed, including bootstrap, installed-driver contracts, formal proofs and the fixed-point join |
 | Route deletion on main | `34ae17546` deleted the per-program-shape collection program route and its registry row ([evidence](../evidence/2026-11-19_collection_program_route_deleted.md)); green in [CI 44358794007](https://github.com/srtdog64/PergyraLang/actions/runs/44358794007) at `2c199fb28` |
 | `var` declarations in scalar CFG | `9a5d7362e`: scalar CFG reads them through the binding vocabulary owner ([evidence](../evidence/2026-11-19_scalar_cfg_mutable_declaration.md)); green in [CI 44463438926](https://github.com/srtdog64/PergyraLang/actions/runs/44463438926) |
 | Runtime helpers | `f0d16adaf`: String concat, record push and `Array<Bool>` type declared with the facts that emit them ([evidence](../evidence/2026-11-19_runtime_helper_materialization.md)); green in [CI 44488492111](https://github.com/srtdog64/PergyraLang/actions/runs/44488492111) |
@@ -47,7 +47,8 @@ Checked 2026-11-28.
 | Generated-code cost fixes (CI green) | self-host C and LLVM emit Int `/` and `%` by a safe literal divisor as plain operations, native C stores array literal elements into the pre-sized array, and self-host LLVM regions use the runtime block allocator through a new ABI layout row; DRV-2 is not reached ([evidence](../evidence/2026-11-28_generated_code_cost_fixes.md)) |
 | Self-host cleanup leaks (`189674069`; CI green) | four release causes on C and LLVM: a replaced `Array<String>` call result, a push-built record buffer, a fresh String a `Log` or discarded statement consumes, a by-value Array the callee only reads; LLVM leaking programs 619 -> 398; integrated tip `95c002c21` validated (gen2 == gen3, all lanes' gates, oracle, sweep equal except the five slot refusals) ([evidence](../evidence/2026-11-28_selfhost_cleanup_leaks.md)) |
 | `semantic.loop_flow_summary` and `semantic.resource_flow_universe` CLOSED (`92da9b339`; CI green) | closed by the user's 2026-11-29 scope decision; their four manual identity gates now run in push CI; census `CLOSED=63 BRIDGE=14 ACTIVE=2` ([evidence](../evidence/2026-11-29_flow_state_rows_closed.md)) |
-| `semantic.callable_receiver_carriage` and `air.evidence_graph` CLOSED (CI result goes in [gates](gates.md)) | closed by the user's 2026-11-29 scope decisions; the carriage admission gate uses the shared MIR lowering tool, and it, the role override and AIR binding gates now run in push CI; census `CLOSED=65 BRIDGE=12 ACTIVE=2` ([evidence](../evidence/2026-11-29_receiver_and_air_rows_closed.md)) |
+| `semantic.callable_receiver_carriage` and `air.evidence_graph` CLOSED (`6ec590e20`; CI green) | closed by the user's 2026-11-29 scope decisions; the carriage admission gate uses the shared MIR lowering tool, and it, the role override and AIR binding gates now run in push CI; census `CLOSED=65 BRIDGE=12 ACTIVE=2` ([evidence](../evidence/2026-11-29_receiver_and_air_rows_closed.md)) |
+| Default C parameter for-each, inout field copy, borrowed slot escape (`6d465ba7a` and `cdcc4dbbb` CI green; `5729cb96f`, `8e08acfee`, `996738224`: CI result goes in [gates](gates.md)) | a for-each over an Array parameter types its header on the default C route; an inout field the callee still holds is copied at its exit; the self-host front end refuses a `ref` slot handle passed to an `own` parameter with native's code ([evidence](../evidence/2026-11-29_three_lanes_integrated.md)) |
 | Work tree | `D:\PergyraLang` on `main`; unrelated untracked folder preserved |
 | Linux validation | WSL `Ubuntu-C-WSL` `/root/ts2` builds the candidate; `/root/mg-main` is the GPT lane's copy (base `5b0d354fb` plus a source mirror) |
 | Pre-takeover snapshots | branches `snapshot/all-20261110` (whole tree) and `snapshot/v001-index-20261110` (staged index only) |
