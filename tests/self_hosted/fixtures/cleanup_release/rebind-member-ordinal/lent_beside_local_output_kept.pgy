@@ -1,0 +1,35 @@
+// The callee stores Strings it reads from a ref loan into an inout output
+// that is a local of the caller. The caller keeps the lent record unreleased
+// (no fact says the output holds none of its Strings), and nothing reads or
+// frees them twice.
+struct Carriers {
+    names: Array<String>;
+    count: Int;
+}
+
+struct Index { labels: Array<String>; }
+
+func CarriersFrom(ref index: Index) -> Carriers {
+    var names: Array<String> = [];
+    var i: Int = 0;
+    while i < ArrayLength(index.labels) {
+        ArrayPush(names, index.labels[i]);
+        i = i + 1;
+    }
+    return Carriers(names, i);
+}
+
+func Fill(ref index: Index, inout out: Carriers) -> Void {
+    let carriers: Carriers = CarriersFrom(index);
+    out.names = carriers.names;
+}
+
+func Main() -> Int {
+    let index: Index = Index([Concat("a", "")]);
+    let none: Array<String> = [];
+    var out: Carriers = Carriers(none, 0);
+    Fill(index, out);
+    Log(ArrayLength(out.names));
+    Log(out.names[0]);
+    return 0;
+}

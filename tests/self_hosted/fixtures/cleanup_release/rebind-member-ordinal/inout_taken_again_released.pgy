@@ -1,0 +1,18 @@
+// The callee restores the field it moved out and then takes it again into a
+// local it keeps until it returns. That second extraction is a copy (decision
+// 2026-10-23) the callee releases; the caller's record, no longer blocked by
+// the callee's rebind, releases its own field once.
+struct Pair { value: Array<String>; }
+
+func Count(inout pair: Pair) -> Int {
+    let first: Array<String> = pair.value;
+    pair.value = first;
+    let second: Array<String> = pair.value;
+    return ArrayLength(second);
+}
+
+func Main() -> Void {
+    var pair: Pair = Pair([Concat("bor", "rowed")]);
+    Log(Count(pair));
+    Log(pair.value[0]);
+}

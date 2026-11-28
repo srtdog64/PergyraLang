@@ -114,8 +114,11 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
                     !DirectMirScalarProgramArrayMutationTargetTypeReady(
                         kind, plan.local_types[left])) { blocked[left] = true; }
             }
+            // A member rebind or an identity-cell store keeps a member ordinal
+            // there, not a local row of any routine.
             if right >= 0 && right < ArrayLength(blocked) &&
-                !DirectMirScalarProgramArrayMutationParameterTargetKind(kind) {
+                !DirectMirScalarProgramArrayMutationParameterTargetKind(kind) &&
+                kind != DirectMirScalarCfgOpLogicalRecordMemberRebind() && kind != DirectMirScalarCfgOpIdentityCellStore() {
                 blocked[right] = true;
             }
         }
@@ -416,8 +419,16 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
             preserving) {
         Die("owned local lent to a ref formal is released while the call result that may hold its storage leaves the routine");
     }
-    if DirectMirOwnedLocalLentBesideInout(plan, local_recipes, release) {
+    var withheld: Array<Bool> = [];
+    local_row = 0;
+    while local_row < ArrayLength(modes) { ArrayPush(withheld, false); local_row = local_row + 1; }
+    if DirectMirOwnedLocalLentBesideInout(plan, local_recipes, release, transferred, withheld) {
         Die("owned local lent to a ref formal is released while an inout argument of the same call may hold its Strings");
+    }
+    local_row = 0;
+    while local_row < ArrayLength(modes) {
+        if withheld[local_row] { modes[local_row] = 0; }
+        local_row = local_row + 1;
     }
     var valid: Bool = true;
     routine = 0;

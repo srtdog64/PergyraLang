@@ -1,0 +1,25 @@
+// Member rebinds in another routine name members 0 and 1; they say nothing
+// about this routine's first locals, which are still released.
+struct Pair {
+    left: Int;
+    right: Int;
+}
+
+func Swap(inout p: Pair) -> Void {
+    let t: Int = p.left;
+    p.left = p.right;
+    p.right = t;
+}
+
+func Sum(ref xs: Array<Int>) -> Int {
+    return xs[0] + xs[1];
+}
+
+func Main() -> Int {
+    let xs: Array<Int> = [3, 4];
+    let ys: Array<Int> = [5, 6];
+    var p: Pair = Pair(1, 2);
+    Swap(p);
+    Log(Sum(xs) + Sum(ys) + p.left);
+    return 0;
+}

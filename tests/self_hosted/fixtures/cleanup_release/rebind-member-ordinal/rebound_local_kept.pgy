@@ -1,0 +1,12 @@
+// A record local whose member this routine rebinds keeps its own cleanup
+// rule (the rebind defines it again): nothing frees its storage twice.
+struct Bag { names: Array<String>; }
+
+func Main() -> Void {
+    var bag: Bag = Bag(["a"]);
+    var names: Array<String> = bag.names;
+    ArrayPush(names, "b");
+    bag.names = names;
+    Log(ArrayLength(bag.names));
+    Log(bag.names[1]);
+}
