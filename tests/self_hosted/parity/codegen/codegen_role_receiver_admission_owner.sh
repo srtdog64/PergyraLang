@@ -2,6 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
+source "$ROOT_DIR/tests/self_hosted/parity/emitted_c_runtime_header_owner.sh"
 BUILD_DIR="${PGY_SELFHOST_ROLE_RECEIVER_BUILD_DIR:-$ROOT_DIR/.tmp/self_hosted/codegen-role-receiver}"
 DRIVER="${PGY_SELFHOST_DRIVER_BIN:-$ROOT_DIR/bin/pgy-self-driver.exe}"
 CC_BIN="${PGY_SELFHOST_CC:-gcc}"
@@ -26,9 +27,15 @@ if [[ -z "${PGY_SELFHOST_PREBUILT_CODEGEN:-}" ]]; then
         >"$BUILD_DIR/codegen.emit.out" 2>"$BUILD_DIR/codegen.emit.err" \
         || { cat "$BUILD_DIR/codegen.emit.err" >&2; fail "current codegen C emission failed"; }
     [[ -s "$codegen_c" ]] || fail "current codegen C artifact is empty"
-    "$CC_BIN" -x c -std=c11 -O3 -fwrapv -fno-strict-aliasing \
-        -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" "$codegen_c" \
-        -o "$CODEGEN_BIN" 2>"$BUILD_DIR/codegen.cc.err" \
+    # The emitted-C contract the installer uses: profile flags, and the
+    # runtime headers with -pthread (glibc otherwise hides CLOCK_MONOTONIC
+    # from pgy_runtime_host_clock.h under -std=c11).
+    pgy_selfhost_select_emitted_c_compile_profile >/dev/null ||
+        fail "invalid PGY_SELFHOST_CC_PROFILE"
+    codegen_compile=("$CC_BIN" -x c -std=c11 "${PGY_SELFHOST_EMITTED_C_COMPILE_FLAGS[@]}")
+    pgy_selfhost_emitted_c_uses_runtime_headers "$codegen_c" &&
+        codegen_compile+=("-I$ROOT_DIR/src" "-I$ROOT_DIR/src/runtime" -pthread)
+    "${codegen_compile[@]}" "$codegen_c" -o "$CODEGEN_BIN" 2>"$BUILD_DIR/codegen.cc.err" \
         || { cat "$BUILD_DIR/codegen.cc.err" >&2; fail "current codegen C compile failed"; }
 fi
 [[ -x "$CODEGEN_BIN" ]] || fail "codegen executable is missing: $CODEGEN_BIN"

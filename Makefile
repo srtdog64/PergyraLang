@@ -3543,7 +3543,7 @@ self-host-codegen-parity-test-smoke: $(PGY)
 	PGY_BIN="$(abspath $(PGY))" "$(BASH)" tests/self_hosted/parity/codegen/codegen_parity.sh
 
 self-host-codegen-role-receiver-admission-test-smoke:
-	PGY_SELFHOST_DRIVER_BIN="$(abspath bin/pgy-self-driver.exe)" \
+	PGY_SELFHOST_DRIVER_BIN="$(abspath $(SELF_HOST_DRIVER))" \
 	"$(BASH)" tests/self_hosted/parity/codegen/codegen_role_receiver_admission_owner.sh
 
 self-host-codegen-assignment-projection-parity-test-smoke: $(PGY)
