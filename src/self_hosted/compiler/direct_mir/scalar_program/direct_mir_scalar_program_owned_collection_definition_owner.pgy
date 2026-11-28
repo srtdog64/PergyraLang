@@ -220,7 +220,7 @@ func DirectMirOwnedCollectionMemberDefinitionReady(
     ref signature: DirectMirRoutineSignatureFact,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     root: Int, source_binding_syntax_id: Int, field_syntax_id: Int,
-    local_start: Int, local_end: Int
+    live: Bool, local_start: Int, local_end: Int
 ) -> Bool {
     if root < 0 || root >= ArrayLength(expressions.node_kinds) ||
         root >= ArrayLength(expressions.node_types) ||
@@ -257,6 +257,7 @@ func DirectMirOwnedCollectionMemberDefinitionReady(
         return false;
     }
     var current_type: String = "";
+    var inout_root: Bool = false;
     if expressions.node_kinds[node] ==
             DirectMirScalarProgramExprParameter() {
         let parameter: Int = expressions.node_parameter_ordinals[node];
@@ -267,6 +268,7 @@ func DirectMirOwnedCollectionMemberDefinitionReady(
                 source_binding_syntax_id {
             return false;
         }
+        inout_root = signature.parameters.carriages[parameter] == "value-result";
         current_type = signature.parameters.type_names[parameter];
     } else if expressions.node_kinds[node] ==
             DirectMirScalarProgramExprLocal() {
@@ -284,9 +286,19 @@ func DirectMirOwnedCollectionMemberDefinitionReady(
                 storage, signature, local_row, source_binding_syntax_id,
                 local_start, local_end);
         if declared_local_ready == parameter_local_ready { return false; }
+        inout_root = parameter_local_ready;
         current_type = storage.values.local_types[local_row];
     } else {
         return false;
+    }
+    // A field of an inout formal still in its local at the exits (`live`) is
+    // the caller's storage. The self-host front end copies one the routine
+    // only reads (decision 2026-10-23); one it grows or gives to a record is
+    // stored back by rebuilding the record. A live move rooted at an inout
+    // formal, read directly or through its materialized local, owns nothing
+    // this routine may release.
+    if live && inout_root {
+        Die("direct MIR Array<String> field moved out of an inout formal is still in its local at the exit; the caller's record names that storage");
     }
     if current_type == "" || current_type != expressions.node_types[node] {
         return false;

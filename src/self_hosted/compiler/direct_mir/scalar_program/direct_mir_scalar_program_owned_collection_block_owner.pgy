@@ -163,6 +163,7 @@ func DirectMirOwnedCollectionDefinitionReady(
                 index.collection_ownership_facts.
                     source_binding_syntax_ids[row],
                 index.collection_ownership_facts.origin_syntax_ids[row],
+                index.collection_ownership_facts.dispositions[row] == "live",
                 local_start, local_end);
     }
     if definition.producer != 3 { return false; }

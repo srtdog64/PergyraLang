@@ -1,0 +1,15 @@
+// The field is taken through a local alias of the inout record; the alias
+// shares the caller's storage, so the extraction is a copy as well.
+struct Pair { value: Array<String>; }
+
+func Count(inout pair: Pair) -> Int {
+    let alias: Pair = pair;
+    let second: Array<String> = alias.value;
+    return ArrayLength(second);
+}
+
+func Main() -> Void {
+    var pair: Pair = Pair([Concat("bor", "rowed")]);
+    Log(Count(pair));
+    Log(pair.value[0]);
+}

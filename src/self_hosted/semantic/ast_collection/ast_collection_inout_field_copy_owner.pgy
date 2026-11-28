@@ -1,0 +1,101 @@
+// An inout field moved into a local and still in that local at the routine's
+// exits stays the caller's: the caller's record names the same storage once
+// the call returns. Decision 2026-10-23 admits taking an inout field only
+// with an exact fresh replacement before a releasing `own` hand-off, and
+// keeps any other extraction, or one through a local alias of the inout
+// value, refused unless an independent copy proves it safe. This owner names
+// the initializer of each such extraction, so the ownership analysis takes it
+// with a compiler Clone and the local owns the copy instead of the caller's
+// storage.
+import "../ast_signature_fact_owner.pgy";
+import "../ast_expression/ast_expression_graph_view_owner.pgy";
+import "../ast_expression/ast_expression_graph_member_view_owner.pgy";
+import "ast_collection_ownership_member_root_identity_owner.pgy";
+import "ast_collection_constructor_field_input_owner.pgy";
+import "ast_collection_ownership_state_owner.pgy";
+import "ast_collection_ownership_verdict_schema_owner.pgy";
+
+// Whether the storage behind `binding` in this function is an inout formal's:
+// the formal itself, or a local whose initializer is that formal, a member
+// path of it, or another such local.
+func SemanticAstCollectionInoutStorageRoot(
+    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref resolved_leaf_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    function_syntax_id: Int, binding_syntax_id: Int
+) -> Bool {
+    let signature: Option<Int> = SemanticAstFunctionSignatureIndexForNode(signatures, function_syntax_id);
+    if !IsSome(signature) { return false; }
+    let signature_row: Int = UnwrapOption(signature);
+    var binding: Int = binding_syntax_id;
+    var depth: Int = 0;
+    while binding > 0 && depth < 16 {
+        var parameter: Int = signatures.param_starts[signature_row];
+        let end: Int = parameter + signatures.param_counts[signature_row];
+        while parameter < end {
+            if signatures.param_node_ids[parameter] == binding {
+                return signatures.param_modes[parameter] == 1;
+            }
+            parameter = parameter + 1;
+        }
+        let initializer: Option<Int> = SemanticAstExpressionGraphRootForNode(
+            surfaces, binding, AstExpressionLaneValue());
+        if !IsSome(initializer) { return false; }
+        var node: Int = UnwrapOption(initializer);
+        var member: SemanticMemberAccessView = SemanticMemberAccessViewFromGraph(surfaces.expression_graph, node);
+        while member.ok {
+            node = member.receiver_node;
+            member = SemanticMemberAccessViewFromGraph(surfaces.expression_graph, node);
+        }
+        let root: SemanticAstCollectionMemberRootIdentity = SemanticAstCollectionMemberRootIdentityForNode(
+            artifact, signatures, locals, inferred_types, resolved_leaf_types, function_syntax_id,
+            binding, surfaces.expression_graph, node);
+        if !root.ok { return false; }
+        binding = root.source_binding_syntax_id;
+        depth = depth + 1;
+    }
+    return false;
+}
+
+// The initializer node of every member move whose root storage is an inout
+// formal's and whose local is still live at the routine's exits and only
+// read there; -1 for a row whose initializer has no graph root (the caller
+// refuses it). A local the routine grows in place (a collection receipt names
+// it) or gives to a record constructor is not copied: the program stores it
+// back by rebuilding the record, direct MIR refuses such a live move, and
+// no route releases it.
+func SemanticAstCollectionInoutFieldCopyNodes(
+    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref resolved_leaf_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref constructor_inputs: SemanticAstCollectionConstructorFieldInputs,
+    ref verdict: SemanticAstCollectionOwnershipVerdict
+) -> Array<Int> {
+    var nodes: Array<Int> = [];
+    var row: Int = 0;
+    while row < ArrayLength(verdict.binding_syntax_ids) {
+        let binding: Int = verdict.binding_syntax_ids[row];
+        var candidate: Bool = verdict.origins[row] == SemanticAstCollectionOriginMemberMove() &&
+            verdict.dispositions[row] == SemanticAstCollectionDispositionLive();
+        var input: Int = 0;
+        while candidate && input < ArrayLength(constructor_inputs.binding_ids) {
+            if constructor_inputs.binding_ids[input] == binding { candidate = false; }
+            input = input + 1;
+        }
+        input = 0;
+        while candidate && input < ArrayLength(verdict.receipts.receiver_binding_syntax_ids) {
+            if verdict.receipts.receiver_binding_syntax_ids[input] == binding { candidate = false; }
+            input = input + 1;
+        }
+        if candidate && SemanticAstCollectionInoutStorageRoot(artifact, signatures, locals,
+                inferred_types, resolved_leaf_types, surfaces, verdict.function_syntax_ids[row],
+                verdict.source_binding_syntax_ids[row]) {
+            let root: Option<Int> = SemanticAstExpressionGraphRootForNode(
+                surfaces, verdict.binding_syntax_ids[row], AstExpressionLaneValue());
+            if IsSome(root) { ArrayPush(nodes, UnwrapOption(root)); }
+            else { ArrayPush(nodes, -1); }
+        }
+        row = row + 1;
+    }
+    return nodes;
+}

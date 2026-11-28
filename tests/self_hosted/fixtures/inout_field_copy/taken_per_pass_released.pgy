@@ -1,0 +1,20 @@
+// The extraction runs on every pass of a loop: each pass copies the field
+// and releases the previous pass's copy.
+struct Pair { value: Array<String>; }
+
+func Count(inout pair: Pair) -> Int {
+    var total: Int = 0;
+    var i: Int = 0;
+    while i < 3 {
+        let second: Array<String> = pair.value;
+        total = total + ArrayLength(second);
+        i = i + 1;
+    }
+    return total;
+}
+
+func Main() -> Void {
+    var pair: Pair = Pair([Concat("bor", "rowed")]);
+    Log(Count(pair));
+    Log(pair.value[0]);
+}

@@ -55,6 +55,7 @@ import "ast_collection_ownership_member_restoration_owner.pgy";
 import "ast_collection_focus_recovery_admission_owner.pgy";
 import "../ast_owned_string_store_landing_plan_owner.pgy";
 import "../ast_body_flow_verdict_owner.pgy";
+import "ast_collection_inout_field_copy_owner.pgy";
 
 func SemanticAstCollectionOwnershipVerdictFromResolvedFactsWithFormalEffects(
     artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
@@ -72,7 +73,8 @@ func SemanticAstCollectionOwnershipVerdictFromResolvedFactsWithFormalEffects(
     ref owned_string_store_clone_nodes: Array<Int>,
     ref owned_string_store_nodes: Array<Int>,
     ref body_termination: SemanticAstBodyTerminationFacts,
-    inout focus_recovery: SemanticAstCollectionFocusRecoveryFacts
+    inout focus_recovery: SemanticAstCollectionFocusRecoveryFacts,
+    inout inout_field_copies: Array<Int>
 ) -> SemanticAstCollectionOwnershipVerdict {
     let local_count: Int = ArrayLength(locals.node_ids);
     if !SemanticAstExpressionSurfaceBorrowReady(artifact, surfaces) ||
@@ -501,6 +503,9 @@ func SemanticAstCollectionOwnershipVerdictFromResolvedFactsWithFormalEffects(
     if verdict.ok {
         SemanticAstCollectionConstructorHandOffApply(artifact, locals, definitions, call_effects,
             surfaces, call_handoff, verdict);
+        inout_field_copies = SemanticAstCollectionInoutFieldCopyNodes(artifact, signatures, locals,
+            initializer_types.inferred_type_names, resolved_leaf_types, surfaces,
+            call_effects.constructor_inputs, verdict);
     }
     // The copy plan rows join the ledger once every Clone is selected.
     if verdict.ok && !SemanticAstCollectionCallHandoffLedgerAppendClones(
@@ -599,6 +604,7 @@ func SemanticAstCollectionOwnershipVerdictFromResolvedFacts(
         SemanticAstCollectionFocusRecoveryFactsEmpty();
     let body_termination: SemanticAstBodyTerminationFacts =
         SemanticAstBodyTerminationFactsEmpty();
+    var inout_field_copies: Array<Int> = [];
     return SemanticAstCollectionOwnershipVerdictFromResolvedFactsWithFormalEffects(
         artifact, signatures, constructors, locals, initializer_types,
         surfaces, function_scopes, resolved_leaf_types,
@@ -607,5 +613,5 @@ func SemanticAstCollectionOwnershipVerdictFromResolvedFacts(
         owned_literal_facts,
         owned_string_store_clone_nodes, owned_string_store_nodes,
         body_termination,
-        focus_recovery);
+        focus_recovery, inout_field_copies);
 }

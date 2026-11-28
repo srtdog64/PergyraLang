@@ -2241,6 +2241,7 @@ for collection_owner_cap in \
     src/self_hosted/semantic/ast_collection/ast_collection_formal_statement_transition_owner.pgy:80 \
     src/self_hosted/semantic/ast_collection/ast_collection_local_statement_transition_owner.pgy:150 \
     src/self_hosted/semantic/ast_collection/ast_collection_ownership_finalization_owner.pgy:90 \
+    src/self_hosted/semantic/ast_collection/ast_collection_inout_field_copy_owner.pgy:90 \
     src/self_hosted/semantic/ast_collection/ast_collection_ownership_projection_owner.pgy:100 \
     src/self_hosted/semantic/ast_collection/ast_collection_call_storage_status_owner.pgy:40 \
     src/self_hosted/semantic/ast_collection/ast_collection_owned_element_call_requirement_owner.pgy:80 \

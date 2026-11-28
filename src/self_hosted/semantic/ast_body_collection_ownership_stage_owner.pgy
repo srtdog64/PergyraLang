@@ -25,6 +25,10 @@ func SemanticAstBodyCollectionOwnershipStage(
     inout focus_recovery: SemanticAstCollectionFocusRecoveryFacts
 ) -> Void {
     if !body_verdict.ok { return; }
+    // An inout field still in its local at the routine's exits is taken by a
+    // Clone (decision 2026-10-23): the analysis names those extractions, runs
+    // once more with the copies selected, and must then name none.
+    var copies: Array<Int> = [];
     ownership =
         SemanticAstCollectionOwnershipVerdictFromResolvedFactsWithFormalEffects(
             artifact, analysis.signatures, analysis.constructors,
@@ -36,7 +40,37 @@ func SemanticAstBodyCollectionOwnershipStage(
             owned_literal_facts,
             owned_string_store_clone_nodes, owned_string_store_nodes,
             body_termination,
-            focus_recovery);
+            focus_recovery, copies);
+    var copy_landed: Bool = true;
+    if ownership.ok && ArrayLength(copies) > 0 {
+        var planned: Array<Int> = Clone(owned_string_store_clone_nodes);
+        var copy: Int = 0;
+        while copy < ArrayLength(copies) {
+            if copies[copy] < 0 { copy_landed = false; }
+            ArrayPush(planned, copies[copy]);
+            copy = copy + 1;
+        }
+        var remaining: Array<Int> = [];
+        focus_recovery = SemanticAstCollectionFocusRecoveryFactsEmpty();
+        if copy_landed {
+            ownership =
+                SemanticAstCollectionOwnershipVerdictFromResolvedFactsWithFormalEffects(
+                    artifact, analysis.signatures, analysis.constructors,
+                    analysis.local_bindings, initializer_types,
+                    analysis.expression_surfaces, analysis.function_scopes,
+                    resolved_leaf_types, numeric_string_allocations, call_roots,
+                    owned_string_results, analysis.statements, analysis.assignments,
+                    assignment_types, formal_effects, owned_literal_facts,
+                    planned, owned_string_store_nodes, body_termination,
+                    focus_recovery, remaining);
+        }
+        copy_landed = copy_landed && (!ownership.ok || ArrayLength(remaining) == 0);
+    }
+    if !copy_landed {
+        ownership = SemanticAstCollectionOwnershipVerdictError("ast_artifact_invalid",
+            SemanticError1("ast_artifact_invalid", "owner",
+                "collection_inout_field_copy"), -1, -1);
+    }
     if !ownership.ok {
         body_verdict = SemanticAstBodyVerdictError(
             ownership.diagnostic_code, ownership.diagnostic_message,
