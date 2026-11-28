@@ -1,6 +1,7 @@
 #include "type_checker_internal.h"
 #include "type_checker_flow_internal.h"
 #include "type_checker_flow_effects.h"
+#include "type_checker_flow_universe.h"
 #include "../diag_codes.h"
 
 FlowFlags
@@ -29,7 +30,11 @@ type_check_with_stmt_flow(ASTNode *node, SemanticContext *ctx,
     sym = symbol_create_slot(alias, slot_type, is_secure, NULL,
                              node->line, node->column);
     symbol_mark_declaration(sym, ast_node_stable_id(node), false);
-    scope_declare(ctx->scope, sym);
+    if (scope_declare(ctx->scope, sym)
+        && !resource_flow_universe_record_declaration(ctx, sym)) {
+        semantic_error(ctx, node,
+            "ResourceFlowUniverse declaration identity allocation failed");
+    }
     scope_register_slot(ctx->scope, sym);
 
     flags = type_check_block_flow(ast_with_body(node), ctx, loop_flow);

@@ -1,0 +1,76 @@
+// Slot claims in nested blocks, next to a routine that claims a slot at
+// function scope. Native RIR flow enrichment requires a ResourceFlow
+// identity for each claim. A claim in a loop body, a branch block or a
+// method's loop had none when no flow snapshot saw the binding, so the
+// program was refused once another routine published identity rows.
+class Counter {
+    let base: Int;
+
+    func ClaimEach() -> Int {
+        var total: Int = base;
+        var i: Int = 0;
+        while i < 2 {
+            let cell: Slot<Int> = ClaimSlot();
+            Write(cell, i + 1);
+            total = total + Read(cell);
+            Release(cell);
+            i = i + 1;
+        }
+        return total;
+    }
+}
+
+func ClaimEachIteration() -> Int {
+    var total: Int = 0;
+    var i: Int = 0;
+    while i < 3 {
+        let fresh: Slot<Int> = ClaimSlot();
+        Write(fresh, i);
+        total = total + Read(fresh);
+        Release(fresh);
+        i = i + 1;
+    }
+    return total;
+}
+
+func ClaimInBranch(flag: Bool) -> Int {
+    var total: Int = 0;
+    if flag {
+        let inner: Slot<Int> = ClaimSlot();
+        Write(inner, 7);
+        total = Read(inner);
+        Release(inner);
+    }
+    return total;
+}
+
+func SecureEachIteration() -> Int {
+    var total: Int = 0;
+    var i: Int = 0;
+    while i < 2 {
+        let hp: SecureSlot<Int> = ClaimSecureSlot<Int>();
+        Write(hp, i + 10, hp_token);
+        total = total + Read(hp, hp_token);
+        Release(hp, hp_token);
+        i = i + 1;
+    }
+    return total;
+}
+
+func FunctionScopeSlot() -> Int {
+    let once: Slot<Int> = ClaimSlot();
+    Write(once, 4);
+    let v: Int = Read(once);
+    Release(once);
+    return v;
+}
+
+func Main() -> Void {
+    let counter: Counter = Counter(10);
+    Log(counter.ClaimEach());
+    Log(ClaimEachIteration());
+    Log(ClaimInBranch(true));
+    Log(ClaimInBranch(false));
+    Log(SecureEachIteration());
+    Log(FunctionScopeSlot());
+}

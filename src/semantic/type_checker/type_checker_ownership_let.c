@@ -518,7 +518,12 @@ type_check_let_decl(ASTNode *node, SemanticContext *ctx)
         sym = symbol_create_slot(name, decl_type,
             type_slot_is_secure(decl_type), paired_token, node->line, node->column);
         symbol_mark_declaration(sym, ast_node_stable_id(node), false);
-        scope_declare(ctx->scope, sym);
+        if (scope_declare(ctx->scope, sym)
+            && !resource_flow_universe_record_declaration(ctx, sym)) {
+            semantic_error(ctx, node,
+                "ResourceFlowUniverse declaration identity allocation failed");
+            return false;
+        }
         if (type_slot_is_secure(decl_type)) {
             Symbol *tok = symbol_create_token(paired_token, name,
                                               node->line, node->column);

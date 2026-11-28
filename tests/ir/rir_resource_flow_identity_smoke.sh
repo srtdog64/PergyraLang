@@ -40,6 +40,8 @@ fi
 OUTPUT="$($RIR_TEST)"
 [[ "$OUTPUT" == *"RIR validation rejects a ResourceFlow fact with unknown stable identity"* ]]
 [[ "$OUTPUT" == *"RIR validation rejects duplicate ResourceFlow stable identity"* ]]
+[[ "$OUTPUT" == *"RIR gives a slot claimed in a loop body its ResourceFlow identity"* ]]
+[[ "$OUTPUT" == *"RIR flow enrichment refuses a resource fact with no ResourceFlow row"* ]]
 
 RIR_FLOW="$(< "$ROOT_DIR/src/compiler/rir/rir_flow.c")"
 RIR_RESOURCE_FLOW="$(< "$ROOT_DIR/src/compiler/rir/rir_resource_flow_symbols.c")"
@@ -88,4 +90,26 @@ if not any(
     raise SystemExit("RIR JSON did not carry the RIR-owned ResourceFlow rows")
 PY
 
-echo "[rir-resource-flow] RIR-owned ResourceFlow rows reach JSON and malformed identity fails closed"
+# Slots claimed in a loop body, a branch block, a method's loop and a
+# SecureSlot let, next to a routine with a function-scope slot. Each claim
+# needs its own ResourceFlow row; native C and LLVM compile the program and
+# print the same values.
+NESTED_SOURCE="$ROOT_DIR/tests/cases/rir_resource_flow/nested_slot_claims.pgy"
+NESTED_WANT="13 3 7 0 21 4 "
+for backend in c llvm; do
+    nested_exe="$WORK_DIR/nested-slot-claims-$backend.exe"
+    rm -f "$nested_exe"
+    if ! "$PGY" "$NESTED_SOURCE" --native-pipeline --backend="$backend" \
+        -o "$nested_exe" >"$WORK_DIR/nested-slot-claims-$backend.log" 2>&1; then
+        cat "$WORK_DIR/nested-slot-claims-$backend.log" >&2
+        echo "[rir-resource-flow] native $backend refused nested slot claims" >&2
+        exit 1
+    fi
+    nested_out="$("$nested_exe" </dev/null | tr -d '\r' | tr '\n' ' ')"
+    if [[ "$nested_out" != "$NESTED_WANT" ]]; then
+        echo "[rir-resource-flow] native $backend nested slot claims printed '$nested_out', expected '$NESTED_WANT'" >&2
+        exit 1
+    fi
+done
+
+echo "[rir-resource-flow] RIR-owned ResourceFlow rows reach JSON, nested slot claims run equal on native C and LLVM, and malformed identity fails closed"

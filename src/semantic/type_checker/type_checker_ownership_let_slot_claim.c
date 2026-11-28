@@ -9,6 +9,7 @@
 
 #include "../diag_codes.h"
 #include "type_checker_internal.h"
+#include "type_checker_flow_universe.h"
 #include "type_checker_ownership_let_internal.h"
 #include "../function_param_flow/function_param_publication_owner.h"
 
@@ -117,7 +118,12 @@ ownership_let_try_claim_slot_decl(ASTNode *node,
     sym = symbol_create_slot(name, slot_type, is_secure, paired_token,
                              node->line, node->column);
     symbol_mark_declaration(sym, ast_node_stable_id(node), false);
-    scope_declare(ctx->scope, sym);
+    if (scope_declare(ctx->scope, sym)
+        && !resource_flow_universe_record_declaration(ctx, sym)) {
+        semantic_error(ctx, node,
+            "ResourceFlowUniverse declaration identity allocation failed");
+        return false;
+    }
     if (is_secure) {
         Symbol *tok = symbol_create_token(paired_token, name,
                                           node->line, node->column);

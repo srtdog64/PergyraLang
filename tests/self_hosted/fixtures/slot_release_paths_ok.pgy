@@ -1,6 +1,4 @@
 // Release paths native admits: every use precedes a release on its own path.
-// A slot claimed in a loop body is in slot_release_loop_claim_ok.pgy: native
-// RIR enrichment refuses it next to another slot function.
 func BothBranches(flag: Bool) -> Int {
     let both: Slot<Int> = ClaimSlot();
     Write(both, 1);
@@ -63,6 +61,20 @@ func ContinueThenReturn() -> Int {
     return 0;
 }
 
+// A slot claimed and released in each loop iteration.
+func ClaimEachIteration() -> Int {
+    var total: Int = 0;
+    var i: Int = 0;
+    while i < 3 {
+        let fresh: Slot<Int> = ClaimSlot();
+        Write(fresh, i);
+        total = total + Read(fresh);
+        Release(fresh);
+        i = i + 1;
+    }
+    return total;
+}
+
 func ConsumeDeviceValue(own dev: DeviceSlot<Int>) -> Int {
     let value: Int = DeviceRead(dev);
     ReleaseDeviceSlot(dev);
@@ -83,5 +95,6 @@ func Main() -> Void {
     Log(SingleIteration());
     Log(NeverRuns());
     Log(ContinueThenReturn());
+    Log(ClaimEachIteration());
     Log(DeviceMove());
 }

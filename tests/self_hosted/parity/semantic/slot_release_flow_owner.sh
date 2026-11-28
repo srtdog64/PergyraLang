@@ -115,7 +115,6 @@ expect_runs() {
     done
 }
 
-expect_runs slot_release_paths_ok "1 2 0 3 4 5 8 17 "
-expect_runs slot_release_loop_claim_ok "3 "
+expect_runs slot_release_paths_ok "1 2 0 3 4 5 8 3 17 "
 
-echo "[$LABEL] PASS: 15 programs refused on native and both default routes with one public code; 2 release-path programs run equal on native C/LLVM and default C, semantically admitted on default LLVM ($LLVM_CODEGEN_GAPS refused later by its Slot code generation)"
+echo "[$LABEL] PASS: 15 programs refused on native and both default routes with one public code; the release-path program runs equal on native C/LLVM and default C, semantically admitted on default LLVM ($LLVM_CODEGEN_GAPS refused later by its Slot code generation)"

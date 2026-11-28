@@ -9,6 +9,7 @@
 
 #include "../diag_codes.h"
 #include "type_checker_internal.h"
+#include "type_checker_flow_universe.h"
 #include "type_checker_ownership_consumers_internal.h"
 #include "type_checker_ownership_internal.h"
 #include "type_checker_ownership_let_internal.h"
@@ -186,7 +187,12 @@ type_check_let_destructure_stmt(ASTNode *node, SemanticContext *ctx)
                 symbol_mark_declaration(slot_sym,
                     ownership_destructure_binding_syntax_id(
                         node, 0), false);
-                scope_declare(ctx->scope, slot_sym);
+                if (scope_declare(ctx->scope, slot_sym)
+                    && !resource_flow_universe_record_declaration(ctx, slot_sym)) {
+                    semantic_error(ctx, node,
+                        "ResourceFlowUniverse declaration identity allocation failed");
+                    return false;
+                }
                 Symbol *tok_sym = symbol_create_token(token_name,
                     slot_name, node->line, node->column);
                 if (tok_sym != NULL)
@@ -220,7 +226,12 @@ type_check_let_destructure_stmt(ASTNode *node, SemanticContext *ctx)
                 symbol_mark_declaration(slot_sym,
                     ownership_destructure_binding_syntax_id(
                         node, 0), false);
-                scope_declare(ctx->scope, slot_sym);
+                if (scope_declare(ctx->scope, slot_sym)
+                    && !resource_flow_universe_record_declaration(ctx, slot_sym)) {
+                    semantic_error(ctx, node,
+                        "ResourceFlowUniverse declaration identity allocation failed");
+                    return false;
+                }
                 scope_register_slot(ctx->scope, slot_sym);
                 if (!ctx->has_error && semantic_param_publication_pending(ctx) &&
                     !semantic_param_publication_record_owned_slot_binding(ctx, node, slot_type,

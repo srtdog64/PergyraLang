@@ -3,6 +3,7 @@
  * RIR lowering test suite
  */
 
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -415,6 +416,98 @@ test_rir_rejects_duplicate_resource_flow_identity(void)
     rir_destroy(rir);
 }
 
+static RIRFact *
+rir_test_scope_fact(RIRProgram *rir, const char *scope_name,
+                    const char *fact_name)
+{
+    for (size_t i = 0; rir != NULL && i < rir->scope_count; i++) {
+        RIRScope *scope = &rir->scopes[i];
+        if (scope->name == NULL || strcmp(scope->name, scope_name) != 0)
+            continue;
+        for (size_t j = 0; j < scope->fact_count; j++) {
+            if (scope->facts[j].kind == RIR_FACT_RESOURCE
+                && scope->facts[j].name != NULL
+                && strcmp(scope->facts[j].name, fact_name) == 0)
+                return &scope->facts[j];
+        }
+    }
+    return NULL;
+}
+
+/* A slot claimed in a loop body is retired with its block before any flow
+ * snapshot or the function seal sees it. Its ResourceFlow row comes from the
+ * declaration, so enrichment attaches it next to another routine's rows; a
+ * fact whose declaration has no row is still refused. */
+static void
+test_rir_nested_slot_claim_flow_identity(void)
+{
+    static const char *source =
+        "func Nested() -> Int {"
+        "  var total: Int = 0;"
+        "  var i: Int = 0;"
+        "  while i < 2 {"
+        "    let fresh: Slot<Int> = ClaimSlot();"
+        "    Write(fresh, i);"
+        "    total = total + Read(fresh);"
+        "    Release(fresh);"
+        "    i = i + 1;"
+        "  }"
+        "  return total;"
+        "}"
+        "func Other() -> Int {"
+        "  let once: Slot<Int> = ClaimSlot();"
+        "  Write(once, 4);"
+        "  let v: Int = Read(once);"
+        "  Release(once);"
+        "  return v;"
+        "}"
+        "func Main() -> Void { Log(Nested()); Log(Other()); }";
+    Lexer *lexer = lexer_create(source);
+    Parser *parser = parser_create(lexer);
+    ASTNode *ast = parser_parse_program(parser);
+    SemanticResult *sem = semantic_analyze(ast);
+    HIRProgram *hir = NULL;
+    RIRProgram *rir = NULL;
+    RIRFact *fresh = NULL;
+    char *error = NULL;
+    bool attached = false;
+    bool refused = false;
+
+    if (!parser_has_error(parser) && sem != NULL && sem->success)
+        hir = hir_lower_with_resource_and_param_flow_facts(
+            sem->annotated_ast, sem->resource_flow_facts,
+            sem->resource_flow_fact_count, sem->function_param_flow_facts,
+            sem->function_param_flow_fact_count, &error);
+    if (hir != NULL)
+        rir = rir_lower(sem->annotated_ast, &error);
+    fresh = rir_test_scope_fact(rir, "Nested", "fresh");
+    if (fresh != NULL && rir_enrich_with_hir_flow(rir, hir, &error))
+        attached = fresh->has_flow_identity && rir_validate(rir, &error);
+    TEST("RIR gives a slot claimed in a loop body its ResourceFlow identity");
+    EXPECT(attached);
+    free(error);
+    error = NULL;
+
+    rir_destroy(rir);
+    rir = hir != NULL ? rir_lower(sem->annotated_ast, &error) : NULL;
+    fresh = rir_test_scope_fact(rir, "Nested", "fresh");
+    if (fresh != NULL) {
+        fresh->declaration_syntax_id = UINT32_MAX;
+        refused = !rir_enrich_with_hir_flow(rir, hir, &error)
+            && error != NULL
+            && strstr(error, "no matching ResourceFlow stable identity") != NULL;
+    }
+    TEST("RIR flow enrichment refuses a resource fact with no ResourceFlow row");
+    EXPECT(refused);
+    free(error);
+    hir_destroy(hir);
+    rir_destroy(rir);
+    semantic_result_destroy(sem);
+    ast_destroy(ast);
+    parser_destroy(parser);
+    lexer_destroy(lexer);
+}
+
 static void
 test_rir_rejects_missing_dir_owner_identity(void)
 {
@@ -498,6 +591,7 @@ main(void)
     test_rir_carries_function_param_flow_summary();
     test_rir_rejects_unknown_resource_flow_identity();
     test_rir_rejects_duplicate_resource_flow_identity();
+    test_rir_nested_slot_claim_flow_identity();
     test_rir_rejects_missing_hir_resource_identity();
     test_rir_rejects_missing_dir_owner_identity();
     printf("\n=== Results: %d passed, %d failed ===\n", g_pass, g_fail);
