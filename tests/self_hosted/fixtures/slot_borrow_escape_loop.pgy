@@ -1,0 +1,12 @@
+// An own call on a borrowed slot in a loop body, then a read of the slot.
+// Native reports the escape; release state would report a use after a move.
+func TakeSlot(own slot: Slot<Int>) -> Bool { return true; }
+func Probe(ref slot: Slot<Int>, n: Int) -> Void {
+    var i: Int = 0;
+    while i < n {
+        Log(TakeSlot(slot));
+        i = i + 1;
+    }
+    Log(Read(slot));
+}
+func Main() -> Void {}

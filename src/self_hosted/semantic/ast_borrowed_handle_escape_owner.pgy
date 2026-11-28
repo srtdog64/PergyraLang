@@ -1,0 +1,160 @@
+// Borrow boundary of `ref` anchored resource handles (Slot, SecureSlot,
+// DeviceSlot): native's parameter escape summary for the anchored class
+// (type_checker_ownership_param_summary.c, slot_analyzer_escape.c), reported
+// as "Borrowed ref slot handle (anchored) ... cannot escape through
+// helper/function call". A `ref` handle formal is a borrow tied to its call
+// boundary. Passing it to an `own` formal of a source callable hands the
+// borrowed resource to a callee that may keep or release it, whatever
+// expression holds the call: a let, an assignment, a return, an argument, an
+// array element or an index. Native does not track that call as a move of the
+// formal; it refuses the escape.
+//
+// Native's summary walks only statements its flow check publishes as
+// executed: not the arm a literal condition or a literal match subject skips,
+// the body of `while false` or of an empty literal range, or a statement after
+// a return. Those are the flow calculus's reachable statements here. Native
+// also executes a defer body where the defer stands, which the termination
+// facts leave out, so each reachable defer block is added with the same
+// calculus.
+//
+// Not decided here: a copy or return of the formal (the single-owner handle
+// verdict), release authority and release state (the slot release
+// admission), and a builtin argument native's retention registry keeps.
+import "ast_body_flow_calculus_owner.pgy";
+import "ast_single_owner_handle_verdict_owner.pgy";
+
+// Rows of the `ref` anchored formals: their syntax ids and names.
+struct SemanticBorrowedHandleFormals {
+    syntax_ids: Array<Int>;
+    names: Array<String>;
+}
+
+func SemanticBorrowedHandleFormalsFrom(ref signatures: SemanticAstFunctionSignatureFacts) -> SemanticBorrowedHandleFormals {
+    var syntax_ids: Array<Int> = [];
+    var names: Array<String> = [];
+    var row: Int = 0;
+    while row < ArrayLength(signatures.param_types) {
+        if signatures.param_modes[row] == 3 && SemanticAnchoredHandleTypeName(signatures.param_types[row]) {
+            ArrayPush(syntax_ids, signatures.param_node_ids[row]);
+            ArrayPush(names, signatures.param_names[row]);
+        }
+        row = row + 1;
+    }
+    return SemanticBorrowedHandleFormals(syntax_ids, names);
+}
+
+// The executed statements: the termination facts' reachable rows, extended by
+// every reachable defer block until no defer is added.
+func SemanticBorrowedHandleExecutedStatements(artifact: AstTreeArtifact,
+    ref analysis: SemanticAstArtifactAnalysis, ref statement_types: SemanticAstStatementTypeFacts,
+    ref exhaustive_match_nodes: Array<Int>, ref termination: SemanticAstBodyTerminationFacts,
+    inout executed: Array<Bool>
+) -> Bool {
+    var expanded: Array<Bool> = [];
+    var node: Int = 0;
+    while node < artifact.count {
+        ArrayPush(executed, termination.reachable_statements[node]); ArrayPush(expanded, false);
+        node = node + 1;
+    }
+    var changed: Bool = true;
+    while changed {
+        changed = false;
+        node = 0;
+        while node < artifact.count {
+            if executed[node] && !expanded[node] && artifact.arena.kinds[node] == TypedAstKindDeferStmtTag() {
+                ArraySet(expanded, node, true);
+                changed = true;
+                let block: Option<Int> = SemanticAstBodyFlowBlockChild(artifact, node);
+                if !IsSome(block) { return false; }
+                let flow: SemanticAstBodyFlowFact = SemanticAstBodyFlowOfBlockObserved(artifact,
+                    analysis.statements, statement_types, analysis.expression_surfaces,
+                    exhaustive_match_nodes, termination, executed, UnwrapOption(block), true);
+                if !flow.valid { return false; }
+            }
+            node = node + 1;
+        }
+    }
+    return true;
+}
+
+// The first argument of one call that hands a `ref` anchored formal to an
+// `own` formal of the source callee, as a refusal.
+func SemanticBorrowedHandleCallVerdict(ref signatures: SemanticAstFunctionSignatureFacts,
+    ref graph: SemanticExpressionGraphFacts, ref call: SemanticCallSpineView,
+    ref formals: SemanticBorrowedHandleFormals, use_node: Int
+) -> SemanticAstBodyVerdict {
+    let callee: Option<Int> = SemanticAstFunctionSignatureIndexForNode(signatures,
+        graph.arena.identities.call_target_syntax_ids[call.call_node]);
+    if !IsSome(callee) { return SemanticAstBodyVerdictOk(); }
+    let row: Int = UnwrapOption(callee);
+    let offset: Int = signatures.receiver_source_param_offsets[row];
+    var argument: Int = 0;
+    while argument < ArrayLength(call.argument_nodes) {
+        let node: Int = call.argument_nodes[argument];
+        let identity: SemanticExpressionBindingIdentityFact = SemanticExpressionGraphBindingIdentity(graph, node);
+        var formal: Int = -1;
+        if graph.arena.topology.node_kinds[node] == AstExpressionNodeLeaf() && identity.ok &&
+            identity.kind == SemanticExpressionBindingFormalParameter() {
+            var index: Int = 0;
+            while index < ArrayLength(formals.syntax_ids) {
+                if formals.syntax_ids[index] == identity.syntax_id { formal = index; }
+                index = index + 1;
+            }
+        }
+        if formal >= 0 && argument + offset < signatures.param_counts[row] &&
+            signatures.param_modes[signatures.param_starts[row] + offset + argument] == 2 {
+            return SemanticAstBodyVerdictError("slot_borrow_escape", SemanticError3("slot_borrow_escape",
+                "binding", formals.names[formal], "callee", signatures.names[row],
+                "boundary", "own_parameter"), use_node);
+        }
+        argument = argument + 1;
+    }
+    return SemanticAstBodyVerdictOk();
+}
+
+func SemanticAstBorrowedHandleEscapeVerdict(artifact: AstTreeArtifact,
+    ref analysis: SemanticAstArtifactAnalysis, ref statement_types: SemanticAstStatementTypeFacts,
+    ref exhaustive_match_nodes: Array<Int>, ref call_roots: SemanticCallSpineRoots,
+    ref termination: SemanticAstBodyTerminationFacts
+) -> SemanticAstBodyVerdict {
+    let formals: SemanticBorrowedHandleFormals = SemanticBorrowedHandleFormalsFrom(analysis.signatures);
+    if ArrayLength(formals.syntax_ids) == 0 { return SemanticAstBodyVerdictOk(); }
+    let invalid: SemanticAstBodyVerdict = SemanticAstBodyVerdictError("ast_artifact_invalid",
+        SemanticError1("ast_artifact_invalid", "owner", "borrowed_handle_escape"), -1);
+    let count: Int = SemanticExpressionGraphArenaNodeCount(analysis.expression_surfaces.expression_graph.arena);
+    if !SemanticAstBodyTerminationFactsReady(artifact, analysis.signatures, termination) ||
+        !call_roots.ok || ArrayLength(call_roots.root_nodes) != count {
+        return invalid;
+    }
+    var executed: Array<Bool> = [];
+    if !SemanticBorrowedHandleExecutedStatements(artifact, analysis, statement_types,
+            exhaustive_match_nodes, termination, executed) {
+        return invalid;
+    }
+    // Each root owns the arena nodes after the previous root; its surface
+    // names the statement that holds the expression.
+    var last_root: Int = -1;
+    var slot: Int = 0;
+    while slot < ArrayLength(analysis.expression_surfaces.expression_graph.roots) {
+        if analysis.expression_surfaces.expression_graph.has_roots[slot] {
+            let root_id: Int = analysis.expression_surfaces.expression_graph.roots[slot];
+            let use_node: Int = analysis.expression_surfaces.node_ids[slot / 3];
+            if use_node < 0 || use_node >= artifact.count || root_id >= count { return invalid; }
+            var node: Int = last_root + 1;
+            while executed[use_node] && node <= root_id {
+                if analysis.expression_surfaces.expression_graph.arena.topology.node_kinds[node] == AstExpressionNodeCall() {
+                    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
+                        analysis.expression_surfaces.expression_graph, call_roots.root_nodes[node]);
+                    if !call.ok || call.call_node != node { return invalid; }
+                    let verdict: SemanticAstBodyVerdict = SemanticBorrowedHandleCallVerdict(analysis.signatures,
+                        analysis.expression_surfaces.expression_graph, call, formals, use_node);
+                    if !verdict.ok { return verdict; }
+                }
+                node = node + 1;
+            }
+            last_root = root_id;
+        }
+        slot = slot + 1;
+    }
+    return SemanticAstBodyVerdictOk();
+}

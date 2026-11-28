@@ -1,0 +1,9 @@
+// An own call on a borrowed slot in the right operand of a short circuit
+// with a literal left operand: the statement executes, so native refuses it.
+func TakeSlot(own slot: Slot<Int>) -> Bool { return false; }
+func Probe(ref slot: Slot<Int>) -> Void {
+    if false && TakeSlot(slot) {
+        Log(1);
+    }
+}
+func Main() -> Void {}

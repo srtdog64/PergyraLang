@@ -56,6 +56,7 @@ func SemanticReason(code: String) -> String {
     if code == "single_owner_handle_copy" { return "a single-owner runtime handle cannot be copied: two bindings would name one runtime storage"; }
     if code == "anchored_handle_copy" { return "an anchored Slot, SecureSlot or DeviceSlot handle cannot be copied or rebound: two bindings would name one resource"; }
     if SemanticDiagnosticSlotReleaseCode(code) { return "a Slot, SecureSlot or DeviceSlot handle is used after a path released or moved it, or released by a binding that does not own it"; }
+    if code == "slot_borrow_escape" { return "a borrowed ref Slot, SecureSlot or DeviceSlot handle cannot leave its call boundary: an own parameter could keep or release the caller's resource"; }
     if code == "single_owner_handle_owner_required" { return "the operation requires a handle held by a local of the current function in its declaration scope"; }
     if code == "single_owner_handle_released" { return "the TextBuilder was already finished or dropped"; }
     if code == "single_owner_handle_not_consumed" { return "a TextBuilder must be finished or dropped once before its function returns"; }
@@ -69,12 +70,8 @@ func SemanticReason(code: String) -> String {
     if code == "binop_type_mismatch" { return "arithmetic operands must have the same type"; }
     if code == "modulo_operand_not_integer" { return "the remainder operator is defined only for Int and Long operands"; }
     if code == "array_index_type_mismatch" { return "array access requires an Int index"; }
-    if code == "call_arg_type_mismatch" || code == "member_call_arg_type_mismatch" {
-        return "call argument type does not match the callee parameter type";
-    }
-    if code == "enum_payload_variant_unproven" {
-        return "payload access requires proof of the receiver's active enum variant";
-    }
+    if code == "call_arg_type_mismatch" || code == "member_call_arg_type_mismatch" { return "call argument type does not match the callee parameter type"; }
+    if code == "enum_payload_variant_unproven" { return "payload access requires proof of the receiver's active enum variant"; }
     if code == "named_value_boundary_argument_required" { return "borrow-tracked value boundaries require one stable source binding"; }
     if code == "borrow_boundary_escape" { return "a readonly borrowed sequence cannot cross a value, owning, copy-out or return boundary"; }
     if code == "move_from_released" { return "an owned value cannot be used after its ownership was transferred or released"; }
@@ -177,6 +174,7 @@ func SemanticFix(code: String) -> String {
     if code == "single_owner_handle_copy" { return "keep using the existing binding, or take a new handle from its constructor"; }
     if code == "anchored_handle_copy" { return "keep using the current slot binding, use Read/Write for its value, or Move it across an explicit ownership boundary"; }
     if SemanticDiagnosticSlotReleaseCode(code) { return "release or move the handle once, from its owning binding, after its last use on every path"; }
+    if code == "slot_borrow_escape" { return "perform the slot operation in this function, or change the parameter to 'own' if transfer or forwarding is intended"; }
     if code == "single_owner_handle_owner_required" { return "name the local that owns the handle and release it in the scope that declared it"; }
     if code == "single_owner_handle_released" { return "create a new TextBuilder instead of reusing a finished one"; }
     if code == "single_owner_handle_not_consumed" { return "call TextBuilderFinish or TextBuilderDrop on the builder before the function returns"; }

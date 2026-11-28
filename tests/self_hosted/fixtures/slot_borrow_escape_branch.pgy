@@ -1,0 +1,10 @@
+// An own call on a borrowed slot in an else-if arm a runtime value selects.
+func TakeSlot(own slot: Slot<Int>) -> Bool { return true; }
+func Probe(ref slot: Slot<Int>, n: Int) -> Void {
+    if n == 1 {
+        Log(1);
+    } else if n == 2 {
+        Log(TakeSlot(slot));
+    }
+}
+func Main() -> Void {}

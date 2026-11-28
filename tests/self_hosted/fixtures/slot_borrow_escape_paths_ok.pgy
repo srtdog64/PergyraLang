@@ -1,0 +1,54 @@
+// Borrowed slot handles native admits: a `ref` handle that is only read,
+// written or passed on to another `ref` formal, an `own` handle moved on, and
+// an `own` call on a `ref` handle in a statement that never executes: the arm
+// a literal condition or a literal match subject skips, `while false`, and a
+// statement after a return.
+func TakeSlot(own slot: Slot<Int>) -> Int { return Read(slot) * 2; }
+func Relay(own slot: Slot<Int>) -> Int { return TakeSlot(slot) + 1; }
+func Bump(ref slot: Slot<Int>) -> Int {
+    Write(slot, Read(slot) + 1);
+    return Read(slot);
+}
+func Peek(ref slot: Slot<Int>) -> Int { return Bump(slot) * 10; }
+func DeadMoves(ref slot: Slot<Int>, n: Int) -> Int {
+    if false { Log(TakeSlot(slot)); }
+    while false { Log(TakeSlot(slot)); }
+    if true { Write(slot, n); } else { Log(TakeSlot(slot)); }
+    return Read(slot);
+    Log(TakeSlot(slot));
+}
+// The release state does not skip a literal subject's other arms, so no
+// later use of the slot follows this match.
+func DeadArm(ref slot: Slot<Int>, n: Int) -> Int {
+    match 1 { case 2: Log(TakeSlot(slot)); default: Log(n); }
+    return n + 1;
+}
+func Pair(ref a: Slot<Int>, own b: Slot<Int>) -> Int { return TakeSlot(b) + Read(a); }
+func TakeDevice(own dev: DeviceSlot<Int>) -> Int {
+    let value: Int = DeviceRead(dev);
+    ReleaseDeviceSlot(dev);
+    return value;
+}
+func RelayDevice(own dev: DeviceSlot<Int>) -> Int { return TakeDevice(dev) + 1; }
+
+func Main() -> Void {
+    let s: Slot<Int> = ClaimSlot();
+    Write(s, 4);
+    Log(Bump(s));
+    Log(Peek(s));
+    Log(DeadMoves(s, 9));
+    Log(DeadArm(s, 9));
+    let rows: Array<Int> = [Bump(s), Read(s)];
+    Log(rows[0] + rows[1]);
+    let t: Slot<Int> = ClaimSlot();
+    Write(t, 3);
+    Log(Pair(s, t));
+    Release(s);
+    let u: Slot<Int> = ClaimSlot();
+    Write(u, 5);
+    Log(Peek(u));
+    Log(Relay(u));
+    let dev: DeviceSlot<Int> = ClaimDeviceSlot();
+    DeviceWrite(dev, 11);
+    Log(RelayDevice(dev));
+}

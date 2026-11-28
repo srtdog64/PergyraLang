@@ -1,0 +1,7 @@
+// A borrowed SecureSlot handed to an own parameter in a let initializer.
+func TakeSecure(own slot: SecureSlot<Int>) -> Bool { return true; }
+func Probe(ref slot: SecureSlot<Int>) -> Void {
+    let observed: Bool = TakeSecure(slot);
+    Log(observed);
+}
+func Main() -> Void {}

@@ -103,6 +103,10 @@ func SemanticPublicDiagnosticIdentityForOwnedCode(
     if code == "slot_move_from_released" {
         return SemanticPublicDiagnosticIdentity(true, "semantic:move:from_released", "reclaim-or-trace-earlier-move");
     }
+    // Native semantic_report_borrowed_slot_handle_escape.
+    if code == "slot_borrow_escape" {
+        return SemanticPublicDiagnosticIdentity(true, "semantic:borrow_escape", "change-ref-to-own-or-stop-escape");
+    }
     if code == "single_owner_handle_released" {
         return SemanticPublicDiagnosticIdentity(true, "semantic:move:from_released", "reclaim-or-trace-earlier-move");
     }

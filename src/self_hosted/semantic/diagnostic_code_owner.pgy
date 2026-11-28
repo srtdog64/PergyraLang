@@ -61,6 +61,7 @@ func SemanticDiagnosticCodes() -> Array<String> {
         "device_slot_use_after_release",
         "slot_borrow_released",
         "slot_move_from_released",
+        "slot_borrow_escape",
         "builtin_arg_type_mismatch",
         "option_concrete_type_required",
         "value_param_collection_mutation",
@@ -142,7 +143,7 @@ func SemanticDiagnosticPublicLayer(code: String) -> String {
         code == "zone_value_copy_requires_transfer" ||
         code == "zone_value_reassignment_requires_transfer" ||
         code == "zone_value_parameter_requires_transfer" ||
-        code == "zone_spawn_transport_unavailable" ||
+        code == "zone_spawn_transport_unavailable" || code == "slot_borrow_escape" ||
         SemanticDiagnosticSlotReleaseCode(code) { return "resource"; }
     if !SemanticDiagnosticCodeKnown(code) { return ""; }
     return "type";
@@ -171,6 +172,7 @@ func SemanticDiagnosticOracleCode(code: String) -> String {
     if code == "slot_read_after_release" || code == "slot_write_after_release" ||
         code == "device_slot_use_after_release" || code == "slot_borrow_released" { return "PGY_SEM_SLOT_RELEASED"; }
     if code == "slot_move_from_released" { return "PGY_SEM_MOVE_FROM_RELEASED"; }
+    if code == "slot_borrow_escape" { return "PGY_SEM_BORROW_ESCAPE"; }
     if code == "single_owner_handle_owner_required" { return "PGY_SEM_BUILTIN_ARGS_INVALID"; }
     if code == "single_owner_handle_released" { return "PGY_SEM_MOVE_FROM_RELEASED"; }
     if code == "move_from_released" { return "PGY_SEM_MOVE_FROM_RELEASED"; }

@@ -1,0 +1,10 @@
+// An own call on a borrowed slot nested in arguments of a match arm.
+func TakeSlot(own slot: Slot<Int>) -> Int { return 1; }
+func Twice(n: Int) -> Int { return n * 2; }
+func Probe(ref slot: Slot<Int>, n: Int) -> Void {
+    match n {
+        case 1: Log(Twice(Twice(TakeSlot(slot))));
+        default: Log(0);
+    }
+}
+func Main() -> Void {}

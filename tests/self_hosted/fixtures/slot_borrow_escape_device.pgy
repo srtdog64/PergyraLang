@@ -1,0 +1,10 @@
+// A borrowed DeviceSlot handed to an own parameter that releases it.
+func TakeDevice(own dev: DeviceSlot<Int>) -> Int {
+    let value: Int = DeviceRead(dev);
+    ReleaseDeviceSlot(dev);
+    return value;
+}
+func Probe(ref dev: DeviceSlot<Int>) -> Int {
+    return TakeDevice(dev);
+}
+func Main() -> Void {}

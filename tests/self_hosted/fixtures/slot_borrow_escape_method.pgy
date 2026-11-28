@@ -1,0 +1,10 @@
+// A borrowed slot handed to an own parameter of a method.
+class Sink {
+    let n: Int;
+    func Take(self, own slot: Slot<Int>) -> Int { return self.n; }
+}
+func Probe(ref slot: Slot<Int>) -> Int {
+    let sink: Sink = Sink(3);
+    return sink.Take(slot);
+}
+func Main() -> Void {}

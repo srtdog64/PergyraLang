@@ -1,0 +1,8 @@
+// A borrowed slot forwarded to a ref parameter whose callee hands it to an
+// own parameter, and the second of two slot formals handed on.
+func TakeSlot(own slot: Slot<Int>) -> Int { return Read(slot); }
+func Middle(own a: Slot<Int>, ref b: Slot<Int>) -> Int {
+    return TakeSlot(b) + Read(a);
+}
+func Probe(own a: Slot<Int>, ref b: Slot<Int>) -> Int { return Middle(a, b); }
+func Main() -> Void {}

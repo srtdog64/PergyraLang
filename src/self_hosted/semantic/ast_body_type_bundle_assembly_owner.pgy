@@ -34,6 +34,7 @@ import "ast_intent_step_clause_admission_owner.pgy";
 import "ast_intent_boundary_predicate_admission_owner.pgy";
 import "ast_action_contract_admission_owner.pgy";
 import "ast_slot_release_admission_owner.pgy";
+import "ast_borrowed_handle_escape_owner.pgy";
 import "ast_cancel_admission_owner.pgy";
 import "ast_unsafe_block_admission_owner.pgy";
 import "ast_enum_payload_variant_provenance_verdict_owner.pgy";
@@ -299,18 +300,19 @@ func SemanticAstBodyTypeBundleFromAdmittedAnalysisObservedWithIdentityPolicy(
         call_roots, exhaustive_match_nodes, occurrence_order,
         require_source_body_flow);
     if verdict.ok {
-        verdict = SemanticAstCancelAdmissionFromFacts(
-            artifact, analysis, initializer_types, iteration_types,
-            function_tables);
+        verdict = SemanticAstCancelAdmissionFromFacts(artifact, analysis, initializer_types, iteration_types, function_tables);
     }
-    if verdict.ok {
-        verdict = SemanticAstUnsafeBlockAdmissionFromStatements(
-            artifact, analysis.statements);
-    }
+    if verdict.ok { verdict = SemanticAstUnsafeBlockAdmissionFromStatements(artifact, analysis.statements); }
     if verdict.ok {
         verdict = SemanticAstFutureLifecycleAdmissionFromFacts(artifact, analysis.signatures, analysis.constructors,
             analysis.local_bindings, initializer_types, analysis.expression_surfaces, analysis.enums, exhaustive_match_nodes);
     }
+    // A borrowed handle's escape is refused before release state counts its
+    // call as a move: native reports the escape, never a later use of it.
+    // Source pass only: on the MIR round trip it refused an admitted program
+    // whose own calls on a borrowed handle never execute.
+    if verdict.ok && require_source_body_flow { verdict = SemanticAstBorrowedHandleEscapeVerdict(artifact,
+        analysis, statement_types, exhaustive_match_nodes, call_roots, body_termination); }
     if verdict.ok {
         verdict = SemanticAstSlotReleaseAdmissionFromFacts(artifact, analysis.signatures, analysis.local_bindings,
             initializer_types, analysis.expression_surfaces, exhaustive_match_nodes);
