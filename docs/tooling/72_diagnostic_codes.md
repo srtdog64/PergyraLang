@@ -544,10 +544,11 @@ the required layered provenance.
 - **Reason**: world is a composition of zones and their states; every name in a clause must resolve to a slot/state the world already declares at that point.
 - **Fix**: declare or reorder the referenced zones/states; switch to the underlying zone slot instead of a derived alias; make the copy explicit via `Clone(...)` where unavoidable.
 
-#### `PGY_SEM_SUBJECT_IDENTITY_SHADOWED` (retired advisory)
+#### Retired: Subject identity shadow advisory
 
-Retired. The advisory fired when a nested binding reused the name of an
-enclosing `Subject` binding. Since docs/206 section 3, both front ends refuse
+`PGY_SEM_SUBJECT_IDENTITY_SHADOWED` is retired and no longer defined in
+`src/semantic/diag_codes.h`. The advisory fired when a nested binding reused
+the name of an enclosing `Subject` binding. Since docs/206 section 3, both front ends refuse
 any local that rebinds a name visible from an enclosing scope
 (`PGY_SEM_REDECLARATION`, default-route code `local_name_rebound`), so the
 shape no longer compiles and the advisory had nothing left to report.
@@ -698,6 +699,19 @@ Assignment target is an immutable field: `object` field after construction; `tob
 
 - **Reason**: `object` and `tobject` host kinds freeze field values at construction; mutation would invalidate the identity/snapshot semantics those kinds carry.
 - **Fix**: construct a fresh `object`/`tobject` with the updated field, or switch to a `subject`/`class`/`vessel` host if ongoing mutation is intended; for resource handles, use the `Write(...)` builtin.
+
+#### `PGY_SEM_IMMUTABLE_BINDING_WRITE`
+
+A write reaches storage that a `let` binding fixed at initialization: the
+binding is reassigned, or a field, element or collection it holds is changed,
+directly or through a loop or `match` binding that names its storage. A Slice
+copied from a read-only view cannot grant write permission either
+([mutable bindings decision](../truth/decisions/2026-11-08_mutable_bindings_and_compound_assignment.md)).
+
+- **Reason**: `let` fixes the value after initialization; rebinding, collection writes, struct-field writes and writable argument passing cannot erase that permission.
+- **Fix**: declare the binding (or the owner a loop or `match` binding names) with `var` when the change is intended.
+- **cause_ir**: `semantic:immutable_binding:write`
+- **fix_source**: `use-mutable-binding`
 
 ## MIR Contract (`stage: "mir_validation"`)
 
