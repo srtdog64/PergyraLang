@@ -1,0 +1,5 @@
+// A lambda body that does not parse: the refusal carries its position.
+func Main() -> Void {
+    let f: func(Int) -> Int = (x: Int) => (x + );
+    Log(f(1));
+}

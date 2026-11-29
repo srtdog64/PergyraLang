@@ -97,8 +97,9 @@ expect_receipt "$W/slot_wrapper_tuple_own_invalid.pgy" \
     PGY_SEM_INFER_REQUIRED semantic:infer:no_source 1 differs
 expect_receipt "$W/array_result_borrowed_direct_own_deepdrop_invalid.pgy" \
     PGY_SEM_TYPE_MISMATCH semantic:move:source_not_named 1 same
-expect_receipt "$W/slot_wrapper_capture_slot_map_invalid.pgy" \
-    PGY_PARSE_SYNTAX parse:unexpected_token 1 differs
+# A lambda body that does not parse is refused with its position.
+expect_receipt tests/self_hosted/fixtures/json_receipt_lambda_body_parse_invalid.pgy \
+    PGY_PARSE_SYNTAX parse:unexpected_token 1 same
 expect_receipt examples/adapter_policy_stack/common.pgy \
     PGY_SEM_UNDEFINED_SYMBOL semantic:entrypoint:cardinality 0 differs
 expect_receipt examples/adapter_policy_stack/main.pgy \
