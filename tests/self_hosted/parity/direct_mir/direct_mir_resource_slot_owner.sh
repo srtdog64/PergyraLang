@@ -36,7 +36,7 @@ mkdir -p "$WORK_DIR"
 FIXTURE=tests/self_hosted/fixtures/resource_slot_general_route.pgy
 PROGRAMS=(
     "$FIXTURE"
-    tests/self_hosted/fixtures/slot_release_loop_claim_ok.pgy
+    tests/self_hosted/fixtures/resource_slot_loop_claim.pgy
     examples/ownership_demo.pgy
     tests/cases/backend_compare/three_slots_cross_update/main.pgy
     tests/cases/backend_compare/while_loop_slot_read/main.pgy
