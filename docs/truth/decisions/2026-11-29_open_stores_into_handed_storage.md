@@ -2,8 +2,9 @@
 
 Asked by: the Claude fix lane re-landing the reverted inout field copy
 (`5729cb96f`) and S2 rebind ordinal (`8e08acfee`) commits, after the
-coordinator asked for one ownership contract instead of exceptions. Not
-decided; S2 stays reverted.
+coordinator asked for one ownership contract instead of exceptions.
+Answered 2026-11-29 by the user with option 1:
+[decision](2026-11-29_stores_into_handed_storage_are_copied.md).
 
 ## The contract that landed, and its other half
 

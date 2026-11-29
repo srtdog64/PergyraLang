@@ -69,3 +69,5 @@ the one it replaces. OPEN files wait for the user.
 | 2026-11-29 | [`semantic.loop_flow_summary` and `semantic.resource_flow_universe` close by scope](2026-11-29_flow_state_rows_close_by_scope.md) | in force |
 | 2026-11-29 | [`semantic.callable_receiver_carriage` closes by scope](2026-11-29_receiver_carriage_closes_by_scope.md) | in force |
 | 2026-11-29 | [`air.evidence_graph` closes by scope](2026-11-29_air_evidence_graph_closes_by_scope.md) | in force |
+| 2026-11-29 | [What a callee stores into, or keeps from, storage it was handed](2026-11-29_open_stores_into_handed_storage.md) | answered 2026-11-29 |
+| 2026-11-29 | [A callee copies what it stores into storage it was handed](2026-11-29_stores_into_handed_storage_are_copied.md) | in force |
