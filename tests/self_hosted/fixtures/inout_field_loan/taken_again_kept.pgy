@@ -1,0 +1,19 @@
+// The callee takes the field, restores it, then takes it again and keeps it
+// in the local until it returns. Both takes are loans of the caller's
+// storage: the callee releases neither. The caller's record is not released
+// either: the member rebind's ordinal still blocks a local row of Main (S2,
+// held open).
+struct Pair { value: Array<String>; }
+
+func Count(inout pair: Pair) -> Int {
+    let first: Array<String> = pair.value;
+    pair.value = first;
+    let second: Array<String> = pair.value;
+    return ArrayLength(second);
+}
+
+func Main() -> Void {
+    var pair: Pair = Pair(["borrowed"]);
+    Log(Count(pair));
+    Log(pair.value[0]);
+}

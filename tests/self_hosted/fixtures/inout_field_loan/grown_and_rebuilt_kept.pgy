@@ -1,0 +1,47 @@
+// The compiler's take-grow-write-back shape
+// (SemanticAstIterationSyntheticGraphRootsAttach): two fields taken through
+// a local alias of an inout record, grown, handed to a function that keeps
+// them in the record it returns, and that record written back into the
+// formal. The write-back puts the grown storage back into the caller's
+// record; the callee releases none of it. The caller's record is not
+// released either: the member rebind's ordinal still blocks a local row of
+// Main (S2, held open).
+struct Arena { texts: Array<String>; names: Array<String>; ready: Bool; }
+struct Graph { arena: Arena; roots: Int; }
+struct Analysis { graph: Graph; count: Int; }
+
+func ArenaFrom(texts: Array<String>, names: Array<String>) -> Arena {
+    return Arena(texts, names, false);
+}
+
+func Attach(inout analysis: Analysis, count: Int) -> Bool {
+    let graph: Graph = analysis.graph;
+    var texts: Array<String> = graph.arena.texts;
+    var names: Array<String> = graph.arena.names;
+    var i: Int = 0;
+    while i < count {
+        let name: String = Concat("n", ToString(i));
+        ArrayPush(texts, name);
+        ArrayPush(names, Concat("m", ToString(i)));
+        i = i + 1;
+    }
+    var arena: Arena = ArenaFrom(texts, names);
+    arena.ready = true;
+    analysis.graph = Graph(arena, graph.roots + 1);
+    return true;
+}
+
+func Main() -> Void {
+    var texts: Array<String> = [];
+    ArrayPush(texts, Concat("a", "b"));
+    var names: Array<String> = [];
+    ArrayPush(names, Concat("c", "d"));
+    let arena: Arena = Arena(texts, names, false);
+    let graph: Graph = Graph(arena, 1);
+    var analysis: Analysis = Analysis(graph, 0);
+    Log(Attach(analysis, 2));
+    Log(ArrayLength(analysis.graph.arena.names));
+    Log(analysis.graph.arena.texts[2]);
+    Log(analysis.graph.arena.names[2]);
+    Log(analysis.graph.roots);
+}

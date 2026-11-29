@@ -1,0 +1,17 @@
+// A take stored back into its field before the callee returns: the
+// write-back puts the same storage back, and the callee releases none of it.
+// The caller's record is not released either: the member rebind's ordinal
+// still blocks a local row of Main (S2, held open).
+struct Pair { value: Array<String>; }
+
+func Count(inout pair: Pair) -> Int {
+    let first: Array<String> = pair.value;
+    pair.value = first;
+    return ArrayLength(pair.value);
+}
+
+func Main() -> Void {
+    var pair: Pair = Pair([Concat("bor", "rowed")]);
+    Log(Count(pair));
+    Log(pair.value[0]);
+}

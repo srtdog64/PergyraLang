@@ -20,6 +20,7 @@ import "direct_mir_scalar_program_array_mutation_kind_owner.pgy";
 import "direct_mir_scalar_program_array_mutation_target_owner.pgy";
 import "direct_mir_scalar_program_value_result_union_owner.pgy";
 import "direct_mir_scalar_program_array_transform_owner.pgy";
+import "../../../mir/local_ref_identity_owner.pgy";
 
 func DirectMirScalarProgramArrayStringLocalNode(
     ref expressions: DirectMirScalarProgramExpressionSet, node: Int, target_local: Int
@@ -245,14 +246,20 @@ func DirectMirScalarProgramOperationInCycle(
     return false;
 }
 
-// A local defined from a by-value formal, from a member path of one, or from
-// another such local names storage the callee was handed: the caller still
-// holds it and releases it, a record the caller built releases it once, or
-// the caller handed it off and nobody releases it (decision 2026-11-15). The
-// callee releases nothing it was handed. Only a by-value carriage counts: an
-// inout, ref or owner-handle formal does not. A local with another definition
-// as well keeps it unreleased too: the leak is the fail-closed side.
-func DirectMirScalarProgramArrayStringByValueFormalStorage(
+// A local defined from a by-value, inout or ref formal, from a member path of
+// one, or from another such local names storage the callee was handed: the
+// caller still holds it and releases it, a record the caller built releases
+// it once, or the caller handed it off and nobody releases it (decision
+// 2026-11-15). The callee releases nothing it was handed. A field of an inout
+// formal taken into a local is a loan of the caller's storage: the caller's
+// record still names it, and a write-back of the local puts the same storage
+// back (decision 2026-10-23 admits a release only after an exact fresh
+// replacement, through an own hand-off). Only an owner-handle formal hands
+// the callee its storage. A formal the routine writes is read through the
+// local it is materialized into, which counts as the formal. A local with
+// another definition as well keeps it unreleased too: the leak is the
+// fail-closed side.
+func DirectMirScalarProgramArrayStringHandedFormalStorage(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int, target_local: Int
 ) -> Bool {
     var pending: Array<Int> = [target_local];
@@ -262,6 +269,15 @@ func DirectMirScalarProgramArrayStringByValueFormalStorage(
     let end: Int = plan.routines.operation_starts[routine] + plan.routines.operation_counts[routine];
     while cursor < ArrayLength(pending) {
         let local_row: Int = pending[cursor];
+        var formal: Int = -1;
+        if local_row >= 0 && local_row < ArrayLength(plan.local_ref_value_ids) {
+            formal = SelfMirLocalRefParameterOrdinalForOwner(plan.local_ref_value_ids[local_row],
+                plan.routines.source_syntax_ids[routine]);
+        }
+        if formal >= 0 && formal < plan.routines.parameter_counts[routine] {
+            let carriage: String = plan.routines.parameter_carriages[plan.routines.parameter_starts[routine] + formal];
+            if carriage == "value" || carriage == "value-result" || carriage == "readonly-ref" { return true; }
+        }
         var operation: Int = plan.routines.operation_starts[routine];
         while operation < end {
             let value: Int = plan.operation_result_values[operation];
@@ -280,8 +296,8 @@ func DirectMirScalarProgramArrayStringByValueFormalStorage(
                     if ordinal >= 0 && ordinal < plan.routines.parameter_counts[routine] {
                         let carriage: String = plan.routines.parameter_carriages[
                             plan.routines.parameter_starts[routine] + ordinal];
-                        if carriage == "value" &&
-                            !DirectMirScalarProgramParameterValueResultAt(plan, routine, ordinal) { return true; }
+                        if carriage == "value" || carriage == "value-result" ||
+                            carriage == "readonly-ref" { return true; }
                     }
                 }
                 if node >= 0 && plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprLocal() {

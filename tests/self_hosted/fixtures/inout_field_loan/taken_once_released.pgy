@@ -1,0 +1,15 @@
+// One field taken out of an inout formal, read and never stored back: the
+// local is a loan of the caller's storage. The callee releases nothing and
+// the caller reads and releases its own field.
+struct Pair { value: Array<String>; }
+
+func Count(inout pair: Pair) -> Int {
+    let second: Array<String> = pair.value;
+    return ArrayLength(second) + StringLength(second[0]);
+}
+
+func Main() -> Void {
+    var pair: Pair = Pair([Concat("bor", "rowed")]);
+    Log(Count(pair));
+    Log(pair.value[0]);
+}

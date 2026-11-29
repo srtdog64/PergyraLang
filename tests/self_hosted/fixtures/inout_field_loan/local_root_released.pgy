@@ -1,0 +1,10 @@
+// A field taken from a record the routine owns is not a loan: the local
+// takes the storage and releases it once.
+struct Pair { value: Array<String>; }
+
+func Main() -> Void {
+    let pair: Pair = Pair(["borrowed"]);
+    let second: Array<String> = pair.value;
+    Log(ArrayLength(second));
+    Log(second[0]);
+}

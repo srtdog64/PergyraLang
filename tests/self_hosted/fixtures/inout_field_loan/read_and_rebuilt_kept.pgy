@@ -1,0 +1,29 @@
+// A field taken through a local alias of an inout record, read, and handed
+// to a function that keeps it in the record written back into the formal.
+// The callee releases none of it.
+struct Arena { texts: Array<String>; count: Int; }
+struct Graph { arena: Arena; }
+struct Analysis { graph: Graph; }
+
+func Rebuild(texts: Array<String>, count: Int) -> Arena {
+    return Arena(texts, count);
+}
+
+func Attach(inout analysis: Analysis) -> Int {
+    let graph: Graph = analysis.graph;
+    let texts: Array<String> = graph.arena.texts;
+    let first: Int = ArrayLength(texts);
+    let arena: Arena = Rebuild(texts, graph.arena.count + 1);
+    analysis.graph = Graph(arena);
+    return first;
+}
+
+func Main() -> Void {
+    var texts: Array<String> = [];
+    ArrayPush(texts, Concat("a", "b"));
+    let arena: Arena = Arena(texts, 1);
+    var analysis: Analysis = Analysis(Graph(arena));
+    Log(Attach(analysis));
+    Log(analysis.graph.arena.count);
+    Log(analysis.graph.arena.texts[0]);
+}

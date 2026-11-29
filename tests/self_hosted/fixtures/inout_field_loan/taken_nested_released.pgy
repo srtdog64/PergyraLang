@@ -1,0 +1,14 @@
+// A field two members below the inout formal is a loan the same way.
+struct Pair { value: Array<String>; }
+struct Outer { inner: Pair; }
+
+func Count(inout outer: Outer) -> Int {
+    let second: Array<String> = outer.inner.value;
+    return ArrayLength(second);
+}
+
+func Main() -> Void {
+    var outer: Outer = Outer(Pair([Concat("bor", "rowed")]));
+    Log(Count(outer));
+    Log(outer.inner.value[0]);
+}
