@@ -1,0 +1,12 @@
+// A DeviceSlot moved in a literal range of one iteration: native's move walk
+// takes the body twice, so the second pass moves it again.
+func TakeDevice(own dev: DeviceSlot<Int>) -> Int {
+    let value: Int = DeviceRead(dev);
+    ReleaseDeviceSlot(dev);
+    return value;
+}
+func Main() -> Void {
+    let dev: DeviceSlot<Int> = ClaimDeviceSlot();
+    DeviceWrite(dev, 8);
+    for i in 0..1 { Log(TakeDevice(dev)); }
+}

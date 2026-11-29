@@ -1,0 +1,10 @@
+// A borrowed DeviceSlot released by its callee: the caller's device would be
+// released under it.
+func Drop(ref dev: DeviceSlot<Int>) -> Void {
+    ReleaseDeviceSlot(dev);
+}
+func Main() -> Void {
+    let dev: DeviceSlot<Int> = ClaimDeviceSlot();
+    DeviceWrite(dev, 8);
+    Drop(dev);
+}

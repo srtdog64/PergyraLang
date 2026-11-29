@@ -1,0 +1,13 @@
+// An own call moves a DeviceSlot on every path native's move walk takes, the
+// arm a literal condition skips included, so a later move is refused.
+func TakeDevice(own dev: DeviceSlot<Int>) -> Int {
+    let value: Int = DeviceRead(dev);
+    ReleaseDeviceSlot(dev);
+    return value;
+}
+func Main() -> Void {
+    let dev: DeviceSlot<Int> = ClaimDeviceSlot();
+    DeviceWrite(dev, 8);
+    if false { Log(TakeDevice(dev)); }
+    Log(TakeDevice(dev));
+}

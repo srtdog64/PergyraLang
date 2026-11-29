@@ -1,0 +1,9 @@
+// A borrowed DeviceSlot handed to DeviceWrite inside a loop.
+func Fill(ref dev: DeviceSlot<Int>, n: Int) -> Void {
+    var i: Int = 0;
+    while i < n {
+        DeviceWrite(dev, i);
+        i = i + 1;
+    }
+}
+func Main() -> Void {}

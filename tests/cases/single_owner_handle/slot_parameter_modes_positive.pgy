@@ -1,0 +1,28 @@
+// Slot handles cross parameters with an explicit mode, and a type parameter's
+// default-mode formal still takes plain values read from them.
+func Keep<T>(value: T) -> T {
+    return value;
+}
+
+func Peek(ref slot: Slot<Int>) -> Int {
+    let value: Int = Keep(Read(slot));
+    return value + 1;
+}
+
+func Take(own dev: DeviceSlot<Int>) -> Int {
+    let value: Int = DeviceRead(dev);
+    ReleaseDeviceSlot(dev);
+    return value;
+}
+
+func Main() -> Void {
+    let s: Slot<Int> = ClaimSlot();
+    Write(s, 6);
+    Log(Peek(s));
+    let five: Int = Keep(5);
+    Log(five);
+    Release(s);
+    let dev: DeviceSlot<Int> = ClaimDeviceSlot();
+    DeviceWrite(dev, 9);
+    Log(Take(dev));
+}

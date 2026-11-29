@@ -1,0 +1,7 @@
+// A DeviceSlot parameter in the second position, never called, still needs
+// its mode.
+func Peek(n: Int, dev: DeviceSlot<Int>) -> Int {
+    return n;
+}
+
+func Main() -> Void {}

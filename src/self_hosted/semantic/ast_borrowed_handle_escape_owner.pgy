@@ -2,12 +2,21 @@
 // DeviceSlot): native's parameter escape summary for the anchored class
 // (type_checker_ownership_param_summary.c, slot_analyzer_escape.c), reported
 // as "Borrowed ref slot handle (anchored) ... cannot escape through
-// helper/function call". A `ref` handle formal is a borrow tied to its call
-// boundary. Passing it to an `own` formal of a source callable hands the
-// borrowed resource to a callee that may keep or release it, whatever
-// expression holds the call: a let, an assignment, a return, an argument, an
-// array element or an index. Native does not track that call as a move of the
-// formal; it refuses the escape.
+// helper/function call" or "... through return". A `ref` handle formal is a
+// borrow tied to its call boundary. It escapes when an executed statement
+// - hands it to an `own` formal of a source callable, which may keep or
+//   release it, whatever expression holds the call: a let, an assignment, a
+//   return, an argument, an array element or an index;
+// - hands it to any other callee at an argument the builtin retention registry
+//   (builtin_argument_retention_registry.def) does not list as borrowed for
+//   the call: Read and Write keep nothing of their slot, while DeviceRead,
+//   DeviceWrite and ReleaseDeviceSlot have no row, so their callee may keep or
+//   release the caller's device;
+// - returns it.
+// Native does not track the `own` call as a move of the formal; it refuses the
+// escape. A `ref` formal handed to another `ref` formal adds only that
+// callee's own summary, so a forwarding chain refuses the callee that hands it
+// on.
 //
 // Native's summary walks only statements its flow check publishes as
 // executed: not the arm a literal condition or a literal match subject skips,
@@ -15,13 +24,15 @@
 // a return. Those are the flow calculus's reachable statements here. Native
 // also executes a defer body where the defer stands, which the termination
 // facts leave out, so each reachable defer block is added with the same
-// calculus.
+// calculus. The slot release admission reads the same executed statements.
 //
-// Not decided here: a copy or return of the formal (the single-owner handle
-// verdict), release authority and release state (the slot release
-// admission), and a builtin argument native's retention registry keeps.
+// Not decided here: a copy of the formal (the single-owner handle verdict),
+// release authority and release state, and a borrowed DeviceSlot handed to an
+// `own` formal on a statement that does not execute, which native's
+// call-argument check refuses (the slot release admission).
 import "ast_body_flow_calculus_owner.pgy";
 import "ast_single_owner_handle_verdict_owner.pgy";
+import "builtin_argument_retention_projection_owner.pgy";
 
 // Rows of the `ref` anchored formals: their syntax ids and names.
 struct SemanticBorrowedHandleFormals {
@@ -43,13 +54,16 @@ func SemanticBorrowedHandleFormalsFrom(ref signatures: SemanticAstFunctionSignat
     return SemanticBorrowedHandleFormals(syntax_ids, names);
 }
 
-// The executed statements: the termination facts' reachable rows, extended by
-// every reachable defer block until no defer is added.
-func SemanticBorrowedHandleExecutedStatements(artifact: AstTreeArtifact,
-    ref analysis: SemanticAstArtifactAnalysis, ref statement_types: SemanticAstStatementTypeFacts,
+// The statements native's anchored handle checks execute: the termination
+// facts' reachable rows, extended by every reachable defer block until no
+// defer is added. False when the facts are not ready.
+func SemanticAnchoredHandleExecutedStatements(artifact: AstTreeArtifact,
+    ref signatures: SemanticAstFunctionSignatureFacts, ref statements: SemanticAstStatementFacts,
+    ref statement_types: SemanticAstStatementTypeFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref exhaustive_match_nodes: Array<Int>, ref termination: SemanticAstBodyTerminationFacts,
     inout executed: Array<Bool>
 ) -> Bool {
+    if !SemanticAstBodyTerminationFactsReady(artifact, signatures, termination) { return false; }
     var expanded: Array<Bool> = [];
     var node: Int = 0;
     while node < artifact.count {
@@ -67,8 +81,8 @@ func SemanticBorrowedHandleExecutedStatements(artifact: AstTreeArtifact,
                 let block: Option<Int> = SemanticAstBodyFlowBlockChild(artifact, node);
                 if !IsSome(block) { return false; }
                 let flow: SemanticAstBodyFlowFact = SemanticAstBodyFlowOfBlockObserved(artifact,
-                    analysis.statements, statement_types, analysis.expression_surfaces,
-                    exhaustive_match_nodes, termination, executed, UnwrapOption(block), true);
+                    statements, statement_types, surfaces, exhaustive_match_nodes, termination,
+                    executed, UnwrapOption(block), true);
                 if !flow.valid { return false; }
             }
             node = node + 1;
@@ -77,37 +91,80 @@ func SemanticBorrowedHandleExecutedStatements(artifact: AstTreeArtifact,
     return true;
 }
 
-// The first argument of one call that hands a `ref` anchored formal to an
-// `own` formal of the source callee, as a refusal.
+// The `ref` anchored formal a leaf names, as an index into the rows, or -1.
+func SemanticBorrowedHandleFormalAt(ref graph: SemanticExpressionGraphFacts,
+    ref formals: SemanticBorrowedHandleFormals, node: Int
+) -> Int {
+    let identity: SemanticExpressionBindingIdentityFact = SemanticExpressionGraphBindingIdentity(graph, node);
+    if graph.arena.topology.node_kinds[node] != AstExpressionNodeLeaf() || !identity.ok ||
+        identity.kind != SemanticExpressionBindingFormalParameter() {
+        return -1;
+    }
+    var index: Int = 0;
+    while index < ArrayLength(formals.syntax_ids) {
+        if formals.syntax_ids[index] == identity.syntax_id { return index; }
+        index = index + 1;
+    }
+    return -1;
+}
+
+// The first argument of one call that hands a `ref` anchored formal past its
+// call boundary: to an `own` formal of a source callee, or to another callee
+// at an argument the retention registry does not borrow.
 func SemanticBorrowedHandleCallVerdict(ref signatures: SemanticAstFunctionSignatureFacts,
     ref graph: SemanticExpressionGraphFacts, ref call: SemanticCallSpineView,
     ref formals: SemanticBorrowedHandleFormals, use_node: Int
 ) -> SemanticAstBodyVerdict {
     let callee: Option<Int> = SemanticAstFunctionSignatureIndexForNode(signatures,
         graph.arena.identities.call_target_syntax_ids[call.call_node]);
-    if !IsSome(callee) { return SemanticAstBodyVerdictOk(); }
-    let row: Int = UnwrapOption(callee);
-    let offset: Int = signatures.receiver_source_param_offsets[row];
+    // A builtin is a direct call the resolver bound to no source declaration.
+    var builtin: String = "";
+    if !IsSome(callee) && graph.arena.call_target_kinds[call.call_node] == SemanticCallTargetDirect() &&
+        graph.arena.identities.call_target_syntax_ids[call.call_node] == 0 {
+        builtin = graph.arena.call_target_names[call.call_node];
+    }
     var argument: Int = 0;
     while argument < ArrayLength(call.argument_nodes) {
-        let node: Int = call.argument_nodes[argument];
-        let identity: SemanticExpressionBindingIdentityFact = SemanticExpressionGraphBindingIdentity(graph, node);
-        var formal: Int = -1;
-        if graph.arena.topology.node_kinds[node] == AstExpressionNodeLeaf() && identity.ok &&
-            identity.kind == SemanticExpressionBindingFormalParameter() {
-            var index: Int = 0;
-            while index < ArrayLength(formals.syntax_ids) {
-                if formals.syntax_ids[index] == identity.syntax_id { formal = index; }
-                index = index + 1;
+        let formal: Int = SemanticBorrowedHandleFormalAt(graph, formals, call.argument_nodes[argument]);
+        if formal >= 0 && IsSome(callee) {
+            let row: Int = UnwrapOption(callee);
+            let offset: Int = signatures.receiver_source_param_offsets[row];
+            if argument + offset < signatures.param_counts[row] &&
+                signatures.param_modes[signatures.param_starts[row] + offset + argument] == 2 {
+                return SemanticAstBodyVerdictError("slot_borrow_escape", SemanticError3("slot_borrow_escape",
+                    "binding", formals.names[formal], "callee", signatures.names[row],
+                    "boundary", "own_parameter"), use_node);
             }
-        }
-        if formal >= 0 && argument + offset < signatures.param_counts[row] &&
-            signatures.param_modes[signatures.param_starts[row] + offset + argument] == 2 {
+        } else if formal >= 0 && !SemanticBuiltinArgumentBorrowedForCall(builtin, argument) {
             return SemanticAstBodyVerdictError("slot_borrow_escape", SemanticError3("slot_borrow_escape",
-                "binding", formals.names[formal], "callee", signatures.names[row],
-                "boundary", "own_parameter"), use_node);
+                "binding", formals.names[formal], "callee", builtin,
+                "boundary", "unborrowed_argument"), use_node);
         }
         argument = argument + 1;
+    }
+    return SemanticAstBodyVerdictOk();
+}
+
+// An executed value return of a `ref` anchored formal.
+func SemanticBorrowedHandleReturnVerdict(ref analysis: SemanticAstArtifactAnalysis,
+    ref formals: SemanticBorrowedHandleFormals, ref executed: Array<Bool>
+) -> SemanticAstBodyVerdict {
+    var row: Int = 0;
+    while row < ArrayLength(analysis.statements.node_ids) {
+        let node_id: Int = analysis.statements.node_ids[row];
+        if analysis.statements.kind_tags[row] == TypedAstKindValueReturnStmtTag() && executed[node_id] {
+            let root: Option<Int> = SemanticAstExpressionGraphRootForNode(
+                analysis.expression_surfaces, node_id, AstExpressionLaneAtom());
+            if IsSome(root) {
+                let formal: Int = SemanticBorrowedHandleFormalAt(analysis.expression_surfaces.expression_graph,
+                    formals, UnwrapOption(root));
+                if formal >= 0 {
+                    return SemanticAstBodyVerdictError("slot_borrow_escape", SemanticError2("slot_borrow_escape",
+                        "binding", formals.names[formal], "boundary", "return"), node_id);
+                }
+            }
+        }
+        row = row + 1;
     }
     return SemanticAstBodyVerdictOk();
 }
@@ -122,15 +179,14 @@ func SemanticAstBorrowedHandleEscapeVerdict(artifact: AstTreeArtifact,
     let invalid: SemanticAstBodyVerdict = SemanticAstBodyVerdictError("ast_artifact_invalid",
         SemanticError1("ast_artifact_invalid", "owner", "borrowed_handle_escape"), -1);
     let count: Int = SemanticExpressionGraphArenaNodeCount(analysis.expression_surfaces.expression_graph.arena);
-    if !SemanticAstBodyTerminationFactsReady(artifact, analysis.signatures, termination) ||
-        !call_roots.ok || ArrayLength(call_roots.root_nodes) != count {
-        return invalid;
-    }
     var executed: Array<Bool> = [];
-    if !SemanticBorrowedHandleExecutedStatements(artifact, analysis, statement_types,
-            exhaustive_match_nodes, termination, executed) {
+    if !call_roots.ok || ArrayLength(call_roots.root_nodes) != count ||
+        !SemanticAnchoredHandleExecutedStatements(artifact, analysis.signatures, analysis.statements,
+            statement_types, analysis.expression_surfaces, exhaustive_match_nodes, termination, executed) {
         return invalid;
     }
+    let returned: SemanticAstBodyVerdict = SemanticBorrowedHandleReturnVerdict(analysis, formals, executed);
+    if !returned.ok { return returned; }
     // Each root owns the arena nodes after the previous root; its surface
     // names the statement that holds the expression.
     var last_root: Int = -1;

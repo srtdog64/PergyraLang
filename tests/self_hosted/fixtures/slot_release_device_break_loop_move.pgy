@@ -1,0 +1,16 @@
+// A DeviceSlot moved before a break: native's move walk takes the body again
+// from where it ended, so the move repeats.
+func TakeDevice(own dev: DeviceSlot<Int>) -> Int {
+    let value: Int = DeviceRead(dev);
+    ReleaseDeviceSlot(dev);
+    return value;
+}
+func Main() -> Void {
+    let dev: DeviceSlot<Int> = ClaimDeviceSlot();
+    DeviceWrite(dev, 8);
+    while true {
+        Log(TakeDevice(dev));
+        break;
+    }
+    Log(2);
+}

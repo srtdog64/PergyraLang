@@ -1,0 +1,63 @@
+// Release and move paths native admits. A release, or an own call that
+// releases a local Slot, in a match arm a literal subject skips does not run:
+// a later use of the slot is admitted, also inside a loop, for several
+// skipped cases, an or-pattern, a nested match and an arm after the one the
+// literal selects. (A Bool subject is admitted too; the default route's MIR
+// producer has no Bool match subject yet.)
+// An own or ref Slot formal handed to an own parameter is no move.
+func TakeSlot(own slot: Slot<Int>) -> Int { return Read(slot) * 2; }
+func TakeDevice(own dev: DeviceSlot<Int>) -> Int {
+    let value: Int = DeviceRead(dev);
+    ReleaseDeviceSlot(dev);
+    return value;
+}
+func DeadArmRef(ref slot: Slot<Int>) -> Int {
+    match 1 { case 2: Log(TakeSlot(slot)); default: Log(10); }
+    return Read(slot) + 1;
+}
+func Twice(own slot: Slot<Int>) -> Int {
+    let first: Int = TakeSlot(slot);
+    return first + TakeSlot(slot) + Read(slot);
+}
+func Repeat(own slot: Slot<Int>, n: Int) -> Int {
+    var total: Int = 0;
+    var i: Int = 0;
+    while i < n {
+        total = total + TakeSlot(slot);
+        i = i + 1;
+    }
+    return total;
+}
+// A DeviceSlot released only in a skipped arm is still live. (Native C
+// claims a DeviceSlot local wrongly in a function that also holds a Slot.)
+func DeviceArms() -> Int {
+    let dev: DeviceSlot<Int> = ClaimDeviceSlot();
+    DeviceWrite(dev, 9);
+    match 1 { case 2: ReleaseDeviceSlot(dev); default: Log(8); }
+    match 1 { case 2: ReleaseDeviceSlot(dev); default: Log(9); }
+    Log(DeviceRead(dev));
+    return TakeDevice(dev);
+}
+func Main() -> Void {
+    let s: Slot<Int> = ClaimSlot();
+    Write(s, 3);
+    match 1 { case 2: Release(s); default: Log(1); }
+    match 1 { case 2: Log(TakeSlot(s)); case 1: Log(2); }
+    match 2 { case 1: Release(s); case 3: Release(s); default: Log(3); }
+    match 1 { case 1: Log(4); default: Release(s); }
+    match 1 { case 2 | 3: Release(s); default: Log(5); }
+    match 1 { case 1: match 2 { case 3: Release(s); default: Log(6); } default: Release(s); }
+    match 1 { case 1: Log(7); case 1: Release(s); default: Log(0); }
+    var i: Int = 0;
+    while i < 2 {
+        match 1 { case 2: Release(s); default: Log(i); }
+        i = i + 1;
+    }
+    Log(Read(s));
+    Log(DeadArmRef(s));
+    Log(Twice(s));
+    let t: Slot<Int> = ClaimSlot();
+    Write(t, 5);
+    Log(Repeat(t, 3));
+    Log(DeviceArms());
+}

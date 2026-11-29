@@ -53,6 +53,7 @@ func SemanticDiagnosticCodes() -> Array<String> {
         "single_owner_handle_not_consumed",
         "single_owner_handle_boundary",
         "anchored_handle_copy",
+        "anchored_handle_parameter_mode",
         "slot_release_not_owner",
         "slot_double_release",
         "device_slot_double_release",
@@ -167,6 +168,7 @@ func SemanticDiagnosticOracleCode(code: String) -> String {
     if code == "subject_value_copy" || code == "subject_value_return" { return "PGY_SEM_ANCHORED_HANDLE_COPY"; }
     if code == "single_owner_handle_copy" { return "PGY_SEM_ANCHORED_HANDLE_COPY"; }
     if code == "anchored_handle_copy" { return "PGY_SEM_ANCHORED_HANDLE_COPY"; }
+    if code == "anchored_handle_parameter_mode" { return "PGY_SEM_TYPE_MISMATCH"; }
     if code == "slot_release_not_owner" || code == "device_slot_double_release" { return "PGY_SEM_BUILTIN_ARGS_INVALID"; }
     if code == "slot_double_release" { return "PGY_SEM_SLOT_DOUBLE_RELEASE"; }
     if code == "slot_read_after_release" || code == "slot_write_after_release" ||

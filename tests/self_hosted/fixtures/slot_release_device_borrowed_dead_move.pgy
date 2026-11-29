@@ -1,0 +1,17 @@
+// A borrowed DeviceSlot handed to an own parameter is refused on every path
+// native's call-argument check takes, a loop that never runs included.
+func TakeDevice(own dev: DeviceSlot<Int>) -> Int {
+    let value: Int = DeviceRead(dev);
+    ReleaseDeviceSlot(dev);
+    return value;
+}
+func Probe(ref dev: DeviceSlot<Int>, n: Int) -> Int {
+    while false { Log(TakeDevice(dev)); }
+    return n;
+}
+func Main() -> Void {
+    let dev: DeviceSlot<Int> = ClaimDeviceSlot();
+    DeviceWrite(dev, 8);
+    Log(Probe(dev, 2));
+    ReleaseDeviceSlot(dev);
+}

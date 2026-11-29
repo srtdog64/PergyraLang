@@ -5,7 +5,9 @@
 # would leave the other dangling. Native semantic owns the rule in
 # type_checker_builtin_owner_let_contract.c; the self-host semantic owns it in
 # ast_single_owner_handle_verdict_owner.pgy. Slot, SecureSlot and DeviceSlot
-# are anchored resource handles under the same copy rule. No aggregate (field,
+# are anchored resource handles under the same copy rule, and cross a
+# parameter only as `own` or `ref` (a default-mode formal or a type
+# parameter's default-mode formal is refused). No aggregate (field,
 # payload, element) may store either kind: the admission is the affine storage
 # owner shared with Future (type_checker_future_lifecycle.c and
 # ast_future_storage_admission_owner.pgy); a Some(handle) payload used to
@@ -156,6 +158,14 @@ expect_refused zone_field_assign_escape "$COPY" native-c
 expect_unsupported zone_field_assign_escape default-c
 expect_refused text_builder_released PGY_SEM_MOVE_FROM_RELEASED native-c default-c default-llvm
 expect_refused text_builder_return_live PGY_SEM_OWNER_NOT_CONSUMED native-c default-c default-llvm
+# An anchored handle crosses a parameter only as `own` or `ref`: as a formal
+# (type_checker_func_param_contract.c) and as an argument of a type
+# parameter's default-mode formal (type_checker_ownership_call.c), also in an
+# arm that never runs.
+for name in slot_default_parameter device_slot_default_parameter slot_default_method_parameter \
+    slot_generic_default_argument slot_generic_dead_argument slot_generic_borrowed_argument; do
+    expect_refused "$name" PGY_SEM_TYPE_MISMATCH native-c default-c default-llvm
+done
 
 expect_output rc-shared-clone "$FIXTURES/rc_shared_clone_positive.pgy" \
     $'5\n5\n5' native-c native-llvm
@@ -167,6 +177,8 @@ expect_output allocator-borrowed-parameter \
 expect_output text-builder-lifecycle \
     tests/cases/backend_compare/text_builder_lifecycle/main.pgy \
     'PergyraLang' native-c native-llvm default-c default-llvm
+expect_output slot-parameter-modes "$FIXTURES/slot_parameter_modes_positive.pgy" \
+    $'7\n5\n9' native-c native-llvm default-c
 
 expect_panic rc_double_drop_runtime "RcDrop on invalid Rc" native-c native-llvm
 expect_panic weak_double_drop_runtime "WeakDrop on invalid Weak" native-c native-llvm

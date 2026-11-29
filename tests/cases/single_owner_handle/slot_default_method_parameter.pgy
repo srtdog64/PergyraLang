@@ -1,0 +1,7 @@
+// A method's Slot parameter needs its mode like a function's.
+class Sink {
+    let n: Int;
+    func Peek(self, slot: Slot<Int>) -> Int { return self.n; }
+}
+
+func Main() -> Void {}

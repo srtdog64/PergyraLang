@@ -1,0 +1,13 @@
+// A borrowed Slot handed on to a type parameter's default-mode formal, in a
+// generic method.
+class Sink {
+    let n: Int;
+    func Keep<T>(self, value: T) -> Int { return self.n; }
+}
+
+func Probe(ref slot: Slot<Int>) -> Int {
+    let sink: Sink = Sink(3);
+    return sink.Keep(slot);
+}
+
+func Main() -> Void {}

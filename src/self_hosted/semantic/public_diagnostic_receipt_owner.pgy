@@ -80,6 +80,10 @@ func SemanticPublicDiagnosticIdentityForOwnedCode(
     if code == "single_owner_handle_copy" {
         return SemanticPublicDiagnosticIdentity(true, "semantic:movable_handle:copy_attempt", "use-move-or-retain-binding");
     }
+    // Native type_checker_func_param_contract.c and type_checker_ownership_call.c.
+    if code == "anchored_handle_parameter_mode" {
+        return SemanticPublicDiagnosticIdentity(true, "semantic:slot_param:qualifier_missing", "annotate-slot-param-qualifier");
+    }
     if code == "single_owner_handle_owner_required" || code == "slot_release_not_owner" ||
         code == "device_slot_double_release" {
         return SemanticPublicDiagnosticIdentity(true, "semantic:builtin:signature_mismatch", "match-builtin-signature");

@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 # Release and move state of anchored resource handles (Slot, SecureSlot,
 # DeviceSlot) through branches, loops, breaks, match arms and short circuits.
-# Native semantic tracks slot_info.state and is_consumed per path
-# (type_checker_builtins_slotops.c and its peers); the self-host semantic owns
-# the same rule in ast_slot_release_admission_owner.pgy. The default routes
-# used to accept these programs and abort at run time on the runtime's
-# double-release guard, or read a released slot. This gate checks that:
+# Native semantic tracks slot_info.state and is_consumed per executed path
+# (type_checker_builtins_slotops.c and its peers), and its moved-argument
+# owner moves a DeviceSlot on every path (default_aggregate_move_owner.c); the
+# self-host semantic owns both rules in ast_slot_release_admission_owner.pgy.
+# The default routes used to accept these programs and abort at run time on
+# the runtime's double-release guard, or read a released slot; they also
+# refused a use after a release in a match arm a literal subject skips, and a
+# Slot formal handed to an own parameter twice, which native admits. This
+# gate checks that:
 # - native and both default routes refuse each program with the same first
 #   public code, leave no binary, and the default routes name the owned code;
 # - the release paths native admits still compile on every route and print
@@ -91,6 +95,14 @@ expect_refused "$F/slot_release_device_loop.pgy" PGY_SEM_BUILTIN_ARGS_INVALID de
 expect_refused "$F/slot_release_ref_param_release.pgy" PGY_SEM_BUILTIN_ARGS_INVALID slot_release_not_owner
 expect_refused "$F/slot_release_borrow_released.pgy" PGY_SEM_SLOT_RELEASED slot_borrow_released
 expect_refused "$F/slot_release_device_moved_read.pgy" PGY_SEM_MOVE_FROM_RELEASED slot_move_from_released
+# Native's move walk counts a DeviceSlot moved on every path, the arm a
+# literal condition skips and a loop that never runs included, and walks each
+# loop body again from where it ended; its call-argument check refuses a
+# borrowed DeviceSlot handed to an own parameter on the same paths.
+for probe in dead_move never_loop_move once_loop_move break_loop_move; do
+    expect_refused "$F/slot_release_device_$probe.pgy" PGY_SEM_MOVE_FROM_RELEASED slot_move_from_released
+done
+expect_refused "$F/slot_release_device_borrowed_dead_move.pgy" PGY_SEM_BORROW_ESCAPE slot_borrow_escape
 
 # expect_runs NAME OUTPUT: every route admits a release path native admits
 # and prints OUTPUT (newlines as spaces). The default LLVM route has no Slot
@@ -116,5 +128,6 @@ expect_runs() {
 }
 
 expect_runs slot_release_paths_ok "1 2 0 3 4 5 8 3 17 "
+expect_runs slot_release_dead_arm_paths_ok "1 2 3 4 5 6 7 0 1 3 10 4 15 30 8 9 9 9 "
 
-echo "[$LABEL] PASS: 15 programs refused on native and both default routes with one public code; the release-path program runs equal on native C/LLVM and default C, semantically admitted on default LLVM ($LLVM_CODEGEN_GAPS refused later by its Slot code generation)"
+echo "[$LABEL] PASS: 20 programs refused on native and both default routes with one public code; 2 release-path programs run equal on native C/LLVM and default C, semantically admitted on default LLVM ($LLVM_CODEGEN_GAPS refused later by its Slot code generation)"

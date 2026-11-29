@@ -1,0 +1,13 @@
+// A DeviceSlot moved in the body of `while false` counts as moved: native's
+// move walk takes every loop body.
+func TakeDevice(own dev: DeviceSlot<Int>) -> Int {
+    let value: Int = DeviceRead(dev);
+    ReleaseDeviceSlot(dev);
+    return value;
+}
+func Main() -> Void {
+    let dev: DeviceSlot<Int> = ClaimDeviceSlot();
+    DeviceWrite(dev, 8);
+    while false { Log(TakeDevice(dev)); }
+    Log(DeviceRead(dev));
+}

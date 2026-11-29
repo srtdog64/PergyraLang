@@ -8,7 +8,9 @@
 // dangling. An anchored handle names one resource the same way: a let, return
 // or element/payload copy of a slot binding duplicates it, and a slot local is
 // never rebound (native: type_checker_ownership_let.c and
-// type_checker_ownership_assign.c). A by-value parameter borrows the caller's handle, so the callee
+// type_checker_ownership_assign.c). An anchored handle crosses a parameter only
+// with an explicit mode, `own` or `ref`, as a formal and as an argument.
+// A by-value parameter borrows the caller's handle, so the callee
 // may read it but not release it. A TextBuilder also keeps its bounded owner
 // rung: one immutable local made by TextBuilderNew at its function's top
 // level, named by every use, and finished or dropped exactly once in that
@@ -21,6 +23,7 @@ import "ast_body_verdict_owner.pgy";
 import "ast_initializer_type_fact_owner.pgy";
 import "ast_assignment_type_fact_owner.pgy";
 import "ast_expression/ast_expression_graph_call_view_owner.pgy";
+import "ast_expression/ast_expression_graph_call_argument_edge_owner.pgy";
 import "ast_generic_specialization_fact_owner.pgy";
 import "ast_expression/ast_expression_graph_view_owner.pgy";
 import "ast_expression/ast_expression_identity_fact_owner.pgy";
@@ -60,8 +63,11 @@ func SemanticSingleOwnerHandleInvalid(owner: String, node_id: Int) -> SemanticAs
         SemanticError1("ast_artifact_invalid", "owner", owner), node_id);
 }
 
-// A TextBuilder cannot cross a parameter or return boundary.
-func SemanticSingleOwnerTextBuilderBoundary(
+// A TextBuilder cannot cross a parameter or return boundary. An anchored
+// handle parameter declares its boundary: `own` transfers the handle and
+// `ref` borrows it, so a default-mode one is refused (native
+// type_checker_func_param_contract.c, per parameter in that order).
+func SemanticSingleOwnerHandleParameterBoundary(
     ref signatures: SemanticAstFunctionSignatureFacts
 ) -> SemanticAstBodyVerdict {
     var row: Int = 0;
@@ -70,6 +76,11 @@ func SemanticSingleOwnerTextBuilderBoundary(
             return SemanticAstBodyVerdictError("single_owner_handle_boundary", SemanticError2(
                 "single_owner_handle_boundary", "parameter", signatures.param_names[row],
                 "type", "TextBuilder"), signatures.param_node_ids[row]);
+        }
+        if signatures.param_modes[row] == 0 && SemanticAnchoredHandleTypeName(signatures.param_types[row]) {
+            return SemanticAstBodyVerdictError("anchored_handle_parameter_mode", SemanticError2(
+                "anchored_handle_parameter_mode", "parameter", signatures.param_names[row],
+                "type", signatures.param_types[row]), signatures.param_node_ids[row]);
         }
         row = row + 1;
     }
@@ -198,7 +209,10 @@ func SemanticSingleOwnerHandleAssignments(
 }
 
 // Only a handle held by a local of the returning function moves out; a
-// parameter, field or element still belongs to someone else.
+// parameter, field or element still belongs to someone else. A returned `ref`
+// anchored formal is a borrow escaping its call boundary, which the borrowed
+// handle escape owner refuses on the returns native executes (native's return
+// summary).
 func SemanticSingleOwnerHandleReturns(
     analysis: SemanticAstArtifactAnalysis,
     box_builtin: Bool
@@ -219,9 +233,18 @@ func SemanticSingleOwnerHandleReturns(
                 if !IsSome(root) { return SemanticSingleOwnerHandleInvalid("SingleOwnerHandleReturn", node_id); }
                 let value: Int = UnwrapOption(root);
                 let kind: Int = graph.arena.topology.node_kinds[value];
-                if (kind == AstExpressionNodeLeaf() && graph.arena.identities.binding_kinds[value] ==
+                let identity: SemanticExpressionBindingIdentityFact = SemanticExpressionGraphBindingIdentity(graph, value);
+                var borrowed: Bool = false;
+                var formal: Int = 0;
+                while anchored && kind == AstExpressionNodeLeaf() && identity.ok &&
+                    formal < ArrayLength(analysis.signatures.param_node_ids) {
+                    borrowed = borrowed || (analysis.signatures.param_node_ids[formal] == identity.syntax_id &&
+                        analysis.signatures.param_modes[formal] == 3);
+                    formal = formal + 1;
+                }
+                if !borrowed && ((kind == AstExpressionNodeLeaf() && graph.arena.identities.binding_kinds[value] ==
                     SemanticExpressionBindingFormalParameter()) ||
-                    kind == AstExpressionNodeMemberAccess() || kind == AstExpressionNodeIndex() {
+                    kind == AstExpressionNodeMemberAccess() || kind == AstExpressionNodeIndex()) {
                     var code: String = "single_owner_handle_copy";
                     if anchored { code = "anchored_handle_copy"; }
                     return SemanticAstBodyVerdictError(code, SemanticError2(
@@ -338,8 +361,38 @@ func SemanticSingleOwnerTextBuilderOperation(
     return SemanticAstBodyVerdictOk();
 }
 
+// An anchored handle named as the argument of a source callee whose formal has
+// no mode, a type parameter included, like the formal itself (native
+// type_checker_ownership_call.c). Native checks every argument it type checks,
+// so an arm a literal skips counts too.
+func SemanticAnchoredHandleArgumentModeVerdict(
+    ref signatures: SemanticAstFunctionSignatureFacts,
+    ref graph: SemanticExpressionGraphFacts,
+    edge_node: Int,
+    argument: Int,
+    use_node: Int
+) -> SemanticAstBodyVerdict {
+    let edge: SemanticCallArgumentEdgeView = SemanticCallArgumentEdgeFromGraph(graph, edge_node);
+    if !edge.ok || edge.argument_node != argument {
+        return SemanticSingleOwnerHandleInvalid("AnchoredHandleArgument", use_node);
+    }
+    let callee: Option<Int> = SemanticAstFunctionSignatureIndexForNode(signatures,
+        graph.arena.identities.call_target_syntax_ids[edge.call_node]);
+    if !IsSome(callee) { return SemanticAstBodyVerdictOk(); }
+    let row: Int = UnwrapOption(callee);
+    let formal: Int = signatures.receiver_source_param_offsets[row] + edge.ordinal;
+    if formal >= signatures.param_counts[row] ||
+        signatures.param_modes[signatures.param_starts[row] + formal] != 0 {
+        return SemanticAstBodyVerdictOk();
+    }
+    let text: String = graph.arena.node_texts[argument];
+    let callee_name: String = signatures.names[row];
+    return SemanticAstBodyVerdictError("anchored_handle_parameter_mode", SemanticError2(
+        "anchored_handle_parameter_mode", "argument", text, "callee", callee_name), use_node);
+}
+
 // Every direct builtin call in source order: AllocatorDestroy of a borrowed
-// parameter, and the TextBuilder operations.
+// parameter, and the TextBuilder operations; and every call argument's mode.
 func SemanticSingleOwnerHandleCalls(
     artifact: AstTreeArtifact,
     analysis: SemanticAstArtifactAnalysis,
@@ -410,6 +463,19 @@ func SemanticSingleOwnerHandleCalls(
                     }
                     if !verdict.ok { return verdict; }
                 }
+                var argument: Int = -1;
+                if graph.arena.topology.node_kinds[node] == AstExpressionNodeCallArgument() {
+                    argument = graph.arena.topology.right_children[node];
+                }
+                if argument >= 0 && argument < count &&
+                    graph.arena.topology.node_kinds[argument] == AstExpressionNodeLeaf() {
+                    let argument_type: String = leaf_types[argument];
+                    if SemanticAnchoredHandleTypeName(argument_type) {
+                        let mode: SemanticAstBodyVerdict = SemanticAnchoredHandleArgumentModeVerdict(
+                            analysis.signatures, graph, node, argument, use_node);
+                        if !mode.ok { return mode; }
+                    }
+                }
                 node = node + 1;
             }
             last_root = root_id;
@@ -468,7 +534,7 @@ func SemanticAstSingleOwnerHandleVerdictFromResolvedFacts(
     // A source declaration named Box owns that spelling; Box<...> is then a
     // user type, not the builtin handle.
     let box_builtin: Bool = !IsSome(SemanticAstNominalConstructorIndexForName(analysis.constructors, "Box"));
-    var verdict: SemanticAstBodyVerdict = SemanticSingleOwnerTextBuilderBoundary(analysis.signatures);
+    var verdict: SemanticAstBodyVerdict = SemanticSingleOwnerHandleParameterBoundary(analysis.signatures);
     let node_ids: Array<Int> = []; let function_ids: Array<Int> = []; let scope_ids: Array<Int> = [];
     let names: Array<String> = []; let consume_ids: Array<Int> = [];
     var builders: SemanticSingleOwnerTextBuilders = SemanticSingleOwnerTextBuilders(

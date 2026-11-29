@@ -1,0 +1,12 @@
+// Release authority is checked on the body walk, before the escape summary:
+// the own formal released in the first function is the first refusal, not
+// the borrowed escape that follows it.
+func TakeSlot(own slot: Slot<Int>) -> Int {
+    let value: Int = Read(slot);
+    Release(slot);
+    return value;
+}
+func Probe(ref slot: Slot<Int>) -> Int {
+    return TakeSlot(slot) + 1;
+}
+func Main() -> Void {}

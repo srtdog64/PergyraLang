@@ -17,11 +17,10 @@ func DeadMoves(ref slot: Slot<Int>, n: Int) -> Int {
     return Read(slot);
     Log(TakeSlot(slot));
 }
-// The release state does not skip a literal subject's other arms, so no
-// later use of the slot follows this match.
+// The arm the literal subject skips never runs, so the slot is read after it.
 func DeadArm(ref slot: Slot<Int>, n: Int) -> Int {
     match 1 { case 2: Log(TakeSlot(slot)); default: Log(n); }
-    return n + 1;
+    return Read(slot) + n;
 }
 func Pair(ref a: Slot<Int>, own b: Slot<Int>) -> Int { return TakeSlot(b) + Read(a); }
 func TakeDevice(own dev: DeviceSlot<Int>) -> Int {

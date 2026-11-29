@@ -2,22 +2,40 @@
 // DeviceSlot) through structured source flow, as the native checker keeps
 // slot_info.state and is_consumed (type_checker_builtins_slotops.c,
 // type_checker_builtins_device_slot.c, type_checker_builtins_stdlib_body.c,
-// type_checker_ownership_call.c, type_checker_expr.c).
-// A local Slot or SecureSlot is released by Release or by a move into an own
-// parameter; only that local may Release it. A DeviceSlot local is released
-// by ReleaseDeviceSlot and moved by an own parameter; a handle parameter is
-// moved by an own parameter. A path join keeps either state from any path
-// (native merge_resource_states), so a handle released on one path is
-// released after the join. A loop runs its body again while its backedge adds
-// state, except a literal range of one iteration. Both operands of a short
-// circuit are checked, and a deferred block is checked where it stands
-// without changing the state. The binding rows are the Future lifecycle's
-// lexical rows.
+// type_checker_ownership_call.c, type_checker_expr.c) and as its moved-argument
+// owner walks own calls (default_aggregate_move_owner.c). Each body is walked
+// twice, once per native rule.
+// - The release pass follows the statements native executes, the borrowed
+//   escape owner's executed statements: not the arm a literal condition or a
+//   literal match subject skips, `while false`, an empty literal range, or a
+//   statement after its block ends the path. A local Slot or SecureSlot is
+//   released by Release or by a move into an own parameter; only that local
+//   may Release it. A DeviceSlot is released by ReleaseDeviceSlot. An inout
+//   Slot or SecureSlot formal is moved by an own parameter. A path join keeps
+//   either state from any path (native merge_resource_states), so a handle
+//   released on one path is released after the join. A loop runs its body
+//   again while its backedge adds state, except a literal range of one
+//   iteration. It runs on source artifacts only: a tree rebuilt from MIR has
+//   lost the literal subjects and conditions it reads, and the source pass
+//   already ran it.
+// - The move pass follows every path up to a statement that ends it, the arms
+//   a literal skips and loops that never run included, and walks each loop
+//   body again from where it ended. An own parameter moves a DeviceSlot, local
+//   or formal, and a later use of it is refused. A borrowed DeviceSlot handed
+//   to an own parameter is refused on the same paths (native's call-argument
+//   check); a borrowed Slot or SecureSlot escapes only where it executes, which
+//   the borrowed escape owner decides. An own or ref Slot or SecureSlot formal
+//   handed to an own parameter is no move on native.
+// Both operands of a short circuit are checked, and a deferred block is
+// checked where it stands without changing the state. The binding rows are
+// the Future lifecycle's lexical rows.
 import "ast_future_lifecycle_admission_owner.pgy";
 import "ast_body_flow_calculus_owner.pgy";
 import "ast_single_owner_handle_verdict_owner.pgy";
+import "ast_borrowed_handle_escape_owner.pgy";
 
-// State flags: 1 released, 2 moved. A branch owns its state storage.
+// State flags: 1 released, 2 moved. A branch owns its state storage. `moves`
+// selects the move pass.
 struct SemanticSlotFlow {
     verdict: SemanticAstBodyVerdict;
     continuing: Bool;
@@ -26,9 +44,10 @@ struct SemanticSlotFlow {
     break_states: Array<Int>;
     has_continue: Bool;
     continue_states: Array<Int>;
+    moves: Bool;
 }
 
-func SemanticSlotFlowFrom(ref states: Array<Int>, continuing: Bool) -> SemanticSlotFlow {
+func SemanticSlotFlowFrom(ref states: Array<Int>, continuing: Bool, moves: Bool) -> SemanticSlotFlow {
     var copied: Array<Int> = [];
     var index: Int = 0;
     while index < ArrayLength(states) {
@@ -36,7 +55,7 @@ func SemanticSlotFlowFrom(ref states: Array<Int>, continuing: Bool) -> SemanticS
     }
     let breaks: Array<Int> = []; let continues: Array<Int> = [];
     return SemanticSlotFlow(SemanticAstBodyVerdictOk(), continuing,
-        copied, false, breaks, false, continues);
+        copied, false, breaks, false, continues, moves);
 }
 
 func SemanticSlotReject(inout flow: SemanticSlotFlow, node_id: Int, code: String, name: String) -> Void {
@@ -72,9 +91,13 @@ func SemanticSlotMark(inout flow: SemanticSlotFlow, handle: Int, flag: Int) -> V
     if flag == 2 && !SemanticSlotMoved(flow, handle) { ArraySet(flow.states, handle, flow.states[handle] + 2); }
 }
 
+func SemanticSlotDevice(ref facts: SemanticFutureBindings, handle: Int) -> Bool {
+    return StartsWith(facts.types[handle], "DeviceSlot<");
+}
+
 // A local Slot or SecureSlot: native SYMBOL_SLOT, whose moves release it.
 func SemanticSlotOwningLocal(ref facts: SemanticFutureBindings, handle: Int) -> Bool {
-    return facts.parameter_modes[handle] < 0 && !StartsWith(facts.types[handle], "DeviceSlot<");
+    return facts.parameter_modes[handle] < 0 && !SemanticSlotDevice(facts, handle);
 }
 
 // A value use of the handle: a released owning local is a released borrow,
@@ -135,31 +158,57 @@ func SemanticSlotHandleAt(ref facts: SemanticFutureBindings, syntax_id: Int, exp
 }
 
 // The first argument of a slot builtin, checked against its state. Returns
-// false for a call that is not a slot builtin.
+// false for a call that is not a slot builtin. The move pass checks only that
+// the handle was not moved.
 func SemanticSlotBuiltinUse(ref facts: SemanticFutureBindings, inout flow: SemanticSlotFlow,
     syntax_id: Int, builtin: String, handle: Int) -> Bool {
     let name: String = facts.names[handle];
     let owning: Bool = SemanticSlotOwningLocal(facts, handle);
     var code: String = "";
-    if builtin == "Release" {
-        if !owning && !StartsWith(facts.types[handle], "DeviceSlot<") {
-            SemanticSlotReject(flow, syntax_id, "slot_release_not_owner", name);
-        } else if owning && SemanticSlotReleased(flow, handle) {
-            SemanticSlotReject(flow, syntax_id, "slot_double_release", name);
-        }
-        SemanticSlotMark(flow, handle, 1);
-        return true;
-    }
+    if builtin == "Release" { code = "slot_double_release"; }
     if builtin == "Read" { code = "slot_read_after_release"; }
     if builtin == "Write" { code = "slot_write_after_release"; }
     if builtin == "ReleaseDeviceSlot" { code = "device_slot_double_release"; }
     if builtin == "DeviceRead" || builtin == "DeviceWrite" { code = "device_slot_use_after_release"; }
     if code == "" { return false; }
+    if flow.moves {
+        if SemanticSlotMoved(flow, handle) { SemanticSlotReject(flow, syntax_id, "slot_move_from_released", name); }
+        return true;
+    }
+    if builtin == "Release" {
+        if !owning && !SemanticSlotDevice(facts, handle) {
+            SemanticSlotReject(flow, syntax_id, "slot_release_not_owner", name);
+        } else if owning && SemanticSlotReleased(flow, handle) {
+            SemanticSlotReject(flow, syntax_id, code, name);
+        }
+        SemanticSlotMark(flow, handle, 1);
+        return true;
+    }
     if SemanticSlotMoved(flow, handle) {
         SemanticSlotReject(flow, syntax_id, "slot_move_from_released", name);
     } else if SemanticSlotReleased(flow, handle) { SemanticSlotReject(flow, syntax_id, code, name); }
     if builtin == "ReleaseDeviceSlot" { SemanticSlotMark(flow, handle, 1); }
     return true;
+}
+
+// A handle argument of a source callee whose formal has `mode`. An own formal
+// releases a local Slot or SecureSlot and moves an inout Slot or SecureSlot
+// formal in the release pass, and moves a DeviceSlot in the move pass, where a
+// borrowed DeviceSlot is refused.
+func SemanticSlotArgument(ref facts: SemanticFutureBindings, inout flow: SemanticSlotFlow,
+    syntax_id: Int, handle: Int, mode: Int, inout moved_after: Array<Int>) -> Void {
+    let device: Bool = SemanticSlotDevice(facts, handle);
+    if flow.moves && mode == 2 && device && facts.parameter_modes[handle] == 3 {
+        SemanticSlotReject(flow, syntax_id, "slot_borrow_escape", facts.names[handle]);
+        return;
+    }
+    if !flow.moves && mode == 2 && SemanticSlotOwningLocal(facts, handle) && SemanticSlotReleased(flow, handle) {
+        SemanticSlotReject(flow, syntax_id, "slot_move_from_released", facts.names[handle]);
+    } else { SemanticSlotValueUse(facts, flow, syntax_id, handle); }
+    if mode == 2 && flow.moves == device &&
+        (device || facts.parameter_modes[handle] < 0 || facts.parameter_modes[handle] == 1) {
+        ArrayPush(moved_after, handle);
+    }
 }
 
 func SemanticSlotCall(ref facts: SemanticFutureBindings, inout flow: SemanticSlotFlow,
@@ -192,10 +241,7 @@ func SemanticSlotCall(ref facts: SemanticFutureBindings, inout flow: SemanticSlo
                 mode = facts.signatures.param_modes[facts.signatures.param_starts[row] + offset + argument];
             }
             checked = true;
-            if mode == 2 && SemanticSlotOwningLocal(facts, handle) && SemanticSlotReleased(flow, handle) {
-                SemanticSlotReject(flow, syntax_id, "slot_move_from_released", facts.names[handle]);
-            } else { SemanticSlotValueUse(facts, flow, syntax_id, handle); }
-            if mode == 2 { ArrayPush(moved_after, handle); }
+            SemanticSlotArgument(facts, flow, syntax_id, handle, mode, moved_after);
         }
         if !checked { SemanticSlotExpression(facts, flow, syntax_id, argument_id); }
         argument = argument + 1;
@@ -203,7 +249,7 @@ func SemanticSlotCall(ref facts: SemanticFutureBindings, inout flow: SemanticSlo
     var index: Int = 0;
     while index < ArrayLength(moved_after) && flow.verdict.ok {
         // A moved owning local is released (native SYMBOL_SLOT).
-        if SemanticSlotOwningLocal(facts, moved_after[index]) { SemanticSlotMark(flow, moved_after[index], 1); }
+        if !flow.moves && SemanticSlotOwningLocal(facts, moved_after[index]) { SemanticSlotMark(flow, moved_after[index], 1); }
         else { SemanticSlotMark(flow, moved_after[index], 2); }
         index = index + 1;
     }
@@ -259,14 +305,33 @@ func SemanticSlotStatementExpressions(ref facts: SemanticFutureBindings,
     }
 }
 
-func SemanticSlotChildren(ref facts: SemanticFutureBindings, inout flow: SemanticSlotFlow,
-    node_id: Int, loop_id: Int) -> Void {
+// Both passes stop a block where native's flow check does: at the first
+// statement it does not execute after one it executes.
+func SemanticSlotChildren(ref facts: SemanticFutureBindings, ref executed: Array<Bool>,
+    inout flow: SemanticSlotFlow, node_id: Int, loop_id: Int) -> Void {
+    let cut: Bool = facts.artifact.arena.kinds[node_id] == TypedAstKindBlockTag();
+    var reached: Bool = false;
     var child: Int = 0;
     while child < facts.artifact.arena.child_counts[node_id] && flow.verdict.ok && flow.continuing {
         let child_id: Int = facts.artifact.arena.children[facts.artifact.arena.first_children[node_id] + child];
-        SemanticSlotNode(facts, flow, child_id, loop_id);
+        if cut && executed[child_id] { reached = true; }
+        else if cut && reached { flow.continuing = false; return; }
+        SemanticSlotNode(facts, executed, flow, child_id, loop_id);
         child = child + 1;
     }
+}
+
+// A match arm the release pass skips: native executes the match but not this
+// arm, which a literal subject does not select.
+func SemanticSlotArmSkipped(ref facts: SemanticFutureBindings, ref executed: Array<Bool>,
+    ref flow: SemanticSlotFlow, node_id: Int, arm: Int) -> Bool {
+    if flow.moves || facts.artifact.arena.kinds[node_id] != TypedAstKindMatchStmtTag() || !executed[node_id] {
+        return false;
+    }
+    let block: Option<Int> = SemanticAstBodyFlowBlockChild(facts.artifact, arm);
+    if !IsSome(block) { return false; }
+    let first: Option<Int> = TypedAstArenaChildAt(facts.artifact.arena, UnwrapOption(block), 0);
+    return IsSome(first) && !executed[UnwrapOption(first)];
 }
 
 // 0 when the body never runs, 1 for a literal range of one iteration, else 2.
@@ -287,27 +352,31 @@ func SemanticSlotLoopRuns(ref facts: SemanticFutureBindings, node_id: Int, is_wh
     return 2;
 }
 
-func SemanticSlotLoop(ref facts: SemanticFutureBindings, inout flow: SemanticSlotFlow,
-    node_id: Int, is_while: Bool) -> Void {
+// The move pass walks every loop body again from the state it ended in on any
+// path, a break or a return included, as native walks it twice.
+func SemanticSlotLoop(ref facts: SemanticFutureBindings, ref executed: Array<Bool>,
+    inout flow: SemanticSlotFlow, node_id: Int, is_while: Bool) -> Void {
     SemanticSlotStatementExpressions(facts, flow, node_id);
-    let runs: Int = SemanticSlotLoopRuns(facts, node_id, is_while);
+    var runs: Int = 2;
+    if !flow.moves { runs = SemanticSlotLoopRuns(facts, node_id, is_while); }
     if !flow.verdict.ok || runs == 0 { return; }
     var head: Array<Int> = SemanticSlotMergeStates(flow.states, flow.states);
-    var body: SemanticSlotFlow = SemanticSlotFlowFrom(head, true);
+    var body: SemanticSlotFlow = SemanticSlotFlowFrom(head, true, flow.moves);
     var rounds: Int = 0;
     var stable: Bool = false;
     while !stable {
-        body = SemanticSlotFlowFrom(head, true);
-        SemanticSlotChildren(facts, body, node_id, node_id);
+        body = SemanticSlotFlowFrom(head, true, flow.moves);
+        SemanticSlotChildren(facts, executed, body, node_id, node_id);
         if !body.verdict.ok { flow.verdict = body.verdict; return; }
         var back: Array<Int> = SemanticSlotMergeStates(head, head);
-        if body.continuing { back = SemanticSlotMergeStates(back, body.states); }
+        if body.continuing || flow.moves { back = SemanticSlotMergeStates(back, body.states); }
         if body.has_continue { back = SemanticSlotMergeStates(back, body.continue_states); }
+        if body.has_break && flow.moves { back = SemanticSlotMergeStates(back, body.break_states); }
         stable = runs == 1 || SemanticSlotSameStates(back, head);
         if !stable {
             head = back;
             // The condition is evaluated again before the next iteration.
-            var again: SemanticSlotFlow = SemanticSlotFlowFrom(head, true);
+            var again: SemanticSlotFlow = SemanticSlotFlowFrom(head, true, flow.moves);
             SemanticSlotStatementExpressions(facts, again, node_id);
             if !again.verdict.ok { flow.verdict = again.verdict; return; }
             rounds = rounds + 1;
@@ -316,7 +385,7 @@ func SemanticSlotLoop(ref facts: SemanticFutureBindings, inout flow: SemanticSlo
             }
         }
     }
-    var exit_path: SemanticSlotFlow = SemanticSlotFlowFrom(head, true);
+    var exit_path: SemanticSlotFlow = SemanticSlotFlowFrom(head, true, flow.moves);
     if runs == 1 {
         exit_path.continuing = body.continuing || body.has_continue;
         if body.continuing { exit_path.states = SemanticSlotMergeStates(body.states, body.states); }
@@ -324,25 +393,25 @@ func SemanticSlotLoop(ref facts: SemanticFutureBindings, inout flow: SemanticSlo
             if body.continuing { exit_path.states = SemanticSlotMergeStates(exit_path.states, body.continue_states); }
             else { exit_path.states = SemanticSlotMergeStates(body.continue_states, body.continue_states); }
         }
-    } else if is_while {
+    } else if is_while && !flow.moves {
         let condition: Option<Bool> = SemanticFutureCondition(facts, node_id);
         exit_path.continuing = !IsSome(condition) || !UnwrapOption(condition);
     }
     flow.continuing = false;
     SemanticSlotJoin(flow, exit_path);
     if body.has_break {
-        let break_path: SemanticSlotFlow = SemanticSlotFlowFrom(body.break_states, true);
+        let break_path: SemanticSlotFlow = SemanticSlotFlowFrom(body.break_states, true, flow.moves);
         SemanticSlotJoin(flow, break_path);
     }
 }
 
-func SemanticSlotNode(ref facts: SemanticFutureBindings, inout flow: SemanticSlotFlow,
-    node_id: Int, loop_id: Int) -> Void {
+func SemanticSlotNode(ref facts: SemanticFutureBindings, ref executed: Array<Bool>,
+    inout flow: SemanticSlotFlow, node_id: Int, loop_id: Int) -> Void {
     if !flow.continuing || !flow.verdict.ok { return; }
     let kind: Int = facts.artifact.arena.kinds[node_id];
     if TypedAstKindIsCallableDecl(kind) { return; }
     if kind == TypedAstKindWhileStmtTag() || kind == TypedAstKindForStmtTag() {
-        SemanticSlotLoop(facts, flow, node_id, kind == TypedAstKindWhileStmtTag()); return;
+        SemanticSlotLoop(facts, executed, flow, node_id, kind == TypedAstKindWhileStmtTag()); return;
     }
     SemanticSlotStatementExpressions(facts, flow, node_id);
     if !flow.verdict.ok { return; }
@@ -360,10 +429,12 @@ func SemanticSlotNode(ref facts: SemanticFutureBindings, inout flow: SemanticSlo
         flow.continuing = false; return;
     }
     if kind == TypedAstKindIfStmtTag() || kind == TypedAstKindMatchStmtTag() {
-        let entry: SemanticSlotFlow = SemanticSlotFlowFrom(flow.states, true);
+        let entry: SemanticSlotFlow = SemanticSlotFlowFrom(flow.states, true, flow.moves);
         var condition: Option<Bool> = None;
-        if kind == TypedAstKindIfStmtTag() { condition = SemanticFutureCondition(facts, node_id); }
-        var has_fallback: Bool = facts.exhaustive_match_rows[node_id];
+        if kind == TypedAstKindIfStmtTag() && !flow.moves { condition = SemanticFutureCondition(facts, node_id); }
+        // The move pass takes the path past a match with no default, whatever
+        // its cases cover.
+        var has_fallback: Bool = facts.exhaustive_match_rows[node_id] && !flow.moves;
         flow.continuing = false;
         var child: Int = 0;
         while child < facts.artifact.arena.child_counts[node_id] && flow.verdict.ok {
@@ -371,29 +442,37 @@ func SemanticSlotNode(ref facts: SemanticFutureBindings, inout flow: SemanticSlo
             let child_kind: Int = facts.artifact.arena.kinds[child_id];
             let fallback: Bool = child_kind == TypedAstKindElseStmtTag() || child_kind == TypedAstKindMatchDefaultStmtTag();
             if fallback { has_fallback = true; }
-            if !IsSome(condition) || UnwrapOption(condition) != fallback {
-                var branch: SemanticSlotFlow = SemanticSlotFlowFrom(entry.states, true);
-                SemanticSlotNode(facts, branch, child_id, loop_id);
+            if (!IsSome(condition) || UnwrapOption(condition) != fallback) &&
+                !SemanticSlotArmSkipped(facts, executed, flow, node_id, child_id) {
+                var branch: SemanticSlotFlow = SemanticSlotFlowFrom(entry.states, true, flow.moves);
+                SemanticSlotNode(facts, executed, branch, child_id, loop_id);
                 SemanticSlotJoin(flow, branch);
             }
             child = child + 1;
         }
         if !has_fallback && (!IsSome(condition) || !UnwrapOption(condition)) { SemanticSlotJoin(flow, entry); }
+        // Native's move walk keeps no state past arms that all end the path.
+        var index: Int = 0;
+        while flow.moves && !flow.continuing && index < ArrayLength(flow.states) {
+            ArraySet(flow.states, index, 0); index = index + 1;
+        }
         return;
     }
     if kind == TypedAstKindDeferStmtTag() {
-        var deferred: SemanticSlotFlow = SemanticSlotFlowFrom(flow.states, true);
-        SemanticSlotChildren(facts, deferred, node_id, loop_id);
+        var deferred: SemanticSlotFlow = SemanticSlotFlowFrom(flow.states, true, flow.moves);
+        SemanticSlotChildren(facts, executed, deferred, node_id, loop_id);
         if !deferred.verdict.ok { flow.verdict = deferred.verdict; }
         return;
     }
-    SemanticSlotChildren(facts, flow, node_id, loop_id);
+    SemanticSlotChildren(facts, executed, flow, node_id, loop_id);
 }
 
 func SemanticAstSlotReleaseAdmissionFromFacts(artifact: AstTreeArtifact,
     signatures: SemanticAstFunctionSignatureFacts, locals: SemanticAstLocalBindingFacts,
     initializers: SemanticAstInitializerTypeFacts, surfaces: SemanticAstExpressionSurfaceFacts,
-    exhaustive_match_nodes: Array<Int>
+    exhaustive_match_nodes: Array<Int>, ref statements: SemanticAstStatementFacts,
+    ref statement_types: SemanticAstStatementTypeFacts, ref termination: SemanticAstBodyTerminationFacts,
+    release_pass: Bool
 ) -> SemanticAstBodyVerdict {
     var needed: Bool = false; var index: Int = 0;
     while index < ArrayLength(initializers.inferred_type_names) {
@@ -406,9 +485,12 @@ func SemanticAstSlotReleaseAdmissionFromFacts(artifact: AstTreeArtifact,
         index = index + 1;
     }
     if !needed { return SemanticAstBodyVerdictOk(); }
+    var executed: Array<Bool> = [];
     if !SemanticAstSignatureRowsAdmittedReady(artifact, signatures) ||
         !SemanticAstInitializerTypeFactsReadyProjection(artifact, locals, initializers) ||
-        !surfaces.ok || surfaces.artifact_node_count != artifact.count {
+        !surfaces.ok || surfaces.artifact_node_count != artifact.count ||
+        !SemanticAnchoredHandleExecutedStatements(artifact, signatures, statements, statement_types,
+            surfaces, exhaustive_match_nodes, termination, executed) {
         return SemanticAstBodyVerdictError("ast_artifact_invalid", "slot release flow requires admitted body facts", -1);
     }
     var surface_rows: Array<Int> = []; var exhaustive_match_rows: Array<Bool> = []; index = 0;
@@ -462,9 +544,12 @@ func SemanticAstSlotReleaseAdmissionFromFacts(artifact: AstTreeArtifact,
             }
             let facts: SemanticFutureBindings = SemanticFutureBindings(artifact, signatures, surfaces,
                 surface_rows, exhaustive_match_rows, nodes, scopes, names, types, modes);
-            var flow: SemanticSlotFlow = SemanticSlotFlowFrom(states, true);
-            SemanticSlotNode(facts, flow, body_id, -1);
+            var flow: SemanticSlotFlow = SemanticSlotFlowFrom(states, true, false);
+            if release_pass { SemanticSlotNode(facts, executed, flow, body_id, -1); }
             if !flow.verdict.ok { return flow.verdict; }
+            var moved: SemanticSlotFlow = SemanticSlotFlowFrom(states, true, true);
+            SemanticSlotNode(facts, executed, moved, body_id, -1);
+            if !moved.verdict.ok { return moved.verdict; }
         }
         signature = signature + 1;
     }

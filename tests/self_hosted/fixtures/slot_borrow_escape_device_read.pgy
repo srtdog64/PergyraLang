@@ -1,0 +1,11 @@
+// A borrowed DeviceSlot handed to DeviceRead: the retention registry has no
+// row for its argument, so the callee may keep the caller's device.
+func Peek(ref dev: DeviceSlot<Int>) -> Int {
+    return DeviceRead(dev) + 1000;
+}
+func Main() -> Void {
+    let dev: DeviceSlot<Int> = ClaimDeviceSlot();
+    DeviceWrite(dev, 8);
+    Log(Peek(dev));
+    ReleaseDeviceSlot(dev);
+}

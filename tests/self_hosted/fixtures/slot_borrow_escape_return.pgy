@@ -1,0 +1,5 @@
+// A borrowed Slot returned to the caller outlives its borrow.
+func Pass(ref slot: Slot<Int>) -> Slot<Int> {
+    return slot;
+}
+func Main() -> Void {}

@@ -56,7 +56,8 @@ func SemanticReason(code: String) -> String {
     if code == "single_owner_handle_copy" { return "a single-owner runtime handle cannot be copied: two bindings would name one runtime storage"; }
     if code == "anchored_handle_copy" { return "an anchored Slot, SecureSlot or DeviceSlot handle cannot be copied or rebound: two bindings would name one resource"; }
     if SemanticDiagnosticSlotReleaseCode(code) { return "a Slot, SecureSlot or DeviceSlot handle is used after a path released or moved it, or released by a binding that does not own it"; }
-    if code == "slot_borrow_escape" { return "a borrowed ref Slot, SecureSlot or DeviceSlot handle cannot leave its call boundary: an own parameter could keep or release the caller's resource"; }
+    if code == "slot_borrow_escape" { return "a borrowed ref Slot, SecureSlot or DeviceSlot handle cannot leave its call boundary: an own parameter, a callee that keeps its argument or a return could keep or release the caller's resource"; }
+    if code == "anchored_handle_parameter_mode" { return "a Slot, SecureSlot or DeviceSlot handle crosses a parameter that declares no boundary contract: it needs 'own' to transfer or 'ref' to borrow"; }
     if code == "single_owner_handle_owner_required" { return "the operation requires a handle held by a local of the current function in its declaration scope"; }
     if code == "single_owner_handle_released" { return "the TextBuilder was already finished or dropped"; }
     if code == "single_owner_handle_not_consumed" { return "a TextBuilder must be finished or dropped once before its function returns"; }
@@ -175,6 +176,7 @@ func SemanticFix(code: String) -> String {
     if code == "anchored_handle_copy" { return "keep using the current slot binding, use Read/Write for its value, or Move it across an explicit ownership boundary"; }
     if SemanticDiagnosticSlotReleaseCode(code) { return "release or move the handle once, from its owning binding, after its last use on every path"; }
     if code == "slot_borrow_escape" { return "perform the slot operation in this function, or change the parameter to 'own' if transfer or forwarding is intended"; }
+    if code == "anchored_handle_parameter_mode" { return "mark the parameter 'ref' to borrow the handle or 'own' to transfer it"; }
     if code == "single_owner_handle_owner_required" { return "name the local that owns the handle and release it in the scope that declared it"; }
     if code == "single_owner_handle_released" { return "create a new TextBuilder instead of reusing a finished one"; }
     if code == "single_owner_handle_not_consumed" { return "call TextBuilderFinish or TextBuilderDrop on the builder before the function returns"; }

@@ -1,0 +1,29 @@
+// Builtin calls on borrowed handles native admits: Read and Write keep
+// nothing of their slot, and a DeviceRead, DeviceWrite or ReleaseDeviceSlot of
+// a borrowed device in a statement that never executes does not escape: the
+// arm a literal condition or a literal match subject skips, `while false`,
+// and a statement after a return.
+func Bump(ref slot: Slot<Int>, n: Int) -> Int {
+    Write(slot, Read(slot) + n);
+    return Read(slot);
+}
+func DeadDevice(ref dev: DeviceSlot<Int>, n: Int) -> Int {
+    if false { Log(DeviceRead(dev)); }
+    while false { DeviceWrite(dev, n); }
+    match 1 { case 2: ReleaseDeviceSlot(dev); default: Log(n); }
+    if true { Log(n + 1); } else { Log(DeviceRead(dev)); }
+    return n * 2;
+    Log(DeviceRead(dev));
+}
+func Main() -> Void {
+    let s: Slot<Int> = ClaimSlot();
+    Write(s, 4);
+    Log(Bump(s, 3));
+    Log(Bump(s, 10));
+    Release(s);
+    let dev: DeviceSlot<Int> = ClaimDeviceSlot();
+    DeviceWrite(dev, 9);
+    Log(DeadDevice(dev, 5));
+    Log(DeviceRead(dev));
+    ReleaseDeviceSlot(dev);
+}

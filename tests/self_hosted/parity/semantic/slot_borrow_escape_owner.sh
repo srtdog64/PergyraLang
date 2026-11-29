@@ -1,17 +1,20 @@
 #!/usr/bin/env bash
 # Borrowed anchored resource handles (Slot, SecureSlot, DeviceSlot) at their
-# call boundary. Native refuses a `ref` handle formal handed to an `own`
-# parameter on any statement it executes, through its parameter escape
-# summary ("Borrowed ref slot handle (anchored) ... cannot escape through
-# helper/function call"); the self-host semantic owns the same rule in
-# ast_borrowed_handle_escape_owner.pgy. The default routes used to accept
-# these programs. This gate checks that:
+# call boundary. Native refuses a `ref` handle formal that leaves its call on
+# any statement it executes, through its parameter escape summary ("Borrowed
+# ref slot handle (anchored) ... cannot escape through helper/function call"
+# or "... through return"): handed to an `own` parameter, handed to a builtin
+# at an argument the retention registry does not borrow (DeviceRead,
+# DeviceWrite, ReleaseDeviceSlot), or returned. The self-host semantic owns the
+# same rule in ast_borrowed_handle_escape_owner.pgy. The default routes used
+# to accept these programs. This gate checks that:
 # - native C and both default routes refuse each program with the same first
 #   public code and leave no binary, and the default routes name the owned
-#   code;
-# - the borrowed and owned paths native admits, including own calls in
-#   statements that never execute, compile on every route and print the same
-#   values.
+#   code; release authority, which native checks before the escape summary,
+#   reports first;
+# - the borrowed and owned paths native admits, including own calls and
+#   device builtins in statements that never execute, compile on every route
+#   and print the same values.
 set -euo pipefail
 
 unset PGY_NATIVE_PIPELINE
@@ -52,9 +55,11 @@ first_code() {
     grep -o '"code": *"PGY_[A-Z_]*"' "$1" | head -1 | sed 's/.*"\(PGY_[A-Z_]*\)"/\1/'
 }
 
+# expect_refused FIXTURE [PUBLIC_CODE OWNED_CODE]
 REFUSED=0
 expect_refused() {
-    local fixture="$1" name leg out_rel actual
+    local fixture="$1" public="${2:-PGY_SEM_BORROW_ESCAPE}" owned="${3:-slot_borrow_escape}"
+    local name leg out_rel actual
     name="$(echo "$fixture" | tr '/.' '__')"
     for leg in native-c default-c default-llvm; do
         out_rel="$WORK_REL/$name-$leg.exe"
@@ -63,14 +68,14 @@ expect_refused() {
         fi
         [[ ! -e "$ROOT_DIR/$out_rel" ]] || fail "$leg left a binary for $fixture"
         actual="$(first_code "$ROOT_DIR/$out_rel.log")"
-        [[ "$actual" == PGY_SEM_BORROW_ESCAPE ]] ||
+        [[ "$actual" == "$public" ]] ||
             { tail -20 "$ROOT_DIR/$out_rel.log" >&2
-              fail "$leg refused $fixture with '${actual:-no code}', expected PGY_SEM_BORROW_ESCAPE"; }
+              fail "$leg refused $fixture with '${actual:-no code}', expected $public"; }
         case "$leg" in
             default-*)
-                grep -Fq "Code: slot_borrow_escape" "$ROOT_DIR/$out_rel.log" ||
+                grep -Fq "Code: $owned" "$ROOT_DIR/$out_rel.log" ||
                     { tail -20 "$ROOT_DIR/$out_rel.log" >&2
-                      fail "$leg refused $fixture without the owned code slot_borrow_escape"; } ;;
+                      fail "$leg refused $fixture without the owned code $owned"; } ;;
         esac
     done
     REFUSED=$((REFUSED + 1))
@@ -86,9 +91,11 @@ for position in array assignment call_argument direct index_base index_index let
     expect_refused "$W/slot_wrapper_${position}_own_invalid.pgy"
 done
 F=tests/self_hosted/fixtures
-for probe in secure device branch loop defer method condition forwarded match_arm; do
+for probe in secure device branch loop defer method condition forwarded match_arm \
+             device_read device_write device_release return; do
     expect_refused "$F/slot_borrow_escape_$probe.pgy"
 done
+expect_refused "$F/slot_borrow_escape_after_release.pgy" PGY_SEM_BUILTIN_ARGS_INVALID slot_release_not_owner
 
 # expect_runs NAME OUTPUT: every route admits a path native admits and prints
 # OUTPUT (newlines as spaces). The default LLVM route has no Slot value plan
@@ -113,6 +120,7 @@ expect_runs() {
     done
 }
 
-expect_runs slot_borrow_escape_paths_ok "5 60 9 9 10 20 16 60 13 12 "
+expect_runs slot_borrow_escape_paths_ok "5 60 9 9 18 20 16 60 13 12 "
+expect_runs slot_borrow_escape_builtin_paths_ok "7 17 5 6 10 9 "
 
-echo "[$LABEL] PASS: $REFUSED programs refused on native C and both default routes with PGY_SEM_BORROW_ESCAPE; 1 borrowed-path program runs equal on native C/LLVM and default C, semantically admitted on default LLVM ($LLVM_CODEGEN_GAPS refused later by its Slot code generation)"
+echo "[$LABEL] PASS: $REFUSED programs refused on native C and both default routes with native's first public code; 2 borrowed-path programs run equal on native C/LLVM and default C, semantically admitted on default LLVM ($LLVM_CODEGEN_GAPS refused later by its Slot code generation)"

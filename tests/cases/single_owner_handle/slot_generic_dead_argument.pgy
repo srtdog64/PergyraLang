@@ -1,0 +1,11 @@
+// The argument mode is checked on every argument native type checks, also in
+// an arm a literal subject never selects.
+func Keep<T>(value: T) -> Int {
+    return 1;
+}
+
+func Main() -> Void {
+    let dev: DeviceSlot<Int> = ClaimDeviceSlot();
+    match 1 { case 2: Log(Keep(dev)); default: Log(0); }
+    ReleaseDeviceSlot(dev);
+}
