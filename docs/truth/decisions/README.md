@@ -71,3 +71,5 @@ the one it replaces. OPEN files wait for the user.
 | 2026-11-29 | [`air.evidence_graph` closes by scope](2026-11-29_air_evidence_graph_closes_by_scope.md) | in force |
 | 2026-11-29 | [What a callee stores into, or keeps from, storage it was handed](2026-11-29_open_stores_into_handed_storage.md) | answered 2026-11-29 |
 | 2026-11-29 | [A callee copies what it stores into storage it was handed](2026-11-29_stores_into_handed_storage_are_copied.md) | in force |
+| 2026-11-30 | [What replaces the lent-beside-inout guard where the String-store landing does not reach](2026-11-30_open_ref_loan_keeps_the_store_landing_misses.md) | answered 2026-11-30 |
+| 2026-11-30 | [The front end owns what a callee keeps of a ref loan, in two slices](2026-11-30_front_end_owns_ref_loan_escapes.md) | in force |

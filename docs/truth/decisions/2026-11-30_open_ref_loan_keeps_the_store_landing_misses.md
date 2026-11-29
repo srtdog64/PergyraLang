@@ -2,7 +2,8 @@
 
 Asked by: the Claude fix lane implementing
 [stores into handed storage are copied](2026-11-29_stores_into_handed_storage_are_copied.md).
-Not decided. Nothing is landed: the decision's items 2 and 3 do not fit
+Answered 2026-11-30 with option 1, in two slices:
+[decision](2026-11-30_front_end_owns_ref_loan_escapes.md). At the time of asking, nothing was landed: the decision's items 2 and 3 do not fit
 together as written, so the code stays on the scratch branch
 `ir-store-half-attempt` (`67b79ecfb`, on `128ce35e4`).
 
