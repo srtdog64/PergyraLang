@@ -6,8 +6,6 @@ import "direct_mir/scalar_program/direct_mir_scalar_program_direct_call_readines
 import "direct_mir/scalar_program/direct_mir_scalar_program_hashmap_parameter_policy_owner.pgy";
 import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_direct_call_carriage_owner.pgy";
 import "owned_storage_release_plan_owner.pgy";
-import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_local_ref_identity_owner.pgy";
-import "../mir/local_ref_identity_owner.pgy";
 
 // `preserving`: the by-value Array formals of plain elements that the MIR
 // descriptor preservation proof shows the callee only observes
@@ -128,16 +126,9 @@ func DirectMirOwnedStorageRecipeReleasesStrings(
 // instead of emitting that release. An inout argument of a scalar or of an
 // Array<Int> or Array<Bool> holds no String, and storage itself cannot leave
 // a ref formal.
-// When every such inout argument is a value local of the calling routine
-// that the routine does not hand on (it is not transferred), the Strings
-// stored from the loan stay with locals of that routine. The lent local is
-// then withheld (`withheld`, left unreleased like any local whose holders
-// are not proved) instead of refused. An inout argument that is a formal of
-// the caller or any other operand leaves the routine and keeps the refusal.
 func DirectMirOwnedLocalLentBesideInout(
     ref plan: DirectMirScalarCfgGraphPlan, ref local_recipes: Array<Int>,
-    ref release: DirectMirOwnedStorageReleasePlan, ref transferred: Array<Bool>,
-    inout withheld: Array<Bool>
+    ref release: DirectMirOwnedStorageReleasePlan
 ) -> Bool {
     var node: Int = 0;
     while node < ArrayLength(plan.program.expressions.node_kinds) {
@@ -146,9 +137,8 @@ func DirectMirOwnedLocalLentBesideInout(
             callee >= 0 && callee < ArrayLength(plan.routines.parameter_counts) {
             let arguments: DirectMirScalarProgramArgumentView =
                 DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
-            var lent: Array<Int> = [];
+            var lent_released: Bool = false;
             var inout_argument: Bool = false;
-            var holder_leaves: Bool = false;
             var ordinal: Int = 0;
             while arguments.valid && ordinal < arguments.count &&
                     ordinal < plan.routines.parameter_counts[callee] {
@@ -161,35 +151,18 @@ func DirectMirOwnedLocalLentBesideInout(
                     type_name != CompilerAbiLayoutArrayIntTypeName() &&
                     type_name != CompilerAbiLayoutArrayBoolTypeName() {
                     inout_argument = true;
-                    var holder: Int = -1;
-                    if child >= 0 && plan.program.expressions.node_kinds[child] == DirectMirScalarProgramExprLocal() {
-                        holder = plan.program.expressions.node_local_rows[child];
-                    }
-                    let holder_routine: Int = DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, holder);
-                    if holder < 0 || holder >= ArrayLength(transferred) || holder_routine < 0 ||
-                        transferred[holder] ||
-                        plan.local_ref_kinds[holder] != DirectMirScalarCfgLocalRefValue() ||
-                        SelfMirLocalRefParameterOrdinalForOwner(plan.local_ref_value_ids[holder],
-                            plan.routines.source_syntax_ids[holder_routine]) >= 0 {
-                        holder_leaves = true;
-                    }
                 }
                 if carriage == "readonly-ref" && child >= 0 &&
                     plan.program.expressions.node_kinds[child] == DirectMirScalarProgramExprLocal() {
                     let lent_local: Int = plan.program.expressions.node_local_rows[child];
                     if lent_local >= 0 && lent_local < ArrayLength(local_recipes) &&
                         DirectMirOwnedStorageRecipeReleasesStrings(release, local_recipes[lent_local], 0) {
-                        ArrayPush(lent, lent_local);
+                        lent_released = true;
                     }
                 }
                 ordinal = ordinal + 1;
             }
-            if ArrayLength(lent) > 0 && inout_argument && holder_leaves { return true; }
-            var withheld_row: Int = 0;
-            while inout_argument && withheld_row < ArrayLength(lent) {
-                withheld[lent[withheld_row]] = true;
-                withheld_row = withheld_row + 1;
-            }
+            if lent_released && inout_argument { return true; }
         }
         node = node + 1;
     }

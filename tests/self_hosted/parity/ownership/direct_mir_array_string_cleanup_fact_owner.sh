@@ -39,9 +39,7 @@ PGY="$(pgy_select_optional_exe_binary "${PGY_BIN:-$ROOT_DIR/bin/pgy}")"
 DRIVER="$(pgy_select_optional_exe_binary "${PGY_SELF_DRIVER_BIN:-$ROOT_DIR/bin/pgy-self-driver}")"
 NO_ROW="direct MIR Array<String> cleanup requires an admitted ownership row"
 SHARED="direct MIR Array<String> cleanup refuses storage another holder still has"
-# An uncopied inout member alias is a live move of the caller's field, which
-# direct MIR refuses before any release (decision 2026-10-23).
-INOUT_LIVE="direct MIR Array<String> field moved out of an inout formal is still in its local at the exit"
+MEMBER_ALIAS="direct MIR Array<String> alias of a parameter member grows storage the member still names"
 NO_HANDOFF="direct MIR Array<String> constructor input has no hand-off fact"
 LENT_INOUT="owned local lent to a ref formal is released while an inout argument of the same call may hold its Strings"
 # The general route refuses the routine whose member move claims a hand-off:
@@ -537,9 +535,8 @@ done
 (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$WORK_REL/member_alias.pgy" \
     -o "$WORK_REL/member_alias.mir.json") >"$WORK_DIR/member_alias.mir.log" 2>&1 ||
     fail "self-host MIR producer rejected member_alias"
-# The same program without its Clone: a coherent live member move of the
-# inout field and shallow pushes. Direct MIR refuses it before any release.
-# The landed program above owns a different allocation.
+# Keep the earlier alias guard exercised with a coherent member move and
+# shallow pushes. The landed program above owns a different allocation.
 python3 - "$WORK_DIR/member_alias.mir.json" "$WORK_DIR/member_alias.uncopied.mir.json" <<'PY' ||
 import json
 import sys
@@ -570,8 +567,8 @@ for backend in c llvm; do
     (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" "$WORK_REL/member_alias.uncopied.mir.json" \
         -o "$WORK_REL/member_alias.uncopied.$backend") >"$WORK_DIR/member_alias.uncopied.$backend.log" 2>&1 || rc=$?
     [[ "$rc" -ne 0 && ! -e "$WORK_DIR/member_alias.uncopied.$backend" ]] || fail "$backend admitted an uncopied member alias"
-    grep -Fq "$INOUT_LIVE" "$WORK_DIR/member_alias.uncopied.$backend.log" ||
-        fail "$backend refused the uncopied member alias for another reason"
+    grep -Fq "$MEMBER_ALIAS" "$WORK_DIR/member_alias.uncopied.$backend.log" ||
+        fail "$backend refused the member alias before the alias guard"
 done
 
 # The source spelling is deliberately reused in disjoint scopes. The wire
