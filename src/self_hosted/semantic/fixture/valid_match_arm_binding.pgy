@@ -1,0 +1,23 @@
+enum Reply {
+    Accepted(Int),
+    Refused(String),
+}
+
+func Score(reply: Reply) -> Int {
+    var total: Int = 0;
+    match reply {
+        case Accepted(points):
+            if points > 3 {
+                total = points;
+            }
+            return total + points;
+        case Refused(reason):
+            total = StringLength(reason);
+    }
+    let after: Int = total + 1;
+    return after;
+}
+
+func Main() -> Int {
+    return Score(Accepted(5)) + Score(Refused("no"));
+}

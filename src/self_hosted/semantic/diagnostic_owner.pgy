@@ -338,7 +338,7 @@ func SemanticVerdictPayloadFixtureCount() -> Int {
 }
 
 func SemanticVerdictPayloadFixtureFrontierCount() -> Int {
-    return 118;
+    return 122;
 }
 
 func SemanticVerdictPayloadFixtureDir() -> String {

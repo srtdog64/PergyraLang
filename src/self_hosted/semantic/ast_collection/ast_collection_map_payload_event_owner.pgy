@@ -5,6 +5,7 @@ import "ast_collection_indexed_string_borrow_state_owner.pgy";
 import "ast_collection_indexed_string_borrow_source_policy_owner.pgy";
 import "ast_collection_exclusive_value_flow_owner.pgy";
 import "ast_collection_ownership_verdict_carrier_owner.pgy";
+import "ast_collection_exclusive_value_field_read_owner.pgy";
 
 func SemanticAstMapStringPayloadBoundary(ref surfaces: SemanticAstExpressionSurfaceFacts,
     surface: Int, node: Int, boundary: String) -> SemanticAstCollectionOwnershipVerdict {

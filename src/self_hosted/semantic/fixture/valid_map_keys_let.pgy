@@ -1,0 +1,10 @@
+func KeyCount() -> Int {
+    var seen: HashMap<String, Int> = MapNew();
+    MapSet(seen, "a", 1);
+    let keys: Array<String> = MapKeys(seen);
+    return ArrayLength(keys);
+}
+
+func Main() -> Int {
+    return KeyCount();
+}

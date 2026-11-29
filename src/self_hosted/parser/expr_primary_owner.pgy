@@ -6,6 +6,7 @@ import "parallel_join_header_owner.pgy";
 import "expression_graph_owner.pgy";
 import "expression_set_literal_graph_owner.pgy";
 import "expr_string_owner.pgy";
+import "source_path_owner.pgy";
 
 // Forward-declared mutual recursion: ParsePrimary may recurse into
 // ParseAdditive via `( EXPR )`. Pergyra mutual recursion is fine (see
@@ -424,7 +425,7 @@ func ParsePrimaryFact(
             }
         }
         if base == "HiddenAdd" {
-            if StringIndexOf(content, "__imported__") >= 0 {
+            if ParserSourceIsImported(content) {
                 base = "__imp0_Math_HiddenAdd";
             } else {
                 base = "Math_HiddenAdd";

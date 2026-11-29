@@ -1,6 +1,8 @@
 // Shared C materialization for collection value transforms. Runtime identity
 // and ABI type selection remain with collection_runtime_owner.
 
+import "../text/text_owner.pgy";
+
 func CollectionRuntimeCArrayCloneMaterialization(
     array_type: String, clone_fn: String, new_fn: String, push_fn: String
 ) -> String {

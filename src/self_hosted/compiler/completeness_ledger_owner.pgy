@@ -254,6 +254,20 @@ func CompilerCompletenessProgramCheckTarget(path: String) -> CompilerCompletenes
     if path == "src/self_hosted/mir/routine_tracked_statement_owner.pgy" {
         return CompilerCompletenessCheckTarget("src/self_hosted/mir/routine_lower_owner.pgy");
     }
+    // Each owner below calls into the owner that imports it; importing back
+    // would be a circular import, so the importing owner is the check head.
+    if path == "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_logical_record_dependency_owner.pgy" {
+        return CompilerCompletenessCheckTarget("src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_logical_record_fact_owner.pgy");
+    }
+    if path == "src/self_hosted/semantic/ast_collection/ast_collection_aggregate_field_pack_restoration_owner.pgy" ||
+        path == "src/self_hosted/semantic/ast_collection/ast_collection_aggregate_result_path_owner.pgy" ||
+        path == "src/self_hosted/semantic/ast_collection/ast_collection_aggregate_terminal_path_transfer_owner.pgy" ||
+        path == "src/self_hosted/semantic/ast_collection/ast_collection_aggregate_whole_holder_restoration_owner.pgy" {
+        return CompilerCompletenessCheckTarget("src/self_hosted/semantic/ast_collection/ast_collection_aggregate_result_transfer_owner.pgy");
+    }
+    if path == "src/self_hosted/semantic/ast_collection/ast_collection_formal_use_entry_owner.pgy" {
+        return CompilerCompletenessCheckTarget("src/self_hosted/semantic/ast_collection/ast_collection_formal_use_owner.pgy");
+    }
     return CompilerCompletenessCheckTarget(path);
 }
 

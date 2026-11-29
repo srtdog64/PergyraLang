@@ -6,6 +6,7 @@
 // The written length is the formatted print's own result, so the module
 // needs no strlen declaration of its own.
 import "../../codegen/runtime_abi/log_line_text_owner.pgy";
+import "../../codegen/text/text_owner.pgy";
 
 func DirectMirLlvmLogLineFunctionName() -> String {
     return "@pgy.log.line.string";

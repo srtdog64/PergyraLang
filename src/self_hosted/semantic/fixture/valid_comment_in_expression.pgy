@@ -1,0 +1,22 @@
+func Names() -> Array<String> {
+    return [
+        // Lowercase note inside the literal.
+        "a", "b"
+    ];
+}
+
+func Ready(a: Int, b: Int) -> Bool {
+    if a > 0 &&
+        // Owned by the caller: both must be positive.
+        b > 0 {
+        return true;
+    }
+    return false;
+}
+
+func Main() -> Int {
+    if Ready(1, 2) {
+        return ArrayLength(Names());
+    }
+    return 0;
+}

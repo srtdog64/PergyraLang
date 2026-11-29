@@ -1,0 +1,12 @@
+func Pick(code: Int) -> Int {
+    match code {
+        case 1:
+            return missing_value;
+        default:
+            return 0;
+    }
+}
+
+func Main() -> Int {
+    return Pick(1);
+}

@@ -22,7 +22,21 @@ func ParserReadImportedSource(
         ParseRefuse(context, import_offset, "import_source_missing",
             "path", import_path, "", "");
     }
-    return Concat(ReadFile(import_path), "\n// __imported__\n");
+    return Concat(ReadFile(import_path), ParserImportedSourceMarker());
+}
+
+func ParserImportedSourceMarker() -> String {
+    return "\n// __imported__\n";
+}
+
+// An imported source is the text ParserReadImportedSource returned: it ends
+// with the marker line. A source that only spells the marker, in a string
+// literal or a comment, is not imported.
+func ParserSourceIsImported(content: String) -> Bool {
+    let marker: String = ParserImportedSourceMarker();
+    let n: Int = StringLength(content);
+    let m: Int = StringLength(marker);
+    return n >= m && Substring(content, n - m, m) == marker;
 }
 
 func ParserImportGraphSeen(paths: HashMap<String, Int>, path: String) -> Bool {

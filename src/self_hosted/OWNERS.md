@@ -4979,8 +4979,6 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 
 ## Bounded collection exit, descriptor and payload-loan consumers
 
-- `src/self_hosted/semantic/ast_collection/ast_collection_exclusive_value_copy_read_projection_owner.pgy`
-  -- read disjointness projected from admitted field identity and read summaries.
 - `src/self_hosted/semantic/ast_collection/ast_collection_member_read_hazard_site_owner.pgy`
   -- same-generation earliest/opaque hazard projection; publication admits its
   exact blocked-root identity, not physical field independence.

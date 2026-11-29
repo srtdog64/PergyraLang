@@ -90,7 +90,7 @@ func ParseDeclsInto(
     let active_within_zone: String = within_zone;
     let collect_script: Bool = !until_brace && !force_export && StringLength(name_prefix) == 0 && StringLength(active_within_zone) == 0;
 
-    let is_imported: Bool = StringIndexOf(content, "__imported__") >= 0;
+    let is_imported: Bool = ParserSourceIsImported(content);
     let has_exports: Bool = is_imported &&
         ParserImportedSourceHasExplicitExport(content);
 

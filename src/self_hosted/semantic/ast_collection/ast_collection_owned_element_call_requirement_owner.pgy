@@ -2,6 +2,7 @@
 import "ast_collection_owned_parameter_identity_owner.pgy";
 import "ast_collection_aggregate_field_entry_requirement_record_owner.pgy";
 import "ast_collection_ownership_state_owner.pgy";
+import "ast_collection_formal_effect_identity_owner.pgy";
 
 func SemanticAstCollectionOwnedElementCallRequirements(
     artifact: AstTreeArtifact,

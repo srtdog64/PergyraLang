@@ -199,6 +199,28 @@ func CheckBody(content: String, content_extent: Int, start: Int, end: Int, retur
             }
             continue;
         }
+        if SemanticMatchKeyword(content, i, "match") {
+            let match_open: Int = FindBlockOpen(content, content_extent, i + 5, end);
+            let subject_text: String = Trim(Substring(content, i + 5, match_open - i - 5));
+            if StringLength(subject_text) > 0 {
+                let subject_error: String =
+                    CheckUndefinedIdentifiers(subject_text, names, func_names);
+                if StringLength(subject_error) > 0 {
+                    return subject_error;
+                }
+            }
+            if match_open >= end || CharAt(content, match_open) != "{" {
+                i = match_open + 1;
+                continue;
+            }
+            let match_close: Int = FindMatchingBraceWithin(content, content_extent, match_open, end);
+            let arms_error: String = CheckMatchArms(content, content_extent, match_open + 1, match_close, return_type, names, types, modes, func_names, func_rets, func_params, internal_caller_ready);
+            if StringLength(arms_error) > 0 {
+                return arms_error;
+            }
+            i = match_close + 1;
+            continue;
+        }
         if SemanticMatchKeyword(content, i, "for") {
             let loop_var: String = SemanticReadIdent(content, i + 3, cursor);
             let after_var: Int = cursor[0];
@@ -314,6 +336,165 @@ func CheckBody(content: String, content_extent: Int, start: Int, end: Int, retur
         } else {
             i = stmt_end + 1;
         }
+    }
+    return "";
+}
+// A match arm's head (`case` pattern, optional `if` guard) ends at its first
+// `:` outside brackets, strings and comments.
+func SemanticMatchArmHeadEnd(content: String, content_extent: Int, start: Int, limit: Int) -> Int {
+    var i: Int = start;
+    var depth: Int = 0;
+    while i < limit {
+        let c: Int = SourceByteAt(content, content_extent, limit, i);
+        let next: Int = SourceByteAt(content, content_extent, limit, i + 1);
+        if c == SourceByteOf("\"") {
+            i = SkipQuotedString(content, content_extent, i, limit);
+            continue;
+        } else if c == SourceByteOf("/") && next == SourceByteOf("/") {
+            i = SkipLineComment(content, content_extent, i, limit);
+            continue;
+        } else if c == SourceByteOf("/") && next == SourceByteOf("*") {
+            i = SkipBlockComment(content, content_extent, i, limit);
+            continue;
+        } else if c == SourceByteOf("(") || c == SourceByteOf("[") || c == SourceByteOf("{") {
+            depth = depth + 1;
+        } else if c == SourceByteOf(")") || c == SourceByteOf("]") || c == SourceByteOf("}") {
+            if depth > 0 {
+                depth = depth - 1;
+            }
+        } else if depth == 0 && c == SourceByteOf(":") {
+            return i;
+        }
+        i = i + 1;
+    }
+    return limit;
+}
+// Arms do not fall through: an arm body runs to the next `case` or `default`
+// at the match's own depth.
+func SemanticMatchArmBodyEnd(content: String, content_extent: Int, start: Int, limit: Int) -> Int {
+    var i: Int = start;
+    var depth: Int = 0;
+    while i < limit {
+        let c: Int = SourceByteAt(content, content_extent, limit, i);
+        let next: Int = SourceByteAt(content, content_extent, limit, i + 1);
+        if c == SourceByteOf("\"") {
+            i = SkipQuotedString(content, content_extent, i, limit);
+            continue;
+        } else if c == SourceByteOf("/") && next == SourceByteOf("/") {
+            i = SkipLineComment(content, content_extent, i, limit);
+            continue;
+        } else if c == SourceByteOf("/") && next == SourceByteOf("*") {
+            i = SkipBlockComment(content, content_extent, i, limit);
+            continue;
+        } else if c == SourceByteOf("(") || c == SourceByteOf("[") || c == SourceByteOf("{") {
+            depth = depth + 1;
+        } else if c == SourceByteOf(")") || c == SourceByteOf("]") || c == SourceByteOf("}") {
+            if depth > 0 {
+                depth = depth - 1;
+            }
+        } else if depth == 0 && SourceByteIsAlpha(c) {
+            let word_start: Int = i;
+            while i < limit && SourceByteIsAlphaNum(SourceByteAt(content, content_extent, limit, i)) {
+                i = i + 1;
+            }
+            let word: String = Substring(content, word_start, i - word_start);
+            var prev: Int = -1;
+            if word_start > 0 {
+                prev = SourceByteAt(content, content_extent, limit, word_start - 1);
+            }
+            if (word == "case" || word == "default") &&
+                !SourceByteIsAlphaNum(prev) && prev != SourceByteOf(".") {
+                return word_start;
+            }
+            continue;
+        }
+        i = i + 1;
+    }
+    return limit;
+}
+// A pattern's lowercase names (not a constructor before `(`, not a member
+// around `.`) are locals of the arm. Returns where an `if` guard starts, or -1.
+func SemanticBindMatchArmPatternNames(pattern: String, inout names: Array<String>, inout types: Array<String>, inout modes: Array<String>) -> Int {
+    let n: Int = StringLength(pattern);
+    var i: Int = 0;
+    while i < n {
+        let c: Int = SourceByteAt(pattern, n, n, i);
+        if c == SourceByteOf("/") {
+            let after_comment: Int = SkipWhitespaceAndCommentsWithin(pattern, n, n, i);
+            if after_comment > i {
+                i = after_comment;
+                continue;
+            }
+        }
+        if c == SourceByteOf("\"") {
+            i = SkipQuotedString(pattern, n, i, n);
+            continue;
+        }
+        if SourceByteIsDigit(c) {
+            while i < n && SourceByteIsAlphaNum(SourceByteAt(pattern, n, n, i)) {
+                i = i + 1;
+            }
+            continue;
+        }
+        if SourceByteIsAlpha(c) {
+            let start: Int = i;
+            while i < n && SourceByteIsAlphaNum(SourceByteAt(pattern, n, n, i)) {
+                i = i + 1;
+            }
+            let name: String = Substring(pattern, start, i - start);
+            if name == "if" {
+                return i;
+            }
+            let after: Int = SkipWhitespaceAndComments(pattern, i);
+            let follower: Int = SourceByteAt(pattern, n, n, after);
+            if c >= 97 && c <= 122 && name != "true" && name != "false" &&
+                !SemanticIdentifierFollowsDot(pattern, n, n, start) &&
+                (after >= n || (follower != SourceByteOf("(") && follower != SourceByteOf("."))) {
+                ArrayPush(names, name);
+                ArrayPush(types, "Unknown");
+                ArrayPush(modes, "local");
+            }
+            continue;
+        }
+        i = i + 1;
+    }
+    return -1;
+}
+func CheckMatchArms(content: String, content_extent: Int, start: Int, end: Int, return_type: String, inout names: Array<String>, inout types: Array<String>, inout modes: Array<String>, ref func_names: Array<String>, ref func_rets: Array<String>, ref func_params: Array<String>, internal_caller_ready: Bool) -> String {
+    var i: Int = start;
+    while i < end {
+        i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
+        if i >= end {
+            break;
+        }
+        var head_start: Int = i + 7;
+        if SemanticMatchKeyword(content, i, "case") {
+            head_start = i + 4;
+        } else if !SemanticMatchKeyword(content, i, "default") {
+            return SemanticError1("parse_syntax", "missing", "match_arm");
+        }
+        let head_end: Int = SemanticMatchArmHeadEnd(content, content_extent, head_start, end);
+        if head_end >= end {
+            return SemanticError1("parse_syntax", "missing", "match_arm_colon");
+        }
+        let env_size: Int = ArrayLength(names);
+        let pattern: String = Substring(content, head_start, head_end - head_start);
+        let guard_start: Int = SemanticBindMatchArmPatternNames(pattern, names, types, modes);
+        if guard_start >= 0 {
+            let guard_error: String = CheckUndefinedIdentifiers(
+                Substring(pattern, guard_start, StringLength(pattern) - guard_start), names, func_names
+            );
+            if StringLength(guard_error) > 0 {
+                return guard_error;
+            }
+        }
+        let body_end: Int = SemanticMatchArmBodyEnd(content, content_extent, head_end + 1, end);
+        let arm_error: String = CheckBody(content, content_extent, head_end + 1, body_end, return_type, names, types, modes, func_names, func_rets, func_params, internal_caller_ready);
+        RestoreEnv(names, types, modes, env_size);
+        if StringLength(arm_error) > 0 {
+            return arm_error;
+        }
+        i = body_end;
     }
     return "";
 }

@@ -1,6 +1,7 @@
 // Exclusive-value refusals that name their site: the receiver text of a
 // statement-form member growth, or the argument text of a call boundary.
 import "ast_collection_ownership_verdict_error_owner.pgy";
+import "../ast_expression/ast_expression_graph_view_owner.pgy";
 
 // A statement-form growth whose root may not grow in place, named by its
 // receiver (`pair.first`).

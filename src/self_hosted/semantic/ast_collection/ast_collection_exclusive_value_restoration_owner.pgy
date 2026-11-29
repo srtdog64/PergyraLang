@@ -3,6 +3,7 @@ import "ast_collection_focus_recovery_schema_owner.pgy";
 import "../ast_nominal_constructor_lookup_owner.pgy";
 import "ast_collection_storage_mutation_owner.pgy";
 import "ast_collection_formal_effect_readiness_owner.pgy";
+import "ast_collection_exclusive_value_copy_owner.pgy";
 
 // The same typed selection is used by issuance and complete-inventory checking.
 func SemanticAstCollectionFocusPartForLocal(
@@ -41,7 +42,6 @@ func SemanticAstCollectionFocusPartForLocal(
     return SemanticAstCollectionFocusPartCandidate(true, binding.syntax_id, root_type,
         constructors.field_source_syntax_ids[UnwrapOption(field)], UnwrapOption(name), row);
 }
-
 
 func SemanticAstCollectionFocusRecoveryExitForNode(
     ref facts: SemanticAstCollectionFocusRecoveryFacts,

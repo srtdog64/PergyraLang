@@ -7,6 +7,7 @@
 // header here instead of skipping to a brace.
 
 import "cursor_owner.pgy";
+import "expr_precedence_owner.pgy";
 
 struct ParserParallelJoinHeader {
     ok: Bool;

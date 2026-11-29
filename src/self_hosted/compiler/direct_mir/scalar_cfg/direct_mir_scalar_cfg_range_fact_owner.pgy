@@ -1,6 +1,7 @@
 // Schema, digest, and readiness for one target-neutral range receipt.
 
 import "../direct_mir_cfg_shape_fact_owner.pgy";
+import "../../../air/mir_cfg_identity_owner.pgy";
 import "../../../mir/local_ref_identity_owner.pgy";
 
 struct DirectMirScalarCfgRangeIterationFact {

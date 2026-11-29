@@ -290,6 +290,31 @@ func CollectionArrayReturnType(text: String, names: Array<String>, types: Array<
         return "";
     }
     let callee: String = SemanticTrimSourceRangeReuse(text, 0, paren);
+    if callee == "MapKeys" {
+        // Native types MapKeys(m) as Array<K> for m: HashMap<K, V>. A map
+        // whose type this text owner cannot resolve leaves the keys Unknown.
+        let map_type: String = SemanticCanonicalTypeName(ExprType(
+            CallArgAt(Substring(text, paren + 1, n - paren - 2), 0),
+            names, types, func_names, func_rets
+        ));
+        let map_length: Int = StringLength(map_type);
+        if !StartsWith(map_type, "HashMap<") || CharAt(map_type, map_length - 1) != ">" {
+            return "Unknown";
+        }
+        let map_arguments_src: String = Substring(map_type, 8, map_length - 9);
+        let map_arguments: SemanticDelimitedRangeFacts =
+            SemanticNestedCommaRangeFactsFromSource(map_arguments_src);
+        if SemanticDelimitedRangeCount(map_arguments) != 2 {
+            return "Unknown";
+        }
+        let key_type: String = SemanticCanonicalTypeName(
+            SemanticDelimitedRangeText(map_arguments, map_arguments_src, 0)
+        );
+        if key_type == "" || key_type == "Unknown" {
+            return "Unknown";
+        }
+        return Concat("Array<", Concat(key_type, ">"));
+    }
     if callee != "ArraySort" && callee != "ArrayReverse" &&
         callee != "ArrayMap" && callee != "ArrayFilter" {
         return "";
