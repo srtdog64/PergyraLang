@@ -1,0 +1,68 @@
+// Transaction control at the body-lowering boundary.
+//
+// A `fail` outside every transaction is native's
+// PGY_SEM_TRANSACTION_CONTROL_INVALID (type_checker_flow.c). A transaction
+// itself has no lowering on the default route: the self-host MIR producer
+// lowers no TransactionBlock, so it has no `fail` exit and no compensation
+// handlers, and native refuses a transaction whose `fail` can run when it
+// emits MIR (PGY_MIR_TOPOLOGY_INVALID). A request that lowers bodies refuses
+// the first of these at its own node after every semantic check has passed,
+// so a fault inside a compensation handler reports its own code first, and no
+// transaction reaches MIR to run without its handlers. A transaction leaves
+// this owner when the MIR producer lowers it with its handlers.
+
+import "../hir/ast_text_arena_projection_owner.pgy";
+import "../hir/ast_node_kind_owner.pgy";
+import "diagnostic_owner.pgy";
+
+struct SemanticTransactionLoweringRefusal {
+    present: Bool;
+    code: String;
+    message: String;
+    node_id: Int;
+}
+
+func SemanticTransactionEncloses(ref artifact: AstTreeArtifact, node: Int) -> Bool {
+    var current: Option<Int> = TypedAstArenaParentId(artifact.arena, node);
+    var remaining: Int = artifact.count;
+    while IsSome(current) && remaining > 0 {
+        if TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(current), TypedAstKindTransactionBlockTag()) {
+            return true;
+        }
+        current = TypedAstArenaParentId(artifact.arena, UnwrapOption(current));
+        remaining = remaining - 1;
+    }
+    return false;
+}
+
+// The first `fail` outside a transaction, else the first transaction, in
+// node order; absent when the artifact has neither.
+func SemanticTransactionLoweringRefusalFromArtifact(
+    ref artifact: AstTreeArtifact
+) -> SemanticTransactionLoweringRefusal {
+    var first_txn: Int = -1;
+    var node: Int = 0;
+    while node < artifact.count {
+        if TypedAstArenaNodeKindIs(artifact.arena, node, TypedAstKindFailStmtTag()) &&
+            !SemanticTransactionEncloses(artifact, node) {
+            return SemanticTransactionLoweringRefusal(true, "transaction_control_invalid",
+                SemanticError1("transaction_control_invalid", "node_id", ToString(node)), node);
+        }
+        if first_txn < 0 && TypedAstArenaNodeKindIs(artifact.arena, node, TypedAstKindTransactionBlockTag()) {
+            first_txn = node;
+        }
+        node = node + 1;
+    }
+    if first_txn < 0 {
+        return SemanticTransactionLoweringRefusal(false, "", "", -1);
+    }
+    var handlers: Int = 0;
+    var child: Option<Int> = TypedAstArenaChildAt(artifact.arena, first_txn, 1);
+    while IsSome(child) {
+        handlers = handlers + 1;
+        child = TypedAstArenaChildAt(artifact.arena, first_txn, handlers + 1);
+    }
+    return SemanticTransactionLoweringRefusal(true, "transaction_lowering_unavailable",
+        SemanticError2("transaction_lowering_unavailable", "node_id", ToString(first_txn),
+            "compensations", ToString(handlers)), first_txn);
+}

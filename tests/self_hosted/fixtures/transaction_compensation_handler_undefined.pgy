@@ -1,0 +1,8 @@
+// A compensation handler resolves its callee like any call statement.
+func Main() -> Void {
+    transaction {
+        compensate MissingUndo(1);
+        fail;
+    }
+    Log(3);
+}

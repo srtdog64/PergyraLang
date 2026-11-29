@@ -117,6 +117,9 @@ func TypedAstKindIntentStepInvariantTag() -> Int { return 104; }
 // Keep the native `AsyncBlock:` execution boundary distinct from ordinary
 // block rows so its body cannot be mistaken for synchronous lifetime evidence.
 func TypedAstKindAsyncBlockTag() -> Int { return 105; }
+// One `compensate EXPR;` handler of a transaction, printed after the body
+// Block: native checks it in the scope that encloses the transaction.
+func TypedAstKindTransactionCompensationTag() -> Int { return 106; }
 
 func TypedAstModeCallableAsync() -> Int { return 4; }
 
@@ -142,7 +145,7 @@ func TypedAstKindIsCallableDecl(kind: Int) -> Bool {
 
 func TypedAstKindKnown(kind: Int) -> Bool {
     return kind >= TypedAstKindUnknownTag() &&
-        kind <= TypedAstKindAsyncBlockTag();
+        kind <= TypedAstKindTransactionCompensationTag();
 }
 
 func TypedAstCallStatementKindForCallee(callee: String) -> Int {
@@ -242,14 +245,15 @@ func TypedAstKindTags() -> Array<Int> {
         TypedAstKindFailStmtTag(), TypedAstKindEventSubscribeStmtTag(),
         TypedAstKindEventUnsubscribeStmtTag(), TypedAstKindOverrideFuncTag(),
         TypedAstKindUnsafeBlockTag(), TypedAstKindIntentStepPreTag(),
-        TypedAstKindIntentStepInvariantTag(), TypedAstKindAsyncBlockTag()
+        TypedAstKindIntentStepInvariantTag(), TypedAstKindAsyncBlockTag(),
+        TypedAstKindTransactionCompensationTag()
     ];
     return tags;
 }
 
 func TypedAstKindOwnerReady() -> Bool {
     let tags: Array<Int> = TypedAstKindTags();
-    if ArrayLength(tags) != 105 {
+    if ArrayLength(tags) != 106 {
         return false;
     }
     var i: Int = 0;
@@ -308,6 +312,7 @@ func TypedAstKindOwnerReady() -> Bool {
         TypedAstKindKnown(TypedAstKindIntentStepPreTag()) &&
         TypedAstKindKnown(TypedAstKindIntentStepInvariantTag()) &&
         TypedAstKindKnown(TypedAstKindAsyncBlockTag()) &&
+        TypedAstKindKnown(TypedAstKindTransactionCompensationTag()) &&
         TypedAstKindIsIntentRow(TypedAstKindIntentModeTag()) &&
         TypedAstKindIsIntentRow(TypedAstKindIntentTerminalFailureTag()) &&
         TypedAstKindIsIntentRow(
@@ -329,7 +334,7 @@ func TypedAstKindOwnerReady() -> Bool {
         !TypedAstKindIsCallableDecl(TypedAstKindActionRequiresTag()) &&
         !TypedAstKindKnown(TypedAstKindUnknownTag() - 1) &&
         !TypedAstKindKnown(
-            TypedAstKindAsyncBlockTag() + 1
+            TypedAstKindTransactionCompensationTag() + 1
         ) &&
         TypedAstKindKnown(TypedAstKindExternBlockTag()) &&
         !TypedAstKindIsCallableDecl(TypedAstKindExternBlockTag()) &&

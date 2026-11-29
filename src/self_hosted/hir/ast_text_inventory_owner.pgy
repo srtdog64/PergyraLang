@@ -261,6 +261,7 @@ func TypedAstTextKindOf(text: String) -> Int {
     if text == "TransactionBlock:" {
         return TypedAstKindTransactionBlockTag();
     }
+    if text == "Compensation:" { return TypedAstKindTransactionCompensationTag(); }
     if text == "UnsafeBlock:" { return TypedAstKindUnsafeBlockTag(); }
     if text == "Fail:" {
         return TypedAstKindFailStmtTag();

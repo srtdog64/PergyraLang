@@ -1,0 +1,10 @@
+// A compensation handler runs in the scope that encloses the transaction:
+// a local of the transaction body is not visible to it.
+func Main() -> Void {
+    transaction {
+        let staged: Int = 5;
+        compensate Log(staged);
+        fail;
+    }
+    Log(3);
+}

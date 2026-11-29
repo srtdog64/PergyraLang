@@ -1,0 +1,5 @@
+// `fail` ends a transaction; outside one it has nothing to end.
+func Main() -> Void {
+    Log(1);
+    fail;
+}

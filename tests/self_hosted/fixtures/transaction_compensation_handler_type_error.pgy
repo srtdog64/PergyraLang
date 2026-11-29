@@ -1,0 +1,9 @@
+// A compensation handler is type checked like any call statement.
+func Undo(x: Int) -> Void { Log(x); }
+func Main() -> Void {
+    transaction {
+        compensate Undo("text");
+        fail;
+    }
+    Log(3);
+}

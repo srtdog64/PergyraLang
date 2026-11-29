@@ -126,11 +126,11 @@ func SemanticReason(code: String) -> String {
     if code == "function_signature_invalid" {
         return "function signature rows are incomplete in the shared AST artifact";
     }
-    if code == "input_missing" {
-        return "semantic checker requires a source path argument";
-    }
-    if code == "local_binding_invalid" {
-        return "local binding facts are incomplete in the shared AST artifact";
+    if code == "input_missing" { return "semantic checker requires a source path argument"; }
+    if code == "local_binding_invalid" { return "local binding facts are incomplete in the shared AST artifact"; }
+    if code == "transaction_control_invalid" { return "'fail' is used outside of a transaction"; }
+    if code == "transaction_lowering_unavailable" {
+        return "the default route does not lower a transaction block or its compensation handlers yet";
     }
     if code == "initializer_type_unresolved" {
         return "initializer type cannot be resolved from semantic artifact facts";
@@ -283,11 +283,11 @@ func SemanticFix(code: String) -> String {
     if code == "function_signature_invalid" {
         return "repair the parser-owned function signature fact instead of inferring it in codegen";
     }
-    if code == "input_missing" {
-        return "pass the source path as Args()[0]";
-    }
-    if code == "local_binding_invalid" {
-        return "repair the parser-owned local binding fact instead of inferring it in codegen";
+    if code == "input_missing" { return "pass the source path as Args()[0]"; }
+    if code == "local_binding_invalid" { return "repair the parser-owned local binding fact instead of inferring it in codegen"; }
+    if code == "transaction_control_invalid" { return "move the 'fail' into the transaction it should end"; }
+    if code == "transaction_lowering_unavailable" {
+        return "keep the transaction out of code the default route compiles; native also refuses one whose 'fail' can run";
     }
     if code == "initializer_type_unresolved" {
         return "add the missing signature or type fact instead of guessing in the backend";

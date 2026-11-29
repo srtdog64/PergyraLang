@@ -149,12 +149,17 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
         );
     }
     if MatchLanguageWordWithin(content, content_extent, head_start, LanguageWordId.WordTransaction) {
-        // `transaction { ... }` owns top-level `compensate EXPR` handlers.
-        // The C AST printer stores compensations on the transaction node but
-        // does not print them; only non-compensate statements remain in body.
+        // `transaction { ... }` owns top-level `compensate EXPR` handlers. As
+        // the C AST printer prints them, each handler follows the body Block
+        // in source order as a `Compensation:` node holding one expression
+        // statement: native checks it in the scope enclosing the transaction.
+        // Its graph and location rows join the tree after the body's rows.
         i = ParseExpectIn(location_context, content, i, "{", "statement");
         var tx_out: String = Concat(IndentStr(stmt_indent), "TransactionBlock:");
         tx_out = AppendLine(tx_out, Concat(IndentStr(stmt_indent + 2), "Block:"));
+        var handlers_out: String = "";
+        var handler_graphs: AstExpressionGraphRows = AstExpressionGraphRowsEmpty();
+        var handler_locations: Array<ParserSourceLocationObservation> = [];
         let n_tx: Int = StringLength(content);
         while true {
             i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
@@ -167,12 +172,22 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
                 break;
             }
             if MatchLanguageWordWithin(content, content_extent, i, LanguageWordId.WordCompensate) {
-                i = LanguageWordEnd(i, LanguageWordId.WordCompensate);
-                ArraySet(cursor_out, 0, i);
-                var handler_expr: String = ParseExprFactIn(location_context, content, n_tx, i, cursor_out).text;
+                let handler_start: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent,
+                    LanguageWordEnd(i, LanguageWordId.WordCompensate));
+                let handler_slot: Int = ParserSourceLocationReserve(
+                    location_context, handler_start, handler_locations);
+                var handler_kind: Array<Int> = [TypedAstKindUnknownTag()];
+                let handler: String = ParseExpressionStatementTail(location_context, content, n_tx,
+                    handler_start, cursor_out, stmt_indent + 4, handler_graphs, handler_kind);
+                if location_context.known &&
+                    ParserStatementTreeKind(handler, handler_kind[0]) == TypedAstKindUnknownTag() {
+                    ParseRefuse(location_context, handler_start, "statement_kind_unsupported",
+                        "construct", "compensate", "", "");
+                }
+                handlers_out = AppendLine(AppendLine(handlers_out,
+                    Concat(IndentStr(stmt_indent + 2), "Compensation:")),
+                    ParserObservedStatementFinish(handler, handler_slot, handler_kind[0], handler_locations));
                 i = cursor_out[0];
-                handler_expr = handler_expr;
-                i = ParseStatementTerminatorIn(location_context, content, i, "statement");
                 continue;
             }
             ArraySet(cursor_out, 0, i);
@@ -185,8 +200,15 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
                 tx_out = AppendLine(tx_out, tx_stmt);
             }
         }
+        ParserExpressionGraphsAppendRowsInto(expression_graphs, handler_graphs);
+        var handler_row: Int = 0;
+        while handler_row < ArrayLength(handler_locations) {
+            ArrayPush(source_locations, handler_locations[handler_row]);
+            handler_row = handler_row + 1;
+        }
         ArraySet(cursor_out, 0, i);
-        return tx_out;
+        if handlers_out == "" { return tx_out; }
+        return AppendLine(tx_out, handlers_out);
     }
     if MatchLanguageWordWithin(content, content_extent, head_start, LanguageWordId.WordDefer) {
         // `defer { stmts } ;` — block with trailing semicolon. AST:
@@ -413,10 +435,22 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
         return Concat(IndentStr(stmt_indent), assign_text);
     }
 
-    // Expression statement fallback.
-    ArraySet(cursor_out, 0, head_start);
+    return ParseExpressionStatementTail(location_context, content, content_extent,
+        head_start, cursor_out, stmt_indent, expression_graphs, owner_kind_out);
+}
+
+// An expression statement from `start` through its terminator: the call
+// statement kind its graph names goes to owner_kind_out, its graph rows to
+// expression_graphs. Statement position and a compensation handler share it.
+func ParseExpressionStatementTail(
+    location_context: ParserSourceLocationContext,
+    content: String, content_extent: Int, start: Int, inout cursor_out: Array<Int>,
+    stmt_indent: Int, inout expression_graphs: AstExpressionGraphRows,
+    inout owner_kind_out: Array<Int>
+) -> String {
+    ArraySet(cursor_out, 0, start);
     let expr_fact: ParserExpressionFact = ParseExprFactIn(
-        location_context, content, content_extent, head_start, cursor_out
+        location_context, content, content_extent, start, cursor_out
     );
     let owner_kind: Int = ParserExpressionCallStatementKind(expr_fact);
     ArraySet(owner_kind_out, 0, owner_kind);
@@ -452,9 +486,8 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
         }
     }
     let expr_text: String = expr_fact.text;
-    i = cursor_out[0];
-    i = ParseStatementTerminatorIn(
-        location_context, content, i, "expression_statement");
+    let i: Int = ParseStatementTerminatorIn(
+        location_context, content, cursor_out[0], "expression_statement");
     ArraySet(cursor_out, 0, i);
     return Concat(IndentStr(stmt_indent), expr_text);
 }

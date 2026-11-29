@@ -206,6 +206,12 @@ func SemanticPublicDiagnosticIdentityForOwnedCode(
         return SemanticPublicDiagnosticIdentity(
             true, "semantic:route:native_pipeline_only", "compile-with-native-pipeline");
     }
+    if code == "transaction_control_invalid" {
+        return SemanticPublicDiagnosticIdentity(true, "semantic:transaction_control", "move-into-transaction");
+    }
+    if code == "transaction_lowering_unavailable" {
+        return SemanticPublicDiagnosticIdentity(true, "mir:topology:invalid", "inspect-hir-to-mir-lowering");
+    }
     if code == "missing_return" || code == "never_function_fallthrough" {
         return SemanticPublicDiagnosticIdentity(
             true, "semantic:cfg:missing_return_path", "add-return-on-all-paths");

@@ -9,6 +9,7 @@ import "../../semantic/ast_body_verdict_owner.pgy";
 import "../../semantic/ast_body_type_bundle_owner.pgy";
 import "../../semantic/ast_body_type_bundle_admission_receipt_owner.pgy";
 import "../../semantic/public_diagnostic_receipt_owner.pgy";
+import "../../semantic/transaction_lowering_admission_owner.pgy";
 import "../../mir_lower/mir_json_input_owner.pgy";
 import "../../mir_lower/program_lower.pgy";
 import "../../mir_lower/expression_graph_fact_owner.pgy";
@@ -69,6 +70,13 @@ func VerifyArtifactForDriverRung2FromAdmittedAnalysisObservedWithIdentityPolicy(
     ) {
         Log(SemanticDiagnosticPayloadForPublicBoundaryAt(body_types.verdict.diagnostic_code, body_types.verdict.diagnostic_message,
             AstSourceSpanForNode(artifact.source_modules.locations, artifact.arena, body_types.verdict.first_node_id), emit_json_diagnostic));
+        Exit(1);
+    }
+    // Every semantic check has passed; a transaction has no lowering yet.
+    let txn_refusal: SemanticTransactionLoweringRefusal = SemanticTransactionLoweringRefusalFromArtifact(artifact);
+    if txn_refusal.present {
+        Log(SemanticDiagnosticPayloadForPublicBoundaryAt(txn_refusal.code, txn_refusal.message,
+            AstSourceSpanForNode(artifact.source_modules.locations, artifact.arena, txn_refusal.node_id), emit_json_diagnostic));
         Exit(1);
     }
     DriverRung2PressureStage(observe_pressure, "body-types:ready");

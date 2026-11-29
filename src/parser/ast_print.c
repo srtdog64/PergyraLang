@@ -522,6 +522,12 @@ void ast_print(ASTNode* node, int indent) {
         case AST_TRANSACTION_BLOCK:
             printf("TransactionBlock:\n");
             ast_print(node->data.transaction_block.body, indent + 1);
+            /* Each `compensate` handler follows the body in source order. */
+            for (size_t i = 0; i < node->data.transaction_block.compensation_count; i++) {
+                ast_print_indent(indent + 1);
+                printf("Compensation:\n");
+                ast_print(node->data.transaction_block.compensations[i], indent + 2);
+            }
             break;
 
         case AST_FAIL_STMT:

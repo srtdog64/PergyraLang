@@ -93,14 +93,47 @@ struct SemanticAstBodyFlowFact {
     // Native FLOW_RETURN: some reachable path leaves the routine (return,
     // Exit or a non-returning call), also through a loop that falls through.
     may_return: Bool;
+    // Native FLOW_TXN_FAIL: a reachable `fail` leaves the innermost transaction.
+    fails: Bool;
 }
 
 func SemanticAstBodyFlowCompletes(first_return_node: Int) -> SemanticAstBodyFlowFact {
-    return SemanticAstBodyFlowFact(true, true, false, false, false, first_return_node, false);
+    return SemanticAstBodyFlowFact(true, true, false, false, false, first_return_node, false, false);
 }
 
 func SemanticAstBodyFlowInvalid() -> SemanticAstBodyFlowFact {
-    return SemanticAstBodyFlowFact(false, false, false, false, false, -1, false);
+    return SemanticAstBodyFlowFact(false, false, false, false, false, -1, false, false);
+}
+
+// Native type_check_stmt_flow: the body runs; its handlers run (in reverse,
+// in the enclosing scope) only when a `fail` is reachable, and that failure
+// path continues after the transaction.
+func SemanticAstBodyFlowOfTransactionObserved(
+    artifact: AstTreeArtifact, ref statements: SemanticAstStatementFacts,
+    ref types: SemanticAstStatementTypeFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref exhaustive_match_nodes: Array<Int>, ref termination: SemanticAstBodyTerminationFacts,
+    inout reachable_statements: Array<Bool>, node: Int, path_reachable: Bool
+) -> SemanticAstBodyFlowFact {
+    let block: Option<Int> = SemanticAstBodyFlowBlockChild(artifact, node);
+    if !IsSome(block) { return SemanticAstBodyFlowInvalid(); }
+    let body: SemanticAstBodyFlowFact = SemanticAstBodyFlowOfBlockObserved(artifact, statements, types,
+        surfaces, exhaustive_match_nodes, termination, reachable_statements, UnwrapOption(block), path_reachable);
+    if !body.valid { return body; }
+    var index: Int = 1;
+    var handler: Option<Int> = TypedAstArenaChildAt(artifact.arena, node, index);
+    while IsSome(handler) {
+        let statement: Option<Int> = TypedAstArenaChildAt(artifact.arena, UnwrapOption(handler), 0);
+        if !TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(handler), TypedAstKindTransactionCompensationTag()) ||
+            !IsSome(statement) { return SemanticAstBodyFlowInvalid(); }
+        let step: SemanticAstBodyFlowFact = SemanticAstBodyFlowOfStatementObserved(artifact, statements, types,
+            surfaces, exhaustive_match_nodes, termination, reachable_statements, UnwrapOption(statement),
+            path_reachable && body.fails);
+        if !step.valid { return step; }
+        index = index + 1;
+        handler = TypedAstArenaChildAt(artifact.arena, node, index);
+    }
+    return SemanticAstBodyFlowFact(true, body.falls_through || body.fails, body.breaks, body.continues,
+        body.returns, body.first_return_node, body.may_return, false);
 }
 
 func SemanticAstBodyFlowFirstReturn(earlier: Int, later: Int) -> Int {
@@ -157,7 +190,7 @@ func SemanticAstBodyFlowOfBlockObserved(
             flow.breaks || step.breaks, flow.continues || step.continues,
             flow.returns || step.returns,
             SemanticAstBodyFlowFirstReturn(flow.first_return_node, step.first_return_node),
-            flow.may_return || step.may_return);
+            flow.may_return || step.may_return, flow.fails || step.fails);
         index = index + 1;
         child = TypedAstArenaChildAt(artifact.arena, block, index);
     }
@@ -187,11 +220,11 @@ func SemanticAstBodyFlowJoinArm(
     let first: Int = SemanticAstBodyFlowFirstReturn(flow.first_return_node, arm.first_return_node);
     if !reachable {
         return SemanticAstBodyFlowFact(true, flow.falls_through, flow.breaks,
-            flow.continues, flow.returns, first, flow.may_return);
+            flow.continues, flow.returns, first, flow.may_return, flow.fails);
     }
     return SemanticAstBodyFlowFact(true, flow.falls_through || arm.falls_through,
         flow.breaks || arm.breaks, flow.continues || arm.continues,
-        flow.returns || arm.returns, first, flow.may_return || arm.may_return);
+        flow.returns || arm.returns, first, flow.may_return || arm.may_return, flow.fails || arm.fails);
 }
 
 func SemanticAstBodyFlowBareCallTerminates(
@@ -239,26 +272,31 @@ func SemanticAstBodyFlowOfStatementObserved(
     }
     let kind: Int = UnwrapOption(kind_opt);
     if kind == TypedAstKindBareReturnStmtTag() || kind == TypedAstKindValueReturnStmtTag() {
-        return SemanticAstBodyFlowFact(true, false, false, false, true, node, true);
+        return SemanticAstBodyFlowFact(true, false, false, false, true, node, true, false);
     }
     if kind == TypedAstKindExitStmtTag() {
-        return SemanticAstBodyFlowFact(true, false, false, false, true, -1, true);
+        return SemanticAstBodyFlowFact(true, false, false, false, true, -1, true, false);
     }
     if kind == TypedAstKindBareCallStmtTag() {
         let row: Option<Int> = SemanticAstStatementTypeIndexForNode(types, node);
         if !IsSome(row) { return SemanticAstBodyFlowInvalid(); }
-        if SemanticAstBodyFlowBareCallTerminates(
-                artifact, types, surfaces,
-                termination, node) {
-            return SemanticAstBodyFlowFact(true, false, false, false, true, -1, true);
+        if SemanticAstBodyFlowBareCallTerminates(artifact, types, surfaces, termination, node) {
+            return SemanticAstBodyFlowFact(true, false, false, false, true, -1, true, false);
         }
         return SemanticAstBodyFlowCompletes(-1);
     }
     if kind == TypedAstKindBreakStmtTag() {
-        return SemanticAstBodyFlowFact(true, false, true, false, false, -1, false);
+        return SemanticAstBodyFlowFact(true, false, true, false, false, -1, false, false);
     }
     if kind == TypedAstKindContinueStmtTag() {
-        return SemanticAstBodyFlowFact(true, false, false, true, false, -1, false);
+        return SemanticAstBodyFlowFact(true, false, false, true, false, -1, false, false);
+    }
+    if kind == TypedAstKindFailStmtTag() {
+        return SemanticAstBodyFlowFact(true, false, false, false, false, -1, false, true);
+    }
+    if kind == TypedAstKindTransactionBlockTag() {
+        return SemanticAstBodyFlowOfTransactionObserved(artifact, statements, types, surfaces,
+            exhaustive_match_nodes, termination, reachable_statements, node, path_reachable);
     }
     if kind == TypedAstKindBlockTag() {
         return SemanticAstBodyFlowOfBlockObserved(
@@ -281,8 +319,7 @@ func SemanticAstBodyFlowOfStatementObserved(
             termination, reachable_statements, node,
             kind == TypedAstKindWhileStmtTag(), path_reachable);
     }
-    if kind == TypedAstKindWithStmtTag() || kind == TypedAstKindUnsafeBlockTag() ||
-        kind == TypedAstKindTransactionBlockTag() {
+    if kind == TypedAstKindWithStmtTag() || kind == TypedAstKindUnsafeBlockTag() {
         let block: Option<Int> = SemanticAstBodyFlowBlockChild(artifact, node);
         if !IsSome(block) { return SemanticAstBodyFlowInvalid(); }
         return SemanticAstBodyFlowOfBlockObserved(
@@ -291,20 +328,6 @@ func SemanticAstBodyFlowOfStatementObserved(
             path_reachable);
     }
     return SemanticAstBodyFlowCompletes(-1);
-}
-
-func SemanticAstBodyFlowOfStatement(
-    artifact: AstTreeArtifact, ref statements: SemanticAstStatementFacts,
-    ref types: SemanticAstStatementTypeFacts,
-    ref surfaces: SemanticAstExpressionSurfaceFacts,
-    ref exhaustive_match_nodes: Array<Int>, node: Int
-) -> SemanticAstBodyFlowFact {
-    let termination: SemanticAstBodyTerminationFacts =
-        SemanticAstBodyTerminationFactsEmpty();
-    var reachable: Array<Bool> = [];
-    return SemanticAstBodyFlowOfStatementObserved(
-        artifact, statements, types, surfaces, exhaustive_match_nodes,
-        termination, reachable, node, true);
 }
 
 func SemanticAstBodyFlowOfIfObserved(
@@ -333,7 +356,7 @@ func SemanticAstBodyFlowOfIfObserved(
             then_reachable);
     if !then_flow.valid { return then_flow; }
     let flow: SemanticAstBodyFlowFact = SemanticAstBodyFlowJoinArm(
-        SemanticAstBodyFlowFact(true, false, false, false, false, -1, false),
+        SemanticAstBodyFlowFact(true, false, false, false, false, -1, false, false),
         then_flow, condition != "false");
     let else_node: Option<Int> = TypedAstArenaChildAt(artifact.arena, node, 1);
     if !IsSome(else_node) {
@@ -359,20 +382,6 @@ func SemanticAstBodyFlowOfIfObserved(
             path_reachable && condition != "true");
     if !else_flow.valid { return else_flow; }
     return SemanticAstBodyFlowJoinArm(flow, else_flow, condition != "true");
-}
-
-func SemanticAstBodyFlowOfIf(
-    artifact: AstTreeArtifact, ref statements: SemanticAstStatementFacts,
-    ref types: SemanticAstStatementTypeFacts,
-    ref surfaces: SemanticAstExpressionSurfaceFacts,
-    ref exhaustive_match_nodes: Array<Int>, node: Int
-) -> SemanticAstBodyFlowFact {
-    let termination: SemanticAstBodyTerminationFacts =
-        SemanticAstBodyTerminationFactsEmpty();
-    var reachable: Array<Bool> = [];
-    return SemanticAstBodyFlowOfIfObserved(
-        artifact, statements, types, surfaces, exhaustive_match_nodes,
-        termination, reachable, node, true);
 }
 
 // 1: the case is the literal subject's arm, 0: it cannot be, -1: unknown.
@@ -444,7 +453,7 @@ func SemanticAstBodyFlowOfMatchObserved(
         AstExpressionLaneAtom(), AstExpressionNodeIntegerLiteral());
     let subject_bool: String = SemanticAstBodyFlowLiteralText(surfaces, node,
         AstExpressionLaneAtom(), AstExpressionNodeBoolLiteral());
-    var flow: SemanticAstBodyFlowFact = SemanticAstBodyFlowFact(true, false, false, false, false, -1, false);
+    var flow: SemanticAstBodyFlowFact = SemanticAstBodyFlowFact(true, false, false, false, false, -1, false, false);
     var prior_static_match: Bool = false;
     var default_node: Int = -1;
     var index: Int = 0;
@@ -511,20 +520,6 @@ func SemanticAstBodyFlowOfMatchObserved(
     return flow;
 }
 
-func SemanticAstBodyFlowOfMatch(
-    artifact: AstTreeArtifact, ref statements: SemanticAstStatementFacts,
-    ref types: SemanticAstStatementTypeFacts,
-    ref surfaces: SemanticAstExpressionSurfaceFacts,
-    ref exhaustive_match_nodes: Array<Int>, node: Int
-) -> SemanticAstBodyFlowFact {
-    let termination: SemanticAstBodyTerminationFacts =
-        SemanticAstBodyTerminationFactsEmpty();
-    var reachable: Array<Bool> = [];
-    return SemanticAstBodyFlowOfMatchObserved(
-        artifact, statements, types, surfaces, exhaustive_match_nodes,
-        termination, reachable, node, true);
-}
-
 // A loop absorbs its body's break and continue. `is_while` selects the
 // while rule; otherwise the node is a for loop.
 func SemanticAstBodyFlowOfLoopObserved(
@@ -560,25 +555,12 @@ func SemanticAstBodyFlowOfLoopObserved(
             reachable_statements, UnwrapOption(body), path_reachable);
     if !inner.valid { return inner; }
     let must_return: Bool = !inner.falls_through && !inner.continues && inner.returns;
+    // A `fail` in the body leaves the loop with the transaction.
     if (!static_bound || inner.breaks) || (!is_while && !must_return) {
         return SemanticAstBodyFlowFact(true, true, false, false, false,
-            inner.first_return_node, inner.may_return);
+            inner.first_return_node, inner.may_return, inner.fails);
     }
     return SemanticAstBodyFlowFact(true, false, false, false, must_return,
-        inner.first_return_node, inner.may_return);
-}
-
-func SemanticAstBodyFlowOfLoop(
-    artifact: AstTreeArtifact, ref statements: SemanticAstStatementFacts,
-    ref types: SemanticAstStatementTypeFacts,
-    ref surfaces: SemanticAstExpressionSurfaceFacts,
-    ref exhaustive_match_nodes: Array<Int>, node: Int, is_while: Bool
-) -> SemanticAstBodyFlowFact {
-    let termination: SemanticAstBodyTerminationFacts =
-        SemanticAstBodyTerminationFactsEmpty();
-    var reachable: Array<Bool> = [];
-    return SemanticAstBodyFlowOfLoopObserved(
-        artifact, statements, types, surfaces, exhaustive_match_nodes,
-        termination, reachable, node, is_while, true);
+        inner.first_return_node, inner.may_return, inner.fails);
 }
 

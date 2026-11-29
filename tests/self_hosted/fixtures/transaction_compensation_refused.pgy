@@ -1,0 +1,12 @@
+// Native refuses a transaction whose `fail` can run when it emits MIR; no
+// route may run the body without its compensation handlers.
+func Main() -> Void {
+    transaction {
+        Log(1);
+        compensate Log(10);
+        Log(2);
+        compensate Log(20);
+        fail;
+    }
+    Log(3);
+}
