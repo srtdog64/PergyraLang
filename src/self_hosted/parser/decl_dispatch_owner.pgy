@@ -1,6 +1,7 @@
 // Self-host parser top-level declaration dispatch owner.
 
 import "../lib/path.pgy";
+import "decl_export_owner.pgy";
 import "cursor_owner.pgy";
 import "source_path_owner.pgy";
 import "tree_text_owner.pgy";
@@ -20,40 +21,6 @@ import "source_location_observation_owner.pgy";
 import "source_refusal_owner.pgy";
 import "format_surface_decl_owner.pgy";
 
-// Imported-module visibility is a token fact, not a substring fact. Comments
-// and string literals may legitimately contain the word `export`; treating
-// either as a declaration modifier would rename every ordinary declaration in
-// the module and leave its type references pointing at a different identity.
-func ParserImportedSourceHasExplicitExport(content: String) -> Bool {
-    let n: Int = StringLength(content);
-    var cursor: Array<Int> = [0];
-    // The word is looked up once; a match must start with its first byte.
-    let export_word: String = LanguageWordSpelling(LanguageWordId.WordExport);
-    let export_first: Int = CharCode(export_word, StringLength(export_word), 0);
-    var i: Int = 0;
-    while i < n {
-        i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
-        if i >= n {
-            return false;
-        }
-        if SourceByteAt(content, n, n, i) == SourceByteOf("\"") {
-            ArraySet(cursor, 0, i);
-            ReadString(content, i, cursor);
-            if cursor[0] <= i {
-                return false;
-            }
-            i = cursor[0];
-            continue;
-        }
-        if SourceByteAt(content, n, n, i) == export_first &&
-            MatchKeywordWithin(content, n, i, export_word) &&
-            (i == 0 || !SourceByteIsAlphaNum(SourceByteAt(content, n, n, i - 1))) {
-            return true;
-        }
-        i = i + 1;
-    }
-    return false;
-}
 
 // Parse zero or more top-level declarations. `name_prefix` is prepended
 // to each emitted decl name and is non-empty inside `namespace` blocks
@@ -141,7 +108,7 @@ func ParseDeclsInto(
                 var imp_cursor: Array<Int> = [0];
                 ArrayPush(import_chain, imp_path);
                 ParseDeclsInto(
-                    imp_content, 0, imp_cursor, name_prefix, false, imp_dir,
+                    imp_content, ParserSourceContentStart(imp_content), imp_cursor, name_prefix, false, imp_dir,
                     imp_path, display_root, true, true, admit_format_surfaces,
                     diagnostic_projection, active_within_zone, involve_types,
                     import_paths, import_chain, expression_graphs, script_graphs,
@@ -207,13 +174,11 @@ func ParseDeclsInto(
             continue;
         }
 
-        // Surfaces the native parser accepts but this parser does not cover
-        // yet. Refusing them here with a named diagnostic keeps the failure
-        // at the layer that owns it; falling through to statement parsing
-        // reported "expected statement terminator", which reads as a syntax
-        // bug in the source rather than a coverage gap in this compiler.
-        // `use` and `extern` are reserved words, so the word alone decides.
-        // `lifecycle` is contextual, so it only counts as this surface when
+        // `use NAME;` composes the standard-library module NAME like an
+        // import: native resolves `stdlib/NAME.pgy` from the using file's
+        // directory upward and splices its declarations in, as imported
+        // ones. The formatter keeps the `Use:` row instead.
+        // `lifecycle` is contextual, so it only counts as a surface when
         // the declaration shape (`lifecycle NAME {`) follows -- a plain
         // identifier spelled lifecycle still parses as a statement.
         if MatchLanguageWord(content, i, LanguageWordId.WordUse) {
@@ -231,7 +196,32 @@ func ParseDeclsInto(
                 ArrayPush(out_module_paths, source_path);
                 continue;
             }
-            ParseRefuse(location_context, i, "surface_not_covered", "surface", "use", "construct", "top_level_declaration");
+            let module_name: String = ParseNameIn(location_context, content,
+                LanguageWordEnd(i, LanguageWordId.WordUse), "module name", "use", cursor_out);
+            i = ParseExpectIn(location_context, content, cursor_out[0], ";", "use");
+            if follow_imports {
+                let use_path: String = ParserStdlibModulePath(source_dir, module_name);
+                if use_path == "" {
+                    ParseRefuse(location_context, decl_start, "import_source_missing",
+                        "path", Concat("stdlib/", Concat(module_name, ".pgy")), "", "");
+                }
+                if ParserImportChainHolds(import_chain, use_path) { ParseRefuse(location_context, decl_start, "import_cycle", "path", use_path, "", ""); }
+                if ParserImportGraphSeen(import_paths, use_path) { continue; }
+                MapSet(import_paths, use_path, 1);
+                let use_content: String = ParserReadImportedSource(location_context, decl_start, use_path);
+                var use_cursor: Array<Int> = [0];
+                ArrayPush(import_chain, use_path);
+                ParseDeclsInto(
+                    use_content, ParserSourceContentStart(use_content), use_cursor, name_prefix, false,
+                    SelfHostPath.Dirname(use_path), use_path, display_root, true, true, admit_format_surfaces,
+                    diagnostic_projection, active_within_zone, involve_types,
+                    import_paths, import_chain, expression_graphs, script_graphs,
+                    source_locations, script_source_locations,
+                    out_blocks, out_module_paths, script_blocks
+                );
+                ArrayPop(import_chain);
+            }
+            continue;
         }
 
         // `extern "ABI" { func NAME(params) -> Type; ... }` declares host
@@ -314,12 +304,14 @@ func ParseDeclsInto(
         // `private` is explicit but carries the ordinary non-export shape.
         var is_export: Bool = false;
         var is_private: Bool = false;
+        var access_modifier: Bool = false;
         if MatchLanguageWord(content, i, LanguageWordId.WordExport) ||
             MatchLanguageWord(content, i, LanguageWordId.WordPublic) {
             if MatchLanguageWord(content, i, LanguageWordId.WordExport) {
                 i = LanguageWordEnd(i, LanguageWordId.WordExport);
             } else {
                 i = LanguageWordEnd(i, LanguageWordId.WordPublic);
+                access_modifier = true;
             }
             i = SkipWhitespaceAndComments(content, i);
             is_export = true;
@@ -327,19 +319,24 @@ func ParseDeclsInto(
             i = LanguageWordEnd(i, LanguageWordId.WordPrivate);
             i = SkipWhitespaceAndComments(content, i);
             is_private = true;
+            access_modifier = true;
+        }
+        // Native takes `public`/`private` only before an ability, a nominal
+        // or a domain declaration; before a function, enum, type or role it
+        // refuses the modifier.
+        if access_modifier && !ParserAccessModifierDeclarationAt(content, i) {
+            ParseRefuse(location_context, i, "expected_token", "expected",
+                "ability, nominal or domain declaration", "construct", "access_modifier");
         }
 
+        // Native's module normalizer re-marks every named declaration of an
+        // imported file: it is exported when the file is visible (it has no
+        // `export` at all, or this declaration is exported) and the
+        // declaration is not private. A root-file declaration keeps the
+        // marker its own `export`/`public` prefix gave it.
         var effective_export: Bool = is_export;
-        if force_export {
-            if is_imported {
-                if has_exports {
-                    effective_export = is_export;
-                } else {
-                    effective_export = true;
-                }
-            } else {
-                effective_export = true;
-            }
+        if is_imported {
+            effective_export = (!has_exports || is_export) && !is_private;
         }
 
         var decl_prefix: String = name_prefix;
@@ -348,7 +345,8 @@ func ParseDeclsInto(
         }
 
         if MatchLanguageWord(content, i, LanguageWordId.WordType) {
-            let type_block: String = ParseTypeDecl(content, i, cursor_out, decl_prefix, location_context);
+            let type_block: String = ParserExportMarkedDeclaration(
+                ParseTypeDecl(content, i, cursor_out, decl_prefix, location_context), effective_export);
             i = cursor_out[0];
             ArrayPush(out_blocks, ParserObservedDeclarationRow(location_context, decl_start, type_block, source_locations));
             ArrayPush(out_module_paths, source_path);
@@ -368,10 +366,10 @@ func ParseDeclsInto(
         }
 
         if MatchLanguageWord(content, i, LanguageWordId.WordZone) {
-            let zone_block: String = ParseZoneDecl(
+            let zone_block: String = ParserExportMarkedDeclaration(ParseZoneDecl(
                 content, i, cursor_out, decl_prefix, involve_types,
                 expression_graphs, location_context
-            );
+            ), effective_export);
             i = cursor_out[0];
             ArrayPush(out_blocks, ParserObservedDeclarationRow(location_context, decl_start, zone_block, source_locations));
             ArrayPush(out_module_paths, source_path);
@@ -380,7 +378,8 @@ func ParseDeclsInto(
 
 
         if MatchLanguageWord(content, i, LanguageWordId.WordEffect) {
-            let effect_block: String = ParseEffectDecl(content, i, cursor_out, decl_prefix, location_context);
+            let effect_block: String = ParserExportMarkedDeclaration(
+                ParseEffectDecl(content, i, cursor_out, decl_prefix, expression_graphs, location_context), effective_export);
             i = cursor_out[0];
             ArrayPush(out_blocks, ParserObservedDeclarationRow(location_context, decl_start, effect_block, source_locations));
             ArrayPush(out_module_paths, source_path);
@@ -389,7 +388,8 @@ func ParseDeclsInto(
 
 
         if MatchLanguageWord(content, i, LanguageWordId.WordRelation) {
-            let relation_block: String = ParseRelationDecl(content, i, cursor_out, decl_prefix, location_context);
+            let relation_block: String = ParserExportMarkedDeclaration(
+                ParseRelationDecl(content, i, cursor_out, decl_prefix, expression_graphs, location_context), effective_export);
             i = cursor_out[0];
             ArrayPush(out_blocks, ParserObservedDeclarationRow(location_context, decl_start, relation_block, source_locations));
             ArrayPush(out_module_paths, source_path);
@@ -398,9 +398,9 @@ func ParseDeclsInto(
 
 
         if MatchLanguageWord(content, i, LanguageWordId.WordRole) {
-            let role_block: String = ParseRoleDecl(
+            let role_block: String = ParserExportMarkedDeclaration(ParseRoleDecl(
                 content, i, cursor_out, decl_prefix, active_within_zone,
-                expression_graphs, location_context);
+                expression_graphs, location_context), effective_export);
             i = cursor_out[0];
             ArrayPush(out_blocks, ParserObservedDeclarationRow(location_context, decl_start, role_block, source_locations));
             ArrayPush(out_module_paths, source_path);
@@ -409,9 +409,9 @@ func ParseDeclsInto(
 
 
         if MatchLanguageWord(content, i, LanguageWordId.WordIntent) {
-            let intent_block: String = ParseIntentDecl(
+            let intent_block: String = ParserExportMarkedDeclaration(ParseIntentDecl(
                 content, i, cursor_out, decl_prefix, expression_graphs, location_context
-            );
+            ), effective_export);
             i = cursor_out[0];
             ArrayPush(out_blocks, ParserObservedDeclarationRow(location_context, decl_start, intent_block, source_locations));
             ArrayPush(out_module_paths, source_path);
@@ -421,7 +421,7 @@ func ParseDeclsInto(
 
         if MatchLanguageWord(content, i, LanguageWordId.WordSubject) || MatchLanguageWord(content, i, LanguageWordId.WordClass) || MatchLanguageWord(content, i, LanguageWordId.WordVessel) || MatchLanguageWord(content, i, LanguageWordId.WordStruct) || MatchLanguageWord(content, i, LanguageWordId.WordObject) || MatchLanguageWord(content, i, LanguageWordId.WordTobject) || MatchLanguageWord(content, i, LanguageWordId.WordParty) || MatchLanguageWord(content, i, LanguageWordId.WordRoster) || MatchLanguageWord(content, i, LanguageWordId.WordWorld) {
             let nominal_block: String = ParseNominalDecl(
-                content, i, cursor_out, decl_prefix, is_export,
+                content, i, cursor_out, decl_prefix, effective_export,
                 active_within_zone,
                 involve_types, expression_graphs, location_context
             );
@@ -433,7 +433,8 @@ func ParseDeclsInto(
 
 
         if MatchLanguageWord(content, i, LanguageWordId.WordEvent) {
-            let event_block: String = ParseEventDecl(content, n, i, cursor_out, decl_prefix, location_context);
+            let event_block: String = ParserExportMarkedDeclaration(
+                ParseEventDecl(content, n, i, cursor_out, decl_prefix, location_context), effective_export);
             i = cursor_out[0];
             ArrayPush(out_blocks, ParserObservedDeclarationRow(location_context, decl_start, event_block, source_locations));
             ArrayPush(out_module_paths, source_path);
@@ -441,7 +442,8 @@ func ParseDeclsInto(
         }
 
         if MatchLanguageWord(content, i, LanguageWordId.WordEnum) {
-            let enum_block: String = ParseEnumDecl(content, i, cursor_out, decl_prefix, expression_graphs, location_context);
+            let enum_block: String = ParserExportMarkedDeclaration(
+                ParseEnumDecl(content, i, cursor_out, decl_prefix, expression_graphs, location_context), effective_export);
             i = cursor_out[0];
             ArrayPush(out_blocks, ParserObservedDeclarationRow(location_context, decl_start, enum_block, source_locations));
             ArrayPush(out_module_paths, source_path);
@@ -477,6 +479,11 @@ func ParseDeclsInto(
         // under the implicit Main function to match the C parser oracle.
         if is_export {
             ParseRefuse(location_context, i, "expected_token", "expected", "declaration", "construct", "export");
+        }
+        // Native admits a pin block only inside a function, action or local
+        // block, never as a top-level script statement.
+        if ParserPinBlockStarts(content, n, i) {
+            ParseRefuse(location_context, i, "expected_token", "expected", "declaration", "construct", "pin");
         }
         ArraySet(cursor_out, 0, i);
         var stmt_indent: Int = 2;

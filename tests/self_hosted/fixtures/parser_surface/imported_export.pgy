@@ -1,0 +1,14 @@
+// The imported file's declarations print as `[export]`; an `export` in the
+// root file marks its own declaration.
+import "imported_export_lib.pgy";
+
+export struct Pair {
+    left: Int;
+    right: Int;
+}
+
+func Main() -> Void {
+    let p: Point = Point(1, 2);
+    let q: Pair = Pair(3, 4);
+    Log(Twice(p.x + p.y) + q.left + q.right);
+}

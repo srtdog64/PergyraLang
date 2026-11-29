@@ -1,0 +1,6 @@
+// A slice still needs its closing `]`.
+func Main() -> Void {
+    let xs: Array<Int> = [10, 20, 30];
+    let middle: Slice<Int> = xs[1..2;
+    Log(middle[0]);
+}

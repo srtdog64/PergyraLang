@@ -419,7 +419,7 @@ func SemanticAstArtifactAnalyzeFromExpressionSurfaces(
     }
     // Before the local-binding rows: a parallel body gives a let no Block scope.
     let kind_refusal: SemanticDiagnosticMessageFact =
-        SemanticAstNativePipelineOnlyStatementRefusal(kind_surfaces, purpose);
+        SemanticAstNativePipelineOnlyStatementRefusal(kind_surfaces, artifact, purpose);
     if kind_refusal.present {
         let rejected_kind_surface: SemanticAstArtifactVerdict = SemanticAstArtifactVerdict(
             false, kind_refusal.code, SemanticDiagnosticMessageFactRender(kind_refusal),

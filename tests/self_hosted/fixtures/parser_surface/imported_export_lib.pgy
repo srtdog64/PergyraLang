@@ -1,0 +1,16 @@
+// Imported without any `export`: native marks every named declaration of
+// this file exported, except a private one.
+struct Point {
+    x: Int;
+    y: Int;
+}
+
+enum Shade { Light, Dark }
+
+func Twice(n: Int) -> Int {
+    return n * 2;
+}
+
+private struct Secret {
+    v: Int;
+}

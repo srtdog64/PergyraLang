@@ -1,0 +1,8 @@
+// A brace whose first element is followed by `:` is a map literal; `{:}` is
+// the empty map, and a trailing `,` is allowed.
+func Main() -> Void {
+    let scores: HashMap<String, Int> = { "alpha": 10, "beta": 20, };
+    Log(MapGet(scores, "beta"));
+    let empty: HashMap<String, Int> = {:};
+    Log(MapSize(empty));
+}

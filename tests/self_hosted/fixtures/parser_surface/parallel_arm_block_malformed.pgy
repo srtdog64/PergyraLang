@@ -1,0 +1,5 @@
+// A bare block is a task only inside a parallel body; native refuses one as
+// a statement.
+func Main() -> Void {
+    { Log(1); }
+}

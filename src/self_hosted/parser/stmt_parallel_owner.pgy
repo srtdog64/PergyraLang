@@ -50,16 +50,42 @@ func ParseParallelStmt(
         }
         return join_out;
     }
-    ArraySet(cursor_out, 0, i);
-    let pbody: String = ParseBlockStatementsObserved(
-        content, i, cursor_out, stmt_indent + 2, expression_graphs,
-        location_context, source_locations
-    );
-    i = cursor_out[0];
-    ArraySet(cursor_out, 0, i);
+    // Each task is one statement, or a bare `{ ... }` that native reads as
+    // one multi-statement arm and prints as a `Block:` task (docs/177
+    // F3(a)); a bare block is an arm only here, not a statement elsewhere.
+    let body_start: Int = i;
+    i = ParseExpectIn(location_context, content, i, "{", "block");
     var pout: String = Concat(IndentStr(stmt_indent), "Parallel:");
-    if StringLength(pbody) > 0 {
-        pout = Concat(pout, Concat("\n", pbody));
+    while true {
+        i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
+        if i >= content_extent {
+            ParseRefuse(location_context, body_start, "block_unclosed",
+                "construct", "block", "source_offset", ToString(body_start));
+        }
+        if ParserCharAtWithin(content, content_extent, i) == "}" {
+            i = i + 1;
+            break;
+        }
+        ArraySet(cursor_out, 0, i);
+        var task: String = "";
+        if ParserCharAtWithin(content, content_extent, i) == "{" {
+            let arm_body: String = ParseBlockObserved(
+                content, i, cursor_out, stmt_indent + 4, expression_graphs,
+                location_context, source_locations
+            );
+            task = Concat(IndentStr(stmt_indent + 2), "Block:");
+            if StringLength(arm_body) > 0 {
+                task = Concat(task, Concat("\n", arm_body));
+            }
+        } else {
+            task = ParseOneStmtObserved(
+                content, content_extent, i, cursor_out, stmt_indent + 2, expression_graphs,
+                location_context, source_locations
+            );
+        }
+        i = cursor_out[0];
+        pout = Concat(pout, Concat("\n", task));
     }
+    ArraySet(cursor_out, 0, i);
     return pout;
 }

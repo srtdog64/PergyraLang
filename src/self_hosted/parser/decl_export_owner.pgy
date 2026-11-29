@@ -1,0 +1,73 @@
+// Self-host parser declaration export owner.
+//
+// Owns which top-level declarations print as `[export]`: whether an imported
+// file names any export, which declarations take `public`/`private`, and the
+// header marker itself. The declaration dispatch owner decides per
+// declaration from these facts.
+
+import "cursor_owner.pgy";
+
+// Imported-module visibility is a token fact, not a substring fact. Comments
+// and string literals may legitimately contain the word `export`; treating
+// either as a declaration modifier would rename every ordinary declaration in
+// the module and leave its type references pointing at a different identity.
+func ParserImportedSourceHasExplicitExport(content: String) -> Bool {
+    let n: Int = StringLength(content);
+    var cursor: Array<Int> = [0];
+    // The word is looked up once; a match must start with its first byte.
+    let export_word: String = LanguageWordSpelling(LanguageWordId.WordExport);
+    let export_first: Int = CharCode(export_word, StringLength(export_word), 0);
+    var i: Int = 0;
+    while i < n {
+        i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
+        if i >= n {
+            return false;
+        }
+        if SourceByteAt(content, n, n, i) == SourceByteOf("\"") {
+            ArraySet(cursor, 0, i);
+            ReadString(content, i, cursor);
+            if cursor[0] <= i {
+                return false;
+            }
+            i = cursor[0];
+            continue;
+        }
+        if SourceByteAt(content, n, n, i) == export_first &&
+            MatchKeywordWithin(content, n, i, export_word) &&
+            (i == 0 || !SourceByteIsAlphaNum(SourceByteAt(content, n, n, i - 1))) {
+            return true;
+        }
+        i = i + 1;
+    }
+    return false;
+}
+
+func ParserAccessModifierDeclarationAt(content: String, i: Int) -> Bool {
+    return MatchLanguageWord(content, i, LanguageWordId.WordInnate) ||
+        MatchLanguageWord(content, i, LanguageWordId.WordAbility) ||
+        MatchLanguageWord(content, i, LanguageWordId.WordSubject) ||
+        MatchLanguageWord(content, i, LanguageWordId.WordClass) ||
+        MatchLanguageWord(content, i, LanguageWordId.WordStruct) ||
+        MatchLanguageWord(content, i, LanguageWordId.WordObject) ||
+        MatchLanguageWord(content, i, LanguageWordId.WordTobject) ||
+        MatchLanguageWord(content, i, LanguageWordId.WordVessel) ||
+        MatchLanguageWord(content, i, LanguageWordId.WordParty) ||
+        MatchLanguageWord(content, i, LanguageWordId.WordRoster) ||
+        MatchLanguageWord(content, i, LanguageWordId.WordWorld) ||
+        MatchLanguageWord(content, i, LanguageWordId.WordRelation) ||
+        MatchLanguageWord(content, i, LanguageWordId.WordEffect) ||
+        MatchLanguageWord(content, i, LanguageWordId.WordZone) ||
+        MatchLanguageWord(content, i, LanguageWordId.WordIntent) ||
+        MatchLanguageWord(content, i, LanguageWordId.WordEvent);
+}
+
+// Native prints `[export] ` before the header of an exported declaration.
+// The branch owners print the header; the export decision is this owner's,
+// so it marks the header row here.
+func ParserExportMarkedDeclaration(block_text: String, exported: Bool) -> String {
+    if !exported || StringLength(block_text) < 2 || Substring(block_text, 0, 2) != "  " ||
+        StringIndexOf(block_text, "  [export] ") == 0 {
+        return block_text;
+    }
+    return Concat("  [export] ", Substring(block_text, 2, StringLength(block_text) - 2));
+}

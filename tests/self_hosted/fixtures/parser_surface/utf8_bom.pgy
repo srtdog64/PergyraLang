@@ -1,0 +1,7 @@
+﻿// A UTF-8 byte order mark at the head of a file is an encoding signature,
+// not source text; native skips it in this file and in its import.
+import "utf8_bom_lib.pgy";
+
+func Main() -> Void {
+    Log("bom ok " + ToString(Twice(21)));
+}

@@ -1,0 +1,6 @@
+// `use` names a module and ends with `;`; native refuses a missing `;`.
+use money
+
+func Main() -> Void {
+    Log(RenderMoney(MoneyOf(1, "KRW")));
+}

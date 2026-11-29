@@ -15,6 +15,30 @@ import "source_path_owner.pgy";
 // A primary expression is `STRING | NUMBER | IDENT | ( EXPR )`. The
 // emitted text is the source text for literals/idents and the wrapped
 // `(...)` form for binary subtrees.
+// A lambda may name its result type after its parameters, `(x: Int) -> Int
+// => ...` or `|x| -> Int ...`; native prints it after the parameter list.
+struct ParserLambdaReturnType {
+    ok: Bool;
+    at: Int;
+    shown: String;
+}
+
+func ParserLambdaReturnTypeAt(
+    content: String, content_extent: Int, after_params: Int, inout cursor_out: Array<Int>
+) -> ParserLambdaReturnType {
+    let arrow: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, after_params);
+    if ParserCharAtWithin(content, content_extent, arrow) != "-" ||
+        ParserCharAtWithin(content, content_extent, arrow + 1) != ">" {
+        return ParserLambdaReturnType(true, after_params, "");
+    }
+    ArraySet(cursor_out, 0, arrow + 2);
+    let return_type: String = ReadType(content, content_extent, arrow + 2, cursor_out);
+    if return_type == "" {
+        return ParserLambdaReturnType(false, cursor_out[0], "");
+    }
+    return ParserLambdaReturnType(true, cursor_out[0], Concat(" -> ", return_type));
+}
+
 func ParsePrimaryFact(
     content: String, content_extent: Int,
     start: Int,
@@ -53,7 +77,7 @@ func ParsePrimaryFact(
             if pipe_pat_depth != 0 {
                 return ParserExpressionInvalidAt(i, "expected_token");
             }
-            lam_params = "<node:26>";
+            lam_params = "<node:27>";
         } else {
             while true {
                 i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
@@ -85,7 +109,9 @@ func ParsePrimaryFact(
             return ParserExpressionInvalidAt(i, "expected_token");
         }
         i = i + 1;
-        i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
+        let pipe_return: ParserLambdaReturnType = ParserLambdaReturnTypeAt(content, content_extent, i, cursor_out);
+        if !pipe_return.ok { return ParserExpressionInvalidAt(pipe_return.at, "type_name_invalid"); }
+        i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, pipe_return.at);
         if ParserCharAtWithin(content, content_extent, i) == "{" {
             var pipe_body_depth: Int = 1;
             i = i + 1;
@@ -108,7 +134,7 @@ func ParsePrimaryFact(
             if !pipe_body.ok { return pipe_body; }
             i = cursor_out[0];
         }
-        base = Concat("lambda(", Concat(lam_params, ")"));
+        base = Concat("lambda(", Concat(lam_params, Concat(")", pipe_return.shown)));
     } else if c == "(" {
         // Disambiguate `(IDENT: TYPE, ...) => body` lambda from a
         // parenthesised expression by peeking inside the parens for
@@ -117,7 +143,9 @@ func ParsePrimaryFact(
         var is_lambda: Bool = false;
         if ParserCharAtWithin(content, content_extent, after_open) == ")" {
             let after_close: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, after_open + 1);
-            if ParserCharAtWithin(content, content_extent, after_close) == "=" && ParserCharAtWithin(content, content_extent, after_close + 1) == ">" {
+            if (ParserCharAtWithin(content, content_extent, after_close) == "=" ||
+                ParserCharAtWithin(content, content_extent, after_close) == "-") &&
+                ParserCharAtWithin(content, content_extent, after_close + 1) == ">" {
                 is_lambda = true;
             }
         } else if IsAlpha(ParserCharAtWithin(content, content_extent, after_open)) {
@@ -149,7 +177,9 @@ func ParsePrimaryFact(
                 }
                 if list_ok && ParserCharAtWithin(content, content_extent, list_probe) == ")" {
                     let after_list_close: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, list_probe + 1);
-                    if ParserCharAtWithin(content, content_extent, after_list_close) == "=" && ParserCharAtWithin(content, content_extent, after_list_close + 1) == ">" {
+                    if (ParserCharAtWithin(content, content_extent, after_list_close) == "=" ||
+                        ParserCharAtWithin(content, content_extent, after_list_close) == "-") &&
+                        ParserCharAtWithin(content, content_extent, after_list_close + 1) == ">" {
                         is_lambda = true;
                     }
                 }
@@ -208,7 +238,10 @@ func ParsePrimaryFact(
                 return ParserExpressionInvalidAt(
                     SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i), "expected_token");
             }
-            i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, UnwrapOption(lambda_close));
+            let paren_return: ParserLambdaReturnType = ParserLambdaReturnTypeAt(
+                content, content_extent, UnwrapOption(lambda_close), cursor_out);
+            if !paren_return.ok { return ParserExpressionInvalidAt(paren_return.at, "type_name_invalid"); }
+            i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, paren_return.at);
             if ParserCharAtWithin(content, content_extent, i) != "=" || ParserCharAtWithin(content, content_extent, i + 1) != ">" {
                 return ParserExpressionInvalidAt(i, "expected_token");
             }
@@ -242,11 +275,11 @@ func ParsePrimaryFact(
                 if !body_expr.ok { return body_expr; }
                 i = cursor_out[0];
             }
-            base = Concat("lambda(", Concat(lam_params, ")"));
+            base = Concat("lambda(", Concat(lam_params, Concat(")", paren_return.shown)));
         } else {
             if ParserCharAtWithin(content, content_extent, after_open) == ")" {
                 i = after_open + 1;
-                base = "<node:26>";
+                base = "<node:27>";
             } else {
                 var tuple_probe: Int = i + 1;
                 var tuple_depth: Int = 1;
@@ -278,7 +311,7 @@ func ParsePrimaryFact(
                 }
                 if is_tuple_lit {
                     i = tuple_probe;
-                    base = "<node:26>";
+                    base = "<node:27>";
                 } else {
                     i = i + 1;
                     grouped = ParseExprFact(content, content_extent, i, cursor_out);
@@ -481,6 +514,17 @@ func ParsePrimaryFact(
         var elems: String = "";
         set_literal = ParserExpressionSetLiteral("{}");
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
+        // `{:}` is the empty map and a `:` after the first element makes the
+        // brace a map literal `{ KEY: VALUE, ... }`.
+        if ParserCharAtWithin(content, content_extent, i) == ":" {
+            let empty_map_close: Option<Int> = ExpectOpt(content, i + 1, "}");
+            if !IsSome(empty_map_close) {
+                return ParserExpressionInvalidAt(
+                    SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i + 1), "expected_token");
+            }
+            return ApplyPostfixFact(content, content_extent, ParserExpressionLeaf("{:}"),
+                UnwrapOption(empty_map_close), cursor_out);
+        }
         if ParserCharAtWithin(content, content_extent, i) != "}" {
             while true {
                 ArraySet(cursor_out, 0, i);
@@ -489,6 +533,15 @@ func ParsePrimaryFact(
                 );
                 if !element.ok { return element; }
                 i = cursor_out[0];
+                let after_element: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
+                if StringLength(elems) == 0 &&
+                    ParserCharAtWithin(content, content_extent, after_element) == ":" &&
+                    ParserCharAtWithin(content, content_extent, after_element + 1) != ":" {
+                    let map_literal: ParserExpressionFact = ParserMapLiteralFact(
+                        content, content_extent, element, after_element, cursor_out);
+                    if !map_literal.ok { return map_literal; }
+                    return ApplyPostfixFact(content, content_extent, map_literal, cursor_out[0], cursor_out);
+                }
                 if StringLength(elems) == 0 {
                     elems = element.text;
                 } else {
@@ -538,4 +591,49 @@ func ParsePrimaryFact(
     if preserves_set_literal_graph { base_fact = set_literal; }
     if preserves_interpolation_graph { base_fact = interpolation; }
     return ApplyPostfixFact(content, content_extent, base_fact, i, cursor_out);
+}
+
+// Native's map literal `{ KEY: VALUE, ... }`, a trailing `,` allowed. The
+// expression graph has no map node kind yet, so the literal is one leaf
+// spelled as native prints it; no consumer reads its entries.
+func ParserMapLiteralFact(
+    content: String, content_extent: Int,
+    first_key: ParserExpressionFact,
+    colon_at: Int,
+    inout cursor_out: Array<Int>
+) -> ParserExpressionFact {
+    var key_text: String = first_key.text;
+    var i: Int = colon_at + 1;
+    var entries: String = "";
+    while true {
+        ArraySet(cursor_out, 0, i);
+        let value: ParserExpressionFact = ParseExprFact(content, content_extent, i, cursor_out);
+        if !value.ok { return value; }
+        i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, cursor_out[0]);
+        let entry: String = Concat(key_text, Concat(": ", value.text));
+        if entries == "" {
+            entries = entry;
+        } else {
+            entries = Concat(entries, Concat(", ", entry));
+        }
+        if ParserCharAtWithin(content, content_extent, i) != "," { break; }
+        i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i + 1);
+        if ParserCharAtWithin(content, content_extent, i) == "}" { break; }
+        ArraySet(cursor_out, 0, i);
+        let key: ParserExpressionFact = ParseExprFact(content, content_extent, i, cursor_out);
+        if !key.ok { return key; }
+        key_text = key.text;
+        i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, cursor_out[0]);
+        if ParserCharAtWithin(content, content_extent, i) != ":" {
+            return ParserExpressionInvalidAt(i, "expected_token");
+        }
+        i = i + 1;
+    }
+    let map_close: Option<Int> = ExpectOpt(content, i, "}");
+    if !IsSome(map_close) {
+        return ParserExpressionInvalidAt(
+            SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i), "expected_token");
+    }
+    ArraySet(cursor_out, 0, UnwrapOption(map_close));
+    return ParserExpressionLeaf(Concat("{", Concat(entries, "}")));
 }

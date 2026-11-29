@@ -1,0 +1,121 @@
+// Self-host parser select statement owner.
+//
+// `select { case NAME = <-CH: STMT  case <-CH: STMT  default: STMT }` waits
+// on channel receives. Each case body is one statement, as in native. Native
+// prints every case as a `Block:` holding the receive (`Assign: NAME = <-CH`
+// or `ChannelRecv: CH`) and then the body, and prints the default arm last
+// as `Default:` over its statement, wherever it stood in the source.
+
+import "cursor_owner.pgy";
+import "expression_graph_owner.pgy";
+import "source_location_observation_owner.pgy";
+import "source_refusal_owner.pgy";
+
+func ParseSelectStmt(
+    content: String, content_extent: Int,
+    after_head: Int,
+    inout cursor_out: Array<Int>,
+    stmt_indent: Int,
+    inout expression_graphs: AstExpressionGraphRows,
+    location_context: ParserSourceLocationContext,
+    inout source_locations: Array<ParserSourceLocationObservation>
+) -> String {
+    let open_at: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, after_head);
+    var i: Int = ParseExpectIn(location_context, content, after_head, "{", "select");
+    var out: String = Concat(IndentStr(stmt_indent), "Select:");
+    var default_text: String = "";
+    var default_seen: Bool = false;
+    // The default arm prints after every case, so its graph and location
+    // rows join the program's rows there too, keeping both in tree order.
+    var default_graphs: AstExpressionGraphRows = AstExpressionGraphRowsEmpty();
+    var default_locations: Array<ParserSourceLocationObservation> = [];
+    while true {
+        i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
+        if i >= content_extent {
+            ParseRefuse(location_context, open_at, "block_unclosed", "construct", "select", "", "");
+        }
+        if ParserCharAtWithin(content, content_extent, i) == "}" {
+            i = i + 1;
+            break;
+        }
+        if MatchLanguageWordWithin(content, content_extent, i, LanguageWordId.WordDefault) {
+            // Native keeps only the last default arm, so a later arm drops
+            // the rows of an earlier one.
+            default_seen = true;
+            default_graphs = AstExpressionGraphRowsEmpty();
+            default_locations = [];
+            i = ParseExpectIn(location_context, content,
+                LanguageWordEnd(i, LanguageWordId.WordDefault), ":", "select");
+            ArraySet(cursor_out, 0, i);
+            default_text = ParseOneStmtObserved(
+                content, content_extent, i, cursor_out, stmt_indent + 4, default_graphs,
+                location_context, default_locations
+            );
+            i = cursor_out[0];
+            continue;
+        }
+        if !MatchLanguageWordWithin(content, content_extent, i, LanguageWordId.WordCase) {
+            ParseRefuse(location_context, i, "expected_token",
+                "expected", "case or default", "construct", "select");
+        }
+        i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent,
+            LanguageWordEnd(i, LanguageWordId.WordCase));
+        var receive_row: String = "";
+        if ParserCharAtWithin(content, content_extent, i) == "<" &&
+            ParserCharAtWithin(content, content_extent, i + 1) == "-" {
+            ArraySet(cursor_out, 0, i + 2);
+            let channel: String = ParseExprFactIn(
+                location_context, content, content_extent, i + 2, cursor_out).text;
+            i = cursor_out[0];
+            receive_row = Concat("ChannelRecv: ", channel);
+        } else {
+            let target_at: Int = i;
+            let target: String = ParseNameIn(location_context, content, i,
+                "variable name", "select", cursor_out);
+            i = ParseExpectIn(location_context, content, cursor_out[0], "=", "select");
+            let receive_at: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
+            if ParserCharAtWithin(content, content_extent, receive_at) != "<" ||
+                ParserCharAtWithin(content, content_extent, receive_at + 1) != "-" {
+                ParseRefuse(location_context, receive_at, "expected_token",
+                    "expected", "<-", "construct", "select");
+            }
+            ArraySet(cursor_out, 0, receive_at);
+            let received: ParserExpressionFact = ParseExprFactIn(
+                location_context, content, content_extent, receive_at, cursor_out);
+            i = cursor_out[0];
+            let assign_slot: Int = ParserSourceLocationReserve(location_context, target_at, source_locations);
+            ParserSourceLocationCommit(assign_slot, TypedAstKindAssignStmtTag(), "", source_locations);
+            ParserExpressionGraphsAppendInto(
+                expression_graphs, TypedAstKindAssignStmtTag(),
+                AstExpressionLaneAtom(), ParserExpressionLeaf(target)
+            );
+            ParserExpressionGraphsAppendInto(
+                expression_graphs, TypedAstKindAssignStmtTag(),
+                AstExpressionLaneValue(), received
+            );
+            receive_row = Concat("Assign: ", Concat(target, Concat(" = ", received.text)));
+        }
+        i = ParseExpectIn(location_context, content, i, ":", "select");
+        ArraySet(cursor_out, 0, i);
+        let body: String = ParseOneStmtObserved(
+            content, content_extent, i, cursor_out, stmt_indent + 4, expression_graphs,
+            location_context, source_locations
+        );
+        i = cursor_out[0];
+        out = AppendLine(out, Concat(IndentStr(stmt_indent + 2), "Block:"));
+        out = AppendLine(out, Concat(IndentStr(stmt_indent + 4), receive_row));
+        out = AppendLine(out, body);
+    }
+    if default_seen {
+        out = AppendLine(out, Concat(IndentStr(stmt_indent + 2), "Default:"));
+        out = AppendLine(out, default_text);
+        ParserExpressionGraphsAppendRowsInto(expression_graphs, default_graphs);
+        var row: Int = 0;
+        while row < ArrayLength(default_locations) {
+            ArrayPush(source_locations, default_locations[row]);
+            row = row + 1;
+        }
+    }
+    ArraySet(cursor_out, 0, i);
+    return out;
+}

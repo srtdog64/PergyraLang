@@ -3,8 +3,9 @@
 // a parallel body has no Block scope for the local-binding facts. Artifact
 // admission refuses the first one at its own node
 // (statement_native_pipeline_only) before those fact families run, instead of
-// failing later with no code or position. The decision reads the kind rows
-// only; a form leaves this list when the default route lowers it.
+// failing later with no code or position. The decision reads the kind rows,
+// and for a case arm its atom, where native prints a guard as `PATTERN if
+// COND`; a form leaves this list when the default route lowers it.
 
 import "ast_kind_surface_fact_owner.pgy";
 import "diagnostic_owner.pgy";
@@ -23,14 +24,24 @@ enum SemanticArtifactAdmissionPurpose {
 func SemanticNativePipelineOnlyStatementSurface(kind: Int) -> String {
     if kind == TypedAstKindParallelBlockTag() { return "parallel block"; }
     if kind == TypedAstKindChannelSendStmtTag() { return "channel send"; }
+    if kind == TypedAstKindPinBlockTag() { return "pin block"; }
+    if kind == TypedAstKindSelectStmtTag() { return "select statement"; }
     return "";
+}
+
+// A case atom is a bounded pattern (an Int, a name, `A | B`, a variant with
+// bindings) and holds a space only around `|`, so ` if ` marks a guard.
+func SemanticAstMatchCaseGuarded(ref artifact: AstTreeArtifact, node_id: Int) -> Bool {
+    let atom: Option<String> = TypedAstArenaAtomText(artifact.arena, node_id);
+    return IsSome(atom) && StringIndexOf(UnwrapOption(atom), " if ") > 0;
 }
 
 // The kind rows' own failure, else (for a lowering request) the first
 // native-only statement in node order, where an enclosing form precedes the
 // forms nested in it, else empty.
 func SemanticAstNativePipelineOnlyStatementRefusal(
-    ref kinds: SemanticAstKindSurfaceFacts, purpose: SemanticArtifactAdmissionPurpose
+    ref kinds: SemanticAstKindSurfaceFacts, ref artifact: AstTreeArtifact,
+    purpose: SemanticArtifactAdmissionPurpose
 ) -> SemanticDiagnosticMessageFact {
     let count: Int = ArrayLength(kinds.node_ids);
     if !kinds.ok || ArrayLength(kinds.kind_tags) != count {
@@ -43,7 +54,11 @@ func SemanticAstNativePipelineOnlyStatementRefusal(
     }
     var row: Int = 0;
     while row < count {
-        let surface: String = SemanticNativePipelineOnlyStatementSurface(kinds.kind_tags[row]);
+        var surface: String = SemanticNativePipelineOnlyStatementSurface(kinds.kind_tags[row]);
+        if kinds.kind_tags[row] == TypedAstKindMatchCaseStmtTag() &&
+            SemanticAstMatchCaseGuarded(artifact, kinds.node_ids[row]) {
+            surface = "match guard";
+        }
         if surface != "" {
             return SemanticDiagnosticMessageFact2("statement_native_pipeline_only",
                 "node_id", ToString(kinds.node_ids[row]), "surface", surface);

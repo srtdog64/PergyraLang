@@ -1,0 +1,4 @@
+// A parenthesized capability label still needs its `)`.
+func Main() -> Void {
+    unsafe(raw { Log(1); }
+}

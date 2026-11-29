@@ -1,0 +1,13 @@
+// `xs[a..b]` is a slice: native desugars it to `xs.Slice(a, (b - a))`, an
+// omitted start to 0 and an omitted end to `ArrayLength(xs)`.
+func Main() -> Void {
+    let xs: Array<Int> = [10, 20, 30, 40, 50];
+    let middle: Slice<Int> = xs[1..3];
+    Log(middle[0] + middle[1]);
+    let head: Slice<Int> = xs[..2];
+    Log(head[1]);
+    let tail: Slice<Int> = xs[3..];
+    Log(tail[1]);
+    let all: Slice<Int> = xs[..];
+    Log(all[4]);
+}

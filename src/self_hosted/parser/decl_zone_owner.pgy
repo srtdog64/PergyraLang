@@ -42,6 +42,7 @@ func ParseZoneDecl(
     var auth_accum: String = "";
     var state_accum: String = "";
     var bind_accum: String = "";
+    var method_accum: String = "";
     while true {
         i = SkipWhitespaceAndComments(content, i);
         if i >= n {
@@ -241,81 +242,30 @@ func ParseZoneDecl(
             if i < n && ParserCharAt(content, i) == ";" { i = i + 1; }
             state_accum = AppendLine(state_accum, Concat("    State: ", Concat(st_name, Concat(": ", st_val))));
             continue;
-        } else if MatchLanguageWord(content, i, LanguageWordId.WordBind) {
-            i = LanguageWordEnd(i, LanguageWordId.WordBind);
-            i = SkipWhitespaceAndComments(content, i);
-            let list_start: Int = i;
-            if ParserCharAt(content, i) == "[" {
-                i = i + 1;
-                while true {
-                    let dummy: String = ParseNameIn(location_context, content, i,
-                        "object/tobject slot name", "zone_bind", cursor_out);
-                    i = SkipWhitespaceAndComments(content, cursor_out[0]);
-                    if ParserCharAt(content, i) == "," {
-                        i = i + 1;
-                        continue;
-                    }
-                    break;
-                }
-                i = ParseExpectIn(location_context, content, i, "]", "zone_bind");
-            } else {
-                let dummy: String = ParseNameIn(location_context, content, i,
-                    "object/tobject slot name", "zone_bind", cursor_out);
-                i = cursor_out[0];
-            }
-            i = SkipWhitespaceAndComments(content, i);
-            if !MatchLanguageWord(content, i, LanguageWordId.WordFrom) {
-                ParseRefuse(location_context, i, "expected_token", "expected", "from", "construct", "zone_bind");
-            }
-            let from_name: String = ParseNameIn(location_context, content,
-                LanguageWordEnd(i, LanguageWordId.WordFrom), "source slot name", "zone_bind", cursor_out);
-            i = SkipWhitespaceAndComments(content, cursor_out[0]);
-            // Native also admits `bind ... by PARTICIPANT` and a projection map.
-            if MatchLanguageWord(content, i, LanguageWordId.WordBy) || MatchLanguageWord(content, i, LanguageWordId.WordMap) {
-                ParseRefuse(location_context, i, "surface_not_covered", "surface", "zone bind participant or map", "construct", "zone");
-            }
-            if ParserCharAt(content, i) == ";" {
-                i = i + 1;
-            }
-            ArraySet(cursor_out, 0, i);
-
-            var k: Int = list_start;
-            if ParserCharAt(content, k) == "[" {
-                k = k + 1;
-                while true {
-                    k = SkipWhitespaceAndComments(content, k);
-                    ArraySet(cursor_out, 0, k);
-                    let t_name: String = ReadIdent(content, k, cursor_out);
-                    k = cursor_out[0];
-                    bind_accum = AppendLine(bind_accum, Concat("    Bind: ", Concat(t_name, Concat(" from ", from_name))));
-                    k = SkipWhitespaceAndComments(content, k);
-                    if ParserCharAt(content, k) == "," {
-                        k = k + 1;
-                        continue;
-                    }
-                    break;
-                }
-            } else {
-                ArraySet(cursor_out, 0, k);
-                let t_name: String = ReadIdent(content, k, cursor_out);
-                bind_accum = AppendLine(bind_accum, Concat("    Bind: ", Concat(t_name, Concat(" from ", from_name))));
-            }
-            ArraySet(cursor_out, 0, i);
-            continue;
-        } else if MatchLanguageWord(content, i, LanguageWordId.WordRefresh) || MatchLanguageWord(content, i, LanguageWordId.WordPublish) {
+        } else if MatchLanguageWord(content, i, LanguageWordId.WordRefresh) || MatchLanguageWord(content, i, LanguageWordId.WordPublish) ||
+            MatchLanguageWord(content, i, LanguageWordId.WordBind) {
+            // Native reads `refresh`, `publish` and `bind` with one rule: a
+            // target or `[targets]`, `from SOURCE`, an optional `by
+            // PARTICIPANT`, and for a single target an optional projection
+            // map. Only the row label and the target slot kinds differ.
             let is_ref: Bool = MatchLanguageWord(content, i, LanguageWordId.WordRefresh);
+            let is_bind: Bool = MatchLanguageWord(content, i, LanguageWordId.WordBind);
             var ref_pub_label: String = "Publish";
             var ref_pub_kw_len: Int = LanguageWordLength(LanguageWordId.WordPublish);
+            var target_expected: String = "tobject slot name";
             if is_ref {
                 ref_pub_label = "Refresh";
                 ref_pub_kw_len = LanguageWordLength(LanguageWordId.WordRefresh);
+                target_expected = "object slot name";
+            } else if is_bind {
+                ref_pub_label = "Bind";
+                ref_pub_kw_len = LanguageWordLength(LanguageWordId.WordBind);
+                target_expected = "object/tobject slot name";
             }
             i = i + ref_pub_kw_len;
             i = SkipWhitespaceAndComments(content, i);
             let list_start: Int = i;
             var target_count: Int = 0;
-            var target_expected: String = "tobject slot name";
-            if is_ref { target_expected = "object slot name"; }
             if ParserCharAt(content, i) == "[" {
                 i = i + 1;
                 while true {
@@ -419,7 +369,7 @@ func ParseZoneDecl(
                 false, "", expression_graphs, location_context
             );
             i = cursor_out[0];
-            auth_accum = AppendLine(auth_accum, m_block);
+            method_accum = AppendLine(method_accum, m_block);
             continue;
         } else {
             // Zone members native admits and this parser does not cover yet.
@@ -532,17 +482,14 @@ func ParseZoneDecl(
     }
     out = AppendLine(out, Concat("  Zone: ", Concat(decl_prefix, zone_name)));
     var zone_body: String = "";
+    // Native prints a zone's members by category in this fixed order, not
+    // in source order: slots, layer slots, applies, links, projections,
+    // authorities, states, shared fields, methods.
     if StringLength(slot_accum) > 0 {
         zone_body = AppendLine(zone_body, slot_accum);
     }
     if StringLength(layer_accum) > 0 {
         zone_body = AppendLine(zone_body, layer_accum);
-    }
-    if StringLength(shared_accum) > 0 {
-        zone_body = AppendLine(zone_body, shared_accum);
-    }
-    if StringLength(bind_accum) > 0 {
-        zone_body = AppendLine(zone_body, bind_accum);
     }
     if StringLength(apply_accum) > 0 {
         zone_body = AppendLine(zone_body, apply_accum);
@@ -550,11 +497,20 @@ func ParseZoneDecl(
     if StringLength(link_accum) > 0 {
         zone_body = AppendLine(zone_body, link_accum);
     }
+    if StringLength(bind_accum) > 0 {
+        zone_body = AppendLine(zone_body, bind_accum);
+    }
     if StringLength(auth_accum) > 0 {
         zone_body = AppendLine(zone_body, auth_accum);
     }
     if StringLength(state_accum) > 0 {
         zone_body = AppendLine(zone_body, state_accum);
+    }
+    if StringLength(shared_accum) > 0 {
+        zone_body = AppendLine(zone_body, shared_accum);
+    }
+    if StringLength(method_accum) > 0 {
+        zone_body = AppendLine(zone_body, method_accum);
     }
     if StringLength(zone_body) > 0 {
         out = AppendLine(out, zone_body);

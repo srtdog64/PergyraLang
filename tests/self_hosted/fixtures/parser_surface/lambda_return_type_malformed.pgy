@@ -1,0 +1,5 @@
+// `->` in a lambda needs a result type before `=>`.
+func Main() -> Void {
+    let inc: func(Int) -> Int = (x: Int) -> => x + 1;
+    Log(1);
+}

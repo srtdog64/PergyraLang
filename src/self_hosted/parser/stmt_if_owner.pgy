@@ -20,7 +20,7 @@ func ParseIfLetPayload(location_context: ParserSourceLocationContext, content: S
             ParseRefuse(location_context, i, "expected_token", "construct", "statement", "source_offset", ToString(i));
         }
         ArraySet(cursor_out, 0, i);
-        return "<node:26>";
+        return "<node:27>";
     }
 
     ArraySet(cursor_out, 0, i);

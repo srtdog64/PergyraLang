@@ -1,0 +1,31 @@
+// Effect and relation bodies hold projection slots, projections, shared
+// fields (with an optional initializer and `;`) and methods; native prints
+// them by category in that order.
+subject Player {
+    let hp: Int;
+    let name: String;
+}
+
+object PlayerView {
+    hp: Int;
+}
+
+relation TrustedLink for source: Player, target: Player {
+    func Show(self) -> Void {
+        Log(weight);
+    }
+    shared weight: Int = 2
+    object slot snapshot: PlayerView
+    refresh snapshot from source
+}
+
+effect Poisoned for bearer: Player {
+    shared stacks: Int = 1;
+    func Show(self) -> Void {
+        Log(stacks);
+    }
+}
+
+func Main() -> Void {
+    Log("layers ready");
+}

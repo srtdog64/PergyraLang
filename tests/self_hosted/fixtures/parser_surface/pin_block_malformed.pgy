@@ -1,0 +1,8 @@
+// A pin view must be a ReadView or WriteView; native refuses a Slot view at
+// parse.
+func Main() -> Void {
+    let alpha: Slot<Int> = ClaimSlot();
+    pin alpha as av: Slot<Int> {
+        Log(1);
+    }
+}

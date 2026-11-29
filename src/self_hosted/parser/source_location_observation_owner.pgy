@@ -186,7 +186,11 @@ func ParserObservedDeclarationRow(
     let newline: Int = StringIndexOf(block_text, "\n");
     var first_line: String = block_text;
     if newline >= 0 { first_line = Substring(block_text, 0, newline); }
-    let header: String = StringTrim(first_line);
+    var header: String = StringTrim(first_line);
+    // The export marker is not part of the header the arena classifies.
+    if StringIndexOf(header, "[export] ") == 0 {
+        header = Substring(header, 9, StringLength(header) - 9);
+    }
     let kind: Int = TypedAstTextKindOf(header);
     let point: ParserSourcePoint = ParserSourcePointForOffset(context, start);
     if !context.observe || !point.known || !TypedAstKindKnown(kind) ||

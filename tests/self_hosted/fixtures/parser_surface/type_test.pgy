@@ -1,0 +1,8 @@
+// `value is Type` tests a value's type and prints as `value is Type`.
+func Main() -> Void {
+    let value: Int = 5;
+    let isInt: Bool = value is Int;
+    if isInt {
+        Log("int");
+    }
+}

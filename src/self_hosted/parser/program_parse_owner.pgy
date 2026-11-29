@@ -64,7 +64,7 @@ func ParseProgramBuildContentWithImportPolicyObserved(
     diagnostic_projection: ParseDiagnosticProjection
 ) -> ParserProgramBuild {
     var cursor: Array<Int> = [0];
-    let i: Int = SkipWhitespaceAndComments(content, 0);
+    let i: Int = SkipWhitespaceAndComments(content, ParserSourceContentStart(content));
     ArraySet(cursor, 0, i);
 
     let src_dir: String = SelfHostPath.Dirname(source_path);

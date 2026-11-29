@@ -1,0 +1,18 @@
+// A pin block borrows a named slot as a view for one block: typed read and
+// write views, an untyped view, and a pin nested in another.
+func Main() -> Void {
+    let alpha: Slot<Int> = ClaimSlot();
+    let beta: Slot<Int> = ClaimSlot();
+    Write(alpha, 11);
+    Write(beta, 22);
+    pin alpha as av: ReadView<Int> {
+        let a: Int = Read(av);
+        pin beta as bv {
+            Log(a + Read(bv));
+        }
+    }
+    pin beta as bw: WriteView<Int> {
+        Write(bw, 5);
+    }
+    Log(Read(beta));
+}

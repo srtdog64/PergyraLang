@@ -1,0 +1,4 @@
+﻿// An imported file may start with a byte order mark too.
+func Twice(n: Int) -> Int {
+    return n * 2;
+}

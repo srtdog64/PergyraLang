@@ -1,0 +1,44 @@
+// Self-host parser unsafe capability label owner.
+//
+// Native reads an optional label after `unsafe`: a parenthesized list
+// `unsafe(raw, ...)` of names, or one name directly before `{`. No stage
+// reads the label and the tree prints the block as `UnsafeBlock:` either
+// way, so the parser checks its shape and steps over it.
+
+import "cursor_owner.pgy";
+import "source_refusal_owner.pgy";
+
+func ParserUnsafeLabelNameAt(content: String, content_extent: Int, at: Int) -> Int {
+    if !IsAlpha(ParserCharAtWithin(content, content_extent, at)) { return at; }
+    var end: Int = at;
+    while end < content_extent && SourceByteIsAlphaNum(SourceByteAt(content, content_extent, content_extent, end)) {
+        end = end + 1;
+    }
+    if LanguageKeywordDebugIdentity(Substring(content, at, end - at)) != "IDENTIFIER" { return at; }
+    return end;
+}
+
+// The offset after the label, or `after_unsafe` when there is none.
+func ParserUnsafeCapabilityLabelEnd(
+    content: String, content_extent: Int, after_unsafe: Int,
+    location_context: ParserSourceLocationContext
+) -> Int {
+    var i: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, after_unsafe);
+    if ParserCharAtWithin(content, content_extent, i) == "(" {
+        i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i + 1);
+        i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent,
+            ParserUnsafeLabelNameAt(content, content_extent, i));
+        while ParserCharAtWithin(content, content_extent, i) == "," {
+            i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i + 1);
+            i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent,
+                ParserUnsafeLabelNameAt(content, content_extent, i));
+        }
+        return ParseExpectIn(location_context, content, i, ")", "unsafe");
+    }
+    let name_end: Int = ParserUnsafeLabelNameAt(content, content_extent, i);
+    if name_end > i && ParserCharAtWithin(content, content_extent,
+        SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, name_end)) == "{" {
+        return name_end;
+    }
+    return after_unsafe;
+}

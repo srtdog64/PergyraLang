@@ -1,0 +1,31 @@
+// Self-host parser named call argument owner.
+//
+// `Callee(NAME: value, ...)` names the field or parameter an argument binds.
+// The postfix call owner asks here whether an argument starts with a name.
+
+import "cursor_owner.pgy";
+
+// Native reads `NAME:` at an argument's start as a named argument when NAME
+// lexes as an identifier and the colon is a single `:`.
+func ParserCallArgumentNameEnd(content: String, content_extent: Int, start: Int) -> Int {
+    let at: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, start);
+    var i: Int = at;
+    while i < content_extent && SourceByteIsAlphaNum(SourceByteAt(content, content_extent, content_extent, i)) {
+        i = i + 1;
+    }
+    return i;
+}
+
+func ParserCallArgumentNameAt(content: String, content_extent: Int, start: Int) -> String {
+    let at: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, start);
+    let end: Int = ParserCallArgumentNameEnd(content, content_extent, start);
+    if end == at || !IsAlpha(ParserCharAtWithin(content, content_extent, at)) { return ""; }
+    let colon: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, end);
+    if ParserCharAtWithin(content, content_extent, colon) != ":" ||
+        ParserCharAtWithin(content, content_extent, colon + 1) == ":" {
+        return "";
+    }
+    let name: String = Substring(content, at, end - at);
+    if LanguageKeywordDebugIdentity(name) != "IDENTIFIER" { return ""; }
+    return name;
+}

@@ -57,6 +57,7 @@ if [[ "$PGY_CI_PUSH_LINUX_RUN_CORE" == "1" ]]; then
     run 'bash tests/self_hosted/parity/semantic/match_or_pattern_owner.sh'
     run 'bash tests/self_hosted/parity/ownership/never_return_type_owner.sh'
     run 'bash tests/self_hosted/parity/frontend/missing_return_flow_owner.sh'
+    run 'bash tests/self_hosted/parity/frontend/parser_surface_coverage_owner.sh'
     run 'bash tests/self_hosted/parity/semantic/enum_variant_identity_owner.sh'
     run 'bash tests/self_hosted/parity/ownership/destructure_temporary_hygiene_owner.sh'
     run 'bash tests/self_hosted/parity/ownership/defer_multi_statement_owner.sh'

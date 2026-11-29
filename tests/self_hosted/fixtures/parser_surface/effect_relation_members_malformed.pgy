@@ -1,0 +1,12 @@
+// A shared field initializer needs its value.
+subject Player {
+    let hp: Int;
+}
+
+effect Poisoned for bearer: Player {
+    shared stacks: Int = ;
+}
+
+func Main() -> Void {
+    Log(1);
+}

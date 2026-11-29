@@ -631,7 +631,7 @@ def _self_host_parser_use_counts(
         selector = "LanguageWordId." + _word_variant(row.spelling)
         counts[row.spelling] = len(
             re.findall(
-                rf"\bMatchLanguageWord\s*\([^)]*\b{re.escape(selector)}\b[^)]*\)",
+                rf"\bMatchLanguageWord(?:Within)?\s*\([^)]*\b{re.escape(selector)}\b[^)]*\)",
                 joined,
             )
         )

@@ -96,11 +96,17 @@ func ParseMatchStmt(
                 i = cursor_out[0];
                 after_pattern = SkipWhitespaceAndComments(content, i);
             }
-            // Native reads `case A if cond:`; this parser does not yet, so it
-            // names the form instead of a missing `:`.
+            // `case A if COND:` guards the arm; native prints the guard on
+            // the case atom as `A if COND`.
             if MatchLanguageWord(content, after_pattern, LanguageWordId.WordIf) {
-                ParseRefuse(location_context, after_pattern, "surface_not_covered",
-                    "surface", "match guard", "construct", "statement");
+                let guard_at: Int = LanguageWordEnd(after_pattern, LanguageWordId.WordIf);
+                ArraySet(cursor_out, 0, guard_at);
+                let guard: ParserExpressionFact = ParseExprFact(
+                    content, content_extent, guard_at, cursor_out
+                );
+                if !guard.ok { ParseExpressionRefuse(location_context, guard, guard_at, "statement"); }
+                case_label = Concat(case_label, Concat(" if ", guard.text));
+                i = cursor_out[0];
             }
             i = ParseExpectIn(location_context, content, i, ":", "statement");
             // Arms do not fall through: `case 401: case 403: ...` would run

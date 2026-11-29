@@ -1,8 +1,8 @@
 // Self-host parser effect/relation declaration owner.
 //
 // Every refusal names its code and the position the cursor held. A form the
-// native parser admits and this parser does not (a method, a body `for`, a
-// subject, vessel or binding slot, a projection group, a header with another
+// native parser admits and this parser does not (a body `for`, a subject,
+// vessel or binding slot, a projection group, a header with another
 // participant count) is refused as surface_not_covered, not as a syntax error.
 
 import "cursor_owner.pgy";
@@ -10,6 +10,7 @@ import "tree_text_owner.pgy";
 import "type_name_owner.pgy";
 import "domain_projection_map_owner.pgy";
 import "source_refusal_owner.pgy";
+import "function_decl_owner.pgy";
 
 func DomainHeaderParticipantSlotLabel(content: String, i: Int) -> String {
     if MatchLanguageWord(content, i, LanguageWordId.WordObject) {
@@ -25,9 +26,7 @@ func DomainBodyUncoveredMemberRefusal(
     content: String, i: Int, construct: String
 ) -> Void {
     var surface: String = "";
-    if MatchLanguageWord(content, i, LanguageWordId.WordFunc) {
-        surface = Concat(construct, " method");
-    } else if MatchLanguageWord(content, i, LanguageWordId.WordFor) {
+    if MatchLanguageWord(content, i, LanguageWordId.WordFor) {
         surface = Concat(construct, " body participant");
     } else if MatchLanguageWord(content, i, LanguageWordId.WordSubject) {
         surface = Concat(construct, " subject slot");
@@ -154,7 +153,108 @@ func ParseEffectRelationProjectionSlot(
     );
 }
 
+struct ParserDomainLayerBody {
+    cursor: Int;
+    rows: String;
+}
+
+// The body shared by an effect and a relation: projection slots, projection
+// directives, `shared NAME: TYPE [= VALUE][;]` fields and methods. Native
+// prints them by category in that order, not in source order.
+func ParseDomainLayerBody(
+    location_context: ParserSourceLocationContext,
+    content: String, open_at: Int, start: Int, construct: String,
+    inout cursor_out: Array<Int>,
+    inout expression_graphs: AstExpressionGraphRows
+) -> ParserDomainLayerBody {
+    let n: Int = StringLength(content);
+    var i: Int = start;
+    var slot_rows: String = "";
+    var projection_rows: String = "";
+    var shared_rows: String = "";
+    var method_rows: String = "";
+    while true {
+        i = SkipWhitespaceAndComments(content, i);
+        if i >= n {
+            ParseRefuse(location_context, open_at, "block_unclosed", "construct", construct, "", "");
+        }
+        if ParserCharAt(content, i) == "}" {
+            i = i + 1;
+            break;
+        }
+        if MatchLanguageWord(content, i, LanguageWordId.WordFunc) {
+            ArraySet(cursor_out, 0, i);
+            let method: String = ParseFunction(
+                content, n, i, cursor_out, "", false, 4, LanguageWordId.WordFunc, "Function: ",
+                false, "", expression_graphs, location_context
+            );
+            i = cursor_out[0];
+            method_rows = AppendLine(method_rows, method);
+            continue;
+        }
+        DomainBodyUncoveredMemberRefusal(location_context, content, i, construct);
+        if MatchLanguageWord(content, i, LanguageWordId.WordObject) ||
+            MatchLanguageWord(content, i, LanguageWordId.WordTobject) {
+            ArraySet(cursor_out, 0, i);
+            slot_rows = AppendLine(
+                slot_rows,
+                ParseEffectRelationProjectionSlot(location_context, content, i, cursor_out)
+            );
+            i = cursor_out[0];
+            continue;
+        }
+        if MatchLanguageWord(content, i, LanguageWordId.WordRefresh) ||
+            MatchLanguageWord(content, i, LanguageWordId.WordPublish) ||
+            MatchLanguageWord(content, i, LanguageWordId.WordBind) {
+            ArraySet(cursor_out, 0, i);
+            projection_rows = AppendLine(
+                projection_rows,
+                ParseEffectRelationProjectionDirective(location_context, content, i, cursor_out)
+            );
+            i = cursor_out[0];
+            continue;
+        }
+        // Native admits only `shared` fields here and refuses `let x: T` and
+        // a bare `x: T` at their first token.
+        if !MatchLanguageWord(content, i, LanguageWordId.WordShared) {
+            ParseRefuse(location_context, i, "expected_token", "expected", Concat(construct, " member"), "construct", construct);
+        }
+        let field_construct: String = Concat(construct, "_field");
+        i = SkipWhitespaceAndComments(content, LanguageWordEnd(i, LanguageWordId.WordShared));
+        ArraySet(cursor_out, 0, i);
+        let f_name: String = ReadIdent(content, i, cursor_out);
+        i = cursor_out[0];
+        if f_name == "" {
+            ParseRefuse(location_context, i, "declaration_name_missing", "construct", field_construct, "", "");
+        }
+        i = ParseExpectIn(location_context, content, i, ":", field_construct);
+        ArraySet(cursor_out, 0, i);
+        let f_type: String = ReadTypeIn(location_context, content, n, i, cursor_out);
+        i = cursor_out[0];
+        if f_type == "" {
+            ParseRefuse(location_context, i, "type_name_invalid", "construct", field_construct, "", "");
+        }
+        var shared_row: String = Concat("    Shared: ", Concat(f_name, Concat(": ", f_type)));
+        i = SkipWhitespaceAndComments(content, i);
+        if ParserCharAt(content, i) == "=" {
+            ArraySet(cursor_out, 0, i + 1);
+            let initial: String = ParseExprFactIn(location_context, content, n, i + 1, cursor_out).text;
+            i = SkipWhitespaceAndComments(content, cursor_out[0]);
+            shared_row = Concat(shared_row, Concat(" = ", initial));
+        }
+        if ParserCharAt(content, i) == ";" { i = i + 1; }
+        shared_rows = AppendLine(shared_rows, shared_row);
+    }
+    var rows: String = "";
+    if slot_rows != "" { rows = AppendLine(rows, slot_rows); }
+    if projection_rows != "" { rows = AppendLine(rows, projection_rows); }
+    if shared_rows != "" { rows = AppendLine(rows, shared_rows); }
+    if method_rows != "" { rows = AppendLine(rows, method_rows); }
+    return ParserDomainLayerBody(i, rows);
+}
+
 func ParseEffectDecl(content: String, start: Int, inout cursor_out: Array<Int>, decl_prefix: String,
+    inout expression_graphs: AstExpressionGraphRows,
     location_context: ParserSourceLocationContext) -> String {
     var i: Int = start;
     let n: Int = StringLength(content);
@@ -208,64 +308,10 @@ func ParseEffectDecl(content: String, start: Int, inout cursor_out: Array<Int>, 
     let open_at: Int = i;
     i = ParseExpectIn(location_context, content, i, "{", "effect");
 
-    var eff_fields: String = "";
-    while true {
-        i = SkipWhitespaceAndComments(content, i);
-        if i >= n {
-            ParseRefuse(location_context, open_at, "block_unclosed", "construct", "effect", "", "");
-        }
-        if ParserCharAt(content, i) == "}" {
-            i = i + 1;
-            break;
-        }
-        DomainBodyUncoveredMemberRefusal(location_context, content, i, "effect");
-        if MatchLanguageWord(content, i, LanguageWordId.WordObject) ||
-            MatchLanguageWord(content, i, LanguageWordId.WordTobject) {
-            ArraySet(cursor_out, 0, i);
-            eff_fields = AppendLine(
-                eff_fields,
-                ParseEffectRelationProjectionSlot(location_context, content, i, cursor_out)
-            );
-            i = cursor_out[0];
-            continue;
-        }
-        if MatchLanguageWord(content, i, LanguageWordId.WordRefresh) ||
-            MatchLanguageWord(content, i, LanguageWordId.WordPublish) ||
-            MatchLanguageWord(content, i, LanguageWordId.WordBind) {
-            ArraySet(cursor_out, 0, i);
-            eff_fields = AppendLine(
-                eff_fields,
-                ParseEffectRelationProjectionDirective(location_context, content, i, cursor_out)
-            );
-            i = cursor_out[0];
-            continue;
-        }
-        // Native admits only `shared` fields here and refuses `let x: T` and
-        // a bare `x: T` at their first token.
-        if !MatchLanguageWord(content, i, LanguageWordId.WordShared) {
-            ParseRefuse(location_context, i, "expected_token", "expected", "effect member", "construct", "effect");
-        }
-        i = SkipWhitespaceAndComments(content, LanguageWordEnd(i, LanguageWordId.WordShared));
-        ArraySet(cursor_out, 0, i);
-        let f_name: String = ReadIdent(content, i, cursor_out);
-        i = cursor_out[0];
-        if f_name == "" {
-            ParseRefuse(location_context, i, "declaration_name_missing", "construct", "effect_field", "", "");
-        }
-        i = ParseExpectIn(location_context, content, i, ":", "effect_field");
-        ArraySet(cursor_out, 0, i);
-        let f_type: String = ReadTypeIn(location_context, content, n, i, cursor_out);
-        i = cursor_out[0];
-        if f_type == "" {
-            ParseRefuse(location_context, i, "type_name_invalid", "construct", "effect_field", "", "");
-        }
-        if ParserCharAt(content, SkipWhitespaceAndComments(content, i)) == "=" {
-            ParseRefuse(location_context, SkipWhitespaceAndComments(content, i), "surface_not_covered", "surface",
-                "effect field initializer", "construct", "effect_field");
-        }
-        i = ParseExpectIn(location_context, content, i, ";", "effect_field");
-        eff_fields = AppendLine(eff_fields, Concat("    Shared: ", Concat(f_name, Concat(": ", f_type))));
-    }
+    let eff_body: ParserDomainLayerBody = ParseDomainLayerBody(
+        location_context, content, open_at, i, "effect", cursor_out, expression_graphs);
+    i = eff_body.cursor;
+    let eff_fields: String = eff_body.rows;
     out = AppendLine(out, Concat("  Effect: ", Concat(decl_prefix, eff_name)));
     out = AppendLine(out, Concat("    ", Concat(eff_slot_label, Concat(": ", Concat(eff_param_name, Concat(": ", eff_param_type))))));
     if StringLength(eff_fields) > 0 {
@@ -275,6 +321,7 @@ func ParseEffectDecl(content: String, start: Int, inout cursor_out: Array<Int>, 
 }
 
 func ParseRelationDecl(content: String, start: Int, inout cursor_out: Array<Int>, decl_prefix: String,
+    inout expression_graphs: AstExpressionGraphRows,
     location_context: ParserSourceLocationContext) -> String {
     var i: Int = start;
     let n: Int = StringLength(content);
@@ -368,63 +415,10 @@ func ParseRelationDecl(content: String, start: Int, inout cursor_out: Array<Int>
     let open_at: Int = i;
     i = ParseExpectIn(location_context, content, i, "{", "relation");
 
-    // Fields
-    var rel_fields: String = "";
-    while true {
-        i = SkipWhitespaceAndComments(content, i);
-        if i >= n {
-            ParseRefuse(location_context, open_at, "block_unclosed", "construct", "relation", "", "");
-        }
-        if ParserCharAt(content, i) == "}" {
-            i = i + 1;
-            break;
-        }
-        DomainBodyUncoveredMemberRefusal(location_context, content, i, "relation");
-        if MatchLanguageWord(content, i, LanguageWordId.WordObject) ||
-            MatchLanguageWord(content, i, LanguageWordId.WordTobject) {
-            ArraySet(cursor_out, 0, i);
-            rel_fields = AppendLine(
-                rel_fields,
-                ParseEffectRelationProjectionSlot(location_context, content, i, cursor_out)
-            );
-            i = cursor_out[0];
-            continue;
-        }
-        if MatchLanguageWord(content, i, LanguageWordId.WordRefresh) ||
-            MatchLanguageWord(content, i, LanguageWordId.WordPublish) ||
-            MatchLanguageWord(content, i, LanguageWordId.WordBind) {
-            ArraySet(cursor_out, 0, i);
-            rel_fields = AppendLine(
-                rel_fields,
-                ParseEffectRelationProjectionDirective(location_context, content, i, cursor_out)
-            );
-            i = cursor_out[0];
-            continue;
-        }
-        if !MatchLanguageWord(content, i, LanguageWordId.WordShared) {
-            ParseRefuse(location_context, i, "expected_token", "expected", "relation member", "construct", "relation");
-        }
-        i = SkipWhitespaceAndComments(content, LanguageWordEnd(i, LanguageWordId.WordShared));
-        ArraySet(cursor_out, 0, i);
-        let f_name: String = ReadIdent(content, i, cursor_out);
-        i = cursor_out[0];
-        if f_name == "" {
-            ParseRefuse(location_context, i, "declaration_name_missing", "construct", "relation_field", "", "");
-        }
-        i = ParseExpectIn(location_context, content, i, ":", "relation_field");
-        ArraySet(cursor_out, 0, i);
-        let f_type: String = ReadTypeIn(location_context, content, n, i, cursor_out);
-        i = cursor_out[0];
-        if f_type == "" {
-            ParseRefuse(location_context, i, "type_name_invalid", "construct", "relation_field", "", "");
-        }
-        if ParserCharAt(content, SkipWhitespaceAndComments(content, i)) == "=" {
-            ParseRefuse(location_context, SkipWhitespaceAndComments(content, i), "surface_not_covered", "surface",
-                "relation field initializer", "construct", "relation_field");
-        }
-        i = ParseExpectIn(location_context, content, i, ";", "relation_field");
-        rel_fields = AppendLine(rel_fields, Concat("    Shared: ", Concat(f_name, Concat(": ", f_type))));
-    }
+    let rel_body: ParserDomainLayerBody = ParseDomainLayerBody(
+        location_context, content, open_at, i, "relation", cursor_out, expression_graphs);
+    i = rel_body.cursor;
+    let rel_fields: String = rel_body.rows;
 
     out = AppendLine(out, Concat("  Relation: ", Concat(decl_prefix, rel_name)));
     out = AppendLine(out, Concat("    ", Concat(p1_slot_label, Concat(": ", Concat(p1_name, Concat(": ", p1_type))))));

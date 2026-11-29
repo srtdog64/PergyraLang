@@ -4,6 +4,18 @@ import "error_owner.pgy";
 import "../lib/source_scan_owner.pgy";
 import "../lexer/language_keyword_registry_projection_owner.pgy";
 
+// Native's lexer starts after a UTF-8 byte order mark at the head of a file:
+// it is an encoding signature, not source text. Offsets stay byte offsets.
+func ParserSourceContentStart(content: String) -> Int {
+    let n: Int = StringLength(content);
+    if n >= 3 && SourceByteAt(content, n, n, 0) == 239 &&
+        SourceByteAt(content, n, n, 1) == 187 &&
+        SourceByteAt(content, n, n, 2) == 191 {
+        return 3;
+    }
+    return 0;
+}
+
 func ParserCharAt(s: String, i: Int) -> String {
     let n: Int = StringLength(s);
     if i < 0 {

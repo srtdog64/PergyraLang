@@ -1,0 +1,10 @@
+// `use NAME;` composes the standard-library module `stdlib/NAME.pgy`, found
+// from this file's directory upward, as an imported file; a second `use` of
+// the same module composes it once.
+use money;
+use money;
+
+func Main() -> Void {
+    let total: Money = MoneyAdd(MoneyOf(250, "KRW"), MoneyOf(50, "KRW"));
+    Log(RenderMoney(total));
+}

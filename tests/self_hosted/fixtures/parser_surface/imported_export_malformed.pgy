@@ -1,0 +1,4 @@
+// `export` applies only to a declaration; native refuses it on a statement.
+import "imported_export_lib.pgy";
+
+export Log(Twice(1));

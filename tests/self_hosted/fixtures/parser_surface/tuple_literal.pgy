@@ -1,0 +1,6 @@
+// Native prints a tuple literal as its AST node number, `<node:27>`.
+func Main() -> Void {
+    let pair = (3, 4);
+    let (a, b) = pair;
+    Log(a + b);
+}

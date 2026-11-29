@@ -1,0 +1,19 @@
+// `bind ... by` needs a participant slot name; native refuses a bare `by`.
+subject Driver {
+    let name: String;
+}
+
+object DriverView {
+    name: String;
+}
+
+zone CockpitZone {
+    subject slot driver: Driver
+    object slot dashboard: DriverView
+    bind dashboard from driver by
+    authority driver
+}
+
+func Main() -> Void {
+    Log(1);
+}

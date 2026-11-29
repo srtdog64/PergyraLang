@@ -1,0 +1,9 @@
+// `public`/`private` apply only to an ability, nominal or domain declaration;
+// native refuses them on a function.
+private func Hidden() -> Int {
+    return 3;
+}
+
+func Main() -> Void {
+    Log(Hidden());
+}

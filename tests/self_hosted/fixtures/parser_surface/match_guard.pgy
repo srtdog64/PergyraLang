@@ -1,0 +1,14 @@
+// `case PATTERN if COND:` guards an arm, also on an or-pattern.
+func Grade(n: Int) -> String {
+    match n {
+        case 1 | 2 if n > 1: return "two";
+        case 1: return "one";
+        default: return "other";
+    }
+}
+
+func Main() -> Void {
+    Log(Grade(1));
+    Log(Grade(2));
+    Log(Grade(5));
+}

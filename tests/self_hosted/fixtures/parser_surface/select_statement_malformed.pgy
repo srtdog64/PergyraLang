@@ -1,0 +1,8 @@
+// A bound select case needs `= <-`; native refuses `v <- ch`.
+func Main() -> Void {
+    let ch: Channel<Int> = Channel(1);
+    select {
+        case v <- ch:
+            Log(v);
+    }
+}

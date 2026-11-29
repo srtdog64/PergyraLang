@@ -1,0 +1,8 @@
+// A guard needs a condition before the arm's `:`.
+func Main() -> Void {
+    let n: Int = 2;
+    match n {
+        case 2 if: Log(2);
+        default: Log(0);
+    }
+}

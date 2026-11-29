@@ -1,0 +1,102 @@
+// Self-host parser pin block owner.
+//
+// `pin SLOT as VIEW[: ReadView<T> | WriteView<T>] { stmts }` borrows a named
+// slot handle as a view for the block. Native desugars the view into the
+// block's first statement, `let VIEW: T = ViewRead(SLOT)` (`ViewWrite` for a
+// WriteView), and prints the block as `Pin Block: SLOT as VIEW (ReadView)`
+// with that let and the body one level deeper. This owner produces the same
+// tree and the let's value graph; the block itself prints no `Block:` row.
+
+import "cursor_owner.pgy";
+import "expression_graph_owner.pgy";
+import "type_name_owner.pgy";
+import "source_location_observation_owner.pgy";
+import "source_refusal_owner.pgy";
+
+// Native starts a pin block at `pin` unless `(`, `;` or the end of the
+// source follows; those keep `pin` an ordinary name.
+func ParserPinBlockStarts(content: String, content_extent: Int, head_start: Int) -> Bool {
+    if !MatchLanguageWordWithin(content, content_extent, head_start, LanguageWordId.WordPin) {
+        return false;
+    }
+    let after_pin: Int = SkipWhitespaceAndCommentsWithin(
+        content, content_extent, content_extent, LanguageWordEnd(head_start, LanguageWordId.WordPin));
+    let pin_next: String = ParserCharAtWithin(content, content_extent, after_pin);
+    return after_pin < content_extent && pin_next != "(" && pin_next != ";";
+}
+
+func ParserPinViewTypeNamed(view_type: String, name: String) -> Bool {
+    let name_length: Int = StringLength(name);
+    if view_type == name { return true; }
+    return StringLength(view_type) > name_length + 1 &&
+        Substring(view_type, 0, name_length + 1) == Concat(name, "<");
+}
+
+func ParsePinBlockStmt(
+    content: String, content_extent: Int,
+    head_start: Int,
+    inout cursor_out: Array<Int>,
+    stmt_indent: Int,
+    inout expression_graphs: AstExpressionGraphRows,
+    location_context: ParserSourceLocationContext,
+    inout source_locations: Array<ParserSourceLocationObservation>
+) -> String {
+    // Native parses the source as an expression and admits only a name; a
+    // literal, call, member path or operator stops at the missing `as`.
+    let source_name: String = ParseNameIn(location_context, content,
+        LanguageWordEnd(head_start, LanguageWordId.WordPin), "slot name", "pin", cursor_out);
+    var i: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, cursor_out[0]);
+    if !MatchLanguageWordWithin(content, content_extent, i, LanguageWordId.WordAs) {
+        ParseRefuse(location_context, i, "expected_token", "expected", "as", "construct", "pin");
+    }
+    let view_start: Int = SkipWhitespaceAndCommentsWithin(
+        content, content_extent, content_extent, LanguageWordEnd(i, LanguageWordId.WordAs));
+    let view_name: String = ParseNameIn(location_context, content, view_start,
+        "view name", "pin", cursor_out);
+    i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, cursor_out[0]);
+    var view_type: String = "";
+    var view_callee: String = "ViewRead";
+    var view_label: String = "ReadView";
+    if ParserCharAtWithin(content, content_extent, i) == ":" {
+        let type_start: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i + 1);
+        ArraySet(cursor_out, 0, i + 1);
+        view_type = ReadTypeIn(location_context, content, content_extent, i + 1, cursor_out);
+        i = cursor_out[0];
+        if ParserPinViewTypeNamed(view_type, "WriteView") {
+            view_callee = "ViewWrite";
+            view_label = "WriteView";
+        } else if !ParserPinViewTypeNamed(view_type, "ReadView") {
+            ParseRefuse(location_context, type_start, "type_name_invalid",
+                "construct", "pin", "name", view_type);
+        }
+    }
+    // The desugared view binding is the block's first statement.
+    let view_slot: Int = ParserSourceLocationReserve(location_context, view_start, source_locations);
+    ParserSourceLocationCommit(view_slot, TypedAstKindLetStmtTag(), "", source_locations);
+    let view_call_text: String = Concat(view_callee, Concat("(", Concat(source_name, ")")));
+    let view_call: ParserExpressionFact = ParserExpressionCallArgument(
+        view_call_text,
+        ParserExpressionCall(Concat(view_callee, "()"), ParserExpressionLeaf(view_callee)),
+        ParserExpressionLeaf(source_name)
+    );
+    ParserExpressionGraphsAppendInto(
+        expression_graphs, TypedAstKindLetStmtTag(), AstExpressionLaneValue(), view_call
+    );
+    var view_let: String = Concat("Let: ", view_name);
+    if view_type != "" {
+        view_let = Concat(view_let, Concat(" : ", view_type));
+    }
+    view_let = Concat(view_let, Concat(" = ", view_call_text));
+    var out: String = Concat(IndentStr(stmt_indent), Concat("Pin Block: ", Concat(source_name,
+        Concat(" as ", Concat(view_name, Concat(" (", Concat(view_label, ")")))))));
+    out = Concat(out, Concat("\n", Concat(IndentStr(stmt_indent + 2), view_let)));
+    ArraySet(cursor_out, 0, i);
+    let body: String = ParseBlockStatementsObserved(
+        content, i, cursor_out, stmt_indent + 2, expression_graphs,
+        location_context, source_locations
+    );
+    if StringLength(body) > 0 {
+        out = Concat(out, Concat("\n", body));
+    }
+    return out;
+}

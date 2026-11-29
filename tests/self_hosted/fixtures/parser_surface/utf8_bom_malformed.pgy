@@ -1,0 +1,4 @@
+// A byte order mark is skipped only at the head of a file.
+func Main() -> Void {
+    ﻿Log(1);
+}

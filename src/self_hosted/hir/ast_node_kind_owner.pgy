@@ -120,6 +120,13 @@ func TypedAstKindAsyncBlockTag() -> Int { return 105; }
 // One `compensate EXPR;` handler of a transaction, printed after the body
 // Block: native checks it in the scope that encloses the transaction.
 func TypedAstKindTransactionCompensationTag() -> Int { return 106; }
+// Native's `Pin Block:` (a slot pinned as a view for one block) keeps its own
+// identity so no stage reads it as an ordinary block.
+func TypedAstKindPinBlockTag() -> Int { return 107; }
+// Native's `Select:` statement and the `ChannelRecv:` receive a case without
+// a binding holds.
+func TypedAstKindSelectStmtTag() -> Int { return 108; }
+func TypedAstKindChannelRecvStmtTag() -> Int { return 109; }
 
 func TypedAstModeCallableAsync() -> Int { return 4; }
 
@@ -145,7 +152,7 @@ func TypedAstKindIsCallableDecl(kind: Int) -> Bool {
 
 func TypedAstKindKnown(kind: Int) -> Bool {
     return kind >= TypedAstKindUnknownTag() &&
-        kind <= TypedAstKindTransactionCompensationTag();
+        kind <= TypedAstKindChannelRecvStmtTag();
 }
 
 func TypedAstCallStatementKindForCallee(callee: String) -> Int {
@@ -246,14 +253,15 @@ func TypedAstKindTags() -> Array<Int> {
         TypedAstKindEventUnsubscribeStmtTag(), TypedAstKindOverrideFuncTag(),
         TypedAstKindUnsafeBlockTag(), TypedAstKindIntentStepPreTag(),
         TypedAstKindIntentStepInvariantTag(), TypedAstKindAsyncBlockTag(),
-        TypedAstKindTransactionCompensationTag()
+        TypedAstKindTransactionCompensationTag(), TypedAstKindPinBlockTag(),
+        TypedAstKindSelectStmtTag(), TypedAstKindChannelRecvStmtTag()
     ];
     return tags;
 }
 
 func TypedAstKindOwnerReady() -> Bool {
     let tags: Array<Int> = TypedAstKindTags();
-    if ArrayLength(tags) != 106 {
+    if ArrayLength(tags) != 109 {
         return false;
     }
     var i: Int = 0;
@@ -313,6 +321,9 @@ func TypedAstKindOwnerReady() -> Bool {
         TypedAstKindKnown(TypedAstKindIntentStepInvariantTag()) &&
         TypedAstKindKnown(TypedAstKindAsyncBlockTag()) &&
         TypedAstKindKnown(TypedAstKindTransactionCompensationTag()) &&
+        TypedAstKindKnown(TypedAstKindPinBlockTag()) &&
+        TypedAstKindKnown(TypedAstKindSelectStmtTag()) &&
+        TypedAstKindKnown(TypedAstKindChannelRecvStmtTag()) &&
         TypedAstKindIsIntentRow(TypedAstKindIntentModeTag()) &&
         TypedAstKindIsIntentRow(TypedAstKindIntentTerminalFailureTag()) &&
         TypedAstKindIsIntentRow(
@@ -334,7 +345,7 @@ func TypedAstKindOwnerReady() -> Bool {
         !TypedAstKindIsCallableDecl(TypedAstKindActionRequiresTag()) &&
         !TypedAstKindKnown(TypedAstKindUnknownTag() - 1) &&
         !TypedAstKindKnown(
-            TypedAstKindTransactionCompensationTag() + 1
+            TypedAstKindChannelRecvStmtTag() + 1
         ) &&
         TypedAstKindKnown(TypedAstKindExternBlockTag()) &&
         !TypedAstKindIsCallableDecl(TypedAstKindExternBlockTag()) &&

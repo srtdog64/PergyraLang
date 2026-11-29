@@ -1,0 +1,30 @@
+// A zone binds an object slot from a subject by a participant; native prints
+// zone members by category, so the shared field written first prints after
+// the projection and the authority, and the method prints last.
+subject Driver {
+    let name: String;
+
+    func Ignite(self) -> Void {
+        Log("ignite " + name);
+    }
+}
+
+object DriverView {
+    name: String;
+}
+
+zone CockpitZone {
+    subject slot driver: Driver
+    shared laps: Int = 0
+    func Count(self) -> Int {
+        return 1;
+    }
+    object slot dashboard: DriverView
+    bind dashboard from driver by driver
+    authority driver
+}
+
+func Main() -> Void {
+    let d: Driver = Driver("ada");
+    d.Ignite();
+}

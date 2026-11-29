@@ -131,6 +131,12 @@ func ParseDiagnosticRowForCode(code: String) -> ParseDiagnosticRow {
             "complete the expression or remove the stray token"
         );
     }
+    if code == "source_byte_invalid" {
+        return ParseDiagnosticRow(
+            "a byte outside the source alphabet stands where a token begins",
+            "remove the byte; a byte order mark is read only at the head of a file"
+        );
+    }
     if code == "string_unterminated" {
         return ParseDiagnosticRow(
             "the string literal starting here is never closed",
@@ -326,8 +332,9 @@ func ParsePublicDiagnosticIdentityForOwnedCode(
             "rename-or-remove-duplicate"
         );
     }
-    // Native reports an unclosed string from its lexer; keep that identity.
-    if code == "string_unterminated" {
+    // Native reports an unclosed string and a stray source byte from its
+    // lexer; keep that identity.
+    if code == "string_unterminated" || code == "source_byte_invalid" {
         return ParsePublicDiagnosticIdentity(
             true, "PGY_LEX_INVALID_TOKEN", "lex:invalid_token",
             "remove-or-escape-character"

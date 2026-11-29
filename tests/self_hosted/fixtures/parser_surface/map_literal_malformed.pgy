@@ -1,0 +1,5 @@
+// Every map entry after the first still needs its `:`.
+func Main() -> Void {
+    let scores: HashMap<String, Int> = { "alpha": 10, "beta" };
+    Log(MapSize(scores));
+}

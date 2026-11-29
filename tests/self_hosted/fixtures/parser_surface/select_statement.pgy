@@ -1,0 +1,14 @@
+// A select waits on receives: a bound case, an unbound case, and a default
+// written first that native prints last.
+func Main() -> Void {
+    let ch: Channel<Int> = Channel(2);
+    ch <- 7;
+    select {
+        default:
+            Log(0);
+        case v = <- ch:
+            Log(v);
+        case <-ch:
+            Log(1);
+    }
+}

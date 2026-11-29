@@ -1,0 +1,28 @@
+// `include ROLE;` composes another role; native prints includes before the
+// role's impl blocks.
+ability Updatable {
+    func Tick() -> Void;
+}
+
+subject Player {}
+
+role BaseRole for Player {
+    impl ability Updatable {
+        func Tick() -> Void {
+            Log("base.tick");
+        }
+    }
+}
+
+role DerivedRole for Player {
+    impl ability Updatable {
+        func Tick() -> Void {
+            Log("derived.tick");
+        }
+    }
+    include role BaseRole;
+}
+
+func Main() -> Void {
+    Log("role.include.ready");
+}

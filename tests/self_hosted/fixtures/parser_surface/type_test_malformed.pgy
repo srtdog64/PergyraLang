@@ -1,0 +1,6 @@
+// A type test needs its type.
+func Main() -> Void {
+    let value: Int = 5;
+    let isInt: Bool = value is;
+    Log(1);
+}

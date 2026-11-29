@@ -4,6 +4,24 @@
 // marker. Shared path string facts live in SelfHostPath.
 
 import "source_refusal_owner.pgy";
+import "../lib/path.pgy";
+
+// `use NAME;` names the standard-library module `stdlib/NAME.pgy`. Native
+// looks for it in the using file's directory and then in each parent, and
+// takes the first one that exists; "" when none does.
+func ParserStdlibModulePath(source_dir: String, module_name: String) -> String {
+    let module_file: String = Concat("stdlib/", Concat(module_name, ".pgy"));
+    let absolute: Bool = SelfHostPath.IsAbsolute(source_dir);
+    var dir: String = source_dir;
+    while true {
+        var candidate: String = SelfHostPath.JoinRelativePath(dir, module_file);
+        if dir == "" && absolute { candidate = Concat("/", module_file); }
+        if FileExists(candidate) { return candidate; }
+        if dir == "" { return ""; }
+        dir = SelfHostPath.Dirname(dir);
+    }
+    return "";
+}
 
 func ParserDefaultSourcePath(args: Array<String>) -> String {
     if ArrayLength(args) > 0 {

@@ -1,0 +1,5 @@
+// A tuple literal still needs its closing `)`.
+func Main() -> Void {
+    let pair = (3, 4;
+    Log(1);
+}

@@ -1,0 +1,10 @@
+// A named argument still needs its value.
+struct TextRecord {
+    text: String;
+    other: String;
+}
+
+func Main() -> Void {
+    let record: TextRecord = TextRecord(other: , text: "t");
+    Log(record.text);
+}

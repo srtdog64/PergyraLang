@@ -1,0 +1,64 @@
+// Self-host parser slice range owner.
+//
+// An index bracket holding `..` is a slice, which native desugars to a
+// `Slice` call before printing; the postfix owner hands such a bracket here.
+
+import "cursor_owner.pgy";
+import "expression_graph_owner.pgy";
+import "expression_scalar_fact_owner.pgy";
+
+// `..` inside an index bracket makes it a slice; `...` is not a range.
+func ParserRangeSeparatorAt(content: String, content_extent: Int, at: Int) -> Bool {
+    return ParserCharAtWithin(content, content_extent, at) == "." &&
+        ParserCharAtWithin(content, content_extent, at + 1) == "." &&
+        ParserCharAtWithin(content, content_extent, at + 2) != ".";
+}
+
+// Native desugars `RECV[START..END]` to the call `RECV.Slice(START, (END -
+// START))`, fills an omitted START with 0 and an omitted END with
+// `ArrayLength(RECV)`, and prints that call. The graph is the same call.
+func ParserSliceRangeFact(
+    content: String, content_extent: Int,
+    receiver: ParserExpressionFact,
+    start: ParserExpressionFact,
+    after_range: Int,
+    inout cursor_out: Array<Int>
+) -> ParserExpressionFact {
+    var i: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, after_range);
+    var end: ParserExpressionFact = ParserExpressionInvalid();
+    if ParserCharAtWithin(content, content_extent, i) == "]" {
+        end = ParserExpressionCallArgument(
+            Concat("ArrayLength(", Concat(receiver.text, ")")),
+            ParserExpressionCall("ArrayLength()", ParserExpressionLeaf("ArrayLength")),
+            receiver
+        );
+        if !end.ok { return end; }
+    } else {
+        ArraySet(cursor_out, 0, i);
+        end = ParseExprFact(content, content_extent, i, cursor_out);
+        if !end.ok { return end; }
+        i = cursor_out[0];
+    }
+    let bracket_close: Option<Int> = ExpectOpt(content, i, "]");
+    if !IsSome(bracket_close) {
+        return ParserExpressionInvalidAt(
+            SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i), "expected_token");
+    }
+    ArraySet(cursor_out, 0, UnwrapOption(bracket_close));
+    let callee_text: String = Concat(receiver.text, ".Slice");
+    let callee: ParserExpressionFact = ParserExpressionBinary(
+        AstExpressionNodeMemberAccess(), callee_text, receiver, ParserExpressionLeaf("Slice"));
+    if !callee.ok { return callee; }
+    var call: ParserExpressionFact = ParserExpressionCall(Concat(callee_text, "()"), callee);
+    if !call.ok { return call; }
+    call = ParserExpressionCallArgument(
+        Concat(callee_text, Concat("(", Concat(start.text, ")"))), call, start);
+    if !call.ok { return call; }
+    let length_text: String = Concat("(", Concat(end.text, Concat(" - ", Concat(start.text, ")"))));
+    let length: ParserExpressionFact = ParserExpressionBinary(
+        AstExpressionNodeSubtract(), length_text, end, start);
+    if !length.ok { return length; }
+    return ParserExpressionCallArgument(
+        Concat(callee_text, Concat("(", Concat(start.text, Concat(", ", Concat(length_text, ")"))))),
+        call, length);
+}

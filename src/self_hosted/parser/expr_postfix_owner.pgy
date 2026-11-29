@@ -4,6 +4,8 @@ import "cursor_owner.pgy";
 import "expression_graph_owner.pgy";
 import "expression_generic_actual_owner.pgy";
 import "type_name_owner.pgy";
+import "expr_call_argument_name_owner.pgy";
+import "expr_slice_range_owner.pgy";
 
 func ParserExpressionCallableCallee(
     fact: ParserExpressionFact
@@ -230,20 +232,47 @@ func ApplyPostfixFact(
                 );
                 if !call.ok { return call; }
             }
+            // A named argument `NAME: value` binds a field or parameter by
+            // name. A call whose arguments are all named is the record
+            // literal native's `Type { NAME: value }` also builds, so it
+            // takes that graph; a call that mixes the two forms has none.
+            var named_count: Int = 0;
+            var argument_count: Int = 0;
+            var named_record: ParserExpressionFact = ParserExpressionStructLiteral(
+                Concat(base.text, "()"), base
+            );
             i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
             if ParserCharAtWithin(content, content_extent, i) != ")" {
                 while true {
+                    let argument_name: String = ParserCallArgumentNameAt(content, content_extent, i);
+                    if argument_name != "" {
+                        i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent,
+                            ParserCallArgumentNameEnd(content, content_extent, i)) + 1;
+                    }
                     ArraySet(cursor_out, 0, i);
                     let argument: ParserExpressionFact = ParseExprFact(
                         content, content_extent, i, cursor_out
                     );
                     if !argument.ok { return argument; }
                     i = cursor_out[0];
+                    var shown_argument: String = argument.text;
+                    if argument_name != "" {
+                        shown_argument = Concat(argument_name, Concat(": ", argument.text));
+                        named_count = named_count + 1;
+                    }
+                    argument_count = argument_count + 1;
                     if StringLength(arg_text) == 0 {
-                        arg_text = argument.text;
+                        arg_text = shown_argument;
                     } else {
                         arg_text = Concat(
-                            arg_text, Concat(", ", argument.text)
+                            arg_text, Concat(", ", shown_argument)
+                        );
+                    }
+                    if argument_name != "" && named_record.ok {
+                        named_record = ParserExpressionStructField(
+                            Concat(base.text, Concat("(", Concat(arg_text, ")"))),
+                            named_record,
+                            ParserExpressionStructFieldBinding(shown_argument, argument_name, argument)
                         );
                     }
                     if graph_call {
@@ -269,7 +298,15 @@ func ApplyPostfixFact(
                     SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i), "expected_token");
             }
             i = UnwrapOption(paren_close);
-            if graph_call {
+            if named_count > 0 {
+                if named_count == argument_count && named_record.ok {
+                    base = named_record;
+                } else {
+                    base = ParserExpressionLeaf(Concat(
+                        base.text, Concat("(", Concat(arg_text, ")"))
+                    ));
+                }
+            } else if graph_call {
                 base = call;
             } else {
                 base = ParserExpressionLeaf(Concat(
@@ -280,12 +317,31 @@ func ApplyPostfixFact(
         }
         if nc == "[" {
             i = after_ws + 1;
+            let range_probe: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
+            if ParserRangeSeparatorAt(content, content_extent, range_probe) {
+                let open_slice: ParserExpressionFact = ParserSliceRangeFact(
+                    content, content_extent, base, ParserExpressionIntegerLiteral("0"),
+                    range_probe + 2, cursor_out);
+                if !open_slice.ok { return open_slice; }
+                i = cursor_out[0];
+                base = open_slice;
+                continue;
+            }
             ArraySet(cursor_out, 0, i);
             let idx: ParserExpressionFact = ParseExprFact(
                 content, content_extent, i, cursor_out
             );
             if !idx.ok { return idx; }
             i = cursor_out[0];
+            let after_index: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
+            if ParserRangeSeparatorAt(content, content_extent, after_index) {
+                let slice: ParserExpressionFact = ParserSliceRangeFact(
+                    content, content_extent, base, idx, after_index + 2, cursor_out);
+                if !slice.ok { return slice; }
+                i = cursor_out[0];
+                base = slice;
+                continue;
+            }
             let bracket_close: Option<Int> = ExpectOpt(content, i, "]");
             if !IsSome(bracket_close) {
                 return ParserExpressionInvalidAt(

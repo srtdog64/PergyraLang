@@ -1,0 +1,15 @@
+// Named constructor arguments bind fields by name, in any order.
+struct TextRecord {
+    text: String;
+    other: String;
+}
+
+func Make(text: String) -> TextRecord {
+    return TextRecord(other: "x", text: text);
+}
+
+func Main() -> Void {
+    let record: TextRecord = Make("stable");
+    Log(record.text);
+    Log(record.other);
+}
