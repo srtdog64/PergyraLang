@@ -160,6 +160,7 @@ func DirectMirScalarCfgProgramLlvmOperation(
             llvm_type = DirectMirScalarProgramLlvmTypeForProgramWithReferencedEnum(plan.value_types[result],
                 plan.program.logical_record, plan.program.payload_free_enum, plan.program.referenced_enum);
         }
+        let slot_storage: String = DirectMirScalarProgramLlvmResourceSlotDefinitionStorage(plan, expression_row, plan.value_types[result]); if slot_storage != "" { llvm_type = slot_storage; }
         output = output + "  store " + llvm_type + " " + expression.value + ", ptr %pgy.local." + ToString(plan.value_local_rows[result]);
         if llvm_type == "i1" { storage_align = "1"; }
         return output + ", align " + storage_align + "\n";

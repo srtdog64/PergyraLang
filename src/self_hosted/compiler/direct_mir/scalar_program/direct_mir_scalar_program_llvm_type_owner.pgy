@@ -10,6 +10,7 @@ import "direct_mir_scalar_program_callable_parameter_policy_owner.pgy";
 import "direct_mir_scalar_program_payload_free_enum_result_projection_owner.pgy";
 import "../../runtime_value_representation_owner.pgy";
 import "../../../codegen/runtime_abi/hashmap_llvm_runtime_owner.pgy";
+import "direct_mir_scalar_program_resource_slot_family_owner.pgy";
 func DirectMirScalarProgramLlvmSetStringTypeName() -> String {
     return "{ ptr, ptr, i64, i64 }";
 }
@@ -45,6 +46,8 @@ func DirectMirScalarProgramLlvmType(type_name: String) -> String {
     if type_name == CompilerAbiLayoutSetStringTypeName() {
         return DirectMirScalarProgramLlvmSetStringTypeName();
     }
+    // A resource slot travels as the address of its container.
+    if DirectMirScalarProgramResourceSlotTypeReady(type_name) { return "ptr"; }
     return DirectMirScalarProgramLlvmOptionResultType(type_name);
 }
 func DirectMirScalarProgramLlvmTypeForProgram(

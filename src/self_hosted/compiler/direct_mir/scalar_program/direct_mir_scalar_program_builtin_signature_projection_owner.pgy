@@ -24,6 +24,7 @@ import "direct_mir_scalar_program_task_builtin_owner.pgy";
 import "direct_mir_scalar_program_builtin_argument_prefix_owner.pgy";
 import "../../runtime_value_call_abi_owner.pgy";
 import "../../../lib/intent_observability_abi_projection_owner.pgy";
+import "direct_mir_scalar_program_resource_slot_expression_owner.pgy";
 func DirectMirScalarProgramBuiltinSignatureExpected(
     name: String, ref observability: IntentObservabilityAbiRow,
     ref runtime_value: CompilerRuntimeValueCallAbiFact) -> Array<String> {
@@ -139,6 +140,9 @@ func DirectMirScalarProgramBuiltinSignatureFactForCall(
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact
 ) -> DirectMirScalarProgramBuiltinSignatureFact {
+    let resource_slot: DirectMirScalarProgramBuiltinSignatureFact =
+        DirectMirScalarProgramResourceSlotBuiltinSignatureForCall(name, actual_types, expected_type);
+    if resource_slot.valid { return resource_slot; }
     let fact: DirectMirScalarProgramBuiltinSignatureFact = DirectMirScalarProgramBuiltinSignatureFactFromName(name);
     if !fact.valid { return fact; }
     if name == "ArrayDrop" || name == "ArrayLength" {

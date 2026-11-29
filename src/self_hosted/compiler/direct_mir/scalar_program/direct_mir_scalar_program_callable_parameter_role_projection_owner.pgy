@@ -33,7 +33,7 @@ func DirectMirScalarProgramCallableParameterRolePlanFromSignatureWithReferencedE
     var set_string_value_result_count: Int = 0;
     var array_readonly_ref_count: Int = 0;
     var identity_cell_count: Int = 0;
-    var opaque_readonly_zone_count: Int = 0;
+    var opaque_readonly_zone_count: Int = 0; var resource_slot_count: Int = 0;
     var ordinal: Int = 0;
     while ordinal < signature.param_count {
         let direct_value: Bool =
@@ -78,7 +78,9 @@ func DirectMirScalarProgramCallableParameterRolePlanFromSignatureWithReferencedE
         let opaque_readonly_zone: Bool =
             DirectMirScalarProgramOpaqueReadonlyZoneParameterReady(
                 signature, ordinal, opaque_readonly_zones);
+        let resource_slot: Bool = DirectMirScalarProgramResourceSlotParameterReady(signature, ordinal);
         if identity_cell { claim_count = claim_count + 1; }
+        if resource_slot { claim_count = claim_count + 1; }
         if opaque_readonly_zone { claim_count = claim_count + 1; }
         if direct_value { claim_count = claim_count + 1; }
         if callable_function_value { claim_count = claim_count + 1; }
@@ -99,13 +101,10 @@ func DirectMirScalarProgramCallableParameterRolePlanFromSignatureWithReferencedE
         }
         if direct_value { direct_value_count = direct_value_count + 1; }
         if identity_cell { identity_cell_count = identity_cell_count + 1; }
-        if opaque_readonly_zone {
-            opaque_readonly_zone_count = opaque_readonly_zone_count + 1;
-        }
+        if opaque_readonly_zone { opaque_readonly_zone_count = opaque_readonly_zone_count + 1; }
+        if resource_slot { resource_slot_count = resource_slot_count + 1; }
         if callable_function_value { callable_function_value_count = callable_function_value_count + 1; }
-        if logical_record_input {
-            logical_record_input_count = logical_record_input_count + 1;
-        }
+        if logical_record_input { logical_record_input_count = logical_record_input_count + 1; }
         if logical_record_value_result {
             logical_record_value_result_count =
                 logical_record_value_result_count + 1;
@@ -153,7 +152,7 @@ func DirectMirScalarProgramCallableParameterRolePlanFromSignatureWithReferencedE
             payload_enum_count,
             plain_array_value_result_count, array_string_value_result_count,
             set_string_value_result_count, array_readonly_ref_count,
-            identity_cell_count, opaque_readonly_zone_count);
+            identity_cell_count, opaque_readonly_zone_count, resource_slot_count);
     if !DirectMirScalarProgramCallableParameterRolePlanReady(
             plan, signature.param_count) {
         return DirectMirScalarProgramCallableParameterRolePlanInvalid();

@@ -28,7 +28,7 @@ func DirectMirScalarCfgProgramExtensionMutationRejected() -> Bool {
             empty.array_int_value_result,
             empty.array_bool_abi,
             empty.array_string_abi, empty.array_string_boundary, empty.collection_ownership,
-            empty.owned_array_string_move);
+            empty.owned_array_string_move, empty.resource_slot);
     let abi_mutation: DirectMirScalarCfgProgramExtensionFact =
         DirectMirScalarCfgProgramExtensionFact(
             false, 0, empty.callable, empty.expressions,
@@ -44,7 +44,7 @@ func DirectMirScalarCfgProgramExtensionMutationRejected() -> Bool {
             empty.array_bool_abi,
             empty.array_string_abi,
             empty.array_string_boundary, empty.collection_ownership,
-            empty.owned_array_string_move
+            empty.owned_array_string_move, empty.resource_slot
         );
     return !DirectMirScalarCfgProgramExtensionFactReady(expression_mutation) &&
         !DirectMirScalarCfgProgramExtensionFactReady(abi_mutation) &&

@@ -158,7 +158,8 @@ func DirectMirScalarCfgTypedPlanReady(
                 DirectMirScalarProgramLogicalRecordOptionTypeReady(plan.program.logical_record, type_name) ||
                 DirectMirScalarProgramReferencedEnumValueTypeReady(
                     type_name, plan.program.logical_record,
-                    plan.program.referenced_enum);
+                    plan.program.referenced_enum) ||
+                DirectMirScalarProgramResourceSlotAbiRow(plan.program.resource_slot, type_name) >= 0;
         }
         if !type_ready { return false; }
         row = row + 1;

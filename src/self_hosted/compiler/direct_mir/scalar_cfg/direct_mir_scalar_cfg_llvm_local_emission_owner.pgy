@@ -15,6 +15,7 @@ import "../../../codegen/runtime_abi/hashmap_llvm_runtime_owner.pgy";
 import "../../../mir/local_ref_identity_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_string_abi_projection_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_payload_free_enum_result_projection_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_llvm_resource_slot_owner.pgy";
 func DirectMirScalarCfgLlvmLocalDeclarationsInRange(
     ref plan: DirectMirScalarCfgGraphPlan, start: Int, count: Int, routine: Int,
     array_string_projection: Option<DirectMirArrayStringAbiProjection>) -> String {
@@ -45,9 +46,13 @@ func DirectMirScalarCfgLlvmLocalDeclarationsInRange(
             DirectMirScalarProgramLlvmReferencedEnumTargetType(
                 result_type, plan.program.logical_record,
                 plan.program.referenced_enum);
+        let slot_storage: String = DirectMirScalarProgramLlvmResourceSlotStorageType(plan.program.resource_slot, plan.local_types[row]);
         output = Concat(output, "  %pgy.local.");
         output = Concat(output, ToString(row));
-        if hashmap.ok || plan.local_types[row] == CompilerAbiLayoutArrayLongTypeName() {
+        if slot_storage != "" {
+            llvm_type = slot_storage;
+            output = output + " = alloca " + llvm_type + ", align 8\n  store " + llvm_type + " zeroinitializer, ptr %pgy.local.";
+        } else if hashmap.ok || plan.local_types[row] == CompilerAbiLayoutArrayLongTypeName() {
             llvm_type = CollectionHashMapLlvmStorageType();
             if !hashmap.ok { llvm_type = "%pgy.array.long"; }
             output = output + " = alloca " + llvm_type + ", align 8\n  store " + llvm_type + " zeroinitializer, ptr %pgy.local.";
@@ -94,14 +99,7 @@ func DirectMirScalarCfgLlvmLocalDeclarationsInRange(
         } else if plan.local_types[row] ==
                 CompilerAbiLayoutOptionIntTypeName() {
             llvm_type = DirectMirScalarProgramLlvmOptionIntTypeName();
-            output = Concat(output, " = alloca ");
-            output = Concat(output,
-                DirectMirScalarProgramLlvmOptionIntTypeName());
-            output = Concat(output, ", align 4\n  store ");
-            output = Concat(output,
-                DirectMirScalarProgramLlvmOptionIntTypeName());
-            output = Concat(output,
-                " zeroinitializer, ptr %pgy.local.");
+            output = output + " = alloca " + llvm_type + ", align 4\n  store " + llvm_type + " zeroinitializer, ptr %pgy.local.";
         } else if plan.local_types[row] ==
                 CompilerAbiLayoutOptionStringTypeName() {
             llvm_type = DirectMirScalarProgramLlvmOptionStringTypeName();

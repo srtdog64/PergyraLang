@@ -1,0 +1,203 @@
+// Resource-slot runtime calls in normalized scalar-program expressions.
+//
+// ClaimSlot(), Read(s), Write(s, v) and Release(s) on a plain resource slot
+// (direct_mir_scalar_program_resource_slot_family_owner.pgy) become one node
+// kind whose runtime-call identity is the registry row of the operation. The
+// identity is sealed at the instruction: the MIR row (runtime_call_abi or a
+// runtime_call_abi_aux row) must carry exactly that row, or the expression is
+// refused. A slot operand is a local or a parameter; the slot stays in its
+// storage and backends pass its address.
+import "direct_mir_scalar_program_resource_slot_family_owner.pgy";
+import "direct_mir_scalar_program_resource_slot_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_builtin_signature_fact_owner.pgy";
+import "direct_mir_scalar_program_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
+import "../../runtime_value_call_abi_owner.pgy";
+
+func DirectMirScalarProgramResourceSlotBuiltinOperation(name: String) -> Int {
+    var index: Int = 0;
+    while index < DirectMirScalarProgramResourceSlotOperationCount() {
+        if DirectMirScalarProgramResourceSlotBuiltinNameAt(index) == name { return index; }
+        index = index + 1;
+    }
+    return -1;
+}
+
+// The slot type a call operates on: the claim's expected type, otherwise the
+// first argument's type. "" when that type is no plain resource slot.
+func DirectMirScalarProgramResourceSlotCallType(
+    operation: Int, ref actual_types: Array<String>, expected_type: String
+) -> String {
+    var slot_type: String = expected_type;
+    if operation == 0 && ArrayLength(actual_types) != 0 { return ""; }
+    if operation != 0 {
+        if ArrayLength(actual_types) == 0 { return ""; }
+        slot_type = Concat("", actual_types[0]);
+    }
+    if !DirectMirScalarProgramResourceSlotTypeReady(slot_type) { return ""; }
+    return slot_type;
+}
+
+// The semantic registry row of a builtin spelling; -1 when absent or repeated.
+func DirectMirScalarProgramResourceSlotSemanticRow(name: String) -> Int {
+    var names: Array<String> = [];
+    var returns: Array<String> = [];
+    var params: Array<String> = [];
+    if !SeedSemanticBuiltinSignatures(names, returns, params) { return -1; }
+    var found: Int = -1;
+    var row: Int = 0;
+    while row < ArrayLength(names) {
+        if names[row] == name {
+            if found >= 0 { return -1; }
+            found = row;
+        }
+        row = row + 1;
+    }
+    return found;
+}
+
+// The typed signature of a slot builtin call, or invalid when the call is
+// not one (another builtin owner may then claim the spelling).
+func DirectMirScalarProgramResourceSlotBuiltinSignatureForCall(
+    name: String, ref actual_types: Array<String>, expected_type: String
+) -> DirectMirScalarProgramBuiltinSignatureFact {
+    let invalid: DirectMirScalarProgramBuiltinSignatureFact = DirectMirScalarProgramBuiltinSignatureFactInvalid();
+    let operation: Int = DirectMirScalarProgramResourceSlotBuiltinOperation(name);
+    if operation < 0 { return invalid; }
+    let slot_type: String = DirectMirScalarProgramResourceSlotCallType(operation, actual_types, expected_type);
+    if slot_type == "" { return invalid; }
+    let value_type: String = DirectMirScalarProgramResourceSlotValueType(slot_type);
+    let runtime: CompilerRuntimeCallAbiFact = DirectMirScalarProgramResourceSlotRuntimeFact(slot_type, operation);
+    let registry_row: Int = DirectMirScalarProgramResourceSlotSemanticRow(name);
+    if value_type == "" || !runtime.ok || registry_row < 0 { return invalid; }
+    var parameter_types: Array<String> = [];
+    var return_type: String = CompilerAbiLayoutVoidTypeName();
+    if operation == 0 { return_type = Concat("", slot_type); }
+    if operation != 0 { ArrayPush(parameter_types, Concat("", slot_type)); }
+    if operation == 1 { return_type = Concat("", value_type); }
+    if operation == 2 { ArrayPush(parameter_types, Concat("", value_type)); }
+    return DirectMirScalarProgramBuiltinSignatureFact(true, registry_row, name, return_type,
+        parameter_types, DirectMirScalarProgramExprResourceSlotCall(), runtime.runtime_call_abi_id);
+}
+
+// The slot type a normalized node operates on ("" when it is no slot node).
+func DirectMirScalarProgramResourceSlotNodeType(
+    ref facts: DirectMirScalarProgramExpressionSet, node: Int
+) -> String {
+    if node < 0 || node >= ArrayLength(facts.node_kinds) ||
+        facts.node_kinds[node] != DirectMirScalarProgramExprResourceSlotCall() { return ""; }
+    let left: Int = facts.node_lefts[node];
+    if left < 0 { return Concat("", facts.node_types[node]); }
+    if left >= node { return ""; }
+    return Concat("", facts.node_types[left]);
+}
+
+// The operation a slot node's runtime-call identity names, or -1.
+func DirectMirScalarProgramResourceSlotNodeOperation(
+    ref facts: DirectMirScalarProgramExpressionSet, node: Int
+) -> Int {
+    let slot_type: String = DirectMirScalarProgramResourceSlotNodeType(facts, node);
+    if slot_type == "" { return -1; }
+    var operation: Int = 0;
+    while operation < DirectMirScalarProgramResourceSlotOperationCount() {
+        let runtime: CompilerRuntimeCallAbiFact = DirectMirScalarProgramResourceSlotRuntimeFact(slot_type, operation);
+        if runtime.ok && runtime.runtime_call_abi_id == facts.node_runtime_call_abi_ids[node] {
+            return operation;
+        }
+        operation = operation + 1;
+    }
+    return -1;
+}
+
+func DirectMirScalarProgramResourceSlotOperandReady(
+    ref facts: DirectMirScalarProgramExpressionSet, operand: Int, slot_type: String
+) -> Bool {
+    return operand >= 0 && operand < ArrayLength(facts.node_kinds) &&
+        facts.node_types[operand] == slot_type &&
+        (facts.node_kinds[operand] == DirectMirScalarProgramExprLocal() ||
+         facts.node_kinds[operand] == DirectMirScalarProgramExprParameter());
+}
+
+func DirectMirScalarProgramResourceSlotNodeReady(
+    ref facts: DirectMirScalarProgramExpressionSet, node: Int
+) -> Option<Bool> {
+    if facts.node_kinds[node] != DirectMirScalarProgramExprResourceSlotCall() { return None; }
+    let operation: Int = DirectMirScalarProgramResourceSlotNodeOperation(facts, node);
+    let slot_type: String = DirectMirScalarProgramResourceSlotNodeType(facts, node);
+    let left: Int = facts.node_lefts[node];
+    let right: Int = facts.node_rights[node];
+    if operation < 0 || facts.node_local_rows[node] != -1 ||
+        facts.node_parameter_ordinals[node] != -1 || facts.node_member_ordinals[node] != -1 ||
+        facts.node_literals[node] != "" || facts.node_callable_rows[node] != -1 {
+        return Some(false);
+    }
+    if operation == 0 { return Some(left == -1 && right == -1); }
+    if !DirectMirScalarProgramResourceSlotOperandReady(facts, left, slot_type) { return Some(false); }
+    let value_type: String = DirectMirScalarProgramResourceSlotValueType(slot_type);
+    if operation == 1 { return Some(right == -1 && facts.node_types[node] == value_type); }
+    if facts.node_types[node] != CompilerAbiLayoutVoidTypeName() { return Some(false); }
+    if operation == 3 { return Some(right == -1); }
+    return Some(right >= 0 && right < node && facts.node_types[right] == value_type);
+}
+
+// One MIR runtime-call row of an instruction names the slot operation row.
+func DirectMirScalarProgramResourceSlotRowMatches(
+    ref row: JsonObjectFactTable, slot_type: String, ref runtime: CompilerRuntimeCallAbiFact,
+    operation: String
+) -> Bool {
+    let id: Option<String> = JsonObjectFactNumberFieldOpt(row, "id");
+    return JsonObjectFactTableReady(row) && IsSome(id) &&
+        ToInt(UnwrapOption(id)) == runtime.runtime_call_abi_id &&
+        JsonObjectFactStringFieldEquals(row, "owner", "MIRResource") &&
+        JsonObjectFactStringFieldEquals(row, "type", slot_type) &&
+        JsonObjectFactStringFieldEquals(row, "operation", operation) &&
+        JsonObjectFactStringFieldEquals(row, "symbol", runtime.symbol) &&
+        JsonObjectFactStringFieldEquals(row, "call_shape", runtime.call_shape);
+}
+
+func DirectMirScalarProgramResourceSlotInstructionRowReady(
+    ref instruction: JsonObjectFactTable, slot_type: String, runtime_call_abi_id: Int
+) -> Bool {
+    var operation: Int = 0;
+    while operation < DirectMirScalarProgramResourceSlotOperationCount() {
+        let candidate_runtime: CompilerRuntimeCallAbiFact =
+            DirectMirScalarProgramResourceSlotRuntimeFact(slot_type, operation);
+        if candidate_runtime.ok && candidate_runtime.runtime_call_abi_id == runtime_call_abi_id { break; }
+        operation = operation + 1;
+    }
+    if operation >= DirectMirScalarProgramResourceSlotOperationCount() { return false; }
+    let runtime: CompilerRuntimeCallAbiFact = DirectMirScalarProgramResourceSlotRuntimeFact(slot_type, operation);
+    let name: String = DirectMirScalarProgramResourceSlotOperationAt(operation);
+    let primary: JsonObjectFactTable = JsonObjectFactObjectTable(instruction, "runtime_call_abi");
+    if DirectMirScalarProgramResourceSlotRowMatches(primary, slot_type, runtime, name) { return true; }
+    var bounds: Array<Int> = [0, 0];
+    if !JsonObjectFactValueBounds(instruction, "runtime_call_abi_aux", bounds) { return false; }
+    let aux: JsonArrayObjectFactTable = JsonArrayObjectFactTableFromBounds(
+        instruction.json, instruction.json_extent, bounds[0], bounds[1]);
+    var row: Int = 0;
+    while row < JsonArrayObjectFactCount(aux) {
+        let candidate: JsonObjectFactTable = JsonArrayObjectFactAt(aux, row);
+        if DirectMirScalarProgramResourceSlotRowMatches(candidate, slot_type, runtime, name) { return true; }
+        row = row + 1;
+    }
+    return false;
+}
+
+// The failure stage of a call whose runtime-call row is sealed at its
+// instruction, "" when the row is there or the call seals none. A runtime
+// value call reports `runtime_value_stage`, as its admission site names it.
+func DirectMirScalarProgramSealedRuntimeCallFailure(
+    ref instruction: JsonObjectFactTable, kind: Int, call_name: String,
+    slot_type: String, runtime_call_abi_id: Int, runtime_value_stage: String
+) -> String {
+    if kind == DirectMirScalarProgramExprRuntimeValueCall() {
+        let runtime_value: CompilerRuntimeValueCallAbiFact = CompilerRuntimeValueCallAbiFactForSource(call_name);
+        if !CompilerRuntimeValueCallInstructionRowReady(instruction, runtime_value) { return runtime_value_stage; }
+        return "";
+    }
+    if kind != DirectMirScalarProgramExprResourceSlotCall() { return ""; }
+    if !DirectMirScalarProgramResourceSlotInstructionRowReady(instruction, slot_type, runtime_call_abi_id) {
+        return "resource-slot-call-row";
+    }
+    return "";
+}

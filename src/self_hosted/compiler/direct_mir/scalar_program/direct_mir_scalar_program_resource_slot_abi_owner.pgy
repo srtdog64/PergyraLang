@@ -1,0 +1,209 @@
+// Resource-slot container storage of the general MIR route, projected from
+// the MIR ABI-layout rows that the program's slot-typed instructions and
+// parameters carry.
+//
+// Each row is admitted as a required static row (type, ID and content). The
+// container is a value field followed by a one-byte presence field; the
+// value field's C type names its LLVM type. The row's offsets, size and
+// alignment are checked against the LLVM literal struct projected from it,
+// so the struct and the runtime's container agree. A slot-typed instruction
+// or parameter without its row, or two rows of one slot type that differ,
+// refuse the program: storage is never read from a type spelling.
+import "direct_mir_scalar_program_resource_slot_family_owner.pgy";
+import "direct_mir_scalar_program_parameter_fact_projection_owner.pgy";
+import "../direct_mir_routine_instance_inventory_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_hash_owner.pgy";
+import "../../../mir_lower/abi_layout_admission_fact_owner.pgy";
+import "../../../mir_lower/routine_fact_index_owner.pgy";
+import "../../../mir_lower/machine_layer_fact_owner.pgy";
+
+struct DirectMirScalarProgramResourceSlotAbiFact {
+    let valid: Bool;
+    let digest: Int;
+    let type_names: Array<String>;
+    let layout_ids: Array<Int>;
+    let value_llvm_types: Array<String>;
+    let storage_llvm_types: Array<String>;
+    let aligns: Array<Int>;
+}
+
+func DirectMirScalarProgramResourceSlotAbiFactInvalid() -> DirectMirScalarProgramResourceSlotAbiFact {
+    let strings: Array<String> = [];
+    let ints: Array<Int> = [];
+    return DirectMirScalarProgramResourceSlotAbiFact(false, 0, strings, ints, strings, strings, ints);
+}
+
+func DirectMirScalarProgramResourceSlotAbiFactDigest(
+    ref fact: DirectMirScalarProgramResourceSlotAbiFact
+) -> Int {
+    if !fact.valid { return 0; }
+    var hash: Long = DirectMirCfgHashInt(331L, ArrayLength(fact.type_names));
+    hash = DirectMirScalarCfgHashStrings(hash, fact.type_names);
+    hash = DirectMirScalarCfgHashInts(hash, fact.layout_ids);
+    hash = DirectMirScalarCfgHashStrings(hash, fact.value_llvm_types);
+    hash = DirectMirScalarCfgHashStrings(hash, fact.storage_llvm_types);
+    hash = DirectMirScalarCfgHashInts(hash, fact.aligns);
+    return DirectMirCfgBoundedDigest(hash);
+}
+
+func DirectMirScalarProgramResourceSlotAbiFactSealed(
+    fact: DirectMirScalarProgramResourceSlotAbiFact
+) -> DirectMirScalarProgramResourceSlotAbiFact {
+    return DirectMirScalarProgramResourceSlotAbiFact(
+        fact.valid, DirectMirScalarProgramResourceSlotAbiFactDigest(fact), fact.type_names,
+        fact.layout_ids, fact.value_llvm_types, fact.storage_llvm_types, fact.aligns);
+}
+
+// A program without slots has the sealed empty fact.
+func DirectMirScalarProgramResourceSlotAbiFactEmpty() -> DirectMirScalarProgramResourceSlotAbiFact {
+    let strings: Array<String> = [];
+    let ints: Array<Int> = [];
+    return DirectMirScalarProgramResourceSlotAbiFactSealed(DirectMirScalarProgramResourceSlotAbiFact(
+        true, 0, strings, ints, strings, strings, ints));
+}
+
+func DirectMirScalarProgramResourceSlotAbiFactReady(
+    ref fact: DirectMirScalarProgramResourceSlotAbiFact
+) -> Bool {
+    let count: Int = ArrayLength(fact.type_names);
+    return fact.valid && fact.digest != 0 &&
+        fact.digest == DirectMirScalarProgramResourceSlotAbiFactDigest(fact) &&
+        ArrayLength(fact.layout_ids) == count && ArrayLength(fact.value_llvm_types) == count &&
+        ArrayLength(fact.storage_llvm_types) == count && ArrayLength(fact.aligns) == count;
+}
+
+func DirectMirScalarProgramResourceSlotAbiRow(
+    ref fact: DirectMirScalarProgramResourceSlotAbiFact, type_name: String
+) -> Int {
+    if !fact.valid { return -1; }
+    var row: Int = 0;
+    while row < ArrayLength(fact.type_names) {
+        if fact.type_names[row] == type_name { return row; }
+        row = row + 1;
+    }
+    return -1;
+}
+
+// The LLVM type of a value field's C type at the field's width, or "" for a
+// C type this route does not carry.
+func DirectMirScalarProgramResourceSlotValueLlvmType(c_type: String, size: Int) -> String {
+    if c_type == "int32_t" && size == 4 { return "i32"; }
+    if c_type == "int64_t" && size == 8 { return "i64"; }
+    if c_type == "float" && size == 4 { return "float"; }
+    if c_type == "double" && size == 8 { return "double"; }
+    if c_type == "bool" && size == 1 { return "i1"; }
+    return "";
+}
+
+// The value field's LLVM type when the row is a plain slot container for
+// type_name laid out as `{ value, i1 }`; "" otherwise.
+func DirectMirScalarProgramResourceSlotRowValueLlvmType(
+    type_name: String, ref row: MirAbiLayoutRowCapture
+) -> String {
+    if !row.valid || row.type_name != type_name ||
+        !DirectMirScalarProgramResourceSlotTypeReady(type_name) ||
+        ArrayLength(row.field_names) != 2 || ArrayLength(row.field_offsets) != 2 ||
+        ArrayLength(row.field_sizes) != 2 || ArrayLength(row.field_aligns) != 2 ||
+        row.field_names[0] != "value" || row.field_offsets[0] != "0" ||
+        row.field_sizes[1] != "1" || row.field_aligns[1] != "1" ||
+        row.representation_text != "0" || row.discriminant != "" ||
+        row.primary_tag_text != "0" || row.secondary_tag_text != "0" ||
+        row.niche_none_pattern != "" {
+        return "";
+    }
+    let value_size: Int = ToInt(row.field_sizes[0]);
+    let value_align: Int = ToInt(row.field_aligns[0]);
+    let value_llvm: String = DirectMirScalarProgramResourceSlotValueLlvmType(row.inner_c_type, value_size);
+    if value_llvm == "" || value_align != value_size || ToInt(row.field_offsets[1]) != value_size ||
+        ToInt(row.align_text) != value_align ||
+        ToInt(row.size_text) != ((value_size + value_align) / value_align) * value_align {
+        return "";
+    }
+    return value_llvm;
+}
+
+// Adds one admitted row; a second occurrence of a type must carry the same row.
+func DirectMirScalarProgramResourceSlotAbiFactWithRow(
+    fact: DirectMirScalarProgramResourceSlotAbiFact, type_name: String,
+    ref row: MirAbiLayoutRowCapture
+) -> DirectMirScalarProgramResourceSlotAbiFact {
+    let value_llvm: String = DirectMirScalarProgramResourceSlotRowValueLlvmType(type_name, row);
+    if !fact.valid || value_llvm == "" { return DirectMirScalarProgramResourceSlotAbiFactInvalid(); }
+    let layout_id: Int = MirAbiLayoutIdFromCapture(row);
+    let existing: Int = DirectMirScalarProgramResourceSlotAbiRow(fact, type_name);
+    if existing >= 0 {
+        if fact.layout_ids[existing] != layout_id || fact.value_llvm_types[existing] != value_llvm {
+            return DirectMirScalarProgramResourceSlotAbiFactInvalid();
+        }
+        return fact;
+    }
+    var type_names: Array<String> = fact.type_names;
+    var layout_ids: Array<Int> = fact.layout_ids;
+    var value_llvm_types: Array<String> = fact.value_llvm_types;
+    var storage_llvm_types: Array<String> = fact.storage_llvm_types;
+    var aligns: Array<Int> = fact.aligns;
+    ArrayPush(type_names, Concat("", type_name));
+    ArrayPush(layout_ids, layout_id);
+    ArrayPush(value_llvm_types, value_llvm);
+    ArrayPush(storage_llvm_types, Concat("{ ", Concat(value_llvm, ", i1 }")));
+    ArrayPush(aligns, ToInt(row.align_text));
+    return DirectMirScalarProgramResourceSlotAbiFact(true, 0, type_names, layout_ids,
+        value_llvm_types, storage_llvm_types, aligns);
+}
+
+// Every slot-typed parameter and instruction row of the program's routines.
+func DirectMirScalarProgramResourceSlotAbiFactFromAdmitted(
+    ref admitted: MirMachineLayerAdmittedJsonInput,
+    ref routine_instances: DirectMirRoutineInstanceInventory,
+    ref routine_rows: Array<Int>
+) -> DirectMirScalarProgramResourceSlotAbiFact {
+    var fact: DirectMirScalarProgramResourceSlotAbiFact = DirectMirScalarProgramResourceSlotAbiFactEmpty();
+    var routine: Int = 0;
+    while routine < ArrayLength(routine_rows) && fact.valid {
+        let routine_row: Int = routine_rows[routine];
+        let signature: DirectMirRoutineSignatureFact =
+            DirectMirRoutineInstanceSignatureAt(routine_instances, routine);
+        let index: MirRoutineFactIndex = BuildMirRoutineFactIndex(admitted.routines, routine_row);
+        if !index.valid || !DirectMirRoutineSignatureFactReady(signature) {
+            return DirectMirScalarProgramResourceSlotAbiFactInvalid();
+        }
+        var parameter: Int = 0;
+        while parameter < signature.param_count && fact.valid {
+            let type_name: String = signature.parameters.type_names[parameter];
+            if DirectMirScalarProgramResourceSlotTypeReady(type_name) {
+                let param: DirectMirRoutineParamFact = DirectMirScalarProgramParamFactAtOrdinal(
+                    admitted.routines, routine_row, parameter);
+                if !DirectMirRoutineParamFactReady(param) || !param.abi_required ||
+                    param.abi_type_name != type_name ||
+                    param.abi_layout_id != MirAbiLayoutIdFromCapture(param.abi) {
+                    return DirectMirScalarProgramResourceSlotAbiFactInvalid();
+                }
+                fact = DirectMirScalarProgramResourceSlotAbiFactWithRow(fact, type_name, param.abi);
+            }
+            parameter = parameter + 1;
+        }
+        var instruction: Int = 0;
+        while instruction < ArrayLength(index.instruction_facts.starts) && fact.valid {
+            let global: Int = index.instruction_facts.global_start + instruction;
+            let capture: MirRoutineInstructionScalarCapture =
+                MirRoutineInstructionFactBundleAtGlobal(index.instruction_facts, global);
+            if !capture.valid { return DirectMirScalarProgramResourceSlotAbiFactInvalid(); }
+            if DirectMirScalarProgramResourceSlotTypeReady(capture.abi_type_name) {
+                let row_opt: Option<MirAbiLayoutRowCapture> = MirCapturedRequiredAbiLayoutRowAdmission(
+                    admitted.routines.source_json, admitted.routines.source_json_extent,
+                    capture.abi_type_name, capture.abi_type_value_ready,
+                    capture.abi_type_start, capture.abi_type_end,
+                    capture.abi_layout_id_start, capture.abi_layout_id_end,
+                    capture.abi_layout_required_start, capture.abi_layout_required_end,
+                    capture.abi_layout_start, capture.abi_layout_end);
+                if !IsSome(row_opt) { return DirectMirScalarProgramResourceSlotAbiFactInvalid(); }
+                let row: MirAbiLayoutRowCapture = UnwrapOption(row_opt);
+                fact = DirectMirScalarProgramResourceSlotAbiFactWithRow(fact, capture.abi_type_name, row);
+            }
+            instruction = instruction + 1;
+        }
+        routine = routine + 1;
+    }
+    if !fact.valid { return fact; }
+    return DirectMirScalarProgramResourceSlotAbiFactSealed(fact);
+}

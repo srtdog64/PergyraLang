@@ -1,0 +1,19 @@
+// Resource-slot parameters on the general MIR route: a `ref` (readonly-ref)
+// parameter of a plain resource slot type that carries its required ABI row.
+// The callee reads and writes the caller's container through its address;
+// the call neither copies nor releases the slot. Other carriages (default,
+// own, inout) are refused here.
+import "direct_mir_scalar_program_resource_slot_family_owner.pgy";
+import "../direct_mir_routine_signature_fact_owner.pgy";
+
+func DirectMirScalarProgramResourceSlotParameterReady(
+    ref signature: DirectMirRoutineSignatureFact, ordinal: Int
+) -> Bool {
+    return ordinal >= 0 && ordinal < signature.param_count &&
+        DirectMirScalarProgramResourceSlotTypeReady(signature.parameters.type_names[ordinal]) &&
+        signature.parameters.carriages[ordinal] == "readonly-ref" &&
+        signature.parameters.resources[ordinal] == "slot" &&
+        signature.parameters.pass_shapes[ordinal] == "direct" &&
+        signature.parameters.abi_required[ordinal] && signature.parameters.abi_layout_ids[ordinal] > 0 &&
+        signature.parameters.abi_type_names[ordinal] == signature.parameters.type_names[ordinal];
+}

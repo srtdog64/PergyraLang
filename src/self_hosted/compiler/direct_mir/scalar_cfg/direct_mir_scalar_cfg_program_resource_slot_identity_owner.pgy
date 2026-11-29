@@ -1,0 +1,21 @@
+// Plan identity of a resource-slot call node: the program's ABI fact holds
+// the row of its slot type, and a parameter operand is a `ref` slot
+// parameter of the routine whose address the backend passes on. A local
+// operand is checked by the local's own identity.
+import "direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_resource_slot_expression_owner.pgy";
+
+func DirectMirScalarCfgProgramResourceSlotIdentityReady(
+    ref plan: DirectMirScalarCfgGraphPlan, ref facts: DirectMirScalarProgramExpressionSet,
+    node: Int, routine: Int, graph_start: Int
+) -> Bool {
+    let slot_type: String = DirectMirScalarProgramResourceSlotNodeType(facts, node);
+    if DirectMirScalarProgramResourceSlotAbiRow(plan.program.resource_slot, slot_type) < 0 { return false; }
+    let left: Int = facts.node_lefts[node];
+    if left < 0 { return true; }
+    if left < graph_start || left >= node { return false; }
+    if facts.node_kinds[left] != DirectMirScalarProgramExprParameter() { return true; }
+    let ordinal: Int = facts.node_parameter_ordinals[left];
+    if ordinal < 0 || ordinal >= plan.routines.parameter_counts[routine] { return false; }
+    return plan.routines.parameter_carriages[plan.routines.parameter_starts[routine] + ordinal] == "readonly-ref";
+}

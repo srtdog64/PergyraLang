@@ -3786,6 +3786,35 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   The enum exhaustive-match owner counts its Some/None guards over one local
   or parameter, so a match with both arms ends the routine. A payload record
   holding storage, or a binding typed otherwise, is refused.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_resource_slot_family_owner.pgy`
+  -- the plain resource-slot type family of the general MIR route: a type
+  whose Claim/Read/Write/Release runtime-call registry rows exist with the
+  plain container call shapes and whose semantic Read payload is Int, Long,
+  Float or Bool. Membership only; no layout.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_resource_slot_abi_owner.pgy`
+  -- container storage of each slot type, projected from the MIR ABI-layout
+  rows of the program's slot-typed instructions and parameters (value field
+  plus one-byte presence field, checked against the LLVM struct it
+  projects). A missing row or two different rows of one type refuse the
+  program. Sealed in the program extension fact.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_resource_slot_expression_owner.pgy`
+  and its kind `direct_mir_scalar_program_resource_slot_expression_kind_owner.pgy`
+  -- `ClaimSlot()`, `Read`, `Write` and `Release` as one node kind (164)
+  whose runtime-call identity is the registry row of the operation, sealed
+  at the instruction: the instruction's `runtime_call_abi` or a
+  `runtime_call_abi_aux` row must carry it. The slot operand is a local or a
+  parameter.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_resource_slot_parameter_policy_owner.pgy`
+  and `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_resource_slot_identity_owner.pgy`
+  -- a `ref` (readonly-ref) slot parameter with its required ABI row; the
+  callee works on the caller's container. Default, `own` and `inout` slot
+  parameters are refused.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_llvm_resource_slot_owner.pgy`
+  -- LLVM projection: a slot local is an alloca of its container struct; a
+  slot in an expression is its address; ClaimSlot() builds the claimed
+  container in place of the runtime's struct-returning claim, as native LLVM
+  does; Read/Write/Release call the registry symbols at the row's C width.
+  The direct C projection has no slot plan and refuses such a program.
 - `src/self_hosted/compiler/direct_mir/direct_mir_receiver_field_binding_owner.pgy`
   -- bare receiver-field names inside a method of a mutable-identity receiver
   (`value = value + 1` without `self.`). MIR carries them as owner-field SSA

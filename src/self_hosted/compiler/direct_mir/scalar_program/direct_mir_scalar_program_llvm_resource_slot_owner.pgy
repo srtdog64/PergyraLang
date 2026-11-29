@@ -1,0 +1,143 @@
+// LLVM projection of resource-slot runtime calls on the general MIR route.
+//
+// A slot local's storage is the container struct its MIR ABI row projects
+// (direct_mir_scalar_program_resource_slot_abi_owner.pgy). In an expression
+// a slot is the address of that storage: a local's alloca or a ref
+// parameter's pointer. ClaimSlot() builds the claimed container (zero value,
+// presence field set) for its definition to store, as native LLVM does: the
+// runtime's claim returns the struct by value under a C ABI that the LLVM
+// aggregate does not match. Read, Write and Release call the registry
+// symbols with the container's address; the value crosses at the row's C
+// width (a C bool argument as `i1 zeroext`).
+import "direct_mir_scalar_program_resource_slot_abi_owner.pgy";
+import "direct_mir_scalar_program_resource_slot_expression_owner.pgy";
+import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_llvm_type_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+
+// The container struct of a slot type, "" when the program has no row for it.
+func DirectMirScalarProgramLlvmResourceSlotStorageType(
+    ref fact: DirectMirScalarProgramResourceSlotAbiFact, type_name: String
+) -> String {
+    let row: Int = DirectMirScalarProgramResourceSlotAbiRow(fact, type_name);
+    if row < 0 { return ""; }
+    return Concat("", fact.storage_llvm_types[row]);
+}
+
+// A slot definition stores the container its ClaimSlot() root builds; any
+// other slot-typed root has no container to store.
+func DirectMirScalarProgramLlvmResourceSlotDefinitionStorage(
+    ref plan: DirectMirScalarCfgGraphPlan, expression_row: Int, type_name: String
+) -> String {
+    let storage: String = DirectMirScalarProgramLlvmResourceSlotStorageType(plan.program.resource_slot, type_name);
+    if storage == "" { return ""; }
+    let root: Int = plan.program.expressions.graph_roots[expression_row];
+    if DirectMirScalarProgramResourceSlotNodeOperation(plan.program.expressions, root) != 0 {
+        Die("direct MIR LLVM resource-slot definition has no claim");
+    }
+    return storage;
+}
+
+// The argument spelling of a value at the row's C width.
+func DirectMirScalarProgramLlvmResourceSlotAbiType(row_type: String) -> String {
+    if row_type == "i1" { return "i1 zeroext"; }
+    return row_type;
+}
+
+// The cast from the row's C width to the route's value type; "?" when the
+// two have no exact widening.
+func DirectMirScalarProgramLlvmResourceSlotWiden(row_type: String, route_type: String) -> String {
+    if row_type == route_type { return ""; }
+    if row_type == "i32" && route_type == "i64" { return "sext"; }
+    if row_type == "float" && route_type == "double" { return "fpext"; }
+    return "?";
+}
+
+func DirectMirScalarProgramLlvmResourceSlotNarrow(row_type: String, route_type: String) -> String {
+    let widen: String = DirectMirScalarProgramLlvmResourceSlotWiden(row_type, route_type);
+    if widen == "sext" { return "trunc"; }
+    if widen == "fpext" { return "fptrunc"; }
+    return widen;
+}
+
+func DirectMirScalarProgramLlvmResourceSlotExpressionAt(
+    ref plan: DirectMirScalarCfgGraphPlan, ref expressions: DirectMirScalarProgramExpressionSet,
+    node: Int, result: String, left: String, right: String
+) -> DirectMirScalarProgramLlvmStringExpression {
+    if expressions.node_kinds[node] != DirectMirScalarProgramExprResourceSlotCall() {
+        return DirectMirScalarProgramLlvmStringExpressionMissing();
+    }
+    let invalid: DirectMirScalarProgramLlvmStringExpression =
+        DirectMirScalarProgramLlvmStringExpression(true, false, "", "");
+    let operation: Int = DirectMirScalarProgramResourceSlotNodeOperation(expressions, node);
+    let slot_type: String = DirectMirScalarProgramResourceSlotNodeType(expressions, node);
+    let row: Int = DirectMirScalarProgramResourceSlotAbiRow(plan.program.resource_slot, slot_type);
+    let runtime: CompilerRuntimeCallAbiFact = DirectMirScalarProgramResourceSlotRuntimeFact(slot_type, operation);
+    if operation < 0 || row < 0 || !runtime.ok { return invalid; }
+    if operation == 0 {
+        let storage: String = plan.program.resource_slot.storage_llvm_types[row];
+        return DirectMirScalarProgramLlvmStringExpression(true, true,
+            "  ${result} = insertvalue ${storage} zeroinitializer, i1 true, 1\n", result);
+    }
+    if left == "" { return invalid; }
+    if operation == 3 {
+        return DirectMirScalarProgramLlvmStringExpression(true, true,
+            "  call void @${runtime.symbol}(ptr ${left})\n", "");
+    }
+    let row_type: String = plan.program.resource_slot.value_llvm_types[row];
+    let route_type: String = DirectMirScalarProgramLlvmType(DirectMirScalarProgramResourceSlotValueType(slot_type));
+    let abi_type: String = DirectMirScalarProgramLlvmResourceSlotAbiType(row_type);
+    if route_type == "" { return invalid; }
+    if operation == 1 {
+        let widen: String = DirectMirScalarProgramLlvmResourceSlotWiden(row_type, route_type);
+        if widen == "?" { return invalid; }
+        if widen == "" {
+            return DirectMirScalarProgramLlvmStringExpression(true, true,
+                "  ${result} = call ${row_type} @${runtime.symbol}(ptr ${left})\n", result);
+        }
+        return DirectMirScalarProgramLlvmStringExpression(true, true,
+            "  ${result}.raw = call ${row_type} @${runtime.symbol}(ptr ${left})\n  ${result} = ${widen} ${row_type} ${result}.raw to ${route_type}\n",
+            result);
+    }
+    let narrow: String = DirectMirScalarProgramLlvmResourceSlotNarrow(row_type, route_type);
+    if right == "" || narrow == "?" { return invalid; }
+    if narrow == "" {
+        return DirectMirScalarProgramLlvmStringExpression(true, true,
+            "  call void @${runtime.symbol}(ptr ${left}, ${abi_type} ${right})\n", "");
+    }
+    return DirectMirScalarProgramLlvmStringExpression(true, true,
+        "  ${result}.arg = ${narrow} ${route_type} ${right} to ${row_type}\n  call void @${runtime.symbol}(ptr ${left}, ${abi_type} ${result}.arg)\n",
+        "");
+}
+
+// One declaration per registry symbol a slot node calls.
+func DirectMirScalarProgramLlvmResourceSlotDeclarations(ref plan: DirectMirScalarCfgGraphPlan) -> String {
+    var declared: Array<String> = [];
+    var output: String = "";
+    var node: Int = 0;
+    while node < ArrayLength(plan.program.expressions.node_kinds) {
+        let operation: Int = DirectMirScalarProgramResourceSlotNodeOperation(plan.program.expressions, node);
+        if operation > 0 {
+            let slot_type: String = DirectMirScalarProgramResourceSlotNodeType(plan.program.expressions, node);
+            let row: Int = DirectMirScalarProgramResourceSlotAbiRow(plan.program.resource_slot, slot_type);
+            let runtime: CompilerRuntimeCallAbiFact = DirectMirScalarProgramResourceSlotRuntimeFact(slot_type, operation);
+            if row < 0 || !runtime.ok { Die("direct MIR LLVM resource-slot runtime row is missing"); }
+            var seen: Bool = false;
+            var prior: Int = 0;
+            while prior < ArrayLength(declared) {
+                if declared[prior] == runtime.symbol { seen = true; }
+                prior = prior + 1;
+            }
+            if !seen {
+                ArrayPush(declared, Concat("", runtime.symbol));
+                let row_type: String = plan.program.resource_slot.value_llvm_types[row];
+                let abi_type: String = DirectMirScalarProgramLlvmResourceSlotAbiType(row_type);
+                if operation == 1 { output = output + "declare ${row_type} @${runtime.symbol}(ptr)\n"; }
+                if operation == 2 { output = output + "declare void @${runtime.symbol}(ptr, ${abi_type})\n"; }
+                if operation == 3 { output = output + "declare void @${runtime.symbol}(ptr)\n"; }
+            }
+        }
+        node = node + 1;
+    }
+    return output;
+}

@@ -1,0 +1,2 @@
+// Stable normalized identity of a resource-slot runtime call node.
+func DirectMirScalarProgramExprResourceSlotCall() -> Int { return 164; }

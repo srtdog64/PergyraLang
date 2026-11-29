@@ -33,6 +33,7 @@ import "../direct_mir_scalar_result_abi_owner.pgy";
 import "direct_mir_scalar_program_readonly_string_parameter_owner.pgy";
 import "direct_mir_scalar_program_logical_record_option_parameter_policy_owner.pgy";
 import "direct_mir_scalar_program_opaque_readonly_zone_fact_owner.pgy";
+import "direct_mir_scalar_program_resource_slot_parameter_policy_owner.pgy";
 func DirectMirScalarProgramCallableValueTypeSupported(type_name: String) -> Bool {
     return DirectMirScalarCfgScalarTypeSupported(type_name) ||
         DirectMirScalarCfgSliceTypeSupported(type_name) ||
@@ -141,8 +142,7 @@ func DirectMirScalarProgramCallableParameterSupported(
             signature.parameters.abi_required[ordinal] &&
             signature.parameters.abi_layout_ids[ordinal] > 0;
     }
-    if type_name == CompilerAbiLayoutOptionIntTypeName() ||
-        type_name == CompilerAbiLayoutOptionStringTypeName() {
+    if type_name == CompilerAbiLayoutOptionIntTypeName() || type_name == CompilerAbiLayoutOptionStringTypeName() {
         return signature.parameters.carriages[ordinal] == "value" &&
             signature.parameters.abi_required[ordinal] &&
             signature.parameters.abi_layout_ids[ordinal] > 0;
@@ -278,5 +278,5 @@ func DirectMirScalarProgramCallableParameterSupportedWithReferencedEnum(
         DirectMirScalarProgramPayloadEnumOptionParameterReady(
             signature, ordinal, referenced_enum) ||
         DirectMirScalarProgramOpaqueReadonlyZoneParameterReady(
-            signature, ordinal, opaque_readonly_zones);
+            signature, ordinal, opaque_readonly_zones) || DirectMirScalarProgramResourceSlotParameterReady(signature, ordinal);
 }

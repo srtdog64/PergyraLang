@@ -7,6 +7,7 @@ import "../../../mir_lower/routine_fact_index_owner.pgy";
 import "direct_mir_scalar_cfg_scalar_type_family_owner.pgy";
 import "../../../semantic/ast_type_name_canonical_owner.pgy";
 import "../direct_mir_scalar_result_abi_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_resource_slot_family_owner.pgy";
 
 func DirectMirScalarCfgCollectionTypeSupported(type_name: String) -> Bool {
     return type_name == CompilerAbiLayoutArrayIntTypeName() ||
@@ -38,5 +39,6 @@ func DirectMirScalarCfgSourceLocalTypeMatchesResolved(source_type: String, resol
           resolved_type == CompilerAbiLayoutOptionStringTypeName() ||
           resolved_type == CompilerAbiLayoutOptionBoolTypeName())) ||
         (source_type == "Result<Unknown, String>" &&
-         DirectMirScalarResultAbiRuntimeForType(resolved_type).ok);
+         DirectMirScalarResultAbiRuntimeForType(resolved_type).ok) ||
+        DirectMirScalarProgramResourceSlotSourceTypeMatches(source_type, resolved_type);
 }

@@ -105,10 +105,10 @@ done
 expect_refused "$F/slot_release_device_borrowed_dead_move.pgy" PGY_SEM_BORROW_ESCAPE slot_borrow_escape
 
 # expect_runs NAME OUTPUT: every route admits a release path native admits
-# and prints OUTPUT (newlines as spaces). The default LLVM route has no Slot
-# value plan yet (the machine-layer projection and Slot<Int> definitions are
-# refused after semantic admission, the same before this rule); there the
-# gate requires only that no semantic diagnostic refused the program.
+# and prints OUTPUT (newlines as spaces). The default LLVM route runs Slot<T>
+# programs (direct_mir_resource_slot_owner.sh) but still refuses a DeviceSlot
+# after semantic admission (its machine-layer projection); for such a program
+# the gate requires only that no semantic diagnostic refused it.
 LLVM_CODEGEN_GAPS=0
 expect_runs() {
     local name="$1" want="$2" leg out_rel actual
@@ -130,4 +130,4 @@ expect_runs() {
 expect_runs slot_release_paths_ok "1 2 0 3 4 5 8 3 17 "
 expect_runs slot_release_dead_arm_paths_ok "1 2 3 4 5 6 7 0 1 3 10 4 15 30 8 9 9 9 "
 
-echo "[$LABEL] PASS: 20 programs refused on native and both default routes with one public code; 2 release-path programs run equal on native C/LLVM and default C, semantically admitted on default LLVM ($LLVM_CODEGEN_GAPS refused later by its Slot code generation)"
+echo "[$LABEL] PASS: 20 programs refused on native and both default routes with one public code; 2 release-path programs run equal on native C/LLVM and default C, semantically admitted on default LLVM ($LLVM_CODEGEN_GAPS refused later by its code generation)"

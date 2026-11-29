@@ -21,6 +21,7 @@ import "direct_mir_scalar_program_llvm_slice_expression_owner.pgy";
 import "direct_mir_scalar_program_array_string_abi_projection_owner.pgy";
 import "direct_mir_scalar_program_backend_value_result_storage_owner.pgy";
 import "direct_mir_scalar_program_llvm_parameter_read_storage_owner.pgy";
+import "direct_mir_scalar_program_llvm_resource_slot_owner.pgy";
 struct DirectMirScalarProgramLlvmExpression {
     let valid: Bool;
     let instructions: String;
@@ -157,6 +158,7 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
         var value: String = "";
         let result: String = DirectMirScalarProgramLlvmNodeName(expression_row, node);
         let cast: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmNumericCastExpressionAt(kind, result, left);
+        let slot_call: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmResourceSlotExpressionAt(plan, expressions, node, result, left, right);
         let hashmap: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmHashMapExpressionAt(expressions, node, result, values, start);
         let slice: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmSliceExpressionAt(
             kind, result, expressions.node_types[node], left, left_type,
@@ -191,6 +193,9 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
         } else if DirectMirScalarProgramSafeLiteralDivisionNode(expressions, node) { value = result;
             node_instructions = DirectMirScalarProgramLlvmSafeLiteralDivision(kind == DirectMirScalarProgramExprDivideInt(), result, left, right);
         } else if cast.matched { if !cast.valid { return DirectMirScalarProgramLlvmExpression(false, "", "", ""); } value = cast.value; node_instructions = Concat(node_instructions, cast.instructions);
+        } else if slot_call.matched { if !slot_call.valid { return DirectMirScalarProgramLlvmExpression(false, "", "", ""); } value = slot_call.value; node_instructions = slot_call.instructions;
+        } else if kind == DirectMirScalarProgramExprLocal() && DirectMirScalarProgramLlvmResourceSlotStorageType(plan.program.resource_slot, expressions.node_types[node]) != "" {
+            value = DirectMirScalarProgramLlvmLocalName(expressions.node_local_rows[node]);
         } else if kind == DirectMirScalarProgramExprLocal() {
             var type_name: String = ""; var alignment: String = "";
             if expressions.node_types[node] == CompilerAbiLayoutArrayStringTypeName() {
@@ -400,12 +405,8 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
             }
         }
         let retired_edges: Int = retire[node - start];
-        if retired_edges == 1 || retired_edges == 3 {
-            node_instructions = node_instructions + "  call void @free(ptr " + left + ")\n";
-        }
-        if retired_edges == 2 || retired_edges == 3 {
-            node_instructions = node_instructions + "  call void @free(ptr " + right + ")\n";
-        }
+        if retired_edges == 1 || retired_edges == 3 { node_instructions = node_instructions + "  call void @free(ptr " + left + ")\n"; }
+        if retired_edges == 2 || retired_edges == 3 { node_instructions = node_instructions + "  call void @free(ptr " + right + ")\n"; }
         ArrayPush(chunks, node_instructions);
         ArrayPush(values, value); node = node + 1;
     }

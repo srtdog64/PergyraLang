@@ -1,0 +1,107 @@
+// Resource-slot type family of the general MIR route.
+//
+// A type is a plain resource slot when the runtime-call registry holds its
+// Claim, Read, Write and Release rows (native-resource domain) with the plain
+// container call shapes, and the semantic builtin owner gives Read a payload
+// type the route represents without owned storage (Int, Long, Float, Bool).
+// The registry and the semantic owner decide membership; this owner reads
+// no layout. Container storage comes from the MIR ABI-layout rows
+// (direct_mir_scalar_program_resource_slot_abi_owner.pgy).
+import "../../runtime_call_abi_structured_fact_owner.pgy";
+import "../../../semantic/builtin_signature_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_scalar_type_family_owner.pgy";
+
+func DirectMirScalarProgramResourceSlotOperationCount() -> Int { return 4; }
+
+func DirectMirScalarProgramResourceSlotOperationAt(index: Int) -> String {
+    if index == 0 { return "Claim"; }
+    if index == 1 { return "Read"; }
+    if index == 2 { return "Write"; }
+    if index == 3 { return "Release"; }
+    return "";
+}
+
+// The plain container shapes this route emits, one per operation.
+func DirectMirScalarProgramResourceSlotCallShapeAt(index: Int) -> String {
+    if index == 0 { return "returns_container"; }
+    if index == 1 { return "container_ptr_to_value"; }
+    if index == 2 { return "container_ptr_value_to_void"; }
+    if index == 3 { return "container_ptr_to_void"; }
+    return "";
+}
+
+// The source builtin spelling of each operation.
+func DirectMirScalarProgramResourceSlotBuiltinNameAt(index: Int) -> String {
+    if index == 0 { return "ClaimSlot"; }
+    return DirectMirScalarProgramResourceSlotOperationAt(index);
+}
+
+func DirectMirScalarProgramResourceSlotOperationIndex(operation: String) -> Int {
+    var index: Int = 0;
+    while index < DirectMirScalarProgramResourceSlotOperationCount() {
+        if DirectMirScalarProgramResourceSlotOperationAt(index) == operation { return index; }
+        index = index + 1;
+    }
+    return -1;
+}
+
+// The registry row of one operation on a slot type; missing when the type
+// has no such row or the row's call shape is not the plain one.
+func DirectMirScalarProgramResourceSlotRuntimeFact(
+    type_name: String, operation_index: Int
+) -> CompilerRuntimeCallAbiFact {
+    let operation: String = DirectMirScalarProgramResourceSlotOperationAt(operation_index);
+    if operation == "" { return CompilerRuntimeCallAbiFactMissing(); }
+    let fact: CompilerRuntimeCallAbiFact =
+        CompilerRuntimeCallAbiFactForNativeResource(type_name, operation);
+    if !fact.ok || fact.domain != "native-resource" || fact.runtime_call_abi_id <= 0 ||
+        fact.call_shape != DirectMirScalarProgramResourceSlotCallShapeAt(operation_index) {
+        return CompilerRuntimeCallAbiFactMissing();
+    }
+    return fact;
+}
+
+// The payload type of a plain resource slot, or "" when the type is none.
+func DirectMirScalarProgramResourceSlotValueType(type_name: String) -> String {
+    let arguments: Array<String> = [Concat("", type_name)];
+    let payload: Option<String> = SemanticPolymorphicBuiltinReturnTypeOpt("Read", arguments);
+    if !IsSome(payload) { return ""; }
+    let value_type: String = UnwrapOption(payload);
+    if value_type != CompilerAbiLayoutIntTypeName() && value_type != CompilerAbiLayoutLongTypeName() &&
+        value_type != CompilerAbiLayoutFloatTypeName() && value_type != CompilerAbiLayoutBoolTypeName() {
+        return "";
+    }
+    var operation: Int = 0;
+    while operation < DirectMirScalarProgramResourceSlotOperationCount() {
+        if !DirectMirScalarProgramResourceSlotRuntimeFact(type_name, operation).ok { return ""; }
+        operation = operation + 1;
+    }
+    return value_type;
+}
+
+func DirectMirScalarProgramResourceSlotTypeReady(type_name: String) -> Bool {
+    return DirectMirScalarProgramResourceSlotValueType(type_name) != "";
+}
+
+// The MIR producer records a binding initialized by ClaimSlot() with the
+// builtin's registered return type (the unresolved family); the definition's
+// ABI type resolves it to one plain resource slot.
+func DirectMirScalarProgramResourceSlotSourceTypeMatches(
+    source_type: String, resolved_type: String
+) -> Bool {
+    if !DirectMirScalarProgramResourceSlotTypeReady(resolved_type) { return false; }
+    var names: Array<String> = [];
+    var returns: Array<String> = [];
+    var params: Array<String> = [];
+    if !SeedSemanticBuiltinSignatures(names, returns, params) { return false; }
+    var claimed: String = "";
+    var row: Int = 0;
+    while row < ArrayLength(names) {
+        if names[row] == DirectMirScalarProgramResourceSlotBuiltinNameAt(0) {
+            if claimed != "" { return false; }
+            claimed = Concat("", returns[row]);
+        }
+        row = row + 1;
+    }
+    return claimed != "" && source_type == claimed;
+}

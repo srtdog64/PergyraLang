@@ -10,6 +10,7 @@ import "direct_mir_scalar_program_array_int_value_result_fact_owner.pgy";
 import "direct_mir_scalar_program_logical_record_collection_abi_owner.pgy";
 import "direct_mir_scalar_program_logical_record_option_int_abi_owner.pgy";
 import "direct_mir_scalar_program_opaque_readonly_zone_fact_owner.pgy";
+import "direct_mir_scalar_program_resource_slot_abi_owner.pgy";
 
 struct DirectMirScalarProgramExtensionAbiSeal {
     let valid: Bool;
@@ -27,6 +28,7 @@ struct DirectMirScalarProgramExtensionAbiSeal {
     let array_bool: DirectMirScalarProgramArrayBoolAbiFact;
     let array_string: DirectMirScalarProgramArrayStringAbiFact;
     let boundary: DirectMirScalarProgramArrayStringBoundaryFact;
+    let resource_slot: DirectMirScalarProgramResourceSlotAbiFact;
 }
 
 func DirectMirScalarProgramExtensionAbiSealFromOwners(
@@ -42,6 +44,8 @@ func DirectMirScalarProgramExtensionAbiSealFromOwners(
 ) -> DirectMirScalarProgramExtensionAbiSeal {
     let runtime: DirectMirScalarProgramRuntimeAbiFact =
         DirectMirScalarProgramRuntimeAbiFactFromExpressionKinds(expressions);
+    let resource_slot: DirectMirScalarProgramResourceSlotAbiFact =
+        DirectMirScalarProgramResourceSlotAbiFactFromAdmitted(admitted, route.routine_instances, route.routine_rows);
     let array_string: DirectMirScalarProgramArrayStringAbiFact =
         route.array_string_abi;
     var boundary: DirectMirScalarProgramArrayStringBoundaryFact =
@@ -50,6 +54,8 @@ func DirectMirScalarProgramExtensionAbiSealFromOwners(
     if !DirectMirScalarProgramRuntimeAbiFactReadyForExpressions(
             runtime, expressions) {
         stage = "runtime";
+    } else if !DirectMirScalarProgramResourceSlotAbiFactReady(resource_slot) {
+        stage = "resource-slot";
     } else if !DirectMirScalarProgramOptionIntAbiReadyForExpressions(
             option_int, expressions) {
         stage = "option-int";
@@ -99,7 +105,7 @@ func DirectMirScalarProgramExtensionAbiSealFromOwners(
             route.payload_free_enum,
             route.opaque_readonly_zones,
             route.array_int_value_result, route.array_bool_abi, array_string,
-            boundary);
+            boundary, resource_slot);
     }
     if callable.valid &&
         DirectMirScalarProgramArrayStringBoundarySignatureReady(
@@ -123,7 +129,7 @@ func DirectMirScalarProgramExtensionAbiSealFromOwners(
                 route.opaque_readonly_zones,
                 route.array_int_value_result, route.array_bool_abi,
                 array_string,
-                boundary);
+                boundary, resource_slot);
         }
     }
     return DirectMirScalarProgramExtensionAbiSeal(
@@ -134,5 +140,5 @@ func DirectMirScalarProgramExtensionAbiSealFromOwners(
         route.payload_free_enum,
         route.opaque_readonly_zones,
         route.array_int_value_result, route.array_bool_abi,
-        array_string, boundary);
+        array_string, boundary, resource_slot);
 }

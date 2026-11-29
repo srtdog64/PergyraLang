@@ -1,0 +1,45 @@
+// Slot<T> locals and ref parameters on the general MIR route: each scalar
+// payload width, a ref slot passed on to another ref callee, and Read in a
+// loop condition. A slot claimed in each loop iteration is
+// slot_release_loop_claim_ok.pgy: native refuses it next to another slot
+// function.
+func Peek(ref slot: Slot<Int>) -> Int {
+    return Read(slot);
+}
+
+func AddTo(ref slot: Slot<Int>, amount: Int) -> Void {
+    Write(slot, Peek(slot) + amount);
+}
+
+func Main() -> Void {
+    let total: Slot<Int> = ClaimSlot();
+    Write(total, 1);
+    var i: Int = 0;
+    while i < 4 {
+        AddTo(total, i);
+        i = i + 1;
+    }
+    Log(Peek(total));
+    while Read(total) < 20 {
+        Write(total, Read(total) * 2);
+    }
+    Log(Read(total));
+    Release(total);
+    let wide: Slot<Long> = ClaimSlot();
+    Write(wide, 5000000000L);
+    Write(wide, Read(wide) + 7L);
+    Log(Read(wide));
+    Release(wide);
+    let flag: Slot<Bool> = ClaimSlot();
+    Write(flag, true);
+    if Read(flag) {
+        Log(1);
+    }
+    Write(flag, !Read(flag));
+    Log(Read(flag));
+    Release(flag);
+    let ratio: Slot<Float> = ClaimSlot();
+    Write(ratio, 2.5);
+    Log(Read(ratio));
+    Release(ratio);
+}

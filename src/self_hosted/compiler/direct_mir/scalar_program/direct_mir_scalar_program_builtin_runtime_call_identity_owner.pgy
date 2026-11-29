@@ -1,6 +1,7 @@
 // Exact graph-to-signature identity policy for runtime-backed builtins.
 import "direct_mir_scalar_program_builtin_signature_projection_owner.pgy";
 import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
+import "direct_mir_scalar_program_resource_slot_expression_kind_owner.pgy";
 func DirectMirScalarProgramBuiltinRuntimeCallIdentityReady(
     ref signature: DirectMirScalarProgramBuiltinSignatureFact, carried: Int) -> Bool {
     if !signature.valid { return false; }
@@ -14,9 +15,11 @@ func DirectMirScalarProgramBuiltinRuntimeCallIdentityReady(
         }
         return abi.ok && signature.runtime_call_abi_id == abi.runtime_call_abi_id && carried == 0;
     }
-    // Runtime-value rows are sealed at the instruction; artifact rows belong
-    // to the registry. Neither resource identity is carried by the source graph.
-    if signature.expression_kind == DirectMirScalarProgramExprRuntimeValueCall() || signature.expression_kind ==
+    // Runtime-value and resource-slot rows are sealed at the instruction;
+    // artifact rows belong to the registry. No resource identity is carried
+    // by the source graph.
+    if signature.expression_kind == DirectMirScalarProgramExprRuntimeValueCall() ||
+            signature.expression_kind == DirectMirScalarProgramExprResourceSlotCall() || signature.expression_kind ==
             DirectMirScalarProgramExprCompilerArtifactWrite() || signature.expression_kind ==
             DirectMirScalarProgramExprCompilerArtifactBegin() || signature.expression_kind ==
             DirectMirScalarProgramExprCompilerArtifactCommit() || signature.expression_kind ==

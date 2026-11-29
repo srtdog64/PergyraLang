@@ -188,14 +188,9 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                 if !builtin.valid || !builtin.complete || builtin.call_node < 0 || builtin.call_node >= total_count {
                     failed_stage = "runtime-value-call"; failed_node = node; break;
                 }
-                if builtin.expression_kind == DirectMirScalarProgramExprRuntimeValueCall() {
-                    let runtime_value: CompilerRuntimeValueCallAbiFact = CompilerRuntimeValueCallAbiFactForSource(
-                            sequence.arena.call_target_names[
-                                builtin.call_node]);
-                    if !CompilerRuntimeValueCallInstructionRowReady(instruction, runtime_value) {
-                        failed_stage = "runtime-value-call"; failed_node = node; break;
-                    }
-                }
+                let sealed_failure: String = DirectMirScalarProgramSealedRuntimeCallFailure(instruction, builtin.expression_kind,
+                    sequence.arena.call_target_names[builtin.call_node], builtin.return_type, builtin.runtime_call_abi_id, "runtime-value-call");
+                if sealed_failure != "" { failed_stage = sealed_failure; failed_node = node; break; }
                 if consumed_calls[builtin.call_node] {
                     failed_stage = "runtime-value-call-consumption"; failed_node = node; break;
                 }
@@ -297,13 +292,11 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                 call_arguments = call.argument_rows;
                 type_name = call.return_type;
                 runtime_call_abi_id = call.runtime_call_abi_id;
-                if call.expression_kind == DirectMirScalarProgramExprRuntimeValueCall() {
-                    let runtime_value: CompilerRuntimeValueCallAbiFact = CompilerRuntimeValueCallAbiFactForSource(
-                            sequence.arena.call_target_names[call.call_node]);
-                    if !CompilerRuntimeValueCallInstructionRowReady(instruction, runtime_value) {
-                        failed_stage = "runtime-value-call-row"; failed_node = node; break;
-                    }
-                }
+                var call_slot_type: String = "";
+                if ArrayLength(call.argument_rows) > 0 { call_slot_type = Concat("", types[call.argument_rows[0]]); }
+                let sealed_failure: String = DirectMirScalarProgramSealedRuntimeCallFailure(instruction, call.expression_kind,
+                    sequence.arena.call_target_names[call.call_node], call_slot_type, call.runtime_call_abi_id, "runtime-value-call-row");
+                if sealed_failure != "" { failed_stage = sealed_failure; failed_node = node; break; }
             } else {
                 let direct: DirectMirScalarProgramDirectCallFact = DirectMirScalarProgramDirectCallFactFromGraph(
                     sequence, node, source_rows, types, callables,

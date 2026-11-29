@@ -70,6 +70,7 @@ func DirectMirScalarCfgProgramDirectCallCarriageReady(ref plan: DirectMirScalarC
         if !readonly_array && !readonly_string && !readonly_cell &&
             !readonly_hashmap && !readonly_payload_free_enum &&
             !readonly_payload_enum && !readonly_value &&
+            !DirectMirScalarProgramResourceSlotTypeReady(plan.routines.parameter_types[parameter_row]) &&
             !DirectMirScalarProgramLogicalRecordTypeReady(plan.program.logical_record,
                 plan.routines.parameter_types[parameter_row]) {
             return false;

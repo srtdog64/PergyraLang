@@ -22,11 +22,11 @@ struct DirectMirScalarProgramCallableParameterRolePlan {
     let set_string_value_result_count: Int;
     let array_readonly_ref_count: Int;
     let identity_cell_count: Int;
-    let opaque_readonly_zone_count: Int;
+    let opaque_readonly_zone_count: Int; let resource_slot_count: Int;
 }
 func DirectMirScalarProgramCallableParameterRolePlanInvalid() -> DirectMirScalarProgramCallableParameterRolePlan {
     return DirectMirScalarProgramCallableParameterRolePlan(
-        false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 }
 func DirectMirScalarProgramCallableParameterRolePlanReady(
     ref plan: DirectMirScalarProgramCallableParameterRolePlan, parameter_count: Int) -> Bool {
@@ -41,7 +41,7 @@ func DirectMirScalarProgramCallableParameterRolePlanReady(
         plan.set_string_value_result_count >= 0 &&
         plan.array_readonly_ref_count >= 0 &&
         plan.identity_cell_count >= 0 &&
-        plan.opaque_readonly_zone_count >= 0 &&
+        plan.opaque_readonly_zone_count >= 0 && plan.resource_slot_count >= 0 &&
         plan.direct_value_count + plan.callable_function_value_count + plan.logical_record_input_count +
             plan.logical_record_value_result_count +
             plan.logical_record_array_value_result_count +
@@ -54,7 +54,7 @@ func DirectMirScalarProgramCallableParameterRolePlanReady(
             plan.array_string_value_result_count +
             plan.set_string_value_result_count +
             plan.array_readonly_ref_count + plan.identity_cell_count +
-            plan.opaque_readonly_zone_count == parameter_count;
+            plan.opaque_readonly_zone_count + plan.resource_slot_count == parameter_count;
 }
 func DirectMirScalarProgramDirectValueParameterReady(
     ref signature: DirectMirRoutineSignatureFact, ordinal: Int
