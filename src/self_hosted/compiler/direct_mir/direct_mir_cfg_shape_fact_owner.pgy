@@ -1,5 +1,6 @@
-// The canonical literal of a one-node expression graph, as a range header's
-// start reads it.
+// The canonical literal of a one-node expression graph of `expected_kind`, as
+// a range reads its start and bound and a while header its condition; "" when
+// expr0_graph is not one such literal node.
 
 import "direct_mir_scalar_graph_admission_owner.pgy";
 import "../../mir_lower/routine_instruction_use_fact_owner.pgy";
@@ -24,18 +25,14 @@ func DirectMirCfgSingleNodeLiteral(
         sequence.arena.call_target_kinds[0] != SemanticCallTargetNone() ||
         ArrayLength(sequence.arena.call_target_names) != 1 ||
         sequence.arena.call_target_names[0] != "" {
-        Die("direct MIR CFG single-node literal graph is invalid");
+        return "";
     }
     let literal: String = sequence.arena.node_texts[0];
     if expected_kind == AstExpressionNodeIntegerLiteral() {
         if StringLength(literal) == 0 ||
-            ToString(ToInt(literal)) != literal {
-            Die("direct MIR CFG integer literal is not canonical");
-        }
+            ToString(ToInt(literal)) != literal { return ""; }
     } else if expected_kind == AstExpressionNodeBoolLiteral() {
-        if literal != "true" && literal != "false" {
-            Die("direct MIR CFG bool literal is not canonical");
-        }
+        if literal != "true" && literal != "false" { return ""; }
     } else {
         Die("direct MIR CFG literal graph kind is unsupported");
     }

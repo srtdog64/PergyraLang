@@ -8,6 +8,7 @@ import "loop_reachability_fact_owner.pgy";
 import "routine_loop_header_phi_owner.pgy";
 import "routine_loop_header_backedge_binding_owner.pgy";
 import "routine_loop_exit_phi_owner.pgy";
+import "routine_source_statement_attachment_owner.pgy";
 
 func SelfMirLowerWhileFromArtifact(
     ref input: SelfMirRoutineInput,
@@ -69,6 +70,8 @@ func SelfMirLowerWhileFromArtifact(
     build = SelfMirRoutineAttachLastExpressionGraph(
         build, condition_graph, input.machine_declaration
     );
+    // The header branch names the loop: its loop flow row reads this block.
+    build = SelfMirRoutineAttachLastSourceStatement(build, node_id);
     let header_versions: Array<Int> =
         SelfMirLocalVersionsSnapshot(build.local_versions);
     build = SelfMirRoutineAddBlock(build);

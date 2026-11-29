@@ -1,0 +1,72 @@
+// Loops the carried flags say never fall through (FALLTHROUGH, 1, clear).
+// Such a loop never leaves through its header test: the routine admission
+// folds that header into a jump to the body, so the block after the loop keeps
+// only its break edges. With none live, it has no edge in and needs no return.
+// The fold relies only on the header test never failing. Native gives these
+// flags only to a `while true` or a literal range with iterations, so another
+// header is a contradiction and ends in Die. Whether a break or the next
+// iteration is reachable the flow calculus decides more finely than the CFG
+// (a dead `if false { break; }`), so it is not re-derived: break edges stay,
+// a range header with a backedge keeps its test, and the terminal-return check
+// judges the block after the loop by the edges that remain.
+import "../../../mir_lower/routine_lower.pgy";
+import "direct_mir_scalar_cfg_range_iteration_owner.pgy";
+import "../direct_mir_cfg_shape_fact_owner.pgy";
+
+func DirectMirScalarCfgLoopExitClaimRefused(loop_id: Int, check: String) -> Never {
+    Die(Concat(Concat("direct MIR scalar CFG loop exit claim is not held: loop=",
+        ToString(loop_id)), Concat(" check=", check)));
+}
+
+// For each routine block, whether it is the header of such a loop. Checks:
+// - the row names its header block, which ends in a branch to the body and
+//   the exit (the admission then skips that branch's condition);
+// - a while header branches on the literal `true`; a range header is the
+//   range fact's, folded only when the range admission built it without a
+//   backedge (it then checked a literal start below a literal bound).
+func DirectMirScalarCfgLoopExitClaims(
+    ref admitted: MirMachineLayerAdmittedJsonInput,
+    ref index: MirRoutineFactIndex,
+    ref ranges: DirectMirScalarCfgRangeFactSet
+) -> Array<Bool> {
+    let block_count: Int = ArrayLength(index.block_starts);
+    var folded: Array<Bool> = [];
+    var block: Int = 0;
+    while block < block_count { ArrayPush(folded, false); block = block + 1; }
+    var row: Int = 0;
+    while row < ArrayLength(index.loop_flow_summary_loop_ids) {
+        let loop_id: Int = index.loop_flow_summary_loop_ids[row];
+        let header: Int = index.loop_flow_summary_header_blocks[row];
+        if index.loop_flow_summary_flags[row] % 2 == 1 { row = row + 1; continue; }
+        if header < 0 || header >= block_count || index.block_succ_true[header] < 0 ||
+            index.block_succ_false[header] < 0 ||
+            index.instruction_facts.block_branch_global_rows[header] !=
+                index.instruction_facts.global_start + index.block_instruction_starts[header] +
+                    index.block_instruction_counts[header] - 1 {
+            DirectMirScalarCfgLoopExitClaimRefused(loop_id, "header");
+        }
+        let global: Int = index.instruction_facts.block_branch_global_rows[header];
+        let for_branch: Bool =
+            admitted.routines.instruction_source_types[global] == "AST_FOR_LOOP";
+        if index.loop_flow_summary_kinds[row] == 1 {
+            let range: DirectMirScalarCfgRangeIterationFact =
+                DirectMirScalarCfgRangeFactAtLoopSyntaxId(ranges, loop_id);
+            if !for_branch || !range.valid || range.header_block != header {
+                DirectMirScalarCfgLoopExitClaimRefused(loop_id, "range_header");
+            }
+            if ArrayLength(range.backedge_blocks) != 0 { row = row + 1; continue; }
+        } else {
+            let branch: JsonObjectFactTable = JsonObjectFactTableFromBounds(
+                admitted.routines.source_json, admitted.routines.source_json_extent,
+                admitted.routines.instruction_starts[global],
+                admitted.routines.instruction_ends[global]);
+            if for_branch || DirectMirCfgSingleNodeLiteral(
+                    branch, AstExpressionNodeBoolLiteral()) != "true" {
+                DirectMirScalarCfgLoopExitClaimRefused(loop_id, "while_condition");
+            }
+        }
+        folded[header] = true;
+        row = row + 1;
+    }
+    return folded;
+}

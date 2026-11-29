@@ -46,7 +46,9 @@ func SelfMirAppendRoutine(facts: SelfMirProgramFacts, analysis: SemanticAstArtif
         );
     facts.routines.loop_flows = SelfMirLoopFlowRowsAppendRoutine(
         facts.routines.loop_flows, analysis.statements, function_node_id,
-        loop_flow_flags
+        loop_flow_flags, build.cfg.blocks.instruction_starts,
+        build.cfg.blocks.instruction_counts, build.cfg.instructions.kinds,
+        build.cfg.local_refs.source_statement_syntax_ids
     );
     ArrayPush(
         facts.routines.node_ids,

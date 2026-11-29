@@ -5,6 +5,8 @@
 // invalid instead of being reconstructed from control-flow text.  Without
 // carried flow state a routine's effect and state fields are zero
 // placeholders and it has no state rows; any other value is refused.
+// A self-host row may name its loop's header block; a row without one (every
+// native row) reads -1, and a consumer that needs the header refuses it.
 
 import "json_fact_read.pgy";
 
@@ -20,6 +22,7 @@ struct MirLoopFlowFacts {
     let summary_entry_counts: Array<Int>;
     let summary_exit_starts: Array<Int>;
     let summary_exit_counts: Array<Int>;
+    let summary_header_blocks: Array<Int>;
     let state_declared_count: String;
     let state_stable_indices: Array<Int>;
     let state_consumed_flags: Array<Int>;
@@ -46,6 +49,7 @@ func BuildMirLoopFlowFacts(
     var summary_entry_counts: Array<Int> = [];
     var summary_exit_starts: Array<Int> = [];
     var summary_exit_counts: Array<Int> = [];
+    var summary_header_blocks: Array<Int> = [];
     let state_declared_count: String = MirObjectNumberFactAtBounds(
         json, json_extent, routine_start, routine_end, "loop_flow_state_count");
     var state_stable_indices: Array<Int> = [];
@@ -86,6 +90,13 @@ func BuildMirLoopFlowFacts(
                 json, json_extent, row_bounds[0], row_bounds[1], "exit_state_start");
             let exit_count: String = MirObjectNumberFactAtBounds(
                 json, json_extent, row_bounds[0], row_bounds[1], "exit_state_count");
+            let header_block: String = MirObjectNumberFactAtBounds(
+                json, json_extent, row_bounds[0], row_bounds[1], "header_block");
+            var header_bounds: Array<Int> = [0, 0];
+            if StringLength(header_block) == 0 && MirObjectFieldValueBoundsAtBounds(
+                json, json_extent, row_bounds[0], row_bounds[1], "header_block", header_bounds) {
+                valid = false;
+            }
             var kind: Int = 0 - 1;
             if kind_name == "while" {
                 kind = 0;
@@ -110,6 +121,11 @@ func BuildMirLoopFlowFacts(
                 ArrayPush(summary_entry_counts, ToInt(entry_count));
                 ArrayPush(summary_exit_starts, ToInt(exit_start));
                 ArrayPush(summary_exit_counts, ToInt(exit_count));
+                if StringLength(header_block) == 0 {
+                    ArrayPush(summary_header_blocks, 0 - 1);
+                } else {
+                    ArrayPush(summary_header_blocks, ToInt(header_block));
+                }
             }
             cursor = row_bounds[1];
         }
@@ -190,7 +206,7 @@ func BuildMirLoopFlowFacts(
         valid, summary_declared_count, summary_loop_ids, summary_kinds,
         summary_effect_bases, summary_effect_deltas, summary_flags,
         summary_entry_starts, summary_entry_counts, summary_exit_starts,
-        summary_exit_counts, state_declared_count, state_stable_indices,
+        summary_exit_counts, summary_header_blocks, state_declared_count, state_stable_indices,
         state_consumed_flags, state_used_flags, state_access_masks,
         state_slot_states, state_semantic_states, state_pool_ids);
 }

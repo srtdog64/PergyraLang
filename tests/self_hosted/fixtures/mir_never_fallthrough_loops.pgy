@@ -1,0 +1,201 @@
+// Loops that never fall through (loop flags 8: RETURN without FALLTHROUGH),
+// so the routine needs no return after them, and falling-through loops (9, 1)
+// next to them for the forged-MIR negatives.
+
+// while true left only by return.
+func Countdown(n: Int) -> Int {
+    var k: Int = n;
+    while true {
+        if k <= 0 {
+            return 100 + k;
+        }
+        k = k - 1;
+    }
+}
+
+// loop {} is while true.
+func Climb(start: Int) -> Int {
+    var n: Int = start;
+    loop {
+        if n >= 10 {
+            return n;
+        }
+        n = n + 3;
+    }
+}
+
+// A literal range whose body always returns.
+func FirstOfThree() -> Int {
+    for i in 0..3 {
+        return i + 7;
+    }
+}
+
+// Both arms of the body return.
+func Branchy(x: Int) -> Int {
+    for i in 1..4 {
+        if x > i {
+            return x - i;
+        } else {
+            return i * 3;
+        }
+    }
+}
+
+// Never-falling-through loops nested in if, one per arm.
+func Pick(flag: Bool, n: Int) -> Int {
+    if flag {
+        var k: Int = n;
+        while true {
+            if k > 3 {
+                return k * 10;
+            }
+            k = k + 1;
+        }
+    } else {
+        for i in 2..5 {
+            return i + 40;
+        }
+    }
+}
+
+// continue, and a falling-through inner loop.
+func Skip(limit: Int) -> Int {
+    var k: Int = 0;
+    var seen: Int = 0;
+    while true {
+        k = k + 1;
+        if k % 2 == 0 {
+            continue;
+        }
+        for j in 0..2 {
+            seen = seen + j;
+        }
+        seen = seen + k;
+        if seen > limit {
+            return seen;
+        }
+    }
+}
+
+// A Void routine left from its loop.
+func Report(limit: Int) -> Void {
+    var k: Int = 0;
+    while true {
+        k = k + 1;
+        if k >= limit {
+            Log(k);
+            return;
+        }
+    }
+}
+
+// The flow calculus finds this break and this continue unreachable (8, 8);
+// the CFG keeps their edges, so the block after each loop stays reachable and
+// gets the Void return.
+func Guarded(limit: Int) -> Void {
+    var k: Int = 0;
+    while true {
+        if false {
+            break;
+        }
+        k = k + 2;
+        if k >= limit {
+            Log(k);
+            return;
+        }
+    }
+}
+
+func GuardedRange() -> Void {
+    for i in 0..3 {
+        if false {
+            continue;
+        }
+        Log(i + 50);
+        return;
+    }
+}
+
+class Counter {
+    let base: Int;
+
+    func Rise(self, limit: Int) -> Int {
+        var v: Int = base;
+        while true {
+            if v >= limit {
+                return v;
+            }
+            v = v + 2;
+        }
+    }
+
+    func Shift(self) -> Int {
+        for i in 1..4 {
+            return base + i;
+        }
+    }
+}
+
+// Falling-through loops: a while loop that may return (9), a while true left
+// by break (1), and a literal range that runs every iteration (1).
+func FirstAbove(limit: Int) -> Int {
+    var i: Int = 0;
+    while i < 10 {
+        if i > limit {
+            return i;
+        }
+        i = i + 1;
+    }
+    return 0 - 1;
+}
+
+func BreakOut() -> Int {
+    var total: Int = 0;
+    while true {
+        total = total + 3;
+        if total > 10 {
+            break;
+        }
+    }
+    return total;
+}
+
+func SumFour() -> Int {
+    var total: Int = 0;
+    for i in 0..4 {
+        total = total + i;
+    }
+    return total;
+}
+
+func SumTo(n: Int) -> Int {
+    var total: Int = 0;
+    for i in 0..n {
+        total = total + i;
+    }
+    return total;
+}
+
+func Main() -> Void {
+    Log(Countdown(4));
+    Log(Countdown(0));
+    Log(Climb(2));
+    Log(FirstOfThree());
+    Log(Branchy(3));
+    Log(Branchy(0));
+    Log(Pick(true, 1));
+    Log(Pick(false, 1));
+    Log(Skip(12));
+    Report(3);
+    Guarded(5);
+    GuardedRange();
+    let c: Counter = Counter(3);
+    Log(c.Rise(10));
+    Log(c.Shift());
+    Log(FirstAbove(3));
+    Log(FirstAbove(20));
+    Log(BreakOut());
+    Log(SumFour());
+    Log(SumTo(5));
+}

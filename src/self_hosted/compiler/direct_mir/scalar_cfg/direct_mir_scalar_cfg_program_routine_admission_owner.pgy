@@ -23,6 +23,7 @@ import "../scalar_program/direct_mir_scalar_program_collection_ownership_transit
 import "direct_mir_scalar_cfg_void_return_admission_owner.pgy";
 import "direct_mir_scalar_cfg_type_family_owner.pgy";
 import "direct_mir_scalar_cfg_loop_flow_admission_owner.pgy";
+import "direct_mir_scalar_cfg_loop_exit_claim_owner.pgy";
 import "direct_mir_scalar_cfg_program_range_projection_owner.pgy";
 import "direct_mir_scalar_cfg_program_range_condition_owner.pgy";
 import "direct_mir_scalar_cfg_program_phi_storage_owner.pgy";
@@ -124,6 +125,9 @@ func DirectMirScalarCfgProgramAppendRoutine(
         Die(DirectMirScalarCfgProgramRoutineAdmissionRefusal(
             "range_facts", routine_ordinal, -1, -1, ""));
     }
+    // The header of a loop that never falls through becomes one jump to its
+    // body: no condition and no exit edge.
+    let folded_headers: Array<Bool> = DirectMirScalarCfgLoopExitClaims(admitted, input.index, routine_ranges);
     if !DirectMirScalarCfgLocalInventoryReadyWithReferencedEnum(
         input.index, locals.local_names, locals.local_ref_kinds, types.local_types,
         logical_record, referenced_enum,
@@ -312,7 +316,7 @@ func DirectMirScalarCfgProgramAppendRoutine(
                     input.index, input.use_facts, source, global_row, block, instruction_row);
                 if transfer.claimed {
                     if !transfer.valid { refusal = DirectMirScalarCfgProgramBranchTopologyAdmissionRefusal(routine_ordinal, block, global_row, source); break; }
-                } else if source == "AST_FOR_LOOP" {
+                } else if folded_headers[block] { instruction_row = instruction_row + 1; continue; } else if source == "AST_FOR_LOOP" {
                     let range: DirectMirScalarCfgRangeIterationFact =
                         DirectMirScalarCfgRangeFactAtBranchGlobalRow(
                             routine_ranges, global_row);
@@ -394,6 +398,7 @@ func DirectMirScalarCfgProgramAppendRoutine(
         if refusal != "" { break; }
         var true_target: Int = input.index.block_succ_true[block];
         var false_target: Int = input.index.block_succ_false[block];
+        if folded_headers[block] { false_target = -1; }
         if routine_ordinal != 0 && signature.return_type == "Void" &&
             true_target < 0 && false_target < 0 && return_row == -1 {
             return_row = DirectMirScalarCfgVoidReturnExpressionRow();

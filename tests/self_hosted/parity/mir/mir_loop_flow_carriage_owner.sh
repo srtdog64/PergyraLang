@@ -5,8 +5,8 @@
 # carries all of them. On the fixture, every self-host loop row has native's
 # kind and flags, native tracks a resource-flow symbol the self-host routine
 # does not claim, and direct C (ASan) and LLVM print native's output. The
-# second fixture's loops never fall through; the general route refuses its
-# routines today, so only its MIR rows are compared. Forged self-host MIR is refused: a non-zero effect placeholder, a
+# second fixture's loops never fall through; only its MIR rows are compared
+# here (mir_never_fallthrough_loop_owner.sh runs such loops). Forged self-host MIR is refused: a non-zero effect placeholder, a
 # resource-flow row under the not-carried mark or with no mark at all, and a
 # transaction-failure loop exit.
 set -euo pipefail

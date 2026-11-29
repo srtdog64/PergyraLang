@@ -169,6 +169,9 @@ func SelfMirJsonRoutineWriteFile(
             )),
             JsonEmitFieldNumber("exit_state_count", ToString(
                 loop_rows.summaries.exit_state_counts[summary_row]
+            )),
+            JsonEmitFieldNumber("header_block", ToString(
+                loop_rows.summaries.header_blocks[summary_row]
             ))
         ]));
         summary_i = summary_i + 1;

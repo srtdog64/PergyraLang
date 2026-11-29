@@ -66,7 +66,8 @@ func DirectMirRoutineInstanceGraphInput(
         index.resource_flow_names, index.loop_flow_summary_declared_count, index.loop_flow_summary_loop_ids,
         index.loop_flow_summary_kinds, index.loop_flow_summary_effect_bases, index.loop_flow_summary_effect_deltas,
         index.loop_flow_summary_flags, index.loop_flow_summary_entry_starts, index.loop_flow_summary_entry_counts,
-        index.loop_flow_summary_exit_starts, index.loop_flow_summary_exit_counts, index.loop_flow_state_declared_count,
+        index.loop_flow_summary_exit_starts, index.loop_flow_summary_exit_counts,
+        index.loop_flow_summary_header_blocks, index.loop_flow_state_declared_count,
         index.loop_flow_state_stable_indices, index.loop_flow_state_consumed_flags, index.loop_flow_state_used_flags,
         index.loop_flow_state_access_masks, index.loop_flow_state_slot_states, index.loop_flow_state_semantic_states,
         index.loop_flow_state_pool_ids);

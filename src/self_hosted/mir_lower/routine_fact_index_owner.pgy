@@ -99,6 +99,8 @@ func BuildMirRoutineFactIndex(ref routines: MirProgramRoutineIndex, routine_row:
         loop_facts.summary_exit_starts;
     let loop_flow_summary_exit_counts: Array<Int> =
         loop_facts.summary_exit_counts;
+    let loop_flow_summary_header_blocks: Array<Int> =
+        loop_facts.summary_header_blocks;
     let loop_flow_state_declared_count: String = loop_facts.state_declared_count;
     let loop_flow_state_stable_indices: Array<Int> =
         loop_facts.state_stable_indices;
@@ -325,6 +327,7 @@ func BuildMirRoutineFactIndex(ref routines: MirProgramRoutineIndex, routine_row:
         loop_flow_summary_effect_deltas, loop_flow_summary_flags,
         loop_flow_summary_entry_starts, loop_flow_summary_entry_counts,
         loop_flow_summary_exit_starts, loop_flow_summary_exit_counts,
+        loop_flow_summary_header_blocks,
         loop_flow_state_declared_count, loop_flow_state_stable_indices,
         loop_flow_state_consumed_flags, loop_flow_state_used_flags,
         loop_flow_state_access_masks, loop_flow_state_slot_states,
@@ -401,6 +404,7 @@ func MirRoutineFactIndexLoopFlowFactsValid(
         summary_count != ArrayLength(index.loop_flow_summary_entry_counts) ||
         summary_count != ArrayLength(index.loop_flow_summary_exit_starts) ||
         summary_count != ArrayLength(index.loop_flow_summary_exit_counts) ||
+        summary_count != ArrayLength(index.loop_flow_summary_header_blocks) ||
         state_count != ArrayLength(index.loop_flow_state_consumed_flags) ||
         state_count != ArrayLength(index.loop_flow_state_used_flags) ||
         state_count != ArrayLength(index.loop_flow_state_access_masks) ||
@@ -421,6 +425,9 @@ func MirRoutineFactIndexLoopFlowFactsValid(
             index.loop_flow_summary_entry_counts[row] < 0 ||
             index.loop_flow_summary_exit_starts[row] < 0 ||
             index.loop_flow_summary_exit_counts[row] < 0 ||
+            index.loop_flow_summary_header_blocks[row] < -1 ||
+            index.loop_flow_summary_header_blocks[row] >=
+                ArrayLength(index.block_starts) ||
             index.loop_flow_summary_entry_starts[row] > state_count ||
             index.loop_flow_summary_entry_counts[row] >
                 state_count - index.loop_flow_summary_entry_starts[row] ||

@@ -21,6 +21,10 @@ struct DirectMirScalarCfgRangeIterationFact {
     let stop_value_id: String;
     let stop_local_ref: String;
     let step_literal: String;
+    // Empty only for a range whose carried flags say it never falls through:
+    // the range admission builds that fact for a literal range with
+    // iterations whose body never reaches its next iteration, so its header
+    // runs once and never takes its exit edge.
     let backedge_blocks: Array<Int>;
     // The program route's MIR iterable type: "Int" for a range whose bound
     // is the header row's expression graph, re-evaluated on every pass; an
@@ -136,7 +140,8 @@ func DirectMirScalarCfgRangeIterationFactShapeReady(
             (fact.cursor_local_row == fact.local_row && fact.cursor_local_row >= 0))) ||
         (fact.stop_local_ref != "" &&
             !SelfMirLocalRefValid(fact.stop_local_ref)) ||
-        ArrayLength(fact.backedge_blocks) < 1 {
+        (ArrayLength(fact.backedge_blocks) == 0 &&
+            DirectMirScalarCfgRangeWalksCollection(fact)) {
         return false;
     }
     var row: Int = 0;
