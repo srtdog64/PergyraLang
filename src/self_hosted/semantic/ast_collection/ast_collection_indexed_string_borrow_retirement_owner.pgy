@@ -27,6 +27,8 @@ func SemanticAstIndexedStringBorrowRetireSource(
         if SemanticAstIndexedStringBorrowInvalidatedByDrop(
                 state.source_storage_ids[row], source_id) {
             state.invalidated[row] = true;
+            // A drop is followed along no path: it reaches every read.
+            state.release_paths[row] = -1;
         }
         row = row + 1;
     }
@@ -60,7 +62,10 @@ func SemanticAstIndexedStringBorrowRetireReassigned(
     if released <= 0 { return; }
     var loan: Int = 0;
     while loan < ArrayLength(state.source_storage_ids) {
-        if state.source_storage_ids[loan] == released { state.invalidated[loan] = true; }
+        if state.source_storage_ids[loan] == released {
+            state.invalidated[loan] = true;
+            state.release_paths[loan] = -1;
+        }
         loan = loan + 1;
     }
 }

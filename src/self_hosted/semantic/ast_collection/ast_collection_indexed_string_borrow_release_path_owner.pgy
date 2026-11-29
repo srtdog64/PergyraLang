@@ -1,0 +1,89 @@
+// Which reads and loop passes an Array<String> element release reaches,
+// followed along the block, branch and loop structure of its routine. The
+// release owners decide that an element is released; this owner decides
+// only along which paths that release ends a loan.
+import "ast_collection_exclusive_value_exit_flow_owner.pgy";
+
+// The release site a loan keeps after one more release at `site`: one site
+// is followed along its paths, and a loan an earlier release or drop already
+// ended reaches every read (-1).
+func SemanticAstIndexedStringBorrowJoinedReleaseSite(invalidated: Bool, earlier: Int, site: Int) -> Int {
+    if invalidated && earlier != site { return -1; }
+    return site;
+}
+
+// The scopes a release is followed out of: blocks, branches and loops. A
+// deferred, parallel or other body runs elsewhere than its source position.
+func SemanticAstIndexedStringBorrowStructuralScope(kind: Int) -> Bool {
+    return kind == TypedAstKindBlockTag() || kind == TypedAstKindThenTag() ||
+        kind == TypedAstKindElseStmtTag() || kind == TypedAstKindIfStmtTag() ||
+        kind == TypedAstKindWhileStmtTag() || kind == TypedAstKindForStmtTag() ||
+        kind == TypedAstKindMatchStmtTag() || kind == TypedAstKindMatchCaseStmtTag() ||
+        kind == TypedAstKindMatchDefaultStmtTag();
+}
+
+// An element release at the statement `release` reaches the read at
+// `use_site` of the loan declared at `declaration` only along a path: not
+// from one branch of an `if` or `match` into another unless a loop inside
+// the loan's scope carries it round, and not out of a block that ends in a
+// function exit after it. A release followed along no path (-1, 0) reaches
+// every read.
+func SemanticAstIndexedStringBorrowReleaseReaches(
+    ref artifact: AstTreeArtifact, declaration: Int, release: Int, use_site: Int
+) -> Bool {
+    if release <= 0 || release >= artifact.count || use_site <= 0 || use_site >= artifact.count ||
+        ArrayLength(artifact.arena.parents) != artifact.count ||
+        ArrayLength(artifact.arena.kinds) != artifact.count { return true; }
+    if SemanticAstCollectionExclusiveOtherBranch(artifact, release, use_site) &&
+        !SemanticAstCollectionExclusiveLoopCarries(artifact, declaration, release, use_site) {
+        return false;
+    }
+    var below: Int = release;
+    var block: Int = artifact.arena.parents[release];
+    var remaining: Int = artifact.count;
+    while block >= 0 && block < artifact.count && remaining > 0 &&
+        !SemanticAstCollectionNodeEnclosedBy(artifact, use_site, block) {
+        let kind: Int = artifact.arena.kinds[block];
+        if !SemanticAstIndexedStringBorrowStructuralScope(kind) { return true; }
+        if kind == TypedAstKindBlockTag() && SemanticAstCollectionExclusiveBlockExits(artifact, block, below) {
+            return false;
+        }
+        below = block;
+        block = artifact.arena.parents[block];
+        remaining = remaining - 1;
+    }
+    return true;
+}
+
+// A release in a block that ends in a function exit, or in a break of `loop`
+// itself that no other jump of the block skips, starts no further pass of
+// `loop`. Any ancestor other than a block, branch or loop fails closed.
+func SemanticAstIndexedStringBorrowReleaseLeavesLoop(ref artifact: AstTreeArtifact, release: Int, loop: Int) -> Bool {
+    var below: Int = release;
+    var block: Int = artifact.arena.parents[release];
+    var remaining: Int = artifact.count;
+    while block >= 0 && block < artifact.count && block != loop && remaining > 0 {
+        let kind: Int = artifact.arena.kinds[block];
+        if !SemanticAstIndexedStringBorrowStructuralScope(kind) { return false; }
+        if kind == TypedAstKindBlockTag() {
+            if SemanticAstCollectionExclusiveBlockExits(artifact, block, below) { return true; }
+            let edge: Int = artifact.arena.first_children[block] + artifact.arena.child_counts[block] - 1;
+            if edge >= 0 && edge < ArrayLength(artifact.arena.children) {
+                let terminal: Int = artifact.arena.children[edge];
+                var target: Int = artifact.arena.parents[terminal];
+                while target >= 0 && artifact.arena.kinds[target] != TypedAstKindWhileStmtTag() &&
+                    artifact.arena.kinds[target] != TypedAstKindForStmtTag() {
+                    target = artifact.arena.parents[target];
+                }
+                if terminal >= below && artifact.arena.kinds[terminal] == TypedAstKindBreakStmtTag() &&
+                    target == loop && SemanticAstCollectionExclusiveBlockJumpFree(artifact, block, 0, terminal) {
+                    return true;
+                }
+            }
+        }
+        below = block;
+        block = artifact.arena.parents[block];
+        remaining = remaining - 1;
+    }
+    return false;
+}

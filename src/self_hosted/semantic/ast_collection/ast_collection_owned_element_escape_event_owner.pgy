@@ -20,7 +20,9 @@ import "ast_collection_element_escape_readiness_owner.pgy";
 // place: a comparison or borrowed builtin operand, a borrow-only String
 // argument, or the value of a String local, whose loan the indexed String
 // borrow owner carries to the release. Any other consumer keeps the element
-// in storage or a result that can outlive the release.
+// in storage or a result that can outlive the release, so a compiler Clone
+// is landed there; an inout or ref formal argument or an Option payload,
+// where no copy stands, stays refused.
 func SemanticAstCollectionOwnedElementEscapeAtEvent(
     artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
@@ -69,7 +71,9 @@ func SemanticAstCollectionOwnedElementEscapeAtEvent(
     }
     let syntax_id: Int = surfaces.node_ids[surface_row];
     var observed: Bool = false;
+    var copy_stands: Bool = false;
     if consumer < 0 && text == root {
+        copy_stands = true;
         let assigned: Option<Int> = SemanticAstAssignmentIndexForNode(assignments, syntax_id);
         let declared: Option<Int> = SemanticAstLocalBindingIndexForNode(locals, syntax_id);
         var statement_kind: Int = -1;
@@ -98,41 +102,45 @@ func SemanticAstCollectionOwnedElementEscapeAtEvent(
         }
     } else if consumer >= 0 && IsSome(start) {
         observed = SemanticAstBorrowedTextPrimitiveConsumer(surfaces, root_slot, UnwrapOption(start), consumer, text);
+        copy_stands = true;
         if !observed && surfaces.expression_graph.arena.topology.node_kinds[consumer] == AstExpressionNodeCallArgument() {
             let edge: SemanticCallArgumentEdgeView = SemanticCallArgumentEdgeFromGraph(surfaces.expression_graph, consumer);
+            // A builtin Clone reads the String in place and copies it whole.
             observed = edge.ok && edge.argument_node == text &&
-                SemanticAstStringFormalBorrowedArgument(signatures, surfaces.expression_graph,
-                    borrowed_text, edge.call_node, edge.ordinal);
-            // A declared value/own String formal may retain this indexed
-            // element after its backing Array is released.  Materialize the
-            // exact argument occurrence instead of weakening the escape
-            // rule. Unknown callees and ref/inout formals remain fail-closed.
-            if !observed && edge.ok && edge.argument_node == text {
+                ((edge.ordinal == 0 &&
+                  SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, edge.call_node, "Clone")) ||
+                 SemanticAstStringFormalBorrowedArgument(signatures, surfaces.expression_graph,
+                    borrowed_text, edge.call_node, edge.ordinal));
+            // An Option payload keeps native's refusal (no permanent-literal
+            // source proof of a retained element): no copy stands in `Some`.
+            copy_stands = edge.ok && edge.argument_node == text &&
+                !SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, edge.call_node, "Some");
+            if !observed && copy_stands {
+                // An inout formal is the caller's own place and a ref formal
+                // takes a named variable: no copy stands at either.
                 let target:
                     SemanticAstCollectionArgumentFormalTarget =
                     SemanticAstCollectionArgumentFormalTargetForArgument(
                         signatures, surfaces.expression_graph,
                         edge.call_node, edge.ordinal);
                 if target.ok {
-                    let target_type: Option<String> =
-                        SemanticAstFunctionParamTypeAt(
-                            signatures, target.signature_row,
-                            target.ordinal);
-                    let flat: Int = signatures.param_starts[
-                        target.signature_row] + target.ordinal;
-                    let mode: Int = signatures.param_modes[flat];
-                    if IsSome(target_type) &&
-                        UnwrapOption(target_type) == "String" &&
-                        (mode == 0 || mode == 2) {
-                        observed =
-                            SemanticAstCollectionExclusiveCompilerCloneNodeSelected(
-                                compiler_clone_expression_node_ids, text) ||
-                            SemanticAstCollectionExclusiveSelectCompilerCloneNode(
-                                compiler_clone_expression_node_ids, text);
-                    }
+                    let mode: Int = signatures.param_modes[
+                        signatures.param_starts[target.signature_row] + target.ordinal];
+                    copy_stands = mode == 0 || mode == 2;
                 }
             }
         }
+    }
+    // Decision 2026-10-22 (string_crossing_copied_where_it_crosses): any
+    // other consumer keeps the element past its Array owner, so the String
+    // expression is copied where it crosses (a compiler Clone of a String
+    // copies it whole).
+    if !observed && copy_stands {
+        observed =
+            SemanticAstCollectionExclusiveCompilerCloneNodeSelected(
+                compiler_clone_expression_node_ids, text) ||
+            SemanticAstCollectionExclusiveSelectCompilerCloneNode(
+                compiler_clone_expression_node_ids, text);
     }
     if observed { return SemanticAstCollectionOwnershipVerdictOk(); }
     return SemanticAstCollectionOwnershipVerdictError("borrow_boundary_escape",

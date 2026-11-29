@@ -1,0 +1,12 @@
+// Same returns its ref String formal, so kept still borrows the element of
+// rows after ArrayDropOwnedStrings frees it. A ref formal takes a named
+// variable, so no copy stands at the argument. Refused at the argument.
+func Same(ref text: String) -> String { return text; }
+
+func Main() -> Void {
+    var rows: Array<String> = [];
+    ArrayPushOwnedString(rows, Concat("owned", " value"));
+    let kept: String = Same(rows[0]);
+    ArrayDropOwnedStrings(rows);
+    Log(kept);
+}

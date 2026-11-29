@@ -50,8 +50,12 @@ func SemanticAstMapPayloadBackingForNode(
     }
     let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, node);
     if !call.ok { return 0; }
-    if ArrayLength(path) == 0 && SemanticAstCollectionOwnershipBuiltinCall(
-            surfaces.expression_graph, call.call_node, "MapNew") {
+    // A Clone of a map whose MapGet yields a String copies it slot by slot
+    // into new storage (decision 2026-10-24_hashmap_clone_is_deep): a fresh
+    // backing, as MapNew makes.
+    if ArrayLength(path) == 0 && (SemanticAstCollectionOwnershipBuiltinCall(
+            surfaces.expression_graph, call.call_node, "MapNew") ||
+        SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, call.call_node, "Clone")) {
         return call.call_node + 1;
     }
     if ArrayLength(path) == 0 { return 0; }

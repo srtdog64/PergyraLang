@@ -138,7 +138,7 @@ func SemanticAstCollectionExclusiveValueFactsFrom(
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,
-    ref statements: SemanticAstStatementFacts
+    ref statements: SemanticAstStatementFacts, ref landed_nodes: Array<Int>
 ) -> SemanticAstCollectionExclusiveValueFacts {
     var starts: HashMap<String, Int> = MapNew();
     var ends: HashMap<String, Int> = MapNew();
@@ -208,6 +208,12 @@ func SemanticAstCollectionExclusiveValueFactsFrom(
     }
     var consumed: HashMap<String, Int> = facts.consumed;
     var copied: HashMap<String, Int> = MapNew();
+    // Copies an earlier analysis landed are fresh values in this one.
+    var landed_row: Int = 0;
+    while landed_row < ArrayLength(landed_nodes) {
+        MapSet(copied, Concat("landed:", ToString(landed_nodes[landed_row])), 1);
+        landed_row = landed_row + 1;
+    }
     var edges_seen: Int = 0;
     let bound: Int = ArrayLength(signatures.function_node_ids) + ArrayLength(locals.node_ids) + 2;
     var changed: Bool = true;

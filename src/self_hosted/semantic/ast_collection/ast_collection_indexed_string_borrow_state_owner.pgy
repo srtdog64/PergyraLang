@@ -8,6 +8,9 @@ struct SemanticAstIndexedStringBorrowState {
     // The syntax id of the element release (an owned pop or set, or a call
     // whose callee releases elements) that ended a row's loan; 0 otherwise.
     release_sites: Array<Int>;
+    // The release the read-path owner follows for a row's loan: its site
+    // while one release ended it, -1 once a second release or a drop did.
+    release_paths: Array<Int>;
     map_payload_sources: HashMap<String, Int>;
     map_payload_syntax_ids: HashMap<String, Int>;
     map_payload_invalidations: HashMap<String, Int>;
@@ -30,11 +33,13 @@ func SemanticAstIndexedStringBorrowStateForLocals(
     var sources: Array<Int> = [];
     var invalidated: Array<Bool> = [];
     var release_sites: Array<Int> = [];
+    var release_paths: Array<Int> = [];
     var row: Int = 0;
     while row < ArrayLength(locals.node_ids) {
         ArrayPush(sources, 0);
         ArrayPush(invalidated, false);
         ArrayPush(release_sites, 0);
+        ArrayPush(release_paths, 0);
         row = row + 1;
     }
     let map_sources: HashMap<String, Int> = MapNew();
@@ -44,7 +49,7 @@ func SemanticAstIndexedStringBorrowStateForLocals(
     let loan_functions: HashMap<String, Int> = MapNew();
     let none: HashMap<String, Int> = MapNew();
     return SemanticAstIndexedStringBorrowState(
-        locals.ok, sources, invalidated, release_sites, map_sources, map_syntax_ids, map_invalidations, map_functions,
+        locals.ok, sources, invalidated, release_sites, release_paths, map_sources, map_syntax_ids, map_invalidations, map_functions,
         loan_functions, none
     );
 }
@@ -56,11 +61,14 @@ func SemanticAstIndexedStringBorrowStateRetire(
     let source_storage_ids: Array<Int> = state.source_storage_ids;
     let invalidated: Array<Bool> = state.invalidated;
     let release_sites: Array<Int> = state.release_sites;
+    let release_paths: Array<Int> = state.release_paths;
     state.source_storage_ids = [];
     state.invalidated = [];
     state.release_sites = [];
+    state.release_paths = [];
     SemanticAstIndexedStringBorrowSourceStorageRetire(source_storage_ids);
     SemanticAstIndexedStringBorrowInvalidationStorageRetire(invalidated);
     SemanticAstIndexedStringBorrowSourceStorageRetire(release_sites);
+    SemanticAstIndexedStringBorrowSourceStorageRetire(release_paths);
     state.ok = false;
 }

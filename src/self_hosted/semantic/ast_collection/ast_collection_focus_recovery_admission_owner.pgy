@@ -520,3 +520,45 @@ func SemanticAstCollectionFocusRecoveryRetiredLocalUseInvalid(
         syntax_id > MapGet(retired_locals, ToString(binding_id)) &&
         !SemanticAstCollectionFocusRecoveryLocalActive(artifact, facts, function_id, syntax_id, binding_id);
 }
+
+// The focus groups whose uses admission cannot prove, as root keys. A group
+// left out of issuance makes the groups issued without it be checked again:
+// a caller's group may rely on its callee's. Its locals stay ordinary
+// checked bindings.
+func SemanticAstCollectionFocusRecoveryExcludedRoots(
+    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref resolved_leaf_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref statements: SemanticAstStatementFacts,
+    ref assignments: SemanticAstAssignmentFacts, inout values: SemanticAstCollectionExclusiveValueFacts,
+    mutating_formals: HashMap<String, Int>, ref formal_effects: SemanticAstCollectionFormalEffects
+) -> HashMap<String, Int> {
+    var excluded_roots: Array<String> = [];
+    var focus_changed: Bool = true;
+    var focus_round: Int = 0;
+    while focus_changed && focus_round <= ArrayLength(locals.node_ids) {
+        focus_changed = false;
+        // A fresh map each round: issuance keeps it, and the list still grows.
+        var probe_excluded: HashMap<String, Int> = MapNew();
+        var probe_key: Int = 0;
+        while probe_key < ArrayLength(excluded_roots) { MapSet(probe_excluded, Concat("", excluded_roots[probe_key]), 1); probe_key = probe_key + 1; }
+        let probe: SemanticAstCollectionFocusRecoveryFacts = SemanticAstCollectionFocusRecoveryFromResolvedFacts(
+            artifact, signatures, constructors, locals, inferred_types,
+            resolved_leaf_types, surfaces, statements, assignments, values, mutating_formals, probe_excluded);
+        var probe_group: Int = 0;
+        while probe.ok && probe_group < ArrayLength(probe.group_function_ids) {
+            if !SemanticAstCollectionFocusRecoveryUsesReady(artifact, signatures, constructors, locals,
+                    inferred_types, surfaces, assignments, statements, formal_effects, probe, probe_group) {
+                ArrayPushOwnedString(excluded_roots, SemanticAstCollectionFocusRecoveryRootKey(
+                    probe.group_function_ids[probe_group], probe.group_root_binding_ids[probe_group]));
+                focus_changed = true;
+            }
+            probe_group = probe_group + 1;
+        }
+        focus_round = focus_round + 1;
+    }
+    var focus_excluded: HashMap<String, Int> = MapNew();
+    var focus_key: Int = 0;
+    while focus_key < ArrayLength(excluded_roots) { MapSet(focus_excluded, Concat("", excluded_roots[focus_key]), 1); focus_key = focus_key + 1; }
+    return focus_excluded;
+}

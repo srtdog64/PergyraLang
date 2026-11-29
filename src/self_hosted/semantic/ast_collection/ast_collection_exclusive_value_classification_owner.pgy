@@ -29,6 +29,9 @@ func SemanticAstCollectionExclusiveClassify(
     function_id: Int, syntax_id: Int, node: Int, consume: Bool, depth: Int, holder: Int
 ) -> SemanticAstCollectionExclusiveClass {
     if depth > 32 { return SemanticAstCollectionExclusiveShared(); }
+    // A copy an earlier analysis landed here is a fresh value (the next
+    // analysis of decisions 2026-10-20 and 2026-10-21 rule 3).
+    if MapHas(copied, Concat("landed:", ToString(node))) { return SemanticAstCollectionExclusiveFresh(); }
     let literal: SemanticArrayLiteralView = SemanticArrayLiteralViewFromGraph(surfaces.expression_graph, node);
     if literal.ok { return SemanticAstCollectionExclusiveFresh(); }
     let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, node);
@@ -228,6 +231,23 @@ func SemanticAstCollectionExclusiveClassify(
         // root keeps the copy edges already recorded into it.
         if !only_copies && !followed && holder != root_id {
             SemanticAstCollectionExclusiveRecordCopy(surfaces, locals, place, copied, syntax_id);
+            // The copy is a site where the next analysis may land a Clone
+            // (decision 2026-10-21 rule 3), when Clone copies the place whole.
+            let copied_type: Option<String> = SemanticAstCollectionExclusivePlaceType(
+                signatures, constructors, inferred_types, surfaces, function_id, place);
+            if holder > 0 && IsSome(copied_type) &&
+                SemanticAstCollectionExclusiveCloneCopiesWhole(constructors, UnwrapOption(copied_type), 0) {
+                var copied_field: String = "";
+                if ArrayLength(place.chain) > 0 {
+                    let copied_text: Option<String> = SemanticExpressionGraphNodeText(
+                        surfaces.expression_graph, place.chain[0]);
+                    if IsSome(copied_text) { copied_field = UnwrapOption(copied_text); }
+                }
+                SemanticAstCollectionExclusiveRecordCopySite(copied, function_id, syntax_id, node, root_id,
+                    SemanticAstCollectionExclusiveBindingFieldRow(signatures, constructors, locals, inferred_types,
+                        function_id, root_id, copied_field), holder, -1);
+                MapSet(copied, Concat("unfollowed_site:", ToString(node)), 1);
+            }
             return SemanticAstCollectionExclusiveShared();
         }
         var field: String = "";

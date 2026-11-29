@@ -1,0 +1,62 @@
+// The next analysis of a landed copy (decisions 2026-10-20 and 2026-10-21
+// rule 3): which copy sites the plan landed a Clone at are fresh values for
+// the exclusive-value analysis that runs again, and the landing list that
+// analysis starts from. The plan and the fixed point stay with their owners.
+import "ast_collection_exclusive_compiler_clone_owner.pgy";
+import "ast_collection_exclusive_value_field_read_owner.pgy";
+
+// Adds to `landed` each copy site the first analysis could not follow (its
+// holder leaves the tracked definitions) that the plan landed a Clone at,
+// when Clone copies the copied place whole; a site Clone copies only by value
+// stays a shared copy. A followed site keeps the single analysis that already
+// admits its landing. Returns whether `landed` grew.
+func SemanticAstCollectionExclusiveLandCopySites(
+    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref copies: HashMap<String, Int>, ref clone_nodes: Array<Int>, inout landed: Array<Int>
+) -> Bool {
+    let before: Int = ArrayLength(landed);
+    let count: Int = SemanticAstCollectionExclusiveCopyCount(copies, "copy_site_count");
+    var site: Int = 0;
+    while site < count {
+        let key: String = ToString(site);
+        site = site + 1;
+        let node_row: String = Concat("copy_site_node:", key);
+        let function_row: String = Concat("copy_site_function:", key);
+        let syntax_row: String = Concat("copy_site_syntax:", key);
+        if !MapHas(copies, node_row) || !MapHas(copies, function_row) || !MapHas(copies, syntax_row) { continue; }
+        let node: Int = MapGet(copies, node_row);
+        if !MapHas(copies, Concat("unfollowed_site:", ToString(node))) ||
+            !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(clone_nodes, node) ||
+            SemanticAstCollectionExclusiveCompilerCloneNodeSelected(landed, node) { continue; }
+        let place: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionAggregateSinkPlaceForNode(
+            artifact, signatures, locals, inferred_types, surfaces, MapGet(copies, function_row),
+            MapGet(copies, syntax_row), node);
+        let place_type: Option<String> = SemanticAstCollectionExclusivePlaceType(
+            signatures, constructors, inferred_types, surfaces, MapGet(copies, function_row), place);
+        if IsSome(place_type) &&
+            SemanticAstCollectionExclusiveCloneCopiesWhole(constructors, UnwrapOption(place_type), 0) {
+            ArrayPush(landed, node);
+        }
+    }
+    return ArrayLength(landed) > before;
+}
+
+// Refills `nodes` in place for one analysis: the facts' own landings first,
+// then the copies an earlier analysis landed, which stay landed.
+func SemanticAstCollectionExclusiveCompilerCloneNodesRefill(
+    inout nodes: Array<Int>, ref copies: HashMap<String, Int>, ref landed: Array<Int>
+) -> Void {
+    while ArrayLength(nodes) > 0 { ArrayPop(nodes); }
+    let fact_nodes: Array<Int> = SemanticAstCollectionExclusiveCompilerCloneNodes(copies);
+    var row: Int = 0;
+    while row < ArrayLength(fact_nodes) { ArrayPush(nodes, fact_nodes[row]); row = row + 1; }
+    row = 0;
+    while row < ArrayLength(landed) {
+        if !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(nodes, landed[row]) {
+            SemanticAstCollectionExclusiveSelectCompilerCloneNode(nodes, landed[row]);
+        }
+        row = row + 1;
+    }
+}

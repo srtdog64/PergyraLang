@@ -50,6 +50,7 @@ import "../diagnostic_owner.pgy";
 import "ast_collection_ownership_scan_owner.pgy";
 import "ast_collection_exclusive_value_mutation_owner.pgy";
 import "ast_collection_exclusive_statement_mutation_owner.pgy";
+import "ast_collection_exclusive_next_analysis_owner.pgy";
 import "ast_collection_exclusive_value_restoration_owner.pgy";
 import "ast_collection_ownership_member_restoration_owner.pgy";
 import "ast_collection_focus_recovery_admission_owner.pgy";
@@ -280,10 +281,15 @@ func SemanticAstCollectionOwnershipVerdictFromResolvedFactsWithFormalEffects(
         local_row = local_row + 1;
     }
     // Exclusive values and mutating formals are whole-program facts; a scan
-    // of any routine may enter a routine scanned later.
+    // of any routine may enter a routine scanned later. A copy the plan lands
+    // where a value is copied makes that value fresh: the next analysis
+    // (decisions 2026-10-20 and 2026-10-21 rule 3) classifies each landed
+    // copy site as a fresh value, so the sharing it cut no longer refuses.
+    // Landings only grow, and the analysis count is bounded.
+    var landed_copies: Array<Int> = [];
     var exclusive_values: SemanticAstCollectionExclusiveValueFacts = SemanticAstCollectionExclusiveValueFactsFrom(
         artifact, signatures, constructors, locals, initializer_types.inferred_type_names, surfaces,
-        assignments, statements);
+        assignments, statements, landed_copies);
     var growth_sites: HashMap<String, Int> = MapNew();
     let mutating_formals: HashMap<String, Int> = SemanticAstCollectionMutatingFormals(
         artifact, signatures, constructors, locals, initializer_types.inferred_type_names, surfaces,
@@ -297,60 +303,59 @@ func SemanticAstCollectionOwnershipVerdictFromResolvedFactsWithFormalEffects(
             "ast_artifact_invalid",
             SemanticError1("ast_artifact_invalid", "owner", "exclusive_value_facts"), -1, -1);
     }
-    // A group whose uses admission cannot prove is left out of issuance, and
-    // the groups issued without it are checked again: a caller's group may
-    // rely on its callee's. Its locals stay ordinary checked bindings.
-    var excluded_roots: Array<String> = [];
-    var focus_changed: Bool = true;
-    var focus_round: Int = 0;
-    while focus_changed && focus_round <= ArrayLength(locals.node_ids) {
-        focus_changed = false;
-        // A fresh map each round: issuance keeps it, and the list still grows.
-        var probe_excluded: HashMap<String, Int> = MapNew();
-        var probe_key: Int = 0;
-        while probe_key < ArrayLength(excluded_roots) { MapSet(probe_excluded, Concat("", excluded_roots[probe_key]), 1); probe_key = probe_key + 1; }
-        let probe: SemanticAstCollectionFocusRecoveryFacts = SemanticAstCollectionFocusRecoveryFromResolvedFacts(
+    var focus: SemanticAstCollectionFocusRecoveryFacts = SemanticAstCollectionFocusRecoveryFactsEmpty();
+    var compiler_clone_nodes: Array<Int> = [];
+    var analysis: Int = 0;
+    var analyse: Bool = true;
+    while analyse {
+        analyse = false;
+        let focus_excluded: HashMap<String, Int> = SemanticAstCollectionFocusRecoveryExcludedRoots(
             artifact, signatures, constructors, locals, initializer_types.inferred_type_names,
-            resolved_leaf_types, surfaces, statements, assignments, exclusive_values, mutating_formals, probe_excluded);
-        var probe_group: Int = 0;
-        while probe.ok && probe_group < ArrayLength(probe.group_function_ids) {
-            if !SemanticAstCollectionFocusRecoveryUsesReady(artifact, signatures, constructors, locals,
-                    initializer_types.inferred_type_names, surfaces, assignments, statements, formal_effects, probe, probe_group) {
-                ArrayPushOwnedString(excluded_roots, SemanticAstCollectionFocusRecoveryRootKey(
-                    probe.group_function_ids[probe_group], probe.group_root_binding_ids[probe_group]));
-                focus_changed = true;
+            resolved_leaf_types, surfaces, statements, assignments, exclusive_values, mutating_formals, formal_effects);
+        focus = SemanticAstCollectionFocusRecoveryFromResolvedFacts(
+            artifact, signatures, constructors, locals, initializer_types.inferred_type_names,
+            resolved_leaf_types, surfaces, statements, assignments, exclusive_values, mutating_formals, focus_excluded);
+        focus.ok = focus.ok && SemanticAstCollectionFocusRecoveryCurrent(artifact, signatures, constructors, locals,
+            initializer_types.inferred_type_names, surfaces, statements, assignments, formal_effects, focus);
+        // Rebuilt in place, so the scan below receives one current owner of it.
+        SemanticAstCollectionExclusiveCompilerCloneNodesRefill(compiler_clone_nodes, exclusive_values.copies, landed_copies);
+        var planned_clone: Int = 0;
+        while planned_clone < ArrayLength(owned_string_store_clone_nodes) {
+            let node: Int = owned_string_store_clone_nodes[planned_clone];
+            if !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(compiler_clone_nodes, node) &&
+                !SemanticAstCollectionExclusiveSelectCompilerCloneNode(compiler_clone_nodes, node) {
+                return SemanticAstCollectionOwnershipVerdictError("ast_artifact_invalid",
+                    SemanticError1("ast_artifact_invalid", "owner", "owned_string_store_landing_projection"), -1, -1);
             }
-            probe_group = probe_group + 1;
+            planned_clone = planned_clone + 1;
         }
-        focus_round = focus_round + 1;
-    }
-    var focus_excluded: HashMap<String, Int> = MapNew();
-    var focus_key: Int = 0;
-    while focus_key < ArrayLength(excluded_roots) { MapSet(focus_excluded, Concat("", excluded_roots[focus_key]), 1); focus_key = focus_key + 1; }
-    var focus: SemanticAstCollectionFocusRecoveryFacts = SemanticAstCollectionFocusRecoveryFromResolvedFacts(
-        artifact, signatures, constructors, locals, initializer_types.inferred_type_names,
-        resolved_leaf_types, surfaces, statements, assignments, exclusive_values, mutating_formals, focus_excluded);
-    focus.ok = focus.ok && SemanticAstCollectionFocusRecoveryCurrent(artifact, signatures, constructors, locals,
-        initializer_types.inferred_type_names, surfaces, statements, assignments, formal_effects, focus);
-    var compiler_clone_nodes: Array<Int> = SemanticAstCollectionExclusiveCompilerCloneNodes(exclusive_values.copies);
-    var planned_clone: Int = 0;
-    while planned_clone < ArrayLength(owned_string_store_clone_nodes) {
-        let node: Int = owned_string_store_clone_nodes[planned_clone];
-        if !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(compiler_clone_nodes, node) &&
-            !SemanticAstCollectionExclusiveSelectCompilerCloneNode(compiler_clone_nodes, node) {
+        if !SemanticAstCollectionExclusiveSelectFocusPartCopies(focus, surfaces, compiler_clone_nodes) {
             return SemanticAstCollectionOwnershipVerdictError("ast_artifact_invalid",
-                SemanticError1("ast_artifact_invalid", "owner", "owned_string_store_landing_projection"), -1, -1);
+                SemanticError1("ast_artifact_invalid", "owner", "focus_part_copy_landing"), -1, -1);
         }
-        planned_clone = planned_clone + 1;
+        let unproved_copy: Int = SemanticAstCollectionExclusivePlanMutationCopies(
+            artifact, signatures, locals, initializer_types.inferred_type_names, surfaces, statements,
+            assignments, mutating_formals, focus, exclusive_values, compiler_clone_nodes);
+        if unproved_copy > 0 { return SemanticAstCollectionExclusiveMemberMutationRefusal(surfaces, unproved_copy); }
+        if analysis < 3 && SemanticAstCollectionExclusiveLandCopySites(
+                artifact, signatures, constructors, locals, initializer_types.inferred_type_names, surfaces,
+                exclusive_values.copies, compiler_clone_nodes, landed_copies) {
+            // The first analysis's mutating formals and growth sites stay: a
+            // landed copy only removes sharing, so they cover the next one.
+            let first_growth_sites: HashMap<String, Int> = exclusive_values.growth_sites;
+            exclusive_values = SemanticAstCollectionExclusiveValueFactsFrom(
+                artifact, signatures, constructors, locals, initializer_types.inferred_type_names, surfaces,
+                assignments, statements, landed_copies);
+            exclusive_values.growth_sites = first_growth_sites;
+            if !exclusive_values.ok {
+                return SemanticAstCollectionOwnershipVerdictError(
+                    "ast_artifact_invalid",
+                    SemanticError1("ast_artifact_invalid", "owner", "exclusive_value_facts"), -1, -1);
+            }
+            analysis = analysis + 1;
+            analyse = true;
+        }
     }
-    if !SemanticAstCollectionExclusiveSelectFocusPartCopies(focus, surfaces, compiler_clone_nodes) {
-        return SemanticAstCollectionOwnershipVerdictError("ast_artifact_invalid",
-            SemanticError1("ast_artifact_invalid", "owner", "focus_part_copy_landing"), -1, -1);
-    }
-    let unproved_copy: Int = SemanticAstCollectionExclusivePlanMutationCopies(
-        artifact, signatures, locals, initializer_types.inferred_type_names, surfaces, statements,
-        assignments, mutating_formals, focus, exclusive_values, compiler_clone_nodes);
-    if unproved_copy > 0 { return SemanticAstCollectionExclusiveMemberMutationRefusal(surfaces, unproved_copy); }
     SemanticAstCollectionDefinitionApplyInitializerCopies(definitions, compiler_clone_nodes, origin_syntax_ids);
     let storage: SemanticAstCollectionStorageAuthorityFacts = SemanticAstCollectionStorageAuthorityFromDefinitions(
         signatures, locals, surfaces, definitions);

@@ -1,0 +1,21 @@
+// The branch that releases names ends without leaving the routine, so the
+// read after the if is reached from the release. Refused at the read.
+func Replace(inout names: Array<String>) -> Void {
+    ArraySet(names, 0, ToString(99));
+}
+func Run(seed: Int) -> Int {
+    var names: Array<String> = [];
+    ArrayPush(names, ToString(seed));
+    ArrayPush(names, ToString(seed + 1));
+    let name = names[0];
+    var count: Int = 0;
+    if seed > 3 {
+        Replace(names);
+        count = count + 1;
+    } else {
+        count = 2;
+    }
+    Log(name);
+    return count;
+}
+func Main() -> Void { Log(Run(5)); }

@@ -80,7 +80,10 @@ func SemanticAstIndexedStringBorrowLoopReadsAfterRelease(
         remaining = remaining - 1;
     }
     if remaining == 0 { return true; }
-    if outer_loop < 0 { return false; }
+    if outer_loop < 0 ||
+        SemanticAstIndexedStringBorrowReleaseLeavesLoop(artifact, surfaces.node_ids[surface], outer_loop) {
+        return false;
+    }
     // A parent's syntax id precedes its children's, so the loop's surfaces
     // lie between the loop node and the release.
     var earlier: Int = surface;
@@ -129,8 +132,10 @@ func SemanticAstIndexedStringBorrowReleaseElements(
     while row < ArrayLength(state.source_storage_ids) && row < ArrayLength(locals.function_node_ids) {
         if locals.function_node_ids[row] == function_id &&
             SemanticAstIndexedStringBorrowEndsAtElementRelease(state.source_storage_ids[row], released, direct) {
-            state.invalidated[row] = true;
+            state.release_paths[row] = SemanticAstIndexedStringBorrowJoinedReleaseSite(
+                state.invalidated[row], state.release_paths[row], surfaces.node_ids[surface]);
             state.release_sites[row] = surfaces.node_ids[surface];
+            state.invalidated[row] = true;
             if SemanticAstIndexedStringBorrowLoopReadsAfterRelease(
                     artifact, locals, inferred_types, surfaces, assignments, row, surface) {
                 return SemanticAstCollectionOwnershipVerdictError("borrow_boundary_escape",

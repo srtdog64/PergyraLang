@@ -14,6 +14,7 @@ import "ast_collection_indexed_string_borrow_state_owner.pgy";
 import "ast_collection_exclusive_value_exit_flow_owner.pgy";
 import "../ast_assignment_fact_owner.pgy";
 import "ast_collection_ownership_identity_owner.pgy";
+import "ast_collection_exclusive_compiler_clone_owner.pgy";
 
 func SemanticAstIndexedStringBorrowCompleteStore(
     artifact: AstTreeArtifact,
@@ -23,7 +24,7 @@ func SemanticAstIndexedStringBorrowCompleteStore(
     ref assignments: SemanticAstAssignmentFacts,
     ref definitions: SemanticAstCollectionDefinitionFacts,
     ref storage: SemanticAstCollectionStorageAuthorityFacts,
-    ref current_definitions: Array<Int>,
+    ref current_definitions: Array<Int>, ref clone_nodes: Array<Int>,
     inout state: SemanticAstIndexedStringBorrowState,
     root_slot: Int
 ) -> Bool {
@@ -45,7 +46,10 @@ func SemanticAstIndexedStringBorrowCompleteStore(
     let incoming: Int = SemanticAstIndexedStringBorrowSourceForRoot(
         artifact, locals, inferred_types, surfaces, definitions, storage,
         current_definitions, state.source_storage_ids, state.map_payload_none, surface_row, root);
-    if incoming > 0 { carried = incoming; }
+    // A pushed copy (a selected compiler Clone or a builtin Clone) is fresh
+    // text the receiver owns alone.
+    if incoming > 0 && !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(clone_nodes, root) &&
+        !SemanticAstIndexedStringBorrowBuiltinCloneResult(surfaces.expression_graph, root) { carried = incoming; }
     let pushed: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
         artifact, locals, inferred_types, function_id, syntax_id, surfaces.expression_graph, root);
     var surface: Int = 0;
@@ -68,7 +72,9 @@ func SemanticAstIndexedStringBorrowCompleteStore(
                     artifact, locals, inferred_types, surfaces, definitions, storage,
                     current_definitions, state.source_storage_ids, state.map_payload_none, surface,
                     surfaces.expression_graph.roots[value_slot]);
-                if looped > 0 { carried = SemanticAstIndexedStringBorrowSourceJoin(carried, looped); }
+                let looped_root: Int = surfaces.expression_graph.roots[value_slot];
+                if looped > 0 && !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(clone_nodes, looped_root) &&
+                    !SemanticAstIndexedStringBorrowBuiltinCloneResult(surfaces.expression_graph, looped_root) { carried = SemanticAstIndexedStringBorrowSourceJoin(carried, looped); }
             }
         }
         surface = surface + 1;
