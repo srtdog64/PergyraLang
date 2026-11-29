@@ -97,8 +97,10 @@ unadmitted_rc=$?
 set -e
 [[ "$unadmitted_rc" -ne 0 && ! -s "$WORK_DIR/unadmitted.err" ]] ||
     fail "unrelated semantic mismatch changed its failure channels"
-! grep -q '[^[:space:]]' "$WORK_DIR/unadmitted.out" ||
-    fail "unrelated semantic mismatch gained a public identity"
+# It answers with its own receipt (function_signature_invalid), not this one.
+grep -Fq '"code":"PGY_SEM_TYPE_MISMATCH","cause_ir":"semantic:ast:admission","fix_source":"repair-typed-ast-artifact"' \
+    "$WORK_DIR/unadmitted.out" ||
+    fail "unrelated semantic mismatch lost its own receipt or gained this identity"
 
 probe_bin="$WORK_DIR/message-independence-probe"
 [[ "$PGY" == *.exe ]] && probe_bin="$probe_bin.exe"

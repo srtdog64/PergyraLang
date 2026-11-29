@@ -590,12 +590,3 @@ func ParseExprFactIn(
     }
     return fact;
 }
-
-// Compatibility text is a projection of the canonical parser fact, never a
-// second parse path. Without a source context the refusal still names its
-// code; it cannot name a position.
-func ParseExpr(content: String, content_extent: Int, start: Int, cursor_out: Array<Int>) -> String {
-    return ParseExprFactIn(
-        ParserSourceLocationContextUnknown(), content, content_extent, start, cursor_out
-    ).text;
-}

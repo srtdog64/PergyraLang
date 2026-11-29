@@ -36,7 +36,8 @@ func SemanticPublicDiagnosticIdentityForOwnedCode(
     if code == "slice_storage_invalidation" {
         return SemanticPublicDiagnosticIdentity(true, "semantic:borrow_escape", "reduce-scope-or-retry");
     }
-    if code == "compiler_internal_builtin" {
+    if code == "compiler_internal_builtin" || code == "array_drop_storage_arity" ||
+        code == "array_drop_storage_requires_array" {
         return SemanticPublicDiagnosticIdentity(true, "semantic:builtin:signature_mismatch", "match-builtin-signature");
     }
     if code == "builtin_name_reserved" {
@@ -60,7 +61,9 @@ func SemanticPublicDiagnosticIdentityForOwnedCode(
     if code == "action_ability_unsatisfied" || code == "zone_authority_ability_unsatisfied" {
         return SemanticPublicDiagnosticIdentity(true, "semantic:ability_contract", "align-ability-generics-or-fields");
     }
-    if code == "intent_retry_unavailable" || code == "intent_step_clause_not_bool" || code == "intent_child_cycle" || code == "intent_compensation_missing" {
+    if code == "intent_retry_unavailable" || code == "intent_step_clause_not_bool" || code == "intent_child_cycle" ||
+        code == "intent_compensation_missing" || code == "intent_predicate_plan_unavailable" ||
+        code == "intent_signature_invalid" {
         return SemanticPublicDiagnosticIdentity(true, "semantic:intent_step", "check-intent-step-lowering");
     }
     if code == "enum_variant_redeclaration" || code == "local_name_rebound" {
@@ -143,9 +146,50 @@ func SemanticPublicDiagnosticIdentityForOwnedCode(
         return SemanticPublicDiagnosticIdentity(
             true, "semantic:zone:spawn_transport", "pass-projected-value-or-keep-zone-local");
     }
-    if code == "ast_artifact_invalid" {
+    // A parser-owned fact the checker cannot admit: the program may be valid
+    // and native may admit it, so the cause names the AST admission.
+    if code == "ast_artifact_invalid" || code == "function_signature_invalid" ||
+        code == "local_binding_invalid" || code == "destructure_binding_invalid" {
         return SemanticPublicDiagnosticIdentity(
             true, "semantic:ast:admission", "repair-typed-ast-artifact");
+    }
+    // A type the checker's facts do not resolve; native may infer it.
+    if code == "initializer_type_unresolved" || code == "assignment_type_unresolved" ||
+        code == "statement_type_unresolved" {
+        return SemanticPublicDiagnosticIdentity(true, "semantic:infer:no_source", "annotate-binding-type");
+    }
+    if code == "destructure_initializer_not_array" {
+        return SemanticPublicDiagnosticIdentity(
+            true, "semantic:destructuring:arity_mismatch", "align-destructuring-arity");
+    }
+    if code == "entrypoint_cardinality" {
+        return SemanticPublicDiagnosticIdentity(true, "semantic:entrypoint:cardinality", "declare-one-main");
+    }
+    if code == "named_value_boundary_argument_required" {
+        return SemanticPublicDiagnosticIdentity(
+            true, "semantic:move:source_not_named", "bind-to-named-variable-before-move");
+    }
+    if code == "generic_argument_count_mismatch" || code == "generic_argument_type_invalid" {
+        return SemanticPublicDiagnosticIdentity(true, "semantic:generic:args_invalid", "align-generic-arg-list");
+    }
+    if code == "option_concrete_type_required" {
+        return SemanticPublicDiagnosticIdentity(true, "c_codegen:type:unsupported", "annotate-concrete-type");
+    }
+    if code == "collection_ownership_unresolved" {
+        return SemanticPublicDiagnosticIdentity(
+            true, "semantic:collection_ownership:unresolved", "bind-collection-through-admitted-boundary");
+    }
+    if code == "capability_fact_invalid" {
+        return SemanticPublicDiagnosticIdentity(true, "semantic:capability:fact_invalid", "repair-capability-facts");
+    }
+    if code == "parse_syntax" {
+        return SemanticPublicDiagnosticIdentity(true, "parse:unexpected_token", "check-syntax");
+    }
+    if code == "input_missing" {
+        return SemanticPublicDiagnosticIdentity(true, "semantic:input:missing", "pass-source-path");
+    }
+    if code == "unregistered_diagnostic_code" {
+        return SemanticPublicDiagnosticIdentity(true, "semantic:diagnostic:unregistered", "register-diagnostic-code");
     }
     if code == "generic_constraint_unsatisfied" {
         return SemanticPublicDiagnosticIdentity(true, "semantic:class_contract", "satisfy-generic-bound-or-widen");
@@ -379,12 +423,34 @@ func SemanticPublicDiagnosticReceiptWirePayload(
     );
 }
 
+// The text renderer names a code the code owner does not register as
+// `unregistered_diagnostic_code`; the receipt names the same code.
+func SemanticPublicDiagnosticStableCode(code: String) -> String {
+    if SemanticDiagnosticCodeKnown(code) { return code; }
+    return "unregistered_diagnostic_code";
+}
+
+// Every registered code renders a ready receipt. A code with no identity or
+// public code would answer a JSON request with no receipt at all.
+func SemanticPublicDiagnosticReceiptRegistryComplete() -> Bool {
+    let codes: Array<String> = SemanticDiagnosticCodes();
+    var i: Int = 0;
+    while i < ArrayLength(codes) {
+        let receipt: SemanticPublicDiagnosticReceipt =
+            SemanticPublicDiagnosticReceiptFromOwnedFacts(codes[i], "registry row");
+        if !SemanticPublicDiagnosticReceiptReadyFor(receipt, codes[i]) { return false; }
+        i = i + 1;
+    }
+    return true;
+}
+
 func SemanticDiagnosticPayloadForPublicBoundary(
-    code: String,
+    raw_code: String,
     message: String,
     emit_json_receipt: Bool
 ) -> String {
     if !emit_json_receipt { return message; }
+    let code: String = SemanticPublicDiagnosticStableCode(raw_code);
     let receipt: SemanticPublicDiagnosticReceipt =
         SemanticPublicDiagnosticReceiptFromOwnedFacts(code, message);
     if !SemanticPublicDiagnosticReceiptReadyFor(receipt, code) {
@@ -413,9 +479,10 @@ func SemanticDiagnosticPayloadForPublicBoundaryAt(
     let spanned: String =
         SelfHostDiagnostic_WithSpan(message, AstSourceSpanText(span));
     if !emit_json_receipt { return spanned; }
+    let stable_code: String = SemanticPublicDiagnosticStableCode(code);
     let receipt: SemanticPublicDiagnosticReceipt =
-        SemanticPublicDiagnosticReceiptFromOwnedFacts(code, spanned);
-    if !SemanticPublicDiagnosticReceiptReadyFor(receipt, code) {
+        SemanticPublicDiagnosticReceiptFromOwnedFacts(stable_code, spanned);
+    if !SemanticPublicDiagnosticReceiptReadyFor(receipt, stable_code) {
         return "";
     }
     return SemanticPublicDiagnosticReceiptWirePayload(receipt,

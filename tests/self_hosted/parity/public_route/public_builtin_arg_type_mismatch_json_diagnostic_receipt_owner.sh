@@ -110,8 +110,10 @@ for item in "no-oracle:$NO_ORACLE_UNADMITTED_REL"; do
     set -e
     [[ "$rc" -ne 0 && ! -s "$WORK_DIR/$label.err" ]] ||
         fail "$label exclusion changed its private channels"
-    ! grep -q '[^[:space:]]' "$WORK_DIR/$label.out" ||
-        fail "$label exclusion gained builtin admission"
+    # It answers with its own receipt (option_concrete_type_required).
+    grep -Fq '"code":"PGY_C_TYPE_UNSUPPORTED","cause_ir":"c_codegen:type:unsupported","fix_source":"annotate-concrete-type"' \
+        "$WORK_DIR/$label.out" ||
+        fail "$label exclusion gained builtin admission or lost its own receipt"
 done
 
 probe_bin="$WORK_DIR/message-independence-probe"

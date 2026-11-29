@@ -102,9 +102,11 @@ func ParsePrimaryFact(
             }
         } else {
             ArraySet(cursor_out, 0, i);
-            var pipe_body: String = ParseExpr(content, content_extent, i, cursor_out);
+            // An invalid body is this primary's failure: the caller holding
+            // the source context refuses it at its position.
+            let pipe_body: ParserExpressionFact = ParseExprFact(content, content_extent, i, cursor_out);
+            if !pipe_body.ok { return pipe_body; }
             i = cursor_out[0];
-            pipe_body = pipe_body;
         }
         base = Concat("lambda(", Concat(lam_params, ")"));
     } else if c == "(" {
@@ -236,9 +238,9 @@ func ParsePrimaryFact(
                 }
             } else {
                 ArraySet(cursor_out, 0, i);
-                var body_expr: String = ParseExpr(content, content_extent, i, cursor_out);
+                let body_expr: ParserExpressionFact = ParseExprFact(content, content_extent, i, cursor_out);
+                if !body_expr.ok { return body_expr; }
                 i = cursor_out[0];
-                body_expr = body_expr;
             }
             base = Concat("lambda(", Concat(lam_params, ")"));
         } else {

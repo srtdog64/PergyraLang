@@ -145,6 +145,7 @@ func SemanticDiagnosticPublicLayer(code: String) -> String {
         code == "zone_value_reassignment_requires_transfer" ||
         code == "zone_value_parameter_requires_transfer" ||
         code == "zone_spawn_transport_unavailable" || code == "slot_borrow_escape" ||
+        code == "collection_ownership_unresolved" ||
         SemanticDiagnosticSlotReleaseCode(code) { return "resource"; }
     if !SemanticDiagnosticCodeKnown(code) { return ""; }
     return "type";
@@ -232,9 +233,21 @@ func SemanticDiagnosticOracleCode(code: String) -> String {
     if code == "zone_spawn_transport_unavailable" {
         return "PGY_SEM_BORROW_ESCAPE";
     }
-    if code == "ast_artifact_invalid" {
+    // A missing self-host fact takes the public class of the construct it
+    // belongs to; the receipt's cause names the fact (public_diagnostic_receipt_owner).
+    if code == "ast_artifact_invalid" || code == "function_signature_invalid" ||
+        code == "local_binding_invalid" || code == "input_missing" ||
+        code == "unregistered_diagnostic_code" {
         return "PGY_SEM_TYPE_MISMATCH";
     }
+    if code == "initializer_type_unresolved" || code == "assignment_type_unresolved" ||
+        code == "statement_type_unresolved" {
+        return "PGY_SEM_INFER_REQUIRED";
+    }
+    // Native has no entrypoint code: a program with no Main fails to link.
+    if code == "entrypoint_cardinality" { return "PGY_SEM_UNDEFINED_SYMBOL"; }
+    if code == "capability_fact_invalid" { return "PGY_SEM_EFFECT_CONFLICT"; }
+    if code == "collection_ownership_unresolved" { return "PGY_SEM_BORROW_ESCAPE"; }
     if code == "builtin_arg_type_mismatch" {
         return "PGY_SEM_BUILTIN_ARGS_INVALID";
     }

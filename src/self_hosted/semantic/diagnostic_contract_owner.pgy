@@ -377,6 +377,7 @@ func SemanticVerdictPayloadContractReady() -> Bool {
     if !SemanticPublicDiagnosticReceiptMessageIndependenceReady() {
         return false;
     }
+    if !SemanticPublicDiagnosticReceiptRegistryComplete() { return false; }
     if !SemanticEnumPayloadVariantDiagnosticReceiptReady() {
         return false;
     }

@@ -115,8 +115,11 @@ for base in $EXCLUDED_FIXTURES; do
     set -e
     [[ "$excluded_rc" -ne 0 && ! -s "$WORK_DIR/$base.excluded.err" ]] ||
         fail "$base changed its excluded failure channels"
-    ! grep -q '[^[:space:]]' "$WORK_DIR/$base.excluded.out" ||
-        fail "$base gained the logical-operand public identity"
+    # Each answers with its own receipt, not this one.
+    own='"code":"PGY_SEM_TYPE_MISMATCH","cause_ir":"semantic:ast:admission","fix_source":"repair-typed-ast-artifact"'
+    [[ "$base" != bad_issome_none_call ]] || own='"code":"PGY_C_TYPE_UNSUPPORTED","cause_ir":"c_codegen:type:unsupported","fix_source":"annotate-concrete-type"'
+    grep -Fq "$own" "$WORK_DIR/$base.excluded.out" ||
+        fail "$base gained the logical-operand public identity or lost its own receipt"
 done
 
 probe_bin="$WORK_DIR/message-independence-probe"
