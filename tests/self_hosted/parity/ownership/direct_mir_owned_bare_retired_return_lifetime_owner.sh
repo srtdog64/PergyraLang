@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Branch returns transfer the callee's Array. A copied push operand ends at the call.
+# Branch returns transfer the callee's Array. A copied push operand ends at
+# the call. An exit before an Array declaration owes no retirement.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -21,6 +22,23 @@ WORK_REL="${WORK_DIR#"$ROOT_DIR"/}"
 cd "$ROOT_DIR"
 "$DRIVER" --emit-mir-json-verified "$SOURCE" -o "$WORK_REL/program.mir.json" \
     >"$WORK_DIR/producer.log" 2>&1 || fail "source-to-MIR refused"
+cat >"$WORK_DIR/live-exit.pgy" <<'PGY'
+func Count(skip: Bool) -> Int {
+    var names: Array<String> = [];
+    ArrayPushOwnedString(names, "entry");
+    if skip { return 0; }
+    let result: Int = ArrayLength(names);
+    ArrayDropOwnedStrings(names);
+    return result;
+}
+func Main() -> Int {
+    Log(Count(true));
+    Log(Count(false));
+    return 0;
+}
+PGY
+"$DRIVER" --emit-mir-json-verified "$WORK_REL/live-exit.pgy" -o "$WORK_REL/live-exit.mir.json" \
+    >"$WORK_DIR/live-exit.producer.log" 2>&1 || fail "live exit no longer reaches CFG replay"
 python3 - "$WORK_DIR/program.mir.json" "$WORK_DIR/forged.mir.json" \
     "$WORK_DIR/missing-result.mir.json" "$WORK_DIR/missing-push.mir.json" \
     "$WORK_DIR/wrong-callee.mir.json" <<'PY'
@@ -73,7 +91,7 @@ if len(pushes) != 1 or (
 pushes[0]["collection_ownership_receipt"] = None
 json.dump(document, open(sys.argv[4], "w", encoding="utf-8"))
 PY
-printf '3\nab\nfixed\nbranch\n1\nfallback\n' >"$WORK_DIR/expected"
+printf '3\nab\nfixed\nbranch\n1\nfallback\n0\n0\n5\n0\n5\n' >"$WORK_DIR/expected"
 "$CLANG" -DPGY_LLVM_ENABLED -Isrc -Isrc/runtime -O0 -g \
     -fsanitize=address -fno-omit-frame-pointer -c src/runtime/pgy_runtime_lib.c \
     -o "$WORK_DIR/runtime.o" >"$WORK_DIR/runtime.compile.log" 2>&1 ||
@@ -91,8 +109,10 @@ for backend in c llvm; do
             -Isrc -Isrc/runtime -pthread "$artifact" -lm -o "$WORK_DIR/c.exe" \
             >"$WORK_DIR/c.compile.log" 2>&1 || fail "C artifact did not compile"
     else
+        sed -E 's/^(define [^{]*\))([^{]*)\{[[:space:]]*$/\1\2 sanitize_address {/' \
+            "$artifact" >"$WORK_DIR/program.asan.ll"
         "$CLANG" -x ir -O0 -g -fsanitize=address -fno-omit-frame-pointer \
-            "$artifact" -x none "$WORK_DIR/runtime.o" -pthread -lm \
+            "$WORK_DIR/program.asan.ll" -x none "$WORK_DIR/runtime.o" -pthread -lm \
             -o "$WORK_DIR/llvm.exe" >"$WORK_DIR/llvm.compile.log" 2>&1 ||
             fail "LLVM artifact did not compile"
     fi
@@ -101,6 +121,13 @@ for backend in c llvm; do
         fail "$backend leaked or failed under ASan/LSan"
     cmp -s "$WORK_DIR/expected" "$WORK_DIR/$backend.run" ||
         fail "$backend runtime output drifted"
+    if "$DRIVER" "--mir-json-backend=$backend" "$WORK_REL/live-exit.mir.json" \
+        -o "$WORK_REL/live-exit.$extension" >"$WORK_DIR/$backend.live-exit.log" 2>&1; then
+        fail "$backend accepted a live exit as a return before birth"
+    fi
+    [[ ! -e "$WORK_DIR/live-exit.$extension" ]] || fail "$backend published the live exit"
+    grep -Fq 'stage=collection_ownership_transition' "$WORK_DIR/$backend.live-exit.log" ||
+        fail "$backend live exit did not reach ownership replay"
     for invalid in forged missing-result missing-push wrong-callee; do
         if "$DRIVER" "--mir-json-backend=$backend" "$WORK_REL/$invalid.mir.json" \
             -o "$WORK_REL/$invalid.$extension" >"$WORK_DIR/$backend.$invalid.log" 2>&1; then
@@ -133,4 +160,4 @@ if ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 timeout 30 \
 fi
 grep -Fq 'LeakSanitizer: detected memory leaks' "$WORK_DIR/mutant.sanitizer.log" ||
     fail "mutant failed for a reason other than its leaked source"
-echo "[$LABEL] C/LLVM returned cleanup, fresh source retirement and refusal: PASS"
+echo "[$LABEL] C/LLVM returned cleanup, pre-birth exits, fresh source retirement and refusal: PASS"

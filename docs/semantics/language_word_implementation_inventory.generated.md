@@ -183,7 +183,7 @@ evidence.
 | `var` | reserved | native+self_host | 6 | 2 | 0 | 1208 | completion, hover, TextMate:keyword.declaration.pergyra | native+selfhost-typed |
 | `vessel` | reserved | native+self_host | 10 | 6 | 0 | 12 | TextMate:storage.type.pergyra | native+selfhost-typed |
 | `where` | reserved | native+self_host | 6 | 5 | 0 | 34 | completion, hover, TextMate:keyword.other.intent.pergyra | native+selfhost-typed |
-| `while` | reserved | native+self_host | 3 | 1 | 0 | 388 | TextMate:keyword.control.pergyra | native+selfhost-typed |
+| `while` | reserved | native+self_host | 3 | 1 | 0 | 389 | TextMate:keyword.control.pergyra | native+selfhost-typed |
 | `who` | contextual | native+self_host | 2 | 2 | 0 | 30 | completion, hover, TextMate:keyword.other.intent.pergyra | native+selfhost-typed |
 | `with` | reserved | native+self_host | 13 | 5 | 0 | 76 | completion, hover, TextMate:keyword.control.pergyra | native+selfhost-typed |
 | `within` | contextual | native+self_host | 5 | 2 | 0 | 21 | completion, hover, TextMate:keyword.other.domain.pergyra | native+selfhost-typed |

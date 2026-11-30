@@ -21,6 +21,31 @@ func Forward(extended: Bool) -> Array<String> {
     return fallback;
 }
 
+func Count(skip: Bool, count: Int) -> Int {
+    if skip { return 0; }
+    var names: Array<String> = [];
+    var row: Int = 0;
+    while row < count {
+        ArrayPushOwnedString(names, "entry");
+        row = row + 1;
+    }
+    let result: Int = ArrayLength(names);
+    ArrayDropOwnedStrings(names);
+    return result;
+}
+
+func CountGenerations(limit: Int) -> Int {
+    var row: Int = 0;
+    var size: Int = 0;
+    while row < limit {
+        var scratch: Array<String> = [];
+        ArrayPush(scratch, "token");
+        size = size + ArrayLength(scratch);
+        row = row + 1;
+    }
+    return size;
+}
+
 func Main() -> Void {
     let values: Array<String> = Forward(true);
     Log(ArrayLength(values));
@@ -30,4 +55,9 @@ func Main() -> Void {
     let plain: Array<String> = Forward(false);
     Log(ArrayLength(plain));
     Log(plain[0]);
+    Log(Count(true, 5));
+    Log(Count(false, 0));
+    Log(Count(false, 5));
+    Log(CountGenerations(0));
+    Log(CountGenerations(5));
 }

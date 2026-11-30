@@ -1,8 +1,15 @@
 // CFG fixed-point owner for receipt-tracked collection ownership transitions.
 
 import "direct_mir_scalar_program_collection_ownership_transition_policy_owner.pgy";
+import "direct_mir_scalar_program_owned_collection_definition_owner.pgy";
+import "direct_mir_scalar_program_owned_array_string_move_flow_owner.pgy";
+import "direct_mir_scalar_program_owned_array_string_move_use_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_program_routine_partition_owner.pgy";
 import "../../../mir_lower/routine_fact_index_schema_owner.pgy";
+
+// The low part is the joined state of paths that reached the declaration.
+// Keep the possibility of an uncreated binding until the next use or birth.
+func DirectMirCollectionOwnershipCfgUnbornFlag() -> Int { return 8; }
 
 func DirectMirCollectionOwnershipCfgStateJoin(left: Int, right: Int) -> Int {
     // Zero is pending predecessor evidence, not semantic UNKNOWN ownership.
@@ -31,7 +38,9 @@ func DirectMirCollectionOwnershipCfgBlockOutput(
     operation_offset: Int,
     block: Int,
     local_row: Int,
-    input_state: Int
+    input_state: Int,
+    birth_operation: Int,
+    inout preceding_generation: Int
 ) -> Int {
     if block < 0 || block >= ArrayLength(storage.blocks.operation_starts) ||
         block >= ArrayLength(storage.blocks.operation_counts) {
@@ -44,7 +53,17 @@ func DirectMirCollectionOwnershipCfgBlockOutput(
         end - operation_offset > ArrayLength(receipt_effects) {
         return 0;
     }
+    let unborn: Int = DirectMirCollectionOwnershipCfgUnbornFlag();
     while operation < end {
+        if operation == birth_operation {
+            // The replacement owner must account for a live predecessor
+            // before the new zero descriptor can supersede it.
+            preceding_generation = state % unborn;
+            state = DirectMirCollectionOwnershipStateEmpty();
+        } else if state >= unborn && DirectMirScalarProgramOperationUsesLocal(
+                storage, expressions, operation, local_row) {
+            return 0;
+        }
         var operation_local: Int = -1;
         let receipt_effect: Int = receipt_effects[operation - operation_offset];
         let effect: Int = DirectMirCollectionOwnershipExpectedOperationEffect(
@@ -56,6 +75,10 @@ func DirectMirCollectionOwnershipCfgBlockOutput(
         }
         operation = operation + 1;
     }
+    if state >= unborn && (DirectMirScalarProgramExpressionGraphLocalUseCount(
+            expressions, storage.blocks.condition_expression_rows[block], local_row) > 0 ||
+        !DirectMirScalarProgramReturnExpressionLocalUseAbsent(
+            expressions, storage.blocks.return_expression_rows[block], local_row)) { return 0; }
     return state;
 }
 
@@ -67,7 +90,9 @@ func DirectMirCollectionOwnershipCfgTerminalState(
     operation_offset: Int,
     routine: Int,
     local_row: Int,
-    initial_state: Int
+    initial_state: Int,
+    empty_literal: Bool,
+    inout preceding_generation: Int
 ) -> Int {
     let block_count: Int = ArrayLength(index.block_starts);
     let block_start: Int = DirectMirScalarProgramRoutinePartitionStart(
@@ -85,6 +110,20 @@ func DirectMirCollectionOwnershipCfgTerminalState(
         block_start + block_count > ArrayLength(storage.blocks.operation_starts) ||
         block_start + block_count > ArrayLength(storage.blocks.operation_counts) {
         return 0;
+    }
+
+    var birth_operation: Int = -1;
+    var entry_state: Int = initial_state;
+    let unborn: Int = DirectMirCollectionOwnershipCfgUnbornFlag();
+    if empty_literal {
+        birth_operation = DirectMirScalarProgramOwnedArrayStringMoveDefinitionOperation(
+            storage, routine, local_row);
+        let definition: DirectMirOwnedCollectionDefinition =
+            DirectMirOwnedCollectionDefinitionFrom(storage, expressions, birth_operation);
+        if !definition.ok || definition.target != local_row || definition.producer != 4 ||
+            ArrayLength(DirectMirScalarProgramArrayStringLiteralOperandRows(
+                expressions, definition.source)) != 0 { return 0; }
+        entry_state = unborn;
     }
 
     var expected_operation: Int = storage.blocks.operation_starts[block_start];
@@ -118,16 +157,17 @@ func DirectMirCollectionOwnershipCfgTerminalState(
         while block_row < block_count {
             if index.block_reachable[block_row] {
                 var joined: Int = 0;
-                if block_row == 0 { joined = initial_state; }
+                if block_row == 0 { joined = entry_state; }
                 var predecessor: Int = 0;
                 while predecessor < block_count {
                     if index.block_reachable[predecessor] &&
                         (index.block_succ_true[predecessor] == block_row ||
                          index.block_succ_false[predecessor] == block_row) {
-                        joined = DirectMirCollectionOwnershipCfgStateJoin(
-                            joined, outputs[predecessor]
-                        );
-                        if joined < 0 { return 0; }
+                        let prior: Int = outputs[predecessor];
+                        let material: Int = DirectMirCollectionOwnershipCfgStateJoin(joined % unborn, prior % unborn);
+                        if material < 0 { return 0; }
+                        if joined >= unborn || prior >= unborn { joined = material + unborn; }
+                        else { joined = material; }
                     }
                     predecessor = predecessor + 1;
                 }
@@ -135,7 +175,7 @@ func DirectMirCollectionOwnershipCfgTerminalState(
                     let output: Int = DirectMirCollectionOwnershipCfgBlockOutput(
                         storage, expressions, receipt_effects, operation_offset,
                         block_start + block_row,
-                        local_row, joined
+                        local_row, joined, birth_operation, preceding_generation
                     );
                     if output == 0 { return 0; }
                     if inputs[block_row] != joined || outputs[block_row] != output {
@@ -165,7 +205,7 @@ func DirectMirCollectionOwnershipCfgTerminalState(
             }
             if left < 0 && right < 0 {
                 terminal = DirectMirCollectionOwnershipCfgStateJoin(
-                    terminal, outputs[block_row]
+                    terminal, outputs[block_row] % unborn
                 );
                 if terminal < 0 { return 0; }
             }

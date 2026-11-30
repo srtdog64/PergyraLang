@@ -100,6 +100,20 @@ func DirectMirArrayStringElementLoanLeavesRoutine(
     return false;
 }
 
+func DirectMirArrayStringReplacementModeForState(state: Int) -> Int {
+    if state == DirectMirCollectionOwnershipStateOwned() { return 2; }
+    if state == DirectMirCollectionOwnershipStateBorrowed() ||
+        state == DirectMirCollectionOwnershipStateEmpty() ||
+        state == DirectMirCollectionOwnershipStateUnknown() { return 1; }
+    return 0;
+}
+
+func DirectMirArrayStringReplacementCoversGeneration(prior: Int, mode: Int) -> Bool {
+    return prior == 0 || prior == DirectMirCollectionOwnershipStateEmpty() ||
+        prior == DirectMirCollectionOwnershipStateRetired() ||
+        DirectMirArrayStringReplacementModeForState(prior) == mode;
+}
+
 // `flow_release`: the owned-collection flow proved that the local's one
 // fresh definition (a map-key snapshot, a clone or a call result) is reached
 // only with the zero descriptor or the live generation it replaces.
@@ -109,11 +123,7 @@ func DirectMirArrayStringReplacementModeFromOwners(
     ref callables: DirectMirScalarCfgProgramCallableInventory,
     routine: Int, local_row: Int, state: Int, flow_release: Bool
 ) -> Int {
-    var mode: Int = 0;
-    if state == DirectMirCollectionOwnershipStateOwned() { mode = 2; }
-    if state == DirectMirCollectionOwnershipStateBorrowed() ||
-        state == DirectMirCollectionOwnershipStateEmpty() ||
-        state == DirectMirCollectionOwnershipStateUnknown() { mode = 1; }
+    let mode: Int = DirectMirArrayStringReplacementModeForState(state);
     if mode == 0 { return 0; }
     // A loan of the previous generation's owned text may still be read after
     // the definition replaces it: that generation is not private, so it is

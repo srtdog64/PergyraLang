@@ -96,16 +96,6 @@ func DirectMirCollectionOwnershipOwnerParameterReceiptReady(
          (effect == 2 || effect == 5));
 }
 
-func DirectMirCollectionOwnershipTrackedRowForLocal(
-    ref routine_ordinals: Array<Int>, ref local_rows: Array<Int>,
-    routine: Int,
-    local_row: Int
-) -> Int {
-    return DirectMirScalarProgramCollectionOwnershipTransitionRowIn(
-        routine_ordinals, local_rows, routine, local_row
-    );
-}
-
 func DirectMirCollectionOwnershipOperationSetRequiresTransition(
     ref storage: DirectMirScalarCfgProgramGraphStorage,
     ref expressions: DirectMirScalarProgramExpressionSet,
@@ -199,6 +189,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
     var cfg_rows: Array<Int> = [];
     // 1 where the row's owned flow issued the replacement of its definition.
     var flow_releases: Array<Int> = [];
+    var preceding_generations: Array<Int> = [];
     var aggregate_return_transfer_rows: Array<Int> = [];
     var ownership_row: Int = 0;
     while ownership_row < ArrayLength(
@@ -265,6 +256,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                     initial_state =
                         DirectMirCollectionOwnershipStateUnknown();
                 }
+                var preceding_generation: Int = 0;
                 if owned {
                     let flow: DirectMirOwnedCollectionFlow = DirectMirOwnedCollectionFlowFrom(
                         index, storage, expressions, callables,
@@ -281,13 +273,14 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                     initial_state = DirectMirCollectionOwnershipCfgTerminalState(
                         index, storage, expressions, receipt_plan.effect_kinds,
                         operation_offset, routine, matched_local,
-                        initial_state
+                        initial_state, origin == "empty-literal", preceding_generation
                     );
                     if initial_state == 0 {
                         return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
                     }
                     ArrayPush(cfg_rows, ArrayLength(routines) - 1);
                 }
+                ArrayPush(preceding_generations, preceding_generation);
                 ArrayPush(states, initial_state);
                 if handed { ArrayPush(handed_off, 1); } else { ArrayPush(handed_off, 0); }
                 if retired && index.collection_ownership_facts.origins[
@@ -322,7 +315,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                 operation, local_offset, local_offset + storage.routines.local_counts[routine]);
             if local_row >= 0 { expected_effect = 6; }
         }
-        let tracked: Int = DirectMirCollectionOwnershipTrackedRowForLocal(routines, locals, routine, local_row);
+        let tracked: Int = DirectMirScalarProgramCollectionOwnershipTransitionRowIn(routines, locals, routine, local_row);
         var cfg_derived_effect: Int = 0;
         if tracked >= 0 {
             var next: Int = 0;
@@ -483,16 +476,21 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
     while replacement_row < ArrayLength(routines) {
         // A handed-off binding is defined once and its storage left with the
         // record: there is nothing to release at a replacement.
+        var mode: Int = 0;
+        let relative_row: Int = replacement_row - ArrayLength(fact.routine_ordinals);
         if handed_off[replacement_row] == 1 {
             if states[replacement_row] == DirectMirCollectionOwnershipStateRetired() {
                 return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
             }
-            ArrayPush(replacements, 0);
         } else {
-            ArrayPush(replacements, DirectMirArrayStringReplacementModeFromOwners(
+            mode = DirectMirArrayStringReplacementModeFromOwners(
                 storage, expressions, callables, routine, locals[replacement_row], states[replacement_row],
-                flow_releases[replacement_row - ArrayLength(fact.routine_ordinals)] == 1));
+                flow_releases[relative_row] == 1);
         }
+        if !DirectMirArrayStringReplacementCoversGeneration(preceding_generations[relative_row], mode) {
+            return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
+        }
+        ArrayPush(replacements, mode);
         replacement_row = replacement_row + 1;
     }
     return DirectMirScalarProgramCollectionOwnershipTransitionFact(

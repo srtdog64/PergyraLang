@@ -129,6 +129,57 @@ reproduces it. The native oracle prints `original` and then `changed`.
   element-loan checks. Re-run source admission, bootstrap, and the unchanged
   full-input bounds before advancing the rung.
 
+## Current CFG and collection boundary (2026-11-30)
+
+See the [fixed-input run](../truth/evidence/2026-11-30_general_mir_record_array_phi.md)
+for the record-array phi consumers and the next collection ownership refusal.
+The [replacement run](../truth/evidence/2026-11-30_record_array_replacement_cleanup.md)
+and [generation replay run](../truth/evidence/2026-11-30_array_string_generation_replay.md)
+record the subsequent validation and the field-publication boundary.
+
+The record-array replacement and exit cleanup uses the existing owned-local
+lifetime fact. A phi forwards the binding; every actual write must have a
+typed fresh literal buffer with the same storage-only release recipe. Use
+the admitted operation and local identities. Require non-retaining uses
+across every reachable generation before issuing that recipe. The C and
+LLVM assignment and exit consumers already evaluate the new value before
+releasing the old descriptor and use the same recipe. Missing ownership
+proof grants no release, including for parameters, borrowed assignments and
+retaining carriers. The falsifiers are repeated allocating branches and
+backedges, a borrowed incoming value, and a bad phi predecessor. Compare
+native output and both instrumented backends before retrying the fixed MIR.
+
+The first Array<String> refusal uses the receipt CFG for an empty local.
+Join the exact local to its typed literal definition using the existing
+definition query. The flow starts before that definition and applies the
+empty state only at it. A return that never reaches the definition owes
+no retirement. A join keeps the possibility of an uncreated binding, and
+an operation or terminator that reads it requires a birth on every path.
+Exits reached after the definition must still agree on their checked
+disposition. A missing birth, conflicting receipt or drop after an
+earlier drop must refuse. A declaration on a backedge records its actual
+incoming generation. A live predecessor requires the matching existing
+replacement mode before the plan is published. The two internal `inout Int`
+operands return that predecessor from CFG replay to the replacement
+issuer alongside its terminal result. They can leave when both are
+returned as one sealed lifetime fact. Keep the C/LLVM drop receipt and
+cleanup consumers unchanged.
+
+The next field publication crosses an existing `inout` boundary. Carry
+the typed destination root and nested field path, the live source
+generation, the prior field's release recipe, and the new field's custody
+through copy-out. The admitted member rebind owns the destination path.
+The collection lifetime producer must join it to the source generation and
+require the outgoing field ownership used by the caller. The C and LLVM
+rebind operations are the last consumers of the old-field retirement. A
+failed publication preserves the caller's field and retires its candidate;
+a successful one retires the old field, consumes the candidate's local
+right, and leaves a live field for the caller. The existing same-field
+restore proof covers a local taken from that field. A fresh local has a
+separate origin and needs its own checked transfer. Falsifiers include a
+wrong destination, an escaping source loan, and a caller whose previous
+field can contain borrowed or owned elements on different paths.
+
 ## Objective card
 
 - Objective: make ownership ends explicit in MIR and consumed by both
