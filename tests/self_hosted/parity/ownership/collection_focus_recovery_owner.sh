@@ -40,7 +40,7 @@ positives={
 # Copy semantics (decision 2026-11-12): a part an exit leaves unassigned
 # keeps the root's field unchanged on that path. Every output above that
 # native also admits is the native output.
-negatives={'shared_alias_invalid':'borrow_boundary_escape','root_read_invalid':'move_from_released',
+negatives={'shared_alias_invalid':'borrow_boundary_escape',
 'retaining_alias_invalid':'borrow_boundary_escape','deferred_root_invalid':'move_from_released',
 # Current whole-holder borrowing boundary control, not a runtime unsafety claim.
 'dead_holder_late_failure':'borrow_boundary_escape'}
@@ -48,15 +48,18 @@ positives.update({'map_writeback_plain':'40\nfalse\n','map_writeback_early_retur
 'map_dead_holder_paths':'48\nfalse\n41\n2\n','map_disjoint_backing':'9\n41\n','map_single_reader':'7\n'})
 positives['map_bodyful_forward']='7\n'
 positives['nominal_bodyful_forward']='1\n'
+positives['root_read_clone']='seed\ntrue\n9\nrow\n'
 # These six exact analyze-only codes were observed on both frozen v9 probes.
 negatives.update({name:'borrow_boundary_escape' for name in (
 'map_root_alias_invalid','map_field_alias_invalid','map_selected_read_invalid',
 'map_selected_mutation_invalid','map_selected_return_store_invalid','map_shared_backing_other_field_invalid')})
 negatives['map_default_root_extern_retaining_invalid']='borrow_boundary_escape'
-originals=['exclusive_inout_exit_before_writeback_negative.pgy','exclusive_inout_repeat_shared_alias_negative.pgy']
-inputs=[directory/('focus_recovery_'+name+'.pgy') for name in list(positives)+list(negatives)]+[directory/name for name in originals]
+original_recovery='exclusive_inout_exit_before_writeback_negative.pgy'
+shared_copy='exclusive_inout_repeat_shared_alias_landed_positive'
 source_paths={name:directory/('focus_recovery_'+name+'.pgy') for name in list(positives)+list(negatives)}
-positive_cases=dict(positives)
+source_paths[shared_copy]=directory/(shared_copy+'.pgy')
+inputs=list(source_paths.values())+[directory/original_recovery]
+positive_cases={**positives,shared_copy:'x\n'}
 negative_cases=dict(negatives)
 def membership():
     return sorted(p for p in (root/'src').rglob('*') if p.is_file() and p.suffix in ('.pgy','.c','.h','.def'))
@@ -205,12 +208,6 @@ try:
             if text!='PROBE|body-invalid|'+code+'\n': raise RuntimeError(name+': safety refusal drift: '+repr(text))
     # The original no-writeback source now has a real produced recovery group.
     # Its negative contract is absence/poison of that fact, not a blanket ban.
-    original_recovery=originals[0]
-    for name in originals[1:]:
-        for backend,tool in tools.items():
-            output=work/(backend+'-'+name+'.forbidden.c')
-            text=run(backend+'-'+name,[tool,(directory/name).relative_to(root),'analyze',output.relative_to(root)],30,2)
-            if text!='PROBE|body-invalid|borrow_boundary_escape\n' or output.exists(): raise RuntimeError(name+': original refusal changed')
     original_emitted=[]
     for backend,tool in tools.items():
         source=(directory/original_recovery).relative_to(root)
@@ -260,9 +257,9 @@ try:
             artifact=work/(backend+'-'+name+'.c')
             mode='manual-control' if name in ('manual_writeback_control','map_writeback_plain',
                 'map_writeback_early_return','map_dead_holder_paths','map_disjoint_backing','map_single_reader','map_bodyful_forward') else 'emit'
-            # This fixture only forwards a nominal value to ArrayLength. Its
-            # producer barrier is tested above; no descriptor needs restoration.
-            if name == 'nominal_bodyful_forward': mode='ordinary-control'
+            # Read-only forwarding and an independent field Clone both have
+            # no pending focus restoration.
+            if name in ('nominal_bodyful_forward','root_read_clone',shared_copy): mode='ordinary-control'
             text=invoke(tool,name,mode,backend+'-'+name+'-emit',artifact)
             if text!='PROBE|emitted-c\n' or not artifact.is_file() or not artifact.stat().st_size: raise RuntimeError(name+': no admitted emitted C')
             emitted.append(artifact.read_bytes()); guards[artifact]=digest(artifact)
@@ -272,7 +269,7 @@ try:
         guards[target]=digest(target)
         # The Pergyra-emitted C takes a Clone of each part an exit leaves
         # unassigned (decision 2026-11-12); nothing is written back on exit.
-        text=run(name+'-run',[target],30)
+        text=run(name+'-run',[target],30,expected_rc=5 if name==shared_copy else 0)
         if text!=expected: raise RuntimeError(name+': stdout mismatch '+repr(text))
         if name in ('try_option_failure','try_result_failure'):
             threadsafe=work/(name+'-zone-cleanup.exe')
@@ -282,7 +279,7 @@ try:
             guards[threadsafe]=digest(threadsafe)
             actual=run(name+'-zone-run',[threadsafe],30)
             if actual!=expected+'FOCUS ZONE CLEANUP PASS\n': raise RuntimeError(name+': actual local mutex cleanup mismatch')
-    (work/'results.log').write_text('PASS: Pergyra C/LLVM-built emitters, direct/admitted receipt refusals, copy-landing emitted-C execution; 13 baselines plus 4 Map controls; 5 refusals plus 6 Map refusals. Self-host MIR copy landing OPEN.\n',encoding='utf-8')
+    (work/'results.log').write_text(f'PASS: Pergyra C/LLVM-built emitters, direct/admitted receipt refusals, copy-landing emitted-C execution; {len(positive_cases)} execution cases and {len(negative_cases)} analysis refusals.\n',encoding='utf-8')
 finally:
     drift=[str(p) for p,h in guards.items() if not p.exists() or digest(p)!=h]
     if membership()!=sources: drift.append('source membership drift')

@@ -36,7 +36,7 @@ collection_artifact_from_mir() {
     (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" "$mir_rel" -o "$artifact_rel") \
         >"$WORK_DIR/$name-issued-$backend.project.out" \
         2>"$WORK_DIR/$name-issued-$backend.project.err" ||
-        fail "issued MIR $backend rejected callable-table release for $name"
+        fail "issued MIR $backend rejected $name"
     [[ -s "$ROOT_DIR/$artifact_rel" ]] || fail "issued MIR $backend emitted no artifact for $name"
     sha256sum --quiet -c "$receipt" || fail "issued MIR changed during $backend projection for $name"
     if [[ "$backend" == c ]]; then
@@ -55,7 +55,7 @@ collection_artifact_from_mir() {
         2>"$WORK_DIR/$name-issued-$backend.err" || fail "issued MIR $backend execution failed for $name"
     [[ ! -s "$WORK_DIR/$name-issued-$backend.err" ]] || fail "issued MIR $backend runtime stderr for $name"
     tr -d '\r' <"$WORK_DIR/$name-issued-$backend.raw" >"$WORK_DIR/$name-issued-$backend.run"
-    cmp -s "$expected" "$WORK_DIR/$name-issued-$backend.run" || fail "issued MIR $backend retirement drifted for $name"
+    cmp -s "$expected" "$WORK_DIR/$name-issued-$backend.run" || fail "issued MIR $backend output drifted for $name"
     sha256sum --quiet -c "$receipt" || fail "issued MIR changed during $backend execution for $name"
 }
 case "$FOCUS" in
@@ -917,8 +917,37 @@ map_keys_status=0
 grep -Fq 'move_from_released' "$WORK_DIR/map-keys-moved-source-self.out" \
     "$WORK_DIR/map-keys-moved-source-self.err" || fail "installed self-host lost MapKeys move diagnostic"
 
+name=collection_field_use_after_move
+source="tests/concept_semantics/hashmap/$name.pgy"
+mir_rel="$WORK_REL/$name.mir.json"
+(cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$source" -o "$mir_rel") \
+    >"$WORK_DIR/$name-self.out" 2>"$WORK_DIR/$name-self.err" ||
+    fail "installed self-host refused the field copy"
+python3 - "$ROOT_DIR/$mir_rel" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as source:
+    document = json.load(source)
+definitions = [row for routine in document["routines"] for block in routine["blocks"]
+               for row in block["instructions"] if row["kind"] == "def" and row.get("arg0") == "pieces"]
+if len(definitions) != 1 or definitions[0].get("expr0_clone_sites") != [definitions[0]["expr0_graph"]["root"]]:
+    raise SystemExit("missing whole field Clone on the extracted array")
+PY
+printf 'original\n' >"$WORK_DIR/$name.expected"
+for backend in c llvm; do
+    collection_artifact_from_mir "$name" "$backend" "$mir_rel" "$WORK_DIR/$name.expected"
+    native_exe="$WORK_REL/$name-native-$backend.exe"
+    (cd "$ROOT_DIR" && "$PGY" --native-pipeline --backend="$backend" "$source" -o "$native_exe") \
+        >"$WORK_DIR/$name-native-$backend.out" 2>"$WORK_DIR/$name-native-$backend.err" ||
+        fail "native $backend refused the field copy"
+    timeout 30 "$ROOT_DIR/$native_exe" >"$WORK_DIR/$name-native-$backend.run" ||
+        fail "native $backend field copy did not run"
+    tr -d '\r' <"$WORK_DIR/$name-native-$backend.run" | cmp -s "$WORK_DIR/$name.expected" - ||
+        fail "native $backend field copy output drifted"
+done
+
 MOVE_NEGATIVE_CASES=(
-    collection_field_use_after_move
     collection_field_restored_local_use
     borrowed_string_array_move_use_after_move
 )
@@ -942,21 +971,6 @@ for name in "${MOVE_NEGATIVE_CASES[@]}"; do
             command=("$PGY")
             [[ "$lane" == native ]] && command+=(--native-pipeline)
             command+=("$source" "--backend=$backend" -o "$output_rel")
-            if [[ "$lane" == native && "$name" == collection_field_use_after_move ]]; then
-                # Native lands a complete Clone of the field at the extraction
-                # (decisions 2026-10-22 and 2026-10-25), so the later read sees
-                # the original. The self-host MIR route lands no Clone yet and
-                # refuses, as the rows above check.
-                (cd "$ROOT_DIR" && "${command[@]}") \
-                    >"$WORK_DIR/$name-$lane-$backend.out" \
-                    2>"$WORK_DIR/$name-$lane-$backend.err" ||
-                    fail "native $backend refused the Clone-landed $name"
-                "$ROOT_DIR/$output_rel" >"$WORK_DIR/$name-$lane-$backend.run" ||
-                    fail "native $backend Clone-landed $name did not run"
-                [[ "$(tr -d '\r\n' <"$WORK_DIR/$name-$lane-$backend.run")" == original ]] ||
-                    fail "native $backend Clone-landed $name output drifted"
-                continue
-            fi
             if (cd "$ROOT_DIR" && "${command[@]}") \
                 >"$WORK_DIR/$name-$lane-$backend.out" \
                 2>"$WORK_DIR/$name-$lane-$backend.err"; then

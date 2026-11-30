@@ -9,11 +9,12 @@
 #   copy, and the self-host MIR carries it, so the direct MIR LLVM route
 #   copies an Array argument as well. Direct MIR has no record copy: a record
 #   argument is refused there (today before its site is read).
-# - A member-path growth of a copy whose source is read again, a String
-#   finished with a pool that leaves its routine or is read after the pool's
-#   destroy, and a String element read after its Array was handed to `own`
-#   are refused on both legs with no artifact, as is a String a callee
-#   returns from the map it is handed, held while the map changes.
+# - A member initializer copied before growth carries the Clone at its
+#   exact MIR expression. Default C applies it and runs under ASan. Direct
+#   LLVM refuses the initializer until its landed record copy is supported.
+# - A pooled String that escapes or is read after destruction, a String
+#   element read after its Array was handed to `own`, and a loan held while
+#   its map changes are refused on both legs with no artifact.
 # - Neighbours that share nothing still compile and run on both legs.
 set -euo pipefail
 
@@ -26,7 +27,6 @@ PGY="$(pgy_select_optional_exe_binary "${PGY_BIN:-$ROOT_DIR/bin/pgy}")"
 DRIVER="$(pgy_select_optional_exe_binary "${PGY_SELF_DRIVER_BIN:-$ROOT_DIR/bin/pgy-self-driver}")"
 # The direct MIR consumer, not the front end, refused the program.
 DIRECT="CODEGEN ERROR: direct MIR"
-MEMBER="unproved_exclusive_member_mutation"
 LEAVES="allocator_lane_loan_leaves_routine"
 DESTROYED="allocator_lane_loan_read_after_destroy"
 # The `own` callee releases the elements it is handed (its element requirement).
@@ -85,6 +85,7 @@ func Main() -> Int {
     return 0;
 }
 EOF
+printf '8' >"$WORK_DIR/member_copy_grown.expected"
 cat >"$WORK_DIR/pool_text_returned.pgy" <<'EOF'
 func Build(text: String) -> String {
     let allocator = AllocatorPool(128);
@@ -217,10 +218,35 @@ run formal_member_grown c
 refuse formal_member_grown --emit-llvm ll "$DIRECT"
 run inout_hand_off c
 run inout_hand_off llvm
+(cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$WORK_REL/member_copy_grown.pgy" \
+    -o "$WORK_REL/member_copy.mir.json") >"$WORK_DIR/member_copy.producer.log" 2>&1 ||
+    fail "member initializer has no verified MIR"
+python3 - "$WORK_DIR/member_copy.mir.json" <<'PY'
+import json
+import sys
+
+document = json.load(open(sys.argv[1], encoding="utf-8"))
+rows = [row for routine in document["routines"] for block in routine["blocks"]
+        for row in block["instructions"] if row.get("arg0") == "other" and row["kind"] == "def"]
+if len(rows) != 1 or rows[0].get("expr0_clone_sites") != [rows[0]["expr0_graph"]["root"]]:
+    raise SystemExit("expected one Clone at the member initializer root")
+PY
+(cd "$ROOT_DIR" && env -u PGY_NATIVE_PIPELINE "$PGY" --emit-c "$WORK_REL/member_copy_grown.pgy" \
+    -o "$WORK_REL/member_copy_grown.c") >"$WORK_DIR/member_copy.c.log" 2>&1 ||
+    fail "C refused the proved member Clone"
+"${PGY_SELFHOST_CLANG:-clang}" -x c -std=c11 -g -O0 -fsanitize=address,undefined \
+    -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" -pthread "$WORK_DIR/member_copy_grown.c" \
+    -lm -o "$WORK_DIR/member-copy-asan.exe" >"$WORK_DIR/member_copy.compile.log" 2>&1 ||
+    { cat "$WORK_DIR/member_copy.compile.log" >&2; fail "member Clone C artifact did not compile"; }
+# Round-trip C still lacks exit retirement for these two buffers.
+ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 timeout 30 "$WORK_DIR/member-copy-asan.exe" \
+    >"$WORK_DIR/member_copy.run" || fail "member Clone did not preserve the original storage"
+cmp -s "$WORK_DIR/member_copy_grown.expected" "$WORK_DIR/member_copy.run" ||
+    fail "member Clone output differs from the independent source and copy"
+refuse member_copy_grown --emit-llvm ll 'verified plan identity is invalid: program_readiness=0'
 for flag in --emit-c --emit-llvm; do
     extension=c
     [[ "$flag" == --emit-llvm ]] && extension=ll
-    refuse member_copy_grown "$flag" "$extension" "$MEMBER"
     refuse pool_text_returned "$flag" "$extension" "$LEAVES"
     refuse pool_text_read_after_destroy "$flag" "$extension" "$DESTROYED"
     refuse element_after_own_release "$flag" "$extension" "$RELEASED"
@@ -230,4 +256,4 @@ run neighbours c
 run neighbours llvm
 run map_read_first c
 
-echo "[$LABEL] PASS landed=2+1 refused=11 admitted=1x2+1 evidence=$WORK_REL"
+echo "[$LABEL] PASS landed=3+1 refused=10 admitted=1x2+1 evidence=$WORK_REL"

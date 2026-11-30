@@ -30,7 +30,7 @@ cases = {
  'field_mutation': (6, {'RetainField': ('rows',['types','@types','!']), 'ForwardRetain': ('rows',['types','@types','!'])})}
 inputs = [directory / ('field_read_summary_' + name + '.pgy') for name in cases]
 recovery = directory/'exclusive_inout_exit_before_writeback_negative.pgy'
-negatives = ['exclusive_inout_repeat_shared_alias_negative.pgy']
+negatives = ['focus_recovery_shared_alias_invalid.pgy']
 inputs += [recovery] + [directory/name for name in negatives]
 def membership():
     return sorted(p for p in (root/'src').rglob('*') if p.is_file() and p.suffix in ('.pgy','.c','.h','.def'))

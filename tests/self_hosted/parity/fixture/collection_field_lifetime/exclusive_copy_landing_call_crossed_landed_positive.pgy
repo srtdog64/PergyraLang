@@ -1,6 +1,5 @@
-// The callee's return carries `rows` into `facts.marks`. Growing the marks
-// taken out of `facts` retires the buffer `rows` still names, and the return
-// reads it.
+// The callee carries `rows` into `facts.marks`. The field initializer copies
+// before growth so the original `rows` can still be read.
 struct Facts {
     rows: Array<String>;
     marks: Array<String>;

@@ -21,7 +21,7 @@ INPUTS=(
     map_payload_loop_backedge_negative.pgy map_payload_forwarded_negative.pgy
     map_payload_nested_argument_negative.pgy map_payload_unproved_formal_negative.pgy
     map_payload_unrelated_unknown_positive.pgy
-    map_payload_clone_string_negative.pgy map_payload_array_escape_negative.pgy
+    map_payload_clone_string_positive.pgy map_payload_array_escape_negative.pgy
     map_payload_formal_read_positive.pgy
     map_payload_key_copy_positive.pgy map_payload_remove_key_positive.pgy
     map_payload_value_copy_unsupported_negative.pgy

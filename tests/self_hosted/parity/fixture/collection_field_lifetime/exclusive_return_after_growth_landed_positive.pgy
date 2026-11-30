@@ -1,4 +1,4 @@
-// Returning the set after its alias grew returns the freed buffer.
+// The failure branch returns the original set after a separate copy grows.
 struct NodeSet {
     valid: Bool;
     types: Array<String>;

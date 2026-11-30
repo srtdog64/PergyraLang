@@ -1,5 +1,4 @@
-// The rows nested two fields down are copied and grown; the callee the
-// outer value goes to afterwards reads those rows, the retired buffer.
+// Growth copies the nested array before a later call reads the original.
 struct Inner {
     rows: Array<Int>;
     names: Array<String>;
@@ -11,7 +10,7 @@ struct Outer {
 }
 
 func FirstRow(outer: Outer) -> Int {
-    return outer.inner.rows[1];
+    return outer.inner.rows[0];
 }
 
 func Grow(outer: Outer) -> Int {

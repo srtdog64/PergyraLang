@@ -2,7 +2,7 @@ struct Accumulator {
     pieces: Array<String>;
 }
 
-// The source field is released after direct extraction.
+// The extracted copy grows and the later read still sees the original.
 func Main() -> Void {
     let acc: Accumulator = Accumulator(["original"]);
     var pieces: Array<String> = acc.pieces;

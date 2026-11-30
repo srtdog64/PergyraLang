@@ -165,20 +165,23 @@ issuer alongside its terminal result. They can leave when both are
 returned as one sealed lifetime fact. Keep the C/LLVM drop receipt and
 cleanup consumers unchanged.
 
-The next field publication crosses an existing `inout` boundary. Carry
-the typed destination root and nested field path, the live source
-generation, the prior field's release recipe, and the new field's custody
-through copy-out. The admitted member rebind owns the destination path.
-The collection lifetime producer must join it to the source generation and
-require the outgoing field ownership used by the caller. The C and LLVM
-rebind operations are the last consumers of the old-field retirement. A
-failed publication preserves the caller's field and retires its candidate;
-a successful one retires the old field, consumes the candidate's local
-right, and leaves a live field for the caller. The existing same-field
-restore proof covers a local taken from that field. A fresh local has a
-separate origin and needs its own checked transfer. Falsifiers include a
-wrong destination, an escaping source loan, and a caller whose previous
-field can contain borrowed or owned elements on different paths.
+The next field publication crosses an existing `inout` boundary. The
+admitted member rebind owns the typed destination root and nested path.
+The collection lifetime producer must join that path to the live source
+generation and carry the outgoing field ownership through copy-out.
+Under the [2026-11-29 rule](../truth/decisions/2026-11-29_stores_into_handed_storage_are_copied.md)
+the incoming field is lent to the callee. Its prior retirement requires
+the caller's release recipe and a proved replacement across the call.
+The C and LLVM copy-out consumers must keep the caller's field on exits
+that never published and consume the prior generation on replacement.
+The callee retires an unpublished candidate and transfers a published
+one. The ordinary result cannot identify the publication path: the
+readiness check in `SemanticAstAnalysisResolveCallReturnTypes` can return
+`false` after a store. The same-field restore proof applies when the
+original storage returns to its field. Falsifiers include a wrong
+destination, an escaping source loan, an exit before the store with the
+same result as an exit after it, and old fields whose element ownership
+differs between caller paths.
 
 ## Objective card
 

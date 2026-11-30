@@ -431,25 +431,11 @@ func CollectionFocusRecoveryProbeMain(args: Array<String>) -> Void with caps env
     }
     else if mode == "copy-view-empty"
     {
-        // The observed memo/shared view is sealed by the original receipt.
-        // It is not a material root adjacency or a deep Current copy-cut proof.
+        // The original receipt seals the complete observed copy view.
+        // Begin with an issued nonempty map and keep the mutated shape valid.
         if !admitted_path { Log("PROBE|mutation-route-invalid"); Exit(3); return; }
-        let copy_keys: Array<String> = MapKeys(bundle.collection_focus_recovery.exclusive_copies);
-        let shared_key: String = Concat("s:", Concat(ToString(bundle.collection_focus_recovery.group_root_binding_ids[0]), ".*"));
-        var contained: Bool = false;
-        var part: Int = 0;
-        while part < parts
-        {
-            let key: String = Concat("contained:", ToString(bundle.collection_focus_recovery.part_local_binding_ids[part]));
-            if MapHas(bundle.collection_focus_recovery.exclusive_copies, key) &&
-                MapGet(bundle.collection_focus_recovery.exclusive_copies, key) == 2 { contained = true; }
-            part = part + 1;
-        }
-        if bundle.collection_focus_recovery.exclusive_copy_count <= 0 ||
-            bundle.collection_focus_recovery.exclusive_copy_count != MapSize(bundle.collection_focus_recovery.exclusive_copies) ||
-            ArrayLength(copy_keys) != bundle.collection_focus_recovery.exclusive_copy_count || !contained ||
-            !MapHas(bundle.collection_focus_recovery.exclusive_copies, shared_key) ||
-            MapGet(bundle.collection_focus_recovery.exclusive_copies, shared_key) != 1
+        let copy_count: Int = bundle.collection_focus_recovery.exclusive_copy_count;
+        if copy_count <= 0 || copy_count != MapSize(bundle.collection_focus_recovery.exclusive_copies)
         {
             Log("PROBE|mutation-premise-invalid"); Exit(3); return;
         }

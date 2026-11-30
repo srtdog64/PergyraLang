@@ -1,6 +1,5 @@
-// The callee returns its whole formal, so where `rows` lands in the result
-// is unknown. The proof keeps `rows` a reader of every field: a precision
-// boundary control for unknown landings, not a runtime unsafety claim.
+// The callee returns its whole formal. The field initializer copies before
+// growth while the result can still retain the original `rows`.
 struct Facts {
     rows: Array<String>;
     marks: Array<String>;

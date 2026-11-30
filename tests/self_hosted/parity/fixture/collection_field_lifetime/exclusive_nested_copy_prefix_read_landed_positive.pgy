@@ -1,6 +1,4 @@
-// The rows nested two fields down are copied and grown; the callee reads
-// the enclosing field whole and hands it on, so it reaches the retired
-// buffer through the prefix.
+// A call through the enclosing field still reads the original nested array.
 struct Inner {
     rows: Array<Int>;
     names: Array<String>;
@@ -12,7 +10,7 @@ struct Outer {
 }
 
 func InnerRow(inner: Inner) -> Int {
-    return inner.rows[1];
+    return inner.rows[0];
 }
 
 func FirstRow(outer: Outer) -> Int {

@@ -12,4 +12,6 @@ func Main() -> Void
 {
     var rows: Rows = Rows(["seed"]);
     Log(CaptureRootRead(rows));
+    Log(ArrayLength(rows.types));
+    Log(rows.types[8]);
 }

@@ -1,6 +1,5 @@
-// The constructor copies `marks` into `facts.marks`. Growing the marks taken
-// out of `facts` retires the buffer `marks` still names, and the return reads
-// it.
+// The field initializer gets a Clone before growth because the result still
+// reads the original `marks` array.
 struct Facts {
     rows: Array<String>;
     marks: Array<String>;

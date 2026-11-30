@@ -31,10 +31,11 @@ func FormalKeyMapCurrentness(artifact: AstTreeArtifact, inout analysis: Semantic
         SemanticAstBodyTypeBundleAdmissionReceiptFromFacts(artifact, analysis, bundle);
     if !SemanticAstBodyTypeBundleAdmissionReceiptReadyFor(receipt, artifact, analysis, bundle)
     { Log("map baseline receipt refused"); Exit(3); }
+    let landed_nodes: Array<Int> = [];
     var values: SemanticAstCollectionExclusiveValueFacts = SemanticAstCollectionExclusiveValueFactsFrom(
         artifact, analysis.signatures, analysis.constructors, analysis.local_bindings,
         bundle.initializer_types.inferred_type_names, analysis.expression_surfaces,
-        analysis.assignments, analysis.statements);
+        analysis.assignments, analysis.statements, landed_nodes);
     if !values.ok { Log("map baseline value facts refused"); Exit(3); }
     var tested: Int = 0;
     var slot: Int = 0;

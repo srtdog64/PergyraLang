@@ -61,7 +61,7 @@ INPUTS=(
     map_payload_field_alias_negative.pgy map_payload_shadow_positive.pgy
     map_payload_loop_backedge_negative.pgy map_payload_forwarded_negative.pgy
     map_payload_nested_argument_negative.pgy map_payload_unproved_formal_negative.pgy
-    map_payload_unrelated_unknown_positive.pgy map_payload_clone_string_negative.pgy
+    map_payload_unrelated_unknown_positive.pgy map_payload_clone_string_positive.pgy
     map_payload_array_escape_negative.pgy map_payload_formal_read_positive.pgy
     map_payload_key_copy_positive.pgy map_payload_remove_key_positive.pgy
     map_payload_value_copy_unsupported_negative.pgy
@@ -290,8 +290,8 @@ INPUTS=(
     element_escape_static_root_positive.pgy element_escape_formal_chain_positive.pgy
     element_escape_member_path_positive.pgy element_escape_free_body_positive.pgy
     element_escape_released_member_negative.pgy element_escape_empty_then_owned_negative.pgy
-    owned_element_observe_positive.pgy owned_element_literal_escape_negative.pgy
-    owned_element_push_escape_negative.pgy owned_element_retaining_text_landed_positive.pgy
+    owned_element_observe_positive.pgy owned_element_literal_escape_landed_positive.pgy
+    owned_element_push_escape_landed_positive.pgy owned_element_retaining_text_landed_positive.pgy
     exclusive_thread_inout_positive.pgy exclusive_local_alias_restore_positive.pgy
     exclusive_inout_alias_restore_positive.pgy exclusive_thread_direct_push_positive.pgy
     exclusive_rebind_chain_positive.pgy exclusive_destination_field_positive.pgy
@@ -303,17 +303,17 @@ INPUTS=(
     exclusive_stale_failure_value_negative.pgy exclusive_stale_failure_consumed_negative.pgy
     exclusive_destination_field_stale_negative.pgy exclusive_focus_reads_grown_field_negative.pgy
     exclusive_formal_reassign_share_negative.pgy exclusive_inout_exit_before_writeback_negative.pgy
-    exclusive_loop_rebind_branch_negative.pgy exclusive_return_after_growth_negative.pgy
-    exclusive_return_loop_after_growth_negative.pgy exclusive_array_copy_negative.pgy
+    exclusive_loop_rebind_branch_negative.pgy exclusive_return_after_growth_landed_positive.pgy
+    exclusive_return_loop_after_growth_landed_positive.pgy exclusive_array_copy_negative.pgy
     exclusive_branch_return_before_growth_positive.pgy exclusive_inout_argument_exit_writeback_positive.pgy
     exclusive_inout_repeat_alias_positive.pgy exclusive_nested_path_focus_positive.pgy
     exclusive_readonly_sibling_call_positive.pgy exclusive_readonly_ref_sibling_call_positive.pgy
     exclusive_holder_rebind_restore_positive.pgy
     exclusive_holder_rebind_fresh_positive.pgy exclusive_alias_inout_then_read_positive.pgy
     owned_element_text_contained_local_array_positive.pgy
-    owned_element_text_contained_string_local_positive.pgy exclusive_branch_loop_return_negative.pgy
+    owned_element_text_contained_string_local_positive.pgy exclusive_branch_loop_return_landed_positive.pgy
     exclusive_holder_sibling_argument_negative.pgy exclusive_inout_argument_exit_stale_negative.pgy
-    exclusive_inout_repeat_shared_alias_negative.pgy exclusive_mutating_sibling_call_negative.pgy
+    exclusive_inout_repeat_shared_alias_landed_positive.pgy exclusive_mutating_sibling_call_negative.pgy
     exclusive_nested_path_reads_grown_negative.pgy exclusive_holder_rebind_branch_negative.pgy
     exclusive_rebind_branch_stale_negative.pgy exclusive_alias_read_shared_root_negative.pgy
     owned_element_text_escapes_result_negative.pgy owned_element_text_escapes_string_local_negative.pgy
@@ -338,20 +338,20 @@ INPUTS=(
     exclusive_branch_rebind_continue_negative.pgy exclusive_branch_rebind_reads_old_negative.pgy
     exclusive_loop_old_alias_unread_positive.pgy exclusive_loop_old_alias_reread_negative.pgy
     exclusive_alias_after_use_positive.pgy exclusive_alias_after_use_loop_negative.pgy
-    exclusive_copy_landing_other_field_positive.pgy exclusive_copy_landing_same_field_negative.pgy
-    exclusive_copy_landing_call_positive.pgy exclusive_copy_landing_call_crossed_negative.pgy
-    exclusive_copy_landing_whole_result_negative.pgy
+    exclusive_copy_landing_other_field_positive.pgy exclusive_copy_landing_same_field_landed_positive.pgy
+    exclusive_copy_landing_call_positive.pgy exclusive_copy_landing_call_crossed_landed_positive.pgy
+    exclusive_copy_landing_whole_result_landed_positive.pgy
     exclusive_copy_landing_propagated_positive.pgy exclusive_copy_landing_propagated_negative.pgy
     exclusive_copy_rebind_root_positive.pgy exclusive_copy_rebind_root_negative.pgy
     exclusive_growth_copied_field_positive.pgy exclusive_growth_copied_field_shared_negative.pgy
     exclusive_growth_copy_holder_negative.pgy
     exclusive_plain_alias_read_only_positive.pgy exclusive_plain_alias_grown_alias_negative.pgy
     exclusive_plain_alias_grown_source_negative.pgy
-    exclusive_scalar_set_holder_positive.pgy exclusive_scalar_set_holder_growth_negative.pgy
+    exclusive_scalar_set_holder_positive.pgy exclusive_scalar_set_holder_growth_landed_positive.pgy
     exclusive_push_before_copy_positive.pgy exclusive_push_after_copy_negative.pgy
     formal_ref_borrow_after_element_return_positive.pgy
-    exclusive_nested_copy_sibling_read_positive.pgy exclusive_nested_copy_grown_read_negative.pgy
-    exclusive_nested_copy_prefix_read_negative.pgy
+    exclusive_nested_copy_sibling_read_positive.pgy exclusive_nested_copy_grown_read_landed_positive.pgy
+    exclusive_nested_copy_prefix_read_landed_positive.pgy
     aggregate_release_scalar_member_temporary_positive.pgy aggregate_release_array_member_temporary_negative.pgy
     aggregate_release_enum_variant_local_positive.pgy
     inout_index_string_marker_literal_positive.pgy
@@ -359,7 +359,7 @@ INPUTS=(
     indexed_string_copied_call_positive.pgy
     indexed_string_fresh_literal_read_positive.pgy
     indexed_string_fresh_owned_result_read_positive.pgy
-    indexed_string_fresh_borrowed_element_negative.pgy
+    indexed_string_fresh_borrowed_element_landed_positive.pgy
     indexed_string_copy_before_owned_drop_positive.pgy
     indexed_string_stringjoin_before_owned_drop_positive.pgy
     indexed_string_text_builder_finish_before_owned_drop_positive.pgy
@@ -659,10 +659,6 @@ for backend in c llvm; do
                 # A lambda that captures a local: the self-host does not
                 # resolve the capture and native refuses lambda captures.
                 printf 'body_ok=false\nbody_diagnostic=undefined_symbol\n' >"$WORK/expected" ;;
-            exclusive_scalar_set_holder_growth_negative.pgy)
-                # Refused at the member use after the move, before the
-                # growth check (the paired positive is refused there too).
-                printf 'body_ok=false\nbody_diagnostic=move_from_released\n' >"$WORK/expected" ;;
             borrow_formal_alias_read_before_positive.pgy|borrow_formal_seed_read_before_positive.pgy|borrow_formal_assign_alias_before_positive.pgy|inout_index_before_unknown_positive.pgy)
                 # Both front ends refuse these since the 2026-11-08 binding
                 # rules made their locals `var` (native: a borrowed ref value
@@ -674,13 +670,11 @@ for backend in c llvm; do
                 # not copy-only; the self-host source pass refuses it the same
                 # way (boundary new_binding) since 2026-11-16.
                 printf 'body_ok=false\nbody_diagnostic=borrow_boundary_escape\n' >"$WORK/expected" ;;
-            descriptor_text_escape_read_positive.pgy|descriptor_text_escape_loop_positive.pgy|descriptor_text_escape_forward_positive.pgy|own_formal_shallow_forward_positive.pgy|exclusive_thread_inout_positive.pgy|exclusive_inout_repeat_alias_positive.pgy|exclusive_alias_inout_then_read_positive.pgy|exclusive_scalar_set_holder_positive.pgy)
+            descriptor_text_escape_read_positive.pgy|descriptor_text_escape_loop_positive.pgy|descriptor_text_escape_forward_positive.pgy|own_formal_shallow_forward_positive.pgy|exclusive_thread_inout_positive.pgy|exclusive_inout_repeat_alias_positive.pgy|exclusive_alias_inout_then_read_positive.pgy)
                 # Self-host generality gaps: native admits these and runs them
                 # clean under ASan; the self-host still refuses them
                 # (docs/truth/state/blocker.md). Admitting one fails here so
-                # that it moves back to the positives. The scalar-set holder
-                # copies its column at the definition since 695a28193 and is
-                # now refused at the String element pushed from that copy.
+                # that it moves back to the positives.
                 printf 'body_ok=false\nbody_diagnostic=borrow_boundary_escape\n' >"$WORK/expected" ;;
             *_negative.pgy) printf 'body_ok=false\nbody_diagnostic=borrow_boundary_escape\n' >"$WORK/expected" ;;
             *_positive.pgy|member_formal_identity_input.pgy|field_ctor_identity_input.pgy|main.pgy|intent_zone_authority_transition.pgy) printf 'body_ok=true\nbody_diagnostic=\n' >"$WORK/expected" ;;
@@ -747,7 +741,6 @@ builtin_retention_shadow_retainer_negative.pgy|unproved_formal_element_use_entry
 builtin_retention_store_negative.pgy|unproved_formal_element_use_entry|StoreIndexedString(values, destination)|Main
 builtin_retention_text_builder_append_retainer_negative.pgy|unproved_formal_element_use_entry|EscapeIndexedString(values)|Main
 builtin_retention_array_push_owned_string_shadow_negative.pgy|unproved_formal_element_use_entry|CopyIndexedString(source, destination)|Main
-indexed_string_fresh_borrowed_element_negative.pgy|owned_element_escape|FirstMatches([source[0]])|Main
 indexed_string_alias_after_owned_drop_negative.pgy|indexed_string_use_after_deep_drop|borrowed|Main
 indexed_string_branch_rebind_after_owned_drop_negative.pgy|indexed_string_use_after_deep_drop|borrowed|Observe
 indexed_string_unknown_call_after_owned_drop_negative.pgy|indexed_string_use_after_deep_drop|borrowed|Main
@@ -757,20 +750,14 @@ read_temporary_releasing_sibling_negative.pgy|unproved_formal_indexed_read_entry
 read_temporary_own_formal_element_negative.pgy|unproved_formal_indexed_read_entry|Has([text], "a")|Check
 element_escape_released_member_negative.pgy|unproved_formal_element_use_entry|kept|Main
 element_escape_empty_then_owned_negative.pgy|ArrayPushOwnedString|ArrayPushOwnedString(names, Concat("x", "y"))|Main
-owned_element_literal_escape_negative.pgy|owned_element_escape|b|Main
-owned_element_push_escape_negative.pgy|owned_element_escape|b|Main
 exclusive_sibling_array_argument_negative.pgy|unproved_exclusive_sink_entry|facts|Main
 exclusive_stale_failure_value_negative.pgy|unproved_exclusive_member_mutation|types|Grow
 exclusive_stale_failure_consumed_negative.pgy|unproved_exclusive_member_mutation|types|Grow
 exclusive_destination_field_stale_negative.pgy|unproved_exclusive_member_mutation|left|HolderExtendStale
 exclusive_focus_reads_grown_field_negative.pgy|unproved_exclusive_sink_entry|facts|NodeSetUpdate
-exclusive_return_after_growth_negative.pgy|unproved_exclusive_member_mutation|types|NodeSetGrow
-exclusive_return_loop_after_growth_negative.pgy|unproved_exclusive_member_mutation|types|NodeSetGrowUntil
-exclusive_branch_loop_return_negative.pgy|unproved_exclusive_member_mutation|types|NodeSetPickUntil
-exclusive_inout_repeat_shared_alias_negative.pgy|unproved_exclusive_sink_entry|TypesAdd(types, "a")|NodeSetAddTwiceKept
 exclusive_mutating_sibling_call_negative.pgy|unproved_exclusive_sink_entry|facts|Main
 exclusive_nested_path_reads_grown_negative.pgy|unproved_exclusive_member_mutation|kinds|SeqAppend
-exclusive_alias_read_shared_root_negative.pgy|unproved_exclusive_sink_entry|AppendNode(types, Concat(left, "t"))|Append
+exclusive_alias_read_shared_root_negative.pgy|aggregate_release_source_not_live|facts|Main
 owned_element_text_escapes_result_negative.pgy|unproved_formal_element_use_entry|expr|Main
 owned_element_text_escapes_string_local_negative.pgy|unproved_formal_element_use_entry|first|Main
 owned_element_text_escapes_array_alias_negative.pgy|unproved_formal_element_use_entry|gathered|Main
@@ -989,14 +976,14 @@ borrow_formal_default_own_negative.pgy|owned_argument_storage_not_live|Metadata(
 borrow_formal_chain_own_negative.pgy|owned_argument_storage_not_live|Metadata(third)|Observe
 borrow_formal_fresh_deferred_negative.pgy|unproved_exclusive_sink_entry|Opaque(alias)|Observe
 borrow_formal_assign_old_empty_negative.pgy|owned_argument_storage_not_live|Metadata(alias)|Observe
-borrow_formal_alias_unknown_read_negative.pgy|unproved_exclusive_sink_entry|Opaque(second)|Observe
+borrow_formal_alias_unknown_read_negative.pgy|new_binding|first|Observe
 borrow_formal_alias_deferred_read_negative.pgy|unproved_exclusive_sink_entry|Opaque(second)|Observe
 borrow_formal_alias_sibling_read_negative.pgy|unproved_exclusive_sink_entry|Opaque(left)|Observe
 borrow_formal_seed_sibling_read_negative.pgy|unproved_exclusive_sink_entry|Opaque(second)|Observe
 borrow_formal_assign_shared_read_negative.pgy|unproved_exclusive_sink_entry|Opaque(dst)|Observe
 borrow_formal_assign_alias_shared_read_negative.pgy|unproved_exclusive_sink_entry|Opaque(third)|Observe
 borrow_formal_assign_child_scope_negative.pgy|unproved_exclusive_sink_entry|Opaque(alias)|Observe
-generic_default_borrowed_return_negative.pgy|unproved_exclusive_sink_entry|Opaque(second)|Observe
+generic_default_borrowed_return_negative.pgy|new_binding|first|Observe
 formal_read_cycle_escape_negative.pgy|unproved_formal_element_use_entry|EscapeCycleA(values)|Main
 formal_read_cycle_partial_sink_negative.pgy|ArrayDropOwnedStrings|ArrayDropOwnedStrings(values)|Main
 BORROW_FORMAL_DIAGNOSTICS
