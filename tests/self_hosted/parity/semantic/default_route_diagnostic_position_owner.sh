@@ -13,9 +13,8 @@
 #   whole registry signature on the default route; native names it for the
 #   TextBuilder family.
 # - Broken-input rows: each must exit non-zero with one positioned diagnostic.
-# - Uncovered rows: programs native compiles whose declaration form the
-#   self-hosted parser does not cover are refused as surface_not_covered at
-#   the form's position.
+# - Native-supported rows: keep the first positioned refusal of a form at
+#   its parser or semantic boundary.
 # - Binding names follow the registry NAME context on both front ends.
 set -euo pipefail
 
@@ -273,30 +272,24 @@ for row in "parallel_on|3|14|Expected '{' after 'parallel'" \
         { cat "$WORK_DIR/broken-$name-c-text.log" >&2; fail "default route refuses $name away from $line:$column"; }
 done
 
-# Declaration forms native compiles and the self-hosted parser does not
-# cover yet: the default route names the form at its position instead of a
-# bare `self-host driver failed (exit 1)`. When the form is implemented,
-# its row leaves this list and the case joins the default-route sweep.
+# Forms native compiles can reach either the parser or semantic boundary.
+# The parser coverage gate exercises role include and relation methods.
+# The full relation program next reaches a native-only builtin.
 # case|expected line in main.pgy|code|required text
-UNCOVERED_CASES=(
-    "role_include_methods|21|surface_not_covered|- surface: role include"
-    "relation_effect_projection_sync|21|surface_not_covered|- surface: relation method"
+NATIVE_SURFACE_BOUNDARY_CASES=(
     "intent_decl_overlay|51|surface_not_covered|- surface: repeated intent step on clause"
     "zone_layer_projection_state_alias|30|surface_not_covered|- surface: zone apply of a state"
-    "select_match_case|5|surface_not_covered|- surface: select statement"
-    "pin_inside_for_loop|5|surface_not_covered|- surface: pin block"
-    "match_guard_or_pattern|5|surface_not_covered|- surface: match guard"
-    "match_guard_enum_payload|17|surface_not_covered|- surface: match guard"
     "reflect_type_name|14|surface_not_covered|"
-    "type_test|3|surface_not_covered|"
+    "relation_effect_projection_sync|15|builtin_native_pipeline_only|- func: HasProjection"
+    "type_test|3|initializer_type_unresolved|"
 )
-for row in "${UNCOVERED_CASES[@]}"; do
+for row in "${NATIVE_SURFACE_BOUNDARY_CASES[@]}"; do
     IFS='|' read -r name line code extra <<<"$row"
     source_rel="tests/cases/backend_compare/$name/main.pgy"
     (cd "$ROOT_DIR" && "$PGY" "$source_rel" --native-pipeline --backend=c \
         -o "$WORK_REL/native-$name.bin") >"$WORK_DIR/native-$name.log" 2>&1 ||
-        { cat "$WORK_DIR/native-$name.log" >&2; fail "native no longer compiles $name; its uncovered row is stale"; }
-    expect_refusal "uncovered-$name" "$source_rel" main.pgy "$line" "$code" "$extra"
+        { cat "$WORK_DIR/native-$name.log" >&2; fail "native no longer compiles $name"; }
+    expect_refusal "native-surface-$name" "$source_rel" main.pgy "$line" "$code" "$extra"
 done
 
 # Statement forms native compiles and runs that the default route does not
@@ -316,6 +309,10 @@ NATIVE_ONLY_STATEMENT_CASES=(
     "parallel_join_stmt|3|- surface: parallel block"
     "case:llvm_dynamic_scope_capture|264|- surface: parallel block"
     "case:channel_basic|3|- surface: channel send"
+    "case:select_match_case|3|- surface: channel send"
+    "case:pin_inside_for_loop|5|- surface: pin block"
+    "case:match_guard_or_pattern|2|- surface: match guard"
+    "case:match_guard_enum_payload|16|- surface: match guard"
 )
 for row in "${NATIVE_ONLY_STATEMENT_CASES[@]}"; do
     IFS='|' read -r name line extra <<<"$row"
@@ -495,4 +492,4 @@ grep -Fq 'Declared signature: TextBuilderNew(Int) -> TextBuilder' \
     "$WORK_DIR/native-arity.log" ||
     { cat "$WORK_DIR/native-arity.log" >&2; fail "native TextBuilderNew arity lost its signature"; }
 
-echo "[$LABEL] ${#IMPORTED_CASES[@]} imported-file spans, ${#BROKEN_CASES[@]} broken inputs, ${#UNCOVERED_CASES[@]} uncovered native forms, ${#NATIVE_ONLY_STATEMENT_CASES[@]} native-only statements x 4 default legs, reserved binding names, builtin signatures: PASS"
+echo "[$LABEL] ${#IMPORTED_CASES[@]} imported-file spans, ${#BROKEN_CASES[@]} broken inputs, ${#NATIVE_SURFACE_BOUNDARY_CASES[@]} native surface boundaries, ${#NATIVE_ONLY_STATEMENT_CASES[@]} native-only statements x 4 default legs, reserved binding names, builtin signatures: PASS"

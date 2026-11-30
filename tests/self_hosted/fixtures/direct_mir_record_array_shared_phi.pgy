@@ -1,0 +1,16 @@
+struct StageRow { value: Int; }
+
+func Observe(use_source: Bool) -> Int {
+    let source: Array<StageRow> = [StageRow { value: 11 }];
+    var rows: Array<StageRow> = [];
+    if use_source { rows = source; }
+    let count: Int = ArrayLength(rows);
+    rows = [];
+    return count + source[0].value + ArrayLength(rows);
+}
+
+func Main() -> Int {
+    Log(Observe(true));
+    Log(Observe(false));
+    return 0;
+}

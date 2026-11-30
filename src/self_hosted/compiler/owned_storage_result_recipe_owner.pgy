@@ -108,6 +108,16 @@ func DirectMirOwnedParameterOccursOnceInGraph(
     return false;
 }
 
+func DirectMirOwnedStorageLiteralArrayMode(kind: Int) -> Int {
+    if kind == DirectMirScalarProgramExprArrayIntPopulatedLiteral() ||
+        kind == DirectMirScalarProgramExprArrayIntEmptyLiteral() { return 2; }
+    if kind == DirectMirScalarProgramExprArrayBoolPopulatedLiteral() ||
+        kind == DirectMirScalarProgramExprArrayBoolEmptyLiteral() { return 3; }
+    if kind == DirectMirScalarProgramExprLogicalRecordArrayPopulatedLiteral() ||
+        kind == DirectMirScalarProgramExprLogicalRecordArrayEmptyLiteral() { return 9; }
+    return 0;
+}
+
 func DirectMirOwnedStorageRecipe(ref plan: DirectMirScalarCfgGraphPlan,
     ref definitions: Array<Int>, ref blocked: Array<Bool>,
     ref result_recipes: Array<Int>, ref result_parameter_ordinals: Array<Int>,
@@ -248,10 +258,8 @@ func DirectMirOwnedStorageRecipe(ref plan: DirectMirScalarCfgGraphPlan,
         }
         return DirectMirOwnedStorageReleaseAppend(release, mode, type_name, children);
     }
-    var fresh: Bool = DirectMirScalarProgramFreshStringExpressionKind(kind) &&
-        mode == 1;
-    if mode == 2 { fresh = kind == DirectMirScalarProgramExprArrayIntPopulatedLiteral() || kind == DirectMirScalarProgramExprArrayIntEmptyLiteral(); }
-    if mode == 3 { fresh = kind == DirectMirScalarProgramExprArrayBoolPopulatedLiteral() || kind == DirectMirScalarProgramExprArrayBoolEmptyLiteral(); } if mode == 9 { fresh = kind == DirectMirScalarProgramExprLogicalRecordArrayPopulatedLiteral() || kind == DirectMirScalarProgramExprLogicalRecordArrayEmptyLiteral(); }
+    var fresh: Bool = DirectMirOwnedStorageLiteralArrayMode(kind) == mode ||
+        (mode == 1 && DirectMirScalarProgramFreshStringExpressionKind(kind));
     if mode == 5 && kind == DirectMirScalarProgramExprArrayStringLiteral() {
         fresh = true;
         let owns_elements: Bool =

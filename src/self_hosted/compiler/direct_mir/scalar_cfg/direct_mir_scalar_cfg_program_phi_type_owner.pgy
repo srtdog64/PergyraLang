@@ -1,6 +1,9 @@
-// Program-only phi extension for referenced payload-enum value families.
+// Common type admission for program CFG phi values.
 
-import "direct_mir_scalar_cfg_string_expression_owner.pgy";
+import "direct_mir_scalar_cfg_op_code_owner.pgy";
+import "../../abi_layout_row_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_logical_record_array_value_result_policy_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_payload_free_enum_fact_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_payload_enum_option_type_owner.pgy";
 
 func DirectMirScalarCfgProgramPhiValueTypeReady(
@@ -9,8 +12,18 @@ func DirectMirScalarCfgProgramPhiValueTypeReady(
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
     type_name: String
 ) -> Bool {
-    return DirectMirScalarCfgPhiValueTypeReady(
-            logical_record, payload_free_enum, type_name) ||
+    return type_name == CompilerAbiLayoutBoolTypeName() ||
+        type_name == CompilerAbiLayoutLongTypeName() ||
+        type_name == CompilerAbiLayoutOptionIntTypeName() ||
+        type_name == CompilerAbiLayoutOptionStringTypeName() ||
+        type_name == CompilerAbiLayoutOptionBoolTypeName() ||
+        type_name == CompilerAbiLayoutArrayIntTypeName() ||
+        type_name == CompilerAbiLayoutArrayBoolTypeName() ||
+        type_name == CompilerAbiLayoutArrayStringTypeName() ||
+        DirectMirScalarProgramPayloadFreeEnumTypeReady(payload_free_enum, type_name) ||
+        DirectMirScalarProgramLogicalRecordTypeReady(logical_record, type_name) ||
+        DirectMirScalarProgramLogicalRecordOptionTypeReady(logical_record, type_name) ||
+        DirectMirScalarProgramLogicalRecordArrayTypeReady(logical_record, type_name) ||
         DirectMirScalarProgramPayloadEnumOptionTypeReady(
             referenced_enum, type_name) ||
         DirectMirScalarProgramPayloadEnumTypeReady(
@@ -23,9 +36,8 @@ func DirectMirScalarCfgProgramPhiOperationKind(
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
     type_name: String
 ) -> Int {
-    let base: Int = DirectMirScalarCfgPhiOperationKind(
-        logical_record, payload_free_enum, type_name);
-    if base != 0 { return base; }
+    if type_name == CompilerAbiLayoutIntTypeName() { return DirectMirScalarCfgOpPhiInt(); }
+    if type_name == CompilerAbiLayoutStringTypeName() { return DirectMirScalarCfgOpPhiString(); }
     if DirectMirScalarCfgProgramPhiValueTypeReady(
             logical_record, payload_free_enum, referenced_enum, type_name) {
         return DirectMirScalarCfgOpPhiValue();

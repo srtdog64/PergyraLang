@@ -1,0 +1,30 @@
+struct StageRow { value: Int; }
+
+func Score(mark: Bool) -> Int {
+    var rows: Array<StageRow> = [];
+    if mark {
+        rows = [StageRow { value: 7 }];
+    } else {
+        rows = [StageRow { value: 9 }];
+    }
+    return rows[0].value;
+}
+
+func Repeat(limit: Int) -> Int {
+    var rows: Array<StageRow> = [StageRow { value: 1 }];
+    var step: Int = 0;
+    while step < limit {
+        let previous: Int = rows[0].value;
+        rows = [StageRow { value: previous + 2 }];
+        step = step + 1;
+    }
+    return rows[0].value;
+}
+
+func Main() -> Int {
+    Log(Score(true));
+    Log(Score(false));
+    Log(Repeat(0));
+    Log(Repeat(3));
+    return 0;
+}

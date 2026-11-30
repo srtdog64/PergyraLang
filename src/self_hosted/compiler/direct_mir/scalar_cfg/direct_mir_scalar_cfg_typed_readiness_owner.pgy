@@ -5,7 +5,6 @@ import "../scalar_program/direct_mir_scalar_program_array_string_abi_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_option_int_abi_owner.pgy";
 import "../direct_mir_scalar_result_abi_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_mutation_target_owner.pgy";
-import "direct_mir_scalar_cfg_string_expression_owner.pgy";
 import "direct_mir_scalar_cfg_program_phi_type_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_referenced_enum_target_type_owner.pgy";
 func DirectMirScalarCfgPlanOperandType(
@@ -46,9 +45,6 @@ func DirectMirScalarCfgTypedOperationsReady(
         let is_int_result: Bool = result_type == CompilerAbiLayoutIntTypeName();
         let is_string_result: Bool =
             result_type == CompilerAbiLayoutStringTypeName();
-        let is_value_result: Bool = DirectMirScalarCfgProgramPhiValueTypeReady(
-            plan.program.logical_record, plan.program.payload_free_enum,
-            plan.program.referenced_enum, result_type);
         if (kind == DirectMirScalarCfgOpConstInt() && !is_int_result) ||
             (kind == DirectMirScalarCfgOpConstString() && !is_string_result) ||
             ((kind == DirectMirScalarCfgOpCopyInt() ||
@@ -65,7 +61,10 @@ func DirectMirScalarCfgTypedOperationsReady(
                   right_type != CompilerAbiLayoutStringTypeName()))) ||
             (kind == DirectMirScalarCfgOpPhiInt() && !is_int_result) ||
             (kind == DirectMirScalarCfgOpPhiString() && !is_string_result) ||
-            (kind == DirectMirScalarCfgOpPhiValue() && !is_value_result) ||
+            (kind == DirectMirScalarCfgOpPhiValue() &&
+             !DirectMirScalarCfgProgramPhiValueTypeReady(
+                plan.program.logical_record, plan.program.payload_free_enum,
+                plan.program.referenced_enum, result_type)) ||
             (kind == DirectMirScalarCfgOpLogInt() && !left_is_int) ||
             (kind == DirectMirScalarCfgOpLogStringValue() &&
                 left_type != CompilerAbiLayoutStringTypeName()) ||

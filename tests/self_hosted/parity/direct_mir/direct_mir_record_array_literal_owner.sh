@@ -2,8 +2,9 @@
 # Populated Array<struct> literals on the general direct-MIR route: direct C
 # (ASan) and LLVM run them as native does; a literal of storage-free records
 # kept in its routine is released (no leaked allocation comes from the record
-# array's push helper); an element whose record the program does not declare
-# is refused.
+# array's push helper). A loop phi carries the same typed record array
+# through both backedges. Fresh buffers are released across branches and
+# repeated replacements. An undeclared record and a bad phi edge are refused.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -44,7 +45,9 @@ project() {
         >"$WORK_DIR/$name.$backend.out" 2>"$WORK_DIR/$name.$backend.err"
 }
 
-for name in direct_mir_record_array_literal direct_mir_record_array_literal_release direct_mir_record_array_literal_storage; do
+for name in direct_mir_record_array_literal direct_mir_record_array_literal_release \
+    direct_mir_record_array_literal_storage direct_mir_record_array_loop_phi \
+    direct_mir_record_array_replacement direct_mir_record_array_shared_phi; do
     (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified \
         "tests/self_hosted/fixtures/$name.pgy" -o "$WORK_REL/$name.mir.json") \
         >"$WORK_DIR/$name.producer.out" 2>"$WORK_DIR/$name.producer.err" || {
@@ -59,6 +62,8 @@ for name in direct_mir_record_array_literal direct_mir_record_array_literal_rele
             cat "$WORK_DIR/$name.$backend.out" "$WORK_DIR/$name.$backend.err" >&2
             fail "$name: $backend projection refused"; }
         bin="$WORK_DIR/$name-$backend.exe"
+        detect_leaks=0
+        if [[ "$name" == direct_mir_record_array_replacement ]]; then detect_leaks=1; fi
         if [[ "$backend" == c ]]; then
             command=("$CC" -x c -std=c11 -fsanitize=address,undefined -fno-omit-frame-pointer "$ROOT_DIR/$WORK_REL/$name.c")
             if pgy_selfhost_emitted_c_uses_runtime_headers "$ROOT_DIR/$WORK_REL/$name.c"; then
@@ -67,11 +72,14 @@ for name in direct_mir_record_array_literal direct_mir_record_array_literal_rele
             "${command[@]}" -lm -o "$bin" 2>"$WORK_DIR/$name.c.compile.err" ||
                 { cat "$WORK_DIR/$name.c.compile.err" >&2; fail "$name: C artifact did not compile"; }
         else
-            "$CLANG" -x ir "$ROOT_DIR/$WORK_REL/$name.llvm" -x none "$runtime_object" -pthread -lm \
+            sed -E 's/^(define [^{]*\))([^{]*)\{[[:space:]]*$/\1\2 sanitize_address {/' \
+                "$ROOT_DIR/$WORK_REL/$name.llvm" >"$WORK_DIR/$name.asan.ll"
+            "$CLANG" -g -O0 -fsanitize=address -x ir "$WORK_DIR/$name.asan.ll" -x none "$runtime_object" -pthread -lm \
                 -o "$bin" 2>"$WORK_DIR/$name.llvm.compile.err" ||
                 { cat "$WORK_DIR/$name.llvm.compile.err" >&2; fail "$name: LLVM artifact did not compile"; }
         fi
-        ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 "$bin" 2>"$WORK_DIR/$name.$backend.run.err" |
+        ASAN_OPTIONS=detect_leaks=$detect_leaks:halt_on_error=1 \
+            LSAN_OPTIONS=use_stacks=0:use_registers=0 "$bin" 2>"$WORK_DIR/$name.$backend.run.err" |
             tr -d '\r' >"$WORK_DIR/$name.$backend.run" ||
             { cat "$WORK_DIR/$name.$backend.run.err" >&2; fail "$name: $backend run failed"; }
         cmp -s "$WORK_DIR/$name.expected" "$WORK_DIR/$name.$backend.run" || {
@@ -91,9 +99,11 @@ if grep -q "pgy_scalar_logical_record_array_push_" "$WORK_DIR/leaks.txt"; then
     fail "a storage-free Array<struct> literal was not released"
 fi
 
-# An element whose record the program does not declare is refused.
+# Keep the array's nominal declaration and its phi predecessors fail-closed.
 "$PYTHON_BIN" - "$WORK_DIR/direct_mir_record_array_literal.mir.json" \
-    "$WORK_DIR/forged.mir.json" <<'PY'
+    "$WORK_DIR/forged.mir.json" \
+    "$WORK_DIR/direct_mir_record_array_loop_phi.mir.json" \
+    "$WORK_DIR/forged-phi.mir.json" <<'PY'
 import json, sys
 document = json.load(open(sys.argv[1], encoding="utf-8"))
 changed = 0
@@ -110,12 +120,28 @@ for routine in document["routines"]:
 if changed != 1:
     raise SystemExit("fixture literal has no Point element to forge")
 json.dump(document, open(sys.argv[2], "w", encoding="utf-8"), separators=(",", ":"))
+
+document = json.load(open(sys.argv[3], encoding="utf-8"))
+phis = [instruction for routine in document["routines"]
+        for block in routine["blocks"]
+        for instruction in block["instructions"]
+        if instruction["kind"] == "phi" and instruction["name"] == "pending"]
+if len(phis) != 1 or len(phis[0]["uses"]) != 3:
+    raise SystemExit("fixture must publish the record array's three incoming values")
+phis[0]["uses"][1] = phis[0]["uses"][0]
+json.dump(document, open(sys.argv[4], "w", encoding="utf-8"), separators=(",", ":"))
 PY
+for falsifier in forged forged-phi; do
+    for backend in c llvm; do
+        if project "$falsifier" "$backend" "$WORK_REL/$falsifier.mir.json" "$WORK_REL/$falsifier.$backend"; then
+            fail "$backend accepted $falsifier"
+        fi
+        [[ ! -e "$WORK_DIR/$falsifier.$backend" ]] || fail "$backend published $falsifier"
+    done
+done
 for backend in c llvm; do
-    if project forged "$backend" "$WORK_REL/forged.mir.json" "$WORK_REL/forged.$backend"; then
-        fail "$backend accepted an Array literal element of an undeclared record"
-    fi
-    [[ ! -e "$ROOT_DIR/$WORK_REL/forged.$backend" ]] || fail "$backend published the forged program"
+    grep -Fq 'stage=phi ' "$WORK_DIR/forged-phi.$backend.out" "$WORK_DIR/forged-phi.$backend.err" ||
+        fail "$backend did not identify the invalid phi predecessor"
 done
 
-echo "[$LABEL] PASS: 3 Array<struct> literal programs equal to native on C (ASan) and LLVM; storage-free literals released; undeclared element record refused"
+echo "[$LABEL] PASS: Array<struct> literals and phi equal to native on C and LLVM under ASan; replacements leak-free; invalid declarations and phi inputs refused"

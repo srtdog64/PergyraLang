@@ -1,0 +1,25 @@
+struct SourceRow {
+    path: String;
+    position: Int;
+}
+
+func Count(limit: Int) -> Int {
+    var pending: Array<SourceRow> = [];
+    var step: Int = 0;
+    while true {
+        if step >= limit { break; }
+        if step < 2 {
+            pending = [];
+            step = step + 1;
+            continue;
+        }
+        pending = [];
+        step = step + 2;
+    }
+    return step + ArrayLength(pending);
+}
+
+func Main() -> Int {
+    Log(Count(6));
+    return 0;
+}

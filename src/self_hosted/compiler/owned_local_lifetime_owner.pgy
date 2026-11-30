@@ -55,6 +55,7 @@ func DirectMirOwnedLocalBorrowingNode(kind: Int) -> Bool {
 func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
 ) -> DirectMirOwnedLocalLifetimeFact {
     var definitions: Array<Int> = [];
+    var record_array_writes: Array<Int> = [];
     var blocked: Array<Bool> = [];
     var modes: Array<Int> = [];
     var local_recipes: Array<Int> = [];
@@ -62,6 +63,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     var local_row: Int = 0;
     while local_row < ArrayLength(plan.local_types) {
         ArrayPush(definitions, -1); ArrayPush(blocked, false); ArrayPush(modes, 0); ArrayPush(local_recipes, -1);
+        ArrayPush(record_array_writes, -1);
         local_row = local_row + 1;
     }
     var graph_observations: Array<Bool> = [];
@@ -79,17 +81,33 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     }
     var operation: Int = 0;
     while operation < ArrayLength(plan.operation_kinds) {
+        let operation_kind: Int = plan.operation_kinds[operation];
         let value: Int = plan.operation_result_values[operation];
+        graph = plan.program.operation_expression_rows[operation];
         if value >= 0 && value < ArrayLength(plan.value_local_rows) {
             local_row = plan.value_local_rows[value];
             if local_row >= 0 && local_row < ArrayLength(definitions) {
                 if definitions[local_row] != -1 ||
-                    plan.operation_kinds[operation] != DirectMirScalarCfgOpExpressionDefinition() {
+                    operation_kind != DirectMirScalarCfgOpExpressionDefinition() {
                     definitions[local_row] = -2;
                 } else { definitions[local_row] = operation; }
+                // A phi forwards the selected memory local. Only actual
+                // writes can introduce a new buffer or weaken its recipe.
+                if operation_kind != DirectMirScalarCfgOpPhiValue() &&
+                    record_array_writes[local_row] != -2 {
+                    if operation_kind == DirectMirScalarCfgOpExpressionDefinition() &&
+                        graph >= 0 && DirectMirOwnedStorageLiteralArrayMode(
+                            plan.program.expressions.node_kinds[
+                                plan.program.expressions.graph_roots[graph]]) == 9 {
+                        if record_array_writes[local_row] == -1 {
+                            record_array_writes[local_row] = operation;
+                        }
+                    } else {
+                        record_array_writes[local_row] = -2;
+                    }
+                }
             }
         }
-        graph = plan.program.operation_expression_rows[operation];
         if graph >= 0 && (plan.operation_kinds[operation] == DirectMirScalarCfgOpExpressionLog() ||
                 plan.operation_kinds[operation] == DirectMirScalarCfgOpExpressionStatement()) {
             graph_observations[graph] = true;
@@ -182,12 +200,17 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
             while args.nary && arg < args.count {
                 let child: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, arg);
                 if child >= 0 && child < ArrayLength(origins) && origins[child] >= 0 {
+                    let source: Int = origins[child];
                     let call_carriage: String =
                         DirectMirOwnedLocalDirectCallCarriage(
                             plan, node, child,
                             DirectMirScalarCfgRoutinePartitionLocalOwner(
-                                plan.routines, origins[child]),
+                                plan.routines, source),
                             plan.program.expressions.graph_starts[graph], preserving);
+                    if definitions[source] == -2 && record_array_writes[source] >= 0 &&
+                        call_carriage != "value-observed" {
+                        blocked[source] = true;
+                    }
                     if return_carrier &&
                         (aggregate_carrier || (alias_carrier && arg == result_alias)) {
                         transferred[origins[child]] = true;
@@ -207,12 +230,20 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
                 var child: Int = plan.program.expressions.node_lefts[node];
                 if edge == 1 { child = plan.program.expressions.node_rights[node]; }
                 if child >= 0 && child < ArrayLength(origins) && origins[child] >= 0 {
+                    let source: Int = origins[child];
                     let call_carriage: String =
                         DirectMirOwnedLocalDirectCallCarriage(
                             plan, node, child,
                             DirectMirScalarCfgRoutinePartitionLocalOwner(
-                                plan.routines, origins[child]),
+                                plan.routines, source),
                             plan.program.expressions.graph_starts[graph], preserving);
+                    if definitions[source] == -2 && record_array_writes[source] >= 0 &&
+                        call_carriage != "value-observed" &&
+                        !(edge == 0 && DirectMirArrayStorageReceiverObserves(kind, false)) {
+                        // A use that can retain an older generation forbids
+                        // automatic replacement, even if its value stays local.
+                        blocked[source] = true;
+                    }
                     if (kind == DirectMirScalarProgramExprLogicalRecordMember() ||
                         kind == DirectMirScalarProgramExprArrayStringIndex()) && edge == 0 {
                         if DirectMirOwnedLocalStorageMode(plan, plan.program.expressions.node_types[node], 0) > 0 {
@@ -392,6 +423,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     local_row = 0;
     while local_row < ArrayLength(modes) {
         operation = definitions[local_row];
+        if operation == -2 { operation = record_array_writes[local_row]; }
         routine = DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, local_row);
         if operation >= 0 && routine >= 0 && !blocked[local_row] && !transferred[local_row] &&
             plan.local_ref_kinds[local_row] == DirectMirScalarCfgLocalRefValue() &&
