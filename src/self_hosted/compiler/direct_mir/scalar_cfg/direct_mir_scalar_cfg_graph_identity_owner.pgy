@@ -62,6 +62,12 @@ func DirectMirScalarCfgGraphPlanDigest(
     hash = DirectMirCfgHashInt(hash, plan.program.digest);
     return DirectMirCfgBoundedDigest(hash);
 }
+func DirectMirScalarCfgGraphPlanDigestMatches(
+    ref plan: DirectMirScalarCfgGraphPlan, claimed_digest: Int
+) -> Bool {
+    return claimed_digest != 0 && claimed_digest == DirectMirScalarCfgGraphPlanDigest(plan);
+}
+
 func DirectMirScalarCfgGraphPlanWithDigest(
     plan: DirectMirScalarCfgGraphPlan,
     digest: Int

@@ -2,7 +2,7 @@
 import "direct_mir_scalar_cfg_graph_digest_mutation_owner.pgy";
 import "direct_mir_scalar_cfg_program_extension_mutation_owner.pgy";
 func DirectMirScalarCfgGraphPlanMutationRejected(
-    plan: DirectMirScalarCfgGraphPlan
+    ref plan: DirectMirScalarCfgGraphPlan
 ) -> Bool {
     return DirectMirScalarCfgGraphDigestMutationRejected(plan) &&
         DirectMirScalarCfgProgramExtensionMutationRejected();

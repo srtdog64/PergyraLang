@@ -3,7 +3,7 @@
 import "direct_mir_scalar_cfg_routine_partition_fact_owner.pgy";
 
 func DirectMirScalarCfgRoutinePartitionMutationRejected(
-    own fact: DirectMirScalarCfgRoutinePartitionFact
+    ref fact: DirectMirScalarCfgRoutinePartitionFact
 ) -> Bool {
     if !fact.valid || ArrayLength(fact.block_starts) < 1 { return false; }
     var bad_block_starts: Array<Int> = [];

@@ -16,8 +16,8 @@ func DirectMirScalarCfgGraphPlanReady(
     let block_count: Int = ArrayLength(plan.block_succ_true);
     let operation_count: Int = ArrayLength(plan.operation_kinds);
     if !plan.valid || plan.schema != DirectMirScalarCfgGraphPlanSchema() ||
-        plan.revision != CompilerArtifactPlanRevision() || plan.digest == 0 ||
-        plan.digest != DirectMirScalarCfgGraphPlanDigest(plan) ||
+        plan.revision != CompilerArtifactPlanRevision() ||
+        !DirectMirScalarCfgGraphPlanDigestMatches(plan, plan.digest) ||
         plan.mir_digest == 0 || plan.cfg_digest == 0 ||
         !DirectMirScalarCfgRoutinePartitionReady(
             plan.routines, local_count, value_count, block_count,

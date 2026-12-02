@@ -167,6 +167,19 @@ records its actual incoming generation. A live predecessor requires the
 matching replacement mode before the plan is published. The CFG replay
 passes that predecessor to the replacement issuer with its terminal result.
 
+The verified graph stays with the sealing owner through the digest and
+partition negative checks. Check the alternate digest at the same
+identity boundary used by readiness. The partition check borrows the
+original rows and supplies its own changed range. Retain the wrong-digest
+and wrong-partition refusals without a plan copy or a transferred binding.
+The digest verifier borrows the plan. Three existing parameters switch
+to `ref` for the negative checks, including the partition's former
+`own` parameter.
+The sealing owner returns the still-live graph. Revisit the modes when
+inferred read-only calls preserve that graph through the native oracle
+and installed driver. The oracle must emit the whole driver before the
+fixed-point join.
+
 The next field publication crosses an existing `inout` boundary. The
 admitted member rebind owns the typed destination root and nested path.
 The collection lifetime producer must join that path to the live source
