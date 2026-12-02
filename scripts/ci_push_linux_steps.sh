@@ -183,6 +183,7 @@ if [[ "$PGY_CI_PUSH_LINUX_RUN_SELF_HOST_GATES" == "1" ]]; then
     run 'bash tests/self_hosted/parity/ownership/selfhost_cleanup_release_owner.sh log-temporary'
     run 'bash tests/self_hosted/parity/ownership/selfhost_cleanup_release_owner.sh observed-argument'
     run 'bash tests/self_hosted/parity/ownership/inout_field_loan_owner.sh'
+    run 'bash tests/self_hosted/parity/ownership/direct_mir_owned_bare_retired_return_lifetime_owner.sh'
     run 'bash tests/self_hosted/parity/ownership/borrow_boundary_class_owner.sh'
     run 'make self-host-domain-runtime-zone-sync-test-smoke'
     run 'make self-host-zone-spawn-transport-admission-test-smoke'

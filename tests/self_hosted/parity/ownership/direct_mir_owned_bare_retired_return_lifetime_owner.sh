@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Branch returns transfer the callee's Array. A copied push operand ends at
-# the call. An exit before an Array declaration owes no retirement.
+# the call. Cleanup follows the reached exit even when the result is the same.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -39,9 +39,47 @@ func Main() -> Int {
 PGY
 "$DRIVER" --emit-mir-json-verified "$WORK_REL/live-exit.pgy" -o "$WORK_REL/live-exit.mir.json" \
     >"$WORK_DIR/live-exit.producer.log" 2>&1 || fail "live exit no longer reaches CFG replay"
+cat >"$WORK_DIR/field-publication.pgy" <<'PGY'
+struct NameTable { names: Array<String>; }
+func Publish(inout table: NameTable, publish: Bool) -> Bool {
+    var next: Array<String> = [];
+    ArrayPushOwnedString(next, "new");
+    if !publish {
+        ArrayDropOwnedStrings(next);
+        return false;
+    }
+    table.names = next;
+    return false;
+}
+func Main() -> Int {
+    var prior: Array<String> = [];
+    ArrayPushOwnedString(prior, "kept");
+    var table: NameTable = NameTable(prior);
+    Log(Publish(table, true));
+    Log(table.names[0]);
+    return 0;
+}
+PGY
+"$DRIVER" --emit-mir-json-verified "$WORK_REL/field-publication.pgy" -o "$WORK_REL/field-publication.mir.json" \
+    >"$WORK_DIR/field-publication.producer.log" 2>&1 || fail "field publication no longer reaches CFG replay"
+python3 - "$WORK_DIR/live-exit.mir.json" "$WORK_DIR/false-retired-exit.mir.json" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as source:
+    program = json.load(source)
+routine = next(row for row in program["routines"] if row["name"] == "Count")
+[fact] = routine["collection_ownership_facts"]
+if fact["origin"] != "empty-literal" or fact["disposition"] != "live":
+    raise SystemExit("expected a fresh local still owned at one exit")
+fact["disposition"] = "retired"
+fact["element_ownership"] = "retired"
+with open(sys.argv[2], "w", encoding="utf-8") as output:
+    json.dump(program, output)
+PY
 python3 - "$WORK_DIR/program.mir.json" "$WORK_DIR/forged.mir.json" \
     "$WORK_DIR/missing-result.mir.json" "$WORK_DIR/missing-push.mir.json" \
-    "$WORK_DIR/wrong-callee.mir.json" <<'PY'
+    "$WORK_DIR/wrong-callee.mir.json" "$WORK_DIR/missing-exit-drop.mir.json" <<'PY'
 import json
 import sys
 
@@ -88,10 +126,21 @@ if len(pushes) != 1 or (
     != grown["binding_syntax_id"]
 ):
     raise SystemExit("source did not tie the branch push to the returned binding")
+push_receipt = pushes[0]["collection_ownership_receipt"]
 pushes[0]["collection_ownership_receipt"] = None
 json.dump(document, open(sys.argv[4], "w", encoding="utf-8"))
+pushes[0]["collection_ownership_receipt"] = push_receipt
+split = next(row for row in document["routines"] if row["name"] == "RetireOnOneExit")
+drop = next(
+    instruction
+    for block in split["blocks"]
+    for instruction in block["instructions"]
+    if (instruction.get("collection_ownership_receipt") or {}).get("kind") == "drop"
+)
+drop["collection_ownership_receipt"] = None
+json.dump(document, open(sys.argv[6], "w", encoding="utf-8"))
 PY
-printf '3\nab\nfixed\nbranch\n1\nfallback\n0\n0\n5\n0\n5\n' >"$WORK_DIR/expected"
+printf '3\nab\nfixed\nbranch\n1\nfallback\n0\n0\n5\n0\n5\n0\n0\n0\nlive\n' >"$WORK_DIR/expected"
 "$CLANG" -DPGY_LLVM_ENABLED -Isrc -Isrc/runtime -O0 -g \
     -fsanitize=address -fno-omit-frame-pointer -c src/runtime/pgy_runtime_lib.c \
     -o "$WORK_DIR/runtime.o" >"$WORK_DIR/runtime.compile.log" 2>&1 ||
@@ -121,14 +170,21 @@ for backend in c llvm; do
         fail "$backend leaked or failed under ASan/LSan"
     cmp -s "$WORK_DIR/expected" "$WORK_DIR/$backend.run" ||
         fail "$backend runtime output drifted"
-    if "$DRIVER" "--mir-json-backend=$backend" "$WORK_REL/live-exit.mir.json" \
-        -o "$WORK_REL/live-exit.$extension" >"$WORK_DIR/$backend.live-exit.log" 2>&1; then
-        fail "$backend accepted a live exit as a return before birth"
+    if "$DRIVER" "--mir-json-backend=$backend" "$WORK_REL/false-retired-exit.mir.json" \
+        -o "$WORK_REL/false-retired-exit.$extension" >"$WORK_DIR/$backend.live-exit.log" 2>&1; then
+        fail "$backend accepted an all-exit retirement claim with a live exit"
     fi
-    [[ ! -e "$WORK_DIR/live-exit.$extension" ]] || fail "$backend published the live exit"
+    [[ ! -e "$WORK_DIR/false-retired-exit.$extension" ]] || fail "$backend published the false retirement"
     grep -Fq 'stage=collection_ownership_transition' "$WORK_DIR/$backend.live-exit.log" ||
         fail "$backend live exit did not reach ownership replay"
-    for invalid in forged missing-result missing-push wrong-callee; do
+    if "$DRIVER" "--mir-json-backend=$backend" "$WORK_REL/field-publication.mir.json" \
+        -o "$WORK_REL/field-publication.$extension" >"$WORK_DIR/$backend.field-publication.log" 2>&1; then
+        fail "$backend treated a local exit state as a field transfer proof"
+    fi
+    [[ ! -e "$WORK_DIR/field-publication.$extension" ]] || fail "$backend emitted the unproved field transfer"
+    grep -Fq 'cleanup refuses storage another holder still has' "$WORK_DIR/$backend.field-publication.log" ||
+        fail "$backend field publication did not reach the shared-storage guard"
+    for invalid in forged missing-result missing-push wrong-callee missing-exit-drop; do
         if "$DRIVER" "--mir-json-backend=$backend" "$WORK_REL/$invalid.mir.json" \
             -o "$WORK_REL/$invalid.$extension" >"$WORK_DIR/$backend.$invalid.log" 2>&1; then
             fail "$backend accepted $invalid result ownership evidence"
@@ -160,4 +216,4 @@ if ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 timeout 30 \
 fi
 grep -Fq 'LeakSanitizer: detected memory leaks' "$WORK_DIR/mutant.sanitizer.log" ||
     fail "mutant failed for a reason other than its leaked source"
-echo "[$LABEL] C/LLVM returned cleanup, pre-birth exits, fresh source retirement and refusal: PASS"
+echo "[$LABEL] C/LLVM returned cleanup, exit-specific retirement, and receipt refusals: PASS"

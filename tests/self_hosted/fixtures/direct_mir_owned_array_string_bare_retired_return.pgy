@@ -46,6 +46,27 @@ func CountGenerations(limit: Int) -> Int {
     return size;
 }
 
+func RetireOnOneExit(skip: Bool, release: Bool) -> Int {
+    if skip { return 0; }
+    var names: Array<String> = [];
+    ArrayPushOwnedString(names, "entry");
+    if release {
+        ArrayDropOwnedStrings(names);
+        return 0;
+    }
+    return 0;
+}
+
+func RetireOnOneVoidExit(release: Bool) -> Void {
+    var names: Array<String> = [];
+    ArrayPushOwnedString(names, "entry");
+    if release {
+        ArrayDropOwnedStrings(names);
+        return;
+    }
+    Log("live");
+}
+
 func Main() -> Void {
     let values: Array<String> = Forward(true);
     Log(ArrayLength(values));
@@ -60,4 +81,9 @@ func Main() -> Void {
     Log(Count(false, 5));
     Log(CountGenerations(0));
     Log(CountGenerations(5));
+    Log(RetireOnOneExit(true, false));
+    Log(RetireOnOneExit(false, true));
+    Log(RetireOnOneExit(false, false));
+    RetireOnOneVoidExit(true);
+    RetireOnOneVoidExit(false);
 }

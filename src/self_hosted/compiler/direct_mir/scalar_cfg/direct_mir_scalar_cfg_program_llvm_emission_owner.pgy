@@ -125,7 +125,7 @@ func DirectMirScalarCfgProgramLlvmRoutine(ref plan: DirectMirScalarCfgGraphPlan,
             if routine == plan.routines.entrypoint_ordinal {
                 TextBuilderAppend(output,
                     DirectMirScalarProgramLlvmStringArrayCleanup(
-                        plan, lifetime, routine));
+                        plan, lifetime, routine, block));
             TextBuilderAppend(output, DirectMirOwnedLocalExitCleanup(plan, lifetime, routine, block, true));
                 TextBuilderAppend(output, "  ret i32 0\n");
             } else {
@@ -149,6 +149,7 @@ func DirectMirScalarCfgProgramLlvmRoutine(ref plan: DirectMirScalarCfgGraphPlan,
                 TextBuilderAppend(output,
                     DirectMirScalarProgramLlvmHashMapValueResultCopyOut(
                         plan, routine, block));
+                TextBuilderAppend(output, DirectMirScalarProgramLlvmStringArrayCleanup(plan, lifetime, routine, block));
             TextBuilderAppend(output, DirectMirOwnedLocalExitCleanup(plan, lifetime, routine, block, true));
                 TextBuilderAppend(output, "  ret void\n");
             }
@@ -197,7 +198,7 @@ func DirectMirScalarCfgProgramLlvmRoutine(ref plan: DirectMirScalarCfgGraphPlan,
                 DirectMirScalarProgramLlvmHashMapValueResultCopyOut(
                     plan, routine, block));
             TextBuilderAppend(output,
-                DirectMirScalarProgramLlvmStringArrayCleanup(plan, lifetime, routine));
+                DirectMirScalarProgramLlvmStringArrayCleanup(plan, lifetime, routine, block));
             TextBuilderAppend(output, DirectMirOwnedLocalExitCleanup(plan, lifetime, routine, block, true));
             if routine == plan.routines.entrypoint_ordinal {
                 // The entrypoint's Int result is the process exit status.
@@ -263,7 +264,7 @@ func DirectMirScalarCfgProgramLlvmRoutine(ref plan: DirectMirScalarCfgGraphPlan,
             TextBuilderAppend(output, "\n");
         } else if routine == plan.routines.entrypoint_ordinal {
             TextBuilderAppend(output,
-                DirectMirScalarProgramLlvmStringArrayCleanup(plan, lifetime, routine));
+                DirectMirScalarProgramLlvmStringArrayCleanup(plan, lifetime, routine, block));
             TextBuilderAppend(output, DirectMirOwnedLocalExitCleanup(plan, lifetime, routine, block, true));
             TextBuilderAppend(output, "  ret i32 0\n");
         } else if DirectMirScalarProgramBlockEndsWithProcessExit(

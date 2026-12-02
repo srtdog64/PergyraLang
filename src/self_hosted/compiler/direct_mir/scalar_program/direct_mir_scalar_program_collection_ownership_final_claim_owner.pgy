@@ -1,6 +1,141 @@
-// Final disposition is checked against issued transition state, never applied.
-import "direct_mir_scalar_program_collection_ownership_transition_fact_owner.pgy";
+// Final disposition and exit-specific cleanup of receipt-tracked collections.
+import "../scalar_cfg/direct_mir_scalar_cfg_hash_owner.pgy";
 import "../../../mir_lower/routine_fact_index_schema_owner.pgy";
+
+func DirectMirCollectionOwnershipStateEmpty() -> Int { return 1; }
+func DirectMirCollectionOwnershipStateBorrowed() -> Int { return 2; }
+func DirectMirCollectionOwnershipStateOwned() -> Int { return 3; }
+func DirectMirCollectionOwnershipStateRetired() -> Int { return 4; }
+func DirectMirCollectionOwnershipStateUnknown() -> Int { return 5; }
+func DirectMirCollectionOwnershipStateByExit() -> Int { return 6; }
+func DirectMirCollectionOwnershipCfgUnbornFlag() -> Int { return 8; }
+
+struct DirectMirCollectionOwnershipExitState {
+    let transition_row: Int;
+    let block: Int;
+    let state: Int;
+}
+
+func DirectMirCollectionOwnershipCfgStateJoin(left: Int, right: Int) -> Int {
+    if left == 0 { return right; }
+    if right == 0 || left == right { return left; }
+    if left == DirectMirCollectionOwnershipStateEmpty() &&
+        (right == DirectMirCollectionOwnershipStateBorrowed() ||
+         right == DirectMirCollectionOwnershipStateOwned()) { return right; }
+    if right == DirectMirCollectionOwnershipStateEmpty() &&
+        (left == DirectMirCollectionOwnershipStateBorrowed() ||
+         left == DirectMirCollectionOwnershipStateOwned()) { return left; }
+    return -1;
+}
+
+func DirectMirCollectionOwnershipCfgExitState(
+    ref index: MirRoutineFactIndex, ref outputs: Array<Int>, block_start: Int,
+    transition_row: Int, preceding_generation: Int, allow_by_exit: Bool,
+    inout exits: Array<DirectMirCollectionOwnershipExitState>
+) -> Int {
+    let unborn: Int = DirectMirCollectionOwnershipCfgUnbornFlag();
+    let retired: Int = DirectMirCollectionOwnershipStateRetired();
+    var terminal: Int = 0;
+    var has_retirement: Bool = false;
+    var block: Int = 0;
+    while block < ArrayLength(outputs) {
+        if index.block_reachable[block] {
+            let left: Int = index.block_succ_true[block];
+            let right: Int = index.block_succ_false[block];
+            if outputs[block] == 0 || left < -1 || right < -1 ||
+                left >= ArrayLength(outputs) || right >= ArrayLength(outputs) {
+                return 0;
+            }
+            if left < 0 && right < 0 {
+                let state: Int = outputs[block] % unborn;
+                if allow_by_exit && state == retired {
+                    has_retirement = true;
+                } else {
+                    terminal = DirectMirCollectionOwnershipCfgStateJoin(terminal, state);
+                    if terminal < 0 { return 0; }
+                }
+            }
+        }
+        block = block + 1;
+    }
+    if !has_retirement { return terminal; }
+    if terminal == 0 { return retired; }
+    if preceding_generation != 0 { return 0; }
+
+    block = 0;
+    while block < ArrayLength(outputs) {
+        if index.block_succ_true[block] < 0 &&
+            index.block_succ_false[block] < 0 {
+            var state: Int = outputs[block] % unborn;
+            // Unreachable exits and paths before the birth own no storage.
+            if state == 0 { state = retired; }
+            ArrayPush(exits, DirectMirCollectionOwnershipExitState(
+                transition_row, block_start + block, state));
+        }
+        block = block + 1;
+    }
+    return DirectMirCollectionOwnershipStateByExit();
+}
+
+func DirectMirCollectionOwnershipExitDigest(
+    hash: Long, ref exits: Array<DirectMirCollectionOwnershipExitState>
+) -> Long {
+    if ArrayLength(exits) == 0 { return hash; }
+    hash = DirectMirCfgHashInt(hash, ArrayLength(exits));
+    var row: Int = 0;
+    while row < ArrayLength(exits) {
+        hash = DirectMirCfgHashInt(hash, exits[row].transition_row);
+        hash = DirectMirCfgHashInt(hash, exits[row].block);
+        hash = DirectMirCfgHashInt(hash, exits[row].state);
+        row = row + 1;
+    }
+    return hash;
+}
+
+func DirectMirCollectionOwnershipExitStatesReady(
+    ref states: Array<Int>, ref exits: Array<DirectMirCollectionOwnershipExitState>
+) -> Bool {
+    var row: Int = 0;
+    var exit_row: Int = 0;
+    while row < ArrayLength(states) {
+        if states[row] == DirectMirCollectionOwnershipStateByExit() {
+            var previous_block: Int = -1;
+            var live: Bool = false;
+            var retired: Bool = false;
+            while exit_row < ArrayLength(exits) &&
+                exits[exit_row].transition_row == row {
+                let exit_state: Int = exits[exit_row].state;
+                if exits[exit_row].block <= previous_block ||
+                    exit_state < DirectMirCollectionOwnershipStateEmpty() ||
+                    exit_state > DirectMirCollectionOwnershipStateRetired() {
+                    return false;
+                }
+                if exit_state == DirectMirCollectionOwnershipStateRetired() {
+                    retired = true;
+                } else { live = true; }
+                previous_block = exits[exit_row].block;
+                exit_row = exit_row + 1;
+            }
+            if !live || !retired { return false; }
+        }
+        row = row + 1;
+    }
+    return exit_row == ArrayLength(exits);
+}
+
+func DirectMirCollectionOwnershipExitStateAt(
+    ref exits: Array<DirectMirCollectionOwnershipExitState>,
+    transition_row: Int, block: Int
+) -> Int {
+    var row: Int = 0;
+    while row < ArrayLength(exits) {
+        if exits[row].transition_row == transition_row &&
+            exits[row].block == block { return exits[row].state; }
+        row = row + 1;
+    }
+    Die("direct MIR array cleanup is missing a proved exit state");
+    return 0;
+}
 
 func DirectMirCollectionOwnershipFinalRetiredClaimsReady(
     ref index: MirRoutineFactIndex, ref bindings: Array<Int>,

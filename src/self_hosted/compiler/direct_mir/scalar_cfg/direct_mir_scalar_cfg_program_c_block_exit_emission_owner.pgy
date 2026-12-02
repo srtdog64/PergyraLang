@@ -47,11 +47,7 @@ func DirectMirScalarCfgProgramCBlockExit(
     let output: TextBuilder = TextBuilderNew(1024);
     let return_row: Int = plan.program.block_return_expression_rows[block];
     if return_row == DirectMirScalarCfgVoidReturnExpressionRow() {
-        if routine == plan.routines.entrypoint_ordinal {
-            TextBuilderAppend(output, DirectMirScalarProgramCStringArrayCleanup(plan, lifetime, routine));
-        TextBuilderAppend(output, DirectMirOwnedLocalExitCleanup(plan, lifetime, routine, block, false));
-            TextBuilderAppend(output, "    return 0;\n");
-        } else {
+        if routine != plan.routines.entrypoint_ordinal {
             TextBuilderAppend(output, DirectMirScalarProgramCScalarValueResultCopyOut(plan, routine));
             TextBuilderAppend(output, DirectMirScalarProgramCArrayStringValueResultCopyOut(
                 plan, routine, array_string_projection));
@@ -67,7 +63,12 @@ func DirectMirScalarCfgProgramCBlockExit(
             TextBuilderAppend(output,
                 DirectMirScalarProgramCHashMapValueResultCopyOut(
                     plan, routine));
+        }
+        TextBuilderAppend(output, DirectMirScalarProgramCStringArrayCleanup(plan, lifetime, routine, block));
         TextBuilderAppend(output, DirectMirOwnedLocalExitCleanup(plan, lifetime, routine, block, false));
+        if routine == plan.routines.entrypoint_ordinal {
+            TextBuilderAppend(output, "    return 0;\n");
+        } else {
             TextBuilderAppend(output, "    return;\n");
         }
     } else if return_row >= 0 {
@@ -113,8 +114,7 @@ func DirectMirScalarCfgProgramCBlockExit(
         TextBuilderAppend(output,
             DirectMirScalarProgramCHashMapValueResultCopyOut(
                 plan, routine));
-        TextBuilderAppend(output,
-            DirectMirScalarProgramCStringArrayCleanup(plan, lifetime, routine));
+        TextBuilderAppend(output, DirectMirScalarProgramCStringArrayCleanup(plan, lifetime, routine, block));
         TextBuilderAppend(output, DirectMirOwnedLocalExitCleanup(plan, lifetime, routine, block, false));
         if routine == plan.routines.entrypoint_ordinal {
             // The entrypoint's Int result is the process exit status.
@@ -152,7 +152,7 @@ func DirectMirScalarCfgProgramCBlockExit(
         TextBuilderAppend(output, ";\n");
     } else if routine == plan.routines.entrypoint_ordinal {
         TextBuilderAppend(output,
-            DirectMirScalarProgramCStringArrayCleanup(plan, lifetime, routine));
+            DirectMirScalarProgramCStringArrayCleanup(plan, lifetime, routine, block));
         TextBuilderAppend(output, DirectMirOwnedLocalExitCleanup(plan, lifetime, routine, block, false));
         TextBuilderAppend(output, "    return 0;\n");
     } else if DirectMirScalarProgramBlockEndsWithProcessExit(

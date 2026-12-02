@@ -1,20 +1,23 @@
 # Current blocker
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-02 KST on the [installed-driver run](../evidence/2026-12-02_record_member_binding_and_lifetime.md).
+Checked 2026-12-02 KST on the [installed-driver run](../evidence/2026-12-02_array_string_exit_retirement.md).
 Published revision and CI are in [main](main.md).
 
 ## Ownership automation
 
-- The full fixed DRV-2 MIR stops on both C and LLVM at collection ownership
-  transition ordinal **1648**, `SemanticAstAnalysisResolveCallReturnTypes`.
-  Neither backend emits an artifact. Input, memory and time are in
-  [measurements](measurements.md).
-- The typed target identifies the member and its root. The next obligation
-  is to join the fresh candidate to that field and transfer it on each
-  publishing exit. The caller must retire the previous backing using its
-  own admitted release recipe. An exit before publication leaves the
-  caller's field in place and retires any candidate the callee still owns.
+- The full fixed DRV-2 MIR reached C and LLVM statement admission at ordinal
+  **1697**, `SemanticAstBuiltinArgumentRetentionRecordResolvedCall`.
+  The receiver is an array of records at a nested record member.
+  The focused C/LLVM control refuses `ArrayPush(state.level.items, Item(2))`.
+  The existing mutation owner needs the typed member path through
+  admission, the sealed plan and both destination-address consumers.
+  [Measurements](measurements.md)
+- Distinct exits now retain their own local retirement states. The
+  obligation at 1648 is to join the fresh candidate to the typed field
+  and transfer it on each publishing exit. The caller must retire the
+  previous backing using its own admitted release recipe. An exit before
+  publication leaves the caller's field in place.
 - A `false` result occurs both before and after the store. The falsifier
   holds the result constant across these two paths and checks that only the
   publishing path replaces the caller's field and retires its former

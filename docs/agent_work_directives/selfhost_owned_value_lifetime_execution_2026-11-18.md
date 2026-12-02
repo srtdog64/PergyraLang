@@ -155,15 +155,17 @@ definition query. The flow starts before that definition and applies the
 empty state only at it. A return that never reaches the definition owes
 no retirement. A join keeps the possibility of an uncreated binding, and
 an operation or terminator that reads it requires a birth on every path.
-Exits reached after the definition must still agree on their checked
-disposition. A missing birth, conflicting receipt or drop after an
-earlier drop must refuse. A declaration on a backedge records its actual
-incoming generation. A live predecessor requires the matching existing
-replacement mode before the plan is published. The two internal `inout Int`
-operands return that predecessor from CFG replay to the replacement
-issuer alongside its terminal result. They can leave when both are
-returned as one sealed lifetime fact. Keep the C/LLVM drop receipt and
-cleanup consumers unchanged.
+Keep the strict join inside the routine. A missing birth, conflicting
+receipt or drop after an earlier drop must refuse. For a fresh local with
+no predecessor to retire, distinct exits can carry distinct states in the
+existing transition fact. Both emitters use the reached exit to release only
+its remaining storage. Keep the existing sharing guards. The focused gate
+executes the same-result exits with leak checking and refuses an all-exit
+retirement claim while one exit still owns storage. A missing drop receipt
+or unproved field publication also refuses. A declaration on a backedge
+records its actual incoming generation. A live predecessor requires the
+matching replacement mode before the plan is published. The CFG replay
+passes that predecessor to the replacement issuer with its terminal result.
 
 The next field publication crosses an existing `inout` boundary. The
 admitted member rebind owns the typed destination root and nested path.

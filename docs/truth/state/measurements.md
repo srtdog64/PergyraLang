@@ -5,17 +5,20 @@ Checked 2026-12-02 KST. Each run records its own source and executable.
 
 ## Fixed DRV-2
 
-The [2026-12-02 replay](../evidence/2026-12-02_record_member_binding_and_lifetime.md)
+The [2026-12-02 exit-retirement replay](../evidence/2026-12-02_array_string_exit_retirement.md)
 used the 363,248,436-byte canonical input
 `ab7d3d61e1493616590a98420a181e35cd20f61bf50d04ef9d7a3ce677c4d991`
 with a 14 GiB address-space limit and 1,800 s per target.
 
-| Target | Wall seconds | Outcome |
-|---|---:|---|
-| C | 594.93 | Collection ownership refusal; no artifact |
-| LLVM | 593.78 | Collection ownership refusal; no artifact |
+| Target | Wall seconds | Peak RSS (KiB) | Outcome |
+|---|---:|---:|---|
+| C | 652.70 | 4,321,012 | Statement admission refusal; no artifact |
+| LLVM | 452.23 | 4,320,468 | Statement admission refusal; no artifact |
 
 The reached ordinal and owner are in [blocker](blocker.md).
+The two runs measured different host loads; see the replay record above.
+The [previous driver](../evidence/2026-12-02_record_member_binding_and_lifetime.md)
+stopped at ordinal 1648 after 594.93 s (C) and 593.78 s (LLVM).
 The earlier same-input run peaked at 4,278,420 KiB (C) and
 4,278,392 KiB (LLVM). [Memory receipt](../evidence/2026-12-02_record_member_rebind_target.md)
 The earlier one-process run at `6ea9e53a8` plus its measured patch wrote a C
