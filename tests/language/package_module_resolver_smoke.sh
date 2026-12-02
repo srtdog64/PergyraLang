@@ -240,6 +240,41 @@ grep -Fq 'backend = "c"' "$NEW_DIR/pgy.toml"
 grep -Fq '[[package]]' "$NEW_DIR/pgy.lock"
 grep -Fq 'schema = "pgy.seashell.lock.v1"' "$NEW_DIR/pgy.lock"
 
+# Scaffolding and explicit package refresh project the same admitted manifest.
+SAME_NAME_INIT_DIR="$WORK_DIR/same_name_init"
+mkdir -p "$SAME_NAME_INIT_DIR"
+(cd "$SAME_NAME_INIT_DIR" && "$PGY" init new_case >/dev/null)
+cmp "$SAME_NAME_INIT_DIR/pgy.toml" "$NEW_DIR/pgy.toml"
+cmp "$SAME_NAME_INIT_DIR/pgy.lock" "$NEW_DIR/pgy.lock"
+(cd "$NEW_DIR" && "$PGY" package >/dev/null)
+cmp "$SAME_NAME_INIT_DIR/pgy.lock" "$NEW_DIR/pgy.lock"
+
+# A scaffold cannot replace a previously published lock or start a new project
+# next to it. This also covers init with no existing pgy.toml.
+printf 'existing lock\n' > "$WORK_DIR/existing.lock"
+for verb in init new; do
+    existing_dir="$WORK_DIR/existing_lock_$verb"
+    mkdir -p "$existing_dir"
+    cp "$WORK_DIR/existing.lock" "$existing_dir/pgy.lock"
+    if [[ "$verb" == init ]]; then
+        if (cd "$existing_dir" && "$PGY" init preserved >out 2>err); then
+            echo "[package-module] init replaced the existing lock" >&2
+            exit 1
+        fi
+        grep -Fq 'pgy.lock already exists' "$existing_dir/err"
+    else
+        if "$PGY" new "$(pgy_path_for_compiler "$PGY" "$existing_dir")" \
+            >"$existing_dir/out" 2>"$existing_dir/err"; then
+            echo "[package-module] new accepted a directory with an existing lock" >&2
+            exit 1
+        fi
+        grep -Fq 'refusing to overwrite existing file' "$existing_dir/err"
+    fi
+    cmp "$WORK_DIR/existing.lock" "$existing_dir/pgy.lock"
+    test ! -e "$existing_dir/pgy.toml"
+    test ! -e "$existing_dir/main.pgy"
+done
+
 HYPHEN_DIR="$WORK_DIR/hyphen-project"
 "$PGY" new "$(pgy_path_for_compiler "$PGY" "$HYPHEN_DIR")" >"$WORK_DIR/hyphen.out" 2>"$WORK_DIR/hyphen.err"
 test ! -s "$WORK_DIR/hyphen.err"

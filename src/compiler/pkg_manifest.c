@@ -1,7 +1,7 @@
 /*
  * Seashell manifest graph owner.
  *
- * This file owns the beta TOML-subset boundary for pgy.toml and pgy.lock.
+ * This file owns the beta TOML-subset boundary for pgy.toml.
  * Package command orchestration stays in pkg.c.
  */
 
@@ -576,7 +576,8 @@ pgy_package_manifest_template(void)
 {
     return
         "[seashell]\n"
-        "schema = \"pgy.seashell.v1\"\nformat = \"toml-subset\"\n\n"
+        "schema = \"" PGY_SEASHELL_SCHEMA "\"\n"
+        "format = \"" PGY_SEASHELL_FORMAT "\"\n\n"
         "[package]\n"
         "name = \"%s\"\nversion = \"0.1.0\"\n"
         "pergyra = \"1.0\"\nedition = \"2026\"\n\n"

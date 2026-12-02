@@ -26,7 +26,9 @@ bool pgy_package_manifest_load(PgyPackageManifest *manifest, const char *path);
 bool pgy_package_manifest_verify_existing_lock(
     const PgyPackageManifest *manifest,
     const char *path);
-int pgy_package_manifest_write_lock(const PgyPackageManifest *manifest);
+int pgy_package_manifest_write_lock(const PgyPackageManifest *manifest,
+                                    const char *path,
+                                    bool replace_existing);
 char *pgy_package_manifest_entry_path_dup(
     const PgyPackageManifest *manifest,
     bool test_target);

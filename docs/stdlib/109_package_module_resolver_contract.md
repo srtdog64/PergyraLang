@@ -129,6 +129,16 @@ Stable local commands:
   current package surface reaches the verifier boundary.
 - `pgy package` writes the deterministic local `pgy.lock` artifact.
 
+### Manifest and lock ownership
+
+`pkg_manifest.c` owns the scaffold template and the admitted manifest.
+`pkg_lock.c` projects that manifest into the lock and verifies the same
+fields before a package command consumes it. Both scaffold commands use the
+template, load the manifest they wrote, and publish through this projection.
+`init` and `new` refuse an existing lock. `package` refreshes it after
+checking the package entry. The resolver gate compares all three outputs
+for the same package and checks that refusal preserves the existing lock.
+
 ### Installed compiler ownership
 
 Package subcommands are dispatched before the launcher's ordinary source-file

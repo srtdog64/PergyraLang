@@ -174,6 +174,7 @@ int
 scaffold_write_file(const char *path, const char *content)
 {
     FILE *fp;
+    int written;
 
     if (path == NULL || content == NULL)
         return 1;
@@ -187,19 +188,18 @@ scaffold_write_file(const char *path, const char *content)
         return 1;
     }
 
-    fp = fopen(path, "wb");
+    fp = fopen(path, "wbx");
     if (fp == NULL) {
         fprintf(stderr, "pgy: failed to write '%s': %s\n", path, strerror(errno));
         return 1;
     }
 
-    if (fputs(content, fp) == EOF) {
+    written = fputs(content, fp);
+    if (fclose(fp) != 0 || written == EOF) {
         fprintf(stderr, "pgy: failed to write '%s'\n", path);
-        fclose(fp);
         return 1;
     }
 
-    fclose(fp);
     return 0;
 }
 

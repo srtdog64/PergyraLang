@@ -1,7 +1,7 @@
 /*
  * pgy package command owner.
  *
- * Seashell manifest parsing and lock validation live in pkg_manifest.c.
+ * Seashell manifest parsing and lock projection have separate owners.
  * This file owns command dispatch and the manifest-to-installed-artifact
  * handoff. The native pipeline remains an explicit bootstrap/test opt-out.
  */
@@ -13,6 +13,7 @@
 #include "driver_app.h"
 #include "fmt.h"
 #include "llvm_runner.h"
+#include "path_utils.h"
 #include "pkg_manifest.h"
 #include "self_host/self_host_mir_artifact_owner.h"
 
@@ -144,6 +145,16 @@ pkg_run_fmt_entry(const char *launcher_path,
     return rc;
 }
 
+static int
+pkg_publish_lock(const PgyPackageManifest *manifest, bool replace_existing)
+{
+    int rc = pgy_package_manifest_write_lock(manifest, "pgy.lock", replace_existing);
+
+    if (rc == 0)
+        printf("pgy package: wrote pgy.lock for '%s'\n", manifest->name);
+    return rc;
+}
+
 int
 driver_run_pkg_init(int argc, char *argv[])
 {
@@ -151,6 +162,8 @@ driver_run_pkg_init(int argc, char *argv[])
     PgyPackageManifest manifest;
     FILE *f;
     FILE *m;
+    int written;
+    int rc = 1;
 
     if (argc > 0 && argv[0][0] != '-')
         name = argv[0];
@@ -166,14 +179,21 @@ driver_run_pkg_init(int argc, char *argv[])
         fprintf(stderr, "pgy init: pgy.toml already exists\n");
         return 1;
     }
+    if (path_file_exists("pgy.lock")) {
+        fprintf(stderr, "pgy init: pgy.lock already exists\n");
+        return 1;
+    }
 
-    f = fopen("pgy.toml", "wb");
+    f = fopen("pgy.toml", "wbx");
     if (f == NULL) {
         fprintf(stderr, "pgy init: cannot create pgy.toml\n");
         return 1;
     }
-    fprintf(f, pgy_package_manifest_template(), name);
-    fclose(f);
+    written = fprintf(f, pgy_package_manifest_template(), name);
+    if (fclose(f) != 0 || written < 0) {
+        fprintf(stderr, "pgy init: incomplete pgy.toml write\n");
+        return 1;
+    }
     printf("pgy init: created pgy.toml for '%s'\n", name);
 
     m = fopen("main.pgy", "rb");
@@ -196,12 +216,10 @@ driver_run_pkg_init(int argc, char *argv[])
         }
     }
 
-    if (pgy_package_manifest_load(&manifest, "pgy.toml")) {
-        int rc = pgy_package_manifest_write_lock(&manifest);
-        pgy_package_manifest_destroy(&manifest);
-        return rc;
-    }
-    return 1;
+    if (pgy_package_manifest_load(&manifest, "pgy.toml"))
+        rc = pkg_publish_lock(&manifest, false);
+    pgy_package_manifest_destroy(&manifest);
+    return rc;
 }
 
 int
@@ -261,7 +279,7 @@ driver_run_pkg_command(const char *launcher_path,
         rc = pkg_run_entry(launcher_path, native_pipeline,
             &manifest, "package-check", false, true, false);
         if (rc == 0)
-            rc = pgy_package_manifest_write_lock(&manifest);
+            rc = pkg_publish_lock(&manifest, true);
     } else if (strcmp(verb, "publish") == 0) {
         fprintf(stderr,
             "pgy publish: registry publishing is out-of-beta; run `pgy package` for the local deterministic lock artifact.\n");
