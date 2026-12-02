@@ -205,6 +205,85 @@ differs between caller paths.
 
 ## Objective card
 
+### Nested Array mutation and inout field replacement
+
+- **Objective.** Compile the fixed DRV-2 through the existing C and LLVM
+  graph plan while preserving the owner of each backing. Integrate the
+  two reached places on the same validation boundary. Preserve the raw
+  admitted MIR input, the memory and time limits, and the public syntax.
+- **Priority.** Binding identity and alias/lifetime safety, a single owned
+  target decision, C and LLVM execution, then native oracle, bootstrap
+  fixed point, installed driver and publishable CI.
+- **Mutation at 1697.** The typed receiver graph and LocalRef already own
+  the root and ordered field path. The existing array mutation plan carries
+  that path. Resolve the Array of record element layout at the terminal
+  member and pass the same destination plan through both emitters. The C
+  lvalue and LLVM address must use the existing array-element operation and
+  the same root storage used by the ordinary inout copy-out. Retire the
+  root-only target of the record mutation renderer. At 1697 and 1704
+  the fixed input pushes and discards records with scalar fields. Reuse
+  the storage-free element proof so these member mutations need no
+  element transfer or destruction. At 6014 the dominance query pushes a
+  proof containing an `Array<Int>` field. That element also needs a
+  transfer and a release recipe for its contents. Test growth, set and
+  pop beside an independent array, with local and inout roots. A
+  mismatched formal emits nothing. Both emitters must count nominal Array
+  fields as uses of the existing typed layout alongside parameter, result,
+  local and expression uses. In C, a descriptor can hold a pointer to
+  the forward-declared element, so declare it before enclosing records
+  and emit the operations after element definitions. Exercise index then
+  value evaluation in a record ArraySet on both targets.
+- **Field replacement at 1648.** Follow the single callee assignment and
+  continuing return edges into the existing value-result copy-out, through
+  each forwarding formal, to the exact actual with a release recipe. The
+  incoming column initially carries literal empty values and resolved
+  role-operator return types from the signature table. The published column
+  carries independent Strings. The owning caller needs the recipe for the
+  actual incoming backing without assuming one recipe for both states. The
+  collection/lifetime plan must join the fresh source generation and target
+  path and prove the caller's rights over the displaced generation. Evaluate
+  whether a compiler-owned recovery output can return the old descriptor
+  only on publication and carry zero storage on other exits. This would
+  let the actual owner discharge the returned descriptor once with its own
+  recipe. First settle the original field's element provenance and the
+  at-most-one displacement condition across forwarding. Until both are
+  proved, an ordinary publication cannot take the sharing guard's place.
+  Exercise a preserved and a replaced field with identical ordinary
+  results, including a forwarded inout call. A borrowed field or surviving
+  shared value must never acquire a release.
+- **Forbidden paths.** No root-only address for a member, fallback handler,
+  output-Boolean inference, pointer-equality inference, runtime ownership
+  flags, new syntax, copying a descriptor to manufacture authority, or
+  release by a borrower. Keep all unaffected cases at the existing owners.
+- **Next admitted input gap after the member operations.** The fixed
+  program contains eight indexed assignments to value-result
+  `Array<Bool>` formals. The first is `blocked[row] = true` in
+  `SemanticAstCollectionFormalEffectFacetsResolve`. The existing
+  indexed-assignment fact owner recognizes formal Array<Int> and
+  Array<String>. It needs the admitted Array<Bool> ABI at the same join,
+  using the exact predecessor, index and value uses. The fixed input
+  already presents phi values as predecessors. The preliminary
+  scan of indexed writes cannot decide which predecessor reaches the
+  operation. Build local identities and types first, then reuse the
+  existing dominating-value proof for the target prefix. Binding syntax
+  ID and the definition's LocalRef must select the same formal. Both
+  emitters already have the checked Array<Bool> set. Reject a mismatched
+  formal or a non-reaching predecessor, and confirm dynamic index
+  writes survive the caller's copy-out.
+- **Indexed assignment RHS use ownership.** The typed expression admission
+  owns both the verified graph and the instruction use cursor. Pass the
+  cursor returned by target-index admission directly to the RHS admission
+  for local and formal targets. Delete the local-only RHS graph precheck.
+  Its only consumer returned the same offset after decoding the RHS a
+  second time. A missing RHS graph must still grant neither backend an
+  artifact. Exercise a local indexed write with independent index and
+  value operands beside the formal loop write.
+- **Verification.** Run the fixed MIR producer/consumer controls and both
+  emitted programs. Check the same-result and identity negatives before
+  testing the entire unchanged DRV-2 on both targets. Then require actual
+  native oracle, installed CLI, fixed-point equality and executed CI on the
+  published commit. Record remaining obligations by owner and falsifier.
+
 The destination of a logical-record member rebind now has one authority.
 The admitted typed target expression owns the local or formal root and every
 field ordinal. The rebind operation carries its expression row. Remove the

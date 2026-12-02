@@ -3,7 +3,11 @@ import "../scalar_cfg/direct_mir_scalar_cfg_op_code_owner.pgy";
 
 func DirectMirScalarProgramArrayPushKind(kind: Int) -> Bool { return kind == DirectMirScalarCfgOpArrayIntPush() || kind == DirectMirScalarCfgOpLocalArrayStringPush() || kind == DirectMirScalarCfgOpArrayBoolPush() || kind == DirectMirScalarCfgOpLogicalRecordArrayValueResultPush(); }
 func DirectMirScalarProgramArraySetKind(kind: Int) -> Bool { return kind == DirectMirScalarCfgOpLocalArrayIntSet() || kind == DirectMirScalarCfgOpLocalSliceIntSet() || kind == DirectMirScalarCfgOpArrayStringSet() || kind == DirectMirScalarCfgOpArrayBoolSet() || kind == DirectMirScalarCfgOpArrayIntValueResultSet() || kind == DirectMirScalarCfgOpLogicalRecordArrayValueResultSet(); }
-func DirectMirScalarProgramArrayPopKind(kind: Int) -> Bool { return kind == DirectMirScalarCfgOpArrayIntPop() || kind == DirectMirScalarCfgOpArrayStringPop(); }
+func DirectMirScalarProgramArrayPopKind(kind: Int) -> Bool {
+    return kind == DirectMirScalarCfgOpArrayIntPop() ||
+        kind == DirectMirScalarCfgOpArrayStringPop() ||
+        kind == DirectMirScalarCfgOpLogicalRecordArrayPop();
+}
 
 func DirectMirScalarProgramArrayMutationKind(kind: Int) -> Bool {
     return DirectMirScalarProgramArrayPushKind(kind) ||
@@ -12,8 +16,24 @@ func DirectMirScalarProgramArrayMutationKind(kind: Int) -> Bool {
         kind == DirectMirScalarCfgOpArrayStringValueResultPush();
 }
 
-func DirectMirScalarProgramArrayMutationParameterTargetKind(kind: Int) -> Bool { return kind == DirectMirScalarCfgOpArrayIntPush() || kind == DirectMirScalarCfgOpArrayIntValueResultSet() || kind == DirectMirScalarCfgOpArrayIntPop() || kind == DirectMirScalarCfgOpArrayBoolPush() || kind == DirectMirScalarCfgOpArrayBoolSet() || kind == DirectMirScalarCfgOpLocalArrayStringPush() || kind == DirectMirScalarCfgOpArrayStringValueResultPush() || kind == DirectMirScalarCfgOpArrayStringSet() || kind == DirectMirScalarCfgOpArrayStringPop() || kind == DirectMirScalarCfgOpLogicalRecordArrayValueResultPush() || kind == DirectMirScalarCfgOpLogicalRecordArrayValueResultSet(); }
-func DirectMirScalarProgramLogicalRecordArrayMutationKind(kind: Int) -> Bool { return kind == DirectMirScalarCfgOpLogicalRecordArrayValueResultPush() || kind == DirectMirScalarCfgOpLogicalRecordArrayValueResultSet(); }
+func DirectMirScalarProgramArrayMutationParameterTargetKind(kind: Int) -> Bool {
+    return kind == DirectMirScalarCfgOpArrayIntPush() ||
+        kind == DirectMirScalarCfgOpArrayIntValueResultSet() ||
+        kind == DirectMirScalarCfgOpArrayIntPop() ||
+        kind == DirectMirScalarCfgOpArrayBoolPush() ||
+        kind == DirectMirScalarCfgOpArrayBoolSet() ||
+        kind == DirectMirScalarCfgOpLocalArrayStringPush() ||
+        kind == DirectMirScalarCfgOpArrayStringValueResultPush() ||
+        kind == DirectMirScalarCfgOpArrayStringSet() ||
+        kind == DirectMirScalarCfgOpArrayStringPop() ||
+        DirectMirScalarProgramLogicalRecordArrayMutationKind(kind);
+}
+
+func DirectMirScalarProgramLogicalRecordArrayMutationKind(kind: Int) -> Bool {
+    return kind == DirectMirScalarCfgOpLogicalRecordArrayValueResultPush() ||
+        kind == DirectMirScalarCfgOpLogicalRecordArrayValueResultSet() ||
+        kind == DirectMirScalarCfgOpLogicalRecordArrayPop();
+}
 
 func DirectMirScalarProgramLogicalRecordArrayMutationRequired(
     ref kinds: Array<Int>
@@ -58,7 +78,8 @@ func DirectMirScalarProgramLocalArrayMutationKind(kind: Int) -> Bool {
         kind == DirectMirScalarCfgOpLocalArrayIntSet() ||
         kind == DirectMirScalarCfgOpLocalSliceIntSet() ||
         kind == DirectMirScalarCfgOpArrayStringSet() ||
-        DirectMirScalarProgramArrayPopKind(kind);
+        kind == DirectMirScalarCfgOpArrayIntPop() ||
+        kind == DirectMirScalarCfgOpArrayStringPop();
 }
 
 func DirectMirScalarProgramArrayMutationTargetTypeReady(

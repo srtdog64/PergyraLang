@@ -48,8 +48,8 @@ func DirectMirScalarCfgProgramLlvmOperation(
     let expression_row: Int = plan.program.operation_expression_rows[operation];
     if DirectMirScalarProgramArrayPopKind(kind) {
         return DirectMirScalarProgramLlvmArrayMutation(
-            plan, routine, operation, "", "", array_string_projection,
-            runtime);
+            plan, routine, operation, "", "", "", array_string_projection,
+            runtime, target);
     }
     if DirectMirScalarProgramArraySetKind(kind) {
         let index: DirectMirScalarProgramLlvmExpression = DirectMirScalarProgramLlvmExpressionAt(
@@ -68,30 +68,14 @@ func DirectMirScalarCfgProgramLlvmOperation(
         if kind == DirectMirScalarCfgOpArrayBoolSet() {
             expected = CompilerAbiLayoutBoolTypeName();
         }
-        if kind == DirectMirScalarCfgOpLogicalRecordArrayValueResultSet() {
-            // The set target is a local or a value-result parameter; the
-            // mutation target owner resolves both, as on C.
-            let set_target: DirectMirScalarProgramLogicalRecordArrayMutationTargetFact =
-                DirectMirScalarProgramLogicalRecordArrayMutationTargetFactAt(
-                    plan, routine, plan.operation_left_locals[operation],
-                    plan.operation_right_locals[operation]);
-            if !set_target.valid { Die("direct MIR scalar CFG LLVM record array set target is invalid"); }
-            expected = set_target.element_type;
-        }
         if !index.valid || !value.valid || index.type_name != CompilerAbiLayoutIntTypeName() ||
-            value.type_name != expected {
+            (!DirectMirScalarProgramLogicalRecordArrayMutationKind(kind) && value.type_name != expected) {
             Die("direct MIR scalar CFG LLVM local array set expression is invalid");
         }
         let output: String = Concat(index.instructions, value.instructions);
-        if kind == DirectMirScalarCfgOpLogicalRecordArrayValueResultSet() {
-            return Concat(output, DirectMirScalarProgramLlvmLogicalRecordArrayValueResultMutation(
-                    plan, routine, plan.operation_left_locals[operation],
-                    plan.operation_right_locals[operation],
-                    index.value, value.type_name, value.value, target));
-        }
         return Concat(output, DirectMirScalarProgramLlvmArrayMutation(
-            plan, routine, operation, index.value, value.value,
-            array_string_projection, runtime));
+            plan, routine, operation, index.value, value.value, value.type_name,
+            array_string_projection, runtime, target));
     }
     let expression: DirectMirScalarProgramLlvmExpression = DirectMirScalarProgramLlvmExpressionAt(
             plan, plan.program.expressions, expression_row, runtime,
@@ -126,17 +110,10 @@ func DirectMirScalarCfgProgramLlvmOperation(
             plan, routine, operation, plan.operation_right_locals[operation],
             expression.value, runtime));
     }
-    if kind == DirectMirScalarCfgOpLogicalRecordArrayValueResultPush() {
-        return Concat(output,
-            DirectMirScalarProgramLlvmLogicalRecordArrayValueResultMutation(
-                plan, routine, plan.operation_left_locals[operation],
-                plan.operation_right_locals[operation],
-                "", expression.type_name, expression.value, target));
-    }
     if DirectMirScalarProgramArrayPushKind(kind) {
         return Concat(output, DirectMirScalarProgramLlvmArrayMutation(
-            plan, routine, operation, "", expression.value,
-            array_string_projection, runtime));
+            plan, routine, operation, "", expression.value, expression.type_name,
+            array_string_projection, runtime, target));
     }
     if kind == DirectMirScalarCfgOpExpressionDefinition() {
         let result: Int = plan.operation_result_values[operation];

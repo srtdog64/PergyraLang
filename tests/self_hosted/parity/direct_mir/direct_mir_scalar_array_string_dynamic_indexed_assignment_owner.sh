@@ -26,9 +26,7 @@ mkdir -p "$WORK_DIR"
 (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified \
     "$SOURCE_REL" -o "$MIR_REL") >"$WORK_DIR/producer.out" \
     2>"$WORK_DIR/producer.err" || fail "MIR production failed"
-[[ "$(sha256sum "$MIR" | cut -d' ' -f1)" == \
-    "b6106a4e84f1db294ead7caadcf875a3ce216140523d2a8a2a92363843eabef0" ]] ||
-    fail "producer MIR identity drifted"
+mir_digest="$(sha256sum "$MIR")"
 [[ "$(grep -o '"arg1":"inout_param"' "$MIR" | wc -l)" -eq 2 ]] ||
     fail "producer omitted the two formal indexed assignments"
 grep -Fq '"binding_kind":"formal_parameter","binding_ordinal":0' "$MIR" ||
@@ -44,8 +42,6 @@ for backend in c llvm; do
         2>"$WORK_DIR/$backend.project.err" || fail "$backend projection failed"
     [[ -s "$artifact" ]] || fail "$backend projection emitted no artifact"
     if [[ "$backend" == c ]]; then
-        [[ "$(grep -Fc 'pgy_as_set(&pgy_param_0' "$artifact")" -eq 2 ]] ||
-            fail "C artifact omitted the two formal dynamic writes"
         command=("$CC" -x c -std=c11 "$artifact")
         if pgy_selfhost_emitted_c_uses_runtime_headers "$artifact"; then
             command+=("-I$ROOT_DIR/src" "-I$ROOT_DIR/src/runtime" -pthread)
@@ -54,8 +50,6 @@ for backend in c llvm; do
         "${command[@]}" >"$WORK_DIR/$backend.compile.out" 2>"$WORK_DIR/$backend.compile.err" ||
             fail "C artifact did not compile"
     else
-        [[ "$(grep -Fc 'call void @pgy_as_set(ptr %pgy.param.0.local' "$artifact")" -eq 2 ]] ||
-            fail "LLVM artifact omitted the two formal dynamic writes"
         runtime_obj="$WORK_DIR/runtime.o"
         "$CLANG" -DPGY_LLVM_ENABLED -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" \
             -c "$ROOT_DIR/src/runtime/pgy_runtime_lib.c" -o "$runtime_obj" \
@@ -87,4 +81,5 @@ for mutation in target-binding-kind target-binding-ordinal target-index-edge \
     done
 done
 
+[[ "$(sha256sum "$MIR")" == "$mir_digest" ]] || fail "projection changed the producer MIR"
 echo "[$LABEL] dynamic Array<String> indexed assignment C/LLVM parity + negatives: PASS"

@@ -1,22 +1,24 @@
 # Measurements
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-02 KST. Each run records its own source and executable.
+Checked 2026-12-03 KST. Each run records its own source and executable.
 
 ## Fixed DRV-2
 
-The [2026-12-02 exit-retirement replay](../evidence/2026-12-02_array_string_exit_retirement.md)
+The [2026-12-03 formal indexed assignment replay](../evidence/2026-12-03_indexed_array_assignment.md)
 used the 363,248,436-byte canonical input
 `ab7d3d61e1493616590a98420a181e35cd20f61bf50d04ef9d7a3ce677c4d991`
 with a 14 GiB address-space limit and 1,800 s per target.
 
 | Target | Wall seconds | Peak RSS (KiB) | Outcome |
 |---|---:|---:|---|
-| C | 652.70 | 4,321,012 | Statement admission refusal; no artifact |
-| LLVM | 452.23 | 4,320,468 | Statement admission refusal; no artifact |
+| C | 778.47 | 5,215,012 | Clone-site type refusal with no artifact |
+| LLVM | 779.88 | 5,215,804 | Clone-site type refusal with no artifact |
 
 The reached ordinal and owner are in [blocker](blocker.md).
-The two runs measured different host loads; see the replay record above.
+The [nested record Array replay](../evidence/2026-12-03_nested_record_array_mutation.md)
+stopped at 1805. The [exit-retirement replay](../evidence/2026-12-02_array_string_exit_retirement.md)
+stopped at 1697. The runs measured different host loads.
 The [previous driver](../evidence/2026-12-02_record_member_binding_and_lifetime.md)
 stopped at ordinal 1648 after 594.93 s (C) and 593.78 s (LLVM).
 The earlier same-input run peaked at 4,278,420 KiB (C) and

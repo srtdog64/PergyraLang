@@ -3,6 +3,7 @@ import "direct_mir_scalar_program_logical_record_target_owner.pgy";
 import "direct_mir_scalar_program_logical_record_payload_free_enum_join_owner.pgy";
 import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_llvm_option_int_owner.pgy";
+import "direct_mir_scalar_program_logical_record_array_target_owner.pgy";
 import "../../../codegen/runtime_abi/hashmap_llvm_runtime_owner.pgy";
 func DirectMirScalarProgramLlvmLogicalRecordTypeName(
     ref fact: DirectMirScalarProgramLogicalRecordFact, type_name: String) -> String {
@@ -23,6 +24,8 @@ func DirectMirScalarProgramLlvmLogicalRecordFieldType(
     if type_name == CompilerAbiLayoutArrayBoolTypeName() { return "%pgy.array.bool"; }
     if type_name == CompilerAbiLayoutArrayStringTypeName() { return "%pgy.array.string"; }
     if DirectMirScalarProgramLogicalRecordPayloadFreeEnumFieldTypeReady(fact, type_name) { return "i64"; }
+    let array_type: String = DirectMirScalarProgramLlvmLogicalRecordArrayTypeName(fact, type_name);
+    if array_type != "" { return array_type; }
     return DirectMirScalarProgramLlvmLogicalRecordTypeName(fact, type_name);
 }
 func DirectMirScalarProgramLlvmLogicalRecordStorageFieldType(ref fact: DirectMirScalarProgramLogicalRecordFact,
@@ -33,9 +36,7 @@ func DirectMirScalarProgramLlvmLogicalRecordStorageFieldType(ref fact: DirectMir
 }
 func DirectMirScalarProgramLlvmLogicalRecordPreamble(ref fact: DirectMirScalarProgramLogicalRecordFact,
     ref target: CompilerTargetProjectionFact) -> String {
-    if !DirectMirScalarProgramLogicalRecordFactReady(fact) {
-        Die("direct MIR logical record LLVM fact is invalid");
-    }
+    if !DirectMirScalarProgramLogicalRecordFactReady(fact) { Die("direct MIR logical record LLVM fact is invalid"); }
     var output: String = "";
     var row: Int = 0;
     while row < ArrayLength(fact.names) {
@@ -50,9 +51,7 @@ func DirectMirScalarProgramLlvmLogicalRecordPreamble(ref fact: DirectMirScalarPr
             if ordinal > 0 { output = Concat(output, ", "); }
             let field_type: String = DirectMirScalarProgramLlvmLogicalRecordStorageFieldType(
                     fact, fact.names[row], ordinal);
-            if field_type == "" {
-                Die("direct MIR logical record LLVM field type is invalid");
-            }
+            if field_type == "" { Die("direct MIR logical record LLVM field type is invalid"); }
             output = Concat(output, field_type);
             ordinal = ordinal + 1;
         }

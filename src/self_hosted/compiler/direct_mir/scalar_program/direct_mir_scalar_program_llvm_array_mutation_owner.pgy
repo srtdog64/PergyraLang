@@ -3,6 +3,7 @@ import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_llvm_operand_owner.pgy";
 import "direct_mir_scalar_program_array_mutation_target_owner.pgy";
 import "direct_mir_scalar_program_array_mutation_readiness_owner.pgy";
+import "direct_mir_scalar_program_llvm_logical_record_array_mutation_owner.pgy";
 import "direct_mir_scalar_program_array_string_parameter_mutation_policy_owner.pgy";
 import "direct_mir_scalar_program_array_string_owned_set_owner.pgy";
 import "direct_mir_scalar_program_array_string_pop_projection_owner.pgy";
@@ -48,60 +49,23 @@ func DirectMirScalarProgramLlvmLocalArraySetMaterialization(ref plan: DirectMirS
     return output;
 }
 func DirectMirScalarProgramLlvmArrayMutation(ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int, index: String, value: String,
+    expression_type: String,
     array_string_projection: Option<DirectMirArrayStringAbiProjection>,
-    ref runtime: DirectMirScalarProgramRuntimeAbiProjection) -> String {
+    ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
+    ref target_projection: CompilerTargetProjectionFact) -> String {
     let kind: Int = plan.operation_kinds[operation];
     let target_local: Int = plan.operation_left_locals[operation];
     let target_parameter: Int = plan.operation_right_locals[operation];
+    let record_array: Bool = DirectMirScalarProgramLogicalRecordArrayMutationKind(kind);
+    let record_target: DirectMirScalarProgramLogicalRecordArrayMutationTargetFact =
+        DirectMirScalarProgramLogicalRecordArrayMutationTargetFactAt(plan, routine, operation);
     let member_count: Int =
         DirectMirScalarProgramArrayMutationTargetMemberCount(
             plan.program.operation_target_paths, operation);
-    if !DirectMirScalarProgramArrayMutationKind(kind) ||
-        ((target_local < 0) == (target_parameter < 0)) ||
-        member_count < 0 { Die(
-            "direct MIR LLVM array mutation target is invalid"); }
-    var member_root_type: String = "";
-    if member_count > 0 {
-        member_root_type = DirectMirScalarProgramArrayMutationRootType(
-            plan, routine, target_local, target_parameter);
-        if !DirectMirScalarProgramLogicalRecordTypeReady(
-                plan.program.logical_record, member_root_type) ||
-            !DirectMirScalarProgramArrayMutationTargetTypeReady(
-                kind,
-                DirectMirScalarProgramArrayMutationTargetFinalType(
-                    plan.program.operation_target_paths, operation,
-                    member_root_type,
-                    plan.program.logical_record)) {
-            Die("direct MIR LLVM array member mutation target is invalid");
-        }
-    } else if target_parameter >= 0 {
-        if target_local != -1 ||
-            !DirectMirScalarProgramArrayMutationParameterTargetKind(kind) ||
-            DirectMirScalarProgramLogicalRecordArrayMutationKind(kind) ||
-            kind == DirectMirScalarCfgOpArrayStringValueResultPush() ||
-            ((kind == DirectMirScalarCfgOpArrayIntPush() ||
-              kind == DirectMirScalarCfgOpArrayIntValueResultSet() ||
-              kind == DirectMirScalarCfgOpArrayIntPop()) &&
-             !DirectMirScalarProgramArrayIntValueResultAt(
-                plan.program.array_int_value_result, routine,
-                target_parameter)) ||
-            ((kind == DirectMirScalarCfgOpArrayBoolPush() ||
-              kind == DirectMirScalarCfgOpArrayBoolSet()) &&
-             !DirectMirScalarProgramArrayBoolValueResultAt(
-                plan.program.array_bool_abi, routine,
-                target_parameter)) { Die(
-                    "direct MIR LLVM array copyout mutation is invalid"); }
-        if (kind == DirectMirScalarCfgOpLocalArrayStringPush() ||
-            kind == DirectMirScalarCfgOpArrayStringSet() ||
-            kind == DirectMirScalarCfgOpArrayStringPop()) &&
-            !DirectMirScalarProgramArrayStringParameterMutationReady(
-                plan, routine, target_parameter, kind) { Die(
-                "direct MIR LLVM Array<String> copyout set is invalid"); }
-    } else if target_parameter != -1 || target_local < 0 ||
-        target_local >= ArrayLength(plan.local_types) ||
-        !DirectMirScalarProgramArrayMutationTargetTypeReady(
-            kind, plan.local_types[target_local]) { Die(
-                "direct MIR LLVM local array mutation target is invalid"); }
+    if !DirectMirScalarProgramArrayMutationOperationTargetReady(
+            plan, operation, routine, record_target) {
+        Die("direct MIR LLVM array mutation target is invalid");
+    }
     var target: String = "";
     if target_local >= 0 {
         target = DirectMirScalarCfgLlvmOperandLocal(
@@ -112,6 +76,8 @@ func DirectMirScalarProgramLlvmArrayMutation(ref plan: DirectMirScalarCfgGraphPl
     }
     var target_prefix: String = "";
     if member_count > 0 {
+        let member_root_type: String = DirectMirScalarProgramArrayMutationRootType(
+            plan, routine, target_local, target_parameter);
         let llvm_record: String =
             DirectMirScalarProgramLlvmLogicalRecordTypeName(
                 plan.program.logical_record, member_root_type);
@@ -139,6 +105,11 @@ func DirectMirScalarProgramLlvmArrayMutation(ref plan: DirectMirScalarCfgGraphPl
         target_prefix = Concat(target_prefix, "\n");
         target = target_pointer;
     }
+    if record_array && !DirectMirScalarProgramArrayPopKind(kind) {
+        return target_prefix + DirectMirScalarProgramLlvmLogicalRecordArrayMutation(
+            plan.program.logical_record, record_target, target, index,
+            expression_type, value, target_projection);
+    }
     var symbol: String = "@pgy_as_push"; var value_type: String = "ptr";
     if kind == DirectMirScalarCfgOpArrayIntPush() ||
         kind == DirectMirScalarCfgOpLocalArrayIntSet() ||
@@ -162,7 +133,11 @@ func DirectMirScalarProgramLlvmArrayMutation(ref plan: DirectMirScalarCfgGraphPl
                     plan.program.array_string_abi, array_string_projection,
                     plan.program.collection_ownership, operation, target));
         }
-        let array_type: String = "%pgy.array.int";
+        var array_type: String = "%pgy.array.int";
+        if record_array {
+            array_type = DirectMirScalarProgramLlvmLogicalRecordArrayTypeName(
+                plan.program.logical_record, record_target.array_type);
+        }
         let stem: String = Concat("%pgy.pop.", ToString(operation));
         var output: String = Concat(target_prefix, Concat("  ", Concat(stem,
             Concat(".length.ptr = getelementptr inbounds ", array_type))));

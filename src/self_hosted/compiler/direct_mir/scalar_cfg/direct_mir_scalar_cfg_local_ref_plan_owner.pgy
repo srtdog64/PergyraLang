@@ -8,7 +8,6 @@ import "../../../mir_lower/routine_result_definition_fact_owner.pgy";
 import "direct_mir_scalar_cfg_expression_base_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_logical_record_fact_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_referenced_enum_fact_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_indexed_assignment_fact_owner.pgy";
 import "direct_mir_scalar_cfg_match_binding_local_owner.pgy";
 import "direct_mir_scalar_cfg_local_ref_identity_owner.pgy";
 import "../direct_mir_receiver_field_binding_owner.pgy";
@@ -44,17 +43,12 @@ func DirectMirScalarCfgLocalRefPlanFromOwners(ref admitted: MirMachineLayerAdmit
     ref wire: DirectMirScalarCfgWireLocalRefs, ref ranges: DirectMirScalarCfgRangeFactSet,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
-    ref indexed_assignments:
-        DirectMirScalarProgramIndexedAssignmentFactSet,
     ref parameters: DirectMirRoutineParameterSetFact
 ) -> DirectMirScalarCfgLocalRefPlan {
     let empty: DirectMirScalarCfgLocalRefPlan =
         DirectMirScalarCfgLocalRefPlanEmpty();
     if !wire.valid {
         Die("direct MIR scalar CFG LocalRef wire is invalid"); return empty;
-    }
-    if !indexed_assignments.valid {
-        Die("direct MIR scalar CFG indexed-assignment facts are invalid");
     }
     var local_names: Array<String> = [];
     var local_ref_kinds: Array<Int> = [];

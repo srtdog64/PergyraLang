@@ -3,7 +3,8 @@
 # ABI from the canonical Array row when no routine parameter or result
 # carries one; the direct C and LLVM projections then run the program as
 # native does. A malformed captured Array<Int> or Array<String> row stays
-# refused next to such a field.
+# refused next to such a field. Indexed writes through a value-result Bool
+# array follow the current SSA definition, including loop-header phis.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -93,10 +94,44 @@ project_and_run() {
 
 for name in direct_mir_record_field_array_int direct_mir_record_field_array_bool \
         direct_mir_record_field_array_string direct_mir_record_field_array_int_with_parameter \
-        direct_mir_record_field_array_string_with_local; do
+        direct_mir_record_field_array_string_with_local direct_mir_nested_record_array_mutation \
+        direct_mir_inout_array_bool_indexed_assignment; do
     produce_mir "$name"
     native_run "$name"
     for backend in c llvm; do project_and_run "$name" "$backend"; done
+done
+
+name=direct_mir_nested_record_array_mutation
+"$PYTHON_BIN" - "$WORK_DIR/$name.mir.json" "$WORK_DIR/$name.wrong-formal.mir.json" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as source:
+    document = json.load(source)
+routine = next(row for row in document["routines"] if row["name"] == "Update")
+target, sibling = routine["params"]
+if target["type"] != sibling["type"] or sibling["carriage"] != "value-result":
+    raise SystemExit("expected two same-type inout storage roots")
+push = next(
+    instruction for block in routine["blocks"] for instruction in block["instructions"]
+    if instruction.get("arg0") == "ArrayPush"
+)
+formal_prefix = f"parameter:{routine['source_syntax_id']}:"
+if push["local_ref"] != formal_prefix + "0":
+    raise SystemExit("expected the push to carry the target formal")
+push["local_ref"] = formal_prefix + "1"
+with open(sys.argv[2], "w", encoding="utf-8") as output:
+    json.dump(document, output)
+PY
+for backend in c llvm; do
+    output_rel="$WORK_REL/$name.wrong-formal.$backend"
+    diagnostic="$WORK_DIR/$name.wrong-formal.$backend.log"
+    if (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" \
+        "$WORK_REL/$name.wrong-formal.mir.json" -o "$output_rel") >"$diagnostic" 2>&1; then
+        fail "$backend accepted a different formal for the same member path"
+    fi
+    [[ ! -e "$ROOT_DIR/$output_rel" ]] || fail "$backend published the wrong receiver"
+    grep -Fq 'stage=statement' "$diagnostic" || fail "$backend did not reach receiver admission"
 done
 
 # A malformed Array row (an Int parameter, a String local) is refused although
@@ -118,4 +153,44 @@ for forged in direct_mir_record_field_array_int_with_parameter:array-int-value-a
     done
 done
 
-echo "[$LABEL] PASS: 5 record-field Array programs equal to native on C (ASan) and LLVM; forged Array<Int> and Array<String> rows refused on both"
+name=direct_mir_inout_array_bool_indexed_assignment
+"$PYTHON_BIN" - "$WORK_DIR/$name.mir.json" "$WORK_DIR/$name" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as source:
+    document = json.load(source)
+routine = next(row for row in document["routines"] if row["name"] == "SetFlags")
+instructions = [i for block in routine["blocks"] for i in block["instructions"]]
+write = next(i for i in instructions if i["source_type"] == "AST_ASSIGNMENT"
+             and i["arg1"] == "inout_param")
+header_value = write["uses"][0]
+if not any(i["kind"] == "phi" and i["result"] == header_value for i in instructions):
+    raise SystemExit("expected the write to use the loop-carried array")
+write["uses"][0] = write["arg0"] + ".0"
+with open(sys.argv[2] + ".stale-predecessor.mir.json", "w", encoding="utf-8") as output:
+    json.dump(document, output)
+write["uses"][0] = header_value
+main = next(row for row in document["routines"] if row["name"] == "Main")
+local_write = next(i for b in main["blocks"] for i in b["instructions"]
+                   if i["source_type"] == "AST_ASSIGNMENT" and i["arg1"] == "local")
+local_write.pop("expr0_graph")
+with open(sys.argv[2] + ".missing-value.mir.json", "w", encoding="utf-8") as output:
+    json.dump(document, output)
+PY
+for case in stale-predecessor:indexed_assignment_target missing-value:graph-sequence; do
+    variant="${case%%:*}"; stage="${case#*:}"
+    for backend in c llvm; do
+        output_rel="$WORK_REL/$name.$variant.$backend"
+        diagnostic="$WORK_DIR/$name.$variant.$backend.log"
+        if (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" \
+            "$WORK_REL/$name.$variant.mir.json" -o "$output_rel") >"$diagnostic" 2>&1; then
+            fail "$backend accepted $variant"
+        fi
+        [[ ! -e "$ROOT_DIR/$output_rel" ]] || fail "$backend published $variant"
+        grep -Fq "stage=$stage" "$diagnostic" ||
+            fail "$backend $variant did not reach $stage"
+    done
+done
+
+echo "[$LABEL] PASS: seven Array programs equal to native on C (ASan) and LLVM; bad layouts, receivers, predecessors and missing RHS graphs refused on both"

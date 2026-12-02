@@ -57,27 +57,10 @@ func DirectMirScalarCfgProgramCOperation(ref plan: DirectMirScalarCfgGraphPlan, 
                 plan.routines, routine, target, plan.program.array_string_abi,
                 array_string_projection), runtime);
     }
-    if DirectMirScalarProgramLogicalRecordArrayMutationKind(kind) {
-        let root: Int = plan.program.expressions.graph_roots[expression_row];
-        var index: String = "";
-        if kind == DirectMirScalarCfgOpLogicalRecordArrayValueResultSet() {
-            index = DirectMirScalarProgramCExpressionAt(plan, plan.program.expressions,
-                plan.program.operation_secondary_expression_rows[operation], runtime, plan.program.logical_record,
-                plan.program.referenced_enum, plan.routines, routine, target,
-                plan.program.array_string_abi, array_string_projection);
-        }
-        let value: String = DirectMirScalarProgramCExpressionAt(plan, plan.program.expressions, expression_row, runtime,
-            plan.program.logical_record, plan.program.referenced_enum,
-            plan.routines, routine, target, plan.program.array_string_abi, array_string_projection);
-        return DirectMirScalarProgramCLogicalRecordArrayValueResultMutation(
-            plan, routine, plan.operation_left_locals[operation],
-            plan.operation_right_locals[operation], index,
-            plan.program.expressions.node_types[root], value, target);
-    }
     if DirectMirScalarProgramArrayMutationKind(kind) {
         if DirectMirScalarProgramArrayPopKind(kind) {
             return DirectMirScalarProgramCArrayMutation(
-                plan, routine, operation, "", "", runtime);
+                plan, routine, operation, "", "", runtime, target);
         }
         var index: String = "";
         if DirectMirScalarProgramArraySetKind(kind) {
@@ -91,7 +74,7 @@ func DirectMirScalarCfgProgramCOperation(ref plan: DirectMirScalarCfgGraphPlan, 
                 expression_row, runtime, plan.program.logical_record,
                 plan.program.referenced_enum, plan.routines, routine, target,
                 plan.program.array_string_abi, array_string_projection),
-            runtime);
+            runtime, target);
     }
     if kind == DirectMirScalarCfgOpExpressionDefinition() {
         let owned_value: Int = plan.operation_result_values[operation];

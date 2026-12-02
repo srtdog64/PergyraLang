@@ -91,16 +91,11 @@ func DirectMirScalarCfgProgramAppendRoutine(
     }
     option_int_abi = DirectMirScalarProgramOptionIntAbiFromRoutineParameters(option_int_abi, admitted.routines, routine_row, signature.param_count);
     option_string_abi = DirectMirScalarProgramOptionStringAbiFromRoutineParameters(option_string_abi, admitted.routines, routine_row, signature.param_count);
-    let indexed_assignments:
-        DirectMirScalarProgramIndexedAssignmentFactSet =
-        DirectMirScalarProgramIndexedAssignmentFactSetFromOwners(
-            admitted, input.index, input.use_facts, signature,
-            array_int_value_result, array_string_abi, routine_ordinal);
     let locals: DirectMirScalarCfgLocalRefPlan =
         DirectMirScalarCfgLocalRefPlanFromOwners(
             admitted, input.index, input.use_facts, input.wire, input.ranges,
             logical_record,
-            referenced_enum, indexed_assignments, signature.parameters);
+            referenced_enum, signature.parameters);
     let types: DirectMirScalarCfgValueTypePlan =
         DirectMirScalarCfgValueTypePlanFromOwnersWithReferencedEnum(
             input.index, locals, logical_record,
@@ -113,6 +108,12 @@ func DirectMirScalarCfgProgramAppendRoutine(
         Die(DirectMirScalarCfgProgramRoutineAdmissionRefusal(
             "value_types", routine_ordinal, -1, -1, ""));
     }
+    let indexed_assignments: DirectMirScalarProgramIndexedAssignmentFactSet =
+        DirectMirScalarProgramIndexedAssignmentFactSetFromOwners(
+            admitted, input.index, input.use_facts, signature, locals, types,
+            array_int_value_result, array_bool_abi, array_string_abi, routine_ordinal);
+    if !indexed_assignments.valid { Die(DirectMirScalarCfgProgramRoutineAdmissionRefusal(
+        "indexed_assignment_target", routine_ordinal, -1, -1, "")); }
     let routine_ranges: DirectMirScalarCfgRangeFactSet =
         DirectMirScalarCfgRangeFactsAtLocalRows(
             input.ranges, locals.local_ref_kinds,

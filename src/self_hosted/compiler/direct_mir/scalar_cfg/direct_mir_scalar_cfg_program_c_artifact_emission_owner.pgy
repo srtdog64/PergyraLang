@@ -114,6 +114,10 @@ func DirectMirScalarCfgEmitProgramC(
     TextBuilderAppend(output, DirectMirScalarProgramCSlicePreamble(
         plan.program.expressions, plan.program.array_string_abi, array_string_projection));
     TextBuilderAppend(output, DirectMirScalarProgramCOptionResultPreamble(plan, target));
+    let array_uses: Array<Bool> = DirectMirScalarProgramLogicalRecordArrayUses(
+        plan.program.logical_record, plan.routines.parameter_types, plan.routines.return_types,
+        plan.local_types, plan.program.expressions.node_types);
+    TextBuilderAppend(output, DirectMirScalarProgramCLogicalRecordArrayDescriptors(plan.program.logical_record, array_uses, target));
     TextBuilderAppend(output, DirectMirScalarProgramCLogicalRecordPreamble(
         plan.program.logical_record, target));
     TextBuilderAppend(output,
@@ -121,7 +125,7 @@ func DirectMirScalarCfgEmitProgramC(
     TextBuilderAppend(output,
         DirectMirScalarProgramCLogicalRecordOptionPreamble(
             plan.program.logical_record, target));
-    TextBuilderAppend(output, DirectMirScalarProgramCLogicalRecordArrayPreamble(plan, target));
+    TextBuilderAppend(output, DirectMirScalarProgramCLogicalRecordArrayPreamble(plan, array_uses, target));
     TextBuilderAppend(output, DirectMirScalarProgramCPayloadEnumPreamble(
         plan.program.referenced_enum,
         plan.program.logical_record, plan.program.payload_free_enum,

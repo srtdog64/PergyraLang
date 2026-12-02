@@ -8,57 +8,43 @@ import "direct_mir_scalar_program_backend_value_result_storage_owner.pgy";
 import "direct_mir_scalar_program_c_logical_record_array_mutation_owner.pgy";
 import "../../../codegen/runtime_abi/collection_bounds_owner.pgy";
 
-func DirectMirScalarProgramCLogicalRecordArrayPreamble(
-    ref plan: DirectMirScalarCfgGraphPlan,
+func DirectMirScalarProgramCLogicalRecordArrayDescriptors(
+    ref fact: DirectMirScalarProgramLogicalRecordFact, ref used: Array<Bool>,
     ref target: CompilerTargetProjectionFact
 ) -> String {
-    // The bounds panic contract is included only when a record array is emitted.
     var output: String = "";
     var record: Int = 0;
-    while record < ArrayLength(plan.program.logical_record.names) {
-        let array_type: String = Concat("Array<", Concat(
-            plan.program.logical_record.names[record], ">"));
-        var referenced: Bool = false;
-        var parameter: Int = 0;
-        while parameter < ArrayLength(plan.routines.parameter_types) {
-            if plan.routines.parameter_types[parameter] == array_type {
-                referenced = true;
-            }
-            parameter = parameter + 1;
+    while record < ArrayLength(used) {
+        if used[record] {
+            let array_type: String = Concat("Array<", Concat(fact.names[record], ">"));
+            let projected: DirectMirScalarProgramLogicalRecordArrayTarget =
+                DirectMirScalarProgramLogicalRecordArrayTargetFromType(
+                    fact, array_type, target);
+            let record_tag: String =
+                DirectMirScalarProgramCLogicalRecordTypeName(fact, projected.element_type);
+            // Fields may contain the descriptor before its element is defined.
+            output = Concat(output, "typedef struct ${record_tag} ${projected.c_element_type};\n");
+            output = Concat(output, "typedef struct { ${projected.c_element_type} *data; ");
+            output = Concat(output, "${projected.c_length_type} len; ${projected.c_length_type} cap; } ${projected.c_array_type};\n");
         }
-        var local_row: Int = 0;
-        while local_row < ArrayLength(plan.local_types) {
-            if plan.local_types[local_row] == array_type { referenced = true; }
-            local_row = local_row + 1;
-        }
-        // A literal returned or passed without a named local is still emitted.
-        var node_row: Int = 0;
-        while node_row < ArrayLength(plan.program.expressions.node_types) {
-            if plan.program.expressions.node_types[node_row] == array_type { referenced = true; }
-            node_row = node_row + 1;
-        }
-        if referenced {
+        record = record + 1;
+    }
+    return output;
+}
+
+func DirectMirScalarProgramCLogicalRecordArrayPreamble(
+    ref plan: DirectMirScalarCfgGraphPlan, ref used: Array<Bool>,
+    ref target: CompilerTargetProjectionFact
+) -> String {
+    var output: String = "";
+    var record: Int = 0;
+    while record < ArrayLength(used) {
+        if used[record] {
+            let array_type: String = Concat("Array<", Concat(
+                plan.program.logical_record.names[record], ">"));
             let projected: DirectMirScalarProgramLogicalRecordArrayTarget =
                 DirectMirScalarProgramLogicalRecordArrayTargetFromType(
                     plan.program.logical_record, array_type, target);
-            let record_type: String =
-                DirectMirScalarProgramCLogicalRecordTypeName(
-                    plan.program.logical_record,
-                    plan.program.logical_record.names[record]);
-            output = Concat(output, "typedef ");
-            output = Concat(output, record_type);
-            output = Concat(output, " ");
-            output = Concat(output, projected.c_element_type);
-            output = Concat(output, ";\n");
-            output = Concat(output, "typedef struct { ");
-            output = Concat(output, projected.c_element_type);
-            output = Concat(output, " *data; ");
-            output = Concat(output, projected.c_length_type);
-            output = Concat(output, " len; ");
-            output = Concat(output, projected.c_length_type);
-            output = Concat(output, " cap; } ");
-            output = Concat(output, projected.c_array_type);
-            output = Concat(output, ";\n");
             output = Concat(output, "static void pgy_scalar_logical_record_array_push_");
             output = Concat(output, ToString(projected.record_row));
             output = Concat(output, "(");

@@ -1,27 +1,31 @@
 # Current blocker
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-02 KST on the [installed-driver run](../evidence/2026-12-02_array_string_exit_retirement.md).
+Checked 2026-12-03 KST on the [installed-driver run](../evidence/2026-12-03_indexed_array_assignment.md).
 Published revision and CI are in [main](main.md).
 
 ## Ownership automation
 
-- The full fixed DRV-2 MIR reached C and LLVM statement admission at ordinal
-  **1697**, `SemanticAstBuiltinArgumentRetentionRecordResolvedCall`.
-  The receiver is an array of records at a nested record member.
-  The focused C/LLVM control refuses `ArrayPush(state.level.items, Item(2))`.
-  The existing mutation owner needs the typed member path through
-  admission, the sealed plan and both destination-address consumers.
-  [Measurements](measurements.md)
+- The fixed DRV-2 replay passed ordinal 1805 and stopped at **2303**,
+  `SemanticAstCollectionExclusiveValueFactsFrom`, on C and LLVM.
+  The MIR has two compiler Clone sites for `HashMap<String, Int>`
+  inside the record constructor. The general consumer needs the
+  runtime's independent copy and an admitted release recipe for the
+  resulting fields. [Measurements](measurements.md)
 - Distinct exits now retain their own local retirement states. The
   obligation at 1648 is to join the fresh candidate to the typed field
   and transfer it on each publishing exit. The caller must retire the
   previous backing using its own admitted release recipe. An exit before
   publication leaves the caller's field in place.
-- A `false` result occurs both before and after the store. The falsifier
-  holds the result constant across these two paths and checks that only the
-  publishing path replaces the caller's field and retires its former
-  backing. A mismatched formal or live conflicting loan grants no release.
+- Native C and LLVM produced `false, kept, false, new` in the forwarding
+  control. Both installed targets refuse retirement without the owning
+  caller's receipt. The primary positive must recover the displaced
+  backing on the publishing edge alone. A mismatched formal or live
+  conflicting loan grants no release.
+- The independent push control at 6014 reaches the same `statement`
+  refusal on C and LLVM. The phi-predecessor frame owns the query's
+  Array-of-record. It needs each inserted Array<Int> field's transfer
+  and release recipe.
 - The [active plan](../../agent_work_directives/selfhost_owned_value_lifetime_execution_2026-11-18.md)
   owns the execution chain. `semantic.hashmap_collection_ownership` stays
   ACTIVE. The old 1438 stop and refusal census remain

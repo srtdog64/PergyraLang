@@ -1469,8 +1469,6 @@ require_max_lines \
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_indexed_assignment_route_owner.pgy" 262
 require_max_lines \
-    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_indexed_assignment_value_use_owner.pgy" 25
-require_max_lines \
     "tests/self_hosted/fixtures/direct_mir_local_array_int_indexed_direct_call.pgy" 30
 require_max_lines \
     "tests/self_hosted/parity/direct_mir/direct_mir_scalar_local_array_int_indexed_direct_call_owner.sh" 93

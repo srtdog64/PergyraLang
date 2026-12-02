@@ -6,6 +6,40 @@ import "../../../semantic/wrapper_type_owner.pgy";
 import "../../../codegen/runtime_abi/hashmap_runtime_owner.pgy";
 import "../../../codegen/runtime_abi/hashmap_llvm_runtime_owner.pgy";
 
+func DirectMirScalarProgramMarkLogicalRecordArrayUses(
+    ref fact: DirectMirScalarProgramLogicalRecordFact, ref types: Array<String>,
+    inout used: Array<Bool>
+) -> Void {
+    var row: Int = 0;
+    while row < ArrayLength(types) {
+        let element: Option<String> = SemanticArrayElementType(types[row]);
+        if IsSome(element) {
+            let record: Int = DirectMirScalarProgramLogicalRecordRow(fact, UnwrapOption(element));
+            if record >= 0 { used[record] = true; }
+        }
+        row = row + 1;
+    }
+}
+
+func DirectMirScalarProgramLogicalRecordArrayUses(
+    ref fact: DirectMirScalarProgramLogicalRecordFact, ref parameter_types: Array<String>,
+    ref result_types: Array<String>, ref local_types: Array<String>, ref expression_types: Array<String>
+) -> Array<Bool> {
+    var used: Array<Bool> = [];
+    var row: Int = 0;
+    while row < ArrayLength(fact.names) {
+        ArrayPush(used, false);
+        row = row + 1;
+    }
+    if ArrayLength(used) == 0 { return used; }
+    DirectMirScalarProgramMarkLogicalRecordArrayUses(fact, fact.field_types, used);
+    DirectMirScalarProgramMarkLogicalRecordArrayUses(fact, parameter_types, used);
+    DirectMirScalarProgramMarkLogicalRecordArrayUses(fact, result_types, used);
+    DirectMirScalarProgramMarkLogicalRecordArrayUses(fact, local_types, used);
+    DirectMirScalarProgramMarkLogicalRecordArrayUses(fact, expression_types, used);
+    return used;
+}
+
 func DirectMirScalarProgramLogicalRecordHashMapTerminalFieldTypeReady(
     type_name: String
 ) -> Bool {

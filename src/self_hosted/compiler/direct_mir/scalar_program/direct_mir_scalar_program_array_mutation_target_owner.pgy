@@ -30,6 +30,15 @@ func DirectMirScalarProgramArrayMutationTargetInvalid() -> DirectMirScalarProgra
         false, 0, -1, -1, "", member_ordinals);
 }
 
+// A new member mutation or discarded pop does not retire element storage.
+func DirectMirScalarProgramRecordArrayMutationElementReady(
+    ref logical_record: DirectMirScalarProgramLogicalRecordFact,
+    element: String, member_count: Int, kind: Int
+) -> Bool {
+    return (member_count == 0 && kind != DirectMirScalarCfgOpLogicalRecordArrayPop()) ||
+        DirectMirScalarProgramLogicalRecordStorageFree(logical_record, element);
+}
+
 // Classifies an already typed mutation path. The root identity is retained
 // separately so one rule serves a local record and an addressable parameter
 // record without reconstructing the member path from names.
@@ -40,10 +49,7 @@ func DirectMirScalarProgramArrayMutationTargetFromTypedPath(
 ) -> DirectMirScalarProgramArrayMutationTarget {
     let invalid: DirectMirScalarProgramArrayMutationTarget =
         DirectMirScalarProgramArrayMutationTargetInvalid();
-    if !path.valid ||
-        ((local_row < 0) == (parameter_ordinal < 0)) {
-        return invalid;
-    }
+    if !path.valid || ((local_row < 0) == (parameter_ordinal < 0)) { return invalid; }
     let set: Bool = operation_name == "ArraySet";
     let pop: Bool = operation_name == "ArrayPop";
     if operation_name != "ArrayPush" && !set && !pop { return invalid; }
@@ -73,17 +79,15 @@ func DirectMirScalarProgramArrayMutationTargetFromTypedPath(
     let record_element: Option<String> =
         DirectMirScalarProgramLogicalRecordArrayElementType(
             logical_record, path.final_type);
-    if !pop && path.member_count == 0 && IsSome(record_element) {
-        var kind: Int =
-            DirectMirScalarCfgOpLogicalRecordArrayValueResultPush();
-        if set {
-            kind = DirectMirScalarCfgOpLogicalRecordArrayValueResultSet();
-        }
-        return DirectMirScalarProgramArrayMutationTarget(
-            true, kind, local_row, parameter_ordinal,
-            UnwrapOption(record_element), path.member_ordinals);
-    }
-    return invalid;
+    if !IsSome(record_element) { return invalid; }
+    var kind: Int = DirectMirScalarCfgOpLogicalRecordArrayValueResultPush();
+    if set { kind = DirectMirScalarCfgOpLogicalRecordArrayValueResultSet(); }
+    if pop { kind = DirectMirScalarCfgOpLogicalRecordArrayPop(); }
+    let element: String = UnwrapOption(record_element);
+    if !DirectMirScalarProgramRecordArrayMutationElementReady(
+            logical_record, element, path.member_count, kind) { return invalid; }
+    return DirectMirScalarProgramArrayMutationTarget(
+        true, kind, local_row, parameter_ordinal, element, path.member_ordinals);
 }
 
 func DirectMirScalarProgramArrayMutationTargetPath(
@@ -196,9 +200,12 @@ func DirectMirScalarProgramArrayMutationTargetFromOwners(
             return invalid;
         }
         if target_path.member_count > 0 {
-            return DirectMirScalarProgramArrayMutationTargetFromTypedPath(
+            let target: DirectMirScalarProgramArrayMutationTarget = DirectMirScalarProgramArrayMutationTargetFromTypedPath(
                 operation_name, -1, receiver_ordinal, target_path,
                 logical_record);
+            if target_carriage != "inout_param" &&
+                DirectMirScalarProgramLogicalRecordArrayMutationKind(target.operation_kind) { return invalid; }
+            return target;
         }
         let target_type: String = target_path.final_type;
         if target_type == CompilerAbiLayoutArrayIntTypeName() &&
@@ -257,19 +264,10 @@ func DirectMirScalarProgramArrayMutationTargetFromOwners(
                 receiver_ordinal, CompilerAbiLayoutStringTypeName(),
                 target_path.member_ordinals);
         }
-        let record_element: Option<String> =
-            DirectMirScalarProgramLogicalRecordArrayElementType(
-                logical_record, target_type);
-        if (operation_name == "ArrayPush" || operation_name == "ArraySet") &&
-            IsSome(record_element) &&
-            DirectMirScalarProgramLogicalRecordArrayValueResultParameterReady(
+        if DirectMirScalarProgramLogicalRecordArrayValueResultParameterReady(
                 signature, receiver_ordinal, logical_record) {
-            var kind: Int = DirectMirScalarCfgOpLogicalRecordArrayValueResultPush();
-            if operation_name == "ArraySet" { kind = DirectMirScalarCfgOpLogicalRecordArrayValueResultSet(); }
-            return DirectMirScalarProgramArrayMutationTarget(
-                true, kind,
-                -1, receiver_ordinal, UnwrapOption(record_element),
-                target_path.member_ordinals);
+            return DirectMirScalarProgramArrayMutationTargetFromTypedPath(
+                operation_name, -1, receiver_ordinal, target_path, logical_record);
         }
         return invalid;
     }

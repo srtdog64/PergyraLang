@@ -3,41 +3,12 @@ import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_program_expression_row_readiness_owner.pgy";
 import "direct_mir_scalar_program_array_mutation_target_owner.pgy";
 import "direct_mir_scalar_program_array_string_parameter_mutation_policy_owner.pgy";
-import "direct_mir_scalar_program_logical_record_array_value_result_target_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_mutation_target_fact_owner.pgy";
 
-func DirectMirScalarProgramArrayMutationRootType(
-    ref plan: DirectMirScalarCfgGraphPlan, routine: Int,
-    target_local: Int, target_parameter: Int
-) -> String {
-    if routine < 0 || routine >= ArrayLength(plan.routines.roles) {
-        return "";
-    }
-    if target_local >= 0 && target_parameter == -1 {
-        if target_local >= ArrayLength(plan.local_types) { return ""; }
-        return plan.local_types[target_local];
-    }
-    if target_local != -1 || target_parameter < 0 ||
-        target_parameter >= plan.routines.parameter_counts[routine] {
-        return "";
-    }
-    let parameter_row: Int =
-        plan.routines.parameter_starts[routine] + target_parameter;
-    if parameter_row < 0 ||
-        parameter_row >= ArrayLength(plan.routines.parameter_types) ||
-        parameter_row >= ArrayLength(plan.routines.parameter_carriages) ||
-        (plan.routines.parameter_carriages[parameter_row] != "value" &&
-         plan.routines.parameter_carriages[parameter_row] != "value-result" &&
-         !DirectMirScalarProgramOwnedArrayStringMutationParameterAt(
-             plan.routines, routine, target_parameter)) {
-        return "";
-    }
-    return plan.routines.parameter_types[parameter_row];
-}
-
-func DirectMirScalarProgramArrayMutationOperationReady(
+func DirectMirScalarProgramArrayMutationOperationTargetReady(
     ref plan: DirectMirScalarCfgGraphPlan,
-    operation: Int, routine: Int
+    operation: Int, routine: Int,
+    ref record_target: DirectMirScalarProgramLogicalRecordArrayMutationTargetFact
 ) -> Bool {
     if operation < 0 || operation >= ArrayLength(plan.operation_kinds) ||
         routine < 0 || routine >= ArrayLength(plan.routines.roles) {
@@ -52,10 +23,9 @@ func DirectMirScalarProgramArrayMutationOperationReady(
     if !DirectMirScalarProgramArrayMutationKind(kind) ||
         ((target_local < 0) == (target_parameter < 0)) ||
         member_count < 0 { return false; }
-    let record_target: DirectMirScalarProgramLogicalRecordArrayMutationTargetFact =
-        DirectMirScalarProgramLogicalRecordArrayMutationTargetFactAt(
-            plan, routine, target_local, target_parameter);
-    if member_count > 0 {
+    if DirectMirScalarProgramLogicalRecordArrayMutationKind(kind) {
+        if !record_target.valid { return false; }
+    } else if member_count > 0 {
         let root_type: String = DirectMirScalarProgramArrayMutationRootType(
             plan, routine, target_local, target_parameter);
         if !DirectMirScalarProgramLogicalRecordTypeReady(
@@ -69,8 +39,6 @@ func DirectMirScalarProgramArrayMutationOperationReady(
                 kind, field_type) {
             return false;
         }
-    } else if DirectMirScalarProgramLogicalRecordArrayMutationKind(kind) {
-        if !record_target.valid { return false; }
     } else if target_parameter >= 0 &&
             (kind == DirectMirScalarCfgOpArrayIntPush() ||
              kind == DirectMirScalarCfgOpArrayIntValueResultSet() ||
@@ -99,6 +67,17 @@ func DirectMirScalarProgramArrayMutationOperationReady(
         return false;
     } else if !DirectMirScalarProgramArrayMutationTargetTypeReady(
             kind, plan.local_types[target_local]) { return false; }
+    return true;
+}
+
+func DirectMirScalarProgramArrayMutationOperationReady(
+    ref plan: DirectMirScalarCfgGraphPlan, operation: Int, routine: Int
+) -> Bool {
+    let record_target: DirectMirScalarProgramLogicalRecordArrayMutationTargetFact =
+        DirectMirScalarProgramLogicalRecordArrayMutationTargetFactAt(plan, routine, operation);
+    if !DirectMirScalarProgramArrayMutationOperationTargetReady(
+            plan, operation, routine, record_target) { return false; }
+    let kind: Int = plan.operation_kinds[operation];
     let expression_row: Int =
         plan.program.operation_expression_rows[operation];
     let index_row: Int =

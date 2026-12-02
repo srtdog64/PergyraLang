@@ -1,0 +1,52 @@
+struct BatchRow {
+    value: Int;
+}
+
+struct BatchArrays {
+    rows: Array<BatchRow>;
+    spare: Array<BatchRow>;
+}
+
+struct Batch {
+    arrays: BatchArrays;
+}
+
+func NextIndex() -> Int {
+    Log("index");
+    return 0;
+}
+
+func NextRow() -> BatchRow {
+    Log("value");
+    return BatchRow(99);
+}
+
+func Update(inout target: Batch, inout sibling: Batch) -> Int {
+    var row: Int = 0;
+    while row < 5 {
+        ArrayPush(target.arrays.rows, BatchRow(row));
+        row = row + 1;
+    }
+    ArraySet(target.arrays.rows, NextIndex(), NextRow());
+    ArrayPop(target.arrays.rows);
+    ArrayPop(sibling.arrays.spare);
+    ArrayPop(sibling.arrays.spare);
+    return ArrayLength(target.arrays.rows);
+}
+
+func Main() -> Int {
+    let primary_rows: Array<BatchRow> = [BatchRow(1)];
+    let primary_spare: Array<BatchRow> = [BatchRow(22)];
+    let sibling_rows: Array<BatchRow> = [BatchRow(33)];
+    let sibling_spare: Array<BatchRow> = [BatchRow(44)];
+    var primary: Batch = Batch(BatchArrays(primary_rows, primary_spare));
+    var sibling: Batch = Batch(BatchArrays(sibling_rows, sibling_spare));
+    Log(Update(primary, sibling));
+    ArrayPush(primary.arrays.spare, BatchRow(55));
+    Log(primary.arrays.rows[0].value);
+    Log(primary.arrays.rows[4].value);
+    Log(ArrayLength(primary.arrays.spare));
+    Log(sibling.arrays.rows[0].value);
+    Log(ArrayLength(sibling.arrays.spare));
+    return 0;
+}

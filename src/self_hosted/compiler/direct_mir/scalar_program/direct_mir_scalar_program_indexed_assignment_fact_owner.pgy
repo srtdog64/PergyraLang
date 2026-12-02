@@ -3,7 +3,9 @@ import "../scalar_cfg/direct_mir_scalar_cfg_instruction_graph_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_expression_base_owner.pgy";
 import "../direct_mir_routine_signature_fact_owner.pgy";
 import "direct_mir_scalar_program_array_int_value_result_fact_owner.pgy";
+import "direct_mir_scalar_program_array_bool_abi_owner.pgy";
 import "direct_mir_scalar_program_array_string_abi_owner.pgy";
+import "direct_mir_scalar_program_logical_record_member_rebind_owner.pgy";
 import "../../../hir/assignment_operation_owner.pgy";
 struct DirectMirScalarProgramIndexedAssignmentFact {
     let valid: Bool; let global_row: Int;
@@ -64,13 +66,16 @@ func DirectMirScalarProgramIndexedAssignmentFactSetFromOwners(
     ref index: MirRoutineFactIndex,
     ref uses: MirRoutineInstructionUseFacts,
     ref signature: DirectMirRoutineSignatureFact,
+    ref locals: DirectMirScalarCfgLocalRefPlan, ref types: DirectMirScalarCfgValueTypePlan,
     ref array_int_value_result: DirectMirScalarProgramArrayIntValueResultFact,
+    ref array_bool_abi: DirectMirScalarProgramArrayBoolAbiFact,
     ref array_string_abi: DirectMirScalarProgramArrayStringAbiFact,
     routine_ordinal: Int
 ) -> DirectMirScalarProgramIndexedAssignmentFactSet {
     let invalid: DirectMirScalarProgramIndexedAssignmentFactSet =
         DirectMirScalarProgramIndexedAssignmentFactSetInvalid();
-    if !index.valid || !DirectMirRoutineSignatureFactReady(signature) ||
+    if !index.valid || !locals.valid || !types.valid ||
+        !DirectMirRoutineSignatureFactReady(signature) ||
         !DirectMirScalarProgramArrayIntValueResultFactReady(
             array_int_value_result) ||
         (!DirectMirScalarProgramArrayStringAbiFactReady(array_string_abi) &&
@@ -82,11 +87,6 @@ func DirectMirScalarProgramIndexedAssignmentFactSetFromOwners(
     var globals: Array<Int> = []; var parameters: Array<Int> = [];
     var element_types: Array<String> = []; var index_roots: Array<Int> = [];
     var indices: Array<String> = []; var prefixes: Array<Int> = [];
-    var previous_results: Array<String> = [];
-    var parameter: Int = 0;
-    while parameter < signature.param_count {
-        ArrayPush(previous_results, ""); parameter = parameter + 1;
-    }
     var instruction: Int = 0;
     while instruction < ArrayLength(index.instruction_facts.starts) {
         let global: Int = index.instruction_facts.global_start + instruction;
@@ -99,6 +99,7 @@ func DirectMirScalarProgramIndexedAssignmentFactSetFromOwners(
         if kind == "def" && source == "AST_ASSIGNMENT" &&
                 capture.arg1 == "inout_param" &&
                 (capture.abi_type_name == CompilerAbiLayoutArrayIntTypeName() ||
+                 capture.abi_type_name == CompilerAbiLayoutArrayBoolTypeName() ||
                  capture.abi_type_name == CompilerAbiLayoutArrayStringTypeName()) {
             let instruction_fact: JsonObjectFactTable = JsonObjectFactTableFromBounds(
                 admitted.routines.source_json, admitted.routines.source_json_extent,
@@ -116,6 +117,8 @@ func DirectMirScalarProgramIndexedAssignmentFactSetFromOwners(
                 capture.arg0 == "" ||
                 !target_fact.valid ||
                 ordinal < 0 || ordinal >= signature.param_count ||
+                target.arena.identities.binding_syntax_ids[0] !=
+                    signature.parameters.source_syntax_ids[ordinal] ||
                 signature.parameters.names[ordinal] != capture.arg0 ||
                 capture.abi_type_name !=
                     signature.parameters.type_names[ordinal] ||
@@ -123,11 +126,7 @@ func DirectMirScalarProgramIndexedAssignmentFactSetFromOwners(
                 signature.parameters.resources[ordinal] != "none" ||
                 signature.parameters.pass_shapes[ordinal] != "direct" ||
                 !signature.parameters.abi_required[ordinal] ||
-                !MirSsaNameMatches(capture.result, capture.arg0, false) ||
-                (signature.parameters.type_names[ordinal] !=
-                    CompilerAbiLayoutArrayIntTypeName() &&
-                 signature.parameters.type_names[ordinal] !=
-                    CompilerAbiLayoutArrayStringTypeName()) {
+                !MirSsaNameMatches(capture.result, capture.arg0, false) {
                 return invalid;
             }
             var element_type: String = CompilerAbiLayoutIntTypeName();
@@ -137,6 +136,10 @@ func DirectMirScalarProgramIndexedAssignmentFactSetFromOwners(
                         array_int_value_result, routine_ordinal, ordinal) {
                     return invalid;
                 }
+            } else if capture.abi_type_name == CompilerAbiLayoutArrayBoolTypeName() {
+                element_type = CompilerAbiLayoutBoolTypeName();
+                if !DirectMirScalarProgramArrayBoolValueResultAt(
+                        array_bool_abi, routine_ordinal, ordinal) { return invalid; }
             } else {
                 element_type = CompilerAbiLayoutStringTypeName();
                 if !DirectMirScalarProgramArrayStringValueResultAt(
@@ -144,38 +147,31 @@ func DirectMirScalarProgramIndexedAssignmentFactSetFromOwners(
                     return invalid;
                 }
             }
-            var prefix: Int = 0;
-            let previous: String = previous_results[ordinal];
-            if previous != "" {
-                let first: Option<String> =
-                    MirRoutineInstructionUseAtGlobal(uses, global, 0);
-                if !IsSome(first) || UnwrapOption(first) != previous {
-                    return invalid;
-                }
-                prefix = 1;
-            }
-            var repeated_previous: Int = 0;
-            var use_row: Int = 0;
-            while use_row < MirRoutineInstructionUseCountAtGlobal(
-                    uses, global) {
-                let use_fact: Option<String> =
-                    MirRoutineInstructionUseAtGlobal(uses, global, use_row);
-                if !IsSome(use_fact) { return invalid; }
-                if previous != "" && UnwrapOption(use_fact) == previous {
-                    repeated_previous = repeated_previous + 1;
-                }
-                use_row = use_row + 1;
-            }
-            if (previous == "" && repeated_previous != 0) ||
-                (previous != "" && repeated_previous != 1) {
+            let value: Int = DirectMirScalarCfgGraphValueRow(locals.value_names, capture.result);
+            if value < 0 || types.value_types[value] != capture.abi_type_name { return invalid; }
+            let local_row: Int = locals.value_local_rows[value];
+            if local_row < 0 || local_row >= ArrayLength(locals.local_ref_value_ids) ||
+                SelfMirLocalRefParameterOrdinalForOwner(
+                    locals.local_ref_value_ids[local_row], signature.source_syntax_id) != ordinal {
                 return invalid;
+            }
+            let prefix: Int = DirectMirScalarProgramLogicalRecordMemberRebindUsePrefix(
+                index, uses, global, capture.result, local_row, false, locals, types);
+            if prefix < 0 { return invalid; }
+            if prefix == 1 {
+                let previous: String = UnwrapOption(MirRoutineInstructionUseAtGlobal(uses, global, 0));
+                var remaining: Int = 1;
+                while remaining < MirRoutineInstructionUseCountAtGlobal(uses, global) {
+                    let found: Option<String> = MirRoutineInstructionUseAtGlobal(uses, global, remaining);
+                    if !IsSome(found) || UnwrapOption(found) == previous { return invalid; }
+                    remaining = remaining + 1;
+                }
             }
             ArrayPush(globals, global); ArrayPush(parameters, ordinal);
             ArrayPush(element_types, element_type);
             ArrayPush(index_roots, target_fact.index_root);
             ArrayPush(indices, target_fact.index_literal);
             ArrayPush(prefixes, prefix);
-            previous_results[ordinal] = capture.result;
         }
         instruction = instruction + 1;
     }

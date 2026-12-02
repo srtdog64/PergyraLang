@@ -3,7 +3,6 @@ import "../scalar_cfg/direct_mir_scalar_cfg_program_array_mutation_storage_owner
 import "../scalar_cfg/direct_mir_scalar_cfg_program_instruction_expression_owner.pgy";
 import "direct_mir_scalar_program_int_literal_expression_row_owner.pgy";
 import "direct_mir_scalar_program_indexed_assignment_fact_owner.pgy";
-import "direct_mir_scalar_program_indexed_assignment_value_use_owner.pgy";
 import "../../../mir_lower/latest_local_value_fact_owner.pgy";
 struct DirectMirScalarProgramLocalIndexedAssignmentFact {
     let claimed: Bool; let valid: Bool;
@@ -206,13 +205,12 @@ func DirectMirScalarProgramIndexedAssignmentRouteFromOwners(
     var element_type: String = formal.element_type;
     var index_root: Int = formal.index_root;
     var index_literal: String = formal.index_literal;
-    var index_use_offset: Int = formal.use_prefix_count;
-    var value_use_offset: Int = formal.use_prefix_count;
+    var use_offset: Int = formal.use_prefix_count;
     if local_fact.valid {
         target_local = local_fact.local_row + local_offset; target_parameter = -1;
         element_type = local_fact.element_type; index_root = local_fact.index_root;
         index_literal = local_fact.index_literal;
-        index_use_offset = 0;
+        use_offset = 0;
     }
     var index_expression: Option<Int> = None;
     // A local target's index is read from its own target graph, literal or
@@ -226,19 +224,15 @@ func DirectMirScalarProgramIndexedAssignmentRouteFromOwners(
             local_instruction, locals, types, wire, local_offset,
             parameter_types, signature, callables, routine_instances,
             caller_ordinal, logical_record, payload_free_enum, referenced_enum, "expr1_graph",
-            index_use_offset, false, CompilerAbiLayoutIntTypeName(),
+            use_offset, false, CompilerAbiLayoutIntTypeName(),
             index_root);
-    }
-    if local_fact.valid { value_use_offset = DirectMirScalarProgramIndexedAssignmentValueUseOffset(instruction, index_use_offset); } else { value_use_offset = index_use_offset; }
-    if value_use_offset < 0 {
-        return DirectMirScalarProgramIndexedAssignmentRoute(true, false, "indexed_assignment_value_use", operations, expressions);
     }
     let value_expression: Option<Int> =
         DirectMirScalarCfgProgramAppendTypedExpression(
             expressions, failure, instruction, uses, index, global_row,
             local_instruction, locals, types, wire, local_offset,
             parameter_types, signature, callables, routine_instances,
-            caller_ordinal, logical_record, payload_free_enum, referenced_enum, value_use_offset,
+            caller_ordinal, logical_record, payload_free_enum, referenced_enum, use_offset,
             element_type, false);
     if !IsSome(value_expression) || !IsSome(index_expression) {
         return DirectMirScalarProgramIndexedAssignmentRoute(true, false, "indexed_assignment_expression", operations, expressions);

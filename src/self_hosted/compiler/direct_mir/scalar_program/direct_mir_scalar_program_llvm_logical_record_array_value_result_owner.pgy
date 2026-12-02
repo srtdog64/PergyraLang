@@ -12,31 +12,15 @@ func DirectMirScalarProgramLlvmLogicalRecordArrayPreamble(
     ref plan: DirectMirScalarCfgGraphPlan,
     ref target: CompilerTargetProjectionFact
 ) -> String {
+    let used: Array<Bool> = DirectMirScalarProgramLogicalRecordArrayUses(
+        plan.program.logical_record, plan.routines.parameter_types, plan.routines.return_types,
+        plan.local_types, plan.program.expressions.node_types);
     var output: String = "";
     var record: Int = 0;
-    while record < ArrayLength(plan.program.logical_record.names) {
-        let array_type: String = Concat("Array<", Concat(
-            plan.program.logical_record.names[record], ">"));
-        var referenced: Bool = false;
-        var parameter: Int = 0;
-        while parameter < ArrayLength(plan.routines.parameter_types) {
-            if plan.routines.parameter_types[parameter] == array_type {
-                referenced = true;
-            }
-            parameter = parameter + 1;
-        }
-        var local_row: Int = 0;
-        while local_row < ArrayLength(plan.local_types) {
-            if plan.local_types[local_row] == array_type { referenced = true; }
-            local_row = local_row + 1;
-        }
-        // A literal returned or passed without a named local is still emitted.
-        var node_row: Int = 0;
-        while node_row < ArrayLength(plan.program.expressions.node_types) {
-            if plan.program.expressions.node_types[node_row] == array_type { referenced = true; }
-            node_row = node_row + 1;
-        }
-        if referenced {
+    while record < ArrayLength(used) {
+        if used[record] {
+            let array_type: String = Concat("Array<", Concat(
+                plan.program.logical_record.names[record], ">"));
             let projected: DirectMirScalarProgramLogicalRecordArrayTarget =
                 DirectMirScalarProgramLogicalRecordArrayTargetFromType(
                     plan.program.logical_record, array_type, target);
