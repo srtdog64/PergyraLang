@@ -275,7 +275,7 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                     logical_record);
             if call_expected_type == "" { call_expected_type = expected_type; }
             let call: DirectMirScalarProgramBuiltinCallFact = DirectMirScalarProgramBuiltinCallFactFromGraph(
-                    sequence, node, source_rows, types, call_expected_type,
+                    sequence, node, source_rows, types, call_expected_type, signature,
                     logical_record, referenced_enum);
             if call.recognized {
                 if !call.valid {

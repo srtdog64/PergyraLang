@@ -6,9 +6,9 @@ Checked 2026-12-03 KST against `origin/main` and GitHub Actions.
 
 | Item | Observed value |
 |---|---|
-| Last fully green published main | `585213e7a3014b3424b5efba2228a9df2f326a19`. All 34 jobs passed, including the bootstrap, installed driver, native oracle, fixed-point join and Rocq. [CI 46900320260](https://github.com/srtdog64/PergyraLang/actions/runs/46900320260) |
+| Last fully green published main checked before the retirement change | `6e4f31cf576f6a01487aacb39488bcbd37ca51d7`. All 34 jobs passed, including the bootstrap, installed driver, native oracle, fixed-point join and Rocq. [CI 46937947406](https://github.com/srtdog64/PergyraLang/actions/runs/46937947406) |
 | Main checkout | `D:/PergyraLang`. The generated language-word inventory was refreshed for the published compiler revision. |
-| Latest published compiler change | `9d52ba73f` routes indexed Array writes through admitted MIR facts. [Replay and local fixed point](../evidence/2026-12-03_array_assignment_replay.md) |
+| Compiler change under integration | Registered scalar Array retirement and carried collection copies. [Installed-driver replay](../evidence/2026-12-03_registered_scalar_array_retirement.md) |
 | Current V1 blocker | [Fixed DRV-2 and remaining generality](blocker.md) |
 | Gates and measurements | [Gate results](gates.md) · [Run measurements](measurements.md) |
 

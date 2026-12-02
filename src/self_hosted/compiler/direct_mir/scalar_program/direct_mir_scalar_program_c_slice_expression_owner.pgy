@@ -46,29 +46,30 @@ func DirectMirScalarProgramCSliceRuntimeFact(
 // Clone therefore owns a distinct materialization instead of pretending the
 // source Array is a Slice and accidentally reopening the other layout.
 func DirectMirScalarProgramCArrayCloneBlock(
-    fact: SliceRuntimeFact
+    c_array_type: String, element_type: String, c_element_type: String
 ) -> String {
-    if !fact.ok || (fact.element_type != "Int" &&
-            fact.element_type != "String") {
+    if element_type != "Int" && element_type != "Bool" && element_type != "String" {
         Die("direct MIR C Array Clone runtime fact is invalid");
     }
     let clone_fn: String = CollectionRuntimeCCloneFn(
-        CollectionRuntimeKindCode(Concat("Array", fact.element_type))
+        CollectionRuntimeKindCode(Concat("Array", element_type))
     );
-    let output: String = "static ${fact.c_array_type} ${clone_fn}(${fact.c_array_type} *array) {\n"
+    let output: String = "static ${c_array_type} ${clone_fn}(${c_array_type} *array) {\n"
         + "    if (array == NULL) { PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_INTERNAL_INVARIANT, \"array clone on null array\"); }\n"
         + "    if (array->length > 0 && array->data == NULL) { PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_INTERNAL_INVARIANT, \"array clone on array without backing storage\"); }\n";
-    if fact.element_type == "String" {
+    if element_type == "String" {
+        let new_fn: String = CollectionRuntimeCNewFn(CollectionRuntimeKindCode("ArrayString"));
+        let push_fn: String = CollectionRuntimeCOwnedStringPushFn();
         return output
-            + "    ${fact.c_array_type} out = ${fact.c_array_new_fn}();\n"
-            + "    for (size_t i = 0; i < array->length; i++) { ${fact.c_array_push_fn}(&out, array->data[i]); }\n"
+            + "    ${c_array_type} out = ${new_fn}();\n"
+            + "    for (size_t i = 0; i < array->length; i++) { ${push_fn}(&out, array->data[i]); }\n"
             + "    return out;\n}\n\n";
     }
     return output
-        + "    ${fact.c_array_type} out = {NULL, 0, 0, NULL};\n"
+        + "    ${c_array_type} out = {NULL, 0, 0, NULL};\n"
         + "    if (array->length == 0) { return out; }\n"
-        + "    if (array->length > (size_t)-1 / sizeof(${fact.c_element_type})) { PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_OOM, PGY_RUNTIME_PANIC_REASON_ALLOCATION_FAILED); }\n"
-        + "    out.data = (${fact.c_element_type} *)malloc(array->length * sizeof(${fact.c_element_type}));\n"
+        + "    if (array->length > (size_t)-1 / sizeof(${c_element_type})) { PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_OOM, PGY_RUNTIME_PANIC_REASON_ALLOCATION_FAILED); }\n"
+        + "    out.data = (${c_element_type} *)malloc(array->length * sizeof(${c_element_type}));\n"
         + "    if (out.data == NULL) { PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_OOM, PGY_RUNTIME_PANIC_REASON_ALLOCATION_FAILED); }\n"
         + "    out.length = array->length; out.capacity = array->length; out.allocator = NULL;\n"
         + "    for (size_t i = 0; i < array->length; i++) { out.data[i] = array->data[i]; }\n"
@@ -91,11 +92,17 @@ func DirectMirScalarProgramCSliceExpression(
     var slice_type: String = result_type;
     if kind != DirectMirScalarProgramExprArraySlice() { slice_type = left_type; }
     if kind == DirectMirScalarProgramExprArrayClone() {
-        if left_type == CompilerAbiLayoutArrayIntTypeName() {
-            slice_type = CompilerAbiLayoutSliceIntTypeName();
-        } else if left_type == CompilerAbiLayoutArrayStringTypeName() {
-            slice_type = CompilerAbiLayoutSliceStringTypeName();
+        let element: Option<String> = SemanticArrayElementType(left_type);
+        let c_type: String = CompilerAbiLayoutRowCValueTypeFor(left_type);
+        if left == "" || right != "" || ArrayLength(arguments) != 0 ||
+            result_type != left_type || c_type == "" || !IsSome(element) {
+            Die("direct MIR C Array Clone operands are invalid");
         }
+        let clone_fn: String = CollectionRuntimeCCloneFn(
+            CollectionRuntimeKindCode("Array" + UnwrapOption(element)));
+        if clone_fn == "" { Die("direct MIR C Array Clone runtime symbol is missing"); }
+        return Some("({ ${c_type} _pgy_clone_source = ${left}; " +
+            "${clone_fn}(&_pgy_clone_source); })");
     }
     let fact: SliceRuntimeFact =
         DirectMirScalarProgramCSliceRuntimeFact(slice_type);
@@ -127,17 +134,6 @@ func DirectMirScalarProgramCSliceExpression(
         return Some("({ ${fact.c_slice_type} __pgy_slice_copy = " + left
             + "; " + fact.c_slice_copy_fn + "(&__pgy_slice_copy); })");
     }
-    if kind == DirectMirScalarProgramExprArrayClone() {
-        if left == "" || right != "" || ArrayLength(arguments) != 0 ||
-            result_type != fact.array_type || left_type != fact.array_type {
-            Die("direct MIR C Array Clone operands are invalid");
-        }
-        let clone_fn: String = CollectionRuntimeCCloneFn(
-            CollectionRuntimeKindCode(Concat("Array", fact.element_type))
-        );
-        return Some("({ ${fact.c_array_type} __pgy_clone_source = ${left}; "
-            + "${clone_fn}(&__pgy_clone_source); })");
-    }
     if left == "" || right == "" || ArrayLength(arguments) != 0 {
         Die("direct MIR C Slice index operands are invalid");
     }
@@ -156,6 +152,7 @@ func DirectMirScalarProgramCSlicePreamble(
     var int_full_reached: Bool = false;
     var string_full_reached: Bool = false;
     var int_clone_reached: Bool = false;
+    var bool_clone_reached: Bool = false;
     var string_clone_reached: Bool = false;
     var row: Int = 0;
     while row < ArrayLength(expressions.node_kinds) {
@@ -176,6 +173,8 @@ func DirectMirScalarProgramCSlicePreamble(
                 expressions.node_types[expressions.node_lefts[row]];
             if clone_type == CompilerAbiLayoutArrayIntTypeName() {
                 int_clone_reached = true;
+            } else if clone_type == CompilerAbiLayoutArrayBoolTypeName() {
+                bool_clone_reached = true;
             } else if clone_type == CompilerAbiLayoutArrayStringTypeName() {
                 string_clone_reached = true;
             } else {
@@ -210,7 +209,7 @@ func DirectMirScalarProgramCSlicePreamble(
         row = row + 1;
     }
     if !int_reached && !string_reached &&
-        !int_clone_reached && !string_clone_reached { return ""; }
+        !int_clone_reached && !bool_clone_reached && !string_clone_reached { return ""; }
     var output: String = "#include \"pgy_runtime_panic_contract.h\"\n";
     if int_reached {
         let fact: SliceRuntimeFact = DirectMirScalarProgramCSliceRuntimeFact(
@@ -249,14 +248,18 @@ func DirectMirScalarProgramCSlicePreamble(
                     fact, projection.storage.length_field, empty_array);
             }
             if string_clone_reached {
-                output = output + DirectMirScalarProgramCArrayCloneBlock(fact);
+                output = output + DirectMirScalarProgramCArrayCloneBlock(
+                    fact.c_array_type, fact.element_type, fact.c_element_type);
             }
         }
     }
     if int_clone_reached {
         output = output + DirectMirScalarProgramCArrayCloneBlock(
-            DirectMirScalarProgramCSliceRuntimeFact(
-                CompilerAbiLayoutSliceIntTypeName()));
+            CompilerAbiLayoutArrayIntCValueType(), "Int", "int32_t");
+    }
+    if bool_clone_reached {
+        output = output + DirectMirScalarProgramCArrayCloneBlock(
+            CompilerAbiLayoutArrayBoolCValueType(), "Bool", "bool");
     }
     return output;
 }

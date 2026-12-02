@@ -10,6 +10,7 @@ import "../../mir_lower/intent_routine_carrier_projection_owner.pgy";
 import "../../semantic/ast_type_name_canonical_owner.pgy";
 import "direct_mir_routine_signature_schema_owner.pgy";
 import "direct_mir_routine_method_signature_projection_owner.pgy";
+import "../../semantic/compiler_internal_builtin_caller_registry_owner.pgy";
 
 func DirectMirRoutineSignatureWithGenericEnvelopeAt(
     ref routines: MirProgramRoutineIndex,
@@ -87,12 +88,20 @@ func DirectMirRoutineSignatureWithGenericEnvelopeAt(
     if header.return_type == "Unknown" || header.return_type == "<unknown>" { return InvalidDirectMirRoutineSignatureFact(); }
     let return_type: String = SemanticCanonicalTypeName(header.return_type);
     if return_type == "" || return_type == "Unknown" || return_type == "<unknown>" { return InvalidDirectMirRoutineSignatureFact(); }
+    // The registry identifies the source builtin. The storage release still
+    // has to pass the same exact receiver and lifetime proof as ArrayDrop.
+    let source_path: String = routines.source_module_paths[row];
+    let internal_retirement: Bool = param_count == 1 && param.carriage == "owner-handle" &&
+        ArrayLength(generic_names) == 0 && routines.kinds[row] == "function" &&
+        (param.type_name == "Array<Int>" || param.type_name == "Array<Bool>") &&
+        SemanticCompilerInternalBuiltinCallerReady(
+            source_path, "CompilerRetireArrayStorage", symbol, return_type, param_count, param.type_name, true);
     let fact: DirectMirRoutineSignatureFact = DirectMirRoutineSignatureFact(
         true, 0, row, symbol, routines.kinds[row],
         ToInt(routines.source_syntax_ids[row]), source_parameter_offset,
         routines.receiver_carriages[row],
         receiver_owner, receiver_erased, receiver_type,
-        return_type, param_count, parameters, param
+        return_type, param_count, parameters, param, internal_retirement
     );
     let verified: DirectMirRoutineSignatureFact =
         DirectMirRoutineSignatureFactWithDigest(

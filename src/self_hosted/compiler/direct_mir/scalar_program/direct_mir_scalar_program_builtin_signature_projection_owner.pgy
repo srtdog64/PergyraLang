@@ -145,10 +145,11 @@ func DirectMirScalarProgramBuiltinSignatureFactForCall(
     if resource_slot.valid { return resource_slot; }
     let fact: DirectMirScalarProgramBuiltinSignatureFact = DirectMirScalarProgramBuiltinSignatureFactFromName(name);
     if !fact.valid { return fact; }
-    if name == "ArrayDrop" || name == "ArrayLength" {
+    let retire_storage: Bool = fact.expression_kind == DirectMirScalarProgramExprArrayDropStorage();
+    if retire_storage || name == "ArrayLength" {
         let array_value: DirectMirScalarProgramBuiltinSignatureFact =
             DirectMirScalarProgramArrayValueSignatureForCall(fact, actual_types, logical_record);
-        if name == "ArrayDrop" || array_value.valid { return array_value; }
+        if retire_storage || array_value.valid { return array_value; }
     }
     if DirectMirScalarProgramArrayTransformKind(fact.expression_kind) {
         return DirectMirScalarProgramArrayTransformSignatureForCall(fact, actual_types);

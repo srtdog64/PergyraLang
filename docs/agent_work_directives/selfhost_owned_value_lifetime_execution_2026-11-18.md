@@ -241,16 +241,33 @@ differs between caller paths.
   carries independent Strings. The owning caller needs the recipe for the
   actual incoming backing without assuming one recipe for both states. The
   collection/lifetime plan must join the fresh source generation and target
-  path and prove the caller's rights over the displaced generation. Evaluate
-  whether a compiler-owned recovery output can return the old descriptor
-  only on publication and carry zero storage on other exits. This would
-  let the actual owner discharge the returned descriptor once with its own
-  recipe. First settle the original field's element provenance and the
-  at-most-one displacement condition across forwarding. Until both are
-  proved, an ordinary publication cannot take the sharing guard's place.
-  Exercise a preserved and a replaced field with identical ordinary
-  results, including a forwarded inout call. A borrowed field or surviving
-  shared value must never acquire a release.
+  path and prove the caller's rights over the displaced generation.
+  User direction on 2026-12-03 is to retire the displaced field at the store.
+  Use the existing owned-lifetime analysis and typed member target. Join the
+  exact materialized formal and ordered member path through every forwarding
+  call to a distinct actual with an admitted release recipe. Prove that the
+  candidate is independent and unused after transfer. The matching-recipe
+  case is a control. At the fixed 1648 input, preserving and publishing exits
+  leave different recipes. The value-result boundary must preserve that
+  distinction through to the actual owner's cleanup. Unproved recipes and
+  surviving aliases cannot confer release authority.
+  Emit the RHS first, retire the old field, then install the new descriptor
+  and clear its moved local. The existing exit cleanup handles the paths
+  before a store. Ordinary inout copy-out publishes the new field. Both
+  emitters consume the same operation-indexed proof. Exercise two equal
+  false results across a forwarding call, a repeated call, a mismatched or
+  escaped actual, and a differing release recipe. Compare actual output and
+  retirement under the installed C and LLVM targets.
+- **Next array release at 2450.** Carry the registered, exact compiler caller
+  through typed call admission. An Array of plain scalar elements can use
+  the existing backing-only operation and its storage lifetime verification.
+  Module and routine names select the private binding but confer no ownership
+  of its argument. Retain the verified use-after-retirement and caller
+  requirements on C and LLVM. Audit the other registry rows and keep their
+  distinct aggregate and String obligations explicit. Perform the same
+  fixed-input replay after the intervening collection Clone consumers are
+  connected. The [registered scalar release run](../truth/evidence/2026-12-03_registered_scalar_array_retirement.md)
+  covers the owned Bool and Int leaves and records the next fixed-input refusal.
 - **Forbidden paths.** No root-only address for a member, fallback handler,
   output-Boolean inference, pointer-equality inference, runtime ownership
   flags, new syntax, copying a descriptor to manufacture authority, or

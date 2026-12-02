@@ -101,7 +101,7 @@ func DirectMirScalarCfgLlvmForeignDeclarations(ref plan: DirectMirScalarCfgGraph
     let needs_strstr: Bool = plan.program.runtime_abi.string_index.runtime_call_abi_id != 0 ||
         plan.program.runtime_abi.string_contains_id != 0 ||
         plan.program.runtime_abi.string_split_id != 0 || replace;
-    var output: String = DirectMirScalarProgramLlvmHashMapDeclarations(plan.program.expressions) + DirectMirScalarProgramLlvmHashMapCleanupDeclarations(plan) +
+    var output: String = DirectMirScalarProgramLlvmHashMapDeclarations(plan.program.expressions) +
         DirectMirScalarProgramLlvmResourceSlotDeclarations(plan);
     output = Concat(output, DirectMirScalarProgramLlvmSliceForeignDeclarations(plan.program.expressions));
     if MirCompoundAssignmentHasOperation(plan, 4) && plan.program.runtime_abi.case_math.long_division_id == 0 {

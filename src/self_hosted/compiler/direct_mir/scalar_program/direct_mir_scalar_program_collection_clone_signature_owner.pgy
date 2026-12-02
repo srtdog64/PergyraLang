@@ -2,15 +2,13 @@
 
 import "direct_mir_scalar_program_builtin_signature_fact_owner.pgy";
 import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
+import "direct_mir_scalar_program_hashmap_owner.pgy";
 
 func DirectMirScalarProgramCollectionCloneSignature(
     ref fact: DirectMirScalarProgramBuiltinSignatureFact,
     name: String, actual_types: Array<String>, expected_type: String
 ) -> DirectMirScalarProgramBuiltinSignatureFact {
     if name != "Clone" || ArrayLength(actual_types) != 1 ||
-            (actual_types[0] != CompilerAbiLayoutStringTypeName() &&
-             actual_types[0] != CompilerAbiLayoutArrayIntTypeName() &&
-             actual_types[0] != CompilerAbiLayoutArrayStringTypeName()) ||
             (expected_type != "" && expected_type != actual_types[0]) {
         return DirectMirScalarProgramBuiltinSignatureFactInvalid();
     }
@@ -19,6 +17,13 @@ func DirectMirScalarProgramCollectionCloneSignature(
     var expression_kind: Int = DirectMirScalarProgramExprArrayClone();
     if actual_types[0] == CompilerAbiLayoutStringTypeName() {
         expression_kind = DirectMirScalarProgramExprStringClone();
+    } else if actual_types[0] != CompilerAbiLayoutArrayIntTypeName() &&
+            actual_types[0] != CompilerAbiLayoutArrayBoolTypeName() &&
+            actual_types[0] != CompilerAbiLayoutArrayStringTypeName() {
+        if !DirectMirScalarProgramHashMapCloneTypeReady(actual_types[0]) {
+            return DirectMirScalarProgramBuiltinSignatureFactInvalid();
+        }
+        expression_kind = DirectMirScalarProgramExprMapClone();
     }
     return DirectMirScalarProgramBuiltinSignatureFact(
         true, fact.registry_row, fact.name, Concat("", actual_types[0]),

@@ -1,0 +1,3 @@
+// Stable normalized identities for owning collection copies.
+func DirectMirScalarProgramExprArrayClone() -> Int { return 144; }
+func DirectMirScalarProgramExprMapClone() -> Int { return 166; }

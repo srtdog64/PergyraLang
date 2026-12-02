@@ -4,6 +4,8 @@ import "direct_mir_scalar_program_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
 import "../../../semantic/builtin_signature_owner.pgy";
 import "../../../codegen/runtime_abi/hashmap_llvm_runtime_owner.pgy";
+import "../../../codegen/runtime_abi/hashmap_runtime_owner.pgy";
+import "direct_mir_scalar_program_lane_site_owner.pgy";
 
 func DirectMirScalarProgramHashMapOperation(kind: Int) -> String {
     if kind == DirectMirScalarProgramExprMapNew() { return "MapNew"; }
@@ -13,6 +15,7 @@ func DirectMirScalarProgramHashMapOperation(kind: Int) -> String {
     if kind == DirectMirScalarProgramExprMapRemove() { return "MapRemove"; }
     if kind == DirectMirScalarProgramExprMapSize() { return "MapSize"; }
     if kind == DirectMirScalarProgramExprMapKeys() { return "MapKeys"; }
+    if kind == DirectMirScalarProgramExprMapClone() { return "Clone"; }
     return "";
 }
 
@@ -109,14 +112,37 @@ func DirectMirScalarProgramHashMapMemberReceiverReady(
          facts.node_kinds[root] == DirectMirScalarProgramExprParameter());
 }
 
+func DirectMirScalarProgramHashMapCloneTypeReady(type_name: String) -> Bool {
+    let c_abi: CollectionHashMapRuntimeFact =
+        CollectionHashMapRuntimeFactFromTypeName(type_name);
+    let llvm_abi: CollectionHashMapLlvmFact =
+        CollectionHashMapLlvmFactFromTypeName(type_name);
+    return CollectionHashMapRuntimeCloneCopiesDeeply(c_abi) &&
+        llvm_abi.ok && c_abi.type_name == llvm_abi.type_name;
+}
+
 func DirectMirScalarProgramHashMapNodeReady(
     ref facts: DirectMirScalarProgramExpressionSet, node: Int
 ) -> Bool {
     let operation: String = DirectMirScalarProgramHashMapOperation(facts.node_kinds[node]);
     if operation == "" || facts.node_local_rows[node] != -1 ||
         facts.node_parameter_ordinals[node] != -1 || facts.node_member_ordinals[node] != -1 ||
-        facts.node_callable_rows[node] != -1 || facts.node_runtime_call_abi_ids[node] != -1 ||
-        facts.node_literals[node] != "" { return false; }
+        facts.node_callable_rows[node] != -1 || facts.node_runtime_call_abi_ids[node] != -1 {
+        return false;
+    }
+    let literal: String = facts.node_literals[node];
+    if operation == "Clone" {
+        let receiver: Int = facts.node_lefts[node];
+        if receiver < 0 || receiver >= node || facts.node_rights[node] != -1 ||
+            facts.node_types[receiver] != facts.node_types[node] ||
+            (literal != "" && !DirectMirScalarProgramCompilerCloneLiteralReady(literal)) ||
+            !DirectMirScalarProgramHashMapCloneTypeReady(facts.node_types[node]) { return false; }
+        let receiver_kind: Int = facts.node_kinds[receiver];
+        return receiver_kind == DirectMirScalarProgramExprLocal() ||
+            receiver_kind == DirectMirScalarProgramExprParameter() ||
+            DirectMirScalarProgramHashMapMemberReceiverReady(facts, receiver);
+    }
+    if literal != "" { return false; }
     let protocol: SemanticExpressionGraphCollectionCallProtocolFact =
         SemanticExpressionGraphCollectionCallProtocolFromName(operation);
     let rows: Array<Int> = DirectMirScalarProgramHashMapArgumentRows(facts, node);

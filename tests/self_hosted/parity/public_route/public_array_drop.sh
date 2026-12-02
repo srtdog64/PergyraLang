@@ -148,9 +148,23 @@ if [[ "$STAGE" != native ]]; then
         "-I$ROOT_DIR/src" "-I$ROOT_DIR/src/runtime" -c "$ROOT_DIR/src/runtime/pgy_runtime_lib.c" \
         -o "$WORK_DIR/runtime.o" >"$WORK_DIR/runtime.compile.out" 2>"$WORK_DIR/runtime.compile.err" ||
         { cat "$WORK_DIR/runtime.compile.err" >&2; fail "runtime object compilation failed; evidence=$WORK_REL"; }
-    for name in scalar own own_bool own_pair inout_write; do
+    cat >"$WORK_DIR/compiler-retirement.pgy" <<'PGY'
+import "../../../src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_borrow_storage_lifetime_owner.pgy";
+
+func Main() -> Int {
+    let flags: Array<Bool> = [true, false];
+    let ids: Array<Int> = [4, 5];
+    SemanticAstIndexedStringBorrowInvalidationStorageRetire(flags);
+    SemanticAstIndexedStringBorrowSourceStorageRetire(ids);
+    Log(23);
+    return 0;
+}
+PGY
+    for name in scalar own own_bool own_pair inout_write compiler-retirement; do
+        source="$FIXTURES/public_array_drop_$name.pgy"
+        [[ "$name" != compiler-retirement ]] || source="$WORK_REL/$name.pgy"
         (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified \
-            "$FIXTURES/public_array_drop_$name.pgy" -o "$WORK_REL/$name.mir.json") \
+            "$source" -o "$WORK_REL/$name.mir.json") \
             >"$WORK_DIR/$name.mir.out" 2>"$WORK_DIR/$name.mir.err" ||
             fail "$name public MIR producer refused"
         expected=5
@@ -158,6 +172,7 @@ if [[ "$STAGE" != native ]]; then
         [[ "$name" == own_bool ]] && expected=true
         [[ "$name" == own_pair ]] && expected=$'3\n4'
         [[ "$name" == inout_write ]] && expected=7
+        [[ "$name" == compiler-retirement ]] && expected=23
         mir_hash="$(sha256sum "$WORK_DIR/$name.mir.json" | cut -d' ' -f1)"
         for backend in c llvm; do
             suffix=c
@@ -181,9 +196,23 @@ if [[ "$STAGE" != native ]]; then
                 fail "$name direct $backend mutated producer MIR"
         done
     done
+    "${PYTHON_BIN:-python3}" - "$WORK_DIR" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+work = Path(sys.argv[1])
+artifact = json.loads((work / "compiler-retirement.mir.json").read_text(encoding="utf-8"))
+routine = next(row for row in artifact["routines"]
+               if row["name"] == "SemanticAstIndexedStringBorrowInvalidationStorageRetire")
+routine["source_module_path"] = "tests/unregistered_owner.pgy"
+(work / "mir-unregistered-retirement.mir.json").write_text(json.dumps(artifact), encoding="utf-8")
+PY
     "${PYTHON_BIN:-python3}" "$ROOT_DIR/tests/self_hosted/parity/public_route/public_array_drop_mir_mutations.py" \
         "$WORK_DIR/scalar.mir.json" "$WORK_DIR/own.mir.json" "$WORK_DIR/own_pair.mir.json" "$WORK_DIR"
-    for mutation in mir-double-drop mir-use-after-drop mir-borrowed-forward mir-use-after-transfer mir-duplicate-own-argument; do
+    for mutation in mir-double-drop mir-use-after-drop mir-borrowed-forward mir-use-after-transfer mir-duplicate-own-argument mir-unregistered-retirement; do
+        expected_stage=program_readiness=28
+        [[ "$mutation" != mir-unregistered-retirement ]] || expected_stage=stage=builtin-call
         for backend in c llvm; do
             output="$WORK_REL/$mutation.$backend"
             printf 'preserved:%s:%s\n' "$mutation" "$backend" >"$ROOT_DIR/$output"
@@ -194,14 +223,14 @@ if [[ "$STAGE" != native ]]; then
             fi
             [[ "$(tr -d '\r\n' <"$ROOT_DIR/$output")" == "preserved:$mutation:$backend" ]] ||
                 fail "direct $backend replaced rejected artifact $mutation"
-            grep -Fq 'program_readiness=28' \
+            grep -Fq "$expected_stage" \
                 "$WORK_DIR/$mutation-$backend.out" "$WORK_DIR/$mutation-$backend.err" ||
                 fail "direct $backend refusal did not reach storage lifetime admission for $mutation"
         done
     done
 fi
 if [[ "$STAGE" == mir ]]; then
-    echo "[$LABEL] PASS stage=mir (5 issued MIR inputs executed and 5 preserved-artifact refusals per C/LLVM backend; no source gate claimed)"
+    echo "[$LABEL] PASS stage=mir (6 issued MIR inputs executed and 6 preserved-artifact refusals per C/LLVM backend; no source gate claimed)"
 else
-    echo "[$LABEL] PASS stage=$STAGE (native C/LLVM: 18 positives each, 2 of them declaration-order; all-stage source-C: 16 and public LLVM: 13; 32 preserved-artifact refusals per lane plus 2 native declaration-order refusals; all-stage also executes 5 issued MIR inputs and checks 5 MIR refusals per backend)"
+    echo "[$LABEL] PASS stage=$STAGE (native C/LLVM: 18 positives each, 2 of them declaration-order; all-stage source-C: 16 and public LLVM: 13; 32 preserved-artifact refusals per lane plus 2 native declaration-order refusals; all-stage also executes 6 issued MIR inputs and checks 6 MIR refusals per backend)"
 fi

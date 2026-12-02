@@ -6,8 +6,8 @@ Checked 2026-12-03 KST. Exact published revision and workflow are in
 
 | Gate | Observed result |
 |---|---|
-| Published driver fixed point | `gen2 == gen3`, 224,756 lines in the [required join](https://github.com/srtdog64/PergyraLang/actions/runs/46900320260/job/143569960467) |
-| Published installed driver and native oracle | Actual bootstrap, installed CLI, and oracle jobs passed on `585213e7a` |
+| Published baseline fixed point | `gen2 == gen3`, 224,695 lines on the [green baseline](main.md) |
+| Published baseline installed driver and native oracle | The baseline executed the bootstrap, installed CLI and native oracle. [Published revision](main.md) |
 | Published Rocq | [formal-proofs-rocq9](https://github.com/srtdog64/PergyraLang/actions/runs/46900320260/job/143528170780) checked the revised cost model and its audit in the 92-proof corpus, with 2 approved Slot abstractions |
 | Focused exit retirement | Installed driver, C and LLVM under ASan/LSan. Same-result exits execute; bad retirement, missing drop receipt and unproved publication refuse ([run](../evidence/2026-12-02_array_string_exit_retirement.md)) |
 | Native oracle correction | The by-value graph guard blocked native oracle emission on `bf3dece63`. The borrowed guard passes local whole-driver oracle emission and C compilation ([run](../evidence/2026-12-02_graph_verification_borrow.md)) |
@@ -17,7 +17,8 @@ Checked 2026-12-03 KST. Exact published revision and workflow are in
 | Array assignment deployment candidate | Local seed fixed point at 224,695 lines. The native oracle job passed. The language-word inventory was regenerated after the Linux push job reported drift. [Run](../evidence/2026-12-03_array_assignment_replay.md) |
 | Revised Rocq cost audit | Local 9.3.0 kernel gate passed the 92-proof corpus. The clone, unpack and flag cost statements introduce zero assumptions ([run](../evidence/2026-12-02_record_member_binding_and_lifetime.md)) |
 | SoT registry | 79 authorities, 65 CLOSED, 12 BRIDGE, 2 ACTIVE. The indexed-assignment RHS graph check now has one consumer. The wider graph row remains BRIDGE. [Registry](../../semantics/sot_owner_spine_registry.md) |
-| Full fixed DRV-2 MIR | Both backends advanced to the HashMap Clone-site type refusal on 2026-12-03. [Blocker](blocker.md) |
+| Scalar Array retirement and carried copies | Installed C and LLVM gates and ASan/LSan passed. A private call outside the registered module was refused. [Run](../evidence/2026-12-03_registered_scalar_array_retirement.md) |
+| Full fixed DRV-2 MIR | Both backends passed the scalar retirement call and reached statement admission at ordinal 2573. [Blocker](blocker.md) |
 | Generality | Default C and LLVM sweep from 2026-11-30 remains below complete parity. [Measurements](measurements.md) |
 
 Optional record-value-result fixture `ValidationSession` still fails

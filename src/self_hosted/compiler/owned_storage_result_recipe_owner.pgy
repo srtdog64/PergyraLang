@@ -108,11 +108,14 @@ func DirectMirOwnedParameterOccursOnceInGraph(
     return false;
 }
 
-func DirectMirOwnedStorageLiteralArrayMode(kind: Int) -> Int {
+func DirectMirOwnedStorageImmediateRecipeMode(kind: Int, type_name: String) -> Int {
+    if DirectMirScalarProgramFreshStringExpressionKind(kind) { return 1; }
+    if kind == DirectMirScalarProgramExprMapNew() || kind == DirectMirScalarProgramExprMapClone() { return 7; }
     if kind == DirectMirScalarProgramExprArrayIntPopulatedLiteral() ||
         kind == DirectMirScalarProgramExprArrayIntEmptyLiteral() { return 2; }
     if kind == DirectMirScalarProgramExprArrayBoolPopulatedLiteral() ||
-        kind == DirectMirScalarProgramExprArrayBoolEmptyLiteral() { return 3; }
+        kind == DirectMirScalarProgramExprArrayBoolEmptyLiteral() ||
+        (kind == DirectMirScalarProgramExprArrayClone() && type_name == CompilerAbiLayoutArrayBoolTypeName()) { return 3; }
     if kind == DirectMirScalarProgramExprLogicalRecordArrayPopulatedLiteral() ||
         kind == DirectMirScalarProgramExprLogicalRecordArrayEmptyLiteral() { return 9; }
     return 0;
@@ -258,10 +261,7 @@ func DirectMirOwnedStorageRecipe(ref plan: DirectMirScalarCfgGraphPlan,
         }
         return DirectMirOwnedStorageReleaseAppend(release, mode, type_name, children);
     }
-    var fresh: Bool = DirectMirOwnedStorageLiteralArrayMode(kind) == mode ||
-        (mode == 1 && DirectMirScalarProgramFreshStringExpressionKind(kind));
     if mode == 5 && kind == DirectMirScalarProgramExprArrayStringLiteral() {
-        fresh = true;
         let owns_elements: Bool =
             DirectMirScalarProgramArrayStringLiteralOwnsElements(
                 plan.program.expressions, node, plan.routines, routine);
@@ -277,9 +277,7 @@ func DirectMirOwnedStorageRecipe(ref plan: DirectMirScalarCfgGraphPlan,
                     plan.program.expressions, args, child)] != DirectMirScalarProgramExprStringLiteral() { return -1; }
             child = child + 1;
         }
-    }
-    if mode == 7 { fresh = kind == DirectMirScalarProgramExprMapNew(); }
-    if !fresh { return -1; }
+    } else if DirectMirOwnedStorageImmediateRecipeMode(kind, type_name) != mode { return -1; }
     if !DirectMirOwnedLocalFreshOrigin(origins, node) {
         return DirectMirOwnedStorageRecipeAliasCovered();
     }

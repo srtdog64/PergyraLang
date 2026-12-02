@@ -75,9 +75,16 @@ func DirectMirScalarProgramHashMapReturnTransferUseReady(
         plan.program.expressions.node_local_rows[node] != local_row {
         return false;
     }
-    let root: Int = plan.program.expressions.graph_roots[expression_row];
-    let end: Int = plan.program.expressions.graph_starts[expression_row] +
-        plan.program.expressions.graph_counts[expression_row];
+    return DirectMirScalarProgramHashMapConstructorPathReady(
+        plan.program.expressions, node, expression_row);
+}
+
+func DirectMirScalarProgramHashMapConstructorPathReady(
+    ref expressions: DirectMirScalarProgramExpressionSet, node: Int, graph: Int
+) -> Bool {
+    let root: Int = expressions.graph_roots[graph];
+    let end: Int = expressions.graph_starts[graph] +
+        expressions.graph_counts[graph];
     var current: Int = node;
     while current != root {
         var parent: Int = -1;
@@ -85,12 +92,11 @@ func DirectMirScalarProgramHashMapReturnTransferUseReady(
         var candidate: Int = current + 1;
         while candidate < end {
             let operands: DirectMirScalarProgramArgumentView =
-                DirectMirScalarProgramArgumentViewFromNode(
-                    plan.program.expressions, candidate);
+                DirectMirScalarProgramArgumentViewFromNode(expressions, candidate);
             var ordinal: Int = 0;
             while operands.valid && ordinal < operands.count {
                 if DirectMirScalarProgramArgumentViewAt(
-                        plan.program.expressions, operands, ordinal) ==
+                        expressions, operands, ordinal) ==
                         current {
                     parent = candidate; parent_count = parent_count + 1;
                 }
@@ -99,7 +105,7 @@ func DirectMirScalarProgramHashMapReturnTransferUseReady(
             candidate = candidate + 1;
         }
         if parent_count != 1 || parent < 0 ||
-            plan.program.expressions.node_kinds[parent] !=
+            expressions.node_kinds[parent] !=
                 DirectMirScalarProgramExprLogicalRecordConstructor() {
             return false;
         }

@@ -35,6 +35,21 @@ func DirectMirScalarProgramLlvmHashMapExpressionAt(
             "  " + result + " = load " + storage_type + ", ptr " + storage + ", align 8\n";
         return DirectMirScalarProgramLlvmStringExpression(true, true, output, result);
     }
+    if operation == "Clone" {
+        let receiver: String = result + ".receiver";
+        let destination: String = result + ".copy";
+        var string_values: String = "0";
+        if runtime.value_type == "String" { string_values = "1"; }
+        output = "  " + receiver + " = alloca " + storage_type + ", align 8\n" +
+            "  " + destination + " = alloca " + storage_type + ", align 8\n" +
+            "  store " + storage_type + " " + operands[0] + ", ptr " +
+            receiver + ", align 8\n" +
+            "  call void @" + function_name + "(ptr " + destination +
+            ", ptr " + receiver + ", " + size + ", i32 " + string_values + ")\n" +
+            "  " + result + " = load " + storage_type + ", ptr " +
+            destination + ", align 8\n";
+        return DirectMirScalarProgramLlvmStringExpression(true, true, output, result);
+    }
     var receiver: String = "";
     if facts.node_kinds[rows[0]] == DirectMirScalarProgramExprLocal() {
         receiver = "%pgy.local." +

@@ -47,9 +47,7 @@ func DirectMirOwnedLocalBorrowingNode(kind: Int) -> Bool {
         kind == DirectMirScalarProgramExprStringContains() ||
         DirectMirScalarProgramFreshStringExpressionKind(kind) ||
         kind == DirectMirScalarProgramExprStringIndexOf() ||
-        kind == DirectMirScalarProgramExprArrayStringLength() ||
-        kind == DirectMirScalarProgramExprArrayIntIndex() ||
-        kind == DirectMirScalarProgramExprArrayBoolIndex() || kind == DirectMirScalarProgramExprLogicalRecordArrayIndex() ||
+        DirectMirArrayStorageReceiverObserves(kind, false) ||
         DirectMirScalarProgramHashMapOperation(kind) != "";
 }
 
@@ -100,9 +98,9 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
                 if operation_kind != DirectMirScalarCfgOpPhiValue() &&
                     record_array_writes[local_row] != -2 {
                     if operation_kind == DirectMirScalarCfgOpExpressionDefinition() &&
-                        graph >= 0 && DirectMirOwnedStorageLiteralArrayMode(
-                            plan.program.expressions.node_kinds[
-                                plan.program.expressions.graph_roots[graph]]) == 9 {
+                        graph >= 0 && DirectMirOwnedStorageImmediateRecipeMode(
+                            plan.program.expressions.node_kinds[plan.program.expressions.graph_roots[graph]],
+                            plan.program.expressions.node_types[plan.program.expressions.graph_roots[graph]]) == 9 {
                         if record_array_writes[local_row] == -1 {
                             record_array_writes[local_row] = operation;
                         }

@@ -7,7 +7,7 @@ import "scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy
 import "scalar_program/direct_mir_scalar_program_hashmap_expression_location_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_array_string_expression_kind_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_string_core_expression_kind_owner.pgy";
-import "scalar_program/direct_mir_scalar_program_array_clone_expression_kind_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_collection_clone_expression_kind_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_slice_expression_kind_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_array_mutation_kind_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_value_result_union_owner.pgy";
@@ -18,9 +18,9 @@ func DirectMirArrayStorageReceiverObserves(kind: Int, string_elements: Bool) -> 
         kind == DirectMirScalarProgramExprArrayBoolIndex() ||
         kind == DirectMirScalarProgramExprArrayLongIndex() ||
         kind == DirectMirScalarProgramExprLogicalRecordArrayIndex() ||
+        kind == DirectMirScalarProgramExprArrayClone() ||
         (string_elements && (kind == DirectMirScalarProgramExprArrayStringIndex() ||
             kind == DirectMirScalarProgramExprStringJoin() ||
-            kind == DirectMirScalarProgramExprArrayClone() ||
             kind == DirectMirScalarProgramExprSliceCopy()));
 }
 

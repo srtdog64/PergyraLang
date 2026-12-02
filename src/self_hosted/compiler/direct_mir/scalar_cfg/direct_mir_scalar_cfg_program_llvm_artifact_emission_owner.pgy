@@ -101,6 +101,7 @@ func DirectMirScalarCfgEmitProgramLlvm(
     TextBuilderAppend(output, DirectMirScalarCfgProgramLlvmLogStringPreamble(plan, formatted_print.symbol));
     TextBuilderAppend(output,
         DirectMirScalarCfgLlvmForeignDeclarations(plan, return_clone_required));
+    TextBuilderAppend(output, DirectMirScalarProgramLlvmHashMapCleanupDeclarations(lifetime.release));
     TextBuilderAppend(output,
         DirectMirScalarProgramLlvmRuntimeValueDeclarations(
             plan.program.expressions));

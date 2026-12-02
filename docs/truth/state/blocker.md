@@ -1,27 +1,26 @@
 # Current blocker
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-03 KST on the [installed-driver run](../evidence/2026-12-03_indexed_array_assignment.md).
+Checked 2026-12-03 KST on the [installed-driver run](../evidence/2026-12-03_registered_scalar_array_retirement.md).
 Published revision and CI are in [main](main.md).
 
 ## Ownership automation
 
-- The fixed DRV-2 replay passed ordinal 1805 and stopped at **2303**,
-  `SemanticAstCollectionExclusiveValueFactsFrom`, on C and LLVM.
-  The MIR has two compiler Clone sites for `HashMap<String, Int>`
-  inside the record constructor. The general consumer needs the
-  runtime's independent copy and an admitted release recipe for the
-  resulting fields. [Measurements](measurements.md)
-- Distinct exits now retain their own local retirement states. The
-  obligation at 1648 is to join the fresh candidate to the typed field
-  and transfer it on each publishing exit. The caller must retire the
-  previous backing using its own admitted release recipe. An exit before
-  publication leaves the caller's field in place.
-- Native C and LLVM produced `false, kept, false, new` in the forwarding
-  control. Both installed targets refuse retirement without the owning
-  caller's receipt. The primary positive must recover the displaced
-  backing on the publishing edge alone. A mismatched formal or live
-  conflicting loan grants no release.
+- The fixed DRV-2 replay passed 2303 and 2450 on C and LLVM. Both
+  stopped at **2573**, `ArrayPop(prefixes)` in
+  `SemanticAstCollectionOwnershipScanIntoVerdict` (statement admission,
+  block 13, row 49986). [Measurements](measurements.md)
+- At 1648, the admitted callee store must retire the displaced field
+  with the actual caller's authority. The preserving exit keeps the
+  original field. The incoming elements are borrowed and the new
+  candidate owns its elements. The actual field generation and
+  corresponding cleanup obligation must travel through the existing
+  value-result boundary. The identical Bool results cannot select a
+  release recipe. A mismatched formal or live loan grants no release.
+- The combined 1648 draft does not yet build from Pergyra source.
+  Its first refusal is recorded in the installed-driver run. The
+  isolated 2450 change and the intervening Clone consumers were built
+  and tested together.
 - The independent push control at 6014 reaches the same `statement`
   refusal on C and LLVM. The phi-predecessor frame owns the query's
   Array-of-record. It needs each inserted Array<Int> field's transfer

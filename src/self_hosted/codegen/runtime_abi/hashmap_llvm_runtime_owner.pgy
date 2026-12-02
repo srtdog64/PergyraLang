@@ -48,6 +48,7 @@ func CollectionHashMapLlvmTypeNamesEqual(left: String, right: String) -> Bool {
 func CollectionHashMapLlvmFunction(fact: CollectionHashMapLlvmFact, operation: String) -> String {
     if !fact.ok { Die("HashMap raw runtime ABI fact is missing"); }
     if operation == "MapNew" { return "pgy_map_new_raw_export"; }
+    if operation == "Clone" { return "pgy_map_clone_raw_export"; }
     if operation == "MapSize" { return "pgy_map_size_raw_export"; }
     var word: String = "";
     if operation == "MapSet" { word = "set"; }
@@ -65,6 +66,7 @@ func CollectionHashMapLlvmFunction(fact: CollectionHashMapLlvmFact, operation: S
 func CollectionHashMapLlvmDeclaration(fact: CollectionHashMapLlvmFact, operation: String) -> String {
     let name: String = CollectionHashMapLlvmFunction(fact, operation);
     if operation == "MapNew" { return "declare void @" + name + "(ptr, i64, i32)\n"; }
+    if operation == "Clone" { return "declare void @" + name + "(ptr, ptr, i64, i32)\n"; }
     if operation == "MapSize" { return "declare i32 @" + name + "(ptr)\n"; }
     if operation == "MapKeys" { return "declare void @" + name + "(ptr, ptr)\n"; }
     var result: String = "void"; var parameters: String = "ptr, " + fact.key_llvm_type;

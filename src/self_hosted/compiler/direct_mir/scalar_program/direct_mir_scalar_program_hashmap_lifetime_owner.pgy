@@ -3,6 +3,7 @@ import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir_scalar_program_hashmap_owner.pgy";
 import "direct_mir_scalar_program_hashmap_expression_location_owner.pgy";
 import "direct_mir_scalar_program_hashmap_parameter_policy_owner.pgy";
+import "direct_mir_scalar_program_expression_kind_query_owner.pgy";
 import "../../../codegen/runtime_abi/hashmap_llvm_runtime_owner.pgy";
 import "../../../mir/local_ref_identity_owner.pgy";
 import "../../owned_local_lifetime_owner.pgy";
@@ -87,6 +88,60 @@ func DirectMirScalarProgramHashMapOwnerHandleReturnReady(
     return exits > 0;
 }
 
+// An added allocation needs a sealed recipe that retires its exact
+// constructor or transfers that constructor across a return.
+func DirectMirScalarProgramCollectionCloneOwnersReady(
+    ref plan: DirectMirScalarCfgGraphPlan,
+    ref lifetime: DirectMirOwnedLocalLifetimeFact
+) -> Bool {
+    var node: Int = 0;
+    while node < ArrayLength(plan.program.expressions.node_kinds) {
+        let kind: Int = plan.program.expressions.node_kinds[node];
+        let map_clone: Bool = kind == DirectMirScalarProgramExprMapClone();
+        let bool_clone: Bool = kind == DirectMirScalarProgramExprArrayClone() &&
+            plan.program.expressions.node_types[node] == CompilerAbiLayoutArrayBoolTypeName();
+        if map_clone || bool_clone {
+            let graph: Int =
+                DirectMirScalarProgramHashMapExpressionRowContainingNode(
+                    plan.program.expressions, node);
+            if graph < 0 || !DirectMirScalarProgramHashMapConstructorPathReady(
+                    plan.program.expressions, node, graph) { return false; }
+            let operation: Int =
+                DirectMirScalarProgramHashMapExpressionOperation(plan, graph);
+            if operation >= 0 {
+                let result: Int = plan.operation_result_values[operation];
+                let routine: Int = DirectMirScalarCfgRoutinePartitionOperationOwner(
+                    plan.routines, operation);
+                if routine < 0 || result < 0 ||
+                    plan.operation_kinds[operation] !=
+                        DirectMirScalarCfgOpExpressionDefinition() ||
+                    plan.program.operation_expression_rows[operation] != graph ||
+                    (map_clone && DirectMirScalarCfgRoutinePartitionRangeOwner(
+                        plan.block_operation_starts, plan.block_operation_counts,
+                        operation) != plan.routines.block_starts[routine]) {
+                    return false;
+                }
+                let local_row: Int = plan.value_local_rows[result];
+                if local_row < 0 || lifetime.local_recipes[local_row] < 0 ||
+                    lifetime.transferred[local_row] { return false; }
+            } else {
+                if operation != -1 { return false; }
+                let block: Int =
+                    DirectMirScalarProgramHashMapBoundaryBlock(plan, graph);
+                if block < 0 ||
+                    plan.program.block_return_expression_rows[block] != graph {
+                    return false;
+                }
+                let routine: Int = DirectMirScalarCfgRoutinePartitionBlockOwner(
+                    plan.routines, block);
+                if routine < 0 || !lifetime.fresh_returns[routine] { return false; }
+            }
+        }
+        node = node + 1;
+    }
+    return true;
+}
+
 // Each fresh map local is released by the owned-local cleanup on every
 // return of its routine, the entrypoint's Int return included. `Exit` ends
 // the process without that cleanup, as native `Exit` skips Main's cleanup
@@ -99,7 +154,11 @@ func DirectMirScalarProgramHashMapLifetimeReadyForPlan(
     ref plan: DirectMirScalarCfgGraphPlan
 ) -> Bool {
     let map_rows: Array<Int> = DirectMirScalarProgramHashMapLocalRows(plan);
-    if ArrayLength(map_rows) == 0 { return true; }
+    let has_clones: Bool = DirectMirScalarProgramExpressionContainsKind(
+        plan.program.expressions, DirectMirScalarProgramExprMapClone()) ||
+        DirectMirScalarProgramExpressionContainsKind(
+            plan.program.expressions, DirectMirScalarProgramExprArrayClone());
+    if ArrayLength(map_rows) == 0 && !has_clones { return true; }
     let entrypoint: Int = plan.routines.entrypoint_ordinal;
     if entrypoint < 0 || plan.routines.block_counts[entrypoint] < 1 {
         return false;
@@ -111,6 +170,8 @@ func DirectMirScalarProgramHashMapLifetimeReadyForPlan(
         ArrayLength(lifetime.transferred) != ArrayLength(plan.local_types) {
         return false;
     }
+    if has_clones &&
+        !DirectMirScalarProgramCollectionCloneOwnersReady(plan, lifetime) { return false; }
     var creations: Array<Int> = [];
     var creation_operations: Array<Int> = [];
     var local_row: Int = 0;
@@ -145,8 +206,9 @@ func DirectMirScalarProgramHashMapLifetimeReadyForPlan(
                     plan.program.expressions.graph_roots[expression];
                 let root_kind: Int =
                     plan.program.expressions.node_kinds[root];
-                var fresh_creation: Bool = root_kind ==
-                    DirectMirScalarProgramExprMapNew();
+                var fresh_creation: Bool =
+                    root_kind == DirectMirScalarProgramExprMapNew() ||
+                    root_kind == DirectMirScalarProgramExprMapClone();
                 if root_kind == DirectMirScalarProgramExprDirectCall() {
                     let callee: Int =
                         plan.program.expressions.node_callable_rows[root];

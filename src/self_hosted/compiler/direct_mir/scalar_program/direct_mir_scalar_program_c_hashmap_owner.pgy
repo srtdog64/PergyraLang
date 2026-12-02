@@ -22,6 +22,10 @@ func DirectMirScalarProgramCHashMapExpressionAt(
     if ArrayLength(rows) > 0 { map_type = facts.node_types[rows[0]]; }
     let runtime: CollectionHashMapRuntimeFact =
         CollectionHashMapRuntimeFactFromTypeName(map_type);
+    if operation == "Clone" {
+        let clone_fn: String = CollectionHashMapRuntimeCCloneFunction(runtime);
+        return Some(clone_fn + "(&(" + arguments[0] + "))");
+    }
     let protocol: SemanticExpressionGraphCollectionCallProtocolFact =
         SemanticExpressionGraphCollectionCallProtocolFromName(operation);
     if !runtime.ok || !protocol.applies || protocol.family != "HashMap" {

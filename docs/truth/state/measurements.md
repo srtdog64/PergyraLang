@@ -5,17 +5,19 @@ Checked 2026-12-03 KST. Each run records its own source and executable.
 
 ## Fixed DRV-2
 
-The [2026-12-03 published compiler replay](../evidence/2026-12-03_array_assignment_replay.md)
+The [2026-12-03 installed driver replay](../evidence/2026-12-03_registered_scalar_array_retirement.md)
 used the 363,248,436-byte canonical input
 `ab7d3d61e1493616590a98420a181e35cd20f61bf50d04ef9d7a3ce677c4d991`
 with a 14 GiB address-space limit and 1,800 s per target.
 
 | Target | Wall seconds | Peak RSS (KiB) | Outcome |
 |---|---:|---:|---|
-| C | 806.74 | 5,214,452 | Clone-site type refusal with no artifact |
-| LLVM | 808.42 | 5,214,708 | Clone-site type refusal with no artifact |
+| C | 977.01 | 5,699,988 | Statement refusal with no artifact |
+| LLVM | 991.98 | 5,700,932 | Statement refusal with no artifact |
 
-The reached ordinal and owner are in [blocker](blocker.md).
+The reached ordinal and owner are in [blocker](blocker.md). The
+[prior replay](../evidence/2026-12-03_array_assignment_replay.md)
+stopped at the HashMap Clone site.
 The [nested record Array replay](../evidence/2026-12-03_nested_record_array_mutation.md)
 stopped at 1805. The [exit-retirement replay](../evidence/2026-12-02_array_string_exit_retirement.md)
 stopped at 1697. The runs measured different host loads.

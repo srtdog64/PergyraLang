@@ -67,8 +67,14 @@ func DirectMirScalarProgramLlvmSliceExpressionAt(
             slice_type = CompilerAbiLayoutSliceStringTypeName();
         }
     }
-    let type_fact: DirectMirScalarProgramLlvmSliceTypeFact =
+    var type_fact: DirectMirScalarProgramLlvmSliceTypeFact =
         DirectMirScalarProgramLlvmSliceTypeFactFor(slice_type);
+    if kind == DirectMirScalarProgramExprArrayClone() &&
+        left_type == CompilerAbiLayoutArrayBoolTypeName() {
+        // The raw pointer-and-length operand here is internal to the copy.
+        type_fact = DirectMirScalarProgramLlvmSliceTypeFact(
+            true, "Bool", "{ ptr, i64 }", "%pgy.array.bool", left_type);
+    }
     if !type_fact.valid {
         return DirectMirScalarProgramLlvmStringExpression(
             true, false, "", ""
@@ -225,32 +231,38 @@ func DirectMirScalarProgramLlvmArraySliceHelper(
         + "  ret ${llvm_slice} %result\n}\n\n";
 }
 
-func DirectMirScalarProgramLlvmIntSliceCopyHelper() -> String {
-    return "define internal %pgy.array.int @pgy.self.slice.copy.Int(%pgy.slice.int %slice) {\n"
+func DirectMirScalarProgramLlvmScalarSliceCopyHelper(
+    suffix: String, array_type: String, slice_type: String,
+    element_bytes: Int, ref storage: DirectMirArrayStorageAbiProjection
+) -> String {
+    if !DirectMirArrayStorageAbiProjectionReadyFor(storage, CompilerTargetCpuLlvmProjection()) {
+        Die("direct MIR LLVM scalar copy storage projection drifted");
+    }
+    return "define internal ${array_type} @pgy.self.slice.copy.${suffix}(${slice_type} %slice) {\n"
         + "entry:\n"
-        + "  %data = extractvalue %pgy.slice.int %slice, 0\n"
-        + "  %length = extractvalue %pgy.slice.int %slice, 1\n"
+        + "  %data = extractvalue ${slice_type} %slice, 0\n"
+        + "  %length = extractvalue ${slice_type} %slice, 1\n"
         + "  %empty = icmp eq i64 %length, 0\n"
         + "  br i1 %empty, label %empty.result, label %copy\n\n"
         + "empty.result:\n"
-        + "  ret %pgy.array.int zeroinitializer\n\n"
+        + "  ret ${array_type} zeroinitializer\n\n"
         + "copy:\n"
         + "  %data.null = icmp eq ptr %data, null\n"
         + "  br i1 %data.null, label %missing.storage, label %allocate\n\n"
         + "allocate:\n"
-        + "  %bytes = mul i64 %length, 4\n"
-        + "  %owned = call ptr @pgy_alloc_export(ptr null, i64 %bytes, i64 4)\n"
+        + "  %bytes = mul i64 %length, ${element_bytes}\n"
+        + "  %owned = call ptr @pgy_alloc_export(ptr null, i64 %bytes, i64 ${element_bytes})\n"
         + "  br label %copy.data\n\n"
         + "missing.storage:\n"
         + "  call void @pgy_runtime_panic_internal_invariant_export(ptr getelementptr inbounds ([35 x i8], ptr @.pgy.slice.copy.missing.reason, i64 0, i64 0))\n"
         + "  unreachable\n\n"
         + "copy.data:\n"
         + "  %copied = call ptr @memcpy(ptr %owned, ptr %data, i64 %bytes)\n"
-        + "  %with.data = insertvalue %pgy.array.int zeroinitializer, ptr %owned, 0\n"
-        + "  %with.length = insertvalue %pgy.array.int %with.data, i64 %length, 1\n"
-        + "  %with.capacity = insertvalue %pgy.array.int %with.length, i64 %length, 2\n"
-        + "  %result = insertvalue %pgy.array.int %with.capacity, ptr null, 3\n"
-        + "  ret %pgy.array.int %result\n}\n\n";
+        + "  %with.data = insertvalue ${array_type} zeroinitializer, ptr %owned, ${storage.data_index}\n"
+        + "  %with.length = insertvalue ${array_type} %with.data, i64 %length, ${storage.length_index}\n"
+        + "  %with.capacity = insertvalue ${array_type} %with.length, i64 %length, ${storage.capacity_index}\n"
+        + "  %result = insertvalue ${array_type} %with.capacity, ptr null, ${storage.allocator_index}\n"
+        + "  ret ${array_type} %result\n}\n\n";
 }
 
 func DirectMirScalarProgramLlvmStringSliceCopyHelper(
@@ -434,6 +446,7 @@ func DirectMirScalarProgramLlvmSlicePreamble(
     }
     var copy_row: Int = 0;
     var int_copy: Bool = false;
+    var bool_copy: Bool = false;
     var string_copy: Bool = false;
     while copy_row < ArrayLength(expressions.node_kinds) {
         if expressions.node_kinds[copy_row] == DirectMirScalarProgramExprSliceCopy() ||
@@ -441,13 +454,23 @@ func DirectMirScalarProgramLlvmSlicePreamble(
             if expressions.node_types[copy_row] == CompilerAbiLayoutArrayIntTypeName() {
                 int_copy = true;
             }
+            if expressions.node_types[copy_row] == CompilerAbiLayoutArrayBoolTypeName() {
+                bool_copy = true;
+            }
             if expressions.node_types[copy_row] == CompilerAbiLayoutArrayStringTypeName() {
                 string_copy = true;
             }
         }
         copy_row = copy_row + 1;
     }
-    if int_copy { output = output + DirectMirScalarProgramLlvmIntSliceCopyHelper(); }
+    if int_copy {
+        output = output + DirectMirScalarProgramLlvmScalarSliceCopyHelper(
+            "Int", "%pgy.array.int", "%pgy.slice.int", 4, storage);
+    }
+    if bool_copy {
+        output = output + DirectMirScalarProgramLlvmScalarSliceCopyHelper(
+            "Bool", "%pgy.array.bool", "{ ptr, i64 }", 1, storage);
+    }
     if string_copy {
         if !IsSome(array_string_projection) {
             Die("direct MIR LLVM String SliceCopy preamble projection is missing");

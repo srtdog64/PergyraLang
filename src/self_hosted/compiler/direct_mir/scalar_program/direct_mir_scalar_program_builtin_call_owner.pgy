@@ -4,6 +4,7 @@ import "direct_mir_scalar_program_builtin_signature_projection_owner.pgy";
 import "direct_mir_scalar_program_builtin_runtime_call_identity_owner.pgy";
 import "direct_mir_scalar_program_slice_builtin_owner.pgy";
 import "direct_mir_scalar_program_option_absence_type_owner.pgy";
+import "../direct_mir_routine_signature_schema_owner.pgy";
 struct DirectMirScalarProgramBuiltinCallFact {
     let recognized: Bool;
     let valid: Bool;
@@ -24,7 +25,7 @@ func DirectMirScalarProgramBuiltinCallFactInvalid(
 func DirectMirScalarProgramBuiltinCallFactFromGraph(
     ref sequence: MirExpressionGraphSequence, node: Int,
     source_rows: Array<Int>, normalized_types: Array<String>,
-    expected_type: String,
+    expected_type: String, ref routine: DirectMirRoutineSignatureFact,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact
 ) -> DirectMirScalarProgramBuiltinCallFact {
@@ -59,14 +60,14 @@ func DirectMirScalarProgramBuiltinCallFactFromGraph(
         ArrayPush(actual_types, Concat("", normalized_types[chain.argument_rows[i]]));
         i = i + 1;
     }
-    let signature: DirectMirScalarProgramBuiltinSignatureFact =
-        DirectMirScalarProgramBuiltinSignatureFactForCall(
-            sequence.arena.call_target_names[chain.call_node],
-            actual_types, expected_type, logical_record, referenced_enum);
-    if !signature.valid {
+    let name: String = sequence.arena.call_target_names[chain.call_node];
+    if name == "CompilerRetireArrayStorage" && (!routine.internal_scalar_array_retirement ||
+            ArrayLength(actual_types) != 1 || actual_types[0] != routine.param.type_name) {
         return DirectMirScalarProgramBuiltinCallFactInvalid(true);
     }
-    if !DirectMirScalarProgramBuiltinArgumentPrefixReady(
+    let signature: DirectMirScalarProgramBuiltinSignatureFact = DirectMirScalarProgramBuiltinSignatureFactForCall(
+        name, actual_types, expected_type, logical_record, referenced_enum);
+    if !signature.valid || !DirectMirScalarProgramBuiltinArgumentPrefixReady(
             signature, actual_types) {
         return DirectMirScalarProgramBuiltinCallFactInvalid(true);
     }

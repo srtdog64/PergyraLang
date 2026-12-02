@@ -8,7 +8,7 @@
 # under AddressSanitizer. A record is copied field by field
 # (direct_mir_scalar_program_logical_record_clone_owner.pgy), as an explicit
 # Clone of a record is. The installed default LLVM route takes the same copies.
-# A site of a type direct MIR cannot copy (a record with a map field), a record
+# A write to a nested map without a proved ownership transfer, a record
 # Clone of a value that is not a place, a malformed list, an index past the
 # graph, and a site in a lane no admission reads are refused on both backends.
 set -euo pipefail
@@ -111,17 +111,49 @@ func Main() -> Void {
     Log(target_names[0]);
 }
 EOF
+cat >"$WORK_DIR/explicit_map_clone.pgy" <<'EOF'
+func Main() -> Int {
+    var values: HashMap<String, Int> = MapNew();
+    MapSet(values, "old", 1);
+    let snapshot: HashMap<String, Int> = Clone(values);
+    MapSet(values, "new", 2);
+    Log(MapSize(snapshot));
+    Log(MapSize(values));
+    return 0;
+}
+EOF
+cat >"$WORK_DIR/explicit_bool_clone_return.pgy" <<'EOF'
+struct Snapshot { flags: Array<Bool>; }
+
+func TakeSnapshot(flags: Array<Bool>) -> Snapshot {
+    return Snapshot(Clone(flags));
+}
+
+func Forward(flags: Array<Bool>) -> Snapshot {
+    return TakeSnapshot(flags);
+}
+
+func Main() -> Int {
+    var flags: Array<Bool> = [false, true];
+    let snapshot: Snapshot = Forward(flags);
+    flags[0] = true;
+    Log(snapshot.flags[0]);
+    Log(flags[0]);
+    return 0;
+}
+EOF
 "$CLANG" -DPGY_LLVM_ENABLED -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" \
     -c "$ROOT_DIR/src/runtime/pgy_runtime_lib.c" -o "$WORK_DIR/runtime.o" 2>/dev/null ||
     fail "runtime object did not compile"
-for stem in $STEMS $RECORD_STEMS nested_record_landed explicit_record_clone owned_field_copy_set; do
+for stem in $STEMS $RECORD_STEMS nested_record_landed explicit_record_clone owned_field_copy_set \
+    explicit_map_clone explicit_bool_clone_return; do
     "$PGY" --native-pipeline --backend=c "$WORK_DIR/$stem.pgy" -o "$WORK_DIR/$stem.native.exe" \
         >/dev/null 2>"$WORK_DIR/$stem.native.err" || fail "$stem native compile failed"
     "$WORK_DIR/$stem.native.exe" | tr -d '\r' >"$WORK_DIR/$stem.native.run"
     (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$WORK_REL/$stem.pgy" \
         -o "$WORK_REL/$stem.mir.json") >/dev/null 2>"$WORK_DIR/$stem.mir.err" ||
         fail "$stem MIR production failed"
-    [[ "$stem" == explicit_record_clone ]] ||
+    [[ "$stem" == explicit_* ]] ||
         grep -Eq '"expr[01]_clone_sites":\[[0-9]' "$WORK_DIR/$stem.mir.json" ||
         fail "$stem MIR carries no compiler Clone site"
     for backend in c llvm; do
@@ -130,19 +162,25 @@ for stem in $STEMS $RECORD_STEMS nested_record_landed explicit_record_clone owne
             -o "$WORK_REL/$stem.direct.$suffix") >"$WORK_DIR/$stem.direct-$backend.out" 2>&1 ||
             fail "$stem direct $backend failed: $(grep -m1 -o 'CODEGEN ERROR.*' "$WORK_DIR/$stem.direct-$backend.out")"
     done
-    # Memory errors only: the copies leak as an explicit Clone's do on these
-    # routes (the direct-MIR Array and String local release is open).
+    # The two new collection cases have complete source and result recipes.
+    leak_check=0
+    case "$stem" in
+        explicit_map_clone) leak_check=1; printf '1\n2\n' >"$WORK_DIR/$stem.expected" ;;
+        explicit_bool_clone_return) leak_check=1; printf 'false\ntrue\n' >"$WORK_DIR/$stem.expected" ;;
+    esac
+    [[ "$leak_check" == 0 ]] || cmp -s "$WORK_DIR/$stem.expected" "$WORK_DIR/$stem.native.run" ||
+        fail "$stem native behavior differs from the expected copy"
     "$CC" -x c -std=c11 -g -fsanitize=address -fno-omit-frame-pointer \
         -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" -pthread "$WORK_DIR/$stem.direct.c" -lm \
         -o "$WORK_DIR/$stem.direct-c.asan" >/dev/null 2>"$WORK_DIR/$stem.direct-c.compile.err" ||
         fail "$stem direct C did not compile"
-    ASAN_OPTIONS=detect_leaks=0 "$WORK_DIR/$stem.direct-c.asan" 2>"$WORK_DIR/$stem.direct-c.asan.err" |
+    ASAN_OPTIONS=detect_leaks=$leak_check "$WORK_DIR/$stem.direct-c.asan" 2>"$WORK_DIR/$stem.direct-c.asan.err" |
         tr -d '\r' >"$WORK_DIR/$stem.direct-c.run" || fail "$stem direct C failed under AddressSanitizer"
     cmp -s "$WORK_DIR/$stem.direct-c.run" "$WORK_DIR/$stem.native.run" || fail "$stem direct C runs unlike native"
     "$CLANG" -fsanitize=address -x ir "$WORK_DIR/$stem.direct.ll" -x none "$WORK_DIR/runtime.o" -pthread -lm \
         -o "$WORK_DIR/$stem.direct-llvm.asan" >/dev/null 2>"$WORK_DIR/$stem.direct-llvm.compile.err" ||
         fail "$stem direct LLVM did not link"
-    ASAN_OPTIONS=detect_leaks=0 "$WORK_DIR/$stem.direct-llvm.asan" 2>"$WORK_DIR/$stem.direct-llvm.asan.err" |
+    ASAN_OPTIONS=detect_leaks=$leak_check "$WORK_DIR/$stem.direct-llvm.asan" 2>"$WORK_DIR/$stem.direct-llvm.asan.err" |
         tr -d '\r' >"$WORK_DIR/$stem.direct-llvm.run" || fail "$stem direct LLVM failed under AddressSanitizer"
     cmp -s "$WORK_DIR/$stem.direct-llvm.run" "$WORK_DIR/$stem.native.run" || fail "$stem direct LLVM runs unlike native"
 done
@@ -235,11 +273,14 @@ for how in ("malformed", "window", "int", "lane"):
         site["expr1_clone_sites"] = [0]
     open("%s/forged_%s.mir.json" % (out, how), "w", encoding="utf-8").write(json.dumps(d, separators=(",", ":")))
 PY
-# A record with a map field has no direct-MIR copy; an explicit Clone of a
-# record call result is not a place the field-by-field copy may read again.
-for refused in local_copy_map_held_at_field_changed_landed_valid:clone-site-type \
-    default_aggregate_move_cloned_growth_landed_valid:record-clone-source; do
-    stem="${refused%%:*}"; expect="stage=${refused##*:}"
+# The nested map write still lacks a field recipe; a record call result is not
+# a place the record Clone may read again.
+for stem in local_copy_map_held_at_field_changed_landed_valid \
+    default_aggregate_move_cloned_growth_landed_valid; do
+    case "$stem" in
+        local_copy_map_held_at_field_changed_landed_valid) expect='expression set is invalid' ;;
+        *) expect='stage=record-clone-source' ;;
+    esac
     cp "$ROOT_DIR/$FIXTURES/$stem.pgy" "$WORK_DIR/$stem.pgy"
     (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$WORK_REL/$stem.pgy" \
         -o "$WORK_REL/$stem.mir.json") >/dev/null 2>"$WORK_DIR/$stem.mir.err" ||
@@ -247,8 +288,9 @@ for refused in local_copy_map_held_at_field_changed_landed_valid:clone-site-type
     for backend in c llvm; do
         if (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" "$WORK_REL/$stem.mir.json" \
             -o "$WORK_REL/$stem.direct.$backend.out") >"$WORK_DIR/$stem.direct-$backend.log" 2>&1; then
-            fail "direct $backend copied $stem's record without a copy for each field"
+            fail "direct $backend emitted $stem without proved storage"
         fi
+        [[ ! -e "$WORK_DIR/$stem.direct.$backend.out" ]] || fail "direct $backend published rejected $stem"
         grep -Fq "$expect" "$WORK_DIR/$stem.direct-$backend.log" ||
             fail "direct $backend refused $stem for another reason: $(grep -m1 -o 'CODEGEN ERROR.*' "$WORK_DIR/$stem.direct-$backend.log")"
     done

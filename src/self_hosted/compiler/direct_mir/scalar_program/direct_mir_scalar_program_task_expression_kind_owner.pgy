@@ -1,5 +1,5 @@
 // Stable normalized identity for task-observation expressions.
-import "direct_mir_scalar_program_array_clone_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_collection_clone_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_external_runtime_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_array_storage_release_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_result_int_expression_kind_owner.pgy";
@@ -8,8 +8,5 @@ import "direct_mir_scalar_program_string_index_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_string_core_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_payload_enum_expression_kind_owner.pgy";
 func DirectMirScalarProgramExprTaskIsCancelled() -> Int { return 143; }
-// The highest stable identity: ResourceSlotCall (164) follows
-// CoalesceOptionBool (163), CoalesceOptionInt (162),
-// OptionLogicalRecordMatch (161), LogicalRecordArrayPopulatedLiteral (160)
-// and RegionConcatString (159).
-func DirectMirScalarProgramExpressionKindLast() -> Int { return 164; }
+// MapClone is the highest normalized expression identity.
+func DirectMirScalarProgramExpressionKindLast() -> Int { return 166; }
