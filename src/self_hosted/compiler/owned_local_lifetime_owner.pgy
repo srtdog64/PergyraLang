@@ -5,6 +5,7 @@ import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_logical_record_expression_readiness_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy";
 import "../mir/local_ref_identity_owner.pgy";
+import "../semantic/ast_collection/ast_collection_aggregate_carrier_identity_owner.pgy";
 import "owned_storage_result_recipe_owner.pgy";
 import "owned_storage_exclusive_take_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_array_mutation_target_owner.pgy";
@@ -59,20 +60,19 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     var blocked: Array<Bool> = [];
     var modes: Array<Int> = [];
     var local_recipes: Array<Int> = [];
+    var transferred: Array<Bool> = [];
     var release: DirectMirOwnedStorageReleasePlan = DirectMirOwnedStorageReleasePlanEmpty();
     var local_row: Int = 0;
     while local_row < ArrayLength(plan.local_types) {
         ArrayPush(definitions, -1); ArrayPush(blocked, false); ArrayPush(modes, 0); ArrayPush(local_recipes, -1);
         ArrayPush(record_array_writes, -1);
+        ArrayPush(transferred, false);
         local_row = local_row + 1;
     }
     var graph_observations: Array<Bool> = [];
     var graph_returns: Array<Bool> = [];
     var graph_definitions: Array<Int> = [];
     var return_clones: Array<Bool> = [];
-    var transferred: Array<Bool> = [];
-    local_row = 0;
-    while local_row < ArrayLength(blocked) { ArrayPush(transferred, false); local_row = local_row + 1; }
     var graph: Int = 0;
     while graph < ArrayLength(plan.program.expressions.graph_roots) {
         ArrayPush(graph_observations, false); ArrayPush(graph_returns, false);
@@ -87,10 +87,14 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         if value >= 0 && value < ArrayLength(plan.value_local_rows) {
             local_row = plan.value_local_rows[value];
             if local_row >= 0 && local_row < ArrayLength(definitions) {
-                if definitions[local_row] != -1 ||
-                    operation_kind != DirectMirScalarCfgOpExpressionDefinition() {
+                if definitions[local_row] == -1 && operation_kind == DirectMirScalarCfgOpExpressionDefinition() {
+                    definitions[local_row] = operation;
+                } else if operation_kind != DirectMirScalarCfgOpLogicalRecordMemberRebind() || graph < 0 ||
+                    !SemanticAstCollectionAggregateStorageFreeScalarField(
+                        plan.program.expressions.node_types[plan.program.expressions.graph_roots[graph]]) {
+                    // A scalar subfield write leaves the constructor's backing recipe valid.
                     definitions[local_row] = -2;
-                } else { definitions[local_row] = operation; }
+                }
                 // A phi forwards the selected memory local. Only actual
                 // writes can introduce a new buffer or weaken its recipe.
                 if operation_kind != DirectMirScalarCfgOpPhiValue() &&
@@ -108,8 +112,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
                 }
             }
         }
-        if graph >= 0 && (plan.operation_kinds[operation] == DirectMirScalarCfgOpExpressionLog() ||
-                plan.operation_kinds[operation] == DirectMirScalarCfgOpExpressionStatement()) {
+        if graph >= 0 && (operation_kind == DirectMirScalarCfgOpExpressionLog() || operation_kind == DirectMirScalarCfgOpExpressionStatement()) {
             graph_observations[graph] = true;
         }
         if graph >= 0 && value >= 0 && value < ArrayLength(plan.value_local_rows) {
@@ -117,23 +120,21 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         }
         // Array mutations retain the target descriptor. A parameter target is
         // an ordinal, not a local row, and therefore cannot block that row.
-        if plan.operation_kinds[operation] != DirectMirScalarCfgOpExpressionDefinition() &&
-            plan.operation_kinds[operation] != DirectMirScalarCfgOpExpressionLog() &&
-            plan.operation_kinds[operation] != DirectMirScalarCfgOpExpressionStatement() {
-            let kind: Int = plan.operation_kinds[operation];
+        if operation_kind != DirectMirScalarCfgOpExpressionDefinition() &&
+            operation_kind != DirectMirScalarCfgOpExpressionLog() && operation_kind != DirectMirScalarCfgOpExpressionStatement() {
             let left: Int = plan.operation_left_locals[operation];
             let right: Int = plan.operation_right_locals[operation];
             if left >= 0 && left < ArrayLength(blocked) {
                 // A push or set of a storage-free record copies the value into
                 // the local's own buffer (release mode 9) and keeps the descriptor.
-                let record_buffer: Bool = DirectMirScalarProgramLogicalRecordArrayMutationKind(kind) &&
+                let record_buffer: Bool = DirectMirScalarProgramLogicalRecordArrayMutationKind(operation_kind) &&
                     DirectMirOwnedLocalStorageMode(plan, plan.local_types[left], 0) == 9;
-                if !record_buffer && (!DirectMirScalarProgramLocalArrayMutationKind(kind) ||
+                if !record_buffer && (!DirectMirScalarProgramLocalArrayMutationKind(operation_kind) ||
                     !DirectMirScalarProgramArrayMutationTargetTypeReady(
-                        kind, plan.local_types[left])) { blocked[left] = true; }
+                        operation_kind, plan.local_types[left])) { blocked[left] = true; }
             }
             if right >= 0 && right < ArrayLength(blocked) &&
-                !DirectMirScalarProgramArrayMutationParameterTargetKind(kind) {
+                !DirectMirScalarProgramArrayMutationParameterTargetKind(operation_kind) {
                 blocked[right] = true;
             }
         }

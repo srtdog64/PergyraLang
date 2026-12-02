@@ -33,9 +33,25 @@ func DirectMirCollectionOwnershipMemberRestoreLocal(
     if record_value < 0 || record_value >= ArrayLength(storage.values.value_local_rows) { return -1; }
     let record_local: Int = storage.values.value_local_rows[record_value];
     if record_local < local_start || record_local >= local_end { return -1; }
+    let target: Int = storage.operations.secondary_expression_rows[operation];
+    if target < 0 || target >= ArrayLength(expressions.graph_roots) { return -1; }
+    let member_node: Int = expressions.graph_roots[target];
+    if member_node < 0 || member_node >= ArrayLength(expressions.node_kinds) ||
+        expressions.node_kinds[member_node] != DirectMirScalarProgramExprLogicalRecordMember() {
+        return -1;
+    }
+    let receiver: Int = expressions.node_lefts[member_node];
+    // This receipt names the record and a single field declaration.
+    if receiver < 0 || receiver >= member_node ||
+        (expressions.node_kinds[receiver] != DirectMirScalarProgramExprParameter() &&
+         (expressions.node_kinds[receiver] != DirectMirScalarProgramExprLocal() ||
+          expressions.node_local_rows[receiver] != record_local)) ||
+        expressions.node_types[receiver] != storage.values.local_types[record_local] {
+        return -1;
+    }
     let record: Int = DirectMirScalarProgramLogicalRecordRow(
-        logical_record, storage.values.local_types[record_local]);
-    let member: Int = storage.operations.right_locals[operation];
+        logical_record, expressions.node_types[receiver]);
+    let member: Int = expressions.node_member_ordinals[member_node];
     if record < 0 || member < 0 || member >= logical_record.field_counts[record] { return -1; }
     let field_syntax_id: Int = logical_record.field_source_syntax_ids[
         logical_record.field_starts[record] + member];

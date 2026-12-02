@@ -90,7 +90,7 @@ evidence.
 | `fail` | reserved | native+self_host | 1 | 1 | 0 | 8 | TextMate:keyword.control.pergyra | native+selfhost-typed |
 | `failure` | contextual | native+self_host | 2 | 3 | 0 | 28 | TextMate:keyword.other.intent.pergyra | native+selfhost-typed |
 | `false` | reserved | native+self_host | 1 | 1 | 0 | 311 | TextMate:constant.language.pergyra | native+selfhost-typed |
-| `fields` | contextual | native+self_host | 1 | 1 | 0 | 16 | none | native+selfhost-typed |
+| `fields` | contextual | native+self_host | 1 | 1 | 0 | 17 | none | native+selfhost-typed |
 | `for` | reserved | native+self_host | 7 | 5 | 0 | 117 | TextMate:keyword.control.pergyra | native+selfhost-typed |
 | `forbids` | contextual | native | 1 | 1 | 0 | 1 | none | native+selfhost-typed |
 | `from` | contextual | native+self_host | 2 | 2 | 0 | 26 | none | native+selfhost-typed |

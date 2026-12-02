@@ -140,7 +140,7 @@ func DirectMirScalarCfgGraphPlanReady(
             left >= value_count || right >= value_count ||
             left_local >= local_count ||
             (right_local >= local_count && !parameter_target &&
-                kind != DirectMirScalarCfgOpLogicalRecordMemberRebind() && kind != DirectMirScalarCfgOpIdentityCellStore()) ||
+                kind != DirectMirScalarCfgOpIdentityCellStore()) ||
             plan.operation_phi_starts[operation] != expected_phi ||
             phi_count < 0 {
             return false;

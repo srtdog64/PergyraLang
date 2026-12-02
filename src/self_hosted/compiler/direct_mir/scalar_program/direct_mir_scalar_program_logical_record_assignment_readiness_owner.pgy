@@ -136,12 +136,11 @@ func DirectMirScalarProgramLogicalRecordAssignmentReadinessCode(
             ArrayLength(plan.program.expressions.graph_roots) { return 19; }
     let target_root: Int =
         plan.program.expressions.graph_roots[target_expression];
-    let member: Int = plan.operation_right_locals[operation];
     if target_root < 0 || plan.program.expressions.node_kinds[target_root] !=
-            DirectMirScalarProgramExprLogicalRecordMember() ||
-        plan.program.expressions.node_member_ordinals[target_root] != member {
+            DirectMirScalarProgramExprLogicalRecordMember() {
         return 19;
     }
+    let member: Int = plan.program.expressions.node_member_ordinals[target_root];
     let receiver: Int = plan.program.expressions.node_lefts[target_root];
     let field_type: String = plan.program.expressions.node_types[target_root];
     if receiver < 0 || field_type == "" || field_type !=

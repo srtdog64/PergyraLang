@@ -120,12 +120,12 @@ func DirectMirScalarCfgProgramRouteDefinition(operations: DirectMirScalarCfgProg
         if !IsSome(target_expression) || !IsSome(value_expression) {
             return DirectMirScalarCfgProgramDefinitionRouteInvalid("member_rebind_expression", operations, expressions);
         }
-        operations = DirectMirScalarProgramLogicalRecordMemberRebindAppendOperation(operations, result + value_offset,
-                UnwrapOption(value_expression), UnwrapOption(target_expression), member_rebind.member_ordinal);
-        if !operations.valid {
-            return DirectMirScalarCfgProgramDefinitionRouteInvalid("member_rebind_operation", operations, expressions);
-        }
-        return DirectMirScalarCfgProgramDefinitionRoute(true, "", operations, expressions);
+        operations = DirectMirScalarCfgProgramOperationsAppendExpression(
+            operations, DirectMirScalarCfgOpLogicalRecordMemberRebind(),
+            result + value_offset,
+            UnwrapOption(value_expression), UnwrapOption(target_expression));
+        return DirectMirScalarCfgProgramDefinitionRoute(
+            operations.valid, "member_rebind_operation", operations, expressions);
     }
     if nested_indexed.valid {
         var use_offset: Int = nested_indexed.use_prefix_count;

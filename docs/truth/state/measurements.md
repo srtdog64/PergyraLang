@@ -1,60 +1,39 @@
 # Measurements
 
-Owner: Claude lane (GPT root lane's work since 2026-11-19). Checked
-2026-11-28. Heavy measurements ran serially in WSL; the tree and driver
-hashes are in each linked record.
+Owner: Claude lane (GPT root lane's work since 2026-11-19).
+Checked 2026-12-02 KST. Each run records its own source and executable.
 
-## Self-host generality (V1 goal 2)
+## Fixed DRV-2
 
-Default-route LLVM sweep of the fixed 1,398 programs against native; method
-and clusters in the [baseline record](../evidence/2026-11-22_selfhost_generality_failure_clusters.md).
-Remeasure at each landing that touches the default route.
+The [2026-12-02 replay](../evidence/2026-12-02_record_member_binding_and_lifetime.md)
+used the 363,248,436-byte canonical input
+`ab7d3d61e1493616590a98420a181e35cd20f61bf50d04ef9d7a3ce677c4d991`
+with a 14 GiB address-space limit and 1,800 s per target.
 
-| Revision | Equal | Native refuses | Non-equal | First-error clusters | `direct_mir/` files, lines |
-|---|---:|---:|---:|---:|---|
-| `cc27d42c6` | 529 | 295 | 574 (0 wrong output) | 118 (11 = 50%, 32 = 80%) | 817, 74,935 |
-| S5c slice 1 ([record](../evidence/2026-11-22_selfhost_compiler_clone_carriage.md)) | 535 | 295 | 568 (0 wrong output) | 119 (11 = 50%, 34 = 80%) | 818, 75,096 |
-| S5c slice 2 ([record](../evidence/2026-11-23_selfhost_record_clone.md)) | 542 | 295 | 561 (0 wrong output) | 119 (11 = 50%, 33 = 80%) | 819, 75,426 |
-
-Every corpus program (2,746; native refuses 718), default C and LLVM against native LLVM; the table above saw
-neither the C route nor programs without a `var` ([record](../evidence/2026-11-24_selfhost_element_write_copies.md); `db571be36`: C 1,417 / 598 / 13; `72c2d2747`: C 1,421 / 598 / 9 / 92).
-
-| Revision | C equal / self refuses / other output / runs a native refusal | LLVM, same columns |
-|---|---|---|
-| `match` over `Option<record>` ([record](../evidence/2026-11-26_option_record_match.md)) | 1,418 / 602 / 8 / 85 | 952 / 1,076 / 0 / 25 |
-| `None()` and `??` ([record](../evidence/2026-11-26_none_call_and_coalesce.md)) | 1,418 / 602 / 8 / 85 | 982 / 1,046 / 0 / 25 |
-| `695a28193`, then the loop flag change on it ([record](../evidence/2026-11-28_selfhost_loop_flow_carriage.md)): every row equal | 1,419 / 601 / 8 / 85 | 983 / 1,045 / 0 / 25 |
-
-Full DRV-2 MIR: first refusal at transition ordinal 1438 (last measured on
-v11, [blocker](blocker.md)).
-
-## Complete DRV-2 (`driver_rung2_main.pgy`)
-
-The 14 GiB address-space and 1,800 s full-phase limits are unchanged.
-
-| Run | Peak KiB | Result |
+| Target | Wall seconds | Outcome |
 |---|---:|---|
-| One-process `--emit-c-artifact-verified`, `6ea9e53a8` + change | 12,681,836 | exit 0, C artifact written |
-| Producer `--emit-mir-json-verified`, same driver | 5,184,116 | MIR written |
-| Consumer `--mir-json` on the fixed `6ea9e53a8` MIR, same driver | 7,313,908 | C bytes equal to the `6ea9e53a8` driver's |
+| C | 594.93 | Collection ownership refusal; no artifact |
+| LLVM | 593.78 | Collection ownership refusal; no artifact |
 
-Run record: [one-process within the bound](../evidence/2026-11-20_drv2_one_process_within_bound.md).
-On the `6ea9e53a8` driver the producer peaked at 8,352,036 KiB and the
-consumer at 10,561,500 KiB. The last one-process run before it exited 134
-with an OOM at 14,077,584 KiB ([v5 record](../evidence/2026-11-18_selfhost_array_transform_lifetime.md)).
-The 1.9 GiB margin came from removing string waste, not from releasing
-compiler temporaries ([blocker](blocker.md)). No wall-time claim is made.
+The reached ordinal and owner are in [blocker](blocker.md).
+The earlier same-input run peaked at 4,278,420 KiB (C) and
+4,278,392 KiB (LLVM). [Memory receipt](../evidence/2026-12-02_record_member_rebind_target.md)
+The earlier one-process run at `6ea9e53a8` plus its measured patch wrote a C
+artifact at 12,681,836 KiB (12.1 GiB), before the current refusal boundary.
+[One-process receipt](../evidence/2026-11-20_drv2_one_process_within_bound.md)
 
-## Semantic MIR consumers
+## Default-route parity
 
-| Same fixed MIR consumer | Baseline peak KiB | A2 peak KiB | Output |
-|---|---:|---:|---|
-| Complete semantic program | 1,058,664 | 797,600 | C bytes equal |
+Latest recorded 2,746-program sweep, 2026-11-30 on the integrated parser and
+loop candidate. This sweep predates the record-member change.
 
-| Declaration-identity candidate (2026-11-18) | Peak KiB | Ceiling KiB |
-|---|---:|---:|
-| Complete semantic MIR consumer | 776,668 | 819,200 |
-| Complete MIR-lower source-to-C | 5,249,316 | 8,388,608 |
+| Target | Runtime equal | Refused by self-host | Other output |
+|---|---:|---:|---:|
+| Default C | 1,443 | 577 | 8 |
+| Default LLVM | 1,033 | 995 | 0 |
 
-The same final source through source-to-C and source-to-MIR-to-C has equal
-C bytes ([declaration identity record](../evidence/2026-11-18_selfhost_ownership_declaration_identity.md)).
+The columns cover the 2,028 programs admitted by the native oracle.
+[Actual sweep and exact scope](../evidence/2026-11-30_parser_and_loops_integrated.md)
+
+The 1,398-program comparison and its first-error clusters are in the
+[baseline record](../evidence/2026-11-22_selfhost_generality_failure_clusters.md).

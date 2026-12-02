@@ -22,10 +22,8 @@ func DirectMirScalarCfgProgramOperationShapeReady(kind: Int, result: Int, left_c
     if kind == DirectMirScalarCfgOpIdentityCellStore() {
         return result >= -1 && left_count == 0 && right_count == 1;
     }
-    if kind == DirectMirScalarCfgOpLogicalRecordMemberRebind() {
-        return result >= 0 && left_count == 0 && right_count == 1;
-    }
-    if kind == DirectMirScalarCfgOpLogicalRecordArrayIndexedAssignment() {
+    if kind == DirectMirScalarCfgOpLogicalRecordMemberRebind() ||
+            kind == DirectMirScalarCfgOpLogicalRecordArrayIndexedAssignment() {
         return result >= 0 && left_count == 0 && right_count == 0;
     }
     return left_count == 0 && right_count == 0 &&

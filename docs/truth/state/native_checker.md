@@ -2,17 +2,20 @@
 
 Owner: GPT root lane from 2026-10-24 ([handoff](../../agent_work_directives/native_checker_handoff_claude_to_gpt_2026-10-24.md);
 [decision](../decisions/2026-10-18_native_checker_in_v1.md); the main
-blocker is [blocker.md](blocker.md)). Last checked by the Claude lane on
-2026-10-24 KST on branch `claude/p0-native-checker` (local, not pushed),
-with main `06a7980be` merged.
+blocker is [blocker.md](blocker.md)).
 
-The native checker still refuses the unchanged canonical driver input
+The [2026-12-02 published native oracle](main.md) compiled the canonical
+driver. The current self-host refusal is in [blocker](blocker.md).
+
+## Historical scratch census
+
+On 2026-10-24 KST, `claude/p0-native-checker` with `06a7980be` merged refused
 `src/self_hosted/compiler/driver/driver_bootstrap_main.pgy`: 91 downgraded
 refusals (51 outside `direct_mir_*`) with every final owner and the String receipts pass run, main merged at `fdc661ff9` ([census record](../evidence/2026-10-24_native_census_lent_argument_copy.md); 116 before a refused loan copied its [lent argument](../decisions/2026-10-24_refused_loan_copies_its_argument_when_result_cannot_be.md), [receipts record](../evidence/2026-10-24_native_census_string_receipts_after_rows_repair.md)),
 of which the receipts pass adds one; the 905 it refused on 2026-10-23 ([measured](../evidence/2026-10-23_native_census_hidden_string_receipts.md)) now prove or land about 1060 String copies.
 A refused loan now copies its whole chain in one analysis ([decision](../decisions/2026-10-24_refused_loan_copies_its_chain_in_one_analysis.md)): a census runs four analyses instead of ten, 1156 s instead of 2734 s, same verdict, net 8 more copies ([record](../evidence/2026-10-24_landing_planner_chain_walk_census.md)). The CI harness manifest compiles natively since `e23761a3a`.
 
-## Open fronts, in order
+## Fronts recorded by the 2026-10-24 run
 
 1. **`direct_mir_*` routes:** 41 refusals, removed with the routes as
    the general emitter covers their programs (self-host generality).
@@ -54,6 +57,3 @@ A refused loan now copies its whole chain in one analysis ([decision](../decisio
   `defer { ArrayDrop(rows); }` then `return Keep(rows)` (ASan heap-use-after-free;
   [record](../evidence/2026-10-21_defer_release_admitted_at_each_exit.md)).
 - **Emitted code frees nothing** on `ArraySet`, reassignment or a move: most owner violations leak instead of failing at run time.
-
-Bootstrap, installed driver, gen2 == gen3 and required CI are not
-established on this branch; main's are in [main.md](main.md).

@@ -4,6 +4,20 @@ struct RebindState {
     rows: Array<Int>;
 }
 
+struct NestedRebindFields {
+    row: Int;
+    ok: Bool;
+}
+
+struct NestedRebindState {
+    marker: Int;
+    fields: NestedRebindFields;
+}
+
+func UpdateNestedState(inout state: NestedRebindState, row: Int) -> Void {
+    state.fields.row = row;
+}
+
 func UpdateState(
     inout state: RebindState, disable: Bool, row: Int
 ) -> Bool {
@@ -28,16 +42,23 @@ func BuildStateFromFormal(last_row: Int) -> RebindState {
 }
 
 func Main() -> Void {
-    let first_rows: Array<Int> = [];
+    let first_rows: Array<Int> = [41];
     var first: RebindState = RebindState(true, 0, first_rows);
     let disabled: Bool = UpdateState(first, true, 7);
     let second_rows: Array<Int> = [];
     var second: RebindState = RebindState(true, 0, second_rows);
     let updated: Bool = UpdateState(second, false, 8);
+    first.last_row = 6;
+    let second_last_row: Int = second.last_row;
     let copied: RebindState = DisableStateCopy(second);
     let built: RebindState = BuildStateFromFormal(9);
-    if !disabled && !first.ok && updated && second.ok &&
-            second.last_row == 8 && !copied.ok && built.last_row == 9 {
+    var nested: NestedRebindState =
+        NestedRebindState(10, NestedRebindFields(0, true));
+    UpdateNestedState(nested, 11);
+    if !disabled && !first.ok && first.last_row == 6 && updated && second.ok &&
+            second_last_row == 8 && !copied.ok && built.last_row == 9 &&
+            ArrayLength(first_rows) == 1 && ArrayLength(first.rows) == 1 &&
+            nested.marker == 10 && nested.fields.row == 11 && nested.fields.ok {
         Log("record-bool-rebind-ready");
     }
 }

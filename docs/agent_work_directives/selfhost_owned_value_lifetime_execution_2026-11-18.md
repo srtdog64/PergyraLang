@@ -177,13 +177,42 @@ that never published and consume the prior generation on replacement.
 The callee retires an unpublished candidate and transfers a published
 one. The ordinary result cannot identify the publication path: the
 readiness check in `SemanticAstAnalysisResolveCallReturnTypes` can return
-`false` after a store. The same-field restore proof applies when the
+`false` after a store. The production call from
+`SemanticAstBodyPostOwnershipPreVerdictFromFacts` reborrows the analysis
+received by the type-bundle assembly. Follow those calls to the admitted
+actual in DRV-2 and source-to-C. Retirement belongs at the first caller
+with an owned release recipe for the displaced field.
+The same-field restore proof applies when the
 original storage returns to its field. Falsifiers include a wrong
 destination, an escaping source loan, an exit before the store with the
 same result as an exit after it, and old fields whose element ownership
 differs between caller paths.
 
 ## Objective card
+
+The destination of a logical-record member rebind now has one authority.
+The admitted typed target expression owns the local or formal root and every
+field ordinal. The rebind operation carries its expression row. Remove the
+separate ordinal in `right_locals`, including its graph-shape exception.
+Assignment readiness and the emitter target projection use the same binding
+identity check. The projection publishes the exact local row with the field
+ordinals and RHS row to both emitters. The restoration check follows both
+paths to their bases. The source must end at the intended formal's ordinal,
+and the destination must end at its materialized value-result local.
+Missing target evidence and a different field or formal confer no restore
+authority. The fixed-point inputs stay unchanged.
+
+Lifetime analysis must keep the aggregate's definition when the admitted
+rebind writes a storage-free scalar field. Its original recipe still owns
+the backing of the other fields. A storage-bearing rebind still invalidates
+that definition. The focused gate updates a scalar beside a nonempty array
+and rejects a target borrowed from a different local of the same type.
+
+The [installed-driver run](../truth/evidence/2026-12-02_record_member_rebind_target.md)
+records C and LLVM nested rebinds, branch copy-out, restoration, the loss of
+the false-retention leak, and path refusals. The old-field retirement and
+transfer at routine 1648 remain the next obligation in the wider
+collection-ownership chain.
 
 - Objective: make ownership ends explicit in MIR and consumed by both
   general emitters, then compile the complete fixed DRV-2 in one process

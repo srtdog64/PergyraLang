@@ -37,7 +37,7 @@ grep -Fq '"name":"DisableStateCopy"' "$MIR" ||
     fail "producer omitted the by-value record copy canary"
 grep -Fq '"arg0":"state","arg1":"default_param"' "$MIR" ||
     fail "producer omitted the by-value parameter member write"
-grep -Fq '"arg0":"state","arg1":"mutable_local"' "$MIR" ||
+grep -Fq '"arg0":"state","arg1":"local"' "$MIR" ||
     fail "producer omitted the mutable local member-write mode"
 python - "$MIR" <<'PY' || fail "producer confused a member name with its same-spelled formal"
 import json
@@ -63,6 +63,10 @@ assert rhs["binding_syntax_id"] > 0
 PY
 printf 'record-bool-rebind-ready\n' >"$WORK_DIR/expected.run"
 
+sanitize=()
+if [[ "$(uname -s)" == Linux ]]; then
+    sanitize=(-O0 -g -fsanitize=address -fno-omit-frame-pointer)
+fi
 for backend in c llvm; do
     artifact_rel="$WORK_REL/program.$backend"
     artifact="$ROOT_DIR/$artifact_rel"
@@ -75,7 +79,7 @@ for backend in c llvm; do
         }
     [[ -s "$artifact" ]] || fail "$backend emitted no artifact"
     if [[ "$backend" == c ]]; then
-        command=("$CC" -x c -std=c11 "$artifact")
+        command=("$CC" -x c -std=c11 "${sanitize[@]}" "$artifact")
         if pgy_selfhost_emitted_c_uses_runtime_headers "$artifact"; then
             command+=("-I$ROOT_DIR/src" "-I$ROOT_DIR/src/runtime" -pthread)
         fi
@@ -83,18 +87,21 @@ for backend in c llvm; do
         "${command[@]}" >"$WORK_DIR/c.compile.out" 2>"$WORK_DIR/c.compile.err" ||
             fail "C artifact did not compile"
     else
-        "$CLANG" -x ir "$artifact" -o "$binary" \
+        "$CLANG" -x ir "${sanitize[@]}" "$artifact" -o "$binary" \
             >"$WORK_DIR/llvm.compile.out" 2>"$WORK_DIR/llvm.compile.err" ||
             fail "LLVM artifact did not compile"
     fi
-    "$binary" | tr -d '\r' >"$WORK_DIR/$backend.run"
+    ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 \
+        LSAN_OPTIONS=use_registers=0:use_stacks=0 \
+        "$binary" | tr -d '\r' >"$WORK_DIR/$backend.run"
     cmp -s "$WORK_DIR/expected.run" "$WORK_DIR/$backend.run" ||
         fail "$backend runtime output drifted"
 done
 
 for mutation in non-dominating-prefix missing-target-local-ref \
     foreign-target-local-ref wrong-rhs-type wrong-default-carriage \
-    wrong-default-binding member-name-binding immutable-local-target; do
+    wrong-default-binding member-name-binding immutable-local-target \
+    nested-missing-path same-type-foreign-target; do
     mutated_rel="$WORK_REL/$mutation.mir.json"
     python "$MUTATIONS" "$MIR" "$mutation" "$ROOT_DIR/$mutated_rel"
     for backend in c llvm; do

@@ -315,12 +315,56 @@ func DirectMirScalarProgramArrayStringHandedFormalStorage(
     return false;
 }
 
+// A restore must write back to the same formal and the same complete path.
+func DirectMirScalarProgramArrayStringFormalMemberRestoreAt(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, parameter: Int,
+    source_root: Int, operation: Int
+) -> Bool {
+    let graph: Int = plan.program.operation_secondary_expression_rows[operation];
+    let value: Int = plan.operation_result_values[operation];
+    if graph < 0 || graph >= ArrayLength(plan.program.expressions.graph_roots) ||
+        value < 0 || value >= ArrayLength(plan.value_local_rows) {
+        return false;
+    }
+    let local_row: Int = plan.value_local_rows[value];
+    if local_row < 0 || local_row !=
+        DirectMirScalarProgramParameterValueResultLocalRow(plan, routine, parameter) {
+        return false;
+    }
+    var source: Int = source_root;
+    var destination: Int = plan.program.expressions.graph_roots[graph];
+    while source >= 0 && source < ArrayLength(plan.program.expressions.node_kinds) &&
+        plan.program.expressions.node_kinds[source] ==
+            DirectMirScalarProgramExprLogicalRecordMember() {
+        if destination < 0 || destination >= ArrayLength(plan.program.expressions.node_kinds) ||
+            plan.program.expressions.node_kinds[destination] !=
+                DirectMirScalarProgramExprLogicalRecordMember() ||
+            plan.program.expressions.node_member_ordinals[destination] !=
+                plan.program.expressions.node_member_ordinals[source] {
+            return false;
+        }
+        source = plan.program.expressions.node_lefts[source];
+        destination = plan.program.expressions.node_lefts[destination];
+    }
+    return source != source_root && source >= 0 &&
+        source < ArrayLength(plan.program.expressions.node_kinds) &&
+        plan.program.expressions.node_kinds[source] ==
+            DirectMirScalarProgramExprParameter() &&
+        plan.program.expressions.node_parameter_ordinals[source] == parameter &&
+        destination >= 0 &&
+        destination < ArrayLength(plan.program.expressions.node_kinds) &&
+        plan.program.expressions.node_kinds[destination] ==
+            DirectMirScalarProgramExprLocal() &&
+        plan.program.expressions.node_local_rows[destination] == local_row;
+}
+
 // A member of an inout or ref parameter aliased into this local, grown in
 // place and not stored back into that member.
 func DirectMirScalarProgramArrayStringFormalMemberAliasGrown(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int, target_local: Int
 ) -> Bool {
-    var member: Int = -1;
+    var source_root: Int = -1;
+    var source_parameter: Int = -1;
     var grown: Bool = false;
     var restored: Bool = false;
     var operation: Int = plan.routines.operation_starts[routine];
@@ -332,13 +376,10 @@ func DirectMirScalarProgramArrayStringFormalMemberAliasGrown(
         if kind == DirectMirScalarCfgOpExpressionDefinition() && graph >= 0 &&
             value >= 0 && value < ArrayLength(plan.value_local_rows) &&
             plan.value_local_rows[value] == target_local {
-            // The parameter itself (member -2, never stored back here) or the
-            // member path nearest to it.
-            var node: Int = plan.program.expressions.graph_roots[graph];
-            var first_member: Int = -2;
+            let root: Int = plan.program.expressions.graph_roots[graph];
+            var node: Int = root;
             while node >= 0 && plan.program.expressions.node_kinds[node] ==
                     DirectMirScalarProgramExprLogicalRecordMember() {
-                first_member = plan.program.expressions.node_member_ordinals[node];
                 node = plan.program.expressions.node_lefts[node];
             }
             if node >= 0 && plan.program.expressions.node_kinds[node] ==
@@ -348,7 +389,8 @@ func DirectMirScalarProgramArrayStringFormalMemberAliasGrown(
                     (DirectMirScalarProgramParameterValueResultAt(plan, routine, ordinal) ||
                      plan.routines.parameter_carriages[plan.routines.parameter_starts[routine] + ordinal] ==
                         "readonly-ref") {
-                    member = first_member;
+                    source_root = root;
+                    source_parameter = ordinal;
                 }
             }
         }
@@ -363,11 +405,12 @@ func DirectMirScalarProgramArrayStringFormalMemberAliasGrown(
                     root_kind == DirectMirScalarProgramExprArrayStringDropOwned()) &&
                 DirectMirScalarProgramArrayStringLocalNode(plan.program.expressions,
                     plan.program.expressions.node_lefts[root], target_local) { grown = true; }
-            if kind == DirectMirScalarCfgOpLogicalRecordMemberRebind() &&
+            if source_root >= 0 && kind == DirectMirScalarCfgOpLogicalRecordMemberRebind() &&
                 DirectMirScalarProgramArrayStringLocalNode(plan.program.expressions, root, target_local) &&
-                plan.operation_right_locals[operation] == member { restored = true; }
+                DirectMirScalarProgramArrayStringFormalMemberRestoreAt(
+                    plan, routine, source_parameter, source_root, operation) { restored = true; }
         }
         operation = operation + 1;
     }
-    return member != -1 && grown && !restored;
+    return source_root >= 0 && grown && !restored;
 }

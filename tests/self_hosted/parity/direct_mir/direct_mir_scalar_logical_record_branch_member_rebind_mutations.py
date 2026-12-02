@@ -70,6 +70,30 @@ def main():
         member["binding_ordinal"] = 0
     elif mutation == "immutable-local-target":
         built["arg1"] = "immutable_local"
+    elif mutation == "nested-missing-path":
+        nested = next(
+            row for row in program["routines"]
+            if row["name"] == "UpdateNestedState"
+        )
+        assignment = next(
+            row for block in nested["blocks"] for row in block["instructions"]
+            if row.get("expr1") == "state.fields.row"
+        )
+        assignment["expr1_graph"] = None
+    elif mutation == "same-type-foreign-target":
+        main = next(row for row in program["routines"] if row["name"] == "Main")
+        instructions = [
+            row for block in main["blocks"] for row in block["instructions"]
+        ]
+        assignment = next(
+            row for row in instructions if row.get("expr1") == "first.last_row"
+        )
+        other_field = next(
+            row for row in instructions if row.get("expr0") == "second.last_row"
+        )
+        assignment["expr1"] = other_field["expr0"]
+        assignment["expr1_graph"] = other_field["expr0_graph"]
+        assignment["uses"][0] = other_field["uses"][0]
     else:
         raise SystemExit(f"unknown mutation: {mutation}")
     with open(sys.argv[3], "w", encoding="utf-8", newline="\n") as output:
