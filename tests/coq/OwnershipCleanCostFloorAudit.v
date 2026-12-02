@@ -159,6 +159,29 @@ Proof.
     4 clone_target (SNode [SLeaf 7]) clone_footprint).
 Qed.
 
+Definition unpack_runs :
+  texec no_routines no_routines cost_owners cost_loans cost_heap 3
+    (TUnpack (Src 0) [3])
+    ((Src 3, (SLeaf 7, [(0, 1)])) :: surviving_owners) cost_loans
+    [(0, 1); (1, 0); (2, 0)] 3 [].
+Proof.
+  refine (TE_Unpack no_routines no_routines cost_owners cost_loans cost_heap 3
+    (Src 0) [3] [SLeaf 7] (0, 0) [(0, 1)] eq_refl eq_refl _ _).
+  - constructor; [simpl; tauto|constructor].
+  - intros x [<-|[]]. split; reflexivity.
+Defined.
+
+Example unpack_charges_only_the_wrapper : forall weights,
+  core_ownership_events no_routines no_routines unpack_runs [Unpacked] /\
+  ownership_event_cost weights [Unpacked] = retired_block_weight (cleanup_weights weights).
+Proof.
+  intros. split.
+  - unfold unpack_runs.
+    apply (ObserveUnpack no_routines no_routines cost_owners cost_loans cost_heap 3
+      (Src 0) [3] [SLeaf 7] (0, 0) [(0, 1)]).
+  - cbn. lia.
+Qed.
+
 Example unselected_clone_costs_nothing :
   exists run : texec no_routines no_routines cost_owners cost_loans cost_heap 3
     (TIf (Src 1) TSkip clone_body) cost_owners cost_loans cost_heap 3 [],
@@ -291,3 +314,7 @@ Proof.
   split; [exact (aggregate_clone_counts_all_blocks audit_two_collections)
          |exact (aggregate_clone_counts_all_blocks audit_nested_batch)].
 Qed.
+
+Print Assumptions observed_clone_matches_allocation.
+Print Assumptions observed_unpack_retires_wrapper.
+Print Assumptions flagged_cleanup_core_cost_bound.

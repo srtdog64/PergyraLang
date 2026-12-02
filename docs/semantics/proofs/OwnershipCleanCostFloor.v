@@ -210,6 +210,7 @@ Qed.
 Inductive OwnershipEvent :=
 | Cloned (blocks : nat)
 | Dropped (blocks : nat)
+| Unpacked
 | EndedLoan
 | DropFlagWritten (owner : TVar) (armed : bool)
 | DropFlagTested (owner : TVar) (armed : bool).
@@ -217,7 +218,7 @@ Inductive OwnershipEvent :=
 Definition uncharged_ownership_atom (target : TStmt) : bool :=
   match target with
   | TSkip | TDef _ _ _ | TMove _ _ | TPack _ _ | TPush _ _
-  | TField _ _ _ | TEmit _ | TUnpack _ _ => true
+  | TField _ _ _ | TEmit _ => true
   | _ => false
   end.
 
@@ -244,6 +245,10 @@ Inductive core_ownership_events :
     core_ownership_events
       (TE_Drop tf tp rho beta heap next x value blocks Hx Hlive Hunique)
       [Dropped (length blocks)]
+| ObserveUnpack : forall rho beta heap next y xs cs b0 rest Hy Hlen Hunique Hbound,
+    core_ownership_events
+      (TE_Unpack tf tp rho beta heap next y xs cs b0 rest Hy Hlen Hunique Hbound)
+      [Unpacked]
 | ObserveEnd : forall rho beta heap next x value Hx,
     core_ownership_events (TE_End tf tp rho beta heap next x value Hx) [EndedLoan]
 | ObserveSequence : forall r1 b1 h1 n1 r2 b2 h2 n2 r3 b3 h3 n3 a b out1 out2 out
@@ -306,7 +311,8 @@ Proof.
     using (texec_derivation_ind tf tp);
     try (solve [exists []; apply ObserveAtom; reflexivity
       | eexists; apply ObserveCopy | eexists; apply ObserveDrop
-      | eexists; apply ObserveEnd | exists []; apply ObserveWhileFalse]).
+      | eexists; apply ObserveUnpack | eexists; apply ObserveEnd
+      | exists []; apply ObserveWhileFalse]).
   - destruct IHrun1 as [first Hfirst], IHrun2 as [rest Hrest].
     exists (first ++ rest). now apply ObserveSequence.
   - destruct IHrun as [events Hevents]. exists events. now apply ObserveIfTrue.
@@ -330,6 +336,7 @@ Definition ownership_event_charge (weights : OwnershipEventWeights) (event : Own
   match event with
   | Cloned blocks => clone_weight weights + cloned_block_weight weights * blocks
   | Dropped blocks => cleanup_primitive_charge (cleanup_weights weights) 1 0 blocks
+  | Unpacked => retired_block_weight (cleanup_weights weights)
   | EndedLoan => cleanup_primitive_charge (cleanup_weights weights) 0 1 0
   | DropFlagWritten _ _ => drop_flag_write_weight weights
   | DropFlagTested _ _ => drop_flag_test_weight weights
@@ -363,6 +370,17 @@ Proof.
   intros tf tp rho beta heap next x y rho' beta' heap' next' output run events observed.
   inversion observed; subst; try discriminate.
   eexists. split; [reflexivity|]. rewrite length_app, alloc_length. lia.
+Qed.
+
+Theorem observed_unpack_retires_wrapper :
+  forall tf tp rho beta heap next y xs rho' beta' heap' next' output
+    (run : texec tf tp rho beta heap next (TUnpack y xs) rho' beta' heap' next' output) events,
+    core_ownership_events tf tp run events ->
+    exists wrapper, events = [Unpacked] /\ heap' = free [wrapper] heap.
+Proof.
+  intros tf tp rho beta heap next y xs rho' beta' heap' next' output run events observed.
+  inversion observed; subst; try discriminate.
+  eexists. split; reflexivity.
 Qed.
 
 Definition DropFlags := TVar -> option bool.
@@ -430,5 +448,31 @@ Proof.
       (TE_Seq tf tp r1 b1 h1 n1 r2 b2 h2 n2 r3 b3 h3 n3
         core1 core2 out1 out2 (out1 ++ out2) run1 run2 eq_refl).
     rewrite filter_app. now apply ObserveSequence.
+Qed.
+
+Theorem flagged_cleanup_core_cost_bound :
+  forall weights r b h n flags target r' b' h' n' flags' output events,
+    flagged_cleanup_exec r b h n flags target r' b' h' n' flags' output events ->
+    let core_events := filter is_core_ownership_event events in
+    let flag_events := filter (fun event => negb (is_core_ownership_event event)) events in
+    exists target' (run : texec tf tp r b h n target' r' b' h' n' output),
+      core_ownership_events tf tp run core_events /\
+      ownership_event_cost weights core_events <= ownership_event_cost weights events /\
+      ownership_event_cost weights events =
+        ownership_event_cost weights core_events + ownership_event_cost weights flag_events.
+Proof.
+  intros weights r b h n flags target r' b' h' n' flags' output events Run.
+  destruct (flagged_cleanup_erases_to_core _ _ _ _ _ _ _ _ _ _ _ _ _ Run)
+    as [target' [run Observed]].
+  exists target', run. split; [exact Observed|].
+  assert (Cost : ownership_event_cost weights events =
+    ownership_event_cost weights (filter is_core_ownership_event events) +
+    ownership_event_cost weights
+      (filter (fun event => negb (is_core_ownership_event event)) events)).
+  { clear - weights events. unfold ownership_event_cost.
+    induction events as [|event rest IH].
+    - reflexivity.
+    - destruct event; simpl in *; lia. }
+  split; [lia|exact Cost].
 Qed.
 End FlaggedOwnershipExecution.

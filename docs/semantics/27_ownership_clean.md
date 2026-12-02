@@ -131,7 +131,9 @@ separate evidence.
 
 `core_ownership_events` follows an actual `texec` derivation. It records
 each executed `TCopy` and its allocated model blocks, each owner drop
-and its released blocks, and each loan end. Only the selected arm contributes
+and its released blocks, each unpack that retires a record wrapper, and
+each loan end. Unpack moves the member blocks and charges one wrapper
+retirement. Only the selected arm contributes
 events. A loop contributes each executed iteration and a call contributes
 its executed body. The weight for one cloned block is in model units.
 Contiguous array bytes and CPU time come from the backend measurement.
@@ -147,10 +149,12 @@ uses unconditional releases on proven edges. The flagged model describes
 the cost of an optional representation.
 
 `ownership_event_cost` charges the observed events with shared unit weights.
-The audited clone and release have the same core charge in the direct and
-guarded runs. The guarded run additionally executes two flag writes and two
-tests. Other instructions, compiler inference, allocator effects and release
-placement across live buffers need separate cost evidence.
+`flagged_cleanup_core_cost_bound` proves that every valid flagged execution
+costs exactly its corresponding core execution plus the flag writes and
+tests that executed. The core cost is therefore a lower bound in this model.
+The audited guarded run adds two flag writes and two tests. Other
+instructions, compiler inference, allocator effects and release placement
+across live buffers need separate cost evidence.
 
 ## 1. Why: the measured starting point
 
