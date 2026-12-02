@@ -61,7 +61,7 @@ cp "$source_proofs_dir"/*.v "$PROOFS_DIR/"
 if [ "$production_corpus" -eq 1 ]; then
     for consumer in AsyncReuseRedteamRegression LifecycleAuthorityRedteamRegression \
                     ReuseIdentityAudit ProofRedteamMainRegression \
-                    OwnershipCleanGCComparisonAudit MemoryBoundaryCompositionAudit \
+                    OwnershipCleanGCComparisonAudit OwnershipCleanCostFloorAudit MemoryBoundaryCompositionAudit \
                     OwnershipTeardownRedteam OwnershipCutoverPreflightAudit \
                     GraphCycleReclaimAudit GraphActionScopeAudit \
                     OwnershipRefusalExplanationAudit OwnershipCleanupSpineAudit; do

@@ -82,6 +82,76 @@ The [Qt provenance](28_memory_boundary_composition.md#design-provenance)
 credits the user's graph/teardown proposal, not the ordinary-value
 liveness and move/copy algorithm specified here.
 
+### 0.1 Automatic and manual cleanup cost
+
+[`OwnershipCleanCostFloor.v`](proofs/OwnershipCleanCostFloor.v) compares
+executed cleanup segments with the same incoming bindings, loan and heap
+state, and the same surviving bindings and blocks. A segment uses the core's
+individual `TDrop` and `TEnd` instructions after control flow has selected the
+edge. The proof counts executed instructions, then uses the actual `texec`
+derivation to show that each drop removes one live owner and its entire
+footprint. Each loan end removes a single borrow binding. Retired blocks and
+surviving blocks form a duplicate-free partition of the incoming heap.
+
+With shared nonnegative unit weights, the required primitive charge is
+
+```text
+floor = owner drops × drop weight
+      + retired blocks × block weight
+      + loan ends × loan-end weight
+```
+
+`automatic_cleanup_attains_floor` shows that `settle` reaches the required
+boundary with exactly that primitive charge. Every successful manual segment
+with the same boundary pays the same charge, including one with a different
+valid order. `same_cleanup_cost_order` compares those charges after adding
+externally supplied costs to each side. The theorem leaves those costs to a
+separate operational model or measurement.
+
+`cleanup_budget_iff` says that a supplied extra cost fits `floor + allowance`
+exactly when it fits the allowance. A lowering that erases loan-end markers
+can use a zero loan-end weight. A runtime comparison fixes the input, backend
+and allocator. It verifies equivalent results and reclamation, then measures
+elapsed time, allocation and release events, and peak live memory. Releasing
+the same storage later can increase peak memory with the same event counts.
+Arena reset and pool reuse change the primitive set and need their own
+comparison, as the arithmetic bulk-reset example in
+[`OwnershipCleanGCComparison.v`](proofs/OwnershipCleanGCComparison.v) illustrates.
+
+The [typed consumer](../../tests/coq/OwnershipCleanCostFloorAudit.v) executes
+two different orders with one drop, two retired blocks and one loan end.
+Both cost seven abstract units at the sample weights. Omitting the drop fails
+the final heap comparison. The model assigns weights to individual release
+work. The list-based `free` specifies the post-state of that primitive. Its
+evaluation in Rocq is a separate workload. Generated C/LLVM code, allocator
+and cache costs, peak memory, and compile-time ownership inference require
+separate evidence.
+
+#### Executed clones and drop flags
+
+`core_ownership_events` follows an actual `texec` derivation. It records
+each executed `TCopy` and its allocated model blocks, each owner drop
+and its released blocks, and each loan end. Only the selected arm contributes
+events. A loop contributes each executed iteration and a call contributes
+its executed body. The weight for one cloned block is in model units.
+Contiguous array bytes and CPU time come from the backend measurement.
+
+The optional `FlaggedCleanup` model executes flag writes and reads. A write
+sets the bit for its owner. A true read executes the canonical drop. A false
+read skips cleanup only when its owner is absent. A read has no rule when
+its bit is missing or disagrees with owner presence. Erasing a valid
+flagged run preserves its canonical ownership state, heap and observable
+output and removes exactly the flag events from its ownership trace.
+The ordinary `settle` path still
+uses unconditional releases on proven edges. The flagged model describes
+the cost of an optional representation.
+
+`ownership_event_cost` charges the observed events with shared unit weights.
+The audited clone and release have the same core charge in the direct and
+guarded runs. The guarded run additionally executes two flag writes and two
+tests. Other instructions, compiler inference, allocator effects and release
+placement across live buffers need separate cost evidence.
+
 ## 1. Why: the measured starting point
 
 The figures below describe the earlier 2026-10-08 source snapshot, before the

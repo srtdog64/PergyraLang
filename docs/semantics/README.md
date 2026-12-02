@@ -146,6 +146,14 @@ Mechanized artifacts:
   measured counterexample. Typed audit: `tests/coq/OwnershipCleanGCComparisonAudit.v`.
   Gate: `tests/ownership/ownership_gc_comparison_smoke.sh`. No claim that correct GC is
   unsafe, all collectors are slower, or C/LLVM cleanup is implemented.
+- [proofs/OwnershipCleanCostFloor.v](proofs/OwnershipCleanCostFloor.v):
+  exact charge for individual drops, retired blocks and loan ends on a
+  selected core cleanup edge. `settle` and a successful manual segment
+  reaching the same boundary pay the same primitive charge. Executed
+  `TCopy` counts and footprints follow canonical execution. Optional flag
+  writes and tests erase to the same core behavior and add their own charge. See
+  [the cost and optimization contract](27_ownership_clean.md#01-automatic-and-manual-cleanup-cost)
+  and [the typed consumer](../../tests/coq/OwnershipCleanCostFloorAudit.v).
 
 - [proofs/OwnershipGraphLinks.v](proofs/OwnershipGraphLinks.v): design check
   for graph stores (one owner, many non-owning links). Proves exact store
