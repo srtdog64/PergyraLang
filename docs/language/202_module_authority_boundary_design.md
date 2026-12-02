@@ -179,7 +179,7 @@ raw manifest 문자열이 아니라 승인된 module facts의 합집합으로만
 런타임 존재·자원 수명 경계다. 한 zone은 여러 Module의 코드를 사용할 수 있고,
 한 Module은 여러 zone에서 사용될 수 있다.
 
-물리 grouping은 언어 문법이 아니라 Seashell build manifest 정책으로 시작한다.
+물리 grouping 정책은 Palea의 빌드 manifest에서 정한다.
 generic specialization을 interface MIR, erased representation, link-time
 specialization 중 어디서 소유할지는 아직 고정하지 않는다. 실제 첫 외부
 프로젝트의 변경 그래프와 비용이 없는데 이 선택을 먼저 고정하면 운반물이

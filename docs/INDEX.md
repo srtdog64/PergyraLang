@@ -182,7 +182,7 @@ not own status, decisions, or completion claims.
 | [`148_stdlib_architecture.md`](stdlib/148_stdlib_architecture.md) | Stdlib architecture wiring: layers, contracts, inventory, and active/sketch policy |
 | [`206_minimal_unit_decisions.md`](language/206_minimal_unit_decisions.md) | Minimal-unit decisions for party slots, zone authority, local names, collection transfer, extern strings, clocks and recoverable arithmetic, each backed by a Rocq irreducibility model |
 | [`201_insere_zeno_lineage_and_library_adoption.md`](stdlib/201_insere_zeno_lineage_and_library_adoption.md) | Canonical Insere/Zeno provenance, Pergyra owner translation, three reachable library/tooling slices, and production-adoption falsifiers |
-| [`109_package_module_resolver_contract.md`](stdlib/109_package_module_resolver_contract.md) | Seashell package/module resolver contract: `pgy.toml` remains a fail-closed TOML subset while `pgy.seashell.v1` owns local package/build declaration |
+| [`109_package_module_resolver_contract.md`](stdlib/109_package_module_resolver_contract.md) | Palea package and module resolver contract for `pgy.toml`, `pgy.lock`, and local builds |
 | [`195_world_universe_composition.md`](language/195_world_universe_composition.md) | Proposed WorldGraph/UniverseManifest composition boundary and post-beta DLL/shared-library loading contract |
 | [`29_stdlib_design.md`](stdlib/29_stdlib_design.md) | Stdlib design |
 | [`67_layered_stdlib_and_domain_kits.md`](stdlib/67_layered_stdlib_and_domain_kits.md) | Layered stdlib and domain kit policy |

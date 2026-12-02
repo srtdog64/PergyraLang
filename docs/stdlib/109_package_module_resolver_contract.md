@@ -23,26 +23,27 @@ Executable gate: `make package-module-resolver-test-smoke`.
 - Compiler-known stdlib modules use `use <module>;` and are frozen separately in
   `docs/stdlib/108_stdlib_beta_freeze.md`.
 
-## Seashell Manifest Surface
+## Palea Manifest Surface
 
-The local package/build/authority system is named **Seashell**. The CLI remains
-`pgy`; Seashell is not a second executable. `pgy.toml` stays a TOML-shaped
-human-authored declaration surface, but the beta accepts only the documented
-Seashell TOML subset. Unsupported TOML constructs fail closed instead of being
-silently ignored.
+**Palea** is the local package manager exposed through the `pgy` command.
+Authors write `pgy.toml` using the documented beta TOML subset. Unsupported
+TOML constructs fail closed. The v1 manifest and generated lock use the
+`[seashell]` section and the format identifiers `pgy.seashell.v1` and
+`pgy.seashell.lock.v1`, respectively.
+[Naming decision](../truth/decisions/2026-12-02_palea_package_manager_name.md)
 Plain anchor: pgy.toml stays TOML.
 
 The source-of-truth chain is:
 
 ```text
-pgy.toml (Seashell TOML-subset declaration)
-  -> Seashell manifest graph
+pgy.toml (TOML-subset declaration)
+  -> Palea manifest graph
   -> pgy.lock deterministic package graph
   -> AIR/MIR effect, authority, capability, and ABI owner facts
 ```
 
 TOML must not become a semantic shortcut. Backends consume owner facts, not raw manifest text.
-The Seashell schema marker makes this explicit:
+The beta manifest declares its schema and format.
 
 ```toml
 [seashell]
@@ -99,7 +100,7 @@ backend = "c"
 deterministic = true
 ```
 
-Supported Seashell v1 rules:
+Supported v1 manifest rules:
 
 - `[seashell].schema` must be exactly `pgy.seashell.v1`.
 - `[seashell].format` must be exactly `toml-subset`.
@@ -164,7 +165,7 @@ and are not counted as compiler substitution evidence.
 - remote imports and remote module imports.
 - Logical `pgy.*` import syntax.
 - SemVer compatibility enforcement for dependencies.
-- Native Pergyra manifest DSL. Seashell uses TOML until the self-hosted parser
+- Native Pergyra manifest DSL. Palea uses TOML until the self-hosted parser
   and manifest graph are strong enough to justify a Pergyra-native surface.
 
 ### Post-self-host BuildUnit reservation
@@ -173,7 +174,7 @@ and are not counted as compiler substitution evidence.
 entry와 backend를 고르는 beta surface일 뿐, Module별 독립 컴파일·interface
 artifact·incremental invalidation을 약속하지 않는다. 이후의 고정 용어와
 착수 순서는 `docs/language/202_module_authority_boundary_design.md` 7절이 소유한다.
-물리 grouping은 Seashell 정책이 되고 `Module` 의미론이나 `world`/`zone`
+물리 grouping은 Palea 정책이 되고 `Module` 의미론이나 `world`/`zone`
 수명에 합쳐지지 않는다.
 
 ## Diagnostics Contract

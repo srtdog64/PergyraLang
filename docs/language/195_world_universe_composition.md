@@ -8,7 +8,7 @@ define Pergyra Worlds. It is a design decision and a wiring plan, not a claim
 that dynamic World loading is implemented today.
 
 The authoritative owners remain the existing source-of-truth registry,
-`docs/compiler/192_protocol_abi_api_registry.md`, the Seashell package contract, and
+`docs/compiler/192_protocol_abi_api_registry.md`, the Palea package contract, and
 the MIR/AIR owners. This document must not become a second ABI or Gate SoT.
 
 ## Decision
@@ -57,7 +57,7 @@ artifact + descriptor -> runtime loader -> WorldInstance
 
 The current runtime DLL path handling in the repository concerns finding the
 compiler's C/LLVM runtime libraries on Windows. It is not a World plugin
-contract. The stable module surface is still file imports and local Seashell
+contract. The stable module surface is still file imports and local Palea
 manifests; registry installation and remote module loading remain out of beta.
 
 ## Proposed World artifact contract
@@ -102,7 +102,7 @@ stubs.
 The runtime loader is allowed to load code only after the static contract has
 been checked:
 
-1. Seashell resolves the artifact path and declared dependency graph.
+1. Palea resolves the artifact path and declared dependency graph.
 2. The loader obtains the versioned World descriptor.
 3. The descriptor is checked against the WorldGraph/AIR composition plan.
 4. Protocol/version, target, layout digest, capability, and lifecycle checks
@@ -147,7 +147,7 @@ rows.
 
 | Fact family | Single legitimate owner | Last consumer |
 |---|---|---|
-| module path/import/export | Seashell/module resolver | package graph and MIR admission |
+| module path/import/export | Palea/module resolver | package graph and MIR admission |
 | local World semantics | semantic/MIR World facts | AIR local verification |
 | cross-World composition | future WorldGraph/UniverseManifest owner | AIR composition verifier |
 | protocol and ABI compatibility | existing protocol/ABI owner registry | C/LLVM projection and runtime loader |
