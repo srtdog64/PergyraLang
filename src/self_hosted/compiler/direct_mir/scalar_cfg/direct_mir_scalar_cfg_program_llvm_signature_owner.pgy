@@ -1,5 +1,6 @@
 // LLVM signatures projected from ordered GraphPlan routine parameter facts.
 import "direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "../../owned_local_lifetime_storage_emission_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_type_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_value_result_union_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_readonly_ref_target_owner.pgy";
@@ -13,14 +14,10 @@ func DirectMirScalarCfgProgramLlvmRoutineSignature(
         }
         return "define i32 @main()";
     }
-    var output: String = Concat("define internal ",
-        DirectMirScalarProgramLlvmTypeForProgramWithReferencedEnum(
-            plan.routines.return_types[routine],
-            plan.program.logical_record, plan.program.payload_free_enum,
-            plan.program.referenced_enum));
-    output = Concat(output, Concat(
-        " @pgy.scalar.routine.", ToString(routine)));
-    output = Concat(output, "(");
+    let return_type: String = DirectMirScalarProgramLlvmTypeForProgramWithReferencedEnum(
+        plan.routines.return_types[routine], plan.program.logical_record,
+        plan.program.payload_free_enum, plan.program.referenced_enum);
+    var output: String = "define internal " + return_type + " @pgy.scalar.routine." + ToString(routine) + "(";
     var ordinal: Int = 0;
     let start: Int = plan.routines.parameter_starts[routine];
     while ordinal < plan.routines.parameter_counts[routine] {
@@ -66,6 +63,9 @@ func DirectMirScalarCfgProgramLlvmRoutineSignature(
         output = Concat(output, Concat(
             " %pgy.param.", ToString(ordinal)));
         if value_result { output = Concat(output, ".mutref"); }
+        if DirectMirOwnedMemberModeParameterAt(plan, routine, ordinal) {
+            output = output + ", ptr " + DirectMirOwnedMemberModeParameterName(ordinal, true);
+        }
         ordinal = ordinal + 1;
     }
     return Concat(output, ")");

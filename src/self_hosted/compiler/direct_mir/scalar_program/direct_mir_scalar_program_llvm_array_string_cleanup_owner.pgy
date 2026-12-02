@@ -14,7 +14,8 @@ func DirectMirScalarProgramLlvmStringArrayCleanup(
     while row < end {
         if plan.local_types[row] == CompilerAbiLayoutArrayStringTypeName() {
             let drop: String = DirectMirScalarProgramArrayStringCleanupDropSymbol(
-                plan, routine, row, block, lifetime.transferred[row]);
+                plan, routine, row, block, lifetime.transferred[row],
+                DirectMirOwnedMemberReplacementTransfer(lifetime.members.operations, row));
             if drop != "" { output = output + "  call void @" + drop + "(ptr %pgy.local." + ToString(row) + ")\n"; }
         }
         row = row + 1;

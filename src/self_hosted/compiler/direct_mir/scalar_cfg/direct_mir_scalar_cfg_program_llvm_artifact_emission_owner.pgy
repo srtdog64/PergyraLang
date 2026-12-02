@@ -6,7 +6,7 @@ import "../scalar_program/direct_mir_scalar_program_collection_ownership_receipt
 import "../scalar_program/direct_mir_scalar_program_collection_ownership_transition_plan_readiness_owner.pgy";
 
 func DirectMirScalarCfgEmitProgramLlvm(
-    ref plan: DirectMirScalarCfgGraphPlan,
+    ref plan: DirectMirScalarCfgGraphPlan, ref lifetime: DirectMirOwnedLocalLifetimeFact,
     formatted_print: CompilerRuntimeCallAbiFact,
     process_exit: CompilerRuntimeCallAbiFact,
     ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
@@ -16,7 +16,6 @@ func DirectMirScalarCfgEmitProgramLlvm(
     if !DirectMirScalarCfgProgramExtensionReadyForPlan(plan) {
         Die("direct MIR scalar CFG program LLVM projection is invalid");
     }
-    let lifetime: DirectMirOwnedLocalLifetimeFact = DirectMirOwnedLocalLifetimeFromPlan(plan);
     let int_size: Int = DirectMirScalarLlvmFormatByteCount(int_line_format);
     let string_size: Int =
         DirectMirScalarLlvmFormatByteCount(string_line_format);

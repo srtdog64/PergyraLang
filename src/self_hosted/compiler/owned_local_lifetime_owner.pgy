@@ -15,6 +15,7 @@ import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_direct_call_carriage
 import "owned_payload_enum_parameter_lifetime_owner.pgy";
 import "owned_local_call_carriage_owner.pgy";
 import "direct_mir/direct_mir_array_storage_call_preservation_owner.pgy";
+import "owned_member_replacement_owner.pgy";
 
 struct DirectMirOwnedLocalLifetimeFact {
     let valid: Bool;
@@ -28,6 +29,7 @@ struct DirectMirOwnedLocalLifetimeFact {
     let payload_parameter_recipes: Array<Int>;
     let payload_cleanup_blocks: Array<Int>;
     let payload_cleanup_parameters: Array<Int>;
+    let members: DirectMirOwnedMemberReplacements;
     let release: DirectMirOwnedStorageReleasePlan;
 }
 
@@ -462,15 +464,15 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         }
         routine = routine + 1;
     }
-    let payload_enum_parameters:
-        DirectMirOwnedPayloadEnumParameterLifetimeFact =
+    let payload_enum_parameters: DirectMirOwnedPayloadEnumParameterLifetimeFact =
         DirectMirOwnedPayloadEnumParameterLifetimeFromPlan(plan, release);
     if !payload_enum_parameters.valid { valid = false; }
+    let members: DirectMirOwnedMemberReplacements = DirectMirOwnedMemberReplacementsFromPlan(plan, definitions, local_recipes, release);
     return DirectMirOwnedLocalLifetimeFact(
         valid, plan.digest, modes, fresh_returns, transferred,
         local_recipes, return_clones,
         payload_enum_parameters.consuming,
         payload_enum_parameters.recipes,
-        payload_enum_parameters.cleanup_blocks,
-        payload_enum_parameters.cleanup_parameters, release);
+        payload_enum_parameters.cleanup_blocks, payload_enum_parameters.cleanup_parameters,
+        members, release);
 }

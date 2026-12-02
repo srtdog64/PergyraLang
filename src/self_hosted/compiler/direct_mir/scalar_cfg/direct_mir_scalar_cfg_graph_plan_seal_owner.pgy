@@ -60,7 +60,7 @@ func DirectMirScalarCfgSealGraphPlan(
         operation_phi_counts, phi_predecessor_blocks, phi_incoming_values,
         ranges,
         string_concat_runtime_call_abi_id,
-        program
+        program, DirectMirOwnedMemberModePlanEmpty()
     );
     return DirectMirScalarCfgGraphPlanVerified(plan);
 }

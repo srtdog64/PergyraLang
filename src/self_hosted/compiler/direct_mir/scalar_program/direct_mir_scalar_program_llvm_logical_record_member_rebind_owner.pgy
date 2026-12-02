@@ -3,8 +3,11 @@ import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir_scalar_program_llvm_expression_owner.pgy";
 import "direct_mir_scalar_program_llvm_logical_record_owner.pgy";
 import "direct_mir_scalar_program_logical_record_member_rebind_owner.pgy";
+import "../../owned_local_lifetime_emission_owner.pgy";
+
 func DirectMirScalarProgramLlvmLogicalRecordMemberRebind(
-    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int,
+    ref plan: DirectMirScalarCfgGraphPlan, ref lifetime: DirectMirOwnedLocalLifetimeFact,
+    routine: Int, operation: Int,
     ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
     array_string_projection: Option<DirectMirArrayStringAbiProjection>,
     array_int_projection: Option<DirectMirArrayIntAbiProjection>, target: CompilerTargetProjectionFact) -> String {
@@ -27,36 +30,37 @@ func DirectMirScalarProgramLlvmLogicalRecordMemberRebind(
         expression.type_name != path.field_type {
         Die("direct MIR LLVM logical-record member rebind type is invalid");
     }
-    let base: String = Concat(
-        "%pgy.record.rebind.base.", ToString(operation));
-    let updated: String = Concat(
-        "%pgy.record.rebind.value.", ToString(operation));
+    let address: String = "%pgy.record.rebind.address." + ToString(operation);
     var output: String = expression.instructions;
     var stored: String = expression.value;
     if DirectMirScalarProgramLogicalRecordPhysicalIntField(
             plan.program.logical_record, path.receiver_type, member) {
-        stored = Concat(updated, ".physical");
-        output = Concat(output, Concat("  ", Concat(stored, " = trunc i64 ")));
-        output = Concat(output, Concat(expression.value, " to i32\n"));
+        stored = address + ".physical";
+        output = output + "  " + stored + " = trunc i64 " + expression.value + " to i32\n";
     }
-    let alignment: String = DirectMirScalarProgramLogicalRecordStorageAlignment(
-        plan.program.logical_record, path.record_type);
-    output = Concat(output, Concat("  ", base));
-    output = Concat(output, Concat(" = load ", llvm_record));
-    output = Concat(output, Concat(", ptr %pgy.local.", ToString(path.local_row)));
-    output = Concat(output, Concat(", align ", Concat(alignment, "\n")));
-    output = Concat(output, Concat("  ", updated));
-    output = Concat(output, Concat(" = insertvalue ", llvm_record));
-    output = Concat(output, Concat(" ", base));
-    output = Concat(output, Concat(", ", llvm_field));
-    output = Concat(output, Concat(" ", stored));
+    output = output + "  " + address + " = getelementptr inbounds " + llvm_record +
+        ", ptr %pgy.local." + ToString(path.local_row) + ", i32 0";
     var ordinal_index: Int = 0;
     while ordinal_index < ArrayLength(path.member_ordinals) {
-        output = Concat(output, Concat(", ", ToString(path.member_ordinals[ordinal_index])));
+        output = output + ", i32 " + ToString(path.member_ordinals[ordinal_index]);
         ordinal_index = ordinal_index + 1;
     }
-    output = Concat(output, "\n  store ");
-    output = Concat(output, Concat(llvm_record, Concat(" ", updated)));
-    output = Concat(output, Concat(", ptr %pgy.local.", ToString(path.local_row)));
-    return Concat(output, Concat(", align ", Concat(alignment, "\n")));
+    output = output + "\n";
+    let replacement: Option<DirectMirOwnedMemberReplacement> =
+        DirectMirOwnedMemberReplacementAt(lifetime.members.operations, operation);
+    if !IsSome(replacement) {
+        return output + "  store " + llvm_field + " " + stored + ", ptr " + address + "\n";
+    }
+    let fact: DirectMirOwnedMemberReplacement = UnwrapOption(replacement);
+    if !DirectMirOwnedMemberModeParameterAt(plan, routine, fact.formal) {
+        Die("direct MIR member replacement lacks its incoming cleanup state");
+    }
+    let selector: String = DirectMirOwnedMemberModeParameterName(fact.formal, true);
+    var installed: String = "false";
+    if fact.installed_mode == 6 { installed = "true"; }
+    return output + DirectMirOwnedArrayStringModeLlvmRelease(address, address + ".displaced", selector) +
+        "  store " + llvm_field + " " + stored + ", ptr " + address + "\n" +
+        "  store i1 " + installed + ", ptr " + selector + ", align 1\n" +
+        "  store " + llvm_field + " zeroinitializer, ptr %pgy.local." +
+        ToString(fact.source_local) + "\n";
 }

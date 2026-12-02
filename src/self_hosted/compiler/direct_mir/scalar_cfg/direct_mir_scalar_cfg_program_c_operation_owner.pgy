@@ -33,7 +33,7 @@ func DirectMirScalarCfgProgramCOperation(ref plan: DirectMirScalarCfgGraphPlan, 
     }
     if kind == DirectMirScalarCfgOpLogicalRecordMemberRebind() || kind == DirectMirScalarCfgOpLogicalRecordArrayIndexedAssignment() {
         return DirectMirScalarProgramCLogicalRecordAssignment(
-            plan, routine, operation, runtime, array_string_projection, target);
+            plan, lifetime, routine, operation, runtime, array_string_projection, target);
     }
     if kind == DirectMirScalarCfgOpProcessExit() {
         if !CompilerRuntimeCallAbiProcessExitFactReady(process_exit) {
@@ -89,7 +89,8 @@ func DirectMirScalarCfgProgramCOperation(ref plan: DirectMirScalarCfgGraphPlan, 
                 expression_row, runtime, plan.program.logical_record, plan.program.referenced_enum,
                 plan.routines, routine, target, plan.program.array_string_abi, array_string_projection);
             return "    " + c_type + " " + next + " = " + expression + ";\n" +
-                DirectMirOwnedLocalCRelease(plan, lifetime.release, lifetime.local_recipes[owned_local], "pgy_local_${owned_local}") +
+                DirectMirOwnedLocalCRelease(plan, lifetime.release, lifetime.local_recipes[owned_local], "pgy_local_${owned_local}",
+                    DirectMirOwnedMemberModeLocalPointer(plan, owned_local, false)) +
                 "    pgy_local_${owned_local} = " + next + ";\n";
         }
         let replacement_drop: String = DirectMirScalarProgramArrayStringReplacementDropSymbol(

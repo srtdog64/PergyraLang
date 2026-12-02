@@ -8,6 +8,7 @@ import "../../runtime_call_abi_structured_fact_owner.pgy";
 import "../direct_mir_pressure_observation_owner.pgy";
 import "../direct_mir_scalar_int_format_projection_owner.pgy";
 import "../../codegen_route_refusal_owner.pgy";
+import "../../owned_local_lifetime_owner.pgy";
 
 func CompileAdmittedDirectMirScalarProgramForTarget(
     ref admitted: MirMachineLayerAdmittedJsonInput,
@@ -36,7 +37,7 @@ func CompileAdmittedDirectMirScalarProgramForTargetObserved(
     }
     DirectMirPressureStage(observe_pressure, "graph-plan:start");
     var refusal: String = "";
-    let plan: DirectMirScalarCfgGraphPlan =
+    var plan: DirectMirScalarCfgGraphPlan =
         DirectMirScalarCfgProgramGraphPlanAdmission(admitted, route, refusal);
     if refusal != "" {
         return CodegenRoutePayloadRefused(CodegenRouteRefusal(
@@ -57,16 +58,18 @@ func CompileAdmittedDirectMirScalarProgramForTargetObserved(
         DirectMirScalarTargetIntLineFormat(is_llvm);
     let string_line_format: String = StringRuntimeCStringLineFormat();
     DirectMirPressureStage(observe_pressure, "emission:start");
+    let lifetime: DirectMirOwnedLocalLifetimeFact = DirectMirOwnedLocalLifetimeFromPlan(plan);
+    plan.member_modes = lifetime.members.modes;
     var payload: String = "";
     if is_llvm {
         payload = DirectMirScalarCfgEmitLlvm(
-            plan, formatted_print, process_exit,
+            plan, lifetime, formatted_print, process_exit,
             int_line_format,
             string_line_format, target_projection
         );
     } else {
         payload = DirectMirScalarCfgEmitC(
-            plan, formatted_print, process_exit,
+            plan, lifetime, formatted_print, process_exit,
             int_line_format, string_line_format,
             CompilerAbiLayoutIntCValueType(), target_projection
         );

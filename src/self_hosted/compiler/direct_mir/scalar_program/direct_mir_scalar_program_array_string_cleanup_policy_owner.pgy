@@ -97,7 +97,7 @@ func DirectMirScalarProgramUnrowedArrayStringLocalDrop(
 // live while a constructor took it has no such fact and is refused.
 func DirectMirScalarProgramArrayStringCleanupDropSymbol(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int, local_row: Int,
-    block: Int, transferred: Bool
+    block: Int, transferred: Bool, transfer_operation: Int
 ) -> String {
     let transition: Int = DirectMirScalarProgramCollectionOwnershipTransitionRow(
         plan.program.collection_ownership, routine, local_row);
@@ -109,7 +109,7 @@ func DirectMirScalarProgramArrayStringCleanupDropSymbol(
     }
     // The exit schedule covers receipt-tracked partial retirement in Void
     // routines too. The other Void cases still have no Array cleanup plan.
-    if !by_exit && routine != plan.routines.entrypoint_ordinal &&
+    if transfer_operation < 0 && !by_exit && routine != plan.routines.entrypoint_ordinal &&
         plan.routines.return_types[routine] == "Void" { return ""; }
     if !DirectMirScalarProgramArrayStringLocalCleanupRequired(
             plan, routine, local_row, transition) { return ""; }
@@ -119,7 +119,7 @@ func DirectMirScalarProgramArrayStringCleanupDropSymbol(
         Die(Concat("direct MIR Array<String> constructor input has no hand-off fact: routine=",
             Concat(ToString(routine), Concat(" local=", ToString(local_row)))));
     }
-    if symbol != "" && DirectMirScalarProgramArrayStringLocalShared(plan, routine, local_row) {
+    if symbol != "" && DirectMirScalarProgramArrayStringLocalShared(plan, routine, local_row, transfer_operation) {
         Die(Concat("direct MIR Array<String> cleanup refuses storage another holder still has: routine=",
             Concat(ToString(routine), Concat(" local=", ToString(local_row)))));
     }
@@ -235,7 +235,7 @@ func DirectMirScalarProgramArrayStringReplacementDropSymbol(
     // one that runs once releases the zero descriptor.
     if (mode == 1 || mode == 2) &&
         DirectMirScalarProgramOperationInCycle(plan, operation, -1) &&
-        DirectMirScalarProgramArrayStringLocalShared(plan, routine, local_row) {
+        DirectMirScalarProgramArrayStringLocalShared(plan, routine, local_row, -1) {
         Die("direct MIR Array<String> replacement refuses storage another holder still has");
     }
     if mode == 1 {

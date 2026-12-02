@@ -98,7 +98,7 @@ func DirectMirScalarProgramArrayStringGraphShares(
 // a return root is the lifetime owner's transfer.
 func DirectMirScalarProgramArrayStringRoutineShares(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int, target_local: Int,
-    ref preserving: HashMap<String, Int>, proved: Bool
+    ref preserving: HashMap<String, Int>, proved: Bool, transfer_operation: Int
 ) -> Int {
     var code: Int = 0;
     var operation: Int = plan.routines.operation_starts[routine];
@@ -119,7 +119,8 @@ func DirectMirScalarProgramArrayStringRoutineShares(
             var graph: Int = plan.program.operation_expression_rows[operation];
             if lane == 1 { graph = plan.program.operation_secondary_expression_rows[operation]; }
             let found: Int = DirectMirScalarProgramArrayStringGraphShares(
-                plan, routine, graph, target_local, root_shares && lane == 0,
+                plan, routine, graph, target_local,
+                root_shares && lane == 0 && operation != transfer_operation,
                 preserving, proved);
             if found == 1 { return 1; }
             if found == 2 { code = 2; }
@@ -150,18 +151,18 @@ func DirectMirScalarProgramArrayStringRoutineShares(
 }
 
 func DirectMirScalarProgramArrayStringLocalShared(
-    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, target_local: Int
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, target_local: Int, transfer_operation: Int
 ) -> Bool {
     if routine < 0 || routine >= ArrayLength(plan.routines.operation_starts) ||
         routine >= ArrayLength(plan.routines.block_starts) { return true; }
     var preserving: HashMap<String, Int> = MapNew();
     let unproved: Int = DirectMirScalarProgramArrayStringRoutineShares(
-        plan, routine, target_local, preserving, false);
+        plan, routine, target_local, preserving, false, transfer_operation);
     if unproved != 2 { return unproved == 1; }
     // Only a call argument needs the whole-program proof; build it once here.
     preserving = DirectMirArrayStoragePreservingParameters(plan, true, false);
     return DirectMirScalarProgramArrayStringRoutineShares(
-        plan, routine, target_local, preserving, true) == 1;
+        plan, routine, target_local, preserving, true, transfer_operation) == 1;
 }
 
 // Whether a constructor in this routine takes the local whole, in either

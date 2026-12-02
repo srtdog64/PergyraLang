@@ -1,6 +1,7 @@
 // LLVM direct-call instruction from ordered GraphPlan arguments.
 import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
+import "../../owned_local_lifetime_storage_emission_owner.pgy";
 import "direct_mir_scalar_program_llvm_type_owner.pgy";
 import "direct_mir_scalar_program_llvm_logical_record_owner.pgy";
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
@@ -49,20 +50,9 @@ func DirectMirScalarProgramLlvmCallArgumentValue(
         return DirectMirScalarProgramLlvmCallArgument(true, "", value, carriage);
     }
     if carriage == "value-result" {
-        if expressions.node_kinds[argument_node] ==
-                DirectMirScalarProgramExprLocal() {
-            return DirectMirScalarProgramLlvmCallArgument(
-                true, "", DirectMirScalarProgramLlvmLocalName(
-                    expressions.node_local_rows[argument_node]), carriage);
-        }
-        if expressions.node_kinds[argument_node] ==
-                DirectMirScalarProgramExprParameter() {
-            return DirectMirScalarProgramLlvmCallArgument(
-                true, "", Concat("%pgy.param.", Concat(ToString(
-                    expressions.node_parameter_ordinals[argument_node]),
-                    ".local")), carriage);
-        }
-        return invalid;
+        let address: String = DirectMirScalarProgramValueResultArgumentAddress(
+            plan, expressions, routine, callable, argument, argument_node, true);
+        return DirectMirScalarProgramLlvmCallArgument(address != "", "", address, carriage);
     }
     if carriage == "readonly-ref" &&
         CollectionHashMapLlvmFactFromTypeName(

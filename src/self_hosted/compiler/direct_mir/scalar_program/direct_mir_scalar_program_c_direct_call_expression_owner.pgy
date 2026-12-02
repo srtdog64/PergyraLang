@@ -1,5 +1,6 @@
 // C direct-call syntax from ordered GraphPlan argument values.
 import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
+import "../../owned_local_lifetime_storage_emission_owner.pgy";
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_routine_partition_fact_owner.pgy";
 import "direct_mir_scalar_program_c_nominal_parameter_projection_owner.pgy";
@@ -35,17 +36,10 @@ func DirectMirScalarProgramCDirectCallArgumentValue(
         return value;
     }
     if routines.parameter_carriages[parameter_row] == "value-result" {
-        if expressions.node_kinds[argument_node] ==
-                DirectMirScalarProgramExprLocal() {
-            return Concat("&pgy_local_", ToString(
-                expressions.node_local_rows[argument_node]));
-        }
-        if expressions.node_kinds[argument_node] ==
-                DirectMirScalarProgramExprParameter() {
-            return Concat("&pgy_param_", ToString(
-                expressions.node_parameter_ordinals[argument_node]));
-        }
-        Die("direct MIR scalar C value-result argument is not addressable");
+        let address: String = DirectMirScalarProgramValueResultArgumentAddress(
+            plan, expressions, routine, callable, argument, argument_node, false);
+        if address == "" { Die("direct MIR scalar C value-result argument is not addressable"); }
+        return address;
     }
     if DirectMirScalarProgramArrayReadonlyRefAt(
             routines, logical_record, callable, argument) {

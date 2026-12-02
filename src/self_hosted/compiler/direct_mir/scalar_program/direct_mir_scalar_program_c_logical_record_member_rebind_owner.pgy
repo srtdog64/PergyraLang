@@ -2,8 +2,11 @@
 import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir_scalar_program_c_expression_owner.pgy";
 import "direct_mir_scalar_program_logical_record_member_rebind_owner.pgy";
+import "../../owned_local_lifetime_emission_owner.pgy";
+
 func DirectMirScalarProgramCLogicalRecordMemberRebind(
-    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int,
+    ref plan: DirectMirScalarCfgGraphPlan, ref lifetime: DirectMirOwnedLocalLifetimeFact,
+    routine: Int, operation: Int,
     ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
     array_string_projection: Option<DirectMirArrayStringAbiProjection>,
     target: CompilerTargetProjectionFact
@@ -13,17 +16,32 @@ func DirectMirScalarProgramCLogicalRecordMemberRebind(
     if path.local_row < 0 {
         Die("direct MIR C logical-record member rebind target is invalid");
     }
-    var output: String = Concat("    pgy_local_", ToString(path.local_row));
+    var field: String = Concat("pgy_local_", ToString(path.local_row));
     var member: Int = 0;
     while member < ArrayLength(path.member_ordinals) {
-        output = Concat(output, Concat(".field_", ToString(path.member_ordinals[member])));
+        field = Concat(field, Concat(".field_", ToString(path.member_ordinals[member])));
         member = member + 1;
     }
-    output = Concat(output, " = ");
-    output = Concat(output, DirectMirScalarProgramCExpressionAt(
+    let value: String = DirectMirScalarProgramCExpressionAt(
         plan, plan.program.expressions, path.expression_row, runtime,
         plan.program.logical_record, plan.program.referenced_enum,
         plan.routines, routine, target, plan.program.array_string_abi,
-        array_string_projection));
-    return Concat(output, ";\n");
+        array_string_projection);
+    let replacement: Option<DirectMirOwnedMemberReplacement> =
+        DirectMirOwnedMemberReplacementAt(lifetime.members.operations, operation);
+    if !IsSome(replacement) { return "    " + field + " = " + value + ";\n"; }
+    let fact: DirectMirOwnedMemberReplacement = UnwrapOption(replacement);
+    let temporary: String = "pgy_member_candidate_" + ToString(operation);
+    let type_name: String = CompilerAbiLayoutArrayStringCValueType();
+    if !DirectMirOwnedMemberModeParameterAt(plan, routine, fact.formal) {
+        Die("direct MIR member replacement lacks its incoming cleanup state");
+    }
+    let selector: String = DirectMirOwnedMemberModeParameterName(fact.formal, false);
+    var installed: String = "false";
+    if fact.installed_mode == 6 { installed = "true"; }
+    return "    " + type_name + " " + temporary + " = " + value + ";\n" +
+        DirectMirOwnedArrayStringModeCRelease(field, selector) +
+        "    " + field + " = " + temporary + ";\n" +
+        "    *" + selector + " = " + installed + ";\n" +
+        "    pgy_local_" + ToString(fact.source_local) + " = (" + type_name + "){0};\n";
 }

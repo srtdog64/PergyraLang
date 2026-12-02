@@ -42,7 +42,7 @@ func DirectMirScalarCfgProgramLlvmOperation(
     }
     if kind == DirectMirScalarCfgOpLogicalRecordMemberRebind() || kind == DirectMirScalarCfgOpLogicalRecordArrayIndexedAssignment() {
         return DirectMirScalarProgramLlvmLogicalRecordAssignment(
-            plan, routine, operation, runtime, array_string_projection, array_int_projection,
+            plan, lifetime, routine, operation, runtime, array_string_projection, array_int_projection,
             target);
     }
     let expression_row: Int = plan.program.operation_expression_rows[operation];
@@ -120,7 +120,8 @@ func DirectMirScalarCfgProgramLlvmOperation(
         let owned_local: Int = plan.value_local_rows[result];
         if owned_local >= 0 && lifetime.local_modes[owned_local] > 0 {
             output = output + DirectMirOwnedLocalLlvmRelease(plan, lifetime.release, lifetime.local_recipes[owned_local],
-                "%pgy.local.${owned_local}", "%pgy.replacement.${operation}.${owned_local}");
+                "%pgy.local.${owned_local}", "%pgy.replacement.${operation}.${owned_local}",
+                DirectMirOwnedMemberModeLocalPointer(plan, owned_local, true));
         }
         let replacement_drop: String = DirectMirScalarProgramArrayStringReplacementDropSymbol(
             plan, routine, operation);

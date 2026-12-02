@@ -134,8 +134,10 @@ PROBE="$WORK_DIR/binder-probe$suffix"
 (cd "$ROOT_DIR" && "$PGY" --native-pipeline --backend=c \
     tests/self_hosted/parity/fixture/intent_binding_identity_probe.pgy \
     -o "$WORK_REL/binder-probe$suffix") \
-    >"$WORK_DIR/binder-probe.compile.out" 2>"$WORK_DIR/binder-probe.compile.err" ||
-    fail "binder owner probe compilation failed"
+    >"$WORK_DIR/binder-probe.compile.out" 2>"$WORK_DIR/binder-probe.compile.err" || {
+        cat "$WORK_DIR/binder-probe.compile.out" "$WORK_DIR/binder-probe.compile.err" >&2
+        fail "binder owner probe compilation failed"
+    }
 
 negative_failures=0
 negative_checks=0

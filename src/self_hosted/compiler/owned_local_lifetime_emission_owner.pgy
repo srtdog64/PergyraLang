@@ -1,5 +1,6 @@
 // Target projection of retirement rights issued for this exact GraphPlan.
 import "owned_local_lifetime_owner.pgy";
+import "owned_local_lifetime_storage_emission_owner.pgy";
 import "direct_mir/direct_mir_array_storage_layout_contract_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_c_logical_record_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_llvm_logical_record_owner.pgy";
@@ -8,32 +9,28 @@ import "../codegen/runtime_abi/hashmap_runtime_owner.pgy";
 import "../codegen/runtime_abi/hashmap_llvm_runtime_owner.pgy";
 import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_region_scope_owner.pgy";
 
-func DirectMirOwnedLocalLifetimeRequire(ref plan: DirectMirScalarCfgGraphPlan,
-    ref lifetime: DirectMirOwnedLocalLifetimeFact) -> Void {
-    if !lifetime.valid {
-        Die("owned array result has no fresh or transferred storage owner");
-    }
-    if lifetime.plan_digest != plan.digest ||
-        ArrayLength(lifetime.local_modes) != ArrayLength(plan.local_types) ||
-        ArrayLength(lifetime.local_recipes) != ArrayLength(plan.local_types) ||
-        ArrayLength(lifetime.transferred) != ArrayLength(plan.local_types) ||
-        ArrayLength(lifetime.return_clones) !=
-            ArrayLength(plan.program.expressions.graph_roots) ||
-        ArrayLength(lifetime.payload_parameter_consuming) !=
-            ArrayLength(plan.routines.parameter_types) ||
-        ArrayLength(lifetime.payload_parameter_recipes) !=
-            ArrayLength(plan.routines.parameter_types) ||
-        ArrayLength(lifetime.payload_cleanup_blocks) !=
-            ArrayLength(lifetime.payload_cleanup_parameters) {
-        Die("owned local lifetime does not belong to this admitted program");
-    }
+func DirectMirOwnedArrayStringModeCRelease(value: String, selector: String) -> String {
+    if selector == "" { Die("owned Array<String> cleanup lacks the member state"); }
+    return "    (*" + selector + " ? " + CollectionRuntimeCOwnedStringDropFn() +
+        " : " + CollectionRuntimeCDropStorageFn(2) + ")(&" + value + ");\n";
+}
+
+func DirectMirOwnedArrayStringModeLlvmRelease(address: String, prefix: String, selector: String) -> String {
+    if selector == "" { Die("owned Array<String> cleanup lacks the member state"); }
+    return "  " + prefix + ".owns.elements = load i1, ptr " + selector + ", align 1\n" +
+        "  " + prefix + ".release = select i1 " + prefix + ".owns.elements, ptr @" +
+        CollectionRuntimeCOwnedStringDropFn() + ", ptr @" + CollectionRuntimeCDropStorageFn(2) +
+        "\n  call void " + prefix + ".release(ptr " + address + ")\n";
 }
 
 func DirectMirOwnedLocalCRelease(ref plan: DirectMirScalarCfgGraphPlan,
-    ref release: DirectMirOwnedStorageReleasePlan, recipe: Int, value: String) -> String {
+    ref release: DirectMirOwnedStorageReleasePlan, recipe: Int, value: String, selector: String) -> String {
     if recipe < 0 { return ""; }
     let type_name: String = release.types[recipe];
     let mode: Int = release.modes[recipe];
+    if mode == DirectMirOwnedStorageMemberModeRecipe() {
+        return DirectMirOwnedArrayStringModeCRelease(value, selector);
+    }
     if mode == 1 { return "    free((void *)" + value + ");\n"; }
     if mode == 2 || mode == 3 {
         let layout: DirectMirArrayStorageLayoutContract = DirectMirArrayStorageLayoutContractFact();
@@ -77,7 +74,7 @@ func DirectMirOwnedLocalCRelease(ref plan: DirectMirScalarCfgGraphPlan,
                         plan, release, child_recipe,
                         value + "." +
                             DirectMirScalarProgramCPayloadEnumVariantFieldName(
-                                ordinal) + "._" + ToString(parameter));
+                                ordinal) + "._" + ToString(parameter), selector);
                 }
                 child = child + 1;
                 parameter = parameter + 1;
@@ -96,17 +93,20 @@ func DirectMirOwnedLocalCRelease(ref plan: DirectMirScalarCfgGraphPlan,
     while field < plan.program.logical_record.field_counts[record] {
         output = output + DirectMirOwnedLocalCRelease(plan, release,
             release.children[release.child_starts[recipe] + field],
-            value + ".field_" + ToString(field));
+            value + ".field_" + ToString(field), selector);
         field = field + 1;
     }
     return output;
 }
 
 func DirectMirOwnedLocalLlvmRelease(ref plan: DirectMirScalarCfgGraphPlan,
-    ref release: DirectMirOwnedStorageReleasePlan, recipe: Int, address: String, prefix: String) -> String {
+    ref release: DirectMirOwnedStorageReleasePlan, recipe: Int, address: String, prefix: String, selector: String) -> String {
     if recipe < 0 { return ""; }
     let type_name: String = release.types[recipe];
     let mode: Int = release.modes[recipe];
+    if mode == DirectMirOwnedStorageMemberModeRecipe() {
+        return DirectMirOwnedArrayStringModeLlvmRelease(address, prefix, selector);
+    }
     if mode == 0 { return ""; }
     if mode == 1 {
         return "  " + prefix + " = load ptr, ptr " + address + "\n  call void @free(ptr " + prefix + ")\n";
@@ -191,7 +191,7 @@ func DirectMirOwnedLocalLlvmRelease(ref plan: DirectMirScalarCfgGraphPlan,
                         ToString(parameter) + "\n";
                     output = output + DirectMirOwnedLocalLlvmRelease(
                         plan, release, child_recipe,
-                        field_prefix + ".address", field_prefix);
+                        field_prefix + ".address", field_prefix, selector);
                 }
                 child = child + 1;
                 parameter = parameter + 1;
@@ -217,51 +217,9 @@ func DirectMirOwnedLocalLlvmRelease(ref plan: DirectMirScalarCfgGraphPlan,
             let child: String = prefix + ".field." + ToString(field);
             output = output + "  " + child + ".address = getelementptr inbounds " + llvm_type +
                 ", ptr " + address + ", i32 0, i32 " + ToString(field) + "\n";
-            output = output + DirectMirOwnedLocalLlvmRelease(plan, release, child_recipe, child + ".address", child);
+            output = output + DirectMirOwnedLocalLlvmRelease(plan, release, child_recipe, child + ".address", child, selector);
         }
         field = field + 1;
-    }
-    return output;
-}
-
-func DirectMirOwnedLocalInitialization(ref plan: DirectMirScalarCfgGraphPlan,
-    ref lifetime: DirectMirOwnedLocalLifetimeFact, routine: Int, llvm: Bool) -> String {
-    DirectMirOwnedLocalLifetimeRequire(plan, lifetime);
-    var row: Int = plan.routines.local_starts[routine];
-    let end: Int = row + plan.routines.local_counts[routine];
-    // The routine region opens with the owned locals and closes with them.
-    var output: String = DirectMirScalarCfgRegionInitialization(plan, routine, llvm);
-    if llvm {
-        var parameter: Int = plan.routines.parameter_starts[routine];
-        let parameter_end: Int = parameter +
-            plan.routines.parameter_counts[routine];
-        while parameter < parameter_end {
-            if lifetime.payload_parameter_consuming[parameter] {
-                let ordinal: Int = parameter -
-                    plan.routines.parameter_starts[routine];
-                let enum_type: String =
-                    DirectMirScalarProgramLlvmPayloadEnumTypeName(
-                        plan.program.referenced_enum,
-                        plan.routines.parameter_types[parameter]);
-                if enum_type == "" {
-                    Die("owned payload-enum LLVM parameter type is missing");
-                }
-                output = output + "  %pgy.param." + ToString(ordinal) +
-                    ".owned = alloca " + enum_type + ", align 8\n";
-                output = output + "  store " + enum_type + " %pgy.param." +
-                    ToString(ordinal) + ", ptr %pgy.param." +
-                    ToString(ordinal) + ".owned, align 8\n";
-            }
-            parameter = parameter + 1;
-        }
-    }
-    while row < end {
-        // Other owned representations already use aggregate zero initialization.
-        if lifetime.local_modes[row] == 1 {
-            if llvm { output = output + "  store ptr null, ptr %pgy.local.${row}\n"; }
-            else { output = output + "    pgy_local_${row} = NULL;\n"; }
-        }
-        row = row + 1;
     }
     return output;
 }
@@ -274,11 +232,12 @@ func DirectMirOwnedLocalExitCleanup(ref plan: DirectMirScalarCfgGraphPlan,
     var output: String = DirectMirScalarCfgRegionExitCleanup(plan, routine, llvm);
     while row < end {
         if lifetime.local_modes[row] > 0 {
+            let selector: String = DirectMirOwnedMemberModeLocalPointer(plan, row, llvm);
             if llvm {
                 output = output + DirectMirOwnedLocalLlvmRelease(plan, lifetime.release, lifetime.local_recipes[row],
-                    "%pgy.local.${row}", "%pgy.cleanup.${block}.${row}");
+                    "%pgy.local.${row}", "%pgy.cleanup.${block}.${row}", selector);
             } else {
-                output = output + DirectMirOwnedLocalCRelease(plan, lifetime.release, lifetime.local_recipes[row], "pgy_local_${row}");
+                output = output + DirectMirOwnedLocalCRelease(plan, lifetime.release, lifetime.local_recipes[row], "pgy_local_${row}", selector);
             }
         }
         row = row + 1;
@@ -302,11 +261,11 @@ func DirectMirOwnedLocalExitCleanup(ref plan: DirectMirScalarCfgGraphPlan,
                     plan, lifetime.release, recipe,
                     "%pgy.param." + ToString(ordinal) + ".owned",
                     "%pgy.cleanup." + ToString(block) + ".param." +
-                        ToString(ordinal));
+                        ToString(ordinal), "");
             } else {
                 output = output + DirectMirOwnedLocalCRelease(
                     plan, lifetime.release, recipe,
-                    "pgy_param_" + ToString(ordinal));
+                    "pgy_param_" + ToString(ordinal), "");
             }
         }
         cleanup = cleanup + 1;

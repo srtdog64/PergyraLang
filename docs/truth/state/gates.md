@@ -18,6 +18,7 @@ Checked 2026-12-03 KST. Exact published revision and workflow are in
 | Revised Rocq cost audit | Local 9.3.0 kernel gate passed the 92-proof corpus. The clone, unpack and flag cost statements introduce zero assumptions ([run](../evidence/2026-12-02_record_member_binding_and_lifetime.md)) |
 | SoT registry | 79 authorities, 65 CLOSED, 12 BRIDGE, 2 ACTIVE. The indexed-assignment RHS graph check now has one consumer. The wider graph row remains BRIDGE. [Registry](../../semantics/sot_owner_spine_registry.md) |
 | Scalar Array retirement and carried copies | Installed C and LLVM gates and ASan/LSan passed. A private call outside the registered module was refused. [Run](../evidence/2026-12-03_registered_scalar_array_retirement.md) |
+| Assignment-time field retirement | Installed C and LLVM execute both equal-result branches and nested forwarding under ASan/LSan. Omitting the state update leaks. [Run](../evidence/2026-12-03_inout_field_retirement.md) |
 | Full fixed DRV-2 MIR | Both backends passed the scalar retirement call and reached statement admission at ordinal 2573. [Blocker](blocker.md) |
 | Generality | Default C and LLVM sweep from 2026-11-30 remains below complete parity. [Measurements](measurements.md) |
 

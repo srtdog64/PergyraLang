@@ -52,9 +52,14 @@ func Publish(inout table: NameTable, publish: Bool) -> Bool {
     return false;
 }
 func Main() -> Int {
-    var prior: Array<String> = [];
-    ArrayPushOwnedString(prior, "kept");
-    var table: NameTable = NameTable(prior);
+    var unchanged: NameTable = NameTable(["still borrowed"]);
+    Log(Publish(unchanged, false));
+    Log(unchanged.names[0]);
+    var table: NameTable = NameTable(["kept"]);
+    Log(Publish(table, false));
+    Log(table.names[0]);
+    Log(Publish(table, true));
+    Log(table.names[0]);
     Log(Publish(table, true));
     Log(table.names[0]);
     return 0;
@@ -62,6 +67,38 @@ func Main() -> Int {
 PGY
 "$DRIVER" --emit-mir-json-verified "$WORK_REL/field-publication.pgy" -o "$WORK_REL/field-publication.mir.json" \
     >"$WORK_DIR/field-publication.producer.log" 2>&1 || fail "field publication no longer reaches CFG replay"
+cat >"$WORK_DIR/field-replacement.pgy" <<'PGY'
+struct Names { values: Array<String>; }
+struct Holder { names: Names; }
+
+func Replace(inout holder: Holder, publish: Bool) -> Bool {
+    var candidate: Array<String> = [];
+    ArrayPushOwnedString(candidate, "new");
+    if !publish { return false; }
+    holder.names.values = candidate;
+    return false;
+}
+
+func Forward(inout holder: Holder, publish: Bool) -> Bool {
+    return Replace(holder, publish);
+}
+
+func Main() -> Int {
+    var holder: Holder = Holder(Names(["kept"]));
+    Log(Forward(holder, false));
+    Log(holder.names.values[0]);
+    Log(Forward(holder, true));
+    Log(holder.names.values[0]);
+    Log(Forward(holder, true));
+    Log(holder.names.values[0]);
+    Log(Forward(holder, false));
+    Log(holder.names.values[0]);
+    return 0;
+}
+PGY
+"$DRIVER" --emit-mir-json-verified "$WORK_REL/field-replacement.pgy" \
+    -o "$WORK_REL/field-replacement.mir.json" >"$WORK_DIR/field-replacement.producer.log" 2>&1 ||
+    fail "owned field replacement did not reach MIR"
 python3 - "$WORK_DIR/live-exit.mir.json" "$WORK_DIR/false-retired-exit.mir.json" <<'PY'
 import json
 import sys
@@ -140,7 +177,9 @@ drop = next(
 drop["collection_ownership_receipt"] = None
 json.dump(document, open(sys.argv[6], "w", encoding="utf-8"))
 PY
-printf '3\nab\nfixed\nbranch\n1\nfallback\n0\n0\n5\n0\n5\n0\n0\n0\nlive\n' >"$WORK_DIR/expected"
+printf '3\nab\nfixed\nbranch\n1\nfallback\n0\n0\n5\n0\n5\n0\n0\n0\nlive\n' >"$WORK_DIR/program.expected"
+printf 'false\nkept\nfalse\nnew\nfalse\nnew\nfalse\nnew\n' >"$WORK_DIR/field-replacement.expected"
+printf 'false\nstill borrowed\nfalse\nkept\nfalse\nnew\nfalse\nnew\n' >"$WORK_DIR/field-publication.expected"
 "$CLANG" -DPGY_LLVM_ENABLED -Isrc -Isrc/runtime -O0 -g \
     -fsanitize=address -fno-omit-frame-pointer -c src/runtime/pgy_runtime_lib.c \
     -o "$WORK_DIR/runtime.o" >"$WORK_DIR/runtime.compile.log" 2>&1 ||
@@ -148,28 +187,31 @@ printf '3\nab\nfixed\nbranch\n1\nfallback\n0\n0\n5\n0\n5\n0\n0\n0\nlive\n' >"$WO
 for backend in c llvm; do
     extension=c
     [[ "$backend" != llvm ]] || extension=ll
-    artifact="$WORK_DIR/program.$extension"
-    "$DRIVER" "--mir-json-backend=$backend" "$WORK_REL/program.mir.json" \
-        -o "$WORK_REL/program.$extension" >"$WORK_DIR/$backend.project.log" 2>&1 ||
-        fail "$backend refused retired bare return"
-    [[ -s "$artifact" ]] || fail "$backend emitted no artifact"
-    if [[ "$backend" == c ]]; then
-        "$CC" -x c -std=c11 -O0 -g -fsanitize=address -fno-omit-frame-pointer \
-            -Isrc -Isrc/runtime -pthread "$artifact" -lm -o "$WORK_DIR/c.exe" \
-            >"$WORK_DIR/c.compile.log" 2>&1 || fail "C artifact did not compile"
-    else
-        sed -E 's/^(define [^{]*\))([^{]*)\{[[:space:]]*$/\1\2 sanitize_address {/' \
-            "$artifact" >"$WORK_DIR/program.asan.ll"
-        "$CLANG" -x ir -O0 -g -fsanitize=address -fno-omit-frame-pointer \
-            "$WORK_DIR/program.asan.ll" -x none "$WORK_DIR/runtime.o" -pthread -lm \
-            -o "$WORK_DIR/llvm.exe" >"$WORK_DIR/llvm.compile.log" 2>&1 ||
-            fail "LLVM artifact did not compile"
-    fi
-    ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 timeout 30 "$WORK_DIR/$backend.exe" \
-        >"$WORK_DIR/$backend.run" 2>"$WORK_DIR/$backend.sanitizer.log" ||
-        fail "$backend leaked or failed under ASan/LSan"
-    cmp -s "$WORK_DIR/expected" "$WORK_DIR/$backend.run" ||
-        fail "$backend runtime output drifted"
+    for name in program field-replacement field-publication; do
+        artifact="$WORK_DIR/$name.$extension"
+        executable="$WORK_DIR/$name.$backend.exe"
+        "$DRIVER" "--mir-json-backend=$backend" "$WORK_REL/$name.mir.json" \
+            -o "$WORK_REL/$name.$extension" >"$WORK_DIR/$name.$backend.project.log" 2>&1 ||
+            fail "$backend refused $name"
+        [[ -s "$artifact" ]] || fail "$backend emitted no $name artifact"
+        if [[ "$backend" == c ]]; then
+            "$CC" -x c -std=c11 -O0 -g -fsanitize=address -fno-omit-frame-pointer \
+                -Isrc -Isrc/runtime -pthread "$artifact" -lm -o "$executable" \
+                >"$WORK_DIR/$name.c.compile.log" 2>&1 || fail "C $name artifact did not compile"
+        else
+            sed -E 's/^(define [^{]*\))([^{]*)\{[[:space:]]*$/\1\2 sanitize_address {/' \
+                "$artifact" >"$WORK_DIR/$name.asan.ll"
+            "$CLANG" -x ir -O0 -g -fsanitize=address -fno-omit-frame-pointer \
+                "$WORK_DIR/$name.asan.ll" -x none "$WORK_DIR/runtime.o" -pthread -lm \
+                -o "$executable" >"$WORK_DIR/$name.llvm.compile.log" 2>&1 ||
+                fail "LLVM $name artifact did not compile"
+        fi
+        ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 timeout 30 "$executable" \
+            >"$WORK_DIR/$name.$backend.run" 2>"$WORK_DIR/$name.$backend.sanitizer.log" ||
+            fail "$backend $name leaked or failed under ASan/LSan"
+        cmp -s "$WORK_DIR/$name.expected" "$WORK_DIR/$name.$backend.run" ||
+            fail "$backend $name runtime output drifted"
+    done
     if "$DRIVER" "--mir-json-backend=$backend" "$WORK_REL/false-retired-exit.mir.json" \
         -o "$WORK_REL/false-retired-exit.$extension" >"$WORK_DIR/$backend.live-exit.log" 2>&1; then
         fail "$backend accepted an all-exit retirement claim with a live exit"
@@ -177,13 +219,6 @@ for backend in c llvm; do
     [[ ! -e "$WORK_DIR/false-retired-exit.$extension" ]] || fail "$backend published the false retirement"
     grep -Fq 'stage=collection_ownership_transition' "$WORK_DIR/$backend.live-exit.log" ||
         fail "$backend live exit did not reach ownership replay"
-    if "$DRIVER" "--mir-json-backend=$backend" "$WORK_REL/field-publication.mir.json" \
-        -o "$WORK_REL/field-publication.$extension" >"$WORK_DIR/$backend.field-publication.log" 2>&1; then
-        fail "$backend treated a local exit state as a field transfer proof"
-    fi
-    [[ ! -e "$WORK_DIR/field-publication.$extension" ]] || fail "$backend emitted the unproved field transfer"
-    grep -Fq 'cleanup refuses storage another holder still has' "$WORK_DIR/$backend.field-publication.log" ||
-        fail "$backend field publication did not reach the shared-storage guard"
     for invalid in forged missing-result missing-push wrong-callee missing-exit-drop; do
         if "$DRIVER" "--mir-json-backend=$backend" "$WORK_REL/$invalid.mir.json" \
             -o "$WORK_REL/$invalid.$extension" >"$WORK_DIR/$backend.$invalid.log" 2>&1; then
@@ -216,4 +251,4 @@ if ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 timeout 30 \
 fi
 grep -Fq 'LeakSanitizer: detected memory leaks' "$WORK_DIR/mutant.sanitizer.log" ||
     fail "mutant failed for a reason other than its leaked source"
-echo "[$LABEL] C/LLVM returned cleanup, exit-specific retirement, and receipt refusals: PASS"
+echo "[$LABEL] C/LLVM returned cleanup, exit-specific retirement, field replacement, and receipt refusals: PASS"

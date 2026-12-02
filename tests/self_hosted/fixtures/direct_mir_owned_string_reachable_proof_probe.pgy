@@ -1,6 +1,7 @@
 // Reaches the production owned-result owner with typed, minimal plan views.
 // This is not whole GraphPlan admission or a replacement ownership solver.
 import "../../../src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
+import "../../../src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_nested_array_literal_operand_owner.pgy";
 
 func OwnedResultProbePlan(layers: Int, mode: String) -> DirectMirScalarCfgGraphPlan
 {
@@ -236,7 +237,7 @@ func OwnedResultProbePlan(layers: Int, mode: String) -> DirectMirScalarCfgGraphP
             empty.opaque_readonly_zones, empty.array_int_value_result,
             empty.array_bool_abi,
             empty.array_string_abi, empty.array_string_boundary,
-            empty.collection_ownership, empty.owned_array_string_move);
+            empty.collection_ownership, empty.owned_array_string_move, empty.resource_slot);
     let concat: CompilerRuntimeCallAbiFact = CompilerRuntimeCallAbiStringConcatFact();
     return DirectMirScalarCfgGraphPlan(true, "owner-probe", 1, 1, 1, 1,
         "owner-probe", 1, partition, strings, localTypes, ints, strings, ints,
@@ -244,7 +245,8 @@ func OwnedResultProbePlan(layers: Int, mode: String) -> DirectMirScalarCfgGraphP
         blockOperationStarts, blockOperationCounts, ints, ints, ints, ints, ints,
         strings, strings, operationKinds, operationResults, ints, ints, ints,
         ints, strings, strings, ints, ints, ints, ints,
-        DirectMirScalarCfgRangeFactSetEmpty(), concat.runtime_call_abi_id, program);
+        DirectMirScalarCfgRangeFactSetEmpty(), concat.runtime_call_abi_id, program,
+        DirectMirOwnedMemberModePlanEmpty());
 }
 
 func Main() -> Void

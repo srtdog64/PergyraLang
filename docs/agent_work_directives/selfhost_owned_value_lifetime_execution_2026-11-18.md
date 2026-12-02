@@ -248,9 +248,9 @@ differs between caller paths.
   call to a distinct actual with an admitted release recipe. Prove that the
   candidate is independent and unused after transfer. The matching-recipe
   case is a control. At the fixed 1648 input, preserving and publishing exits
-  leave different recipes. The value-result boundary must preserve that
-  distinction through to the actual owner's cleanup. Unproved recipes and
-  surviving aliases cannot confer release authority.
+  leave different recipes. The [approved private inout state](../truth/decisions/2026-12-03_private_inout_field_retirement_state.md)
+  carries the current recipe to the actual owner's cleanup. Unproved recipes
+  and surviving aliases cannot confer release authority.
   Emit the RHS first, retire the old field, then install the new descriptor
   and clear its moved local. The existing exit cleanup handles the paths
   before a store. Ordinary inout copy-out publishes the new field. Both
@@ -258,6 +258,8 @@ differs between caller paths.
   false results across a forwarding call, a repeated call, a mismatched or
   escaped actual, and a differing release recipe. Compare actual output and
   retirement under the installed C and LLVM targets.
+  The [mixed-recipe run](../truth/evidence/2026-12-03_inout_field_retirement.md)
+  records the installed backend coverage and its runtime check.
 - **Next array release at 2450.** Carry the registered, exact compiler caller
   through typed call admission. An Array of plain scalar elements can use
   the existing backing-only operation and its storage lifetime verification.
@@ -269,9 +271,9 @@ differs between caller paths.
   connected. The [registered scalar release run](../truth/evidence/2026-12-03_registered_scalar_array_retirement.md)
   covers the owned Bool and Int leaves and records the next fixed-input refusal.
 - **Forbidden paths.** No root-only address for a member, fallback handler,
-  output-Boolean inference, pointer-equality inference, runtime ownership
-  flags, new syntax, copying a descriptor to manufacture authority, or
-  release by a borrower. Keep all unaffected cases at the existing owners.
+  output-Boolean inference, pointer-equality inference, new syntax, copying a
+  descriptor to manufacture authority, or release by a borrower. Limit private
+  retirement state to the proved field and its value-result call path.
 - **Next admitted input gap after the member operations.** The fixed
   program contains eight indexed assignments to value-result
   `Array<Bool>` formals. The first is `blocked[row] = true` in

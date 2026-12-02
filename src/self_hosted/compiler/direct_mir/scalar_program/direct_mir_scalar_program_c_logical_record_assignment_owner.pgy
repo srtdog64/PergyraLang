@@ -98,7 +98,8 @@ func DirectMirScalarProgramCLogicalRecordArrayIndexedAssignment(
 }
 
 func DirectMirScalarProgramCLogicalRecordAssignment(
-    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int,
+    ref plan: DirectMirScalarCfgGraphPlan, ref lifetime: DirectMirOwnedLocalLifetimeFact,
+    routine: Int, operation: Int,
     ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
     array_string_projection: Option<DirectMirArrayStringAbiProjection>,
     target: CompilerTargetProjectionFact
@@ -106,7 +107,7 @@ func DirectMirScalarProgramCLogicalRecordAssignment(
     if plan.operation_kinds[operation] ==
             DirectMirScalarCfgOpLogicalRecordMemberRebind() {
         return DirectMirScalarProgramCLogicalRecordMemberRebind(
-            plan, routine, operation, runtime, array_string_projection, target);
+            plan, lifetime, routine, operation, runtime, array_string_projection, target);
     }
     return DirectMirScalarProgramCLogicalRecordArrayIndexedAssignment(
         plan, routine, operation, runtime, array_string_projection, target);

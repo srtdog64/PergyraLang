@@ -37,7 +37,8 @@ import "../scalar_program/direct_mir_scalar_program_payload_free_enum_result_pre
 import "direct_mir_scalar_cfg_region_scope_owner.pgy";
 
 func DirectMirScalarCfgEmitProgramC(
-    ref plan: DirectMirScalarCfgGraphPlan, formatted_print: CompilerRuntimeCallAbiFact,
+    ref plan: DirectMirScalarCfgGraphPlan, ref lifetime: DirectMirOwnedLocalLifetimeFact,
+    formatted_print: CompilerRuntimeCallAbiFact,
     process_exit: CompilerRuntimeCallAbiFact,
     ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
     int_line_format: String, string_line_format: String, int_c_type: String,
@@ -45,7 +46,6 @@ func DirectMirScalarCfgEmitProgramC(
     if !DirectMirScalarCfgProgramExtensionReadyForPlan(plan) {
         Die("direct MIR scalar CFG program C projection is invalid");
     }
-    let lifetime: DirectMirOwnedLocalLifetimeFact = DirectMirOwnedLocalLifetimeFromPlan(plan);
     let output_allocator: Allocator = AllocatorResult();
     let output: TextBuilder = TextBuilderNew(4096);
     TextBuilderAppend(output,

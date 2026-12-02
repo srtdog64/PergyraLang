@@ -1,6 +1,7 @@
 // Scalar-CFG C signature projection.
 
 import "direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "../../owned_local_lifetime_storage_emission_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_option_int_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_option_string_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_option_bool_owner.pgy";
@@ -136,6 +137,9 @@ func DirectMirScalarCfgProgramCSignature(ref plan: DirectMirScalarCfgGraphPlan,
         output = Concat(output, Concat(
             "pgy_param_", ToString(ordinal)));
         if value_result { output = Concat(output, "_mutref"); }
+        if DirectMirOwnedMemberModeParameterAt(plan, routine, ordinal) {
+            output = output + ", bool *" + DirectMirOwnedMemberModeParameterName(ordinal, false);
+        }
         ordinal = ordinal + 1;
     }
     output = Concat(output, ")");

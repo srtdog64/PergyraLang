@@ -1,7 +1,7 @@
 # Current blocker
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-03 KST on the [installed-driver run](../evidence/2026-12-03_registered_scalar_array_retirement.md).
+Checked 2026-12-03 KST on the [installed-driver run](../evidence/2026-12-03_inout_field_retirement.md).
 Published revision and CI are in [main](main.md).
 
 ## Ownership automation
@@ -10,17 +10,12 @@ Published revision and CI are in [main](main.md).
   stopped at **2573**, `ArrayPop(prefixes)` in
   `SemanticAstCollectionOwnershipScanIntoVerdict` (statement admission,
   block 13, row 49986). [Measurements](measurements.md)
-- At 1648, the admitted callee store must retire the displaced field
-  with the actual caller's authority. The preserving exit keeps the
-  original field. The incoming elements are borrowed and the new
-  candidate owns its elements. The actual field generation and
-  corresponding cleanup obligation must travel through the existing
-  value-result boundary. The identical Bool results cannot select a
-  release recipe. A mismatched formal or live loan grants no release.
-- The combined 1648 draft does not yet build from Pergyra source.
-  Its first refusal is recorded in the installed-driver run. The
-  isolated 2450 change and the intervening Clone consumers were built
-  and tested together.
+- At 1648, the admitted store path now carries the caller's exact field
+  retirement state through the value-result call. The C and LLVM
+  fixtures execute identical Bool results with borrowed and owned
+  arrays, a nested field, forwarding, and repeated publication. The
+  canonical replay stops during statement admission before its
+  whole-program retirement proof is emitted.
 - The independent push control at 6014 reaches the same `statement`
   refusal on C and LLVM. The phi-predecessor frame owns the query's
   Array-of-record. It needs each inserted Array<Int> field's transfer
