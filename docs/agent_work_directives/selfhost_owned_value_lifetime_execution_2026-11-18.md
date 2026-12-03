@@ -236,6 +236,14 @@ differs between caller paths.
   exit fact gives its cleanup recipe. The record recipe covers what the
   constructor took, and the backend must consume both facts.
 
+- **Explicit owned String push at 3816.** The typed `ArrayPushOwnedString`
+  statement already identifies its effect, and the owned collection CFG
+  checks the receiver's current generation. Carry that decision through the
+  existing instruction effect rows to both general emitters. Require the
+  semantic receipt where an ordinary `ArrayPush` acquires an inferred owned
+  effect. Check the own-String singleton, its explicit pushes, and deep drop
+  in C and LLVM with the original fixed input and the replacement gate.
+
 - **Objective.** Compile the fixed DRV-2 through the existing C and LLVM
   graph plan while preserving the owner of each backing. Integrate the
   two reached places on the same validation boundary. Preserve the raw

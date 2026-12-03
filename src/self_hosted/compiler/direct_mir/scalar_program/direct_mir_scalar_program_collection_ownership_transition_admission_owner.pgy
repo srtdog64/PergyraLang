@@ -328,14 +328,12 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                         return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
                     }
                 } else {
-                    let cfg_drop_ready: Bool = !receipt_present &&
-                        expected_effect == 3 && states[tracked] ==
-                            DirectMirCollectionOwnershipStateRetired();
-                    if cfg_drop_ready {
-                        // Member-move rows deliberately do not project a
-                        // separate owned-effect receipt.  The exact typed
-                        // drop operation and retired CFG terminal are the
-                        // single proof consumed by the emitters.
+                    let explicit_owned_effect: Bool = !receipt_present &&
+                        ((expected_effect == 3 && states[tracked] == DirectMirCollectionOwnershipStateRetired()) ||
+                         (expected_effect == 1 && storage.operations.kinds[operation] == DirectMirScalarCfgOpExpressionStatement()));
+                    if explicit_owned_effect {
+                        // The typed builtin and the receiver's CFG proof
+                        // already determine the effect of an explicit call.
                         cfg_derived_effect = expected_effect;
                     } else {
                         if expected_effect == 0 || !receipt_present ||

@@ -1,16 +1,16 @@
 # Current blocker
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-03 KST on the [fixed-input run](../evidence/2026-12-03_drv2_loop_constructor_handoff.md).
+Checked 2026-12-03 KST on the [fixed-input run](../evidence/2026-12-03_drv2_constructor_exit_replay.md).
 Published revision and CI are in [main](main.md).
 
 ## Ownership automation
 
-- The fixed DRV-2 replay passed **2573** on C and LLVM. Both stopped at
-  **2694**, collection ownership transition in
-  `SemanticAstFutureLifecycleAdmissionFromFacts`. The loop re-enters
-  the two Array<String> births after their constructor handoff, which
-  the collection CFG has not consumed. [Measurements](measurements.md)
+- In `2137e549a` the fixed DRV-2 replay passed **2694** and **2723** on C
+  and LLVM. Both stopped at **3816**, collection ownership transition in
+  `CodegenPrefixOwnedStatementLine`. The next gate checks the explicit
+  owned String push against the typed receiver and its effect record.
+  [Measurements](measurements.md)
 - The [independent routine census](../evidence/2026-12-03_drv2_independent_routine_census.md)
   found 69 candidate refusals across the fixed input. The constructor
   handoff group covers two routines and four source bindings. Use a

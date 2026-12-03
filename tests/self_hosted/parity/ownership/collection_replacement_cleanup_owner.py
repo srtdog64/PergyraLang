@@ -124,6 +124,12 @@ emitted = run('repeat-before-handoff.mir', [driver, '--emit-mir-json-verified', 
 require(emitted.returncode == 0 and skip_handoff_mir.exists(), 're-entry control MIR production failed')
 handoff_mutations.append(('repeat-before-handoff', skip_handoff_mir))
 
+explicit_push_mir = work / 'explicit-owned-push.mir.json'
+emitted = run('explicit-owned-push.mir', [driver, '--emit-mir-json-verified',
+              'tests/self_hosted/parity/fixture/explicit_owned_string_push.pgy',
+              '-o', explicit_push_mir.relative_to(root)])
+require(emitted.returncode == 0 and explicit_push_mir.exists(), 'explicit owned push MIR production failed')
+
 for backend, extension in [('c', 'c'), ('llvm', 'll')]:
     extra = [] if backend == 'c' else [runtime]
     for name, source, expected in cases:
@@ -179,7 +185,8 @@ for backend, extension in [('c', 'c'), ('llvm', 'll')]:
                     'physical observer missed cleanup before RHS evaluation')
 
     for name, source, expected in [('handoff', handoff_mir, b'0\n9\n30\n7\n'),
-                                   ('exit-before-handoff', early_exit_mir, b'0\n0\n19\n7\n')]:
+                                   ('exit-before-handoff', early_exit_mir, b'0\n0\n19\n7\n'),
+                                   ('explicit-owned-push', explicit_push_mir, b'header: ownership check done\n')]:
         stem = name + '.' + backend
         artifact = work / (name + '.' + extension)
         emitted = run(stem + '.emit', [driver, '--mir-json-backend=' + backend,

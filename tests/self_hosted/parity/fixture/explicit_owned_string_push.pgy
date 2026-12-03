@@ -1,0 +1,15 @@
+func Join(own fragment: String, suffix: String) -> String {
+    let terminated: String = Concat(fragment, suffix);
+    let output: String = Concat("header: ", terminated);
+    var fragments: Array<String> = [fragment];
+    ArrayPushOwnedString(fragments, terminated);
+    ArrayDropOwnedStrings(fragments);
+    return output;
+}
+
+func Main() -> Int {
+    let text: String = Concat("ownership", " check");
+    let output: String = Join(text, " done");
+    Log(output);
+    return 0;
+}

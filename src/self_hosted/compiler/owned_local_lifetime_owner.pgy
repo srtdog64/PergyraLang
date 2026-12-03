@@ -261,9 +261,9 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
                         // after its complete recipe is proved below.
                     } else if call_carriage == "owner-handle" {
                         transferred[origins[child]] = true;
-                    } else if kind == DirectMirScalarProgramExprArrayStringPushOwned() && edge == 0 &&
-                        plan.local_types[origins[child]] == CompilerAbiLayoutArrayStringTypeName() {
-                        // The sealed collection transition retains descriptor ownership.
+                    } else if kind == DirectMirScalarProgramExprArrayStringPushOwned() &&
+                        (edge == 1 || plan.local_types[origins[child]] == CompilerAbiLayoutArrayStringTypeName()) {
+                        // The receiver keeps its descriptor and the runtime copies the element.
                     } else if edge == 0 && node == plan.program.expressions.graph_roots[graph] &&
                         graph_observations[graph] && !return_carrier && target < 0 &&
                         DirectMirScalarProgramArrayTransformNodeReady(plan.program.expressions, node) {
