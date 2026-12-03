@@ -15,12 +15,12 @@ struct DirectMirScalarProgramCollectionOwnershipTransitionFact {
     // 0: no replacement proof; 1: storage only; 2: owned String elements.
     let replacement_modes: Array<Int>;
     // 1 when the semantic verdict handed the binding's storage to a record
-    // (disposition "handed-off"): its terminal state is the element ownership
-    // at the hand-off, and the binding itself releases nothing.
+    // (disposition "handed-off"). A re-entered birth also carries the exact
+    // handoff and a separate terminal source state for its exit cleanup.
     let handed_off: Array<Int>;
     // A re-entered birth may skip source cleanup only with a consuming
     // constructor operation, which must receive the field's release recipe.
-    let constructor_handoffs: Array<Int>;
+    let constructor_handoffs: Array<DirectMirCollectionOwnershipConstructorHandoff>;
     // Exact instruction receipts, keyed by the global MIR operation ordinal.
     // Emitters consume these rows instead of reconstructing ownership effects
     // from an operation kind or terminal local state.
@@ -38,7 +38,7 @@ func DirectMirCollectionOwnershipTransitionUnsealed(
     let operations: Array<Int> = []; let effects: Array<Int> = [];
     return DirectMirScalarProgramCollectionOwnershipTransitionFact(
         valid, 0, routines, locals, bindings, states, [], states, states,
-        operations, operations, effects
+        [], operations, effects
     );
 }
 
@@ -64,7 +64,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionFactDigest(
     hash = DirectMirScalarCfgHashInts(hash, fact.terminal_states);
     hash = DirectMirScalarCfgHashInts(hash, fact.replacement_modes);
     hash = DirectMirScalarCfgHashInts(hash, fact.handed_off);
-    hash = DirectMirScalarCfgHashInts(hash, fact.constructor_handoffs);
+    hash = DirectMirCollectionOwnershipConstructorHandoffDigest(hash, fact.constructor_handoffs);
     hash = DirectMirScalarCfgHashInts(hash, fact.operation_ordinals);
     hash = DirectMirScalarCfgHashInts(hash, fact.operation_effect_kinds);
     return DirectMirCfgBoundedDigest(
@@ -119,16 +119,17 @@ func DirectMirScalarProgramCollectionOwnershipTransitionFactReady(
             return false;
         }
         let mode: Int = fact.replacement_modes[row];
-        // A handed-off binding owns nothing left to replace or retire.
-        if fact.handed_off[row] < 0 || fact.handed_off[row] > 1 ||
-            fact.constructor_handoffs[row] < -1 ||
-            (fact.constructor_handoffs[row] >= 0 && (fact.handed_off[row] != 1 ||
-                fact.terminal_states[row] > DirectMirCollectionOwnershipStateOwned())) ||
-            (fact.handed_off[row] == 1 && (mode != 0 ||
-                fact.terminal_states[row] == DirectMirCollectionOwnershipStateRetired() ||
-                fact.terminal_states[row] == DirectMirCollectionOwnershipStateByExit())) {
-            return false;
-        }
+        let transfer_operation: Int = fact.constructor_handoffs[row].operation;
+        let transfer_elements: Int = fact.constructor_handoffs[row].element_state;
+        if fact.handed_off[row] < 0 || fact.handed_off[row] > 1 || transfer_operation < -1 ||
+            (fact.handed_off[row] == 1 && mode != 0) { return false; }
+        if transfer_operation >= 0 {
+            if fact.handed_off[row] != 1 || transfer_elements < DirectMirCollectionOwnershipStateEmpty() ||
+                transfer_elements > DirectMirCollectionOwnershipStateOwned() ||
+                fact.terminal_states[row] == DirectMirCollectionOwnershipStateUnknown() { return false; }
+        } else if transfer_elements != 0 || (fact.handed_off[row] == 1 &&
+            (fact.terminal_states[row] == DirectMirCollectionOwnershipStateRetired() ||
+             fact.terminal_states[row] == DirectMirCollectionOwnershipStateByExit())) { return false; }
         if mode < 0 || mode > 2 ||
             (mode == 2 && fact.terminal_states[row] != DirectMirCollectionOwnershipStateOwned()) ||
             (mode == 1 && fact.terminal_states[row] != DirectMirCollectionOwnershipStateEmpty() &&

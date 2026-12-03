@@ -79,7 +79,7 @@ func DirectMirCollectionOwnershipCfgTerminalState(
     local_row: Int,
     initial_state: Int,
     empty_literal: Bool, allow_by_exit: Bool, transition_row: Int, handoff_operation: Int,
-    inout preceding_generation: Int,
+    inout preceding_generation: Int, inout handoff_state: Int,
     inout exit_states: Array<DirectMirCollectionOwnershipExitState>
 ) -> Int {
     let block_count: Int = ArrayLength(index.block_starts);
@@ -137,7 +137,6 @@ func DirectMirCollectionOwnershipCfgTerminalState(
     }
 
     var changed: Bool = true;
-    var handoff_state: Int = 0;
     var iteration: Int = 0;
     let iteration_limit: Int = block_count * 8 + 1;
     while changed && iteration < iteration_limit {
@@ -186,17 +185,23 @@ func DirectMirCollectionOwnershipCfgTerminalState(
         if preceding_generation != 0 || handoff_state == 0 { return 0; }
         block_row = 0;
         while block_row < block_count {
-            if index.block_reachable[block_row] && (outputs[block_row] == 0 ||
-                (index.block_succ_true[block_row] < 0 && index.block_succ_false[block_row] < 0 &&
-                 outputs[block_row] != unborn)) { return 0; }
+            if index.block_reachable[block_row] && index.block_succ_true[block_row] < 0 &&
+                index.block_succ_false[block_row] < 0 {
+                let exit_state: Int = outputs[block_row];
+                if exit_state == unborn {
+                    // The source has no backing on this exit. A different
+                    // exit can still own a generation that never transferred.
+                    ArraySet(outputs, block_row, DirectMirCollectionOwnershipStateRetired());
+                } else if exit_state < DirectMirCollectionOwnershipStateEmpty() ||
+                    exit_state > DirectMirCollectionOwnershipStateOwned() { return 0; }
+            }
             block_row = block_row + 1;
         }
-        return handoff_state;
     }
 
     let terminal: Int = DirectMirCollectionOwnershipCfgExitState(
         index, outputs, block_start, transition_row, preceding_generation,
-        empty_literal && allow_by_exit, exit_states);
+        empty_literal && (allow_by_exit || handoff_operation >= 0), exit_states);
     if terminal == DirectMirCollectionOwnershipStateByExit() &&
         DirectMirArrayStringElementLoanLeavesRoutine(storage, expressions, routine, local_row) {
         return 0;

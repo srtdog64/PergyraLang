@@ -113,7 +113,16 @@ early_exit_mir = work / 'exit-before-handoff.mir.json'
 emitted = run('exit-before-handoff.mir', [driver, '--emit-mir-json-verified', early_exit.relative_to(root),
               '-o', early_exit_mir.relative_to(root)])
 require(emitted.returncode == 0 and early_exit_mir.exists(), 'early exit control MIR production failed')
-handoff_mutations.append(('exit-before-handoff', early_exit_mir))
+
+skip_handoff = work / 'repeat-before-handoff.pgy'
+skip_handoff.write_text((root / handoff_source).read_text().replace(
+    '        let bindings: Bindings =',
+    '        if index == 0 { index = index + 1; continue; }\n        let bindings: Bindings =', 1))
+skip_handoff_mir = work / 'repeat-before-handoff.mir.json'
+emitted = run('repeat-before-handoff.mir', [driver, '--emit-mir-json-verified', skip_handoff.relative_to(root),
+              '-o', skip_handoff_mir.relative_to(root)])
+require(emitted.returncode == 0 and skip_handoff_mir.exists(), 're-entry control MIR production failed')
+handoff_mutations.append(('repeat-before-handoff', skip_handoff_mir))
 
 for backend, extension in [('c', 'c'), ('llvm', 'll')]:
     extra = [] if backend == 'c' else [runtime]
@@ -169,26 +178,29 @@ for backend, extension in [('c', 'c'), ('llvm', 'll')]:
             require(premature.returncode != 0 and b'peak=1' in premature.stderr,
                     'physical observer missed cleanup before RHS evaluation')
 
-    artifact = work / ('handoff.' + extension)
-    emitted = run(backend + '.handoff.emit', [driver, '--mir-json-backend=' + backend,
-                handoff_mir.relative_to(root), '-o', artifact.relative_to(root)])
-    require(emitted.returncode == 0 and artifact.exists(), backend + ' constructor handoff lowering failed')
-    sanitized = artifact
-    if backend == 'llvm':
-        text, changed = re.subn(r'(?m)^(define [^{]*\))([^{]*)\{[^\S\n]*$',
-                                r'\1\2 sanitize_address {', artifact.read_text())
-        require(changed > 0, 'constructor handoff IR has no functions to sanitize')
-        sanitized = work / 'handoff.asan.ll'
-        sanitized.write_text(text)
-    exe = work / ('handoff.' + backend + '.exe')
-    built = run(backend + '.handoff.build', flags + [sanitized, *extra, '-lm', '-o', exe])
-    require(built.returncode == 0, backend + ' constructor handoff sanitizer build failed')
-    executed = run(backend + '.handoff.run', [exe], env=env, timeout=10)
-    require(executed.returncode == 0 and executed.stdout == b'0\n9\n30\n7\n' and not executed.stderr,
-            backend + ' constructor handoff failed output, memory, or lifetime check')
-    summary['runs'].append({'input': 'constructor-handoff', 'backend': backend,
-                            'artifact_sha256': hashlib.sha256(artifact.read_bytes()).hexdigest(),
-                            'memory': 'ASan/LSan clean'})
+    for name, source, expected in [('handoff', handoff_mir, b'0\n9\n30\n7\n'),
+                                   ('exit-before-handoff', early_exit_mir, b'0\n0\n19\n7\n')]:
+        stem = name + '.' + backend
+        artifact = work / (name + '.' + extension)
+        emitted = run(stem + '.emit', [driver, '--mir-json-backend=' + backend,
+                      source.relative_to(root), '-o', artifact.relative_to(root)])
+        require(emitted.returncode == 0 and artifact.exists(), stem + ' lowering failed')
+        sanitized = artifact
+        if backend == 'llvm':
+            text, changed = re.subn(r'(?m)^(define [^{]*\))([^{]*)\{[^\S\n]*$',
+                                    r'\1\2 sanitize_address {', artifact.read_text())
+            require(changed > 0, stem + ' has no functions to sanitize')
+            sanitized = work / (name + '.asan.ll')
+            sanitized.write_text(text)
+        exe = work / (stem + '.exe')
+        built = run(stem + '.build', flags + [sanitized, *extra, '-lm', '-o', exe])
+        require(built.returncode == 0, stem + ' sanitizer build failed')
+        executed = run(stem + '.run', [exe], env=env, timeout=10)
+        require(executed.returncode == 0 and executed.stdout == expected and not executed.stderr,
+                stem + ' failed output, memory, or lifetime check')
+        summary['runs'].append({'input': name, 'backend': backend,
+                                'artifact_sha256': hashlib.sha256(artifact.read_bytes()).hexdigest(),
+                                'memory': 'ASan/LSan clean'})
     for mutation, source in handoff_mutations:
         artifact = work / (mutation + '.' + extension)
         rejected = run(backend + '.' + mutation, [driver, '--mir-json-backend=' + backend,

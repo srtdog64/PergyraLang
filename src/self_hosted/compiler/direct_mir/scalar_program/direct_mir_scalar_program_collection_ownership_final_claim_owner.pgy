@@ -16,6 +16,24 @@ struct DirectMirCollectionOwnershipExitState {
     let state: Int;
 }
 
+struct DirectMirCollectionOwnershipConstructorHandoff {
+    let operation: Int;
+    let element_state: Int;
+}
+
+func DirectMirCollectionOwnershipConstructorHandoffDigest(
+    hash: Long, ref handoffs: Array<DirectMirCollectionOwnershipConstructorHandoff>
+) -> Long {
+    var digest: Long = DirectMirCfgHashInt(hash, ArrayLength(handoffs));
+    var row: Int = 0;
+    while row < ArrayLength(handoffs) {
+        digest = DirectMirCfgHashInt(digest, handoffs[row].operation);
+        digest = DirectMirCfgHashInt(digest, handoffs[row].element_state);
+        row = row + 1;
+    }
+    return digest;
+}
+
 func DirectMirCollectionOwnershipCfgStateJoin(left: Int, right: Int) -> Int {
     if left == 0 { return right; }
     if right == 0 || left == right { return left; }

@@ -8,12 +8,14 @@ func Check(state: Int, mode: Int, present: Bool, handed: Int) -> Bool {
     var replacements: Array<Int> = [];
     if present { ArrayPush(replacements, mode); }
     let handed_off: Array<Int> = [handed];
+    let no_handoff: Array<DirectMirCollectionOwnershipConstructorHandoff> =
+        [DirectMirCollectionOwnershipConstructorHandoff(-1, 0)];
     let operations: Array<Int> = [];
     let effects: Array<Int> = [];
     let fact: DirectMirScalarProgramCollectionOwnershipTransitionFact =
         DirectMirScalarProgramCollectionOwnershipTransitionFact(
             true, 0, routines, locals, bindings, states, [], replacements,
-            handed_off, [-1], operations, effects);
+            handed_off, no_handoff, operations, effects);
     let sealed: DirectMirScalarProgramCollectionOwnershipTransitionFact =
         DirectMirScalarProgramCollectionOwnershipTransitionFactWithDigest(fact);
     return DirectMirScalarProgramCollectionOwnershipTransitionFactReady(sealed);

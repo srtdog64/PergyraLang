@@ -229,10 +229,12 @@ differs between caller paths.
   The fixed-input inventory has four loop-local empty births taking this
   path, in routines 2694 and 2723. Match the semantic handoff to the typed
   constructor operand and carry the consuming operation and element state
-  through the existing collection transition fact. Rebirth and every exit
-  must see no remaining source generation. The owned-local recipe is the
-  last ownership consumer. Require it to cover each transferred field
-  before either backend can skip the source release.
+  through the existing collection transition fact. Rebirth must see no
+  remaining source generation. Both canonical routines can return before
+  constructing the record when the local-binding range fails. That exit
+  still owns the current source generation. The existing block-specific
+  exit fact gives its cleanup recipe. The record recipe covers what the
+  constructor took, and the backend must consume both facts.
 
 - **Objective.** Compile the fixed DRV-2 through the existing C and LLVM
   graph plan while preserving the owner of each backing. Integrate the

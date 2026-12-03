@@ -101,6 +101,12 @@ func DirectMirScalarProgramArrayStringCleanupDropSymbol(
 ) -> String {
     let transition: Int = DirectMirScalarProgramCollectionOwnershipTransitionRow(
         plan.program.collection_ownership, routine, local_row);
+    if transition >= 0 && plan.program.collection_ownership.constructor_handoffs[transition].operation >= 0 {
+        // The record holds only generations that reached its constructor.
+        // Its confined recipe must exist before either exit uses this schedule.
+        if !transferred { Die("direct MIR constructor handoff cleanup lacks its record owner"); }
+        return DirectMirScalarProgramArrayStringCleanupDropSymbolFromFacts(plan, routine, local_row, transition, block);
+    }
     let by_exit: Bool = transition >= 0 && plan.program.collection_ownership.terminal_states[transition] ==
         DirectMirCollectionOwnershipStateByExit();
     if transferred {
