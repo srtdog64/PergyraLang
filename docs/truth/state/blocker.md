@@ -6,20 +6,15 @@ Published revision and CI are in [main](main.md).
 
 ## Ownership automation
 
-- In `1497dbefc`, C and LLVM passed **3817** and stopped at **4439**,
-  collection ownership transition in `MirMachineContactCoverageError`.
-  The next gate covers the guarded String set on an empty incoming path
-  and retirement of the `inout` array whose callee appended owned elements.
-  The [focused gate](../evidence/2026-12-03_inout_owned_string_writeback.md)
-  passed. The [first writeback candidate](../evidence/2026-12-03_drv2_inout_reader_regression.md)
-  refused the parser's observing callee at 620 on both targets. Its proof
-  now distinguishes [confined element reads](../evidence/2026-12-03_inout_confined_reader_gates.md)
-  and [passes 620 on both full targets](../evidence/2026-12-03_drv2_inout_recursive_forwarding.md).
-  The tested local candidate still stops at 653, where an `inout` writer is
-  recursive and the caller copies its elements into a text builder.
-  The [recursive writeback control](../evidence/2026-12-03_inout_recursive_forwarding_gates.md)
-  passed on both targets. The fixed-input replay is running on that patch.
-  [Measurements](measurements.md)
+- The [published compiler replay](../evidence/2026-12-03_drv2_returned_clone_replay.md)
+  passed **3817** and stopped at **4439**, in `MirMachineContactCoverageError`,
+  on both backends. That String array needs the same ownership proof through
+  its `inout` calls and the bounds-checked replacement.
+- The [local recursive writeback replay](../evidence/2026-12-03_drv2_inout_owned_pop_boundary.md)
+  cleared 620 and 653 and reached 664 on C and LLVM. The import stack
+  needs its pop checked through the same copy-out chain. The focused
+  [owned mutation control](../evidence/2026-12-03_inout_owned_mutation_gates.md)
+  passes with set and pop. The fixed-input replay of that patch is running.
 - The [independent routine census](../evidence/2026-12-03_drv2_independent_routine_census.md)
   found 69 candidate refusals across the fixed input. The constructor
   handoff group covers two routines and four source bindings. Use a

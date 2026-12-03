@@ -87,13 +87,10 @@ func DirectMirCollectionOwnershipNextState(
          state == DirectMirCollectionOwnershipStateOwned()) {
         return DirectMirCollectionOwnershipStateRetired();
     }
-    if effect == 4 && (state == DirectMirCollectionOwnershipStateOwned() ||
+    if (effect == 4 || effect == 5) && (state == DirectMirCollectionOwnershipStateOwned() ||
         state == DirectMirCollectionOwnershipStateEmpty()) {
-        // An indexed replacement checks its bound before touching the buffer.
+        // A set checks its bound first; pop leaves an empty descriptor alone.
         return state;
-    }
-    if effect == 5 && state == DirectMirCollectionOwnershipStateOwned() {
-        return DirectMirCollectionOwnershipStateOwned();
     }
     // Effect 6 moves a retired local into a new binding: the destination
     // takes the storage, so the source retires without a release. An owned

@@ -164,13 +164,17 @@ emitted = run('owned-inout-writeback.mir', [driver, '--emit-mir-json-verified',
 require(emitted.returncode == 0 and writeback_mir.exists(), 'inout writeback MIR production failed')
 document = json.loads(writeback_mir.read_text())
 callee = next(routine for routine in document['routines'] if routine['name'] == 'Append')
-owned_pushes = [instruction for block in callee['blocks'] for instruction in block['instructions']
-                if (instruction.get('collection_ownership_receipt') or {}).get('kind') == 'owned-string-push']
-require(len(owned_pushes) == 1, 'writeback control needs one owned append receipt')
-owned_pushes[0]['collection_ownership_receipt'] = None
-missing_append_receipt = work / 'missing-inout-append-receipt.mir.json'
-missing_append_receipt.write_text(json.dumps(document, separators=(',', ':')))
-ownership_mutations.append(('missing-inout-append-receipt', missing_append_receipt))
+for mutation, kind in [('missing-inout-append-receipt', 'owned-string-push'),
+                       ('missing-inout-pop-receipt', 'owned-string-pop')]:
+    matching = [instruction for block in callee['blocks'] for instruction in block['instructions']
+                if (instruction.get('collection_ownership_receipt') or {}).get('kind') == kind]
+    require(matching, 'writeback control needs a ' + kind + ' receipt')
+    receipt = matching[0]['collection_ownership_receipt']
+    matching[0]['collection_ownership_receipt'] = None
+    target = work / (mutation + '.mir.json')
+    target.write_text(json.dumps(document, separators=(',', ':')))
+    ownership_mutations.append((mutation, target))
+    matching[0]['collection_ownership_receipt'] = receipt
 
 for backend, extension in [('c', 'c'), ('llvm', 'll')]:
     extra = [] if backend == 'c' else [runtime]
@@ -255,9 +259,9 @@ for backend, extension in [('c', 'c'), ('llvm', 'll')]:
             memory = f'ownership: allocations=4 frees=4 live=0 freed_bytes={freed_bytes} peak=4\n'.encode()
         elif name == 'owned-inout-writeback':
             observer = [root / 'tests/cases/collection_replacement/observe_alloc.c',
-                        '-Wl,--wrap=malloc,--wrap=realloc,--wrap=free', '-DPGY_EXPECT_ALLOCATIONS=56',
-                        '-DPGY_EXPECT_BYTES=1112', '-DPGY_EXPECT_PEAK=7']
-            memory = b'ownership: allocations=56 frees=56 live=0 freed_bytes=1112 peak=7\n'
+                        '-Wl,--wrap=malloc,--wrap=realloc,--wrap=free', '-DPGY_EXPECT_ALLOCATIONS=59',
+                        '-DPGY_EXPECT_BYTES=1149', '-DPGY_EXPECT_PEAK=7']
+            memory = b'ownership: allocations=59 frees=59 live=0 freed_bytes=1149 peak=7\n'
         built = run(stem + '.build', flags + [sanitized, *extra, *observer, '-lm', '-o', exe])
         require(built.returncode == 0, stem + ' sanitizer build failed')
         executed = run(stem + '.run', [exe], env=env, timeout=10)

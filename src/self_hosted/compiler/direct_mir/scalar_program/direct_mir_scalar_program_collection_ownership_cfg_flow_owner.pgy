@@ -13,7 +13,7 @@ func DirectMirCollectionOwnershipCfgBlockOutput(
     ref storage: DirectMirScalarCfgProgramGraphStorage,
     ref expressions: DirectMirScalarProgramExpressionSet,
     ref receipt_effects: Array<Int>,
-    ref append_graphs: Array<Int>,
+    ref call_effects: Array<DirectMirCollectionOwnershipGraphEffect>,
     operation_offset: Int,
     block: Int,
     local_row: Int,
@@ -49,12 +49,11 @@ func DirectMirCollectionOwnershipCfgBlockOutput(
         let effect: Int = DirectMirCollectionOwnershipExpectedOperationEffect(
             storage, expressions, operation, receipt_effect, operation_local
         );
-        if DirectMirCollectionOwnershipInoutAppendInGraph(append_graphs,
-                storage.operations.expression_rows[operation]) ||
-            DirectMirCollectionOwnershipInoutAppendInGraph(append_graphs,
-                storage.operations.secondary_expression_rows[operation]) {
+        let call_effect: Int = DirectMirCollectionOwnershipInoutEffectAcrossGraphs(call_effects,
+            storage.operations.expression_rows[operation], storage.operations.secondary_expression_rows[operation]);
+        if call_effect != 0 {
             if (effect != 0 && operation_local == local_row) || operation == handoff_operation { return 0; }
-            state = DirectMirCollectionOwnershipNextState(state, 1);
+            state = DirectMirCollectionOwnershipNextState(state, call_effect);
             if state == 0 { return 0; }
         }
         if effect != 0 && operation_local == local_row {
@@ -76,13 +75,12 @@ func DirectMirCollectionOwnershipCfgBlockOutput(
             expressions, storage.blocks.condition_expression_rows[block], local_row) > 0 ||
         !DirectMirScalarProgramReturnExpressionLocalUseAbsent(
             expressions, storage.blocks.return_expression_rows[block], local_row)) { return 0; }
-    if DirectMirCollectionOwnershipInoutAppendInGraph(append_graphs,
-            storage.blocks.condition_expression_rows[block]) ||
-        DirectMirCollectionOwnershipInoutAppendInGraph(append_graphs,
-            storage.blocks.return_expression_rows[block]) {
+    let exit_effect: Int = DirectMirCollectionOwnershipInoutEffectAcrossGraphs(call_effects,
+        storage.blocks.condition_expression_rows[block], storage.blocks.return_expression_rows[block]);
+    if exit_effect != 0 {
         // A skipped branch still owns the empty descriptor, which can use
         // the same deep cleanup as a path where the call appended elements.
-        return DirectMirCollectionOwnershipNextState(state, 1);
+        return DirectMirCollectionOwnershipNextState(state, exit_effect);
     }
     return state;
 }
@@ -92,7 +90,7 @@ func DirectMirCollectionOwnershipCfgTerminalState(
     ref storage: DirectMirScalarCfgProgramGraphStorage,
     ref expressions: DirectMirScalarProgramExpressionSet,
     ref receipt_effects: Array<Int>,
-    ref append_graphs: Array<Int>,
+    ref call_effects: Array<DirectMirCollectionOwnershipGraphEffect>,
     operation_offset: Int,
     routine: Int,
     local_row: Int,
@@ -180,7 +178,7 @@ func DirectMirCollectionOwnershipCfgTerminalState(
                 }
                 if joined != 0 {
                     let output: Int = DirectMirCollectionOwnershipCfgBlockOutput(
-                        storage, expressions, receipt_effects, append_graphs, operation_offset,
+                        storage, expressions, receipt_effects, call_effects, operation_offset,
                         block_start + block_row,
                         local_row, joined, birth_operation, handoff_operation,
                         preceding_generation, handoff_state

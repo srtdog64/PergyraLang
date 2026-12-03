@@ -5,6 +5,11 @@ func HasSentinel(calls: Array<String>) -> Bool {
 
 func Append(inout calls: Array<String>, row: Int, stop: Int) -> Bool {
     if HasSentinel(calls) { return false; }
+    if row == 77 {
+        ArrayPush(calls, Concat("scratch:", ToString(row)));
+        ArraySet(calls, ArrayLength(calls) - 1, "");
+        ArrayPop(calls);
+    }
     ArrayPush(calls, Concat("contact:", ToString(row)));
     return row != stop;
 }
@@ -53,7 +58,7 @@ func AppendAndReturn(row: Int) -> Bool {
 
 func AppendAndInspect(row: Int) -> Void {
     var calls: Array<String> = [];
-    let complete: Bool = Append(calls, row, 4);
+    let complete: Bool = AppendForwarded(calls, row, 4, 2);
     let output: TextBuilder = TextBuilderNew(16);
     if complete {
         TextBuilderAppend(output, calls[0]);
@@ -68,6 +73,6 @@ func Main() -> Int {
     Log(Check(3, 0));
     Log(Check(4, 2));
     Log(AppendAndReturn(4));
-    AppendAndInspect(1);
+    AppendAndInspect(77);
     return 0;
 }

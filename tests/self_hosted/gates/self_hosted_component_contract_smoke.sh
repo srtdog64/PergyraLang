@@ -1617,7 +1617,7 @@ require_max_lines \
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_owned_array_string_parameter_policy_owner.pgy" 30
 require_max_lines \
-    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_array_string_parameter_mutation_policy_owner.pgy" 250
+    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_array_string_parameter_mutation_policy_owner.pgy" 260
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_llvm_owned_array_string_parameter_binding_owner.pgy" 40
 require_max_lines \

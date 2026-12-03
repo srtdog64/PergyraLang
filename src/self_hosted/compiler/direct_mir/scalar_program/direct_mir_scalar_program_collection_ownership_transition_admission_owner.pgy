@@ -199,9 +199,9 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                 var writebacks: DirectMirCollectionOwnershipInoutGraphs =
                     DirectMirCollectionOwnershipInoutGraphs(true, []);
                 if origin == "empty-literal" && !owned && !retired && !handed {
-                    writebacks = DirectMirCollectionOwnershipInoutAppendGraphs(
+                    writebacks = DirectMirCollectionOwnershipInoutEffectsFromGraphs(
                         fact, storage, expressions, callables, expression_offset, routine, matched_local);
-                    if !writebacks.valid || (ArrayLength(writebacks.appends) > 0 &&
+                    if !writebacks.valid || (ArrayLength(writebacks.effects) > 0 &&
                         DirectMirArrayStringElementLoanLeavesRoutine(storage, expressions, routine, matched_local)) {
                         return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
                     }
@@ -227,9 +227,9 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                     initial_state = flow.terminal;
                     ArrayPush(cfg_rows, ArrayLength(routines) - 1);
                     if flow.replacement { ArraySet(flow_releases, ArrayLength(flow_releases) - 1, 1); }
-                } else if ArrayLength(index.block_starts) != 1 || ArrayLength(writebacks.appends) > 0 {
+                } else if ArrayLength(index.block_starts) != 1 || ArrayLength(writebacks.effects) > 0 {
                     initial_state = DirectMirCollectionOwnershipCfgTerminalState(
-                        index, storage, expressions, receipt_plan.effect_kinds, writebacks.appends,
+                        index, storage, expressions, receipt_plan.effect_kinds, writebacks.effects,
                         operation_offset, routine, matched_local,
                         initial_state, origin == "empty-literal", !retired && !handed,
                         ArrayLength(routines) - 1, -1, preceding_generation, handoff_state, exit_states
@@ -242,7 +242,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                             storage.routines.operation_counts[routine], matched_local, field.callee, field.ordinal);
                         if constructor < 0 { return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid(); }
                         initial_state = DirectMirCollectionOwnershipCfgTerminalState(
-                            index, storage, expressions, receipt_plan.effect_kinds, writebacks.appends,
+                            index, storage, expressions, receipt_plan.effect_kinds, writebacks.effects,
                             operation_offset, routine, matched_local, initial_state, true, false,
                             ArrayLength(routines) - 1, constructor, preceding_generation, handoff_state, exit_states);
                     }

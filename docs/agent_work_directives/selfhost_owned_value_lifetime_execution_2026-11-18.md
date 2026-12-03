@@ -285,6 +285,10 @@ differs between caller paths.
   append, use the admitted runtime ABI that copies the String bytes. A
   recursive writer and a copied text read must execute in the same C/LLVM
   cleanup control.
+  The import stack also sets or pops owned elements. These operations
+  require the same homogeneous input class and preserve it. A set checks
+  bounds and a pop on an empty descriptor leaves it alone. Carry a call's
+  required input class to its CFG use even if the body adds no element.
 
 - **Objective.** Compile the fixed DRV-2 through the existing C and LLVM
   graph plan while preserving the owner of each backing. Integrate the

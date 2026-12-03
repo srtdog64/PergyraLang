@@ -27,13 +27,18 @@ func DirectMirScalarProgramArrayStringParameterMutationReady(
 }
 
 struct DirectMirCollectionOwnershipInoutEffect {
-    let owned_append: Bool;
+    let transition: Int;
     let proved: Bool;
+}
+
+struct DirectMirCollectionOwnershipGraphEffect {
+    let graph: Int;
+    let transition: Int;
 }
 
 struct DirectMirCollectionOwnershipInoutGraphs {
     let valid: Bool;
-    let appends: Array<Int>;
+    let effects: Array<DirectMirCollectionOwnershipGraphEffect>;
 }
 
 struct DirectMirCollectionOwnershipFormal {
@@ -107,7 +112,7 @@ func DirectMirCollectionOwnershipFormalGraphConfined(
 }
 
 // The formal's ordinal determines its copy-out descriptor. A body may leave
-// it alone or append independently owned elements. An unclassified use of the
+// it alone or modify its owned elements. An unclassified use of the
 // descriptor cannot prove an element class for the caller to retire.
 func DirectMirCollectionOwnershipInoutParameterEffect(
     ref fact: DirectMirScalarProgramCollectionOwnershipTransitionFact,
@@ -116,11 +121,11 @@ func DirectMirCollectionOwnershipInoutParameterEffect(
     ref callables: DirectMirScalarCfgProgramCallableInventory,
     callee: Int, parameter: Int, caller: Int, writes: Bool
 ) -> DirectMirCollectionOwnershipInoutEffect {
-    if callee >= caller { return DirectMirCollectionOwnershipInoutEffect(false, false); }
+    if callee >= caller { return DirectMirCollectionOwnershipInoutEffect(0, false); }
     // A call cycle only revisits the same typed obligations. Each admitted
     // body must preserve the element class on every returning path.
     var pending: Array<DirectMirCollectionOwnershipFormal> = [DirectMirCollectionOwnershipFormal(callee, parameter, writes)];
-    var appended: Bool = false;
+    var transition: Int = 0;
     var proved: Bool = true;
     var cursor: Int = 0;
     while cursor < ArrayLength(pending) {
@@ -141,9 +146,12 @@ func DirectMirCollectionOwnershipInoutParameterEffect(
                 if DirectMirScalarProgramArrayMutationParameterTargetKind(kind) &&
                     storage.operations.left_locals[operation] == -1 &&
                     storage.operations.right_locals[operation] == formal.parameter {
-                    if formal.writes && kind == DirectMirScalarCfgOpArrayStringValueResultPush() &&
-                        DirectMirScalarProgramCollectionOwnershipOperationEffect(fact, operation) == 1 {
-                        appended = true;
+                    let effect: Int = DirectMirScalarProgramCollectionOwnershipOperationEffect(fact, operation);
+                    if formal.writes && kind == DirectMirScalarCfgOpArrayStringValueResultPush() && effect == 1 {
+                        transition = 1;
+                    } else if formal.writes && ((kind == DirectMirScalarCfgOpArrayStringSet() && effect == 4) ||
+                               (kind == DirectMirScalarCfgOpArrayStringPop() && effect == 5)) {
+                        if transition == 0 { transition = effect; }
                     } else {
                         proved = false;
                     }
@@ -161,24 +169,24 @@ func DirectMirCollectionOwnershipInoutParameterEffect(
         }
         cursor = cursor + 1;
     }
-    return DirectMirCollectionOwnershipInoutEffect(appended, proved);
+    return DirectMirCollectionOwnershipInoutEffect(transition, proved);
 }
 
-func DirectMirCollectionOwnershipInoutAppendGraphs(
+func DirectMirCollectionOwnershipInoutEffectsFromGraphs(
     ref fact: DirectMirScalarProgramCollectionOwnershipTransitionFact,
     ref storage: DirectMirScalarCfgProgramGraphStorage,
     ref expressions: DirectMirScalarProgramExpressionSet,
     ref callables: DirectMirScalarCfgProgramCallableInventory,
     graph_start: Int, routine: Int, local_row: Int
 ) -> DirectMirCollectionOwnershipInoutGraphs {
-    var appends: Array<Int> = [];
+    var effects: Array<DirectMirCollectionOwnershipGraphEffect> = [];
     var readers: Array<DirectMirCollectionOwnershipFormal> = [];
     var all_proved: Bool = true;
     var graph: Int = graph_start;
     while graph < ArrayLength(expressions.graph_starts) {
         var node: Int = expressions.graph_starts[graph];
         let end: Int = node + expressions.graph_counts[graph];
-        var graph_appends: Bool = false;
+        var graph_transition: Int = 0;
         while node < end {
             let callee: Int = expressions.node_callable_rows[node];
             if expressions.node_kinds[node] == DirectMirScalarProgramExprDirectCall() &&
@@ -188,7 +196,7 @@ func DirectMirCollectionOwnershipInoutAppendGraphs(
                 let callable: Int = callee - 1;
                 var ordinal: Int = 0;
                 var uses: Int = 0;
-                var call_appends: Bool = false;
+                var call_transition: Int = 0;
                 while ordinal < argument_view.count && ordinal < callables.parameter_counts[callable] {
                     let argument: Int = DirectMirScalarProgramArgumentViewAt(expressions, argument_view, ordinal);
                     if argument >= 0 && expressions.node_kinds[argument] == DirectMirScalarProgramExprLocal() &&
@@ -201,7 +209,7 @@ func DirectMirCollectionOwnershipInoutAppendGraphs(
                             let effect: DirectMirCollectionOwnershipInoutEffect =
                                 DirectMirCollectionOwnershipInoutParameterEffect(
                                     fact, storage, expressions, callables, callee, ordinal, routine, true);
-                            if effect.owned_append { call_appends = true; }
+                            if effect.transition == 1 || call_transition == 0 { call_transition = effect.transition; }
                             if !effect.proved { all_proved = false; }
                         } else if carriage == "value" || carriage == "readonly-ref" {
                             ArrayPush(readers, DirectMirCollectionOwnershipFormal(callee, ordinal, false));
@@ -211,18 +219,18 @@ func DirectMirCollectionOwnershipInoutAppendGraphs(
                     }
                     ordinal = ordinal + 1;
                 }
-                if call_appends {
-                    graph_appends = true;
+                if call_transition != 0 {
+                    if call_transition == 1 || graph_transition == 0 { graph_transition = call_transition; }
                     if uses != 1 { all_proved = false; }
                 }
             }
             node = node + 1;
         }
-        if graph_appends { ArrayPush(appends, graph); }
+        if graph_transition != 0 { ArrayPush(effects, DirectMirCollectionOwnershipGraphEffect(graph, graph_transition)); }
         graph = graph + 1;
     }
     var reader: Int = 0;
-    while all_proved && ArrayLength(appends) > 0 && reader < ArrayLength(readers) {
+    while all_proved && ArrayLength(effects) > 0 && reader < ArrayLength(readers) {
         let formal: DirectMirCollectionOwnershipFormal = readers[reader];
         let effect: DirectMirCollectionOwnershipInoutEffect = DirectMirCollectionOwnershipInoutParameterEffect(
             fact, storage, expressions, callables, formal.routine, formal.parameter, routine, false);
@@ -230,14 +238,20 @@ func DirectMirCollectionOwnershipInoutAppendGraphs(
         reader = reader + 1;
     }
     return DirectMirCollectionOwnershipInoutGraphs(
-        all_proved || ArrayLength(appends) == 0, appends);
+        all_proved || ArrayLength(effects) == 0, effects);
 }
 
-func DirectMirCollectionOwnershipInoutAppendInGraph(ref appends: Array<Int>, graph: Int) -> Bool {
+func DirectMirCollectionOwnershipInoutEffectAcrossGraphs(
+    ref effects: Array<DirectMirCollectionOwnershipGraphEffect>, left: Int, right: Int
+) -> Int {
+    var transition: Int = 0;
     var row: Int = 0;
-    while row < ArrayLength(appends) {
-        if appends[row] == graph { return true; }
+    while row < ArrayLength(effects) {
+        if effects[row].graph == left || effects[row].graph == right {
+            if effects[row].transition == 1 { return 1; }
+            transition = effects[row].transition;
+        }
         row = row + 1;
     }
-    return false;
+    return transition;
 }
