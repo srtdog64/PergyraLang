@@ -137,7 +137,7 @@ func IntentSignatureWithFirstParameterShape(
     let changed: DirectMirRoutineSignatureFact = DirectMirRoutineSignatureFact(
         true, 0, signature.row, signature.name, signature.kind, signature.source_syntax_id,
         signature.source_parameter_offset, signature.receiver_carriage, signature.receiver_owner_row, signature.receiver_erased, signature.receiver_type,
-        signature.return_type, signature.param_count, sealed, first, signature.internal_scalar_array_retirement);
+        signature.return_type, signature.param_count, sealed, first, signature.internal_array_retirement);
     return DirectMirRoutineSignatureFactWithDigest(changed, DirectMirRoutineSignatureFactDigest(changed));
 }
 

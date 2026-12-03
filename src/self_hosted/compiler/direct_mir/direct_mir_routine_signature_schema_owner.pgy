@@ -25,7 +25,7 @@ struct DirectMirRoutineSignatureFact {
     let param_count: Int;
     let parameters: DirectMirRoutineParameterSetFact;
     let param: DirectMirRoutineParamFact;
-    let internal_scalar_array_retirement: Bool;
+    let internal_array_retirement: Bool;
 }
 
 func InvalidDirectMirRoutineSignatureFact() -> DirectMirRoutineSignatureFact {
@@ -49,7 +49,7 @@ func DirectMirRoutineSignatureFactDigest(ref fact: DirectMirRoutineSignatureFact
     hash = DirectMirCfgHashString(hash, fact.return_type);
     hash = DirectMirCfgHashInt(hash, fact.param_count);
     hash = DirectMirCfgHashInt(hash, fact.parameters.digest);
-    if fact.internal_scalar_array_retirement { hash = DirectMirCfgHashInt(hash, 1); }
+    if fact.internal_array_retirement { hash = DirectMirCfgHashInt(hash, 1); }
     return DirectMirCfgBoundedDigest(hash);
 }
 
@@ -61,7 +61,7 @@ func DirectMirRoutineSignatureFactWithDigest(
         fact.source_syntax_id, fact.source_parameter_offset,
         fact.receiver_carriage, fact.receiver_owner_row, fact.receiver_erased,
         fact.receiver_type, fact.return_type,
-        fact.param_count, fact.parameters, fact.param, fact.internal_scalar_array_retirement
+        fact.param_count, fact.parameters, fact.param, fact.internal_array_retirement
     );
 }
 

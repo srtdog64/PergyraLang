@@ -93,7 +93,6 @@ func DirectMirRoutineSignatureWithGenericEnvelopeAt(
     let source_path: String = routines.source_module_paths[row];
     let internal_retirement: Bool = param_count == 1 && param.carriage == "owner-handle" &&
         ArrayLength(generic_names) == 0 && routines.kinds[row] == "function" &&
-        (param.type_name == "Array<Int>" || param.type_name == "Array<Bool>") &&
         SemanticCompilerInternalBuiltinCallerReady(
             source_path, "CompilerRetireArrayStorage", symbol, return_type, param_count, param.type_name, true);
     let fact: DirectMirRoutineSignatureFact = DirectMirRoutineSignatureFact(

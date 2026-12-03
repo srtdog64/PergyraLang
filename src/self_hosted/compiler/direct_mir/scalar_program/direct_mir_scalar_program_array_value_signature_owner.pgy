@@ -16,7 +16,8 @@ func DirectMirScalarProgramArrayValueSignatureForCall(
     let actual_type: String = Concat("", actual_types[0]);
     var result_type: String = "";
     if fact.expression_kind == DirectMirScalarProgramExprArrayDropStorage() {
-        if !IsSome(SemanticArrayElementType(actual_type)) { return invalid; }
+        if !IsSome(SemanticArrayElementType(actual_type)) ||
+            (fact.name == "ArrayDrop" && actual_type == CompilerAbiLayoutArrayStringTypeName()) { return invalid; }
         result_type = CompilerAbiLayoutVoidTypeName();
     } else if fact.name == "ArrayLength" {
         let record_array: Bool = IsSome(

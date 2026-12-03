@@ -1,0 +1,33 @@
+// One binding root and ordered member sequence from a typed expression graph.
+import "direct_mir_scalar_program_expression_fact_owner.pgy";
+
+struct DirectMirTypedRecordMemberPath {
+    let root: Int;
+    let member_nodes: Array<Int>;
+}
+
+// Preserve the root so a caller can verify its binding before using the
+// leaf-to-root member sequence.
+func DirectMirTypedRecordMemberPathFromExpression(
+    ref expressions: DirectMirScalarProgramExpressionSet, graph_start: Int, terminal: Int,
+    member_limit: Int
+) -> DirectMirTypedRecordMemberPath {
+    let invalid: DirectMirTypedRecordMemberPath = DirectMirTypedRecordMemberPath(-1, []);
+    if graph_start < 0 || terminal < graph_start ||
+        terminal >= ArrayLength(expressions.node_kinds) { return invalid; }
+    var node: Int = terminal;
+    var members: Array<Int> = [];
+    while expressions.node_kinds[node] == DirectMirScalarProgramExprLogicalRecordMember() {
+        if ArrayLength(members) >= member_limit || node >= ArrayLength(expressions.node_lefts) ||
+            node >= ArrayLength(expressions.node_member_ordinals) ||
+            expressions.node_member_ordinals[node] < 0 { return invalid; }
+        let receiver: Int = expressions.node_lefts[node];
+        if receiver < graph_start || receiver >= node { return invalid; }
+        ArrayPush(members, node);
+        node = receiver;
+    }
+    if ArrayLength(members) == 0 ||
+        (expressions.node_kinds[node] != DirectMirScalarProgramExprParameter() &&
+         expressions.node_kinds[node] != DirectMirScalarProgramExprLocal()) { return invalid; }
+    return DirectMirTypedRecordMemberPath(node, members);
+}

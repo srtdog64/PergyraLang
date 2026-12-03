@@ -2,6 +2,7 @@
 import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_runtime_abi_projection_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_target_owner.pgy";
+import "direct_mir_scalar_program_llvm_type_owner.pgy";
 import "../../../codegen/runtime_abi/collection_runtime_owner.pgy";
 func DirectMirScalarProgramLlvmStringCollectionExpressionAt(
     kind: Int, result: String, left_type: String, left: String, left_address: String, right: String,
@@ -9,10 +10,8 @@ func DirectMirScalarProgramLlvmStringCollectionExpressionAt(
 ) -> DirectMirScalarProgramLlvmStringExpression {
     if kind == DirectMirScalarProgramExprArrayDropStorage() {
         if left_address == "" { return DirectMirScalarProgramLlvmStringExpression(true, false, "", ""); }
-        var descriptor: String = "%pgy.array.int";
-        if left_type == CompilerAbiLayoutArrayBoolTypeName() { descriptor = "%pgy.array.bool"; }
-        else if left_type == CompilerAbiLayoutArrayLongTypeName() { descriptor = "%pgy.array.long"; }
-        else if left_type != CompilerAbiLayoutArrayIntTypeName() {
+        var descriptor: String = DirectMirScalarProgramLlvmType(left_type);
+        if descriptor == "" {
             descriptor = DirectMirScalarProgramLlvmLogicalRecordArrayTypeName(logical_record, left_type);
         }
         if descriptor == "" { return DirectMirScalarProgramLlvmStringExpression(true, false, "", ""); }

@@ -7,6 +7,7 @@ import "direct_mir_scalar_program_hashmap_owner.pgy";
 import "direct_mir_scalar_program_slice_expression_readiness_owner.pgy";
 import "direct_mir_scalar_program_array_string_literal_readiness_owner.pgy";
 import "direct_mir_scalar_program_logical_record_fact_owner.pgy";
+import "direct_mir_scalar_program_typed_record_member_path_owner.pgy";
 import "direct_mir_scalar_program_collection_ownership_binding_local_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_local_ref_identity_owner.pgy";
 import "../../../mir/local_ref_identity_owner.pgy";
@@ -232,26 +233,10 @@ func DirectMirOwnedCollectionMemberDefinitionReady(
         !DirectMirRoutineSignatureFactReady(signature) {
         return false;
     }
-    var members: Array<Int> = [];
-    var node: Int = root;
-    var depth: Int = 0;
-    while node >= 0 && node < ArrayLength(expressions.node_kinds) &&
-            expressions.node_kinds[node] ==
-                DirectMirScalarProgramExprLogicalRecordMember() {
-        if depth >= 64 || node >= ArrayLength(expressions.node_lefts) ||
-            node >= ArrayLength(expressions.node_member_ordinals) ||
-            expressions.node_lefts[node] < 0 ||
-            expressions.node_lefts[node] >= node ||
-            expressions.node_member_ordinals[node] < 0 {
-            return false;
-        }
-        ArrayPush(members, node);
-        node = expressions.node_lefts[node];
-        depth = depth + 1;
-    }
-    if ArrayLength(members) == 0 || node < 0 ||
-        node >= ArrayLength(expressions.node_kinds) ||
-        node >= ArrayLength(expressions.node_types) ||
+    let path: DirectMirTypedRecordMemberPath =
+        DirectMirTypedRecordMemberPathFromExpression(expressions, 0, root, 64);
+    let node: Int = path.root;
+    if node < 0 || node >= ArrayLength(expressions.node_types) ||
         node >= ArrayLength(expressions.node_local_rows) ||
         node >= ArrayLength(expressions.node_parameter_ordinals) {
         return false;
@@ -291,9 +276,9 @@ func DirectMirOwnedCollectionMemberDefinitionReady(
     if current_type == "" || current_type != expressions.node_types[node] {
         return false;
     }
-    var position: Int = ArrayLength(members) - 1;
+    var position: Int = ArrayLength(path.member_nodes) - 1;
     while position >= 0 {
-        let member_node: Int = members[position];
+        let member_node: Int = path.member_nodes[position];
         let record: Int = DirectMirScalarProgramLogicalRecordRow(
             logical_record, current_type);
         let member: Int = expressions.node_member_ordinals[member_node];

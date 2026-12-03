@@ -1,0 +1,123 @@
+// Establish distinct backings for the aggregate passed to a retiring formal.
+import "scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_array_string_literal_readiness_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_logical_record_expression_readiness_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_owned_array_string_move_use_owner.pgy";
+import "direct_mir_array_storage_element_lifetime_owner.pgy";
+
+struct DirectMirStorageArgumentValue {
+    let node: Int;
+    let operation: Int;
+}
+
+func DirectMirStorageAggregateSingleUseDefinition(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, block: Int, local_row: Int, use_operation: Int
+) -> Int {
+    let first: Int = plan.routines.operation_starts[routine];
+    let limit: Int = first + plan.routines.operation_counts[routine];
+    var definition: Int = -1;
+    var count: Int = 0;
+    var operation: Int = first;
+    while operation < limit {
+        let result: Int = plan.operation_result_values[operation];
+        if result >= 0 && plan.value_local_rows[result] == local_row {
+            if definition >= 0 || plan.operation_kinds[operation] != DirectMirScalarCfgOpExpressionDefinition() {
+                return -1;
+            }
+            definition = operation;
+        }
+        if plan.operation_left_locals[operation] == local_row ||
+            plan.operation_right_locals[operation] == local_row { return -1; }
+        let primary: Int = plan.program.operation_expression_rows[operation];
+        let secondary: Int = plan.program.operation_secondary_expression_rows[operation];
+        if primary >= 0 {
+            count = count + DirectMirScalarProgramExpressionGraphLocalUseCount(
+                plan.program.expressions, primary, local_row);
+        }
+        if secondary >= 0 {
+            count = count + DirectMirScalarProgramExpressionGraphLocalUseCount(
+                plan.program.expressions, secondary, local_row);
+        }
+        operation = operation + 1;
+    }
+    if count != 1 || definition < plan.block_operation_starts[block] || definition >= use_operation {
+        return -1;
+    }
+    var row: Int = plan.routines.block_starts[routine];
+    let block_end: Int = row + plan.routines.block_counts[routine];
+    while row < block_end {
+        if !DirectMirScalarProgramReturnExpressionLocalUseAbsent(plan.program.expressions,
+                plan.program.block_condition_expression_rows[row], local_row) ||
+            !DirectMirScalarProgramReturnExpressionLocalUseAbsent(plan.program.expressions,
+                plan.program.block_return_expression_rows[row], local_row) { return -1; }
+        row = row + 1;
+    }
+    return definition;
+}
+
+func DirectMirArrayStorageFreshAggregateArgumentReady(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int,
+    call: Int, argument: Int, release_count: Int, inout transferred_rows: Array<Int>
+) -> Bool {
+    let graph: Int = plan.program.operation_expression_rows[operation];
+    let block: Int = DirectMirScalarCfgRoutinePartitionRangeOwner(
+        plan.block_operation_starts, plan.block_operation_counts, operation);
+    if graph < 0 || plan.program.expressions.graph_roots[graph] != call || block < 0 { return false; }
+    var pending: Array<DirectMirStorageArgumentValue> = [DirectMirStorageArgumentValue(argument, operation)];
+    var used: HashMap<String, Int> = MapNew();
+    var array_count: Int = 0;
+    var cursor: Int = 0;
+    while cursor < ArrayLength(pending) {
+        let node: Int = pending[cursor].node;
+        let use_operation: Int = pending[cursor].operation;
+        let kind: Int = plan.program.expressions.node_kinds[node];
+        let type_name: String = plan.program.expressions.node_types[node];
+        let array: Bool = IsSome(SemanticArrayElementType(type_name));
+        if array || DirectMirScalarProgramLogicalRecordTypeReady(plan.program.logical_record, type_name) {
+            let key: String = ToString(node);
+            if MapHas(used, key) { return false; }
+            MapSet(used, key, 1);
+            if kind == DirectMirScalarProgramExprLocal() {
+                let local_row: Int = plan.program.expressions.node_local_rows[node];
+                let definition: Int = DirectMirStorageAggregateSingleUseDefinition(
+                    plan, routine, block, local_row, use_operation);
+                if definition < 0 { return false; }
+                let initializer: Int = plan.program.operation_expression_rows[definition];
+                if initializer < 0 { return false; }
+                ArrayPush(transferred_rows, local_row);
+                ArrayPush(pending, DirectMirStorageArgumentValue(
+                    plan.program.expressions.graph_roots[initializer], definition));
+            } else if kind == DirectMirScalarProgramExprLogicalRecordConstructor() {
+                let operands: Array<Int> = DirectMirScalarProgramLogicalRecordArgumentRows(plan.program.expressions, node);
+                var field: Int = 0;
+                while field < ArrayLength(operands) {
+                    ArrayPush(pending, DirectMirStorageArgumentValue(operands[field], use_operation));
+                    field = field + 1;
+                }
+            } else if kind == DirectMirScalarProgramExprArrayStringLiteral() {
+                if DirectMirScalarProgramArrayStringLiteralOwnsElements(
+                    plan.program.expressions, node, plan.routines, routine) { return false; }
+                let operands: Array<Int> = DirectMirScalarProgramArrayStringLiteralOperandRows(plan.program.expressions, node);
+                var item: Int = 0;
+                while item < ArrayLength(operands) {
+                    let element: Int = plan.program.expressions.node_kinds[operands[item]];
+                    if element != DirectMirScalarProgramExprStringLiteral() &&
+                        element != DirectMirScalarProgramExprLocal() &&
+                        element != DirectMirScalarProgramExprParameter() { return false; }
+                    item = item + 1;
+                }
+            } else if kind != DirectMirScalarProgramExprArrayIntEmptyLiteral() &&
+                      kind != DirectMirScalarProgramExprArrayIntPopulatedLiteral() &&
+                      kind != DirectMirScalarProgramExprArrayBoolEmptyLiteral() &&
+                      kind != DirectMirScalarProgramExprArrayBoolPopulatedLiteral() {
+                return false;
+            }
+            if array && kind != DirectMirScalarProgramExprLocal() { array_count = array_count + 1; }
+        } else if !(type_name == CompilerAbiLayoutStringTypeName() &&
+                    kind == DirectMirScalarProgramExprStringLiteral()) &&
+                  !DirectMirArrayStoragePlainType(plan, type_name, 0) { return false; }
+        cursor = cursor + 1;
+    }
+    // Caller-side cleanup may retire no part of a completely consumed value.
+    return array_count == release_count;
+}

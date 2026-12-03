@@ -61,8 +61,9 @@ func DirectMirScalarProgramBuiltinCallFactFromGraph(
         i = i + 1;
     }
     let name: String = sequence.arena.call_target_names[chain.call_node];
-    if name == "CompilerRetireArrayStorage" && (!routine.internal_scalar_array_retirement ||
-            ArrayLength(actual_types) != 1 || actual_types[0] != routine.param.type_name) {
+    if name == "CompilerRetireArrayStorage" && (!routine.internal_array_retirement ||
+            ArrayLength(actual_types) != 1 || (actual_types[0] != routine.param.type_name &&
+            !DirectMirScalarProgramLogicalRecordTypeReady(logical_record, routine.param.type_name))) {
         return DirectMirScalarProgramBuiltinCallFactInvalid(true);
     }
     let signature: DirectMirScalarProgramBuiltinSignatureFact = DirectMirScalarProgramBuiltinSignatureFactForCall(

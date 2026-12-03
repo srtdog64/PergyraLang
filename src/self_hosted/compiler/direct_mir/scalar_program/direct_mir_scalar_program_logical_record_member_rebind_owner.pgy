@@ -7,6 +7,7 @@ import "direct_mir_scalar_program_expression_fact_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_local_ref_plan_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_value_type_owner.pgy";
 import "direct_mir_scalar_program_logical_record_member_path_owner.pgy";
+import "direct_mir_scalar_program_typed_record_member_path_owner.pgy";
 import "direct_mir_scalar_program_logical_record_assignment_readiness_owner.pgy";
 import "../../../mir_lower/latest_local_value_fact_owner.pgy";
 import "../../../hir/assignment_operation_owner.pgy";
@@ -247,28 +248,17 @@ func DirectMirScalarProgramLogicalRecordMemberRebindTargetAt(
     }
     let field_type: String = plan.program.expressions.node_types[root];
     if field_type == "" || plan.program.expressions.node_types[rhs] != field_type { return invalid; }
-    var ordinals: Array<Int> = [];
-    var node: Int = root;
-    while plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprLogicalRecordMember() {
-        let ordinal: Int = plan.program.expressions.node_member_ordinals[node];
-        let receiver: Int = plan.program.expressions.node_lefts[node];
-        if ordinal < 0 || receiver < start || receiver >= node { return invalid; }
-        ArrayPush(ordinals, ordinal);
-        node = receiver;
-    }
-    if plan.program.expressions.node_types[node] != record_type ||
-        !DirectMirScalarProgramLogicalRecordAssignmentTargetReady(plan, node, result, routine) {
+    let path: DirectMirTypedRecordMemberPath =
+        DirectMirTypedRecordMemberPathFromExpression(plan.program.expressions, start, root, root - start);
+    if path.root < 0 || plan.program.expressions.node_types[path.root] != record_type ||
+        !DirectMirScalarProgramLogicalRecordAssignmentTargetReady(plan, path.root, result, routine) {
         return invalid;
     }
-    let count: Int = ArrayLength(ordinals);
-    var first: Int = 0;
-    while first < count / 2 {
-        let last: Int = count - first - 1;
-        let first_ordinal: Int = ordinals[first];
-        let last_ordinal: Int = ordinals[last];
-        ArraySet(ordinals, first, last_ordinal);
-        ArraySet(ordinals, last, first_ordinal);
-        first = first + 1;
+    var ordinals: Array<Int> = [];
+    var member: Int = ArrayLength(path.member_nodes) - 1;
+    while member >= 0 {
+        ArrayPush(ordinals, plan.program.expressions.node_member_ordinals[path.member_nodes[member]]);
+        member = member - 1;
     }
     return DirectMirScalarProgramLogicalRecordMemberRebindTarget(
         local_row, expression_row, record_type,

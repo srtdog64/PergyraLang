@@ -7,6 +7,8 @@ import "scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy
 
 import "direct_mir_array_storage_element_lifetime_owner.pgy";
 import "direct_mir_array_storage_call_preservation_owner.pgy";
+import "direct_mir_array_storage_aggregate_argument_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_typed_record_member_path_owner.pgy";
 
 func DirectMirArrayStorageExpressionUses(ref expressions: DirectMirScalarProgramExpressionSet,
     graph_row: Int, binding: Int, parameter: Bool) -> Bool {
@@ -31,6 +33,56 @@ func DirectMirArrayStorageOperationUses(ref plan: DirectMirScalarCfgGraphPlan,
         plan.program.operation_expression_rows[operation], binding, parameter) ||
         DirectMirArrayStorageExpressionUses(plan.program.expressions,
             plan.program.operation_secondary_expression_rows[operation], binding, parameter);
+}
+
+func DirectMirArrayStorageMemberPath(ref plan: DirectMirScalarCfgGraphPlan,
+    graph: Int) -> DirectMirTypedRecordMemberPath {
+    let path: DirectMirTypedRecordMemberPath = DirectMirTypedRecordMemberPathFromExpression(
+        plan.program.expressions, plan.program.expressions.graph_starts[graph],
+        plan.program.expressions.graph_roots[graph], 64);
+    if path.root < 0 || ArrayLength(path.member_nodes) + 1 != plan.program.expressions.graph_counts[graph] {
+        return DirectMirTypedRecordMemberPath(-1, []);
+    }
+    return path;
+}
+
+func DirectMirArrayStorageOtherMemberRead(ref plan: DirectMirScalarCfgGraphPlan,
+    graph: Int, origin_graph: Int, ordinal: Int, ref origin: DirectMirTypedRecordMemberPath) -> Bool {
+    if graph == origin_graph || !DirectMirArrayStorageExpressionUses(
+        plan.program.expressions, graph, ordinal, true) { return true; }
+    let read: DirectMirTypedRecordMemberPath = DirectMirArrayStorageMemberPath(plan, graph);
+    if read.root < 0 { return false; }
+    var left: Int = ArrayLength(origin.member_nodes) - 1;
+    var right: Int = ArrayLength(read.member_nodes) - 1;
+    while left >= 0 && right >= 0 {
+        if plan.program.expressions.node_member_ordinals[origin.member_nodes[left]] !=
+            plan.program.expressions.node_member_ordinals[read.member_nodes[right]] { return true; }
+        left = left - 1;
+        right = right - 1;
+    }
+    return false;
+}
+
+func DirectMirArrayStorageMemberReleaseFormal(ref plan: DirectMirScalarCfgGraphPlan,
+    graph: Int, routine: Int) -> Int {
+    if plan.routines.block_counts[routine] != 1 { return -1; }
+    let origin: DirectMirTypedRecordMemberPath = DirectMirArrayStorageMemberPath(plan, graph);
+    if origin.root < 0 || plan.program.expressions.node_kinds[origin.root] !=
+        DirectMirScalarProgramExprParameter() { return -1; }
+    let ordinal: Int = plan.program.expressions.node_parameter_ordinals[origin.root];
+    if ordinal < 0 || ordinal >= plan.routines.parameter_counts[routine] ||
+        plan.routines.parameter_carriages[plan.routines.parameter_starts[routine] + ordinal] != "owner-handle" { return -1; }
+    var operation: Int = plan.routines.operation_starts[routine];
+    let end: Int = operation + plan.routines.operation_counts[routine];
+    while operation < end {
+        if !DirectMirArrayStorageOtherMemberRead(plan, plan.program.operation_expression_rows[operation], graph, ordinal, origin) ||
+            !DirectMirArrayStorageOtherMemberRead(plan, plan.program.operation_secondary_expression_rows[operation], graph, ordinal, origin) { return -1; }
+        operation = operation + 1;
+    }
+    let block: Int = plan.routines.block_starts[routine];
+    if !DirectMirArrayStorageOtherMemberRead(plan, plan.program.block_condition_expression_rows[block], graph, ordinal, origin) ||
+        !DirectMirArrayStorageOtherMemberRead(plan, plan.program.block_return_expression_rows[block], graph, ordinal, origin) { return -1; }
+    return ordinal;
 }
 
 func DirectMirArrayStorageAfterDropReady(ref plan: DirectMirScalarCfgGraphPlan,
@@ -120,16 +172,19 @@ func DirectMirArrayStorageExpressionEscapes(ref plan: DirectMirScalarCfgGraphPla
 
 func DirectMirArrayStorageBindingReleaseReady(ref plan: DirectMirScalarCfgGraphPlan,
     receiver: Int, releasing_node: Int, operation: Int, routine: Int,
-    preserving_parameters: HashMap<String, Int>) -> Bool {
+    preserving_parameters: HashMap<String, Int>, inout releasing_formal: Int) -> Bool {
     let element: Option<String> = SemanticArrayElementType(plan.program.expressions.node_types[receiver]);
-    if !IsSome(element) || !DirectMirArrayStoragePlainType(plan, UnwrapOption(element), 0) { return false; }
+    if !IsSome(element) { return false; }
+    let plain: Bool = DirectMirArrayStoragePlainType(plan, UnwrapOption(element), 0);
     let parameter: Bool = plan.program.expressions.node_kinds[receiver] == DirectMirScalarProgramExprParameter();
     var binding: Int = plan.program.expressions.node_local_rows[receiver];
     if parameter { binding = plan.program.expressions.node_parameter_ordinals[receiver]; }
     else if plan.program.expressions.node_kinds[receiver] != DirectMirScalarProgramExprLocal() { return false; }
     if binding < 0 { return false; }
-    if parameter && (binding >= plan.routines.parameter_counts[routine] ||
+    if parameter && (!plain || binding >= plan.routines.parameter_counts[routine] ||
         plan.routines.parameter_carriages[plan.routines.parameter_starts[routine] + binding] != "owner-handle") { return false; }
+    releasing_formal = -1;
+    if parameter { releasing_formal = binding; }
     var creation: Int = -1;
     var definitions: Int = 0;
     var index: Int = plan.routines.operation_starts[routine];
@@ -141,11 +196,20 @@ func DirectMirArrayStorageBindingReleaseReady(ref plan: DirectMirScalarCfgGraphP
             if initializer < 0 || plan.operation_kinds[index] != DirectMirScalarCfgOpExpressionDefinition() { return false; }
             let root: Int = plan.program.expressions.graph_roots[initializer];
             let kind: Int = plan.program.expressions.node_kinds[root];
-            if kind != DirectMirScalarProgramExprArrayIntEmptyLiteral() &&
+            if kind == DirectMirScalarProgramExprLogicalRecordMember() {
+                if plan.program.expressions.node_kinds[releasing_node] !=
+                    DirectMirScalarProgramExprArrayDropStorage() { return false; }
+                releasing_formal = DirectMirArrayStorageMemberReleaseFormal(plan, initializer, routine);
+                if releasing_formal < 0 || DirectMirScalarCfgRoutinePartitionRangeOwner(
+                        plan.block_operation_starts, plan.block_operation_counts, index) !=
+                    DirectMirScalarCfgRoutinePartitionRangeOwner(
+                        plan.block_operation_starts, plan.block_operation_counts, operation) ||
+                    (!plain && UnwrapOption(element) != "String") { return false; }
+            } else if !plain || (kind != DirectMirScalarProgramExprArrayIntEmptyLiteral() &&
                 kind != DirectMirScalarProgramExprArrayIntPopulatedLiteral() &&
                 kind != DirectMirScalarProgramExprArrayBoolEmptyLiteral() &&
                 kind != DirectMirScalarProgramExprArrayBoolPopulatedLiteral() &&
-                kind != DirectMirScalarProgramExprLogicalRecordArrayEmptyLiteral() { return false; }
+                kind != DirectMirScalarProgramExprLogicalRecordArrayEmptyLiteral()) { return false; }
             definitions = definitions + 1; creation = index;
         }
         if result >= 0 && (parameter || plan.value_local_rows[result] != binding) &&
@@ -176,24 +240,12 @@ func DirectMirArrayStorageNodeRoutine(ref plan: DirectMirScalarCfgGraphPlan, nod
     return DirectMirScalarCfgRoutinePartitionBlockOwner(plan.routines, block);
 }
 
-func DirectMirArrayStorageReleaseRequirements(ref plan: DirectMirScalarCfgGraphPlan) -> HashMap<String, Int> {
-    var required: HashMap<String, Int> = MapNew();
-    var node: Int = 0;
-    while node < ArrayLength(plan.program.expressions.node_kinds) {
-        if plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprArrayDropStorage() {
-            let receiver: Int = plan.program.expressions.node_lefts[node];
-            if plan.program.expressions.node_kinds[receiver] == DirectMirScalarProgramExprParameter() {
-                let routine: Int = DirectMirArrayStorageNodeRoutine(plan, node);
-                if routine >= 0 { MapSet(required, ToString(plan.routines.parameter_starts[routine] +
-                    plan.program.expressions.node_parameter_ordinals[receiver]), 1); }
-            }
-        }
-        node = node + 1;
-    }
+func DirectMirArrayStoragePropagateReleaseRequirements(ref plan: DirectMirScalarCfgGraphPlan,
+    inout required: HashMap<String, Int>) -> Void {
     var changed: Bool = true;
     var remaining: Int = ArrayLength(plan.routines.parameter_types) + 1;
     while changed && remaining > 0 {
-        changed = false; node = 0;
+        changed = false; var node: Int = 0;
         while node < ArrayLength(plan.program.expressions.node_kinds) {
             if plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprDirectCall() {
                 let target: Int = plan.program.expressions.node_callable_rows[node];
@@ -216,10 +268,10 @@ func DirectMirArrayStorageReleaseRequirements(ref plan: DirectMirScalarCfgGraphP
         }
         remaining = remaining - 1;
     }
-    return required;
 }
 
-func DirectMirArrayStorageReleaseLifetimeReady(ref plan: DirectMirScalarCfgGraphPlan) -> Bool {
+func DirectMirArrayStorageReleaseLifetimeReady(ref plan: DirectMirScalarCfgGraphPlan,
+    inout transferred_rows: Array<Int>) -> Bool {
     var found: Bool = false;
     var node: Int = 0;
     while node < ArrayLength(plan.program.expressions.node_kinds) {
@@ -228,30 +280,63 @@ func DirectMirArrayStorageReleaseLifetimeReady(ref plan: DirectMirScalarCfgGraph
     }
     if !found { return true; }
     let preserving_parameters: HashMap<String, Int> = DirectMirArrayStoragePreservingParameters(plan, false, false);
-    let required: HashMap<String, Int> = DirectMirArrayStorageReleaseRequirements(plan);
+    var required: HashMap<String, Int> = MapNew();
+    node = 0;
+    while node < ArrayLength(plan.program.expressions.node_kinds) {
+        if plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprArrayDropStorage() {
+            let graph: Int = DirectMirScalarProgramHashMapExpressionRowContainingNode(plan.program.expressions, node);
+            let operation: Int = DirectMirScalarProgramHashMapExpressionOperation(plan, graph);
+            let routine: Int = DirectMirArrayStorageNodeRoutine(plan, node);
+            if operation < 0 || plan.operation_kinds[operation] != DirectMirScalarCfgOpExpressionStatement() ||
+                plan.program.expressions.graph_roots[graph] != node || routine < 0 { return false; }
+            var formal: Int = -1;
+            if !DirectMirArrayStorageBindingReleaseReady(plan, plan.program.expressions.node_lefts[node],
+                    node, operation, routine, preserving_parameters, formal) { return false; }
+            if formal >= 0 {
+                let key: String = ToString(plan.routines.parameter_starts[routine] + formal);
+                var count: Int = 1;
+                if MapHas(required, key) { count = count + MapGet(required, key); }
+                MapSet(required, key, count);
+            }
+        }
+        node = node + 1;
+    }
+    DirectMirArrayStoragePropagateReleaseRequirements(plan, required);
     node = 0;
     while node < ArrayLength(plan.program.expressions.node_kinds) {
         let kind: Int = plan.program.expressions.node_kinds[node];
-        if kind == DirectMirScalarProgramExprArrayDropStorage() || kind == DirectMirScalarProgramExprDirectCall() {
-            let graph_row: Int = DirectMirScalarProgramHashMapExpressionRowContainingNode(plan.program.expressions, node);
-            let operation: Int = DirectMirScalarProgramHashMapExpressionOperation(plan, graph_row);
-            let routine: Int = DirectMirArrayStorageNodeRoutine(plan, node);
-            if kind == DirectMirScalarProgramExprArrayDropStorage() {
-                if operation < 0 || plan.operation_kinds[operation] != DirectMirScalarCfgOpExpressionStatement() ||
-                    plan.program.expressions.graph_roots[graph_row] != node || routine < 0 { return false; }
-                if !DirectMirArrayStorageBindingReleaseReady(plan, plan.program.expressions.node_lefts[node], node, operation, routine, preserving_parameters) { return false; }
-            } else {
-                let target: Int = plan.program.expressions.node_callable_rows[node];
-                if target < 0 || target >= ArrayLength(plan.routines.parameter_counts) { return false; }
-                let arguments: Array<Int> = DirectMirScalarProgramDirectCallArgumentRows(plan.program.expressions, node);
-                var arg: Int = 0;
-                while arg < ArrayLength(arguments) {
-                    if MapHas(required, ToString(plan.routines.parameter_starts[target] + arg)) {
-                        if operation < 0 || routine < 0 || !DirectMirArrayStorageBindingReleaseReady(plan, arguments[arg], node, operation, routine, preserving_parameters) ||
-                            !DirectMirArrayStorageCallArgumentExclusive(plan.program.expressions, arguments, arg) { return false; }
+        if kind == DirectMirScalarProgramExprDirectCall() {
+            let target: Int = plan.program.expressions.node_callable_rows[node];
+            if target < 0 || target >= ArrayLength(plan.routines.parameter_counts) { return false; }
+            let arguments: Array<Int> = DirectMirScalarProgramDirectCallArgumentRows(plan.program.expressions, node);
+            var arg: Int = 0;
+            while arg < ArrayLength(arguments) {
+                let formal_row: Int = plan.routines.parameter_starts[target] + arg;
+                let key: String = ToString(formal_row);
+                if MapHas(required, key) {
+                    let graph: Int = DirectMirScalarProgramHashMapExpressionRowContainingNode(plan.program.expressions, node);
+                    let operation: Int = DirectMirScalarProgramHashMapExpressionOperation(plan, graph);
+                    let routine: Int = DirectMirArrayStorageNodeRoutine(plan, node);
+                    if operation < 0 || routine < 0 ||
+                        !DirectMirArrayStorageCallArgumentExclusive(plan.program.expressions, arguments, arg) { return false; }
+                    if DirectMirScalarProgramLogicalRecordTypeReady(plan.program.logical_record, plan.routines.parameter_types[formal_row]) {
+                        if !DirectMirArrayStorageFreshAggregateArgumentReady(plan, routine, operation, node,
+                                arguments[arg], MapGet(required, key), transferred_rows) { return false; }
+                    } else {
+                        var formal: Int = -1;
+                        if !DirectMirArrayStorageBindingReleaseReady(plan, arguments[arg], node, operation,
+                                routine, preserving_parameters, formal) { return false; }
                     }
-                    arg = arg + 1;
                 }
+                arg = arg + 1;
+            }
+        } else if kind == DirectMirScalarProgramExprDeclaredCallable() {
+            let target: Int = plan.program.expressions.node_callable_rows[node];
+            if target < 0 || target >= ArrayLength(plan.routines.parameter_counts) { return false; }
+            var arg: Int = 0;
+            while arg < plan.routines.parameter_counts[target] {
+                if MapHas(required, ToString(plan.routines.parameter_starts[target] + arg)) { return false; }
+                arg = arg + 1;
             }
         }
         node = node + 1;
