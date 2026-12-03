@@ -276,23 +276,23 @@ func DirectMirOwnedLocalExitCleanup(ref plan: DirectMirScalarCfgGraphPlan,
         row = row + 1;
     }
     var cleanup: Int = 0;
-    while cleanup < ArrayLength(lifetime.payload_cleanup_blocks) {
-        if lifetime.payload_cleanup_blocks[cleanup] == block {
-            let parameter: Int =
-                lifetime.payload_cleanup_parameters[cleanup];
+    while cleanup < ArrayLength(lifetime.formal_exit_retirements) {
+        if lifetime.formal_exit_retirements[cleanup].block == block {
+            let parameter: Int = lifetime.formal_exit_retirements[cleanup].parameter;
             if parameter < plan.routines.parameter_starts[routine] ||
                 parameter >= plan.routines.parameter_starts[routine] +
                     plan.routines.parameter_counts[routine] {
-                Die("owned payload-enum cleanup belongs to another routine");
+                Die("owned formal cleanup belongs to another routine");
             }
             let ordinal: Int = parameter -
                 plan.routines.parameter_starts[routine];
-            let recipe: Int =
-                lifetime.payload_parameter_recipes[parameter];
+            let recipe: Int = lifetime.formal_exit_retirements[cleanup].recipe;
             if llvm {
+                var slot: String = ".local";
+                if lifetime.payload_parameter_consuming[parameter] { slot = ".owned"; }
                 output = output + DirectMirOwnedLocalLlvmRelease(
                     plan, lifetime.release, recipe,
-                    "%pgy.param." + ToString(ordinal) + ".owned",
+                    "%pgy.param." + ToString(ordinal) + slot,
                     "%pgy.cleanup." + ToString(block) + ".param." +
                         ToString(ordinal), "");
             } else {

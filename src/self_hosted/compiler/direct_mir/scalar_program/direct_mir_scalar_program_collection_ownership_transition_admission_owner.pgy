@@ -262,7 +262,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                         ownership_row] == "empty-literal" &&
                     DirectMirScalarProgramOwnedArrayStringReturnTransferBlock(
                         storage, expressions, logical_record, routine,
-                        matched_local, signature.return_type) >= 0 {
+                        matched_local, signature.return_type, false) >= 0 {
                     ArrayPush(
                         aggregate_return_transfer_rows,
                         ArrayLength(states) - 1);

@@ -1,7 +1,101 @@
 // The formal whose exact backing survives all result-producing exits.
 import "owned_storage_release_plan_owner.pgy";
+import "owned_storage_result_recipe_owner.pgy";
+import "direct_mir/direct_mir_array_storage_aggregate_argument_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_transition_fact_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_array_string_literal_readiness_owner.pgy";
 import "../semantic/ast_collection/ast_collection_aggregate_carrier_identity_owner.pgy";
+
+
+// A forwarding call may be substituted only if its whole body preserves
+// storage. A reference to a result parameter does not prove that property.
+func DirectMirOwnedResultForwardingGraph(
+    ref plan: DirectMirScalarCfgGraphPlan, graph: Int, inout roots: Array<Int>
+) -> Bool {
+    if graph < 0 { return false; }
+    let start: Int = plan.program.expressions.graph_starts[graph];
+    let end: Int = start + plan.program.expressions.graph_counts[graph];
+    var node: Int = start;
+    while node < end {
+        let kind: Int = plan.program.expressions.node_kinds[node];
+        if kind == DirectMirScalarProgramExprDirectCall() {
+            if DirectMirOwnedResultForwardingRoot(
+                    plan, plan.program.expressions.node_callable_rows[node], roots) < 0 {
+                return false;
+            }
+        } else if kind != DirectMirScalarProgramExprParameter() &&
+            kind != DirectMirScalarProgramExprLocal() &&
+            kind != DirectMirScalarProgramExprLogicalRecordConstructor() &&
+            kind != DirectMirScalarProgramExprLogicalRecordMember() &&
+            kind != DirectMirScalarProgramExprBoolLiteral() &&
+            kind != DirectMirScalarProgramExprIntLiteral() &&
+            kind != DirectMirScalarProgramExprLogicalNot() &&
+            kind != DirectMirScalarProgramExprLogicalAnd() &&
+            kind != DirectMirScalarProgramExprLogicalOr() &&
+            kind != DirectMirScalarProgramExprEqualString() &&
+            kind != DirectMirScalarProgramExprLongLiteral() &&
+            kind != DirectMirScalarProgramExprFloatLiteral() &&
+            kind != DirectMirScalarProgramExprStringLiteral() &&
+            kind != DirectMirScalarProgramExprArrayIntEmptyLiteral() &&
+            kind != DirectMirScalarProgramExprArrayBoolEmptyLiteral() &&
+            kind != DirectMirScalarProgramExprArrayStringLiteral() &&
+            kind != DirectMirScalarProgramExprLogicalRecordArrayEmptyLiteral() {
+            return false;
+        }
+        node = node + 1;
+    }
+    return true;
+}
+
+func DirectMirOwnedResultScalarMemberWrite(
+    ref plan: DirectMirScalarCfgGraphPlan, operation: Int, graph: Int
+) -> Bool {
+    return graph >= 0 &&
+        plan.operation_kinds[operation] == DirectMirScalarCfgOpLogicalRecordMemberRebind() &&
+        SemanticAstCollectionAggregateStorageFreeScalarField(plan.program.expressions.node_types[
+            plan.program.expressions.graph_roots[graph]]);
+}
+
+func DirectMirOwnedResultForwardingRoot(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, inout roots: Array<Int>
+) -> Int {
+    if routine < 0 || routine >= ArrayLength(roots) { return -1; }
+    if roots[routine] != -2 { return roots[routine]; }
+    // Mark before following calls. A cycle does not supply a return witness.
+    roots[routine] = -1;
+    if plan.routines.block_counts[routine] != 1 { return -1; }
+    let block: Int = plan.routines.block_starts[routine];
+    if plan.block_succ_true[block] >= 0 || plan.block_succ_false[block] >= 0 {
+        return -1;
+    }
+    let parameter_start: Int = plan.routines.parameter_starts[routine];
+    var ordinal: Int = 0;
+    while ordinal < plan.routines.parameter_counts[routine] {
+        if plan.routines.parameter_carriages[parameter_start + ordinal] !=
+            "value" { return -1; }
+        ordinal = ordinal + 1;
+    }
+    var operation: Int = plan.routines.operation_starts[routine];
+    let end: Int = operation + plan.routines.operation_counts[routine];
+    while operation < end {
+        let graph: Int = plan.program.operation_expression_rows[operation];
+        let destination: Int = plan.program.operation_secondary_expression_rows[operation];
+        let definition: Bool =
+            plan.operation_kinds[operation] == DirectMirScalarCfgOpExpressionDefinition();
+        if !DirectMirOwnedResultForwardingGraph(plan, graph, roots) ||
+            (definition && destination >= 0) ||
+            (!definition && (!DirectMirOwnedResultScalarMemberWrite(plan, operation, graph) ||
+                !DirectMirOwnedResultForwardingGraph(plan, destination, roots))) {
+            return -1;
+        }
+        operation = operation + 1;
+    }
+    let graph: Int = plan.program.block_return_expression_rows[block];
+    if !DirectMirOwnedResultForwardingGraph(plan, graph, roots) { return -1; }
+    let root: Int = plan.program.expressions.graph_roots[graph];
+    roots[routine] = root;
+    return root;
+}
 
 // A callable result aliases one formal only when every value return names the
 // same exact parameter. Missing or mixed return sources remain unproved.
@@ -48,48 +142,105 @@ func DirectMirOwnedResultParameterOrdinal(
     return -1;
 }
 
-// Follow the expected field path backwards through admitted typed nodes.
-// Every storage-bearing leaf has to lead to that same path under one formal.
-func DirectMirOwnedRebuiltResultSource(
-    ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>, local_start: Int,
-    node: Int, inout path: Array<Int>, prefix: Int, fuel: Int
+// Substituting a formal follows its exact admitted call edge. The pending
+// member ordinals select one result leaf without copying the result record.
+func DirectMirOwnedProjectedResultParameter(
+    ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>,
+    ref path: Array<Int>, inout roots: Array<Int>, inout carried_members: Array<Bool>,
+    graph: Int
 ) -> Int {
-    if node < 0 || node >= ArrayLength(plan.program.expressions.node_kinds) || fuel <= 0 {
-        return -1;
+    var pending: Array<Int> = [];
+    var field: Int = ArrayLength(path);
+    while field > 0 {
+        field = field - 1;
+        ArrayPush(pending, path[field]);
     }
-    let kind: Int = plan.program.expressions.node_kinds[node];
-    if kind == DirectMirScalarProgramExprParameter() {
-        if prefix == 0 { return plan.program.expressions.node_parameter_ordinals[node]; }
-        return -1;
+    var calls: Array<Int> = [];
+    var node: Int = plan.program.expressions.graph_roots[graph];
+    let start: Int = plan.program.expressions.graph_starts[graph];
+    let end: Int = start + plan.program.expressions.graph_counts[graph];
+    var remaining: Int = ArrayLength(plan.program.expressions.node_kinds);
+    while node >= 0 && remaining > 0 {
+        let kind: Int = plan.program.expressions.node_kinds[node];
+        if kind == DirectMirScalarProgramExprParameter() {
+            let parameter: Int = plan.program.expressions.node_parameter_ordinals[node];
+            if ArrayLength(calls) == 0 {
+                let count: Int = ArrayLength(pending);
+                if count != ArrayLength(path) { return -1; }
+                field = 0;
+                while field < count {
+                    if pending[count - 1 - field] != path[field] { return -1; }
+                    field = field + 1;
+                }
+                return parameter;
+            }
+            let call: Int = calls[ArrayLength(calls) - 1];
+            ArrayPop(calls);
+            let args: DirectMirScalarProgramArgumentView =
+                DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, call);
+            if !args.valid || parameter < 0 || parameter >= args.count { return -1; }
+            node = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, parameter);
+        } else if kind == DirectMirScalarProgramExprLocal() {
+            let row: Int = plan.program.expressions.node_local_rows[node];
+            if row < 0 || row >= ArrayLength(definitions) { return -1; }
+            if ArrayLength(calls) == 0 && node >= start && node < end &&
+                ArrayLength(pending) == 0 &&
+                plan.local_types[row] == CompilerAbiLayoutArrayStringTypeName() {
+                ArraySet(carried_members, row, true);
+            }
+            node = definitions[row];
+        } else if kind == DirectMirScalarProgramExprLogicalRecordMember() {
+            ArrayPush(pending, plan.program.expressions.node_member_ordinals[node]);
+            node = plan.program.expressions.node_lefts[node];
+        } else if kind == DirectMirScalarProgramExprDirectCall() {
+            ArrayPush(calls, node);
+            node = DirectMirOwnedResultForwardingRoot(
+                plan, plan.program.expressions.node_callable_rows[node], roots);
+        } else if kind == DirectMirScalarProgramExprLogicalRecordConstructor() &&
+            ArrayLength(pending) > 0 {
+            field = pending[ArrayLength(pending) - 1];
+            ArrayPop(pending);
+            let args: DirectMirScalarProgramArgumentView =
+                DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+            if !args.valid || field < 0 || field >= args.count { return -1; }
+            node = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, field);
+        } else if ArrayLength(pending) == 0 &&
+            (kind == DirectMirScalarProgramExprArrayIntEmptyLiteral() ||
+             kind == DirectMirScalarProgramExprArrayBoolEmptyLiteral() ||
+             kind == DirectMirScalarProgramExprLogicalRecordArrayEmptyLiteral() ||
+             (kind == DirectMirScalarProgramExprArrayStringLiteral() &&
+              ArrayLength(DirectMirScalarProgramArrayStringLiteralOperandRows(
+                  plan.program.expressions, node)) == 0)) {
+            return DirectMirOwnedResultEmptyStorage();
+        } else { return -1; }
+        remaining = remaining - 1;
     }
-    if kind == DirectMirScalarProgramExprLocal() {
-        let row: Int = plan.program.expressions.node_local_rows[node] - local_start;
-        if row < 0 || row >= ArrayLength(definitions) || definitions[row] < 0 { return -1; }
-        return DirectMirOwnedRebuiltResultSource(plan, definitions, local_start,
-            definitions[row], path, prefix, fuel - 1);
+    return -1;
+}
+func DirectMirOwnedResultEmptyStorage() -> Int { return -2; }
+
+func DirectMirOwnedRebuiltResultSource(
+    ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>,
+    inout roots: Array<Int>, inout carried_members: Array<Bool>,
+    graph: Int, type_name: String, inout path: Array<Int>
+) -> Int {
+    let record: Int = DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, type_name);
+    if record < 0 {
+        return DirectMirOwnedProjectedResultParameter(
+            plan, definitions, path, roots, carried_members, graph);
     }
-    if kind == DirectMirScalarProgramExprLogicalRecordMember() {
-        if prefix < 1 || plan.program.expressions.node_member_ordinals[node] != path[prefix - 1] {
-            return -1;
-        }
-        return DirectMirOwnedRebuiltResultSource(plan, definitions, local_start,
-            plan.program.expressions.node_lefts[node], path, prefix - 1, fuel - 1);
-    }
-    if kind != DirectMirScalarProgramExprLogicalRecordConstructor() || prefix != ArrayLength(path) {
-        return -1;
-    }
-    let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
-    if !args.valid { return -1; }
+    if ArrayLength(path) > ArrayLength(plan.program.logical_record.names) { return -1; }
+    let start: Int = plan.program.logical_record.field_starts[record];
     var owner: Int = -1;
     var field: Int = 0;
-    while field < args.count {
-        let child: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, field);
-        if child < 0 || child >= node { return -1; }
-        if !SemanticAstCollectionAggregateStorageFreeScalarField(plan.program.expressions.node_types[child]) {
+    while field < plan.program.logical_record.field_counts[record] {
+        let child_type: String = plan.program.logical_record.field_types[start + field];
+        if !SemanticAstCollectionAggregateStorageFreeScalarField(child_type) {
             ArrayPush(path, field);
-            let source: Int = DirectMirOwnedRebuiltResultSource(plan, definitions, local_start, child, path, prefix + 1, fuel - 1);
+            let source: Int = DirectMirOwnedRebuiltResultSource(
+                plan, definitions, roots, carried_members, graph, child_type, path);
             ArrayPop(path);
-            if source < 0 || (owner >= 0 && owner != source) { return -1; }
+            if source == -1 || (owner != -1 && owner != source) { return -1; }
             owner = source;
         }
         field = field + 1;
@@ -97,66 +248,155 @@ func DirectMirOwnedRebuiltResultSource(
     return owner;
 }
 
-func DirectMirOwnedRebuiltResultParameter(ref plan: DirectMirScalarCfgGraphPlan, routine: Int) -> Int {
-    let local_start: Int = plan.routines.local_starts[routine];
-    let count: Int = plan.routines.local_counts[routine];
-    var definitions: Array<Int> = [];
-    var local_offset: Int = 0;
-    while local_offset < count { ArrayPush(definitions, -1); local_offset = local_offset + 1; }
-    var operation: Int = plan.routines.operation_starts[routine];
-    let end: Int = operation + plan.routines.operation_counts[routine];
-    while operation < end {
-        let value: Int = plan.operation_result_values[operation];
-        if value >= 0 {
-            let row: Int = plan.value_local_rows[value] - local_start;
-            if row >= 0 && row < count {
-                let graph: Int = plan.program.operation_expression_rows[operation];
-                if definitions[row] == -1 && graph >= 0 &&
-                    plan.operation_kinds[operation] == DirectMirScalarCfgOpExpressionDefinition() {
-                    ArraySet(definitions, row, plan.program.expressions.graph_roots[graph]);
-                } else { ArraySet(definitions, row, -2); }
-            }
-        }
-        operation = operation + 1;
-    }
+func DirectMirOwnedRebuiltResultParameter(
+    ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>,
+    inout roots: Array<Int>, inout carried_members: Array<Bool>,
+    routine: Int, inout empty_exits: Array<Int>
+) -> Int {
     var path: Array<Int> = [];
     var parameter: Int = -1;
+    var discarded: Array<Int> = [];
     var block: Int = plan.routines.block_starts[routine];
     let exit: Int = block + plan.routines.block_counts[routine];
     while block < exit {
         let graph: Int = plan.program.block_return_expression_rows[block];
         if graph >= 0 {
-            let candidate: Int = DirectMirOwnedRebuiltResultSource(plan, definitions, local_start,
-                plan.program.expressions.graph_roots[graph], path, 0, count + ArrayLength(plan.program.logical_record.names) + 1);
+            let candidate: Int = DirectMirOwnedRebuiltResultSource(plan, definitions, roots, carried_members,
+                graph, plan.routines.return_types[routine], path);
+            if candidate == DirectMirOwnedResultEmptyStorage() {
+                if !DirectMirOwnedResultForwardingGraph(plan, graph, roots) ||
+                    !DirectMirOwnedResultEmptyExitPrecedesWrites(plan, routine, block, roots) { return -1; }
+                ArrayPush(discarded, block);
+                block = block + 1;
+                continue;
+            }
             if candidate < 0 || candidate >= plan.routines.parameter_counts[routine] ||
                 (parameter >= 0 && parameter != candidate) { return -1; }
             let flat: Int = plan.routines.parameter_starts[routine] + candidate;
             if plan.routines.parameter_types[flat] != plan.routines.return_types[routine] ||
-                (plan.routines.parameter_carriages[flat] != "value" && plan.routines.parameter_carriages[flat] != "owner-handle") { return -1; }
+                (plan.routines.parameter_carriages[flat] != "value" &&
+                 plan.routines.parameter_carriages[flat] != "owner-handle") { return -1; }
             parameter = candidate;
         }
         block = block + 1;
     }
+    if ArrayLength(discarded) > 0 {
+        if parameter < 0 || plan.routines.parameter_carriages[
+                plan.routines.parameter_starts[routine] + parameter] != "value" ||
+            !DirectMirScalarProgramLogicalRecordTypeReady(
+                plan.program.logical_record, plan.routines.return_types[routine]) { return -1; }
+        var row: Int = 0;
+        while row < ArrayLength(discarded) {
+            ArrayPush(empty_exits, discarded[row]);
+            row = row + 1;
+        }
+    }
     return parameter;
 }
 
-func DirectMirOwnedResultParameterOrdinals(ref plan: DirectMirScalarCfgGraphPlan) -> Array<Int> {
+// This entry recipe survives every path to the empty exit.
+func DirectMirOwnedResultEmptyExitPrecedesWrites(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, exit_block: Int, inout roots: Array<Int>
+) -> Bool {
+    let start: Int = plan.routines.block_starts[routine];
+    let end: Int = start + plan.routines.block_counts[routine];
+    var seen: Array<Bool> = [];
+    while ArrayLength(seen) < end - start { ArrayPush(seen, false); }
+    var predecessors: Array<Int> = [exit_block];
+    ArraySet(seen, exit_block - start, true);
+    var row: Int = 0;
+    while row < ArrayLength(predecessors) {
+        let block: Int = predecessors[row];
+        if plan.block_operation_counts[block] != 0 { return false; }
+        let condition: Int = plan.program.block_condition_expression_rows[block];
+        if condition >= 0 && !DirectMirOwnedResultForwardingGraph(plan, condition, roots) { return false; }
+        var prior: Int = start;
+        while prior < end {
+            if !seen[prior - start] &&
+                (plan.block_succ_true[prior] == block || plan.block_succ_false[prior] == block) {
+                ArraySet(seen, prior - start, true);
+                ArrayPush(predecessors, prior);
+            }
+            prior = prior + 1;
+        }
+        row = row + 1;
+    }
+    return seen[0];
+}
+
+func DirectMirOwnedResultLocalDefinitions(ref plan: DirectMirScalarCfgGraphPlan
+) -> Array<Int> {
+    var definitions: Array<Int> = [];
+    var local_row: Int = 0;
+    while local_row < ArrayLength(plan.local_types) {
+        ArrayPush(definitions, -1);
+        local_row = local_row + 1;
+    }
+    var operation: Int = 0;
+    while operation < ArrayLength(plan.operation_kinds) {
+        let value: Int = plan.operation_result_values[operation];
+        if value >= 0 {
+            local_row = plan.value_local_rows[value];
+            if local_row >= 0 && local_row < ArrayLength(definitions) {
+                let graph: Int = plan.program.operation_expression_rows[operation];
+                if definitions[local_row] == -1 && graph >= 0 &&
+                    plan.operation_kinds[operation] == DirectMirScalarCfgOpExpressionDefinition() {
+                    ArraySet(definitions, local_row, plan.program.expressions.graph_roots[graph]);
+                } else if !DirectMirOwnedResultScalarMemberWrite(plan, operation, graph) {
+                    ArraySet(definitions, local_row, -2);
+                }
+            }
+        }
+        operation = operation + 1;
+    }
+    return definitions;
+}
+func DirectMirOwnedResultParameterOrdinals(
+    ref plan: DirectMirScalarCfgGraphPlan, inout empty_exits: Array<Int>
+) -> Array<Int> {
     var ordinals: Array<Int> = [];
     var routine: Int = 0;
     while routine < ArrayLength(plan.routines.return_types) {
         ArrayPush(ordinals, DirectMirOwnedResultParameterOrdinal(plan, routine));
         routine = routine + 1;
     }
+    var definitions: Array<Int> = [];
+    var roots: Array<Int> = [];
+    var carried_members: Array<Bool> = [];
+    var checked: Array<Bool> = [];
     var effect: Int = 0;
     while effect < ArrayLength(plan.program.collection_ownership.operation_ordinals) {
         if plan.program.collection_ownership.operation_effect_kinds[effect] ==
             DirectMirCollectionOwnershipEffectBackingOwnedCopy() {
-            routine = DirectMirScalarCfgRoutinePartitionOperationOwner(
-                plan.routines, plan.program.collection_ownership.operation_ordinals[effect]);
-            if routine >= 0 && ordinals[routine] == -1 {
-                let parameter: Int = DirectMirOwnedRebuiltResultParameter(plan, routine);
-                if parameter >= 0 { ArraySet(ordinals, routine, parameter); }
-                else { ArraySet(ordinals, routine, -2); }
+            let operation: Int = plan.program.collection_ownership.operation_ordinals[effect];
+            routine = DirectMirScalarCfgRoutinePartitionOperationOwner(plan.routines, operation);
+            if routine >= 0 {
+                if ArrayLength(roots) == 0 {
+                    definitions = DirectMirOwnedResultLocalDefinitions(plan);
+                    var candidate: Int = 0;
+                    while candidate < ArrayLength(ordinals) {
+                        ArrayPush(roots, -2);
+                        ArrayPush(checked, false);
+                        candidate = candidate + 1;
+                    }
+                    while ArrayLength(carried_members) < ArrayLength(definitions) {
+                        ArrayPush(carried_members, false);
+                    }
+                }
+                if !checked[routine] {
+                    let parameter: Int = DirectMirOwnedRebuiltResultParameter(
+                        plan, definitions, roots, carried_members, routine, empty_exits);
+                    ArraySet(ordinals, routine, parameter);
+                    ArraySet(checked, routine, true);
+                }
+                let graph: Int = plan.program.operation_expression_rows[operation];
+                let root: Int = plan.program.expressions.graph_roots[graph];
+                let receiver: Int = plan.program.expressions.node_lefts[root];
+                let local_row: Int = plan.program.expressions.node_local_rows[receiver];
+                if local_row < 0 || local_row >= ArrayLength(carried_members) ||
+                    !carried_members[local_row] {
+                    ArraySet(ordinals, routine, -1);
+                }
             }
         }
         effect = effect + 1;
@@ -166,9 +406,71 @@ func DirectMirOwnedResultParameterOrdinals(ref plan: DirectMirScalarCfgGraphPlan
 
 // A returned attachment needs both an admitted transfer from the member and
 // an eventual retirement recipe for each caller's result.
+struct DirectMirOwnedFormalExitRetirement {
+    let block: Int;
+    let parameter: Int;
+    let recipe: Int;
+}
+
+func DirectMirOwnedAppendFormalExitRetirements(
+    ref blocks: Array<Int>, ref parameters: Array<Int>, ref recipes: Array<Int>,
+    inout retirements: Array<DirectMirOwnedFormalExitRetirement>
+) -> Void {
+    var row: Int = 0;
+    while row < ArrayLength(blocks) {
+        let parameter: Int = parameters[row];
+        ArrayPush(retirements, DirectMirOwnedFormalExitRetirement(blocks[row], parameter, recipes[parameter]));
+        row = row + 1;
+    }
+}
+
+func DirectMirOwnedEmptyResultEntryRecipe(
+    ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>,
+    ref blocked: Array<Bool>, ref result_recipes: Array<Int>, ref result_parameters: Array<Int>,
+    graph: Int, target: Int, ordinal: Int, inout release: DirectMirOwnedStorageReleasePlan
+) -> Int {
+    let operation: Int = definitions[target];
+    if operation < 0 || plan.program.operation_expression_rows[operation] != graph { return -1; }
+    let caller: Int = DirectMirScalarCfgRoutinePartitionOperationOwner(plan.routines, operation);
+    let block: Int = DirectMirScalarCfgRoutinePartitionRangeOwner(
+        plan.block_operation_starts, plan.block_operation_counts, operation);
+    if caller < 0 || block < 0 { return -1; }
+    let root: Int = plan.program.expressions.graph_roots[graph];
+    let args: DirectMirScalarProgramArgumentView =
+        DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, root);
+    if !args.valid || ordinal < 0 || ordinal >= args.count { return -1; }
+    let source: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, ordinal);
+    if plan.program.expressions.node_kinds[source] != DirectMirScalarProgramExprLocal() { return -1; }
+    let local_row: Int = plan.program.expressions.node_local_rows[source];
+    if DirectMirStorageAggregateSingleUseDefinition(
+            plan, caller, block, local_row, operation, graph) < 0 { return -1; }
+    var origins: Array<Int> = [];
+    return DirectMirOwnedStorageRecipe(plan, definitions, blocked, result_recipes,
+        result_parameters, caller, source, true, 0, origins, release);
+}
+
+func DirectMirOwnedEmptyResultRecipeReady(
+    ref release: DirectMirOwnedStorageReleasePlan, recipe: Int
+) -> Bool {
+    let mode: Int = release.modes[recipe];
+    if mode == 2 || mode == 3 || mode == 5 || mode == 9 { return true; }
+    if mode != 4 { return false; }
+    var field: Int = release.child_starts[recipe];
+    let end: Int = field + release.child_counts[recipe];
+    while field < end {
+        let child: Int = release.children[field];
+        if child >= 0 && !DirectMirOwnedEmptyResultRecipeReady(release, child) { return false; }
+        field = field + 1;
+    }
+    return true;
+}
+
 func DirectMirOwnedAttachedResultRetirementReady(
     ref plan: DirectMirScalarCfgGraphPlan, ref result_parameters: Array<Int>,
-    ref graph_definitions: Array<Int>, ref local_recipes: Array<Int>, ref transferred: Array<Bool>
+    ref graph_definitions: Array<Int>, ref local_recipes: Array<Int>, ref transferred: Array<Bool>,
+    ref definitions: Array<Int>, ref blocked: Array<Bool>, ref result_recipes: Array<Int>,
+    ref empty_exits: Array<Int>, inout release: DirectMirOwnedStorageReleasePlan,
+    inout retirements: Array<DirectMirOwnedFormalExitRetirement>
 ) -> Bool {
     var producers: Array<Bool> = [];
     var row: Int = 0;
@@ -193,6 +495,20 @@ func DirectMirOwnedAttachedResultRetirementReady(
         row = row + 1;
     }
     if ArrayLength(producers) == 0 { return true; }
+    var discarded_entry_recipes: Array<Int> = [];
+    if ArrayLength(empty_exits) > 0 {
+        while ArrayLength(discarded_entry_recipes) < ArrayLength(producers) {
+            ArrayPush(discarded_entry_recipes, -2);
+        }
+        var exit_row: Int = 0;
+        while exit_row < ArrayLength(empty_exits) {
+            let block: Int = empty_exits[exit_row];
+            let routine: Int = DirectMirScalarCfgRoutinePartitionBlockOwner(plan.routines, block);
+            if routine < 0 || !producers[routine] { return false; }
+            ArraySet(discarded_entry_recipes, routine, -1);
+            exit_row = exit_row + 1;
+        }
+    }
     var graph: Int = 0;
     while graph < ArrayLength(plan.program.expressions.graph_roots) {
         let root: Int = plan.program.expressions.graph_roots[graph];
@@ -205,10 +521,32 @@ func DirectMirOwnedAttachedResultRetirementReady(
                 let target: Int = graph_definitions[graph];
                 if kind != DirectMirScalarProgramExprDirectCall() || node != root || target < 0 ||
                     (local_recipes[target] < 0 && !transferred[target]) { return false; }
+                if ArrayLength(discarded_entry_recipes) > 0 && discarded_entry_recipes[callee] != -2 {
+                    if local_recipes[target] < 0 { return false; }
+                    let recipe: Int = DirectMirOwnedEmptyResultEntryRecipe(
+                        plan, definitions, blocked, result_recipes, result_parameters,
+                        graph, target, result_parameters[callee], release);
+                    let previous: Int = discarded_entry_recipes[callee];
+                    if recipe < 0 || !DirectMirOwnedEmptyResultRecipeReady(release, recipe) ||
+                        (previous >= 0 && !DirectMirOwnedStorageReleaseEqual(release, recipe, previous)) {
+                        return false;
+                    }
+                    ArraySet(discarded_entry_recipes, callee, recipe);
+                }
             }
             node = node + 1;
         }
         graph = graph + 1;
+    }
+    var exit_row: Int = 0;
+    while exit_row < ArrayLength(empty_exits) {
+        let block: Int = empty_exits[exit_row];
+        let routine: Int = DirectMirScalarCfgRoutinePartitionBlockOwner(plan.routines, block);
+        let recipe: Int = discarded_entry_recipes[routine];
+        if recipe < 0 { return false; }
+        ArrayPush(retirements, DirectMirOwnedFormalExitRetirement(
+            block, plan.routines.parameter_starts[routine] + result_parameters[routine], recipe));
+        exit_row = exit_row + 1;
     }
     return true;
 }

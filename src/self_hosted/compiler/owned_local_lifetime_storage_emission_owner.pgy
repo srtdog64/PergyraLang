@@ -16,9 +16,7 @@ func DirectMirOwnedLocalLifetimeRequire(ref plan: DirectMirScalarCfgGraphPlan,
         ArrayLength(lifetime.payload_parameter_consuming) !=
             ArrayLength(plan.routines.parameter_types) ||
         ArrayLength(lifetime.payload_parameter_recipes) !=
-            ArrayLength(plan.routines.parameter_types) ||
-        ArrayLength(lifetime.payload_cleanup_blocks) !=
-            ArrayLength(lifetime.payload_cleanup_parameters) {
+            ArrayLength(plan.routines.parameter_types) {
         Die("owned local lifetime does not belong to this admitted program");
     }
 }

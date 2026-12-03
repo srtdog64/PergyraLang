@@ -115,16 +115,8 @@ func DirectMirOwnedCollectionFlowFrom(
         index.collection_ownership_facts.element_ownerships[row] == "retired";
     let member_result: Bool = index.collection_ownership_facts.origins[row] == "member-move" &&
         index.collection_ownership_facts.dispositions[row] == "retired";
-    if call_result || member_result {
-        if call_result && signature.return_type != CompilerAbiLayoutArrayStringTypeName() { return invalid; }
-        return_transfer_block = DirectMirScalarProgramOwnedArrayStringReturnTransferBlock(
-            storage, expressions, logical_record, routine, target, signature.return_type);
-        if return_transfer_block >= 0 {
-            if return_transfer_block < start || return_transfer_block >= start + count ||
-                !index.block_reachable[return_transfer_block - start] { return invalid; }
-        } else if call_result { return invalid; }
-    }
-    let returned_member: Bool = member_result && return_transfer_block >= 0;
+    if call_result && signature.return_type != CompilerAbiLayoutArrayStringTypeName() { return invalid; }
+    var check_forwarding_result: Bool = false;
     var inputs: Array<Int> = [];
     var outputs: Array<Int> = [];
     var definitions: Int = 0;
@@ -136,10 +128,20 @@ func DirectMirOwnedCollectionFlowFrom(
         ArrayPush(inputs, 0); ArrayPush(outputs, 0);
         var operation: Int = storage.blocks.operation_starts[start + block];
         let end: Int = operation + storage.blocks.operation_counts[start + block];
-        if operation < 0 || end < operation || end > ArrayLength(storage.operations.kinds) ||
+        if operation < operation_offset || end < operation ||
+            end - operation_offset > ArrayLength(receipt_effects) ||
+            end > ArrayLength(storage.operations.kinds) ||
             end > ArrayLength(storage.operations.result_values) ||
             end > ArrayLength(storage.operations.expression_rows) { return invalid; }
         while operation < end {
+            if member_result && !check_forwarding_result {
+                var receiver: Int = -1;
+                let receipt: Int = receipt_effects[operation - operation_offset];
+                let effect: Int = DirectMirCollectionOwnershipExpectedOperationEffect(
+                    storage, expressions, operation, receipt, receiver);
+                check_forwarding_result = receiver == target &&
+                    DirectMirCollectionOwnershipCopyingMemberPush(storage, operation, true, effect, receipt);
+            }
             let result: Int = storage.operations.result_values[operation];
             if result >= 0 && result < ArrayLength(storage.values.value_local_rows) &&
                 storage.values.value_local_rows[result] == target {
@@ -160,6 +162,16 @@ func DirectMirOwnedCollectionFlowFrom(
         block = block + 1;
     }
     if definitions != 1 { return invalid; }
+    if call_result || member_result {
+        return_transfer_block = DirectMirScalarProgramOwnedArrayStringReturnTransferBlock(
+            storage, expressions, logical_record, routine, target, signature.return_type,
+            check_forwarding_result);
+        if return_transfer_block >= 0 {
+            if return_transfer_block < start || return_transfer_block >= start + count ||
+                !index.block_reachable[return_transfer_block - start] { return invalid; }
+        } else if call_result { return invalid; }
+    }
+    let returned_member: Bool = member_result && return_transfer_block >= 0;
     if constructor >= 0 {
         let capture_block: Int = DirectMirScalarProgramOwnedArrayStringMoveOperationBlock(storage, routine, constructor);
         if capture_block < start || capture_block >= start + count || !index.block_reachable[capture_block - start] ||

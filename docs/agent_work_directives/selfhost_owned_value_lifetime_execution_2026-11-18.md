@@ -81,6 +81,14 @@ for installed-driver results and the newly reached callable boundary.
   belongs to the current backing and must travel with its descriptor. At
   the last cleanup, the existing storage or deep recipe still governs
   inherited elements. C and LLVM use the same runtime payload retirement.
+- **Return boundary.** Resolve each returned storage field through typed
+  member selections, local definitions and the actual callee's return.
+  Match a helper's formal to the admitted call argument before handing
+  off the field. An exit returning empty storage instead needs the
+  caller's exclusive entry recipe and a CFG witness that this exit has
+  neither moved nor replaced that entry generation. Retire it on that
+  exit after evaluating the return. Reject a missing origin or recipe
+  before either artifact emitter runs.
 - **Forbidden fallback.** An unclassified field grants no right to free
   inherited strings. Appending a copy cannot promote the whole field to
   owned. A raw ownership flag or an unproved receiver grants no append.

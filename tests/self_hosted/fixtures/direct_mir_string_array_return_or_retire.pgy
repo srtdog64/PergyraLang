@@ -1,0 +1,50 @@
+struct Rows {
+    labels: Array<String>;
+    notes: Array<String>;
+    ready: Bool;
+}
+
+struct Envelope { rows: Rows; }
+
+func Seed(ready: Bool) -> Rows {
+    let labels: Array<String> = [];
+    let notes: Array<String> = [];
+    return Rows(labels, notes, ready);
+}
+
+func Pack(value: Rows) -> Envelope { return Envelope(value); }
+func Open(value: Envelope) -> Rows { return value.rows; }
+func EmptyResult(value: Rows) -> Rows {
+    var empty: Rows = Seed(true);
+    empty.ready = false;
+    return empty;
+}
+
+func Append(input: Rows, append: Bool) -> Rows {
+    if !append { return EmptyResult(input); }
+    var labels: Array<String> = input.labels;
+    var notes: Array<String> = input.notes;
+    ArrayPush(labels, "borrowed");
+    ArrayPush(notes, "note");
+    var index: Int = 0;
+    while index < 8 {
+        ArrayPushOwnedString(labels, Concat("copied", ""));
+        ArrayPushOwnedString(notes, Concat("other", ""));
+        index = index + 1;
+    }
+    return Open(Pack(Rows(labels, notes, false)));
+}
+
+func Main() -> Void {
+    let seed: Rows = Seed(true);
+    let other_seed: Rows = Seed(true);
+    let kept: Rows = Append(seed, true);
+    let abandoned: Rows = Append(other_seed, true);
+    let empty: Rows = Append(abandoned, false);
+    Log(kept.labels[0]);
+    Log(kept.labels[1]);
+    Log(ArrayLength(kept.labels));
+    Log(ArrayLength(empty.labels));
+    Log(kept.notes[1]);
+    Log(ArrayLength(empty.notes));
+}

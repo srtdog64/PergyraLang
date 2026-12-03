@@ -292,12 +292,12 @@ func DirectMirScalarProgramOwnedArrayStringMoveCallLastUseReady(
         storage, expressions, routine, call_block, local_row);
 }
 
-// A transfer through record construction follows exact typed field edges.
-// Calls, member reads and other value producers do not inherit that right.
+// Locate the unique eager use. A call edge is only a candidate when the
+// copied-member lifetime owner will verify its actual result field.
 func DirectMirScalarProgramOwnedArrayStringReturnFieldNode(
     ref expressions: DirectMirScalarProgramExpressionSet,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
-    graph: Int, local_row: Int
+    graph: Int, local_row: Int, check_forwarding_result: Bool
 ) -> Int {
     let start: Int = expressions.graph_starts[graph];
     let end: Int = start + expressions.graph_counts[graph];
@@ -312,18 +312,23 @@ func DirectMirScalarProgramOwnedArrayStringReturnFieldNode(
             expressions.node_local_rows[node] == local_row {
             if expressions.node_types[node] != CompilerAbiLayoutArrayStringTypeName() { return -2; }
             carrier = node;
-        } else if expressions.node_kinds[node] == DirectMirScalarProgramExprLogicalRecordConstructor() {
-            let record: Int = DirectMirScalarProgramLogicalRecordRow(logical_record, expressions.node_types[node]);
-            if record < 0 { return -2; }
-            let arguments: Array<Int> = DirectMirScalarProgramLogicalRecordArgumentRows(expressions, node);
-            if ArrayLength(arguments) != logical_record.field_counts[record] { return -2; }
+        } else if expressions.node_kinds[node] == DirectMirScalarProgramExprLogicalRecordConstructor() ||
+            (check_forwarding_result && expressions.node_kinds[node] == DirectMirScalarProgramExprDirectCall()) {
+            let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(expressions, node);
+            if !args.valid { return -2; }
+            var fields: Int = -1;
+            if expressions.node_kinds[node] == DirectMirScalarProgramExprLogicalRecordConstructor() {
+                let record: Int = DirectMirScalarProgramLogicalRecordRow(logical_record, expressions.node_types[node]);
+                if record < 0 || args.count != logical_record.field_counts[record] { return -2; }
+                fields = logical_record.field_starts[record];
+            }
             var ordinal: Int = 0;
-            while ordinal < ArrayLength(arguments) {
-                let child: Int = arguments[ordinal];
-                let field: Int = logical_record.field_starts[record] + ordinal;
-                if child < start || child >= node || field < 0 ||
-                    field >= ArrayLength(logical_record.field_types) ||
-                    expressions.node_types[child] != logical_record.field_types[field] { return -2; }
+            while ordinal < args.count {
+                let child: Int = DirectMirScalarProgramArgumentViewAt(expressions, args, ordinal);
+                if child < start || child >= node { return -2; }
+                let field: Int = fields + ordinal;
+                if fields >= 0 && (field >= ArrayLength(logical_record.field_types) ||
+                    expressions.node_types[child] != logical_record.field_types[field]) { return -2; }
                 let nested: Int = carriers[child - start];
                 if nested >= 0 {
                     if carrier >= 0 { return -2; }
@@ -342,7 +347,7 @@ func DirectMirScalarProgramOwnedArrayStringReturnTransferBlock(
     ref storage: DirectMirScalarCfgProgramGraphStorage,
     ref expressions: DirectMirScalarProgramExpressionSet,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
-    routine: Int, local_row: Int, return_type: String
+    routine: Int, local_row: Int, return_type: String, check_forwarding_result: Bool
 ) -> Int {
     let block_start: Int = DirectMirScalarProgramRoutinePartitionStart(
         storage.routines.block_counts, routine);
@@ -385,13 +390,10 @@ func DirectMirScalarProgramOwnedArrayStringReturnTransferBlock(
                 }
                 returned_local_node = root;
             } else {
-                if expressions.node_kinds[root] !=
-                        DirectMirScalarProgramExprLogicalRecordConstructor() {
-                    return -1;
-                }
                 returned_local_node =
                     DirectMirScalarProgramOwnedArrayStringReturnFieldNode(
-                        expressions, logical_record, graph, local_row);
+                        expressions, logical_record, graph, local_row,
+                        check_forwarding_result);
             }
             if returned_local_node < 0 ||
                 !DirectMirScalarProgramOwnedArrayStringMoveEagerPathReady(

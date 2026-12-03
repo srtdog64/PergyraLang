@@ -136,6 +136,32 @@ produce_mir "$name"
 printf 'borrowed\ncopied\n9\n0\n' > "$WORK_DIR/$name.expected"
 for backend in c llvm; do project_and_run "$name" "$backend" 1; done
 
+name=direct_mir_string_array_return_or_retire
+produce_mir "$name"
+printf 'borrowed\ncopied\n9\n0\nother\n0\n' > "$WORK_DIR/$name.expected"
+for backend in c llvm; do project_and_run "$name" "$backend" 1; done
+fixture="$ROOT_DIR/tests/self_hosted/fixtures/$name.pgy"
+sed 's/return Envelope(value);/Log("packing"); return Envelope(value);/' \
+    "$fixture" > "$WORK_DIR/$name.unproved-builder.pgy"
+sed -e 's/^func Main() -> Void {/func DiscardThroughFormal(value: Rows) -> Rows { let lost: Rows = Append(value, false); return lost; }\n\nfunc Main() -> Void {/' \
+    -e 's/let empty: Rows = Append(abandoned, false);/let empty: Rows = DiscardThroughFormal(abandoned);/' \
+    "$fixture" > "$WORK_DIR/$name.unproved-entry.pgy"
+for invalid in unproved-builder unproved-entry; do
+    produce_mir "$name.$invalid" "$WORK_REL/$name.$invalid.pgy"
+    for backend in c llvm; do
+        output="$WORK_REL/$name.$invalid.$backend"
+        diagnostic="$WORK_DIR/$name.$invalid.$backend.refusal"
+        if (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" \
+            "$WORK_REL/$name.$invalid.mir.json" -o "$output") >"$diagnostic" 2>&1; then
+            fail "$backend admitted an incomplete return retirement proof for $invalid"
+        fi
+        [[ ! -e "$ROOT_DIR/$output" ]] || fail "$backend published $invalid"
+        grep -Fq 'no complete return retirement proof' "$diagnostic" ||
+            { cat "$diagnostic" >&2; fail "$backend did not reach the field retirement proof"; }
+    done
+done
+
+name=direct_mir_mixed_array_string_return
 fixture="$ROOT_DIR/tests/self_hosted/fixtures/$name.pgy"
 sed -e 's/^func Main() -> Void {/func Observe(value: Rows) -> Void { Log(ArrayLength(value.labels)); }\n\nfunc Main() -> Void {/' \
     -e '/Log(ArrayLength(unchanged.labels));/a\    Observe(result);' \
