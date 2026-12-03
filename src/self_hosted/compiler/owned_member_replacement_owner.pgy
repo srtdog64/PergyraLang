@@ -51,13 +51,35 @@ func DirectMirOwnedMemberReplacementGraphReady(
     if binding < 0 || replacing { return true; }
     let result: Int = plan.program.expressions.graph_roots[graph];
     let result_type: String = plan.program.expressions.node_types[result];
-    if root.forward_routine >= 0 && plan.program.expressions.node_kinds[result] ==
-            DirectMirScalarProgramExprDirectCall() &&
-        plan.program.expressions.node_callable_rows[result] == root.forward_routine {
-        let args: DirectMirScalarProgramArgumentView =
-            DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, result);
-        return args.valid && root.forward_formal < args.count &&
-            DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, root.forward_formal) == binding;
+    if root.forward_routine >= 0 {
+        // A nested call can change the receiver. Its result must be unable
+        // to carry that storage into the rest of the expression.
+        var consumer: Int = -1;
+        var formal: Int = -1;
+        node = binding + 1;
+        while node < end {
+            let operands: DirectMirScalarProgramArgumentView =
+                DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+            if !operands.valid { return false; }
+            var ordinal: Int = 0;
+            while ordinal < operands.count {
+                if DirectMirScalarProgramArgumentViewAt(
+                        plan.program.expressions, operands, ordinal) == binding {
+                    if consumer >= 0 { return false; }
+                    consumer = node;
+                    formal = ordinal;
+                }
+                ordinal = ordinal + 1;
+            }
+            node = node + 1;
+        }
+        if consumer >= 0 && plan.program.expressions.node_kinds[consumer] ==
+                DirectMirScalarProgramExprDirectCall() &&
+            plan.program.expressions.node_callable_rows[consumer] == root.forward_routine {
+            return formal == root.forward_formal && (consumer == result ||
+                DirectMirArrayStoragePlainType(
+                    plan, plan.program.expressions.node_types[consumer], 0));
+        }
     }
     // Traverse a single projection down to the actual. A stored descriptor or
     // a String value that can survive the observation keeps its old lifetime.

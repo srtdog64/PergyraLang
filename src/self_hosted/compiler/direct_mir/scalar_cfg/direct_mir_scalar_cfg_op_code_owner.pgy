@@ -39,7 +39,7 @@ func DirectMirScalarCfgOpArrayIntPush() -> Int { return 31; }
 func DirectMirScalarCfgOpLocalArrayStringPush() -> Int { return 32; }
 func DirectMirScalarCfgOpLocalArrayIntSet() -> Int { return 33; }
 func DirectMirScalarCfgOpArrayStringSet() -> Int { return 34; }
-func DirectMirScalarCfgOpArrayIntPop() -> Int { return 35; }
+func DirectMirScalarCfgOpScalarArrayPop() -> Int { return 35; }
 func DirectMirScalarCfgOpArrayStringPop() -> Int { return 36; }
 func DirectMirScalarCfgOpArrayIntValueResultSet() -> Int { return 37; }
 func DirectMirScalarCfgOpOptionIntTryDefinition() -> Int { return 38; }

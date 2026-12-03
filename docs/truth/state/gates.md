@@ -6,7 +6,7 @@ Checked 2026-12-03 KST. Exact published revision and workflow are in
 
 | Gate | Observed result |
 |---|---|
-| Published baseline fixed point | `gen2 == gen3`, 224,695 lines on the [green baseline](main.md) |
+| Published baseline fixed point | `gen2 == gen3`, 225,547 lines on the [green baseline](main.md) |
 | Published baseline installed driver and native oracle | The baseline executed the bootstrap, installed CLI and native oracle. [Published revision](main.md) |
 | Published Rocq | [formal-proofs-rocq9](https://github.com/srtdog64/PergyraLang/actions/runs/46900320260/job/143528170780) checked the revised cost model and its audit in the 92-proof corpus, with 2 approved Slot abstractions |
 | Focused exit retirement | Installed driver, C and LLVM under ASan/LSan. Same-result exits execute; bad retirement, missing drop receipt and unproved publication refuse ([run](../evidence/2026-12-02_array_string_exit_retirement.md)) |
@@ -19,7 +19,8 @@ Checked 2026-12-03 KST. Exact published revision and workflow are in
 | SoT registry | 79 authorities, 65 CLOSED, 12 BRIDGE, 2 ACTIVE. The indexed-assignment RHS graph check now has one consumer. The wider graph row remains BRIDGE. [Registry](../../semantics/sot_owner_spine_registry.md) |
 | Scalar Array retirement and carried copies | Installed C and LLVM gates and ASan/LSan passed. A private call outside the registered module was refused. [Run](../evidence/2026-12-03_registered_scalar_array_retirement.md) |
 | Assignment-time field retirement | Installed C and LLVM execute both equal-result branches and nested forwarding under ASan/LSan. Omitting the state update leaks. [Run](../evidence/2026-12-03_inout_field_retirement.md) |
-| Full fixed DRV-2 MIR | Both backends passed the scalar retirement call and reached statement admission at ordinal 2573. [Blocker](blocker.md) |
+| Bool Array pop and guarded field retirement | Candidate C and LLVM runtime parity, ASan/LSan on the focused controls, and refusal of malformed receiver evidence. [Run](../evidence/2026-12-03_scalar_array_pop_guarded_retirement.md) |
+| Full fixed DRV-2 MIR | The previous driver reached statement admission at 2573 on both targets. The combined candidate is under replay. [Blocker](blocker.md) |
 | Generality | Default C and LLVM sweep from 2026-11-30 remains below complete parity. [Measurements](measurements.md) |
 
 Optional record-value-result fixture `ValidationSession` still fails

@@ -4,7 +4,7 @@ import "../scalar_cfg/direct_mir_scalar_cfg_op_code_owner.pgy";
 func DirectMirScalarProgramArrayPushKind(kind: Int) -> Bool { return kind == DirectMirScalarCfgOpArrayIntPush() || kind == DirectMirScalarCfgOpLocalArrayStringPush() || kind == DirectMirScalarCfgOpArrayBoolPush() || kind == DirectMirScalarCfgOpLogicalRecordArrayValueResultPush(); }
 func DirectMirScalarProgramArraySetKind(kind: Int) -> Bool { return kind == DirectMirScalarCfgOpLocalArrayIntSet() || kind == DirectMirScalarCfgOpLocalSliceIntSet() || kind == DirectMirScalarCfgOpArrayStringSet() || kind == DirectMirScalarCfgOpArrayBoolSet() || kind == DirectMirScalarCfgOpArrayIntValueResultSet() || kind == DirectMirScalarCfgOpLogicalRecordArrayValueResultSet(); }
 func DirectMirScalarProgramArrayPopKind(kind: Int) -> Bool {
-    return kind == DirectMirScalarCfgOpArrayIntPop() ||
+    return kind == DirectMirScalarCfgOpScalarArrayPop() ||
         kind == DirectMirScalarCfgOpArrayStringPop() ||
         kind == DirectMirScalarCfgOpLogicalRecordArrayPop();
 }
@@ -19,7 +19,7 @@ func DirectMirScalarProgramArrayMutationKind(kind: Int) -> Bool {
 func DirectMirScalarProgramArrayMutationParameterTargetKind(kind: Int) -> Bool {
     return kind == DirectMirScalarCfgOpArrayIntPush() ||
         kind == DirectMirScalarCfgOpArrayIntValueResultSet() ||
-        kind == DirectMirScalarCfgOpArrayIntPop() ||
+        kind == DirectMirScalarCfgOpScalarArrayPop() ||
         kind == DirectMirScalarCfgOpArrayBoolPush() ||
         kind == DirectMirScalarCfgOpArrayBoolSet() ||
         kind == DirectMirScalarCfgOpLocalArrayStringPush() ||
@@ -78,7 +78,7 @@ func DirectMirScalarProgramLocalArrayMutationKind(kind: Int) -> Bool {
         kind == DirectMirScalarCfgOpLocalArrayIntSet() ||
         kind == DirectMirScalarCfgOpLocalSliceIntSet() ||
         kind == DirectMirScalarCfgOpArrayStringSet() ||
-        kind == DirectMirScalarCfgOpArrayIntPop() ||
+        kind == DirectMirScalarCfgOpScalarArrayPop() ||
         kind == DirectMirScalarCfgOpArrayStringPop();
 }
 
@@ -88,9 +88,11 @@ func DirectMirScalarProgramArrayMutationTargetTypeReady(
     // A Slice<Int> element write goes through the descriptor to the Array.
     return (kind == DirectMirScalarCfgOpLocalSliceIntSet() &&
             type_name == CompilerAbiLayoutSliceIntTypeName()) ||
+        (kind == DirectMirScalarCfgOpScalarArrayPop() &&
+            (type_name == CompilerAbiLayoutArrayIntTypeName() ||
+             type_name == CompilerAbiLayoutArrayBoolTypeName())) ||
         ((kind == DirectMirScalarCfgOpArrayIntPush() ||
-             kind == DirectMirScalarCfgOpLocalArrayIntSet() ||
-             kind == DirectMirScalarCfgOpArrayIntPop()) &&
+             kind == DirectMirScalarCfgOpLocalArrayIntSet()) &&
             type_name == CompilerAbiLayoutArrayIntTypeName()) ||
         ((kind == DirectMirScalarCfgOpLocalArrayStringPush() ||
           kind == DirectMirScalarCfgOpArrayStringSet() ||

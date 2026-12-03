@@ -39,10 +39,18 @@ func DirectMirScalarProgramArrayMutationOperationTargetReady(
                 kind, field_type) {
             return false;
         }
+    } else if target_parameter >= 0 && kind == DirectMirScalarCfgOpScalarArrayPop() {
+        let type_name: String = DirectMirScalarProgramArrayMutationRootType(
+            plan, routine, target_local, target_parameter);
+        return (type_name == CompilerAbiLayoutArrayIntTypeName() &&
+                DirectMirScalarProgramArrayIntValueResultAt(
+                    plan.program.array_int_value_result, routine, target_parameter)) ||
+            (type_name == CompilerAbiLayoutArrayBoolTypeName() &&
+                DirectMirScalarProgramArrayBoolValueResultAt(
+                    plan.program.array_bool_abi, routine, target_parameter));
     } else if target_parameter >= 0 &&
             (kind == DirectMirScalarCfgOpArrayIntPush() ||
-             kind == DirectMirScalarCfgOpArrayIntValueResultSet() ||
-             kind == DirectMirScalarCfgOpArrayIntPop()) {
+             kind == DirectMirScalarCfgOpArrayIntValueResultSet()) {
         if target_local != -1 ||
             !DirectMirScalarProgramArrayIntValueResultAt(
                 plan.program.array_int_value_result, routine,

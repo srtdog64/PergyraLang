@@ -207,6 +207,16 @@ differs between caller paths.
 
 ### Nested Array mutation and inout field replacement
 
+- **Discarded pop at 2573.** Admit the same length-only operation for
+  `Array<Int>` and `Array<Bool>` through the typed mutation target owner.
+  Preserve the operation's identity, the LocalRef and latest receiver
+  use, and the formal's value-result ABI. C updates the target length.
+  LLVM takes the target's concrete type from the existing type projection.
+  Keep String retirement and record element admission on their existing
+  contracts. Verify empty and populated arrays, same-type inout formals,
+  missing or mismatched receiver evidence, and the unchanged C/LLVM
+  DRV-2 input before resuming the whole-program retirement check.
+
 - **Objective.** Compile the fixed DRV-2 through the existing C and LLVM
   graph plan while preserving the owner of each backing. Integrate the
   two reached places on the same validation boundary. Preserve the raw
@@ -251,6 +261,10 @@ differs between caller paths.
   leave different recipes. The [approved private inout state](../truth/decisions/2026-12-03_private_inout_field_retirement_state.md)
   carries the current recipe to the actual owner's cleanup. Unproved recipes
   and surviving aliases cannot confer release authority.
+  A call can forward the exact receiver inside a larger expression when
+  that receiver has one operand use and the call result cannot carry its
+  storage. Verify the skipped, preserving and publishing paths through a
+  short-circuit guard on both backends using the existing state argument.
   Emit the RHS first, retire the old field, then install the new descriptor
   and clear its moved local. The existing exit cleanup handles the paths
   before a store. Ordinary inout copy-out publishes the new field. Both

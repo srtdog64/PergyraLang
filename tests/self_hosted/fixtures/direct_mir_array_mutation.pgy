@@ -31,6 +31,12 @@ func PopSecond(
     ArrayPop(values);
 }
 
+func PopSecondFlag(
+    inout untouched: Array<Bool>, inout values: Array<Bool>
+) -> Void {
+    ArrayPop(values);
+}
+
 func ReplaceFirst(inout values: Array<String>, suffix: String) -> Void {
     ArraySet(values, 0, Concat(values[0], suffix));
 }
@@ -79,10 +85,17 @@ func Main() -> Void {
     if reachable_values[0] { Log("1"); } else { Log("unreachable"); }
     ArraySet(reachable_values, 0, false);
     if reachable_values[0] { Log("unreachable"); } else { Log("0-set"); }
+    ArrayPop(reachable_values);
+    ArrayPop(reachable_values);
+    Log(ArrayLength(reachable_values));
     let blocked_fact = ReachabilityFact(false);
     var blocked_values: Array<Bool> = [];
     ArrayPush(blocked_values, blocked_fact.reachable);
     if blocked_values[0] { Log("unreachable"); } else { Log("0"); }
+    var preserved_flags: Array<Bool> = [true, false];
+    PopSecondFlag(preserved_flags, blocked_values);
+    Log(ArrayLength(preserved_flags));
+    Log(ArrayLength(blocked_values));
     Log(MutateLateLocal());
 }
 

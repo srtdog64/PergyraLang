@@ -31,7 +31,7 @@ rm -f "$WORK_DIR"/*
     2>"$WORK_DIR/producer.err" || fail "MIR production failed"
 [[ "$(grep -o '"arg0":"ArraySet"' "$MIR" | wc -l)" -eq 5 ]] ||
     fail "producer did not emit local and value-result ArraySet rows"
-[[ "$(grep -o '"arg0":"ArrayPop"' "$MIR" | wc -l)" -eq 4 ]] ||
+[[ "$(grep -o '"arg0":"ArrayPop"' "$MIR" | wc -l)" -eq 7 ]] ||
     fail "producer did not emit local and value-result typed ArrayPop rows"
 grep -Fq '"expr1":"NextIndex()"' "$MIR" ||
     fail "producer did not preserve the ArraySet index expression lane"
@@ -49,7 +49,7 @@ push = next(i for b in row["blocks"] for i in b["instructions"]
             if i.get("arg0") == "ArrayPush")
 assert push["local_ref"] == f"parameter:{row['source_syntax_id']}:1"
 PY
-printf 'index\nint-value\n10\n1\n7\n2\n8\n2\n9\n8\n1\nstring-value\nb\nb!\n1\n0\n1\n0-set\n0\nlate\n' >"$WORK_DIR/expected.run"
+printf 'index\nint-value\n10\n1\n7\n2\n8\n2\n9\n8\n1\nstring-value\nb\nb!\n1\n0\n1\n0-set\n0\n0\n2\n0\nlate\n' >"$WORK_DIR/expected.run"
 for backend in c llvm; do
     extension="$backend"
     [[ "$backend" == llvm ]] && extension="ll"
@@ -71,14 +71,14 @@ for backend in c llvm; do
             fail "C artifact omitted checked Array<String> set"
         grep -Fq 'pgy_local_0.length = pgy_local_0.length - 1;' "$artifact" ||
             fail "C artifact omitted local Array<Int> pop"
-        grep -Fq 'pgy_local_4.length = pgy_local_4.length - 1;' "$artifact" ||
-            fail "C artifact omitted local Array<String> pop"
+        grep -Fq 'pgy_as_pop_owned(&pgy_local_4);' "$artifact" ||
+            fail "C artifact omitted the owned String pop"
         grep -Fq 'pgy_ai_set(&pgy_param_1' "$artifact" ||
             fail "C artifact omitted Array<Int> value-result set"
         grep -Fq 'pgy_ai_push(&pgy_param_1' "$artifact" ||
             fail "C artifact omitted exact Array<Int> value-result push"
-        grep -Fq 'pgy_as_set(&pgy_param_0' "$artifact" ||
-            fail "C artifact omitted Array<String> value-result set"
+        grep -Fq 'pgy_as_set_owned_copy(&pgy_param_0' "$artifact" ||
+            fail "C artifact omitted the owned String value-result set"
         grep -Fq 'pgy_ab_push(&pgy_local_' "$artifact" || fail "C artifact omitted local Array<Bool> push"
         grep -Fq 'pgy_ab_set(&pgy_local_' "$artifact" || fail "C artifact omitted local Array<Bool> set"
         index_line="$(grep -n 'pgy_set_1_index =' "$artifact" | head -n1 | cut -d: -f1)"
@@ -105,8 +105,8 @@ for backend in c llvm; do
             fail "LLVM artifact omitted Array<Int> value-result set"
         grep -Fq 'call void @pgy_ai_push(ptr %pgy.param.1.local' "$artifact" ||
             fail "LLVM artifact omitted exact Array<Int> value-result push"
-        grep -Fq 'call void @pgy_as_set(ptr %pgy.param.0.local' "$artifact" ||
-            fail "LLVM artifact omitted Array<String> value-result set"
+        grep -Fq 'call void @pgy_as_set_owned(ptr %pgy.param.0.local' "$artifact" ||
+            fail "LLVM artifact omitted the owned String value-result set"
         grep -Fq 'call void @pgy_ab_push(ptr %pgy.local.' "$artifact" || fail "LLVM artifact omitted local Array<Bool> push"
         grep -Fq 'call void @pgy_ab_set(ptr %pgy.local.' "$artifact" || fail "LLVM artifact omitted local Array<Bool> set"
         grep -Fq 'declare void @pgy_runtime_panic_out_of_bounds_export(ptr)' \
@@ -143,12 +143,13 @@ for mutation in missing-receiver wrong-receiver-type wrong-index-type \
     wrong-string-parameter-ordinal wrong-string-parameter-value-type \
     int-pop-missing-receiver int-pop-wrong-owner int-pop-wrong-ordinal int-pop-value-carriage \
     string-pop-missing-receiver string-pop-wrong-owner string-pop-wrong-ordinal string-pop-value-carriage \
+    bool-pop-missing-receiver bool-pop-wrong-same-type-receiver bool-pop-value-carriage \
     missing-bool-push-receiver wrong-bool-push-receiver-type wrong-bool-push-value-type \
     missing-bool-set-receiver wrong-bool-set-receiver-type wrong-bool-set-value-type; do
     mutated_rel="$WORK_REL/$mutation.mir.json"
     mutation_owner="$MUTATIONS"
     [[ "$mutation" == *-bool-* ]] && mutation_owner="$BOOL_MUTATIONS"
-    [[ "$mutation" == int-pop-* || "$mutation" == string-pop-* ]] && mutation_owner="$POP_MUTATIONS"
+    [[ "$mutation" == int-pop-* || "$mutation" == string-pop-* || "$mutation" == bool-pop-* ]] && mutation_owner="$POP_MUTATIONS"
     python "$mutation_owner" "$MIR" "$mutation" "$ROOT_DIR/$mutated_rel"
     for backend in c llvm; do
         output_rel="$WORK_REL/$mutation.$backend"

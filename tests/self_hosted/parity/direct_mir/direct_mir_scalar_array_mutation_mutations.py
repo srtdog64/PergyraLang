@@ -23,12 +23,14 @@ def array_sets(document):
     ]
 
 
-def array_pops(document):
-    return [
+def array_pop(document, receiver):
+    local_ref = local_definition(document, receiver)["local_ref"]
+    return next(
         instruction
         for instruction in instructions(routine(document, "Main"))
         if instruction.get("arg0") == "ArrayPop"
-    ]
+        and instruction.get("local_ref") == local_ref
+    )
 
 
 def parameter_set(document):
@@ -66,7 +68,7 @@ def main():
         document = json.load(source)
     mode = sys.argv[2]
     int_set, string_set = array_sets(document)[:2]
-    int_pop, _ = array_pops(document)
+    int_pop = array_pop(document, "ints")
     if mode == "missing-receiver":
         int_set["local_ref"] = None
     elif mode == "wrong-receiver-type":

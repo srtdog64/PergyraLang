@@ -83,15 +83,20 @@ func Forward(inout holder: Holder, publish: Bool) -> Bool {
     return Replace(holder, publish);
 }
 
+func Guarded(inout holder: Holder, enabled: Bool, publish: Bool) -> Bool {
+    if enabled && !Forward(holder, publish) { return true; }
+    return false;
+}
+
 func Main() -> Int {
     var holder: Holder = Holder(Names(["kept"]));
-    Log(Forward(holder, false));
+    Log(Guarded(holder, false, true));
     Log(holder.names.values[0]);
-    Log(Forward(holder, true));
+    Log(Guarded(holder, true, false));
     Log(holder.names.values[0]);
-    Log(Forward(holder, true));
+    Log(Guarded(holder, true, true));
     Log(holder.names.values[0]);
-    Log(Forward(holder, false));
+    Log(Guarded(holder, true, true));
     Log(holder.names.values[0]);
     return 0;
 }
@@ -178,7 +183,7 @@ drop["collection_ownership_receipt"] = None
 json.dump(document, open(sys.argv[6], "w", encoding="utf-8"))
 PY
 printf '3\nab\nfixed\nbranch\n1\nfallback\n0\n0\n5\n0\n5\n0\n0\n0\nlive\n' >"$WORK_DIR/program.expected"
-printf 'false\nkept\nfalse\nnew\nfalse\nnew\nfalse\nnew\n' >"$WORK_DIR/field-replacement.expected"
+printf 'false\nkept\ntrue\nkept\ntrue\nnew\ntrue\nnew\n' >"$WORK_DIR/field-replacement.expected"
 printf 'false\nstill borrowed\nfalse\nkept\nfalse\nnew\nfalse\nnew\n' >"$WORK_DIR/field-publication.expected"
 "$CLANG" -DPGY_LLVM_ENABLED -Isrc -Isrc/runtime -O0 -g \
     -fsanitize=address -fno-omit-frame-pointer -c src/runtime/pgy_runtime_lib.c \

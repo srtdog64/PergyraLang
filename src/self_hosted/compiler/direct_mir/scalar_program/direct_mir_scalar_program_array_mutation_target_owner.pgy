@@ -56,7 +56,7 @@ func DirectMirScalarProgramArrayMutationTargetFromTypedPath(
     if path.final_type == CompilerAbiLayoutArrayIntTypeName() {
         var kind: Int = DirectMirScalarCfgOpArrayIntPush();
         if set { kind = DirectMirScalarCfgOpLocalArrayIntSet(); }
-        if pop { kind = DirectMirScalarCfgOpArrayIntPop(); }
+        if pop { kind = DirectMirScalarCfgOpScalarArrayPop(); }
         return DirectMirScalarProgramArrayMutationTarget(
             true, kind, local_row, parameter_ordinal,
             CompilerAbiLayoutIntTypeName(), path.member_ordinals);
@@ -69,9 +69,10 @@ func DirectMirScalarProgramArrayMutationTargetFromTypedPath(
             true, kind, local_row, parameter_ordinal,
             CompilerAbiLayoutStringTypeName(), path.member_ordinals);
     }
-    if !pop && path.final_type == CompilerAbiLayoutArrayBoolTypeName() {
+    if path.final_type == CompilerAbiLayoutArrayBoolTypeName() {
         var kind: Int = DirectMirScalarCfgOpArrayBoolPush();
         if set { kind = DirectMirScalarCfgOpArrayBoolSet(); }
+        if pop { kind = DirectMirScalarCfgOpScalarArrayPop(); }
         return DirectMirScalarProgramArrayMutationTarget(
             true, kind, local_row, parameter_ordinal,
             CompilerAbiLayoutBoolTypeName(), path.member_ordinals);
@@ -215,30 +216,18 @@ func DirectMirScalarProgramArrayMutationTargetFromOwners(
             if operation_name == "ArraySet" {
                 kind = DirectMirScalarCfgOpArrayIntValueResultSet();
             } else if operation_name == "ArrayPop" {
-                kind = DirectMirScalarCfgOpArrayIntPop();
+                kind = DirectMirScalarCfgOpScalarArrayPop();
             } else if operation_name != "ArrayPush" { return invalid; }
             return DirectMirScalarProgramArrayMutationTarget(
                 true, kind, -1,
                 receiver_ordinal, CompilerAbiLayoutIntTypeName(),
                 target_path.member_ordinals);
         }
-        if operation_name == "ArrayPush" &&
-            target_type == CompilerAbiLayoutArrayBoolTypeName() &&
+        if target_type == CompilerAbiLayoutArrayBoolTypeName() &&
             DirectMirScalarProgramArrayBoolValueResultAt(
                 array_bool_abi, routine_ordinal, receiver_ordinal) {
-            return DirectMirScalarProgramArrayMutationTarget(
-                true, DirectMirScalarCfgOpArrayBoolPush(), -1,
-                receiver_ordinal, CompilerAbiLayoutBoolTypeName(),
-                target_path.member_ordinals);
-        }
-        if operation_name == "ArraySet" &&
-            target_type == CompilerAbiLayoutArrayBoolTypeName() &&
-            DirectMirScalarProgramArrayBoolValueResultAt(
-                array_bool_abi, routine_ordinal, receiver_ordinal) {
-            return DirectMirScalarProgramArrayMutationTarget(
-                true, DirectMirScalarCfgOpArrayBoolSet(), -1,
-                receiver_ordinal, CompilerAbiLayoutBoolTypeName(),
-                target_path.member_ordinals);
+            return DirectMirScalarProgramArrayMutationTargetFromTypedPath(
+                operation_name, -1, receiver_ordinal, target_path, logical_record);
         }
         let array_string_value_result: Bool =
             DirectMirScalarProgramArrayStringValueResultAt(

@@ -9,6 +9,7 @@ import "direct_mir_scalar_program_array_string_owned_set_owner.pgy";
 import "direct_mir_scalar_program_array_string_pop_projection_owner.pgy";
 import "direct_mir_scalar_program_logical_record_assignment_readiness_owner.pgy";
 import "direct_mir_scalar_program_llvm_logical_record_owner.pgy";
+import "direct_mir_scalar_program_llvm_type_owner.pgy";
 import "direct_mir_scalar_program_backend_value_result_storage_owner.pgy";
 import "direct_mir_scalar_program_collection_ownership_receipt_source_owner.pgy";
 import "direct_mir_scalar_program_collection_ownership_transition_plan_readiness_owner.pgy";
@@ -75,12 +76,12 @@ func DirectMirScalarProgramLlvmArrayMutation(ref plan: DirectMirScalarCfgGraphPl
             plan, routine, target_parameter);
     }
     var target_prefix: String = "";
+    let root_type: String = DirectMirScalarProgramArrayMutationRootType(
+        plan, routine, target_local, target_parameter);
     if member_count > 0 {
-        let member_root_type: String = DirectMirScalarProgramArrayMutationRootType(
-            plan, routine, target_local, target_parameter);
         let llvm_record: String =
             DirectMirScalarProgramLlvmLogicalRecordTypeName(
-                plan.program.logical_record, member_root_type);
+                plan.program.logical_record, root_type);
         if llvm_record == "" {
             Die("direct MIR LLVM array member root type is invalid");
         }
@@ -133,11 +134,17 @@ func DirectMirScalarProgramLlvmArrayMutation(ref plan: DirectMirScalarCfgGraphPl
                     plan.program.array_string_abi, array_string_projection,
                     plan.program.collection_ownership, operation, target));
         }
-        var array_type: String = "%pgy.array.int";
+        var array_type: String = "";
         if record_array {
             array_type = DirectMirScalarProgramLlvmLogicalRecordArrayTypeName(
                 plan.program.logical_record, record_target.array_type);
+        } else {
+            let target_type: String = DirectMirScalarProgramArrayMutationTargetFinalType(
+                plan.program.operation_target_paths, operation,
+                root_type, plan.program.logical_record);
+            array_type = DirectMirScalarProgramLlvmType(target_type);
         }
+        if array_type == "" { Die("direct MIR LLVM Array pop type is invalid"); }
         let stem: String = Concat("%pgy.pop.", ToString(operation));
         var output: String = Concat(target_prefix, Concat("  ", Concat(stem,
             Concat(".length.ptr = getelementptr inbounds ", array_type))));

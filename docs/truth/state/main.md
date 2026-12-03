@@ -6,10 +6,10 @@ Checked 2026-12-03 KST against `origin/main` and GitHub Actions.
 
 | Item | Observed value |
 |---|---|
-| Last fully green published main checked before the retirement change | `6e4f31cf576f6a01487aacb39488bcbd37ca51d7`. All 34 jobs passed, including the bootstrap, installed driver, native oracle, fixed-point join and Rocq. [CI 46937947406](https://github.com/srtdog64/PergyraLang/actions/runs/46937947406) |
-| Main checkout | `D:/PergyraLang`. The generated language-word inventory was refreshed for the published compiler revision. |
+| Last fully green published baseline checked | `f8b1a55d5906d483429eb8f9d783528967be923d`. All 34 jobs passed, including the bootstrap, installed driver, native oracle, fixed-point join and Rocq. [CI 46985351404](https://github.com/srtdog64/PergyraLang/actions/runs/46985351404) |
+| Main checkout | `D:/PergyraLang`. The language-word projection passed on the next candidate. |
 | Latest observed CI failure | The scalar Array retirement revision `26396797a` reached seed-side `gen2 == gen3`. Its Intent binder probe still used the old signature constructor. [Run and local repair](../evidence/2026-12-03_inout_field_retirement.md) |
-| Compiler change under integration | Assignment-time field retirement with a proved private inout state. [Installed-driver replay](../evidence/2026-12-03_inout_field_retirement.md) |
+| Compiler change under integration | Scalar Array pop and exact inout forwarding inside a condition. [Installed-driver checks](../evidence/2026-12-03_scalar_array_pop_guarded_retirement.md) |
 | Current V1 blocker | [Fixed DRV-2 and remaining generality](blocker.md) |
 | Gates and measurements | [Gate results](gates.md) · [Run measurements](measurements.md) |
 

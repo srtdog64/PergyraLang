@@ -1,21 +1,18 @@
 # Current blocker
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-03 KST on the [installed-driver run](../evidence/2026-12-03_inout_field_retirement.md).
+Checked 2026-12-03 KST on the [installed-driver run](../evidence/2026-12-03_scalar_array_pop_guarded_retirement.md).
 Published revision and CI are in [main](main.md).
 
 ## Ownership automation
 
-- The fixed DRV-2 replay passed 2303 and 2450 on C and LLVM. Both
+- The previous full DRV-2 replay passed 2303 and 2450 on C and LLVM. Both
   stopped at **2573**, `ArrayPop(prefixes)` in
   `SemanticAstCollectionOwnershipScanIntoVerdict` (statement admission,
   block 13, row 49986). [Measurements](measurements.md)
-- At 1648, the admitted store path now carries the caller's exact field
-  retirement state through the value-result call. The C and LLVM
-  fixtures execute identical Bool results with borrowed and owned
-  arrays, a nested field, forwarding, and repeated publication. The
-  canonical replay stops during statement admission before its
-  whole-program retirement proof is emitted.
+- The candidate runs the Bool pop and guarded nested field replacement
+  on C and LLVM. The full replay must check 2573 and reach the
+  whole-program retirement proof at 1648. [Focused checks](../evidence/2026-12-03_scalar_array_pop_guarded_retirement.md)
 - The independent push control at 6014 reaches the same `statement`
   refusal on C and LLVM. The phi-predecessor frame owns the query's
   Array-of-record. It needs each inserted Array<Int> field's transfer

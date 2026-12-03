@@ -26,9 +26,11 @@ def main():
     with open(sys.argv[1], "r", encoding="utf-8") as source:
         document = json.load(source)
     mode = sys.argv[2]
-    string_target = mode.startswith("string-")
-    owner_name = "PopLastString" if string_target else "PopSecond"
-    ordinal = 0 if string_target else 1
+    owner_name, ordinal = {
+        "int": ("PopSecond", 1),
+        "string": ("PopLastString", 0),
+        "bool": ("PopSecondFlag", 1),
+    }[mode.split("-")[0]]
     row, pop = parameter_pop(document, owner_name)
     if mode.endswith("missing-receiver"):
         pop["local_ref"] = None
@@ -40,6 +42,9 @@ def main():
         parts = pop["local_ref"].split(":")
         parts[2] = str(len(row["params"]))
         pop["local_ref"] = ":".join(parts)
+    elif mode == "bool-pop-wrong-same-type-receiver":
+        owner = row["source_syntax_id"]
+        pop["local_ref"] = f"parameter:{owner}:0"
     elif mode.endswith("value-carriage"):
         row["params"][ordinal]["carriage"] = "value"
     else:
