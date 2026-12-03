@@ -42,9 +42,9 @@ runtime_object="$WORK_DIR/pgy-runtime-lib.o"
         cat "$WORK_DIR/runtime.err" >&2; fail "LLVM runtime object did not compile"; }
 
 produce_mir() {
-    local name="$1"
+    local name="$1" source="${2:-tests/self_hosted/fixtures/$1.pgy}"
     (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified \
-        "tests/self_hosted/fixtures/$name.pgy" -o "$WORK_REL/$name.mir.json") \
+        "$source" -o "$WORK_REL/$name.mir.json") \
         >"$WORK_DIR/$name.producer.out" 2>"$WORK_DIR/$name.producer.err" || {
             cat "$WORK_DIR/$name.producer.out" "$WORK_DIR/$name.producer.err" >&2
             fail "$name: MIR production failed"; }
@@ -62,6 +62,7 @@ native_run() {
 
 project_and_run() {
     local name="$1" backend="$2" artifact_rel="$WORK_REL/$1.$2" bin="$WORK_DIR/$1-$2.exe"
+    local detect_leaks="${3:-0}"
     (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" \
         "$WORK_REL/$name.mir.json" -o "$artifact_rel") >"$WORK_DIR/$name.$backend.out" \
         2>"$WORK_DIR/$name.$backend.err" || {
@@ -75,16 +76,20 @@ project_and_run() {
         "${command[@]}" -lm -o "$bin" 2>"$WORK_DIR/$name.c.compile.err" ||
             { cat "$WORK_DIR/$name.c.compile.err" >&2; fail "$name: C artifact did not compile"; }
     else
-        "$CLANG" -x ir "$ROOT_DIR/$artifact_rel" -x none "$runtime_object" -pthread -lm \
+        local ir="$ROOT_DIR/$artifact_rel" sanitizer=()
+        if [[ "$detect_leaks" == 1 ]]; then
+            ir="$WORK_DIR/$name.asan.ll"
+            sed -E 's/^(define [^{]*\))([^{]*)\{[[:space:]]*$/\1\2 sanitize_address {/' \
+                "$ROOT_DIR/$artifact_rel" > "$ir"
+            sanitizer=(-fsanitize=address)
+        fi
+        "$CLANG" "${sanitizer[@]}" -x ir "$ir" -x none "$runtime_object" -pthread -lm \
             -o "$bin" 2>"$WORK_DIR/$name.llvm.compile.err" ||
             { cat "$WORK_DIR/$name.llvm.compile.err" >&2; fail "$name: LLVM artifact did not compile"; }
     fi
-    # The C leg runs under AddressSanitizer. Leak detection is off: a record
-    # local handed to a by-value parameter has its Array fields released by
-    # neither the caller nor the callee (a record kept in its routine is
-    # released), as for the records the route admitted before; recorded in
-    # docs/truth/evidence/2026-11-25_record_field_array_string_abi.md.
-    ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 "$bin" 2>"$WORK_DIR/$name.$backend.run.err" |
+    # Enable leak detection for the append case with an explicit exit recipe.
+    ASAN_OPTIONS=detect_leaks=$detect_leaks:halt_on_error=1 \
+        LSAN_OPTIONS=use_stacks=0:use_registers=0 "$bin" 2>"$WORK_DIR/$name.$backend.run.err" |
         tr -d '\r' >"$WORK_DIR/$name.$backend.run" ||
         { cat "$WORK_DIR/$name.$backend.run.err" >&2; fail "$name: $backend run failed"; }
     cmp -s "$WORK_DIR/$name.expected" "$WORK_DIR/$name.$backend.run" || {
@@ -99,6 +104,31 @@ for name in direct_mir_record_field_array_int direct_mir_record_field_array_bool
     produce_mir "$name"
     native_run "$name"
     for backend in c llvm; do project_and_run "$name" "$backend"; done
+done
+
+name=direct_mir_owned_record_array_append
+produce_mir "$name"
+native_run "$name"
+for backend in c llvm; do project_and_run "$name" "$backend" 1; done
+
+fixture="$ROOT_DIR/tests/self_hosted/fixtures/$name.pgy"
+sed 's/return answer;/return answer + FirstDistance(distances);/' \
+    "$fixture" > "$WORK_DIR/$name.retained.pgy"
+sed 's/let distances: Array<Int> = Distances(position, scratch);/let distances: Array<Int> = scratch;/' \
+    "$fixture" > "$WORK_DIR/$name.borrowed.pgy"
+for invalid in "$name.retained" "$name.borrowed"; do
+    produce_mir "$invalid" "$WORK_REL/$invalid.pgy"
+    for backend in c llvm; do
+        output="$WORK_REL/$invalid.$backend"
+        diagnostic="$WORK_DIR/$invalid.$backend.refusal"
+        if (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" \
+            "$WORK_REL/$invalid.mir.json" -o "$output") > "$diagnostic" 2>&1; then
+            fail "$backend admitted an append with no independent element"
+        fi
+        [[ ! -e "$ROOT_DIR/$output" ]] || fail "$backend published $invalid"
+        grep -Fq 'record Array append needs an independent element' "$diagnostic" ||
+            { cat "$diagnostic" >&2; fail "$backend did not reach the append proof"; }
+    done
 done
 
 name=direct_mir_nested_record_array_mutation
@@ -193,4 +223,4 @@ for case in stale-predecessor:indexed_assignment_target missing-value:graph-sequ
     done
 done
 
-echo "[$LABEL] PASS: seven Array programs equal to native on C (ASan) and LLVM; bad layouts, receivers, predecessors and missing RHS graphs refused on both"
+echo "[$LABEL] PASS: Array programs equal to native on C and LLVM; owned append cleanup and invalid ownership and ABI refusals verified"

@@ -11,7 +11,8 @@ struct DirectMirStorageArgumentValue {
 }
 
 func DirectMirStorageAggregateSingleUseDefinition(
-    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, block: Int, local_row: Int, use_operation: Int
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, block: Int,
+    local_row: Int, use_operation: Int, use_graph: Int
 ) -> Int {
     let first: Int = plan.routines.operation_starts[routine];
     let limit: Int = first + plan.routines.operation_counts[routine];
@@ -40,19 +41,27 @@ func DirectMirStorageAggregateSingleUseDefinition(
         }
         operation = operation + 1;
     }
-    if count != 1 || definition < plan.block_operation_starts[block] || definition >= use_operation {
+    if definition < plan.block_operation_starts[block] || definition >= use_operation ||
+        DirectMirScalarProgramExpressionGraphLocalUseCount(
+            plan.program.expressions, use_graph, local_row) != 1 {
         return -1;
     }
     var row: Int = plan.routines.block_starts[routine];
     let block_end: Int = row + plan.routines.block_counts[routine];
     while row < block_end {
         if !DirectMirScalarProgramReturnExpressionLocalUseAbsent(plan.program.expressions,
-                plan.program.block_condition_expression_rows[row], local_row) ||
-            !DirectMirScalarProgramReturnExpressionLocalUseAbsent(plan.program.expressions,
-                plan.program.block_return_expression_rows[row], local_row) { return -1; }
+                plan.program.block_condition_expression_rows[row], local_row) { return -1; }
+        let returned: Int = plan.program.block_return_expression_rows[row];
+        if returned >= 0 {
+            if returned == use_graph && row == block {
+                count = count + 1;
+            } else if !DirectMirScalarProgramReturnExpressionLocalUseAbsent(
+                    plan.program.expressions, returned, local_row) { return -1; }
+        }
         row = row + 1;
     }
-    return definition;
+    if count == 1 { return definition; }
+    return -1;
 }
 
 func DirectMirArrayStorageFreshAggregateArgumentReady(
@@ -79,8 +88,9 @@ func DirectMirArrayStorageFreshAggregateArgumentReady(
             MapSet(used, key, 1);
             if kind == DirectMirScalarProgramExprLocal() {
                 let local_row: Int = plan.program.expressions.node_local_rows[node];
+                let use_graph: Int = plan.program.operation_expression_rows[use_operation];
                 let definition: Int = DirectMirStorageAggregateSingleUseDefinition(
-                    plan, routine, block, local_row, use_operation);
+                    plan, routine, block, local_row, use_operation, use_graph);
                 if definition < 0 { return false; }
                 let initializer: Int = plan.program.operation_expression_rows[definition];
                 if initializer < 0 { return false; }

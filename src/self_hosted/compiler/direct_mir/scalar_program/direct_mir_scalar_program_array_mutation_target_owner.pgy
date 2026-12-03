@@ -30,12 +30,14 @@ func DirectMirScalarProgramArrayMutationTargetInvalid() -> DirectMirScalarProgra
         false, 0, -1, -1, "", member_ordinals);
 }
 
-// A new member mutation or discarded pop does not retire element storage.
+// The lifetime plan verifies owned appends after collecting the caller bodies.
+// Overwriting or discarding an owning element still requires a different proof.
 func DirectMirScalarProgramRecordArrayMutationElementReady(
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     element: String, member_count: Int, kind: Int
 ) -> Bool {
-    return (member_count == 0 && kind != DirectMirScalarCfgOpLogicalRecordArrayPop()) ||
+    return kind == DirectMirScalarCfgOpLogicalRecordArrayValueResultPush() ||
+        (member_count == 0 && kind != DirectMirScalarCfgOpLogicalRecordArrayPop()) ||
         DirectMirScalarProgramLogicalRecordStorageFree(logical_record, element);
 }
 

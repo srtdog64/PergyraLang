@@ -4,6 +4,7 @@ import "owned_local_lifetime_storage_emission_owner.pgy";
 import "direct_mir/direct_mir_array_storage_layout_contract_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_c_logical_record_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_llvm_logical_record_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_logical_record_array_target_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_payload_enum_type_name_owner.pgy";
 import "../codegen/runtime_abi/hashmap_runtime_owner.pgy";
 import "../codegen/runtime_abi/hashmap_llvm_runtime_owner.pgy";
@@ -38,6 +39,14 @@ func DirectMirOwnedLocalCRelease(ref plan: DirectMirScalarCfgGraphPlan,
         return "    free(" + value + "." + layout.data_field + ");\n";
     }
     if mode == 5 { return "    " + CollectionRuntimeCDropStorageFn(2) + "(&" + value + ");\n"; }
+    if mode == DirectMirOwnedStorageRecordArrayRecipe() {
+        let child: Int = release.children[release.child_starts[recipe]];
+        return "    for (long long pgy_drop_idx = 0; pgy_drop_idx < " +
+            value + ".len; ++pgy_drop_idx) {\n" +
+            DirectMirOwnedLocalCRelease(plan, release, child,
+                value + ".data[pgy_drop_idx]", selector) +
+            "    }\n    free(" + value + ".data);\n";
+    }
     // Mode 9: a three-field Array<Record> (data,len,cap) of storage-free records.
     if mode == 6 { return "    " + CollectionRuntimeCOwnedStringDropFn() + "(&" + value + ");\n"; } if mode == 9 { return "    free(" + value + ".data);\n"; }
     if mode == 7 {
@@ -122,6 +131,30 @@ func DirectMirOwnedLocalLlvmRelease(ref plan: DirectMirScalarCfgGraphPlan,
             ".descriptor, " + ToString(data_index) + "\n  call void @free(ptr " + prefix + ".data)\n";
     }
     if mode == 5 { return "  call void @" + CollectionRuntimeCDropStorageFn(2) + "(ptr " + address + ")\n"; }
+    if mode == DirectMirOwnedStorageRecordArrayRecipe() {
+        let child: Int = release.children[release.child_starts[recipe]];
+        let array_type: String = DirectMirScalarProgramLlvmLogicalRecordArrayTypeName(
+            plan.program.logical_record, type_name);
+        let element_type: String = DirectMirScalarProgramLlvmLogicalRecordTypeName(
+            plan.program.logical_record, release.types[child]);
+        let label: String = Substring(prefix, 1, StringLength(prefix) - 1);
+        return "  " + prefix + ".array = load " + array_type + ", ptr " + address + "\n" +
+            "  " + prefix + ".data = extractvalue " + array_type + " " + prefix + ".array, 0\n" +
+            "  " + prefix + ".len = extractvalue " + array_type + " " + prefix + ".array, 1\n" +
+            "  br label %" + label + ".begin\n" + label + ".begin:\n" +
+            "  br label %" + label + ".loop\n" + label + ".loop:\n" +
+            "  " + prefix + ".index = phi i64 [ 0, %" + label + ".begin ], [ " +
+                prefix + ".next, %" + label + ".advance ]\n" +
+            "  " + prefix + ".more = icmp ult i64 " + prefix + ".index, " + prefix + ".len\n" +
+            "  br i1 " + prefix + ".more, label %" + label + ".element, label %" + label + ".done\n" +
+            label + ".element:\n  " + prefix + ".item.address = getelementptr " + element_type +
+                ", ptr " + prefix + ".data, i64 " + prefix + ".index\n" +
+            DirectMirOwnedLocalLlvmRelease(plan, release, child, prefix + ".item.address", prefix + ".element", selector) +
+            "  br label %" + label + ".advance\n" + label + ".advance:\n" +
+            "  " + prefix + ".next = add i64 " + prefix + ".index, 1\n" +
+            "  br label %" + label + ".loop\n" + label + ".done:\n" +
+            "  call void @free(ptr " + prefix + ".data)\n";
+    }
     // Mode 9: the data pointer is field 0 of the three-field Array<Record>.
     if mode == 6 { return "  call void @" + CollectionRuntimeCOwnedStringDropFn() + "(ptr " + address + ")\n"; } if mode == 9 { return "  " + prefix + ".data = load ptr, ptr " + address + "\n  call void @free(ptr " + prefix + ".data)\n"; }
     if mode == 7 {

@@ -1,0 +1,512 @@
+// The backing of an appended record's owned fields stays with the caller's
+// Array until its exit recipe consumes those fields and then the buffer.
+import "owned_storage_result_recipe_owner.pgy";
+import "direct_mir/direct_mir_array_storage_aggregate_argument_owner.pgy";
+import "direct_mir/direct_mir_array_storage_release_lifetime_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_logical_record_array_mutation_target_fact_owner.pgy";
+
+func DirectMirOwnedStorageRecordArrayRecipe() -> Int { return 11; }
+
+struct DirectMirOwnedRecordArrayBinding {
+    let routine: Int;
+    let local_row: Int;
+    let formal: Int;
+}
+
+func DirectMirOwnedRecordArrayBindingNode(
+    ref expressions: DirectMirScalarProgramExpressionSet,
+    binding: DirectMirOwnedRecordArrayBinding, node: Int
+) -> Bool {
+    let kind: Int = expressions.node_kinds[node];
+    return (binding.local_row >= 0 && kind == DirectMirScalarProgramExprLocal() &&
+            expressions.node_local_rows[node] == binding.local_row) ||
+        (binding.formal >= 0 && kind == DirectMirScalarProgramExprParameter() &&
+            expressions.node_parameter_ordinals[node] == binding.formal);
+}
+
+func DirectMirOwnedRecordArrayForwardedActual(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, actual: Int
+) -> DirectMirOwnedRecordArrayBinding {
+    let invalid: DirectMirOwnedRecordArrayBinding = DirectMirOwnedRecordArrayBinding(-1, -1, -1);
+    if routine < 0 || actual < 0 { return invalid; }
+    let kind: Int = plan.program.expressions.node_kinds[actual];
+    var local_row: Int = -1;
+    var formal: Int = -1;
+    if kind == DirectMirScalarProgramExprLocal() {
+        local_row = plan.program.expressions.node_local_rows[actual];
+        formal = SelfMirLocalRefParameterOrdinalForOwner(
+            plan.local_ref_value_ids[local_row], plan.routines.source_syntax_ids[routine]);
+    } else if kind == DirectMirScalarProgramExprParameter() {
+        formal = plan.program.expressions.node_parameter_ordinals[actual];
+        local_row = DirectMirScalarProgramParameterValueResultLocalRow(plan, routine, formal);
+    } else { return invalid; }
+    if formal >= 0 && !DirectMirScalarProgramLogicalRecordValueResultAt(plan, routine, formal) {
+        return invalid;
+    }
+    return DirectMirOwnedRecordArrayBinding(routine, local_row, formal);
+}
+
+func DirectMirOwnedRecordArrayForwarding(
+    ref plan: DirectMirScalarCfgGraphPlan,
+    root: DirectMirOwnedRecordArrayBinding,
+    inout bindings: Array<DirectMirOwnedRecordArrayBinding>,
+    inout forwarded: HashMap<String, Int>
+) -> Bool {
+    ArrayPush(bindings, root);
+    var cursor: Int = 0;
+    while cursor < ArrayLength(bindings) {
+        let current: DirectMirOwnedRecordArrayBinding = bindings[cursor];
+        cursor = cursor + 1;
+        if current.formal < 0 { continue; }
+        let parameter: Int = plan.routines.parameter_starts[current.routine] + current.formal;
+        let key: String = ToString(parameter);
+        if MapHas(forwarded, key) { continue; }
+        MapSet(forwarded, key, 1);
+        var called: Bool = false;
+        var node: Int = 0;
+        while node < ArrayLength(plan.program.expressions.node_kinds) {
+            if plan.program.expressions.node_callable_rows[node] == current.routine {
+                let kind: Int = plan.program.expressions.node_kinds[node];
+                if kind == DirectMirScalarProgramExprDeclaredCallable() { return false; }
+                if kind == DirectMirScalarProgramExprDirectCall() {
+                    let args: DirectMirScalarProgramArgumentView =
+                        DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+                    if !args.valid || current.formal >= args.count { return false; }
+                    let actual: Int = DirectMirScalarProgramArgumentViewAt(
+                        plan.program.expressions, args, current.formal);
+                    let caller: DirectMirOwnedRecordArrayBinding =
+                        DirectMirOwnedRecordArrayForwardedActual(
+                            plan, DirectMirArrayStorageNodeRoutine(plan, node), actual);
+                    if caller.routine < 0 { return false; }
+                    ArrayPush(bindings, caller);
+                    called = true;
+                }
+            }
+            node = node + 1;
+        }
+        if !called { return false; }
+    }
+    return true;
+}
+
+func DirectMirOwnedRecordArrayObservingCall(
+    ref plan: DirectMirScalarCfgGraphPlan, node: Int, argument: Int,
+    ref preserving: HashMap<String, Int>
+) -> Bool {
+    let callable: Int = plan.program.expressions.node_callable_rows[node];
+    if callable < 0 || argument < 0 || argument >= plan.routines.parameter_counts[callable] ||
+        !DirectMirArrayStoragePlainType(plan, plan.routines.return_types[callable], 0) {
+        return false;
+    }
+    let base: Int = plan.routines.parameter_starts[callable];
+    let parameter: Int = base + argument;
+    if plan.routines.parameter_carriages[parameter] != "readonly-ref" ||
+        !MapHas(preserving, ToString(parameter)) { return false; }
+    var row: Int = base;
+    while row < base + plan.routines.parameter_counts[callable] {
+        if plan.routines.parameter_carriages[row] != "readonly-ref" &&
+            !DirectMirArrayStoragePlainType(plan, plan.routines.parameter_types[row], 0) {
+            return false;
+        }
+        row = row + 1;
+    }
+    return true;
+}
+
+// Find one operand use. Consuming a node twice could pass two aliases in the
+// same call even when its expression root has a storage-free type.
+func DirectMirOwnedRecordArrayGraphUse(
+    ref plan: DirectMirScalarCfgGraphPlan, graph: Int, node: Int,
+    inout ordinal: Int
+) -> Int {
+    let end: Int = plan.program.expressions.graph_starts[graph] +
+        plan.program.expressions.graph_counts[graph];
+    var consumer: Int = -1;
+    var row: Int = node + 1;
+    while row < end {
+        let args: DirectMirScalarProgramArgumentView =
+            DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, row);
+        if !args.valid { return -1; }
+        var child: Int = 0;
+        while child < args.count {
+            if DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, child) == node {
+                if consumer >= 0 { return -1; }
+                consumer = row;
+                ordinal = child;
+            }
+            child = child + 1;
+        }
+        row = row + 1;
+    }
+    return consumer;
+}
+
+func DirectMirOwnedRecordArrayPlainLeaf(type_name: String) -> Bool {
+    return type_name == CompilerAbiLayoutArrayIntTypeName() ||
+        type_name == CompilerAbiLayoutArrayBoolTypeName();
+}
+
+func DirectMirOwnedRecordArrayGraphReads(
+    ref plan: DirectMirScalarCfgGraphPlan, graph: Int, operation: Int,
+    binding: DirectMirOwnedRecordArrayBinding, holder: Bool,
+    ref forwarded: HashMap<String, Int>, ref preserving: HashMap<String, Int>
+) -> Bool {
+    if graph < 0 { return true; }
+    let root: Int = plan.program.expressions.graph_roots[graph];
+    var node: Int = plan.program.expressions.graph_starts[graph];
+    let end: Int = node + plan.program.expressions.graph_counts[graph];
+    while node < end {
+        if DirectMirOwnedRecordArrayBindingNode(plan.program.expressions, binding, node) {
+            var current: Int = node;
+            while current != root {
+                var argument: Int = -1;
+                let parent: Int = DirectMirOwnedRecordArrayGraphUse(plan, graph, current, argument);
+                if parent < 0 { return false; }
+                let kind: Int = plan.program.expressions.node_kinds[parent];
+                let type_name: String = plan.program.expressions.node_types[parent];
+                if holder && argument == 0 &&
+                    (kind == DirectMirScalarProgramExprLogicalRecordMember() ||
+                     kind == DirectMirScalarProgramExprLogicalRecordArrayIndex()) {
+                    if DirectMirArrayStoragePlainType(plan, type_name, 0) { break; }
+                    current = parent;
+                    continue;
+                }
+                if argument == 0 && DirectMirArrayStorageReceiverObserves(kind, false) &&
+                    DirectMirArrayStoragePlainType(plan, type_name, 0) { break; }
+                if kind != DirectMirScalarProgramExprDirectCall() { return false; }
+                if DirectMirOwnedRecordArrayPlainLeaf(plan.program.expressions.node_types[current]) &&
+                    DirectMirOwnedRecordArrayObservingCall(plan, parent, argument, preserving) { break; }
+                let callee: Int = plan.program.expressions.node_callable_rows[parent];
+                if !holder || current != node || callee < 0 ||
+                    argument < 0 || argument >= plan.routines.parameter_counts[callee] ||
+                    !DirectMirArrayStoragePlainType(plan, type_name, 0) ||
+                    !MapHas(forwarded, ToString(plan.routines.parameter_starts[callee] + argument)) {
+                    return false;
+                }
+                // A single inout actual may not occur in another argument of
+                // this call. Distinct short-circuited calls can use it in order.
+                let args: DirectMirScalarProgramArgumentView =
+                    DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, parent);
+                var other: Int = 0;
+                while other < args.count {
+                    if other != argument && DirectMirOwnedRecordArrayBindingNode(
+                            plan.program.expressions, binding, DirectMirScalarProgramArgumentViewAt(
+                                plan.program.expressions, args, other)) { return false; }
+                    other = other + 1;
+                }
+                break;
+            }
+            if current == root {
+                if !holder || current == node || operation < 0 ||
+                    plan.operation_kinds[operation] != DirectMirScalarCfgOpExpressionDefinition() ||
+                    !DirectMirOwnedRecordArrayPlainLeaf(plan.program.expressions.node_types[root]) {
+                    return false;
+                }
+                let result: Int = plan.operation_result_values[operation];
+                let borrow: Int = plan.value_local_rows[result];
+                if borrow < 0 || !DirectMirOwnedRecordArrayBindingReads(
+                        plan, DirectMirOwnedRecordArrayBinding(binding.routine, borrow, -1),
+                        operation, -1, -1, false, forwarded, preserving) { return false; }
+            }
+        }
+        node = node + 1;
+    }
+    return true;
+}
+
+func DirectMirOwnedRecordArrayBindingReads(
+    ref plan: DirectMirScalarCfgGraphPlan,
+    binding: DirectMirOwnedRecordArrayBinding, birth: Int, append: Int, take: Int,
+    returned_owner: Bool,
+    ref forwarded: HashMap<String, Int>, ref preserving: HashMap<String, Int>
+) -> Bool {
+    let holder: Bool = append >= 0;
+    var operation: Int = plan.routines.operation_starts[binding.routine];
+    let end: Int = operation + plan.routines.operation_counts[binding.routine];
+    while operation < end {
+        let kind: Int = plan.operation_kinds[operation];
+        let result: Int = plan.operation_result_values[operation];
+        if operation != birth && result >= 0 && binding.local_row >= 0 &&
+            plan.value_local_rows[result] == binding.local_row &&
+            kind != DirectMirScalarCfgOpPhiValue() { return false; }
+        let left: Int = plan.operation_left_locals[operation];
+        let right: Int = plan.operation_right_locals[operation];
+        if !DirectMirScalarProgramArrayMutationParameterTargetKind(kind) &&
+            right >= 0 && right == binding.local_row { return false; }
+        if (left >= 0 && left == binding.local_row) ||
+            (left < 0 && right >= 0 && right == binding.formal &&
+             DirectMirScalarProgramArrayMutationKind(kind)) {
+            let result_growth: Bool = returned_owner &&
+                DirectMirScalarProgramLocalArrayMutationKind(kind) &&
+                DirectMirScalarProgramArrayMutationTargetMemberCount(plan.program.operation_target_paths, operation) == 0 &&
+                DirectMirScalarProgramArrayMutationTargetTypeReady(kind, plan.local_types[binding.local_row]);
+            if !result_growth && (!holder || kind != DirectMirScalarCfgOpLogicalRecordArrayValueResultPush() ||
+                DirectMirScalarProgramArrayMutationTargetMemberCount(plan.program.operation_target_paths, operation) != 1 ||
+                plan.program.operation_target_paths.member_ordinals[
+                    plan.program.operation_target_paths.starts[operation]] !=
+                plan.program.operation_target_paths.member_ordinals[
+                    plan.program.operation_target_paths.starts[append]]) { return false; }
+        }
+        if (operation != take && !DirectMirOwnedRecordArrayGraphReads(plan,
+                plan.program.operation_expression_rows[operation], operation,
+                binding, holder, forwarded, preserving)) ||
+            !DirectMirOwnedRecordArrayGraphReads(plan,
+                plan.program.operation_secondary_expression_rows[operation], -1,
+                binding, holder, forwarded, preserving) { return false; }
+        operation = operation + 1;
+    }
+    var block: Int = plan.routines.block_starts[binding.routine];
+    let block_end: Int = block + plan.routines.block_counts[binding.routine];
+    while block < block_end {
+        let returned: Int = plan.program.block_return_expression_rows[block];
+        let returns_binding: Bool = returned_owner && returned >= 0 &&
+            plan.program.expressions.graph_counts[returned] == 1 &&
+            DirectMirOwnedRecordArrayBindingNode(plan.program.expressions, binding,
+                plan.program.expressions.graph_roots[returned]);
+        if !DirectMirOwnedRecordArrayGraphReads(plan,
+                plan.program.block_condition_expression_rows[block], -1,
+                binding, holder, forwarded, preserving) ||
+            (!returns_binding && !DirectMirOwnedRecordArrayGraphReads(plan,
+                returned, -1, binding, holder, forwarded, preserving)) { return false; }
+        block = block + 1;
+    }
+    return true;
+}
+
+// A returned buffer cannot also be retained by one of the factory's calls.
+// Verify confinement before using the existing fresh return recipe as a move.
+func DirectMirOwnedRecordArrayElementFactoryConfined(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, mode: Int,
+    ref definitions: Array<Int>,
+    ref forwarded: HashMap<String, Int>, ref preserving: HashMap<String, Int>
+) -> Bool {
+    var block: Int = plan.routines.block_starts[routine];
+    let end: Int = block + plan.routines.block_counts[routine];
+    while block < end {
+        let graph: Int = plan.program.block_return_expression_rows[block];
+        if graph >= 0 {
+            let node: Int = plan.program.expressions.graph_roots[graph];
+            var origin: Int = node;
+            if plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprLocal() {
+                let row: Int = plan.program.expressions.node_local_rows[node];
+                let birth: Int = definitions[row];
+                if birth < 0 || !DirectMirOwnedRecordArrayBindingReads(
+                        plan, DirectMirOwnedRecordArrayBinding(routine, row, -1),
+                        birth, -1, -1, true, forwarded, preserving) { return false; }
+                let initializer: Int = plan.program.operation_expression_rows[birth];
+                if initializer < 0 { return false; }
+                origin = plan.program.expressions.graph_roots[initializer];
+            }
+            if DirectMirOwnedStorageImmediateRecipeMode(
+                    plan.program.expressions.node_kinds[origin],
+                    plan.program.expressions.node_types[origin]) != mode { return false; }
+        }
+        block = block + 1;
+    }
+    return true;
+}
+
+// The recipe gains authority only from an empty constructor operand. A
+// fresh caller binding can get it directly or from an empty factory result.
+func DirectMirOwnedRecordArrayEmptyField(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, block: Int,
+    graph: Int, use_operation: Int, value: Int, member: Int, allow_call: Bool
+) -> Bool {
+    let kind: Int = plan.program.expressions.node_kinds[value];
+    if kind == DirectMirScalarProgramExprLocal() {
+        let local_row: Int = plan.program.expressions.node_local_rows[value];
+        let birth: Int = DirectMirStorageAggregateSingleUseDefinition(
+            plan, routine, block, local_row, use_operation, graph);
+        if birth < 0 { return false; }
+        let initializer: Int = plan.program.operation_expression_rows[birth];
+        if initializer < 0 { return false; }
+        return DirectMirOwnedRecordArrayEmptyField(
+            plan, routine, block, initializer, birth,
+            plan.program.expressions.graph_roots[initializer], member, allow_call);
+    }
+    if kind == DirectMirScalarProgramExprDirectCall() && allow_call {
+        let callee: Int = plan.program.expressions.node_callable_rows[value];
+        if callee < 0 || plan.routines.block_counts[callee] != 1 { return false; }
+        let returned_block: Int = plan.routines.block_starts[callee];
+        let returned: Int = plan.program.block_return_expression_rows[returned_block];
+        let end: Int = plan.block_operation_starts[returned_block] +
+            plan.block_operation_counts[returned_block];
+        return returned >= 0 && DirectMirOwnedRecordArrayEmptyField(
+            plan, callee, returned_block, returned, end,
+            plan.program.expressions.graph_roots[returned], member, false);
+    }
+    if member < 0 { return kind == DirectMirScalarProgramExprLogicalRecordArrayEmptyLiteral(); }
+    if kind != DirectMirScalarProgramExprLogicalRecordConstructor() { return false; }
+    let args: DirectMirScalarProgramArgumentView =
+        DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, value);
+    if !args.valid || member >= args.count { return false; }
+    var field: Int = 0;
+    while field < args.count {
+        let input: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, field);
+        if field != member && !DirectMirArrayStoragePlainType(
+                plan, plan.program.expressions.node_types[input], 0) { return false; }
+        field = field + 1;
+    }
+    return DirectMirOwnedRecordArrayEmptyField(plan, routine, block, graph, use_operation,
+        DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, member), -1, allow_call);
+}
+
+func DirectMirOwnedRecordArrayOwnerRecipe(
+    ref plan: DirectMirScalarCfgGraphPlan, ref target: DirectMirScalarProgramLogicalRecordArrayMutationTargetFact,
+    binding: DirectMirOwnedRecordArrayBinding, birth: Int, member: Int, element_recipe: Int,
+    inout release: DirectMirOwnedStorageReleasePlan
+) -> Int {
+    if birth < 0 || DirectMirScalarProgramOperationInCycle(plan, birth, -1) { return -1; }
+    let graph: Int = plan.program.operation_expression_rows[birth];
+    let block: Int = DirectMirScalarCfgRoutinePartitionRangeOwner(
+        plan.block_operation_starts, plan.block_operation_counts, birth);
+    if graph < 0 || block < 0 || !DirectMirOwnedRecordArrayEmptyField(
+            plan, binding.routine, block, graph, birth,
+            plan.program.expressions.graph_roots[graph], member, true) { return -1; }
+    let children: Array<Int> = [element_recipe];
+    let array_recipe: Int = DirectMirOwnedStorageReleaseAppend(
+        release, DirectMirOwnedStorageRecordArrayRecipe(), target.array_type, children);
+    let type_name: String = plan.local_types[binding.local_row];
+    let record: Int = DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, type_name);
+    var fields: Array<Int> = [];
+    var field: Int = 0;
+    while field < plan.program.logical_record.field_counts[record] {
+        var child: Int = -1;
+        if field == member { child = array_recipe; }
+        ArrayPush(fields, child);
+        field = field + 1;
+    }
+    return DirectMirOwnedStorageReleaseAppend(release, 4, type_name, fields);
+}
+
+func DirectMirOwnedRecordArrayElementTransfer(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int,
+    ref definitions: Array<Int>, ref result_recipes: Array<Int>,
+    ref preserving: HashMap<String, Int>, ref transferred: Array<Bool>,
+    inout moved: Array<Int>, inout release: DirectMirOwnedStorageReleasePlan
+) -> Int {
+    let graph: Int = plan.program.operation_expression_rows[operation];
+    let node: Int = plan.program.expressions.graph_roots[graph];
+    let type_name: String = plan.program.expressions.node_types[node];
+    if plan.program.expressions.node_kinds[node] != DirectMirScalarProgramExprLogicalRecordConstructor() { return -1; }
+    let args: DirectMirScalarProgramArgumentView =
+        DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+    let block: Int = DirectMirScalarCfgRoutinePartitionRangeOwner(
+        plan.block_operation_starts, plan.block_operation_counts, operation);
+    if !args.valid || block < 0 { return -1; }
+    let empty_forwarding: HashMap<String, Int> = MapNew();
+    let no_children: Array<Int> = [];
+    var children: Array<Int> = [];
+    var field: Int = 0;
+    var has_storage: Bool = false;
+    while field < args.count {
+        let input: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, field);
+        let field_type: String = plan.program.expressions.node_types[input];
+        var recipe: Int = -1;
+        if DirectMirOwnedRecordArrayPlainLeaf(field_type) {
+            var origin: Int = input;
+            if plan.program.expressions.node_kinds[input] == DirectMirScalarProgramExprLocal() {
+                let row: Int = plan.program.expressions.node_local_rows[input];
+                let birth: Int = definitions[row];
+                if transferred[row] || birth < plan.block_operation_starts[block] || birth >= operation ||
+                    DirectMirScalarProgramExpressionGraphLocalUseCount(plan.program.expressions, graph, row) != 1 ||
+                    !DirectMirOwnedRecordArrayBindingReads(plan,
+                        DirectMirOwnedRecordArrayBinding(routine, row, -1),
+                        birth, -1, operation, false, empty_forwarding, preserving) ||
+                    !DirectMirArrayStorageAfterDropReady(plan, operation, row, false, routine, birth) { return -1; }
+                let initializer: Int = plan.program.operation_expression_rows[birth];
+                if initializer < 0 { return -1; }
+                origin = plan.program.expressions.graph_roots[initializer];
+                ArrayPush(moved, row);
+            }
+            let kind: Int = plan.program.expressions.node_kinds[origin];
+            let mode: Int = DirectMirOwnedStorageImmediateRecipeMode(kind, field_type);
+            if mode == 2 || mode == 3 {
+                recipe = DirectMirOwnedStorageReleaseAppend(release, mode, field_type, no_children);
+            } else if kind == DirectMirScalarProgramExprDirectCall() {
+                let callee: Int = plan.program.expressions.node_callable_rows[origin];
+                if callee >= 0 { recipe = result_recipes[callee]; }
+                if recipe < 0 || !DirectMirOwnedRecordArrayElementFactoryConfined(
+                        plan, callee, release.modes[recipe], definitions,
+                        empty_forwarding, preserving) { return -1; }
+            }
+            if recipe < 0 || (release.modes[recipe] != 2 && release.modes[recipe] != 3) { return -1; }
+            has_storage = true;
+        } else if !DirectMirArrayStoragePlainType(plan, field_type, 0) { return -1; }
+        ArrayPush(children, recipe);
+        field = field + 1;
+    }
+    if !has_storage { return -1; }
+    return DirectMirOwnedStorageReleaseAppend(release, 4, type_name, children);
+}
+
+func DirectMirOwnedRecordArrayAppendsRequire(
+    ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>,
+    ref result_recipes: Array<Int>, ref preserving: HashMap<String, Int>,
+    inout transferred: Array<Bool>, inout modes: Array<Int>, inout recipes: Array<Int>,
+    inout release: DirectMirOwnedStorageReleasePlan
+) -> Void {
+    var operation: Int = 0;
+    while operation < ArrayLength(plan.operation_kinds) {
+        if plan.operation_kinds[operation] != DirectMirScalarCfgOpLogicalRecordArrayValueResultPush() ||
+            DirectMirScalarProgramArrayMutationTargetMemberCount(plan.program.operation_target_paths, operation) == 0 {
+            operation = operation + 1;
+            continue;
+        }
+        let routine: Int = DirectMirScalarCfgRoutinePartitionOperationOwner(plan.routines, operation);
+        let target: DirectMirScalarProgramLogicalRecordArrayMutationTargetFact =
+            DirectMirScalarProgramLogicalRecordArrayMutationTargetFactAt(plan, routine, operation);
+        if !target.valid { Die("direct MIR record Array append target is invalid"); }
+        if DirectMirScalarProgramLogicalRecordStorageFree(plan.program.logical_record, target.element_type) {
+            operation = operation + 1;
+            continue;
+        }
+        if DirectMirScalarProgramArrayMutationTargetMemberCount(plan.program.operation_target_paths, operation) != 1 {
+            Die("direct MIR record Array append needs a proved owner for its member path");
+        }
+        var moved: Array<Int> = [];
+        let element_recipe: Int = DirectMirOwnedRecordArrayElementTransfer(
+            plan, routine, operation, definitions, result_recipes, preserving, transferred, moved, release);
+        if element_recipe < 0 { Die("direct MIR record Array append needs an independent element"); }
+        var local_row: Int = plan.operation_left_locals[operation];
+        let formal: Int = plan.operation_right_locals[operation];
+        if formal >= 0 { local_row = DirectMirScalarProgramParameterValueResultLocalRow(plan, routine, formal); }
+        let root: DirectMirOwnedRecordArrayBinding = DirectMirOwnedRecordArrayBinding(routine, local_row, formal);
+        var bindings: Array<DirectMirOwnedRecordArrayBinding> = [];
+        var forwarded: HashMap<String, Int> = MapNew();
+        if !DirectMirOwnedRecordArrayForwarding(plan, root, bindings, forwarded) {
+            Die("direct MIR record Array append needs exact inout forwarding");
+        }
+        let member: Int = plan.program.operation_target_paths.member_ordinals[
+            plan.program.operation_target_paths.starts[operation]];
+        var owner_found: Bool = false;
+        for binding in bindings {
+            var birth: Int = -1;
+            if binding.formal < 0 { birth = definitions[binding.local_row]; }
+            if !DirectMirOwnedRecordArrayBindingReads(
+                    plan, binding, birth, operation, -1, false, forwarded, preserving) {
+                Die("direct MIR record Array storage remains aliased or can escape its owner");
+            }
+            if binding.formal < 0 {
+                let row: Int = binding.local_row;
+                if transferred[row] { Die("direct MIR record Array owner was transferred"); }
+                let recipe: Int = DirectMirOwnedRecordArrayOwnerRecipe(
+                    plan, target, binding, birth, member, element_recipe, release);
+                if recipe < 0 || (recipes[row] >= 0 &&
+                    !DirectMirOwnedStorageReleaseEqual(release, recipes[row], recipe)) {
+                    Die("direct MIR record Array append needs an empty owner and matching recipe");
+                }
+                recipes[row] = recipe;
+                modes[row] = 4;
+                owner_found = true;
+            }
+        }
+        if !owner_found { Die("direct MIR record Array append has no owning caller"); }
+        for source in moved {
+            transferred[source] = true;
+            recipes[source] = -1;
+            modes[source] = 0;
+        }
+        operation = operation + 1;
+    }
+}

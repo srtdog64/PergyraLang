@@ -322,6 +322,17 @@ differs between caller paths.
   the forward-declared element, so declare it before enclosing records
   and emit the operations after element definitions. Exercise index then
   value evaluation in a record ArraySet on both targets.
+- **Owned element append at 6014.** Follow the typed ArrayPush destination
+  through the value-result call sites to one owner per actual. Prove the
+  owning binding starts with an empty field, that the frame only reads or
+  appends through the proved path, and that borrowed element reads stay
+  within that frame. Consume the independent element backings at the
+  append, after their last other use. The existing owned-local recipe table
+  must carry the element recipe to the owner's exit cleanup on both targets.
+  Keep replacement, pop, retained aliases and incomplete capture refused.
+  Test repeated appends through a forwarding call, a cache hit that only
+  reads, and attempted reuse of an element's source backing. Replay the
+  unchanged fixed input before counting this statement as passed.
 - **Field replacement at 1648.** Follow the single callee assignment and
   continuing return edges into the existing value-result copy-out, through
   each forwarding formal, to the exact actual with a release recipe. The

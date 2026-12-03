@@ -1,0 +1,63 @@
+struct Proof {
+    let position: Int;
+    let distances: Array<Int>;
+    let flags: Array<Bool>;
+}
+
+struct Query {
+    var proofs: Array<Proof>;
+    let verify_reuse: Bool;
+}
+
+func NewQuery() -> Query {
+    let proofs: Array<Proof> = [];
+    return Query(proofs, true);
+}
+
+func Distances(position: Int, inout scratch: Array<Int>) -> Array<Int> {
+    var distances: Array<Int> = [];
+    ArrayPush(scratch, position);
+    ArrayPush(distances, position);
+    ArrayPush(distances, position + 1);
+    return distances;
+}
+
+func FirstDistance(ref distances: Array<Int>) -> Int {
+    return distances[0];
+}
+
+func Lookup(inout query: Query, position: Int, inout scratch: Array<Int>) -> Int {
+    var row: Int = 0;
+    while row < ArrayLength(query.proofs) {
+        if query.proofs[row].position == position {
+            if !query.proofs[row].flags[0] { Exit(2); }
+            let distances: Array<Int> = query.proofs[row].distances;
+            return FirstDistance(distances);
+        }
+        row = row + 1;
+    }
+    let distances: Array<Int> = Distances(position, scratch);
+    let answer: Int = FirstDistance(distances);
+    ArrayPush(query.proofs, Proof(position, distances, [true, false]));
+    return answer;
+}
+
+func Forward(inout query: Query, position: Int, inout scratch: Array<Int>) -> Int {
+    return Lookup(query, position, scratch);
+}
+
+func Main() -> Void {
+    var query: Query = NewQuery();
+    var scratch: Array<Int> = [];
+    var index: Int = 0;
+    while index < 10 {
+        let position: Int = index * 10;
+        let inserted: Int = Forward(query, position, scratch);
+        if inserted != position { Exit(3); }
+        index = index + 1;
+    }
+    let reused: Int = Forward(query, 10, scratch);
+    if !query.verify_reuse { Exit(1); }
+    Log(ToString(reused));
+    Log(ToString(ArrayLength(scratch)));
+}

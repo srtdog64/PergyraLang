@@ -351,6 +351,8 @@ jobs:
             self-host-direct-mir-nested-intent-program-llvm-test-smoke \
             self-host-driver-source-c-execution-action-test-smoke \
             self-host-installed-driver-cli-mode-test-smoke
+          PGY_BIN="$PWD/bin/pgy" PGY_SELF_DRIVER_BIN="$PWD/bin/pgy-self-driver" \
+            bash tests/self_hosted/parity/direct_mir/direct_mir_record_field_array_abi_owner.sh
 
       - name: Hand the seed side to the fixed-point join
         uses: actions/upload-artifact@v4
