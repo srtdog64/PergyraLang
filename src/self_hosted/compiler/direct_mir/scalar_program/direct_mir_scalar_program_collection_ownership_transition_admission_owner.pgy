@@ -330,10 +330,11 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                 } else {
                     let explicit_owned_effect: Bool = !receipt_present &&
                         ((expected_effect == 3 && states[tracked] == DirectMirCollectionOwnershipStateRetired()) ||
-                         (expected_effect == 1 && storage.operations.kinds[operation] == DirectMirScalarCfgOpExpressionStatement()));
+                         (expected_effect == 1 && storage.operations.kinds[operation] == DirectMirScalarCfgOpExpressionStatement() &&
+                          DirectMirCollectionOwnershipStringTransferBinding(index, bindings[tracked])));
                     if explicit_owned_effect {
-                        // The typed builtin and the receiver's CFG proof
-                        // already determine the effect of an explicit call.
+                        // The typed builtin and singleton birth prove this push.
+                        // Call-result pushes still carry their operation receipt.
                         cfg_derived_effect = expected_effect;
                     } else {
                         if expected_effect == 0 || !receipt_present ||

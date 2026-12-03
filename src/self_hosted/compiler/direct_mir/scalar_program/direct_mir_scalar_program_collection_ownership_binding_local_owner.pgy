@@ -5,6 +5,19 @@ import "../scalar_cfg/direct_mir_scalar_cfg_local_ref_identity_owner.pgy";
 import "../../../mir_lower/routine_fact_index_schema_owner.pgy";
 import "../../../mir/local_ref_identity_owner.pgy";
 
+// The CFG checks the singleton's typed String transfer before using this birth class.
+func DirectMirCollectionOwnershipStringTransferBinding(ref index: MirRoutineFactIndex, binding: Int) -> Bool {
+    var row: Int = 0;
+    while row < ArrayLength(index.collection_ownership_facts.binding_syntax_ids) {
+        if index.collection_ownership_facts.binding_syntax_ids[row] == binding {
+            let origin: String = index.collection_ownership_facts.origins[row];
+            return origin == "formal-string-transfer" || origin == "local-string-transfer";
+        }
+        row = row + 1;
+    }
+    return false;
+}
+
 func DirectMirCollectionOwnershipBindingLocalRow(
     ref index: MirRoutineFactIndex,
     ref storage: DirectMirScalarCfgProgramGraphStorage,
