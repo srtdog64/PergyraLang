@@ -130,6 +130,33 @@ emitted = run('explicit-owned-push.mir', [driver, '--emit-mir-json-verified',
               '-o', explicit_push_mir.relative_to(root)])
 require(emitted.returncode == 0 and explicit_push_mir.exists(), 'explicit owned push MIR production failed')
 
+returned_clone_mir = work / 'returned-clone.mir.json'
+emitted = run('returned-clone.mir', [driver, '--emit-mir-json-verified',
+              'tests/self_hosted/parity/fixture/returned_clone_field_borrow.pgy',
+              '-o', returned_clone_mir.relative_to(root)])
+require(emitted.returncode == 0 and returned_clone_mir.exists(), 'returned clone MIR production failed')
+document = json.loads(returned_clone_mir.read_text())
+routine = next(routine for routine in document['routines'] if routine['name'] == 'MakeSnapshot')
+clone = next(row for row in routine['collection_ownership_facts'] if row['origin'] == 'clone')
+ledger = routine['call_handoff']
+action = next(row for row in ledger['actions'] if row['binding_syntax_id'] == clone['binding_syntax_id'])
+require(clone['element_ownership'] == 'owned-elements' and clone['disposition'] == 'handed-off' and
+        action['row'] == 'handed-off', 'returned clone has no exact constructor transfer')
+# Replay the retained constructor input representation used by the fixed DRV-2 input.
+clone.update(element_ownership='retired', disposition='retired')
+action.update(row='kept', action='KEEP_ROW_STATE', divergence='SELF_RETIRED_CONSTRUCTOR_INPUT_KEPT')
+retired_clone_mir = work / 'retired-constructor-clone.mir.json'
+retired_clone_mir.write_text(json.dumps(document, separators=(',', ':')))
+action['parameter_index'] = 0
+wrong_clone_field_mir = work / 'wrong-returned-clone-field.mir.json'
+wrong_clone_field_mir.write_text(json.dumps(document, separators=(',', ':')))
+handoff_mutations.append(('wrong-returned-clone-field', wrong_clone_field_mir))
+ledger['actions'].remove(action)
+ledger['action_count'] -= 1
+missing_clone_capture_mir = work / 'missing-returned-clone-capture.mir.json'
+missing_clone_capture_mir.write_text(json.dumps(document, separators=(',', ':')))
+handoff_mutations.append(('missing-returned-clone-capture', missing_clone_capture_mir))
+
 for backend, extension in [('c', 'c'), ('llvm', 'll')]:
     extra = [] if backend == 'c' else [runtime]
     for name, source, expected in cases:
@@ -186,7 +213,9 @@ for backend, extension in [('c', 'c'), ('llvm', 'll')]:
 
     for name, source, expected in [('handoff', handoff_mir, b'0\n9\n30\n7\n'),
                                    ('exit-before-handoff', early_exit_mir, b'0\n0\n19\n7\n'),
-                                   ('explicit-owned-push', explicit_push_mir, b'header: ownership check done\n')]:
+                                   ('explicit-owned-push', explicit_push_mir, b'header: ownership check done\n'),
+                                   ('returned-clone', returned_clone_mir, b'owner snapshot\n'),
+                                   ('retired-constructor-clone', retired_clone_mir, b'owner snapshot\n')]:
         stem = name + '.' + backend
         artifact = work / (name + '.' + extension)
         emitted = run(stem + '.emit', [driver, '--mir-json-backend=' + backend,
@@ -200,14 +229,22 @@ for backend, extension in [('c', 'c'), ('llvm', 'll')]:
             sanitized = work / (name + '.asan.ll')
             sanitized.write_text(text)
         exe = work / (stem + '.exe')
-        built = run(stem + '.build', flags + [sanitized, *extra, '-lm', '-o', exe])
+        memory = b''
+        observer = []
+        if name in ('returned-clone', 'retired-constructor-clone'):
+            freed_bytes = 94 if backend == 'c' else 70
+            observer = [root / 'tests/cases/collection_replacement/observe_alloc.c',
+                        '-Wl,--wrap=malloc,--wrap=realloc,--wrap=free', '-DPGY_EXPECT_ALLOCATIONS=4',
+                        f'-DPGY_EXPECT_BYTES={freed_bytes}', '-DPGY_EXPECT_PEAK=4']
+            memory = f'ownership: allocations=4 frees=4 live=0 freed_bytes={freed_bytes} peak=4\n'.encode()
+        built = run(stem + '.build', flags + [sanitized, *extra, *observer, '-lm', '-o', exe])
         require(built.returncode == 0, stem + ' sanitizer build failed')
         executed = run(stem + '.run', [exe], env=env, timeout=10)
-        require(executed.returncode == 0 and executed.stdout == expected and not executed.stderr,
+        require(executed.returncode == 0 and executed.stdout == expected and executed.stderr == memory,
                 stem + ' failed output, memory, or lifetime check')
         summary['runs'].append({'input': name, 'backend': backend,
                                 'artifact_sha256': hashlib.sha256(artifact.read_bytes()).hexdigest(),
-                                'memory': 'ASan/LSan clean'})
+                                'memory': memory.decode().strip() or 'ASan/LSan clean'})
     for mutation, source in handoff_mutations:
         artifact = work / (mutation + '.' + extension)
         rejected = run(backend + '.' + mutation, [driver, '--mir-json-backend=' + backend,

@@ -244,6 +244,17 @@ differs between caller paths.
   effect. Check the own-String singleton, its explicit pushes, and deep drop
   in C and LLVM with the original fixed input and the replacement gate.
 
+- **Returned clone storage.** The typed `Clone(Array<String>)` node owns an
+  independent buffer and its copied elements. Join the fixed-input ledger's
+  constructor field to its typed producer, then prove the capture is the
+  source's last use and consumes a live generation on the CFG. The existing
+  result recipe must carry that field's ownership through the record to the
+  caller's C and LLVM release projections. A String field initialized with
+  static text can borrow its array sibling while that recipe remains valid.
+  A mismatching field, live source after capture or missing result recipe
+  must refuse admission. Verify the good transfer with actual allocations
+  and frees before replaying the fixed input.
+
 - **Objective.** Compile the fixed DRV-2 through the existing C and LLVM
   graph plan while preserving the owner of each backing. Integrate the
   two reached places on the same validation boundary. Preserve the raw

@@ -54,9 +54,9 @@ func DirectMirOwnedCollectionRowTracked(ref index: MirRoutineFactIndex, row: Int
          origin == "local-string-transfer" || origin == "binding") &&
         (ownership == "owned-elements" ||
          ownership == "map-keys-snapshot");
-    // The reader has proved the callee for this origin. The retired class
-    // describes the caller's terminal state, not the class at its birth.
-    let returned_result: Bool = origin == "call-result" &&
+    // A typed result or Clone can be born owning elements even when its
+    // incoming classification describes a completed transfer.
+    let retired_result: Bool = (origin == "call-result" || origin == "clone") &&
         ownership == "retired" &&
         index.collection_ownership_facts.dispositions[row] == "retired";
     // A member move always needs an exact birth/terminal proof. UNKNOWN owns
@@ -69,7 +69,7 @@ func DirectMirOwnedCollectionRowTracked(ref index: MirRoutineFactIndex, row: Int
         (index.collection_ownership_facts.dispositions[row] == "live" ||
          index.collection_ownership_facts.dispositions[row] == "handed-off" ||
          index.collection_ownership_facts.dispositions[row] == "retired") &&
-        (element_owner || member_owner || returned_result);
+        (element_owner || member_owner || retired_result);
 }
 
 func DirectMirOwnedCollectionRowForLocal(
@@ -132,7 +132,8 @@ func DirectMirOwnedCollectionDefinitionReady(
         index.collection_ownership_facts.element_ownerships[row] == "map-keys-snapshot" &&
         index.collection_ownership_facts.source_binding_syntax_ids[row] == 0; }
     if origin == "clone" { return definition.producer == 2 &&
-        index.collection_ownership_facts.element_ownerships[row] == "owned-elements" &&
+        (index.collection_ownership_facts.element_ownerships[row] == "owned-elements" ||
+         index.collection_ownership_facts.element_ownerships[row] == "retired") &&
         index.collection_ownership_facts.source_binding_syntax_ids[row] == 0; }
     if origin == "call-result" {
         let callable: Int = definition.source;
@@ -185,7 +186,7 @@ func DirectMirOwnedCollectionBlockOutput(
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     ref receipt_effects: Array<Int>, operation_offset: Int,
     block: Int, target: Int, row: Int, input: Int,
-    local_start: Int, local_end: Int, stop_operation: Int
+    local_start: Int, local_end: Int, constructor: Int, stop_operation: Int
 ) -> Int {
     if block < 0 || block >= ArrayLength(storage.blocks.operation_starts) ||
         block >= ArrayLength(storage.blocks.operation_counts) { return 0; }
@@ -219,6 +220,9 @@ func DirectMirOwnedCollectionBlockOutput(
             } else if (state / 2) % 2 == 1 &&
                 !DirectMirOwnedCollectionDefinitionReleasesPrior(definition.producer, state) { prior = 8; }
             state = 2 + prior;
+        } else if operation == constructor {
+            if state != 2 { return 0; }
+            state = 4;
         } else if definition.ok && definition.producer == 3 && definition.source == target {
             let destination: Int = DirectMirOwnedCollectionRowForLocal(
                 index, storage, definition.target, local_start, local_end);

@@ -7,6 +7,49 @@ import "direct_mir/direct_mir_array_storage_release_lifetime_owner.pgy";
 
 func DirectMirOwnedStorageMemberModeRecipe() -> Int { return 10; }
 
+// A String field that started as a literal can borrow its array sibling.
+// The complete constructor recipe must still prove that sibling's owner.
+func DirectMirOwnedMemberBorrowPreservesConstructor(
+    ref plan: DirectMirScalarCfgGraphPlan, operation: Int, local_row: Int,
+    definition: Int
+) -> Bool {
+    if definition < 0 { return false; }
+    let graph: Int = plan.program.operation_expression_rows[operation];
+    let expr: Int = plan.program.expressions.graph_roots[graph];
+    if plan.program.expressions.node_kinds[expr] != DirectMirScalarProgramExprArrayStringIndex() {
+        return false;
+    }
+    let member: Int = plan.program.expressions.node_lefts[expr];
+    let index: Int = plan.program.expressions.node_rights[expr];
+    if member < 0 || index < 0 ||
+        plan.program.expressions.node_kinds[index] != DirectMirScalarProgramExprIntLiteral() ||
+        plan.program.expressions.node_kinds[member] != DirectMirScalarProgramExprLogicalRecordMember() ||
+        plan.program.expressions.node_types[member] != CompilerAbiLayoutArrayStringTypeName() {
+        return false;
+    }
+    let receiver: Int = plan.program.expressions.node_lefts[member];
+    if receiver < 0 || plan.program.expressions.node_kinds[receiver] != DirectMirScalarProgramExprLocal() ||
+        plan.program.expressions.node_local_rows[receiver] != local_row { return false; }
+    let routine: Int = DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, local_row);
+    let target: DirectMirScalarProgramLogicalRecordMemberRebindTarget =
+        DirectMirScalarProgramLogicalRecordMemberRebindTargetAt(plan, operation, routine);
+    if target.local_row != local_row || ArrayLength(target.member_ordinals) != 1 { return false; }
+
+    let original_graph: Int = plan.program.operation_expression_rows[definition];
+    if original_graph < 0 { return false; }
+    let root: Int = plan.program.expressions.graph_roots[original_graph];
+    if plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprLogicalRecordConstructor() {
+        return false;
+    }
+    let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, root);
+    let old: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, target.member_ordinals[0]);
+    let source: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args,
+        plan.program.expressions.node_member_ordinals[member]);
+    return args.valid && old >= 0 && source >= 0 &&
+        plan.program.expressions.node_kinds[old] == DirectMirScalarProgramExprStringLiteral() &&
+        plan.program.expressions.node_types[source] == CompilerAbiLayoutArrayStringTypeName();
+}
+
 struct DirectMirOwnedMemberReplacement {
     let operation: Int;
     let source_local: Int;

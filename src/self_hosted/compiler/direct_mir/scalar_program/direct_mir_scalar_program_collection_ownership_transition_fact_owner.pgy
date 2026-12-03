@@ -124,7 +124,9 @@ func DirectMirScalarProgramCollectionOwnershipTransitionFactReady(
         if fact.handed_off[row] < 0 || fact.handed_off[row] > 1 || transfer_operation < -1 ||
             (fact.handed_off[row] == 1 && mode != 0) { return false; }
         if transfer_operation >= 0 {
-            if fact.handed_off[row] != 1 || transfer_elements < DirectMirCollectionOwnershipStateEmpty() ||
+            let returned: Bool = fact.terminal_states[row] == DirectMirCollectionOwnershipStateRetired() &&
+                transfer_elements == DirectMirCollectionOwnershipStateOwned();
+            if (fact.handed_off[row] != 1 && !returned) || transfer_elements < DirectMirCollectionOwnershipStateEmpty() ||
                 transfer_elements > DirectMirCollectionOwnershipStateOwned() ||
                 fact.terminal_states[row] == DirectMirCollectionOwnershipStateUnknown() { return false; }
         } else if transfer_elements != 0 || (fact.handed_off[row] == 1 &&

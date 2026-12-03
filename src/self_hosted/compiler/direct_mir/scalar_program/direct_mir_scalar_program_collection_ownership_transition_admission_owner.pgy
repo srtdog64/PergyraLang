@@ -85,41 +85,6 @@ func DirectMirCollectionOwnershipOperationSetRequiresTransition(
     return false;
 }
 
-func DirectMirCollectionOwnershipConstructorHandoffOperation(
-    ref storage: DirectMirScalarCfgProgramGraphStorage,
-    ref expressions: DirectMirScalarProgramExpressionSet,
-    start: Int, count: Int, local_row: Int, field: MirCallHandoffConstructorField
-) -> Int {
-    if field.ordinal < 0 { return -1; }
-    var found: Int = -1;
-    var operation: Int = start;
-    while operation < start + count {
-        let graph: Int = storage.operations.expression_rows[operation];
-        if storage.operations.kinds[operation] == DirectMirScalarCfgOpExpressionDefinition() &&
-            graph >= 0 && graph < ArrayLength(expressions.graph_roots) {
-            let root: Int = expressions.graph_roots[graph];
-            if expressions.node_kinds[root] == DirectMirScalarProgramExprLogicalRecordConstructor() &&
-                expressions.node_types[root] == field.callee &&
-                DirectMirScalarProgramExpressionGraphLocalUseCount(expressions, graph, local_row) > 0 {
-                let args: DirectMirScalarProgramArgumentView =
-                    DirectMirScalarProgramArgumentViewFromNode(expressions, root);
-                let input: Int = DirectMirScalarProgramArgumentViewAt(expressions, args, field.ordinal);
-                let result: Int = storage.operations.result_values[operation];
-                if found >= 0 || input < 0 || input >= root ||
-                    expressions.node_kinds[input] != DirectMirScalarProgramExprLocal() ||
-                    expressions.node_local_rows[input] != local_row ||
-                    DirectMirScalarProgramExpressionGraphLocalUseCount(expressions, graph, local_row) != 1 ||
-                    result < 0 || result >= ArrayLength(storage.values.value_local_rows) ||
-                    storage.values.value_local_rows[result] < 0 ||
-                    storage.values.value_local_rows[result] == local_row { return -1; }
-                found = operation;
-            }
-        }
-        operation = operation + 1;
-    }
-    return found;
-}
-
 func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
     fact: DirectMirScalarProgramCollectionOwnershipTransitionFact,
     json: String, json_extent: Int,
@@ -231,12 +196,21 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                 var preceding_generation: Int = 0;
                 var constructor: Int = -1;
                 var handoff_state: Int = 0;
+                if origin == "clone" && retired &&
+                    index.collection_ownership_facts.element_ownerships[ownership_row] == "retired" {
+                    let field: MirCallHandoffConstructorField = MirCallHandoffConstructorFieldForBinding(
+                        json, json_extent, index.routine_start, index.routine_end, binding, true);
+                    constructor = DirectMirCollectionOwnershipConstructorHandoffOperation(storage, expressions,
+                        operation_offset, storage.routines.operation_counts[routine], matched_local, field.callee, field.ordinal);
+                    if constructor < 0 { return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid(); }
+                    handoff_state = DirectMirCollectionOwnershipStateOwned();
+                }
                 if owned {
                     let flow: DirectMirOwnedCollectionFlow = DirectMirOwnedCollectionFlowFrom(
                         index, storage, expressions, callables,
                         signature, logical_record,
                         receipt_plan.effect_kinds, operation_offset, routine,
-                        matched_local, ownership_row);
+                        matched_local, ownership_row, constructor);
                     if !flow.ok {
                         return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
                     }
@@ -252,10 +226,10 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                     );
                     if handed && origin == "empty-literal" && preceding_generation != 0 {
                         let field: MirCallHandoffConstructorField = MirCallHandoffConstructorFieldForBinding(
-                            json, json_extent, index.routine_start, index.routine_end, binding);
+                            json, json_extent, index.routine_start, index.routine_end, binding, false);
                         constructor = DirectMirCollectionOwnershipConstructorHandoffOperation(
                             storage, expressions, operation_offset,
-                            storage.routines.operation_counts[routine], matched_local, field);
+                            storage.routines.operation_counts[routine], matched_local, field.callee, field.ordinal);
                         if constructor < 0 { return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid(); }
                         initial_state = DirectMirCollectionOwnershipCfgTerminalState(
                             index, storage, expressions, receipt_plan.effect_kinds,

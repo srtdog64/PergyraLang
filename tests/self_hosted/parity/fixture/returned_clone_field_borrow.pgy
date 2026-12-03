@@ -1,0 +1,25 @@
+struct Snapshot {
+    current: String;
+    epochs: Array<String>;
+}
+
+func MakeSnapshot(own rows: String) -> Snapshot {
+    // The zero-epoch case and the clone must keep distinct binding identities.
+    if rows == "" {
+        let epochs: Int = 0;
+        Log(epochs);
+    }
+    let retired: Array<String> = [rows];
+    let epochs: Array<String> = Clone(retired);
+    ArrayDropOwnedStrings(retired);
+    var snapshot: Snapshot = Snapshot("", epochs);
+    snapshot.current = snapshot.epochs[0];
+    return snapshot;
+}
+
+func Main() -> Int {
+    let rows: String = Concat("owner", " snapshot");
+    let snapshot: Snapshot = MakeSnapshot(rows);
+    Log(snapshot.current);
+    return 0;
+}

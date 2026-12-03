@@ -3,6 +3,76 @@ import "direct_mir_scalar_program_owned_collection_block_owner.pgy";
 import "direct_mir_scalar_program_owned_array_string_move_flow_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_program_routine_partition_owner.pgy";
 
+func DirectMirCollectionOwnershipConstructorHandoffOperation(
+    ref storage: DirectMirScalarCfgProgramGraphStorage,
+    ref expressions: DirectMirScalarProgramExpressionSet,
+    start: Int, count: Int, local_row: Int, constructor_type: String, field: Int
+) -> Int {
+    if field < 0 { return -1; }
+    var found: Int = -1;
+    var operation: Int = start;
+    while operation < start + count {
+        let graph: Int = storage.operations.expression_rows[operation];
+        if storage.operations.kinds[operation] == DirectMirScalarCfgOpExpressionDefinition() &&
+            graph >= 0 && graph < ArrayLength(expressions.graph_roots) {
+            let root: Int = expressions.graph_roots[graph];
+            if expressions.node_kinds[root] == DirectMirScalarProgramExprLogicalRecordConstructor() &&
+                expressions.node_types[root] == constructor_type &&
+                DirectMirScalarProgramExpressionGraphLocalUseCount(expressions, graph, local_row) > 0 {
+                let args: DirectMirScalarProgramArgumentView =
+                    DirectMirScalarProgramArgumentViewFromNode(expressions, root);
+                let input: Int = DirectMirScalarProgramArgumentViewAt(expressions, args, field);
+                let result: Int = storage.operations.result_values[operation];
+                if found >= 0 || input < 0 || input >= root ||
+                    expressions.node_kinds[input] != DirectMirScalarProgramExprLocal() ||
+                    expressions.node_local_rows[input] != local_row ||
+                    DirectMirScalarProgramExpressionGraphLocalUseCount(expressions, graph, local_row) != 1 ||
+                    result < 0 || result >= ArrayLength(storage.values.value_local_rows) ||
+                    storage.values.value_local_rows[result] < 0 ||
+                    storage.values.value_local_rows[result] == local_row { return -1; }
+                found = operation;
+            }
+        }
+        operation = operation + 1;
+    }
+    return found;
+}
+
+func DirectMirOwnedCollectionConstructorReturnCoversCapture(
+    ref storage: DirectMirScalarCfgProgramGraphStorage,
+    ref expressions: DirectMirScalarProgramExpressionSet,
+    routine: Int, start: Int, count: Int, constructor: Int, capture_block: Int
+) -> Bool {
+    let local_row: Int = storage.values.value_local_rows[storage.operations.result_values[constructor]];
+    var returns: Array<Int> = [];
+    var block: Int = start;
+    while block < start + count {
+        var operation: Int = storage.blocks.operation_starts[block];
+        let end: Int = operation + storage.blocks.operation_counts[block];
+        while operation < end {
+            if operation != constructor && DirectMirScalarProgramOperationUsesLocal(storage, expressions, operation, local_row) {
+                let value: Int = storage.operations.result_values[operation];
+                if storage.operations.kinds[operation] != DirectMirScalarCfgOpLogicalRecordMemberRebind() ||
+                    value < 0 || value >= ArrayLength(storage.values.value_local_rows) ||
+                    storage.values.value_local_rows[value] != local_row { return false; }
+            }
+            operation = operation + 1;
+        }
+        if DirectMirScalarProgramExpressionGraphLocalUseCount(expressions,
+                storage.blocks.condition_expression_rows[block], local_row) > 0 { return false; }
+        let graph: Int = storage.blocks.return_expression_rows[block];
+        if graph >= 0 {
+            let root: Int = expressions.graph_roots[graph];
+            if expressions.node_kinds[root] == DirectMirScalarProgramExprLocal() &&
+                expressions.node_local_rows[root] == local_row {
+                ArrayPush(returns, block);
+            }
+        }
+        block = block + 1;
+    }
+    return DirectMirScalarProgramOwnedArrayStringMoveExitPathsCovered(storage, routine, capture_block, returns);
+}
+
 // `replacement`: the one definition releases the live generation it replaces
 // (DirectMirOwnedCollectionDefinitionReleasesPrior at its fixed-point reach).
 struct DirectMirOwnedCollectionFlow { ok: Bool; terminal: Int; replacement: Bool; }
@@ -14,7 +84,7 @@ func DirectMirOwnedCollectionFlowFrom(
     ref signature: DirectMirRoutineSignatureFact,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     ref receipt_effects: Array<Int>, operation_offset: Int,
-    routine: Int, target: Int, row: Int
+    routine: Int, target: Int, row: Int, constructor: Int
 ) -> DirectMirOwnedCollectionFlow {
     let invalid: DirectMirOwnedCollectionFlow = DirectMirOwnedCollectionFlow(false, 0, false);
     let count: Int = ArrayLength(index.block_starts);
@@ -84,6 +154,15 @@ func DirectMirOwnedCollectionFlowFrom(
         block = block + 1;
     }
     if definitions != 1 { return invalid; }
+    if constructor >= 0 {
+        let capture_block: Int = DirectMirScalarProgramOwnedArrayStringMoveOperationBlock(storage, routine, constructor);
+        if capture_block < start || capture_block >= start + count || !index.block_reachable[capture_block - start] ||
+            !DirectMirScalarProgramOwnedArrayStringMoveCallLastUseReady(storage, expressions, routine,
+                constructor, storage.operations.expression_rows[constructor], target, capture_block,
+                definition_operation, start + definition_block) ||
+            !DirectMirOwnedCollectionConstructorReturnCoversCapture(storage, expressions,
+                routine, start, count, constructor, capture_block) { return invalid; }
+    }
     var changed: Bool = true;
     var iteration: Int = 0;
     let limit: Int = count * 8 + 1;
@@ -107,7 +186,7 @@ func DirectMirOwnedCollectionFlowFrom(
                         index, storage, expressions, callables, signature,
                         logical_record, receipt_effects,
                         operation_offset, start + block, target, row, joined,
-                        local_start, local_end, -1);
+                        local_start, local_end, constructor, -1);
                     if output == 0 { return invalid; }
                     if start + block == return_transfer_block {
                         // Only this typed return edge ends the live generation.
@@ -157,7 +236,7 @@ func DirectMirOwnedCollectionFlowFrom(
             index, storage, expressions, callables, signature,
             logical_record, receipt_effects, operation_offset,
             start + definition_block, target, row, inputs[definition_block],
-            local_start, local_end, definition_operation);
+            local_start, local_end, constructor, definition_operation);
         if reach == 0 { return invalid; }
         replacement = (reach / 2) % 2 == 1 &&
             DirectMirOwnedCollectionDefinitionReleasesPrior(definition_producer, reach);

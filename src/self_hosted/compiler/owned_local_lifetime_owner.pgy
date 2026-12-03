@@ -45,15 +45,6 @@ func DirectMirOwnedLocalLifetimeReturnCloneReached(ref lifetime: DirectMirOwnedL
     return false;
 }
 
-func DirectMirOwnedLocalBorrowingNode(kind: Int) -> Bool {
-    return kind == DirectMirScalarProgramExprStringLength() ||
-        kind == DirectMirScalarProgramExprStringContains() ||
-        DirectMirScalarProgramFreshStringExpressionKind(kind) ||
-        kind == DirectMirScalarProgramExprStringIndexOf() ||
-        DirectMirArrayStorageReceiverObserves(kind, false) ||
-        DirectMirScalarProgramHashMapOperation(kind) != "";
-}
-
 func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
 ) -> DirectMirOwnedLocalLifetimeFact {
     var definitions: Array<Int> = [];
@@ -85,6 +76,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         let operation_kind: Int = plan.operation_kinds[operation];
         let value: Int = plan.operation_result_values[operation];
         graph = plan.program.operation_expression_rows[operation];
+        var sibling_borrow: Bool = false;
         if value >= 0 && value < ArrayLength(plan.value_local_rows) {
             local_row = plan.value_local_rows[value];
             if local_row >= 0 && local_row < ArrayLength(definitions) {
@@ -93,8 +85,9 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
                 } else if operation_kind != DirectMirScalarCfgOpLogicalRecordMemberRebind() || graph < 0 ||
                     !SemanticAstCollectionAggregateStorageFreeScalarField(
                         plan.program.expressions.node_types[plan.program.expressions.graph_roots[graph]]) {
-                    // A scalar subfield write leaves the constructor's backing recipe valid.
-                    definitions[local_row] = -2;
+                    sibling_borrow = operation_kind == DirectMirScalarCfgOpLogicalRecordMemberRebind() && graph >= 0 &&
+                        DirectMirOwnedMemberBorrowPreservesConstructor(plan, operation, local_row, definitions[local_row]);
+                    if !sibling_borrow { definitions[local_row] = -2; }
                 }
                 // A phi forwards the selected memory local. Only actual
                 // writes can introduce a new buffer or weaken its recipe.
@@ -113,9 +106,10 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
                 }
             }
         }
-        if graph >= 0 && (operation_kind == DirectMirScalarCfgOpExpressionLog() || operation_kind == DirectMirScalarCfgOpExpressionStatement()) {
+        if graph >= 0 && (sibling_borrow || operation_kind == DirectMirScalarCfgOpExpressionLog() || operation_kind == DirectMirScalarCfgOpExpressionStatement()) {
             graph_observations[graph] = true;
         }
+        if sibling_borrow { graph_observations[plan.program.operation_secondary_expression_rows[operation]] = true; }
         if graph >= 0 && value >= 0 && value < ArrayLength(plan.value_local_rows) {
             graph_definitions[graph] = plan.value_local_rows[value];
         }
@@ -125,7 +119,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
             operation_kind != DirectMirScalarCfgOpExpressionLog() && operation_kind != DirectMirScalarCfgOpExpressionStatement() {
             let left: Int = plan.operation_left_locals[operation];
             let right: Int = plan.operation_right_locals[operation];
-            if left >= 0 && left < ArrayLength(blocked) {
+            if left >= 0 && left < ArrayLength(blocked) && !(sibling_borrow && left == local_row) {
                 // The sealed target admits a member mutation only for an
                 // element without its own backing. The root recipe survives.
                 let record_buffer: Bool = DirectMirScalarProgramLogicalRecordArrayMutationKind(operation_kind) &&
@@ -134,7 +128,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
                 if !record_buffer && !(DirectMirScalarProgramLocalArrayMutationKind(operation_kind) &&
                     DirectMirScalarProgramArrayMutationTargetTypeReady(operation_kind, plan.local_types[left])) { blocked[left] = true; }
             }
-            if right >= 0 && right < ArrayLength(blocked) &&
+            if right >= 0 && right < ArrayLength(blocked) && !(sibling_borrow && right == local_row) &&
                 !DirectMirScalarProgramArrayMutationParameterTargetKind(operation_kind) {
                 blocked[right] = true;
             }
@@ -351,8 +345,9 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
                                 normalized_recipe = candidate;
                                 has_owned = true;
                             }
-                        } else if DirectMirOwnedBorrowedStringReturnNode(
-                                plan, root) {
+                        } else if plan.program.expressions.node_types[root] == CompilerAbiLayoutStringTypeName() &&
+                            (plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprStringLiteral() ||
+                             plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprParameter()) {
                             has_borrowed = true;
                             ArrayPush(borrowed_graphs, graph);
                         } else {
@@ -375,7 +370,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
             routine = routine + 1;
         }
     }
-    DirectMirOwnedConstructorHandoffs(plan, definitions, blocked, preserving, transferred, local_recipes, release);
+    DirectMirOwnedConstructorHandoffs(plan, definitions, blocked, preserving, fresh_returns, transferred, local_recipes, release);
     // Transfer field retirement to a named aggregate only after its complete
     // recipe is known. If proof fails, the original local remains the owner.
     graph = 0;

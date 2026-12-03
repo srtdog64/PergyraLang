@@ -228,7 +228,7 @@ func DirectMirConstructorHandoffFieldRecipe(
 
 func DirectMirOwnedConstructorHandoffs(
     ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>, ref blocked: Array<Bool>,
-    ref preserving: HashMap<String, Int>, inout transferred: Array<Bool>,
+    ref preserving: HashMap<String, Int>, ref fresh_returns: Array<Bool>, inout transferred: Array<Bool>,
     inout local_recipes: Array<Int>, inout release: DirectMirOwnedStorageReleasePlan
 ) -> Void {
     var row: Int = 0;
@@ -246,10 +246,21 @@ func DirectMirOwnedConstructorHandoffs(
             let target: Int = plan.value_local_rows[plan.operation_result_values[operation]];
             let graph: Int = plan.program.operation_expression_rows[operation];
             let root: Int = plan.program.expressions.graph_roots[graph];
-            if target < 0 || definitions[target] != operation || blocked[target] || transferred[target] ||
+            if target < 0 || definitions[target] != operation || blocked[target] ||
                 plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprLogicalRecordConstructor() {
                 Die("direct MIR constructor handoff does not have one confined record owner");
             }
+            if plan.program.collection_ownership.handed_off[row] == 0 {
+                // The CFG consumed this clone at the constructor. The return
+                // recipe must carry its retirement into the caller's frame.
+                if !transferred[target] || !transferred[source] || !fresh_returns[routine] ||
+                    !DirectMirConstructorHandoffSourceConfined(plan, routine, source, operation) {
+                    Die("direct MIR returned clone has no retirement recipe");
+                }
+                row = row + 1;
+                continue;
+            }
+            if transferred[target] { Die("direct MIR constructor handoff does not have one confined record owner"); }
             if local_recipes[target] >= 0 {
                 if !transferred[source] { Die("direct MIR constructor handoff is missing its field recipe"); }
                 row = row + 1;
