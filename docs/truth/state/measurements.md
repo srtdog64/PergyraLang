@@ -5,17 +5,19 @@ Checked 2026-12-03 KST. Each run records its own source and executable.
 
 ## Fixed DRV-2
 
-The [2026-12-03 installed driver replay](../evidence/2026-12-03_drv2_push_receipt_replay.md)
+The [2026-12-03 installed driver replay](../evidence/2026-12-03_drv2_returned_clone_replay.md)
 used the 363,248,436-byte canonical input
 `ab7d3d61e1493616590a98420a181e35cd20f61bf50d04ef9d7a3ce677c4d991`
 with a 14 GiB address-space limit and 1,800 s per target.
 
 | Target | Wall seconds | Peak RSS (KiB) | Outcome |
 |---|---:|---:|---|
-| C | 890.90 | 6,803,700 | Collection ownership refusal with no artifact |
-| LLVM | 895.78 | 6,803,860 | Collection ownership refusal with no artifact |
+| C | 926.62 | 7,977,204 | Collection ownership refusal with no artifact |
+| LLVM | 912.88 | 7,977,044 | Collection ownership refusal with no artifact |
 
 The reached ordinal and owner are in [blocker](blocker.md). The
+[receipt correction replay](../evidence/2026-12-03_drv2_push_receipt_replay.md)
+stopped at 3817. The
 [constructor exit replay](../evidence/2026-12-03_drv2_constructor_exit_replay.md)
 stopped at 3816 on both targets. The
 [earlier installed driver replay](../evidence/2026-12-03_drv2_loop_constructor_handoff.md)

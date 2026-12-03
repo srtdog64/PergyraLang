@@ -1,16 +1,15 @@
 # Current blocker
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-03 KST on the [fixed-input run](../evidence/2026-12-03_drv2_push_receipt_replay.md).
+Checked 2026-12-03 KST on the [fixed-input run](../evidence/2026-12-03_drv2_returned_clone_replay.md).
 Published revision and CI are in [main](main.md).
 
 ## Ownership automation
 
-- In `ae5d643f0` the fixed DRV-2 replay passed **3816**, following the
-  constructor handoff checks at **2694** and **2723**. C and LLVM stopped at
-  **3817**, collection ownership transition in `CodegenTypeEnvStateOwned`.
-  The next gate checks the exact transfer of a clone through a returned
-  record whose String field borrows an element of the clone.
+- In `1497dbefc`, C and LLVM passed **3817** and stopped at **4439**,
+  collection ownership transition in `MirMachineContactCoverageError`.
+  The next gate covers the guarded String set on an empty incoming path
+  and retirement of the `inout` array whose callee appended owned elements.
   [Measurements](measurements.md)
 - The [independent routine census](../evidence/2026-12-03_drv2_independent_routine_census.md)
   found 69 candidate refusals across the fixed input. The constructor

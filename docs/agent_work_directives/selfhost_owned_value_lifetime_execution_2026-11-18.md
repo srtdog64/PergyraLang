@@ -255,6 +255,16 @@ differs between caller paths.
   must refuse admission. Verify the good transfer with actual allocations
   and frees before replaying the fixed input.
 
+- **Owned String writeback through `inout`.** The same CFG transition owner
+  must preserve an empty state through a bounds-guarded set and carry the
+  callee's proved owned append to the exact caller local. Operation, return
+  and condition expression graphs carry the effect, including short-circuit
+  calls and a normal return reporting failure. Join the typed formal identity
+  to the admitted operation receipts. Both emitters must use the resulting
+  element state for the existing replacement and exit release. The reduced
+  loop checks repeated births and early exits with an allocation observer,
+  and absent evidence must refuse deep retirement.
+
 - **Objective.** Compile the fixed DRV-2 through the existing C and LLVM
   graph plan while preserving the owner of each backing. Integrate the
   two reached places on the same validation boundary. Preserve the raw
