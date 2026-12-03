@@ -4799,6 +4799,10 @@ self-host-installed-driver-cli-mode-test-smoke: self-host-public-machine-manifes
 		"$(BASH)" tests/self_hosted/parity/driver/installed_driver_cli_mode_owner.sh
 	PGY_BIN="$(abspath $(PGY))" PGY_SELF_DRIVER_BIN="$(abspath $(SELF_HOST_DRIVER))" \
 		"$(BASH)" tests/self_hosted/parity/codegen/binary_output_refusal_owner.sh
+	PGY_SELF_DRIVER_BIN="$(abspath $(SELF_HOST_DRIVER))" \
+		"$(BASH)" tests/self_hosted/parity/direct_mir/direct_mir_scalar_collection_phi_value_owner.sh
+	PGY_SELF_DRIVER_BIN="$(abspath $(SELF_HOST_DRIVER))" \
+		"$(BASH)" tests/self_hosted/parity/direct_mir/direct_mir_enum_payload_record_demand.sh
 
 self-host-default-c-emit-replacement-test-smoke: $(PGY) self-host-compiler
 	PGY_BIN="$(abspath $(PGY))" PGY_SELF_DRIVER_BIN="$(abspath $(SELF_HOST_DRIVER))" \

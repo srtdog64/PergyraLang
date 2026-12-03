@@ -165,3 +165,17 @@ func DirectMirScalarProgramLogicalRecordReferenceAdd(
     ArrayPush(referenced_rows, declaration_row);
     return referenced_rows[ArrayLength(referenced_rows) - 1] == declaration_row;
 }
+
+func DirectMirScalarProgramLogicalRecordTypeReferencesAdd(
+    ref declarations: MirProgramDeclarationIndex,
+    ref type_names: Array<String>,
+    inout referenced_rows: Array<Int>
+) -> Bool {
+    var row: Int = 0;
+    while row < ArrayLength(type_names) {
+        if !DirectMirScalarProgramLogicalRecordReferenceAdd(
+            declarations, type_names[row], referenced_rows) { return false; }
+        row = row + 1;
+    }
+    return true;
+}

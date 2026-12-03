@@ -1,0 +1,35 @@
+tobject PayloadReceipt {
+    schema: String;
+    target: String;
+    diagnostic: String;
+}
+
+tobject PayloadRejection {
+    schema: String;
+    target: String;
+    diagnostic: String;
+}
+
+enum Outcome {
+    Executed(PayloadReceipt),
+    Rejected(PayloadRejection),
+}
+
+func OutcomeSchema() -> String {
+    return "outcome.v1";
+}
+
+func Reject(target: String, diagnostic: String) -> Outcome {
+    return Rejected(PayloadRejection(OutcomeSchema(), target, diagnostic));
+}
+
+func Main() -> Void {
+    let outcome: Outcome = Reject("c", "refused");
+    match outcome {
+        case Executed(receipt): Log(receipt.diagnostic);
+        case Rejected(rejection):
+            Log(rejection.schema);
+            Log(rejection.target);
+            Log(rejection.diagnostic);
+    }
+}

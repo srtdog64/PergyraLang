@@ -21,12 +21,13 @@ func DirectMirScalarProgramLogicalRecordFactForRouteDemand(
     ref admitted: MirMachineLayerAdmittedJsonInput,
     ref routine_instances: DirectMirRoutineInstanceInventory,
     ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
+    ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
     cells: DirectMirIdentityCellFacts,
     verification_replay: Bool
 ) -> DirectMirScalarProgramLogicalRecordFact {
     let source: DirectMirScalarProgramLogicalRecordFact =
         DirectMirScalarProgramLogicalRecordFactFromAdmitted(
-            admitted, routine_instances, payload_free_enum, cells);
+            admitted, routine_instances, payload_free_enum, referenced_enum, cells);
     let receipt: DirectMirScalarProgramLogicalRecordValidationReceipt =
         DirectMirScalarProgramLogicalRecordValidationReceiptFromFact(
             source, verification_replay);

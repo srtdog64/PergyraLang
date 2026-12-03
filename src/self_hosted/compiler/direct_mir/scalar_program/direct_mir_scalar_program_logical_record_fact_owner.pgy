@@ -379,10 +379,12 @@ func DirectMirScalarProgramLogicalRecordFactFromAdmitted(
     ref admitted: MirMachineLayerAdmittedJsonInput,
     ref routine_instances: DirectMirRoutineInstanceInventory,
     ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
+    ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
     cells: DirectMirIdentityCellFacts
 ) -> DirectMirScalarProgramLogicalRecordFact {
     if !admitted.domain_runtime_admission.declarations.valid ||
-        !DirectMirScalarProgramPayloadFreeEnumFactReady(payload_free_enum) {
+        !DirectMirScalarProgramPayloadFreeEnumFactReady(payload_free_enum) ||
+        !DirectMirScalarProgramReferencedEnumFactReady(referenced_enum) {
         return DirectMirScalarProgramLogicalRecordFactInvalid();
     }
     var referenced_rows: Array<Int> = [];
@@ -410,20 +412,13 @@ func DirectMirScalarProgramLogicalRecordFactFromAdmitted(
         }
         row = row + 1;
     }
-    if ArrayLength(admitted.routines.instruction_abi_type_names) !=
-            ArrayLength(admitted.routines.instruction_starts) {
+    // An inline enum constructor can be the only use of its payload record.
+    if ArrayLength(admitted.routines.instruction_abi_type_names) != ArrayLength(admitted.routines.instruction_starts) ||
+        !DirectMirScalarProgramLogicalRecordTypeReferencesAdd(admitted.domain_runtime_admission.declarations,
+            admitted.routines.instruction_abi_type_names, referenced_rows) ||
+        !DirectMirScalarProgramLogicalRecordTypeReferencesAdd(admitted.domain_runtime_admission.declarations,
+            referenced_enum.variant_param_types, referenced_rows) {
         return DirectMirScalarProgramLogicalRecordFactInvalid();
-    }
-    var instruction: Int = 0;
-    while instruction <
-            ArrayLength(admitted.routines.instruction_abi_type_names) {
-        if !DirectMirScalarProgramLogicalRecordReferenceAdd(
-                admitted.domain_runtime_admission.declarations,
-                admitted.routines.instruction_abi_type_names[instruction],
-                referenced_rows) {
-            return DirectMirScalarProgramLogicalRecordFactInvalid();
-        }
-        instruction = instruction + 1;
     }
     var reference: Int = 0;
     while reference < ArrayLength(referenced_rows) {
