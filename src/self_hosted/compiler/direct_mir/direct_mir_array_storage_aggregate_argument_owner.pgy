@@ -52,12 +52,10 @@ func DirectMirStorageAggregateSingleUseDefinition(
         if !DirectMirScalarProgramReturnExpressionLocalUseAbsent(plan.program.expressions,
                 plan.program.block_condition_expression_rows[row], local_row) { return -1; }
         let returned: Int = plan.program.block_return_expression_rows[row];
-        if returned >= 0 {
-            if returned == use_graph && row == block {
-                count = count + 1;
-            } else if !DirectMirScalarProgramReturnExpressionLocalUseAbsent(
-                    plan.program.expressions, returned, local_row) { return -1; }
-        }
+        if returned == use_graph && row == block {
+            count = count + 1;
+        } else if !DirectMirScalarProgramReturnExpressionLocalUseAbsent(
+                plan.program.expressions, returned, local_row) { return -1; }
         row = row + 1;
     }
     if count == 1 { return definition; }
