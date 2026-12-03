@@ -2,6 +2,8 @@
 import "direct_mir_scalar_program_owned_array_string_move_use_owner.pgy";
 import "direct_mir_scalar_program_direct_call_readiness_owner.pgy";
 import "direct_mir_scalar_program_logical_record_expression_readiness_owner.pgy";
+import "../../../mir_lower/mir_cfg_graph_owner.pgy";
+import "../../../mir_lower/routine_fact_index_schema_owner.pgy";
 
 func DirectMirScalarProgramOwnedArrayStringMoveReturnBlock(
     ref storage: DirectMirScalarCfgProgramGraphStorage, graph: Int
@@ -120,6 +122,21 @@ func DirectMirScalarProgramOwnedArrayStringMoveDefinitionOperation(
         operation = operation + 1;
     }
     return found;
+}
+
+func DirectMirArrayStringDefinitionCanReenter(
+    ref index: MirRoutineFactIndex, ref storage: DirectMirScalarCfgProgramGraphStorage,
+    routine: Int, local_row: Int
+) -> Bool {
+    let definition: Int = DirectMirScalarProgramOwnedArrayStringMoveDefinitionOperation(storage, routine, local_row);
+    let block: Int = DirectMirScalarProgramOwnedArrayStringMoveOperationBlock(storage, routine, definition);
+    if block < 0 { return false; }
+    let row: Int = block - DirectMirScalarProgramRoutinePartitionStart(storage.routines.block_counts, routine);
+    return index.block_reachable[row] &&
+        (MirRoutineGraphCanReachAvoiding(index.block_succ_true, index.block_succ_false,
+             index.block_succ_true[row], row, -1) ||
+         MirRoutineGraphCanReachAvoiding(index.block_succ_true, index.block_succ_false,
+             index.block_succ_false[row], row, -1));
 }
 
 func DirectMirScalarProgramOwnedArrayStringMoveExitPathsCovered(

@@ -289,6 +289,12 @@ differs between caller paths.
   require the same homogeneous input class and preserve it. A set checks
   bounds and a pop on an empty descriptor leaves it alone. Carry a call's
   required input class to its CFG use even if the body adds no element.
+  The active obligation is retirement when a loop re-enters the same
+  declaration. Use the typed birth operation and its CFG cycle to select
+  the new writeback proof. A single-birth array has no predecessor generation
+  to retire. The fixed MIR does not carry a formal element-retention summary
+  for the single-birth `resolved_leaf_types` readers at 2817; this slice
+  leaves their existing admission and cleanup contract in place.
 
 - **Objective.** Compile the fixed DRV-2 through the existing C and LLVM
   graph plan while preserving the owner of each backing. Integrate the

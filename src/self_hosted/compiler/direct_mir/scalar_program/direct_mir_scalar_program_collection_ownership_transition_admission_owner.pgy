@@ -198,7 +198,8 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                 var handoff_state: Int = 0;
                 var writebacks: DirectMirCollectionOwnershipInoutGraphs =
                     DirectMirCollectionOwnershipInoutGraphs(true, []);
-                if origin == "empty-literal" && !owned && !retired && !handed {
+                if origin == "empty-literal" && !owned && !retired && !handed &&
+                    DirectMirArrayStringDefinitionCanReenter(index, storage, routine, matched_local) {
                     writebacks = DirectMirCollectionOwnershipInoutEffectsFromGraphs(
                         fact, storage, expressions, callables, expression_offset, routine, matched_local);
                     if !writebacks.valid || (ArrayLength(writebacks.effects) > 0 &&

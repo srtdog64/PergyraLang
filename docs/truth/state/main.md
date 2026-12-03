@@ -6,9 +6,8 @@ Checked 2026-12-03 KST against `origin/main` and GitHub Actions.
 
 | Item | Observed value |
 |---|---|
-| Last fully green published compiler revision | `9bb6a87588eee4519905206fe608fb76af4f2dde`. All 34 jobs passed, including the bootstrap, installed driver, native oracle, fixed-point join and Rocq. [CI 47045486458](https://github.com/srtdog64/PergyraLang/actions/runs/47045486458) |
-| Main checkout | `D:/PergyraLang`. The regenerated language-word inventory passed the Linux registry gate. |
-| Published main | `5e3567fecfa7117f2e6c8bc1f2b7eadfa84acc16`. [CI 47085967569](https://github.com/srtdog64/PergyraLang/actions/runs/47085967569) |
+| Published main and last fully green compiler revision | `5e3567fecfa7117f2e6c8bc1f2b7eadfa84acc16`. All 34 jobs passed, including the bootstrap, installed driver, native oracle, fixed-point join and Rocq. [CI 47085967569](https://github.com/srtdog64/PergyraLang/actions/runs/47085967569) |
+| Main checkout | `D:/PergyraLang`. The re-entry patch based on `390a0ff3a` passed focused checks and is in fixed-input C and LLVM replay. |
 | Previous push | `ae5d643f0`. The returned-array sanitizer checks passed. Linux `build-linux` reported stale generated inventory. [CI 47076185648](https://github.com/srtdog64/PergyraLang/actions/runs/47076185648) |
 | Verified compiler change | Return of a record holding a cloned array preserves its retirement owner. [Installed-driver checks](../evidence/2026-12-03_returned_clone_ownership_gates.md) |
 | Current V1 blocker | [Fixed DRV-2 and remaining generality](blocker.md) |

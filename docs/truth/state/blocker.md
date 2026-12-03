@@ -14,7 +14,11 @@ Published revision and CI are in [main](main.md).
   cleared 620 and 653 and reached 664 on C and LLVM. The import stack
   needs its pop checked through the same copy-out chain. The focused
   [owned mutation control](../evidence/2026-12-03_inout_owned_mutation_gates.md)
-  passes with set and pop. The fixed-input replay of that patch is running.
+  passes with set and pop. Its [full replay](../evidence/2026-12-03_drv2_single_birth_readers.md)
+  passed 664 and stopped at 2817 on both targets. The [focused re-entry
+  proof](../evidence/2026-12-03_inout_loop_reentry_gates.md) passes on C and
+  LLVM. The full replay of this narrower rule is running. The missing
+  retention proof at 2817 is for a single birth.
 - The [independent routine census](../evidence/2026-12-03_drv2_independent_routine_census.md)
   found 69 candidate refusals across the fixed input. The constructor
   handoff group covers two routines and four source bindings. Use a
