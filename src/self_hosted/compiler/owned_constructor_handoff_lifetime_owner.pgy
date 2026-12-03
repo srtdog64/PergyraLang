@@ -1,0 +1,293 @@
+// A loop-local handoff must have a retirement consumer at its exact field.
+import "owned_storage_release_plan_owner.pgy";
+import "owned_local_call_carriage_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_owned_array_string_move_use_owner.pgy";
+
+func DirectMirConstructorHandoffOutputDisjoint(
+    ref plan: DirectMirScalarCfgGraphPlan, type_name: String,
+    owns_elements: Bool, depth: Int
+) -> Bool {
+    if type_name == "Void" || type_name == "Int" || type_name == "Long" ||
+        type_name == "Bool" || type_name == "Float" || type_name == "Double" ||
+        type_name == CompilerAbiLayoutArrayIntTypeName() ||
+        type_name == CompilerAbiLayoutArrayBoolTypeName() ||
+        (!owns_elements && type_name == CompilerAbiLayoutStringTypeName()) { return true; }
+    let record: Int = DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, type_name);
+    if record < 0 || depth > ArrayLength(plan.program.logical_record.names) { return false; }
+    var field: Int = plan.program.logical_record.field_starts[record];
+    let end: Int = field + plan.program.logical_record.field_counts[record];
+    while field < end {
+        if !DirectMirConstructorHandoffOutputDisjoint(plan,
+                plan.program.logical_record.field_types[field], owns_elements, depth + 1) { return false; }
+        field = field + 1;
+    }
+    return true;
+}
+
+func DirectMirConstructorHandoffGraphConfined(
+    ref plan: DirectMirScalarCfgGraphPlan, graph: Int, routine: Int, local_row: Int,
+    owns_elements: Bool, ref preserving: HashMap<String, Int>
+) -> Bool {
+    if graph < 0 { return true; }
+    let uses: Int = DirectMirScalarProgramExpressionGraphLocalUseCount(plan.program.expressions, graph, local_row);
+    if uses <= 0 { return uses == 0; }
+    let start: Int = plan.program.expressions.graph_starts[graph];
+    let end: Int = start + plan.program.expressions.graph_counts[graph];
+    var seen: Int = 0;
+    var node: Int = start;
+    while node < end {
+        let args: DirectMirScalarProgramArgumentView =
+            DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+        if !args.valid { return false; }
+        var ordinal: Int = 0;
+        while ordinal < args.count {
+            let child: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, ordinal);
+            if plan.program.expressions.node_kinds[child] == DirectMirScalarProgramExprLocal() &&
+                plan.program.expressions.node_local_rows[child] == local_row {
+                if DirectMirOwnedLocalDirectCallCarriage(plan, node, child, routine, start, preserving) !=
+                        "readonly-ref" { return false; }
+                let callee: Int = plan.program.expressions.node_callable_rows[node];
+                if !DirectMirConstructorHandoffOutputDisjoint(plan, plan.routines.return_types[callee],
+                        owns_elements, 0) { return false; }
+                var formal: Int = plan.routines.parameter_starts[callee];
+                let formal_end: Int = formal + plan.routines.parameter_counts[callee];
+                while formal < formal_end {
+                    if plan.routines.parameter_carriages[formal] != "readonly-ref" &&
+                        !DirectMirConstructorHandoffOutputDisjoint(plan,
+                            plan.routines.parameter_types[formal], owns_elements, 0) { return false; }
+                    formal = formal + 1;
+                }
+                seen = seen + 1;
+            }
+            ordinal = ordinal + 1;
+        }
+        node = node + 1;
+    }
+    return seen == uses;
+}
+
+func DirectMirConstructorHandoffBorrowedLocalChanged(
+    ref plan: DirectMirScalarCfgGraphPlan, operation: Int, ref borrowed: Array<Int>
+) -> Bool {
+    let value: Int = plan.operation_result_values[operation];
+    var row: Int = 0;
+    while row < ArrayLength(borrowed) {
+        let local_row: Int = borrowed[row];
+        if (value >= 0 && plan.value_local_rows[value] == local_row) ||
+            plan.operation_left_locals[operation] == local_row || plan.operation_right_locals[operation] == local_row ||
+            DirectMirScalarProgramExpressionGraphLocalUseCount(plan.program.expressions,
+                plan.program.operation_expression_rows[operation], local_row) > 0 ||
+            DirectMirScalarProgramExpressionGraphLocalUseCount(plan.program.expressions,
+                plan.program.operation_secondary_expression_rows[operation], local_row) > 0 { return true; }
+        row = row + 1;
+    }
+    return false;
+}
+
+func DirectMirConstructorHandoffRecordConfined(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, local_row: Int, capture: Int,
+    owns_elements: Bool, ref borrowed: Array<Int>, ref preserving: HashMap<String, Int>
+) -> Bool {
+    let first: Int = plan.routines.block_starts[routine];
+    let count: Int = plan.routines.block_counts[routine];
+    // Summarize the order within each block before propagating a possibly
+    // invalid record along successors. Publishing the next value renews it.
+    var needs_record: Array<Bool> = [];
+    var ending: Array<Int> = [];
+    var pending: Array<Int> = [first];
+    var reached: Array<Bool> = [];
+    var block: Int = first;
+    while block < first + count {
+        var needs_incoming: Bool = false;
+        var state: Int = 0;
+        var operation: Int = plan.block_operation_starts[block];
+        let end: Int = operation + plan.block_operation_counts[block];
+        while operation < end {
+            let graph: Int = plan.program.operation_expression_rows[operation];
+            let secondary: Int = plan.program.operation_secondary_expression_rows[operation];
+            if plan.operation_left_locals[operation] == local_row || plan.operation_right_locals[operation] == local_row {
+                return false;
+            }
+            if operation == capture { state = 1; }
+            else {
+                let changes: Bool = DirectMirConstructorHandoffBorrowedLocalChanged(plan, operation, borrowed);
+                if DirectMirScalarProgramExpressionGraphLocalUseCount(plan.program.expressions, graph, local_row) > 0 ||
+                    DirectMirScalarProgramExpressionGraphLocalUseCount(plan.program.expressions, secondary, local_row) > 0 {
+                    if state < 0 || changes ||
+                        !DirectMirConstructorHandoffGraphConfined(plan, graph, routine, local_row, owns_elements, preserving) ||
+                        !DirectMirConstructorHandoffGraphConfined(plan, secondary, routine, local_row, owns_elements, preserving) {
+                        return false;
+                    }
+                    if state == 0 { needs_incoming = true; }
+                }
+                if changes { state = -1; }
+            }
+            operation = operation + 1;
+        }
+        if DirectMirScalarProgramExpressionGraphLocalUseCount(plan.program.expressions,
+                plan.program.block_condition_expression_rows[block], local_row) > 0 ||
+            !DirectMirScalarProgramReturnExpressionLocalUseAbsent(plan.program.expressions,
+                plan.program.block_return_expression_rows[block], local_row) { return false; }
+        ArrayPush(needs_record, needs_incoming);
+        ArrayPush(ending, state);
+        ArrayPush(reached, false);
+        if state < 0 {
+            ArrayPush(pending, plan.block_succ_true[block]);
+            ArrayPush(pending, plan.block_succ_false[block]);
+        }
+        block = block + 1;
+    }
+    var cursor: Int = 0;
+    while cursor < ArrayLength(pending) {
+        block = pending[cursor];
+        cursor = cursor + 1;
+        if block >= first && block < first + count && !reached[block - first] {
+            ArraySet(reached, block - first, true);
+            if needs_record[block - first] { return false; }
+            if ending[block - first] == 0 {
+                ArrayPush(pending, plan.block_succ_true[block]);
+                ArrayPush(pending, plan.block_succ_false[block]);
+            }
+        }
+    }
+    return true;
+}
+
+func DirectMirConstructorHandoffSourceConfined(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, source: Int, handoff: Int
+) -> Bool {
+    var operation: Int = plan.routines.operation_starts[routine];
+    let end: Int = operation + plan.routines.operation_counts[routine];
+    while operation < end {
+        let graph: Int = plan.program.operation_expression_rows[operation];
+        var owned_push: Bool = false;
+        if graph >= 0 && plan.operation_kinds[operation] == DirectMirScalarCfgOpExpressionStatement() {
+            let root: Int = plan.program.expressions.graph_roots[graph];
+            let receiver: Int = plan.program.expressions.node_lefts[root];
+            owned_push = plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprArrayStringPushOwned() &&
+                receiver >= 0 && plan.program.expressions.node_kinds[receiver] == DirectMirScalarProgramExprLocal() &&
+                plan.program.expressions.node_local_rows[receiver] == source &&
+                DirectMirScalarProgramExpressionGraphLocalUseCount(plan.program.expressions, graph, source) == 1;
+        }
+        // The constructor is the only expression allowed to retain this
+        // descriptor. Shallow push/set carry their receiver as an operation
+        // operand and their added element in the expression graph.
+        if (operation != handoff && !owned_push && DirectMirScalarProgramExpressionGraphLocalUseCount(
+                plan.program.expressions, graph, source) > 0) ||
+            DirectMirScalarProgramExpressionGraphLocalUseCount(plan.program.expressions,
+                plan.program.operation_secondary_expression_rows[operation], source) > 0 { return false; }
+        let kind: Int = plan.operation_kinds[operation];
+        if plan.operation_right_locals[operation] == source ||
+            (plan.operation_left_locals[operation] == source &&
+             kind != DirectMirScalarCfgOpLocalArrayStringPush() && kind != DirectMirScalarCfgOpArrayStringSet() &&
+             kind != DirectMirScalarCfgOpArrayStringPop()) { return false; }
+        operation = operation + 1;
+    }
+    return true;
+}
+
+func DirectMirConstructorHandoffFieldRecipe(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int, child: Int,
+    ref definitions: Array<Int>, ref blocked: Array<Bool>, ref transferred: Array<Bool>,
+    inout sources: Array<Int>, inout borrowed: Array<Int>, inout release: DirectMirOwnedStorageReleasePlan
+) -> Int {
+    let type_name: String = plan.program.expressions.node_types[child];
+    let kind: Int = plan.program.expressions.node_kinds[child];
+    if DirectMirConstructorHandoffOutputDisjoint(plan, type_name, true, 0) &&
+        DirectMirOwnedLocalStorageMode(plan, type_name, 0) == 0 { return -1; }
+    if kind == DirectMirScalarProgramExprParameter() {
+        let ordinal: Int = plan.program.expressions.node_parameter_ordinals[child];
+        if ordinal < 0 || ordinal >= plan.routines.parameter_counts[routine] { return -2; }
+        let carriage: String = plan.routines.parameter_carriages[plan.routines.parameter_starts[routine] + ordinal];
+        if carriage == "value" || carriage == "readonly-ref" { return -1; }
+        return -2;
+    }
+    if kind != DirectMirScalarProgramExprLocal() { return -2; }
+    let local_row: Int = plan.program.expressions.node_local_rows[child];
+    if definitions[local_row] < 0 || blocked[local_row] || transferred[local_row] { return -2; }
+    // The plain arrays stay with their original locals. Only a consumed
+    // generation may add a child to the record's retirement recipe.
+    if type_name == CompilerAbiLayoutArrayIntTypeName() || type_name == CompilerAbiLayoutArrayBoolTypeName() {
+        ArrayPush(borrowed, local_row);
+        return -1;
+    }
+    if type_name != CompilerAbiLayoutArrayStringTypeName() { return -2; }
+    let transition: Int = DirectMirScalarProgramCollectionOwnershipTransitionRow(
+        plan.program.collection_ownership, routine, local_row);
+    if transition < 0 || plan.program.collection_ownership.constructor_handoffs[transition] != operation {
+        return -2;
+    }
+    if !DirectMirConstructorHandoffSourceConfined(plan, routine, local_row, operation) { return -2; }
+    let state: Int = plan.program.collection_ownership.terminal_states[transition];
+    var mode: Int = 5;
+    if state == DirectMirCollectionOwnershipStateOwned() { mode = 6; }
+    ArrayPush(sources, local_row);
+    let no_children: Array<Int> = [];
+    return DirectMirOwnedStorageReleaseAppend(release, mode, type_name, no_children);
+}
+
+func DirectMirOwnedConstructorHandoffs(
+    ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>, ref blocked: Array<Bool>,
+    ref preserving: HashMap<String, Int>, inout transferred: Array<Bool>,
+    inout local_recipes: Array<Int>, inout release: DirectMirOwnedStorageReleasePlan
+) -> Void {
+    var row: Int = 0;
+    while row < ArrayLength(plan.program.collection_ownership.constructor_handoffs) {
+        let operation: Int = plan.program.collection_ownership.constructor_handoffs[row];
+        let source: Int = plan.program.collection_ownership.local_rows[row];
+        if operation >= 0 {
+            let routine: Int = plan.program.collection_ownership.routine_ordinals[row];
+            if operation < plan.routines.operation_starts[routine] ||
+                operation >= plan.routines.operation_starts[routine] + plan.routines.operation_counts[routine] ||
+                plan.operation_kinds[operation] != DirectMirScalarCfgOpExpressionDefinition() ||
+                plan.operation_result_values[operation] < 0 || plan.program.operation_expression_rows[operation] < 0 {
+                Die("direct MIR constructor handoff has no matching operation");
+            }
+            let target: Int = plan.value_local_rows[plan.operation_result_values[operation]];
+            let graph: Int = plan.program.operation_expression_rows[operation];
+            let root: Int = plan.program.expressions.graph_roots[graph];
+            if target < 0 || definitions[target] != operation || blocked[target] || transferred[target] ||
+                plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprLogicalRecordConstructor() {
+                Die("direct MIR constructor handoff does not have one confined record owner");
+            }
+            if local_recipes[target] >= 0 {
+                if !transferred[source] { Die("direct MIR constructor handoff is missing its field recipe"); }
+                row = row + 1;
+                continue;
+            }
+            let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, root);
+            let record_type: String = plan.program.expressions.node_types[root];
+            let record: Int = DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, record_type);
+            if !args.valid || record < 0 || args.count != plan.program.logical_record.field_counts[record] {
+                Die("direct MIR constructor handoff cannot map the record fields");
+            }
+            var sources: Array<Int> = [];
+            var borrowed: Array<Int> = [];
+            var children: Array<Int> = [];
+            var owns_elements: Bool = false;
+            var field: Int = 0;
+            while field < args.count {
+                let child: Int = DirectMirConstructorHandoffFieldRecipe(plan, routine, operation,
+                    DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, field),
+                    definitions, blocked, transferred, sources, borrowed, release);
+                if child == -2 { Die("direct MIR constructor handoff cannot prove a field's retirement owner"); }
+                if child >= 0 && release.modes[child] == 6 { owns_elements = true; }
+                ArrayPush(children, child);
+                field = field + 1;
+            }
+            if !DirectMirConstructorHandoffRecordConfined(plan, routine, target, operation,
+                    owns_elements, borrowed, preserving) {
+                Die("direct MIR constructor handoff can leave the record's lifetime");
+            }
+            field = 0;
+            while field < ArrayLength(sources) {
+                ArraySet(transferred, sources[field], true);
+                field = field + 1;
+            }
+            if !transferred[source] { Die("direct MIR constructor handoff is missing its field recipe"); }
+            ArraySet(local_recipes, target, DirectMirOwnedStorageReleaseAppend(
+                release, 4, record_type, children));
+        }
+        row = row + 1;
+    }
+}

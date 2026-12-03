@@ -16,8 +16,8 @@ func DirectMirCollectionOwnershipCfgBlockOutput(
     block: Int,
     local_row: Int,
     input_state: Int,
-    birth_operation: Int,
-    inout preceding_generation: Int
+    birth_operation: Int, handoff_operation: Int,
+    inout preceding_generation: Int, inout handoff_state: Int
 ) -> Int {
     if block < 0 || block >= ArrayLength(storage.blocks.operation_starts) ||
         block >= ArrayLength(storage.blocks.operation_counts) {
@@ -51,6 +51,14 @@ func DirectMirCollectionOwnershipCfgBlockOutput(
             state = DirectMirCollectionOwnershipNextState(state, effect);
             if state == 0 { return 0; }
         }
+        if operation == handoff_operation {
+            if state < DirectMirCollectionOwnershipStateEmpty() ||
+                state > DirectMirCollectionOwnershipStateOwned() { return 0; }
+            // The operand is read above. The constructor now owns this
+            // generation, and the source is unavailable until its next birth.
+            handoff_state = state;
+            state = unborn;
+        }
         operation = operation + 1;
     }
     if (state >= unborn || state == DirectMirCollectionOwnershipStateRetired()) &&
@@ -70,7 +78,7 @@ func DirectMirCollectionOwnershipCfgTerminalState(
     routine: Int,
     local_row: Int,
     initial_state: Int,
-    empty_literal: Bool, allow_by_exit: Bool, transition_row: Int,
+    empty_literal: Bool, allow_by_exit: Bool, transition_row: Int, handoff_operation: Int,
     inout preceding_generation: Int,
     inout exit_states: Array<DirectMirCollectionOwnershipExitState>
 ) -> Int {
@@ -129,6 +137,7 @@ func DirectMirCollectionOwnershipCfgTerminalState(
     }
 
     var changed: Bool = true;
+    var handoff_state: Int = 0;
     var iteration: Int = 0;
     let iteration_limit: Int = block_count * 8 + 1;
     while changed && iteration < iteration_limit {
@@ -155,7 +164,8 @@ func DirectMirCollectionOwnershipCfgTerminalState(
                     let output: Int = DirectMirCollectionOwnershipCfgBlockOutput(
                         storage, expressions, receipt_effects, operation_offset,
                         block_start + block_row,
-                        local_row, joined, birth_operation, preceding_generation
+                        local_row, joined, birth_operation, handoff_operation,
+                        preceding_generation, handoff_state
                     );
                     if output == 0 { return 0; }
                     if inputs[block_row] != joined || outputs[block_row] != output {
@@ -171,6 +181,18 @@ func DirectMirCollectionOwnershipCfgTerminalState(
     }
     // The iteration budget is a refusal boundary, not a partial-proof fallback.
     if changed { return 0; }
+
+    if handoff_operation >= 0 {
+        if preceding_generation != 0 || handoff_state == 0 { return 0; }
+        block_row = 0;
+        while block_row < block_count {
+            if index.block_reachable[block_row] && (outputs[block_row] == 0 ||
+                (index.block_succ_true[block_row] < 0 && index.block_succ_false[block_row] < 0 &&
+                 outputs[block_row] != unborn)) { return 0; }
+            block_row = block_row + 1;
+        }
+        return handoff_state;
+    }
 
     let terminal: Int = DirectMirCollectionOwnershipCfgExitState(
         index, outputs, block_start, transition_row, preceding_generation,

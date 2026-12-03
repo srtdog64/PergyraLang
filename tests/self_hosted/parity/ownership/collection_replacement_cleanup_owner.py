@@ -73,6 +73,48 @@ for mutation in ['missing-borrowed-owner', 'unsupported-entrypoint']:
     target.write_text(json.dumps(changed, separators=(',', ':')))
     mutations.append((mutation, target))
 
+replacement_mir = work / 'replacement.mir.json'
+emitted = run('replacement.mir', [driver, '--emit-mir-json-verified',
+              'tests/cases/collection_replacement/owned_string_rhs.pgy', '-o', replacement_mir.relative_to(root)])
+require(emitted.returncode == 0 and replacement_mir.exists(), 'replacement control MIR production failed')
+replacement = json.loads(replacement_mir.read_text())
+routine = next(routine for routine in replacement['routines'] if routine['name'] == 'Main')
+require(routine['collection_ownership_fact_count'] == 1, 'replacement control has no unique ownership row')
+routine['collection_ownership_facts'] = []
+routine['collection_ownership_fact_count'] = 0
+unknown_replacement = work / 'missing-replacement-row.mir.json'
+unknown_replacement.write_text(json.dumps(replacement, separators=(',', ':')))
+
+handoff_source = 'tests/self_hosted/parity/fixture/loop_constructor_handoff_retirement.pgy'
+handoff_mir = work / 'handoff.mir.json'
+emitted = run('handoff.mir', [driver, '--emit-mir-json-verified', handoff_source, '-o', handoff_mir.relative_to(root)])
+require(emitted.returncode == 0 and handoff_mir.exists(), 'constructor handoff MIR production failed')
+handoff_mutations = []
+for mutation in ['missing-constructor-handoff', 'wrong-constructor-field']:
+    document = json.loads(handoff_mir.read_text())
+    ledger = next(routine['call_handoff'] for routine in document['routines'] if routine['name'] == 'Tally')
+    actions = [row for row in ledger['actions'] if row['row'] == 'handed-off']
+    require(len(actions) == 2, 'expected both names and types handoff actions')
+    action = actions[0]
+    if mutation == 'missing-constructor-handoff':
+        ledger['actions'].remove(action)
+        ledger['action_count'] -= 1
+    else:
+        action['parameter_index'] += 10
+    target = work / (mutation + '.mir.json')
+    target.write_text(json.dumps(document, separators=(',', ':')))
+    handoff_mutations.append((mutation, target))
+
+early_exit = work / 'exit-before-handoff.pgy'
+early_exit.write_text((root / handoff_source).read_text().replace(
+    '        let bindings: Bindings =',
+    '        if index == count - 1 { return total; }\n        let bindings: Bindings =', 1))
+early_exit_mir = work / 'exit-before-handoff.mir.json'
+emitted = run('exit-before-handoff.mir', [driver, '--emit-mir-json-verified', early_exit.relative_to(root),
+              '-o', early_exit_mir.relative_to(root)])
+require(emitted.returncode == 0 and early_exit_mir.exists(), 'early exit control MIR production failed')
+handoff_mutations.append(('exit-before-handoff', early_exit_mir))
+
 for backend, extension in [('c', 'c'), ('llvm', 'll')]:
     extra = [] if backend == 'c' else [runtime]
     for name, source, expected in cases:
@@ -127,6 +169,34 @@ for backend, extension in [('c', 'c'), ('llvm', 'll')]:
             require(premature.returncode != 0 and b'peak=1' in premature.stderr,
                     'physical observer missed cleanup before RHS evaluation')
 
+    artifact = work / ('handoff.' + extension)
+    emitted = run(backend + '.handoff.emit', [driver, '--mir-json-backend=' + backend,
+                handoff_mir.relative_to(root), '-o', artifact.relative_to(root)])
+    require(emitted.returncode == 0 and artifact.exists(), backend + ' constructor handoff lowering failed')
+    sanitized = artifact
+    if backend == 'llvm':
+        text, changed = re.subn(r'(?m)^(define [^{]*\))([^{]*)\{[^\S\n]*$',
+                                r'\1\2 sanitize_address {', artifact.read_text())
+        require(changed > 0, 'constructor handoff IR has no functions to sanitize')
+        sanitized = work / 'handoff.asan.ll'
+        sanitized.write_text(text)
+    exe = work / ('handoff.' + backend + '.exe')
+    built = run(backend + '.handoff.build', flags + [sanitized, *extra, '-lm', '-o', exe])
+    require(built.returncode == 0, backend + ' constructor handoff sanitizer build failed')
+    executed = run(backend + '.handoff.run', [exe], env=env, timeout=10)
+    require(executed.returncode == 0 and executed.stdout == b'0\n9\n30\n7\n' and not executed.stderr,
+            backend + ' constructor handoff failed output, memory, or lifetime check')
+    summary['runs'].append({'input': 'constructor-handoff', 'backend': backend,
+                            'artifact_sha256': hashlib.sha256(artifact.read_bytes()).hexdigest(),
+                            'memory': 'ASan/LSan clean'})
+    for mutation, source in handoff_mutations:
+        artifact = work / (mutation + '.' + extension)
+        rejected = run(backend + '.' + mutation, [driver, '--mir-json-backend=' + backend,
+                       source.relative_to(root), '-o', artifact.relative_to(root)])
+        require(rejected.returncode != 0 and not artifact.exists() and
+                b'stage=collection_ownership_transition' in rejected.stdout + rejected.stderr,
+                backend + ' accepted or misdiagnosed ' + mutation)
+
     refused = work / ('retaining.' + extension)
     source = 'tests/self_hosted/parity/fixture/loop_local_collection_cleanup_join_shadow_invalid.pgy'
     mode = ['--emit-c-artifact-verified', source] if backend == 'c' else ['--emit-source-llvm-ir-verified', source, '-o']
@@ -135,9 +205,8 @@ for backend, extension in [('c', 'c'), ('llvm', 'll')]:
             b'borrow_boundary_escape' in rejected.stdout + rejected.stderr,
             backend + ' retained storage was admitted or failed for another reason')
     unknown = work / ('unknown-replacement.' + extension)
-    source = 'tests/cases/collection_replacement/owned_string_rhs.pgy'
-    mode = ['--emit-c-artifact-verified', source] if backend == 'c' else ['--emit-source-llvm-ir-verified', source, '-o']
-    rejected = run(backend + '.unknown-replacement', [driver, *mode, unknown.relative_to(root)])
+    rejected = run(backend + '.unknown-replacement', [driver, '--mir-json-backend=' + backend,
+                   unknown_replacement.relative_to(root), '-o', unknown.relative_to(root)])
     require(rejected.returncode != 0 and not unknown.exists() and
             b'replacement requires its admitted ownership row' in rejected.stdout + rejected.stderr,
             backend + ' guessed ownership for an unproved replacement')
@@ -151,4 +220,4 @@ for backend, extension in [('c', 'c'), ('llvm', 'll')]:
                 backend + ' accepted ' + mutation)
 
 (work / 'result.json').write_text(json.dumps(summary, indent=2) + '\n')
-print(f'[collection-replacement] PASS: installed C/LLVM, RHS-before-release, exits, 6 frees/0 live each, leak controls and retaining refusals; evidence={work}')
+print(f'[collection-replacement] PASS: installed C/LLVM, RHS-before-release, exits, constructor handoff, leak controls and negative checks; evidence={work}')

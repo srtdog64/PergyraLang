@@ -51,3 +51,29 @@ func DirectMirCollectionOwnershipBindingLocalRow(
     }
     return matched;
 }
+
+func DirectMirCollectionOwnershipEmptyBindingForLocal(
+    ref index: MirRoutineFactIndex,
+    ref storage: DirectMirScalarCfgProgramGraphStorage,
+    local_row: Int
+) -> Int {
+    if local_row < 0 ||
+        local_row >= ArrayLength(storage.values.local_ref_value_ids) {
+        return 0;
+    }
+    var matched: Int = 0;
+    var row: Int = 0;
+    while row < ArrayLength(
+            index.collection_ownership_facts.binding_syntax_ids) {
+        let binding: Int = index.collection_ownership_facts.
+            binding_syntax_ids[row];
+        if index.collection_ownership_facts.origins[row] ==
+                "empty-literal" &&
+            storage.values.local_ref_value_ids[local_row] == SelfMirLocalRef("declaration", binding, 0) {
+            if matched != 0 { return 0; }
+            matched = binding;
+        }
+        row = row + 1;
+    }
+    return matched;
+}

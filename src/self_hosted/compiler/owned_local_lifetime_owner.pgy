@@ -16,6 +16,7 @@ import "owned_payload_enum_parameter_lifetime_owner.pgy";
 import "owned_local_call_carriage_owner.pgy";
 import "direct_mir/direct_mir_array_storage_call_preservation_owner.pgy";
 import "owned_member_replacement_owner.pgy";
+import "owned_constructor_handoff_lifetime_owner.pgy";
 
 struct DirectMirOwnedLocalLifetimeFact {
     let valid: Bool;
@@ -374,6 +375,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
             routine = routine + 1;
         }
     }
+    DirectMirOwnedConstructorHandoffs(plan, definitions, blocked, preserving, transferred, local_recipes, release);
     // Transfer field retirement to a named aggregate only after its complete
     // recipe is known. If proof fails, the original local remains the owner.
     graph = 0;
@@ -381,8 +383,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         let target: Int = graph_definitions[graph];
         let root: Int = plan.program.expressions.graph_roots[graph];
         let root_kind: Int = plan.program.expressions.node_kinds[root];
-        var carrier: Bool = root_kind ==
-            DirectMirScalarProgramExprLogicalRecordConstructor();
+        var carrier: Bool = root_kind == DirectMirScalarProgramExprLogicalRecordConstructor();
         if root_kind == DirectMirScalarProgramExprDirectCall() {
             let callee: Int =
                 plan.program.expressions.node_callable_rows[root];
@@ -392,11 +393,9 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
                 carrier = true;
             }
         }
-        if target >= 0 && target < ArrayLength(blocked) && !blocked[target] &&
+        if target >= 0 && target < ArrayLength(blocked) && local_recipes[target] < 0 && !blocked[target] &&
             !transferred[target] && carrier {
-            let target_routine: Int =
-                DirectMirScalarCfgRoutinePartitionLocalOwner(
-                    plan.routines, target);
+            let target_routine: Int = DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, target);
             var aggregate_origins: Array<Int> = [];
             let aggregate_recipe: Int = DirectMirOwnedStorageRecipe(
                 plan, definitions, blocked, result_recipes,

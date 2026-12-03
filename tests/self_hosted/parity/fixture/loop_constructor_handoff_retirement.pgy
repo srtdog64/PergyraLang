@@ -1,0 +1,44 @@
+struct Context {
+    weights: Array<Int>;
+}
+
+struct Bindings {
+    source: Context;
+    slots: Array<Int>;
+    names: Array<String>;
+    types: Array<String>;
+}
+
+func Count(ref bindings: Bindings) -> Int {
+    return bindings.source.weights[0] + bindings.slots[0] +
+        ArrayLength(bindings.names) + ArrayLength(bindings.types);
+}
+
+func Tally(source: Context, ref source_names: Array<String>, ref source_types: Array<String>, count: Int) -> Int {
+    var total: Int = 0;
+    var index: Int = 0;
+    while index < count {
+        var slots: Array<Int> = [];
+        var names: Array<String> = [];
+        var types: Array<String> = [];
+        ArrayPush(slots, index);
+        ArrayPush(names, source_names[0]);
+        ArrayPush(types, source_types[0]);
+        let bindings: Bindings = Bindings(source, slots, names, types);
+        total = total + Count(bindings);
+        index = index + 1;
+    }
+    return total;
+}
+
+func Main() -> Int {
+    let weights: Array<Int> = [7];
+    let source: Context = Context(weights);
+    let names: Array<String> = ["row"];
+    let types: Array<String> = ["Int"];
+    Log(Tally(source, names, types, 0));
+    Log(Tally(source, names, types, 1));
+    Log(Tally(source, names, types, 3));
+    Log(source.weights[0]);
+    return 0;
+}

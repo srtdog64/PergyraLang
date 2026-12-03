@@ -334,3 +334,43 @@ func MirCallHandoffRowsRefusal(ref routines: MirProgramRoutineIndex) -> String {
     }
     return "";
 }
+
+struct MirCallHandoffConstructorField {
+    let callee: String;
+    let ordinal: Int;
+}
+
+// Resolve the admitted action of a binding. A final disposition alone does
+// not identify which operand can consume the current generation.
+func MirCallHandoffConstructorFieldForBinding(
+    json: String, extent: Int, start: Int, end: Int, binding: Int
+) -> MirCallHandoffConstructorField {
+    let missing: MirCallHandoffConstructorField = MirCallHandoffConstructorField("", -1);
+    var object_bounds: Array<Int> = [0, 0];
+    var actions: Array<Int> = [0, 0];
+    if !MirObjectFieldValueBoundsAtBounds(json, extent, start, end, "call_handoff", object_bounds) ||
+        !MirObjectArrayBoundsAtBounds(json, extent, object_bounds[0], object_bounds[1], "actions", actions) {
+        return missing;
+    }
+    var answer: MirCallHandoffConstructorField = missing;
+    var cursor: Int = actions[0] + 1;
+    var bounds: Array<Int> = [0, 0];
+    while JsonArrayNextObjectBounds(json, extent, cursor, actions[1], bounds) {
+        if MirCallHandoffInteger(json, extent, bounds[0], bounds[1], "binding_syntax_id", 1) == binding {
+            let disposition: Option<String> = MirCallHandoffString(json, extent, bounds[0], bounds[1], "row");
+            if IsSome(disposition) && UnwrapOption(disposition) == "handed-off" {
+                let callee: Option<String> = MirCallHandoffString(json, extent, bounds[0], bounds[1], "callee");
+                if answer.ordinal >= 0 || !IsSome(callee) || UnwrapOption(callee) == "" ||
+                    MirCallHandoffMembers(json, extent, bounds[0], bounds[1]) !=
+                        SemanticCallHandoffMemberKeep() ||
+                    MirCallHandoffActionRowStage(json, extent, bounds[0], bounds[1]) != "" {
+                    return missing;
+                }
+                answer = MirCallHandoffConstructorField(UnwrapOption(callee),
+                    MirCallHandoffInteger(json, extent, bounds[0], bounds[1], "parameter_index", 0));
+            }
+        }
+        cursor = bounds[1];
+    }
+    return answer;
+}

@@ -11,6 +11,10 @@ Published revision and CI are in [main](main.md).
   `SemanticAstFutureLifecycleAdmissionFromFacts`. The loop re-enters
   the two Array<String> births after their constructor handoff, which
   the collection CFG has not consumed. [Measurements](measurements.md)
+- The [independent routine census](../evidence/2026-12-03_drv2_independent_routine_census.md)
+  found 69 candidate refusals across the fixed input. The constructor
+  handoff group covers two routines and four source bindings. Use a
+  cumulative replay to confirm production blockers before counting closure.
 - The guarded nested field replacement runs on C and LLVM. The full
   replay still must reach the whole-program retirement proof at 1648.
   [Focused checks](../evidence/2026-12-03_scalar_array_pop_guarded_retirement.md)

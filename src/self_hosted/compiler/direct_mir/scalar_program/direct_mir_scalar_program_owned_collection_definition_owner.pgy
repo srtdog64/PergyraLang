@@ -317,3 +317,43 @@ func DirectMirOwnedCollectionMemberDefinitionReady(
     }
     return current_type == CompilerAbiLayoutArrayStringTypeName();
 }
+
+func DirectMirCollectionOwnershipUnknownLiteralStorageReady(
+    ref storage: DirectMirScalarCfgProgramGraphStorage,
+    ref expressions: DirectMirScalarProgramExpressionSet,
+    routine: Int, local_row: Int
+) -> Bool {
+    var start: Int = 0;
+    var prior: Int = 0;
+    while prior < routine {
+        start = start + storage.routines.operation_counts[prior];
+        prior = prior + 1;
+    }
+    let end: Int = start + storage.routines.operation_counts[routine];
+    var definitions: Int = 0;
+    var operation: Int = start;
+    while operation < end {
+        let value: Int = storage.operations.result_values[operation];
+        if storage.operations.kinds[operation] ==
+                DirectMirScalarCfgOpExpressionDefinition() &&
+            value >= 0 && value < ArrayLength(
+                storage.values.value_local_rows) &&
+            storage.values.value_local_rows[value] == local_row {
+            let graph: Int = storage.operations.expression_rows[operation];
+            if graph < 0 || graph >= ArrayLength(expressions.graph_roots) {
+                return false;
+            }
+            let root: Int = expressions.graph_roots[graph];
+            if !DirectMirScalarProgramArrayStringLiteralNodeReady(
+                    expressions, root) {
+                return false;
+            }
+            // An Array<String> literal always owns its newly allocated
+            // descriptor/storage. Unknown element ownership deliberately
+            // grants no String-element release authority.
+            definitions = definitions + 1;
+        }
+        operation = operation + 1;
+    }
+    return definitions > 0;
+}
