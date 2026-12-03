@@ -116,6 +116,12 @@ func CompilerRuntimeValueCallAbiIdentityId(
     );
 }
 
+func CompilerRuntimeValueCallCopiesStringArgument(runtime_call_abi_id: Int, argument: Int) -> Bool {
+    // Append copies the bytes into the builder before returning.
+    let append: CompilerRuntimeValueCallAbiIdentity = CompilerRuntimeValueCallAbiIdentityForSource("TextBuilderAppend");
+    return argument == 1 && runtime_call_abi_id == CompilerRuntimeValueCallAbiIdentityId(append);
+}
+
 func CompilerRuntimeValueCallAbiIdentityForId(
     runtime_call_abi_id: Int
 ) -> CompilerRuntimeValueCallAbiIdentity {

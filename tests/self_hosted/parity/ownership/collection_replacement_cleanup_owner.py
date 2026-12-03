@@ -255,9 +255,9 @@ for backend, extension in [('c', 'c'), ('llvm', 'll')]:
             memory = f'ownership: allocations=4 frees=4 live=0 freed_bytes={freed_bytes} peak=4\n'.encode()
         elif name == 'owned-inout-writeback':
             observer = [root / 'tests/cases/collection_replacement/observe_alloc.c',
-                        '-Wl,--wrap=malloc,--wrap=realloc,--wrap=free', '-DPGY_EXPECT_ALLOCATIONS=55',
-                        '-DPGY_EXPECT_BYTES=1096', '-DPGY_EXPECT_PEAK=7']
-            memory = b'ownership: allocations=55 frees=55 live=0 freed_bytes=1096 peak=7\n'
+                        '-Wl,--wrap=malloc,--wrap=realloc,--wrap=free', '-DPGY_EXPECT_ALLOCATIONS=56',
+                        '-DPGY_EXPECT_BYTES=1112', '-DPGY_EXPECT_PEAK=7']
+            memory = b'ownership: allocations=56 frees=56 live=0 freed_bytes=1112 peak=7\n'
         built = run(stem + '.build', flags + [sanitized, *extra, *observer, '-lm', '-o', exe])
         require(built.returncode == 0, stem + ' sanitizer build failed')
         executed = run(stem + '.run', [exe], env=env, timeout=10)

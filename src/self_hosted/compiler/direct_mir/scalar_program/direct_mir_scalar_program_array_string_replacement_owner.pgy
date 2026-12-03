@@ -7,6 +7,7 @@ import "direct_mir_scalar_program_callable_inventory_owner.pgy";
 import "direct_mir_scalar_program_owned_collection_definition_owner.pgy";
 import "direct_mir_scalar_program_direct_call_readiness_owner.pgy";
 import "direct_mir_scalar_program_array_transform_owner.pgy";
+import "../../runtime_value_call_abi_identity_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_op_code_owner.pgy";
 
 // Whether `node` reads an element of the local (through in-place transforms,
@@ -61,7 +62,9 @@ func DirectMirArrayStringElementLoanLeavesStatement(
                     DirectMirScalarProgramArgumentViewAt(expressions, arguments, ordinal), row, formal) { return true; }
             ordinal = ordinal + 1;
         }
-        let copied_right: Bool = kind == DirectMirScalarProgramExprArrayStringPushOwned();
+        let copied_right: Bool = kind == DirectMirScalarProgramExprArrayStringPushOwned() ||
+            (kind == DirectMirScalarProgramExprRuntimeValueCall() &&
+             CompilerRuntimeValueCallCopiesStringArgument(expressions.node_runtime_call_abi_ids[node], 1));
         if !observer && DirectMirArrayStringElementRead(expressions, expressions.node_lefts[node], row, formal) {
             return true;
         }

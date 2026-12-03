@@ -9,6 +9,11 @@ func Append(inout calls: Array<String>, row: Int, stop: Int) -> Bool {
     return row != stop;
 }
 
+func AppendForwarded(inout calls: Array<String>, row: Int, stop: Int, depth: Int) -> Bool {
+    if depth == 0 { return Append(calls, row, stop); }
+    return AppendForwarded(calls, row, stop, depth - 1);
+}
+
 func Check(lanes: Int, stop: Int) -> Int {
     var lane: Int = 0;
     while lane < lanes {
@@ -18,8 +23,8 @@ func Check(lanes: Int, stop: Int) -> Int {
         while row < lane {
             if row % 3 != 1 {
                 ArrayPush(rows, Concat("contact:", ToString(row)));
-            } else if !Append(calls, row - 1, stop) ||
-                (row + 1 < lane && !Append(calls, row + 1, stop)) {
+            } else if !AppendForwarded(calls, row - 1, stop, 2) ||
+                (row + 1 < lane && !AppendForwarded(calls, row + 1, stop, 2)) {
                 return -1;
             }
             row = row + 1;
@@ -49,7 +54,12 @@ func AppendAndReturn(row: Int) -> Bool {
 func AppendAndInspect(row: Int) -> Void {
     var calls: Array<String> = [];
     let complete: Bool = Append(calls, row, 4);
-    if complete { Log(ArrayLength(calls)); }
+    let output: TextBuilder = TextBuilderNew(16);
+    if complete {
+        TextBuilderAppend(output, calls[0]);
+        Log(ArrayLength(calls));
+    }
+    TextBuilderDrop(output);
 }
 
 func Main() -> Int {

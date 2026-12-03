@@ -278,6 +278,13 @@ differs between caller paths.
   confined. Reuse the replacement check's element-loan rule. An element
   returned by a reader falsifies the new proof even though the reader left
   the descriptor itself unchanged.
+  A recursive copy-out call adds an obligation for its exact formal in the
+  same admitted body set. Visit each required formal once and accept its
+  effect only when every reached use preserves the element class. The
+  caller's by-value readers must also confine its elements. For TextBuilder
+  append, use the admitted runtime ABI that copies the String bytes. A
+  recursive writer and a copied text read must execute in the same C/LLVM
+  cleanup control.
 
 - **Objective.** Compile the fixed DRV-2 through the existing C and LLVM
   graph plan while preserving the owner of each backing. Integrate the

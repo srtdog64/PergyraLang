@@ -14,7 +14,11 @@ Published revision and CI are in [main](main.md).
   passed. The [first writeback candidate](../evidence/2026-12-03_drv2_inout_reader_regression.md)
   refused the parser's observing callee at 620 on both targets. Its proof
   now distinguishes [confined element reads](../evidence/2026-12-03_inout_confined_reader_gates.md)
-  on the focused fixture. The corrected candidate's full replay is pending.
+  and [passes 620 on both full targets](../evidence/2026-12-03_drv2_inout_recursive_forwarding.md).
+  The tested local candidate still stops at 653, where an `inout` writer is
+  recursive and the caller copies its elements into a text builder.
+  The [recursive writeback control](../evidence/2026-12-03_inout_recursive_forwarding_gates.md)
+  passed on both targets. The fixed-input replay is running on that patch.
   [Measurements](measurements.md)
 - The [independent routine census](../evidence/2026-12-03_drv2_independent_routine_census.md)
   found 69 candidate refusals across the fixed input. The constructor
