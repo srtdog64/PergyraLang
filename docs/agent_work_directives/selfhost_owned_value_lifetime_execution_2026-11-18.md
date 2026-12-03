@@ -90,6 +90,8 @@ for installed-driver results and the newly reached callable boundary.
   unproved member or a second release. Then replay the unchanged fixed
   artifact on both targets under the existing limits.
 
+See the [executed return controls and fixed-input replay](../truth/evidence/2026-12-04_drv2_mixed_string_return.md).
+
 ## Next DRV-2 dependency: borrowed record arrays
 
 The callable-envelope diagnostic visited all 8,528 instances in the freshly
