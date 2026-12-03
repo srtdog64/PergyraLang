@@ -130,9 +130,8 @@ func DirectMirScalarCfgProgramAppendRoutine(
     // body: no condition and no exit edge.
     let folded_headers: Array<Bool> = DirectMirScalarCfgLoopExitClaims(admitted, input.index, routine_ranges);
     if !DirectMirScalarCfgLocalInventoryReadyWithReferencedEnum(
-        input.index, locals.local_names, locals.local_ref_kinds, types.local_types,
-        logical_record, referenced_enum,
-        signature.parameters
+        input.index, locals.local_names, locals.local_ref_kinds,
+        locals.local_ref_value_ids, types.local_types, logical_record, referenced_enum
     ) {
         Die(DirectMirScalarCfgProgramRoutineAdmissionRefusal(
             "local_inventory", routine_ordinal, -1, -1, ""));

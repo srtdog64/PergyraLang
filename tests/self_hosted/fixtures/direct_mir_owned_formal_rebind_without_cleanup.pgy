@@ -1,0 +1,22 @@
+struct SeedWithArray {
+    let count: Int;
+    let values: Array<Int>;
+}
+
+func AdvanceBacking(own seed: SeedWithArray, limit: Int) -> SeedWithArray {
+    var index: Int = 0;
+    while index < limit {
+        let next: Array<Int> = [index + 10];
+        seed = SeedWithArray(seed.count + 5, next);
+        index = index + 1;
+    }
+    return seed;
+}
+
+func Main() -> Void {
+    let values: Array<Int> = [7];
+    let start: SeedWithArray = SeedWithArray(4, values);
+    let end: SeedWithArray = AdvanceBacking(start, 2);
+    Log(ToString(end.count));
+    Log(ToString(end.values[0]));
+}

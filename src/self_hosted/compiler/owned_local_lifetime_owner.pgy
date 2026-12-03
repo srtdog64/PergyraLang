@@ -72,6 +72,8 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         ArrayPush(graph_definitions, -1); ArrayPush(return_clones, false);
         graph = graph + 1;
     }
+    let result_parameter_ordinals: Array<Int> = DirectMirOwnedResultParameterOrdinals(plan);
+    var routine: Int = 0;
     var operation: Int = 0;
     while operation < ArrayLength(plan.operation_kinds) {
         let operation_kind: Int = plan.operation_kinds[operation];
@@ -81,6 +83,10 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         if value >= 0 && value < ArrayLength(plan.value_local_rows) {
             local_row = plan.value_local_rows[value];
             if local_row >= 0 && local_row < ArrayLength(definitions) {
+                if operation_kind == DirectMirScalarCfgOpExpressionDefinition() &&
+                    !DirectMirOwnedParameterWholeRebindPreservesStorage(plan, result_parameter_ordinals, operation, local_row) {
+                    Die("owned parameter replacement has no retirement proof: " + plan.local_types[local_row]);
+                }
                 if definitions[local_row] == -1 && operation_kind == DirectMirScalarCfgOpExpressionDefinition() {
                     definitions[local_row] = operation;
                 } else if operation_kind != DirectMirScalarCfgOpLogicalRecordMemberRebind() || graph < 0 ||
@@ -135,13 +141,6 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
             }
         }
         operation = operation + 1;
-    }
-    var result_parameter_ordinals: Array<Int> = [];
-    var routine: Int = 0;
-    while routine < ArrayLength(plan.routines.return_types) {
-        ArrayPush(result_parameter_ordinals,
-            DirectMirOwnedResultParameterOrdinal(plan, routine));
-        routine = routine + 1;
     }
     var block_row: Int = 0;
     while block_row < ArrayLength(plan.program.block_return_expression_rows) {

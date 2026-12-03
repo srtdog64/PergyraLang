@@ -381,6 +381,27 @@ differs between caller paths.
   element and lifetime requirements. Test exact caller and path, surviving
   payloads, repeated retirement, wrong path and live alternate descriptor on
   C and LLVM. Recheck the fixed input when both emitters consume that proof.
+- **Owned formal entry at 4974.** Keep the admitted routine parameter and its
+  LocalRef as the identity of `build.0` while the phi selects between entry and
+  a rebind. The fixed input has one such owner-handle phi. Admit its existing
+  direct ABI in the local binding plan, then use the binding in value typing
+  and local coverage. Delete the second name-to-parameter type lookup. Both
+  emitters already initialize the admitted parameter local. Check compact and
+  explicit LocalRefs, zero and repeated loop iterations, and a wrong parameter
+  ordinal. The entry can also carry backing storage. A whole-local assignment
+  needs both a preserving store and an exact return alias, or a lifetime plan
+  that retires the displaced value and transfers the new one. Check the
+  allocation in a replacement loop and the same buffer returned through a
+  forwarding loop. Reject either when the required proof is absent. Use the
+  existing backing and return provenance owners. Replay the full fixed input
+  under the existing limits.
+- **Enum payload record demand at 5942.** The admitted enum variant table owns
+  payload type order. Seed the logical record projection from those types as
+  well as explicit routine and instruction types. Both constructor admission
+  and scoped match binding then reach the same declaration identity used by
+  C and LLVM payload layout. Require direct nested construction and matching
+  of an immutable payload with no independent record-typed local. Keep the
+  existing wrong payload binding and field reference refusals.
 - **Forbidden paths.** No root-only address for a member, fallback handler,
   output-Boolean inference, pointer-equality inference, new syntax, copying a
   descriptor to manufacture authority, or release by a borrower. Limit private

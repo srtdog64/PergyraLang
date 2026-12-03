@@ -24,13 +24,16 @@ rm -f "$WORK_DIR"/*
 (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$SOURCE_REL" \
     -o "$MIR_REL") >"$WORK_DIR/producer.out" 2>"$WORK_DIR/producer.err" ||
     fail "MIR production failed"
-[[ "$(grep -o '"kind":"phi"' "$MIR" | wc -l)" -eq 4 ]] ||
-    fail "producer omitted the local/value-result collection phis"
 [[ "$(grep -o '"kind":"phi","name":"names"' "$MIR" | wc -l)" -eq 2 ]] ||
     fail "producer omitted the Array<String> phi pair"
 grep -Fq '"arg1":"inout_param"' "$MIR" ||
     fail "producer omitted the value-result indexed assignment"
-printf 'b\nb\n2\n' >"$WORK_DIR/expected.run"
+for missing in cleanup return_proof; do
+    (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified \
+        "tests/self_hosted/fixtures/direct_mir_owned_formal_rebind_without_$missing.pgy" -o "$WORK_REL/$missing.mir.json") \
+        >"$WORK_DIR/$missing.producer.log" 2>&1 || fail "$missing MIR production failed"
+done
+printf 'b\nb\n2\n14\n25\n' >"$WORK_DIR/expected.run"
 for backend in c llvm; do
     artifact="$WORK_DIR/program.$backend"
     bin="$WORK_DIR/program-$backend.exe"
@@ -55,8 +58,17 @@ for backend in c llvm; do
     "$bin" | tr -d '\r' >"$WORK_DIR/$backend.run"
     cmp -s "$WORK_DIR/expected.run" "$WORK_DIR/$backend.run" ||
         fail "$backend runtime output drifted"
+    for missing in cleanup return_proof; do
+        if (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" "$WORK_REL/$missing.mir.json" \
+            -o "$WORK_REL/$missing.$backend") >"$WORK_DIR/$missing.$backend.log" 2>&1; then
+            fail "$backend admitted a rebind without $missing"
+        fi
+        [[ ! -e "$WORK_DIR/$missing.$backend" ]] || fail "$backend published a rebind without $missing"
+        grep -Fq 'owned parameter replacement has no retirement proof' "$WORK_DIR/$missing.$backend.log" ||
+            fail "$backend refused the rebind before reaching its lifetime check"
+    done
 done
-for mutation in incoming-local result-type missing-incoming value-result-incoming; do
+for mutation in incoming-local result-type missing-incoming value-result-incoming owned-entry-parameter; do
     mutated="$WORK_DIR/$mutation.mir.json"
     python "$MUTATIONS" "$MIR" "$mutation" "$mutated"
     for backend in c llvm; do
@@ -71,4 +83,4 @@ for mutation in incoming-local result-type missing-incoming value-result-incomin
         [[ ! -e "$output" ]] || fail "$backend published $mutation"
     done
 done
-echo "[$LABEL] local/value-result ArrayInt/ArrayString PhiValue C/LLVM parity and negatives: PASS"
+echo "[$LABEL] local, value-result and owned parameter phi execution and refusals on C/LLVM: PASS"

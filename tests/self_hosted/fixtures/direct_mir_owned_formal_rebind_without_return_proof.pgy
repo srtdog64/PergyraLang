@@ -1,0 +1,27 @@
+struct BufferedSeed {
+    let values: Array<Int>;
+}
+
+func Carry(own seed: BufferedSeed) -> BufferedSeed {
+    return seed;
+}
+
+func Forward(own seed: BufferedSeed, limit: Int) -> BufferedSeed {
+    var index: Int = 0;
+    while index < limit {
+        seed = Carry(seed);
+        index = index + 1;
+    }
+    return seed;
+}
+
+func MakeForwarded() -> BufferedSeed {
+    let numbers: Array<Int> = [7];
+    let seed: BufferedSeed = BufferedSeed(numbers);
+    return Forward(seed, 2);
+}
+
+func Main() -> Void {
+    let result: BufferedSeed = MakeForwarded();
+    Log(ToString(result.values[0]));
+}

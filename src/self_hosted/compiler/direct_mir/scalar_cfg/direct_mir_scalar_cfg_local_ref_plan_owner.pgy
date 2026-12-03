@@ -90,9 +90,10 @@ func DirectMirScalarCfgLocalRefPlanFromOwners(ref admitted: MirMachineLayerAdmit
                 local_name = index.instruction_facts.names[instruction];
             }
             var local_identity: String = result;
-            var parameter_ordinal: Int =
+            let local_parameter: Int =
                 DirectMirRoutineLocalParameterOrdinalAtName(
                     parameters, local_name);
+            var parameter_ordinal: Int = local_parameter;
             if parameter_ordinal >= 0 {
                 local_identity = SelfMirLocalRef(
                     "parameter", ToInt(index.source_syntax_id),
@@ -103,7 +104,7 @@ func DirectMirScalarCfgLocalRefPlanFromOwners(ref admitted: MirMachineLayerAdmit
                 parameter_ordinal = SelfMirLocalRefParameterOrdinalForOwner(
                     local_identity, ToInt(index.source_syntax_id));
                 if (StartsWith(local_identity, "parameter:") &&
-                    (parameter_ordinal < 0 || parameter_ordinal >= ArrayLength(parameters.names))) ||
+                    (parameter_ordinal < 0 || parameter_ordinal != local_parameter)) ||
                     (source == "AST_LET_DECL" && !StartsWith(local_identity, "declaration:") &&
                      !MirIterationTypeFactsHoistedIterableRef(index.iteration_type_facts, local_identity)) {
                     Die("direct MIR scalar CFG LocalRef declaration role or owner is invalid");

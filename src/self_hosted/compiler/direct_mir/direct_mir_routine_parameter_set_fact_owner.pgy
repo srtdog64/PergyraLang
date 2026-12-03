@@ -104,7 +104,8 @@ func DirectMirRoutineLocalParameterOrdinalAtName(
     while row < ArrayLength(fact.names) {
         if fact.names[row] == name {
             let direct: Bool = (fact.carriages[row] == "value" ||
-                fact.carriages[row] == "value-result") && fact.pass_shapes[row] == "direct";
+                fact.carriages[row] == "value-result" ||
+                fact.carriages[row] == "owner-handle") && fact.pass_shapes[row] == "direct";
             let identity: Bool = fact.carriages[row] == "mutable-identity" &&
                 fact.pass_shapes[row] == "indirect";
             if (!direct && !identity) || fact.resources[row] != "none" { return -1; }
@@ -121,14 +122,6 @@ func DirectMirRoutineValueParameterOrdinalAtName(
     let ordinal: Int = DirectMirRoutineLocalParameterOrdinalAtName(fact, name);
     if ordinal < 0 || fact.carriages[ordinal] != "value" { return -1; }
     return ordinal;
-}
-
-func DirectMirRoutineLocalParameterTypeAtName(
-    ref fact: DirectMirRoutineParameterSetFact, name: String
-) -> String {
-    let ordinal: Int = DirectMirRoutineLocalParameterOrdinalAtName(fact, name);
-    if ordinal >= 0 { return fact.type_names[ordinal]; }
-    return "";
 }
 
 func DirectMirRoutineValueParameterTypeAtName(

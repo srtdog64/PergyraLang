@@ -1,9 +1,41 @@
-// A value-result field can retire its old backing only with the actual owner's
-// recipe. Trace the admitted call chain before either backend emits the store.
+// Retiring a value at a store requires the actual owner's recipe.
+// Trace the admitted call chain before either backend emits the store.
 import "owned_storage_release_plan_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_logical_record_member_rebind_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_array_string_storage_sharing_owner.pgy";
 import "direct_mir/direct_mir_array_storage_release_lifetime_owner.pgy";
+
+// A preserving store does not release the entry backing. The result must also
+// carry it to the caller's cleanup, which owns the last use of that backing.
+func DirectMirOwnedParameterWholeRebindPreservesStorage(
+    ref plan: DirectMirScalarCfgGraphPlan, ref result_parameters: Array<Int>,
+    operation: Int, local_row: Int
+) -> Bool {
+    let local_ref: String = plan.local_ref_value_ids[local_row];
+    if !StartsWith(local_ref, "parameter:") { return true; }
+    let routine: Int = DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, local_row);
+    if routine < 0 { return false; }
+    let parameter: Int = SelfMirLocalRefParameterOrdinalForOwner(
+        local_ref, plan.routines.source_syntax_ids[routine]);
+    if parameter < 0 || parameter >= plan.routines.parameter_counts[routine] { return false; }
+    if plan.routines.parameter_carriages[plan.routines.parameter_starts[routine] + parameter] != "owner-handle" ||
+        DirectMirArrayStoragePlainType(plan, plan.local_types[local_row], 0) { return true; }
+    if result_parameters[routine] != parameter { return false; }
+    let graph: Int = plan.program.operation_expression_rows[operation];
+    if graph < 0 { return false; }
+    var source: Int = plan.program.expressions.graph_roots[graph];
+    if plan.program.expressions.node_kinds[source] == DirectMirScalarProgramExprDirectCall() {
+        let callee: Int = plan.program.expressions.node_callable_rows[source];
+        if callee < 0 || callee >= ArrayLength(result_parameters) { return false; }
+        let ordinal: Int = result_parameters[callee];
+        let arguments: DirectMirScalarProgramArgumentView =
+            DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, source);
+        if !arguments.valid || ordinal < 0 || ordinal >= arguments.count { return false; }
+        source = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, arguments, ordinal);
+    }
+    return plan.program.expressions.node_kinds[source] == DirectMirScalarProgramExprLocal() &&
+        plan.program.expressions.node_local_rows[source] == local_row;
+}
 
 func DirectMirOwnedStorageMemberModeRecipe() -> Int { return 10; }
 

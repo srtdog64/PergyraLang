@@ -65,6 +65,16 @@ func DirectMirOwnedResultParameterOrdinal(
     return -1;
 }
 
+func DirectMirOwnedResultParameterOrdinals(ref plan: DirectMirScalarCfgGraphPlan) -> Array<Int> {
+    var ordinals: Array<Int> = [];
+    var routine: Int = 0;
+    while routine < ArrayLength(plan.routines.return_types) {
+        ArrayPush(ordinals, DirectMirOwnedResultParameterOrdinal(plan, routine));
+        routine = routine + 1;
+    }
+    return ordinals;
+}
+
 func DirectMirOwnedParameterOccursOnceInGraph(
     ref plan: DirectMirScalarCfgGraphPlan, node: Int, routine: Int,
     ordinal: Int

@@ -43,24 +43,39 @@ func DirectMirScalarCfgValueTypePlanFromOwnersWithReferencedEnum(ref index: MirR
     var local_types: Array<String> = [];
     var local_binding: Int = 0;
     while local_binding < ArrayLength(locals.local_names) {
+        let local_name: String = locals.local_names[local_binding];
+        let local_ref: String = locals.local_ref_value_ids[local_binding];
+        let parameter_ordinal: Int = SelfMirLocalRefParameterOrdinalForOwner(
+            local_ref, ToInt(index.source_syntax_id));
+        var parameter_type: String = "";
+        var entry_value: String = "";
+        if StartsWith(local_ref, "parameter:") {
+            if parameter_ordinal < 0 || parameter_ordinal >= ArrayLength(parameters.type_names) {
+                return DirectMirScalarCfgValueTypePlanRejected("parameter-ordinal", local_name, "");
+            }
+            parameter_type = DirectMirScalarCfgValueTypeProject(
+                parameters.type_names[parameter_ordinal], logical_record, referenced_enum);
+            if parameter_type == "" {
+                return DirectMirScalarCfgValueTypePlanRejected(
+                    "parameter-projection", local_name, parameters.type_names[parameter_ordinal]);
+            }
+            // Identity receivers do not have an SSA entry value.
+            if parameters.carriages[parameter_ordinal] != "mutable-identity" {
+                entry_value = Concat(local_name, ".0");
+            }
+        }
         var type_name: String = "";
         if locals.local_ref_kinds[local_binding] ==
                 DirectMirScalarCfgLocalRefValue() {
             var value: Int = 0;
             while value < ArrayLength(locals.value_names) {
                 if locals.value_local_rows[value] == local_binding {
-                    let parameter_type: String =
-                        DirectMirRoutineLocalParameterTypeAtName(
-                            parameters, locals.local_names[local_binding]);
-                    if parameter_type != "" && locals.value_names[value] ==
-                            Concat(locals.local_names[local_binding], ".0") {
-                        let projected: String = DirectMirScalarCfgValueTypeProject(parameter_type, logical_record, referenced_enum);
-                        if projected == "" || (type_name != "" && type_name != projected) {
+                    if entry_value != "" && locals.value_names[value] == entry_value {
+                        if type_name != "" && type_name != parameter_type {
                             return DirectMirScalarCfgValueTypePlanRejected(
-                                "parameter-definition", locals.local_names[local_binding],
-                                parameter_type);
+                                "parameter-definition", local_name, parameter_type);
                         }
-                        type_name = projected;
+                        type_name = parameter_type;
                         value = value + 1;
                         continue;
                     }
@@ -124,30 +139,15 @@ func DirectMirScalarCfgValueTypePlanFromOwnersWithReferencedEnum(ref index: MirR
                 "local-projection", locals.local_names[local_binding],
                 type_name);
         }
-        var parameter_type: String = "";
-        let parameter_ordinal: Int = SelfMirLocalRefParameterOrdinalForOwner(
-            locals.local_ref_value_ids[local_binding], ToInt(index.source_syntax_id));
-        if parameter_ordinal >= 0 {
-            if parameter_ordinal >= ArrayLength(parameters.type_names) {
-                return DirectMirScalarCfgValueTypePlanRejected(
-                    "parameter-ordinal", locals.local_names[local_binding], "");
-            }
-            parameter_type = DirectMirScalarCfgValueTypeProject(parameters.type_names[parameter_ordinal], logical_record, referenced_enum);
-            if parameter_type == "" {
-                return DirectMirScalarCfgValueTypePlanRejected(
-                    "parameter-projection", locals.local_names[local_binding],
-                    parameters.type_names[parameter_ordinal]);
-            }
-        }
         if locals.local_ref_kinds[local_binding] == DirectMirScalarCfgLocalRefValue() &&
             parameter_type != "" && parameter_type != type_name {
             return DirectMirScalarCfgValueTypePlanRejected(
                 "parameter-conflict", locals.local_names[local_binding],
                 parameter_type);
         }
-        if StartsWith(locals.local_ref_value_ids[local_binding], "declaration:") {
+        if StartsWith(local_ref, "declaration:") {
             let declared: String = DirectMirScalarCfgDeclaredValueTypeProject(index,
-                locals.local_ref_value_ids[local_binding], type_name,
+                local_ref, type_name,
                 logical_record, referenced_enum);
             if declared == "" || declared != type_name {
                 return DirectMirScalarCfgValueTypePlanRejected(

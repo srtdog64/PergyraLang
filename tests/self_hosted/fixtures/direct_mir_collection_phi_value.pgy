@@ -18,9 +18,31 @@ func UpdateNames(inout names: Array<String>, limit: Int) -> Void {
     }
 }
 
+struct Seed {
+    let number: Int;
+}
+
+func AdvanceOwnedSeed(own seed: Seed, peer: Seed, limit: Int) -> Int {
+    var offset: Array<Int> = [0];
+    ArraySet(offset, 0, 1);
+    var index: Int = 0;
+    while index < limit {
+        seed = Seed(seed.number + 5);
+        index = index + 1;
+    }
+    return seed.number + peer.number + offset[0];
+}
+
 func Main() -> Void {
     var names: Array<String> = StringSplit("a", ",");
     UpdateNames(names, 1);
     Log(names[0]);
     Log(ToString(SelectCollections(true)));
+    let peer: Seed = Seed(10);
+    let untouched: Seed = Seed(3);
+    let advanced: Seed = Seed(4);
+    let original: Int = AdvanceOwnedSeed(untouched, peer, 0);
+    let updated: Int = AdvanceOwnedSeed(advanced, peer, 2);
+    Log(ToString(original));
+    Log(ToString(updated));
 }
