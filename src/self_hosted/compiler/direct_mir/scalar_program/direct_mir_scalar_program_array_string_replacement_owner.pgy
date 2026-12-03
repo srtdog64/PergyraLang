@@ -11,8 +11,8 @@ import "../scalar_cfg/direct_mir_scalar_cfg_op_code_owner.pgy";
 
 // Whether `node` reads an element of the local (through in-place transforms,
 // which return the same descriptor).
-func DirectMirArrayStringLocalElementRead(
-    ref expressions: DirectMirScalarProgramExpressionSet, node: Int, local_row: Int
+func DirectMirArrayStringElementRead(
+    ref expressions: DirectMirScalarProgramExpressionSet, node: Int, row: Int, formal: Bool
 ) -> Bool {
     if node < 0 || node >= ArrayLength(expressions.node_kinds) ||
         expressions.node_kinds[node] != DirectMirScalarProgramExprArrayStringIndex() { return false; }
@@ -21,9 +21,13 @@ func DirectMirArrayStringLocalElementRead(
             DirectMirScalarProgramArrayTransformNodeReady(expressions, source) {
         source = expressions.node_lefts[source];
     }
-    return source >= 0 && source < ArrayLength(expressions.node_kinds) &&
-        expressions.node_kinds[source] == DirectMirScalarProgramExprLocal() &&
-        expressions.node_local_rows[source] == local_row;
+    if source < 0 || source >= ArrayLength(expressions.node_kinds) { return false; }
+    if formal {
+        return expressions.node_kinds[source] == DirectMirScalarProgramExprParameter() &&
+            expressions.node_parameter_ordinals[source] == row;
+    }
+    return expressions.node_kinds[source] == DirectMirScalarProgramExprLocal() &&
+        expressions.node_local_rows[source] == row;
 }
 
 // An element read is a loan of the local's text. Inside one expression it
@@ -32,13 +36,13 @@ func DirectMirArrayStringLocalElementRead(
 // Any other consumer (a binding, a store, a plain push, a call, a return) can
 // keep the loan past the statement, where a replacement would free its text.
 func DirectMirArrayStringElementLoanLeavesStatement(
-    ref expressions: DirectMirScalarProgramExpressionSet, graph: Int, local_row: Int, observed_root: Bool
+    ref expressions: DirectMirScalarProgramExpressionSet, graph: Int, row: Int, formal: Bool, observed_root: Bool
 ) -> Bool {
     if graph < 0 || graph >= ArrayLength(expressions.graph_roots) { return false; }
     let start: Int = expressions.graph_starts[graph];
     let end: Int = start + expressions.graph_counts[graph];
     let root: Int = expressions.graph_roots[graph];
-    if !observed_root && DirectMirArrayStringLocalElementRead(expressions, root, local_row) { return true; }
+    if !observed_root && DirectMirArrayStringElementRead(expressions, root, row, formal) { return true; }
     var node: Int = start;
     while node < end {
         let kind: Int = expressions.node_kinds[node];
@@ -53,16 +57,16 @@ func DirectMirArrayStringElementLoanLeavesStatement(
         if !arguments.valid { return true; }
         var ordinal: Int = 0;
         while arguments.nary && ordinal < arguments.count {
-            if !observer && DirectMirArrayStringLocalElementRead(expressions,
-                    DirectMirScalarProgramArgumentViewAt(expressions, arguments, ordinal), local_row) { return true; }
+            if !observer && DirectMirArrayStringElementRead(expressions,
+                    DirectMirScalarProgramArgumentViewAt(expressions, arguments, ordinal), row, formal) { return true; }
             ordinal = ordinal + 1;
         }
         let copied_right: Bool = kind == DirectMirScalarProgramExprArrayStringPushOwned();
-        if !observer && DirectMirArrayStringLocalElementRead(expressions, expressions.node_lefts[node], local_row) {
+        if !observer && DirectMirArrayStringElementRead(expressions, expressions.node_lefts[node], row, formal) {
             return true;
         }
         if !observer && !copied_right &&
-            DirectMirArrayStringLocalElementRead(expressions, expressions.node_rights[node], local_row) { return true; }
+            DirectMirArrayStringElementRead(expressions, expressions.node_rights[node], row, formal) { return true; }
         node = node + 1;
     }
     return false;
@@ -84,17 +88,17 @@ func DirectMirArrayStringElementLoanLeavesRoutine(
         let kind: Int = storage.operations.kinds[operation];
         let logged: Bool = kind == DirectMirScalarCfgOpExpressionLog() || kind == DirectMirScalarCfgOpExpressionStatement();
         if DirectMirArrayStringElementLoanLeavesStatement(expressions,
-                storage.operations.expression_rows[operation], local_row, logged) ||
+                storage.operations.expression_rows[operation], local_row, false, logged) ||
             DirectMirArrayStringElementLoanLeavesStatement(expressions,
-                storage.operations.secondary_expression_rows[operation], local_row, false) { return true; }
+                storage.operations.secondary_expression_rows[operation], local_row, false, false) { return true; }
         operation = operation + 1;
     }
     let block_end: Int = block + storage.routines.block_counts[routine];
     while block < block_end {
         if DirectMirArrayStringElementLoanLeavesStatement(expressions,
-                storage.blocks.condition_expression_rows[block], local_row, true) ||
+                storage.blocks.condition_expression_rows[block], local_row, false, true) ||
             DirectMirArrayStringElementLoanLeavesStatement(expressions,
-                storage.blocks.return_expression_rows[block], local_row, false) { return true; }
+                storage.blocks.return_expression_rows[block], local_row, false, false) { return true; }
         block = block + 1;
     }
     return false;

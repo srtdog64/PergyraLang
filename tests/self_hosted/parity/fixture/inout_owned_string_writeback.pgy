@@ -1,4 +1,10 @@
+func HasSentinel(calls: Array<String>) -> Bool {
+    if ArrayLength(calls) == 0 { return false; }
+    return calls[0] == "sentinel";
+}
+
 func Append(inout calls: Array<String>, row: Int, stop: Int) -> Bool {
+    if HasSentinel(calls) { return false; }
     ArrayPush(calls, Concat("contact:", ToString(row)));
     return row != stop;
 }

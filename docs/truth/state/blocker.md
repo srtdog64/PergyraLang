@@ -11,7 +11,10 @@ Published revision and CI are in [main](main.md).
   The next gate covers the guarded String set on an empty incoming path
   and retirement of the `inout` array whose callee appended owned elements.
   The [focused gate](../evidence/2026-12-03_inout_owned_string_writeback.md)
-  passed. The candidate's full C and LLVM replay is pending.
+  passed. The [first writeback candidate](../evidence/2026-12-03_drv2_inout_reader_regression.md)
+  refused the parser's observing callee at 620 on both targets. Its proof
+  now distinguishes [confined element reads](../evidence/2026-12-03_inout_confined_reader_gates.md)
+  on the focused fixture. The corrected candidate's full replay is pending.
   [Measurements](measurements.md)
 - The [independent routine census](../evidence/2026-12-03_drv2_independent_routine_census.md)
   found 69 candidate refusals across the fixed input. The constructor

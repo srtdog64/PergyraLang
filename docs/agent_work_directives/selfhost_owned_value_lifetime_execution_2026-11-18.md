@@ -272,6 +272,12 @@ differs between caller paths.
   proof cannot combine it with a call whose writeback is unproved. Keep
   calls to bodies outside the admitted prefix out of the proof. Keep the
   return and loop-reentry cleanup on the existing transition fact.
+  The fixed parser input reads `inout` elements inside the append body and
+  forwards the descriptor to an earlier observer. Permit those uses only
+  when every resolved reader leaves the descriptor and its element loans
+  confined. Reuse the replacement check's element-loan rule. An element
+  returned by a reader falsifies the new proof even though the reader left
+  the descriptor itself unchanged.
 
 - **Objective.** Compile the fixed DRV-2 through the existing C and LLVM
   graph plan while preserving the owner of each backing. Integrate the
