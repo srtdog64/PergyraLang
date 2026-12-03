@@ -20,7 +20,7 @@ Checked 2026-12-03 KST. Exact published revision and workflow are in
 | Scalar Array retirement and carried copies | Installed C and LLVM gates and ASan/LSan passed. A private call outside the registered module was refused. [Run](../evidence/2026-12-03_registered_scalar_array_retirement.md) |
 | Assignment-time field retirement | Installed C and LLVM execute both equal-result branches and nested forwarding under ASan/LSan. Omitting the state update leaks. [Run](../evidence/2026-12-03_inout_field_retirement.md) |
 | Bool Array pop and guarded field retirement | Candidate C and LLVM runtime parity, ASan/LSan on the focused controls, and refusal of malformed receiver evidence. [Run](../evidence/2026-12-03_scalar_array_pop_guarded_retirement.md) |
-| Full fixed DRV-2 MIR | Both backends passed 3817 and stopped at collection ownership transition in ordinal 4439. [Run](../evidence/2026-12-03_drv2_returned_clone_replay.md) |
+| Full fixed DRV-2 MIR | Both backends passed 4439 and stopped at the private aggregate storage release in 4954. The installed CLI smoke passed. [Run](../evidence/2026-12-03_drv2_inout_loop_reentry_replay.md) |
 | Owned String writeback | Re-entered array definitions ran on installed C and LLVM. Each target freed all 59 allocations under ASan/LSan and refused absent append and pop receipts. [Run](../evidence/2026-12-03_inout_loop_reentry_gates.md) |
 | Generality | Default C and LLVM sweep from 2026-11-30 remains below complete parity. [Measurements](measurements.md) |
 

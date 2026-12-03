@@ -1,24 +1,20 @@
 # Current blocker
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-03 KST on the [fixed-input run](../evidence/2026-12-03_drv2_returned_clone_replay.md).
+Checked 2026-12-03 KST on the [fixed-input run](../evidence/2026-12-03_drv2_inout_loop_reentry_replay.md).
 Published revision and CI are in [main](main.md).
 
 ## Ownership automation
 
-- The [published compiler replay](../evidence/2026-12-03_drv2_returned_clone_replay.md)
-  passed **3817** and stopped at **4439**, in `MirMachineContactCoverageError`,
-  on both backends. That String array needs the same ownership proof through
-  its `inout` calls and the bounds-checked replacement.
-- The [local recursive writeback replay](../evidence/2026-12-03_drv2_inout_owned_pop_boundary.md)
-  cleared 620 and 653 and reached 664 on C and LLVM. The import stack
-  needs its pop checked through the same copy-out chain. The focused
-  [owned mutation control](../evidence/2026-12-03_inout_owned_mutation_gates.md)
-  passes with set and pop. Its [full replay](../evidence/2026-12-03_drv2_single_birth_readers.md)
-  passed 664 and stopped at 2817 on both targets. The [focused re-entry
-  proof](../evidence/2026-12-03_inout_loop_reentry_gates.md) passes on C and
-  LLVM. The full replay of this narrower rule is running. The missing
-  retention proof at 2817 is for a single birth.
+- The [loop re-entry replay](../evidence/2026-12-03_drv2_inout_loop_reentry_replay.md)
+  passed **4439** and stopped at **4954**, at
+  `CompilerRetireArrayStorage(block_ids)` in `SelfMirRoutineBuildStorageRetireAfterLastConsumer`.
+  Both backends refused before emission. The registered aggregate callers
+  need exact field backing, caller transfer and later-use evidence.
+- The [focused re-entry proof](../evidence/2026-12-03_inout_loop_reentry_gates.md)
+  covers owned append, set and pop through `inout`. The fixed-input run
+  also passed 2817. Its previously observed [single-birth retention gap](../evidence/2026-12-03_drv2_single_birth_readers.md)
+  remains outside the loop replacement proof.
 - The [independent routine census](../evidence/2026-12-03_drv2_independent_routine_census.md)
   found 69 candidate refusals across the fixed input. The constructor
   handoff group covers two routines and four source bindings. Use a

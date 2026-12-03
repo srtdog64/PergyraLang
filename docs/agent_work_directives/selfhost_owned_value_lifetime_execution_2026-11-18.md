@@ -363,6 +363,24 @@ differs between caller paths.
   fixed-input replay after the intervening collection Clone consumers are
   connected. The [registered scalar release run](../truth/evidence/2026-12-03_registered_scalar_array_retirement.md)
   covers the owned Bool and Int leaves and records the next fixed-input refusal.
+- **Aggregate backing retirement at 4954.** Follow the exact registered
+  source caller and the owned formal through the typed initializer, ordered
+  record field path and local binding to the storage release. The registry
+  admits the private callable identity. The collection lifetime owner must
+  also prove that the backing belongs to that field and can be consumed once.
+  Use the existing typed member path and storage lifetime owners at those
+  boundaries. The same chain covers the AST arena and body-type bundle.
+  Primitive element arrays retire their backing. String element arrays also
+  retire just the backing when their payloads remain with the later consumer.
+  Verify caller actuals, uses of aliases and surviving return fields before
+  enabling either emitter's existing storage release. The exact caller
+  registry does not supply these facts. The fixed MIR has String member-move
+  rows at these routines and lacks the equivalent plain-array rows and the
+  caller-side aggregate handoff rows. Establish the missing evidence before
+  admitting the storage operation. Preserve the public release path's current
+  element and lifetime requirements. Test exact caller and path, surviving
+  payloads, repeated retirement, wrong path and live alternate descriptor on
+  C and LLVM. Recheck the fixed input when both emitters consume that proof.
 - **Forbidden paths.** No root-only address for a member, fallback handler,
   output-Boolean inference, pointer-equality inference, new syntax, copying a
   descriptor to manufacture authority, or release by a borrower. Limit private
