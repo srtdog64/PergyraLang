@@ -99,6 +99,8 @@ for installed-driver results and the newly reached callable boundary.
   artifact on both targets under the existing limits.
 
 See the [executed return controls and fixed-input replay](../truth/evidence/2026-12-04_drv2_mixed_string_return.md).
+The [builder and empty-exit controls](../truth/evidence/2026-12-04_string_array_field_return_and_empty_exit.md)
+record the scoped result, named-holder refusal and current fixed-input replay.
 
 ## Next DRV-2 dependency: borrowed record arrays
 
