@@ -6,10 +6,10 @@ Checked 2026-12-03 KST against `origin/main` and GitHub Actions.
 
 | Item | Observed value |
 |---|---|
-| Published main and last fully green compiler revision | `5e3567fecfa7117f2e6c8bc1f2b7eadfa84acc16`. All 34 jobs passed, including the bootstrap, installed driver, native oracle, fixed-point join and Rocq. [CI 47085967569](https://github.com/srtdog64/PergyraLang/actions/runs/47085967569) |
-| Main checkout | `D:/PergyraLang`. Compiler revision `cd817b303` passed the focused and installed CLI checks. Fixed-input C and LLVM now reach the aggregate backing rule. [Replay](../evidence/2026-12-03_drv2_inout_loop_reentry_replay.md) |
-| Previous push | `ae5d643f0`. The returned-array sanitizer checks passed. Linux `build-linux` reported stale generated inventory. [CI 47076185648](https://github.com/srtdog64/PergyraLang/actions/runs/47076185648) |
-| Verified compiler change | Return of a record holding a cloned array preserves its retirement owner. [Installed-driver checks](../evidence/2026-12-03_returned_clone_ownership_gates.md) |
+| Published main and last fully green compiler revision | `d15aad5e83b73421921ba22bfd6d8cc6896b19c7`. All 34 jobs passed, including bootstrap, installed driver, native oracle, fixed-point join and Rocq. [Run receipt](../evidence/2026-12-03_drv2_loop_writeback_published_ci.md) |
+| Main checkout | `D:/PergyraLang`. Private aggregate storage retirement and typed record member paths are committed and pushed for CI verification. The published compiler's fixed-input C and LLVM reached the aggregate backing rule. [Replay](../evidence/2026-12-03_drv2_inout_loop_reentry_replay.md) |
+| Previous fully green revision | `5e3567fecfa7117f2e6c8bc1f2b7eadfa84acc16`. [CI 47085967569](https://github.com/srtdog64/PergyraLang/actions/runs/47085967569) |
+| Verified compiler change | Re-entered arrays carry the exact owned String effect through `inout` and retire the previous generation. [Installed C and LLVM](../evidence/2026-12-03_inout_loop_reentry_gates.md) |
 | Current V1 blocker | [Fixed DRV-2 and remaining generality](blocker.md) |
 | Gates and measurements | [Gate results](gates.md) · [Run measurements](measurements.md) |
 

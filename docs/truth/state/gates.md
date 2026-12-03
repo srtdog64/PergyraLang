@@ -6,7 +6,7 @@ Checked 2026-12-03 KST. Exact published revision and workflow are in
 
 | Gate | Observed result |
 |---|---|
-| Published baseline fixed point | `gen2 == gen3`, 226,242 lines on the [green baseline](main.md) |
+| Published baseline fixed point | `gen2 == gen3`, 226,594 lines on the [green baseline](main.md) |
 | Published baseline installed driver and native oracle | The baseline executed the bootstrap, installed CLI and native oracle. [Published revision](main.md) |
 | Published Rocq | [formal-proofs-rocq9](https://github.com/srtdog64/PergyraLang/actions/runs/46900320260/job/143528170780) checked the revised cost model and its audit in the 92-proof corpus, with 2 approved Slot abstractions |
 | Focused exit retirement | Installed driver, C and LLVM under ASan/LSan. Same-result exits execute; bad retirement, missing drop receipt and unproved publication refuse ([run](../evidence/2026-12-02_array_string_exit_retirement.md)) |
