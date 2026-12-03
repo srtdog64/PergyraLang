@@ -5,17 +5,19 @@ Checked 2026-12-03 KST. Each run records its own source and executable.
 
 ## Fixed DRV-2
 
-The [2026-12-03 installed driver replay](../evidence/2026-12-03_inout_field_retirement.md)
+The [2026-12-03 installed driver replay](../evidence/2026-12-03_drv2_loop_constructor_handoff.md)
 used the 363,248,436-byte canonical input
 `ab7d3d61e1493616590a98420a181e35cd20f61bf50d04ef9d7a3ce677c4d991`
 with a 14 GiB address-space limit and 1,800 s per target.
 
 | Target | Wall seconds | Peak RSS (KiB) | Outcome |
 |---|---:|---:|---|
-| C | 846.76 | 5,701,520 | Statement refusal with no artifact |
-| LLVM | 851.96 | 5,701,836 | Statement refusal with no artifact |
+| C | 699.31 | 5,884,068 | Collection ownership refusal with no artifact |
+| LLVM | 734.56 | 5,884,068 | Collection ownership refusal with no artifact |
 
 The reached ordinal and owner are in [blocker](blocker.md). The
+[prior field retirement replay](../evidence/2026-12-03_inout_field_retirement.md)
+stopped at 2573 on both targets. The
 [registered-retirement replay](../evidence/2026-12-03_registered_scalar_array_retirement.md)
 reached the same refusal before the assignment-time retirement change. The
 [prior replay](../evidence/2026-12-03_array_assignment_replay.md)

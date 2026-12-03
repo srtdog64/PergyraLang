@@ -6,7 +6,7 @@ Checked 2026-12-03 KST. Exact published revision and workflow are in
 
 | Gate | Observed result |
 |---|---|
-| Published baseline fixed point | `gen2 == gen3`, 225,547 lines on the [green baseline](main.md) |
+| Published baseline fixed point | `gen2 == gen3`, 225,565 lines on the [green baseline](main.md) |
 | Published baseline installed driver and native oracle | The baseline executed the bootstrap, installed CLI and native oracle. [Published revision](main.md) |
 | Published Rocq | [formal-proofs-rocq9](https://github.com/srtdog64/PergyraLang/actions/runs/46900320260/job/143528170780) checked the revised cost model and its audit in the 92-proof corpus, with 2 approved Slot abstractions |
 | Focused exit retirement | Installed driver, C and LLVM under ASan/LSan. Same-result exits execute; bad retirement, missing drop receipt and unproved publication refuse ([run](../evidence/2026-12-02_array_string_exit_retirement.md)) |
@@ -20,7 +20,7 @@ Checked 2026-12-03 KST. Exact published revision and workflow are in
 | Scalar Array retirement and carried copies | Installed C and LLVM gates and ASan/LSan passed. A private call outside the registered module was refused. [Run](../evidence/2026-12-03_registered_scalar_array_retirement.md) |
 | Assignment-time field retirement | Installed C and LLVM execute both equal-result branches and nested forwarding under ASan/LSan. Omitting the state update leaks. [Run](../evidence/2026-12-03_inout_field_retirement.md) |
 | Bool Array pop and guarded field retirement | Candidate C and LLVM runtime parity, ASan/LSan on the focused controls, and refusal of malformed receiver evidence. [Run](../evidence/2026-12-03_scalar_array_pop_guarded_retirement.md) |
-| Full fixed DRV-2 MIR | The previous driver reached statement admission at 2573 on both targets. The combined candidate is under replay. [Blocker](blocker.md) |
+| Full fixed DRV-2 MIR | Both backends passed 2573 and reached collection ownership transition at 2694. The reduced constructor handoff refuses only in the loop form. [Run](../evidence/2026-12-03_drv2_loop_constructor_handoff.md) |
 | Generality | Default C and LLVM sweep from 2026-11-30 remains below complete parity. [Measurements](measurements.md) |
 
 Optional record-value-result fixture `ValidationSession` still fails

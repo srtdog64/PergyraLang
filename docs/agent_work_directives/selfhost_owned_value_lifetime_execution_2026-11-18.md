@@ -217,6 +217,16 @@ differs between caller paths.
   missing or mismatched receiver evidence, and the unchanged C/LLVM
   DRV-2 input before resuming the whole-program retirement check.
 
+- **Loop-local constructor handoff at 2694.** Join the admitted handoff
+  to its exact constructor field and consume the current backing at that
+  operation in the collection CFG. Carry the element recipe at transfer
+  into the existing record lifetime owner. The record must settle those
+  fields even when it also borrows input fields. A terminal handoff label
+  alone confers no authority to overwrite a live backing. Check zero and
+  repeated iterations, an exit that skips transfer, and an exact source
+  that is still used after transfer. Use the same release proof for C and
+  LLVM and require both to run under ASan and LSan before the fixed replay.
+
 - **Objective.** Compile the fixed DRV-2 through the existing C and LLVM
   graph plan while preserving the owner of each backing. Integrate the
   two reached places on the same validation boundary. Preserve the raw
