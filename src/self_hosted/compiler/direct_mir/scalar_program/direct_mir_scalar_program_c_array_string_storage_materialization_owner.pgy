@@ -14,7 +14,7 @@ func DirectMirScalarProgramCStringArrayValuesFn() -> String { return "pgy_as_fro
 
 func DirectMirScalarProgramCStringArrayStorageBlock(
     ref abi: DirectMirScalarProgramArrayStringAbiFact,
-    ref projection: DirectMirArrayStringAbiProjection
+    ref projection: DirectMirArrayStringAbiProjection, backing_copies: Bool
 ) -> String {
     if !DirectMirScalarProgramArrayStringAbiProjectionReadyForFact(
             abi, projection, CompilerTargetCpuCProjection()) {
@@ -34,6 +34,10 @@ func DirectMirScalarProgramCStringArrayStorageBlock(
     output = Concat(output,
         "static void pgy_as_push(pgy_as *a, const char *v) {\n    if (a->length == a->capacity) { size_t n = a->capacity ? a->capacity * 2 : 4; const char **p = (const char **)realloc(a->data, n * sizeof(const char *)); if (p == NULL) abort(); a->data = p; a->capacity = n; }\n    a->data[a->length++] = v;\n}\n");
     output = Concat(output, Concat("static void ", Concat(CollectionRuntimeCOwnedStringPushFn(), "(pgy_as *a, const char *v) { const char *source = v != NULL ? v : \"\"; size_t n = strlen(source); char *owned = (char *)malloc(n + 1); if (owned == NULL) abort(); memcpy(owned, source, n + 1); pgy_as_push(a, owned); }\n")));
+    if backing_copies {
+        output = output + "#include \"pgy_runtime_string_array_payloads.h\"\n" +
+            "static void pgy_as_push_attached(pgy_as *a, const char *v) { pgy_as_push(a, pgy_string_array_record_copy(&a->allocator, v)); }\n";
+    }
     output = Concat(output, Concat("static pgy_as ", Concat(DirectMirScalarProgramCStringArrayValuesFn(), "(const char **v, size_t n) { pgy_as a = pgy_as_new(); for (size_t i = 0; i < n; i++) pgy_as_push(&a, v[i]); return a; }\n")));
     output = Concat(output, Concat("static pgy_as ", Concat(
         DirectMirScalarProgramCStringArrayOwnedValuesFn(), Concat(
@@ -44,16 +48,24 @@ func DirectMirScalarProgramCStringArrayStorageBlock(
     output = Concat(output, Concat("static void ", Concat(
         DirectMirScalarProgramArrayStringShallowPopSymbol(),
         "(pgy_as *a) { if (a != NULL && a->length > 0) a->length--; }\n")));
-    output = Concat(output, Concat("static void ", Concat(
-        DirectMirScalarProgramArrayStringOwnedPopSymbol(),
-        "(pgy_as *a) { if (a == NULL || a->length == 0) return; a->length--; free((void *)a->data[a->length]); a->data[a->length] = NULL; }\n")));
+    var retire_element: String = "free((void *)a->data[a->length]);";
+    var retire_owned: String = "for (size_t i = 0; i < a->length; i++) free((void *)a->data[i]);";
+    var retire_attached: String = "";
+    if backing_copies {
+        retire_element = "pgy_string_array_retire_element(a->allocator, a->data[a->length]);";
+        retire_owned = "pgy_string_array_retire_payloads(&a->allocator, a->data, a->length, true);";
+        retire_attached = "pgy_string_array_retire_payloads(&a->allocator, a->data, a->length, false);";
+    }
+    let pop: String = DirectMirScalarProgramArrayStringOwnedPopSymbol();
+    output = output + "static void ${pop}(pgy_as *a) { if (a == NULL || a->length == 0) return; a->length--; ${retire_element} a->data[a->length] = NULL; }\n";
     // General expressions do not carry the legacy induction proof; every
     // indexed read retains the canonical runtime failure boundary.
     output = Concat(output, CollectionRuntimeCGuardedGetWithLength(
         "const char *", CollectionRuntimeCGetFn(2), type_name, "length"));
-    output = Concat(output, Concat("static void ", Concat(
-        CollectionRuntimeCOwnedStringDropFn(),
-        "(pgy_as *a) { if (a == NULL) return; for (size_t i = 0; i < a->length; i++) free((void *)a->data[i]); free(a->data); a->data = NULL; a->length = 0; a->capacity = 0; }\n\n")));
-    output = Concat(output, Concat("static void ", Concat(CollectionRuntimeCDropStorageFn(2), "(pgy_as *a) { if (a == NULL) return; free(a->data); a->data = NULL; a->length = 0; a->capacity = 0; }\n\n")));
+    let owned_drop: String = CollectionRuntimeCOwnedStringDropFn();
+    let storage_drop: String = CollectionRuntimeCDropStorageFn(2);
+    let clear: String = "free(a->data); a->data = NULL; a->length = 0; a->capacity = 0;";
+    output = output + "static void ${owned_drop}(pgy_as *a) { if (a == NULL) return; ${retire_owned} ${clear} }\n\n";
+    output = output + "static void ${storage_drop}(pgy_as *a) { if (a == NULL) return; ${retire_attached} ${clear} }\n\n";
     return output;
 }

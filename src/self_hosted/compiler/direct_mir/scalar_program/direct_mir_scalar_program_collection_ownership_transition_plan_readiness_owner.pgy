@@ -4,6 +4,7 @@ import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir_scalar_program_collection_ownership_transition_fact_owner.pgy";
 import "direct_mir_scalar_program_owned_string_call_result_argument_owner.pgy";
 import "../../abi_layout_row_owner.pgy";
+import "direct_mir_scalar_program_array_string_backing_payload_projection_owner.pgy";
 
 func DirectMirScalarProgramCollectionOwnershipOperationRequiresValueCopy(
     ref plan: DirectMirScalarCfgGraphPlan, operation: Int
@@ -97,13 +98,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionReadyForPlan(
             plan.program.collection_ownership.operation_ordinals[row];
         let effect: Int =
             plan.program.collection_ownership.operation_effect_kinds[row];
-        if operation < 0 || operation >= ArrayLength(plan.operation_kinds) ||
-            (effect == 4 && plan.operation_kinds[operation] !=
-                DirectMirScalarCfgOpArrayStringSet()) ||
-            (effect == 5 && plan.operation_kinds[operation] !=
-                DirectMirScalarCfgOpArrayStringPop()) {
-            return false;
-        }
+        if !DirectMirCollectionOwnershipOperationEffectMatches(plan, operation, effect) { return false; }
         row = row + 1;
     }
     var operation: Int = 0;

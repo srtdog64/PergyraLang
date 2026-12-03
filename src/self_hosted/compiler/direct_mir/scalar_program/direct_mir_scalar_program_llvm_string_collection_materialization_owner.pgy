@@ -10,6 +10,7 @@ import "direct_mir_scalar_program_llvm_string_join_materialization_owner.pgy";
 import "direct_mir_scalar_program_expression_kind_query_owner.pgy";
 import "direct_mir_scalar_program_array_string_abi_projection_owner.pgy";
 import "direct_mir_scalar_program_llvm_array_string_storage_materialization_owner.pgy";
+import "direct_mir_scalar_program_array_string_backing_payload_projection_owner.pgy";
 
 func DirectMirScalarProgramLlvmStringCollectionMaterialization(
     ref plan: DirectMirScalarCfgGraphPlan,
@@ -66,11 +67,12 @@ func DirectMirScalarProgramLlvmStringCollectionMaterialization(
     if array_required {
         let abi: DirectMirArrayStringAbiProjection =
             UnwrapOption(projection_opt);
+        let backing_copies: Bool = DirectMirCollectionOwnershipBackingCopiesReached(plan.program.collection_ownership);
         output = Concat(output,
             DirectMirScalarProgramLlvmStringArrayPushBlock(
                 "pgy_as_push", abi));
         output = Concat(output,
-            DirectMirScalarProgramLlvmStringArrayPopBlock(abi));
+            DirectMirScalarProgramLlvmStringArrayPopBlock(abi, backing_copies));
         if DirectMirScalarProgramExpressionContainsKind(
                 plan.program.expressions,
                 DirectMirScalarProgramExprArrayStringPushOwned()) {
@@ -79,8 +81,11 @@ func DirectMirScalarProgramLlvmStringCollectionMaterialization(
         }
         output = Concat(output,
             DirectMirScalarProgramLlvmStringArrayAccessBlocks(runtime, abi));
-        output = Concat(output,
-            DirectMirScalarProgramLlvmStringArrayDropBlock(abi));
+        if backing_copies {
+            output = output + DirectMirScalarProgramLlvmBackingStringPayloads();
+        } else {
+            output = output + DirectMirScalarProgramLlvmStringArrayDropBlock(abi);
+        }
     }
     if plan.program.runtime_abi.process_args_id != 0 {
         let abi: DirectMirArrayStringAbiProjection = UnwrapOption(projection_opt);

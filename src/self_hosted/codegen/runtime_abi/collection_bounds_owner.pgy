@@ -55,9 +55,11 @@ func CollectionRuntimeCGuardedSetWithLength(
 // A checked set into an array that owns its String elements: `v` is the
 // caller's fresh copy, and the element it replaces is freed after the store.
 func CollectionRuntimeCGuardedReplaceOwnedWithLength(
-    fn_name: String, array_type: String, length_field: String
+    fn_name: String, array_type: String, length_field: String, backing_copies: Bool
 ) -> String {
-    return "static void ${fn_name}(${array_type} *a, long long i, const char *v) {\n    if (i < 0 || i >= (long long)a->${length_field}) { ${CollectionRuntimeCBoundsPanic()}; }\n    const char *replaced = a->data[i];\n    a->data[i] = v;\n    free((void *)replaced);\n}\n";
+    var retire: String = "free((void *)replaced);";
+    if backing_copies { retire = "pgy_string_array_retire_element(a->allocator, replaced);"; }
+    return "static void ${fn_name}(${array_type} *a, long long i, const char *v) {\n    if (i < 0 || i >= (long long)a->${length_field}) { ${CollectionRuntimeCBoundsPanic()}; }\n    const char *replaced = a->data[i];\n    a->data[i] = v;\n    ${retire}\n}\n";
 }
 
 func CollectionRuntimeLlvmBoundsPanicFn() -> String {

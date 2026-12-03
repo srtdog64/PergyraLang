@@ -75,7 +75,7 @@ func DirectMirOwnedCollectionConstructorReturnCoversCapture(
 
 // `replacement`: the one definition releases the live generation it replaces
 // (DirectMirOwnedCollectionDefinitionReleasesPrior at its fixed-point reach).
-struct DirectMirOwnedCollectionFlow { ok: Bool; terminal: Int; replacement: Bool; }
+struct DirectMirOwnedCollectionFlow { ok: Bool; terminal: Int; replacement: Bool; returned_member: Bool; }
 
 func DirectMirOwnedCollectionFlowFrom(
     ref index: MirRoutineFactIndex, ref storage: DirectMirScalarCfgProgramGraphStorage,
@@ -86,7 +86,7 @@ func DirectMirOwnedCollectionFlowFrom(
     ref receipt_effects: Array<Int>, operation_offset: Int,
     routine: Int, target: Int, row: Int, constructor: Int
 ) -> DirectMirOwnedCollectionFlow {
-    let invalid: DirectMirOwnedCollectionFlow = DirectMirOwnedCollectionFlow(false, 0, false);
+    let invalid: DirectMirOwnedCollectionFlow = DirectMirOwnedCollectionFlow(false, 0, false, false);
     let count: Int = ArrayLength(index.block_starts);
     let start: Int = DirectMirScalarProgramRoutinePartitionStart(storage.routines.block_counts, routine);
     let local_start: Int = DirectMirScalarProgramRoutinePartitionStart(
@@ -111,14 +111,20 @@ func DirectMirOwnedCollectionFlowFrom(
         !index.block_reachable[0] { return invalid; }
 
     var return_transfer_block: Int = -1;
-    if index.collection_ownership_facts.origins[row] == "call-result" &&
-        index.collection_ownership_facts.element_ownerships[row] == "retired" {
-        if signature.return_type != CompilerAbiLayoutArrayStringTypeName() { return invalid; }
+    let call_result: Bool = index.collection_ownership_facts.origins[row] == "call-result" &&
+        index.collection_ownership_facts.element_ownerships[row] == "retired";
+    let member_result: Bool = index.collection_ownership_facts.origins[row] == "member-move" &&
+        index.collection_ownership_facts.dispositions[row] == "retired";
+    if call_result || member_result {
+        if call_result && signature.return_type != CompilerAbiLayoutArrayStringTypeName() { return invalid; }
         return_transfer_block = DirectMirScalarProgramOwnedArrayStringReturnTransferBlock(
             storage, expressions, logical_record, routine, target, signature.return_type);
-        if return_transfer_block < start || return_transfer_block >= start + count ||
-            !index.block_reachable[return_transfer_block - start] { return invalid; }
+        if return_transfer_block >= 0 {
+            if return_transfer_block < start || return_transfer_block >= start + count ||
+                !index.block_reachable[return_transfer_block - start] { return invalid; }
+        } else if call_result { return invalid; }
     }
+    let returned_member: Bool = member_result && return_transfer_block >= 0;
     var inputs: Array<Int> = [];
     var outputs: Array<Int> = [];
     var definitions: Int = 0;
@@ -186,7 +192,7 @@ func DirectMirOwnedCollectionFlowFrom(
                         index, storage, expressions, callables, signature,
                         logical_record, receipt_effects,
                         operation_offset, start + block, target, row, joined,
-                        local_start, local_end, constructor, -1);
+                        local_start, local_end, constructor, -1, returned_member);
                     if output == 0 { return invalid; }
                     if start + block == return_transfer_block {
                         // Only this typed return edge ends the live generation.
@@ -236,10 +242,10 @@ func DirectMirOwnedCollectionFlowFrom(
             index, storage, expressions, callables, signature,
             logical_record, receipt_effects, operation_offset,
             start + definition_block, target, row, inputs[definition_block],
-            local_start, local_end, constructor, definition_operation);
+            local_start, local_end, constructor, definition_operation, returned_member);
         if reach == 0 { return invalid; }
         replacement = (reach / 2) % 2 == 1 &&
             DirectMirOwnedCollectionDefinitionReleasesPrior(definition_producer, reach);
     }
-    return DirectMirOwnedCollectionFlow(true, terminal, replacement);
+    return DirectMirOwnedCollectionFlow(true, terminal, replacement, returned_member);
 }

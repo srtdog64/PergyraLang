@@ -2,6 +2,10 @@
 import "../scalar_cfg/direct_mir_scalar_cfg_hash_owner.pgy";
 import "../../../mir_lower/routine_fact_index_schema_owner.pgy";
 
+// This effect is derived from the admitted copying builtin and member flow.
+// It never appears in source-supplied instruction receipts.
+func DirectMirCollectionOwnershipEffectBackingOwnedCopy() -> Int { return 7; }
+
 func DirectMirCollectionOwnershipStateEmpty() -> Int { return 1; }
 func DirectMirCollectionOwnershipStateBorrowed() -> Int { return 2; }
 func DirectMirCollectionOwnershipStateOwned() -> Int { return 3; }

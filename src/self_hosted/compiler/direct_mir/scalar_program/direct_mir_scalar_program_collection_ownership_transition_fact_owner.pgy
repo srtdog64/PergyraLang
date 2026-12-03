@@ -153,9 +153,9 @@ func DirectMirScalarProgramCollectionOwnershipTransitionFactReady(
     }
     row = 0;
     while row < ArrayLength(fact.operation_ordinals) {
-        if fact.operation_ordinals[row] < 0 ||
-            fact.operation_effect_kinds[row] < 1 ||
-            fact.operation_effect_kinds[row] > 5 {
+        let effect: Int = fact.operation_effect_kinds[row];
+        if fact.operation_ordinals[row] < 0 || effect < 1 ||
+            (effect > 5 && effect != DirectMirCollectionOwnershipEffectBackingOwnedCopy()) {
             return false;
         }
         var prior: Int = 0;

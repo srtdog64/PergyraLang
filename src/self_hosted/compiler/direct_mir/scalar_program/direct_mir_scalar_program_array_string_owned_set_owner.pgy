@@ -51,7 +51,8 @@ func DirectMirScalarProgramLlvmArrayStringOwnedSetPreamble(
 ) -> String {
     if !DirectMirScalarProgramArrayStringOwnedSetReached(plan) { return ""; }
     return DirectMirScalarProgramLlvmArrayStringSetHelper(
-        plan.program.array_string_abi, projection_opt, "@pgy_as_set_owned", true);
+        plan.program.array_string_abi, projection_opt, "@pgy_as_set_owned", true,
+        DirectMirCollectionOwnershipBackingCopiesReached(plan.program.collection_ownership));
 }
 
 func DirectMirScalarProgramLlvmArrayStringSetSymbol(
@@ -77,7 +78,8 @@ func DirectMirScalarProgramCArrayStringOwnedSetPreamble(
     let carrier: String = DirectMirScalarProgramCArrayStringCarrierType(
         plan.program.array_string_abi, projection);
     return Concat("#include <stdlib.h>\n", CollectionRuntimeCGuardedReplaceOwnedWithLength(
-        DirectMirScalarProgramCArrayStringOwnedSetFn(), carrier, "length"));
+        DirectMirScalarProgramCArrayStringOwnedSetFn(), carrier, "length",
+        DirectMirCollectionOwnershipBackingCopiesReached(plan.program.collection_ownership)));
 }
 
 func DirectMirScalarProgramCArrayStringSetSymbol(

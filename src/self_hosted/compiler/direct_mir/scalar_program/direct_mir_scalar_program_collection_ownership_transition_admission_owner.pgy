@@ -123,6 +123,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
     var constructor_handoffs: Array<DirectMirCollectionOwnershipConstructorHandoff> = fact.constructor_handoffs;
     var receipt_operations: Array<Int> = fact.operation_ordinals;
     var receipt_effects: Array<Int> = fact.operation_effect_kinds;
+    var returned_members: Array<Bool> = [];
     var cfg_rows: Array<Int> = [];
     // 1 where the row's owned flow issued the replacement of its definition.
     var flow_releases: Array<Int> = [];
@@ -177,7 +178,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                 }
                 ArrayPush(routines, routine); ArrayPush(flow_releases, 0);
                 ArrayPush(locals, matched_local);
-                ArrayPush(bindings, binding);
+                ArrayPush(bindings, binding); ArrayPush(returned_members, false);
                 var initial_state: Int =
                     DirectMirCollectionOwnershipStateEmpty();
                 if index.collection_ownership_facts.element_ownerships[
@@ -226,6 +227,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                         return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
                     }
                     initial_state = flow.terminal;
+                    ArraySet(returned_members, ArrayLength(returned_members) - 1, flow.returned_member);
                     ArrayPush(cfg_rows, ArrayLength(routines) - 1);
                     if flow.replacement { ArraySet(flow_releases, ArrayLength(flow_releases) - 1, 1); }
                 } else if ArrayLength(index.block_starts) != 1 || ArrayLength(writebacks.effects) > 0 {
@@ -315,7 +317,11 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                 // model leaves a retired claim unmet, which fails below.
                 next = states[tracked];
             } else if cfg_tracked {
-                if states[tracked] ==
+                let moved_member_copy: Bool = DirectMirCollectionOwnershipCopyingMemberPush(
+                    storage, operation, returned_members[tracked - ArrayLength(fact.routine_ordinals)], expected_effect, receipt_effect);
+                if moved_member_copy {
+                    cfg_derived_effect = DirectMirCollectionOwnershipEffectBackingOwnedCopy();
+                } else if states[tracked] ==
                         DirectMirCollectionOwnershipStateUnknown() {
                     if expected_effect != 2 || receipt_present {
                         return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();

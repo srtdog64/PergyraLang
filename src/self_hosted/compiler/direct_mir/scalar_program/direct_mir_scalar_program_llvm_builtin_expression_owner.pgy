@@ -17,7 +17,7 @@ func DirectMirScalarProgramLlvmBuiltinExpressionAt(
     owns_array_string_elements: Bool,
     ref arguments: Array<String>, ref argument_types: Array<String>,
     ref argument_kinds: Array<Int>,
-    ref argument_carriages: Array<String>,
+    ref argument_carriages: Array<String>, attached_copy: Bool,
     callable_ordinal: Int, callable_parameter_ordinal: Int,
     ref runtime: DirectMirScalarProgramRuntimeAbiProjection, ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
@@ -66,6 +66,6 @@ func DirectMirScalarProgramLlvmBuiltinExpressionAt(
             kind, result, left, right, arguments, runtime);
     if case_math.matched { return case_math; }
     return DirectMirScalarProgramLlvmStringExpressionAt(
-        kind, result, left_type, left, left_address, right, arguments, runtime,
+        kind, result, left_type, left, left_address, right, attached_copy, arguments, runtime,
         logical_record);
 }

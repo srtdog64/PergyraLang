@@ -7,6 +7,7 @@ import "direct_mir/scalar_program/direct_mir_scalar_program_direct_call_readines
 import "../mir/local_ref_identity_owner.pgy";
 import "../semantic/ast_collection/ast_collection_aggregate_carrier_identity_owner.pgy";
 import "owned_storage_result_recipe_owner.pgy";
+import "owned_return_parameter_origin_owner.pgy";
 import "owned_storage_exclusive_take_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_array_mutation_target_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_hashmap_owner.pgy";
@@ -34,17 +35,6 @@ struct DirectMirOwnedLocalLifetimeFact {
     let payload_cleanup_parameters: Array<Int>;
     let members: DirectMirOwnedMemberReplacements;
     let release: DirectMirOwnedStorageReleasePlan;
-}
-
-// A borrowed String return normalized to an owned copy calls the String
-// concat runtime, so the program must materialize it.
-func DirectMirOwnedLocalLifetimeReturnCloneReached(ref lifetime: DirectMirOwnedLocalLifetimeFact) -> Bool {
-    var graph: Int = 0;
-    while graph < ArrayLength(lifetime.return_clones) {
-        if lifetime.return_clones[graph] { return true; }
-        graph = graph + 1;
-    }
-    return false;
 }
 
 func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
@@ -444,6 +434,9 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         local_row = local_row + 1;
     }
     DirectMirOwnedRecordArrayAppendsRequire(plan, definitions, result_recipes, preserving, transferred, modes, local_recipes, release);
+    if !DirectMirOwnedAttachedResultRetirementReady(plan, result_parameter_ordinals, graph_definitions, local_recipes, transferred) {
+        Die("direct MIR copied String array member has no complete return retirement proof");
+    }
     if DirectMirOwnedLocalLentReleaseLeaves(plan, graph_definitions, graph_returns, transferred, fresh_returns, modes,
             preserving) {
         Die("owned local lent to a ref formal is released while the call result that may hold its storage leaves the routine");

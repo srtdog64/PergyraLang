@@ -136,7 +136,7 @@ func DirectMirScalarCfgEmitProgramC(
     TextBuilderAppend(output, DirectMirIdentityCellCTargetPreamble(plan, target));
     TextBuilderAppend(output, DirectMirScalarCfgStringCPreamble(
         plan, runtime.string_concat,
-        DirectMirOwnedLocalLifetimeReturnCloneReached(lifetime)));
+        DirectMirOwnedStorageResultCloneReached(lifetime.return_clones)));
     let runtime_header_owns_print: Bool =
         runtime_value_header || set_string_runtime_header ||
         compiler_artifact_header || checked_division_header || hashmap_runtime_header ||

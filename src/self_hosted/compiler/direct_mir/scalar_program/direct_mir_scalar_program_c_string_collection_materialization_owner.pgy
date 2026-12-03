@@ -8,6 +8,7 @@ import "direct_mir_scalar_program_c_write_file_materialization_owner.pgy";
 import "direct_mir_scalar_program_runtime_abi_projection_readiness_owner.pgy";
 import "direct_mir_scalar_program_array_string_abi_projection_owner.pgy";
 import "direct_mir_scalar_program_c_array_string_storage_materialization_owner.pgy";
+import "direct_mir_scalar_program_array_string_backing_payload_projection_owner.pgy";
 import "../../../codegen/runtime_abi/string_runtime_owner.pgy";
 
 func DirectMirScalarProgramCStringCollectionMaterialization(
@@ -53,7 +54,8 @@ func DirectMirScalarProgramCStringCollectionMaterialization(
         let projection: DirectMirArrayStringAbiProjection =
             UnwrapOption(projection_opt);
         output = Concat(output, DirectMirScalarProgramCStringArrayStorageBlock(
-            plan.program.array_string_abi, projection));
+            plan.program.array_string_abi, projection,
+            DirectMirCollectionOwnershipBackingCopiesReached(plan.program.collection_ownership)));
     }
     if plan.program.runtime_abi.process_args_id != 0 {
         let projection: DirectMirArrayStringAbiProjection =

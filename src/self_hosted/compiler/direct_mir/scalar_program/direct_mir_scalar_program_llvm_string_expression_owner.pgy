@@ -9,7 +9,7 @@ import "direct_mir_scalar_program_llvm_to_string_expression_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_region_scope_owner.pgy";
 func DirectMirScalarProgramLlvmStringExpressionAt(
     kind: Int, result: String, left_type: String, left: String,
-    left_address: String, right: String,
+    left_address: String, right: String, attached_copy: Bool,
     ref arguments: Array<String>,
     ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact
@@ -29,7 +29,7 @@ func DirectMirScalarProgramLlvmStringExpressionAt(
     if special.matched { return special; }
     let collection: DirectMirScalarProgramLlvmStringExpression =
         DirectMirScalarProgramLlvmStringCollectionExpressionAt(
-            kind, result, left_type, left, left_address, right,
+            kind, result, left_type, left, left_address, right, attached_copy,
             runtime, logical_record);
     if collection.matched { return collection; }
     let window: DirectMirScalarProgramLlvmStringExpression =

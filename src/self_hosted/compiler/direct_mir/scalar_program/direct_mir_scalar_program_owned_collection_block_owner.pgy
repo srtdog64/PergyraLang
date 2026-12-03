@@ -186,7 +186,8 @@ func DirectMirOwnedCollectionBlockOutput(
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     ref receipt_effects: Array<Int>, operation_offset: Int,
     block: Int, target: Int, row: Int, input: Int,
-    local_start: Int, local_end: Int, constructor: Int, stop_operation: Int
+    local_start: Int, local_end: Int, constructor: Int, stop_operation: Int,
+    returned_member: Bool
 ) -> Int {
     if block < 0 || block >= ArrayLength(storage.blocks.operation_starts) ||
         block >= ArrayLength(storage.blocks.operation_counts) { return 0; }
@@ -288,11 +289,14 @@ func DirectMirOwnedCollectionBlockOutput(
             storage, expressions, operation,
             receipt_effects[operation - operation_offset], receiver);
         if effect != 0 && receiver == target {
-            let unknown_elements: Bool =
-                index.collection_ownership_facts.element_ownerships[row] ==
-                    "unknown";
+            let element_class: String = index.collection_ownership_facts.element_ownerships[row];
+            let unknown_elements: Bool = element_class == "unknown" ||
+                (returned_member && element_class == "retired");
+            let backing_copy: Bool = DirectMirCollectionOwnershipCopyingMemberPush(
+                storage, operation, index.collection_ownership_facts.origins[row] == "member-move",
+                effect, receipt_effects[operation - operation_offset]);
             if state % 8 != 2 ||
-                (unknown_elements && effect != 2) ||
+                (unknown_elements && effect != 2 && !backing_copy) ||
                 (!unknown_elements && effect != 1 && effect != 3 &&
                  effect != 4 && effect != 5) {
                 return 0;

@@ -4,22 +4,14 @@ import "direct_mir_scalar_program_runtime_abi_projection_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_target_owner.pgy";
 import "direct_mir_scalar_program_llvm_type_owner.pgy";
 import "../../../codegen/runtime_abi/collection_runtime_owner.pgy";
+import "direct_mir_scalar_program_array_string_backing_payload_projection_owner.pgy";
 func DirectMirScalarProgramLlvmStringCollectionExpressionAt(
-    kind: Int, result: String, left_type: String, left: String, left_address: String, right: String,
+    kind: Int, result: String, left_type: String, left: String, left_address: String, right: String, attached_copy: Bool,
     ref runtime: DirectMirScalarProgramRuntimeAbiProjection, ref logical_record: DirectMirScalarProgramLogicalRecordFact
 ) -> DirectMirScalarProgramLlvmStringExpression {
-    if kind == DirectMirScalarProgramExprArrayDropStorage() {
-        if left_address == "" { return DirectMirScalarProgramLlvmStringExpression(true, false, "", ""); }
-        var descriptor: String = DirectMirScalarProgramLlvmType(left_type);
-        if descriptor == "" {
-            descriptor = DirectMirScalarProgramLlvmLogicalRecordArrayTypeName(logical_record, left_type);
-        }
-        if descriptor == "" { return DirectMirScalarProgramLlvmStringExpression(true, false, "", ""); }
-        var output: String = "  " + result + ".drop.data = extractvalue " + descriptor + " " + left + ", 0\n";
-        output = output + "  call void @free(ptr " + result + ".drop.data)\n";
-        output = output + "  store " + descriptor + " zeroinitializer, ptr " + left_address + "\n";
-        return DirectMirScalarProgramLlvmStringExpression(true, true, output, "");
-    }
+    let storage: DirectMirScalarProgramLlvmStringExpression = DirectMirArrayStringLlvmStorageOperation(
+        kind, result, left_type, left, left_address, logical_record);
+    if storage.matched { return storage; }
     var call: String = "";
     if kind == DirectMirScalarProgramExprProcessArgs() { call = "call %pgy.array.string @" + runtime.process_args.symbol + "()";
     } else if kind == DirectMirScalarProgramExprDirWalk() { call = "call %pgy.array.string @" + runtime.dir_walk.symbol + "(ptr " + left + ")";
@@ -41,7 +33,10 @@ func DirectMirScalarProgramLlvmStringCollectionExpressionAt(
     } else if kind == DirectMirScalarProgramExprArrayStringPushOwned() {
         if left_address == "" || left_type != CompilerAbiLayoutArrayStringTypeName() {
             return DirectMirScalarProgramLlvmStringExpression(true, false, "", ""); }
-        let output: String = Concat("  call void @", Concat(CollectionRuntimeCOwnedStringPushFn(), Concat("(ptr ", Concat(left_address, Concat(", ptr ", Concat(right, ")\n")))))); return DirectMirScalarProgramLlvmStringExpression(true, true, output, "");
+        var push: String = CollectionRuntimeCOwnedStringPushFn();
+        if attached_copy { push = "pgy_string_array_push_attached_export"; }
+        return DirectMirScalarProgramLlvmStringExpression(true, true,
+            "  call void @${push}(ptr ${left_address}, ptr ${right})\n", "");
     } else if kind == DirectMirScalarProgramExprStringSplit() {
         call = Concat("call %pgy.array.string @",
             Concat(runtime.string_split.symbol, Concat("(ptr ",

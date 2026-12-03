@@ -29,7 +29,7 @@ func DirectMirScalarCfgEmitProgramLlvm(
     let output: TextBuilder = TextBuilderNew(4096);
     TextBuilderAppend(output, "@.pgy.log.true = private unnamed_addr constant [5 x i8] c\"true\\00\"\n@.pgy.log.false = private unnamed_addr constant [6 x i8] c\"false\\00\"\n");
     let return_clone_required: Bool =
-        DirectMirOwnedLocalLifetimeReturnCloneReached(lifetime);
+        DirectMirOwnedStorageResultCloneReached(lifetime.return_clones);
     if return_clone_required {
         TextBuilderAppend(output,
             "@pgy.scalar.owned.return.empty = private unnamed_addr constant [1 x i8] c\"\\00\"\n");

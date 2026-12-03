@@ -70,6 +70,26 @@ for installed-driver results and the newly reached callable boundary.
   transfer, hand-off and member cleanup gates. Retry the fixed semantic input
   and the full bootstrap on the candidate.
 
+## Returned String array storage (fixed input 6150)
+
+- **Objective.** Preserve one owner for the descriptor and its copied
+  payloads through a member move, append, and return. Keep inherited
+  element ownership unchanged. Prioritize the verified move, exact payload
+  retirement, and C/LLVM parity in that order.
+- **Owner and consumers.** The typed collection transition joins the live
+  moved member to the intrinsic that copies its String operand. The copy
+  belongs to the current backing and must travel with its descriptor. At
+  the last cleanup, the existing storage or deep recipe still governs
+  inherited elements. C and LLVM use the same runtime payload retirement.
+- **Forbidden fallback.** An unclassified field grants no right to free
+  inherited strings. Appending a copy cannot promote the whole field to
+  owned. A raw ownership flag or an unproved receiver grants no append.
+- **Gates.** Exercise both the early return and the rebuilt result with
+  borrowed and copied strings, growth, and exactly one eventual release.
+  Require C/LLVM execution and sanitizer checks, plus refusal of an
+  unproved member or a second release. Then replay the unchanged fixed
+  artifact on both targets under the existing limits.
+
 ## Next DRV-2 dependency: borrowed record arrays
 
 The callable-envelope diagnostic visited all 8,528 instances in the freshly

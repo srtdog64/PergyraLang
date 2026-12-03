@@ -7,6 +7,17 @@ import "direct_mir_scalar_program_collection_ownership_transition_fact_owner.pgy
 import "../scalar_cfg/direct_mir_scalar_cfg_program_graph_storage_owner.pgy";
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_op_code_owner.pgy";
+
+func DirectMirCollectionOwnershipCopyingMemberPush(
+    ref storage: DirectMirScalarCfgProgramGraphStorage,
+    operation: Int, member_move: Bool, effect: Int, receipt_effect: Int
+) -> Bool {
+    // ExpectedOperationEffect only classifies a statement as effect 1 when
+    // its checked expression root is the explicit copying builtin.
+    return member_move && effect == 1 && receipt_effect == 0 &&
+        storage.operations.kinds[operation] == DirectMirScalarCfgOpExpressionStatement();
+}
+
 func DirectMirCollectionOwnershipExpectedOperationEffect(
     ref storage: DirectMirScalarCfgProgramGraphStorage,
     ref expressions: DirectMirScalarProgramExpressionSet,

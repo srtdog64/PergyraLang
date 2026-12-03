@@ -1,0 +1,110 @@
+// Shared layout and effect projection for copies attached to Array<String> backing.
+import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "direct_mir_scalar_program_collection_ownership_transition_fact_owner.pgy";
+import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
+import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_llvm_type_owner.pgy";
+import "direct_mir_scalar_program_logical_record_array_target_owner.pgy";
+import "../../../codegen/runtime_abi/collection_runtime_owner.pgy";
+import "../../owned_expression_temporary_c_owner.pgy";
+
+func DirectMirCollectionOwnershipBackingCopiesReached(
+    ref fact: DirectMirScalarProgramCollectionOwnershipTransitionFact
+) -> Bool {
+    var row: Int = 0;
+    while row < ArrayLength(fact.operation_effect_kinds) {
+        if fact.operation_effect_kinds[row] == DirectMirCollectionOwnershipEffectBackingOwnedCopy() { return true; }
+        row = row + 1;
+    }
+    return false;
+}
+
+func DirectMirCollectionOwnershipGraphRecordsCopy(
+    ref fact: DirectMirScalarProgramCollectionOwnershipTransitionFact,
+    ref operation_graphs: Array<Int>, graph: Int
+) -> Bool {
+    var row: Int = 0;
+    while row < ArrayLength(fact.operation_ordinals) {
+        if fact.operation_effect_kinds[row] == DirectMirCollectionOwnershipEffectBackingOwnedCopy() &&
+            operation_graphs[fact.operation_ordinals[row]] == graph { return true; }
+        row = row + 1;
+    }
+    return false;
+}
+
+func DirectMirCollectionOwnershipOperationEffectMatches(
+    ref plan: DirectMirScalarCfgGraphPlan, operation: Int, effect: Int
+) -> Bool {
+    if operation < 0 || operation >= ArrayLength(plan.operation_kinds) { return false; }
+    let kind: Int = plan.operation_kinds[operation];
+    if effect == 4 { return kind == DirectMirScalarCfgOpArrayStringSet(); }
+    if effect == 5 { return kind == DirectMirScalarCfgOpArrayStringPop(); }
+    if effect != DirectMirCollectionOwnershipEffectBackingOwnedCopy() { return true; }
+    if kind != DirectMirScalarCfgOpExpressionStatement() { return false; }
+    let graph: Int = plan.program.operation_expression_rows[operation];
+    if graph < 0 || graph >= ArrayLength(plan.program.expressions.graph_roots) { return false; }
+    let root: Int = plan.program.expressions.graph_roots[graph];
+    return root >= 0 && root < ArrayLength(plan.program.expressions.node_kinds) &&
+        plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprArrayStringPushOwned();
+}
+
+func DirectMirArrayStringBackingCopyAt(ref plan: DirectMirScalarCfgGraphPlan, kind: Int, graph: Int, node: Int) -> Bool {
+    return kind == DirectMirScalarProgramExprArrayStringPushOwned() &&
+        node == plan.program.expressions.graph_roots[graph] &&
+        DirectMirCollectionOwnershipGraphRecordsCopy(plan.program.collection_ownership,
+            plan.program.operation_expression_rows, graph);
+}
+
+func DirectMirArrayStringCStorageOperation(
+    kind: Int, left_type: String, left: String, right: String, retired_edges: Int, attached_copy: Bool
+) -> Option<String> {
+    if kind == DirectMirScalarProgramExprArrayDropStorage() {
+        if left_type == CompilerAbiLayoutArrayStringTypeName() {
+            return Some(CollectionRuntimeCDropStorageFn(2) + "(&" + left + ")");
+        }
+        return Some("(free(" + left + ".data), memset(&" + left + ", 0, sizeof(" + left + ")))");
+    }
+    if kind == DirectMirScalarProgramExprArrayStringDropOwned() {
+        return Some(CollectionRuntimeCOwnedStringDropFn() + "(&" + left + ")");
+    }
+    if kind == DirectMirScalarProgramExprArrayStringPushOwned() {
+        var push: String = CollectionRuntimeCOwnedStringPushFn();
+        if attached_copy { push = "pgy_as_push_attached"; }
+        return Some(DirectMirOwnedStringCopyingPushCExpression(left, right, retired_edges, push));
+    }
+    return None;
+}
+
+func DirectMirArrayStringLlvmStorageOperation(
+    kind: Int, result: String, left_type: String, left: String, left_address: String,
+    ref logical_record: DirectMirScalarProgramLogicalRecordFact
+) -> DirectMirScalarProgramLlvmStringExpression {
+    if kind == DirectMirScalarProgramExprArrayDropStorage() {
+        if left_address == "" { return DirectMirScalarProgramLlvmStringExpression(true, false, "", ""); }
+        if left_type == CompilerAbiLayoutArrayStringTypeName() {
+            let drop: String = CollectionRuntimeCDropStorageFn(2);
+            return DirectMirScalarProgramLlvmStringExpression(true, true,
+                "  call void @${drop}(ptr ${left_address})\n", "");
+        }
+        var descriptor: String = DirectMirScalarProgramLlvmType(left_type);
+        if descriptor == "" {
+            descriptor = DirectMirScalarProgramLlvmLogicalRecordArrayTypeName(logical_record, left_type);
+        }
+        if descriptor == "" { return DirectMirScalarProgramLlvmStringExpression(true, false, "", ""); }
+        var output: String = "  " + result + ".drop.data = extractvalue " + descriptor + " " + left + ", 0\n";
+        output = output + "  call void @free(ptr " + result + ".drop.data)\n";
+        output = output + "  store " + descriptor + " zeroinitializer, ptr " + left_address + "\n";
+        return DirectMirScalarProgramLlvmStringExpression(true, true, output, "");
+    }
+    return DirectMirScalarProgramLlvmStringExpressionMissing();
+}
+
+func DirectMirScalarProgramLlvmBackingStringPayloads() -> String {
+    let owned: String = CollectionRuntimeCOwnedStringDropFn();
+    let storage: String = CollectionRuntimeCDropStorageFn(2);
+    return "declare void @pgy_string_array_push_attached_export(ptr, ptr)\n" +
+        "declare void @pgy_string_array_retire_element_export(ptr, ptr)\n" +
+        "declare void @pgy_string_array_drop_attached_export(ptr, i32)\n\n" +
+        "define internal void @${owned}(ptr %array) {\n  call void @pgy_string_array_drop_attached_export(ptr %array, i32 1)\n  ret void\n}\n\n" +
+        "define internal void @${storage}(ptr %array) {\n  call void @pgy_string_array_drop_attached_export(ptr %array, i32 0)\n  ret void\n}\n\n";
+}

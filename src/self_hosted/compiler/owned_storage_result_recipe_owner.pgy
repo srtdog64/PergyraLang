@@ -20,59 +20,15 @@ func DirectMirOwnedLocalFreshOrigin(inout origins: Array<Int>, node: Int) -> Boo
 // first field's retirement recipe. It is distinct from an unproved recipe.
 func DirectMirOwnedStorageRecipeAliasCovered() -> Int { return -2; }
 
-// A callable result aliases one formal only when every value return names the
-// same exact parameter. Missing or mixed return sources remain unproved.
-func DirectMirOwnedResultParameterOrdinal(
-    ref plan: DirectMirScalarCfgGraphPlan, routine: Int
-) -> Int {
-    if routine < 0 || routine >= ArrayLength(plan.routines.return_types) {
-        return -1;
+// A borrowed String return normalized to an owned copy calls the String
+// concat runtime, so the program must materialize it.
+func DirectMirOwnedStorageResultCloneReached(ref return_clones: Array<Bool>) -> Bool {
+    var graph: Int = 0;
+    while graph < ArrayLength(return_clones) {
+        if return_clones[graph] { return true; }
+        graph = graph + 1;
     }
-    var found: Bool = false;
-    var ordinal: Int = -1;
-    var block: Int = plan.routines.block_starts[routine];
-    let end: Int = block + plan.routines.block_counts[routine];
-    while block < end {
-        let graph: Int = plan.program.block_return_expression_rows[block];
-        if graph >= 0 {
-            let root: Int = plan.program.expressions.graph_roots[graph];
-            if plan.program.expressions.node_kinds[root] !=
-                    DirectMirScalarProgramExprParameter() {
-                return -1;
-            }
-            let candidate: Int =
-                plan.program.expressions.node_parameter_ordinals[root];
-            if candidate < 0 || candidate >=
-                    plan.routines.parameter_counts[routine] ||
-                plan.routines.parameter_types[
-                    plan.routines.parameter_starts[routine] + candidate] !=
-                    plan.routines.return_types[routine] ||
-                (plan.routines.parameter_carriages[
-                    plan.routines.parameter_starts[routine] + candidate] !=
-                        "value" &&
-                 plan.routines.parameter_carriages[
-                    plan.routines.parameter_starts[routine] + candidate] !=
-                        "owner-handle") ||
-                (found && candidate != ordinal) {
-                return -1;
-            }
-            ordinal = candidate;
-            found = true;
-        }
-        block = block + 1;
-    }
-    if found { return ordinal; }
-    return -1;
-}
-
-func DirectMirOwnedResultParameterOrdinals(ref plan: DirectMirScalarCfgGraphPlan) -> Array<Int> {
-    var ordinals: Array<Int> = [];
-    var routine: Int = 0;
-    while routine < ArrayLength(plan.routines.return_types) {
-        ArrayPush(ordinals, DirectMirOwnedResultParameterOrdinal(plan, routine));
-        routine = routine + 1;
-    }
-    return ordinals;
+    return false;
 }
 
 func DirectMirOwnedParameterOccursOnceInGraph(

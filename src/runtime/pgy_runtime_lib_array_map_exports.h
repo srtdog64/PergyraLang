@@ -220,6 +220,27 @@ PGY_DEFINE_ARRAY_EXPORTS(Double, double)
 PGY_DEFINE_ARRAY_EXPORTS(Bool, bool)
 PGY_DEFINE_ARRAY_EXPORTS(String, char *)
 
+#include "pgy_runtime_string_array_payloads.h"
+
+void pgy_string_array_push_attached_export(PgyArray_String *array, const char *element)
+{
+    pgy_array_push_String(array, pgy_string_array_record_copy(&array->allocator, element));
+}
+
+void pgy_string_array_retire_element_export(const PgyArray_String *array, const char *element)
+{
+    pgy_string_array_retire_element(array->allocator, element);
+}
+
+void pgy_string_array_drop_attached_export(PgyArray_String *array, int retire_inherited)
+{
+    if (array == NULL)
+        return;
+    pgy_string_array_retire_payloads(&array->allocator, (const char *const *)array->data,
+                                     array->length, retire_inherited != 0);
+    pgy_array_drop_String(array);
+}
+
 /* Explicit owner pair for compiler semantic scratch arrays. Unlike the
  * ordinary exported Array<String> push, this path duplicates its input so
  * the matching drop owns every element it releases. */

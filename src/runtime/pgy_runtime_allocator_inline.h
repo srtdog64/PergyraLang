@@ -1,4 +1,5 @@
 #include "pgy_runtime_linkage.h"
+#include "pgy_runtime_allocator_types.h"
 /* `max_align_t` is used by pgy_realloc below. Include its header here rather
  * than relying on the including translation unit to have pulled it in: the
  * self-host codegen bootstrap compiles emitted C that does not, and the header
@@ -7,33 +8,6 @@
 /* =================================================================
  * Allocator Interface
  * ================================================================= */
-
-typedef enum {
-    PGY_ALLOC_SYSTEM,
-    PGY_ALLOC_TRACING,
-    PGY_ALLOC_DEBUG,
-    PGY_ALLOC_POOL,
-    PGY_ALLOC_SCRATCH,
-    PGY_ALLOC_RESULT,
-    PGY_ALLOC_PERSISTENT
-} PgyAllocatorKind;
-
-typedef struct {
-    char   *buffer;
-    size_t  capacity;
-    size_t  offset;
-} PgyPoolAllocatorState;
-
-typedef struct {
-    PgyAllocatorKind kind;
-    bool             trace_enabled;
-    bool             debug_enabled;
-    size_t           allocations;
-    size_t           deallocations;
-    size_t           bytes_in_use;
-    size_t           peak_bytes;
-    PgyPoolAllocatorState *pool;
-} PgyAllocator;
 
 PGY_RT_DECL void
 pgy_allocator_record_alloc(PgyAllocator *alloc, size_t size)

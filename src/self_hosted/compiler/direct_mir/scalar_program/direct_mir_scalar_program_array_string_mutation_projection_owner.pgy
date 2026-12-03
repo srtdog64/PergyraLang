@@ -35,13 +35,13 @@ func DirectMirScalarProgramLlvmArrayStringSetMaterialization(
     projection_opt: Option<DirectMirArrayStringAbiProjection>
 ) -> String {
     return DirectMirScalarProgramLlvmArrayStringSetHelper(
-        fact, projection_opt, "@pgy_as_set", false);
+        fact, projection_opt, "@pgy_as_set", false, false);
 }
 
 func DirectMirScalarProgramLlvmArrayStringSetHelper(
     ref fact: DirectMirScalarProgramArrayStringAbiFact,
     projection_opt: Option<DirectMirArrayStringAbiProjection>,
-    symbol: String, retire_replaced: Bool
+    symbol: String, retire_replaced: Bool, backing_copies: Bool
 ) -> String {
     let projection: DirectMirArrayStringAbiProjection =
         DirectMirScalarProgramLlvmArrayStringMutationProjection(
@@ -62,7 +62,9 @@ func DirectMirScalarProgramLlvmArrayStringSetHelper(
         output = Concat(output, Concat("\n  %replaced = load ptr, ptr %slot, align ", align));
     }
     output = Concat(output, Concat("\n  store ptr %value, ptr %slot, align ", align));
-    if retire_replaced {
+    if retire_replaced && backing_copies {
+        output = output + "\n  call void @pgy_string_array_retire_element_export(ptr %array, ptr %replaced)";
+    } else if retire_replaced {
         output = Concat(output, "\n  call void @free(ptr %replaced)");
     }
     return Concat(output, "\n  ret void\n}\n\n");

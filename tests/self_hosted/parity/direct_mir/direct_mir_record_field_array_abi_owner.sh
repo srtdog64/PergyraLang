@@ -131,6 +131,46 @@ for invalid in "$name.retained" "$name.borrowed"; do
     done
 done
 
+name=direct_mir_mixed_array_string_return
+produce_mir "$name"
+printf 'borrowed\ncopied\n9\n0\n' > "$WORK_DIR/$name.expected"
+for backend in c llvm; do project_and_run "$name" "$backend" 1; done
+
+fixture="$ROOT_DIR/tests/self_hosted/fixtures/$name.pgy"
+sed -e 's/^func Main() -> Void {/func Observe(value: Rows) -> Void { Log(ArrayLength(value.labels)); }\n\nfunc Main() -> Void {/' \
+    -e '/Log(ArrayLength(unchanged.labels));/a\    Observe(result);' \
+    "$fixture" > "$WORK_DIR/$name.unproved-retirement.pgy"
+produce_mir "$name.unproved-retirement" "$WORK_REL/$name.unproved-retirement.pgy"
+
+"$PYTHON_BIN" - "$WORK_DIR/$name.mir.json" "$WORK_DIR/$name.wrong-field.mir.json" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as source:
+    document = json.load(source)
+routine = next(row for row in document["routines"] if row["name"] == "Append")
+move = next(row for row in routine["collection_ownership_facts"] if row["origin"] == "member-move")
+record = next(row for row in document["decls"] if row["name"] == "Rows")
+other = next(field for field in record["fields"] if field["name"] == "ready")
+move["origin_syntax_id"] = other["source_syntax_id"]
+with open(sys.argv[2], "w", encoding="utf-8") as output:
+    json.dump(document, output)
+PY
+for invalid in wrong-field unproved-retirement; do
+    for backend in c llvm; do
+        output="$WORK_REL/$name.$invalid.$backend"
+        diagnostic="$WORK_DIR/$name.$invalid.$backend.refusal"
+        if (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" \
+            "$WORK_REL/$name.$invalid.mir.json" -o "$output") > "$diagnostic" 2>&1; then
+            fail "$backend admitted $invalid for a returned String array"
+        fi
+        [[ ! -e "$ROOT_DIR/$output" ]] || fail "$backend published $invalid"
+        if [[ "$invalid" == unproved-retirement ]]; then
+            grep -Fq 'no complete return retirement proof' "$diagnostic" || fail "$backend did not reach caller retirement"
+        fi
+    done
+done
+
 name=direct_mir_nested_record_array_mutation
 "$PYTHON_BIN" - "$WORK_DIR/$name.mir.json" "$WORK_DIR/$name.wrong-formal.mir.json" <<'PY'
 import json
@@ -223,4 +263,4 @@ for case in stale-predecessor:indexed_assignment_target missing-value:graph-sequ
     done
 done
 
-echo "[$LABEL] PASS: Array programs equal to native on C and LLVM; owned append cleanup and invalid ownership and ABI refusals verified"
+echo "[$LABEL] PASS: C/LLVM Array parity, append and return cleanup, and ownership and ABI refusals"

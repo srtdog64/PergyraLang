@@ -168,7 +168,7 @@ func DirectMirScalarProgramCExpressionValues(
                     DirectMirScalarProgramArrayStringLiteralOwnsElements(
                         expressions, node, routines, routine),
                     node, expressions.node_callable_rows[node],
-                    retire[node - start],
+                    retire[node - start], DirectMirArrayStringBackingCopyAt(plan, kind, expression_row, node),
                     runtime, logical_record, referenced_enum,
                     array_string_abi, array_string_projection);
             if IsSome(builtin_value) { value = UnwrapOption(builtin_value); }

@@ -1,0 +1,33 @@
+struct Rows {
+    labels: Array<String>;
+    ready: Bool;
+}
+
+func Seed(ready: Bool) -> Rows {
+    let labels: Array<String> = [];
+    return Rows(labels, ready);
+}
+
+func Append(input: Rows, append: Bool) -> Rows {
+    if !append { return input; }
+    var labels: Array<String> = input.labels;
+    ArrayPush(labels, "borrowed");
+    var index: Int = 0;
+    while index < 8 {
+        ArrayPushOwnedString(labels, Concat("copied", ""));
+        index = index + 1;
+    }
+    return Rows(labels, true);
+}
+
+func Main() -> Void {
+    let seed: Rows = Seed(true);
+    let empty: Rows = Seed(false);
+    let updated: Rows = Append(seed, true);
+    let result: Rows = Append(updated, false);
+    let unchanged: Rows = Append(empty, false);
+    Log(result.labels[0]);
+    Log(result.labels[1]);
+    Log(ArrayLength(result.labels));
+    Log(ArrayLength(unchanged.labels));
+}
