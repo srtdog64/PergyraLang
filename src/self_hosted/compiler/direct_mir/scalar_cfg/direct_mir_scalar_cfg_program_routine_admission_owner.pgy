@@ -151,8 +151,8 @@ func DirectMirScalarCfgProgramAppendRoutine(
     let value_offset: Int = ArrayLength(storage.values.value_names);
     let block_offset: Int = ArrayLength(storage.blocks.succ_true);
     let operation_offset: Int = ArrayLength(storage.operations.kinds);
-    let phi_offset: Int =
-        ArrayLength(storage.operations.phi_predecessor_blocks);
+    let expression_offset: Int = ArrayLength(expressions.graph_starts);
+    let phi_offset: Int = ArrayLength(storage.operations.phi_predecessor_blocks);
     let values: DirectMirScalarCfgProgramValueStorage =
         DirectMirScalarCfgProgramValuesAppendRoutine(
             storage.values, locals, types, block_offset);
@@ -438,7 +438,7 @@ func DirectMirScalarCfgProgramAppendRoutine(
             DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                 collection_ownership, admitted.routines.source_json, admitted.routines.source_json_extent,
                 input.index, appended_storage, expressions, callables,
-                signature, logical_record, routine_ordinal, local_offset, operation_offset,
+                signature, logical_record, routine_ordinal, local_offset, operation_offset, expression_offset,
                 DirectMirScalarCfgRangeCollectionBodyBlocks(routine_ranges)
             );
         if !collection_ownership.valid {

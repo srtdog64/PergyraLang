@@ -96,7 +96,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     routine: Int,
     local_offset: Int,
-    operation_offset: Int, element_blocks: Array<Int>
+    operation_offset: Int, expression_offset: Int, element_blocks: Array<Int>
 ) -> DirectMirScalarProgramCollectionOwnershipTransitionFact {
     if !fact.valid || fact.digest != 0 || !index.valid ||
         !index.collection_ownership_facts.valid ||
@@ -196,6 +196,16 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                 var preceding_generation: Int = 0;
                 var constructor: Int = -1;
                 var handoff_state: Int = 0;
+                var writebacks: DirectMirCollectionOwnershipInoutGraphs =
+                    DirectMirCollectionOwnershipInoutGraphs(true, []);
+                if origin == "empty-literal" && !owned && !retired && !handed {
+                    writebacks = DirectMirCollectionOwnershipInoutAppendGraphs(
+                        fact, storage, expressions, callables, expression_offset, routine, matched_local);
+                    if !writebacks.valid || (ArrayLength(writebacks.appends) > 0 &&
+                        DirectMirArrayStringElementLoanLeavesRoutine(storage, expressions, routine, matched_local)) {
+                        return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
+                    }
+                }
                 if origin == "clone" && retired &&
                     index.collection_ownership_facts.element_ownerships[ownership_row] == "retired" {
                     let field: MirCallHandoffConstructorField = MirCallHandoffConstructorFieldForBinding(
@@ -217,9 +227,9 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                     initial_state = flow.terminal;
                     ArrayPush(cfg_rows, ArrayLength(routines) - 1);
                     if flow.replacement { ArraySet(flow_releases, ArrayLength(flow_releases) - 1, 1); }
-                } else if ArrayLength(index.block_starts) != 1 {
+                } else if ArrayLength(index.block_starts) != 1 || ArrayLength(writebacks.appends) > 0 {
                     initial_state = DirectMirCollectionOwnershipCfgTerminalState(
-                        index, storage, expressions, receipt_plan.effect_kinds,
+                        index, storage, expressions, receipt_plan.effect_kinds, writebacks.appends,
                         operation_offset, routine, matched_local,
                         initial_state, origin == "empty-literal", !retired && !handed,
                         ArrayLength(routines) - 1, -1, preceding_generation, handoff_state, exit_states
@@ -232,7 +242,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                             storage.routines.operation_counts[routine], matched_local, field.callee, field.ordinal);
                         if constructor < 0 { return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid(); }
                         initial_state = DirectMirCollectionOwnershipCfgTerminalState(
-                            index, storage, expressions, receipt_plan.effect_kinds,
+                            index, storage, expressions, receipt_plan.effect_kinds, writebacks.appends,
                             operation_offset, routine, matched_local, initial_state, true, false,
                             ArrayLength(routines) - 1, constructor, preceding_generation, handoff_state, exit_states);
                     }
@@ -265,6 +275,14 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
         let receipt_row: Int = operation - operation_offset;
         let receipt_effect: Int = receipt_plan.effect_kinds[receipt_row];
         let receipt_present: Bool = receipt_effect != 0;
+        if receipt_effect != 1 && storage.operations.kinds[operation] == DirectMirScalarCfgOpArrayStringValueResultPush() {
+            let graph: Int = storage.operations.expression_rows[operation];
+            let root: Int = expressions.graph_roots[graph];
+            // A fresh String cannot reach copy-out as a borrowed element.
+            if DirectMirScalarProgramFreshStringExpressionKind(expressions.node_kinds[root]) {
+                return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
+            }
+        }
         let receipt_receiver: Int =
             receipt_plan.receiver_binding_syntax_ids[receipt_row];
         let receipt_source: Int =

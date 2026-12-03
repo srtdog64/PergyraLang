@@ -264,6 +264,14 @@ differs between caller paths.
   element state for the existing replacement and exit release. The reduced
   loop checks repeated births and early exits with an allocation observer,
   and absent evidence must refuse deep retirement.
+  Verify a callee's element effect from the admitted operations for its
+  exact value-result formal and their existing receipts. Use the routine's
+  typed graph interval to plan these call effects once per affected local
+  before the fixed point. A body with another mutation or a descriptor use
+  that can escape cannot provide the append proof. A local that adopts the
+  proof cannot combine it with a call whose writeback is unproved. Keep
+  calls to bodies outside the admitted prefix out of the proof. Keep the
+  return and loop-reentry cleanup on the existing transition fact.
 
 - **Objective.** Compile the fixed DRV-2 through the existing C and LLVM
   graph plan while preserving the owner of each backing. Integrate the

@@ -1,8 +1,15 @@
-// Backend-independent mutation policy for Array<String> parameters.
+// Mutation and copy-out element ownership for Array<String> parameters.
 
 import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_op_code_owner.pgy";
 import "direct_mir_scalar_program_owned_array_string_parameter_target_owner.pgy";
+
+import "direct_mir_scalar_program_collection_ownership_transition_fact_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_program_graph_storage_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_program_routine_partition_owner.pgy";
+import "direct_mir_scalar_program_array_mutation_kind_owner.pgy";
+import "direct_mir_scalar_program_callable_inventory_owner.pgy";
+import "direct_mir_scalar_program_direct_call_readiness_owner.pgy";
 
 func DirectMirScalarProgramArrayStringParameterMutationReady(
     ref plan: DirectMirScalarCfgGraphPlan,
@@ -15,4 +22,140 @@ func DirectMirScalarProgramArrayStringParameterMutationReady(
             kind == DirectMirScalarCfgOpArrayStringPop()) &&
         DirectMirScalarProgramOwnedArrayStringMutationParameterAt(
             plan.routines, routine, parameter);
+}
+
+struct DirectMirCollectionOwnershipInoutEffect {
+    let owned_append: Bool;
+    let proved: Bool;
+}
+
+struct DirectMirCollectionOwnershipInoutGraphs {
+    let valid: Bool;
+    let appends: Array<Int>;
+}
+
+func DirectMirCollectionOwnershipFormalUsedInGraph(
+    ref expressions: DirectMirScalarProgramExpressionSet, graph: Int, parameter: Int
+) -> Bool {
+    if graph < 0 { return false; }
+    var node: Int = expressions.graph_starts[graph];
+    let end: Int = node + expressions.graph_counts[graph];
+    while node < end {
+        if expressions.node_kinds[node] == DirectMirScalarProgramExprParameter() &&
+            expressions.node_parameter_ordinals[node] == parameter { return true; }
+        node = node + 1;
+    }
+    return false;
+}
+
+// The formal's ordinal determines its copy-out descriptor. A body may leave
+// it alone or append independently owned elements. An unclassified use of the
+// descriptor cannot prove an element class for the caller to retire.
+func DirectMirCollectionOwnershipInoutParameterEffect(
+    ref fact: DirectMirScalarProgramCollectionOwnershipTransitionFact,
+    ref storage: DirectMirScalarCfgProgramGraphStorage,
+    ref expressions: DirectMirScalarProgramExpressionSet,
+    callee: Int, parameter: Int, caller: Int
+) -> DirectMirCollectionOwnershipInoutEffect {
+    if callee >= caller { return DirectMirCollectionOwnershipInoutEffect(false, false); }
+    var block: Int = DirectMirScalarProgramRoutinePartitionStart(storage.routines.block_counts, callee);
+    let block_end: Int = block + storage.routines.block_counts[callee];
+    var appended: Bool = false;
+    var proved: Bool = true;
+    while block < block_end {
+        if DirectMirCollectionOwnershipFormalUsedInGraph(expressions,
+                storage.blocks.condition_expression_rows[block], parameter) ||
+            DirectMirCollectionOwnershipFormalUsedInGraph(expressions,
+                storage.blocks.return_expression_rows[block], parameter) {
+            proved = false;
+        }
+        var operation: Int = storage.blocks.operation_starts[block];
+        let end: Int = operation + storage.blocks.operation_counts[block];
+        while operation < end {
+            let kind: Int = storage.operations.kinds[operation];
+            if DirectMirScalarProgramArrayMutationParameterTargetKind(kind) &&
+                storage.operations.left_locals[operation] == -1 &&
+                storage.operations.right_locals[operation] == parameter {
+                if kind == DirectMirScalarCfgOpArrayStringValueResultPush() &&
+                    DirectMirScalarProgramCollectionOwnershipOperationEffect(fact, operation) == 1 {
+                    appended = true;
+                } else {
+                    proved = false;
+                }
+            }
+            if DirectMirCollectionOwnershipFormalUsedInGraph(expressions,
+                    storage.operations.expression_rows[operation], parameter) ||
+                DirectMirCollectionOwnershipFormalUsedInGraph(expressions,
+                    storage.operations.secondary_expression_rows[operation], parameter) {
+                proved = false;
+            }
+            operation = operation + 1;
+        }
+        block = block + 1;
+    }
+    return DirectMirCollectionOwnershipInoutEffect(appended, proved);
+}
+
+func DirectMirCollectionOwnershipInoutAppendGraphs(
+    ref fact: DirectMirScalarProgramCollectionOwnershipTransitionFact,
+    ref storage: DirectMirScalarCfgProgramGraphStorage,
+    ref expressions: DirectMirScalarProgramExpressionSet,
+    ref callables: DirectMirScalarCfgProgramCallableInventory,
+    graph_start: Int, routine: Int, local_row: Int
+) -> DirectMirCollectionOwnershipInoutGraphs {
+    var appends: Array<Int> = [];
+    var all_proved: Bool = true;
+    var graph: Int = graph_start;
+    while graph < ArrayLength(expressions.graph_starts) {
+        var node: Int = expressions.graph_starts[graph];
+        let end: Int = node + expressions.graph_counts[graph];
+        var graph_appends: Bool = false;
+        while node < end {
+            let callee: Int = expressions.node_callable_rows[node];
+            if expressions.node_kinds[node] == DirectMirScalarProgramExprDirectCall() &&
+                DirectMirScalarCfgProgramCallableInventoryOrdinalReady(callables, callee) {
+                let argument_view: DirectMirScalarProgramArgumentView =
+                    DirectMirScalarProgramArgumentViewFromNode(expressions, node);
+                let callable: Int = callee - 1;
+                var ordinal: Int = 0;
+                var uses: Int = 0;
+                var call_appends: Bool = false;
+                while ordinal < argument_view.count && ordinal < callables.parameter_counts[callable] {
+                    let argument: Int = DirectMirScalarProgramArgumentViewAt(expressions, argument_view, ordinal);
+                    if argument >= 0 && expressions.node_kinds[argument] == DirectMirScalarProgramExprLocal() &&
+                        expressions.node_local_rows[argument] == local_row {
+                        uses = uses + 1;
+                        let parameter: Int = callables.parameter_starts[callable] + ordinal;
+                        if callables.parameter_carriages[parameter] == "value-result" &&
+                            callables.parameter_types[parameter] == CompilerAbiLayoutArrayStringTypeName() {
+                            let effect: DirectMirCollectionOwnershipInoutEffect =
+                                DirectMirCollectionOwnershipInoutParameterEffect(
+                                    fact, storage, expressions, callee, ordinal, routine);
+                            if effect.owned_append { call_appends = true; }
+                            if !effect.proved { all_proved = false; }
+                        }
+                    }
+                    ordinal = ordinal + 1;
+                }
+                if call_appends {
+                    graph_appends = true;
+                    if uses != 1 { all_proved = false; }
+                }
+            }
+            node = node + 1;
+        }
+        if graph_appends { ArrayPush(appends, graph); }
+        graph = graph + 1;
+    }
+    return DirectMirCollectionOwnershipInoutGraphs(
+        all_proved || ArrayLength(appends) == 0, appends);
+}
+
+func DirectMirCollectionOwnershipInoutAppendInGraph(ref appends: Array<Int>, graph: Int) -> Bool {
+    var row: Int = 0;
+    while row < ArrayLength(appends) {
+        if appends[row] == graph { return true; }
+        row = row + 1;
+    }
+    return false;
 }

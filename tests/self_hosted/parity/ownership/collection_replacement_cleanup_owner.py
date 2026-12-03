@@ -89,7 +89,7 @@ handoff_source = 'tests/self_hosted/parity/fixture/loop_constructor_handoff_reti
 handoff_mir = work / 'handoff.mir.json'
 emitted = run('handoff.mir', [driver, '--emit-mir-json-verified', handoff_source, '-o', handoff_mir.relative_to(root)])
 require(emitted.returncode == 0 and handoff_mir.exists(), 'constructor handoff MIR production failed')
-handoff_mutations = []
+ownership_mutations = []
 for mutation in ['missing-constructor-handoff', 'wrong-constructor-field']:
     document = json.loads(handoff_mir.read_text())
     ledger = next(routine['call_handoff'] for routine in document['routines'] if routine['name'] == 'Tally')
@@ -103,7 +103,7 @@ for mutation in ['missing-constructor-handoff', 'wrong-constructor-field']:
         action['parameter_index'] += 10
     target = work / (mutation + '.mir.json')
     target.write_text(json.dumps(document, separators=(',', ':')))
-    handoff_mutations.append((mutation, target))
+    ownership_mutations.append((mutation, target))
 
 early_exit = work / 'exit-before-handoff.pgy'
 early_exit.write_text((root / handoff_source).read_text().replace(
@@ -122,7 +122,7 @@ skip_handoff_mir = work / 'repeat-before-handoff.mir.json'
 emitted = run('repeat-before-handoff.mir', [driver, '--emit-mir-json-verified', skip_handoff.relative_to(root),
               '-o', skip_handoff_mir.relative_to(root)])
 require(emitted.returncode == 0 and skip_handoff_mir.exists(), 're-entry control MIR production failed')
-handoff_mutations.append(('repeat-before-handoff', skip_handoff_mir))
+ownership_mutations.append(('repeat-before-handoff', skip_handoff_mir))
 
 explicit_push_mir = work / 'explicit-owned-push.mir.json'
 emitted = run('explicit-owned-push.mir', [driver, '--emit-mir-json-verified',
@@ -150,12 +150,27 @@ retired_clone_mir.write_text(json.dumps(document, separators=(',', ':')))
 action['parameter_index'] = 0
 wrong_clone_field_mir = work / 'wrong-returned-clone-field.mir.json'
 wrong_clone_field_mir.write_text(json.dumps(document, separators=(',', ':')))
-handoff_mutations.append(('wrong-returned-clone-field', wrong_clone_field_mir))
+ownership_mutations.append(('wrong-returned-clone-field', wrong_clone_field_mir))
 ledger['actions'].remove(action)
 ledger['action_count'] -= 1
 missing_clone_capture_mir = work / 'missing-returned-clone-capture.mir.json'
 missing_clone_capture_mir.write_text(json.dumps(document, separators=(',', ':')))
-handoff_mutations.append(('missing-returned-clone-capture', missing_clone_capture_mir))
+ownership_mutations.append(('missing-returned-clone-capture', missing_clone_capture_mir))
+
+writeback_mir = work / 'owned-inout-writeback.mir.json'
+emitted = run('owned-inout-writeback.mir', [driver, '--emit-mir-json-verified',
+              'tests/self_hosted/parity/fixture/inout_owned_string_writeback.pgy',
+              '-o', writeback_mir.relative_to(root)])
+require(emitted.returncode == 0 and writeback_mir.exists(), 'inout writeback MIR production failed')
+document = json.loads(writeback_mir.read_text())
+callee = next(routine for routine in document['routines'] if routine['name'] == 'Append')
+owned_pushes = [instruction for block in callee['blocks'] for instruction in block['instructions']
+                if (instruction.get('collection_ownership_receipt') or {}).get('kind') == 'owned-string-push']
+require(len(owned_pushes) == 1, 'writeback control needs one owned append receipt')
+owned_pushes[0]['collection_ownership_receipt'] = None
+missing_append_receipt = work / 'missing-inout-append-receipt.mir.json'
+missing_append_receipt.write_text(json.dumps(document, separators=(',', ':')))
+ownership_mutations.append(('missing-inout-append-receipt', missing_append_receipt))
 
 for backend, extension in [('c', 'c'), ('llvm', 'll')]:
     extra = [] if backend == 'c' else [runtime]
@@ -215,7 +230,8 @@ for backend, extension in [('c', 'c'), ('llvm', 'll')]:
                                    ('exit-before-handoff', early_exit_mir, b'0\n0\n19\n7\n'),
                                    ('explicit-owned-push', explicit_push_mir, b'header: ownership check done\n'),
                                    ('returned-clone', returned_clone_mir, b'owner snapshot\n'),
-                                   ('retired-constructor-clone', retired_clone_mir, b'owner snapshot\n')]:
+                                   ('retired-constructor-clone', retired_clone_mir, b'owner snapshot\n'),
+                                   ('owned-inout-writeback', writeback_mir, b'1\n4\n-1\n-1\nfalse\n1\n')]:
         stem = name + '.' + backend
         artifact = work / (name + '.' + extension)
         emitted = run(stem + '.emit', [driver, '--mir-json-backend=' + backend,
@@ -237,6 +253,11 @@ for backend, extension in [('c', 'c'), ('llvm', 'll')]:
                         '-Wl,--wrap=malloc,--wrap=realloc,--wrap=free', '-DPGY_EXPECT_ALLOCATIONS=4',
                         f'-DPGY_EXPECT_BYTES={freed_bytes}', '-DPGY_EXPECT_PEAK=4']
             memory = f'ownership: allocations=4 frees=4 live=0 freed_bytes={freed_bytes} peak=4\n'.encode()
+        elif name == 'owned-inout-writeback':
+            observer = [root / 'tests/cases/collection_replacement/observe_alloc.c',
+                        '-Wl,--wrap=malloc,--wrap=realloc,--wrap=free', '-DPGY_EXPECT_ALLOCATIONS=55',
+                        '-DPGY_EXPECT_BYTES=1096', '-DPGY_EXPECT_PEAK=7']
+            memory = b'ownership: allocations=55 frees=55 live=0 freed_bytes=1096 peak=7\n'
         built = run(stem + '.build', flags + [sanitized, *extra, *observer, '-lm', '-o', exe])
         require(built.returncode == 0, stem + ' sanitizer build failed')
         executed = run(stem + '.run', [exe], env=env, timeout=10)
@@ -245,7 +266,7 @@ for backend, extension in [('c', 'c'), ('llvm', 'll')]:
         summary['runs'].append({'input': name, 'backend': backend,
                                 'artifact_sha256': hashlib.sha256(artifact.read_bytes()).hexdigest(),
                                 'memory': memory.decode().strip() or 'ASan/LSan clean'})
-    for mutation, source in handoff_mutations:
+    for mutation, source in ownership_mutations:
         artifact = work / (mutation + '.' + extension)
         rejected = run(backend + '.' + mutation, [driver, '--mir-json-backend=' + backend,
                        source.relative_to(root), '-o', artifact.relative_to(root)])

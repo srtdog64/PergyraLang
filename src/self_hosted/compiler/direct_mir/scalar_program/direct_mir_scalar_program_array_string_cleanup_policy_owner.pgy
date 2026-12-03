@@ -113,9 +113,10 @@ func DirectMirScalarProgramArrayStringCleanupDropSymbol(
         if by_exit { Die("direct MIR Array<String> exit cleanup lacks an ownership transfer proof"); }
         return "";
     }
-    // The exit schedule covers receipt-tracked partial retirement in Void
-    // routines too. The other Void cases still have no Array cleanup plan.
-    if transfer_operation < 0 && !by_exit && routine != plan.routines.entrypoint_ordinal &&
+    // The exit schedule and the deep replacement proof cover owned elements
+    // in Void routines as well. The other Void cases still have no plan.
+    let deep: Bool = transition >= 0 && plan.program.collection_ownership.replacement_modes[transition] == 2;
+    if transfer_operation < 0 && !by_exit && !deep && routine != plan.routines.entrypoint_ordinal &&
         plan.routines.return_types[routine] == "Void" { return ""; }
     if !DirectMirScalarProgramArrayStringLocalCleanupRequired(
             plan, routine, local_row, transition) { return ""; }

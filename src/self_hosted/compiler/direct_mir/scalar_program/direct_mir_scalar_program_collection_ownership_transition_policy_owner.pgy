@@ -7,7 +7,6 @@ import "direct_mir_scalar_program_collection_ownership_transition_fact_owner.pgy
 import "../scalar_cfg/direct_mir_scalar_cfg_program_graph_storage_owner.pgy";
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_op_code_owner.pgy";
-
 func DirectMirCollectionOwnershipExpectedOperationEffect(
     ref storage: DirectMirScalarCfgProgramGraphStorage,
     ref expressions: DirectMirScalarProgramExpressionSet,
@@ -88,8 +87,10 @@ func DirectMirCollectionOwnershipNextState(
          state == DirectMirCollectionOwnershipStateOwned()) {
         return DirectMirCollectionOwnershipStateRetired();
     }
-    if effect == 4 && state == DirectMirCollectionOwnershipStateOwned() {
-        return DirectMirCollectionOwnershipStateOwned();
+    if effect == 4 && (state == DirectMirCollectionOwnershipStateOwned() ||
+        state == DirectMirCollectionOwnershipStateEmpty()) {
+        // An indexed replacement checks its bound before touching the buffer.
+        return state;
     }
     if effect == 5 && state == DirectMirCollectionOwnershipStateOwned() {
         return DirectMirCollectionOwnershipStateOwned();
