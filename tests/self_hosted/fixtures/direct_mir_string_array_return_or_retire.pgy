@@ -14,6 +14,9 @@ func Seed(ready: Bool) -> Rows {
 
 func Pack(value: Rows) -> Envelope { return Envelope(value); }
 func Open(value: Envelope) -> Rows { return value.rows; }
+func RowsReached(ref value: Rows) -> Bool {
+    return ArrayLength(value.labels) == 9 && ArrayLength(value.notes) == 9;
+}
 func EmptyResult(value: Rows) -> Rows {
     var empty: Rows = Seed(true);
     empty.ready = false;
@@ -32,7 +35,10 @@ func Append(input: Rows, append: Bool) -> Rows {
         ArrayPushOwnedString(notes, Concat("other", ""));
         index = index + 1;
     }
-    return Open(Pack(Rows(labels, notes, false)));
+    let extended: Rows = Rows(labels, notes, false);
+    let reached: Bool = RowsReached(extended);
+    if !reached { Log("missing rows"); }
+    return Open(Pack(extended));
 }
 
 func Main() -> Void {
@@ -47,4 +53,12 @@ func Main() -> Void {
     Log(ArrayLength(empty.labels));
     Log(kept.notes[1]);
     Log(ArrayLength(empty.notes));
+    var sequence: Rows = Seed(true);
+    var iteration: Int = 0;
+    while iteration < 3 {
+        sequence = Append(sequence, iteration != 1);
+        iteration = iteration + 1;
+    }
+    Log(ArrayLength(sequence.labels));
+    Log(ArrayLength(sequence.notes));
 }

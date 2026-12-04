@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Canonical Bool leaves populate Array<Bool> without a source-text fallback.
+# Typed Bool expressions produce one array in source order.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -35,7 +35,7 @@ grep -Fq '"expr0":"[true, false, true]"' "$MIR" ||
     fail "producer omitted the populated Array<Bool> canary"
 [[ "$(grep -o '"kind":"bool_literal"' "$MIR" | wc -l)" -ge 3 ]] ||
     fail "producer omitted ordered Bool leaves"
-printf 'first\nsecond\nthird\n' >"$WORK_DIR/expected.run"
+printf 'first\nsecond\nthird\nmember\nleft\nright\nordered\n' >"$WORK_DIR/expected.run"
 
 for backend in c llvm; do
     extension="$backend"; [[ "$backend" == llvm ]] && extension="ll"
@@ -53,10 +53,6 @@ for backend in c llvm; do
     if [[ "$backend" == c ]]; then
         grep -Fq 'static pgy_ab pgy_array_bool_populated_literal_' "$artifact" ||
             fail "C artifact omitted the populated Array<Bool> owner"
-        grep -Fq 'out.data[0] = true;' "$artifact" ||
-            fail "C artifact omitted the first Bool store"
-        grep -Fq 'out.data[1] = false;' "$artifact" ||
-            fail "C artifact omitted the second Bool store"
         command=("$CC" -x c -std=c11 -fwrapv "$artifact")
         if pgy_selfhost_emitted_c_uses_runtime_headers "$artifact"; then
             command+=("-I$ROOT_DIR/src" "-I$ROOT_DIR/src/runtime" -pthread)

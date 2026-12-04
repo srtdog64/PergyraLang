@@ -2,11 +2,13 @@
 import "owned_storage_release_plan_owner.pgy";
 import "owned_local_call_carriage_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_owned_array_string_move_use_owner.pgy";
+import "../semantic/ast_collection/ast_collection_aggregate_carrier_identity_owner.pgy";
 
 func DirectMirConstructorHandoffOutputDisjoint(
     ref plan: DirectMirScalarCfgGraphPlan, type_name: String,
-    owns_elements: Bool, depth: Int
+    owns_elements: Bool, whole_record: Bool, depth: Int
 ) -> Bool {
+    if whole_record { return SemanticAstCollectionAggregateStorageFreeScalarField(type_name); }
     if type_name == "Void" || type_name == "Int" || type_name == "Long" ||
         type_name == "Bool" || type_name == "Float" || type_name == "Double" ||
         type_name == CompilerAbiLayoutArrayIntTypeName() ||
@@ -18,7 +20,7 @@ func DirectMirConstructorHandoffOutputDisjoint(
     let end: Int = field + plan.program.logical_record.field_counts[record];
     while field < end {
         if !DirectMirConstructorHandoffOutputDisjoint(plan,
-                plan.program.logical_record.field_types[field], owns_elements, depth + 1) { return false; }
+                plan.program.logical_record.field_types[field], owns_elements, whole_record, depth + 1) { return false; }
         field = field + 1;
     }
     return true;
@@ -26,7 +28,7 @@ func DirectMirConstructorHandoffOutputDisjoint(
 
 func DirectMirConstructorHandoffGraphConfined(
     ref plan: DirectMirScalarCfgGraphPlan, graph: Int, routine: Int, local_row: Int,
-    owns_elements: Bool, ref preserving: HashMap<String, Int>
+    owns_elements: Bool, whole_record: Bool, ref preserving: HashMap<String, Int>
 ) -> Bool {
     if graph < 0 { return true; }
     let uses: Int = DirectMirScalarProgramExpressionGraphLocalUseCount(plan.program.expressions, graph, local_row);
@@ -48,13 +50,13 @@ func DirectMirConstructorHandoffGraphConfined(
                         "readonly-ref" { return false; }
                 let callee: Int = plan.program.expressions.node_callable_rows[node];
                 if !DirectMirConstructorHandoffOutputDisjoint(plan, plan.routines.return_types[callee],
-                        owns_elements, 0) { return false; }
+                        owns_elements, whole_record, 0) { return false; }
                 var formal: Int = plan.routines.parameter_starts[callee];
                 let formal_end: Int = formal + plan.routines.parameter_counts[callee];
                 while formal < formal_end {
                     if plan.routines.parameter_carriages[formal] != "readonly-ref" &&
                         !DirectMirConstructorHandoffOutputDisjoint(plan,
-                            plan.routines.parameter_types[formal], owns_elements, 0) { return false; }
+                            plan.routines.parameter_types[formal], owns_elements, whole_record, 0) { return false; }
                     formal = formal + 1;
                 }
                 seen = seen + 1;
@@ -86,7 +88,8 @@ func DirectMirConstructorHandoffBorrowedLocalChanged(
 
 func DirectMirConstructorHandoffRecordConfined(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int, local_row: Int, capture: Int,
-    owns_elements: Bool, ref borrowed: Array<Int>, ref preserving: HashMap<String, Int>
+    owns_elements: Bool, ref borrowed: Array<Int>, ref preserving: HashMap<String, Int>,
+    return_graph: Int
 ) -> Bool {
     let first: Int = plan.routines.block_starts[routine];
     let count: Int = plan.routines.block_counts[routine];
@@ -114,8 +117,10 @@ func DirectMirConstructorHandoffRecordConfined(
                 if DirectMirScalarProgramExpressionGraphLocalUseCount(plan.program.expressions, graph, local_row) > 0 ||
                     DirectMirScalarProgramExpressionGraphLocalUseCount(plan.program.expressions, secondary, local_row) > 0 {
                     if state < 0 || changes ||
-                        !DirectMirConstructorHandoffGraphConfined(plan, graph, routine, local_row, owns_elements, preserving) ||
-                        !DirectMirConstructorHandoffGraphConfined(plan, secondary, routine, local_row, owns_elements, preserving) {
+                        !DirectMirConstructorHandoffGraphConfined(plan, graph, routine, local_row,
+                            owns_elements, return_graph >= 0, preserving) ||
+                        !DirectMirConstructorHandoffGraphConfined(plan, secondary, routine, local_row,
+                            owns_elements, return_graph >= 0, preserving) {
                         return false;
                     }
                     if state == 0 { needs_incoming = true; }
@@ -124,10 +129,11 @@ func DirectMirConstructorHandoffRecordConfined(
             }
             operation = operation + 1;
         }
+        let returned: Int = plan.program.block_return_expression_rows[block];
         if DirectMirScalarProgramExpressionGraphLocalUseCount(plan.program.expressions,
                 plan.program.block_condition_expression_rows[block], local_row) > 0 ||
-            !DirectMirScalarProgramReturnExpressionLocalUseAbsent(plan.program.expressions,
-                plan.program.block_return_expression_rows[block], local_row) { return false; }
+            (returned != return_graph && !DirectMirScalarProgramReturnExpressionLocalUseAbsent(
+                plan.program.expressions, returned, local_row)) { return false; }
         ArrayPush(needs_record, needs_incoming);
         ArrayPush(ending, state);
         ArrayPush(reached, false);
@@ -193,7 +199,7 @@ func DirectMirConstructorHandoffFieldRecipe(
 ) -> Int {
     let type_name: String = plan.program.expressions.node_types[child];
     let kind: Int = plan.program.expressions.node_kinds[child];
-    if DirectMirConstructorHandoffOutputDisjoint(plan, type_name, true, 0) &&
+    if DirectMirConstructorHandoffOutputDisjoint(plan, type_name, true, false, 0) &&
         DirectMirOwnedLocalStorageMode(plan, type_name, 0) == 0 { return -1; }
     if kind == DirectMirScalarProgramExprParameter() {
         let ordinal: Int = plan.program.expressions.node_parameter_ordinals[child];
@@ -287,7 +293,7 @@ func DirectMirOwnedConstructorHandoffs(
                 field = field + 1;
             }
             if !DirectMirConstructorHandoffRecordConfined(plan, routine, target, operation,
-                    owns_elements, borrowed, preserving) {
+                    owns_elements, borrowed, preserving, -1) {
                 Die("direct MIR constructor handoff can leave the record's lifetime");
             }
             field = 0;

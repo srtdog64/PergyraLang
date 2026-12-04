@@ -118,7 +118,7 @@ func DirectMirScalarCfgProgramLlvmOperation(
     if kind == DirectMirScalarCfgOpExpressionDefinition() {
         let result: Int = plan.operation_result_values[operation];
         let owned_local: Int = plan.value_local_rows[result];
-        if owned_local >= 0 && lifetime.local_modes[owned_local] > 0 {
+        if owned_local >= 0 && lifetime.local_modes[owned_local] > 0 && !lifetime.returning_rebinds[operation] {
             output = output + DirectMirOwnedLocalLlvmRelease(plan, lifetime.release, lifetime.local_recipes[owned_local],
                 "%pgy.local.${owned_local}", "%pgy.replacement.${operation}.${owned_local}",
                 DirectMirOwnedMemberModeLocalPointer(plan, owned_local, true));

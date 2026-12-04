@@ -123,7 +123,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
     var constructor_handoffs: Array<DirectMirCollectionOwnershipConstructorHandoff> = fact.constructor_handoffs;
     var receipt_operations: Array<Int> = fact.operation_ordinals;
     var receipt_effects: Array<Int> = fact.operation_effect_kinds;
-    var returned_members: Array<Bool> = [];
+    var return_sources: Array<DirectMirCollectionOwnershipReturnSource> = fact.return_sources;
     var cfg_rows: Array<Int> = [];
     // 1 where the row's owned flow issued the replacement of its definition.
     var flow_releases: Array<Int> = [];
@@ -178,7 +178,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                 }
                 ArrayPush(routines, routine); ArrayPush(flow_releases, 0);
                 ArrayPush(locals, matched_local);
-                ArrayPush(bindings, binding); ArrayPush(returned_members, false);
+                ArrayPush(bindings, binding); ArrayPush(return_sources, DirectMirCollectionOwnershipReturnSource(-1, -1));
                 var initial_state: Int =
                     DirectMirCollectionOwnershipStateEmpty();
                 if index.collection_ownership_facts.element_ownerships[
@@ -227,7 +227,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                         return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
                     }
                     initial_state = flow.terminal;
-                    ArraySet(returned_members, ArrayLength(returned_members) - 1, flow.returned_member);
+                    ArraySet(return_sources, ArrayLength(return_sources) - 1, flow.return_source);
                     ArrayPush(cfg_rows, ArrayLength(routines) - 1);
                     if flow.replacement { ArraySet(flow_releases, ArrayLength(flow_releases) - 1, 1); }
                 } else if ArrayLength(index.block_starts) != 1 || ArrayLength(writebacks.effects) > 0 {
@@ -258,11 +258,12 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                 ArrayPush(states, initial_state);
                 ArrayPush(constructor_handoffs, DirectMirCollectionOwnershipConstructorHandoff(constructor, handoff_state));
                 if handed { ArrayPush(handed_off, 1); } else { ArrayPush(handed_off, 0); }
+                var returned_node: Int = -1;
                 if retired && index.collection_ownership_facts.origins[
                         ownership_row] == "empty-literal" &&
                     DirectMirScalarProgramOwnedArrayStringReturnTransferBlock(
                         storage, expressions, logical_record, routine,
-                        matched_local, signature.return_type, false) >= 0 {
+                        matched_local, signature.return_type, false, returned_node) >= 0 {
                     ArrayPush(
                         aggregate_return_transfer_rows,
                         ArrayLength(states) - 1);
@@ -318,7 +319,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                 next = states[tracked];
             } else if cfg_tracked {
                 let moved_member_copy: Bool = DirectMirCollectionOwnershipCopyingMemberPush(
-                    storage, operation, returned_members[tracked - ArrayLength(fact.routine_ordinals)], expected_effect, receipt_effect);
+                    storage, operation, return_sources[tracked].node >= 0, expected_effect, receipt_effect);
                 if moved_member_copy {
                     cfg_derived_effect = DirectMirCollectionOwnershipEffectBackingOwnedCopy();
                 } else if states[tracked] ==
@@ -481,6 +482,6 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
     }
     return DirectMirScalarProgramCollectionOwnershipTransitionFact(
         true, 0, routines, locals, bindings, states, exit_states, replacements, handed_off,
-        constructor_handoffs, receipt_operations, receipt_effects
+        constructor_handoffs, return_sources, receipt_operations, receipt_effects
     );
 }

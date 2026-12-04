@@ -25,6 +25,42 @@ struct DirectMirCollectionOwnershipConstructorHandoff {
     let element_state: Int;
 }
 
+struct DirectMirCollectionOwnershipReturnSource {
+    let node: Int;
+    let capture: Int;
+}
+
+func DirectMirCollectionOwnershipReturnSourceDigest(
+    hash: Long, ref sources: Array<DirectMirCollectionOwnershipReturnSource>
+) -> Long {
+    var digest: Long = hash;
+    var row: Int = 0;
+    while row < ArrayLength(sources) {
+        digest = DirectMirCfgHashInt(digest, sources[row].node);
+        digest = DirectMirCfgHashInt(digest, sources[row].capture);
+        row = row + 1;
+    }
+    return digest;
+}
+
+func DirectMirCollectionOwnershipTransferReady(
+    constructor: DirectMirCollectionOwnershipConstructorHandoff,
+    result: DirectMirCollectionOwnershipReturnSource, handed_off: Int, terminal: Int
+) -> Bool {
+    let retired: Bool = terminal == DirectMirCollectionOwnershipStateRetired();
+    if result.node < -1 || result.capture < -1 || (result.capture >= 0 && result.node < 0) ||
+        (result.node >= 0 && (!retired || handed_off != 0 || constructor.operation != -1)) ||
+        handed_off < 0 || handed_off > 1 || constructor.operation < -1 { return false; }
+    if constructor.operation < 0 {
+        return constructor.element_state == 0 &&
+            (handed_off == 0 || (!retired && terminal != DirectMirCollectionOwnershipStateByExit()));
+    }
+    return (handed_off == 1 || (retired && constructor.element_state == DirectMirCollectionOwnershipStateOwned())) &&
+        constructor.element_state >= DirectMirCollectionOwnershipStateEmpty() &&
+        constructor.element_state <= DirectMirCollectionOwnershipStateOwned() &&
+        terminal != DirectMirCollectionOwnershipStateUnknown();
+}
+
 func DirectMirCollectionOwnershipConstructorHandoffDigest(
     hash: Long, ref handoffs: Array<DirectMirCollectionOwnershipConstructorHandoff>
 ) -> Long {

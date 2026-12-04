@@ -102,6 +102,22 @@ See the [executed return controls and fixed-input replay](../truth/evidence/2026
 The [builder and empty-exit controls](../truth/evidence/2026-12-04_string_array_field_return_and_empty_exit.md)
 record the scoped result, named-holder refusal and current fixed-input replay.
 
+### Focused verification before the next replay
+
+- For 6150, retain the exact source binding and field through a named
+  constructor result, a returned field and the caller's rebind. Test a
+  replaced or retained holder as a falsifier before granting retirement.
+  A repeated `value = Update(value)` keeps the entry recipe only when one
+  initial definition and every later assignment preserve that recipe. The
+  emitters skip the previous-value release only at those proved assignments.
+- For 6617, admit the member expression through the existing typed array
+  literal spine and MIR use owner. Both emitters consume the ordered Bool
+  operands under the registered Bool array ABI. Preserve refusal of an
+  invalid element, spine, use or ABI row.
+- Run the unchanged full input when both focused boundaries pass. If a
+  backend passes 6617 and reaches the existing deadline, measure phase
+  timings and repair only the one or two repeated operations that block it.
+
 ## Next DRV-2 dependency: borrowed record arrays
 
 The callable-envelope diagnostic visited all 8,528 instances in the freshly

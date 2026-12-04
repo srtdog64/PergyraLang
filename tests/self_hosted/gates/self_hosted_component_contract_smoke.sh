@@ -1718,7 +1718,7 @@ require_max_lines \
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_array_int_populated_literal_readiness_owner.pgy" 110
 require_max_lines \
-    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_array_int_populated_literal_expression_owner.pgy" 32
+    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_populated_scalar_array_expression_owner.pgy" 32
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_array_int_populated_literal_materialization_owner.pgy" 85
 require_max_lines \

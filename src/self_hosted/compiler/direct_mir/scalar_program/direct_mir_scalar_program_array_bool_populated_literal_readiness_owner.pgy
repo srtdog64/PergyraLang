@@ -1,4 +1,4 @@
-// Ordered canonical Bool operands carried by a populated Array<Bool> literal.
+// Ordered typed Bool operands carried by a populated Array<Bool> literal.
 
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
 
@@ -41,17 +41,9 @@ func DirectMirScalarProgramArrayBoolPopulatedLiteralNodeReady(
     while row < ArrayLength(operands) {
         let operand: Int = operands[row];
         if operand < 0 || operand >= node ||
-            facts.node_kinds[operand] !=
-                DirectMirScalarProgramExprBoolLiteral() ||
-            facts.node_types[operand] != CompilerAbiLayoutBoolTypeName() ||
-            (facts.node_literals[operand] != "true" &&
-             facts.node_literals[operand] != "false") ||
-            facts.node_lefts[operand] != -1 ||
-            facts.node_rights[operand] != -1 ||
-            facts.node_local_rows[operand] != -1 ||
-            facts.node_parameter_ordinals[operand] != -1 ||
-            facts.node_member_ordinals[operand] != -1 ||
-            facts.node_callable_rows[operand] != -1 { return false; }
+            facts.node_types[operand] != CompilerAbiLayoutBoolTypeName() {
+            return false;
+        }
         row = row + 1;
     }
     return true;

@@ -1,17 +1,22 @@
 // C evaluates every element once, in source order, before materialization.
 import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
 
-func DirectMirScalarProgramCArrayIntPopulatedLiteralExpression(
+func DirectMirScalarProgramCPopulatedScalarArrayExpression(
     kind: Int, expression_node: Int, arguments: Array<String>
 ) -> Option<String> {
-    if kind != DirectMirScalarProgramExprArrayIntPopulatedLiteral() {
+    var element_type: String = "int64_t";
+    var materializer: String = "pgy_array_int_populated_literal_";
+    if kind == DirectMirScalarProgramExprArrayBoolPopulatedLiteral() {
+        element_type = "bool";
+        materializer = "pgy_array_bool_populated_literal_";
+    } else if kind != DirectMirScalarProgramExprArrayIntPopulatedLiteral() {
         return None;
     }
     if ArrayLength(arguments) < 1 {
-        Die("populated Array<Int> requires admitted element values");
+        Die("populated scalar array requires admitted element values");
     }
     let name: String = "pgy_array_values_" + ToString(expression_node);
-    var output: String = "({ int64_t " + name + "[" +
+    var output: String = "({ " + element_type + " " + name + "[" +
         ToString(ArrayLength(arguments)) + "]; ";
     var row: Int = 0;
     while row < ArrayLength(arguments) {
@@ -19,6 +24,6 @@ func DirectMirScalarProgramCArrayIntPopulatedLiteralExpression(
             arguments[row] + "; ";
         row = row + 1;
     }
-    return Some(output + "pgy_array_int_populated_literal_" +
+    return Some(output + materializer +
         ToString(expression_node) + "(" + name + "); })");
 }

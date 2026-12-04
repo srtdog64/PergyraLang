@@ -416,9 +416,18 @@ func SemanticAstCollectionAggregateCarrierRestorationsReady(
                             !SemanticAstCollectionAggregateResultTransferAt(
                                 result_transfer, statements,
                                 function_id, syntax_id) {
-                            plan.diagnostic_syntax_id = syntax_id;
-                            plan.diagnostic_reason = "carrier_local_use";
-                            return false;
+                            var edge: Int = -1;
+                            if returned_restoration && root_slot % 3 == AstExpressionLaneValue() {
+                                edge = SemanticAstCollectionAggregateReturnedHolderCaptureEdge(
+                                    artifact, constructors, locals, inferred_types, surfaces,
+                                    result_transfer.matched_source_holder_ids, surface,
+                                    plan.carrier_scope_ids[carrier], root, node, field_id);
+                            }
+                            if !SemanticAstCollectionAggregateReleaseRecordLineageEdge(edge, plan) {
+                                plan.diagnostic_syntax_id = syntax_id;
+                                plan.diagnostic_reason = "carrier_local_use";
+                                return false;
+                            }
                         }
                         let aggregate_use: Int =
                             SemanticAstCollectionAggregateValueBindingForNode(

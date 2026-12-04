@@ -1,6 +1,7 @@
 // CFG fixed point for actual owned-local execution witnesses.
 import "direct_mir_scalar_program_owned_collection_block_owner.pgy";
 import "direct_mir_scalar_program_owned_array_string_move_flow_owner.pgy";
+import "direct_mir_scalar_program_collection_ownership_transition_fact_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_program_routine_partition_owner.pgy";
 
 func DirectMirCollectionOwnershipConstructorHandoffOperation(
@@ -73,9 +74,60 @@ func DirectMirOwnedCollectionConstructorReturnCoversCapture(
     return DirectMirScalarProgramOwnedArrayStringMoveExitPathsCovered(storage, routine, capture_block, returns);
 }
 
+// The named result records the exact eager field use and its defining op.
+func DirectMirOwnedCollectionNamedReturnCapture(
+    ref storage: DirectMirScalarCfgProgramGraphStorage,
+    ref expressions: DirectMirScalarProgramExpressionSet,
+    ref logical_record: DirectMirScalarProgramLogicalRecordFact,
+    routine: Int, target: Int, return_type: String, definition: Int, definition_block: Int,
+    inout source_node: Int
+) -> Int {
+    let start: Int = DirectMirScalarProgramRoutinePartitionStart(storage.routines.operation_counts, routine);
+    let end: Int = start + storage.routines.operation_counts[routine];
+    var capture: Int = -1;
+    var operation: Int = start;
+    while operation < end {
+        let graph: Int = storage.operations.expression_rows[operation];
+        let value: Int = storage.operations.result_values[operation];
+        if value >= 0 && value < ArrayLength(storage.values.value_local_rows) &&
+            graph >= 0 && graph < ArrayLength(expressions.graph_roots) &&
+            storage.operations.kinds[operation] == DirectMirScalarCfgOpExpressionDefinition() &&
+            storage.operations.secondary_expression_rows[operation] == -1 &&
+            DirectMirScalarProgramExpressionGraphLocalUseCount(expressions, graph, target) > 0 {
+            let holder: Int = storage.values.value_local_rows[value];
+            if holder >= 0 && holder < ArrayLength(storage.values.local_types) &&
+                DirectMirScalarProgramLogicalRecordRow(logical_record, storage.values.local_types[holder]) >= 0 {
+                let node: Int = DirectMirScalarProgramOwnedArrayStringReturnFieldNode(
+                    expressions, logical_record, graph, target, CompilerAbiLayoutArrayStringTypeName(), true);
+                var returned_holder: Int = -1;
+                if node >= 0 && DirectMirScalarProgramOwnedArrayStringReturnTransferBlock(
+                        storage, expressions, logical_record, routine, holder, return_type, true, returned_holder) >= 0 {
+                    let block: Int = DirectMirScalarProgramOwnedArrayStringMoveOperationBlock(storage, routine, operation);
+                    let consumed: Array<Int> = [block];
+                    if capture >= 0 ||
+                        !DirectMirScalarProgramOwnedArrayStringMoveEagerPathReady(expressions, graph, node) ||
+                        !DirectMirScalarProgramOwnedArrayStringMoveCallLastUseReady(storage, expressions, routine,
+                            operation, graph, target, block, definition, definition_block) ||
+                        !DirectMirScalarProgramOwnedArrayStringMoveExitPathsCovered(
+                            storage, routine, definition_block, consumed) { return -1; }
+                    capture = operation;
+                    source_node = node;
+                }
+            }
+        }
+        operation = operation + 1;
+    }
+    return capture;
+}
+
 // `replacement`: the one definition releases the live generation it replaces
 // (DirectMirOwnedCollectionDefinitionReleasesPrior at its fixed-point reach).
-struct DirectMirOwnedCollectionFlow { ok: Bool; terminal: Int; replacement: Bool; returned_member: Bool; }
+struct DirectMirOwnedCollectionFlow {
+    let ok: Bool;
+    let terminal: Int;
+    let replacement: Bool;
+    let return_source: DirectMirCollectionOwnershipReturnSource;
+}
 
 func DirectMirOwnedCollectionFlowFrom(
     ref index: MirRoutineFactIndex, ref storage: DirectMirScalarCfgProgramGraphStorage,
@@ -86,7 +138,8 @@ func DirectMirOwnedCollectionFlowFrom(
     ref receipt_effects: Array<Int>, operation_offset: Int,
     routine: Int, target: Int, row: Int, constructor: Int
 ) -> DirectMirOwnedCollectionFlow {
-    let invalid: DirectMirOwnedCollectionFlow = DirectMirOwnedCollectionFlow(false, 0, false, false);
+    let no_return_source: DirectMirCollectionOwnershipReturnSource = DirectMirCollectionOwnershipReturnSource(-1, -1);
+    let invalid: DirectMirOwnedCollectionFlow = DirectMirOwnedCollectionFlow(false, 0, false, no_return_source);
     let count: Int = ArrayLength(index.block_starts);
     let start: Int = DirectMirScalarProgramRoutinePartitionStart(storage.routines.block_counts, routine);
     let local_start: Int = DirectMirScalarProgramRoutinePartitionStart(
@@ -113,8 +166,8 @@ func DirectMirOwnedCollectionFlowFrom(
     var return_transfer_block: Int = -1;
     let call_result: Bool = index.collection_ownership_facts.origins[row] == "call-result" &&
         index.collection_ownership_facts.element_ownerships[row] == "retired";
-    let member_result: Bool = index.collection_ownership_facts.origins[row] == "member-move" &&
-        index.collection_ownership_facts.dispositions[row] == "retired";
+    let member_move: Bool = index.collection_ownership_facts.origins[row] == "member-move";
+    let retired_claim: Bool = index.collection_ownership_facts.dispositions[row] == "retired";
     if call_result && signature.return_type != CompilerAbiLayoutArrayStringTypeName() { return invalid; }
     var check_forwarding_result: Bool = false;
     var inputs: Array<Int> = [];
@@ -134,7 +187,7 @@ func DirectMirOwnedCollectionFlowFrom(
             end > ArrayLength(storage.operations.result_values) ||
             end > ArrayLength(storage.operations.expression_rows) { return invalid; }
         while operation < end {
-            if member_result && !check_forwarding_result {
+            if member_move && !check_forwarding_result {
                 var receiver: Int = -1;
                 let receipt: Int = receipt_effects[operation - operation_offset];
                 let effect: Int = DirectMirCollectionOwnershipExpectedOperationEffect(
@@ -162,16 +215,25 @@ func DirectMirOwnedCollectionFlowFrom(
         block = block + 1;
     }
     if definitions != 1 { return invalid; }
-    if call_result || member_result {
+    var return_node: Int = -1;
+    var capture: Int = -1;
+    if call_result || (member_move && (retired_claim || check_forwarding_result)) {
         return_transfer_block = DirectMirScalarProgramOwnedArrayStringReturnTransferBlock(
             storage, expressions, logical_record, routine, target, signature.return_type,
-            check_forwarding_result);
+            check_forwarding_result, return_node);
         if return_transfer_block >= 0 {
             if return_transfer_block < start || return_transfer_block >= start + count ||
                 !index.block_reachable[return_transfer_block - start] { return invalid; }
         } else if call_result { return invalid; }
+        else if check_forwarding_result {
+            return_node = -1;
+            capture = DirectMirOwnedCollectionNamedReturnCapture(storage, expressions, logical_record,
+                routine, target, signature.return_type, definition_operation, start + definition_block, return_node);
+        }
     }
-    let returned_member: Bool = member_result && return_transfer_block >= 0;
+    let returned_member: Bool = member_move && (return_transfer_block >= 0 || capture >= 0);
+    var transfer_operation: Int = constructor;
+    if capture >= 0 { transfer_operation = capture; }
     if constructor >= 0 {
         let capture_block: Int = DirectMirScalarProgramOwnedArrayStringMoveOperationBlock(storage, routine, constructor);
         if capture_block < start || capture_block >= start + count || !index.block_reachable[capture_block - start] ||
@@ -204,7 +266,7 @@ func DirectMirOwnedCollectionFlowFrom(
                         index, storage, expressions, callables, signature,
                         logical_record, receipt_effects,
                         operation_offset, start + block, target, row, joined,
-                        local_start, local_end, constructor, -1, returned_member);
+                        local_start, local_end, transfer_operation, -1, returned_member);
                     if output == 0 { return invalid; }
                     if start + block == return_transfer_block {
                         // Only this typed return edge ends the live generation.
@@ -221,7 +283,7 @@ func DirectMirOwnedCollectionFlowFrom(
         iteration = iteration + 1;
     }
     if changed { return invalid; }
-    let retired: Bool = index.collection_ownership_facts.dispositions[row] == "retired";
+    let retired: Bool = retired_claim || returned_member;
     var terminals: Int = 0;
     block = 0;
     while block < count {
@@ -254,10 +316,12 @@ func DirectMirOwnedCollectionFlowFrom(
             index, storage, expressions, callables, signature,
             logical_record, receipt_effects, operation_offset,
             start + definition_block, target, row, inputs[definition_block],
-            local_start, local_end, constructor, definition_operation, returned_member);
+            local_start, local_end, transfer_operation, definition_operation, returned_member);
         if reach == 0 { return invalid; }
         replacement = (reach / 2) % 2 == 1 &&
             DirectMirOwnedCollectionDefinitionReleasesPrior(definition_producer, reach);
     }
-    return DirectMirOwnedCollectionFlow(true, terminal, replacement, returned_member);
+    var return_source: DirectMirCollectionOwnershipReturnSource = no_return_source;
+    if returned_member { return_source = DirectMirCollectionOwnershipReturnSource(return_node, capture); }
+    return DirectMirOwnedCollectionFlow(true, terminal, replacement, return_source);
 }

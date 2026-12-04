@@ -279,6 +279,44 @@ func SemanticAstCollectionAggregateRestorationForValue(
     return matched == 1;
 }
 
+// The field is consumed at the immutable holder's definition. Its terminal
+// result witness must name that same holder on every exit after the move.
+func SemanticAstCollectionAggregateReturnedHolderCaptureEdge(
+    ref artifact: AstTreeArtifact, ref constructors: SemanticAstNominalConstructorFacts,
+    ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref holders: Array<Int>,
+    surface: Int, scope: Int, root: Int, argument: Int, field_id: Int
+) -> Int {
+    let holder: Int = surfaces.node_ids[surface];
+    if ArrayLength(holders) == 0 { return -1; }
+    var row: Int = 0;
+    while row < ArrayLength(holders) {
+        if holders[row] != holder { return -1; }
+        row = row + 1;
+    }
+    let mode: Option<Int> = TypedAstArenaLocalWriteMode(artifact.arena, holder);
+    let holder_scope: Option<Int> = SemanticAstEnclosingBlockNode(artifact.arena, holder);
+    if !IsSome(mode) || UnwrapOption(mode) != 0 ||
+        !IsSome(holder_scope) || UnwrapOption(holder_scope) != scope { return -1; }
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, root);
+    if !call.ok { return -1; }
+    var matched: Int = -1;
+    var next: Int = argument + 1;
+    while next <= root {
+        let edge: SemanticCallArgumentEdgeView =
+            SemanticCallArgumentEdgeFromGraph(surfaces.expression_graph, next);
+        if edge.ok && edge.argument_node == argument {
+            let field: SemanticAstCollectionConstructorFieldIdentity =
+                SemanticAstCollectionConstructorStorageEscapeField(
+                    artifact, constructors, locals, inferred_types, surfaces, surface, edge);
+            if matched >= 0 || edge.call_node != call.call_node || !field.ok ||
+                field.field_syntax_id != field_id { return -1; }
+            matched = next;
+        }
+        next = next + 1;
+    }
+    return matched;
+}
 
 // These scalar values carry no storage whose retirement the aggregate-release
 // owner must preserve. This is intentionally narrower than the language's

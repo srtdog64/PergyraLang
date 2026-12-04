@@ -45,7 +45,9 @@ func DirectMirScalarProgramCExpressionValues(
             argument_rows = DirectMirScalarProgramLogicalRecordArgumentRows(
                 expressions, node); } else if kind ==
                 DirectMirScalarProgramExprArrayIntPopulatedLiteral() {
-            argument_rows = DirectMirScalarProgramArrayIntPopulatedLiteralOperandRows(expressions, node); }
+            argument_rows = DirectMirScalarProgramArrayIntPopulatedLiteralOperandRows(expressions, node);
+        } else if kind == DirectMirScalarProgramExprArrayBoolPopulatedLiteral() {
+            argument_rows = DirectMirScalarProgramArrayBoolPopulatedLiteralOperandRows(expressions, node); }
         var argument: Int = 0;
         while argument < ArrayLength(argument_rows) {
             if argument_rows[argument] < start || argument_rows[argument] >= node {
@@ -112,13 +114,6 @@ func DirectMirScalarProgramCExpressionValues(
                 Die("direct MIR scalar C Array<Bool> literal is invalid");
             }
             value = UnwrapOption(empty_bool);
-        } else if kind == DirectMirScalarProgramExprArrayBoolPopulatedLiteral() {
-            let populated_bool: Option<String> =
-                DirectMirScalarProgramCArrayBoolPopulatedLiteralExpression(kind, node);
-            if !IsSome(populated_bool) {
-                Die("direct MIR scalar C populated Array<Bool> literal is invalid");
-            }
-            value = UnwrapOption(populated_bool);
         } else if kind == DirectMirScalarProgramExprLogicalRecordArrayEmptyLiteral() || kind == DirectMirScalarProgramExprLogicalRecordArrayPopulatedLiteral() {
             let empty_record_array: Option<String> = DirectMirScalarProgramCLogicalRecordArrayLiteralExpression(
                 kind, node, expressions.node_types[node], arguments, logical_record, target);

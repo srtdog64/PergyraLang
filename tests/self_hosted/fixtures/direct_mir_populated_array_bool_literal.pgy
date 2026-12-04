@@ -1,7 +1,15 @@
-// Populated Array<Bool> literals preserve exact element order in both targets.
+// Populated Bool arrays keep the order of literals, fields and call results.
 
-func BoolLiteralProgramRouteCanary() -> Bool {
-    return true;
+struct ReceiverFlag { abi_required: Bool; }
+
+func Captured(receiver: ReceiverFlag) -> Array<Bool> {
+    let flags: Array<Bool> = [receiver.abi_required];
+    return flags;
+}
+
+func Observed(value: Bool, message: String) -> Bool {
+    Log(message);
+    return value;
 }
 
 func Main() -> Void {
@@ -9,4 +17,13 @@ func Main() -> Void {
     if flags[0] { Log("first"); } else { Log("wrong-first"); }
     if flags[1] { Log("wrong-second"); } else { Log("second"); }
     if flags[2] { Log("third"); } else { Log("wrong-third"); }
+    let receiver: ReceiverFlag = ReceiverFlag(true);
+    let captured: Array<Bool> = Captured(receiver);
+    if captured[0] { Log("member"); } else { Log("wrong-member"); }
+    let ordered: Array<Bool> = [
+        Observed(false, "left"), receiver.abi_required, Observed(true, "right")
+    ];
+    if !ordered[0] && ordered[1] && ordered[2] {
+        Log("ordered");
+    } else { Log("wrong-order"); }
 }

@@ -3888,19 +3888,17 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   whole program instruction table. Logical records, copyout emitters, and the
   ArrayBool return emitter consume the same receipt. Neither declaration
   spelling, ArrayInt identity, nor another Array layout may substitute.
-- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_array_bool_populated_literal_admission_owner.pgy`,
-  `direct_mir_scalar_program_nested_array_literal_operand_owner.pgy` (shared with
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_nested_array_literal_operand_owner.pgy` (shared with
   the Array<Int>, Array<String> and Array<Record> spines),
   `direct_mir_scalar_program_array_bool_populated_literal_readiness_owner.pgy`,
   `direct_mir_scalar_program_c_array_bool_populated_literal_owner.pgy`, and
   `direct_mir_scalar_program_llvm_array_bool_populated_literal_owner.pgy` --
   the exact nonempty `Array<Bool>` literal projection. The persisted expression
-  graph owns its array spine and ordered canonical `true`/`false` leaves; the
-  nested owner joins that spine to already-normalized Bool operands when a
-  logical-record constructor owns the outer expression. The existing program-
-  wide ArrayBool ABI owns storage, and C and LLVM consume only the normalized
-  Bool operands. Source-text parsing, nonliteral elements, nonempty use rows,
-  ArrayInt substitution, and backend MIR rereads are forbidden.
+  graph owns its array spine and ordered operands. The shared type and use
+  admission binds each operand before the literal uses it. The existing
+  ArrayBool ABI owns storage and both targets consume those admitted Bool
+  values in source order. Source-text parsing, ArrayInt substitution and
+  backend MIR rereads are forbidden.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_logical_record_target_owner.pgy`,
   `direct_mir_scalar_program_c_logical_record_owner.pgy`, and
   `direct_mir_scalar_program_llvm_logical_record_owner.pgy` -- the bounded

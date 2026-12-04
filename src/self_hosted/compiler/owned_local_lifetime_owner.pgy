@@ -32,6 +32,8 @@ struct DirectMirOwnedLocalLifetimeFact {
     let payload_parameter_consuming: Array<Bool>;
     let payload_parameter_recipes: Array<Int>;
     let formal_exit_retirements: Array<DirectMirOwnedFormalExitRetirement>;
+    // The callee accounts for the old owner on every exit of these stores.
+    let returning_rebinds: Array<Bool>;
     let members: DirectMirOwnedMemberReplacements;
     let release: DirectMirOwnedStorageReleasePlan;
 }
@@ -64,9 +66,11 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     }
     var empty_exits: Array<Int> = [];
     let result_parameter_ordinals: Array<Int> = DirectMirOwnedResultParameterOrdinals(plan, empty_exits);
+    var returning_rebinds: Array<Bool> = [];
     var routine: Int = 0;
     var operation: Int = 0;
     while operation < ArrayLength(plan.operation_kinds) {
+        ArrayPush(returning_rebinds, false);
         let operation_kind: Int = plan.operation_kinds[operation];
         let value: Int = plan.operation_result_values[operation];
         graph = plan.program.operation_expression_rows[operation];
@@ -436,8 +440,8 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     DirectMirOwnedRecordArrayAppendsRequire(plan, definitions, result_recipes, preserving, transferred, modes, local_recipes, release);
     var formal_exit_retirements: Array<DirectMirOwnedFormalExitRetirement> = [];
     if !DirectMirOwnedAttachedResultRetirementReady(
-            plan, result_parameter_ordinals, graph_definitions, local_recipes, transferred,
-            definitions, blocked, result_recipes, empty_exits, release, formal_exit_retirements) {
+            plan, result_parameter_ordinals, graph_definitions, local_recipes, modes, transferred,
+            definitions, blocked, result_recipes, empty_exits, preserving, release, returning_rebinds, formal_exit_retirements) {
         Die("direct MIR copied String array member has no complete return retirement proof");
     }
     if DirectMirOwnedLocalLentReleaseLeaves(plan, graph_definitions, graph_returns, transferred, fresh_returns, modes,
@@ -451,12 +455,9 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     routine = 0;
     while routine < ArrayLength(fresh_returns) {
         let return_type: String = plan.routines.return_types[routine];
-        if (return_type == CompilerAbiLayoutArrayIntTypeName() ||
-            return_type == CompilerAbiLayoutArrayBoolTypeName()) &&
-            !fresh_returns[routine] &&
-            result_parameter_ordinals[routine] < 0 {
-            valid = false;
-        }
+        let plain_array: Bool = return_type == CompilerAbiLayoutArrayIntTypeName() ||
+            return_type == CompilerAbiLayoutArrayBoolTypeName();
+        if plain_array && !fresh_returns[routine] && result_parameter_ordinals[routine] < 0 { valid = false; }
         routine = routine + 1;
     }
     let payload_enum_parameters: DirectMirOwnedPayloadEnumParameterLifetimeFact =
@@ -471,5 +472,5 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         local_recipes, return_clones,
         payload_enum_parameters.consuming,
         payload_enum_parameters.recipes,
-        formal_exit_retirements, members, release);
+        formal_exit_retirements, returning_rebinds, members, release);
 }

@@ -1,6 +1,8 @@
 // The formal whose exact backing survives all result-producing exits.
 import "owned_storage_release_plan_owner.pgy";
 import "owned_storage_result_recipe_owner.pgy";
+import "owned_constructor_handoff_lifetime_owner.pgy";
+import "owned_member_replacement_owner.pgy";
 import "direct_mir/direct_mir_array_storage_aggregate_argument_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_transition_fact_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_array_string_literal_readiness_owner.pgy";
@@ -146,7 +148,7 @@ func DirectMirOwnedResultParameterOrdinal(
 // member ordinals select one result leaf without copying the result record.
 func DirectMirOwnedProjectedResultParameter(
     ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>,
-    ref path: Array<Int>, inout roots: Array<Int>, inout carried_members: Array<Bool>,
+    ref path: Array<Int>, inout roots: Array<Int>, inout carried_members: Array<Int>,
     graph: Int
 ) -> Int {
     var pending: Array<Int> = [];
@@ -157,8 +159,6 @@ func DirectMirOwnedProjectedResultParameter(
     }
     var calls: Array<Int> = [];
     var node: Int = plan.program.expressions.graph_roots[graph];
-    let start: Int = plan.program.expressions.graph_starts[graph];
-    let end: Int = start + plan.program.expressions.graph_counts[graph];
     var remaining: Int = ArrayLength(plan.program.expressions.node_kinds);
     while node >= 0 && remaining > 0 {
         let kind: Int = plan.program.expressions.node_kinds[node];
@@ -183,10 +183,12 @@ func DirectMirOwnedProjectedResultParameter(
         } else if kind == DirectMirScalarProgramExprLocal() {
             let row: Int = plan.program.expressions.node_local_rows[node];
             if row < 0 || row >= ArrayLength(definitions) { return -1; }
-            if ArrayLength(calls) == 0 && node >= start && node < end &&
-                ArrayLength(pending) == 0 &&
+            if ArrayLength(calls) == 0 && ArrayLength(pending) == 0 &&
                 plan.local_types[row] == CompilerAbiLayoutArrayStringTypeName() {
-                ArraySet(carried_members, row, true);
+                var source: Int = carried_members[row];
+                if source == -1 { source = node; }
+                else if source != node { source = -2; }
+                ArraySet(carried_members, row, source);
             }
             node = definitions[row];
         } else if kind == DirectMirScalarProgramExprLogicalRecordMember() {
@@ -221,7 +223,7 @@ func DirectMirOwnedResultEmptyStorage() -> Int { return -2; }
 
 func DirectMirOwnedRebuiltResultSource(
     ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>,
-    inout roots: Array<Int>, inout carried_members: Array<Bool>,
+    inout roots: Array<Int>, inout carried_members: Array<Int>,
     graph: Int, type_name: String, inout path: Array<Int>
 ) -> Int {
     let record: Int = DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, type_name);
@@ -250,7 +252,7 @@ func DirectMirOwnedRebuiltResultSource(
 
 func DirectMirOwnedRebuiltResultParameter(
     ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>,
-    inout roots: Array<Int>, inout carried_members: Array<Bool>,
+    inout roots: Array<Int>, inout carried_members: Array<Int>,
     routine: Int, inout empty_exits: Array<Int>
 ) -> Int {
     var path: Array<Int> = [];
@@ -362,7 +364,7 @@ func DirectMirOwnedResultParameterOrdinals(
     }
     var definitions: Array<Int> = [];
     var roots: Array<Int> = [];
-    var carried_members: Array<Bool> = [];
+    var carried_members: Array<Int> = [];
     var checked: Array<Bool> = [];
     var effect: Int = 0;
     while effect < ArrayLength(plan.program.collection_ownership.operation_ordinals) {
@@ -380,7 +382,7 @@ func DirectMirOwnedResultParameterOrdinals(
                         candidate = candidate + 1;
                     }
                     while ArrayLength(carried_members) < ArrayLength(definitions) {
-                        ArrayPush(carried_members, false);
+                        ArrayPush(carried_members, -1);
                     }
                 }
                 if !checked[routine] {
@@ -393,8 +395,11 @@ func DirectMirOwnedResultParameterOrdinals(
                 let root: Int = plan.program.expressions.graph_roots[graph];
                 let receiver: Int = plan.program.expressions.node_lefts[root];
                 let local_row: Int = plan.program.expressions.node_local_rows[receiver];
-                if local_row < 0 || local_row >= ArrayLength(carried_members) ||
-                    !carried_members[local_row] {
+                let transition: Int = DirectMirScalarProgramCollectionOwnershipTransitionRow(
+                    plan.program.collection_ownership, routine, local_row);
+                if local_row < 0 || local_row >= ArrayLength(carried_members) || transition < 0 ||
+                    carried_members[local_row] < 0 || carried_members[local_row] !=
+                        plan.program.collection_ownership.return_sources[transition].node {
                     ArraySet(ordinals, routine, -1);
                 }
             }
@@ -465,11 +470,45 @@ func DirectMirOwnedEmptyResultRecipeReady(
     return true;
 }
 
+func DirectMirOwnedResultCapturedHolderReady(
+    ref plan: DirectMirScalarCfgGraphPlan, ref preserving: HashMap<String, Int>,
+    source: DirectMirCollectionOwnershipReturnSource, routine: Int, local_row: Int
+) -> Bool {
+    if source.capture < 0 { return true; }
+    let operation: Int = source.capture;
+    let first: Int = plan.routines.operation_starts[routine];
+    if operation < first || operation >= first + plan.routines.operation_counts[routine] ||
+        plan.operation_kinds[operation] != DirectMirScalarCfgOpExpressionDefinition() { return false; }
+    let graph: Int = plan.program.operation_expression_rows[operation];
+    let value: Int = plan.operation_result_values[operation];
+    if graph < 0 || value < 0 || value >= ArrayLength(plan.value_local_rows) { return false; }
+    let start: Int = plan.program.expressions.graph_starts[graph];
+    if source.node < start || source.node >= start + plan.program.expressions.graph_counts[graph] { return false; }
+    let holder: Int = plan.value_local_rows[value];
+    if holder < 0 { return false; }
+    var return_graph: Int = -1;
+    var block: Int = plan.routines.block_starts[routine];
+    let end: Int = block + plan.routines.block_counts[routine];
+    while block < end {
+        let returned: Int = plan.program.block_return_expression_rows[block];
+        if DirectMirScalarProgramExpressionGraphLocalUseCount(plan.program.expressions, returned, holder) > 0 {
+            if return_graph >= 0 { return false; }
+            return_graph = returned;
+        }
+        block = block + 1;
+    }
+    let borrowed: Array<Int> = [local_row];
+    return return_graph >= 0 && DirectMirConstructorHandoffRecordConfined(
+        plan, routine, holder, operation, true, borrowed, preserving, return_graph);
+}
+
 func DirectMirOwnedAttachedResultRetirementReady(
     ref plan: DirectMirScalarCfgGraphPlan, ref result_parameters: Array<Int>,
-    ref graph_definitions: Array<Int>, ref local_recipes: Array<Int>, ref transferred: Array<Bool>,
+    ref graph_definitions: Array<Int>, inout local_recipes: Array<Int>, inout modes: Array<Int>,
+    ref transferred: Array<Bool>,
     ref definitions: Array<Int>, ref blocked: Array<Bool>, ref result_recipes: Array<Int>,
-    ref empty_exits: Array<Int>, inout release: DirectMirOwnedStorageReleasePlan,
+    ref empty_exits: Array<Int>, ref preserving: HashMap<String, Int>, inout release: DirectMirOwnedStorageReleasePlan,
+    inout returning_rebinds: Array<Bool>,
     inout retirements: Array<DirectMirOwnedFormalExitRetirement>
 ) -> Bool {
     var producers: Array<Bool> = [];
@@ -486,7 +525,9 @@ func DirectMirOwnedAttachedResultRetirementReady(
             let transition: Int = DirectMirScalarProgramCollectionOwnershipTransitionRow(
                 plan.program.collection_ownership, routine, local_row);
             if routine < 0 || result_parameters[routine] < 0 || transition < 0 ||
-                plan.program.collection_ownership.terminal_states[transition] != DirectMirCollectionOwnershipStateRetired() {
+                plan.program.collection_ownership.terminal_states[transition] != DirectMirCollectionOwnershipStateRetired() ||
+                !DirectMirOwnedResultCapturedHolderReady(plan, preserving,
+                    plan.program.collection_ownership.return_sources[transition], routine, local_row) {
                 return false;
             }
             while ArrayLength(producers) < ArrayLength(result_parameters) { ArrayPush(producers, false); }
@@ -495,6 +536,7 @@ func DirectMirOwnedAttachedResultRetirementReady(
         row = row + 1;
     }
     if ArrayLength(producers) == 0 { return true; }
+    var rebind_recipes: HashMap<String, Int> = MapNew();
     var discarded_entry_recipes: Array<Int> = [];
     if ArrayLength(empty_exits) > 0 {
         while ArrayLength(discarded_entry_recipes) < ArrayLength(producers) {
@@ -519,13 +561,41 @@ func DirectMirOwnedAttachedResultRetirementReady(
             if callee >= 0 && callee < ArrayLength(producers) && producers[callee] &&
                 (kind == DirectMirScalarProgramExprDirectCall() || kind == DirectMirScalarProgramExprDeclaredCallable()) {
                 let target: Int = graph_definitions[graph];
-                if kind != DirectMirScalarProgramExprDirectCall() || node != root || target < 0 ||
-                    (local_recipes[target] < 0 && !transferred[target]) { return false; }
+                if kind != DirectMirScalarProgramExprDirectCall() || node != root || target < 0 { return false; }
+                let parameter: Int = result_parameters[callee];
+                var rebound: Int = -1;
+                if DirectMirOwnedResultRebindSource(plan, graph, parameter) == target {
+                    if transferred[target] { return false; }
+                    let key: String = ToString(target);
+                    if !MapHas(rebind_recipes, key) {
+                        let caller: Int = DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, target);
+                        if caller < 0 { return false; }
+                        let seed: Int = DirectMirOwnedResultRebindSeed(plan, producers, result_parameters,
+                            preserving, caller, target, returning_rebinds);
+                        if seed < 0 { return false; }
+                        let seed_graph: Int = plan.program.operation_expression_rows[seed];
+                        var origins: Array<Int> = [];
+                        let recipe: Int = DirectMirOwnedStorageRecipe(plan, definitions, blocked, result_recipes,
+                            result_parameters, caller, plan.program.expressions.graph_roots[seed_graph], true,
+                            0, origins, release);
+                        if recipe < 0 || release.modes[recipe] != 4 ||
+                            !DirectMirOwnedEmptyResultRecipeReady(release, recipe) ||
+                            (local_recipes[target] >= 0 && !DirectMirOwnedStorageReleaseEqual(
+                                release, recipe, local_recipes[target])) { return false; }
+                        ArraySet(local_recipes, target, recipe);
+                        ArraySet(modes, target, release.modes[recipe]);
+                        MapSet(rebind_recipes, key, recipe);
+                    }
+                    rebound = MapGet(rebind_recipes, key);
+                }
+                if local_recipes[target] < 0 && !transferred[target] { return false; }
                 if ArrayLength(discarded_entry_recipes) > 0 && discarded_entry_recipes[callee] != -2 {
                     if local_recipes[target] < 0 { return false; }
-                    let recipe: Int = DirectMirOwnedEmptyResultEntryRecipe(
-                        plan, definitions, blocked, result_recipes, result_parameters,
-                        graph, target, result_parameters[callee], release);
+                    var recipe: Int = rebound;
+                    if recipe < 0 {
+                        recipe = DirectMirOwnedEmptyResultEntryRecipe(plan, definitions, blocked, result_recipes,
+                            result_parameters, graph, target, parameter, release);
+                    }
                     let previous: Int = discarded_entry_recipes[callee];
                     if recipe < 0 || !DirectMirOwnedEmptyResultRecipeReady(release, recipe) ||
                         (previous >= 0 && !DirectMirOwnedStorageReleaseEqual(release, recipe, previous)) {

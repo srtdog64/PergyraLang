@@ -297,7 +297,7 @@ func DirectMirScalarProgramOwnedArrayStringMoveCallLastUseReady(
 func DirectMirScalarProgramOwnedArrayStringReturnFieldNode(
     ref expressions: DirectMirScalarProgramExpressionSet,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
-    graph: Int, local_row: Int, check_forwarding_result: Bool
+    graph: Int, local_row: Int, source_type: String, check_forwarding_result: Bool
 ) -> Int {
     let start: Int = expressions.graph_starts[graph];
     let end: Int = start + expressions.graph_counts[graph];
@@ -310,7 +310,7 @@ func DirectMirScalarProgramOwnedArrayStringReturnFieldNode(
         var carrier: Int = -1;
         if expressions.node_kinds[node] == DirectMirScalarProgramExprLocal() &&
             expressions.node_local_rows[node] == local_row {
-            if expressions.node_types[node] != CompilerAbiLayoutArrayStringTypeName() { return -2; }
+            if expressions.node_types[node] != source_type { return -2; }
             carrier = node;
         } else if expressions.node_kinds[node] == DirectMirScalarProgramExprLogicalRecordConstructor() ||
             (check_forwarding_result && expressions.node_kinds[node] == DirectMirScalarProgramExprDirectCall()) {
@@ -347,7 +347,8 @@ func DirectMirScalarProgramOwnedArrayStringReturnTransferBlock(
     ref storage: DirectMirScalarCfgProgramGraphStorage,
     ref expressions: DirectMirScalarProgramExpressionSet,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
-    routine: Int, local_row: Int, return_type: String, check_forwarding_result: Bool
+    routine: Int, local_row: Int, return_type: String, check_forwarding_result: Bool,
+    inout returned_local_node: Int
 ) -> Int {
     let block_start: Int = DirectMirScalarProgramRoutinePartitionStart(
         storage.routines.block_counts, routine);
@@ -355,8 +356,6 @@ func DirectMirScalarProgramOwnedArrayStringReturnTransferBlock(
         routine < 0 || routine >= ArrayLength(storage.routines.block_counts) ||
         block_start < 0 || local_row < 0 ||
         local_row >= ArrayLength(storage.values.local_types) ||
-        storage.values.local_types[local_row] !=
-            CompilerAbiLayoutArrayStringTypeName() ||
         (return_type != CompilerAbiLayoutArrayStringTypeName() &&
          DirectMirScalarProgramLogicalRecordRow(
              logical_record, return_type) < 0) {
@@ -364,7 +363,7 @@ func DirectMirScalarProgramOwnedArrayStringReturnTransferBlock(
     }
     var return_graph: Int = -1;
     var return_block: Int = -1;
-    var returned_local_node: Int = -1;
+    let source_type: String = storage.values.local_types[local_row];
     var block: Int = block_start;
     let block_end: Int = block_start +
         storage.routines.block_counts[routine];
@@ -385,14 +384,14 @@ func DirectMirScalarProgramOwnedArrayStringReturnTransferBlock(
             if return_type == CompilerAbiLayoutArrayStringTypeName() {
                 if expressions.node_kinds[root] !=
                         DirectMirScalarProgramExprLocal() ||
-                    expressions.node_local_rows[root] != local_row {
+                    expressions.node_local_rows[root] != local_row || source_type != return_type {
                     return -1;
                 }
                 returned_local_node = root;
             } else {
                 returned_local_node =
                     DirectMirScalarProgramOwnedArrayStringReturnFieldNode(
-                        expressions, logical_record, graph, local_row,
+                        expressions, logical_record, graph, local_row, source_type,
                         check_forwarding_result);
             }
             if returned_local_node < 0 ||

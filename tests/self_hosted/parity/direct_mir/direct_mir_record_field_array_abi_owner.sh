@@ -138,9 +138,20 @@ for backend in c llvm; do project_and_run "$name" "$backend" 1; done
 
 name=direct_mir_string_array_return_or_retire
 produce_mir "$name"
-printf 'borrowed\ncopied\n9\n0\nother\n0\n' > "$WORK_DIR/$name.expected"
+printf 'borrowed\ncopied\n9\n0\nother\n0\n9\n9\n' > "$WORK_DIR/$name.expected"
 for backend in c llvm; do project_and_run "$name" "$backend" 1; done
 fixture="$ROOT_DIR/tests/self_hosted/fixtures/$name.pgy"
+sed -e '/var sequence: Rows = Seed(true);/a\    let retained: Rows = sequence;' \
+    -e '/Log(ArrayLength(sequence.labels));/a\    Log(ArrayLength(retained.labels));' \
+    "$fixture" > "$WORK_DIR/$name.retained-rebind.pgy"
+if (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified \
+        "$WORK_REL/$name.retained-rebind.pgy" -o "$WORK_REL/$name.retained-rebind.mir.json") \
+        > "$WORK_DIR/$name.retained-rebind.refusal" 2>&1; then
+    fail "rebind kept an older backing live through a retained alias"
+fi
+[[ ! -e "$WORK_DIR/$name.retained-rebind.mir.json" ]] || fail "retained rebind published MIR"
+grep -Fq 'aggregate_release_incomplete' "$WORK_DIR/$name.retained-rebind.refusal" ||
+    fail "retained rebind did not reach the ownership check"
 sed 's/return Envelope(value);/Log("packing"); return Envelope(value);/' \
     "$fixture" > "$WORK_DIR/$name.unproved-builder.pgy"
 sed -e 's/^func Main() -> Void {/func DiscardThroughFormal(value: Rows) -> Rows { let lost: Rows = Append(value, false); return lost; }\n\nfunc Main() -> Void {/' \

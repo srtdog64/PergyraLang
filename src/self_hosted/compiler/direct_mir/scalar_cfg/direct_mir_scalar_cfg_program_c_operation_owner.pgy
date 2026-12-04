@@ -79,7 +79,7 @@ func DirectMirScalarCfgProgramCOperation(ref plan: DirectMirScalarCfgGraphPlan, 
     if kind == DirectMirScalarCfgOpExpressionDefinition() {
         let owned_value: Int = plan.operation_result_values[operation];
         let owned_local: Int = plan.value_local_rows[owned_value];
-        if owned_local >= 0 && lifetime.local_modes[owned_local] > 0 {
+        if owned_local >= 0 && lifetime.local_modes[owned_local] > 0 && !lifetime.returning_rebinds[operation] {
             let value_type: String = plan.local_types[owned_local];
             var c_type: String = DirectMirScalarProgramCLogicalRecordFieldType(plan.program.logical_record, value_type);
             if lifetime.local_modes[owned_local] == 9 { c_type = DirectMirScalarProgramCLogicalRecordArrayTypeName(plan.program.logical_record, value_type); }

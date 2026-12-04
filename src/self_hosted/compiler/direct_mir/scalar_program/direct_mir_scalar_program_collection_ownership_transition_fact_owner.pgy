@@ -21,6 +21,8 @@ struct DirectMirScalarProgramCollectionOwnershipTransitionFact {
     // A re-entered birth may skip source cleanup only with a consuming
     // constructor operation, which must receive the field's release recipe.
     let constructor_handoffs: Array<DirectMirCollectionOwnershipConstructorHandoff>;
+    // Exact consumed local leaf and, for a named result, its definition.
+    let return_sources: Array<DirectMirCollectionOwnershipReturnSource>;
     // Exact instruction receipts, keyed by the global MIR operation ordinal.
     // Emitters consume these rows instead of reconstructing ownership effects
     // from an operation kind or terminal local state.
@@ -38,7 +40,7 @@ func DirectMirCollectionOwnershipTransitionUnsealed(
     let operations: Array<Int> = []; let effects: Array<Int> = [];
     return DirectMirScalarProgramCollectionOwnershipTransitionFact(
         valid, 0, routines, locals, bindings, states, [], states, states,
-        [], operations, effects
+        [], [], operations, effects
     );
 }
 
@@ -65,6 +67,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionFactDigest(
     hash = DirectMirScalarCfgHashInts(hash, fact.replacement_modes);
     hash = DirectMirScalarCfgHashInts(hash, fact.handed_off);
     hash = DirectMirCollectionOwnershipConstructorHandoffDigest(hash, fact.constructor_handoffs);
+    hash = DirectMirCollectionOwnershipReturnSourceDigest(hash, fact.return_sources);
     hash = DirectMirScalarCfgHashInts(hash, fact.operation_ordinals);
     hash = DirectMirScalarCfgHashInts(hash, fact.operation_effect_kinds);
     return DirectMirCfgBoundedDigest(
@@ -79,7 +82,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionFactWithDigest(
         DirectMirScalarProgramCollectionOwnershipTransitionFactDigest(fact),
         fact.routine_ordinals, fact.local_rows,
         fact.binding_syntax_ids, fact.terminal_states, fact.exit_states, fact.replacement_modes,
-        fact.handed_off, fact.constructor_handoffs, fact.operation_ordinals, fact.operation_effect_kinds
+        fact.handed_off, fact.constructor_handoffs, fact.return_sources, fact.operation_ordinals, fact.operation_effect_kinds
     );
 }
 
@@ -106,6 +109,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionFactReady(
         count != ArrayLength(fact.replacement_modes) ||
         count != ArrayLength(fact.handed_off) ||
         count != ArrayLength(fact.constructor_handoffs) ||
+        count != ArrayLength(fact.return_sources) ||
         ArrayLength(fact.operation_ordinals) != ArrayLength(fact.operation_effect_kinds) ||
         !DirectMirCollectionOwnershipExitStatesReady(fact.terminal_states, fact.exit_states) {
         return false;
@@ -119,19 +123,9 @@ func DirectMirScalarProgramCollectionOwnershipTransitionFactReady(
             return false;
         }
         let mode: Int = fact.replacement_modes[row];
-        let transfer_operation: Int = fact.constructor_handoffs[row].operation;
-        let transfer_elements: Int = fact.constructor_handoffs[row].element_state;
-        if fact.handed_off[row] < 0 || fact.handed_off[row] > 1 || transfer_operation < -1 ||
+        if !DirectMirCollectionOwnershipTransferReady(fact.constructor_handoffs[row], fact.return_sources[row],
+                fact.handed_off[row], fact.terminal_states[row]) ||
             (fact.handed_off[row] == 1 && mode != 0) { return false; }
-        if transfer_operation >= 0 {
-            let returned: Bool = fact.terminal_states[row] == DirectMirCollectionOwnershipStateRetired() &&
-                transfer_elements == DirectMirCollectionOwnershipStateOwned();
-            if (fact.handed_off[row] != 1 && !returned) || transfer_elements < DirectMirCollectionOwnershipStateEmpty() ||
-                transfer_elements > DirectMirCollectionOwnershipStateOwned() ||
-                fact.terminal_states[row] == DirectMirCollectionOwnershipStateUnknown() { return false; }
-        } else if transfer_elements != 0 || (fact.handed_off[row] == 1 &&
-            (fact.terminal_states[row] == DirectMirCollectionOwnershipStateRetired() ||
-             fact.terminal_states[row] == DirectMirCollectionOwnershipStateByExit())) { return false; }
         if mode < 0 || mode > 2 ||
             (mode == 2 && fact.terminal_states[row] != DirectMirCollectionOwnershipStateOwned()) ||
             (mode == 1 && fact.terminal_states[row] != DirectMirCollectionOwnershipStateEmpty() &&
