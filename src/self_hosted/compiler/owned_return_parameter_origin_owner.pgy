@@ -224,9 +224,8 @@ func DirectMirOwnedResultEmptyStorage() -> Int { return -2; }
 func DirectMirOwnedRebuiltResultSource(
     ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>,
     inout roots: Array<Int>, inout carried_members: Array<Int>,
-    graph: Int, type_name: String, inout path: Array<Int>
+    graph: Int, record: Int, inout path: Array<Int>
 ) -> Int {
-    let record: Int = DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, type_name);
     if record < 0 {
         return DirectMirOwnedProjectedResultParameter(
             plan, definitions, path, roots, carried_members, graph);
@@ -238,9 +237,10 @@ func DirectMirOwnedRebuiltResultSource(
     while field < plan.program.logical_record.field_counts[record] {
         let child_type: String = plan.program.logical_record.field_types[start + field];
         if !SemanticAstCollectionAggregateStorageFreeScalarField(child_type) {
+            let child_record: Int = DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, child_type);
             ArrayPush(path, field);
             let source: Int = DirectMirOwnedRebuiltResultSource(
-                plan, definitions, roots, carried_members, graph, child_type, path);
+                plan, definitions, roots, carried_members, graph, child_record, path);
             ArrayPop(path);
             if source == -1 || (owner != -1 && owner != source) { return -1; }
             owner = source;
@@ -257,6 +257,7 @@ func DirectMirOwnedRebuiltResultParameter(
 ) -> Int {
     var path: Array<Int> = [];
     var parameter: Int = -1;
+    let record: Int = DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, plan.routines.return_types[routine]);
     var discarded: Array<Int> = [];
     var block: Int = plan.routines.block_starts[routine];
     let exit: Int = block + plan.routines.block_counts[routine];
@@ -264,7 +265,7 @@ func DirectMirOwnedRebuiltResultParameter(
         let graph: Int = plan.program.block_return_expression_rows[block];
         if graph >= 0 {
             let candidate: Int = DirectMirOwnedRebuiltResultSource(plan, definitions, roots, carried_members,
-                graph, plan.routines.return_types[routine], path);
+                graph, record, path);
             if candidate == DirectMirOwnedResultEmptyStorage() {
                 if !DirectMirOwnedResultForwardingGraph(plan, graph, roots) ||
                     !DirectMirOwnedResultEmptyExitPrecedesWrites(plan, routine, block, roots) { return -1; }
