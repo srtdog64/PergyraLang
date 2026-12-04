@@ -33,7 +33,7 @@ for missing in cleanup return_proof; do
         "tests/self_hosted/fixtures/direct_mir_owned_formal_rebind_without_$missing.pgy" -o "$WORK_REL/$missing.mir.json") \
         >"$WORK_DIR/$missing.producer.log" 2>&1 || fail "$missing MIR production failed"
 done
-printf 'b\nb\n2\n14\n25\n' >"$WORK_DIR/expected.run"
+printf 'b\nb\n2\n14\n25\nkept\nkept\n' >"$WORK_DIR/expected.run"
 for backend in c llvm; do
     artifact="$WORK_DIR/program.$backend"
     bin="$WORK_DIR/program-$backend.exe"

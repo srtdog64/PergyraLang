@@ -18,6 +18,26 @@ func UpdateNames(inout names: Array<String>, limit: Int) -> Void {
     }
 }
 
+struct IndexedResult { text: String; }
+
+func ObserveBorrowedArrayLoop() -> Void {
+    var previous_results: Array<String> = [];
+    var row: Int = 0;
+    while row < 2 {
+        ArrayPush(previous_results, "");
+        row = row + 1;
+    }
+    let capture: IndexedResult = IndexedResult("kept");
+    var ordinal: Int = 0;
+    while ordinal < 2 {
+        let previous: String = previous_results[ordinal];
+        if previous == "" { previous_results[ordinal] = capture.text; }
+        ordinal = ordinal + 1;
+    }
+    Log(previous_results[0]);
+    Log(previous_results[1]);
+}
+
 struct Seed {
     let number: Int;
 }
@@ -45,4 +65,5 @@ func Main() -> Void {
     let updated: Int = AdvanceOwnedSeed(advanced, peer, 2);
     Log(ToString(original));
     Log(ToString(updated));
+    ObserveBorrowedArrayLoop();
 }

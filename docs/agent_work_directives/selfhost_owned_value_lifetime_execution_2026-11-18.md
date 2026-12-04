@@ -118,6 +118,9 @@ record the scoped result, named-holder refusal and current fixed-input replay.
   backend passes 6617 and reaches the existing deadline, measure phase
   timings and repair only the one or two repeated operations that block it.
 
+The [focused checks and fixed-input replay](../truth/evidence/2026-12-04_drv2_named_return_and_bool_literal.md)
+record both admission results and the next ownership refusal.
+
 ## Next DRV-2 dependency: borrowed record arrays
 
 The callable-envelope diagnostic visited all 8,528 instances in the freshly

@@ -114,7 +114,9 @@ func DirectMirScalarProgramOwnedArrayStringMoveDefinitionOperation(
     while operation < end {
         let result: Int = storage.operations.result_values[operation];
         if result >= ArrayLength(storage.values.value_local_rows) { return -1; }
-        if result >= 0 && storage.values.value_local_rows[result] == local_row {
+        // Phi admission has already joined values of this same memory local.
+        if result >= 0 && storage.values.value_local_rows[result] == local_row &&
+            storage.operations.kinds[operation] != DirectMirScalarCfgOpPhiValue() {
             if found >= 0 || storage.operations.kinds[operation] !=
                 DirectMirScalarCfgOpExpressionDefinition() { return -1; }
             found = operation;
