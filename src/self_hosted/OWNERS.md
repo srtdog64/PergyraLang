@@ -4636,11 +4636,7 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   -- small C composition boundaries for the independent String search and
   transform expression/body owners; they own no semantic dispatch.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_array_string_literal_expression_owner.pgy`
-  and
-  `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_array_string_cleanup_owner.pgy`
-  -- MIR-blind C
-  block-lifetime literal materialization and boundary-selected cleanup. The
-  cleanup owner skips only the sealed borrowed-static local.
+  -- MIR-blind C block-lifetime literal materialization.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_set_string_expression_owner.pgy`
   -- MIR-blind C projection of admitted `Set<String>` construction, mutation,
   and lookup through the canonical Set runtime symbol fact. It does not infer
@@ -4698,11 +4694,7 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   -- MIR-blind LLVM StringTrim call/body ownership and the small search/
   transform expression composition boundary.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_llvm_array_string_literal_expression_owner.pgy`
-  and
-  `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_llvm_array_string_cleanup_owner.pgy`
-  -- MIR-blind
-  LLVM caller-frame literal materialization and boundary-selected cleanup from
-  the same ownership fact as C.
+  -- MIR-blind LLVM caller-frame literal materialization.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_llvm_set_string_expression_owner.pgy`
   -- MIR-blind LLVM projection of the same admitted `Set<String>` operations;
   raw runtime declarations come from the canonical Set ABI owner and a

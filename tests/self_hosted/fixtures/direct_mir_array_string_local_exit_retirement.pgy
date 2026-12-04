@@ -1,0 +1,55 @@
+struct Visit { result: String; }
+struct VisitReport {
+    ok: Bool;
+    kinds: Array<String>;
+    names: Array<String>;
+    ordinals: Array<Int>;
+    completed: Array<Bool>;
+}
+
+func InvalidReport() -> VisitReport {
+    let kinds: Array<String> = [];
+    let names: Array<String> = [];
+    let ordinals: Array<Int> = [];
+    let completed: Array<Bool> = [];
+    return VisitReport(false, kinds, names, ordinals, completed);
+}
+
+func ReportVisits(stop_at: Int) -> VisitReport {
+    let invalid: VisitReport = InvalidReport();
+    if stop_at == 0 { return invalid; }
+    var kinds: Array<String> = [];
+    var names: Array<String> = [];
+    var ordinals: Array<Int> = [];
+    var completed: Array<Bool> = [];
+    var previous_results: Array<String> = [];
+    var row: Int = 0;
+    while row < 2 {
+        ArrayPush(previous_results, "");
+        row = row + 1;
+    }
+    let visit: Visit = Visit("kept");
+    row = 0;
+    while row < 2 {
+        if stop_at == 1 && row == 1 && names[0] == "kept" { return invalid; }
+        ArrayPush(kinds, "kind");
+        if previous_results[row] == "" { previous_results[row] = visit.result; }
+        ArrayPushOwnedString(names, Concat("", previous_results[row]));
+        ArrayPush(ordinals, row);
+        ArrayPush(completed, row > 0);
+        row = row + 1;
+    }
+    return VisitReport(true, kinds, names, ordinals, completed);
+}
+
+func Main() -> Void {
+    let report: VisitReport = ReportVisits(2);
+    let invalid: VisitReport = ReportVisits(1);
+    let before_birth: VisitReport = ReportVisits(0);
+    Log(report.kinds[0]);
+    Log(report.names[1]);
+    Log(ArrayLength(invalid.names));
+    Log(report.ordinals[1]);
+    if report.completed[1] { Log(ArrayLength(invalid.completed)); }
+    Log(ArrayLength(before_birth.ordinals));
+}

@@ -527,7 +527,7 @@ func DirectMirOwnedMemberReplacementsFromPlan(
                             DirectMirOwnedMemberReplacementRoot(routine, path.local_row, formal, -1, -1);
                         if mode > 0 && !DirectMirScalarProgramOperationInCycle(plan, operation, -1) &&
                             DirectMirArrayStorageAfterDropReady(plan, operation, source, false, routine, definitions[source]) &&
-                            !DirectMirScalarProgramArrayStringLocalShared(plan, routine, source, operation) {
+                            !DirectMirScalarProgramLocalArrayStorageShared(plan, routine, source, operation, -1, false) {
                             if ArrayLength(facts) == 0 {
                                 var parameter: Int = 0;
                                 while parameter < ArrayLength(plan.routines.parameter_types) {

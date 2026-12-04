@@ -121,6 +121,37 @@ record the scoped result, named-holder refusal and current fixed-input replay.
 The [focused checks and fixed-input replay](../truth/evidence/2026-12-04_drv2_named_return_and_bool_literal.md)
 record both admission results and the next ownership refusal.
 
+### Exit retirement through the installed MIR route
+
+- **Objective and order.** One local generation has one release or transfer
+  on each exit. Preserve binding and block identity, then establish C and
+  LLVM parity and the existing refusal boundaries.
+- **Owner and last consumers.** Derive terminal release rows from the typed
+  GraphPlan and its collection facts when `DirectMirOwnedLocalLifetimeFromPlan`
+  issues lifetime evidence. `DirectMirOwnedLocalExitCleanup` renders the
+  selected block's recipes for C and LLVM. A constructor in one return must
+  consume only the generation on that edge. Early exits retain the recipe
+  for any unreturned local, and a replaced formal field needs its own
+  admitted input origin and release recipe.
+- **Migration.** Replace the C and LLVM Array<String> cleanup traversal with
+  the shared exit schedule. For plain scalar arrays, reuse the unique empty
+  birth that survives admitted phis and require an exclusive constructor
+  transfer. Keep assignment-time replacement under its existing owner.
+  Preserve the record's element recipe at a transfer.
+- **Forbidden fallback.** A routine-wide hand-off claim does not suppress
+  cleanup on other exits. An unproved alias, missing exit state, or unknown
+  source field grants no release. Backend selection cannot reconstruct the
+  transfer from the spelling or the return type.
+- **Falsifiers.** Run String, Int and Bool arrays through a populated return
+  and an earlier exit after growth. A returned operand with its handoff
+  withheld must stop C and LLVM emission. Run a returned aggregate that
+  retains one field and replaces a sibling with empty storage. Require
+  identical output and sanitizer results on C and LLVM. Then replay the
+  unchanged DRV-2 input once.
+
+The [installed exit retirement receipt](../truth/evidence/2026-12-04_drv2_local_array_exit_retirement.md)
+records the scoped closure and the remaining returned-formal proof control.
+
 ## Next DRV-2 dependency: borrowed record arrays
 
 The callable-envelope diagnostic visited all 8,528 instances in the freshly

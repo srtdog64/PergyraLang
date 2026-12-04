@@ -781,6 +781,16 @@ Contract identity: `pgy.mir.ownership.v1`.
       the HashMap lifetime and cleanup owners);
     - the `ast_collection_aggregate_*` analyzer.
 
+The installed C and LLVM MIR route projects one local-array exit schedule
+from the admitted GraphPlan. The schedule ties each retirement recipe to a
+specific block and local binding. A direct constructor handoff retires the
+callee's responsibility on its own return edge. Other exits release the
+storage still held by that binding. The plan covers receipt-tracked
+`Array<String>` and `Array<Int>` or `Array<Bool>` with a proved single empty
+birth and exclusive handoff. The emitter evaluates the return and publishes
+copy-out before releasing the scheduled storage. The registry gives the
+exact owner and behavioral gate in `mir.local_array_exit_retirement`.
+
 ### 5.2 Inputs
 
 For each routine the pass reads, from admitted MIR:

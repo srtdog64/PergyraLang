@@ -4,27 +4,21 @@ import "direct_mir/scalar_program/direct_mir_scalar_program_logical_record_expre
 import "direct_mir/scalar_program/direct_mir_scalar_program_hashmap_parameter_policy_owner.pgy";
 
 struct DirectMirOwnedStorageReleasePlan {
-    var modes: Array<Int>;
-    var types: Array<String>;
-    var child_starts: Array<Int>;
-    var child_counts: Array<Int>;
-    var children: Array<Int>;
+    var modes: Array<Int>; var types: Array<String>; var empty_string_arrays: Array<Bool>;
+    var child_starts: Array<Int>; var child_counts: Array<Int>; var children: Array<Int>;
 }
 
 func DirectMirOwnedStorageReleasePlanEmpty() -> DirectMirOwnedStorageReleasePlan {
-    return DirectMirOwnedStorageReleasePlan([], [], [], [], []);
+    return DirectMirOwnedStorageReleasePlan([], [], [], [], [], []);
 }
 
 func DirectMirOwnedStorageReleaseAppend(inout release: DirectMirOwnedStorageReleasePlan,
     mode: Int, type_name: String, ref children: Array<Int>) -> Int {
     let row: Int = ArrayLength(release.modes);
-    ArrayPush(release.modes, mode); ArrayPush(release.types, type_name);
-    ArrayPush(release.child_starts, ArrayLength(release.children));
-    ArrayPush(release.child_counts, ArrayLength(children));
+    ArrayPush(release.modes, mode); ArrayPush(release.types, type_name); ArrayPush(release.empty_string_arrays, false);
+    ArrayPush(release.child_starts, ArrayLength(release.children)); ArrayPush(release.child_counts, ArrayLength(children));
     var child: Int = 0;
-    while child < ArrayLength(children) {
-        ArrayPush(release.children, children[child]); child = child + 1;
-    }
+    while child < ArrayLength(children) { ArrayPush(release.children, children[child]); child = child + 1; }
     return row;
 }
 

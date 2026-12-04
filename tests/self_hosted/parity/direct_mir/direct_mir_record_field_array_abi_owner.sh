@@ -136,6 +136,39 @@ produce_mir "$name"
 printf 'borrowed\ncopied\n9\n0\n' > "$WORK_DIR/$name.expected"
 for backend in c llvm; do project_and_run "$name" "$backend" 1; done
 
+name=direct_mir_array_string_local_exit_retirement
+produce_mir "$name"
+printf 'kind\nkept\n0\n1\n0\n0\n' > "$WORK_DIR/$name.expected"
+for backend in c llvm; do project_and_run "$name" "$backend" 1; done
+
+"$PYTHON_BIN" - "$WORK_DIR/$name.mir.json" "$WORK_DIR/$name.withheld-handoff.mir.json" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as source:
+    document = json.load(source)
+routine = next(row for row in document["routines"] if row["name"] == "ReportVisits")
+action = next(row for row in routine["call_handoff"]["actions"] if row["action"] == "HAND_OFF")
+binding = next(row for row in routine["collection_ownership_facts"]
+               if row["binding_syntax_id"] == action["binding_syntax_id"])
+# Keep the returned operand identity while withholding its ownership transfer.
+binding["disposition"] = "live"
+action.update(action="CLONE_ARGUMENT", row="kept", later="USED_AGAIN")
+with open(sys.argv[2], "w", encoding="utf-8") as output:
+    json.dump(document, output)
+PY
+for backend in c llvm; do
+    output="$WORK_REL/$name.withheld-handoff.$backend"
+    diagnostic="$WORK_DIR/$name.withheld-handoff.$backend.refusal"
+    if (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" \
+        "$WORK_REL/$name.withheld-handoff.mir.json" -o "$output") >"$diagnostic" 2>&1; then
+        fail "$backend emitted a returned array without a handoff"
+    fi
+    [[ ! -e "$ROOT_DIR/$output" ]] || fail "$backend published the unproved return"
+    grep -Fq 'returned storage is missing its handoff' "$diagnostic" ||
+        { cat "$diagnostic" >&2; fail "$backend did not reach exit ownership"; }
+done
+
 name=direct_mir_string_array_return_or_retire
 produce_mir "$name"
 printf 'borrowed\ncopied\n9\n0\nother\n0\n9\n9\n' > "$WORK_DIR/$name.expected"

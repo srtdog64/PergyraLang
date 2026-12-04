@@ -136,7 +136,11 @@ func DirectMirOwnedStorageRecipe(ref plan: DirectMirScalarCfgGraphPlan,
         else if state != DirectMirCollectionOwnershipStateEmpty() &&
             state != DirectMirCollectionOwnershipStateBorrowed() &&
             state != DirectMirCollectionOwnershipStateUnknown() { return -1; }
-        return DirectMirOwnedStorageReleaseAppend(release, mode, type_name, children);
+        let row: Int = DirectMirOwnedStorageReleaseAppend(release, mode, type_name, children);
+        if mode == 5 && state == DirectMirCollectionOwnershipStateEmpty() {
+            ArraySet(release.empty_string_arrays, row, true);
+        }
+        return row;
     }
     if kind == DirectMirScalarProgramExprDirectCall() {
         let callee: Int = plan.program.expressions.node_callable_rows[node];
@@ -220,6 +224,7 @@ func DirectMirOwnedStorageRecipe(ref plan: DirectMirScalarCfgGraphPlan,
         return DirectMirOwnedStorageReleaseAppend(release, mode, type_name, children);
     }
     // Both Clone projections copy the String elements with the buffer.
+    var empty_string_array: Bool = false;
     if mode == 5 && kind == DirectMirScalarProgramExprArrayClone() { mode = 6; }
     else if mode == 5 && kind == DirectMirScalarProgramExprArrayStringLiteral() {
         let owns_elements: Bool =
@@ -231,6 +236,7 @@ func DirectMirOwnedStorageRecipe(ref plan: DirectMirScalarCfgGraphPlan,
         // retired by the deep Array<String> recipe.
         let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
         if !args.valid { return -1; }
+        if !owns_elements && args.count == 0 { empty_string_array = true; }
         var child: Int = 0;
         while child < args.count && !owns_elements {
             if plan.program.expressions.node_kinds[DirectMirScalarProgramArgumentViewAt(
@@ -241,5 +247,44 @@ func DirectMirOwnedStorageRecipe(ref plan: DirectMirScalarCfgGraphPlan,
     if !DirectMirOwnedLocalFreshOrigin(origins, node) {
         return DirectMirOwnedStorageRecipeAliasCovered();
     }
-    return DirectMirOwnedStorageReleaseAppend(release, mode, type_name, children);
+    let row: Int = DirectMirOwnedStorageReleaseAppend(release, mode, type_name, children);
+    if empty_string_array { ArraySet(release.empty_string_arrays, row, true); }
+    return row;
+}
+
+// Join two return recipes when an exit returns a proved-empty Array<String>.
+func DirectMirOwnedStorageReleaseMerge(inout release: DirectMirOwnedStorageReleasePlan,
+    left: Int, right: Int) -> Int {
+    if left == right { return left; }
+    if left < 0 || right < 0 || release.types[left] != release.types[right] ||
+        release.child_counts[left] != release.child_counts[right] { return -1; }
+    if release.modes[left] != release.modes[right] {
+        if release.modes[left] == 5 && release.empty_string_arrays[left] && release.modes[right] == 6 { return right; }
+        if release.modes[right] == 5 && release.empty_string_arrays[right] && release.modes[left] == 6 { return left; }
+        return -1;
+    }
+    let count: Int = release.child_counts[left];
+    if count == 0 {
+        if release.empty_string_arrays[left] && !release.empty_string_arrays[right] { return right; }
+        return left;
+    }
+    var children: Array<Int> = [];
+    var same_left: Bool = true;
+    var same_right: Bool = true;
+    var child: Int = 0;
+    while child < count {
+        let left_child: Int = release.children[release.child_starts[left] + child];
+        let right_child: Int = release.children[release.child_starts[right] + child];
+        var merged: Int = -1;
+        if left_child >= 0 || right_child >= 0 {
+            merged = DirectMirOwnedStorageReleaseMerge(release, left_child, right_child);
+            if merged < 0 { return -1; }
+        }
+        if merged != left_child { same_left = false; }
+        if merged != right_child { same_right = false; }
+        ArrayPush(children, merged); child = child + 1;
+    }
+    if same_left { return left; }
+    if same_right { return right; }
+    return DirectMirOwnedStorageReleaseAppend(release, release.modes[left], release.types[left], children);
 }

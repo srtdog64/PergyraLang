@@ -11,7 +11,6 @@ import "direct_mir_scalar_cfg_local_emission_owner.pgy";
 import "direct_mir_scalar_cfg_string_c_materialization_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_builtin_materialization_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_string_collection_materialization_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_c_array_string_cleanup_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_hashmap_cleanup_owner.pgy";
 import "direct_mir_scalar_cfg_program_c_signature_owner.pgy";
 import "../../runtime_value_representation_owner.pgy";
@@ -42,7 +41,6 @@ func DirectMirScalarCfgProgramCRoutine(ref plan: DirectMirScalarCfgGraphPlan, re
     int_line_format: String, string_line_format: String, int_c_type: String,
     array_string_projection: Option<DirectMirArrayStringAbiProjection>,
     target: CompilerTargetProjectionFact) -> String {
-    DirectMirScalarProgramArrayStringFormalMemberAliasRefusal(plan, routine);
     let output_allocator: Allocator = AllocatorResult();
     let output: TextBuilder = TextBuilderNew(4096);
     TextBuilderAppend(output, DirectMirScalarCfgProgramCSignature(plan, routine, int_c_type, false, array_string_projection));

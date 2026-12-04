@@ -10,7 +10,6 @@ import "direct_mir_scalar_cfg_local_emission_owner.pgy";
 import "direct_mir_scalar_cfg_string_c_materialization_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_builtin_materialization_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_string_collection_materialization_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_c_array_string_cleanup_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_hashmap_cleanup_owner.pgy";
 import "direct_mir_scalar_cfg_program_c_signature_owner.pgy";
 import "../../runtime_value_representation_owner.pgy";
@@ -64,7 +63,6 @@ func DirectMirScalarCfgProgramCBlockExit(
                 DirectMirScalarProgramCHashMapValueResultCopyOut(
                     plan, routine));
         }
-        TextBuilderAppend(output, DirectMirScalarProgramCStringArrayCleanup(plan, lifetime, routine, block));
         TextBuilderAppend(output, DirectMirOwnedLocalExitCleanup(plan, lifetime, routine, block, false));
         if routine == plan.routines.entrypoint_ordinal {
             TextBuilderAppend(output, "    return 0;\n");
@@ -114,7 +112,6 @@ func DirectMirScalarCfgProgramCBlockExit(
         TextBuilderAppend(output,
             DirectMirScalarProgramCHashMapValueResultCopyOut(
                 plan, routine));
-        TextBuilderAppend(output, DirectMirScalarProgramCStringArrayCleanup(plan, lifetime, routine, block));
         TextBuilderAppend(output, DirectMirOwnedLocalExitCleanup(plan, lifetime, routine, block, false));
         if routine == plan.routines.entrypoint_ordinal {
             // The entrypoint's Int result is the process exit status.
@@ -151,8 +148,6 @@ func DirectMirScalarCfgProgramCBlockExit(
         TextBuilderAppend(output, ToString(plan.block_succ_true[block]));
         TextBuilderAppend(output, ";\n");
     } else if routine == plan.routines.entrypoint_ordinal {
-        TextBuilderAppend(output,
-            DirectMirScalarProgramCStringArrayCleanup(plan, lifetime, routine, block));
         TextBuilderAppend(output, DirectMirOwnedLocalExitCleanup(plan, lifetime, routine, block, false));
         TextBuilderAppend(output, "    return 0;\n");
     } else if DirectMirScalarProgramBlockEndsWithProcessExit(

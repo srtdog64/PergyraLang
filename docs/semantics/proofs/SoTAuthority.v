@@ -1039,6 +1039,7 @@ Inductive SpineFact : Type :=
   | SFRirResourceTransitionGraph
   | SFMirExecutionGraph
   | SFMirGenericSpecialization
+  | SFMirLocalArrayExitRetirement
   | SFAirEvidenceGraph
   | SFDirectMirScalarCfgGraphPlan
   | SFDirectMirScalarCfgProgramExtension
@@ -1192,6 +1193,7 @@ Definition spine_authority (fact : SpineFact) : SpineOwner :=
   | SFRirResourceTransitionGraph => SORir
   | SFMirExecutionGraph => SOMir
   | SFMirGenericSpecialization => SOMir
+  | SFMirLocalArrayExitRetirement => SOMir
   | SFAirEvidenceGraph => SOAir
   | SFDirectMirScalarCfgGraphPlan => SOProjectionPlanner
   | SFDirectMirScalarCfgProgramExtension => SOProjectionPlanner

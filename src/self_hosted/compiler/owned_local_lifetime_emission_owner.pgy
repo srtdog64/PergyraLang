@@ -10,20 +10,6 @@ import "../codegen/runtime_abi/hashmap_runtime_owner.pgy";
 import "../codegen/runtime_abi/hashmap_llvm_runtime_owner.pgy";
 import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_region_scope_owner.pgy";
 
-func DirectMirOwnedArrayStringModeCRelease(value: String, selector: String) -> String {
-    if selector == "" { Die("owned Array<String> cleanup lacks the member state"); }
-    return "    (*" + selector + " ? " + CollectionRuntimeCOwnedStringDropFn() +
-        " : " + CollectionRuntimeCDropStorageFn(2) + ")(&" + value + ");\n";
-}
-
-func DirectMirOwnedArrayStringModeLlvmRelease(address: String, prefix: String, selector: String) -> String {
-    if selector == "" { Die("owned Array<String> cleanup lacks the member state"); }
-    return "  " + prefix + ".owns.elements = load i1, ptr " + selector + ", align 1\n" +
-        "  " + prefix + ".release = select i1 " + prefix + ".owns.elements, ptr @" +
-        CollectionRuntimeCOwnedStringDropFn() + ", ptr @" + CollectionRuntimeCDropStorageFn(2) +
-        "\n  call void " + prefix + ".release(ptr " + address + ")\n";
-}
-
 func DirectMirOwnedLocalCRelease(ref plan: DirectMirScalarCfgGraphPlan,
     ref release: DirectMirOwnedStorageReleasePlan, recipe: Int, value: String, selector: String) -> String {
     if recipe < 0 { return ""; }
@@ -262,7 +248,21 @@ func DirectMirOwnedLocalExitCleanup(ref plan: DirectMirScalarCfgGraphPlan,
     DirectMirOwnedLocalLifetimeRequire(plan, lifetime);
     var row: Int = plan.routines.local_starts[routine];
     let end: Int = row + plan.routines.local_counts[routine];
-    var output: String = DirectMirScalarCfgRegionExitCleanup(plan, routine, llvm);
+    var output: String = "";
+    var scheduled: Int = lifetime.array_exits.starts[block];
+    let scheduled_end: Int = lifetime.array_exits.starts[block + 1];
+    while scheduled < scheduled_end {
+        let binding: Int = lifetime.array_exits.bindings[scheduled];
+        let recipe: Int = lifetime.array_exits.recipes[scheduled];
+        if llvm {
+            output = output + DirectMirOwnedLocalLlvmRelease(plan, lifetime.release, recipe,
+                "%pgy.local.${binding}", "%pgy.cleanup.${block}.${binding}", "");
+        } else {
+            output = output + DirectMirOwnedLocalCRelease(plan, lifetime.release, recipe, "pgy_local_${binding}", "");
+        }
+        scheduled = scheduled + 1;
+    }
+    output = output + DirectMirScalarCfgRegionExitCleanup(plan, routine, llvm);
     while row < end {
         if lifetime.local_modes[row] > 0 {
             let selector: String = DirectMirOwnedMemberModeLocalPointer(plan, row, llvm);
