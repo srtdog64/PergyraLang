@@ -1,0 +1,33 @@
+// The call through the enclosing field reads the original one-element
+// array the landed Clone kept, so its second element traps.
+struct Inner {
+    rows: Array<Int>;
+    names: Array<String>;
+}
+
+struct Outer {
+    ok: Bool;
+    inner: Inner;
+}
+
+func InnerRow(inner: Inner) -> Int {
+    return inner.rows[1];
+}
+
+func FirstRow(outer: Outer) -> Int {
+    return InnerRow(outer.inner);
+}
+
+func Grow(outer: Outer) -> Int {
+    var rows: Array<Int> = outer.inner.rows;
+    ArrayPush(rows, 2);
+    ArrayPush(rows, 3);
+    ArrayPush(rows, 4);
+    return FirstRow(outer) + rows[3];
+}
+
+func Main() -> Int {
+    let outer: Outer = Outer(true, Inner([1], ["a"]));
+    Log(ToString(Grow(outer)));
+    return 0;
+}

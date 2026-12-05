@@ -1,0 +1,29 @@
+// The landed Clone keeps the original one-element array, so reading its
+// second element after the copy grew traps at the index check.
+struct Inner {
+    rows: Array<Int>;
+    names: Array<String>;
+}
+
+struct Outer {
+    ok: Bool;
+    inner: Inner;
+}
+
+func FirstRow(outer: Outer) -> Int {
+    return outer.inner.rows[1];
+}
+
+func Grow(outer: Outer) -> Int {
+    var rows: Array<Int> = outer.inner.rows;
+    ArrayPush(rows, 2);
+    ArrayPush(rows, 3);
+    ArrayPush(rows, 4);
+    return FirstRow(outer) + rows[3];
+}
+
+func Main() -> Int {
+    let outer: Outer = Outer(true, Inner([1], ["a"]));
+    Log(ToString(Grow(outer)));
+    return 0;
+}
