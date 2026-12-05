@@ -74,9 +74,12 @@ func DirectMirOwnedLocalDirectCallCarriage(
 // result. When that result leaves the routine (a returned call, or one
 // bound to a local the routine returns) and the callee's result is not
 // proved fresh, the release would free storage the caller still holds, so
-// the caller refuses the program instead of emitting that release. A result
-// that has no release recipe of its own (a record Array whose elements hold
-// Strings) can still carry the loan.
+// the caller refuses the program instead of emitting that release. A record
+// or record Array result that has no release recipe of its own (its elements
+// hold Strings) can still carry the loan. An Option or Result result is not
+// checked here: fresh_returns cannot prove a wrapped copy fresh, so the check
+// would refuse a result the return boundary already copied. A loan carried
+// inside an Option or Result result stays an open gap.
 func DirectMirOwnedLocalLentReleaseLeaves(
     ref plan: DirectMirScalarCfgGraphPlan, ref graph_definitions: Array<Int>, ref graph_returns: Array<Bool>,
     ref transferred: Array<Bool>, ref fresh_returns: Array<Bool>, ref modes: Array<Int>,
@@ -92,10 +95,14 @@ func DirectMirOwnedLocalLentReleaseLeaves(
         if escapes && plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprDirectCall() &&
             callee >= 0 && callee < ArrayLength(fresh_returns) && !fresh_returns[callee] &&
             !DirectMirArrayStoragePlainType(plan, plan.routines.return_types[callee], 0) {
+            let result_type: String = plan.routines.return_types[callee];
+            let carries: Bool = DirectMirOwnedLocalStorageMode(plan, result_type, 0) > 0 ||
+                DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, result_type) >= 0 ||
+                IsSome(DirectMirScalarProgramLogicalRecordArrayElementType(plan.program.logical_record, result_type));
             let lent: DirectMirScalarProgramArgumentView =
                 DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, root);
             var ordinal: Int = 0;
-            while lent.valid && ordinal < lent.count {
+            while carries && lent.valid && ordinal < lent.count {
                 let child: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, lent, ordinal);
                 if child >= 0 && plan.program.expressions.node_kinds[child] == DirectMirScalarProgramExprLocal() {
                     let lent_local: Int = plan.program.expressions.node_local_rows[child];
