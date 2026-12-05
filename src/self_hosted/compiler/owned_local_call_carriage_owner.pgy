@@ -6,6 +6,7 @@ import "direct_mir/scalar_program/direct_mir_scalar_program_direct_call_readines
 import "direct_mir/scalar_program/direct_mir_scalar_program_hashmap_parameter_policy_owner.pgy";
 import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_direct_call_carriage_owner.pgy";
 import "owned_storage_release_plan_owner.pgy";
+import "direct_mir/direct_mir_array_storage_element_lifetime_owner.pgy";
 
 func DirectMirOwnedLocalBorrowingNode(kind: Int) -> Bool {
     return kind == DirectMirScalarProgramExprStringLength() ||
@@ -73,7 +74,9 @@ func DirectMirOwnedLocalDirectCallCarriage(
 // result. When that result leaves the routine (a returned call, or one
 // bound to a local the routine returns) and the callee's result is not
 // proved fresh, the release would free storage the caller still holds, so
-// the caller refuses the program instead of emitting that release.
+// the caller refuses the program instead of emitting that release. A result
+// that has no release recipe of its own (a record Array whose elements hold
+// Strings) can still carry the loan.
 func DirectMirOwnedLocalLentReleaseLeaves(
     ref plan: DirectMirScalarCfgGraphPlan, ref graph_definitions: Array<Int>, ref graph_returns: Array<Bool>,
     ref transferred: Array<Bool>, ref fresh_returns: Array<Bool>, ref modes: Array<Int>,
@@ -88,7 +91,7 @@ func DirectMirOwnedLocalLentReleaseLeaves(
         let callee: Int = plan.program.expressions.node_callable_rows[root];
         if escapes && plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprDirectCall() &&
             callee >= 0 && callee < ArrayLength(fresh_returns) && !fresh_returns[callee] &&
-            DirectMirOwnedLocalStorageMode(plan, plan.routines.return_types[callee], 0) > 0 {
+            !DirectMirArrayStoragePlainType(plan, plan.routines.return_types[callee], 0) {
             let lent: DirectMirScalarProgramArgumentView =
                 DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, root);
             var ordinal: Int = 0;
