@@ -238,9 +238,15 @@ PY
     -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" -pthread "$WORK_DIR/member_copy_grown.c" \
     -lm -o "$WORK_DIR/member-copy-asan.exe" >"$WORK_DIR/member_copy.compile.log" 2>&1 ||
     { cat "$WORK_DIR/member_copy.compile.log" >&2; fail "member Clone C artifact did not compile"; }
-# Round-trip C still lacks exit retirement for these two buffers.
-ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 timeout 30 "$WORK_DIR/member-copy-asan.exe" \
-    >"$WORK_DIR/member_copy.run" || fail "member Clone did not preserve the original storage"
+# Round-trip C still lacks exit retirement for these two buffers. Leak
+# detection is on and that open leak is listed with its exact size.
+ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 LSAN_OPTIONS=use_stacks=0:use_registers=0:exitcode=0 \
+    timeout 30 "$WORK_DIR/member-copy-asan.exe" >"$WORK_DIR/member_copy.run" 2>"$WORK_DIR/member_copy.err" ||
+    fail "member Clone did not preserve the original storage"
+! grep -Eq 'ERROR: AddressSanitizer|runtime error:' "$WORK_DIR/member_copy.err" ||
+    { cat "$WORK_DIR/member_copy.err" >&2; fail "member Clone reported a memory error"; }
+grep -Fxq 'SUMMARY: AddressSanitizer: 48 byte(s) leaked in 2 allocation(s).' "$WORK_DIR/member_copy.err" ||
+    { cat "$WORK_DIR/member_copy.err" >&2; fail "member Clone leak differs from the listed 48 bytes in 2 allocations"; }
 cmp -s "$WORK_DIR/member_copy_grown.expected" "$WORK_DIR/member_copy.run" ||
     fail "member Clone output differs from the independent source and copy"
 refuse member_copy_grown --emit-llvm ll 'verified plan identity is invalid: program_readiness=0'

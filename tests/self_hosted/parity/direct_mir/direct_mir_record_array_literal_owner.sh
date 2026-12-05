@@ -4,7 +4,10 @@
 # kept in its routine is released (no leaked allocation comes from the record
 # array's push helper). A loop phi carries the same typed record array
 # through both backedges. Fresh buffers are released across branches and
-# repeated replacements. An undeclared record and a bad phi edge are refused.
+# repeated replacements. Every run has leak detection on; the two open leaks
+# (an element record that owns storage, and a source shared through a phi)
+# are listed with their sizes. An undeclared record and a bad phi edge are
+# refused.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -62,8 +65,6 @@ for name in direct_mir_record_array_literal direct_mir_record_array_literal_rele
             cat "$WORK_DIR/$name.$backend.out" "$WORK_DIR/$name.$backend.err" >&2
             fail "$name: $backend projection refused"; }
         bin="$WORK_DIR/$name-$backend.exe"
-        detect_leaks=0
-        if [[ "$name" == direct_mir_record_array_replacement ]]; then detect_leaks=1; fi
         if [[ "$backend" == c ]]; then
             command=("$CC" -x c -std=c11 -fsanitize=address,undefined -fno-omit-frame-pointer "$ROOT_DIR/$WORK_REL/$name.c")
             if pgy_selfhost_emitted_c_uses_runtime_headers "$ROOT_DIR/$WORK_REL/$name.c"; then
@@ -78,10 +79,24 @@ for name in direct_mir_record_array_literal direct_mir_record_array_literal_rele
                 -o "$bin" 2>"$WORK_DIR/$name.llvm.compile.err" ||
                 { cat "$WORK_DIR/$name.llvm.compile.err" >&2; fail "$name: LLVM artifact did not compile"; }
         fi
-        ASAN_OPTIONS=detect_leaks=$detect_leaks:halt_on_error=1 \
-            LSAN_OPTIONS=use_stacks=0:use_registers=0 "$bin" 2>"$WORK_DIR/$name.$backend.run.err" |
-            tr -d '\r' >"$WORK_DIR/$name.$backend.run" ||
-            { cat "$WORK_DIR/$name.$backend.run.err" >&2; fail "$name: $backend run failed"; }
+        status=0
+        ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 LSAN_OPTIONS=use_stacks=0:use_registers=0:exitcode=0 \
+            "$bin" </dev/null 2>"$WORK_DIR/$name.$backend.run.err" >"$WORK_DIR/$name.$backend.raw" || status=$?
+        tr -d '\r' <"$WORK_DIR/$name.$backend.raw" >"$WORK_DIR/$name.$backend.run"
+        ! grep -Eq 'ERROR: AddressSanitizer|runtime error:' "$WORK_DIR/$name.$backend.run.err" ||
+            { cat "$WORK_DIR/$name.$backend.run.err" >&2; fail "$name: $backend run reported a memory error"; }
+        # Known open leaks are listed by program with their exact size; any
+        # other leak, or a change in a listed one, fails.
+        leak="$(grep -E '^SUMMARY: AddressSanitizer: [0-9]+ byte' "$WORK_DIR/$name.$backend.run.err" |
+            sed -E 's/^SUMMARY: AddressSanitizer: //' || true)"
+        case "$name" in
+            direct_mir_record_array_literal_storage) expected_leak='172 byte(s) leaked in 3 allocation(s).' ;;
+            direct_mir_record_array_shared_phi) expected_leak='32 byte(s) leaked in 2 allocation(s).' ;;
+            *) expected_leak='' ;;
+        esac
+        [[ "$leak" == "$expected_leak" ]] || { cat "$WORK_DIR/$name.$backend.run.err" >&2
+            fail "$name: $backend leak '$leak' differs from the listed '$expected_leak'"; }
+        [[ "$status" == 0 ]] || fail "$name: $backend run failed with status $status"
         cmp -s "$WORK_DIR/$name.expected" "$WORK_DIR/$name.$backend.run" || {
             diff "$WORK_DIR/$name.expected" "$WORK_DIR/$name.$backend.run" >&2 || true
             fail "$name: $backend output differs from native"; }
@@ -144,4 +159,4 @@ for backend in c llvm; do
         fail "$backend did not identify the invalid phi predecessor"
 done
 
-echo "[$LABEL] PASS: Array<struct> literals and phi equal to native on C and LLVM under ASan; replacements leak-free; invalid declarations and phi inputs refused"
+echo "[$LABEL] PASS: Array<struct> literals and phi equal to native on C and LLVM under ASan and LeakSanitizer (2 listed open leaks); invalid declarations and phi inputs refused"
