@@ -102,8 +102,9 @@ refused array_push_loan_past_owner_landed_valid \
 admitted "$CASES/inout_member_lent_result_exact_restore_valid.pgy" ''
 admitted "$CASES/array_push_loan_local_view_valid.pgy" '32 byte(s) leaked in 1 allocation(s).'
 admitted "$CASES/default_struct_field_move_sibling_use_valid.pgy" '160 byte(s) leaked in 3 allocation(s).'
+admitted "$CASES/option_none_ref_loan_returned_landed_valid.pgy" '24 byte(s) leaked in 1 allocation(s).'
 admitted tests/cases/backend_compare/class_with_array_param/main.pgy ''
 admitted tests/cases/backend_compare/array_insertion_sort/main.pgy ''
 admitted tests/cases/backend_compare/enum_match_array_loop/main.pgy ''
 
-echo "[$LABEL] PASS: 3 record-held releases refused on default LLVM and direct C/LLVM; 6 neighbours equal to native under ASan, leaks listed"
+echo "[$LABEL] PASS: 3 record-held releases refused on default LLVM and direct C/LLVM; 7 neighbours equal to native under ASan, leaks listed"
