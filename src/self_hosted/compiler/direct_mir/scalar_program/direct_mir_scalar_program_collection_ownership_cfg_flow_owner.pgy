@@ -1,7 +1,7 @@
 // CFG fixed-point owner for receipt-tracked collection ownership transitions.
 
 import "direct_mir_scalar_program_collection_ownership_transition_policy_owner.pgy";
-import "direct_mir_scalar_program_array_string_parameter_mutation_policy_owner.pgy";
+import "direct_mir_scalar_program_collection_ownership_inout_effect_owner.pgy";
 import "direct_mir_scalar_program_owned_collection_definition_owner.pgy";
 import "direct_mir_scalar_program_owned_array_string_move_flow_owner.pgy";
 import "direct_mir_scalar_program_owned_array_string_move_use_owner.pgy";

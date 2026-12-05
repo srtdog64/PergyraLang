@@ -4320,6 +4320,7 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_transition_fact_owner.pgy`,
   `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_transition_policy_owner.pgy`,
   `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_cfg_flow_owner.pgy`,
+  `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_inout_effect_owner.pgy`,
   `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_receipt_source_owner.pgy`,
   `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_binding_local_owner.pgy`,
   `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_transition_admission_owner.pgy`,

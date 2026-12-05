@@ -22,18 +22,15 @@ func DirectMirScalarProgramOwnedArrayStringMoveReturnBlock(
 }
 
 func DirectMirScalarProgramOwnedArrayStringMoveOperationBlock(
-    ref storage: DirectMirScalarCfgProgramGraphStorage,
-    routine: Int, operation: Int
+    ref storage: DirectMirScalarCfgProgramGraphStorage, routine: Int, operation: Int
 ) -> Int {
-    let start: Int = DirectMirScalarProgramRoutinePartitionStart(
-        storage.routines.block_counts, routine);
+    let start: Int = DirectMirScalarProgramRoutinePartitionStart(storage.routines.block_counts, routine);
     if start < 0 { return -1; }
     var block: Int = start;
     let end: Int = start + storage.routines.block_counts[routine];
     while block < end {
         let first: Int = storage.blocks.operation_starts[block];
-        if operation >= first && operation < first +
-                storage.blocks.operation_counts[block] { return block; }
+        if operation >= first && operation < first + storage.blocks.operation_counts[block] { return block; }
         block = block + 1;
     }
     return -1;

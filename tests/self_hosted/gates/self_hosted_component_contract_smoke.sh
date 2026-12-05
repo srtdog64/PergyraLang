@@ -1365,7 +1365,7 @@ require_max_lines \
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_owned_array_string_move_coverage_admission_owner.pgy" 170
 require_max_lines \
-    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_owned_array_string_move_flow_owner.pgy" 430
+    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_owned_array_string_move_flow_owner.pgy" 421
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_owned_array_string_move_query_owner.pgy" 50
 require_max_lines \
@@ -1617,7 +1617,9 @@ require_max_lines \
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_owned_array_string_parameter_policy_owner.pgy" 30
 require_max_lines \
-    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_array_string_parameter_mutation_policy_owner.pgy" 260
+    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_array_string_parameter_mutation_policy_owner.pgy" 30
+require_max_lines \
+    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_inout_effect_owner.pgy" 235
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_llvm_owned_array_string_parameter_binding_owner.pgy" 40
 require_max_lines \

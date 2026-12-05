@@ -52,8 +52,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     var local_row: Int = 0;
     while local_row < ArrayLength(plan.local_types) {
         ArrayPush(definitions, -1); ArrayPush(blocked, false); ArrayPush(modes, 0); ArrayPush(local_recipes, -1);
-        ArrayPush(record_array_writes, -1);
-        ArrayPush(transferred, false);
+        ArrayPush(record_array_writes, -1); ArrayPush(transferred, false);
         local_row = local_row + 1;
     }
     var graph_observations: Array<Bool> = [];
@@ -165,52 +164,36 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
             if kind == DirectMirScalarProgramExprLocal() {
                 origin = plan.program.expressions.node_local_rows[node];
             }
-            let args: DirectMirScalarProgramArgumentView =
-                DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+            let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
             if !args.valid { Die("owned local lifetime operand identity is invalid"); }
-            let aggregate_carrier: Bool =
-                kind == DirectMirScalarProgramExprLogicalRecordConstructor() &&
-                (return_carrier || target >= 0);
+            let aggregate_carrier: Bool = kind == DirectMirScalarProgramExprLogicalRecordConstructor() && (return_carrier || target >= 0);
             var result_alias: Int = -1;
             if kind == DirectMirScalarProgramExprDirectCall() {
-                let callee: Int =
-                    plan.program.expressions.node_callable_rows[node];
-                if callee >= 0 && callee <
-                        ArrayLength(result_parameter_ordinals) {
-                    result_alias = result_parameter_ordinals[callee];
-                }
+                let callee: Int = plan.program.expressions.node_callable_rows[node];
+                if callee >= 0 && callee < ArrayLength(result_parameter_ordinals) { result_alias = result_parameter_ordinals[callee]; }
             }
-            let alias_carrier: Bool = result_alias >= 0 &&
-                (return_carrier || target >= 0);
+            let alias_carrier: Bool = result_alias >= 0 && (return_carrier || target >= 0);
             var alias_child: Int = -1;
             if alias_carrier && result_alias < args.count {
-                alias_child = DirectMirScalarProgramArgumentViewAt(
-                    plan.program.expressions, args, result_alias);
+                alias_child = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, result_alias);
             }
             var arg: Int = 0;
             while args.nary && arg < args.count {
                 let child: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, arg);
                 if child >= 0 && child < ArrayLength(origins) && origins[child] >= 0 {
                     let source: Int = origins[child];
-                    let call_carriage: String =
-                        DirectMirOwnedLocalDirectCallCarriage(
-                            plan, node, child,
-                            DirectMirScalarCfgRoutinePartitionLocalOwner(
-                                plan.routines, source),
-                            plan.program.expressions.graph_starts[graph], preserving);
-                    if definitions[source] == -2 && record_array_writes[source] >= 0 &&
-                        call_carriage != "value-observed" {
+                    let call_carriage: String = DirectMirOwnedLocalDirectCallCarriage(plan, node, child,
+                        DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, source),
+                        plan.program.expressions.graph_starts[graph], preserving);
+                    if definitions[source] == -2 && record_array_writes[source] >= 0 && call_carriage != "value-observed" {
                         blocked[source] = true;
                     }
-                    if return_carrier &&
-                        (aggregate_carrier || (alias_carrier && arg == result_alias)) {
+                    if return_carrier && (aggregate_carrier || (alias_carrier && arg == result_alias)) {
                         transferred[origins[child]] = true;
                     } else if call_carriage == "owner-handle" {
                         transferred[origins[child]] = true;
-                    } else if !aggregate_carrier &&
-                        !(alias_carrier && arg == result_alias) &&
-                        !DirectMirOwnedLocalBorrowingNode(kind) &&
-                        call_carriage == "" {
+                    } else if !aggregate_carrier && !(alias_carrier && arg == result_alias) &&
+                        !DirectMirOwnedLocalBorrowingNode(kind) && call_carriage == "" {
                         blocked[origins[child]] = true;
                     }
                 }
