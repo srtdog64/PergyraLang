@@ -34,7 +34,7 @@ typedef struct
 
 ASTNode *module_loader_load_program_with_graph(const char *source_path,
                                                PgySourceModuleGraph **graph_out,
-                                               char **error_message);
+                                               PgySourceLoadFailure *failure);
 /* Landing rounds belong to the initial graph's immutable source generation.
  * Reparse only those retained bytes; a live-file reread would create a second
  * source authority during one compilation. */

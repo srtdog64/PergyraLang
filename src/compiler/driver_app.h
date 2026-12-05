@@ -7,6 +7,7 @@
 #define PGY_DRIVER_APP_H
 
 #include <stdbool.h>
+#include <stdint.h>
 #include "compiler.h"
 #include "driver_scaffold.h"
 #include "machine_layer_manifest.h"
@@ -102,29 +103,20 @@ int  driver_run_pipeline_timed(const DriverFlags *flags,
                                DriverPhaseTimings *timings);
 void driver_print_usage(void);
 
-/* Emit a single diagnostic as a JSON array to stderr. For error sites
+/* Emit a single diagnostic as a JSON array to stderr, for error sites
  * outside the SemanticResult accumulator (module loader, backend codegen,
- * linker). `stage` is a short tag; location is best-effort extracted from
- * the message if it contains "line N[, column M]". */
-void driver_emit_single_diag_json(const char *stage, const char *message);
-
-/* Variant that attaches a stable diagnostic code (e.g. "PGY_MIR_UNRESOLVED_LOCAL").
- * If `code` is NULL, the emitted JSON omits the "code" field for compatibility.
- * Otherwise the JSON includes "code": "<code>". */
-void driver_emit_single_diag_json_with_code(const char *stage,
-                                             const char *code,
-                                             const char *message);
-
-/* Full variant that also attaches the optional routing tags `cause_ir`
- * (IR-level origin) and `fix_source` (source-level repair action). Any
- * of {code, cause_ir, fix_source} may be NULL — omitted fields are
- * dropped from the JSON. All string inputs must be valid UTF-8 and live
- * at least until this call returns. */
-void driver_emit_single_diag_json_full(const char *stage,
-                                        const char *code,
-                                        const char *cause_ir,
-                                        const char *fix_source,
-                                        const char *message);
+ * linker). Every field is data from the failing owner: `stage` is a short
+ * tag; `code`, `cause_ir` and `fix_source` are static catalog literals or
+ * NULL (omitted from the JSON); `line` 0 means no source position. A lex or
+ * parse stage diagnostic must carry its code: without one the request is
+ * refused, reported as a driver-stage identity failure, and false returned. */
+bool driver_emit_single_diag_json_full(const char *stage,
+                                       const char *code,
+                                       const char *cause_ir,
+                                       const char *fix_source,
+                                       uint32_t line,
+                                       uint32_t column,
+                                       const char *message);
 
 /* Pick the effective stage tag for a diagnostic given the default (what the
  * runner knows about where it was invoked) and the code prefix (what the

@@ -21,25 +21,77 @@
 #include "module_normalizer.h"
 #include "path_utils.h"
 
-static void
-set_error(char **error_message, const char *fmt, ...)
+const char *
+pgy_source_load_stage_name(PgySourceLoadStage stage)
 {
-    va_list args;
-    char *formatted;
+    switch (stage) {
+    case PGY_SOURCE_LOAD_STAGE_LEX:
+        return "lex";
+    case PGY_SOURCE_LOAD_STAGE_PARSE:
+        return "parse";
+    case PGY_SOURCE_LOAD_STAGE_MODULE_LOAD:
+        return "module_load";
+    }
+    return "module_load";
+}
 
-    if (error_message == NULL)
+void
+pgy_source_load_failure_dispose(PgySourceLoadFailure *failure)
+{
+    if (failure == NULL)
         return;
+    free(failure->message);
+    memset(failure, 0, sizeof(*failure));
+}
 
+static void
+set_failure_v(PgySourceLoadFailure *failure, ParserFailureSite site,
+              const char *fmt, va_list args)
+{
     /* Heap-exact: these messages nest a full parser diagnostic inside a
      * module path, so a fixed buffer would silently drop the tail of the
      * very thing the reader needs. NULL only on OOM, which every caller
      * already renders as its own generic fallback. */
-    va_start(args, fmt);
-    formatted = pergyra_strdup_vprintf(fmt, args);
-    va_end(args);
+    char *formatted = pergyra_strdup_vprintf(fmt, args);
 
-    free(*error_message);
-    *error_message = formatted;
+    free(failure->message);
+    failure->message = formatted;
+    failure->stage = site.kind == PARSER_FAILURE_LEXICAL
+        ? PGY_SOURCE_LOAD_STAGE_LEX
+        : (site.kind == PARSER_FAILURE_SYNTAX ? PGY_SOURCE_LOAD_STAGE_PARSE
+                                              : PGY_SOURCE_LOAD_STAGE_MODULE_LOAD);
+    failure->code = site.code;
+    failure->line = site.line;
+    failure->column = site.column;
+}
+
+/* A refusal owned by the module loader itself: no catalog code and no
+ * source position. */
+static void
+set_error(PgySourceLoadFailure *failure, const char *fmt, ...)
+{
+    ParserFailureSite loader = {PARSER_FAILURE_NONE, NULL, NULL, NULL, 0, 0};
+    va_list args;
+
+    if (failure == NULL)
+        return;
+    va_start(args, fmt);
+    set_failure_v(failure, loader, fmt, args);
+    va_end(args);
+}
+
+/* A refusal owned by the lexer or parser: its typed first error. */
+static void
+set_parser_failure(PgySourceLoadFailure *failure, ParserFailureSite site,
+                   const char *fmt, ...)
+{
+    va_list args;
+
+    if (failure == NULL)
+        return;
+    va_start(args, fmt);
+    set_failure_v(failure, site, fmt, args);
+    va_end(args);
 }
 
 /* read_file_text, path_dirname_dup, path_join_dup are now in path_utils.h */
@@ -304,7 +356,7 @@ import_resolver_snapshot_source(const ImportSourceSnapshot *snapshot,
 }
 
 static ASTNode *
-parse_program_file(const char *path, char **error_message,
+parse_program_file(const char *path, PgySourceLoadFailure *failure,
                    ImportSourceSnapshot *snapshot,
                    const ImportSourceSnapshot *frozen_inputs,
                    bool *frozen_used)
@@ -314,7 +366,7 @@ parse_program_file(const char *path, char **error_message,
     if (frozen_inputs != NULL) {
         if (!import_resolver_snapshot_source(
                 frozen_inputs, path, frozen_used, &source)) {
-            set_error(error_message,
+            set_error(failure,
                 "source input snapshot has no unique unused entry for '%s'",
                 path);
             return NULL;
@@ -324,7 +376,7 @@ parse_program_file(const char *path, char **error_message,
         source = owned_source;
     }
     if (source == NULL) {
-        set_error(error_message, "cannot open '%s'", path);
+        set_error(failure, "cannot open '%s'", path);
         return NULL;
     }
 
@@ -333,15 +385,16 @@ parse_program_file(const char *path, char **error_message,
     ASTNode *ast = NULL;
 
     if (lexer == NULL || parser == NULL) {
-        set_error(error_message, "out of memory while loading '%s'", path);
+        set_error(failure, "out of memory while loading '%s'", path);
         goto cleanup;
     }
     parser->source_path = path;
 
     ast = parser_parse_program_for_module_composition(parser);
     if (parser_has_error(parser)) {
-        set_error(error_message, "parse error in '%s': %s",
-                  path, parser_get_error(parser));
+        set_parser_failure(failure, parser_get_error_site(parser),
+                           "parse error in '%s': %s",
+                           path, parser_get_error(parser));
         ast_destroy(ast);
         ast = NULL;
     }
@@ -350,7 +403,7 @@ parse_program_file(const char *path, char **error_message,
             && import_resolver_retain_source(snapshot, path, owned_source)) {
             owned_source = NULL;
         } else {
-            set_error(error_message, "out of memory retaining source input '%s'", path);
+            set_error(failure, "out of memory retaining source input '%s'", path);
             ast_destroy(ast);
             ast = NULL;
         }
@@ -376,7 +429,7 @@ import_resolver_load_internal(const char *source_path,
                               ImportSourceSnapshot *snapshot,
                               const ImportSourceSnapshot *frozen_inputs,
                               bool *frozen_used,
-                              char **error_message)
+                              PgySourceLoadFailure *failure)
 {
     ASTNode *ast = NULL;
     char *base_dir = NULL;
@@ -385,7 +438,7 @@ import_resolver_load_internal(const char *source_path,
         : import_resolver_canonicalize_path_dup(source_path);
 
     if (canonical_source == NULL) {
-        set_error(error_message, "out of memory while canonicalizing path '%s'",
+        set_error(failure, "out of memory while canonicalizing path '%s'",
                   source_path != NULL ? source_path : "(null)");
         return NULL;
     }
@@ -401,29 +454,29 @@ import_resolver_load_internal(const char *source_path,
     }
 
     if (import_stack_contains(stack, canonical_source)) {
-        set_error(error_message, "circular import detected at '%s'", source_path);
+        set_error(failure, "circular import detected at '%s'", source_path);
         free(canonical_source);
         return NULL;
     }
     if (!import_stack_push(stack, canonical_source)) {
-        set_error(error_message, "out of memory while tracking imports");
+        set_error(failure, "out of memory while tracking imports");
         free(canonical_source);
         return NULL;
     }
 
-    ast = parse_program_file(canonical_source, error_message, snapshot,
+    ast = parse_program_file(canonical_source, failure, snapshot,
         frozen_inputs, frozen_used);
     if (ast == NULL)
         goto fail;
 
     if (!module_normalize_ast(ast, imported, private_prefix)) {
-        set_error(error_message, "failed to normalize module '%s'", source_path);
+        set_error(failure, "failed to normalize module '%s'", source_path);
         goto fail;
     }
 
     if (imported) {
         if (!import_stack_push(loaded, canonical_source)) {
-            set_error(error_message, "out of memory while tracking loaded modules");
+            set_error(failure, "out of memory while tracking loaded modules");
             goto fail;
         }
         if (is_stdlib_module
@@ -431,14 +484,14 @@ import_resolver_load_internal(const char *source_path,
             && stdlib_module_name != NULL
             && !import_stack_contains(loaded_stdlib_modules, stdlib_module_name)
             && !import_stack_push(loaded_stdlib_modules, stdlib_module_name)) {
-            set_error(error_message, "out of memory while tracking loaded stdlib modules");
+            set_error(failure, "out of memory while tracking loaded stdlib modules");
             goto fail;
         }
     }
 
     base_dir = path_dirname_dup(canonical_source);
     if (base_dir == NULL) {
-        set_error(error_message, "out of memory while resolving imports");
+        set_error(failure, "out of memory while resolving imports");
         goto fail;
     }
 
@@ -455,7 +508,7 @@ import_resolver_load_internal(const char *source_path,
             import_path = ast_import_path(stmt);
             full_path = path_join_dup(base_dir, import_path);
             if (full_path == NULL) {
-                set_error(error_message, "out of memory while resolving import '%s'", import_path);
+                set_error(failure, "out of memory while resolving import '%s'", import_path);
                 goto fail;
             }
         } else {
@@ -466,7 +519,7 @@ import_resolver_load_internal(const char *source_path,
                 : import_resolver_resolve_stdlib_module_path(canonical_source,
                     import_path);
             if (full_path == NULL) {
-                set_error(error_message, "cannot resolve stdlib module '%s'", import_path);
+                set_error(failure, "cannot resolve stdlib module '%s'", import_path);
                 goto fail;
             }
         }
@@ -477,7 +530,7 @@ import_resolver_load_internal(const char *source_path,
                 : import_resolver_canonicalize_path_dup(full_path);
             if (canonical_full_path == NULL) {
                 free(full_path);
-                set_error(error_message, "out of memory while canonicalizing import '%s'", import_path);
+                set_error(failure, "out of memory while canonicalizing import '%s'", import_path);
                 goto fail;
             }
             free(full_path);
@@ -485,7 +538,7 @@ import_resolver_load_internal(const char *source_path,
         }
 
         if (import_stack_contains(stack, full_path)) {
-            set_error(error_message, "circular import detected at '%s'", full_path);
+            set_error(failure, "circular import detected at '%s'", full_path);
             free(full_path);
             goto fail;
         }
@@ -506,7 +559,7 @@ import_resolver_load_internal(const char *source_path,
                                                     snapshot,
                                                     frozen_inputs,
                                                     frozen_used,
-                                                    error_message);
+                                                    failure);
         }
         free(full_path);
 
@@ -516,7 +569,7 @@ import_resolver_load_internal(const char *source_path,
         size_t imp_count = ast_program_statement_count(imp_ast);
         if (!ast_program_splice_take(ast, i, imp_ast)) {
             ast_destroy(imp_ast);
-            set_error(error_message, "failed to splice imported statements");
+            set_error(failure, "failed to splice imported statements");
             goto fail;
         }
         if (imp_count > 0)
@@ -557,7 +610,7 @@ import_resolver_is_try_file_builtin(const char *name, void *userdata)
 static bool
 import_resolver_compose_io_error_enum(ASTNode *program,
                                       const char *source_path,
-                                      char **error_message)
+                                      PgySourceLoadFailure *failure)
 {
     static const char *const variants[] = {
 #define PGY_IO_ERROR_VARIANT(variant_name, runtime_status) #variant_name,
@@ -578,7 +631,7 @@ import_resolver_compose_io_error_enum(ASTNode *program,
         const ASTNode *statement = ast_program_statement(program, i);
         const char *declared = ast_declaration_name(statement);
         if (declared != NULL && strcmp(declared, "IoError") == 0) {
-            set_error(error_message,
+            set_error(failure,
                 "%s:%u: this program declares IoError, which is the builtin "
                 "error enum of TryReadFile and TryWriteFile; rename the "
                 "declaration",
@@ -597,20 +650,20 @@ import_resolver_compose_io_error_enum(ASTNode *program,
     /* The bounded appends stop at the last byte, so a full buffer means the
      * declaration was cut short. */
     if (used >= sizeof(source) - 1) {
-        set_error(error_message, "builtin IoError declaration exceeds its buffer");
+        set_error(failure, "builtin IoError declaration exceeds its buffer");
         return false;
     }
     lexer = lexer_create(source);
     parser = lexer != NULL ? parser_create(lexer) : NULL;
     if (parser == NULL) {
-        set_error(error_message, "out of memory while composing IoError");
+        set_error(failure, "out of memory while composing IoError");
         lexer_destroy(lexer);
         return false;
     }
     parser->source_path = source_path;
     decls = parser_parse_program_for_module_composition(parser);
     if (decls == NULL || parser_has_error(parser)) {
-        set_error(error_message, "builtin IoError declaration did not parse: %s",
+        set_error(failure, "builtin IoError declaration did not parse: %s",
                   parser_get_error(parser));
     } else {
         /* detach leaves a NULL slot behind, so walk the indices. */
@@ -623,7 +676,7 @@ import_resolver_compose_io_error_enum(ASTNode *program,
                 ast_destroy(statement);
         }
         if (!ok)
-            set_error(error_message, "could not append the builtin IoError declaration");
+            set_error(failure, "could not append the builtin IoError declaration");
     }
     ast_destroy(decls);
     parser_destroy(parser);
@@ -633,7 +686,7 @@ import_resolver_compose_io_error_enum(ASTNode *program,
 
 static ASTNode *
 import_resolver_load_program_sources(const char *source_path,
-                                     char **error_message,
+                                     PgySourceLoadFailure *failure,
                                      ImportSourceSnapshot *snapshot,
                                      const ImportSourceSnapshot *frozen_inputs)
 {
@@ -644,28 +697,28 @@ import_resolver_load_program_sources(const char *source_path,
     ASTNode *program = NULL;
     bool *frozen_used = NULL;
 
-    if (error_message != NULL)
-        *error_message = NULL;
+    if (failure != NULL)
+        memset(failure, 0, sizeof(*failure));
     if (snapshot != NULL && frozen_inputs != NULL) {
-        set_error(error_message,
+        set_error(failure,
             "source input capture and replay cannot share one load");
         return NULL;
     }
     if (snapshot != NULL && (snapshot->rows != NULL || snapshot->count != 0
                             || snapshot->capacity != 0)) {
-        set_error(error_message, "source input snapshot must be empty before loading");
+        set_error(failure, "source input snapshot must be empty before loading");
         return NULL;
     }
     if (frozen_inputs != NULL) {
         if (frozen_inputs->rows == NULL || frozen_inputs->count == 0
             || frozen_inputs->capacity < frozen_inputs->count) {
-            set_error(error_message,
+            set_error(failure,
                 "source input snapshot is missing its retained generation");
             return NULL;
         }
         frozen_used = calloc(frozen_inputs->count, sizeof(*frozen_used));
         if (frozen_used == NULL) {
-            set_error(error_message,
+            set_error(failure,
                 "out of memory tracking source input snapshot replay");
             return NULL;
         }
@@ -683,12 +736,12 @@ import_resolver_load_program_sources(const char *source_path,
                                             snapshot,
                                             frozen_inputs,
                                             frozen_used,
-                                            error_message);
+                                            failure);
     if (program != NULL && frozen_inputs != NULL) {
         for (size_t i = 0; i < frozen_inputs->count; i++) {
             if (frozen_used[i])
                 continue;
-            set_error(error_message,
+            set_error(failure,
                 "source input snapshot entry '%s' was not consumed",
                 frozen_inputs->rows[i].canonical_path != NULL
                     ? frozen_inputs->rows[i].canonical_path : "(null)");
@@ -699,15 +752,16 @@ import_resolver_load_program_sources(const char *source_path,
     }
     if (program != NULL
         && !import_resolver_compose_io_error_enum(program, source_path,
-                                                  error_message)) {
+                                                  failure)) {
         ast_destroy(program);
         program = NULL;
     }
     if (program != NULL) {
         char *composition_error = NULL;
+        ParserFailureSite composition_site = {PARSER_FAILURE_NONE, NULL, NULL, NULL, 0, 0};
         if (!parser_finalize_composed_intent_parameter_roles(
-                program, &composition_error)) {
-            set_error(error_message,
+                program, &composition_error, &composition_site)) {
+            set_parser_failure(failure, composition_site,
                 "declaration composition failed: %s",
                 composition_error != NULL ? composition_error
                                           : "intent parameter owner unavailable");
@@ -717,7 +771,7 @@ import_resolver_load_program_sources(const char *source_path,
         }
     }
     if (program != NULL && !ast_assign_stable_ids(program)) {
-        set_error(error_message,
+        set_error(failure,
                   "syntax node identity space exhausted after import merge");
         ast_destroy(program);
         program = NULL;
@@ -734,24 +788,32 @@ import_resolver_load_program_sources(const char *source_path,
 ASTNode *
 import_resolver_load_program(const char *source_path, char **error_message)
 {
-    return import_resolver_load_program_sources(
-        source_path, error_message, NULL, NULL);
+    PgySourceLoadFailure failure = {0};
+    ASTNode *program = import_resolver_load_program_sources(
+        source_path, &failure, NULL, NULL);
+
+    if (error_message != NULL) {
+        *error_message = failure.message;
+        failure.message = NULL;
+    }
+    pgy_source_load_failure_dispose(&failure);
+    return program;
 }
 
 ASTNode *
 import_resolver_load_program_with_snapshot(const char *source_path,
-                                           char **error_message,
+                                           PgySourceLoadFailure *failure,
                                            ImportSourceSnapshot *snapshot)
 {
     return import_resolver_load_program_sources(
-        source_path, error_message, snapshot, NULL);
+        source_path, failure, snapshot, NULL);
 }
 
 ASTNode *
 import_resolver_load_program_from_snapshot(
     const char *source_path, const ImportSourceSnapshot *snapshot,
-    char **error_message)
+    PgySourceLoadFailure *failure)
 {
     return import_resolver_load_program_sources(
-        source_path, error_message, NULL, snapshot);
+        source_path, failure, NULL, snapshot);
 }

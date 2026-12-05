@@ -600,7 +600,7 @@ test_air_strict_evidence_requires_mir_terminator_evidence(void)
     };
     char *error = NULL;
     bool found = false;
-    bool ok = air_verify(&air, &error);
+    bool ok = air_verify(&air, NULL, &error);
 
     for (size_t i = 0; ok && i < air.drift_count; i++) {
         if (air.drifts[i].kind == AIR_DRIFT_BOUNDARY_EVIDENCE_MISSING
@@ -653,7 +653,7 @@ test_air_strict_evidence_rejects_mir_terminator_counter_only(void)
     };
     char *error = NULL;
     bool found = false;
-    bool ok = air_verify(&air, &error);
+    bool ok = air_verify(&air, NULL, &error);
 
     for (size_t i = 0; ok && i < air.drift_count; i++) {
         if (air.drifts[i].kind == AIR_DRIFT_BOUNDARY_EVIDENCE_MISSING
@@ -681,7 +681,7 @@ test_air_strict_evidence_rejects_mir_cleanup_counter_only(void)
     };
     char *error = NULL;
     bool found = false;
-    bool ok = air_verify(&air, &error);
+    bool ok = air_verify(&air, NULL, &error);
 
     for (size_t i = 0; ok && i < air.drift_count; i++) {
         if (air.drifts[i].kind == AIR_DRIFT_BOUNDARY_EVIDENCE_MISSING
@@ -709,7 +709,7 @@ test_air_strict_evidence_rejects_mir_select_receive_counter_only(void)
     };
     char *error = NULL;
     bool found = false;
-    bool ok = air_verify(&air, &error);
+    bool ok = air_verify(&air, NULL, &error);
 
     for (size_t i = 0; ok && i < air.drift_count; i++) {
         if (air.drifts[i].kind == AIR_DRIFT_BOUNDARY_EVIDENCE_MISSING

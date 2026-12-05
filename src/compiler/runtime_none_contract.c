@@ -371,12 +371,21 @@ runtime_none_scan_node(const ASTNode *node, RuntimeNoneScan *scan)
 }
 
 bool
-runtime_none_validate_ast(const ASTNode *ast, char *message, size_t message_size)
+runtime_none_validate_ast(const ASTNode *ast, char *message, size_t message_size,
+                          uint32_t *line_out, uint32_t *column_out)
 {
     RuntimeNoneScan scan = {0};
 
+    if (line_out != NULL)
+        *line_out = 0;
+    if (column_out != NULL)
+        *column_out = 0;
     if (runtime_none_scan_node(ast, &scan))
         return true;
+    if (line_out != NULL)
+        *line_out = scan.line;
+    if (column_out != NULL)
+        *column_out = scan.line > 0 ? scan.column : 0;
 
     if (message != NULL && message_size > 0) {
         if (scan.line > 0) {

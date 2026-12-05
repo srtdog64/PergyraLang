@@ -48,7 +48,7 @@ test_air_synthesizes_intent_and_boundary(void)
         .scope_count = 1,
     };
     char *error = NULL;
-    AIRProgram *air = air_synthesize(NULL, &dir, &rir, &error);
+    AIRProgram *air = air_synthesize(NULL, &dir, &rir, NULL, &error);
     bool ok = air != NULL
         && air->intent_count == 1
         && air->boundary_count == 1
@@ -110,7 +110,7 @@ test_air_who_inference_does_not_imply_authority(void)
         .scope_count = 1,
     };
     char *error = NULL;
-    AIRProgram *air = air_synthesize(NULL, &dir, &rir, &error);
+    AIRProgram *air = air_synthesize(NULL, &dir, &rir, NULL, &error);
     bool ok = air != NULL
         && air->intent_count == 1
         && air->boundary_count == 1
@@ -504,7 +504,7 @@ test_air_strict_evidence_prefers_inventory_over_summary_flags(void)
         .has_hir_input = true,
     };
     char *error = NULL;
-    bool ok = !air_verify(&air, &error)
+    bool ok = !air_verify(&air, NULL, &error)
         && error != NULL
         && strstr(error, "HIR CFG evidence summary without evidence node") != NULL;
     test_air_clear_stack_drifts(&air);

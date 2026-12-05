@@ -104,7 +104,7 @@ test_air_reports_missing_effect_relation_propagation_evidence(void)
     air.rir_relation_propagation_required_count = 1;
     air.rir_relation_propagation_evidence_count = 0;
 
-    ok = air_verify(&air, &error);
+    ok = air_verify(&air, NULL, &error);
     for (size_t i = 0; i < air.drift_count; i++) {
         if (air.drifts[i].kind == AIR_DRIFT_EFFECT_PROPAGATION_MISSING
             && air.drifts[i].intent_index == SIZE_MAX
@@ -244,7 +244,7 @@ test_air_rejects_rir_propagation_key_mismatch(void)
         .rir_effect_propagation_evidence_count = 1,
     };
     char *error = NULL;
-    bool ok = air_verify(&air, &error);
+    bool ok = air_verify(&air, NULL, &error);
     bool found = false;
 
     for (size_t i = 0; ok && i < air.drift_count; i++) {

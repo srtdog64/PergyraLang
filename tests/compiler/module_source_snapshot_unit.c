@@ -35,15 +35,25 @@ static void compare_snapshot_reload(const char *path,
     free(error);
 }
 
-static void expect_live_load_fails(const char *path)
+/* A refused load names its owner as data: a source parse failure carries
+ * PGY_PARSE_SYNTAX and the failing token's position; a loader failure (a
+ * missing file) carries no catalog code and no position. */
+static void expect_live_load_fails(const char *path, PgySourceLoadStage stage)
 {
     PgySourceModuleGraph *graph = NULL;
-    char *error = NULL;
-    ASTNode *ast = module_loader_load_program_with_graph(path, &graph, &error);
-    CHECK(ast == NULL && error != NULL);
+    PgySourceLoadFailure failure = {0};
+    ASTNode *ast = module_loader_load_program_with_graph(path, &graph, &failure);
+    CHECK(ast == NULL && failure.message != NULL);
+    CHECK(failure.stage == stage);
+    if (stage == PGY_SOURCE_LOAD_STAGE_PARSE)
+        CHECK(failure.code != NULL
+            && strcmp(failure.code, "PGY_PARSE_SYNTAX") == 0
+            && failure.line > 0);
+    else
+        CHECK(failure.code == NULL && failure.line == 0);
     ast_destroy(ast);
     module_loader_destroy_graph(graph);
-    free(error);
+    pgy_source_load_failure_dispose(&failure);
 }
 
 int main(int argc, char **argv)
@@ -69,8 +79,9 @@ int main(int argc, char **argv)
     CHECK(write_source(alternate, part_text));
     PgySourceModuleGraph *original = NULL;
     char *error = NULL;
-    ASTNode *ast = module_loader_load_program_with_graph(root, &original, &error);
-    CHECK(ast != NULL && error == NULL);
+    PgySourceLoadFailure load = {0};
+    ASTNode *ast = module_loader_load_program_with_graph(root, &original, &load);
+    CHECK(ast != NULL && load.message == NULL);
     if (ast == NULL) goto cleanup;
     uint32_t ceiling = ast_stable_id_ceiling(ast);
     CHECK(original->inputs.count == 3);
@@ -84,15 +95,15 @@ int main(int argc, char **argv)
      * compilation still observes and rejects those replacements. */
     CHECK(write_source(root, "func Main(\n"));
     compare_snapshot_reload(root, original, ceiling);
-    expect_live_load_fails(root);
+    expect_live_load_fails(root, PGY_SOURCE_LOAD_STAGE_PARSE);
     CHECK(write_source(root, root_text));
     CHECK(write_source(part, "export func Imported(\n"));
     compare_snapshot_reload(root, original, ceiling);
-    expect_live_load_fails(root);
+    expect_live_load_fails(root, PGY_SOURCE_LOAD_STAGE_PARSE);
     CHECK(write_source(part, part_text));
     CHECK(write_source(empty, "func Empty(\n"));
     compare_snapshot_reload(root, original, ceiling);
-    expect_live_load_fails(root);
+    expect_live_load_fails(root, PGY_SOURCE_LOAD_STAGE_PARSE);
     CHECK(write_source(empty, "// first\n"));
     compare_snapshot_reload(root, original, ceiling);
 
@@ -101,7 +112,7 @@ int main(int argc, char **argv)
      * block this generation; a fresh compilation still observes the loss. */
     CHECK(remove(part) == 0);
     compare_snapshot_reload(root, original, ceiling);
-    expect_live_load_fails(root);
+    expect_live_load_fails(root, PGY_SOURCE_LOAD_STAGE_MODULE_LOAD);
     CHECK(write_source(part, part_text));
 
     PgySourceModuleGraph missing = *original;
@@ -146,29 +157,30 @@ int main(int argc, char **argv)
     }
 
     const char *retained_path = original->inputs.rows[0].canonical_path;
-    ast = import_resolver_load_program_with_snapshot(root, &error, &original->inputs);
-    CHECK(ast == NULL && error != NULL);
+    ast = import_resolver_load_program_with_snapshot(root, &load, &original->inputs);
+    CHECK(ast == NULL && load.message != NULL
+        && load.stage == PGY_SOURCE_LOAD_STAGE_MODULE_LOAD && load.code == NULL);
     CHECK(original->inputs.count == 3
         && original->inputs.rows[0].canonical_path == retained_path);
-    free(error);
-    error = NULL;
+    pgy_source_load_failure_dispose(&load);
 
     /* A failed imported parse retires every buffer already retained. */
     CHECK(write_source(part, "export func Imported(\n"));
     ImportSourceSnapshot failed = {0};
-    ast = import_resolver_load_program_with_snapshot(root, &error, &failed);
-    CHECK(ast == NULL && error != NULL);
+    ast = import_resolver_load_program_with_snapshot(root, &load, &failed);
+    CHECK(ast == NULL && load.message != NULL
+        && load.stage == PGY_SOURCE_LOAD_STAGE_PARSE && load.line > 0);
     CHECK(failed.rows == NULL && failed.count == 0 && failed.capacity == 0);
-    free(error);
-    error = NULL;
+    pgy_source_load_failure_dispose(&load);
     CHECK(write_source(part, part_text));
-    ast = module_loader_load_program_with_graph(root, NULL, &error);
-    CHECK(ast != NULL && error == NULL);
+    ast = module_loader_load_program_with_graph(root, NULL, &load);
+    CHECK(ast != NULL && load.message == NULL);
 
 cleanup:
     ast_destroy(ast);
     module_loader_destroy_graph(original);
     free(error);
+    pgy_source_load_failure_dispose(&load);
     free(root); free(part); free(empty); free(alternate);
     printf("MODULE SOURCE SNAPSHOT: %u checks, %u failures\n", checks, failures);
     return failures == 0 ? 0 : 1;

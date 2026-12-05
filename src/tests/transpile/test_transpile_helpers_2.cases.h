@@ -118,7 +118,7 @@ issue_test_partial_c_projection_plan(const MIRProgram *mir,
         air->has_hir_input = true;
         air->has_rir_input = true;
         ok = air_collect_mir_evidence(air, mir, &stage_error)
-            && air_verify(air, &stage_error) && air_drift_count(air) == 0
+            && air_verify(air, NULL, &stage_error) && air_drift_count(air) == 0
             && pgy_verified_projection_plan_intent_observability_with_air(
                 air, mir, PGY_PROJECTION_TARGET_C,
                 &test_partial_c_projection_plan, error)

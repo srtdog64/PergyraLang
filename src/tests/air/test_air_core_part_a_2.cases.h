@@ -171,7 +171,7 @@ test_air_verify_rejects_invalid_boundary_inventory(void)
         .strict_evidence = true,
     };
     char *error = NULL;
-    bool ok = !air_verify(&air, &error)
+    bool ok = !air_verify(&air, NULL, &error)
         && error != NULL
         && strstr(error, "PGY_AIR_INVARIANT_INVALID") != NULL
         && strstr(error, "authority count without names") != NULL;
@@ -228,14 +228,14 @@ test_air_verify_rejects_authority_name_flag_drift(void)
         .boundary_count = 1,
     };
     char *error = NULL;
-    bool ok = !air_verify(&names_drift, &error)
+    bool ok = !air_verify(&names_drift, NULL, &error)
         && error != NULL
         && strstr(error, "PGY_AIR_INVARIANT_INVALID") != NULL
         && strstr(error, "authority participants but does not require authority") != NULL;
     free(error);
     error = NULL;
     ok = ok
-        && !air_verify(&action_drift, &error)
+        && !air_verify(&action_drift, NULL, &error)
         && error != NULL
         && strstr(error, "PGY_AIR_INVARIANT_INVALID") != NULL
         && strstr(error, "action-inherited authority without authority") != NULL;
@@ -290,14 +290,14 @@ test_air_verify_rejects_source_provenance_shape_drift(void)
         .boundary_count = 1,
     };
     char *error = NULL;
-    bool ok = !air_verify(&action_drift, &error)
+    bool ok = !air_verify(&action_drift, NULL, &error)
         && error != NULL
         && strstr(error, "PGY_AIR_INVARIANT_INVALID") != NULL
         && strstr(error, "action-inherited source provenance on non-zone boundary") != NULL;
     free(error);
     error = NULL;
     ok = ok
-        && !air_verify(&transfer_drift, &error)
+        && !air_verify(&transfer_drift, NULL, &error)
         && error != NULL
         && strstr(error, "PGY_AIR_INVARIANT_INVALID") != NULL
         && strstr(error, "transfer source provenance on non-zone/world boundary") != NULL;
@@ -336,28 +336,28 @@ test_air_verify_rejects_missing_inventory_arrays(void)
         .evidence_count = 1,
     };
     char *error = NULL;
-    bool ok = !air_verify(&missing_intents, &error)
+    bool ok = !air_verify(&missing_intents, NULL, &error)
         && error != NULL
         && strstr(error, "PGY_AIR_INVARIANT_INVALID") != NULL
         && strstr(error, "intent count without intent array") != NULL;
     free(error);
     error = NULL;
     ok = ok
-        && !air_verify(&missing_boundaries, &error)
+        && !air_verify(&missing_boundaries, NULL, &error)
         && error != NULL
         && strstr(error, "PGY_AIR_INVARIANT_INVALID") != NULL
         && strstr(error, "boundary count without boundary array") != NULL;
     free(error);
     error = NULL;
     ok = ok
-        && !air_verify(&missing_drifts, &error)
+        && !air_verify(&missing_drifts, NULL, &error)
         && error != NULL
         && strstr(error, "PGY_AIR_INVARIANT_INVALID") != NULL
         && strstr(error, "drift count without drift array") != NULL;
     free(error);
     error = NULL;
     ok = ok
-        && !air_verify(&missing_evidence, &error)
+        && !air_verify(&missing_evidence, NULL, &error)
         && error != NULL
         && strstr(error, "PGY_AIR_INVARIANT_INVALID") != NULL
         && strstr(error, "evidence count without evidence array") != NULL;
@@ -394,7 +394,7 @@ test_air_verify_rejects_boundary_step_mismatch(void)
         .boundary_count = 1,
     };
     char *error = NULL;
-    bool ok = !air_verify(&air, &error)
+    bool ok = !air_verify(&air, NULL, &error)
         && error != NULL
         && strstr(error, "PGY_AIR_INVARIANT_INVALID") != NULL
         && strstr(error, "step index does not match intent") != NULL;
@@ -431,7 +431,7 @@ test_air_verify_rejects_boundary_owner_mismatch(void)
         .boundary_count = 1,
     };
     char *error = NULL;
-    bool ok = !air_verify(&air, &error)
+    bool ok = !air_verify(&air, NULL, &error)
         && error != NULL
         && strstr(error, "PGY_AIR_INVARIANT_INVALID") != NULL
         && strstr(error, "owner does not match intent") != NULL;
@@ -469,7 +469,7 @@ test_air_verify_rejects_boundary_sync_shape_mismatch(void)
         .boundary_count = 1,
     };
     char *error = NULL;
-    bool ok = !air_verify(&air, &error)
+    bool ok = !air_verify(&air, NULL, &error)
         && error != NULL
         && strstr(error, "PGY_AIR_INVARIANT_INVALID") != NULL
         && strstr(error, "invalid sync class sync for world boundary") != NULL;

@@ -12,6 +12,7 @@
 #include <time.h>
 #include "../common/string_compat.h"
 #include "semantic.h"
+#include "diag_codes.h"
 #include "diag_payload.h"
 #include "type_checker.h"
 #include "slot_analyzer.h"
@@ -75,8 +76,13 @@ semantic_program_has_module_name(char **module_names, size_t module_count,
     return false;
 }
 
+/* Loads the stdlib modules named by `use` in an AST that did not pass
+ * through the module loader (the driver's loader splices every `use` before
+ * semantic analysis). An unknown name is the type checker's refusal; a known
+ * module that cannot be loaded or appended is a module_load refusal at its
+ * `use`, never a silent drop. */
 static void
-semantic_preload_stdlib_uses(ASTNode *ast)
+semantic_preload_stdlib_uses(ASTNode *ast, SemanticContext *ctx)
 {
     char  **loaded_modules = NULL;
     size_t  loaded_count = 0;
@@ -103,23 +109,28 @@ semantic_preload_stdlib_uses(ASTNode *ast)
             continue;
         }
 
-        if (semantic_program_has_module_name(loaded_modules, loaded_count,
+        if (!semantic_is_known_stdlib_use_module(ast_use_module_name(stmt))
+            || semantic_program_has_module_name(loaded_modules, loaded_count,
                 ast_use_module_name(stmt))) {
             continue;
         }
 
         module_path = pgy_arena_fmt(&path_arena, "%s/stdlib/%s.pgy",
             PGY_PROJECT_ROOT, ast_use_module_name(stmt));
-        if (module_path == NULL)
-            continue;
-
-        loaded = import_resolver_load_program(module_path, &error_message);
         /* module_path is arena-owned: no free here. */
-        free(error_message);
+        loaded = module_path != NULL
+            ? import_resolver_load_program(module_path, &error_message) : NULL;
         if (loaded == NULL || loaded->type != AST_PROGRAM) {
+            semantic_error_with_hints(ctx, NULL,
+                PGY_CAUSE_MODULE_LOAD_STDLIB_USE_UNRESOLVED, NULL, stmt,
+                "cannot load stdlib module '%s': %s",
+                ast_use_module_name(stmt),
+                error_message != NULL ? error_message : "out of memory");
+            free(error_message);
             ast_destroy(loaded);
             continue;
         }
+        free(error_message);
 
         (void)semantic_loaded_modules_append(&loaded_modules,
                                              &loaded_count,
@@ -142,6 +153,10 @@ semantic_preload_stdlib_uses(ASTNode *ast)
             imported_stmt->is_exported = !explicit_private;
 
             if (!ast_program_append_statement(ast, imported_stmt)) {
+                semantic_error_with_hints(ctx, NULL,
+                    PGY_CAUSE_MODULE_LOAD_STDLIB_USE_UNRESOLVED, NULL, stmt,
+                    "cannot append stdlib module '%s'",
+                    ast_use_module_name(stmt));
                 break;
             }
             (void)ast_program_detach_statement(loaded, j);
@@ -306,7 +321,7 @@ semantic_analyze_landed(ASTNode *ast, bool emit_advisories,
 
     if (timing)
         t_mark = semantic_timing_now();
-    semantic_preload_stdlib_uses(ast);
+    semantic_preload_stdlib_uses(ast, ctx);
     /* Imports bring independent identity namespaces. Finalize the composed
      * graph before any semantic index or publication generation is admitted. */
     if (!ast_assign_stable_ids(ast))

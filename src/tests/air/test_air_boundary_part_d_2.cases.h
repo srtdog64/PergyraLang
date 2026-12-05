@@ -266,7 +266,7 @@ test_air_channel_boundary_accepts_exact_rir_op_evidence(void)
     step_ast->data.intent_step.on_exprs[0] = send;
     step_ast->data.intent_step.on_expr_count = 1;
 
-    air = air_synthesize(&hir, &dir, &rir, &error);
+    air = air_synthesize(&hir, &dir, &rir, NULL, &error);
     if (air != NULL) {
         for (size_t i = 0; i < air->drift_count; i++) {
             if (air->drifts[i].kind == AIR_DRIFT_BOUNDARY_EVIDENCE_MISSING)
@@ -408,7 +408,7 @@ test_air_hir_evidence_accepts_nested_execution_boundary_ast(void)
     scopes[0].ast = intent_ast;
     scopes[0].source_syntax_id = ast_node_stable_id(intent_ast);
 
-    air = air_synthesize(&hir, &dir, &rir, &error);
+    air = air_synthesize(&hir, &dir, &rir, NULL, &error);
     if (air != NULL) {
         for (size_t i = 0; i < air->boundary_count; i++) {
             const AIRBoundaryNode *boundary = &air->boundaries[i];
@@ -451,10 +451,10 @@ test_air_hir_evidence_accepts_nested_execution_boundary_ast(void)
         dir.node_count = (mask & 1u) != 0 ? 0 : saved_node_count;
         dir.intent_count = (mask & 2u) != 0 ? 0 : saved_intent_count;
         scopes[0].op_count = (mask & 4u) != 0 ? 0 : saved_scope_op_count;
-        air = air_synthesize(&hir, &dir, &rir, &error);
+        air = air_synthesize(&hir, &dir, &rir, NULL, &error);
         bool synthesized = air != NULL;
         bool collected = air != NULL && air->has_rir_input;
-        bool verified = collected && air_verify(air, &error) &&
+        bool verified = collected && air_verify(air, NULL, &error) &&
             air_drift_count(air) == 0;
         bool denied = !verified;
         air_destroy(air); air = NULL;
@@ -462,9 +462,9 @@ test_air_hir_evidence_accepts_nested_execution_boundary_ast(void)
         dir.node_count = saved_node_count;
         dir.intent_count = saved_intent_count;
         scopes[0].op_count = saved_scope_op_count;
-        air = air_synthesize(&hir, &dir, &rir, &error);
+        air = air_synthesize(&hir, &dir, &rir, NULL, &error);
         bool restored = air != NULL && air->has_rir_input &&
-            air_verify(air, &error) && air_drift_count(air) == 0;
+            air_verify(air, NULL, &error) && air_drift_count(air) == 0;
         air_destroy(air); air = NULL;
         free(error); error = NULL;
         printf("readfile DIR node/intent/IO missing mask %u: synth=%d collect=%d verify=%d denied=%d restore=%d\n",
@@ -572,7 +572,7 @@ test_air_deferred_readfile_requires_original_rir_io(void)
         io->source_statement_syntax_id != ast_node_stable_id(defer_stmt)) goto cleanup;
 
     /* The original HIR/DIR inventories, not an IO-shaped RIR row alone, own the call. */
-    AIRProgram *without_rir = air_synthesize(hir, dir, NULL, &error);
+    AIRProgram *without_rir = air_synthesize(hir, dir, NULL, NULL, &error);
     bool bare_io_present = false;
     for (size_t i = 0; without_rir != NULL && i < without_rir->boundary_count; i++)
         if (without_rir->boundaries[i].kind == AIR_BOUNDARY_IO &&
@@ -586,10 +586,10 @@ test_air_deferred_readfile_requires_original_rir_io(void)
         without_rir, rir, NULL, NULL, &error);
     air_destroy(without_rir);
     free(error); error = NULL;
-    without_rir = air_synthesize(hir, dir, NULL, &error);
+    without_rir = air_synthesize(hir, dir, NULL, NULL, &error);
     bool missing_owner_restored = without_rir != NULL &&
         air_collect_rir_evidence(without_rir, rir, hir, dir, &error) &&
-        air_verify(without_rir, &error) && air_drift_count(without_rir) == 0;
+        air_verify(without_rir, NULL, &error) && air_drift_count(without_rir) == 0;
     air_destroy(without_rir);
     free(error); error = NULL;
     if (!missing_owner_denied || !missing_owner_restored)
@@ -613,12 +613,12 @@ test_air_deferred_readfile_requires_original_rir_io(void)
     hir->functions = without_main;
     hir->function_count = saved_function_count - 1;
     hir->function_capacity = saved_function_count - 1;
-    air = air_synthesize(hir, dir, rir, &error);
+    air = air_synthesize(hir, dir, rir, NULL, &error);
     bool hir_projection_synthesized = air != NULL;
     bool hir_projection_collected = air != NULL &&
         air_collect_dag_evidence(air, sem, &error);
     bool hir_projection_verified = hir_projection_collected &&
-        air_verify(air, &error) && air_drift_count(air) == 0;
+        air_verify(air, NULL, &error) && air_drift_count(air) == 0;
     bool hir_projection_denied = !hir_projection_verified;
     air_destroy(air); air = NULL;
     free(error); error = NULL;
@@ -626,9 +626,9 @@ test_air_deferred_readfile_requires_original_rir_io(void)
     hir->function_count = saved_function_count;
     hir->function_capacity = saved_function_capacity;
     free(without_main);
-    air = air_synthesize(hir, dir, rir, &error);
+    air = air_synthesize(hir, dir, rir, NULL, &error);
     bool hir_projection_restored = air != NULL &&
-        air_collect_dag_evidence(air, sem, &error) && air_verify(air, &error) &&
+        air_collect_dag_evidence(air, sem, &error) && air_verify(air, NULL, &error) &&
         air_drift_count(air) == 0;
     air_destroy(air); air = NULL;
     free(error); error = NULL;
@@ -678,10 +678,10 @@ test_air_deferred_readfile_requires_original_rir_io(void)
     hir->functions = without_main_function;
     hir->function_count = saved_function_count - 1;
     hir->function_capacity = saved_function_count - 1;
-    air = air_synthesize(hir, dir, rir, &error);
+    air = air_synthesize(hir, dir, rir, NULL, &error);
     bool dual_hir_synthesized = air != NULL;
     bool dual_hir_collected = air != NULL && air_collect_dag_evidence(air, sem, &error);
-    bool dual_hir_verified = dual_hir_collected && air_verify(air, &error) &&
+    bool dual_hir_verified = dual_hir_collected && air_verify(air, NULL, &error) &&
         air_drift_count(air) == 0;
     bool dual_hir_denied = !dual_hir_verified;
     air_destroy(air); air = NULL;
@@ -703,10 +703,10 @@ test_air_deferred_readfile_requires_original_rir_io(void)
     main_hir_routine->owner_ast_type = host_hir_routine->owner_ast_type;
     main_scope->kind = RIR_SCOPE_METHOD;
     main_scope->owner_name = host_hir_routine->owner_name;
-    air = air_synthesize(hir, dir, rir, &error);
+    air = air_synthesize(hir, dir, rir, NULL, &error);
     bool coherent_host_synthesized = air != NULL;
     bool coherent_host_collected = air != NULL && air_collect_dag_evidence(air, sem, &error);
-    bool coherent_host_verified = coherent_host_collected && air_verify(air, &error) &&
+    bool coherent_host_verified = coherent_host_collected && air_verify(air, NULL, &error) &&
         air_drift_count(air) == 0;
     bool coherent_host_denied = !coherent_host_verified;
     air_destroy(air); air = NULL;
@@ -724,14 +724,14 @@ test_air_deferred_readfile_requires_original_rir_io(void)
     hir->functions = saved_functions;
     hir->function_count = saved_function_count;
     hir->function_capacity = saved_function_capacity;
-    air = air_synthesize(hir, dir, rir, &error);
+    air = air_synthesize(hir, dir, rir, NULL, &error);
     bool dual_hir_restored = air != NULL && air_collect_dag_evidence(air, sem, &error) &&
-        air_verify(air, &error) && air_drift_count(air) == 0;
+        air_verify(air, NULL, &error) && air_drift_count(air) == 0;
     air_destroy(air); air = NULL;
     free(error); error = NULL;
-    air = air_synthesize(hir, dir, rir, &error);
+    air = air_synthesize(hir, dir, rir, NULL, &error);
     bool coherent_host_restored = air != NULL && air_collect_dag_evidence(air, sem, &error) &&
-        air_verify(air, &error) && air_drift_count(air) == 0;
+        air_verify(air, NULL, &error) && air_drift_count(air) == 0;
     air_destroy(air); air = NULL;
     free(error); error = NULL;
 
@@ -760,10 +760,10 @@ test_air_deferred_readfile_requires_original_rir_io(void)
                 main_scope->op_count = saved_main_inventory_scope.op_count - 1;
                 main_scope->op_capacity = main_scope->op_count;
             }
-            air = air_synthesize(hir, dir, rir, &error);
+            air = air_synthesize(hir, dir, rir, NULL, &error);
             bool synthesized = air != NULL;
             bool collected = air != NULL && air_collect_dag_evidence(air, sem, &error);
-            bool verified = collected && air_verify(air, &error) &&
+            bool verified = collected && air_verify(air, NULL, &error) &&
                 air_drift_count(air) == 0;
             bool denied = !verified;
             air_destroy(air); air = NULL;
@@ -775,9 +775,9 @@ test_air_deferred_readfile_requires_original_rir_io(void)
             hir->function_count = saved_function_count;
             hir->function_capacity = saved_function_capacity;
             *main_scope = saved_main_inventory_scope;
-            air = air_synthesize(hir, dir, rir, &error);
+            air = air_synthesize(hir, dir, rir, NULL, &error);
             bool restored = air != NULL && air_collect_dag_evidence(air, sem, &error) &&
-                air_verify(air, &error) && air_drift_count(air) == 0;
+                air_verify(air, NULL, &error) && air_drift_count(air) == 0;
             air_destroy(air); air = NULL;
             free(error); error = NULL;
             printf("readfile HIR decl/function and RIR IO missing mask %u: synth=%d collect=%d verify=%d denied=%d restore=%d\n",
@@ -812,18 +812,18 @@ test_air_deferred_readfile_requires_original_rir_io(void)
         if (fault == 0) main_scope->kind = RIR_SCOPE_METHOD;
         if (fault == 1) main_scope->owner_name = "Hosted";
         if (fault == 2) main_scope->name = "Other";
-        air = air_synthesize(hir, dir, rir, &error);
+        air = air_synthesize(hir, dir, rir, NULL, &error);
         bool synthesized = air != NULL;
         bool collected = air != NULL && air_collect_dag_evidence(air, sem, &error);
-        bool verified = collected && air_verify(air, &error) &&
+        bool verified = collected && air_verify(air, NULL, &error) &&
             air_drift_count(air) == 0;
         bool denied = !verified;
         air_destroy(air); air = NULL;
         free(error); error = NULL;
         *main_scope = original_main_scope;
-        air = air_synthesize(hir, dir, rir, &error);
+        air = air_synthesize(hir, dir, rir, NULL, &error);
         bool restored = air != NULL && air_collect_dag_evidence(air, sem, &error) &&
-            air_verify(air, &error) && air_drift_count(air) == 0;
+            air_verify(air, NULL, &error) && air_drift_count(air) == 0;
         air_destroy(air); air = NULL;
         free(error); error = NULL;
         printf("readfile Main scope identity fault %u: synth=%d collect=%d verify=%d denied=%d restore=%d\n",
@@ -854,19 +854,19 @@ test_air_deferred_readfile_requires_original_rir_io(void)
     bool action_enriched = action_rir != NULL && action_hir != NULL &&
         rir_enrich_with_hir_flow(action_rir, action_hir, &error);
     air = action_dir != NULL && action_enriched ?
-        air_synthesize(action_hir, action_dir, action_rir, &error) : NULL;
+        air_synthesize(action_hir, action_dir, action_rir, NULL, &error) : NULL;
     bool top_action_positive = action_hir_fact && action_rir_fact &&
         air != NULL && air_collect_dag_evidence(air, sem, &error) &&
-        air_verify(air, &error) && air_drift_count(air) == 0;
+        air_verify(air, NULL, &error) && air_drift_count(air) == 0;
     air_destroy(air); air = NULL;
     rir_destroy(action_rir);
     hir_destroy(action_hir);
     dir_destroy(action_dir);
     free(error); error = NULL;
     main_decl->data.func_decl.is_action = saved_action;
-    air = air_synthesize(hir, dir, rir, &error);
+    air = air_synthesize(hir, dir, rir, NULL, &error);
     bool top_action_restored = air != NULL && air_collect_dag_evidence(air, sem, &error) &&
-        air_verify(air, &error) && air_drift_count(air) == 0;
+        air_verify(air, NULL, &error) && air_drift_count(air) == 0;
     air_destroy(air); air = NULL;
     free(error); error = NULL;
     printf("readfile top-level action-shaped owner: accepted=%d restore=%d\n",
@@ -964,10 +964,10 @@ test_air_deferred_readfile_requires_original_rir_io(void)
                 hosted_scope->source_syntax_id == ast_node_stable_id(hosted_method->ast) &&
                 hosted_scope->source_syntax_id != ast_node_stable_id(hosted_decl);
             hosted_control = hosted_dir != NULL && enriched && issued_owner ?
-                air_synthesize(hosted_hir, hosted_dir, hosted_rir, &hosted_error) : NULL;
+                air_synthesize(hosted_hir, hosted_dir, hosted_rir, NULL, &hosted_error) : NULL;
             admitted = hosted_control != NULL &&
                 air_collect_dag_evidence(hosted_control, hosted_sem, &hosted_error) &&
-                air_verify(hosted_control, &hosted_error) &&
+                air_verify(hosted_control, NULL, &hosted_error) &&
                 air_drift_count(hosted_control) == 0;
             bool hosted_io_not_projected = true;
             for (size_t i = 0; hosted_control != NULL &&
@@ -983,23 +983,23 @@ test_air_deferred_readfile_requires_original_rir_io(void)
             if (admitted) {
                 HIRCFGExecutionWitness *saved_layout = hosted_method->execution_layout;
                 hosted_method->execution_layout = NULL;
-                hosted_control = air_synthesize(hosted_hir, hosted_dir, hosted_rir,
+                hosted_control = air_synthesize(hosted_hir, hosted_dir, hosted_rir, NULL,
                                                 &hosted_error);
                 bool layout_collected = hosted_control != NULL &&
                     air_collect_dag_evidence(hosted_control, hosted_sem, &hosted_error);
                 bool layout_verified = layout_collected &&
-                    air_verify(hosted_control, &hosted_error) &&
+                    air_verify(hosted_control, NULL, &hosted_error) &&
                     air_drift_count(hosted_control) == 0;
                 layout_denied = !layout_verified;
                 layout_not_regenerated = hosted_method->execution_layout == NULL;
                 air_destroy(hosted_control); hosted_control = NULL;
                 free(hosted_error); hosted_error = NULL;
                 hosted_method->execution_layout = saved_layout;
-                hosted_control = air_synthesize(hosted_hir, hosted_dir, hosted_rir,
+                hosted_control = air_synthesize(hosted_hir, hosted_dir, hosted_rir, NULL,
                                                 &hosted_error);
                 layout_restored = hosted_control != NULL &&
                     air_collect_dag_evidence(hosted_control, hosted_sem, &hosted_error) &&
-                    air_verify(hosted_control, &hosted_error) &&
+                    air_verify(hosted_control, NULL, &hosted_error) &&
                     air_drift_count(hosted_control) == 0;
                 air_destroy(hosted_control); hosted_control = NULL;
                 free(hosted_error); hosted_error = NULL;
@@ -1021,12 +1021,12 @@ test_air_deferred_readfile_requires_original_rir_io(void)
                     if (fault == 6) hosted_scope->owner_name = "OtherOwner";
                     if (fault == 7)
                         hosted_scope->source_syntax_id = ast_node_stable_id(hosted_decl);
-                    hosted_control = air_synthesize(hosted_hir, hosted_dir, hosted_rir,
+                    hosted_control = air_synthesize(hosted_hir, hosted_dir, hosted_rir, NULL,
                                                     &hosted_error);
                     bool synthesized = hosted_control != NULL;
                     bool collected = hosted_control != NULL &&
                         air_collect_dag_evidence(hosted_control, hosted_sem, &hosted_error);
-                    bool verified = collected && air_verify(hosted_control, &hosted_error) &&
+                    bool verified = collected && air_verify(hosted_control, NULL, &hosted_error) &&
                         air_drift_count(hosted_control) == 0;
                     bool denied = !verified;
                     air_destroy(hosted_control); hosted_control = NULL;
@@ -1038,11 +1038,11 @@ test_air_deferred_readfile_requires_original_rir_io(void)
                     hosted_scope->kind = saved_scope_kind;
                     hosted_scope->owner_name = saved_scope_owner;
                     hosted_scope->source_syntax_id = saved_scope_id;
-                    hosted_control = air_synthesize(hosted_hir, hosted_dir, hosted_rir,
+                    hosted_control = air_synthesize(hosted_hir, hosted_dir, hosted_rir, NULL,
                                                     &hosted_error);
                     bool restored = hosted_control != NULL &&
                         air_collect_dag_evidence(hosted_control, hosted_sem, &hosted_error) &&
-                        air_verify(hosted_control, &hosted_error) &&
+                        air_verify(hosted_control, NULL, &hosted_error) &&
                         air_drift_count(hosted_control) == 0;
                     air_destroy(hosted_control); hosted_control = NULL;
                     free(hosted_error); hosted_error = NULL;
@@ -1084,9 +1084,9 @@ test_air_deferred_readfile_requires_original_rir_io(void)
 
     bool all_faults_denied = true;
     for (unsigned fault = 0; fault < 9; fault++) {
-        air = air_synthesize(hir, dir, rir, &error);
+        air = air_synthesize(hir, dir, rir, NULL, &error);
         if (air == NULL || !air_collect_dag_evidence(air, sem, &error) ||
-            !air_verify(air, &error) || air_drift_count(air) != 0) goto cleanup;
+            !air_verify(air, NULL, &error) || air_drift_count(air) != 0) goto cleanup;
         bool found_io = false;
         for (size_t i = 0; i < air->boundary_count; i++) {
             const AIRBoundaryNode *boundary = &air->boundaries[i];
@@ -1110,7 +1110,7 @@ test_air_deferred_readfile_requires_original_rir_io(void)
         if (fault == 6) io->ast = ast_call_callee(read_call);
         if (fault == 7) io->has_source_statement_syntax_id = false;
         if (fault == 8) io->source_statement_syntax_id = ast_node_stable_id(other_stmt);
-        air = air_synthesize(hir, dir, rir, &error);
+        air = air_synthesize(hir, dir, rir, NULL, &error);
         bool synthesized = air != NULL;
         bool missing_io = false, evidence_drift = false;
         bool denied = !synthesized;
@@ -1147,7 +1147,7 @@ test_air_deferred_readfile_requires_original_rir_io(void)
     outside_scope->ops = foreign_ops;
     outside_scope->op_count = outside_op_count + 1;
     outside_scope->op_capacity = outside_op_count + 1;
-    air = air_synthesize(hir, dir, rir, &error);
+    air = air_synthesize(hir, dir, rir, NULL, &error);
     bool foreign_synthesized = air != NULL;
     bool foreign_missing_io = false, foreign_evidence_drift = false;
     bool foreign_denied = !foreign_synthesized;
@@ -1186,18 +1186,18 @@ test_air_deferred_readfile_requires_original_rir_io(void)
     main_scope->ops = duplicate_io;
     main_scope->op_count = saved_main.op_count + 1;
     main_scope->op_capacity = saved_main.op_count + 1;
-    air = air_synthesize(hir, dir, rir, &error);
+    air = air_synthesize(hir, dir, rir, NULL, &error);
     bool duplicate_synthesized = air != NULL;
     bool duplicate_collected = air != NULL && air_collect_dag_evidence(air, sem, &error);
-    bool duplicate_verified = duplicate_collected && air_verify(air, &error) &&
+    bool duplicate_verified = duplicate_collected && air_verify(air, NULL, &error) &&
         air_drift_count(air) == 0;
     bool duplicate_rir_denied = !duplicate_verified;
     air_destroy(air); air = NULL;
     free(error); error = NULL;
     *main_scope = saved_main;
-    air = air_synthesize(hir, dir, rir, &error);
+    air = air_synthesize(hir, dir, rir, NULL, &error);
     bool duplicate_rir_restored = air != NULL &&
-        air_collect_dag_evidence(air, sem, &error) && air_verify(air, &error) &&
+        air_collect_dag_evidence(air, sem, &error) && air_verify(air, NULL, &error) &&
         air_drift_count(air) == 0;
     air_destroy(air); air = NULL;
     free(error); error = NULL;
@@ -1211,19 +1211,19 @@ test_air_deferred_readfile_requires_original_rir_io(void)
     main_scope->op_capacity = saved_main.op_count + 1;
     main_scope->kind = RIR_SCOPE_METHOD;
     main_scope->owner_name = "Hosted";
-    air = air_synthesize(hir, dir, rir, &error);
+    air = air_synthesize(hir, dir, rir, NULL, &error);
     bool method_duplicate_synthesized = air != NULL;
     bool method_duplicate_collected = air != NULL &&
         air_collect_dag_evidence(air, sem, &error);
     bool method_duplicate_verified = method_duplicate_collected &&
-        air_verify(air, &error) && air_drift_count(air) == 0;
+        air_verify(air, NULL, &error) && air_drift_count(air) == 0;
     bool method_duplicate_denied = !method_duplicate_verified;
     air_destroy(air); air = NULL;
     free(error); error = NULL;
     *main_scope = saved_main;
-    air = air_synthesize(hir, dir, rir, &error);
+    air = air_synthesize(hir, dir, rir, NULL, &error);
     bool method_duplicate_restored = air != NULL &&
-        air_collect_dag_evidence(air, sem, &error) && air_verify(air, &error) &&
+        air_collect_dag_evidence(air, sem, &error) && air_verify(air, NULL, &error) &&
         air_drift_count(air) == 0;
     air_destroy(air); air = NULL;
     free(error); error = NULL;
@@ -1237,18 +1237,18 @@ test_air_deferred_readfile_requires_original_rir_io(void)
     main_scope->ops = without_io;
     main_scope->op_count = saved_main.op_count - 1;
     main_scope->op_capacity = saved_main.op_count - 1;
-    air = air_synthesize(hir, dir, rir, &error);
+    air = air_synthesize(hir, dir, rir, NULL, &error);
     bool missing_synthesized = air != NULL;
     bool missing_collected = air != NULL && air_collect_dag_evidence(air, sem, &error);
-    bool missing_verified = missing_collected && air_verify(air, &error) &&
+    bool missing_verified = missing_collected && air_verify(air, NULL, &error) &&
         air_drift_count(air) == 0;
     bool missing_rir_denied = !missing_verified;
     air_destroy(air); air = NULL;
     free(error); error = NULL;
     *main_scope = saved_main;
-    air = air_synthesize(hir, dir, rir, &error);
+    air = air_synthesize(hir, dir, rir, NULL, &error);
     bool missing_rir_restored = air != NULL &&
-        air_collect_dag_evidence(air, sem, &error) && air_verify(air, &error) &&
+        air_collect_dag_evidence(air, sem, &error) && air_verify(air, NULL, &error) &&
         air_drift_count(air) == 0;
     air_destroy(air); air = NULL;
     free(error); error = NULL;
@@ -1259,9 +1259,9 @@ test_air_deferred_readfile_requires_original_rir_io(void)
                missing_synthesized, missing_collected, missing_verified,
                missing_rir_restored);
 
-    air = air_synthesize(hir, dir, rir, &error);
+    air = air_synthesize(hir, dir, rir, NULL, &error);
     if (air == NULL || !air_collect_dag_evidence(air, sem, &error) ||
-        !air_verify(air, &error) || air_drift_count(air) != 0) goto cleanup;
+        !air_verify(air, NULL, &error) || air_drift_count(air) != 0) goto cleanup;
     bool restored_io = false;
     for (size_t i = 0; i < air->boundary_count; i++) {
         const AIRBoundaryNode *boundary = &air->boundaries[i];
@@ -1287,13 +1287,13 @@ test_air_deferred_readfile_requires_original_rir_io(void)
     duplicate_boundary[saved_boundary_count] = saved_boundaries[io_boundary_index];
     air->boundaries = duplicate_boundary;
     air->boundary_count = saved_boundary_count + 1;
-    bool duplicate_air_denied = !air_verify(air, &error) ||
+    bool duplicate_air_denied = !air_verify(air, NULL, &error) ||
         air_drift_count(air) != 0;
     free(error); error = NULL;
     air->boundaries = saved_boundaries;
     air->boundary_count = saved_boundary_count;
     free(duplicate_boundary);
-    bool duplicate_air_restored = air_verify(air, &error) &&
+    bool duplicate_air_restored = air_verify(air, NULL, &error) &&
         air_drift_count(air) == 0;
     free(error); error = NULL;
     if (!duplicate_air_denied || !duplicate_air_restored)
@@ -1314,11 +1314,11 @@ test_air_deferred_readfile_requires_original_rir_io(void)
     if (readfile_evidence == NULL) goto cleanup;
     const char *saved_provider_name = readfile_evidence->provider_name;
     readfile_evidence->provider_name = "Outside";
-    bool foreign_provider_denied = !air_verify(air, &error) ||
+    bool foreign_provider_denied = !air_verify(air, NULL, &error) ||
         air_drift_count(air) != 0;
     free(error); error = NULL;
     readfile_evidence->provider_name = saved_provider_name;
-    bool provider_restored = air_verify(air, &error) &&
+    bool provider_restored = air_verify(air, NULL, &error) &&
         air_drift_count(air) == 0;
     if (!foreign_provider_denied)
         printf("readfile deferred AIR foreign provider accepted\n");
@@ -1430,10 +1430,10 @@ test_air_original_callable_inventory_cannot_disappear(void)
                 source_shape = source_shape && hir->item_count == expected &&
                     hir->decl_count == expected && hir->routine_count == expected &&
                     hir->function_count == expected && rir->scope_count == expected;
-                air = air_synthesize(hir, dir, rir, &error);
+                air = air_synthesize(hir, dir, rir, NULL, &error);
                 admitted = source_shape && air != NULL &&
                     air_collect_dag_evidence(air, sem, &error) &&
-                    air_verify(air, &error) && air_drift_count(air) == 0;
+                    air_verify(air, NULL, &error) && air_drift_count(air) == 0;
             }
         }
         if (admitted) {
@@ -1443,10 +1443,10 @@ test_air_original_callable_inventory_cannot_disappear(void)
             hir->execution_census = NULL;
             bool missing_current = !hir_cfg_program_execution_current(hir,
                 sem->annotated_ast);
-            air = air_synthesize(hir, dir, rir, &error);
+            air = air_synthesize(hir, dir, rir, NULL, &error);
             bool missing_verified = air != NULL &&
                 air_collect_dag_evidence(air, sem, &error) &&
-                air_verify(air, &error) && air_drift_count(air) == 0;
+                air_verify(air, NULL, &error) && air_drift_count(air) == 0;
             census_denied = missing_current && !missing_verified;
             census_not_regenerated = hir->execution_census == NULL;
             air_destroy(air); air = NULL;
@@ -1455,10 +1455,10 @@ test_air_original_callable_inventory_cannot_disappear(void)
 
             /* Borrowed copies do not acquire another program's issuance. */
             HIRProgram detached_hir = *hir;
-            air = air_synthesize(&detached_hir, dir, rir, &error);
+            air = air_synthesize(&detached_hir, dir, rir, NULL, &error);
             bool foreign_verified = air != NULL &&
                 air_collect_dag_evidence(air, sem, &error) &&
-                air_verify(air, &error) && air_drift_count(air) == 0;
+                air_verify(air, NULL, &error) && air_drift_count(air) == 0;
             foreign_program_denied = !hir_cfg_program_execution_current(
                 &detached_hir, sem->annotated_ast) && !foreign_verified;
             air_destroy(air); air = NULL;
@@ -1469,21 +1469,21 @@ test_air_original_callable_inventory_cannot_disappear(void)
 
             ASTNode *original_rir_root = rir->program_root;
             rir->program_root = NULL;
-            air = air_synthesize(hir, dir, rir, &error);
+            air = air_synthesize(hir, dir, rir, NULL, &error);
             bool rootless_verified = air != NULL &&
                 air_collect_dag_evidence(air, sem, &error) &&
-                air_verify(air, &error) && air_drift_count(air) == 0;
+                air_verify(air, NULL, &error) && air_drift_count(air) == 0;
             rir_root_denied = !rootless_verified;
             rir_root_not_regenerated = rir->program_root == NULL;
             air_destroy(air); air = NULL;
             free(error); error = NULL;
             rir->program_root = original_rir_root;
 
-            air = air_synthesize(hir, dir, rir, &error);
+            air = air_synthesize(hir, dir, rir, NULL, &error);
             census_restored = hir_cfg_program_execution_current(hir,
                 sem->annotated_ast) && air != NULL &&
                 air_collect_dag_evidence(air, sem, &error) &&
-                air_verify(air, &error) && air_drift_count(air) == 0;
+                air_verify(air, NULL, &error) && air_drift_count(air) == 0;
         }
         printf("readfile original %s source baseline: shape=%d admitted=%d\n",
                baseline_sources[i].label, (int)source_shape, (int)admitted);
@@ -1570,9 +1570,9 @@ test_air_original_callable_inventory_cannot_disappear(void)
                 strcmp(scope->owner_name, "Hosted") == 0;
         }
         if (!setup) goto case_cleanup;
-        air = air_synthesize(hir, dir, rir, &error);
+        air = air_synthesize(hir, dir, rir, NULL, &error);
         baseline = air != NULL && air_collect_dag_evidence(air, sem, &error) &&
-            air_verify(air, &error) && air_drift_count(air) == 0;
+            air_verify(air, NULL, &error) && air_drift_count(air) == 0;
         air_destroy(air); air = NULL;
         free(error); error = NULL;
         if (!baseline) goto case_cleanup;
@@ -1605,10 +1605,10 @@ test_air_original_callable_inventory_cannot_disappear(void)
             dir->intent_count = original_intent_count - (remove_dir_info ? 1u : 0u);
             hir->routine_count = original_routine_count - (remove_routine ? 1u : 0u);
             rir->scope_count = original_scope_count - (remove_scope ? 1u : 0u);
-            air = air_synthesize(hir, dir, rir, &error);
+            air = air_synthesize(hir, dir, rir, NULL, &error);
             bool synthesized = air != NULL;
             bool collected = air != NULL && air_collect_dag_evidence(air, sem, &error);
-            bool verified = collected && air_verify(air, &error) &&
+            bool verified = collected && air_verify(air, NULL, &error) &&
                 air_drift_count(air) == 0;
             bool denied = !verified;
             bool not_regenerated = hir->item_count != 0 && hir->decl_count != 0 &&
@@ -1634,10 +1634,10 @@ test_air_original_callable_inventory_cannot_disappear(void)
             dir->intent_count = original_intent_count;
             hir->routine_count = original_routine_count;
             rir->scope_count = original_scope_count;
-            air = air_synthesize(hir, dir, rir, &error);
+            air = air_synthesize(hir, dir, rir, NULL, &error);
             bool restored = air != NULL &&
                 air_collect_dag_evidence(air, sem, &error) &&
-                air_verify(air, &error) && air_drift_count(air) == 0;
+                air_verify(air, NULL, &error) && air_drift_count(air) == 0;
             air_destroy(air); air = NULL;
             free(error); error = NULL;
             printf("readfile original %s inventory mask %u: synth=%d collect=%d verify=%d denied=%d no-regeneration=%d restore=%d\n",
@@ -1754,14 +1754,14 @@ test_air_rejects_foreign_dir_program_with_matching_numeric_root_id(void)
             dir_b->intent_count == (cases[i].expects_intent ? 1u : 0u) &&
             readfile_count == (cases[i].expects_readfile ? 1u : 0u);
         if (!issued) goto pair_cleanup;
-        air = air_synthesize(hir_a, dir_a, rir_a, &error_a);
+        air = air_synthesize(hir_a, dir_a, rir_a, NULL, &error_a);
         baseline_a = air != NULL && air_collect_dag_evidence(air, sem_a, &error_a) &&
-            air_verify(air, &error_a) && air_drift_count(air) == 0;
+            air_verify(air, NULL, &error_a) && air_drift_count(air) == 0;
         air_destroy(air); air = NULL;
         free(error_a); error_a = NULL;
-        air = air_synthesize(hir_b, dir_b, rir_b, &error_b);
+        air = air_synthesize(hir_b, dir_b, rir_b, NULL, &error_b);
         baseline_b = air != NULL && air_collect_dag_evidence(air, sem_b, &error_b) &&
-            air_verify(air, &error_b) && air_drift_count(air) == 0;
+            air_verify(air, NULL, &error_b) && air_drift_count(air) == 0;
         air_destroy(air); air = NULL;
         free(error_b); error_b = NULL;
         if (!baseline_a || !baseline_b) goto pair_cleanup;
@@ -1800,11 +1800,11 @@ test_air_rejects_foreign_dir_program_with_matching_numeric_root_id(void)
             if (fault == 2) dir_a->source_origin = NULL;
             if (fault == 3) dir_a->source_origin = original_dir_b_origin;
             bool current = dir_source_program_current(dir_a, root_a);
-            air = air_synthesize(hir_a, dir_a, rir_a, &error_a);
+            air = air_synthesize(hir_a, dir_a, rir_a, NULL, &error_a);
             bool synthesized = air != NULL;
             bool collected = synthesized &&
                 air_collect_dag_evidence(air, sem_a, &error_a);
-            bool verified = collected && air_verify(air, &error_a) &&
+            bool verified = collected && air_verify(air, NULL, &error_a) &&
                 air_drift_count(air) == 0;
             bool unchanged = dir_a->program_root ==
                     (fault == 0 ? NULL : fault == 1 ? root_b : original_dir_a_root) &&
@@ -1821,10 +1821,10 @@ test_air_rejects_foreign_dir_program_with_matching_numeric_root_id(void)
             dir_a->program_root = original_dir_a_root;
             dir_a->source_origin = original_dir_a_origin;
             bool current_restored = dir_source_program_current(dir_a, root_a);
-            air = air_synthesize(hir_a, dir_a, rir_a, &error_a);
+            air = air_synthesize(hir_a, dir_a, rir_a, NULL, &error_a);
             bool air_restored = air != NULL &&
                 air_collect_dag_evidence(air, sem_a, &error_a) &&
-                air_verify(air, &error_a) && air_drift_count(air) == 0;
+                air_verify(air, NULL, &error_a) && air_drift_count(air) == 0;
             faults_restored = faults_restored && current_restored && air_restored;
             printf("readfile foreign DIR %s fault=%zu restore: current=%d AIR=%d\n",
                    cases[i].label, fault, (int)current_restored,
@@ -1835,24 +1835,24 @@ test_air_rejects_foreign_dir_program_with_matching_numeric_root_id(void)
 
         /* An AIR projection built without RIR must still join that RIR with
            the same original DIR; an empty IO set cannot erase the owner. */
-        air = air_synthesize(hir_a, dir_a, NULL, &error_a);
+        air = air_synthesize(hir_a, dir_a, NULL, NULL, &error_a);
         direct_join_ready = air != NULL;
         direct_join_denied = direct_join_ready &&
             !air_collect_rir_evidence(air, rir_a, hir_a, dir_b, &error_a);
         air_destroy(air); air = NULL;
         free(error_a); error_a = NULL;
-        air = air_synthesize(hir_a, dir_a, NULL, &error_a);
+        air = air_synthesize(hir_a, dir_a, NULL, NULL, &error_a);
         direct_join_restored = air != NULL &&
             air_collect_rir_evidence(air, rir_a, hir_a, dir_a, &error_a) &&
             air_collect_dag_evidence(air, sem_a, &error_a) &&
-            air_verify(air, &error_a) && air_drift_count(air) == 0;
+            air_verify(air, NULL, &error_a) && air_drift_count(air) == 0;
         air_destroy(air); air = NULL;
         free(error_a); error_a = NULL;
 
-        air = air_synthesize(hir_a, dir_b, rir_a, &error_a);
+        air = air_synthesize(hir_a, dir_b, rir_a, NULL, &error_a);
         cross_synthesized = air != NULL;
         cross_collected = air != NULL && air_collect_dag_evidence(air, sem_a, &error_a);
-        cross_verified = cross_collected && air_verify(air, &error_a) &&
+        cross_verified = cross_collected && air_verify(air, NULL, &error_a) &&
             air_drift_count(air) == 0;
         cross_denied = !cross_verified;
         air_destroy(air); air = NULL;
@@ -1877,9 +1877,9 @@ test_air_rejects_foreign_dir_program_with_matching_numeric_root_id(void)
             rir_b->program_root == original_rir_b_root &&
             ast_node_stable_id(root_a) == root_id &&
             ast_node_stable_id(root_b) == root_id;
-        air = air_synthesize(hir_a, dir_a, rir_a, &error_a);
+        air = air_synthesize(hir_a, dir_a, rir_a, NULL, &error_a);
         restored = air != NULL && air_collect_dag_evidence(air, sem_a, &error_a) &&
-            air_verify(air, &error_a) && air_drift_count(air) == 0;
+            air_verify(air, NULL, &error_a) && air_drift_count(air) == 0;
 pair_cleanup:
         printf("readfile foreign DIR %s: issued=%d baseline-A=%d baseline-B=%d origin=%d foreign-origin-denied=%d faults=%d/%d/%d/%d join=%d/%d/%d cross-synth=%d cross-collect=%d cross-verify=%d denied=%d unchanged=%d restore=%d\n",
                cases[i].label, (int)issued, (int)baseline_a, (int)baseline_b,
@@ -1959,12 +1959,12 @@ test_air_late_evidence_keeps_original_program_identity(void)
         mir_lower_request_bind_dir(&request, dirs[i]);
         mirs[i] = mir_lower(&request, &error);
         if (mirs[i] == NULL) { setup = false; break; }
-        air = air_synthesize(hirs[i], dirs[i], rirs[i], &error);
+        air = air_synthesize(hirs[i], dirs[i], rirs[i], NULL, &error);
         bool own = air != NULL && air_source_program_current(air, programs[i]) &&
             air_mir_source_current(air, mirs[i]) &&
             air_collect_dag_evidence(air, sems[i], &error) &&
             air_collect_mir_evidence(air, mirs[i], &error) &&
-            air_verify(air, &error) && air_drift_count(air) == 0;
+            air_verify(air, NULL, &error) && air_drift_count(air) == 0;
         baselines = baselines && own;
         printf("late AIR original pair %zu: MIR=%d own=%d\n", i, mirs[i] != NULL, own);
         air_destroy(air); air = NULL;
@@ -1976,7 +1976,7 @@ test_air_late_evidence_keeps_original_program_identity(void)
         ast_node_stable_id(programs[0]) == ast_node_stable_id(programs[1]);
     if (!setup) goto late_cleanup;
     for (size_t f = 0; f < sizeof(fault_names) / sizeof(fault_names[0]); f++) {
-        air = air_synthesize(hirs[0], dirs[0], rirs[0], &error);
+        air = air_synthesize(hirs[0], dirs[0], rirs[0], NULL, &error);
         if (air == NULL) { faults = false; break; }
         size_t evidence = air->evidence_count;
         AIREvidenceNode *nodes = air->evidence_nodes;
@@ -2014,15 +2014,15 @@ test_air_late_evidence_keeps_original_program_identity(void)
            its one-shot slot or append any facts before the origin guard. */
         bool restored = air_collect_dag_evidence(air, sems[0], &error) &&
             air_collect_mir_evidence(air, mirs[0], &error) &&
-            air_verify(air, &error) && air_drift_count(air) == 0;
+            air_verify(air, NULL, &error) && air_drift_count(air) == 0;
         printf("late AIR %s: MIR-query=%d collected=%d unchanged=%d no-regeneration=%d same-object-restore=%d\n",
                fault_names[f], mir_query, collected, unchanged, no_regeneration, restored);
         faults = faults && !mir_query && !collected && unchanged && no_regeneration && restored;
         air_destroy(air); air = NULL;
         free(error); error = NULL;
     }
-    air = air_synthesize(hirs[0], dirs[0], rirs[0], &error);
-    AIRProgram *foreign = air_synthesize(hirs[1], dirs[1], rirs[1], &error);
+    air = air_synthesize(hirs[0], dirs[0], rirs[0], NULL, &error);
+    AIRProgram *foreign = air_synthesize(hirs[1], dirs[1], rirs[1], NULL, &error);
     if (air == NULL || foreign == NULL) query_faults = false;
     if (air != NULL && foreign != NULL) {
         AIRSourceOriginWitness *origin = air->source_origin;
@@ -2047,7 +2047,7 @@ test_air_late_evidence_keeps_original_program_identity(void)
             !air_source_program_current(air, programs[1]);
 
         bool certified = air_collect_dag_evidence(air, sems[0], &error) &&
-            air_collect_mir_evidence(air, mirs[0], &error) && air_verify(air, &error) &&
+            air_collect_mir_evidence(air, mirs[0], &error) && air_verify(air, NULL, &error) &&
             pgy_air_evidence_certificate_ready(air, NULL);
         const char *plan_error = NULL;
         PgyVerifiedProjectionPlanRow projection = {0};
@@ -2188,11 +2188,11 @@ test_air_post_certificate_mir_inventory_remains_current(void)
         setup = mir != NULL;
     }
     if (setup) {
-        air = air_synthesize(hir, dir, rir, &error);
+        air = air_synthesize(hir, dir, rir, NULL, &error);
         setup = air != NULL
             && air_collect_dag_evidence(air, sem, &error)
             && air_collect_mir_evidence(air, mir, &error)
-            && air_verify(air, &error)
+            && air_verify(air, NULL, &error)
             && pgy_air_evidence_certificate_ready(air, NULL)
             && air_mir_source_current(air, mir)
             && air_mir_evidence_binding_current(air, mir);
@@ -2462,7 +2462,7 @@ test_air_synthesizes_stable_io_boundary_builtin_set(void)
         step_ast->data.intent_step.on_exprs[i] = call;
     }
 
-    air = air_synthesize(NULL, &dir, NULL, &error);
+    air = air_synthesize(NULL, &dir, NULL, NULL, &error);
     ok = air != NULL
         && air->intent_count == 1
         && air->boundary_count == sizeof(io_names) / sizeof(io_names[0]);

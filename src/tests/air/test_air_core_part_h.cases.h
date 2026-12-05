@@ -37,7 +37,7 @@ test_air_verify_rejects_invalid_drift_inventory(void)
         .drift_count = 1,
     };
     char *error = NULL;
-    bool ok = !air_verify(&air, &error)
+    bool ok = !air_verify(&air, NULL, &error)
         && error != NULL
         && strstr(error, "PGY_AIR_INVARIANT_INVALID") != NULL
         && strstr(error, "drift node 0 has invalid kind") != NULL;
@@ -285,7 +285,7 @@ test_air_verify_rejects_duplicate_evidence_nodes(void)
         .evidence_count = 2,
     };
     char *error = NULL;
-    bool ok = !air_verify(&air, &error)
+    bool ok = !air_verify(&air, NULL, &error)
         && error != NULL
         && strstr(error, "PGY_AIR_INVARIANT_INVALID") != NULL
         && strstr(error, "duplicates evidence node") != NULL;
@@ -318,7 +318,7 @@ test_air_append_merges_duplicate_evidence_nodes(void)
         && air->evidence_count == 1
         && air->evidence_nodes != NULL
         && air->evidence_nodes[0].fact_count == 10
-        && air_verify(air, &error);
+        && air_verify(air, NULL, &error);
     free(error);
     air_destroy(air);
     return ok;

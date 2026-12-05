@@ -64,7 +64,7 @@ test_air_synthesizes_boundary_from_event_handler_payload(void)
     step_ast->data.intent_step.on_expr_count = 1;
     event_subscribe = NULL;
 
-    air = air_synthesize(NULL, &dir, NULL, &error);
+    air = air_synthesize(NULL, &dir, NULL, NULL, &error);
     if (air != NULL) {
         for (size_t i = 0; i < air->boundary_count; i++) {
             const AIRBoundaryNode *boundary = &air->boundaries[i];
@@ -167,7 +167,7 @@ test_air_rejects_unmatched_top_level_intent_hir_evidence(void)
     step_ast->data.intent_step.on_exprs[0] = spawn;
     step_ast->data.intent_step.on_expr_count = 1;
 
-    air = air_synthesize(&hir, &dir, &rir, &error);
+    air = air_synthesize(&hir, &dir, &rir, NULL, &error);
     if (air != NULL) {
         for (size_t i = 0; i < air->drift_count; i++) {
             if (air->drifts[i].kind == AIR_DRIFT_BOUNDARY_EVIDENCE_MISSING
@@ -240,7 +240,7 @@ test_air_synthesizes_io_boundary_without_sync_drift(void)
     step_ast->data.intent_step.on_exprs[0] = call;
     step_ast->data.intent_step.on_expr_count = 1;
 
-    air = air_synthesize(NULL, &dir, NULL, &error);
+    air = air_synthesize(NULL, &dir, NULL, NULL, &error);
     if (air != NULL) {
         for (size_t i = 0; i < air->drift_count; i++) {
             if (air->drifts[i].kind == AIR_DRIFT_SYNC_ASYNC_CONFLICT)
@@ -351,7 +351,7 @@ test_air_await_boundary_accepts_exact_rir_evidence(void)
     step_ast->data.intent_step.on_exprs[0] = await_expr;
     step_ast->data.intent_step.on_expr_count = 1;
 
-    air = air_synthesize(&hir, &dir, &rir, &error);
+    air = air_synthesize(&hir, &dir, &rir, NULL, &error);
     if (air != NULL) {
         for (size_t i = 0; i < air->drift_count; i++) {
             if (air->drifts[i].kind == AIR_DRIFT_BOUNDARY_EVIDENCE_MISSING)
@@ -464,7 +464,7 @@ test_air_await_boundary_rejects_generic_rir_scope_evidence(void)
     step_ast->data.intent_step.on_exprs[0] = await_expr;
     step_ast->data.intent_step.on_expr_count = 1;
 
-    air = air_synthesize(&hir, &dir, &rir, &error);
+    air = air_synthesize(&hir, &dir, &rir, NULL, &error);
     if (air != NULL) {
         for (size_t i = 0; i < air->drift_count; i++) {
             if (air->drifts[i].kind == AIR_DRIFT_BOUNDARY_EVIDENCE_MISSING

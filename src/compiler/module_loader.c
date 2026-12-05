@@ -98,13 +98,13 @@ fail:
 ASTNode *
 module_loader_load_program_with_graph(const char *source_path,
                                       PgySourceModuleGraph **graph_out,
-                                      char **error_message)
+                                      PgySourceLoadFailure *failure)
 {
     ASTNode *program;
     ImportSourceSnapshot inputs = {0};
     if (graph_out != NULL)
         *graph_out = NULL;
-    program = import_resolver_load_program_with_snapshot(source_path, error_message,
+    program = import_resolver_load_program_with_snapshot(source_path, failure,
         graph_out != NULL ? &inputs : NULL);
     if (program == NULL)
         return NULL;
@@ -113,9 +113,12 @@ module_loader_load_program_with_graph(const char *source_path,
         if (*graph_out == NULL) {
             ast_destroy(program);
             import_resolver_destroy_source_snapshot(&inputs);
-            if (error_message != NULL)
-                *error_message = pergyra_strdup(
+            if (failure != NULL) {
+                pgy_source_load_failure_dispose(failure);
+                failure->stage = PGY_SOURCE_LOAD_STAGE_MODULE_LOAD;
+                failure->message = pergyra_strdup(
                     "module loader could not anchor the source module graph");
+            }
             return NULL;
         }
         (*graph_out)->inputs = inputs;
@@ -123,15 +126,27 @@ module_loader_load_program_with_graph(const char *source_path,
     return program;
 }
 
+/* A landing round reparses bytes that already parsed once, so its refusal
+ * is a loader invariant failure; the semantic landing owner reports the
+ * text. */
 ASTNode *
 module_loader_reload_program_from_graph(
     const PgySourceModuleGraph *source_graph, char **error_message)
 {
+    PgySourceLoadFailure failure = {0};
+    ASTNode *program;
+
     if (!module_loader_validate_graph(source_graph, error_message))
         return NULL;
-    return import_resolver_load_program_from_snapshot(
+    program = import_resolver_load_program_from_snapshot(
         source_graph->rows[0].canonical_path, &source_graph->inputs,
-        error_message);
+        &failure);
+    if (program == NULL && error_message != NULL) {
+        *error_message = failure.message;
+        failure.message = NULL;
+    }
+    pgy_source_load_failure_dispose(&failure);
+    return program;
 }
 
 bool

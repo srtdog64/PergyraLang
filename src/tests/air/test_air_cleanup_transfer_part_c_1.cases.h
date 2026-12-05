@@ -235,7 +235,7 @@ test_air_strict_evidence_requires_mir_pin_cleanup(void)
     bool found = false;
     bool ok;
 
-    ok = air_verify(&air, &error);
+    ok = air_verify(&air, NULL, &error);
     for (size_t i = 0; ok && i < air.drift_count; i++) {
         if (air.drifts[i].kind == AIR_DRIFT_BOUNDARY_EVIDENCE_MISSING
             && strstr(air.drifts[i].message,

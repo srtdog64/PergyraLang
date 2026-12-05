@@ -7,7 +7,7 @@ test_air_strict_evidence_rejects_frontier_counter_only(void)
     };
     char *error = NULL;
     bool found = false;
-    bool ok = air_verify(&air, &error);
+    bool ok = air_verify(&air, NULL, &error);
 
     for (size_t i = 0; ok && i < air.drift_count; i++) {
         if (air.drifts[i].kind == AIR_DRIFT_BOUNDARY_EVIDENCE_MISSING
@@ -381,7 +381,7 @@ test_air_strict_rejects_pin_cleanup_without_cleanup_root(void)
         && air->has_mir_input
         && air->mir_cleanup_evidence_count == 0
         && air->mir_pin_cleanup_evidence_count == 0
-        && air_verify(air, &error);
+        && air_verify(air, NULL, &error);
     for (size_t i = 0; ok && i < air->drift_count; i++) {
         if (air->drifts[i].kind == AIR_DRIFT_BOUNDARY_EVIDENCE_MISSING
             && strstr(air->drifts[i].message,

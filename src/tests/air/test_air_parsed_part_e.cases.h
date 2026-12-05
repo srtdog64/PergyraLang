@@ -142,7 +142,7 @@ test_air_synthesizes_stable_execution_boundary_set(void)
     step_ast->data.intent_step.on_exprs[11] = event_unsubscribe;
     step_ast->data.intent_step.on_expr_count = 12;
 
-    air = air_synthesize(NULL, &dir, NULL, &error);
+    air = air_synthesize(NULL, &dir, NULL, NULL, &error);
     if (air != NULL) {
         for (size_t i = 0; i < air->boundary_count; i++) {
             const AIRBoundaryNode *boundary = &air->boundaries[i];
@@ -423,7 +423,7 @@ test_air_parsed_transfer_reports_world_missing_transfer_evidence(void)
                 break;
             }
         }
-        verified = air_verify(air, &error);
+        verified = air_verify(air, NULL, &error);
         for (size_t i = 0; i < air->drift_count; i++) {
             const AIRDrift *drift = &air->drifts[i];
             if (drift->kind == AIR_DRIFT_BOUNDARY_EVIDENCE_MISSING

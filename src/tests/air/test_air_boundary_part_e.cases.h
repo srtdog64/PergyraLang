@@ -117,7 +117,7 @@ test_air_hir_evidence_accepts_loop_condition_boundary_ast(void)
     scopes[0].ast = intent_ast;
     scopes[0].source_syntax_id = ast_node_stable_id(intent_ast);
 
-    air = air_synthesize(&hir, &dir, &rir, &error);
+    air = air_synthesize(&hir, &dir, &rir, NULL, &error);
     if (air != NULL) {
         for (size_t i = 0; i < air->boundary_count; i++) {
             const AIRBoundaryNode *boundary = &air->boundaries[i];

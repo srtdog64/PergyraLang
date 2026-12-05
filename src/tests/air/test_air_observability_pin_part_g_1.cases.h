@@ -106,7 +106,7 @@ test_air_synthesis_collects_observability_schema_evidence(void)
     memset(&dir, 0, sizeof(dir));
     memset(&rir, 0, sizeof(rir));
 
-    air = air_synthesize(NULL, &dir, &rir, &error);
+    air = air_synthesize(NULL, &dir, &rir, NULL, &error);
     ok = air != NULL
         && error == NULL
         && air->observability_schema_evidence_count == 1
@@ -325,7 +325,7 @@ test_air_strict_evidence_rejects_pin_cleanup_counter_only(void)
     };
     char *error = NULL;
     bool found = false;
-    bool ok = air_verify(&air, &error);
+    bool ok = air_verify(&air, NULL, &error);
 
     for (size_t i = 0; ok && i < air.drift_count; i++) {
         if (air.drifts[i].kind == AIR_DRIFT_BOUNDARY_EVIDENCE_MISSING
@@ -366,7 +366,7 @@ test_air_strict_evidence_requires_observability_schema(void)
     };
     char *error = NULL;
     bool found = false;
-    bool ok = air_verify(&air, &error);
+    bool ok = air_verify(&air, NULL, &error);
 
     for (size_t i = 0; ok && i < air.drift_count; i++) {
         if (air.drifts[i].kind == AIR_DRIFT_BOUNDARY_EVIDENCE_MISSING
@@ -395,7 +395,7 @@ test_air_strict_evidence_rejects_observability_counter_only(void)
     };
     char *error = NULL;
     bool found = false;
-    bool ok = air_verify(&air, &error);
+    bool ok = air_verify(&air, NULL, &error);
 
     for (size_t i = 0; ok && i < air.drift_count; i++) {
         if (air.drifts[i].kind == AIR_DRIFT_BOUNDARY_EVIDENCE_MISSING
@@ -493,7 +493,7 @@ test_air_strict_evidence_requires_runtime_frontier_policy(void)
     };
     char *error = NULL;
     bool found = false;
-    bool ok = air_verify(&air, &error);
+    bool ok = air_verify(&air, NULL, &error);
 
     for (size_t i = 0; ok && i < air.drift_count; i++) {
         if (air.drifts[i].kind == AIR_DRIFT_BOUNDARY_EVIDENCE_MISSING

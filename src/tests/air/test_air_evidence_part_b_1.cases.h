@@ -167,7 +167,7 @@ test_air_verify_rejects_empty_boundary_evidence(void)
         .evidence_count = 1,
     };
     char *error = NULL;
-    bool ok = !air_verify(&air, &error)
+    bool ok = !air_verify(&air, NULL, &error)
         && error != NULL
         && strstr(error, "boundary evidence node 0 has no evidence facts") != NULL;
     free(error);
@@ -251,21 +251,21 @@ test_air_verify_rejects_authority_evidence_shape_mismatch(void)
         .boundary_count = 1,
     };
     char *error = NULL;
-    bool ok = !air_verify(&missing_boundary, &error)
+    bool ok = !air_verify(&missing_boundary, NULL, &error)
         && error != NULL
         && strstr(error, "PGY_AIR_INVARIANT_INVALID") != NULL
         && strstr(error, "authority evidence without boundary evidence") != NULL;
     free(error);
     error = NULL;
     ok = ok
-        && !air_verify(&non_authority, &error)
+        && !air_verify(&non_authority, NULL, &error)
         && error != NULL
         && strstr(error, "PGY_AIR_INVARIANT_INVALID") != NULL
         && strstr(error, "authority evidence on non-authority boundary") != NULL;
     free(error);
     error = NULL;
     ok = ok
-        && !air_verify(&mismatched_authority, &error)
+        && !air_verify(&mismatched_authority, NULL, &error)
         && error != NULL
         && strstr(error, "PGY_AIR_INVARIANT_INVALID") != NULL
         && strstr(error, "authority evidence for undeclared participant") != NULL;
@@ -304,7 +304,7 @@ test_air_verify_rejects_cfg_evidence_without_routine(void)
         .strict_evidence = true,
     };
     char *error = NULL;
-    bool ok = !air_verify(&air, &error)
+    bool ok = !air_verify(&air, NULL, &error)
         && error != NULL
         && strstr(error, "HIR CFG evidence without routine evidence") != NULL;
     free(error);
@@ -384,19 +384,19 @@ test_air_verify_rejects_empty_evidence_provenance(void)
         .boundary_count = 1,
     };
     char *error = NULL;
-    bool ok = !air_verify(&empty_hir_program, &error)
+    bool ok = !air_verify(&empty_hir_program, NULL, &error)
         && error != NULL
         && strstr(error, "HIR evidence without provenance") != NULL;
     free(error);
     error = NULL;
     ok = ok
-        && !air_verify(&empty_rir_boundary_program, &error)
+        && !air_verify(&empty_rir_boundary_program, NULL, &error)
         && error != NULL
         && strstr(error, "RIR boundary evidence without provenance") != NULL;
     free(error);
     error = NULL;
     ok = ok
-        && !air_verify(&empty_rir_authority_program, &error)
+        && !air_verify(&empty_rir_authority_program, NULL, &error)
         && error != NULL
         && strstr(error, "RIR authority evidence without provenance") != NULL;
     free(error);
@@ -525,7 +525,7 @@ test_air_collects_hir_and_rir_evidence(void)
     RIRFactKind rir_fact_before = rir.scopes[0].facts[0].kind;
     const char *rir_fact_name_before = rir.scopes[0].facts[0].name;
     char *error = NULL;
-    AIRProgram *air = air_synthesize(&hir, &dir, &rir, &error);
+    AIRProgram *air = air_synthesize(&hir, &dir, &rir, NULL, &error);
     bool ok = air != NULL
         && air->hir_routine_evidence_count == 1
         && air->hir_cfg_evidence_count == 1

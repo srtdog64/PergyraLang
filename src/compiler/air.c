@@ -396,8 +396,11 @@ AIRProgram *
 air_synthesize(const HIRProgram *hir,
                const DIRProgram *dir,
                const RIRProgram *rir,
+               const char **code_out,
                char **error_message)
 {
+    if (code_out != NULL)
+        *code_out = NULL;
     if (dir == NULL) {
         air_set_error(error_message, "AIR synthesis requires DIR input");
         return NULL;
@@ -691,7 +694,7 @@ air_synthesize(const HIRProgram *hir,
         air->source_origin = origin;
     }
 
-    if (!air_verify(air, error_message)) {
+    if (!air_verify(air, code_out, error_message)) {
         air_destroy(air);
         return NULL;
     }

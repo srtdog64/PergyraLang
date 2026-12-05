@@ -118,6 +118,7 @@ if [[ "$PGY_CI_PUSH_LINUX_RUN_CORE" == "1" ]]; then
     run 'make grammar-examples-compile-test-smoke'
     run 'make source-utf8-test-smoke'
     run 'make package-module-resolver-test-smoke'
+    run 'make diagnostic-identity-typed-test-smoke'
     run 'make backend-fail-closed-test-smoke'
     run 'make worker-boundary-ub-test-smoke'
     run 'make parallel-capture-reach-test-smoke'

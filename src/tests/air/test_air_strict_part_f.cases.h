@@ -28,7 +28,7 @@ test_air_verify_rejects_world_boundary_without_transfer_provenance(void)
         .boundary_count = 1,
     };
     char *error = NULL;
-    bool ok = !air_verify(&air, &error)
+    bool ok = !air_verify(&air, NULL, &error)
         && error != NULL
         && strstr(error, "PGY_AIR_INVARIANT_INVALID") != NULL
         && strstr(error, "world boundary node 0 has no transfer provenance") != NULL;
@@ -115,7 +115,7 @@ test_air_verify_rejects_summary_without_inventory(void)
         .has_hir_input = true,
     };
     char *error = NULL;
-    bool ok = !air_verify(&air, &error)
+    bool ok = !air_verify(&air, NULL, &error)
         && error != NULL
         && strstr(error, "HIR routine evidence summary without evidence node") != NULL;
     free(error);
@@ -135,7 +135,7 @@ test_air_strict_evidence_rejects_dag_counter_only(void)
     bool found_metadata = false;
     bool found_generic = false;
     bool found_ability = false;
-    bool ok = air_verify(&air, &error);
+    bool ok = air_verify(&air, NULL, &error);
 
     for (size_t i = 0; ok && i < air.drift_count; i++) {
         if (air.drifts[i].kind != AIR_DRIFT_DAG_DEAD_END_PRESENT
@@ -173,7 +173,7 @@ test_air_strict_evidence_rejects_rir_propagation_counter_only(void)
     air.rir_relation_propagation_required_count = 1;
     air.rir_relation_propagation_evidence_count = 1;
 
-    ok = air_verify(&air, &error);
+    ok = air_verify(&air, NULL, &error);
     for (size_t i = 0; ok && i < air.drift_count; i++) {
         if (air.drifts[i].kind == AIR_DRIFT_EFFECT_PROPAGATION_MISSING
             && strstr(air.drifts[i].message, "effect propagation") != NULL

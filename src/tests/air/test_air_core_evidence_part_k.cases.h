@@ -59,14 +59,14 @@ test_air_verify_rejects_invalid_evidence_inventory(void)
         .evidence_count = 1,
     };
     char *error = NULL;
-    bool ok = !air_verify(&bad_boundary, &error)
+    bool ok = !air_verify(&bad_boundary, NULL, &error)
         && error != NULL
         && strstr(error, "PGY_AIR_INVARIANT_INVALID") != NULL
         && strstr(error, "references missing boundary node") != NULL;
     free(error);
     error = NULL;
     ok = ok
-        && !air_verify(&bad_provider, &error)
+        && !air_verify(&bad_provider, NULL, &error)
         && error != NULL
         && strstr(error, "PGY_AIR_INVARIANT_INVALID") != NULL
         && strstr(error, "has no provider provenance") != NULL;
@@ -346,75 +346,75 @@ test_air_verify_rejects_evidence_boundary_shape_mismatch(void)
         .evidence_count = 1,
     };
     char *error = NULL;
-    bool ok = !air_verify(&bad_authority_subject, &error)
+    bool ok = !air_verify(&bad_authority_subject, NULL, &error)
         && error != NULL
         && strstr(error, "undeclared authority subject") != NULL;
     free(error);
     error = NULL;
     ok = ok
-        && !air_verify(&bad_typed_boundary_shape, &error)
+        && !air_verify(&bad_typed_boundary_shape, NULL, &error)
         && error != NULL
         && strstr(error, "boundary kind drift") != NULL;
     free(error);
     error = NULL;
     ok = ok
-        && !air_verify(&bad_global, &error)
+        && !air_verify(&bad_global, NULL, &error)
         && error != NULL
         && strstr(error, "global evidence node") != NULL
         && strstr(error, "attached to boundary") != NULL;
     free(error);
     error = NULL;
     ok = ok
-        && !air_verify(&bad_global_shape, &error)
+        && !air_verify(&bad_global_shape, NULL, &error)
         && error != NULL
         && strstr(error, "global evidence node") != NULL
         && strstr(error, "carries boundary shape") != NULL;
     free(error);
     error = NULL;
     ok = ok
-        && !air_verify(&bad_cfg, &error)
+        && !air_verify(&bad_cfg, NULL, &error)
         && error != NULL
         && strstr(error, "HIR CFG evidence node") != NULL
         && strstr(error, "no matching HIR routine evidence") != NULL;
     free(error);
     error = NULL;
     ok = ok
-        && !air_verify(&bad_hir_subject, &error)
+        && !air_verify(&bad_hir_subject, NULL, &error)
         && error != NULL
         && strstr(error, "HIR routine evidence node") != NULL
         && strstr(error, "subject/source mismatch") != NULL;
     free(error);
     error = NULL;
     ok = ok
-        && !air_verify(&bad_rir_subject, &error)
+        && !air_verify(&bad_rir_subject, NULL, &error)
         && error != NULL
         && strstr(error, "RIR boundary evidence node") != NULL
         && strstr(error, "subject/source mismatch") != NULL;
     free(error);
     error = NULL;
     ok = ok
-        && !air_verify(&bad_cfg_provider, &error)
+        && !air_verify(&bad_cfg_provider, NULL, &error)
         && error != NULL
         && strstr(error, "HIR CFG evidence node") != NULL
         && strstr(error, "no matching HIR routine evidence") != NULL;
     free(error);
     error = NULL;
     ok = ok
-        && !air_verify(&bad_authority_provider, &error)
+        && !air_verify(&bad_authority_provider, NULL, &error)
         && error != NULL
         && strstr(error, "RIR authority evidence node") != NULL
         && strstr(error, "no matching RIR boundary evidence") != NULL;
     free(error);
     error = NULL;
     ok = ok
-        && !air_verify(&bad_real_input_summary, &error)
+        && !air_verify(&bad_real_input_summary, NULL, &error)
         && error != NULL
         && strstr(error, "boundary evidence node 0") != NULL
         && strstr(error, "no matching boundary summary flag") != NULL;
     free(error);
     error = NULL;
     ok = ok
-        && !air_verify(&bad_typed_kind, &error)
+        && !air_verify(&bad_typed_kind, NULL, &error)
         && error != NULL
         && strstr(error, "PGY_AIR_INVARIANT_INVALID") != NULL
         && strstr(error, "typed evidence mismatch") != NULL;

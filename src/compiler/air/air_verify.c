@@ -23,14 +23,22 @@ air_sync_conflicts(AIRSyncClass expected, AIRSyncClass actual)
 }
 
 bool
-air_verify(AIRProgram *air, char **error_message)
+air_verify(AIRProgram *air, const char **code_out, char **error_message)
 {
+    if (code_out != NULL)
+        *code_out = NULL;
     if (air != NULL) {
         air->verification_certificate_valid = false;
         air->verification_certificate_fingerprint = 0;
     }
-    if (!air_validate(air, error_message))
+    /* Every air_validate refusal is a graph invariant failure; the other
+     * refusals below (formatting, drift storage, certificate issue) carry no
+     * catalog code. */
+    if (!air_validate(air, error_message)) {
+        if (code_out != NULL)
+            *code_out = PGY_CODE_AIR_INVARIANT_INVALID;
         return false;
+    }
 
     air_clear_drifts(air);
 
@@ -225,5 +233,5 @@ air_verify(AIRProgram *air, char **error_message)
 bool
 air_check_drift(AIRProgram *air, char **error_message)
 {
-    return air_verify(air, error_message);
+    return air_verify(air, NULL, error_message);
 }

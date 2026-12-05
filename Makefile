@@ -1844,6 +1844,7 @@ endef
 ALL_DEP_FILES = $(ALL_BUILD_OBJECTS:.o=.d) $(BUILD_DIR)/tests/readonly_map_query_fact_phase_unit.d $(BUILD_DIR)/tests/flow_rows_check_memo_unit.d $(BUILD_DIR)/tests/flow_closure_worklist_unit.d $(BUILD_DIR)/tests/collection_owned_local_transition_unit.d
 ALL_DEP_FILES += $(LANDING_ALLOC_TEST_OBJECTS:.o=.d) $(BUILD_DIR)/tests/ownership_landing_allocation_unit.d
 ALL_DEP_FILES += $(BUILD_DIR)/tests/module_source_snapshot_unit.d
+ALL_DEP_FILES += $(BUILD_DIR)/tests/driver_diag_identity_unit.d
 ifeq ($(LLVM_ENABLED),1)
 ALL_DEP_FILES += $(BUILD_DIR)/tests/llvm_map_receiver_metadata_unit.d
 endif
@@ -2123,6 +2124,22 @@ $(BIN_DIR)/module_source_snapshot_unit$(EXEEXT): $(FRONTEND_OBJECTS) $(BUILD_DIR
 .PHONY: module-source-snapshot-test
 module-source-snapshot-test: $(BIN_DIR)/module_source_snapshot_unit$(EXEEXT)
 	PGY_MODULE_SOURCE_UNIT="$(abspath $(BIN_DIR)/module_source_snapshot_unit$(EXEEXT))" "$(BASH)" tests/ir/module_source_snapshot_smoke.sh
+
+$(BUILD_DIR)/tests/driver_diag_identity_unit.o: tests/compiler/driver_diag_identity_unit.c
+	@$(call pgy_mkdir_p,$(dir $@))
+	$(CC) $(CFLAGS) $(DEPFLAGS) -MF $(@:.o=.d) -I$(SRC_DIR) -c $< -o $@
+	@-sed -i -E 's#[A-Za-z]:/$(notdir $(PROJECT_ROOT))/##g; s#([A-Za-z]):/#\1\\:/#g' $(@:.o=.d) 2>/dev/null || true
+
+$(BIN_DIR)/driver_diag_identity_unit$(EXEEXT): $(FRONTEND_OBJECTS) $(BUILD_DIR)/tests/driver_diag_identity_unit.o | $(BIN_DIR)
+	$(call pgy_link,$(LDFLAGS_LLVM) $(THREAD_LINK_LIB) -lm)
+
+# Diagnostic identity (code, stage, position) is producer data, never
+# recovered from message text: CLI, LSP and the emitter's refusal.
+.PHONY: diagnostic-identity-typed-test-smoke
+diagnostic-identity-typed-test-smoke: $(PGY) $(PGY_LSP) $(BIN_DIR)/driver_diag_identity_unit$(EXEEXT)
+	PGY_BIN="$(abspath $(PGY))" PGY_LSP_BIN="$(abspath $(PGY_LSP))" \
+		PGY_DRIVER_DIAG_IDENTITY_UNIT="$(abspath $(BIN_DIR)/driver_diag_identity_unit$(EXEEXT))" \
+		"$(BASH)" tests/language/diagnostic_identity_typed_smoke.sh
 
 $(BUILD_DIR)/tests/flow_rows_check_memo_unit.o: tests/semantic/flow_rows_check_memo_unit.c
 	@$(call pgy_mkdir_p,$(dir $@))

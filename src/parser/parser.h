@@ -34,6 +34,29 @@
 #include "../lexer/lexer.h"
 
 /*
+ * Typed identity of the parser's first error. An error reported at a lexer
+ * TOKEN_ERROR is lexical (PGY_LEX_INVALID_TOKEN); any other first error is
+ * syntactic (PGY_PARSE_SYNTAX). line/column are the reported token's
+ * coordinates. Consumers read this, never the rendered message text.
+ */
+typedef enum
+{
+    PARSER_FAILURE_NONE = 0,
+    PARSER_FAILURE_LEXICAL,
+    PARSER_FAILURE_SYNTAX
+} ParserFailureKind;
+
+typedef struct
+{
+    ParserFailureKind kind;
+    const char       *code;       /* static catalog literals; NULL for NONE */
+    const char       *cause_ir;
+    const char       *fix_source;
+    uint32_t          line;
+    uint32_t          column;
+} ParserFailureSite;
+
+/*
  * Parser state structure
  */
 typedef struct
@@ -50,7 +73,9 @@ typedef struct
      * nothing in the output saying so. Read it through parser_get_error(),
      * which is total (never NULL). */
     char   *error_msg;
-    
+    /* Typed code and token position of the same first error. */
+    ParserFailureSite first_error;
+
     /* Parsing context */
     bool    in_parallel_block;
     bool    in_with_statement;
@@ -100,7 +125,8 @@ void     parser_set_recovered_error_output(Parser *parser, bool enabled);
 ASTNode *parser_parse_program(Parser *parser);
 ASTNode *parser_parse_program_for_module_composition(Parser *parser);
 bool parser_finalize_composed_intent_parameter_roles(ASTNode *program,
-                                                     char **error_message);
+                                                     char **error_message,
+                                                     ParserFailureSite *site_out);
 
 /*
  * Statement parsing functions
@@ -149,6 +175,7 @@ void parser_consume_statement_terminator(Parser *parser, const char *message);
  */
 bool        parser_has_error(const Parser *parser);
 const char *parser_get_error(const Parser *parser);
+ParserFailureSite parser_get_error_site(const Parser *parser);
 void        parser_error(Parser *parser, const char *format, ...);
 void        parser_error_at(Parser *parser, const Token *at,
                             const char *format, ...);

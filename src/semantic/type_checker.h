@@ -438,6 +438,10 @@ void semantic_error_with_hints(SemanticContext* ctx,
                                const char* fmt, ...)
     PGY_PRINTF_LIKE(6, 7);
 
+/* The stdlib `use` vocabulary: one list for the type checker's refusal of an
+ * unknown name and for semantic's own stdlib preload. */
+bool semantic_is_known_stdlib_use_module(const char* module_name);
+
 /* Records a copy-landing refusal without stopping discovery of the remaining
  * landing identities in this analysis round. The SemanticResult still fails
  * unless a later landed round removes every such refusal. */

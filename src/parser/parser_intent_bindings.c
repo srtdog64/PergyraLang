@@ -419,13 +419,16 @@ intent_register_composed_declarations(Parser *resolver, ASTNode *node)
 
 bool
 parser_finalize_composed_intent_parameter_roles(ASTNode *program,
-                                                 char **error_message)
+                                                 char **error_message,
+                                                 ParserFailureSite *site_out)
 {
     Parser *resolver;
     bool ok;
 
     if (error_message != NULL)
         *error_message = NULL;
+    if (site_out != NULL)
+        *site_out = parser_get_error_site(NULL);
     if (program == NULL || program->type != AST_PROGRAM) {
         if (error_message != NULL)
             *error_message = pergyra_strdup(
@@ -443,6 +446,8 @@ parser_finalize_composed_intent_parameter_roles(ASTNode *program,
     resolver->emit_recovered_errors = false;
     ok = intent_register_composed_declarations(resolver, program)
         && parser_finalize_intent_parameter_roles(resolver, program);
+    if (!ok && site_out != NULL)
+        *site_out = parser_get_error_site(resolver);
     if (!ok && error_message != NULL) {
         const char *diagnostic = parser_get_error(resolver);
         if (diagnostic == NULL || diagnostic[0] == '\0') {

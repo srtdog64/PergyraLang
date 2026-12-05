@@ -433,7 +433,7 @@ test_air_world_boundary_requires_transfer_evidence(void)
         .scope_count = 1,
     };
     char *error = NULL;
-    AIRProgram *air = air_synthesize(NULL, &dir, &rir, &error);
+    AIRProgram *air = air_synthesize(NULL, &dir, &rir, NULL, &error);
     bool found = false;
 
     if (air != NULL) {
@@ -499,7 +499,7 @@ test_air_world_boundary_accepts_transfer_evidence(void)
         .scope_count = 1,
     };
     char *error = NULL;
-    AIRProgram *air = air_synthesize(NULL, &dir, &rir, &error);
+    AIRProgram *air = air_synthesize(NULL, &dir, &rir, NULL, &error);
     bool ok = air != NULL
         && air->boundary_count == 1
         && air->boundaries[0].kind == AIR_BOUNDARY_WORLD

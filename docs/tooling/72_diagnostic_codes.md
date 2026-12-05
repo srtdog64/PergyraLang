@@ -29,7 +29,7 @@ JSON output structure when `--error-format=json`:
 }
 ```
 
-`code`, `cause_ir`, and `fix_source` are all optional. Legacy sites emit diagnostics without them. Consumers should treat a missing `code` as "not yet routable" and fall back to message-text matching.
+`code`, `cause_ir`, and `fix_source` are all optional. Legacy sites emit diagnostics without them. Consumers should treat a missing `code` as "not routable". The message text is for people and carries no identity: the compiler never reads a code, stage or position back out of it, and consumers should not either. A `lex` or `parse` stage diagnostic always carries its code; the driver refuses to publish one without it.
 
 > **Source of truth**: All `code`, `cause_ir`, and `fix_source` literals are
 > `#define`d in [`src/semantic/diag_codes.h`](../../src/semantic/diag_codes.h).
@@ -69,7 +69,7 @@ Naming rules:
 - `semantic_error_with_hints` and `semantic_warning_with_hints` call sites must pass `PGY_CODE_*`, `PGY_CAUSE_*`, and `PGY_FIX_*` macros, or explicit `NULL` / `0` for unrouted fields.
 - Function declarations/definitions and comments are ignored; the gate is about real semantic diagnostic call sites.
 
-`make parser-lexer-diagnostic-test-smoke` enforces the parser/lexer routing gate: lexer and parser errors must include `Code:`, `Reason:`, and `Fix:` fields backed by `diag_codes.h` macros, and the driver must route those codes into JSON `stage`, `code`, `cause_ir`, and `fix_source` fields.
+`make parser-lexer-diagnostic-test-smoke` enforces the parser/lexer routing gate: lexer and parser errors must include `Code:`, `Reason:`, and `Fix:` fields backed by `diag_codes.h` macros, and the driver takes the JSON `stage`, `code`, `cause_ir`, `fix_source` and `location` fields from the parser's typed first error, not from that text. `make diagnostic-identity-typed-test-smoke` runs inputs whose text would mislead a text reader.
 
 ## Catalog
 

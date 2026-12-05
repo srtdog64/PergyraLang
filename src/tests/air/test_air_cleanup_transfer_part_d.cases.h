@@ -51,7 +51,7 @@ test_air_synthesizes_boundary_from_let_initializer(void)
     step_ast->data.intent_step.on_expr_count = 1;
     block = NULL;
 
-    air = air_synthesize(NULL, &dir, NULL, &error);
+    air = air_synthesize(NULL, &dir, NULL, NULL, &error);
     if (air != NULL) {
         for (size_t i = 0; i < air->boundary_count; i++) {
             const AIRBoundaryNode *boundary = &air->boundaries[i];
@@ -131,7 +131,7 @@ test_air_world_boundary_rejects_mismatched_transfer_ast(void)
         .scope_count = 1,
     };
     char *error = NULL;
-    AIRProgram *air = air_synthesize(NULL, &dir, &rir, &error);
+    AIRProgram *air = air_synthesize(NULL, &dir, &rir, NULL, &error);
     bool found_missing_transfer_drift = false;
 
     if (air != NULL) {
@@ -247,7 +247,7 @@ test_air_synthesizes_spawn_boundary_from_step_ast(void)
     step_ast->data.intent_step.on_exprs[0] = spawn;
     step_ast->data.intent_step.on_expr_count = 1;
 
-    air = air_synthesize(NULL, &dir, NULL, &error);
+    air = air_synthesize(NULL, &dir, NULL, NULL, &error);
     if (air != NULL) {
         for (size_t i = 0; i < air->drift_count; i++) {
             if (air->drifts[i].kind == AIR_DRIFT_SYNC_ASYNC_CONFLICT)

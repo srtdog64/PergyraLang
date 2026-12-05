@@ -169,7 +169,7 @@ llvm_runner_execute(const DriverFlags *flags,
             const char *fix   = result != NULL ? result->error_fix_source : NULL;
             if (flags->diag_format == DIAG_FORMAT_JSON) {
                 const char *stage = driver_route_stage("backend_llvm_emit", code);
-                driver_emit_single_diag_json_full(stage, code, cause, fix, msg);
+                driver_emit_single_diag_json_full(stage, code, cause, fix, 0, 0, msg);
             } else {
                 fprintf(stderr, "pgy: LLVM IR generation failed: %s\n", msg);
             }
@@ -232,7 +232,7 @@ llvm_runner_execute(const DriverFlags *flags,
         const char *fix   = result != NULL ? result->error_fix_source : NULL;
         if (flags->diag_format == DIAG_FORMAT_JSON) {
             const char *stage = driver_route_stage("backend_llvm_native", code);
-            driver_emit_single_diag_json_full(stage, code, cause, fix, msg);
+            driver_emit_single_diag_json_full(stage, code, cause, fix, 0, 0, msg);
         } else {
             fprintf(stderr, "pgy: LLVM compile failed: %s\n", msg);
         }

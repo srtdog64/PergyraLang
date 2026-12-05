@@ -52,7 +52,7 @@ test_air_collects_all_rir_authority_evidence(void)
         .scope_count = 1,
     };
     char *error = NULL;
-    AIRProgram *air = air_synthesize(NULL, &dir, &rir, &error);
+    AIRProgram *air = air_synthesize(NULL, &dir, &rir, NULL, &error);
     bool has_shipper = false;
     bool has_auditor = false;
     if (air != NULL) {
@@ -139,7 +139,7 @@ test_air_collects_local_intent_authority_alias_evidence(void)
         .scope_count = 2,
     };
     char *error = NULL;
-    AIRProgram *air = air_synthesize(NULL, &dir, &rir, &error);
+    AIRProgram *air = air_synthesize(NULL, &dir, &rir, NULL, &error);
     bool ok = air != NULL
         && air->drift_count == 0
         && air->rir_authority_evidence_count == 1
@@ -205,7 +205,7 @@ test_air_local_intent_authority_alias_needs_zone_authority_only(void)
         };
         RIRProgram rir = { .scopes = scopes, .scope_count = 2 };
         char *error = NULL;
-        AIRProgram *air = air_synthesize(NULL, &dir, &rir, &error);
+        AIRProgram *air = air_synthesize(NULL, &dir, &rir, NULL, &error);
         bool admitted = air != NULL
             && air->rir_authority_evidence_count == 1
             && air->boundaries[0].has_rir_authority_evidence
@@ -272,7 +272,7 @@ test_air_rejects_mismatched_authority_evidence(void)
         .scope_count = 1,
     };
     char *error = NULL;
-    AIRProgram *air = air_synthesize(NULL, &dir, &rir, &error);
+    AIRProgram *air = air_synthesize(NULL, &dir, &rir, NULL, &error);
     bool found = false;
     if (air != NULL) {
         for (size_t i = 0; i < air->drift_count; i++) {
@@ -365,7 +365,7 @@ test_air_requires_all_authority_participant_evidence(void)
         .rir_authority_evidence_count = 1,
     };
     char *error = NULL;
-    bool verified = air_verify(&air, &error);
+    bool verified = air_verify(&air, NULL, &error);
     bool found = false;
     for (size_t i = 0; verified && i < air.drift_count; i++) {
         if (air.drifts[i].kind == AIR_DRIFT_BOUNDARY_EVIDENCE_MISSING

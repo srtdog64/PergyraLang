@@ -170,8 +170,9 @@ void parser_consume_statement_terminator(Parser* parser, const char* message) {
  * - panic_mode suppresses the cascade INSIDE the failing statement
  *   (set here, cleared when parser_synchronize reaches a boundary), so
  *   one defect prints one diagnostic;
- * - the FIRST error still lands in parser->error_msg, the single slot
- *   every existing consumer (driver_diag code-prefix router, LSP) reads;
+ * - the FIRST error lands in parser->error_msg (rendered text) and in
+ *   parser->first_error (typed code and token position), which the module
+ *   loader and LSP read as data;
  * - errors found in later statements after recovery print immediately to
  *   stderr in the same rendered format, capped at
  *   PARSER_MAX_REPORTED_ERRORS so hostile input cannot spam.
@@ -184,6 +185,7 @@ static void parser_verror_at(Parser *parser, const Token *at,
     char *message;
     char *rendered;
     bool first;
+    bool lexical;
 
     if (parser->panic_mode)
         return;
@@ -192,21 +194,34 @@ static void parser_verror_at(Parser *parser, const Token *at,
      * statement boundary (parser_synchronize) whether or not the report is
      * past the cap; only the report is suppressed there. */
     first = !parser->has_error;
+    lexical = at->type == TOKEN_ERROR;
     parser->has_error = true;
     parser->panic_mode = true;
+    if (first) {
+        parser->first_error.kind = lexical ? PARSER_FAILURE_LEXICAL
+                                           : PARSER_FAILURE_SYNTAX;
+        parser->first_error.code = lexical ? PGY_CODE_LEX_INVALID_TOKEN
+                                           : PGY_CODE_PARSE_SYNTAX;
+        parser->first_error.cause_ir = lexical ? PGY_CAUSE_LEX_INVALID_TOKEN
+                                               : PGY_CAUSE_PARSE_UNEXPECTED_TOKEN;
+        parser->first_error.fix_source = lexical
+            ? PGY_FIX_REMOVE_OR_ESCAPE_CHARACTER : PGY_FIX_CHECK_SYNTAX;
+        parser->first_error.line = at->line;
+        parser->first_error.column = at->column;
+    }
     parser->error_consumed_tokens = parser->consumed_tokens;
     if (parser->error_count >= PARSER_MAX_REPORTED_ERRORS)
         return;
     parser->error_count++;
 
-    /* Heap-exact throughout: the rendered text is what the user (and the
-     * code-prefix router in driver_diag) actually consumes, so no stage of
-     * it may be clipped without saying so. The byte layout below is the
-     * same one the old fixed-buffer path produced. */
+    /* Heap-exact throughout: the rendered text is what the user reads, so
+     * no stage of it may be clipped without saying so. The byte layout
+     * below is the same one the old fixed-buffer path produced. */
     message = pergyra_strdup_vprintf(format, args);
 
-    if (at->type == TOKEN_ERROR && parser->lexer != NULL) {
-        const char *lex_error = lexer_get_error(parser->lexer);
+    if (lexical) {
+        const char *lex_error = parser->lexer != NULL
+            ? lexer_get_error(parser->lexer) : NULL;
         rendered = pergyra_strdup_printf(
             "%s at line %d, column %d",
             lex_error != NULL ? lex_error : "Lexer error",
@@ -353,6 +368,11 @@ bool parser_is_at_end(const Parser* parser) {
 // 에러 확인
 bool parser_has_error(const Parser* parser) {
     return parser->has_error;
+}
+
+ParserFailureSite parser_get_error_site(const Parser *parser) {
+    ParserFailureSite none = {PARSER_FAILURE_NONE, NULL, NULL, NULL, 0, 0};
+    return parser != NULL && parser->has_error ? parser->first_error : none;
 }
 
 // 에러 메시지 가져오기

@@ -432,9 +432,13 @@ typedef struct AIRProgram
     uint64_t         verification_certificate_fingerprint;
 } AIRProgram;
 
+/* code_out (may be NULL) receives the catalog code of a typed refusal:
+ * PGY_CODE_AIR_INVARIANT_INVALID when air_validate refused the graph, NULL
+ * for any other failure or on success. */
 AIRProgram *air_synthesize(const HIRProgram *hir,
                            const DIRProgram *dir,
                            const RIRProgram *rir,
+                           const char **code_out,
                            char **error_message);
 bool        air_source_program_current(const AIRProgram *air,
                                        const ASTNode *expected_program);
@@ -443,7 +447,8 @@ bool        air_mir_source_current(const AIRProgram *air,
 bool        air_mir_evidence_binding_current(const AIRProgram *air,
                                              const MIRProgram *mir);
 bool        air_validate(const AIRProgram *air, char **error_message);
-bool        air_verify(AIRProgram *air, char **error_message);
+bool        air_verify(AIRProgram *air, const char **code_out,
+                       char **error_message);
 bool        air_check_drift(AIRProgram *air, char **error_message);
 bool        air_boundary_requires_hir_evidence(const AIRBoundaryNode *boundary);
 bool        air_boundary_requires_rir_evidence(const AIRBoundaryNode *boundary);

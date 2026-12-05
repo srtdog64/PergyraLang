@@ -13,7 +13,7 @@
 #include "../type_checker.h"
 #include "../../common/string_compat.h"
 
-static bool
+bool
 semantic_is_known_stdlib_use_module(const char *module_name)
 {
     static const char *const modules[] = {

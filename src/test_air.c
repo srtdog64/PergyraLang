@@ -156,7 +156,7 @@ test_air_carries_function_param_flow_summary(void)
             mir_lower_request_init(&request, hir, rir, sem);
             mir_lower_request_bind_dir(&request, dir);
             mir = mir_lower(&request, &error);
-            air = air_synthesize(hir, dir, rir, &error);
+            air = air_synthesize(hir, dir, rir, NULL, &error);
         }
         if (mir != NULL) {
             ASTNode *declaration = ast_program_statement(sem->annotated_ast, 1);
@@ -170,7 +170,7 @@ test_air_carries_function_param_flow_summary(void)
             carried = air_collect_dag_evidence(air, sem, &error) &&
                 air_collect_mir_evidence(air, mir, &error);
         if (carried)
-            validated = air_verify(air, &error);
+            validated = air_verify(air, NULL, &error);
     }
 
     if (air != NULL && carried && validated) {
@@ -230,12 +230,16 @@ test_air_carries_function_param_flow_summary(void)
             TEST("AIR parameter-flow seal rejects incomplete row storage");
             EXPECT(incomplete_refused);
             row->mask = (unsigned)SLOT_PARAM_SUMMARY_ALL + 1u;
-            bool unknown_air_mask = !air_verify(air, &error) && error != NULL
-                && strstr(error, "mask") != NULL;
+            const char *unknown_mask_code = NULL;
+            bool unknown_air_mask = !air_verify(air, &unknown_mask_code, &error)
+                && unknown_mask_code != NULL
+                && strcmp(unknown_mask_code, "PGY_AIR_INVARIANT_INVALID") == 0
+                && error != NULL && strstr(error, "mask") != NULL;
             *row = saved;
             free(error); error = NULL;
             TEST("AIR validator rejects unknown parameter-flow mask bits");
-            EXPECT(unknown_air_mask && air_verify(air, &error));
+            EXPECT(unknown_air_mask && air_verify(air, &unknown_mask_code, &error)
+                && unknown_mask_code == NULL);
             free(error); error = NULL;
             const uint32_t original_mir_mask = mir_flow_row->mask;
             bool valid_mir_row = mir_validate_function_param_flow_summaries(mir_routine, &error);
@@ -246,7 +250,7 @@ test_air_carries_function_param_flow_summary(void)
             free(error); error = NULL;
             TEST("MIR validator rejects unknown parameter-flow mask bits");
             EXPECT(valid_mir_row && unknown_mir_mask);
-            AIRProgram *invalid_copy = air_synthesize(hir, dir, rir, &error);
+            AIRProgram *invalid_copy = air_synthesize(hir, dir, rir, NULL, &error);
             bool unknown_copy_mask = invalid_copy != NULL
                 && !air_collect_mir_evidence(invalid_copy, mir, &error)
                 && error != NULL && strstr(error, "mask") != NULL;
@@ -263,7 +267,7 @@ test_air_carries_function_param_flow_summary(void)
             EXPECT(changed_preservation && air_mir_evidence_binding_current(air, mir));
             const size_t original_index = row->parameter_index;
             row->parameter_index = row->parameter_count;
-            negative_rejected = !air_verify(air, &error);
+            negative_rejected = !air_verify(air, NULL, &error);
             row->parameter_index = original_index;
             free(error);
             error = NULL;
@@ -376,10 +380,10 @@ lower_air_from_source(const char *source)
         if (hir != NULL && rir != NULL)
             (void)rir_enrich_with_hir_flow(rir, hir, &error);
         if (dir != NULL && hir != NULL && rir != NULL)
-            air = air_synthesize(hir, dir, rir, &error);
+            air = air_synthesize(hir, dir, rir, NULL, &error);
         if (air != NULL
             && (!air_collect_dag_evidence(air, sem, &error)
-                || !air_verify(air, &error))) {
+                || !air_verify(air, NULL, &error))) {
             air_destroy(air);
             air = NULL;
         }

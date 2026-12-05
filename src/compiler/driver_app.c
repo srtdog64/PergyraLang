@@ -35,6 +35,7 @@
 #include "machine_layer_manifest.h"
 #include "verified_region_plan.h"
 #include "../common/string_compat.h"
+#include "../semantic/diag_codes.h"
 
 /* Path utilities are now in path_utils.h/c */
 
@@ -169,7 +170,9 @@ driver_run_pipeline_timed(const DriverFlags *flags, DriverPhaseTimings *timings)
     PgyRegionPlan region_plan = {0};
     int exit_code = 1;
     char *load_error = NULL;
+    PgySourceLoadFailure load_failure = {0};
     char *hir_error = NULL;
+    const char *air_code = NULL;
     double phase_start = 0.0;
     double total_start = driver_now_seconds();
     memset(&bundle, 0, sizeof(bundle));
@@ -209,34 +212,31 @@ driver_run_pipeline_timed(const DriverFlags *flags, DriverPhaseTimings *timings)
     driver_debug_stage("module_load");
     phase_start = driver_now_seconds();
     ast = module_loader_load_program_with_graph(
-        flags->source_path, &module_graph, &load_error);
+        flags->source_path, &module_graph, &load_failure);
     if (timings != NULL)
         timings->module_load = driver_now_seconds() - phase_start;
     if (ast == NULL) {
-        const char *msg = load_error != NULL ? load_error : "module loading failed";
+        /* The loader names the refusing owner (lexer, parser or the module
+         * loader itself), its catalog code and token position as data, so
+         * syntax, I/O and resolution failures route without reading text. */
+        const char *msg = load_failure.message != NULL
+            ? load_failure.message : "module loading failed";
         if (flags->diag_format == DIAG_FORMAT_JSON) {
-            const char *code = driver_diag_code_from_message(msg);
-            const char *cause_ir = driver_diag_cause_from_code(code);
-            const char *fix_source = driver_diag_fix_from_code(code);
-            /* Distinguish parse errors from other module-load failures so AI
-             * consumers can route syntax vs I/O vs resolution issues. Module
-             * loader prefixes parse errors with "parse error in '<path>':". */
-            const char *stage =
-                (strncmp(msg, "parse error in", 14) == 0) ? "parse"
-                                                          : "module_load";
-            stage = driver_route_stage(stage, code);
-            driver_emit_single_diag_json_full(stage,
-                                              code,
-                                              cause_ir,
-                                              fix_source,
-                                              msg);
+            driver_emit_single_diag_json_full(
+                pgy_source_load_stage_name(load_failure.stage),
+                load_failure.code,
+                driver_diag_cause_from_code(load_failure.code),
+                driver_diag_fix_from_code(load_failure.code),
+                load_failure.line,
+                load_failure.column,
+                msg);
         } else {
             fprintf(stderr, "pgy: %s\n", msg);
         }
         goto cleanup;
     }
     if (!module_loader_validate_graph(module_graph, &load_error)) {
-        driver_emit_stage_fail(flags, "module_load",
+        driver_emit_stage_fail(flags, "module_load", NULL, 0, 0,
             "module graph validation failed",
             load_error != NULL ? load_error
                                : "unanchored source module graph");
@@ -258,7 +258,7 @@ driver_run_pipeline_timed(const DriverFlags *flags, DriverPhaseTimings *timings)
     forin_desugar_program(ast);
     match_subject_single_evaluation_desugar_program(ast);
     if (!ast_complete_stable_ids(ast)) {
-        driver_emit_stage_fail(flags, "lowering", "synthetic binding identity failed",
+        driver_emit_stage_fail(flags, "lowering", NULL, 0, 0, "synthetic binding identity failed",
             "could not extend the existing AST identity namespace after single-evaluation lowering");
         goto cleanup;
     }
@@ -269,7 +269,7 @@ driver_run_pipeline_timed(const DriverFlags *flags, DriverPhaseTimings *timings)
     if (timings != NULL)
         timings->semantic = driver_now_seconds() - phase_start;
     if (sem == NULL) {
-        driver_emit_stage_fail(flags, "semantic",
+        driver_emit_stage_fail(flags, "semantic", NULL, 0, 0,
             "semantic analysis failed",
             load_error != NULL ? load_error
                                : "out of memory during semantic analysis");
@@ -309,19 +309,26 @@ driver_run_pipeline_timed(const DriverFlags *flags, DriverPhaseTimings *timings)
 
     if (flags != NULL && flags->runtime_mode == RUNTIME_NONE) {
         char runtime_none_error[512];
+        uint32_t runtime_none_line = 0;
+        uint32_t runtime_none_column = 0;
         runtime_none_error[0] = '\0';
         if (!runtime_none_validate_ast(sem->annotated_ast,
                                        runtime_none_error,
-                                       sizeof(runtime_none_error))) {
+                                       sizeof(runtime_none_error),
+                                       &runtime_none_line,
+                                       &runtime_none_column)) {
             driver_emit_stage_fail(flags,
                                    "driver",
+                                   PGY_CODE_DRIVER_RUNTIME_NONE_UNSUPPORTED,
+                                   runtime_none_line,
+                                   runtime_none_column,
                                    "--runtime=none rejected",
                                    runtime_none_error);
             goto cleanup;
         }
         driver_emit_stage_fail(
             flags,
-            "driver",
+            "driver", PGY_CODE_DRIVER_RUNTIME_NONE_UNSUPPORTED, 0, 0,
             "--runtime=none rejected",
             "PGY_DRIVER_RUNTIME_NONE_UNSUPPORTED: --runtime=none accepted the source surface but freestanding backend lowering is not implemented yet. "
             "Reason: beta no-runtime mode must not silently link the default scheduler/arena runtime. "
@@ -337,47 +344,47 @@ driver_run_pipeline_timed(const DriverFlags *flags, DriverPhaseTimings *timings)
         timings->hir_lower = driver_now_seconds() - phase_start;
     if (hir == NULL) {
         if (hir_projection_failure == HIR_SEMANTIC_PROJECTION_LOOP_FLOW) {
-            driver_emit_stage_fail(flags, "hir_lower",
+            driver_emit_stage_fail(flags, "hir_lower", NULL, 0, 0,
                 "HIR loop-flow fact attachment failed",
                 hir_error != NULL ? hir_error
                                   : "invalid LoopFlowSummary facts");
         } else if (hir_projection_failure
                    == HIR_SEMANTIC_PROJECTION_ITERATION_TYPE) {
-            driver_emit_stage_fail(flags, "hir_lower",
+            driver_emit_stage_fail(flags, "hir_lower", NULL, 0, 0,
                 "HIR iteration type fact attachment failed",
                 hir_error != NULL ? hir_error
                                   : "invalid iteration type facts");
         } else if (hir_projection_failure
                    == HIR_SEMANTIC_PROJECTION_DESTRUCTURE_TYPE) {
-            driver_emit_stage_fail(flags, "hir_lower",
+            driver_emit_stage_fail(flags, "hir_lower", NULL, 0, 0,
                 "HIR destructure type fact attachment failed",
                 hir_error != NULL ? hir_error
                                   : "invalid destructure type facts");
         } else if (hir_projection_failure
                    == HIR_SEMANTIC_PROJECTION_MATCH_BINDING_TYPE) {
-            driver_emit_stage_fail(flags, "hir_lower",
+            driver_emit_stage_fail(flags, "hir_lower", NULL, 0, 0,
                 "HIR match binding type fact attachment failed",
                 hir_error != NULL ? hir_error
                                   : "invalid match binding type facts");
         } else if (hir_projection_failure
                    == HIR_SEMANTIC_PROJECTION_COLLECTION_OWNERSHIP) {
-            driver_emit_stage_fail(flags, "hir_lower",
+            driver_emit_stage_fail(flags, "hir_lower", NULL, 0, 0,
                 "HIR collection ownership fact attachment failed",
                 hir_error != NULL ? hir_error
                                   : "invalid collection ownership facts");
         } else if (hir_projection_failure
                    == HIR_SEMANTIC_PROJECTION_DOMAIN_RUNTIME_FACT) {
-            driver_emit_stage_fail(flags, "hir_lower",
+            driver_emit_stage_fail(flags, "hir_lower", NULL, 0, 0,
                 "HIR domain runtime fact attachment failed",
                 hir_error != NULL ? hir_error
                                   : "invalid domain runtime facts");
         } else if (hir_projection_failure
                    == HIR_SEMANTIC_PROJECTION_VALIDATE) {
-            driver_emit_stage_fail(flags, "hir_validate",
+            driver_emit_stage_fail(flags, "hir_validate", NULL, 0, 0,
                 "HIR validation failed",
                 hir_error != NULL ? hir_error : "invalid HIR");
         } else {
-            driver_emit_stage_fail(flags, "hir_lower",
+            driver_emit_stage_fail(flags, "hir_lower", NULL, 0, 0,
                 "HIR lowering failed", hir_error);
         }
         goto cleanup;
@@ -389,7 +396,7 @@ driver_run_pipeline_timed(const DriverFlags *flags, DriverPhaseTimings *timings)
     if (timings != NULL)
         timings->dir_lower = driver_now_seconds() - phase_start;
     if (dir == NULL) {
-        driver_emit_stage_fail(flags, "dir_lower",
+        driver_emit_stage_fail(flags, "dir_lower", NULL, 0, 0,
             "DIR lowering failed", hir_error);
         goto cleanup;
     }
@@ -398,7 +405,7 @@ driver_run_pipeline_timed(const DriverFlags *flags, DriverPhaseTimings *timings)
     if (!dir_validate(dir, &hir_error)) {
         if (timings != NULL)
             timings->dir_validate = driver_now_seconds() - phase_start;
-        driver_emit_stage_fail(flags, "dir_validate",
+        driver_emit_stage_fail(flags, "dir_validate", NULL, 0, 0,
             "DIR validation failed",
             hir_error != NULL ? hir_error : "invalid DIR");
         goto cleanup;
@@ -412,7 +419,7 @@ driver_run_pipeline_timed(const DriverFlags *flags, DriverPhaseTimings *timings)
     if (timings != NULL)
         timings->rir_lower = driver_now_seconds() - phase_start;
     if (rir == NULL) {
-        driver_emit_stage_fail(flags, "rir_lower",
+        driver_emit_stage_fail(flags, "rir_lower", NULL, 0, 0,
             "RIR lowering failed", hir_error);
         goto cleanup;
     }
@@ -421,7 +428,7 @@ driver_run_pipeline_timed(const DriverFlags *flags, DriverPhaseTimings *timings)
     if (!rir_enrich_with_hir_flow(rir, hir, &hir_error)) {
         if (timings != NULL)
             timings->rir_enrich = driver_now_seconds() - phase_start;
-        driver_emit_stage_fail(flags, "rir_enrich",
+        driver_emit_stage_fail(flags, "rir_enrich", NULL, 0, 0,
             "RIR flow enrichment failed", hir_error);
         goto cleanup;
     }
@@ -432,7 +439,7 @@ driver_run_pipeline_timed(const DriverFlags *flags, DriverPhaseTimings *timings)
     if (!rir_validate(rir, &hir_error)) {
         if (timings != NULL)
             timings->rir_validate = driver_now_seconds() - phase_start;
-        driver_emit_stage_fail(flags, "rir_validate",
+        driver_emit_stage_fail(flags, "rir_validate", NULL, 0, 0,
             "RIR validation failed",
             hir_error != NULL ? hir_error : "invalid RIR");
         goto cleanup;
@@ -444,7 +451,7 @@ driver_run_pipeline_timed(const DriverFlags *flags, DriverPhaseTimings *timings)
     if (!rir_validate_against_dir(rir, dir, &hir_error)) {
         if (timings != NULL)
             timings->rir_dir_validate = driver_now_seconds() - phase_start;
-        driver_emit_stage_fail(flags, "rir_dir_validate",
+        driver_emit_stage_fail(flags, "rir_dir_validate", NULL, 0, 0,
             "RIR/DIR validation failed",
             hir_error != NULL ? hir_error : "invalid RIR/DIR contract");
         goto cleanup;
@@ -454,15 +461,15 @@ driver_run_pipeline_timed(const DriverFlags *flags, DriverPhaseTimings *timings)
 
     driver_debug_stage("air_synthesize");
     phase_start = driver_now_seconds();
-    air = air_synthesize(hir, dir, rir, &hir_error);
+    air = air_synthesize(hir, dir, rir, &air_code, &hir_error);
     if (air == NULL) {
-        driver_emit_stage_fail(flags, "air_synthesize",
+        driver_emit_stage_fail(flags, "air_synthesize", air_code, 0, 0,
             "AIR synthesis failed", hir_error);
         goto cleanup;
     }
     if (!air_collect_dag_evidence(air, sem, &hir_error)
-        || !air_verify(air, &hir_error)) {
-        driver_emit_stage_fail(flags, "air_dag_evidence",
+        || !air_verify(air, &air_code, &hir_error)) {
+        driver_emit_stage_fail(flags, "air_dag_evidence", air_code, 0, 0,
             "AIR DAG evidence collection failed",
             hir_error != NULL ? hir_error : "invalid AIR/DAG evidence");
         goto cleanup;
@@ -483,7 +490,7 @@ driver_run_pipeline_timed(const DriverFlags *flags, DriverPhaseTimings *timings)
     if (timings != NULL)
         timings->mir_lower = driver_now_seconds() - phase_start;
     if (mir == NULL) {
-        driver_emit_stage_fail(flags, "mir_lower",
+        driver_emit_stage_fail(flags, "mir_lower", NULL, 0, 0,
             "MIR lowering failed", hir_error);
         goto cleanup;
     }
@@ -497,7 +504,7 @@ driver_run_pipeline_timed(const DriverFlags *flags, DriverPhaseTimings *timings)
             mir, &collection_effect_receipt, &hir_error)) {
         if (timings != NULL)
             timings->mir_validate = driver_now_seconds() - phase_start;
-        driver_emit_stage_fail(flags, "mir_validate",
+        driver_emit_stage_fail(flags, "mir_validate", NULL, 0, 0,
             "MIR validation failed",
             hir_error != NULL ? hir_error : "invalid MIR");
         goto cleanup;
@@ -508,13 +515,13 @@ driver_run_pipeline_timed(const DriverFlags *flags, DriverPhaseTimings *timings)
     driver_debug_stage("air_mir_evidence");
     phase_start = driver_now_seconds();
     if (!air_collect_mir_evidence(air, mir, &hir_error)) {
-        driver_emit_stage_fail(flags, "air_mir_evidence",
+        driver_emit_stage_fail(flags, "air_mir_evidence", NULL, 0, 0,
             "AIR MIR evidence collection failed",
             hir_error != NULL ? hir_error : "invalid AIR/MIR evidence");
         goto cleanup;
     }
-    if (!air_verify(air, &hir_error)) {
-        driver_emit_stage_fail(flags, "air_verify",
+    if (!air_verify(air, &air_code, &hir_error)) {
+        driver_emit_stage_fail(flags, "air_verify", air_code, 0, 0,
             "AIR verification failed after MIR evidence collection",
             hir_error != NULL ? hir_error : "invalid AIR graph");
         goto cleanup;
@@ -592,7 +599,7 @@ driver_run_pipeline_timed(const DriverFlags *flags, DriverPhaseTimings *timings)
     {
         const char *region_error = NULL;
         if (!mir->has_region_escape_facts) {
-            driver_emit_stage_fail(flags, "region_plan",
+            driver_emit_stage_fail(flags, "region_plan", NULL, 0, 0,
                 "MIR region escape fact carrier is missing",
                 "HIR region escape facts did not reach MIR");
             goto cleanup;
@@ -606,7 +613,7 @@ driver_run_pipeline_timed(const DriverFlags *flags, DriverPhaseTimings *timings)
                 &region_escape,
                 &region_plan,
                 &region_error)) {
-            driver_emit_stage_fail(flags, "region_plan",
+            driver_emit_stage_fail(flags, "region_plan", NULL, 0, 0,
                 "verified region plan construction failed",
                 region_error != NULL
                     ? region_error
@@ -660,6 +667,7 @@ cleanup:
     if (timings != NULL)
         (void)fflush(stdout);
     free(load_error);
+    pgy_source_load_failure_dispose(&load_failure);
     module_loader_destroy_graph(module_graph);
     free(hir_error);
     pgy_verified_region_plan_dispose(&region_plan);

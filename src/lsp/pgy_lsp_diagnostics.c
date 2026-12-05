@@ -63,7 +63,7 @@ lsp_append_erasure_diagnostics(ASTNode *ast, char *diag_buf, size_t buf_size,
     if (hir != NULL && rir != NULL)
         (void)rir_enrich_with_hir_flow(rir, hir, &error);
     if (dir != NULL && hir != NULL && rir != NULL)
-        air = air_synthesize(hir, dir, rir, &error);
+        air = air_synthesize(hir, dir, rir, NULL, &error);
     if (air != NULL)
         site_count = air_collect_erasure_squiggles(air, sites,
             sizeof(sites) / sizeof(sites[0]));
@@ -134,14 +134,10 @@ lsp_build_diagnostics_params(const char *uri, const char *source_text,
     diag_buf[0] = '\0';
 
     if (parse_err && parse_msg != NULL) {
-        int line = 0;
-        const char *at_line = strstr(parse_msg, "at line ");
-        if (at_line) {
-            int parsed = 0;
-            if (pgy_parse_positive_int_prefix(at_line + 8, &parsed))
-                line = parsed - 1;
-        }
-        if (line < 0) line = 0;
+        /* Code, routing hints and line are the parser's typed first error,
+         * so a lexical failure stays PGY_LEX_INVALID_TOKEN. */
+        ParserFailureSite site = parser_get_error_site(parser);
+        int line = site.line > 0 ? (int)site.line - 1 : 0;
 
         char escaped[512];
         json_escape_copy(escaped, sizeof(escaped), parse_msg);
@@ -150,11 +146,12 @@ lsp_build_diagnostics_params(const char *uri, const char *source_text,
             "{\"range\":{\"start\":{\"line\":%d,\"character\":0},"
             "\"end\":{\"line\":%d,\"character\":100}},"
             "\"severity\":1,\"source\":\"pgy\","
-            "\"code\":\"" PGY_CODE_PARSE_SYNTAX "\","
+            "\"code\":\"%s\","
             "\"data\":{\"layer\":\"syntax\","
-            "\"cause_ir\":\"" PGY_CAUSE_PARSE_UNEXPECTED_TOKEN "\","
-            "\"fix_source\":\"" PGY_FIX_CHECK_SYNTAX "\"},"
-            "\"message\":\"%s\"}", line, line, escaped);
+            "\"cause_ir\":\"%s\","
+            "\"fix_source\":\"%s\"},"
+            "\"message\":\"%s\"}", line, line,
+            site.code, site.cause_ir, site.fix_source, escaped);
     } else if (ast != NULL) {
         /* Editor path: advisories on (docs/140). The batch compiler keeps them
          * off via plain semantic_analyze, so only the LSP pays their cost. */

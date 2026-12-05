@@ -5,7 +5,6 @@
 #include <string.h>
 
 #include "../common/diagnostic_layer.h"
-#include "../common/numeric_parse.h"
 #include "../common/string_compat.h"
 #include "../semantic/diag_codes.h"
 #include "driver_self_host_selection_owner.h"
@@ -111,41 +110,33 @@ driver_json_emit_string(FILE *out, const char *s)
 }
 
 static bool
-driver_extract_line_col(const char *s, unsigned *line, unsigned *column)
+driver_diag_stage_requires_code(const char *stage)
 {
-    if (s == NULL || line == NULL)
-        return false;
-    const char *p = strstr(s, "line ");
-    if (p == NULL)
-        return false;
-    p += 5;
-    int parsed_line = 0;
-    if (!pgy_parse_positive_int_prefix(p, &parsed_line))
-        return false;
-    *line = (unsigned)parsed_line;
-    if (column != NULL) {
-        *column = 0;
-        const char *q = strstr(p, "column ");
-        if (q != NULL) {
-            q += 7;
-            int parsed_column = 0;
-            if (pgy_parse_positive_int_prefix(q, &parsed_column))
-                *column = (unsigned)parsed_column;
-        }
-    }
-    return true;
+    return stage != NULL
+        && (strcmp(stage, "parse") == 0 || strcmp(stage, "lex") == 0);
 }
 
-void
+/* Every field comes from the failing owner as data. A lex or parse failure
+ * is published only with its catalog code; a request without one is refused:
+ * the message is reported as a driver-stage identity failure instead of a
+ * guessed code, and false is returned. */
+bool
 driver_emit_single_diag_json_full(const char *stage, const char *code,
                                   const char *cause_ir,
                                   const char *fix_source,
+                                  uint32_t line, uint32_t column,
                                   const char *message)
 {
     FILE *out = stderr;
-    unsigned line = 0, column = 0;
-    bool have_loc = driver_extract_line_col(message, &line, &column);
+    bool admitted = code != NULL || !driver_diag_stage_requires_code(stage);
 
+    if (!admitted) {
+        stage = "driver";
+        cause_ir = PGY_CAUSE_DRIVER_DIAGNOSTIC_IDENTITY_MISSING;
+        fix_source = PGY_FIX_REPORT_COMPILER_BUG;
+        line = 0;
+        column = 0;
+    }
     fputs("[{\"severity\":\"error\",\"stage\":", out);
     driver_json_emit_string(out, stage != NULL ? stage : "unknown");
     fputs(",\"layer\":", out);
@@ -164,39 +155,15 @@ driver_emit_single_diag_json_full(const char *stage, const char *code,
         fputs(",\"fix_source\":", out);
         driver_json_emit_string(out, fix_source);
     }
-    if (have_loc)
-        fprintf(out, ",\"location\":{\"line\":%u,\"column\":%u}", line, column);
+    if (line > 0)
+        fprintf(out, ",\"location\":{\"line\":%u,\"column\":%u}",
+                (unsigned)line, (unsigned)column);
     else
         fputs(",\"location\":null", out);
     fputs(",\"message\":", out);
     driver_json_emit_string(out, message != NULL ? message : "");
     fputs("}]\n", out);
-}
-
-void
-driver_emit_single_diag_json_with_code(const char *stage,
-                                       const char *code,
-                                       const char *message)
-{
-    driver_emit_single_diag_json_full(stage, code, NULL, NULL, message);
-}
-
-void
-driver_emit_single_diag_json(const char *stage, const char *message)
-{
-    driver_emit_single_diag_json_full(stage, NULL, NULL, NULL, message);
-}
-
-const char *
-driver_diag_code_from_message(const char *message)
-{
-    if (message == NULL)
-        return NULL;
-    for (size_t i = 0; i < driver_diag_code_map_count(); i++) {
-        if (strstr(message, kDriverDiagCodeMaps[i].code) != NULL)
-            return kDriverDiagCodeMaps[i].code;
-    }
-    return NULL;
+    return admitted;
 }
 
 const char *
@@ -216,18 +183,20 @@ driver_diag_fix_from_code(const char *code)
 void
 driver_emit_stage_fail(const DriverFlags *flags,
                        const char *stage,
+                       const char *code,
+                       uint32_t line,
+                       uint32_t column,
                        const char *description,
                        const char *detail)
 {
     const char *msg = (detail != NULL) ? detail : "out of memory";
     if (flags != NULL && flags->diag_format == DIAG_FORMAT_JSON) {
-        const char *code = driver_diag_code_from_message(msg);
-        const char *cause_ir = driver_diag_cause_from_code(code);
-        const char *fix_source = driver_diag_fix_from_code(code);
         driver_emit_single_diag_json_full(driver_route_stage(stage, code),
                                           code,
-                                          cause_ir,
-                                          fix_source,
+                                          driver_diag_cause_from_code(code),
+                                          driver_diag_fix_from_code(code),
+                                          line,
+                                          column,
                                           msg);
     } else {
         fprintf(stderr, "pgy: %s: %s\n", description, msg);
@@ -409,6 +378,8 @@ driver_emit_air_drift_fail(const DriverFlags *flags, const AIRProgram *air)
                                           code,
                                           cause_ir,
                                           fix_source,
+                                          line,
+                                          column,
                                           message);
     } else {
         fprintf(stderr, "pgy: %s: %s\n", code, message);

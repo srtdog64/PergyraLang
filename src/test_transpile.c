@@ -126,16 +126,16 @@ issue_test_native_projection_evidence(const SemanticResult *sem,
     if (!mir_validate(mir, &stage_error))
         goto done;
     failed_stage = "AIR synthesis";
-    air = air_synthesize(hir, dir, rir, &stage_error);
+    air = air_synthesize(hir, dir, rir, NULL, &stage_error);
     if (air == NULL)
         goto done;
     failed_stage = "AIR DAG evidence";
     if (!air_collect_dag_evidence(air, sem, &stage_error)
-        || !air_verify(air, &stage_error) || air_drift_count(air) != 0)
+        || !air_verify(air, NULL, &stage_error) || air_drift_count(air) != 0)
         goto done;
     failed_stage = "AIR MIR evidence";
     if (!air_collect_mir_evidence(air, mir, &stage_error)
-        || !air_verify(air, &stage_error) || air_drift_count(air) != 0)
+        || !air_verify(air, NULL, &stage_error) || air_drift_count(air) != 0)
         goto done;
     failed_stage = "C projection plan";
     if (!pgy_verified_projection_plan_intent_observability_with_air(

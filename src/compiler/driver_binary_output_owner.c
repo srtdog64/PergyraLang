@@ -53,7 +53,7 @@ driver_binary_output_resolve(const DriverFlags *flags)
 static bool
 driver_binary_output_reject(const DriverFlags *flags, const char *reason)
 {
-    driver_emit_stage_fail(flags, "binary_output",
+    driver_emit_stage_fail(flags, "binary_output", NULL, 0, 0,
         "binary output invalidation failed", reason);
     return false;
 }
@@ -279,7 +279,7 @@ driver_binary_output_publication_commit(const DriverFlags *flags,
     if (published)
         return true;
     driver_binary_output_publication_abort(publication);
-    driver_emit_stage_fail(flags, "binary_output",
+    driver_emit_stage_fail(flags, "binary_output", NULL, 0, 0,
         "binary publication failed",
         "the built binary could not be renamed over the requested output path");
     return false;

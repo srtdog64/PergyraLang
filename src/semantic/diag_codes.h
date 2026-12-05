@@ -145,6 +145,16 @@
 /* --- Driver / CLI contract --- */
 #define PGY_CAUSE_DRIVER_RUNTIME_NONE_UNSUPPORTED \
                                                 "driver:runtime:none_unsupported"
+/* A lex/parse stage failure reached the driver emitter without its catalog
+ * code; the emitter refuses to publish it under a guessed identity. */
+#define PGY_CAUSE_DRIVER_DIAGNOSTIC_IDENTITY_MISSING \
+                                                "driver:diagnostic:identity_missing"
+
+/* --- Module loading --- */
+/* A stdlib `use` that semantic analysis loads itself (an AST that did not
+ * pass through the module loader) named a module that could not be loaded. */
+#define PGY_CAUSE_MODULE_LOAD_STDLIB_USE_UNRESOLVED \
+                                                "module_load:stdlib_use:unresolved"
 
 /* --- Semantic: contracts --- */
 #define PGY_CAUSE_ABILITY_CONTRACT              "semantic:ability_contract"

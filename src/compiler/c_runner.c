@@ -40,7 +40,7 @@ c_runner_execute_installed_self_host_c(
      * artifact relative instead of weakening the child process sandbox. */
     if (!compiler_transient_artifact_workspace_open(
             flags->source_path, ".", ".c", NULL, &workspace)) {
-        driver_emit_stage_fail(flags, "backend_c_self_host_artifact",
+        driver_emit_stage_fail(flags, "backend_c_self_host_artifact", NULL, 0, 0,
             "could not create a private self-host C artifact workspace",
             "PGY_C_RUNNER_TMPDIR_UNAVAILABLE: the installed self-host C path "
             "requires a private temporary directory. Fix: set TMPDIR "
@@ -148,7 +148,7 @@ CompilerResult *result;
             const char *fix   = result != NULL ? result->error_fix_source : NULL;
             if (flags->diag_format == DIAG_FORMAT_JSON) {
                 const char *stage = driver_route_stage("backend_c_emit", code);
-                driver_emit_single_diag_json_full(stage, code, cause, fix, msg);
+                driver_emit_single_diag_json_full(stage, code, cause, fix, 0, 0, msg);
             } else {
                 fprintf(stderr, "pgy: C generation failed: %s\n", msg);
             }
@@ -179,7 +179,7 @@ CompilerResult *result;
 
     if (!compiler_transient_artifact_workspace_open(
             flags->source_path, tmpdir, ".c", NULL, &workspace)) {
-        driver_emit_stage_fail(flags, "backend_c_native",
+        driver_emit_stage_fail(flags, "backend_c_native", NULL, 0, 0,
             "could not create a private temporary directory",
             "PGY_C_RUNNER_TMPDIR_UNAVAILABLE: the C backend needs a directory "
             "only this process can write to, and could not create one under "
@@ -226,7 +226,7 @@ CompilerResult *result;
         const char *fix   = result != NULL ? result->error_fix_source : NULL;
         if (flags->diag_format == DIAG_FORMAT_JSON) {
             const char *stage = driver_route_stage("backend_c_native", code);
-            driver_emit_single_diag_json_full(stage, code, cause, fix, msg);
+            driver_emit_single_diag_json_full(stage, code, cause, fix, 0, 0, msg);
         } else {
             fprintf(stderr, "pgy: compile failed: %s\n", msg);
         }
