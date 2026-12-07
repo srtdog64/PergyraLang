@@ -75,3 +75,4 @@ the one it replaces. OPEN files wait for the user.
 | 2026-11-30 | [The front end owns what a callee keeps of a ref loan, in two slices](2026-11-30_front_end_owns_ref_loan_escapes.md) | in force |
 | 2026-11-30 | [V2 uses tiered region and boundary reclamation](2026-11-30_v2_tiered_region_and_boundary_reclamation.md) | future milestone |
 | 2026-12-02 | [Palea is the Pergyra package manager](2026-12-02_palea_package_manager_name.md) | in force |
+| 2026-12-07 | [A function value borrows its arguments](2026-12-07_function_values_borrow_their_arguments.md) | in force |

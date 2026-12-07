@@ -768,6 +768,12 @@ release_lifetime_refusals = {
     # A join reads its formal by value; returning the formal itself still
     # proves no fresh result for the caller.
     "parallel_join_formal_returned_invalid": [(*borrow_refusal, 13, 28)],
+    # A function value borrows its arguments; a function or lambda that
+    # keeps or returns one is refused where it becomes a value.
+    "function_value_named_returns_argument_invalid": [(*borrow_refusal, 22, 22)],
+    "function_value_lambda_returns_argument_invalid": [(*borrow_refusal, 17, 34)],
+    "function_value_lambda_returns_field_invalid": [(*borrow_refusal, 17, 33)],
+    "function_value_block_lambda_keeps_argument_invalid": [(*borrow_refusal, 17, 13)],
     "world_method_overlapping_moving_arguments_invalid": [
         (*borrow_refusal, 21, 34)],
     # A generic formal returned in a fresh Array moves at every call
@@ -1971,6 +1977,11 @@ paired = (
     ("empty_collection_replaced_by_formal_invalid", False),
     ("parallel_join_result_returned_valid", True),
     ("parallel_join_formal_returned_invalid", False),
+    ("function_value_borrowed_argument_valid", True),
+    ("function_value_named_returns_argument_invalid", False),
+    ("function_value_lambda_returns_argument_invalid", False),
+    ("function_value_lambda_returns_field_invalid", False),
+    ("function_value_block_lambda_keeps_argument_invalid", False),
     ("intent_step_action_route_valid", True),
     ("intent_action_stores_by_value_moves_landed_valid", True),
     ("intent_aggregate_readonly_boundary_valid", True),
