@@ -318,7 +318,10 @@ local_write.pop("expr0_graph")
 with open(sys.argv[2] + ".missing-value.mir.json", "w", encoding="utf-8") as output:
     json.dump(document, output)
 PY
-for case in stale-predecessor:indexed_assignment_target missing-value:graph-sequence; do
+# The required-graph owner refuses the missing value graph at route admission,
+# naming the slot and row, before any route fact is built.
+for case in "stale-predecessor:stage=indexed_assignment_target" \
+        "missing-value:expression graph is missing or invalid: expr0 row="; do
     variant="${case%%:*}"; stage="${case#*:}"
     for backend in c llvm; do
         output_rel="$WORK_REL/$name.$variant.$backend"
@@ -328,7 +331,7 @@ for case in stale-predecessor:indexed_assignment_target missing-value:graph-sequ
             fail "$backend accepted $variant"
         fi
         [[ ! -e "$ROOT_DIR/$output_rel" ]] || fail "$backend published $variant"
-        grep -Fq "stage=$stage" "$diagnostic" ||
+        grep -Fq "$stage" "$diagnostic" ||
             fail "$backend $variant did not reach $stage"
     done
 done
