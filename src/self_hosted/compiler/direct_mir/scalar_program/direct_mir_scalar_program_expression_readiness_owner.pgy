@@ -3,6 +3,7 @@ import "direct_mir_scalar_program_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_hashmap_owner.pgy";
 import "direct_mir_scalar_program_checked_int_owner.pgy";
 import "direct_mir_scalar_program_array_transform_owner.pgy";
+import "direct_mir_scalar_program_array_int_combinator_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_expression_base_owner.pgy";
 import "direct_mir_scalar_program_bool_readiness_owner.pgy";
 import "direct_mir_scalar_program_nary_expression_readiness_owner.pgy";
@@ -52,6 +53,9 @@ func DirectMirScalarProgramExpressionNodeReady(
     }
     if DirectMirScalarProgramArrayTransformKind(kind) {
         return DirectMirScalarProgramArrayTransformNodeReady(facts, node);
+    }
+    if DirectMirScalarProgramArrayIntCombinatorKind(kind) {
+        return DirectMirScalarProgramArrayIntCombinatorNodeReady(facts, node);
     }
     if DirectMirScalarProgramHashMapOperation(kind) != "" {
         return DirectMirScalarProgramHashMapNodeReady(facts, node);

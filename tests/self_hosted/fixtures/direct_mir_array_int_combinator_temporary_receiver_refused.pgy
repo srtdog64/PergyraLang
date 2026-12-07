@@ -1,0 +1,15 @@
+// The receiver of ArrayMap is a fresh ArrayFilter result. No local or
+// parameter owns it, so nothing would release it after the call: the
+// general direct-MIR route refuses it instead of leaking it.
+func Triple(value: Int) -> Int { return value * 3; }
+func IsOdd(value: Int) -> Bool { return value % 2 != 0; }
+
+func Run() -> Int {
+    var numbers: Array<Int> = [7, -2, 5];
+    let mapped: Array<Int> = ArrayMap(ArrayFilter(numbers, IsOdd), Triple);
+    return ArrayLength(mapped);
+}
+
+func Main() -> Int {
+    return Run() - 2;
+}

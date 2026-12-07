@@ -24,6 +24,7 @@ import "direct_mir_scalar_program_expression_source_range_owner.pgy";
 import "direct_mir_scalar_program_compiler_clone_site_owner.pgy";
 import "direct_mir_scalar_program_logical_record_clone_owner.pgy";
 import "../direct_mir_receiver_field_binding_owner.pgy";
+import "direct_mir_scalar_program_array_int_combinator_owner.pgy";
 func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpressionSet,
     ref instruction: JsonObjectFactTable, ref uses: MirRoutineInstructionUseFacts, ref index: MirRoutineFactIndex,
     global_row: Int, local_instruction: Int, ref locals: DirectMirScalarCfgLocalRefPlan,
@@ -339,9 +340,15 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                     sequence, node, absence_expected_type, referenced_enum);
             let absence: DirectMirScalarProgramExpressionKindFact = DirectMirScalarProgramOptionAbsenceExpressionKind(
                 sequence.arena.node_texts[node], absence_expected_type, logical_record, referenced_enum);
+            // A callback argument of ArrayMap/ArrayFilter takes the type
+            // the combinator derives from its admitted receiver.
+            var callable_expected_type: String =
+                DirectMirScalarProgramArrayIntCombinatorCallbackExpectedType(
+                    sequence, node, source_rows, types);
+            if callable_expected_type == "" { callable_expected_type = absence_expected_type; }
             let declared: DirectMirScalarProgramDeclaredCallableValueFact =
                 DirectMirScalarProgramDeclaredCallableValueFromGraph(sequence,
-                    node, absence_expected_type, callables, routine_instances);
+                    node, callable_expected_type, callables, routine_instances);
             if declared.recognized {
                 if !declared.valid {
                     failed_stage = declared.failure_stage; failed_node = node; break;

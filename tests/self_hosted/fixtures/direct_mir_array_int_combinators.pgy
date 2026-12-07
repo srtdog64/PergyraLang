@@ -1,0 +1,45 @@
+// ArrayMap and ArrayFilter over Array<Int> with named Int callbacks on the
+// general direct-MIR route: a local and a parameter receiver, an empty
+// receiver, a filter that keeps nothing, a result returned from a routine
+// and a result passed on to another routine. Everything runs inside Run so
+// that every receiver and result is a routine local its owner releases.
+func Triple(value: Int) -> Int { return value * 3; }
+func Negate(value: Int) -> Int { return 0 - value; }
+func IsOdd(value: Int) -> Bool { return value % 2 != 0; }
+func Above(value: Int) -> Bool { return value > 100; }
+
+func Total(values: Array<Int>) -> Int {
+    var sum: Int = 0;
+    for value in values { sum = sum + value; }
+    return sum;
+}
+
+func OddTriples(values: Array<Int>) -> Array<Int> {
+    let odd: Array<Int> = ArrayFilter(values, IsOdd);
+    return ArrayMap(odd, Triple);
+}
+
+func Run() -> Void {
+    var numbers: Array<Int> = [7, -2, 5, 0, 12, -9];
+    let tripled: Array<Int> = ArrayMap(numbers, Triple);
+    for value in tripled { Log(value); }
+    let odd: Array<Int> = ArrayFilter(numbers, IsOdd);
+    for value in odd { Log(value); }
+    let negated: Array<Int> = ArrayMap(odd, Negate);
+    Log(Total(negated));
+    let none: Array<Int> = ArrayFilter(numbers, Above);
+    Log(ArrayLength(none));
+    var empty: Array<Int> = [];
+    let mapped_empty: Array<Int> = ArrayMap(empty, Triple);
+    Log(ArrayLength(mapped_empty));
+    ArrayPush(numbers, 21);
+    Log(ArrayLength(numbers));
+    Log(ArrayLength(tripled));
+    // The last use of numbers: OddTriples takes it.
+    let odd_triples: Array<Int> = OddTriples(numbers);
+    Log(Total(odd_triples));
+}
+
+func Main() -> Void {
+    Run();
+}

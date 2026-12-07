@@ -1,0 +1,3 @@
+// Stable normalized identities for the Array<Int> callback combinators.
+func DirectMirScalarProgramExprArrayIntMap() -> Int { return 165; }
+func DirectMirScalarProgramExprArrayIntFilter() -> Int { return 168; }

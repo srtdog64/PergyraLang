@@ -1,0 +1,183 @@
+// ArrayMap and ArrayFilter over Array<Int> with a declared function value.
+// The receiver is only read; the result is a fresh Array<Int> built by the
+// registry's generated helper (array-int.map / array-int.filter).
+import "direct_mir_scalar_program_array_int_combinator_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
+import "direct_mir_scalar_program_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_builtin_signature_fact_owner.pgy";
+import "direct_mir_scalar_program_call_callee_identity_owner.pgy";
+import "../../abi_layout_row_owner.pgy";
+import "../../runtime_call_abi_structured_fact_owner.pgy";
+import "../../../codegen/runtime_abi/collection_runtime_owner.pgy";
+import "../../../mir_lower/expression_graph_sequence_owner.pgy";
+
+func DirectMirScalarProgramArrayIntCombinatorKind(kind: Int) -> Bool {
+    return kind == DirectMirScalarProgramExprArrayIntMap() ||
+        kind == DirectMirScalarProgramExprArrayIntFilter();
+}
+
+// The callback type each combinator takes; "" for any other kind.
+func DirectMirScalarProgramArrayIntCombinatorFunctionType(kind: Int) -> String {
+    if kind == DirectMirScalarProgramExprArrayIntMap() { return "func(Int) -> Int"; }
+    if kind == DirectMirScalarProgramExprArrayIntFilter() { return "func(Int) -> Bool"; }
+    return "";
+}
+
+func DirectMirScalarProgramArrayIntCombinatorRuntimeFact(kind: Int) -> CompilerRuntimeCallAbiFact {
+    var operation: String = ""; var symbol: String = "";
+    if kind == DirectMirScalarProgramExprArrayIntMap() {
+        operation = "array-int.map"; symbol = CollectionRuntimeCIntMapFn();
+    } else if kind == DirectMirScalarProgramExprArrayIntFilter() {
+        operation = "array-int.filter"; symbol = CollectionRuntimeCIntFilterFn();
+    } else { return CompilerRuntimeCallAbiFactMissing(); }
+    let fact: CompilerRuntimeCallAbiFact = CompilerRuntimeCallAbiFactFromRowInput(
+        CompilerRuntimeCallAbiRowInput("collection", operation, symbol,
+            CompilerRuntimeCallAbiMaterialGeneratedHelper()));
+    if !fact.ok || fact.call_shape != "collection_callback_to_collection" {
+        return CompilerRuntimeCallAbiFactMissing();
+    }
+    return fact;
+}
+
+// The registry row reads (Unknown, Unknown) -> Unknown; the receiver row
+// selects Array<Int> and the callback type follows from it. A prefix with
+// only the receiver is checked here and completed by the second argument.
+func DirectMirScalarProgramArrayIntCombinatorSignatureForCall(
+    ref signature: DirectMirScalarProgramBuiltinSignatureFact,
+    ref actual_types: Array<String>
+) -> DirectMirScalarProgramBuiltinSignatureFact {
+    let callback: String = DirectMirScalarProgramArrayIntCombinatorFunctionType(signature.expression_kind);
+    let abi: CompilerRuntimeCallAbiFact = DirectMirScalarProgramArrayIntCombinatorRuntimeFact(signature.expression_kind);
+    if !abi.ok || callback == "" || ArrayLength(actual_types) < 1 || ArrayLength(actual_types) > 2 ||
+        actual_types[0] != CompilerAbiLayoutArrayIntTypeName() ||
+        (ArrayLength(actual_types) == 2 && actual_types[1] != callback) {
+        return DirectMirScalarProgramBuiltinSignatureFactInvalid();
+    }
+    let parameters: Array<String> = [CompilerAbiLayoutArrayIntTypeName(), callback];
+    return DirectMirScalarProgramBuiltinSignatureFact(true, signature.registry_row,
+        signature.name, CompilerAbiLayoutArrayIntTypeName(), parameters,
+        signature.expression_kind, abi.runtime_call_abi_id);
+}
+
+// Expected type of the leaf passed as the callback: the second argument of
+// a builtin ArrayMap/ArrayFilter whose admitted receiver is an Array<Int>.
+func DirectMirScalarProgramArrayIntCombinatorCallbackExpectedType(
+    ref sequence: MirExpressionGraphSequence, node: Int,
+    ref source_rows: Array<Int>, ref types: Array<String>
+) -> String {
+    let count: Int = ArrayLength(sequence.arena.topology.node_kinds);
+    let second: Int = node + 1;
+    if node < 0 || second >= count ||
+        sequence.arena.topology.node_kinds[second] != AstExpressionNodeCallArgument() ||
+        sequence.arena.topology.right_children[second] != node { return ""; }
+    let first: Int = sequence.arena.topology.left_children[second];
+    if first < 0 || first >= node ||
+        sequence.arena.topology.node_kinds[first] != AstExpressionNodeCallArgument() { return ""; }
+    let call: Int = sequence.arena.topology.left_children[first];
+    let receiver: Int = sequence.arena.topology.right_children[first];
+    if !DirectMirScalarProgramCallMarkerReady(sequence, call) || call >= first ||
+        sequence.arena.identities.call_target_syntax_ids[call] != 0 ||
+        receiver < 0 || receiver >= first || receiver >= ArrayLength(source_rows) { return ""; }
+    let row: Int = source_rows[receiver];
+    if row < 0 || row >= ArrayLength(types) || types[row] != CompilerAbiLayoutArrayIntTypeName() { return ""; }
+    let name: String = sequence.arena.call_target_names[call];
+    if name == "ArrayMap" { return DirectMirScalarProgramArrayIntCombinatorFunctionType(DirectMirScalarProgramExprArrayIntMap()); }
+    if name == "ArrayFilter" { return DirectMirScalarProgramArrayIntCombinatorFunctionType(DirectMirScalarProgramExprArrayIntFilter()); }
+    return "";
+}
+
+// A named Array<Int> receiver (a local or a parameter, whose storage its
+// own owner releases) and a declared callable of the callback type. A
+// temporary receiver has no releasing owner here and stays refused.
+func DirectMirScalarProgramArrayIntCombinatorNodeReady(
+    ref facts: DirectMirScalarProgramExpressionSet, node: Int
+) -> Bool {
+    let kind: Int = facts.node_kinds[node];
+    let abi: CompilerRuntimeCallAbiFact = DirectMirScalarProgramArrayIntCombinatorRuntimeFact(kind);
+    let left: Int = facts.node_lefts[node];
+    let right: Int = facts.node_rights[node];
+    return abi.ok && facts.node_runtime_call_abi_ids[node] == abi.runtime_call_abi_id &&
+        facts.node_types[node] == CompilerAbiLayoutArrayIntTypeName() &&
+        left >= 0 && left < node && right >= 0 && right < node &&
+        (facts.node_kinds[left] == DirectMirScalarProgramExprLocal() ||
+            facts.node_kinds[left] == DirectMirScalarProgramExprParameter()) &&
+        facts.node_types[left] == CompilerAbiLayoutArrayIntTypeName() &&
+        facts.node_kinds[right] == DirectMirScalarProgramExprDeclaredCallable() &&
+        facts.node_types[right] == DirectMirScalarProgramArrayIntCombinatorFunctionType(kind) &&
+        facts.node_callable_rows[right] > 0 &&
+        facts.node_local_rows[node] == -1 && facts.node_parameter_ordinals[node] == -1 &&
+        facts.node_member_ordinals[node] == -1 && facts.node_callable_rows[node] == -1 &&
+        facts.node_literals[node] == "" &&
+        ArrayLength(DirectMirScalarProgramNaryOperandRows(facts.nary_operands, node)) == 0;
+}
+
+func DirectMirScalarProgramArrayIntCombinatorReached(
+    ref facts: DirectMirScalarProgramExpressionSet, kind: Int
+) -> Bool {
+    var node: Int = 0;
+    while node < ArrayLength(facts.node_kinds) {
+        if facts.node_kinds[node] == kind { return true; }
+        node = node + 1;
+    }
+    return false;
+}
+
+// C bodies over the program's Array<Int> carrier. Elements pass to and from
+// the callback as the carrier element type; push widens like ArrayPush.
+func DirectMirScalarProgramCArrayIntCombinatorMaterialization(
+    kind: Int, c_array_type: String, c_element_type: String, length_field: String
+) -> String {
+    let abi: CompilerRuntimeCallAbiFact = DirectMirScalarProgramArrayIntCombinatorRuntimeFact(kind);
+    if !abi.ok { Die("direct MIR C Array<Int> combinator ABI is missing"); }
+    var callback_return: String = c_element_type;
+    var body: String = "        " + CollectionRuntimeCPushFn(1) + "(&out, (long long)fn(a.data[i]));\n";
+    if kind == DirectMirScalarProgramExprArrayIntFilter() {
+        callback_return = "bool";
+        body = "        if (fn(a.data[i])) { " + CollectionRuntimeCPushFn(1) + "(&out, (long long)a.data[i]); }\n";
+    }
+    var output: String = "#include <stdbool.h>
+";
+    output = output + "static " + c_array_type + " " + abi.symbol + "(" + c_array_type + " a, " +
+        callback_return + " (*fn)(" + c_element_type + ")) {\n";
+    output = output + "    " + c_array_type + " out = {NULL, 0, 0, NULL};\n";
+    output = output + "    for (size_t i = 0; i < a." + length_field + "; i++) {\n" + body + "    }\n";
+    return output + "    return out;\n}\n\n";
+}
+
+func DirectMirScalarProgramCArrayIntCombinatorExpression(
+    kind: Int, left: String, right: String
+) -> Option<String> {
+    if !DirectMirScalarProgramArrayIntCombinatorKind(kind) { return None; }
+    let abi: CompilerRuntimeCallAbiFact = DirectMirScalarProgramArrayIntCombinatorRuntimeFact(kind);
+    if !abi.ok || left == "" || right == "" { return None; }
+    return Some(abi.symbol + "(" + left + ", " + right + ")");
+}
+
+// LLVM bodies. The carrier stores i32 elements; Int routines take and
+// return i64, and Bool routines return i1.
+func DirectMirScalarProgramLlvmArrayIntCombinatorMaterialization(kind: Int) -> String {
+    let abi: CompilerRuntimeCallAbiFact = DirectMirScalarProgramArrayIntCombinatorRuntimeFact(kind);
+    if !abi.ok { Die("direct MIR LLVM Array<Int> combinator ABI is missing"); }
+    var output: String = "define internal %pgy.array.int @" + abi.symbol + "(%pgy.array.int %source, ptr %fn) {\nentry:\n";
+    output = output + "  %out = alloca %pgy.array.int, align 8\n  store %pgy.array.int zeroinitializer, ptr %out, align 8\n";
+    output = output + "  %index.ptr = alloca i64, align 8\n  store i64 0, ptr %index.ptr, align 8\n";
+    output = output + "  %data = extractvalue %pgy.array.int %source, 0\n  %length = extractvalue %pgy.array.int %source, 1\n  br label %cond\n\n";
+    output = output + "cond:\n  %index = load i64, ptr %index.ptr, align 8\n  %more = icmp ult i64 %index, %length\n  br i1 %more, label %body, label %done\n\n";
+    output = output + "body:\n  %slot = getelementptr inbounds i32, ptr %data, i64 %index\n  %stored = load i32, ptr %slot, align 4\n  %element = sext i32 %stored to i64\n";
+    if kind == DirectMirScalarProgramExprArrayIntFilter() {
+        output = output + "  %keep = call i1 %fn(i64 %element)\n  br i1 %keep, label %push, label %step\n\npush:\n";
+        output = output + "  call void @" + CollectionRuntimeCPushFn(1) + "(ptr %out, i64 %element)\n  br label %step\n\nstep:\n";
+    } else {
+        output = output + "  %mapped = call i64 %fn(i64 %element)\n  call void @" + CollectionRuntimeCPushFn(1) + "(ptr %out, i64 %mapped)\n";
+    }
+    output = output + "  %next = add i64 %index, 1\n  store i64 %next, ptr %index.ptr, align 8\n  br label %cond\n\n";
+    return output + "done:\n  %result = load %pgy.array.int, ptr %out, align 8\n  ret %pgy.array.int %result\n}\n\n";
+}
+
+func DirectMirScalarProgramLlvmArrayIntCombinatorExpression(
+    kind: Int, left: String, right: String, result: String
+) -> Option<String> {
+    let abi: CompilerRuntimeCallAbiFact = DirectMirScalarProgramArrayIntCombinatorRuntimeFact(kind);
+    if !abi.ok || left == "" || right == "" { return None(); }
+    return Some("  " + result + " = call %pgy.array.int @" + abi.symbol + "(%pgy.array.int " + left + ", ptr " + right + ")\n");
+}

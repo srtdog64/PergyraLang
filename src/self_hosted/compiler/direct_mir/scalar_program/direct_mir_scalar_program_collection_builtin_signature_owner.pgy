@@ -1,10 +1,13 @@
 // Exact semantic-registry projection for the bounded collection builtin set.
 import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
+import "direct_mir_scalar_program_array_int_combinator_expression_kind_owner.pgy";
 func DirectMirScalarProgramCollectionBuiltinSignatureExpected(name: String) -> Array<String> {
     if name == "ArrayDrop" || name == "CompilerRetireArrayStorage" {
         return ["Void", "Unknown", ToString(DirectMirScalarProgramExprArrayDropStorage())];
     }
     if name == "ArraySort" { return ["Unknown", "Unknown", ToString(DirectMirScalarProgramExprArrayIntSort())]; }
+    if name == "ArrayMap" { return ["Unknown", "Unknown|Unknown", ToString(DirectMirScalarProgramExprArrayIntMap())]; }
+    if name == "ArrayFilter" { return ["Unknown", "Unknown|Unknown", ToString(DirectMirScalarProgramExprArrayIntFilter())]; }
     if name == "ArrayReverse" { return ["Unknown", "Unknown", ToString(DirectMirScalarProgramExprArrayReverse())]; }
     if name == "StringContains" {
         return ["Bool", "String|String", ToString(

@@ -177,6 +177,7 @@ if [[ "$PGY_CI_PUSH_LINUX_RUN_SELF_HOST_GATES" == "1" ]]; then
     run 'bash tests/self_hosted/parity/semantic/transaction_compensation_owner.sh'
     run 'bash tests/self_hosted/parity/public_route/public_semantic_json_receipt_registry_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_resource_slot_owner.sh'
+    run 'bash tests/self_hosted/parity/direct_mir/direct_mir_array_int_combinator_owner.sh'
     run 'bash tests/self_hosted/parity/mir/default_c_parameter_foreach_owner.sh'
     run 'bash tests/self_hosted/parity/mir/default_c_float_text_and_nested_defer_owner.sh'
     run 'bash tests/self_hosted/parity/mir/default_c_slot_runtime_header_text_owner.sh'

@@ -7,6 +7,10 @@ func DirectMirScalarProgramBuiltinRuntimeCallIdentityReady(
     if !signature.valid { return false; }
     // Target-library rows are selected by admission, not carried in the graph.
     if DirectMirScalarProgramTaskExpressionKind(signature.expression_kind) { return DirectMirScalarProgramTaskRuntimeCallIdentityReady(signature, carried); }
+    if DirectMirScalarProgramArrayIntCombinatorKind(signature.expression_kind) {
+        let combinator: CompilerRuntimeCallAbiFact = DirectMirScalarProgramArrayIntCombinatorRuntimeFact(signature.expression_kind);
+        return combinator.ok && signature.runtime_call_abi_id == combinator.runtime_call_abi_id && carried == 0;
+    }
     if DirectMirScalarProgramCheckedIntKind(signature.expression_kind) ||
             DirectMirScalarProgramArrayTransformKind(signature.expression_kind) {
         var abi: CompilerRuntimeCallAbiFact = DirectMirScalarProgramCheckedIntRuntimeFact(signature.expression_kind);

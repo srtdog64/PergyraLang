@@ -3,11 +3,14 @@
 import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir_scalar_program_expression_kind_query_owner.pgy";
 import "direct_mir_scalar_program_array_int_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_array_int_combinator_owner.pgy";
 
 struct DirectMirScalarProgramArrayIntRuntimeRequirement {
     let valid: Bool;
     let push: Bool;
     let get: Bool;
+    let map: Bool;
+    let filter: Bool;
 }
 
 func DirectMirScalarProgramArrayIntRuntimeRequirementFromPlan(
@@ -16,7 +19,7 @@ func DirectMirScalarProgramArrayIntRuntimeRequirementFromPlan(
     if !DirectMirScalarProgramArrayIntValueResultFactReady(
             plan.program.array_int_value_result) {
         return DirectMirScalarProgramArrayIntRuntimeRequirement(
-            false, false, false);
+            false, false, false, false, false);
     }
     var push: Bool = false;
     var operation: Int = 0;
@@ -35,10 +38,16 @@ func DirectMirScalarProgramArrayIntRuntimeRequirementFromPlan(
     }
     let get: Bool = DirectMirScalarProgramExpressionContainsKind(
         plan.program.expressions, DirectMirScalarProgramExprArrayIntIndex());
+    // The combinator bodies build their result with the push body.
+    let map: Bool = DirectMirScalarProgramArrayIntCombinatorReached(
+        plan.program.expressions, DirectMirScalarProgramExprArrayIntMap());
+    let filter: Bool = DirectMirScalarProgramArrayIntCombinatorReached(
+        plan.program.expressions, DirectMirScalarProgramExprArrayIntFilter());
+    if map || filter { push = true; }
     if (push || get) && !plan.program.array_int_value_result.present {
         return DirectMirScalarProgramArrayIntRuntimeRequirement(
-            false, false, false);
+            false, false, false, false, false);
     }
     return DirectMirScalarProgramArrayIntRuntimeRequirement(
-        true, push, get);
+        true, push, get, map, filter);
 }

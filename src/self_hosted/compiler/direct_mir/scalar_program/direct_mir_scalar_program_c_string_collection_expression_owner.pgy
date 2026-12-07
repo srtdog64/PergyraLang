@@ -3,6 +3,7 @@ import "direct_mir_scalar_program_runtime_abi_projection_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_target_owner.pgy";
 import "../../../codegen/runtime_abi/collection_runtime_owner.pgy";
 import "direct_mir_scalar_program_array_transform_owner.pgy";
+import "direct_mir_scalar_program_array_int_combinator_owner.pgy";
 import "direct_mir_scalar_program_array_string_backing_payload_projection_owner.pgy";
 func DirectMirScalarProgramCStringCollectionExpression(kind: Int, left_type: String, left: String, right: String, retired_edges: Int, attached_copy: Bool,
     ref runtime: DirectMirScalarProgramRuntimeAbiProjection, ref logical_record: DirectMirScalarProgramLogicalRecordFact
@@ -18,6 +19,8 @@ func DirectMirScalarProgramCStringCollectionExpression(kind: Int, left_type: Str
         }
         return Some(Concat(callee, Concat("(", Concat(left, ")"))));
     }
+    let combinator: Option<String> = DirectMirScalarProgramCArrayIntCombinatorExpression(kind, left, right);
+    if IsSome(combinator) { return combinator; }
     if kind == DirectMirScalarProgramExprProcessArgs() {
         return Some(Concat(runtime.process_args.symbol, "()"));
     }

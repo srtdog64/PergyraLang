@@ -1,6 +1,7 @@
 import "../../owned_expression_temporary_owner.pgy";
 // LLVM expression projection from the sealed scalar-program expression arena.
 import "direct_mir_scalar_program_expression_readiness_owner.pgy";
+import "direct_mir_scalar_program_array_int_combinator_owner.pgy";
 import "direct_mir_scalar_program_llvm_builtin_expression_owner.pgy";
 import "direct_mir_scalar_program_llvm_type_owner.pgy";
 import "direct_mir_scalar_program_llvm_logical_value_expression_owner.pgy";
@@ -188,6 +189,11 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
             if !IsSome(emitted) { return DirectMirScalarProgramLlvmExpression(false, "", "", ""); }
             node_instructions = UnwrapOption(emitted);
             value = left;
+        } else if DirectMirScalarProgramArrayIntCombinatorKind(kind) {
+            let combinator: Option<String> = DirectMirScalarProgramLlvmArrayIntCombinatorExpression(kind, left, right, result);
+            if !IsSome(combinator) { return DirectMirScalarProgramLlvmExpression(false, "", "", ""); }
+            node_instructions = UnwrapOption(combinator);
+            value = result;
         } else if kind == DirectMirScalarProgramExprNegateLong() {
             value = result; node_instructions = "  " + result + " = sub i64 0, " + left + "\n";
         } else if DirectMirScalarProgramSafeLiteralDivisionNode(expressions, node) { value = result;

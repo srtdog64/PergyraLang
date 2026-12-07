@@ -8,6 +8,7 @@ import "../../../semantic/builtin_signature_owner.pgy";
 import "direct_mir_scalar_program_hashmap_owner.pgy";
 import "direct_mir_scalar_program_checked_int_owner.pgy";
 import "direct_mir_scalar_program_array_transform_owner.pgy";
+import "direct_mir_scalar_program_array_int_combinator_owner.pgy";
 import "direct_mir_scalar_program_collection_builtin_signature_owner.pgy";
 import "direct_mir_scalar_program_array_value_signature_owner.pgy";
 import "direct_mir_scalar_program_case_math_builtin_signature_owner.pgy";
@@ -153,6 +154,9 @@ func DirectMirScalarProgramBuiltinSignatureFactForCall(
     }
     if DirectMirScalarProgramArrayTransformKind(fact.expression_kind) {
         return DirectMirScalarProgramArrayTransformSignatureForCall(fact, actual_types);
+    }
+    if DirectMirScalarProgramArrayIntCombinatorKind(fact.expression_kind) {
+        return DirectMirScalarProgramArrayIntCombinatorSignatureForCall(fact, actual_types);
     }
     if DirectMirScalarProgramHashMapOperation(fact.expression_kind) != "" {
         return DirectMirScalarProgramHashMapSignatureForCall(fact, actual_types, expected_type);

@@ -2,6 +2,8 @@
 import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir_scalar_program_array_int_value_result_target_owner.pgy";
 import "direct_mir_scalar_program_array_int_runtime_requirement_owner.pgy";
+import "direct_mir_scalar_program_array_int_combinator_owner.pgy";
+import "direct_mir_scalar_program_array_int_combinator_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_llvm_array_mutation_owner.pgy";
 import "direct_mir_scalar_program_scalar_value_result_storage_owner.pgy";
 import "../../../codegen/runtime_abi/collection_bounds_owner.pgy";
@@ -36,6 +38,10 @@ func DirectMirScalarProgramLlvmArrayIntValueResultPreamble(
         DirectMirScalarProgramLlvmArrayIntPushMaterialization()); }
     if requirement.get { output = Concat(output,
         DirectMirScalarProgramLlvmArrayIntGetMaterialization()); }
+    if requirement.map { output = Concat(output, DirectMirScalarProgramLlvmArrayIntCombinatorMaterialization(
+        DirectMirScalarProgramExprArrayIntMap())); }
+    if requirement.filter { output = Concat(output, DirectMirScalarProgramLlvmArrayIntCombinatorMaterialization(
+        DirectMirScalarProgramExprArrayIntFilter())); }
     return output;
 }
 

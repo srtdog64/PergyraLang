@@ -85,6 +85,8 @@ func DirectMirScalarProgramCExpressionValues(
             value = UnwrapOption(cell);
         } else if kind == DirectMirScalarProgramExprLocal() {
             value = DirectMirScalarProgramCLocalName(expressions.node_local_rows[node]);
+        } else if kind == DirectMirScalarProgramExprDeclaredCallable() {
+            value = Concat("pgy_scalar_routine_", ToString(expressions.node_callable_rows[node]));
         } else if kind == DirectMirScalarProgramExprParameter() {
             let ordinal: Int = expressions.node_parameter_ordinals[node];
             value = Concat("pgy_param_", ToString(ordinal));
