@@ -47,10 +47,13 @@ pgy_selfhost_verify_driver_rung2_set_index_value() {
 pgy_selfhost_verify_driver_rung2_set_index_value_emitted_c() {
     local backend="$1" base="$2" emitted_c="$3"
     [[ "$base" == "loop_collect_distinct_set" ]] || return 0
-    for term in 'PgySet_String distinct = pgy_set_new_string()' \
-        'pgy_set_add_string(&distinct, pgy_as_get(words, i))' \
-        'pgy_set_size_string(&distinct)' \
-        'pgy_set_has_string(&distinct, "red")'; do
+    # The general MIR emitter names locals by their MIR row: distinct is
+    # pgy_local_1, words pgy_local_0 and i pgy_local_2.
+    for term in 'PgySet_String pgy_local_1 = {0};' \
+        'pgy_local_1 = pgy_set_new_string();' \
+        'pgy_set_add_string(&pgy_local_1, pgy_as_get(pgy_local_0, pgy_local_2))' \
+        'pgy_set_size_string(&pgy_local_1)' \
+        'pgy_set_has_string(&pgy_local_1, "red")'; do
         grep -Fq "$term" "$emitted_c" || {
             echo "[self-host-parity:driver-rung2] $backend Set index C missing: $term" >&2
             exit 1

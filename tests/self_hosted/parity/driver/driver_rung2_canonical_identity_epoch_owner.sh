@@ -269,8 +269,18 @@ canonical_show = [
 ]
 assert len(raw_show) == len(canonical_show) == 1
 assert raw_show[0]["source_syntax_id"] == 27, raw_show
-assert canonical_show[0]["source_syntax_id"] == \
-    raw_show[0]["source_syntax_id"], (raw_show, canonical_show)
+
+def declaration_syntax_id(doc, name):
+    rows = [decl["source_syntax_id"] for decl in doc["decls"] if decl["name"] == name]
+    assert len(rows) == 1, (name, rows)
+    return rows[0]
+
+# Canonical declaration order, not source order, places the zone (effects and
+# relations project after it), so its absolute ID moves. Show must keep its
+# exact position inside the zone.
+assert canonical_show[0]["source_syntax_id"] - declaration_syntax_id(canonical, "BattleZone") == \
+    raw_show[0]["source_syntax_id"] - declaration_syntax_id(raw, "BattleZone"), \
+    (raw_show, canonical_show)
 
 slot_prefixes = (
     "projection_slot", "source_slot", "layer_slot", "target_slot",

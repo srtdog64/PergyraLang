@@ -59,5 +59,5 @@ pgy_selfhost_verify_driver_rung2_nested_coalesce() {
         first-coalesce-kind \
         '"kind":"coalesce","text":"HalvedIfPositive(n) ?? fallback"' \
         '"kind":"logical_or","text":"HalvedIfPositive(n) ?? fallback"' \
-        "Code: initializer_type_unresolved"
+        "Code: logical_operand_not_bool"
 }

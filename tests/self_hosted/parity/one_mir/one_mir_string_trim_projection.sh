@@ -75,7 +75,12 @@ for target in c llvm; do
             fail "$target accepted $bad"
         fi
         [[ ! -e "$WORK_DIR/$bad.$suffix" ]] || fail "$target published $bad"
-        grep -Fq -- 'direct MIR scalar CFG program' "$WORK_DIR/$bad.$target.out" \
+        refusal='direct MIR scalar CFG program'
+        # A call argument chain with a dangling link is a broken graph: the
+        # required-graph owner refuses it at route admission, naming the row.
+        [[ "$bad" == bad-missing-argument ]] &&
+            refusal='expression graph is missing or invalid: expr0 row='
+        grep -Fq -- "$refusal" "$WORK_DIR/$bad.$target.out" \
             "$WORK_DIR/$bad.$target.err" || fail "$target $bad escaped scalar owner"
         reject_text "$WORK_DIR/$bad.$target.out" 'local type inventory is missing'
         reject_text "$WORK_DIR/$bad.$target.err" 'local type inventory is missing'

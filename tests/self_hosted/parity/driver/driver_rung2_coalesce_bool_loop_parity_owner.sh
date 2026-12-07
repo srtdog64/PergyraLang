@@ -66,7 +66,7 @@ pgy_selfhost_verify_driver_rung2_coalesce_bool_loop() {
         "$self_mir_json" "$driver_bin" \
         operator-kind '"kind":"coalesce","text":"MaybeFlag(arr[i]) ?? false"' \
         '"kind":"logical_or","text":"MaybeFlag(arr[i]) ?? false"' \
-        "Code: statement_type_unresolved"
+        "Code: logical_operand_not_bool"
     pgy_selfhost_coalesce_bool_loop_reject_mutation "$backend" "$base" \
         "$self_mir_json" "$driver_bin" \
         loop-phi '"uses":["count.1","count.8"]' '"uses":["count.1"]' \

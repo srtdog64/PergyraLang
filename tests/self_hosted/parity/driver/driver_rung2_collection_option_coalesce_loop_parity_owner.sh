@@ -63,7 +63,7 @@ pgy_selfhost_verify_driver_rung2_collection_option_coalesce_loop() {
         "MIR instruction expression graph is missing or invalid"
     pgy_selfhost_collection_option_coalesce_reject_mutation "$backend" "$base" "$self_mir_json" "$driver_bin" \
         operator-kind '"kind":"coalesce","text":"ParityVal(arr[i]) ?? (-1)"' '"kind":"logical_or","text":"ParityVal(arr[i]) ?? (-1)"' \
-        "Code: binop_type_mismatch"
+        "Code: logical_operand_not_bool"
     pgy_selfhost_collection_option_coalesce_reject_mutation "$backend" "$base" "$self_mir_json" "$driver_bin" \
         loop-phi '"uses":["total.1","total.6"]' '"uses":["total.1"]' \
         "MIR phi facts are missing or inconsistent: SumEvenWeighted"

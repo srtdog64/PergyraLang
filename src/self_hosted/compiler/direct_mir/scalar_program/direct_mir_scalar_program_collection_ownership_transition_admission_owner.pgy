@@ -359,6 +359,15 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                 next = DirectMirCollectionOwnershipNextState(
                     states[tracked], expected_effect
                 );
+            } else if expected_effect == 2 && !receipt_present &&
+                states[tracked] == DirectMirCollectionOwnershipStateBorrowed() &&
+                storage.operations.kinds[operation] == DirectMirScalarCfgOpArrayStringSet() &&
+                DirectMirCollectionOwnershipSetValueIsStringLiteral(storage, expressions, operation) {
+                // Native MIR gives an indexed assignment (`xs[i] = "z"`) no
+                // receipt. A String literal stored into borrowed elements keeps
+                // them borrowed: the row and the literal prove the shallow set.
+                // Any other value still needs the semantic receipt below.
+                next = DirectMirCollectionOwnershipNextState(states[tracked], 2);
             } else {
                 if expected_effect == 0 || !receipt_present ||
                     receipt_effect != expected_effect ||

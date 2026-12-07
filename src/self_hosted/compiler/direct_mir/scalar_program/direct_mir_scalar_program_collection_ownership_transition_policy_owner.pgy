@@ -8,6 +8,17 @@ import "../scalar_cfg/direct_mir_scalar_cfg_program_graph_storage_owner.pgy";
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_op_code_owner.pgy";
 
+// A String literal has static storage: storing it never transfers or
+// releases an element, so a set of one is shallow without a receipt.
+func DirectMirCollectionOwnershipSetValueIsStringLiteral(ref storage: DirectMirScalarCfgProgramGraphStorage,
+    ref expressions: DirectMirScalarProgramExpressionSet, operation: Int) -> Bool {
+    let graph: Int = storage.operations.expression_rows[operation];
+    if graph < 0 || graph >= ArrayLength(expressions.graph_roots) { return false; }
+    let root: Int = expressions.graph_roots[graph];
+    return root >= 0 && root < ArrayLength(expressions.node_kinds) &&
+        expressions.node_kinds[root] == DirectMirScalarProgramExprStringLiteral();
+}
+
 func DirectMirCollectionOwnershipCopyingMemberPush(
     ref storage: DirectMirScalarCfgProgramGraphStorage,
     operation: Int, member_move: Bool, effect: Int, receipt_effect: Int

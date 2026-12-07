@@ -45,7 +45,7 @@ pgy_selfhost_verify_driver_rung2_list_push_scalar_value() {
         echo "[self-host-parity:driver-rung2] $backend mixed ListPush scalar type was accepted" >&2
         exit 1
     fi
-    grep -Fq 'owner: collection_value_type' \
+    grep -Fq 'Code: binop_type_mismatch' \
         "$bad_source.out" "$bad_source.err" || {
         echo "[self-host-parity:driver-rung2] $backend mixed scalar diagnostic drifted" >&2
         cat "$bad_source.out" "$bad_source.err" >&2

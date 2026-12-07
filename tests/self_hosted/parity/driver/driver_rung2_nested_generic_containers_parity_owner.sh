@@ -12,7 +12,7 @@ pgy_selfhost_verify_driver_rung2_nested_generic_containers() {
 
     for fact in \
         '"expr1":"List<HashMap<String, Int>>"' \
-        '"source_locals":[{"name":"xs","type":"List<HashMap<String, Int>>"}]'; do
+        '"source_locals":[{"name":"xs","type":"List<HashMap<String, Int>>","binding_syntax_id":6}]'; do
         grep -Fq "$fact" "$self_mir_json" || {
             echo "[self-host-parity:driver-rung2] $backend nested List MIR fact drifted: $fact" >&2
             exit 1

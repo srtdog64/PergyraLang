@@ -19,7 +19,7 @@ pgy_selfhost_verify_driver_rung2_operator_kind_negative() {
             echo "[self-host-parity:driver-rung2] $backend logical operator mutation was accepted" >&2
             exit 1
         fi
-        grep -Eq "(semantic additive operand type fact is invalid|MIR instruction expression graph is missing or invalid|statement_type_unresolved)" \
+        grep -Fq "Code: binop_type_mismatch" \
             "$invalid_kind.err" "$invalid_kind.out" || {
             echo "[self-host-parity:driver-rung2] $backend logical operator diagnostic drifted" >&2
             cat "$invalid_kind.out" "$invalid_kind.err" >&2
@@ -38,7 +38,7 @@ pgy_selfhost_verify_driver_rung2_operator_kind_negative() {
         echo "[self-host-parity:driver-rung2] $backend operator kind mutation was accepted: $base" >&2
         exit 1
     fi
-    grep -Fq "semantic logical operand type fact is invalid" \
+    grep -Fq "Code: logical_operand_not_bool" \
         "$invalid_kind.err" "$invalid_kind.out" || {
         echo "[self-host-parity:driver-rung2] $backend operator kind mutation diagnostic drifted: $base" >&2
         cat "$invalid_kind.out" "$invalid_kind.err" >&2

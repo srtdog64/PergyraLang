@@ -61,7 +61,7 @@ pgy_selfhost_verify_driver_rung2_list_ops() {
         echo "[self-host-parity:driver-rung2] $backend wrong List index type was accepted" >&2
         exit 1
     fi
-    grep -Fq 'Code: builtin_arg_type_mismatch' \
+    grep -Fq 'Code: call_arg_type_mismatch' \
         "$bad_index.out" "$bad_index.err" || {
         echo "[self-host-parity:driver-rung2] $backend List index diagnostic drifted" >&2
         cat "$bad_index.out" "$bad_index.err" >&2

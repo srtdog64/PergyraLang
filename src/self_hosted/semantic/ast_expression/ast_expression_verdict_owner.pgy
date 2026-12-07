@@ -66,10 +66,10 @@ func SemanticAstExpressionCallErrorFromGraph(
             function_names, function_returns, function_params, enum_facts.value_scope
         );
     if !facts.call.ok { return ""; }
-    if !facts.target.ok || !facts.signature_found {
-        let callee: Option<String> = SemanticExpressionGraphNodeText(
-            graph, facts.call.callee_node
-        );
+    let callee: Option<String> = SemanticExpressionGraphNodeText(
+        graph, facts.call.callee_node
+    );
+    if !facts.target.ok || !facts.signature_found || !IsSome(callee) {
         if IsSome(callee) && UnwrapOption(callee) != "" {
             return SemanticError1(SemanticUnresolvedCallableCode(
                 SemanticNativePipelineOnlyBuiltin(UnwrapOption(callee))), "func", UnwrapOption(callee));
@@ -83,12 +83,16 @@ func SemanticAstExpressionCallErrorFromGraph(
             "ast_artifact_invalid", "owner", "expression_graph_call_signature"
         );
     }
+    // A member call is named as the source writes it (`storage.buffer.Put`),
+    // not by the routine symbol it resolved to (`Bufferable_Put`).
+    var callee_name: String = facts.target.name;
+    if facts.target.kind == SemanticCallTargetMember() { callee_name = UnwrapOption(callee); }
     let expected_count: Int =
         facts.signature_count - facts.target.parameter_offset;
     let actual_count: Int = ArrayLength(facts.call.argument_nodes);
     if expected_count != actual_count {
         return SemanticCallSignatureRefusal(
-            "call_arity_mismatch", facts.target.name, facts.signature,
+            "call_arity_mismatch", callee_name, facts.signature,
             "expected", ToString(expected_count),
             "actual", ToString(actual_count)
         );
@@ -165,7 +169,7 @@ func SemanticAstExpressionCallErrorFromGraph(
                 code = "member_call_arg_type_mismatch";
             }
             return SemanticCallSignatureRefusal(
-                code, facts.target.name, facts.signature,
+                code, callee_name, facts.signature,
                 "expected", expected, "actual", actual
             );
         }
@@ -307,8 +311,8 @@ func SemanticAstExpressionVerdictFromGraphCore(
         SemanticExpressionGraphIntrinsicTypeName(
             graph, root_id, function_names, function_returns
         );
-    let array_literal_type: Option<String> =
-        SemanticExpressionGraphArrayLiteralTypeName(
+    let array_literal: SemanticArrayLiteralTypeFact =
+        SemanticExpressionGraphArrayLiteralTypeFact(
             graph, root_id, constructors, names, types,
             function_names, function_returns, enum_facts.value_scope
         );
@@ -555,8 +559,8 @@ func SemanticAstExpressionVerdictFromGraphCore(
         );
     }
     var inferred: String = "Unknown";
-    if IsSome(array_literal_type) {
-        inferred = UnwrapOption(array_literal_type);
+    if array_literal.decided {
+        inferred = array_literal.type_name;
     } else if IsSome(set_literal_type) {
         inferred = UnwrapOption(set_literal_type);
     } else if set_literal_owned {
@@ -592,14 +596,12 @@ func SemanticAstExpressionVerdictFromGraphCore(
         inferred = UnwrapOption(resolved_call_type);
     } else if IsSome(intrinsic) {
         inferred = UnwrapOption(intrinsic);
+    } else if array_literal.mismatch_diagnostic != "" {
+        return SemanticAstExpressionVerdictError(text, array_literal.mismatch_diagnostic);
     } else {
-        return SemanticAstExpressionVerdictError(
-            text,
-            SemanticError2(
-                "ast_artifact_invalid", "owner", "expression_graph_type",
-                "expression", text
-            )
-        );
+        return SemanticAstExpressionVerdictError(text, SemanticError2(
+            "ast_artifact_invalid", "owner", "expression_graph_type",
+            "expression", text));
     }
     return SemanticAstExpressionVerdictOk(text, inferred);
 }

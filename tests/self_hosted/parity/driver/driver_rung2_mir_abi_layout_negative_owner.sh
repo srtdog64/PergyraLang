@@ -5,10 +5,13 @@ pgy_selfhost_verify_driver_rung2_abi_layout_negative() {
     local machine_fixture="$1" backend="$2" base="$3" self_mir_json="$4"
     local driver_bin="$5" machine_declaration="$6"
     local missing_row identity_row needle replacement static_id baseline_c
-    local expected_type expected_layout_prefix
+    local expected_type expected_layout_prefix layout_diagnostic
     local array_type array_layout_prefix
     local -a consumer_command
 
+    # The MIR lowering owner refuses a missing or wrong tuple; a program the
+    # scalar route admits is refused earlier by the route's own ABI stage.
+    layout_diagnostic="instruction is missing or carries an invalid MIR ABI layout fact"
     if [[ "$base" == "option_string_core" ]]; then
         expected_type='Option<String>'
         expected_layout_prefix='"abi_layout_id":589228278,"abi_layout_required":true,"abi_layout":{"type":"Option<String>","size":16,"align":8'
@@ -17,6 +20,7 @@ pgy_selfhost_verify_driver_rung2_abi_layout_negative() {
         expected_layout_prefix='"abi_layout_id":599770891,"abi_layout_required":true,"abi_layout":{"type":"Array<Int>","size":32,"align":8'
     elif [[ "$base" == "str_array" ]]; then
         expected_type='Array<String>'
+        layout_diagnostic="route rejected: owner=scalar-program-route stage=array-string-abi"
         expected_layout_prefix='"abi_layout_id":703020034,"abi_layout_required":true,"abi_layout":{"type":"Array<String>","size":32,"align":8'
     elif [[ "$base" == "array_scalar_aggregate_core" ]]; then
         expected_type='Array<Long>'
@@ -130,8 +134,7 @@ pgy_selfhost_verify_driver_rung2_abi_layout_negative() {
             return 1
         }
     else
-        grep -Fq \
-            "instruction is missing or carries an invalid MIR ABI layout fact" \
+        grep -Fq "$layout_diagnostic" \
             "$missing_row.err" "$missing_row.out" || {
             echo "[self-host-parity:driver-rung2] $backend missing ABI-layout diagnostic drifted: $base" >&2
             cat "$missing_row.out" "$missing_row.err" >&2
@@ -168,8 +171,7 @@ pgy_selfhost_verify_driver_rung2_abi_layout_negative() {
             return 1
         }
     else
-        grep -Fq \
-            "instruction is missing or carries an invalid MIR ABI layout fact" \
+        grep -Fq "$layout_diagnostic" \
             "$identity_row.err" "$identity_row.out" || {
             echo "[self-host-parity:driver-rung2] $backend ABI-layout identity diagnostic drifted: $base" >&2
             cat "$identity_row.out" "$identity_row.err" >&2

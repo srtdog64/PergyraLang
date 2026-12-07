@@ -6,6 +6,8 @@ import "ast_expression_graph_type_owner.pgy";
 import "../ast_nominal_constructor_fact_owner.pgy";
 import "../array_type_shape_owner.pgy";
 import "../expr_type_owner.pgy";
+import "../ast_type_name_canonical_owner.pgy";
+import "../diagnostic_owner.pgy";
 import "ast_expression_graph_node_view_owner.pgy";
 
 struct SemanticArrayLiteralView {
@@ -36,7 +38,16 @@ func SemanticArrayLiteralElementEdgeFromGraph(
     return SemanticArrayLiteralElementEdge(true, UnwrapOption(previous), UnwrapOption(element));
 }
 
-func SemanticExpressionGraphArrayLiteralTypeName(
+// The element type an array literal decides, or the refusal of the first two
+// elements whose decided types neither accepts: the user's error, not an
+// undecided fact.
+struct SemanticArrayLiteralTypeFact {
+    decided: Bool;
+    type_name: String;
+    mismatch_diagnostic: String;
+}
+
+func SemanticExpressionGraphArrayLiteralTypeFact(
     ref graph: SemanticExpressionGraphFacts,
     root_id: Int,
     ref constructors: SemanticAstNominalConstructorFacts,
@@ -45,25 +56,28 @@ func SemanticExpressionGraphArrayLiteralTypeName(
     ref function_names: SemanticCallableNameTable,
     ref function_returns: Array<String>,
     ref enum_values: SemanticAstEnumValueScope
-) -> Option<String> {
+) -> SemanticArrayLiteralTypeFact {
+    let undecided: SemanticArrayLiteralTypeFact =
+        SemanticArrayLiteralTypeFact(false, "", "");
     let view: SemanticArrayLiteralView =
         SemanticArrayLiteralViewFromGraph(graph, root_id);
-    if !view.ok { return None; }
+    if !view.ok { return undecided; }
     if ArrayLength(view.element_nodes) == 0 {
-        return Some("Array<Unknown>");
+        return SemanticArrayLiteralTypeFact(true, "Array<Unknown>", "");
     }
     var element_type: String = "";
     var i: Int = 0;
     while i < ArrayLength(view.element_nodes) {
         let element: Int = view.element_nodes[i];
         var actual: String = "Unknown";
-        let nested: Option<String> =
-            SemanticExpressionGraphArrayLiteralTypeName(
+        let nested: SemanticArrayLiteralTypeFact =
+            SemanticExpressionGraphArrayLiteralTypeFact(
                 graph, element, constructors, names, types,
                 function_names, function_returns, enum_values
             );
-        if IsSome(nested) {
-            actual = UnwrapOption(nested);
+        if nested.mismatch_diagnostic != "" { return nested; }
+        if nested.decided {
+            actual = nested.type_name;
         } else {
             actual = SemanticExpressionGraphScalarTypeName(
                 graph, element, constructors, names, types,
@@ -77,15 +91,48 @@ func SemanticExpressionGraphArrayLiteralTypeName(
                 if IsSome(intrinsic) { actual = UnwrapOption(intrinsic); }
             }
         }
-        if actual == "Unknown" || actual == "" { return None; }
+        if actual == "Unknown" || actual == "" { return undecided; }
         if element_type == "" {
             element_type = actual;
         } else if element_type != actual {
-            return None;
+            let element_text: Option<String> =
+                SemanticExpressionGraphNodeText(graph, element);
+            if !IsSome(element_text) ||
+                SemanticTypeNameContainsUnresolvedUnknown(element_type) ||
+                SemanticTypeNameContainsUnresolvedUnknown(actual) ||
+                ExpressionAssignableTo(element_type, actual, UnwrapOption(element_text)) ||
+                ExpressionAssignableTo(actual, element_type, UnwrapOption(element_text)) {
+                return undecided;
+            }
+            return SemanticArrayLiteralTypeFact(false, "", SemanticError2(
+                "array_literal_element_type_mismatch",
+                "expected", element_type, "actual", actual
+            ));
         }
         i = i + 1;
     }
-    return Some(Concat("Array<", Concat(element_type, ">")));
+    return SemanticArrayLiteralTypeFact(
+        true, Concat("Array<", Concat(element_type, ">")), ""
+    );
+}
+
+func SemanticExpressionGraphArrayLiteralTypeName(
+    ref graph: SemanticExpressionGraphFacts,
+    root_id: Int,
+    ref constructors: SemanticAstNominalConstructorFacts,
+    names: Array<String>,
+    types: Array<String>,
+    ref function_names: SemanticCallableNameTable,
+    ref function_returns: Array<String>,
+    ref enum_values: SemanticAstEnumValueScope
+) -> Option<String> {
+    let fact: SemanticArrayLiteralTypeFact =
+        SemanticExpressionGraphArrayLiteralTypeFact(
+            graph, root_id, constructors, names, types,
+            function_names, function_returns, enum_values
+        );
+    if !fact.decided { return None; }
+    return Some(fact.type_name);
 }
 
 func SemanticArrayLiteralViewFromGraph(

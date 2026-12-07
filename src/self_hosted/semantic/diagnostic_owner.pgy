@@ -71,6 +71,7 @@ func SemanticReason(code: String) -> String {
     if code == "binop_type_mismatch" { return "arithmetic operands must have the same type"; }
     if code == "modulo_operand_not_integer" { return "the remainder operator is defined only for Int and Long operands"; }
     if code == "array_index_type_mismatch" { return "array access requires an Int index"; }
+    if code == "array_literal_element_type_mismatch" { return "array literal elements must have one type"; }
     if code == "call_arg_type_mismatch" || code == "member_call_arg_type_mismatch" { return "call argument type does not match the callee parameter type"; }
     if code == "enum_payload_variant_unproven" { return "payload access requires proof of the receiver's active enum variant"; }
     if code == "named_value_boundary_argument_required" { return "borrow-tracked value boundaries require one stable source binding"; }
@@ -206,12 +207,11 @@ func SemanticFix(code: String) -> String {
         return "convert the operand to Bool or compare it explicitly before using && or ||";
     }
     if code == "not_operand_not_bool" { return "apply ! only to a Bool expression"; }
-    if code == "compare_type_mismatch" {
-        return "compare values with matching types";
-    }
+    if code == "compare_type_mismatch" { return "compare values with matching types"; }
     if code == "binop_type_mismatch" { return "use operands with matching arithmetic types"; }
     if code == "modulo_operand_not_integer" { return "apply % to Int or Long operands"; }
     if code == "array_index_type_mismatch" { return "use an Int expression for the array index"; }
+    if code == "array_literal_element_type_mismatch" { return "give every element of the array literal the same type"; }
     if code == "call_arg_type_mismatch" || code == "member_call_arg_type_mismatch" {
         return "change the argument expression or the callee parameter type";
     }
