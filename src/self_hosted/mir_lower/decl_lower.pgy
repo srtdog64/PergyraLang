@@ -326,18 +326,20 @@ func NominalAstLabel(nominal_kind: String) -> String {
 func MirCanonicalDeclarationPhase(kind: String) -> Int {
     if kind == "struct" || kind == "class" || kind == "subject" ||
         kind == "object" || kind == "tobject" || kind == "vessel" ||
-        kind == "zone" || kind == "world" ||
-        kind == "effect" || kind == "relation" {
+        kind == "zone" || kind == "world" {
         return 0;
     }
     if kind == "role" { return 1; }
     if kind == "ability" { return 2; }
     if kind == "enum" { return 3; }
     if kind == "extern" { return 4; }
-    // Parties project last: the two producers order party against zone
-    // differently within the nominal family, and input order is
-    // provenance, not canonical authority.
+    // Parties, relations and effects project last, each in its own phase:
+    // the two producers order them against zones and against each other
+    // differently within the nominal family, and input order is provenance,
+    // not canonical authority.
     if kind == "party" { return 5; }
+    if kind == "relation" { return 6; }
+    if kind == "effect" { return 7; }
     return -1;
 }
 
@@ -473,7 +475,8 @@ func EmitCanonicalDeclRow(
     inout expression_order: MirStructuredExpressionEmissionOrder,
     inout abi_validation: MirAbiLayoutValidationSession
 ) -> String {
-    if MirCanonicalDeclarationPhase(kind) == 0 || kind == "party" {
+    if MirCanonicalDeclarationPhase(kind) == 0 || kind == "party" ||
+        kind == "relation" || kind == "effect" {
         return EmitCanonicalNominalDecl(
             declarations, routines, decl_start, decl_end, kind, name,
             observe_pressure, expression_order, abi_validation
@@ -518,7 +521,8 @@ func EmitStructDecls(
         MirLowerFailClosed("MIR declaration inventory is missing");
     }
     var phase: Int = 0;
-    while phase < 6 {
+    // MirCanonicalDeclarationPhase spans phases 0 through 7.
+    while phase < 8 {
         var row: Int = 0;
         while row < MirProgramDeclarationIndexCount(routines.declarations) {
             let decl_start: Int = routines.declarations.starts[row];
