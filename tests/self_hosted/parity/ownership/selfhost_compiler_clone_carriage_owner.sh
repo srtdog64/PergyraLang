@@ -11,6 +11,8 @@
 # A write to a nested map without a proved ownership transfer, a record
 # Clone of a value that is not a place, a malformed list, an index past the
 # graph, and a site in a lane no admission reads are refused on both backends.
+# An ArraySort or ArrayReverse result is a copy of its receiver: it lands on
+# the call, or a growth of the receiver under it is refused.
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 source "$ROOT_DIR/tests/pgy_binary_path_helpers.sh"
@@ -142,11 +144,22 @@ func Main() -> Int {
     return 0;
 }
 EOF
+# ArraySort returns its receiver's storage: reversing the result while the
+# receiver is read again lands the copy on the sort's result, as native does.
+cat >"$WORK_DIR/sorted_result_landed.pgy" <<'EOF'
+func Main() -> Int {
+    var xs: Array<Int> = [3, 1, 2];
+    var sorted: Array<Int> = ArraySort(xs);
+    let reversed: Array<Int> = ArrayReverse(sorted);
+    Print(ToString(xs[0] * 10 + reversed[0]));
+    return 0;
+}
+EOF
 "$CLANG" -DPGY_LLVM_ENABLED -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" \
     -c "$ROOT_DIR/src/runtime/pgy_runtime_lib.c" -o "$WORK_DIR/runtime.o" 2>/dev/null ||
     fail "runtime object did not compile"
 for stem in $STEMS $RECORD_STEMS nested_record_landed explicit_record_clone owned_field_copy_set \
-    explicit_map_clone explicit_bool_clone_return; do
+    explicit_map_clone explicit_bool_clone_return sorted_result_landed; do
     "$PGY" --native-pipeline --backend=c "$WORK_DIR/$stem.pgy" -o "$WORK_DIR/$stem.native.exe" \
         >/dev/null 2>"$WORK_DIR/$stem.native.err" || fail "$stem native compile failed"
     "$WORK_DIR/$stem.native.exe" | tr -d '\r' >"$WORK_DIR/$stem.native.run"
@@ -236,6 +249,30 @@ fi
 [[ ! -e "$WORK_DIR/owned_field_copy_loan.mir.json" ]] || fail "the rejected loan published MIR"
 grep -Fq 'indexed_string_use_after_element_release' "$WORK_DIR/owned_field_copy_loan.log" ||
     fail "the loan was refused before its element release check"
+
+# An ArrayReverse result shares its receiver; growing the receiver while the
+# result is read again is refused (native copies; the self-host has no growth
+# landing yet). The previous driver ran it reading freed storage.
+cat >"$WORK_DIR/reversed_result_grown.pgy" <<'EOF'
+func Main() -> Int {
+    var xs: Array<Int> = [3];
+    let reversed: Array<Int> = ArrayReverse(xs);
+    var i: Int = 0;
+    while i < 64 {
+        ArrayPush(xs, i);
+        i = i + 1;
+    }
+    Print(ToString(reversed[0] + ArrayLength(xs)));
+    return 0;
+}
+EOF
+if (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$WORK_REL/reversed_result_grown.pgy" \
+        -o "$WORK_REL/reversed_result_grown.mir.json") >"$WORK_DIR/reversed_result_grown.log" 2>&1; then
+    fail "a receiver grown under its ArrayReverse result was admitted"
+fi
+[[ ! -e "$WORK_DIR/reversed_result_grown.mir.json" ]] || fail "the refused permutation alias published MIR"
+grep -Fq 'unproved_exclusive_member_mutation' "$WORK_DIR/reversed_result_grown.log" ||
+    fail "the permutation alias was refused for another reason"
 
 # The installed default LLVM route copies the Array before it is sorted.
 stem=local_copy_source_sorted_landed_valid

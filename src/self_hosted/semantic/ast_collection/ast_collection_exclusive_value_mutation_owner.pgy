@@ -138,7 +138,7 @@ func SemanticAstCollectionExclusiveSinkEntryReady(
             artifact, signatures, constructors, locals, inferred_types, surfaces, assignments,
             shared_results, carrying, shared_locals, dep_locals, dep_formals, dep_paths, paths, surface_starts,
             surface_ends, consumed, copies, empty_locals, field_reads, function_id, syntax_id, edge.argument_node,
-            false, 0, 0);
+            false, 0, 0, edge.argument_node);
         if !part.exclusive || ArrayLength(part.shared_fields) != 0 { return false; }
         // The growth retires the storage the receiver shares with the copies
         // made of it: no holder of such a copy is read from this call on.
@@ -205,7 +205,7 @@ func SemanticAstCollectionExclusiveSinkEntryReady(
         artifact, signatures, constructors, locals, inferred_types, surfaces, assignments,
         shared_results, carrying, shared_locals, dep_locals, dep_formals, dep_paths, paths, surface_starts,
         surface_ends, consumed, copies, empty_locals, field_reads, function_id, syntax_id, edge.argument_node,
-        UnwrapOption(mode) != 1 && !restricted, 0, 0);
+        UnwrapOption(mode) != 1 && !restricted, 0, 0, edge.argument_node);
     if !part.exclusive { return false; }
     // An inout growth keeps the place but retires the storage it shares with
     // its copies: from this call on, no holder of a copy of the grown storage

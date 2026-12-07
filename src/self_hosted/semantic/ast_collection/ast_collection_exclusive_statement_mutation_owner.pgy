@@ -105,7 +105,9 @@ func SemanticAstCollectionExclusiveCompilerClonesDetachStorageAt(
 // observed through a surviving copy.  Copy-site rows are produced beside the
 // structural copy edge; this source-order consumer never reconstructs them
 // from spelling or from a codegen type. With `earlier_only`, a copy the
-// mutating statement makes itself is not selected.
+// mutating statement makes itself is not selected; `own_result` names the one
+// copy the mutating call itself returns (an ArraySort or ArrayReverse result,
+// formed after the call writes), which is never selected by that write.
 func SemanticAstCollectionExclusiveSelectCopiesBeforeMutation(
     artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
@@ -116,7 +118,7 @@ func SemanticAstCollectionExclusiveSelectCopiesBeforeMutation(
     surface_ends: HashMap<String, Int>,
     ref copies: HashMap<String, Int>,
     inout compiler_clone_expression_node_ids: Array<Int>, function_id: Int,
-    syntax_id: Int, changed_binding: Int, earlier_only: Bool
+    syntax_id: Int, changed_binding: Int, earlier_only: Bool, own_result: Int
 ) -> Bool {
     let function_key: String = ToString(function_id);
     if !MapHas(surface_starts, function_key) ||
@@ -150,7 +152,8 @@ func SemanticAstCollectionExclusiveSelectCopiesBeforeMutation(
             !MapHas(copies, destination_field_row) { return false; }
         if MapGet(copies, function_row) != function_id { return false; }
         let copy_syntax: Int = MapGet(copies, syntax_row);
-        if copy_syntax < syntax_id || (!earlier_only && copy_syntax == syntax_id) {
+        let returned_copy: Bool = copy_syntax == syntax_id && MapGet(copies, node_row) == own_result;
+        if !returned_copy && (copy_syntax < syntax_id || (!earlier_only && copy_syntax == syntax_id)) {
             let root: Int = MapGet(copies, root_row);
             let holder: Int = MapGet(copies, holder_row);
             var other: Int = 0;
@@ -240,7 +243,7 @@ func SemanticAstCollectionExclusiveSelectCopiesBeforeInPlaceCalls(
                                         artifact, signatures, locals, inferred_types, surfaces,
                                         surface_starts, surface_ends, copies,
                                         compiler_clone_expression_node_ids, function_id, syntax_id,
-                                        locals.node_ids[written.row], !in_place) {
+                                        locals.node_ids[written.row], !in_place, node) {
                                     return false;
                                 }
                             }
@@ -317,7 +320,7 @@ func SemanticAstCollectionExclusivePlanMutationCopies(
         if MapHas(values.surface_starts, function_key) && MapGet(values.surface_starts, function_key) >= 0 &&
             !SemanticAstCollectionExclusiveSelectCopiesBeforeMutation(
                 artifact, signatures, locals, inferred_types, surfaces, values.surface_starts, values.surface_ends,
-                values.copies, clone_nodes, function_id, syntax_id, root, false) { return syntax_id; }
+                values.copies, clone_nodes, function_id, syntax_id, root, false, -1) { return syntax_id; }
     }
     return 0;
 }
