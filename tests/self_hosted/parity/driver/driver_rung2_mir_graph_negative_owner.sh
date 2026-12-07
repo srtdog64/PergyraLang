@@ -9,15 +9,9 @@ pgy_selfhost_verify_driver_rung2_mir_graph_negatives() {
     if ! grep -Fq '"expr0_graph":{' "$self_mir_json"; then
         return 0
     fi
-    # An owner that reads the routine's graphs before instruction lowering
-    # refuses the program first: the destructure temporary and the machine
-    # contact calls are decided from those graphs.
-    case "$base" in
-        array_destructure)
-            graph_diagnostic="destructure temporary cannot be decided from its facts" ;;
-        device_slot_machine_layer|device_slot_remote|device_slot_routine)
-            graph_diagnostic="MIR machine-layer facts are missing or invalid" ;;
-    esac
+    # MIR input admission refuses a missing or rootless required graph before
+    # any owner derives a fact from it (the destructure temporary, machine
+    # contact calls), so every program names the graph, not a derived fact.
 
     missing_graph="$BUILD_DIR/${base}_${backend}.missing-graph.mir.json"
     sed 's/"expr0_graph"/"expr0_graph_removed"/g' \

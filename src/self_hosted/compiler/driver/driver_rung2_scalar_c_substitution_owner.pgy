@@ -23,6 +23,7 @@ func DriverRung2ScalarCSubstitutionIfClaimed(
     var identity_required: Bool = false;
     var ownership_required: Bool = false;
     var every_routine_claimed: Bool = true;
+    var destructure_temporary: Bool = false;
     var row: Int = 0;
     while row < MirProgramRoutineIndexCount(admitted.routines) {
         let index: MirRoutineFactIndex = BuildMirRoutineFactIndex(admitted.routines, row);
@@ -41,11 +42,16 @@ func DriverRung2ScalarCSubstitutionIfClaimed(
         if ArrayLength(index.collection_ownership_facts.binding_syntax_ids) > 0 {
             ownership_required = true;
         }
+        // Raw MIR carries a destructure temporary on its row, where canonical
+        // MIR carries the same ownership fact on the temporary's definition.
+        if DirectMirScalarCfgRoutineDestructureTemporary(admitted.routines, index) {
+            destructure_temporary = true;
+        }
         row = row + 1;
     }
     // Primitive local types alone do not prove every expression is in scalar
     // GraphPlan (for example Log(1.5) has no source-local Float row).
-    if !ownership_required && (!identity_required || !every_routine_claimed) {
+    if !ownership_required && (!(identity_required || destructure_temporary) || !every_routine_claimed) {
         return None;
     }
     let calls: MirGenericCallOccurrenceIndex = MirGenericCallOccurrenceIndexFromDocument(admitted.document, admitted.routines);

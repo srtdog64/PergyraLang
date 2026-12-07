@@ -25,10 +25,14 @@ func MirJsonInputPressureStage(enabled: Bool, stage: String) -> Void {
     }
 }
 
+// expression_graphs_required is true for every reader that emits or derives
+// facts from a row's graphs. It is false only for a tree-text reader, which
+// re-derives its facts from the routine tree text and never reads a graph.
 func MirJsonAdmitBorrowedTextObserved(
     json: String,
     declaration: SelfHostMachineLayerDeclaration,
-    observe_pressure: Bool
+    observe_pressure: Bool,
+    expression_graphs_required: Bool
 ) -> MirMachineLayerAdmittedJsonInput {
     if StringLength(json) == 0 {
         MirLowerFailClosed("empty MIR-JSON text");
@@ -72,7 +76,8 @@ func MirJsonAdmitBorrowedTextObserved(
     );
     let admitted_opt: Option<MirMachineLayerAdmittedJsonInput> =
         MirMachineLayerAdmitDocumentWithTopologyAndDeclarationsObserved(
-            declaration, document, topology, declarations, observe_pressure
+            declaration, document, topology, declarations, observe_pressure,
+            expression_graphs_required
         );
     if !IsSome(admitted_opt) {
         let failed_routines: MirProgramRoutineIndex =
@@ -94,6 +99,16 @@ func MirJsonAdmitBorrowedTextObserved(
                     call_handoff_stage
                 ));
             }
+            var graph_fault: String = "";
+            if expression_graphs_required {
+                graph_fault = MirProgramExpressionGraphFault(failed_routines);
+            }
+            if graph_fault != "" {
+                MirLowerFailClosed(Concat(
+                    "MIR instruction expression graph is missing or invalid: ",
+                    graph_fault
+                ));
+            }
         }
         if JsonObjectFactTableReady(document.intent_execution) {
             MirLowerFailClosed(
@@ -112,13 +127,14 @@ func MirJsonAdmitBorrowedText(
     json: String,
     declaration: SelfHostMachineLayerDeclaration
 ) -> MirMachineLayerAdmittedJsonInput {
-    return MirJsonAdmitBorrowedTextObserved(json, declaration, false);
+    return MirJsonAdmitBorrowedTextObserved(json, declaration, false, true);
 }
 
-func MirJsonReadMachineAdmittedInputObserved(
+func MirJsonReadAdmittedInputUnderGraphPolicy(
     path: String,
     declaration: SelfHostMachineLayerDeclaration,
-    observe_pressure: Bool
+    observe_pressure: Bool,
+    expression_graphs_required: Bool
 ) -> MirMachineLayerAdmittedJsonInput {
     let json: String = ReadFile(path);
     if StringLength(json) == 0 {
@@ -128,7 +144,30 @@ func MirJsonReadMachineAdmittedInputObserved(
         observe_pressure, "consumer:input:file-read:done"
     );
     return MirJsonAdmitBorrowedTextObserved(
-        json, declaration, observe_pressure
+        json, declaration, observe_pressure, expression_graphs_required
+    );
+}
+
+func MirJsonReadMachineAdmittedInputObserved(
+    path: String,
+    declaration: SelfHostMachineLayerDeclaration,
+    observe_pressure: Bool
+) -> MirMachineLayerAdmittedJsonInput {
+    return MirJsonReadAdmittedInputUnderGraphPolicy(
+        path, declaration, observe_pressure, true
+    );
+}
+
+// A tree-text reader (the oracle canonicalization bridge, the mir_lower
+// parity tool) reads native MIR, whose producer leaves `??`, spawn/await and
+// Set literal rows without a graph; it re-derives every fact from the tree
+// text, so its admission does not require graphs.
+func MirJsonReadTreeTextAdmittedInput(
+    path: String,
+    declaration: SelfHostMachineLayerDeclaration
+) -> MirMachineLayerAdmittedJsonInput {
+    return MirJsonReadAdmittedInputUnderGraphPolicy(
+        path, declaration, false, false
     );
 }
 
@@ -158,4 +197,13 @@ func MirJsonReadInput(
     declaration: SelfHostMachineLayerDeclaration
 ) -> String {
     return MirJsonReadInputObserved(path, declaration, false);
+}
+
+func MirJsonReadTreeTextInput(
+    path: String,
+    declaration: SelfHostMachineLayerDeclaration
+) -> String {
+    let admitted: MirMachineLayerAdmittedJsonInput =
+        MirJsonReadTreeTextAdmittedInput(path, declaration);
+    return admitted.routines.source_json;
 }

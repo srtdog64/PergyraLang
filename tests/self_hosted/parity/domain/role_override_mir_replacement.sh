@@ -85,8 +85,8 @@ compile_run() {
 reject_mir() {
     local input="$1" target output
     local owner='role override|three-routine|multi-routine|MIR machine-layer|direct MIR'
-    # A receiver leaf with no binding identity is an invalid graph: the
-    # required-graph owner refuses it at route admission, naming the slot.
+    # A receiver leaf with no binding identity is an invalid graph: MIR input
+    # admission refuses it before any route, naming the slot.
     [[ "${input##*/}" != receiver-binding_syntax_id.* ]] ||
         owner='expression graph is missing or invalid: expr1 row='
     for target in c llvm; do

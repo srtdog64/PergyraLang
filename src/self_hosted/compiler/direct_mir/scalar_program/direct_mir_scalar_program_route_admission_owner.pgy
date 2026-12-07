@@ -13,7 +13,6 @@ import "../../codegen_route_refusal_owner.pgy";
 import "../direct_mir_identity_cell_type_join_owner.pgy";
 import "direct_mir_scalar_program_logical_record_validation_receipt_owner.pgy";
 import "direct_mir_scalar_program_record_field_array_abi_owner.pgy";
-import "../../../mir_lower/expression_graph_required_owner.pgy";
 struct DirectMirScalarProgramRouteAdmission {
     let valid: Bool;
     let route: DirectMirScalarProgramRouteFact;
@@ -52,7 +51,6 @@ func DirectMirScalarProgramRouteAdmissionOwnerStageReady(
             stage == "method-routine-join" || stage == "method-identity" ||
             stage == "impl-method-join";
     }
-    if owner == "expression-graph" { return stage == "required-graph-missing"; }
     if owner == "callable-route-envelope" {
         return stage == "signature" || stage == "parameter-count" ||
             stage == "return-type" ||
@@ -109,12 +107,12 @@ func DirectMirScalarProgramRouteAdmissionAccepted(
         true, route, "scalar-program-route", "ready", -1, "", -1, "", "");
 }
 
-// Malformed claimed identity/role facts and a missing required expression
-// graph cannot be rescued by a legacy route.
+// Malformed claimed identity/role facts cannot be rescued by a legacy route.
+// A missing required expression graph never reaches a route: MIR input
+// admission refuses the program first.
 func DirectMirScalarProgramRouteAdmissionEndsDispatch(ref admission: DirectMirScalarProgramRouteAdmission) -> Bool {
     return admission.valid && !admission.route.claimed &&
-        (admission.owner == "identity-cell" || admission.owner == "role-declaration" ||
-         admission.owner == "expression-graph");
+        (admission.owner == "identity-cell" || admission.owner == "role-declaration");
 }
 
 func DirectMirScalarProgramRouteAdmissionRefusal(ref admission: DirectMirScalarProgramRouteAdmission) -> CodegenRouteRefusal {
@@ -122,9 +120,6 @@ func DirectMirScalarProgramRouteAdmissionRefusal(ref admission: DirectMirScalarP
         Die("direct MIR scalar program route admission receipt is invalid"); }
     if admission.owner == "identity-cell" { return CodegenRouteRefusal(
         admission.owner, admission.stage, "direct MIR identity cell declaration inventory is invalid"); }
-    if admission.owner == "expression-graph" { return CodegenRouteRefusal(
-        admission.owner, admission.stage, Concat(
-            "MIR instruction expression graph is missing or invalid: ", admission.type_name)); }
     return CodegenRouteRefusal(admission.owner, admission.stage, Concat(
         "direct MIR scalar program route rejected: owner=", Concat(admission.owner,
         Concat(" stage=", Concat(admission.stage, Concat(" routine=", Concat(ToString(admission.routine_ordinal),
@@ -143,11 +138,6 @@ func DirectMirScalarProgramRouteAdmissionFromAdmitted(
     generic_calls: MirGenericCallOccurrenceIndex,
     generic_instances: GenericInstanceClosure
 ) -> DirectMirScalarProgramRouteAdmission {
-    // The route reads each graph where it emits it, so the graphs are
-    // checked before any route fact is built.
-    let graph_fault: String = MirProgramExpressionGraphFault(admitted.routines);
-    if graph_fault != "" { return DirectMirScalarProgramRouteAdmissionRejected(
-        "expression-graph", "required-graph-missing", -1, "", -1, graph_fault, ""); }
     let identity_cells: DirectMirIdentityCellFacts = DirectMirIdentityCellFactsFromDeclarations(
         admitted.document.root.json, admitted.document.root.json_extent, admitted.domain_runtime_admission.declarations);
     if !identity_cells.valid { return DirectMirScalarProgramRouteAdmissionRejected(

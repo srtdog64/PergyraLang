@@ -76,8 +76,8 @@ for target in c llvm; do
         fi
         [[ ! -e "$WORK_DIR/$bad.$suffix" ]] || fail "$target published $bad"
         refusal='direct MIR scalar CFG program'
-        # A call argument chain with a dangling link is a broken graph: the
-        # required-graph owner refuses it at route admission, naming the row.
+        # A call argument chain with a dangling link is a broken graph: MIR
+        # input admission refuses it before any route, naming the row.
         [[ "$bad" == bad-missing-argument ]] &&
             refusal='expression graph is missing or invalid: expr0 row='
         grep -Fq -- "$refusal" "$WORK_DIR/$bad.$target.out" \

@@ -1,7 +1,8 @@
 // The expression graphs a MIR row must carry, and the first row of a program
-// that lacks one. The tree emission's coverage pass and the direct scalar
-// route admission both read this one answer, so a row one MIR consumer
-// refuses for a missing graph the other refuses too.
+// that lacks one. MIR input admission refuses such a program for every
+// graph-reading consumer before it builds a fact, and the graph facts'
+// coverage pass reads the same requirement, so those consumers refuse the
+// same rows. A tree-text reader (mir_json_input_owner) skips this check.
 
 import "program_routine_index_owner.pgy";
 import "program_instruction_expression_index_owner.pgy";
@@ -60,9 +61,8 @@ func MirInstructionExpressionGraphFault(
     return "";
 }
 
-// The first faulting row as "exprN row=R kind=K source=S", or "". A consumer
-// that reads each graph where it emits it checks this before building any
-// fact from the program.
+// The first faulting row as "exprN row=R kind=K source=S", or "". MIR input
+// admission checks this before a graph-reading consumer builds any fact.
 func MirProgramExpressionGraphFault(ref routines: MirProgramRoutineIndex) -> String {
     var row: Int = 0;
     while row < ArrayLength(routines.instruction_kinds) {

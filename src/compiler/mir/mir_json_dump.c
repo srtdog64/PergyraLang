@@ -207,18 +207,47 @@ mir_json_emit_routine_signature(FILE *out, const MIRRoutine *routine)
     mir_json_emit_str_or_null(out, mir_routine_return_type_name(routine));
 }
 
+/* A destructure whose initializer is not a plain name reads it once into a
+ * temporary Array of its element type (destructure_temporary_owner.pgy
+ * decides the same temporary from the expr0 graph). The row publishes that
+ * storage's ABI. Only the JSON carries it: native codegen reads a
+ * destructure's abi_type_name as its claim slot type. */
+static const MIRTypeLayout *
+mir_json_destructure_temporary_layout(const MIRInstruction *inst)
+{
+    char type_name[128];
+    int written;
+
+    if (inst == NULL || inst->kind != MIR_INST_DESTRUCTURE
+        || inst->abi_type_name != NULL || inst->type_layout != NULL
+        || inst->expr0 == NULL || inst->expr0->type == AST_IDENTIFIER
+        || inst->destructure_element_type_name == NULL) {
+        return NULL;
+    }
+    written = snprintf(type_name, sizeof(type_name), "Array<%s>",
+                       inst->destructure_element_type_name);
+    if (written <= 0 || (size_t)written >= sizeof(type_name))
+        return NULL;
+    return mir_abi_lookup(type_name);
+}
+
 static void
 mir_json_emit_instruction_abi_layout(FILE *out, const MIRInstruction *inst)
 {
-    const MIRTypeLayout *layout = inst != NULL ? inst->type_layout : NULL;
-    const char *abi_type_name = inst != NULL && inst->abi_type_name != NULL
+    const MIRTypeLayout *temporary = mir_json_destructure_temporary_layout(inst);
+    const MIRTypeLayout *layout = temporary != NULL
+        ? temporary
+        : inst != NULL ? inst->type_layout : NULL;
+    const char *abi_type_name = temporary == NULL && inst != NULL
+            && inst->abi_type_name != NULL
         ? inst->abi_type_name
         : layout != NULL ? layout->abi_type_name : NULL;
 
     fputs(",\"abi_type_name\":", out);
     mir_json_emit_str_or_null(out, abi_type_name);
     fprintf(out, ",\"abi_layout_id\":%u,\"abi_layout_required\":%s",
-            inst != NULL ? inst->abi_layout_id : 0,
+            temporary != NULL ? mir_abi_layout_id(temporary)
+                : inst != NULL ? inst->abi_layout_id : 0,
             layout != NULL ? "true" : "false");
     fputs(",\"abi_layout\":", out);
     mir_json_emit_abi_layout_value(out, layout);

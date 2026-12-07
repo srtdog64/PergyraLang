@@ -3,6 +3,7 @@
 import "direct_mir_scalar_program_collection_ownership_transition_policy_owner.pgy";
 import "../../../mir_lower/routine_fact_index_schema_owner.pgy";
 import "../direct_mir_receiver_field_binding_owner.pgy";
+import "../../../mir_lower/destructure_expression_projection_owner.pgy";
 
 struct DirectMirCollectionOwnershipInstructionReceipt {
     let valid: Bool;
@@ -104,10 +105,22 @@ func DirectMirCollectionOwnershipRoutineReceiptPlanFromJson(
                 return DirectMirCollectionOwnershipRoutineReceiptPlan(
                     false, effects, receivers, sources);
             }
-            // A receiver-field phi has no operation row.
-            if DirectMirCollectionOwnershipOperationKindProducesRow(UnwrapOption(kind)) &&
+            // A receiver-field phi has no operation row; a destructure row
+            // has one per occurrence and no receipt.
+            var produced: Int = 0;
+            if UnwrapOption(kind) == "destructure" {
+                produced = MirDestructureOccurrenceCount(instruction_object);
+                if produced <= 0 || receipt.present {
+                    return DirectMirCollectionOwnershipRoutineReceiptPlan(
+                        false, effects, receivers, sources);
+                }
+            } else if DirectMirCollectionOwnershipOperationKindProducesRow(UnwrapOption(kind)) &&
                 !(UnwrapOption(kind) == "phi" && DirectMirReceiverFieldVariableInstruction(
                     index, receiver_fields, instruction, "phi")) {
+                produced = 1;
+            }
+            var row: Int = 0;
+            while row < produced {
                 if ArrayLength(effects) >= expected_operation_count {
                     return DirectMirCollectionOwnershipRoutineReceiptPlan(
                         false, effects, receivers, sources);
@@ -120,7 +133,9 @@ func DirectMirCollectionOwnershipRoutineReceiptPlanFromJson(
                 }
                 ArrayPush(effects, effect); ArrayPush(receivers, receiver);
                 ArrayPush(sources, source);
-            } else if receipt.present {
+                row = row + 1;
+            }
+            if produced == 0 && receipt.present {
                 return DirectMirCollectionOwnershipRoutineReceiptPlan(
                     false, effects, receivers, sources);
             }

@@ -1,4 +1,5 @@
-// Exact expression-node LocalRef to iteration-local slot resolution.
+// Exact expression-node LocalRef to iteration-local slot resolution, and a
+// destructure local by its unique spelling.
 
 import "direct_mir_scalar_cfg_local_ref_plan_owner.pgy";
 func DirectMirScalarCfgDirectLocalOperandRow(
@@ -29,6 +30,11 @@ func DirectMirScalarCfgDirectLocalOperandRow(
                 local_row = row;
             }
             row = row + 1;
+        }
+        // Raw MIR gives a read of a destructure local no use row.
+        if local_row < 0 {
+            return DirectMirScalarCfgDestructureLocalNamed(local_refs.local_names,
+                local_refs.local_ref_kinds, local_refs.local_ref_value_ids, node_text);
         }
     }
     if local_row < 0 || (local_refs.local_ref_kinds[local_row] !=

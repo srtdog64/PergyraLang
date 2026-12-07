@@ -4,6 +4,7 @@ import "routine_input_owner.pgy";
 import "routine_build_owner.pgy";
 import "routine_expression_use_owner.pgy";
 import "destructure_cfg_owner.pgy";
+import "abi_layout_json_projection_owner.pgy";
 
 func SelfMirLowerDestructureFromArtifact(
     ref input: SelfMirRoutineInput,
@@ -86,6 +87,18 @@ func SelfMirLowerDestructureFromArtifact(
         build, initializer_graph, input.machine_declaration
     );
     if !build.ok { return build; }
+    // An initializer that is not a plain name is read once into a temporary
+    // Array of the element type (destructure_temporary_owner.pgy decides the
+    // same temporary from the expr0 graph). The row carries that storage's
+    // ABI, so no emitter owns a second copy of the layout.
+    let root_kind: Option<Int> = SemanticExpressionGraphNodeKind(
+        initializer_graph.graph, initializer_graph.root_id
+    );
+    let temporary_type: String = Concat("Array<", Concat(element_type, ">"));
+    if IsSome(root_kind) && UnwrapOption(root_kind) != AstExpressionNodeLeaf() &&
+        SelfMirJsonStaticAbiLayout(temporary_type) != "" {
+        build = SelfMirRoutineAttachLastAbiTypeName(build, temporary_type);
+    }
     let cfg: SelfMirCfgRows = SelfMirCfgAttachLastDestructure(
         build.cfg, element_type, bindings
     );

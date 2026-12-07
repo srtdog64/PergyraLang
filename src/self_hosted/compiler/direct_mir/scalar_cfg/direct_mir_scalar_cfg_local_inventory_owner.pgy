@@ -7,6 +7,7 @@ import "../scalar_program/direct_mir_scalar_program_referenced_enum_fact_owner.p
 import "direct_mir_scalar_cfg_value_type_projection_owner.pgy";
 import "../../../mir_lower/routine_fact_index_owner.pgy";
 import "../../../mir/local_ref_identity_owner.pgy";
+import "direct_mir_scalar_cfg_destructure_local_owner.pgy";
 func DirectMirScalarCfgLocalInventoryReadyWithReferencedEnum(
     ref index: MirRoutineFactIndex,
     ref local_names: Array<String>, ref local_ref_kinds: Array<Int>,
@@ -26,8 +27,11 @@ func DirectMirScalarCfgLocalInventoryReadyWithReferencedEnum(
     }
     row = 0;
     while row < ArrayLength(local_names) {
-        // A collection iteration cursor has no source local.
-        if local_ref_kinds[row] == DirectMirScalarCfgLocalRefIterationCursor() { row = row + 1; continue; }
+        // A collection iteration cursor and a destructure temporary have no
+        // source local.
+        if local_ref_kinds[row] == DirectMirScalarCfgLocalRefIterationCursor() ||
+            DirectMirScalarCfgDestructureTemporaryLocal(index, local_ref_kinds[row],
+                local_ref_value_ids[row], local_names[row]) { row = row + 1; continue; }
         var found: Int = -1; var source: Int = 0;
         while source < ArrayLength(index.source_local_names) {
             if !consumed[source] && index.source_local_names[source] ==

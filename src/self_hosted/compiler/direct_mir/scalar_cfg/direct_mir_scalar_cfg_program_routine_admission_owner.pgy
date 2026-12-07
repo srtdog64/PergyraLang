@@ -27,6 +27,7 @@ import "direct_mir_scalar_cfg_loop_exit_claim_owner.pgy";
 import "direct_mir_scalar_cfg_program_range_projection_owner.pgy";
 import "direct_mir_scalar_cfg_program_range_condition_owner.pgy";
 import "direct_mir_scalar_cfg_program_phi_storage_owner.pgy";
+import "direct_mir_scalar_cfg_program_destructure_admission_owner.pgy";
 import "../direct_mir_receiver_field_binding_owner.pgy";
 struct DirectMirScalarCfgProgramRoutineAdmission {
     let valid: Bool;
@@ -100,14 +101,8 @@ func DirectMirScalarCfgProgramAppendRoutine(
         DirectMirScalarCfgValueTypePlanFromOwnersWithReferencedEnum(
             input.index, locals, logical_record,
             referenced_enum, signature.parameters);
-    if !locals.valid {
-        Die(DirectMirScalarCfgProgramRoutineAdmissionRefusal(
-            "local_refs", routine_ordinal, -1, -1, ""));
-    }
-    if !types.valid {
-        Die(DirectMirScalarCfgProgramRoutineAdmissionRefusal(
-            "value_types", routine_ordinal, -1, -1, ""));
-    }
+    if !locals.valid { Die(DirectMirScalarCfgProgramRoutineAdmissionRefusal("local_refs", routine_ordinal, -1, -1, "")); }
+    if !types.valid { Die(DirectMirScalarCfgProgramRoutineAdmissionRefusal("value_types", routine_ordinal, -1, -1, "")); }
     let indexed_assignments: DirectMirScalarProgramIndexedAssignmentFactSet =
         DirectMirScalarProgramIndexedAssignmentFactSetFromOwners(
             admitted, input.index, input.use_facts, signature, locals, types,
@@ -155,9 +150,7 @@ func DirectMirScalarCfgProgramAppendRoutine(
     let values: DirectMirScalarCfgProgramValueStorage =
         DirectMirScalarCfgProgramValuesAppendRoutine(
             storage.values, locals, types, block_offset);
-    if !values.valid {
-        Die("direct MIR scalar program routine value storage is invalid");
-    }
+    if !values.valid { Die("direct MIR scalar program routine value storage is invalid"); }
     var blocks: DirectMirScalarCfgProgramBlockStorage = storage.blocks;
     var operations: DirectMirScalarCfgProgramOperationStorage =
         storage.operations;
@@ -178,6 +171,7 @@ func DirectMirScalarCfgProgramAppendRoutine(
                 "block_reachability_identity", routine_ordinal, block, -1, ""); break;
         }
         let operation_start: Int = ArrayLength(operations.kinds);
+        let block_expression_start: Int = ArrayLength(expressions.graph_starts);
         var condition_row: Int = -1;
         var return_row: Int = -1;
         refusal = DirectMirScalarCfgProgramAppendCollectionElement(
@@ -300,6 +294,13 @@ func DirectMirScalarCfgProgramAppendRoutine(
                 }
                 operations = statement.operations;
                 expressions = statement.expressions;
+                if refusal != "" { break; }
+            } else if kind == "destructure" {
+                refusal = DirectMirScalarCfgProgramAppendDestructure(operations, expressions, expression_failure,
+                    admitted, instruction, input.use_facts, input.index, global_row, local_instruction, source,
+                    block, locals, types, input.wire, local_offset, value_offset, parameter_types, signature,
+                    callables, routine_instances, routine_ordinal, logical_record, payload_free_enum,
+                    referenced_enum, block_expression_start);
                 if refusal != "" { break; }
             } else if kind == "phi" {
                 if DirectMirReceiverFieldPhiReady(signature, logical_record.identity_cells, input.index,

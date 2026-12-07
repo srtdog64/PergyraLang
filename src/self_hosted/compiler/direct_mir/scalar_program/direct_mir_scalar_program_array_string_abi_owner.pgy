@@ -215,7 +215,9 @@ func DirectMirScalarProgramArrayStringAbiFactFromAdmitted(
             if capture.abi_type_name == CompilerAbiLayoutArrayStringTypeName() {
                 let instruction_kind: String =
                     admitted.routines.instruction_kinds[global];
-                if instruction_kind != "def" && instruction_kind != "return" {
+                // A destructure row carries its temporary's storage.
+                if instruction_kind != "def" && instruction_kind != "return" &&
+                    instruction_kind != "destructure" {
                     return refused;
                 }
                 if instruction_kind == "return" {

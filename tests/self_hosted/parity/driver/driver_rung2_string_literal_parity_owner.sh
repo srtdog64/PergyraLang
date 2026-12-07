@@ -51,7 +51,10 @@ pgy_selfhost_verify_driver_rung2_string_literal() {
         echo "[self-host-parity:driver-rung2] $backend malformed String payload was accepted" >&2
         exit 1
     fi
-    grep -Fq "MIR instruction expression graph is missing or invalid" \
+    # An unquoted String node is a broken graph, not a different value: the
+    # scalar route that consumes str_array cannot build the row's graph
+    # sequence and refuses the row before emitting anything.
+    grep -Fq 'expression admission is invalid: stage=graph-sequence' \
         "$malformed_string.err" "$malformed_string.out" || {
         echo "[self-host-parity:driver-rung2] $backend malformed String diagnostic drifted" >&2
         cat "$malformed_string.out" "$malformed_string.err" >&2

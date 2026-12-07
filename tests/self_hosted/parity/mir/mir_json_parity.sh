@@ -72,7 +72,8 @@ compile_c_to_exe() {
     local src="$1"
     local out="$2"
     local log="$3"
-    "$CC" "$src" -I"$ROOT_DIR/src/runtime" -o "$out" 2>"$log"
+    # The runtime headers include their siblings as `runtime/...`.
+    "$CC" "$src" -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" -pthread -o "$out" -lm 2>"$log"
 }
 
 mkdir -p "$ROOT_DIR/.tmp/self_hosted/mir_lower"

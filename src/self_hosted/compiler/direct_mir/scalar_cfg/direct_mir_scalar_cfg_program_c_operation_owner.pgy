@@ -94,7 +94,7 @@ func DirectMirScalarCfgProgramCOperation(ref plan: DirectMirScalarCfgGraphPlan, 
                 "    pgy_local_${owned_local} = " + next + ";\n";
         }
         let replacement_drop: String = DirectMirScalarProgramArrayStringReplacementDropSymbol(
-            plan, routine, operation);
+            plan, lifetime.array_exits, routine, operation);
         if replacement_drop != "" {
             let result: Int = plan.operation_result_values[operation];
             let replacement: String = "pgy_replacement_" + ToString(operation);

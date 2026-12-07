@@ -1,0 +1,123 @@
+// One MIR destructure row on the general scalar route: the temporary, then
+// each binding, gets one expression definition from its occurrence graph
+// (docs/agent_work_directives/v1_remaining_work_2026-12-05.md, G9).
+//
+// destructure_local_owner.pgy owns the row's locals and their values; the
+// shared occurrence owner owns each occurrence's graph. The initializer's
+// uses belong to the first occurrence, and a later occurrence reads the
+// temporary, or the initializer leaf again, with no use row.
+
+import "direct_mir_scalar_cfg_destructure_local_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_expression_admission_owner.pgy";
+import "direct_mir_scalar_cfg_program_graph_storage_mutation_owner.pgy";
+import "direct_mir_scalar_cfg_program_expression_diagnostic_owner.pgy";
+import "direct_mir_scalar_cfg_op_code_owner.pgy";
+import "direct_mir_scalar_cfg_expression_base_owner.pgy";
+import "direct_mir_scalar_cfg_type_family_owner.pgy";
+import "../../../mir_lower/destructure_expression_projection_owner.pgy";
+import "../../../mir_lower/routine_instruction_use_fact_owner.pgy";
+
+// The refusal names the row when the route cannot emit it, "" when every
+// occurrence is defined. `block_expression_start` is the first expression
+// row of the row's block: a read of the row's locals admitted since then
+// reads them before the row defines them.
+func DirectMirScalarCfgProgramAppendDestructure(
+    inout operations: DirectMirScalarCfgProgramOperationStorage,
+    inout expressions: DirectMirScalarProgramExpressionSet,
+    inout failure: DirectMirScalarProgramExpressionAdmissionFailure,
+    ref admitted: MirMachineLayerAdmittedJsonInput, ref instruction: JsonObjectFactTable,
+    ref uses: MirRoutineInstructionUseFacts, ref index: MirRoutineFactIndex,
+    global_row: Int, local_instruction: Int, source: String, block: Int,
+    ref locals: DirectMirScalarCfgLocalRefPlan, ref types: DirectMirScalarCfgValueTypePlan,
+    ref wire: DirectMirScalarCfgWireLocalRefs, local_offset: Int, value_offset: Int,
+    parameter_types: Array<String>, ref signature: DirectMirRoutineSignatureFact,
+    ref callables: DirectMirScalarCfgProgramCallableInventory,
+    ref routine_instances: DirectMirRoutineInstanceInventory, caller_ordinal: Int,
+    ref logical_record: DirectMirScalarProgramLogicalRecordFact,
+    ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
+    ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
+    block_expression_start: Int
+) -> String {
+    let row: DirectMirScalarCfgDestructureRow =
+        DirectMirScalarCfgDestructureRowAt(admitted.routines, index, global_row);
+    if wire.required || !DirectMirScalarCfgDestructureRowClaimable(admitted.routines, index, global_row) {
+        return DirectMirScalarCfgProgramRoutineAdmissionRefusal(
+            "destructure_row", caller_ordinal, block, global_row, source);
+    }
+    // Occurrence 0 is the temporary when there is one; each names its value.
+    var names: Array<String> = [];
+    if row.temporary != "" { ArrayPushOwnedString(names, Concat("", row.temporary)); }
+    var binding: Int = 0;
+    while binding < ArrayLength(row.bindings) {
+        ArrayPushOwnedString(names, Concat("", row.bindings[binding]));
+        binding = binding + 1;
+    }
+    if ArrayLength(names) != MirDestructureOccurrenceCount(instruction) {
+        return DirectMirScalarCfgProgramRoutineAdmissionRefusal(
+            "destructure_row", caller_ordinal, block, global_row, source);
+    }
+    var values: Array<Int> = [];
+    var occurrence: Int = 0;
+    while occurrence < ArrayLength(names) {
+        let value: Int = DirectMirScalarCfgGraphValueRow(
+            locals.value_names, DirectMirScalarCfgDestructureValueName(names[occurrence]));
+        if value < 0 || value >= ArrayLength(types.value_types) {
+            return DirectMirScalarCfgProgramRoutineAdmissionRefusal(
+                "destructure_value", caller_ordinal, block, global_row, source);
+        }
+        ArrayPush(values, value);
+        occurrence = occurrence + 1;
+    }
+    if block_expression_start < ArrayLength(expressions.graph_starts) {
+        var node: Int = expressions.graph_starts[block_expression_start];
+        while node < ArrayLength(expressions.node_local_rows) {
+            var value: Int = 0;
+            while value < ArrayLength(values) {
+                if expressions.node_local_rows[node] ==
+                        locals.value_local_rows[values[value]] + local_offset {
+                    return DirectMirScalarCfgProgramRoutineAdmissionRefusal(
+                        "destructure_read_before_row", caller_ordinal, block, global_row, source);
+                }
+                value = value + 1;
+            }
+            node = node + 1;
+        }
+    }
+    let graph: JsonObjectFactTable = JsonObjectFactObjectTable(instruction, "expr0_graph");
+    var use_offset: Int = 0;
+    occurrence = 0;
+    while occurrence < ArrayLength(names) {
+        let sequence: MirExpressionGraphSequence = MirExpressionGraphSequenceAppendDestructureOccurrence(
+            MirExpressionGraphSequenceEmpty(), instruction, graph, row.temporary, occurrence);
+        let expected: String = types.value_types[values[occurrence]];
+        let expression_row: Int = ArrayLength(expressions.graph_starts);
+        let admission: DirectMirScalarProgramExpressionAdmission =
+            DirectMirScalarProgramAppendExpressionFromSequence(
+                expressions, sequence, 0, instruction, uses, index, global_row,
+                local_instruction, locals, types, wire, local_offset, parameter_types,
+                signature, callables, routine_instances, caller_ordinal, logical_record,
+                payload_free_enum, referenced_enum, use_offset, false, expected, false, -1,
+                false);
+        // The admission may have grown the set before it failed.
+        expressions = admission.facts;
+        if !admission.valid {
+            if !failure.present { failure = admission.failure; }
+            return DirectMirScalarCfgProgramExpressionAdmissionRefusal(global_row, source, failure);
+        }
+        if ArrayLength(expressions.graph_starts) != expression_row + 1 ||
+            !DirectMirScalarCfgSourceLocalTypeMatchesResolved(
+                expected, expressions.node_types[expressions.graph_roots[expression_row]]) {
+            return DirectMirScalarCfgProgramRoutineAdmissionRefusal(
+                "destructure_type", caller_ordinal, block, global_row, source);
+        }
+        operations = DirectMirScalarCfgProgramOperationsAppendExpression(
+            operations, DirectMirScalarCfgOpExpressionDefinition(),
+            values[occurrence] + value_offset, expression_row, -1);
+        occurrence = occurrence + 1;
+    }
+    if use_offset != MirRoutineInstructionUseCountAtGlobal(uses, global_row) {
+        return DirectMirScalarCfgProgramRoutineAdmissionRefusal(
+            "destructure_uses", caller_ordinal, block, global_row, source);
+    }
+    return "";
+}

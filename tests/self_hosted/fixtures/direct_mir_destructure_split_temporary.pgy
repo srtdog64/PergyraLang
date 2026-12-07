@@ -1,0 +1,21 @@
+// A destructure that reads a fresh Split result through a temporary, once in
+// straight-line code and once on every loop pass, and one that reads a local
+// in place. The general direct-MIR route defines each temporary and its
+// bindings at the row and releases every temporary it allocated.
+func Main() -> Void {
+    let csv: String = "100,Alice,true";
+    let (id_str, name, active_str) = Split(csv, ",");
+    Log(id_str);
+    Log(name);
+    Log(active_str);
+    var row: Int = 0;
+    while row < 3 {
+        let line: String = Concat("k", Concat(",", ToString(row)));
+        let (key, value) = Split(line, ",");
+        Log(Concat(key, value));
+        row = row + 1;
+    }
+    let parts: Array<String> = Split("x,y", ",");
+    let (left, right) = parts;
+    Log(Concat(right, left));
+}

@@ -4,6 +4,8 @@
 import "../direct_mir_routine_signature_fact_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_type_family_owner.pgy";
 import "../../../mir_lower/routine_fact_index_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_destructure_local_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_wire_local_ref_owner.pgy";
 
 func DirectMirScalarControlFlowRoutineRouteClaimed(ref admitted: MirMachineLayerAdmittedJsonInput,
     ref signature: DirectMirRoutineSignatureFact, ref index: MirRoutineFactIndex) -> Bool {
@@ -27,6 +29,12 @@ func DirectMirScalarControlFlowRoutineRouteClaimed(ref admitted: MirMachineLayer
     while row < ArrayLength(index.instruction_facts.starts) {
         let global_row: Int = index.instruction_facts.global_start + row;
         let kind: String = admitted.routines.instruction_kinds[global_row];
+        // A destructure row has no LocalRef wire, so a routine that needs one refuses.
+        if kind == "destructure" && DirectMirScalarCfgDestructureRowClaimable(admitted.routines, index, global_row) &&
+            !DirectMirScalarCfgWireLocalRefsRequired(admitted, index, signature.parameters.names) {
+            row = row + 1;
+            continue;
+        }
         if kind != "branch" && kind != "def" && kind != "assign" && kind != "phi" &&
                 kind != "stmt" && kind != "return" {
             return false;

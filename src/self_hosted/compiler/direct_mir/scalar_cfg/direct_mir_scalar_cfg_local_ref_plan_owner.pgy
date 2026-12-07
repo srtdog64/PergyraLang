@@ -9,6 +9,7 @@ import "direct_mir_scalar_cfg_expression_base_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_logical_record_fact_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_referenced_enum_fact_owner.pgy";
 import "direct_mir_scalar_cfg_match_binding_local_owner.pgy";
+import "direct_mir_scalar_cfg_destructure_local_owner.pgy";
 import "direct_mir_scalar_cfg_local_ref_identity_owner.pgy";
 import "../direct_mir_receiver_field_binding_owner.pgy";
 
@@ -77,6 +78,17 @@ func DirectMirScalarCfgLocalRefPlanFromOwners(ref admitted: MirMachineLayerAdmit
               kind != "loop-init" && kind != "branch" &&
               !collection_mutation_receiver)) {
             Die("direct MIR scalar CFG instruction LocalRef coverage is invalid");
+        }
+        if kind == "destructure" {
+            // Raw MIR carries no result row or LocalRef wire for these locals,
+            // so a routine that needs the wire refuses.
+            if wire.required || !DirectMirScalarCfgAppendDestructureLocals(
+                    admitted.routines, index, instruction, local_names, local_ref_kinds,
+                    local_ref_value_ids, local_ref_syntax_ids, value_names,
+                    value_local_rows, value_definition_blocks) {
+                return empty;
+            }
+            instruction = instruction + 1; continue;
         }
         if DirectMirReceiverFieldVariableInstruction(index, receiver_fields, instruction, kind) {
             // A local of the same name would make the field's versions ambiguous.

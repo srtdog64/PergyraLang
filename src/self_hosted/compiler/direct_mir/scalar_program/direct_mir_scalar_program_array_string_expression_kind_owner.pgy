@@ -1,4 +1,20 @@
 // Stable normalized identities for Array<String> value expressions.
 
+import "direct_mir_scalar_program_string_core_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_external_runtime_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_slice_expression_kind_owner.pgy";
+
 func DirectMirScalarProgramExprArrayStringIndex() -> Int { return 28; }
 func DirectMirScalarProgramExprArrayStringLiteral() -> Int { return 36; }
+
+// The runtime results that return fresh storage whose elements the runtime
+// strdup'd: StringSplit, Args, DirWalk and SliceCopy. A local such a result
+// defines owns its elements with no transition row (the unrowed cleanup
+// policy), and a destructure may read one through a temporary the route
+// releases (direct_mir_scalar_cfg_destructure_local_owner.pgy).
+func DirectMirScalarProgramExprFreshArrayStringResult(kind: Int) -> Bool {
+    return kind == DirectMirScalarProgramExprStringSplit() ||
+        kind == DirectMirScalarProgramExprProcessArgs() ||
+        kind == DirectMirScalarProgramExprDirWalk() ||
+        kind == DirectMirScalarProgramExprSliceCopy();
+}

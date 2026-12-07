@@ -96,6 +96,10 @@ func DirectMirScalarCfgLeafOrScopedMatchBindingOperandFromOwners(
         }
         let use_block: Int = DirectMirScalarCfgInstructionBlockAt(
             index, instruction_row);
+        if DirectMirScalarCfgDestructureReadRefused(index, local_refs.local_ref_kinds, local_refs.local_ref_value_ids,
+                local_refs.value_local_rows, local_refs.value_definition_blocks, operand.local_row, use_block) {
+            return DirectMirScalarCfgLeafOperand(false, -1, -1, 0);
+        }
         if DirectMirScalarCfgLeafOperandLatestValueReady(
                 index, local_refs, operand, instruction_row, use_block) {
             return operand;

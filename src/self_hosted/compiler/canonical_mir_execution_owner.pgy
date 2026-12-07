@@ -87,8 +87,10 @@ func CanonicalizeOracleMirJsonBridge(
     mir_json_path: String,
     machine_declaration: SelfHostMachineLayerDeclaration
 ) -> String with caps io_read {
+    // The bridge re-derives every fact from the native tree text, so native
+    // rows without an expression graph are admitted here.
     let admitted: MirMachineLayerAdmittedJsonInput =
-        MirJsonReadMachineAdmittedInput(
+        MirJsonReadTreeTextAdmittedInput(
             mir_json_path, machine_declaration
         );
     let tree_emission: MirProgramTreeEmission =

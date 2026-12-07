@@ -124,7 +124,7 @@ func DirectMirScalarCfgProgramLlvmOperation(
                 DirectMirOwnedMemberModeLocalPointer(plan, owned_local, true));
         }
         let replacement_drop: String = DirectMirScalarProgramArrayStringReplacementDropSymbol(
-            plan, routine, operation);
+            plan, lifetime.array_exits, routine, operation);
         if replacement_drop != "" {
             output = output + "  call void @" + replacement_drop +
                 "(ptr %pgy.local." + ToString(plan.value_local_rows[result]) + ")\n";

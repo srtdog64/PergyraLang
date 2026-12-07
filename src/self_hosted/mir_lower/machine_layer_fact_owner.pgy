@@ -13,6 +13,7 @@ import "domain_runtime_assignment_fact_owner.pgy";
 import "domain_runtime_plan_owner.pgy";
 import "program_routine_index_owner.pgy";
 import "call_handoff_row_fact_owner.pgy";
+import "expression_graph_required_owner.pgy";
 import "program_instruction_identity_owner.pgy";
 import "intent_execution_plan_fact_owner.pgy";
 import "program_declaration_index_owner.pgy";
@@ -518,7 +519,7 @@ func MirMachineLayerAdmitDocumentObserved(
         );
     return MirMachineLayerAdmitDocumentWithTopologyAndDeclarationsObserved(
         machine_declaration, document, domain_topology, declarations,
-        observe_pressure
+        observe_pressure, true
     );
 }
 
@@ -532,7 +533,7 @@ func MirMachineLayerAdmitDocumentWithTopologyObserved(
         BuildMirProgramDeclarationIndexFromTable(document.declarations);
     return MirMachineLayerAdmitDocumentWithTopologyAndDeclarationsObserved(
         machine_declaration, document, domain_topology, declarations,
-        observe_pressure
+        observe_pressure, true
     );
 }
 
@@ -541,7 +542,8 @@ func MirMachineLayerAdmitDocumentWithTopologyAndDeclarationsObserved(
     document: MirDocumentFactIndex,
     domain_topology: MirDomainTopologyFacts,
     declarations: MirProgramDeclarationIndex,
-    observe_pressure: Bool
+    observe_pressure: Bool,
+    expression_graphs_required: Bool
 ) -> Option<MirMachineLayerAdmittedJsonInput> {
     let domain_admission_opt: Option<MirDomainRuntimeAdmittedDocument> =
         MirDomainRuntimeAdmitDocumentWithTopologyAndDeclarations(
@@ -571,6 +573,14 @@ func MirMachineLayerAdmitDocumentWithTopologyAndDeclarationsObserved(
     // Every routine's call hand-off rows are well formed (slice S2); the
     // caller names the refusing stage.
     if MirCallHandoffRowsRefusal(routines) != "" {
+        return None;
+    }
+    // Emitters and fact owners read a row's graphs where they emit or derive
+    // from them, so a program they admit carries no missing or rootless one.
+    // Only a tree-text reader (the oracle bridge, the mir_lower parity tool)
+    // admits native MIR whose producer leaves some rows without a graph.
+    if expression_graphs_required &&
+        MirProgramExpressionGraphFault(routines) != "" {
         return None;
     }
     MirMachineLayerPressureStage(

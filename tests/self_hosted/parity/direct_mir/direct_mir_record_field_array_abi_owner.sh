@@ -318,8 +318,8 @@ local_write.pop("expr0_graph")
 with open(sys.argv[2] + ".missing-value.mir.json", "w", encoding="utf-8") as output:
     json.dump(document, output)
 PY
-# The required-graph owner refuses the missing value graph at route admission,
-# naming the slot and row, before any route fact is built.
+# MIR input admission refuses the missing value graph, naming the slot and
+# row, before any route fact is built.
 for case in "stale-predecessor:stage=indexed_assignment_target" \
         "missing-value:expression graph is missing or invalid: expr0 row="; do
     variant="${case%%:*}"; stage="${case#*:}"

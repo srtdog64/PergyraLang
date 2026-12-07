@@ -60,6 +60,21 @@ func MirExpressionGraphSequenceAppendIndexProjection(
     return extended;
 }
 
+// The occurrences of a destructure row, in order: the temporary when the
+// initializer graph is not one leaf, then each binding. -1 when the row
+// cannot decide.
+func MirDestructureOccurrenceCount(ref instruction: JsonObjectFactTable) -> Int {
+    var binding_bounds: Array<Int> = [0, 0];
+    if !JsonObjectFactArrayBounds(instruction, "destructure_bindings", binding_bounds) { return -1; }
+    let binding_count: Int = JsonArrayStringCount(
+        instruction.json, instruction.json_extent, binding_bounds[0], binding_bounds[1]);
+    let graph: JsonObjectFactTable = JsonObjectFactObjectTable(instruction, "expr0_graph");
+    let root_kind: Option<Int> = MirExpressionGraphRootNodeKind(graph);
+    if binding_count <= 0 || !IsSome(root_kind) { return -1; }
+    if UnwrapOption(root_kind) != AstExpressionNodeLeaf() { return binding_count + 1; }
+    return binding_count;
+}
+
 func MirExpressionGraphSequenceAppendDestructureOccurrence(
     sequence: MirExpressionGraphSequence,
     instruction: JsonObjectFactTable,

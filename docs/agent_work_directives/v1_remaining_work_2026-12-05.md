@@ -140,6 +140,37 @@ C hides gaps behind the round trip (153 refused):
 - **G7.** Value type plan: 86.
 - **G8.** Expression kinds: 83.
 - **G9.** Statement kinds: 50.
+  - Destructure closure plan (2026-12-08). The MIR row (`expr0` and its
+    graph, `destructure_bindings`, `destructure_element_type`) is the fact
+    owner. `destructure_temporary_owner.pgy` decides the temporary and its
+    name, and `MirExpressionGraphSequenceAppendDestructureOccurrence` gives
+    each occurrence's graph. The general emitter appends the temporary and
+    the bindings as Value locals at the row and gives each one an expression
+    definition from its occurrence graph. Later reads find a binding by its
+    unique name only when the row's block dominates the read; in the row's
+    own block, the row refuses a read admitted before it. The temporary is
+    released by the unrowed `Array<String>` policy, at the routine exit and
+    at a definition that can overwrite an earlier run (a loop pass), and
+    a `String` local passed to `Split` stays owned by its local, because a
+    fresh runtime result copies what it reads. Both producers publish
+    the temporary's `Array<T>` ABI on the row (native only in the MIR JSON,
+    because native codegen reads a destructure's ABI type as a claim slot).
+  - Claim scope: the route claims a destructure row only when no temporary
+    is needed, or when the row carries an `Array<String>` ABI and the
+    initializer is a runtime call that returns fresh `Array<String>` storage
+    (the unrowed policy's own set). Any other temporary needs the producer
+    to carry the temporary's ownership row, which stays open. With a
+    required LocalRef wire, the route refuses. Default C substitutes the
+    general route for raw MIR with a destructure temporary when every
+    routine is claimed, as canonical MIR does through the temporary's
+    ownership fact.
+  - Known limit: the three Array literal operand owners resolve a leaf
+    through the shared leaf owner without the scope check, as they already
+    do for iteration and match-binding locals.
+  - Gates: the rung2 `array_destructure` C parity on raw self MIR, the same
+    program on the general C and LLVM routes, an LSan run (the round trip
+    leaked the temporary), and a refusal when a binding is read outside its
+    row's scope.
 - **G10.** Ownership plan refusals: 118. These move with O1 to O4.
 - **G11.** Identity cells and intents 24, terminal returns 14, machine-layer
   projection 9, `ArrayDrop` 10, other 32.

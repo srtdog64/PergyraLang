@@ -73,10 +73,7 @@ func DirectMirScalarProgramUnrowedArrayStringLocalMode(
                 !DirectMirScalarProgramArrayStringLiteralOwnsElements(
                     plan.program.expressions, root, plan.routines, routine) {
                 borrowed_literals = borrowed_literals + 1;
-            } else if kind == DirectMirScalarProgramExprStringSplit() ||
-                kind == DirectMirScalarProgramExprProcessArgs() ||
-                kind == DirectMirScalarProgramExprDirWalk() ||
-                kind == DirectMirScalarProgramExprSliceCopy() {
+            } else if DirectMirScalarProgramExprFreshArrayStringResult(kind) {
                 runtime_results = runtime_results + 1;
             } else {
                 return 0;
@@ -330,7 +327,8 @@ func DirectMirScalarProgramArrayStringLocalCleanupRequired(
 // replacing the local descriptor; the prior lifetime must retire at that
 // publication boundary as well as at the final routine exit.
 func DirectMirScalarProgramArrayStringReplacementDropSymbol(
-    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int
+    ref plan: DirectMirScalarCfgGraphPlan, ref exits: DirectMirLocalArrayExitPlan,
+    routine: Int, operation: Int
 ) -> String {
     if plan.operation_kinds[operation] != DirectMirScalarCfgOpExpressionDefinition() {
         return "";
@@ -352,8 +350,34 @@ func DirectMirScalarProgramArrayStringReplacementDropSymbol(
     let transition: Int = DirectMirScalarProgramCollectionOwnershipTransitionRow(
         plan.program.collection_ownership, routine, local_row);
     // Any other definition is released only by the replacement its row's
-    // owned flow issued; with no row it keeps nothing to release.
-    if transition < 0 && !literal { return ""; }
+    // owned flow issued. With no row, the exit plan releases a local whose
+    // definitions are all fresh runtime results (unrowed mode 6); it owns
+    // every run's storage, so a definition that can overwrite an earlier
+    // run (it runs again, or the local has another definition) releases it.
+    if transition < 0 && !literal {
+        if DirectMirScalarProgramUnrowedArrayStringLocalMode(plan, routine, local_row) != 6 { return ""; }
+        var released: Bool = false;
+        var binding: Int = 0;
+        while binding < ArrayLength(exits.bindings) {
+            if exits.bindings[binding] == local_row { released = true; }
+            binding = binding + 1;
+        }
+        var definitions: Int = 0;
+        var row: Int = plan.routines.operation_starts[routine];
+        let end: Int = row + plan.routines.operation_counts[routine];
+        while row < end {
+            let defined: Int = plan.operation_result_values[row];
+            if plan.operation_kinds[row] == DirectMirScalarCfgOpExpressionDefinition() &&
+                defined >= 0 && plan.value_local_rows[defined] == local_row {
+                definitions = definitions + 1;
+            }
+            row = row + 1;
+        }
+        if !released || (definitions < 2 && !DirectMirScalarProgramOperationInCycle(plan, operation, -1)) {
+            return "";
+        }
+        return CollectionRuntimeCOwnedStringDropFn();
+    }
     if transition < 0 {
         Die("direct MIR Array<String> replacement requires its admitted ownership row");
     }

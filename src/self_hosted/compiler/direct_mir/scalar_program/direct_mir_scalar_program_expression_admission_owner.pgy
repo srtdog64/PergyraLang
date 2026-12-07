@@ -39,9 +39,33 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
     var lane: Int = -1;
     if graph_field == "expr0_graph" { lane = 0; }
     if graph_field == "expr1_graph" { lane = 1; }
+    return DirectMirScalarProgramAppendExpressionFromSequence(facts,
+        DirectMirScalarCfgExpressionSequenceForField(instruction, graph_field), lane, instruction, uses, index,
+        global_row, local_instruction, locals, value_types, wire, local_offset, parameter_types, signature,
+        callables, routine_instances, caller_ordinal, logical_record, payload_free_enum, referenced_enum,
+        use_offset, require_all_uses, expected_type, try_operand_only, source_root_override,
+        allow_process_exit_wrapper);
+}
+
+// `lane` names the row's expression lane the graph stands for: 0 reads the
+// expr0 carriage (the wire, the first literal), 1 the expr1 one. A
+// destructure occurrence is lane 0 of its row.
+func DirectMirScalarProgramAppendExpressionFromSequence(facts: DirectMirScalarProgramExpressionSet,
+    graph_sequence: MirExpressionGraphSequence, lane: Int,
+    ref instruction: JsonObjectFactTable, ref uses: MirRoutineInstructionUseFacts, ref index: MirRoutineFactIndex,
+    global_row: Int, local_instruction: Int, ref locals: DirectMirScalarCfgLocalRefPlan,
+    ref value_types: DirectMirScalarCfgValueTypePlan, ref wire: DirectMirScalarCfgWireLocalRefs,
+    local_offset: Int, parameter_types: Array<String>, ref signature: DirectMirRoutineSignatureFact,
+    ref callables: DirectMirScalarCfgProgramCallableInventory, ref routine_instances: DirectMirRoutineInstanceInventory, caller_ordinal: Int,
+    ref logical_record: DirectMirScalarProgramLogicalRecordFact,
+    ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
+    ref referenced_enum: DirectMirScalarProgramReferencedEnumFact, inout use_offset: Int,
+    require_all_uses: Bool, expected_type: String, try_operand_only: Bool, source_root_override: Int,
+    allow_process_exit_wrapper: Bool
+) -> DirectMirScalarProgramExpressionAdmission {
     let region_sites: DirectMirScalarProgramLaneSites =
         DirectMirScalarProgramLaneSitesForLane(instruction, lane, "region");
-    var sequence: MirExpressionGraphSequence = DirectMirScalarCfgExpressionSequenceForField(instruction, graph_field);
+    var sequence: MirExpressionGraphSequence = graph_sequence;
     if !facts.valid || !sequence.ok || ArrayLength(sequence.roots) != 1 {
         return DirectMirScalarProgramExpressionAdmissionRejected(facts, "graph-sequence", -1);
     }
@@ -71,7 +95,7 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
         return DirectMirScalarProgramExpressionAdmissionRejected(facts, "instruction-uses", -1);
     }
     let initial_use_offset: Int = use_offset;
-    if !try_operand_only && initial_use_offset == 0 && graph_field == "expr0_graph" {
+    if !try_operand_only && initial_use_offset == 0 && lane == 0 {
         let literal_admission: DirectMirScalarProgramLiteralExpressionAdmission =
             DirectMirScalarProgramAppendLiteralExpression(facts, sequence, uses, global_row, local_instruction,
                 local_offset, use_offset, expected_type, parameter_types,
@@ -373,7 +397,7 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                 let bound_local: Int = identity.bound_local; let operand: DirectMirScalarCfgLeafOperand =
                     DirectMirScalarCfgLeafOrScopedMatchBindingOperandFromOwners(uses, index, global_row, expected_uses,
                         local_instruction, node, sequence.arena.node_texts[node], locals.value_names, locals, wire,
-                        graph_field == "expr0_graph");
+                        lane == 0);
                 var operand_local: Int = operand.local_row;
                 if operand.value_row >= 0 && operand.value_row <
                         ArrayLength(locals.value_local_rows) {
@@ -382,7 +406,7 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                 if identity.parameter_ordinal >= 0 {
                     let wanted: String = SelfMirLocalRef(
                         "parameter", signature.source_syntax_id, identity.parameter_ordinal);
-                    if graph_field == "expr0_graph" &&
+                    if lane == 0 &&
                         !DirectMirScalarProgramFormalWireIdentityReady(
                             DirectMirScalarCfgWireExprRefAt(wire, local_instruction, node),
                             wire.primary_refs[local_instruction], wanted,
@@ -430,7 +454,7 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                 } else {
                     let field: DirectMirReceiverFieldLeaf = DirectMirReceiverFieldLeafFromOwners(signature,
                         logical_record, parameter_types, sequence, node, uses, global_row,
-                        expected_uses, locals.value_names, graph_field == "expr0_graph");
+                        expected_uses, locals.value_names, lane == 0);
                     if !field.valid { failed_stage = "leaf-operand"; failed_node = node; break; }
                     // The receiver, then its member: as `self.name` admits.
                     DirectMirScalarProgramAppendExpressionNode(kinds, types, lefts, rights, local_rows, params,

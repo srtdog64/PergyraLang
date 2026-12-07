@@ -377,14 +377,6 @@ llvm_run_optimization(LLVMGenCtx *ctx, LLVMTargetMachineRef machine,
             continue;
         }
         defined_function_count++;
-        /* InstCombine's one-iteration fixpoint check is a pass-quality
-         * assertion: on a large generated function (SemanticEffectMaskJoin
-         * in the self-host sources) it aborts the whole compiler with "did not
-         * reach a fixpoint", although the IR it leaves is correct. LLVM names
-         * this attribute as the way to keep the check off per function. */
-        LLVMAddAttributeAtIndex(fn, LLVMAttributeFunctionIndex,
-            LLVMCreateStringAttribute(ctx->context,
-                "instcombine-no-verify-fixpoint", 30, "", 0));
         /* Keep fail-closed checked arithmetic out of the inliner/folder so its
          * overflow and divide-by-zero guards survive optimization. optnone
          * implies (and requires) noinline and excludes the body from IPA. */
@@ -402,8 +394,14 @@ llvm_run_optimization(LLVMGenCtx *ctx, LLVMTargetMachineRef machine,
     LLVMPassBuilderOptionsRef options = LLVMCreatePassBuilderOptions();
     if (options == NULL)
         return llvm_result_error("Cannot create LLVM optimization options");
+    /* A pipeline string's own instcombine verifies its one-iteration
+     * fixpoint unless told not to. That check is a pass-quality assertion: on
+     * a large generated function (SemanticEffectMaskJoin in the self-host
+     * sources) it aborts the whole compiler although the IR it leaves is
+     * correct. The pass option turns it off on every LLVM from 18 on; the
+     * per-function attribute LLVM 20 added is ignored by 18. */
     const char *pipeline = release_opt
-        ? "default<O3>,function(loop-unroll<O3;full-unroll-max=8;no-partial;no-runtime;no-peeling;no-upperbound>,instcombine,simplifycfg)" :
+        ? "default<O3>,function(loop-unroll<O3;full-unroll-max=8;no-partial;no-runtime;no-peeling;no-upperbound>,instcombine<no-verify-fixpoint>,simplifycfg)" :
         defined_function_count >= PGY_LLVM_LARGE_MODULE_FUNCTIONS ?
             "globaldce,function(mem2reg)" : "default<O2>";
     llvm_debug_stage(pipeline);
@@ -415,7 +413,7 @@ llvm_run_optimization(LLVMGenCtx *ctx, LLVMTargetMachineRef machine,
      * Zero, -1 and unknown divisors keep their original checked runtime call. */
     if (err == NULL && release_opt && llvm_fold_proven_integer_divisors(ctx))
         err = LLVMRunPasses(ctx->module,
-            "function(instcombine,simplifycfg),globaldce", machine, options);
+            "function(instcombine<no-verify-fixpoint>,simplifycfg),globaldce", machine, options);
     LLVMDisposePassBuilderOptions(options);
     if (err != NULL) {
         char *msg = LLVMGetErrorMessage(err);
