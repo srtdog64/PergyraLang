@@ -1351,7 +1351,7 @@ static void checked_slot_input_contract(void)
         ASTNode *decl = ast_program_statement(program, 1), *body = ast_func_body(decl);
         ASTNode *map = ast_block_statement(body, 0), *map_call = ast_let_initializer(map);
         ASTNode *write = ast_block_statement(body, 3);
-        CHECK(semantic_param_publication_empty_map_binding(ctx, map));
+        CHECK(semantic_param_publication_empty_collection_binding(ctx, map));
         CHECK(semantic_param_publication_checked_slot_write(ctx, write));
         unsigned baseline = function_param_flow_summary_for_param(ctx, decl, 0);
         CHECK((baseline & (SLOT_PARAM_SUMMARY_RETURN_ESCAPE | SLOT_PARAM_SUMMARY_CALL_ESCAPE | SLOT_PARAM_SUMMARY_CHANNEL_ESCAPE)) == 0);
@@ -1372,7 +1372,7 @@ static void checked_slot_input_contract(void)
             uint32_t write_binding = ast_identifier_binding_syntax_id(write_receiver);
             PublishedCallArgument payload = write_row->arguments[1];
             for (unsigned fault = 0; fault < 8; fault++) {
-                if (fault == 0) map_row->empty_map_binding = false;
+                if (fault == 0) map_row->empty_collection_binding = false;
                 if (fault == 1) map_target->data.identifier.name = "NotMapNew";
                 if (fault == 2) map_row->value_type = TYPE_INT;
                 if (fault == 3) write_row->slot_write = false;
@@ -1380,7 +1380,7 @@ static void checked_slot_input_contract(void)
                 if (fault == 5) write->data.call.arg_count = 1;
                 if (fault == 6) ast_call_set_semantic_callee_value_binding_id(map_call, map_binding + 1);
                 if (fault == 7) ast_identifier_set_binding_syntax_id(write_receiver, write_binding + 1);
-                if (fault < 3 || fault == 6) CHECK(!semantic_param_publication_empty_map_binding(ctx, map));
+                if (fault < 3 || fault == 6) CHECK(!semantic_param_publication_empty_collection_binding(ctx, map));
                 else CHECK(!semantic_param_publication_checked_slot_write(ctx, write));
                 CHECK(function_param_flow_summary_for_param(ctx, decl, 0) == SLOT_PARAM_SUMMARY_ALL);
                 *map_row = saved_map; *write_row = saved_write; *write = saved_call;
@@ -1388,7 +1388,7 @@ static void checked_slot_input_contract(void)
                 ast_call_set_semantic_callee_value_binding_id(map_call, map_binding);
                 ast_identifier_set_binding_syntax_id(write_receiver, write_binding);
                 write_row->arguments[1] = payload;
-                CHECK(semantic_param_publication_empty_map_binding(ctx, map));
+                CHECK(semantic_param_publication_empty_collection_binding(ctx, map));
                 CHECK(semantic_param_publication_checked_slot_write(ctx, write));
                 CHECK(function_param_flow_summary_for_param(ctx, decl, 0) == baseline);
             }
@@ -3468,7 +3468,7 @@ static void checked_local_owner_map_constructor_currency(void)
         ASTNode *map = ast_block_statement(ast_func_body(factory), 0);
         ASTNode *call = ast_let_initializer(map);
         ASTNode *target = ast_call_callee(call);
-        CHECK(semantic_param_publication_empty_map_binding(ctx, map));
+        CHECK(semantic_param_publication_empty_collection_binding(ctx, map));
         CHECK(semantic_param_publication_checked_local_owner_constructor(ctx, call));
         SlotFunctionLookup lookup = {ctx, program};
         FunctionParamFlowSummaryStore *store = function_param_flow_store_get(&lookup);
@@ -3484,18 +3484,18 @@ static void checked_local_owner_map_constructor_currency(void)
             if (publication->nodes[i].node == map) map_row = &publication->nodes[i];
             if (publication->nodes[i].node == call) call_row = &publication->nodes[i];
         }
-        CHECK(map_row != NULL && call_row != NULL && call_row->empty_map_declaration == map);
+        CHECK(map_row != NULL && call_row != NULL && call_row->empty_collection_declaration == map);
         if (map_row != NULL && call_row != NULL) {
             PublishedNode saved_map = *map_row, saved_call = *call_row;
             ASTNode saved_call_syntax = *call;
             char *saved_target_name = target->data.identifier.name;
             uint32_t generation = ast_node_stable_id(program);
             for (unsigned fault = 0; fault < 11; fault++) {
-                if (fault == 0) map_row->empty_map_binding = false;
-                if (fault == 1) map_row->map_type_id++;
+                if (fault == 0) map_row->empty_collection_binding = false;
+                if (fault == 1) map_row->collection_type_id++;
                 if (fault == 2) map_row->target_id++;
-                if (fault == 3) call_row->empty_map_declaration = NULL;
-                if (fault == 4) call_row->empty_map_declaration_id++;
+                if (fault == 3) call_row->empty_collection_declaration = NULL;
+                if (fault == 4) call_row->empty_collection_declaration_id++;
                 if (fault == 5) call_row->stdlib = false;
                 if (fault == 6) call_row->value_type = TYPE_INT;
                 if (fault == 7) call_row->argument_count = 1;
@@ -3508,21 +3508,21 @@ static void checked_local_owner_map_constructor_currency(void)
                 *map_row = saved_map; *call_row = saved_call; *call = saved_call_syntax;
                 target->data.identifier.name = saved_target_name;
                 program->stable_id = generation;
-                CHECK(semantic_param_publication_empty_map_binding(ctx, map));
+                CHECK(semantic_param_publication_empty_collection_binding(ctx, map));
                 CHECK(semantic_param_publication_checked_local_owner_constructor(ctx, call));
                 CHECK(function_param_flow_no_store_graph(store, factory));
                 CHECK(function_param_flow_backing_rows_current(store, probe));
             }
             for (unsigned fault = 0; fault < 4; fault++) {
-                if (fault == 0) map_row->map_key_type = NULL;
-                if (fault == 1) map_row->map_key_type = TYPE_INT;
-                if (fault == 2) map_row->map_value_type = NULL;
-                if (fault == 3) map_row->map_value_type = TYPE_STRING;
+                if (fault == 0) map_row->collection_args[0] = NULL;
+                if (fault == 1) map_row->collection_args[0] = TYPE_INT;
+                if (fault == 2) map_row->collection_args[1] = NULL;
+                if (fault == 3) map_row->collection_args[1] = TYPE_STRING;
                 CHECK(!semantic_param_publication_checked_local_owner_constructor(ctx, call));
                 CHECK(!function_param_flow_no_store_graph(store, factory));
                 CHECK(!function_param_flow_backing_rows_current(store, probe));
                 *map_row = saved_map;
-                CHECK(semantic_param_publication_empty_map_binding(ctx, map));
+                CHECK(semantic_param_publication_empty_collection_binding(ctx, map));
                 CHECK(semantic_param_publication_checked_local_owner_constructor(ctx, call));
                 CHECK(function_param_flow_no_store_graph(store, factory));
                 CHECK(function_param_flow_backing_rows_current(store, probe));
@@ -3546,7 +3546,7 @@ static void checked_local_owner_map_constructor_currency(void)
                     CHECK(!function_param_flow_no_store_graph(store, factory));
                     CHECK(!function_param_flow_backing_rows_current(store, probe));
                     ctx->type_resolution_metadata.values[annotation_entry] = saved_type;
-                    CHECK(semantic_param_publication_empty_map_binding(ctx, map));
+                    CHECK(semantic_param_publication_empty_collection_binding(ctx, map));
                     CHECK(semantic_param_publication_checked_local_owner_constructor(ctx, call));
                     CHECK(function_param_flow_no_store_graph(store, factory));
                     CHECK(function_param_flow_backing_rows_current(store, probe));
@@ -8374,12 +8374,20 @@ cleanup:
     semantic_context_destroy(ctx); ast_destroy(program); parser_destroy(parser); lexer_destroy(lexer);
 }
 
-static void checked_conservative_callback_backing(void)
+/* An unmodelled call (a class-valued MapGet) keeps its argument's frame
+ * conservative, and that conservatism reaches every caller. A call through
+ * a function value is modelled: the value borrows its arguments
+ * (docs/truth/decisions/2026-12-07_function_values_borrow_their_arguments.md),
+ * so the same borrowed shape through a callback is admitted. */
+static void checked_conservative_unmodelled_call_backing(void)
 {
-    for (unsigned borrowed = 0; borrowed < 2; borrowed++) {
-        const char *source = borrowed
+    for (unsigned mode = 0; mode < 3; mode++) {
+        bool borrowed = mode != 0;
+        const char *source = mode == 2
             ? "struct TextRecord{text:String;}func Apply(text:String,callback:func(String)->String)->String{return callback(text);}func Inspect(ref record:TextRecord,callback:func(String)->String)->String{return Apply(record.text,callback);}"
-            : "func Apply(text:String,callback:func(String)->String)->String{return Concat(callback(text),Concat(text,\"tail\"));}func Store(inout output:String,text:String,callback:func(String)->String)->Void{output=Apply(text,callback);}func Invoke(inout output:String,text:String,callback:func(String)->String)->Void{Store(output,text,callback);}";
+            : mode == 1
+            ? "class Packet{let name:String;}struct TextRecord{text:String;}func Apply(text:String,rows:HashMap<String,Packet>)->String{return MapGet(rows,text).name;}func Inspect(ref record:TextRecord,rows:HashMap<String,Packet>)->String{return Apply(record.text,rows);}"
+            : "class Packet{let name:String;}func Apply(text:String,rows:HashMap<String,Packet>)->String{return Concat(MapGet(rows,text).name,Concat(text,\"tail\"));}func Store(inout output:String,text:String,rows:HashMap<String,Packet>)->Void{output=Apply(text,rows);}func Invoke(inout output:String,text:String,rows:HashMap<String,Packet>)->Void{Store(output,text,rows);}";
         Lexer *lexer = lexer_create(source);
         Parser *parser = parser_create(lexer);
         ASTNode *program = parser_parse_program(parser);
@@ -8387,7 +8395,11 @@ static void checked_conservative_callback_backing(void)
         bool parsed = program != NULL && !parser_has_error(parser);
         CHECK(parsed);
         bool typed = parsed && type_check_program(program, ctx);
-        if (borrowed) {
+        if (mode == 2) {
+            CHECK(typed && !ctx->has_error);
+            CHECK(typed && function_param_flow_summary_for_param(ctx, ast_program_statement(program, 1), 0) !=
+                SLOT_PARAM_SUMMARY_ALL);
+        } else if (borrowed) {
             CHECK(!typed && ctx->has_error);
             bool refused = false;
             for (size_t i = 0; i < ctx->diagnostic_count; i++) {
@@ -8403,7 +8415,7 @@ static void checked_conservative_callback_backing(void)
         } else {
             CHECK(typed && !ctx->has_error);
             if (typed) {
-                ASTNode *apply = ast_program_statement(program, 0);
+                ASTNode *apply = ast_program_statement(program, 1);
                 CHECK(function_param_flow_summary_for_param(ctx, apply, 0) == SLOT_PARAM_SUMMARY_ALL);
                 FunctionParamFlowSummaryStore *store = ctx->function_param_flow_summaries;
                 CHECK(store != NULL && !store->failed && !ctx->has_error);
@@ -8436,7 +8448,7 @@ static void checked_conservative_callback_backing(void)
                     CHECK(frame->node_count == nodes && store->work_units == work);
                     CHECK(function_param_flow_backing_rows_current(store, apply));
                     FunctionParamFlowPendingRelation witness = frame->unsupported_relation;
-                    ASTNode *argument = ast_call_argument(witness.call, 0);
+                    ASTNode *argument = ast_call_argument(witness.call, 1);
                     ASTNode *child = ast_call_argument(tail, 1);
                     PublishedNode *child_value = NULL;
                     for (size_t n = 0; n < ctx->function_param_publications->node_capacity; n++)
@@ -8491,7 +8503,7 @@ static void checked_conservative_callback_backing(void)
                         free(partial.nodes); free(partial.bindings); free(partial.pending_relations);
                     }
                 }
-                ASTNode *call = ast_block_statement(ast_func_body(ast_program_statement(program, 2)), 0);
+                ASTNode *call = ast_block_statement(ast_func_body(ast_program_statement(program, 3)), 0);
                 SlotFunctionLookup lookup = {ctx, program};
                 bool dependent = true;
                 CHECK(!function_param_flow_output_dependency_for_call(&lookup, call, 1, 0, &dependent));
@@ -10151,7 +10163,7 @@ static void checked_control_navigation_root_sequence(void)
         const char *source = mode == 0
             ? "func Probe(text:String,flag:Bool)->String{if flag{let first=text;let sibling=\"sibling\";}return \"next\";}"
             : mode == 1
-                ? "func Probe(text:String,callback:func(String)->String)->String{if true{callback(text);Log(\"tail\");}return \"next\";}"
+                ? "class Packet{let name:String;}func Probe(text:String,rows:HashMap<String,Packet>)->String{if true{MapGet(rows,text);Log(\"tail\");}return \"next\";}"
                 : "func Probe()->Array<Int>{if !false||true{let rows:Array<Int> = [];return rows;}return [];}";
         Lexer *lexer = lexer_create(source);
         Parser *parser = parser_create(lexer);
@@ -10162,7 +10174,7 @@ static void checked_control_navigation_root_sequence(void)
         bool typed = parsed && type_check_program(program, ctx);
         CHECK(typed);
         if (!typed) goto cleanup;
-        ASTNode *decl = ast_program_statement(program, 0);
+        ASTNode *decl = ast_program_statement(program, mode == 1 ? 1 : 0);
         ASTNode *body = ast_func_body(decl);
         ASTNode *branch = ast_block_statement(body, 0);
         ASTNode *inside = ast_if_then_branch(branch);
@@ -14869,7 +14881,7 @@ int main(void)
     checked_recursive_callee_only_return_backing();
     checked_nested_inout_movement_backing_effect();
     checked_non_array_return_loan_functional_update();
-    checked_conservative_callback_backing();
+    checked_conservative_unmodelled_call_backing();
     checked_builtin_string_concat_receipt();
     checked_indexed_string_concat_nested_call_currency();
     checked_closed_scalar_return_receipt();
