@@ -1965,6 +1965,8 @@ paired = (
     ("world_member_host_field_clone_valid", True),
     ("zone_field_cloned_parameter_store_valid", True),
     ("zone_field_shared_parameter_store_invalid", False),
+    ("zone_state_query_cloned_parameter_store_valid", True),
+    ("zone_state_query_shared_parameter_store_invalid", False),
     ("empty_collection_filled_in_loop_valid", True),
     ("empty_collection_replaced_by_formal_invalid", False),
     ("parallel_join_result_returned_valid", True),

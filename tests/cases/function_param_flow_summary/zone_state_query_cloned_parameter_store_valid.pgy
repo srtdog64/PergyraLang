@@ -1,0 +1,61 @@
+// A state query names a declared state and subject slot; it reads no
+// runtime value through them, so the zone func's parameter summary stays
+// proved and the caller may read its card again.
+struct Card {
+    title: String;
+    toast: String;
+}
+
+within StoryZone {
+    subject Hero {
+        var hp: Int;
+
+        action Rest(self) -> Void
+            authorized by self
+            causes Rested
+        {
+            hp = hp + 1;
+        }
+    }
+}
+
+effect Rested for bearer: Hero { }
+
+zone StoryZone
+{
+    subject slot hero: Hero
+    effect slot rested: Rested
+    authority hero
+    state heroRested: effect rested on hero
+    shared campText: String = ""
+
+    func Tavern(self, card: Card) -> Void
+    {
+        if HasState(heroRested, hero)
+        {
+            campText = Clone(card.title);
+        }
+        campText = Clone(card.toast);
+    }
+}
+
+world StoryWorld
+{
+    zone story: StoryZone
+
+    activate story
+
+    func Run(self) -> Int
+    {
+        let card: Card = Card("Ari", "to the road");
+        story.Tavern(card);
+        Print(card.toast);
+        Print(story.campText);
+        return StringLength(card.title);
+    }
+}
+
+func Main() -> Int {
+    let world: StoryWorld = StoryWorld(StoryZone(Hero(1)));
+    return world.Run() - 3;
+}
