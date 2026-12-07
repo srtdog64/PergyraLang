@@ -1,7 +1,7 @@
 # Measurements
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-05 KST. Each run records its own source and executable.
+Checked 2026-12-07 KST. Each run records its own source and executable.
 
 ## Fixed DRV-2
 
@@ -25,27 +25,27 @@ rose from 894 s at the 4954 stop to 1,366 s, and peak RSS from 8.1 GiB to
 
 The 1438 stop of
 [2026-11-18](../../audits/selfhost_full_mir_independent_refusal_census_2026-11-18.md)
-was measured on a different, 418,865,243-byte input. It is not comparable
-with the stops above.
+was on a different, 418,865,243-byte input and is not comparable.
 
 The head driver (`a4aa10215` and later) has not been run on the input.
 
 ## Default-route parity
 
-2026-12-05 sweep of the 2,746-program corpus on `6d64455d5`
-([census](../evidence/2026-12-05_v1_distance_census.md)). The columns cover
-the 2,028 programs the native oracle admits.
+2026-12-06 sweep of the 2,746-program corpus on `b5725bdbf`
+([run](../evidence/2026-12-06_record_sharing_guard_and_review_repairs.md)).
+It differs from the [census](../evidence/2026-12-05_v1_distance_census.md)
+only in three programs now refused on default LLVM. The columns cover the
+2,028 programs the native oracle admits.
 
 | Target | Runtime equal | Refused by self-host | Other output | Admitted though native refuses |
 |---|---:|---:|---:|---:|
 | Default C | 1,468 | 552 | 8 | 72 |
-| Default LLVM | 1,065 | 962 | 1 | 43 |
+| Default LLVM | 1,065 | 963 | 0 | 41 |
 
 - 399 of the refusals are front-end receipts, the same programs on both
   targets. Back-end refusals: 153 on default C, 563 on default LLVM.
 - `direct_mir_*` sources: 729 files, 67,043 lines.
-- The 2026-11-30 sweep had 1,443 and 1,033 equal
-  ([run](../evidence/2026-11-30_parser_and_loops_integrated.md)).
+- The [2026-11-30 sweep](../evidence/2026-11-30_parser_and_loops_integrated.md) had 1,443 and 1,033 equal.
 
 ## Corpus re-baseline
 

@@ -15,8 +15,8 @@ Every remaining item is in the
   retirement of `29089db8c` needs every caller to hand over a fresh
   aggregate whose every Array the callee retires. No registered routine
   retires all of its record's Arrays, so final verification still has to
-  refuse at the callers. The repair candidate (work list L2) carries a gate
-  for this.
+  refuse at the callers. `direct_mir_aggregate_storage_retirement_owner.sh`
+  shows that no program reaches the emitted release.
 - Each run reports only its first stop, so the size of the remaining set is
   unknown. The full census is work list M3. The
   [2026-12-03 routine census](../evidence/2026-12-03_drv2_independent_routine_census.md)
@@ -27,8 +27,13 @@ Every remaining item is in the
   front end.
 - The `Array<record>` field layout of `9d52ba73f` let default LLVM compile
   19 programs native refuses. Three of them free memory twice or read
-  released storage. The repair candidate refuses those three in the direct
-  MIR sharing guard. The front-end rule for record formals is work list O3.
+  released storage; the direct MIR sharing guard now refuses those three.
+  The other 16 run without a memory error but leak. The front-end rule for
+  record formals is work list O3.
+- Open leaks are listed by program and size in the
+  [repair record](../evidence/2026-12-06_record_sharing_guard_and_review_repairs.md):
+  15 copy-landed fixtures, record Array literals, a phi-shared source and
+  a round-trip member Clone. Work list O5 owns them.
 - The [active plan](../../agent_work_directives/selfhost_owned_value_lifetime_execution_2026-11-18.md)
   owns the execution chain. `semantic.hashmap_collection_ownership` stays
   ACTIVE.

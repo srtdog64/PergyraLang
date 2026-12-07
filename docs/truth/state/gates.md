@@ -6,8 +6,8 @@ Checked 2026-12-05 KST. Exact published revision and workflow are in
 
 | Gate | Observed result |
 |---|---|
-| Published baseline fixed point | `gen2 == gen3` on the [green baseline](main.md). The local driver fixed point at `6d64455d5` is 229,168 lines ([run](../evidence/2026-12-05_diagnostic_catalog_integrated.md)) |
-| Local integration at `6d64455d5` | Codegen bootstrap, installed driver build, static gates, 20 gate scripts, 11 make targets, the three driver self-compile targets and the corpus sweep passed ([run](../evidence/2026-12-05_diagnostic_catalog_integrated.md)) |
+| Published baseline fixed point | `gen2 == gen3` on the [green baseline](main.md). The local driver fixed point at `b5725bdbf` is 229,400 lines ([run](../evidence/2026-12-06_record_sharing_guard_and_review_repairs.md)) |
+| Local integration at `b5725bdbf` | Codegen bootstrap, installed driver build, static gates, 25 gate scripts, 12 make targets, the three driver self-compile targets, the native oracle and the corpus sweep passed. Only the three guarded programs changed, on default LLVM ([run](../evidence/2026-12-06_record_sharing_guard_and_review_repairs.md)) |
 | Diagnostic identity | CLI, LSP and the emitter take code, stage and position from the producer. The gate fails on the `a4aa10215` native compiler ([run](../evidence/2026-12-05_diagnostic_catalog_typed_identity.md)) |
 | Published baseline installed driver and native oracle | The baseline executed the bootstrap, installed CLI and native oracle. [Published revision](main.md) |
 | Published Rocq | [formal-proofs-rocq9](https://github.com/srtdog64/PergyraLang/actions/runs/46900320260/job/143528170780) checked the revised cost model and its audit in the 92-proof corpus, with 2 approved Slot abstractions |
