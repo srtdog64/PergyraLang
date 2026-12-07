@@ -13,10 +13,14 @@
 // semantic node to its instruction occurrence can follow a copy. A window
 // the landing cannot copy exactly, or a selected node no lane window holds,
 // refuses the program: no site list is left for an emitter to copy.
+// The landing respells the parser text (`topology.node_texts`) by the
+// parser's layout; a changed node's semantic text is that text without its
+// outer parentheses, as the graph fact owner derives every node text.
 
 import "clone_site_projection_owner.pgy";
 import "expression_fact_owner.pgy";
 import "expression_graph_digest_owner.pgy";
+import "../semantic/expression_normalization_owner.pgy";
 
 struct SelfMirCloneLandingWindow {
     ok: Bool;
@@ -277,7 +281,6 @@ func SelfMirCloneLandingWindowCopy(
     var copy_nodes: Array<Int> = [];
     var value_nodes: Array<Int> = [];
     var changed: Array<Bool> = [];
-    var value_texts: Array<String> = [];
     var value_topology_texts: Array<String> = [];
     var rel: Int = 0;
     while rel < count {
@@ -301,7 +304,6 @@ func SelfMirCloneLandingWindowCopy(
         }
         let kind: Int = graph.arena.topology.node_kinds[node];
         let arity: Int = AstExpressionNodeArity(kind);
-        var text: String = Concat("", graph.arena.node_texts[node]);
         var topology_text: String = Concat("", graph.arena.topology.node_texts[node]);
         var subtree_changed: Bool = false;
         var left: Int = 0;
@@ -311,11 +313,9 @@ func SelfMirCloneLandingWindowCopy(
             right = value_nodes[child];
             if changed[child] {
                 subtree_changed = true;
-                text = SelfMirCloneLandingSpliceRight(kind, text,
-                    graph.arena.node_texts[start + child], value_texts[child]);
                 topology_text = SelfMirCloneLandingSpliceRight(kind, topology_text,
                     graph.arena.topology.node_texts[start + child], value_topology_texts[child]);
-                if text == "" || topology_text == "" {
+                if topology_text == "" {
                     return SelfMirCloneLandingWindowFailed(Concat(
                         "right operand text cannot be respliced under node kind ", ToString(kind)));
                 }
@@ -326,36 +326,35 @@ func SelfMirCloneLandingWindowCopy(
             left = value_nodes[child];
             if changed[child] {
                 subtree_changed = true;
-                text = SelfMirCloneLandingSpliceLeft(kind, text,
-                    graph.arena.node_texts[start + child], value_texts[child]);
                 topology_text = SelfMirCloneLandingSpliceLeft(kind, topology_text,
                     graph.arena.topology.node_texts[start + child], value_topology_texts[child]);
-                if text == "" || topology_text == "" {
+                if topology_text == "" {
                     return SelfMirCloneLandingWindowFailed(Concat(
                         "left operand text cannot be respliced under node kind ", ToString(kind)));
                 }
             }
         }
+        var text: String = Concat("", graph.arena.node_texts[node]);
+        if subtree_changed { text = SemanticStripOuterParens(topology_text); }
         let copy: Int = SelfMirCloneLandingAppendCopy(graph, sealed, landing_kinds,
             node, left, right, text, topology_text);
         ArrayPush(origins, node);
         ArrayPush(copy_nodes, copy);
         let site_at: Int = SelfMirCloneLandingLowerBound(sites, node);
         if site_at < end_site && sites[site_at] == node {
-            let wrapped: String = Concat("Clone(", Concat(text, ")"));
+            // The parser writes a call argument's own text inside the call,
+            // so a binary operand keeps its parentheses: `Clone((a + b))`.
             let wrapped_topology: String = Concat("Clone(", Concat(topology_text, ")"));
             let argument: Int = SelfMirCloneLandingAppendInserted(graph, sealed, landing_kinds,
-                AstExpressionNodeCallArgument(), wrapped, wrapped_topology,
+                AstExpressionNodeCallArgument(), SemanticStripOuterParens(wrapped_topology), wrapped_topology,
                 clone_calls[site_at - first_site], copy, SemanticCallTargetNone(), "");
             ArrayPush(origins, -1);
             ArrayPush(value_nodes, argument);
             ArrayPush(changed, true);
-            ArrayPushOwnedString(value_texts, wrapped);
             ArrayPushOwnedString(value_topology_texts, wrapped_topology);
         } else {
             ArrayPush(value_nodes, copy);
             ArrayPush(changed, subtree_changed);
-            ArrayPushOwnedString(value_texts, text);
             ArrayPushOwnedString(value_topology_texts, topology_text);
         }
         rel = rel + 1;
@@ -433,13 +432,18 @@ func SelfMirCloneLandingIntentRows(
 }
 
 // Where the lane text writes its root: 0 when the lane text is the root's,
-// or the offset of the root when the lane is a statement call whose last
-// top-level argument is the root (`Log(root)`, `ArrayPush(b, root)`, as
-// native writes them). -1 for any other text.
+// 1 when it is the root in one pair of parentheses (a binary condition is
+// written `(a && b)`), or the offset of the root when the lane is a
+// statement call whose last top-level argument is the root (`Log(root)`,
+// `ArrayPush(b, root)`, as native writes them). -1 for any other text.
 func SelfMirCloneLandingLanePrefix(text: String, root_text: String) -> Int {
     if text == root_text { return 0; }
     let length: Int = StringLength(text);
     let root_length: Int = StringLength(root_text);
+    if length == root_length + 2 && Substring(text, 0, 1) == "(" &&
+        Substring(text, 1, root_length) == root_text && Substring(text, length - 1, 1) == ")" {
+        return 1;
+    }
     let prefix: Int = length - 1 - root_length;
     if prefix < 2 || Substring(text, length - 1, 1) != ")" ||
         Substring(text, prefix, root_length) != root_text {
@@ -539,7 +543,9 @@ func SelfMirCloneLandingLane(
                     ArraySet(rows.node_counts, instruction, window.count);
                     ArraySet(rows.roots, instruction, window.root);
                     var landed_text: String = Concat("", graph.arena.node_texts[window.root]);
-                    if prefix > 0 {
+                    // A landed root is a Clone call, which the lane writes
+                    // without the parentheses around a binary root.
+                    if prefix > 1 || (prefix == 1 && !SelfMirCloneLandingSortedHas(sites, root)) {
                         landed_text = Concat(Substring(text, 0, prefix), Concat(landed_text, ")"));
                     }
                     if lane == 1 { ArraySet(facts.cfg.instructions.expr1s, instruction, landed_text); }

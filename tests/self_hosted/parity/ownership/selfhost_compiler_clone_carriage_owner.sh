@@ -168,6 +168,43 @@ func Main() -> Int {
     return 0;
 }
 EOF
+# A copy selected inside a binary condition: the MIR lane writes the root in
+# one pair of parentheses, `(a && F(xs[i]).ok)`, and the landing keeps them.
+cat >"$WORK_DIR/binary_condition_argument_landed.pgy" <<'EOF'
+struct Fact { ok: Bool; name: String; extra: String; }
+struct Plan { types: Array<String>; rows: Array<Int>; }
+
+func Shape(type_name: String) -> Fact {
+    if type_name == "" { return Fact(false, "", ""); }
+    return Fact(true, type_name, Concat("x", type_name));
+}
+
+func FactFrom(type_name: String) -> Fact {
+    let shape: Fact = Shape(type_name);
+    if !shape.ok { return Fact(false, "", ""); }
+    return Fact(true, shape.name, shape.extra);
+}
+
+func Count(ref plan: Plan) -> Int {
+    var total: Int = 0;
+    var row: Int = 0;
+    while row < ArrayLength(plan.rows) {
+        let at: Int = plan.rows[row];
+        if at >= 0 && at < ArrayLength(plan.types) && FactFrom(plan.types[at]).ok {
+            total = total + 1;
+        }
+        row = row + 1;
+    }
+    return total;
+}
+
+func Main() -> Int {
+    let plan: Plan = Plan(["a", "", "b"], [0, 1, 2, 5]);
+    Log(Count(plan));
+    Log(plan.types[2]);
+    return 0;
+}
+EOF
 # ArraySort returns its receiver's storage: reversing the result while the
 # receiver is read again lands the copy on the sort's result, as native does.
 cat >"$WORK_DIR/sorted_result_landed.pgy" <<'EOF'
@@ -183,7 +220,8 @@ EOF
     -c "$ROOT_DIR/src/runtime/pgy_runtime_lib.c" -o "$WORK_DIR/runtime.o" 2>/dev/null ||
     fail "runtime object did not compile"
 for stem in $STEMS $RECORD_STEMS nested_record_landed explicit_record_clone owned_field_copy_set \
-    explicit_map_clone explicit_bool_clone_return explicit_clone_member_push sorted_result_landed; do
+    explicit_map_clone explicit_bool_clone_return explicit_clone_member_push sorted_result_landed \
+    binary_condition_argument_landed; do
     "$PGY" --native-pipeline --backend=c "$WORK_DIR/$stem.pgy" -o "$WORK_DIR/$stem.native.exe" \
         >/dev/null 2>"$WORK_DIR/$stem.native.err" || fail "$stem native compile failed"
     "$WORK_DIR/$stem.native.exe" | tr -d '\r' >"$WORK_DIR/$stem.native.run"

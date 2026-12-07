@@ -38,8 +38,8 @@ pgy_selfhost_verify_driver_rung2_list_literal_context() {
     source="$ROOT_DIR/tests/cases/backend_compare/list_literal_context/main.pgy"
     bad_source="$BUILD_DIR/${base}_${backend}.bad-element.pgy"
     pgy_replace_first_literal "$source" "$bad_source" \
-        'let nums: List<Int> = [3, 4, 5];' \
-        'let nums: List<Int> = ["bad"];'
+        'var nums: List<Int> = [3, 4, 5];' \
+        'var nums: List<Int> = ["bad"];'
     out="$bad_source.out"
     err="$bad_source.err"
     if (cd "$ROOT_DIR" && "$driver_bin" \

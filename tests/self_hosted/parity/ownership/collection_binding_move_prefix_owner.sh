@@ -104,16 +104,22 @@ CASES=(no-moves late-move borrowed-handoff borrowed-exclusive pre-reassign post-
 # refuses that new binding as native does (boundary new_binding); the source
 # boundary stage runs after the collection owners, so its other rows are the
 # same observation as before.
+# Since 2026-12-07 a local defined or reassigned by an explicit Clone owns its
+# elements as on native (decision
+# 2026-12-07_selfhost_mir_writes_compiler_copies_as_clone_calls): the
+# definition row's transition is Owned (3), and a `var x = Clone(y)`
+# initializer also carries origin Clone and owned elements. borrowed-exclusive,
+# pre-reassign, post-reassign and lhs-rhs changed in those fields only.
 EXPECTED=(
     5b8bd35b336ef04eb45d13692b2d7895243e0e157c61492fc7480600aa5dcea7
     3605478c9d38eb0db1f5f0b2da21a1bc8b63e265a9c396582f3765fe80c0f798
     2a749daf1849150537b7e688a0a2d4c1c5a10e0d2878471e922e9d1f6cccb645
-    a1ebfbb37bbb0b4c2fe186bfc540e6a7be992644e44c716d6f13453607f41e4e
-    5411727cbd382ef69ec118c910996cdd8ce2c6f93013e1ba33fbc822eba803b9
-    e2c0caa354ea93d27c911f4884b5b072c0082912aa948a430549f73bc4781543
+    c12f75cec7ed7965d082518ebe65690099c22ff40a5e684dd3cf06dde1d0a2a2
+    4efa314403c56dd1f9e92fb0c8e5002cbf59aba4190bedbb548bd9e132f3eb10
+    c9697e55625dcae1da095696417aafc1ef693a1dd5e047ecacdd5a26e9a5eb6f
     03dd50d0787511afee019c195ded889a3a77b9c13f828391d2f4be0d64eb900b
     44f7d6d98ffef1fe21a042aef784a008a599d90ebe33ae32e3a4d3a4f69a9f22
-    695235f3ed85efbaaf8b81d87c67ec42934c75efe9e77b0e5a42d94c33e40a54
+    88c39b86909f35b667c8068845b0c0c98f65f78e9a524223ce950dd88dd3df79
     f57501c2a389117956dcf836e09b08b86d2afae2d4b10df5db45b8da19e254ab
     62e18f9bbb38e5dcdbc04e516b684d7ea62bf33064210d02fd9d14a9bcf7eb71
     313ccb06ca98b4580a17a391343cde2631beffce1d933605f10373422fea5ab8

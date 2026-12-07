@@ -42,8 +42,8 @@ pgy_selfhost_verify_driver_rung2_queue_ops() {
     source="$ROOT_DIR/tests/cases/backend_compare/$base/main.pgy"
     bad_source="$BUILD_DIR/${base}_${backend}.bad-queue-element.pgy"
     pgy_replace_first_literal "$source" "$bad_source" \
-        'let q: Queue<Int> = [7, 8];' \
-        'let q: Queue<Int> = ["bad"];'
+        'var q: Queue<Int> = [7, 8];' \
+        'var q: Queue<Int> = ["bad"];'
     out="$bad_source.out"
     err="$bad_source.err"
     if (cd "$ROOT_DIR" && "$driver_bin" \

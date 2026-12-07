@@ -66,7 +66,8 @@ Rejected:
   and the emitter's literal `return_clones` branch. A MIR instruction
   that still carries an `expr0_clone_sites` or `expr1_clone_sites` list
   is refused where the MIR is read.
-- The producer rewrites a lane whose text is its root's text, or a
+- The producer rewrites a lane whose text is its root's text, the root in
+  one pair of parentheses (a binary condition, `(a && F(xs[i]).ok)`), or a
   statement call whose last top-level argument is the root (`Log(x)`,
   `ArrayPush(b, x)`, as native writes them). A selected node the producer
   cannot write (no lane holds it, another lane text, or an ancestor whose

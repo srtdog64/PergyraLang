@@ -12,7 +12,7 @@ pgy_selfhost_verify_driver_rung2_foreach_call_type() {
 
     local ordinal call_graph_count synthetic_graph_count
     for ordinal in 0 1 2; do
-        grep -Fq "{\"name\":\"__pgy_forin_$ordinal\",\"type\":\"Array<Int>\"}" \
+        grep -Fq "{\"name\":\"__pgy_forin_$ordinal\",\"type\":\"Array<Int>\",\"binding_syntax_id\":0}" \
             "$self_mir_json" || {
             echo "[self-host-parity:driver-rung2] $backend foreach synthetic local $ordinal drifted" >&2
             exit 1
@@ -53,7 +53,7 @@ pgy_selfhost_verify_driver_rung2_foreach_call_type() {
     fi
 
     missing_local="${self_mir_json%.json}.missing-synthetic-local.mir.json"
-    sed 's/,{"name":"__pgy_forin_0","type":"Array<Int>"}//' \
+    sed 's/,{"name":"__pgy_forin_0","type":"Array<Int>","binding_syntax_id":0}//' \
         "$self_mir_json" >"$missing_local"
     if [[ "$(<"$self_mir_json")" == "$(<"$missing_local")" ]]; then
         echo "[self-host-parity:driver-rung2] $backend synthetic-local mutation did not apply" >&2
