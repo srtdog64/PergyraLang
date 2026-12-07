@@ -5,6 +5,7 @@
 #include "type_checker_module_contract_internal.h"
 #include "type_checker_intent_step_sequence_internal.h"
 #include "../diag_codes.h"
+#include "type_checker_intent_internal.h"
 
 #include <string.h>
 

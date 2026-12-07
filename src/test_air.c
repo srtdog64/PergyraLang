@@ -415,12 +415,23 @@ lower_air_from_source(const char *source)
 #include "tests/air/test_air_cleanup_transfer_part_d.cases.h"
 #include "tests/air/test_air_boundary_part_d_1.cases.h"
 #include "tests/air/test_air_boundary_part_d_2.cases.h"
+
+static bool
+test_air_deferred_readfile_requires_original_rir_io(void)
+{
+#include "tests/air/test_air_deferred_readfile_body_1.cases.h"
+#include "tests/air/test_air_deferred_readfile_body_2.cases.h"
+}
+
+#include "tests/air/test_air_boundary_part_d_3.cases.h"
+#include "tests/air/test_air_boundary_part_d_4.cases.h"
 #include "tests/air/test_air_boundary_part_e.cases.h"
 #include "tests/air/test_air_parsed_part_e.cases.h"
 #include "tests/air/test_air_strict_part_f.cases.h"
 #include "tests/air/test_air_observability_pin_part_g_1.cases.h"
 #include "tests/air/test_air_observability_pin_part_g_2.cases.h"
 #include "tests/air/test_air_mir_terminator_part_h.cases.h"
+#include "tests/air/test_air_mir_terminator_part_h_2.cases.h"
 
 int
 main(void)

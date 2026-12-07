@@ -4,6 +4,7 @@
 #include "type_checker_internal.h"
 #include "../diag_codes.h"
 #include "../../common/string_compat.h"
+#include "type_checker_intent_internal.h"
 
 ASTNode *
 find_intent_involves_local(ASTNode *intent, const char *alias)

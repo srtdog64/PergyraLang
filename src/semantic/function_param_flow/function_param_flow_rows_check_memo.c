@@ -14,6 +14,7 @@
  * read state outside any shape (no-store graphs and read-only receivers)
  * run again on every reuse. */
 #include "function_param_flow_summary_internal.h"
+#include "function_param_flow_rows_check_memo.h"
 
 #include <stdlib.h>
 #include <string.h>

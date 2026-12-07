@@ -1,5 +1,6 @@
 #include "type_checker_internal.h"
 #include "../diag_codes.h"
+#include "type_checker_intent_internal.h"
 
 #include <stdint.h>
 #include <string.h>

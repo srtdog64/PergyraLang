@@ -12,6 +12,8 @@
 #include <string.h>
 #include "../typed_map_query_fact_owner.h"
 #include "../../common/string_compat.h"
+#include "function_param_array_storage_walk.h"
+#include "function_param_flow_rows_check_memo.h"
 
 
 size_t function_param_flow_claim_child_count(const ASTNode *node, bool *supported)

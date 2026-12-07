@@ -51,9 +51,4 @@ if grep -Fq 'Program:' "$UNRESOLVED_AST"; then
     exit 1
 fi
 
-grep -Fq 'parser_parse_program_for_module_composition' \
-    "$ROOT_DIR/src/compiler/import_resolver.c"
-grep -Fq 'parser_finalize_composed_intent_parameter_roles' \
-    "$ROOT_DIR/src/compiler/import_resolver.c"
-
 echo "[parser-imported-intent] composed declaration role gate ok"

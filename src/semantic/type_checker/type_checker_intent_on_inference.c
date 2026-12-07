@@ -11,6 +11,7 @@
 #include "../diag_codes.h"
 
 #include "../../common/string_compat.h"
+#include "type_checker_intent_internal.h"
 
 #include <string.h>
 

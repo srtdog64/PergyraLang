@@ -8,6 +8,7 @@
 #include "../type_checker/type_checker_internal.h"
 #include "../type_checker/type_checker_call_constructor_internal.h"
 #include "../../parser/ast_api.h"
+#include "function_param_array_storage_walk.h"
 #include <stdlib.h>
 #include <string.h>
 

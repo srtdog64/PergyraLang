@@ -10,6 +10,7 @@
 #include "../../common/string_compat.h"
 #include "type_checker_decls_a_helpers_internal.h"
 #include "type_checker_intent_helpers_internal.h"
+#include "type_checker_intent_internal.h"
 
 #include <stdarg.h>
 #include <stdio.h>

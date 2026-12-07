@@ -4,6 +4,7 @@
 #include "../type_checker.h"
 #include "../slot_analyzer_internal.h"
 #include "function_param_publication_owner.h"
+#include "function_param_flow_result_path.h"
 
 typedef enum
 {
@@ -27,24 +28,6 @@ typedef enum {
     FUNCTION_PARAM_FLOW_RESULT_ARGUMENT_DEPENDENT
 } FunctionParamFlowResultArgumentKind;
 
-#define FUNCTION_PARAM_FLOW_RESULT_PATH_LIMIT 64u
-#define FUNCTION_PARAM_FLOW_RESULT_BRANCH_LIMIT 16u
-
-/* A current result projection known to contain one backing origin. `fields`
- * is the shared prefix. With no branches it denotes that whole prefix (an
- * empty present prefix is the whole result). With branches it denotes the
- * union of the immediate child subtrees named in `branch_fields`. Keeping
- * sibling children prevents an origin in fields A and C from tainting the
- * disjoint field B; exceeding the bounded branch set collapses conservatively
- * to the whole prefix. Field identities come from the typed nominal result
- * publication; spelling alone is never a path fact. */
-typedef struct {
-    uint32_t fields[FUNCTION_PARAM_FLOW_RESULT_PATH_LIMIT];
-    size_t count;
-    uint32_t branch_fields[FUNCTION_PARAM_FLOW_RESULT_BRANCH_LIMIT];
-    size_t branch_count;
-    bool present;
-} FunctionParamFlowResultPath;
 
 typedef struct
 {
@@ -630,24 +613,6 @@ bool function_param_flow_call_result_argument_consumer_current(
 bool function_param_flow_call_result_restores_actual_current(
     FunctionParamFlowSummaryStore *store, ASTNode *caller, ASTNode *call,
     size_t actual_ordinal);
-/* Result-path algebra shared by the frame producer and its completed-frame
- * projections. Join retains sibling subtrees below the common prefix;
- * select returns the projection relative to a selected member and reports
- * disjoint fields. */
-void function_param_flow_result_path_clear(FunctionParamFlowResultPath *path);
-bool function_param_flow_result_path_valid(
-    const FunctionParamFlowResultPath *path);
-bool function_param_flow_result_path_equal(const FunctionParamFlowResultPath *left,
-    const FunctionParamFlowResultPath *right);
-bool function_param_flow_result_path_join(FunctionParamFlowResultPath *into,
-    const FunctionParamFlowResultPath *from);
-bool function_param_flow_result_path_prepend(uint32_t field,
-    const FunctionParamFlowResultPath *inside,
-    FunctionParamFlowResultPath *result);
-bool function_param_flow_result_path_select(
-    const FunctionParamFlowResultPath *carrier,
-    const FunctionParamFlowResultPath *selected,
-    FunctionParamFlowResultPath *result, bool *carries);
 bool function_param_flow_backing_binding_path_current(FunctionParamFlowSummaryStore *store,
     ASTNode *decl, FunctionParamFlowBackingFact *fact, uint32_t binding,
     const ASTNode *seed, const FunctionParamFlowResultPath *seed_path,
@@ -717,19 +682,6 @@ bool function_param_flow_backing_frame_current(FunctionParamFlowSummaryStore *st
     ASTNode *decl, size_t formal);
 bool function_param_flow_declared_result_rows_current(
     FunctionParamFlowSummaryStore *store, ASTNode *decl);
-/* Rows check memo (function_param_flow_rows_check_memo.c). `current`: the
- * last passed check of index `ordinal` still holds, its shape unchanged and
- * its repeated checks passing. `record` keeps a check in place of the last
- * one, when it passed on a settled shape, and in a solve only without
- * pending relations; it takes the lists of `reached` either way. `note` adds a node to a list once. */
-bool function_param_flow_rows_memo_current(FunctionParamFlowSummaryStore *store, size_t ordinal);
-void function_param_flow_rows_memo_record(FunctionParamFlowSummaryStore *store, size_t ordinal,
-    FunctionParamFlowRowsMemo *reached, bool passed);
-bool function_param_flow_rows_memo_note(ASTNode ***list, size_t *count, ASTNode *node);
-/* The verify mode's comparison: a full check reached what the memo holds. */
-bool function_param_flow_rows_memo_matches(const FunctionParamFlowSummaryStore *store, size_t ordinal,
-    const FunctionParamFlowRowsMemo *reached);
-void function_param_flow_rows_memo_destroy(FunctionParamFlowProgramPointIndex *index);
 bool function_param_flow_declared_result_closed(FunctionParamFlowSummaryStore *store,
     ASTNode *call, FunctionParamFlowBackingFact *consumer);
 FunctionParamFlowBackingFact *function_param_flow_declared_result_frame_current(
@@ -845,49 +797,5 @@ size_t function_param_flow_add(FunctionParamFlowSummaryStore *store,
     ASTNode *function_decl, size_t param_index);
 size_t function_param_flow_find(const FunctionParamFlowSummaryStore *store,
     uint32_t function_id, size_t param_index);
-/* The routine being evaluated read closure entry `read`; false when the read
- * list cannot grow, after the store failed closed. */
-bool function_param_flow_closure_read(FunctionParamFlowSummaryStore *store, size_t read);
-/* Closure entry `changed` changed: every evaluated entry of a routine that read
- * it is evaluated again in the next pass. */
-void function_param_flow_closure_changed(FunctionParamFlowSummaryStore *store, size_t changed);
-/* What a reader of an entry can see. Outputs only grow, so their count
- * stands for the set. */
-typedef struct {
-    unsigned mask;
-    bool storage, elements, buffer, unproved, pending, unsupported, ready, outputs_present;
-    bool result_path_ready;
-    FunctionParamFlowOutputProducer producer;
-    size_t outputs;
-    FunctionParamFlowResultPath result_path;
-} FunctionParamFlowEntryFacts;
-FunctionParamFlowEntryFacts function_param_flow_entry_facts(const FunctionParamFlowSummaryEntry *entry);
-bool function_param_flow_entry_facts_equal(FunctionParamFlowEntryFacts a, FunctionParamFlowEntryFacts b);
-/* One entry's summary from its body; `function_param_flow_evaluate` runs it as
- * the reader of what it demands. */
-unsigned function_param_flow_evaluate_body(FunctionParamFlowSummaryStore *store, size_t index);
-unsigned function_param_flow_evaluate(FunctionParamFlowSummaryStore *store, size_t index);
-bool function_param_flow_worklist_verified(FunctionParamFlowSummaryStore *store, ASTNode *site);
-bool function_param_flow_publication_demand_begin(SemanticContext *ctx, ASTNode *site);
-bool function_param_flow_publication_demand_end(SemanticContext *ctx);
-/* `summary` is what the formal's summary says so far; its RETURN bit lets a
- * returned value carry an alias of the formal. `*buffer_unkept` is set when
- * an Array formal's buffer may be reallocated or freed through it. */
-unsigned function_param_array_storage_unproved_in_program_points(
-    ASTNode *const *statements, size_t statement_count, ASTNode *const *roots, size_t count,
-    const SlotSummaryOrigin *origin, const SlotFunctionLookup *lookup, unsigned summary, bool *payload_read,
-    bool *buffer_unkept);
-/* No push or other reallocation or release reaches the buffer of the Array
- * formal through it, as the storage walk last settled; false when that is
- * not known. */
-bool function_param_flow_array_buffer_kept(SemanticContext *ctx, ASTNode *function_decl, size_t param_index);
-/* The same walk proving only the paths through one top-level `field` of a
- * struct formal; false when the formal is not proved through paths. */
-bool function_param_array_storage_field_unproved_in_program_points(
-    ASTNode *const *statements, size_t statement_count, ASTNode *const *roots, size_t count,
-    const SlotSummaryOrigin *origin, const SlotFunctionLookup *lookup, unsigned summary, const char *field,
-    bool writes_only, unsigned *failures, bool *payload_read);
-/* One entry's settled Array preservation failures, for the published snapshot. */
-unsigned function_param_flow_array_preservation_settled(FunctionParamFlowSummaryStore *store, size_t index);
 
 #endif

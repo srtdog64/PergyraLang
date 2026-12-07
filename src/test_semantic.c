@@ -98,6 +98,7 @@ test_semantic_enter_isolated_cwd(void)
 #include "tests/semantic/test_semantic_ownership_boundaries_part_a_2.cases.h"
 #include "tests/semantic/test_semantic_ownership_boundaries_part_b_1.cases.h"
 #include "tests/semantic/test_semantic_ownership_boundaries_part_b_2.cases.h"
+#include "tests/semantic/test_semantic_ownership_boundaries_part_b_3.cases.h"
 #include "tests/semantic/test_semantic_domain_part_a.cases.h"
 #include "tests/semantic/test_semantic_domain_part_b_1.cases.h"
 #include "tests/semantic/test_semantic_domain_part_b_2.cases.h"

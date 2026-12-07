@@ -943,6 +943,7 @@ test_mir_carries_region_escape_facts(void)
 #include "tests/mir/test_mir_lowering_part_a_2.cases.h"
 #include "tests/mir/test_mir_lowering_part_b_1.cases.h"
 #include "tests/mir/test_mir_lowering_part_b_2.cases.h"
+#include "tests/mir/test_mir_lowering_part_b_2_2.cases.h"
 #include "tests/mir/test_mir_lowering_part_b_3.cases.h"
 #include "tests/mir/test_mir_lowering_part_c.cases.h"
 #include "tests/mir/test_mir_lowering_source_local_facts.cases.h"
@@ -954,11 +955,20 @@ test_mir_carries_region_escape_facts(void)
 #include "tests/mir/test_mir_lowering_part_h.cases.h"
 #include "tests/mir/test_mir_lowering_part_h_2.cases.h"
 #include "tests/mir/test_mir_lowering_part_i.cases.h"
+#include "tests/mir/test_mir_lowering_part_i_2.cases.h"
 #include "tests/mir/test_mir_runtime_call_abi.cases.h"
 #include "tests/mir/test_mir_machine_contact_identity.cases.h"
 #include "tests/mir/test_mir_lexical_binding_identity.cases.h"
 #include "tests/mir/test_mir_lexical_binding_identity_part_2.cases.h"
 #include "tests/mir/test_mir_collection_ownership_validation.cases.h"
+#include "tests/mir/test_mir_collection_ownership_validation_2.cases.h"
+#include "tests/mir/test_mir_collection_ownership_validation_3.cases.h"
+#include "tests/mir/test_mir_collection_ownership_validation_4.cases.h"
+#include "tests/mir/test_mir_collection_ownership_validation_5.cases.h"
+#include "tests/mir/test_mir_collection_ownership_validation_6.cases.h"
+#include "tests/mir/test_mir_collection_ownership_validation_7.cases.h"
+#include "tests/mir/test_mir_collection_ownership_validation_8.cases.h"
+#include "tests/mir/test_mir_collection_ownership_validation_9.cases.h"
 #include "tests/mir/test_mir_collection_handoff.cases.h"
 
 static void
@@ -994,9 +1004,18 @@ test_mir_lowering(void)
     test_mir_lowering_part_h();
     test_mir_lowering_part_h_2();
     test_mir_lowering_part_i();
+    test_mir_lowering_part_i_2();
     test_mir_runtime_call_abi_facts();
     test_mir_machine_contact_identity();
     test_mir_collection_ownership_validation();
+    test_mir_collection_ownership_validation_2();
+    test_mir_collection_ownership_validation_3();
+    test_mir_collection_ownership_validation_4();
+    test_mir_collection_ownership_validation_5();
+    test_mir_collection_ownership_validation_6();
+    test_mir_collection_ownership_validation_7();
+    test_mir_collection_ownership_validation_8();
+    test_mir_collection_ownership_validation_9();
     test_mir_collection_handoff();
 }
 

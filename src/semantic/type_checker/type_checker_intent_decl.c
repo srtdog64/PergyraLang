@@ -7,6 +7,7 @@
 #include "type_checker_intent_compensation_coverage_internal.h"
 #include "type_checker_module_contract_internal.h"
 #include "../diag_codes.h"
+#include "type_checker_intent_internal.h"
 
 #include <stdlib.h>
 #include <string.h>

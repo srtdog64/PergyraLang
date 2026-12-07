@@ -16,6 +16,7 @@
 #include <string.h>
 
 #include "function_param_array_storage_walk_internal.h"
+#include "function_param_array_storage_walk.h"
 /* RESULT is a call result that holds storage of a path of the formal. */
 enum { STORAGE_ROOT_NONE, STORAGE_ROOT_FORMAL, STORAGE_ROOT_ALIAS, STORAGE_ROOT_RESULT };
 

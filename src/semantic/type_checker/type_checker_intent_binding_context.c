@@ -1,4 +1,5 @@
 #include "type_checker_internal.h"
+#include "type_checker_intent_internal.h"
 
 #include <string.h>
 

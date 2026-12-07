@@ -16,6 +16,7 @@
 #include <string.h>
 
 #include "function_param_array_storage_walk_internal.h"
+#include "function_param_array_storage_walk.h"
 static unsigned
 array_preservation_bits(const FunctionParamFlowSummaryEntry *entry)
 {

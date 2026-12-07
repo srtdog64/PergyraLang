@@ -2,6 +2,7 @@
 #include "type_checker_ability_ref_internal.h"
 #include "type_checker_decls_a_helpers_internal.h"
 #include "../diag_codes.h"
+#include "type_checker_intent_internal.h"
 
 #include <stdlib.h>
 #include <string.h>

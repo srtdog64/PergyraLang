@@ -11,6 +11,7 @@
 #include "type_checker_ability_ref_internal.h"
 
 #include "../../common/string_compat.h"
+#include "type_checker_intent_internal.h"
 
 #include <stdio.h>
 #include <stdlib.h>

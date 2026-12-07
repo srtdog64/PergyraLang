@@ -316,6 +316,8 @@ PARSER_SOURCES   = $(PARSER_DIR)/ast.c \
                    $(PARSER_DIR)/ast_identifier_ref_analysis.c \
                    $(PARSER_DIR)/ast_parallel_index_analysis.c \
                    $(PARSER_DIR)/ast_identity.c \
+                   $(PARSER_DIR)/ast_identity_node.c \
+                   $(PARSER_DIR)/ast_identity_api.c \
                    $(PARSER_DIR)/ast_thread_pool_analysis.c \
                    $(PARSER_DIR)/ast_async_constructors.c \
                    $(PARSER_DIR)/ast_destroy.c \
@@ -445,6 +447,7 @@ SEMANTIC_SOURCES = $(SEMANTIC_DIR)/type_system.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_type_constraint.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_resolution_helpers.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_resolution_graph_core.c \
+                   $(SEMANTIC_DIR)/type_checker/type_checker_resolution_graph_intern.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_resolution_graph_validate.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_resolution_graph_collect.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_resolution_graph_labels.c \
@@ -483,9 +486,11 @@ SEMANTIC_SOURCES = $(SEMANTIC_DIR)/type_system.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_host_overlay.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_host_helpers.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_host_index.c \
+                   $(SEMANTIC_DIR)/type_checker/type_checker_host_index_callee.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_host_lookup.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_host_resource.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_program.c \
+                   $(SEMANTIC_DIR)/type_checker/type_checker_program_predeclare.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_program_stats.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_func_decl.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_func_types.c \
@@ -547,14 +552,22 @@ SEMANTIC_SOURCES = $(SEMANTIC_DIR)/type_system.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_ownership_assign.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_ownership_array_store.c \
                    $(SEMANTIC_DIR)/collection_ownership_fact.c \
+                   $(SEMANTIC_DIR)/collection_ownership_fact_admission.c \
                    $(SEMANTIC_DIR)/collection_member_path_owner.c \
+                   $(SEMANTIC_DIR)/collection_member_move_path_owner.c \
                    $(SEMANTIC_DIR)/collection_published_member_carrier_owner.c \
                    $(SEMANTIC_DIR)/collection_ownership_fact_result.c \
+                   $(SEMANTIC_DIR)/collection_ownership_fact_mutation_effect.c \
+                   $(SEMANTIC_DIR)/collection_ownership_fact_owned_string_candidate.c \
+                   $(SEMANTIC_DIR)/collection_ownership_fact_owned_string_results.c \
                    $(SEMANTIC_DIR)/call_handoff_rule.c \
                    $(SEMANTIC_DIR)/collection_handoff_owner.c \
                    $(SEMANTIC_DIR)/collection_ownership_fact_member_transfer.c \
+                   $(SEMANTIC_DIR)/collection_ownership_fact_private_push_current.c \
                    $(SEMANTIC_DIR)/collection_moved_member_restoration_owner.c \
                    $(SEMANTIC_DIR)/indexed_string_borrow_owner.c \
+                   $(SEMANTIC_DIR)/indexed_string_borrow_argument.c \
+                   $(SEMANTIC_DIR)/indexed_string_borrow_records.c \
                    $(SEMANTIC_DIR)/map_string_payload_view_owner.c \
                    $(SEMANTIC_DIR)/call_argument_move_order_owner.c                    $(SEMANTIC_DIR)/owned_string_transfer_owner.c \
                    $(SEMANTIC_DIR)/member_element_borrow_carrier_owner.c \
@@ -566,19 +579,28 @@ SEMANTIC_SOURCES = $(SEMANTIC_DIR)/type_system.c \
                    $(SEMANTIC_DIR)/indexed_string_permanent_element.c \
                    $(SEMANTIC_DIR)/indexed_string_permanent_roles.c \
                    $(SEMANTIC_DIR)/indexed_string_definition_recipe.c \
+                   $(SEMANTIC_DIR)/indexed_string_definition_source.c \
                    $(SEMANTIC_DIR)/indexed_string_definition_flow.c \
                    $(SEMANTIC_DIR)/indexed_string_nonowner_risk.c \
+                   $(SEMANTIC_DIR)/indexed_string_nonowner_checks.c \
+                   $(SEMANTIC_DIR)/indexed_string_nonowner_receipts.c \
                    $(SEMANTIC_DIR)/indexed_string_nonowner_view.c \
                    $(SEMANTIC_DIR)/collection_ownership_fact_snapshot.c \
                    $(SEMANTIC_DIR)/collection_ownership_effect_capture.c \
                    $(SEMANTIC_DIR)/collection_ownership_source_snapshot.c \
+                   $(SEMANTIC_DIR)/collection_ownership_source_evaluation.c \
                    $(SEMANTIC_DIR)/string_window_extent.c \
                    $(SEMANTIC_DIR)/string_window_extent_relations.c \
                    $(SEMANTIC_DIR)/string_window_extent_finalize.c \
                    $(SEMANTIC_DIR)/collection_owned_element_requirement_owner.c \
+                   $(SEMANTIC_DIR)/collection_owned_element_requirement_record.c \
+                   $(SEMANTIC_DIR)/collection_owned_element_requirement_argument.c \
+                   $(SEMANTIC_DIR)/collection_owned_element_requirement_finalize.c \
                    $(SEMANTIC_DIR)/collection_owned_element_aggregate_capture_owner.c \
                    $(SEMANTIC_DIR)/collection_owned_element_graph_index_owner.c \
                    $(SEMANTIC_DIR)/collection_owned_element_member_requirement_owner.c \
+                   $(SEMANTIC_DIR)/collection_owned_element_aggregate_proof.c \
+                   $(SEMANTIC_DIR)/collection_owned_element_member_validation.c \
                    $(SEMANTIC_DIR)/array_storage_call_receipt_owner.c \
                    $(SEMANTIC_DIR)/array_storage_handoff_lifecycle_owner.c \
                    $(SEMANTIC_DIR)/array_storage_release_owner.c \
@@ -586,12 +608,18 @@ SEMANTIC_SOURCES = $(SEMANTIC_DIR)/type_system.c \
                    $(SEMANTIC_DIR)/indexed_string_borrow_receipts.c \
                    $(SEMANTIC_DIR)/indexed_string_loop_loan_owner.c \
                    $(SEMANTIC_DIR)/default_aggregate_move_owner.c \
+                   $(SEMANTIC_DIR)/default_aggregate_move_walk.c \
                    $(SEMANTIC_DIR)/default_aggregate_call_move_owner.c \
+                   $(SEMANTIC_DIR)/default_aggregate_call_move_apply.c \
                    $(SEMANTIC_DIR)/default_aggregate_move_rule.c \
                    $(SEMANTIC_DIR)/default_aggregate_copy_owner.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_read_path_owner.c \
                    $(SEMANTIC_DIR)/allocator_lane_loan_owner.c \
                    $(SEMANTIC_DIR)/formal_string_store_landing_owner.c \
+                   $(SEMANTIC_DIR)/formal_string_store_landing_candidates.c \
+                   $(SEMANTIC_DIR)/formal_string_store_landing_selection.c \
+                   $(SEMANTIC_DIR)/formal_string_store_landing_finalize.c \
+                   $(SEMANTIC_DIR)/formal_string_store_landing_select_owned.c \
                    $(SEMANTIC_DIR)/loan_copy_landing_owner.c \
                    $(SEMANTIC_DIR)/indexed_string_named_call_owner.c \
                    $(SEMANTIC_DIR)/indexed_string_call_release_owner.c \
@@ -600,12 +628,14 @@ SEMANTIC_SOURCES = $(SEMANTIC_DIR)/type_system.c \
                    $(SEMANTIC_DIR)/array_storage_deferred_finalization_owner.c \
                    $(SEMANTIC_DIR)/array_storage_deferred_preservation_owner.c \
                    $(SEMANTIC_DIR)/array_storage_result_owner.c \
+                   $(SEMANTIC_DIR)/array_storage_result_current.c \
                    $(SEMANTIC_DIR)/array_storage_deferred_string_read_owner.c \
                    $(SEMANTIC_DIR)/array_storage_element_receipt_owner.c \
                    $(SEMANTIC_DIR)/array_storage_element_path_owner.c \
                    $(SEMANTIC_DIR)/array_storage_element_lifetime_owner.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_ownership_boundaries.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_ownership_call.c \
+                   $(SEMANTIC_DIR)/type_checker/type_checker_ownership_call_boundary.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_ownership_destructure.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_ownership_let.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_local_name_rule.c \
@@ -616,6 +646,8 @@ SEMANTIC_SOURCES = $(SEMANTIC_DIR)/type_system.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_ownership_let_view.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_ownership_let_slot_claim.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_ownership_param_summary.c \
+                   $(SEMANTIC_DIR)/type_checker/type_checker_ownership_param_escapes.c \
+                   $(SEMANTIC_DIR)/type_checker/type_checker_ownership_loan_admission.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_flow_loan_owner_proof.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_ownership_return.c \
                     $(SEMANTIC_DIR)/type_checker/type_checker_channel_transport.c \
@@ -630,6 +662,7 @@ SEMANTIC_SOURCES = $(SEMANTIC_DIR)/type_system.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_expr_lambda.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_expr.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_expr_member.c \
+                   $(SEMANTIC_DIR)/type_checker/type_checker_expr_member_access.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_lambda_capture.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_expr_names.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_expr_ops.c \
@@ -659,6 +692,7 @@ SEMANTIC_SOURCES = $(SEMANTIC_DIR)/type_system.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_builtins_stdlib_map.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_builtins_stdlib_collections.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_builtins_stdlib_array.c \
+                   $(SEMANTIC_DIR)/type_checker/type_checker_builtins_stdlib_array_operations.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_builtins_stdlib_channel_transport.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_builtins_stdlib_variant.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_builtins_stdlib_body.c \
@@ -711,13 +745,21 @@ SEMANTIC_SOURCES = $(SEMANTIC_DIR)/type_system.c \
                    $(SEMANTIC_DIR)/slot_analyzer_escape.c \
                    $(SEMANTIC_DIR)/slot_analyzer_summary.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_flow_summary.c \
+                   $(SEMANTIC_DIR)/function_param_flow/function_param_flow_evaluate_body.c \
+                   $(SEMANTIC_DIR)/function_param_flow/function_param_flow_summary_demand.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_flow_entry_index.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_flow_closure_worklist.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_flow_program_point_index_owner.c \
+                   $(SEMANTIC_DIR)/function_param_flow/function_param_flow_program_point_build.c \
+                   $(SEMANTIC_DIR)/function_param_flow/function_param_flow_no_store_graph.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_flow_consumer_navigation.c \
+                   $(SEMANTIC_DIR)/function_param_flow/function_param_flow_result_paths.c \
+                   $(SEMANTIC_DIR)/function_param_flow/function_param_flow_backing_effects.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_flow_copy_cut_owner.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_flow_declared_result_frame.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_flow_backing_dependencies.c \
+                   $(SEMANTIC_DIR)/function_param_flow/function_param_flow_backing_origin.c \
+                   $(SEMANTIC_DIR)/function_param_flow/function_param_flow_backing_consumers.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_flow_backing_destinations.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_array_storage_walk_identity_owner.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_array_storage_program_point_owner.c \
@@ -726,20 +768,28 @@ SEMANTIC_SOURCES = $(SEMANTIC_DIR)/type_system.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_publication_private_array_mutation.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_flow_fact_snapshot.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_flow_claim_publication.c \
+                   $(SEMANTIC_DIR)/function_param_flow/function_param_flow_readfile_claims.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_flow_loan_order.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_publication_owner.c \
+                   $(SEMANTIC_DIR)/function_param_flow/function_param_publication_calls.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_publication_values.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_publication_routines.c \
+                   $(SEMANTIC_DIR)/function_param_flow/function_param_publication_body_calls.c \
+                   $(SEMANTIC_DIR)/function_param_flow/function_param_publication_checked_calls.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_publication_result_relation.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_publication_deferred.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_publication_empty_collection.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_value_borrow_owner.c \
                    $(SEMANTIC_DIR)/typed_map_query_fact_owner.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_flow_store_destroy.c \
+                   $(SEMANTIC_DIR)/function_param_flow/function_param_flow_pending_relations.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_flow_backing_rows_capture.c \
+                   $(SEMANTIC_DIR)/function_param_flow/function_param_flow_backing_rows_capture_target.c \
+                   $(SEMANTIC_DIR)/function_param_flow/function_param_flow_backing_rows_capture_entry.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_flow_rows_check_memo.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_flow_intent_call.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_flow_input_claims.c \
+                   $(SEMANTIC_DIR)/function_param_flow/function_param_flow_claims_snapshot.c \
                    $(SEMANTIC_DIR)/iteration_type_fact.c \
                    $(SEMANTIC_DIR)/destructure_type_fact.c \
                    $(SEMANTIC_DIR)/lifecycle_state.c \
@@ -753,6 +803,7 @@ SEMANTIC_SOURCES = $(SEMANTIC_DIR)/type_system.c \
                    $(SEMANTIC_DIR)/region_retention_summary_user.c \
                    $(SEMANTIC_DIR)/semantic_landing_fixed_point_owner.c \
                    $(SEMANTIC_DIR)/semantic.c \
+                   $(SEMANTIC_DIR)/semantic_result.c \
                    $(SEMANTIC_DIR)/semantic_diagnostic_json.c
 CODEGEN_SOURCES  = $(CODEGEN_DIR)/c/transpiler_allocator_builtin_emit.c \
                    $(CODEGEN_DIR)/c/transpiler_text_builder_builtin_emit.c \
@@ -1016,6 +1067,7 @@ COMPILER_SOURCES = $(COMPILER_DIR)/compiler.c \
                    $(COMPILER_DIR)/air/air_names.c \
                    $(COMPILER_DIR)/air/air_drift.c \
                    $(COMPILER_DIR)/air.c \
+                   $(COMPILER_DIR)/air_synthesis.c \
                    $(COMPILER_DIR)/air/air_boundary.c \
                    $(COMPILER_DIR)/air/air_boundary_walk.c \
                    $(COMPILER_DIR)/air/air_dump.c \
@@ -1056,6 +1108,7 @@ COMPILER_SOURCES = $(COMPILER_DIR)/compiler.c \
                     $(COMPILER_DIR)/rir/rir_validation_dir.c \
                     $(COMPILER_DIR)/rir/rir_flow_state.c \
                     $(COMPILER_DIR)/rir/rir_flow.c \
+                    $(COMPILER_DIR)/rir/rir_flow_enrichment.c \
                     $(COMPILER_DIR)/rir/rir_resource_flow_symbols.c \
                     $(COMPILER_DIR)/rir/rir_facts.c \
                    $(COMPILER_DIR)/rir/rir_scope_storage.c \
@@ -1078,6 +1131,7 @@ COMPILER_SOURCES = $(COMPILER_DIR)/compiler.c \
                    $(COMPILER_DIR)/mir/mir_region_escape_facts.c \
                    $(COMPILER_DIR)/mir/mir_hir_block_projection.c \
                    $(COMPILER_DIR)/mir/mir_hir_fact_transfer.c \
+                   $(COMPILER_DIR)/mir/mir_hir_flow_fact_copy.c \
                    $(COMPILER_DIR)/mir/mir_iteration_type_facts.c \
                    $(COMPILER_DIR)/mir/mir_destructure_type_facts.c \
                    $(COMPILER_DIR)/mir/mir_timing.c \
@@ -1085,17 +1139,24 @@ COMPILER_SOURCES = $(COMPILER_DIR)/compiler.c \
                    $(COMPILER_DIR)/mir/mir_generic_method_specialization.c \
                    $(COMPILER_DIR)/mir/mir_generic_method_specialization_validate.c \
                    $(COMPILER_DIR)/mir/mir_branch_source_facts.c \
+                   $(COMPILER_DIR)/mir/mir_branch_case_facts.c \
                    $(COMPILER_DIR)/mir/mir_branch_collection_transitions.c \
+                   $(COMPILER_DIR)/mir/mir_collection_owned_birth.c \
+                   $(COMPILER_DIR)/mir/mir_collection_deferred_retirements.c \
+                   $(COMPILER_DIR)/mir/mir_collection_transition_validation.c \
                    $(COMPILER_DIR)/mir/mir_loop_collection_cleanup.c \
+                   $(COMPILER_DIR)/mir/mir_loop_collection_cleanup_synthesis.c \
                    $(COMPILER_DIR)/mir/mir_inout_member_copyout_owner.c \
                    $(COMPILER_DIR)/collection_owned_local_transition_owner.c \
                    $(COMPILER_DIR)/hir/hir_collection_owned_local_transition_adapter.c \
+                   $(COMPILER_DIR)/hir/hir_collection_source_execution.c \
                    $(COMPILER_DIR)/mir/mir_signature_metadata.c \
                    $(COMPILER_DIR)/mir/mir_source_provenance.c \
                    $(COMPILER_DIR)/mir/mir_source_shape.c \
                    $(COMPILER_DIR)/mir/mir_source_lifecycle_shape.c \
                    $(COMPILER_DIR)/mir/mir_source_node_name.c \
                    $(COMPILER_DIR)/mir/mir_source_local_types.c \
+                   $(COMPILER_DIR)/mir/mir_source_local_types_capture.c \
                    $(COMPILER_DIR)/mir/mir_source_local_type_shape.c \
                    $(COMPILER_DIR)/mir/mir_source_local_expr_binding_facts.c \
                    $(COMPILER_DIR)/mir/mir_source_local_expr_call_facts.c \
@@ -1105,6 +1166,7 @@ COMPILER_SOURCES = $(COMPILER_DIR)/compiler.c \
                    $(COMPILER_DIR)/mir/mir_names.c \
                    $(COMPILER_DIR)/mir/mir_lifecycle.c \
                    $(COMPILER_DIR)/mir/mir_json_dump.c \
+                   $(COMPILER_DIR)/mir/mir_json_dump_collection_facts.c \
                    $(COMPILER_DIR)/mir/mir_json_local_ref.c \
                    $(COMPILER_DIR)/mir/mir_json_dump_intent_execution.c \
                    $(COMPILER_DIR)/mir/mir_json_dump_decl.c \
@@ -1210,6 +1272,7 @@ COMPILER_SOURCES = $(COMPILER_DIR)/compiler.c \
                    $(COMPILER_DIR)/module_normalizer_shadow.c \
                    $(COMPILER_DIR)/import_stack.c \
                    $(COMPILER_DIR)/import_resolver.c \
+                   $(COMPILER_DIR)/import_resolver_program_load.c \
                    $(COMPILER_DIR)/import_resolver_paths.c \
                    $(COMPILER_DIR)/driver_app.c \
                    $(COMPILER_DIR)/driver_usage.c \
@@ -1250,6 +1313,7 @@ ifneq ($(LLVM_ENABLED),0)
                         $(CODEGEN_DIR)/llvm/llvm_debug_flags.c \
                         $(CODEGEN_DIR)/llvm/llvm_type.c \
                    $(CODEGEN_DIR)/llvm/llvm_api.c \
+                   $(CODEGEN_DIR)/llvm/llvm_api_codegen_entry.c \
                    $(CODEGEN_DIR)/llvm/llvm_target_machine.c \
                    $(CODEGEN_DIR)/llvm/llvm_backend_generic.c \
                    $(CODEGEN_DIR)/llvm/llvm_pipeline.c \
@@ -1290,6 +1354,7 @@ ifneq ($(LLVM_ENABLED),0)
                         $(CODEGEN_DIR)/llvm/llvm_mir_await_emit.c \
                         $(CODEGEN_DIR)/llvm/llvm_mir_bind_emit.c \
                         $(CODEGEN_DIR)/llvm/llvm_mir_block_emit.c \
+                        $(CODEGEN_DIR)/llvm/llvm_mir_block_exprs_emit.c \
                         $(CODEGEN_DIR)/llvm/llvm_mir_block_scope.c \
                         $(CODEGEN_DIR)/llvm/llvm_mir_lifecycle_emit.c \
                         $(CODEGEN_DIR)/llvm/llvm_mir_host_field.c \
@@ -1301,6 +1366,7 @@ ifneq ($(LLVM_ENABLED),0)
                         $(CODEGEN_DIR)/llvm/llvm_mir_store_coercion.c \
                         $(CODEGEN_DIR)/llvm/llvm_mir_async_fact.c \
                         $(CODEGEN_DIR)/llvm/llvm_mir_local_emit.c \
+                        $(CODEGEN_DIR)/llvm/llvm_mir_local_allocas.c \
                         $(CODEGEN_DIR)/llvm/llvm_mir_local_array_registry.c \
                         $(CODEGEN_DIR)/llvm/llvm_mir_local_expected_type.c \
                         $(CODEGEN_DIR)/llvm/llvm_mir_local_element_type.c \
@@ -1355,6 +1421,7 @@ ifneq ($(LLVM_ENABLED),0)
                         $(CODEGEN_DIR)/llvm/llvm_expr_call_list_extended.c \
                         $(CODEGEN_DIR)/llvm/llvm_expr_call_collections_require.c \
                         $(CODEGEN_DIR)/llvm/llvm_expr_call_dispatch.c \
+                        $(CODEGEN_DIR)/llvm/llvm_expr_call_builtin_families.c \
                         $(CODEGEN_DIR)/llvm/llvm_expr_call_intent_policy.c \
                         $(CODEGEN_DIR)/llvm/llvm_expr_call_errors.c \
                         $(CODEGEN_DIR)/llvm/llvm_expr_call_hosted.c \
@@ -1604,6 +1671,7 @@ FRONTEND_OBJECTS = $(COMMON_OBJECTS) $(LEXER_OBJECTS) $(PARSER_OBJECTS) \
                    $(LLVM_BACKEND_OBJECTS) $(RUNTIME_LIB_OBJECTS)
 SEMANTIC_LINK_SUPPORT = $(BUILD_DIR)/compiler/import_stack.o \
                         $(BUILD_DIR)/compiler/import_resolver.o \
+                        $(BUILD_DIR)/compiler/import_resolver_program_load.o \
                         $(BUILD_DIR)/compiler/import_resolver_paths.o \
                         $(BUILD_DIR)/compiler/module_normalizer.o \
                         $(BUILD_DIR)/compiler/module_normalizer_refs.o \
@@ -1632,6 +1700,7 @@ HIR_CORE_OBJECTS = $(BUILD_DIR)/compiler/hir/hir_analysis.o \
                    $(BUILD_DIR)/compiler/hir/hir_semantic_fact_projection.o \
                    $(BUILD_DIR)/compiler/collection_owned_local_transition_owner.o \
                    $(BUILD_DIR)/compiler/hir/hir_collection_owned_local_transition_adapter.o \
+                   $(BUILD_DIR)/compiler/hir/hir_collection_source_execution.o \
                    $(BUILD_DIR)/compiler/hir/hir_region_escape_facts.o \
                    $(BUILD_DIR)/compiler/hir/hir_region_escape_validate.o \
                    $(BUILD_DIR)/compiler/hir.o \
@@ -1649,6 +1718,7 @@ RIR_CORE_OBJECTS = $(BUILD_DIR)/compiler/rir.o \
                     $(BUILD_DIR)/compiler/rir/rir_validation_dir.o \
                     $(BUILD_DIR)/compiler/rir/rir_flow_state.o \
                     $(BUILD_DIR)/compiler/rir/rir_flow.o \
+                    $(BUILD_DIR)/compiler/rir/rir_flow_enrichment.o \
                     $(BUILD_DIR)/compiler/rir/rir_resource_flow_symbols.o \
                     $(BUILD_DIR)/compiler/rir/rir_dump_json.o \
                    $(BUILD_DIR)/compiler/rir/rir_facts.o \
@@ -1665,6 +1735,7 @@ AIR_CORE_OBJECTS = $(BUILD_DIR)/compiler/air/air_names.o \
                    $(BUILD_DIR)/compiler/air/air_drift.o \
                    $(BUILD_DIR)/compiler/io_boundary_builtin.o \
                    $(BUILD_DIR)/compiler/air.o \
+                   $(BUILD_DIR)/compiler/air_synthesis.o \
                    $(BUILD_DIR)/compiler/air/air_boundary.o \
                    $(BUILD_DIR)/compiler/air/air_boundary_walk.o \
                    $(BUILD_DIR)/compiler/air/air_dump.o \
@@ -1702,6 +1773,7 @@ MIR_CORE_OBJECTS = $(BUILD_DIR)/compiler/mir.o \
                    $(BUILD_DIR)/compiler/mir/mir_region_escape_facts.o \
                    $(BUILD_DIR)/compiler/mir/mir_hir_block_projection.o \
                    $(BUILD_DIR)/compiler/mir/mir_hir_fact_transfer.o \
+                   $(BUILD_DIR)/compiler/mir/mir_hir_flow_fact_copy.o \
                    $(BUILD_DIR)/compiler/mir/mir_iteration_type_facts.o \
                    $(BUILD_DIR)/compiler/mir/mir_destructure_type_facts.o \
                    $(BUILD_DIR)/compiler/mir/mir_json_dump_flow.o \
@@ -1711,8 +1783,13 @@ MIR_CORE_OBJECTS = $(BUILD_DIR)/compiler/mir.o \
                    $(BUILD_DIR)/compiler/mir/mir_generic_method_specialization.o \
                    $(BUILD_DIR)/compiler/mir/mir_generic_method_specialization_validate.o \
                    $(BUILD_DIR)/compiler/mir/mir_branch_source_facts.o \
+                   $(BUILD_DIR)/compiler/mir/mir_branch_case_facts.o \
                    $(BUILD_DIR)/compiler/mir/mir_branch_collection_transitions.o \
+                   $(BUILD_DIR)/compiler/mir/mir_collection_owned_birth.o \
+                   $(BUILD_DIR)/compiler/mir/mir_collection_deferred_retirements.o \
+                   $(BUILD_DIR)/compiler/mir/mir_collection_transition_validation.o \
                    $(BUILD_DIR)/compiler/mir/mir_loop_collection_cleanup.o \
+                   $(BUILD_DIR)/compiler/mir/mir_loop_collection_cleanup_synthesis.o \
                    $(BUILD_DIR)/compiler/mir/mir_inout_member_copyout_owner.o \
                    $(BUILD_DIR)/compiler/mir/mir_speculation_facts.o \
                    $(BUILD_DIR)/compiler/mir/mir_signature_metadata.o \
@@ -1721,6 +1798,7 @@ MIR_CORE_OBJECTS = $(BUILD_DIR)/compiler/mir.o \
                    $(BUILD_DIR)/compiler/mir/mir_source_lifecycle_shape.o \
                    $(BUILD_DIR)/compiler/mir/mir_source_node_name.o \
                    $(BUILD_DIR)/compiler/mir/mir_source_local_types.o \
+                   $(BUILD_DIR)/compiler/mir/mir_source_local_types_capture.o \
                    $(BUILD_DIR)/compiler/mir/mir_source_local_type_shape.o \
                    $(BUILD_DIR)/compiler/mir/mir_source_local_expr_binding_facts.o \
                    $(BUILD_DIR)/compiler/mir/mir_source_local_expr_call_facts.o \
@@ -1729,6 +1807,7 @@ MIR_CORE_OBJECTS = $(BUILD_DIR)/compiler/mir.o \
                    $(BUILD_DIR)/compiler/mir/mir_names.o \
                    $(BUILD_DIR)/compiler/mir/mir_lifecycle.o \
                    $(BUILD_DIR)/compiler/mir/mir_json_dump.o \
+                   $(BUILD_DIR)/compiler/mir/mir_json_dump_collection_facts.o \
                    $(BUILD_DIR)/compiler/mir/mir_json_local_ref.o \
                    $(BUILD_DIR)/compiler/mir/mir_json_dump_intent_execution.o \
                    $(BUILD_DIR)/compiler/mir/mir_json_dump_decl.o \
@@ -2083,11 +2162,13 @@ readonly-map-query-fact-phase-test: $(BIN_DIR)/readonly_map_query_fact_phase_uni
 
 # Fault injection stays in test-only objects; normal semantic/parser objects
 # and the compiler's fatal AST-node allocation boundary are unchanged.
-LANDING_ALLOC_TEST_OBJECTS = $(addprefix $(BUILD_DIR)/tests/landing_alloc_,ast_identity.o ast_constructors.o ast.o formal_string_store_landing_owner.o)
-LANDING_ALLOC_REPLACED_OBJECTS = $(addprefix $(BUILD_DIR)/,parser/ast_identity.o parser/ast_constructors.o parser/ast.o semantic/formal_string_store_landing_owner.o)
+LANDING_ALLOC_FORMAL_STORE_OBJECTS = $(addsuffix .o,$(addprefix formal_string_store_landing_,owner candidates selection finalize select_owned))
+LANDING_ALLOC_AST_IDENTITY_OBJECTS = ast_identity.o ast_identity_node.o ast_identity_api.o
+LANDING_ALLOC_TEST_OBJECTS = $(addprefix $(BUILD_DIR)/tests/landing_alloc_,$(LANDING_ALLOC_AST_IDENTITY_OBJECTS) ast_constructors.o ast.o $(LANDING_ALLOC_FORMAL_STORE_OBJECTS))
+LANDING_ALLOC_REPLACED_OBJECTS = $(addprefix $(BUILD_DIR)/,$(addprefix parser/,$(LANDING_ALLOC_AST_IDENTITY_OBJECTS)) parser/ast_constructors.o parser/ast.o $(addprefix semantic/,$(LANDING_ALLOC_FORMAL_STORE_OBJECTS)))
 LANDING_ALLOC_TEST_DEFINES = -Dmalloc=pgy_landing_test_malloc -Drealloc=pgy_landing_test_realloc
 
-$(BUILD_DIR)/tests/landing_alloc_ast_identity.o: $(SRC_DIR)/parser/ast_identity.c
+$(addprefix $(BUILD_DIR)/tests/landing_alloc_,$(LANDING_ALLOC_AST_IDENTITY_OBJECTS)): $(BUILD_DIR)/tests/landing_alloc_%.o: $(SRC_DIR)/parser/%.c
 	@$(call pgy_mkdir_p,$(dir $@))
 	$(CC) $(CFLAGS) $(DEPFLAGS) $(LANDING_ALLOC_TEST_DEFINES) -Dcalloc=pgy_landing_test_calloc -c $< -o $@
 
@@ -2099,7 +2180,7 @@ $(BUILD_DIR)/tests/landing_alloc_ast.o: $(SRC_DIR)/parser/ast.c
 	@$(call pgy_mkdir_p,$(dir $@))
 	$(CC) $(CFLAGS) $(DEPFLAGS) $(LANDING_ALLOC_TEST_DEFINES) -c $< -o $@
 
-$(BUILD_DIR)/tests/landing_alloc_formal_string_store_landing_owner.o: $(SRC_DIR)/semantic/formal_string_store_landing_owner.c
+$(BUILD_DIR)/tests/landing_alloc_formal_string_store_landing_%.o: $(SRC_DIR)/semantic/formal_string_store_landing_%.c
 	@$(call pgy_mkdir_p,$(dir $@))
 	$(CC) $(CFLAGS) $(DEPFLAGS) $(LANDING_ALLOC_TEST_DEFINES) -c $< -o $@
 

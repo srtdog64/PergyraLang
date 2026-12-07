@@ -1,4 +1,5 @@
 #include "type_checker_internal.h"
+#include "type_checker_intent_internal.h"
 
 Type *
 intent_resolve_type_ref(ASTNode *type_ref, SemanticContext *ctx)

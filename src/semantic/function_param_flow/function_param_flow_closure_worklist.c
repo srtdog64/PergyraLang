@@ -12,6 +12,7 @@
 #include <stdlib.h>
 
 #include "function_param_flow_summary_internal.h"
+#include "function_param_flow_closure_worklist.h"
 
 /* A read is recorded after the demanded entry answered, so a change made
  * while answering it is already seen. A routine, not one entry, is the
