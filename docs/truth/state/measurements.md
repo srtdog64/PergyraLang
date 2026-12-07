@@ -11,23 +11,22 @@ run keeps a 14 GiB address-space limit and 1,800 s per target.
 
 | Driver | Target | Wall time | Peak RSS (KiB) | Outcome |
 |---|---|---:|---:|---|
-| `ec79208ba` | C | 22:45.75 | 10,210,260 | Exit 1 at collection ownership transition 7377 |
-| `ec79208ba` | LLVM | 22:47.13 | 10,210,292 | Exit 1 at collection ownership transition 7377 |
+| `27d478f43` | C | 24:40.34 | 10,350,144 | Exit 1 at collection ownership transition 7564 |
+| `50565ee43` | C | 1:11.23 | 10,350,240 | Exit 1 at 7564, same diagnostic |
+| `50565ee43` | LLVM | 1:11.71 | 10,349,984 | Exit 1 at 7564, same diagnostic |
 
-[Run](../evidence/2026-12-04_drv2_named_return_and_bool_literal.md). Both
-targets refused before final lifetime verification and emission, and
-neither published an artifact. The preceding stops on this input were 6150
-([run](../evidence/2026-12-04_drv2_owned_record_array_replay.md)), 4954
-([run](../evidence/2026-12-03_drv2_inout_loop_reentry_replay.md)) and 4439
-([run](../evidence/2026-12-03_drv2_returned_clone_replay.md)). Wall time
-rose from 894 s at the 4954 stop to 1,366 s, and peak RSS from 8.1 GiB to
-9.7 GiB.
+[Run](../evidence/2026-12-08_drv2_consumer_repeated_work.md). No target
+reached final lifetime verification or emission, and none published an
+artifact. `13d31d6e1` removed two repeated operations, so wall time is far
+from its limit. Address space peaks at 9.9 GiB of 14 GiB at the stop, and
+the stages after 7564 have never run on this input: memory is the next
+limit. Earlier stops on this input were 7377 (22:45,
+[run](../evidence/2026-12-04_drv2_named_return_and_bool_literal.md)), 6150,
+4954 (894 s) and 4439.
 
 The 1438 stop of
 [2026-11-18](../../audits/selfhost_full_mir_independent_refusal_census_2026-11-18.md)
 was on a different, 418,865,243-byte input and is not comparable.
-
-The head driver (`a4aa10215` and later) has not been run on the input.
 
 ## Default-route parity
 
