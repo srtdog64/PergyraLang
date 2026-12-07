@@ -1,0 +1,35 @@
+// A parallel join gives primitive values only, so its result is a fresh
+// Array the routine may return, and a join that only reads its formal keeps
+// the caller's descriptor for the next call.
+func Damage(power: Int, morale: Int) -> Int {
+    return power * morale;
+}
+
+func PartyDamage(powers: Array<Int>, morale: Int) -> Array<Int> {
+    let damage: Array<Int> = parallel (power in powers) join with all {
+        give Damage(power, morale);
+    };
+    return damage;
+}
+
+func TotalOf(values: Array<Int>) -> Int {
+    let total: Int = parallel (value in values) join with sum {
+        give value;
+    };
+    return total;
+}
+
+func HighestOf(values: Array<Int>) -> Int {
+    let top: Int = parallel (value in values) join with max {
+        give value;
+    };
+    return top;
+}
+
+func Main() -> Int {
+    let powers: Array<Int> = [2, 3];
+    let damage: Array<Int> = PartyDamage(powers, 10);
+    let total: Int = TotalOf(damage);
+    let top: Int = HighestOf(damage);
+    return total + top + powers[0] - 82;
+}

@@ -765,6 +765,9 @@ release_lifetime_refusals = {
     # formal's storage, so the call moves the argument it came from.
     "empty_collection_replaced_by_formal_invalid": [
         (*released_refusal, 19, 14), (*released_refusal, 20, 38)],
+    # A join reads its formal by value; returning the formal itself still
+    # proves no fresh result for the caller.
+    "parallel_join_formal_returned_invalid": [(*borrow_refusal, 13, 28)],
     "world_method_overlapping_moving_arguments_invalid": [
         (*borrow_refusal, 21, 34)],
     # A generic formal returned in a fresh Array moves at every call
@@ -1964,6 +1967,8 @@ paired = (
     ("zone_field_shared_parameter_store_invalid", False),
     ("empty_collection_filled_in_loop_valid", True),
     ("empty_collection_replaced_by_formal_invalid", False),
+    ("parallel_join_result_returned_valid", True),
+    ("parallel_join_formal_returned_invalid", False),
     ("intent_step_action_route_valid", True),
     ("intent_action_stores_by_value_moves_landed_valid", True),
     ("intent_aggregate_readonly_boundary_valid", True),
