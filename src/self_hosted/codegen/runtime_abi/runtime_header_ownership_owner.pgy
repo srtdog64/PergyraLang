@@ -34,24 +34,32 @@ func RuntimeCHeaderOwnsScalarLog(
         uses_task_observation;
 }
 
-func RuntimeCHeaderOwnsBoolToString(
+// pgy_runtime.h defines pgy_bool_to_string, pgy_print and pgy_log_bool.
+// The Slot and machine-layer preamble includes it as well as the headers
+// above, so a program that has it must not define them again.
+func RuntimeCHeaderOwnsScalarText(
+    uses_slot: Bool, uses_machine_layer: Bool,
     uses_box_array: Bool, uses_list: Bool, uses_queue: Bool, uses_set: Bool,
     uses_artifact_transaction: Bool, uses_intent_observability: Bool,
     uses_hashmap: Bool, uses_task_observation: Bool
 ) -> Bool {
-    return RuntimeCHeaderOwnsScalarLog(
+    return uses_slot || uses_machine_layer || RuntimeCHeaderOwnsScalarLog(
         uses_box_array, uses_list, uses_queue, uses_set,
         uses_artifact_transaction, uses_intent_observability, uses_hashmap,
         uses_task_observation
     );
 }
 
-func RuntimeCHeaderOwnsPrint(
+// The string Log entry. A machine-layer program defines its own pgy_log
+// after the preamble removes the header's pgy_log macro; every other program
+// with the header calls the macro, so the preamble must keep it.
+func RuntimeCHeaderOwnsStringLog(
+    uses_slot: Bool,
     uses_box_array: Bool, uses_list: Bool, uses_queue: Bool, uses_set: Bool,
     uses_artifact_transaction: Bool, uses_intent_observability: Bool,
     uses_hashmap: Bool, uses_task_observation: Bool
 ) -> Bool {
-    return RuntimeCHeaderOwnsScalarLog(
+    return uses_slot || RuntimeCHeaderOwnsScalarLog(
         uses_box_array, uses_list, uses_queue, uses_set,
         uses_artifact_transaction, uses_intent_observability, uses_hashmap,
         uses_task_observation

@@ -460,7 +460,9 @@ func GenerateCUnitFromReadySemanticFacts(
     let output: TextBuilder = TextBuilderNew(4096);
     TextBuilderAppend(output, "#include <stdio.h>\n");
     TextBuilderAppend(output, "#include <stdint.h>\n");
-    if usage.uses_machine_layer || usage.uses_slot { TextBuilderAppend(output, CompilerRuntimeCallAbiResourceRuntimeCPreamble(uses_log)); }
+    let header_owns_scalar_text: Bool = RuntimeCHeaderOwnsScalarText(usage.uses_slot, usage.uses_machine_layer, usage.uses_box_array, uses_list, uses_queue, uses_set, uses_artifact_transaction, uses_intent_observability, uses_hashmap, uses_host_runtime);
+    let header_owns_string_log: Bool = RuntimeCHeaderOwnsStringLog(usage.uses_slot, usage.uses_box_array, uses_list, uses_queue, uses_set, uses_artifact_transaction, uses_intent_observability, uses_hashmap, uses_host_runtime);
+    if usage.uses_machine_layer || usage.uses_slot { TextBuilderAppend(output, CompilerRuntimeCallAbiResourceRuntimeCPreamble(uses_log && !header_owns_string_log)); }
     if uses_bool {
         TextBuilderAppend(output, "#include <stdbool.h>\n");
     }
@@ -485,15 +487,9 @@ func GenerateCUnitFromReadySemanticFacts(
     TextBuilderAppend(output, CheckedBuiltinRuntimeCProgramBlock());
     if usage.uses_spawn { TextBuilderAppend(output, SpawnRuntimeCBlock()); }
     if uses_log {
-        TextBuilderAppend(output, StringRuntimeCLogMaterializationBlock(
-            usage.uses_slot || RuntimeCHeaderOwnsScalarLog(usage.uses_box_array, uses_list, uses_queue, uses_set, uses_artifact_transaction, uses_intent_observability, uses_hashmap, uses_host_runtime),
-            usage.uses_machine_layer || usage.uses_slot || RuntimeCHeaderOwnsScalarLog(usage.uses_box_array, uses_list, uses_queue, uses_set, uses_artifact_transaction, uses_intent_observability, uses_hashmap, uses_host_runtime)
-        ));
+        TextBuilderAppend(output, StringRuntimeCLogMaterializationBlock(header_owns_string_log, header_owns_scalar_text));
     }
-    if uses_print && !RuntimeCHeaderOwnsPrint(
-        usage.uses_box_array, uses_list, uses_queue, uses_set,
-        uses_artifact_transaction, uses_intent_observability, uses_hashmap, uses_host_runtime
-    ) {
+    if uses_print && !header_owns_scalar_text {
         TextBuilderAppend(output, StringRuntimeCPrintBlock());
     }
     if uses_random_value {
@@ -565,12 +561,7 @@ func GenerateCUnitFromReadySemanticFacts(
         TextBuilderAppend(output, HostIORuntimeCArgsBlock());
     }
     if uses_str {
-        TextBuilderAppend(output, StringRuntimeCStringCoreBlock(
-            RuntimeCHeaderOwnsBoolToString(
-                usage.uses_box_array, uses_list, uses_queue, uses_set,
-                uses_artifact_transaction, uses_intent_observability, uses_hashmap, uses_host_runtime
-            )
-        ));
+        TextBuilderAppend(output, StringRuntimeCStringCoreBlock(header_owns_scalar_text));
         TextBuilderAppend(output, FloatingTextRuntimeCBlock());
     }
     if uses_math { TextBuilderAppend(output, MathRuntimeCIntUtilityBlock()); }
