@@ -1,0 +1,15 @@
+// A Slot program that logs a String and a Bool and prints text. The Slot
+// runtime preamble includes pgy_runtime.h, which defines the Bool text, Print
+// and Log entries this program calls.
+func Main() -> Int {
+    let s: Slot<Int> = ClaimSlot();
+    Write(s, 3);
+    let first: Int = Read(s);
+    Write(s, first + 6);
+    let second: Int = Read(s);
+    Log(Concat("slot:", ToString(first + second)));
+    Log(second > first);
+    Print(Concat(ToString(first > second), "\n"));
+    Release(s);
+    return 0;
+}
