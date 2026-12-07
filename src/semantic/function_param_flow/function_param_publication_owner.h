@@ -626,6 +626,10 @@ bool semantic_function_value_record_named(SemanticContext *ctx, ASTNode *identif
     uint32_t decl_id, const Type *function_type);
 bool semantic_function_value_record_lambda(SemanticContext *ctx, ASTNode *lambda,
     Type *const *param_types, size_t param_count, const Type *return_type);
+/* An event names itself and its handler, and spawn names the function it
+ * runs, without making a function value: each has its own argument
+ * boundary. This drops the record the operand's check made. */
+void semantic_function_value_exclude(SemanticContext *ctx, const ASTNode *node);
 bool semantic_function_value_borrow_finalize(SemanticContext *ctx);
 void semantic_param_publication_destroy(SemanticContext *ctx);
 #endif

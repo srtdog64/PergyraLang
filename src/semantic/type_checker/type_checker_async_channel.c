@@ -327,6 +327,7 @@ type_check_spawn_expr(ASTNode *expr, SemanticContext *ctx)
     /* Type-check the spawned function/expression */
     inner = async_channel_normalize_type(
         type_check_expression(ast_spawn_function(expr), ctx));
+    semantic_function_value_exclude(ctx, ast_spawn_function(expr));
     semantic_validate_spawn_ref_boundary(expr, ctx, inner);
     if (semantic_validate_spawn_storage_boundary(expr, ctx)) {
         args[0] = TYPE_UNKNOWN;

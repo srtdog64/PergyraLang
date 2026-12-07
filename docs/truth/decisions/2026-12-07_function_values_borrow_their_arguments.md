@@ -39,6 +39,11 @@ The compiler checks this where a function becomes a value
   summary, its published builtin relation, or another function value), or
   a value its caller only reads. Any other use is refused.
 
+An event's own name, a handler named in `+=` or `-=`, and the function
+`spawn` runs are not function values. Event invocation and spawn each keep
+their own argument boundary; a handler that keeps its argument is copied
+for there (`array_result_owned_element_event_retaining_handler_landed_valid`).
+
 Given that check, the parameter flow walks read every argument of a
 function-value call and give its result none of the arguments' storage
 (origin, consumer and destination walks).

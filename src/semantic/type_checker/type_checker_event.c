@@ -147,6 +147,8 @@ type_check_event_subscription(ASTNode *node, SemanticContext *ctx,
     handler_type = semantic_event_normalize_type(
         semantic_event_handler_signature(handler_node, ctx));
     event_name = semantic_event_expr_name(event_node);
+    semantic_function_value_exclude(ctx, event_node);
+    semantic_function_value_exclude(ctx, handler_node);
 
     if (event_type->kind != TYPE_KIND_FUNCTION) {
         semantic_error_with_hints(ctx, PGY_CODE_SEM_EVENT_CONTRACT_INVALID,
@@ -254,6 +256,7 @@ type_check_event_invoke_stmt(ASTNode *node, SemanticContext *ctx)
     event_type = semantic_event_normalize_type(
         type_check_expression(event_node, ctx));
     event_name = semantic_event_expr_name(event_node);
+    semantic_function_value_exclude(ctx, event_node);
 
     if (event_type->kind != TYPE_KIND_FUNCTION) {
         semantic_error_with_hints(ctx, PGY_CODE_SEM_EVENT_CONTRACT_INVALID,

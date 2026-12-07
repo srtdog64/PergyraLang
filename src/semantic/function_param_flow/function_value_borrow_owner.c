@@ -66,6 +66,16 @@ bool semantic_function_value_record_lambda(SemanticContext *ctx, ASTNode *lambda
     return true;
 }
 
+void semantic_function_value_exclude(SemanticContext *ctx, const ASTNode *node)
+{
+    FunctionParamPublicationStore *store = ctx != NULL ? ctx->function_param_publications : NULL;
+    for (size_t i = store != NULL ? store->function_value_count : 0; i-- > 0;) {
+        if (store->function_values[i].node != node) continue;
+        free(store->function_values[i].tracked);
+        store->function_values[i] = store->function_values[--store->function_value_count];
+    }
+}
+
 static const char *function_value_effect(unsigned mask)
 {
     if (mask == SLOT_PARAM_SUMMARY_ALL) return "has no complete parameter flow summary";
