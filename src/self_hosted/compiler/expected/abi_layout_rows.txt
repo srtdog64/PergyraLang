@@ -2,7 +2,7 @@ schema=pgy.selfhost.abi-layout-row.v3
 count=24
 0|Int|int32_t|value|none|none|plain_value|selfhost-c|target-c-default|field_allowed|0
 1|Bool|bool|value|none|none|plain_value|selfhost-c|target-c-default|field_allowed|0
-2|Float|double|value|none|none|plain_value|selfhost-c|target-c-default|field_allowed|0.0
+2|Float|float|value|none|none|plain_value|selfhost-c|target-c-default|field_allowed|0.0
 3|String|const char*|value|none|none|borrowed_string_view|selfhost-c|target-c-default|field_allowed|""
 4|Array<Int>|pgy_ai|data,len,cap|none|none|shared_buffer_value|selfhost-c|target-c-default|field_allowed|unsupported
 5|Array<String>|pgy_as|data,len,cap|none|none|shared_buffer_value|selfhost-c|target-c-default|field_allowed|unsupported

@@ -468,6 +468,10 @@ func RewriteSemanticDirectCall(
         }
         if UnwrapOption(argument_type) == "Bool" {
             call_symbol = StringRuntimeCBoolToStringFn();
+        } else if UnwrapOption(argument_type) == "Float" {
+            call_symbol = FloatingTextRuntimeCFloatToStringFn();
+        } else if UnwrapOption(argument_type) == "Double" {
+            call_symbol = FloatingTextRuntimeCDoubleToStringFn();
         } else {
             let tostring_symbol: Option<String> = RuntimeCallCName(source_name);
             if !IsSome(tostring_symbol) {

@@ -361,6 +361,13 @@ func EmitStmtList(count: Int, arena: AstArena,
             continue;
         }
         if CodegenSemanticStatementIs(statements, idx, TypedAstKindDeferStmtTag()) {
+            // This route runs every defer at routine exit. A defer runs at
+            // the exit of its own block, so one inside a nested block would
+            // run late, or run although its branch never registered it.
+            if stmt_indent != CodegenAstArenaIndentOrDie(arena, function_id) + 6 {
+                Die(Concat("defer inside a nested block is outside the AST C route: ",
+                    CodegenAstArenaProvenanceOrDie(arena, idx)));
+            }
             ArraySet(cur, 0, idx + 1);
             let defer_scope_id: Int = cur[0];
             CodegenAstArenaExpectBlock(arena, count, cur);

@@ -25,6 +25,7 @@ import "../runtime_abi/host_io_runtime_owner.pgy";
 import "../runtime_abi/math_runtime_owner.pgy";
 import "../runtime_abi/option_result_runtime_owner.pgy";
 import "../runtime_abi/string_runtime_owner.pgy";
+import "../runtime_abi/floating_text_runtime_owner.pgy";
 import "../runtime_abi/text_builder_runtime_owner.pgy";
 import "../runtime_abi/runtime_header_owner.pgy";
 import "../runtime_abi/runtime_header_ownership_owner.pgy";
@@ -570,6 +571,7 @@ func GenerateCUnitFromReadySemanticFacts(
                 uses_artifact_transaction, uses_intent_observability, uses_hashmap, uses_host_runtime
             )
         ));
+        TextBuilderAppend(output, FloatingTextRuntimeCBlock());
     }
     if uses_math { TextBuilderAppend(output, MathRuntimeCIntUtilityBlock()); }
     if uses_split {

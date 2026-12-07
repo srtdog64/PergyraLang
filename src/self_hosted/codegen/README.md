@@ -164,9 +164,11 @@ including the argv-capable entrypoint when the fixture uses `Args()`.
   `match_variant`, `match_bindings`, and `match_binding_types` facts before
   this emitter sees the lowered `Let: v : Int = UnwrapOption(...)` line. The
   same carried type row owns `Ok(v)` and `Err(e)` bindings.
-- `Defer:` -> local block-exit emission in reverse registration order. Return
-  paths emit the currently active defer stack before returning; broader
-  resource/defer semantics remain owned by the native backend path.
+- `Defer:` -> a top-level defer of a routine runs at each later routine exit,
+  in reverse registration order. A defer inside a nested block is refused:
+  native runs it only when its registration runs on every path to the exit,
+  and the self-host MIR keeps both edges of a literal condition, so this
+  route cannot decide that.
 - `TextBuilderNew` / `Append` / `Finish` / `Drop` plus `AllocatorResult` /
   `AllocatorDestroy` lower through owner-projected ABI rows. Program C-unit
   assembly, binding-reference rewriting, and repeated token replacement use

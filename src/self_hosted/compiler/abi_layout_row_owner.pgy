@@ -250,7 +250,7 @@ func CompilerAbiLayoutBoolCValueType() -> String {
     return "bool";
 }
 func CompilerAbiLayoutFloatCValueType() -> String {
-    return "double";
+    return "float";
 }
 func CompilerAbiLayoutDoubleCValueType() -> String {
     return "double";

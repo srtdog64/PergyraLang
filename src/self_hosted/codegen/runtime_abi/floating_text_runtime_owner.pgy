@@ -1,0 +1,27 @@
+// Owns the decimal text of Float and Double values on the AST C route.
+// The format is native's pgy_float_to_string and pgy_double_to_string: the
+// shortest "%g" form of the value widened to double. The names differ from
+// native's so a runtime header that declares those cannot collide with them.
+import "string_runtime_owner.pgy";
+import "string_runtime_symbol_owner.pgy";
+
+func FloatingTextRuntimeCFloatToStringFn() -> String {
+    return "pgy_tostr_float";
+}
+
+func FloatingTextRuntimeCDoubleToStringFn() -> String {
+    return "pgy_tostr_double";
+}
+
+func FloatingTextRuntimeCBlock() -> String {
+    var block: String = StringRuntimeCAllocationBlock();
+    // "%g" of a double needs at most 13 bytes ("-1.79769e+308"); keep 31
+    // like the other bounded runtime buffers.
+    block = Concat(block, Concat("static inline char *", Concat(FloatingTextRuntimeCFloatToStringFn(), "(float v)\n{\n")));
+    block = Concat(block, "    char *r = ${StringRuntimeCAllocateFn()}(31);\n");
+    block = Concat(block, "    snprintf(r, 32, \"%g\", (double)v);\n    return r;\n}\n\n");
+    block = Concat(block, Concat("static inline char *", Concat(FloatingTextRuntimeCDoubleToStringFn(), "(double v)\n{\n")));
+    block = Concat(block, "    char *r = ${StringRuntimeCAllocateFn()}(31);\n");
+    block = Concat(block, "    snprintf(r, 32, \"%g\", v);\n    return r;\n}\n\n");
+    return block;
+}
