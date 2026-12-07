@@ -49,12 +49,26 @@ func SemanticAstCollectionDefinitionFactsFromResolvedFacts(
                 artifact, locals, inferred_types, locals.function_node_ids[row], locals.node_ids[row], surfaces.expression_graph, value_node);
             if source.ok { local_source = source.row; }
         }
+        // An explicit Clone initializer is the copy a compiler landing writes
+        // (SemanticAstCollectionDefinitionApplyInitializerCopies): it owns a
+        // new descriptor whose every element it allocated.
+        let explicit_clone: Bool = value_node >= 0 &&
+            SemanticAstCollectionOwnershipRootCallName(surfaces.expression_graph, value_node) == "Clone";
+        var origin: Int = SemanticAstCollectionOriginUnknown();
+        var ownership: Int = SemanticAstCollectionOwnershipUnknown();
+        var transition: Int = SemanticAstCollectionTransitionUntracked();
+        if explicit_clone {
+            own_source = 0; local_source = -1; borrowed_formal_source = false;
+            origin = SemanticAstCollectionOriginClone();
+            ownership = SemanticAstCollectionOwnershipOwnedElements();
+            transition = SemanticAstCollectionTransitionOwned();
+        }
         ArrayPush(facts.syntax_ids, locals.node_ids[row]); ArrayPush(facts.binding_rows, row);
         ArrayPush(facts.target_nodes, -1); ArrayPush(facts.value_nodes, value_node);
         ArrayPush(facts.own_sources, own_source); ArrayPush(facts.local_sources, local_source);
-        ArrayPush(facts.origins, SemanticAstCollectionOriginUnknown());
-        ArrayPush(facts.ownerships, SemanticAstCollectionOwnershipUnknown());
-        ArrayPush(facts.transitions, SemanticAstCollectionTransitionUntracked());
+        ArrayPush(facts.origins, origin);
+        ArrayPush(facts.ownerships, ownership);
+        ArrayPush(facts.transitions, transition);
         ArrayPush(facts.owned_result_function_syntax_ids, 0);
         ArrayPush(facts.fresh, true);
         ArrayPush(facts.shallow_alias_admitted,
@@ -119,7 +133,8 @@ func SemanticAstCollectionDefinitionFactsFromResolvedFacts(
         } else if SemanticAstCollectionOwnershipLiteralIsBorrowed(surfaces.expression_graph, value_node) {
             origin = SemanticAstCollectionOriginBorrowedLiteral(); state = SemanticAstCollectionOwnershipBorrowedElements(); fresh = true;
         } else if SemanticAstCollectionOwnershipRootCallName(surfaces.expression_graph, value_node) == "Clone" {
-            origin = SemanticAstCollectionOriginClone(); state = SemanticAstCollectionOwnershipOwnedElements(); fresh = true;
+            origin = SemanticAstCollectionOriginClone(); state = SemanticAstCollectionOwnershipOwnedElements();
+            transition = SemanticAstCollectionTransitionOwned(); fresh = true;
         } else if SemanticAstCollectionOwnershipRootCallName(surfaces.expression_graph, value_node) == "MapKeys" {
             origin = SemanticAstCollectionOriginMapKeys(); state = SemanticAstCollectionOwnershipMapKeysSnapshot(); fresh = true;
         }

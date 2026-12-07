@@ -173,12 +173,10 @@ func DirectMirScalarProgramExpressionNodeReady(
             literal == "" && callable == -1;
     }
     if kind == DirectMirScalarProgramExprStringClone() {
-        // A compiler Clone node names the site it copies.
         return type_name == CompilerAbiLayoutStringTypeName() && left >= 0 &&
             left < node &&
             facts.node_types[left] == CompilerAbiLayoutStringTypeName() &&
-            right == -1 && local_binding == -1 && param == -1 &&
-            (literal == "" || DirectMirScalarProgramCompilerCloneLiteralReady(literal)) &&
+            right == -1 && local_binding == -1 && param == -1 && literal == "" &&
             callable == -1;
     }
     if kind == DirectMirScalarProgramExprStringLength() {

@@ -31,8 +31,7 @@ func SelfMirCanonicalInstructionIds(facts: SelfMirProgramFacts) -> SelfMirProgra
                     facts.cfg.blocks.instruction_counts[block_row] {
                     let instruction_row: Int = facts.cfg.blocks.instruction_starts[block_row] +
                         instruction_i;
-                    if SelfMirInstructionIdPriority(facts.cfg.instructions.kinds[instruction_row]
-                    ) == priority {
+                    if SelfMirInstructionIdPriority(facts.cfg.instructions.kinds[instruction_row]) == priority {
                         ArraySet(ids, instruction_row, next_id);
                         next_id = next_id + 1;
                     }
@@ -50,7 +49,8 @@ func SelfMirCanonicalInstructionIds(facts: SelfMirProgramFacts) -> SelfMirProgra
             "typed Intent plan did not survive canonical instruction identity sealing");
     }
     let occurrences: SelfMirGenericCallOccurrenceRows = SelfMirGenericCallOccurrencesFromCfg(
-        facts.generic_specializations, facts.routines, facts.cfg, facts.expression_graph);
+        facts.generic_specializations, facts.routines, facts.cfg, facts.expression_graph,
+        facts.landed_node_origins);
     if !occurrences.sealed {
         return SelfMirProgramFactsError(facts, "mir_generic_call_occurrence_invalid",
             "generic specialization has no exact instruction-local call occurrence");
@@ -87,6 +87,6 @@ func SelfMirCanonicalInstructionIds(facts: SelfMirProgramFacts) -> SelfMirProgra
                 instructions.collection_mutation_target_graphs
             ), facts.cfg.local_refs
         ), facts.instruction_abi_receipts, facts.collection_ownership_receipts,
-        facts.expression_graph, plan, facts.region_sites, facts.clone_sites
+        facts.expression_graph, plan, facts.region_sites, facts.landed_node_origins
     );
 }

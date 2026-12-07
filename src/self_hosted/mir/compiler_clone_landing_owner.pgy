@@ -1,0 +1,621 @@
+// Compiler Clone landings written into self-host MIR (decision
+// docs/truth/decisions/2026-12-07_selfhost_mir_writes_compiler_copies_as_clone_calls.md).
+// clone_site_projection_owner.pgy selects the landings; this owner writes
+// each one as the explicit `Clone(X)` the native producer writes. Every
+// instruction lane window that holds a selected node is copied once to the
+// end of the program graph with a `Clone` leaf, a `Clone()` call and a
+// `Clone(X)` call argument around that node, in the order native's wrapped
+// syntax tree gives them. The lane is repointed at the copy, and the lane
+// text, a source type derived from it, the expr0 local refs, the region
+// sites and the Intent plan graph roots and digests follow the copy.
+// `landed_node_origins` keeps, for every appended node, the graph node it
+// copies (-1 for an inserted Clone node), so a later owner that seals a
+// semantic node to its instruction occurrence can follow a copy. A window
+// the landing cannot copy exactly, or a selected node no lane window holds,
+// refuses the program: no site list is left for an emitter to copy.
+
+import "clone_site_projection_owner.pgy";
+import "expression_fact_owner.pgy";
+import "expression_graph_digest_owner.pgy";
+
+struct SelfMirCloneLandingWindow {
+    ok: Bool;
+    failure: String;
+    start: Int;
+    count: Int;
+    root: Int;
+    // By old window index: the new id of the node's own copy, and the new
+    // id its consumer reads (the `Clone(X)` call argument for a landed X).
+    copy_nodes: Array<Int>;
+    value_nodes: Array<Int>;
+}
+
+func SelfMirCloneLandingWindowFailed(failure: String) -> SelfMirCloneLandingWindow {
+    let none: Array<Int> = [];
+    return SelfMirCloneLandingWindow(false, failure, 0, 0, 0, none, none);
+}
+
+// First index of ascending `sorted` whose value is at least `value`.
+func SelfMirCloneLandingLowerBound(ref sorted: Array<Int>, value: Int) -> Int {
+    var low: Int = 0;
+    var high: Int = ArrayLength(sorted);
+    while low < high {
+        let middle: Int = low + (high - low) / 2;
+        if sorted[middle] < value { low = middle + 1; } else { high = middle; }
+    }
+    return low;
+}
+
+func SelfMirCloneLandingSortedHas(ref sorted: Array<Int>, value: Int) -> Bool {
+    let at: Int = SelfMirCloneLandingLowerBound(sorted, value);
+    return at < ArrayLength(sorted) && sorted[at] == value;
+}
+
+// Where the parser writes a node's left child text: its offset from the
+// start of the node text, -1 for a spine (call argument, array or set
+// element, struct field) whose left text minus its closer starts the node
+// text, -2 for a kind whose left text this owner does not splice.
+func SelfMirCloneLandingLeftOffset(kind: Int) -> Int {
+    if kind >= AstExpressionNodeLogicalOr() && kind <= AstExpressionNodeModulo() { return 1; }
+    if kind == AstExpressionNodeCoalesce() || kind == AstExpressionNodeTry() { return 1; }
+    if kind == AstExpressionNodeIndex() || kind == AstExpressionNodeCall() ||
+        kind == AstExpressionNodeMemberAccess() || kind == AstExpressionNodeGenericCallee() ||
+        kind == AstExpressionNodeCast() { return 0; }
+    if kind == AstExpressionNodeLogicalNot() || kind == AstExpressionNodeNegate() { return 2; }
+    if kind == AstExpressionNodeAwait() || kind == AstExpressionNodeSpawn() { return 6; }
+    if kind == AstExpressionNodeCallArgument() || kind == AstExpressionNodeArrayElement() ||
+        kind == AstExpressionNodeSetElement() || kind == AstExpressionNodeStructField() { return -1; }
+    return -2;
+}
+
+// The closer a spine text ends with: ` }` for a struct literal, else one
+// character (`)`, `]` or `}`).
+func SelfMirCloneLandingCloserLength(text: String) -> Int {
+    let length: Int = StringLength(text);
+    if length >= 2 && Substring(text, length - 2, 2) == " }" { return 2; }
+    return 1;
+}
+
+// Where the parser writes a node's right child text: its distance from the
+// end of the node text, or -1 for a kind whose right text this owner does
+// not splice.
+func SelfMirCloneLandingRightSuffix(kind: Int, parent: String) -> Int {
+    if kind >= AstExpressionNodeLogicalOr() && kind <= AstExpressionNodeModulo() { return 1; }
+    if kind == AstExpressionNodeCoalesce() || kind == AstExpressionNodeIndex() { return 1; }
+    if kind == AstExpressionNodeStructFieldBinding() { return 0; }
+    if kind == AstExpressionNodeCallArgument() || kind == AstExpressionNodeArrayElement() ||
+        kind == AstExpressionNodeSetElement() || kind == AstExpressionNodeStructField() {
+        return SelfMirCloneLandingCloserLength(parent);
+    }
+    return -1;
+}
+
+// `parent` with its left child text `old_child` replaced by `new_child`;
+// "" when the parent does not hold the old text where its kind writes it.
+func SelfMirCloneLandingSpliceLeft(
+    kind: Int, parent: String, old_child: String, new_child: String
+) -> String {
+    let offset: Int = SelfMirCloneLandingLeftOffset(kind);
+    let parent_length: Int = StringLength(parent);
+    let old_length: Int = StringLength(old_child);
+    if offset >= 0 {
+        if offset + old_length > parent_length ||
+            Substring(parent, offset, old_length) != old_child { return ""; }
+        return Concat(Substring(parent, 0, offset), Concat(new_child,
+            Substring(parent, offset + old_length, parent_length - offset - old_length)));
+    }
+    if offset != -1 { return ""; }
+    let closer: Int = SelfMirCloneLandingCloserLength(old_child);
+    let new_length: Int = StringLength(new_child);
+    let kept: Int = old_length - closer;
+    if kept <= 0 || kept > parent_length || new_length < closer ||
+        Substring(parent, 0, kept) != Substring(old_child, 0, kept) ||
+        Substring(new_child, new_length - closer, closer) !=
+            Substring(old_child, kept, closer) { return ""; }
+    return Concat(Substring(new_child, 0, new_length - closer),
+        Substring(parent, kept, parent_length - kept));
+}
+
+// `parent` with its right child text `old_child` replaced by `new_child`;
+// "" when the parent does not hold the old text where its kind writes it.
+func SelfMirCloneLandingSpliceRight(
+    kind: Int, parent: String, old_child: String, new_child: String
+) -> String {
+    let suffix: Int = SelfMirCloneLandingRightSuffix(kind, parent);
+    let parent_length: Int = StringLength(parent);
+    let old_length: Int = StringLength(old_child);
+    if suffix < 0 || suffix + old_length > parent_length { return ""; }
+    let offset: Int = parent_length - suffix - old_length;
+    if Substring(parent, offset, old_length) != old_child { return ""; }
+    return Concat(Substring(parent, 0, offset), Concat(new_child,
+        Substring(parent, offset + old_length, suffix)));
+}
+
+// Appends a node whose identity and overlays are none: the `Clone` leaf,
+// the `Clone()` call (`direct`, "Clone") and the `Clone(X)` call argument.
+func SelfMirCloneLandingAppendInserted(
+    inout graph: SemanticExpressionGraphFacts, sealed: Bool, landing_kinds: Bool,
+    kind: Int, text: String, topology_text: String, left: Int, right: Int,
+    call_target_kind: Int, call_target_name: String
+) -> Int {
+    let node: Int = SemanticExpressionGraphArenaNodeCount(graph.arena);
+    ArrayPush(graph.arena.topology.node_kinds, kind);
+    ArrayPushOwnedString(graph.arena.topology.node_texts, Concat("", topology_text));
+    ArrayPush(graph.arena.topology.left_children, left);
+    ArrayPush(graph.arena.topology.right_children, right);
+    ArrayPushOwnedString(graph.arena.node_texts, Concat("", text));
+    ArrayPush(graph.arena.call_target_kinds, call_target_kind);
+    ArrayPushOwnedString(graph.arena.call_target_names, Concat("", call_target_name));
+    ArrayPushOwnedString(graph.arena.call_return_type_names, "");
+    ArrayPush(graph.arena.identities.call_target_syntax_ids, 0);
+    ArrayPush(graph.arena.identities.runtime_call_abi_ids, 0);
+    ArrayPush(graph.arena.identities.binding_syntax_ids, 0);
+    ArrayPush(graph.arena.identities.binding_kinds, SemanticExpressionBindingNone());
+    ArrayPush(graph.arena.identities.binding_ordinals, SemanticExpressionBindingOrdinalAbsent());
+    ArrayPush(graph.arena.place_kinds, SemanticExpressionPlaceUnknown());
+    if landing_kinds { ArrayPush(graph.arena.compiler_clone_kinds, 0); }
+    if sealed {
+        ArrayPush(graph.arena.consumer_rows, -1);
+        ArrayPush(graph.arena.consumer_multiplicities, 0);
+        if left >= 0 && AstExpressionNodeArity(kind) >= 1 {
+            ArraySet(graph.arena.consumer_rows, left, node);
+            ArraySet(graph.arena.consumer_multiplicities, left, 1);
+        }
+        if right >= 0 && AstExpressionNodeArity(kind) == 2 {
+            ArraySet(graph.arena.consumer_rows, right, node);
+            ArraySet(graph.arena.consumer_multiplicities, right, 1);
+        }
+    }
+    return node;
+}
+
+// Appends the copy of `source` with the given children and texts; every
+// other overlay row is the source's. The copy is no longer a landing.
+func SelfMirCloneLandingAppendCopy(
+    inout graph: SemanticExpressionGraphFacts, sealed: Bool, landing_kinds: Bool,
+    source: Int, left: Int, right: Int, text: String, topology_text: String
+) -> Int {
+    let node: Int = SemanticExpressionGraphArenaNodeCount(graph.arena);
+    let kind: Int = graph.arena.topology.node_kinds[source];
+    let call_target_kind: Int = graph.arena.call_target_kinds[source];
+    let call_target_name: String = Concat("", graph.arena.call_target_names[source]);
+    let return_type_name: String = Concat("", graph.arena.call_return_type_names[source]);
+    let target_syntax_id: Int = graph.arena.identities.call_target_syntax_ids[source];
+    let runtime_call_abi_id: Int = graph.arena.identities.runtime_call_abi_ids[source];
+    let binding_syntax_id: Int = graph.arena.identities.binding_syntax_ids[source];
+    let binding_kind: Int = graph.arena.identities.binding_kinds[source];
+    let binding_ordinal: Int = graph.arena.identities.binding_ordinals[source];
+    let place_kind: Int = graph.arena.place_kinds[source];
+    ArrayPush(graph.arena.topology.node_kinds, kind);
+    ArrayPushOwnedString(graph.arena.topology.node_texts, Concat("", topology_text));
+    ArrayPush(graph.arena.topology.left_children, left);
+    ArrayPush(graph.arena.topology.right_children, right);
+    ArrayPushOwnedString(graph.arena.node_texts, Concat("", text));
+    ArrayPush(graph.arena.call_target_kinds, call_target_kind);
+    ArrayPushOwnedString(graph.arena.call_target_names, call_target_name);
+    ArrayPushOwnedString(graph.arena.call_return_type_names, return_type_name);
+    ArrayPush(graph.arena.identities.call_target_syntax_ids, target_syntax_id);
+    ArrayPush(graph.arena.identities.runtime_call_abi_ids, runtime_call_abi_id);
+    ArrayPush(graph.arena.identities.binding_syntax_ids, binding_syntax_id);
+    ArrayPush(graph.arena.identities.binding_kinds, binding_kind);
+    ArrayPush(graph.arena.identities.binding_ordinals, binding_ordinal);
+    ArrayPush(graph.arena.place_kinds, place_kind);
+    if landing_kinds { ArrayPush(graph.arena.compiler_clone_kinds, 0); }
+    if sealed {
+        ArrayPush(graph.arena.consumer_rows, -1);
+        ArrayPush(graph.arena.consumer_multiplicities, 0);
+        let arity: Int = AstExpressionNodeArity(kind);
+        if arity >= 1 {
+            ArraySet(graph.arena.consumer_rows, left, node);
+            ArraySet(graph.arena.consumer_multiplicities, left, 1);
+        }
+        if arity == 2 {
+            ArraySet(graph.arena.consumer_rows, right, node);
+            ArraySet(graph.arena.consumer_multiplicities, right, 1);
+        }
+    }
+    return node;
+}
+
+// Subtree sizes of a window laid out as one post-order subtree whose root
+// is its last node: a unary node's operand is the node before it, a binary
+// node's right operand is the node before it and its left operand ends
+// where the right subtree starts. Empty when the window is not so laid out.
+func SelfMirCloneLandingWindowSizes(
+    ref graph: SemanticExpressionGraphFacts, start: Int, count: Int
+) -> Array<Int> {
+    var sizes: Array<Int> = [];
+    let none: Array<Int> = [];
+    var rel: Int = 0;
+    while rel < count {
+        let node: Int = start + rel;
+        let arity: Int = AstExpressionNodeArity(graph.arena.topology.node_kinds[node]);
+        var size: Int = 1;
+        if arity >= 1 {
+            let last: Int = node - 1;
+            if last < start { return none; }
+            size = size + sizes[last - start];
+            if arity == 2 {
+                let left: Int = last - sizes[last - start];
+                if left < start || graph.arena.topology.right_children[node] != last ||
+                    graph.arena.topology.left_children[node] != left { return none; }
+                size = size + sizes[left - start];
+            } else if graph.arena.topology.left_children[node] != last {
+                return none;
+            }
+        }
+        ArrayPush(sizes, size);
+        rel = rel + 1;
+    }
+    if count <= 0 || sizes[count - 1] != count { return none; }
+    return sizes;
+}
+
+// Copies window [start, start + count) to the end of the graph with every
+// selected node in it landed. `origins` gains one row per appended node.
+func SelfMirCloneLandingWindowCopy(
+    inout graph: SemanticExpressionGraphFacts, inout origins: Array<Int>,
+    ref sites: Array<Int>, start: Int, count: Int
+) -> SelfMirCloneLandingWindow {
+    let sizes: Array<Int> = SelfMirCloneLandingWindowSizes(graph, start, count);
+    if ArrayLength(sizes) != count {
+        return SelfMirCloneLandingWindowFailed("lane window is not one post-order subtree");
+    }
+    let node_count: Int = SemanticExpressionGraphArenaNodeCount(graph.arena);
+    let sealed: Bool = graph.arena.shape_ready &&
+        ArrayLength(graph.arena.consumer_rows) == node_count &&
+        ArrayLength(graph.arena.consumer_multiplicities) == node_count;
+    let landing_kinds: Bool = ArrayLength(graph.arena.compiler_clone_kinds) == node_count;
+    let first_site: Int = SelfMirCloneLandingLowerBound(sites, start);
+    let end_site: Int = SelfMirCloneLandingLowerBound(sites, start + count);
+    var clone_calls: Array<Int> = [];
+    var site_i: Int = first_site;
+    while site_i < end_site {
+        ArrayPush(clone_calls, -1);
+        site_i = site_i + 1;
+    }
+    var copy_nodes: Array<Int> = [];
+    var value_nodes: Array<Int> = [];
+    var changed: Array<Bool> = [];
+    var value_texts: Array<String> = [];
+    var value_topology_texts: Array<String> = [];
+    var rel: Int = 0;
+    while rel < count {
+        let node: Int = start + rel;
+        // The Clone leaf and call of every landing whose subtree starts here,
+        // outer landing first.
+        site_i = end_site - 1;
+        while site_i >= first_site {
+            let site: Int = sites[site_i];
+            if site - sizes[site - start] + 1 == node {
+                let leaf: Int = SelfMirCloneLandingAppendInserted(graph, sealed, landing_kinds,
+                    AstExpressionNodeLeaf(), "Clone", "Clone", 0, 0, SemanticCallTargetNone(), "");
+                let call: Int = SelfMirCloneLandingAppendInserted(graph, sealed, landing_kinds,
+                    AstExpressionNodeCall(), "Clone()", "Clone()", leaf, 0,
+                    SemanticCallTargetDirect(), "Clone");
+                ArrayPush(origins, -1);
+                ArrayPush(origins, -1);
+                ArraySet(clone_calls, site_i - first_site, call);
+            }
+            site_i = site_i - 1;
+        }
+        let kind: Int = graph.arena.topology.node_kinds[node];
+        let arity: Int = AstExpressionNodeArity(kind);
+        var text: String = Concat("", graph.arena.node_texts[node]);
+        var topology_text: String = Concat("", graph.arena.topology.node_texts[node]);
+        var subtree_changed: Bool = false;
+        var left: Int = 0;
+        var right: Int = 0;
+        if arity == 2 {
+            let child: Int = graph.arena.topology.right_children[node] - start;
+            right = value_nodes[child];
+            if changed[child] {
+                subtree_changed = true;
+                text = SelfMirCloneLandingSpliceRight(kind, text,
+                    graph.arena.node_texts[start + child], value_texts[child]);
+                topology_text = SelfMirCloneLandingSpliceRight(kind, topology_text,
+                    graph.arena.topology.node_texts[start + child], value_topology_texts[child]);
+                if text == "" || topology_text == "" {
+                    return SelfMirCloneLandingWindowFailed(Concat(
+                        "right operand text cannot be respliced under node kind ", ToString(kind)));
+                }
+            }
+        }
+        if arity >= 1 {
+            let child: Int = graph.arena.topology.left_children[node] - start;
+            left = value_nodes[child];
+            if changed[child] {
+                subtree_changed = true;
+                text = SelfMirCloneLandingSpliceLeft(kind, text,
+                    graph.arena.node_texts[start + child], value_texts[child]);
+                topology_text = SelfMirCloneLandingSpliceLeft(kind, topology_text,
+                    graph.arena.topology.node_texts[start + child], value_topology_texts[child]);
+                if text == "" || topology_text == "" {
+                    return SelfMirCloneLandingWindowFailed(Concat(
+                        "left operand text cannot be respliced under node kind ", ToString(kind)));
+                }
+            }
+        }
+        let copy: Int = SelfMirCloneLandingAppendCopy(graph, sealed, landing_kinds,
+            node, left, right, text, topology_text);
+        ArrayPush(origins, node);
+        ArrayPush(copy_nodes, copy);
+        let site_at: Int = SelfMirCloneLandingLowerBound(sites, node);
+        if site_at < end_site && sites[site_at] == node {
+            let wrapped: String = Concat("Clone(", Concat(text, ")"));
+            let wrapped_topology: String = Concat("Clone(", Concat(topology_text, ")"));
+            let argument: Int = SelfMirCloneLandingAppendInserted(graph, sealed, landing_kinds,
+                AstExpressionNodeCallArgument(), wrapped, wrapped_topology,
+                clone_calls[site_at - first_site], copy, SemanticCallTargetNone(), "");
+            ArrayPush(origins, -1);
+            ArrayPush(value_nodes, argument);
+            ArrayPush(changed, true);
+            ArrayPushOwnedString(value_texts, wrapped);
+            ArrayPushOwnedString(value_topology_texts, wrapped_topology);
+        } else {
+            ArrayPush(value_nodes, copy);
+            ArrayPush(changed, subtree_changed);
+            ArrayPushOwnedString(value_texts, text);
+            ArrayPushOwnedString(value_topology_texts, topology_text);
+        }
+        rel = rel + 1;
+    }
+    let new_start: Int = node_count;
+    let new_count: Int = SemanticExpressionGraphArenaNodeCount(graph.arena) - node_count;
+    return SelfMirCloneLandingWindow(true, "", new_start, new_count,
+        value_nodes[count - 1], copy_nodes, value_nodes);
+}
+
+
+// The source type a lowering derived from its expression text: a value
+// return (routine_tracked_statement_owner.pgy) and an if or while branch
+// (routine_if_owner.pgy, routine_while_owner.pgy), recomputed for the
+// landed text. "" for any other row, whose source type names its statement.
+func SelfMirCloneLandingSourceType(
+    kind: String, old_type: String, old_text: String, root_kind: Int, text: String
+) -> String {
+    let derived: String = SelfMirExpressionSourceTypeName(SelfMirExpressionKindFromText(old_text));
+    if kind == "return" && (old_type == derived || old_type == "AST_ARRAY_LITERAL") {
+        if AstExpressionNodeIsArrayLiteralSpine(root_kind) { return "AST_ARRAY_LITERAL"; }
+        return SelfMirExpressionSourceTypeName(SelfMirExpressionKindFromText(text));
+    }
+    if kind == "branch" && old_type == derived {
+        return SelfMirExpressionSourceTypeName(SelfMirExpressionKindFromText(text));
+    }
+    return "";
+}
+
+// Repoints the expr0 local refs of `instruction` at the copy.
+func SelfMirCloneLandingLocalRefs(
+    inout local_refs: SelfMirInstructionLocalRefRows, instruction: Int,
+    ref window: SelfMirCloneLandingWindow
+) -> Bool {
+    let refs_start: Int = local_refs.expr0_starts[instruction];
+    let refs_end: Int = refs_start + local_refs.expr0_counts[instruction];
+    var row: Int = refs_start;
+    while row < refs_end {
+        let old_node: Int = local_refs.expr0_nodes[row];
+        if old_node < 0 || old_node >= ArrayLength(window.copy_nodes) { return false; }
+        ArraySet(local_refs.expr0_nodes, row, window.copy_nodes[old_node] - window.start);
+        row = row + 1;
+    }
+    return true;
+}
+
+// Repoints the Intent compensation and terminal rows of instruction `id` at
+// the copy and seals their digests over it.
+func SelfMirCloneLandingIntentRows(
+    inout plan: MirIntentExecutionPlan, id: Int, digest: Int,
+    ref window: SelfMirCloneLandingWindow
+) -> Bool {
+    var row: Int = 0;
+    while row < ArrayLength(plan.steps.compensations.instruction_ids) {
+        if plan.steps.compensations.instruction_ids[row] == id {
+            let old_root: Int = plan.steps.compensations.graph_root_ids[row];
+            if old_root < 0 || old_root >= ArrayLength(window.value_nodes) { return false; }
+            ArraySet(plan.steps.compensations.graph_root_ids, row,
+                window.value_nodes[old_root] - window.start);
+            ArraySet(plan.steps.compensations.graph_digests, row, digest);
+        }
+        row = row + 1;
+    }
+    row = 0;
+    while row < ArrayLength(plan.terminals.result_instruction_ids) {
+        if plan.terminals.result_instruction_ids[row] == id {
+            let old_root: Int = plan.terminals.graph_root_ids[row];
+            if old_root < 0 || old_root >= ArrayLength(window.value_nodes) { return false; }
+            ArraySet(plan.terminals.graph_root_ids, row, window.value_nodes[old_root] - window.start);
+            ArraySet(plan.terminals.graph_digests, row, digest);
+        }
+        row = row + 1;
+    }
+    return true;
+}
+
+// Where the lane text writes its root: 0 when the lane text is the root's,
+// or the offset of the root when the lane is a statement call whose last
+// top-level argument is the root (`Log(root)`, `ArrayPush(b, root)`, as
+// native writes them). -1 for any other text.
+func SelfMirCloneLandingLanePrefix(text: String, root_text: String) -> Int {
+    if text == root_text { return 0; }
+    let length: Int = StringLength(text);
+    let root_length: Int = StringLength(root_text);
+    let prefix: Int = length - 1 - root_length;
+    if prefix < 2 || Substring(text, length - 1, 1) != ")" ||
+        Substring(text, prefix, root_length) != root_text {
+        return -1;
+    }
+    var open: Int = -1;
+    var at: Int = 0;
+    while at < prefix && open < 0 {
+        let code: Int = CharCode(text, length, at);
+        if code == 40 && at > 0 {
+            open = at;
+        } else if !((code >= 48 && code <= 57) || (code >= 65 && code <= 90) || code == 95 ||
+                    (code >= 97 && code <= 122)) {
+            return -1;
+        }
+        at = at + 1;
+    }
+    if open < 0 { return -1; }
+    if prefix != open + 1 && Substring(text, prefix - 2, 2) != ", " { return -1; }
+    // The argument text, root included, balances outside quotes and the
+    // root starts at depth 0, so the final ")" closes `Callee(`.
+    var depth: Int = 0;
+    var quote: Int = 0;
+    var root_at_top: Bool = false;
+    at = open + 1;
+    while at < length - 1 {
+        if at == prefix { root_at_top = depth == 0 && quote == 0; }
+        let code: Int = CharCode(text, length, at);
+        if quote != 0 {
+            if code == 92 {
+                at = at + 1;
+            } else if code == quote {
+                quote = 0;
+            }
+        } else if code == 34 || code == 39 {
+            quote = code;
+        } else if code == 40 || code == 91 || code == 123 {
+            depth = depth + 1;
+        } else if code == 41 || code == 93 || code == 125 {
+            depth = depth - 1;
+            if depth < 0 { return -1; }
+        }
+        at = at + 1;
+    }
+    if !root_at_top || depth != 0 || quote != 0 { return -1; }
+    return prefix;
+}
+
+// Lands every selected node of one lane (0: expr0, 1: expr1). `landed`
+// marks the sites a lane window held; `region_copies` gains the copy of
+// every region site a landed window held.
+func SelfMirCloneLandingLane(
+    facts: SelfMirProgramFacts, lane: Int, ref sites: Array<Int>, inout landed: Array<Bool>,
+    inout region_copies: Array<Int>
+) -> SelfMirProgramFacts {
+    var rows: SelfMirExpressionGraphRows = facts.cfg.instructions.expr0_graphs;
+    if lane == 1 { rows = facts.cfg.instructions.expr1_graphs; }
+    var graph: SemanticExpressionGraphFacts = facts.expression_graph;
+    var origins: Array<Int> = facts.landed_node_origins;
+    var local_refs: SelfMirInstructionLocalRefRows = facts.cfg.local_refs;
+    var plan: MirIntentExecutionPlan = facts.intent_execution;
+    var failure: String = "";
+    var instruction: Int = 0;
+    while instruction < ArrayLength(rows.has_roots) && failure == "" {
+        let start: Int = rows.node_starts[instruction];
+        let count: Int = rows.node_counts[instruction];
+        let first_site: Int = SelfMirCloneLandingLowerBound(sites, start);
+        if rows.has_roots[instruction] == 1 && first_site < ArrayLength(sites) &&
+            sites[first_site] < start + count {
+            var text: String = facts.cfg.instructions.expr0s[instruction];
+            if lane == 1 { text = facts.cfg.instructions.expr1s[instruction]; }
+            let root: Int = rows.roots[instruction];
+            var prefix: Int = -1;
+            if root == start + count - 1 {
+                prefix = SelfMirCloneLandingLanePrefix(text, graph.arena.node_texts[root]);
+            }
+            if prefix < 0 {
+                failure = Concat("lane text does not write its window root: ", text);
+            } else {
+                let window: SelfMirCloneLandingWindow =
+                    SelfMirCloneLandingWindowCopy(graph, origins, sites, start, count);
+                if !window.ok { failure = window.failure; }
+                if window.ok {
+                    var site_i: Int = first_site;
+                    while site_i < ArrayLength(sites) && sites[site_i] < start + count {
+                        ArraySet(landed, site_i, true);
+                        site_i = site_i + 1;
+                    }
+                    var rel: Int = 0;
+                    while rel < count {
+                        if SelfMirCloneLandingSortedHas(facts.region_sites, start + rel) {
+                            ArrayPush(region_copies, window.copy_nodes[rel]);
+                        }
+                        rel = rel + 1;
+                    }
+                    ArraySet(rows.node_starts, instruction, window.start);
+                    ArraySet(rows.node_counts, instruction, window.count);
+                    ArraySet(rows.roots, instruction, window.root);
+                    var landed_text: String = Concat("", graph.arena.node_texts[window.root]);
+                    if prefix > 0 {
+                        landed_text = Concat(Substring(text, 0, prefix), Concat(landed_text, ")"));
+                    }
+                    if lane == 1 { ArraySet(facts.cfg.instructions.expr1s, instruction, landed_text); }
+                    if lane == 0 {
+                        let source_type: String = SelfMirCloneLandingSourceType(
+                            facts.cfg.instructions.kinds[instruction],
+                            facts.cfg.instructions.source_types[instruction],
+                            facts.cfg.instructions.expr0s[instruction],
+                            graph.arena.topology.node_kinds[window.root], landed_text);
+                        if source_type != "" {
+                            ArraySet(facts.cfg.instructions.source_types, instruction, source_type);
+                        }
+                        ArraySet(facts.cfg.instructions.expr0s, instruction, landed_text);
+                        let digest: Int = SelfMirExpressionGraphDigest(rows, graph, instruction);
+                        if !SelfMirCloneLandingLocalRefs(local_refs, instruction, window) {
+                            failure = "expr0 local ref leaves its lane window";
+                        } else if digest <= 0 || !SelfMirCloneLandingIntentRows(
+                                plan, facts.cfg.instructions.ids[instruction], digest, window) {
+                            failure = "Intent plan graph root leaves its lane window";
+                        }
+                    }
+                }
+            }
+        }
+        instruction = instruction + 1;
+    }
+    if lane == 0 { facts.cfg.instructions.expr0_graphs = rows; }
+    if lane == 1 { facts.cfg.instructions.expr1_graphs = rows; }
+    facts.expression_graph = graph;
+    facts.landed_node_origins = origins;
+    facts.cfg.local_refs = local_refs;
+    facts.intent_execution = plan;
+    if failure != "" {
+        return SelfMirProgramFactsError(facts, "mir_compiler_clone_landing_invalid",
+            Concat("compiler Clone landing refused: ", failure));
+    }
+    return facts;
+}
+
+// Writes every selected compiler Clone landing into the lane windows that
+// hold it (see the file comment). Runs once, after every other graph row.
+func SelfMirCompilerCloneLandingApply(facts: SelfMirProgramFacts) -> SelfMirProgramFacts {
+    let sites: Array<Int> = SelfMirCloneSitesFromFacts(facts);
+    if ArrayLength(sites) == 0 { return facts; }
+    let base: Int = SemanticExpressionGraphArenaNodeCount(facts.expression_graph.arena);
+    var landed: Array<Bool> = [];
+    var site_i: Int = 0;
+    while site_i < ArrayLength(sites) {
+        ArrayPush(landed, false);
+        site_i = site_i + 1;
+    }
+    var region_copies: Array<Int> = [];
+    facts = SelfMirCloneLandingLane(facts, 0, sites, landed, region_copies);
+    if !facts.ok { return facts; }
+    facts = SelfMirCloneLandingLane(facts, 1, sites, landed, region_copies);
+    if !facts.ok { return facts; }
+    site_i = 0;
+    while site_i < ArrayLength(sites) {
+        if !landed[site_i] {
+            return SelfMirProgramFactsError(facts, "mir_compiler_clone_landing_invalid",
+                Concat("compiler Clone landing refused: no lane window holds selected node ",
+                    ToString(sites[site_i])));
+        }
+        site_i = site_i + 1;
+    }
+    // Copies follow every original node in ascending id order, so the
+    // region sites stay ascending.
+    site_i = 0;
+    while site_i < ArrayLength(region_copies) {
+        ArrayPush(facts.region_sites, region_copies[site_i]);
+        site_i = site_i + 1;
+    }
+    if !SemanticExpressionGraphArenaShapeReady(facts.expression_graph.arena, base) ||
+        !SemanticExpressionGraphArenaOverlayReady(facts.expression_graph.arena) {
+        return SelfMirProgramFactsError(facts, "mir_compiler_clone_landing_invalid",
+            "compiler Clone landing refused: the landed graph rows are not ready");
+    }
+    return facts;
+}

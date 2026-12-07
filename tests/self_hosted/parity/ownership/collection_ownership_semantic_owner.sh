@@ -931,7 +931,18 @@ with open(sys.argv[1], encoding="utf-8") as source:
     document = json.load(source)
 definitions = [row for routine in document["routines"] for block in routine["blocks"]
                for row in block["instructions"] if row["kind"] == "def" and row.get("arg0") == "pieces"]
-if len(definitions) != 1 or definitions[0].get("expr0_clone_sites") != [definitions[0]["expr0_graph"]["root"]]:
+def clone_at_root(row):
+    # The self-host MIR writes a compiler copy as the Clone call native writes:
+    # the lane root is Clone's argument row, its callee the Clone call.
+    graph = row.get("expr0_graph") or {}
+    nodes = graph.get("nodes") or []
+    if not nodes:
+        return False
+    root = nodes[graph["root"]]
+    callee = nodes[root["left"]] if root.get("left") is not None else {}
+    return (root["kind"] == "call_argument" and callee.get("kind") == "call" and
+            callee.get("call_target_name") == "Clone" and row["expr0"].startswith("Clone("))
+if len(definitions) != 1 or not clone_at_root(definitions[0]):
     raise SystemExit("missing whole field Clone on the extracted array")
 PY
 printf 'original\n' >"$WORK_DIR/$name.expected"

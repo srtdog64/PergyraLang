@@ -31,10 +31,19 @@ For a program with a compiler copy the two never agree:
 ## Choice
 
 Self-host MIR writes a compiler copy the way native MIR does: a `Clone`
-call in the expression text and graph, and the site row in
-`call_handoff.clones`. The front end places the call by wrapping the
-selected node and analysing again, as native does. The static literal
-return copy is selected in the front end with the other copies.
+call in the expression text and graph. The checker still selects the
+copies (`mir/clone_site_projection_owner.pgy`); the MIR producer writes
+each selected node as `Clone(node)` in the instruction's lane
+(`mir/compiler_clone_landing_owner.pgy`), before canonical ids are
+assigned, so every later consumer reads the call. The static literal
+return copy is selected in the front end with the other copies
+(`SemanticAstFreshStringResultStaticReturnClones`).
+
+Revised on 2026-12-07 before landing: the first plan wrapped the node in
+the AST and analysed the program again, as native does. Writing the call
+from the selected node gives the same MIR without a second analysis
+round and without source extents for expression nodes, which the
+self-host parser does not have.
 
 Rejected:
 
@@ -45,16 +54,26 @@ Rejected:
 - Removing native's `Clone` calls before the rung2 comparison. Both sides
   would then derive copies with the self-host analysis, and rung2 would
   stop checking that the self-host selects the copies native selects.
+- Wrapping in the AST and analysing again. It needs expression source
+  extents and a second analysis round for the same result.
 
 ## Consequences
 
-- One representation. MIR producer parity can compare compiler copies
-  directly, and the round trip carries them without deriving them again.
-- Deleted when the change lands: the `expr*_clone_sites` lists, the
-  clone site projection owner, the emitter clone site admission and the
-  emitter's literal `return_clones` branch.
-- Needed first: source extents for expression nodes in the self-host
-  parser, so the front end can wrap a node by identity, and a second
-  analysis round in the self-host driver.
-- Until it lands, rung2 stops at `nested_loop_cfg` on Platform full. The
-  remaining obligation is in [blocker](../state/blocker.md).
+- One representation. MIR producer parity compares compiler copies
+  directly, and the round trip carries them as explicit `Clone` calls.
+- Deleted: the `expr*_clone_sites` lists, the emitter clone site
+  admission (`direct_mir_scalar_program_compiler_clone_site_owner.pgy`)
+  and the emitter's literal `return_clones` branch. A MIR instruction
+  that still carries an `expr0_clone_sites` or `expr1_clone_sites` list
+  is refused where the MIR is read.
+- The producer rewrites a lane whose text is its root's text, or a
+  statement call whose last top-level argument is the root (`Log(x)`,
+  `ArrayPush(b, x)`, as native writes them). A selected node the producer
+  cannot write (no lane holds it, another lane text, or an ancestor whose
+  text it cannot respell) fails closed with
+  `mir_compiler_clone_landing_invalid`.
+- The default C round trip now reads a landed copy as a source `Clone`,
+  so the self-host front end gives an explicit `Clone` the facts native
+  gives it: a local defined by `Clone(...)` owns its elements, a String
+  `Clone` result is fresh text rather than a borrow of its argument, and
+  a `Clone` of a map payload does not let the payload escape.

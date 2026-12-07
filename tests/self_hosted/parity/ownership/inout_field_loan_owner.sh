@@ -52,7 +52,7 @@ runtime_object="$WORK_DIR/pgy-runtime-lib-asan.o"
         cat "$WORK_DIR/runtime.err" >&2; fail "ASan runtime object did not compile"; }
 
 # MIR_ROWS FILE MODE: "loan" wants a member move and no Clone landing (no
-# clone row, no Clone site); "native-live" wants the native MIR's live member
+# clone row, no Clone call); "native-live" wants the native MIR's live member
 # move rooted at an inout formal.
 mir_rows() {
     python3 - "$1" "$2" <<'PY'
@@ -73,7 +73,10 @@ for routine in document["routines"]:
             clones += 1
     for block in routine.get("blocks") or []:
         for instruction in block.get("instructions") or []:
-            sites += len(instruction.get("expr0_clone_sites") or []) + len(instruction.get("expr1_clone_sites") or [])
+            # A compiler copy is written as a Clone call; the fixtures spell none.
+            for lane in ("expr0_graph", "expr1_graph"):
+                sites += sum(1 for node in (instruction.get(lane) or {}).get("nodes") or []
+                             if node["kind"] == "call" and node.get("call_target_name") == "Clone")
 if mode == "loan" and (not moves or clones or sites):
     raise SystemExit(f"take is not a member move without a copy: moves={moves} clones={clones} sites={sites}")
 if mode == "native-live" and not live_inout:

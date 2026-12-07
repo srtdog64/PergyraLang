@@ -3,9 +3,6 @@
 // - `region` (mir/region_site_projection_owner.pgy): a String `+` whose value
 //   lives only for one call; the direct-MIR route allocates it from the
 //   routine region (DirectMirScalarProgramExprRegionConcatString).
-// - `clone` (mir/clone_site_projection_owner.pgy): a compiler Clone landing;
-//   the admission copies it as an explicit Clone would
-//   (direct_mir_scalar_program_compiler_clone_site_owner.pgy).
 // An absent list means no site; a malformed one is refused.
 
 import "../../../lib/json_fact_table.pgy";
@@ -73,20 +70,4 @@ func DirectMirScalarProgramLaneSiteListed(
         i = i + 1;
     }
     return false;
-}
-
-// The literal of the Clone node the admission adds over compiler Clone site
-// `node` of `lane`; readiness accepts it where an explicit Clone has none.
-func DirectMirScalarProgramCompilerCloneLiteralPrefix() -> String {
-    return "compiler-clone:";
-}
-
-func DirectMirScalarProgramCompilerCloneLiteral(lane: Int, node: Int) -> String {
-    return DirectMirScalarProgramCompilerCloneLiteralPrefix() + ToString(lane) + ":" + ToString(node);
-}
-
-func DirectMirScalarProgramCompilerCloneLiteralReady(literal: String) -> Bool {
-    let prefix: String = DirectMirScalarProgramCompilerCloneLiteralPrefix();
-    return StringLength(literal) > StringLength(prefix) &&
-        Substring(literal, 0, StringLength(prefix)) == prefix;
 }

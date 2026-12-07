@@ -541,6 +541,26 @@ python3 - "$WORK_DIR/member_alias.mir.json" "$WORK_DIR/member_alias.uncopied.mir
 import json
 import sys
 
+def uncopy(instruction):
+    # Take back the compiler Clone written at the lane root, leaving the
+    # instruction as the producer would write it without the copy.
+    graph = instruction["expr0_graph"]
+    nodes = graph["nodes"]
+    root = nodes[graph["root"]]
+    callee = nodes[root["left"]]
+    assert root["kind"] == "call_argument" and callee.get("call_target_name") == "Clone"
+    start, argument = root["left"] + 1, root["right"]
+    assert graph["root"] == len(nodes) - 1 and argument == graph["root"] - 1
+    kept = nodes[start:argument + 1]
+    for node in kept:
+        for side in ("left", "right"):
+            if node[side] is not None:
+                node[side] -= start
+    graph["nodes"], graph["root"] = kept, argument - start
+    instruction["expr0"] = kept[-1]["text"]
+    instruction["expr0_local_refs"] = [dict(ref, node=ref["node"] - start)
+                                       for ref in instruction.get("expr0_local_refs") or [] if ref["node"] >= start]
+
 document = json.load(open(sys.argv[1], encoding="utf-8"))
 capture = next(row for row in document["routines"] if row["name"] == "Capture")
 assert len(capture["collection_ownership_facts"]) == 1
@@ -553,7 +573,7 @@ owned.update(origin="member-move", element_ownership="unknown",
              source_binding_syntax_id=capture["params"][0]["source_syntax_id"])
 instructions = [row for block in capture["blocks"] for row in block["instructions"]]
 definition = next(row for row in instructions if row["kind"] == "def" and row["arg0"] == "types")
-del definition["expr0_clone_sites"]
+uncopy(definition)
 for row in instructions:
     receipt = row.get("collection_ownership_receipt")
     if receipt and receipt["receiver_binding_syntax_id"] == owned["binding_syntax_id"]:

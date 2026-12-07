@@ -317,8 +317,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
                                 has_owned = true;
                             }
                         } else if plan.program.expressions.node_types[root] == CompilerAbiLayoutStringTypeName() &&
-                            (plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprStringLiteral() ||
-                             plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprParameter()) {
+                            plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprParameter() {
                             has_borrowed = true;
                             ArrayPush(borrowed_graphs, graph);
                         } else {

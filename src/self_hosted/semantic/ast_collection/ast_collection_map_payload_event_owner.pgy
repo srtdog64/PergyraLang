@@ -175,6 +175,7 @@ func SemanticAstMapStringPayloadAtCallCompletion(
             }
             if !(IsSome(identity) && SemanticBuiltinArgumentBorrowedForIdentity(UnwrapOption(identity), ordinal)) &&
                 !SemanticAstIndexedStringBorrowResultCarriesArgument(surfaces.expression_graph, call_node, ordinal) &&
+                !SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, call_node, "Clone") &&
                 !(formal.ok && MapHas(borrowed_text_formals, ToString(formal.syntax_id))) &&
                 !(formal.ok && SemanticAstMapPayloadLoanLeavesOnlyThroughResult(signatures, formal.signature_row)) {
                 ArrayDrop(none); ArrayDrop(sources_to_invalidate);

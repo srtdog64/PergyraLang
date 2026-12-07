@@ -452,11 +452,7 @@ func SelfMirJsonInstructionWriteFile(
     if !SelfMirJsonLaneSitesWriteFile(facts.region_sites, rows.expr0_graphs,
             instruction_index, "expr0_region_sites", output) ||
         !SelfMirJsonLaneSitesWriteFile(facts.region_sites, rows.expr1_graphs,
-            instruction_index, "expr1_region_sites", output) ||
-        !SelfMirJsonLaneSitesWriteFile(facts.clone_sites, rows.expr0_graphs,
-            instruction_index, "expr0_clone_sites", output) ||
-        !SelfMirJsonLaneSitesWriteFile(facts.clone_sites, rows.expr1_graphs,
-            instruction_index, "expr1_clone_sites", output) { return false; }
+            instruction_index, "expr1_region_sites", output) { return false; }
     if emit_local_refs && !SelfMirJsonLocalRefsWriteFile(
         facts.cfg.local_refs, instruction_index, output
     ) { return false; }

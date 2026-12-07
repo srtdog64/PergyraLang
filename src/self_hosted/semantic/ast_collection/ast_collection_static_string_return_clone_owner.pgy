@@ -1,0 +1,109 @@
+// Copies of static String returns in functions that also return owned text.
+//
+// Native normalizes a String result that mixes static and owned returns
+// (collection_ownership_fact_owned_string_results.c): once every owned source
+// is proven fresh, each static return is copied where it is returned, so the
+// caller always owns the result. The fresh String result plan proves the
+// owned sources; this owner selects the static return roots to copy and adds
+// them to the verdict's compiler Clone landings.
+import "../ast_signature_fact_owner.pgy";
+import "../ast_statement_fact_owner.pgy";
+import "../ast_expression/ast_expression_graph_view_owner.pgy";
+import "../ast_expression/ast_expression_graph_call_view_owner.pgy";
+import "../ast_expression/ast_expression_graph_node_view_owner.pgy";
+import "ast_collection_indexed_string_borrow_call_result_owner.pgy";
+import "ast_collection_fresh_string_result_plan_owner.pgy";
+import "ast_collection_ownership_verdict_schema_owner.pgy";
+
+// The value return roots of one planned function, or empty when it has none.
+func SemanticAstStaticStringReturnRoots(
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref statements: SemanticAstStatementFacts, function_id: Int
+) -> Array<Int> {
+    var roots: Array<Int> = [];
+    let range: SemanticAstLocalBindingFunctionRange = SemanticAstStatementRangeForFunction(statements, function_id);
+    if !range.ok { return roots; }
+    var row: Int = range.start;
+    while row < range.end {
+        if statements.kind_tags[row] == TypedAstKindValueReturnStmtTag() {
+            let root: Option<Int> = SemanticAstExpressionGraphRootForNode(
+                surfaces, statements.node_ids[row], AstExpressionLaneAtom());
+            if IsSome(root) { ArrayPush(roots, UnwrapOption(root)); }
+        }
+        row = row + 1;
+    }
+    return roots;
+}
+
+// A static return: a String literal, or a direct call to a planned function
+// whose every return is a literal (`static_only`).
+func SemanticAstStaticStringReturn(
+    ref graph: SemanticExpressionGraphFacts, ref static_only: HashMap<String, Int>, root: Int
+) -> Bool {
+    let kind: Option<Int> = SemanticExpressionGraphNodeKind(graph, root);
+    if !IsSome(kind) { return false; }
+    if UnwrapOption(kind) == AstExpressionNodeStringLiteral() { return true; }
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, root);
+    if !call.ok || !SemanticAstIndexedStringBorrowDirectCall(graph, call.call_node) { return false; }
+    let target: Option<Int> = SemanticExpressionGraphCallTargetSyntaxId(graph, call.call_node);
+    return IsSome(target) && MapHas(static_only, ToString(UnwrapOption(target)));
+}
+
+// Appends to the verdict's compiler Clone landings the static return roots
+// of every planned function that also returns an owned value; a root already
+// selected is not repeated.
+func SemanticAstStaticStringReturnClones(
+    ref signatures: SemanticAstFunctionSignatureFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref statements: SemanticAstStatementFacts, ref plan: SemanticAstFreshStringResultPlan,
+    inout verdict: SemanticAstCollectionOwnershipVerdict
+) -> Void {
+    if !plan.ok { return; }
+    var static_only: HashMap<String, Int> = MapNew();
+    var row: Int = 0;
+    while row < ArrayLength(signatures.function_node_ids) {
+        let function_id: Int = signatures.function_node_ids[row];
+        if MapHas(plan.functions, ToString(function_id)) {
+            let roots: Array<Int> = SemanticAstStaticStringReturnRoots(surfaces, statements, function_id);
+            var literal_only: Bool = ArrayLength(roots) > 0;
+            var index: Int = 0;
+            while index < ArrayLength(roots) {
+                let kind: Option<Int> = SemanticExpressionGraphNodeKind(surfaces.expression_graph, roots[index]);
+                if !IsSome(kind) || UnwrapOption(kind) != AstExpressionNodeStringLiteral() { literal_only = false; }
+                index = index + 1;
+            }
+            if literal_only { MapSet(static_only, ToString(function_id), 1); }
+        }
+        row = row + 1;
+    }
+    var already: HashMap<String, Int> = MapNew();
+    row = 0;
+    while row < ArrayLength(verdict.compiler_clone_expression_node_ids) {
+        MapSet(already, ToString(verdict.compiler_clone_expression_node_ids[row]), 1);
+        row = row + 1;
+    }
+    row = 0;
+    while row < ArrayLength(signatures.function_node_ids) {
+        let function_id: Int = signatures.function_node_ids[row];
+        if MapHas(plan.functions, ToString(function_id)) && !MapHas(static_only, ToString(function_id)) {
+            let roots: Array<Int> = SemanticAstStaticStringReturnRoots(surfaces, statements, function_id);
+            var owned: Bool = false;
+            var index: Int = 0;
+            while index < ArrayLength(roots) {
+                if !SemanticAstStaticStringReturn(surfaces.expression_graph, static_only, roots[index]) {
+                    owned = true;
+                }
+                index = index + 1;
+            }
+            index = 0;
+            while owned && index < ArrayLength(roots) {
+                let root: Int = roots[index];
+                if SemanticAstStaticStringReturn(surfaces.expression_graph, static_only, root) &&
+                    !MapHas(already, ToString(root)) {
+                    ArrayPush(verdict.compiler_clone_expression_node_ids, root);
+                    MapSet(already, ToString(root), 1);
+                }
+                index = index + 1;
+            }
+        }
+        row = row + 1;
+    }
+}

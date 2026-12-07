@@ -1,11 +1,8 @@
-// MIR projection of the compiler Clone landings
+// Selection of the compiler Clone landings self-host MIR writes
 // (semantic/ast_expression/ast_expression_graph_compiler_clone_owner.pgy;
-// decisions 2026-10-22 and 2026-11-12). The program facts keep, as ascending
-// semantic graph node ids, every landing that no collection receipt copies;
-// each instruction's JSON lists the ones inside its graph window, as window
-// indices, under `expr0_clone_sites` / `expr1_clone_sites`. A direct MIR
-// emitter copies a listed node as an explicit Clone would; MIR without a list
-// has no such landing.
+// decisions 2026-10-22, 2026-11-12 and 2026-12-07): ascending semantic graph
+// node ids of every landing that no collection receipt copies.
+// compiler_clone_landing_owner.pgy writes each one as an explicit Clone call.
 //
 // The one landing a receipt already copies is the stored value of an owned
 // String push or set: its instruction's collection receipt (owned-string-push,
@@ -91,7 +88,7 @@ func SelfMirCloneSiteCallArgument(
     return MapHas(targets, ToString(target));
 }
 
-// Ascending node ids of the landings a direct MIR emitter must copy.
+// Ascending node ids of the landings MIR writes as Clone calls.
 func SelfMirCloneSitesFromFacts(ref facts: SelfMirProgramFacts) -> Array<Int> {
     let node_count: Int = ArrayLength(facts.expression_graph.arena.compiler_clone_kinds);
     var targets: HashMap<String, Int> = MapNew();

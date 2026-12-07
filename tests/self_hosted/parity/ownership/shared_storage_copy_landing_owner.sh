@@ -213,7 +213,7 @@ run() {
 }
 
 # The copies land on the round-trip C route. The direct MIR LLVM route copies
-# the Array argument the MIR lists and refuses the record argument.
+# the Array argument the MIR copies and refuses the record argument.
 run formal_member_grown c
 refuse formal_member_grown --emit-llvm ll "$DIRECT"
 run inout_hand_off c
@@ -228,7 +228,18 @@ import sys
 document = json.load(open(sys.argv[1], encoding="utf-8"))
 rows = [row for routine in document["routines"] for block in routine["blocks"]
         for row in block["instructions"] if row.get("arg0") == "other" and row["kind"] == "def"]
-if len(rows) != 1 or rows[0].get("expr0_clone_sites") != [rows[0]["expr0_graph"]["root"]]:
+def clone_at_root(row):
+    # The self-host MIR writes a compiler copy as the Clone call native writes:
+    # the lane root is Clone's argument row, its callee the Clone call.
+    graph = row.get("expr0_graph") or {}
+    nodes = graph.get("nodes") or []
+    if not nodes:
+        return False
+    root = nodes[graph["root"]]
+    callee = nodes[root["left"]] if root.get("left") is not None else {}
+    return (root["kind"] == "call_argument" and callee.get("kind") == "call" and
+            callee.get("call_target_name") == "Clone" and row["expr0"].startswith("Clone("))
+if len(rows) != 1 or not clone_at_root(rows[0]):
     raise SystemExit("expected one Clone at the member initializer root")
 PY
 (cd "$ROOT_DIR" && env -u PGY_NATIVE_PIPELINE "$PGY" --emit-c "$WORK_REL/member_copy_grown.pgy" \

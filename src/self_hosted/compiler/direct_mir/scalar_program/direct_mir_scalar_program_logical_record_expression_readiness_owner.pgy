@@ -29,10 +29,7 @@ func DirectMirScalarProgramLogicalRecordExpressionNodeReady(
             (nary && (facts.node_lefts[node] != -1 || facts.node_rights[node] != -1)) ||
             facts.node_local_rows[node] != -1 || facts.node_parameter_ordinals[node] != -1 ||
             facts.node_member_ordinals[node] != -1 ||
-            // A record copy's constructor names the compiler Clone site it copies.
-            (facts.node_literals[node] != "" &&
-             (kind != DirectMirScalarProgramExprLogicalRecordConstructor() ||
-              !DirectMirScalarProgramCompilerCloneLiteralReady(facts.node_literals[node]))) ||
+            facts.node_literals[node] != "" ||
             facts.node_callable_rows[node] != -1 {
             return false;
         }

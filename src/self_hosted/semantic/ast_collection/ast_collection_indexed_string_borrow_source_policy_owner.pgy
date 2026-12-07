@@ -11,13 +11,14 @@ import "ast_collection_iteration_string_loan_owner.pgy";
 
 func SemanticAstIndexedStringBorrowUnknownSource() -> Int { return -1; }
 
-// Native String Clone and ToString return the original text pointer. This is
+// ToString of a String returns the original text pointer. This is
 // result-loan propagation, never a call-duration retention or copy grant.
+// Clone is not: every emitter copies a String whole (StringConcat(x, "")),
+// so its result is fresh text, the same as a compiler Clone landing.
 func SemanticAstIndexedStringBorrowResultCarriesArgument(
     ref graph: SemanticExpressionGraphFacts, call: Int, ordinal: Int
 ) -> Bool {
-    return ordinal == 0 && (SemanticAstCollectionOwnershipBuiltinCall(graph, call, "ToString") ||
-        SemanticAstCollectionOwnershipBuiltinCall(graph, call, "Clone"));
+    return ordinal == 0 && SemanticAstCollectionOwnershipBuiltinCall(graph, call, "ToString");
 }
 
 func SemanticAstIndexedStringBorrowSourceJoin(
@@ -89,7 +90,8 @@ func SemanticAstIndexedStringBorrowSourceForRoot(
         return SemanticAstIndexedStringBorrowSourceForRoot(artifact, locals, inferred_types, surfaces,
             definitions, storage, current_definitions, borrow_sources, map_sources, surface_row, call.argument_nodes[0]);
     }
-    if call.ok && (SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, call.call_node, "Concat") ||
+    if call.ok && (SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, call.call_node, "Clone") ||
+        SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, call.call_node, "Concat") ||
         SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, call.call_node, "StringConcat") ||
         SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, call.call_node, "StringJoin") ||
         SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, call.call_node, "TextBuilderFinish")) {

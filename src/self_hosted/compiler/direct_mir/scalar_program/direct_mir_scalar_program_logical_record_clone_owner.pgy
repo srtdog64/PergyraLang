@@ -314,8 +314,7 @@ func DirectMirScalarProgramLogicalRecordClonePlanOperandRows(
 }
 
 // Appends the copy of the `record_type` place at `source_row` to an expression
-// set; its constructor carries `literal`. False, with nothing appended, when a
-// field has no copy. Each type name appended is the caller's or a fact's own.
+// set. False, with nothing appended, when a field has no copy. Each type name appended is the caller's or a fact's own.
 func DirectMirScalarProgramLogicalRecordCloneAppendTo(
     inout kinds: Array<Int>, inout types: Array<String>,
     inout lefts: Array<Int>, inout rights: Array<Int>,
@@ -325,7 +324,7 @@ func DirectMirScalarProgramLogicalRecordCloneAppendTo(
     inout nary_operands: DirectMirScalarProgramNaryOperands,
     ref named: DirectMirScalarProgramBuiltinSignatureFact,
     ref fact: DirectMirScalarProgramLogicalRecordFact,
-    record_type: String, source_row: Int, literal: String
+    record_type: String, source_row: Int
 ) -> Bool {
     let plan: DirectMirScalarProgramLogicalRecordClonePlan =
         DirectMirScalarProgramLogicalRecordClonePlanFor(named, fact, record_type);
@@ -340,7 +339,7 @@ func DirectMirScalarProgramLogicalRecordCloneAppendTo(
             DirectMirScalarProgramAppendExpressionNode(kinds, types, lefts, rights, local_rows,
                 params, member_ordinals, literals, callable_rows, runtime_call_abi_ids,
                 plan.kinds[step], record_type, left, right, -1, -1, plan.member_ordinals[step],
-                literal, -1, plan.runtime_call_abi_ids[step]);
+                "", -1, plan.runtime_call_abi_ids[step]);
         } else if plan.type_fields[step] >= 0 {
             DirectMirScalarProgramAppendExpressionNode(kinds, types, lefts, rights, local_rows,
                 params, member_ordinals, literals, callable_rows, runtime_call_abi_ids,

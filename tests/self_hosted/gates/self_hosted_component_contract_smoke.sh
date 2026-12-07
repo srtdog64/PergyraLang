@@ -2044,6 +2044,7 @@ for collection_owner_cap in \
     src/self_hosted/semantic/ast_collection/ast_collection_exclusive_next_analysis_owner.pgy:60 \
     src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_borrow_call_result_owner.pgy:65 \
     src/self_hosted/semantic/ast_collection/ast_collection_fresh_string_result_plan_owner.pgy:190 \
+    src/self_hosted/semantic/ast_collection/ast_collection_static_string_return_clone_owner.pgy:100 \
     src/self_hosted/semantic/ast_collection/ast_collection_option_payload_loan_owner.pgy:140 \
     src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_borrow_source_policy_owner.pgy:125 \
     src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_borrow_storage_lifetime_owner.pgy:20 \

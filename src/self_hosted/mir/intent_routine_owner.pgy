@@ -486,6 +486,6 @@ func SelfMirAppendIntentRoutine(
             ArrayLength(build.cfg.instructions.ids)
         ),
         facts.expression_graph, facts.intent_execution, facts.region_sites,
-        facts.clone_sites
+        facts.landed_node_origins
     );
 }

@@ -424,7 +424,8 @@ func SelfMirProgramFactsValidationErrorObserved(facts: SelfMirProgramFacts, obse
     if !SelfMirGenericSpecializationRowsReady(facts.generic_specializations) {
         return "MIR generic specialization rows are invalid"; }
     if !SelfMirGenericCallOccurrencesReady(
-        facts.generic_specializations, facts.routines, facts.cfg, facts.expression_graph) {
+        facts.generic_specializations, facts.routines, facts.cfg, facts.expression_graph,
+        facts.landed_node_origins) {
         return "MIR generic call occurrences are invalid"; }
     if observe_pressure { Log("[driver-pressure-stage] mir-facts:validation:parallel:start"); }
     if !SelfMirParallelCaptureRowsReady(facts.parallel_captures) {

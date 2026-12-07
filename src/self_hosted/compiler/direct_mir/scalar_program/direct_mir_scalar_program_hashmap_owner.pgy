@@ -135,7 +135,7 @@ func DirectMirScalarProgramHashMapNodeReady(
         let receiver: Int = facts.node_lefts[node];
         if receiver < 0 || receiver >= node || facts.node_rights[node] != -1 ||
             facts.node_types[receiver] != facts.node_types[node] ||
-            (literal != "" && !DirectMirScalarProgramCompilerCloneLiteralReady(literal)) ||
+            literal != "" ||
             !DirectMirScalarProgramHashMapCloneTypeReady(facts.node_types[node]) { return false; }
         let receiver_kind: Int = facts.node_kinds[receiver];
         return receiver_kind == DirectMirScalarProgramExprLocal() ||

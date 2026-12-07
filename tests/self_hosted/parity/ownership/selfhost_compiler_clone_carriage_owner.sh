@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
-# Compiler Clone landings carried through self-host MIR to the direct routes
-# (mir/clone_site_projection_owner.pgy, direct MIR
-# direct_mir_scalar_program_compiler_clone_site_owner.pgy). The self-host MIR
-# lists each landing as `expr0_clone_sites` / `expr1_clone_sites`; direct C and
-# LLVM copy it as an explicit Clone would, so an Array, String or record a
-# later write would otherwise share runs as native does, with no memory error
-# under AddressSanitizer. A record is copied field by field
+# Compiler Clone landings carried through self-host MIR to the direct routes.
+# The self-host MIR producer writes each copy the checker selects
+# (mir/clone_site_projection_owner.pgy) as the `Clone(...)` call native writes
+# (mir/compiler_clone_landing_owner.pgy, decision 2026-12-07); direct C and
+# LLVM run it as an explicit Clone, so an Array, String or record a later write
+# would otherwise share runs as native does, with no memory error under
+# AddressSanitizer. A record is copied field by field
 # (direct_mir_scalar_program_logical_record_clone_owner.pgy), as an explicit
 # Clone of a record is. The installed default LLVM route takes the same copies.
-# A write to a nested map without a proved ownership transfer, a record
-# Clone of a value that is not a place, a malformed list, an index past the
-# graph, and a site in a lane no admission reads are refused on both backends.
-# An ArraySort or ArrayReverse result is a copy of its receiver: it lands on
-# the call, or a growth of the receiver under it is refused.
+# A write to a nested map without a proved ownership transfer, a record Clone
+# of a value that is not a place, a definition with its copy removed, and an
+# instruction carrying the retired `expr0_clone_sites` list are refused on
+# both backends. An ArraySort or ArrayReverse result is a copy of its
+# receiver: it lands on the call, or a growth of the receiver under it is
+# refused.
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 source "$ROOT_DIR/tests/pgy_binary_path_helpers.sh"
@@ -144,6 +145,29 @@ func Main() -> Int {
     return 0;
 }
 EOF
+# An explicit Clone initializer is the copy a landing writes: a later push of
+# a borrowed String into it is an owned push (native's ArrayPushOwnedString).
+# The round-trip route reads every landed Clone back as this source.
+cat >"$WORK_DIR/explicit_clone_member_push.pgy" <<'EOF'
+struct Rows { types: Array<String>; }
+
+func Capture(inout rows: Rows) -> Int {
+    var types: Array<String> = Clone(rows.types);
+    var count: Int = 0;
+    while count < 3 {
+        ArrayPush(types, "row");
+        count = count + 1;
+    }
+    return ArrayLength(types);
+}
+
+func Main() -> Int {
+    var rows: Rows = Rows(["seed"]);
+    Log(Capture(rows));
+    Log(rows.types[0]);
+    return 0;
+}
+EOF
 # ArraySort returns its receiver's storage: reversing the result while the
 # receiver is read again lands the copy on the sort's result, as native does.
 cat >"$WORK_DIR/sorted_result_landed.pgy" <<'EOF'
@@ -159,27 +183,37 @@ EOF
     -c "$ROOT_DIR/src/runtime/pgy_runtime_lib.c" -o "$WORK_DIR/runtime.o" 2>/dev/null ||
     fail "runtime object did not compile"
 for stem in $STEMS $RECORD_STEMS nested_record_landed explicit_record_clone owned_field_copy_set \
-    explicit_map_clone explicit_bool_clone_return sorted_result_landed; do
+    explicit_map_clone explicit_bool_clone_return explicit_clone_member_push sorted_result_landed; do
     "$PGY" --native-pipeline --backend=c "$WORK_DIR/$stem.pgy" -o "$WORK_DIR/$stem.native.exe" \
         >/dev/null 2>"$WORK_DIR/$stem.native.err" || fail "$stem native compile failed"
     "$WORK_DIR/$stem.native.exe" | tr -d '\r' >"$WORK_DIR/$stem.native.run"
     (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$WORK_REL/$stem.pgy" \
         -o "$WORK_REL/$stem.mir.json") >/dev/null 2>"$WORK_DIR/$stem.mir.err" ||
         fail "$stem MIR production failed"
-    [[ "$stem" == explicit_* ]] ||
-        grep -Eq '"expr[01]_clone_sites":\[[0-9]' "$WORK_DIR/$stem.mir.json" ||
-        fail "$stem MIR carries no compiler Clone site"
+    # The fixtures other than explicit_* spell no Clone: each Clone call in
+    # their MIR is a compiler landing.
+    [[ "$stem" == explicit_* ]] || "$PYTHON_BIN" - "$WORK_DIR/$stem.mir.json" <<'PY' ||
+import json, sys
+document = json.load(open(sys.argv[1], encoding="utf-8"))
+landed = sum(1 for routine in document["routines"] for block in routine["blocks"]
+             for row in block["instructions"] for lane in ("expr0_graph", "expr1_graph")
+             for node in (row.get(lane) or {}).get("nodes") or []
+             if node["kind"] == "call" and node.get("call_target_name") == "Clone")
+sys.exit(0 if landed else 1)
+PY
+        fail "$stem MIR carries no compiler Clone call"
     for backend in c llvm; do
         suffix=c; [[ "$backend" == llvm ]] && suffix=ll
         (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" "$WORK_REL/$stem.mir.json" \
             -o "$WORK_REL/$stem.direct.$suffix") >"$WORK_DIR/$stem.direct-$backend.out" 2>&1 ||
             fail "$stem direct $backend failed: $(grep -m1 -o 'CODEGEN ERROR.*' "$WORK_DIR/$stem.direct-$backend.out")"
     done
-    # The two new collection cases have complete source and result recipes.
+    # The three collection cases have complete source and result recipes.
     leak_check=0
     case "$stem" in
         explicit_map_clone) leak_check=1; printf '1\n2\n' >"$WORK_DIR/$stem.expected" ;;
         explicit_bool_clone_return) leak_check=1; printf 'false\ntrue\n' >"$WORK_DIR/$stem.expected" ;;
+        explicit_clone_member_push) leak_check=1; printf '4\nseed\n' >"$WORK_DIR/$stem.expected" ;;
     esac
     [[ "$leak_check" == 0 ]] || cmp -s "$WORK_DIR/$stem.expected" "$WORK_DIR/$stem.native.run" ||
         fail "$stem native behavior differs from the expected copy"
@@ -204,6 +238,26 @@ import json
 from pathlib import Path
 import sys
 
+def uncopy(instruction):
+    # Take back the compiler Clone written at the lane root, leaving the
+    # instruction as the producer would write it without the copy.
+    graph = instruction["expr0_graph"]
+    nodes = graph["nodes"]
+    root = nodes[graph["root"]]
+    callee = nodes[root["left"]]
+    assert root["kind"] == "call_argument" and callee.get("call_target_name") == "Clone"
+    start, argument = root["left"] + 1, root["right"]
+    assert graph["root"] == len(nodes) - 1 and argument == graph["root"] - 1
+    kept = nodes[start:argument + 1]
+    for node in kept:
+        for side in ("left", "right"):
+            if node[side] is not None:
+                node[side] -= start
+    graph["nodes"], graph["root"] = kept, argument - start
+    instruction["expr0"] = kept[-1]["text"]
+    instruction["expr0_local_refs"] = [dict(ref, node=ref["node"] - start)
+                                       for ref in instruction.get("expr0_local_refs") or [] if ref["node"] >= start]
+
 source, output = map(Path, sys.argv[1:])
 program = json.loads(source.read_text(encoding="utf-8"))
 fixture = (output / "owned_field_copy_set.pgy").read_text(encoding="utf-8")
@@ -216,7 +270,7 @@ for mutation in ("missing_initializer_copy", "missing_owned_set_receipt", "wrong
     instructions = [row for block in main["blocks"] for row in block["instructions"]]
     if mutation == "missing_initializer_copy":
         definition = next(row for row in instructions if row.get("arg0") == "target_names")
-        del definition["expr0_clone_sites"]
+        uncopy(definition)
     else:
         store = next(row for row in instructions if row.get("arg0") == "ArraySet")
         receipt = store["collection_ownership_receipt"]
@@ -281,34 +335,16 @@ PGY_SELF_DRIVER_BIN="$DRIVER" "$PGY" --backend=llvm "$WORK_DIR/$stem.pgy" -o "$W
 "$WORK_DIR/$stem.default.exe" | tr -d '\r' >"$WORK_DIR/$stem.default.run"
 cmp -s "$WORK_DIR/$stem.default.run" "$WORK_DIR/$stem.native.run" || fail "$stem default LLVM route runs unlike native"
 
-# Forged sites on the binding program: a malformed list, an index past the
-# graph, an Int node (no Clone kind), and a lane no admission reads.
-"$PYTHON_BIN" - "$WORK_DIR/$stem.mir.json" "$WORK_DIR" <<'PY'
+# The retired site list is refused where the MIR is read: a producer that
+# lists a copy instead of writing it cannot reach an emitter.
+"$PYTHON_BIN" - "$WORK_DIR/$stem.mir.json" "$WORK_DIR/forged_retired.mir.json" <<'PY'
 import json, sys
 src, out = sys.argv[1:]
-doc = json.load(open(src, encoding="utf-8"))
-def instructions(d):
-    for r in d["routines"]:
-        for b in r["blocks"]:
-            for i in b["instructions"]:
-                yield i
-for how in ("malformed", "window", "int", "lane"):
-    d = json.loads(json.dumps(doc))
-    site = next(i for i in instructions(d) if i.get("expr0_clone_sites"))
-    if how == "malformed":
-        site["expr0_clone_sites"] = [0, 0]
-    elif how == "window":
-        site["expr0_clone_sites"] = [len(site["expr0_graph"]["nodes"]) + 3]
-    elif how == "int":
-        printing = next(i for i in instructions(d) if str(i.get("expr0", "")).startswith("Print("))
-        nodes = printing["expr0_graph"]["nodes"]
-        printing["expr0_clone_sites"] = [next(k for k, n in enumerate(nodes)
-                                              if n["kind"] == "integer_literal" and n["text"] == "10")]
-    else:
-        if site.get("expr1_graph"):
-            raise SystemExit("the binding instruction has an expr1 graph")
-        site["expr1_clone_sites"] = [0]
-    open("%s/forged_%s.mir.json" % (out, how), "w", encoding="utf-8").write(json.dumps(d, separators=(",", ":")))
+document = json.load(open(src, encoding="utf-8"))
+site = next(row for routine in document["routines"] for block in routine["blocks"]
+            for row in block["instructions"] if str(row.get("expr0") or "").startswith("Clone("))
+site["expr0_clone_sites"] = [site["expr0_graph"]["root"]]
+open(out, "w", encoding="utf-8").write(json.dumps(document, separators=(",", ":")))
 PY
 # The nested map write still lacks a field recipe; a record call result is not
 # a place the record Clone may read again.
@@ -333,20 +369,13 @@ for stem in local_copy_map_held_at_field_changed_landed_valid \
     done
 done
 
-for how in malformed window int lane; do
-    case "$how" in
-        malformed) expect='clone-site-list' ;;
-        window) expect='clone-site-window' ;;
-        int) expect='clone-site-type' ;;
-        lane) expect='compiler Clone site was copied by no admission' ;;
-    esac
-    for backend in c llvm; do
-        if (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" "$WORK_REL/forged_$how.mir.json" \
-            -o "$WORK_REL/forged_$how.$backend.out") >"$WORK_DIR/forged_$how.$backend.log" 2>&1; then
-            fail "direct $backend accepted a forged compiler Clone site ($how)"
-        fi
-        grep -Fq "$expect" "$WORK_DIR/forged_$how.$backend.log" ||
-            fail "direct $backend refused the forged compiler Clone site ($how) for another reason: $(grep -m1 -o 'CODEGEN ERROR.*' "$WORK_DIR/forged_$how.$backend.log")"
-    done
+for backend in c llvm; do
+    if (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" "$WORK_REL/forged_retired.mir.json" \
+        -o "$WORK_REL/forged_retired.$backend.out") >"$WORK_DIR/forged_retired.$backend.log" 2>&1; then
+        fail "direct $backend accepted a retired compiler Clone site list"
+    fi
+    [[ ! -e "$WORK_DIR/forged_retired.$backend.out" ]] || fail "direct $backend published the retired site list"
+    grep -Fq 'instruction carries a retired compiler Clone site list' "$WORK_DIR/forged_retired.$backend.log" ||
+        fail "direct $backend refused the retired site list for another reason: $(head -3 "$WORK_DIR/forged_retired.$backend.log")"
 done
-echo "[$LABEL] compiler and explicit copies run as native on C and LLVM, including the owned field copy and subsequent set. Unsupported copies, four forged sites and missing field copy or owned-set evidence refused on both backends."
+echo "[$LABEL] compiler and explicit copies run as native on C and LLVM, including the owned field copy and subsequent set. Unsupported copies, the retired site list and missing field copy or owned-set evidence refused on both backends."

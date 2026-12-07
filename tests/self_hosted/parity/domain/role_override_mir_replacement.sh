@@ -84,6 +84,11 @@ compile_run() {
 
 reject_mir() {
     local input="$1" target output
+    local owner='role override|three-routine|multi-routine|MIR machine-layer|direct MIR'
+    # A receiver leaf with no binding identity is an invalid graph: the
+    # required-graph owner refuses it at route admission, naming the slot.
+    [[ "${input##*/}" != receiver-binding_syntax_id.* ]] ||
+        owner='expression graph is missing or invalid: expr1 row='
     for target in c llvm; do
         output="$WORK/rejected-$target-${input##*/}"
         rm -f "$output" "$output.out" "$output.err"
@@ -93,8 +98,7 @@ reject_mir() {
             fail "$target accepted ${input##*/}"
         fi
         [[ ! -e "$output" ]] || fail "$target published a rejected artifact"
-        grep -Eiq 'role override|three-routine|multi-routine|MIR machine-layer|direct MIR' \
-            "$output.out" "$output.err" || {
+        grep -Eiq "$owner" "$output.out" "$output.err" || {
             cat "$output.out" "$output.err" >&2 || true
             fail "$target rejection escaped the direct-MIR owner"
         }

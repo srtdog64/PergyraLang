@@ -131,9 +131,18 @@ struct SelfMirProgramFacts {
     intent_execution: MirIntentExecutionPlan;
     // Ascending semantic graph node ids of the region escape owner's sites.
     region_sites: Array<Int>;
-    // Ascending semantic graph node ids of the compiler Clone landings no
-    // collection receipt copies (clone_site_projection_owner.pgy).
-    clone_sites: Array<Int>;
+    // For each graph node the compiler Clone landing appended, in order, the
+    // node it copies, or -1 for an inserted Clone node. The landing appends
+    // after every other graph row (compiler_clone_landing_owner.pgy).
+    landed_node_origins: Array<Int>;
+}
+
+// The graph node `node` copies when the compiler Clone landing appended it
+// (-1 for an inserted Clone node); any other node is its own origin.
+func SelfMirLandedNodeOrigin(ref landed_node_origins: Array<Int>, node_count: Int, node: Int) -> Int {
+    let base: Int = node_count - ArrayLength(landed_node_origins);
+    if node < base { return node; }
+    return landed_node_origins[node - base];
 }
 
 func SelfMirParamCarriageName(abi_kind: Int) -> String {
@@ -215,7 +224,7 @@ func SelfMirProgramFactsEmpty(
     artifact_node_count: Int
 ) -> SelfMirProgramFacts {
     let no_region_sites: Array<Int> = [];
-    let no_clone_sites: Array<Int> = [];
+    let no_landed_origins: Array<Int> = [];
     return SelfMirProgramFacts(
         true, "", "", artifact_node_count,
         SelfMirDeclarationRowsEmpty(),
@@ -229,7 +238,7 @@ func SelfMirProgramFactsEmpty(
         SelfMirCollectionOwnershipReceiptRowsEmpty(),
         SemanticExpressionGraphFactsEmpty(), MirIntentExecutionPlanFromFacts(
             MirIntentStepTransitionFactsEmpty(), MirIntentTerminalTransitionFactsEmpty()),
-        no_region_sites, no_clone_sites
+        no_region_sites, no_landed_origins
     );
 }
 
@@ -262,7 +271,7 @@ func SelfMirProgramFactsWithDomainTopology(
         facts.instruction_abi_receipts,
         facts.collection_ownership_receipts,
         facts.expression_graph, facts.intent_execution, facts.region_sites,
-        facts.clone_sites
+        facts.landed_node_origins
     );
 }
 

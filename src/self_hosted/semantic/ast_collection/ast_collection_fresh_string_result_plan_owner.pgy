@@ -199,3 +199,4 @@ func SemanticAstFreshStringResultPlanFromResolvedFacts(
     }
     return plan;
 }
+

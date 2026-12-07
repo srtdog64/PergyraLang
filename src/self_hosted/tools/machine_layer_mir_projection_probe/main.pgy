@@ -236,7 +236,7 @@ func MachineProbeFacts(
         SelfMirGenericSpecializationWithOccurrences(
             generic_rows,
             SelfMirGenericCallOccurrencesFromCfg(
-                generic_rows, routines, cfg5, program_graph.graph));
+                generic_rows, routines, cfg5, program_graph.graph, no_ints));
     let declarations: SelfMirDeclarationRows = SelfMirDeclarationRowsEmpty();
     return SelfMirProgramFacts(
         true, "", "", 1,

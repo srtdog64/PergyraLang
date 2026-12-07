@@ -138,6 +138,16 @@ func MirProgramInstructionExpressionCaptureWithin(
             JsonObjectKeyEqualsWithin(
                 json, json_extent, i, key_end, "machine_contact_kind"
             );
+        // Self-host MIR once listed compiler copies beside an uncopied text
+        // (`expr0_clone_sites` / `expr1_clone_sites`). It now writes them as
+        // Clone calls (mir/compiler_clone_landing_owner.pgy); MIR that still
+        // carries a list would be emitted without its copies, so it is refused.
+        if raw_key_length == 17 &&
+            (JsonObjectKeyEqualsWithin(json, json_extent, i, key_end, "expr0_clone_sites") ||
+             JsonObjectKeyEqualsWithin(json, json_extent, i, key_end, "expr1_clone_sites")) {
+            Log("MIR-LOWER ERROR: instruction carries a retired compiler Clone site list");
+            return InvalidMirProgramInstructionExpressionCapture();
+        }
         i = JsonSkipWhitespaceWithin(json, json_extent, key_end, end);
         if i >= end || JsonCharCodeAt(json, json_extent, end, i) != JsonAsciiCode(":") {
             return InvalidMirProgramInstructionExpressionCapture();

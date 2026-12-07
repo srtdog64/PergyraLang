@@ -21,7 +21,6 @@ import "direct_mir_scalar_program_leaf_identity_fact_owner.pgy";
 import "direct_mir_scalar_program_declared_callable_value_admission_owner.pgy";
 import "direct_mir_scalar_program_call_ordinal_binding_owner.pgy";
 import "direct_mir_scalar_program_expression_source_range_owner.pgy";
-import "direct_mir_scalar_program_compiler_clone_site_owner.pgy";
 import "direct_mir_scalar_program_logical_record_clone_owner.pgy";
 import "../direct_mir_receiver_field_binding_owner.pgy";
 import "direct_mir_scalar_program_array_int_combinator_owner.pgy";
@@ -42,8 +41,6 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
     if graph_field == "expr1_graph" { lane = 1; }
     let region_sites: DirectMirScalarProgramLaneSites =
         DirectMirScalarProgramLaneSitesForLane(instruction, lane, "region");
-    let clone_sites: DirectMirScalarProgramLaneSites =
-        DirectMirScalarProgramLaneSitesForLane(instruction, lane, "clone");
     var sequence: MirExpressionGraphSequence = DirectMirScalarCfgExpressionSequenceForField(instruction, graph_field);
     if !facts.valid || !sequence.ok || ArrayLength(sequence.roots) != 1 {
         return DirectMirScalarProgramExpressionAdmissionRejected(facts, "graph-sequence", -1);
@@ -56,10 +53,7 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
     DirectMirScalarProgramBindCallOrdinals(
         sequence, routine_instances, caller_ordinal, global_row, lane);
     let total_count: Int = ArrayLength(sequence.arena.topology.node_kinds);
-    var site_failure: String = DirectMirScalarProgramLaneSitesFailure(region_sites, total_count, "region");
-    if site_failure == "" {
-        site_failure = DirectMirScalarProgramLaneSitesFailure(clone_sites, total_count, "clone");
-    }
+    let site_failure: String = DirectMirScalarProgramLaneSitesFailure(region_sites, total_count, "region");
     if site_failure != "" {
         return DirectMirScalarProgramExpressionAdmissionRejected(facts, site_failure, -1);
     }
@@ -549,10 +543,9 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
             }
             }
         }
-        // A record copy (an explicit Clone of a record, or a compiler Clone
-        // landing on one) is appended once as its field-by-field copy.
+        // A record copy (an explicit Clone of a record) is appended once as
+        // its field-by-field copy.
         var record_source: Int = -1;
-        var record_literal: String = "";
         if kind == DirectMirScalarProgramExprLogicalRecordCloneLowering() {
             if ArrayLength(call_arguments) != 1 ||
                 !DirectMirScalarProgramLogicalRecordClonePlace(kinds, lefts, call_arguments[0]) {
@@ -568,35 +561,13 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                     call_arguments);
             }
         }
-        if DirectMirScalarProgramLaneSiteListed(clone_sites, node) {
-            // A compiler Clone landing: its consumer reads a copy.
-            let landed_row: Int = ArrayLength(kinds) - 1;
-            if DirectMirScalarProgramLogicalRecordRow(logical_record, type_name) >= 0 {
-                if record_source >= 0 ||
-                    !DirectMirScalarProgramLogicalRecordClonePlace(kinds, lefts, landed_row) {
-                    failed_stage = "clone-site-source"; failed_node = node; break;
-                }
-                record_source = landed_row;
-                record_literal = DirectMirScalarProgramCompilerCloneLiteral(lane, node);
-            } else {
-                let clone: DirectMirScalarProgramBuiltinSignatureFact =
-                    DirectMirScalarProgramCompilerCloneSignature(type_name);
-                if !clone.valid { failed_stage = "clone-site-type"; failed_node = node; break; }
-                DirectMirScalarProgramAppendExpressionNode(kinds, types, lefts, rights, local_rows, params,
-                    member_ordinals, literals, callable_rows, runtime_call_abi_ids, clone.expression_kind,
-                    clone.return_type, landed_row, -1, -1, -1, -1,
-                    DirectMirScalarProgramCompilerCloneLiteral(lane, node), -1, clone.runtime_call_abi_id);
-            }
-        }
         if record_source >= 0 {
             let named: DirectMirScalarProgramBuiltinSignatureFact =
                 DirectMirScalarProgramBuiltinSignatureFactFromName("Clone");
             if !DirectMirScalarProgramLogicalRecordCloneAppendTo(kinds, types, lefts, rights, local_rows,
                     params, member_ordinals, literals, callable_rows, runtime_call_abi_ids, nary_operands,
-                    named, logical_record, type_name, record_source, record_literal) {
-                failed_stage = "record-clone-field";
-                if record_literal != "" { failed_stage = "clone-site-type"; }
-                failed_node = node; break;
+                    named, logical_record, type_name, record_source) {
+                failed_stage = "record-clone-field"; failed_node = node; break;
             }
         }
         ArrayPush(source_rows, ArrayLength(kinds) - 1);
