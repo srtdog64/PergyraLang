@@ -3,6 +3,7 @@
 #include "../diag_codes.h"
 #include "type_checker_internal.h"
 #include "type_checker_builtins_internal.h"
+#include "../function_param_flow/function_param_publication_owner.h"
 #include "../capability_analyze.h"
 #include "runtime/pgy_runtime_capability.h"
 #include "runtime/pgy_runtime_file_mode_capability.h"
@@ -38,6 +39,25 @@ type_check_try_file_builtin(ASTNode *call, BuiltinKind kind,
     args[0] = write ? TYPE_BOOL : TYPE_STRING;
     args[1] = io_error->type;
     return type_create_constructed(TYPE_RESULT, args, 2);
+}
+
+/* The zone and world query builtins (HasState, HasProjection, HasLayer,
+ * HasZone and the HasZone* forms) read declarations by name. Each identifier
+ * argument names a state, slot, projection, layer or zone; the call neither
+ * reads nor keeps a runtime value through it. It is published as a meta
+ * operand, so the parameter-flow walk reads a name instead of a value with no
+ * binding, which left every summary of the enclosing routine unproved. */
+static Type *publish_query_name_operands(ASTNode *call, Type *result, SemanticContext *ctx)
+{
+    if (!semantic_param_publication_pending(ctx) || ctx->has_error) return result;
+    for (size_t i = 0; i < ast_call_arg_count(call); i++) {
+        ASTNode *operand = ast_call_argument(call, i);
+        if (operand == NULL || operand->type != AST_IDENTIFIER) continue;
+        if (!semantic_param_publication_begin_value(ctx, operand) ||
+            !semantic_param_publication_record_value(ctx, operand, TYPE_VOID, true))
+            semantic_error(ctx, operand, "Checked query name operand publication failed");
+    }
+    return result;
 }
 
 Type *
@@ -131,19 +151,19 @@ type_check_builtin_call(ASTNode *call, BuiltinKind kind, SemanticContext *ctx)
         case BUILTIN_TO_TOBJECT:
             return type_check_to_tobject(call, ctx);
     case BUILTIN_HAS_PROJECTION:
-        return type_check_has_projection(call, ctx);
+        return publish_query_name_operands(call, type_check_has_projection(call, ctx), ctx);
     case BUILTIN_HAS_LAYER:
-        return type_check_has_layer(call, ctx);
+        return publish_query_name_operands(call, type_check_has_layer(call, ctx), ctx);
     case BUILTIN_HAS_STATE:
-        return type_check_has_state(call, ctx);
+        return publish_query_name_operands(call, type_check_has_state(call, ctx), ctx);
     case BUILTIN_HAS_ZONE:
-        return type_check_has_zone(call, ctx);
+        return publish_query_name_operands(call, type_check_has_zone(call, ctx), ctx);
     case BUILTIN_HAS_ZONE_PROJECTION:
-        return type_check_has_zone_projection_builtin(call, ctx);
+        return publish_query_name_operands(call, type_check_has_zone_projection_builtin(call, ctx), ctx);
     case BUILTIN_HAS_ZONE_LAYER:
-        return type_check_has_zone_layer_builtin(call, ctx);
+        return publish_query_name_operands(call, type_check_has_zone_layer_builtin(call, ctx), ctx);
     case BUILTIN_HAS_ZONE_STATE:
-        return type_check_has_zone_state_builtin(call, ctx);
+        return publish_query_name_operands(call, type_check_has_zone_state_builtin(call, ctx), ctx);
     case BUILTIN_PARALLEL:
         return TYPE_VOID;
     case BUILTIN_COMPILER_ARTIFACT_ABORT:
