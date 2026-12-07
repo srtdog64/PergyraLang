@@ -761,6 +761,10 @@ builtin_refusal = ("PGY_SEM_BUILTIN_ARGS_INVALID", "semantic:builtin:signature_m
 # particular, a stale read can also trigger a checked builtin-arity cascade;
 # it must not be mistaken for a fresh BORROW-only refusal or a MIR artifact.
 release_lifetime_refusals = {
+    # A fresh empty List the routine replaces with its formal returns that
+    # formal's storage, so the call moves the argument it came from.
+    "empty_collection_replaced_by_formal_invalid": [
+        (*released_refusal, 19, 14), (*released_refusal, 20, 38)],
     "world_method_overlapping_moving_arguments_invalid": [
         (*borrow_refusal, 21, 34)],
     # A generic formal returned in a fresh Array moves at every call
@@ -1958,6 +1962,8 @@ paired = (
     ("world_member_host_field_clone_valid", True),
     ("zone_field_cloned_parameter_store_valid", True),
     ("zone_field_shared_parameter_store_invalid", False),
+    ("empty_collection_filled_in_loop_valid", True),
+    ("empty_collection_replaced_by_formal_invalid", False),
     ("intent_step_action_route_valid", True),
     ("intent_action_stores_by_value_moves_landed_valid", True),
     ("intent_aggregate_readonly_boundary_valid", True),

@@ -1,0 +1,21 @@
+// The routine replaces its fresh empty List with the formal it receives, so
+// its result is the caller's storage: the call moves that argument, and the
+// caller's later reads of it stay refused.
+func Keep(seed: List<Int>, extra: List<Int>) -> List<Int> {
+    var out: List<Int> = ListNew();
+    out = seed;
+    for value in extra {
+        ListPush(out, value);
+    }
+    return out;
+}
+
+func Main() -> Int {
+    var seed: List<Int> = ListNew();
+    ListPush(seed, 1);
+    var extra: List<Int> = ListNew();
+    ListPush(extra, 2);
+    let kept: List<Int> = Keep(seed, extra);
+    ListPush(seed, 3);
+    return ListSize(kept) + ListSize(seed) + ListSize(extra);
+}

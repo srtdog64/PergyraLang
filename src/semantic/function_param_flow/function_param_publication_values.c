@@ -23,9 +23,9 @@ static PublishedNode *publication_current_value_at(const SemanticContext *ctx,
     if (row->kind_present && row->builtin == BUILTIN_READ_FILE &&
         (row->origin_ready || row->copy_escape) &&
         !semantic_param_publication_checked_readfile_independent(ctx, value)) return NULL;
-    if (row->empty_map_declaration != NULL && (row->empty_map_declaration_id == 0 ||
-        row->empty_map_declaration_id != ast_node_stable_id(row->empty_map_declaration) ||
-        !semantic_param_publication_empty_map_binding(ctx, row->empty_map_declaration))) return NULL;
+    if (row->empty_collection_declaration != NULL && (row->empty_collection_declaration_id == 0 ||
+        row->empty_collection_declaration_id != ast_node_stable_id(row->empty_collection_declaration) ||
+        !semantic_param_publication_empty_collection_binding(ctx, row->empty_collection_declaration))) return NULL;
     if (row->owned_slot_declaration != NULL) {
         SemanticPublishedSlotBirth birth;
         if (row->owned_slot_declaration_id == 0 || row->owned_slot_declaration_id != ast_node_stable_id(row->owned_slot_declaration) ||
@@ -77,14 +77,14 @@ bool semantic_param_publication_checked_local_owner_constructor(
         return true;
     /* These constructor contracts prove no input retention and independent
      * result backing. They confer no copy, cleanup or Finish lifetime right. */
-    if (row->empty_map_declaration != NULL) {
-        const ASTNode *declaration = row->empty_map_declaration;
+    if (row->empty_collection_declaration != NULL) {
+        const ASTNode *declaration = row->empty_collection_declaration;
         return row->stdlib && row->builtin == BUILTIN_NOT_BUILTIN &&
             declaration->type == AST_LET_DECL &&
-            row->empty_map_declaration_id != 0 &&
-            row->empty_map_declaration_id == ast_node_stable_id(declaration) &&
+            row->empty_collection_declaration_id != 0 &&
+            row->empty_collection_declaration_id == ast_node_stable_id(declaration) &&
             ast_let_initializer(declaration) == value &&
-            semantic_param_publication_empty_map_binding(ctx, declaration);
+            semantic_param_publication_empty_collection_binding(ctx, declaration);
     }
     if (row->builtin == BUILTIN_CONCAT)
         return row->stdlib && row->value_type == TYPE_STRING && row->argument_count == 2 &&

@@ -628,10 +628,14 @@ type_check_let_decl(ASTNode *node, SemanticContext *ctx)
             "ResourceFlowUniverse declaration identity allocation failed");
     }
 
-    if (!ctx->has_error && ann != NULL && init != NULL && init->type == AST_CALL &&
-        type_is_constructed_named(decl_type, "HashMap") && ast_call_semantic_callee_is_stdlib(init) &&
-        ownership_let_call_callee_name(init) != NULL && strcmp(ownership_let_call_callee_name(init), "MapNew") == 0 &&
-        semantic_param_publication_pending(ctx) && !semantic_param_publication_record_empty_map_binding(ctx, node, decl_type))
-        semantic_error(ctx, node, "Checked empty map binding publication failed");
+    /* An annotated fresh empty collection publishes its declared type. */
+    const char *callee = init != NULL && init->type == AST_CALL ? ownership_let_call_callee_name(init) : NULL;
+    const char *family = callee == NULL ? NULL : strcmp(callee, "MapNew") == 0 ? "HashMap" :
+        strcmp(callee, "ListNew") == 0 ? "List" : strcmp(callee, "SetNew") == 0 ? "Set" :
+        strcmp(callee, "QueueNew") == 0 ? "Queue" : NULL;
+    if (!ctx->has_error && ann != NULL && family != NULL && type_is_constructed_named(decl_type, family) &&
+        ast_call_semantic_callee_is_stdlib(init) && semantic_param_publication_pending(ctx) &&
+        !semantic_param_publication_record_empty_collection_binding(ctx, node, decl_type))
+        semantic_error(ctx, node, "Checked empty collection binding publication failed");
     return !ctx->has_error;
 }

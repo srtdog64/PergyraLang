@@ -869,7 +869,7 @@ static void backing_consumers_impl(ReturnedBacking *state, ASTNode *node)
         FunctionParamFlowBackingBinding *local = backing_binding(state, ast_node_stable_id(node), true);
         if (local != NULL) local->local = true;
         if (!semantic_param_publication_channel_binding(state->store->ctx, node) &&
-            !semantic_param_publication_empty_map_binding(state->store->ctx, node))
+            !semantic_param_publication_empty_collection_binding(state->store->ctx, node))
             backing_destination_alias(state, ast_let_initializer(node), ast_node_stable_id(node));
         const uint64_t *bits = backing_origin(state, ast_let_initializer(node));
         local = backing_binding(state, ast_node_stable_id(node), false);

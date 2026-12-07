@@ -185,7 +185,7 @@ promote:
     row->value_type = value.type;
     row->slot_token_operand = semantic_param_publication_slot_token_operand(ctx, node);
     if (node->type == AST_LET_DECL) row->channel_binding = semantic_param_publication_channel_binding(ctx, node);
-    if (node->type == AST_LET_DECL) row->empty_map_binding = semantic_param_publication_empty_map_binding(ctx, node);
+    if (node->type == AST_LET_DECL) row->empty_collection_binding = semantic_param_publication_empty_collection_binding(ctx, node);
     if (node->type == AST_LET_DECL || node->type == AST_LET_DESTRUCTURE) {
         SemanticPublishedSlotBirth birth;
         row->owned_slot_binding = semantic_param_publication_owned_slot_binding(ctx, node, &birth);

@@ -689,7 +689,7 @@ bool function_param_flow_claims_current(const SemanticContext *ctx,
             return function_param_flow_claim_current_failure(row, i, "unit enum classification changed");
         if (execution_present && !reachable) continue;
         if (row->shape == AST_LET_DECL && row->channel_binding != semantic_param_publication_channel_binding(ctx, row->node)) return false;
-        if (row->shape == AST_LET_DECL && row->empty_map_binding != semantic_param_publication_empty_map_binding(ctx, row->node)) return false;
+        if (row->shape == AST_LET_DECL && row->empty_collection_binding != semantic_param_publication_empty_collection_binding(ctx, row->node)) return false;
         if (row->shape == AST_LET_DECL || row->shape == AST_LET_DESTRUCTURE) {
             SemanticPublishedSlotBirth birth;
             if (row->owned_slot_binding != semantic_param_publication_owned_slot_binding(ctx, row->node, &birth)) return false;

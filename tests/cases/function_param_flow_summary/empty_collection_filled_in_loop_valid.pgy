@@ -1,0 +1,50 @@
+// A fresh empty collection holds no input, so a routine may fill it in a
+// loop over its argument and return it. Each constructor publishes the
+// declared collection type of its binding.
+func Doubles(values: List<Int>) -> List<Int> {
+    var out: List<Int> = ListNew();
+    for value in values {
+        ListPush(out, value * 2);
+    }
+    return out;
+}
+
+func Distinct(values: List<Int>) -> Set<Int> {
+    var out: Set<Int> = SetNew();
+    for value in values {
+        SetAdd(out, value);
+    }
+    return out;
+}
+
+func Waiting(values: List<Int>) -> Queue<Int> {
+    var out: Queue<Int> = QueueNew();
+    for value in values {
+        QueuePush(out, value + 1);
+    }
+    return out;
+}
+
+func Indexed(values: List<Int>) -> HashMap<Int, Int> {
+    var out: HashMap<Int, Int> = MapNew();
+    for value in values {
+        MapSet(out, value, value * 10);
+    }
+    return out;
+}
+
+func Main() -> Int {
+    var values: List<Int> = ListNew();
+    ListPush(values, 3);
+    ListPush(values, 3);
+    ListPush(values, 4);
+    let doubled: List<Int> = Doubles(values);
+    let distinct: Set<Int> = Distinct(values);
+    var waiting: Queue<Int> = Waiting(values);
+    let indexed: HashMap<Int, Int> = Indexed(values);
+    Print(ToString(ListGet(doubled, 2)));
+    Print(ToString(SetSize(distinct)));
+    Print(ToString(QueuePop(waiting)));
+    Print(ToString(MapGet(indexed, 4)));
+    return ListSize(values) - 3;
+}

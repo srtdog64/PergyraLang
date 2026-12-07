@@ -227,16 +227,16 @@ typedef struct {
     const Type *slot_birth_annotation_type;
     size_t read_payload_loan_index;
     SemanticPublishedUnitEnumSelection *unit_enum_selection;
-    bool empty_map_binding, slot_write;
-    const ASTNode *map_type_node;
-    uint32_t map_type_id;
-    const Type *map_key_type, *map_value_type;
+    bool empty_collection_binding, slot_write;
+    const ASTNode *collection_type_node;
+    uint32_t collection_type_id;
+    const Type *collection_args[2];
     const Type *write_receiver_type, *write_payload_type;
     const Type *write_inner_type;
     SlotAccessMode write_access_mode;
     bool write_secure;
-    const ASTNode *empty_map_declaration;
-    uint32_t empty_map_declaration_id;
+    const ASTNode *empty_collection_declaration;
+    uint32_t empty_collection_declaration_id;
     const ASTNode *channel_type_node;
     uint32_t channel_type_id;
     const Type *channel_element_type;
@@ -387,9 +387,9 @@ bool semantic_param_publication_checked_collection_change(const SemanticContext 
     size_t *stored);
 bool semantic_param_publication_checked_backing_relation(const SemanticContext *ctx, const ASTNode *call,
     size_t ordinal, bool *result_depends, bool *external_retains);
-bool semantic_param_publication_record_empty_map_binding(SemanticContext *ctx,
-    ASTNode *declaration, const Type *map_type);
-bool semantic_param_publication_empty_map_binding(const SemanticContext *ctx, const ASTNode *declaration);
+bool semantic_param_publication_record_empty_collection_binding(SemanticContext *ctx,
+    ASTNode *declaration, const Type *collection_type);
+bool semantic_param_publication_empty_collection_binding(const SemanticContext *ctx, const ASTNode *declaration);
 bool semantic_param_publication_record_slot_write(SemanticContext *ctx, ASTNode *call,
     const Type *receiver_type, const Type *payload_type);
 bool semantic_param_publication_checked_slot_write(const SemanticContext *ctx, const ASTNode *call);
