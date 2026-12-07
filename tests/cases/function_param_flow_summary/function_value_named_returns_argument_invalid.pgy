@@ -1,0 +1,25 @@
+// Keep returns the Ctx it receives. A call through a function value cannot
+// see that, so Keep cannot become a function value.
+struct Ctx
+{
+    let morale: Int;
+    let label: String;
+}
+
+func Keep(c: Ctx) -> Ctx
+{
+    return c;
+}
+
+func Apply(c: Ctx, f: func(Ctx) -> Ctx) -> Ctx
+{
+    return f(c);
+}
+
+func Main() -> Int
+{
+    let a = Ctx(3, "raid" + ToString(1));
+    let b = Apply(a, Keep);
+    Log(a.label + b.label);
+    return 0;
+}

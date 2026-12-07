@@ -1,0 +1,20 @@
+// The lambda returns a String field of its parameter, which is the
+// argument's storage.
+struct Ctx
+{
+    let morale: Int;
+    let label: String;
+}
+
+func Pick(c: Ctx, f: func(Ctx) -> String) -> String
+{
+    return f(c);
+}
+
+func Main() -> Int
+{
+    let a = Ctx(3, "raid" + ToString(1));
+    let s = Pick(a, (c: Ctx) => c.label);
+    Log(a.label + s);
+    return 0;
+}

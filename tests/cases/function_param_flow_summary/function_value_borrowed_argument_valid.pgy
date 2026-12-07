@@ -1,0 +1,42 @@
+// A call through a function value borrows its arguments: every function
+// that becomes a value here only reads its Ctx, so `a` stays usable after
+// each call and no copy is made.
+struct Ctx
+{
+    let morale: Int;
+    let label: String;
+}
+
+func Score(c: Ctx, f: func(Int, Ctx) -> Int) -> Int
+{
+    return f(1, c);
+}
+
+func Line(c: Ctx, f: func(Ctx) -> String) -> String
+{
+    return f(c);
+}
+
+func Bonus(base: Int, c: Ctx) -> Int
+{
+    return base + c.morale;
+}
+
+func Tagged(c: Ctx) -> String
+{
+    return c.label + "!";
+}
+
+func Main() -> Int
+{
+    let a = Ctx(3, "raid" + ToString(1));
+    let n = Score(a, Bonus);
+    let s = Line(a, Tagged);
+    let t = Line(a, (c: Ctx) => c.label + "?");
+    let u = Line(a, (c: Ctx) -> String => {
+        Log(c.label);
+        return ToString(c.morale) + c.label;
+    });
+    Log(ToString(n) + " " + s + " " + t + " " + u + " " + a.label);
+    return 0;
+}

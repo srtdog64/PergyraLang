@@ -1,0 +1,20 @@
+// The lambda returns its parameter, so the result of `f(c)` in Apply would
+// share `a`'s storage.
+struct Ctx
+{
+    let morale: Int;
+    let label: String;
+}
+
+func Apply(c: Ctx, f: func(Ctx) -> Ctx) -> Ctx
+{
+    return f(c);
+}
+
+func Main() -> Int
+{
+    let a = Ctx(3, "raid" + ToString(1));
+    let b = Apply(a, (c: Ctx) => c);
+    Log(a.label + b.label);
+    return 0;
+}
