@@ -48,10 +48,37 @@ pgy_selfhost_driver_rung2_machine_manifest_init() {
     )"
 }
 
+# Every production self-host route hands the child the source's final identity
+# path (driver_self_host_source_identity_path_dup, self_host_driver.c), the
+# same import_resolver_existing_final_identity_path_dup spelling that native
+# records as source_module_path: symlinks resolved, '/' separators, a WSL
+# /mnt/<drive>/ path lowercased. Calling the driver binary directly, the gate
+# passes that spelling too, so both producers read the same input, with the
+# absolute-path read authority production grants the child
+# (driver_authorize_self_host_child_io, unless an operator PGY_IO_ROOT is set).
+pgy_selfhost_driver_rung2_source_identity_path() {
+    local driver_bin="$1" fixture_rel="$2" dir
+    dir="$(cd "$ROOT_DIR/$(dirname "$fixture_rel")" && pwd -P)" || return 1
+    if pgy_binary_expects_windows_paths "$driver_bin"; then
+        if command -v cygpath >/dev/null 2>&1; then
+            dir="$(cygpath -m "$dir")"
+        elif command -v wslpath >/dev/null 2>&1; then
+            dir="$(wslpath -m "$dir")"
+        fi
+    elif [[ "$dir" =~ ^/mnt/[^/]/ ]]; then
+        dir="$(printf '%s' "$dir" | tr '[:upper:]' '[:lower:]')"
+    fi
+    printf '%s/%s\n' "$dir" "${fixture_rel##*/}"
+}
+
 pgy_selfhost_driver_rung2_produce_self_mir() {
     local machine_fixture="$1" backend="$2" base="$3" driver_bin="$4"
-    local fixture_rel="$5" self_mir_json="$6"
-    local -a command=("$driver_bin" --emit-mir-json-verified "$fixture_rel")
+    local fixture_rel="$5" self_mir_json="$6" source_identity
+    source_identity="$(pgy_selfhost_driver_rung2_source_identity_path \
+        "$driver_bin" "$fixture_rel")" || return 1
+    local -a command=("$driver_bin" --emit-mir-json-verified "$source_identity")
+    [[ -n "${PGY_IO_ROOT:-}" ]] ||
+        command=(env PGY_IO_ALLOW_ABSOLUTE=1 "${command[@]}")
     if [[ "$machine_fixture" -eq 1 ]]; then
         if (cd "$ROOT_DIR" && "${command[@]}" \
             >"$self_mir_json.missing-manifest.out" \

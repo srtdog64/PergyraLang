@@ -3207,6 +3207,7 @@ REGION_ESCAPE_UNIT_BIN := $(BUILD_DIR)/region_escape_unit$(EXEEXT)
 REGION_ESCAPE_UNIT_SOURCES := tests/ownership/region_escape_unit.c \
     src/semantic/region_escape_fact.c src/semantic/region_retention_summary.c \
     src/common/numeric_parse.c src/parser/ast.c src/parser/ast_identity.c \
+    src/parser/ast_identity_node.c src/parser/ast_identity_api.c \
     src/parser/ast_destroy.c src/parser/ast_destroy_domain.c \
     src/parser/ast_constructors.c src/parser/ast_decl_accessors.c \
     src/parser/ast_func_accessors.c src/parser/ast_block_match_event_accessors.c \

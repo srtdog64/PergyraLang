@@ -94,45 +94,8 @@ if field_rows:
         f"{field_rows!r}"
     )
 
-source = (root / "src/compiler/mir/mir_source_local_types.c").read_text(
-    encoding="utf-8"
-)
-case = source.split("case AST_LET_DESTRUCTURE:", 1)[1].split(
-    "case AST_BLOCK:", 1
-)[0]
-for forbidden in (
-    "mir_source_local_expr_type_name",
-    "mir_source_local_unwrap_array_or_slice_type",
-    "mir_source_local_tuple_element_type",
-):
-    if forbidden in case:
-        raise SystemExit(
-            f"destructure source-local typing reopened fallback: {forbidden}"
-        )
-
-test = (root / "src/tests/mir/test_mir_lowering_part_i.cases.h").read_text(
-    encoding="utf-8"
-)
-for required in (
-    "MIR destructure local typing fails when semantic fact is missing",
-    "missing or invalid source-local type fact",
-):
-    if required not in test:
-        raise SystemExit(f"missing destructure negative gate term: {required}")
-
-self_host_gate = (
-    root / "tests/self_hosted/parity/driver/driver_rung2_destructure_parity_owner.sh"
-).read_text(encoding="utf-8")
-for required in (
-    "missing semantic destructure type must fail self-host MIR production",
-    "missing semantic destructure type was accepted",
-    "destructure initializer element type is unknown",
-):
-    if required not in self_host_gate:
-        raise SystemExit(
-            f"missing self-host destructure negative gate term: {required}"
-        )
 PY
 
-# Closure claim: missing semantic destructure fact must fail MIR lowering.
-echo "[destructure-type-fact] semantic owner, MIR consumer, and missing-fact gate ok"
+# The missing-fact refusal is executed by the test_mir battery
+# ("MIR destructure local typing fails when semantic fact is missing").
+echo "[destructure-type-fact] semantic owner and MIR consumer facts ok"
