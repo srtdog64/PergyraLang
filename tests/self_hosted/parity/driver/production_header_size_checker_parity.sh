@@ -101,15 +101,14 @@ PERGYRA_JSON="$(printf '%s\n' "$PERGYRA_OUT" \
     | grep -F 'pgy.selfhost.production-header-size.v1' \
     | tail -n 1)"
 PERGYRA_JSON="${PERGYRA_JSON%$'\r'}"
-# Tolerance: the exact max_lines number shifts every refactor. The synthetic
-# over-cap fixture below proves the cap semantics without reimplementing the
-# clean count in shell. Normalize "max_lines":N to "max_lines":<NORM> before
-# comparing so ordinary line-count drift does not gate every refactor.
+# Tolerance: the clean tree's header count and longest header change with
+# every header added, split or grown. The synthetic over-cap fixture below
+# proves the counting and the cap on a fixed one-header tree, so the clean
+# leg compares the rest of the record with both numbers normalized.
+CLEAN_NORM_SED='s/"headers":[0-9]+/"headers":<NORM>/; s/"max_lines":[0-9]+/"max_lines":<NORM>/'
 EXPECTED_JSON_NORM_FILE="$PERGYRA_TOOL_BUILD_DIR/expected.clean.normalized.json"
-PERGYRA_JSON_NORM="$(printf '%s' "$PERGYRA_JSON" \
-    | sed -E 's/"max_lines":[0-9]+/"max_lines":<NORM>/')"
-sed -E 's/"max_lines":[0-9]+/"max_lines":<NORM>/' \
-    "$EXPECTED_JSON_FILE" > "$EXPECTED_JSON_NORM_FILE"
+PERGYRA_JSON_NORM="$(printf '%s' "$PERGYRA_JSON" | sed -E "$CLEAN_NORM_SED")"
+sed -E "$CLEAN_NORM_SED" "$EXPECTED_JSON_FILE" > "$EXPECTED_JSON_NORM_FILE"
 pgy_selfhost_compare_expected_text_artifact_with_owner \
     "self-host-parity:production-header-size" \
     "$PERGYRA_TOOL_BUILD_DIR" \
