@@ -933,7 +933,6 @@ require_max_lines \
 require_max_lines \
     "tests/self_hosted/parity/fixture/counting_self_host_llvm_driver.c" 90
 require_max_lines "tests/self_hosted/parity/driver/driver_rung2_mir_producer_parity_owner.sh" 320
-require_max_lines "tests/self_hosted/parity/driver/driver_rung2_match_materialization_delta_owner.sh" 100
 require_max_lines "tests/self_hosted/parity/driver/driver_rung2_canonical_declaration_order_owner.sh" 80
 require_max_lines "tests/self_hosted/parity/driver/driver_rung2_machine_mir_parity_owner.sh" 180
 require_max_lines "tests/self_hosted/parity/driver/driver_rung2_mir_graph_negative_owner.sh" 100

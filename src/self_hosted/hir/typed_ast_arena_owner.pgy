@@ -194,6 +194,60 @@ func TypedAstArenaParentId(arena: AstArena, node_id: Int) -> Option<Int> {
     return Some(parent);
 }
 
+func TypedAstArenaNodeDescendsFrom(
+    arena: AstArena, node_id: Int, ancestor_id: Int
+) -> Bool {
+    var cursor: Option<Int> = Some(node_id);
+    var remaining: Int = TypedAstArenaNodeCount(arena) + 1;
+    while IsSome(cursor) && remaining > 0 {
+        let current: Int = UnwrapOption(cursor);
+        if current == ancestor_id { return true; }
+        cursor = TypedAstArenaParentId(arena, current);
+        remaining = remaining - 1;
+    }
+    return false;
+}
+
+// Post-order rank of each node among the given nodes: a nested node ranks
+// before the nodes that enclose it, siblings rank in source order. Node ids are
+// pre-order, so the input must be strictly increasing; any other input yields
+// an empty result.
+func TypedAstArenaPostOrderRanks(
+    arena: AstArena, ref node_ids: Array<Int>
+) -> Array<Int> {
+    var ranks: Array<Int> = [];
+    var open_rows: Array<Int> = [];
+    var next_rank: Int = 0;
+    var row: Int = 0;
+    while row < ArrayLength(node_ids) {
+        if !TypedAstArenaHasNode(arena, node_ids[row]) ||
+            (row > 0 && node_ids[row] <= node_ids[row - 1]) {
+            let refused: Array<Int> = [];
+            return refused;
+        }
+        ArrayPush(ranks, -1);
+        // open_rows is an ancestor chain; the first open row that does not
+        // enclose this node closes, and every row above it with it.
+        while ArrayLength(open_rows) > 0 &&
+            !TypedAstArenaNodeDescendsFrom(
+                arena, node_ids[row],
+                node_ids[open_rows[ArrayLength(open_rows) - 1]]
+            ) {
+            ArraySet(ranks, open_rows[ArrayLength(open_rows) - 1], next_rank);
+            ArrayPop(open_rows);
+            next_rank = next_rank + 1;
+        }
+        ArrayPush(open_rows, row);
+        row = row + 1;
+    }
+    while ArrayLength(open_rows) > 0 {
+        ArraySet(ranks, open_rows[ArrayLength(open_rows) - 1], next_rank);
+        ArrayPop(open_rows);
+        next_rank = next_rank + 1;
+    }
+    return ranks;
+}
+
 func TypedAstArenaIndent(arena: AstArena, node_id: Int) -> Option<Int> {
     if !TypedAstArenaHasNode(arena, node_id) ||
         !TypedAstArenaRowHasNode(ArrayLength(arena.indents), node_id) {

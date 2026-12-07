@@ -225,10 +225,10 @@ pgy_selfhost_run_driver_rung2_mir_producer_parity() {
             "$backend" "$base" "$oracle_canonical" "oracle-canonical"
         pgy_selfhost_verify_driver_rung2_try_graph \
             "$backend" "$base" "$self_canonical" "self-canonical"
-        if ! pgy_selfhost_driver_rung2_consume_canonical_match_mir \
-            "$machine_fixture" "$backend" "$base" "$driver_bin" \
-            "$mir_json" "$self_mir_json" "$oracle_canonical" \
-            "$self_canonical" "$actual.raw" "$err"; then
+        pgy_selfhost_verify_driver_rung2_canonical_declaration_order "$backend" "$base" "$mir_json" "$self_mir_json" "$oracle_canonical" "$self_canonical"
+        pgy_selfhost_compare_expected_text_artifact_file_with_owner "driver-rung2:$backend:$base:mir-json" "$BUILD_DIR" "$oracle_canonical" "$self_canonical" "mir_json"
+        if ! pgy_selfhost_driver_rung2_consume_mir "$machine_fixture" "$driver_bin" \
+            "$(pgy_selfhost_path_relative_to_root "$oracle_canonical")" "$actual.raw" "$err"; then
             echo "[self-host-parity:driver-rung2] $backend MIR integration failed: $base" >&2
             cat "$actual.raw" "$err" >&2
             exit 1

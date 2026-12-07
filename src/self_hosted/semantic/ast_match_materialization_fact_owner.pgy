@@ -28,9 +28,12 @@ func SemanticAstMatchMaterializationError(
     );
 }
 
-func SemanticAstMatchMaterializationName(node_id: Int) -> String {
-    if node_id < 0 { return ""; }
-    return Concat("__pgy_match_", ToString(node_id));
+// The synthetic local is named by its match's post-order rank among the
+// materialized matches of the program, as the native single-evaluation
+// desugar numbers the subjects it rewrites: inner statements first.
+func SemanticAstMatchMaterializationName(ordinal: Int) -> String {
+    if ordinal < 0 { return ""; }
+    return Concat("__pgy_match_subject_", ToString(ordinal));
 }
 
 func SemanticAstMatchScrutineeNeedsMaterialization(
@@ -95,6 +98,11 @@ func SemanticAstMatchMaterializationFactsAttach(
         }
         row = row + 1;
     }
+    let ordinals: Array<Int> =
+        TypedAstArenaPostOrderRanks(artifact.arena, node_ids);
+    if ArrayLength(ordinals) != ArrayLength(node_ids) {
+        return SemanticAstMatchMaterializationError(artifact);
+    }
 
     let graph: SemanticExpressionGraphFacts =
         analysis.expression_surfaces.expression_graph;
@@ -126,7 +134,7 @@ func SemanticAstMatchMaterializationFactsAttach(
     var appended_all: Bool = true;
     var index: Int = 0;
     while index < ArrayLength(node_ids) && appended_all {
-        let name: String = SemanticAstMatchMaterializationName(node_ids[index]);
+        let name: String = SemanticAstMatchMaterializationName(ordinals[index]);
         let appended: ProgramExpressionGraphAppend =
             ProgramExpressionGraphAppendIsolatedNode(
                 topology, AstExpressionNodeLeaf(), name
@@ -206,6 +214,9 @@ func SemanticAstMatchMaterializationFactsReady(
         ) {
         return false;
     }
+    let ordinals: Array<Int> =
+        TypedAstArenaPostOrderRanks(artifact.arena, facts.node_ids);
+    if ArrayLength(ordinals) != count { return false; }
     var row: Int = 0;
     while row < count {
         let statement_type_row: Option<Int> =
@@ -232,7 +243,7 @@ func SemanticAstMatchMaterializationFactsReady(
                     UnwrapOption(statement_type_row)
                 ] ||
             facts.synthetic_names[row] !=
-                SemanticAstMatchMaterializationName(facts.node_ids[row]) ||
+                SemanticAstMatchMaterializationName(ordinals[row]) ||
             !IsSome(kind) || UnwrapOption(kind) != AstExpressionNodeLeaf() ||
             !IsSome(text) || UnwrapOption(text) !=
                 facts.synthetic_names[row] ||

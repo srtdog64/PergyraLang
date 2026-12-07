@@ -72,8 +72,7 @@ func SelfMirMatchMaterializationRowsReady(
     while row < count {
         if rows.node_ids[row] < 0 || rows.function_node_ids[row] < 0 ||
             rows.type_names[row] == "" || rows.type_names[row] == "Unknown" ||
-            rows.synthetic_names[row] !=
-                SemanticAstMatchMaterializationName(rows.node_ids[row]) ||
+            rows.synthetic_names[row] == "" ||
             rows.synthetic_graph_root_ids[row] < 0 ||
             (row > 0 && rows.node_ids[row] <= rows.node_ids[row - 1]) {
             return false;
@@ -308,20 +307,6 @@ func SelfMirRoutineInputRowsReady(ref input: SelfMirRoutineInput) -> Bool {
         SelfMirMatchMaterializationRowsReady(input.match_materializations);
 }
 
-func SelfMirNodeDescendsFrom(
-    arena: AstArena, node_id: Int, ancestor_id: Int
-) -> Bool {
-    var cursor: Option<Int> = Some(node_id);
-    var remaining: Int = TypedAstArenaNodeCount(arena) + 1;
-    while IsSome(cursor) && remaining > 0 {
-        let current: Int = UnwrapOption(cursor);
-        if current == ancestor_id { return true; }
-        cursor = TypedAstArenaParentId(arena, current);
-        remaining = remaining - 1;
-    }
-    return false;
-}
-
 func SelfMirControlBodyBlock(arena: AstArena, node_id: Int) -> Option<Int> {
     var child_index: Int = 0;
     var child_opt: Option<Int> = TypedAstArenaChildAt(
@@ -436,7 +421,7 @@ func SelfMirLoopAssignedLocal(
     var i: Int = 0;
     while i < SemanticAstAssignmentCount(input.analysis.assignments) {
         if input.analysis.assignments.target_root_names[i] == local_name &&
-            SelfMirNodeDescendsFrom(
+            TypedAstArenaNodeDescendsFrom(
                 input.artifact.arena,
                 input.analysis.assignments.node_ids[i], body_node_id
             ) {

@@ -75,22 +75,6 @@ func SemanticAstEnumPayloadBindingIdentityEqual(
         left.ordinal == right.ordinal;
 }
 
-func SemanticAstEnumPayloadNodeDescendsFrom(
-    arena: AstArena,
-    node_id: Int,
-    ancestor_id: Int
-) -> Bool {
-    var cursor: Option<Int> = Some(node_id);
-    var remaining: Int = TypedAstArenaNodeCount(arena) + 1;
-    while IsSome(cursor) && remaining > 0 {
-        let current: Int = UnwrapOption(cursor);
-        if current == ancestor_id { return true; }
-        cursor = TypedAstArenaParentId(arena, current);
-        remaining = remaining - 1;
-    }
-    return false;
-}
-
 func SemanticAstEnumPayloadUseWithinLoop(
     arena: AstArena,
     node_id: Int
@@ -527,7 +511,7 @@ func SemanticAstEnumPayloadSubtreeMayAssignBinding(
     var row: Int = 0;
     while row < ArrayLength(assignments.node_ids) {
         if assignments.function_node_ids[row] == key.function_node_id &&
-            SemanticAstEnumPayloadNodeDescendsFrom(
+            TypedAstArenaNodeDescendsFrom(
                 artifact.arena, assignments.node_ids[row], owner_node_id
             ) {
             let target_root: Option<Int> =
@@ -566,7 +550,7 @@ func SemanticAstEnumPayloadNodeMayMutateBindingThroughCall(
     while surface_row < ArrayLength(surfaces.node_ids) {
         if surfaces.node_ids[surface_row] != owner_node_id &&
             (!include_descendant_surfaces ||
-             !SemanticAstEnumPayloadNodeDescendsFrom(
+             !TypedAstArenaNodeDescendsFrom(
                  artifact.arena, surfaces.node_ids[surface_row], owner_node_id
              )) {
             surface_row = surface_row + 1;
@@ -949,7 +933,7 @@ func SemanticAstEnumPayloadStateBeforeUseInBlock(
 ) -> SemanticAstEnumPayloadVariantFact {
     if !TypedAstArenaNodeKindIs(
         artifact.arena, block_node_id, TypedAstKindBlockTag()
-    ) || !SemanticAstEnumPayloadNodeDescendsFrom(
+    ) || !TypedAstArenaNodeDescendsFrom(
         artifact.arena, use_node_id, block_node_id
     ) {
         return SemanticAstEnumPayloadVariantUnproven();
@@ -964,7 +948,7 @@ func SemanticAstEnumPayloadStateBeforeUseInBlock(
         if child_id == use_node_id {
             return state;
         }
-        if SemanticAstEnumPayloadNodeDescendsFrom(
+        if TypedAstArenaNodeDescendsFrom(
             artifact.arena, use_node_id, child_id
         ) {
             return SemanticAstEnumPayloadStateBeforeUseInNode(
@@ -1031,7 +1015,7 @@ func SemanticAstEnumPayloadStateBeforeUseInNode(
             artifact.arena, node_id, TypedAstKindElseStmtTag()
         );
         var branch_owner: Option<Int> = None;
-        if IsSome(then_owner) && SemanticAstEnumPayloadNodeDescendsFrom(
+        if IsSome(then_owner) && TypedAstArenaNodeDescendsFrom(
             artifact.arena, use_node_id, UnwrapOption(then_owner)
         ) {
             branch_owner = then_owner;
@@ -1040,7 +1024,7 @@ func SemanticAstEnumPayloadStateBeforeUseInNode(
                 enums, key, node_id, branch_entry
             );
         } else if IsSome(else_owner) &&
-            SemanticAstEnumPayloadNodeDescendsFrom(
+            TypedAstArenaNodeDescendsFrom(
                 artifact.arena, use_node_id, UnwrapOption(else_owner)
             ) {
             branch_owner = else_owner;
@@ -1086,7 +1070,7 @@ func SemanticAstEnumPayloadStateBeforeUseInNode(
         );
         while IsSome(child) {
             let child_id: Int = UnwrapOption(child);
-            if SemanticAstEnumPayloadNodeDescendsFrom(
+            if TypedAstArenaNodeDescendsFrom(
                 artifact.arena, use_node_id, child_id
             ) {
                 var arm_state: SemanticAstEnumPayloadVariantFact = match_entry;
@@ -1125,7 +1109,7 @@ func SemanticAstEnumPayloadStateBeforeUseInNode(
         let body: Option<Int> = SemanticAstEnumPayloadDirectBodyBlock(
             artifact.arena, node_id
         );
-        if IsSome(body) && SemanticAstEnumPayloadNodeDescendsFrom(
+        if IsSome(body) && TypedAstArenaNodeDescendsFrom(
             artifact.arena, use_node_id, UnwrapOption(body)
         ) {
             // A source loop can re-enter from a later generation.  Until a
@@ -1144,7 +1128,7 @@ func SemanticAstEnumPayloadStateBeforeUseInNode(
         artifact.arena, node_id, child_index
     );
     while IsSome(child) {
-        if SemanticAstEnumPayloadNodeDescendsFrom(
+        if TypedAstArenaNodeDescendsFrom(
             artifact.arena, use_node_id, UnwrapOption(child)
         ) {
             return SemanticAstEnumPayloadStateBeforeUseInNode(

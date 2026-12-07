@@ -8,20 +8,6 @@ import "ast_iteration_type_fact_owner.pgy";
 import "ast_artifact_verdict_owner.pgy";
 import "ast_expression/ast_expression_graph_node_view_owner.pgy";
 
-func SemanticAstIterationNodeDescendsFrom(
-    arena: AstArena, node_id: Int, ancestor_id: Int
-) -> Bool {
-    var cursor: Option<Int> = Some(node_id);
-    var remaining: Int = TypedAstArenaNodeCount(arena) + 1;
-    while IsSome(cursor) && remaining > 0 {
-        let current: Int = UnwrapOption(cursor);
-        if current == ancestor_id { return true; }
-        cursor = TypedAstArenaParentId(arena, current);
-        remaining = remaining - 1;
-    }
-    return false;
-}
-
 func SemanticAstIterationSyntheticOrdinal(
     artifact: AstTreeArtifact,
     facts: SemanticAstIterationTypeFacts,
@@ -36,11 +22,11 @@ func SemanticAstIterationSyntheticOrdinal(
             found = true;
         } else if facts.collection_hoists[i] == 1 {
             let candidate_is_nested: Bool =
-                SemanticAstIterationNodeDescendsFrom(
+                TypedAstArenaNodeDescendsFrom(
                     artifact.arena, candidate, node_id
                 );
             let current_is_nested: Bool =
-                SemanticAstIterationNodeDescendsFrom(
+                TypedAstArenaNodeDescendsFrom(
                     artifact.arena, node_id, candidate
                 );
             if candidate_is_nested ||
