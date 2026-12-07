@@ -10,11 +10,13 @@
 #
 # Nested defer: native runs a defer at routine exit only when its
 # registration runs on every path to that exit (or on none). Native decides
-# that on a CFG where a literal condition has one edge. The self-host MIR
-# keeps both edges of a literal condition, so this route cannot decide it
-# for a defer inside a nested block; it ran every defer at exit, so a defer
-# under `if false` ran. It now refuses a defer that is not a top-level
-# statement of its routine. Top-level defers still run as on native.
+# that on a CFG where a literal condition has one edge. This route cannot
+# decide it for a defer inside a nested block; it ran every defer at exit,
+# so a defer under a false condition ran. It now refuses a defer that is
+# not a top-level statement of its routine: under a runtime condition and
+# in a loop body. The self-host MIR folds a Bool literal condition as
+# native does, so a defer under `if false` has no MIR and that program runs
+# as on native. Top-level defers still run as on native.
 set -euo pipefail
 
 unset PGY_NATIVE_PIPELINE
@@ -50,7 +52,7 @@ run_pair() {
 }
 
 refused_nested_defer() {
-    local name="$1" source="$CASES/$1/main.pgy"
+    local name="$1" source="$2"
     if (cd "$ROOT_DIR" && PGY_SELF_DRIVER_BIN="$DRIVER" "$PGY" "$source" --backend=c -o "$WORK_REL/$name-default.exe") \
         >"$WORK_DIR/$name-default.log" 2>&1; then
         fail "default C admitted $name; a nested defer must be refused"
@@ -65,11 +67,25 @@ done
 out="$(run_pair float_unary_minus "$CASES/float_unary_minus/main.pgy" | tr '\n' ' ')"
 [[ "$out" == "-3.5 -3 -4.5" ]] || fail "float_unary_minus printed '$out'"
 
-refused_nested_defer branch_defer_skipped
-refused_nested_defer loop_defer_continue_current
+mkdir -p "$WORK_DIR/runtime_branch_defer"
+cat > "$WORK_DIR/runtime_branch_defer/main.pgy" <<'EOF'
+func Main() -> Void {
+    let skip: Bool = false;
+    if skip {
+        defer {
+            Log(1);
+        };
+    }
+    Log(2);
+}
+EOF
+refused_nested_defer runtime_branch_defer "$WORK_REL/runtime_branch_defer/main.pgy"
+refused_nested_defer loop_defer_continue_current "$CASES/loop_defer_continue_current/main.pgy"
+[[ "$(run_pair branch_defer_skipped "$CASES/branch_defer_skipped/main.pgy")" == "2" ]] ||
+    fail "branch_defer_skipped ran the defer under if false"
 
 [[ "$(run_pair defer_scope_exit "$CASES/defer_scope_exit/main.pgy" | tr '\n' ' ')" == "2 1" ]] ||
     fail "defer_scope_exit did not run its defer at routine exit"
 run_pair multi_defer_param_write "$CASES/multi_defer_param_write/main.pgy" > /dev/null
 
-echo "[$LABEL] PASS: five Float/Double programs print as native C, nested defers are refused, top-level defers run at exit"
+echo "[$LABEL] PASS: five Float/Double programs print as native C, nested defers are refused, a defer under if false is dropped as on native, top-level defers run at exit"

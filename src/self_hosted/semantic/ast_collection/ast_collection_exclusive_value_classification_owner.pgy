@@ -28,8 +28,7 @@ func SemanticAstCollectionExclusiveClassify(
     surface_starts: HashMap<String, Int>, surface_ends: HashMap<String, Int>,
     inout consumed: HashMap<String, Int>, inout copied: HashMap<String, Int>,
     empty_locals: HashMap<String, Int>, field_reads: HashMap<String, Int>,
-    function_id: Int, syntax_id: Int, node: Int, consume: Bool, depth: Int, holder: Int,
-    made_at: Int
+    function_id: Int, syntax_id: Int, node: Int, consume: Bool, depth: Int, holder: Int, made_at: Int
 ) -> SemanticAstCollectionExclusiveClass {
     if depth > 32 { return SemanticAstCollectionExclusiveShared(); }
     // A copy an earlier analysis landed here is a fresh value (the next

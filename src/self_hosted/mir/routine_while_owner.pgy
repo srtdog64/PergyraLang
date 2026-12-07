@@ -35,9 +35,7 @@ func SelfMirLowerWhileFromArtifact(
         );
     }
     let reachability: SelfMirLoopReachabilityFact =
-        SelfMirLoopReachabilityForBlock(
-            input.artifact.arena, UnwrapOption(body_opt)
-        );
+        SelfMirLoopReachabilityForBlock(input, UnwrapOption(body_opt));
     if !reachability.ok {
         return SelfMirRoutineBuildError(
             build, "MIR loop reachability fact is missing"

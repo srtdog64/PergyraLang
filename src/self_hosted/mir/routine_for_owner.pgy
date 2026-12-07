@@ -31,9 +31,7 @@ func SelfMirLowerForFromArtifact(
         return SelfMirRoutineBuildError(build, "MIR for body block is missing");
     }
     let reachability: SelfMirLoopReachabilityFact =
-        SelfMirLoopReachabilityForBlock(
-            input.artifact.arena, UnwrapOption(body_opt)
-        );
+        SelfMirLoopReachabilityForBlock(input, UnwrapOption(body_opt));
     if !reachability.ok {
         return SelfMirRoutineBuildError(
             build, "MIR for-loop reachability fact is missing"

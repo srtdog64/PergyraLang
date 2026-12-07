@@ -64,8 +64,7 @@ func DirectMirOwnedParameterOccursOnceInGraph(
 func DirectMirOwnedStorageImmediateRecipeMode(kind: Int, type_name: String) -> Int {
     if DirectMirScalarProgramFreshStringExpressionKind(kind) { return 1; }
     if kind == DirectMirScalarProgramExprMapNew() || kind == DirectMirScalarProgramExprMapClone() { return 7; }
-    if kind == DirectMirScalarProgramExprArrayIntPopulatedLiteral() ||
-        kind == DirectMirScalarProgramExprArrayIntEmptyLiteral() ||
+    if kind == DirectMirScalarProgramExprArrayIntPopulatedLiteral() || kind == DirectMirScalarProgramExprArrayIntEmptyLiteral() ||
         DirectMirScalarProgramArrayIntCombinatorKind(kind) { return 2; }
     if kind == DirectMirScalarProgramExprArrayBoolPopulatedLiteral() ||
         kind == DirectMirScalarProgramExprArrayBoolEmptyLiteral() ||

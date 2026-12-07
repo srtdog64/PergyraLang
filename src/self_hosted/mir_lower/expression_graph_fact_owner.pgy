@@ -5,6 +5,7 @@ import "program_routine_index_owner.pgy";
 import "program_instruction_routing_span_owner.pgy";
 import "structured_expression_emission_order_owner.pgy";
 import "expression_graph_occurrence_owner.pgy";
+import "expression_graph_required_owner.pgy";
 import "expression_graph_parser_bridge_owner.pgy";
 import "intent_execution_graph_target_owner.pgy";
 import "expression_identity_epoch_owner.pgy";

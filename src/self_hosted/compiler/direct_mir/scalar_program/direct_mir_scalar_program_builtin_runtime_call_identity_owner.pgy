@@ -7,16 +7,13 @@ func DirectMirScalarProgramBuiltinRuntimeCallIdentityReady(
     if !signature.valid { return false; }
     // Target-library rows are selected by admission, not carried in the graph.
     if DirectMirScalarProgramTaskExpressionKind(signature.expression_kind) { return DirectMirScalarProgramTaskRuntimeCallIdentityReady(signature, carried); }
-    if DirectMirScalarProgramArrayIntCombinatorKind(signature.expression_kind) {
-        let combinator: CompilerRuntimeCallAbiFact = DirectMirScalarProgramArrayIntCombinatorRuntimeFact(signature.expression_kind);
-        return combinator.ok && signature.runtime_call_abi_id == combinator.runtime_call_abi_id && carried == 0;
-    }
-    if DirectMirScalarProgramCheckedIntKind(signature.expression_kind) ||
-            DirectMirScalarProgramArrayTransformKind(signature.expression_kind) {
-        var abi: CompilerRuntimeCallAbiFact = DirectMirScalarProgramCheckedIntRuntimeFact(signature.expression_kind);
-        if DirectMirScalarProgramArrayTransformKind(signature.expression_kind) {
-            abi = DirectMirScalarProgramArrayTransformRuntimeFact(signature.expression_kind, signature.return_type);
-        }
+    let kind: Int = signature.expression_kind;
+    if DirectMirScalarProgramCheckedIntKind(kind) || DirectMirScalarProgramArrayTransformKind(kind) ||
+            DirectMirScalarProgramArrayIntCombinatorKind(kind) {
+        var abi: CompilerRuntimeCallAbiFact = DirectMirScalarProgramCheckedIntRuntimeFact(kind);
+        if DirectMirScalarProgramArrayTransformKind(kind) {
+            abi = DirectMirScalarProgramArrayTransformRuntimeFact(kind, signature.return_type); }
+        if DirectMirScalarProgramArrayIntCombinatorKind(kind) { abi = DirectMirScalarProgramArrayIntCombinatorRuntimeFact(kind); }
         return abi.ok && signature.runtime_call_abi_id == abi.runtime_call_abi_id && carried == 0;
     }
     // Runtime-value and resource-slot rows are sealed at the instruction;

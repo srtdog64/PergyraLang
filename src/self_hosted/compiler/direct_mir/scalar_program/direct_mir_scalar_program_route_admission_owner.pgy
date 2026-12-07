@@ -13,7 +13,7 @@ import "../../codegen_route_refusal_owner.pgy";
 import "../direct_mir_identity_cell_type_join_owner.pgy";
 import "direct_mir_scalar_program_logical_record_validation_receipt_owner.pgy";
 import "direct_mir_scalar_program_record_field_array_abi_owner.pgy";
-import "../../../mir_lower/expression_graph_indexed_instruction_policy_owner.pgy";
+import "../../../mir_lower/expression_graph_required_owner.pgy";
 struct DirectMirScalarProgramRouteAdmission {
     let valid: Bool;
     let route: DirectMirScalarProgramRouteFact;
@@ -33,8 +33,7 @@ func DirectMirScalarProgramRouteAdmissionOwnerStageReady(
             stage == "declaration-index" || stage == "role-receiver-unsupported" ||
             stage == "opaque-readonly-zone" ||
             stage == "logical-record" || stage == "referenced-enum" ||
-            stage == "payload-free-enum" ||
-            stage == "entrypoint" ||
+            stage == "payload-free-enum" || stage == "entrypoint" ||
             stage == "array-int-value-result-abi" || stage == "array-bool-abi" ||
             stage == "array-string-abi" || stage == "seal-claim" ||
             stage == "seal-routine-rows" || stage == "seal-routine-instance" ||
@@ -144,30 +143,11 @@ func DirectMirScalarProgramRouteAdmissionFromAdmitted(
     generic_calls: MirGenericCallOccurrenceIndex,
     generic_instances: GenericInstanceClosure
 ) -> DirectMirScalarProgramRouteAdmission {
-    // The route reads each expression where it emits it, so the rows the
-    // graph policy requires to carry a graph are checked here, as the tree
-    // emission's coverage pass checks them, before any route fact is built.
-    var graph_row: Int = 0;
-    while graph_row < ArrayLength(admitted.routines.instruction_kinds) {
-        let expression: MirProgramInstructionExpressionFact =
-            MirProgramInstructionExpressionIndexAt(
-                admitted.routines.instruction_expressions, graph_row);
-        let kind: String = admitted.routines.instruction_kinds[graph_row];
-        let source: String = admitted.routines.instruction_source_types[graph_row];
-        let required: MirInstructionRequiredExpressionGraphs =
-            MirInstructionRequiredExpressionGraphsAt(
-                admitted.routines.source_json, admitted.routines.source_json_extent,
-                kind, source, expression);
-        var slot: String = "";
-        if required.expr1 && expression.expr1_graph_start < 0 { slot = "expr1"; }
-        if required.expr0 && expression.expr0_graph_start < 0 { slot = "expr0"; }
-        if slot != "" {
-            return DirectMirScalarProgramRouteAdmissionRejected(
-                "expression-graph", "required-graph-missing", -1, "", -1,
-                "${slot} row=${graph_row} kind=${kind} source=${source}", "");
-        }
-        graph_row = graph_row + 1;
-    }
+    // The route reads each graph where it emits it, so the graphs are
+    // checked before any route fact is built.
+    let graph_fault: String = MirProgramExpressionGraphFault(admitted.routines);
+    if graph_fault != "" { return DirectMirScalarProgramRouteAdmissionRejected(
+        "expression-graph", "required-graph-missing", -1, "", -1, graph_fault, ""); }
     let identity_cells: DirectMirIdentityCellFacts = DirectMirIdentityCellFactsFromDeclarations(
         admitted.document.root.json, admitted.document.root.json_extent, admitted.domain_runtime_admission.declarations);
     if !identity_cells.valid { return DirectMirScalarProgramRouteAdmissionRejected(

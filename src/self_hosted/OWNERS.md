@@ -1651,6 +1651,10 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/mir/routine_if_owner.pgy` -- conditional branch topology,
   branch-local build threading, iterative else-if tail frames, and reverse
   merge-block ownership without source-depth call-stack recursion.
+- `src/self_hosted/mir/if_condition_literal_fold_owner.pgy` -- the compile-time
+  decision on a Bool literal if condition, read by the if lowering (only the
+  taken arm is lowered) and by the loop reachability fact (only that arm
+  counts).
 - `src/self_hosted/mir/routine_match_owner.pgy` -- scalar case/default CFG
   topology plus arm exit/version carriage into the merge owner.
 - `src/self_hosted/mir/routine_match_pattern_owner.pgy` -- MIR projection of
@@ -1867,6 +1871,10 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/mir_lower/expression_graph_indexed_instruction_policy_owner.pgy`
   -- the same slot policy over borrowed program-index expression facts. It
   decodes text only for the rare policies that require actual contents.
+- `src/self_hosted/mir_lower/expression_graph_required_owner.pgy` -- the
+  graphs a row must carry and the first program row that lacks one or
+  carries one with no readable root; the tree coverage pass and the direct
+  scalar route admission read this one answer.
 - `src/self_hosted/mir_lower/expression_graph_parser_bridge_owner.pgy` --
   bounded parser-owned reconstruction of producer-only collection receiver
   roots during MIR graph reconsumption; it is not a codegen fallback authority.

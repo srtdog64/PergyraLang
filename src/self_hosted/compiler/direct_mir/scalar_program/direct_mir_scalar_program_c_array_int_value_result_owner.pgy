@@ -23,16 +23,9 @@ func DirectMirScalarProgramCArrayIntValueResultPreamble(
         "direct MIR C Array<Int> helper requirement is invalid"); }
     let abi: DirectMirArrayIntAbiProjection =
         DirectMirScalarProgramArrayIntValueResultTargetFromFact(fact, target);
-    var output: String = "#include <stdint.h>\n#include <stddef.h>\n";
-    output = Concat(output, "typedef struct {\n    ");
-    output = Concat(output, abi.c_element_type);
-    output = Concat(output, " *data;\n    ");
-    output = Concat(output, abi.c_length_type);
-    output = Concat(output, " length;\n    ");
-    output = Concat(output, abi.c_length_type);
-    output = Concat(output, " capacity;\n    void *allocator;\n} ");
-    output = Concat(output, abi.c_array_type);
-    output = Concat(output, ";\n\n");
+    var output: String = "#include <stdint.h>\n#include <stddef.h>\ntypedef struct {\n    " +
+        abi.c_element_type + " *data;\n    " + abi.c_length_type + " length;\n    " + abi.c_length_type +
+        " capacity;\n    void *allocator;\n} " + abi.c_array_type + ";\n\n";
     output = Concat(output, DirectMirArrayStorageCAssertionBlock(
         abi.storage, abi.c_array_type));
     if requirement.push {
@@ -41,16 +34,10 @@ func DirectMirScalarProgramCArrayIntValueResultPreamble(
                 CollectionRuntimeCPushFn(1), abi.c_array_type,
                 abi.c_element_type));
     }
-    if requirement.map {
-        output = Concat(output, DirectMirScalarProgramCArrayIntCombinatorMaterialization(
-            DirectMirScalarProgramExprArrayIntMap(), abi.c_array_type,
-            abi.c_element_type, "length"));
-    }
-    if requirement.filter {
-        output = Concat(output, DirectMirScalarProgramCArrayIntCombinatorMaterialization(
-            DirectMirScalarProgramExprArrayIntFilter(), abi.c_array_type,
-            abi.c_element_type, "length"));
-    }
+    if requirement.map { output = Concat(output, DirectMirScalarProgramCArrayIntCombinatorMaterialization(
+        DirectMirScalarProgramExprArrayIntMap(), abi.c_array_type, abi.c_element_type, "length")); }
+    if requirement.filter { output = Concat(output, DirectMirScalarProgramCArrayIntCombinatorMaterialization(
+        DirectMirScalarProgramExprArrayIntFilter(), abi.c_array_type, abi.c_element_type, "length")); }
     if requirement.get {
         output = Concat(output,
             "#include \"pgy_runtime_panic_contract.h\"\n");

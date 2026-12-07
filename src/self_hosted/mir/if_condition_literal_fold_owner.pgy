@@ -1,0 +1,40 @@
+// The compile-time decision on an if condition that is a Bool literal, made
+// as the native HIR lowering makes it. The if lowering emits only the taken
+// arm, with no branch or phi, and the loop reachability fact counts only
+// that arm, so a loop's planned backedge and its CFG agree.
+
+import "routine_input_owner.pgy";
+import "../semantic/ast_expression/ast_expression_surface_fact_owner.pgy";
+import "../semantic/ast_expression/ast_expression_graph_node_view_owner.pgy";
+
+struct SelfMirIfConditionFold {
+    let ok: Bool;
+    // 0: runtime branch, 1: literal true, 2: literal false.
+    let kind: Int;
+    let message: String;
+}
+
+func SelfMirIfConditionFoldFromGraph(
+    ref condition: SemanticExpressionGraphView
+) -> SelfMirIfConditionFold {
+    if !condition.ok {
+        return SelfMirIfConditionFold(false, 0, "MIR if condition expression graph is missing");
+    }
+    let kind_opt: Option<Int> = SemanticExpressionGraphNodeKind(condition.graph, condition.root_id);
+    if !IsSome(kind_opt) || UnwrapOption(kind_opt) != AstExpressionNodeBoolLiteral() {
+        return SelfMirIfConditionFold(true, 0, "");
+    }
+    let literal_opt: Option<String> = SemanticExpressionGraphNodeText(condition.graph, condition.root_id);
+    if !IsSome(literal_opt) {
+        return SelfMirIfConditionFold(false, 0, "MIR if Bool literal condition text is missing");
+    }
+    if UnwrapOption(literal_opt) == "true" { return SelfMirIfConditionFold(true, 1, ""); }
+    if UnwrapOption(literal_opt) == "false" { return SelfMirIfConditionFold(true, 2, ""); }
+    return SelfMirIfConditionFold(false, 0, "MIR if Bool literal condition text is invalid");
+}
+
+func SelfMirIfConditionFoldAt(ref input: SelfMirRoutineInput, if_node_id: Int) -> SelfMirIfConditionFold {
+    let condition: SemanticExpressionGraphView = SemanticAstExpressionGraphForNode(
+        input.analysis.expression_surfaces, if_node_id, AstExpressionLaneAtom());
+    return SelfMirIfConditionFoldFromGraph(condition);
+}

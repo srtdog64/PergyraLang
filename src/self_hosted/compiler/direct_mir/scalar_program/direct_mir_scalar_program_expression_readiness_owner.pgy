@@ -48,15 +48,9 @@ func DirectMirScalarProgramExpressionNodeReady(
     let literal: String = facts.node_literals[node];
     let callable: Int = facts.node_callable_rows[node];
     let runtime_call_abi_id: Int = facts.node_runtime_call_abi_ids[node];
-    if DirectMirScalarProgramCheckedIntKind(kind) {
-        return DirectMirScalarProgramCheckedIntNodeReady(facts, node);
-    }
-    if DirectMirScalarProgramArrayTransformKind(kind) {
-        return DirectMirScalarProgramArrayTransformNodeReady(facts, node);
-    }
-    if DirectMirScalarProgramArrayIntCombinatorKind(kind) {
-        return DirectMirScalarProgramArrayIntCombinatorNodeReady(facts, node);
-    }
+    if DirectMirScalarProgramCheckedIntKind(kind) { return DirectMirScalarProgramCheckedIntNodeReady(facts, node); }
+    if DirectMirScalarProgramArrayTransformKind(kind) { return DirectMirScalarProgramArrayTransformNodeReady(facts, node); }
+    if DirectMirScalarProgramArrayIntCombinatorKind(kind) { return DirectMirScalarProgramArrayIntCombinatorNodeReady(facts, node); }
     if DirectMirScalarProgramHashMapOperation(kind) != "" {
         return DirectMirScalarProgramHashMapNodeReady(facts, node);
     }

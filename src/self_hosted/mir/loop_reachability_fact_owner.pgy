@@ -1,7 +1,7 @@
 // Typed control-flow facts used before loop-header SSA construction.
 
 import "routine_input_owner.pgy";
-import "../semantic/ast_expression/ast_expression_graph_node_view_owner.pgy";
+import "if_condition_literal_fold_owner.pgy";
 
 struct SelfMirLoopReachabilityFact {
     ok: Bool;
@@ -9,15 +9,15 @@ struct SelfMirLoopReachabilityFact {
     falls_through: Bool;
 }
 
-func SelfMirLoopReachabilityForBlock(arena: AstArena, block_node_id: Int
+func SelfMirLoopReachabilityForBlock(ref input: SelfMirRoutineInput, block_node_id: Int
 ) -> SelfMirLoopReachabilityFact {
     var reaches_backedge: Bool = false;
     var falls_through: Bool = true;
     var child_index: Int = 0;
-    var child_opt: Option<Int> = TypedAstArenaChildAt(arena, block_node_id, child_index);
+    var child_opt: Option<Int> = TypedAstArenaChildAt(input.artifact.arena, block_node_id, child_index);
     while IsSome(child_opt) && falls_through {
         let node_id: Int = UnwrapOption(child_opt);
-        let kind_opt: Option<Int> = TypedAstArenaNodeKind(arena, node_id);
+        let kind_opt: Option<Int> = TypedAstArenaNodeKind(input.artifact.arena, node_id);
         if !IsSome(kind_opt) {
             return SelfMirLoopReachabilityFact(false, false, false);
         }
@@ -31,36 +31,30 @@ func SelfMirLoopReachabilityForBlock(arena: AstArena, block_node_id: Int
             kind == TypedAstKindValueReturnStmtTag() {
             statement_falls = false;
         } else if kind == TypedAstKindUnsafeBlockTag() {
-            let body_opt: Option<Int> = SelfMirControlBodyBlock(arena, node_id);
+            let body_opt: Option<Int> = SelfMirControlBodyBlock(input.artifact.arena, node_id);
             if !IsSome(body_opt) {
                 return SelfMirLoopReachabilityFact(false, false, false);
             }
             let body_fact: SelfMirLoopReachabilityFact =
-                SelfMirLoopReachabilityForBlock(arena, UnwrapOption(body_opt));
+                SelfMirLoopReachabilityForBlock(input, UnwrapOption(body_opt));
             if !body_fact.ok { return body_fact; }
             statement_reaches = body_fact.reaches_backedge;
             statement_falls = body_fact.falls_through;
         } else if kind == TypedAstKindIfStmtTag() {
-            let then_opt: Option<Int> = SelfMirControlBodyBlock(arena, node_id);
-            if !IsSome(then_opt) {
-                return SelfMirLoopReachabilityFact(false, false, false);
-            }
-            let then_fact: SelfMirLoopReachabilityFact = SelfMirLoopReachabilityForBlock(
-                    arena, UnwrapOption(then_opt));
-            if !then_fact.ok {
-                return then_fact;
-            }
-            var else_fact: SelfMirLoopReachabilityFact =
-                SelfMirLoopReachabilityFact(true, false, true);
-            let else_opt: Option<Int> = SelfMirIfElseLoweringRoot(arena, node_id
-            );
-            if IsSome(else_opt) {
-                else_fact = SelfMirLoopReachabilityForBlock(
-                    arena, UnwrapOption(else_opt)
-                );
-                if !else_fact.ok {
-                    return else_fact;
-                }
+            // A Bool literal condition lowers only its taken arm; an absent
+            // arm neither reaches the backedge nor falls through, and an
+            // absent else of a runtime or false condition falls through.
+            let fold: SelfMirIfConditionFold = SelfMirIfConditionFoldAt(input, node_id);
+            let then_opt: Option<Int> = SelfMirControlBodyBlock(input.artifact.arena, node_id);
+            if !fold.ok || !IsSome(then_opt) { return SelfMirLoopReachabilityFact(false, false, false); }
+            var then_fact: SelfMirLoopReachabilityFact = SelfMirLoopReachabilityFact(true, false, false);
+            if fold.kind != 2 { then_fact = SelfMirLoopReachabilityForBlock(input, UnwrapOption(then_opt)); }
+            if !then_fact.ok { return then_fact; }
+            var else_fact: SelfMirLoopReachabilityFact = SelfMirLoopReachabilityFact(true, false, fold.kind != 1);
+            let else_opt: Option<Int> = SelfMirIfElseLoweringRoot(input.artifact.arena, node_id);
+            if IsSome(else_opt) && fold.kind != 1 {
+                else_fact = SelfMirLoopReachabilityForBlock(input, UnwrapOption(else_opt));
+                if !else_fact.ok { return else_fact; }
             }
             statement_reaches = then_fact.reaches_backedge ||
                 else_fact.reaches_backedge;
@@ -71,7 +65,7 @@ func SelfMirLoopReachabilityForBlock(arena: AstArena, block_node_id: Int
         falls_through = statement_falls;
         child_index = child_index + 1;
         child_opt = TypedAstArenaChildAt(
-            arena, block_node_id, child_index
+            input.artifact.arena, block_node_id, child_index
         );
     }
     return SelfMirLoopReachabilityFact(

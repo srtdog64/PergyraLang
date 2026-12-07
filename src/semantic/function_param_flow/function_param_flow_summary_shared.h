@@ -1,4 +1,4 @@
-/* Declarations shared by function_param_flow_summary.c, function_param_flow_evaluate_body.c, function_param_flow_summary_demand.c. */
+/* Declarations shared by function_param_flow_summary.c and function_param_flow_evaluate_body.c. */
 
 #ifndef PGY_FUNCTION_PARAM_FLOW_SUMMARY_SHARED_H
 #define PGY_FUNCTION_PARAM_FLOW_SUMMARY_SHARED_H

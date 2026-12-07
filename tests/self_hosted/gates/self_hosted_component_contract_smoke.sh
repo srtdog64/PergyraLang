@@ -636,6 +636,7 @@ require_max_lines "src/self_hosted/mir_lower/expression_graph_fact_owner.pgy" 60
 require_max_lines "src/self_hosted/mir_lower/expression_graph_occurrence_owner.pgy" 200
 require_max_lines \
     "src/self_hosted/mir_lower/expression_graph_indexed_instruction_policy_owner.pgy" 100
+require_max_lines "src/self_hosted/mir_lower/expression_graph_required_owner.pgy" 75
 require_max_lines "tests/self_hosted/fixtures/expression_graph_identity_prefix_owner.pgy" 115
 require_max_lines "tests/self_hosted/parity/mir/expression_graph_identity_prefix_owner_smoke.sh" 80
 require_max_lines \
@@ -659,6 +660,7 @@ require_max_lines "tests/self_hosted/parity/driver/driver_rung2_struct_value_par
 require_max_lines "tests/self_hosted/parity/driver/driver_rung2_generic_struct_value_parity_owner.sh" 100
 require_max_lines "tests/self_hosted/parity/driver/driver_rung2_inferred_generic_value_parity_owner.sh" 140
 require_max_lines "src/self_hosted/mir/loop_reachability_fact_owner.pgy" 100
+require_max_lines "src/self_hosted/mir/if_condition_literal_fold_owner.pgy" 40
 require_max_lines "tests/self_hosted/parity/driver/driver_rung2_loop_phi_parity_owner.sh" 80
 require_max_lines "tests/self_hosted/parity/driver/driver_rung2_destructure_parity_owner.sh" 120
 require_max_lines "src/self_hosted/mir_lower/destructure_expression_projection_owner.pgy" 120

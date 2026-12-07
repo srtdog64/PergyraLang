@@ -192,8 +192,7 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
         } else if DirectMirScalarProgramArrayIntCombinatorKind(kind) {
             let combinator: Option<String> = DirectMirScalarProgramLlvmArrayIntCombinatorExpression(kind, left, right, result);
             if !IsSome(combinator) { return DirectMirScalarProgramLlvmExpression(false, "", "", ""); }
-            node_instructions = UnwrapOption(combinator);
-            value = result;
+            node_instructions = UnwrapOption(combinator); value = result;
         } else if kind == DirectMirScalarProgramExprNegateLong() {
             value = result; node_instructions = "  " + result + " = sub i64 0, " + left + "\n";
         } else if DirectMirScalarProgramSafeLiteralDivisionNode(expressions, node) { value = result;
@@ -321,11 +320,8 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
                         left_type, expressions.node_types[node], left, right,
                         arguments, argument_types, expressions.node_member_ordinals[node]);
             if record_expression.matched {
-                if !record_expression.valid {
-                    return DirectMirScalarProgramLlvmExpression(false, "", "", "");
-                }
-                node_instructions = Concat(
-                    node_instructions, record_expression.instructions);
+                if !record_expression.valid { return DirectMirScalarProgramLlvmExpression(false, "", "", ""); }
+                node_instructions = Concat(node_instructions, record_expression.instructions);
                 value = record_expression.value;
             } else {
             let string_expression: DirectMirScalarProgramLlvmStringExpression =
@@ -339,12 +335,8 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
                     expressions.node_callable_rows[node], expressions.node_parameter_ordinals[node], runtime,
                     logical_record, payload_free_enum, referenced_enum, array_string_abi, array_string_projection);
             if string_expression.matched {
-                if !string_expression.valid {
-                    return DirectMirScalarProgramLlvmExpression(
-                        false, "", "", "");
-                }
-                node_instructions = Concat(
-                    node_instructions, string_expression.instructions);
+                if !string_expression.valid { return DirectMirScalarProgramLlvmExpression(false, "", "", ""); }
+                node_instructions = Concat(node_instructions, string_expression.instructions);
                 value = string_expression.value;
             } else {
                 let short_circuit: DirectMirScalarProgramLlvmShortCircuit =

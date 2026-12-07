@@ -135,8 +135,7 @@ func DirectMirScalarProgramCArrayIntCombinatorMaterialization(
         callback_return = "bool";
         body = "        if (fn(a.data[i])) { " + CollectionRuntimeCPushFn(1) + "(&out, (long long)a.data[i]); }\n";
     }
-    var output: String = "#include <stdbool.h>
-";
+    var output: String = "#include <stdbool.h>\n";
     output = output + "static " + c_array_type + " " + abi.symbol + "(" + c_array_type + " a, " +
         callback_return + " (*fn)(" + c_element_type + ")) {\n";
     output = output + "    " + c_array_type + " out = {NULL, 0, 0, NULL};\n";

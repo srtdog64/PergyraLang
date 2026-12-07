@@ -18,8 +18,7 @@ func DirectMirScalarProgramArrayIntRuntimeRequirementFromPlan(
 ) -> DirectMirScalarProgramArrayIntRuntimeRequirement {
     if !DirectMirScalarProgramArrayIntValueResultFactReady(
             plan.program.array_int_value_result) {
-        return DirectMirScalarProgramArrayIntRuntimeRequirement(
-            false, false, false, false, false);
+        return DirectMirScalarProgramArrayIntRuntimeRequirement(false, false, false, false, false);
     }
     var push: Bool = false;
     var operation: Int = 0;
@@ -45,8 +44,7 @@ func DirectMirScalarProgramArrayIntRuntimeRequirementFromPlan(
         plan.program.expressions, DirectMirScalarProgramExprArrayIntFilter());
     if map || filter { push = true; }
     if (push || get) && !plan.program.array_int_value_result.present {
-        return DirectMirScalarProgramArrayIntRuntimeRequirement(
-            false, false, false, false, false);
+        return DirectMirScalarProgramArrayIntRuntimeRequirement(false, false, false, false, false);
     }
     return DirectMirScalarProgramArrayIntRuntimeRequirement(
         true, push, get, map, filter);
