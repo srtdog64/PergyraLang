@@ -308,6 +308,8 @@ void backing_destination_value_at(ReturnedBacking *state, ASTNode *value,
             }
         }
         break;
+    /* A join's value is fresh primitive data: nothing a destination keeps. */
+    case AST_PARALLEL_BLOCK: if (!ast_parallel_is_join_form(value)) state->fact->complete = false; break;
     default: state->fact->complete = false; break;
     }
 }

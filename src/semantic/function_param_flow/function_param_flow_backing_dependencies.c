@@ -664,6 +664,9 @@ static const uint64_t *backing_origin_impl(ReturnedBacking *state,
                 carried_path.present = true;
         }
         break;
+    /* A parallel join gives primitive values only: its result is a fresh
+     * Array of them or one folded value, holding no input storage. */
+    case AST_PARALLEL_BLOCK: if (!ast_parallel_is_join_form(node)) fact->complete = false; break;
     default: fact->complete = false; break;
     }
     if (backing_any_origin(state, origins)) {
@@ -1333,6 +1336,15 @@ static void backing_consumers_impl(ReturnedBacking *state, ASTNode *node)
             backing_consumers(state, ast_set_literal_element(node, i));
         break;
     case AST_IDENTIFIER: case AST_NUMBER: case AST_STRING: case AST_BOOLEAN: break;
+    case AST_PARALLEL_BLOCK:
+        /* Every replica of a join body reads a primitive element and may
+         * write only its own Array element, so one walk covers them all. */
+        if (!ast_parallel_is_join_form(node)) { fact->complete = false; break; }
+        backing_consumers(state, ast_parallel_join_collection(node));
+        backing_consumers(state, ast_parallel_join_range_end(node));
+        for (size_t t = 0; t < ast_parallel_task_count(node); t++) backing_consumers(state, ast_parallel_task(node, t));
+        break;
+    case AST_GIVE_STMT: backing_consumers(state, ast_give_value(node)); break;
     default: fact->complete = false; break;
     }
     state->consumer = previous_consumer;
