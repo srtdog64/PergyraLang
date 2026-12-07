@@ -1956,6 +1956,8 @@ paired = (
     ("method_self_array_field_length_valid", True),
     ("method_self_array_field_return_invalid", False),
     ("world_member_host_field_clone_valid", True),
+    ("zone_field_cloned_parameter_store_valid", True),
+    ("zone_field_shared_parameter_store_invalid", False),
     ("intent_step_action_route_valid", True),
     ("intent_action_stores_by_value_moves_landed_valid", True),
     ("intent_aggregate_readonly_boundary_valid", True),

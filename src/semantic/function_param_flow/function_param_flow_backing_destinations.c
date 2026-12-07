@@ -325,6 +325,13 @@ void backing_destination_alias(ReturnedBacking *state, ASTNode *value, uint32_t 
     uint64_t *destinations = calloc(state->fact->destination_words, sizeof(*destinations));
     if (destinations == NULL) { function_param_flow_fail(state->store, state->decl, "backing destination allocation failed"); state->fact->complete = false; return; }
     backing_destination_value(state, value, destinations);
+    /* Locals and formals have rows before their first assignment. A binding
+     * the routine does not own, such as a zone field, gets one only when the
+     * value aliases a formal: an empty row records nothing, and the currency
+     * check refuses a row it cannot trace to a local or a formal. */
+    bool aliases = false;
+    for (size_t w = 0; w < state->fact->destination_words; w++) aliases |= destinations[w] != 0;
+    if (!aliases && backing_binding(state, id, false) == NULL) { free(destinations); return; }
     FunctionParamFlowBackingBinding *destination = backing_binding(state, id, true);
     if (destination != NULL) {
         bool grew = backing_merge(state->fact->destination_words, destination->destinations, destinations);

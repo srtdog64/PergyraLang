@@ -1,0 +1,40 @@
+// A zone func keeps its own copy of a String read from its argument. The
+// zone field then shares nothing with the caller's card, which the caller
+// reads again after the call.
+struct Card {
+    title: String;
+    toast: String;
+}
+
+zone StoryZone
+{
+    shared stage: Int = 0
+    shared campText: String = ""
+
+    func Tavern(self, card: Card) -> Void
+    {
+        stage = 1;
+        campText = Clone(card.toast);
+    }
+}
+
+world StoryWorld
+{
+    zone story: StoryZone
+
+    activate story
+
+    func Run(self) -> Int
+    {
+        let card: Card = Card("Ari", "to the road");
+        story.Tavern(card);
+        Print(card.toast);
+        Print(story.campText);
+        return StringLength(card.title);
+    }
+}
+
+func Main() -> Int {
+    let world: StoryWorld = StoryWorld(StoryZone());
+    return world.Run() - 3;
+}

@@ -146,7 +146,8 @@ zone JourneyZone
         monsterText = "restless mercenaries";
         bondText = "tavern pact";
         lootText = "guild rumor map";
-        campText = fighterCard.campToast;
+        // The zone keeps its own copy: the world reads the card again later.
+        campText = Clone(fighterCard.campToast);
         tavernHeat = 4;
         tavernRumor = 2;
         routeSeed = 1;
@@ -290,11 +291,12 @@ zone JourneyZone
         stage = 4;
         floor = 4;
         floorTitle = "DRAGON LAIR";
-        trapText = script.trapName;
-        monsterText = script.monsterName;
+        // The zone keeps its own copies: the world reads the script again later.
+        trapText = Clone(script.trapName);
+        monsterText = Clone(script.monsterName);
         bondText = "dragon stand";
         lootText = "wyrm hoard";
-        campText = script.epilogue;
+        campText = Clone(script.epilogue);
         dragonHp = 120;
         dragonFlame = script.flame;
         dragonArmor = script.armor;
