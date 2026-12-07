@@ -1,6 +1,7 @@
 func Main() -> Void {
     var value: Int = 0;
-    if false {
+    let flag: Bool = false;
+    if flag {
         value = 1;
     } else {
         value = 2;

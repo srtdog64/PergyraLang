@@ -121,15 +121,12 @@ pgy_selfhost_run_driver_rung2_mir_producer_parity() {
             "$backend" "$base" "$self_mir_json" "$driver_bin"
         pgy_selfhost_verify_driver_rung2_index_expression_type \
             "$backend" "$base" "$self_mir_json" "$driver_bin"
-        if [[ "$base" == "if_else_assign" ]]; then
-            grep -Fq '"kind":"phi"' "$self_mir_json" || {
-                echo "[self-host-parity:driver-rung2] $backend branch phi fact was lost" >&2
-                exit 1
-            }
-            grep -Fq '"uses":["value.3","value.4"]' "$self_mir_json" || {
-                echo "[self-host-parity:driver-rung2] $backend branch incoming versions drifted" >&2
-                exit 1
-            }
+        if [[ "$base" == "if_else_assign" ]] && { ! grep -Fq '"kind":"phi"' "$self_mir_json" ||
+            ! grep -Fq '"uses":["value.4","value.5"]' "$self_mir_json"; }; then
+            echo "[self-host-parity:driver-rung2] $backend branch phi or its incoming versions drifted" >&2; exit 1
+        fi
+        if [[ "$base" == "reassign_block" ]] && grep -Fq '"kind":"branch"' "$self_mir_json"; then
+            echo "[self-host-parity:driver-rung2] $backend Bool-literal condition kept a runtime branch" >&2; exit 1
         fi
         pgy_selfhost_verify_driver_rung2_match \
             "$backend" "$base" "$self_mir_json" "$driver_bin"

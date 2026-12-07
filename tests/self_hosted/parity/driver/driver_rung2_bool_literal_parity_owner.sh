@@ -28,7 +28,7 @@ pgy_selfhost_verify_driver_rung2_bool_literal() {
         echo "[self-host-parity:driver-rung2] $backend misclassified Bool literal was accepted" >&2
         exit 1
     fi
-    grep -Fq "Code: statement_type_unresolved" \
+    grep -Fq "Code: initializer_type_unresolved" \
         "$misclassified_bool.err" "$misclassified_bool.out" || {
         echo "[self-host-parity:driver-rung2] $backend Bool-kind diagnostic drifted" >&2
         cat "$misclassified_bool.out" "$misclassified_bool.err" >&2
