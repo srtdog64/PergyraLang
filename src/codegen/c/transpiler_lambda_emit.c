@@ -199,6 +199,80 @@ transpiler_capture_rendered_name(TranspilerCtx *ctx, const char *cap_name)
     return transpiler_render_ssa_name(ctx, versioned);
 }
 
+/* A hoisted block body is its own C function. Its returns capture into the
+ * lambda's return type and run only the lambda's own defers: never the
+ * enclosing function's defers, inout write-backs or region release, which
+ * are not in scope there. */
+typedef struct {
+    CodeBuf *out;
+    int indent;
+    bool pjoin_give;
+    bool pjoin_any;
+    char return_type[sizeof(((TranspilerCtx *) 0)->current_return_type)];
+    ASTNode *return_callable_type;
+    bool region_scope_active;
+    int mut_ref_param_count;
+    int defer_body_counts[TRANSPILE_MAX_SCOPE_DEPTH];
+} TranspilerLambdaBodyFrame;
+
+static bool
+transpiler_lambda_body_enter(TranspilerCtx *ctx,
+                             TranspilerLambdaBodyFrame *frame,
+                             const char *return_type_name)
+{
+    size_t length = return_type_name != NULL ? strlen(return_type_name) : 0;
+
+    if (length == 0 || length >= sizeof(ctx->current_return_type)) {
+        transpiler_set_backend_error_with_hints(ctx,
+            PGY_CODE_C_TYPE_UNSUPPORTED, PGY_CAUSE_C_TYPE_UNSUPPORTED,
+            PGY_FIX_USE_LLVM_BACKEND_OR_EXTEND_TRANSPILER,
+            "C lambda block body has no bounded return type name");
+        return false;
+    }
+    frame->out = ctx->out;
+    frame->indent = ctx->indent;
+    frame->pjoin_give = ctx->in_pjoin_give;
+    frame->pjoin_any = ctx->in_pjoin_any;
+    memcpy(frame->return_type, ctx->current_return_type,
+        sizeof(frame->return_type));
+    frame->return_callable_type = ctx->current_return_callable_type;
+    frame->region_scope_active = ctx->region_scope_active;
+    frame->mut_ref_param_count = ctx->mut_ref_param_count;
+    memcpy(frame->defer_body_counts, ctx->defer_body_counts,
+        sizeof(frame->defer_body_counts));
+    ctx->out = ctx->wrappers;
+    ctx->indent = 1;
+    /* No join wrapper either: the body has no _pctx and its loops are not
+     * join back-edges. */
+    ctx->in_pjoin_give = false;
+    ctx->in_pjoin_any = false;
+    memcpy(ctx->current_return_type, return_type_name, length + 1);
+    ctx->current_return_callable_type = NULL;
+    ctx->region_scope_active = false;
+    ctx->mut_ref_param_count = 0;
+    for (int depth = 0; depth < ctx->defer_scope_depth
+            && depth < TRANSPILE_MAX_SCOPE_DEPTH; depth++)
+        ctx->defer_body_counts[depth] = 0;
+    return true;
+}
+
+static void
+transpiler_lambda_body_leave(TranspilerCtx *ctx,
+                             const TranspilerLambdaBodyFrame *frame)
+{
+    ctx->out = frame->out;
+    ctx->indent = frame->indent;
+    ctx->in_pjoin_give = frame->pjoin_give;
+    ctx->in_pjoin_any = frame->pjoin_any;
+    memcpy(ctx->current_return_type, frame->return_type,
+        sizeof(frame->return_type));
+    ctx->current_return_callable_type = frame->return_callable_type;
+    ctx->region_scope_active = frame->region_scope_active;
+    ctx->mut_ref_param_count = frame->mut_ref_param_count;
+    memcpy(ctx->defer_body_counts, frame->defer_body_counts,
+        sizeof(frame->defer_body_counts));
+}
+
 /* Stage A closure environment ABI (docs/135). A lambda with recorded captures
  * lowers to: a per-lambda env struct, a closure struct {fn, env}, a hoisted
  * body that takes the env as a hidden leading parameter and reads each capture
@@ -208,6 +282,7 @@ transpiler_capture_rendered_name(TranspilerCtx *ctx, const char *cap_name)
 static char *
 transpiler_emit_captured_lambda(ASTNode *node, TranspilerCtx *ctx,
                                 int lambda_id, const char *return_type,
+                                const char *return_type_name,
                                 const char *lambda_name)
 {
     size_t cap_count = ast_lambda_capture_count(node);
@@ -287,22 +362,11 @@ transpiler_emit_captured_lambda(ASTNode *node, TranspilerCtx *ctx,
 
     body = ast_lambda_body(node);
     if (body != NULL && body->type == AST_BLOCK) {
-        CodeBuf *saved_out = ctx->out;
-        int saved_indent = ctx->indent;
-        /* The hoisted body must not inherit an enclosing join wrapper's
-         * give/any state: it has no _pctx and its loops are not join
-         * back-edges. */
-        bool saved_pjoin_give = ctx->in_pjoin_give;
-        bool saved_pjoin_any = ctx->in_pjoin_any;
-        ctx->out = ctx->wrappers;
-        ctx->indent = 1;
-        ctx->in_pjoin_give = false;
-        ctx->in_pjoin_any = false;
+        TranspilerLambdaBodyFrame frame;
+        if (!transpiler_lambda_body_enter(ctx, &frame, return_type_name))
+            goto done;
         emit_block(body, ctx);
-        ctx->in_pjoin_give = saved_pjoin_give;
-        ctx->in_pjoin_any = saved_pjoin_any;
-        ctx->indent = saved_indent;
-        ctx->out = saved_out;
+        transpiler_lambda_body_leave(ctx, &frame);
     } else if (body != NULL) {
         char *expr = emit_expression(body, ctx);
         if (expr == NULL) {
@@ -449,10 +513,18 @@ emit_lambda_expr(ASTNode *node, TranspilerCtx *ctx)
         return NULL;
     }
 
+    /* The block body's returns capture into this type; it is chosen the
+     * same way as the C return type above. */
+    ASTNode *return_type_node = lambda_return_type != NULL
+        ? lambda_return_type : transpiler_lambda_expected_return_type(ctx, node);
+    char *return_type_name = return_type_node != NULL
+        ? render_type_name_in_ctx(ctx, return_type_node) : pergyra_strdup("Void");
+
     if (ast_lambda_capture_count(node) > 0) {
         char *closure_value = transpiler_emit_captured_lambda(
-            node, ctx, lambda_id, return_type, lambda_name);
+            node, ctx, lambda_id, return_type, return_type_name, lambda_name);
         free(lambda_name);
+        free(return_type_name);
         free(return_type_owned);
         transpiler_restore_local_binding_counts_local(
             ctx, saved_slot_var_count, saved_typed_var_count,
@@ -460,10 +532,15 @@ emit_lambda_expr(ASTNode *node, TranspilerCtx *ctx)
         return closure_value;
     }
 
-    if (!transpiler_emit_lambda_signature(node, ctx, ctx->decls,
+    TranspilerLambdaBodyFrame frame;
+    bool body_ready = transpiler_emit_lambda_signature(node, ctx, ctx->decls,
             return_type, lambda_name, true)
-        || !transpiler_emit_lambda_signature(node, ctx, ctx->wrappers,
-            return_type, lambda_name, false)) {
+        && transpiler_emit_lambda_signature(node, ctx, ctx->wrappers,
+            return_type, lambda_name, false)
+        && (lambda_body == NULL || lambda_body->type != AST_BLOCK
+            || transpiler_lambda_body_enter(ctx, &frame, return_type_name));
+    free(return_type_name);
+    if (!body_ready) {
         free(lambda_name);
         free(return_type_owned);
         transpiler_restore_local_binding_counts_local(
@@ -473,20 +550,8 @@ emit_lambda_expr(ASTNode *node, TranspilerCtx *ctx)
     }
 
     if (lambda_body != NULL && lambda_body->type == AST_BLOCK) {
-        CodeBuf *saved_out = ctx->out;
-        int saved_indent = ctx->indent;
-        /* Same isolation as the captured-lambda path: no _pctx here. */
-        bool saved_pjoin_give = ctx->in_pjoin_give;
-        bool saved_pjoin_any = ctx->in_pjoin_any;
-        ctx->out = ctx->wrappers;
-        ctx->indent = 1;
-        ctx->in_pjoin_give = false;
-        ctx->in_pjoin_any = false;
         emit_block(lambda_body, ctx);
-        ctx->in_pjoin_give = saved_pjoin_give;
-        ctx->in_pjoin_any = saved_pjoin_any;
-        ctx->indent = saved_indent;
-        ctx->out = saved_out;
+        transpiler_lambda_body_leave(ctx, &frame);
     } else if (lambda_body != NULL) {
         char *expr = emit_expression(lambda_body, ctx);
         if (expr == NULL) {

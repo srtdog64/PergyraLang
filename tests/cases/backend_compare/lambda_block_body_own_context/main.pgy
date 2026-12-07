@@ -1,0 +1,24 @@
+// A block lambda body is hoisted into its own C function. It returns its
+// own type and runs none of the enclosing function's region release,
+// defers or inout write-backs.
+func Line(n: Int, f: func(Int) -> String) -> String {
+    return f(n);
+}
+
+func Fill(inout total: Int) -> String {
+    defer { Log("fill done"); }
+    total = total + 1;
+    let text: String = Line(total, (c: Int) -> String => {
+        Log(c);
+        return ToString(c) + "x";
+    });
+    total = total + 10;
+    return text + " " + text;
+}
+
+func Main() -> Int {
+    var total: Int = 3;
+    let u: String = Fill(total);
+    Log(u + " " + ToString(total) + " " + ToString(7));
+    return 0;
+}

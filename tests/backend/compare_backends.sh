@@ -1184,6 +1184,7 @@ main() {
         "tests/cases/backend_compare/lambda_expr"
         "tests/cases/backend_compare/lambda_block_return"
         "tests/cases/backend_compare/lambda_param_member_access"
+        "tests/cases/backend_compare/lambda_block_body_own_context"
         "tests/cases/backend_compare/closure_copy_capture"
         "tests/cases/backend_compare/event_named_handler"
         "tests/cases/backend_compare/event_unsubscribe"

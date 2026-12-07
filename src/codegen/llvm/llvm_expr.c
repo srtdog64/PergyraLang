@@ -28,6 +28,32 @@ LLVMValueRef llvm_emit_expression(ASTNode *node, LLVMGenCtx *ctx);
 #include "llvm_member_call_emit.h"
 #include "llvm_expr_call_owners.h"
 
+/* A hoisted lambda body is its own function: its returns run only the
+ * defers it registers itself, never the enclosing function's. */
+typedef struct {
+    int counts[MAX_SCOPE_DEPTH];
+    const MIRBasicBlock *exit_block;
+} LLVMLambdaDeferFrame;
+
+static void
+llvm_lambda_defer_frame_enter(LLVMGenCtx *ctx, LLVMLambdaDeferFrame *frame)
+{
+    memcpy(frame->counts, ctx->defer_body_counts, sizeof(frame->counts));
+    frame->exit_block = ctx->current_defer_exit_block;
+    for (int depth = 0; depth < ctx->defer_scope_depth
+            && depth < MAX_SCOPE_DEPTH; depth++)
+        ctx->defer_body_counts[depth] = 0;
+    ctx->current_defer_exit_block = NULL;
+}
+
+static void
+llvm_lambda_defer_frame_leave(LLVMGenCtx *ctx,
+                              const LLVMLambdaDeferFrame *frame)
+{
+    memcpy(ctx->defer_body_counts, frame->counts, sizeof(frame->counts));
+    ctx->current_defer_exit_block = frame->exit_block;
+}
+
 /* Closure environment ABI (docs/135 Stage A). Emit a captured lambda as a
  * value of struct type { fn_ptr, env }: the hoisted function takes the env as a
  * hidden leading pointer parameter and reads each capture through a shadow
@@ -79,7 +105,9 @@ llvm_emit_captured_lambda(ASTNode *node, LLVMGenCtx *ctx)
     LLVMValueRef saved_pjoin_any_res = ctx->pjoin_any_res_ptr;
     LLVMLexicalRegistrySnapshot lexical_snapshot =
         llvm_lexical_registry_snapshot(ctx);
+    LLVMLambdaDeferFrame defer_frame;
 
+    llvm_lambda_defer_frame_enter(ctx, &defer_frame);
     ctx->current_function = lfn;
     ctx->current_ret_type = ret_type;
     ctx->current_function_ret_type = ret_type;
@@ -170,6 +198,7 @@ llvm_emit_captured_lambda(ASTNode *node, LLVMGenCtx *ctx)
 
     llvm_scope_pop(ctx);
     llvm_lexical_registry_restore(ctx, lexical_snapshot);
+    llvm_lambda_defer_frame_leave(ctx, &defer_frame);
     ctx->current_function = saved_fn;
     ctx->current_ret_type = saved_ret;
     ctx->current_function_ret_type = saved_function_ret;
@@ -418,7 +447,9 @@ llvm_emit_expression(ASTNode *node, LLVMGenCtx *ctx)
         LLVMValueRef saved_pjoin_any_res = ctx->pjoin_any_res_ptr;
         LLVMLexicalRegistrySnapshot lexical_snapshot =
             llvm_lexical_registry_snapshot(ctx);
+        LLVMLambdaDeferFrame defer_frame;
 
+        llvm_lambda_defer_frame_enter(ctx, &defer_frame);
         ctx->current_function = lfn;
         ctx->current_ret_type = ret_type;
         ctx->current_function_ret_type = ret_type;
@@ -498,6 +529,7 @@ llvm_emit_expression(ASTNode *node, LLVMGenCtx *ctx)
 
         llvm_scope_pop(ctx);
         llvm_lexical_registry_restore(ctx, lexical_snapshot);
+        llvm_lambda_defer_frame_leave(ctx, &defer_frame);
 
         ctx->current_function = saved_fn;
         ctx->current_ret_type = saved_ret;
