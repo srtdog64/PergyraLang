@@ -394,6 +394,8 @@ require_max_lines "tests/self_hosted/fixtures/logical_record_shape_query.pgy" 17
 require_max_lines "tests/self_hosted/parity/mir/logical_record_shape_query_owner.sh" 65
 require_max_lines "tests/self_hosted/fixtures/logical_record_negative_lookup_shortcut.pgy" 150
 require_max_lines "tests/self_hosted/parity/mir/logical_record_validation_receipt_owner.sh" 45
+require_max_lines "tests/self_hosted/fixtures/enum_validation_receipt_reuse.pgy" 150
+require_max_lines "tests/self_hosted/parity/mir/enum_validation_receipt_owner.sh" 45
 require_max_lines "tests/self_hosted/fixtures/logical_record_constructor_query.pgy" 210
 require_max_lines "tests/self_hosted/parity/mir/logical_record_constructor_query_owner.sh" 65
 require_max_lines \
@@ -1480,7 +1482,7 @@ require_max_lines \
 require_max_lines \
     "tests/self_hosted/parity/direct_mir/direct_mir_scalar_logical_record_array_value_parameter_mutations.py" 100
 require_max_lines \
-    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_payload_free_enum_fact_owner.pgy" 300
+    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_payload_free_enum_fact_owner.pgy" 330
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_payload_free_enum_expression_owner.pgy" 150
 require_max_lines \

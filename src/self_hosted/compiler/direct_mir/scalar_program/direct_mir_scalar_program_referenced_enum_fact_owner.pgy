@@ -11,6 +11,7 @@ import "../scalar_cfg/direct_mir_scalar_cfg_hash_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_routine_partition_fact_owner.pgy";
 import "../../../semantic/wrapper_type_owner.pgy";
 import "../../../mir_lower/program_declaration_index_owner.pgy";
+import "direct_mir_scalar_program_enum_validation_receipt_schema_owner.pgy";
 
 struct DirectMirScalarProgramReferencedEnumFact {
     let valid: Bool;
@@ -28,6 +29,7 @@ struct DirectMirScalarProgramReferencedEnumFact {
     let variant_param_type_starts: Array<Int>;
     let variant_param_types: Array<String>;
     let schema: String;
+    let validation: DirectMirScalarProgramEnumValidationReceipt;
 }
 
 func DirectMirScalarProgramReferencedEnumFactInvalid(
@@ -36,7 +38,12 @@ func DirectMirScalarProgramReferencedEnumFactInvalid(
     let strings: Array<String> = [];
     return DirectMirScalarProgramReferencedEnumFact(
         false, 0, false, false, ints, strings, ints, ints, ints, ints,
-        strings, ints, ints, strings, "");
+        strings, ints, ints, strings, "",
+        DirectMirScalarProgramEnumValidationReceiptEmpty());
+}
+
+func DirectMirScalarProgramReferencedEnumValidationFamily() -> String {
+    return "referenced-enum";
 }
 
 func DirectMirScalarProgramReferencedEnumFactDigest(
@@ -63,7 +70,7 @@ func DirectMirScalarProgramReferencedEnumFactDigest(
     return DirectMirCfgBoundedDigest(hash);
 }
 
-func DirectMirScalarProgramReferencedEnumFactReady(
+func DirectMirScalarProgramReferencedEnumFactReplayReady(
     ref fact: DirectMirScalarProgramReferencedEnumFact
 ) -> Bool {
     let count: Int = ArrayLength(fact.declaration_rows);
@@ -148,6 +155,43 @@ func DirectMirScalarProgramReferencedEnumFactReady(
         fact.payload_present == saw_payload;
 }
 
+// A fact without a receipt is replayed in full. A receipted fact is ready
+// when the receipt matches its generation; in verification mode every read
+// still replays the whole fact.
+func DirectMirScalarProgramReferencedEnumFactReady(
+    ref fact: DirectMirScalarProgramReferencedEnumFact
+) -> Bool {
+    if !fact.validation.admitted {
+        return DirectMirScalarProgramReferencedEnumFactReplayReady(fact);
+    }
+    if !fact.valid || !DirectMirScalarProgramEnumValidationReceiptMatches(
+            fact.validation,
+            DirectMirScalarProgramReferencedEnumValidationFamily(),
+            fact.digest, fact.present, fact.payload_present,
+            ArrayLength(fact.declaration_rows),
+            ArrayLength(fact.variant_names)) {
+        return false;
+    }
+    if fact.validation.verification_replay {
+        return DirectMirScalarProgramReferencedEnumFactReplayReady(fact);
+    }
+    return true;
+}
+
+func DirectMirScalarProgramReferencedEnumValidationReceiptFromFact(
+    ref fact: DirectMirScalarProgramReferencedEnumFact,
+    verification_replay: Bool
+) -> DirectMirScalarProgramEnumValidationReceipt {
+    if !DirectMirScalarProgramReferencedEnumFactReplayReady(fact) {
+        return DirectMirScalarProgramEnumValidationReceiptEmpty();
+    }
+    return DirectMirScalarProgramEnumValidationReceipt(
+        true, DirectMirScalarProgramReferencedEnumValidationFamily(),
+        fact.digest, fact.present, fact.payload_present,
+        ArrayLength(fact.declaration_rows), ArrayLength(fact.variant_names),
+        verification_replay);
+}
+
 func DirectMirScalarProgramReferencedEnumFactCanonicalEmpty(
 ) -> DirectMirScalarProgramReferencedEnumFact {
     let ints: Array<Int> = [];
@@ -156,11 +200,13 @@ func DirectMirScalarProgramReferencedEnumFactCanonicalEmpty(
         DirectMirScalarProgramReferencedEnumFact(
             true, 0, false, false, ints, strings, ints, ints, ints, ints,
             strings, ints, ints, strings,
-            "pgy.direct-mir.referenced-enum.v1");
+            "pgy.direct-mir.referenced-enum.v1",
+            DirectMirScalarProgramEnumValidationReceiptEmpty());
     return DirectMirScalarProgramReferencedEnumFact(
         true, DirectMirScalarProgramReferencedEnumFactDigest(source),
         false, false, ints, strings, ints, ints, ints, ints, strings, ints,
-        ints, strings, source.schema);
+        ints, strings, source.schema,
+        DirectMirScalarProgramEnumValidationReceiptEmpty());
 }
 
 func DirectMirScalarProgramReferencedEnumExactReferenceAdd(
@@ -354,17 +400,23 @@ func DirectMirScalarProgramReferencedEnumFactFromAdmitted(
             payload_present, rows, names, syntax_ids,
             payload_flags, starts, counts, variants, param_counts,
             param_starts, param_types,
-            "pgy.direct-mir.referenced-enum.v1");
+            "pgy.direct-mir.referenced-enum.v1",
+            DirectMirScalarProgramEnumValidationReceiptEmpty());
     let sealed: DirectMirScalarProgramReferencedEnumFact =
         DirectMirScalarProgramReferencedEnumFact(
             true, DirectMirScalarProgramReferencedEnumFactDigest(source),
             source.present, source.payload_present, rows, names, syntax_ids,
             payload_flags, starts, counts, variants, param_counts,
-            param_starts, param_types, source.schema);
-    if !DirectMirScalarProgramReferencedEnumFactReady(sealed) {
-        return invalid;
-    }
-    return sealed;
+            param_starts, param_types, source.schema,
+            DirectMirScalarProgramEnumValidationReceiptEmpty());
+    let receipt: DirectMirScalarProgramEnumValidationReceipt =
+        DirectMirScalarProgramReferencedEnumValidationReceiptFromFact(
+            sealed, false);
+    if !receipt.admitted { return invalid; }
+    return DirectMirScalarProgramReferencedEnumFact(
+        true, sealed.digest, sealed.present, sealed.payload_present, rows,
+        names, syntax_ids, payload_flags, starts, counts, variants,
+        param_counts, param_starts, param_types, sealed.schema, receipt);
 }
 
 func DirectMirScalarProgramReferencedEnumRow(

@@ -1,0 +1,144 @@
+import "../../../src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_payload_free_enum_fact_owner.pgy";
+
+// Color is payload-free (Red, Green); Shape carries a payload (Circle(Int)).
+// A digest override keeps the stored digest while the arrays change, so only
+// the receipt counts or the verification replay can refuse the fact.
+func EnumReceiptProbe(
+    digest_override: Int, variant_names: Array<String>,
+    receipt: DirectMirScalarProgramEnumValidationReceipt
+) -> DirectMirScalarProgramReferencedEnumFact {
+    let rows: Array<Int> = [3, 5];
+    let names: Array<String> = ["Color", "Shape"];
+    let syntax_ids: Array<Int> = [41, 42];
+    let payload_flags: Array<Int> = [0, 1];
+    let starts: Array<Int> = [0, 2];
+    let counts: Array<Int> = [2, 2];
+    let param_counts: Array<Int> = [0, 0, 1, 0];
+    let param_starts: Array<Int> = [0, 0, 0, 1];
+    let param_types: Array<String> = ["Int"];
+    let schema: String = "pgy.direct-mir.referenced-enum.v1";
+    let source: DirectMirScalarProgramReferencedEnumFact =
+        DirectMirScalarProgramReferencedEnumFact(
+            true, 0, true, true, rows, names, syntax_ids, payload_flags,
+            starts, counts, variant_names, param_counts, param_starts,
+            param_types, schema,
+            DirectMirScalarProgramEnumValidationReceiptEmpty());
+    var digest: Int = DirectMirScalarProgramReferencedEnumFactDigest(source);
+    if digest_override != 0 { digest = digest_override; }
+    return DirectMirScalarProgramReferencedEnumFact(
+        true, digest, true, true, rows, names, syntax_ids, payload_flags,
+        starts, counts, variant_names, param_counts, param_starts,
+        param_types, schema, receipt);
+}
+
+func EnumReceiptPayloadFreeProbe(
+    digest_override: Int, variant_names: Array<String>,
+    receipt: DirectMirScalarProgramEnumValidationReceipt
+) -> DirectMirScalarProgramPayloadFreeEnumFact {
+    let rows: Array<Int> = [3];
+    let names: Array<String> = ["Color"];
+    let syntax_ids: Array<Int> = [41];
+    let starts: Array<Int> = [0];
+    let counts: Array<Int> = [2];
+    let source: DirectMirScalarProgramPayloadFreeEnumFact =
+        DirectMirScalarProgramPayloadFreeEnumFact(
+            true, 0, true, rows, names, syntax_ids, starts, counts,
+            variant_names, "scalar-ordinal", CompilerAbiLayoutIntTypeName(),
+            DirectMirScalarProgramEnumValidationReceiptEmpty());
+    var digest: Int = DirectMirScalarProgramPayloadFreeEnumFactDigest(source);
+    if digest_override != 0 { digest = digest_override; }
+    return DirectMirScalarProgramPayloadFreeEnumFact(
+        true, digest, true, rows, names, syntax_ids, starts, counts,
+        variant_names, "scalar-ordinal", CompilerAbiLayoutIntTypeName(),
+        receipt);
+}
+
+func EnumReceiptVariants() -> Array<String> {
+    return ["Red", "Green", "Circle", "Empty"];
+}
+
+func EnumReceiptAdmit(verification_replay: Bool
+) -> DirectMirScalarProgramReferencedEnumFact {
+    let source: DirectMirScalarProgramReferencedEnumFact = EnumReceiptProbe(
+        0, EnumReceiptVariants(),
+        DirectMirScalarProgramEnumValidationReceiptEmpty());
+    let receipt: DirectMirScalarProgramEnumValidationReceipt =
+        DirectMirScalarProgramReferencedEnumValidationReceiptFromFact(
+            source, verification_replay);
+    return EnumReceiptProbe(0, EnumReceiptVariants(), receipt);
+}
+
+func Main() -> Void {
+    let empty: DirectMirScalarProgramEnumValidationReceipt =
+        DirectMirScalarProgramEnumValidationReceiptEmpty();
+    let plain: DirectMirScalarProgramReferencedEnumFact =
+        EnumReceiptProbe(0, EnumReceiptVariants(), empty);
+    let bad_digest: Int = plain.digest + 1;
+    Log(ToString(DirectMirScalarProgramReferencedEnumFactReady(plain)));
+    let corrupt: DirectMirScalarProgramReferencedEnumFact =
+        EnumReceiptProbe(bad_digest, EnumReceiptVariants(), empty);
+    Log(ToString(!DirectMirScalarProgramReferencedEnumFactReady(corrupt)));
+    Log(ToString(!DirectMirScalarProgramReferencedEnumValidationReceiptFromFact(
+        corrupt, false).admitted));
+    let production: DirectMirScalarProgramReferencedEnumFact =
+        EnumReceiptAdmit(false);
+    let issued: DirectMirScalarProgramEnumValidationReceipt =
+        production.validation;
+    Log(ToString(issued.admitted && !issued.verification_replay &&
+        DirectMirScalarProgramReferencedEnumFactReady(production)));
+    let verification: DirectMirScalarProgramReferencedEnumFact =
+        EnumReceiptAdmit(true);
+    let replaying: DirectMirScalarProgramEnumValidationReceipt =
+        verification.validation;
+    Log(ToString(DirectMirScalarProgramReferencedEnumFactReady(verification)));
+    let stale: DirectMirScalarProgramReferencedEnumFact =
+        EnumReceiptProbe(bad_digest, EnumReceiptVariants(), issued);
+    Log(ToString(!DirectMirScalarProgramReferencedEnumFactReady(stale)));
+    let forged: DirectMirScalarProgramEnumValidationReceipt =
+        DirectMirScalarProgramEnumValidationReceipt(
+            true, "referenced-enum", production.digest + 1, true, true,
+            2, 4, false);
+    let forged_fact: DirectMirScalarProgramReferencedEnumFact =
+        EnumReceiptProbe(0, EnumReceiptVariants(), forged);
+    Log(ToString(!DirectMirScalarProgramReferencedEnumFactReady(forged_fact)));
+    let changed: DirectMirScalarProgramReferencedEnumFact = EnumReceiptProbe(
+        verification.digest, ["Red", "Blue", "Circle", "Empty"], replaying);
+    Log(ToString(!DirectMirScalarProgramReferencedEnumFactReady(changed)));
+    let grown: DirectMirScalarProgramReferencedEnumFact = EnumReceiptProbe(
+        production.digest, ["Red", "Green", "Circle", "Empty", "Extra"],
+        issued);
+    Log(ToString(!DirectMirScalarProgramReferencedEnumFactReady(grown)));
+    let free: DirectMirScalarProgramPayloadFreeEnumFact =
+        DirectMirScalarProgramPayloadFreeEnumFactFromReferenced(production);
+    let free_issued: DirectMirScalarProgramEnumValidationReceipt =
+        free.validation;
+    Log(ToString(free_issued.admitted && !free_issued.verification_replay &&
+        DirectMirScalarProgramPayloadFreeEnumFactReady(free) &&
+        DirectMirScalarProgramPayloadFreeEnumRow(free, "Color") == 0 &&
+        DirectMirScalarProgramPayloadFreeEnumRow(free, "Shape") < 0));
+    let crossed: DirectMirScalarProgramReferencedEnumFact =
+        EnumReceiptProbe(0, EnumReceiptVariants(), free_issued);
+    Log(ToString(!DirectMirScalarProgramReferencedEnumFactReady(crossed)));
+    let free_stale: DirectMirScalarProgramPayloadFreeEnumFact =
+        EnumReceiptPayloadFreeProbe(free.digest + 1, ["Red", "Green"],
+            free_issued);
+    Log(ToString(!DirectMirScalarProgramPayloadFreeEnumFactReady(free_stale)));
+    let checked: DirectMirScalarProgramEnumValidationReceipt =
+        DirectMirScalarProgramPayloadFreeEnumValidationReceiptFromFact(
+            free, true);
+    let free_same: DirectMirScalarProgramPayloadFreeEnumFact =
+        EnumReceiptPayloadFreeProbe(free.digest, ["Red", "Green"], checked);
+    let free_blue: DirectMirScalarProgramPayloadFreeEnumFact =
+        EnumReceiptPayloadFreeProbe(free.digest, ["Red", "Blue"], checked);
+    Log(ToString(DirectMirScalarProgramPayloadFreeEnumFactReady(free_same) &&
+        !DirectMirScalarProgramPayloadFreeEnumFactReady(free_blue)));
+    var query: Int = 0;
+    while query < 2048 {
+        if DirectMirScalarProgramReferencedEnumRow(production, "Shape") != 1 ||
+            DirectMirScalarProgramPayloadFreeEnumRow(free, "Color") != 0 {
+            Exit(1);
+        }
+        query = query + 1;
+    }
+    Log(ToString(query == 2048));
+}

@@ -3871,6 +3871,8 @@ self-host-logical-record-shape-query-test-smoke: self-host-compiler
 		"$(BASH)" tests/self_hosted/parity/mir/logical_record_shape_query_owner.sh
 	PGY_BIN="$(abspath $(PGY))" \
 		"$(BASH)" tests/self_hosted/parity/mir/logical_record_validation_receipt_owner.sh
+	PGY_BIN="$(abspath $(PGY))" \
+		"$(BASH)" tests/self_hosted/parity/mir/enum_validation_receipt_owner.sh
 
 .PHONY: self-host-logical-record-constructor-query-test-smoke
 self-host-logical-record-constructor-query-test-smoke: self-host-compiler

@@ -28,7 +28,9 @@ func MirCapturedRequiredAbiLayoutRowAdmission(
             JsonAsciiCode("{") {
         return None;
     }
-    let id_text: String = Substring(json, id_start, id_end - id_start);
+    let id_text: String = StringWindowSubstring(
+        json, json_extent, id_end, id_start, id_end - id_start
+    );
     if id_text == "" || ToString(ToInt(id_text)) != id_text ||
         ToInt(id_text) <= 0 {
         return None;
