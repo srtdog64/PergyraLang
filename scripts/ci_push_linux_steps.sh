@@ -179,6 +179,7 @@ if [[ "$PGY_CI_PUSH_LINUX_RUN_SELF_HOST_GATES" == "1" ]]; then
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_resource_slot_owner.sh'
     run 'bash tests/self_hosted/parity/mir/default_c_parameter_foreach_owner.sh'
     run 'bash tests/self_hosted/parity/mir/default_c_float_text_and_nested_defer_owner.sh'
+    run 'bash tests/self_hosted/parity/mir/default_c_slot_runtime_header_text_owner.sh'
     run 'bash tests/self_hosted/parity/frontend/diagnostic_catalog_checker_parity.sh'
     run 'bash tests/self_hosted/parity/domain/role_override_mir_replacement.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_scalar_safe_literal_divisor_owner.sh'
