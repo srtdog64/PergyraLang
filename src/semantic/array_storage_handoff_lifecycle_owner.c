@@ -263,9 +263,12 @@ semantic_array_storage_initialize(Symbol *binding, const ASTNode *initializer,
     /* A call birth is provisional until the return owner seals its actual
      * sources. A missing receipt never retains the old UNKNOWN permission. */
     binding->has_pending_array_result = false;
-    binding->has_exclusive_array_storage = ctx->current_function_decl != NULL
-        && initializer != NULL && initializer->type == AST_ARRAY_LITERAL;
-    if (initializer != NULL && initializer->type == AST_ARRAY_LITERAL) {
+    /* A literal, or a parallel join collecting its primitive gives, builds a
+     * fresh Array that no other binding shares. */
+    bool fresh = initializer != NULL && (initializer->type == AST_ARRAY_LITERAL ||
+        (initializer->type == AST_PARALLEL_BLOCK && ast_parallel_is_join_form(initializer)));
+    binding->has_exclusive_array_storage = ctx->current_function_decl != NULL && fresh;
+    if (fresh) {
         binding->has_escaped_array_storage = false;
     } else if (initializer != NULL && initializer->type == AST_CALL) {
         binding->has_pending_array_result = true;

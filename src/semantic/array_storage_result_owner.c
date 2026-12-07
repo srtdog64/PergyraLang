@@ -198,7 +198,7 @@ owned_function_result_replay(SemanticContext *ctx, ASTNode *decl,
     for (size_t i = 0; i < claims->count; i++) {
         const FunctionParamFlowIndexClaim *claim = &claims->rows[i];
         if (claim->shape == AST_DEFER_STMT || claim->shape == AST_LAMBDA_EXPR ||
-            claim->shape == AST_ASYNC_BLOCK || claim->shape == AST_PARALLEL_BLOCK ||
+            claim->shape == AST_ASYNC_BLOCK || (claim->shape == AST_PARALLEL_BLOCK && !claim->parallel_join) ||
             claim->shape == AST_SPAWN_EXPR || claim->shape == AST_CHANNEL_SEND ||
             claim->shape == AST_TRANSACTION_BLOCK || claim->shape == AST_UNSAFE_BLOCK)
             return false;
@@ -282,7 +282,7 @@ generic_identity_result_current(SemanticContext *ctx, ASTNode *decl,
     for (size_t i = 0; i < claims->count; i++) {
         const FunctionParamFlowIndexClaim *claim = &claims->rows[i];
         if (claim->shape == AST_DEFER_STMT || claim->shape == AST_LAMBDA_EXPR ||
-            claim->shape == AST_ASYNC_BLOCK || claim->shape == AST_PARALLEL_BLOCK ||
+            claim->shape == AST_ASYNC_BLOCK || (claim->shape == AST_PARALLEL_BLOCK && !claim->parallel_join) ||
             claim->shape == AST_SPAWN_EXPR || claim->shape == AST_CHANNEL_SEND ||
             claim->shape == AST_TRANSACTION_BLOCK || claim->shape == AST_UNSAFE_BLOCK)
             return false;
