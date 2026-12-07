@@ -34,10 +34,6 @@ func DirectMirScalarProgramPayloadFreeEnumFactInvalid(
         DirectMirScalarProgramEnumValidationReceiptEmpty());
 }
 
-func DirectMirScalarProgramPayloadFreeEnumValidationFamily() -> String {
-    return "payload-free-enum";
-}
-
 func DirectMirScalarProgramPayloadFreeEnumFactDigest(
     ref fact: DirectMirScalarProgramPayloadFreeEnumFact
 ) -> Int {
@@ -109,40 +105,18 @@ func DirectMirScalarProgramPayloadFreeEnumFactReplayReady(
     return expected_variant == ArrayLength(fact.variant_names);
 }
 
-// Same receipt contract as the referenced-enum fact: replay when there is no
-// receipt, match the receipt otherwise, replay every read in verification mode.
 func DirectMirScalarProgramPayloadFreeEnumFactReady(
     ref fact: DirectMirScalarProgramPayloadFreeEnumFact
 ) -> Bool {
-    if !fact.validation.admitted {
-        return DirectMirScalarProgramPayloadFreeEnumFactReplayReady(fact);
-    }
-    if !fact.valid || !DirectMirScalarProgramEnumValidationReceiptMatches(
-            fact.validation,
-            DirectMirScalarProgramPayloadFreeEnumValidationFamily(),
-            fact.digest, fact.present, false,
-            ArrayLength(fact.declaration_rows),
+    if !DirectMirScalarProgramEnumValidationReceiptAdmitsRead(
+            fact.validation, fact.valid, "payload-free-enum", fact.digest,
+            fact.present, false, ArrayLength(fact.declaration_rows),
             ArrayLength(fact.variant_names)) {
         return false;
     }
-    if fact.validation.verification_replay {
-        return DirectMirScalarProgramPayloadFreeEnumFactReplayReady(fact);
-    }
-    return true;
-}
-
-func DirectMirScalarProgramPayloadFreeEnumValidationReceiptFromFact(
-    ref fact: DirectMirScalarProgramPayloadFreeEnumFact,
-    verification_replay: Bool
-) -> DirectMirScalarProgramEnumValidationReceipt {
-    if !DirectMirScalarProgramPayloadFreeEnumFactReplayReady(fact) {
-        return DirectMirScalarProgramEnumValidationReceiptEmpty();
-    }
-    return DirectMirScalarProgramEnumValidationReceipt(
-        true, DirectMirScalarProgramPayloadFreeEnumValidationFamily(),
-        fact.digest, fact.present, false,
-        ArrayLength(fact.declaration_rows), ArrayLength(fact.variant_names),
-        verification_replay);
+    return (fact.validation.admitted &&
+            !fact.validation.verification_replay) ||
+        DirectMirScalarProgramPayloadFreeEnumFactReplayReady(fact);
 }
 
 func DirectMirScalarProgramPayloadFreeEnumFactCanonicalEmpty(
@@ -203,20 +177,20 @@ func DirectMirScalarProgramPayloadFreeEnumFactFromReferenced(
             starts, counts, variants, "scalar-ordinal",
             CompilerAbiLayoutIntTypeName(),
             DirectMirScalarProgramEnumValidationReceiptEmpty());
+    // The receipt leaves with the fact only after one full replay passes.
+    let digest: Int = DirectMirScalarProgramPayloadFreeEnumFactDigest(source);
     let sealed: DirectMirScalarProgramPayloadFreeEnumFact =
         DirectMirScalarProgramPayloadFreeEnumFact(
-            true, DirectMirScalarProgramPayloadFreeEnumFactDigest(source),
-            source.present, rows, names, syntax_ids, starts, counts, variants,
-            source.representation, source.abi_type_name,
-            DirectMirScalarProgramEnumValidationReceiptEmpty());
-    let receipt: DirectMirScalarProgramEnumValidationReceipt =
-        DirectMirScalarProgramPayloadFreeEnumValidationReceiptFromFact(
-            sealed, false);
-    if !receipt.admitted { return invalid; }
-    return DirectMirScalarProgramPayloadFreeEnumFact(
-        true, sealed.digest, sealed.present, rows, names, syntax_ids, starts,
-        counts, variants, sealed.representation, sealed.abi_type_name,
-        receipt);
+            true, digest, source.present, rows, names, syntax_ids, starts,
+            counts, variants, source.representation, source.abi_type_name,
+            DirectMirScalarProgramEnumValidationReceipt(
+                true, "payload-free-enum", digest, source.present, false,
+                ArrayLength(source.declaration_rows),
+                ArrayLength(source.variant_names), false));
+    if !DirectMirScalarProgramPayloadFreeEnumFactReplayReady(sealed) {
+        return invalid;
+    }
+    return sealed;
 }
 
 func DirectMirScalarProgramPayloadFreeEnumFactFromAdmitted(

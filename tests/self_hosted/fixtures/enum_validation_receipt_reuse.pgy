@@ -124,8 +124,8 @@ func Main() -> Void {
             free_issued);
     Log(ToString(!DirectMirScalarProgramPayloadFreeEnumFactReady(free_stale)));
     let checked: DirectMirScalarProgramEnumValidationReceipt =
-        DirectMirScalarProgramPayloadFreeEnumValidationReceiptFromFact(
-            free, true);
+        DirectMirScalarProgramEnumValidationReceipt(
+            true, "payload-free-enum", free.digest, true, false, 1, 2, true);
     let free_same: DirectMirScalarProgramPayloadFreeEnumFact =
         EnumReceiptPayloadFreeProbe(free.digest, ["Red", "Green"], checked);
     let free_blue: DirectMirScalarProgramPayloadFreeEnumFact =

@@ -155,27 +155,22 @@ func DirectMirScalarProgramReferencedEnumFactReplayReady(
         fact.payload_present == saw_payload;
 }
 
-// A fact without a receipt is replayed in full. A receipted fact is ready
-// when the receipt matches its generation; in verification mode every read
+// The receipt must match this generation; in verification mode every read
 // still replays the whole fact.
 func DirectMirScalarProgramReferencedEnumFactReady(
     ref fact: DirectMirScalarProgramReferencedEnumFact
 ) -> Bool {
-    if !fact.validation.admitted {
-        return DirectMirScalarProgramReferencedEnumFactReplayReady(fact);
-    }
-    if !fact.valid || !DirectMirScalarProgramEnumValidationReceiptMatches(
-            fact.validation,
+    if !DirectMirScalarProgramEnumValidationReceiptAdmitsRead(
+            fact.validation, fact.valid,
             DirectMirScalarProgramReferencedEnumValidationFamily(),
             fact.digest, fact.present, fact.payload_present,
             ArrayLength(fact.declaration_rows),
             ArrayLength(fact.variant_names)) {
         return false;
     }
-    if fact.validation.verification_replay {
-        return DirectMirScalarProgramReferencedEnumFactReplayReady(fact);
-    }
-    return true;
+    return (fact.validation.admitted &&
+            !fact.validation.verification_replay) ||
+        DirectMirScalarProgramReferencedEnumFactReplayReady(fact);
 }
 
 func DirectMirScalarProgramReferencedEnumValidationReceiptFromFact(

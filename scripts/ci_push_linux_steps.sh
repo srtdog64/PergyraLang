@@ -185,6 +185,7 @@ if [[ "$PGY_CI_PUSH_LINUX_RUN_SELF_HOST_GATES" == "1" ]]; then
     run 'bash tests/self_hosted/parity/frontend/diagnostic_catalog_checker_parity.sh'
     run 'bash tests/self_hosted/parity/domain/role_override_mir_replacement.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_scalar_safe_literal_divisor_owner.sh'
+    run 'bash tests/self_hosted/parity/mir/enum_validation_receipt_owner.sh'
     run 'bash tests/backend/c_array_literal_element_store_smoke.sh'
     run 'bash tests/self_hosted/parity/ownership/selfhost_cleanup_release_owner.sh replaced-call-result'
     run 'bash tests/self_hosted/parity/ownership/selfhost_cleanup_release_owner.sh record-buffer'

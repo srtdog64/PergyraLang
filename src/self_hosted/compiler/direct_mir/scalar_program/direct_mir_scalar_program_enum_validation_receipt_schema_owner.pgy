@@ -1,9 +1,8 @@
 // Receipt for one fully replayed referenced-enum or payload-free-enum fact
-// generation. The issuing fact owner replays the whole fact once when it seals
-// the fact; later readiness reads match this receipt instead of recomputing the
-// digest and the uniqueness checks on every expression node. A receipt with
-// `verification_replay` set makes every read replay the whole fact again, and
-// any divergence fails closed. Production seals with it unset.
+// generation, issued when the fact owner seals the fact after one full
+// replay. Readiness reads match it instead of recomputing the digest and the
+// uniqueness checks. With `verification_replay` set every read replays the
+// whole fact again and fails closed on a divergence; production leaves it off.
 
 struct DirectMirScalarProgramEnumValidationReceipt {
     let admitted: Bool;
@@ -22,12 +21,16 @@ func DirectMirScalarProgramEnumValidationReceiptEmpty(
         false, "", 0, false, false, 0, 0, false);
 }
 
-func DirectMirScalarProgramEnumValidationReceiptMatches(
+// A fact without a receipt is admitted here and replayed in full by its
+// owner. A receipted fact is admitted only when the receipt matches its
+// current generation.
+func DirectMirScalarProgramEnumValidationReceiptAdmitsRead(
     ref receipt: DirectMirScalarProgramEnumValidationReceipt,
-    family: String, fact_digest: Int, present: Bool, payload_present: Bool,
-    declaration_count: Int, variant_count: Int
+    fact_valid: Bool, family: String, fact_digest: Int, present: Bool,
+    payload_present: Bool, declaration_count: Int, variant_count: Int
 ) -> Bool {
-    return receipt.admitted && family != "" && receipt.family == family &&
+    if !receipt.admitted { return true; }
+    return fact_valid && family != "" && receipt.family == family &&
         receipt.fact_digest != 0 && receipt.fact_digest == fact_digest &&
         receipt.present == present &&
         receipt.payload_present == payload_present &&
