@@ -314,6 +314,18 @@ typedef struct {
     bool result_relation;
     SemanticNominalResultSnapshot *nominal_result;
 } PublishedNode;
+/* One point where a function becomes a value: a named function's identifier
+ * (`decl_id` names the function, `type` is its function type) or a lambda
+ * (`decl_id` is 0, `tracked` lists the ordinals of its parameters that can
+ * hold storage, `result_storage_free` says its result type holds none). */
+typedef struct {
+    ASTNode *node;
+    uint32_t node_id, decl_id;
+    const Type *type;
+    size_t *tracked;
+    size_t tracked_count;
+    bool result_storage_free;
+} FunctionValueSite;
 struct FunctionParamPublicationStore {
     bool pending, inputs_ready, flow_summaries_prepared, finalized;
     bool verify_currency_memo, program_current_at_seal;
@@ -326,6 +338,7 @@ struct FunctionParamPublicationStore {
     size_t default_borrow_call_count, default_borrow_call_capacity;
     PendingBodyCall *body_calls; size_t body_call_count, body_call_capacity;
     PendingReadPayloadLoan *read_loans; size_t read_loan_count, read_loan_capacity;
+    FunctionValueSite *function_values; size_t function_value_count, function_value_capacity;
     PublishedNode *nodes; size_t node_count, node_capacity;
     size_t indexed_string_shallow_retention_count;
     size_t private_string_push_count;
@@ -604,5 +617,15 @@ bool semantic_param_publication_prepare_flow_summaries(SemanticContext *ctx);
 /* Run the escape-summary consumer and publish the generation only after all
  * earlier landing consumers have inspected the same sealed inputs. */
 bool semantic_param_publication_finalize(SemanticContext *ctx);
+/* A call through a function value borrows its arguments for the call: the
+ * function keeps, returns, changes and releases none of their storage
+ * (docs/truth/decisions/2026-12-07_function_values_borrow_their_arguments.md).
+ * These record each point where a function becomes a value; the finalize
+ * step refuses any whose function could break that rule. */
+bool semantic_function_value_record_named(SemanticContext *ctx, ASTNode *identifier,
+    uint32_t decl_id, const Type *function_type);
+bool semantic_function_value_record_lambda(SemanticContext *ctx, ASTNode *lambda,
+    Type *const *param_types, size_t param_count, const Type *return_type);
+bool semantic_function_value_borrow_finalize(SemanticContext *ctx);
 void semantic_param_publication_destroy(SemanticContext *ctx);
 #endif

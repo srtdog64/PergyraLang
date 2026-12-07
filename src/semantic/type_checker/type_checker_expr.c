@@ -139,9 +139,13 @@ type_check_expression_dispatch(ASTNode *expr, SemanticContext *ctx)
             }
             return TYPE_UNKNOWN;
         }
-        if (sym->kind == SYMBOL_FUNCTION)
+        if (sym->kind == SYMBOL_FUNCTION) {
             semantic_string_window_extent_record_function_value(
                 ctx, expr, sym->decl_syntax_id);
+            if (semantic_param_publication_pending(ctx) &&
+                !semantic_function_value_record_named(ctx, expr, sym->decl_syntax_id, sym->type))
+                semantic_error(ctx, expr, "Checked function value publication failed");
+        }
         if (!semantic_future_validate_use(sym, expr, ctx))
             return TYPE_UNKNOWN;
         bool transferred_owned_string = type_equals(sym->type, TYPE_STRING)

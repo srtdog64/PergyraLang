@@ -445,6 +445,8 @@ void semantic_param_publication_destroy(SemanticContext *ctx)
     }
     for (size_t i = 0; i < store->read_loan_count; i++) free(store->read_loans[i].module);
     free(store->read_loans);
+    for (size_t i = 0; i < store->function_value_count; i++) free(store->function_values[i].tracked);
+    free(store->function_values);
     free(store->nodes); free(store->routines); free(store->calls);
     free(store->default_borrow_calls); free(store->body_calls);
     free(store); ctx->function_param_publications = NULL;

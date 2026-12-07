@@ -550,6 +550,9 @@ static const uint64_t *backing_origin_impl(ReturnedBacking *state,
     }
     case AST_STRING: case AST_NUMBER: case AST_BOOLEAN: break;
     case AST_CALL:
+        /* A function value returns none of its arguments' storage
+         * (function_value_borrow_owner). */
+        if (ast_call_semantic_callee_value_binding_id(node) != 0) break;
         if (function_param_flow_backing_unsupported_call(state->store, fact, node)) break;
         if (receiver_return != NULL) backing_merge(state->fact->origin_words, origins, receiver_return);
         ASTNode *viewed = semantic_param_publication_slice_view_receiver(state->store->ctx, node);
@@ -926,27 +929,18 @@ static void backing_consumers_impl(ReturnedBacking *state, ASTNode *node)
             !semantic_param_publication_bodyless_selected_call_current(state->store->ctx, node)) {
             fact->complete = false; break;
         }
-        /* Invoking a function value does not store or retain that value.
-         * When every argument and the result are copy-only, no backing this
-         * frame tracks reaches the callee or comes back from it. Any other
-         * function-value call leaves the frame incomplete below. */
-        if (ast_call_semantic_callee_value_binding_id(node) != 0 &&
-            semantic_param_publication_value_is_physical_scalar(
-                state->store->ctx, node)) {
-            bool copy_only = true;
-            for (size_t p = 0; p < ast_call_arg_count(node) && copy_only; p++) {
-                const uint64_t *bits =
-                    semantic_param_publication_checked_argument(
-                        state->store->ctx, node, p)
-                    ? backing_origin(state, ast_call_argument(node, p))
-                    : NULL;
-                copy_only = bits != NULL && !backing_any_origin(state, bits);
-            }
-            if (copy_only && fact->complete) {
-                for (size_t p = 0; p < ast_call_arg_count(node); p++)
-                    backing_consumers(state, ast_call_argument(node, p));
-                break;
-            }
+        /* A function value borrows each argument for the call and keeps,
+         * returns, changes and releases none of it: every function that
+         * becomes a value is checked for this (function_value_borrow_owner).
+         * So its arguments are only read here. */
+        if (ast_call_semantic_callee_value_binding_id(node) != 0) {
+            for (size_t p = 0; p < ast_call_arg_count(node) && fact->complete; p++)
+                if (!semantic_param_publication_checked_argument(state->store->ctx, node, p) ||
+                    backing_origin(state, ast_call_argument(node, p)) == NULL)
+                    fact->complete = false;
+            for (size_t p = 0; p < ast_call_arg_count(node) && fact->complete; p++)
+                backing_consumers(state, ast_call_argument(node, p));
+            break;
         }
         if (direct == NULL && function_param_flow_backing_unsupported_call(state->store, fact, node)) break;
         if (ast_call_semantic_callee_value_binding_id(node) != 0 || ast_call_callee(node) == NULL ||

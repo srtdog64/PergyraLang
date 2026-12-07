@@ -181,6 +181,10 @@ type_check_lambda_expression(ASTNode *expr, SemanticContext *ctx)
     }
     callable_capability_leave(ctx, previous_capability, result,
         lambda_capabilities, ctx->current_function_direct_effects);
+    if (!ctx->has_error && result != NULL && result != TYPE_UNKNOWN &&
+        semantic_param_publication_pending(ctx) &&
+        !semantic_function_value_record_lambda(ctx, expr, param_types, param_count, return_type))
+        semantic_error(ctx, expr, "Checked lambda function value publication failed");
     lambda_restore_context(ctx, saved_effects, saved_direct_effects, saved_capabilities,
                            saved_body_summary, saved_tracking);
     ctx->transaction_flow = saved_transaction;

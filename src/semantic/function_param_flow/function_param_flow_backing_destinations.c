@@ -127,6 +127,13 @@ void backing_destination_value_at(ReturnedBacking *state, ASTNode *value,
         break;
     case AST_CALL:
         if (!semantic_param_publication_checked_call(state->store->ctx, value)) { state->fact->complete = false; break; }
+        /* A function value returns none of its arguments' storage, so its
+         * result goes nowhere they go (function_value_borrow_owner). */
+        if (ast_call_semantic_callee_value_binding_id(value) != 0) {
+            for (size_t p = 0; p < ast_call_arg_count(value); p++)
+                if (!semantic_param_publication_checked_argument(state->store->ctx, value, p)) state->fact->complete = false;
+            break;
+        }
         if (semantic_param_publication_slice_view_receiver(state->store->ctx, value) != NULL) {
             backing_destination_value(state, semantic_param_publication_slice_view_receiver(state->store->ctx, value), destinations);
             break;

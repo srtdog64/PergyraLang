@@ -676,6 +676,12 @@ type_check_program(ASTNode *program, SemanticContext *ctx)
                 "Final typed parameter publication failed closed");
         goto refused;
     }
+    if (!semantic_function_value_borrow_finalize(ctx)) {
+        if (!ctx->has_error)
+            semantic_error(ctx, program,
+                "Function value borrow check failed closed");
+        goto refused;
+    }
     if (timing) {
         fprintf(stderr, "[semantic phase] publication_finalize=%.3f\n",
             program_timing_now() - t_mark);
