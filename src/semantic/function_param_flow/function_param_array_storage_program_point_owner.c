@@ -498,6 +498,21 @@ array_storage_use_unproved(ASTNode *node, FunctionParamArrayStorageWalk *walk)
         }
         return bad;
     case AST_CALL: return storage_call_unproved(node, walk);
+    case AST_PARALLEL_BLOCK: {
+        /* A join reads its collection's primitive elements by value; its
+         * body writes no outer binding but a task-owned Array element. */
+        if (!ast_parallel_is_join_form(node)) return FUNCTION_PARAM_ARRAY_ALL_UNPROVED;
+        ASTNode *items = ast_parallel_join_collection(node);
+        if (storage_path_root(items, walk) == STORAGE_ROOT_NONE) { ADD(items); }
+        else {
+            *walk->payload_read = true;
+            bad |= storage_path_indices(items, walk);
+            if (bad == FUNCTION_PARAM_ARRAY_ALL_UNPROVED) return bad;
+        }
+        ADD(ast_parallel_join_range_end(node));
+        EACH(ast_parallel_task_count(node), ast_parallel_task(node, i));
+    }
+    case AST_GIVE_STMT: return USE(ast_give_value(node));
     default: return FUNCTION_PARAM_ARRAY_ALL_UNPROVED;
     }
 #undef USE
