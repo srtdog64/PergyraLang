@@ -1,7 +1,8 @@
 // The compile-time decision on an if condition that is a Bool literal, made
 // as the native HIR lowering makes it. The if lowering emits only the taken
-// arm, with no branch or phi, and the loop reachability fact counts only
-// that arm, so a loop's planned backedge and its CFG agree.
+// arm, in its own block entered by a plain edge, with no branch or phi, and
+// the loop reachability fact counts only that arm, so a loop's planned
+// backedge and its CFG agree.
 
 import "routine_input_owner.pgy";
 import "../semantic/ast_expression/ast_expression_surface_fact_owner.pgy";

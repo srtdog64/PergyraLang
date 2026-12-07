@@ -142,6 +142,36 @@ func SelfMirMergeIfBranches(
     return build;
 }
 
+// A folded arm (the taken arm of `if true`, the else arm of `if false`) is
+// its own block, entered and left by plain edges, as native lowers it. Its
+// locals keep their lexical scope, and no branch or phi joins it. An arm
+// that terminates leaves the build at its exit.
+func SelfMirLowerFoldedIfArm(
+    ref input: SelfMirRoutineInput,
+    build: SelfMirRoutineBuild,
+    arm_node_id: Int,
+    inout break_exits: SelfMirLocalPredecessorSnapshots,
+    inout backedge_snapshots: SelfMirLocalPredecessorSnapshots,
+    continue_target: Int,
+    entry_local_count: Int
+) -> SelfMirRoutineBuild {
+    let entry_block: Int = build.current_block;
+    build = SelfMirRoutineAddBlock(build);
+    let arm_block: Int = SelfMirCfgBlockCount(build.cfg) - 1;
+    build = SelfMirRoutineSetSuccessors(build, entry_block, arm_block, -1);
+    build = SelfMirRoutineAtBlock(build, arm_block);
+    build = SelfMirLowerBlockFromArtifact(
+        input, build, arm_node_id, break_exits, backedge_snapshots,
+        continue_target, entry_local_count
+    );
+    if !build.ok || build.terminated[build.current_block] != 0 { return build; }
+    let arm_exit: Int = build.current_block;
+    build = SelfMirRoutineAddBlock(build);
+    let continuation: Int = SelfMirCfgBlockCount(build.cfg) - 1;
+    build = SelfMirRoutineSetSuccessors(build, arm_exit, continuation, -1);
+    return SelfMirRoutineAtBlock(build, continuation);
+}
+
 func SelfMirLowerIfFromArtifact(
     ref input: SelfMirRoutineInput,
     build: SelfMirRoutineBuild,
@@ -169,7 +199,7 @@ func SelfMirLowerIfFromArtifact(
                 active_node_id, AstExpressionLaneAtom()
             );
         // A Bool literal condition is decided at compile time, as the native
-        // HIR lowering decides it: the taken arm is lowered in place, the
+        // HIR lowering decides it: the taken arm is a folded arm block, the
         // untaken arm has no MIR, and no branch or phi joins them.
         let fold: SelfMirIfConditionFold = SelfMirIfConditionFoldFromGraph(condition_graph);
         if !fold.ok { return SelfMirRoutineBuildError(build, fold.message); }
@@ -208,7 +238,7 @@ func SelfMirLowerIfFromArtifact(
         );
         let entry_local_count: Int = ArrayLength(build.local_names);
         if fold_kind == 1 {
-            build = SelfMirLowerBlockFromArtifact(
+            build = SelfMirLowerFoldedIfArm(
                 input, build, UnwrapOption(body_opt),
                 break_exits, backedge_snapshots, continue_target,
                 entry_local_count
@@ -279,7 +309,17 @@ func SelfMirLowerIfFromArtifact(
                 input.analysis.statements.payload_texts[statement_index];
             continue;
         }
-        if IsSome(else_body_opt) {
+        if IsSome(else_body_opt) && fold_kind == 2 {
+            build = SelfMirLowerFoldedIfArm(
+                input, build, UnwrapOption(else_body_opt),
+                break_exits, backedge_snapshots, continue_target,
+                entry_local_count
+            );
+            if !build.ok { return build; }
+            terminal_else_exit = build.current_block;
+            terminal_else_versions =
+                SelfMirLocalVersionsSnapshot(build.local_versions);
+        } else if IsSome(else_body_opt) {
             build = SelfMirLowerBlockFromArtifact(
                 input, build, UnwrapOption(else_body_opt),
                 break_exits, backedge_snapshots, continue_target,
@@ -309,7 +349,7 @@ func SelfMirLowerIfFromArtifact(
         descending = false;
     }
     if !build.ok { return build; }
-    // A chain whose every condition was a Bool literal lowered in place.
+    // A chain whose every condition was a Bool literal has no branch to join.
     if ArrayLength(entry_frames.blocks) == 0 &&
         ArrayLength(then_frames.blocks) == 0 &&
         ArrayLength(then_blocks) == 0 && ArrayLength(else_blocks) == 0 {
