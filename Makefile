@@ -1066,7 +1066,7 @@ COMPILER_SOURCES = $(COMPILER_DIR)/compiler.c \
                    $(COMPILER_DIR)/air/air_names.c \
                    $(COMPILER_DIR)/air/air_drift.c \
                    $(COMPILER_DIR)/air.c \
-                   $(COMPILER_DIR)/air_synthesis.c \
+                   $(COMPILER_DIR)/air_program_access.c \
                    $(COMPILER_DIR)/air/air_boundary.c \
                    $(COMPILER_DIR)/air/air_boundary_walk.c \
                    $(COMPILER_DIR)/air/air_dump.c \
@@ -1734,7 +1734,7 @@ AIR_CORE_OBJECTS = $(BUILD_DIR)/compiler/air/air_names.o \
                    $(BUILD_DIR)/compiler/air/air_drift.o \
                    $(BUILD_DIR)/compiler/io_boundary_builtin.o \
                    $(BUILD_DIR)/compiler/air.o \
-                   $(BUILD_DIR)/compiler/air_synthesis.o \
+                   $(BUILD_DIR)/compiler/air_program_access.o \
                    $(BUILD_DIR)/compiler/air/air_boundary.o \
                    $(BUILD_DIR)/compiler/air/air_boundary_walk.o \
                    $(BUILD_DIR)/compiler/air/air_dump.o \

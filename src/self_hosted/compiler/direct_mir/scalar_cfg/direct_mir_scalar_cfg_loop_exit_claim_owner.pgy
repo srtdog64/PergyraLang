@@ -5,8 +5,8 @@
 // The fold relies only on the header test never failing. Native gives these
 // flags only to a `while true` or a literal range with iterations, so another
 // header is a contradiction and ends in Die. Whether a break or the next
-// iteration is reachable the flow calculus decides more finely than the CFG
-// (a dead `if false { break; }`), so it is not re-derived: break edges stay,
+// iteration is reachable the flow calculus may decide more finely than the
+// CFG, so it is not re-derived: break edges stay,
 // a range header with a backedge keeps its test, and the terminal-return check
 // judges the block after the loop by the edges that remain.
 import "../../../mir_lower/routine_lower.pgy";

@@ -90,9 +90,9 @@ func Report(limit: Int) -> Void {
     }
 }
 
-// The flow calculus finds this break and this continue unreachable (8, 8);
-// the CFG keeps their edges, so the block after each loop stays reachable and
-// gets the Void return.
+// The flow calculus finds this break and this continue unreachable (8, 8).
+// The MIR folds the literal condition as native does, so neither has an edge
+// in the CFG either.
 func Guarded(limit: Int) -> Void {
     var k: Int = 0;
     while true {

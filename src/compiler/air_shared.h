@@ -1,4 +1,4 @@
-/* Declarations shared by air.c, air_synthesis.c. */
+/* Declarations shared by air.c (synthesis) and air_program_access.c. */
 
 #ifndef PGY_AIR_SHARED_H
 #define PGY_AIR_SHARED_H
