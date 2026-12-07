@@ -10,6 +10,7 @@ import "../../lib/nominal_field_kind_owner.pgy";
 import "../../lib/intent_observability_abi_projection_owner.pgy";
 import "../runtime_abi/collection_runtime_owner.pgy";
 import "../runtime_abi/result_runtime_owner.pgy";
+import "../runtime_abi/floating_text_runtime_owner.pgy";
 import "../../compiler/machine_layer_runtime_projection_owner.pgy";
 import "../../compiler/runtime_call_abi_structured_fact_owner.pgy";
 import "expr_semantic_call_argument_owner.pgy";
