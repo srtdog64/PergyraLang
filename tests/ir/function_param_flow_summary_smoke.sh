@@ -444,7 +444,10 @@ landed_at_exit = {
     # A dropped chain: the loan is copied where it is made, and only there.
     "by_value_getter_lend_kept_then_owned_landed_valid": ("Collect", [("call_argument", "AtomText(arena, 0)")]),
     "by_value_getter_lend_held_then_owned_landed_valid": ("Collect", [("call_argument", "AtomText(arena, 0)")]),
-    "inout_defers_alias_written_by_inout_callee_landed_valid": ("Emit", "defers"),
+    # The recursive call's result is copied where it is made as well: see the
+    # landing round count below.
+    "inout_defers_alias_written_by_inout_callee_landed_valid": ("Emit", [
+        ("call_argument", "Emit((depth - 1), cur, defers)"), ("leaf", "defers")]),
     "constructor_owned_string_array_reuse_batch_landed_valid": (
         "Main", [("leaf", "names"), ("leaf", "names"), ("leaf", "names")]),
 }
@@ -491,7 +494,10 @@ landing_rounds = {
     "nonowner_risk_read_before_terminal_constructor_transfer_landed_valid": 0,
     "nonowner_risk_declared_result_transfer_landed_valid": 1,
     "nonowner_risk_local_nominal_carrier_return_landed_valid": 2,
-    "inout_defers_alias_written_by_inout_callee_landed_valid": 2,
+    # Round 2 also copies `nested`: the recursive Emit's result is not proved
+    # free of `defers`, and ArraySet(defers, 0, ...) frees the element that
+    # loan would read (2026-11-20_inout_call_freeing_an_element_retires_loans).
+    "inout_defers_alias_written_by_inout_callee_landed_valid": 3,
     "inout_defers_kept_by_callee_before_nested_call_landed_valid": 1,
     "inout_string_chain_kept_before_pop_landed_valid": 1,
     "string_push_after_loop_walk_landed_valid": 1,

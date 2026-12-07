@@ -53,7 +53,7 @@ func ListRemoveCopy(seed: Int) -> Int {
     var source: List<Int> = ListNew();
     ListPush(source, seed);
     ListPush(source, 2);
-    let copy: List<Int> = source;
+    var copy: List<Int> = source;
     ListRemove(copy, 0);
     return ListGet(source, 0);
 }
