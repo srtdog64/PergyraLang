@@ -6,13 +6,13 @@
 # - SetSize reads a Set<String> (its C program includes pgy_runtime.h, whose
 #   pgy_bool_to_string then serves ToString(Bool));
 # - a range loop may stop at a literal bound or a let value (the general
-#   route reads any Int bound from the header row since 2026-11-19).
+#   route reads any Int bound from the header row since 2026-11-19);
+# - ArrayMap with a declared function over Array<Int> (the combinator row
+#   since 2026-12-07; the default LLVM route refused it before).
 # Each positive runs on native C/LLVM, the default C/LLVM routes and the
 # general emitter's C backend with the same stdout and exit status; the
-# default LLVM route refused all of them before. The neighbour stays refused
-# by the default LLVM route while native admits it: ArrayMap with a declared
-# function (no callable-argument row yet); and one MIR mutation: SeedRandom
-# given a String argument.
+# default LLVM route refused all of them before. One MIR mutation stays
+# refused: SeedRandom given a String argument.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -184,26 +184,6 @@ expect_run() {
     done
 }
 
-# expect_direct_refusal NAME NATIVE_STDOUT: native LLVM runs NAME, and the
-# default LLVM route refuses it with a CODEGEN ERROR and writes no program.
-expect_direct_refusal() {
-    local name="$1" native_out="$2"
-    compile "$name" native-llvm ||
-        { cat "$WORK_DIR/$name-native-llvm.compile.log" >&2; fail "native LLVM refused $name"; }
-    "$WORK_DIR/$name-native-llvm.exe" </dev/null | tr -d '\r' >"$WORK_DIR/$name-native-llvm.out" ||
-        fail "native LLVM $name failed"
-    printf '%s\n' "$native_out" | cmp -s - "$WORK_DIR/$name-native-llvm.out" ||
-        fail "native LLVM $name printed other output"
-    if compile "$name" default-llvm; then
-        fail "default LLVM admitted $name"
-    fi
-    [[ ! -e "$WORK_DIR/$name-default-llvm.exe" ]] ||
-        fail "default LLVM wrote a program for refused $name"
-    grep -Fq "CODEGEN ERROR" "$WORK_DIR/$name-default-llvm.compile.log" ||
-        { cat "$WORK_DIR/$name-default-llvm.compile.log" >&2
-          fail "default LLVM refused $name without a direct MIR refusal"; }
-}
-
 # expect_mutation_refused NAME MUTATION REASON: the direct MIR LLVM route
 # admits NAME's MIR as produced and refuses the mutated MIR naming REASON.
 expect_mutation_refused() {
@@ -229,9 +209,8 @@ expect_run random_draw $'true\ntrue\n0\ntrue' 0
 expect_run set_size $'true\n3\n0' 0
 expect_run literal_range '206' 0
 expect_run let_range '14' 0
-
-expect_direct_refusal array_map '6'
+expect_run array_map '6' 0
 
 expect_mutation_refused random_draw seed-random-string-argument "stage=builtin-call"
 
-echo "[$LABEL] 4 programs equal on five legs; 1 neighbour and 1 MIR mutation refused: PASS"
+echo "[$LABEL] 5 programs equal on five legs; 1 MIR mutation refused: PASS"

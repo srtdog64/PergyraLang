@@ -60,11 +60,8 @@ pgy_selfhost_driver_rung2_source_identity_path() {
     local driver_bin="$1" fixture_rel="$2" dir
     dir="$(cd "$ROOT_DIR/$(dirname "$fixture_rel")" && pwd -P)" || return 1
     if pgy_binary_expects_windows_paths "$driver_bin"; then
-        if command -v cygpath >/dev/null 2>&1; then
-            dir="$(cygpath -m "$dir")"
-        elif command -v wslpath >/dev/null 2>&1; then
-            dir="$(wslpath -m "$dir")"
-        fi
+        dir="$(pgy_path_for_windows_tool "$dir")"
+        dir="${dir//\\//}"
     elif [[ "$dir" =~ ^/mnt/[^/]/ ]]; then
         dir="$(printf '%s' "$dir" | tr '[:upper:]' '[:lower:]')"
     fi

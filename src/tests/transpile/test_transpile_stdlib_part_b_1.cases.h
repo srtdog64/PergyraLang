@@ -440,7 +440,7 @@ test_stdlib_and_enum_emit(void)
     {
         const char *source =
             "func Compact(route: String, ok: Bool, handle: Int) -> String {\n"
-            "    return route;\n"
+            "    return Concat(route, \"\");\n"
             "}\n"
             "func Pick(mode: String) -> func(String, Bool, Int) -> String {\n"
             "    return Compact;\n"

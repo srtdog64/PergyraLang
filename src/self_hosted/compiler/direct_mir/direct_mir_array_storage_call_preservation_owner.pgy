@@ -32,8 +32,7 @@ func DirectMirArrayStorageReceiverObserves(kind: Int, string_elements: Bool) -> 
 func DirectMirArrayStoragePreservingParameters(ref plan: DirectMirScalarCfgGraphPlan,
     string_elements: Bool, value_result_changes: Bool) -> HashMap<String, Int> {
     var proved: HashMap<String, Int> = MapNew();
-    var owners: Array<Int> = [];
-    var owner_graph: Int = 0;
+    var owners: Array<Int> = []; var owner_graph: Int = 0;
     while owner_graph < ArrayLength(plan.program.expressions.graph_roots) { ArrayPush(owners, -1); owner_graph = owner_graph + 1; }
     var owner_routine: Int = 0;
     while owner_routine < ArrayLength(plan.routines.parameter_counts) {
@@ -70,8 +69,7 @@ func DirectMirArrayStoragePreservingParameters(ref plan: DirectMirScalarCfgGraph
         owner_routine = owner_routine + 1;
     }
     var blocked: Array<Bool> = []; var node_parameters: Array<Int> = [];
-    var sources: Array<Int> = []; var targets: Array<Int> = [];
-    var flat: Int = 0;
+    var sources: Array<Int> = []; var targets: Array<Int> = []; var flat: Int = 0;
     while flat < ArrayLength(plan.routines.parameter_types) {
         let element: Option<String> = SemanticArrayElementType(plan.routines.parameter_types[flat]);
         ArrayPush(blocked, !IsSome(element) ||
