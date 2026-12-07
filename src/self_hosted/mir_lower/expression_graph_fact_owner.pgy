@@ -237,23 +237,15 @@ func MirExpressionGraphFactsForArtifactObserved(
             );
         let kind: String = routines.instruction_kinds[coverage_i];
         let source: String = routines.instruction_source_types[coverage_i];
-        let expr0_required: Bool = MirInstructionExpressionRequiresExpr0Graph(
-            routines.source_json, routines.source_json_extent, kind, source, expression
-        );
-        let expr1_required: Bool = MirInstructionExpressionRequiresExpr1Graph(
-            routines.source_json, routines.source_json_extent, kind, source, expression
-        );
-        var special_expr0_required: Bool = source == "AST_MATCH_CASE";
-        if kind == "destructure" {
-            let needs: Option<Bool> = MirDestructureNeedsTemporary(routines.source_json, routines.source_json_extent, expression);
-            special_expr0_required = !IsSome(needs) || UnwrapOption(needs);
-        }
-        if (expr0_required || special_expr0_required) &&
-            !expr0_seen[coverage_i] {
+        let required: MirInstructionRequiredExpressionGraphs =
+            MirInstructionRequiredExpressionGraphsAt(
+                routines.source_json, routines.source_json_extent,
+                kind, source, expression);
+        if required.expr0 && !expr0_seen[coverage_i] {
             Log("CODEGEN ERROR: MIR expression coverage missing expr0 row=${coverage_i} kind=${kind} source=${source}");
             valid = false;
         }
-        if expr1_required && !expr1_seen[coverage_i] {
+        if required.expr1 && !expr1_seen[coverage_i] {
             Log("CODEGEN ERROR: MIR expression coverage missing expr1 row=${coverage_i} kind=${kind} source=${source}");
             valid = false;
         }

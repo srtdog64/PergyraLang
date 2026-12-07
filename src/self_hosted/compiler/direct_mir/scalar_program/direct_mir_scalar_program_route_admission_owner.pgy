@@ -13,6 +13,7 @@ import "../../codegen_route_refusal_owner.pgy";
 import "../direct_mir_identity_cell_type_join_owner.pgy";
 import "direct_mir_scalar_program_logical_record_validation_receipt_owner.pgy";
 import "direct_mir_scalar_program_record_field_array_abi_owner.pgy";
+import "../../../mir_lower/expression_graph_indexed_instruction_policy_owner.pgy";
 struct DirectMirScalarProgramRouteAdmission {
     let valid: Bool;
     let route: DirectMirScalarProgramRouteFact;
@@ -52,12 +53,7 @@ func DirectMirScalarProgramRouteAdmissionOwnerStageReady(
             stage == "method-routine-join" || stage == "method-identity" ||
             stage == "impl-method-join";
     }
-    if owner == "role-declaration" {
-        return stage == "source-identity" || stage == "declaration-schema" ||
-            stage == "method-contract" || stage == "receiver-join" ||
-            stage == "method-routine-join" || stage == "method-identity" ||
-            stage == "impl-method-join";
-    }
+    if owner == "expression-graph" { return stage == "required-graph-missing"; }
     if owner == "callable-route-envelope" {
         return stage == "signature" || stage == "parameter-count" ||
             stage == "return-type" ||
@@ -114,10 +110,12 @@ func DirectMirScalarProgramRouteAdmissionAccepted(
         true, route, "scalar-program-route", "ready", -1, "", -1, "", "");
 }
 
-// Malformed claimed identity/role facts cannot be rescued by a legacy route.
+// Malformed claimed identity/role facts and a missing required expression
+// graph cannot be rescued by a legacy route.
 func DirectMirScalarProgramRouteAdmissionEndsDispatch(ref admission: DirectMirScalarProgramRouteAdmission) -> Bool {
     return admission.valid && !admission.route.claimed &&
-        (admission.owner == "identity-cell" || admission.owner == "role-declaration");
+        (admission.owner == "identity-cell" || admission.owner == "role-declaration" ||
+         admission.owner == "expression-graph");
 }
 
 func DirectMirScalarProgramRouteAdmissionRefusal(ref admission: DirectMirScalarProgramRouteAdmission) -> CodegenRouteRefusal {
@@ -125,6 +123,9 @@ func DirectMirScalarProgramRouteAdmissionRefusal(ref admission: DirectMirScalarP
         Die("direct MIR scalar program route admission receipt is invalid"); }
     if admission.owner == "identity-cell" { return CodegenRouteRefusal(
         admission.owner, admission.stage, "direct MIR identity cell declaration inventory is invalid"); }
+    if admission.owner == "expression-graph" { return CodegenRouteRefusal(
+        admission.owner, admission.stage, Concat(
+            "MIR instruction expression graph is missing or invalid: ", admission.type_name)); }
     return CodegenRouteRefusal(admission.owner, admission.stage, Concat(
         "direct MIR scalar program route rejected: owner=", Concat(admission.owner,
         Concat(" stage=", Concat(admission.stage, Concat(" routine=", Concat(ToString(admission.routine_ordinal),
@@ -143,6 +144,30 @@ func DirectMirScalarProgramRouteAdmissionFromAdmitted(
     generic_calls: MirGenericCallOccurrenceIndex,
     generic_instances: GenericInstanceClosure
 ) -> DirectMirScalarProgramRouteAdmission {
+    // The route reads each expression where it emits it, so the rows the
+    // graph policy requires to carry a graph are checked here, as the tree
+    // emission's coverage pass checks them, before any route fact is built.
+    var graph_row: Int = 0;
+    while graph_row < ArrayLength(admitted.routines.instruction_kinds) {
+        let expression: MirProgramInstructionExpressionFact =
+            MirProgramInstructionExpressionIndexAt(
+                admitted.routines.instruction_expressions, graph_row);
+        let kind: String = admitted.routines.instruction_kinds[graph_row];
+        let source: String = admitted.routines.instruction_source_types[graph_row];
+        let required: MirInstructionRequiredExpressionGraphs =
+            MirInstructionRequiredExpressionGraphsAt(
+                admitted.routines.source_json, admitted.routines.source_json_extent,
+                kind, source, expression);
+        var slot: String = "";
+        if required.expr1 && expression.expr1_graph_start < 0 { slot = "expr1"; }
+        if required.expr0 && expression.expr0_graph_start < 0 { slot = "expr0"; }
+        if slot != "" {
+            return DirectMirScalarProgramRouteAdmissionRejected(
+                "expression-graph", "required-graph-missing", -1, "", -1,
+                "${slot} row=${graph_row} kind=${kind} source=${source}", "");
+        }
+        graph_row = graph_row + 1;
+    }
     let identity_cells: DirectMirIdentityCellFacts = DirectMirIdentityCellFactsFromDeclarations(
         admitted.document.root.json, admitted.document.root.json_extent, admitted.domain_runtime_admission.declarations);
     if !identity_cells.valid { return DirectMirScalarProgramRouteAdmissionRejected(

@@ -2,6 +2,7 @@
 
 import "program_instruction_expression_index_owner.pgy";
 import "program_instruction_routing_span_owner.pgy";
+import "destructure_temporary_owner.pgy";
 
 func MirInstructionExpressionRequiresExpr0Graph(
     json: String, json_extent: Int,
@@ -93,4 +94,32 @@ func MirInstructionExpressionRequiresExpr1Graph(
     if kind == "assign" { return true; }
     return kind == "def" &&
         MirProgramInstructionExpressionRoutingPresent(expression, 1);
+}
+
+// The expression graphs a row must carry. The tree emission's coverage pass
+// and the direct scalar route admission both read this one answer, so a row
+// one MIR consumer refuses for a missing graph the other refuses too.
+struct MirInstructionRequiredExpressionGraphs {
+    let expr0: Bool;
+    let expr1: Bool;
+}
+
+func MirInstructionRequiredExpressionGraphsAt(
+    json: String, json_extent: Int, kind: String, source: String,
+    ref expression: MirProgramInstructionExpressionFact
+) -> MirInstructionRequiredExpressionGraphs {
+    // A match case row carries its subject. A destructure reads its
+    // initializer graph to decide on a temporary, so an unreadable one is
+    // required, not skipped.
+    var expr0: Bool = source == "AST_MATCH_CASE" ||
+        MirInstructionExpressionRequiresExpr0Graph(
+            json, json_extent, kind, source, expression);
+    if kind == "destructure" {
+        let needs: Option<Bool> =
+            MirDestructureNeedsTemporary(json, json_extent, expression);
+        expr0 = expr0 || !IsSome(needs) || UnwrapOption(needs);
+    }
+    return MirInstructionRequiredExpressionGraphs(
+        expr0, MirInstructionExpressionRequiresExpr1Graph(
+            json, json_extent, kind, source, expression));
 }
