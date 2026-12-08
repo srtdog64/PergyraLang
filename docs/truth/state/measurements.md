@@ -40,14 +40,15 @@ Columns cover the 2,028 programs the 2026-11-24 native rows admit.
 
 ## Self-host compile
 
-Installed driver compiling the compiler, same artifacts before and after
-([run](../evidence/2026-12-08_selfhost_compile_repeated_work.md)).
+Installed driver compiling the compiler. Each row is one same-session pair with
+the same MIR and C and peak RSS within 0.3% ([round 2](../evidence/2026-12-08_selfhost_compile_repeated_work.md), [round 3](../evidence/2026-12-08_selfhost_call_identity_index.md)).
+Ratio: (W1 + W2 + clang on the emitted C) / clang by wall time, new driver,
+clang 18.1.3 in the same session (-O2 108.96 s, -O0 18.15 s). V1 target: 1.1 at -O2.
 
-| Run | `54788850c` | `e70595142` | Peak RSS (KiB), before / after |
+| Change | W1: source to MIR | W2: MIR to C | Ratio, -O2 / -O0 |
 |---|---:|---:|---:|
-| W1: source to MIR (`--emit-mir-json-verified`) | 2:46.58 | 1:44.03 | 5,416,376 / 5,415,356 |
-| W2: MIR to C (`--mir-json`) | 3:49.73 | 2:23.12 | 7,244,464 / 7,245,220 |
-| Bootstrap-full, five self-host phases | 1,208.0 s | 703.6 s | within 0.1% |
+| `54788850c` → `e70595142` | 2:46.58 → 1:44.03 | 3:49.73 → 2:23.12 | not measured |
+| `e70595142` → `cc703bbb3` | 2:05.03 → 1:35.03 | 3:23.11 → 2:41.74 | 3.36 / 15.15 |
 
 ## Corpus re-baseline
 
