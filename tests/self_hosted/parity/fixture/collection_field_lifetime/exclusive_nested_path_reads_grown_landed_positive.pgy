@@ -1,4 +1,6 @@
-// The whole sequence enters a formal that reads the grown path.
+// The whole sequence enters a formal that reads the grown path. The copy
+// owners land a Clone at `kinds` (decision 2026-10-21, rule 3), so
+// `seq.arena.topo.kinds` keeps its buffer.
 struct Topo {
     kinds: Array<String>;
 }

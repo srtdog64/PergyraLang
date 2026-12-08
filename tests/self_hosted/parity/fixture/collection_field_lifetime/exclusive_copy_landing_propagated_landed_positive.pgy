@@ -1,6 +1,7 @@
 // `view` holds a copy of `rows`; the constructor puts `view` in
-// `facts.rows`. Growing the items taken out of `facts.rows` retires the
-// buffer `rows` still names, and the return reads it.
+// `facts.rows`. Growing the items taken out of `facts.rows` would retire
+// the buffer `rows` still names, which the return reads. The copy owners
+// land a Clone at `grown` (decision 2026-10-21, rule 3), so it does not.
 struct Rows {
     items: Array<String>;
 }

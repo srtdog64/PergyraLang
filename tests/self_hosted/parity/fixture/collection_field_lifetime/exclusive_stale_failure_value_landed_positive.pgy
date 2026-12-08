@@ -1,4 +1,6 @@
-// A failure value built from the formal before its field grows is stale.
+// A failure value built from the formal before its field grows would be
+// stale. The copy owners land a Clone at `types` (decision 2026-10-21,
+// rule 3), so the growth leaves the buffer `invalid` names alone.
 struct NodeSet {
     valid: Bool;
     types: Array<String>;
@@ -18,7 +20,7 @@ func Grow(facts: NodeSet, failing: Bool) -> NodeSet {
 
 func Main() -> Int {
     let types: Array<String> = ["x"];
-    let facts: NodeSet = NodeSet(true, types);
-    let grown: NodeSet = Grow(facts, true);
-    return StringLength(grown.types[0]);
+    var facts: NodeSet = NodeSet(true, types);
+    facts = Grow(facts, true);
+    return StringLength(facts.types[0]);
 }

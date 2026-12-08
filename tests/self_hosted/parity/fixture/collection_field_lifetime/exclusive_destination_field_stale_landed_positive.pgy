@@ -1,4 +1,6 @@
-// Reading the grown field through the old path is stale.
+// Reading the grown field through the old path would be stale. The copy
+// owners land a Clone at `left` (decision 2026-10-21, rule 3), so
+// `holder.pair.left` keeps its buffer.
 struct Pair {
     left: Array<String>;
     right: Array<String>;
