@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Same-generation reuse controls for the expression-graph owner index, the
 # inout surface readiness, the call identity index, the sealed statement type
-# row index and the MIR receipt readiness, read through the shared semantic
-# owner probe on C and LLVM: production and verification reads equal the
-# per-node scan, a forged entry and an in-place change are refused only by the
-# replay, grown rows or roots are refused, a node shared inside one lane walk
-# falls back, a slot with no valid start is replicated, and unordered statement
-# rows scan.
+# row index, the MIR receipt readiness and the arena subtree ranges, read
+# through the shared semantic owner probe on C and LLVM: production and
+# verification reads equal the per-node scan or parent walk, a forged entry and
+# an in-place change are refused only by the replay, grown rows, roots or
+# arenas are refused, a node shared inside one lane walk falls back, a slot
+# with no valid start is replicated, and unordered statement rows and
+# non-pre-order arenas are scanned or walked.
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd -P)"
 source "$ROOT_DIR/tests/pgy_binary_path_helpers.sh"
@@ -30,7 +31,7 @@ for backend in c llvm; do
         semantic-query-reuse "$probe" || fail "$backend probe install failed"
     for input in "${INPUTS[@]}"; do
         name="$(basename "$input" .pgy)"
-        for mutation in 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do
+        for mutation in 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
             run="$WORK/$backend-$name-$mutation"
             timeout 120 "$probe" "$input" "$mutation" >"$run.raw" 2>"$run.err" ||
                 fail "$backend $name mutation $mutation exited $?"
@@ -43,8 +44,8 @@ for backend in c llvm; do
             runs=$((runs + 1))
         done
     done
-    if "$probe" "${INPUTS[0]}" 17 >"$WORK/$backend-unknown.raw" 2>&1; then
+    if "$probe" "${INPUTS[0]}" 21 >"$WORK/$backend-unknown.raw" 2>&1; then
         fail "$backend accepted an unknown mutation"
     fi
 done
-echo "[$LABEL] PASS: $runs runs; owner index, inout readiness, call identity index, statement type row index and receipt readiness equal the scan, replay-only refusal of forged/mutated reuse, grown rows and roots refused, shared walk falls back, broken slot replicated, unordered rows scan; evidence=$REL"
+echo "[$LABEL] PASS: $runs runs; owner index, inout readiness, call identity index, statement type row index, receipt readiness and subtree ranges equal the scan or walk, replay-only refusal of forged/mutated reuse, grown rows, roots and arenas refused, shared walk falls back, broken slot replicated, unordered rows scan, non-pre-order arena walks; evidence=$REL"

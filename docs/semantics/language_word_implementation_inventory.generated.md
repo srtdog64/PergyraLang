@@ -93,7 +93,7 @@ evidence.
 | `fields` | contextual | native+self_host | 1 | 1 | 0 | 17 | none | native+selfhost-typed |
 | `for` | reserved | native+self_host | 7 | 5 | 0 | 118 | TextMate:keyword.control.pergyra | native+selfhost-typed |
 | `forbids` | contextual | native | 1 | 1 | 0 | 1 | none | native+selfhost-typed |
-| `from` | contextual | native+self_host | 2 | 2 | 0 | 26 | none | native+selfhost-typed |
+| `from` | contextual | native+self_host | 2 | 2 | 0 | 27 | none | native+selfhost-typed |
 | `full` | soft | native | 1 | 1 | 0 | 4 | none | native+selfhost-typed |
 | `func` | reserved | native+self_host | 21 | 13 | 0 | 2279 | completion, hover, TextMate:keyword.declaration.pergyra | native+selfhost-typed |
 | `give` | contextual | native | 1 | 1 | 0 | 3 | none | native+selfhost-typed |
@@ -137,7 +137,7 @@ evidence.
 | `pin` | contextual | native | 1 | 1 | 0 | 2 | none | native+selfhost-typed |
 | `pool` | contextual | native | 1 | 1 | 0 | 5 | none | native+selfhost-typed |
 | `post` | contextual | native+self_host | 1 | 3 | 0 | 7 | TextMate:keyword.other.intent.pergyra | native+selfhost-typed |
-| `pre` | contextual | native | 1 | 3 | 0 | 4 | TextMate:keyword.other.intent.pergyra | native+selfhost-typed |
+| `pre` | contextual | native | 1 | 3 | 0 | 5 | TextMate:keyword.other.intent.pergyra | native+selfhost-typed |
 | `priority` | contextual | native | 1 | 1 | 0 | 8 | none | native+selfhost-typed |
 | `private` | reserved | native+self_host | 6 | 2 | 0 | 7 | TextMate:storage.modifier.pergyra | native+selfhost-typed |
 | `product` | contextual | native | 1 | 1 | 0 | 1 | none | native+selfhost-typed |

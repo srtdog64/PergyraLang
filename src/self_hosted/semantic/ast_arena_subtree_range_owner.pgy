@@ -1,0 +1,66 @@
+// Pre-order subtree ranges of one typed AST arena, issued once by a reader
+// that asks many descent questions over that unchanged arena (first reader:
+// SemanticAstEnumPayloadVariantProvenanceVerdictFromAdmittedFacts).
+//
+// The issue visits the nodes in id order with the stack of open ancestors.
+// The ids are pre-order when every node's parent is on that stack; then a node
+// descends from an ancestor exactly when its id lies in the ancestor's range,
+// which is what TypedAstArenaNodeDescendsFrom finds by walking the parents.
+// When the ids are not pre-order the issue records that and every read walks.
+// A read is refused when the arena's node count differs from the issuing one.
+// In verification mode every range read also walks and a divergence refuses.
+// Production issues the ranges with verification off.
+import "../hir/typed_ast_arena_owner.pgy";
+
+struct SemanticAstArenaSubtreeRanges {
+    pre_order: Bool;
+    verify_reuse: Bool;
+    node_count: Int;
+    ends: Array<Int>;
+}
+
+func SemanticAstArenaSubtreeRangesFor(
+    ref arena: AstArena, verify_reuse: Bool
+) -> SemanticAstArenaSubtreeRanges {
+    let count: Int = TypedAstArenaNodeCount(arena);
+    var ends: Array<Int> = [];
+    var open: Array<Int> = [];
+    var depth: Int = 0;
+    var pre_order: Bool = ArrayLength(arena.parents) == count;
+    var node: Int = 0;
+    while pre_order && node < count {
+        let parent: Int = arena.parents[node];
+        while depth > 0 && (parent < 0 || open[depth - 1] != parent) {
+            ArraySet(ends, open[depth - 1], node - 1);
+            depth = depth - 1;
+        }
+        if parent >= 0 && depth == 0 { pre_order = false; }
+        ArrayPush(ends, count - 1);
+        if depth < ArrayLength(open) { ArraySet(open, depth, node); } else { ArrayPush(open, node); }
+        depth = depth + 1;
+        node = node + 1;
+    }
+    return SemanticAstArenaSubtreeRanges(pre_order, verify_reuse, count, ends);
+}
+
+// Some(true) when node_id is ancestor_id or lies below it. None when the
+// arena is not the issuing one or the verification walk disagrees.
+func SemanticAstArenaSubtreeRangeDescends(
+    ref ranges: SemanticAstArenaSubtreeRanges, ref arena: AstArena,
+    node_id: Int, ancestor_id: Int
+) -> Option<Bool> {
+    if ranges.node_count != TypedAstArenaNodeCount(arena) { return None; }
+    if !ranges.pre_order {
+        return Some(TypedAstArenaNodeDescendsFrom(arena, node_id, ancestor_id));
+    }
+    var descends: Bool = node_id == ancestor_id;
+    if !descends && ancestor_id >= 0 && ancestor_id < node_id &&
+        node_id < ranges.node_count {
+        descends = node_id <= ranges.ends[ancestor_id];
+    }
+    if ranges.verify_reuse &&
+        descends != TypedAstArenaNodeDescendsFrom(arena, node_id, ancestor_id) {
+        return None;
+    }
+    return Some(descends);
+}

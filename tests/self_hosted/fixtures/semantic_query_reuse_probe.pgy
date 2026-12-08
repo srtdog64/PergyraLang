@@ -4,8 +4,9 @@
 // (ast_inout_argument_alias_verdict_owner.pgy), the call identity index
 // (ast_call_identity_index_owner.pgy) with the builtin retention lookup that
 // reads it, the sealed statement type row index
-// (ast_statement_type_row_index_owner.pgy) and the MIR receipt readiness
-// (collection_ownership_receipt_readiness_owner.pgy).
+// (ast_statement_type_row_index_owner.pgy), the MIR receipt readiness
+// (collection_ownership_receipt_readiness_owner.pgy) and the arena subtree
+// ranges (ast_arena_subtree_range_owner.pgy).
 // Each invocation owns its parse and analysis; a mutation changes the
 // analysis only after the reused fact was issued from it.
 import "../../../src/self_hosted/parser/program_parse_owner.pgy";
@@ -15,6 +16,7 @@ import "../../../src/self_hosted/semantic/ast_inout_argument_alias_verdict_owner
 import "../../../src/self_hosted/semantic/ast_builtin_argument_retention_call_fact_owner.pgy";
 import "../../../src/self_hosted/semantic/ast_statement_type_query_owner.pgy";
 import "../../../src/self_hosted/mir/collection_ownership_receipt_readiness_owner.pgy";
+import "../../../src/self_hosted/semantic/ast_arena_subtree_range_owner.pgy";
 
 // Every node, and two past the arena, reads the same owner from the index as
 // from the per-node scan.
@@ -247,7 +249,71 @@ func SemanticQueryReuseProbeMain(args: Array<String>) -> Void with caps env, io_
         SemanticQueryReuseReceiptReadinessMutation(mutation);
         return;
     }
+    if mutation >= 17 && mutation <= 20 {
+        SemanticQueryReuseSubtreeRangeMutation(artifact, mutation);
+        return;
+    }
     Log("unknown mutation"); Exit(2);
+}
+
+// Every node pair from -1 to one past the arena reads the parent walk's
+// answer through the ranges.
+func SemanticQueryReuseSubtreeRangesAgree(
+    ref ranges: SemanticAstArenaSubtreeRanges, ref arena: AstArena
+) -> Bool {
+    let count: Int = TypedAstArenaNodeCount(arena);
+    var node: Int = 0 - 1;
+    while node <= count {
+        var ancestor: Int = 0 - 1;
+        while ancestor <= count {
+            let read: Option<Bool> =
+                SemanticAstArenaSubtreeRangeDescends(ranges, arena, node, ancestor);
+            if !IsSome(read) || UnwrapOption(read) !=
+                TypedAstArenaNodeDescendsFrom(arena, node, ancestor) {
+                return false;
+            }
+            ancestor = ancestor + 1;
+        }
+        node = node + 1;
+    }
+    return true;
+}
+
+// Arena subtree range controls: production and verification reads equal the
+// parent walk, a forged range is refused only by the replay, a grown arena is
+// refused, and an arena whose ids are not pre-order is walked.
+func SemanticQueryReuseSubtreeRangeMutation(artifact: AstTreeArtifact, mutation: Int) -> Void {
+    var arena: AstArena = artifact.arena;
+    var ranges: SemanticAstArenaSubtreeRanges = SemanticAstArenaSubtreeRangesFor(arena, false);
+    var verified: SemanticAstArenaSubtreeRanges = SemanticAstArenaSubtreeRangesFor(arena, true);
+    let count: Int = TypedAstArenaNodeCount(arena);
+    if count < 2 || !ranges.pre_order || !verified.pre_order ||
+        arena.parents[0] >= 0 || arena.parents[1] != 0 {
+        Log("arena ids not pre-order from one root"); Exit(2);
+    }
+    if mutation == 17 {
+        Log(SemanticQueryReuseSubtreeRangesAgree(ranges, arena) &&
+            SemanticQueryReuseSubtreeRangesAgree(verified, arena));
+        return;
+    }
+    if mutation == 18 {
+        ArraySet(ranges.ends, 0, 0);
+        ArraySet(verified.ends, 0, 0);
+        let trusted: Option<Bool> = SemanticAstArenaSubtreeRangeDescends(ranges, arena, 1, 0);
+        Log(IsSome(trusted) && !UnwrapOption(trusted) &&
+            TypedAstArenaNodeDescendsFrom(arena, 1, 0) &&
+            !IsSome(SemanticAstArenaSubtreeRangeDescends(verified, arena, 1, 0)));
+        return;
+    }
+    if mutation == 19 {
+        ArrayPush(arena.kinds, arena.kinds[0]);
+        Log(!IsSome(SemanticAstArenaSubtreeRangeDescends(ranges, arena, 1, 0)) &&
+            !IsSome(SemanticAstArenaSubtreeRangeDescends(verified, arena, 1, 0)));
+        return;
+    }
+    ArraySet(arena.parents, 1, count - 1);
+    let reissued: SemanticAstArenaSubtreeRanges = SemanticAstArenaSubtreeRangesFor(arena, false);
+    Log(!reissued.pre_order && SemanticQueryReuseSubtreeRangesAgree(reissued, arena));
 }
 
 // Every node id from -1 to two past the artifact reads the same statement

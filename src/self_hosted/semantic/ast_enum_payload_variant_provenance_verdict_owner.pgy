@@ -13,6 +13,7 @@ import "ast_initializer_type_fact_owner.pgy";
 import "ast_signature_fact_owner.pgy";
 import "ast_nominal_constructor_fact_owner.pgy";
 import "ast_nominal_constructor_lookup_owner.pgy";
+import "ast_arena_subtree_range_owner.pgy";
 
 struct SemanticAstEnumPayloadBindingIdentity {
     ok: Bool;
@@ -543,16 +544,21 @@ func SemanticAstEnumPayloadNodeMayMutateBindingThroughCall(
     ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref key: SemanticAstEnumPayloadBindingIdentity,
+    ref ranges: SemanticAstArenaSubtreeRanges,
     owner_node_id: Int,
     include_descendant_surfaces: Bool
 ) -> Bool {
     var surface_row: Int = 0;
     while surface_row < ArrayLength(surfaces.node_ids) {
-        if surfaces.node_ids[surface_row] != owner_node_id &&
-            (!include_descendant_surfaces ||
-             !TypedAstArenaNodeDescendsFrom(
-                 artifact.arena, surfaces.node_ids[surface_row], owner_node_id
-             )) {
+        var in_scope: Bool = surfaces.node_ids[surface_row] == owner_node_id;
+        if !in_scope && include_descendant_surfaces {
+            let descends: Option<Bool> = SemanticAstArenaSubtreeRangeDescends(
+                ranges, artifact.arena, surfaces.node_ids[surface_row], owner_node_id
+            );
+            if !IsSome(descends) { return true; }
+            in_scope = UnwrapOption(descends);
+        }
+        if !in_scope {
             surface_row = surface_row + 1;
             continue;
         }
@@ -679,6 +685,7 @@ func SemanticAstEnumPayloadApplyBlockToEnd(
     ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref enums: SemanticAstEnumFacts,
     ref key: SemanticAstEnumPayloadBindingIdentity,
+    ref ranges: SemanticAstArenaSubtreeRanges,
     block_node_id: Int,
     current: SemanticAstEnumPayloadVariantFact
 ) -> SemanticAstEnumPayloadVariantFact {
@@ -695,7 +702,7 @@ func SemanticAstEnumPayloadApplyBlockToEnd(
     while IsSome(child) {
         result = SemanticAstEnumPayloadApplyNodeToEnd(
             artifact, signatures, locals, inferred_types, assignments,
-            statements, surfaces, enums, key, UnwrapOption(child), result
+            statements, surfaces, enums, key, ranges, UnwrapOption(child), result
         );
         child_index = child_index + 1;
         child = TypedAstArenaChildAt(
@@ -715,6 +722,7 @@ func SemanticAstEnumPayloadApplyNodeToEnd(
     ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref enums: SemanticAstEnumFacts,
     ref key: SemanticAstEnumPayloadBindingIdentity,
+    ref ranges: SemanticAstArenaSubtreeRanges,
     node_id: Int,
     current: SemanticAstEnumPayloadVariantFact
 ) -> SemanticAstEnumPayloadVariantFact {
@@ -725,7 +733,7 @@ func SemanticAstEnumPayloadApplyNodeToEnd(
         return SemanticAstEnumPayloadVariantUnproven();
     }
     if SemanticAstEnumPayloadNodeMayMutateBindingThroughCall(
-        artifact, signatures, locals, inferred_types, surfaces, key, node_id,
+        artifact, signatures, locals, inferred_types, surfaces, key, ranges, node_id,
         true
     ) {
         // Inout effects in a condition, RHS, nested arm, or loop are part of
@@ -755,7 +763,7 @@ func SemanticAstEnumPayloadApplyNodeToEnd(
         let then_result: SemanticAstEnumPayloadVariantFact =
             SemanticAstEnumPayloadApplyBlockToEnd(
                 artifact, signatures, locals, inferred_types, assignments,
-                statements, surfaces, enums, key,
+                statements, surfaces, enums, key, ranges,
                 UnwrapOption(then_block), current
             );
         var else_result: SemanticAstEnumPayloadVariantFact = current;
@@ -770,7 +778,7 @@ func SemanticAstEnumPayloadApplyNodeToEnd(
             if IsSome(else_block) {
                 else_result = SemanticAstEnumPayloadApplyBlockToEnd(
                     artifact, signatures, locals, inferred_types,
-                    assignments, statements, surfaces, enums, key,
+                    assignments, statements, surfaces, enums, key, ranges,
                     UnwrapOption(else_block), current
                 );
             } else {
@@ -784,7 +792,7 @@ func SemanticAstEnumPayloadApplyNodeToEnd(
                 }
                 else_result = SemanticAstEnumPayloadApplyNodeToEnd(
                     artifact, signatures, locals, inferred_types,
-                    assignments, statements, surfaces, enums, key,
+                    assignments, statements, surfaces, enums, key, ranges,
                     UnwrapOption(nested_if), current
                 );
             }
@@ -835,7 +843,7 @@ func SemanticAstEnumPayloadApplyNodeToEnd(
                 let arm_result: SemanticAstEnumPayloadVariantFact =
                     SemanticAstEnumPayloadApplyBlockToEnd(
                         artifact, signatures, locals, inferred_types,
-                        assignments, statements, surfaces, enums, key,
+                        assignments, statements, surfaces, enums, key, ranges,
                         UnwrapOption(arm_block), current
                     );
                 joined = SemanticAstEnumPayloadVariantJoin(
@@ -927,6 +935,7 @@ func SemanticAstEnumPayloadStateBeforeUseInBlock(
     ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref enums: SemanticAstEnumFacts,
     ref key: SemanticAstEnumPayloadBindingIdentity,
+    ref ranges: SemanticAstArenaSubtreeRanges,
     block_node_id: Int,
     use_node_id: Int,
     current: SemanticAstEnumPayloadVariantFact
@@ -953,7 +962,7 @@ func SemanticAstEnumPayloadStateBeforeUseInBlock(
         ) {
             return SemanticAstEnumPayloadStateBeforeUseInNode(
                 artifact, signatures, locals, inferred_types,
-                assignments, statements, surfaces, enums, key,
+                assignments, statements, surfaces, enums, key, ranges,
                 child_id, use_node_id, state
             );
         }
@@ -961,7 +970,7 @@ func SemanticAstEnumPayloadStateBeforeUseInBlock(
              child_id == key.syntax_node_id) {
             state = SemanticAstEnumPayloadApplyNodeToEnd(
                 artifact, signatures, locals, inferred_types,
-                assignments, statements, surfaces, enums, key,
+                assignments, statements, surfaces, enums, key, ranges,
                 child_id, state
             );
         }
@@ -983,6 +992,7 @@ func SemanticAstEnumPayloadStateBeforeUseInNode(
     ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref enums: SemanticAstEnumFacts,
     ref key: SemanticAstEnumPayloadBindingIdentity,
+    ref ranges: SemanticAstArenaSubtreeRanges,
     node_id: Int,
     use_node_id: Int,
     current: SemanticAstEnumPayloadVariantFact
@@ -997,13 +1007,13 @@ func SemanticAstEnumPayloadStateBeforeUseInNode(
     if UnwrapOption(kind) == TypedAstKindBlockTag() {
         return SemanticAstEnumPayloadStateBeforeUseInBlock(
             artifact, signatures, locals, inferred_types, assignments,
-            statements, surfaces, enums, key, node_id, use_node_id, current
+            statements, surfaces, enums, key, ranges, node_id, use_node_id, current
         );
     }
     if UnwrapOption(kind) == TypedAstKindIfStmtTag() {
         var branch_entry: SemanticAstEnumPayloadVariantFact = current;
         if SemanticAstEnumPayloadNodeMayMutateBindingThroughCall(
-            artifact, signatures, locals, inferred_types, surfaces, key,
+            artifact, signatures, locals, inferred_types, surfaces, key, ranges,
             node_id, false
         ) {
             branch_entry = SemanticAstEnumPayloadVariantUnproven();
@@ -1039,7 +1049,7 @@ func SemanticAstEnumPayloadStateBeforeUseInNode(
         if IsSome(branch_block) {
             return SemanticAstEnumPayloadStateBeforeUseInBlock(
                 artifact, signatures, locals, inferred_types,
-                assignments, statements, surfaces, enums, key,
+                assignments, statements, surfaces, enums, key, ranges,
                 UnwrapOption(branch_block), use_node_id, branch_entry
             );
         }
@@ -1050,7 +1060,7 @@ func SemanticAstEnumPayloadStateBeforeUseInNode(
         if IsSome(nested_if) {
             return SemanticAstEnumPayloadStateBeforeUseInNode(
                 artifact, signatures, locals, inferred_types,
-                assignments, statements, surfaces, enums, key,
+                assignments, statements, surfaces, enums, key, ranges,
                 UnwrapOption(nested_if), use_node_id, branch_entry
             );
         }
@@ -1059,7 +1069,7 @@ func SemanticAstEnumPayloadStateBeforeUseInNode(
     if UnwrapOption(kind) == TypedAstKindMatchStmtTag() {
         var match_entry: SemanticAstEnumPayloadVariantFact = current;
         if SemanticAstEnumPayloadNodeMayMutateBindingThroughCall(
-            artifact, signatures, locals, inferred_types, surfaces, key,
+            artifact, signatures, locals, inferred_types, surfaces, key, ranges,
             node_id, false
         ) {
             match_entry = SemanticAstEnumPayloadVariantUnproven();
@@ -1093,7 +1103,7 @@ func SemanticAstEnumPayloadStateBeforeUseInNode(
                 }
                 return SemanticAstEnumPayloadStateBeforeUseInBlock(
                     artifact, signatures, locals, inferred_types,
-                    assignments, statements, surfaces, enums, key,
+                    assignments, statements, surfaces, enums, key, ranges,
                     UnwrapOption(arm_block), use_node_id, arm_state
                 );
             }
@@ -1116,7 +1126,7 @@ func SemanticAstEnumPayloadStateBeforeUseInNode(
             // semantic loop fixed point owns that fact, entry is Unproven.
             return SemanticAstEnumPayloadStateBeforeUseInBlock(
                 artifact, signatures, locals, inferred_types,
-                assignments, statements, surfaces, enums, key,
+                assignments, statements, surfaces, enums, key, ranges,
                 UnwrapOption(body), use_node_id,
                 SemanticAstEnumPayloadVariantUnproven()
             );
@@ -1133,7 +1143,7 @@ func SemanticAstEnumPayloadStateBeforeUseInNode(
         ) {
             return SemanticAstEnumPayloadStateBeforeUseInNode(
                 artifact, signatures, locals, inferred_types,
-                assignments, statements, surfaces, enums, key,
+                assignments, statements, surfaces, enums, key, ranges,
                 UnwrapOption(child), use_node_id,
                 SemanticAstEnumPayloadVariantUnproven()
             );
@@ -1156,6 +1166,7 @@ func SemanticAstEnumPayloadVariantAtUse(
     ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref enums: SemanticAstEnumFacts,
     ref key: SemanticAstEnumPayloadBindingIdentity,
+    ref ranges: SemanticAstArenaSubtreeRanges,
     use_node_id: Int
 ) -> SemanticAstEnumPayloadVariantFact {
     var start_block: Option<Int> = None;
@@ -1202,7 +1213,7 @@ func SemanticAstEnumPayloadVariantAtUse(
     }
     return SemanticAstEnumPayloadStateBeforeUseInBlock(
         artifact, signatures, locals, inferred_types, assignments,
-        statements, surfaces, enums, key, UnwrapOption(start_block),
+        statements, surfaces, enums, key, ranges, UnwrapOption(start_block),
         use_node_id, initial
     );
 }
@@ -1257,6 +1268,9 @@ func SemanticAstEnumPayloadVariantProvenanceVerdictFromAdmittedFacts(
             -1, -1, "required semantic provenance facts"
         );
     }
+    // Every payload use asks descent over this unchanged arena: issue once.
+    let ranges: SemanticAstArenaSubtreeRanges =
+        SemanticAstArenaSubtreeRangesFor(artifact.arena, false);
     var surface_index: Int = 0;
     while surface_index < SemanticAstExpressionSurfaceCount(surfaces) {
         let function_node_id: Int = surfaces.function_node_ids[surface_index];
@@ -1377,7 +1391,7 @@ func SemanticAstEnumPayloadVariantProvenanceVerdictFromAdmittedFacts(
                                             artifact, signatures, locals,
                                             initializer_types.
                                                 inferred_type_names,
-                                            surfaces, key,
+                                            surfaces, key, ranges,
                                             surfaces.node_ids[surface_index],
                                             true
                                         ) {
@@ -1395,7 +1409,7 @@ func SemanticAstEnumPayloadVariantProvenanceVerdictFromAdmittedFacts(
                                                 initializer_types.
                                                     inferred_type_names,
                                                 assignments, statements,
-                                                surfaces, enums, key,
+                                                surfaces, enums, key, ranges,
                                                 surfaces.node_ids[
                                                     surface_index
                                                 ]
