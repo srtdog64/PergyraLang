@@ -2802,6 +2802,15 @@ runtime_progress = os.environ.get("PGY_DEBUG_GATE_PROGRESS") == "1"
 runtime_backends = tuple(os.environ.get("PGY_FUNCTION_PARAM_FLOW_BACKENDS", "c llvm").split())
 if not runtime_backends or any(b not in ("c", "llvm") for b in runtime_backends):
     raise SystemExit(f"PGY_FUNCTION_PARAM_FLOW_BACKENDS must name c and/or llvm: {runtime_backends!r}")
+# The make target runs this script twice; the second run sets the flow
+# verification modes. They act only in the front end's flow analysis, which
+# then replays every reused result and fails on a divergence. The first run
+# built and executed each runtime case below. The verified run instead
+# requires each case's MIR to be byte-equal with and without the modes, so
+# the program the first run executed is the one verification admits.
+flow_verify_names = ("PGY_VERIFY_FLOW_CURRENCY_MEMO", "PGY_VERIFY_FLOW_WORKLIST")
+flow_verify_run = any(n in os.environ for n in flow_verify_names)
+unverified_env = {k: v for k, v in os.environ.items() if k not in flow_verify_names}
 # ToString(Bool) output parity is behavioral only: LLVM may return static text.
 # These cases do not assert a fresh allocation or an exit-drop right.
 for name, expected in (
@@ -3243,12 +3252,25 @@ for name, expected in (
     ("array_slice_view_reader_valid", "5ab"),
     ("declared_result_unbuilt_intent_audit_valid", "nm2"),
 ):
+    source = root / "tests/cases/function_param_flow_summary" / (name + ".pgy")
+    if flow_verify_run:
+        mir_argv = [pgy, "--native-pipeline", "--mir-json", "--error-format=json", str(source)]
+        verified = subprocess.run(mir_argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                  timeout=60.0, check=False)
+        plain = subprocess.run(mir_argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               env=unverified_env, timeout=60.0, check=False)
+        if verified.returncode != 0 or b'"pgy.mir.v1"' not in verified.stdout:
+            sys.stderr.buffer.write(verified.stderr)
+            raise SystemExit(f"stdlib input reader {name} lost MIR admission under flow verification")
+        if plain.returncode != 0 or plain.stdout != verified.stdout:
+            sys.stderr.buffer.write(plain.stderr)
+            raise SystemExit(f"stdlib input reader {name} MIR differs under flow verification")
+        continue
     for backend in runtime_backends:
         if runtime_progress:
             print(f"[function-param-flow-summary] runtime {name} {backend}",
                   flush=True)
         executable = runtime_dir / (name + "-" + backend + ".exe")
-        source = root / "tests/cases/function_param_flow_summary" / (name + ".pgy")
         compiled = subprocess.run(
             [pgy, "--native-pipeline", "--backend=" + backend, "--opt=dev", str(source), "-o", str(executable)],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60.0, check=False)
@@ -3273,7 +3295,10 @@ for name, expected in (
         if observed.returncode != expected_status or observed.stderr or observed.stdout.decode().replace("\r\n", "\n") != expected:
             raise SystemExit(f"stdlib input reader {name} runtime mismatch for {backend}: "
                              f"exit {observed.returncode} stdout {observed.stdout!r}")
-print("[function-param-flow-summary] stdlib input retention C/LLVM and identity/arity controls: PASS")
+if flow_verify_run:
+    print("[function-param-flow-summary] stdlib input retention MIR unchanged under flow verification; identity/arity controls: PASS")
+else:
+    print("[function-param-flow-summary] stdlib input retention C/LLVM and identity/arity controls: PASS")
 try:
     run = subprocess.run(
         [pgy, "--native-pipeline", "--hir", fixture],
