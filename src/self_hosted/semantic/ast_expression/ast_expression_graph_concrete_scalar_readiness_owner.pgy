@@ -367,6 +367,17 @@ func SemanticExpressionGraphResolvedCallArgumentFactsFromGraph(
             SemanticBuiltinPairedScalarSignatureOpt(target_fact.name, first_type);
         if IsSome(paired_signature) { signature = UnwrapOption(paired_signature); }
     }
+    // A List, Queue or Set call's index and value arguments are admitted
+    // here like any other argument, against its receiver's element type.
+    if !local_callable.ok && target_fact.kind == SemanticCallTargetDirect() &&
+        graph.arena.identities.call_target_syntax_ids[call.call_node] == 0 {
+        let collection_signature: Option<String> =
+            SemanticExpressionGraphCollectionCallArgumentSignature(
+                graph, node_id, target_fact, names, types, enum_values);
+        if IsSome(collection_signature) {
+            signature = UnwrapOption(collection_signature);
+        }
+    }
     let signature_facts: SemanticDelimitedRangeFacts =
         SemanticSignatureRangeFactsFromSource(signature);
     var signature_count: Int = 0;

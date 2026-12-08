@@ -116,36 +116,9 @@ func SemanticExpressionGraphSetCallFactFromResolvedTarget(
             )
         );
     }
+    // The value argument is admitted with the other call arguments, against
+    // SemanticExpressionGraphCollectionCallArgumentSignature.
     let element_type: String = shape.actual_type_names[0];
-    if protocol.value_argument_index >= 0 {
-        let value_type: String =
-            SemanticExpressionGraphCallArgumentScalarTypeName(
-                graph, call.argument_nodes[protocol.value_argument_index],
-                names, types, enum_values
-            );
-        let value_text: Option<String> = SemanticExpressionGraphNodeText(
-            graph, call.argument_nodes[protocol.value_argument_index]
-        );
-        if value_type == "Unknown" || !IsSome(value_text) {
-            return SemanticExpressionGraphSetCallError(
-                "ast_artifact_invalid",
-                SemanticError1(
-                    "ast_artifact_invalid", "owner", "collection_value_type"
-                )
-            );
-        }
-        if !ExpressionAssignableTo(
-            element_type, value_type, UnwrapOption(value_text)
-        ) {
-            return SemanticExpressionGraphSetCallError(
-                "call_arg_type_mismatch",
-                SemanticError3(
-                    "call_arg_type_mismatch", "func", callee,
-                    "expected", element_type, "actual", value_type
-                )
-            );
-        }
-    }
     var return_type: String = "Void";
     if protocol.return_kind == "Bool" { return_type = "Bool"; }
     if protocol.return_kind == "Int" { return_type = "Int"; }

@@ -344,7 +344,7 @@ func SemanticAstExpressionVerdictFromGraphCore(
             text, "Unknown"
         );
     }
-    // One call target serves the list call fact and the return type below.
+    // One call target serves the List, Queue and Set call facts and the return type below.
     let core_target: SemanticExpressionCallTargetFact = SemanticExpressionGraphResolvedCallTarget(graph, root_id,
         constructors, names, types, function_names, function_returns, enum_facts.value_scope);
     let list_call: SemanticExpressionGraphListCallFact = SemanticExpressionGraphListCallFactFromResolvedTarget(
@@ -360,58 +360,18 @@ func SemanticAstExpressionVerdictFromGraphCore(
     if map_call_error != "" {
         return SemanticAstExpressionVerdictError(text, map_call_error);
     }
-    var queue_call: SemanticExpressionGraphQueueCallFact =
-        SemanticExpressionGraphQueueCallNotApplicable();
-    let call_view: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
-        graph, root_id
-    );
-    if call_view.ok {
-        let callee_text: Option<String> = SemanticExpressionGraphNodeText(
-            graph, call_view.callee_node
-        );
-        if IsSome(callee_text) {
-            let queue_protocol: SemanticExpressionGraphCollectionCallProtocolFact =
-                SemanticExpressionGraphCollectionCallProtocolFromName(
-                    UnwrapOption(callee_text)
-                );
-            if queue_protocol.applies && queue_protocol.family == "Queue" {
-            queue_call = SemanticExpressionGraphQueueCallFactFromGraph(
-                graph, root_id, constructors, names, types,
-                function_names, function_returns, enum_facts.value_scope
-            );
-            }
-        }
-    }
+    let call_view: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, root_id);
+    let queue_call: SemanticExpressionGraphQueueCallFact = SemanticExpressionGraphQueueCallFactFromResolvedTarget(
+        graph, root_id, core_target, names, types, enum_facts.value_scope);
     if queue_call.applies && !queue_call.ok {
         return SemanticAstExpressionVerdict(
-            false, queue_call.diagnostic_code,
-            queue_call.diagnostic_message, text, "Unknown"
-        );
+            false, queue_call.diagnostic_code, queue_call.diagnostic_message, text, "Unknown");
     }
-    var set_call: SemanticExpressionGraphSetCallFact =
-        SemanticExpressionGraphSetCallNotApplicable();
-    if call_view.ok {
-        let callee_text: Option<String> = SemanticExpressionGraphNodeText(
-            graph, call_view.callee_node
-        );
-        if IsSome(callee_text) {
-            let set_protocol: SemanticExpressionGraphCollectionCallProtocolFact =
-                SemanticExpressionGraphCollectionCallProtocolFromName(
-                    UnwrapOption(callee_text)
-                );
-            if set_protocol.applies && set_protocol.family == "Set" {
-            set_call = SemanticExpressionGraphSetCallFactFromGraph(
-                graph, root_id, constructors, names, types,
-                function_names, function_returns, enum_facts.value_scope
-            );
-            }
-        }
-    }
+    let set_call: SemanticExpressionGraphSetCallFact = SemanticExpressionGraphSetCallFactFromResolvedTarget(
+        graph, root_id, core_target, names, types, enum_facts.value_scope);
     if set_call.applies && !set_call.ok {
         return SemanticAstExpressionVerdict(
-            false, set_call.diagnostic_code,
-            set_call.diagnostic_message, text, "Unknown"
-        );
+            false, set_call.diagnostic_code, set_call.diagnostic_message, text, "Unknown");
     }
     let write: SemanticDiagnosticMessageFact = SemanticAstCollectionCallWriteVerdict(
         graph, call_view, core_target, constructors, signatures, names, types, modes,
@@ -588,6 +548,16 @@ func SemanticAstExpressionVerdictFromGraphCore(
             function_names, function_returns, enum_facts.value_scope
         );
     } else if member_value_owned {
+        inferred = SemanticExpressionGraphScalarTypeName(
+            graph, root_id, constructors, names, types,
+            function_names, function_returns, enum_facts.value_scope
+        );
+    } else if call_view.ok && core_target.ok &&
+        core_target.kind == SemanticCallTargetDirect() &&
+        SemanticBuiltinReturnDependsOnArguments(core_target.name) {
+        // Min, Max, Clamp, Clone and the like return a type that follows
+        // their arguments, so it comes from the expression type owner that
+        // types a member or call argument, as in Max(self.hp - hit, 0).
         inferred = SemanticExpressionGraphScalarTypeName(
             graph, root_id, constructors, names, types,
             function_names, function_returns, enum_facts.value_scope

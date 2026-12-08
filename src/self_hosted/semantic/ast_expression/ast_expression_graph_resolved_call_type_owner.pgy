@@ -7,6 +7,7 @@ import "ast_expression_graph_member_view_owner.pgy";
 import "ast_expression_graph_collection_call_protocol_owner.pgy";
 import "ast_expression_graph_scalar_shape_owner.pgy";
 import "../builtin_signature_owner.pgy";
+import "../builtin_collection_protocol_signature_owner.pgy";
 import "../callable_resolution_owner.pgy";
 import "../ast_type_name_canonical_owner.pgy";
 import "../ast_signature_type_expression_fact_owner.pgy";
@@ -125,51 +126,9 @@ func SemanticExpressionGraphListCallFactFromResolvedTarget(
             )
         );
     }
+    // The index and value arguments are admitted with the other call
+    // arguments, against SemanticExpressionGraphCollectionCallArgumentSignature.
     let element_type: String = shape.actual_type_names[0];
-    let index_node: Int = protocol.index_argument_index;
-    if index_node >= 0 {
-        let index_type: String =
-            SemanticExpressionGraphCallArgumentScalarTypeName(
-                graph, call.argument_nodes[index_node], names, types, enum_values
-            );
-        if index_type != "Int" {
-            return SemanticExpressionGraphListCallError(
-                "builtin_arg_type_mismatch",
-                SemanticError3(
-                    "builtin_arg_type_mismatch", "func", callee,
-                    "expected", "Int", "actual", index_type
-                )
-            );
-        }
-    }
-    if protocol.value_argument_index >= 0 {
-        let value_node: Int = call.argument_nodes[protocol.value_argument_index];
-        let value_type: String = SemanticExpressionGraphCallArgumentScalarTypeName(
-            graph, value_node, names, types, enum_values
-        );
-        let value_text: Option<String> = SemanticExpressionGraphNodeText(
-            graph, value_node
-        );
-        if value_type == "Unknown" || !IsSome(value_text) {
-            return SemanticExpressionGraphListCallError(
-                "ast_artifact_invalid",
-                SemanticError1(
-                    "ast_artifact_invalid", "owner", "collection_value_type"
-                )
-            );
-        }
-        if !ExpressionAssignableTo(
-            element_type, value_type, UnwrapOption(value_text)
-        ) {
-            return SemanticExpressionGraphListCallError(
-                "call_arg_type_mismatch",
-                SemanticError3(
-                    "call_arg_type_mismatch", "func", callee,
-                    "expected", element_type, "actual", value_type
-                )
-            );
-        }
-    }
     var return_type: String = "Void";
     if protocol.return_kind == "element" { return_type = element_type; }
     if protocol.return_kind == "Int" { return_type = "Int"; }
@@ -177,6 +136,47 @@ func SemanticExpressionGraphListCallFactFromResolvedTarget(
         true, true, "", "", return_type,
         shape.canonical_name, element_type
     );
+}
+
+// The argument signature of an admitted List, Queue or Set call. Call
+// argument admission types each argument with the expression verdict and
+// checks it against this signature, so a call or constructor value meets the
+// element type there. None when the family fact refuses the call; that
+// refusal is reported by the fact itself.
+func SemanticExpressionGraphCollectionCallArgumentSignature(
+    ref graph: SemanticExpressionGraphFacts,
+    root_id: Int,
+    target: SemanticExpressionCallTargetFact,
+    names: Array<String>,
+    types: Array<String>,
+    ref enum_values: SemanticAstEnumValueScope
+) -> Option<String> {
+    let protocol: SemanticExpressionGraphCollectionCallProtocolFact =
+        SemanticExpressionGraphCollectionCallProtocolFromName(target.name);
+    if !protocol.applies { return None; }
+    var element_type: String = "";
+    if protocol.family == "List" {
+        let list_call: SemanticExpressionGraphListCallFact =
+            SemanticExpressionGraphListCallFactFromResolvedTarget(
+                graph, root_id, target, names, types, enum_values);
+        if !list_call.applies || !list_call.ok { return None; }
+        element_type = list_call.element_type_name;
+    } else if protocol.family == "Queue" {
+        let queue_call: SemanticExpressionGraphQueueCallFact =
+            SemanticExpressionGraphQueueCallFactFromResolvedTarget(
+                graph, root_id, target, names, types, enum_values);
+        if !queue_call.applies || !queue_call.ok { return None; }
+        element_type = queue_call.element_type_name;
+    } else if protocol.family == "Set" {
+        let set_call: SemanticExpressionGraphSetCallFact =
+            SemanticExpressionGraphSetCallFactFromResolvedTarget(
+                graph, root_id, target, names, types, enum_values);
+        if !set_call.applies || !set_call.ok { return None; }
+        element_type = set_call.element_type_name;
+    } else {
+        return None;
+    }
+    return SemanticBuiltinCollectionArgumentSignatureOpt(protocol, element_type);
 }
 
 func SemanticExpressionGraphListCallFactFromGraph(

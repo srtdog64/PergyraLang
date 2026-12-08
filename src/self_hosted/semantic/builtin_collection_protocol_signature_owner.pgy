@@ -18,3 +18,30 @@ func SemanticBuiltinCollectionProtocolSignatureRow(
     }
     return Some(protocol.operation + "^" + result + "^" + params);
 }
+
+// The argument signature of a List, Queue or Set call whose receiver the
+// family fact admitted with element type `element_type`: the index slot is
+// Int and the value slot is the element type. The receiver slot stays
+// Unknown because the family fact owns the receiver check.
+func SemanticBuiltinCollectionArgumentSignatureOpt(
+    ref protocol: SemanticExpressionGraphCollectionCallProtocolFact,
+    element_type: String
+) -> Option<String> {
+    if !protocol.applies || protocol.return_kind == "constructor" ||
+        (protocol.family != "List" && protocol.family != "Queue" &&
+         protocol.family != "Set") ||
+        element_type == "" || element_type == "Unknown" {
+        return None;
+    }
+    var params: String = "";
+    var parameter: Int = 0;
+    while parameter < protocol.expected_arity {
+        var slot: String = "Unknown";
+        if parameter == protocol.index_argument_index { slot = "Int"; }
+        if parameter == protocol.value_argument_index { slot = element_type; }
+        if parameter == 0 { params = slot; }
+        else { params = params + "|" + slot; }
+        parameter = parameter + 1;
+    }
+    return Some(params);
+}

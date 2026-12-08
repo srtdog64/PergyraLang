@@ -19,6 +19,16 @@
 # default C and LLVM routes and, through the general emitter's C under ASan,
 # reads no freed memory. A loan a landed compiler Clone copies where its
 # argument is taken stays admitted and runs clean on the default C route.
+# - A struct literal carries its fields' loans, as a constructor call does.
+#   Before 2026-12-08 it carried none, and the LLVM route read the field an
+#   owned set freed (a let-bound element, a nested literal, a `for` binding
+#   pushed inside a literal).
+# - ListSet and ListRemove free a List<String> element. A ListGet String
+#   bound in a routine that releases List elements, or one that crosses into
+#   a struct field, is copied where it is bound; a `for` binding over the
+#   List used after a release of the same pass is refused. Once List
+#   arguments went through the general argument loop, these programs read
+#   freed memory on the default C route.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -562,6 +572,153 @@ func Gather(seed: Int) -> Int {
 func Main() -> Void { Log(Gather(5)); }
 PGY
 
+cat >"$WORK_DIR/struct_literal_field_set.pgy" <<'PGY'
+struct Row { name: String }
+func Main() -> Void {
+    var items: Array<String> = [];
+    ArrayPush(items, ToString(5));
+    let name: String = items[0];
+    let row = Row { name: name };
+    ArraySet(items, 0, ToString(9));
+    let filler = ToString(77);
+    Log(row.name);
+    Log(filler);
+}
+PGY
+
+cat >"$WORK_DIR/nested_struct_literal_set.pgy" <<'PGY'
+struct Inner { name: String }
+struct Outer { inner: Inner }
+func Main() -> Void {
+    var items: Array<String> = [];
+    ArrayPush(items, ToString(5));
+    let name: String = items[0];
+    let outer = Outer { inner: Inner { name: name } };
+    ArraySet(items, 0, ToString(9));
+    let filler = ToString(77);
+    Log(outer.inner.name);
+    Log(filler);
+}
+PGY
+
+cat >"$WORK_DIR/foreach_literal_pushed_then_set.pgy" <<'PGY'
+struct Row { name: String }
+func Main() -> Void {
+    var items: Array<String> = [];
+    ArrayPush(items, ToString(5));
+    var rows: Array<Row> = [];
+    for item in items {
+        ArrayPush(rows, Row { name: item });
+    }
+    ArraySet(items, 0, ToString(9));
+    let filler = ToString(77);
+    Log(rows[0].name);
+    Log(filler);
+}
+PGY
+
+cat >"$WORK_DIR/list_foreach_set_then_use.pgy" <<'PGY'
+func Main() -> Void {
+    var items: List<String> = ListNew();
+    ListPush(items, ToString(5));
+    ListPush(items, ToString(6));
+    for item in items {
+        ListSet(items, 0, ToString(70));
+        let filler = ToString(77);
+        Log(item);
+        Log(filler);
+    }
+}
+PGY
+
+cat >"$WORK_DIR/list_foreach_inner_loop_set.pgy" <<'PGY'
+func Main() -> Void {
+    var items: List<String> = ListNew();
+    ListPush(items, ToString(5));
+    for item in items {
+        var k: Int = 0;
+        while k < 2 {
+            Log(item);
+            ListSet(items, 0, ToString(70 + k));
+            let filler = ToString(77);
+            Log(filler);
+            k = k + 1;
+        }
+    }
+}
+PGY
+
+cat >"$WORK_DIR/list_let_remove_read.pgy" <<'PGY'
+func Main() -> Void {
+    var items: List<String> = ListNew();
+    ListPush(items, ToString(5));
+    ListPush(items, ToString(6));
+    let name: String = ListGet(items, 0);
+    ListRemove(items, 0);
+    let filler = ToString(77);
+    Log(name);
+    Log(filler);
+}
+PGY
+
+cat >"$WORK_DIR/list_let_field_then_set.pgy" <<'PGY'
+struct Row { name: String }
+func Main() -> Void {
+    var items: List<String> = ListNew();
+    ListPush(items, ToString(5));
+    let name: String = ListGet(items, 0);
+    let row = Row { name: name };
+    ListSet(items, 0, ToString(9));
+    let filler = ToString(77);
+    Log(row.name);
+    Log(filler);
+}
+PGY
+
+cat >"$WORK_DIR/list_callee_remove.pgy" <<'PGY'
+func Drop(inout xs: List<String>) -> Void { ListRemove(xs, 0); }
+func Main() -> Void {
+    var items: List<String> = ListNew();
+    ListPush(items, ToString(5));
+    ListPush(items, ToString(6));
+    let name: String = ListGet(items, 0);
+    Drop(items);
+    let filler = ToString(77);
+    Log(name);
+    Log(filler);
+    Log(ListSize(items));
+}
+PGY
+
+cat >"$WORK_DIR/list_foreach_literal_then_set.pgy" <<'PGY'
+struct Row { name: String }
+func Main() -> Void {
+    var items: List<String> = ListNew();
+    ListPush(items, ToString(5));
+    var rows: Array<Row> = [];
+    for item in items {
+        ArrayPush(rows, Row { name: item });
+    }
+    ListSet(items, 0, ToString(9));
+    let filler = ToString(77);
+    Log(rows[0].name);
+    Log(filler);
+}
+PGY
+
+cat >"$WORK_DIR/list_foreach_use_before_set.pgy" <<'PGY'
+func Main() -> Void {
+    var items: List<String> = ListNew();
+    ListPush(items, ToString(5));
+    ListPush(items, ToString(6));
+    for item in items {
+        Log(item);
+        ListSet(items, 0, ToString(70));
+    }
+    Log(ListGet(items, 0));
+}
+PGY
+
 DEFAULT_LEGS=(default-c default-llvm)
 flags_for() {
     case "$1" in
@@ -678,6 +835,11 @@ refused foreach_pushed_then_set indexed_string_use_after_element_release
 refused foreach_kept_then_set indexed_string_use_after_element_release
 refused reassigned_under_loan indexed_string_use_after_deep_drop
 refused foreach_pushed_then_reassigned indexed_string_use_after_deep_drop
+refused struct_literal_field_set indexed_string_use_after_element_release
+refused nested_struct_literal_set indexed_string_use_after_element_release
+refused foreach_literal_pushed_then_set indexed_string_use_after_element_release
+refused list_foreach_set_then_use indexed_string_use_after_element_release
+refused list_foreach_inner_loop_set indexed_string_use_after_element_release
 admitted pop_after_last_read $'3\n2\n1\n3'
 admitted pop_fresh_copy $'2\n1\n2'
 admitted fresh_result_pop $'22\n1'
@@ -689,5 +851,10 @@ admitted foreach_pushed_kept $'5\n6\n2'
 admitted read_then_reassigned $'5\n7\n1'
 admitted other_array_reassigned $'5\n0'
 copied_where_taken copied_argument_before_release '75'
+copied_where_taken list_let_remove_read $'5\n77'
+copied_where_taken list_let_field_then_set $'5\n77'
+copied_where_taken list_callee_remove $'5\n77\n1'
+copied_where_taken list_foreach_literal_then_set $'5\n77'
+copied_where_taken list_foreach_use_before_set $'5\n6\n70'
 
-echo "[$LABEL] 17 element releases or reassignments under a live String loan refused on the MIR producer and both default routes; 10 neighbours equal on both routes and clean under ASan; a loan copied where it is taken admitted: PASS"
+echo "[$LABEL] 22 element releases or reassignments under a live String loan refused on the MIR producer and both default routes; 10 neighbours equal on both routes and clean under ASan; 6 loans copied where they are taken or bound admitted: PASS"
