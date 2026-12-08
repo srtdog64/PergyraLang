@@ -86,8 +86,12 @@ for origin in native public; do
                 fail "$stem rejection lost the native SliceCopy diagnostic"
             }
         else
-            grep -Fq 'Code: ast_artifact_invalid' "$WORK_DIR/$stem.reject.out" &&
-                grep -Fq 'owner: SemanticAstStatementTypeFacts:' "$WORK_DIR/$stem.reject.out" || {
+            # The expression verdict types an argument-dependent builtin from
+            # its arguments; an Array operand gives SliceCopy no type, so the
+            # initializer owner refuses the binding at the semantic stage.
+            grep -Fq 'Stage: semantic' "$WORK_DIR/$stem.reject.out" &&
+                grep -Fq 'Code: initializer_type_unresolved' "$WORK_DIR/$stem.reject.out" &&
+                grep -Fq -- '- initializer: SliceCopy(values)' "$WORK_DIR/$stem.reject.out" || {
                 cat "$WORK_DIR/$stem.reject.out" "$WORK_DIR/$stem.reject.err" >&2
                 fail "$stem rejection escaped the self-host semantic owner"
             }
