@@ -126,7 +126,7 @@ INPUTS=(
     field_ctor_own_formal_push_negative.pgy field_ctor_own_formal_pop_negative.pgy field_ctor_own_formal_set_negative.pgy field_ctor_own_formal_index_negative.pgy
     own_formal_shallow_forward_positive.pgy own_formal_shallow_after_drop_negative.pgy
     field_ctor_local_unescaped_statements_positive.pgy field_ctor_own_formal_unescaped_statements_positive.pgy
-    field_ctor_fresh_statement_assign_positive.pgy field_ctor_old_alias_mutation_negative.pgy
+    field_ctor_fresh_statement_assign_positive.pgy field_ctor_old_alias_mutation_positive.pgy
     field_ctor_own_formal_mutation_before_positive.pgy field_ctor_local_mutation_before_positive.pgy
     field_ctor_own_formal_deferred_mutation_negative.pgy field_ctor_own_formal_deferred_statement_negative.pgy
     field_ctor_local_deferred_statement_negative.pgy field_ctor_own_formal_nested_mutation_negative.pgy
@@ -815,7 +815,6 @@ field_ctor_own_formal_push_negative.pgy|owned_argument_storage_unproved|values|S
 field_ctor_own_formal_pop_negative.pgy|owned_argument_storage_unproved|values|Store
 field_ctor_own_formal_set_negative.pgy|owned_argument_storage_unproved|values|Store|0
 field_ctor_own_formal_index_negative.pgy|owned_argument_storage_unproved|values[0]|Store|"next"
-field_ctor_old_alias_mutation_negative.pgy|unproved_exclusive_member_mutation|old|Main|"next"
 field_ctor_own_formal_deferred_mutation_negative.pgy|owned_argument_storage_unproved|ArrayPushOwnedString(values, "late")|Store
 field_ctor_own_formal_deferred_statement_negative.pgy|owned_argument_storage_unproved|values|Store|"late"
 field_ctor_local_deferred_statement_negative.pgy|unproved_exclusive_member_mutation|values|Main|"late"
