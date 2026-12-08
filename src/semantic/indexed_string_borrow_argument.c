@@ -190,6 +190,22 @@ indexed_string_borrow_argument(ASTNode *expression,
                 }
                 if (!reserved) continue;
             }
+            /* An inout Array<String> formal has no local ownership fact, and
+             * its caller's Array may own the elements: an owned ArraySet or
+             * ArrayPop on the formal frees one, as the loan release in
+             * indexed_string_borrow_records.c already assumes. An element read
+             * from it that crosses into storage is copied there, as for a
+             * List<String>. A declared callee's own summary governs a named
+             * call. */
+            if (fact == NULL && !named && owner->is_parameter
+                && owner->param_mode == PARAM_MODE_MUT_REF
+                && source_id != INDEXED_STRING_BORROW_UNKNOWN_SOURCE) {
+                if (!indexed_string_store_unproven(expression, call, callee,
+                        ordinal, constructor, named, refusal_tail_current,
+                        NULL, ctx, copy))
+                    return;
+                continue;
+            }
             if (fact == NULL || fact->element_ownership ==
                     PGY_STRING_ARRAY_BORROWED_ELEMENTS) continue;
             if (source_id == INDEXED_STRING_BORROW_UNKNOWN_SOURCE

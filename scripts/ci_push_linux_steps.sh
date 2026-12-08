@@ -107,6 +107,7 @@ if [[ "$PGY_CI_PUSH_LINUX_RUN_CORE" == "1" ]]; then
     run 'make foreach-string-borrow-refusal-test-smoke'
     run 'make inout-call-string-loan-refusal-test-smoke'
     run 'make unknown-string-store-copy-test-smoke'
+    run 'make inout-formal-element-store-copy-test-smoke'
     run 'make readonly-map-query-test-smoke'
     run 'make target-capability-test-smoke'
     run 'make long-literal-exactness-test-smoke'

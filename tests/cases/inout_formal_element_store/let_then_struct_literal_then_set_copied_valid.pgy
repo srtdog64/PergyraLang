@@ -1,0 +1,17 @@
+// A String local reads an element of an inout Array<String> formal and a
+// struct literal field takes the local; an owned ArraySet then frees the
+// element. Prints first 77.
+struct Row { name: String }
+func Hold(inout items: Array<String>) -> Void {
+    let name: String = items[0];
+    let row = Row { name: name };
+    ArraySet(items, 0, Concat("z", "z"));
+    let filler = ToString(77);
+    Log(row.name);
+    Log(filler);
+}
+func Main() -> Void {
+    var items: Array<String> = [];
+    ArrayPush(items, Concat("fi", "rst"));
+    Hold(items);
+}

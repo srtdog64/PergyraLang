@@ -1,0 +1,16 @@
+// An element of an inout Array<String> formal is pushed into a local Array,
+// then an owned ArraySet on the formal frees it. The local Array stores an
+// owned copy. Prints first 77.
+func Hold(inout items: Array<String>) -> Void {
+    var out: Array<String> = [];
+    ArrayPush(out, items[0]);
+    ArraySet(items, 0, Concat("z", "z"));
+    let filler = ToString(77);
+    Log(out[0]);
+    Log(filler);
+}
+func Main() -> Void {
+    var items: Array<String> = [];
+    ArrayPush(items, Concat("fi", "rst"));
+    Hold(items);
+}

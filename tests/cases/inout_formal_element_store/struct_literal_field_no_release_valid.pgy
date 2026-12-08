@@ -1,0 +1,14 @@
+// A struct literal field takes an element of an inout Array<String> formal
+// and nothing releases it; the push grows the Array. Prints first 2.
+struct Row { name: String }
+func Hold(inout items: Array<String>) -> Void {
+    let row = Row { name: items[0] };
+    ArrayPush(items, Concat("z", "z"));
+    Log(row.name);
+    Log(ArrayLength(items));
+}
+func Main() -> Void {
+    var items: Array<String> = [];
+    ArrayPush(items, Concat("fi", "rst"));
+    Hold(items);
+}

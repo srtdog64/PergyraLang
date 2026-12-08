@@ -1,0 +1,17 @@
+// A struct literal field takes an element of an inout Array<String> formal.
+// The caller's Array owns its elements, so the owned ArraySet on the formal
+// frees the String the field would share; the field holds a copy instead.
+// Prints first 77.
+struct Row { name: String }
+func Hold(inout items: Array<String>) -> Void {
+    let row = Row { name: items[0] };
+    ArraySet(items, 0, Concat("z", "z"));
+    let filler = ToString(77);
+    Log(row.name);
+    Log(filler);
+}
+func Main() -> Void {
+    var items: Array<String> = [];
+    ArrayPush(items, Concat("fi", "rst"));
+    Hold(items);
+}

@@ -1,0 +1,17 @@
+// The callee returns a struct whose field took an element of its inout
+// Array<String> formal, after an owned ArraySet freed that element. The
+// caller reads the field. Prints first 77.
+struct Row { name: String }
+func Take(inout items: Array<String>) -> Row {
+    let row = Row { name: items[0] };
+    ArraySet(items, 0, Concat("z", "z"));
+    return row;
+}
+func Main() -> Void {
+    var items: Array<String> = [];
+    ArrayPush(items, Concat("fi", "rst"));
+    let row = Take(items);
+    let filler = ToString(77);
+    Log(row.name);
+    Log(filler);
+}

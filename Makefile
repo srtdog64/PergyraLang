@@ -5361,6 +5361,10 @@ inout-call-string-loan-refusal-test-smoke: $(PGY)
 unknown-string-store-copy-test-smoke: $(PGY)
 	PGY_BIN="$(abspath $(PGY))" "$(BASH)" tests/ownership/unknown_string_store_copy_smoke.sh
 
+.PHONY: inout-formal-element-store-copy-test-smoke
+inout-formal-element-store-copy-test-smoke: $(PGY)
+	PGY_BIN="$(abspath $(PGY))" "$(BASH)" tests/ownership/inout_formal_element_store_copy_smoke.sh
+
 .PHONY: process-args-utf8-test-smoke
 process-args-utf8-test-smoke:
 	CC="$(CC)" "$(BASH)" tests/runtime/process_args_utf8_smoke.sh

@@ -1,0 +1,15 @@
+// A struct literal field takes the last element of an inout Array<String>
+// formal, then an owned ArrayPop frees it. Prints first 77.
+struct Row { name: String }
+func Hold(inout items: Array<String>) -> Void {
+    let row = Row { name: items[0] };
+    ArrayPop(items);
+    let filler = ToString(77);
+    Log(row.name);
+    Log(filler);
+}
+func Main() -> Void {
+    var items: Array<String> = [];
+    ArrayPush(items, Concat("fi", "rst"));
+    Hold(items);
+}
