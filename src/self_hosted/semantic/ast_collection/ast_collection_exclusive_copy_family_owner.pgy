@@ -1,0 +1,111 @@
+// The storage family of a copy: every binding whose storage a chain of
+// earlier copy sites joins to it. The selection of the compiler Clones a
+// write needs (SemanticAstCollectionExclusiveSelectCopiesBeforeMutation in
+// ast_collection_exclusive_statement_mutation_owner.pgy) reads it when the
+// binding a copy site joins to the written one is not read after the write:
+// a binding further along the chain may still read the written storage, as
+// `rows` does in
+//
+//     let held: Holder = Holder(rows);     // rows -> held.rows
+//     var inner: Array<String> = held.rows; // held.rows -> inner
+//     ArraySet(inner, 0, "x");
+//     Log(rows[0]);
+//
+// Native copies `rows` into the record because it is used again (the call
+// hand-off rule's CLONE_ARGUMENT); this front end hands it off, so the write
+// through `inner` reached `rows` until the family was followed.
+import "ast_collection_exclusive_value_copy_owner.pgy";
+import "ast_collection_exclusive_compiler_clone_owner.pgy";
+
+// Whether a binding other than `changed` and `start_binding` that shares the
+// part `start_part` of `start_binding` (-1 the whole value, -2 a field the
+// field owner could not prove, read as the whole value, otherwise a flat
+// constructor field row) through the copy sites the write at `syntax_id` is
+// selected against is read after the write. A site whose node already
+// carries a compiler Clone shares nothing. Two parts overlap when either is
+// the whole value or both name the same field; a whole copy of a whole value
+// keeps the part followed. A copy-site row that is missing answers true, so
+// the caller selects the Clone instead of admitting the sharing.
+func SemanticAstCollectionExclusiveCopyFamilyReadAfter(
+    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref copies: HashMap<String, Int>,
+    ref compiler_clone_expression_node_ids: Array<Int>, first_surface: Int, end_surface: Int,
+    function_id: Int, syntax_id: Int, earlier_only: Bool, own_result: Int, changed: Int,
+    start_binding: Int, start_part: Int
+) -> Bool {
+    var first_part: Int = start_part;
+    if first_part < -1 { first_part = -1; }
+    var bindings: Array<Int> = [start_binding];
+    var parts: Array<Int> = [first_part];
+    let function_key: String = ToString(function_id);
+    let count: Int = SemanticAstCollectionExclusiveCopyCount(copies, "copy_site_count");
+    let function_count: Int = SemanticAstCollectionExclusiveCopyCount(
+        copies, Concat("copy_site_function_count:", function_key));
+    let site_prefix: String = Concat("copy_site_function_site:", Concat(function_key, ":"));
+    let no_uses: Array<Int> = [];
+    var next: Int = 0;
+    while next < ArrayLength(bindings) {
+        let binding: Int = bindings[next];
+        let part: Int = parts[next];
+        // The start binding is the caller's own check.
+        if next > 0 && !SemanticAstCollectionExclusiveBindingUnreadAfter(artifact, signatures, locals,
+                inferred_types, surfaces, first_surface, end_surface, function_id, syntax_id, false, 0,
+                no_uses, false, binding) {
+            return true;
+        }
+        next = next + 1;
+        var position: Int = 0;
+        while position < function_count {
+            let site_row: String = Concat(site_prefix, ToString(position));
+            position = position + 1;
+            if !MapHas(copies, site_row) { return true; }
+            let site: Int = MapGet(copies, site_row);
+            if site < 0 || site >= count { return true; }
+            let key: String = ToString(site);
+            let syntax_row: String = Concat("copy_site_syntax:", key);
+            let node_row: String = Concat("copy_site_node:", key);
+            let root_row: String = Concat("copy_site_root:", key);
+            let source_field_row: String = Concat("copy_site_source_field:", key);
+            let holder_row: String = Concat("copy_site_holder:", key);
+            let destination_field_row: String = Concat("copy_site_destination_field:", key);
+            if !MapHas(copies, syntax_row) || !MapHas(copies, node_row) || !MapHas(copies, root_row) ||
+                !MapHas(copies, source_field_row) || !MapHas(copies, holder_row) ||
+                !MapHas(copies, destination_field_row) { return true; }
+            let copy_syntax: Int = MapGet(copies, syntax_row);
+            let node: Int = MapGet(copies, node_row);
+            let returned_copy: Bool = copy_syntax == syntax_id && node == own_result;
+            if returned_copy || copy_syntax > syntax_id || (earlier_only && copy_syntax == syntax_id) ||
+                SemanticAstCollectionExclusiveCompilerCloneNodeSelected(compiler_clone_expression_node_ids, node) {
+                continue;
+            }
+            let root: Int = MapGet(copies, root_row);
+            let holder: Int = MapGet(copies, holder_row);
+            let source_field: Int = MapGet(copies, source_field_row);
+            let destination_field: Int = MapGet(copies, destination_field_row);
+            var joined: Int = 0;
+            var joined_part: Int = -1;
+            if root == binding && (source_field < 0 || part < 0 || source_field == part) {
+                joined = holder;
+                joined_part = destination_field;
+            } else if holder == binding && (destination_field < 0 || part < 0 || destination_field == part) {
+                joined = root;
+                joined_part = source_field;
+            }
+            if joined_part < -1 { joined_part = -1; }
+            if source_field == -1 && destination_field == -1 { joined_part = part; }
+            if joined <= 0 || joined == changed { continue; }
+            var seen: Bool = false;
+            var member: Int = 0;
+            while member < ArrayLength(bindings) && !seen {
+                seen = bindings[member] == joined && (parts[member] == -1 || parts[member] == joined_part);
+                member = member + 1;
+            }
+            if !seen {
+                ArrayPush(bindings, joined);
+                ArrayPush(parts, joined_part);
+            }
+        }
+    }
+    return false;
+}

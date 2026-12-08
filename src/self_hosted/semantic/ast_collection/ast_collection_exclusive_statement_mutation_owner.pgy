@@ -3,6 +3,7 @@
 // ast_collection_exclusive_value_mutation_owner.pgy.
 import "ast_collection_exclusive_value_mutation_owner.pgy";
 import "ast_collection_call_effect_fact_owner.pgy";
+import "ast_collection_exclusive_copy_family_owner.pgy";
 
 struct SemanticAstCollectionExclusiveStatementMutationProof {
     ok: Bool;
@@ -157,17 +158,27 @@ func SemanticAstCollectionExclusiveSelectCopiesBeforeMutation(
             let root: Int = MapGet(copies, root_row);
             let holder: Int = MapGet(copies, holder_row);
             var other: Int = 0;
+            var other_part: Int = -1;
             if root == changed_binding {
                 other = holder;
+                other_part = MapGet(copies, destination_field_row);
             } else if holder == changed_binding {
                 other = root;
+                other_part = MapGet(copies, source_field_row);
             }
+            // A binding further along the copy chain may read the storage
+            // too (ast_collection_exclusive_copy_family_owner.pgy).
             if other > 0 &&
-                !SemanticAstCollectionExclusiveBindingUnreadAfter(
+                (!SemanticAstCollectionExclusiveBindingUnreadAfter(
                     artifact, signatures, locals, inferred_types, surfaces,
                     MapGet(surface_starts, function_key),
                     MapGet(surface_ends, function_key), function_id,
-                    syntax_id, false, 0, no_uses, false, other) {
+                    syntax_id, false, 0, no_uses, false, other) ||
+                SemanticAstCollectionExclusiveCopyFamilyReadAfter(
+                    artifact, signatures, locals, inferred_types, surfaces, copies,
+                    compiler_clone_expression_node_ids, MapGet(surface_starts, function_key),
+                    MapGet(surface_ends, function_key), function_id, syntax_id,
+                    earlier_only, own_result, changed_binding, other, other_part)) {
                 SemanticAstCollectionExclusiveSelectCompilerCloneNode(
                     compiler_clone_expression_node_ids,
                     MapGet(copies, node_row));
