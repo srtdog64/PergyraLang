@@ -12,7 +12,8 @@
 # printed the written value. The write-through owner
 # (ast_collection_exclusive_formal_write_through_owner.pgy) now moves the
 # formal whatever else the routine reads, as a write through the member path
-# itself already did:
+# itself already did, unless the routine uses the formal at or after the
+# write: then the alias is copied where it is taken, and the formal stays:
 #   - alias_writes_formal: seven routines that wrote through an alias and
 #     also read the formal (a sibling field, a field before or after the
 #     write, the written path before the write, an element, a condition, an
@@ -21,11 +22,17 @@
 #     (`var arena = graph.arena; ArraySet(arena.texts, 1, "y")`);
 #   - alias_write_controls: a later read of the written path (the alias is
 #     copied where it is taken), a read of an enclosing path, and no other
-#     read; these printed native's output before the change.
+#     read; these printed native's output before the change;
+#   - alias_copy_keeps_formal: an alias written in place, then the whole
+#     formal read, as the compiler's own field rebinding does. The alias is a
+#     copy, so the formal does not move, and neither does the record that
+#     hands its member path on. The driver that moved it refused the caller,
+#     which hands that routine a member copy of a record Clone cannot copy
+#     whole (boundary unproved_exclusive_sink_entry).
 # Each program prints native C's output on native LLVM and default C/LLVM.
 # Default LLVM has no general emitter row for a write through a record-member
-# alias yet: it must print native's output for record_alias_write or refuse
-# it at codegen (CODEGEN ERROR).
+# alias yet: it must print native's output for record_alias_write and
+# alias_copy_keeps_formal or refuse them at codegen (CODEGEN ERROR).
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -199,6 +206,42 @@ func Main() -> Void {
     Log(g2.arena.kinds[1]);
 }
 PGY
+program alias_copy_keeps_formal <<'PGY'
+struct Wide {
+    graph: Graph;
+    others: Array<Arena>;
+}
+
+struct Holder {
+    wide: Wide;
+    ok: Bool;
+}
+
+func BindArena(arena: Arena) -> Arena {
+    var kinds: Array<Int> = arena.kinds;
+    ArraySet(kinds, 1, 9);
+    var bound: Arena = arena;
+    bound.kinds = kinds;
+    return bound;
+}
+
+func Rebind(wide: Wide) -> Wide {
+    let arena: Arena = BindArena(wide.graph.arena);
+    var out: Wide = wide;
+    out.graph = Graph(wide.graph.ok, arena);
+    return out;
+}
+
+func Main() -> Void {
+    let holder: Holder = Holder(Wide(Graph(true, Arena([0, 1, 1], ["a", "2", "c"])), [Arena([5], ["d"])]), true);
+    var wide: Wide = holder.wide;
+    let rebound: Wide = Rebind(wide);
+    wide = rebound;
+    Log(wide.graph.arena.kinds[1]);
+    Log(holder.wide.graph.arena.kinds[1]);
+    Log(ArrayLength(wide.others));
+}
+PGY
 
 flags_for() {
     case "$1" in
@@ -257,5 +300,6 @@ matches_native() {
 matches_native alias_writes_formal
 matches_native record_alias_write llvm-may-refuse
 matches_native alias_write_controls
+matches_native alias_copy_keeps_formal llvm-may-refuse
 
-echo "[$LABEL] 8 alias writes that also read the formal and 3 controls print native C's output on native LLVM and default C/LLVM (default LLVM prints it or refuses the record-member alias at codegen): PASS"
+echo "[$LABEL] 8 alias writes that also read the formal, 3 controls and a copied alias that keeps its formal print native C's output on native LLVM and default C/LLVM (default LLVM prints it or refuses the record-member alias and the nested record at codegen): PASS"

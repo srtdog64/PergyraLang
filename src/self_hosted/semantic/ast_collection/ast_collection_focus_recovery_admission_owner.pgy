@@ -190,8 +190,18 @@ func SemanticAstCollectionFocusRecoverySelectionCurrent(
     row = 0;
     while row < ArrayLength(keys) {
         let key: String = keys[row];
-        if MapGet(selection, key) != 1 || key == "unconverged" { return false; }
-        if StartsWith(key, "rebound:") {
+        // A local the summary counts as a copy instead of a move of its formal
+        // maps to the node its Clone lands at (SemanticAstCollectionExclusiveLocalWriteCopied).
+        let copy_row: Bool = StartsWith(key, "alias_copy:");
+        if key == "unconverged" || (copy_row && MapGet(selection, key) < 0) ||
+            (!copy_row && MapGet(selection, key) != 1) { return false; }
+        if copy_row {
+            if !MapHas(rows, Substring(key, 11, StringLength(key) - 11)) { return false; }
+        } else if StartsWith(key, "alias_shared:") {
+            let shared_tail: String = Substring(key, 13, StringLength(key) - 13);
+            let colon: Int = StringIndexOf(shared_tail, ":");
+            if colon <= 0 || !MapHas(rows, Substring(shared_tail, 0, colon)) { return false; }
+        } else if StartsWith(key, "rebound:") {
             if !MapHas(rows, Substring(key, 8, StringLength(key) - 8)) { return false; }
         } else if StartsWith(key, "root:") {
             if !MapHas(bindings, Substring(key, 5, StringLength(key) - 5)) { return false; }

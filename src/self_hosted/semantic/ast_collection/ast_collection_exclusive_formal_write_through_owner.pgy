@@ -2,17 +2,18 @@
 // inout formal that writes in place) through a member alias, a member path
 // or a local holding a by-value formal's storage writes the caller's storage.
 // Native copies the alias where it is taken when the routine reads the
-// written path again after the write (decision
-// 2026-11-12_unwritten_field_copy_is_a_copy); the copy owners land that
-// Clone, and the alias it lands on is a fresh value, not a member alias.
+// alias's root again after the write (decision
+// 2026-11-12_unwritten_field_copy_is_a_copy). The copy owners select that
+// Clone; the summary, which runs before any plan, counts such a write as a
+// move of nothing (SemanticAstCollectionExclusiveLocalWriteCopied), and the
+// plan refuses where the Clone it counted on was not selected.
 // Every other write through an alias counts as a write of the formal, which
 // moves it (decisions 2026-10-19_path_aliases_follow_the_formal,
 // 2026-10-21_array_sort_permutes_in_place and
 // 2026-10-22_moved_argument_used_again_is_copied), as a write through a
 // member path does, whatever else the routine reads: a read of the formal
-// that the copy owners do not copy for, such as another field or a read
-// before the write, left the caller's storage shared and the caller saw the
-// write. This owner answers when such a write moves: the formal is
+// only before the write left the caller's storage shared, and the caller saw
+// the write. This owner answers when such a write moves: the formal is
 // by-value and Clone copies it whole. Every other write keeps the sharing
 // the analysis admitted before. The rule below for every in-place write
 // (what it records and which binding it moves) is read by the
@@ -20,6 +21,7 @@
 // for call-form writes, ArraySet statements and indexed assignments alike.
 import "ast_collection_exclusive_value_field_read_owner.pgy";
 import "ast_collection_exclusive_compiler_clone_owner.pgy";
+import "ast_collection_exclusive_growth_record_owner.pgy";
 
 func SemanticAstCollectionExclusiveWriteThroughMovesFormal(
     ref signatures: SemanticAstFunctionSignatureFacts, ref constructors: SemanticAstNominalConstructorFacts,
@@ -78,13 +80,18 @@ struct SemanticAstCollectionExclusiveInPlaceWrite {
 //   or is refused (2026-10-22_moved_argument_used_again_is_copied). A member
 //   path of an inout formal writes the caller's place: recorded as written.
 // - A member alias of a formal, or a local holding a formal's storage, moves
-//   what the write-through owner says it moves.
+//   what the write-through owner says it moves, unless the local is a copy
+//   (SemanticAstCollectionExclusiveLocalWriteCopied).
+// `syntax_id` is the statement of the write.
 func SemanticAstCollectionExclusiveInPlaceWriteAt(
-    ref signatures: SemanticAstFunctionSignatureFacts, ref constructors: SemanticAstNominalConstructorFacts,
-    ref locals: SemanticAstLocalBindingFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
-    ref origins: Array<Int>, ref source_binding_syntax_ids: Array<Int>,
-    ref dep_locals: Array<Int>, ref dep_formals: Array<Int>, function_id: Int,
-    place: SemanticAstCollectionAggregateSinkPlace, in_place: Bool, inout mutating: HashMap<String, Int>
+    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref assignments: SemanticAstAssignmentFacts, ref surface_starts: HashMap<String, Int>,
+    ref surface_ends: HashMap<String, Int>, ref copies: HashMap<String, Int>, ref origins: Array<Int>,
+    ref source_binding_syntax_ids: Array<Int>, ref dep_locals: Array<Int>, ref dep_formals: Array<Int>,
+    function_id: Int, syntax_id: Int, place: SemanticAstCollectionAggregateSinkPlace, in_place: Bool,
+    inout mutating: HashMap<String, Int>
 ) -> SemanticAstCollectionExclusiveInPlaceWrite {
     let none: SemanticAstCollectionExclusiveInPlaceWrite = SemanticAstCollectionExclusiveInPlaceWrite(true, false, 0, "*");
     if !place.ok || place.temporary { return none; }
@@ -120,7 +127,76 @@ func SemanticAstCollectionExclusiveInPlaceWriteAt(
             dep_locals, dep_formals, function_id, through) {
         return none;
     }
+    if ArrayLength(place.chain) == 0 && SemanticAstCollectionExclusiveLocalWriteCopied(artifact, signatures,
+            constructors, locals, inferred_types, surfaces, assignments, surface_starts, surface_ends, copies,
+            function_id, syntax_id, place.key, mutating) {
+        return none;
+    }
     return SemanticAstCollectionExclusiveInPlaceWrite(true, false, through, field);
+}
+
+// The Array local at `row`, written whole at `syntax_id`, is a copy of the
+// member path that defines it (`var ids = rows.ids`, decision
+// 2026-11-12_unwritten_field_copy_is_a_copy) when the routine uses that
+// path's root binding at or after the write. The copy owners record that
+// definition as a copy site and select its Clone for such a write
+// (SemanticAstCollectionExclusiveSelectCopiesBeforeMutation), so the write
+// reaches no storage of the root and moves nothing. The summary records the
+// node the Clone lands at ("alias_copy:<row>"), and the plan refuses at the
+// definition when it did not select that Clone. The write moves what it
+// moved before ("alias_shared:<row>:<syntax_id>") when the local is not an
+// Array Clone copies whole, is rebound by a whole assignment, or is assigned
+// back to its path, or when no such copy site defines it.
+func SemanticAstCollectionExclusiveLocalWriteCopied(
+    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref assignments: SemanticAstAssignmentFacts, ref surface_starts: HashMap<String, Int>,
+    ref surface_ends: HashMap<String, Int>, ref copies: HashMap<String, Int>, function_id: Int, syntax_id: Int,
+    row: Int, inout mutating: HashMap<String, Int>
+) -> Bool {
+    let copied_key: String = Concat("alias_copy:", ToString(row));
+    if MapHas(mutating, copied_key) { return true; }
+    let shared_key: String = Concat("alias_shared:", Concat(ToString(row), Concat(":", ToString(syntax_id))));
+    if MapHas(mutating, shared_key) { return false; }
+    let function_key: String = ToString(function_id);
+    if row < 0 || row >= ArrayLength(locals.node_ids) || !SemanticArrayTypeNameAt(inferred_types, row) ||
+        MapHas(mutating, Concat("rebound:", ToString(row))) || !MapHas(surface_starts, function_key) ||
+        !MapHas(surface_ends, function_key) || MapGet(surface_starts, function_key) < 0 ||
+        !SemanticAstCollectionExclusiveCloneCopiesWhole(constructors, inferred_types[row], 0) {
+        MapSet(mutating, shared_key, 1);
+        return false;
+    }
+    let value: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, locals.node_ids[row], AstExpressionLaneValue());
+    if !IsSome(value) { MapSet(mutating, shared_key, 1); return false; }
+    let source: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionAggregateSinkPlaceForNode(
+        artifact, signatures, locals, inferred_types, surfaces, function_id, locals.node_ids[row], UnwrapOption(value));
+    let source_root: Int = SemanticAstCollectionExclusivePlaceRoot(locals, source);
+    // The copy site the copy owners recorded for this definition.
+    let site_prefix: String = Concat("copy_site_function_site:", Concat(function_key, ":"));
+    let sites: Int = SemanticAstCollectionExclusiveCopyCount(copies, Concat("copy_site_function_count:", function_key));
+    var found: Bool = false;
+    var position: Int = 0;
+    while position < sites && !found && source.ok && !source.temporary && ArrayLength(source.chain) > 0 {
+        let site: String = ToString(SemanticAstCollectionExclusiveCopyCount(copies, Concat(site_prefix, ToString(position))));
+        found = SemanticAstCollectionExclusiveCopyCount(copies, Concat("copy_site_holder:", site)) == locals.node_ids[row] &&
+            SemanticAstCollectionExclusiveCopyCount(copies, Concat("copy_site_root:", site)) == source_root &&
+            MapHas(copies, Concat("copy_site_node:", site)) &&
+            MapGet(copies, Concat("copy_site_node:", site)) == UnwrapOption(value) &&
+            SemanticAstCollectionExclusiveCopyCount(copies, Concat("copy_site_syntax:", site)) < syntax_id;
+        position = position + 1;
+    }
+    let no_uses: Array<Int> = [];
+    if !found || SemanticAstCollectionExclusiveWriteBackCopy(artifact, signatures, locals, inferred_types, surfaces,
+            assignments, function_id, locals.node_ids[row]) ||
+        SemanticAstCollectionExclusiveBindingUnreadAfter(artifact, signatures, locals, inferred_types, surfaces,
+            MapGet(surface_starts, function_key), MapGet(surface_ends, function_key), function_id, syntax_id,
+            false, 0, no_uses, false, source_root) {
+        MapSet(mutating, shared_key, 1);
+        return false;
+    }
+    MapSet(mutating, copied_key, UnwrapOption(value));
+    return true;
 }
 
 // The first field a member alias names, or "*" when its value is not a plain

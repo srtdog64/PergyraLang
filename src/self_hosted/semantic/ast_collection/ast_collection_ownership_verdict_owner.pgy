@@ -298,7 +298,8 @@ func SemanticAstCollectionOwnershipVerdictFromResolvedFactsWithFormalEffects(
         formal_effects.effects,
         statements, assignments, origins, source_binding_syntax_ids,
         exclusive_values.dep_locals, exclusive_values.dep_formals, exclusive_values.dep_paths,
-        exclusive_values.paths, exclusive_values.carrying, growth_sites);
+        exclusive_values.paths, exclusive_values.carrying, exclusive_values.surface_starts,
+        exclusive_values.surface_ends, exclusive_values.copies, growth_sites);
     exclusive_values.growth_sites = growth_sites;
     if !exclusive_values.ok || MapHas(mutating_formals, "unconverged") {
         return SemanticAstCollectionOwnershipVerdictError(

@@ -16,7 +16,9 @@ func SemanticAstCollectionMutatingFormals(
     ref statements: SemanticAstStatementFacts, ref assignments: SemanticAstAssignmentFacts,
     ref origins: Array<Int>, ref source_binding_syntax_ids: Array<Int>,
     ref dep_locals: Array<Int>, ref dep_formals: Array<Int>, ref dep_paths: Array<Int>, ref paths: Array<String>,
-    ref carrying: HashMap<String, Int>, inout growth_sites: HashMap<String, Int>
+    ref carrying: HashMap<String, Int>, ref surface_starts: HashMap<String, Int>,
+    ref surface_ends: HashMap<String, Int>, ref copies: HashMap<String, Int>,
+    inout growth_sites: HashMap<String, Int>
 ) -> HashMap<String, Int> {
     var mutating: HashMap<String, Int> = MapNew();
     var dependency_row: Int = 0;
@@ -107,9 +109,10 @@ func SemanticAstCollectionMutatingFormals(
                                 (formal.ok && MapHas(mutating, Concat("w:", ToString(formal.syntax_id))));
                             if writes && root_id == 0 {
                                 let write: SemanticAstCollectionExclusiveInPlaceWrite =
-                                    SemanticAstCollectionExclusiveInPlaceWriteAt(signatures, constructors, locals,
-                                        surfaces, origins, source_binding_syntax_ids, dep_locals, dep_formals,
-                                        function_id, place, in_place, mutating);
+                                    SemanticAstCollectionExclusiveInPlaceWriteAt(artifact, signatures, constructors,
+                                        locals, inferred_types, surfaces, assignments, surface_starts, surface_ends,
+                                        copies, origins, source_binding_syntax_ids, dep_locals, dep_formals,
+                                        function_id, syntax_id, place, in_place, mutating);
                                 if !write.ok { MapSet(mutating, "unconverged", 1); return mutating; }
                                 if write.written { changed = true; }
                                 if write.root > 0 { root_id = write.root; field = write.field; }
@@ -160,8 +163,9 @@ func SemanticAstCollectionMutatingFormals(
                 let assigned: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionExclusiveStatementTargetPlace(
                     artifact, signatures, locals, inferred_types, surfaces, assigned_function, assigned_syntax);
                 let write: SemanticAstCollectionExclusiveInPlaceWrite = SemanticAstCollectionExclusiveInPlaceWriteAt(
-                    signatures, constructors, locals, surfaces, origins, source_binding_syntax_ids, dep_locals,
-                    dep_formals, assigned_function, assigned, true, mutating);
+                    artifact, signatures, constructors, locals, inferred_types, surfaces, assignments, surface_starts,
+                    surface_ends, copies, origins, source_binding_syntax_ids, dep_locals, dep_formals, assigned_function,
+                    assigned_syntax, assigned, true, mutating);
                 if !write.ok { MapSet(mutating, "unconverged", 1); return mutating; }
                 if write.written { changed = true; }
                 if write.root > 0 {
@@ -183,8 +187,9 @@ func SemanticAstCollectionMutatingFormals(
                 let written: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionExclusiveStatementTargetPlace(
                     artifact, signatures, locals, inferred_types, surfaces, set_function, set_syntax);
                 let write: SemanticAstCollectionExclusiveInPlaceWrite = SemanticAstCollectionExclusiveInPlaceWriteAt(
-                    signatures, constructors, locals, surfaces, origins, source_binding_syntax_ids, dep_locals,
-                    dep_formals, set_function, written, true, mutating);
+                    artifact, signatures, constructors, locals, inferred_types, surfaces, assignments, surface_starts,
+                    surface_ends, copies, origins, source_binding_syntax_ids, dep_locals, dep_formals, set_function,
+                    set_syntax, written, true, mutating);
                 if !write.ok { MapSet(mutating, "unconverged", 1); return mutating; }
                 if write.written { changed = true; }
                 if write.root > 0 {

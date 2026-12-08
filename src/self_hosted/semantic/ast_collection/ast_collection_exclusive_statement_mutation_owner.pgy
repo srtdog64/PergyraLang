@@ -384,6 +384,18 @@ func SemanticAstCollectionExclusivePlanMutationCopies(
                 artifact, signatures, locals, inferred_types, surfaces, values.surface_starts, values.surface_ends,
                 values.copies, clone_nodes, function_id, syntax_id, root, false, -1) { return syntax_id; }
     }
+    // A local the mutating-formal summary counted as a copy instead of a move
+    // of its formal (SemanticAstCollectionExclusiveLocalWriteCopied) has its
+    // Clone selected by now; one that has not refuses at its definition.
+    var row: Int = 0;
+    while row < ArrayLength(locals.node_ids) {
+        let copied_key: String = Concat("alias_copy:", ToString(row));
+        if MapHas(mutating, copied_key) &&
+            !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(clone_nodes, MapGet(mutating, copied_key)) {
+            return locals.node_ids[row];
+        }
+        row = row + 1;
+    }
     return 0;
 }
 
