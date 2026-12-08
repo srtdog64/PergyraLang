@@ -2,85 +2,49 @@
 // inout formal that writes in place) through a member alias, a member path
 // or a local holding a by-value formal's storage writes the caller's storage.
 // Native copies the alias where it is taken when the routine reads the
-// formal again (decision 2026-11-12_unwritten_field_copy_is_a_copy), and
-// otherwise counts the write as a write of the formal, which moves it
-// (decisions 2026-10-21_array_sort_permutes_in_place and
-// 2026-10-22_moved_argument_used_again_is_copied). This owner answers the
-// second case: the formal is by-value, Clone copies it whole, and no
-// statement of the routine other than the write and the aliases' own
-// definitions names it. Every other write keeps the sharing the analysis
-// admitted before. The rule below for every in-place write (what it records
-// and which binding it moves) is read by the mutating-formal summary
-// (ast_collection_exclusive_value_growth_owner.pgy) for call-form writes,
-// ArraySet statements and indexed assignments alike.
+// written path again after the write (decision
+// 2026-11-12_unwritten_field_copy_is_a_copy); the copy owners land that
+// Clone, and the alias it lands on is a fresh value, not a member alias.
+// Every other write through an alias counts as a write of the formal, which
+// moves it (decisions 2026-10-19_path_aliases_follow_the_formal,
+// 2026-10-21_array_sort_permutes_in_place and
+// 2026-10-22_moved_argument_used_again_is_copied), as a write through a
+// member path does, whatever else the routine reads: a read of the formal
+// that the copy owners do not copy for, such as another field or a read
+// before the write, left the caller's storage shared and the caller saw the
+// write. This owner answers when such a write moves: the formal is
+// by-value and Clone copies it whole. Every other write keeps the sharing
+// the analysis admitted before. The rule below for every in-place write
+// (what it records and which binding it moves) is read by the
+// mutating-formal summary (ast_collection_exclusive_value_growth_owner.pgy)
+// for call-form writes, ArraySet statements and indexed assignments alike.
 import "ast_collection_exclusive_value_field_read_owner.pgy";
 import "ast_collection_exclusive_compiler_clone_owner.pgy";
 
 func SemanticAstCollectionExclusiveWriteThroughMovesFormal(
     ref signatures: SemanticAstFunctionSignatureFacts, ref constructors: SemanticAstNominalConstructorFacts,
-    ref locals: SemanticAstLocalBindingFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
-    ref origins: Array<Int>, ref dep_locals: Array<Int>, function_id: Int, syntax_id: Int, formal_id: Int
+    function_id: Int, formal_id: Int
 ) -> Bool {
     let formal: Option<Int> = SemanticAstCollectionExclusiveFormalIndex(signatures, function_id, formal_id);
-    if !IsSome(formal) || signatures.param_modes[UnwrapOption(formal)] != 0 ||
-        !SemanticAstCollectionExclusiveCloneCopiesWhole(constructors, signatures.param_types[UnwrapOption(formal)], 0) {
-        return false;
-    }
-    var surface: Int = 0;
-    while surface < ArrayLength(surfaces.node_ids) {
-        let statement: Int = surfaces.node_ids[surface];
-        // An alias's own definition names the formal; it is the copy, not a read.
-        let declared: Option<Int> = SemanticAstLocalBindingIndexForNode(locals, statement);
-        var alias_definition: Bool = IsSome(declared) && UnwrapOption(declared) < ArrayLength(origins) &&
-            origins[UnwrapOption(declared)] == SemanticAstCollectionOriginMemberMove();
-        var dependency: Int = 0;
-        while IsSome(declared) && dependency < ArrayLength(dep_locals) {
-            if dep_locals[dependency] == statement { alias_definition = true; }
-            dependency = dependency + 1;
-        }
-        if surfaces.function_node_ids[surface] == function_id && statement != syntax_id && !alias_definition {
-            var lane: Int = 0;
-            while lane < 3 {
-                let slot: Int = surface * 3 + lane;
-                if slot < ArrayLength(surfaces.expression_graph.has_roots) && surfaces.expression_graph.has_roots[slot] {
-                    let root: Int = surfaces.expression_graph.roots[slot];
-                    let start: Option<Int> = SemanticExpressionGraphSubtreeStart(surfaces.expression_graph, root);
-                    var node: Int = root + 1;
-                    if IsSome(start) { node = UnwrapOption(start); }
-                    while node <= root {
-                        if node < ArrayLength(surfaces.expression_graph.arena.identities.binding_syntax_ids) &&
-                            surfaces.expression_graph.arena.identities.binding_syntax_ids[node] == formal_id {
-                            return false;
-                        }
-                        node = node + 1;
-                    }
-                }
-                lane = lane + 1;
-            }
-        }
-        surface = surface + 1;
-    }
-    return true;
+    return IsSome(formal) && signatures.param_modes[UnwrapOption(formal)] == 0 &&
+        SemanticAstCollectionExclusiveCloneCopiesWhole(constructors, signatures.param_types[UnwrapOption(formal)], 0);
 }
 
 // The root a write goes through moves: a formal that moves, or a local whose
 // every held formal moves.
 func SemanticAstCollectionExclusiveWriteThroughMovesRoot(
     ref signatures: SemanticAstFunctionSignatureFacts, ref constructors: SemanticAstNominalConstructorFacts,
-    ref locals: SemanticAstLocalBindingFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
-    ref origins: Array<Int>, ref dep_locals: Array<Int>, ref dep_formals: Array<Int>,
-    function_id: Int, syntax_id: Int, through: Int
+    ref dep_locals: Array<Int>, ref dep_formals: Array<Int>, function_id: Int, through: Int
 ) -> Bool {
-    if SemanticAstCollectionExclusiveWriteThroughMovesFormal(signatures, constructors, locals, surfaces,
-            origins, dep_locals, function_id, syntax_id, through) {
+    if SemanticAstCollectionExclusiveWriteThroughMovesFormal(signatures, constructors, function_id, through) {
         return true;
     }
     var held: Bool = false;
     var row: Int = 0;
     while row < ArrayLength(dep_locals) && row < ArrayLength(dep_formals) {
         if dep_locals[row] == through {
-            if !SemanticAstCollectionExclusiveWriteThroughMovesFormal(signatures, constructors, locals, surfaces,
-                    origins, dep_locals, function_id, syntax_id, dep_formals[row]) {
+            if !SemanticAstCollectionExclusiveWriteThroughMovesFormal(signatures, constructors,
+                    function_id, dep_formals[row]) {
                 return false;
             }
             held = true;
@@ -101,7 +65,7 @@ struct SemanticAstCollectionExclusiveInPlaceWrite {
     field: String;
 }
 
-// An in-place write at `syntax_id` through `place`: ArraySet, ArraySort,
+// An in-place write through `place`: ArraySet, ArraySort,
 // ArrayReverse or an indexed assignment (`in_place`), or a hand-off to a
 // formal written so.
 // - A whole formal written in place, or an inout one handed to such a formal,
@@ -119,7 +83,7 @@ func SemanticAstCollectionExclusiveInPlaceWriteAt(
     ref signatures: SemanticAstFunctionSignatureFacts, ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref origins: Array<Int>, ref source_binding_syntax_ids: Array<Int>,
-    ref dep_locals: Array<Int>, ref dep_formals: Array<Int>, function_id: Int, syntax_id: Int,
+    ref dep_locals: Array<Int>, ref dep_formals: Array<Int>, function_id: Int,
     place: SemanticAstCollectionAggregateSinkPlace, in_place: Bool, inout mutating: HashMap<String, Int>
 ) -> SemanticAstCollectionExclusiveInPlaceWrite {
     let none: SemanticAstCollectionExclusiveInPlaceWrite = SemanticAstCollectionExclusiveInPlaceWrite(true, false, 0, "*");
@@ -152,8 +116,8 @@ func SemanticAstCollectionExclusiveInPlaceWriteAt(
         through = source_binding_syntax_ids[place.key];
         field = SemanticAstCollectionExclusiveAliasField(surfaces, locals, mutating, place.key);
     }
-    if !SemanticAstCollectionExclusiveWriteThroughMovesRoot(signatures, constructors, locals, surfaces, origins,
-            dep_locals, dep_formals, function_id, syntax_id, through) {
+    if !SemanticAstCollectionExclusiveWriteThroughMovesRoot(signatures, constructors,
+            dep_locals, dep_formals, function_id, through) {
         return none;
     }
     return SemanticAstCollectionExclusiveInPlaceWrite(true, false, through, field);

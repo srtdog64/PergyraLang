@@ -109,7 +109,7 @@ func SemanticAstCollectionMutatingFormals(
                                 let write: SemanticAstCollectionExclusiveInPlaceWrite =
                                     SemanticAstCollectionExclusiveInPlaceWriteAt(signatures, constructors, locals,
                                         surfaces, origins, source_binding_syntax_ids, dep_locals, dep_formals,
-                                        function_id, syntax_id, place, in_place, mutating);
+                                        function_id, place, in_place, mutating);
                                 if !write.ok { MapSet(mutating, "unconverged", 1); return mutating; }
                                 if write.written { changed = true; }
                                 if write.root > 0 { root_id = write.root; field = write.field; }
@@ -161,7 +161,7 @@ func SemanticAstCollectionMutatingFormals(
                     artifact, signatures, locals, inferred_types, surfaces, assigned_function, assigned_syntax);
                 let write: SemanticAstCollectionExclusiveInPlaceWrite = SemanticAstCollectionExclusiveInPlaceWriteAt(
                     signatures, constructors, locals, surfaces, origins, source_binding_syntax_ids, dep_locals,
-                    dep_formals, assigned_function, assigned_syntax, assigned, true, mutating);
+                    dep_formals, assigned_function, assigned, true, mutating);
                 if !write.ok { MapSet(mutating, "unconverged", 1); return mutating; }
                 if write.written { changed = true; }
                 if write.root > 0 {
@@ -184,7 +184,7 @@ func SemanticAstCollectionMutatingFormals(
                     artifact, signatures, locals, inferred_types, surfaces, set_function, set_syntax);
                 let write: SemanticAstCollectionExclusiveInPlaceWrite = SemanticAstCollectionExclusiveInPlaceWriteAt(
                     signatures, constructors, locals, surfaces, origins, source_binding_syntax_ids, dep_locals,
-                    dep_formals, set_function, set_syntax, written, true, mutating);
+                    dep_formals, set_function, written, true, mutating);
                 if !write.ok { MapSet(mutating, "unconverged", 1); return mutating; }
                 if write.written { changed = true; }
                 if write.root > 0 {
