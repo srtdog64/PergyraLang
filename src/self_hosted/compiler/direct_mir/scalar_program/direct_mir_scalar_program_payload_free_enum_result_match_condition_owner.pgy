@@ -92,8 +92,7 @@ func DirectMirScalarProgramPayloadFreeEnumResultMatchFromInstruction(
         DirectMirScalarProgramExprPayloadFreeEnumResultMatch(),
         CompilerAbiLayoutBoolTypeName(), value_node, -1,
         binding_local + local_offset, -1, variant, "", -1, -1);
-    ArraySet(graph_counts, expression_row,
-        facts.graph_counts[expression_row] + 1);
+    ArraySet(graph_counts, expression_row, graph_counts[expression_row] + 1);
     ArraySet(graph_roots, expression_row, condition_node);
     return DirectMirScalarProgramExpressionSet(
         true, 0, facts.graph_global_rows, facts.graph_starts,
