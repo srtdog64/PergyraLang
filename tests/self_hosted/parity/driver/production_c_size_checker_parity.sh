@@ -98,18 +98,17 @@ PERGYRA_JSON="$(printf '%s\n' "$PERGYRA_OUT" \
     | grep -F 'pgy.selfhost.production-c-size.v1' \
     | tail -n 1)"
 PERGYRA_JSON="${PERGYRA_JSON%$'\r'}"
-# Tolerance: replace `"max_lines":N` in both expected and actual with
-# `"max_lines":<NORM>` before comparing. The exact maximum line count
-# legitimately shifts every time a production .c file grows or shrinks
-# (a couple of bytes per dev cycle), and chasing it through the fixture on
-# every commit is dev-cost without invariant gain. The synthetic over-cap
-# fixture below proves the cap semantics without reimplementing the clean
-# count in shell.
+# Tolerance: replace `"max_lines":N` and `"c_files":N` in both expected and
+# actual with `<NORM>` before comparing. The maximum line count shifts every
+# time a production .c file grows or shrinks, and the file count every time
+# one is added or removed; pinning either is a count of the tree, not a
+# behaviour (the pinned 1069 had gone stale at 1246). The clean run still
+# checks `ok`, `violations` and `findings`, and the synthetic over-cap
+# fixture below proves the cap semantics.
 EXPECTED_JSON_NORM_FILE="$PERGYRA_TOOL_BUILD_DIR/expected.clean.normalized.json"
-PERGYRA_JSON_NORM="$(printf '%s' "$PERGYRA_JSON" \
-    | sed -E 's/"max_lines":[0-9]+/"max_lines":<NORM>/')"
-sed -E 's/"max_lines":[0-9]+/"max_lines":<NORM>/' \
-    "$EXPECTED_JSON_FILE" > "$EXPECTED_JSON_NORM_FILE"
+NORM_COUNTS='s/"max_lines":[0-9]+/"max_lines":<NORM>/; s/"c_files":[0-9]+/"c_files":<NORM>/'
+PERGYRA_JSON_NORM="$(printf '%s' "$PERGYRA_JSON" | sed -E "$NORM_COUNTS")"
+sed -E "$NORM_COUNTS" "$EXPECTED_JSON_FILE" > "$EXPECTED_JSON_NORM_FILE"
 pgy_selfhost_compare_expected_text_artifact_with_owner \
     "self-host-parity:production-c-size" \
     "$PERGYRA_TOOL_BUILD_DIR" \
