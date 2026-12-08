@@ -5,6 +5,7 @@ import "ast_collection_ownership_statement_transition_owner.pgy";
 import "ast_collection_lifetime_event_order_owner.pgy";
 import "ast_collection_indexed_string_borrow_owner.pgy";
 import "ast_collection_indexed_string_borrow_element_release_owner.pgy";
+import "ast_collection_indexed_string_borrow_list_release_owner.pgy";
 import "ast_collection_map_payload_use_owner.pgy";
 import "ast_collection_aggregate_release_transition_owner.pgy";
 import "../ast_owned_string_literal_transfer_owner.pgy";
@@ -48,7 +49,7 @@ func SemanticAstCollectionOwnershipScanIntoVerdict(
     ref definitions: SemanticAstCollectionDefinitionFacts,
     ref storage: SemanticAstCollectionStorageAuthorityFacts,
     ref moved_use: SemanticAstCollectionMemberMoveUse,
-    ref element_requirements: HashMap<String, Int>,
+    ref element_requirements: HashMap<String, Int>, ref list_releases: SemanticAstCollectionListElementReleaseFacts,
     ref field_requirements: SemanticAstCollectionAggregateFieldEntryRequirements,
     inout ownership: Array<Int>, inout dispositions: Array<Int>,
     inout origins: Array<Int>, inout transition_states: Array<Int>,
@@ -143,7 +144,7 @@ func SemanticAstCollectionOwnershipScanIntoVerdict(
                         released_fields.ok, released_fields.field_ids, released_fields.names,
                         ownership, origins, transition_states,
                         origin_syntax_ids,
-                        compiler_clone_expression_node_ids,
+                        compiler_clone_expression_node_ids, list_releases, indexed_string_borrows.list_released_loops,
                         root_slot, node);
                 if !owned_element_use.ok {
                     ArrayDrop(pending); ArrayDrop(prefixes);
@@ -312,9 +313,13 @@ func SemanticAstCollectionOwnershipScanIntoVerdict(
                     }
                     let released: SemanticAstCollectionOwnershipVerdict = SemanticAstIndexedStringBorrowReleaseAtCallCompletion(
                         artifact, signatures, locals, initializer_types.inferred_type_names, surfaces, assignments,
-                        definitions, storage, current_definitions, element_requirements, compiler_clone_expression_node_ids,
+                        definitions, storage, current_definitions, element_requirements, list_releases.freeing_formals, compiler_clone_expression_node_ids,
                         indexed_string_borrows, root_slot, step.completed_call, node);
                     if !released.ok { ArrayDrop(pending); ArrayDrop(prefixes); verdict = released; return; }
+                    let list_released: SemanticAstCollectionOwnershipVerdict = SemanticAstIndexedStringBorrowReleaseListElement(
+                        artifact, locals, initializer_types.inferred_type_names, surfaces, assignments,
+                        indexed_string_borrows, root_slot, step.completed_call, node);
+                    if !list_released.ok { ArrayDrop(pending); ArrayDrop(prefixes); verdict = list_released; return; }
                     let loop_use: SemanticAstCollectionOwnershipVerdict = SemanticAstMapStringPayloadLoopUseAtMutation(
                         artifact, locals, initializer_types.inferred_type_names, surfaces,
                         indexed_string_borrows, root_slot, node);

@@ -1,0 +1,152 @@
+// Where a routine may free List<String> elements
+// (docs/truth/decisions/2026-11-20_list_string_release_retires_unknown_loans.md).
+// A freeing formal is a List<String> formal of any mode but ref that its
+// routine hands to ListSet or ListRemove, or passes to such a formal of a
+// declared callee (a fixed point over the forwarding edges); keys are formal
+// syntax ids. When a call that hands an argument to one completes, the
+// caller's unknown-source String loans end, as after a ListSet in the caller
+// (element release owner). A releasing routine calls ListSet or ListRemove
+// or hands an argument to a freeing formal; keys are function syntax ids. A
+// String it binds from ListGet is copied where it is bound (owned element
+// escape owner), as native copies a let read of a released List element. A
+// releasing loop is a `for` or `while` statement whose body releases List
+// elements (list element read owner).
+import "../ast_expression/ast_expression_graph_call_view_owner.pgy";
+import "ast_collection_formal_effect_identity_owner.pgy";
+import "ast_collection_ownership_identity_owner.pgy";
+
+struct SemanticAstCollectionListElementReleaseFacts {
+    freeing_formals: HashMap<String, Int>;
+    releasing_functions: HashMap<String, Int>;
+    releasing_loops: HashMap<String, Int>;
+}
+
+// The nearest `for` or `while` statement of the routine that encloses the
+// node, or -1. Repeated from its result, it lists every enclosing loop.
+func SemanticAstCollectionEnclosingLoop(artifact: AstTreeArtifact, node: Int, function_id: Int) -> Int {
+    var ancestor: Option<Int> = TypedAstArenaParentId(artifact.arena, node);
+    var remaining: Int = artifact.count;
+    while IsSome(ancestor) && remaining > 0 && UnwrapOption(ancestor) != function_id {
+        if TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(ancestor), TypedAstKindForStmtTag()) ||
+            TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(ancestor), TypedAstKindWhileStmtTag()) {
+            return UnwrapOption(ancestor);
+        }
+        ancestor = TypedAstArenaParentId(artifact.arena, UnwrapOption(ancestor));
+        remaining = remaining - 1;
+    }
+    return -1;
+}
+
+// Records the routine and every loop that encloses the releasing statement.
+func SemanticAstCollectionListReleaseSite(
+    artifact: AstTreeArtifact, inout facts: SemanticAstCollectionListElementReleaseFacts, statement: Int, function_id: Int
+) -> Void {
+    MapSet(facts.releasing_functions, ToString(function_id), 1);
+    var enclosing: Int = SemanticAstCollectionEnclosingLoop(artifact, statement, function_id);
+    while enclosing >= 0 {
+        MapSet(facts.releasing_loops, ToString(enclosing), 1);
+        enclosing = SemanticAstCollectionEnclosingLoop(artifact, enclosing, function_id);
+    }
+}
+
+// The formal a List<String> argument leaf names, or 0.
+func SemanticAstCollectionListFormalForArgument(
+    ref signatures: SemanticAstFunctionSignatureFacts, ref graph: SemanticExpressionGraphFacts,
+    function_id: Int, argument: Int
+) -> Int {
+    let formal: SemanticAstCollectionFormalStorageIdentity = SemanticAstCollectionSourceFormalIdentity(
+        signatures, function_id, graph, argument);
+    if !formal.ok || formal.mode == 3 || formal.declared_type_name != "List<String>" { return 0; }
+    return formal.syntax_id;
+}
+
+func SemanticAstCollectionListElementReleaseFactsFor(
+    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref roots: SemanticCallSpineRoots
+) -> SemanticAstCollectionListElementReleaseFacts {
+    let freeing: HashMap<String, Int> = MapNew();
+    let releasing: HashMap<String, Int> = MapNew();
+    let loops: HashMap<String, Int> = MapNew();
+    var facts: SemanticAstCollectionListElementReleaseFacts =
+        SemanticAstCollectionListElementReleaseFacts(freeing, releasing, loops);
+    var sources: Array<Int> = [];
+    var targets: Array<Int> = [];
+    // Every argument a declared formal takes: its statement, routine and formal.
+    var call_statements: Array<Int> = [];
+    var call_functions: Array<Int> = [];
+    var call_targets: Array<Int> = [];
+    var last_root: Int = -1;
+    var slot: Int = 0;
+    while slot < ArrayLength(surfaces.expression_graph.roots) {
+        if surfaces.expression_graph.has_roots[slot] {
+            let root: Int = surfaces.expression_graph.roots[slot];
+            let function_id: Int = surfaces.function_node_ids[slot / 3];
+            var node: Int = last_root + 1;
+            while node <= root {
+                let kind: Option<Int> = SemanticExpressionGraphNodeKind(surfaces.expression_graph, node);
+                if !IsSome(kind) || UnwrapOption(kind) != AstExpressionNodeCall() || node >= ArrayLength(roots.root_nodes) {
+                    node = node + 1;
+                    continue;
+                }
+                let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, roots.root_nodes[node]);
+                if call.ok && call.call_node == node && ArrayLength(call.argument_nodes) > 0 {
+                    if SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, node, "ListSet") ||
+                        SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, node, "ListRemove") {
+                        SemanticAstCollectionListReleaseSite(artifact, facts, surfaces.node_ids[slot / 3], function_id);
+                        let seed: Int = SemanticAstCollectionListFormalForArgument(
+                            signatures, surfaces.expression_graph, function_id, call.argument_nodes[0]);
+                        if seed > 0 { MapSet(facts.freeing_formals, ToString(seed), 1); }
+                    } else {
+                        var ordinal: Int = 0;
+                        while ordinal < ArrayLength(call.argument_nodes) {
+                            let target: SemanticAstCollectionArgumentFormalTarget =
+                                SemanticAstCollectionArgumentFormalTargetForArgument(
+                                    signatures, surfaces.expression_graph, node, ordinal);
+                            if target.ok {
+                                ArrayPush(call_statements, surfaces.node_ids[slot / 3]);
+                                ArrayPush(call_functions, function_id);
+                                ArrayPush(call_targets, target.syntax_id);
+                                let source: Int = SemanticAstCollectionListFormalForArgument(
+                                    signatures, surfaces.expression_graph, function_id, call.argument_nodes[ordinal]);
+                                if source > 0 { ArrayPush(sources, source); ArrayPush(targets, target.syntax_id); }
+                            }
+                            ordinal = ordinal + 1;
+                        }
+                    }
+                }
+                node = node + 1;
+            }
+            last_root = root;
+        }
+        slot = slot + 1;
+    }
+    // Each round admits at least one new formal or stops.
+    var changed: Bool = true;
+    var remaining: Int = ArrayLength(sources) + 1;
+    while changed && remaining > 0 {
+        changed = false;
+        var edge: Int = 0;
+        while edge < ArrayLength(sources) {
+            if MapHas(facts.freeing_formals, ToString(targets[edge])) &&
+                !MapHas(facts.freeing_formals, ToString(sources[edge])) {
+                MapSet(facts.freeing_formals, ToString(sources[edge]), 1);
+                changed = true;
+            }
+            edge = edge + 1;
+        }
+        remaining = remaining - 1;
+    }
+    var pair: Int = 0;
+    while pair < ArrayLength(call_targets) {
+        if MapHas(facts.freeing_formals, ToString(call_targets[pair])) {
+            SemanticAstCollectionListReleaseSite(artifact, facts, call_statements[pair], call_functions[pair]);
+        }
+        pair = pair + 1;
+    }
+    ArrayDrop(sources);
+    ArrayDrop(targets);
+    ArrayDrop(call_statements);
+    ArrayDrop(call_functions);
+    ArrayDrop(call_targets);
+    return facts;
+}

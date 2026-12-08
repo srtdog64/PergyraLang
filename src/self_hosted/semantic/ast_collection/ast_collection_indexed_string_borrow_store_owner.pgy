@@ -1,5 +1,6 @@
-// A shallow ArrayPush statement stores the String it is handed without a
-// copy, so the receiving Array carries that String's element loan, as a
+// A shallow ArrayPush statement stores the String it is handed (or a struct
+// literal holding it) without a copy, so the receiving Array carries that
+// String's element loan, as a
 // carrier a definition hands a loan does: once the loan's storage is
 // deep-dropped, a use of the receiving Array is refused
 // (indexed_string_use_after_deep_drop). Native copies such a value where it
@@ -15,6 +16,43 @@ import "ast_collection_exclusive_value_exit_flow_owner.pgy";
 import "../ast_assignment_fact_owner.pgy";
 import "ast_collection_ownership_identity_owner.pgy";
 import "ast_collection_exclusive_compiler_clone_owner.pgy";
+import "../ast_expression/ast_expression_graph_struct_view_owner.pgy";
+
+// A struct literal stores its field values without a copy, so the struct
+// carries their exact element loans, as a constructor call carries its
+// arguments' loans: once an element release or deep drop ends one, a use of
+// the struct is refused. A field value a selected compiler Clone copies is
+// fresh text. Before 2026-12-08 the literal carried nothing, and an owned
+// ArraySet or ArrayPop freed a field (or a nested literal's field) that the
+// LLVM route then read.
+func SemanticAstIndexedStringBorrowStructLiteralSource(
+    artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref definitions: SemanticAstCollectionDefinitionFacts,
+    ref storage: SemanticAstCollectionStorageAuthorityFacts,
+    ref current_definitions: Array<Int>, ref clone_nodes: Array<Int>,
+    ref state: SemanticAstIndexedStringBorrowState, surface_row: Int, root: Int
+) -> Int {
+    let literal: SemanticStructLiteralView = SemanticStructLiteralViewFromGraph(surfaces.expression_graph, root);
+    var carried: Int = 0;
+    var field: Int = 0;
+    while literal.ok && field < literal.field_count {
+        let binding: SemanticStructLiteralFieldView = SemanticStructLiteralFieldAt(surfaces.expression_graph, literal, field);
+        if binding.ok {
+            // A nested literal hands its own fields' loans.
+            var incoming: Int = SemanticAstIndexedStringBorrowStructLiteralSource(artifact, locals, inferred_types,
+                surfaces, definitions, storage, current_definitions, clone_nodes, state, surface_row, binding.value_node);
+            if incoming == 0 { incoming = SemanticAstIndexedStringBorrowSourceForRoot(
+                artifact, locals, inferred_types, surfaces, definitions, storage,
+                current_definitions, state.source_storage_ids, state.map_payload_none, surface_row, binding.value_node); }
+            if incoming > 0 && !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(clone_nodes, binding.value_node) {
+                carried = SemanticAstIndexedStringBorrowSourceJoin(carried, incoming);
+            }
+        }
+        field = field + 1;
+    }
+    return carried;
+}
 
 func SemanticAstIndexedStringBorrowCompleteStore(
     artifact: AstTreeArtifact,
@@ -43,9 +81,12 @@ func SemanticAstIndexedStringBorrowCompleteStore(
     }
     let root: Int = surfaces.expression_graph.roots[root_slot];
     var carried: Int = 0;
-    let incoming: Int = SemanticAstIndexedStringBorrowSourceForRoot(
+    // A pushed struct literal hands the loans of its fields.
+    var incoming: Int = SemanticAstIndexedStringBorrowStructLiteralSource(artifact, locals, inferred_types,
+        surfaces, definitions, storage, current_definitions, clone_nodes, state, surface_row, root);
+    if incoming == 0 { incoming = SemanticAstIndexedStringBorrowSourceForRoot(
         artifact, locals, inferred_types, surfaces, definitions, storage,
-        current_definitions, state.source_storage_ids, state.map_payload_none, surface_row, root);
+        current_definitions, state.source_storage_ids, state.map_payload_none, surface_row, root); }
     // A pushed copy (a selected compiler Clone or a builtin Clone) is fresh
     // text the receiver owns alone.
     if incoming > 0 && !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(clone_nodes, root) &&

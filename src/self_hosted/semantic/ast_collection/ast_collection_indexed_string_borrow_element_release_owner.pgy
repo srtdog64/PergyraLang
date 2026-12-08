@@ -1,7 +1,8 @@
 // Array<String> element releases end the String loans of the released
 // storage. An owned pop or set (collection receipt effects 5 and 4) frees one
 // element; a call that hands the array to a formal with an element
-// requirement lets its callee free any. The receipt producer and the
+// requirement lets its callee free any; ListSet and ListRemove free a
+// List<String> element (ast_collection_indexed_string_borrow_list_release_owner). The receipt producer and the
 // requirement owner decide that an element is released; this owner decides
 // which loans that release ends, and refuses a loan a loop reads again.
 import "../ast_assignment_fact_owner.pgy";
@@ -12,49 +13,34 @@ import "ast_collection_definition_storage_authority_owner.pgy";
 import "ast_collection_exclusive_value_exit_flow_owner.pgy";
 import "ast_collection_formal_effect_identity_owner.pgy";
 import "ast_collection_indexed_string_borrow_owner.pgy";
+import "ast_collection_indexed_string_borrow_index_source_owner.pgy";
+import "ast_collection_list_element_release_fact_owner.pgy";
 import "ast_collection_ownership_identity_owner.pgy";
 import "ast_collection_ownership_receipt_owner.pgy";
 import "ast_collection_ownership_verdict_carrier_owner.pgy";
+
+// Who frees the released elements: the releasing statement itself, a callee
+// handed the storage, or ListSet/ListRemove on a List<String>.
+func SemanticAstIndexedStringBorrowDirectRelease() -> Int { return 0; }
+func SemanticAstIndexedStringBorrowCalleeRelease() -> Int { return 1; }
+func SemanticAstIndexedStringBorrowListElementRelease() -> Int { return 2; }
 
 // A direct release may free the element a loan borrows when the loan is
 // proved to borrow that storage, when the loan's source is unresolved or
 // joined (-1, -2), or when the released storage is unresolved, as a direct
 // deep drop retires. A release inside a callee ends only the loans proved to
-// borrow the one known storage it is handed. A proved-independent value (0)
-// and a map payload loan (below -2) borrow no Array<String> element.
+// borrow the one known storage it is handed. A List element release ends the
+// unresolved and joined loans, which every ListGet result is; the runtime
+// copies each String a List is given, so no proved Array<String> element
+// loan borrows a List element. A proved-independent value (0) and a map
+// payload loan (below -2) borrow no Array<String> or List<String> element.
 func SemanticAstIndexedStringBorrowEndsAtElementRelease(
-    borrow: Int, released: Int, direct: Bool
+    borrow: Int, released: Int, scope: Int
 ) -> Bool {
     if borrow == 0 || borrow < -2 { return false; }
-    if !direct { return released > 0 && borrow == released; }
+    if scope == SemanticAstIndexedStringBorrowListElementRelease() { return borrow < 0; }
+    if scope == SemanticAstIndexedStringBorrowCalleeRelease() { return released > 0 && borrow == released; }
     return borrow < 0 || released <= 0 || borrow == released;
-}
-
-// The storage source of the Array<String> local that `receiver_id` declares,
-// or -1 when it names a formal, a local with no proved storage, or rows with
-// different storage.
-func SemanticAstIndexedStringBorrowReleasedSource(
-    ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
-    ref definitions: SemanticAstCollectionDefinitionFacts,
-    ref storage: SemanticAstCollectionStorageAuthorityFacts,
-    ref current_definitions: Array<Int>, receiver_id: Int
-) -> Int {
-    let first: Option<Int> = SemanticAstLocalBindingIndexForNode(locals, receiver_id);
-    if !IsSome(first) { return -1; }
-    var released: Int = 0;
-    var row: Int = UnwrapOption(first);
-    while row < ArrayLength(locals.node_ids) && locals.node_ids[row] == receiver_id {
-        if row < ArrayLength(inferred_types) && row < ArrayLength(current_definitions) &&
-            SemanticAstCollectionOwnershipIsStringArray(inferred_types[row]) {
-            let source: Int = SemanticAstCollectionDefinitionStorageSource(
-                storage, definitions, row, current_definitions[row]);
-            if source <= 0 || (released != 0 && released != source) { return -1; }
-            released = source;
-        }
-        row = row + 1;
-    }
-    if released == 0 { return -1; }
-    return released;
 }
 
 // The loan `row` is read inside the outermost loop around the release at
@@ -125,13 +111,21 @@ func SemanticAstIndexedStringBorrowReleaseElements(
     ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref assignments: SemanticAstAssignmentFacts,
     inout state: SemanticAstIndexedStringBorrowState,
-    released: Int, direct: Bool, surface: Int, node: Int
+    released: Int, scope: Int, surface: Int, node: Int
 ) -> SemanticAstCollectionOwnershipVerdict {
     let function_id: Int = surfaces.function_node_ids[surface];
+    // A `for` binding over a List<String> used later in these loops is refused.
+    var enclosing: Int = -1;
+    if scope == SemanticAstIndexedStringBorrowListElementRelease() {
+        enclosing = SemanticAstCollectionEnclosingLoop(artifact, surfaces.node_ids[surface], function_id); }
+    while enclosing >= 0 {
+        MapSet(state.list_released_loops, ToString(enclosing), 1);
+        enclosing = SemanticAstCollectionEnclosingLoop(artifact, enclosing, function_id);
+    }
     var row: Int = 0;
     while row < ArrayLength(state.source_storage_ids) && row < ArrayLength(locals.function_node_ids) {
         if locals.function_node_ids[row] == function_id &&
-            SemanticAstIndexedStringBorrowEndsAtElementRelease(state.source_storage_ids[row], released, direct) {
+            SemanticAstIndexedStringBorrowEndsAtElementRelease(state.source_storage_ids[row], released, scope) {
             state.release_paths[row] = SemanticAstIndexedStringBorrowJoinedReleaseSite(
                 state.invalidated[row], state.release_paths[row], surfaces.node_ids[surface]);
             state.release_sites[row] = surfaces.node_ids[surface];
@@ -179,7 +173,8 @@ func SemanticAstIndexedStringBorrowCompleteSlot(
             let released: Int = SemanticAstIndexedStringBorrowReleasedSource(locals, inferred_types,
                 definitions, storage, current_definitions, receipts.receiver_binding_syntax_ids[receipt]);
             let verdict: SemanticAstCollectionOwnershipVerdict = SemanticAstIndexedStringBorrowReleaseElements(
-                artifact, locals, inferred_types, surfaces, assignments, state, released, true, surface, -1);
+                artifact, locals, inferred_types, surfaces, assignments, state, released,
+                SemanticAstIndexedStringBorrowDirectRelease(), surface, -1);
             if !verdict.ok { return verdict; }
         }
         receipt = receipt - 1;
@@ -216,7 +211,8 @@ func SemanticAstIndexedStringBorrowReleaseAtCallCompletion(
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,
     ref definitions: SemanticAstCollectionDefinitionFacts,
     ref storage: SemanticAstCollectionStorageAuthorityFacts, ref current_definitions: Array<Int>,
-    ref element_requirements: HashMap<String, Int>, ref clone_nodes: Array<Int>,
+    ref element_requirements: HashMap<String, Int>, ref list_freeing_formals: HashMap<String, Int>,
+    ref clone_nodes: Array<Int>,
     inout state: SemanticAstIndexedStringBorrowState,
     root_slot: Int, call_node: Int, terminal_root: Int
 ) -> SemanticAstCollectionOwnershipVerdict {
@@ -241,16 +237,21 @@ func SemanticAstIndexedStringBorrowReleaseAtCallCompletion(
             requirement = IsSome(formal_type) && SemanticAstCollectionOwnershipIsStringArray(UnwrapOption(formal_type)) &&
                 MapHas(element_requirements, ToString(formal.syntax_id));
         }
-        if requirement {
+        // A List<String> formal its callee hands to ListSet or ListRemove
+        // frees List elements, which every ListGet loan may borrow.
+        let list_freeing: Bool = formal.ok && MapHas(list_freeing_formals, ToString(formal.syntax_id));
+        if requirement || list_freeing {
             var released: Int = -1;
+            var scope: Int = SemanticAstIndexedStringBorrowListElementRelease();
             let handed: SemanticAstLocalBindingIdentity = SemanticAstCollectionOwnershipLocalForArgument(
                 artifact, locals, inferred_types, surfaces, surface_row, call.argument_nodes[ordinal]);
-            if handed.ok {
+            if requirement { scope = SemanticAstIndexedStringBorrowCalleeRelease(); }
+            if requirement && handed.ok {
                 released = SemanticAstIndexedStringBorrowReleasedSource(locals, inferred_types,
                     definitions, storage, current_definitions, locals.node_ids[handed.row]);
             }
             let verdict: SemanticAstCollectionOwnershipVerdict = SemanticAstIndexedStringBorrowReleaseElements(
-                artifact, locals, inferred_types, surfaces, assignments, state, released, false,
+                artifact, locals, inferred_types, surfaces, assignments, state, released, scope,
                 surface_row, terminal_root);
             if !verdict.ok { return verdict; }
             released_any = true;

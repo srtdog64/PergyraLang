@@ -1,4 +1,5 @@
-// Exact indexed String source projection, over the admitted array definition.
+// Exact indexed String source projection, over the admitted array definition:
+// the storage an index reads and the storage an element release names.
 import "ast_collection_definition_storage_authority_owner.pgy";
 
 func SemanticAstIndexedStringBorrowIndexSource(
@@ -34,4 +35,31 @@ func SemanticAstIndexedStringBorrowIndexSource(
         return 0;
     }
     return source_id;
+}
+
+// The storage source of the Array<String> local that `receiver_id` declares,
+// or -1 when it names a formal, a local with no proved storage, or rows with
+// different storage.
+func SemanticAstIndexedStringBorrowReleasedSource(
+    ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref definitions: SemanticAstCollectionDefinitionFacts,
+    ref storage: SemanticAstCollectionStorageAuthorityFacts,
+    ref current_definitions: Array<Int>, receiver_id: Int
+) -> Int {
+    let first: Option<Int> = SemanticAstLocalBindingIndexForNode(locals, receiver_id);
+    if !IsSome(first) { return -1; }
+    var released: Int = 0;
+    var row: Int = UnwrapOption(first);
+    while row < ArrayLength(locals.node_ids) && locals.node_ids[row] == receiver_id {
+        if row < ArrayLength(inferred_types) && row < ArrayLength(current_definitions) &&
+            SemanticAstCollectionOwnershipIsStringArray(inferred_types[row]) {
+            let source: Int = SemanticAstCollectionDefinitionStorageSource(
+                storage, definitions, row, current_definitions[row]);
+            if source <= 0 || (released != 0 && released != source) { return -1; }
+            released = source;
+        }
+        row = row + 1;
+    }
+    if released == 0 { return -1; }
+    return released;
 }

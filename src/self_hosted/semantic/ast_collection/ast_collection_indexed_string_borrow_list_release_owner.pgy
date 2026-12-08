@@ -1,0 +1,30 @@
+// ListSet and ListRemove on a List<String> free the String they replace or
+// drop, which ends the loans ListGet lent from that List
+// (docs/truth/decisions/2026-11-20_list_string_release_retires_unknown_loans.md).
+// A ListGet loan keeps the unknown source, so the release ends every
+// unresolved or joined loan of the function, as the element release owner's
+// List scope decides. A List of any other element type frees nothing; a
+// receiver no local names may be a List<String>.
+import "ast_collection_indexed_string_borrow_element_release_owner.pgy";
+import "ast_collection_ownership_identity_owner.pgy";
+
+func SemanticAstIndexedStringBorrowReleaseListElement(
+    artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref assignments: SemanticAstAssignmentFacts,
+    inout state: SemanticAstIndexedStringBorrowState,
+    root_slot: Int, call_node: Int, terminal_root: Int
+) -> SemanticAstCollectionOwnershipVerdict {
+    let surface_row: Int = root_slot / 3;
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, terminal_root);
+    if !call.ok || call.call_node != call_node || ArrayLength(call.argument_nodes) == 0 ||
+        (!SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, call_node, "ListSet") &&
+         !SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, call_node, "ListRemove")) {
+        return SemanticAstCollectionOwnershipVerdictOk();
+    }
+    let list: SemanticAstLocalBindingIdentity = SemanticAstCollectionOwnershipLocalForArgument(
+        artifact, locals, inferred_types, surfaces, surface_row, call.argument_nodes[0]);
+    if list.ok && list.type_name != "List<String>" { return SemanticAstCollectionOwnershipVerdictOk(); }
+    return SemanticAstIndexedStringBorrowReleaseElements(artifact, locals, inferred_types, surfaces, assignments,
+        state, -1, SemanticAstIndexedStringBorrowListElementRelease(), surface_row, terminal_root);
+}

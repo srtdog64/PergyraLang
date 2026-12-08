@@ -15,14 +15,18 @@ import "ast_collection_ownership_verdict_carrier_owner.pgy";
 import "ast_collection_member_place_owner.pgy";
 import "ast_collection_exclusive_compiler_clone_owner.pgy";
 import "ast_collection_element_escape_readiness_owner.pgy";
+import "ast_collection_list_element_read_owner.pgy";
+import "ast_collection_list_element_release_fact_owner.pgy";
 
-// An element of storage that a routine releases may only be observed in
-// place: a comparison or borrowed builtin operand, a borrow-only String
+// An element of storage that a routine releases (an Array<String> index, or
+// a List<String> ListGet or for binding) may only be observed in place: a comparison or borrowed builtin operand, a borrow-only String
 // argument, or the value of a String local, whose loan the indexed String
 // borrow owner carries to the release. Any other consumer keeps the element
 // in storage or a result that can outlive the release, so a compiler Clone
 // is landed there; an inout or ref formal argument or an Option payload,
-// where no copy stands, stays refused.
+// where no copy stands, stays refused. A String local bound from ListGet in
+// a routine that releases List elements is a copy too, as on native: its
+// loan has no exact List source, so no carrier could follow it.
 func SemanticAstCollectionOwnedElementEscapeAtEvent(
     artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
@@ -33,8 +37,8 @@ func SemanticAstCollectionOwnedElementEscapeAtEvent(
     released_ok: Bool, released_ids: HashMap<String, Int>, released_names: HashMap<String, Int>,
     ref ownership: Array<Int>, ref origins: Array<Int>,
     ref transition_states: Array<Int>, ref origin_syntax_ids: Array<Int>,
-    inout compiler_clone_expression_node_ids: Array<Int>,
-    root_slot: Int, node: Int
+    inout compiler_clone_expression_node_ids: Array<Int>, ref list_releases: SemanticAstCollectionListElementReleaseFacts,
+    ref list_released_loops: HashMap<String, Int>, root_slot: Int, node: Int
 ) -> SemanticAstCollectionOwnershipVerdict {
     // Lifetime events are leaves; an element read is the index over the
     // leaf's member path.
@@ -52,18 +56,26 @@ func SemanticAstCollectionOwnedElementEscapeAtEvent(
         base = parent;
         parent = SemanticAstBorrowedTextConsumer(surfaces.expression_graph, base, root);
     }
-    if parent < 0 || surfaces.expression_graph.arena.topology.node_kinds[parent] != AstExpressionNodeIndex() ||
-        surfaces.expression_graph.arena.topology.left_children[parent] != base {
+    // A ListGet on a List<String> reads an element as an index does.
+    let list_element: SemanticAstCollectionListElementRead = SemanticAstCollectionListElementReadAt(
+        artifact, signatures, locals, inferred_types, surfaces, list_releases, list_released_loops, surface_row, node, base, parent, root);
+    if list_element.refused { return SemanticAstCollectionOwnershipVerdictError("borrow_boundary_escape", SemanticError2(
+        "borrow_boundary_escape", "boundary", "indexed_string_use_after_element_release", "type", "String"),
+        surfaces.node_ids[surface_row], node); }
+    var text: Int = list_element.text;
+    let list_read: Bool = text >= 0;
+    if text < 0 && (parent < 0 || surfaces.expression_graph.arena.topology.node_kinds[parent] != AstExpressionNodeIndex() ||
+        surfaces.expression_graph.arena.topology.left_children[parent] != base) {
         return SemanticAstCollectionOwnershipVerdictOk();
     }
-    if !SemanticAstCollectionIndexedSourceReleasable(
+    if text < 0 && !SemanticAstCollectionIndexedSourceReleasable(
             artifact, signatures, constructors, locals, inferred_types, resolved_leaf_types,
             surfaces, surface_row, base, released_ok, released_ids, released_names,
             ownership, origins, transition_states, origin_syntax_ids) {
         return SemanticAstCollectionOwnershipVerdictOk();
     }
+    if text < 0 { text = parent; }
     let start: Option<Int> = SemanticExpressionGraphSubtreeStart(surfaces.expression_graph, root);
-    var text: Int = parent;
     var consumer: Int = SemanticAstBorrowedTextConsumer(surfaces.expression_graph, text, root);
     while consumer >= 0 && SemanticAstBorrowedTextThroughToString(surfaces.expression_graph, consumer, text) {
         text = consumer;
@@ -99,6 +111,8 @@ func SemanticAstCollectionOwnedElementEscapeAtEvent(
                     assignments.target_is_indexed[UnwrapOption(assigned)] == 0 &&
                     SemanticAstCollectionAssignedStringLocal(artifact, locals, inferred_types, surfaces,
                         syntax_id, surface_row));
+            observed = observed && !(list_read &&
+                MapHas(list_releases.releasing_functions, ToString(surfaces.function_node_ids[surface_row])));
         }
     } else if consumer >= 0 && IsSome(start) {
         observed = SemanticAstBorrowedTextPrimitiveConsumer(surfaces, root_slot, UnwrapOption(start), consumer, text);

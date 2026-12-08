@@ -57,6 +57,7 @@ import "ast_collection_ownership_member_restoration_owner.pgy";
 import "ast_collection_focus_recovery_admission_owner.pgy";
 import "../ast_owned_string_store_landing_plan_owner.pgy";
 import "../ast_body_flow_verdict_owner.pgy";
+import "ast_collection_list_element_release_fact_owner.pgy";
 
 func SemanticAstCollectionOwnershipVerdictFromResolvedFactsWithFormalEffects(
     artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
@@ -436,6 +437,8 @@ func SemanticAstCollectionOwnershipVerdictFromResolvedFactsWithFormalEffects(
         initializer_types.inferred_type_names, resolved_leaf_types,
         signatures, surfaces, statements, assignments, call_roots,
         formal_effects.owned_push_leaf_formals, field_requirements);
+    let list_releases: SemanticAstCollectionListElementReleaseFacts =
+        SemanticAstCollectionListElementReleaseFactsFor(artifact, signatures, surfaces, call_roots);
     if !SemanticAstCollectionAggregateFieldEntryRequirementsReady(field_requirements) {
         return SemanticAstCollectionOwnershipVerdictError("ast_artifact_invalid",
             SemanticError1("ast_artifact_invalid", "owner", "aggregate_field_entry_requirements"), -1, -1);
@@ -494,7 +497,7 @@ func SemanticAstCollectionOwnershipVerdictFromResolvedFactsWithFormalEffects(
         compiler_clone_nodes, owned_string_store_nodes,
         body_termination,
         owned_result_plan, fresh_string_results,
-        definitions, storage, moved_use, element_requirements, field_requirements,
+        definitions, storage, moved_use, element_requirements, list_releases, field_requirements,
         ownership, dispositions, origins, transition_states, origin_syntax_ids,
         source_binding_syntax_ids, member_path_starts, member_path_counts,
         member_path_field_syntax_ids,

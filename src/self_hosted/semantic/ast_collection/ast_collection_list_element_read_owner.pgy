@@ -1,0 +1,81 @@
+// A ListGet on a List<String>, and each pass of a `for` binding over one,
+// reads one element in place, as an index of an Array<String> with owned
+// elements does: the List owns every element, and
+// ListSet, ListRemove or a callee handed the List may free it. The owned
+// element escape owner copies such a read where it crosses into storage or a
+// result that can outlive the release (decisions 2026-10-22
+// string_crossing_copied_where_it_crosses and 2026-11-20
+// unknown_string_store_copied_past_list_or_promoted_array).
+import "ast_collection_ownership_identity_owner.pgy";
+import "../ast_string_formal_borrow_owner.pgy";
+import "../ast_local_binding_identity_owner.pgy";
+import "ast_collection_iteration_string_loan_owner.pgy";
+import "ast_collection_list_element_release_fact_owner.pgy";
+
+// The List element a leaf event reads in place (`text`, or -1), and whether
+// the read is refused.
+struct SemanticAstCollectionListElementRead {
+    text: Int;
+    refused: Bool;
+}
+
+// The value node of the ListGet whose receiver is the leaf `base`, a
+// List<String> local or formal that `consumer` takes as argument 0, or -1.
+// A call's value is the outermost argument node of its spine.
+func SemanticAstCollectionListElementReadValue(
+    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, surface_row: Int, base: Int, consumer: Int, root: Int
+) -> Int {
+    // Argument 0 hangs on the argument node whose left child is the call.
+    if consumer < 0 ||
+        surfaces.expression_graph.arena.topology.node_kinds[consumer] != AstExpressionNodeCallArgument() { return -1; }
+    let call_node: Int = surfaces.expression_graph.arena.topology.left_children[consumer];
+    if call_node < 0 || surfaces.expression_graph.arena.topology.node_kinds[call_node] != AstExpressionNodeCall() ||
+        surfaces.expression_graph.arena.topology.right_children[consumer] != base ||
+        !SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, call_node, "ListGet") { return -1; }
+    let function_id: Int = surfaces.function_node_ids[surface_row];
+    let declared: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
+        artifact, locals, inferred_types, function_id, surfaces.node_ids[surface_row], surfaces.expression_graph, base);
+    let formal: SemanticAstCollectionFormalStorageIdentity = SemanticAstCollectionSourceFormalIdentity(
+        signatures, function_id, surfaces.expression_graph, base);
+    let listed: Bool = (declared.ok && declared.type_name == "List<String>") ||
+        (formal.ok && formal.declared_type_name == "List<String>");
+    if !listed { return -1; }
+    var value: Int = consumer;
+    var next: Int = SemanticAstBorrowedTextConsumer(surfaces.expression_graph, value, root);
+    while next >= 0 && surfaces.expression_graph.arena.topology.node_kinds[next] == AstExpressionNodeCallArgument() &&
+        surfaces.expression_graph.arena.topology.left_children[next] == value {
+        value = next;
+        next = SemanticAstBorrowedTextConsumer(surfaces.expression_graph, value, root);
+    }
+    return value;
+}
+
+// A ListGet value, or the leaf of a `for` binding over a List<String>, which
+// binds a fresh element on each pass. A use of the binding after a List
+// release in the same pass may read the element the release freed, so it is
+// refused, as on native (decision 2026-11-20 list_string_release_retires_unknown_loans):
+// a use the scan reaches after a release inside the `for` (`released_loops`),
+// or a use inside a loop nested in the `for` whose body releases.
+func SemanticAstCollectionListElementReadAt(
+    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref list_releases: SemanticAstCollectionListElementReleaseFacts,
+    ref released_loops: HashMap<String, Int>, surface_row: Int, node: Int, base: Int, consumer: Int, root: Int
+) -> SemanticAstCollectionListElementRead {
+    let value: Int = SemanticAstCollectionListElementReadValue(
+        artifact, signatures, locals, inferred_types, surfaces, surface_row, base, consumer, root);
+    if value >= 0 || base != node { return SemanticAstCollectionListElementRead(value, false); }
+    let walk: Int = SemanticAstIterationListStringFor(artifact, signatures, locals, inferred_types, surfaces, surface_row, node);
+    if walk < 0 { return SemanticAstCollectionListElementRead(-1, false); }
+    var refused: Bool = MapHas(released_loops, ToString(walk));
+    var ancestor: Option<Int> = Some(surfaces.node_ids[surface_row]);
+    var remaining: Int = artifact.count;
+    while !refused && IsSome(ancestor) && UnwrapOption(ancestor) != walk && remaining > 0 {
+        refused = MapHas(list_releases.releasing_loops, ToString(UnwrapOption(ancestor)));
+        ancestor = TypedAstArenaParentId(artifact.arena, UnwrapOption(ancestor));
+        remaining = remaining - 1;
+    }
+    return SemanticAstCollectionListElementRead(node, refused);
+}

@@ -5027,7 +5027,22 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_borrow_state_owner.pgy`
   -- shared indexed/payload String loan schema and ordered scratch lifecycle.
 - `src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_borrow_index_source_owner.pgy`
-  -- exact admitted Array<String> storage-source projection.
+  -- exact admitted Array<String> storage-source projection: the storage an
+  index reads and the storage an element release names.
+- `src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_borrow_list_release_owner.pgy`
+  -- ListSet/ListRemove on a List<String> end the unresolved and joined String
+  loans of the function (ListGet loans have no List storage source).
+- `src/self_hosted/semantic/ast_collection/ast_collection_list_element_read_owner.pgy`
+  -- the value node of a ListGet on a List<String> local or formal, or the
+  leaf of a `for` binding over one, which the owned element escape owner
+  classifies like an owned Array<String> index; refuses a use of the binding
+  in a loop whose body releases List elements.
+- `src/self_hosted/semantic/ast_collection/ast_collection_list_element_release_fact_owner.pgy`
+  -- non-ref List<String> formals a callee hands to ListSet/ListRemove,
+  directly or by forwarding (a call handing an argument to one ends the
+  caller's unknown-source String loans), the routines that release List
+  elements, whose ListGet-bound String locals are copied where bound, and
+  the `for` statements whose bodies release them.
 - `src/self_hosted/semantic/ast_collection/ast_collection_map_payload_backing_owner.pgy`
   -- immutable local Map allocation/alias paths and routine-local formal
   descriptor tokens; unknown or reassigned backing cannot imply independence.

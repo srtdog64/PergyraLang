@@ -129,7 +129,8 @@ func SemanticAstIndexedStringBorrowCompleteValue(
     let root: Int = surfaces.expression_graph.roots[root_slot];
     if inferred_types[target_row] != "String" {
         // A carrier (struct, Array, Option) holds a map payload loan, or the
-        // String element loan a call hands it (`NamedFrom(rows[0])`).
+        // String element loan a call or a struct literal hands it
+        // (`NamedFrom(rows[0])`, `Row { name: name }`).
         if !SemanticAstMapPayloadLoanCarrierType(inferred_types[target_row]) { return true; }
         var carried: Int = 0;
         if SemanticAstMapPayloadLoansIn(state, surfaces.function_node_ids[surface_row]) {
@@ -162,6 +163,8 @@ func SemanticAstIndexedStringBorrowCompleteValue(
                 argument = argument + 1;
             }
         }
+        if carried == 0 && !call.ok { carried = SemanticAstIndexedStringBorrowStructLiteralSource(artifact, locals,
+            inferred_types, surfaces, definitions, storage, current_definitions, clone_nodes, state, surface_row, root); }
         if IsSome(declared) {
             state.source_storage_ids[target_row] = carried;
             state.invalidated[target_row] = false;
