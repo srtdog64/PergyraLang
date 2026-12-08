@@ -68,6 +68,10 @@ func SemanticAstCollectionCallArgumentVerdict(
     }
     var unknown: Bool = false;
     var current_definition: Int = -1;
+    // The binding's state entering this call, before the call's own unknown
+    // or retaining effect; a hand-off at this call keeps it.
+    var entry_ownership: Int = -1;
+    var entry_transition: Int = -1;
     // Escaped borrowed elements keep an empty local borrowed: it may not take
     // owned elements or be deep-dropped afterwards.
     if element_escape_ready && binding.ok &&
@@ -76,6 +80,8 @@ func SemanticAstCollectionCallArgumentVerdict(
     }
     if binding.ok {
         current_definition = current_definitions[binding.row];
+        entry_ownership = ownership[binding.row];
+        entry_transition = transition_states[binding.row];
         let prior_retention: Bool = current_definition >= 0 && retained_definitions[current_definition];
         unknown = SemanticAstCollectionApplyUnknownCallStateAtUse(
             artifact, call_effects, binding.row,
@@ -125,7 +131,8 @@ func SemanticAstCollectionCallArgumentVerdict(
             artifact, signatures, surfaces, edge, surfaces.node_ids[surface_row],
             locals.node_ids[binding.row], binding.row, effect, retains_descriptor,
             moves_descriptor, definitions, compiler_clone_expression_node_ids,
-            origins, ownership, dispositions, inferred_types, surface_row, call_handoff);
+            origins, entry_ownership, entry_transition, ownership, dispositions,
+            transition_states, inferred_types, surface_row, call_handoff);
     }
     return result;
 }

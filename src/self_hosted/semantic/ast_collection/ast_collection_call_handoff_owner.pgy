@@ -43,12 +43,13 @@ func SemanticAstCollectionCallHandOffApplyAtCall(
     syntax_id: Int, binding_id: Int, row: Int, effect: Int, retains_descriptor: Bool,
     moves_descriptor: Bool, ref definitions: SemanticAstCollectionDefinitionFacts,
     ref compiler_clone_expression_node_ids: Array<Int>, ref origins: Array<Int>,
-    ref ownership: Array<Int>, inout dispositions: Array<Int>,
-    ref inferred_types: Array<String>, surface_row: Int,
+    entry_ownership: Int, entry_transition: Int,
+    inout ownership: Array<Int>, inout dispositions: Array<Int>,
+    inout transitions: Array<Int>, ref inferred_types: Array<String>, surface_row: Int,
     inout ledger: SemanticAstCollectionCallHandoffLedger
 ) -> Void {
     if row < 0 || row >= ArrayLength(dispositions) || row >= ArrayLength(ownership) ||
-        row >= ArrayLength(origins) || moves_descriptor {
+        row >= ArrayLength(origins) || row >= ArrayLength(transitions) || moves_descriptor {
         return;
     }
     // The ledger records the site of a tracked local row: an Array<String>
@@ -105,6 +106,13 @@ func SemanticAstCollectionCallHandOffApplyAtCall(
             binding_id, landed, members, origin, later, SemanticCallHandoffContextSync(),
             SemanticCallHandoffElementsAsGiven(), action_code, divergence, handed_off);
     }
-    // The element ownership stays the state at the hand-off.
-    if handed_off { dispositions[row] = SemanticAstCollectionDispositionHandedOff(); }
+    // The element ownership stays the state at the hand-off: the state
+    // entering this call. This call's own unknown or retaining effect acts on
+    // storage the binding no longer holds, so it does not demote the row
+    // (an earlier call's effect already did at that call's own argument).
+    if handed_off {
+        dispositions[row] = SemanticAstCollectionDispositionHandedOff();
+        ownership[row] = entry_ownership;
+        transitions[row] = entry_transition;
+    }
 }

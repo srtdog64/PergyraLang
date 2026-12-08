@@ -42,7 +42,13 @@ func SemanticAstCollectionRemoveCallPermission(
     row: Int, inout ownership: Array<Int>, ref dispositions: Array<Int>,
     inout transitions: Array<Int>
 ) -> Void {
-    if dispositions[row] == SemanticAstCollectionDispositionRetired() { return; }
+    // A retired or handed-off binding no longer holds its storage, so an
+    // unknown call effect applied after it, as the terminal pass applies
+    // every recorded one, has no permission left to remove: a handed-off row
+    // keeps the element ownership it had entering the hand-off call
+    // (ast_collection_call_handoff_owner.pgy).
+    if dispositions[row] == SemanticAstCollectionDispositionRetired() ||
+        dispositions[row] == SemanticAstCollectionDispositionHandedOff() { return; }
     if ownership[row] != SemanticAstCollectionOwnershipRetired() {
         ownership[row] = SemanticAstCollectionOwnershipUnknown();
     }
