@@ -211,6 +211,7 @@ func SemanticAstCollectionAggregateReleaseSourceUseAtEvent(
     ref definitions: SemanticAstCollectionDefinitionFacts,
     ref current_definitions: Array<Int>,
     ref inputs: SemanticAstCollectionConstructorFieldInputs,
+    ref inputs_readiness: SemanticAstCollectionConstructorFieldInputsReadiness,
     ref plan: SemanticAstCollectionAggregateReleasePlan
 ) -> SemanticAstCollectionOwnershipVerdict {
     let write_target: Bool =
@@ -228,7 +229,7 @@ func SemanticAstCollectionAggregateReleaseSourceUseAtEvent(
         return SemanticAstCollectionOwnershipVerdictOk();
     }
     let definition: Int = current_definitions[binding.row];
-    if !SemanticAstCollectionConstructorFieldInputsShapeReady(inputs) ||
+    if !SemanticAstCollectionConstructorFieldInputsReadinessAdmits(inputs_readiness, inputs) ||
         !SemanticAstCollectionAggregateReleasePlanShapeReady(plan) {
         return SemanticAstCollectionAggregateReleaseError(
             "aggregate_release_plan_invalid",

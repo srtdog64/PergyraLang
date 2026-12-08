@@ -172,17 +172,14 @@ func SemanticAstCollectionAggregateNamedBindingFieldsDisjoint(
                 ArrayLength(inferred_types) {
             return false;
         }
-        var local_row: Int = -1;
-        var row: Int = 0;
-        while row < ArrayLength(locals.node_ids) {
-            if locals.node_ids[row] == binding_id {
-                if local_row >= 0 { return false; }
-                local_row = row;
-            }
-            row = row + 1;
+        // The binding owner's rows are in node id order: a destructure that
+        // binds several rows at this node names no single source.
+        let local_row: Option<Int> = SemanticAstLocalBindingIndexForNode(locals, binding_id);
+        if !IsSome(local_row) || (UnwrapOption(local_row) + 1 < ArrayLength(locals.node_ids) &&
+            locals.node_ids[UnwrapOption(local_row) + 1] == binding_id) {
+            return false;
         }
-        if local_row < 0 { return false; }
-        source_type = Some(Concat("", inferred_types[local_row]));
+        source_type = Some(Concat("", inferred_types[UnwrapOption(local_row)]));
     }
     let constructor: Option<Int> =
         SemanticAstNominalConstructorIndexForName(

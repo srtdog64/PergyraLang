@@ -22,10 +22,13 @@ struct SemanticExpressionCallReturnProjection {
     type_name: String;
 }
 
+// `parameters` indexes the parameter rows of `signatures`; the caller issues
+// it once for its pass over the call nodes.
 func SemanticExpressionCallReturnProjectionAt(
     ref graph: SemanticExpressionGraphFacts,
     node_id: Int,
     ref signatures: SemanticAstFunctionSignatureFacts,
+    ref parameters: SemanticAstFunctionParamNodeIndex,
     ref function_tables: SemanticAstExpressionFunctionTableFacts,
     ref generic_specializations: SemanticAstGenericSpecializationFacts
 ) -> SemanticExpressionCallReturnProjection {
@@ -42,15 +45,17 @@ func SemanticExpressionCallReturnProjectionAt(
     }
     let target_syntax_id: Int =
         graph.arena.identities.call_target_syntax_ids[node_id];
-    let parameter_type: Option<String> =
-        SemanticAstFunctionParamTypeForNode(
-            signatures, target_syntax_id
-        );
-    if IsSome(parameter_type) {
+    let parameter_row: Int = SemanticAstFunctionParamRowForNodeIndexed(
+        parameters, signatures, target_syntax_id);
+    if parameter_row < -1 {
+        return SemanticExpressionCallReturnProjection(false, false, "");
+    }
+    if parameter_row >= 0 {
+        // The result outlives this borrowed query: own the parameter type.
+        let parameter_type: String =
+            Concat("", signatures.param_types[parameter_row]);
         let callable: SemanticAstCallableTypeShape =
-            SemanticAstCallableTypeShapeFromName(
-                UnwrapOption(parameter_type)
-            );
+            SemanticAstCallableTypeShapeFromName(parameter_type);
         if !callable.ok || callable.return_type == "" ||
             SemanticTypeNameContainsUnresolvedUnknown(
                 callable.return_type
@@ -162,6 +167,8 @@ func SemanticAstAnalysisResolveCallReturnTypes(
     }
     // Build a wholly owned candidate in one pass. The admitted graph is not
     // touched until every row succeeds and the replacement surface is ready.
+    let parameters: SemanticAstFunctionParamNodeIndex =
+        SemanticAstFunctionParamNodeIndexFor(analysis.signatures, false);
     var call_return_types: Array<String> = [];
     var node_id: Int = 0;
     var candidate_ready: Bool = true;
@@ -183,8 +190,8 @@ func SemanticAstAnalysisResolveCallReturnTypes(
             let projection: SemanticExpressionCallReturnProjection =
                 SemanticExpressionCallReturnProjectionAt(
                     analysis.expression_surfaces.expression_graph,
-                    node_id, analysis.signatures, analysis.function_tables,
-                    generic_specializations
+                    node_id, analysis.signatures, parameters,
+                    analysis.function_tables, generic_specializations
                 );
             if !projection.ok {
                 candidate_ready = false;
@@ -216,12 +223,14 @@ func SemanticExpressionGraphCallReturnTypesResolved(
     ref function_tables: SemanticAstExpressionFunctionTableFacts,
     ref generic_specializations: SemanticAstGenericSpecializationFacts
 ) -> Bool {
+    let parameters: SemanticAstFunctionParamNodeIndex =
+        SemanticAstFunctionParamNodeIndexFor(signatures, false);
     var node_id: Int = 0;
     while node_id < SemanticExpressionGraphArenaNodeCount(graph.arena) {
         if graph.arena.topology.node_kinds[node_id] == AstExpressionNodeCall() {
             let projection: SemanticExpressionCallReturnProjection =
                 SemanticExpressionCallReturnProjectionAt(
-                    graph, node_id, signatures, function_tables,
+                    graph, node_id, signatures, parameters, function_tables,
                     generic_specializations
                 );
             let carried: Option<String> =

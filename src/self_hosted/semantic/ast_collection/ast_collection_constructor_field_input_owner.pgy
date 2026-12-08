@@ -75,6 +75,41 @@ func SemanticAstCollectionConstructorFieldInputsShapeReady(ref facts: SemanticAs
     return true;
 }
 
+// One shape check per ownership scan. The scan reads these inputs at every
+// lifetime event and never writes them, so the check is issued once before
+// the scan. A read is refused when any column's length differs from the
+// issuing row count; in verification mode every read replays the check and
+// a divergence refuses. Production issues it with verification off.
+struct SemanticAstCollectionConstructorFieldInputsReadiness {
+    ready: Bool;
+    verify_reuse: Bool;
+    row_count: Int;
+}
+
+func SemanticAstCollectionConstructorFieldInputsReadinessFor(
+    ref facts: SemanticAstCollectionConstructorFieldInputs, verify_reuse: Bool
+) -> SemanticAstCollectionConstructorFieldInputsReadiness {
+    return SemanticAstCollectionConstructorFieldInputsReadiness(
+        SemanticAstCollectionConstructorFieldInputsShapeReady(facts),
+        verify_reuse, ArrayLength(facts.edge_nodes));
+}
+
+func SemanticAstCollectionConstructorFieldInputsReadinessAdmits(
+    ref readiness: SemanticAstCollectionConstructorFieldInputsReadiness,
+    ref facts: SemanticAstCollectionConstructorFieldInputs
+) -> Bool {
+    let n: Int = readiness.row_count;
+    if !readiness.ready || !facts.ok || ArrayLength(facts.edge_nodes) != n ||
+        ArrayLength(facts.surface_slots) != n || ArrayLength(facts.function_ids) != n || ArrayLength(facts.intent_ids) != n ||
+        ArrayLength(facts.syntax_ids) != n || ArrayLength(facts.call_nodes) != n || ArrayLength(facts.argument_nodes) != n ||
+        ArrayLength(facts.ordinals) != n || ArrayLength(facts.constructor_ids) != n || ArrayLength(facts.field_ids) != n ||
+        ArrayLength(facts.constructor_rows) != n || ArrayLength(facts.field_rows) != n || ArrayLength(facts.producer_kinds) != n ||
+        ArrayLength(facts.definition_rows) != n || ArrayLength(facts.definition_ids) != n || ArrayLength(facts.binding_ids) != n {
+        return false;
+    }
+    return !readiness.verify_reuse || SemanticAstCollectionConstructorFieldInputsShapeReady(facts);
+}
+
 func SemanticAstCollectionConstructorFieldInputRecord(
     artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>, ref definitions: SemanticAstCollectionDefinitionFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts, slot: Int, edge_node: Int,

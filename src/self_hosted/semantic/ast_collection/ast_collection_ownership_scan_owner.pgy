@@ -75,6 +75,9 @@ func SemanticAstCollectionOwnershipScanIntoVerdict(
     var sink_consumed: HashMap<String, Int> = MapNew();
     let released_fields: SemanticAstCollectionReleasedFields =
         SemanticAstCollectionReleasedFieldsFrom(constructors, field_requirements);
+    // Every source-use event reads these unchanged inputs: check them once.
+    let constructor_inputs_readiness: SemanticAstCollectionConstructorFieldInputsReadiness =
+        SemanticAstCollectionConstructorFieldInputsReadinessFor(call_effects.constructor_inputs, false);
     var root_slot: Int = 0;
     while root_slot < ArrayLength(surfaces.expression_graph.roots) {
         // Each syntax event precedes its own call lanes, not every call in the
@@ -157,6 +160,7 @@ func SemanticAstCollectionOwnershipScanIntoVerdict(
                         initializer_types.inferred_type_names, surfaces,
                         root_slot, node, definitions, current_definitions,
                         call_effects.constructor_inputs,
+                        constructor_inputs_readiness,
                         aggregate_release_plan);
                 if !aggregate_source_use.ok {
                     ArrayDrop(pending); ArrayDrop(prefixes);

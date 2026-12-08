@@ -39,6 +39,11 @@ func SemanticAstCollectionAggregateReleasePlanFromRequirements(
         plan.diagnostic_reason = "plan_input_shape";
         return plan;
     }
+    // Nothing writes the call rows after the inventory: seal their index.
+    let sealed_call_index: SemanticAstCollectionAggregateReleaseCallRowIndex =
+        SemanticAstCollectionAggregateReleaseCallRowIndexFor(
+            plan.call_syntax_ids, plan.call_nodes, plan.call_target_ids, false);
+    plan.call_index = sealed_call_index;
     var call_row: Int = 0;
     while call_row < ArrayLength(plan.call_nodes) {
         ArrayPush(plan.call_ends_routine, SemanticAstCollectionAggregateReleaseStatementEndsRoutine(artifact, signatures, surfaces, plan.call_syntax_ids[call_row]));

@@ -2,6 +2,7 @@
 
 import "../ast_expression/ast_expression_graph_call_argument_edge_owner.pgy";
 import "../ast_expression/ast_expression_graph_call_view_owner.pgy";
+import "ast_collection_aggregate_release_call_row_index_owner.pgy";
 
 struct SemanticAstCollectionAggregateReleasePlan {
     ok: Bool;
@@ -68,6 +69,8 @@ struct SemanticAstCollectionAggregateReleasePlan {
     // whose paths differ reach the origin through distinct invocations.
     demand_invocation_starts: Array<Int>;
     demand_invocation_nodes: Array<Int>;
+    // Sealed by the plan build once the call inventory is complete.
+    call_index: SemanticAstCollectionAggregateReleaseCallRowIndex;
 }
 
 struct SemanticAstCollectionAggregateTrace {
@@ -143,7 +146,8 @@ func SemanticAstCollectionAggregateReleasePlanEmpty(
         reconstructed_binding_ids, reconstruction_syntax_ids,
         protected_binding_ids, lineage_call_edge_nodes,
         demand_chain_starts, demand_chain_edges,
-        demand_invocation_starts, demand_invocation_nodes
+        demand_invocation_starts, demand_invocation_nodes,
+        SemanticAstCollectionAggregateReleaseCallRowIndexEmpty()
     );
 }
 

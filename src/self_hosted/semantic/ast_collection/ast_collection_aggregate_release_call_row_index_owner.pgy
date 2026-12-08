@@ -1,0 +1,120 @@
+// Call-row lookups for one release plan (owner of the rows:
+// SemanticAstCollectionAggregateReleasePlanCallInventory in
+// ast_collection_aggregate_release_plan_recording_owner.pgy).
+//
+// The inventory appends every call row once and nothing writes those columns
+// afterwards, so the plan build seals this index right after it. For the
+// syntax, call node and call target columns it keeps the first row holding
+// each key and, per row, the next row with the same key: following a chain
+// visits the rows a scan of that column would match, in the same order. A
+// read is refused when the column's length differs from the sealed row
+// count. In verification mode every first-row read replays the column scan
+// and a chain that differs refuses. Production seals with verification off.
+//
+// The index keeps its maps as its own fields: the native parameter-flow
+// analysis does not prove the return backing of a plan that holds a map two
+// records deep.
+
+struct SemanticAstCollectionAggregateReleaseCallRowIndex {
+    sealed: Bool;
+    verify_reuse: Bool;
+    row_count: Int;
+    syntax_first: HashMap<String, Int>;
+    syntax_next: Array<Int>;
+    node_first: HashMap<String, Int>;
+    node_next: Array<Int>;
+    target_first: HashMap<String, Int>;
+    target_next: Array<Int>;
+}
+
+// Fills one column's chain: the first row holding each key, and per row the
+// next row with the same key (-1 after the last).
+func SemanticAstCollectionAggregateReleaseCallRowChainFill(
+    ref keys: Array<Int>, inout first_rows: HashMap<String, Int>,
+    inout next_rows: Array<Int>
+) -> Void {
+    var fill: Int = 0;
+    while fill < ArrayLength(keys) {
+        ArrayPush(next_rows, -1);
+        fill = fill + 1;
+    }
+    var row: Int = ArrayLength(keys) - 1;
+    while row >= 0 {
+        let key: String = ToString(keys[row]);
+        if MapHas(first_rows, key) {
+            ArraySet(next_rows, row, MapGet(first_rows, key));
+        }
+        MapSet(first_rows, ToString(keys[row]), row);
+        row = row - 1;
+    }
+}
+
+// An unsealed index refuses every read: a plan whose inventory failed has
+// no call-row lookups.
+func SemanticAstCollectionAggregateReleaseCallRowIndexEmpty(
+) -> SemanticAstCollectionAggregateReleaseCallRowIndex {
+    let syntax_first: HashMap<String, Int> = MapNew();
+    let syntax_next: Array<Int> = [];
+    let node_first: HashMap<String, Int> = MapNew();
+    let node_next: Array<Int> = [];
+    let target_first: HashMap<String, Int> = MapNew();
+    let target_next: Array<Int> = [];
+    return SemanticAstCollectionAggregateReleaseCallRowIndex(false, false, 0,
+        syntax_first, syntax_next, node_first, node_next, target_first, target_next);
+}
+
+func SemanticAstCollectionAggregateReleaseCallRowIndexFor(
+    ref syntax_ids: Array<Int>, ref call_nodes: Array<Int>,
+    ref target_ids: Array<Int>, verify_reuse: Bool
+) -> SemanticAstCollectionAggregateReleaseCallRowIndex {
+    let count: Int = ArrayLength(syntax_ids);
+    if ArrayLength(call_nodes) != count || ArrayLength(target_ids) != count {
+        return SemanticAstCollectionAggregateReleaseCallRowIndexEmpty();
+    }
+    var syntax_first: HashMap<String, Int> = MapNew();
+    var syntax_next: Array<Int> = [];
+    SemanticAstCollectionAggregateReleaseCallRowChainFill(syntax_ids, syntax_first, syntax_next);
+    var node_first: HashMap<String, Int> = MapNew();
+    var node_next: Array<Int> = [];
+    SemanticAstCollectionAggregateReleaseCallRowChainFill(call_nodes, node_first, node_next);
+    var target_first: HashMap<String, Int> = MapNew();
+    var target_next: Array<Int> = [];
+    SemanticAstCollectionAggregateReleaseCallRowChainFill(target_ids, target_first, target_next);
+    return SemanticAstCollectionAggregateReleaseCallRowIndex(true, verify_reuse, count,
+        syntax_first, syntax_next, node_first, node_next, target_first, target_next);
+}
+
+// The first row whose `keys` entry is `key`: -1 when there is none, -2 when
+// the read is refused. `first_rows` and `next_rows` are the index's chain
+// over `keys`; the next row with the same key is next_rows[row], -1 after
+// the last.
+func SemanticAstCollectionAggregateReleaseCallRowFirst(
+    ref index: SemanticAstCollectionAggregateReleaseCallRowIndex,
+    ref first_rows: HashMap<String, Int>, ref next_rows: Array<Int>,
+    ref keys: Array<Int>, key: Int
+) -> Int {
+    let count: Int = index.row_count;
+    if !index.sealed || ArrayLength(keys) != count ||
+        ArrayLength(next_rows) != count {
+        return -2;
+    }
+    let lookup: String = ToString(key);
+    var first: Int = -1;
+    if MapHas(first_rows, lookup) {
+        first = MapGet(first_rows, lookup);
+        if first < 0 || first >= count { return -2; }
+    }
+    if !index.verify_reuse { return first; }
+    var expected: Int = first;
+    var scan: Int = 0;
+    while scan < count {
+        if keys[scan] == key {
+            if expected != scan { return -2; }
+            expected = next_rows[scan];
+            if expected < -1 || expected >= count { return -2; }
+        }
+        scan = scan + 1;
+    }
+    if expected != -1 { return -2; }
+    return first;
+}

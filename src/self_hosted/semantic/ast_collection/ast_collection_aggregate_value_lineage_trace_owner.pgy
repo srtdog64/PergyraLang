@@ -242,6 +242,10 @@ func SemanticAstCollectionAggregateTraceExpression(
                 }
                 let top: Int = invocation_depth - 1;
                 let call_node: Int = trace.invocation_call_nodes[top];
+                let first_node_row: Int = SemanticAstCollectionAggregateReleaseCallRowFirst(
+                    plan.call_index, plan.call_index.node_first, plan.call_index.node_next,
+                    plan.call_nodes, call_node);
+                if first_node_row < -1 { return false; }
                 let caller_function: Int = trace.invocation_caller_functions[top];
                 let caller_syntax_id: Int = trace.invocation_caller_syntax_ids[top];
                 // The caller frame is current while its argument is traced;
@@ -250,8 +254,8 @@ func SemanticAstCollectionAggregateTraceExpression(
                 ArrayPop(trace.invocation_caller_functions);
                 ArrayPop(trace.invocation_caller_syntax_ids);
                 var matching_argument_count: Int = 0;
-                var row: Int = 0;
-                while row < ArrayLength(plan.call_nodes) {
+                var row: Int = first_node_row;
+                while row >= 0 {
                     if plan.call_nodes[row] == call_node &&
                         plan.call_ordinals[row] == explicit_ordinal {
                         matching_argument_count = matching_argument_count + 1;
@@ -279,7 +283,7 @@ func SemanticAstCollectionAggregateTraceExpression(
                             result = false;
                         }
                     }
-                    row = row + 1;
+                    row = plan.call_index.node_next[row];
                 }
                 ArrayPush(trace.invocation_call_nodes, call_node);
                 ArrayPush(trace.invocation_caller_functions, caller_function);
@@ -287,10 +291,14 @@ func SemanticAstCollectionAggregateTraceExpression(
                 if matching_argument_count != 1 { result = false; }
             } else {
                 if ArrayLength(trace.invocation_call_nodes) != 0 { return false; }
+                let first_target_row: Int = SemanticAstCollectionAggregateReleaseCallRowFirst(
+                    plan.call_index, plan.call_index.target_first, plan.call_index.target_next,
+                    plan.call_target_ids, function_id);
+                if first_target_row < -1 { return false; }
                 result = true;
                 var saw: Bool = false;
-                var row: Int = 0;
-                while row < ArrayLength(plan.call_nodes) {
+                var row: Int = first_target_row;
+                while row >= 0 {
                     if plan.call_target_ids[row] == function_id &&
                         plan.call_ordinals[row] == explicit_ordinal {
                         saw = true;
@@ -323,7 +331,7 @@ func SemanticAstCollectionAggregateTraceExpression(
                         ArrayPop(trace.entry_edges);
                         if !caller_ok { result = false; }
                     }
-                    row = row + 1;
+                    row = plan.call_index.target_next[row];
                 }
                 // An uncalled conditional formal is safe; every reached caller
                 // is checked above before it may discharge the requirement.

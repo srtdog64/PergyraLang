@@ -1,0 +1,73 @@
+// Whether two nodes sit in different branches of one `if` or `match`.
+
+import "ast_collection_call_retirement_owner.pgy";
+
+// Parent steps from `node` to its root, or -1 when that chain has more nodes
+// than the artifact counts (a parent cycle): the bounded walk below then
+// decides, as it always has.
+func SemanticAstCollectionExclusiveRootDepth(ref artifact: AstTreeArtifact, node: Int) -> Int {
+    var depth: Int = 0;
+    var parent: Option<Int> = TypedAstArenaParentId(artifact.arena, node);
+    while IsSome(parent) && depth < artifact.count {
+        depth = depth + 1;
+        parent = TypedAstArenaParentId(artifact.arena, UnwrapOption(parent));
+    }
+    if IsSome(parent) || depth >= artifact.count { return -1; }
+    return depth;
+}
+
+// `left` and `right` sit in different branches of one `if` or `match`: no
+// single pass runs both. Their lowest common ancestor is that statement and
+// is neither node; lifting both to one depth finds it in one walk.
+func SemanticAstCollectionExclusiveOtherBranch(ref artifact: AstTreeArtifact, left: Int, right: Int) -> Bool {
+    var left_depth: Int = SemanticAstCollectionExclusiveRootDepth(artifact, left);
+    var right_depth: Int = SemanticAstCollectionExclusiveRootDepth(artifact, right);
+    if left_depth < 0 || right_depth < 0 {
+        return SemanticAstCollectionExclusiveOtherBranchBoundedWalk(artifact, left, right);
+    }
+    var left_side: Int = left;
+    var right_side: Int = right;
+    while left_depth > right_depth {
+        left_side = UnwrapOption(TypedAstArenaParentId(artifact.arena, left_side));
+        left_depth = left_depth - 1;
+    }
+    while right_depth > left_depth {
+        right_side = UnwrapOption(TypedAstArenaParentId(artifact.arena, right_side));
+        right_depth = right_depth - 1;
+    }
+    while left_side != right_side {
+        if left_depth == 0 { return false; }
+        left_side = UnwrapOption(TypedAstArenaParentId(artifact.arena, left_side));
+        right_side = UnwrapOption(TypedAstArenaParentId(artifact.arena, right_side));
+        left_depth = left_depth - 1;
+    }
+    return left_side != left && left_side != right &&
+        (TypedAstArenaNodeKindIs(artifact.arena, left_side, TypedAstKindIfStmtTag()) ||
+            TypedAstArenaNodeKindIs(artifact.arena, left_side, TypedAstKindMatchStmtTag()));
+}
+
+// The same question by an enclosure test per ancestor of `right`. It answers
+// when a parent chain does not reach a root within the node count.
+func SemanticAstCollectionExclusiveOtherBranchBoundedWalk(ref artifact: AstTreeArtifact, left: Int, right: Int) -> Bool {
+    var below: Int = right;
+    var ancestor: Option<Int> = TypedAstArenaParentId(artifact.arena, right);
+    var remaining: Int = artifact.count;
+    while IsSome(ancestor) && remaining > 0 && !SemanticAstCollectionNodeEnclosedBy(artifact, left, UnwrapOption(ancestor)) {
+        below = UnwrapOption(ancestor);
+        ancestor = TypedAstArenaParentId(artifact.arena, below);
+        remaining = remaining - 1;
+    }
+    if !IsSome(ancestor) || below == left { return false; }
+    let join: Int = UnwrapOption(ancestor);
+    if !TypedAstArenaNodeKindIs(artifact.arena, join, TypedAstKindIfStmtTag()) &&
+        !TypedAstArenaNodeKindIs(artifact.arena, join, TypedAstKindMatchStmtTag()) { return false; }
+    var side: Int = left;
+    var parent: Option<Int> = TypedAstArenaParentId(artifact.arena, side);
+    remaining = artifact.count;
+    while IsSome(parent) && UnwrapOption(parent) != join && remaining > 0 {
+        side = UnwrapOption(parent);
+        parent = TypedAstArenaParentId(artifact.arena, side);
+        remaining = remaining - 1;
+    }
+    return IsSome(parent) && side != below && side != join;
+}

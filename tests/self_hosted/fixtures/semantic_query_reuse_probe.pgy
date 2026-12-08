@@ -5,8 +5,13 @@
 // (ast_call_identity_index_owner.pgy) with the builtin retention lookup that
 // reads it, the sealed statement type row index
 // (ast_statement_type_row_index_owner.pgy), the MIR receipt readiness
-// (collection_ownership_receipt_readiness_owner.pgy) and the arena subtree
-// ranges (ast_arena_subtree_range_owner.pgy).
+// (collection_ownership_receipt_readiness_owner.pgy), the arena subtree
+// ranges (ast_arena_subtree_range_owner.pgy), the exclusive other-branch
+// test (ast_collection_exclusive_value_exit_flow_owner.pgy), the constructor
+// field input readiness (ast_collection_constructor_field_input_owner.pgy),
+// the release plan call-row index
+// (ast_collection_aggregate_release_call_row_index_owner.pgy) and the
+// parameter node index (ast_signature_param_node_query_owner.pgy).
 // Each invocation owns its parse and analysis; a mutation changes the
 // analysis only after the reused fact was issued from it.
 import "../../../src/self_hosted/parser/program_parse_owner.pgy";
@@ -17,6 +22,9 @@ import "../../../src/self_hosted/semantic/ast_builtin_argument_retention_call_fa
 import "../../../src/self_hosted/semantic/ast_statement_type_query_owner.pgy";
 import "../../../src/self_hosted/mir/collection_ownership_receipt_readiness_owner.pgy";
 import "../../../src/self_hosted/semantic/ast_arena_subtree_range_owner.pgy";
+import "../../../src/self_hosted/semantic/ast_collection/ast_collection_exclusive_value_exit_flow_owner.pgy";
+import "../../../src/self_hosted/semantic/ast_collection/ast_collection_constructor_field_input_owner.pgy";
+import "../../../src/self_hosted/semantic/ast_collection/ast_collection_aggregate_release_call_row_index_owner.pgy";
 
 // Every node, and two past the arena, reads the same owner from the index as
 // from the per-node scan.
@@ -253,7 +261,230 @@ func SemanticQueryReuseProbeMain(args: Array<String>) -> Void with caps env, io_
         SemanticQueryReuseSubtreeRangeMutation(artifact, mutation);
         return;
     }
+    if mutation == 21 || mutation == 22 {
+        SemanticQueryReuseOtherBranchMutation(artifact, mutation);
+        return;
+    }
+    if mutation == 23 || mutation == 24 {
+        SemanticQueryReuseConstructorInputMutation(mutation);
+        return;
+    }
+    if mutation >= 25 && mutation <= 27 {
+        SemanticQueryReuseCallRowIndexMutation(mutation);
+        return;
+    }
+    if mutation >= 28 && mutation <= 30 {
+        SemanticQueryReuseParamNodeMutation(artifact.count, analysis.signatures, mutation);
+        return;
+    }
     Log("unknown mutation"); Exit(2);
+}
+
+// Every node id from -1 to two past the artifact reads, through the index,
+// the row the parameter scan selects.
+func SemanticQueryReuseParamRowsAgree(
+    ref index: SemanticAstFunctionParamNodeIndex,
+    ref signatures: SemanticAstFunctionSignatureFacts, artifact_count: Int
+) -> Bool {
+    var node: Int = 0 - 1;
+    while node < artifact_count + 2 {
+        let row: Int = SemanticAstFunctionParamRowForNodeIndexed(index, signatures, node);
+        let scanned: Option<String> = SemanticAstFunctionParamTypeForNode(signatures, node);
+        if row < -1 || IsSome(scanned) != (row >= 0) ||
+            (row >= 0 && UnwrapOption(scanned) != signatures.param_types[row]) {
+            return false;
+        }
+        node = node + 1;
+    }
+    return true;
+}
+
+// Parameter node index controls on the parsed program's signatures:
+// production and verification reads equal the scan, a forged entry is
+// refused only by the replay, and a row added after the issue is refused.
+func SemanticQueryReuseParamNodeMutation(
+    artifact_count: Int, ref signatures: SemanticAstFunctionSignatureFacts, mutation: Int
+) -> Void {
+    var production: SemanticAstFunctionParamNodeIndex =
+        SemanticAstFunctionParamNodeIndexFor(signatures, false);
+    var verified: SemanticAstFunctionParamNodeIndex =
+        SemanticAstFunctionParamNodeIndexFor(signatures, true);
+    if ArrayLength(signatures.param_node_ids) == 0 ||
+        !IsSome(SemanticAstFunctionParamTypeForNode(signatures, signatures.param_node_ids[0])) {
+        Log("no unique parameter row"); Exit(2);
+    }
+    let first: Int = signatures.param_node_ids[0];
+    if mutation == 28 {
+        Log(SemanticQueryReuseParamRowsAgree(production, signatures, artifact_count) &&
+            SemanticQueryReuseParamRowsAgree(verified, signatures, artifact_count));
+        return;
+    }
+    if mutation == 29 {
+        MapSet(production.rows, ToString(first), -1);
+        MapSet(verified.rows, ToString(first), -1);
+        Log(SemanticAstFunctionParamRowForNodeIndexed(production, signatures, first) == -1 &&
+            SemanticAstFunctionParamRowForNodeIndexed(verified, signatures, first) == -2);
+        return;
+    }
+    var grown: SemanticAstFunctionSignatureFacts = Clone(signatures);
+    ArrayPush(grown.param_node_ids, first);
+    Log(SemanticAstFunctionParamRowForNodeIndexed(production, grown, first) == -2 &&
+        SemanticAstFunctionParamRowForNodeIndexed(verified, grown, first) == -2);
+}
+
+// Every node pair from -1 to one past the artifact gets the bounded walk's
+// answer from the one-walk test; `found` counts the pairs in other branches.
+func SemanticQueryReuseOtherBranchAgrees(
+    ref artifact: AstTreeArtifact, inout found: Int
+) -> Bool {
+    var left: Int = 0 - 1;
+    while left <= artifact.count {
+        var right: Int = 0 - 1;
+        while right <= artifact.count {
+            let read: Bool = SemanticAstCollectionExclusiveOtherBranch(artifact, left, right);
+            if read != SemanticAstCollectionExclusiveOtherBranchBoundedWalk(artifact, left, right) {
+                return false;
+            }
+            if read { found = found + 1; }
+            right = right + 1;
+        }
+        left = left + 1;
+    }
+    return true;
+}
+
+// Other-branch controls: on the parsed artifact the one-walk test equals the
+// bounded walk and finds pairs in both branches of the input's if; with a
+// parent cycle the depth walk has no answer and the bounded walk decides.
+func SemanticQueryReuseOtherBranchMutation(artifact: AstTreeArtifact, mutation: Int) -> Void {
+    var forged: AstTreeArtifact = artifact;
+    if forged.count < 2 || forged.arena.parents[0] >= 0 || forged.arena.parents[1] != 0 {
+        Log("arena ids not pre-order from one root"); Exit(2);
+    }
+    var found: Int = 0;
+    if mutation == 21 {
+        Log(SemanticQueryReuseOtherBranchAgrees(forged, found) && found > 0 &&
+            SemanticAstCollectionExclusiveRootDepth(forged, 1) == 1);
+        return;
+    }
+    ArraySet(forged.arena.parents, 0, 1);
+    Log(SemanticAstCollectionExclusiveRootDepth(forged, 0) == -1 &&
+        SemanticAstCollectionExclusiveRootDepth(forged, 1) == -1 &&
+        SemanticQueryReuseOtherBranchAgrees(forged, found));
+}
+
+// Constructor field input readiness controls on one hand-built row: issued
+// production and verification readiness admit it, a row grown in one column
+// is refused, and an in-place invalid producer is refused only by the replay
+// and by a fresh issue.
+func SemanticQueryReuseConstructorInputMutation(mutation: Int) -> Void {
+    var inputs: SemanticAstCollectionConstructorFieldInputs = SemanticAstCollectionConstructorFieldInputsEmpty();
+    inputs.artifact_node_count = 10;
+    inputs.artifact_identity_digest = 7;
+    ArrayPush(inputs.surface_slots, 0); ArrayPush(inputs.function_ids, 5); ArrayPush(inputs.intent_ids, -1);
+    ArrayPush(inputs.syntax_ids, 6); ArrayPush(inputs.edge_nodes, 2); ArrayPush(inputs.call_nodes, 1);
+    ArrayPush(inputs.argument_nodes, 0); ArrayPush(inputs.ordinals, 0); ArrayPush(inputs.constructor_ids, 3);
+    ArrayPush(inputs.field_ids, 4); ArrayPush(inputs.constructor_rows, 0); ArrayPush(inputs.field_rows, 0);
+    ArrayPush(inputs.producer_kinds, 2); ArrayPush(inputs.definition_rows, -1); ArrayPush(inputs.definition_ids, 0);
+    ArrayPush(inputs.binding_ids, 0);
+    let production: SemanticAstCollectionConstructorFieldInputsReadiness =
+        SemanticAstCollectionConstructorFieldInputsReadinessFor(inputs, false);
+    let verified: SemanticAstCollectionConstructorFieldInputsReadiness =
+        SemanticAstCollectionConstructorFieldInputsReadinessFor(inputs, true);
+    let issued: Bool = production.ready && verified.ready &&
+        SemanticAstCollectionConstructorFieldInputsReadinessAdmits(production, inputs) &&
+        SemanticAstCollectionConstructorFieldInputsReadinessAdmits(verified, inputs);
+    if mutation == 23 {
+        ArrayPush(inputs.ordinals, 1);
+        Log(issued && !SemanticAstCollectionConstructorFieldInputsReadinessAdmits(production, inputs) &&
+            !SemanticAstCollectionConstructorFieldInputsReadinessAdmits(verified, inputs));
+        return;
+    }
+    ArraySet(inputs.producer_kinds, 0, 9);
+    let reissued: SemanticAstCollectionConstructorFieldInputsReadiness =
+        SemanticAstCollectionConstructorFieldInputsReadinessFor(inputs, false);
+    Log(issued && SemanticAstCollectionConstructorFieldInputsReadinessAdmits(production, inputs) &&
+        !SemanticAstCollectionConstructorFieldInputsReadinessAdmits(verified, inputs) &&
+        !reissued.ready && !SemanticAstCollectionConstructorFieldInputsReadinessAdmits(reissued, inputs));
+}
+
+// Every key from -1 to 10 reads, through the chain `first_rows`/`next_rows`,
+// the rows a scan of `keys` matches, in scan order.
+func SemanticQueryReuseCallRowsAgree(
+    ref index: SemanticAstCollectionAggregateReleaseCallRowIndex,
+    ref first_rows: HashMap<String, Int>, ref next_rows: Array<Int>,
+    ref keys: Array<Int>
+) -> Bool {
+    var key: Int = 0 - 1;
+    while key <= 10 {
+        var row: Int = SemanticAstCollectionAggregateReleaseCallRowFirst(index, first_rows, next_rows, keys, key);
+        if row < -1 { return false; }
+        var scan: Int = 0;
+        while scan < ArrayLength(keys) {
+            if keys[scan] == key {
+                if row != scan { return false; }
+                row = next_rows[row];
+            }
+            scan = scan + 1;
+        }
+        if row != -1 { return false; }
+        key = key + 1;
+    }
+    return true;
+}
+
+// Release plan call-row index controls on hand-built columns with repeated,
+// interleaved keys: production and verification chains equal the column
+// scans, a forged chain is refused only by the replay, and a row added after
+// the seal or an unsealed index is refused.
+func SemanticQueryReuseCallRowIndexMutation(mutation: Int) -> Void {
+    var syntax_ids: Array<Int> = [5, 7, 5, 9, 5];
+    let call_nodes: Array<Int> = [3, 3, 4, 4, 3];
+    let target_ids: Array<Int> = [1, 2, 1, 1, 2];
+    var production: SemanticAstCollectionAggregateReleaseCallRowIndex =
+        SemanticAstCollectionAggregateReleaseCallRowIndexFor(syntax_ids, call_nodes, target_ids, false);
+    var verified: SemanticAstCollectionAggregateReleaseCallRowIndex =
+        SemanticAstCollectionAggregateReleaseCallRowIndexFor(syntax_ids, call_nodes, target_ids, true);
+    if mutation == 25 {
+        Log(production.sealed && verified.sealed &&
+            SemanticQueryReuseCallRowsAgree(production,
+                production.syntax_first, production.syntax_next, syntax_ids) &&
+            SemanticQueryReuseCallRowsAgree(production,
+                production.node_first, production.node_next, call_nodes) &&
+            SemanticQueryReuseCallRowsAgree(production,
+                production.target_first, production.target_next, target_ids) &&
+            SemanticQueryReuseCallRowsAgree(verified,
+                verified.syntax_first, verified.syntax_next, syntax_ids) &&
+            SemanticQueryReuseCallRowsAgree(verified,
+                verified.node_first, verified.node_next, call_nodes) &&
+            SemanticQueryReuseCallRowsAgree(verified,
+                verified.target_first, verified.target_next, target_ids));
+        return;
+    }
+    if mutation == 26 {
+        ArraySet(production.syntax_next, 0, -1);
+        ArraySet(verified.syntax_next, 0, -1);
+        Log(SemanticAstCollectionAggregateReleaseCallRowFirst(production,
+                production.syntax_first, production.syntax_next, syntax_ids, 5) == 0 &&
+            !SemanticQueryReuseCallRowsAgree(production,
+                production.syntax_first, production.syntax_next, syntax_ids) &&
+            SemanticAstCollectionAggregateReleaseCallRowFirst(verified,
+                verified.syntax_first, verified.syntax_next, syntax_ids, 5) == -2 &&
+            SemanticAstCollectionAggregateReleaseCallRowFirst(verified,
+                verified.syntax_first, verified.syntax_next, syntax_ids, 7) == 1);
+        return;
+    }
+    ArrayPush(syntax_ids, 5);
+    let unsealed: SemanticAstCollectionAggregateReleaseCallRowIndex =
+        SemanticAstCollectionAggregateReleaseCallRowIndexEmpty();
+    Log(SemanticAstCollectionAggregateReleaseCallRowFirst(production,
+            production.syntax_first, production.syntax_next, syntax_ids, 5) == -2 &&
+        SemanticAstCollectionAggregateReleaseCallRowFirst(verified,
+            verified.syntax_first, verified.syntax_next, syntax_ids, 5) == -2 &&
+        SemanticAstCollectionAggregateReleaseCallRowFirst(production,
+            production.node_first, production.node_next, call_nodes, 3) == 0 &&
+        SemanticAstCollectionAggregateReleaseCallRowFirst(unsealed,
+            unsealed.syntax_first, unsealed.syntax_next, syntax_ids, 5) == -2);
 }
 
 // Every node pair from -1 to one past the arena reads the parent walk's

@@ -49,6 +49,10 @@ func SemanticAstCollectionAggregateLineageTransferAt(
             ArrayLength(plan.call_syntax_ids) {
         return false;
     }
+    let site_row: Int = SemanticAstCollectionAggregateReleaseCallRowFirst(
+        plan.call_index, plan.call_index.syntax_first, plan.call_index.syntax_next,
+        plan.call_syntax_ids, site);
+    if site_row < -1 { return false; }
     var demand: Int = 0;
     while demand < ArrayLength(plan.aggregate_origin_ids) {
         if plan.aggregate_origin_ids[demand] == root {
@@ -63,14 +67,14 @@ func SemanticAstCollectionAggregateLineageTransferAt(
             }
             var chain: Int = chain_start;
             while chain < chain_end {
-                var call: Int = 0;
-                while call < ArrayLength(plan.call_edge_nodes) {
+                var call: Int = site_row;
+                while call >= 0 {
                     if plan.call_edge_nodes[call] ==
                             plan.demand_chain_edges[chain] &&
                         plan.call_syntax_ids[call] == site {
                         return true;
                     }
-                    call = call + 1;
+                    call = plan.call_index.syntax_next[call];
                 }
                 chain = chain + 1;
             }
@@ -111,6 +115,10 @@ func SemanticAstCollectionAggregateCarrierTransferAt(
             ArrayLength(plan.carrier_mutation_step_edge_nodes) {
         return false;
     }
+    let site_call: Int = SemanticAstCollectionAggregateReleaseCallRowFirst(
+        plan.call_index, plan.call_index.syntax_first, plan.call_index.syntax_next,
+        plan.call_syntax_ids, site);
+    if site_call < -1 { return false; }
     var carrier: Int = 0;
     while carrier < ArrayLength(plan.carrier_local_ids) {
         if plan.carrier_local_ids[carrier] == root ||
@@ -120,15 +128,15 @@ func SemanticAstCollectionAggregateCarrierTransferAt(
                     ArrayLength(plan.carrier_mutation_step_local_ids) {
                 if plan.carrier_mutation_step_local_ids[mutation] ==
                         plan.carrier_local_ids[carrier] {
-                    var call: Int = 0;
-                    while call < ArrayLength(plan.call_edge_nodes) {
+                    var call: Int = site_call;
+                    while call >= 0 {
                         if plan.call_edge_nodes[call] ==
                                 plan.carrier_mutation_step_edge_nodes[
                                     mutation] &&
                             plan.call_syntax_ids[call] == site {
                             return true;
                         }
-                        call = call + 1;
+                        call = plan.call_index.syntax_next[call];
                     }
                 }
                 mutation = mutation + 1;
@@ -161,8 +169,11 @@ func SemanticAstCollectionAggregateRootMutationAt(
             requirements) {
         return false;
     }
-    var call: Int = 0;
-    while call < ArrayLength(plan.call_syntax_ids) {
+    var call: Int = SemanticAstCollectionAggregateReleaseCallRowFirst(
+        plan.call_index, plan.call_index.syntax_first, plan.call_index.syntax_next,
+        plan.call_syntax_ids, site);
+    if call < -1 { return false; }
+    while call >= 0 {
         if plan.call_syntax_ids[call] == site {
             let place: SemanticAstCollectionAggregateSinkPlace =
                 SemanticAstCollectionAggregateSinkPlaceForNode(
@@ -235,7 +246,7 @@ func SemanticAstCollectionAggregateRootMutationAt(
                 }
             }
         }
-        call = call + 1;
+        call = plan.call_index.syntax_next[call];
     }
     return false;
 }

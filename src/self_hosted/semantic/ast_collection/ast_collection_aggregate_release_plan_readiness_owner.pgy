@@ -26,7 +26,10 @@ func SemanticAstCollectionAggregateReleasePlanShapeReady(
     let requirements: Int = ArrayLength(plan.requirement_local_ids);
     let demands: Int = ArrayLength(plan.constructor_input_rows);
     let carriers: Int = ArrayLength(plan.carrier_local_ids);
+    // Call rows are read through their sealed index; an unsealed plan holds none.
     return plan.ok && ArrayLength(plan.call_surface_rows) == calls &&
+        (plan.call_index.sealed || calls == 0) &&
+        (!plan.call_index.sealed || plan.call_index.row_count == calls) &&
         ArrayLength(plan.call_function_ids) == calls &&
         ArrayLength(plan.call_syntax_ids) == calls &&
         ArrayLength(plan.call_edge_nodes) == calls &&

@@ -25,3 +25,57 @@ func SemanticAstFunctionParamTypeForNode(
     // than leaking the signature table's element storage through the boundary.
     return Some(Concat("", facts.param_types[found]));
 }
+
+// Parameter rows by node id for one unchanged signature table, issued once by
+// a consumer that asks about many nodes instead of scanning per node. A node
+// two rows hold maps to -1, as the scan answers None for it. A read whose row
+// count differs from the issued one is refused (-2). With verify_reuse every
+// read also runs the scan, and a different answer is refused.
+struct SemanticAstFunctionParamNodeIndex {
+    verify_reuse: Bool;
+    row_count: Int;
+    rows: HashMap<String, Int>;
+}
+
+func SemanticAstFunctionParamNodeIndexFor(
+    ref facts: SemanticAstFunctionSignatureFacts, verify_reuse: Bool
+) -> SemanticAstFunctionParamNodeIndex {
+    var rows: HashMap<String, Int> = MapNew();
+    var row: Int = 0;
+    while row < ArrayLength(facts.param_node_ids) {
+        let key: String = ToString(facts.param_node_ids[row]);
+        if MapHas(rows, key) {
+            MapSet(rows, ToString(facts.param_node_ids[row]), -1);
+        } else {
+            MapSet(rows, ToString(facts.param_node_ids[row]), row);
+        }
+        row = row + 1;
+    }
+    return SemanticAstFunctionParamNodeIndex(
+        verify_reuse, ArrayLength(facts.param_node_ids), rows);
+}
+
+// The one parameter row holding `parameter_node_id`: the row the scan in
+// SemanticAstFunctionParamTypeForNode selects, -1 where it answers None, -2
+// when the read is refused.
+func SemanticAstFunctionParamRowForNodeIndexed(
+    ref index: SemanticAstFunctionParamNodeIndex,
+    ref facts: SemanticAstFunctionSignatureFacts,
+    parameter_node_id: Int
+) -> Int {
+    if ArrayLength(facts.param_node_ids) != index.row_count { return -2; }
+    var found: Int = -1;
+    if parameter_node_id > 0 &&
+        ArrayLength(facts.param_node_ids) == ArrayLength(facts.param_types) {
+        let key: String = ToString(parameter_node_id);
+        if MapHas(index.rows, key) { found = MapGet(index.rows, key); }
+    }
+    if !index.verify_reuse { return found; }
+    let scanned: Option<String> = SemanticAstFunctionParamTypeForNode(facts, parameter_node_id);
+    if IsSome(scanned) != (found >= 0) ||
+        (found >= 0 && (facts.param_node_ids[found] != parameter_node_id ||
+            UnwrapOption(scanned) != facts.param_types[found])) {
+        return -2;
+    }
+    return found;
+}

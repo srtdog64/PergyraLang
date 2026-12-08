@@ -1,5 +1,6 @@
 // Input for semantic_query_reuse_probe.pgy: nested calls in several
-// statements of several functions, and direct calls with inout formals.
+// statements of several functions, direct calls with inout formals, and an
+// if whose two branches no single pass runs both of.
 func AppendTwice(inout items: Array<String>, text: String) -> Void {
     ArrayPush(items, Concat(text, "a"));
     ArrayPush(items, Concat(Concat(text, "b"), "c"));
@@ -19,6 +20,14 @@ func Score(items: Array<String>) -> Int {
     return total;
 }
 
+func Pick(items: Array<String>, wide: Bool) -> Int {
+    if wide {
+        return ArrayLength(items);
+    } else {
+        return Score(items);
+    }
+}
+
 func Main() -> Void {
     var items: Array<String> = [];
     AppendTwice(items, "x");
@@ -26,4 +35,5 @@ func Main() -> Void {
     var total: Int = Score(items);
     Bump(total, Min(3, ArrayLength(items)));
     Print(ToString(total));
+    Print(ToString(Pick(items, total > 2)));
 }
