@@ -1,0 +1,83 @@
+// The type a contextual builtin constructor builds, and its explicit type
+// arguments. The builtin signature table (builtin_signature_owner.pgy) holds
+// a call to the declared type; the generic specialization owner admits the
+// explicit type arguments of a call that has no generic signature.
+
+import "ast_type_name_canonical_owner.pgy";
+import "diagnostic_owner.pgy";
+
+// The type a contextual constructor builds: MapNew a HashMap of two type
+// arguments; ListNew, QueueNew, SetNew and ClaimDeviceSlot a List, Queue,
+// Set or DeviceSlot of one. Any other name builds none (arity 0).
+struct SemanticContextualBuiltinType {
+    base: String;
+    arity: Int;
+}
+
+func SemanticContextualBuiltinTypeFor(name: String) -> SemanticContextualBuiltinType {
+    if name == "MapNew" { return SemanticContextualBuiltinType("HashMap", 2); }
+    if name == "ListNew" { return SemanticContextualBuiltinType("List", 1); }
+    if name == "QueueNew" { return SemanticContextualBuiltinType("Queue", 1); }
+    if name == "SetNew" { return SemanticContextualBuiltinType("Set", 1); }
+    if name == "ClaimDeviceSlot" {
+        return SemanticContextualBuiltinType("DeviceSlot", 1);
+    }
+    return SemanticContextualBuiltinType("", 0);
+}
+
+// Explicit type arguments name the type a contextual constructor builds, as
+// a declared type does: MapNew<String, Int>() builds HashMap<String, Int>.
+// None when the name builds no type, the count is not its arity or an
+// argument is empty.
+func SemanticContextualBuiltinExplicitTypeName(
+    name: String, ref explicit_type_names: Array<String>
+) -> Option<String> {
+    let built: SemanticContextualBuiltinType = SemanticContextualBuiltinTypeFor(name);
+    if built.arity == 0 || ArrayLength(explicit_type_names) != built.arity {
+        return None;
+    }
+    var text: String = built.base + "<";
+    var i: Int = 0;
+    while i < built.arity {
+        let actual: String = SemanticCanonicalTypeName(explicit_type_names[i]);
+        if actual == "" { return None; }
+        if i > 0 { text = text + ", "; }
+        text = text + actual;
+        i = i + 1;
+    }
+    return Some(SemanticCanonicalTypeName(text + ">"));
+}
+
+// Explicit type arguments on a call with no generic signature. A contextual
+// constructor such as MapNew<String, Int>() is no user generic: its type
+// arguments name the type it builds, one for each argument of that type, and
+// the contextual type owner (ast_contextual_builtin_type_owner.pgy) holds
+// them to the declared type. Any other name is undefined. An empty code
+// admits the call.
+struct SemanticContextualConstructorTypeArgumentVerdict {
+    code: String;
+    message: String;
+}
+
+func SemanticContextualConstructorTypeArgumentVerdictFor(
+    name: String, ref explicit_type_names: Array<String>
+) -> SemanticContextualConstructorTypeArgumentVerdict {
+    let built: SemanticContextualBuiltinType = SemanticContextualBuiltinTypeFor(name);
+    if built.arity == 0 {
+        return SemanticContextualConstructorTypeArgumentVerdict("undefined_function",
+            SemanticError1("undefined_function", "func", name));
+    }
+    if ArrayLength(explicit_type_names) != built.arity {
+        return SemanticContextualConstructorTypeArgumentVerdict(
+            "generic_argument_count_mismatch",
+            SemanticError3("generic_argument_count_mismatch", "func", name,
+                "expected", ToString(built.arity),
+                "actual", ToString(ArrayLength(explicit_type_names))));
+    }
+    if !IsSome(SemanticContextualBuiltinExplicitTypeName(name, explicit_type_names)) {
+        return SemanticContextualConstructorTypeArgumentVerdict(
+            "generic_argument_type_invalid",
+            SemanticError1("generic_argument_type_invalid", "func", name));
+    }
+    return SemanticContextualConstructorTypeArgumentVerdict("", "");
+}

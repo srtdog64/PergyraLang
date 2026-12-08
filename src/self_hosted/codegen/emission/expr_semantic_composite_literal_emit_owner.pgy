@@ -15,36 +15,24 @@ import "../../semantic/ast_expression/ast_expression_graph_call_view_owner.pgy";
 import "../../semantic/ast_expression/ast_expression_graph_collection_call_protocol_owner.pgy";
 import "../../semantic/ast_expression/ast_expression_graph_array_literal_owner.pgy";
 import "../../semantic/ast_expression/ast_expression_graph_set_literal_owner.pgy";
-import "../../compiler/machine_layer_runtime_projection_owner.pgy";
-import "../../compiler/runtime_call_abi_structured_fact_owner.pgy";
 import "hashmap_call_type_owner.pgy";
 import "../runtime_abi/hashmap_runtime_owner.pgy";
 import "expr_semantic_option_value_owner.pgy";
 import "expr_semantic_clone_call_emit_owner.pgy";
-import "../../semantic/ast_expression/ast_expression_graph_compiler_clone_owner.pgy";
-import "../../semantic/ast_type_name_canonical_owner.pgy";
+import "expr_semantic_resource_claim_value_owner.pgy";
 import "../../semantic/ast_expression/ast_expression_graph_node_view_owner.pgy";
 
 func RewriteSemanticExpectedValue(ref graph: SemanticExpressionGraphFacts, node_id: Int,
     expected_type: String, env: CodegenTypeEnv) -> String {
     let kind: Option<Int> = SemanticExpressionGraphNodeKind(graph, node_id);
     if !IsSome(kind) { Die("semantic expected-value kind is missing"); }
-    // Clone returns its argument's type, so the expected type is the
-    // argument's too: an array literal argument has no type of its own to
-    // derive. A compiler Clone landing on this node keeps the general path.
-    if AstExpressionNodeIsCallSpine(UnwrapOption(kind)) && expected_type != "" &&
-        !SemanticTypeNameContainsUnresolvedUnknown(expected_type) &&
-        !SemanticExpressionGraphCompilerCloneAt(graph, node_id) {
-        let clone_call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, node_id);
-        var clone_target: Option<String> = None;
-        if clone_call.ok {
-            clone_target = SemanticExpressionGraphCallTargetName(graph, clone_call.call_node);
-        }
-        if IsSome(clone_target) && UnwrapOption(clone_target) == "Clone" &&
-            ArrayLength(clone_call.argument_nodes) == 1 {
-            return RewriteSemanticCloneCall(expected_type, RewriteSemanticExpectedValue(
-                graph, clone_call.argument_nodes[0], expected_type, env), env);
-        }
+    // A source Clone passes the expected type to its argument
+    // (expr_semantic_clone_call_emit_owner.pgy).
+    let clone_argument: Int = RewriteSemanticExpectedCloneArgument(
+        graph, node_id, UnwrapOption(kind), expected_type);
+    if clone_argument >= 0 {
+        return RewriteSemanticCloneCall(expected_type, RewriteSemanticExpectedValue(
+            graph, clone_argument, expected_type, env), env);
     }
     if StartsWith(expected_type, "HashMap<") && AstExpressionNodeIsCallSpine(UnwrapOption(kind)) {
         let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, node_id);
@@ -94,39 +82,9 @@ func RewriteSemanticExpectedValue(ref graph: SemanticExpressionGraphFacts, node_
                 ), ")")));
         }
     }
-    if IsSlotType(expected_type) && AstExpressionNodeIsCallSpine(UnwrapOption(kind)) {
-        let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, node_id);
-        let target: Option<String> = SemanticExpressionGraphCallTargetName(graph, call.call_node);
-        if !call.ok || !IsSome(target) || UnwrapOption(target) != "ClaimSlot" ||
-            ArrayLength(call.argument_nodes) != 0 {
-            Die("Slot<T> initializer must be ClaimSlot with no arguments");
-        }
-        let fact: CompilerRuntimeCallAbiFact =
-            CompilerRuntimeCallAbiFactForConstructedResource(expected_type, "Claim");
-        if !fact.ok { Die("ClaimSlot runtime-call ABI fact is missing"); }
-        return Concat(fact.symbol, "()");
-    }
-    if CompilerRuntimeCallAbiMachineLayerDeviceCValueType(expected_type) != "" &&
-        AstExpressionNodeIsCallSpine(UnwrapOption(kind)) {
-        let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, node_id);
-        if !call.ok {
-            Die("semantic machine expected-value call graph is malformed");
-        }
-        let target_name: Option<String> = SemanticExpressionGraphCallTargetName(
-            graph, call.call_node);
-        if !IsSome(target_name) || UnwrapOption(target_name) != "ClaimDeviceSlot" {
-            Die("DeviceSlot<T> initializer must be ClaimDeviceSlot");
-        }
-        if ArrayLength(call.argument_nodes) != 0 {
-            Die("ClaimDeviceSlot takes no arguments");
-        }
-        let runtime_name: Option<String> = CompilerRuntimeCallAbiMachineLayerDeviceRuntimeCName(
-                "ClaimDeviceSlot", expected_type);
-        if !IsSome(runtime_name) {
-            Die("ClaimDeviceSlot DeviceSlot<T> runtime ABI row is missing");
-        }
-        return Concat(UnwrapOption(runtime_name), "()");
-    }
+    let claim: Option<String> = RewriteSemanticResourceClaimValue(
+        graph, node_id, UnwrapOption(kind), expected_type);
+    if IsSome(claim) { return UnwrapOption(claim); }
     if StartsWith(expected_type, "List<") && AstExpressionNodeIsCallSpine(UnwrapOption(kind)) {
         let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, node_id);
         var target: Option<String> = None;

@@ -10,6 +10,8 @@ import "../runtime_abi/hashmap_runtime_owner.pgy";
 import "../runtime_abi/option_result_runtime_owner.pgy";
 import "../runtime_abi/string_runtime_symbol_owner.pgy";
 import "function_binding_env_owner.pgy";
+import "../../semantic/ast_expression/ast_expression_graph_call_view_owner.pgy";
+import "../../semantic/ast_expression/ast_expression_graph_compiler_clone_owner.pgy";
 
 func RewriteSemanticCloneValueAt(
     clone_type_name: String, argument: String,
@@ -116,4 +118,24 @@ func RewriteSemanticCloneCall(
     return RewriteSemanticCloneValueAt(
         clone_type_name, argument, env, 0
     );
+}
+
+// The argument of a source Clone call emitted against an expected type, or
+// -1. Clone returns its argument's type, so the argument takes the expected
+// type too: an array literal argument has no type of its own to derive. A
+// compiler Clone landing on the node keeps the general path.
+func RewriteSemanticExpectedCloneArgument(
+    ref graph: SemanticExpressionGraphFacts, node_id: Int, kind: Int,
+    expected_type: String
+) -> Int {
+    if !AstExpressionNodeIsCallSpine(kind) || expected_type == "" ||
+        SemanticTypeNameContainsUnresolvedUnknown(expected_type) ||
+        SemanticExpressionGraphCompilerCloneAt(graph, node_id) {
+        return -1;
+    }
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, node_id);
+    if !call.ok || ArrayLength(call.argument_nodes) != 1 { return -1; }
+    let target: Option<String> = SemanticExpressionGraphCallTargetName(graph, call.call_node);
+    if !IsSome(target) || UnwrapOption(target) != "Clone" { return -1; }
+    return call.argument_nodes[0];
 }

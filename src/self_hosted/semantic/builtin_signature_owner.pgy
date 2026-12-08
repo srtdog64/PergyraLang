@@ -7,6 +7,7 @@ import "ast_expression/ast_expression_graph_collection_call_protocol_owner.pgy";
 import "builtin_collection_protocol_signature_owner.pgy";
 import "collection_key_policy_projection_owner.pgy";
 import "diagnostic_owner.pgy";
+import "contextual_constructor_built_type_owner.pgy";
 
 func SemanticBuiltinIsCancelledName() -> String { return "IsCancelled"; }
 
@@ -385,48 +386,6 @@ func SemanticPolymorphicBuiltinReturnTypeOpt(
         i = i + 1;
     }
     return Some(result_type);
-}
-
-// The type a contextual constructor builds: MapNew a HashMap of two type
-// arguments; ListNew, QueueNew, SetNew and ClaimDeviceSlot a List, Queue,
-// Set or DeviceSlot of one. Any other name builds none (arity 0).
-struct SemanticContextualBuiltinType {
-    base: String;
-    arity: Int;
-}
-
-func SemanticContextualBuiltinTypeFor(name: String) -> SemanticContextualBuiltinType {
-    if name == "MapNew" { return SemanticContextualBuiltinType("HashMap", 2); }
-    if name == "ListNew" { return SemanticContextualBuiltinType("List", 1); }
-    if name == "QueueNew" { return SemanticContextualBuiltinType("Queue", 1); }
-    if name == "SetNew" { return SemanticContextualBuiltinType("Set", 1); }
-    if name == "ClaimDeviceSlot" {
-        return SemanticContextualBuiltinType("DeviceSlot", 1);
-    }
-    return SemanticContextualBuiltinType("", 0);
-}
-
-// Explicit type arguments name the type a contextual constructor builds, as
-// a declared type does: MapNew<String, Int>() builds HashMap<String, Int>.
-// None when the name builds no type, the count is not its arity or an
-// argument is empty.
-func SemanticContextualBuiltinExplicitTypeName(
-    name: String, ref explicit_type_names: Array<String>
-) -> Option<String> {
-    let built: SemanticContextualBuiltinType = SemanticContextualBuiltinTypeFor(name);
-    if built.arity == 0 || ArrayLength(explicit_type_names) != built.arity {
-        return None;
-    }
-    var text: String = built.base + "<";
-    var i: Int = 0;
-    while i < built.arity {
-        let actual: String = SemanticCanonicalTypeName(explicit_type_names[i]);
-        if actual == "" { return None; }
-        if i > 0 { text = text + ", "; }
-        text = text + actual;
-        i = i + 1;
-    }
-    return Some(SemanticCanonicalTypeName(text + ">"));
 }
 
 // A contextual constructor takes the declared type. Explicit type arguments
