@@ -13,7 +13,8 @@
 # instruction carrying the retired `expr0_clone_sites` list are refused on
 # both backends. An ArraySort or ArrayReverse result is a copy of its
 # receiver: it lands on the call, or a growth of the receiver under it is
-# refused.
+# refused. A permutation of a local's member path lands the copies of that
+# local a later read sees, as an ArraySet of the path does.
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 source "$ROOT_DIR/tests/pgy_binary_path_helpers.sh"
@@ -216,20 +217,60 @@ func Main() -> Int {
     return 0;
 }
 EOF
+# A permutation of a local's member path changes the local's storage: the
+# copy a constructor took of the path before it, the path a copy side permutes,
+# a sorted result kept beside the copy, and a value a callee returned holding
+# the path are each copied first, as native lands them. The driver before this
+# rule printed the permuted rows through the copy.
+MEMBER_PATH_DECLS='struct Facts {
+    rows: Array<Int>;
+    ok: Bool;
+}
+
+struct Base {
+    rows: Array<Int>;
+    count: Int;
+}
+
+func FactsFrom(base: Base) -> Facts {
+    return Facts(base.rows, true);
+}
+'
+member_path_program() {
+    printf '%s\nfunc Main() -> Int {\n%s\n    return 0;\n}\n' "$MEMBER_PATH_DECLS" "$2" >"$WORK_DIR/$1.pgy"
+}
+member_path_program member_path_reversed_copy_landed '    var base: Base = Base([1, 2], 2);
+    let copy: Facts = Facts(base.rows, true);
+    ArrayReverse(base.rows);
+    Print(ToString(copy.rows[0] * 10 + base.rows[0]));'
+member_path_program member_path_copy_side_reversed_landed '    let base: Base = Base([1, 2], 2);
+    var outer: Facts = Facts(base.rows, true);
+    ArrayReverse(outer.rows);
+    Print(ToString(base.rows[0] * 10 + outer.rows[0]));'
+member_path_program member_path_sorted_result_copy_landed '    var base: Base = Base([2, 1], 2);
+    let copy: Facts = Facts(base.rows, true);
+    let sorted: Array<Int> = ArraySort(base.rows);
+    Print(ToString(copy.rows[0] * 100 + sorted[0] * 10 + base.rows[0]));'
+member_path_program member_path_reversed_returned_loan_landed '    var base: Base = Base([1, 2], 2);
+    let held: Facts = FactsFrom(base);
+    ArrayReverse(base.rows);
+    Print(ToString(held.rows[0] * 10 + base.rows[0]));'
+MEMBER_PATH_STEMS="member_path_reversed_copy_landed member_path_copy_side_reversed_landed"
+MEMBER_PATH_STEMS="$MEMBER_PATH_STEMS member_path_sorted_result_copy_landed member_path_reversed_returned_loan_landed"
 "$CLANG" -DPGY_LLVM_ENABLED -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" \
     -c "$ROOT_DIR/src/runtime/pgy_runtime_lib.c" -o "$WORK_DIR/runtime.o" 2>/dev/null ||
     fail "runtime object did not compile"
-for stem in $STEMS $RECORD_STEMS nested_record_landed explicit_record_clone owned_field_copy_set \
-    explicit_map_clone explicit_bool_clone_return explicit_clone_member_push sorted_result_landed \
-    binary_condition_argument_landed; do
+# produce_landed_mir STEM: run STEM on native C and write its self-host MIR.
+# The fixtures other than explicit_* spell no Clone: each Clone call in their
+# MIR is a compiler landing, and there must be one.
+produce_landed_mir() {
+    local stem="$1"
     "$PGY" --native-pipeline --backend=c "$WORK_DIR/$stem.pgy" -o "$WORK_DIR/$stem.native.exe" \
         >/dev/null 2>"$WORK_DIR/$stem.native.err" || fail "$stem native compile failed"
     "$WORK_DIR/$stem.native.exe" | tr -d '\r' >"$WORK_DIR/$stem.native.run"
     (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$WORK_REL/$stem.pgy" \
         -o "$WORK_REL/$stem.mir.json") >/dev/null 2>"$WORK_DIR/$stem.mir.err" ||
         fail "$stem MIR production failed"
-    # The fixtures other than explicit_* spell no Clone: each Clone call in
-    # their MIR is a compiler landing.
     [[ "$stem" == explicit_* ]] || "$PYTHON_BIN" - "$WORK_DIR/$stem.mir.json" <<'PY' ||
 import json, sys
 document = json.load(open(sys.argv[1], encoding="utf-8"))
@@ -240,6 +281,11 @@ landed = sum(1 for routine in document["routines"] for block in routine["blocks"
 sys.exit(0 if landed else 1)
 PY
         fail "$stem MIR carries no compiler Clone call"
+}
+for stem in $STEMS $RECORD_STEMS nested_record_landed explicit_record_clone owned_field_copy_set \
+    explicit_map_clone explicit_bool_clone_return explicit_clone_member_push sorted_result_landed \
+    binary_condition_argument_landed; do
+    produce_landed_mir "$stem"
     for backend in c llvm; do
         suffix=c; [[ "$backend" == llvm ]] && suffix=ll
         (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" "$WORK_REL/$stem.mir.json" \
@@ -268,6 +314,35 @@ PY
     ASAN_OPTIONS=detect_leaks=$leak_check "$WORK_DIR/$stem.direct-llvm.asan" 2>"$WORK_DIR/$stem.direct-llvm.asan.err" |
         tr -d '\r' >"$WORK_DIR/$stem.direct-llvm.run" || fail "$stem direct LLVM failed under AddressSanitizer"
     cmp -s "$WORK_DIR/$stem.direct-llvm.run" "$WORK_DIR/$stem.native.run" || fail "$stem direct LLVM runs unlike native"
+done
+
+# The member-path permutations run on the default C route, which reads the
+# landed copies back, under ASan. The general emitter has no row yet for a
+# permutation statement of a member path or an ArraySort result of one, so
+# both direct legs refuse them; when a leg admits one, it moves to the loop
+# above and runs there.
+for stem in $MEMBER_PATH_STEMS; do
+    produce_landed_mir "$stem"
+    (cd "$ROOT_DIR" && env -u PGY_NATIVE_PIPELINE PGY_SELF_DRIVER_BIN="$DRIVER" \
+            "$PGY" "$WORK_REL/$stem.pgy" --emit-c -o "$WORK_REL/$stem.default.c" &&
+        "$CC" -x c -std=c11 -O0 -g -fsanitize=address -fno-omit-frame-pointer \
+            -D_POSIX_C_SOURCE=200809L -Isrc -Isrc/runtime -pthread "$WORK_REL/$stem.default.c" \
+            -o "$WORK_REL/$stem.default-asan.exe" -lm) >"$WORK_DIR/$stem.default.log" 2>&1 ||
+        fail "$stem did not build on the default C route with ASan"
+    ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 "$WORK_DIR/$stem.default-asan.exe" </dev/null \
+        2>"$WORK_DIR/$stem.default-asan.err" | tr -d '\r' >"$WORK_DIR/$stem.default.run" ||
+        fail "$stem default C failed under AddressSanitizer"
+    cmp -s "$WORK_DIR/$stem.default.run" "$WORK_DIR/$stem.native.run" || fail "$stem default C runs unlike native"
+    for backend in c llvm; do
+        output="$WORK_REL/$stem.direct.$backend.out"
+        if (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" "$WORK_REL/$stem.mir.json" \
+                -o "$output") >"$WORK_DIR/$stem.direct-$backend.log" 2>&1; then
+            fail "$stem direct $backend is admitted now: run it in the loop above"
+        fi
+        grep -Fq 'CODEGEN ERROR' "$WORK_DIR/$stem.direct-$backend.log" ||
+            fail "$stem direct $backend failed without a CODEGEN ERROR"
+        [[ ! -e "$ROOT_DIR/$output" ]] || fail "$stem direct $backend emitted an artifact it refused"
+    done
 done
 
 "$PYTHON_BIN" - "$WORK_DIR/owned_field_copy_set.mir.json" "$WORK_DIR" <<'PY'
@@ -416,4 +491,4 @@ for backend in c llvm; do
     grep -Fq 'instruction carries a retired compiler Clone site list' "$WORK_DIR/forged_retired.$backend.log" ||
         fail "direct $backend refused the retired site list for another reason: $(head -3 "$WORK_DIR/forged_retired.$backend.log")"
 done
-echo "[$LABEL] compiler and explicit copies run as native on C and LLVM, including the owned field copy and subsequent set. Unsupported copies, the retired site list and missing field copy or owned-set evidence refused on both backends."
+echo "[$LABEL] compiler and explicit copies run as native on C and LLVM, including the owned field copy and subsequent set; member-path permutations land their copies and run as native on default C. Unsupported copies, the retired site list and missing field copy or owned-set evidence refused on both backends."

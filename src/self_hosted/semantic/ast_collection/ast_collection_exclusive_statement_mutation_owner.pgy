@@ -191,8 +191,13 @@ func SemanticAstCollectionExclusiveSelectCopiesBeforeMutation(
 // it) and a local the focus recovery owner holds at the statement keep the
 // sharing admitted before, as for a statement-form change of a member path
 // (the write-back gap is recorded at SemanticAstCollectionExclusiveWriteBackCopy).
-// A receiver that is no local binding (a formal, a member path, a temporary)
-// is the formal summary's (ast_collection_exclusive_value_growth_owner.pgy).
+// An in-place call on a member path of a local changes that local's storage
+// as a statement-form ArraySet of the path does: the copies a later read sees
+// are selected first, and a copy no followed site holds refuses the write
+// (SemanticAstCollectionExclusivePlaceStatementRootReady). A receiver it
+// cannot place refuses. A formal root or a formal receiver is the formal
+// summary's (ast_collection_exclusive_value_growth_owner.pgy); a temporary
+// is named by nothing else.
 func SemanticAstCollectionExclusiveSelectCopiesBeforeInPlaceCalls(
     artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     mutating: HashMap<String, Int>, ref focus: SemanticAstCollectionFocusRecoveryFacts,
@@ -245,6 +250,29 @@ func SemanticAstCollectionExclusiveSelectCopiesBeforeInPlaceCalls(
                                         compiler_clone_expression_node_ids, function_id, syntax_id,
                                         locals.node_ids[written.row], !in_place, node) {
                                     return false;
+                                }
+                                if !written.ok && in_place {
+                                    let place: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionAggregateSinkPlaceForNode(
+                                        artifact, signatures, locals, inferred_types, surfaces, function_id, syntax_id,
+                                        edge.argument_node);
+                                    if !place.ok { return false; }
+                                    if !place.temporary && place.key >= 0 && ArrayLength(place.chain) > 0 {
+                                        let path_root: Int = SemanticAstCollectionExclusivePlaceRoot(locals, place);
+                                        if !SemanticAstCollectionFocusRecoveryLocalActive(
+                                                artifact, focus, function_id, syntax_id, path_root) &&
+                                            !SemanticAstCollectionExclusiveWriteBackCopy(artifact, signatures, locals,
+                                                inferred_types, surfaces, assignments, function_id, path_root) &&
+                                            (SemanticAstCollectionExclusiveInPlaceWriteUnfollowed(artifact, signatures,
+                                                locals, inferred_types, surfaces, assignments, copies, surface_starts,
+                                                surface_ends, function_id, syntax_id, path_root) ||
+                                             !SemanticAstCollectionExclusiveSelectCopiesBeforeMutation(
+                                                artifact, signatures, locals, inferred_types, surfaces,
+                                                surface_starts, surface_ends, copies,
+                                                compiler_clone_expression_node_ids, function_id, syntax_id,
+                                                path_root, false, node)) {
+                                            return false;
+                                        }
+                                    }
                                 }
                             }
                         }
