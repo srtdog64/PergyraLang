@@ -52,25 +52,6 @@ func OptionResultRuntimeOptionPayloadKindLong() -> Int {
     return 6;
 }
 
-func OptionResultRuntimeOptionPayloadKindFromExprKind(kind: String) -> Int {
-    if kind == "String" {
-        return OptionResultRuntimeOptionPayloadKindString();
-    }
-    if kind == "Float" {
-        return OptionResultRuntimeOptionPayloadKindFloat();
-    }
-    if kind == "Double" {
-        return OptionResultRuntimeOptionPayloadKindDouble();
-    }
-    if kind == "Bool" {
-        return OptionResultRuntimeOptionPayloadKindBool();
-    }
-    if kind == "Long" {
-        return OptionResultRuntimeOptionPayloadKindLong();
-    }
-    return OptionResultRuntimeOptionPayloadKindInt();
-}
-
 func OptionResultRuntimeOptionPayloadKindForType(type_name: String) -> Int {
     let inner: Option<String> = OptionResultRuntimeOptionInnerTypeName(
         type_name

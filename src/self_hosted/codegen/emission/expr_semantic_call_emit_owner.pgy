@@ -32,6 +32,7 @@ import "expression_c_text_materialization_owner.pgy";
 import "expr_semantic_struct_call_emit_owner.pgy";
 import "expr_semantic_slice_call_emit_owner.pgy";
 import "expr_semantic_slot_call_emit_owner.pgy";
+import "expr_semantic_option_value_owner.pgy";
 import "../../semantic/ast_expression/ast_expression_graph_node_view_owner.pgy";
 func RewriteSemanticMemberAccessTracked(ref graph: SemanticExpressionGraphFacts, node_id: Int,
     env: CodegenTypeEnv, inout owned_fragments: Array<String>) -> CodegenCExpressionText {
@@ -419,11 +420,13 @@ func RewriteSemanticDirectCall(
         if !IsSome(payload_type) {
             Die("Some call payload type fact is missing");
         }
-        call_symbol = OptionResultRuntimeCOptionSomeFnForPayloadKind(
-            OptionResultRuntimeOptionPayloadKindFromExprKind(
-                UnwrapOption(payload_type)
-            )
-        );
+        // The Option the payload builds picks the constructor as an expected
+        // Option type does: a struct, enum or Result payload has its own
+        // Option struct, and an unsupported payload stops here.
+        call_symbol = CodegenOptionExpectedValueFactFromGraph(
+            graph, root_id,
+            Concat("Option<", Concat(UnwrapOption(payload_type), ">")), env
+        ).some_fn;
     } else if source_name == "IsOk" || source_name == "IsErr" ||
         source_name == "Unwrap" || source_name == "UnwrapErr" ||
         source_name == "UnwrapOr" {
