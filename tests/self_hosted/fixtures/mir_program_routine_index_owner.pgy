@@ -90,6 +90,21 @@ func Main() -> Void {
     if !MirProgramRoutineIndexStructureReady(index) {
         Die("mir-program-routine-index-owner-baseline-is-invalid");
     }
+    // One map pass checks every routine's source identity: a duplicate or a
+    // non-positive identity is refused, and a distinct positive one is not.
+    var forged_identity: MirProgramRoutineIndex =
+        MirProgramRoutineIndexFromDocument(BuildMirDocumentFactIndex(json));
+    ArraySet(forged_identity.source_syntax_ids, 1, "1");
+    let duplicate_identity_refused: Bool =
+        !MirProgramRoutineIndexStructureReady(forged_identity);
+    ArraySet(forged_identity.source_syntax_ids, 1, "0");
+    let nonpositive_identity_refused: Bool =
+        !MirProgramRoutineIndexStructureReady(forged_identity);
+    ArraySet(forged_identity.source_syntax_ids, 1, "3");
+    if !duplicate_identity_refused || !nonpositive_identity_refused ||
+        !MirProgramRoutineIndexStructureReady(forged_identity) {
+        Die("mir-program-routine-index-owner-source-identity-uniqueness-failed");
+    }
     if MirProgramRoutineIndexJsonReady(StringReplace(json,
             "\"source_module_path\":\"routine-index-fixture.pgy\",", "")) ||
         MirProgramRoutineIndexJsonReady(StringReplace(json,

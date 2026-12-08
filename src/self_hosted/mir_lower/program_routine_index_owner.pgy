@@ -448,7 +448,8 @@ func MirProgramRoutineIndexStructureReady(
             index.instruction_machine_layer_ends) ||
         !MirProgramInstructionExpressionIndexReady(
             index.instruction_expressions, instruction_count
-        ) {
+        ) ||
+        !MirProgramRoutineSourceSyntaxIdentitiesUnique(index.source_syntax_ids) {
         return false;
     }
     var expected_block: Int = 0;
@@ -463,11 +464,9 @@ func MirProgramRoutineIndexStructureReady(
             !MirProgramRoutineReceiverIdentityRowReady(
                 index.declarations, index.kinds[routine_row],
                 index.owners[routine_row],
-                index.source_syntax_ids[routine_row],
                 index.receiver_carriages[routine_row],
                 index.owner_nominal_kinds[routine_row],
-                index.owner_declaration_rows[routine_row],
-                index.source_syntax_ids, routine_row
+                index.owner_declaration_rows[routine_row]
             ) ||
             index.routine_block_starts[routine_row] != expected_block ||
             count < 0 || expected_block + count > block_count {

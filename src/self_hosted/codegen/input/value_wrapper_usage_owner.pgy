@@ -69,13 +69,26 @@ func CodegenValueWrapperUsageFactsFromSemantic(
     specializations: CodegenGenericSpecializationFacts
 ) -> CodegenValueWrapperUsageFacts {
     var type_names: Array<String> = [];
+    // The surface walk below asks only signatures whose generic count is not
+    // zero, or not known (that read dies in order, as before). The signatures
+    // do not change here, so the list is taken once instead of per surface.
+    var generic_signatures: Array<Int> = [];
+    var signature_row: Int = 0;
+    while signature_row < SemanticAstFunctionSignatureCount(signatures) {
+        let generic_count: Option<Int> =
+            SemanticAstFunctionGenericCountAt(signatures, signature_row);
+        if !IsSome(generic_count) || UnwrapOption(generic_count) != 0 {
+            ArrayPush(generic_signatures, signature_row);
+        }
+        signature_row = signature_row + 1;
+    }
     var i: Int = 0;
     while i < SemanticAstTypeSurfaceCount(facts) {
         let type_name: Option<String> =
             SemanticAstTypeSurfaceNameAt(facts, i);
         if IsSome(type_name) &&
             !CodegenValueWrapperUsageSurfaceHasFormal(
-                facts, i, arena, signatures
+                facts, i, arena, signatures, generic_signatures
             ) {
             CodegenValueWrapperUsageCollectType(
                 UnwrapOption(type_name), type_names
@@ -116,20 +129,19 @@ func CodegenValueWrapperUsageSurfaceHasFormal(
     facts: SemanticAstTypeSurfaceFacts,
     surface_index: Int,
     arena: AstArena,
-    signatures: SemanticAstFunctionSignatureFacts
+    signatures: SemanticAstFunctionSignatureFacts,
+    ref generic_signatures: Array<Int>
 ) -> Bool {
     let node_id: Int = facts.node_ids[surface_index];
     let parent: Option<Int> = TypedAstArenaParentId(arena, node_id);
-    var signature_index: Int = 0;
-    while signature_index < SemanticAstFunctionSignatureCount(signatures) {
+    var generic_row: Int = 0;
+    while generic_row < ArrayLength(generic_signatures) {
+        let signature_index: Int = generic_signatures[generic_row];
+        generic_row = generic_row + 1;
         let generic_count: Int =
             CodegenSemanticFunctionGenericCountOrDie(
                 signatures, signature_index
             );
-        if generic_count == 0 {
-            signature_index = signature_index + 1;
-            continue;
-        }
         let generic_start: Int = signatures.generic_starts[signature_index];
         let function_node: Int = CodegenSemanticFunctionNodeOrDie(
             signatures, signature_index
@@ -166,7 +178,6 @@ func CodegenValueWrapperUsageSurfaceHasFormal(
             }
             parameter_index = parameter_index + 1;
         }
-        signature_index = signature_index + 1;
     }
     return false;
 }

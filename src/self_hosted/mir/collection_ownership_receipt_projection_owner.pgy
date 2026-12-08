@@ -2,6 +2,7 @@
 
 import "program_fact_owner.pgy";
 import "collection_ownership_receipt_fact_owner.pgy";
+import "collection_ownership_receipt_readiness_owner.pgy";
 import "../semantic/ast_collection/ast_collection_ownership_verdict_owner.pgy";
 import "../semantic/ast_expression/ast_expression_call_identity_owner.pgy";
 
@@ -91,7 +92,7 @@ func SelfMirCollectionOwnershipReceiptBindingReady(
 
 func SelfMirCollectionOwnershipReceiptRowsAppendRoutine(
     rows: SelfMirCollectionOwnershipReceiptRows,
-    ref facts: SemanticAstCollectionOwnershipVerdict,
+    ref facts: SemanticAstCollectionOwnershipVerdict, ref receipt_readiness: SelfMirCollectionOwnershipReceiptReadiness,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
     function_syntax_id: Int,
@@ -105,8 +106,7 @@ func SelfMirCollectionOwnershipReceiptRowsAppendRoutine(
     var effects: Array<Int> = rows.effect_kinds;
     var receiver_ids: Array<Int> = rows.receiver_binding_syntax_ids;
     var source_ids: Array<Int> = rows.source_binding_syntax_ids;
-    var valid: Bool = rows.valid && facts.ok &&
-        SemanticAstCollectionOwnershipReceiptRowsReady(facts.receipts);
+    var valid: Bool = rows.valid && facts.ok && SelfMirCollectionOwnershipReceiptReadinessAdmits(receipt_readiness, facts);
     var receipt: Int = 0;
     while valid && receipt < ArrayLength(
             facts.receipts.function_syntax_ids) {

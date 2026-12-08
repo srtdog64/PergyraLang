@@ -26,6 +26,7 @@ func SelfMirAppendRoutine(facts: SelfMirProgramFacts, analysis: SemanticAstArtif
     ref input: SelfMirRoutineInput, signature_index: Int, build: SelfMirRoutineBuild,
     initializer_types: SemanticAstInitializerTypeFacts,
     collection_ownership: SemanticAstCollectionOwnershipVerdict,
+    ref receipt_readiness: SelfMirCollectionOwnershipReceiptReadiness,
     ref loop_flow_flags: SemanticAstLoopFlowFlagFacts
 ) -> SelfMirProgramFacts {
     let function_node_id: Int = analysis.signatures.function_node_ids[signature_index];
@@ -244,7 +245,7 @@ func SelfMirAppendRoutine(facts: SelfMirProgramFacts, analysis: SemanticAstArtif
     facts.collection_ownership_receipts =
         SelfMirCollectionOwnershipReceiptRowsAppendRoutine(
             facts.collection_ownership_receipts,
-            collection_ownership, analysis.signatures,
+            collection_ownership, receipt_readiness, analysis.signatures,
             analysis.expression_surfaces,
             function_node_id, build.cfg.instructions,
             build.cfg.local_refs
@@ -376,6 +377,9 @@ func SelfMirProgramFactsBeforeCanonicalIdsObserved(
         return error;
     }
     SelfMirArtifactPressureStage(observe_pressure, "routine-lowering:start");
+    // Every routine reads one receipt-row check of this unchanged verdict.
+    let receipt_readiness: SelfMirCollectionOwnershipReceiptReadiness =
+        SelfMirCollectionOwnershipReceiptReadinessFor(collection_ownership, false);
     var i: Int = 0;
     while i < SemanticAstFunctionSignatureCount(analysis.signatures) {
         // Declaration-only signatures (for example an ability contract
@@ -411,8 +415,8 @@ func SelfMirProgramFactsBeforeCanonicalIdsObserved(
             observe_pressure, "routine-build", i, "done"
         );
         facts = SelfMirAppendRoutine(
-            facts, analysis, input, i, build,
-            initializer_types, collection_ownership, loop_flow_flags
+            facts, analysis, input, i, build, initializer_types,
+            collection_ownership, receipt_readiness, loop_flow_flags
         );
         SelfMirRoutineBuildStorageRetireAfterLastConsumer(build);
         if !facts.ok {

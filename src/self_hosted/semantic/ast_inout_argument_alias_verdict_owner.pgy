@@ -19,7 +19,7 @@ import "ast_expression/ast_expression_place_fact_owner.pgy";
 import "ast_expression/ast_expression_place_kind_owner.pgy";
 import "diagnostic_owner.pgy";
 import "ast_local_binding_identity_owner.pgy";
-import "ast_expression/ast_expression_call_identity_owner.pgy";
+import "ast_call_identity_index_owner.pgy";
 import "ast_expression/ast_expression_graph_view_owner.pgy";
 import "ast_nominal_constructor_lookup_owner.pgy";
 
@@ -29,16 +29,18 @@ struct SemanticAstInoutArgumentRefusal {
     message: String;
 }
 
-// One whole-surface borrow check, issued by the named-value verdict and read
-// at each of its calls; that verdict never changes the artifact or the
-// surfaces. A read must match the issuing counts. In verification mode every
-// read replays the check, so a divergence refuses.
+// One whole-surface borrow check and one call identity index, issued by the
+// named-value verdict and read at each of its calls; that verdict never
+// changes the artifact or the surfaces. A read must match the issuing counts.
+// In verification mode every read replays the check and the identity scan, so
+// a divergence refuses.
 struct SemanticAstInoutSurfaceReadiness {
     ready: Bool;
     verify_reuse: Bool;
     artifact_count: Int;
     surface_count: Int;
     arena_count: Int;
+    call_identities: SemanticExpressionCallIdentityIndex;
 }
 
 func SemanticAstInoutSurfaceReadinessFor(
@@ -48,7 +50,8 @@ func SemanticAstInoutSurfaceReadinessFor(
     return SemanticAstInoutSurfaceReadiness(
         SemanticAstExpressionSurfaceBorrowReady(artifact, surfaces),
         verify_reuse, artifact.count, ArrayLength(surfaces.node_ids),
-        SemanticExpressionGraphArenaNodeCount(surfaces.expression_graph.arena));
+        SemanticExpressionGraphArenaNodeCount(surfaces.expression_graph.arena),
+        SemanticExpressionCallIdentityIndexFor(surfaces, verify_reuse));
 }
 
 func SemanticAstInoutSurfaceReadinessAdmits(
@@ -87,7 +90,8 @@ func SemanticAstInoutArgumentRefusalFor(
         parameter = parameter + 1;
     }
     if !requires_mutable { return SemanticAstInoutArgumentRefusal(false, "", ""); }
-    let identity: SemanticExpressionCallIdentity = SemanticExpressionCallIdentityForNode(surfaces, call.call_node);
+    let identity: SemanticExpressionCallIdentity = SemanticExpressionCallIdentityForNodeIndexed(
+        surface_readiness.call_identities, surfaces, call.call_node);
     let surface: Option<Int> = SemanticAstExpressionSurfaceIndexForNode(surfaces, identity.owner_node_id);
     if !identity.ok || !IsSome(surface) ||
         !SemanticAstInoutSurfaceReadinessAdmits(surface_readiness, artifact, surfaces) {

@@ -1,8 +1,11 @@
-// Same-generation reuse controls for three semantic queries over a real
-// parsed program: the expression-graph owner index (diagnostic_span_owner.pgy),
-// the inout surface readiness (ast_inout_argument_alias_verdict_owner.pgy) and
-// the call identity index (ast_call_identity_index_owner.pgy) with the
-// builtin retention lookup that reads it.
+// Same-generation reuse controls over a real parsed program: the
+// expression-graph owner index (diagnostic_span_owner.pgy), the inout surface
+// readiness with its call identity index
+// (ast_inout_argument_alias_verdict_owner.pgy), the call identity index
+// (ast_call_identity_index_owner.pgy) with the builtin retention lookup that
+// reads it, the sealed statement type row index
+// (ast_statement_type_row_index_owner.pgy) and the MIR receipt readiness
+// (collection_ownership_receipt_readiness_owner.pgy).
 // Each invocation owns its parse and analysis; a mutation changes the
 // analysis only after the reused fact was issued from it.
 import "../../../src/self_hosted/parser/program_parse_owner.pgy";
@@ -10,6 +13,8 @@ import "../../../src/self_hosted/semantic/ast_body_type_bundle_owner.pgy";
 import "../../../src/self_hosted/semantic/diagnostic_span_owner.pgy";
 import "../../../src/self_hosted/semantic/ast_inout_argument_alias_verdict_owner.pgy";
 import "../../../src/self_hosted/semantic/ast_builtin_argument_retention_call_fact_owner.pgy";
+import "../../../src/self_hosted/semantic/ast_statement_type_query_owner.pgy";
+import "../../../src/self_hosted/mir/collection_ownership_receipt_readiness_owner.pgy";
 
 // Every node, and two past the arena, reads the same owner from the index as
 // from the per-node scan.
@@ -171,7 +176,9 @@ func SemanticQueryReuseProbeMain(args: Array<String>) -> Void with caps env, io_
             SemanticQueryReuseOwnersAgree(analysis.expression_surfaces, verified) &&
             SemanticAstExpressionSurfaceBorrowReady(artifact, analysis.expression_surfaces) &&
             SemanticAstInoutSurfaceReadinessAdmits(ready, artifact, analysis.expression_surfaces) &&
-            SemanticAstInoutSurfaceReadinessAdmits(replayed, artifact, analysis.expression_surfaces));
+            SemanticAstInoutSurfaceReadinessAdmits(replayed, artifact, analysis.expression_surfaces) &&
+            SemanticQueryReuseCallIdentitiesAgree(analysis.expression_surfaces, ready.call_identities) &&
+            SemanticQueryReuseCallIdentitiesAgree(analysis.expression_surfaces, replayed.call_identities));
         return;
     }
     if mutation == 1 {
@@ -232,7 +239,110 @@ func SemanticQueryReuseProbeMain(args: Array<String>) -> Void with caps env, io_
         SemanticQueryReuseCallIdentityMutation(artifact, analysis, mutation);
         return;
     }
+    if mutation >= 11 && mutation <= 14 {
+        SemanticQueryReuseStatementTypeMutation(artifact, analysis, mutation);
+        return;
+    }
+    if mutation == 15 || mutation == 16 {
+        SemanticQueryReuseReceiptReadinessMutation(mutation);
+        return;
+    }
     Log("unknown mutation"); Exit(2);
+}
+
+// Every node id from -1 to two past the artifact reads the same statement
+// type row through the sealed index as through the row scan.
+func SemanticQueryReuseStatementRowsAgree(
+    ref types: SemanticAstStatementTypeFacts, artifact_count: Int
+) -> Bool {
+    var node: Int = 0 - 1;
+    while node < artifact_count + 2 {
+        let read: Option<Int> = SemanticAstStatementTypeIndexForNode(types, node);
+        let scanned: Option<Int> = SemanticAstStatementTypeRowScan(types.node_ids, node);
+        if IsSome(read) != IsSome(scanned) ||
+            (IsSome(read) && UnwrapOption(read) != UnwrapOption(scanned)) {
+            return false;
+        }
+        node = node + 1;
+    }
+    return true;
+}
+
+// Statement type row index controls: production and verification reads equal
+// the scan, an in-place out-of-order id is refused only by the replay, rows
+// grown in every column are not ready, and a reseal of unordered rows scans.
+func SemanticQueryReuseStatementTypeMutation(
+    artifact: AstTreeArtifact, inout analysis: SemanticAstArtifactAnalysis, mutation: Int
+) -> Void {
+    let admitted: SemanticAstBodyTypeBundle =
+        SemanticAstBodyTypeBundleFromAdmittedAnalysis(artifact, analysis);
+    if !admitted.verdict.ok { Log("analysis not admitted"); Exit(2); }
+    var types: SemanticAstStatementTypeFacts = admitted.statement_types;
+    let count: Int = ArrayLength(types.node_ids);
+    if count < 2 || !types.row_index.ascending { Log("statement rows not sealed ascending"); Exit(2); }
+    let last: Int = types.node_ids[count - 1];
+    if mutation == 11 {
+        let production_agrees: Bool = SemanticQueryReuseStatementRowsAgree(types, artifact.count);
+        types.row_index = SemanticAstStatementTypeRowIndex(types.row_index.ascending, true, count);
+        Log(production_agrees && SemanticQueryReuseStatementRowsAgree(types, artifact.count));
+        return;
+    }
+    if mutation == 12 {
+        ArraySet(types.node_ids, 0, last);
+        let trusted: Option<Int> = SemanticAstStatementTypeIndexForNode(types, last);
+        types.row_index = SemanticAstStatementTypeRowIndex(types.row_index.ascending, true, count);
+        Log(IsSome(trusted) && UnwrapOption(trusted) == count - 1 &&
+            UnwrapOption(SemanticAstStatementTypeRowScan(types.node_ids, last)) == 0 &&
+            !IsSome(SemanticAstStatementTypeIndexForNode(types, last)));
+        return;
+    }
+    if mutation == 13 {
+        ArrayPush(types.node_ids, artifact.count + 5);
+        ArrayPush(types.kind_tags, types.kind_tags[0]);
+        ArrayPush(types.expected_type_names, "Int");
+        ArrayPush(types.inferred_type_names, "Int");
+        ArrayPush(types.verified, 1);
+        ArrayPush(types.diagnostic_codes, "");
+        ArrayPush(types.diagnostic_messages, "");
+        Log(!SemanticAstStatementTypeRowsReady(types) &&
+            !IsSome(SemanticAstStatementTypeIndexForNode(types, last)));
+        return;
+    }
+    ArraySet(types.node_ids, 0, last);
+    types.row_index = SemanticAstStatementTypeRowIndexSeal(types.node_ids, false);
+    let rescanned: Option<Int> = SemanticAstStatementTypeIndexForNode(types, last);
+    Log(!types.row_index.ascending && IsSome(rescanned) && UnwrapOption(rescanned) == 0 &&
+        SemanticQueryReuseStatementRowsAgree(types, artifact.count));
+}
+
+// MIR receipt readiness controls on a two-row verdict: production and
+// verification admit it, a row grown in one column is refused, and an
+// in-place duplicate key is refused only by the replay and by a fresh issue.
+func SemanticQueryReuseReceiptReadinessMutation(mutation: Int) -> Void {
+    var verdict: SemanticAstCollectionOwnershipVerdict = SemanticAstCollectionOwnershipVerdictOk();
+    verdict.receipts = SemanticAstCollectionOwnershipReceiptRowsAppend(verdict.receipts, 10, 20, 0, 0,
+        SemanticAstCollectionOwnershipEffectOwnedStringPush(), 30, 0);
+    verdict.receipts = SemanticAstCollectionOwnershipReceiptRowsAppend(verdict.receipts, 10, 21, 0, 0,
+        SemanticAstCollectionOwnershipEffectShallowMutation(), 31, 0);
+    let production: SelfMirCollectionOwnershipReceiptReadiness =
+        SelfMirCollectionOwnershipReceiptReadinessFor(verdict, false);
+    let verified: SelfMirCollectionOwnershipReceiptReadiness =
+        SelfMirCollectionOwnershipReceiptReadinessFor(verdict, true);
+    let issued: Bool = production.ready && verified.ready &&
+        SelfMirCollectionOwnershipReceiptReadinessAdmits(production, verdict) &&
+        SelfMirCollectionOwnershipReceiptReadinessAdmits(verified, verdict);
+    if mutation == 15 {
+        ArrayPush(verdict.receipts.lanes, 0);
+        Log(issued && !SelfMirCollectionOwnershipReceiptReadinessAdmits(production, verdict) &&
+            !SelfMirCollectionOwnershipReceiptReadinessAdmits(verified, verdict));
+        return;
+    }
+    ArraySet(verdict.receipts.owner_node_ids, 1, 20);
+    let reissued: SelfMirCollectionOwnershipReceiptReadiness =
+        SelfMirCollectionOwnershipReceiptReadinessFor(verdict, false);
+    Log(issued && SelfMirCollectionOwnershipReceiptReadinessAdmits(production, verdict) &&
+        !SelfMirCollectionOwnershipReceiptReadinessAdmits(verified, verdict) &&
+        !reissued.ready && !SelfMirCollectionOwnershipReceiptReadinessAdmits(reissued, verdict));
 }
 
 // Call identity index controls: production and verification reads equal the

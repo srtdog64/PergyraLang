@@ -15,6 +15,7 @@ import "ast_bind_statement_type_fact_owner.pgy";
 import "ast_expression/ast_expression_function_table_fact_owner.pgy";
 import "ast_expression/ast_expression_graph_enum_payload_owner.pgy";
 import "ast_declaration_contract_owner.pgy";
+import "ast_statement_type_row_index_owner.pgy";
 struct SemanticAstStatementTypeFacts {
     ok: Bool;
     diagnostic_code: String;
@@ -28,6 +29,7 @@ struct SemanticAstStatementTypeFacts {
     diagnostic_codes: Array<String>;
     diagnostic_messages: Array<String>;
     failure_node_id: Int;
+    row_index: SemanticAstStatementTypeRowIndex;
 }
 func SemanticAstStatementTypeStructuralError(
     artifact: AstTreeArtifact,
@@ -43,7 +45,8 @@ func SemanticAstStatementTypeStructuralError(
             "owner", Concat("SemanticAstStatementTypeFacts:", fact)
         ),
         artifact.count, empty_ints, empty_ints, empty_strings, empty_strings,
-        empty_ints, empty_strings, empty_strings, 0 - 1
+        empty_ints, empty_strings, empty_strings, 0 - 1,
+        SemanticAstStatementTypeRowIndexSeal(empty_ints, false)
     );
 }
 func SemanticAstStatementTypeFactsFromArtifact(
@@ -524,12 +527,15 @@ func SemanticAstStatementTypeFactsFromAdmittedArtifact(
     }
     let contract: SemanticAstDeclarationContractVerdict =
         SemanticAstDeclarationContractVerdictFrom(signatures, enum_facts);
+    // The rows are finished here: seal their node lookup once.
+    let row_index: SemanticAstStatementTypeRowIndex =
+        SemanticAstStatementTypeRowIndexSeal(node_ids, false);
     if !contract.ok {
         return SemanticAstStatementTypeFacts(false, contract.code, contract.message,
             artifact.count, node_ids, kind_tags, expected_types, inferred_types,
-            verified, diagnostic_codes, diagnostic_messages, contract.node_id);
+            verified, diagnostic_codes, diagnostic_messages, contract.node_id, row_index);
     }
     return SemanticAstStatementTypeFacts(true, "", "", artifact.count, node_ids,
         kind_tags, expected_types, inferred_types, verified, diagnostic_codes,
-        diagnostic_messages, 0 - 1);
+        diagnostic_messages, 0 - 1, row_index);
 }

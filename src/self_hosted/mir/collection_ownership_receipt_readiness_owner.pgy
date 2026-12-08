@@ -1,0 +1,43 @@
+// One receipt-row check per collection ownership verdict (owner:
+// SemanticAstCollectionOwnershipReceiptRowsReady in
+// ../semantic/ast_collection/ast_collection_ownership_receipt_owner.pgy).
+//
+// The MIR producer appends every routine from one verdict and never changes
+// it, so the check is issued once for that verdict and read by each routine.
+// A read is refused when any receipt column's length differs from the issuing
+// row count. In verification mode every read replays the check and a
+// divergence refuses. Production issues the readiness with verification off.
+import "../semantic/ast_collection/ast_collection_ownership_verdict_schema_owner.pgy";
+
+struct SelfMirCollectionOwnershipReceiptReadiness {
+    ready: Bool;
+    verify_reuse: Bool;
+    row_count: Int;
+}
+
+func SelfMirCollectionOwnershipReceiptReadinessFor(
+    ref facts: SemanticAstCollectionOwnershipVerdict, verify_reuse: Bool
+) -> SelfMirCollectionOwnershipReceiptReadiness {
+    return SelfMirCollectionOwnershipReceiptReadiness(
+        SemanticAstCollectionOwnershipReceiptRowsReady(facts.receipts),
+        verify_reuse, ArrayLength(facts.receipts.function_syntax_ids));
+}
+
+func SelfMirCollectionOwnershipReceiptReadinessAdmits(
+    ref readiness: SelfMirCollectionOwnershipReceiptReadiness,
+    ref facts: SemanticAstCollectionOwnershipVerdict
+) -> Bool {
+    let count: Int = readiness.row_count;
+    if !readiness.ready ||
+        ArrayLength(facts.receipts.function_syntax_ids) != count ||
+        ArrayLength(facts.receipts.owner_node_ids) != count ||
+        ArrayLength(facts.receipts.lanes) != count ||
+        ArrayLength(facts.receipts.local_call_ordinals) != count ||
+        ArrayLength(facts.receipts.effect_kinds) != count ||
+        ArrayLength(facts.receipts.receiver_binding_syntax_ids) != count ||
+        ArrayLength(facts.receipts.source_binding_syntax_ids) != count {
+        return false;
+    }
+    return !readiness.verify_reuse ||
+        SemanticAstCollectionOwnershipReceiptRowsReady(facts.receipts);
+}

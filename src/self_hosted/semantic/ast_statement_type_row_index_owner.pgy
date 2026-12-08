@@ -1,0 +1,62 @@
+// Node lookup over the statement type rows, sealed once by their producer
+// (owner: SemanticAstStatementTypeFactsFromArtifact in
+// ast_statement_type_fact_owner.pgy; reader: SemanticAstStatementTypeIndexForNode
+// in ast_statement_type_query_owner.pgy).
+//
+// When the sealed node ids are strictly ascending a read halves the rows and
+// finds the row the scan finds first; otherwise the seal records that and every
+// read scans. The rows are not ready when their count differs from the sealed
+// count. In verification mode every read also scans and refuses a divergence.
+// Production seals with verification off.
+struct SemanticAstStatementTypeRowIndex {
+    ascending: Bool;
+    verify_reuse: Bool;
+    row_count: Int;
+}
+
+func SemanticAstStatementTypeRowIndexSeal(
+    ref node_ids: Array<Int>, verify_reuse: Bool
+) -> SemanticAstStatementTypeRowIndex {
+    var ascending: Bool = true;
+    var row: Int = 1;
+    while ascending && row < ArrayLength(node_ids) {
+        if node_ids[row - 1] >= node_ids[row] { ascending = false; }
+        row = row + 1;
+    }
+    return SemanticAstStatementTypeRowIndex(
+        ascending, verify_reuse, ArrayLength(node_ids));
+}
+
+func SemanticAstStatementTypeRowScan(
+    ref node_ids: Array<Int>, node_id: Int
+) -> Option<Int> {
+    var row: Int = 0;
+    while row < ArrayLength(node_ids) {
+        if node_ids[row] == node_id { return Some(row); }
+        row = row + 1;
+    }
+    return None;
+}
+
+// The caller has checked that the row count is the sealed count.
+func SemanticAstStatementTypeRowLookup(
+    ref index: SemanticAstStatementTypeRowIndex,
+    ref node_ids: Array<Int>, node_id: Int
+) -> Option<Int> {
+    if !index.ascending { return SemanticAstStatementTypeRowScan(node_ids, node_id); }
+    var low: Int = 0;
+    var high: Int = ArrayLength(node_ids);
+    while low < high {
+        let middle: Int = low + (high - low) / 2;
+        if node_ids[middle] < node_id { low = middle + 1; } else { high = middle; }
+    }
+    var found: Option<Int> = None;
+    if low < ArrayLength(node_ids) && node_ids[low] == node_id { found = Some(low); }
+    if !index.verify_reuse { return found; }
+    let scanned: Option<Int> = SemanticAstStatementTypeRowScan(node_ids, node_id);
+    if IsSome(found) != IsSome(scanned) ||
+        (IsSome(found) && UnwrapOption(found) != UnwrapOption(scanned)) {
+        return None;
+    }
+    return found;
+}

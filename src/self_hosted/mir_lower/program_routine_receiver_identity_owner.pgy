@@ -194,20 +194,37 @@ func MirProgramRoutineMethodDeclarationIdentityReady(
     );
 }
 
+// Every row's source identity is a positive decimal that no other row holds:
+// the UniqueExcept check of every row at once, in one map pass instead of a
+// scan of all rows per row.
+func MirProgramRoutineSourceSyntaxIdentitiesUnique(
+    ref source_syntax_ids: Array<String>
+) -> Bool {
+    var seen: HashMap<String, Int> = MapNew();
+    var unique: Bool = true;
+    var row: Int = 0;
+    while unique && row < ArrayLength(source_syntax_ids) {
+        if !MirProgramDeclarationFieldIdentityPositiveDecimal(source_syntax_ids[row]) ||
+            MapHas(seen, source_syntax_ids[row]) {
+            unique = false;
+        } else {
+            MapSet(seen, source_syntax_ids[row], row);
+        }
+        row = row + 1;
+    }
+    return unique;
+}
+
+// The caller checks source identity uniqueness once for all rows.
 func MirProgramRoutineReceiverIdentityRowReady(
     ref declarations: MirProgramDeclarationIndex,
     routine_kind: String,
     owner: String,
-    source_syntax_id: String,
     receiver_carriage: String,
     owner_nominal_kind: String,
-    owner_declaration_row: Int,
-    ref source_syntax_ids: Array<String>,
-    row: Int
+    owner_declaration_row: Int
 ) -> Bool {
-    return MirProgramRoutineSourceSyntaxIdentityUniqueExcept(
-        source_syntax_ids, source_syntax_id, row
-    ) && MirProgramRoutineReceiverIdentityReady(
+    return MirProgramRoutineReceiverIdentityReady(
         routine_kind, owner, owner_nominal_kind, receiver_carriage
     ) && MirProgramRoutineOwnerDeclarationJoinReady(
         declarations, routine_kind, owner,
