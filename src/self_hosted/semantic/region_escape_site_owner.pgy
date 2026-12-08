@@ -69,11 +69,12 @@ func SemanticRegionEscapeAppendSpine(
 func SemanticRegionEscapeArgumentBorrowed(
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref call_identities: SemanticExpressionCallIdentityIndex,
     call_node: Int, ordinal: Int
 ) -> Bool {
     let builtin: Option<String> =
-        SemanticAstBuiltinArgumentRetentionIdentityForReadyCallFacts(
-            surfaces, call_node);
+        SemanticAstBuiltinArgumentRetentionIdentityForIndexedCallFacts(
+            surfaces, call_identities, call_node);
     if IsSome(builtin) {
         return SemanticBuiltinArgumentBorrowedForIdentity(
             UnwrapOption(builtin), ordinal);
@@ -94,6 +95,10 @@ func SemanticRegionEscapeSitesCollect(
 ) -> SemanticRegionEscapeSites {
     var site_nodes: Array<Int> = [];
     var site_functions: Array<Int> = [];
+    // The surfaces do not change here: one call identity index serves every
+    // borrowed-argument query.
+    let call_identities: SemanticExpressionCallIdentityIndex =
+        SemanticExpressionCallIdentityIndexFor(surfaces, false);
     var row: Int = 0;
     while row < ArrayLength(surfaces.node_ids) {
         let function_node: Int = surfaces.function_node_ids[row];
@@ -124,7 +129,8 @@ func SemanticRegionEscapeSitesCollect(
                         var ordinal: Int = 0;
                         while call.ok && ordinal < ArrayLength(call.argument_nodes) {
                             if SemanticRegionEscapeArgumentBorrowed(
-                                    signatures, surfaces, node, ordinal) {
+                                    signatures, surfaces, call_identities,
+                                    node, ordinal) {
                                 SemanticRegionEscapeAppendSpine(
                                     surfaces.expression_graph,
                                     call.argument_nodes[ordinal], function_node,

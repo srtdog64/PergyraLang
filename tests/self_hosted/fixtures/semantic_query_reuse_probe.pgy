@@ -1,12 +1,15 @@
-// Same-generation reuse controls for two semantic queries over a real parsed
-// program: the expression-graph owner index (diagnostic_span_owner.pgy) and
-// the inout surface readiness (ast_inout_argument_alias_verdict_owner.pgy).
+// Same-generation reuse controls for three semantic queries over a real
+// parsed program: the expression-graph owner index (diagnostic_span_owner.pgy),
+// the inout surface readiness (ast_inout_argument_alias_verdict_owner.pgy) and
+// the call identity index (ast_call_identity_index_owner.pgy) with the
+// builtin retention lookup that reads it.
 // Each invocation owns its parse and analysis; a mutation changes the
 // analysis only after the reused fact was issued from it.
 import "../../../src/self_hosted/parser/program_parse_owner.pgy";
 import "../../../src/self_hosted/semantic/ast_body_type_bundle_owner.pgy";
 import "../../../src/self_hosted/semantic/diagnostic_span_owner.pgy";
 import "../../../src/self_hosted/semantic/ast_inout_argument_alias_verdict_owner.pgy";
+import "../../../src/self_hosted/semantic/ast_builtin_argument_retention_call_fact_owner.pgy";
 
 // Every node, and two past the arena, reads the same owner from the index as
 // from the per-node scan.
@@ -56,6 +59,91 @@ func SemanticQueryReuseBinaryNode(
             return node;
         }
         node = node + 1;
+    }
+    return 0 - 1;
+}
+
+// Every node's indexed call identity equals the scan's, and every node's
+// indexed retention lookup equals the scanning lookup.
+func SemanticQueryReuseCallIdentitiesAgree(
+    ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref index: SemanticExpressionCallIdentityIndex
+) -> Bool {
+    let count: Int =
+        SemanticExpressionGraphArenaNodeCount(surfaces.expression_graph.arena);
+    var node: Int = 0;
+    while node < count + 2 {
+        let read: SemanticExpressionCallIdentity =
+            SemanticExpressionCallIdentityForNodeIndexed(index, surfaces, node);
+        let scanned: SemanticExpressionCallIdentity =
+            SemanticExpressionCallIdentityForNode(surfaces, node);
+        if read.ok != scanned.ok || !SemanticExpressionCallIdentityEqual(
+                read.owner_node_id, read.lane, read.local_call_ordinal,
+                scanned.owner_node_id, scanned.lane, scanned.local_call_ordinal) {
+            return false;
+        }
+        let indexed: Option<String> =
+            SemanticAstBuiltinArgumentRetentionIdentityForIndexedCallFacts(
+                surfaces, index, node);
+        let scanning: Option<String> =
+            SemanticAstBuiltinArgumentRetentionIdentityForReadyCallFacts(
+                surfaces, node);
+        if IsSome(indexed) != IsSome(scanning) { return false; }
+        if IsSome(indexed) && UnwrapOption(indexed) != UnwrapOption(scanning) {
+            return false;
+        }
+        node = node + 1;
+    }
+    return true;
+}
+
+// The number of nodes with a valid indexed identity, or with a retention
+// row the indexed lookup admits.
+func SemanticQueryReuseIdentifiedCalls(
+    ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref index: SemanticExpressionCallIdentityIndex,
+    retained: Bool
+) -> Int {
+    var found: Int = 0;
+    var node: Int = 0;
+    while node < ArrayLength(index.placed) {
+        if retained {
+            if IsSome(SemanticAstBuiltinArgumentRetentionIdentityForIndexedCallFacts(
+                    surfaces, index, node)) { found = found + 1; }
+        } else if SemanticExpressionCallIdentityForNodeIndexed(
+                index, surfaces, node).ok {
+            found = found + 1;
+        }
+        node = node + 1;
+    }
+    return found;
+}
+
+// The first node with a valid indexed identity, or -1.
+func SemanticQueryReuseFirstIdentifiedCall(
+    ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref index: SemanticExpressionCallIdentityIndex
+) -> Int {
+    var node: Int = 0;
+    while node < ArrayLength(index.placed) {
+        if SemanticExpressionCallIdentityForNodeIndexed(index, surfaces, node).ok {
+            return node;
+        }
+        node = node + 1;
+    }
+    return 0 - 1;
+}
+
+// The second slot with a root, or -1; its root is moved onto the first.
+func SemanticQueryReuseSecondRootSlot(ref graph: SemanticExpressionGraphFacts) -> Int {
+    var seen: Int = 0;
+    var slot: Int = 0;
+    while slot < ArrayLength(graph.roots) {
+        if graph.has_roots[slot] {
+            seen = seen + 1;
+            if seen == 2 { return slot; }
+        }
+        slot = slot + 1;
     }
     return 0 - 1;
 }
@@ -140,5 +228,73 @@ func SemanticQueryReuseProbeMain(args: Array<String>) -> Void with caps env, io_
             !SemanticAstInoutSurfaceReadinessAdmits(refused, artifact, analysis.expression_surfaces));
         return;
     }
+    if mutation >= 6 && mutation <= 10 {
+        SemanticQueryReuseCallIdentityMutation(artifact, analysis, mutation);
+        return;
+    }
     Log("unknown mutation"); Exit(2);
+}
+
+// Call identity index controls: production and verification reads equal the
+// scan, a forged entry and an in-place kind change are refused only by the
+// replay, grown roots are refused, and a broken slot is replicated.
+func SemanticQueryReuseCallIdentityMutation(
+    artifact: AstTreeArtifact, inout analysis: SemanticAstArtifactAnalysis, mutation: Int
+) -> Void {
+    // Identity resolution seals the retention call facts, as before the
+    // production region escape collection.
+    let admitted: SemanticAstBodyTypeBundle =
+        SemanticAstBodyTypeBundleFromAdmittedAnalysis(artifact, analysis);
+    if !admitted.verdict.ok { Log("analysis not admitted"); Exit(2); }
+    if !SemanticAstBuiltinArgumentRetentionCallFactsReady(analysis.expression_surfaces) {
+        Log("retention call facts not ready"); Exit(2);
+    }
+    var production: SemanticExpressionCallIdentityIndex =
+        SemanticExpressionCallIdentityIndexFor(analysis.expression_surfaces, false);
+    var verified: SemanticExpressionCallIdentityIndex =
+        SemanticExpressionCallIdentityIndexFor(analysis.expression_surfaces, true);
+    let call: Int = SemanticQueryReuseFirstIdentifiedCall(analysis.expression_surfaces, production);
+    if call < 0 { Log("no identified call"); Exit(2); }
+    if mutation == 6 {
+        Log(SemanticQueryReuseCallIdentitiesAgree(analysis.expression_surfaces, production) &&
+            SemanticQueryReuseCallIdentitiesAgree(analysis.expression_surfaces, verified) &&
+            SemanticQueryReuseIdentifiedCalls(analysis.expression_surfaces, production, true) > 0);
+        return;
+    }
+    if mutation == 7 {
+        let forged: Int = production.ordinals[call] + 1;
+        ArraySet(production.ordinals, call, forged);
+        ArraySet(verified.ordinals, call, forged);
+        let trusted: SemanticExpressionCallIdentity =
+            SemanticExpressionCallIdentityForNodeIndexed(production, analysis.expression_surfaces, call);
+        Log(trusted.ok && trusted.local_call_ordinal == forged &&
+            !SemanticExpressionCallIdentityForNodeIndexed(verified, analysis.expression_surfaces, call).ok);
+        return;
+    }
+    if mutation == 8 {
+        ArrayPush(analysis.expression_surfaces.expression_graph.roots, 0);
+        ArrayPush(analysis.expression_surfaces.expression_graph.has_roots, false);
+        Log(!SemanticExpressionCallIdentityForNodeIndexed(production, analysis.expression_surfaces, call).ok &&
+            !SemanticExpressionCallIdentityForNodeIndexed(verified, analysis.expression_surfaces, call).ok);
+        return;
+    }
+    if mutation == 9 {
+        let before: Int = SemanticQueryReuseIdentifiedCalls(analysis.expression_surfaces, production, false);
+        let second: Int = SemanticQueryReuseSecondRootSlot(analysis.expression_surfaces.expression_graph);
+        if second < 0 { Log("no second root"); Exit(2); }
+        var first: Int = second - 1;
+        while !analysis.expression_surfaces.expression_graph.has_roots[first] { first = first - 1; }
+        let moved: Int = analysis.expression_surfaces.expression_graph.roots[first];
+        ArraySet(analysis.expression_surfaces.expression_graph.roots, second, moved);
+        let broken: SemanticExpressionCallIdentityIndex =
+            SemanticExpressionCallIdentityIndexFor(analysis.expression_surfaces, true);
+        Log(SemanticQueryReuseCallIdentitiesAgree(analysis.expression_surfaces, broken) &&
+            SemanticQueryReuseIdentifiedCalls(analysis.expression_surfaces, broken, false) < before);
+        return;
+    }
+    // An in-place kind change after issue keeps the counts.
+    ArraySet(analysis.expression_surfaces.expression_graph.arena.topology.node_kinds, call,
+        AstExpressionNodeStringLiteral());
+    Log(SemanticExpressionCallIdentityForNodeIndexed(production, analysis.expression_surfaces, call).ok &&
+        !SemanticExpressionCallIdentityForNodeIndexed(verified, analysis.expression_surfaces, call).ok);
 }

@@ -3,7 +3,7 @@
 // records only selected, direct builtin calls after their identities are sealed.
 import "ast_collection/ast_collection_ownership_identity_owner.pgy";
 import "ast_builtin_argument_retention_call_fact_validation_owner.pgy";
-import "ast_expression/ast_expression_call_identity_owner.pgy";
+import "ast_call_identity_index_owner.pgy";
 import "ast_expression/ast_expression_function_table_fact_owner.pgy";
 import "builtin_argument_retention_projection_owner.pgy";
 import "builtin_shadow_owner.pgy";
@@ -111,14 +111,28 @@ func SemanticAstBuiltinArgumentRetentionIdentityForReadyCallFacts(
     ref surfaces: SemanticAstExpressionSurfaceFacts,
     call_node: Int
 ) -> Option<String> {
-    let low: Int = SemanticBuiltinArgumentRetentionGraphRowForCall(
-        surfaces.expression_graph, call_node);
+    let low: Int = SemanticBuiltinArgumentRetentionGraphRowForCall(surfaces.expression_graph, call_node);
     if low < 0 { return None; }
+    return SemanticAstBuiltinArgumentRetentionIdentityForFactRow(surfaces, call_node, low,
+        SemanticExpressionCallIdentityForNode(surfaces, call_node));
+}
+
+// The same lookup, with the call identity read from an index issued for
+// these surfaces instead of a scan of every root per call.
+func SemanticAstBuiltinArgumentRetentionIdentityForIndexedCallFacts(ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref call_identities: SemanticExpressionCallIdentityIndex, call_node: Int) -> Option<String> {
+    let low: Int = SemanticBuiltinArgumentRetentionGraphRowForCall(surfaces.expression_graph, call_node);
+    if low < 0 { return None; }
+    return SemanticAstBuiltinArgumentRetentionIdentityForFactRow(surfaces, call_node, low,
+        SemanticExpressionCallIdentityForNodeIndexed(call_identities, surfaces, call_node));
+}
+
+// The fact row's sealed identity must equal the call's identity.
+func SemanticAstBuiltinArgumentRetentionIdentityForFactRow(ref surfaces: SemanticAstExpressionSurfaceFacts,
+    call_node: Int, low: Int, identity: SemanticExpressionCallIdentity) -> Option<String> {
     let retention: SemanticBuiltinArgumentRetentionRow =
         SemanticBuiltinArgumentRetentionRowAt(surfaces.expression_graph.arena.identities
             .builtin_argument_retention_calls[low].retention_row);
-    let identity: SemanticExpressionCallIdentity =
-        SemanticExpressionCallIdentityForNode(surfaces, call_node);
     if !retention.valid ||
         !SemanticBuiltinRetentionSourceContractKnown(retention.source_name) ||
         !identity.ok ||

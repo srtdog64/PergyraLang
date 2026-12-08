@@ -1,0 +1,117 @@
+// Call identity index (owner: SemanticExpressionCallIdentityForNode in
+// ast_expression/ast_expression_call_identity_owner.pgy).
+import "ast_expression/ast_expression_call_identity_owner.pgy";
+
+// Every node's SemanticExpressionCallIdentityForNode answer for one
+// unchanged surface, from one pass over the roots. A consumer that asks for
+// many call nodes issues it once instead of scanning the roots per node.
+// Slots are visited in order, so a node takes the first slot whose range
+// holds it. Once a slot has no valid start, every node not yet placed stays
+// invalid, as the scan returns invalid there. A read whose surface, root or
+// arena counts differ from the issued ones is invalid. With verify_reuse,
+// every read also runs the scan and a divergence is invalid.
+struct SemanticExpressionCallIdentityIndex {
+    verify_reuse: Bool;
+    surface_count: Int;
+    root_count: Int;
+    arena_count: Int;
+    placed: Array<Bool>;
+    owner_node_ids: Array<Int>;
+    lanes: Array<Int>;
+    ordinals: Array<Int>;
+}
+
+func SemanticExpressionCallIdentityIndexFor(
+    ref surfaces: SemanticAstExpressionSurfaceFacts,
+    verify_reuse: Bool
+) -> SemanticExpressionCallIdentityIndex {
+    let arena_count: Int = SemanticExpressionGraphArenaNodeCount(
+        surfaces.expression_graph.arena);
+    var placed: Array<Bool> = [];
+    var owner_node_ids: Array<Int> = [];
+    var lanes: Array<Int> = [];
+    var ordinals: Array<Int> = [];
+    var node: Int = 0;
+    while node < arena_count {
+        ArrayPush(placed, false);
+        ArrayPush(owner_node_ids, -1);
+        ArrayPush(lanes, -1);
+        ArrayPush(ordinals, -1);
+        node = node + 1;
+    }
+    var open: Bool = true;
+    var slot: Int = 0;
+    while open && slot < ArrayLength(surfaces.expression_graph.roots) {
+        if surfaces.expression_graph.has_roots[slot] {
+            let start_opt: Option<Int> =
+                SemanticExpressionGraphRootStartAt(surfaces.expression_graph, slot);
+            if !IsSome(start_opt) {
+                open = false;
+            } else {
+                let surface_index: Int = slot / 3;
+                let named: Bool =
+                    surface_index < SemanticAstExpressionSurfaceCount(surfaces);
+                let root: Int = surfaces.expression_graph.roots[slot];
+                var ordinal: Int = 0;
+                var at: Int = UnwrapOption(start_opt);
+                while at <= root && at < arena_count {
+                    if surfaces.expression_graph.arena.topology.node_kinds[at] ==
+                        AstExpressionNodeCall() {
+                        if !placed[at] {
+                            ArraySet(placed, at, true);
+                            if named {
+                                ArraySet(owner_node_ids, at,
+                                    surfaces.node_ids[surface_index]);
+                                ArraySet(lanes, at, slot % 3);
+                                ArraySet(ordinals, at, ordinal);
+                            }
+                        }
+                        ordinal = ordinal + 1;
+                    }
+                    at = at + 1;
+                }
+            }
+        }
+        slot = slot + 1;
+    }
+    return SemanticExpressionCallIdentityIndex(
+        verify_reuse, SemanticAstExpressionSurfaceCount(surfaces),
+        ArrayLength(surfaces.expression_graph.roots), arena_count,
+        placed, owner_node_ids, lanes, ordinals);
+}
+
+func SemanticExpressionCallIdentityForNodeIndexed(
+    ref index: SemanticExpressionCallIdentityIndex,
+    ref surfaces: SemanticAstExpressionSurfaceFacts,
+    call_node_id: Int
+) -> SemanticExpressionCallIdentity {
+    let arena_count: Int = SemanticExpressionGraphArenaNodeCount(
+        surfaces.expression_graph.arena);
+    if index.surface_count != SemanticAstExpressionSurfaceCount(surfaces) ||
+        index.root_count != ArrayLength(surfaces.expression_graph.roots) ||
+        index.arena_count != arena_count ||
+        ArrayLength(index.placed) != arena_count ||
+        ArrayLength(index.owner_node_ids) != arena_count ||
+        ArrayLength(index.lanes) != arena_count ||
+        ArrayLength(index.ordinals) != arena_count {
+        return SemanticExpressionCallIdentityInvalid();
+    }
+    var identity: SemanticExpressionCallIdentity =
+        SemanticExpressionCallIdentityInvalid();
+    if call_node_id >= 0 && call_node_id < arena_count &&
+        index.placed[call_node_id] && index.lanes[call_node_id] >= 0 {
+        identity = SemanticExpressionCallIdentity(
+            true, index.owner_node_ids[call_node_id],
+            index.lanes[call_node_id], index.ordinals[call_node_id]);
+    }
+    if !index.verify_reuse { return identity; }
+    let scanned: SemanticExpressionCallIdentity =
+        SemanticExpressionCallIdentityForNode(surfaces, call_node_id);
+    if scanned.ok != identity.ok || !SemanticExpressionCallIdentityEqual(
+            scanned.owner_node_id, scanned.lane, scanned.local_call_ordinal,
+            identity.owner_node_id, identity.lane,
+            identity.local_call_ordinal) {
+        return SemanticExpressionCallIdentityInvalid();
+    }
+    return identity;
+}
