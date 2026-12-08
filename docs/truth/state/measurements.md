@@ -27,17 +27,16 @@ was on a different, 418,865,243-byte input.
 
 ## Default-route parity
 
-2,746-program sweep on `f0dcea695` ([run](../evidence/2026-12-08_destructure_route_and_platform_full_repairs.md));
-`54788850c` and `e70595142` give the same rows. Columns cover the 2,028
-programs the 2026-11-24 native rows admit.
+2,746-program sweep on `f88f8ba41` ([run](../evidence/2026-12-08_list_loans_integration_and_member_path_copies.md)).
+Columns cover the 2,028 programs the 2026-11-24 native rows admit.
 
 | Target | Runtime equal | Refused by self-host | Other output | Admitted though native refuses |
 |---|---:|---:|---:|---:|
-| Default C | 1,484 | 541 | 3 | 73 |
+| Default C | 1,501 | 524 | 3 | 73 |
 | Default LLVM | 1,071 | 957 | 0 | 42 |
 
 `array_destructure.pgy` (LLVM, last column) is a stale native row.
-`direct_mir_*` sources: 733 files, 67,590 lines.
+`direct_mir_*` sources: 734 files, 67,704 lines.
 
 ## Self-host compile
 
