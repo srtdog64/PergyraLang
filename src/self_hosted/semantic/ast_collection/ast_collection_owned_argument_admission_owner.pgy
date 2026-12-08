@@ -37,6 +37,14 @@ func SemanticAstCollectionOwnedArgumentVerdict(
             artifact, surfaces.node_ids[surface_row], false) >= 0)) {
         retiring_site = surfaces.node_ids[surface_row];
     }
+    // A first retirement in a block that ends the function is off this use's
+    // path, so this call is the retiring site it reaches. Ordered transfer
+    // use still refuses any retirement that does reach it.
+    if retiring_site > 0 && retiring_site < surfaces.node_ids[surface_row] &&
+        !SemanticAstCollectionOwnRetirementVisibleAtUse(artifact, retiring_site,
+            surfaces.node_ids[surface_row], fresh_generation) {
+        retiring_site = surfaces.node_ids[surface_row];
+    }
     // An exact own call may transfer live storage into its returned aggregate
     // instead of retiring it. The first-escape equality excludes any earlier
     // escape; ordered transfer validation still rejects later same-expression
