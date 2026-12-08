@@ -58,9 +58,8 @@ pgy_git_scan_E()
             git ls-files -- "$@"
             git ls-files --others --exclude-standard -- "$@"
         } | grep -E "$ext_pattern" \
-            | while IFS= read -r source_file; do
-                grep -HnE "$pattern" "$source_file" || true
-            done
+            | tr '\n' '\0' \
+            | { xargs -0 grep -HnE "$pattern" -- || true; }
     ) | pgy_normalize_scan_paths
 }
 
