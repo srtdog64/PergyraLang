@@ -48,3 +48,12 @@ func CollectionRuntimeCIntSortBlock(
     }
     return block;
 }
+
+// ArraySort of an Array<String> sorts in place by strcmp, as native's
+// pgy_array_sort_String does.
+func CollectionRuntimeCStringSortBlock(array_type: String, sort_fn: String, enabled: Bool) -> String {
+    if array_type == "" || sort_fn == "" { Die("Array<String> sort descriptor projection is missing"); }
+    if !enabled { return ""; }
+    return "static int pgy_as_cmp(const void *pa, const void *pb) { return strcmp(*(const char *const *)pa, *(const char *const *)pb); }\n" +
+        "static ${array_type} ${sort_fn}(${array_type} a) { if (a.len > 1) { qsort((void *)a.data, (size_t)a.len, sizeof(const char *), pgy_as_cmp); } return a; }\n\n";
+}

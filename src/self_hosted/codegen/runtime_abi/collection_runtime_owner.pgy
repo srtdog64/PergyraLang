@@ -289,6 +289,20 @@ func CollectionRuntimeCIntSortFn() -> String {
     return "pgy_ai_sort";
 }
 
+func CollectionRuntimeCStringSortFn() -> String { return "pgy_as_sort"; }
+
+// The C function of an in-place array transform on `type_name`: ArrayReverse
+// for every collection kind, ArraySort for Array<Int> by value and
+// Array<String> by strcmp. Any other element type has no C sort.
+func CollectionRuntimeCArrayTransformFn(name: String, type_name: String, env: CodegenTypeEnv) -> String {
+    let fact: CollectionRuntimeFact = CollectionRuntimeFactFromTypeName(type_name, env);
+    if name == "ArrayReverse" { return fact.c_reverse_fn; }
+    if name == "ArraySort" && fact.kind == "ArrayInt" { return CollectionRuntimeCIntSortFn(); }
+    if name == "ArraySort" && fact.kind == "ArrayString" { return CollectionRuntimeCStringSortFn(); }
+    Die(Concat(name, Concat(" has no C runtime for ", type_name)));
+    return "";
+}
+
 func CollectionRuntimeCIntReverseFn() -> String {
     return CollectionRuntimeCReverseFn(1);
 }
@@ -375,6 +389,8 @@ func CollectionRuntimeCArrayBlock(uses_array_sort: Bool, uses_array_reverse: Boo
     block = Concat(block, CollectionRuntimeCIntSortBlock(
         int_array_type, CollectionRuntimeCIntSortFn(), "len",
         uses_array_sort));
+    block = Concat(block, CollectionRuntimeCStringSortBlock(
+        string_array_type, CollectionRuntimeCStringSortFn(), uses_array_sort));
     block = Concat(block, CollectionRuntimeCArrayReverseBlock(
         int_array_type, "int32_t", CollectionRuntimeCReverseFn(1),
         "len", uses_array_reverse));

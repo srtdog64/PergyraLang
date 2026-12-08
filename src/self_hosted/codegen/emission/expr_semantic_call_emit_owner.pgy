@@ -483,19 +483,19 @@ func RewriteSemanticDirectCall(
             }
             call_symbol = UnwrapOption(tostring_symbol);
         }
-    } else if source_name == "ArrayReverse" {
+    } else if source_name == "ArrayReverse" || source_name == "ArraySort" {
         if ArrayLength(view.argument_nodes) != 1 {
-            Die("ArrayReverse call requires exactly one argument graph");
+            Die(Concat(source_name, " call requires exactly one argument graph"));
         }
         let array_type: Option<String> = CodegenExpressionTypeFromGraph(
             graph, view.argument_nodes[0], env
         );
         if !IsSome(array_type) {
-            Die("ArrayReverse argument type fact is missing");
+            Die(Concat(source_name, " argument type fact is missing"));
         }
-        call_symbol = CollectionRuntimeFactFromTypeName(
-            UnwrapOption(array_type), env
-        ).c_reverse_fn;
+        call_symbol = CollectionRuntimeCArrayTransformFn(
+            source_name, UnwrapOption(array_type), env
+        );
     } else if source_name == "ArrayLength" {
         if ArrayLength(view.argument_nodes) != 1 {
             Die("ArrayLength call requires exactly one argument graph");
