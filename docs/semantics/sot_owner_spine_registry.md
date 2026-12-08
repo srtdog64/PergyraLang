@@ -681,6 +681,7 @@ src/self_hosted/mir_lower/expression_identity_epoch_fact_owner.pgy | MirExpressi
 src/self_hosted/semantic/ast_body_termination_fact_owner.pgy | SemanticAstBodyTerminationFactsFromFacts | hir.typed_control_flow | projection
 src/self_hosted/semantic/ast_collection/ast_collection_aggregate_named_input_reservation_fact_owner.pgy | SemanticAstCollectionAggregateNamedInputKind | semantic.hashmap_collection_ownership | local_view
 src/self_hosted/semantic/ast_collection/ast_collection_exclusive_copy_landing_fact_owner.pgy | SemanticAstCollectionExclusiveCopyLanding | semantic.hashmap_collection_ownership | local_view
+src/self_hosted/semantic/ast_collection/ast_collection_list_element_release_fact_owner.pgy | SemanticAstCollectionListElementReleaseFacts | semantic.hashmap_collection_ownership | local_view
 src/self_hosted/semantic/ast_owned_string_literal_ownership_fact_owner.pgy | SemanticAstOwnedStringLiteralTransferFacts | semantic.hashmap_collection_ownership | projection
 <!-- END sot-derived-fact-registry -->
 
