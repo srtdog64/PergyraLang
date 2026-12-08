@@ -1,7 +1,7 @@
 # Measurements
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-08 KST. Each run records its own source and executable.
+Checked 2026-12-09 KST. Each run records its own source and executable.
 
 ## Fixed DRV-2
 
@@ -40,15 +40,15 @@ Columns cover the 2,028 programs the 2026-11-24 native rows admit.
 
 ## Self-host compile
 
-Installed driver compiling the compiler. Each row is one same-session pair with
-the same MIR and C and peak RSS within 0.3% ([round 2](../evidence/2026-12-08_selfhost_compile_repeated_work.md), [round 3](../evidence/2026-12-08_selfhost_call_identity_index.md)).
-Ratio: (W1 + W2 + clang on the emitted C) / clang by wall time, new driver,
-clang 18.1.3 in the same session (-O2 108.96 s, -O0 18.15 s). V1 target: 1.1 at -O2.
+Installed driver compiling the compiler, one same-session pair per row: same MIR and C, peak RSS within 0.4% (rounds [2](../evidence/2026-12-08_selfhost_compile_repeated_work.md), [3](../evidence/2026-12-08_selfhost_call_identity_index.md), [4 and 5](../evidence/2026-12-09_selfhost_sealed_lookups_and_subtree_ranges.md)).
+Ratio: (W1 + W2 + clang on the emitted C) / clang by wall time, new driver; clang 18.1.3 on that C, -O2 108.96 s, -O0 18.15 s (round 3). V1 target: 1.1 at -O2.
 
 | Change | W1: source to MIR | W2: MIR to C | Ratio, -O2 / -O0 |
 |---|---:|---:|---:|
 | `54788850c` → `e70595142` | 2:46.58 → 1:44.03 | 3:49.73 → 2:23.12 | not measured |
 | `e70595142` → `cc703bbb3` | 2:05.03 → 1:35.03 | 3:23.11 → 2:41.74 | 3.36 / 15.15 |
+| `6e67ed3ba` → `179a14de5` | 1:40.54 → 1:49.05 | 3:08.69 → 2:14.14 | 3.23 / 14.40 |
+| `179a14de5` → `8611badb4` | 1:49.05 → 1:44.53 | 2:14.14 → 2:06.62 | 3.12 / 13.74 |
 
 ## Corpus re-baseline
 
