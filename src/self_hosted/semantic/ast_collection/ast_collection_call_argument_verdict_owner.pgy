@@ -36,22 +36,16 @@ func SemanticAstCollectionCallArgumentVerdict(
     }
     let formal: Int = SemanticAstCollectionSourceArrayFormalForArgument(
         signatures, surfaces.expression_graph, edge.call_node, edge.ordinal);
-    let moves_descriptor: Bool =
-        SemanticAstCollectionOwnStringArrayParameterNode(
-            signatures, surfaces.expression_graph,
-            edge.call_node, edge.ordinal) > 0;
+    let moves_descriptor: Bool = SemanticAstCollectionOwnStringArrayParameterNode(
+        signatures, surfaces.expression_graph, edge.call_node, edge.ordinal) > 0;
     let key: String = ToString(formal); var effect: Int = 0;
     let retains_descriptor: Bool = SemanticAstCollectionFormalRetainsDescriptor(call_effects.formal_descriptor_retention, formal);
     if MapHas(proved, key) { effect = MapGet(proved, key); }
-    let execution_entry: SemanticAstCollectionOwnershipVerdict =
-        SemanticAstCollectionFormalExecutionEntryVerdict(
-            surfaces, surface_row, edge.call_node, effect,
-            element_escape_ready);
+    let execution_entry: SemanticAstCollectionOwnershipVerdict = SemanticAstCollectionFormalExecutionEntryVerdict(
+        surfaces, surface_row, edge.call_node, effect, element_escape_ready);
     if !execution_entry.ok { return execution_entry; }
-    let binding: SemanticAstLocalBindingIdentity =
-        SemanticAstCollectionOwnershipLocalForArgument(
-            artifact, locals, inferred_types, surfaces,
-            surface_row, edge.argument_node);
+    let binding: SemanticAstLocalBindingIdentity = SemanticAstCollectionOwnershipLocalForArgument(
+        artifact, locals, inferred_types, surfaces, surface_row, edge.argument_node);
     if formal > 0 && MapHas(element_requirements, key) &&
         !SemanticAstCollectionRequiredOwnedArgumentReady(
             artifact, signatures, locals, inferred_types, surfaces,
@@ -83,10 +77,8 @@ func SemanticAstCollectionCallArgumentVerdict(
         entry_ownership = ownership[binding.row];
         entry_transition = transition_states[binding.row];
         let prior_retention: Bool = current_definition >= 0 && retained_definitions[current_definition];
-        unknown = SemanticAstCollectionApplyUnknownCallStateAtUse(
-            artifact, call_effects, binding.row,
-            surfaces.node_ids[surface_row], ownership,
-            dispositions, transition_states);
+        unknown = SemanticAstCollectionApplyUnknownCallStateAtUse(artifact, call_effects, binding.row,
+            surfaces.node_ids[surface_row], ownership, dispositions, transition_states);
         let retention_entry: SemanticAstCollectionOwnershipVerdict = SemanticAstCollectionDescriptorRetentionEntryVerdict(
             artifact, surfaces.node_ids[surface_row], edge.call_node, locals.names[binding.row], retains_descriptor, prior_retention);
         if !retention_entry.ok { return retention_entry; }
@@ -100,13 +92,10 @@ func SemanticAstCollectionCallArgumentVerdict(
         binding.row, current_definition, definitions, storage, current_definitions, call_effects.constructor_inputs,
         proved, call_effects.formal_descriptor_retention);
     if !terminal_entry.ok { return terminal_entry; }
-    let owned: SemanticAstCollectionOwnershipVerdict =
-        SemanticAstCollectionOwnedArgumentVerdict(
-            artifact, signatures, locals, inferred_types, surfaces,
-            surface_row, edge, binding, unknown, storage_status.borrowed,
-            storage_status.owned, call_effects,
-            ownership, dispositions, origins, transition_states,
-            definitions, current_definitions);
+    let owned: SemanticAstCollectionOwnershipVerdict = SemanticAstCollectionOwnedArgumentVerdict(
+        artifact, signatures, locals, inferred_types, surfaces, surface_row, edge, binding, unknown,
+        storage_status.borrowed, storage_status.owned, call_effects, ownership, dispositions, origins,
+        transition_states, definitions, current_definitions);
     if !owned.ok { return owned; }
     // The own admission above proved storage entry and any propagated deep
     // element requirement. Its consumption site is entry, not a prior read fence.
