@@ -1,7 +1,7 @@
 # Current blocker
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-05 KST. Published revision and CI are in [main](main.md).
+Checked 2026-12-08 KST. Published revision and CI are in [main](main.md).
 Every remaining item is in the
 [V1 work list](../../agent_work_directives/v1_remaining_work_2026-12-05.md).
 
@@ -43,10 +43,10 @@ Every remaining item is in the
 - The measured distance is in the
   [2026-12-05 census](../evidence/2026-12-05_v1_distance_census.md), with
   the totals in [measurements](measurements.md).
-- The same 399 programs stop in the self-host front end on both targets.
-  The general emitter refuses 563 more on default LLVM. Default C refuses
-  153, because it still sends programs through the MIR to AST round trip.
-- Wrong outputs come first among the fixes: default C 8, default LLVM 1.
+- At the census the same 399 programs stopped in the self-host front end
+  on both targets; default C still uses the MIR to AST round trip. The
+  [12-08 sweep](../evidence/2026-12-08_destructure_route_and_platform_full_repairs.md)
+  leaves 3 default C wrong outputs and none on default LLVM.
 - `selfhost.semantic_artifact_admission` remains ACTIVE and eleven rows
   remain BRIDGE. The work list names the item each one closes with. The
   four native IR spine rows wait for the

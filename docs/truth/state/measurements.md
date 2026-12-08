@@ -1,7 +1,7 @@
 # Measurements
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-07 KST. Each run records its own source and executable.
+Checked 2026-12-08 KST. Each run records its own source and executable.
 
 ## Fixed DRV-2
 
@@ -31,21 +31,19 @@ The head driver (`a4aa10215` and later) has not been run on the input.
 
 ## Default-route parity
 
-2026-12-06 sweep of the 2,746-program corpus on `b5725bdbf`
-([run](../evidence/2026-12-06_record_sharing_guard_and_review_repairs.md)).
-It differs from the [census](../evidence/2026-12-05_v1_distance_census.md)
-only in three programs now refused on default LLVM. The columns cover the
-2,028 programs the native oracle admits.
+2026-12-08 sweep of the 2,746-program corpus on `f0dcea695`
+([run](../evidence/2026-12-08_destructure_route_and_platform_full_repairs.md)).
+The columns cover the 2,028 programs the 2026-11-24 native rows admit.
 
 | Target | Runtime equal | Refused by self-host | Other output | Admitted though native refuses |
 |---|---:|---:|---:|---:|
-| Default C | 1,468 | 552 | 8 | 72 |
-| Default LLVM | 1,065 | 963 | 0 | 41 |
+| Default C | 1,484 | 541 | 3 | 73 |
+| Default LLVM | 1,071 | 957 | 0 | 42 |
 
-- 399 of the refusals are front-end receipts, the same programs on both
-  targets. Back-end refusals: 153 on default C, 563 on default LLVM.
-- `direct_mir_*` sources: 729 files, 67,043 lines.
-- The [2026-11-30 sweep](../evidence/2026-11-30_parser_and_loops_integrated.md) had 1,443 and 1,033 equal.
+- The new LLVM row in the last column, `array_destructure.pgy`, is a stale
+  native row: the current native compiler admits it with the same output.
+- `direct_mir_*` sources: 733 files, 67,590 lines.
+- The [2026-12-06 sweep](../evidence/2026-12-06_record_sharing_guard_and_review_repairs.md) had 1,468 and 1,065 equal.
 
 ## Corpus re-baseline
 

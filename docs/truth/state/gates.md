@@ -1,13 +1,14 @@
 # Gates
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-05 KST. Exact published revision and workflow are in
+Checked 2026-12-08 KST. Exact published revision and workflow are in
 [main](main.md).
 
 | Gate | Observed result |
 |---|---|
-| Published baseline fixed point | `gen2 == gen3` on the [green baseline](main.md). The local driver fixed point at `b5725bdbf` is 229,400 lines ([run](../evidence/2026-12-06_record_sharing_guard_and_review_repairs.md)) |
-| Local integration at `b5725bdbf` | Codegen bootstrap, installed driver build, static gates, 25 gate scripts, 12 make targets, the three driver self-compile targets, the native oracle and the corpus sweep passed. Only the three guarded programs changed, on default LLVM ([run](../evidence/2026-12-06_record_sharing_guard_and_review_repairs.md)) |
+| Published baseline fixed point | `gen2 == gen3` on the [green baseline](main.md). The local driver fixed point at `f0dcea695` is 230,758 lines ([run](../evidence/2026-12-08_destructure_route_and_platform_full_repairs.md)) |
+| Local integration at `f0dcea695` | Codegen bootstrap, installed driver build, static gates, 39 gate scripts, 22 make targets, the Platform full Linux targets, the three driver self-compile targets, driver rung2 on C and LLVM, the native oracle and the corpus sweep passed ([run](../evidence/2026-12-08_destructure_route_and_platform_full_repairs.md)) |
+| Full driver self-compile | gen2 had stopped at five `alias_assignment_restoration` refusals in one routine, caused by a landed copy the round trip reads as a fresh value. The routine now reads the moved local ([run](../evidence/2026-12-08_destructure_route_and_platform_full_repairs.md)) |
 | Diagnostic identity | CLI, LSP and the emitter take code, stage and position from the producer. The gate fails on the `a4aa10215` native compiler ([run](../evidence/2026-12-05_diagnostic_catalog_typed_identity.md)) |
 | Published baseline installed driver and native oracle | The baseline executed the bootstrap, installed CLI and native oracle. [Published revision](main.md) |
 | Published Rocq | [formal-proofs-rocq9](https://github.com/srtdog64/PergyraLang/actions/runs/46900320260/job/143528170780) checked the revised cost model and its audit in the 92-proof corpus, with 2 approved Slot abstractions |
@@ -24,7 +25,7 @@ Checked 2026-12-05 KST. Exact published revision and workflow are in
 | Bool Array pop and guarded field retirement | Candidate C and LLVM runtime parity, ASan/LSan on the focused controls, and refusal of malformed receiver evidence. [Run](../evidence/2026-12-03_scalar_array_pop_guarded_retirement.md) |
 | Full fixed DRV-2 MIR | Both backends stopped at collection ownership transition 7377 on the `ec79208ba` driver. The head driver has not been run. [Run](../evidence/2026-12-04_drv2_named_return_and_bool_literal.md) |
 | Owned String writeback | Re-entered array definitions ran on installed C and LLVM. Each target freed all 59 allocations under ASan/LSan and refused absent append and pop receipts. [Run](../evidence/2026-12-03_inout_loop_reentry_gates.md) |
-| Generality | Default C is equal on 1,468 and default LLVM on 1,065 of 2,028 natively admitted programs. [Measurements](measurements.md) |
+| Generality | Default C is equal on 1,484 and default LLVM on 1,071 of 2,028 natively admitted programs. [Measurements](measurements.md) |
 
 Optional record-value-result fixture `ValidationSession` still fails
 `immutable_field_write` on both baseline and rebind candidates before
