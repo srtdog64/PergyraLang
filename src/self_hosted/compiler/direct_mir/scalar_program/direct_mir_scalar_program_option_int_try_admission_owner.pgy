@@ -80,15 +80,11 @@ func DirectMirScalarProgramAppendOptionIntTryOperand(
     let expression_row: Int = ArrayLength(expressions.graph_starts); var use_offset: Int = 0;
     let admission: DirectMirScalarProgramExpressionAdmission =
         DirectMirScalarProgramAppendExpression(
-            expressions, instruction, uses, index,
-            global_row, local_instruction,
+            expressions, DirectMirScalarCfgExpressionSequenceForField(instruction, "expr0_graph"), 0,
+            instruction, uses, index, global_row, local_instruction,
             locals, types, wire, local_offset, parameter_types, signature,
-            callables, routine_instances, caller_ordinal,
-            logical_record, payload_free_enum,
-            referenced_enum,
-            "expr0_graph", use_offset, true,
-            CompilerAbiLayoutOptionIntTypeName(), true, -1, false
-        );
+            callables, routine_instances, caller_ordinal, logical_record, payload_free_enum,
+            referenced_enum, use_offset, true, CompilerAbiLayoutOptionIntTypeName(), true, -1, false);
     // The admission may have grown the set before it failed: every exit
     // hands the caller the set it returned, never the stale one.
     if !admission.valid {

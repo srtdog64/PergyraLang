@@ -9,13 +9,9 @@ func DirectMirScalarCfgDirectLocalOperandRow(
 ) -> Int {
     var local_row: Int = -1;
     if wire.required {
-        let direct_ref: String = DirectMirScalarCfgWireExprRefAt(
-            wire, instruction_row, node
-        );
+        let direct_ref: String = DirectMirScalarCfgWireExprRefAt(wire, instruction_row, node);
         if direct_ref == "" { return -1; }
-        local_row = DirectMirScalarCfgLocalIdentityRow(
-            local_refs.local_ref_value_ids, direct_ref
-        );
+        local_row = DirectMirScalarCfgLocalIdentityRow(local_refs.local_ref_value_ids, direct_ref);
     } else {
         var row: Int = 0;
         while row < ArrayLength(local_refs.local_names) {

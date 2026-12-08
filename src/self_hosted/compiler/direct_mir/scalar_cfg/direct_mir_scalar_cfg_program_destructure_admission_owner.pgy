@@ -92,7 +92,7 @@ func DirectMirScalarCfgProgramAppendDestructure(
         let expected: String = types.value_types[values[occurrence]];
         let expression_row: Int = ArrayLength(expressions.graph_starts);
         let admission: DirectMirScalarProgramExpressionAdmission =
-            DirectMirScalarProgramAppendExpressionFromSequence(
+            DirectMirScalarProgramAppendExpression(
                 expressions, sequence, 0, instruction, uses, index, global_row,
                 local_instruction, locals, types, wire, local_offset, parameter_types,
                 signature, callables, routine_instances, caller_ordinal, logical_record,

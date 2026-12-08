@@ -85,50 +85,29 @@ func MirExpressionGraphSequenceAppendDestructureOccurrence(
     let expr0: Option<String> = JsonObjectFactStringFieldOpt(instruction, "expr0");
     let element_type: Option<String> = JsonObjectFactStringFieldOpt(instruction, "destructure_element_type");
     var binding_bounds: Array<Int> = [0, 0];
-    if ordinal < 0 || !IsSome(expr0) || UnwrapOption(expr0) == "" ||
-        !IsSome(element_type) || UnwrapOption(element_type) == "" ||
-        !JsonObjectFactArrayBounds(
-            instruction, "destructure_bindings", binding_bounds
-        ) {
+    if ordinal < 0 || !IsSome(expr0) || UnwrapOption(expr0) == "" || !IsSome(element_type) || UnwrapOption(element_type) == "" ||
+        !JsonObjectFactArrayBounds(instruction, "destructure_bindings", binding_bounds) {
         return MirExpressionGraphSequenceError(sequence);
     }
     let binding_count: Int = JsonArrayStringCount(instruction.json, instruction.json_extent, binding_bounds[0], binding_bounds[1]);
     if binding_count <= 0 { return MirExpressionGraphSequenceError(sequence); }
     let first_binding: String = JsonArrayStringAt(instruction.json, instruction.json_extent, binding_bounds[0], binding_bounds[1], 0);
     if first_binding == "" { return MirExpressionGraphSequenceError(sequence); }
-    let init: String = UnwrapOption(expr0);
     // The initializer graph decides whether a temporary exists; the name
     // comes from destructure_temporary_owner.pgy and must agree with it.
     let root_kind: Option<Int> = MirExpressionGraphRootNodeKind(graph);
     let needs_temp: Bool = temporary != "";
-    if !IsSome(root_kind) ||
-        needs_temp != (UnwrapOption(root_kind) != AstExpressionNodeLeaf()) {
+    if !IsSome(root_kind) || needs_temp != (UnwrapOption(root_kind) != AstExpressionNodeLeaf()) ||
+        (needs_temp && ordinal > binding_count) || (!needs_temp && ordinal >= binding_count) {
         return MirExpressionGraphSequenceError(sequence);
     }
-    if (needs_temp && ordinal > binding_count) ||
-        (!needs_temp && ordinal >= binding_count) {
+    if needs_temp && ordinal == 0 && !JsonObjectFactTableReady(graph) { return MirExpressionGraphSequenceError(sequence); }
+    if needs_temp && ordinal == 0 { return MirExpressionGraphSequenceAppend(sequence, graph); }
+    var binding_index: Int = ordinal; var source: String = UnwrapOption(expr0);
+    if needs_temp { binding_index = ordinal - 1; source = temporary; }
+    if binding_index < 0 || binding_index >= binding_count || JsonArrayStringAt(
+            instruction.json, instruction.json_extent, binding_bounds[0], binding_bounds[1], binding_index) == "" {
         return MirExpressionGraphSequenceError(sequence);
     }
-    if needs_temp && ordinal == 0 {
-        if !JsonObjectFactTableReady(graph) {
-            return MirExpressionGraphSequenceError(sequence);
-        }
-        return MirExpressionGraphSequenceAppend(sequence, graph);
-    }
-    var binding_index: Int = ordinal;
-    var source: String = init;
-    if needs_temp {
-        binding_index = ordinal - 1;
-        source = temporary;
-    }
-    if binding_index < 0 || binding_index >= binding_count ||
-        JsonArrayStringAt(
-            instruction.json, instruction.json_extent, binding_bounds[0], binding_bounds[1],
-            binding_index
-        ) == "" {
-        return MirExpressionGraphSequenceError(sequence);
-    }
-    return MirExpressionGraphSequenceAppendIndexProjection(
-        sequence, source, binding_index
-    );
+    return MirExpressionGraphSequenceAppendIndexProjection(sequence, source, binding_index);
 }

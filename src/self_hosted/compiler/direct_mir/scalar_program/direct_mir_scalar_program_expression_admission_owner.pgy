@@ -24,33 +24,10 @@ import "direct_mir_scalar_program_expression_source_range_owner.pgy";
 import "direct_mir_scalar_program_logical_record_clone_owner.pgy";
 import "../direct_mir_receiver_field_binding_owner.pgy";
 import "direct_mir_scalar_program_array_int_combinator_owner.pgy";
+// `graph_sequence` is the expression graph of one lane of the row, and
+// `lane` names that lane: 0 reads the expr0 carriage (the wire, the first
+// literal), 1 the expr1 one. A destructure occurrence is lane 0 of its row.
 func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpressionSet,
-    ref instruction: JsonObjectFactTable, ref uses: MirRoutineInstructionUseFacts, ref index: MirRoutineFactIndex,
-    global_row: Int, local_instruction: Int, ref locals: DirectMirScalarCfgLocalRefPlan,
-    ref value_types: DirectMirScalarCfgValueTypePlan, ref wire: DirectMirScalarCfgWireLocalRefs,
-    local_offset: Int, parameter_types: Array<String>, ref signature: DirectMirRoutineSignatureFact,
-    ref callables: DirectMirScalarCfgProgramCallableInventory, ref routine_instances: DirectMirRoutineInstanceInventory, caller_ordinal: Int,
-    ref logical_record: DirectMirScalarProgramLogicalRecordFact,
-    ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
-    ref referenced_enum: DirectMirScalarProgramReferencedEnumFact, graph_field: String, inout use_offset: Int,
-    require_all_uses: Bool, expected_type: String, try_operand_only: Bool, source_root_override: Int,
-    allow_process_exit_wrapper: Bool
-) -> DirectMirScalarProgramExpressionAdmission {
-    var lane: Int = -1;
-    if graph_field == "expr0_graph" { lane = 0; }
-    if graph_field == "expr1_graph" { lane = 1; }
-    return DirectMirScalarProgramAppendExpressionFromSequence(facts,
-        DirectMirScalarCfgExpressionSequenceForField(instruction, graph_field), lane, instruction, uses, index,
-        global_row, local_instruction, locals, value_types, wire, local_offset, parameter_types, signature,
-        callables, routine_instances, caller_ordinal, logical_record, payload_free_enum, referenced_enum,
-        use_offset, require_all_uses, expected_type, try_operand_only, source_root_override,
-        allow_process_exit_wrapper);
-}
-
-// `lane` names the row's expression lane the graph stands for: 0 reads the
-// expr0 carriage (the wire, the first literal), 1 the expr1 one. A
-// destructure occurrence is lane 0 of its row.
-func DirectMirScalarProgramAppendExpressionFromSequence(facts: DirectMirScalarProgramExpressionSet,
     graph_sequence: MirExpressionGraphSequence, lane: Int,
     ref instruction: JsonObjectFactTable, ref uses: MirRoutineInstructionUseFacts, ref index: MirRoutineFactIndex,
     global_row: Int, local_instruction: Int, ref locals: DirectMirScalarCfgLocalRefPlan,

@@ -23,12 +23,16 @@ func DirectMirScalarCfgProgramAppendTypedExpressionFieldWithOptionIntMatch(
     allow_process_exit_wrapper: Bool
 ) -> Option<Int> {
     let expression_row: Int = ArrayLength(expressions.graph_starts);
+    var lane: Int = -1;
+    if graph_field == "expr0_graph" { lane = 0; }
+    if graph_field == "expr1_graph" { lane = 1; }
     let admission: DirectMirScalarProgramExpressionAdmission = DirectMirScalarProgramAppendExpression(
-            expressions, instruction, uses, index, global_row,
+            expressions, DirectMirScalarCfgExpressionSequenceForField(instruction, graph_field), lane,
+            instruction, uses, index, global_row,
             local_instruction, locals, types, wire, local_offset,
             parameter_types, signature, callables, routine_instances,
             caller_ordinal, logical_record,
-            payload_free_enum, referenced_enum, graph_field, use_offset,
+            payload_free_enum, referenced_enum, use_offset,
             require_all_uses, expected_type, false, source_root,
             allow_process_exit_wrapper);
     // The admission may have grown the set before it failed: every exit

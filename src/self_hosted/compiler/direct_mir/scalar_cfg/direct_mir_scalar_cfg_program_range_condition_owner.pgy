@@ -91,11 +91,12 @@ func DirectMirScalarCfgProgramAppendRangeConditionExpression(
     var use_offset: Int = 0;
     let admission: DirectMirScalarProgramExpressionAdmission =
         DirectMirScalarProgramAppendExpression(
-            expressions, instruction, uses, index, global_row,
+            expressions, DirectMirScalarCfgExpressionSequenceForField(instruction, "expr0_graph"), 0,
+            instruction, uses, index, global_row,
             local_instruction, locals, types, wire, local_offset,
             parameter_types, signature, callables, routine_instances,
             caller_ordinal, logical_record, payload_free_enum,
-            referenced_enum, "expr0_graph", use_offset, true,
+            referenced_enum, use_offset, true,
             CompilerAbiLayoutIntTypeName(), false, -1, false);
     if !admission.valid {
         if !failure.present { failure = admission.failure; }
@@ -219,11 +220,12 @@ func DirectMirScalarCfgProgramAppendCollectionRangeExpression(
     var use_offset: Int = 0;
     let admission: DirectMirScalarProgramExpressionAdmission =
         DirectMirScalarProgramAppendExpression(
-            expressions, instruction, uses, index, global_row,
+            expressions, DirectMirScalarCfgExpressionSequenceForField(instruction, "expr0_graph"), 0,
+            instruction, uses, index, global_row,
             local_instruction, locals, types, wire, local_offset,
             parameter_types, signature, callables, routine_instances,
             caller_ordinal, logical_record, payload_free_enum,
-            referenced_enum, "expr0_graph", use_offset, true,
+            referenced_enum, use_offset, true,
             range.iterable_type, false, -1, false);
     if !admission.valid {
         if !failure.present { failure = admission.failure; }
