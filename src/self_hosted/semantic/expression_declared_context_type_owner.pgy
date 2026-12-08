@@ -34,9 +34,12 @@ func ExprTypeInDeclaredContext(
     let args_src: String = Substring(text, paren + 1, n - paren - 2);
     let arguments: SemanticDelimitedRangeFacts =
         SemanticNestedCommaRangeFactsFromSource(args_src);
+    // A valid source name holds no explicit type arguments: a callee spelled
+    // MapNew<String, Int> keeps the unknown type above.
+    let no_explicit_types: Array<String> = [];
     let contextual: Option<String> = SemanticContextualBuiltinReturnTypeOpt(
         callee, SemanticDelimitedNonEmptyRangeCount(arguments),
-        Some(declared_type)
+        no_explicit_types, Some(declared_type)
     );
     if IsSome(contextual) { return UnwrapOption(contextual); }
     return actual_type;

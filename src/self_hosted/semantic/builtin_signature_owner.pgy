@@ -387,35 +387,76 @@ func SemanticPolymorphicBuiltinReturnTypeOpt(
     return Some(result_type);
 }
 
+// The type a contextual constructor builds: MapNew a HashMap of two type
+// arguments; ListNew, QueueNew, SetNew and ClaimDeviceSlot a List, Queue,
+// Set or DeviceSlot of one. Any other name builds none (arity 0).
+struct SemanticContextualBuiltinType {
+    base: String;
+    arity: Int;
+}
+
+func SemanticContextualBuiltinTypeFor(name: String) -> SemanticContextualBuiltinType {
+    if name == "MapNew" { return SemanticContextualBuiltinType("HashMap", 2); }
+    if name == "ListNew" { return SemanticContextualBuiltinType("List", 1); }
+    if name == "QueueNew" { return SemanticContextualBuiltinType("Queue", 1); }
+    if name == "SetNew" { return SemanticContextualBuiltinType("Set", 1); }
+    if name == "ClaimDeviceSlot" {
+        return SemanticContextualBuiltinType("DeviceSlot", 1);
+    }
+    return SemanticContextualBuiltinType("", 0);
+}
+
+// Explicit type arguments name the type a contextual constructor builds, as
+// a declared type does: MapNew<String, Int>() builds HashMap<String, Int>.
+// None when the name builds no type, the count is not its arity or an
+// argument is empty.
+func SemanticContextualBuiltinExplicitTypeName(
+    name: String, ref explicit_type_names: Array<String>
+) -> Option<String> {
+    let built: SemanticContextualBuiltinType = SemanticContextualBuiltinTypeFor(name);
+    if built.arity == 0 || ArrayLength(explicit_type_names) != built.arity {
+        return None;
+    }
+    var text: String = built.base + "<";
+    var i: Int = 0;
+    while i < built.arity {
+        let actual: String = SemanticCanonicalTypeName(explicit_type_names[i]);
+        if actual == "" { return None; }
+        if i > 0 { text = text + ", "; }
+        text = text + actual;
+        i = i + 1;
+    }
+    return Some(SemanticCanonicalTypeName(text + ">"));
+}
+
+// A contextual constructor takes the declared type. Explicit type arguments
+// must name that same type; a call whose arguments name another type, or
+// whose name builds no type, has no contextual type.
 func SemanticContextualBuiltinReturnTypeOpt(
     name: String,
     argument_count: Int,
+    ref explicit_type_names: Array<String>,
     declared_type: Option<String>
 ) -> Option<String> {
-    if !IsSome(declared_type) { return None; }
+    let built: SemanticContextualBuiltinType = SemanticContextualBuiltinTypeFor(name);
+    if !IsSome(declared_type) || built.arity == 0 || argument_count != 0 {
+        return None;
+    }
     let shape: SemanticConstructedTypeNameFact =
         SemanticConstructedTypeNameFactFrom(UnwrapOption(declared_type));
-    if name == "ClaimDeviceSlot" {
-        if argument_count != 0 || !shape.ok ||
-            shape.nominal_base_name != "DeviceSlot" ||
-            ArrayLength(shape.actual_type_names) != 1 ||
-            SemanticTypeNameContainsUnresolvedUnknown(shape.canonical_name) {
-            return None;
-        }
-        return Some(shape.canonical_name);
+    if name == "MapNew" && SemanticHashMapTypeError(name, shape) != "" {
+        return None;
     }
-    if (name != "ListNew" && name != "QueueNew" && name != "SetNew" &&
-        name != "MapNew") || argument_count != 0 { return None; }
-    if name == "MapNew" {
-        if SemanticHashMapTypeError(name, shape) != "" { return None; }
-        return Some(shape.canonical_name);
+    if name != "MapNew" && (!shape.ok ||
+        shape.nominal_base_name != built.base ||
+        ArrayLength(shape.actual_type_names) != built.arity ||
+        SemanticTypeNameContainsUnresolvedUnknown(shape.canonical_name)) {
+        return None;
     }
-    if !shape.ok ||
-        (name == "ListNew" && shape.nominal_base_name != "List") ||
-        (name == "QueueNew" && shape.nominal_base_name != "Queue") ||
-        (name == "SetNew" && shape.nominal_base_name != "Set") ||
-        ArrayLength(shape.actual_type_names) != 1 ||
-        SemanticTypeNameContainsUnresolvedUnknown(shape.canonical_name) {
+    if ArrayLength(explicit_type_names) == 0 { return Some(shape.canonical_name); }
+    let explicit: Option<String> =
+        SemanticContextualBuiltinExplicitTypeName(name, explicit_type_names);
+    if !IsSome(explicit) || UnwrapOption(explicit) != shape.canonical_name {
         return None;
     }
     return Some(shape.canonical_name);
@@ -510,13 +551,17 @@ func SemanticBuiltinSignatureContractReady() -> Bool {
         SemanticPolymorphicBuiltinReturnTypeOpt(
             "SubmitDeviceRead", device_arguments
         );
+    let no_types: Array<String> = [];
+    let map_pair: Array<String> = ["String", "Int"];
+    let other_pair: Array<String> = ["Int", "Bool"];
+    let one_string: Array<String> = ["String"];
     let contextual_list: Option<String> =
         SemanticContextualBuiltinReturnTypeOpt(
-            "ListNew", 0, Some("List<HashMap<String, Int>>")
+            "ListNew", 0, no_types, Some("List<HashMap<String, Int>>")
         );
     let contextual_device: Option<String> =
         SemanticContextualBuiltinReturnTypeOpt(
-            "ClaimDeviceSlot", 0, Some("DeviceSlot<Int>")
+            "ClaimDeviceSlot", 0, no_types, Some("DeviceSlot<Int>")
         );
     if !SeedSemanticOwnedBuiltinSignatures(names, returns, params) ||
         !SemanticBuiltinSignatureProjectionPrefixReady(names, returns, params) ||
@@ -544,32 +589,49 @@ func SemanticBuiltinSignatureContractReady() -> Bool {
     }
     let contextual_queue: Option<String> =
         SemanticContextualBuiltinReturnTypeOpt(
-            "QueueNew", 0, Some("Queue<String>")
+            "QueueNew", 0, no_types, Some("Queue<String>")
         );
     let contextual_set: Option<String> =
         SemanticContextualBuiltinReturnTypeOpt(
-            "SetNew", 0, Some("Set<String>")
+            "SetNew", 0, one_string, Some("Set<String>")
         );
+    let explicit_map: Option<String> =
+        SemanticContextualBuiltinReturnTypeOpt(
+            "MapNew", 0, map_pair, Some("HashMap<String, Int>")
+        );
+    let named_map: Option<String> =
+        SemanticContextualBuiltinExplicitTypeName("MapNew", other_pair);
     if !IsSome(contextual_queue) ||
         UnwrapOption(contextual_queue) != "Queue<String>" ||
-        !IsSome(contextual_set) || UnwrapOption(contextual_set) != "Set<String>" {
+        !IsSome(contextual_set) || UnwrapOption(contextual_set) != "Set<String>" ||
+        !IsSome(explicit_map) ||
+        UnwrapOption(explicit_map) != "HashMap<String, Int>" ||
+        !IsSome(named_map) || UnwrapOption(named_map) != "HashMap<Int, Bool>" {
         return false;
     }
-    if IsSome(SemanticContextualBuiltinReturnTypeOpt("ListNew", 0, None)) ||
+    if IsSome(SemanticContextualBuiltinReturnTypeOpt("ListNew", 0, no_types, None)) ||
         IsSome(SemanticContextualBuiltinReturnTypeOpt(
-            "ListNew", 1, Some("List<Int>")
+            "ListNew", 1, no_types, Some("List<Int>")
         )) || IsSome(SemanticContextualBuiltinReturnTypeOpt(
-            "ListNew", 0, Some("HashMap<String, Int>")
+            "ListNew", 0, no_types, Some("HashMap<String, Int>")
         )) || IsSome(SemanticContextualBuiltinReturnTypeOpt(
-            "ListNew", 0, Some("List<Unknown>")
+            "ListNew", 0, no_types, Some("List<Unknown>")
         )) || IsSome(SemanticContextualBuiltinReturnTypeOpt(
-            "QueueNew", 0, Some("List<Int>")
+            "QueueNew", 0, no_types, Some("List<Int>")
         )) || IsSome(SemanticContextualBuiltinReturnTypeOpt(
-            "SetNew", 0, Some("List<Int>")
+            "SetNew", 0, no_types, Some("List<Int>")
         )) || IsSome(SemanticContextualBuiltinReturnTypeOpt(
-            "ClaimDeviceSlot", 1, Some("DeviceSlot<Int>")
+            "ClaimDeviceSlot", 1, no_types, Some("DeviceSlot<Int>")
         )) || IsSome(SemanticContextualBuiltinReturnTypeOpt(
-            "ClaimDeviceSlot", 0, Some("DeviceSlot<Unknown>")
+            "ClaimDeviceSlot", 0, no_types, Some("DeviceSlot<Unknown>")
+        )) || IsSome(SemanticContextualBuiltinReturnTypeOpt(
+            "MapNew", 0, other_pair, Some("HashMap<String, Int>")
+        )) || IsSome(SemanticContextualBuiltinReturnTypeOpt(
+            "MapNew", 0, one_string, Some("HashMap<String, Int>")
+        )) || IsSome(SemanticContextualBuiltinReturnTypeOpt(
+            "ListNew", 0, map_pair, Some("List<String>")
+        )) || IsSome(SemanticContextualBuiltinExplicitTypeName(
+            "Log", one_string
         )) {
         return false;
     }

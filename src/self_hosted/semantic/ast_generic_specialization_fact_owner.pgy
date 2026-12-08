@@ -10,6 +10,7 @@ import "ast_match_binding_environment_owner.pgy";
 import "ast_expression/ast_expression_call_identity_owner.pgy";
 import "ast_expression/ast_expression_function_table_fact_owner.pgy";
 import "ast_intent_expression_environment_owner.pgy";
+import "builtin_signature_owner.pgy";
 struct SemanticAstGenericSpecializationFacts {
     ok: Bool;
     diagnostic_code: String;
@@ -211,7 +212,9 @@ func SemanticAstGenericSpecializationFactsFromAdmittedBody(
                 SemanticGenericCallSignatureIndex(
                     signatures, UnwrapOption(target_name)
                 );
-            if !IsSome(signature_index) {
+            let built: SemanticContextualBuiltinType =
+                SemanticContextualBuiltinTypeFor(UnwrapOption(target_name));
+            if !IsSome(signature_index) && built.arity == 0 {
                 return SemanticAstGenericSpecializationError(
                     "undefined_function",
                     SemanticError1(
@@ -220,6 +223,43 @@ func SemanticAstGenericSpecializationFactsFromAdmittedBody(
                     call_node_ids, signature_indexes, actual_starts,
                     actual_counts, actual_type_names
                 );
+            }
+            // A contextual constructor such as MapNew<String, Int>() is no
+            // user generic. Its type arguments name the type it builds, one
+            // for each argument of that type, and the contextual type owner
+            // (ast_contextual_builtin_type_owner.pgy) holds them to the
+            // declared type.
+            if !IsSome(signature_index) &&
+                ArrayLength(view.generic_actual_type_names) != built.arity {
+                return SemanticAstGenericSpecializationError(
+                    "generic_argument_count_mismatch",
+                    SemanticError3(
+                        "generic_argument_count_mismatch", "func",
+                        UnwrapOption(target_name), "expected",
+                        ToString(built.arity), "actual",
+                        ToString(ArrayLength(view.generic_actual_type_names))
+                    ),
+                    call_node_ids, signature_indexes, actual_starts,
+                    actual_counts, actual_type_names
+                );
+            }
+            if !IsSome(signature_index) &&
+                !IsSome(SemanticContextualBuiltinExplicitTypeName(
+                    UnwrapOption(target_name), view.generic_actual_type_names
+                )) {
+                return SemanticAstGenericSpecializationError(
+                    "generic_argument_type_invalid",
+                    SemanticError1(
+                        "generic_argument_type_invalid", "func",
+                        UnwrapOption(target_name)
+                    ),
+                    call_node_ids, signature_indexes, actual_starts,
+                    actual_counts, actual_type_names
+                );
+            }
+            if !IsSome(signature_index) {
+                node_id = node_id + 1;
+                continue;
             }
             var actuals: Array<String> = [];
             var actual_i: Int = 0;

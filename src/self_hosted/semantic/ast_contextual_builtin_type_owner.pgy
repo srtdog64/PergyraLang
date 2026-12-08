@@ -5,21 +5,15 @@ import "ast_expression/ast_expression_call_target_fact_owner.pgy";
 import "builtin_signature_owner.pgy";
 import "ast_expression/ast_expression_graph_node_view_owner.pgy";
 
-func SemanticContextualBuiltinReturnTypeFromGraph(
+// The builtin a contextual call names, or "" when it names none.
+func SemanticContextualBuiltinCalleeName(
     ref graph: SemanticExpressionGraphFacts,
-    root_id: Int,
-    declared_type: Option<String>
-) -> Option<String> {
-    let call: SemanticCallSpineView =
-        SemanticCallSpineViewFromGraph(graph, root_id);
-    if !call.ok { return None; }
+    ref call: SemanticCallSpineView
+) -> String {
     let target: Option<String> =
         SemanticExpressionGraphCallTargetName(graph, call.call_node);
     if IsSome(target) && UnwrapOption(target) != "" {
-        return SemanticContextualBuiltinReturnTypeOpt(
-            UnwrapOption(target), ArrayLength(call.argument_nodes),
-            declared_type
-        );
+        return UnwrapOption(target);
     }
     // Contextual collection typing runs before target binding has necessarily
     // populated the call overlay. Only a direct leaf callee may supply the
@@ -30,18 +24,36 @@ func SemanticContextualBuiltinReturnTypeFromGraph(
     );
     if !IsSome(callee_kind) ||
         UnwrapOption(callee_kind) != AstExpressionNodeLeaf() {
-        return None;
+        return "";
     }
     let callee_name: Option<String> = SemanticExpressionGraphNodeText(
         graph, call.callee_node
     );
-    if !IsSome(callee_name) || UnwrapOption(callee_name) == "" { return None; }
+    if !IsSome(callee_name) { return ""; }
+    return UnwrapOption(callee_name);
+}
+
+func SemanticContextualBuiltinReturnTypeFromGraph(
+    ref graph: SemanticExpressionGraphFacts,
+    root_id: Int,
+    declared_type: Option<String>
+) -> Option<String> {
+    let call: SemanticCallSpineView =
+        SemanticCallSpineViewFromGraph(graph, root_id);
+    if !call.ok { return None; }
+    let name: String = SemanticContextualBuiltinCalleeName(graph, call);
+    if name == "" { return None; }
     return SemanticContextualBuiltinReturnTypeOpt(
-        UnwrapOption(callee_name), ArrayLength(call.argument_nodes),
-        declared_type
+        name, ArrayLength(call.argument_nodes),
+        call.generic_actual_type_names, declared_type
     );
 }
 
+// The type of a contextual constructor where a type is expected. Explicit
+// type arguments that name another type than the expected one are the
+// call's type, so the consumer's mismatch refusal names both types. Without
+// an expected type the call stays unresolved, explicit arguments or not, as
+// the native checker leaves it.
 func SemanticContextualBuiltinExpectedTypeFromGraph(
     ref graph: SemanticExpressionGraphFacts,
     root_id: Int,
@@ -57,10 +69,19 @@ func SemanticContextualBuiltinExpectedTypeFromGraph(
          inferred_type != "DeviceSlot<Unknown>") {
         return inferred_type;
     }
-    let contextual: Option<String> =
-        SemanticContextualBuiltinReturnTypeFromGraph(
-            graph, root_id, expected_type
-        );
+    let call: SemanticCallSpineView =
+        SemanticCallSpineViewFromGraph(graph, root_id);
+    if !call.ok || !IsSome(expected_type) { return inferred_type; }
+    let name: String = SemanticContextualBuiltinCalleeName(graph, call);
+    if name == "" { return inferred_type; }
+    let contextual: Option<String> = SemanticContextualBuiltinReturnTypeOpt(
+        name, ArrayLength(call.argument_nodes),
+        call.generic_actual_type_names, expected_type
+    );
     if IsSome(contextual) { return UnwrapOption(contextual); }
+    let explicit: Option<String> = SemanticContextualBuiltinExplicitTypeName(
+        name, call.generic_actual_type_names
+    );
+    if IsSome(explicit) { return UnwrapOption(explicit); }
     return inferred_type;
 }

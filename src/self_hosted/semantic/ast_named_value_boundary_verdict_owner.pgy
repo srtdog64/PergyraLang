@@ -79,7 +79,7 @@ func SemanticAstNamedValueBoundaryFreshOwnedSequenceConstructor(
     let contextual_type: Option<String> =
         SemanticContextualBuiltinReturnTypeOpt(
             UnwrapOption(target_name), ArrayLength(call.argument_nodes),
-            declared_type
+            call.generic_actual_type_names, declared_type
         );
     return IsSome(contextual_type) &&
         UnwrapOption(contextual_type) == parameter_type;

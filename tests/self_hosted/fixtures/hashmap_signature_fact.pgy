@@ -3,16 +3,17 @@ import "../../../src/self_hosted/semantic/builtin_signature_owner.pgy";
 
 func Main() -> Void {
     Log(SemanticBuiltinSignatureContractReady());
-    let context: Option<String> = SemanticContextualBuiltinReturnTypeOpt("MapNew", 0, Some("HashMap<String, Int>"));
+    let no_types: Array<String> = [];
+    let context: Option<String> = SemanticContextualBuiltinReturnTypeOpt("MapNew", 0, no_types, Some("HashMap<String, Int>"));
     Log(IsSome(context) && UnwrapOption(context) == "HashMap<String, Int>");
-    Log(IsSome(SemanticContextualBuiltinReturnTypeOpt("MapNew", 0, Some("HashMap<Int, String>"))));
-    Log(IsSome(SemanticContextualBuiltinReturnTypeOpt("MapNew", 0, Some("HashMap<Long, Array<Int>>"))));
-    Log(IsSome(SemanticContextualBuiltinReturnTypeOpt("MapNew", 0, Some("HashMap<Bool, Int>"))));
-    Log(!IsSome(SemanticContextualBuiltinReturnTypeOpt("MapNew", 0, Some("HashMap<Float, Int>"))));
-    Log(!IsSome(SemanticContextualBuiltinReturnTypeOpt("MapNew", 0, Some("HashMap<String, Unknown>"))));
-    Log(!IsSome(SemanticContextualBuiltinReturnTypeOpt("MapNew", 0, None)) &&
-        !IsSome(SemanticContextualBuiltinReturnTypeOpt("MapNew", 0, Some("List<Int>"))) &&
-        !IsSome(SemanticContextualBuiltinReturnTypeOpt("MapNew", 1, Some("HashMap<String, Int>"))));
+    Log(IsSome(SemanticContextualBuiltinReturnTypeOpt("MapNew", 0, no_types, Some("HashMap<Int, String>"))));
+    Log(IsSome(SemanticContextualBuiltinReturnTypeOpt("MapNew", 0, no_types, Some("HashMap<Long, Array<Int>>"))));
+    Log(IsSome(SemanticContextualBuiltinReturnTypeOpt("MapNew", 0, no_types, Some("HashMap<Bool, Int>"))));
+    Log(!IsSome(SemanticContextualBuiltinReturnTypeOpt("MapNew", 0, no_types, Some("HashMap<Float, Int>"))));
+    Log(!IsSome(SemanticContextualBuiltinReturnTypeOpt("MapNew", 0, no_types, Some("HashMap<String, Unknown>"))));
+    Log(!IsSome(SemanticContextualBuiltinReturnTypeOpt("MapNew", 0, no_types, None)) &&
+        !IsSome(SemanticContextualBuiltinReturnTypeOpt("MapNew", 0, no_types, Some("List<Int>"))) &&
+        !IsSome(SemanticContextualBuiltinReturnTypeOpt("MapNew", 1, no_types, Some("HashMap<String, Int>"))));
     let set: SemanticHashMapCallSignature = SemanticHashMapCallSignatureFrom("MapSet", 3, "HashMap<String, Int>");
     Log(set.applies && set.ok && set.return_type == "Void" && ArrayLength(set.parameter_types) == 3 &&
         set.parameter_types[0] == "HashMap<String, Int>" && set.parameter_types[1] == "String" && set.parameter_types[2] == "Int");

@@ -2021,10 +2021,13 @@ FRONTEND_TEST_BINARIES = $(LEXER_TEST) $(PARSER_TEST) $(DATASTRUCTURES_TEST) \
 
 all-with-tests: $(PGY) $(PGY_LSP) $(FRONTEND_TEST_BINARIES)
 
+# Under the default BIN_DIR the repo launcher is $(PGY) itself, which has no
+# rule under its absolute name: only a scoped BIN_DIR adds a copy of it.
+PGY_REPO_LAUNCHER = $(filter-out $(abspath $(PGY)),$(REPO_BIN_DIR)/pgy$(EXEEXT))
 ifeq ($(EXEEXT),.exe)
-pgy: $(PGY) $(REPO_BIN_DIR)/pgy$(EXEEXT)
+pgy: $(PGY) $(PGY_REPO_LAUNCHER)
 else
-pgy: $(PGY) $(REPO_BIN_DIR)/pgy$(EXEEXT) $(REPO_BIN_DIR)/pgy.exe
+pgy: $(PGY) $(PGY_REPO_LAUNCHER) $(REPO_BIN_DIR)/pgy.exe
 endif
 llvm:
 	$(MAKE) LLVM_ENABLED=1 all
