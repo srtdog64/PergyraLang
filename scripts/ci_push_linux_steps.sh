@@ -97,6 +97,7 @@ if [[ "$PGY_CI_PUSH_LINUX_RUN_CORE" == "1" ]]; then
     run 'bash tests/self_hosted/parity/driver/io_result_builtin_owner.sh'
     run 'bash tests/self_hosted/parity/semantic/reserved_name_ref_alias_refusal_owner.sh'
     run 'bash tests/self_hosted/parity/semantic/contextual_constructor_type_argument_owner.sh'
+    run 'bash tests/self_hosted/parity/semantic/argument_dependent_literal_call_type_owner.sh'
 
     run 'make build-source-inventory-test-smoke'
     run 'make gate-subject-declaration-test-smoke'

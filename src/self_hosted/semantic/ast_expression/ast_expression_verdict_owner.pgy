@@ -556,12 +556,17 @@ func SemanticAstExpressionVerdictFromGraphCore(
         core_target.kind == SemanticCallTargetDirect() &&
         SemanticBuiltinReturnDependsOnArguments(core_target.name) {
         // Min, Max, Clamp, Clone and the like return a type that follows
-        // their arguments, so it comes from the expression type owner that
-        // types a member or call argument, as in Max(self.hp - hit, 0).
-        inferred = SemanticExpressionGraphScalarTypeName(
-            graph, root_id, constructors, names, types,
-            function_names, function_returns, enum_facts.value_scope
-        );
+        // their arguments, so it comes from the value type owner that types
+        // a member, call argument or array literal argument, as in
+        // Max(self.hp - hit, 0) and Clone(["one"]).
+        let argument_dependent: Option<String> =
+            SemanticExpressionGraphFieldValueTypeName(
+                graph, root_id, constructors, names, types,
+                function_names, function_returns, enum_facts.value_scope
+            );
+        if IsSome(argument_dependent) {
+            inferred = UnwrapOption(argument_dependent);
+        }
     } else if IsSome(resolved_call_type) {
         inferred = UnwrapOption(resolved_call_type);
     } else if IsSome(intrinsic) {

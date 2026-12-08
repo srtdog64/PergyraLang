@@ -3,6 +3,10 @@
 import "ast_expression_graph_scalar_type_owner.pgy";
 import "ast_expression_graph_type_owner.pgy";
 import "ast_expression_graph_array_literal_owner.pgy";
+import "ast_expression_call_target_fact_owner.pgy";
+import "ast_expression_graph_call_view_owner.pgy";
+import "../builtin_signature_owner.pgy";
+import "../ast_type_name_canonical_owner.pgy";
 import "../wrapper_type_owner.pgy";
 
 func SemanticExpressionGraphFieldValueTypeName(
@@ -28,9 +32,57 @@ func SemanticExpressionGraphFieldValueTypeName(
             function_names, function_returns, enum_values
         );
     if IsSome(array_literal) { return array_literal; }
+    let argument_dependent: Option<String> =
+        SemanticExpressionGraphArgumentDependentCallTypeName(
+            graph, node_id, constructors, names, types,
+            function_names, function_returns, enum_values
+        );
+    if IsSome(argument_dependent) { return argument_dependent; }
     return SemanticExpressionGraphIntrinsicTypeName(
         graph, node_id, function_names, function_returns
     );
+}
+
+// A builtin whose result follows its arguments, as Clone(["one"]) does,
+// types those arguments here: the scalar owner below cannot see an array
+// literal, whose owner imports it. The builtin signature owner keeps the
+// result rule; an argument with an undecided element stays untyped.
+func SemanticExpressionGraphArgumentDependentCallTypeName(
+    ref graph: SemanticExpressionGraphFacts,
+    node_id: Int,
+    ref constructors: SemanticAstNominalConstructorFacts,
+    names: Array<String>,
+    types: Array<String>,
+    ref function_names: SemanticCallableNameTable,
+    ref function_returns: Array<String>,
+    ref enum_values: SemanticAstEnumValueScope
+) -> Option<String> {
+    let target: SemanticExpressionCallTargetFact =
+        SemanticExpressionGraphResolvedCallTarget(
+            graph, node_id, constructors, names, types,
+            function_names, function_returns, enum_values
+        );
+    if !target.ok || target.kind != SemanticCallTargetDirect() ||
+        !SemanticBuiltinReturnDependsOnArguments(target.name) {
+        return None;
+    }
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, node_id);
+    if !call.ok { return None; }
+    var argument_types: Array<String> = [];
+    var i: Int = 0;
+    while i < ArrayLength(call.argument_nodes) {
+        let argument: Option<String> = SemanticExpressionGraphFieldValueTypeName(
+            graph, call.argument_nodes[i], constructors, names, types,
+            function_names, function_returns, enum_values
+        );
+        if !IsSome(argument) ||
+            SemanticTypeNameContainsUnresolvedUnknown(UnwrapOption(argument)) {
+            return None;
+        }
+        ArrayPushOwnedString(argument_types, UnwrapOption(argument));
+        i = i + 1;
+    }
+    return SemanticPolymorphicBuiltinReturnTypeOpt(target.name, argument_types);
 }
 
 func SemanticExpressionGraphIntLiteral(
