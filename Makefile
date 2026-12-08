@@ -2420,7 +2420,10 @@ $(BIN_DIR):
 	$(call pgy_mkdir_p,$(BIN_DIR))
 	$(call pgy_touch_ref,Makefile,$(BIN_DIR))
 
-ifneq ($(abspath $(BIN_DIR)),$(abspath $(REPO_BIN_DIR)))
+# Make names targets by their text, so the default relative BIN_DIR and the
+# absolute REPO_BIN_DIR are two targets for one directory, and the absolute
+# one needs its own rule on a tree that has no bin/ yet.
+ifneq ($(BIN_DIR),$(REPO_BIN_DIR))
 $(REPO_BIN_DIR):
 	$(call pgy_mkdir_p,$(REPO_BIN_DIR))
 endif
