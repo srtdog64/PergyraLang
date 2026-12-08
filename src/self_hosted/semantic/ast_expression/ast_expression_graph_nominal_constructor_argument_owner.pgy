@@ -2,6 +2,7 @@
 // Identity is not an element-lifetime or descriptor-release permission.
 import "../nominal_constructor_argument_policy_owner.pgy";
 import "ast_expression_graph_field_type_owner.pgy";
+import "../expr_type_owner.pgy";
 import "ast_expression_graph_array_literal_owner.pgy";
 import "ast_expression_graph_set_literal_owner.pgy";
 
@@ -60,7 +61,6 @@ func SemanticExpressionGraphNominalConstructorArgumentFactFromGraph(
             function_names, function_returns, enum_values)) { actual = Some(expected); }
     if !IsSome(actual) { return invalid; }
     return SemanticExpressionGraphNominalConstructorArgumentFact(
-        true, SemanticExpressionGraphFieldValueAssignableTo(
-            expected, UnwrapOption(actual), graph, argument_node_id),
+        true, ExpressionAssignableTo(expected, UnwrapOption(actual), ""),
         constructors.field_source_syntax_ids[row], expected, UnwrapOption(actual));
 }

@@ -85,38 +85,6 @@ func SemanticExpressionGraphArgumentDependentCallTypeName(
     return SemanticPolymorphicBuiltinReturnTypeOpt(target.name, argument_types);
 }
 
-func SemanticExpressionGraphIntLiteral(
-    ref graph: SemanticExpressionGraphFacts,
-    node_id: Int
-) -> Bool {
-    let kind: Option<Int> = SemanticExpressionGraphNodeKind(graph, node_id);
-    if !IsSome(kind) { return false; }
-    if UnwrapOption(kind) == AstExpressionNodeIntegerLiteral() { return true; }
-    if UnwrapOption(kind) != AstExpressionNodeNegate() { return false; }
-    let child: Option<Int> = SemanticExpressionGraphLeftChild(graph, node_id);
-    if !IsSome(child) { return false; }
-    let child_kind: Option<Int> = SemanticExpressionGraphNodeKind(
-        graph, UnwrapOption(child)
-    );
-    return IsSome(child_kind) &&
-        UnwrapOption(child_kind) == AstExpressionNodeIntegerLiteral();
-}
-
-func SemanticExpressionGraphFieldValueAssignableTo(
-    expected: String,
-    actual: String,
-    ref graph: SemanticExpressionGraphFacts,
-    node_id: Int
-) -> Bool {
-    if expected == actual { return true; }
-    if IsOptionType(expected) && actual == "Option<Unknown>" { return true; }
-    if IsResultType(expected) && IsResultType(actual) {
-        return ResultTypeAssignableTo(expected, actual);
-    }
-    return expected == "Long" && actual == "Int" &&
-        SemanticExpressionGraphIntLiteral(graph, node_id);
-}
-
 func SemanticExpressionGraphFieldTypeContractReady() -> Bool {
     return SemanticWrapperTypePolicyContractReady() &&
         SemanticExpressionGraphArrayLiteralContractReady();

@@ -3,6 +3,7 @@
 import "ast_expression_graph_call_view_owner.pgy";
 import "ast_expression_graph_struct_view_owner.pgy";
 import "ast_expression_graph_field_type_owner.pgy";
+import "../expr_type_owner.pgy";
 import "ast_expression_graph_generic_call_owner.pgy";
 import "../ast_nominal_constructor_fact_owner.pgy";
 import "../diagnostic_owner.pgy";
@@ -179,9 +180,7 @@ func SemanticExpressionGraphStructValueTypeError(
         if IsSome(actual_opt) { actual = UnwrapOption(actual_opt); }
         let expected: String = constructors.param_type_names[field_row];
         if !IsSome(actual_opt) ||
-            !SemanticExpressionGraphFieldValueAssignableTo(
-                expected, actual, graph, field.value_node
-            ) {
+            !ExpressionAssignableTo(expected, actual, "") {
             return SemanticError3(
                 "call_arg_type_mismatch",
                 "func", Concat(nominal, Concat(".", field_name)),

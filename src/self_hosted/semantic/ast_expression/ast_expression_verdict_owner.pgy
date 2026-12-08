@@ -12,6 +12,7 @@ import "ast_expression_graph_scalar_type_owner.pgy";
 import "ast_expression_graph_scalar_verdict_owner.pgy";
 import "ast_expression_graph_struct_type_verdict_owner.pgy";
 import "ast_expression_graph_field_type_owner.pgy";
+import "../expr_type_owner.pgy";
 import "ast_expression_graph_array_literal_owner.pgy";
 import "ast_expression_graph_set_literal_owner.pgy";
 import "ast_expression_graph_wrapper_value_owner.pgy";
@@ -161,9 +162,10 @@ func SemanticAstExpressionCallErrorFromGraph(
                 "expression_graph_call_argument_type"
             );
         }
-        if !SemanticExpressionGraphFieldValueAssignableTo(
-                expected, actual, graph, argument_node
-            ) {
+        // One assignability rule for every call argument, native's
+        // type_is_assignable: an Int value fills a Long parameter and a
+        // Float value a Double one, whatever expression produced it.
+        if !ExpressionAssignableTo(expected, actual, "") {
             var code: String = "call_arg_type_mismatch";
             if facts.target.kind == SemanticCallTargetMember() {
                 code = "member_call_arg_type_mismatch";
