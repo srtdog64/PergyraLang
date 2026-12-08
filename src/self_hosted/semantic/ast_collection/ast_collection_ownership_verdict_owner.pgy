@@ -335,13 +335,14 @@ func SemanticAstCollectionOwnershipVerdictFromResolvedFactsWithFormalEffects(
             return SemanticAstCollectionOwnershipVerdictError("ast_artifact_invalid",
                 SemanticError1("ast_artifact_invalid", "owner", "focus_part_copy_landing"), -1, -1);
         }
+        let landed_before: Int = ArrayLength(landed_copies);
         let unproved_copy: Int = SemanticAstCollectionExclusivePlanMutationCopies(
-            artifact, signatures, locals, initializer_types.inferred_type_names, surfaces, statements,
-            assignments, mutating_formals, focus, exclusive_values, compiler_clone_nodes);
+            artifact, signatures, constructors, locals, initializer_types.inferred_type_names, surfaces, statements,
+            assignments, mutating_formals, focus, exclusive_values, compiler_clone_nodes, landed_copies);
         if unproved_copy > 0 { return SemanticAstCollectionExclusiveMemberMutationRefusal(surfaces, unproved_copy); }
-        if analysis < 3 && SemanticAstCollectionExclusiveLandCopySites(
+        if analysis < 3 && (SemanticAstCollectionExclusiveLandCopySites(
                 artifact, signatures, constructors, locals, initializer_types.inferred_type_names, surfaces,
-                exclusive_values.copies, compiler_clone_nodes, landed_copies) {
+                exclusive_values.copies, compiler_clone_nodes, landed_copies) || ArrayLength(landed_copies) > landed_before) {
             // The first analysis's mutating formals and growth sites stay: a
             // landed copy only removes sharing, so they cover the next one.
             let first_growth_sites: HashMap<String, Int> = exclusive_values.growth_sites;

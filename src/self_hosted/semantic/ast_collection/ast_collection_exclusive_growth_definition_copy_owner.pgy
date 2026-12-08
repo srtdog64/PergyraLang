@@ -1,0 +1,76 @@
+// Copies that define a local grown through one of its member paths.
+//
+// A growth (ArrayPush, ArrayPop) of `first.items` retires the buffer every
+// name of that storage holds. When the local `first` was defined from storage
+// the exclusive analysis cannot follow (its `d:` row), the other name keeps
+// the old buffer after the growth, and its cleanup or a later read reaches
+// freed storage, so the growth was refused:
+//
+//     var first: Inner = held[0];
+//     ArrayPush(first.items, 9);
+//
+// whether or not anything reads `held` again. Native lands a copy there.
+// The plan now copies where the proof fails (decisions 2026-10-20 and
+// 2026-10-21 rule 3): each unfollowed copy site that gives `first` its value
+// before the growth takes a compiler Clone. A definition the analysis
+// classified as shared without a copy site (an element read, an Option
+// payload, a call result that shares an argument) takes the Clone at its
+// value instead. The next analysis reads the landed copy as a fresh value, so
+// `first` grows a copy of its own. A site the analysis follows keeps its own
+// admission, and a local whose value stays shared after the landing keeps the
+// refusal (SemanticAstCollectionExclusivePlaceStatementRootReady).
+import "ast_collection_exclusive_value_copy_owner.pgy";
+import "ast_collection_exclusive_compiler_clone_owner.pgy";
+
+// Selects a Clone at each unfollowed copy site whose holder is `root` and
+// which comes before the growth at `syntax_id` in `function_id`. Returns the
+// number of such sites, or -1 when a copy-site row is missing (fail closed).
+func SemanticAstCollectionExclusiveSelectDefinitionCopiesBeforeGrowth(
+    ref copies: HashMap<String, Int>, inout compiler_clone_expression_node_ids: Array<Int>,
+    function_id: Int, syntax_id: Int, root: Int
+) -> Int {
+    let function_key: String = ToString(function_id);
+    let count: Int = SemanticAstCollectionExclusiveCopyCount(copies, Concat("copy_site_function_count:", function_key));
+    let prefix: String = Concat("copy_site_function_site:", Concat(function_key, ":"));
+    var found: Int = 0;
+    var position: Int = 0;
+    while position < count {
+        let site_row: String = Concat(prefix, ToString(position));
+        position = position + 1;
+        if !MapHas(copies, site_row) { return -1; }
+        let key: String = ToString(MapGet(copies, site_row));
+        let holder_row: String = Concat("copy_site_holder:", key);
+        let syntax_row: String = Concat("copy_site_syntax:", key);
+        let node_row: String = Concat("copy_site_node:", key);
+        if !MapHas(copies, holder_row) || !MapHas(copies, syntax_row) || !MapHas(copies, node_row) { return -1; }
+        let node: Int = MapGet(copies, node_row);
+        if MapGet(copies, holder_row) == root && MapGet(copies, syntax_row) < syntax_id &&
+            MapHas(copies, Concat("unfollowed_site:", ToString(node))) {
+            found = found + 1;
+            if !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(compiler_clone_expression_node_ids, node) {
+                SemanticAstCollectionExclusiveSelectCompilerCloneNode(compiler_clone_expression_node_ids, node);
+            }
+        }
+    }
+    return found;
+}
+
+// Lands a Clone at the value that declares the local `root`, when Clone
+// copies the local's type whole. The landing joins `landed`, which the next
+// analysis reads as fresh values.
+func SemanticAstCollectionExclusiveLandDefinitionValueBeforeGrowth(
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    inout compiler_clone_expression_node_ids: Array<Int>, inout landed: Array<Int>, root: Int
+) -> Void {
+    let row: Option<Int> = SemanticAstLocalBindingIndexForNode(locals, root);
+    if !IsSome(row) ||
+        !SemanticAstCollectionExclusiveCloneCopiesWhole(constructors, inferred_types[UnwrapOption(row)], 0) { return; }
+    let value: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, root, AstExpressionLaneValue());
+    if !IsSome(value) { return; }
+    let node: Int = UnwrapOption(value);
+    if !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(compiler_clone_expression_node_ids, node) {
+        SemanticAstCollectionExclusiveSelectCompilerCloneNode(compiler_clone_expression_node_ids, node);
+    }
+    if !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(landed, node) { ArrayPush(landed, node); }
+}

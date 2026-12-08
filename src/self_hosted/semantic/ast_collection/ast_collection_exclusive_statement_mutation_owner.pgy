@@ -4,6 +4,7 @@
 import "ast_collection_exclusive_value_mutation_owner.pgy";
 import "ast_collection_call_effect_fact_owner.pgy";
 import "ast_collection_exclusive_copy_family_owner.pgy";
+import "ast_collection_exclusive_growth_definition_copy_owner.pgy";
 
 struct SemanticAstCollectionExclusiveStatementMutationProof {
     ok: Bool;
@@ -320,12 +321,13 @@ func SemanticAstCollectionExclusiveStatementMutationKind(
 // each mutation against the current storage definition and effect facts.
 func SemanticAstCollectionExclusivePlanMutationCopies(
     artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref statements: SemanticAstStatementFacts,
     ref assignments: SemanticAstAssignmentFacts, mutating: HashMap<String, Int>,
     ref focus: SemanticAstCollectionFocusRecoveryFacts,
     ref values: SemanticAstCollectionExclusiveValueFacts,
-    inout clone_nodes: Array<Int>
+    inout clone_nodes: Array<Int>, inout landed: Array<Int>
 ) -> Int {
     var surface: Int = 0;
     while surface < ArrayLength(surfaces.node_ids) {
@@ -333,8 +335,10 @@ func SemanticAstCollectionExclusivePlanMutationCopies(
         let syntax_id: Int = surfaces.node_ids[surface];
         surface = surface + 1;
         let function_key: String = ToString(function_id);
-        if !MapHas(values.copies, Concat("copy_site_function_count:", function_key)) { continue; }
-        if !SemanticAstCollectionExclusiveSelectCopiesBeforeInPlaceCalls(
+        // A routine with no copy site has none to select; a growth there may
+        // still land its root's defining value below.
+        let has_sites: Bool = MapHas(values.copies, Concat("copy_site_function_count:", function_key));
+        if has_sites && !SemanticAstCollectionExclusiveSelectCopiesBeforeInPlaceCalls(
                 artifact, signatures, mutating, focus, assignments, locals, inferred_types, surfaces,
                 values.surface_starts, values.surface_ends, values.copies, clone_nodes, function_id, syntax_id) {
             return syntax_id;
@@ -354,9 +358,28 @@ func SemanticAstCollectionExclusivePlanMutationCopies(
             if SemanticAstCollectionExclusiveWriteBackCopy(artifact, signatures, locals, inferred_types,
                     surfaces, assignments, function_id, root) ||
                 SemanticAstCollectionFocusRecoveryLocalActive(artifact, focus, function_id, syntax_id, root) { continue; }
+            // A growth through a member path of a local defined as a copy
+            // grows a copy of its own (ast_collection_exclusive_growth_definition_copy_owner.pgy).
+            var field: String = "*";
+            if ArrayLength(place.chain) > 0 {
+                let first: Option<String> = SemanticExpressionGraphNodeText(surfaces.expression_graph, place.chain[0]);
+                if IsSome(first) { field = UnwrapOption(first); }
+            }
+            if (kind == TypedAstKindArrayPushStmtTag() || kind == TypedAstKindArrayPopStmtTag()) &&
+                MapHas(values.copies, Concat("d:", ToString(root))) &&
+                !(field != "*" && SemanticAstCollectionExclusiveFieldArgumentLanded(
+                    constructors, locals, surfaces, clone_nodes, root, field)) {
+                let sites: Int = SemanticAstCollectionExclusiveSelectDefinitionCopiesBeforeGrowth(
+                    values.copies, clone_nodes, function_id, syntax_id, root);
+                if sites < 0 { return syntax_id; }
+                if sites == 0 {
+                    SemanticAstCollectionExclusiveLandDefinitionValueBeforeGrowth(
+                        constructors, locals, inferred_types, surfaces, clone_nodes, landed, root);
+                }
+            }
         }
         // The ordered mutation check owns refusal for a missing surface range.
-        if MapHas(values.surface_starts, function_key) && MapGet(values.surface_starts, function_key) >= 0 &&
+        if has_sites && MapHas(values.surface_starts, function_key) && MapGet(values.surface_starts, function_key) >= 0 &&
             !SemanticAstCollectionExclusiveSelectCopiesBeforeMutation(
                 artifact, signatures, locals, inferred_types, surfaces, values.surface_starts, values.surface_ends,
                 values.copies, clone_nodes, function_id, syntax_id, root, false, -1) { return syntax_id; }
