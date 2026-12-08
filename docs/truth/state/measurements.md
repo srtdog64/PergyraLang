@@ -12,15 +12,18 @@ run keeps a 14 GiB address-space limit and 1,800 s per target.
 | Driver | Target | Wall time | Peak RSS (KiB) | Outcome |
 |---|---|---:|---:|---|
 | `27d478f43` | C | 24:40.34 | 10,350,144 | Exit 1 at collection ownership transition 7564 |
-| `50565ee43` | C | 1:11.23 | 10,350,240 | Exit 1 at 7564, same diagnostic |
-| `50565ee43` | LLVM | 1:11.71 | 10,349,984 | Exit 1 at 7564, same diagnostic |
+| `27d478f43` + change | C | 1:11.23 | 10,350,240 | Exit 1 at 7564, same diagnostic |
+| `27d478f43` + change | LLVM | 1:11.71 | 10,349,984 | Exit 1 at 7564, same diagnostic |
+| `2b8e240e5` | C | 0:10.76 | 453,600 | Exit 1 at input: 228 retired Clone site lists |
+| `2b8e240e5` | LLVM | 0:12.53 | 453,668 | Same; `fab843984` prints the same 229 lines |
 
-[Run](../evidence/2026-12-08_drv2_consumer_repeated_work.md). No target
-reached final lifetime verification or emission, and none published an
-artifact. `13d31d6e1` removed two repeated operations, so wall time is far
-from its limit. Address space peaks at 9.9 GiB of 14 GiB at the stop, and
-the stages after 7564 have never run on this input: memory is the next
-limit. Earlier stops on this input were 7377 (22:45,
+[Run](../evidence/2026-12-08_drv2_consumer_repeated_work.md). The change
+(`b94395a51`, `2b8e240e5`) removed two repeated operations, so wall time is
+far from its limit. Address space peaks at 9.9 GiB of 14 GiB at 7564 and
+the later stages never ran: memory is the next limit. Since `13f7deb6e`
+the driver refuses this input while reading it: the next fixed input is
+[OPEN](../decisions/2026-12-08_open_fixed_drv2_input_after_clone_calls.md),
+and the 71 s fold holds on `27d478f43` only. Earlier stops were 7377 (22:45,
 [run](../evidence/2026-12-04_drv2_named_return_and_bool_literal.md)), 6150,
 4954 (894 s) and 4439.
 
