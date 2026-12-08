@@ -12,49 +12,49 @@ run keeps a 14 GiB address-space limit and 1,800 s per target.
 | Driver | Target | Wall time | Peak RSS (KiB) | Outcome |
 |---|---|---:|---:|---|
 | `27d478f43` | C | 24:40.34 | 10,350,144 | Exit 1 at collection ownership transition 7564 |
-| `27d478f43` + change | C | 1:11.23 | 10,350,240 | Exit 1 at 7564, same diagnostic |
-| `27d478f43` + change | LLVM | 1:11.71 | 10,349,984 | Exit 1 at 7564, same diagnostic |
-| `2b8e240e5` | C | 0:10.76 | 453,600 | Exit 1 at input: 228 retired Clone site lists |
-| `2b8e240e5` | LLVM | 0:12.53 | 453,668 | Same; `fab843984` prints the same 229 lines |
+| `27d478f43` + change | C / LLVM | 1:11.23 / 1:11.71 | 10,350,240 / 10,349,984 | Exit 1 at 7564, same diagnostic |
+| `2b8e240e5` | C / LLVM | 0:10.76 / 0:12.53 | 453,600 / 453,668 | Exit 1 at input: 228 retired Clone site lists; `fab843984` prints the same 229 lines |
 
 [Run](../evidence/2026-12-08_drv2_consumer_repeated_work.md). The change
-(`b94395a51`, `2b8e240e5`) removed two repeated operations, so wall time is
-far from its limit. Address space peaks at 9.9 GiB of 14 GiB at 7564 and
-the later stages never ran: memory is the next limit. Since `13f7deb6e`
-the driver refuses this input while reading it: the next fixed input is
-[OPEN](../decisions/2026-12-08_open_fixed_drv2_input_after_clone_calls.md),
-and the 71 s fold holds on `27d478f43` only. Earlier stops were 7377 (22:45,
-[run](../evidence/2026-12-04_drv2_named_return_and_bool_literal.md)), 6150,
-4954 (894 s) and 4439.
-
-The 1438 stop of
-[2026-11-18](../../audits/selfhost_full_mir_independent_refusal_census_2026-11-18.md)
-was on a different, 418,865,243-byte input and is not comparable.
+(`b94395a51`, `2b8e240e5`) removed two repeated operations. Address space
+peaks at 9.9 GiB of 14 GiB at 7564 and the later stages never ran: memory is
+the next limit. Since `13f7deb6e` the driver refuses this input while
+reading it, so the next fixed input is
+[OPEN](../decisions/2026-12-08_open_fixed_drv2_input_after_clone_calls.md).
+Earlier stops: 7377 ([22:45](../evidence/2026-12-04_drv2_named_return_and_bool_literal.md)),
+6150, 4954 (894 s), 4439; the 1438 stop of [2026-11-18](../../audits/selfhost_full_mir_independent_refusal_census_2026-11-18.md)
+was on a different, 418,865,243-byte input.
 
 ## Default-route parity
 
-2026-12-08 sweep of the 2,746-program corpus on `f0dcea695`
-([run](../evidence/2026-12-08_destructure_route_and_platform_full_repairs.md)).
-The columns cover the 2,028 programs the 2026-11-24 native rows admit.
+2,746-program sweep on `f0dcea695` ([run](../evidence/2026-12-08_destructure_route_and_platform_full_repairs.md));
+`54788850c` and `e70595142` give the same rows. Columns cover the 2,028
+programs the 2026-11-24 native rows admit.
 
 | Target | Runtime equal | Refused by self-host | Other output | Admitted though native refuses |
 |---|---:|---:|---:|---:|
 | Default C | 1,484 | 541 | 3 | 73 |
 | Default LLVM | 1,071 | 957 | 0 | 42 |
 
-- The new LLVM row in the last column, `array_destructure.pgy`, is a stale
-  native row: the current native compiler admits it with the same output.
-- `direct_mir_*` sources: 733 files, 67,590 lines.
-- The [2026-12-06 sweep](../evidence/2026-12-06_record_sharing_guard_and_review_repairs.md) had 1,468 and 1,065 equal.
+`array_destructure.pgy` (LLVM, last column) is a stale native row.
+`direct_mir_*` sources: 733 files, 67,590 lines.
+
+## Self-host compile
+
+Installed driver compiling the compiler, same artifacts before and after
+([run](../evidence/2026-12-08_selfhost_compile_repeated_work.md)).
+
+| Run | `54788850c` | `e70595142` | Peak RSS (KiB), before / after |
+|---|---:|---:|---:|
+| W1: source to MIR (`--emit-mir-json-verified`) | 2:46.58 | 1:44.03 | 5,416,376 / 5,415,356 |
+| W2: MIR to C (`--mir-json`) | 3:49.73 | 2:23.12 | 7,244,464 / 7,245,220 |
+| Bootstrap-full, five self-host phases | 1,208.0 s | 703.6 s | within 0.1% |
 
 ## Corpus re-baseline
 
-On 2026-12-05 the corpus list was rebuilt from `git ls-files` at
-`b06b11a85` (`examples/`, `tests/cases/`, and the codegen and MIR-lowering
-fixture directories): 2,754 programs, 8 more than the 2026-11-24 list. The
-native LLVM oracle built from `6d64455d5` admits 2,035 and refuses 719. A
-second pass refused two admitted examples: a failed link deletes the shared
-runtime object and breaks the links beside it on a cold cache. The five
-examples the 2026-11-24 rows refuse head that list and fit the same cause.
-Three `qubit` examples print different output on each run. The sweeps above
-still use the 2026-11-24 rows; the next baseline uses `native_v2.tsv`.
+On 2026-12-05 the list was rebuilt from `git ls-files` at `b06b11a85`:
+2,754 programs, 8 more than 2026-11-24. The native LLVM oracle from
+`6d64455d5` admits 2,035 and refuses 719. A failed link deletes the shared
+runtime object and breaks the links beside it on a cold cache; the five
+examples the 2026-11-24 rows refuse fit that cause. Three `qubit` examples
+vary per run. The sweeps above use the 2026-11-24 rows; next: `native_v2.tsv`.
