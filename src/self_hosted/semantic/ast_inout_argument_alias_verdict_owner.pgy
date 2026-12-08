@@ -29,11 +29,48 @@ struct SemanticAstInoutArgumentRefusal {
     message: String;
 }
 
+// One whole-surface borrow check, issued by the named-value verdict and read
+// at each of its calls; that verdict never changes the artifact or the
+// surfaces. A read must match the issuing counts. In verification mode every
+// read replays the check, so a divergence refuses.
+struct SemanticAstInoutSurfaceReadiness {
+    ready: Bool;
+    verify_reuse: Bool;
+    artifact_count: Int;
+    surface_count: Int;
+    arena_count: Int;
+}
+
+func SemanticAstInoutSurfaceReadinessFor(
+    artifact: AstTreeArtifact, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    verify_reuse: Bool
+) -> SemanticAstInoutSurfaceReadiness {
+    return SemanticAstInoutSurfaceReadiness(
+        SemanticAstExpressionSurfaceBorrowReady(artifact, surfaces),
+        verify_reuse, artifact.count, ArrayLength(surfaces.node_ids),
+        SemanticExpressionGraphArenaNodeCount(surfaces.expression_graph.arena));
+}
+
+func SemanticAstInoutSurfaceReadinessAdmits(
+    ref readiness: SemanticAstInoutSurfaceReadiness,
+    artifact: AstTreeArtifact, ref surfaces: SemanticAstExpressionSurfaceFacts
+) -> Bool {
+    if !readiness.ready || readiness.artifact_count != artifact.count ||
+        readiness.surface_count != ArrayLength(surfaces.node_ids) ||
+        readiness.arena_count !=
+            SemanticExpressionGraphArenaNodeCount(surfaces.expression_graph.arena) {
+        return false;
+    }
+    return !readiness.verify_reuse ||
+        SemanticAstExpressionSurfaceBorrowReady(artifact, surfaces);
+}
+
 // TypedAstArena modes are 1=inout, 2=own, 3=ref; not native ParamMode ordinals.
 func SemanticAstInoutArgumentRefusalFor(
     artifact: AstTreeArtifact, ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref surface_readiness: SemanticAstInoutSurfaceReadiness,
     signatures: SemanticAstFunctionSignatureFacts,
     signature_index: Int,
     ref graph: SemanticExpressionGraphFacts,
@@ -52,7 +89,8 @@ func SemanticAstInoutArgumentRefusalFor(
     if !requires_mutable { return SemanticAstInoutArgumentRefusal(false, "", ""); }
     let identity: SemanticExpressionCallIdentity = SemanticExpressionCallIdentityForNode(surfaces, call.call_node);
     let surface: Option<Int> = SemanticAstExpressionSurfaceIndexForNode(surfaces, identity.owner_node_id);
-    if !identity.ok || !IsSome(surface) || !SemanticAstExpressionSurfaceBorrowReady(artifact, surfaces) {
+    if !identity.ok || !IsSome(surface) ||
+        !SemanticAstInoutSurfaceReadinessAdmits(surface_readiness, artifact, surfaces) {
         return SemanticAstInoutArgumentRefusal(true, "ast_artifact_invalid",
             SemanticError1("ast_artifact_invalid", "owner", "inout_call_identity"));
     }

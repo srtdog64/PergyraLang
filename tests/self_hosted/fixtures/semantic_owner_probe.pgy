@@ -17,6 +17,7 @@ import "collection_member_hazard_sites_unit.pgy";
 import "collection_member_identity_probe.pgy";
 import "collection_member_publication_probe.pgy";
 import "nominal_constructor_source_arity_probe.pgy";
+import "semantic_query_reuse_probe.pgy";
 
 func Main() -> Void with caps env, io_read, io_write {
     let all: Array<String> = Args();
@@ -41,5 +42,6 @@ func Main() -> Void with caps env, io_read, io_write {
     if selected == "collection-member-identity" { CollectionMemberIdentityProbeMain(rest); return; }
     if selected == "collection-member-publication" { CollectionMemberPublicationProbeMain(rest); return; }
     if selected == "nominal-constructor-source-arity" { NominalConstructorSourceArityProbeMain(rest); return; }
+    if selected == "semantic-query-reuse" { SemanticQueryReuseProbeMain(rest); return; }
     Die(Concat("unknown semantic owner probe mode: ", selected));
 }

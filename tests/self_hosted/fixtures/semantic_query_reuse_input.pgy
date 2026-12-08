@@ -1,0 +1,29 @@
+// Input for semantic_query_reuse_probe.pgy: nested calls in several
+// statements of several functions, and direct calls with inout formals.
+func AppendTwice(inout items: Array<String>, text: String) -> Void {
+    ArrayPush(items, Concat(text, "a"));
+    ArrayPush(items, Concat(Concat(text, "b"), "c"));
+}
+
+func Bump(inout total: Int, step: Int) -> Void {
+    total = total + Max(step, 1);
+}
+
+func Score(items: Array<String>) -> Int {
+    var total: Int = 0;
+    var i: Int = 0;
+    while i < ArrayLength(items) {
+        Bump(total, StringLength(items[i]));
+        i = i + 1;
+    }
+    return total;
+}
+
+func Main() -> Void {
+    var items: Array<String> = [];
+    AppendTwice(items, "x");
+    AppendTwice(items, Concat("y", ToString(Score(items))));
+    var total: Int = Score(items);
+    Bump(total, Min(3, ArrayLength(items)));
+    Print(ToString(total));
+}

@@ -60,6 +60,96 @@ func SemanticAstExpressionGraphOwnerAstNode(
     return 0 - 1;
 }
 
+// SemanticAstExpressionGraphOwnerAstNode for every node at once, for a caller
+// that asks for many nodes over one unchanged surface fact. Rows, then lanes,
+// keep their order and the first holder wins. The index is exact only when no
+// lane walk reaches a node twice and no walk needs more steps than that
+// function's budget; otherwise every read asks that function. In verification
+// mode every read also asks it, and a divergence refuses.
+struct SemanticAstExpressionGraphOwnerIndex {
+    exact: Bool;
+    verify_reuse: Bool;
+    surface_count: Int;
+    arena_count: Int;
+    owners: Array<Int>;
+    assigned: Array<Bool>;
+}
+
+func SemanticAstExpressionGraphOwnerIndexFor(
+    ref facts: SemanticAstExpressionSurfaceFacts, verify_reuse: Bool
+) -> SemanticAstExpressionGraphOwnerIndex {
+    let arena_count: Int =
+        SemanticExpressionGraphArenaNodeCount(facts.expression_graph.arena);
+    var owners: Array<Int> = [];
+    var assigned: Array<Bool> = [];
+    var walk_marks: Array<Int> = [];
+    var node: Int = 0;
+    while node < arena_count {
+        ArrayPush(owners, 0 - 1);
+        ArrayPush(assigned, false);
+        ArrayPush(walk_marks, 0 - 1);
+        node = node + 1;
+    }
+    var exact: Bool = facts.ok;
+    var pending: Array<Int> = [];
+    var root_index: Int = 0;
+    while exact && root_index < ArrayLength(facts.node_ids) * 3 {
+        if root_index < ArrayLength(facts.expression_graph.has_roots) &&
+            facts.expression_graph.has_roots[root_index] {
+            while ArrayLength(pending) > 0 { ArrayPop(pending); }
+            ArrayPush(pending, facts.expression_graph.roots[root_index]);
+            var next: Int = 0;
+            while exact && next < ArrayLength(pending) {
+                let at: Int = pending[next];
+                next = next + 1;
+                if at >= 0 && at < arena_count {
+                    if walk_marks[at] == root_index { exact = false; }
+                    ArraySet(walk_marks, at, root_index);
+                    if !assigned[at] {
+                        ArraySet(owners, at, facts.node_ids[root_index / 3]);
+                        ArraySet(assigned, at, true);
+                    }
+                }
+                let left: Option<Int> =
+                    SemanticExpressionGraphLeftChild(facts.expression_graph, at);
+                if IsSome(left) && UnwrapOption(left) < at { ArrayPush(pending, UnwrapOption(left)); }
+                let right: Option<Int> =
+                    SemanticExpressionGraphRightChild(facts.expression_graph, at);
+                if IsSome(right) && UnwrapOption(right) < at { ArrayPush(pending, UnwrapOption(right)); }
+            }
+            if next > arena_count + 1 { exact = false; }
+        }
+        root_index = root_index + 1;
+    }
+    return SemanticAstExpressionGraphOwnerIndex(exact, verify_reuse,
+        ArrayLength(facts.node_ids), arena_count, owners, assigned);
+}
+
+// None: the index does not belong to these facts, or verification found a
+// divergence; the caller refuses. Some(-1): no carried lane holds `target`.
+func SemanticAstExpressionGraphOwnerAstNodeIndexed(
+    ref index: SemanticAstExpressionGraphOwnerIndex,
+    ref facts: SemanticAstExpressionSurfaceFacts, target: Int
+) -> Option<Int> {
+    if index.surface_count != ArrayLength(facts.node_ids) ||
+        index.arena_count != SemanticExpressionGraphArenaNodeCount(facts.expression_graph.arena) ||
+        ArrayLength(index.owners) != index.arena_count ||
+        ArrayLength(index.assigned) != index.arena_count {
+        return None;
+    }
+    var owner: Int = 0 - 1;
+    if !index.exact || target < 0 || target >= index.arena_count {
+        owner = SemanticAstExpressionGraphOwnerAstNode(facts, target);
+    } else if index.assigned[target] {
+        owner = index.owners[target];
+    }
+    if index.verify_reuse &&
+        owner != SemanticAstExpressionGraphOwnerAstNode(facts, target) {
+        return None;
+    }
+    return Some(owner);
+}
+
 // An artifact-level refusal carries a node when the verdict's structured fact
 // names one first: the signature facts' declaration node, or the node of a
 // statement form the default route does not lower.

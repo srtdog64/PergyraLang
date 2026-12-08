@@ -5453,6 +5453,10 @@ self-host-nominal-constructor-field-identity-test-smoke: self-host-compiler
 collection-native-storage-escape-test-smoke: $(PGY)
 	PGY_BIN="$(abspath $(PGY))" "$(BASH)" tests/self_hosted/parity/ownership/collection_native_storage_escape_owner.sh
 
+.PHONY: self-host-semantic-query-reuse-test-smoke
+self-host-semantic-query-reuse-test-smoke: $(PGY) self-host-semantic-owner-probe-build
+	PGY_SEMANTIC_OWNER_PROBE_DIR="$(SEMANTIC_OWNER_PROBE_DIR)" PGY_BIN="$(abspath $(PGY))" "$(BASH)" tests/self_hosted/parity/semantic/semantic_query_reuse_owner.sh
+
 .PHONY: self-host-collection-formal-key-consumption-test-smoke
 self-host-collection-formal-key-consumption-test-smoke: $(PGY) self-host-semantic-owner-probe-build
 	PGY_SEMANTIC_OWNER_PROBE_DIR="$(SEMANTIC_OWNER_PROBE_DIR)" PGY_BIN="$(abspath $(PGY))" "$(BASH)" tests/self_hosted/parity/ownership/collection_formal_key_consumption_owner.sh

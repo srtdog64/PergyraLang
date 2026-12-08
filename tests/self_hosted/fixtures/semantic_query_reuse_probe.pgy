@@ -1,0 +1,144 @@
+// Same-generation reuse controls for two semantic queries over a real parsed
+// program: the expression-graph owner index (diagnostic_span_owner.pgy) and
+// the inout surface readiness (ast_inout_argument_alias_verdict_owner.pgy).
+// Each invocation owns its parse and analysis; a mutation changes the
+// analysis only after the reused fact was issued from it.
+import "../../../src/self_hosted/parser/program_parse_owner.pgy";
+import "../../../src/self_hosted/semantic/ast_body_type_bundle_owner.pgy";
+import "../../../src/self_hosted/semantic/diagnostic_span_owner.pgy";
+import "../../../src/self_hosted/semantic/ast_inout_argument_alias_verdict_owner.pgy";
+
+// Every node, and two past the arena, reads the same owner from the index as
+// from the per-node scan.
+func SemanticQueryReuseOwnersAgree(
+    ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref index: SemanticAstExpressionGraphOwnerIndex
+) -> Bool {
+    let count: Int =
+        SemanticExpressionGraphArenaNodeCount(surfaces.expression_graph.arena);
+    var node: Int = 0;
+    while node < count + 2 {
+        let read: Option<Int> =
+            SemanticAstExpressionGraphOwnerAstNodeIndexed(index, surfaces, node);
+        if !IsSome(read) ||
+            UnwrapOption(read) != SemanticAstExpressionGraphOwnerAstNode(surfaces, node) {
+            return false;
+        }
+        node = node + 1;
+    }
+    return true;
+}
+
+// The first node some lane holds, or -1.
+func SemanticQueryReuseOwnedNode(ref index: SemanticAstExpressionGraphOwnerIndex) -> Int {
+    var node: Int = 0;
+    while node < ArrayLength(index.assigned) {
+        if index.assigned[node] && index.owners[node] >= 0 { return node; }
+        node = node + 1;
+    }
+    return 0 - 1;
+}
+
+// The first held node with two children, or -1.
+func SemanticQueryReuseBinaryNode(
+    ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref index: SemanticAstExpressionGraphOwnerIndex
+) -> Int {
+    var node: Int = 0;
+    while node < ArrayLength(index.assigned) {
+        let left: Option<Int> =
+            SemanticExpressionGraphLeftChild(surfaces.expression_graph, node);
+        let right: Option<Int> =
+            SemanticExpressionGraphRightChild(surfaces.expression_graph, node);
+        if index.assigned[node] && IsSome(left) && IsSome(right) &&
+            UnwrapOption(left) >= 0 && UnwrapOption(left) < node &&
+            UnwrapOption(right) >= 0 && UnwrapOption(right) < node {
+            return node;
+        }
+        node = node + 1;
+    }
+    return 0 - 1;
+}
+
+func SemanticQueryReuseProbeMain(args: Array<String>) -> Void with caps env, io_read {
+    if ArrayLength(args) != 2 { Log("expected source and mutation"); Exit(2); }
+    let mutation: Int = ToInt(args[1]);
+    let artifact: AstTreeArtifact = ParseRootProgramArtifact(args[0]);
+    if !AstTreeArtifactReady(artifact) { Log("fixture parser refused"); Exit(2); }
+    var analysis: SemanticAstArtifactAnalysis = SemanticAstArtifactAnalyzeTyped(artifact, true);
+    if !analysis.expression_surfaces.ok { Log("fixture analysis refused"); Exit(2); }
+    var production: SemanticAstExpressionGraphOwnerIndex =
+        SemanticAstExpressionGraphOwnerIndexFor(analysis.expression_surfaces, false);
+    var verified: SemanticAstExpressionGraphOwnerIndex =
+        SemanticAstExpressionGraphOwnerIndexFor(analysis.expression_surfaces, true);
+    let ready: SemanticAstInoutSurfaceReadiness =
+        SemanticAstInoutSurfaceReadinessFor(artifact, analysis.expression_surfaces, false);
+    let replayed: SemanticAstInoutSurfaceReadiness =
+        SemanticAstInoutSurfaceReadinessFor(artifact, analysis.expression_surfaces, true);
+    let owned: Int = SemanticQueryReuseOwnedNode(production);
+    if mutation == 0 {
+        // Production and verification reads equal the scan on every node.
+        Log(production.exact && verified.exact && owned >= 0 &&
+            SemanticQueryReuseOwnersAgree(analysis.expression_surfaces, production) &&
+            SemanticQueryReuseOwnersAgree(analysis.expression_surfaces, verified) &&
+            SemanticAstExpressionSurfaceBorrowReady(artifact, analysis.expression_surfaces) &&
+            SemanticAstInoutSurfaceReadinessAdmits(ready, artifact, analysis.expression_surfaces) &&
+            SemanticAstInoutSurfaceReadinessAdmits(replayed, artifact, analysis.expression_surfaces));
+        return;
+    }
+    if mutation == 1 {
+        // A forged index entry: only the replay refuses it.
+        if owned < 0 { Log("no held node"); Exit(2); }
+        let forged: Int = production.owners[owned] + 1;
+        ArraySet(production.owners, owned, forged);
+        ArraySet(verified.owners, owned, forged);
+        let trusted: Option<Int> = SemanticAstExpressionGraphOwnerAstNodeIndexed(
+            production, analysis.expression_surfaces, owned);
+        Log(!IsSome(SemanticAstExpressionGraphOwnerAstNodeIndexed(
+                verified, analysis.expression_surfaces, owned)) &&
+            IsSome(trusted) && UnwrapOption(trusted) == forged);
+        return;
+    }
+    if mutation == 2 {
+        // Grown surface rows: both reused facts no longer belong to them.
+        ArrayPush(analysis.expression_surfaces.node_ids, artifact.count + 1);
+        Log(!IsSome(SemanticAstExpressionGraphOwnerAstNodeIndexed(
+                production, analysis.expression_surfaces, owned)) &&
+            !SemanticAstInoutSurfaceReadinessAdmits(ready, artifact, analysis.expression_surfaces));
+        return;
+    }
+    if mutation == 3 {
+        // A node shared inside one lane walk: the index is not exact, and
+        // every read falls back to the scan.
+        let binary: Int = SemanticQueryReuseBinaryNode(analysis.expression_surfaces, production);
+        if binary < 0 { Log("no binary node"); Exit(2); }
+        let left: Int =
+            analysis.expression_surfaces.expression_graph.arena.topology.left_children[binary];
+        ArraySet(analysis.expression_surfaces.expression_graph.arena.topology.right_children,
+            binary, left);
+        let walked_twice: SemanticAstExpressionGraphOwnerIndex =
+            SemanticAstExpressionGraphOwnerIndexFor(analysis.expression_surfaces, true);
+        Log(!walked_twice.exact &&
+            SemanticQueryReuseOwnersAgree(analysis.expression_surfaces, walked_twice));
+        return;
+    }
+    if mutation == 4 {
+        // An in-place surface change after issue keeps the counts: only the
+        // replay refuses it.
+        ArraySet(analysis.expression_surfaces.function_node_ids, 0, artifact.count);
+        Log(!SemanticAstExpressionSurfaceBorrowReady(artifact, analysis.expression_surfaces) &&
+            !SemanticAstInoutSurfaceReadinessAdmits(replayed, artifact, analysis.expression_surfaces) &&
+            SemanticAstInoutSurfaceReadinessAdmits(ready, artifact, analysis.expression_surfaces));
+        return;
+    }
+    if mutation == 5 {
+        // Issued from a surface that fails the check: refused in production.
+        ArraySet(analysis.expression_surfaces.function_node_ids, 0, artifact.count);
+        let refused: SemanticAstInoutSurfaceReadiness =
+            SemanticAstInoutSurfaceReadinessFor(artifact, analysis.expression_surfaces, false);
+        Log(!refused.ready &&
+            !SemanticAstInoutSurfaceReadinessAdmits(refused, artifact, analysis.expression_surfaces));
+        return;
+    }
+    Log("unknown mutation"); Exit(2);
+}

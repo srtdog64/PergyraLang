@@ -169,6 +169,9 @@ func SemanticAstOwnedStringStoreLandingPlanSelect(
                     surfaces.expression_graph.arena) {
             return false;
         }
+        // One owner index serves every call node of this unchanged surface.
+        let owners: SemanticAstExpressionGraphOwnerIndex =
+            SemanticAstExpressionGraphOwnerIndexFor(surfaces, false);
         var call_node: Int = 0;
         while call_node < ArrayLength(call_roots.root_nodes) {
             let node_kind: Option<Int> = SemanticExpressionGraphNodeKind(
@@ -180,12 +183,13 @@ func SemanticAstOwnedStringStoreLandingPlanSelect(
                         surfaces.expression_graph,
                         call_roots.root_nodes[call_node]);
                 if call.ok && call.call_node == call_node {
-                    let owner_syntax_id: Int =
-                        SemanticAstExpressionGraphOwnerAstNode(
-                            surfaces, call_node);
+                    let owner_syntax_id: Option<Int> =
+                        SemanticAstExpressionGraphOwnerAstNodeIndexed(
+                            owners, surfaces, call_node);
+                    if !IsSome(owner_syntax_id) { return false; }
                     let surface_row: Option<Int> =
                         SemanticAstExpressionSurfaceIndexForNode(
-                            surfaces, owner_syntax_id);
+                            surfaces, UnwrapOption(owner_syntax_id));
                     if !IsSome(surface_row) { return false; }
                     var argument: Int = 0;
                     while argument < ArrayLength(call.argument_nodes) {
