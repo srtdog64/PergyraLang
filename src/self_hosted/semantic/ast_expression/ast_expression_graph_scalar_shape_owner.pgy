@@ -2,6 +2,7 @@
 
 import "ast_expression_graph_fact_owner.pgy";
 import "../array_type_shape_owner.pgy";
+import "../expression_operator_fact_owner.pgy";
 import "../env_owner.pgy";
 import "ast_expression_graph_node_view_owner.pgy";
 import "../env_value_owner.pgy";
@@ -66,8 +67,10 @@ func SemanticExpressionGraphScalarUnaryResultTypeName(
     if kind == AstExpressionNodeLogicalNot() && operand_type == "Bool" {
         return "Bool";
     }
+    // Native type_check_unary: unary '-' takes Int, Long, Float or Double.
     if kind == AstExpressionNodeNegate() &&
-        SemanticExpressionGraphNumericTypeName(operand_type) {
+        (SemanticExpressionGraphNumericTypeName(operand_type) ||
+         operand_type == "Double") {
         return operand_type;
     }
     return "Unknown";
@@ -92,13 +95,20 @@ func SemanticExpressionGraphScalarBinaryResultTypeName(
         if left_type != "Unknown" && left_type == right_type { return "Bool"; }
         return "Unknown";
     }
+    // The operand rule is the one the operator verdict checks
+    // (SemanticArithmeticOperandType); a remainder takes integers only.
+    if kind == AstExpressionNodeModulo() {
+        if left_type == right_type && (left_type == "Int" || left_type == "Long") {
+            return left_type;
+        }
+        return "Unknown";
+    }
     if kind == AstExpressionNodeAdd() ||
         kind == AstExpressionNodeSubtract() ||
         kind == AstExpressionNodeMultiply() ||
-        kind == AstExpressionNodeDivide() ||
-        kind == AstExpressionNodeModulo() {
+        kind == AstExpressionNodeDivide() {
         if left_type == right_type && (
-            SemanticExpressionGraphNumericTypeName(left_type) ||
+            SemanticArithmeticOperandType(left_type) ||
             (kind == AstExpressionNodeAdd() && left_type == "String")
         ) {
             return left_type;
