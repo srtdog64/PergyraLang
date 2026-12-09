@@ -178,7 +178,7 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
             if call_expected_type == "" { call_expected_type = expected_type; }
             let builtin: DirectMirScalarProgramBuiltinCallFact =
                 DirectMirScalarProgramZeroArgumentBuiltinCallFactFromGraph(
-                    sequence, node, call_expected_type, logical_record,
+                    callables.builtin_signatures, sequence, node, call_expected_type, logical_record,
                     referenced_enum);
             if builtin.recognized {
                 if !builtin.valid || !builtin.complete || builtin.call_node < 0 || builtin.call_node >= total_count {
@@ -271,7 +271,7 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                     logical_record);
             if call_expected_type == "" { call_expected_type = expected_type; }
             let call: DirectMirScalarProgramBuiltinCallFact = DirectMirScalarProgramBuiltinCallFactFromGraph(
-                    sequence, node, source_rows, types, call_expected_type, signature,
+                    callables.builtin_signatures, sequence, node, source_rows, types, call_expected_type, signature,
                     logical_record, referenced_enum);
             if call.recognized {
                 if !call.valid {
@@ -564,7 +564,7 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
         }
         if record_source >= 0 {
             let named: DirectMirScalarProgramBuiltinSignatureFact =
-                DirectMirScalarProgramBuiltinSignatureFactFromName("Clone");
+                DirectMirScalarProgramBuiltinSignatureFactFromName(callables.builtin_signatures, "Clone");
             if !DirectMirScalarProgramLogicalRecordCloneAppendTo(kinds, types, lefts, rights, local_rows,
                     params, member_ordinals, literals, callable_rows, runtime_call_abi_ids, nary_operands,
                     named, logical_record, type_name, record_source) {

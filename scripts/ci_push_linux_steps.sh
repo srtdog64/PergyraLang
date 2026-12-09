@@ -169,7 +169,9 @@ fi
 if [[ "$PGY_CI_PUSH_LINUX_RUN_SELF_HOST_GATES" == "1" ]]; then
     run 'bash tests/self_hosted/parity/semantic/match_subject_family_owner.sh'
     run 'bash tests/self_hosted/parity/semantic/default_route_scalar_value_owner.sh'
-    run 'bash tests/self_hosted/parity/mir/phi_dominance_reuse_owner.sh'
+    run 'bash tests/self_hosted/parity/mir/phi_dominance_owner.sh'
+    run 'bash tests/self_hosted/parity/mir/mir_cfg_graph_query_owner_smoke.sh'
+    run 'bash tests/self_hosted/parity/domain/effect_builtin_normalized_owner.sh'
     run 'bash tests/self_hosted/parity/one_mir/one_mir_string_case_math_projection.sh'
     run 'bash tests/self_hosted/parity/frontend/builtin_surface_parity_owner.sh'
     run 'bash tests/self_hosted/parity/semantic/default_route_diagnostic_position_owner.sh'

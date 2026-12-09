@@ -1,5 +1,6 @@
 import "../../../src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_expression_readiness_owner.pgy";
 import "../../../src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_builtin_runtime_call_identity_owner.pgy";
+import "../../../src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_nested_array_literal_operand_owner.pgy";
 
 // Each admission sees the current altered inputs, independently of any Clone
 // the compiler inserts when constructing the normalized aggregate value.
@@ -43,8 +44,18 @@ func Main() -> Void {
     Log(!EffectNodeReady(kinds, types, rights, abi_ids, 5));
     types[4] = "Array<Long>";
     Log(!EffectNodeReady(kinds, types, rights, abi_ids, 6));
-    let checked: DirectMirScalarProgramBuiltinSignatureFact = DirectMirScalarProgramBuiltinSignatureFactFromName("CheckedAdd");
-    let transform: DirectMirScalarProgramBuiltinSignatureFact = DirectMirScalarProgramBuiltinSignatureFactFromName("ArrayReverse");
+    let registry: SemanticBuiltinSignatureTable = SemanticBuiltinSignatureTableSeeded();
+    let checked: DirectMirScalarProgramBuiltinSignatureFact = DirectMirScalarProgramBuiltinSignatureFactFromName(registry, "CheckedAdd");
+    let transform: DirectMirScalarProgramBuiltinSignatureFact = DirectMirScalarProgramBuiltinSignatureFactFromName(registry, "ArrayReverse");
+    // A lookup reads only the table it is given: a table that failed to seed,
+    // or one without the row, admits no builtin.
+    let unseeded: SemanticBuiltinSignatureTable = SemanticBuiltinSignatureTable(
+        false, registry.names, registry.returns, registry.params);
+    Log(!DirectMirScalarProgramBuiltinSignatureFactFromName(unseeded, "CheckedAdd").valid);
+    let no_names: Array<String> = [];
+    let without_row: SemanticBuiltinSignatureTable = SemanticBuiltinSignatureTable(
+        true, no_names, no_names, no_names);
+    Log(!DirectMirScalarProgramBuiltinSignatureFactFromName(without_row, "CheckedAdd").valid);
     Log(DirectMirScalarProgramBuiltinRuntimeCallIdentityReady(checked, 0));
     Log(!DirectMirScalarProgramBuiltinRuntimeCallIdentityReady(transform, 0));
     Log(!DirectMirScalarProgramBuiltinRuntimeCallIdentityReady(checked, checked.runtime_call_abi_id));
@@ -84,7 +95,7 @@ func Main() -> Void {
     Log(!DirectMirScalarProgramBuiltinRuntimeCallIdentityReady(incomplete, 0));
     Log(!DirectMirScalarProgramArrayTransformSignatureForCall(transform, two_types).valid);
     Log(!DirectMirScalarProgramArrayTransformSignatureForCall(transform, long_types).valid);
-    let sort: DirectMirScalarProgramBuiltinSignatureFact = DirectMirScalarProgramBuiltinSignatureFactFromName("ArraySort");
+    let sort: DirectMirScalarProgramBuiltinSignatureFact = DirectMirScalarProgramBuiltinSignatureFactFromName(registry, "ArraySort");
     Log(!DirectMirScalarProgramArrayTransformSignatureForCall(sort, string_types).valid);
     abi_ids[6] = -1;
     Log(!EffectNodeReady(kinds, types, rights, abi_ids, 6));

@@ -23,6 +23,7 @@ func DirectMirScalarProgramBuiltinCallFactInvalid(
         recognized, false, false, 0, "", rows, -1, -1);
 }
 func DirectMirScalarProgramBuiltinCallFactFromGraph(
+    ref builtin_signatures: SemanticBuiltinSignatureTable,
     ref sequence: MirExpressionGraphSequence, node: Int,
     source_rows: Array<Int>, normalized_types: Array<String>,
     expected_type: String, ref routine: DirectMirRoutineSignatureFact,
@@ -67,7 +68,7 @@ func DirectMirScalarProgramBuiltinCallFactFromGraph(
         return DirectMirScalarProgramBuiltinCallFactInvalid(true);
     }
     let signature: DirectMirScalarProgramBuiltinSignatureFact = DirectMirScalarProgramBuiltinSignatureFactForCall(
-        name, actual_types, expected_type, logical_record, referenced_enum);
+        builtin_signatures, name, actual_types, expected_type, logical_record, referenced_enum);
     if !signature.valid || !DirectMirScalarProgramBuiltinArgumentPrefixReady(
             signature, actual_types) {
         return DirectMirScalarProgramBuiltinCallFactInvalid(true);
@@ -86,6 +87,7 @@ func DirectMirScalarProgramBuiltinCallFactFromGraph(
         chain.argument_rows, chain.call_node, signature.runtime_call_abi_id);
 }
 func DirectMirScalarProgramZeroArgumentBuiltinCallFactFromGraph(
+    ref builtin_signatures: SemanticBuiltinSignatureTable,
     ref sequence: MirExpressionGraphSequence, node: Int,
     expected_type: String,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
@@ -103,7 +105,7 @@ func DirectMirScalarProgramZeroArgumentBuiltinCallFactFromGraph(
             absence.type_name, none_arguments, node, -1);
     }
     let actual_types: Array<String> = [];
-    let signature: DirectMirScalarProgramBuiltinSignatureFact = DirectMirScalarProgramBuiltinSignatureFactForCall(
+    let signature: DirectMirScalarProgramBuiltinSignatureFact = DirectMirScalarProgramBuiltinSignatureFactForCall(builtin_signatures,
         sequence.arena.call_target_names[node], actual_types, expected_type, logical_record, referenced_enum);
     if !signature.valid { return missing; }
     if ArrayLength(signature.parameter_types) != 0 {

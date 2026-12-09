@@ -219,9 +219,13 @@ func BuildMirRoutineFactIndex(ref routines: MirProgramRoutineIndex, routine_row:
         }
         successor_row = successor_row + 1;
     }
-    // Compute the routine backedge inventory once for all consumers.
-    backedge_headers = MirRoutineBackedgeHeaders(
+    // Dominators first: the backedge inventory and every dominance query
+    // read them, computed once for all consumers.
+    let block_immediate_dominators: Array<Int> = MirRoutineImmediateDominators(
         block_succ_true, block_succ_false
+    );
+    backedge_headers = MirRoutineBackedgeHeaders(
+        block_succ_true, block_succ_false, block_immediate_dominators
     );
     if ArrayLength(backedge_headers) != successor_block_count {
         valid = false;
@@ -309,7 +313,7 @@ func BuildMirRoutineFactIndex(ref routines: MirProgramRoutineIndex, routine_row:
         routine_start, routine_end,
         block_starts, block_ends, block_reachable, backedge_headers, block_succ_true,
         block_succ_false, block_has_conditional_branch, block_structural_merges,
-        block_instruction_starts,
+        block_immediate_dominators, block_instruction_starts,
         block_instruction_counts, instruction_facts,
         match_locals.names, match_locals.types,
         source_local_binding_syntax_ids, declared_source_local_count,

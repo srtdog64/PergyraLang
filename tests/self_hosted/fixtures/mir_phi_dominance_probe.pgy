@@ -1,0 +1,85 @@
+import "../../../src/self_hosted/mir_lower/phi_predecessor_binding_fact_owner.pgy";
+
+func CanonicalNamesReady() -> Bool {
+    let names: Array<String> = ["x.0", "x.1", "x.01", "x.2147483647",
+        "x.2147483648", "x.-1", "x.+1", "x.1 ", "xy.1", "x.",
+        "x.1.2", "x.000", "x.999999999999999999999999999999999"];
+    let expected: Array<Bool> = [true, true, false, true, false, false,
+        false, false, false, false, false, false, false];
+    var row: Int = 0;
+    while row < ArrayLength(names) {
+        if MirSsaNameMatches(names[row], "x", true) != expected[row] {
+            return false;
+        }
+        row = row + 1;
+    }
+    return !MirSsaNameMatches("x.0", "x", false) &&
+        !MirSsaNameMatches(".1", "", true) &&
+        MirSsaNameMatches("변수.7", "변수", false) &&
+        MirSsaNameMatches("x.1.2", "x.1", false);
+}
+
+// The index's answer for every pair, out-of-range rows included, against an
+// avoiding traversal from block 0 over the same successors.
+func RoutineDominanceAgrees(ref index: MirRoutineFactIndex) -> Bool {
+    let count: Int = ArrayLength(index.block_starts);
+    var dominator: Int = -1;
+    while dominator <= count {
+        var avoiding: Array<Int> = [];
+        if dominator >= 0 && dominator < count {
+            avoiding = MirRoutineGraphDistancesAvoiding(
+                index.block_succ_true, index.block_succ_false, 0, dominator);
+        }
+        var block: Int = -1;
+        while block <= count {
+            let expected: Bool = MirRoutineDominanceInputsReady(index, dominator, block) &&
+                (dominator == block || avoiding[block] < 0);
+            if MirRoutineBlockDominates(index, dominator, block) != expected {
+                return false;
+            }
+            block = block + 1;
+        }
+        dominator = dominator + 1;
+    }
+    return true;
+}
+
+func Main() -> Void {
+    if !CanonicalNamesReady() { Die("canonical SSA name mismatch"); }
+    let args: Array<String> = Args();
+    if ArrayLength(args) < 1 { Die("probe requires a MIR artifact"); }
+    let routines: MirProgramRoutineIndex = BuildMirProgramRoutineIndex(
+        ReadFile(args[0]));
+    if !routines.valid { Die("probe MIR index invalid"); }
+    var phi_count: Int = 0;
+    var routine: Int = 0;
+    while routine < ArrayLength(routines.starts) {
+        let index: MirRoutineFactIndex = BuildMirRoutineFactIndex(routines, routine);
+        let uses: MirRoutineInstructionUseFacts =
+            BuildMirRoutineInstructionUseFacts(routines, routine);
+        if !index.valid || !uses.valid { Die("probe routine invalid"); }
+        if !RoutineDominanceAgrees(index) {
+            Die("dominance answer differs from the traversal");
+        }
+        let count: Int = ArrayLength(index.block_starts);
+        var block: Int = 0;
+        while block < count {
+            var row: Int = 0;
+            while row < index.instruction_facts.block_phi_prefix_counts[block] {
+                let phi: MirRoutinePhiFact = MirRoutinePhiFactAt(
+                    index, routines, uses, routine, block, row);
+                let binding: MirPhiPredecessorBindingFact =
+                    MirPhiPredecessorBindingFactFromOwners(index, phi);
+                if !MirPhiPredecessorBindingFactReady(binding, phi.predecessor_count) {
+                    Die("probe phi invalid");
+                }
+                phi_count = phi_count + 1;
+                row = row + 1;
+            }
+            block = block + 1;
+        }
+        routine = routine + 1;
+    }
+    if phi_count == 0 { Die("probe reached no phi"); }
+    Log("MIR PHI DOMINANCE PASS");
+}

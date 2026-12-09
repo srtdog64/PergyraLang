@@ -3,6 +3,7 @@
 import "direct_mir_scalar_program_callable_admission_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_hash_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_program_parameter_identity_owner.pgy";
+import "../../../semantic/builtin_signature_owner.pgy";
 
 struct DirectMirScalarCfgProgramCallableInventory {
     let valid: Bool;
@@ -17,6 +18,9 @@ struct DirectMirScalarCfgProgramCallableInventory {
     let parameter_carriages: Array<String>;
     let signature_digests: Array<Int>;
     let source_names: Array<String>;
+    // Builtin calls are the other callables an expression can target. The
+    // semantic registry is seeded once per program, outside the digest.
+    let builtin_signatures: SemanticBuiltinSignatureTable;
 }
 
 func DirectMirScalarCfgProgramCallableInventoryDigest(
@@ -110,6 +114,7 @@ func DirectMirScalarCfgProgramCallableInventoryFromAdmitted(
     var parameter_types: Array<String> = [];
     var parameter_carriages: Array<String> = [];
     var signature_digests: Array<Int> = [];
+    let builtin_signatures: SemanticBuiltinSignatureTable = SemanticBuiltinSignatureTableSeeded();
     var ordinal: Int = 1;
     while ordinal < ArrayLength(routine_instances.source_rows) {
         let fact: DirectMirScalarCfgProgramCallableFact = DirectMirScalarProgramCallableFactFromInstance(
@@ -120,7 +125,7 @@ func DirectMirScalarCfgProgramCallableInventoryFromAdmitted(
                 referenced_enum, opaque_readonly_zones) {
             return DirectMirScalarCfgProgramCallableInventory(false, 0, ordinals, syntax_ids, names, return_types,
                 parameter_starts, parameter_counts, parameter_types,
-                parameter_carriages, signature_digests, source_names);
+                parameter_carriages, signature_digests, source_names, builtin_signatures);
         }
         ArrayPush(ordinals, ordinal);
         ArrayPush(syntax_ids, fact.signature.source_syntax_id);
@@ -132,7 +137,7 @@ func DirectMirScalarCfgProgramCallableInventoryFromAdmitted(
         if !DirectMirScalarCfgProgramAppendParameterTypes(parameter_types, fact.signature) {
             return DirectMirScalarCfgProgramCallableInventory(false, 0, ordinals, syntax_ids, names, return_types,
                 parameter_starts, parameter_counts, parameter_types,
-                parameter_carriages, signature_digests, source_names);
+                parameter_carriages, signature_digests, source_names, builtin_signatures);
         }
         var parameter: Int = 0;
         while parameter < fact.signature.param_count {
@@ -143,25 +148,22 @@ func DirectMirScalarCfgProgramCallableInventoryFromAdmitted(
         ArrayPush(signature_digests, fact.signature.digest);
         ordinal = ordinal + 1;
     }
-    let source: DirectMirScalarCfgProgramCallableInventory =
-        DirectMirScalarCfgProgramCallableInventory(
+    let source: DirectMirScalarCfgProgramCallableInventory = DirectMirScalarCfgProgramCallableInventory(
             true, 0, ordinals, syntax_ids, names, return_types,
             parameter_starts, parameter_counts, parameter_types,
-            parameter_carriages, signature_digests, source_names);
-    let sealed: DirectMirScalarCfgProgramCallableInventory =
-        DirectMirScalarCfgProgramCallableInventory(
+            parameter_carriages, signature_digests, source_names, builtin_signatures);
+    let sealed: DirectMirScalarCfgProgramCallableInventory = DirectMirScalarCfgProgramCallableInventory(
             true, DirectMirScalarCfgProgramCallableInventoryDigest(
                 source, routine_instances),
             ordinals, syntax_ids, names, return_types,
             parameter_starts, parameter_counts, parameter_types,
-            parameter_carriages, signature_digests, source_names);
+            parameter_carriages, signature_digests, source_names, builtin_signatures);
     if !DirectMirScalarCfgProgramCallableInventoryReady(
-            sealed, routine_instances,
-            ArrayLength(routine_instances.source_rows)) {
+            sealed, routine_instances, ArrayLength(routine_instances.source_rows)) {
         return DirectMirScalarCfgProgramCallableInventory(
             false, 0, ordinals, syntax_ids, names, return_types,
             parameter_starts, parameter_counts, parameter_types,
-            parameter_carriages, signature_digests, source_names);
+            parameter_carriages, signature_digests, source_names, builtin_signatures);
     }
     return sealed;
 }

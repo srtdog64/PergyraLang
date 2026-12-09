@@ -48,17 +48,6 @@ func MirRoutineGraphDistancesAvoiding(
     start: Int,
     blocked: Int
 ) -> Array<Int> {
-    var queue: Array<Int> = [];
-    return MirRoutineGraphDistancesAvoidingUsingQueue(
-        block_succ_true, block_succ_false, start, blocked, queue);
-}
-
-// One query invocation may retain its queue capacity between traversals. The
-// returned distances are independent of this scratch buffer.
-func MirRoutineGraphDistancesAvoidingUsingQueue(
-    ref block_succ_true: Array<Int>, ref block_succ_false: Array<Int>,
-    start: Int, blocked: Int, inout queue: Array<Int>
-) -> Array<Int> {
     let block_count: Int = ArrayLength(block_succ_true);
     var distances: Array<Int> = [];
     var row: Int = 0;
@@ -66,11 +55,10 @@ func MirRoutineGraphDistancesAvoidingUsingQueue(
         ArrayPush(distances, 0 - 1);
         row = row + 1;
     }
-    while ArrayLength(queue) > 0 { ArrayPop(queue); }
     if start < 0 || start >= block_count || start == blocked {
         return distances;
     }
-    ArrayPush(queue, start);
+    var queue: Array<Int> = [start];
     ArraySet(distances, start, 0);
     var cursor: Int = 0;
     while cursor < ArrayLength(queue) {
@@ -218,12 +206,14 @@ func MirRoutineGraphArmClosed(
 }
 
 func MirRoutineBackedgeHeaders(
-    block_succ_true: Array<Int>,
-    block_succ_false: Array<Int>
+    ref block_succ_true: Array<Int>,
+    ref block_succ_false: Array<Int>,
+    ref immediate_dominators: Array<Int>
 ) -> Array<Int> {
     let block_count: Int = ArrayLength(block_succ_true);
     let invalid: Array<Int> = [];
-    if ArrayLength(block_succ_false) != block_count { return invalid; }
+    if ArrayLength(block_succ_false) != block_count ||
+        ArrayLength(immediate_dominators) != block_count { return invalid; }
 
     // Validate every owner-directed edge before indexing the target set. A
     // malformed graph fails closed instead of returning a partial loop view.
@@ -254,45 +244,23 @@ func MirRoutineBackedgeHeaders(
     // no target can dominate a cycle-closing incoming source.
     if strictly_forward { return headers; }
 
-    var targeted: Array<Int> = [];
+    // An edge closes a cycle when its target dominates its source. Only
+    // blocks reachable from the entry have an immediate dominator.
     row = 0;
     while row < block_count {
-        ArrayPush(targeted, 0);
-        row = row + 1;
-    }
-    row = 0;
-    while row < block_count {
-        let true_target: Int = block_succ_true[row];
-        let false_target: Int = block_succ_false[row];
-        if true_target >= 0 { ArraySet(targeted, true_target, 1); }
-        if false_target >= 0 { ArraySet(targeted, false_target, 1); }
-        row = row + 1;
-    }
-
-    // Entry reachability is routine-owned and invariant across every edge.
-    // For a distinct target, one avoiding traversal answers all incoming
-    // source queries; target-major inspection prevents duplicate work.
-    let reachable: Array<Int> = MirRoutineGraphDistances(
-        block_succ_true, block_succ_false, 0
-    );
-    var target: Int = 0;
-    while target < block_count {
-        if targeted[target] == 1 && reachable[target] >= 0 {
-            let avoiding_target: Array<Int> = MirRoutineGraphDistancesAvoiding(
-                block_succ_true, block_succ_false, 0, target
-            );
-            var source: Int = 0;
-            while source < block_count && headers[target] == 0 {
-                if reachable[source] >= 0 &&
-                    (block_succ_true[source] == target ||
-                        block_succ_false[source] == target) &&
-                    (source == target || avoiding_target[source] < 0) {
-                    ArraySet(headers, target, 1);
-                }
-                source = source + 1;
+        if immediate_dominators[row] >= 0 {
+            let true_target: Int = block_succ_true[row];
+            if true_target >= 0 && MirRoutineDominatesByImmediateDominators(
+                    immediate_dominators, true_target, row) {
+                ArraySet(headers, true_target, 1);
+            }
+            let false_target: Int = block_succ_false[row];
+            if false_target >= 0 && MirRoutineDominatesByImmediateDominators(
+                    immediate_dominators, false_target, row) {
+                ArraySet(headers, false_target, 1);
             }
         }
-        target = target + 1;
+        row = row + 1;
     }
     return headers;
 }
@@ -320,4 +288,166 @@ func MirRoutineBlockPrunedLoopExitEdge(
         backedge_headers[true_target] == 0 { return true; }
     return false_target >= 0 && false_target < block_row &&
         backedge_headers[false_target] == 0;
+}
+
+// The block at which the dominator chains of two processed blocks meet;
+// `order` holds reverse-postorder numbers, so the entry has 0.
+func MirRoutineDominatorChainsMeet(
+    ref dominators: Array<Int>, ref order: Array<Int>, left: Int, right: Int
+) -> Int {
+    var a: Int = left;
+    var b: Int = right;
+    while a != b {
+        while order[a] > order[b] { a = dominators[a]; }
+        while order[b] > order[a] { b = dominators[b]; }
+    }
+    return a;
+}
+
+// Immediate dominators of the blocks reachable from block 0, computed once
+// per routine (Cooper, Harvey and Kennedy). The entry is its own dominator
+// and a block that block 0 cannot reach has -1. Successor arrays of unequal
+// length give an empty result, which no routine index accepts.
+func MirRoutineImmediateDominators(
+    ref block_succ_true: Array<Int>, ref block_succ_false: Array<Int>
+) -> Array<Int> {
+    let block_count: Int = ArrayLength(block_succ_true);
+    var dominators: Array<Int> = [];
+    if ArrayLength(block_succ_false) != block_count { return dominators; }
+    // -1 until a block is found, then its reverse-postorder number.
+    var order: Array<Int> = [];
+    var row: Int = 0;
+    while row < block_count {
+        ArrayPush(dominators, 0 - 1);
+        ArrayPush(order, 0 - 1);
+        row = row + 1;
+    }
+    if block_count == 0 { return dominators; }
+    // Postorder by an explicit depth-first stack of `block * 4 + next edge`:
+    // a block finishes after its true and then its false successor.
+    var postorder: Array<Int> = [];
+    var stack: Array<Int> = [0];
+    ArraySet(order, 0, 0);
+    while ArrayLength(stack) > 0 {
+        let top: Int = ArrayLength(stack) - 1;
+        let block: Int = stack[top] / 4;
+        let edge: Int = stack[top] - block * 4;
+        if edge >= 2 {
+            ArrayPush(postorder, block);
+            ArrayPop(stack);
+        } else {
+            ArraySet(stack, top, stack[top] + 1);
+            var target: Int = block_succ_true[block];
+            if edge == 1 { target = block_succ_false[block]; }
+            if target >= 0 && target < block_count && order[target] < 0 {
+                ArraySet(order, target, 0);
+                ArrayPush(stack, target * 4);
+            }
+        }
+    }
+    let reached: Int = ArrayLength(postorder);
+    var position: Int = 0;
+    while position < reached {
+        ArraySet(order, postorder[position], reached - 1 - position);
+        position = position + 1;
+    }
+    // Predecessors of the reached blocks, flattened by target: count, sum,
+    // place with `starts` as the cursor, then shift `starts` back.
+    var starts: Array<Int> = [];
+    row = 0;
+    while row <= block_count { ArrayPush(starts, 0); row = row + 1; }
+    position = 0;
+    while position < reached {
+        let source: Int = postorder[position];
+        let true_target: Int = block_succ_true[source];
+        if true_target >= 0 && true_target < block_count {
+            ArraySet(starts, true_target + 1, starts[true_target + 1] + 1);
+        }
+        let false_target: Int = block_succ_false[source];
+        if false_target >= 0 && false_target < block_count {
+            ArraySet(starts, false_target + 1, starts[false_target + 1] + 1);
+        }
+        position = position + 1;
+    }
+    row = 0;
+    while row < block_count {
+        ArraySet(starts, row + 1, starts[row + 1] + starts[row]);
+        row = row + 1;
+    }
+    var predecessors: Array<Int> = [];
+    row = 0;
+    while row < starts[block_count] { ArrayPush(predecessors, 0 - 1); row = row + 1; }
+    position = 0;
+    while position < reached {
+        let source: Int = postorder[position];
+        let true_target: Int = block_succ_true[source];
+        if true_target >= 0 && true_target < block_count {
+            ArraySet(predecessors, starts[true_target], source);
+            ArraySet(starts, true_target, starts[true_target] + 1);
+        }
+        let false_target: Int = block_succ_false[source];
+        if false_target >= 0 && false_target < block_count {
+            ArraySet(predecessors, starts[false_target], source);
+            ArraySet(starts, false_target, starts[false_target] + 1);
+        }
+        position = position + 1;
+    }
+    row = block_count;
+    while row > 0 {
+        ArraySet(starts, row, starts[row - 1]);
+        row = row - 1;
+    }
+    ArraySet(starts, 0, 0);
+    ArraySet(dominators, 0, 0);
+    var changed: Bool = true;
+    while changed {
+        changed = false;
+        var rank: Int = 1;
+        while rank < reached {
+            let block: Int = postorder[reached - 1 - rank];
+            var chosen: Int = 0 - 1;
+            var cursor: Int = starts[block];
+            while cursor < starts[block + 1] {
+                let predecessor: Int = predecessors[cursor];
+                if dominators[predecessor] >= 0 {
+                    if chosen < 0 {
+                        chosen = predecessor;
+                    } else {
+                        chosen = MirRoutineDominatorChainsMeet(
+                            dominators, order, predecessor, chosen);
+                    }
+                }
+                cursor = cursor + 1;
+            }
+            if chosen >= 0 && dominators[block] != chosen {
+                ArraySet(dominators, block, chosen);
+                changed = true;
+            }
+            rank = rank + 1;
+        }
+    }
+    return dominators;
+}
+
+// Whether every path from block 0 to `block` passes through `dominator`, read
+// from `MirRoutineImmediateDominators`. A block that block 0 cannot reach is
+// dominated by every block, as an avoiding traversal from block 0 answers.
+func MirRoutineDominatesByImmediateDominators(
+    ref dominators: Array<Int>, dominator: Int, block: Int
+) -> Bool {
+    if dominator < 0 || block < 0 || dominator >= ArrayLength(dominators) ||
+        block >= ArrayLength(dominators) { return false; }
+    if dominator == block || dominators[block] < 0 { return true; }
+    // A chain longer than the block count is a cycle no computed array has;
+    // a forged one answers false instead of walking forever.
+    var current: Int = block;
+    var steps: Int = 0;
+    while current != dominator {
+        let parent: Int = dominators[current];
+        if parent < 0 || parent == current || parent >= ArrayLength(dominators) ||
+            steps >= ArrayLength(dominators) { return false; }
+        current = parent;
+        steps = steps + 1;
+    }
+    return true;
 }

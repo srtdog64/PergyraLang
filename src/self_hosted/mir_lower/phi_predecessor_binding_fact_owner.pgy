@@ -24,13 +24,6 @@ func MirPhiPredecessorBindingFactFromOwners(
     ref index: MirRoutineFactIndex,
     ref phi: MirRoutinePhiFact
 ) -> MirPhiPredecessorBindingFact {
-    return MirPhiPredecessorBindingFactWithDominanceReplay(index, phi, false);
-}
-
-func MirPhiPredecessorBindingFactWithDominanceReplay(
-    ref index: MirRoutineFactIndex,
-    ref phi: MirRoutinePhiFact, verify_reuse: Bool
-) -> MirPhiPredecessorBindingFact {
     if !phi.valid || phi.predecessor_count < 2 ||
         ArrayLength(phi.incoming_results) < 2 ||
         ArrayLength(phi.incoming_results) !=
@@ -49,9 +42,6 @@ func MirPhiPredecessorBindingFactWithDominanceReplay(
     if ArrayLength(predecessors) != phi.predecessor_count {
         return MirPhiPredecessorBindingFactEmpty();
     }
-    var dominance_queries: MirRoutineDominanceQueryFacts =
-        MirRoutineDominanceQueryFactsEmpty(verify_reuse);
-    var dominance_queue: Array<Int> = [];
     let parameter_result: String = Concat(phi.local_name, ".0");
     var incoming_rows: Array<Int> = [];
     var selected_counts: Array<Int> = [];
@@ -80,9 +70,8 @@ func MirPhiPredecessorBindingFactWithDominanceReplay(
                 (!MirRoutineResultDefinitionFactReady(definition) ||
                  definition.block_id !=
                     phi.incoming_definition_blocks[candidate] ||
-                 !MirRoutineBlockDominatesInQuery(
-                    index, definition.block_id, predecessor,
-                    dominance_queries, dominance_queue))) ||
+                 !MirRoutineBlockDominates(
+                    index, definition.block_id, predecessor))) ||
                 (parameter_entry && phi.incoming_results[candidate] !=
                     parameter_result) {
                 candidate = candidate + 1;
@@ -99,12 +88,11 @@ func MirPhiPredecessorBindingFactWithDominanceReplay(
                             index, later_name
                         );
                     if MirRoutineResultDefinitionFactReady(later) &&
-                        MirRoutineBlockDominatesInQuery(
-                            index, later.block_id, predecessor,
-                            dominance_queries, dominance_queue
+                        MirRoutineBlockDominates(
+                            index, later.block_id, predecessor
                         ) && (parameter_entry ||
-                         MirRoutineDefinitionStrictlyPrecedesInQuery(
-                            index, definition, later, dominance_queries, dominance_queue)) {
+                         MirRoutineDefinitionStrictlyPrecedes(
+                            index, definition, later)) {
                         shadowed = true;
                     }
                 }

@@ -242,6 +242,23 @@ func SeedSemanticBuiltinSignatures(
     return true;
 }
 
+// The registry seeded once, for a consumer that looks up many calls.
+// `valid` is false when a row is malformed; every lookup then fails.
+struct SemanticBuiltinSignatureTable {
+    let valid: Bool;
+    let names: Array<String>;
+    let returns: Array<String>;
+    let params: Array<String>;
+}
+
+func SemanticBuiltinSignatureTableSeeded() -> SemanticBuiltinSignatureTable {
+    var names: Array<String> = [];
+    var returns: Array<String> = [];
+    var params: Array<String> = [];
+    let valid: Bool = SeedSemanticBuiltinSignatures(names, returns, params);
+    return SemanticBuiltinSignatureTable(valid, names, returns, params);
+}
+
 func SeedSemanticOwnedBuiltinSignatures(
     inout names: Array<String>,
     inout returns: Array<String>,

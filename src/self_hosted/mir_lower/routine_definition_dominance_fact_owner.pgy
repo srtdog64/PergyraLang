@@ -3,23 +3,6 @@
 import "routine_result_definition_fact_owner.pgy";
 import "mir_cfg_graph_owner.pgy";
 
-// Scratch proof reuse for one phi and one immutable routine index. It never
-// survives the selecting call. Verification replays each reused answer.
-struct MirRoutineDominanceQueryProof {
-    dominator: Int;
-    avoiding: Array<Int>;
-}
-
-struct MirRoutineDominanceQueryFacts {
-    proofs: Array<MirRoutineDominanceQueryProof>;
-    verify_reuse: Bool;
-}
-
-func MirRoutineDominanceQueryFactsEmpty(verify: Bool) -> MirRoutineDominanceQueryFacts {
-    let proofs: Array<MirRoutineDominanceQueryProof> = [];
-    return MirRoutineDominanceQueryFacts(proofs, verify);
-}
-
 func MirRoutineDominanceInputsReady(
     ref index: MirRoutineFactIndex,
     dominator: Int,
@@ -31,25 +14,16 @@ func MirRoutineDominanceInputsReady(
         index.block_reachable[dominator] && index.block_reachable[block];
 }
 
-func MirRoutineBlockDominatesFromAvoiding(
-    ref index: MirRoutineFactIndex, dominator: Int, block: Int,
-    ref avoiding: Array<Int>
-) -> Bool {
-    if !MirRoutineDominanceInputsReady(index, dominator, block) { return false; }
-    if dominator == block { return true; }
-    return ArrayLength(avoiding) == ArrayLength(index.block_starts) &&
-        avoiding[block] < 0;
-}
-
+// Reads the index's immediate dominators: no traversal and no allocation per
+// query.
 func MirRoutineBlockDominates(
     ref index: MirRoutineFactIndex, dominator: Int, block: Int
 ) -> Bool {
-    var avoiding: Array<Int> = [];
-    if MirRoutineDominanceInputsReady(index, dominator, block) && dominator != block {
-        avoiding = MirRoutineGraphDistancesAvoiding(
-            index.block_succ_true, index.block_succ_false, 0, dominator);
-    }
-    return MirRoutineBlockDominatesFromAvoiding(index, dominator, block, avoiding);
+    if !MirRoutineDominanceInputsReady(index, dominator, block) { return false; }
+    if ArrayLength(index.block_immediate_dominators) !=
+            ArrayLength(index.block_starts) { return false; }
+    return MirRoutineDominatesByImmediateDominators(
+        index.block_immediate_dominators, dominator, block);
 }
 
 func MirRoutineDefinitionStrictlyPrecedes(
@@ -60,35 +34,6 @@ func MirRoutineDefinitionStrictlyPrecedes(
     let order: Option<Bool> = MirRoutineDefinitionOrderWithoutTraversal(earlier, later);
     if IsSome(order) { return UnwrapOption(order); }
     return MirRoutineBlockDominates(index, earlier.block_id, later.block_id);
-}
-
-func MirRoutineBlockDominatesInQuery(
-    ref index: MirRoutineFactIndex, dominator: Int, block: Int,
-    inout queries: MirRoutineDominanceQueryFacts, inout queue: Array<Int>
-) -> Bool {
-    if !MirRoutineDominanceInputsReady(index, dominator, block) || dominator == block {
-        let empty: Array<Int> = [];
-        return MirRoutineBlockDominatesFromAvoiding(index, dominator, block, empty);
-    }
-    var row: Int = 0;
-    while row < ArrayLength(queries.proofs) {
-        if queries.proofs[row].dominator == dominator {
-            let avoiding: Array<Int> = queries.proofs[row].avoiding;
-            let answer: Bool = MirRoutineBlockDominatesFromAvoiding(
-                index, dominator, block, avoiding);
-            if queries.verify_reuse &&
-                answer != MirRoutineBlockDominates(index, dominator, block) {
-                Die("MIR phi dominance reuse diverged");
-            }
-            return answer;
-        }
-        row = row + 1;
-    }
-    let avoiding: Array<Int> = MirRoutineGraphDistancesAvoidingUsingQueue(
-        index.block_succ_true, index.block_succ_false, 0, dominator, queue);
-    let answer: Bool = MirRoutineBlockDominatesFromAvoiding(index, dominator, block, avoiding);
-    ArrayPush(queries.proofs, MirRoutineDominanceQueryProof(dominator, avoiding));
-    return answer;
 }
 
 func MirRoutineDefinitionOrderWithoutTraversal(
@@ -102,18 +47,6 @@ func MirRoutineDefinitionOrderWithoutTraversal(
         return Some(earlier.block_instruction_row < later.block_instruction_row);
     }
     return None;
-}
-
-func MirRoutineDefinitionStrictlyPrecedesInQuery(
-    ref index: MirRoutineFactIndex,
-    ref earlier: MirRoutineResultDefinitionFact,
-    ref later: MirRoutineResultDefinitionFact,
-    inout queries: MirRoutineDominanceQueryFacts, inout queue: Array<Int>
-) -> Bool {
-    let order: Option<Bool> = MirRoutineDefinitionOrderWithoutTraversal(earlier, later);
-    if IsSome(order) { return UnwrapOption(order); }
-    return MirRoutineBlockDominatesInQuery(
-        index, earlier.block_id, later.block_id, queries, queue);
 }
 
 func MirRoutineDefinitionDominatesInstruction(

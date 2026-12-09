@@ -2,13 +2,20 @@
 
 import "../../../src/self_hosted/mir_lower/mir_cfg_graph_owner.pgy";
 
+// The index builder's order: immediate dominators, then the backedge headers
+// that read them.
+func MirCfgBackedgeHeadersOf(succ_true: Array<Int>, succ_false: Array<Int>) -> Array<Int> {
+    let dominators: Array<Int> = MirRoutineImmediateDominators(succ_true, succ_false);
+    return MirRoutineBackedgeHeaders(succ_true, succ_false, dominators);
+}
+
 func MirCfgGraphBackedgeFactsReady() -> Bool {
     let entry_block: Int = 0;
     // Strictly forward edges prove an acyclic routine without target-major
     // avoiding traversals. Every header must remain zero.
     let forward_true: Array<Int> = [1, 2, 0 - 1];
     let forward_false: Array<Int> = [0 - 1, 0 - 1, 0 - 1];
-    let forward_headers: Array<Int> = MirRoutineBackedgeHeaders(
+    let forward_headers: Array<Int> = MirCfgBackedgeHeadersOf(
         forward_true, forward_false
     );
     if forward_headers[entry_block] != 0 || forward_headers[1] != 0 ||
@@ -21,14 +28,14 @@ func MirCfgGraphBackedgeFactsReady() -> Bool {
     let detached_false: Array<Int> = [
         0 - 1, 0 - 1, 0 - 1, 0 - 1
     ];
-    let detached_headers: Array<Int> = MirRoutineBackedgeHeaders(
+    let detached_headers: Array<Int> = MirCfgBackedgeHeadersOf(
         detached_true, detached_false
     );
     if detached_headers[2] != 0 || detached_headers[3] != 0 { return false; }
 
     let self_loop_true: Array<Int> = [0];
     let self_loop_false: Array<Int> = [0 - 1];
-    let self_loop_headers: Array<Int> = MirRoutineBackedgeHeaders(
+    let self_loop_headers: Array<Int> = MirCfgBackedgeHeadersOf(
         self_loop_true, self_loop_false
     );
     if self_loop_headers[0] != 1 { return false; }
@@ -37,7 +44,7 @@ func MirCfgGraphBackedgeFactsReady() -> Bool {
     // the edge from block 2 closes the ordinary loop and marks it once.
     let ordinary_loop_true: Array<Int> = [1, 2, 1];
     let ordinary_loop_false: Array<Int> = [0 - 1, 0 - 1, 0 - 1];
-    let ordinary_loop_headers: Array<Int> = MirRoutineBackedgeHeaders(
+    let ordinary_loop_headers: Array<Int> = MirCfgBackedgeHeadersOf(
         ordinary_loop_true, ordinary_loop_false
     );
     if ordinary_loop_headers[0] != 0 || ordinary_loop_headers[1] != 1 ||
@@ -45,11 +52,11 @@ func MirCfgGraphBackedgeFactsReady() -> Bool {
         return false;
     }
 
-    // A numerically backward edge does not prove a loop. Exact reachability
-    // remains the fallback whenever the strict-forward proof does not apply.
+    // A numerically backward edge does not prove a loop. The dominators
+    // decide whenever the strict-forward proof does not apply.
     let earlier_merge_true: Array<Int> = [2, 3, 1, 0 - 1];
     let earlier_merge_false: Array<Int> = [1, 0 - 1, 0 - 1, 0 - 1];
-    let earlier_merge_headers: Array<Int> = MirRoutineBackedgeHeaders(
+    let earlier_merge_headers: Array<Int> = MirCfgBackedgeHeadersOf(
         earlier_merge_true, earlier_merge_false
     );
     if earlier_merge_headers[0] != 0 || earlier_merge_headers[1] != 0 ||
@@ -61,25 +68,87 @@ func MirCfgGraphBackedgeFactsReady() -> Bool {
     // batch result.
     let invalid_true: Array<Int> = [1, 2];
     let invalid_false: Array<Int> = [0 - 1, 0 - 1];
-    let invalid_headers: Array<Int> = MirRoutineBackedgeHeaders(
+    let invalid_headers: Array<Int> = MirCfgBackedgeHeadersOf(
         invalid_true, invalid_false
     );
     if ArrayLength(invalid_headers) != 0 { return false; }
 
     let no_successors: Array<Int> = [];
     let one_successor: Array<Int> = [0];
-    let empty_headers: Array<Int> = MirRoutineBackedgeHeaders(
+    let empty_headers: Array<Int> = MirCfgBackedgeHeadersOf(
         no_successors, no_successors
     );
-    let mismatched_headers: Array<Int> = MirRoutineBackedgeHeaders(
+    let mismatched_headers: Array<Int> = MirCfgBackedgeHeadersOf(
         one_successor, no_successors
     );
+    // Dominators that do not cover the blocks fail closed as well.
+    let uncovered: Array<Int> = [0];
+    let uncovered_headers: Array<Int> = MirRoutineBackedgeHeaders(
+        ordinary_loop_true, ordinary_loop_false, uncovered
+    );
     return ArrayLength(empty_headers) == 0 &&
-        ArrayLength(mismatched_headers) == 0;
+        ArrayLength(mismatched_headers) == 0 &&
+        ArrayLength(uncovered_headers) == 0;
+}
+
+// Immediate dominators answer every dominance query as the traversal from
+// block 0 that avoids the dominator does, for every pair of blocks.
+func MirCfgDominanceAgrees(succ_true: Array<Int>, succ_false: Array<Int>) -> Bool {
+    let dominators: Array<Int> = MirRoutineImmediateDominators(succ_true, succ_false);
+    let count: Int = ArrayLength(succ_true);
+    if ArrayLength(dominators) != count { return false; }
+    var dominator: Int = 0;
+    while dominator < count {
+        let avoiding: Array<Int> = MirRoutineGraphDistancesAvoiding(
+            succ_true, succ_false, 0, dominator);
+        var block: Int = 0;
+        while block < count {
+            let expected: Bool = dominator == block || avoiding[block] < 0;
+            if MirRoutineDominatesByImmediateDominators(
+                    dominators, dominator, block) != expected { return false; }
+            block = block + 1;
+        }
+        dominator = dominator + 1;
+    }
+    return true;
+}
+
+func MirCfgDominanceFactsReady() -> Bool {
+    // Diamond, nested loops with a break, a self loop, and two equal arms.
+    let diamond_true: Array<Int> = [1, 3, 3, 0 - 1];
+    let diamond_false: Array<Int> = [2, 0 - 1, 0 - 1, 0 - 1];
+    let nested_true: Array<Int> = [1, 2, 3, 2, 1, 0 - 1, 6, 0 - 1];
+    let nested_false: Array<Int> = [0 - 1, 5, 4, 6, 0 - 1, 0 - 1, 0 - 1, 0 - 1];
+    let self_true: Array<Int> = [1, 1, 0 - 1];
+    let self_false: Array<Int> = [0 - 1, 2, 0 - 1];
+    let same_true: Array<Int> = [1, 2, 0 - 1];
+    let same_false: Array<Int> = [1, 0 - 1, 0 - 1];
+    // Blocks 1 and 2 enter one cycle from two sides (irreducible); block 5
+    // is unreachable from block 0 and still jumps into the cycle.
+    let irreducible_true: Array<Int> = [1, 2, 1, 0 - 1, 0 - 1, 2];
+    let irreducible_false: Array<Int> = [2, 3, 4, 0 - 1, 0 - 1, 0 - 1];
+    let mismatched_false: Array<Int> = [0 - 1];
+    // A forged array answers false: a cycle that never reaches the entry, a
+    // parent outside the array, and a block the array does not cover.
+    let forged_cycle: Array<Int> = [0, 2, 1];
+    let forged_parent: Array<Int> = [0, 7];
+    if MirRoutineDominatesByImmediateDominators(forged_cycle, 0, 1) ||
+        MirRoutineDominatesByImmediateDominators(forged_parent, 0, 1) ||
+        MirRoutineDominatesByImmediateDominators(forged_parent, 0, 2) {
+        return false;
+    }
+    return MirCfgDominanceAgrees(diamond_true, diamond_false) &&
+        MirCfgDominanceAgrees(nested_true, nested_false) &&
+        MirCfgDominanceAgrees(self_true, self_false) &&
+        MirCfgDominanceAgrees(same_true, same_false) &&
+        MirCfgDominanceAgrees(irreducible_true, irreducible_false) &&
+        ArrayLength(MirRoutineImmediateDominators(
+            diamond_true, mismatched_false)) == 0;
 }
 
 func Main() -> Void {
     var failures: Int = 0;
+    if !MirCfgDominanceFactsReady() { failures = failures + 1; }
 
     let diamond_true: Array<Int> = [1, 3, 3, 0 - 1];
     let diamond_false: Array<Int> = [2, 0 - 1, 0 - 1, 0 - 1];
@@ -88,12 +157,14 @@ func Main() -> Void {
     ) != 3 { failures = failures + 1; }
 
     // The true arm can reach block 3 only by re-entering branch 0. That is a
-    // later iteration, not the current branch's structural merge.
+    // later iteration, not a meeting point, so the arms never meet. The false
+    // arm (2, 3) is closed: only the branch enters it. The true arm is then
+    // the continuation (e68881913).
     let reentry_true: Array<Int> = [1, 0, 3, 0 - 1];
     let reentry_false: Array<Int> = [2, 0 - 1, 0 - 1, 0 - 1];
     if MirRoutineGraphStructuralMerge(
         reentry_true, reentry_false, 0, 1, 2
-    ) != (0 - 1) { failures = failures + 1; }
+    ) != 1 { failures = failures + 1; }
 
     // Eligibility uses blocked reachability, but ranking must keep the
     // original unrestricted distance. Block 3 wins 4 versus block 4's 5.
@@ -108,11 +179,13 @@ func Main() -> Void {
         ranking_true, ranking_false, 0, 1, 2
     ) != 3 { failures = failures + 1; }
 
+    // The self-loop arm never meets the false arm (1, 2), which is closed, so
+    // the true arm, the branch itself, is the continuation.
     let self_loop_true: Array<Int> = [0, 2, 0 - 1];
     let self_loop_false: Array<Int> = [1, 0 - 1, 0 - 1];
     if MirRoutineGraphStructuralMerge(
         self_loop_true, self_loop_false, 0, 0, 1
-    ) != (0 - 1) { failures = failures + 1; }
+    ) != 0 { failures = failures + 1; }
     let blocked_from_start: Array<Int> = MirRoutineGraphDistancesAvoiding(
         self_loop_true, self_loop_false, 0, 0
     );

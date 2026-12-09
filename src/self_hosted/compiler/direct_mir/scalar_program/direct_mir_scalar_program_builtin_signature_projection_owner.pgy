@@ -74,7 +74,11 @@ func DirectMirScalarProgramBuiltinSignatureExpected(
     if ArrayLength(artifact) != 0 { return artifact; }
     return DirectMirScalarProgramCollectionBuiltinSignatureExpected(name);
 }
-func DirectMirScalarProgramBuiltinSignatureFactFromName(name: String) -> DirectMirScalarProgramBuiltinSignatureFact {
+// `registry` is the semantic table seeded once per program; a lookup reads it
+// and copies what the fact keeps.
+func DirectMirScalarProgramBuiltinSignatureFactFromName(
+    ref registry: SemanticBuiltinSignatureTable, name: String
+) -> DirectMirScalarProgramBuiltinSignatureFact {
     let invalid: DirectMirScalarProgramBuiltinSignatureFact =
         DirectMirScalarProgramBuiltinSignatureFactInvalid();
     let observability: IntentObservabilityAbiRow = IntentObservabilityAbiRowForSource(name);
@@ -103,19 +107,17 @@ func DirectMirScalarProgramBuiltinSignatureFactFromName(name: String) -> DirectM
         runtime_call_abi_id = DirectMirScalarProgramCompilerArtifactRuntimeCallAbiId(name);
         if runtime_call_abi_id <= 0 { return invalid; }
     }
-    var names: Array<String> = []; var returns: Array<String> = [];
-    var params: Array<String> = [];
-    if !SeedSemanticBuiltinSignatures(names, returns, params) { return invalid; }
+    if !registry.valid { return invalid; }
     var registry_row: Int = -1; var row: Int = 0;
-    while row < ArrayLength(names) {
-        if names[row] == name {
+    while row < ArrayLength(registry.names) {
+        if registry.names[row] == name {
             if registry_row >= 0 { return invalid; }
             registry_row = row;
         }
         row = row + 1;
     }
-    if registry_row < 0 || returns[registry_row] != expected[0] ||
-        params[registry_row] != expected[1] { return invalid; }
+    if registry_row < 0 || registry.returns[registry_row] != expected[0] ||
+        registry.params[registry_row] != expected[1] { return invalid; }
     if runtime_value.valid {
         runtime_call_abi_id = runtime_value.registry.runtime_call_abi_id; if runtime_call_abi_id <= 0 { return invalid; }
         return DirectMirScalarProgramBuiltinSignatureFact(
@@ -123,12 +125,12 @@ func DirectMirScalarProgramBuiltinSignatureFactFromName(name: String) -> DirectM
             DirectMirScalarProgramExprRuntimeValueCall(), runtime_call_abi_id);
     }
     var return_type: String = DirectMirScalarProgramCaseMathBuiltinResultType(
-        name, returns[registry_row]);
+        name, Concat("", registry.returns[registry_row]));
     return_type = DirectMirScalarProgramOptionIntBuiltinReturnType(name, return_type);
     return_type = DirectMirScalarProgramResultIntBuiltinReturnType(name, return_type);
     var registry_parameter_types: Array<String> = [];
-    if params[registry_row] != "" {
-        registry_parameter_types = Split(params[registry_row], "|");
+    if registry.params[registry_row] != "" {
+        registry_parameter_types = Split(registry.params[registry_row], "|");
     }
     var parameter_types: Array<String> = DirectMirScalarProgramOptionIntBuiltinParameterTypes(
             name, registry_parameter_types);
@@ -137,6 +139,7 @@ func DirectMirScalarProgramBuiltinSignatureFactFromName(name: String) -> DirectM
         parameter_types, ToInt(expected[2]), runtime_call_abi_id);
 }
 func DirectMirScalarProgramBuiltinSignatureFactForCall(
+    ref registry: SemanticBuiltinSignatureTable,
     name: String, actual_types: Array<String>, expected_type: String,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact
@@ -144,7 +147,7 @@ func DirectMirScalarProgramBuiltinSignatureFactForCall(
     let resource_slot: DirectMirScalarProgramBuiltinSignatureFact =
         DirectMirScalarProgramResourceSlotBuiltinSignatureForCall(name, actual_types, expected_type);
     if resource_slot.valid { return resource_slot; }
-    let fact: DirectMirScalarProgramBuiltinSignatureFact = DirectMirScalarProgramBuiltinSignatureFactFromName(name);
+    let fact: DirectMirScalarProgramBuiltinSignatureFact = DirectMirScalarProgramBuiltinSignatureFactFromName(registry, name);
     if !fact.valid { return fact; }
     let retire_storage: Bool = fact.expression_kind == DirectMirScalarProgramExprArrayDropStorage();
     if retire_storage || name == "ArrayLength" {

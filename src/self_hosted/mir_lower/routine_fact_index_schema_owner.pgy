@@ -24,6 +24,8 @@ struct MirRoutineFactIndex {
     let block_succ_false: Array<Int>;
     let block_has_conditional_branch: Array<Int>;
     let block_structural_merges: Array<Int>;
+    // Immediate dominator of each block reachable from block 0, else -1.
+    let block_immediate_dominators: Array<Int>;
     let block_instruction_starts: Array<Int>;
     let block_instruction_counts: Array<Int>;
     let instruction_facts: MirRoutineInstructionFactBundle;

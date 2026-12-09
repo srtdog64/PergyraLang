@@ -27,7 +27,6 @@ tests/self_hosted/parity/codegen/binary_projection_preflight_probe_parity.sh	Man
 tests/self_hosted/parity/domain/capability_admission_fact_owner.sh	Manual isolated parity probe; not current CI evidence.
 tests/self_hosted/parity/driver/driver_execution_action_abi_parity.sh	Manual isolated parity probe; not current CI evidence.
 tests/self_hosted/parity/domain/effect_builtin_execution_owner.sh	Manual isolated parity probe; not current CI evidence.
-tests/self_hosted/parity/domain/effect_builtin_normalized_owner.sh	Manual isolated parity probe; not current CI evidence.
 tests/self_hosted/parity/domain/effect_call_fact_owner.sh	Manual isolated parity probe; not current CI evidence.
 tests/self_hosted/parity/mir/expression_graph_persisted_read_probe_parity.sh	Manual isolated parity probe; not current CI evidence.
 tests/self_hosted/parity/domain/future_condition_admission_owner.sh	Manual isolated parity probe; not current CI evidence.
