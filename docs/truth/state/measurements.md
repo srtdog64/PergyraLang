@@ -5,25 +5,24 @@ Checked 2026-12-09 KST. Each run records its own source and executable.
 
 ## Fixed DRV-2
 
-The canonical input is 363,248,436 bytes, SHA-256
-`ab7d3d61e1493616590a98420a181e35cd20f61bf50d04ef9d7a3ce677c4d991`. Every
-run keeps a 14 GiB address-space limit and 1,800 s per target.
+Since 2026-12-09 the fixed input is 375,653,097 bytes, SHA-256
+`c235d08561a7cea40e4f233b9a7e44a55337b5fe3c700e0c4ba120e91362aed3`,
+published at `ccbd03707` ([decision](../decisions/2026-12-09_fixed_drv2_input_regenerated.md)).
+Every run keeps a 14 GiB address-space limit and 1,800 s per target.
 
-| Driver | Target | Wall time | Peak RSS (KiB) | Outcome |
-|---|---|---:|---:|---|
-| `27d478f43` | C | 24:40.34 | 10,350,144 | Exit 1 at collection ownership transition 7564 |
-| `27d478f43` + change | C / LLVM | 1:11.23 / 1:11.71 | 10,350,240 / 10,349,984 | Exit 1 at 7564, same diagnostic |
-| `2b8e240e5` | C / LLVM | 0:10.76 / 0:12.53 | 453,600 / 453,668 | Exit 1 at input: 228 retired Clone site lists; `fab843984` prints the same 229 lines |
+| Driver | Target | Wall time (loaded) | User time | Peak RSS (KiB) | Outcome |
+|---|---|---:|---:|---:|---|
+| `ccbd03707` | W1, producer | 1:07.92 | 60.44 s | 5,544,020 | Published the input |
+| `ccbd03707` | C / LLVM | 1:31.96 / 1:29.22 | 79.10 / 75.97 s | 11,195,864 / 11,195,812 | Exit 1 at collection ownership transition 7689 |
 
-[Run](../evidence/2026-12-08_drv2_consumer_repeated_work.md). The change
-(`b94395a51`, `2b8e240e5`) removed two repeated operations. Address space
-peaks at 9.9 GiB of 14 GiB at 7564 and the later stages never ran: memory is
-the next limit. Since `13f7deb6e` the driver refuses this input while
-reading it, so the next fixed input is
-[OPEN](../decisions/2026-12-08_open_fixed_drv2_input_after_clone_calls.md).
-Earlier stops: 7377 ([22:45](../evidence/2026-12-04_drv2_named_return_and_bool_literal.md)),
-6150, 4954 (894 s), 4439; the 1438 stop of [2026-11-18](../../audits/selfhost_full_mir_independent_refusal_census_2026-11-18.md)
-was on a different, 418,865,243-byte input.
+[Run](../evidence/2026-12-09_fixed_drv2_input_regenerated.md). RSS climbs
+from 3.3 GiB at 53 s to 10.7 GiB at the stop (90 s) and is still rising;
+the later stages never ran. Memory is the next limit, and time and
+memory are now reduced together
+([decision](../decisions/2026-12-09_compile_time_and_memory_together.md)).
+On the old input (`ab7d3d61…`, 363,248,436 bytes) the last stop was 7564 at
+1:11 after the repeated-work change ([run](../evidence/2026-12-08_drv2_consumer_repeated_work.md));
+stops on the two inputs are not compared.
 
 ## Default-route parity
 
