@@ -76,4 +76,5 @@ the one it replaces. OPEN files wait for the user.
 | 2026-11-30 | [V2 uses tiered region and boundary reclamation](2026-11-30_v2_tiered_region_and_boundary_reclamation.md) | future milestone |
 | 2026-12-02 | [Palea is the Pergyra package manager](2026-12-02_palea_package_manager_name.md) | in force |
 | 2026-12-07 | [A function value borrows its arguments](2026-12-07_function_values_borrow_their_arguments.md) | in force |
-| 2026-12-09 | [Regenerate the fixed DRV-2 input for the new LocalRef fields?](2026-12-09_open_fixed_drv2_input_for_new_local_refs.md) | OPEN |
+| 2026-12-09 | [Regenerate the fixed DRV-2 input for the new LocalRef fields?](2026-12-09_open_fixed_drv2_input_for_new_local_refs.md) | answered 2026-12-10 |
+| 2026-12-10 | [The fixed DRV-2 input carries the new LocalRefs](2026-12-10_fixed_drv2_input_carries_local_refs.md) | in force |

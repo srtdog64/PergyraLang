@@ -5,22 +5,22 @@ Checked 2026-12-10 KST. Each run records its own source and executable.
 
 ## Fixed DRV-2
 
-Since 2026-12-09 the fixed input is 375,653,097 bytes, SHA-256
-`c235d08561a7cea40e4f233b9a7e44a55337b5fe3c700e0c4ba120e91362aed3`,
-published at `ccbd03707` ([decision](../decisions/2026-12-09_fixed_drv2_input_regenerated.md)).
+Since 2026-12-10 the fixed input is 376,606,235 bytes, SHA-256
+`c5cfa16b7bf9b8185b49bc464aaf4aa9b9c7ea37389ff9f3bf863ddd351f29a6`,
+published at `a1608bfb3` ([decision](../decisions/2026-12-10_fixed_drv2_input_carries_local_refs.md)).
 Every run keeps a 14 GiB address-space limit and 1,800 s per target.
 
-| Driver | Target | Wall time (loaded) | User time | Peak RSS (KiB) | Outcome |
+| Driver | Target | Wall time | User time | Peak RSS (KiB) | Outcome |
 |---|---|---:|---:|---:|---|
-| `ccbd03707` | W1, producer | 1:07.92 | 60.44 s | 5,544,020 | Published the input |
-| `ccbd03707` | C / LLVM | 1:31.96 / 1:29.22 | 79.10 / 75.97 s | 11,195,864 / 11,195,812 | Exit 1 at collection ownership transition 7689 |
-| `7e250161a` | C / LLVM | 1:13.28 / 1:13.59 | 68.47 / 68.82 s | 5,367,444 / 5,367,316 | Same stop |
-| `e5aebda2a` | C / LLVM | 0:57.08 / 0:57.83 | 54.07 / 54.05 s | 3,260,692 / 3,260,756 | Same stop |
-| `f2fbd4d75` | C, two runs | 0:56.75 / 0:56.73 | 55.14 / 54.66 s | 3,261,556 / 3,260,916 | Same stop; base `535f7d1c8` 54.73 / 54.33 s, 3,260,396 / 3,260,084 KiB, alternating. About 1 MB above base, holder not identified |
-| `101942109` | C, four runs | 1:08.17 / 1:06.75 / 1:06.17 / 1:05.99 | mean 62.70 s | 3,261,136 to 3,261,472 | Same stop; base `535f7d1c8` mean 62.57 s, 3,260,124 to 3,260,532 KiB, alternating in a slower session |
+| `a1608bfb3` | W1, producer | 0:58.22 | 53.00 s | 5,446,636 | Published the input |
+| `a1608bfb3` | C / LLVM | 1:05.55 / 1:09.94 | 63.84 / 64.10 s | 3,273,852 / 3,273,692 | Exit 1 at collection ownership transition 7703, `DirectMirScalarProgramAppendExpression` |
 
-Runs: [input](../evidence/2026-12-09_fixed_drv2_input_regenerated.md), [round 1](../evidence/2026-12-09_drv2_builtin_table_and_immediate_dominators.md), [round 2](../evidence/2026-12-09_drv2_per_lookup_allocations.md) (base `2ea719b44`: 5,368,272 KiB, 55.95 s), [`f2fbd4d75` and `101942109`](../evidence/2026-12-09_general_route_record_walks_and_binding_local_refs.md).
-The stop never moved: at 3.1 GiB memory no longer stops the run, the refusal does. Graph planning holds the peak (1.75 to 3.11 GiB); the driver's own emitted C releases almost no Arrays. Rounds follow the [time and memory decision](../decisions/2026-12-09_compile_time_and_memory_together.md). Old-input stops (`ab7d3d61…`, last 7564) are not compared.
+[Run](../evidence/2026-12-10_fixed_drv2_input_regenerated_at_a1608bfb3.md). On the previous input `c235d085…` the same routine was 7689; across
+DRV-2 rounds 1 and 2 its C run went from 79.10 s user and 10.7 GiB to 54 to 63 s
+and 3.1 GiB ([round 1](../evidence/2026-12-09_drv2_builtin_table_and_immediate_dominators.md),
+[round 2](../evidence/2026-12-09_drv2_per_lookup_allocations.md),
+[`101942109`](../evidence/2026-12-09_general_route_record_walks_and_binding_local_refs.md)).
+Memory no longer stops the run, the refusal does. Graph planning holds the peak (1.75 to 3.11 GiB); the driver's own emitted C releases almost no Arrays. Rounds follow the [time and memory decision](../decisions/2026-12-09_compile_time_and_memory_together.md). Stops on older inputs are not compared.
 
 ## Default-route parity
 

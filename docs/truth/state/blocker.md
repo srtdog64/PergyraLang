@@ -6,14 +6,12 @@ Every remaining item is in the [V1 work list](../../agent_work_directives/v1_rem
 
 ## Ownership automation
 
-- The fixed DRV-2 input (regenerated 2026-12-09) stops at collection
-  ownership transition **7689** (`DirectMirScalarProgramAppendExpression`)
-  on C and LLVM on the `101942109` driver, at 3.1 GiB and 63 s
-  ([run](../evidence/2026-12-09_general_route_record_walks_and_binding_local_refs.md)):
-  the refusal stops it, not memory. Old-input stops (7377) are not compared.
-  Past 7689, routines that read a binding through expr1 or a match payload
-  need LocalRefs the input predates; regenerating it is
-  [OPEN](../decisions/2026-12-09_open_fixed_drv2_input_for_new_local_refs.md).
+- The fixed DRV-2 input (regenerated 2026-12-10 with the expr1 and match
+  LocalRefs, [decision](../decisions/2026-12-10_fixed_drv2_input_carries_local_refs.md))
+  stops at collection ownership transition **7703**
+  (`DirectMirScalarProgramAppendExpression`) on C and LLVM on the `a1608bfb3`
+  driver, at 3.1 GiB and 64 s ([run](../evidence/2026-12-10_fixed_drv2_input_regenerated_at_a1608bfb3.md)): the refusal stops it, not
+  memory. Stops on older inputs (7689, 7377) are not compared.
 - Each run reports only its first stop; the full census is work list M3. The
   [2026-12-03 census](../evidence/2026-12-03_drv2_independent_routine_census.md) found 69 on an older driver.
 - Return provenance has two owners: native's parameter-flow summary in the
