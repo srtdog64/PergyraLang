@@ -144,7 +144,8 @@ func CodegenTypeGlobalIndexInsertFirst(
             ArraySet(index.name_lengths, slot, name_length);
             ArraySet(index.kind_starts, slot, kind_start);
             ArraySet(index.kind_lengths, slot, kind_length);
-            ArraySet(index.values, slot, Substring(rows, value_start, value_length));
+            ArraySet(index.values, slot, StringWindowSubstring(
+                rows, rows_extent, index.rows_length, value_start, value_length));
             return true;
         }
         if index.name_lengths[slot] == name_length &&

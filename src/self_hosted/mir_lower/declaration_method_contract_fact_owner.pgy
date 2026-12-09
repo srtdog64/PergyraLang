@@ -6,6 +6,7 @@
 
 import "error_owner.pgy";
 import "json_fact_read.pgy";
+import "../lib/string_window_within.pgy";
 import "../lib/callable_contract_vocabulary_projection_owner.pgy";
 
 struct MirDeclarationMethodContractFact {
@@ -126,7 +127,7 @@ func MirDeclarationMethodContractRequiredOptionalString(
         return false;
     }
     if bounds[0] + 4 == bounds[1] &&
-        Substring(json, bounds[0], 4) == "null" {
+        StringWindowSubEquals(json, json_extent, json_extent, bounds[0], 4, "null") {
         output = "";
         return true;
     }

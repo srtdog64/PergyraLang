@@ -33,7 +33,7 @@ func MirFactGraphPayloadRootReady() -> Bool {
     }
 
     var source_locals: Array<Int> = [0, 0];
-    if !MirObjectArrayBounds(json, routine[0], routine[1], "source_locals", source_locals) {
+    if !MirObjectArrayBounds(json, json_extent, routine[0], routine[1], "source_locals", source_locals) {
         return false;
     }
 

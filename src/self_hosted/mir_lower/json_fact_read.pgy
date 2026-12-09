@@ -330,21 +330,17 @@ func MirObjectArrayStringFactAt(json: String, json_extent: Int, start: Int, end:
 
 func MirObjectArrayStringFactCount(json: String, json_extent: Int, start: Int, end: Int, field: String) -> Int {
     var bounds: Array<Int> = [0, 0];
-    if !MirObjectArrayBounds(json, start, end, field, bounds) {
+    if !MirObjectArrayBounds(json, json_extent, start, end, field, bounds) {
         return 0;
     }
     return JsonArrayStringCount(json, json_extent, bounds[0], bounds[1]);
 }
 
-func MirObjectArrayBounds(json: String, start: Int, end: Int, field: String, inout bounds: Array<Int>) -> Bool {
-    let json_extent: Int = StringLength(json);
-    if !JsonObjectFieldValueBounds(json, MirFactObjectStart(json, start), end, field, bounds) {
-        return false;
-    }
-    if bounds[0] >= bounds[1] {
-        return false;
-    }
-    return JsonCharCodeAt(json, json_extent, json_extent, bounds[0]) == JsonAsciiCode("[");
+// `json_extent` is the caller's proven length of `json`: the field scan reads
+// through it instead of measuring the document again for every field.
+func MirObjectArrayBounds(json: String, json_extent: Int, start: Int, end: Int, field: String, inout bounds: Array<Int>) -> Bool {
+    return MirObjectArrayBoundsAtBounds(
+        json, json_extent, MirFactObjectStart(json, start), end, field, bounds);
 }
 
 func MirObjectArrayObjectBoundsAt(
@@ -356,7 +352,7 @@ func MirObjectArrayObjectBoundsAt(
     inout bounds: Array<Int>
 ) -> Bool {
     var array_bounds: Array<Int> = [0, 0];
-    if !MirObjectArrayBounds(json, start, end, field, array_bounds) {
+    if !MirObjectArrayBounds(json, json_extent, start, end, field, array_bounds) {
         return false;
     }
     return JsonArrayObjectBoundsAt(json, json_extent, array_bounds[0], array_bounds[1], row, bounds);

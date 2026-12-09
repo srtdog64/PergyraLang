@@ -29,10 +29,9 @@ func EmptyMirProgramEnumVariantIndex() -> MirProgramEnumVariantIndex {
 }
 
 func MirProgramEnumVariantArrayCursorAtEnd(
-    json: String, cursor: Int, array_end: Int
+    json: String, json_extent: Int, cursor: Int, array_end: Int
 ) -> Bool {
-    let json_extent: Int = StringLength(json);
-    let i: Int = JsonSkipWhitespace(json, cursor, array_end);
+    let i: Int = JsonSkipWhitespaceWithin(json, json_extent, cursor, array_end);
     return i < array_end &&
         JsonCharCodeAt(json, json_extent, json_extent, i) == JsonAsciiCode("]");
 }
@@ -128,7 +127,7 @@ func BuildMirProgramEnumVariantIndexFromDeclarationSpans(
                     cursor = variant[1];
                 }
                 if !MirProgramEnumVariantArrayCursorAtEnd(
-                    json, cursor, variants[1]
+                    json, json_extent, cursor, variants[1]
                 ) { valid = false; }
             }
         }

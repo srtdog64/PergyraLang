@@ -41,7 +41,7 @@ func MirProgramDeclarationSourceSyntaxIdAt(
 func MirProgramDeclarationIndexCursorAtEnd(
     json: String, json_extent: Int, cursor: Int, array_end: Int
 ) -> Bool {
-    let i: Int = JsonSkipWhitespace(json, cursor, array_end);
+    let i: Int = JsonSkipWhitespaceWithin(json, json_extent, cursor, array_end);
     return i >= 0 && i + 1 == array_end &&
         JsonCharCodeAt(json, json_extent, array_end, i) == JsonAsciiCode("]");
 }
