@@ -153,17 +153,22 @@ func SelfMirMatchCaseSubjectReady(
     return false;
 }
 
-func SelfMirMatchBindingTypes(
+// The type of payload binding `ordinal` of a match case: the Option/Result
+// payload of its only binding, or the enum variant's payload at `ordinal`.
+// "" when the subject type, the variant or the payload count is not known.
+// Each call returns a fresh String, so a caller can store it without
+// lending an element of a shared Array.
+func SelfMirMatchBindingTypeAt(
     ref input: SelfMirRoutineInput,
     match_node_id: Int,
     fact: SelfMirMatchCaseFact,
-    inout binding_types: Array<String>
-) -> Bool {
-    if ArrayLength(fact.bindings) == 0 { return true; }
+    ordinal: Int
+) -> String {
+    if ordinal < 0 || ordinal >= ArrayLength(fact.bindings) { return ""; }
     let subject_type: Option<String> = SelfMirMatchSubjectType(
         input, match_node_id
     );
-    if !IsSome(subject_type) { return false; }
+    if !IsSome(subject_type) { return ""; }
     var wrapper_type: Option<String> = None;
     if fact.variant == "Some" {
         wrapper_type = OptionPayloadTypeOpt(UnwrapOption(subject_type));
@@ -174,42 +179,52 @@ func SelfMirMatchBindingTypes(
     }
     if IsSome(wrapper_type) {
         if ArrayLength(fact.bindings) != 1 ||
-            UnwrapOption(wrapper_type) == "" ||
             UnwrapOption(wrapper_type) == "Unknown" {
-            return false;
+            return "";
         }
-        ArrayPush(binding_types, UnwrapOption(wrapper_type));
-        return true;
+        return UnwrapOption(wrapper_type);
     }
     var i: Int = 0;
     while i < ArrayLength(input.analysis.enums.variant_names) {
         if input.analysis.enums.variant_enum_names[i] ==
                 UnwrapOption(subject_type) &&
             input.analysis.enums.variant_names[i] == fact.variant {
-            let param_count: Int =
-                input.analysis.enums.variant_param_counts[i];
-            if param_count != ArrayLength(fact.bindings) {
-                return false;
+            if input.analysis.enums.variant_param_counts[i] !=
+                    ArrayLength(fact.bindings) {
+                return "";
             }
-            var payload_index: Int = 0;
-            while payload_index < param_count {
-                let payload_type: Option<String> =
-                    SemanticAstEnumVariantPayloadTypeAt(
-                        input.analysis.enums, UnwrapOption(subject_type),
-                        fact.variant, payload_index
-                    );
-                if !IsSome(payload_type) || UnwrapOption(payload_type) == "" ||
-                    UnwrapOption(payload_type) == "Unknown" {
-                    return false;
-                }
-                ArrayPush(binding_types, UnwrapOption(payload_type));
-                payload_index = payload_index + 1;
+            let payload_type: Option<String> =
+                SemanticAstEnumVariantPayloadTypeAt(
+                    input.analysis.enums, UnwrapOption(subject_type),
+                    fact.variant, ordinal
+                );
+            if !IsSome(payload_type) ||
+                UnwrapOption(payload_type) == "Unknown" {
+                return "";
             }
-            return true;
+            return UnwrapOption(payload_type);
         }
         i = i + 1;
     }
-    return false;
+    return "";
+}
+
+func SelfMirMatchBindingTypes(
+    ref input: SelfMirRoutineInput,
+    match_node_id: Int,
+    fact: SelfMirMatchCaseFact,
+    inout binding_types: Array<String>
+) -> Bool {
+    var ordinal: Int = 0;
+    while ordinal < ArrayLength(fact.bindings) {
+        let binding_type: String = SelfMirMatchBindingTypeAt(
+            input, match_node_id, fact, ordinal
+        );
+        if binding_type == "" { return false; }
+        ArrayPush(binding_types, binding_type);
+        ordinal = ordinal + 1;
+    }
+    return true;
 }
 
 func SelfMirMatchSyntheticGraphView(
@@ -407,18 +422,18 @@ func SelfMirLowerMatchFromArtifact(
             // definition (version 0): a leaf naming it carries its exact
             // LocalRef, and the arm's end retires it.
             let arm_local_count: Int = ArrayLength(build.local_names);
-            var binding_types: Array<String> = [];
-            if !SelfMirMatchBindingTypes(
-                    input, node_id, case_fact, binding_types) ||
-                ArrayLength(binding_types) != ArrayLength(case_fact.bindings) {
-                return SelfMirRoutineBuildError(
-                    build, "MIR match binding type fact is missing"
-                );
-            }
             var binding: Int = 0;
             while binding < ArrayLength(case_fact.bindings) {
+                let binding_type: String = SelfMirMatchBindingTypeAt(
+                    input, node_id, case_fact, binding
+                );
+                if binding_type == "" {
+                    return SelfMirRoutineBuildError(
+                        build, "MIR match binding type fact is missing"
+                    );
+                }
                 build = SelfMirRoutinePushLocal(
-                    build, case_fact.bindings[binding], binding_types[binding],
+                    build, case_fact.bindings[binding], binding_type,
                     0, SelfMirLocalRefMatch(case_instruction_id, binding)
                 );
                 binding = binding + 1;
