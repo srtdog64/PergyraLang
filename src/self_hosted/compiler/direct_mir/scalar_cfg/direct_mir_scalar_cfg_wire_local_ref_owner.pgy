@@ -13,7 +13,11 @@ struct DirectMirScalarCfgWireLocalRefs {
     let expr0_counts: Array<Int>;
     let expr0_nodes: Array<Int>;
     let expr0_refs: Array<String>;
-    // The expr1 graph's rows; a row without `expr1_local_refs` has none.
+    // The expr1 graph's rows. `expr1_starts`/`expr1_counts` are empty when
+    // no row of the routine carries `expr1_local_refs` (most routines; the
+    // wire of every routine stays alive through graph planning), and hold
+    // one entry per instruction otherwise. Read counts through
+    // DirectMirScalarCfgWireExprRefCount.
     let expr1_starts: Array<Int>;
     let expr1_counts: Array<Int>;
     let expr1_nodes: Array<Int>;
@@ -174,9 +178,13 @@ func DirectMirScalarCfgWireLocalRefsFromOwners(
         }
         ArrayPush(primary, primary_ref);
         ArrayPush(starts, ArrayLength(nodes));
-        ArrayPush(starts1, ArrayLength(nodes1));
         if required && !DirectMirScalarCfgWireLaneRows(rows, nodes, refs) { return empty; }
         if expr1_occurrences == 1 {
+            // The lane starts at its first row; the rows before it have none.
+            while ArrayLength(starts1) < instruction {
+                ArrayPush(starts1, 0); ArrayPush(counts1, 0);
+            }
+            ArrayPush(starts1, ArrayLength(nodes1));
             let rows1: JsonArrayObjectFactTable = JsonObjectFactArrayObjectTable(
                 object_table, "expr1_local_refs"
             );
@@ -184,15 +192,27 @@ func DirectMirScalarCfgWireLocalRefsFromOwners(
                 !DirectMirScalarCfgWireLaneRows(rows1, nodes1, refs1) {
                 return empty;
             }
+            ArrayPush(counts1, ArrayLength(nodes1) - starts1[instruction]);
+        } else if ArrayLength(starts1) > 0 {
+            ArrayPush(starts1, ArrayLength(nodes1)); ArrayPush(counts1, 0);
         }
         ArrayPush(counts, ArrayLength(nodes) - starts[instruction]);
-        ArrayPush(counts1, ArrayLength(nodes1) - starts1[instruction]);
         instruction = instruction + 1;
     }
     return DirectMirScalarCfgWireLocalRefs(
         true, required, primary, starts, counts, nodes, refs,
         starts1, counts1, nodes1, refs1
     );
+}
+
+// The number of LocalRefs lane `lane` (0: expr0, 1: expr1) of
+// `instruction` carries.
+func DirectMirScalarCfgWireExprRefCount(
+    ref wire: DirectMirScalarCfgWireLocalRefs, instruction: Int, lane: Int
+) -> Int {
+    if lane == 0 { return wire.expr0_counts[instruction]; }
+    if lane != 1 || ArrayLength(wire.expr1_counts) == 0 { return 0; }
+    return wire.expr1_counts[instruction];
 }
 
 // The LocalRef of `node` of lane `lane` (0: expr0, 1: expr1) of
@@ -206,7 +226,7 @@ func DirectMirScalarCfgWireExprRefAt(
     var found: String = "";
     var row: Int = 0;
     if lane == 1 {
-        while row < wire.expr1_counts[instruction] {
+        while row < DirectMirScalarCfgWireExprRefCount(wire, instruction, 1) {
             let index: Int = wire.expr1_starts[instruction] + row;
             if wire.expr1_nodes[index] == node {
                 if found != "" { return ""; }

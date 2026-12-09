@@ -13,6 +13,17 @@ func DirectMirScalarCfgWireRangeScopesReady(
     let range_count: Int = DirectMirScalarCfgRangeFactCount(facts);
     if !wire.required { return range_count <= 1; }
     if range_count == 0 { return true; }
+    // Per range binding name: the leaves no iteration ref resolves and the
+    // SSA uses of that name, counted per instruction. One use entry stands
+    // for every leaf of its value in the instruction (`v > 0 && v < 9` has
+    // two leaves and one use), so a name's leaves and uses must be present
+    // together. Uses cover both expression lanes, so the leaves of both
+    // count. The rows are allocated once and zeroed after each instruction.
+    var name_leaves: Array<Int> = [];
+    var name_uses: Array<Int> = [];
+    while ArrayLength(name_leaves) < range_count {
+        ArrayPush(name_leaves, 0); ArrayPush(name_uses, 0);
+    }
     var instruction: Int = 0;
     while instruction < ArrayLength(index.instruction_facts.starts) {
         let global: Int = index.instruction_facts.global_start + instruction;
@@ -24,26 +35,14 @@ func DirectMirScalarCfgWireRangeScopesReady(
             admitted.routines.instruction_starts[global],
             admitted.routines.instruction_ends[global]
         );
-        // Per range binding name: the leaves no iteration ref resolves and
-        // the SSA uses of that name. One use entry stands for every leaf of
-        // its value in the instruction (`v > 0 && v < 9` has two leaves and
-        // one use), so a name's leaves and uses must be present together.
-        // Uses cover both expression lanes, so the leaves of both count.
-        var name_leaves: Array<Int> = [];
-        var name_uses: Array<Int> = [];
-        while ArrayLength(name_leaves) < range_count {
-            ArrayPush(name_leaves, 0); ArrayPush(name_uses, 0);
-        }
         let branch_range: DirectMirScalarCfgRangeIterationFact =
             DirectMirScalarCfgRangeFactAtBranchGlobalRow(facts, global);
         var lane: Int = 0;
         while lane < 2 {
             var field: String = "expr0_graph";
-            var lane_refs: Int = wire.expr0_counts[instruction];
-            if lane == 1 {
-                field = "expr1_graph";
-                lane_refs = wire.expr1_counts[instruction];
-            }
+            if lane == 1 { field = "expr1_graph"; }
+            let lane_refs: Int = DirectMirScalarCfgWireExprRefCount(
+                wire, instruction, lane);
             let sequence: MirExpressionGraphSequence =
                 DirectMirScalarCfgExpressionSequenceForField(object_table, field);
             var direct_nodes: Int = 0;
@@ -128,6 +127,8 @@ func DirectMirScalarCfgWireRangeScopesReady(
         while check_row < range_count {
             if (name_leaves[check_row] > 0 && name_uses[check_row] == 0) ||
                 (name_leaves[check_row] == 0 && name_uses[check_row] > 0) { return false; }
+            ArraySet(name_leaves, check_row, 0);
+            ArraySet(name_uses, check_row, 0);
             check_row = check_row + 1;
         }
         instruction = instruction + 1;
