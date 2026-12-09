@@ -5,13 +5,17 @@ import "local_ref_fact_owner.pgy";
 func SelfMirInstructionLocalRefRowsReady(
     rows: SelfMirInstructionLocalRefRows,
     graphs: SelfMirExpressionGraphRows,
+    secondary_graphs: SelfMirExpressionGraphRows,
     instruction_count: Int
 ) -> Bool {
     if instruction_count != ArrayLength(rows.primary_refs) ||
         instruction_count != ArrayLength(rows.source_statement_syntax_ids) ||
         instruction_count != ArrayLength(rows.expr0_starts) ||
         instruction_count != ArrayLength(rows.expr0_counts) ||
-        ArrayLength(rows.expr0_nodes) != ArrayLength(rows.expr0_refs) {
+        ArrayLength(rows.expr0_nodes) != ArrayLength(rows.expr0_refs) ||
+        instruction_count != ArrayLength(rows.expr1_starts) ||
+        instruction_count != ArrayLength(rows.expr1_counts) ||
+        ArrayLength(rows.expr1_nodes) != ArrayLength(rows.expr1_refs) {
         return false;
     }
     var cursor: Int = 0;
@@ -34,6 +38,27 @@ func SelfMirInstructionLocalRefRowsReady(
         row = row + 1;
     }
     if cursor != ArrayLength(rows.expr0_nodes) { return false; }
+    cursor = 0;
+    row = 0;
+    while row < instruction_count {
+        if rows.expr1_starts[row] != cursor || rows.expr1_counts[row] < 0 ||
+            (rows.expr1_counts[row] > 0 && secondary_graphs.has_roots[row] != 1) {
+            return false;
+        }
+        var use_entry: Int = 0;
+        while use_entry < rows.expr1_counts[row] {
+            let index: Int = cursor + use_entry;
+            if rows.expr1_nodes[index] < 0 ||
+                rows.expr1_nodes[index] >= secondary_graphs.node_counts[row] ||
+                !SelfMirLocalRefValid(rows.expr1_refs[index]) {
+                return false;
+            }
+            use_entry = use_entry + 1;
+        }
+        cursor = cursor + rows.expr1_counts[row];
+        row = row + 1;
+    }
+    if cursor != ArrayLength(rows.expr1_nodes) { return false; }
     var primary: Int = 0;
     while primary < instruction_count {
         if rows.source_statement_syntax_ids[primary] < 0 { return false; }

@@ -38,6 +38,12 @@
 #   fact says it is hoisted: a forged fact or an unknown loop is refused.
 #   Before 2026-11-20 the route refused every hoisted iterable, and a
 #   per-program-shape route took only a call result walked by Int arithmetic.
+# - A binding read in an assignment target or a collection mutation's index
+#   (`modes[source] = n`, `ArraySet(by_mode, mode, n)`) carries its LocalRef
+#   in the row's `expr1_local_refs`. Before 2026-12-09 that lane had none: the
+#   route refused such a walk once the routine needed LocalRefs, or read the
+#   expr0 lane's ref at the same node index. A forged MIR that drops the row
+#   or points it at another loop's binding is refused.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -443,6 +449,43 @@ func Main() -> Void {
 }
 PGY
 
+cat >"$WORK_DIR/binding_indexes_target.pgy" <<'PGY'
+func Main() -> Void {
+    var modes: Array<Int> = [5, 5, 5];
+    let firsts: Array<Int> = [1, -1];
+    let moved: Array<Int> = [2, 0];
+    var negatives: Int = 0;
+    for first in firsts {
+        if first < 0 { negatives = negatives + 1; }
+    }
+    for source in moved {
+        modes[source] = negatives;
+    }
+    Log(modes[0] + modes[1] + modes[2]);
+}
+PGY
+
+cat >"$WORK_DIR/binding_indexes_set.pgy" <<'PGY'
+func Main() -> Void {
+    let modes: Array<Int> = [2, 0, 2];
+    var by_mode: Array<Int> = [-1, -1, -1];
+    var n: Int = 0;
+    for mode in modes {
+        if by_mode[mode] < 0 {
+            ArraySet(by_mode, mode, n);
+        }
+        n = n + 1;
+    }
+    let again: Array<Int> = [1];
+    for slot in again {
+        ArraySet(by_mode, slot, n + slot);
+    }
+    Log(by_mode[0]);
+    Log(by_mode[1]);
+    Log(by_mode[2]);
+}
+PGY
+
 leg_flags() {
     case "$1" in
         native-c) echo "--native-pipeline --backend=c" ;;
@@ -515,6 +558,8 @@ expect_run record_elements $'12\n-1\na1\nb2\nc3\n6'
 # A set on an Array<Int> frees nothing the element owns, so it does not
 # refuse the walk; a set on an Array that can hold the element does.
 expect_run record_sets_int_array $'1\n0\nc3'
+expect_run binding_indexes_target '7'
+expect_run binding_indexes_set $'1\n4\n0'
 
 # expect_asan NAME: the general emitter's C of NAME, built with ASan, prints
 # the expected output with no freed-memory access. The general emitter does
@@ -623,6 +668,33 @@ for backend in c llvm; do
     expect_refused forged_reuse_extra.mir.json "$backend" "range LocalRef binding is invalid"
 done
 
+# forge_target OUT MODE: in binding_indexes_target, the `modes[source]` row
+# either loses its expr1 LocalRef or names the `first` loop's binding.
+forge_target() {
+    python3 - "$WORK_DIR/binding_indexes_target.mir.json" "$WORK_DIR/$1" "$2" <<'PY'
+import json, sys
+source, out, mode = sys.argv[1:4]
+mir = json.load(open(source))
+routine = next(r for r in mir["routines"] if r["name"] == "Main")
+rows = [i for b in routine["blocks"] for i in b["instructions"]]
+target = next(i for i in rows if i.get("expr1_local_refs"))
+own = target["expr1_local_refs"][0]["ref"]
+if mode == "drop":
+    del target["expr1_local_refs"]
+else:
+    other = next(e["ref"] for i in rows for e in i.get("expr0_local_refs", [])
+                 if e["ref"].startswith("iteration:") and e["ref"] != own)
+    target["expr1_local_refs"][0]["ref"] = other
+json.dump(mir, open(out, "w"))
+PY
+}
+forge_target forged_target_drop.mir.json drop
+forge_target forged_target_other.mir.json other
+for backend in c llvm; do
+    expect_refused forged_target_drop.mir.json "$backend" "range LocalRef binding is invalid"
+    expect_refused forged_target_other.mir.json "$backend" "range LocalRef binding is invalid"
+done
+
 # The self-host driver prints a route refusal as a CODEGEN ERROR artifact. A
 # record element's String and Array fields are the element's, so a set in
 # the body is refused as for a String walk.
@@ -645,4 +717,4 @@ for name in string_pop_while_bound string_set_while_bound record_set_while_bound
     done
 done
 
-echo "[$LABEL] 17 programs equal on four legs, 4 String walks and 2 record walks under ASan; 6 forged MIR and 3 releasing walks refused: PASS"
+echo "[$LABEL] 19 programs equal on four legs, 4 String walks and 2 record walks under ASan; 8 forged MIR and 3 releasing walks refused: PASS"

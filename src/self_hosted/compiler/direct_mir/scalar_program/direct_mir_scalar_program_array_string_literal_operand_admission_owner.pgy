@@ -57,7 +57,7 @@ func DirectMirScalarProgramArrayStringSingleElementFromOwners(
             DirectMirScalarCfgLeafOperandFromOwners(
                 uses, global_row, use_row, local_instruction, 1,
                 sequence.arena.node_texts[1], locals.value_names,
-                locals, wire, true);
+                locals, wire, 0);
         var local_row: Int = operand.local_row;
         if operand.value_row >= 0 && operand.value_row <
                 ArrayLength(locals.value_local_rows) {
@@ -99,7 +99,7 @@ func DirectMirScalarProgramArrayStringSingleElementFromOwners(
         return invalid;
     }
     let wire_ref: String = DirectMirScalarCfgWireExprRefAt(
-        wire, local_instruction, 1);
+        wire, local_instruction, 1, 0);
     let expected_ref: String = SelfMirLocalRef(
         "parameter", signature.source_syntax_id, ordinal);
     if (wire.required && wire_ref != expected_ref) ||

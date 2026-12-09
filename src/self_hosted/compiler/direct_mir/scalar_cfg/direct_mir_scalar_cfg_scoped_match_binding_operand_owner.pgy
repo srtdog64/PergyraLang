@@ -76,12 +76,12 @@ func DirectMirScalarCfgLeafOrScopedMatchBindingOperandFromOwners(
     ref value_names: Array<String>,
     ref local_refs: DirectMirScalarCfgLocalRefPlan,
     ref wire: DirectMirScalarCfgWireLocalRefs,
-    wire_expr0_carriage: Bool
+    lane: Int
 ) -> DirectMirScalarCfgLeafOperand {
     let operand: DirectMirScalarCfgLeafOperand =
         DirectMirScalarCfgLeafOperandFromOwners(
             use_facts, global_row, use_row, instruction_row, node, node_text,
-            value_names, local_refs, wire, wire_expr0_carriage);
+            value_names, local_refs, wire, lane);
     if operand.valid {
         // A unique name or explicit LocalRef selects a candidate, not a scope
         // proof. Match payloads remain confined to their owning true arm.

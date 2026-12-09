@@ -178,8 +178,8 @@ func SelfMirRoutineAttachLastExpressionGraph(
     cfg = runtime_abi.cfg;
     cfg = SelfMirCfgRows(
         cfg.blocks, cfg.instructions,
-        SelfMirInstructionLocalRefRowsAttachExpr0(
-            cfg.local_refs, view, build.local_names,
+        SelfMirInstructionLocalRefRowsAttachLane(
+            cfg.local_refs, 0, view, build.local_names,
             build.local_versions, build.local_refs
         )
     );
@@ -292,7 +292,7 @@ func SelfMirRoutineAttachLastSecondaryExpressionGraph(
             build, "MIR secondary expression graph is missing"
         );
     }
-    let cfg: SelfMirCfgRows = SelfMirCfgAttachLastExpr1Graph(
+    var cfg: SelfMirCfgRows = SelfMirCfgAttachLastExpr1Graph(
         build.cfg, view
     );
     let instruction_index: Int = ArrayLength(cfg.instructions.ids) - 1;
@@ -302,6 +302,13 @@ func SelfMirRoutineAttachLastSecondaryExpressionGraph(
             build, "MIR secondary expression graph attachment failed"
         );
     }
+    cfg = SelfMirCfgRows(
+        cfg.blocks, cfg.instructions,
+        SelfMirInstructionLocalRefRowsAttachLane(
+            cfg.local_refs, 1, view, build.local_names,
+            build.local_versions, build.local_refs
+        )
+    );
     build.cfg = cfg;
     return build;
 }

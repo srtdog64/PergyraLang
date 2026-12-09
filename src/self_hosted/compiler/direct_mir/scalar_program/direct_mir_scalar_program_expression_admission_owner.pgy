@@ -374,7 +374,7 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                 let bound_local: Int = identity.bound_local; let operand: DirectMirScalarCfgLeafOperand =
                     DirectMirScalarCfgLeafOrScopedMatchBindingOperandFromOwners(uses, index, global_row, expected_uses,
                         local_instruction, node, sequence.arena.node_texts[node], locals.value_names, locals, wire,
-                        lane == 0);
+                        lane);
                 var operand_local: Int = operand.local_row;
                 if operand.value_row >= 0 && operand.value_row <
                         ArrayLength(locals.value_local_rows) {
@@ -385,7 +385,7 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                         "parameter", signature.source_syntax_id, identity.parameter_ordinal);
                     if lane == 0 &&
                         !DirectMirScalarProgramFormalWireIdentityReady(
-                            DirectMirScalarCfgWireExprRefAt(wire, local_instruction, node),
+                            DirectMirScalarCfgWireExprRefAt(wire, local_instruction, node, 0),
                             wire.primary_refs[local_instruction], wanted,
                             wire.required, operand.valid) {
                         failed_stage = "formal-wire-identity"; failed_node = node; break;

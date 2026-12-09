@@ -92,5 +92,26 @@ func SelfMirJsonLocalRefsWriteFile(
         use_entry = use_entry + 1;
     }
     CompilerArtifactWrite(output, "]");
+    // Written only when the expr1 graph names an unversioned local, so rows
+    // without one keep their bytes.
+    if rows.expr1_counts[instruction_index] > 0 {
+        CompilerArtifactWrite(output, ",\"expr1_local_refs\":[");
+        use_entry = 0;
+        while use_entry < rows.expr1_counts[instruction_index] {
+            if use_entry > 0 { CompilerArtifactWrite(output, ","); }
+            let index: Int = rows.expr1_starts[instruction_index] + use_entry;
+            CompilerArtifactWrite(output, "{\"node\":");
+            JsonOwnedFragmentWriteFile(
+                output, ToString(rows.expr1_nodes[index])
+            );
+            CompilerArtifactWrite(output, ",\"ref\":");
+            if !JsonStringLiteralWriteFile(output, rows.expr1_refs[index]) {
+                return false;
+            }
+            CompilerArtifactWrite(output, "}");
+            use_entry = use_entry + 1;
+        }
+        CompilerArtifactWrite(output, "]");
+    }
     return true;
 }

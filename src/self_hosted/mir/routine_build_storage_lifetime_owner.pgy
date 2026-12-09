@@ -114,6 +114,10 @@ func SelfMirRoutineBuildStorageRetireAfterLastConsumer(
     let local_expr0_counts: Array<Int> = build.cfg.local_refs.expr0_counts;
     let local_expr0_nodes: Array<Int> = build.cfg.local_refs.expr0_nodes;
     let local_expr0_refs: Array<String> = build.cfg.local_refs.expr0_refs;
+    let local_expr1_starts: Array<Int> = build.cfg.local_refs.expr1_starts;
+    let local_expr1_counts: Array<Int> = build.cfg.local_refs.expr1_counts;
+    let local_expr1_nodes: Array<Int> = build.cfg.local_refs.expr1_nodes;
+    let local_expr1_refs: Array<String> = build.cfg.local_refs.expr1_refs;
     let terminated: Array<Int> = build.terminated;
     let local_names: Array<String> = build.local_names;
     let local_types: Array<String> = build.local_types;
@@ -172,6 +176,8 @@ func SelfMirRoutineBuildStorageRetireAfterLastConsumer(
     CompilerRetireArrayStorage(local_source_statement_syntax_ids);
     CompilerRetireArrayStorage(local_expr0_starts); CompilerRetireArrayStorage(local_expr0_counts);
     CompilerRetireArrayStorage(local_expr0_nodes); CompilerRetireArrayStorage(local_expr0_refs);
+    CompilerRetireArrayStorage(local_expr1_starts); CompilerRetireArrayStorage(local_expr1_counts);
+    CompilerRetireArrayStorage(local_expr1_nodes); CompilerRetireArrayStorage(local_expr1_refs);
     CompilerRetireArrayStorage(terminated); CompilerRetireArrayStorage(local_names);
     CompilerRetireArrayStorage(local_types); CompilerRetireArrayStorage(local_versions);
     CompilerRetireArrayStorage(local_refs);

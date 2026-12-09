@@ -83,7 +83,7 @@ func DirectMirScalarProgramArrayIntRecordIndexLiteralFromOwners(
         DirectMirScalarCfgLeafOperandFromOwners(
             uses, global_row, use_offset, local_instruction, 4,
             sequence.arena.node_texts[4], locals.value_names,
-            locals, wire, true);
+            locals, wire, 0);
     let index_local: Int = index_operand.local_row;
     if index_operand.value_row >= 0 && index_operand.value_row <
             ArrayLength(locals.value_local_rows) {

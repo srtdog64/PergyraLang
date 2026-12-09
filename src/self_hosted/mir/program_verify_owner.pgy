@@ -438,7 +438,8 @@ func SelfMirProgramFactsValidationErrorObserved(facts: SelfMirProgramFacts, obse
         return Concat("MIR instruction rows are invalid: ", instruction_error); }
     if observe_pressure { Log("[driver-pressure-stage] mir-facts:validation:local-refs:start"); }
     if !SelfMirInstructionLocalRefRowsReady(facts.cfg.local_refs,
-        facts.cfg.instructions.expr0_graphs, ArrayLength(facts.cfg.instructions.ids)) {
+        facts.cfg.instructions.expr0_graphs, facts.cfg.instructions.expr1_graphs,
+        ArrayLength(facts.cfg.instructions.ids)) {
         return "MIR instruction LocalRef rows are invalid"; }
     if observe_pressure { Log("[driver-pressure-stage] mir-facts:validation:instruction-abi:start"); }
     if !SelfMirInstructionAbiReceiptRowsReady(facts.instruction_abi_receipts, facts.cfg.instructions.abi_type_names, facts.declarations) { return "MIR instruction ABI receipt rows are invalid"; }

@@ -16,7 +16,9 @@ func SelfMirInstructionLocalRefRowsAttachSourceStatement(
     return SelfMirInstructionLocalRefRows(
         rows.primary_refs, statement_ids,
         rows.expr0_starts, rows.expr0_counts,
-        rows.expr0_nodes, rows.expr0_refs
+        rows.expr0_nodes, rows.expr0_refs,
+        rows.expr1_starts, rows.expr1_counts,
+        rows.expr1_nodes, rows.expr1_refs
     );
 }
 

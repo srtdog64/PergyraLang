@@ -24,26 +24,34 @@ func DirectMirScalarCfgWireRangeScopesReady(
             admitted.routines.instruction_starts[global],
             admitted.routines.instruction_ends[global]
         );
-        let sequence: MirExpressionGraphSequence =
-            DirectMirScalarCfgExpressionSequence(object_table);
         // Per range binding name: the leaves no iteration ref resolves and
         // the SSA uses of that name. One use entry stands for every leaf of
         // its value in the instruction (`v > 0 && v < 9` has two leaves and
         // one use), so a name's leaves and uses must be present together.
+        // Uses cover both expression lanes, so the leaves of both count.
         var name_leaves: Array<Int> = [];
         var name_uses: Array<Int> = [];
         while ArrayLength(name_leaves) < range_count {
             ArrayPush(name_leaves, 0); ArrayPush(name_uses, 0);
         }
-        var direct_nodes: Int = 0;
-        var bound_nodes: Int = 0;
         let branch_range: DirectMirScalarCfgRangeIterationFact =
             DirectMirScalarCfgRangeFactAtBranchGlobalRow(facts, global);
-        if sequence.ok {
+        var lane: Int = 0;
+        while lane < 2 {
+            var field: String = "expr0_graph";
+            var lane_refs: Int = wire.expr0_counts[instruction];
+            if lane == 1 {
+                field = "expr1_graph";
+                lane_refs = wire.expr1_counts[instruction];
+            }
+            let sequence: MirExpressionGraphSequence =
+                DirectMirScalarCfgExpressionSequenceForField(object_table, field);
+            var direct_nodes: Int = 0;
+            var bound_nodes: Int = 0;
             var node: Int = 0;
-            while node < ArrayLength(sequence.arena.topology.node_kinds) {
+            while sequence.ok && node < ArrayLength(sequence.arena.topology.node_kinds) {
                 let direct_ref: String = DirectMirScalarCfgWireExprRefAt(
-                    wire, instruction, node
+                    wire, instruction, node, lane
                 );
                 let is_leaf: Bool =
                     sequence.arena.topology.node_kinds[node] ==
@@ -87,11 +95,9 @@ func DirectMirScalarCfgWireRangeScopesReady(
                 }
                 node = node + 1;
             }
-            if direct_nodes + bound_nodes !=
-                    wire.expr0_counts[instruction] {
-                return false;
-            }
-        } else if wire.expr0_counts[instruction] != 0 { return false; }
+            if direct_nodes + bound_nodes != lane_refs { return false; }
+            lane = lane + 1;
+        }
         var use_entry: Int = 0;
         while use_entry < MirRoutineInstructionUseCountAtGlobal(use_facts, global) {
             let use_opt: Option<String> = MirRoutineInstructionUseAtGlobal(

@@ -31,5 +31,26 @@ func SelfMirJsonLocalRefsWriteMemory(
         use_entry = use_entry + 1;
     }
     JsonProjectionAppend(fragments, "]");
+    // Written only when the expr1 graph names an unversioned local, so rows
+    // without one keep their bytes.
+    if rows.expr1_counts[instruction_index] > 0 {
+        JsonProjectionAppend(fragments, ",\"expr1_local_refs\":[");
+        use_entry = 0;
+        while use_entry < rows.expr1_counts[instruction_index] {
+            if use_entry > 0 { JsonProjectionAppend(fragments, ","); }
+            let index: Int = rows.expr1_starts[instruction_index] + use_entry;
+            JsonProjectionAppend(fragments, "{\"node\":");
+            JsonOwnedFragmentAppend(
+                fragments, ToString(rows.expr1_nodes[index])
+            );
+            JsonProjectionAppend(fragments, ",\"ref\":");
+            if !JsonStringLiteralAppend(fragments, rows.expr1_refs[index]) {
+                return false;
+            }
+            JsonProjectionAppend(fragments, "}");
+            use_entry = use_entry + 1;
+        }
+        JsonProjectionAppend(fragments, "]");
+    }
     return true;
 }

@@ -13,6 +13,11 @@ struct DirectMirScalarCfgWireLocalRefs {
     let expr0_counts: Array<Int>;
     let expr0_nodes: Array<Int>;
     let expr0_refs: Array<String>;
+    // The expr1 graph's rows; a row without `expr1_local_refs` has none.
+    let expr1_starts: Array<Int>;
+    let expr1_counts: Array<Int>;
+    let expr1_nodes: Array<Int>;
+    let expr1_refs: Array<String>;
 }
 
 func DirectMirScalarCfgWireLocalRefsEmpty(
@@ -22,9 +27,43 @@ func DirectMirScalarCfgWireLocalRefsEmpty(
     let counts: Array<Int> = [];
     let nodes: Array<Int> = [];
     let refs: Array<String> = [];
+    let starts1: Array<Int> = [];
+    let counts1: Array<Int> = [];
+    let nodes1: Array<Int> = [];
+    let refs1: Array<String> = [];
     return DirectMirScalarCfgWireLocalRefs(
-        false, false, primary, starts, counts, nodes, refs
+        false, false, primary, starts, counts, nodes, refs,
+        starts1, counts1, nodes1, refs1
     );
+}
+
+// Appends the `{node, ref}` rows of one lane's LocalRef array; false when a
+// row is malformed.
+func DirectMirScalarCfgWireLaneRows(
+    ref rows: JsonArrayObjectFactTable,
+    inout nodes: Array<Int>, inout refs: Array<String>
+) -> Bool {
+    var row: Int = 0;
+    while row < JsonArrayObjectFactCount(rows) {
+        let item: JsonObjectFactTable = JsonArrayObjectFactAt(rows, row);
+        let node_opt: Option<String> = JsonObjectFactNumberFieldOpt(
+            item, "node"
+        );
+        let ref_opt: Option<String> = JsonObjectFactStringFieldOpt(
+            item, "ref"
+        );
+        if JsonObjectFactCount(item) != 2 || !IsSome(node_opt) ||
+            !IsSome(ref_opt) ||
+            ToString(ToInt(UnwrapOption(node_opt))) !=
+                UnwrapOption(node_opt) || ToInt(UnwrapOption(node_opt)) < 0 ||
+            !SelfMirLocalRefValid(UnwrapOption(ref_opt)) {
+            return false;
+        }
+        ArrayPush(nodes, ToInt(UnwrapOption(node_opt)));
+        ArrayPush(refs, UnwrapOption(ref_opt));
+        row = row + 1;
+    }
+    return true;
 }
 
 func DirectMirScalarCfgWireLocalRefsRouteIdentityRequired(
@@ -91,6 +130,10 @@ func DirectMirScalarCfgWireLocalRefsFromOwners(
     var counts: Array<Int> = [];
     var nodes: Array<Int> = [];
     var refs: Array<String> = [];
+    var starts1: Array<Int> = [];
+    var counts1: Array<Int> = [];
+    var nodes1: Array<Int> = [];
+    var refs1: Array<String> = [];
     var instruction: Int = 0;
     while instruction < ArrayLength(index.instruction_facts.starts) {
         let global: Int = index.instruction_facts.global_start + instruction;
@@ -105,8 +148,11 @@ func DirectMirScalarCfgWireLocalRefsFromOwners(
         let expr_occurrences: Int = MirObjectFieldOccurrenceCountAtBounds(
             object_table.json, object_table.json_extent, object_table.start, object_table.end, "expr0_local_refs"
         );
-        if (!required && (local_occurrences != 0 || expr_occurrences != 0)) ||
-            (required && (local_occurrences != 1 || expr_occurrences != 1)) {
+        let expr1_occurrences: Int = MirObjectFieldOccurrenceCountAtBounds(
+            object_table.json, object_table.json_extent, object_table.start, object_table.end, "expr1_local_refs"
+        );
+        if (!required && (local_occurrences != 0 || expr_occurrences != 0 || expr1_occurrences != 0)) ||
+            (required && (local_occurrences != 1 || expr_occurrences != 1 || expr1_occurrences > 1)) {
             return empty;
         }
         var primary_ref: String = "";
@@ -128,41 +174,49 @@ func DirectMirScalarCfgWireLocalRefsFromOwners(
         }
         ArrayPush(primary, primary_ref);
         ArrayPush(starts, ArrayLength(nodes));
-        var row: Int = 0;
-        while required && row < JsonArrayObjectFactCount(rows) {
-            let item: JsonObjectFactTable = JsonArrayObjectFactAt(rows, row);
-            let node_opt: Option<String> = JsonObjectFactNumberFieldOpt(
-                item, "node"
+        ArrayPush(starts1, ArrayLength(nodes1));
+        if required && !DirectMirScalarCfgWireLaneRows(rows, nodes, refs) { return empty; }
+        if expr1_occurrences == 1 {
+            let rows1: JsonArrayObjectFactTable = JsonObjectFactArrayObjectTable(
+                object_table, "expr1_local_refs"
             );
-            let ref_opt: Option<String> = JsonObjectFactStringFieldOpt(
-                item, "ref"
-            );
-            if JsonObjectFactCount(item) != 2 || !IsSome(node_opt) ||
-                !IsSome(ref_opt) ||
-                ToString(ToInt(UnwrapOption(node_opt))) !=
-                    UnwrapOption(node_opt) || ToInt(UnwrapOption(node_opt)) < 0 ||
-                !SelfMirLocalRefValid(UnwrapOption(ref_opt)) {
+            if !JsonArrayObjectFactTableReady(rows1) || JsonArrayObjectFactCount(rows1) == 0 ||
+                !DirectMirScalarCfgWireLaneRows(rows1, nodes1, refs1) {
                 return empty;
             }
-            ArrayPush(nodes, ToInt(UnwrapOption(node_opt)));
-            ArrayPush(refs, UnwrapOption(ref_opt));
-            row = row + 1;
         }
         ArrayPush(counts, ArrayLength(nodes) - starts[instruction]);
+        ArrayPush(counts1, ArrayLength(nodes1) - starts1[instruction]);
         instruction = instruction + 1;
     }
     return DirectMirScalarCfgWireLocalRefs(
-        true, required, primary, starts, counts, nodes, refs
+        true, required, primary, starts, counts, nodes, refs,
+        starts1, counts1, nodes1, refs1
     );
 }
 
+// The LocalRef of `node` of lane `lane` (0: expr0, 1: expr1) of
+// `instruction`, or "" when the lane names none or names it twice.
 func DirectMirScalarCfgWireExprRefAt(
     ref wire: DirectMirScalarCfgWireLocalRefs,
     instruction: Int,
-    node: Int
+    node: Int,
+    lane: Int
 ) -> String {
     var found: String = "";
     var row: Int = 0;
+    if lane == 1 {
+        while row < wire.expr1_counts[instruction] {
+            let index: Int = wire.expr1_starts[instruction] + row;
+            if wire.expr1_nodes[index] == node {
+                if found != "" { return ""; }
+                found = wire.expr1_refs[index];
+            }
+            row = row + 1;
+        }
+        return found;
+    }
+    if lane != 0 { return ""; }
     while row < wire.expr0_counts[instruction] {
         let index: Int = wire.expr0_starts[instruction] + row;
         if wire.expr0_nodes[index] == node {

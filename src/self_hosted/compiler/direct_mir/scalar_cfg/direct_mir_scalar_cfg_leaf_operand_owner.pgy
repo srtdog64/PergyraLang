@@ -17,17 +17,14 @@ func DirectMirScalarCfgLeafOperandFromOwners(
     ref value_names: Array<String>,
     ref local_refs: DirectMirScalarCfgLocalRefPlan,
     ref wire: DirectMirScalarCfgWireLocalRefs,
-    wire_expr0_carriage: Bool
+    lane: Int
 ) -> DirectMirScalarCfgLeafOperand {
     let value_row: Int = DirectMirScalarCfgUseValueRow(
         use_facts, global_row, use_row, node_text, value_names
     );
-    var direct_ref: String = "";
-    if wire_expr0_carriage {
-        direct_ref = DirectMirScalarCfgWireExprRefAt(
-            wire, instruction_row, node
-        );
-    }
+    let direct_ref: String = DirectMirScalarCfgWireExprRefAt(
+        wire, instruction_row, node, lane
+    );
     if value_row >= 0 {
         if direct_ref != "" {
             return DirectMirScalarCfgLeafOperand(false, -1, -1, 0);
@@ -60,7 +57,7 @@ func DirectMirScalarCfgLeafOperandFromOwners(
         return DirectMirScalarCfgLeafOperand(false, -1, -1, 0);
     }
     let local_row: Int = DirectMirScalarCfgDirectLocalOperandRow(
-        local_refs, wire, instruction_row, node, node_text
+        local_refs, wire, instruction_row, node, node_text, lane
     );
     if local_row >= 0 {
         return DirectMirScalarCfgLeafOperand(true, -1, local_row, 0);

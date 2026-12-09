@@ -384,18 +384,27 @@ func SelfMirCloneLandingSourceType(
     return "";
 }
 
-// Repoints the expr0 local refs of `instruction` at the copy.
+// Repoints the local refs of lane `lane` of `instruction` at the copy.
 func SelfMirCloneLandingLocalRefs(
-    inout local_refs: SelfMirInstructionLocalRefRows, instruction: Int,
+    inout local_refs: SelfMirInstructionLocalRefRows, lane: Int, instruction: Int,
     ref window: SelfMirCloneLandingWindow
 ) -> Bool {
-    let refs_start: Int = local_refs.expr0_starts[instruction];
-    let refs_end: Int = refs_start + local_refs.expr0_counts[instruction];
+    var refs_start: Int = local_refs.expr0_starts[instruction];
+    var refs_end: Int = refs_start + local_refs.expr0_counts[instruction];
+    if lane == 1 {
+        refs_start = local_refs.expr1_starts[instruction];
+        refs_end = refs_start + local_refs.expr1_counts[instruction];
+    }
     var row: Int = refs_start;
     while row < refs_end {
-        let old_node: Int = local_refs.expr0_nodes[row];
+        var old_node: Int = local_refs.expr0_nodes[row];
+        if lane == 1 { old_node = local_refs.expr1_nodes[row]; }
         if old_node < 0 || old_node >= ArrayLength(window.copy_nodes) { return false; }
-        ArraySet(local_refs.expr0_nodes, row, window.copy_nodes[old_node] - window.start);
+        if lane == 1 {
+            ArraySet(local_refs.expr1_nodes, row, window.copy_nodes[old_node] - window.start);
+        } else {
+            ArraySet(local_refs.expr0_nodes, row, window.copy_nodes[old_node] - window.start);
+        }
         row = row + 1;
     }
     return true;
@@ -548,7 +557,12 @@ func SelfMirCloneLandingLane(
                     if prefix > 1 || (prefix == 1 && !SelfMirCloneLandingSortedHas(sites, root)) {
                         landed_text = Concat(Substring(text, 0, prefix), Concat(landed_text, ")"));
                     }
-                    if lane == 1 { ArraySet(facts.cfg.instructions.expr1s, instruction, landed_text); }
+                    if lane == 1 {
+                        ArraySet(facts.cfg.instructions.expr1s, instruction, landed_text);
+                        if !SelfMirCloneLandingLocalRefs(local_refs, 1, instruction, window) {
+                            failure = "expr1 local ref leaves its lane window";
+                        }
+                    }
                     if lane == 0 {
                         let source_type: String = SelfMirCloneLandingSourceType(
                             facts.cfg.instructions.kinds[instruction],
@@ -560,7 +574,7 @@ func SelfMirCloneLandingLane(
                         }
                         ArraySet(facts.cfg.instructions.expr0s, instruction, landed_text);
                         let digest: Int = SelfMirExpressionGraphDigest(rows, graph, instruction);
-                        if !SelfMirCloneLandingLocalRefs(local_refs, instruction, window) {
+                        if !SelfMirCloneLandingLocalRefs(local_refs, 0, instruction, window) {
                             failure = "expr0 local ref leaves its lane window";
                         } else if digest <= 0 || !SelfMirCloneLandingIntentRows(
                                 plan, facts.cfg.instructions.ids[instruction], digest, window) {
