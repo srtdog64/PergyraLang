@@ -19,12 +19,14 @@ func DirectMirAbiRowIdentityText(ref row: MirAbiLayoutRowCapture) -> String {
         ArrayPush(values, row.field_aligns[field]);
         field = field + 1;
     }
-    var output: String = "";
+    // One join: appending to a growing text copies it for every value.
+    var pieces: Array<String> = [];
     var value: Int = 0;
     while value < ArrayLength(values) {
-        output = Concat(output, Concat(ToString(StringLength(values[value])), ":"));
-        output = Concat(output, values[value]);
+        ArrayPush(pieces, ToString(StringLength(values[value])));
+        ArrayPush(pieces, ":");
+        ArrayPush(pieces, values[value]);
         value = value + 1;
     }
-    return output;
+    return StringJoin(pieces, "");
 }

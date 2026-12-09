@@ -344,52 +344,52 @@ func CompilerRuntimeCallAbiNativePinSymbol(kind: Int, scalar_index: Int, op_inde
     return "";
 }
 
-func CompilerRuntimeCallAbiNativeSlotResourceRowAt(index: Int) -> String {
+func CompilerRuntimeCallAbiNativeSlotResourceRowInputAt(index: Int) -> CompilerRuntimeCallAbiRowInput {
     let kind: Int = index / 24;
     let inner: Int = (index % 24) / 4;
     let op: Int = index % 4;
     let type_name: String = CompilerRuntimeCallAbiNativeResourceType(kind, inner);
     let operation: String = CompilerRuntimeCallAbiNativeResourceOperationAt(op);
-    return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput(
+    return CompilerRuntimeCallAbiRowInput(
         "native-resource",
         Concat(Concat(type_name, "."), operation),
         CompilerRuntimeCallAbiNativeResourceSymbol(kind, inner, op),
-        CompilerRuntimeCallAbiMaterialMirResourceRow()));
+        CompilerRuntimeCallAbiMaterialMirResourceRow());
 }
 
-func CompilerRuntimeCallAbiNativePinRowAt(index: Int) -> String {
+func CompilerRuntimeCallAbiNativePinRowInputAt(index: Int) -> CompilerRuntimeCallAbiRowInput {
     let kind: Int = index / 36;
     let inner: Int = (index % 36) / 6;
     let op: Int = index % 6;
     let type_name: String = CompilerRuntimeCallAbiNativeResourceType(kind, inner);
     let operation: String = CompilerRuntimeCallAbiNativePinOperationAt(op);
-    return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput(
+    return CompilerRuntimeCallAbiRowInput(
         "native-resource",
         Concat(Concat(type_name, "."), operation),
         CompilerRuntimeCallAbiNativePinSymbol(kind, inner, op),
-        CompilerRuntimeCallAbiMaterialMirResourceRow()));
+        CompilerRuntimeCallAbiMaterialMirResourceRow());
 }
 
-func CompilerRuntimeCallAbiNativeDeviceSubmitRowAt(index: Int) -> String {
+func CompilerRuntimeCallAbiNativeDeviceSubmitRowInputAt(index: Int) -> CompilerRuntimeCallAbiRowInput {
     let scalar: String = CompilerRuntimeCallAbiNativeScalarTypeAt(index);
     let type_name: String = CompilerRuntimeCallAbiNativeResourceType(2, index);
-    return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput(
+    return CompilerRuntimeCallAbiRowInput(
         "native-resource",
         Concat(Concat(type_name, "."), "SubmitRead"),
         Concat("pgy_submit_device_read_", scalar),
-        CompilerRuntimeCallAbiMaterialMirResourceRow()));
+        CompilerRuntimeCallAbiMaterialMirResourceRow());
 }
 
-func CompilerRuntimeCallAbiNativeArrayReleaseStorageRowAt(
+func CompilerRuntimeCallAbiNativeArrayReleaseStorageRowInputAt(
     index: Int
-) -> String {
+) -> CompilerRuntimeCallAbiRowInput {
     let scalar: String = CompilerRuntimeCallAbiNativeScalarTypeAt(index);
     let type_name: String = Concat(Concat("Array<", scalar), ">");
-    return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput(
+    return CompilerRuntimeCallAbiRowInput(
         "native-resource",
         Concat(Concat(type_name, "."), "ReleaseStorage"),
         Concat("pgy_array_drop_", scalar),
-        CompilerRuntimeCallAbiMaterialMirResourceRow()));
+        CompilerRuntimeCallAbiMaterialMirResourceRow());
 }
 
 func CompilerRuntimeCallAbiNativeDeviceSubmitSymbol(index: Int) -> String {
@@ -398,144 +398,144 @@ func CompilerRuntimeCallAbiNativeDeviceSubmitSymbol(index: Int) -> String {
     return Concat("pgy_submit_device_read_", scalar);
 }
 
-func CompilerRuntimeCallAbiCollectionRowAt(index: Int) -> String {
-    if index == 0 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("collection", "array-int.new", CollectionRuntimeCNewFn(1), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 1 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("collection", "array-int.push", CollectionRuntimeCPushFn(1), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 2 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("collection", "array-int.set", CollectionRuntimeCSetFn(1), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 3 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("collection", "array-int.get", CollectionRuntimeCGetFn(1), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 4 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("collection", "array-int.len", CollectionRuntimeCLenFn(1), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 5 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("collection", "array-int.pop", CollectionRuntimeCPopFn(1), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 6 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("collection", "array-string.new", CollectionRuntimeCNewFn(2), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 7 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("collection", "array-string.push", CollectionRuntimeCPushFn(2), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 8 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("collection", "array-string.set", CollectionRuntimeCSetFn(2), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 9 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("collection", "array-string.get", CollectionRuntimeCGetFn(2), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 10 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("collection", "array-string.len", CollectionRuntimeCLenFn(2), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 11 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("collection", "array-string.pop", CollectionRuntimeCPopFn(2), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 12 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("collection", "array-codegen-ast-text-node.new", CollectionRuntimeCNewFn(3), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 13 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("collection", "array-codegen-ast-text-node.push", CollectionRuntimeCPushFn(3), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 14 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("collection", "array-codegen-ast-text-node.set", CollectionRuntimeCSetFn(3), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 15 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("collection", "array-codegen-ast-text-node.get", CollectionRuntimeCGetFn(3), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 16 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("collection", "array-codegen-ast-text-node.len", CollectionRuntimeCLenFn(3), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 17 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("collection", "array-codegen-ast-text-node.pop", CollectionRuntimeCPopFn(3), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 18 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("collection", "array-int.sort", CollectionRuntimeCIntSortFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 19 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("collection", "array-int.reverse", CollectionRuntimeCIntReverseFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 20 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("collection", "array-int.map", CollectionRuntimeCIntMapFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 21 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("collection", "array-int.filter", CollectionRuntimeCIntFilterFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 22 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("collection", "array-long.new", CollectionRuntimeCNewFn(7), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 23 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("collection", "array-long.push", CollectionRuntimeCPushFn(7), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 24 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("collection", "array-long.set", CollectionRuntimeCSetFn(7), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 25 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("collection", "array-long.get", CollectionRuntimeCGetFn(7), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 26 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("collection", "array-long.len", CollectionRuntimeCLenFn(7), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 27 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("collection", "array-long.pop", CollectionRuntimeCPopFn(7), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    return "";
+func CompilerRuntimeCallAbiCollectionRowInputAt(index: Int) -> CompilerRuntimeCallAbiRowInput {
+    if index == 0 { return CompilerRuntimeCallAbiRowInput("collection", "array-int.new", CollectionRuntimeCNewFn(1), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 1 { return CompilerRuntimeCallAbiRowInput("collection", "array-int.push", CollectionRuntimeCPushFn(1), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 2 { return CompilerRuntimeCallAbiRowInput("collection", "array-int.set", CollectionRuntimeCSetFn(1), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 3 { return CompilerRuntimeCallAbiRowInput("collection", "array-int.get", CollectionRuntimeCGetFn(1), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 4 { return CompilerRuntimeCallAbiRowInput("collection", "array-int.len", CollectionRuntimeCLenFn(1), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 5 { return CompilerRuntimeCallAbiRowInput("collection", "array-int.pop", CollectionRuntimeCPopFn(1), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 6 { return CompilerRuntimeCallAbiRowInput("collection", "array-string.new", CollectionRuntimeCNewFn(2), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 7 { return CompilerRuntimeCallAbiRowInput("collection", "array-string.push", CollectionRuntimeCPushFn(2), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 8 { return CompilerRuntimeCallAbiRowInput("collection", "array-string.set", CollectionRuntimeCSetFn(2), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 9 { return CompilerRuntimeCallAbiRowInput("collection", "array-string.get", CollectionRuntimeCGetFn(2), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 10 { return CompilerRuntimeCallAbiRowInput("collection", "array-string.len", CollectionRuntimeCLenFn(2), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 11 { return CompilerRuntimeCallAbiRowInput("collection", "array-string.pop", CollectionRuntimeCPopFn(2), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 12 { return CompilerRuntimeCallAbiRowInput("collection", "array-codegen-ast-text-node.new", CollectionRuntimeCNewFn(3), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 13 { return CompilerRuntimeCallAbiRowInput("collection", "array-codegen-ast-text-node.push", CollectionRuntimeCPushFn(3), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 14 { return CompilerRuntimeCallAbiRowInput("collection", "array-codegen-ast-text-node.set", CollectionRuntimeCSetFn(3), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 15 { return CompilerRuntimeCallAbiRowInput("collection", "array-codegen-ast-text-node.get", CollectionRuntimeCGetFn(3), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 16 { return CompilerRuntimeCallAbiRowInput("collection", "array-codegen-ast-text-node.len", CollectionRuntimeCLenFn(3), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 17 { return CompilerRuntimeCallAbiRowInput("collection", "array-codegen-ast-text-node.pop", CollectionRuntimeCPopFn(3), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 18 { return CompilerRuntimeCallAbiRowInput("collection", "array-int.sort", CollectionRuntimeCIntSortFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 19 { return CompilerRuntimeCallAbiRowInput("collection", "array-int.reverse", CollectionRuntimeCIntReverseFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 20 { return CompilerRuntimeCallAbiRowInput("collection", "array-int.map", CollectionRuntimeCIntMapFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 21 { return CompilerRuntimeCallAbiRowInput("collection", "array-int.filter", CollectionRuntimeCIntFilterFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 22 { return CompilerRuntimeCallAbiRowInput("collection", "array-long.new", CollectionRuntimeCNewFn(7), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 23 { return CompilerRuntimeCallAbiRowInput("collection", "array-long.push", CollectionRuntimeCPushFn(7), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 24 { return CompilerRuntimeCallAbiRowInput("collection", "array-long.set", CollectionRuntimeCSetFn(7), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 25 { return CompilerRuntimeCallAbiRowInput("collection", "array-long.get", CollectionRuntimeCGetFn(7), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 26 { return CompilerRuntimeCallAbiRowInput("collection", "array-long.len", CollectionRuntimeCLenFn(7), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 27 { return CompilerRuntimeCallAbiRowInput("collection", "array-long.pop", CollectionRuntimeCPopFn(7), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    return CompilerRuntimeCallAbiRowInput("", "", "", "");
 }
 
-func CompilerRuntimeCallAbiOptionResultRowAt(index: Int) -> String {
-    if index == 0 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("option-result", "option-int.some", OptionResultRuntimeCOptionSomeFnForPayloadKind(OptionResultRuntimeOptionPayloadKindInt()), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 1 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("option-result", "option-string.some", OptionResultRuntimeCOptionSomeFnForPayloadKind(OptionResultRuntimeOptionPayloadKindString()), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 2 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("option-result", "option-float.some", OptionResultRuntimeCOptionSomeFnForPayloadKind(OptionResultRuntimeOptionPayloadKindFloat()), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 3 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("option-result", "option-double.some", OptionResultRuntimeCOptionSomeFnForPayloadKind(OptionResultRuntimeOptionPayloadKindDouble()), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 4 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("option-result", "option-int.none", OptionResultRuntimeCOptionNoneFnForPayloadKind(OptionResultRuntimeOptionPayloadKindInt()), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 5 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("option-result", "option-string.none", OptionResultRuntimeCOptionNoneFnForPayloadKind(OptionResultRuntimeOptionPayloadKindString()), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 6 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("option-result", "option-float.none", OptionResultRuntimeCOptionNoneFnForPayloadKind(OptionResultRuntimeOptionPayloadKindFloat()), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 7 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("option-result", "option-double.none", OptionResultRuntimeCOptionNoneFnForPayloadKind(OptionResultRuntimeOptionPayloadKindDouble()), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 8 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("option-result", "option.is-some", OptionResultRuntimeCOptionIsSomeFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 9 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("option-result", "option.unwrap", OptionResultRuntimeCOptionUnwrapFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 10 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("option-result", "result.ok", OptionResultRuntimeCResultOkFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 11 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("option-result", "result.err", OptionResultRuntimeCResultErrFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 12 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("option-result", "result.is-ok", OptionResultRuntimeCResultIsOkFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 13 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("option-result", "result.is-err", OptionResultRuntimeCResultIsErrFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 14 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("option-result", "result.unwrap", OptionResultRuntimeCResultUnwrapFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 15 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("option-result", "result.unwrap-or", OptionResultRuntimeCResultUnwrapOrFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 16 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("option-result", "option-long.some", OptionResultRuntimeCOptionSomeFnForPayloadKind(OptionResultRuntimeOptionPayloadKindLong()), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 17 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("option-result", "option-long.none", OptionResultRuntimeCOptionNoneFnForPayloadKind(OptionResultRuntimeOptionPayloadKindLong()), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    return "";
+func CompilerRuntimeCallAbiOptionResultRowInputAt(index: Int) -> CompilerRuntimeCallAbiRowInput {
+    if index == 0 { return CompilerRuntimeCallAbiRowInput("option-result", "option-int.some", OptionResultRuntimeCOptionSomeFnForPayloadKind(OptionResultRuntimeOptionPayloadKindInt()), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 1 { return CompilerRuntimeCallAbiRowInput("option-result", "option-string.some", OptionResultRuntimeCOptionSomeFnForPayloadKind(OptionResultRuntimeOptionPayloadKindString()), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 2 { return CompilerRuntimeCallAbiRowInput("option-result", "option-float.some", OptionResultRuntimeCOptionSomeFnForPayloadKind(OptionResultRuntimeOptionPayloadKindFloat()), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 3 { return CompilerRuntimeCallAbiRowInput("option-result", "option-double.some", OptionResultRuntimeCOptionSomeFnForPayloadKind(OptionResultRuntimeOptionPayloadKindDouble()), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 4 { return CompilerRuntimeCallAbiRowInput("option-result", "option-int.none", OptionResultRuntimeCOptionNoneFnForPayloadKind(OptionResultRuntimeOptionPayloadKindInt()), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 5 { return CompilerRuntimeCallAbiRowInput("option-result", "option-string.none", OptionResultRuntimeCOptionNoneFnForPayloadKind(OptionResultRuntimeOptionPayloadKindString()), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 6 { return CompilerRuntimeCallAbiRowInput("option-result", "option-float.none", OptionResultRuntimeCOptionNoneFnForPayloadKind(OptionResultRuntimeOptionPayloadKindFloat()), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 7 { return CompilerRuntimeCallAbiRowInput("option-result", "option-double.none", OptionResultRuntimeCOptionNoneFnForPayloadKind(OptionResultRuntimeOptionPayloadKindDouble()), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 8 { return CompilerRuntimeCallAbiRowInput("option-result", "option.is-some", OptionResultRuntimeCOptionIsSomeFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 9 { return CompilerRuntimeCallAbiRowInput("option-result", "option.unwrap", OptionResultRuntimeCOptionUnwrapFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 10 { return CompilerRuntimeCallAbiRowInput("option-result", "result.ok", OptionResultRuntimeCResultOkFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 11 { return CompilerRuntimeCallAbiRowInput("option-result", "result.err", OptionResultRuntimeCResultErrFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 12 { return CompilerRuntimeCallAbiRowInput("option-result", "result.is-ok", OptionResultRuntimeCResultIsOkFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 13 { return CompilerRuntimeCallAbiRowInput("option-result", "result.is-err", OptionResultRuntimeCResultIsErrFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 14 { return CompilerRuntimeCallAbiRowInput("option-result", "result.unwrap", OptionResultRuntimeCResultUnwrapFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 15 { return CompilerRuntimeCallAbiRowInput("option-result", "result.unwrap-or", OptionResultRuntimeCResultUnwrapOrFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 16 { return CompilerRuntimeCallAbiRowInput("option-result", "option-long.some", OptionResultRuntimeCOptionSomeFnForPayloadKind(OptionResultRuntimeOptionPayloadKindLong()), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 17 { return CompilerRuntimeCallAbiRowInput("option-result", "option-long.none", OptionResultRuntimeCOptionNoneFnForPayloadKind(OptionResultRuntimeOptionPayloadKindLong()), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    return CompilerRuntimeCallAbiRowInput("", "", "", "");
 }
 
-func CompilerRuntimeCallAbiMathRowAt(index: Int) -> String {
-    if index == 0 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("math", "abs", MathRuntimeCAbsFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 1 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("math", "min", MathRuntimeCMinFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 2 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("math", "max", MathRuntimeCMaxFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 3 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("math", "sqrt", MathRuntimeCSqrtFn(), CompilerRuntimeCallAbiMaterialTargetLibrary())); }
-    if index == 4 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("math", "pow", MathRuntimeCPowFn(), CompilerRuntimeCallAbiMaterialTargetLibrary())); }
-    if index == 5 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("math", "floor", MathRuntimeCFloorFn(), CompilerRuntimeCallAbiMaterialTargetLibrary())); }
-    if index == 6 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("math", "ceil", MathRuntimeCCeilFn(), CompilerRuntimeCallAbiMaterialTargetLibrary())); }
-    if index == 7 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("math", "seed-random", MathRuntimeCSeedRandomFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 8 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("math", "random", MathRuntimeCRandomFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    return "";
+func CompilerRuntimeCallAbiMathRowInputAt(index: Int) -> CompilerRuntimeCallAbiRowInput {
+    if index == 0 { return CompilerRuntimeCallAbiRowInput("math", "abs", MathRuntimeCAbsFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 1 { return CompilerRuntimeCallAbiRowInput("math", "min", MathRuntimeCMinFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 2 { return CompilerRuntimeCallAbiRowInput("math", "max", MathRuntimeCMaxFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 3 { return CompilerRuntimeCallAbiRowInput("math", "sqrt", MathRuntimeCSqrtFn(), CompilerRuntimeCallAbiMaterialTargetLibrary()); }
+    if index == 4 { return CompilerRuntimeCallAbiRowInput("math", "pow", MathRuntimeCPowFn(), CompilerRuntimeCallAbiMaterialTargetLibrary()); }
+    if index == 5 { return CompilerRuntimeCallAbiRowInput("math", "floor", MathRuntimeCFloorFn(), CompilerRuntimeCallAbiMaterialTargetLibrary()); }
+    if index == 6 { return CompilerRuntimeCallAbiRowInput("math", "ceil", MathRuntimeCCeilFn(), CompilerRuntimeCallAbiMaterialTargetLibrary()); }
+    if index == 7 { return CompilerRuntimeCallAbiRowInput("math", "seed-random", MathRuntimeCSeedRandomFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 8 { return CompilerRuntimeCallAbiRowInput("math", "random", MathRuntimeCRandomFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    return CompilerRuntimeCallAbiRowInput("", "", "", "");
 }
 
-func CompilerRuntimeCallAbiStringRowAt(index: Int) -> String {
-    if index == 0 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("string", "concat", StringRuntimeCConcatFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 1 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("string", "log", StringRuntimeCLogFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 2 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("string", "print", StringRuntimeCPrintFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 3 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiStringFormattedPrintRowInput()); }
-    if index == 4 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("string", "compare", StringRuntimeCStringCompareFn(), CompilerRuntimeCallAbiMaterialTargetLibrary())); }
-    if index == 5 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("string", "length", StringRuntimeCStringLengthFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 6 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("string", "contains", StringRuntimeCStringContainsFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 7 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("string", "index-of", StringRuntimeCStringIndexOfFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 8 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("string", "split", StringRuntimeCSplitFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 9 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("string", "to-int", StringRuntimeCToIntFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 10 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("string", "to-float", StringRuntimeCToFloatFn(), CompilerRuntimeCallAbiMaterialTargetLibrary())); }
-    if index == 11 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("string", "trim", StringRuntimeCStringTrimFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 12 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("string", "replace", StringRuntimeCStringReplaceFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 13 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("string", "to-upper", StringRuntimeCToUpperFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 14 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("string", "to-lower", StringRuntimeCToLowerFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 15 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("string", "char-code", StringRuntimeCCharCodeFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 16 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("string", "char-at-n", StringRuntimeCCharAtNFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 17 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("string", "sub-contains-with-len", StringRuntimeCSubContainsWithLenFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 18 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("string", "sub-equals-with-len", StringRuntimeCSubEqualsWithLenFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 19 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("string", "sub-index-of-with-len", StringRuntimeCSubIndexOfWithLenFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 20 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("string", "sub-starts-with-len", StringRuntimeCSubStartsWithLenFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 21 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("string", "substring", StringRuntimeCSubstringFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 22 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("string", "join", StringRuntimeCStringJoinFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 23 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("string", "to-string", StringRuntimeCToStringFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 24 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("string", "substring-with-len", StringRuntimeCSubstringWithLenFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 25 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("string", "bool-to-string", StringRuntimeCBoolToStringFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    return "";
+func CompilerRuntimeCallAbiStringRowInputAt(index: Int) -> CompilerRuntimeCallAbiRowInput {
+    if index == 0 { return CompilerRuntimeCallAbiRowInput("string", "concat", StringRuntimeCConcatFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 1 { return CompilerRuntimeCallAbiRowInput("string", "log", StringRuntimeCLogFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 2 { return CompilerRuntimeCallAbiRowInput("string", "print", StringRuntimeCPrintFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 3 { return CompilerRuntimeCallAbiStringFormattedPrintRowInput(); }
+    if index == 4 { return CompilerRuntimeCallAbiRowInput("string", "compare", StringRuntimeCStringCompareFn(), CompilerRuntimeCallAbiMaterialTargetLibrary()); }
+    if index == 5 { return CompilerRuntimeCallAbiRowInput("string", "length", StringRuntimeCStringLengthFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 6 { return CompilerRuntimeCallAbiRowInput("string", "contains", StringRuntimeCStringContainsFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 7 { return CompilerRuntimeCallAbiRowInput("string", "index-of", StringRuntimeCStringIndexOfFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 8 { return CompilerRuntimeCallAbiRowInput("string", "split", StringRuntimeCSplitFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 9 { return CompilerRuntimeCallAbiRowInput("string", "to-int", StringRuntimeCToIntFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 10 { return CompilerRuntimeCallAbiRowInput("string", "to-float", StringRuntimeCToFloatFn(), CompilerRuntimeCallAbiMaterialTargetLibrary()); }
+    if index == 11 { return CompilerRuntimeCallAbiRowInput("string", "trim", StringRuntimeCStringTrimFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 12 { return CompilerRuntimeCallAbiRowInput("string", "replace", StringRuntimeCStringReplaceFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 13 { return CompilerRuntimeCallAbiRowInput("string", "to-upper", StringRuntimeCToUpperFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 14 { return CompilerRuntimeCallAbiRowInput("string", "to-lower", StringRuntimeCToLowerFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 15 { return CompilerRuntimeCallAbiRowInput("string", "char-code", StringRuntimeCCharCodeFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 16 { return CompilerRuntimeCallAbiRowInput("string", "char-at-n", StringRuntimeCCharAtNFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 17 { return CompilerRuntimeCallAbiRowInput("string", "sub-contains-with-len", StringRuntimeCSubContainsWithLenFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 18 { return CompilerRuntimeCallAbiRowInput("string", "sub-equals-with-len", StringRuntimeCSubEqualsWithLenFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 19 { return CompilerRuntimeCallAbiRowInput("string", "sub-index-of-with-len", StringRuntimeCSubIndexOfWithLenFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 20 { return CompilerRuntimeCallAbiRowInput("string", "sub-starts-with-len", StringRuntimeCSubStartsWithLenFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 21 { return CompilerRuntimeCallAbiRowInput("string", "substring", StringRuntimeCSubstringFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 22 { return CompilerRuntimeCallAbiRowInput("string", "join", StringRuntimeCStringJoinFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 23 { return CompilerRuntimeCallAbiRowInput("string", "to-string", StringRuntimeCToStringFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 24 { return CompilerRuntimeCallAbiRowInput("string", "substring-with-len", StringRuntimeCSubstringWithLenFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 25 { return CompilerRuntimeCallAbiRowInput("string", "bool-to-string", StringRuntimeCBoolToStringFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    return CompilerRuntimeCallAbiRowInput("", "", "", "");
 }
 
-func CompilerRuntimeCallAbiHostIoRowAt(index: Int) -> String {
-    if index == 0 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("host-io", "file-exists", HostIORuntimeCFileExistsFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 1 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("host-io", "path-allowed", HostIORuntimeCPathAllowedFn(), CompilerRuntimeCallAbiMaterialGeneratedInternal())); }
-    if index == 2 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("host-io", "write-file", HostIORuntimeCWriteFileFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 3 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("host-io", "file-open", HostIORuntimeCFileOpenFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 4 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("host-io", "secure-file-open", HostIORuntimeCSecureFileOpenFn(), CompilerRuntimeCallAbiMaterialGeneratedInternal())); }
-    if index == 5 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("host-io", "file-write", HostIORuntimeCFileWriteFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 6 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("host-io", "file-close", HostIORuntimeCFileCloseFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 7 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("host-io", "file-read", HostIORuntimeCFileReadFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 8 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("host-io", "file-handle-valid", HostIORuntimeCFileHandleValidFn(), CompilerRuntimeCallAbiMaterialGeneratedInternal())); }
-    if index == 9 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("host-io", "read-file", HostIORuntimeCReadFileFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 10 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("host-io", "read-stdin", HostIORuntimeCReadStdinFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 11 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("host-io", "dir-walk", HostIORuntimeCDirWalkFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 12 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("host-io", "dir-walk-rec", HostIORuntimeCDirWalkRecFn(), CompilerRuntimeCallAbiMaterialGeneratedInternal())); }
-    if index == 13 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("host-io", "string-compare", HostIORuntimeCStringCompareFn(), CompilerRuntimeCallAbiMaterialGeneratedInternal())); }
-    if index == 14 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("host-io", "args", HostIORuntimeCArgsFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 15 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("host-io", "exit", HostIORuntimeCExitFn(), CompilerRuntimeCallAbiMaterialTargetLibrary())); }
-    if index == 16 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("host-io", "compiler-artifact-write", HostIORuntimeCCompilerArtifactWriteFn(), CompilerRuntimeCallAbiMaterialTargetLibrary())); }
-    if index == 17 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("host-io", "compiler-artifact-begin", HostIORuntimeCCompilerArtifactBeginFn(), CompilerRuntimeCallAbiMaterialTargetLibrary())); }
-    if index == 18 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("host-io", "compiler-artifact-commit", HostIORuntimeCCompilerArtifactCommitFn(), CompilerRuntimeCallAbiMaterialTargetLibrary())); }
-    if index == 19 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("host-io", "compiler-artifact-abort", HostIORuntimeCCompilerArtifactAbortFn(), CompilerRuntimeCallAbiMaterialTargetLibrary())); }
-    return "";
+func CompilerRuntimeCallAbiHostIoRowInputAt(index: Int) -> CompilerRuntimeCallAbiRowInput {
+    if index == 0 { return CompilerRuntimeCallAbiRowInput("host-io", "file-exists", HostIORuntimeCFileExistsFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 1 { return CompilerRuntimeCallAbiRowInput("host-io", "path-allowed", HostIORuntimeCPathAllowedFn(), CompilerRuntimeCallAbiMaterialGeneratedInternal()); }
+    if index == 2 { return CompilerRuntimeCallAbiRowInput("host-io", "write-file", HostIORuntimeCWriteFileFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 3 { return CompilerRuntimeCallAbiRowInput("host-io", "file-open", HostIORuntimeCFileOpenFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 4 { return CompilerRuntimeCallAbiRowInput("host-io", "secure-file-open", HostIORuntimeCSecureFileOpenFn(), CompilerRuntimeCallAbiMaterialGeneratedInternal()); }
+    if index == 5 { return CompilerRuntimeCallAbiRowInput("host-io", "file-write", HostIORuntimeCFileWriteFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 6 { return CompilerRuntimeCallAbiRowInput("host-io", "file-close", HostIORuntimeCFileCloseFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 7 { return CompilerRuntimeCallAbiRowInput("host-io", "file-read", HostIORuntimeCFileReadFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 8 { return CompilerRuntimeCallAbiRowInput("host-io", "file-handle-valid", HostIORuntimeCFileHandleValidFn(), CompilerRuntimeCallAbiMaterialGeneratedInternal()); }
+    if index == 9 { return CompilerRuntimeCallAbiRowInput("host-io", "read-file", HostIORuntimeCReadFileFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 10 { return CompilerRuntimeCallAbiRowInput("host-io", "read-stdin", HostIORuntimeCReadStdinFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 11 { return CompilerRuntimeCallAbiRowInput("host-io", "dir-walk", HostIORuntimeCDirWalkFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 12 { return CompilerRuntimeCallAbiRowInput("host-io", "dir-walk-rec", HostIORuntimeCDirWalkRecFn(), CompilerRuntimeCallAbiMaterialGeneratedInternal()); }
+    if index == 13 { return CompilerRuntimeCallAbiRowInput("host-io", "string-compare", HostIORuntimeCStringCompareFn(), CompilerRuntimeCallAbiMaterialGeneratedInternal()); }
+    if index == 14 { return CompilerRuntimeCallAbiRowInput("host-io", "args", HostIORuntimeCArgsFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 15 { return CompilerRuntimeCallAbiRowInput("host-io", "exit", HostIORuntimeCExitFn(), CompilerRuntimeCallAbiMaterialTargetLibrary()); }
+    if index == 16 { return CompilerRuntimeCallAbiRowInput("host-io", "compiler-artifact-write", HostIORuntimeCCompilerArtifactWriteFn(), CompilerRuntimeCallAbiMaterialTargetLibrary()); }
+    if index == 17 { return CompilerRuntimeCallAbiRowInput("host-io", "compiler-artifact-begin", HostIORuntimeCCompilerArtifactBeginFn(), CompilerRuntimeCallAbiMaterialTargetLibrary()); }
+    if index == 18 { return CompilerRuntimeCallAbiRowInput("host-io", "compiler-artifact-commit", HostIORuntimeCCompilerArtifactCommitFn(), CompilerRuntimeCallAbiMaterialTargetLibrary()); }
+    if index == 19 { return CompilerRuntimeCallAbiRowInput("host-io", "compiler-artifact-abort", HostIORuntimeCCompilerArtifactAbortFn(), CompilerRuntimeCallAbiMaterialTargetLibrary()); }
+    return CompilerRuntimeCallAbiRowInput("", "", "", "");
 }
 
-func CompilerRuntimeCallAbiTextBuilderRowAt(index: Int) -> String {
-    if index == 0 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("selfhost-c-text-builder", "allocator.result", TextBuilderRuntimeCAllocatorResultFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 1 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("selfhost-c-text-builder", "allocator.destroy", TextBuilderRuntimeCAllocatorDestroyFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 2 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("selfhost-c-text-builder", "new", TextBuilderRuntimeCNewFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 3 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("selfhost-c-text-builder", "append", TextBuilderRuntimeCAppendFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 4 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("selfhost-c-text-builder", "finish", TextBuilderRuntimeCFinishFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 5 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("selfhost-c-text-builder", "drop", TextBuilderRuntimeCDropFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 6 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("selfhost-c-text-builder", "allocator.pool", TextBuilderRuntimeCAllocatorPoolFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    return "";
+func CompilerRuntimeCallAbiTextBuilderRowInputAt(index: Int) -> CompilerRuntimeCallAbiRowInput {
+    if index == 0 { return CompilerRuntimeCallAbiRowInput("selfhost-c-text-builder", "allocator.result", TextBuilderRuntimeCAllocatorResultFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 1 { return CompilerRuntimeCallAbiRowInput("selfhost-c-text-builder", "allocator.destroy", TextBuilderRuntimeCAllocatorDestroyFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 2 { return CompilerRuntimeCallAbiRowInput("selfhost-c-text-builder", "new", TextBuilderRuntimeCNewFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 3 { return CompilerRuntimeCallAbiRowInput("selfhost-c-text-builder", "append", TextBuilderRuntimeCAppendFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 4 { return CompilerRuntimeCallAbiRowInput("selfhost-c-text-builder", "finish", TextBuilderRuntimeCFinishFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 5 { return CompilerRuntimeCallAbiRowInput("selfhost-c-text-builder", "drop", TextBuilderRuntimeCDropFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 6 { return CompilerRuntimeCallAbiRowInput("selfhost-c-text-builder", "allocator.pool", TextBuilderRuntimeCAllocatorPoolFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    return CompilerRuntimeCallAbiRowInput("", "", "", "");
 }
 
-func CompilerRuntimeCallAbiCheckedArithmeticRowAt(index: Int) -> String {
-    if index == 0 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("checked-arithmetic", "float-to-int", CheckedArithmeticRuntimeCFloatToIntegerFn("Int"), CompilerRuntimeCallAbiMaterialTargetLibrary())); }
-    if index == 1 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("checked-arithmetic", "float-to-long", CheckedArithmeticRuntimeCFloatToIntegerFn("Long"), CompilerRuntimeCallAbiMaterialTargetLibrary())); }
-    if index == 2 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("checked-arithmetic", "long-modulo", CheckedArithmeticRuntimeCLongModuloFn(), CompilerRuntimeCallAbiMaterialTargetLibrary())); }
-    if index == 3 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("checked-arithmetic", "long-division", CheckedArithmeticRuntimeCLongDivisionFn(), CompilerRuntimeCallAbiMaterialTargetLibrary())); }
-    return "";
+func CompilerRuntimeCallAbiCheckedArithmeticRowInputAt(index: Int) -> CompilerRuntimeCallAbiRowInput {
+    if index == 0 { return CompilerRuntimeCallAbiRowInput("checked-arithmetic", "float-to-int", CheckedArithmeticRuntimeCFloatToIntegerFn("Int"), CompilerRuntimeCallAbiMaterialTargetLibrary()); }
+    if index == 1 { return CompilerRuntimeCallAbiRowInput("checked-arithmetic", "float-to-long", CheckedArithmeticRuntimeCFloatToIntegerFn("Long"), CompilerRuntimeCallAbiMaterialTargetLibrary()); }
+    if index == 2 { return CompilerRuntimeCallAbiRowInput("checked-arithmetic", "long-modulo", CheckedArithmeticRuntimeCLongModuloFn(), CompilerRuntimeCallAbiMaterialTargetLibrary()); }
+    if index == 3 { return CompilerRuntimeCallAbiRowInput("checked-arithmetic", "long-division", CheckedArithmeticRuntimeCLongDivisionFn(), CompilerRuntimeCallAbiMaterialTargetLibrary()); }
+    return CompilerRuntimeCallAbiRowInput("", "", "", "");
 }
 
 // Typed transform variants share one row-input issuer with the consumers.
@@ -563,46 +563,52 @@ func CompilerRuntimeCallAbiArrayTransformRowInput(
     return CompilerRuntimeCallAbiRowInput("", "", "", "");
 }
 
-func CompilerRuntimeCallAbiRowAt(index: Int) -> String {
-    if index >= 0 && index < 22 { return CompilerRuntimeCallAbiCollectionRowAt(index); }
-    if index >= 22 && index < 38 { return CompilerRuntimeCallAbiOptionResultRowAt(index - 22); }
-    if index >= 38 && index < 47 { return CompilerRuntimeCallAbiMathRowAt(index - 38); }
-    if index >= 47 && index < 71 { return CompilerRuntimeCallAbiStringRowAt(index - 47); }
-    if index >= 71 && index < 87 { return CompilerRuntimeCallAbiHostIoRowAt(index - 71); }
-    if index >= 87 && index < 135 { return CompilerRuntimeCallAbiNativeSlotResourceRowAt(index - 87); }
-    if index >= 135 && index < 207 { return CompilerRuntimeCallAbiNativePinRowAt(index - 135); }
-    if index >= 207 && index < 231 { return CompilerRuntimeCallAbiNativeSlotResourceRowAt(index - 159); }
-    if index >= 231 && index < 237 { return CompilerRuntimeCallAbiNativeDeviceSubmitRowAt(index - 231); }
-    if index >= 237 && index < 243 { return CompilerRuntimeCallAbiTextBuilderRowAt(index - 237); }
-    if index >= 243 && index < 245 { return CompilerRuntimeCallAbiCheckedArithmeticRowAt(index - 243); }
-    if index == 245 { return CompilerRuntimeCallAbiStringRowAt(24); }
-    if index == 246 { return CompilerRuntimeCallAbiCheckedArithmeticRowAt(2); }
-    if index == 247 { return CompilerRuntimeCallAbiCheckedArithmeticRowAt(3); }
-    if index >= 248 && index < 254 { return CompilerRuntimeCallAbiCollectionRowAt(index - 226); }
-    if index >= 254 && index < 256 { return CompilerRuntimeCallAbiOptionResultRowAt(index - 238); }
-    if index == 256 { return CompilerRuntimeCallAbiHostIoRowAt(16); }
-    if index == 257 { return CompilerRuntimeCallAbiTextBuilderRowAt(6); }
-    if index == 258 { return CompilerRuntimeCallAbiStringRowAt(25); }
-    if index == 259 { return CompilerRuntimeCallAbiHostIoRowAt(17); }
-    if index == 260 { return CompilerRuntimeCallAbiHostIoRowAt(18); }
-    if index == 261 { return CompilerRuntimeCallAbiHostIoRowAt(19); }
-    if index == 262 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("checked-arithmetic", "int-add", CheckedBuiltinRuntimeLlvmAddFn(), CompilerRuntimeCallAbiMaterialTargetLibrary())); }
-    if index == 263 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("checked-arithmetic", "int-multiply", CheckedBuiltinRuntimeLlvmMulFn(), CompilerRuntimeCallAbiMaterialTargetLibrary())); }
-    if index == 264 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiArrayTransformRowInput("sort", 1)); }
-    if index == 265 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiArrayTransformRowInput("reverse", 1)); }
-    if index == 266 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("checked-arithmetic", "int-division", CheckedArithmeticRuntimeCIntDivisionFn(), CompilerRuntimeCallAbiMaterialTargetLibrary())); }
-    if index == 267 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("task", TaskRuntimeIsCancelledOperation(), TaskRuntimeIsCancelledSymbol(), CompilerRuntimeCallAbiMaterialTargetLibrary())); }
-    if index == 268 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("host-io", "now-ms", HostIORuntimeCNowFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
-    if index == 269 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRowInput("host-io", "sleep-ms", HostIORuntimeCSleepFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())); }
+func CompilerRuntimeCallAbiRowInputAt(index: Int) -> CompilerRuntimeCallAbiRowInput {
+    if index >= 0 && index < 22 { return CompilerRuntimeCallAbiCollectionRowInputAt(index); }
+    if index >= 22 && index < 38 { return CompilerRuntimeCallAbiOptionResultRowInputAt(index - 22); }
+    if index >= 38 && index < 47 { return CompilerRuntimeCallAbiMathRowInputAt(index - 38); }
+    if index >= 47 && index < 71 { return CompilerRuntimeCallAbiStringRowInputAt(index - 47); }
+    if index >= 71 && index < 87 { return CompilerRuntimeCallAbiHostIoRowInputAt(index - 71); }
+    if index >= 87 && index < 135 { return CompilerRuntimeCallAbiNativeSlotResourceRowInputAt(index - 87); }
+    if index >= 135 && index < 207 { return CompilerRuntimeCallAbiNativePinRowInputAt(index - 135); }
+    if index >= 207 && index < 231 { return CompilerRuntimeCallAbiNativeSlotResourceRowInputAt(index - 159); }
+    if index >= 231 && index < 237 { return CompilerRuntimeCallAbiNativeDeviceSubmitRowInputAt(index - 231); }
+    if index >= 237 && index < 243 { return CompilerRuntimeCallAbiTextBuilderRowInputAt(index - 237); }
+    if index >= 243 && index < 245 { return CompilerRuntimeCallAbiCheckedArithmeticRowInputAt(index - 243); }
+    if index == 245 { return CompilerRuntimeCallAbiStringRowInputAt(24); }
+    if index == 246 { return CompilerRuntimeCallAbiCheckedArithmeticRowInputAt(2); }
+    if index == 247 { return CompilerRuntimeCallAbiCheckedArithmeticRowInputAt(3); }
+    if index >= 248 && index < 254 { return CompilerRuntimeCallAbiCollectionRowInputAt(index - 226); }
+    if index >= 254 && index < 256 { return CompilerRuntimeCallAbiOptionResultRowInputAt(index - 238); }
+    if index == 256 { return CompilerRuntimeCallAbiHostIoRowInputAt(16); }
+    if index == 257 { return CompilerRuntimeCallAbiTextBuilderRowInputAt(6); }
+    if index == 258 { return CompilerRuntimeCallAbiStringRowInputAt(25); }
+    if index == 259 { return CompilerRuntimeCallAbiHostIoRowInputAt(17); }
+    if index == 260 { return CompilerRuntimeCallAbiHostIoRowInputAt(18); }
+    if index == 261 { return CompilerRuntimeCallAbiHostIoRowInputAt(19); }
+    if index == 262 { return CompilerRuntimeCallAbiRowInput("checked-arithmetic", "int-add", CheckedBuiltinRuntimeLlvmAddFn(), CompilerRuntimeCallAbiMaterialTargetLibrary()); }
+    if index == 263 { return CompilerRuntimeCallAbiRowInput("checked-arithmetic", "int-multiply", CheckedBuiltinRuntimeLlvmMulFn(), CompilerRuntimeCallAbiMaterialTargetLibrary()); }
+    if index == 264 { return CompilerRuntimeCallAbiArrayTransformRowInput("sort", 1); }
+    if index == 265 { return CompilerRuntimeCallAbiArrayTransformRowInput("reverse", 1); }
+    if index == 266 { return CompilerRuntimeCallAbiRowInput("checked-arithmetic", "int-division", CheckedArithmeticRuntimeCIntDivisionFn(), CompilerRuntimeCallAbiMaterialTargetLibrary()); }
+    if index == 267 { return CompilerRuntimeCallAbiRowInput("task", TaskRuntimeIsCancelledOperation(), TaskRuntimeIsCancelledSymbol(), CompilerRuntimeCallAbiMaterialTargetLibrary()); }
+    if index == 268 { return CompilerRuntimeCallAbiRowInput("host-io", "now-ms", HostIORuntimeCNowFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 269 { return CompilerRuntimeCallAbiRowInput("host-io", "sleep-ms", HostIORuntimeCSleepFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
     if index >= 270 && index < 275 {
-        return CompilerRuntimeCallAbiNativeArrayReleaseStorageRowAt(index - 270);
+        return CompilerRuntimeCallAbiNativeArrayReleaseStorageRowInputAt(index - 270);
     }
-    if index == 275 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiArrayTransformRowInput("reverse", 2)); }
-    if index == 276 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiArrayTransformRowInput("reverse", 4)); }
-    if index == 277 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRegionRowInput("create")); }
-    if index == 278 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRegionRowInput("string-concat")); }
-    if index == 279 { return CompilerRuntimeCallAbiRow(CompilerRuntimeCallAbiRegionRowInput("destroy")); }
-    return "";
+    if index == 275 { return CompilerRuntimeCallAbiArrayTransformRowInput("reverse", 2); }
+    if index == 276 { return CompilerRuntimeCallAbiArrayTransformRowInput("reverse", 4); }
+    if index == 277 { return CompilerRuntimeCallAbiRegionRowInput("create"); }
+    if index == 278 { return CompilerRuntimeCallAbiRegionRowInput("string-concat"); }
+    if index == 279 { return CompilerRuntimeCallAbiRegionRowInput("destroy"); }
+    return CompilerRuntimeCallAbiRowInput("", "", "", "");
+}
+
+func CompilerRuntimeCallAbiRowAt(index: Int) -> String {
+    let input: CompilerRuntimeCallAbiRowInput = CompilerRuntimeCallAbiRowInputAt(index);
+    if StringLength(input.domain) == 0 { return ""; }
+    return CompilerRuntimeCallAbiRow(input);
 }
 // The routine region's LLVM calls, one row-input issuer for the rows and the
 // consumers: the exported wrappers of the header-only region body
@@ -614,17 +620,13 @@ func CompilerRuntimeCallAbiRegionRowInput(operation: String) -> CompilerRuntimeC
     return CompilerRuntimeCallAbiRowInput("region", operation, symbol, CompilerRuntimeCallAbiMaterialTargetLibrary());
 }
 
-func CompilerRuntimeCallAbiRowKeyPrefix(domain: String, operation: String) -> String {
-    return Concat(Concat(domain, "|"), Concat(operation, "|"));
-}
-
+// The key is the row input's domain and operation, compared as fields: the
+// scan builds no row text, only the row that matches is rendered.
 func CompilerRuntimeCallAbiRowIndex(domain: String, operation: String) -> Option<Int> {
     var i: Int = 0;
-    let prefix: String = CompilerRuntimeCallAbiRowKeyPrefix(domain, operation);
     while i < CompilerRuntimeCallAbiConcreteRowCount() {
-        if StringIndexOf(CompilerRuntimeCallAbiRowAt(i), prefix) == 0 {
-            return Some(i);
-        }
+        let input: CompilerRuntimeCallAbiRowInput = CompilerRuntimeCallAbiRowInputAt(i);
+        if input.domain == domain && input.operation == operation { return Some(i); }
         i = i + 1;
     }
     return None;

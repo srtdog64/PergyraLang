@@ -130,11 +130,15 @@ func JsonReadStringBounded(
         }
     }
     if close >= n { return None; }
+    // Each run of plain characters between escapes is one chunk; a chunk per
+    // character allocated a string for every character of the literal.
     var i: Int = open + 1;
+    var run: Int = i;
     var chunks: Array<String> = [];
     while i < close {
         let c: Int = JsonCharCodeAt(json, json_extent, n, i);
         if c == JsonAsciiCode("\\") {
+            if i > run { ArrayPush(chunks, StringWindowSubstring(json, json_extent, n, run, i - run)); }
             let e: Int = JsonCharCodeAt(json, json_extent, n, i + 1);
             if e == JsonAsciiCode("n") {
                 ArrayPush(chunks, "\n");
@@ -150,8 +154,10 @@ func JsonReadStringBounded(
                 ArrayPush(chunks, StringWindowCharAt(json, json_extent, n, i + 1));
             }
             i = i + 2;
-        } else { ArrayPush(chunks, StringWindowCharAt(json, json_extent, n, i)); i = i + 1; }
+            run = i;
+        } else { i = i + 1; }
     }
+    if close > run { ArrayPush(chunks, StringWindowSubstring(json, json_extent, n, run, close - run)); }
     return Some(JsonStringRead(StringJoin(chunks, ""), close + 1));
 }
 

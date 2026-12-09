@@ -36,6 +36,13 @@ func Main() -> Void {
         escaped, "line\nquote\"slash\\x", StringLength(escaped)
     ) { failures = failures + 1; }
 
+    // Escapes at both ends and back to back: the plain runs between them
+    // are copied whole, the escapes one by one.
+    let runs: String = "\"\\nlead\\\\\\\"mid\\n\"";
+    if !JsonBoundedStringEquals(
+        runs, "\nlead\\\"mid\n", StringLength(runs)
+    ) { failures = failures + 1; }
+
     let empty: String = "\"\"";
     if !JsonBoundedStringEquals(empty, "", 2) {
         failures = failures + 1;

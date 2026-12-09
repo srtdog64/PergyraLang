@@ -492,7 +492,7 @@ func DirectMirScalarProgramPayloadEnumVariantRowForName(
             while ordinal < fact.variant_counts[row] {
                 let variant: Int = fact.variant_starts[row] + ordinal;
                 if fact.variant_names[variant] == variant_name ||
-                    SemanticCallableCanonicalDeclaredName(fact.names[row], fact.variant_names[variant]) == variant_name {
+                    SemanticCallableCanonicalDeclaredNameEquals(fact.names[row], fact.variant_names[variant], variant_name) {
                     if found >= 0 { return -1; }
                     found = variant;
                 }
