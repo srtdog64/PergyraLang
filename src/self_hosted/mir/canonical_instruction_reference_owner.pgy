@@ -1,0 +1,140 @@
+// Rebinds the facts that name an InstructionId to the canonical epoch: the
+// typed Intent plan and the match binding LocalRefs
+// (`match:<case InstructionId>:<payload ordinal>`). `ids` holds the
+// canonical id of every instruction row; `facts` still holds the old ones.
+import "intent_execution_canonical_instruction_owner.pgy";
+
+struct SelfMirCanonicalInstructionReferences {
+    // "" when every reference was rebound; otherwise the refusal.
+    let code: String;
+    let message: String;
+    let plan: MirIntentExecutionPlan;
+}
+
+// A match binding's LocalRef names its case instruction by InstructionId
+// (`match:<case>:<ordinal>`). Rebind it to the canonical epoch through the
+// routine's AST_MATCH_CASE rows (`case_old` to `case_new`): exactly one row
+// must carry the old id. Any other LocalRef is returned as is; "" when no
+// case row, or more than one, carries the old id.
+func SelfMirCanonicalMatchLocalRef(
+    ref case_old: Array<Int>, ref case_new: Array<Int>, value: String
+) -> String {
+    if !StartsWith(value, "match:") { return value; }
+    if !SelfMirLocalRefValid(value) { return ""; }
+    let parts: Array<String> = Split(value, ":");
+    let old_id: Int = ToInt(parts[1]);
+    var found: Int = -1;
+    var row: Int = 0;
+    while row < ArrayLength(case_old) {
+        if case_old[row] == old_id {
+            if found >= 0 { return ""; }
+            found = case_new[row];
+        }
+        row = row + 1;
+    }
+    if found < 0 { return ""; }
+    return SelfMirLocalRefMatch(found, ToInt(parts[2]));
+}
+
+// Rebinds the match binding refs of lane `lane` (0: expr0, 1: expr1) of
+// instruction row `row`; false when one names no case instruction.
+func SelfMirCanonicalMatchLocalRefLane(
+    ref case_old: Array<Int>, ref case_new: Array<Int>,
+    inout rows: SelfMirInstructionLocalRefRows, lane: Int, row: Int
+) -> Bool {
+    var ready: Bool = true;
+    var entry: Int = rows.expr0_starts[row];
+    var end: Int = entry + rows.expr0_counts[row];
+    if lane == 1 {
+        entry = rows.expr1_starts[row];
+        end = entry + rows.expr1_counts[row];
+    }
+    while entry < end {
+        var value: String = "";
+        if lane == 0 { value = rows.expr0_refs[entry]; }
+        if lane == 1 { value = rows.expr1_refs[entry]; }
+        if StartsWith(value, "match:") {
+            let rebound: String = SelfMirCanonicalMatchLocalRef(
+                case_old, case_new, value);
+            if rebound == "" { ready = false; }
+            if lane == 0 { ArraySet(rows.expr0_refs, entry, rebound); }
+            if lane == 1 { ArraySet(rows.expr1_refs, entry, rebound); }
+        }
+        entry = entry + 1;
+    }
+    return ready;
+}
+
+// Rebinds every match binding ref of `rows` (the LocalRef rows of `facts`)
+// to `ids`; false when one names no case instruction of its routine.
+func SelfMirCanonicalMatchLocalRefRows(
+    ref facts: SelfMirProgramFacts, ref ids: Array<Int>,
+    inout rows: SelfMirInstructionLocalRefRows
+) -> Bool {
+    var ready: Bool = true;
+    var routine: Int = 0;
+    while routine < ArrayLength(facts.routines.names) {
+        let block_start: Int = facts.routines.block_starts[routine];
+        let block_end: Int = block_start + facts.routines.block_counts[routine];
+        var case_old: Array<Int> = [];
+        var case_new: Array<Int> = [];
+        var block: Int = block_start;
+        while block < block_end {
+            var row: Int = facts.cfg.blocks.instruction_starts[block];
+            let row_end: Int = row + facts.cfg.blocks.instruction_counts[block];
+            while row < row_end {
+                if facts.cfg.instructions.source_types[row] == "AST_MATCH_CASE" {
+                    ArrayPush(case_old, facts.cfg.instructions.ids[row]);
+                    ArrayPush(case_new, ids[row]);
+                }
+                row = row + 1;
+            }
+            block = block + 1;
+        }
+        block = block_start;
+        while block < block_end {
+            var row: Int = facts.cfg.blocks.instruction_starts[block];
+            let row_end: Int = row + facts.cfg.blocks.instruction_counts[block];
+            while row < row_end {
+                if StartsWith(rows.primary_refs[row], "match:") {
+                    let primary: String = SelfMirCanonicalMatchLocalRef(
+                        case_old, case_new, rows.primary_refs[row]);
+                    if primary == "" { ready = false; }
+                    ArraySet(rows.primary_refs, row, primary);
+                }
+                if !SelfMirCanonicalMatchLocalRefLane(
+                        case_old, case_new, rows, 0, row) {
+                    ready = false;
+                }
+                if !SelfMirCanonicalMatchLocalRefLane(
+                        case_old, case_new, rows, 1, row) {
+                    ready = false;
+                }
+                row = row + 1;
+            }
+            block = block + 1;
+        }
+        routine = routine + 1;
+    }
+    return ready;
+}
+
+// `local_refs` is the caller's copy of `facts.cfg.local_refs`; its match
+// refs are rebound in place.
+func SelfMirCanonicalInstructionReferencesRebind(
+    facts: SelfMirProgramFacts, ref ids: Array<Int>,
+    inout local_refs: SelfMirInstructionLocalRefRows
+) -> SelfMirCanonicalInstructionReferences {
+    let plan: MirIntentExecutionPlan = SelfMirIntentExecutionCanonicalPlan(facts, ids);
+    if !plan.valid {
+        return SelfMirCanonicalInstructionReferences("mir_intent_plan_invalid",
+            "typed Intent plan did not survive canonical instruction identity sealing",
+            plan);
+    }
+    if !SelfMirCanonicalMatchLocalRefRows(facts, ids, local_refs) {
+        return SelfMirCanonicalInstructionReferences("mir_match_local_ref_invalid",
+            "a match binding LocalRef names no case instruction of its routine",
+            plan);
+    }
+    return SelfMirCanonicalInstructionReferences("", "", plan);
+}

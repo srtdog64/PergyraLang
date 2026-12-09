@@ -245,10 +245,8 @@ func DirectMirScalarCfgLocalRefsReady(
                     (local_ref_syntax_ids[row] < 0 || local_ref_value_ids[row] != "")) ||
                 (kind == DirectMirScalarCfgLocalRefMatchBinding() &&
                     (local_ref_syntax_ids[row] < 0 ||
-                     SelfMirLocalRefDestructureOrdinalForOwner(
-                        local_ref_value_ids[row],
-                        routines.source_syntax_ids[routine]) !=
-                            local_ref_syntax_ids[row])) ||
+                     !StartsWith(local_ref_value_ids[row], "match:") ||
+                     !SelfMirLocalRefValid(local_ref_value_ids[row]))) ||
                 (kind != DirectMirScalarCfgLocalRefValue() &&
                  kind != DirectMirScalarCfgLocalRefIteration() &&
                  kind != DirectMirScalarCfgLocalRefIterationCursor() &&

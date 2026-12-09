@@ -10,14 +10,12 @@ import "direct_mir_scalar_program_llvm_logical_record_option_owner.pgy";
 import "direct_mir_scalar_program_option_int_match_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_option_logical_record_match_kind_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_local_ref_plan_owner.pgy";
-import "../../../mir/local_ref_identity_owner.pgy";
 import "../../../mir_lower/match_json_fact_owner.pgy";
 
 func DirectMirScalarProgramOptionLogicalRecordMatchConditionFromInstruction(
     facts: DirectMirScalarProgramExpressionSet,
     ref instruction: JsonObjectFactTable, expression_row: Int,
     global_row: Int, local_offset: Int,
-    ref signature: DirectMirRoutineSignatureFact,
     ref index: MirRoutineFactIndex,
     ref locals: DirectMirScalarCfgLocalRefPlan,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact
@@ -58,7 +56,9 @@ func DirectMirScalarProgramOptionLogicalRecordMatchConditionFromInstruction(
         if !IsSome(source_row_opt) { return invalid; }
         let source_row: Int = UnwrapOption(source_row_opt);
         binding_local = DirectMirScalarCfgLocalIdentityRow(locals.local_ref_value_ids,
-            SelfMirLocalRef("destructure", signature.source_syntax_id, source_row));
+            DirectMirScalarCfgMatchBindingIdentity(instruction.json,
+                    instruction.json_extent, instruction.start, instruction.end,
+                    0));
         if binding_local < 0 || binding_local >= ArrayLength(locals.local_names) ||
             locals.local_names[binding_local] != match_fact.bindings[0] ||
             locals.local_ref_syntax_ids[binding_local] != source_row ||

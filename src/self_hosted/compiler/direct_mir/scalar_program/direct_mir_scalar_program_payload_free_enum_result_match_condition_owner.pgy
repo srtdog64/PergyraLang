@@ -5,14 +5,12 @@ import "direct_mir_scalar_program_expression_mutation_owner.pgy";
 import "direct_mir_scalar_program_payload_free_enum_result_projection_owner.pgy";
 import "direct_mir_scalar_program_result_int_expression_kind_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_local_ref_plan_owner.pgy";
-import "../../../mir/local_ref_identity_owner.pgy";
 import "../../../mir_lower/match_json_fact_owner.pgy";
 
 func DirectMirScalarProgramPayloadFreeEnumResultMatchFromInstruction(
     facts: DirectMirScalarProgramExpressionSet,
     ref instruction: JsonObjectFactTable, expression_row: Int,
     global_row: Int, local_offset: Int,
-    ref signature: DirectMirRoutineSignatureFact,
     ref index: MirRoutineFactIndex,
     ref locals: DirectMirScalarCfgLocalRefPlan,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
@@ -62,8 +60,9 @@ func DirectMirScalarProgramPayloadFreeEnumResultMatchFromInstruction(
         return DirectMirScalarProgramExpressionSetInvalid(facts);
     }
     let source_row: Int = UnwrapOption(source_row_opt);
-    let identity: String = SelfMirLocalRef(
-        "destructure", signature.source_syntax_id, source_row);
+    let identity: String = DirectMirScalarCfgMatchBindingIdentity(instruction.json,
+            instruction.json_extent, instruction.start, instruction.end,
+            0);
     let binding_local: Int = DirectMirScalarCfgLocalIdentityRow(
         locals.local_ref_value_ids, identity);
     if binding_local < 0 || binding_local >= ArrayLength(locals.local_names) ||

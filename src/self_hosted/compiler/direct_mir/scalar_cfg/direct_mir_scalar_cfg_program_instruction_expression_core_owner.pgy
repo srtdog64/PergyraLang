@@ -45,7 +45,7 @@ func DirectMirScalarCfgProgramAppendTypedExpressionFieldWithOptionIntMatch(
     let appended: DirectMirScalarProgramExpressionSet =
         DirectMirScalarCfgProgramMatchExpressionFromInstruction(
             admission.facts, instruction, expression_row, global_row,
-            local_offset, signature, index, locals, logical_record,
+            local_offset, index, locals, logical_record,
             payload_free_enum, referenced_enum, option_int_abi);
     if !appended.valid {
         if !failure.present {

@@ -70,6 +70,7 @@ if [[ "$PGY_CI_PUSH_LINUX_RUN_CORE" == "1" ]]; then
     run 'bash tests/self_hosted/parity/one_mir/one_mir_array_param_projection.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_runtime_helper_materialization_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_general_route_collection_iteration_owner.sh'
+    run 'bash tests/self_hosted/parity/direct_mir/direct_mir_general_route_match_binding_local_ref_owner.sh'
     run 'bash tests/self_hosted/parity/ownership/element_release_loan_refusal_owner.sh'
     run 'bash tests/self_hosted/parity/ownership/copy_report_owner.sh'
     run 'bash tests/self_hosted/parity/ownership/selfhost_region_allocation_owner.sh'

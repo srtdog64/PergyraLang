@@ -1,9 +1,26 @@
-// Match-payload locals admitted from MIR-carried binding/type facts.
+// Match-payload locals admitted from MIR-carried binding/type facts. A
+// binding's identity is `match:<case InstructionId>:<payload ordinal>`, the
+// LocalRef its leaves carry in a routine whose wire requires LocalRefs.
 
 import "direct_mir_scalar_cfg_local_ref_identity_owner.pgy";
 import "direct_mir_scalar_cfg_value_type_projection_owner.pgy";
 import "../../../mir/local_ref_identity_owner.pgy";
 import "../../../mir_lower/match_json_fact_owner.pgy";
+
+// The identity of payload `ordinal` of the case instruction at `start` to
+// `end` of `json`: the identity the producer gave the binding's leaves, from
+// the instruction's canonical InstructionId (read at its bounds, as routine
+// index admission reads it). "" when that InstructionId is not canonical.
+func DirectMirScalarCfgMatchBindingIdentity(
+    json: String, json_extent: Int, start: Int, end: Int, ordinal: Int
+) -> String {
+    let case_id: String = MirObjectNumberFactAtBounds(
+        json, json_extent, start, end, "id");
+    if ordinal < 0 || ToString(ToInt(case_id)) != case_id || ToInt(case_id) < 0 {
+        return "";
+    }
+    return SelfMirLocalRefMatch(ToInt(case_id), ordinal);
+}
 
 func DirectMirScalarCfgAppendMatchBindingLocals(
     ref admitted: MirMachineLayerAdmittedJsonInput,
@@ -48,8 +65,11 @@ func DirectMirScalarCfgAppendMatchBindingLocals(
                 type_name, logical_record, referenced_enum) == "" {
             return false;
         }
-        let identity: String = SelfMirLocalRef(
-            "destructure", ToInt(index.source_syntax_id), row);
+        let identity: String = DirectMirScalarCfgMatchBindingIdentity(
+            admitted.routines.source_json, admitted.routines.source_json_extent,
+            admitted.routines.instruction_starts[global],
+            admitted.routines.instruction_ends[global],
+            index.match_binding_origins.binding_ordinals[row]);
         if identity == "" || DirectMirScalarCfgLocalIdentityRow(
                 local_ref_value_ids, identity) >= 0 {
             return false;

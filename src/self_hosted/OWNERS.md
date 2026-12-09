@@ -57,6 +57,7 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_owned_array_value_parameter_policy_owner.pgy` -- Bounded Int/Bool owned-descriptor carriage over captured ABI layout.
 - `src/self_hosted/codegen/emission/expression_c_text_epoch_owner.pgy` -- Owned C expression fragments retire at the selected root's lifetime epoch.
 - `src/self_hosted/mir/intent_execution_canonical_instruction_owner.pgy` -- Rebind typed Intent transitions to the canonical instruction epoch.
+- `src/self_hosted/mir/canonical_instruction_reference_owner.pgy` -- Rebind every fact naming an InstructionId (the Intent plan, match binding LocalRefs) to the canonical epoch; a reference to no case instruction is refused.
 - `src/self_hosted/semantic/ast_generic_specialization_constraint_owner.pgy` -- Declared generic-bound admission over sealed specialization facts.
 - `src/self_hosted/compiler/direct_mir/direct_mir_intent_parameter_binding_admission_owner.pgy` -- Intent participant/value bindings admitted independently of ordinary JSON formals.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_logical_record_physical_target_owner.pgy` -- Validate carried physical record layout and project field storage policy.

@@ -384,6 +384,11 @@ func SelfMirLowerMatchFromArtifact(
                 input, build, node_id, match_value, case_fact, match_graph
             );
             if !build.ok { return build; }
+            // The case branch is the last instruction; its InstructionId owns
+            // the identity of each payload binding of this arm (the canonical
+            // InstructionId pass rebinds the identity with the id).
+            let case_instruction_id: Int = build.cfg.instructions.ids[
+                ArrayLength(build.cfg.instructions.ids) - 1];
             let body_opt: Option<Int> = SelfMirControlBodyBlock(
                 input.artifact.arena, child_id
             );
@@ -398,6 +403,27 @@ func SelfMirLowerMatchFromArtifact(
             build = SelfMirRoutineAtLocalVersions(
                 build, entry_versions
             );
+            // Each payload binding is a local of this arm alone, with no SSA
+            // definition (version 0): a leaf naming it carries its exact
+            // LocalRef, and the arm's end retires it.
+            let arm_local_count: Int = ArrayLength(build.local_names);
+            var binding_types: Array<String> = [];
+            if !SelfMirMatchBindingTypes(
+                    input, node_id, case_fact, binding_types) ||
+                ArrayLength(binding_types) != ArrayLength(case_fact.bindings) {
+                return SelfMirRoutineBuildError(
+                    build, "MIR match binding type fact is missing"
+                );
+            }
+            var binding: Int = 0;
+            while binding < ArrayLength(case_fact.bindings) {
+                build = SelfMirRoutinePushLocal(
+                    build, case_fact.bindings[binding], binding_types[binding],
+                    0, SelfMirLocalRefMatch(case_instruction_id, binding)
+                );
+                binding = binding + 1;
+            }
+            if !build.ok { return build; }
             let body_local_count: Int = ArrayLength(build.local_names);
             build = SelfMirLowerBlockFromArtifact(
                 input, build, UnwrapOption(body_opt),
@@ -417,6 +443,8 @@ func SelfMirLowerMatchFromArtifact(
                 arm_versions, build.local_versions,
                 ArrayLength(entry_versions)
             );
+            build = SelfMirRoutineAtLocalCount(build, arm_local_count);
+            if !build.ok { return build; }
             if IsSome(next_child) {
                 build = SelfMirRoutineAddBlock(build);
                 let next_block: Int = SelfMirCfgBlockCount(build.cfg) - 1;

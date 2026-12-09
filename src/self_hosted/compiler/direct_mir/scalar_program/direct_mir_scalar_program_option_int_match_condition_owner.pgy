@@ -6,14 +6,12 @@ import "direct_mir_scalar_program_expression_mutation_owner.pgy";
 import "direct_mir_scalar_program_option_int_abi_owner.pgy";
 import "direct_mir_scalar_program_option_int_match_expression_kind_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_local_ref_plan_owner.pgy";
-import "../../../mir/local_ref_identity_owner.pgy";
 import "../../../mir_lower/match_json_fact_owner.pgy";
 
 func DirectMirScalarProgramOptionIntMatchConditionFromInstruction(
     facts: DirectMirScalarProgramExpressionSet,
     ref instruction: JsonObjectFactTable, expression_row: Int,
     global_row: Int, local_offset: Int,
-    ref signature: DirectMirRoutineSignatureFact,
     ref index: MirRoutineFactIndex,
     ref locals: DirectMirScalarCfgLocalRefPlan,
     ref option_int_abi: DirectMirOptionMatchAbiFact
@@ -56,8 +54,9 @@ func DirectMirScalarProgramOptionIntMatchConditionFromInstruction(
             index.match_binding_origins, global_row, 0);
         if !IsSome(source_row_opt) { return invalid; }
         let source_row: Int = UnwrapOption(source_row_opt);
-        let identity: String = SelfMirLocalRef(
-            "destructure", signature.source_syntax_id, source_row);
+        let identity: String = DirectMirScalarCfgMatchBindingIdentity(instruction.json,
+                instruction.json_extent, instruction.start, instruction.end,
+                0);
         binding_local = DirectMirScalarCfgLocalIdentityRow(
             locals.local_ref_value_ids, identity);
         if binding_local < 0 ||
