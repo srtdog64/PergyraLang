@@ -1,22 +1,22 @@
 # Current blocker
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-08 KST. Published revision and CI are in [main](main.md).
+Checked 2026-12-09 KST. Published revision and CI are in [main](main.md).
 Every remaining item is in the
 [V1 work list](../../agent_work_directives/v1_remaining_work_2026-12-05.md).
 
 ## Ownership automation
 
-- The fixed DRV-2 input last stopped at collection ownership transition
-  **7377** on C and LLVM, on the `ec79208ba` driver
-  ([run](../evidence/2026-12-04_drv2_named_return_and_bool_literal.md)).
-  The head driver has not been run on it (work list M2).
-- That stop is transition progress, not admission. The aggregate storage
-  retirement of `29089db8c` needs every caller to hand over a fresh
-  aggregate whose every Array the callee retires. No registered routine
-  retires all of its record's Arrays, so final verification still has to
-  refuse at the callers. `direct_mir_aggregate_storage_retirement_owner.sh`
-  shows that no program reaches the emitted release.
+- The fixed DRV-2 input (regenerated 2026-12-09) stops at collection
+  ownership transition **7689** on C and LLVM on the `e5aebda2a` driver,
+  at 3.1 GiB and 57 s ([run](../evidence/2026-12-09_drv2_per_lookup_allocations.md)):
+  the refusal stops it, not memory. Old-input stops (7377) are not compared.
+- The 7377 stop was transition progress, not admission: the aggregate
+  storage retirement of `29089db8c` needs every caller to hand over a fresh
+  aggregate whose every Array the callee retires, no registered routine
+  retires all of its record's Arrays, and
+  `direct_mir_aggregate_storage_retirement_owner.sh` shows that no program
+  reaches the emitted release.
 - Each run reports only its first stop, so the size of the remaining set is
   unknown. The full census is work list M3. The
   [2026-12-03 routine census](../evidence/2026-12-03_drv2_independent_routine_census.md)

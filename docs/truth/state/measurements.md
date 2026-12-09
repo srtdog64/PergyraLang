@@ -15,13 +15,14 @@ Every run keeps a 14 GiB address-space limit and 1,800 s per target.
 | `ccbd03707` | W1, producer | 1:07.92 | 60.44 s | 5,544,020 | Published the input |
 | `ccbd03707` | C / LLVM | 1:31.96 / 1:29.22 | 79.10 / 75.97 s | 11,195,864 / 11,195,812 | Exit 1 at collection ownership transition 7689 |
 | `7e250161a` | C / LLVM | 1:13.28 / 1:13.59 | 68.47 / 68.82 s | 5,367,444 / 5,367,316 | Same stop |
+| `e5aebda2a` | C / LLVM | 0:57.08 / 0:57.83 | 54.07 / 54.05 s | 3,260,692 / 3,260,756 | Same stop |
 
 Runs: [input](../evidence/2026-12-09_fixed_drv2_input_regenerated.md),
-[builtin table and dominators](../evidence/2026-12-09_drv2_builtin_table_and_immediate_dominators.md).
-Peak RSS fell 52% and the stop did not move, so the later stages are still
-unmeasured. Time and memory are reduced together
-([decision](../decisions/2026-12-09_compile_time_and_memory_together.md)).
-Stops on the old input (`ab7d3d61…`, last 7564) are not compared.
+[round 1](../evidence/2026-12-09_drv2_builtin_table_and_immediate_dominators.md),
+[round 2](../evidence/2026-12-09_drv2_per_lookup_allocations.md) (base `2ea719b44`: 5,368,272 KiB, 55.95 s).
+The stop never moved: at 3.1 GiB memory no longer stops the run, the
+refusal does. Rounds follow the [time and memory decision](../decisions/2026-12-09_compile_time_and_memory_together.md).
+Old-input stops (`ab7d3d61…`, last 7564) are not compared.
 
 ## Default-route parity
 
