@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The general direct-MIR route walks `for v in xs` over a runtime Array<Int>,
-# Array<Bool> or Array<String> local or parameter as a cursor range: the
+# Array<Bool>, Array<String> or Array<record> local or parameter as a cursor
+# range: the
 # header compares the cursor with the live `ArrayLength(xs)`, the first
 # operation of the body binds `v = xs[cursor]` (ownership owners see it as
 # `let v = xs[i]`), and the backedges advance the cursor. Before 2026-11-19 the
@@ -341,6 +342,107 @@ func Main() -> Void {
 }
 PGY
 
+cat >"$WORK_DIR/record_elements.pgy" <<'PGY'
+struct Rule {
+    let name: String;
+    let weights: Array<Int>;
+    let enabled: Bool;
+}
+
+func Pick(rules: Array<Rule>, wanted: String) -> Int {
+    for rule in rules {
+        if rule.enabled && rule.name == wanted {
+            var total: Int = 0;
+            for w in rule.weights {
+                total = total + w;
+            }
+            return total;
+        }
+    }
+    return -1;
+}
+
+func Main() -> Void {
+    var rules: Array<Rule> = [];
+    ArrayPush(rules, Rule("a" + ToString(1), [1, 2], true));
+    ArrayPush(rules, Rule("b" + ToString(2), [3, 4, 5], true));
+    ArrayPush(rules, Rule("c" + ToString(3), [6], false));
+    Log(Pick(rules, "b2"));
+    Log(Pick(rules, "c3"));
+    var count: Int = 0;
+    for rule in rules {
+        let rule_name: String = rule.name;
+        Log(rule_name);
+        count = count + ArrayLength(rule.weights);
+    }
+    Log(count);
+}
+PGY
+
+cat >"$WORK_DIR/record_sets_int_array.pgy" <<'PGY'
+struct Rule {
+    let name: String;
+    let mode: Int;
+}
+
+func Main() -> Void {
+    var rules: Array<Rule> = [];
+    ArrayPush(rules, Rule("a" + ToString(1), 2));
+    ArrayPush(rules, Rule("b" + ToString(2), 0));
+    ArrayPush(rules, Rule("c" + ToString(3), 2));
+    var by_mode: Array<Int> = [-1, -1, -1];
+    var names: Array<String> = [];
+    for rule in rules {
+        if by_mode[rule.mode] < 0 {
+            ArraySet(by_mode, rule.mode, ArrayLength(names));
+        }
+        ArrayPush(names, rule.name);
+    }
+    Log(by_mode[0]);
+    Log(by_mode[2]);
+    Log(names[2]);
+}
+PGY
+
+cat >"$WORK_DIR/record_set_while_bound.pgy" <<'PGY'
+struct Rule {
+    let name: String;
+    let weight: Int;
+}
+
+func Main() -> Void {
+    var rules: Array<Rule> = [];
+    ArrayPush(rules, Rule("a" + ToString(1), 3));
+    ArrayPush(rules, Rule("b" + ToString(2), 5));
+    var total: Int = 0;
+    for rule in rules {
+        ArraySet(rules, 0, Rule("z" + ToString(9), 1));
+        Log(rule.name);
+        total = total + rule.weight;
+    }
+    Log(total);
+}
+PGY
+
+cat >"$WORK_DIR/outer_name_reused_by_range.pgy" <<'PGY'
+func Main() -> Void {
+    var total: Int = 0;
+    var i: Int = 0;
+    while i < 3 {
+        let v: Int = i * 10;
+        if v > 0 && v < 25 {
+            total = total + v;
+        }
+        i = i + 1;
+    }
+    let xs: Array<Int> = [1, 2, 3];
+    for v in xs {
+        total = total + v;
+    }
+    Log(total);
+}
+PGY
+
 leg_flags() {
     case "$1" in
         native-c) echo "--native-pipeline --backend=c" ;;
@@ -404,6 +506,15 @@ expect_run string_concat_local '>abbccc'
 expect_run one_routine_continue '28'
 expect_run hoisted_calls '30'
 expect_run hoisted_literal_and_field '45'
+# A `let v` read twice in one condition before `for v` reuses the name: the
+# MIR lists one use for both leaves. The route refused it until 2026-12-09.
+expect_run outer_name_reused_by_range '36'
+# An Array<record> walk binds a shallow view of each element, as `let rule =
+# rules[i]` does; the route refused every record element until 2026-12-09.
+expect_run record_elements $'12\n-1\na1\nb2\nc3\n6'
+# A set on an Array<Int> frees nothing the element owns, so it does not
+# refuse the walk; a set on an Array that can hold the element does.
+expect_run record_sets_int_array $'1\n0\nc3'
 
 # expect_asan NAME: the general emitter's C of NAME, built with ASan, prints
 # the expected output with no freed-memory access. The general emitter does
@@ -419,7 +530,8 @@ expect_asan() {
     [[ "$status" == 0 ]] || { cat "$WORK_DIR/$name-asan.err" >&2; fail "$name failed under ASan"; }
     cmp -s "$WORK_DIR/$name.expected" "$WORK_DIR/$name-asan.out" || fail "$name printed other output under ASan"
 }
-for name in string_elements string_push_borrowed string_return_borrowed string_concat_local; do
+for name in string_elements string_push_borrowed string_return_borrowed string_concat_local \
+    record_elements record_sets_int_array; do
     expect_asan "$name"
 done
 
@@ -482,8 +594,39 @@ for backend in c llvm; do
     expect_refused forged_hoist_loop.mir.json "$backend" "LocalRef declaration role or owner is invalid"
 done
 
-# The self-host driver prints a route refusal as a CODEGEN ERROR artifact.
-for name in string_pop_while_bound string_set_while_bound; do
+# forge_reuse OUT MODE: in outer_name_reused_by_range, either the condition
+# that reads the outer `v` loses its use of `v` (its leaves resolve to
+# nothing), or the `i = i + 1` row gains one (a use with no leaf).
+forge_reuse() {
+    python3 - "$WORK_DIR/outer_name_reused_by_range.mir.json" "$WORK_DIR/$1" "$2" <<'PY'
+import json, sys
+source, out, mode = sys.argv[1:4]
+mir = json.load(open(source))
+routine = next(r for r in mir["routines"] if r["name"] == "Main")
+rows = [i for b in routine["blocks"] for i in b["instructions"]]
+def outer(name):
+    return name == "v" or name.startswith("v.")
+reader = next(i for i in rows if i["kind"] == "branch" and any(outer(u) for u in i.get("uses", [])))
+if mode == "drop":
+    reader["uses"] = [u for u in reader["uses"] if not outer(u)]
+else:
+    step = next(i for i in rows if (i.get("result") or "").startswith("i.") and i["kind"] != "phi"
+                and i.get("uses"))
+    step["uses"] = step["uses"] + [next(u for u in reader["uses"] if outer(u))]
+json.dump(mir, open(out, "w"))
+PY
+}
+forge_reuse forged_reuse_drop.mir.json drop
+forge_reuse forged_reuse_extra.mir.json extra
+for backend in c llvm; do
+    expect_refused forged_reuse_drop.mir.json "$backend" "range LocalRef binding is invalid"
+    expect_refused forged_reuse_extra.mir.json "$backend" "range LocalRef binding is invalid"
+done
+
+# The self-host driver prints a route refusal as a CODEGEN ERROR artifact. A
+# record element's String and Array fields are the element's, so a set in
+# the body is refused as for a String walk.
+for name in string_pop_while_bound string_set_while_bound record_set_while_bound; do
     (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$WORK_REL/$name.pgy" \
         -o "$WORK_REL/$name.mir.json") >"$WORK_DIR/$name.mir.log" 2>&1 ||
         fail "$name did not lower to MIR"
@@ -502,4 +645,4 @@ for name in string_pop_while_bound string_set_while_bound; do
     done
 done
 
-echo "[$LABEL] 14 programs equal on four legs, 4 String walks under ASan; 4 forged MIR and 2 releasing String walks refused: PASS"
+echo "[$LABEL] 17 programs equal on four legs, 4 String walks and 2 record walks under ASan; 6 forged MIR and 3 releasing walks refused: PASS"

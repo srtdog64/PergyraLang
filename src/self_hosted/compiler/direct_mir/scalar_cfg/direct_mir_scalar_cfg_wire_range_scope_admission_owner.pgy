@@ -26,7 +26,15 @@ func DirectMirScalarCfgWireRangeScopesReady(
         );
         let sequence: MirExpressionGraphSequence =
             DirectMirScalarCfgExpressionSequence(object_table);
-        var matching_nodes: Int = 0;
+        // Per range binding name: the leaves no iteration ref resolves and
+        // the SSA uses of that name. One use entry stands for every leaf of
+        // its value in the instruction (`v > 0 && v < 9` has two leaves and
+        // one use), so a name's leaves and uses must be present together.
+        var name_leaves: Array<Int> = [];
+        var name_uses: Array<Int> = [];
+        while ArrayLength(name_leaves) < range_count {
+            ArrayPush(name_leaves, 0); ArrayPush(name_uses, 0);
+        }
         var direct_nodes: Int = 0;
         var bound_nodes: Int = 0;
         let branch_range: DirectMirScalarCfgRangeIterationFact =
@@ -41,9 +49,7 @@ func DirectMirScalarCfgWireRangeScopesReady(
                     sequence.arena.topology.node_kinds[node] ==
                         AstExpressionNodeLeaf();
                 let text: String = sequence.arena.node_texts[node];
-                if is_leaf && DirectMirScalarCfgRangeBindingNameKnown(
-                    facts, text
-                ) { matching_nodes = matching_nodes + 1; }
+                var iteration_leaf: Bool = false;
                 if direct_ref != "" {
                     let fact: DirectMirScalarCfgRangeIterationFact =
                         DirectMirScalarCfgRangeFactAtExpectedLocalRef(
@@ -57,6 +63,7 @@ func DirectMirScalarCfgWireRangeScopesReady(
                                 index, facts, fact, block
                             ) { return false; }
                         direct_nodes = direct_nodes + 1;
+                        iteration_leaf = true;
                     } else if branch_range.valid && is_leaf &&
                         branch_range.stop_local_ref != "" &&
                         direct_ref == branch_range.stop_local_ref {
@@ -71,6 +78,13 @@ func DirectMirScalarCfgWireRangeScopesReady(
                         return false;
                     }
                 }
+                var name_row: Int = 0;
+                while is_leaf && !iteration_leaf && name_row < range_count {
+                    if facts.binding_names[name_row] == text {
+                        ArraySet(name_leaves, name_row, name_leaves[name_row] + 1);
+                    }
+                    name_row = name_row + 1;
+                }
                 node = node + 1;
             }
             if direct_nodes + bound_nodes !=
@@ -78,7 +92,6 @@ func DirectMirScalarCfgWireRangeScopesReady(
                 return false;
             }
         } else if wire.expr0_counts[instruction] != 0 { return false; }
-        var matching_uses: Int = 0;
         var use_entry: Int = 0;
         while use_entry < MirRoutineInstructionUseCountAtGlobal(use_facts, global) {
             let use_opt: Option<String> = MirRoutineInstructionUseAtGlobal(
@@ -86,8 +99,7 @@ func DirectMirScalarCfgWireRangeScopesReady(
             );
             if IsSome(use_opt) {
                 var fact_row: Int = 0;
-                var matched: Bool = false;
-                while fact_row < DirectMirScalarCfgRangeFactCount(facts) {
+                while fact_row < range_count {
                     if MirSsaNameMatches(
                         UnwrapOption(use_opt),
                         facts.binding_names[fact_row], true
@@ -97,15 +109,21 @@ func DirectMirScalarCfgWireRangeScopesReady(
                         if DirectMirScalarCfgRangeOwnsDirectUseBlock(
                             index, facts, fact, block
                         ) { return false; }
-                        matched = true;
+                        ArraySet(name_uses, fact_row, name_uses[fact_row] + 1);
                     }
                     fact_row = fact_row + 1;
                 }
-                if matched { matching_uses = matching_uses + 1; }
             }
             use_entry = use_entry + 1;
         }
-        if matching_nodes != direct_nodes + matching_uses { return false; }
+        // A leaf of a range name with neither an iteration ref nor an SSA
+        // use is unresolved; a use without a leaf names no expression.
+        var check_row: Int = 0;
+        while check_row < range_count {
+            if (name_leaves[check_row] > 0 && name_uses[check_row] == 0) ||
+                (name_leaves[check_row] == 0 && name_uses[check_row] > 0) { return false; }
+            check_row = check_row + 1;
+        }
         instruction = instruction + 1;
     }
     return true;
