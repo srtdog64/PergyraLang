@@ -14,15 +14,14 @@ Every run keeps a 14 GiB address-space limit and 1,800 s per target.
 |---|---|---:|---:|---:|---|
 | `ccbd03707` | W1, producer | 1:07.92 | 60.44 s | 5,544,020 | Published the input |
 | `ccbd03707` | C / LLVM | 1:31.96 / 1:29.22 | 79.10 / 75.97 s | 11,195,864 / 11,195,812 | Exit 1 at collection ownership transition 7689 |
+| `7e250161a` | C / LLVM | 1:13.28 / 1:13.59 | 68.47 / 68.82 s | 5,367,444 / 5,367,316 | Same stop |
 
-[Run](../evidence/2026-12-09_fixed_drv2_input_regenerated.md). RSS climbs
-from 3.3 GiB at 53 s to 10.7 GiB at the stop (90 s) and is still rising;
-the later stages never ran. Memory is the next limit, and time and
-memory are now reduced together
+Runs: [input](../evidence/2026-12-09_fixed_drv2_input_regenerated.md),
+[builtin table and dominators](../evidence/2026-12-09_drv2_builtin_table_and_immediate_dominators.md).
+Peak RSS fell 52% and the stop did not move, so the later stages are still
+unmeasured. Time and memory are reduced together
 ([decision](../decisions/2026-12-09_compile_time_and_memory_together.md)).
-On the old input (`ab7d3d61…`, 363,248,436 bytes) the last stop was 7564 at
-1:11 after the repeated-work change ([run](../evidence/2026-12-08_drv2_consumer_repeated_work.md));
-stops on the two inputs are not compared.
+Stops on the old input (`ab7d3d61…`, last 7564) are not compared.
 
 ## Default-route parity
 
