@@ -2,6 +2,46 @@
 
 import "local_ref_fact_owner.pgy";
 
+// Lane `lane` of `rows` (0: expr0 against `graphs`, 1: expr1 against the
+// secondary graphs): dense in instruction order, every node inside its
+// instruction's graph, every ref well formed. An expr1 row has refs only
+// when its graph has a root.
+func SelfMirInstructionLocalRefLaneReady(
+    rows: SelfMirInstructionLocalRefRows, lane: Int,
+    graphs: SelfMirExpressionGraphRows, instruction_count: Int
+) -> Bool {
+    var cursor: Int = 0;
+    var row: Int = 0;
+    while row < instruction_count {
+        var start: Int = rows.expr0_starts[row];
+        var count: Int = rows.expr0_counts[row];
+        if lane == 1 { start = rows.expr1_starts[row]; count = rows.expr1_counts[row]; }
+        if start != cursor || count < 0 ||
+            (lane == 1 && count > 0 && graphs.has_roots[row] != 1) {
+            return false;
+        }
+        var index: Int = cursor;
+        while index < cursor + count {
+            var valid: Bool = false;
+            if lane == 0 {
+                valid = rows.expr0_nodes[index] >= 0 &&
+                    rows.expr0_nodes[index] < graphs.node_counts[row] &&
+                    SelfMirLocalRefValid(rows.expr0_refs[index]);
+            } else {
+                valid = rows.expr1_nodes[index] >= 0 &&
+                    rows.expr1_nodes[index] < graphs.node_counts[row] &&
+                    SelfMirLocalRefValid(rows.expr1_refs[index]);
+            }
+            if !valid { return false; }
+            index = index + 1;
+        }
+        cursor = cursor + count;
+        row = row + 1;
+    }
+    if lane == 1 { return cursor == ArrayLength(rows.expr1_nodes); }
+    return cursor == ArrayLength(rows.expr0_nodes);
+}
+
 func SelfMirInstructionLocalRefRowsReady(
     rows: SelfMirInstructionLocalRefRows,
     graphs: SelfMirExpressionGraphRows,
@@ -15,50 +55,12 @@ func SelfMirInstructionLocalRefRowsReady(
         ArrayLength(rows.expr0_nodes) != ArrayLength(rows.expr0_refs) ||
         instruction_count != ArrayLength(rows.expr1_starts) ||
         instruction_count != ArrayLength(rows.expr1_counts) ||
-        ArrayLength(rows.expr1_nodes) != ArrayLength(rows.expr1_refs) {
+        ArrayLength(rows.expr1_nodes) != ArrayLength(rows.expr1_refs) ||
+        !SelfMirInstructionLocalRefLaneReady(rows, 0, graphs, instruction_count) ||
+        !SelfMirInstructionLocalRefLaneReady(
+            rows, 1, secondary_graphs, instruction_count) {
         return false;
     }
-    var cursor: Int = 0;
-    var row: Int = 0;
-    while row < instruction_count {
-        if rows.expr0_starts[row] != cursor || rows.expr0_counts[row] < 0 {
-            return false;
-        }
-        var use_entry: Int = 0;
-        while use_entry < rows.expr0_counts[row] {
-            let index: Int = cursor + use_entry;
-            if rows.expr0_nodes[index] < 0 ||
-                rows.expr0_nodes[index] >= graphs.node_counts[row] ||
-                !SelfMirLocalRefValid(rows.expr0_refs[index]) {
-                return false;
-            }
-            use_entry = use_entry + 1;
-        }
-        cursor = cursor + rows.expr0_counts[row];
-        row = row + 1;
-    }
-    if cursor != ArrayLength(rows.expr0_nodes) { return false; }
-    cursor = 0;
-    row = 0;
-    while row < instruction_count {
-        if rows.expr1_starts[row] != cursor || rows.expr1_counts[row] < 0 ||
-            (rows.expr1_counts[row] > 0 && secondary_graphs.has_roots[row] != 1) {
-            return false;
-        }
-        var use_entry: Int = 0;
-        while use_entry < rows.expr1_counts[row] {
-            let index: Int = cursor + use_entry;
-            if rows.expr1_nodes[index] < 0 ||
-                rows.expr1_nodes[index] >= secondary_graphs.node_counts[row] ||
-                !SelfMirLocalRefValid(rows.expr1_refs[index]) {
-                return false;
-            }
-            use_entry = use_entry + 1;
-        }
-        cursor = cursor + rows.expr1_counts[row];
-        row = row + 1;
-    }
-    if cursor != ArrayLength(rows.expr1_nodes) { return false; }
     var primary: Int = 0;
     while primary < instruction_count {
         if rows.source_statement_syntax_ids[primary] < 0 { return false; }
