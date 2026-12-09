@@ -18,6 +18,7 @@ import "../ast_expression/ast_expression_storage_place_identity_owner.pgy";
 import "../ast_body_flow_verdict_owner.pgy";
 import "ast_collection_aggregate_carrier_identity_owner.pgy";
 import "ast_collection_aggregate_field_pack_restoration_owner.pgy";
+import "ast_collection_surface_order_readiness_owner.pgy";
 
 // A whole aggregate assignment is a restoration only when its nominal
 // constructor puts every directly-owned Array<String> field back into the
@@ -32,6 +33,7 @@ func SemanticAstCollectionAggregateStringArraysReconstructedAt(
     ref resolved_leaf_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref facts: SemanticAstCollectionExclusiveValueFacts,
+    ref order: SemanticAstCollectionSurfaceOrderReadiness,
     function_id: Int, syntax_id: Int,
     value_node: Int, target_node: Int, target_binding_id: Int
 ) -> Bool {
@@ -51,18 +53,9 @@ func SemanticAstCollectionAggregateStringArraysReconstructedAt(
     if !call.ok || ArrayLength(call.argument_nodes) == 0 {
         return false;
     }
-    var surface_matches: Int = 0;
-    var surface_row: Int = -1;
-    var surface: Int = 0;
-    while surface < ArrayLength(surfaces.node_ids) {
-        if surfaces.node_ids[surface] == syntax_id &&
-            surfaces.function_node_ids[surface] == function_id {
-            surface_matches = surface_matches + 1;
-            surface_row = surface;
-        }
-        surface = surface + 1;
-    }
-    if surface_matches != 1 { return false; }
+    let surface_row: Int = SemanticAstCollectionSurfaceRowInFunction(
+        order, surfaces, function_id, syntax_id);
+    if surface_row < 0 { return false; }
     var constructor_row: Int = -1;
     var tracked_fields: Int = 0;
     var ordinal: Int = 0;

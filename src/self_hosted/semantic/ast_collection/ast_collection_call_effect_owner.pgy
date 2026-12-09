@@ -41,6 +41,7 @@ func SemanticAstCollectionCallEffectFactsFromResolvedFacts(
     var formal_non_deep: HashMap<String, Int> = MapNew();
     var formal_descriptor_retiring: HashMap<String, Int> = MapNew();
     var constructor_inputs: SemanticAstCollectionConstructorFieldInputs = SemanticAstCollectionConstructorFieldInputsEmpty();
+    constructor_inputs.surface_order = SemanticAstCollectionSurfaceOrderReadinessFor(surfaces, false);
     var retention: SemanticAstCollectionFormalDescriptorRetention =
         SemanticAstCollectionFormalDescriptorRetentionEmpty();
     var parents: Array<Int> = [];

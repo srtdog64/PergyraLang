@@ -142,24 +142,17 @@ func SemanticAstCollectionAggregateReleasePlanCallInventory(
 // Expression-graph edge identity and source-syntax identity are different ID
 // spaces.  This plan inventory is the sole bridge between them; consumers may
 // not treat an edge node as a syntax node merely because both are Int values.
+// The sealed call-row index reads the edge column the inventory appended in
+// ascending order.
 func SemanticAstCollectionAggregateReleasePlanCallRowForEdge(
     ref plan: SemanticAstCollectionAggregateReleasePlan, edge_node: Int
 ) -> Int {
-    if edge_node < 0 ||
-        ArrayLength(plan.call_edge_nodes) !=
+    if ArrayLength(plan.call_edge_nodes) !=
             ArrayLength(plan.call_syntax_ids) {
         return -1;
     }
-    var found: Int = -1;
-    var row: Int = 0;
-    while row < ArrayLength(plan.call_edge_nodes) {
-        if plan.call_edge_nodes[row] == edge_node {
-            if found >= 0 { return -1; }
-            found = row;
-        }
-        row = row + 1;
-    }
-    return found;
+    return SemanticAstCollectionAggregateReleaseCallRowForEdgeIndexed(
+        plan.call_index, plan.call_edge_nodes, edge_node);
 }
 
 func SemanticAstCollectionAggregateReleasePlanSyntaxForEdge(

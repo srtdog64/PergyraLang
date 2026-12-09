@@ -2,20 +2,13 @@
 
 import "ast_collection_assignment_definition_owner.pgy";
 import "ast_collection_constructor_storage_escape_owner.pgy";
-
-struct SemanticAstCollectionConstructorFieldInputProducer {
-    ok: Bool;
-    kind: Int;
-    definition_row: Int;
-    definition_id: Int;
-    binding_id: Int;
-}
+import "ast_collection_surface_order_readiness_owner.pgy";
 
 func SemanticAstCollectionConstructorNamedVacantAt(
     artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref definitions: SemanticAstCollectionDefinitionFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts, slot: Int, argument: Int,
-    binding_row: Int, ref current: Array<Int>
+    binding_row: Int, ref current: Array<Int>, ref order: SemanticAstCollectionSurfaceOrderReadiness
 ) -> Bool {
     if !SemanticAstLocalBindingIdentityRowsReady(locals, inferred_types) || !definitions.ok || !surfaces.ok ||
         locals.artifact_node_count != artifact.count || surfaces.artifact_node_count != artifact.count ||
@@ -107,8 +100,29 @@ func SemanticAstCollectionConstructorNamedVacantAt(
     if !found || selected_call < 0 { return false; }
     // These are admitted surface intervals, not a raw AST/program rescan.
     // Reject every earlier use, including alias initialization and read calls.
-    var previous_root: Int = -1;
-    var prefix: Int = 0;
+    // Ordered lanes before the first surface after the source need only the
+    // root order their readiness holds; the walk starts after them.
+    let start: Int = SemanticAstCollectionSurfaceLaneAfter(order, surfaces, source);
+    if start < 0 || start > slot { return false; }
+    var back: Int = start - 1;
+    while back >= 0 && !surfaces.expression_graph.has_roots[back] { back = back - 1; }
+    var start_root: Int = -1;
+    if back >= 0 { start_root = surfaces.expression_graph.roots[back]; }
+    let clear: Bool = SemanticAstCollectionConstructorNamedVacantPrefixClear(
+        artifact, locals, inferred_types, surfaces, slot, source, scope, binding_row, start, start_root);
+    if order.verify_reuse && start > 0 && clear != SemanticAstCollectionConstructorNamedVacantPrefixClear(
+        artifact, locals, inferred_types, surfaces, slot, source, scope, binding_row, 0, -1) { return false; }
+    return clear;
+}
+
+// No lane from `start` up to `slot` mentions the binding after its source.
+func SemanticAstCollectionConstructorNamedVacantPrefixClear(
+    artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, slot: Int, source: Int, scope: Int, binding_row: Int,
+    start: Int, start_root: Int
+) -> Bool {
+    var previous_root: Int = start_root;
+    var prefix: Int = start;
     while prefix < slot {
         let surface: Int = prefix / 3;
         let syntax_id: Int = surfaces.node_ids[surface];

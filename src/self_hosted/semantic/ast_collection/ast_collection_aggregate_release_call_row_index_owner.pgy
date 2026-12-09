@@ -6,10 +6,13 @@
 // afterwards, so the plan build seals this index right after it. For the
 // syntax, call node and call target columns it keeps the first row holding
 // each key and, per row, the next row with the same key: following a chain
-// visits the rows a scan of that column would match, in the same order. A
-// read is refused when the column's length differs from the sealed row
-// count. In verification mode every first-row read replays the column scan
-// and a chain that differs refuses. Production seals with verification off.
+// visits the rows a scan of that column would match, in the same order. The
+// inventory appends edge nodes in strictly ascending order; the seal checks
+// that, and an edge row is then read by binary search. Columns that are not
+// in that order leave the index unsealed. A read is refused when the
+// column's length differs from the sealed row count. In verification mode
+// every read replays the column scan and a chain or edge row that differs
+// refuses. Production seals with verification off.
 //
 // The index keeps its maps as its own fields: the native parameter-flow
 // analysis does not prove the return backing of a plan that holds a map two
@@ -65,11 +68,19 @@ func SemanticAstCollectionAggregateReleaseCallRowIndexEmpty(
 
 func SemanticAstCollectionAggregateReleaseCallRowIndexFor(
     ref syntax_ids: Array<Int>, ref call_nodes: Array<Int>,
-    ref target_ids: Array<Int>, verify_reuse: Bool
+    ref target_ids: Array<Int>, ref edge_nodes: Array<Int>, verify_reuse: Bool
 ) -> SemanticAstCollectionAggregateReleaseCallRowIndex {
     let count: Int = ArrayLength(syntax_ids);
-    if ArrayLength(call_nodes) != count || ArrayLength(target_ids) != count {
+    if ArrayLength(call_nodes) != count || ArrayLength(target_ids) != count ||
+        ArrayLength(edge_nodes) != count {
         return SemanticAstCollectionAggregateReleaseCallRowIndexEmpty();
+    }
+    var ordered: Int = 1;
+    while ordered < count {
+        if edge_nodes[ordered - 1] >= edge_nodes[ordered] {
+            return SemanticAstCollectionAggregateReleaseCallRowIndexEmpty();
+        }
+        ordered = ordered + 1;
     }
     var syntax_first: HashMap<String, Int> = MapNew();
     var syntax_next: Array<Int> = [];
@@ -117,4 +128,41 @@ func SemanticAstCollectionAggregateReleaseCallRowFirst(
     }
     if expected != -1 { return -2; }
     return first;
+}
+
+// The one row whose edge is `edge_node`, by binary search over the edge
+// column the seal found strictly ascending: -1 when there is none or the
+// read is refused, as the scan answers -1 for an edge two rows hold.
+func SemanticAstCollectionAggregateReleaseCallRowForEdgeIndexed(
+    ref index: SemanticAstCollectionAggregateReleaseCallRowIndex,
+    ref edge_nodes: Array<Int>, edge_node: Int
+) -> Int {
+    let count: Int = index.row_count;
+    if !index.sealed || ArrayLength(edge_nodes) != count || edge_node < 0 {
+        return -1;
+    }
+    var low: Int = 0;
+    var high: Int = count;
+    while low < high {
+        let middle: Int = low + ((high - low) / 2);
+        if edge_nodes[middle] < edge_node {
+            low = middle + 1;
+        } else {
+            high = middle;
+        }
+    }
+    var found: Int = -1;
+    if low < count && edge_nodes[low] == edge_node { found = low; }
+    if !index.verify_reuse { return found; }
+    var scanned: Int = -1;
+    var row: Int = 0;
+    while row < count {
+        if edge_nodes[row] == edge_node {
+            if scanned >= 0 { return -1; }
+            scanned = row;
+        }
+        row = row + 1;
+    }
+    if scanned != found { return -1; }
+    return found;
 }

@@ -98,23 +98,23 @@ func SemanticAstCollectionAggregateConstructorFieldArgument(
     if !IsSome(identity) { return None; }
     let constructor: Int = UnwrapOption(identity);
     var selected: Int = -1;
-    var row: Int = 0;
-    while row < ArrayLength(plan.call_nodes) {
-        if plan.call_nodes[row] == call_node {
-            let field: Option<Int> =
-                SemanticAstNominalConstructorArgumentFieldIndexAt(
-                    constructors, constructor,
-                    plan.call_ordinals[row]
-                );
-            if !IsSome(field) { return None; }
-            let flat: Int = constructors.param_starts[constructor] +
-                UnwrapOption(field);
-            if constructors.field_source_syntax_ids[flat] == field_id {
-                if selected >= 0 { return None; }
-                selected = row;
-            }
+    // The call node's rows, through the sealed call-row index's node chain.
+    var row: Int = SemanticAstCollectionAggregateReleaseCallRowFirst(plan.call_index,
+        plan.call_index.node_first, plan.call_index.node_next, plan.call_nodes, call_node);
+    while row >= 0 {
+        let field: Option<Int> =
+            SemanticAstNominalConstructorArgumentFieldIndexAt(
+                constructors, constructor,
+                plan.call_ordinals[row]
+            );
+        if !IsSome(field) { return None; }
+        let flat: Int = constructors.param_starts[constructor] +
+            UnwrapOption(field);
+        if constructors.field_source_syntax_ids[flat] == field_id {
+            if selected >= 0 { return None; }
+            selected = row;
         }
-        row = row + 1;
+        row = plan.call_index.node_next[row];
     }
     if selected < 0 { return None; }
     return Some(selected);

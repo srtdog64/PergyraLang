@@ -87,6 +87,10 @@ func SemanticAstCollectionAggregateReleasePlanUnique(
     ref assignments: SemanticAstAssignmentFacts,
     ref exclusive_values: SemanticAstCollectionExclusiveValueFacts
 ) -> Bool {
+    // Demand pairs ask the borrowed signature table about the binding of an
+    // input many times: scan it once per input, on first use (-2 before).
+    var input_param_rows: Array<Int> = [];
+    while ArrayLength(input_param_rows) < ArrayLength(inputs.binding_ids) { ArrayPush(input_param_rows, -2); }
     var row: Int = 0;
     while row < ArrayLength(plan.constructor_input_rows) {
         let input: Int = plan.constructor_input_rows[row];
@@ -152,9 +156,12 @@ func SemanticAstCollectionAggregateReleasePlanUnique(
                     if !disjoint_source_fields &&
                         inputs.binding_ids[prior_input] ==
                             inputs.binding_ids[input] {
+                        if input_param_rows[input] == -2 {
+                            input_param_rows[input] = SemanticAstFunctionParamRowForNode(signatures, inputs.binding_ids[input]);
+                        }
                         disjoint_source_fields =
                             SemanticAstCollectionAggregateNamedBindingFieldsDisjoint(
-                                signatures, constructors, locals,
+                                signatures, input_param_rows[input], constructors, locals,
                                 inferred_types, exclusive_values,
                                 inputs.binding_ids[input], source,
                                 inputs.field_ids[prior_input],

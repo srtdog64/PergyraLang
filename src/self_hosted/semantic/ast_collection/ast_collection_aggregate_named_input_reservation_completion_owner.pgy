@@ -108,7 +108,8 @@ func SemanticAstCollectionAggregateReleaseReserveAtCompletion(
                     field.field_row != call_effects.constructor_inputs.field_rows[input] ||
                     call_effects.constructor_inputs.surface_slots[input] / 3 != surface_row ||
                     !SemanticAstCollectionConstructorNamedVacantAt(artifact, locals, inferred_types, definitions, surfaces,
-                        call_effects.constructor_inputs.surface_slots[input], edge.argument_node, binding, current_definitions) {
+                        call_effects.constructor_inputs.surface_slots[input], edge.argument_node, binding, current_definitions,
+                        call_effects.constructor_inputs.surface_order) {
                     return SemanticAstCollectionAggregateReleaseError("aggregate_release_source_unproved", syntax_id, call_node);
                 }
             } else {

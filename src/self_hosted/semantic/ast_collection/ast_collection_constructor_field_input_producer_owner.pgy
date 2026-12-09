@@ -4,11 +4,19 @@ import "ast_collection_assignment_definition_owner.pgy";
 import "ast_collection_constructor_storage_escape_owner.pgy";
 import "ast_collection_constructor_named_vacant_owner.pgy";
 
+struct SemanticAstCollectionConstructorFieldInputProducer {
+    ok: Bool;
+    kind: Int;
+    definition_row: Int;
+    definition_id: Int;
+    binding_id: Int;
+}
+
 func SemanticAstCollectionConstructorFieldInputProducerAt(
     artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref definitions: SemanticAstCollectionDefinitionFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts, slot: Int, argument: Int,
-    binding_row: Int, ref current: Array<Int>
+    binding_row: Int, ref current: Array<Int>, ref order: SemanticAstCollectionSurfaceOrderReadiness
 ) -> SemanticAstCollectionConstructorFieldInputProducer {
     var producer: SemanticAstCollectionConstructorFieldInputProducer = SemanticAstCollectionConstructorFieldInputProducer(false, 0, -1, 0, 0);
     if slot < 0 || slot >= ArrayLength(surfaces.expression_graph.roots) || slot / 3 >= ArrayLength(surfaces.function_node_ids) ||
@@ -21,7 +29,7 @@ func SemanticAstCollectionConstructorFieldInputProducerAt(
             locals.function_node_ids[binding_row] != surfaces.function_node_ids[slot / 3] { return producer; }
         producer.kind = 1; producer.definition_row = definition;
         producer.definition_id = definitions.syntax_ids[definition]; producer.binding_id = locals.node_ids[binding_row];
-        if SemanticAstCollectionConstructorNamedVacantAt(artifact, locals, inferred_types, definitions, surfaces, slot, argument, binding_row, current) {
+        if SemanticAstCollectionConstructorNamedVacantAt(artifact, locals, inferred_types, definitions, surfaces, slot, argument, binding_row, current, order) {
             producer.kind = 3;
         }
     } else if SemanticAstCollectionOwnershipLiteralIsEmpty(surfaces.expression_graph, argument) { producer.kind = 2; }

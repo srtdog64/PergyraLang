@@ -152,7 +152,7 @@ func SemanticAstCollectionAggregateNamedLineageFieldsDisjoint(
 }
 
 func SemanticAstCollectionAggregateNamedBindingFieldsDisjoint(
-    ref signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts, param_row: Int,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>,
@@ -165,8 +165,13 @@ func SemanticAstCollectionAggregateNamedBindingFieldsDisjoint(
         left_field_id == right_field_id {
         return false;
     }
-    var source_type: Option<String> =
-        SemanticAstFunctionParamTypeForNode(signatures, binding_id);
+    // `param_row` is the row SemanticAstFunctionParamRowForNode selects for
+    // the binding, scanned once per input by the uniqueness check.
+    if param_row >= 0 && (param_row >= ArrayLength(signatures.param_node_ids) ||
+        param_row >= ArrayLength(signatures.param_types) ||
+        signatures.param_node_ids[param_row] != binding_id) { return false; }
+    var source_type: Option<String> = None;
+    if param_row >= 0 { source_type = Some(Concat("", signatures.param_types[param_row])); }
     if !IsSome(source_type) {
         if !locals.ok || ArrayLength(locals.node_ids) !=
                 ArrayLength(inferred_types) {

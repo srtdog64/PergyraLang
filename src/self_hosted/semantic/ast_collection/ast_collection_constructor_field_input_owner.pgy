@@ -24,6 +24,7 @@ struct SemanticAstCollectionConstructorFieldInputs {
     definition_rows: Array<Int>;
     definition_ids: Array<Int>;
     binding_ids: Array<Int>;
+    surface_order: SemanticAstCollectionSurfaceOrderReadiness;
 }
 
 // Exclude only known non-ArrayString inputs. Unknown leaves and value-producing calls
@@ -46,7 +47,7 @@ func SemanticAstCollectionConstructorFieldInputCandidate(
 func SemanticAstCollectionConstructorFieldInputsEmpty() -> SemanticAstCollectionConstructorFieldInputs {
     let ints: Array<Int> = [];
     return SemanticAstCollectionConstructorFieldInputs(true, 0, 0, ints, ints, ints, ints, ints,
-        ints, ints, ints, ints, ints, ints, ints, ints, ints, ints, ints);
+        ints, ints, ints, ints, ints, ints, ints, ints, ints, ints, ints, SemanticAstCollectionSurfaceOrderReadiness(false, false, -1, -1));
 }
 
 // 0 unproved; 1 named storage; 2 inline empty; 3 named vacant joint capture.
@@ -125,7 +126,7 @@ func SemanticAstCollectionConstructorFieldInputRecord(
     }
     if facts.artifact_node_count != artifact.count || facts.artifact_identity_digest != artifact.identity_digest { return false; }
     let producer: SemanticAstCollectionConstructorFieldInputProducer = SemanticAstCollectionConstructorFieldInputProducerAt(
-        artifact, locals, inferred_types, definitions, surfaces, slot, edge.argument_node, binding_row, current);
+        artifact, locals, inferred_types, definitions, surfaces, slot, edge.argument_node, binding_row, current, facts.surface_order);
     if !producer.ok { return false; }
     ArrayPush(facts.surface_slots, slot); ArrayPush(facts.function_ids, surfaces.function_node_ids[slot / 3]);
     ArrayPush(facts.intent_ids, surfaces.intent_node_ids[slot / 3]);
@@ -188,7 +189,7 @@ func SemanticAstCollectionConstructorFieldInputsPendingReady(
                             var binding_row: Int = -1;
                             if binding.ok && SemanticAstCollectionOwnershipIsStringArray(binding.type_name) { binding_row = binding.row; }
                             let producer: SemanticAstCollectionConstructorFieldInputProducer = SemanticAstCollectionConstructorFieldInputProducerAt(
-                                artifact, locals, inferred_types, definitions, surfaces, slot, edge.argument_node, binding_row, current);
+                                artifact, locals, inferred_types, definitions, surfaces, slot, edge.argument_node, binding_row, current, facts.surface_order);
                             if !producer.ok || facts.producer_kinds[row] != producer.kind || facts.definition_rows[row] != producer.definition_row ||
                                 facts.definition_ids[row] != producer.definition_id || facts.binding_ids[row] != producer.binding_id { return false; }
                             row = row + 1;

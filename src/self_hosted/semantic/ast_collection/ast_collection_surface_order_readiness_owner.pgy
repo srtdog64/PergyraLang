@@ -1,0 +1,116 @@
+// Expression-surface row order for one collection ownership pass (owner of
+// the rows: SemanticAstExpressionSurfaceFacts, which keeps them in producer
+// traversal order by syntax node).
+//
+// A pass that asks many row or lane questions about unchanged surfaces issues
+// this readiness once. `ordered` records that the syntax ids are strictly
+// ascending and that the roots of the rooted lanes are strictly ascending;
+// a read then searches instead of scanning, and the lanes before a syntax id
+// need no root order check. When the surfaces are not in that order the
+// readiness says so and the reads scan from the first lane. A read whose row
+// or lane count differs from the issued one is refused. With verify_reuse
+// every read also runs the scan, and a different answer is refused.
+
+import "../ast_expression/ast_expression_surface_fact_owner.pgy";
+
+struct SemanticAstCollectionSurfaceOrderReadiness {
+    ordered: Bool;
+    verify_reuse: Bool;
+    row_count: Int;
+    lane_count: Int;
+}
+
+func SemanticAstCollectionSurfaceOrderReadinessFor(
+    ref surfaces: SemanticAstExpressionSurfaceFacts, verify_reuse: Bool
+) -> SemanticAstCollectionSurfaceOrderReadiness {
+    let rows: Int = ArrayLength(surfaces.node_ids);
+    let lanes: Int = ArrayLength(surfaces.expression_graph.roots);
+    var ordered: Bool = ArrayLength(surfaces.function_node_ids) == rows &&
+        lanes == rows * 3 && ArrayLength(surfaces.expression_graph.has_roots) == lanes;
+    var row: Int = 1;
+    while ordered && row < rows {
+        if surfaces.node_ids[row - 1] >= surfaces.node_ids[row] { ordered = false; }
+        row = row + 1;
+    }
+    var previous_root: Int = -1;
+    var lane: Int = 0;
+    while ordered && lane < lanes {
+        if surfaces.expression_graph.has_roots[lane] {
+            if surfaces.expression_graph.roots[lane] <= previous_root { ordered = false; }
+            previous_root = surfaces.expression_graph.roots[lane];
+        }
+        lane = lane + 1;
+    }
+    return SemanticAstCollectionSurfaceOrderReadiness(ordered, verify_reuse, rows, lanes);
+}
+
+func SemanticAstCollectionSurfaceOrderAdmits(
+    ref readiness: SemanticAstCollectionSurfaceOrderReadiness,
+    ref surfaces: SemanticAstExpressionSurfaceFacts
+) -> Bool {
+    return ArrayLength(surfaces.node_ids) == readiness.row_count &&
+        ArrayLength(surfaces.function_node_ids) == readiness.row_count &&
+        ArrayLength(surfaces.expression_graph.roots) == readiness.lane_count &&
+        ArrayLength(surfaces.expression_graph.has_roots) == readiness.lane_count;
+}
+
+// The first row whose syntax id is greater than `syntax_id`, by binary search
+// over ordered rows.
+func SemanticAstCollectionSurfaceRowAfter(
+    ref surfaces: SemanticAstExpressionSurfaceFacts, syntax_id: Int
+) -> Int {
+    var low: Int = 0;
+    var high: Int = ArrayLength(surfaces.node_ids);
+    while low < high {
+        let middle: Int = low + ((high - low) / 2);
+        if surfaces.node_ids[middle] <= syntax_id {
+            low = middle + 1;
+        } else {
+            high = middle;
+        }
+    }
+    return low;
+}
+
+// The one row holding `syntax_id` in `function_id`: -1 when no row or more
+// than one does, or when the read is refused.
+func SemanticAstCollectionSurfaceRowInFunction(
+    ref readiness: SemanticAstCollectionSurfaceOrderReadiness,
+    ref surfaces: SemanticAstExpressionSurfaceFacts,
+    function_id: Int, syntax_id: Int
+) -> Int {
+    if !SemanticAstCollectionSurfaceOrderAdmits(readiness, surfaces) { return -1; }
+    var found: Int = -1;
+    if readiness.ordered {
+        let row: Int = SemanticAstCollectionSurfaceRowAfter(surfaces, syntax_id) - 1;
+        if row >= 0 && surfaces.node_ids[row] == syntax_id &&
+            surfaces.function_node_ids[row] == function_id { found = row; }
+        if !readiness.verify_reuse { return found; }
+    }
+    var matches: Int = 0;
+    var scanned: Int = -1;
+    var scan: Int = 0;
+    while scan < readiness.row_count {
+        if surfaces.node_ids[scan] == syntax_id && surfaces.function_node_ids[scan] == function_id {
+            matches = matches + 1;
+            scanned = scan;
+        }
+        scan = scan + 1;
+    }
+    if matches != 1 { scanned = -1; }
+    if readiness.ordered && scanned != found { return -1; }
+    return scanned;
+}
+
+// The first lane whose surface holds a syntax id greater than `syntax_id`
+// when the rows are ordered, 0 when the reads scan from the first lane, -2
+// when the read is refused. Every rooted lane before an ordered start has a
+// smaller root than the lanes from it on.
+func SemanticAstCollectionSurfaceLaneAfter(
+    ref readiness: SemanticAstCollectionSurfaceOrderReadiness,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, syntax_id: Int
+) -> Int {
+    if !SemanticAstCollectionSurfaceOrderAdmits(readiness, surfaces) { return -2; }
+    if !readiness.ordered { return 0; }
+    return SemanticAstCollectionSurfaceRowAfter(surfaces, syntax_id) * 3;
+}

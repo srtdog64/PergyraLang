@@ -78,6 +78,9 @@ func SemanticAstCollectionAggregateReleaseAliasesReady(
         }
         local_row = local_row + 1;
     }
+    // Each reconstruction check reads a surface row of these unchanged surfaces.
+    let surface_order: SemanticAstCollectionSurfaceOrderReadiness =
+        SemanticAstCollectionSurfaceOrderReadinessFor(surfaces, false);
     var assignment: Int = 0;
     while assignment < ArrayLength(assignments.node_ids) {
         let syntax_id: Int = assignments.node_ids[assignment];
@@ -141,7 +144,7 @@ func SemanticAstCollectionAggregateReleaseAliasesReady(
                 SemanticAstCollectionAggregateStringArraysReconstructedAt(
                     artifact, signatures, constructors, locals,
                     inferred_types, resolved_leaf_types, surfaces,
-                    exclusive_values,
+                    exclusive_values, surface_order,
                     assignments.function_node_ids[assignment], syntax_id,
                     UnwrapOption(value), UnwrapOption(target_node),
                     target_storage);

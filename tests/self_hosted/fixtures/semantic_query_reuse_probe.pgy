@@ -10,8 +10,10 @@
 // test (ast_collection_exclusive_value_exit_flow_owner.pgy), the constructor
 // field input readiness (ast_collection_constructor_field_input_owner.pgy),
 // the release plan call-row index
-// (ast_collection_aggregate_release_call_row_index_owner.pgy) and the
-// parameter node index (ast_signature_param_node_query_owner.pgy).
+// (ast_collection_aggregate_release_call_row_index_owner.pgy) with its edge
+// rows, the parameter node index (ast_signature_param_node_query_owner.pgy)
+// and the surface order readiness with the named vacancy that reads it
+// (ast_collection_surface_order_readiness_owner.pgy).
 // Each invocation owns its parse and analysis; a mutation changes the
 // analysis only after the reused fact was issued from it.
 import "../../../src/self_hosted/parser/program_parse_owner.pgy";
@@ -25,6 +27,7 @@ import "../../../src/self_hosted/semantic/ast_arena_subtree_range_owner.pgy";
 import "../../../src/self_hosted/semantic/ast_collection/ast_collection_exclusive_value_exit_flow_owner.pgy";
 import "../../../src/self_hosted/semantic/ast_collection/ast_collection_constructor_field_input_owner.pgy";
 import "../../../src/self_hosted/semantic/ast_collection/ast_collection_aggregate_release_call_row_index_owner.pgy";
+import "../../../src/self_hosted/semantic/ast_collection/ast_collection_surface_order_readiness_owner.pgy";
 
 // Every node, and two past the arena, reads the same owner from the index as
 // from the per-node scan.
@@ -277,7 +280,214 @@ func SemanticQueryReuseProbeMain(args: Array<String>) -> Void with caps env, io_
         SemanticQueryReuseParamNodeMutation(artifact.count, analysis.signatures, mutation);
         return;
     }
+    if mutation >= 31 && mutation <= 33 {
+        SemanticQueryReuseEdgeRowMutation(mutation);
+        return;
+    }
+    if mutation >= 34 && mutation <= 37 {
+        SemanticQueryReuseSurfaceOrderMutation(artifact.count, analysis, mutation);
+        return;
+    }
+    if mutation == 38 {
+        SemanticQueryReuseNamedVacancyMutation(artifact, analysis);
+        return;
+    }
     Log("unknown mutation"); Exit(2);
+}
+
+// Every edge from -1 to 12 reads the row an edge-column scan selects: -1 for
+// none or for an edge two rows hold.
+func SemanticQueryReuseEdgeRowsAgree(
+    ref index: SemanticAstCollectionAggregateReleaseCallRowIndex, ref edges: Array<Int>
+) -> Bool {
+    var edge: Int = 0 - 1;
+    while edge <= 12 {
+        var scanned: Int = -1;
+        var matches: Int = 0;
+        var row: Int = 0;
+        while row < ArrayLength(edges) {
+            if edges[row] == edge { matches = matches + 1; scanned = row; }
+            row = row + 1;
+        }
+        if matches != 1 { scanned = -1; }
+        if SemanticAstCollectionAggregateReleaseCallRowForEdgeIndexed(index, edges, edge) != scanned {
+            return false;
+        }
+        edge = edge + 1;
+    }
+    return true;
+}
+
+// Release plan edge-row controls on hand-built ascending edges with gaps:
+// production and verification reads equal the scan, an edge written in place
+// out of order is refused only by the replay, a column out of order at the
+// seal leaves the index unsealed, and a grown column is refused.
+func SemanticQueryReuseEdgeRowMutation(mutation: Int) -> Void {
+    let syntax_ids: Array<Int> = [5, 7, 5, 9, 5];
+    let call_nodes: Array<Int> = [3, 3, 4, 4, 3];
+    let target_ids: Array<Int> = [1, 2, 1, 1, 2];
+    var edges: Array<Int> = [1, 2, 4, 7, 11];
+    let production: SemanticAstCollectionAggregateReleaseCallRowIndex =
+        SemanticAstCollectionAggregateReleaseCallRowIndexFor(syntax_ids, call_nodes, target_ids, edges, false);
+    let verified: SemanticAstCollectionAggregateReleaseCallRowIndex =
+        SemanticAstCollectionAggregateReleaseCallRowIndexFor(syntax_ids, call_nodes, target_ids, edges, true);
+    if mutation == 31 {
+        Log(production.sealed && verified.sealed &&
+            SemanticQueryReuseEdgeRowsAgree(production, edges) &&
+            SemanticQueryReuseEdgeRowsAgree(verified, edges));
+        return;
+    }
+    if mutation == 32 {
+        // Rows 1 and 3 now hold edge 7: the search still lands on row 3.
+        ArraySet(edges, 1, 7);
+        let resealed: SemanticAstCollectionAggregateReleaseCallRowIndex =
+            SemanticAstCollectionAggregateReleaseCallRowIndexFor(syntax_ids, call_nodes, target_ids, edges, false);
+        Log(SemanticAstCollectionAggregateReleaseCallRowForEdgeIndexed(production, edges, 7) == 3 &&
+            SemanticAstCollectionAggregateReleaseCallRowForEdgeIndexed(verified, edges, 7) == -1 &&
+            SemanticAstCollectionAggregateReleaseCallRowForEdgeIndexed(verified, edges, 11) == 4 &&
+            !resealed.sealed &&
+            SemanticAstCollectionAggregateReleaseCallRowForEdgeIndexed(resealed, edges, 11) == -1 &&
+            SemanticAstCollectionAggregateReleaseCallRowFirst(resealed,
+                resealed.node_first, resealed.node_next, call_nodes, 3) == -2);
+        return;
+    }
+    let unsealed: SemanticAstCollectionAggregateReleaseCallRowIndex =
+        SemanticAstCollectionAggregateReleaseCallRowIndexEmpty();
+    let before: Int = SemanticAstCollectionAggregateReleaseCallRowForEdgeIndexed(production, edges, 11);
+    let unsealed_read: Int = SemanticAstCollectionAggregateReleaseCallRowForEdgeIndexed(unsealed, edges, 11);
+    ArrayPush(edges, 12);
+    Log(before == 4 && unsealed_read == -1 &&
+        SemanticAstCollectionAggregateReleaseCallRowForEdgeIndexed(production, edges, 11) == -1 &&
+        SemanticAstCollectionAggregateReleaseCallRowForEdgeIndexed(verified, edges, 11) == -1);
+}
+
+// Every syntax id from -1 to two past the artifact reads, through the
+// readiness, the row the row scan selects in the function holding it (and
+// none in a function no row names) and the lane after its rows.
+func SemanticQueryReuseSurfaceOrderAgrees(
+    ref order: SemanticAstCollectionSurfaceOrderReadiness,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, artifact_count: Int
+) -> Bool {
+    var syntax_id: Int = 0 - 1;
+    while syntax_id < artifact_count + 2 {
+        var function_id: Int = 0;
+        var at_or_before: Int = 0;
+        var row: Int = 0;
+        while row < ArrayLength(surfaces.node_ids) {
+            if surfaces.node_ids[row] <= syntax_id { at_or_before = at_or_before + 1; }
+            if surfaces.node_ids[row] == syntax_id { function_id = surfaces.function_node_ids[row]; }
+            row = row + 1;
+        }
+        var matches: Int = 0;
+        var scanned: Int = -1;
+        row = 0;
+        while row < ArrayLength(surfaces.node_ids) {
+            if surfaces.node_ids[row] == syntax_id && surfaces.function_node_ids[row] == function_id {
+                matches = matches + 1;
+                scanned = row;
+            }
+            row = row + 1;
+        }
+        if matches != 1 { scanned = -1; }
+        var lane: Int = 0;
+        if order.ordered { lane = at_or_before * 3; }
+        if SemanticAstCollectionSurfaceRowInFunction(order, surfaces, function_id, syntax_id) != scanned ||
+            SemanticAstCollectionSurfaceRowInFunction(order, surfaces, 0 - 7, syntax_id) != -1 ||
+            SemanticAstCollectionSurfaceLaneAfter(order, surfaces, syntax_id) != lane {
+            return false;
+        }
+        syntax_id = syntax_id + 1;
+    }
+    return true;
+}
+
+// Surface order readiness controls on the parsed program's surfaces:
+// production and verification reads equal the row scan, a syntax id repeated
+// in place is refused only by the replay, grown rows are refused, and
+// surfaces out of order are scanned from the first lane.
+func SemanticQueryReuseSurfaceOrderMutation(
+    artifact_count: Int, inout analysis: SemanticAstArtifactAnalysis, mutation: Int
+) -> Void {
+    let production: SemanticAstCollectionSurfaceOrderReadiness =
+        SemanticAstCollectionSurfaceOrderReadinessFor(analysis.expression_surfaces, false);
+    let verified: SemanticAstCollectionSurfaceOrderReadiness =
+        SemanticAstCollectionSurfaceOrderReadinessFor(analysis.expression_surfaces, true);
+    if ArrayLength(analysis.expression_surfaces.node_ids) < 3 || !production.ordered || !verified.ordered {
+        Log("surface rows not issued in order"); Exit(2);
+    }
+    if mutation == 34 {
+        Log(SemanticQueryReuseSurfaceOrderAgrees(production, analysis.expression_surfaces, artifact_count) &&
+            SemanticQueryReuseSurfaceOrderAgrees(verified, analysis.expression_surfaces, artifact_count));
+        return;
+    }
+    let first: Int = analysis.expression_surfaces.node_ids[0];
+    let second: Int = analysis.expression_surfaces.node_ids[1];
+    let first_function: Int = analysis.expression_surfaces.function_node_ids[0];
+    let function_id: Int = analysis.expression_surfaces.function_node_ids[1];
+    let before: Int = SemanticAstCollectionSurfaceRowInFunction(production, analysis.expression_surfaces, function_id, second);
+    if mutation == 35 {
+        // Rows 0 and 1 now hold one syntax id: the search still finds row 1.
+        ArraySet(analysis.expression_surfaces.node_ids, 0, second);
+        ArraySet(analysis.expression_surfaces.function_node_ids, 0, function_id);
+        Log(before == 1 &&
+            SemanticAstCollectionSurfaceRowInFunction(production, analysis.expression_surfaces, function_id, second) == 1 &&
+            SemanticAstCollectionSurfaceRowInFunction(verified, analysis.expression_surfaces, function_id, second) == -1);
+        return;
+    }
+    if mutation == 36 {
+        ArrayPush(analysis.expression_surfaces.node_ids, artifact_count + 5);
+        ArrayPush(analysis.expression_surfaces.function_node_ids, function_id);
+        Log(before == 1 &&
+            SemanticAstCollectionSurfaceRowInFunction(production, analysis.expression_surfaces, function_id, second) == -1 &&
+            SemanticAstCollectionSurfaceRowInFunction(verified, analysis.expression_surfaces, function_id, second) == -1 &&
+            SemanticAstCollectionSurfaceLaneAfter(production, analysis.expression_surfaces, second) == -2);
+        return;
+    }
+    ArraySet(analysis.expression_surfaces.node_ids, 0, second);
+    ArraySet(analysis.expression_surfaces.node_ids, 1, first);
+    ArraySet(analysis.expression_surfaces.function_node_ids, 0, function_id);
+    ArraySet(analysis.expression_surfaces.function_node_ids, 1, first_function);
+    let unordered: SemanticAstCollectionSurfaceOrderReadiness =
+        SemanticAstCollectionSurfaceOrderReadinessFor(analysis.expression_surfaces, false);
+    Log(!unordered.ordered && SemanticQueryReuseSurfaceOrderAgrees(unordered, analysis.expression_surfaces, artifact_count));
+}
+
+// Named vacancy through the surface order readiness: the production pending
+// inputs of a program with named vacant inputs replay with a verification
+// readiness and with one that walks every lane from the first.
+func SemanticQueryReuseNamedVacancyMutation(
+    artifact: AstTreeArtifact, inout analysis: SemanticAstArtifactAnalysis
+) -> Void {
+    let bundle: SemanticAstBodyTypeBundle = SemanticAstBodyTypeBundleFromAnalysis(artifact, analysis);
+    let definitions: SemanticAstCollectionDefinitionFacts = SemanticAstCollectionDefinitionFactsFromResolvedFacts(
+        artifact, analysis.signatures, analysis.local_bindings, bundle.initializer_types.inferred_type_names,
+        analysis.expression_surfaces, analysis.assignments, bundle.assignment_types);
+    let storage: SemanticAstCollectionStorageAuthorityFacts = SemanticAstCollectionStorageAuthorityFromDefinitions(
+        analysis.signatures, analysis.local_bindings, analysis.expression_surfaces, definitions);
+    let formals: SemanticAstCollectionFormalEffects = SemanticAstCollectionFormalEffectsFromResolvedFacts(
+        artifact, analysis.signatures, analysis.function_scopes, analysis.local_bindings, bundle.initializer_types,
+        analysis.expression_surfaces, analysis.statements, bundle.owned_string_result_domains);
+    if !definitions.ok || !storage.ok || !formals.ok { Log("fixture source facts refused"); Exit(2); }
+    let effects: SemanticAstCollectionCallEffectFacts = SemanticAstCollectionCallEffectFactsFromResolvedFacts(
+        artifact, analysis.signatures, analysis.constructors, analysis.local_bindings, bundle.initializer_types.inferred_type_names,
+        analysis.expression_surfaces, formals.inventory.row_by_formal, formals.inventory.modes, formals.descriptor_effects, definitions, storage);
+    var inputs: SemanticAstCollectionConstructorFieldInputs = effects.constructor_inputs;
+    var vacant: Int = 0;
+    var row: Int = 0;
+    while row < ArrayLength(inputs.producer_kinds) {
+        if inputs.producer_kinds[row] == 3 { vacant = vacant + 1; }
+        row = row + 1;
+    }
+    if !effects.ok || vacant == 0 || !inputs.surface_order.ordered { Log("no named vacant input"); Exit(2); }
+    let lanes: Int = ArrayLength(analysis.expression_surfaces.expression_graph.roots);
+    let rows: Int = ArrayLength(analysis.expression_surfaces.node_ids);
+    inputs.surface_order = SemanticAstCollectionSurfaceOrderReadinessFor(analysis.expression_surfaces, true);
+    let verified: Bool = SemanticAstCollectionConstructorFieldInputsPendingReady(artifact, inputs, analysis.constructors,
+        analysis.local_bindings, bundle.initializer_types.inferred_type_names, definitions, analysis.expression_surfaces);
+    inputs.surface_order = SemanticAstCollectionSurfaceOrderReadiness(false, false, rows, lanes);
+    let walked: Bool = SemanticAstCollectionConstructorFieldInputsPendingReady(artifact, inputs, analysis.constructors,
+        analysis.local_bindings, bundle.initializer_types.inferred_type_names, definitions, analysis.expression_surfaces);
+    Log(verified && walked);
 }
 
 // Every node id from -1 to two past the artifact reads, through the index,
@@ -441,10 +651,11 @@ func SemanticQueryReuseCallRowIndexMutation(mutation: Int) -> Void {
     var syntax_ids: Array<Int> = [5, 7, 5, 9, 5];
     let call_nodes: Array<Int> = [3, 3, 4, 4, 3];
     let target_ids: Array<Int> = [1, 2, 1, 1, 2];
+    let edge_nodes: Array<Int> = [1, 2, 4, 7, 11];
     var production: SemanticAstCollectionAggregateReleaseCallRowIndex =
-        SemanticAstCollectionAggregateReleaseCallRowIndexFor(syntax_ids, call_nodes, target_ids, false);
+        SemanticAstCollectionAggregateReleaseCallRowIndexFor(syntax_ids, call_nodes, target_ids, edge_nodes, false);
     var verified: SemanticAstCollectionAggregateReleaseCallRowIndex =
-        SemanticAstCollectionAggregateReleaseCallRowIndexFor(syntax_ids, call_nodes, target_ids, true);
+        SemanticAstCollectionAggregateReleaseCallRowIndexFor(syntax_ids, call_nodes, target_ids, edge_nodes, true);
     if mutation == 25 {
         Log(production.sealed && verified.sealed &&
             SemanticQueryReuseCallRowsAgree(production,
