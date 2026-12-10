@@ -1,0 +1,72 @@
+// The CFG and active bindings of one in-progress routine.
+import "program_fact_owner.pgy";
+import "../semantic/ast_expression/ast_expression_graph_node_view_owner.pgy";
+
+struct SelfMirRoutineBuild {
+    ok: Bool;
+    diagnostic_message: String;
+    cfg: SelfMirCfgRows;
+    current_block: Int;
+    next_instruction_id: Int;
+    terminated: Array<Int>;
+    local_names: Array<String>;
+    local_types: Array<String>;
+    local_versions: Array<Int>;
+    local_refs: Array<String>;
+}
+
+func SelfMirRoutineLocalIndex(
+    ref build: SelfMirRoutineBuild, name: String
+) -> Option<Int> {
+    var i: Int = ArrayLength(build.local_names) - 1;
+    while i >= 0 {
+        if build.local_names[i] == name { return Some(i); }
+        i = i - 1;
+    }
+    return None;
+}
+
+// A zero-version binding belongs to the lexical lane of a loop, foreach or
+// match. Keep its published LocalRef independent of the build storage.
+func SelfMirInstructionLocalRefRowsAttachLane(
+    rows: SelfMirInstructionLocalRefRows, lane: Int,
+    view: SemanticExpressionGraphView, ref build: SelfMirRoutineBuild
+) -> SelfMirInstructionLocalRefRows {
+    let instruction: Int = ArrayLength(rows.primary_refs) - 1;
+    if instruction < 0 || !view.ok || lane < 0 || lane > 1 ||
+        ArrayLength(build.local_names) != ArrayLength(build.local_versions) ||
+        ArrayLength(build.local_names) != ArrayLength(build.local_refs) ||
+        (lane == 0 && rows.expr0_counts[instruction] != 0) ||
+        (lane == 1 && rows.expr1_counts[instruction] != 0) {
+        return rows;
+    }
+    let start_opt: Option<Int> = SemanticExpressionGraphSubtreeStart(view.graph, view.root_id);
+    if !IsSome(start_opt) { return rows; }
+    let start: Int = UnwrapOption(start_opt);
+    var attached: Int = 0;
+    var node: Int = start;
+    while node <= view.root_id {
+        let kind: Option<Int> = SemanticExpressionGraphNodeKind(view.graph, node);
+        let text: Option<String> = SemanticExpressionGraphNodeText(view.graph, node);
+        if IsSome(kind) && IsSome(text) && UnwrapOption(kind) == AstExpressionNodeLeaf() {
+            let binding: Option<Int> = SelfMirRoutineLocalIndex(build, UnwrapOption(text));
+            if IsSome(binding) {
+                let index: Int = UnwrapOption(binding);
+                if build.local_versions[index] == 0 && build.local_refs[index] != "" {
+                    if lane == 0 {
+                        ArrayPush(rows.expr0_nodes, node - start);
+                        ArrayPushOwnedString(rows.expr0_refs, build.local_refs[index]);
+                    } else {
+                        ArrayPush(rows.expr1_nodes, node - start);
+                        ArrayPushOwnedString(rows.expr1_refs, build.local_refs[index]);
+                    }
+                    attached = attached + 1;
+                }
+            }
+        }
+        node = node + 1;
+    }
+    if lane == 0 { ArraySet(rows.expr0_counts, instruction, attached); }
+    else { ArraySet(rows.expr1_counts, instruction, attached); }
+    return rows;
+}

@@ -1,6 +1,7 @@
 // Canonical state transformations for one bounded MIR routine build.
 
 import "program_fact_owner.pgy";
+import "routine_build_fact_owner.pgy";
 import "cfg_view_owner.pgy";
 import "instruction_scalar_mutation_owner.pgy";
 import "cfg_instruction_mutation_owner.pgy";
@@ -8,19 +9,6 @@ import "expression_fact_owner.pgy";
 import "expression_runtime_abi_owner.pgy";
 import "routine_expression_runtime_abi_owner.pgy";
 import "../semantic/ast_expression/ast_expression_graph_node_view_owner.pgy";
-
-struct SelfMirRoutineBuild {
-    ok: Bool;
-    diagnostic_message: String;
-    cfg: SelfMirCfgRows;
-    current_block: Int;
-    next_instruction_id: Int;
-    terminated: Array<Int>;
-    local_names: Array<String>;
-    local_types: Array<String>;
-    local_versions: Array<Int>;
-    local_refs: Array<String>;
-}
 
 func SelfMirSsaName(name: String, version: Int) -> String {
     return Concat(name, Concat(".", ToString(version)));
@@ -169,8 +157,7 @@ func SelfMirRoutineAttachLastExpressionGraph(
     }
     let runtime_abi: SelfMirRoutineExpressionRuntimeAbiResult =
         SelfMirRoutineExpressionRuntimeAbiAttach(
-            cfg, view, root_machine.runtime_operation,
-            build.local_names, build.local_types);
+            cfg, view, root_machine.runtime_operation, build);
     if !runtime_abi.ok {
         return SelfMirRoutineBuildError(
             build, runtime_abi.diagnostic_message);
@@ -179,8 +166,7 @@ func SelfMirRoutineAttachLastExpressionGraph(
     cfg = SelfMirCfgRows(
         cfg.blocks, cfg.instructions,
         SelfMirInstructionLocalRefRowsAttachLane(
-            cfg.local_refs, 0, view, build.local_names,
-            build.local_versions, build.local_refs
+            cfg.local_refs, 0, view, build
         )
     );
     build.cfg = cfg;
@@ -305,8 +291,7 @@ func SelfMirRoutineAttachLastSecondaryExpressionGraph(
     cfg = SelfMirCfgRows(
         cfg.blocks, cfg.instructions,
         SelfMirInstructionLocalRefRowsAttachLane(
-            cfg.local_refs, 1, view, build.local_names,
-            build.local_versions, build.local_refs
+            cfg.local_refs, 1, view, build
         )
     );
     build.cfg = cfg;
@@ -362,18 +347,6 @@ func SelfMirRoutineAttachLastMatchCase(
         build.local_names, build.local_types, build.local_versions,
         build.local_refs
     );
-}
-
-func SelfMirRoutineLocalIndex(
-    build: SelfMirRoutineBuild,
-    name: String
-) -> Option<Int> {
-    var i: Int = ArrayLength(build.local_names) - 1;
-    while i >= 0 {
-        if build.local_names[i] == name { return Some(i); }
-        i = i - 1;
-    }
-    return None;
 }
 
 func SelfMirRoutineDeclareLocal(

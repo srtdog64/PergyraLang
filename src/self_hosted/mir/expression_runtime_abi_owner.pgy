@@ -7,6 +7,7 @@ import "../semantic/ast_expression/ast_expression_call_target_fact_owner.pgy";
 import "../compiler/runtime_call_abi_structured_fact_owner.pgy";
 import "../compiler/runtime_value_call_abi_owner.pgy";
 import "../semantic/ast_expression/ast_expression_graph_node_view_owner.pgy";
+import "routine_build_fact_owner.pgy";
 
 struct SelfMirExpressionRuntimeAbiProjection {
     ok: Bool;
@@ -81,18 +82,14 @@ func SelfMirSlotRuntimeOperation(source_name: String) -> String {
 }
 
 func SelfMirExpressionRuntimeAbiLocalType(
-    ref local_names: Array<String>,
-    ref local_types: Array<String>,
+    ref build: SelfMirRoutineBuild,
     name: String
 ) -> String {
-    if ArrayLength(local_names) != ArrayLength(local_types) { return ""; }
-    var i: Int = ArrayLength(local_names) - 1;
-    while i >= 0 {
-        // Publish only the selected type; the input binding inventory stays borrowed.
-        if local_names[i] == name { return Concat("", local_types[i]); }
-        i = i - 1;
-    }
-    return "";
+    if ArrayLength(build.local_names) != ArrayLength(build.local_types) { return ""; }
+    let binding: Option<Int> = SelfMirRoutineLocalIndex(build, name);
+    if !IsSome(binding) { return ""; }
+    // Only the selected type outlives this read of the binding inventory.
+    return Concat("", build.local_types[UnwrapOption(binding)]);
 }
 
 func SelfMirExpressionRuntimeAbiReceiverNode(
@@ -119,12 +116,11 @@ func SelfMirExpressionRuntimeAbiReceiverNode(
 func SelfMirExpressionRuntimeAbiProjectionFromGraph(
     view: SemanticExpressionGraphView,
     expected_type: String,
-    local_names: Array<String>,
-    local_types: Array<String>
+    ref build: SelfMirRoutineBuild
 ) -> SelfMirExpressionRuntimeAbiProjection {
     var type_names: Array<String> = [];
     var operations: Array<String> = [];
-    if !view.ok || ArrayLength(local_names) != ArrayLength(local_types) {
+    if !view.ok || ArrayLength(build.local_names) != ArrayLength(build.local_types) {
         return SelfMirExpressionRuntimeAbiProjection(
             false, "MIR runtime-call ABI projection input is invalid",
             type_names, operations
@@ -190,9 +186,7 @@ func SelfMirExpressionRuntimeAbiProjectionFromGraph(
                         );
                     }
                     type_name = SelfMirExpressionRuntimeAbiLocalType(
-                        local_names, local_types,
-                        UnwrapOption(receiver_name_opt)
-                    );
+                        build, UnwrapOption(receiver_name_opt));
                 }
                 let kind_fact: Option<Int> =
                     CompilerRuntimeCallAbiConstructedKind(type_name);

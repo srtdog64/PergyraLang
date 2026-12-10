@@ -98,11 +98,11 @@ func DirectMirScalarCfgProgramAppendRoutine(
             admitted, input.index, input.use_facts, input.wire, input.ranges,
             logical_record,
             referenced_enum, signature.parameters);
+    if !locals.valid { Die(DirectMirScalarCfgProgramRoutineAdmissionRefusal("local_refs", routine_ordinal, -1, -1, signature.name)); }
     let types: DirectMirScalarCfgValueTypePlan =
         DirectMirScalarCfgValueTypePlanFromOwnersWithReferencedEnum(
             input.index, locals, logical_record,
             referenced_enum, signature.parameters);
-    if !locals.valid { Die(DirectMirScalarCfgProgramRoutineAdmissionRefusal("local_refs", routine_ordinal, -1, -1, "")); }
     if !types.valid { Die(DirectMirScalarCfgProgramRoutineAdmissionRefusal("value_types", routine_ordinal, -1, -1, "")); }
     let indexed_assignments: DirectMirScalarProgramIndexedAssignmentFactSet =
         DirectMirScalarProgramIndexedAssignmentFactSetFromOwners(

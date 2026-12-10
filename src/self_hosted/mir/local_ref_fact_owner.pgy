@@ -60,66 +60,6 @@ func SelfMirInstructionLocalRefRowsAttachPrimary(
     return rows;
 }
 
-// Attaches to the last instruction the LocalRef of each leaf of `view` that
-// names an unversioned local (a loop, foreach or match binding): lane 0 is
-// the expr0 graph, lane 1 the expr1 graph.
-func SelfMirInstructionLocalRefRowsAttachLane(
-    rows: SelfMirInstructionLocalRefRows, lane: Int,
-    view: SemanticExpressionGraphView,
-    ref local_names: Array<String>,
-    ref local_versions: Array<Int>,
-    ref local_refs: Array<String>
-) -> SelfMirInstructionLocalRefRows {
-    let instruction: Int = ArrayLength(rows.primary_refs) - 1;
-    if instruction < 0 || !view.ok || lane < 0 || lane > 1 ||
-        ArrayLength(local_names) != ArrayLength(local_versions) ||
-        ArrayLength(local_names) != ArrayLength(local_refs) ||
-        (lane == 0 && rows.expr0_counts[instruction] != 0) ||
-        (lane == 1 && rows.expr1_counts[instruction] != 0) {
-        return rows;
-    }
-    var attached: Int = 0;
-    let start_opt: Option<Int> = SemanticExpressionGraphSubtreeStart(
-        view.graph, view.root_id
-    );
-    if !IsSome(start_opt) { return rows; }
-    let start: Int = UnwrapOption(start_opt);
-    var node: Int = start;
-    while node <= view.root_id {
-        let kind: Option<Int> = SemanticExpressionGraphNodeKind(
-            view.graph, node
-        );
-        let text: Option<String> = SemanticExpressionGraphNodeText(
-            view.graph, node
-        );
-        if IsSome(kind) && IsSome(text) &&
-            UnwrapOption(kind) == AstExpressionNodeLeaf() {
-            var local_binding: Int = ArrayLength(local_names) - 1;
-            while local_binding >= 0 {
-                if local_names[local_binding] == UnwrapOption(text) {
-                    if local_versions[local_binding] == 0 && local_refs[local_binding] != "" {
-                        // LocalRef rows survive the source binding inventory.
-                        if lane == 0 {
-                            ArrayPush(rows.expr0_nodes, node - start);
-                            ArrayPushOwnedString(rows.expr0_refs, local_refs[local_binding]);
-                        } else {
-                            ArrayPush(rows.expr1_nodes, node - start);
-                            ArrayPushOwnedString(rows.expr1_refs, local_refs[local_binding]);
-                        }
-                        attached = attached + 1;
-                    }
-                    break;
-                }
-                local_binding = local_binding - 1;
-            }
-        }
-        node = node + 1;
-    }
-    if lane == 0 { ArraySet(rows.expr0_counts, instruction, attached); }
-    else { ArraySet(rows.expr1_counts, instruction, attached); }
-    return rows;
-}
-
 func SelfMirInstructionLocalRefRowsAppendRows(
     target: SelfMirInstructionLocalRefRows,
     ref source: SelfMirInstructionLocalRefRows

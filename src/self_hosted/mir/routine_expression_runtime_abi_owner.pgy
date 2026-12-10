@@ -4,6 +4,7 @@
 
 import "cfg_instruction_mutation_owner.pgy";
 import "expression_runtime_abi_owner.pgy";
+import "routine_build_fact_owner.pgy";
 import "../semantic/ast_expression/ast_expression_graph_node_view_owner.pgy";
 
 struct SelfMirRoutineExpressionRuntimeAbiResult {
@@ -25,13 +26,12 @@ func SelfMirRoutineExpressionResourceType(
     ref cfg: SelfMirCfgRows,
     instruction_index: Int,
     operation: String,
-    ref local_names: Array<String>,
-    ref local_types: Array<String>
+    ref build: SelfMirRoutineBuild
 ) -> String {
     if !view.ok { return ""; }
     if operation == "Claim" {
         return SelfMirExpressionRuntimeAbiLocalType(
-            local_names, local_types,
+            build,
             SelfMirRoutineExpressionRuntimeAbiSsaBaseName(
                 cfg.instructions.results[instruction_index]));
     }
@@ -65,7 +65,7 @@ func SelfMirRoutineExpressionResourceType(
         return "";
     }
     return SelfMirExpressionRuntimeAbiLocalType(
-        local_names, local_types, UnwrapOption(receiver_name));
+        build, UnwrapOption(receiver_name));
 }
 
 // `operation` is the runtime operation of the expression's root machine
@@ -74,8 +74,7 @@ func SelfMirRoutineExpressionRuntimeAbiAttach(
     cfg: SelfMirCfgRows,
     view: SemanticExpressionGraphView,
     operation: String,
-    local_names: Array<String>,
-    local_types: Array<String>
+    ref build: SelfMirRoutineBuild
 ) -> SelfMirRoutineExpressionRuntimeAbiResult {
     let instruction_index: Int = ArrayLength(cfg.instructions.ids) - 1;
     if instruction_index < 0 {
@@ -84,7 +83,7 @@ func SelfMirRoutineExpressionRuntimeAbiAttach(
     }
     if operation != "" {
         let resource_type: String = SelfMirRoutineExpressionResourceType(
-            view, cfg, instruction_index, operation, local_names, local_types);
+            view, cfg, instruction_index, operation, build);
         if resource_type == "" {
             return SelfMirRoutineExpressionRuntimeAbiResult(
                 false, "MIR resource runtime-call ABI type fact is missing",
@@ -109,8 +108,7 @@ func SelfMirRoutineExpressionRuntimeAbiAttach(
 
     let resource: SelfMirExpressionRuntimeAbiProjection =
         SelfMirExpressionRuntimeAbiProjectionFromGraph(
-            view, cfg.instructions.expr1s[instruction_index],
-            local_names, local_types);
+            view, cfg.instructions.expr1s[instruction_index], build);
     if !resource.ok {
         return SelfMirRoutineExpressionRuntimeAbiResult(
             false, resource.diagnostic_message, cfg);
