@@ -112,6 +112,18 @@ def main():
                 if "refused before emission" not in message or "pgy-intent-cell-layout" in message:
                     raise RuntimeError(f"{label}-{mode}: missing owned pre-emission refusal")
                 checks += 1
+        label = f"{producer}-owned-state"
+        source = "tests/self_hosted/fixtures/intent_cell_transfer_owned_state.pgy"
+        produced = invoke(([args.native, "--native-pipeline", "--mir-json", source] if producer == "native"
+                           else [args.driver, "--emit-mir-json-verified", source]), label + "-produce")
+        mir = work / f"{label}.mir.json"
+        mir.write_bytes(produced.stdout)
+        for target in ("c", "llvm"):
+            refused = invoke([str(probe), relative(mir), target], label + "-" + target, expected=1)
+            message = (refused.stdout + refused.stderr).decode(errors="replace")
+            if "cell state requires an ownership transfer plan" not in message or "pgy-intent-cell-layout" in message:
+                raise RuntimeError(f"{label}-{target}: no refusal of an unproved state transfer")
+            checks += 1
     print(f"[intent-cell-transfer] {checks} checks PASS; kernel only, not GraphPlan execution", flush=True)
 
 

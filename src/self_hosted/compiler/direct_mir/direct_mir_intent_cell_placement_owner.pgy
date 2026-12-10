@@ -58,7 +58,7 @@ func DirectMirIntentCellPlacementFromOwners(
     }
     var zone: Int = -1;
     var subject_cell: Int = -1;
-    let row: Int = 0;
+    var row: Int = 0;
     while row < ArrayLength(cells.names) {
         if cells.declaration_rows[row] == binding.zone_declaration_row { zone = row; }
         if cells.declaration_rows[row] == binding.actor_declaration_row {

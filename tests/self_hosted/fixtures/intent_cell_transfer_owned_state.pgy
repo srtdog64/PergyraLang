@@ -1,0 +1,29 @@
+subject LabeledWorker {
+    var calls: Int;
+    let label: String;
+
+    action Run(self) -> Void {
+        self.calls = self.calls + 1;
+    }
+}
+
+zone LabeledZone {
+    subject slot worker: LabeledWorker
+}
+
+intent Complete(work: LabeledZone, worker: LabeledWorker) {
+    success: worker.calls == 1;
+    step Run {
+        where: LabeledZone;
+        using: work;
+        who: worker;
+        on: worker.Run();
+        expect: true;
+    }
+}
+
+func Main() -> Void {
+    let work = LabeledZone(LabeledWorker(0, "slot"));
+    let worker = LabeledWorker(0, "participant");
+    Log(Complete(work, worker));
+}
