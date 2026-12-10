@@ -66,7 +66,9 @@ for source in tests/self_hosted/fixtures/direct_mir_subject_clone.pgy \
             "${command[@]}" -lm -o "$bin" 2>"$WORK_DIR/$name.c.compile.err" ||
                 { cat "$WORK_DIR/$name.c.compile.err" >&2; fail "$name: C artifact did not compile"; }
         else
-            "$CLANG" -fsanitize=address -x ir "$ROOT_DIR/$WORK_REL/$name.llvm" -x none "$runtime_object" -pthread -lm \
+            sed -E 's/^(define [^{]*\))([^{]*)\{[[:space:]]*$/\1\2 sanitize_address {/' \
+                "$ROOT_DIR/$WORK_REL/$name.llvm" >"$WORK_DIR/$name.asan.ll"
+            "$CLANG" -fsanitize=address -x ir "$WORK_DIR/$name.asan.ll" -x none "$runtime_object" -pthread -lm \
                 -o "$bin" 2>"$WORK_DIR/$name.llvm.compile.err" ||
                 { cat "$WORK_DIR/$name.llvm.compile.err" >&2; fail "$name: LLVM artifact did not compile"; }
         fi
