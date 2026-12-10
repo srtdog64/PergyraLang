@@ -170,7 +170,7 @@ func DirectMirScalarProgramBuiltinSignatureFactForCall(
     if collection_clone.valid { return collection_clone; }
     let record_clone: DirectMirScalarProgramBuiltinSignatureFact =
         DirectMirScalarProgramLogicalRecordCloneSignature(
-            fact, logical_record, actual_types, expected_type);
+            fact, logical_record, referenced_enum, actual_types, expected_type);
     if record_clone.valid { return record_clone; }
     let explicit_result_type: String =
         DirectMirScalarProgramExplicitResultTypeForCall(

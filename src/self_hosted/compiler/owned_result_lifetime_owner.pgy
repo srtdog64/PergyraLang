@@ -1,0 +1,140 @@
+// One release recipe for each call result across all of its return edges.
+import "owned_storage_result_recipe_owner.pgy";
+
+struct DirectMirOwnedResultLifetimes {
+    let fresh: Array<Bool>;
+    let recipes: Array<Int>;
+}
+
+func DirectMirOwnedResultLifetimesFromPlan(
+    ref plan: DirectMirScalarCfgGraphPlan,
+    ref definitions: Array<Int>, ref blocked: Array<Bool>,
+    ref result_parameter_ordinals: Array<Int>,
+    inout return_clones: Array<Bool>, inout release: DirectMirOwnedStorageReleasePlan
+) -> DirectMirOwnedResultLifetimes {
+    // Fresh-result summaries grow monotonically. Cycles without a grounded
+    // allocation remain unknown; no recursion budget grants ownership.
+    var fresh_returns: Array<Bool> = [];
+    var result_recipes: Array<Int> = [];
+    var routine: Int = 0;
+    var graph: Int = -1;
+    while routine < ArrayLength(plan.routines.return_types) {
+        ArrayPush(fresh_returns, false); ArrayPush(result_recipes, -1); routine = routine + 1;
+    }
+    var cloned_string_recipe: Int = -1;
+    if DirectMirOwnedStorageResultCloneReached(return_clones) {
+        let children: Array<Int> = [];
+        let string_type: String = CompilerAbiLayoutStringTypeName();
+        cloned_string_recipe = DirectMirOwnedStorageReleaseAppend(release,
+            DirectMirOwnedLocalStorageMode(plan, string_type, 0), string_type, children);
+    }
+    var changed: Bool = true;
+    while changed {
+        changed = false; routine = 0;
+        while routine < ArrayLength(fresh_returns) {
+            if !fresh_returns[routine] && DirectMirOwnedLocalStorageMode(
+                    plan, plan.routines.return_types[routine], 0) > 0 {
+                var found: Bool = false; var fresh: Bool = true; var recipe: Int = -1;
+                var block: Int = plan.routines.block_starts[routine];
+                let end: Int = block + plan.routines.block_counts[routine];
+                while block < end {
+                    graph = plan.program.block_return_expression_rows[block];
+                    if graph >= 0 {
+                        var candidate: Int = cloned_string_recipe;
+                        if !return_clones[graph] {
+                            var return_origins: Array<Int> = [];
+                            candidate = DirectMirOwnedStorageRecipe(
+                                plan, definitions, blocked, result_recipes,
+                                result_parameter_ordinals, routine,
+                                plan.program.expressions.graph_roots[graph], true, 0, return_origins, release);
+                        }
+                        if candidate < 0 { fresh = false; }
+                        else if !found { recipe = candidate; }
+                        else { recipe = DirectMirOwnedStorageReleaseMerge(release, recipe, candidate); if recipe < 0 { fresh = false; } }
+                        found = true;
+                    }
+                    block = block + 1;
+                }
+                if found && fresh { fresh_returns[routine] = true; result_recipes[routine] = recipe; changed = true; }
+            }
+            routine = routine + 1;
+        }
+        routine = 0;
+        while routine < ArrayLength(fresh_returns) {
+            if !fresh_returns[routine] &&
+                plan.routines.return_types[routine] ==
+                    CompilerAbiLayoutStringTypeName() {
+                var eligible: Bool = true;
+                var has_owned: Bool = false;
+                var has_borrowed: Bool = false;
+                var has_literal: Bool = false;
+                var has_frame_copy: Bool = false;
+                var normalized_recipe: Int = -1;
+                var borrowed_graphs: Array<Int> = [];
+                var block: Int = plan.routines.block_starts[routine];
+                let end: Int = block + plan.routines.block_counts[routine];
+                while block < end {
+                    graph = plan.program.block_return_expression_rows[block];
+                    if graph >= 0 {
+                        let root: Int = plan.program.expressions.graph_roots[graph];
+                        var candidate: Int = cloned_string_recipe;
+                        if return_clones[graph] { has_frame_copy = true; }
+                        else {
+                            var return_origins: Array<Int> = [];
+                            candidate = DirectMirOwnedStorageRecipe(
+                                plan, definitions, blocked, result_recipes,
+                                result_parameter_ordinals, routine, root, true, 0,
+                                return_origins, release);
+                        }
+                        if candidate >= 0 {
+                            if has_owned && !DirectMirOwnedStorageReleaseEqual(
+                                    release, normalized_recipe, candidate) {
+                                eligible = false;
+                            } else {
+                                normalized_recipe = candidate;
+                                has_owned = true;
+                            }
+                        } else if plan.program.expressions.node_types[root] == CompilerAbiLayoutStringTypeName() &&
+                            (plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprParameter() ||
+                             plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprStringLiteral()) {
+                            has_borrowed = true;
+                            has_literal = has_literal ||
+                                plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprStringLiteral();
+                            ArrayPush(borrowed_graphs, graph);
+                        } else {
+                            eligible = false;
+                        }
+                    }
+                    block = block + 1;
+                }
+                if eligible && has_owned && has_borrowed && (!has_literal || has_frame_copy) {
+                    fresh_returns[routine] = true;
+                    result_recipes[routine] = normalized_recipe;
+                    var row: Int = 0;
+                    while row < ArrayLength(borrowed_graphs) {
+                        return_clones[borrowed_graphs[row]] = true;
+                        row = row + 1;
+                    }
+                    changed = true;
+                }
+            }
+            routine = routine + 1;
+        }
+    }
+    routine = 0;
+    while routine < ArrayLength(fresh_returns) {
+        if !fresh_returns[routine] {
+            var block: Int = plan.routines.block_starts[routine];
+            let end: Int = block + plan.routines.block_counts[routine];
+            while block < end {
+                graph = plan.program.block_return_expression_rows[block];
+                if graph >= 0 && return_clones[graph] {
+                    Die("direct MIR cell Clone String result lacks a common retirement recipe");
+                }
+                block = block + 1;
+            }
+        }
+        routine = routine + 1;
+    }
+    return DirectMirOwnedResultLifetimes(fresh_returns, result_recipes);
+}

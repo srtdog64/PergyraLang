@@ -7,6 +7,8 @@ import "direct_mir/scalar_program/direct_mir_scalar_program_direct_call_readines
 import "../mir/local_ref_identity_owner.pgy";
 import "../semantic/ast_collection/ast_collection_aggregate_carrier_identity_owner.pgy";
 import "owned_storage_result_recipe_owner.pgy";
+import "owned_result_lifetime_owner.pgy";
+import "direct_mir/direct_mir_identity_cell_clone_lifetime_owner.pgy";
 import "owned_return_parameter_origin_owner.pgy";
 import "owned_storage_exclusive_take_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_array_mutation_target_owner.pgy";
@@ -250,96 +252,13 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         }
         graph = graph + 1;
     }
-    // Fresh-result summaries grow monotonically. Cycles without a grounded
-    // allocation remain unknown; no recursion budget grants ownership.
-    var fresh_returns: Array<Bool> = [];
-    var result_recipes: Array<Int> = [];
-    routine = 0;
-    while routine < ArrayLength(plan.routines.return_types) {
-        ArrayPush(fresh_returns, false); ArrayPush(result_recipes, -1); routine = routine + 1;
+    if !DirectMirIdentityCellCloneLoanClosureReady(plan, return_clones) {
+        Die("direct MIR cell Clone backing has an unproved use outside its frame");
     }
-    var changed: Bool = true;
-    while changed {
-        changed = false; routine = 0;
-        while routine < ArrayLength(fresh_returns) {
-            if !fresh_returns[routine] && DirectMirOwnedLocalStorageMode(
-                    plan, plan.routines.return_types[routine], 0) > 0 {
-                var found: Bool = false; var fresh: Bool = true; var recipe: Int = -1;
-                var block: Int = plan.routines.block_starts[routine];
-                let end: Int = block + plan.routines.block_counts[routine];
-                while block < end {
-                    graph = plan.program.block_return_expression_rows[block];
-                    if graph >= 0 {
-                        var return_origins: Array<Int> = [];
-                        let candidate: Int = DirectMirOwnedStorageRecipe(
-                            plan, definitions, blocked, result_recipes,
-                            result_parameter_ordinals, routine,
-                            plan.program.expressions.graph_roots[graph], true, 0, return_origins, release);
-                        if candidate < 0 { fresh = false; }
-                        else if !found { recipe = candidate; }
-                        else { recipe = DirectMirOwnedStorageReleaseMerge(release, recipe, candidate); if recipe < 0 { fresh = false; } }
-                        found = true;
-                    }
-                    block = block + 1;
-                }
-                if found && fresh { fresh_returns[routine] = true; result_recipes[routine] = recipe; changed = true; }
-            }
-            routine = routine + 1;
-        }
-        routine = 0;
-        while routine < ArrayLength(fresh_returns) {
-            if !fresh_returns[routine] &&
-                plan.routines.return_types[routine] ==
-                    CompilerAbiLayoutStringTypeName() {
-                var eligible: Bool = true;
-                var has_owned: Bool = false;
-                var has_borrowed: Bool = false;
-                var normalized_recipe: Int = -1;
-                var borrowed_graphs: Array<Int> = [];
-                var block: Int = plan.routines.block_starts[routine];
-                let end: Int = block + plan.routines.block_counts[routine];
-                while block < end {
-                    graph = plan.program.block_return_expression_rows[block];
-                    if graph >= 0 {
-                        var return_origins: Array<Int> = [];
-                        let root: Int =
-                            plan.program.expressions.graph_roots[graph];
-                        let candidate: Int = DirectMirOwnedStorageRecipe(
-                            plan, definitions, blocked, result_recipes,
-                            result_parameter_ordinals, routine, root, true, 0,
-                            return_origins, release);
-                        if candidate >= 0 {
-                            if has_owned && !DirectMirOwnedStorageReleaseEqual(
-                                    release, normalized_recipe, candidate) {
-                                eligible = false;
-                            } else {
-                                normalized_recipe = candidate;
-                                has_owned = true;
-                            }
-                        } else if plan.program.expressions.node_types[root] == CompilerAbiLayoutStringTypeName() &&
-                            plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprParameter() {
-                            has_borrowed = true;
-                            ArrayPush(borrowed_graphs, graph);
-                        } else {
-                            eligible = false;
-                        }
-                    }
-                    block = block + 1;
-                }
-                if eligible && has_owned && has_borrowed {
-                    fresh_returns[routine] = true;
-                    result_recipes[routine] = normalized_recipe;
-                    var row: Int = 0;
-                    while row < ArrayLength(borrowed_graphs) {
-                        return_clones[borrowed_graphs[row]] = true;
-                        row = row + 1;
-                    }
-                    changed = true;
-                }
-            }
-            routine = routine + 1;
-        }
-    }
+    let results: DirectMirOwnedResultLifetimes = DirectMirOwnedResultLifetimesFromPlan(
+        plan, definitions, blocked, result_parameter_ordinals, return_clones, release);
+    let fresh_returns: Array<Bool> = results.fresh;
+    let result_recipes: Array<Int> = results.recipes;
     DirectMirOwnedConstructorHandoffs(plan, definitions, blocked, preserving, fresh_returns, transferred, local_recipes, release);
     var retired_storage: Array<Int> = [];
     if !DirectMirArrayStorageReleaseLifetimeReady(plan, retired_storage) { Die("direct MIR caller storage transfer is unproved"); }

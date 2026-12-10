@@ -8,8 +8,9 @@ func DirectMirScalarProgramPayloadEnumOptionExpressionNodeReady(
     ref facts: DirectMirScalarProgramExpressionSet, node: Int
 ) -> Option<Bool> {
     let kind: Int = facts.node_kinds[node];
-    if kind < DirectMirScalarProgramExprSomePayloadEnum() ||
-        kind > DirectMirScalarProgramExprUnwrapOptionPayloadEnum() {
+    if kind != DirectMirScalarProgramExprClonePayloadEnumOption() &&
+        (kind < DirectMirScalarProgramExprSomePayloadEnum() ||
+         kind > DirectMirScalarProgramExprUnwrapOptionPayloadEnum()) {
         return None;
     }
     let left: Int = facts.node_lefts[node];
@@ -34,6 +35,11 @@ func DirectMirScalarProgramPayloadEnumOptionExpressionNodeReady(
     if kind == DirectMirScalarProgramExprIsSomePayloadEnum() {
         return Some(
             facts.node_types[node] == CompilerAbiLayoutBoolTypeName());
+    }
+    if kind == DirectMirScalarProgramExprClonePayloadEnumOption() {
+        return Some(facts.node_types[node] == facts.node_types[left] &&
+            facts.node_member_ordinals[node] == -1 &&
+            DirectMirScalarProgramNaryOperandEntry(facts.nary_operands, node) < 0);
     }
     return Some(facts.node_types[node] == UnwrapOption(payload));
 }

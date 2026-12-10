@@ -8,3 +8,4 @@ func DirectMirScalarProgramExprSomePayloadEnum() -> Int { return 152; }
 func DirectMirScalarProgramExprNonePayloadEnum() -> Int { return 153; }
 func DirectMirScalarProgramExprIsSomePayloadEnum() -> Int { return 154; }
 func DirectMirScalarProgramExprUnwrapOptionPayloadEnum() -> Int { return 155; }
+func DirectMirScalarProgramExprClonePayloadEnumOption() -> Int { return 169; }

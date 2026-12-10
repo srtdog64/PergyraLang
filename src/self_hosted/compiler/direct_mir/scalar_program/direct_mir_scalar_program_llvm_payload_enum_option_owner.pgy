@@ -2,8 +2,10 @@
 
 import "direct_mir_scalar_program_payload_enum_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_payload_enum_option_type_owner.pgy";
+import "direct_mir_scalar_program_option_enum_clone_plan_owner.pgy";
 import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_llvm_unwrap_panic_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_region_scope_owner.pgy";
 import "../../target_projection_fact_owner.pgy";
 
 func DirectMirScalarProgramLlvmPayloadEnumOptionExpressionAt(
@@ -36,11 +38,19 @@ func DirectMirScalarProgramLlvmPayloadEnumOptionExpressionAt(
         function_name = Concat(stem, ".unwrap"); argument_type = t;
         output_type = DirectMirScalarProgramLlvmPayloadEnumTypeNameAt(
             DirectMirScalarProgramPayloadEnumOptionRow(fact, option_type));
+    } else if kind == DirectMirScalarProgramExprClonePayloadEnumOption() {
+        function_name = Concat(stem, ".clone"); argument_type = t;
     } else { return DirectMirScalarProgramLlvmStringExpressionMissing(); }
     var output: String = "  " + result + " = call " + output_type + " " +
         function_name;
     if argument_type == "" { output = output + "()\n"; }
-    else { output = output + "(" + argument_type + " " + left + ")\n"; }
+    else {
+        output = output + "(" + argument_type + " " + left;
+        if kind == DirectMirScalarProgramExprClonePayloadEnumOption() {
+            output = output + ", ptr %pgy.region";
+        }
+        output = output + ")\n";
+    }
     return DirectMirScalarProgramLlvmStringExpression(
         true, true, output, result);
 }
@@ -88,4 +98,99 @@ func DirectMirScalarProgramLlvmPayloadEnumOptionPreamble(
         row = row + 1;
     }
     return output;
+}
+
+func DirectMirScalarProgramLlvmPayloadEnumOptionCloneVariant(
+    ref enums: DirectMirScalarProgramReferencedEnumFact,
+    ref plan: DirectMirScalarProgramOptionEnumClonePlan,
+    option_type: String, row: Int, ordinal: Int, concat_symbol: String
+) -> String {
+    let variant: Int = enums.variant_starts[row] + ordinal;
+    let key: String = ToString(ordinal);
+    let variant_path: String = "1, " + ToString(ordinal + 1);
+    var value: String = "%tagged";
+    var text: String = "variant." + key + ":\n";
+    if enums.variant_param_counts[variant] > 0 {
+        let payload_type: String = DirectMirScalarProgramLlvmPayloadEnumVariantTypeName(row, ordinal);
+        let payload: String = "%payload." + key;
+        value = "%copied." + key;
+        text = text + "  " + payload + " = extractvalue " + option_type + " %input, " + variant_path + "\n";
+        text = text + "  " + value + " = insertvalue " + option_type +
+            " %tagged, " + payload_type + " " + payload + ", " + variant_path + "\n";
+    }
+    var leaf: Int = plan.variant_path_starts[ordinal];
+    let end: Int = leaf + plan.variant_path_counts[ordinal];
+    while leaf < end {
+        var index: Int = plan.string_leaves[leaf];
+        var path: String = "";
+        while index >= 0 {
+            path = ", " + ToString(plan.segment_ordinals[index]) + path;
+            index = plan.segment_parents[index];
+        }
+        path = variant_path + path;
+        let read: String = "%leaf." + ToString(leaf);
+        let copied: String = "%leaf.copy." + ToString(leaf);
+        let written: String = "%updated." + ToString(leaf);
+        text = text + "  " + read + " = extractvalue " + option_type + " %input, " + path + "\n";
+        text = text + "  " + copied + " = call ptr @" + concat_symbol +
+            "(ptr %region, ptr " + read + ", ptr @pgy.scalar.option.clone.empty)\n";
+        text = text + "  " + written + " = insertvalue " + option_type + " " +
+            value + ", ptr " + copied + ", " + path + "\n";
+        value = written;
+        leaf = leaf + 1;
+    }
+    return text + "  ret " + option_type + " " + value + "\n";
+}
+
+func DirectMirScalarProgramLlvmPayloadEnumOptionClone(
+    ref enums: DirectMirScalarProgramReferencedEnumFact,
+    ref plan: DirectMirScalarProgramOptionEnumClonePlan, row: Int,
+    concat_symbol: String
+) -> String {
+    let t: String = DirectMirScalarProgramLlvmPayloadEnumOptionTypeNameAt(row);
+    let stem: String = "@" + Substring(t, 1, StringLength(t) - 1);
+    var text: String = "define internal " + t + " " + stem + ".clone(" + t + " %input, ptr %region) {\n";
+    text = text + "entry:\n  %present = extractvalue " + t + " %input, 0\n";
+    text = text + "  br i1 %present, label %some, label %none\n";
+    text = text + "none:\n  ret " + t + " zeroinitializer\n";
+    text = text + "some:\n  %tag = extractvalue " + t + " %input, 1, 0\n";
+    text = text + "  %wrapped = insertvalue " + t + " zeroinitializer, i1 true, 0\n";
+    text = text + "  %tagged = insertvalue " + t + " %wrapped, i32 %tag, 1, 0\n";
+    text = text + "  switch i32 %tag, label %invalid [\n";
+    var ordinal: Int = 0;
+    while ordinal < enums.variant_counts[row] {
+        text = text + "    i32 " + ToString(ordinal) + ", label %variant." + ToString(ordinal) + "\n";
+        ordinal = ordinal + 1;
+    }
+    text = text + "  ]\ninvalid:\n  call void @llvm.trap()\n  unreachable\n";
+    ordinal = 0;
+    while ordinal < enums.variant_counts[row] {
+        text = text + DirectMirScalarProgramLlvmPayloadEnumOptionCloneVariant(
+            enums, plan, t, row, ordinal, concat_symbol);
+        ordinal = ordinal + 1;
+    }
+    return text + "}\n";
+}
+
+func DirectMirScalarProgramLlvmPayloadEnumOptionClonePreamble(
+    ref enums: DirectMirScalarProgramReferencedEnumFact,
+    ref records: DirectMirScalarProgramLogicalRecordFact,
+    ref expressions: DirectMirScalarProgramExpressionSet
+) -> String {
+    let rows: Array<Int> = DirectMirScalarProgramOptionEnumCloneRows(expressions, enums);
+    if ArrayLength(rows) == 0 { return ""; }
+    let concat_symbol: String = DirectMirScalarCfgRegionConcatSymbol();
+    var text: String =
+        "@pgy.scalar.option.clone.empty = private unnamed_addr constant [1 x i8] c\"\\00\"\n" +
+        "declare void @llvm.trap()\n";
+    var index: Int = 0;
+    while index < ArrayLength(rows) {
+        let row: Int = rows[index];
+        let plan: DirectMirScalarProgramOptionEnumClonePlan =
+            DirectMirScalarProgramOptionEnumClonePlanFromOwners(records, enums, row);
+        if !plan.valid { Die("direct MIR Option Clone lacks an independent payload copy"); }
+        text = text + DirectMirScalarProgramLlvmPayloadEnumOptionClone(enums, plan, row, concat_symbol);
+        index = index + 1;
+    }
+    return text;
 }

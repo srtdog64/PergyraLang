@@ -567,7 +567,7 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                 DirectMirScalarProgramBuiltinSignatureFactFromName(callables.builtin_signatures, "Clone");
             if !DirectMirScalarProgramLogicalRecordCloneAppendTo(kinds, types, lefts, rights, local_rows,
                     params, member_ordinals, literals, callable_rows, runtime_call_abi_ids, nary_operands,
-                    named, logical_record, type_name, record_source) {
+                    named, logical_record, referenced_enum, type_name, record_source) {
                 failed_stage = "record-clone-field"; failed_node = node; break;
             }
         }

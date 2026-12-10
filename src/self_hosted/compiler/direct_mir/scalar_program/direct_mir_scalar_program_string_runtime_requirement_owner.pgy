@@ -73,10 +73,9 @@ func DirectMirScalarProgramStringRuntimeRequirement(
             expressions, DirectMirScalarProgramExprEqualString()) ||
         DirectMirScalarProgramExpressionContainsKind(
             expressions, DirectMirScalarProgramExprNotEqualString());
-    let concat_required: Bool = DirectMirScalarProgramExpressionContainsKind(
-        expressions, DirectMirScalarProgramExprConcatString()) ||
-        DirectMirScalarProgramExpressionContainsKind(
-            expressions, DirectMirScalarProgramExprStringClone());
+    let concat_required: Bool =
+        DirectMirScalarProgramExpressionContainsKind(expressions, DirectMirScalarProgramExprConcatString()) ||
+        DirectMirScalarProgramExpressionContainsKind(expressions, DirectMirScalarProgramExprStringClone());
     let to_string_required: Bool = DirectMirScalarProgramExpressionContainsKind(
         expressions, DirectMirScalarProgramExprToStringSignedInteger());
     let to_upper_required: Bool = DirectMirScalarProgramExpressionContainsKind(

@@ -3,6 +3,7 @@ import "direct_mir_scalar_program_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_logical_record_fact_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_index_expression_owner.pgy";
 import "direct_mir_scalar_program_lane_site_owner.pgy";
+import "direct_mir_scalar_program_nested_array_literal_operand_owner.pgy";
 func DirectMirScalarProgramLogicalRecordArgumentRows(
     ref facts: DirectMirScalarProgramExpressionSet, node: Int) -> Array<Int> {
     var rows: Array<Int> = DirectMirScalarProgramNaryOperandRows(facts.nary_operands, node);

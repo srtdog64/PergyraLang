@@ -7,7 +7,6 @@ zone CounterZone {
 }
 
 func Main() -> Void {
-    let zone = CounterZone(Counter(3));
-    let other = Clone(zone);
+    let other = Clone(CounterZone(Counter(3)));
     Log(ToString(other.counter.value));
 }

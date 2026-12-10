@@ -6,10 +6,21 @@ subject Counter {
     action Increment(self) -> Void {
         value = value + 1;
     }
+
+    action Rename(self, replacement: String) -> Void {
+        self.name = replacement;
+    }
 }
 
 zone CounterZone {
     subject slot counter: Counter
+}
+
+func ReadCopiedName(use_copy: Bool) -> String {
+    let counter = Counter(0, "copied", false);
+    let copy = Clone(counter);
+    if use_copy { return copy.name; }
+    return "default";
 }
 
 func Main() -> Void {
@@ -20,9 +31,15 @@ func Main() -> Void {
     copy.Increment();
     let zone = CounterZone(Clone(copy));
     copy.Increment();
+    copy.Rename("renamed");
     Log(ToString(counter.value));
     Log(ToString(copy.value));
     Log(ToString(zone.counter.value));
+    Log(copy.name);
     Log(zone.counter.name);
     Log(ToString(zone.counter.on));
+    let selected: String = ReadCopiedName(true);
+    let fallback_name: String = ReadCopiedName(false);
+    Log(selected);
+    Log(fallback_name);
 }

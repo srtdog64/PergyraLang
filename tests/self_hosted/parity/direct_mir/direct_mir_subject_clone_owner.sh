@@ -2,8 +2,8 @@
 # `Clone` of a subject on the general direct-MIR route: a fresh identity
 # cell takes a copy of each field (a String field through its Clone), so the
 # copy, the original and a zone slot built from a copy change independently.
-# Direct C (ASan) and LLVM print native's output. A zone holds subject cells
-# and has no copy on this route: its Clone is refused, not shared.
+# A zone copy owns fresh slot cells and copies an active outcome payload.
+# Both direct backends print native's output and retire the copied backing.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -42,7 +42,8 @@ project() {
         >"$WORK_DIR/$name.$backend.out" 2>"$WORK_DIR/$name.$backend.err"
 }
 
-for source in tests/self_hosted/fixtures/direct_mir_subject_clone.pgy; do
+for source in tests/self_hosted/fixtures/direct_mir_subject_clone.pgy \
+    tests/self_hosted/fixtures/direct_mir_zone_clone_option.pgy; do
     name="$(basename "$source" .pgy)"
     (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$source" -o "$WORK_REL/$name.mir.json") \
         >"$WORK_DIR/$name.producer.out" 2>"$WORK_DIR/$name.producer.err" || {
@@ -65,11 +66,11 @@ for source in tests/self_hosted/fixtures/direct_mir_subject_clone.pgy; do
             "${command[@]}" -lm -o "$bin" 2>"$WORK_DIR/$name.c.compile.err" ||
                 { cat "$WORK_DIR/$name.c.compile.err" >&2; fail "$name: C artifact did not compile"; }
         else
-            "$CLANG" -x ir "$ROOT_DIR/$WORK_REL/$name.llvm" -x none "$runtime_object" -pthread -lm \
+            "$CLANG" -fsanitize=address -x ir "$ROOT_DIR/$WORK_REL/$name.llvm" -x none "$runtime_object" -pthread -lm \
                 -o "$bin" 2>"$WORK_DIR/$name.llvm.compile.err" ||
                 { cat "$WORK_DIR/$name.llvm.compile.err" >&2; fail "$name: LLVM artifact did not compile"; }
         fi
-        ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 "$bin" 2>"$WORK_DIR/$name.$backend.run.err" |
+        ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 "$bin" 2>"$WORK_DIR/$name.$backend.run.err" |
             tr -d '\r' >"$WORK_DIR/$name.$backend.run" ||
             { cat "$WORK_DIR/$name.$backend.run.err" >&2; fail "$name: $backend run failed"; }
         cmp -s "$WORK_DIR/$name.expected" "$WORK_DIR/$name.$backend.run" || {
@@ -78,20 +79,34 @@ for source in tests/self_hosted/fixtures/direct_mir_subject_clone.pgy; do
     done
 done
 
-# A zone's Clone: native prints the copy; this route has no copy of a cell
-# holding cells and refuses it on both backends without an artifact.
+# The field-by-field projection reads a place. It must not evaluate a
+# temporary constructor once per field.
 source=tests/self_hosted/fixtures/direct_mir_zone_clone_refused.pgy
 (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$source" -o "$WORK_REL/zone.mir.json") \
     >"$WORK_DIR/zone.producer.out" 2>"$WORK_DIR/zone.producer.err" || {
         cat "$WORK_DIR/zone.producer.err" >&2; fail "zone: MIR production failed"; }
 for backend in c llvm; do
     if project zone "$backend" "$WORK_REL/zone.mir.json" "$WORK_REL/zone.$backend"; then
-        fail "$backend admitted the Clone of a zone"
+        fail "$backend admitted the Clone of a zone temporary"
     fi
     [[ ! -e "$ROOT_DIR/$WORK_REL/zone.$backend" ]] || fail "$backend published the zone Clone program"
-    grep -aq 'direct MIR scalar CFG' "$WORK_DIR/zone.$backend.out" "$WORK_DIR/zone.$backend.err" || {
+    grep -aq 'stage=record-clone-source' "$WORK_DIR/zone.$backend.out" "$WORK_DIR/zone.$backend.err" || {
         cat "$WORK_DIR/zone.$backend.out" "$WORK_DIR/zone.$backend.err" >&2
         fail "$backend refused the zone Clone before the general route"; }
 done
 
-echo "[$LABEL] PASS: subject Clone program equal to native on C (ASan) and LLVM; zone Clone refused"
+source=tests/self_hosted/fixtures/direct_mir_cell_clone_unproved_return.pgy
+(cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$source" -o "$WORK_REL/return.mir.json") \
+    >"$WORK_DIR/return.producer.out" 2>"$WORK_DIR/return.producer.err" || {
+        cat "$WORK_DIR/return.producer.err" >&2; fail "return: MIR production failed"; }
+for backend in c llvm; do
+    if project return "$backend" "$WORK_REL/return.mir.json" "$WORK_REL/return.$backend"; then
+        fail "$backend projected a returned loan into the cell Clone backing"
+    fi
+    [[ ! -e "$ROOT_DIR/$WORK_REL/return.$backend" ]] || fail "$backend published the unproved return"
+    grep -aq 'direct MIR cell Clone backing has an unproved use outside its frame' \
+        "$WORK_DIR/return.$backend.out" "$WORK_DIR/return.$backend.err" || {
+        cat "$WORK_DIR/return.$backend.out" "$WORK_DIR/return.$backend.err" >&2
+        fail "$backend refused the return before proving the Clone extent"; }
+done
+echo "[$LABEL] PASS: subject and zone payload copies match native and release storage on C and LLVM; unproved copies refused"

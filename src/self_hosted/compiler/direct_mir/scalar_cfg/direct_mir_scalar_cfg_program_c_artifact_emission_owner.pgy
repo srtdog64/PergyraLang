@@ -134,8 +134,10 @@ func DirectMirScalarCfgEmitProgramC(
             plan.program.opaque_readonly_zones));
     TextBuilderAppend(output, DirectMirIdentityCellCTargetPreamble(plan, target));
     TextBuilderAppend(output, DirectMirScalarCfgStringCPreamble(
-        plan, runtime.string_concat,
-        DirectMirOwnedStorageResultCloneReached(lifetime.return_clones)));
+        plan, runtime.string_concat, DirectMirOwnedStorageResultCloneReached(lifetime.return_clones)));
+    TextBuilderAppend(output, DirectMirScalarProgramCPayloadEnumOptionClonePreamble(
+        plan.program.referenced_enum, plan.program.logical_record,
+        plan.program.expressions));
     let runtime_header_owns_print: Bool =
         runtime_value_header || set_string_runtime_header ||
         compiler_artifact_header || checked_division_header || hashmap_runtime_header ||

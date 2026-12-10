@@ -1,0 +1,30 @@
+struct NotePayload {
+    let text: String;
+    let number: Int;
+}
+
+enum Snapshot {
+    Text(NotePayload),
+    Empty,
+}
+
+subject NoteCell {
+    let saved: Option<Snapshot>;
+}
+
+func CloneSnapshot() -> Option<Snapshot> {
+    let note = NoteCell(Some(Text(NotePayload("local note", 1))));
+    let copy = Clone(note);
+    return copy.saved;
+}
+
+func Main() -> Void {
+    let snapshot: Option<Snapshot> = CloneSnapshot();
+    if IsSome(snapshot) {
+        let value: Snapshot = UnwrapOption(snapshot);
+        match value {
+            case Text(payload): Log(payload.text);
+            case Empty: Log("empty");
+        }
+    }
+}

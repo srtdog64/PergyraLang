@@ -111,6 +111,9 @@ func DirectMirScalarCfgEmitProgramLlvm(
     TextBuilderAppend(output,
         DirectMirScalarCfgStringLlvmConcatBlock(
             plan, runtime.string_concat, return_clone_required));
+    TextBuilderAppend(output, DirectMirScalarProgramLlvmPayloadEnumOptionClonePreamble(
+        plan.program.referenced_enum, plan.program.logical_record,
+        plan.program.expressions));
     TextBuilderAppend(output,
         DirectMirScalarProgramLlvmBuiltinMaterialization(
             plan, runtime, formatted_print));

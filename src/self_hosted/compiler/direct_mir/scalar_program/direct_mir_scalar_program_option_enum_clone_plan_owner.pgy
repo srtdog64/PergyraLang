@@ -1,0 +1,105 @@
+// An Option of an admitted payload enum copies only the active variant.
+// The declaration supplies its payload positions and the record facts supply
+// every nested field ordinal. Only String leaves need new storage in this
+// recipe. An unknown or storage-bearing field without a copy refuses it.
+import "direct_mir_scalar_program_payload_enum_option_type_owner.pgy";
+import "direct_mir_scalar_program_logical_record_payload_free_enum_join_owner.pgy";
+import "direct_mir_scalar_program_expression_fact_owner.pgy";
+
+func DirectMirScalarProgramLogicalRecordCloneMaxDepth() -> Int { return 16; }
+
+func DirectMirScalarProgramLogicalRecordCloneByValue(
+    ref fact: DirectMirScalarProgramLogicalRecordFact, type_name: String
+) -> Bool {
+    return type_name == CompilerAbiLayoutBoolTypeName() ||
+        type_name == CompilerAbiLayoutIntTypeName() ||
+        type_name == CompilerAbiLayoutLongTypeName() ||
+        type_name == CompilerAbiLayoutOptionIntTypeName() ||
+        DirectMirScalarProgramLogicalRecordPayloadFreeEnumFieldTypeReady(fact, type_name);
+}
+
+struct DirectMirScalarProgramOptionEnumClonePlan {
+    let valid: Bool;
+    let variant_path_starts: Array<Int>;
+    let variant_path_counts: Array<Int>;
+    let string_leaves: Array<Int>;
+    let segment_parents: Array<Int>;
+    let segment_ordinals: Array<Int>;
+}
+
+func DirectMirScalarProgramOptionEnumCloneStringPaths(
+    ref records: DirectMirScalarProgramLogicalRecordFact, type_name: String,
+    parent: Int, ordinal: Int, depth: Int, inout leaves: Array<Int>,
+    inout parents: Array<Int>, inout ordinals: Array<Int>
+) -> Bool {
+    if DirectMirScalarProgramLogicalRecordCloneByValue(records, type_name) { return true; }
+    let edge: Int = ArrayLength(parents);
+    ArrayPush(parents, parent);
+    ArrayPush(ordinals, ordinal);
+    if type_name == CompilerAbiLayoutStringTypeName() {
+        ArrayPush(leaves, edge);
+        return true;
+    }
+    let row: Int = DirectMirScalarProgramLogicalRecordRow(records, type_name);
+    if row < 0 || depth >= DirectMirScalarProgramLogicalRecordCloneMaxDepth() { return false; }
+    var field: Int = 0;
+    while field < records.field_counts[row] {
+        let nested: String = records.field_types[records.field_starts[row] + field];
+        if !DirectMirScalarProgramOptionEnumCloneStringPaths(
+                records, nested, edge, field, depth + 1, leaves, parents, ordinals) {
+            return false;
+        }
+        field = field + 1;
+    }
+    return true;
+}
+
+func DirectMirScalarProgramOptionEnumClonePlanFromOwners(
+    ref records: DirectMirScalarProgramLogicalRecordFact,
+    ref enums: DirectMirScalarProgramReferencedEnumFact, enum_row: Int
+) -> DirectMirScalarProgramOptionEnumClonePlan {
+    let invalid: DirectMirScalarProgramOptionEnumClonePlan =
+        DirectMirScalarProgramOptionEnumClonePlan(false, [], [], [], [], []);
+    if enum_row < 0 || enum_row >= ArrayLength(enums.names) ||
+        enums.payload_flags[enum_row] != 1 { return invalid; }
+    var starts: Array<Int> = []; var counts: Array<Int> = [];
+    var leaves: Array<Int> = [];
+    var parents: Array<Int> = [];
+    var ordinals: Array<Int> = [];
+    var ordinal: Int = 0;
+    while ordinal < enums.variant_counts[enum_row] {
+        let variant: Int = enums.variant_starts[enum_row] + ordinal;
+        let path_start: Int = ArrayLength(leaves);
+        var parameter: Int = 0;
+        while parameter < enums.variant_param_counts[variant] {
+            let type_name: String = enums.variant_param_types[enums.variant_param_type_starts[variant] + parameter];
+            if !DirectMirScalarProgramOptionEnumCloneStringPaths(
+                    records, type_name, -1, parameter, 0, leaves, parents, ordinals) {
+                return invalid;
+            }
+            parameter = parameter + 1;
+        }
+        ArrayPush(starts, path_start); ArrayPush(counts, ArrayLength(leaves) - path_start);
+        ordinal = ordinal + 1;
+    }
+    return DirectMirScalarProgramOptionEnumClonePlan(true, starts, counts, leaves, parents, ordinals);
+}
+
+func DirectMirScalarProgramOptionEnumCloneRows(
+    ref expressions: DirectMirScalarProgramExpressionSet,
+    ref enums: DirectMirScalarProgramReferencedEnumFact
+) -> Array<Int> {
+    var rows: Array<Int> = [];
+    var node: Int = 0;
+    while node < ArrayLength(expressions.node_kinds) {
+        if expressions.node_kinds[node] == DirectMirScalarProgramExprClonePayloadEnumOption() {
+            let row: Int = DirectMirScalarProgramPayloadEnumOptionRow(enums, expressions.node_types[node]);
+            if row < 0 { Die("direct MIR Option Clone type is invalid"); }
+            var prior: Int = 0;
+            while prior < ArrayLength(rows) && rows[prior] != row { prior = prior + 1; }
+            if prior == ArrayLength(rows) { ArrayPush(rows, row); }
+        }
+        node = node + 1;
+    }
+    return rows;
+}

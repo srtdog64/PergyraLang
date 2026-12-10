@@ -1,0 +1,43 @@
+struct Report {
+    let text: String;
+    let entries: Int;
+}
+
+enum Outcome {
+    Delivered(Report),
+    Skipped,
+}
+
+subject Recorder {
+    let label: String;
+    var outcome: Option<Outcome>;
+}
+
+zone Desk {
+    subject slot recorder: Recorder
+}
+
+func ReportCopies(read_outcome: Bool) -> Void {
+    let present = Desk(Recorder("input", Some(Delivered(Report("saved", 3)))));
+    let absent = Desk(Recorder("empty", None));
+    let copied_present = Clone(present);
+    let copied_absent = Clone(absent);
+    Log(copied_present.recorder.label);
+    if !read_outcome { return; }
+    if IsSome(copied_present.recorder.outcome) {
+        let received = UnwrapOption(copied_present.recorder.outcome);
+        match received {
+            case Delivered(report):
+                Log(report.text);
+                Log(ToString(report.entries));
+            case Skipped:
+                Log("skipped");
+        }
+    }
+    Log(ToString(IsSome(copied_absent.recorder.outcome)));
+}
+
+func Main() -> Void {
+    ReportCopies(false);
+    ReportCopies(true);
+}
