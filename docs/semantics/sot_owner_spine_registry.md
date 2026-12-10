@@ -1310,7 +1310,7 @@ ABI, call, bound, topology, and literal-spine negatives with no artifact.
 The 2026-08-13 registry normalization removes the final duplicate Coq fact
 group. The exact Array<String> value-result and owned-return shapes remain
 executable GraphPlan evidence, but they are not peer top-level authorities.
-Their shared `DirectMirScalarProgramArrayStringAbiFactFromAdmitted` remains an
+Their shared `DirectMirScalarProgramArrayStringAbiScanFact` remains an
 explicit consumer-owned fact under
 `projection.direct_mir_scalar_cfg_program_extension`; the existing
 `DirectMirScalarProgramArrayStringBoundaryFact` is the classified derived

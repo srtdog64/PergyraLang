@@ -3,6 +3,7 @@
 // declines; it never rescans the MIR to reconstruct the failed decision.
 import "direct_mir_scalar_program_route_fact_owner.pgy";
 import "direct_mir_scalar_program_array_bool_abi_capture_owner.pgy";
+import "direct_mir_scalar_program_array_abi_routine_pass_owner.pgy";
 import "direct_mir_scalar_program_callable_route_envelope_owner.pgy";
 import "direct_mir_scalar_program_callable_signature_owner.pgy";
 import "../direct_mir_routine_signature_fact_owner.pgy";
@@ -243,11 +244,16 @@ func DirectMirScalarProgramRouteAdmissionFromAdmitted(
     let entrypoint_row: Int = routine_rows[0];
     var callable_row: Int = -1;
     if routine_count == 2 { callable_row = routine_rows[1]; }
+    // The three scans share one pass; their refusals are reported in the
+    // order Int, Bool, String.
+    let array_pass: DirectMirScalarProgramArrayAbiRoutinePass =
+        DirectMirScalarProgramArrayAbiRoutinePassFromAdmitted(admitted,
+            routine_instances, routine_rows, logical_record, payload_free_enum);
     let array_int_value_result:
         DirectMirScalarProgramArrayIntValueResultFact =
             DirectMirScalarProgramArrayIntAbiForRecordFields(
-                DirectMirScalarProgramArrayIntValueResultFactFromAdmitted(
-                    admitted, routine_instances, routine_rows), logical_record);
+                DirectMirScalarProgramArrayIntValueResultScanFact(array_pass.int_scan),
+                logical_record);
     if !DirectMirScalarProgramArrayIntValueResultFactReady(
             array_int_value_result) {
         return DirectMirScalarProgramRouteAdmissionRejected(
@@ -256,8 +262,7 @@ func DirectMirScalarProgramRouteAdmissionFromAdmitted(
     }
     let array_bool_abi: DirectMirScalarProgramArrayBoolAbiFact =
         DirectMirScalarProgramArrayBoolAbiForRecordFields(
-            DirectMirScalarProgramArrayBoolAbiFactFromAdmitted(
-                admitted, routine_instances, routine_rows, logical_record), logical_record);
+            DirectMirScalarProgramArrayBoolAbiScanFact(array_pass.bool_scan), logical_record);
     if !DirectMirScalarProgramArrayBoolAbiFactReady(array_bool_abi) {
         return DirectMirScalarProgramRouteAdmissionRejected(
             "scalar-program-route", "array-bool-abi",
@@ -265,8 +270,7 @@ func DirectMirScalarProgramRouteAdmissionFromAdmitted(
     }
     let array_string_abi: DirectMirScalarProgramArrayStringAbiFact =
         DirectMirScalarProgramArrayStringAbiForRecordFields(
-            DirectMirScalarProgramArrayStringAbiFactFromAdmitted(
-                admitted, routine_instances, routine_rows, logical_record, payload_free_enum), logical_record);
+            DirectMirScalarProgramArrayStringAbiScanFact(array_pass.string_scan), logical_record);
     if !DirectMirScalarProgramArrayStringAbiFactReady(array_string_abi) &&
         !DirectMirScalarProgramArrayStringAbiFactCanonicalEmpty(
             array_string_abi) {

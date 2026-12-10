@@ -131,150 +131,156 @@ func DirectMirScalarProgramArrayStringAbiCaptureMatches(
         fact.allocator_offset == ToInt(abi.field_offsets[3]);
 }
 
-func DirectMirScalarProgramArrayStringAbiFactFromAdmitted(
+// Route admission visits each routine once and hands its fact index to
+// this scan; a refused scan ignores the routines after its refusal.
+struct DirectMirScalarProgramArrayStringAbiScan {
+    refused: Bool;
+    found: Int;
+    source: DirectMirScalarProgramArrayStringAbiFact;
+    value_result_routines: Array<Int>;
+    value_result_parameters: Array<Int>;
+    value_result_digests: Array<Int>;
+    owned_return_present: Bool;
+}
+
+func DirectMirScalarProgramArrayStringAbiScanStart(
+) -> DirectMirScalarProgramArrayStringAbiScan {
+    return DirectMirScalarProgramArrayStringAbiScan(
+        false, 0, DirectMirScalarProgramArrayStringAbiFactRefused(),
+        [], [], [], false);
+}
+
+// Every Array<String> layout row the scan meets must match the first one,
+// which becomes the source. The source carries only its layout; the
+// value-result rows go into the fact once the scan is complete.
+func DirectMirScalarProgramArrayStringAbiScanLayout(
+    scan: DirectMirScalarProgramArrayStringAbiScan, ref abi: MirAbiLayoutRowCapture
+) -> DirectMirScalarProgramArrayStringAbiScan {
+    if scan.found > 0 && !DirectMirScalarProgramArrayStringAbiCaptureMatches(scan.source, abi) {
+        scan.refused = true;
+        return scan;
+    }
+    if scan.found == 0 {
+        scan.source = DirectMirScalarProgramArrayStringAbiFact(
+            true, 0, false, false, MirAbiLayoutIdFromCapture(abi),
+            ToInt(abi.size_text), ToInt(abi.align_text),
+            ToInt(abi.field_offsets[0]), ToInt(abi.field_offsets[1]),
+            ToInt(abi.field_offsets[2]), ToInt(abi.field_offsets[3]),
+            [], [], []);
+    }
+    scan.found = scan.found + 1;
+    return scan;
+}
+
+func DirectMirScalarProgramArrayStringAbiScanRoutine(
+    scan: DirectMirScalarProgramArrayStringAbiScan,
     ref admitted: MirMachineLayerAdmittedJsonInput,
-    ref routine_instances: DirectMirRoutineInstanceInventory,
-    routine_rows: Array<Int>,
+    routine: Int, routine_row: Int, ref index: MirRoutineFactIndex,
+    ref signature: DirectMirRoutineSignatureFact, signature_ready: Bool,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact
-) -> DirectMirScalarProgramArrayStringAbiFact {
-    let refused: DirectMirScalarProgramArrayStringAbiFact =
-        DirectMirScalarProgramArrayStringAbiFactRefused();
-    if ArrayLength(routine_rows) < 1 { return refused; }
-    var source: DirectMirScalarProgramArrayStringAbiFact = refused;
-    var value_result_routines: Array<Int> = [];
-    var value_result_parameters: Array<Int> = [];
-    var value_result_digests: Array<Int> = [];
-    var owned_return_present: Bool = false;
-    var found: Int = 0;
-    var routine: Int = 0;
-    while routine < ArrayLength(routine_rows) {
-        let routine_row: Int = routine_rows[routine];
-        let index: MirRoutineFactIndex = BuildMirRoutineFactIndex(
-            admitted.routines, routine_row);
-        let signature: DirectMirRoutineSignatureFact =
-            DirectMirRoutineInstanceSignatureAt(routine_instances, routine);
-        let owned_return_signature: Bool =
-            DirectMirScalarProgramOwnedArrayStringReturnSignatureReady(signature) ||
-            (signature.return_type == CompilerAbiLayoutArrayStringTypeName() &&
-             DirectMirScalarProgramComposableCallableSignatureReady(signature, logical_record, payload_free_enum));
-        if !index.valid || !DirectMirRoutineSignatureFactReady(signature) {
-            return refused;
-        }
-        var parameter: Int = 0;
-        while parameter < signature.param_count {
-            if signature.parameters.type_names[parameter] ==
-                    CompilerAbiLayoutArrayStringTypeName() {
-                let param: DirectMirRoutineParamFact =
-                    DirectMirScalarProgramParamFactAtOrdinal(
-                        admitted.routines, routine_row, parameter);
-                let carriage: String =
-                    signature.parameters.carriages[parameter];
-                if (carriage != "value" && carriage != "value-result" &&
-                        carriage != "readonly-ref" && carriage != "owner-handle") ||
-                    signature.parameters.resources[parameter] != "none" ||
-                    signature.parameters.pass_shapes[parameter] != "direct" ||
-                    !DirectMirRoutineParamFactReady(param) ||
-                    param.digest != signature.parameters.param_digests[parameter] ||
-                    !param.abi_required ||
-                    !DirectMirArrayStringCapturedAbiReady(param.abi) {
-                    return refused;
-                }
-                // A candidate carries only its layout; the value-result rows grow
-                // below and go into the fact once they are complete.
-                let candidate: DirectMirScalarProgramArrayStringAbiFact =
-                    DirectMirScalarProgramArrayStringAbiFact(
-                        true, 0, false, false, MirAbiLayoutIdFromCapture(param.abi),
-                        ToInt(param.abi.size_text), ToInt(param.abi.align_text),
-                        ToInt(param.abi.field_offsets[0]),
-                        ToInt(param.abi.field_offsets[1]),
-                        ToInt(param.abi.field_offsets[2]),
-                        ToInt(param.abi.field_offsets[3]),
-                        [], [], []);
-                if found > 0 &&
-                    !DirectMirScalarProgramArrayStringAbiCaptureMatches(
-                        source, param.abi) { return refused; }
-                if found == 0 { source = candidate; }
-                found = found + 1;
-                if carriage == "value-result" {
-                    ArrayPush(value_result_routines, routine);
-                    ArrayPush(value_result_parameters, parameter);
-                    ArrayPush(value_result_digests, param.digest);
-                }
+) -> DirectMirScalarProgramArrayStringAbiScan {
+    if scan.refused { return scan; }
+    let owned_return_signature: Bool =
+        DirectMirScalarProgramOwnedArrayStringReturnSignatureReady(signature) ||
+        (signature.return_type == CompilerAbiLayoutArrayStringTypeName() &&
+         DirectMirScalarProgramComposableCallableSignatureReady(signature, logical_record, payload_free_enum));
+    if !index.valid || !signature_ready { scan.refused = true; return scan; }
+    var parameter: Int = 0;
+    while parameter < signature.param_count {
+        if signature.parameters.type_names[parameter] ==
+                CompilerAbiLayoutArrayStringTypeName() {
+            let param: DirectMirRoutineParamFact =
+                DirectMirScalarProgramParamFactAtOrdinal(
+                    admitted.routines, routine_row, parameter);
+            let carriage: String =
+                signature.parameters.carriages[parameter];
+            if (carriage != "value" && carriage != "value-result" &&
+                    carriage != "readonly-ref" && carriage != "owner-handle") ||
+                signature.parameters.resources[parameter] != "none" ||
+                signature.parameters.pass_shapes[parameter] != "direct" ||
+                !DirectMirRoutineParamFactReady(param) ||
+                param.digest != signature.parameters.param_digests[parameter] ||
+                !param.abi_required ||
+                !DirectMirArrayStringCapturedAbiReady(param.abi) {
+                scan.refused = true;
+                return scan;
             }
-            parameter = parameter + 1;
-        }
-        var owned_return_count: Int = 0;
-        var instruction: Int = 0;
-        while instruction < ArrayLength(index.instruction_facts.starts) {
-            let global: Int = index.instruction_facts.global_start + instruction;
-            let capture: MirRoutineInstructionScalarCapture =
-                MirRoutineInstructionFactBundleAtGlobal(
-                    index.instruction_facts, global);
-            if !capture.valid { return refused; }
-            if capture.abi_type_name == CompilerAbiLayoutArrayStringTypeName() {
-                let instruction_kind: String =
-                    admitted.routines.instruction_kinds[global];
-                // A destructure row carries its temporary's storage.
-                if instruction_kind != "def" && instruction_kind != "return" &&
-                    instruction_kind != "destructure" {
-                    return refused;
-                }
-                if instruction_kind == "return" {
-                    if !owned_return_signature { return refused; }
-                    owned_return_count = owned_return_count + 1;
-                }
-                let abi_opt: Option<MirAbiLayoutRowCapture> =
-                    MirCapturedRequiredAbiLayoutRowAdmission(
-                        admitted.routines.source_json, admitted.routines.source_json_extent, capture.abi_type_name,
-                        capture.abi_type_value_ready, capture.abi_type_start,
-                        capture.abi_type_end, capture.abi_layout_id_start,
-                        capture.abi_layout_id_end,
-                        capture.abi_layout_required_start,
-                        capture.abi_layout_required_end,
-                        capture.abi_layout_start, capture.abi_layout_end);
-                if !IsSome(abi_opt) { return refused; }
-                let abi: MirAbiLayoutRowCapture = UnwrapOption(abi_opt);
-                if !DirectMirArrayStringCapturedAbiReady(abi) { return refused; }
-                // A candidate carries only its layout; the value-result rows grow
-                // below and go into the fact once they are complete.
-                let candidate: DirectMirScalarProgramArrayStringAbiFact =
-                    DirectMirScalarProgramArrayStringAbiFact(
-                        true, 0, false, false, MirAbiLayoutIdFromCapture(abi),
-                        ToInt(abi.size_text), ToInt(abi.align_text),
-                        ToInt(abi.field_offsets[0]), ToInt(abi.field_offsets[1]),
-                        ToInt(abi.field_offsets[2]), ToInt(abi.field_offsets[3]),
-                        [], [], []);
-                if found > 0 &&
-                    !DirectMirScalarProgramArrayStringAbiCaptureMatches(
-                        source, abi) { return refused; }
-                if found == 0 { source = candidate; }
-                found = found + 1;
+            scan = DirectMirScalarProgramArrayStringAbiScanLayout(scan, param.abi);
+            if scan.refused { return scan; }
+            if carriage == "value-result" {
+                ArrayPush(scan.value_result_routines, routine);
+                ArrayPush(scan.value_result_parameters, parameter);
+                ArrayPush(scan.value_result_digests, param.digest);
             }
-            instruction = instruction + 1;
         }
-        if owned_return_signature {
-            if owned_return_count < 1 { return refused; }
-            owned_return_present = true;
-        } else if owned_return_count != 0 { return refused; }
-        routine = routine + 1;
+        parameter = parameter + 1;
     }
-    if found == 0 { return DirectMirScalarProgramArrayStringAbiFactEmpty(); }
-    let present: Bool = ArrayLength(value_result_routines) > 0;
+    var owned_return_count: Int = 0;
+    var instruction: Int = 0;
+    while instruction < ArrayLength(index.instruction_facts.starts) {
+        let global: Int = index.instruction_facts.global_start + instruction;
+        let capture: MirRoutineInstructionScalarCapture =
+            MirRoutineInstructionFactBundleAtGlobal(
+                index.instruction_facts, global);
+        if !capture.valid { scan.refused = true; return scan; }
+        if capture.abi_type_name == CompilerAbiLayoutArrayStringTypeName() {
+            let instruction_kind: String =
+                admitted.routines.instruction_kinds[global];
+            // A destructure row carries its temporary's storage.
+            if instruction_kind != "def" && instruction_kind != "return" &&
+                instruction_kind != "destructure" {
+                scan.refused = true;
+                return scan;
+            }
+            if instruction_kind == "return" {
+                if !owned_return_signature { scan.refused = true; return scan; }
+                owned_return_count = owned_return_count + 1;
+            }
+            let abi_opt: Option<MirAbiLayoutRowCapture> =
+                MirCapturedRequiredAbiLayoutRowAdmission(
+                    admitted.routines.source_json, admitted.routines.source_json_extent, capture.abi_type_name,
+                    capture.abi_type_value_ready, capture.abi_type_start,
+                    capture.abi_type_end, capture.abi_layout_id_start,
+                    capture.abi_layout_id_end,
+                    capture.abi_layout_required_start,
+                    capture.abi_layout_required_end,
+                    capture.abi_layout_start, capture.abi_layout_end);
+            if !IsSome(abi_opt) { scan.refused = true; return scan; }
+            let abi: MirAbiLayoutRowCapture = UnwrapOption(abi_opt);
+            if !DirectMirArrayStringCapturedAbiReady(abi) { scan.refused = true; return scan; }
+            scan = DirectMirScalarProgramArrayStringAbiScanLayout(scan, abi);
+            if scan.refused { return scan; }
+        }
+        instruction = instruction + 1;
+    }
+    if owned_return_signature {
+        if owned_return_count < 1 { scan.refused = true; return scan; }
+        scan.owned_return_present = true;
+    } else if owned_return_count != 0 { scan.refused = true; return scan; }
+    return scan;
+}
+
+func DirectMirScalarProgramArrayStringAbiScanFact(
+    scan: DirectMirScalarProgramArrayStringAbiScan
+) -> DirectMirScalarProgramArrayStringAbiFact {
+    if scan.refused { return DirectMirScalarProgramArrayStringAbiFactRefused(); }
+    if scan.found == 0 { return DirectMirScalarProgramArrayStringAbiFactEmpty(); }
+    let present: Bool = ArrayLength(scan.value_result_routines) > 0;
     let unsealed: DirectMirScalarProgramArrayStringAbiFact =
         DirectMirScalarProgramArrayStringAbiFact(
-            true, 0, present, owned_return_present, source.layout_id, source.size, source.align,
-            source.data_offset, source.length_offset, source.capacity_offset,
-            source.allocator_offset, value_result_routines,
-            value_result_parameters, value_result_digests);
+            true, 0, present, scan.owned_return_present, scan.source.layout_id, scan.source.size, scan.source.align,
+            scan.source.data_offset, scan.source.length_offset, scan.source.capacity_offset,
+            scan.source.allocator_offset, scan.value_result_routines,
+            scan.value_result_parameters, scan.value_result_digests);
     let fact: DirectMirScalarProgramArrayStringAbiFact =
         DirectMirScalarProgramArrayStringAbiFact(
             true, DirectMirScalarProgramArrayStringAbiFactDigest(unsealed),
-            present, owned_return_present, source.layout_id, source.size, source.align,
-            source.data_offset, source.length_offset, source.capacity_offset,
-            source.allocator_offset, value_result_routines,
-            value_result_parameters, value_result_digests);
-    if !DirectMirScalarProgramArrayStringAbiFactReady(fact) { return refused; }
+            present, scan.owned_return_present, scan.source.layout_id, scan.source.size, scan.source.align,
+            scan.source.data_offset, scan.source.length_offset, scan.source.capacity_offset,
+            scan.source.allocator_offset, scan.value_result_routines,
+            scan.value_result_parameters, scan.value_result_digests);
+    if !DirectMirScalarProgramArrayStringAbiFactReady(fact) { return DirectMirScalarProgramArrayStringAbiFactRefused(); }
     return fact;
 }
 

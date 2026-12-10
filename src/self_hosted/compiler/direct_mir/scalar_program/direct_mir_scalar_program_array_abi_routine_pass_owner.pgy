@@ -1,0 +1,54 @@
+// Routine scope of the Array ABI scans in route admission. One pass over
+// the routines builds each routine's fact index and signature readiness
+// once and gives them to the Array<Int> value-result, Array<Bool> and
+// Array<String> scans; only one routine's index is alive at a time. Each
+// scan keeps its own first refusal and ignores the routines after it.
+
+import "direct_mir_scalar_program_array_int_value_result_projection_owner.pgy";
+import "direct_mir_scalar_program_array_bool_abi_capture_owner.pgy";
+import "direct_mir_scalar_program_array_string_abi_owner.pgy";
+import "../direct_mir_routine_instance_inventory_owner.pgy";
+import "../../../mir_lower/routine_fact_index_owner.pgy";
+import "../../../mir_lower/machine_layer_fact_owner.pgy";
+
+struct DirectMirScalarProgramArrayAbiRoutinePass {
+    int_scan: DirectMirScalarProgramArrayIntValueResultScan;
+    bool_scan: DirectMirScalarProgramArrayBoolAbiScan;
+    string_scan: DirectMirScalarProgramArrayStringAbiScan;
+}
+
+func DirectMirScalarProgramArrayAbiRoutinePassFromAdmitted(
+    ref admitted: MirMachineLayerAdmittedJsonInput,
+    ref routine_instances: DirectMirRoutineInstanceInventory,
+    routine_rows: Array<Int>,
+    ref logical_record: DirectMirScalarProgramLogicalRecordFact,
+    ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact
+) -> DirectMirScalarProgramArrayAbiRoutinePass {
+    var pass: DirectMirScalarProgramArrayAbiRoutinePass =
+        DirectMirScalarProgramArrayAbiRoutinePass(
+            DirectMirScalarProgramArrayIntValueResultScanStart(),
+            DirectMirScalarProgramArrayBoolAbiScanStart(),
+            DirectMirScalarProgramArrayStringAbiScanStart());
+    var routine: Int = 0;
+    while routine < ArrayLength(routine_rows) && (!pass.int_scan.refused ||
+            !pass.bool_scan.refused || !pass.string_scan.refused) {
+        let routine_row: Int = routine_rows[routine];
+        let index: MirRoutineFactIndex = BuildMirRoutineFactIndex(
+            admitted.routines, routine_row);
+        let signature: DirectMirRoutineSignatureFact =
+            DirectMirRoutineInstanceSignatureAt(routine_instances, routine);
+        let signature_ready: Bool =
+            DirectMirRoutineSignatureFactReady(signature);
+        pass.int_scan = DirectMirScalarProgramArrayIntValueResultScanRoutine(
+            pass.int_scan, admitted, routine_instances, routine, routine_row,
+            index, signature, signature_ready);
+        pass.bool_scan = DirectMirScalarProgramArrayBoolAbiScanRoutine(
+            pass.bool_scan, admitted, routine, routine_row, index, signature,
+            signature_ready);
+        pass.string_scan = DirectMirScalarProgramArrayStringAbiScanRoutine(
+            pass.string_scan, admitted, routine, routine_row, index, signature,
+            signature_ready, logical_record, payload_free_enum);
+        routine = routine + 1;
+    }
+    return pass;
+}
