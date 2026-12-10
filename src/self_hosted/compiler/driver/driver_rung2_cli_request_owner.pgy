@@ -34,13 +34,10 @@ enum DriverRung2CliRequest {
     DriverCliMirCObservedArtifact(String, String),
     DriverCliMissingProjectionProbe(String),
     DriverCliMissingProjectionManifestProbe(String, String),
-    DriverCliDirectMirArtifact(String, String, DriverCliDirectMirFlags),
-}
-// Target and optional flags of one --mir-json-backend request.
-struct DriverCliDirectMirFlags {
-    let llvm: Bool;
-    let observe_pressure: Bool;
-    let verify_reuse: Bool;
+    // Input, output, LLVM target, observed stages, verified reuse. The flags
+    // stay plain payload values: the native compiler cannot type a struct
+    // bound by a match case.
+    DriverCliDirectMirArtifact(String, String, Bool, Bool, Bool),
 }
 func DriverRung2CliPathOperandOrDie(
     path: String, purpose: String
@@ -299,8 +296,7 @@ func DriverRung2CliRequestFromArgsOrDie(
         );
         DriverRung2CliArtifactPathsOrDie(input_path, output_path);
         return DriverCliDirectMirArtifact(input_path, output_path,
-            DriverCliDirectMirFlags(args[0] == "--mir-json-backend=llvm",
-                observe_pressure, verify_reuse));
+            args[0] == "--mir-json-backend=llvm", observe_pressure, verify_reuse);
     }
     if StringLength(args[0]) >= 19 &&
         Substring(args[0], 0, 19) == "--mir-json-backend=" {
