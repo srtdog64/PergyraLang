@@ -6,14 +6,14 @@ Every remaining item is in the [V1 work list](../../agent_work_directives/v1_rem
 
 ## Ownership automation
 
-- On `99e84d553` the [fixed DRV-2 replay](../evidence/2026-12-11_clone_caller_and_native_oracle.md)
-  passed both zone Clones and the legacy Option local, then refused C and
-  LLVM at `stage=local_refs` in `CompilePergyraCArtifact`, row 8890.
-- The intent plan covers 15 routines and 25 steps. The two named outcomes
-  need one executable `on` definition each. The mixed-zone control reaches
-  `definition-projection` before that, since 23 placements need mixed layouts.
-  Wire the existing plan through action execution, `expect`, writeback and
-  cleanup on C/LLVM. [Controls and observations](../evidence/2026-12-11_clone_caller_and_native_oracle.md#intent-placement-and-writeback)
+- On `947b3d11c` the [fixed DRV-2 replay](../evidence/2026-12-11_mixed_zone_slot_layout.md)
+  refused C and LLVM at `stage=local_refs` in `CompilePergyraCArtifact`,
+  routine ordinal 8890. The mixed-zone control now reaches this same
+  Intent admission stage. Mixed-zone construction passed on both targets.
+- The intent plan admits all 15 routines and 25 placements. Preserve each
+  step's `on` definition, `expect` order, authority, sync and writeback on
+  C/LLVM. All 25 placed subjects require a transfer and cleanup contract
+  for owned state. [Controls and census](../evidence/2026-12-11_mixed_zone_slot_layout.md#intent-execution-still-required)
 - Return provenance has two owners: native's parameter-flow summary in the
   front end, and a backend MIR walk in the self-host
   (`owned_return_parameter_origin_owner.pgy`). The self-host MIR producer
