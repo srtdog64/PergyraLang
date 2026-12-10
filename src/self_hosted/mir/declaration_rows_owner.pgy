@@ -5,7 +5,7 @@ import "declaration_callable_rows_owner.pgy";
 import "declaration_generic_rows_owner.pgy";
 func SelfMirDeclarationsFromAnalysis(
     artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
-    enum_facts: SemanticAstEnumFacts) -> SelfMirDeclarationRows {
+    enum_facts: SemanticAstEnumFacts, verify_reuse: Bool) -> SelfMirDeclarationRows {
     // Each row family owns a fresh descriptor; no family aliases another.
     var kinds: Array<String> = [];
     var nominal_kinds: Array<String> = [];
@@ -565,7 +565,7 @@ func SelfMirDeclarationsFromAnalysis(
     let nominal_abi_layouts: SelfMirNominalAbiLayoutRows =
         SelfMirNominalAbiLayoutsCapture(
             names, nominal_kinds, field_starts, field_counts,
-            field_names, field_kinds, field_types
+            field_names, field_kinds, field_types, verify_reuse
         );
     let option_nominal_abi_layouts: SelfMirOptionNominalAbiLayoutRows =
         SelfMirOptionNominalAbiLayoutRowsCapture(

@@ -5,6 +5,7 @@
 // JSON and backends only consume the resulting receipt.
 
 import "nominal_abi_layout_identity_owner.pgy";
+import "name_row_index_owner.pgy";
 import "../compiler/abi_layout_target_policy_owner.pgy";
 
 struct SelfMirNominalAbiLayoutRows {
@@ -19,6 +20,8 @@ struct SelfMirNominalAbiLayoutRows {
     field_offsets: Array<Int>;
     field_sizes: Array<Int>;
     field_aligns: Array<Int>;
+    // The struct declaration row of a type spelling, issued with the rows.
+    struct_names: SelfMirNameRowIndex;
 }
 
 struct SelfMirNominalFieldLayout {
@@ -31,7 +34,8 @@ func SelfMirNominalAbiLayoutRowsEmpty() -> SelfMirNominalAbiLayoutRows {
     let ints: Array<Int> = [];
     let strings: Array<String> = [];
     return SelfMirNominalAbiLayoutRows(
-        true, ints, ints, ints, ints, ints, ints, strings, ints, ints, ints
+        true, ints, ints, ints, ints, ints, ints, strings, ints, ints, ints,
+        SelfMirNameRowIndexFor(strings, strings, "struct", false)
     );
 }
 
@@ -42,30 +46,10 @@ func SelfMirNominalAlignUp(value: Int, align: Int) -> Int {
     return value + padding;
 }
 
-func SelfMirNominalUniqueStructIndex(
-    ref names: Array<String>, ref nominal_kinds: Array<String>,
-    ref candidate_names: Array<String>, candidate_row: Int
-) -> Option<Int> {
-    if candidate_row < 0 || candidate_row >= ArrayLength(candidate_names) {
-        return None;
-    }
-    var found: Int = 0 - 1;
-    var row: Int = 0;
-    while row < ArrayLength(names) {
-        if nominal_kinds[row] == "struct" &&
-            names[row] == candidate_names[candidate_row] {
-            if found >= 0 { return None; }
-            found = row;
-        }
-        row = row + 1;
-    }
-    if found < 0 { return None; }
-    return Some(found);
-}
-
 func SelfMirNominalFieldLayoutForType(
     ref type_names: Array<String>, type_row: Int,
     ref names: Array<String>, ref nominal_kinds: Array<String>,
+    ref struct_names: SelfMirNameRowIndex,
     ref required: Array<Int>, ref layout_ids: Array<Int>,
     ref layout_sizes: Array<Int>, ref layout_aligns: Array<Int>
 ) -> SelfMirNominalFieldLayout {
@@ -76,8 +60,8 @@ func SelfMirNominalFieldLayoutForType(
         type_names[type_row] == "Int" {
         return SelfMirNominalFieldLayout(true, 4, 4);
     }
-    let declaration_index: Option<Int> = SelfMirNominalUniqueStructIndex(
-        names, nominal_kinds, type_names, type_row
+    let declaration_index: Option<Int> = SelfMirNameRowIndexUniqueRow(
+        struct_names, names, nominal_kinds, type_names[type_row]
     );
     if !IsSome(declaration_index) {
         return SelfMirNominalFieldLayout(false, 0, 0);
@@ -96,10 +80,13 @@ func SelfMirNominalAbiLayoutsCapture(
     ref names: Array<String>, ref nominal_kinds: Array<String>,
     ref field_starts: Array<Int>, ref field_counts: Array<Int>,
     ref field_names: Array<String>, ref field_kinds: Array<String>,
-    ref field_types: Array<String>
+    ref field_types: Array<String>, verify_reuse: Bool
 ) -> SelfMirNominalAbiLayoutRows {
     var layouts: SelfMirNominalAbiLayoutRows =
         SelfMirNominalAbiLayoutRowsEmpty();
+    // Issued first, so a refused capture still answers type lookups.
+    let struct_names: SelfMirNameRowIndex =
+        SelfMirNameRowIndexFor(names, nominal_kinds, "struct", verify_reuse);
     let declaration_count: Int = ArrayLength(names);
     if ArrayLength(nominal_kinds) != declaration_count ||
         ArrayLength(field_starts) != declaration_count ||
@@ -107,6 +94,7 @@ func SelfMirNominalAbiLayoutsCapture(
         ArrayLength(field_names) != ArrayLength(field_kinds) ||
         ArrayLength(field_names) != ArrayLength(field_types) {
         layouts.ready = false;
+        layouts.struct_names = struct_names;
         return layouts;
     }
     var required: Array<Int> = layouts.required;
@@ -153,7 +141,8 @@ func SelfMirNominalAbiLayoutsCapture(
                 let physical: SelfMirNominalFieldLayout =
                     SelfMirNominalFieldLayoutForType(
                         field_types, field_row, names, nominal_kinds,
-                        required, layout_ids, layout_sizes, layout_aligns
+                        struct_names, required, layout_ids, layout_sizes,
+                        layout_aligns
                     );
                 if field_kinds[field_row] != "field" ||
                     field_names[field_row] == "" || !physical.ready {
@@ -211,6 +200,7 @@ func SelfMirNominalAbiLayoutsCapture(
     return SelfMirNominalAbiLayoutRows(
         true, required, layout_ids, layout_sizes, layout_aligns,
         layout_field_starts, layout_field_counts, layout_field_names,
-        layout_field_offsets, layout_field_sizes, layout_field_aligns
+        layout_field_offsets, layout_field_sizes, layout_field_aligns,
+        struct_names
     );
 }

@@ -5,11 +5,13 @@ import "expression_graph_kind_name_owner.pgy";
 import "../semantic/ast_expression/ast_expression_graph_node_view_owner.pgy";
 
 func SelfMirExpressionGraphHashString(hash: Long, value: String) -> Long {
-    var out: Long = (hash * 131L + (StringLength(value) as Long)) % 268435456L;
+    // The length is measured once; the loop used to measure it per character.
+    let length: Int = StringLength(value);
+    var out: Long = (hash * 131L + (length as Long)) % 268435456L;
     var i: Int = 0;
-    while i < StringLength(value) {
+    while i < length {
         out = (out * 131L +
-            (CharCode(value, StringLength(value), i) as Long)) % 268435456L;
+            (CharCode(value, length, i) as Long)) % 268435456L;
         i = i + 1;
     }
     return out;

@@ -1,0 +1,111 @@
+// Hash index from a name spelling to the one row of a row family that
+// carries it, issued once over that unchanged family (struct declaration
+// names; Option layout type names). The issue records the family's row count,
+// the kind a row must have to be indexed ("" for every row) and the
+// verification switch of the compile that issued it.
+//
+// A read walks one bucket chain and compares spellings, so it answers what the
+// row scan answers: the one indexed row with that name, or none when there is
+// no such row or more than one. A read against a family whose row count
+// differs from the issuing one stops the compile, and so does a chain that
+// does not ascend. In verification mode every read also runs the scan and a
+// divergence stops the compile.
+
+import "../codegen/text/text_owner.pgy";
+
+struct SelfMirNameRowIndex {
+    verify_reuse: Bool;
+    row_count: Int;
+    kind: String;
+    first: Array<Int>;
+    next: Array<Int>;
+}
+
+func SelfMirNameRowBucket(name: String, buckets: Int) -> Int {
+    let length: Int = StringLength(name);
+    var hash: Long = length as Long;
+    var i: Int = 0;
+    while i < length {
+        hash = (hash * 131L + (CharCode(name, length, i) as Long)) % 268435456L;
+        i = i + 1;
+    }
+    return (hash % (buckets as Long)) as Int;
+}
+
+func SelfMirNameRowIndexFor(
+    ref names: Array<String>, ref kinds: Array<String>, kind: String,
+    verify_reuse: Bool
+) -> SelfMirNameRowIndex {
+    let count: Int = ArrayLength(names);
+    var first: Array<Int> = [];
+    var next: Array<Int> = [];
+    var buckets: Int = 2;
+    while buckets < 2 * count { buckets = buckets * 2; }
+    while ArrayLength(first) < buckets { ArrayPush(first, 0 - 1); }
+    while ArrayLength(next) < count { ArrayPush(next, 0 - 1); }
+    // A family whose kinds do not line up with its names issues an index no
+    // read accepts. Rows enter from the last one, so every chain ascends.
+    var row_count: Int = count;
+    if ArrayLength(kinds) != count { row_count = 0 - 1; }
+    var row: Int = count - 1;
+    while row >= 0 && row_count == count {
+        if kind == "" || kinds[row] == kind {
+            let bucket: Int = SelfMirNameRowBucket(names[row], buckets);
+            ArraySet(next, row, first[bucket]);
+            ArraySet(first, bucket, row);
+        }
+        row = row - 1;
+    }
+    return SelfMirNameRowIndex(verify_reuse, row_count, kind, first, next);
+}
+
+func SelfMirNameRowScan(
+    ref names: Array<String>, ref kinds: Array<String>, kind: String,
+    name: String
+) -> Int {
+    var found: Int = 0 - 1;
+    var row: Int = 0;
+    while row < ArrayLength(names) {
+        if (kind == "" || kinds[row] == kind) && names[row] == name {
+            if found >= 0 { return 0 - 1; }
+            found = row;
+        }
+        row = row + 1;
+    }
+    return found;
+}
+
+func SelfMirNameRowIndexUniqueRow(
+    ref index: SelfMirNameRowIndex, ref names: Array<String>,
+    ref kinds: Array<String>, name: String
+) -> Option<Int> {
+    let count: Int = ArrayLength(names);
+    if index.row_count != count || ArrayLength(index.next) != count ||
+        ArrayLength(kinds) != count || ArrayLength(index.first) < 2 {
+        Die(Concat("MIR name row index was not issued for these rows: ", name));
+    }
+    var found: Int = 0 - 1;
+    var duplicate: Bool = false;
+    var at: Int = index.first[
+        SelfMirNameRowBucket(name, ArrayLength(index.first))
+    ];
+    while at >= 0 && !duplicate {
+        if at >= count { Die("MIR name row index chain leaves its rows"); }
+        if names[at] == name {
+            duplicate = found >= 0;
+            found = at;
+        }
+        let following: Int = index.next[at];
+        if following >= 0 && following <= at {
+            Die("MIR name row index chain does not ascend");
+        }
+        at = following;
+    }
+    if duplicate { found = 0 - 1; }
+    if index.verify_reuse &&
+        found != SelfMirNameRowScan(names, kinds, index.kind, name) {
+        Die(Concat("MIR name row index differs from the row scan for ", name));
+    }
+    if found < 0 { return None; }
+    return Some(found);
+}

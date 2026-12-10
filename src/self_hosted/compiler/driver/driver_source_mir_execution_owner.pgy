@@ -51,7 +51,8 @@ func DriverSourceMirProjectionFromAdmittedRequest(
     let projection: DriverRung2MirProjection =
         DriverRung2MirProjectionFromAdmittedAnalysisObserved(
         artifact, analysis, machine_declaration, observe_pressure,
-        DriverSourceMirRequestEmitsJsonDiagnostic(request)
+        DriverSourceMirRequestEmitsJsonDiagnostic(request),
+        DriverSourceMirRequestVerifiesReuse(request)
     );
     return projection;
 }

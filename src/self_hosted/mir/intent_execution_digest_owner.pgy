@@ -3,12 +3,13 @@
 import "intent_execution_schema_owner.pgy";
 func MirIntentExecutionHashString(hash: Long, value: String) -> Long {
     let modulus: Long = 268435456L;
-    var out: Long =
-        (hash * 131L + (StringLength(value) as Long)) % modulus;
+    // The length is measured once; the loop used to measure it per character.
+    let length: Int = StringLength(value);
+    var out: Long = (hash * 131L + (length as Long)) % modulus;
     var i: Int = 0;
-    while i < StringLength(value) {
+    while i < length {
         out = (out * 131L +
-            (CharCode(value, StringLength(value), i) as Long)) % modulus;
+            (CharCode(value, length, i) as Long)) % modulus;
         i = i + 1;
     }
     return out;

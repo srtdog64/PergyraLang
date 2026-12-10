@@ -172,7 +172,7 @@ func CompileSourceDirTextVerified(
         Exit(1);
     }
     let projection: SelfMirProgramDomainProjection =
-        SelfMirProgramDomainFactsFromReadyArtifact(artifact, analysis);
+        SelfMirProgramDomainFactsFromReadyArtifact(artifact, analysis, false);
     return CompilerDirTextArtifactFromProjection(
         artifact, analysis, projection
     );

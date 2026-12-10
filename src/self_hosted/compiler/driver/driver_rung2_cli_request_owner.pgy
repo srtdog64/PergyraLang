@@ -22,7 +22,7 @@ enum DriverRung2CliRequest {
     DriverCliSourceMirJsonDiagnosticStdout(String),
     DriverCliSourceMirStdout(String),
     DriverCliSourceMirManifestStdout(String, String),
-    DriverCliSourceMirArtifact(String, String),
+    DriverCliSourceMirArtifact(String, String, Bool),
     DriverCliSourceMirPressureArtifact(String, String),
     DriverCliCanonicalMirStdout(String),
     DriverCliCanonicalMirManifestStdout(String, String),
@@ -167,15 +167,18 @@ func DriverRung2CliRequestFromArgsOrDie(
                 DriverRung2CliPathOperandOrDie(args[3], "machine manifest path")
             );
         }
-        if count == 4 && args[2] == "-o" {
+        let verify_reuse: Bool = count == 5 && args[2] == "--verify-reuse";
+        if (count == 4 || verify_reuse) && args[count - 2] == "-o" {
             let source_path: String = DriverRung2CliPathOperandOrDie(
                 args[1], "source MIR input path"
             );
             let output_path: String = DriverRung2CliPathOperandOrDie(
-                args[3], "source MIR artifact output path"
+                args[count - 1], "source MIR artifact output path"
             );
             DriverRung2CliArtifactPathsOrDie(source_path, output_path);
-            return DriverCliSourceMirArtifact(source_path, output_path);
+            return DriverCliSourceMirArtifact(
+                source_path, output_path, verify_reuse
+            );
         }
         if count == 5 && args[2] == "--pressure-owned-full-fixpoint" &&
             args[3] == "-o" {
@@ -190,7 +193,7 @@ func DriverRung2CliRequestFromArgsOrDie(
                 source_path, output_path
             );
         }
-        Die("source MIR mode requires stdout, explicit machine manifest, or -o artifact syntax");
+        Die("source MIR mode requires stdout, explicit machine manifest, or [--verify-reuse] -o artifact syntax");
     }
     if args[0] == "--canonicalize-mir-json" {
         if count == 2 {

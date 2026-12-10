@@ -119,7 +119,7 @@ func DriverRung2MirProjectionFromVerifiedFactsObserved(
     own artifact: AstTreeArtifact,
     verified: DriverRung2VerifiedFacts,
     machine_declaration: SelfHostMachineLayerDeclaration,
-    observe_pressure: Bool
+    observe_pressure: Bool, verify_reuse: Bool
 ) -> DriverRung2MirProjection {
     // Bind reuse to the exact artifact and body facts; a stale receipt is not
     // permission to reconstruct a second semantic answer here.
@@ -137,7 +137,7 @@ func DriverRung2MirProjectionFromVerifiedFactsObserved(
         verified.body_types.statement_types, verified.body_types.collection_ownership,
         verified.body_types.generic_specializations,
         verified.body_types.loop_flow_flags,
-        machine_declaration, observe_pressure
+        machine_declaration, observe_pressure, verify_reuse
     );
     // MIR rows have consumed these carriers. Retire only their backing arrays;
     // String payloads remain shared with the projected facts.
@@ -159,7 +159,8 @@ func DriverRung2MirProjectionFromVerifiedFactsObserved(
 
 func DriverRung2MirProjectionFromAdmittedAnalysisObserved(
     own artifact: AstTreeArtifact, analysis: SemanticAstArtifactAnalysis,
-    machine_declaration: SelfHostMachineLayerDeclaration, observe_pressure: Bool, emit_json_diagnostic: Bool
+    machine_declaration: SelfHostMachineLayerDeclaration, observe_pressure: Bool, emit_json_diagnostic: Bool,
+    verify_reuse: Bool
 ) -> DriverRung2MirProjection {
     DriverRung2PressureStage(observe_pressure, "verify:start");
     let verified: DriverRung2VerifiedFacts = VerifyArtifactForDriverRung2FromAdmittedAnalysisObservedWithIdentityPolicy(
@@ -168,7 +169,7 @@ func DriverRung2MirProjectionFromAdmittedAnalysisObserved(
         );
     DriverRung2PressureStage(observe_pressure, "verify:done");
     return DriverRung2MirProjectionFromVerifiedFactsObserved(
-        artifact, verified, machine_declaration, observe_pressure
+        artifact, verified, machine_declaration, observe_pressure, verify_reuse
     );
 }
 
@@ -180,7 +181,7 @@ func DriverRung2MirProjectionFromAnalysisObserved(
         Die("driver rung-2 semantic analysis deep proof failed");
     }
     return DriverRung2MirProjectionFromAdmittedAnalysisObserved(
-        artifact, analysis, machine_declaration, observe_pressure, false);
+        artifact, analysis, machine_declaration, observe_pressure, false, false);
 }
 
 func DriverRung2MirProjectionJson(ref projection: DriverRung2MirProjection,
@@ -223,7 +224,8 @@ func CompileArtifactToMirJsonVerified(
         SemanticAstArtifactAnalyzeTyped(artifact, true);
     let projection: DriverRung2MirProjection =
         DriverRung2MirProjectionFromAdmittedAnalysisObserved(
-            artifact, analysis, machine_declaration, false, emit_json_diagnostic
+            artifact, analysis, machine_declaration, false, emit_json_diagnostic,
+            false
         );
     return DriverRung2MirProjectionJson(projection, false);
 }
@@ -251,7 +253,7 @@ func CompileSourceToMirJsonPressureObserved(
     DriverRung2PressureStage(true, "semantic:done");
     let projection: DriverRung2MirProjection =
         DriverRung2MirProjectionFromAdmittedAnalysisObserved(
-            artifact, analysis, machine_declaration, true, false
+            artifact, analysis, machine_declaration, true, false, false
         );
     return DriverRung2MirProjectionJson(projection, true);
 }
@@ -478,7 +480,8 @@ func CompileSourceToCVerified(
         SemanticAstArtifactAnalyzeTyped(artifact, true);
     let projection: DriverRung2MirProjection =
         DriverRung2MirProjectionFromAdmittedAnalysisObserved(
-            artifact, analysis, machine_declaration, false, emit_json_diagnostic
+            artifact, analysis, machine_declaration, false, emit_json_diagnostic,
+            false
         );
     let json: String = DriverRung2MirProjectionJson(projection, false);
     return CompileMirJsonTextToCForTargetVerifiedObserved(

@@ -47,6 +47,9 @@ struct SelfMirRoutineInput {
     match_materializations: SelfMirMatchMaterializationRows;
     statement_types: SemanticAstStatementTypeFacts;
     machine_declaration: SelfHostMachineLayerDeclaration;
+    // Whether the artifact's arena ids are pre-order; lowering requires it.
+    arena_pre_order: Bool;
+    verify_reuse: Bool;
 }
 
 func SelfMirMatchMaterializationRowsFromSemantic(
@@ -301,7 +304,8 @@ func SelfMirIterationRowForNodeFromReadyRows(
 }
 
 func SelfMirRoutineInputRowsReady(ref input: SelfMirRoutineInput) -> Bool {
-    return SelfMirInitializerRowsReady(input.initializers) &&
+    return input.arena_pre_order &&
+        SelfMirInitializerRowsReady(input.initializers) &&
         SelfMirIterationRowsReady(input.iterations) &&
         SelfMirAssignmentRowsReady(input.assignments) &&
         SelfMirMatchMaterializationRowsReady(input.match_materializations);
@@ -415,7 +419,82 @@ func SelfMirTypeIsNominal(
     return false;
 }
 
+// The ids are pre-order when, visiting them in order, every node's parent is
+// one of the ancestors still open: the check SemanticAstArenaSubtreeRangesFor
+// makes, without keeping each node's subtree end.
+func SelfMirArenaIdsPreOrder(ref arena: AstArena) -> Bool {
+    let count: Int = TypedAstArenaNodeCount(arena);
+    if ArrayLength(arena.parents) != count { return false; }
+    var open: Array<Int> = [];
+    var depth: Int = 0;
+    var node: Int = 0;
+    while node < count {
+        let parent: Int = arena.parents[node];
+        while depth > 0 && (parent < 0 || open[depth - 1] != parent) {
+            depth = depth - 1;
+        }
+        if parent >= 0 && depth == 0 { return false; }
+        if depth < ArrayLength(open) {
+            ArraySet(open, depth, node);
+        } else { ArrayPush(open, node); }
+        depth = depth + 1;
+        node = node + 1;
+    }
+    return true;
+}
+
+// With pre-order ids a subtree is the id range from its root to the subtree
+// of its highest child, so the end is reached by following highest children.
+func SelfMirArenaSubtreeEnd(ref arena: AstArena, root: Int) -> Int {
+    var end: Int = root;
+    var descending: Bool = true;
+    while descending {
+        var highest: Int = end;
+        var child_index: Int = 0;
+        var child: Option<Int> = TypedAstArenaChildAt(arena, end, 0);
+        while IsSome(child) {
+            if UnwrapOption(child) > highest { highest = UnwrapOption(child); }
+            child_index = child_index + 1;
+            child = TypedAstArenaChildAt(arena, end, child_index);
+        }
+        descending = highest > end;
+        end = highest;
+    }
+    return end;
+}
+
+// Assignment rows ascend by syntax node id, the order the assignment owner's
+// own lookups rely on, and the routine input admits only pre-order arena ids.
+// So the loop body's rows are the run whose ids lie in the body's subtree
+// range. In verification mode the run's answer is compared with the check of
+// every row.
 func SelfMirLoopAssignedLocal(
+    ref input: SelfMirRoutineInput, body_node_id: Int, local_name: String
+) -> Bool {
+    let count: Int = SemanticAstAssignmentCount(input.analysis.assignments);
+    let end: Int = SelfMirArenaSubtreeEnd(input.artifact.arena, body_node_id);
+    var row: Int = 0;
+    var high: Int = count;
+    while row < high {
+        let middle: Int = row + ((high - row) / 2);
+        if input.analysis.assignments.node_ids[middle] < body_node_id {
+            row = middle + 1;
+        } else { high = middle; }
+    }
+    var found: Bool = false;
+    while !found && row < count &&
+        input.analysis.assignments.node_ids[row] <= end {
+        found = input.analysis.assignments.target_root_names[row] == local_name;
+        row = row + 1;
+    }
+    if input.verify_reuse && found !=
+        SelfMirLoopAssignedLocalEveryRow(input, body_node_id, local_name) {
+        Die(Concat("MIR loop body assignment run differs from the row check for ", local_name));
+    }
+    return found;
+}
+
+func SelfMirLoopAssignedLocalEveryRow(
     ref input: SelfMirRoutineInput, body_node_id: Int, local_name: String
 ) -> Bool {
     var i: Int = 0;

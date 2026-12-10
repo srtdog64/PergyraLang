@@ -38,7 +38,7 @@ func GenerateCUnitFromAdmittedSemanticArtifactObserved(
     // force intent lowering or invent a partial MIR/domain-graph identity.
     let declarations: SelfMirDeclarationRows =
         SelfMirDeclarationsFromAnalysis(
-            artifact, semantic_analysis, semantic_analysis.enums
+            artifact, semantic_analysis, semantic_analysis.enums, false
         );
     let topology: SelfDirDomainTopologyRows =
         SelfDirDomainTopologyRowsFromArtifact(artifact, declarations);

@@ -392,7 +392,7 @@ func CollectionFocusRecoveryProbeMain(args: Array<String>) -> Void with caps env
         // Reuse the produced body and its receipt at the real admitted seam.
         // The convenience source entry would run body analysis a second time.
         let receiver_facts: CodegenCallableReceiverFacts = CodegenCallableReceiverFactsFromAdmittedAnalysis(analysis);
-        let declarations: SelfMirDeclarationRows = SelfMirDeclarationsFromAnalysis(artifact, analysis, analysis.enums);
+        let declarations: SelfMirDeclarationRows = SelfMirDeclarationsFromAnalysis(artifact, analysis, analysis.enums, false);
         let topology: SelfDirDomainTopologyRows = SelfDirDomainTopologyRowsFromArtifact(artifact, declarations);
         let projection_maps: SelfDirDomainProjectionMapRows = SelfDirDomainProjectionMapRowsFromArtifact(artifact);
         let domain_runtime: CodegenDomainRuntimeFacts = CodegenDomainRuntimeFactsFromZeroTopologyOrDie(

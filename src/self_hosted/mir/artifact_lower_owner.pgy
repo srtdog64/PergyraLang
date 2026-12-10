@@ -293,7 +293,7 @@ func SelfMirProgramFactsBeforeCanonicalIdsObserved(
     generic_specializations: SemanticAstGenericSpecializationFacts,
     loop_flow_flags: SemanticAstLoopFlowFlagFacts,
     machine_declaration: SelfHostMachineLayerDeclaration,
-    observe_pressure: Bool
+    observe_pressure: Bool, verify_reuse: Bool
 ) -> SelfMirProgramFacts {
     // The routine appends only carry the semantic graph; it joins the facts
     // once they stop growing, so no append shares the analysis' storage.
@@ -336,7 +336,7 @@ func SelfMirProgramFactsBeforeCanonicalIdsObserved(
     SelfMirArtifactPressureStage(observe_pressure, "generic-specializations:done");
     SelfMirArtifactPressureStage(observe_pressure, "domain-projection:start");
     let domain_projection: SelfMirProgramDomainProjection =
-        SelfMirProgramDomainFactsFromReadyArtifact(artifact, analysis);
+        SelfMirProgramDomainFactsFromReadyArtifact(artifact, analysis, verify_reuse);
     let domain_facts: SelfMirProgramFacts = domain_projection.facts;
     if !domain_facts.ok { return domain_facts; }
     SelfMirArtifactPressureStage(observe_pressure, "domain-projection:done");
@@ -363,8 +363,8 @@ func SelfMirProgramFactsBeforeCanonicalIdsObserved(
         traversal_artifact, analysis,
         initializer_rows, iteration_rows, assignment_rows,
         SelfMirMatchMaterializationRowsFromSemantic(match_materializations),
-        statement_types,
-        machine_declaration
+        statement_types, machine_declaration,
+        SelfMirArenaIdsPreOrder(traversal_artifact.arena), verify_reuse
     );
     if !SelfMirRoutineInputRowsReady(input) {
         let error: SelfMirProgramFacts = SelfMirProgramFactsError(
@@ -516,7 +516,7 @@ func SelfMirProgramFactsFromReadyArtifactObserved(
         artifact, analysis, initializer_types, iteration_types,
         assignment_types, match_materializations, statement_types,
         collection_ownership, generic_specializations, loop_flow_flags,
-        machine_declaration, observe_pressure
+        machine_declaration, observe_pressure, false
     );
     SelfMirArtifactPressureStage(observe_pressure, "canonical-ids:start");
     facts = SelfMirCanonicalInstructionIds(facts);

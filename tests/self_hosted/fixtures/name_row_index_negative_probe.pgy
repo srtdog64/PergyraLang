@@ -1,0 +1,85 @@
+import "../../../src/self_hosted/mir/name_row_index_owner.pgy";
+
+// Struct rows A, B and A again, and an enum row C.
+func NameRowProbeNames() -> Array<String> {
+    return ["A", "B", "A", "C"];
+}
+
+func NameRowProbeKinds() -> Array<String> {
+    return ["struct", "struct", "struct", "enum"];
+}
+
+func NameRowProbeRow(ref index: SelfMirNameRowIndex, name: String) -> Int {
+    let names: Array<String> = NameRowProbeNames();
+    let kinds: Array<String> = NameRowProbeKinds();
+    let row: Option<Int> =
+        SelfMirNameRowIndexUniqueRow(index, names, kinds, name);
+    if !IsSome(row) { return 0 - 1; }
+    return UnwrapOption(row);
+}
+
+// Every bucket of the forged index is empty, so B is missed.
+func NameRowProbeEmptied(verify_reuse: Bool) -> SelfMirNameRowIndex {
+    let first: Array<Int> = [0 - 1, 0 - 1, 0 - 1, 0 - 1, 0 - 1, 0 - 1, 0 - 1, 0 - 1];
+    let next: Array<Int> = [0 - 1, 0 - 1, 0 - 1, 0 - 1];
+    return SelfMirNameRowIndex(verify_reuse, 4, "struct", first, next);
+}
+
+// 300 distinct names share 1024 buckets; every one must find its own row.
+func NameRowProbeWideFamilyAgrees() -> Bool {
+    var names: Array<String> = [];
+    var kinds: Array<String> = [];
+    var row: Int = 0;
+    while row < 300 {
+        ArrayPushOwnedString(names, Concat("Name", ToString(row)));
+        ArrayPushOwnedString(kinds, Concat("", "struct"));
+        row = row + 1;
+    }
+    let index: SelfMirNameRowIndex =
+        SelfMirNameRowIndexFor(names, kinds, "struct", true);
+    row = 0;
+    while row < 300 {
+        let found: Option<Int> = SelfMirNameRowIndexUniqueRow(
+            index, names, kinds, Concat("Name", ToString(row)));
+        if !IsSome(found) || UnwrapOption(found) != row { return false; }
+        row = row + 1;
+    }
+    return !IsSome(SelfMirNameRowIndexUniqueRow(index, names, kinds, "Name300"));
+}
+
+func Main() -> Void with caps env {
+    let names: Array<String> = NameRowProbeNames();
+    let kinds: Array<String> = NameRowProbeKinds();
+    if ArrayLength(Args()) == 1 && Args()[0] == "verify-emptied" {
+        let checked: SelfMirNameRowIndex = NameRowProbeEmptied(true);
+        Log(ToString(NameRowProbeRow(checked, "B")));
+        return;
+    }
+    if ArrayLength(Args()) == 1 && Args()[0] == "stale" {
+        // Issued for three rows, read against four.
+        let three: Array<String> = ["A", "B", "A"];
+        let three_kinds: Array<String> = ["struct", "struct", "struct"];
+        let stale: SelfMirNameRowIndex =
+            SelfMirNameRowIndexFor(three, three_kinds, "struct", false);
+        Log(ToString(NameRowProbeRow(stale, "B")));
+        return;
+    }
+    let production: SelfMirNameRowIndex =
+        SelfMirNameRowIndexFor(names, kinds, "struct", false);
+    Log(ToString(NameRowProbeRow(production, "B") == 1));
+    Log(ToString(NameRowProbeRow(production, "A") == 0 - 1));
+    Log(ToString(NameRowProbeRow(production, "C") == 0 - 1));
+    Log(ToString(NameRowProbeRow(production, "D") == 0 - 1));
+    let verified: SelfMirNameRowIndex =
+        SelfMirNameRowIndexFor(names, kinds, "struct", true);
+    Log(ToString(NameRowProbeRow(verified, "B") == 1));
+    Log(ToString(NameRowProbeRow(verified, "A") == 0 - 1));
+    Log(ToString(NameRowProbeRow(verified, "C") == 0 - 1));
+    let every_row: SelfMirNameRowIndex =
+        SelfMirNameRowIndexFor(names, kinds, "", true);
+    Log(ToString(NameRowProbeRow(every_row, "C") == 3));
+    Log(ToString(NameRowProbeRow(every_row, "A") == 0 - 1));
+    let emptied: SelfMirNameRowIndex = NameRowProbeEmptied(false);
+    Log(ToString(NameRowProbeRow(emptied, "B") == 0 - 1));
+    Log(ToString(NameRowProbeWideFamilyAgrees()));
+}

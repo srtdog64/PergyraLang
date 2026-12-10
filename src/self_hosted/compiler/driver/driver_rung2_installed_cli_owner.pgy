@@ -60,9 +60,11 @@ func DriverRung2ExecuteInstalledRequest(
                 compiler_world, source_path, output_path, emit_json,
                 compatibility_view
             );
-        case DriverCliSourceMirArtifact(source_path, output_path):
+        case DriverCliSourceMirArtifact(source_path, output_path, verify_reuse):
+            var source_request: DriverSourceMirRequest = SourceMirVerified;
+            if verify_reuse { source_request = SourceMirReuseVerified; }
             DriverRung2InstalledPublishSourceMir(
-                compiler_world, source_path, output_path, SourceMirVerified,
+                compiler_world, source_path, output_path, source_request,
                 compatibility_view
             );
         case DriverCliSourceMirPressureArtifact(source_path, output_path):

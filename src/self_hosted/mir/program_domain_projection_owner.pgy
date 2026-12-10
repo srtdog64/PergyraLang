@@ -15,7 +15,7 @@ struct SelfMirProgramDomainProjection {
 
 func SelfMirProgramDomainFactsFromReadyArtifact(
     artifact: AstTreeArtifact,
-    analysis: SemanticAstArtifactAnalysis
+    analysis: SemanticAstArtifactAnalysis, verify_reuse: Bool
 ) -> SelfMirProgramDomainProjection {
     // Domain projection owns no expression graph. The successful MIR program
     // attaches the admitted graph after all rows stop growing.
@@ -31,7 +31,7 @@ func SelfMirProgramDomainFactsFromReadyArtifact(
         );
     }
     let declarations: SelfMirDeclarationRows =
-        SelfMirDeclarationsFromAnalysis(artifact, analysis, enum_facts);
+        SelfMirDeclarationsFromAnalysis(artifact, analysis, enum_facts, verify_reuse);
     let domain_graph: SelfDirDomainGraphFacts =
         SelfDirDomainGraphFactsFromArtifact(
             artifact, declarations, analysis.signatures,

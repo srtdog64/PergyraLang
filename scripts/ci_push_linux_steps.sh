@@ -204,6 +204,7 @@ if [[ "$PGY_CI_PUSH_LINUX_RUN_SELF_HOST_GATES" == "1" ]]; then
     run 'bash tests/self_hosted/parity/mir/enum_validation_receipt_owner.sh'
     run 'bash tests/self_hosted/parity/mir/logical_record_validation_receipt_owner.sh'
     run 'bash tests/self_hosted/parity/mir/sealed_member_read_verification_owner.sh'
+    run 'bash tests/self_hosted/parity/mir/source_mir_reuse_verification_owner.sh'
     run 'bash tests/backend/c_array_literal_element_store_smoke.sh'
     run 'bash tests/self_hosted/parity/ownership/selfhost_cleanup_release_owner.sh replaced-call-result'
     run 'bash tests/self_hosted/parity/ownership/selfhost_cleanup_release_owner.sh record-buffer'

@@ -46,18 +46,13 @@ func SelfMirJsonNominalAbiLayoutForType(
     ref rows: SelfMirDeclarationRows,
     type_name: String
 ) -> String {
-    var found: Int = 0 - 1;
-    var row: Int = 0;
-    while row < ArrayLength(rows.names) {
-        if rows.nominal_kinds[row] == "struct" && rows.names[row] == type_name {
-            if found >= 0 { return ""; }
-            found = row;
-        }
-        row = row + 1;
-    }
-    if found < 0 { return ""; }
+    let found: Option<Int> = SelfMirNameRowIndexUniqueRow(
+        rows.nominal_abi_layouts.struct_names, rows.names, rows.nominal_kinds,
+        type_name
+    );
+    if !IsSome(found) { return ""; }
     return SelfMirJsonNominalAbiLayout(
-        rows.nominal_abi_layouts, found, type_name
+        rows.nominal_abi_layouts, UnwrapOption(found), type_name
     );
 }
 

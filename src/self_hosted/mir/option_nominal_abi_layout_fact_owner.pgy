@@ -17,6 +17,8 @@ struct SelfMirOptionNominalAbiLayoutRows {
     value_offsets: Array<Int>;
     value_sizes: Array<Int>;
     value_aligns: Array<Int>;
+    // The row of an Option type spelling, issued with the rows.
+    type_name_index: SelfMirNameRowIndex;
 }
 
 func SelfMirOptionNominalAbiLayoutRowsEmpty(
@@ -24,7 +26,8 @@ func SelfMirOptionNominalAbiLayoutRowsEmpty(
     let strings: Array<String> = [];
     let ints: Array<Int> = [];
     return SelfMirOptionNominalAbiLayoutRows(
-        true, strings, ints, ints, ints, ints, ints, ints, ints
+        true, strings, ints, ints, ints, ints, ints, ints, ints,
+        SelfMirNameRowIndexFor(strings, strings, "", false)
     );
 }
 
@@ -88,26 +91,21 @@ func SelfMirOptionNominalAbiLayoutRowsCapture(
         ArrayPush(value_aligns, value_align);
         row = row + 1;
     }
+    let type_name_index: SelfMirNameRowIndex = SelfMirNameRowIndexFor(
+        type_names, type_names, "", nominal.struct_names.verify_reuse
+    );
     return SelfMirOptionNominalAbiLayoutRows(
         ready, type_names, requireds, layout_ids, sizes, aligns,
-        value_offsets, value_sizes, value_aligns
+        value_offsets, value_sizes, value_aligns, type_name_index
     );
 }
 
 func SelfMirOptionNominalAbiLayoutUniqueRowForType(
     ref rows: SelfMirOptionNominalAbiLayoutRows, type_name: String
 ) -> Option<Int> {
-    var found: Int = 0 - 1;
-    var row: Int = 0;
-    while row < ArrayLength(rows.type_names) {
-        if rows.type_names[row] == type_name {
-            if found >= 0 { return None; }
-            found = row;
-        }
-        row = row + 1;
-    }
-    if found < 0 { return None; }
-    return Some(found);
+    return SelfMirNameRowIndexUniqueRow(
+        rows.type_name_index, rows.type_names, rows.type_names, type_name
+    );
 }
 
 func SelfMirOptionNominalAbiLayoutFactAt(

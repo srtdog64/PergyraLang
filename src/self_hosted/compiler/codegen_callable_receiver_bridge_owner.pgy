@@ -51,7 +51,7 @@ func CodegenAdmittedCViewFromFactsOrDie(
     observe_pressure: Bool
 ) -> CodegenAdmittedCView {
     let declarations: SelfMirDeclarationRows =
-        SelfMirDeclarationsFromAnalysis(artifact, analysis, analysis.enums);
+        SelfMirDeclarationsFromAnalysis(artifact, analysis, analysis.enums, false);
     if observe_pressure { Log("[codegen-view-stage] receivers:start"); }
     let receivers: CodegenCallableReceiverFacts =
         CodegenCallableReceiverFactsFromAdmittedOrDie(

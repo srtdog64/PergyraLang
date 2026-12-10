@@ -15,7 +15,7 @@ func Main() -> Void with caps env, io_read {
         Die("intent declaration rows probe source admission failed");
     }
     let declarations: SelfMirDeclarationRows = SelfMirDeclarationsFromAnalysis(
-        artifact, analysis, analysis.enums
+        artifact, analysis, analysis.enums, false
     );
     var facts: SelfDirIntentFacts =
         CodegenIntentSourceFactsFromAdmittedSemanticOrDie(

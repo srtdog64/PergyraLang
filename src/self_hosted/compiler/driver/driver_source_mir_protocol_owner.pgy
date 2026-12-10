@@ -4,6 +4,8 @@ import "../../mir/artifact_transaction_owner.pgy";
 
 enum DriverSourceMirRequest {
     SourceMirVerified,
+    // Verified source MIR where every reused lookup also runs its scan.
+    SourceMirReuseVerified,
     SourceMirPressureObserved,
     SourceMirJsonDiagnostic,
 }
@@ -59,6 +61,7 @@ func DriverSourceMirRequestMode(
 ) -> String {
     match request {
         case SourceMirVerified: return "verified";
+        case SourceMirReuseVerified: return "reuse-verified";
         case SourceMirPressureObserved: return "pressure-observed";
         case SourceMirJsonDiagnostic: return "json-diagnostic";
     }
@@ -69,7 +72,19 @@ func DriverSourceMirRequestObservesPressure(
 ) -> Bool {
     match request {
         case SourceMirVerified: return false;
+        case SourceMirReuseVerified: return false;
         case SourceMirPressureObserved: return true;
+        case SourceMirJsonDiagnostic: return false;
+    }
+}
+
+func DriverSourceMirRequestVerifiesReuse(
+    request: DriverSourceMirRequest
+) -> Bool {
+    match request {
+        case SourceMirVerified: return false;
+        case SourceMirReuseVerified: return true;
+        case SourceMirPressureObserved: return false;
         case SourceMirJsonDiagnostic: return false;
     }
 }
@@ -79,6 +94,7 @@ func DriverSourceMirRequestEmitsJsonDiagnostic(
 ) -> Bool {
     match request {
         case SourceMirVerified: return false;
+        case SourceMirReuseVerified: return false;
         case SourceMirPressureObserved: return false;
         case SourceMirJsonDiagnostic: return true;
     }
