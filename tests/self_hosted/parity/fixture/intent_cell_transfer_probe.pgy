@@ -24,7 +24,7 @@ func Main() -> Void with caps env, io_read {
     if ArrayLength(plan.steps.steps) < 1 { Die("cell transfer probe placement is missing"); }
     var binding: MirIntentStepPlacementBinding = plan.steps.steps[0].placement_binding;
     let cells: DirectMirIdentityCellFacts = DirectMirIdentityCellFactsFromDeclarations(routines.source_json, routines.source_json_extent, routines.declarations,
-        routines.verify_sealed_reads);
+        false, routines.verify_sealed_reads);
     let control: DirectMirIntentCellPlacement = DirectMirIntentCellPlacementFromOwners(binding, plan.bindings, cells);
     if !DirectMirIntentCellPlacementReady(control, cells) { Die("cell transfer probe valid layout was refused"); }
     let negative: Bool = args[1] != "c" && args[1] != "llvm";
@@ -43,18 +43,29 @@ func Main() -> Void with caps env, io_read {
         " subject=" + ToString(placement.subject_row) + " slot=" + ToString(placement.slot_ordinal);
     let enums: DirectMirScalarProgramReferencedEnumFact =
         DirectMirScalarProgramReferencedEnumFactCanonicalEmpty();
+    // The transfer kernel's fixtures carry identity cells and no passive records.
+    var empty: DirectMirScalarProgramLogicalRecordFact = DirectMirScalarProgramLogicalRecordFactCanonicalEmpty();
+    empty.identity_cells = cells;
+    let records: DirectMirScalarProgramLogicalRecordFact = DirectMirScalarProgramLogicalRecordFact(
+        empty.valid, DirectMirScalarProgramLogicalRecordFactDigest(empty), empty.present,
+        empty.declaration_rows, empty.names, empty.source_syntax_ids, empty.field_starts, empty.field_counts,
+        empty.field_names, empty.field_types, empty.field_dependency_types, empty.field_source_syntax_ids,
+        empty.field_payload_free_enums, empty.physical, empty.identity_cells, empty.validation);
+    if !DirectMirScalarProgramLogicalRecordFactReady(records) {
+        Die("cell transfer probe record layout is invalid");
+    }
     if args[1] == "c" {
         let zone_type: String = DirectMirIdentityCellCType(cells, cells.names[placement.zone_row]);
         let subject_type: String = DirectMirIdentityCellCType(cells, cells.names[placement.subject_row]);
         let parameters: String = "(" + zone_type + " *zone, " + subject_type + " *participant) {\n";
         Log("// " + metadata + "\n#include <stdint.h>\n#include <stdbool.h>\n" +
-            DirectMirIdentityCellPreamble(cells, enums, false) + "\nvoid pgy_test_place" + parameters +
+            DirectMirIdentityCellPreamble(records, enums, false) + "\nvoid pgy_test_place" + parameters +
             DirectMirIntentCellTransferC(placement, cells, "zone", "participant", true) + "}\n" +
             "void pgy_test_writeback" + parameters +
             DirectMirIntentCellTransferC(placement, cells, "zone", "participant", false) + "}\n");
         return;
     }
-    Log("; " + metadata + "\n" + DirectMirIdentityCellPreamble(cells, enums, true) +
+    Log("; " + metadata + "\n" + DirectMirIdentityCellPreamble(records, enums, true) +
         "define void @pgy_test_place(ptr %zone, ptr %participant) {\n" +
         DirectMirIntentCellTransferLlvm(placement, cells, "%zone", "%participant", true, 0) + "  ret void\n}\n" +
         "define void @pgy_test_writeback(ptr %zone, ptr %participant) {\n" +

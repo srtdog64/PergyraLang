@@ -1,0 +1,31 @@
+subject Player {
+    let hp: Int;
+}
+
+object PlayerView {
+    hp: Int;
+}
+
+effect Poisoned for bearer: Player {
+    object slot view: PlayerView
+    refresh view from bearer
+}
+
+zone BattleZone {
+    subject slot player: Player
+    effect slot poison: Poisoned
+    apply poison to player
+}
+
+zone PassiveZone {
+    object slot view: PlayerView
+    subject slot player: Player
+}
+
+func Increment(value: Int) -> Int {
+    return value + 1;
+}
+
+func Main() -> Void {
+    Log(Increment(1));
+}

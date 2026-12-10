@@ -16,6 +16,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--native", required=True)
     parser.add_argument("--driver", required=True)
+    parser.add_argument("--seed-codegen", help="Emit the transfer probe through the bootstrap seed")
     parser.add_argument("--cc", default="gcc")
     parser.add_argument("--clang", default="clang")
     args = parser.parse_args()
@@ -38,9 +39,13 @@ def main():
 
     probe = work / "intent-cell-transfer-probe.exe"
     probe_c = work / "intent-cell-transfer-probe.c"
-    invoke([args.native, "--native-pipeline", "--emit-c",
-            "tests/self_hosted/parity/fixture/intent_cell_transfer_probe.pgy",
-            "-o", relative(probe_c)], "probe-emit")
+    probe_source = "tests/self_hosted/parity/fixture/intent_cell_transfer_probe.pgy"
+    if args.seed_codegen:
+        emitted = invoke([args.seed_codegen, "--source", probe_source], "probe-emit")
+        probe_c.write_bytes(emitted.stdout)
+    else:
+        invoke([args.native, "--native-pipeline", "--emit-c", probe_source,
+                "-o", relative(probe_c)], "probe-emit")
     invoke([args.cc, "-std=c11", "-O0", "-g0", "-fwrapv", "-fno-strict-aliasing",
             "-I" + str(root / "src"), "-I" + str(root / "src/runtime"), "-pthread",
             str(probe_c), "-o", str(probe)], "probe-compile")

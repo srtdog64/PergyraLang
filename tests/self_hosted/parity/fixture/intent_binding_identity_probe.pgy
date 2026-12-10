@@ -161,7 +161,7 @@ func Main() -> Void with caps env, io_read {
     // `routines` is passed inout below, so measure one unchanged binding.
     let routine_json: String = routines.source_json;
     let cells: DirectMirIdentityCellFacts = DirectMirIdentityCellFactsFromDeclarations(
-        routine_json, StringLength(routine_json), routines.declarations, routines.verify_sealed_reads);
+        routine_json, StringLength(routine_json), routines.declarations, false, routines.verify_sealed_reads);
     if !DirectMirIdentityCellFactsReady(cells) { Die("binder probe identity cells are invalid"); }
     let absent_cells: DirectMirIdentityCellFacts = DirectMirIdentityCellFactsEmpty();
     var row: Int = 0;

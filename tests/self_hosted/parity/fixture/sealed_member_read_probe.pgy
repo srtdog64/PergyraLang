@@ -179,7 +179,7 @@ func SealedProbeInventory(ref document: MirDocumentFactIndex,
     let closure: GenericInstanceClosure = MirGenericInstanceClosureFromOccurrences(occurrences);
     let inventory: DirectMirRoutineInstanceInventory = DirectMirRoutineInstanceInventoryFromOwners(
         routines, occurrences, closure, DirectMirIdentityCellFactsFromDeclarations(
-            document.root.json, document.root.json_extent, declarations, routines.verify_sealed_reads));
+            document.root.json, document.root.json_extent, declarations, false, routines.verify_sealed_reads));
     if !inventory.valid { Log(Concat("no inventory: ", inventory.diagnostic)); }
     return inventory;
 }

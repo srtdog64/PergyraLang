@@ -15,6 +15,19 @@ IDENTITY_MIR_CLANG="${CLANG_BIN:-clang}"
 IDENTITY_MIR_PYTHON="${PYTHON_BIN:-python3}"
 mkdir -p "$IDENTITY_MIR_DIR"
 
+run_identity_artifact() {
+    local backend="$1" artifact="$2" binary="$3" output="$4"
+    if [[ "$backend" == c ]]; then
+        "$CC_BIN" -x c -std=c11 -fwrapv -fno-strict-aliasing \
+            "${POSIX_FEATURE_FLAGS[@]}" \
+            -I "$ROOT_DIR/src" -I "$ROOT_DIR/src/runtime" -pthread \
+            "$artifact" -o "$binary"
+    else
+        "$IDENTITY_MIR_CLANG" -x ir "$artifact" -o "$binary"
+    fi
+    "$binary" | tr -d '\r' >"$output"
+}
+
 run_identity_mir_case() {
     local label="$1"
     local source="$2"
@@ -44,18 +57,13 @@ run_identity_mir_case() {
         exit 1
     fi
     grep -Eq 'pgy_identity_cell_[0-9]+ \*[[:space:]]+pgy_param_0' "$c_file"
-    "$CC_BIN" -x c -std=c11 -fwrapv -fno-strict-aliasing \
-        "${POSIX_FEATURE_FLAGS[@]}" \
-        -I "$ROOT_DIR/src" -I "$ROOT_DIR/src/runtime" -pthread \
-        "$c_file" -o "$c_bin"
-    "$c_bin" | tr -d '\r' >"$c_out"
+    run_identity_artifact c "$c_file" "$c_bin" "$c_out"
 
     "$SELF_DRIVER" --mir-json-backend=llvm "${mir#"$ROOT_DIR/"}" \
         -o "${llvm_file#"$ROOT_DIR/"}"
     grep -Eq 'define internal i64 @pgy\.scalar\.routine\.[0-9]+\(ptr %pgy\.param\.0\)' \
         "$llvm_file"
-    "$IDENTITY_MIR_CLANG" "$llvm_file" -o "$llvm_bin"
-    "$llvm_bin" | tr -d '\r' >"$llvm_out"
+    run_identity_artifact llvm "$llvm_file" "$llvm_bin" "$llvm_out"
 
     printf '%s\n' "$expected" >"$expected_out"
     cmp -s "$expected_out" "$c_out"
@@ -107,6 +115,38 @@ PROJECTION_CONSTRUCTOR_SOURCE="$ROOT_DIR/tests/self_hosted/fixtures/domain_runti
 PROJECTION_CONSTRUCTOR_EXPECTED=$'0\nfalse\n0\n10'
 run_identity_mir_case zone-projections "$PROJECTION_CONSTRUCTOR_SOURCE" \
     Scope "$PROJECTION_CONSTRUCTOR_EXPECTED"
+
+# Unused topology must not claim any storage in an unrelated general route.
+unused_topology_source=tests/self_hosted/fixtures/domain_runtime_zone_unused_topology.pgy
+unused_topology_mir="$IDENTITY_MIR_DIR/zone-unused-topology.json"
+"$SELF_DRIVER" --emit-mir-json-verified \
+    "$unused_topology_source" >"$unused_topology_mir"
+printf '2\n' >"$IDENTITY_MIR_DIR/zone-unused-topology.expected"
+for backend in c llvm; do
+    artifact="$IDENTITY_MIR_DIR/zone-unused-topology.$backend"
+    "$SELF_DRIVER" --mir-json-backend="$backend" "${unused_topology_mir#"$ROOT_DIR/"}" \
+        -o "${artifact#"$ROOT_DIR/"}"
+    run_identity_artifact "$backend" "$artifact" "$artifact.exe" "$artifact.out"
+    cmp -s "$IDENTITY_MIR_DIR/zone-unused-topology.expected" "$artifact.out"
+done
+
+# Using a zone in that document still requires executable topology evidence.
+used_topology_source="$IDENTITY_MIR_DIR/zone-used-topology.pgy"
+used_topology_mir="$IDENTITY_MIR_DIR/zone-used-topology.json"
+sed 's/    Log(Increment(1));/    let zone_value = PassiveZone(Player(1));\n    Log(Increment(zone_value.player.hp));/' \
+    "$unused_topology_source" >"$used_topology_source"
+"$SELF_DRIVER" --emit-mir-json-verified "${used_topology_source#"$ROOT_DIR/"}" >"$used_topology_mir"
+for backend in c llvm; do
+    artifact="$IDENTITY_MIR_DIR/zone-used-topology.$backend"
+    rm -f "$artifact"
+    if "$SELF_DRIVER" --mir-json-backend="$backend" "${used_topology_mir#"$ROOT_DIR/"}" -o "${artifact#"$ROOT_DIR/"}" \
+        >"$artifact.log" 2>&1; then
+        echo "$backend published a used zone without executable topology evidence" >&2
+        exit 1
+    fi
+    grep -Fq 'stage=definition-projection' "$artifact.log"
+    [[ ! -e "$artifact" ]]
+done
 
 # Projection fields belong to the zone topology, so positional arguments
 # cannot replace them even when their nominal type matches the slot.

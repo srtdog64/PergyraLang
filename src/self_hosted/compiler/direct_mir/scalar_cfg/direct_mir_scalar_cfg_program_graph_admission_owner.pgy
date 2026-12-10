@@ -23,9 +23,7 @@ func DirectMirScalarCfgProgramGraphPlanAdmission(ref admitted: MirMachineLayerAd
     var cell: Int = 0;
     while cell < ArrayLength(route.logical_record.identity_cells.names) {
         if route.logical_record.identity_cells.nominal_kinds[cell] == "zone" &&
-            (ArrayLength(admitted.domain_topology_plan.owner_names) != 0 ||
-             ArrayLength(admitted.domain_topology_plan.node_names) != 0 ||
-             ArrayLength(admitted.domain_topology_plan.edge_from_node_indexes) != 0) {
+            !MirDomainTopologyGraphPlanIsEmpty(admitted.domain_topology_plan) {
             Die("direct MIR Zone topology requires an executable boundary plan");
         }
         cell = cell + 1;

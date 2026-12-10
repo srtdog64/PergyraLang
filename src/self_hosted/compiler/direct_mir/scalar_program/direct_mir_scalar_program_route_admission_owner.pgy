@@ -141,6 +141,7 @@ func DirectMirScalarProgramRouteAdmissionFromAdmitted(
 ) -> DirectMirScalarProgramRouteAdmission {
     let identity_cells: DirectMirIdentityCellFacts = DirectMirIdentityCellFactsFromDeclarations(
         admitted.document.root.json, admitted.document.root.json_extent, admitted.domain_runtime_admission.declarations,
+        MirDomainTopologyGraphPlanIsEmpty(admitted.domain_topology_plan),
         admitted.routines.verify_sealed_reads);
     if !identity_cells.valid { return DirectMirScalarProgramRouteAdmissionRejected(
         "identity-cell", "declaration-inventory", -1, "", -1, "", ""); }

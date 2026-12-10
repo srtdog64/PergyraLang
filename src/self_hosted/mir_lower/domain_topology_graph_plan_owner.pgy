@@ -39,6 +39,11 @@ func MirDomainTopologyGraphPlanSchema() -> String {
     return "pgy.selfhost.mir-domain-topology-plan.v1";
 }
 
+func MirDomainTopologyGraphPlanIsEmpty(ref plan: MirDomainTopologyGraphPlan) -> Bool {
+    return plan.valid && ArrayLength(plan.owner_names) == 0 &&
+        ArrayLength(plan.node_names) == 0 && ArrayLength(plan.edge_from_node_indexes) == 0;
+}
+
 func MirDomainTopologyGraphPlanHashString(hash: Long, value: String) -> Long {
     let modulus: Long = 268435456L;
     var out: Long =

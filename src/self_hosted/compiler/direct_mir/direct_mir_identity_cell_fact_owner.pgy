@@ -283,7 +283,7 @@ func DirectMirIdentityCellFieldType(
 
 func DirectMirIdentityCellFactsFromDeclarations(
     json: String, json_extent: Int, ref declarations: MirProgramDeclarationIndex,
-    verify_reuse: Bool
+    allow_static_projections: Bool, verify_reuse: Bool
 ) -> DirectMirIdentityCellFacts {
     var names: Array<String> = [];
     var declaration_rows: Array<Int> = [];
@@ -323,7 +323,8 @@ func DirectMirIdentityCellFactsFromDeclarations(
             let field_kind: String = declarations.field_identities.field_kinds[field];
             subject_slot = subject_slot || field_kind == NominalFieldKindSubjectSlot();
             if declarations.nominal_kinds[row] == "zone" && DirectMirIdentityCellProjectionSlot(field_kind) {
-                if !DirectMirIdentityCellStaticProjectionReady(declarations.field_identities, target_row, field_kind) {
+                if !allow_static_projections ||
+                    !DirectMirIdentityCellStaticProjectionReady(declarations.field_identities, target_row, field_kind) {
                     supported = false;
                 }
             } else if !DirectMirIdentityCellFieldCarriageReady(
