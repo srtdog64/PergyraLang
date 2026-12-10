@@ -78,3 +78,4 @@ the one it replaces. OPEN files wait for the user.
 | 2026-12-07 | [A function value borrows its arguments](2026-12-07_function_values_borrow_their_arguments.md) | in force |
 | 2026-12-09 | [Regenerate the fixed DRV-2 input for the new LocalRef fields?](2026-12-09_open_fixed_drv2_input_for_new_local_refs.md) | answered 2026-12-10 |
 | 2026-12-10 | [The fixed DRV-2 input carries the new LocalRefs](2026-12-10_fixed_drv2_input_carries_local_refs.md) | in force |
+| 2026-12-10 | [Bind repeated scans to scoped reuse first, then close SoT rows](2026-12-10_scoped_reuse_before_sot_closure.md) | in force |
