@@ -23,10 +23,9 @@ func DirectMirOwnedLocalBorrowingNode(kind: Int) -> Bool {
         DirectMirScalarProgramHashMapOperation(kind) != "";
 }
 
-// `preserving`: the by-value Array formals of plain elements that the MIR
-// descriptor preservation proof shows the callee only observes
-// (DirectMirArrayStoragePreservingParameters). The call borrows such an
-// argument: it neither moves nor keeps it, so the caller still owns it.
+// `preserving` records the formals whose storage stays with the caller.
+// Array formals come from descriptor preservation, and String formals come
+// from the cell Clone loan closure once returned Strings are independent.
 func DirectMirOwnedLocalDirectCallCarriage(
     ref plan: DirectMirScalarCfgGraphPlan, node: Int, child: Int,
     routine: Int, graph_start: Int, ref preserving: HashMap<String, Int>

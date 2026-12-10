@@ -1,0 +1,19 @@
+subject Recorder {
+    var text: String;
+
+    action Store(self, replacement: String) -> Void {
+        self.text = replacement;
+    }
+
+    action StoreClone(self) -> Void {
+        let inner = Recorder("copied");
+        let copied = Clone(inner);
+        self.Store(copied.text);
+    }
+}
+
+func Main() -> Void {
+    let outer = Recorder("outer");
+    outer.StoreClone();
+    Log(outer.text);
+}

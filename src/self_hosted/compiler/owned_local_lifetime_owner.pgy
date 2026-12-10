@@ -67,8 +67,13 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         ArrayPush(graph_definitions, -1); ArrayPush(return_clones, false);
         graph = graph + 1;
     }
+    var preserving: HashMap<String, Int> = DirectMirArrayStoragePreservingParameters(plan, false, true);
+    if !DirectMirIdentityCellCloneLoanClosureReady(plan, return_clones, preserving) {
+        Die("direct MIR cell Clone backing has an unproved use outside its frame");
+    }
     var empty_exits: Array<Int> = [];
-    let result_parameter_ordinals: Array<Int> = DirectMirOwnedResultParameterOrdinals(plan, empty_exits);
+    var result_parameter_ordinals: Array<Int> = DirectMirOwnedResultParameterOrdinals(plan, empty_exits);
+    DirectMirOwnedClonedResultRetireAlias(plan, return_clones, result_parameter_ordinals);
     var returning_rebinds: Array<Bool> = [];
     var routine: Int = 0;
     var operation: Int = 0;
@@ -151,7 +156,6 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     }
     // A single DAG pass records every use. Member reads carry the same loan
     // only while their result can retain storage; scalar observations end it.
-    var preserving: HashMap<String, Int> = DirectMirArrayStoragePreservingParameters(plan, false, true);
     var origins: Array<Int> = [];
     graph = 0;
     while graph < ArrayLength(plan.program.expressions.graph_roots) {
@@ -251,9 +255,6 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
             else if !graph_observations[graph] { blocked[origins[root]] = true; }
         }
         graph = graph + 1;
-    }
-    if !DirectMirIdentityCellCloneLoanClosureReady(plan, return_clones) {
-        Die("direct MIR cell Clone backing has an unproved use outside its frame");
     }
     let results: DirectMirOwnedResultLifetimes = DirectMirOwnedResultLifetimesFromPlan(
         plan, definitions, blocked, result_parameter_ordinals, return_clones, release);

@@ -16,10 +16,18 @@ zone CounterZone {
     subject slot counter: Counter
 }
 
+func EchoCopiedName(label: String) -> String {
+    return label;
+}
+
+func ShowCopiedName(label: String) -> Void {
+    Log(label);
+}
+
 func ReadCopiedName(use_copy: Bool) -> String {
     let counter = Counter(0, "copied", false);
     let copy = Clone(counter);
-    if use_copy { return copy.name; }
+    if use_copy { return EchoCopiedName(copy.name); }
     return "default";
 }
 
@@ -35,11 +43,15 @@ func Main() -> Void {
     Log(ToString(counter.value));
     Log(ToString(copy.value));
     Log(ToString(zone.counter.value));
-    Log(copy.name);
+    ShowCopiedName(copy.name);
     Log(zone.counter.name);
     Log(ToString(zone.counter.on));
     let selected: String = ReadCopiedName(true);
     let fallback_name: String = ReadCopiedName(false);
     Log(selected);
     Log(fallback_name);
+    let owned_source: String = Concat("own", "er");
+    let echoed: String = EchoCopiedName(owned_source);
+    Log(echoed);
+    Log(owned_source);
 }

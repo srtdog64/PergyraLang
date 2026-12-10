@@ -51,8 +51,49 @@ func DirectMirIdentityCellCloneBorrowingProjection(kind: Int) -> Bool {
         kind == DirectMirScalarProgramExprUnwrapOptionPayloadEnum();
 }
 
+func DirectMirIdentityCellCloneSetGraphOwner(
+    inout owners: Array<Int>, graph: Int, routine: Int
+) -> Void {
+    if graph < 0 { return; }
+    let previous: Int = owners[graph];
+    if previous == -1 { owners[graph] = routine; }
+    else if previous != routine { owners[graph] = -2; }
+}
+
+func DirectMirIdentityCellCloneGraphOwners(ref plan: DirectMirScalarCfgGraphPlan) -> Array<Int> {
+    var owners: Array<Int> = [];
+    var row: Int = 0;
+    while row < ArrayLength(plan.program.expressions.graph_roots) {
+        ArrayPush(owners, -1); row = row + 1;
+    }
+    var routine: Int = 0;
+    while routine < ArrayLength(plan.routines.roles) {
+        var operation: Int = plan.routines.operation_starts[routine];
+        let operation_end: Int = operation + plan.routines.operation_counts[routine];
+        while operation < operation_end {
+            DirectMirIdentityCellCloneSetGraphOwner(
+                owners, plan.program.operation_expression_rows[operation], routine);
+            DirectMirIdentityCellCloneSetGraphOwner(
+                owners, plan.program.operation_secondary_expression_rows[operation], routine);
+            operation = operation + 1;
+        }
+        var block: Int = plan.routines.block_starts[routine];
+        let block_end: Int = block + plan.routines.block_counts[routine];
+        while block < block_end {
+            DirectMirIdentityCellCloneSetGraphOwner(
+                owners, plan.program.block_condition_expression_rows[block], routine);
+            DirectMirIdentityCellCloneSetGraphOwner(
+                owners, plan.program.block_return_expression_rows[block], routine);
+            block = block + 1;
+        }
+        routine = routine + 1;
+    }
+    return owners;
+}
+
 func DirectMirIdentityCellCloneLoanClosureReady(
-    ref plan: DirectMirScalarCfgGraphPlan, inout return_clones: Array<Bool>
+    ref plan: DirectMirScalarCfgGraphPlan, inout return_clones: Array<Bool>,
+    inout preserving: HashMap<String, Int>
 ) -> Bool {
     let regional: Array<Bool> = DirectMirIdentityCellCloneRegionalRows(
         plan.program.logical_record.identity_cells, plan.program.expressions);
@@ -63,8 +104,9 @@ func DirectMirIdentityCellCloneLoanClosureReady(
         row = row + 1;
     }
     if !has_regional_cells { return true; }
+    let graph_owners: Array<Int> = DirectMirIdentityCellCloneGraphOwners(plan);
     var nodes: Array<Bool> = []; var locals: Array<Bool> = [];
-    var loan_routines: Array<Bool> = [];
+    var formals: Array<Bool> = []; var loan_routines: Array<Bool> = [];
     row = 0;
     while row < ArrayLength(plan.program.expressions.node_kinds) {
         ArrayPush(nodes, false); row = row + 1;
@@ -72,17 +114,35 @@ func DirectMirIdentityCellCloneLoanClosureReady(
     row = 0;
     while row < ArrayLength(plan.local_types) { ArrayPush(locals, false); row = row + 1; }
     row = 0;
+    while row < ArrayLength(plan.routines.parameter_types) {
+        ArrayPush(formals, false); row = row + 1;
+    }
+    row = 0;
     while row < ArrayLength(plan.routines.roles) { ArrayPush(loan_routines, false); row = row + 1; }
     // All updates are false -> true, including those from loop joins.
     var changed: Bool = true;
     while changed {
         changed = false;
         var node: Int = 0;
+        var graph: Int = 0;
         while node < ArrayLength(nodes) {
+            while graph < ArrayLength(graph_owners) &&
+                node >= plan.program.expressions.graph_starts[graph] +
+                    plan.program.expressions.graph_counts[graph] {
+                graph = graph + 1;
+            }
+            if graph >= ArrayLength(graph_owners) { return false; }
             let kind: Int = plan.program.expressions.node_kinds[node];
             var loan: Bool = nodes[node];
             if kind == DirectMirScalarProgramExprLocal() {
                 loan = loan || locals[plan.program.expressions.node_local_rows[node]];
+            } else if kind == DirectMirScalarProgramExprParameter() {
+                let routine: Int = graph_owners[graph];
+                let formal: Int = plan.program.expressions.node_parameter_ordinals[node];
+                if routine < 0 || formal < 0 || formal >= plan.routines.parameter_counts[routine] {
+                    return false;
+                }
+                loan = loan || formals[plan.routines.parameter_starts[routine] + formal];
             } else if kind == DirectMirScalarProgramExprIdentityCellMember() {
                 let source: Int = plan.program.expressions.node_lefts[node];
                 let cell: Int = DirectMirIdentityCellRow(plan.program.logical_record.identity_cells,
@@ -102,7 +162,19 @@ func DirectMirIdentityCellCloneLoanClosureReady(
                         plan.program.expressions, operands, index);
                     if child < 0 || child >= node { return false; }
                     if nodes[child] {
-                        if DirectMirIdentityCellCloneBorrowingProjection(kind) {
+                        if kind == DirectMirScalarProgramExprDirectCall() {
+                            // Follow a String loan through the exact internal formal.
+                            // Captures, consuming calls and unresolved calls still refuse.
+                            let callee: Int = plan.program.expressions.node_callable_rows[node];
+                            if callee <= 0 || callee >= ArrayLength(plan.routines.roles) ||
+                                index >= plan.routines.parameter_counts[callee] { return false; }
+                            let parameter: Int = plan.routines.parameter_starts[callee] + index;
+                            let carriage: String = plan.routines.parameter_carriages[parameter];
+                            if plan.routines.parameter_types[parameter] != CompilerAbiLayoutStringTypeName() ||
+                                (carriage != "value" && carriage != "readonly-ref") { return false; }
+                            loan_routines[callee] = true;
+                            if !formals[parameter] { formals[parameter] = true; changed = true; }
+                        } else if DirectMirIdentityCellCloneBorrowingProjection(kind) {
                             loan = loan || !DirectMirArrayStoragePlainType(
                                 plan, plan.program.expressions.node_types[node], 0);
                         } else if kind == DirectMirScalarProgramExprPayloadEnumMatch() {
@@ -190,15 +262,33 @@ func DirectMirIdentityCellCloneLoanClosureReady(
                 var binding: Int = plan.routines.local_starts[routine];
                 let binding_end: Int = binding + plan.routines.local_counts[routine];
                 while binding < binding_end {
-                    if !locals[binding] && plan.local_ref_kinds[binding] == DirectMirScalarCfgLocalRefMatchBinding() &&
-                        !DirectMirArrayStoragePlainType(plan, plan.local_types[binding], 0) {
-                        locals[binding] = true; changed = true;
+                    if !locals[binding] {
+                        let formal: Int = SelfMirLocalRefParameterOrdinalForOwner(
+                            plan.local_ref_value_ids[binding], plan.routines.source_syntax_ids[routine]);
+                        let borrowed_formal: Bool = formal >= 0 &&
+                            formal < plan.routines.parameter_counts[routine] &&
+                            formals[plan.routines.parameter_starts[routine] + formal];
+                        let matched_payload: Bool = plan.local_ref_kinds[binding] ==
+                            DirectMirScalarCfgLocalRefMatchBinding() &&
+                            !DirectMirArrayStoragePlainType(plan, plan.local_types[binding], 0);
+                        if borrowed_formal || matched_payload {
+                            locals[binding] = true; changed = true;
+                        }
                     }
                     binding = binding + 1;
                 }
             }
             routine = routine + 1;
         }
+    }
+    // Publish only after every use has been admitted and each returned loan
+    // has an independent String result. The caller still owns its input.
+    row = 0;
+    while row < ArrayLength(formals) {
+        if formals[row] && plan.routines.parameter_carriages[row] == "value" {
+            MapSet(preserving, ToString(row), 1);
+        }
+        row = row + 1;
     }
     return true;
 }

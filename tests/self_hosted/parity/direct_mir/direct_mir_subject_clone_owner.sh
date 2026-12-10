@@ -95,18 +95,20 @@ for backend in c llvm; do
         fail "$backend refused the zone Clone before the general route"; }
 done
 
-source=tests/self_hosted/fixtures/direct_mir_cell_clone_unproved_return.pgy
-(cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$source" -o "$WORK_REL/return.mir.json") \
-    >"$WORK_DIR/return.producer.out" 2>"$WORK_DIR/return.producer.err" || {
-        cat "$WORK_DIR/return.producer.err" >&2; fail "return: MIR production failed"; }
-for backend in c llvm; do
-    if project return "$backend" "$WORK_REL/return.mir.json" "$WORK_REL/return.$backend"; then
-        fail "$backend projected a returned loan into the cell Clone backing"
-    fi
-    [[ ! -e "$ROOT_DIR/$WORK_REL/return.$backend" ]] || fail "$backend published the unproved return"
-    grep -aq 'direct MIR cell Clone backing has an unproved use outside its frame' \
-        "$WORK_DIR/return.$backend.out" "$WORK_DIR/return.$backend.err" || {
-        cat "$WORK_DIR/return.$backend.out" "$WORK_DIR/return.$backend.err" >&2
-        fail "$backend refused the return before proving the Clone extent"; }
+for name in return capture; do
+    source="tests/self_hosted/fixtures/direct_mir_cell_clone_unproved_$name.pgy"
+    (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$source" -o "$WORK_REL/$name.mir.json") \
+        >"$WORK_DIR/$name.producer.out" 2>"$WORK_DIR/$name.producer.err" || {
+            cat "$WORK_DIR/$name.producer.err" >&2; fail "$name: MIR production failed"; }
+    for backend in c llvm; do
+        if project "$name" "$backend" "$WORK_REL/$name.mir.json" "$WORK_REL/$name.$backend"; then
+            fail "$backend projected an unproved $name of a cell Clone loan"
+        fi
+        [[ ! -e "$ROOT_DIR/$WORK_REL/$name.$backend" ]] || fail "$backend published the unproved $name"
+        grep -aq 'direct MIR cell Clone backing has an unproved use outside its frame' \
+            "$WORK_DIR/$name.$backend.out" "$WORK_DIR/$name.$backend.err" || {
+            cat "$WORK_DIR/$name.$backend.out" "$WORK_DIR/$name.$backend.err" >&2
+            fail "$backend refused $name before proving the Clone extent"; }
+    done
 done
 echo "[$LABEL] PASS: subject and zone payload copies match native and release storage on C and LLVM; unproved copies refused"

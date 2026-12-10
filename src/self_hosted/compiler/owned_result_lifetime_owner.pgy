@@ -6,6 +6,28 @@ struct DirectMirOwnedResultLifetimes {
     let recipes: Array<Int>;
 }
 
+func DirectMirOwnedClonedResultRetireAlias(
+    ref plan: DirectMirScalarCfgGraphPlan, ref return_clones: Array<Bool>,
+    inout parameter_ordinals: Array<Int>
+) -> Void {
+    if !DirectMirOwnedStorageResultCloneReached(return_clones) { return; }
+    var routine: Int = 0;
+    while routine < ArrayLength(parameter_ordinals) {
+        var block: Int = plan.routines.block_starts[routine];
+        let end: Int = block + plan.routines.block_counts[routine];
+        while block < end {
+            let graph: Int = plan.program.block_return_expression_rows[block];
+            if graph >= 0 && return_clones[graph] {
+                // The caller receives a new owner, keeping ownership of its input.
+                parameter_ordinals[routine] = -1;
+                break;
+            }
+            block = block + 1;
+        }
+        routine = routine + 1;
+    }
+}
+
 func DirectMirOwnedResultLifetimesFromPlan(
     ref plan: DirectMirScalarCfgGraphPlan,
     ref definitions: Array<Int>, ref blocked: Array<Bool>,
@@ -67,8 +89,6 @@ func DirectMirOwnedResultLifetimesFromPlan(
                 var eligible: Bool = true;
                 var has_owned: Bool = false;
                 var has_borrowed: Bool = false;
-                var has_literal: Bool = false;
-                var has_frame_copy: Bool = false;
                 var normalized_recipe: Int = -1;
                 var borrowed_graphs: Array<Int> = [];
                 var block: Int = plan.routines.block_starts[routine];
@@ -78,8 +98,7 @@ func DirectMirOwnedResultLifetimesFromPlan(
                     if graph >= 0 {
                         let root: Int = plan.program.expressions.graph_roots[graph];
                         var candidate: Int = cloned_string_recipe;
-                        if return_clones[graph] { has_frame_copy = true; }
-                        else {
+                        if !return_clones[graph] {
                             var return_origins: Array<Int> = [];
                             candidate = DirectMirOwnedStorageRecipe(
                                 plan, definitions, blocked, result_recipes,
@@ -98,8 +117,6 @@ func DirectMirOwnedResultLifetimesFromPlan(
                             (plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprParameter() ||
                              plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprStringLiteral()) {
                             has_borrowed = true;
-                            has_literal = has_literal ||
-                                plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprStringLiteral();
                             ArrayPush(borrowed_graphs, graph);
                         } else {
                             eligible = false;
@@ -107,7 +124,7 @@ func DirectMirOwnedResultLifetimesFromPlan(
                     }
                     block = block + 1;
                 }
-                if eligible && has_owned && has_borrowed && (!has_literal || has_frame_copy) {
+                if eligible && has_owned && has_borrowed {
                     fresh_returns[routine] = true;
                     result_recipes[routine] = normalized_recipe;
                     var row: Int = 0;
@@ -122,7 +139,7 @@ func DirectMirOwnedResultLifetimesFromPlan(
         }
     }
     routine = 0;
-    while routine < ArrayLength(fresh_returns) {
+    while cloned_string_recipe >= 0 && routine < ArrayLength(fresh_returns) {
         if !fresh_returns[routine] {
             var block: Int = plan.routines.block_starts[routine];
             let end: Int = block + plan.routines.block_counts[routine];
