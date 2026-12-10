@@ -30,6 +30,11 @@ struct DirectMirRoutineInstanceInventory {
     // The admitted input's verification switch: every call-ordinal read
     // also scans all ordinals and stops the compile on a different answer.
     let verify_reuse: Bool;
+    // The digest the full check proved when the inventory was built, or 0.
+    // A readiness read compares it instead of repeating the check (pairwise
+    // name uniqueness and every signature); under the verification switch
+    // every read repeats the check and a difference stops the compile.
+    let admitted_digest: Int;
 }
 
 func DirectMirRoutineInstanceInventoryEmpty(message: String) -> DirectMirRoutineInstanceInventory {
@@ -38,7 +43,7 @@ func DirectMirRoutineInstanceInventoryEmpty(message: String) -> DirectMirRoutine
     return DirectMirRoutineInstanceInventory(false, message, 0, rows, rows, signatures,
         MirGenericCallOccurrenceIndexInvalid(), GenericInstanceClosureEmpty(),
         DirectMirIdentityCellFactsEmpty(), DirectMirOptionMatchAbiFactEmpty(),
-        InvalidMirAbiLayoutRowCapture(), [], [], [], false);
+        InvalidMirAbiLayoutRowCapture(), [], [], [], false, 0);
 }
 
 func DirectMirRoutineInstanceInventoryDigest(ref inventory: DirectMirRoutineInstanceInventory) -> Int {
@@ -63,6 +68,21 @@ func DirectMirRoutineInstanceInventoryDigest(ref inventory: DirectMirRoutineInst
 }
 
 func DirectMirRoutineInstanceInventoryReady(ref inventory: DirectMirRoutineInstanceInventory) -> Bool {
+    if inventory.admitted_digest == 0 {
+        return DirectMirRoutineInstanceInventoryReplayReady(inventory);
+    }
+    let count: Int = ArrayLength(inventory.source_rows);
+    if !inventory.valid || inventory.digest == 0 || inventory.admitted_digest != inventory.digest ||
+        count < 1 || count != ArrayLength(inventory.instance_rows) ||
+        count != ArrayLength(inventory.signatures) { return false; }
+    if inventory.verify_reuse && !DirectMirRoutineInstanceInventoryReplayReady(inventory) {
+        MirLowerFailClosed("routine instance inventory seal differs from its full check");
+    }
+    return true;
+}
+
+// The full check, run once when the inventory is built.
+func DirectMirRoutineInstanceInventoryReplayReady(ref inventory: DirectMirRoutineInstanceInventory) -> Bool {
     let count: Int = ArrayLength(inventory.source_rows);
     if !inventory.valid || count < 1 || count != ArrayLength(inventory.instance_rows) ||
         count != ArrayLength(inventory.signatures) || !inventory.generic_calls.valid ||
@@ -245,16 +265,20 @@ func DirectMirRoutineInstanceInventoryFromOwners(
     let source: DirectMirRoutineInstanceInventory = DirectMirRoutineInstanceInventory(
         true, "", 0, sources, instances, signatures, generic_calls,
         generic_instances, identity_cells, option_int_abi, array_int_abi, struct_names,
-        [], [], false);
+        [], [], false, 0);
     let result: DirectMirRoutineInstanceInventory = DirectMirRoutineInstanceInventory(
         true, "", DirectMirRoutineInstanceInventoryDigest(source), sources, instances,
         signatures, generic_calls, generic_instances, identity_cells,
         option_int_abi, array_int_abi, struct_names, call_syntax_ids, call_ordinals,
-        routines.verify_sealed_reads);
-    if !DirectMirRoutineInstanceInventoryReady(result) {
+        routines.verify_sealed_reads, 0);
+    if !DirectMirRoutineInstanceInventoryReplayReady(result) {
         return DirectMirRoutineInstanceInventoryEmpty("generic routine inventory signature or identity did not seal");
     }
-    return result;
+    return DirectMirRoutineInstanceInventory(
+        true, "", result.digest, result.source_rows, result.instance_rows,
+        result.signatures, result.generic_calls, result.generic_instances, result.identity_cells,
+        result.option_int_abi, result.array_int_abi, result.struct_names, result.call_syntax_ids,
+        result.call_ordinals, result.verify_reuse, result.digest);
 }
 
 // The first position of the ascending `ids` holding at least `id`.

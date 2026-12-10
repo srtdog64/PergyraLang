@@ -90,28 +90,6 @@ func DirectMirScalarProgramRecordAbiCarriageFromDeclaration(
         ids, keys, sizes, aligns, offsets, field_sizes, field_aligns);
 }
 
-func DirectMirScalarProgramRecordAbiCarriageAppend(
-    current: DirectMirScalarProgramRecordAbiCarriage,
-    ref candidate: DirectMirScalarProgramRecordAbiCarriage
-) -> DirectMirScalarProgramRecordAbiCarriage {
-    var ids: Array<Int> = current.layout_ids; var keys: Array<String> = current.row_keys;
-    var sizes: Array<Int> = current.sizes; var aligns: Array<Int> = current.aligns;
-    var offsets: Array<Int> = current.field_offsets;
-    var field_sizes: Array<Int> = current.field_sizes;
-    var field_aligns: Array<Int> = current.field_aligns;
-    ArrayPush(ids, candidate.layout_ids[0]); ArrayPush(keys, candidate.row_keys[0]);
-    ArrayPush(sizes, candidate.sizes[0]); ArrayPush(aligns, candidate.aligns[0]);
-    var field: Int = 0;
-    while field < ArrayLength(candidate.field_offsets) {
-        ArrayPush(offsets, candidate.field_offsets[field]);
-        ArrayPush(field_sizes, candidate.field_sizes[field]);
-        ArrayPush(field_aligns, candidate.field_aligns[field]);
-        field = field + 1;
-    }
-    return DirectMirScalarProgramRecordAbiCarriage(
-        ids, keys, sizes, aligns, offsets, field_sizes, field_aligns);
-}
-
 func DirectMirScalarProgramRecordAbiCarriageRowReady(
     ref fact: DirectMirScalarProgramRecordAbiCarriage,
     row: Int, start: Int, count: Int

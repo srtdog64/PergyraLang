@@ -9,6 +9,7 @@ import "../symbol_table_owner.pgy";
 import "../../mir_lower/intent_routine_carrier_projection_owner.pgy";
 import "../../semantic/ast_type_name_canonical_owner.pgy";
 import "direct_mir_routine_signature_schema_owner.pgy";
+import "direct_mir_routine_signature_seal_owner.pgy";
 import "direct_mir_routine_method_signature_projection_owner.pgy";
 import "../../semantic/compiler_internal_builtin_caller_registry_owner.pgy";
 
@@ -99,16 +100,13 @@ func DirectMirRoutineSignatureWithGenericEnvelopeAt(
         ToInt(routines.source_syntax_ids[row]), source_parameter_offset,
         routines.receiver_carriages[row],
         receiver_owner, receiver_erased, receiver_type,
-        return_type, param_count, parameters, param, internal_retirement
+        return_type, param_count, parameters, param, internal_retirement, 0, false
     );
     let verified: DirectMirRoutineSignatureFact =
         DirectMirRoutineSignatureFactWithDigest(
             fact, DirectMirRoutineSignatureFactDigest(fact)
         );
-    if !DirectMirRoutineSignatureFactReady(verified) {
-        return InvalidDirectMirRoutineSignatureFact();
-    }
-    return verified;
+    return DirectMirRoutineSignatureFactAdmitted(verified, routines.verify_sealed_reads);
 }
 
 func DirectMirRoutineSignatureFactAt(

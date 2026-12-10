@@ -3,11 +3,6 @@
 import "direct_mir_routine_param_fact_owner.pgy";
 import "direct_mir_routine_parameter_set_admission_owner.pgy";
 import "direct_mir_intent_parameter_binding_admission_owner.pgy";
-import "../../mir_lower/program_routine_index_owner.pgy";
-import "../../mir_lower/routine_inventory_owner.pgy";
-import "../symbol_table_owner.pgy";
-import "../../mir_lower/intent_routine_carrier_projection_owner.pgy";
-import "../../semantic/ast_type_name_canonical_owner.pgy";
 
 struct DirectMirRoutineSignatureFact {
     let valid: Bool;
@@ -26,12 +21,17 @@ struct DirectMirRoutineSignatureFact {
     let parameters: DirectMirRoutineParameterSetFact;
     let param: DirectMirRoutineParamFact;
     let internal_array_retirement: Bool;
+    // The digest a full check proved for this generation, or 0. Only
+    // DirectMirRoutineSignatureFactAdmitted (the seal owner) sets it; reads
+    // and the verification switch are described there.
+    let admitted_digest: Int;
+    let verify_reuse: Bool;
 }
 
 func InvalidDirectMirRoutineSignatureFact() -> DirectMirRoutineSignatureFact {
     return DirectMirRoutineSignatureFact(false, 0, 0 - 1, "", "", 0, 0, "", -1, false, "", "", 0,
         DirectMirRoutineParameterSetFactInvalid(),
-        InvalidDirectMirRoutineParamFact(), false
+        InvalidDirectMirRoutineParamFact(), false, 0, false
     );
 }
 
@@ -53,19 +53,24 @@ func DirectMirRoutineSignatureFactDigest(ref fact: DirectMirRoutineSignatureFact
     return DirectMirCfgBoundedDigest(hash);
 }
 
+// The same fields under `digest`. A seal names the digest its check proved,
+// so it is kept only when the digest stays the same.
 func DirectMirRoutineSignatureFactWithDigest(
     fact: DirectMirRoutineSignatureFact, digest: Int
 ) -> DirectMirRoutineSignatureFact {
+    var admitted_digest: Int = 0;
+    if digest == fact.digest { admitted_digest = fact.admitted_digest; }
     return DirectMirRoutineSignatureFact(
         fact.valid, digest, fact.row, fact.name, fact.kind,
         fact.source_syntax_id, fact.source_parameter_offset,
         fact.receiver_carriage, fact.receiver_owner_row, fact.receiver_erased,
-        fact.receiver_type, fact.return_type,
-        fact.param_count, fact.parameters, fact.param, fact.internal_array_retirement
+        fact.receiver_type, fact.return_type, fact.param_count, fact.parameters,
+        fact.param, fact.internal_array_retirement, admitted_digest, fact.verify_reuse
     );
 }
 
-func DirectMirRoutineSignatureFactReady(ref fact: DirectMirRoutineSignatureFact) -> Bool {
+// The full check of a signature, which the seal owner runs at birth.
+func DirectMirRoutineSignatureFactReplayReady(ref fact: DirectMirRoutineSignatureFact) -> Bool {
     var receiver_ready: Bool = (fact.kind == "function" || fact.kind == "intent") &&
         fact.source_parameter_offset == 0 && fact.receiver_carriage == "none" && !fact.receiver_erased &&
         fact.receiver_owner_row == -1 && fact.receiver_type == "";

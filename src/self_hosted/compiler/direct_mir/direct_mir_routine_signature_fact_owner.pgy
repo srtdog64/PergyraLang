@@ -2,4 +2,5 @@
 // programs. Missing return facts and duplicate parameter members fail closed.
 
 import "direct_mir_routine_signature_schema_owner.pgy";
+import "direct_mir_routine_signature_seal_owner.pgy";
 import "direct_mir_routine_signature_projection_owner.pgy";

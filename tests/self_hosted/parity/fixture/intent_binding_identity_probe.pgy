@@ -147,7 +147,7 @@ func IntentSignatureWithFirstParameterShape(
     let changed: DirectMirRoutineSignatureFact = DirectMirRoutineSignatureFact(
         true, 0, signature.row, signature.name, signature.kind, signature.source_syntax_id,
         signature.source_parameter_offset, signature.receiver_carriage, signature.receiver_owner_row, signature.receiver_erased, signature.receiver_type,
-        signature.return_type, signature.param_count, sealed, first, signature.internal_array_retirement);
+        signature.return_type, signature.param_count, sealed, first, signature.internal_array_retirement, 0, false);
     return DirectMirRoutineSignatureFactWithDigest(changed, DirectMirRoutineSignatureFactDigest(changed));
 }
 
@@ -161,7 +161,7 @@ func Main() -> Void with caps env, io_read {
     // `routines` is passed inout below, so measure one unchanged binding.
     let routine_json: String = routines.source_json;
     let cells: DirectMirIdentityCellFacts = DirectMirIdentityCellFactsFromDeclarations(
-        routine_json, StringLength(routine_json), routines.declarations);
+        routine_json, StringLength(routine_json), routines.declarations, routines.verify_sealed_reads);
     if !DirectMirIdentityCellFactsReady(cells) { Die("binder probe identity cells are invalid"); }
     let absent_cells: DirectMirIdentityCellFacts = DirectMirIdentityCellFactsEmpty();
     var row: Int = 0;
@@ -247,7 +247,7 @@ func Main() -> Void with caps env, io_read {
             let unsealed: DirectMirRoutineSignatureFact = DirectMirRoutineSignatureFact(
                 true, 0, signature.row, signature.name, "function", signature.source_syntax_id,
                 signature.source_parameter_offset, signature.receiver_carriage, signature.receiver_owner_row, signature.receiver_erased, signature.receiver_type,
-                signature.return_type, signature.param_count, signature.parameters, signature.param, false);
+                signature.return_type, signature.param_count, signature.parameters, signature.param, false, 0, false);
             let ordinary: DirectMirRoutineSignatureFact = DirectMirRoutineSignatureFactWithDigest(
                 unsealed, DirectMirRoutineSignatureFactDigest(unsealed));
             // The cell policy recognizes a participant's cell representation;

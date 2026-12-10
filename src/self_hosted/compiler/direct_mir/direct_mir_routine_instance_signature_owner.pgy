@@ -276,10 +276,12 @@ func DirectMirRoutineInstanceSignatureFromClosure(
         row, name, source.kind, source.source_syntax_id,
         source.source_parameter_offset, source.receiver_carriage,
         source.receiver_owner_row, source.receiver_erased, source.receiver_type,
-        UnwrapOption(return_type), source.param_count, parameters, parameters.first, false);
+        UnwrapOption(return_type), source.param_count, parameters, parameters.first, false, 0, false);
     signature = DirectMirRoutineSignatureFactWithDigest(signature, DirectMirRoutineSignatureFactDigest(signature));
-    if !DirectMirRoutineSignatureFactReady(signature) {
+    let sealed: DirectMirRoutineSignatureFact =
+        DirectMirRoutineSignatureFactAdmitted(signature, routines.verify_sealed_reads);
+    if !sealed.valid {
         return DirectMirRoutineInstanceSignatureError("generic routine instance signature did not seal");
     }
-    return DirectMirRoutineInstanceSignatureFact(true, "", instance, row, source.digest, signature);
+    return DirectMirRoutineInstanceSignatureFact(true, "", instance, row, source.digest, sealed);
 }

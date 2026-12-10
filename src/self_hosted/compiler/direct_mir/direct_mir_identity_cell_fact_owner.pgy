@@ -10,6 +10,7 @@ import "../../mir/declaration_wire_kind_owner.pgy";
 import "scalar_cfg/direct_mir_scalar_cfg_hash_owner.pgy";
 import "direct_mir_exact_json_array_cardinality_owner.pgy";
 import "../../codegen/text/text_owner.pgy";
+import "../../mir_lower/error_owner.pgy";
 
 struct DirectMirIdentityCellFacts {
     let valid: Bool;
@@ -24,6 +25,12 @@ struct DirectMirIdentityCellFacts {
     let field_types: Array<String>;
     let field_source_syntax_ids: Array<Int>;
     var field_kinds: Array<String>;
+    // The digest the full check proved when the declarations produced these
+    // cells, or 0. A read compares it instead of repeating the check; under
+    // the admitted input's verification switch every read repeats the check
+    // and a difference stops the compile. Seal drops it.
+    let admitted_digest: Int;
+    let verify_reuse: Bool;
 }
 
 func DirectMirIdentityCellFactsDigest(ref fact: DirectMirIdentityCellFacts) -> Int {
@@ -46,13 +53,13 @@ func DirectMirIdentityCellFactsSeal(fact: DirectMirIdentityCellFacts) -> DirectM
     return DirectMirIdentityCellFacts(fact.valid, DirectMirIdentityCellFactsDigest(fact),
         fact.names, fact.declaration_rows, fact.source_syntax_ids, fact.nominal_kinds,
         fact.field_starts, fact.field_counts, fact.field_names, fact.field_types,
-        fact.field_source_syntax_ids, fact.field_kinds);
+        fact.field_source_syntax_ids, fact.field_kinds, 0, false);
 }
 
 func DirectMirIdentityCellFactsEmpty() -> DirectMirIdentityCellFacts {
     let strings: Array<String> = []; let ints: Array<Int> = [];
     return DirectMirIdentityCellFactsSeal(DirectMirIdentityCellFacts(true, 0,
-        strings, ints, ints, strings, ints, ints, strings, strings, ints, strings));
+        strings, ints, ints, strings, ints, ints, strings, strings, ints, strings, 0, false));
 }
 
 func DirectMirIdentityCellNominalKindReady(nominal_kind: String) -> Bool {
@@ -76,6 +83,20 @@ func DirectMirIdentityCellFieldCarriageReady(
 }
 
 func DirectMirIdentityCellFactsReady(ref fact: DirectMirIdentityCellFacts) -> Bool {
+    if fact.admitted_digest == 0 {
+        return DirectMirIdentityCellFactsReplayReady(fact);
+    }
+    if !fact.valid || fact.digest == 0 || fact.admitted_digest != fact.digest {
+        return false;
+    }
+    if fact.verify_reuse && !DirectMirIdentityCellFactsReplayReady(fact) {
+        MirLowerFailClosed("identity cell seal differs from its full check");
+    }
+    return true;
+}
+
+// The full check, run once where the declarations produce the cells.
+func DirectMirIdentityCellFactsReplayReady(ref fact: DirectMirIdentityCellFacts) -> Bool {
     let count: Int = ArrayLength(fact.names);
     let fields: Int = ArrayLength(fact.field_names);
     if !fact.valid || fact.digest == 0 || fact.digest != DirectMirIdentityCellFactsDigest(fact) ||
@@ -202,7 +223,8 @@ func DirectMirIdentityCellFieldType(
 }
 
 func DirectMirIdentityCellFactsFromDeclarations(
-    json: String, json_extent: Int, ref declarations: MirProgramDeclarationIndex
+    json: String, json_extent: Int, ref declarations: MirProgramDeclarationIndex,
+    verify_reuse: Bool
 ) -> DirectMirIdentityCellFacts {
     var names: Array<String> = [];
     var declaration_rows: Array<Int> = [];
@@ -266,11 +288,15 @@ func DirectMirIdentityCellFactsFromDeclarations(
         row = row + 1;
     }
     let sealed: DirectMirIdentityCellFacts = DirectMirIdentityCellFactsSeal(DirectMirIdentityCellFacts(true, 0,
-        names, declaration_rows, source_syntax_ids, nominal_kinds, field_starts, field_counts, field_names, field_types, field_source_syntax_ids, field_kinds));
-    if cursor != fields || !DirectMirIdentityCellFactsReady(sealed) {
+        names, declaration_rows, source_syntax_ids, nominal_kinds, field_starts, field_counts, field_names, field_types,
+        field_source_syntax_ids, field_kinds, 0, false));
+    if cursor != fields || !DirectMirIdentityCellFactsReplayReady(sealed) {
         return DirectMirIdentityCellFactsInventoryRefused();
     }
-    return sealed;
+    return DirectMirIdentityCellFacts(true, sealed.digest, sealed.names, sealed.declaration_rows,
+        sealed.source_syntax_ids, sealed.nominal_kinds, sealed.field_starts, sealed.field_counts,
+        sealed.field_names, sealed.field_types, sealed.field_source_syntax_ids, sealed.field_kinds,
+        sealed.digest, verify_reuse);
 }
 
 // The declarations do not form a cell inventory direct MIR admits. The
@@ -278,5 +304,5 @@ func DirectMirIdentityCellFactsFromDeclarations(
 func DirectMirIdentityCellFactsInventoryRefused() -> DirectMirIdentityCellFacts {
     let strings: Array<String> = []; let ints: Array<Int> = [];
     return DirectMirIdentityCellFacts(false, 0, strings, ints, ints, strings,
-        ints, ints, strings, strings, ints, strings);
+        ints, ints, strings, strings, ints, strings, 0, false);
 }

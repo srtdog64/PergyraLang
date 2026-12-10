@@ -11,9 +11,15 @@
 # - Routine instance call lookups through the inventory's syntax-id index
 #   agree with the ordinal scan; an emptied index misses the scanned ordinal
 #   when verification is off and stops the compile when it is on.
+# - The entry signature, the identity cells and the inventory carry the
+#   digest their full check proved at birth. Rebuilt with content that check
+#   refuses but with the seal kept, each still reads ready when verification
+#   is off (the read compares the seal, not the content) while its copy
+#   without the seal is refused; with verification on the read stops the
+#   compile.
 # - The installed driver's verification mode (--verify-reuse) replays every
-#   sealed jump and indexed read and leaves the C and LLVM artifacts of each
-#   program unchanged.
+#   sealed jump, indexed read and fact seal and leaves the C and LLVM
+#   artifacts of each program unchanged.
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 source "$ROOT_DIR/tests/pgy_binary_path_helpers.sh"
@@ -86,12 +92,27 @@ probe_checks() {
         grep -Fq 'call index has no target' "$out.call-off" ||
             fail "$name: the unverified call lookup reported neither a divergence nor an absent target"
     fi
+    for seal in signature:'routine signature seal differs from its full check'                 cells:'identity cell seal differs from its full check'                 inventory:'routine instance inventory seal differs from its full check'; do
+        local fact="${seal%%:*}" message="${seal#*:}"
+        (cd "$ROOT_DIR" && "$WORK_DIR/probe.exe" "seal-$fact" "$mir" off) >"$out.seal-$fact-off" 2>&1 || {
+            cat "$out.seal-$fact-off" >&2; fail "$name: the $fact seal was not read or its unsealed copy was admitted"; }
+        if grep -Fq 'no sealed facts' "$out.seal-$fact-off"; then continue; fi
+        grep -Fq "seal-$fact read the seal; the unsealed copy was refused" "$out.seal-$fact-off" ||
+            fail "$name: the $fact seal check reported nothing"
+        if (cd "$ROOT_DIR" && "$WORK_DIR/probe.exe" "seal-$fact" "$mir" on) >"$out.seal-$fact-on" 2>&1; then
+            fail "$name: verification admitted a changed $fact under its seal"
+        fi
+        grep -Fq "$message" "$out.seal-$fact-on" ||
+            fail "$name: verification stopped the $fact read without naming the divergence"
+        seal_checks=$((seal_checks + 1))
+    done
     total_reads=$((total_reads + reads))
     total_calls=$((total_calls + calls))
 }
 
 total_reads=0
 total_calls=0
+seal_checks=0
 call_corruptions=0
 projected=0
 for program in "${PROGRAMS[@]}"; do
@@ -132,7 +153,9 @@ for program in "${PROGRAMS[@]}"; do
     done
 done
 [[ "$projected" -gt 0 ]] || fail "no program projected, so no artifact was compared"
+[[ "$seal_checks" -gt 0 ]] || fail "no fact seal was checked"
 [[ "$total_calls" -gt 0 && "$call_corruptions" -gt 0 ]] ||
     fail "no call-index lookup was compared or no emptied call index was caught"
 echo "[$LABEL] ${#PROGRAMS[@]} programs, both producers: $total_reads reads and $total_calls call lookups agree; wrong seals diverge and verification stops them ($call_corruptions emptied call indexes)"
+echo "[$LABEL] fact seals: $seal_checks changed facts read their seal with verification off and stop with it on"
 echo "[$LABEL] ok: --verify-reuse leaves every outcome unchanged ($projected C/LLVM artifacts compared)"

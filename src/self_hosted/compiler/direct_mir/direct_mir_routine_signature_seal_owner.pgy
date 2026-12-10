@@ -1,0 +1,41 @@
+// Routine signature seal. A signature is checked in full once, where it is
+// born (the routine projection and the generic instance binding), and keeps
+// the digest that check proved. A read then compares that digest instead of
+// repeating the check; a signature without one, or rebuilt under another
+// digest (DirectMirRoutineSignatureFactWithDigest drops the seal), is checked
+// in full again. Under the admitted input's verification switch every read
+// of a sealed signature repeats the full check, and a difference stops the
+// compile.
+
+import "direct_mir_routine_signature_schema_owner.pgy";
+import "../../mir_lower/error_owner.pgy";
+
+// The signature sealed with its own digest, or the invalid signature when
+// the full check refuses it.
+func DirectMirRoutineSignatureFactAdmitted(
+    fact: DirectMirRoutineSignatureFact, verify_reuse: Bool
+) -> DirectMirRoutineSignatureFact {
+    if !DirectMirRoutineSignatureFactReplayReady(fact) {
+        return InvalidDirectMirRoutineSignatureFact();
+    }
+    return DirectMirRoutineSignatureFact(
+        fact.valid, fact.digest, fact.row, fact.name, fact.kind,
+        fact.source_syntax_id, fact.source_parameter_offset,
+        fact.receiver_carriage, fact.receiver_owner_row, fact.receiver_erased,
+        fact.receiver_type, fact.return_type, fact.param_count, fact.parameters,
+        fact.param, fact.internal_array_retirement, fact.digest, verify_reuse
+    );
+}
+
+func DirectMirRoutineSignatureFactReady(ref fact: DirectMirRoutineSignatureFact) -> Bool {
+    if fact.admitted_digest == 0 {
+        return DirectMirRoutineSignatureFactReplayReady(fact);
+    }
+    if !fact.valid || fact.digest == 0 || fact.admitted_digest != fact.digest {
+        return false;
+    }
+    if fact.verify_reuse && !DirectMirRoutineSignatureFactReplayReady(fact) {
+        MirLowerFailClosed(Concat("routine signature seal differs from its full check for ", fact.name));
+    }
+    return true;
+}

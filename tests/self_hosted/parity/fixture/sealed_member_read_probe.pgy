@@ -21,6 +21,13 @@
 // MIR whose generic call bindings the inventory refuses (the DRV-2 route
 // refuses it before any lookup) prints "no inventory: <reason>", "calls 0"
 // and "call index has no target".
+// Fact seals (a full check proved at birth, compared on each read):
+//   seal-signature|seal-cells|seal-inventory MIR on|off: the entry
+//   signature, the identity cells or the inventory is rebuilt with content
+//   its full check refuses but with its seal kept. With verification off
+//   the sealed read must still answer ready and the copy without the seal
+//   must be refused; with it on, the read must stop the compile. Without
+//   an inventory it prints "no sealed facts".
 import "../../../../src/self_hosted/mir_lower/program_sealed_member_read_owner.pgy";
 import "../../../../src/self_hosted/compiler/direct_mir/direct_mir_routine_instance_inventory_owner.pgy";
 
@@ -172,7 +179,7 @@ func SealedProbeInventory(ref document: MirDocumentFactIndex,
     let closure: GenericInstanceClosure = MirGenericInstanceClosureFromOccurrences(occurrences);
     let inventory: DirectMirRoutineInstanceInventory = DirectMirRoutineInstanceInventoryFromOwners(
         routines, occurrences, closure, DirectMirIdentityCellFactsFromDeclarations(
-            document.root.json, document.root.json_extent, declarations));
+            document.root.json, document.root.json_extent, declarations, routines.verify_sealed_reads));
     if !inventory.valid { Log(Concat("no inventory: ", inventory.diagnostic)); }
     return inventory;
 }
@@ -226,7 +233,8 @@ func SealedProbeCallIndexEmptied(own inventory: DirectMirRoutineInstanceInventor
     return DirectMirRoutineInstanceInventory(inventory.valid, inventory.diagnostic,
         inventory.digest, inventory.source_rows, inventory.instance_rows, inventory.signatures,
         inventory.generic_calls, inventory.generic_instances, inventory.identity_cells,
-        inventory.option_int_abi, inventory.array_int_abi, inventory.struct_names, [], [], verify);
+        inventory.option_int_abi, inventory.array_int_abi, inventory.struct_names, [], [], verify,
+        inventory.admitted_digest);
 }
 
 func SealedProbeCallIndexCorrupt(own inventory: DirectMirRoutineInstanceInventory,
@@ -252,6 +260,85 @@ func SealedProbeCallIndexCorrupt(own inventory: DirectMirRoutineInstanceInventor
     Log("call index diverged");
 }
 
+// The entry signature with an empty return type, its seal kept or dropped.
+func SealedProbeChangedSignature(ref inventory: DirectMirRoutineInstanceInventory,
+    sealed: Bool, verify: Bool) -> DirectMirRoutineSignatureFact {
+    let entry: DirectMirRoutineSignatureFact = DirectMirRoutineInstanceSignatureAt(inventory, 0);
+    var seal: Int = 0;
+    if sealed { seal = entry.admitted_digest; }
+    return DirectMirRoutineSignatureFact(entry.valid, entry.digest, entry.row, entry.name, entry.kind,
+        entry.source_syntax_id, entry.source_parameter_offset, entry.receiver_carriage,
+        entry.receiver_owner_row, entry.receiver_erased, entry.receiver_type, "",
+        entry.param_count, entry.parameters, entry.param, entry.internal_array_retirement,
+        seal, verify);
+}
+
+// The identity cells with one name more than their other columns.
+func SealedProbeChangedCells(own inventory: DirectMirRoutineInstanceInventory,
+    sealed: Bool, verify: Bool) -> DirectMirIdentityCellFacts {
+    var names: Array<String> = Clone(inventory.identity_cells.names);
+    ArrayPush(names, "SealedProbeCell");
+    var seal: Int = 0;
+    if sealed { seal = inventory.identity_cells.admitted_digest; }
+    return DirectMirIdentityCellFacts(inventory.identity_cells.valid, inventory.identity_cells.digest,
+        names, inventory.identity_cells.declaration_rows, inventory.identity_cells.source_syntax_ids,
+        inventory.identity_cells.nominal_kinds, inventory.identity_cells.field_starts,
+        inventory.identity_cells.field_counts, inventory.identity_cells.field_names,
+        inventory.identity_cells.field_types, inventory.identity_cells.field_source_syntax_ids,
+        inventory.identity_cells.field_kinds, seal, verify);
+}
+
+// The inventory with a struct name its digest does not cover.
+func SealedProbeChangedInventory(own inventory: DirectMirRoutineInstanceInventory,
+    sealed: Bool, verify: Bool) -> DirectMirRoutineInstanceInventory {
+    var struct_names: Array<String> = Clone(inventory.struct_names);
+    ArrayPush(struct_names, "SealedProbeStruct");
+    var seal: Int = 0;
+    if sealed { seal = inventory.admitted_digest; }
+    return DirectMirRoutineInstanceInventory(inventory.valid, inventory.diagnostic,
+        inventory.digest, inventory.source_rows, inventory.instance_rows, inventory.signatures,
+        inventory.generic_calls, inventory.generic_instances, inventory.identity_cells,
+        inventory.option_int_abi, inventory.array_int_abi, struct_names,
+        inventory.call_syntax_ids, inventory.call_ordinals, verify, seal);
+}
+
+// One seal mode: the sealed read answers ready and the unsealed copy is
+// refused (verification off), or the sealed read stops (on). Each changed
+// fact is built from its own inventory.
+func SealedProbeFactSeal(mode: String, ref document: MirDocumentFactIndex,
+    ref declarations: MirProgramDeclarationIndex, ref routines: MirProgramRoutineIndex, verify: Bool) -> Void {
+    let inventory: DirectMirRoutineInstanceInventory = SealedProbeInventory(document, declarations, routines);
+    if !inventory.valid || inventory.admitted_digest == 0 {
+        Log("no sealed facts");
+        return;
+    }
+    let unsealed_source: DirectMirRoutineInstanceInventory = SealedProbeInventory(document, declarations, routines);
+    let sealed_source: DirectMirRoutineInstanceInventory = SealedProbeInventory(document, declarations, routines);
+    var sealed_ready: Bool = false;
+    var unsealed_ready: Bool = true;
+    if mode == "seal-signature" {
+        let unsealed: DirectMirRoutineSignatureFact = SealedProbeChangedSignature(inventory, false, verify);
+        unsealed_ready = DirectMirRoutineSignatureFactReady(unsealed);
+        let sealed: DirectMirRoutineSignatureFact = SealedProbeChangedSignature(inventory, true, verify);
+        sealed_ready = DirectMirRoutineSignatureFactReady(sealed);
+    } else if mode == "seal-cells" {
+        let unsealed: DirectMirIdentityCellFacts = SealedProbeChangedCells(unsealed_source, false, verify);
+        unsealed_ready = DirectMirIdentityCellFactsReady(unsealed);
+        let sealed: DirectMirIdentityCellFacts = SealedProbeChangedCells(sealed_source, true, verify);
+        sealed_ready = DirectMirIdentityCellFactsReady(sealed);
+    } else {
+        let unsealed: DirectMirRoutineInstanceInventory = SealedProbeChangedInventory(unsealed_source, false, verify);
+        unsealed_ready = DirectMirRoutineInstanceInventoryReady(unsealed);
+        let sealed: DirectMirRoutineInstanceInventory = SealedProbeChangedInventory(sealed_source, true, verify);
+        sealed_ready = DirectMirRoutineInstanceInventoryReady(sealed);
+    }
+    if !sealed_ready || unsealed_ready {
+        Log(Concat(mode, " did not read the seal"));
+        Exit(1);
+    }
+    Log(Concat(mode, " read the seal; the unsealed copy was refused"));
+}
+
 func Main() -> Void with caps env, io_read {
     let args: Array<String> = Args();
     if ArrayLength(args) < 2 { MirLowerFailClosed("usage: sealed_member_read_probe agree|corrupt|corrupt-object|call-index <MIR> [on|off]"); }
@@ -268,9 +355,14 @@ func Main() -> Void with caps env, io_read {
         Log(Concat("calls ", ToString(SealedProbeCallsAgree(inventory, routines))));
         return;
     }
-    if (args[0] != "corrupt" && args[0] != "corrupt-object" && args[0] != "call-index") ||
+    let seal_mode: Bool = args[0] == "seal-signature" || args[0] == "seal-cells" || args[0] == "seal-inventory";
+    if (args[0] != "corrupt" && args[0] != "corrupt-object" && args[0] != "call-index" && !seal_mode) ||
         ArrayLength(args) != 3 || (args[2] != "on" && args[2] != "off") {
-        MirLowerFailClosed("usage: sealed_member_read_probe agree|corrupt|corrupt-object|call-index <MIR> [on|off]");
+        MirLowerFailClosed("usage: sealed_member_read_probe agree|corrupt|corrupt-object|call-index|seal-* <MIR> [on|off]");
+    }
+    if seal_mode {
+        SealedProbeFactSeal(args[0], document, declarations, routines, args[2] == "on");
+        return;
     }
     if args[0] == "call-index" {
         let inventory: DirectMirRoutineInstanceInventory =

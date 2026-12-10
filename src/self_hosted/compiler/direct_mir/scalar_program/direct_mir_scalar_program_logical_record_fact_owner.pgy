@@ -300,65 +300,10 @@ func DirectMirScalarProgramLogicalRecordCandidateAt(
     return sealed;
 }
 
-func DirectMirScalarProgramLogicalRecordAppendCandidate(
-    current: DirectMirScalarProgramLogicalRecordFact,
-    ref candidate: DirectMirScalarProgramLogicalRecordFact
-) -> DirectMirScalarProgramLogicalRecordFact {
-    if !DirectMirScalarProgramLogicalRecordFactReady(current) ||
-        !DirectMirScalarProgramLogicalRecordCandidateReady(candidate) {
-        return DirectMirScalarProgramLogicalRecordFactInvalid();
-    }
-    var rows: Array<Int> = current.declaration_rows;
-    var names: Array<String> = current.names;
-    var syntax_ids: Array<Int> = current.source_syntax_ids;
-    var field_starts: Array<Int> = current.field_starts;
-    var field_counts: Array<Int> = current.field_counts;
-    var field_names: Array<String> = current.field_names;
-    var field_types: Array<String> = current.field_types;
-    var field_dependencies: Array<String> = current.field_dependency_types;
-    var field_ids: Array<Int> = current.field_source_syntax_ids;
-    var field_enums: Array<Int> = current.field_payload_free_enums;
-    let physical: DirectMirScalarProgramRecordAbiCarriage =
-        DirectMirScalarProgramRecordAbiCarriageAppend(current.physical, candidate.physical);
-    ArrayPush(rows, candidate.declaration_rows[0]);
-    ArrayPush(names, candidate.names[0]);
-    ArrayPush(syntax_ids, candidate.source_syntax_ids[0]);
-    ArrayPush(field_starts, ArrayLength(field_names));
-    ArrayPush(field_counts, candidate.field_counts[0]);
-    var field: Int = 0;
-    while field < candidate.field_counts[0] {
-        ArrayPush(field_names, candidate.field_names[field]);
-        ArrayPush(field_types, candidate.field_types[field]);
-        ArrayPush(field_dependencies, Clone(
-            candidate.field_dependency_types[field]));
-        ArrayPush(field_ids, candidate.field_source_syntax_ids[field]);
-        ArrayPush(field_enums, candidate.field_payload_free_enums[field]);
-        field = field + 1;
-    }
-    let source: DirectMirScalarProgramLogicalRecordFact = DirectMirScalarProgramLogicalRecordFact(
-            true, 0, true, rows, names, syntax_ids, field_starts,
-            field_counts, field_names, field_types, field_dependencies,
-            field_ids, field_enums, physical, DirectMirIdentityCellFactsEmpty(),
-            DirectMirScalarProgramLogicalRecordValidationReceiptEmpty());
-    let sealed: DirectMirScalarProgramLogicalRecordFact = DirectMirScalarProgramLogicalRecordFact(
-        true, DirectMirScalarProgramLogicalRecordFactDigest(source),
-        true, rows, names, syntax_ids, field_starts, field_counts,
-        field_names, field_types, field_dependencies, field_ids,
-        field_enums, physical, DirectMirIdentityCellFactsEmpty(),
-        DirectMirScalarProgramLogicalRecordValidationReceiptEmpty());
-    if !DirectMirScalarProgramLogicalRecordFactReady(sealed) {
-        return DirectMirScalarProgramLogicalRecordFactInvalid();
-    }
-    return sealed;
-}
-
-func DirectMirScalarProgramLogicalRecordCandidateDependenciesReady(
-    ref selected: DirectMirScalarProgramLogicalRecordFact,
+// Whether every record a candidate's fields depend on is already selected.
+func DirectMirScalarProgramLogicalRecordCandidateDependenciesSelected(
+    ref selected_names: Array<String>,
     ref candidate: DirectMirScalarProgramLogicalRecordFact) -> Bool {
-    if !DirectMirScalarProgramLogicalRecordFactReady(selected) ||
-        !DirectMirScalarProgramLogicalRecordCandidateReady(candidate) {
-        return false;
-    }
     var field: Int = 0;
     while field < candidate.field_counts[0] {
         let dependency_type: String = candidate.field_dependency_types[field];
@@ -366,8 +311,8 @@ func DirectMirScalarProgramLogicalRecordCandidateDependenciesReady(
             dependency_type != "" {
             var found: Bool = false;
             var row: Int = 0;
-            while row < ArrayLength(selected.names) {
-                if selected.names[row] == dependency_type { found = true; }
+            while row < ArrayLength(selected_names) {
+                if selected_names[row] == dependency_type { found = true; }
                 row = row + 1;
             }
             if !found { return false; }
@@ -443,8 +388,17 @@ func DirectMirScalarProgramLogicalRecordFactFromAdmitted(
         }
         reference = reference + 1;
     }
-    var selected: DirectMirScalarProgramLogicalRecordFact =
-        DirectMirScalarProgramLogicalRecordFactCanonicalEmpty();
+    // Records are selected once their dependencies are, and pushed onto these
+    // columns. The whole fact is checked once, by the validation receipt that
+    // DirectMirScalarProgramLogicalRecordFactForRouteDemand issues; a candidate
+    // is checked on its own before it is pushed.
+    var rows: Array<Int> = []; var names: Array<String> = []; var syntax_ids: Array<Int> = [];
+    var field_starts: Array<Int> = []; var field_counts: Array<Int> = [];
+    var field_names: Array<String> = []; var field_types: Array<String> = [];
+    var field_dependencies: Array<String> = []; var field_ids: Array<Int> = [];
+    var field_enums: Array<Int> = []; var layout_ids: Array<Int> = [];
+    var row_keys: Array<String> = []; var sizes: Array<Int> = []; var aligns: Array<Int> = [];
+    var offsets: Array<Int> = []; var field_sizes: Array<Int> = []; var field_aligns: Array<Int> = [];
     var progress: Bool = true;
     while progress {
         progress = false;
@@ -458,32 +412,43 @@ func DirectMirScalarProgramLogicalRecordFactFromAdmitted(
             var already_selected: Bool = false;
             if candidate.valid {
                 var selected_row: Int = 0;
-                while selected_row < ArrayLength(selected.names) {
-                    if selected.names[selected_row] == candidate.names[0] {
-                        already_selected = true;
-                    }
+                while selected_row < ArrayLength(names) {
+                    if names[selected_row] == candidate.names[0] { already_selected = true; }
                     selected_row = selected_row + 1;
                 }
             }
             if candidate.valid && !already_selected &&
-                DirectMirScalarProgramLogicalRecordCandidateDependenciesReady(
-                    selected, candidate) {
-                selected = DirectMirScalarProgramLogicalRecordAppendCandidate(
-                    selected, candidate);
-                if !DirectMirScalarProgramLogicalRecordFactReady(selected) {
-                    return DirectMirScalarProgramLogicalRecordFactInvalid();
+                DirectMirScalarProgramLogicalRecordCandidateReady(candidate) &&
+                DirectMirScalarProgramLogicalRecordCandidateDependenciesSelected(names, candidate) {
+                ArrayPush(rows, candidate.declaration_rows[0]); ArrayPush(names, candidate.names[0]);
+                ArrayPush(syntax_ids, candidate.source_syntax_ids[0]);
+                ArrayPush(field_starts, ArrayLength(field_names));
+                ArrayPush(field_counts, candidate.field_counts[0]);
+                ArrayPush(layout_ids, candidate.physical.layout_ids[0]);
+                ArrayPush(row_keys, candidate.physical.row_keys[0]);
+                ArrayPush(sizes, candidate.physical.sizes[0]); ArrayPush(aligns, candidate.physical.aligns[0]);
+                var field: Int = 0;
+                while field < candidate.field_counts[0] {
+                    ArrayPush(field_names, candidate.field_names[field]);
+                    ArrayPush(field_types, candidate.field_types[field]);
+                    ArrayPush(field_dependencies, Clone(candidate.field_dependency_types[field]));
+                    ArrayPush(field_ids, candidate.field_source_syntax_ids[field]);
+                    ArrayPush(field_enums, candidate.field_payload_free_enums[field]);
+                    ArrayPush(offsets, candidate.physical.field_offsets[field]);
+                    ArrayPush(field_sizes, candidate.physical.field_sizes[field]);
+                    ArrayPush(field_aligns, candidate.physical.field_aligns[field]);
+                    field = field + 1;
                 }
                 progress = true;
             }
             reference = reference + 1;
         }
     }
+    let physical: DirectMirScalarProgramRecordAbiCarriage = DirectMirScalarProgramRecordAbiCarriage(
+        layout_ids, row_keys, sizes, aligns, offsets, field_sizes, field_aligns);
     let combined: DirectMirScalarProgramLogicalRecordFact = DirectMirScalarProgramLogicalRecordFact(
-        selected.valid, 0, selected.present, selected.declaration_rows, selected.names,
-        selected.source_syntax_ids, selected.field_starts, selected.field_counts,
-        selected.field_names, selected.field_types, selected.field_dependency_types,
-        selected.field_source_syntax_ids,
-        selected.field_payload_free_enums, selected.physical, cells,
+        true, 0, ArrayLength(rows) > 0, rows, names, syntax_ids, field_starts, field_counts,
+        field_names, field_types, field_dependencies, field_ids, field_enums, physical, cells,
         DirectMirScalarProgramLogicalRecordValidationReceiptEmpty());
     return DirectMirScalarProgramLogicalRecordFact(combined.valid,
         DirectMirScalarProgramLogicalRecordFactDigest(combined), combined.present,

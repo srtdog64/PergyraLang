@@ -13,7 +13,8 @@ func Main() -> Void with caps env, io_read {
     let closure: GenericInstanceClosure = MirGenericInstanceClosureFromOccurrences(occurrences);
     if !closure.valid { Die(closure.diagnostic); }
     let inventory: DirectMirRoutineInstanceInventory = DirectMirRoutineInstanceInventoryFromOwners(
-        routines, occurrences, closure, DirectMirIdentityCellFactsFromDeclarations(document.root.json, document.root.json_extent, declarations));
+        routines, occurrences, closure, DirectMirIdentityCellFactsFromDeclarations(document.root.json, document.root.json_extent, declarations,
+            routines.verify_sealed_reads));
     if !DirectMirRoutineInstanceInventoryReady(inventory) { Die(inventory.diagnostic); }
     var call: Int = 0;
     while call < ArrayLength(closure.call_recipes) {
