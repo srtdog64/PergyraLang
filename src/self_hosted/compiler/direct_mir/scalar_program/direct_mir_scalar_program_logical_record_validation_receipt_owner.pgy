@@ -6,15 +6,20 @@ import "direct_mir_scalar_program_logical_record_fact_owner.pgy";
 
 func DirectMirScalarProgramLogicalRecordValidationReceiptFromFact(
     ref fact: DirectMirScalarProgramLogicalRecordFact,
-    verification_replay: Bool
+    verification_replay: Bool, verify_reuse: Bool
 ) -> DirectMirScalarProgramLogicalRecordValidationReceipt {
     if !DirectMirScalarProgramLogicalRecordFactReplayReady(fact) {
         return DirectMirScalarProgramLogicalRecordValidationReceiptEmpty();
     }
+    // The replay proved the names unique; the index is built once for this
+    // generation.
+    var name_first: Array<Int> = [];
+    var name_next: Array<Int> = [];
+    DirectMirScalarProgramLogicalRecordNameIndexFill(fact.names, name_first, name_next);
     return DirectMirScalarProgramLogicalRecordValidationReceipt(
         true, fact.digest, fact.present,
         ArrayLength(fact.declaration_rows), ArrayLength(fact.field_names),
-        fact.identity_cells.digest, verification_replay);
+        fact.identity_cells.digest, verification_replay, name_first, name_next, verify_reuse);
 }
 
 func DirectMirScalarProgramLogicalRecordFactForRouteDemand(
@@ -23,14 +28,14 @@ func DirectMirScalarProgramLogicalRecordFactForRouteDemand(
     ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
     cells: DirectMirIdentityCellFacts,
-    verification_replay: Bool
+    verification_replay: Bool, verify_reuse: Bool
 ) -> DirectMirScalarProgramLogicalRecordFact {
     let source: DirectMirScalarProgramLogicalRecordFact =
         DirectMirScalarProgramLogicalRecordFactFromAdmitted(
             admitted, routine_instances, payload_free_enum, referenced_enum, cells);
     let receipt: DirectMirScalarProgramLogicalRecordValidationReceipt =
         DirectMirScalarProgramLogicalRecordValidationReceiptFromFact(
-            source, verification_replay);
+            source, verification_replay, verify_reuse);
     if !receipt.admitted {
         return DirectMirScalarProgramLogicalRecordFactInvalid();
     }

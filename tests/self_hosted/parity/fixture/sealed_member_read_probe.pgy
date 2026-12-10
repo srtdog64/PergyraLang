@@ -11,7 +11,18 @@
 //     moves back one character. With verification on, reading that end must
 //     stop the compile; with it off, the read must return the sealed end the
 //     text does not prove.
+// The routine instance inventory's call index (syntax id to ordinals):
+//   agree also looks up every ordinal's syntax id and every generic call
+//     through the index with verification on; prints "calls N".
+//   call-index MIR on|off: the index is emptied. With verification on, a
+//     lookup must stop the compile; with it off, it must miss the ordinal the
+//     scan finds. A program with no ordinary routine besides its entry
+//     prints "call index has no target".
+// MIR whose generic call bindings the inventory refuses (the DRV-2 route
+// refuses it before any lookup) prints "no inventory: <reason>", "calls 0"
+// and "call index has no target".
 import "../../../../src/self_hosted/mir_lower/program_sealed_member_read_owner.pgy";
+import "../../../../src/self_hosted/compiler/direct_mir/direct_mir_routine_instance_inventory_owner.pgy";
 
 func SealedProbeAgrees(
     ref routines: MirProgramRoutineIndex, ref members: MirProgramSealedMembers,
@@ -153,9 +164,97 @@ func SealedProbeCorrupt(own routines: MirProgramRoutineIndex, verify: Bool,
         routines.routine_blocks_starts, blocks_ends, verify);
 }
 
+func SealedProbeInventory(ref document: MirDocumentFactIndex,
+    ref declarations: MirProgramDeclarationIndex, ref routines: MirProgramRoutineIndex
+) -> DirectMirRoutineInstanceInventory {
+    let occurrences: MirGenericCallOccurrenceIndex =
+        MirGenericCallOccurrenceIndexFromDocument(document, routines);
+    let closure: GenericInstanceClosure = MirGenericInstanceClosureFromOccurrences(occurrences);
+    let inventory: DirectMirRoutineInstanceInventory = DirectMirRoutineInstanceInventoryFromOwners(
+        routines, occurrences, closure, DirectMirIdentityCellFactsFromDeclarations(
+            document.root.json, document.root.json_extent, declarations));
+    if !inventory.valid { Log(Concat("no inventory: ", inventory.diagnostic)); }
+    return inventory;
+}
+
+// An answer of a call-index lookup: no ordinal, or one inside the inventory.
+func SealedProbeCallAnswerReady(ref inventory: DirectMirRoutineInstanceInventory, found: Int) -> Bool {
+    return found == 0 - 1 || (found >= 1 && found < ArrayLength(inventory.source_rows));
+}
+
+// Every ordinal's syntax id from the entry, then every generic call from its
+// caller, through the call index; verification is on, so each lookup is also
+// compared with the scan.
+func SealedProbeCallsAgree(ref inventory: DirectMirRoutineInstanceInventory,
+    ref routines: MirProgramRoutineIndex) -> Int {
+    if !inventory.valid { return 0; }
+    let beyond: Int = ArrayLength(routines.instruction_starts);
+    var reads: Int = 0;
+    var ordinal: Int = 1;
+    while ordinal < ArrayLength(inventory.source_rows) {
+        let found: Int = DirectMirRoutineInstanceCallOrdinal(inventory, 0, beyond, 0, 0,
+            inventory.signatures[ordinal].source_syntax_id);
+        if !SealedProbeCallAnswerReady(inventory, found) { MirLowerFailClosed("call index answer out of range"); }
+        reads = reads + 1;
+        ordinal = ordinal + 1;
+    }
+    var call: Int = 0;
+    while call < ArrayLength(inventory.generic_instances.call_recipes) {
+        let recipe: Int = inventory.generic_instances.call_recipes[call];
+        var caller: Int = 0;
+        while caller < ArrayLength(inventory.source_rows) {
+            if inventory.source_rows[caller] == inventory.generic_calls.routine_rows[recipe] &&
+                inventory.instance_rows[caller] == inventory.generic_instances.call_contexts[call] {
+                let found: Int = DirectMirRoutineInstanceCallOrdinal(inventory, caller,
+                    inventory.generic_calls.instruction_rows[recipe],
+                    inventory.generic_calls.lanes[recipe], inventory.generic_calls.graph_nodes[recipe],
+                    ToInt(routines.source_syntax_ids[inventory.generic_calls.target_routine_rows[
+                        inventory.generic_calls.specialization_rows[recipe]]]));
+                if !SealedProbeCallAnswerReady(inventory, found) { MirLowerFailClosed("call index answer out of range"); }
+                reads = reads + 1;
+            }
+            caller = caller + 1;
+        }
+        call = call + 1;
+    }
+    return reads;
+}
+
+// The inventory with an empty call index and the given verification switch.
+func SealedProbeCallIndexEmptied(own inventory: DirectMirRoutineInstanceInventory,
+    verify: Bool) -> DirectMirRoutineInstanceInventory {
+    return DirectMirRoutineInstanceInventory(inventory.valid, inventory.diagnostic,
+        inventory.digest, inventory.source_rows, inventory.instance_rows, inventory.signatures,
+        inventory.generic_calls, inventory.generic_instances, inventory.identity_cells,
+        inventory.option_int_abi, inventory.array_int_abi, inventory.struct_names, [], [], verify);
+}
+
+func SealedProbeCallIndexCorrupt(own inventory: DirectMirRoutineInstanceInventory,
+    beyond: Int, verify: Bool) -> Void {
+    let ordinary: Option<Int> = None;
+    var target: Int = 0 - 1;
+    var ordinal: Int = 1;
+    while inventory.valid && target < 0 && ordinal < ArrayLength(inventory.source_rows) {
+        if DirectMirRoutineInstanceCallOrdinalScan(inventory, ordinary,
+                inventory.signatures[ordinal].source_syntax_id) == ordinal { target = ordinal; }
+        ordinal = ordinal + 1;
+    }
+    if target < 0 {
+        Log("call index has no target");
+        return;
+    }
+    let syntax_id: Int = inventory.signatures[target].source_syntax_id;
+    let emptied: DirectMirRoutineInstanceInventory = SealedProbeCallIndexEmptied(inventory, verify);
+    if DirectMirRoutineInstanceCallOrdinal(emptied, 0, beyond, 0, 0, syntax_id) == target {
+        Log("emptied call index gave the scanned answer");
+        Exit(1);
+    }
+    Log("call index diverged");
+}
+
 func Main() -> Void with caps env, io_read {
     let args: Array<String> = Args();
-    if ArrayLength(args) < 2 { MirLowerFailClosed("usage: sealed_member_read_probe agree|corrupt|corrupt-object <MIR> [on|off]"); }
+    if ArrayLength(args) < 2 { MirLowerFailClosed("usage: sealed_member_read_probe agree|corrupt|corrupt-object|call-index <MIR> [on|off]"); }
     let document: MirDocumentFactIndex = BuildMirDocumentFactIndex(ReadFile(args[1]));
     let declarations: MirProgramDeclarationIndex =
         BuildMirProgramDeclarationIndexFromTable(document.declarations);
@@ -164,11 +263,20 @@ func Main() -> Void with caps env, io_read {
     if !routines.valid || ArrayLength(routines.starts) == 0 { MirLowerFailClosed("sealed probe MIR is not admitted"); }
     if args[0] == "agree" && ArrayLength(args) == 2 {
         Log(Concat("agree ", ToString(SealedProbeAgree(routines))));
+        let inventory: DirectMirRoutineInstanceInventory =
+            SealedProbeInventory(document, declarations, routines);
+        Log(Concat("calls ", ToString(SealedProbeCallsAgree(inventory, routines))));
         return;
     }
-    if (args[0] != "corrupt" && args[0] != "corrupt-object") || ArrayLength(args) != 3 ||
-        (args[2] != "on" && args[2] != "off") {
-        MirLowerFailClosed("usage: sealed_member_read_probe agree|corrupt|corrupt-object <MIR> [on|off]");
+    if (args[0] != "corrupt" && args[0] != "corrupt-object" && args[0] != "call-index") ||
+        ArrayLength(args) != 3 || (args[2] != "on" && args[2] != "off") {
+        MirLowerFailClosed("usage: sealed_member_read_probe agree|corrupt|corrupt-object|call-index <MIR> [on|off]");
+    }
+    if args[0] == "call-index" {
+        let inventory: DirectMirRoutineInstanceInventory =
+            SealedProbeInventory(document, declarations, routines);
+        SealedProbeCallIndexCorrupt(inventory, ArrayLength(routines.instruction_starts), args[2] == "on");
+        return;
     }
     if args[0] == "corrupt-object" {
         let proved: Bool = JsonObjectFactTableFromBounds(routines.source_json,

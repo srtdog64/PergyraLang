@@ -23,16 +23,8 @@ func LogicalRecordLookupProbe(digest_override: Int) -> DirectMirScalarProgramLog
             DirectMirIdentityCellFactsEmpty(),
             DirectMirScalarProgramLogicalRecordValidationReceiptEmpty()
         );
-    let digest: Int = DirectMirScalarProgramLogicalRecordFactDigest(source);
-    if digest_override > 0 {
-        return DirectMirScalarProgramLogicalRecordFact(
-            true, digest_override, true, rows, names, syntax_ids,
-            field_starts, field_counts, field_names, field_types,
-            field_dependencies, field_ids, field_enums, physical,
-            DirectMirIdentityCellFactsEmpty(),
-            DirectMirScalarProgramLogicalRecordValidationReceiptEmpty()
-        );
-    }
+    var digest: Int = DirectMirScalarProgramLogicalRecordFactDigest(source);
+    if digest_override > 0 { digest = digest_override; }
     return DirectMirScalarProgramLogicalRecordFact(
         true, digest, true, rows, names, syntax_ids, field_starts,
         field_counts, field_names, field_types, field_dependencies,
@@ -47,16 +39,9 @@ func LogicalRecordLookupAdmit(
 ) -> DirectMirScalarProgramLogicalRecordFact {
     let source: DirectMirScalarProgramLogicalRecordFact =
         LogicalRecordLookupProbe(0);
-    let receipt: DirectMirScalarProgramLogicalRecordValidationReceipt =
+    return LogicalRecordLookupWithReceipt(0,
         DirectMirScalarProgramLogicalRecordValidationReceiptFromFact(
-            source, verification_replay);
-    return DirectMirScalarProgramLogicalRecordFact(
-        source.valid, source.digest, source.present, source.declaration_rows,
-        source.names, source.source_syntax_ids, source.field_starts,
-        source.field_counts, source.field_names, source.field_types,
-        source.field_dependency_types, source.field_source_syntax_ids,
-        source.field_payload_free_enums, source.physical,
-        source.identity_cells, receipt);
+            source, verification_replay, false));
 }
 
 func LogicalRecordLookupWithReceipt(
@@ -74,13 +59,30 @@ func LogicalRecordLookupWithReceipt(
         source.identity_cells, receipt);
 }
 
+// The production fact with an emptied name index in its receipt: the
+// receipt still matches the fact, so only a row lookup sees the index.
+func LogicalRecordLookupEmptiedNameIndex(
+    verify_reuse: Bool
+) -> DirectMirScalarProgramLogicalRecordFact {
+    let source: DirectMirScalarProgramLogicalRecordFact =
+        LogicalRecordLookupProbe(0);
+    let sealed: DirectMirScalarProgramLogicalRecordValidationReceipt =
+        DirectMirScalarProgramLogicalRecordValidationReceiptFromFact(
+            source, false, false);
+    return LogicalRecordLookupWithReceipt(0,
+        DirectMirScalarProgramLogicalRecordValidationReceipt(
+            sealed.admitted, sealed.fact_digest, sealed.present,
+            sealed.declaration_count, sealed.field_count, sealed.identity_digest,
+            sealed.verification_replay, [-1, -1], [-1], verify_reuse));
+}
+
 func LogicalRecordLookupChangedVerification(
 ) -> DirectMirScalarProgramLogicalRecordFact {
     let source: DirectMirScalarProgramLogicalRecordFact =
         LogicalRecordLookupProbe(0);
     let receipt: DirectMirScalarProgramLogicalRecordValidationReceipt =
         DirectMirScalarProgramLogicalRecordValidationReceiptFromFact(
-            source, true);
+            source, true, false);
     var names: Array<String> = Clone(source.names);
     ArraySet(names, 0, "Changed");
     return DirectMirScalarProgramLogicalRecordFact(
@@ -92,32 +94,34 @@ func LogicalRecordLookupChangedVerification(
         source.identity_cells, receipt);
 }
 
-func Main() -> Void {
+// With the argument verify-index, a lookup through an emptied name index
+// runs with verification on and must stop the program before its last line.
+func Main() -> Void with caps env {
+    if ArrayLength(Args()) == 1 && Args()[0] == "verify-index" {
+        let checked: DirectMirScalarProgramLogicalRecordFact =
+            LogicalRecordLookupEmptiedNameIndex(true);
+        Log(ToString(DirectMirScalarProgramLogicalRecordTypeReady(checked, "Record")));
+        return;
+    }
     let valid: DirectMirScalarProgramLogicalRecordFact =
         LogicalRecordLookupProbe(0);
     let bad_digest: Int = valid.digest + 1;
     let corrupt: DirectMirScalarProgramLogicalRecordFact =
         LogicalRecordLookupProbe(bad_digest);
     Log(ToString(DirectMirScalarProgramLogicalRecordFactReady(valid)));
-    Log(ToString(DirectMirScalarProgramLogicalRecordTypeReady(
-        valid, "Record")));
-    Log(ToString(!DirectMirScalarProgramLogicalRecordTypeReady(
-        valid, "Missing")));
+    Log(ToString(DirectMirScalarProgramLogicalRecordTypeReady(valid, "Record")));
+    Log(ToString(!DirectMirScalarProgramLogicalRecordTypeReady(valid, "Missing")));
     Log(ToString(!DirectMirScalarProgramLogicalRecordFactReady(corrupt)));
-    Log(ToString(!DirectMirScalarProgramLogicalRecordTypeReady(
-        corrupt, "Record")));
-    Log(ToString(!DirectMirScalarProgramLogicalRecordTypeReady(
-        corrupt, "Missing")));
+    Log(ToString(!DirectMirScalarProgramLogicalRecordTypeReady(corrupt, "Record")));
+    Log(ToString(!DirectMirScalarProgramLogicalRecordTypeReady(corrupt, "Missing")));
     let production: DirectMirScalarProgramLogicalRecordFact =
         LogicalRecordLookupAdmit(false);
     Log(ToString(DirectMirScalarProgramLogicalRecordFactReady(production)));
-    Log(ToString(DirectMirScalarProgramLogicalRecordTypeReady(
-        production, "Record")));
+    Log(ToString(DirectMirScalarProgramLogicalRecordTypeReady(production, "Record")));
     let verification: DirectMirScalarProgramLogicalRecordFact =
         LogicalRecordLookupAdmit(true);
     Log(ToString(DirectMirScalarProgramLogicalRecordFactReady(verification)));
-    Log(ToString(DirectMirScalarProgramLogicalRecordTypeReady(
-        verification, "Record")));
+    Log(ToString(DirectMirScalarProgramLogicalRecordTypeReady(verification, "Record")));
     let stale: DirectMirScalarProgramLogicalRecordFact =
         LogicalRecordLookupWithReceipt(
             bad_digest, production.validation);
@@ -127,13 +131,17 @@ func Main() -> Void {
             true, production.digest + 1, production.present,
             ArrayLength(production.declaration_rows),
             ArrayLength(production.field_names),
-            production.identity_cells.digest, false);
+            production.identity_cells.digest, false, [], [], false);
     let forged_fact: DirectMirScalarProgramLogicalRecordFact =
         LogicalRecordLookupWithReceipt(0, forged);
     Log(ToString(!DirectMirScalarProgramLogicalRecordFactReady(forged_fact)));
     let changed: DirectMirScalarProgramLogicalRecordFact =
         LogicalRecordLookupChangedVerification();
     Log(ToString(!DirectMirScalarProgramLogicalRecordFactReady(changed)));
+    let unindexed: DirectMirScalarProgramLogicalRecordFact =
+        LogicalRecordLookupEmptiedNameIndex(false);
+    Log(ToString(DirectMirScalarProgramLogicalRecordFactReady(unindexed) &&
+        !DirectMirScalarProgramLogicalRecordTypeReady(unindexed, "Record")));
     var query: Int = 0;
     while query < 2048 {
         if !DirectMirScalarProgramLogicalRecordTypeReady(

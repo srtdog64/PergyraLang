@@ -12,7 +12,7 @@ mkdir -p "$ROOT_DIR/.tmp/self_hosted"
 WORK="$(mktemp -d "$ROOT_DIR/.tmp/self_hosted/record-validation-receipt.XXXXXX")"
 REL="${WORK#"$ROOT_DIR/"}"
 SOURCE=tests/self_hosted/fixtures/logical_record_negative_lookup_shortcut.pgy
-printf 'true\n%.0s' {1..14} >"$WORK/expected.run"
+printf 'true\n%.0s' {1..15} >"$WORK/expected.run"
 sha256sum "$PGY" "$ROOT_DIR/$SOURCE" >"$WORK/input.sha256"
 for backend in c llvm; do
     output="$REL/$backend.exe"
@@ -30,6 +30,12 @@ for backend in c llvm; do
         diff -u "$WORK/expected.run" "$WORK/$backend.run" >&2
         fail "$backend receipt verdicts differed"
     }
+    # An emptied name index under verification must stop the lookup.
+    if timeout 30s "$WORK/$backend.exe" verify-index >"$WORK/$backend.verify.raw" 2>&1; then
+        fail "$backend verified lookup through an emptied name index did not stop"
+    fi
+    grep -Fq 'MIR-LOWER ERROR: logical record name index differs from the name scan for Record' \
+        "$WORK/$backend.verify.raw" || fail "$backend verified lookup stopped without the index divergence"
 done
 sha256sum --quiet -c "$WORK/input.sha256"
-echo "[$LABEL] PASS: C/LLVM production reuse, replay mode, stale/forged/mutated refusal and 2048 repeated queries; evidence=$REL"
+echo "[$LABEL] PASS: C/LLVM production reuse, replay mode, stale/forged/mutated refusal, name-index reads and their verification, and 2048 repeated queries; evidence=$REL"

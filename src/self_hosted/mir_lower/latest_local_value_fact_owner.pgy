@@ -9,23 +9,25 @@ func MirRoutineLatestDominatingLocalValueRow(
 ) -> Option<Int> {
     if local_row < 0 || ArrayLength(value_names) !=
             ArrayLength(value_local_rows) { return None; }
+    // Only this local's values are looked up, and the latest one's definition
+    // is kept instead of being looked up again for every later candidate.
     var latest: Int = -1;
+    var latest_definition: MirRoutineResultDefinitionFact =
+        MirRoutineResultDefinitionFactMissing(false, false);
     var row: Int = 0;
     while row < ArrayLength(value_names) {
-        let candidate: MirRoutineResultDefinitionFact =
-            MirRoutineFactIndexUniqueResultDefinition(index, value_names[row]);
-        if value_local_rows[row] == local_row &&
-            MirRoutineDefinitionDominatesInstruction(
-                index, candidate, use_block, use_instruction_row) {
-            if latest >= 0 {
-                let prior: MirRoutineResultDefinitionFact =
-                    MirRoutineFactIndexUniqueResultDefinition(
-                        index, value_names[latest]);
-                if MirRoutineDefinitionStrictlyPrecedes(
-                        index, prior, candidate) { latest = row;
+        if value_local_rows[row] == local_row {
+            let candidate: MirRoutineResultDefinitionFact =
+                MirRoutineFactIndexUniqueResultDefinition(index, value_names[row]);
+            if MirRoutineDefinitionDominatesInstruction(
+                    index, candidate, use_block, use_instruction_row) {
+                if latest < 0 || MirRoutineDefinitionStrictlyPrecedes(
+                        index, latest_definition, candidate) {
+                    latest = row;
+                    latest_definition = candidate;
                 } else if !MirRoutineDefinitionStrictlyPrecedes(
-                        index, candidate, prior) { return None; }
-            } else { latest = row; }
+                        index, candidate, latest_definition) { return None; }
+            }
         }
         row = row + 1;
     }

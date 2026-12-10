@@ -1,0 +1,67 @@
+// Name index of the logical records one replay admitted (the rows are
+// DirectMirScalarProgramLogicalRecordFact.names). The validation receipt
+// builds it once for the sealed generation and a row lookup of the admitted
+// fact reads it. A name's bucket comes from its hash; a bucket chains its
+// rows in ascending order.
+
+import "../../../air/mir_cfg_identity_owner.pgy";
+
+func DirectMirScalarProgramLogicalRecordNameBucket(name: String, buckets: Int) -> Int {
+    return (DirectMirCfgHashString(0L, name) % (buckets as Long)) as Int;
+}
+
+// Fills the empty `first` (one entry per bucket, at least twice as many
+// buckets as names) and `next` (one entry per name) for `names`.
+func DirectMirScalarProgramLogicalRecordNameIndexFill(
+    ref names: Array<String>, inout first: Array<Int>, inout next: Array<Int>
+) -> Void {
+    var buckets: Int = 1;
+    while buckets < 2 * ArrayLength(names) { buckets = buckets * 2; }
+    while ArrayLength(first) < buckets { ArrayPush(first, -1); }
+    while ArrayLength(next) < ArrayLength(names) { ArrayPush(next, -1); }
+    // Rows enter their chains from the last, so a chain lists them ascending.
+    var row: Int = ArrayLength(names) - 1;
+    while row >= 0 {
+        let bucket: Int = DirectMirScalarProgramLogicalRecordNameBucket(names[row], buckets);
+        ArraySet(next, row, first[bucket]);
+        ArraySet(first, bucket, row);
+        row = row - 1;
+    }
+}
+
+// The one row named `type_name` by a scan of every name; -1 for none or
+// more than one.
+func DirectMirScalarProgramLogicalRecordScannedRow(ref names: Array<String>, type_name: String) -> Int {
+    var found: Int = -1;
+    var row: Int = 0;
+    while row < ArrayLength(names) {
+        if names[row] == type_name {
+            if found >= 0 { return -1; }
+            found = row;
+        }
+        row = row + 1;
+    }
+    return found;
+}
+
+// The one row named `type_name` through the index; -1 for none, more than
+// one, or an index that does not fit the names.
+func DirectMirScalarProgramLogicalRecordIndexedRow(
+    ref names: Array<String>, ref first: Array<Int>, ref next: Array<Int>, type_name: String
+) -> Int {
+    let count: Int = ArrayLength(names);
+    if ArrayLength(first) == 0 || ArrayLength(next) != count { return -1; }
+    var found: Int = -1;
+    var steps: Int = 0;
+    var row: Int = first[DirectMirScalarProgramLogicalRecordNameBucket(type_name, ArrayLength(first))];
+    while row >= 0 {
+        steps = steps + 1;
+        if row >= count || steps > count { return -1; }
+        if names[row] == type_name {
+            if found >= 0 { return -1; }
+            found = row;
+        }
+        row = next[row];
+    }
+    return found;
+}

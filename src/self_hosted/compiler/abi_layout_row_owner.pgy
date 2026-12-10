@@ -497,70 +497,58 @@ func CompilerAbiLayoutRowDefaultReturnValueAt(index: Int) -> String {
     return "";
 }
 
-func CompilerAbiLayoutRowMatches(index: Int, type_name: String) -> Bool {
-    let canonical: String = CompilerAbiLayoutRowTypeNameAt(index);
-    if type_name == canonical {
-        return true;
+// The row type name `type_name` stands for: an explicit alias such as
+// Array<Int: Int> stands for its canonical row type, any other name for
+// itself. No alias is a row type name.
+func CompilerAbiLayoutRowCanonicalTypeName(type_name: String) -> String {
+    if type_name == CompilerAbiLayoutArrayIntExplicitTypeName() {
+        return CompilerAbiLayoutArrayIntTypeName();
     }
-    if canonical == CompilerAbiLayoutArrayIntTypeName() &&
-        type_name == CompilerAbiLayoutArrayIntExplicitTypeName() {
-        return true;
+    if type_name == CompilerAbiLayoutArrayLongExplicitTypeName() {
+        return CompilerAbiLayoutArrayLongTypeName();
     }
-    if canonical == CompilerAbiLayoutArrayLongTypeName() &&
-        type_name == CompilerAbiLayoutArrayLongExplicitTypeName() {
-        return true;
+    if type_name == CompilerAbiLayoutArrayStringExplicitTypeName() {
+        return CompilerAbiLayoutArrayStringTypeName();
     }
-    if canonical == CompilerAbiLayoutArrayStringTypeName() &&
-        type_name == CompilerAbiLayoutArrayStringExplicitTypeName() {
-        return true;
+    if type_name == CompilerAbiLayoutArrayCodegenAstTextNodeExplicitTypeName() {
+        return CompilerAbiLayoutArrayCodegenAstTextNodeTypeName();
     }
-    if canonical == CompilerAbiLayoutArrayCodegenAstTextNodeTypeName() &&
-        type_name == CompilerAbiLayoutArrayCodegenAstTextNodeExplicitTypeName() {
-        return true;
+    if type_name == CompilerAbiLayoutArrayBoolExplicitTypeName() {
+        return CompilerAbiLayoutArrayBoolTypeName();
     }
-    if canonical == CompilerAbiLayoutArrayBoolTypeName() &&
-        type_name == CompilerAbiLayoutArrayBoolExplicitTypeName() {
-        return true;
+    if type_name == CompilerAbiLayoutResultIntExplicitTypeName() {
+        return CompilerAbiLayoutResultIntTypeName();
     }
-    if canonical == CompilerAbiLayoutResultIntTypeName() &&
-        type_name == CompilerAbiLayoutResultIntExplicitTypeName() {
-        return true;
+    if type_name == CompilerAbiLayoutOptionIntExplicitTypeName() {
+        return CompilerAbiLayoutOptionIntTypeName();
     }
-    if canonical == CompilerAbiLayoutOptionIntTypeName() &&
-        type_name == CompilerAbiLayoutOptionIntExplicitTypeName() {
-        return true;
+    if type_name == CompilerAbiLayoutOptionLongExplicitTypeName() {
+        return CompilerAbiLayoutOptionLongTypeName();
     }
-    if canonical == CompilerAbiLayoutOptionLongTypeName() &&
-        type_name == CompilerAbiLayoutOptionLongExplicitTypeName() {
-        return true;
+    if type_name == CompilerAbiLayoutOptionFloatExplicitTypeName() {
+        return CompilerAbiLayoutOptionFloatTypeName();
     }
-    if canonical == CompilerAbiLayoutOptionFloatTypeName() &&
-        type_name == CompilerAbiLayoutOptionFloatExplicitTypeName() {
-        return true;
+    if type_name == CompilerAbiLayoutOptionDoubleExplicitTypeName() {
+        return CompilerAbiLayoutOptionDoubleTypeName();
     }
-    if canonical == CompilerAbiLayoutOptionDoubleTypeName() &&
-        type_name == CompilerAbiLayoutOptionDoubleExplicitTypeName() {
-        return true;
+    if type_name == CompilerAbiLayoutOptionStringExplicitTypeName() {
+        return CompilerAbiLayoutOptionStringTypeName();
     }
-    if canonical == CompilerAbiLayoutOptionStringTypeName() &&
-        type_name == CompilerAbiLayoutOptionStringExplicitTypeName() {
-        return true;
+    if type_name == CompilerAbiLayoutOptionBoolExplicitTypeName() {
+        return CompilerAbiLayoutOptionBoolTypeName();
     }
-    if canonical == CompilerAbiLayoutOptionBoolTypeName() &&
-        type_name == CompilerAbiLayoutOptionBoolExplicitTypeName() {
-        return true;
+    if type_name == CompilerAbiLayoutSetStringExplicitTypeName() {
+        return CompilerAbiLayoutSetStringTypeName();
     }
-    if canonical == CompilerAbiLayoutSetStringTypeName() &&
-        type_name == CompilerAbiLayoutSetStringExplicitTypeName() {
-        return true;
-    }
-    return false;
+    return type_name;
 }
 
 func CompilerAbiLayoutRowIndex(type_name: String) -> Option<Int> {
+    // The alias is resolved once; each row then costs one comparison.
+    let canonical: String = CompilerAbiLayoutRowCanonicalTypeName(type_name);
     var i: Int = 0;
     while i < CompilerAbiLayoutConcreteRowCount() {
-        if CompilerAbiLayoutRowMatches(i, type_name) {
+        if CompilerAbiLayoutRowTypeNameAt(i) == canonical {
             return Some(i);
         }
         i = i + 1;

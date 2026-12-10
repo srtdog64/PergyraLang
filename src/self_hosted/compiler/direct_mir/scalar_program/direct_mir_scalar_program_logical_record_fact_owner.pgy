@@ -17,6 +17,8 @@ import "direct_mir_scalar_program_logical_record_declaration_envelope_owner.pgy"
 import "direct_mir_scalar_program_record_abi_fact_owner.pgy";
 import "direct_mir_scalar_program_logical_record_dependency_owner.pgy";
 import "direct_mir_scalar_program_logical_record_validation_receipt_schema_owner.pgy";
+import "../../../mir_lower/error_owner.pgy";
+import "direct_mir_scalar_program_logical_record_name_index_owner.pgy";
 struct DirectMirScalarProgramLogicalRecordFact {
     let valid: Bool;
     let digest: Int;
@@ -496,15 +498,19 @@ func DirectMirScalarProgramLogicalRecordRow(
     ref fact: DirectMirScalarProgramLogicalRecordFact, type_name: String
 ) -> Int {
     if !fact.valid || !fact.present || type_name == "" { return -1; }
-    var found: Int = -1;
-    var row: Int = 0;
-    while row < ArrayLength(fact.names) {
-        if fact.names[row] == type_name {
-            if found >= 0 { return -1; }
-            found = row;
+    if fact.validation.admitted {
+        // An admitted fact carries the name index its replay sealed. Under
+        // the verification switch every indexed read is compared with the scan.
+        if !DirectMirScalarProgramLogicalRecordFactReady(fact) { return -1; }
+        let indexed: Int = DirectMirScalarProgramLogicalRecordIndexedRow(
+            fact.names, fact.validation.name_first, fact.validation.name_next, type_name);
+        if fact.validation.verify_reuse &&
+            indexed != DirectMirScalarProgramLogicalRecordScannedRow(fact.names, type_name) {
+            MirLowerFailClosed(Concat("logical record name index differs from the name scan for ", type_name));
         }
-        row = row + 1;
+        return indexed;
     }
+    let found: Int = DirectMirScalarProgramLogicalRecordScannedRow(fact.names, type_name);
     // A missing row is a fail-closed answer and does not need to replay the
     // whole sealed inventory. A positive lookup still proves the complete
     // fact before publishing its row.

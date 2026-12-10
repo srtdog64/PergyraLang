@@ -8,8 +8,12 @@
 # - A seal that disagrees with the text (a "blocks" end, an instruction object
 #   end) changes the answer when verification is off, and stops the compile
 #   when it is on.
+# - Routine instance call lookups through the inventory's syntax-id index
+#   agree with the ordinal scan; an emptied index misses the scanned ordinal
+#   when verification is off and stops the compile when it is on.
 # - The installed driver's verification mode (--verify-reuse) replays every
-#   sealed jump and leaves the C and LLVM artifacts of each program unchanged.
+#   sealed jump and indexed read and leaves the C and LLVM artifacts of each
+#   program unchanged.
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 source "$ROOT_DIR/tests/pgy_binary_path_helpers.sh"
@@ -40,8 +44,9 @@ echo "[$LABEL] evidence: $WORK_REL"
     -o "$WORK_REL/probe.exe") >"$WORK_DIR/probe.compile.log" 2>&1 || {
     cat "$WORK_DIR/probe.compile.log" >&2; fail "probe compilation failed"; }
 
-# probe_checks NAME MIR: agreement, then a wrong blocks seal and a wrong
-# instruction object seal with verification off and on.
+# probe_checks NAME MIR: agreement, then a wrong blocks seal, a wrong
+# instruction object seal and an emptied call index with verification off
+# and on.
 probe_checks() {
     local name="$1" mir="$2" out="$WORK_DIR/$1"
     (cd "$ROOT_DIR" && "$WORK_DIR/probe.exe" agree "$mir") >"$out.agree" 2>&1 || {
@@ -66,10 +71,28 @@ probe_checks() {
     fi
     grep -Fq 'sealed MIR instruction object differs from the text' "$out.object-on" ||
         fail "$name: verification stopped the object end without naming the divergence"
+    calls="$(sed -n 's/^calls \([0-9][0-9]*\)$/\1/p' "$out.agree" | tr -d '\r')"
+    [[ -n "$calls" ]] || fail "$name: the probe did not report its call-index reads"
+    (cd "$ROOT_DIR" && "$WORK_DIR/probe.exe" call-index "$mir" off) >"$out.call-off" 2>&1 || {
+        cat "$out.call-off" >&2; fail "$name: an emptied call index gave the scanned answer"; }
+    if grep -Fq 'call index diverged' "$out.call-off"; then
+        if (cd "$ROOT_DIR" && "$WORK_DIR/probe.exe" call-index "$mir" on) >"$out.call-on" 2>&1; then
+            fail "$name: verification admitted an emptied call index"
+        fi
+        grep -Fq 'routine instance call index differs from the ordinal scan' "$out.call-on" ||
+            fail "$name: verification stopped the call lookup without naming the divergence"
+        call_corruptions=$((call_corruptions + 1))
+    else
+        grep -Fq 'call index has no target' "$out.call-off" ||
+            fail "$name: the unverified call lookup reported neither a divergence nor an absent target"
+    fi
     total_reads=$((total_reads + reads))
+    total_calls=$((total_calls + calls))
 }
 
 total_reads=0
+total_calls=0
+call_corruptions=0
 projected=0
 for program in "${PROGRAMS[@]}"; do
     stem="$(basename "$program" .pgy)"
@@ -109,5 +132,7 @@ for program in "${PROGRAMS[@]}"; do
     done
 done
 [[ "$projected" -gt 0 ]] || fail "no program projected, so no artifact was compared"
-echo "[$LABEL] ${#PROGRAMS[@]} programs, both producers: $total_reads reads agree; wrong seals diverge and verification stops them"
+[[ "$total_calls" -gt 0 && "$call_corruptions" -gt 0 ]] ||
+    fail "no call-index lookup was compared or no emptied call index was caught"
+echo "[$LABEL] ${#PROGRAMS[@]} programs, both producers: $total_reads reads and $total_calls call lookups agree; wrong seals diverge and verification stops them ($call_corruptions emptied call indexes)"
 echo "[$LABEL] ok: --verify-reuse leaves every outcome unchanged ($projected C/LLVM artifacts compared)"

@@ -5,6 +5,7 @@ import "direct_mir_routine_instance_signature_owner.pgy";
 import "direct_mir_array_int_abi_fact_owner.pgy";
 import "direct_mir_nominal_abi_row_identity_owner.pgy";
 import "../../mir_lower/abi_layout_admission_fact_owner.pgy";
+import "../../mir_lower/error_owner.pgy";
 
 struct DirectMirRoutineInstanceInventory {
     let valid: Bool;
@@ -21,6 +22,14 @@ struct DirectMirRoutineInstanceInventory {
     // The program's declared value structs: a generic actual naming one, or
     // an Array of one, is a struct substitution.
     let struct_names: Array<String>;
+    // The ordinals from 1 grouped by source syntax id, built from the sealed
+    // signatures: call_syntax_ids ascending, call_ordinals the ordinal at
+    // each position, ascending within a group.
+    let call_syntax_ids: Array<Int>;
+    let call_ordinals: Array<Int>;
+    // The admitted input's verification switch: every call-ordinal read
+    // also scans all ordinals and stops the compile on a different answer.
+    let verify_reuse: Bool;
 }
 
 func DirectMirRoutineInstanceInventoryEmpty(message: String) -> DirectMirRoutineInstanceInventory {
@@ -29,7 +38,7 @@ func DirectMirRoutineInstanceInventoryEmpty(message: String) -> DirectMirRoutine
     return DirectMirRoutineInstanceInventory(false, message, 0, rows, rows, signatures,
         MirGenericCallOccurrenceIndexInvalid(), GenericInstanceClosureEmpty(),
         DirectMirIdentityCellFactsEmpty(), DirectMirOptionMatchAbiFactEmpty(),
-        InvalidMirAbiLayoutRowCapture(), []);
+        InvalidMirAbiLayoutRowCapture(), [], [], [], false);
 }
 
 func DirectMirRoutineInstanceInventoryDigest(ref inventory: DirectMirRoutineInstanceInventory) -> Int {
@@ -228,15 +237,92 @@ func DirectMirRoutineInstanceInventoryFromOwners(
         }
         declaration = declaration + 1;
     }
+    var call_syntax_ids: Array<Int> = [];
+    var call_ordinals: Array<Int> = [];
+    if !DirectMirRoutineInstanceCallSyntaxIndex(signatures, call_syntax_ids, call_ordinals) {
+        return DirectMirRoutineInstanceInventoryEmpty("generic routine inventory call index did not fill");
+    }
     let source: DirectMirRoutineInstanceInventory = DirectMirRoutineInstanceInventory(
         true, "", 0, sources, instances, signatures, generic_calls,
-        generic_instances, identity_cells, option_int_abi, array_int_abi, struct_names);
+        generic_instances, identity_cells, option_int_abi, array_int_abi, struct_names,
+        [], [], false);
     let result: DirectMirRoutineInstanceInventory = DirectMirRoutineInstanceInventory(
         true, "", DirectMirRoutineInstanceInventoryDigest(source), sources, instances,
         signatures, generic_calls, generic_instances, identity_cells,
-        option_int_abi, array_int_abi, struct_names);
+        option_int_abi, array_int_abi, struct_names, call_syntax_ids, call_ordinals,
+        routines.verify_sealed_reads);
     if !DirectMirRoutineInstanceInventoryReady(result) {
         return DirectMirRoutineInstanceInventoryEmpty("generic routine inventory signature or identity did not seal");
+    }
+    return result;
+}
+
+// The first position of the ascending `ids` holding at least `id`.
+func DirectMirRoutineInstanceCallSyntaxLowerBound(ref ids: Array<Int>, id: Int) -> Int {
+    var low: Int = 0;
+    var high: Int = ArrayLength(ids);
+    while low < high {
+        let middle: Int = low + (high - low) / 2;
+        if ids[middle] < id { low = middle + 1; } else { high = middle; }
+    }
+    return low;
+}
+
+// Groups the ordinals from 1 by source syntax id. Each ordinal takes the
+// next free position of its id's group, so a group lists its ordinals in
+// ascending order; false when two ordinals land on one position.
+func DirectMirRoutineInstanceCallSyntaxIndex(
+    ref signatures: Array<DirectMirRoutineSignatureFact>,
+    inout ids: Array<Int>, inout ordinals: Array<Int>
+) -> Bool {
+    var next_free: Array<Int> = [];
+    var ordinal: Int = 1;
+    while ordinal < ArrayLength(signatures) {
+        ArrayPush(ids, signatures[ordinal].source_syntax_id);
+        ArrayPush(ordinals, -1);
+        ArrayPush(next_free, -1);
+        ordinal = ordinal + 1;
+    }
+    ArraySort(ids);
+    ordinal = 1;
+    while ordinal < ArrayLength(signatures) {
+        let group: Int = DirectMirRoutineInstanceCallSyntaxLowerBound(
+            ids, signatures[ordinal].source_syntax_id);
+        if next_free[group] < 0 { ArraySet(next_free, group, group); }
+        let at: Int = next_free[group];
+        if at >= ArrayLength(ids) || ids[at] != signatures[ordinal].source_syntax_id ||
+            ordinals[at] != -1 { return false; }
+        ArraySet(ordinals, at, ordinal);
+        ArraySet(next_free, group, at + 1);
+        ordinal = ordinal + 1;
+    }
+    return true;
+}
+
+func DirectMirRoutineInstanceCallMatches(
+    ref inventory: DirectMirRoutineInstanceInventory, ordinal: Int, target_fact: Option<Int>
+) -> Bool {
+    // An ordinary declaration has no generic-instance row. That explicit
+    // schema absence is distinct from a missing generic call binding.
+    if IsSome(target_fact) { return inventory.instance_rows[ordinal] == UnwrapOption(target_fact); }
+    return inventory.instance_rows[ordinal] == -1 &&
+        inventory.generic_calls.templates.generic_counts[inventory.source_rows[ordinal]] == 0;
+}
+
+// The unique matching ordinal by a scan of every ordinal; -1 for none or
+// more than one. Verification mode compares the indexed read with it.
+func DirectMirRoutineInstanceCallOrdinalScan(
+    ref inventory: DirectMirRoutineInstanceInventory, target_fact: Option<Int>, target_syntax_id: Int
+) -> Int {
+    var result: Int = -1;
+    var ordinal: Int = 1;
+    while ordinal < ArrayLength(inventory.source_rows) {
+        if inventory.signatures[ordinal].source_syntax_id == target_syntax_id &&
+            DirectMirRoutineInstanceCallMatches(inventory, ordinal, target_fact) {
+            if result >= 0 { return -1; }
+            result = ordinal;
+        }
+        ordinal = ordinal + 1;
     }
     return result;
 }
@@ -250,22 +336,24 @@ func DirectMirRoutineInstanceCallOrdinal(
     let target_fact: Option<Int> = MirGenericInstanceCallTarget(
         inventory.generic_instances, inventory.generic_calls,
         inventory.instance_rows[caller_ordinal], inventory.source_rows[caller_ordinal], instruction, lane, node);
+    // Only the ordinals of the target's syntax id can match.
     var result: Int = -1;
-    var ordinal: Int = 1;
-    while ordinal < ArrayLength(inventory.source_rows) {
-        // An ordinary declaration has no generic-instance row. That explicit
-        // schema absence is distinct from a missing generic call binding.
-        var matches: Bool = IsSome(target_fact) &&
-            inventory.instance_rows[ordinal] == UnwrapOption(target_fact);
-        if !IsSome(target_fact) {
-            matches = inventory.instance_rows[ordinal] == -1 &&
-                inventory.generic_calls.templates.generic_counts[inventory.source_rows[ordinal]] == 0;
-        }
-        if inventory.signatures[ordinal].source_syntax_id == target_syntax_id && matches {
-            if result >= 0 { return -1; }
+    var ambiguous: Bool = false;
+    var at: Int = DirectMirRoutineInstanceCallSyntaxLowerBound(inventory.call_syntax_ids, target_syntax_id);
+    while !ambiguous && at < ArrayLength(inventory.call_syntax_ids) &&
+            inventory.call_syntax_ids[at] == target_syntax_id {
+        let ordinal: Int = inventory.call_ordinals[at];
+        if DirectMirRoutineInstanceCallMatches(inventory, ordinal, target_fact) {
+            ambiguous = result >= 0;
             result = ordinal;
         }
-        ordinal = ordinal + 1;
+        at = at + 1;
+    }
+    if ambiguous { result = -1; }
+    if inventory.verify_reuse &&
+        result != DirectMirRoutineInstanceCallOrdinalScan(inventory, target_fact, target_syntax_id) {
+        MirLowerFailClosed("routine instance call index differs from the ordinal scan for syntax id " +
+            ToString(target_syntax_id) + " in caller ordinal " + ToString(caller_ordinal));
     }
     return result;
 }
