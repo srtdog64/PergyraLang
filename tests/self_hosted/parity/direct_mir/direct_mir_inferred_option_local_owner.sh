@@ -91,9 +91,23 @@ for backend in c llvm; do
         fail "$backend runtime output drifted"
 done
 
+legacy_rel="$WORK_REL/record-untyped-source-local.mir.json"
+python "$MUTATIONS" "$MIR" record-untyped-source-local "$ROOT_DIR/$legacy_rel"
+for backend in c llvm; do
+    legacy_artifact="$WORK_REL/record-untyped-source-local.$backend"
+    (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" \
+        "$legacy_rel" -o "$legacy_artifact") >"$WORK_DIR/$backend.legacy.out" \
+        2>"$WORK_DIR/$backend.legacy.err" || {
+            cat "$WORK_DIR/$backend.legacy.out" "$WORK_DIR/$backend.legacy.err" >&2
+            fail "$backend refused the record Option with complete SSA types"
+        }
+    cmp -s "$WORK_DIR/program.$backend" "$ROOT_DIR/$legacy_artifact" ||
+        fail "$backend record Option changed under the older source-local row"
+done
+
 for mutation in source-type-mismatch foreign-local-identity mixed-concrete-types \
     wrong-phi-incoming-type duplicate-phi-incoming missing-phi-incoming \
-    string-mixed-concrete-types; do
+    string-mixed-concrete-types record-conflicting-untyped-local; do
     mutated_rel="$WORK_REL/$mutation.mir.json"
     mutated="$ROOT_DIR/$mutated_rel"
     python "$MUTATIONS" "$MIR" "$mutation" "$mutated"

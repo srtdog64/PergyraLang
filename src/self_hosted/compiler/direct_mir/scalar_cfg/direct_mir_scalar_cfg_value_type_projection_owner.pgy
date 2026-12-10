@@ -33,6 +33,17 @@ func DirectMirScalarCfgValueTypeProject(type_name: String,
     return canonical;
 }
 
+// Older source-local rows can carry the None initializer's unresolved type.
+// The admitted SSA type supplies the concrete payload of that same local.
+func DirectMirScalarCfgSourceLocalTypeMatchesAdmitted(
+    source_type: String, resolved_type: String,
+    ref logical_record: DirectMirScalarProgramLogicalRecordFact
+) -> Bool {
+    return DirectMirScalarCfgSourceLocalTypeMatchesResolved(source_type, resolved_type) ||
+        (source_type == "Option<Unknown>" &&
+         DirectMirScalarProgramLogicalRecordOptionTypeReady(logical_record, resolved_type));
+}
+
 func DirectMirScalarCfgDeclaredValueTypeProject(ref index: MirRoutineFactIndex,
     local_ref: String, resolved_type: String,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
@@ -49,8 +60,8 @@ func DirectMirScalarCfgDeclaredValueTypeProject(ref index: MirRoutineFactIndex,
         let binding: Int = index.source_local_binding_syntax_ids[row];
         if binding > 0 && local_ref == Concat("declaration:", Concat(ToString(binding), ":0")) {
             if found != "" { return ""; }
-            if !DirectMirScalarCfgSourceLocalTypeMatchesResolved(
-                    index.source_local_types[row], resolved) { return ""; }
+            if !DirectMirScalarCfgSourceLocalTypeMatchesAdmitted(
+                    index.source_local_types[row], resolved, logical_record) { return ""; }
             found = resolved;
         }
         row = row + 1;

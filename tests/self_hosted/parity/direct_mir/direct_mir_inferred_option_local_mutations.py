@@ -85,6 +85,25 @@ def main():
             "abi_layout",
         ):
             chosen[0][key] = copy.deepcopy(option_int.get(key))
+    elif mutation in ("record-untyped-source-local", "record-conflicting-untyped-local"):
+        record_target = routine(program, "ResolveOptionRecord")
+        for local in record_target.get("source_locals", []):
+            if local.get("name") == "picked":
+                local["type"] = "Option<Unknown>"
+                break
+        else:
+            raise SystemExit("missing picked source local")
+        if mutation == "record-conflicting-untyped-local":
+            assignment = next(
+                row for row in instructions(record_target)
+                if str(row.get("result") or "").startswith("picked.")
+                and row.get("kind") == "def"
+            )
+            for key in (
+                "abi_type_name", "abi_layout_id", "abi_layout_required",
+                "abi_layout",
+            ):
+                assignment[key] = copy.deepcopy(selected[0].get(key))
     else:
         raise SystemExit(f"unknown mutation: {mutation}")
 
