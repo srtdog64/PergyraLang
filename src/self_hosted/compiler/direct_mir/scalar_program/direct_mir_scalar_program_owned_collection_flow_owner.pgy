@@ -78,6 +78,7 @@ func DirectMirOwnedCollectionConstructorReturnCoversCapture(
 func DirectMirOwnedCollectionNamedReturnCapture(
     ref storage: DirectMirScalarCfgProgramGraphStorage,
     ref expressions: DirectMirScalarProgramExpressionSet,
+    ref callables: DirectMirScalarCfgProgramCallableInventory,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     routine: Int, target: Int, return_type: String, definition: Int, definition_block: Int,
     inout source_node: Int
@@ -100,8 +101,10 @@ func DirectMirOwnedCollectionNamedReturnCapture(
                 let node: Int = DirectMirScalarProgramOwnedArrayStringReturnFieldNode(
                     expressions, logical_record, graph, target, CompilerAbiLayoutArrayStringTypeName(), true);
                 var returned_holder: Int = -1;
+                var holder_returns: Array<Int> = [];
                 if node >= 0 && DirectMirScalarProgramOwnedArrayStringReturnTransferBlock(
-                        storage, expressions, logical_record, routine, holder, return_type, true, returned_holder) >= 0 {
+                        storage, expressions, callables, logical_record, routine, holder, return_type, true,
+                        returned_holder, holder_returns) >= 0 {
                     let block: Int = DirectMirScalarProgramOwnedArrayStringMoveOperationBlock(storage, routine, operation);
                     let consumed: Array<Int> = [block];
                     if capture >= 0 ||
@@ -217,17 +220,25 @@ func DirectMirOwnedCollectionFlowFrom(
     if definitions != 1 { return invalid; }
     var return_node: Int = -1;
     var capture: Int = -1;
+    // Each typed return edge that hands the local to the result ends its
+    // live generation there.
+    var return_edges: Array<Bool> = [];
+    while ArrayLength(return_edges) < count { ArrayPush(return_edges, false); }
     if call_result || (member_move && (retired_claim || check_forwarding_result)) {
+        var return_blocks: Array<Int> = [];
         return_transfer_block = DirectMirScalarProgramOwnedArrayStringReturnTransferBlock(
-            storage, expressions, logical_record, routine, target, signature.return_type,
-            check_forwarding_result, return_node);
+            storage, expressions, callables, logical_record, routine, target, signature.return_type,
+            check_forwarding_result, return_node, return_blocks);
         if return_transfer_block >= 0 {
-            if return_transfer_block < start || return_transfer_block >= start + count ||
-                !index.block_reachable[return_transfer_block - start] { return invalid; }
+            for return_block in return_blocks {
+                if return_block < start || return_block >= start + count ||
+                    !index.block_reachable[return_block - start] { return invalid; }
+                ArraySet(return_edges, return_block - start, true);
+            }
         } else if call_result { return invalid; }
         else if check_forwarding_result {
             return_node = -1;
-            capture = DirectMirOwnedCollectionNamedReturnCapture(storage, expressions, logical_record,
+            capture = DirectMirOwnedCollectionNamedReturnCapture(storage, expressions, callables, logical_record,
                 routine, target, signature.return_type, definition_operation, start + definition_block, return_node);
         }
     }
@@ -268,8 +279,8 @@ func DirectMirOwnedCollectionFlowFrom(
                         operation_offset, start + block, target, row, joined,
                         local_start, local_end, transfer_operation, -1, returned_member);
                     if output == 0 { return invalid; }
-                    if start + block == return_transfer_block {
-                        // Only this typed return edge ends the live generation.
+                    if return_edges[block] {
+                        // Only a typed return edge ends the live generation.
                         if output != 2 { return invalid; }
                         output = 4;
                     }

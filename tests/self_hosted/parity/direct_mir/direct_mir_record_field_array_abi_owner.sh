@@ -4,7 +4,9 @@
 # carries one; the direct C and LLVM projections then run the program as
 # native does. A malformed captured Array<Int> or Array<String> row stays
 # refused next to such a field. Indexed writes through a value-result Bool
-# array follow the current SSA definition, including loop-header phis.
+# array follow the current SSA definition, including loop-header phis. A
+# moved String Array may reach the result at several returns through calls
+# that return their argument whole.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -203,6 +205,31 @@ for invalid in unproved-builder unproved-entry; do
         grep -Fq 'no complete return retirement proof' "$diagnostic" ||
             { cat "$diagnostic" >&2; fail "$backend did not reach the field retirement proof"; }
     done
+done
+
+# Both returns hand the member-moved String Arrays to the result through a
+# builder call that returns its argument whole. A builder that also does
+# work proves no such hand-off, so the same retired facts stay refused.
+# Leak detection stays off: the caller's record locals leak on this route
+# with one direct return too (work list O5).
+name=direct_mir_string_array_wrapped_result_returns
+produce_mir "$name"
+native_run "$name"
+for backend in c llvm; do project_and_run "$name" "$backend"; done
+fixture="$ROOT_DIR/tests/self_hosted/fixtures/$name.pgy"
+sed 's/^    return NamesAdmission(true, names, "");/    Log("accepted");\n&/' \
+    "$fixture" > "$WORK_DIR/$name.busy-builder.pgy"
+produce_mir "$name.busy-builder" "$WORK_REL/$name.busy-builder.pgy"
+for backend in c llvm; do
+    output="$WORK_REL/$name.busy-builder.$backend"
+    diagnostic="$WORK_DIR/$name.busy-builder.$backend.refusal"
+    if (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" \
+        "$WORK_REL/$name.busy-builder.mir.json" -o "$output") >"$diagnostic" 2>&1; then
+        fail "$backend admitted a returned hand-off through a builder that does work"
+    fi
+    [[ ! -e "$ROOT_DIR/$output" ]] || fail "$backend published the busy builder"
+    grep -Fq 'stage=collection_ownership_transition' "$diagnostic" ||
+        { cat "$diagnostic" >&2; fail "$backend did not reach the return hand-off proof"; }
 done
 
 name=direct_mir_mixed_array_string_return

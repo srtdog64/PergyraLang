@@ -1,0 +1,66 @@
+struct Names {
+    let valid: Bool;
+    let kinds: Array<Int>;
+    let items: Array<String>;
+    let notes: Array<String>;
+}
+
+struct NamesAdmission {
+    let accepted: Bool;
+    let names: Names;
+    let stage: String;
+}
+
+func NamesAccepted(names: Names) -> NamesAdmission {
+    return NamesAdmission(true, names, "");
+}
+
+func NamesRejected(names: Names, stage: String) -> NamesAdmission {
+    return NamesAdmission(false, names, stage);
+}
+
+func AddName(inout kinds: Array<Int>, inout items: Array<String>, inout notes: Array<String>, kind: Int, name: String, note: String) -> Void {
+    ArrayPush(kinds, kind); ArrayPush(items, name); ArrayPush(notes, note);
+}
+
+func AppendName(set: Names, names: Array<String>) -> NamesAdmission {
+    var kinds: Array<Int> = set.kinds;
+    var items: Array<String> = set.items;
+    var notes: Array<String> = set.notes;
+    var failed: String = "";
+    var at: Int = 0;
+    while at < ArrayLength(names) {
+        let name: String = names[at];
+        if name == "" { failed = "empty"; break; }
+        AddName(kinds, items, notes, at, name, "n");
+        at = at + 1;
+    }
+    if failed != "" {
+        return NamesRejected(Names(false, kinds, items, notes), failed);
+    }
+    return NamesAccepted(Names(true, kinds, items, notes));
+}
+
+func Finish(set: Names, extra: String) -> Names {
+    var kinds: Array<Int> = set.kinds;
+    var items: Array<String> = set.items;
+    var notes: Array<String> = set.notes;
+    AddName(kinds, items, notes, 9, extra, "last");
+    return Names(set.valid, kinds, items, notes);
+}
+
+func Run(names: Array<String>) -> Int {
+    let first: NamesAdmission = AppendName(Names(true, [], [], []), names);
+    let done: Names = Finish(first.names, "z");
+    Log(first.stage);
+    Log(ToString(ArrayLength(done.items)));
+    Log(ToString(ArrayLength(done.notes)));
+    if first.accepted { return 1; }
+    return 0;
+}
+
+func Main() -> Void {
+    let accepted: Int = Run(["a", "b"]);
+    let rejected: Int = Run(["c", "", "d"]);
+    Log(accepted + rejected);
+}

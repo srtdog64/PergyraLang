@@ -259,11 +259,12 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                 ArrayPush(constructor_handoffs, DirectMirCollectionOwnershipConstructorHandoff(constructor, handoff_state));
                 if handed { ArrayPush(handed_off, 1); } else { ArrayPush(handed_off, 0); }
                 var returned_node: Int = -1;
+                var return_blocks: Array<Int> = [];
                 if retired && index.collection_ownership_facts.origins[
                         ownership_row] == "empty-literal" &&
                     DirectMirScalarProgramOwnedArrayStringReturnTransferBlock(
-                        storage, expressions, logical_record, routine,
-                        matched_local, signature.return_type, false, returned_node) >= 0 {
+                        storage, expressions, callables, logical_record, routine,
+                        matched_local, signature.return_type, false, returned_node, return_blocks) >= 0 {
                     ArrayPush(
                         aggregate_return_transfer_rows,
                         ArrayLength(states) - 1);

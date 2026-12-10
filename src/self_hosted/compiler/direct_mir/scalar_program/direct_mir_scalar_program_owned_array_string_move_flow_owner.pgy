@@ -291,8 +291,9 @@ func DirectMirScalarProgramOwnedArrayStringMoveCallLastUseReady(
         storage, expressions, routine, call_block, local_row);
 }
 
-// Locate the unique eager use. A call edge is only a candidate when the
-// copied-member lifetime owner will verify its actual result field.
+// Locate the unique eager use. With `check_forwarding_result` a call edge is
+// only a candidate: the return transfer owner proves the call returns that
+// argument, or the copied-member lifetime owner verifies its result field.
 func DirectMirScalarProgramOwnedArrayStringReturnFieldNode(
     ref expressions: DirectMirScalarProgramExpressionSet,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
@@ -342,12 +343,104 @@ func DirectMirScalarProgramOwnedArrayStringReturnFieldNode(
     return carriers[root - start];
 }
 
+// A call hands its argument at `ordinal` whole to its result when the callee
+// is one return with no operations and that value-carried formal, read once,
+// reaches the result root through constructor fields and such calls alone.
+// The caller's result then owns the storage the argument held.
+func DirectMirScalarProgramCallReturnsArgument(
+    ref storage: DirectMirScalarCfgProgramGraphStorage,
+    ref expressions: DirectMirScalarProgramExpressionSet,
+    ref callables: DirectMirScalarCfgProgramCallableInventory,
+    call: Int, ordinal: Int, depth: Int
+) -> Bool {
+    if depth > 16 || call < 0 || call >= ArrayLength(expressions.node_kinds) ||
+        expressions.node_kinds[call] != DirectMirScalarProgramExprDirectCall() { return false; }
+    let callee: Int = expressions.node_callable_rows[call];
+    let row: Int = callee - 1;
+    if callee <= 0 || callee >= ArrayLength(storage.routines.block_counts) ||
+        row >= ArrayLength(callables.parameter_counts) || ordinal < 0 ||
+        ordinal >= callables.parameter_counts[row] ||
+        callables.parameter_carriages[callables.parameter_starts[row] + ordinal] != "value" ||
+        storage.routines.block_counts[callee] != 1 ||
+        storage.routines.operation_counts[callee] != 0 { return false; }
+    let block: Int = DirectMirScalarProgramRoutinePartitionStart(storage.routines.block_counts, callee);
+    if block < 0 || storage.blocks.succ_true[block] != -1 || storage.blocks.succ_false[block] != -1 {
+        return false;
+    }
+    let graph: Int = storage.blocks.return_expression_rows[block];
+    if graph < 0 || graph >= ArrayLength(expressions.graph_roots) { return false; }
+    let start: Int = expressions.graph_starts[graph];
+    let end: Int = start + expressions.graph_counts[graph];
+    if start < 0 || end > ArrayLength(expressions.node_kinds) { return false; }
+    var formal: Int = -1;
+    var node: Int = start;
+    while node < end {
+        if expressions.node_kinds[node] == DirectMirScalarProgramExprParameter() &&
+            expressions.node_parameter_ordinals[node] == ordinal {
+            if formal >= 0 { return false; }
+            formal = node;
+        }
+        node = node + 1;
+    }
+    return formal >= 0 && DirectMirScalarProgramReturnedValuePathReady(
+        storage, expressions, callables, graph, formal, depth + 1);
+}
+
+// The value at `node` reaches the root of `graph` only as a constructor field
+// or as an argument a call returns whole.
+func DirectMirScalarProgramReturnedValuePathReady(
+    ref storage: DirectMirScalarCfgProgramGraphStorage,
+    ref expressions: DirectMirScalarProgramExpressionSet,
+    ref callables: DirectMirScalarCfgProgramCallableInventory,
+    graph: Int, node: Int, depth: Int
+) -> Bool {
+    let start: Int = expressions.graph_starts[graph];
+    let end: Int = start + expressions.graph_counts[graph];
+    let root: Int = expressions.graph_roots[graph];
+    if start < 0 || end > ArrayLength(expressions.node_kinds) || root != end - 1 ||
+        node < start || node >= end { return false; }
+    var current: Int = node;
+    while current != root {
+        var parent: Int = -1;
+        var ordinal: Int = -1;
+        var candidate: Int = current + 1;
+        while parent < 0 && candidate < end {
+            if expressions.node_kinds[candidate] == DirectMirScalarProgramExprLogicalRecordConstructor() ||
+                expressions.node_kinds[candidate] == DirectMirScalarProgramExprDirectCall() {
+                let args: DirectMirScalarProgramArgumentView =
+                    DirectMirScalarProgramArgumentViewFromNode(expressions, candidate);
+                if !args.valid { return false; }
+                var at: Int = 0;
+                while at < args.count {
+                    if DirectMirScalarProgramArgumentViewAt(expressions, args, at) == current {
+                        parent = candidate; ordinal = at;
+                    }
+                    at = at + 1;
+                }
+            }
+            candidate = candidate + 1;
+        }
+        if parent < 0 { return false; }
+        if expressions.node_kinds[parent] == DirectMirScalarProgramExprDirectCall() &&
+            !DirectMirScalarProgramCallReturnsArgument(
+                storage, expressions, callables, parent, ordinal, depth) { return false; }
+        current = parent;
+    }
+    return true;
+}
+
+// Every return that reads the local must hand its storage to the result, and
+// every path from its definition must reach one of those returns. The first
+// return block and its carrier node name the transfer; `return_blocks` lists
+// them all. A forwarding result is checked later against one returned field,
+// so it keeps one return; any other call on the path is proved here.
 func DirectMirScalarProgramOwnedArrayStringReturnTransferBlock(
     ref storage: DirectMirScalarCfgProgramGraphStorage,
     ref expressions: DirectMirScalarProgramExpressionSet,
+    ref callables: DirectMirScalarCfgProgramCallableInventory,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     routine: Int, local_row: Int, return_type: String, check_forwarding_result: Bool,
-    inout returned_local_node: Int
+    inout returned_local_node: Int, inout return_blocks: Array<Int>
 ) -> Int {
     let block_start: Int = DirectMirScalarProgramRoutinePartitionStart(
         storage.routines.block_counts, routine);
@@ -360,8 +453,15 @@ func DirectMirScalarProgramOwnedArrayStringReturnTransferBlock(
              logical_record, return_type) < 0) {
         return -1;
     }
-    var return_graph: Int = -1;
-    var return_block: Int = -1;
+    let definition: Int =
+        DirectMirScalarProgramOwnedArrayStringMoveDefinitionOperation(
+            storage, routine, local_row);
+    let definition_block: Int =
+        DirectMirScalarProgramOwnedArrayStringMoveOperationBlock(
+            storage, routine, definition);
+    if definition < 0 || definition_block < 0 { return -1; }
+    var consuming_blocks: Array<Int> = [];
+    var first_node: Int = -1;
     let source_type: String = storage.values.local_types[local_row];
     var block: Int = block_start;
     let block_end: Int = block_start +
@@ -370,8 +470,8 @@ func DirectMirScalarProgramOwnedArrayStringReturnTransferBlock(
         let graph: Int = storage.blocks.return_expression_rows[block];
         if graph >= 0 && DirectMirScalarProgramExpressionGraphLocalUseCount(
                 expressions, graph, local_row) > 0 {
-            if return_graph >= 0 || graph >= ArrayLength(
-                    expressions.graph_roots) {
+            if (check_forwarding_result && ArrayLength(consuming_blocks) > 0) ||
+                graph >= ArrayLength(expressions.graph_roots) {
                 return -1;
             }
             let root: Int = expressions.graph_roots[graph];
@@ -380,46 +480,42 @@ func DirectMirScalarProgramOwnedArrayStringReturnTransferBlock(
                 expressions.node_types[root] != return_type {
                 return -1;
             }
+            var node: Int = -1;
             if return_type == CompilerAbiLayoutArrayStringTypeName() {
                 if expressions.node_kinds[root] !=
                         DirectMirScalarProgramExprLocal() ||
                     expressions.node_local_rows[root] != local_row || source_type != return_type {
                     return -1;
                 }
-                returned_local_node = root;
+                node = root;
             } else {
-                returned_local_node =
-                    DirectMirScalarProgramOwnedArrayStringReturnFieldNode(
-                        expressions, logical_record, graph, local_row, source_type,
-                        check_forwarding_result);
+                node = DirectMirScalarProgramOwnedArrayStringReturnFieldNode(
+                    expressions, logical_record, graph, local_row, source_type, true);
+                if node >= 0 && !check_forwarding_result &&
+                    !DirectMirScalarProgramReturnedValuePathReady(
+                        storage, expressions, callables, graph, node, 0) {
+                    return -1;
+                }
             }
-            if returned_local_node < 0 ||
+            if node < 0 ||
                 !DirectMirScalarProgramOwnedArrayStringMoveEagerPathReady(
-                    expressions, graph, returned_local_node) {
+                    expressions, graph, node) ||
+                !DirectMirScalarProgramOwnedArrayStringMoveCallLastUseReady(
+                    storage, expressions, routine, -1, graph, local_row,
+                    block, definition, definition_block) {
                 return -1;
             }
-            return_graph = graph;
-            return_block = block;
+            if first_node < 0 { first_node = node; }
+            ArrayPush(consuming_blocks, block);
         }
         block = block + 1;
     }
-    let definition: Int =
-        DirectMirScalarProgramOwnedArrayStringMoveDefinitionOperation(
-            storage, routine, local_row);
-    let definition_block: Int =
-        DirectMirScalarProgramOwnedArrayStringMoveOperationBlock(
-            storage, routine, definition);
-    if return_graph < 0 || return_block < 0 || definition < 0 ||
-        definition_block < 0 ||
-        !DirectMirScalarProgramOwnedArrayStringMoveCallLastUseReady(
-            storage, expressions, routine, -1, return_graph, local_row,
-            return_block, definition, definition_block) {
-        return -1;
-    }
-    let consuming_blocks: Array<Int> = [return_block];
-    if !DirectMirScalarProgramOwnedArrayStringMoveExitPathsCovered(
+    if ArrayLength(consuming_blocks) == 0 ||
+        !DirectMirScalarProgramOwnedArrayStringMoveExitPathsCovered(
             storage, routine, definition_block, consuming_blocks) {
         return -1;
     }
-    return return_block;
+    returned_local_node = first_node;
+    return_blocks = consuming_blocks;
+    return consuming_blocks[0];
 }
