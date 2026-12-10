@@ -25,9 +25,28 @@ func ResolveOptionString(
     return initial;
 }
 
+struct Pick {
+    let label: String;
+    let weight: Int;
+}
+
+func ResolveOptionRecord(choose: Bool, label: String) -> String {
+    var picked: Option<Pick> = None;
+    if choose {
+        picked = Some(Pick(label, 3));
+    }
+    if IsSome(picked) {
+        let pick: Pick = UnwrapOption(picked);
+        return pick.label;
+    }
+    return "none";
+}
+
 func Main() -> Void {
     Log(ToString(ResolveOptionLocal(true, 11, 29)));
     Log(ToString(ResolveOptionLocal(false, 11, 29)));
     Log(ResolveOptionString(true, "left", "right"));
     Log(ResolveOptionString(false, "left", "right"));
+    Log(ResolveOptionRecord(true, "record"));
+    Log(ResolveOptionRecord(false, "record"));
 }

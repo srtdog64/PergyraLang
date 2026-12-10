@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Inferred Option source-local admission after complete SSA type consensus.
+# Option source-local admission after complete SSA type consensus. A local
+# declared `Option<T>` and initialized with None is `Option<T>` in the source
+# locals, as in native MIR; a record payload is the case the general route
+# could not admit before.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -33,8 +36,12 @@ rm -f "$WORK_DIR"/*
         cat "$WORK_DIR/producer.out" "$WORK_DIR/producer.err" >&2
         fail "MIR production failed"
     }
-grep -Fq '"name":"selected","type":"Option<Unknown>"' "$MIR" ||
-    fail "producer omitted the inferred Option source-local row"
+grep -Fq '"name":"selected","type":"Option<Int>"' "$MIR" ||
+    fail "producer did not record the declared Option<Int> type of selected"
+grep -Fq '"name":"chosen","type":"Option<String>"' "$MIR" ||
+    fail "producer did not record the declared Option<String> type of chosen"
+grep -Fq '"name":"picked","type":"Option<Pick>"' "$MIR" ||
+    fail "producer did not record the declared Option<Pick> type of picked"
 grep -Fq '"result":"selected.1"' "$MIR" ||
     fail "producer omitted the initial selected definition"
 grep -Fq '"abi_type_name":"Option<Int>"' "$MIR" ||
@@ -48,7 +55,7 @@ grep -Fq '"kind":"phi","name":"chosen"' "$MIR" ||
 grep -Fq '"local_ref":"declaration:' "$MIR" ||
     fail "consumer fixture omitted declaration LocalRef identities"
 
-printf '29\n11\nright\nleft\n' >"$WORK_DIR/expected.run"
+printf '29\n11\nright\nleft\nrecord\nnone\n' >"$WORK_DIR/expected.run"
 for backend in c llvm; do
     artifact_rel="$WORK_REL/program.$backend"
     artifact="$ROOT_DIR/$artifact_rel"

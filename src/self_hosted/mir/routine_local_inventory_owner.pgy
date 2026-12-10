@@ -40,6 +40,21 @@ func SelfMirRoutineLocalInventoryAppend(
     return true;
 }
 
+// The MIR type of a let/var binding: its declared type when it has one,
+// else its initializer's inferred type ("" for an invalid presence fact).
+// The declaration lowering and this inventory both read it, so a
+// `var x: Option<T> = None` local is `Option<T>` in both, as in native.
+func SelfMirLocalBindingMirType(
+    ref input: SelfMirRoutineInput, binding_row: Int, initializer_row: Int
+) -> String {
+    let presence: Int = input.analysis.local_bindings.has_declared_types[binding_row];
+    if presence == 1 {
+        return Concat("", input.analysis.local_bindings.declared_type_names[binding_row]);
+    }
+    if presence != 0 { return ""; }
+    return Concat("", input.initializers.inferred_type_names[initializer_row]);
+}
+
 func SelfMirRoutineLocalInventoryFromInput(
     ref input: SelfMirRoutineInput,
     function_node_id: Int
@@ -189,9 +204,9 @@ func SelfMirRoutineLocalInventoryFromInput(
                     !SelfMirRoutineLocalInventoryAppend(
                         names, types, binding_syntax_ids,
                         input.analysis.local_bindings.names[binding_row],
-                        input.initializers.inferred_type_names[
-                            initializer_range.start + offset
-                        ],
+                        SelfMirLocalBindingMirType(
+                            input, binding_row, initializer_range.start + offset
+                        ),
                         input.analysis.local_bindings.node_ids[binding_row]
                     ) {
                     return SelfMirRoutineLocalInventoryError(

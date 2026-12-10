@@ -1,6 +1,7 @@
 // Semantic initializer projection -> MIR local declaration lowering.
 
 import "routine_input_owner.pgy";
+import "routine_local_inventory_owner.pgy";
 import "routine_build_owner.pgy";
 import "routine_local_ref_attachment_owner.pgy";
 import "routine_expression_use_owner.pgy";
@@ -34,18 +35,13 @@ func SelfMirLowerLetFromArtifact(
     if !IsSome(opcode) { return SelfMirRoutineBuildError(build, "MIR local binding write mode is invalid"); }
     let initializer_row: Int = UnwrapOption(initializer_index);
     let local_name: String = input.analysis.local_bindings.names[local_row];
-    var local_type: String = input.initializers.inferred_type_names[
-        initializer_row
-    ];
-    if input.analysis.local_bindings.has_declared_types[local_row] == 1 {
-        local_type = input.analysis.local_bindings.declared_type_names[
-            local_row
-        ];
-    } else if input.analysis.local_bindings.has_declared_types[local_row] != 0 {
+    let presence: Int = input.analysis.local_bindings.has_declared_types[local_row];
+    if presence != 0 && presence != 1 {
         return SelfMirRoutineBuildError(
             build, "MIR local declared-type presence fact is invalid"
         );
     }
+    let local_type: String = SelfMirLocalBindingMirType(input, local_row, initializer_row);
     if local_type == "" || local_type == "Unknown" {
         return SelfMirRoutineBuildError(
             build, "MIR let initializer type fact is unresolved"
