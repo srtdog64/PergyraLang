@@ -295,8 +295,9 @@ func DirectMirScalarProgramOwnedArrayStringMoveCallLastUseReady(
 // Every return that reads the local must hand its storage to the result, and
 // every path from its definition must reach one of those returns. The first
 // return block and its carrier node name the transfer; `return_blocks` lists
-// them all. A forwarding result is checked later against one returned field,
-// so it keeps one return; any other call on the path is proved here.
+// them all; the caller passes it empty and reads it only on success. A
+// forwarding result is checked later against one returned field, so it
+// keeps one return; any other call on the path is proved here.
 func DirectMirScalarProgramOwnedArrayStringReturnTransferBlock(
     ref storage: DirectMirScalarCfgProgramGraphStorage,
     ref expressions: DirectMirScalarProgramExpressionSet,
@@ -322,8 +323,7 @@ func DirectMirScalarProgramOwnedArrayStringReturnTransferBlock(
     let definition_block: Int =
         DirectMirScalarProgramOwnedArrayStringMoveOperationBlock(
             storage, routine, definition);
-    if definition < 0 || definition_block < 0 { return -1; }
-    var consuming_blocks: Array<Int> = [];
+    if definition < 0 || definition_block < 0 || ArrayLength(return_blocks) != 0 { return -1; }
     var first_node: Int = -1;
     let source_type: String = storage.values.local_types[local_row];
     var block: Int = block_start;
@@ -333,7 +333,7 @@ func DirectMirScalarProgramOwnedArrayStringReturnTransferBlock(
         let graph: Int = storage.blocks.return_expression_rows[block];
         if graph >= 0 && DirectMirScalarProgramExpressionGraphLocalUseCount(
                 expressions, graph, local_row) > 0 {
-            if (check_forwarding_result && ArrayLength(consuming_blocks) > 0) ||
+            if (check_forwarding_result && ArrayLength(return_blocks) > 0) ||
                 graph >= ArrayLength(expressions.graph_roots) {
                 return -1;
             }
@@ -369,16 +369,15 @@ func DirectMirScalarProgramOwnedArrayStringReturnTransferBlock(
                 return -1;
             }
             if first_node < 0 { first_node = node; }
-            ArrayPush(consuming_blocks, block);
+            ArrayPush(return_blocks, block);
         }
         block = block + 1;
     }
-    if ArrayLength(consuming_blocks) == 0 ||
+    if ArrayLength(return_blocks) == 0 ||
         !DirectMirScalarProgramOwnedArrayStringMoveExitPathsCovered(
-            storage, routine, definition_block, consuming_blocks) {
+            storage, routine, definition_block, return_blocks) {
         return -1;
     }
     returned_local_node = first_node;
-    return_blocks = consuming_blocks;
-    return consuming_blocks[0];
+    return return_blocks[0];
 }

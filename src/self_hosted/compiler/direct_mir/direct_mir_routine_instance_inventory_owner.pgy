@@ -257,7 +257,7 @@ func DirectMirRoutineInstanceInventoryFromOwners(
         }
         declaration = declaration + 1;
     }
-    var call_syntax_ids: Array<Int> = [];
+    let call_syntax_ids: Array<Int> = DirectMirRoutineInstanceCallSyntaxIds(signatures);
     var call_ordinals: Array<Int> = [];
     if !DirectMirRoutineInstanceCallSyntaxIndex(signatures, call_syntax_ids, call_ordinals) {
         return DirectMirRoutineInstanceInventoryEmpty("generic routine inventory call index did not fill");
@@ -292,22 +292,36 @@ func DirectMirRoutineInstanceCallSyntaxLowerBound(ref ids: Array<Int>, id: Int) 
     return low;
 }
 
-// Groups the ordinals from 1 by source syntax id. Each ordinal takes the
-// next free position of its id's group, so a group lists its ordinals in
-// ascending order; false when two ordinals land on one position.
-func DirectMirRoutineInstanceCallSyntaxIndex(
-    ref signatures: Array<DirectMirRoutineSignatureFact>,
-    inout ids: Array<Int>, inout ordinals: Array<Int>
-) -> Bool {
-    var next_free: Array<Int> = [];
+// The source syntax ids of the ordinals from 1, ascending.
+func DirectMirRoutineInstanceCallSyntaxIds(
+    ref signatures: Array<DirectMirRoutineSignatureFact>
+) -> Array<Int> {
+    var ids: Array<Int> = [];
     var ordinal: Int = 1;
     while ordinal < ArrayLength(signatures) {
         ArrayPush(ids, signatures[ordinal].source_syntax_id);
+        ordinal = ordinal + 1;
+    }
+    ArraySort(ids);
+    return ids;
+}
+
+// Groups the ordinals from 1 by source syntax id over the ascending `ids`.
+// Each ordinal takes the next free position of its id's group, so a group
+// lists its ordinals in ascending order; false when two ordinals land on one
+// position.
+func DirectMirRoutineInstanceCallSyntaxIndex(
+    ref signatures: Array<DirectMirRoutineSignatureFact>,
+    ref ids: Array<Int>, inout ordinals: Array<Int>
+) -> Bool {
+    if ArrayLength(ids) != ArrayLength(signatures) - 1 { return false; }
+    var next_free: Array<Int> = [];
+    var ordinal: Int = 1;
+    while ordinal < ArrayLength(signatures) {
         ArrayPush(ordinals, -1);
         ArrayPush(next_free, -1);
         ordinal = ordinal + 1;
     }
-    ArraySort(ids);
     ordinal = 1;
     while ordinal < ArrayLength(signatures) {
         let group: Int = DirectMirRoutineInstanceCallSyntaxLowerBound(
