@@ -80,25 +80,12 @@ func DriverRung2ExecuteInstalledRequest(
                 compiler_world, input_path, output_path, MirCPressureObserved,
                 compatibility_view
             );
-        case DriverCliDirectMirCArtifact(input_path, output_path):
+        case DriverCliDirectMirArtifact(input_path, output_path, flags):
+            var direct_request: DriverRung2DirectMirRequest = DirectMirC;
+            if flags.llvm { direct_request = DirectMirLlvm; }
             DriverRung2InstalledPublishDirectMir(
-                compiler_world, input_path, output_path, DirectMirC, false,
-                compatibility_view
-            );
-        case DriverCliDirectMirLlvmArtifact(input_path, output_path):
-            DriverRung2InstalledPublishDirectMir(
-                compiler_world, input_path, output_path, DirectMirLlvm, false,
-                compatibility_view
-            );
-        case DriverCliDirectMirCObservedArtifact(input_path, output_path):
-            DriverRung2InstalledPublishDirectMir(
-                compiler_world, input_path, output_path, DirectMirC, true,
-                compatibility_view
-            );
-        case DriverCliDirectMirLlvmObservedArtifact(input_path, output_path):
-            DriverRung2InstalledPublishDirectMir(
-                compiler_world, input_path, output_path, DirectMirLlvm, true,
-                compatibility_view
+                compiler_world, input_path, output_path, direct_request,
+                flags.observe_pressure, flags.verify_reuse, compatibility_view
             );
         case DriverCliSourceCStdout(source_path):
             DriverRung2ExecuteReadRequest(

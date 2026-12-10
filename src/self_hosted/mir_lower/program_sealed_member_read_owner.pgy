@@ -1,0 +1,320 @@
+// Member reads of admitted routine and instruction objects. Admission
+// sealed, in MirProgramRoutineIndex, the bounds of each routine's "blocks"
+// array and of each instruction's two expression graphs; together they are
+// most of the MIR text. One walk over an object's members collects every
+// member a reader asks for: it jumps over a sealed value instead of skipping
+// it character by character, and reads the other members the way
+// JsonObjectFieldValueBoundsWithin and MirObjectFieldOccurrenceCountAtBounds
+// do. Admission also proved each instruction object's end, so a caller's
+// object table over an instruction takes its end from the row. With the
+// index's verify_sealed_reads switch on, every sealed jump and object end is
+// checked against the text, and a difference stops the compile.
+
+import "program_routine_index_owner.pgy";
+
+struct MirProgramSealedMembers {
+    // The walk reached the object's closing brace (or its end), as the
+    // occurrence count requires; a first value found before a malformed
+    // member is kept, as the first-match reader keeps it.
+    let complete: Bool;
+    // Per requested field, in the order of the walk's `fields`.
+    let counts: Array<Int>;
+    let value_starts: Array<Int>;
+    let value_ends: Array<Int>;
+}
+
+// The end of the member value at `cursor`, or -1 when it is malformed. A
+// sealed value's end comes from the index; in verification mode the value
+// is skipped too, and a different end is a compiler fault.
+func MirProgramSealedMemberValueEnd(
+    ref routines: MirProgramRoutineIndex, cursor: Int, end: Int,
+    sealed0_start: Int, sealed0_end: Int, sealed1_start: Int, sealed1_end: Int
+) -> Int {
+    var sealed_end: Int = 0 - 1;
+    if cursor == sealed0_start { sealed_end = sealed0_end; }
+    if cursor == sealed1_start { sealed_end = sealed1_end; }
+    if sealed_end >= 0 && !routines.verify_sealed_reads { return sealed_end; }
+    let skipped: Option<Int> = JsonValueEndWithin(
+        routines.source_json, routines.source_json_extent, cursor, end);
+    if !IsSome(skipped) { return 0 - 1; }
+    if sealed_end >= 0 && UnwrapOption(skipped) != sealed_end {
+        MirLowerFailClosed(Concat(Concat(
+            "sealed MIR value end differs from the text at offset ",
+            ToString(cursor)), Concat(": sealed ", Concat(ToString(sealed_end),
+            Concat(", scanned ", ToString(UnwrapOption(skipped)))))));
+    }
+    return UnwrapOption(skipped);
+}
+
+func MirProgramSealedMembersWithin(
+    ref routines: MirProgramRoutineIndex, start: Int, end: Int,
+    ref fields: Array<String>, sealed0_start: Int, sealed0_end: Int,
+    sealed1_start: Int, sealed1_end: Int
+) -> MirProgramSealedMembers {
+    var counts: Array<Int> = [];
+    var value_starts: Array<Int> = [];
+    var value_ends: Array<Int> = [];
+    var field: Int = 0;
+    while field < ArrayLength(fields) {
+        ArrayPush(counts, 0);
+        ArrayPush(value_starts, 0 - 1);
+        ArrayPush(value_ends, 0 - 1);
+        field = field + 1;
+    }
+    var complete: Bool = false;
+    var walking: Bool = start >= 0 && end > start &&
+        JsonCharCodeAt(routines.source_json, routines.source_json_extent, end, start) == JsonAsciiCode("{");
+    var cursor: Int = start + 1;
+    while walking {
+        cursor = JsonSkipWhitespaceWithin(routines.source_json, routines.source_json_extent, cursor, end);
+        if cursor >= end || JsonCharCodeAt(routines.source_json, routines.source_json_extent, end, cursor) == JsonAsciiCode("}") {
+            complete = true;
+            walking = false;
+        } else if JsonCharCodeAt(routines.source_json, routines.source_json_extent, end, cursor) == JsonAsciiCode(",") {
+            cursor = cursor + 1;
+        } else {
+            var matched: Int = 0 - 1;
+            var value_end: Int = 0 - 1;
+            let key_end_opt: Option<Int> = JsonStringEndWithin(routines.source_json, routines.source_json_extent, cursor, end);
+            walking = JsonCharCodeAt(routines.source_json, routines.source_json_extent, end, cursor) == JsonAsciiCode("\"") &&
+                IsSome(key_end_opt);
+            if walking {
+                let key_end: Int = UnwrapOption(key_end_opt);
+                field = 0;
+                while matched < 0 && field < ArrayLength(fields) {
+                    if JsonObjectKeyEqualsWithin(routines.source_json, routines.source_json_extent, cursor, key_end, fields[field]) {
+                        matched = field;
+                    }
+                    field = field + 1;
+                }
+                cursor = JsonSkipWhitespaceWithin(routines.source_json, routines.source_json_extent, key_end, end);
+                walking = cursor < end &&
+                    JsonCharCodeAt(routines.source_json, routines.source_json_extent, end, cursor) == JsonAsciiCode(":");
+            }
+            if walking {
+                cursor = JsonSkipWhitespaceWithin(routines.source_json, routines.source_json_extent, cursor + 1, end);
+                value_end = MirProgramSealedMemberValueEnd(routines, cursor, end,
+                    sealed0_start, sealed0_end, sealed1_start, sealed1_end);
+                walking = value_end >= 0;
+            }
+            if walking && matched >= 0 {
+                if counts[matched] == 0 {
+                    ArraySet(value_starts, matched, cursor);
+                    ArraySet(value_ends, matched, value_end);
+                }
+                ArraySet(counts, matched, counts[matched] + 1);
+            }
+            if walking { cursor = value_end; }
+        }
+    }
+    return MirProgramSealedMembers(complete, counts, value_starts, value_ends);
+}
+
+// A row of -1 is a caller with no admitted row: every member is absent. Any
+// other row must be one the index sealed.
+func MirProgramRoutineMembers(
+    ref routines: MirProgramRoutineIndex, routine_row: Int,
+    ref fields: Array<String>
+) -> MirProgramSealedMembers {
+    if routine_row == 0 - 1 {
+        return MirProgramSealedMembersWithin(routines, 0 - 1, 0 - 1, fields,
+            0 - 1, 0 - 1, 0 - 1, 0 - 1);
+    }
+    if routine_row < 0 || routine_row >= ArrayLength(routines.starts) ||
+        routine_row >= ArrayLength(routines.routine_blocks_starts) {
+        MirLowerFailClosed(Concat("sealed member read of an unindexed routine row ",
+            ToString(routine_row)));
+    }
+    return MirProgramSealedMembersWithin(routines,
+        routines.starts[routine_row], routines.ends[routine_row], fields,
+        routines.routine_blocks_starts[routine_row],
+        routines.routine_blocks_ends[routine_row], 0 - 1, 0 - 1);
+}
+
+func MirProgramInstructionMembers(
+    ref routines: MirProgramRoutineIndex, instruction: Int,
+    ref fields: Array<String>
+) -> MirProgramSealedMembers {
+    let graph_row: Int = instruction * 4;
+    if instruction < 0 || instruction >= ArrayLength(routines.instruction_starts) ||
+        graph_row + 3 >= ArrayLength(routines.instruction_expressions.graph_bounds) {
+        MirLowerFailClosed(Concat("sealed member read of an unindexed instruction ",
+            ToString(instruction)));
+    }
+    return MirProgramSealedMembersWithin(routines,
+        routines.instruction_starts[instruction],
+        routines.instruction_ends[instruction], fields,
+        routines.instruction_expressions.graph_bounds[graph_row],
+        routines.instruction_expressions.graph_bounds[graph_row + 1],
+        routines.instruction_expressions.graph_bounds[graph_row + 2],
+        routines.instruction_expressions.graph_bounds[graph_row + 3]);
+}
+
+// The end of an admitted instruction object, for the caller's own
+// JsonObjectFactTable(true, ...) over the row. Admission proved the end when
+// it indexed the row, so the end is taken from the row; in verification mode
+// it is proved again and a difference stops the compile. The caller builds
+// the table: a table returned from here would carry the index's text out of
+// the `ref` borrow, and the native compiler pays for that with a copy of the
+// whole text on every call.
+func MirProgramInstructionObjectEnd(
+    ref routines: MirProgramRoutineIndex, instruction: Int
+) -> Int {
+    if instruction < 0 || instruction >= ArrayLength(routines.instruction_starts) ||
+        instruction >= ArrayLength(routines.instruction_ends) {
+        MirLowerFailClosed(Concat("sealed object end of an unindexed instruction ",
+            ToString(instruction)));
+    }
+    let start: Int = routines.instruction_starts[instruction];
+    let end: Int = routines.instruction_ends[instruction];
+    if routines.verify_sealed_reads {
+        var proved: Int = 0 - 1;
+        if start >= 0 && end > start && JsonCharCodeAt(routines.source_json,
+                routines.source_json_extent, end, start) == JsonAsciiCode("{") {
+            let scanned: Option<Int> = JsonObjectEndWithin(
+                routines.source_json, routines.source_json_extent, start, end);
+            if IsSome(scanned) { proved = UnwrapOption(scanned); }
+        }
+        if proved != end {
+            MirLowerFailClosed(Concat(Concat("sealed MIR instruction object differs from the text at offset ",
+                ToString(start)), Concat(", sealed end ", ToString(end))));
+        }
+    }
+    return end;
+}
+
+// The position of `field` among the fields the walk was given; every read
+// below takes that same list. Asking for a field the walk was not given is a
+// compiler fault, not an absent member.
+func MirProgramSealedMemberRow(ref fields: Array<String>, field: String) -> Int {
+    var row: Int = 0;
+    while row < ArrayLength(fields) {
+        if fields[row] == field { return row; }
+        row = row + 1;
+    }
+    MirLowerFailClosed(Concat("sealed member read was not requested: ", field));
+}
+
+// MirObjectFieldOccurrenceCountAtBounds: 0 for a malformed object.
+func MirProgramSealedMemberCount(ref members: MirProgramSealedMembers,
+    ref fields: Array<String>, field: String) -> Int {
+    let row: Int = MirProgramSealedMemberRow(fields, field);
+    if !members.complete { return 0; }
+    return members.counts[row];
+}
+
+// MirObjectStringFactAtBounds: the first member's string, or "".
+func MirProgramSealedMemberString(
+    ref routines: MirProgramRoutineIndex, ref members: MirProgramSealedMembers,
+    ref fields: Array<String>, field: String
+) -> String {
+    let row: Int = MirProgramSealedMemberRow(fields, field);
+    let start: Int = members.value_starts[row];
+    let end: Int = members.value_ends[row];
+    if start < 0 || start >= end || JsonCharCodeAt(routines.source_json,
+        routines.source_json_extent, end, start) != JsonAsciiCode("\"") {
+        return "";
+    }
+    let read: Option<JsonStringRead> = JsonReadStringBounded(
+        routines.source_json, routines.source_json_extent, start, end);
+    if !IsSome(read) { return ""; }
+    return UnwrapOption(read).value;
+}
+
+// MirObjectNumberFactAtBounds: the first member's integer text, or "".
+func MirProgramSealedMemberNumber(
+    ref routines: MirProgramRoutineIndex, ref members: MirProgramSealedMembers,
+    ref fields: Array<String>, field: String
+) -> String {
+    let row: Int = MirProgramSealedMemberRow(fields, field);
+    if members.value_starts[row] < 0 { return ""; }
+    let value: Option<String> = JsonIntegerValueOptWithin(routines.source_json,
+        routines.source_json_extent, members.value_starts[row], members.value_ends[row]);
+    if !IsSome(value) { return ""; }
+    return UnwrapOption(value);
+}
+
+// MirObjectUniqueStringFactAtBounds: exactly one member, holding a string.
+func MirProgramSealedMemberUniqueString(
+    ref routines: MirProgramRoutineIndex, ref members: MirProgramSealedMembers,
+    ref fields: Array<String>, field: String
+) -> Option<String> {
+    let row: Int = MirProgramSealedMemberRow(fields, field);
+    let start: Int = members.value_starts[row];
+    let end: Int = members.value_ends[row];
+    if MirProgramSealedMemberCount(members, fields, field) != 1 || start >= end ||
+        JsonCharCodeAt(routines.source_json, routines.source_json_extent, end,
+            start) != JsonAsciiCode("\"") {
+        return None;
+    }
+    let read: Option<JsonStringRead> = JsonReadStringBounded(
+        routines.source_json, routines.source_json_extent, start, end);
+    if !IsSome(read) { return None; }
+    return Some(UnwrapOption(read).value);
+}
+
+// MirObjectUniqueNumberFactAtBounds: exactly one member, a non-empty integer.
+func MirProgramSealedMemberUniqueNumber(
+    ref routines: MirProgramRoutineIndex, ref members: MirProgramSealedMembers,
+    ref fields: Array<String>, field: String
+) -> Option<String> {
+    if MirProgramSealedMemberCount(members, fields, field) != 1 { return None; }
+    let value: String = MirProgramSealedMemberNumber(routines, members, fields, field);
+    if value == "" { return None; }
+    return Some(value);
+}
+
+// MirObjectFieldValueBoundsAtBounds: the first member's value bounds.
+func MirProgramSealedMemberValueBounds(
+    ref members: MirProgramSealedMembers, ref fields: Array<String>,
+    field: String, inout bounds: Array<Int>
+) -> Bool {
+    let row: Int = MirProgramSealedMemberRow(fields, field);
+    if members.value_starts[row] < 0 { return false; }
+    ArraySet(bounds, 0, members.value_starts[row]);
+    ArraySet(bounds, 1, members.value_ends[row]);
+    return true;
+}
+
+// MirObjectArrayBoundsAtBounds: the first member's bounds, and whether it is
+// an array.
+func MirProgramSealedMemberArrayBounds(
+    ref routines: MirProgramRoutineIndex, ref members: MirProgramSealedMembers,
+    ref fields: Array<String>, field: String, inout bounds: Array<Int>
+) -> Bool {
+    if !MirProgramSealedMemberValueBounds(members, fields, field, bounds) {
+        return false;
+    }
+    return bounds[0] < bounds[1] && JsonCharCodeAt(routines.source_json,
+        routines.source_json_extent, bounds[1], bounds[0]) == JsonAsciiCode("[");
+}
+
+// MirObjectArrayStringFactsAtBounds: the first member's strings; a
+// malformed array stops the compile with that reader's message.
+func MirProgramSealedMemberStrings(
+    ref routines: MirProgramRoutineIndex, ref members: MirProgramSealedMembers,
+    ref fields: Array<String>, field: String
+) -> Array<String> {
+    var values: Array<String> = [];
+    var bounds: Array<Int> = [0, 0];
+    if !MirProgramSealedMemberArrayBounds(routines, members, fields, field, bounds) {
+        return values;
+    }
+    var cursor: Int = bounds[0] + 1;
+    while cursor < bounds[1] {
+        cursor = JsonSkipWhitespaceWithin(routines.source_json, routines.source_json_extent, cursor, bounds[1]);
+        if cursor >= bounds[1] { break; }
+        let code: Int = JsonCharCodeAt(routines.source_json, routines.source_json_extent, bounds[1], cursor);
+        if code == JsonAsciiCode("]") { return values; }
+        if code == JsonAsciiCode(",") {
+            cursor = cursor + 1;
+            continue;
+        }
+        if code != JsonAsciiCode("\"") { break; }
+        let read: Option<JsonStringRead> = JsonReadStringBounded(routines.source_json, routines.source_json_extent, cursor, bounds[1]);
+        if !IsSome(read) { break; }
+        ArrayPush(values, UnwrapOption(read).value);
+        cursor = UnwrapOption(read).end;
+    }
+    MirLowerFailClosed(Concat("MIR string array fact is malformed: ", field));
+}

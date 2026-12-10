@@ -2,6 +2,7 @@
 
 import "direct_mir_scalar_cfg_expression_base_owner.pgy";
 import "../../../mir_lower/routine_fact_index_owner.pgy";
+import "../../../mir_lower/program_sealed_member_read_owner.pgy";
 import "../../../mir/local_ref_identity_owner.pgy";
 import "../../../mir/collection_ownership_fact_owner.pgy";
 
@@ -138,23 +139,20 @@ func DirectMirScalarCfgWireLocalRefsFromOwners(
     var counts1: Array<Int> = [];
     var nodes1: Array<Int> = [];
     var refs1: Array<String> = [];
+    // One sealed walk per instruction reads the three members; admission
+    // already proved each instruction object's end.
+    let wire_fields: Array<String> = ["local_ref", "expr0_local_refs", "expr1_local_refs"];
     var instruction: Int = 0;
     while instruction < ArrayLength(index.instruction_facts.starts) {
         let global: Int = index.instruction_facts.global_start + instruction;
-        let object_table: JsonObjectFactTable = JsonObjectFactTableFromBounds(
-            admitted.routines.source_json, admitted.routines.source_json_extent,
-            admitted.routines.instruction_starts[global],
-            admitted.routines.instruction_ends[global]
-        );
-        let local_occurrences: Int = MirObjectFieldOccurrenceCountAtBounds(
-            object_table.json, object_table.json_extent, object_table.start, object_table.end, "local_ref"
-        );
-        let expr_occurrences: Int = MirObjectFieldOccurrenceCountAtBounds(
-            object_table.json, object_table.json_extent, object_table.start, object_table.end, "expr0_local_refs"
-        );
-        let expr1_occurrences: Int = MirObjectFieldOccurrenceCountAtBounds(
-            object_table.json, object_table.json_extent, object_table.start, object_table.end, "expr1_local_refs"
-        );
+        let members: MirProgramSealedMembers =
+            MirProgramInstructionMembers(admitted.routines, global, wire_fields);
+        let local_occurrences: Int =
+            MirProgramSealedMemberCount(members, wire_fields, "local_ref");
+        let expr_occurrences: Int =
+            MirProgramSealedMemberCount(members, wire_fields, "expr0_local_refs");
+        let expr1_occurrences: Int =
+            MirProgramSealedMemberCount(members, wire_fields, "expr1_local_refs");
         if (!required && (local_occurrences != 0 || expr_occurrences != 0 || expr1_occurrences != 0)) ||
             (required && (local_occurrences != 1 || expr_occurrences != 1 || expr1_occurrences > 1)) {
             return empty;
@@ -162,8 +160,8 @@ func DirectMirScalarCfgWireLocalRefsFromOwners(
         var primary_ref: String = "";
         var rows: JsonArrayObjectFactTable = EmptyJsonArrayObjectFactTable();
         if required {
-            let primary_opt: Option<String> = JsonObjectFactStringFieldOpt(
-                object_table, "local_ref"
+            let primary_opt: Option<String> = MirProgramSealedMemberUniqueString(
+                admitted.routines, members, wire_fields, "local_ref"
             );
             if IsSome(primary_opt) {
                 primary_ref = UnwrapOption(primary_opt);
@@ -171,9 +169,12 @@ func DirectMirScalarCfgWireLocalRefsFromOwners(
                     return empty;
                 }
             }
-            rows = JsonObjectFactArrayObjectTable(
-                object_table, "expr0_local_refs"
-            );
+            var rows_bounds: Array<Int> = [0, 0];
+            if MirProgramSealedMemberArrayBounds(admitted.routines, members,
+                wire_fields, "expr0_local_refs", rows_bounds) {
+                rows = JsonArrayObjectFactTableFromBounds(admitted.routines.source_json,
+                    admitted.routines.source_json_extent, rows_bounds[0], rows_bounds[1]);
+            }
             if !JsonArrayObjectFactTableReady(rows) { return empty; }
         }
         ArrayPush(primary, primary_ref);
@@ -185,9 +186,13 @@ func DirectMirScalarCfgWireLocalRefsFromOwners(
                 ArrayPush(starts1, 0); ArrayPush(counts1, 0);
             }
             ArrayPush(starts1, ArrayLength(nodes1));
-            let rows1: JsonArrayObjectFactTable = JsonObjectFactArrayObjectTable(
-                object_table, "expr1_local_refs"
-            );
+            var rows1: JsonArrayObjectFactTable = EmptyJsonArrayObjectFactTable();
+            var rows1_bounds: Array<Int> = [0, 0];
+            if MirProgramSealedMemberArrayBounds(admitted.routines, members,
+                wire_fields, "expr1_local_refs", rows1_bounds) {
+                rows1 = JsonArrayObjectFactTableFromBounds(admitted.routines.source_json,
+                    admitted.routines.source_json_extent, rows1_bounds[0], rows1_bounds[1]);
+            }
             if !JsonArrayObjectFactTableReady(rows1) || JsonArrayObjectFactCount(rows1) == 0 ||
                 !DirectMirScalarCfgWireLaneRows(rows1, nodes1, refs1) {
                 return empty;

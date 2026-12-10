@@ -2,6 +2,7 @@
 
 import "json_fact_read.pgy";
 import "program_routine_index_owner.pgy";
+import "program_sealed_member_read_owner.pgy";
 import "program_instruction_expression_index_owner.pgy";
 import "expression_graph_sequence_owner.pgy";
 import "collection_ownership_binding_move_owner.pgy";
@@ -292,6 +293,7 @@ func MirCollectionOwnershipEmptyLiteralReceipt(
     var matched: Int = 0;
     var receipt_ok: Bool = false;
     var block_offset: Int = 0;
+    let instruction_fields: Array<String> = ["local_ref"];
     let block_start: Int = routines.routine_block_starts[routine_row];
     let block_count: Int = routines.routine_block_counts[routine_row];
     while block_offset < block_count {
@@ -303,14 +305,16 @@ func MirCollectionOwnershipEmptyLiteralReceipt(
             routines.block_instruction_counts[block];
         while instruction_offset < instruction_count {
             let instruction: Int = instruction_start + instruction_offset;
-            let start: Int = routines.instruction_starts[instruction];
-            let end: Int = routines.instruction_ends[instruction];
+            // Only a let definition can carry the receipt; others are not read.
             var local_ref: String = "";
-            if MirObjectFieldOccurrenceCountAtBounds(
-                    routines.source_json, routines.source_json_extent, start, end, "local_ref") == 1 {
-                local_ref = MirObjectStringFactAtBounds(
-                    routines.source_json, routines.source_json_extent, start, end, "local_ref"
-                );
+            if routines.instruction_kinds[instruction] == "def" &&
+                routines.instruction_source_types[instruction] == "AST_LET_DECL" {
+                let members: MirProgramSealedMembers =
+                    MirProgramInstructionMembers(routines, instruction, instruction_fields);
+                if MirProgramSealedMemberCount(members, instruction_fields, "local_ref") == 1 {
+                    local_ref = MirProgramSealedMemberString(
+                        routines, members, instruction_fields, "local_ref");
+                }
             }
             if local_ref == expected_ref &&
                 routines.instruction_kinds[instruction] == "def" &&
@@ -376,23 +380,25 @@ func BuildMirCollectionOwnershipFacts(
         ArrayLength(local_types) == ArrayLength(local_binding_syntax_ids) &&
         binding_moves.valid;
     var stage: String = "ok";
-    let declared_count: String = MirObjectNumberFactAtBounds(
-        json, json_extent, routine_start, routine_end,
-        "collection_ownership_fact_count"
-    );
+    // The caller's bounds are this row's, or empty for a row it refused.
+    let routine_fields: Array<String> = ["collection_ownership_fact_count",
+        "collection_ownership_facts"];
+    var member_row: Int = 0 - 1;
+    if routine_end > routine_start { member_row = routine_row; }
+    let routine_members: MirProgramSealedMembers =
+        MirProgramRoutineMembers(routines, member_row, routine_fields);
+    let declared_count: String = MirProgramSealedMemberNumber(
+        routines, routine_members, routine_fields, "collection_ownership_fact_count");
     var bounds: Array<Int> = [0, 0];
-    if MirObjectFieldOccurrenceCountAtBounds(
-            json, json_extent, routine_start, routine_end,
+    if MirProgramSealedMemberCount(routine_members, routine_fields,
             "collection_ownership_fact_count") != 1 ||
-        MirObjectFieldOccurrenceCountAtBounds(
-            json, json_extent, routine_start, routine_end,
+        MirProgramSealedMemberCount(routine_members, routine_fields,
             "collection_ownership_facts") != 1 ||
         declared_count == "" ||
         ToString(ToInt(declared_count)) != declared_count ||
         ToInt(declared_count) < 0 ||
-        !MirObjectArrayBoundsAtBounds(
-            json, json_extent, routine_start, routine_end,
-            "collection_ownership_facts", bounds) {
+        !MirProgramSealedMemberArrayBounds(routines, routine_members,
+            routine_fields, "collection_ownership_facts", bounds) {
         valid = false;
         stage = "collection_ownership_shape";
     } else {

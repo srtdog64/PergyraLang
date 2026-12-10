@@ -13,7 +13,7 @@ func MirProgramRoutineIndexFromDocument(
     let declarations: MirProgramDeclarationIndex =
         BuildMirProgramDeclarationIndexFromTable(document.declarations);
     return BuildMirProgramRoutineIndexFromTable(
-        document.routines, declarations
+        document.routines, declarations, false
     );
 }
 
@@ -127,7 +127,7 @@ func Main() -> Void {
         BuildMirProgramDeclarationIndexFromTable(extended_declaration_table);
     let cross_document_index: MirProgramRoutineIndex =
         BuildMirProgramRoutineIndexFromTable(
-            document.routines, foreign_declarations
+            document.routines, foreign_declarations, false
         );
     if !MirProgramRoutineIndexStructureReady(index) ||
         extended_declarations.valid ||
@@ -376,7 +376,9 @@ func Main() -> Void {
             index.instruction_machine_contact_ends,
             index.instruction_machine_layer_starts,
             index.instruction_machine_layer_ends,
-            index.instruction_expressions
+            index.instruction_expressions,
+            index.routine_blocks_starts, index.routine_blocks_ends,
+            index.verify_sealed_reads
         );
     let zero_block_gap_names: Array<String> = [];
     let zero_block_gap_types: Array<String> = [];

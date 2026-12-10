@@ -12,6 +12,7 @@
 import "../../../mir_lower/routine_lower.pgy";
 import "direct_mir_scalar_cfg_range_iteration_owner.pgy";
 import "../direct_mir_cfg_shape_fact_owner.pgy";
+import "../../../mir_lower/program_sealed_member_read_owner.pgy";
 
 func DirectMirScalarCfgLoopExitClaimRefused(loop_id: Int, check: String) -> Never {
     Die(Concat(Concat("direct MIR scalar CFG loop exit claim is not held: loop=",
@@ -56,10 +57,9 @@ func DirectMirScalarCfgLoopExitClaims(
             }
             if ArrayLength(range.backedge_blocks) != 0 { row = row + 1; continue; }
         } else {
-            let branch: JsonObjectFactTable = JsonObjectFactTableFromBounds(
-                admitted.routines.source_json, admitted.routines.source_json_extent,
-                admitted.routines.instruction_starts[global],
-                admitted.routines.instruction_ends[global]);
+            let branch: JsonObjectFactTable = JsonObjectFactTable(true, admitted.routines.source_json,
+                admitted.routines.source_json_extent, admitted.routines.instruction_starts[global],
+                MirProgramInstructionObjectEnd(admitted.routines, global));
             if for_branch || DirectMirCfgSingleNodeLiteral(
                     branch, AstExpressionNodeBoolLiteral()) != "true" {
                 DirectMirScalarCfgLoopExitClaimRefused(loop_id, "while_condition");

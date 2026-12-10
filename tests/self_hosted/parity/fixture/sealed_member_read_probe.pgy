@@ -1,0 +1,195 @@
+// Sealed member reads (program_sealed_member_read_owner.pgy) against the
+// character walks they replace, on one admitted MIR document.
+//   agree MIR: every listed member of every routine and instruction, read
+//     through the sealed walk with verification on, equals the old reader's
+//     answer; prints the number of compared reads.
+//   corrupt MIR on|off: the first routine's sealed "blocks" end moves back
+//     one character. With verification on, a member walk past it must stop
+//     the compile; with it off, the walk must answer differently from the
+//     text, which shows the walk jumps instead of skipping.
+//   corrupt-object MIR on|off: the first instruction's sealed object end
+//     moves back one character. With verification on, reading that end must
+//     stop the compile; with it off, the read must return the sealed end the
+//     text does not prove.
+import "../../../../src/self_hosted/mir_lower/program_sealed_member_read_owner.pgy";
+
+func SealedProbeAgrees(
+    ref routines: MirProgramRoutineIndex, ref members: MirProgramSealedMembers,
+    ref fields: Array<String>, start: Int, end: Int, field: String
+) -> Bool {
+    var bounds: Array<Int> = [0, 0];
+    var sealed_bounds: Array<Int> = [0, 0];
+    var value_bounds: Array<Int> = [0, 0];
+    var sealed_value_bounds: Array<Int> = [0, 0];
+    let has_value: Bool = MirObjectFieldValueBoundsAtBounds(routines.source_json,
+        routines.source_json_extent, start, end, field, value_bounds);
+    if MirProgramSealedMemberValueBounds(members, fields, field, sealed_value_bounds) != has_value ||
+        (has_value && (value_bounds[0] != sealed_value_bounds[0] ||
+            value_bounds[1] != sealed_value_bounds[1])) {
+        return false;
+    }
+    let is_array: Bool = MirObjectArrayBoundsAtBounds(routines.source_json, routines.source_json_extent, start, end, field, bounds);
+    let unique_string: Option<String> = MirObjectUniqueStringFactAtBounds(routines.source_json, routines.source_json_extent, start, end, field);
+    let sealed_unique: Option<String> = MirProgramSealedMemberUniqueString(routines, members, fields, field);
+    let unique_number: Option<String> = MirObjectUniqueNumberFactAtBounds(routines.source_json, routines.source_json_extent, start, end, field);
+    let sealed_number: Option<String> = MirProgramSealedMemberUniqueNumber(routines, members, fields, field);
+    if MirProgramSealedMemberCount(members, fields, field) !=
+            MirObjectFieldOccurrenceCountAtBounds(routines.source_json, routines.source_json_extent, start, end, field) ||
+        MirProgramSealedMemberString(routines, members, fields, field) !=
+            MirObjectStringFactAtBounds(routines.source_json, routines.source_json_extent, start, end, field) ||
+        MirProgramSealedMemberNumber(routines, members, fields, field) !=
+            MirObjectNumberFactAtBounds(routines.source_json, routines.source_json_extent, start, end, field) ||
+        MirProgramSealedMemberArrayBounds(routines, members, fields, field, sealed_bounds) != is_array ||
+        IsSome(unique_string) != IsSome(sealed_unique) ||
+        IsSome(unique_number) != IsSome(sealed_number) {
+        return false;
+    }
+    if (is_array && (bounds[0] != sealed_bounds[0] || bounds[1] != sealed_bounds[1])) ||
+        (IsSome(unique_string) && UnwrapOption(unique_string) != UnwrapOption(sealed_unique)) ||
+        (IsSome(unique_number) && UnwrapOption(unique_number) != UnwrapOption(sealed_number)) {
+        return false;
+    }
+    if field != "uses" || !is_array { return true; }
+    let sealed: Array<String> = MirProgramSealedMemberStrings(routines, members, fields, field);
+    let scanned: Array<String> = MirObjectArrayStringFactsAtBounds(routines.source_json, routines.source_json_extent, start, end, field);
+    if ArrayLength(sealed) != ArrayLength(scanned) { return false; }
+    var item: Int = 0;
+    while item < ArrayLength(sealed) {
+        if sealed[item] != scanned[item] { return false; }
+        item = item + 1;
+    }
+    return true;
+}
+
+func SealedProbeAgree(ref routines: MirProgramRoutineIndex) -> Int {
+    let routine_fields: Array<String> = ["name", "kind", "source_syntax_id",
+        "receiver_carriage", "generics", "generic_constraints",
+        "params", "return", "resource_flow_symbol_count",
+        "function_param_flow_summary_count", "function_param_flow_summaries",
+        "collection_ownership_fact_count", "collection_ownership_facts",
+        "call_handoff", "blocks", "source_locals", "absent_member"];
+    let instruction_fields: Array<String> = ["id", "kind", "name", "arg0",
+        "result", "binding_syntax_id", "abi_type_name",
+        "abi_layout", "expr0", "expr0_graph", "expr1", "expr1_graph",
+        "collection_ownership_receipt", "collection_cleanup", "runtime_call_abi",
+        "local_ref", "source_type", "machine_layer", "match_bindings", "uses",
+        "absent_member"];
+    var reads: Int = 0;
+    var row: Int = 0;
+    while row < ArrayLength(routines.starts) {
+        let members: MirProgramSealedMembers =
+            MirProgramRoutineMembers(routines, row, routine_fields);
+        var field: Int = 0;
+        while field < ArrayLength(routine_fields) {
+            if !SealedProbeAgrees(routines, members, routine_fields, routines.starts[row],
+                routines.ends[row], routine_fields[field]) {
+                Log(Concat("routine member differs: ", routine_fields[field]));
+                Exit(1);
+            }
+            reads = reads + 1;
+            field = field + 1;
+        }
+        row = row + 1;
+    }
+    var instruction: Int = 0;
+    while instruction < ArrayLength(routines.instruction_starts) {
+        let members: MirProgramSealedMembers =
+            MirProgramInstructionMembers(routines, instruction, instruction_fields);
+        var field: Int = 0;
+        while field < ArrayLength(instruction_fields) {
+            if !SealedProbeAgrees(routines, members, instruction_fields,
+                routines.instruction_starts[instruction],
+                routines.instruction_ends[instruction], instruction_fields[field]) {
+                Log(Concat("instruction member differs: ", instruction_fields[field]));
+                Exit(1);
+            }
+            reads = reads + 1;
+            field = field + 1;
+        }
+        // Verification is on: the sealed object end is proved again.
+        if MirProgramInstructionObjectEnd(routines, instruction) != routines.instruction_ends[instruction] {
+            Log("instruction object end differs");
+            Exit(1);
+        }
+        reads = reads + 1;
+        instruction = instruction + 1;
+    }
+    return reads;
+}
+
+func SealedProbeShifted(ref values: Array<Int>, shift: Int) -> Array<Int> {
+    var shifted: Array<Int> = [];
+    var row: Int = 0;
+    while row < ArrayLength(values) {
+        ArrayPush(shifted, values[row]);
+        row = row + 1;
+    }
+    ArraySet(shifted, 0, shifted[0] - shift);
+    return shifted;
+}
+
+// A copy of the index whose first "blocks" end or first instruction end
+// moves back `blocks_shift` or `object_shift` characters.
+func SealedProbeCorrupt(own routines: MirProgramRoutineIndex, verify: Bool,
+    blocks_shift: Int, object_shift: Int) -> MirProgramRoutineIndex {
+    let blocks_ends: Array<Int> = SealedProbeShifted(routines.routine_blocks_ends, blocks_shift);
+    let instruction_ends: Array<Int> = SealedProbeShifted(routines.instruction_ends, object_shift);
+    return MirProgramRoutineIndex(routines.valid, routines.source_json,
+        routines.source_json_extent, routines.source_length, routines.declarations, routines.starts,
+        routines.ends, routines.kinds, routines.owners, routines.names,
+        routines.source_syntax_ids, routines.source_module_paths, routines.receiver_carriages,
+        routines.owner_nominal_kinds, routines.owner_declaration_rows,
+        routines.routine_block_starts, routines.routine_block_counts,
+        routines.block_starts, routines.block_ends, routines.block_reachable,
+        routines.block_intent_roles, routines.block_succ_true,
+        routines.block_succ_false, routines.block_instruction_starts,
+        routines.block_instruction_counts, routines.instruction_starts,
+        instruction_ends, routines.instruction_kinds,
+        routines.instruction_source_types, routines.instruction_abi_type_names,
+        routines.instruction_machine_contact_starts,
+        routines.instruction_machine_contact_ends,
+        routines.instruction_machine_layer_starts,
+        routines.instruction_machine_layer_ends, routines.instruction_expressions,
+        routines.routine_blocks_starts, blocks_ends, verify);
+}
+
+func Main() -> Void with caps env, io_read {
+    let args: Array<String> = Args();
+    if ArrayLength(args) < 2 { MirLowerFailClosed("usage: sealed_member_read_probe agree|corrupt|corrupt-object <MIR> [on|off]"); }
+    let document: MirDocumentFactIndex = BuildMirDocumentFactIndex(ReadFile(args[1]));
+    let declarations: MirProgramDeclarationIndex =
+        BuildMirProgramDeclarationIndexFromTable(document.declarations);
+    let routines: MirProgramRoutineIndex =
+        BuildMirProgramRoutineIndexFromTable(document.routines, declarations, true);
+    if !routines.valid || ArrayLength(routines.starts) == 0 { MirLowerFailClosed("sealed probe MIR is not admitted"); }
+    if args[0] == "agree" && ArrayLength(args) == 2 {
+        Log(Concat("agree ", ToString(SealedProbeAgree(routines))));
+        return;
+    }
+    if (args[0] != "corrupt" && args[0] != "corrupt-object") || ArrayLength(args) != 3 ||
+        (args[2] != "on" && args[2] != "off") {
+        MirLowerFailClosed("usage: sealed_member_read_probe agree|corrupt|corrupt-object <MIR> [on|off]");
+    }
+    if args[0] == "corrupt-object" {
+        let proved: Bool = JsonObjectFactTableFromBounds(routines.source_json,
+            routines.source_json_extent, routines.instruction_starts[0],
+            routines.instruction_ends[0] - 1).valid;
+        let shifted: MirProgramRoutineIndex = SealedProbeCorrupt(routines, args[2] == "on", 0, 1);
+        if proved || MirProgramInstructionObjectEnd(shifted, 0) != shifted.instruction_ends[0] {
+            Log("corrupt object seal gave the proved answer");
+            Exit(1);
+        }
+        Log("corrupt object seal diverged");
+        return;
+    }
+    let expected: Int = MirObjectFieldOccurrenceCountAtBounds(routines.source_json,
+        routines.source_json_extent, routines.starts[0], routines.ends[0], "source_locals");
+    let corrupt: MirProgramRoutineIndex = SealedProbeCorrupt(routines, args[2] == "on", 1, 0);
+    let fields: Array<String> = ["source_locals"];
+    let members: MirProgramSealedMembers = MirProgramRoutineMembers(corrupt, 0, fields);
+    if MirProgramSealedMemberCount(members, fields, "source_locals") == expected {
+        Log("corrupt seal gave the scanned answer");
+        Exit(1);
+    }
+    Log("corrupt seal diverged");
+}

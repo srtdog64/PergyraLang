@@ -287,10 +287,11 @@ world PgyCompilerWorld {
     func EmitDirectMir(
         self, mir_json_path: String, output_path: String,
         machine_declaration: SelfHostMachineLayerDeclaration, request: DriverRung2DirectMirRequest,
-        observe_pressure: Bool
+        observe_pressure: Bool, verify_reuse: Bool
     ) -> DriverRung2ExecutionOutcome with caps io_read, io_write {
         return self.direct_mir.execution.EmitDirectMir(mir_json_path,
-            output_path, machine_declaration, request, observe_pressure);
+            output_path, machine_declaration, request, observe_pressure,
+            verify_reuse);
     }
 
     func ProduceMirC(self, mir_json_path: String,

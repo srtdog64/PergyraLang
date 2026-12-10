@@ -9,6 +9,7 @@
 
 import "intent_execution_tree_projection_owner.pgy";
 import "expression_graph_instruction_policy_owner.pgy";
+import "program_sealed_member_read_owner.pgy";
 
 struct MirIntentExecutionGraphIdentity {
     valid: Bool;
@@ -24,10 +25,9 @@ func MirIntentExecutionGraphIdentityAt(
         ArrayLength(routines.instruction_starts) {
         return MirIntentExecutionGraphIdentity(false, -1, 0);
     }
-    let instruction: JsonObjectFactTable = JsonObjectFactTableFromBounds(
-        routines.source_json, routines.source_json_extent, routines.instruction_starts[global_row],
-        routines.instruction_ends[global_row]
-    );
+    let instruction: JsonObjectFactTable = JsonObjectFactTable(true, routines.source_json,
+        routines.source_json_extent, routines.instruction_starts[global_row],
+        MirProgramInstructionObjectEnd(routines, global_row));
     let graph: JsonObjectFactTable = JsonObjectFactObjectTable(
         instruction, "expr0_graph"
     );
@@ -135,12 +135,9 @@ func MirIntentExecutionCoverLegacyGraphMirrors(
                 let global_row: Int =
                     routines.block_instruction_starts[block_row] +
                     local_instruction;
-                let instruction: JsonObjectFactTable =
-                    JsonObjectFactTableFromBounds(
-                        routines.source_json, routines.source_json_extent,
-                        routines.instruction_starts[global_row],
-                        routines.instruction_ends[global_row]
-                    );
+                let instruction: JsonObjectFactTable = JsonObjectFactTable(true, routines.source_json,
+                    routines.source_json_extent, routines.instruction_starts[global_row],
+                    MirProgramInstructionObjectEnd(routines, global_row));
                 let kind: Option<String> = JsonObjectFactStringFieldOpt(
                     instruction, "kind"
                 );

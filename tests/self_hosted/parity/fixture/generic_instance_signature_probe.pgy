@@ -7,7 +7,7 @@ func Main() -> Void with caps env, io_read {
     if ArrayLength(args) != 1 { Die("usage: generic_instance_signature_probe <mir-json>"); }
     let document: MirDocumentFactIndex = BuildMirDocumentFactIndex(ReadFile(args[0]));
     let declarations: MirProgramDeclarationIndex = BuildMirProgramDeclarationIndexFromTable(document.declarations);
-    let routines: MirProgramRoutineIndex = BuildMirProgramRoutineIndexFromTable(document.routines, declarations);
+    let routines: MirProgramRoutineIndex = BuildMirProgramRoutineIndexFromTable(document.routines, declarations, false);
     let occurrences: MirGenericCallOccurrenceIndex = MirGenericCallOccurrenceIndexFromDocument(document, routines);
     if !occurrences.valid { Die("MIR generic call occurrences are missing or invalid"); }
     let closure: GenericInstanceClosure = MirGenericInstanceClosureFromOccurrences(occurrences);
@@ -54,8 +54,7 @@ func Main() -> Void with caps env, io_read {
                 inventory.array_int_abi);
         if !bound.valid { Die(bound.diagnostic); }
         let row: Int = bound.template_row;
-        let header: MirRoutineHeaderFacts = BuildMirRoutineHeaderFacts(
-            routines.source_json, routines.source_json_extent, routines.starts[row], routines.ends[row]);
+        let header: MirRoutineHeaderFacts = BuildMirRoutineHeaderFacts(routines, row);
         if bound.signature.source_syntax_id != ToInt(routines.source_syntax_ids[row]) ||
             bound.signature.param_count != ArrayLength(header.param_names) {
             Die("generic routine source identity or parameter count changed");

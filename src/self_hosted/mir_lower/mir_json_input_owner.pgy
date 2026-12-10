@@ -32,7 +32,8 @@ func MirJsonAdmitBorrowedTextObserved(
     json: String,
     declaration: SelfHostMachineLayerDeclaration,
     observe_pressure: Bool,
-    expression_graphs_required: Bool
+    expression_graphs_required: Bool,
+    verify_sealed_reads: Bool
 ) -> MirMachineLayerAdmittedJsonInput {
     if StringLength(json) == 0 {
         MirLowerFailClosed("empty MIR-JSON text");
@@ -77,12 +78,12 @@ func MirJsonAdmitBorrowedTextObserved(
     let admitted_opt: Option<MirMachineLayerAdmittedJsonInput> =
         MirMachineLayerAdmitDocumentWithTopologyAndDeclarationsObserved(
             declaration, document, topology, declarations, observe_pressure,
-            expression_graphs_required
+            expression_graphs_required, verify_sealed_reads
         );
     if !IsSome(admitted_opt) {
         let failed_routines: MirProgramRoutineIndex =
             BuildMirProgramRoutineIndexFromTable(
-                document.routines, declarations
+                document.routines, declarations, verify_sealed_reads
             );
         if failed_routines.valid &&
             !MirProgramInstructionIdentitiesReady(failed_routines) {
@@ -127,14 +128,15 @@ func MirJsonAdmitBorrowedText(
     json: String,
     declaration: SelfHostMachineLayerDeclaration
 ) -> MirMachineLayerAdmittedJsonInput {
-    return MirJsonAdmitBorrowedTextObserved(json, declaration, false, true);
+    return MirJsonAdmitBorrowedTextObserved(json, declaration, false, true, false);
 }
 
 func MirJsonReadAdmittedInputUnderGraphPolicy(
     path: String,
     declaration: SelfHostMachineLayerDeclaration,
     observe_pressure: Bool,
-    expression_graphs_required: Bool
+    expression_graphs_required: Bool,
+    verify_sealed_reads: Bool
 ) -> MirMachineLayerAdmittedJsonInput {
     let json: String = ReadFile(path);
     if StringLength(json) == 0 {
@@ -144,17 +146,19 @@ func MirJsonReadAdmittedInputUnderGraphPolicy(
         observe_pressure, "consumer:input:file-read:done"
     );
     return MirJsonAdmitBorrowedTextObserved(
-        json, declaration, observe_pressure, expression_graphs_required
+        json, declaration, observe_pressure, expression_graphs_required,
+        verify_sealed_reads
     );
 }
 
 func MirJsonReadMachineAdmittedInputObserved(
     path: String,
     declaration: SelfHostMachineLayerDeclaration,
-    observe_pressure: Bool
+    observe_pressure: Bool,
+    verify_sealed_reads: Bool
 ) -> MirMachineLayerAdmittedJsonInput {
     return MirJsonReadAdmittedInputUnderGraphPolicy(
-        path, declaration, observe_pressure, true
+        path, declaration, observe_pressure, true, verify_sealed_reads
     );
 }
 
@@ -167,7 +171,7 @@ func MirJsonReadTreeTextAdmittedInput(
     declaration: SelfHostMachineLayerDeclaration
 ) -> MirMachineLayerAdmittedJsonInput {
     return MirJsonReadAdmittedInputUnderGraphPolicy(
-        path, declaration, false, false
+        path, declaration, false, false, false
     );
 }
 
@@ -176,7 +180,7 @@ func MirJsonReadMachineAdmittedInput(
     declaration: SelfHostMachineLayerDeclaration
 ) -> MirMachineLayerAdmittedJsonInput {
     return MirJsonReadMachineAdmittedInputObserved(
-        path, declaration, false
+        path, declaration, false, false
     );
 }
 
@@ -187,7 +191,7 @@ func MirJsonReadInputObserved(
 ) -> String {
     let admitted: MirMachineLayerAdmittedJsonInput =
         MirJsonReadMachineAdmittedInputObserved(
-            path, declaration, observe_pressure
+            path, declaration, observe_pressure, false
         );
     return admitted.routines.source_json;
 }

@@ -12,6 +12,7 @@ import "direct_mir_scalar_cfg_program_graph_storage_mutation_owner.pgy";
 import "direct_mir_scalar_cfg_program_expression_diagnostic_owner.pgy";
 import "direct_mir_scalar_cfg_iteration_element_owner.pgy";
 import "../../../mir/local_ref_identity_owner.pgy";
+import "../../../mir_lower/program_sealed_member_read_owner.pgy";
 
 // The bound is any Int expression the header row carries; like the native
 // backends, the header evaluates it again on every pass.
@@ -291,10 +292,9 @@ func DirectMirScalarCfgProgramAppendCollectionElement(
     if element_type == "" || value < 0 {
         failure = DirectMirScalarProgramExpressionAdmissionFailureAt("collection_range", -1);
     } else {
-        let instruction: JsonObjectFactTable = JsonObjectFactTableFromBounds(
-            admitted.routines.source_json, admitted.routines.source_json_extent,
-            admitted.routines.instruction_starts[range.branch_global_row],
-            admitted.routines.instruction_ends[range.branch_global_row]);
+        let instruction: JsonObjectFactTable = JsonObjectFactTable(true, admitted.routines.source_json,
+            admitted.routines.source_json_extent, admitted.routines.instruction_starts[range.branch_global_row],
+            MirProgramInstructionObjectEnd(admitted.routines, range.branch_global_row));
         let row: Option<Int> = DirectMirScalarCfgProgramAppendCollectionRangeExpression(
             expressions, failure, instruction, uses, index, range.branch_global_row,
             range.branch_global_row - index.instruction_facts.global_start,

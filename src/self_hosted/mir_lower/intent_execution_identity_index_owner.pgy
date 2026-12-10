@@ -4,6 +4,7 @@
 
 import "intent_execution_json_decode_owner.pgy";
 import "program_routine_index_owner.pgy";
+import "program_sealed_member_read_owner.pgy";
 
 struct MirIntentExecutionDeclarationIndex {
     valid: Bool;
@@ -174,25 +175,30 @@ func MirIntentExecutionRoutineSignatureIndexFromRoutines(
     var names: Array<String> = [];
     var source_syntax_ids: Array<Int> = [];
     var return_type_names: Array<String> = [];
-    var valid: Bool = MirProgramRoutineIndexStructureReady(routines);
+    let structure_ready: Bool = MirProgramRoutineIndexStructureReady(routines);
+    var valid: Bool = structure_ready;
+    let return_fields: Array<String> = ["return"];
     var row: Int = 0;
     while row < MirProgramRoutineIndexCount(routines) {
         let source_id_text: String = routines.source_syntax_ids[row];
-        let return_type: MirIntentExecutionStringValue =
-            MirIntentExecutionUniqueStringField(
-                routines.source_json, routines.source_json_extent, routines.starts[row], routines.ends[row],
-                "return"
-            );
+        // An index that is not structurally ready has no sealed rows to read.
+        var member_row: Int = 0 - 1;
+        if structure_ready { member_row = row; }
+        let members: MirProgramSealedMembers =
+            MirProgramRoutineMembers(routines, member_row, return_fields);
+        let return_type: Option<String> =
+            MirProgramSealedMemberUniqueString(routines, members, return_fields, "return");
+        var return_name: String = "";
+        if IsSome(return_type) { return_name = UnwrapOption(return_type); }
         if source_id_text == "" ||
             ToString(ToInt(source_id_text)) != source_id_text ||
-            ToInt(source_id_text) <= 0 || !return_type.valid ||
-            return_type.value == "" {
+            ToInt(source_id_text) <= 0 || return_name == "" {
             valid = false;
         }
         ArrayPush(kinds, routines.kinds[row]);
         ArrayPush(names, routines.names[row]);
         ArrayPush(source_syntax_ids, ToInt(source_id_text));
-        ArrayPush(return_type_names, return_type.value);
+        ArrayPush(return_type_names, return_name);
         row = row + 1;
     }
     return MirIntentExecutionRoutineSignatureIndex(

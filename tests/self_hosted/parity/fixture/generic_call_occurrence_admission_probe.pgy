@@ -7,7 +7,7 @@ func Main() -> Void with caps env, io_read {
     if ArrayLength(args) != 1 { Die("usage: generic_call_occurrence_admission_probe <mir-json>"); }
     let document: MirDocumentFactIndex = BuildMirDocumentFactIndex(ReadFile(args[0]));
     let declarations: MirProgramDeclarationIndex = BuildMirProgramDeclarationIndexFromTable(document.declarations);
-    let routines: MirProgramRoutineIndex = BuildMirProgramRoutineIndexFromTable(document.routines, declarations);
+    let routines: MirProgramRoutineIndex = BuildMirProgramRoutineIndexFromTable(document.routines, declarations, false);
     let index: MirGenericCallOccurrenceIndex = MirGenericCallOccurrenceIndexFromDocument(document, routines);
     if !index.valid { Die("MIR generic call occurrences are missing or invalid"); }
     let closure: GenericInstanceClosure = MirGenericInstanceClosureFromOccurrences(index);

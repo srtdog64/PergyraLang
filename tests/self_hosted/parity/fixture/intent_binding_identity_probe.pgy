@@ -69,6 +69,15 @@ func IntentBlockTopologyProbe(inout routines: MirProgramRoutineIndex, inout inde
     if !restored.valid { Die("MIR Intent topology probe did not restore its owner facts"); }
 }
 
+// The routine index of a one-routine document holding only `header`. The
+// header owner reads index rows, so each case is indexed like admitted MIR.
+func IntentSignatureHeaderIndex(header: String) -> MirProgramRoutineIndex {
+    let index: MirProgramRoutineIndex =
+        BuildMirProgramRoutineIndex("{\"routines\":[" + header + "]}");
+    if ArrayLength(index.starts) != 1 { Die("header probe document did not index one routine"); }
+    return index;
+}
+
 // Check the header owner directly: malformed headers are data, never programs
 // sent to code emission. Missing, repeated and mistyped identity fields refuse.
 func IntentSignatureHeaderEnvelopeProbe() -> Void {
@@ -76,10 +85,10 @@ func IntentSignatureHeaderEnvelopeProbe() -> Void {
     let rows: Array<String> = ["\"name\":\"Run\"", "\"kind\":\"intent\"",
         "\"source_syntax_id\":17", "\"receiver_carriage\":\"none\"",
         "\"return\":\"Bool\"", "\"generics\":[]", "\"params\":[]"];
-    let baseline: String = "{" + StringJoin(rows, ",") + "}";
-    let header: MirRoutineHeaderFacts = BuildMirRoutineHeaderFacts(baseline, StringLength(baseline), 0, StringLength(baseline));
+    let baseline: MirProgramRoutineIndex = IntentSignatureHeaderIndex("{" + StringJoin(rows, ",") + "}");
+    let header: MirRoutineHeaderFacts = BuildMirRoutineHeaderFacts(baseline, 0);
     var bounds: Array<Int> = [0, 0];
-    if !MirRoutineHeaderSignatureEnvelopeReady(baseline, StringLength(baseline), 0, StringLength(baseline),
+    if !MirRoutineHeaderSignatureEnvelopeReady(baseline, 0,
             "Run", "intent", "17", "none", header, bounds) {
         Die("MIR signature header owner rejected its valid control");
     }
@@ -100,9 +109,10 @@ func IntentSignatureHeaderEnvelopeProbe() -> Void {
                 }
                 row = row + 1;
             }
-            let changed: String = "{" + StringJoin(changed_rows, ",") + "}";
-            let parsed: MirRoutineHeaderFacts = BuildMirRoutineHeaderFacts(changed, StringLength(changed), 0, StringLength(changed));
-            if MirRoutineHeaderSignatureEnvelopeReady(changed, StringLength(changed), 0, StringLength(changed),
+            let changed: MirProgramRoutineIndex =
+                IntentSignatureHeaderIndex("{" + StringJoin(changed_rows, ",") + "}");
+            let parsed: MirRoutineHeaderFacts = BuildMirRoutineHeaderFacts(changed, 0);
+            if MirRoutineHeaderSignatureEnvelopeReady(changed, 0,
                     "Run", "intent", "17", "none", parsed, bounds) {
                 Die("MIR signature header owner admitted a missing, duplicate or mistyped member");
             }

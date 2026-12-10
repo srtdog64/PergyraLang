@@ -510,7 +510,7 @@ func CompileMirJsonToCVerifiedObserved(
     DriverRung2PressureStage(true, "consumer:input:start");
     let admitted: MirMachineLayerAdmittedJsonInput =
         MirJsonReadMachineAdmittedInputObserved(
-            mir_json_path, machine_declaration, true
+            mir_json_path, machine_declaration, true, false
         );
     DriverRung2PressureStage(true, "consumer:input:done");
     return CompileMachineAdmittedMirJsonToCVerifiedObserved(

@@ -34,10 +34,13 @@ enum DriverRung2CliRequest {
     DriverCliMirCObservedArtifact(String, String),
     DriverCliMissingProjectionProbe(String),
     DriverCliMissingProjectionManifestProbe(String, String),
-    DriverCliDirectMirCArtifact(String, String),
-    DriverCliDirectMirLlvmArtifact(String, String),
-    DriverCliDirectMirCObservedArtifact(String, String),
-    DriverCliDirectMirLlvmObservedArtifact(String, String),
+    DriverCliDirectMirArtifact(String, String, DriverCliDirectMirFlags),
+}
+// Target and optional flags of one --mir-json-backend request.
+struct DriverCliDirectMirFlags {
+    let llvm: Bool;
+    let observe_pressure: Bool;
+    let verify_reuse: Bool;
 }
 func DriverRung2CliPathOperandOrDie(
     path: String, purpose: String
@@ -271,35 +274,33 @@ func DriverRung2CliRequestFromArgsOrDie(
     }
     if args[0] == "--mir-json-backend=c" ||
         args[0] == "--mir-json-backend=llvm" {
-        let observe_pressure: Bool = count == 5 &&
-            args[2] == "--observe-mir-consumer-stages" && args[3] == "-o";
-        if !observe_pressure && (count != 4 || args[2] != "-o") {
-            Die("direct MIR backend mode requires input, optional observation, and -o output");
+        // Each optional flag sits between the input and -o at most once.
+        let usage: String = "direct MIR backend mode requires input, optional --observe-mir-consumer-stages and --verify-reuse, and -o output";
+        var observe_pressure: Bool = false;
+        var verify_reuse: Bool = false;
+        var flag: Int = 2;
+        while flag < count - 2 {
+            let observe_flag: Bool = args[flag] == "--observe-mir-consumer-stages";
+            let verify_flag: Bool = args[flag] == "--verify-reuse";
+            if (observe_flag && observe_pressure) || (verify_flag && verify_reuse) ||
+                (!observe_flag && !verify_flag) {
+                Die(usage);
+            }
+            if observe_flag { observe_pressure = true; }
+            if verify_flag { verify_reuse = true; }
+            flag = flag + 1;
         }
+        if count < 4 || args[count - 2] != "-o" { Die(usage); }
         let input_path: String = DriverRung2CliPathOperandOrDie(
             args[1], "direct MIR input path"
         );
-        var output_index: Int = 3;
-        if observe_pressure { output_index = 4; }
         let output_path: String = DriverRung2CliPathOperandOrDie(
-            args[output_index],
-            "direct MIR artifact output path"
+            args[count - 1], "direct MIR artifact output path"
         );
         DriverRung2CliArtifactPathsOrDie(input_path, output_path);
-        if args[0] == "--mir-json-backend=llvm" {
-            if observe_pressure {
-                return DriverCliDirectMirLlvmObservedArtifact(
-                    input_path, output_path
-                );
-            }
-            return DriverCliDirectMirLlvmArtifact(input_path, output_path);
-        }
-        if observe_pressure {
-            return DriverCliDirectMirCObservedArtifact(
-                input_path, output_path
-            );
-        }
-        return DriverCliDirectMirCArtifact(input_path, output_path);
+        return DriverCliDirectMirArtifact(input_path, output_path,
+            DriverCliDirectMirFlags(args[0] == "--mir-json-backend=llvm",
+                observe_pressure, verify_reuse));
     }
     if StringLength(args[0]) >= 19 &&
         Substring(args[0], 0, 19) == "--mir-json-backend=" {

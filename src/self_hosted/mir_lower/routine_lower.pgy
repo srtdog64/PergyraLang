@@ -469,9 +469,7 @@ func EmitRoutineTreeWithContractAtRowWithExpressionOrder(
     if observe_focused_routine { Log("[driver-pressure-stage] consumer:mir-to-ast:focused-routine:validation:loop-projection-ready"); }
     if observe_fact_index { Log("[driver-pressure-stage] consumer:mir-to-ast:first-top-level-routine-validation:done"); }
     if observe_focused_routine { Log("[driver-pressure-stage] consumer:mir-to-ast:focused-routine:validation:done"); }
-    let header: MirRoutineHeaderFacts = BuildMirRoutineHeaderFacts(
-        routines.source_json, routines.source_json_extent, routine_start, routine_end
-    );
+    let header: MirRoutineHeaderFacts = BuildMirRoutineHeaderFacts(routines, routine_row);
     if !MirRoutineHeaderGenericRowsReady(header) {
         MirLowerFailClosed(Concat(
             "routine generic constraint rows are missing or invalid: ", routine));

@@ -57,7 +57,8 @@ subject DriverRung2Execution {
         output_path: String,
         machine_declaration: SelfHostMachineLayerDeclaration,
         request: DriverRung2DirectMirRequest,
-        observe_pressure: Bool
+        observe_pressure: Bool,
+        verify_reuse: Bool
     ) -> DriverRung2ExecutionOutcome
         within DriverRung2DirectMirZone
         authorized by self
@@ -88,7 +89,7 @@ subject DriverRung2Execution {
         let emission: CompilerEmissionOutcome =
             CompileMirJsonToDirectBackendVerifiedObserved(
                 mir_json_path, machine_declaration, target_projection,
-                observe_pressure
+                observe_pressure, verify_reuse
             );
         // A direct MIR request has no JSON diagnostic selection.
         match emission {

@@ -31,10 +31,7 @@ func MirExpressionIdentityEpochFromArtifactWithSignatures(
         ) && SemanticAstIntentSignatureFactsReady(artifact, intents);
     var routine: Int = 0;
     while routine < MirProgramRoutineIndexCount(routines) && ok {
-        let header: MirRoutineHeaderFacts = BuildMirRoutineHeaderFacts(
-            routines.source_json, routines.source_json_extent, routines.starts[routine],
-            routines.ends[routine]
-        );
+        let header: MirRoutineHeaderFacts = BuildMirRoutineHeaderFacts(routines, routine);
         let source_routine_id: Int = ToInt(
             routines.source_syntax_ids[routine]
         );

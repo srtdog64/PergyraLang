@@ -53,11 +53,18 @@ struct MirProgramRoutineIndex {
     let instruction_machine_layer_starts: Array<Int>;
     let instruction_machine_layer_ends: Array<Int>;
     let instruction_expressions: MirProgramInstructionExpressionIndex;
+    // Bounds of each routine's "blocks" array value, which member reads
+    // jump over (program_sealed_member_read_owner.pgy).
+    let routine_blocks_starts: Array<Int>;
+    let routine_blocks_ends: Array<Int>;
+    // Verification mode: every sealed jump is checked against the text.
+    let verify_sealed_reads: Bool;
 }
 
 func BuildMirProgramRoutineIndexFromTable(
     ref routines: JsonArrayObjectFactTable,
-    declarations: MirProgramDeclarationIndex
+    declarations: MirProgramDeclarationIndex,
+    verify_sealed_reads: Bool
 ) -> MirProgramRoutineIndex {
     let json: String = routines.json;
     var starts: Array<Int> = [];
@@ -72,6 +79,8 @@ func BuildMirProgramRoutineIndexFromTable(
     var owner_declaration_rows: Array<Int> = [];
     var routine_block_starts: Array<Int> = [];
     var routine_block_counts: Array<Int> = [];
+    var routine_blocks_starts: Array<Int> = [];
+    var routine_blocks_ends: Array<Int> = [];
     var block_starts: Array<Int> = [];
     var block_ends: Array<Int> = [];
     var block_reachable: Array<Bool> = [];
@@ -116,7 +125,8 @@ func BuildMirProgramRoutineIndexFromTable(
             instruction_machine_contact_starts,
             instruction_machine_contact_ends,
             instruction_machine_layer_starts,
-            instruction_machine_layer_ends, instruction_expressions
+            instruction_machine_layer_ends, instruction_expressions,
+            routine_blocks_starts, routine_blocks_ends, verify_sealed_reads
         );
     }
 
@@ -172,7 +182,11 @@ func BuildMirProgramRoutineIndexFromTable(
             routines.json, routines.json_extent, bounds[0], bounds[1], "blocks", blocks_bounds
         ) {
             valid = false;
+            ArrayPush(routine_blocks_starts, 0 - 1);
+            ArrayPush(routine_blocks_ends, 0 - 1);
         } else {
+            ArrayPush(routine_blocks_starts, blocks_bounds[0]);
+            ArrayPush(routine_blocks_ends, blocks_bounds[1]);
             var block_cursor: Int = blocks_bounds[0] + 1;
             var block_bounds: Array<Int> = [0, 0];
             while JsonArrayNextObjectBounds(
@@ -285,7 +299,8 @@ func BuildMirProgramRoutineIndexFromTable(
         instruction_machine_contact_starts,
         instruction_machine_contact_ends,
         instruction_machine_layer_starts,
-        instruction_machine_layer_ends, instruction_expressions
+        instruction_machine_layer_ends, instruction_expressions,
+        routine_blocks_starts, routine_blocks_ends, verify_sealed_reads
     );
 }
 
@@ -294,7 +309,7 @@ func BuildMirProgramRoutineIndex(json: String) -> MirProgramRoutineIndex {
     let declarations: MirProgramDeclarationIndex =
         BuildMirProgramDeclarationIndexFromTable(document.declarations);
     return BuildMirProgramRoutineIndexFromTable(
-        document.routines, declarations
+        document.routines, declarations, false
     );
 }
 
@@ -312,7 +327,9 @@ func MirProgramRoutineIndexRowReady(
         routine_count != ArrayLength(index.receiver_carriages) ||
         routine_count != ArrayLength(index.owner_nominal_kinds) || routine_count != ArrayLength(index.owner_declaration_rows) ||
         routine_count != ArrayLength(index.routine_block_starts) ||
-        routine_count != ArrayLength(index.routine_block_counts) {
+        routine_count != ArrayLength(index.routine_block_counts) ||
+        routine_count != ArrayLength(index.routine_blocks_starts) ||
+        routine_count != ArrayLength(index.routine_blocks_ends) {
         return false;
     }
     let block_start: Int = index.routine_block_starts[row];

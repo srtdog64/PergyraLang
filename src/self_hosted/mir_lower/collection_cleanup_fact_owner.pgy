@@ -9,6 +9,7 @@
 
 import "json_fact_read.pgy";
 import "program_routine_index_owner.pgy";
+import "program_sealed_member_read_owner.pgy";
 import "routine_instruction_fact_bundle_owner.pgy";
 import "collection_ownership_fact_owner.pgy";
 import "resource_runtime_abi_fact_owner.pgy";
@@ -61,6 +62,7 @@ func MirCollectionCleanupDefinitionReady(
         return false;
     }
     var matched: Int = 0;
+    let def_fields: Array<String> = ["binding_syntax_id", "abi_type_name", "arg0", "result"];
     var block_offset: Int = 0;
     while block_offset < routines.routine_block_counts[routine_row] {
         let block: Int = routines.routine_block_starts[routine_row] +
@@ -72,13 +74,12 @@ func MirCollectionCleanupDefinitionReady(
             if routines.instruction_kinds[global_row] == "def" &&
                 routines.instruction_source_types[global_row] ==
                     "AST_LET_DECL" {
-                let start: Int = routines.instruction_starts[global_row];
-                let end: Int = routines.instruction_ends[global_row];
+                let members: MirProgramSealedMembers = MirProgramInstructionMembers(
+                    routines, global_row, def_fields);
                 var identity_ready: Bool = true;
                 if scalar_type != "" {
-                    let binding_text: String = MirObjectNumberFactAtBounds(
-                        routines.source_json, routines.source_json_extent,
-                        start, end, "binding_syntax_id");
+                    let binding_text: String = MirProgramSealedMemberNumber(
+                        routines, members, def_fields, "binding_syntax_id");
                     let expression: MirProgramInstructionExpressionFact =
                         MirProgramInstructionExpressionIndexAt(
                             routines.instruction_expressions, global_row);
@@ -90,12 +91,10 @@ func MirCollectionCleanupDefinitionReady(
                     var root: Int = 0 - 1;
                     if ArrayLength(sequence.roots) == 1 { root = sequence.roots[0]; }
                     identity_ready = binding_text == ToString(binding_syntax_id) &&
-                        MirObjectFieldOccurrenceCountAtBounds(
-                            routines.source_json, routines.source_json_extent,
-                            start, end, "binding_syntax_id") == 1 &&
-                        MirObjectStringFactAtBounds(
-                            routines.source_json, routines.source_json_extent,
-                            start, end, "abi_type_name") == scalar_type &&
+                        MirProgramSealedMemberCount(members, def_fields,
+                            "binding_syntax_id") == 1 &&
+                        MirProgramSealedMemberString(routines, members, def_fields,
+                            "abi_type_name") == scalar_type &&
                         sequence.ok && root >= 0 && root < sequence.ready_node_count;
                     if identity_ready {
                         identity_ready = sequence.arena.topology.node_kinds[root] ==
@@ -103,12 +102,10 @@ func MirCollectionCleanupDefinitionReady(
                             sequence.arena.topology.node_kinds[root] == AstExpressionNodeArrayElement();
                     }
                 }
-                if identity_ready && MirObjectStringFactAtBounds(
-                        routines.source_json, routines.source_json_extent,
-                        start, end, "arg0") == local_name &&
-                    MirObjectStringFactAtBounds(
-                        routines.source_json, routines.source_json_extent,
-                        start, end, "result") == value_name {
+                if identity_ready && MirProgramSealedMemberString(routines, members,
+                        def_fields, "arg0") == local_name &&
+                    MirProgramSealedMemberString(routines, members, def_fields,
+                        "result") == value_name {
                     matched = matched + 1;
                 }
             }
@@ -141,6 +138,9 @@ func BuildMirCollectionCleanupFacts(
         ArrayLength(local_names) == ArrayLength(local_binding_syntax_ids) &&
         ArrayLength(block_reachable) == ArrayLength(block_succ_true) &&
         ArrayLength(block_reachable) == ArrayLength(block_succ_false);
+    // One walk of each instruction reads these members; it jumps over the
+    // expression graphs.
+    let instruction_fields: Array<String> = ["collection_cleanup", "uses", "runtime_call_abi"];
     var block_offset: Int = 0;
     while valid && block_offset < routines.routine_block_counts[routine_row] {
         let block: Int = routines.routine_block_starts[routine_row] +
@@ -150,11 +150,10 @@ func BuildMirCollectionCleanupFacts(
                 routines.block_instruction_counts[block] {
             let global_row: Int = routines.block_instruction_starts[block] +
                 instruction_offset;
-            let start: Int = routines.instruction_starts[global_row];
-            let end: Int = routines.instruction_ends[global_row];
-            let cleanup_occurrences: Int = MirObjectFieldOccurrenceCountAtBounds(
-                routines.source_json, routines.source_json_extent,
-                start, end, "collection_cleanup");
+            let members: MirProgramSealedMembers = MirProgramInstructionMembers(
+                routines, global_row, instruction_fields);
+            let cleanup_occurrences: Int = MirProgramSealedMemberCount(
+                members, instruction_fields, "collection_cleanup");
             let scalar: MirRoutineInstructionScalarCapture =
                 MirRoutineInstructionFactBundleAtGlobal(
                     instruction_facts, global_row);
@@ -165,13 +164,13 @@ func BuildMirCollectionCleanupFacts(
                 (is_collection_cleanup && cleanup_occurrences != 1) {
                 valid = false;
             } else if is_collection_cleanup {
-                let instruction: JsonObjectFactTable =
-                    JsonObjectFactTableFromBounds(
-                        routines.source_json, routines.source_json_extent,
-                        start, end);
-                let cleanup: JsonObjectFactTable =
-                    JsonObjectFactObjectTable(
-                        instruction, "collection_cleanup");
+                var cleanup: JsonObjectFactTable = EmptyJsonObjectFactTable();
+                var cleanup_bounds: Array<Int> = [0, 0];
+                if MirProgramSealedMemberValueBounds(members, instruction_fields,
+                    "collection_cleanup", cleanup_bounds) {
+                    cleanup = JsonObjectFactTableFromBounds(routines.source_json,
+                        routines.source_json_extent, cleanup_bounds[0], cleanup_bounds[1]);
+                }
                 let binding_text: String = MirObjectNumberFactAtBounds(
                     routines.source_json, routines.source_json_extent,
                     cleanup.start, cleanup.end, "binding_syntax_id");
@@ -206,9 +205,8 @@ func BuildMirCollectionCleanupFacts(
                     ToString(ToInt(kind_text)) == kind_text {
                     cleanup_kind = ToInt(kind_text);
                 }
-                let uses: Array<String> = MirObjectArrayStringFactsAtBounds(
-                    routines.source_json, routines.source_json_extent,
-                    start, end, "uses");
+                let uses: Array<String> = MirProgramSealedMemberStrings(
+                    routines, members, instruction_fields, "uses");
                 let local_row: Int = MirCollectionOwnershipLocalRow(
                     local_binding_syntax_ids, binding);
                 let ownership_row: Int = MirCollectionCleanupOwnershipRow(
@@ -248,8 +246,13 @@ func BuildMirCollectionCleanupFacts(
                         (cleanup_kind == 1 || cleanup_kind == 2)));
                 var scalar_type: String = "";
                 if cleanup_kind == 3 && local_row >= 0 {
-                    let runtime: JsonObjectFactTable =
-                        JsonObjectFactObjectTable(instruction, "runtime_call_abi");
+                    var runtime: JsonObjectFactTable = EmptyJsonObjectFactTable();
+                    var runtime_bounds: Array<Int> = [0, 0];
+                    if MirProgramSealedMemberValueBounds(members, instruction_fields,
+                        "runtime_call_abi", runtime_bounds) {
+                        runtime = JsonObjectFactTableFromBounds(routines.source_json,
+                            routines.source_json_extent, runtime_bounds[0], runtime_bounds[1]);
+                    }
                     scalar_type = local_types[local_row];
                     ownership_ready = JsonObjectFactStringFieldEquals(
                         runtime, "operation", "ReleaseStorage") &&

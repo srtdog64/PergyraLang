@@ -168,9 +168,7 @@ func DirectMirNestedIntentRoutineHeaderFactFromAdmitted(
         ToString(ToInt(UnwrapOption(syntax))) != UnwrapOption(syntax) {
         Die("direct MIR nested intent indexed header identity is invalid");
     }
-    let header: MirRoutineHeaderFacts = BuildMirRoutineHeaderFacts(
-        admitted.routines.source_json, admitted.routines.source_json_extent, admitted.routines.starts[row],
-        admitted.routines.ends[row]);
+    let header: MirRoutineHeaderFacts = BuildMirRoutineHeaderFacts(admitted.routines, row);
     if ArrayLength(header.generic_names) != 0 ||
         header.return_type != UnwrapOption(return_type) {
         Die("direct MIR nested intent generic or return header is invalid");

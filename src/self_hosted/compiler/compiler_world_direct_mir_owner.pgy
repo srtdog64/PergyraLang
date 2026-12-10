@@ -7,10 +7,11 @@ func EmitDirectMirThroughPgyCompilerWorld(
     inout compiler_world: PgyCompilerWorld,
     mir_json_path: String, output_path: String,
     machine_declaration: SelfHostMachineLayerDeclaration,
-    request: DriverRung2DirectMirRequest, observe_pressure: Bool
+    request: DriverRung2DirectMirRequest, observe_pressure: Bool,
+    verify_reuse: Bool
 ) -> DriverRung2ExecutionOutcome with caps io_read, io_write {
     return compiler_world.EmitDirectMir(mir_json_path, output_path,
-        machine_declaration, request, observe_pressure);
+        machine_declaration, request, observe_pressure, verify_reuse);
 }
 
 func ProduceMirCThroughPgyCompilerWorld(

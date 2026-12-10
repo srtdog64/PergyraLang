@@ -24,11 +24,10 @@ func DirectMirRoutineSignatureWithGenericEnvelopeAt(
         MirProgramRoutineIndexBlockInstructionCountAt(routines, row, 0) != expected_instruction_count {
         return InvalidDirectMirRoutineSignatureFact();
     }
-    let header: MirRoutineHeaderFacts = BuildMirRoutineHeaderFacts(routines.source_json, routines.source_json_extent, routines.starts[row], routines.ends[row]);
+    let header: MirRoutineHeaderFacts = BuildMirRoutineHeaderFacts(routines, row);
     var param_bounds: Array<Int> = [0, 0];
     if !MirRoutineHeaderSignatureEnvelopeReady(
-            routines.source_json, routines.source_json_extent, routines.starts[row], routines.ends[row],
-            routines.names[row], routines.kinds[row], routines.source_syntax_ids[row],
+            routines, row, routines.names[row], routines.kinds[row], routines.source_syntax_ids[row],
             routines.receiver_carriages[row], header, param_bounds) {
         return InvalidDirectMirRoutineSignatureFact();
     }

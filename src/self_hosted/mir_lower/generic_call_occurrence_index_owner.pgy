@@ -106,8 +106,7 @@ func MirGenericCallOccurrenceIndexFromDocument(
     var routine: Int = 0;
     var generic_routines: Int = 0;
     while routine < MirProgramRoutineIndexCount(routines) {
-        let header: MirRoutineHeaderFacts = BuildMirRoutineHeaderFacts(
-            routines.source_json, routines.source_json_extent, routines.starts[routine], routines.ends[routine]);
+        let header: MirRoutineHeaderFacts = BuildMirRoutineHeaderFacts(routines, routine);
         if !MirRoutineHeaderGenericRowsReady(header) { return invalid; }
         let count: Int = ArrayLength(header.generic_names);
         ArrayPush(generic_counts, count);

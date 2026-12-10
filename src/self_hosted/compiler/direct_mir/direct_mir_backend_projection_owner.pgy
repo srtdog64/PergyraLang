@@ -100,7 +100,7 @@ func CompileMirJsonToDirectBackendVerified(
     target_projection: CompilerTargetProjectionFact
 ) -> CompilerEmissionOutcome with caps io_read {
     return CompileMirJsonToDirectBackendVerifiedObserved(
-        mir_json_path, machine_declaration, target_projection, false
+        mir_json_path, machine_declaration, target_projection, false, false
     );
 }
 
@@ -128,16 +128,19 @@ func CompileMirJsonTextToDirectBackendVerifiedObserved(
     return emission;
 }
 
+// With verify_reuse every read the admitted input answers from a sealed
+// bound also scans the text and stops the compile on a difference.
 func CompileMirJsonToDirectBackendVerifiedObserved(
     mir_json_path: String,
     machine_declaration: SelfHostMachineLayerDeclaration,
     target_projection: CompilerTargetProjectionFact,
-    observe_pressure: Bool
+    observe_pressure: Bool,
+    verify_reuse: Bool
 ) -> CompilerEmissionOutcome with caps io_read {
     DirectMirPressureStage(observe_pressure, "input:start");
     let admitted: MirMachineLayerAdmittedJsonInput =
-        MirJsonReadMachineAdmittedInput(
-            mir_json_path, machine_declaration
+        MirJsonReadMachineAdmittedInputObserved(
+            mir_json_path, machine_declaration, false, verify_reuse
         );
     DirectMirPressureStage(observe_pressure, "input:done");
     DirectMirPressureStage(observe_pressure, "projection:start");

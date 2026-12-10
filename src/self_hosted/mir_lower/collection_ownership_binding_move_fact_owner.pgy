@@ -2,6 +2,7 @@
 
 import "json_fact_read.pgy";
 import "program_routine_index_owner.pgy";
+import "program_sealed_member_read_owner.pgy";
 import "program_instruction_expression_index_owner.pgy";
 import "expression_graph_sequence_owner.pgy";
 import "../hir/ast_expression_graph_owner.pgy";
@@ -48,6 +49,8 @@ func BuildMirCollectionOwnershipBindingMoveFacts(
     var sources: Array<Int> = [];
     var value_bindings: HashMap<String, Int> = MapNew();
     var valid: Bool = MirProgramRoutineIndexRowReady(routines, routine_row);
+    // One sealed walk per instruction; it jumps over the expression graphs.
+    let instruction_fields: Array<String> = ["arg0", "result", "uses"];
     var block_offset: Int = 0;
     while valid && block_offset <
             routines.routine_block_counts[routine_row] {
@@ -58,18 +61,18 @@ func BuildMirCollectionOwnershipBindingMoveFacts(
                 routines.block_instruction_counts[block] {
             let instruction: Int =
                 routines.block_instruction_starts[block] + instruction_offset;
-            let start: Int = routines.instruction_starts[instruction];
-            let end: Int = routines.instruction_ends[instruction];
-            let local_name: String = MirObjectStringFactAtBounds(
-                routines.source_json, routines.source_json_extent, start, end, "arg0");
-            let result: String = MirObjectStringFactAtBounds(
-                routines.source_json, routines.source_json_extent, start, end, "result");
+            let members: MirProgramSealedMembers =
+                MirProgramInstructionMembers(routines, instruction, instruction_fields);
+            let local_name: String = MirProgramSealedMemberString(
+                routines, members, instruction_fields, "arg0");
+            let result: String = MirProgramSealedMemberString(
+                routines, members, instruction_fields, "result");
             let declaration: Bool =
                 routines.instruction_kinds[instruction] == "def" &&
                 routines.instruction_source_types[instruction] ==
                     "AST_LET_DECL";
-            let uses: Array<String> = MirObjectArrayStringFactsAtBounds(
-                routines.source_json, routines.source_json_extent, start, end, "uses");
+            let uses: Array<String> = MirProgramSealedMemberStrings(
+                routines, members, instruction_fields, "uses");
             var binding: Int = 0;
             if declaration {
                 binding = MirCollectionOwnershipBindingForLocalName(

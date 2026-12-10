@@ -2,6 +2,7 @@
 import "direct_mir_scalar_cfg_wire_local_ref_owner.pgy";
 import "direct_mir_scalar_cfg_range_local_ref_identity_owner.pgy";
 import "direct_mir_scalar_cfg_range_scope_query_owner.pgy";
+import "../../../mir_lower/program_sealed_member_read_owner.pgy";
 
 func DirectMirScalarCfgWireRangeScopesReady(
     ref wire: DirectMirScalarCfgWireLocalRefs,
@@ -30,11 +31,9 @@ func DirectMirScalarCfgWireRangeScopesReady(
         let block: Int = DirectMirScalarCfgInstructionBlock(
             index, instruction
         );
-        let object_table: JsonObjectFactTable = JsonObjectFactTableFromBounds(
-            admitted.routines.source_json, admitted.routines.source_json_extent,
-            admitted.routines.instruction_starts[global],
-            admitted.routines.instruction_ends[global]
-        );
+        let object_table: JsonObjectFactTable = JsonObjectFactTable(true, admitted.routines.source_json,
+            admitted.routines.source_json_extent, admitted.routines.instruction_starts[global],
+            MirProgramInstructionObjectEnd(admitted.routines, global));
         let branch_range: DirectMirScalarCfgRangeIterationFact =
             DirectMirScalarCfgRangeFactAtBranchGlobalRow(facts, global);
         var lane: Int = 0;

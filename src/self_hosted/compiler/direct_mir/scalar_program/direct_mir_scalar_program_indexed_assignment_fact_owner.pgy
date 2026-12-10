@@ -7,6 +7,7 @@ import "direct_mir_scalar_program_array_bool_abi_owner.pgy";
 import "direct_mir_scalar_program_array_string_abi_owner.pgy";
 import "direct_mir_scalar_program_logical_record_member_rebind_owner.pgy";
 import "../../../hir/assignment_operation_owner.pgy";
+import "../../../mir_lower/program_sealed_member_read_owner.pgy";
 struct DirectMirScalarProgramIndexedAssignmentFact {
     let valid: Bool; let global_row: Int;
     let parameter_ordinal: Int; let element_type: String;
@@ -101,10 +102,9 @@ func DirectMirScalarProgramIndexedAssignmentFactSetFromOwners(
                 (capture.abi_type_name == CompilerAbiLayoutArrayIntTypeName() ||
                  capture.abi_type_name == CompilerAbiLayoutArrayBoolTypeName() ||
                  capture.abi_type_name == CompilerAbiLayoutArrayStringTypeName()) {
-            let instruction_fact: JsonObjectFactTable = JsonObjectFactTableFromBounds(
-                admitted.routines.source_json, admitted.routines.source_json_extent,
-                admitted.routines.instruction_starts[global],
-                admitted.routines.instruction_ends[global]);
+            let instruction_fact: JsonObjectFactTable = JsonObjectFactTable(true, admitted.routines.source_json,
+                admitted.routines.source_json_extent, admitted.routines.instruction_starts[global],
+                MirProgramInstructionObjectEnd(admitted.routines, global));
             let target: MirExpressionGraphSequence =
                 DirectMirScalarCfgInstructionGraphAt(
                     instruction_fact, "expr1_graph");

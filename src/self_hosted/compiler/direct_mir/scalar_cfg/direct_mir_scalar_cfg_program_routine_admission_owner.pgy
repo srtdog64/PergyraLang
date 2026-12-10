@@ -29,6 +29,7 @@ import "direct_mir_scalar_cfg_program_range_condition_owner.pgy";
 import "direct_mir_scalar_cfg_program_phi_storage_owner.pgy";
 import "direct_mir_scalar_cfg_program_destructure_admission_owner.pgy";
 import "../direct_mir_receiver_field_binding_owner.pgy";
+import "../../../mir_lower/program_sealed_member_read_owner.pgy";
 struct DirectMirScalarCfgProgramRoutineAdmission {
     let valid: Bool;
     let storage: DirectMirScalarCfgProgramGraphStorage;
@@ -189,10 +190,9 @@ func DirectMirScalarCfgProgramAppendRoutine(
             let kind: String = admitted.routines.instruction_kinds[global_row];
             let source: String =
                 admitted.routines.instruction_source_types[global_row];
-            let instruction: JsonObjectFactTable = JsonObjectFactTableFromBounds(
-                admitted.routines.source_json, admitted.routines.source_json_extent,
-                admitted.routines.instruction_starts[global_row],
-                admitted.routines.instruction_ends[global_row]);
+            let instruction: JsonObjectFactTable = JsonObjectFactTable(true, admitted.routines.source_json,
+                admitted.routines.source_json_extent, admitted.routines.instruction_starts[global_row],
+                MirProgramInstructionObjectEnd(admitted.routines, global_row));
             let capture: MirRoutineInstructionScalarCapture =
                 MirRoutineInstructionFactBundleAtGlobal(
                     input.index.instruction_facts, global_row);

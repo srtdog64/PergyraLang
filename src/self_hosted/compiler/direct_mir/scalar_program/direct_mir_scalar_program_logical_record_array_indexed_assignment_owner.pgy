@@ -8,6 +8,7 @@ import "direct_mir_scalar_program_logical_record_member_rebind_owner.pgy";
 import "direct_mir_scalar_program_logical_record_member_path_owner.pgy";
 import "../direct_mir_routine_signature_fact_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_program_graph_storage_mutation_owner.pgy";
+import "../../../mir_lower/program_sealed_member_read_owner.pgy";
 
 struct DirectMirScalarProgramLogicalRecordArrayIndexedAssignmentFact {
     let valid: Bool;
@@ -144,11 +145,9 @@ func DirectMirScalarProgramLogicalRecordArrayIndexedAssignmentFactsFromOwners(
                 types.value_types[result] != capture.abi_type_name {
                 return invalid;
             }
-            let instruction_object: JsonObjectFactTable =
-                JsonObjectFactTableFromBounds(
-                admitted.routines.source_json, admitted.routines.source_json_extent,
-                admitted.routines.instruction_starts[global],
-                admitted.routines.instruction_ends[global]);
+            let instruction_object: JsonObjectFactTable = JsonObjectFactTable(true, admitted.routines.source_json,
+                admitted.routines.source_json_extent, admitted.routines.instruction_starts[global],
+                MirProgramInstructionObjectEnd(admitted.routines, global));
             let target: MirExpressionGraphSequence =
                 DirectMirScalarCfgInstructionGraphAt(
                     instruction_object, "expr1_graph");

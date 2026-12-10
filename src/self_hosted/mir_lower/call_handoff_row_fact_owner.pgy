@@ -17,6 +17,7 @@
 // In S2 nothing reads the rows for a verdict.
 import "json_fact_read.pgy";
 import "program_routine_index_owner.pgy";
+import "program_sealed_member_read_owner.pgy";
 import "../semantic/call_handoff_rule_projection_owner.pgy";
 
 // The index of `name` among the `count` names `kind` gives, or -1.
@@ -299,10 +300,13 @@ func MirCallHandoffCloneRowsStage(json: String, json_extent: Int, start: Int, en
 }
 
 // The stage that refuses one routine's `call_handoff` object, or "".
-func MirCallHandoffRoutineStage(json: String, json_extent: Int, routine_start: Int, routine_end: Int) -> String {
+func MirCallHandoffRoutineStage(ref routines: MirProgramRoutineIndex, routine: Int) -> String {
+    let routine_fields: Array<String> = ["call_handoff"];
+    let members: MirProgramSealedMembers =
+        MirProgramRoutineMembers(routines, routine, routine_fields);
     var bounds: Array<Int> = [0, 0];
-    if MirObjectFieldOccurrenceCountAtBounds(json, json_extent, routine_start, routine_end, "call_handoff") != 1 ||
-        !MirObjectFieldValueBoundsAtBounds(json, json_extent, routine_start, routine_end, "call_handoff", bounds) {
+    if MirProgramSealedMemberCount(members, routine_fields, "call_handoff") != 1 ||
+        !MirProgramSealedMemberValueBounds(members, routine_fields, "call_handoff", bounds) {
         return "call_handoff_missing";
     }
     let start: Int = bounds[0];
@@ -310,16 +314,16 @@ func MirCallHandoffRoutineStage(json: String, json_extent: Int, routine_start: I
     let field_names: Array<String> = [
         "complete", "class_count", "classes", "action_count", "actions", "clone_count", "clones"
     ];
-    if !MirCallHandoffExactFields(json, json_extent, start, end, field_names) ||
-        JsonObjectBoolFieldEqualsWithin(json, json_extent, start, end, "complete", true) ==
-            JsonObjectBoolFieldEqualsWithin(json, json_extent, start, end, "complete", false) {
+    if !MirCallHandoffExactFields(routines.source_json, routines.source_json_extent, start, end, field_names) ||
+        JsonObjectBoolFieldEqualsWithin(routines.source_json, routines.source_json_extent, start, end, "complete", true) ==
+            JsonObjectBoolFieldEqualsWithin(routines.source_json, routines.source_json_extent, start, end, "complete", false) {
         return "call_handoff_shape";
     }
-    let classes: String = MirCallHandoffClassRowsStage(json, json_extent, start, end);
+    let classes: String = MirCallHandoffClassRowsStage(routines.source_json, routines.source_json_extent, start, end);
     if classes != "" { return classes; }
-    let actions: String = MirCallHandoffActionRowsStage(json, json_extent, start, end);
+    let actions: String = MirCallHandoffActionRowsStage(routines.source_json, routines.source_json_extent, start, end);
     if actions != "" { return actions; }
-    return MirCallHandoffCloneRowsStage(json, json_extent, start, end);
+    return MirCallHandoffCloneRowsStage(routines.source_json, routines.source_json_extent, start, end);
 }
 
 // The stage that refuses the program's call hand-off rows, or "" when every
@@ -327,8 +331,7 @@ func MirCallHandoffRoutineStage(json: String, json_extent: Int, routine_start: I
 func MirCallHandoffRowsRefusal(ref routines: MirProgramRoutineIndex) -> String {
     var routine: Int = 0;
     while routine < ArrayLength(routines.starts) && routine < ArrayLength(routines.ends) {
-        let stage: String = MirCallHandoffRoutineStage(routines.source_json, routines.source_json_extent,
-            routines.starts[routine], routines.ends[routine]);
+        let stage: String = MirCallHandoffRoutineStage(routines, routine);
         if stage != "" { return stage; }
         routine = routine + 1;
     }

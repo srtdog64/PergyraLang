@@ -519,7 +519,7 @@ func MirMachineLayerAdmitDocumentObserved(
         );
     return MirMachineLayerAdmitDocumentWithTopologyAndDeclarationsObserved(
         machine_declaration, document, domain_topology, declarations,
-        observe_pressure, true
+        observe_pressure, true, false
     );
 }
 
@@ -533,7 +533,7 @@ func MirMachineLayerAdmitDocumentWithTopologyObserved(
         BuildMirProgramDeclarationIndexFromTable(document.declarations);
     return MirMachineLayerAdmitDocumentWithTopologyAndDeclarationsObserved(
         machine_declaration, document, domain_topology, declarations,
-        observe_pressure, true
+        observe_pressure, true, false
     );
 }
 
@@ -543,7 +543,8 @@ func MirMachineLayerAdmitDocumentWithTopologyAndDeclarationsObserved(
     domain_topology: MirDomainTopologyFacts,
     declarations: MirProgramDeclarationIndex,
     observe_pressure: Bool,
-    expression_graphs_required: Bool
+    expression_graphs_required: Bool,
+    verify_sealed_reads: Bool
 ) -> Option<MirMachineLayerAdmittedJsonInput> {
     let domain_admission_opt: Option<MirDomainRuntimeAdmittedDocument> =
         MirDomainRuntimeAdmitDocumentWithTopologyAndDeclarations(
@@ -565,7 +566,7 @@ func MirMachineLayerAdmitDocumentWithTopologyAndDeclarationsObserved(
         observe_pressure, "consumer:input:machine-layer:routine-index:start"
     );
     let routines: MirProgramRoutineIndex = BuildMirProgramRoutineIndexFromTable(
-        document.routines, declarations
+        document.routines, declarations, verify_sealed_reads
     );
     if !routines.valid {
         return None;

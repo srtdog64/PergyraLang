@@ -5,6 +5,7 @@
 // does not rediscover array rows from the beginning of the JSON document.
 import "json_fact_read.pgy";
 import "program_routine_index_owner.pgy";
+import "program_sealed_member_read_owner.pgy";
 import "loop_flow_fact_owner.pgy";
 import "iteration_type_fact_owner.pgy";
 import "match_binding_local_fact_owner.pgy";
@@ -39,15 +40,22 @@ func BuildMirRoutineFactIndex(ref routines: MirProgramRoutineIndex, routine_row:
     if routine_row_ready {
         source_syntax_id = routines.source_syntax_ids[routine_row];
     }
+    // One walk reads the routine members below; it jumps over "blocks".
+    let routine_fields: Array<String> = ["function_param_flow_summary_count",
+        "resource_flow_symbol_count", "function_param_flow_summaries", "source_locals"];
+    var member_row: Int = 0 - 1;
+    if routine_row_ready { member_row = routine_row; }
+    let routine_members: MirProgramSealedMembers =
+        MirProgramRoutineMembers(routines, member_row, routine_fields);
     let iteration_type_facts: MirIterationTypeFacts = BuildMirIterationTypeFacts(
         routines.source_json, routines.source_json_extent, routine_start, routine_end, source_syntax_id);
-    let function_param_flow_summary_count: String = MirObjectNumberFactAtBounds(
-        routines.source_json, routines.source_json_extent, routine_start, routine_end, "function_param_flow_summary_count");
+    let function_param_flow_summary_count: String = MirProgramSealedMemberNumber(
+        routines, routine_members, routine_fields, "function_param_flow_summary_count");
     var function_param_flow_parameter_indices: Array<Int> = [];
     var function_param_flow_masks: Array<Int> = [];
     var function_param_flow_array_preserved: Array<Int> = [];
-    let resource_flow_symbol_declared_count: String = MirObjectNumberFactAtBounds(
-        routines.source_json, routines.source_json_extent, routine_start, routine_end, "resource_flow_symbol_count");
+    let resource_flow_symbol_declared_count: String = MirProgramSealedMemberNumber(
+        routines, routine_members, routine_fields, "resource_flow_symbol_count");
     var valid: Bool = routine_row_ready;
     var validation_stage: String = "ok";
     if !routine_row_ready { validation_stage = "program_structure"; }
@@ -114,8 +122,7 @@ func BuildMirRoutineFactIndex(ref routines: MirProgramRoutineIndex, routine_row:
     let loop_flow_state_pool_ids: Array<Int> = loop_facts.state_pool_ids;
     let loop_flow_facts_valid: Bool = loop_facts.valid;
     var flow_bounds: Array<Int> = [0, 0];
-    if MirObjectArrayBoundsAtBounds(
-        routines.source_json, routines.source_json_extent, routine_start, routine_end,
+    if MirProgramSealedMemberArrayBounds(routines, routine_members, routine_fields,
         "function_param_flow_summaries", flow_bounds) {
         var flow_cursor: Int = flow_bounds[0] + 1;
         var flow_row_bounds: Array<Int> = [0, 0];
@@ -250,7 +257,7 @@ func BuildMirRoutineFactIndex(ref routines: MirProgramRoutineIndex, routine_row:
     }
 
     var locals_bounds: Array<Int> = [0, 0];
-    if MirObjectArrayBoundsAtBounds(routines.source_json, routines.source_json_extent, routine_start, routine_end, "source_locals", locals_bounds) {
+    if MirProgramSealedMemberArrayBounds(routines, routine_members, routine_fields, "source_locals", locals_bounds) {
         var local_cursor: Int = locals_bounds[0] + 1;
         var local_bounds: Array<Int> = [0, 0];
         while JsonArrayNextObjectBounds(routines.source_json, routines.source_json_extent, local_cursor, locals_bounds[1], local_bounds) {

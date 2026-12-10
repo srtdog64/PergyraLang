@@ -4,6 +4,7 @@ import "direct_mir_scalar_cfg_range_local_ref_identity_owner.pgy";
 import "direct_mir_scalar_cfg_wire_local_ref_owner.pgy";
 import "../../../mir_lower/routine_fact_index_owner.pgy";
 import "../../../mir_lower/routine_instruction_use_fact_owner.pgy";
+import "../../../mir_lower/program_sealed_member_read_owner.pgy";
 
 func DirectMirScalarCfgRangeIterationFactsFromOwners(
     ref admitted: MirMachineLayerAdmittedJsonInput,
@@ -124,16 +125,12 @@ func DirectMirScalarCfgRangeIterationFactsFromOwners(
             MirRoutineInstructionFactBundleAtGlobal(
                 index.instruction_facts, branch_global
             );
-        let init_object: JsonObjectFactTable = JsonObjectFactTableFromBounds(
-            admitted.routines.source_json, admitted.routines.source_json_extent,
-            admitted.routines.instruction_starts[init_global],
-            admitted.routines.instruction_ends[init_global]
-        );
-        let branch_object: JsonObjectFactTable = JsonObjectFactTableFromBounds(
-            admitted.routines.source_json, admitted.routines.source_json_extent,
-            admitted.routines.instruction_starts[branch_global],
-            admitted.routines.instruction_ends[branch_global]
-        );
+        let init_object: JsonObjectFactTable = JsonObjectFactTable(true, admitted.routines.source_json,
+            admitted.routines.source_json_extent, admitted.routines.instruction_starts[init_global],
+            MirProgramInstructionObjectEnd(admitted.routines, init_global));
+        let branch_object: JsonObjectFactTable = JsonObjectFactTable(true, admitted.routines.source_json,
+            admitted.routines.source_json_extent, admitted.routines.instruction_starts[branch_global],
+            MirProgramInstructionObjectEnd(admitted.routines, branch_global));
         var start: String = "0";
         var stop: String = "";
         var iterable_type: String = "";

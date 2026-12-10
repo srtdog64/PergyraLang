@@ -32,7 +32,9 @@ func StepProbeWithForeignTarget(
         routines.instruction_machine_contact_starts,
         routines.instruction_machine_contact_ends,
         routines.instruction_machine_layer_starts,
-        routines.instruction_machine_layer_ends, routines.instruction_expressions);
+        routines.instruction_machine_layer_ends, routines.instruction_expressions,
+        routines.routine_blocks_starts, routines.routine_blocks_ends,
+        routines.verify_sealed_reads);
 }
 
 func Main() -> Void with caps env, io_read {

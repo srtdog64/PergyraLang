@@ -80,14 +80,15 @@ func DriverRung2InstalledPublishDirectMir(
     input_path: String,
     output_path: String,
     direct_request: DriverRung2DirectMirRequest,
-    observe_pressure: Bool, ref compatibility_view: CompilerCompatibilityExecutionView
+    observe_pressure: Bool, verify_reuse: Bool,
+    ref compatibility_view: CompilerCompatibilityExecutionView
 ) -> Void with caps io_read, io_write {
     if !CompilerCompatibilityExecutionViewReady(compatibility_view) { Die("compatibility execution view is invalid at artifact/package boundary"); }
     let outcome: DriverRung2ExecutionOutcome =
         EmitDirectMirThroughPgyCompilerWorld(
             compiler_world, input_path, output_path,
             SelfHostMachineLayerDeclarationEmpty(), direct_request,
-            observe_pressure
+            observe_pressure, verify_reuse
         );
     let projection: String =
         DriverRung2DirectMirRequestProjection(direct_request);

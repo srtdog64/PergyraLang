@@ -3,6 +3,7 @@ import "program_routine_index_owner.pgy";
 import "expression_graph_sequence_owner.pgy";
 import "declaration_method_contract_fact_owner.pgy";
 import "../hir/ast_text_scan_owner.pgy";
+import "program_sealed_member_read_owner.pgy";
 
 struct MirIntentActionGraphFact {
     ok: Bool;
@@ -28,11 +29,9 @@ func MirIntentActionGraphFromInstruction(
         ArrayLength(routines.instruction_starts) {
         return MirIntentActionGraphFact(false, "", "", "", 0);
     }
-    let instruction: JsonObjectFactTable = JsonObjectFactTableFromBounds(
-        routines.source_json, routines.source_json_extent,
-        routines.instruction_starts[instruction_global_row],
-        routines.instruction_ends[instruction_global_row]
-    );
+    let instruction: JsonObjectFactTable = JsonObjectFactTable(true, routines.source_json,
+        routines.source_json_extent, routines.instruction_starts[instruction_global_row],
+        MirProgramInstructionObjectEnd(routines, instruction_global_row));
     let graph: JsonObjectFactTable = JsonObjectFactObjectTable(
         instruction, "expr0_graph"
     );
