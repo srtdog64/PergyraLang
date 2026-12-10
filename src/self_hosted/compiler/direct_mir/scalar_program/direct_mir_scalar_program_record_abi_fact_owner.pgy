@@ -2,6 +2,8 @@
 // Zero ID is an admitted absence, never permission to reconstruct a layout.
 import "../direct_mir_nominal_declaration_abi_fact_owner.pgy";
 import "../direct_mir_nominal_abi_row_identity_owner.pgy";
+import "../direct_mir_instruction_abi_absence_owner.pgy";
+import "../../../mir_lower/abi_layout_admission_fact_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_hash_owner.pgy";
 
 struct DirectMirScalarProgramRecordAbiCarriage {
@@ -12,6 +14,27 @@ struct DirectMirScalarProgramRecordAbiCarriage {
     let field_offsets: Array<Int>;
     let field_sizes: Array<Int>;
     let field_aligns: Array<Int>;
+}
+
+func DirectMirScalarProgramRecordAbiInstructionMatches(
+    ref fact: DirectMirScalarProgramRecordAbiCarriage, row: Int,
+    json: String, json_extent: Int, ref capture: MirRoutineInstructionScalarCapture
+) -> Bool {
+    if fact.layout_ids[row] <= 0 {
+        return DirectMirInstructionHasNoPhysicalAbi(
+            json, json_extent, capture, capture.abi_type_name);
+    }
+    let physical: Option<MirAbiLayoutRowCapture> =
+        MirCapturedRequiredAbiLayoutRowAdmission(
+            json, json_extent, capture.abi_type_name, capture.abi_type_value_ready,
+            capture.abi_type_start, capture.abi_type_end,
+            capture.abi_layout_id_start, capture.abi_layout_id_end,
+            capture.abi_layout_required_start, capture.abi_layout_required_end,
+            capture.abi_layout_start, capture.abi_layout_end);
+    if !IsSome(physical) { return false; }
+    let captured: MirAbiLayoutRowCapture = UnwrapOption(physical);
+    return MirAbiLayoutIdFromCapture(captured) == fact.layout_ids[row] &&
+        DirectMirAbiRowIdentityText(captured) == fact.row_keys[row];
 }
 
 func DirectMirScalarProgramRecordAbiCarriageEmpty(

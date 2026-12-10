@@ -1,6 +1,8 @@
 import "../../../src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_logical_record_validation_receipt_owner.pgy";
 
-func LogicalRecordLookupProbe(digest_override: Int) -> DirectMirScalarProgramLogicalRecordFact {
+func LogicalRecordLookupWithReceipt(
+    digest_override: Int, receipt: DirectMirScalarProgramLogicalRecordValidationReceipt
+) -> DirectMirScalarProgramLogicalRecordFact {
     let absence: DirectMirNominalDeclarationAbiFact =
         InvalidDirectMirNominalDeclarationAbiFact();
     let physical: DirectMirScalarProgramRecordAbiCarriage =
@@ -9,8 +11,7 @@ func LogicalRecordLookupProbe(digest_override: Int) -> DirectMirScalarProgramLog
         DirectMirScalarProgramLogicalRecordFact(
             true, 0, true, [7], ["Record"], [31], [0], [1],
             ["value"], ["Int"], [""], [1001], [0], physical,
-            DirectMirIdentityCellFactsEmpty(),
-            DirectMirScalarProgramLogicalRecordValidationReceiptEmpty()
+            DirectMirIdentityCellFactsEmpty(), receipt
         );
     var digest: Int = DirectMirScalarProgramLogicalRecordFactDigest(source);
     if digest_override > 0 { digest = digest_override; }
@@ -26,25 +27,10 @@ func LogicalRecordLookupAdmit(
     verify_reuse: Bool
 ) -> DirectMirScalarProgramLogicalRecordFact {
     let source: DirectMirScalarProgramLogicalRecordFact =
-        LogicalRecordLookupProbe(0);
+        LogicalRecordLookupWithReceipt(0, DirectMirScalarProgramLogicalRecordValidationReceiptEmpty());
     return LogicalRecordLookupWithReceipt(0,
         DirectMirScalarProgramLogicalRecordValidationReceiptFromFact(
             source, verify_reuse));
-}
-
-func LogicalRecordLookupWithReceipt(
-    digest_override: Int,
-    receipt: DirectMirScalarProgramLogicalRecordValidationReceipt
-) -> DirectMirScalarProgramLogicalRecordFact {
-    let source: DirectMirScalarProgramLogicalRecordFact =
-        LogicalRecordLookupProbe(digest_override);
-    return DirectMirScalarProgramLogicalRecordFact(
-        source.valid, source.digest, source.present, source.declaration_rows,
-        source.names, source.source_syntax_ids, source.field_starts,
-        source.field_counts, source.field_names, source.field_types,
-        source.field_dependency_types, source.field_source_syntax_ids,
-        source.field_payload_free_enums, source.physical,
-        source.identity_cells, receipt);
 }
 
 // The production fact with an emptied name index in its receipt: the
@@ -53,7 +39,7 @@ func LogicalRecordLookupEmptiedNameIndex(
     verify_reuse: Bool
 ) -> DirectMirScalarProgramLogicalRecordFact {
     let source: DirectMirScalarProgramLogicalRecordFact =
-        LogicalRecordLookupProbe(0);
+        LogicalRecordLookupWithReceipt(0, DirectMirScalarProgramLogicalRecordValidationReceiptEmpty());
     let sealed: DirectMirScalarProgramLogicalRecordValidationReceipt =
         DirectMirScalarProgramLogicalRecordValidationReceiptFromFact(
             source, false);
@@ -67,7 +53,7 @@ func LogicalRecordLookupEmptiedNameIndex(
 func LogicalRecordLookupChangedVerification(
 ) -> DirectMirScalarProgramLogicalRecordFact {
     let source: DirectMirScalarProgramLogicalRecordFact =
-        LogicalRecordLookupProbe(0);
+        LogicalRecordLookupWithReceipt(0, DirectMirScalarProgramLogicalRecordValidationReceiptEmpty());
     let receipt: DirectMirScalarProgramLogicalRecordValidationReceipt =
         DirectMirScalarProgramLogicalRecordValidationReceiptFromFact(
             source, true);
@@ -99,10 +85,10 @@ func Main() -> Void with caps env {
         return;
     }
     let valid: DirectMirScalarProgramLogicalRecordFact =
-        LogicalRecordLookupProbe(0);
+        LogicalRecordLookupWithReceipt(0, DirectMirScalarProgramLogicalRecordValidationReceiptEmpty());
     let bad_digest: Int = valid.digest + 1;
     let corrupt: DirectMirScalarProgramLogicalRecordFact =
-        LogicalRecordLookupProbe(bad_digest);
+        LogicalRecordLookupWithReceipt(bad_digest, valid.validation);
     Log(ToString(DirectMirScalarProgramLogicalRecordFactReady(valid)));
     Log(ToString(DirectMirScalarProgramLogicalRecordTypeReady(valid, "Record")));
     Log(ToString(!DirectMirScalarProgramLogicalRecordTypeReady(valid, "Missing")));

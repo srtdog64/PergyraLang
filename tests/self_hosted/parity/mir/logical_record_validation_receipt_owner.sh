@@ -17,13 +17,9 @@ sha256sum "$PGY" "$ROOT_DIR/$SOURCE" >"$WORK/input.sha256"
 verify_refusal() {
     local backend="$1" mode="$2" diagnostic="$3"
     local log="$WORK/$backend.$mode.raw"
-    if timeout 30s "$WORK/$backend.exe" "$mode" >"$log" 2>&1; then
-        fail "$backend $mode did not stop"
-    fi
-    grep -Fq "MIR-LOWER ERROR: $diagnostic" "$log" || {
-        cat "$log" >&2
-        fail "$backend $mode stopped without the divergence diagnostic"
-    }
+    timeout 30s "$WORK/$backend.exe" "$mode" >"$log" 2>&1 && fail "$backend $mode did not stop"
+    grep -Fq "MIR-LOWER ERROR: $diagnostic" "$log" ||
+        fail "$backend $mode stopped without the divergence diagnostic (see $log)"
 }
 for backend in c llvm; do
     output="$REL/$backend.exe"

@@ -619,22 +619,8 @@ func DirectMirScalarProgramLogicalRecordInstructionReady(
         }
         return true;
     }
-    if fact.physical.layout_ids[row] > 0 {
-        let physical: Option<MirAbiLayoutRowCapture> =
-            MirCapturedRequiredAbiLayoutRowAdmission(
-                json, json_extent, capture.abi_type_name, capture.abi_type_value_ready,
-                capture.abi_type_start, capture.abi_type_end,
-                capture.abi_layout_id_start, capture.abi_layout_id_end,
-                capture.abi_layout_required_start,
-                capture.abi_layout_required_end, capture.abi_layout_start,
-                capture.abi_layout_end);
-        if !IsSome(physical) { return false; }
-        let captured: MirAbiLayoutRowCapture = UnwrapOption(physical);
-        return MirAbiLayoutIdFromCapture(captured) == fact.physical.layout_ids[row] &&
-            DirectMirAbiRowIdentityText(captured) == fact.physical.row_keys[row];
-    }
-    return DirectMirInstructionHasNoPhysicalAbi(
-        json, json_extent, capture, capture.abi_type_name);
+    return DirectMirScalarProgramRecordAbiInstructionMatches(
+        fact.physical, row, json, json_extent, capture);
 }
 
 func DirectMirScalarProgramLogicalRecordParameterAbiReady(
