@@ -5,6 +5,7 @@ import "../../../semantic/array_type_shape_owner.pgy";
 import "../../../semantic/wrapper_type_owner.pgy";
 import "../../../codegen/runtime_abi/hashmap_runtime_owner.pgy";
 import "../../../codegen/runtime_abi/hashmap_llvm_runtime_owner.pgy";
+import "../direct_mir_identity_cell_fact_owner.pgy";
 
 func DirectMirScalarProgramMarkLogicalRecordArrayUses(
     ref fact: DirectMirScalarProgramLogicalRecordFact, ref types: Array<String>,
@@ -175,6 +176,21 @@ func DirectMirScalarProgramLogicalRecordTypeReferencesAdd(
     while row < ArrayLength(type_names) {
         if !DirectMirScalarProgramLogicalRecordReferenceAdd(
             declarations, type_names[row], referenced_rows) { return false; }
+        row = row + 1;
+    }
+    return true;
+}
+
+// The cell embeds its projection records even when no instruction reads them.
+func DirectMirScalarProgramLogicalRecordProjectionReferencesAdd(
+    ref declarations: MirProgramDeclarationIndex, ref cells: DirectMirIdentityCellFacts,
+    inout referenced_rows: Array<Int>
+) -> Bool {
+    var row: Int = 0;
+    while row < ArrayLength(cells.field_types) {
+        if DirectMirIdentityCellProjectionSlot(cells.field_kinds[row]) &&
+            !DirectMirScalarProgramLogicalRecordReferenceAdd(
+                declarations, cells.field_types[row], referenced_rows) { return false; }
         row = row + 1;
     }
     return true;

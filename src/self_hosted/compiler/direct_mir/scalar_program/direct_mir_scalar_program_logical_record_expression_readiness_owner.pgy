@@ -4,6 +4,7 @@ import "direct_mir_scalar_program_logical_record_fact_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_index_expression_owner.pgy";
 import "direct_mir_scalar_program_lane_site_owner.pgy";
 import "direct_mir_scalar_program_nested_array_literal_operand_owner.pgy";
+import "../direct_mir_identity_cell_type_join_owner.pgy";
 func DirectMirScalarProgramLogicalRecordArgumentRows(
     ref facts: DirectMirScalarProgramExpressionSet, node: Int) -> Array<Int> {
     var rows: Array<Int> = DirectMirScalarProgramNaryOperandRows(facts.nary_operands, node);
@@ -64,17 +65,14 @@ func DirectMirScalarProgramLogicalRecordReadyForExpressions(
         if kind == DirectMirScalarProgramExprIdentityCellConstructor() {
             let cell: Int = DirectMirIdentityCellRow(fact.identity_cells, expressions.node_types[node]);
             let arguments: Array<Int> = DirectMirScalarProgramLogicalRecordArgumentRows(expressions, node);
-            if cell < 0 || ArrayLength(arguments) != fact.identity_cells.field_counts[cell] { return false; }
-            var ordinal: Int = 0;
-            while ordinal < ArrayLength(arguments) {
-                if expressions.node_types[arguments[ordinal]] != DirectMirIdentityCellFieldType(
-                        fact.identity_cells, expressions.node_types[node], ordinal) { return false; }
-                ordinal = ordinal + 1;
-            }
+            if cell < 0 || ArrayLength(arguments) !=
+                DirectMirIdentityCellConstructorArgumentCount(fact.identity_cells, cell) ||
+                !DirectMirIdentityCellConstructorPrefixReady(
+                    fact.identity_cells, cell, expressions.node_types, arguments) { return false; }
         } else if kind == DirectMirScalarProgramExprIdentityCellMember() {
             let left: Int = expressions.node_lefts[node];
-            if left < 0 || expressions.node_types[node] != DirectMirIdentityCellFieldType(
-                    fact.identity_cells, expressions.node_types[left], expressions.node_member_ordinals[node]) { return false; }
+            if left < 0 || expressions.node_types[node] != DirectMirIdentityCellReadableFieldType(
+                    fact, expressions.node_types[left], expressions.node_member_ordinals[node]) { return false; }
         } else if kind == DirectMirScalarProgramExprLogicalRecordConstructor() {
             let record_type: String = expressions.node_types[node];
             let record: Int = DirectMirScalarProgramLogicalRecordRow(fact, record_type);

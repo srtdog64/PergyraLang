@@ -417,7 +417,9 @@ func DirectMirScalarProgramLogicalRecordFactFromAdmitted(
         !DirectMirScalarProgramLogicalRecordTypeReferencesAdd(admitted.domain_runtime_admission.declarations,
             admitted.routines.instruction_abi_type_names, referenced_rows) ||
         !DirectMirScalarProgramLogicalRecordTypeReferencesAdd(admitted.domain_runtime_admission.declarations,
-            referenced_enum.variant_param_types, referenced_rows) {
+            referenced_enum.variant_param_types, referenced_rows) ||
+        !DirectMirScalarProgramLogicalRecordProjectionReferencesAdd(admitted.domain_runtime_admission.declarations,
+            cells, referenced_rows) {
         return DirectMirScalarProgramLogicalRecordFactInvalid();
     }
     var reference: Int = 0;

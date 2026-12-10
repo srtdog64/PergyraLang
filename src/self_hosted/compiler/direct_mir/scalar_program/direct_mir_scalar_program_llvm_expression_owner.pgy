@@ -177,7 +177,7 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
                 type_name = expressions.node_types[expressions.node_lefts[node]];
             }
             let cell: DirectMirScalarProgramLlvmStringExpression = DirectMirIdentityCellLlvmExpression(
-                logical_record.identity_cells, referenced_enum,
+                logical_record, referenced_enum,
                 kind, node, result, type_name, left, arguments,
                 expressions.node_member_ordinals[node]);
             if !cell.valid { return DirectMirScalarProgramLlvmExpression(false, "", "", ""); }

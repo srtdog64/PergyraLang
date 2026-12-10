@@ -43,7 +43,7 @@ func DirectMirIdentityCellLlvmStore(
         DirectMirIdentityCellLlvmType(plan.program.logical_record.identity_cells, type_name) +
         ", ptr %pgy.param.0, i32 0, i32 " + ToString(member) + "\n  store " +
         DirectMirIdentityCellLlvmFieldType(
-            plan.program.logical_record.identity_cells,
+            plan.program.logical_record,
             plan.program.referenced_enum, field_type) + " " + value.value +
         ", ptr " + address + "\n";
     if result >= 0 { output = output + "  store ptr %pgy.param.0, ptr %pgy.local." + ToString(plan.value_local_rows[result]) + ", align 8\n"; }

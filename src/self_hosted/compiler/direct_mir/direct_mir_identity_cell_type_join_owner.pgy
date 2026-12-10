@@ -2,6 +2,7 @@
 
 import "direct_mir_identity_cell_fact_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_payload_enum_option_type_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_logical_record_fact_owner.pgy";
 
 func DirectMirIdentityCellValueFieldTypeReady(
     ref cells: DirectMirIdentityCellFacts,
@@ -19,20 +20,69 @@ func DirectMirIdentityCellValueFieldTypeReady(
 }
 
 func DirectMirIdentityCellFieldTypesReady(
-    ref cells: DirectMirIdentityCellFacts,
+    ref records: DirectMirScalarProgramLogicalRecordFact,
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact
 ) -> Bool {
-    if !DirectMirIdentityCellFactsReady(cells) ||
+    if !DirectMirIdentityCellFactsReady(records.identity_cells) ||
         !DirectMirScalarProgramReferencedEnumFactReady(referenced_enum) {
         return false;
     }
     var row: Int = 0;
-    while row < ArrayLength(cells.field_types) {
-        if !DirectMirIdentityCellValueFieldTypeReady(
-                cells, referenced_enum, cells.field_types[row]) {
+    while row < ArrayLength(records.identity_cells.field_types) {
+        let field_type: String = records.identity_cells.field_types[row];
+        if DirectMirIdentityCellProjectionSlot(records.identity_cells.field_kinds[row]) {
+            if DirectMirScalarProgramLogicalRecordRow(records, field_type) < 0 { return false; }
+        } else if !DirectMirIdentityCellValueFieldTypeReady(
+                records.identity_cells, referenced_enum, field_type) {
             return false;
         }
         row = row + 1;
     }
     return true;
+}
+
+func DirectMirIdentityCellReadableFieldType(
+    ref records: DirectMirScalarProgramLogicalRecordFact, owner_type: String, ordinal: Int
+) -> String {
+    let cell: Int = DirectMirIdentityCellRow(records.identity_cells, owner_type);
+    if cell < 0 || ordinal < 0 || ordinal >= records.identity_cells.field_counts[cell] { return ""; }
+    let field: Int = records.identity_cells.field_starts[cell] + ordinal;
+    let type_name: String = records.identity_cells.field_types[field];
+    if !DirectMirIdentityCellProjectionSlot(records.identity_cells.field_kinds[field]) { return type_name; }
+    // An inactive projection may reserve storage for Strings. A whole-record
+    // read can publish those fields, so require valid zero values throughout.
+    let record: Int = DirectMirScalarProgramLogicalRecordRow(records, type_name);
+    if record < 0 { return ""; }
+    var member: Int = records.field_starts[record];
+    let end: Int = member + records.field_counts[record];
+    while member < end {
+        let member_type: String = records.field_types[member];
+        if member_type != CompilerAbiLayoutIntTypeName() &&
+            member_type != CompilerAbiLayoutBoolTypeName() { return ""; }
+        member = member + 1;
+    }
+    return type_name;
+}
+
+// The expression builder sees successive prefixes of a constructor call.
+// The sealed graph also requires the prefix to contain every input field.
+func DirectMirIdentityCellConstructorPrefixReady(
+    ref cells: DirectMirIdentityCellFacts, cell: Int,
+    ref node_types: Array<String>, ref arguments: Array<Int>
+) -> Bool {
+    if cell < 0 || cell >= ArrayLength(cells.field_counts) { return false; }
+    let start: Int = cells.field_starts[cell];
+    let count: Int = ArrayLength(arguments);
+    var ordinal: Int = 0;
+    var argument: Int = 0;
+    while ordinal < cells.field_counts[cell] && argument < count {
+        if DirectMirIdentityCellConstructorFieldIsArgument(cells, cell, ordinal) {
+            let node: Int = arguments[argument];
+            if node < 0 || node >= ArrayLength(node_types) ||
+                node_types[node] != cells.field_types[start + ordinal] { return false; }
+            argument = argument + 1;
+        }
+        ordinal = ordinal + 1;
+    }
+    return argument == count;
 }

@@ -1,0 +1,35 @@
+object Settings {
+    level: Int;
+    enabled: Bool;
+}
+
+subject Worker {
+    var calls: Int;
+}
+
+tobject Packet {
+    count: Int;
+}
+
+object ProjectionText {
+    title: String;
+}
+
+zone Scope {
+    object slot configuration: Settings
+    subject slot worker: Worker
+    tobject slot packet: Packet
+    object slot text: ProjectionText
+}
+
+func Observe(scope: Scope) -> Int {
+    Log(scope.configuration.level);
+    Log(scope.configuration.enabled);
+    Log(scope.packet.count);
+    return scope.worker.calls;
+}
+
+func Main() -> Void {
+    let scope = Scope(Worker(10));
+    Log(Observe(scope));
+}

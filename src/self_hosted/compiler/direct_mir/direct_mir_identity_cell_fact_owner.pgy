@@ -6,6 +6,7 @@
 import "../../mir_lower/program_declaration_index_owner.pgy";
 import "../../mir_lower/abi_layout_fact_owner.pgy";
 import "../../semantic/callable_receiver_carriage_policy_owner.pgy";
+import "../../semantic/nominal_constructor_argument_policy_owner.pgy";
 import "../../mir/declaration_wire_kind_owner.pgy";
 import "scalar_cfg/direct_mir_scalar_cfg_hash_owner.pgy";
 import "direct_mir_exact_json_array_cardinality_owner.pgy";
@@ -67,12 +68,42 @@ func DirectMirIdentityCellNominalKindReady(nominal_kind: String) -> Bool {
         nominal_kind == "zone" || nominal_kind == "world";
 }
 
+func DirectMirIdentityCellProjectionSlot(field_kind: String) -> Bool {
+    return field_kind == NominalFieldKindObjectSlot() ||
+        field_kind == NominalFieldKindTObjectSlot();
+}
+
+// The admitted row retains physical order; projection slots have no source
+// argument. The same semantic policy drives front-end constructor admission.
+func DirectMirIdentityCellConstructorFieldIsArgument(
+    ref fact: DirectMirIdentityCellFacts, row: Int, ordinal: Int
+) -> Bool {
+    return SemanticNominalConstructorFieldIsArgument(fact.nominal_kinds[row],
+        fact.field_kinds[fact.field_starts[row] + ordinal]);
+}
+
+func DirectMirIdentityCellConstructorArgumentCount(
+    ref fact: DirectMirIdentityCellFacts, row: Int
+) -> Int {
+    if fact.nominal_kinds[row] != "zone" { return fact.field_counts[row]; }
+    var count: Int = 0;
+    var ordinal: Int = 0;
+    while ordinal < fact.field_counts[row] {
+        if DirectMirIdentityCellConstructorFieldIsArgument(fact, row, ordinal) {
+            count = count + 1;
+        }
+        ordinal = ordinal + 1;
+    }
+    return count;
+}
+
 func DirectMirIdentityCellFieldCarriageReady(
     owner_kind: String, field_kind: String, field_type: String,
     target_kind: String
 ) -> Bool {
     if owner_kind == "zone" {
-        return field_kind == "subject_slot" && target_kind == "subject";
+        return (field_kind == NominalFieldKindSubjectSlot() && target_kind == "subject") ||
+            (DirectMirIdentityCellProjectionSlot(field_kind) && target_kind == "" && field_type != "");
     }
     if owner_kind == "world" {
         return field_kind == "world_zone" && target_kind == "zone";
@@ -80,6 +111,34 @@ func DirectMirIdentityCellFieldCarriageReady(
     return field_kind == "field" && field_type != "" &&
         target_kind != "subject" && target_kind != "zone" &&
         target_kind != "world";
+}
+
+// Admit physical fields with the native zeroed layout. Reading a projection
+// requires a separate value check, since a zeroed String has no backing.
+func DirectMirIdentityCellStaticProjectionReady(
+    ref fields: MirProgramDeclarationFieldIdentityIndex, declaration: Int, slot_kind: String
+) -> Bool {
+    if declaration < 0 { return false; }
+    let kind: String = fields.declaration_nominal_kinds[declaration];
+    if (slot_kind == NominalFieldKindObjectSlot() && kind != "object") ||
+        (slot_kind == NominalFieldKindTObjectSlot() && kind != "tobject") { return false; }
+    var lower: Int = 0;
+    var upper: Int = ArrayLength(fields.field_owner_indices);
+    while lower < upper {
+        let center: Int = lower + (upper - lower) / 2;
+        if fields.field_owner_indices[center] < declaration { lower = center + 1; }
+        else { upper = center; }
+    }
+    var field: Int = lower;
+    while field < ArrayLength(fields.field_owner_indices) && fields.field_owner_indices[field] == declaration {
+        let type_name: String = fields.field_type_names[field];
+        if fields.field_kinds[field] != NominalFieldKindField() ||
+            (type_name != CompilerAbiLayoutIntTypeName() &&
+             type_name != CompilerAbiLayoutBoolTypeName() &&
+             type_name != CompilerAbiLayoutStringTypeName()) { return false; }
+        field = field + 1;
+    }
+    return field > lower;
 }
 
 func DirectMirIdentityCellFactsReady(ref fact: DirectMirIdentityCellFacts) -> Bool {
@@ -248,6 +307,7 @@ func DirectMirIdentityCellFactsFromDeclarations(
         }
         let syntax: Int = DirectMirIdentityCellEnvelopeSyntaxId(json, json_extent, declarations, row);
         var supported: Bool = syntax > 0 && cursor > start;
+        var subject_slot: Bool = false;
         var field: Int = start;
         while field < cursor {
             if !MirProgramDeclarationFieldIdentityPositiveDecimal(
@@ -260,16 +320,21 @@ func DirectMirIdentityCellFactsFromDeclarations(
             if target_row >= 0 {
                 target_kind = declarations.nominal_kinds[target_row];
             }
-            if !DirectMirIdentityCellFieldCarriageReady(
-                    declarations.nominal_kinds[row],
-                    declarations.field_identities.field_kinds[field],
+            let field_kind: String = declarations.field_identities.field_kinds[field];
+            subject_slot = subject_slot || field_kind == NominalFieldKindSubjectSlot();
+            if declarations.nominal_kinds[row] == "zone" && DirectMirIdentityCellProjectionSlot(field_kind) {
+                if !DirectMirIdentityCellStaticProjectionReady(declarations.field_identities, target_row, field_kind) {
+                    supported = false;
+                }
+            } else if !DirectMirIdentityCellFieldCarriageReady(
+                    declarations.nominal_kinds[row], field_kind,
                     declarations.field_identities.field_type_names[field],
                     target_kind) {
                 supported = false;
             }
             field = field + 1;
         }
-        if supported {
+        if supported && (declarations.nominal_kinds[row] != "zone" || subject_slot) {
             ArrayPush(names, declarations.names[row]);
             ArrayPush(declaration_rows, row); ArrayPush(source_syntax_ids, syntax);
             ArrayPush(nominal_kinds, declarations.nominal_kinds[row]);

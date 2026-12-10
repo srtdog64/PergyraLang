@@ -87,6 +87,10 @@ func DirectMirScalarProgramLogicalRecordCloneReady(
         return false;
     }
     let cell: Int = DirectMirIdentityCellRow(fact.identity_cells, record_type);
+    if cell >= 0 && DirectMirIdentityCellConstructorArgumentCount(fact.identity_cells, cell) != count {
+        // A copy must preserve projection state, not construct its default.
+        return false;
+    }
     var ordinal: Int = 0;
     while ordinal < count {
         let field_type: String = DirectMirScalarProgramCloneFieldType(

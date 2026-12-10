@@ -188,7 +188,7 @@ func DirectMirScalarProgramRouteAdmissionFromAdmitted(
             "scalar-program-route", "logical-record", -1, "", -1, "", "");
     }
     if !DirectMirIdentityCellFieldTypesReady(
-            identity_cells, referenced_enum) {
+            logical_record, referenced_enum) {
         return DirectMirScalarProgramRouteAdmissionRejected(
             "identity-cell", "field-type-join", -1, "", -1, "", "");
     }

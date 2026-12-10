@@ -103,6 +103,47 @@ run_identity_mir_case zone \
 run_identity_mir_case world \
     "$ROOT_DIR/tests/self_hosted/fixtures/domain_runtime_world_zone_identity_parameter.pgy" \
     CartWorld 1
+PROJECTION_CONSTRUCTOR_SOURCE="$ROOT_DIR/tests/self_hosted/fixtures/domain_runtime_zone_projection_constructor.pgy"
+PROJECTION_CONSTRUCTOR_EXPECTED=$'0\nfalse\n0\n10'
+run_identity_mir_case zone-projections "$PROJECTION_CONSTRUCTOR_SOURCE" \
+    Scope "$PROJECTION_CONSTRUCTOR_EXPECTED"
+
+# Projection fields belong to the zone topology, so positional arguments
+# cannot replace them even when their nominal type matches the slot.
+projection_explicit_source="$IDENTITY_MIR_DIR/zone-projection-explicit.pgy"
+projection_explicit_mir="$IDENTITY_MIR_DIR/zone-projection-explicit.json"
+sed 's/Scope(Worker(10))/Scope(Settings(5, true), Worker(10))/' \
+    "$PROJECTION_CONSTRUCTOR_SOURCE" >"$projection_explicit_source"
+rm -f "$projection_explicit_mir"
+if "$SELF_DRIVER" --emit-mir-json-verified "${projection_explicit_source#"$ROOT_DIR/"}" \
+    -o "${projection_explicit_mir#"$ROOT_DIR/"}" \
+    >"$IDENTITY_MIR_DIR/projection-explicit.log" 2>&1; then
+    echo "zone constructor accepted an explicit projection argument" >&2
+    exit 1
+fi
+grep -Fq 'Code: call_arity_mismatch' "$IDENTITY_MIR_DIR/projection-explicit.log"
+[[ ! -e "$projection_explicit_mir" ]]
+
+# The inactive projection reserves space for a String, but cannot supply a
+# String value before the owning topology initializes it.
+projection_read_source="$IDENTITY_MIR_DIR/zone-projection-read.pgy"
+projection_read_mir="$IDENTITY_MIR_DIR/zone-projection-read.json"
+sed '/Log(scope.configuration.level);/a\    Log(StringLength(scope.text.title));' \
+    "$PROJECTION_CONSTRUCTOR_SOURCE" >"$projection_read_source"
+"$SELF_DRIVER" --emit-mir-json-verified "${projection_read_source#"$ROOT_DIR/"}" \
+    >"$projection_read_mir"
+for backend in c llvm; do
+    projection_read_out="$IDENTITY_MIR_DIR/zone-projection-read.$backend"
+    rm -f "$projection_read_out"
+    if "$SELF_DRIVER" --mir-json-backend="$backend" "${projection_read_mir#"$ROOT_DIR/"}" \
+        -o "${projection_read_out#"$ROOT_DIR/"}" \
+        >"$IDENTITY_MIR_DIR/projection-read.$backend.log" 2>&1; then
+        echo "$backend published a read from an inactive String projection" >&2
+        exit 1
+    fi
+    grep -Fq 'stage=logical-record-member' "$IDENTITY_MIR_DIR/projection-read.$backend.log"
+    [[ ! -e "$projection_read_out" ]]
+done
 
 run_public_identity_case() {
     local label="$1"
@@ -124,5 +165,6 @@ run_public_identity_case zone \
     "$ROOT_DIR/tests/self_hosted/fixtures/domain_runtime_zone_parameter_identity.pgy" 7
 run_public_identity_case world \
     "$ROOT_DIR/tests/self_hosted/fixtures/domain_runtime_world_zone_identity_parameter.pgy" 1
+run_public_identity_case zone-projections "$PROJECTION_CONSTRUCTOR_SOURCE" "$PROJECTION_CONSTRUCTOR_EXPECTED"
 
 echo "[domain-runtime-zone-identity-direct-mir] self MIR + installed C/LLVM MIR backends + public C/LLVM default Zone/World identity and value-carriage refusal: PASS"

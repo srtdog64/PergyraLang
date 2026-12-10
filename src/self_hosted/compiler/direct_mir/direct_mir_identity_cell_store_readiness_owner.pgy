@@ -31,8 +31,11 @@ func DirectMirIdentityCellStoreReady(
         plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprIdentityCellMember() { return false; }
     let receiver: Int = plan.program.expressions.node_lefts[root];
     let member: Int = plan.operation_right_locals[operation];
+    let cell: Int = DirectMirIdentityCellRow(plan.program.logical_record.identity_cells, type_name);
     let field_type: String = DirectMirIdentityCellFieldType(plan.program.logical_record.identity_cells, type_name, member);
-    if receiver < 0 || receiver >= root || field_type == "" ||
+    if receiver < 0 || receiver >= root || field_type == "" || cell < 0 ||
+        DirectMirIdentityCellProjectionSlot(plan.program.logical_record.identity_cells.
+            field_kinds[plan.program.logical_record.identity_cells.field_starts[cell] + member]) ||
         plan.program.expressions.node_types[receiver] != type_name ||
         plan.program.expressions.node_member_ordinals[root] != member ||
         plan.program.expressions.node_kinds[receiver] != DirectMirScalarProgramExprParameter() ||
