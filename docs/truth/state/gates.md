@@ -1,14 +1,18 @@
 # Gates
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-10 KST. Exact published revision and workflow are in
+Checked 2026-12-11 KST. Exact published revision and workflow are in
 [main](main.md).
 
 | Gate | Observed result |
 |---|---|
-| Published baseline fixed point | `gen2 == gen3` on the [green baseline](main.md). The local driver fixed point at `101942109` is 232,916 lines ([run](../evidence/2026-12-09_general_route_record_walks_and_binding_local_refs.md)) |
-| Local integration at `101942109` | Native build, codegen bootstrap (gen2 == gen3, 130,464 lines), installed driver build, the native oracle, the 2,746-program sweep and the full driver bootstrap passed; the local `ci-push-linux` suite, all three shards, passed 153 of 153 steps ([run](../evidence/2026-12-09_general_route_record_walks_and_binding_local_refs.md)) |
-| Full driver self-compile | gen2 had stopped at five `alias_assignment_restoration` refusals in one routine, caused by a landed copy the round trip reads as a fresh value. The routine now reads the moved local ([run](../evidence/2026-12-08_destructure_route_and_platform_full_repairs.md)) |
+| Published baseline fixed point | `gen2 == gen3` on the [green baseline](main.md). The [local run](../evidence/2026-12-10_wrapped_array_returns_and_declared_option_locals.md) recorded the codegen fixed point at 130,864 lines for `c8f70406d` |
+| Local integration at `c8f70406d` | The [run](../evidence/2026-12-10_wrapped_array_returns_and_declared_option_locals.md) records the native build, installed-driver build, native oracle and 2,746-program sweep. Its `ci-push-linux` result and full driver fixed-point receipt are open |
+| Cell Clone and fixed replay at `7a955eb9b` | Release installer and C/LLVM Clone parity under ASan/LSan passed. Both fixed backends reached the same Intent LocalRef refusal. [Run](../evidence/2026-12-11_cell_clone_ownership_and_intent_boundary.md) |
+| Cell Clone and fixed replay at `99e84d553` | Release installation and CLI, C/LLVM Clone parity and leak checks, native oracle, and component contract passed. Both fixed backends remain at Intent LocalRefs. [Run](../evidence/2026-12-11_clone_caller_and_native_oracle.md) |
+| Intent cell transfer | `cbb27c031` passed 46 checks with a seed-built probe, both MIR producers and both backends. Plain state copies preserve slot identity. Rich state requires ownership evidence before emission. General routine execution is open |
+| Full driver self-compile at `99e84d553` | The native oracle, seed and join passed. The full source MIR matched across the two producers and the ordinary MIR consumer reached `gen2 == gen3` at 234,736 lines. [Run](../evidence/2026-12-11_clone_caller_and_native_oracle.md#integrated-driver-fixed-point) |
+| Local Linux self-host gates | All 50 steps passed on `99e84d553`. The memory gate observed 651,652 KiB and 4,894,276 KiB inside its two limits. The strengthened LLVM Clone gate passed separately with the same release driver. [Run](../evidence/2026-12-11_clone_caller_and_native_oracle.md) |
 | Diagnostic identity | CLI, LSP and the emitter take code, stage and position from the producer. The gate fails on the `a4aa10215` native compiler ([run](../evidence/2026-12-05_diagnostic_catalog_typed_identity.md)) |
 | Published baseline installed driver and native oracle | The baseline executed the bootstrap, installed CLI and native oracle. [Published revision](main.md) |
 | Published Rocq | [formal-proofs-rocq9](https://github.com/srtdog64/PergyraLang/actions/runs/46900320260/job/143528170780) checked the revised cost model and its audit in the 92-proof corpus, with 2 approved Slot abstractions |
@@ -23,10 +27,10 @@ Checked 2026-12-10 KST. Exact published revision and workflow are in
 | Scalar Array retirement and carried copies | Installed C and LLVM gates and ASan/LSan passed. A private call outside the registered module was refused. [Run](../evidence/2026-12-03_registered_scalar_array_retirement.md) |
 | Assignment-time field retirement | Installed C and LLVM execute both equal-result branches and nested forwarding under ASan/LSan. Omitting the state update leaks. [Run](../evidence/2026-12-03_inout_field_retirement.md) |
 | Bool Array pop and guarded field retirement | Candidate C and LLVM runtime parity, ASan/LSan on the focused controls, and refusal of malformed receiver evidence. [Run](../evidence/2026-12-03_scalar_array_pop_guarded_retirement.md) |
-| Full fixed DRV-2 MIR | On the fixed input `c5cfa16b…` (regenerated 2026-12-10) both backends stop at collection ownership transition 7703 on the `a1608bfb3` release driver (C: 64 s user, 3.1 GiB). [Run](../evidence/2026-12-10_fixed_drv2_input_regenerated_at_a1608bfb3.md). The `34a326da5` driver stops there too, with the same stdout (C: 36 s, 2.84 GB; [run](../evidence/2026-12-10_scoped_reuse_slices_1_to_3.md)) |
+| Full fixed DRV-2 MIR | On the fixed input `c5cfa16b…` (regenerated 2026-12-10) both backends stopped at collection ownership transition 7703 up to `f54450204`. From `4904ece53` they stop at `Clone(source_c)` in `CompileSourceToC` (`stage=builtin-call`; `492c18d37` release driver, C: 25.17 s user, 2.97 GB). A census past that stop logged no ownership refusal before the intents ([run](../evidence/2026-12-10_wrapped_array_returns_and_declared_option_locals.md)) |
 | Owned String writeback | Re-entered array definitions ran on installed C and LLVM. Each target freed all 59 allocations under ASan/LSan and refused absent append and pop receipts. [Run](../evidence/2026-12-03_inout_loop_reentry_gates.md) |
 | Gates outside push CI | Seven gates that no push job runs fail with the same message on a clean `535f7d1c8` and on `101942109`, among them `mir_json_parity.sh` (`missing_return`) and four match owners. [List](../evidence/2026-12-09_general_route_record_walks_and_binding_local_refs.md#gates-outside-push-ci) |
-| Generality | Default C is equal on 1,531 and default LLVM on 1,091 of 2,028 natively admitted programs. [Measurements](measurements.md) |
+| Generality | Default C is equal on 1,531 and default LLVM on 1,093 of 2,028 natively admitted programs. [Measurements](measurements.md) |
 
 Optional record-value-result fixture `ValidationSession` still fails
 `immutable_field_write` on both baseline and rebind candidates before

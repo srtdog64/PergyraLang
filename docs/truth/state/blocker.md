@@ -1,19 +1,19 @@
 # Current blocker
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-10 KST. Published revision and CI are in [main](main.md).
+Checked 2026-12-11 KST. Published revision and CI are in [main](main.md).
 Every remaining item is in the [V1 work list](../../agent_work_directives/v1_remaining_work_2026-12-05.md).
 
 ## Ownership automation
 
-- The fixed DRV-2 input (regenerated 2026-12-10 with the expr1 and match
-  LocalRefs, [decision](../decisions/2026-12-10_fixed_drv2_input_carries_local_refs.md))
-  stops at collection ownership transition **7703**
-  (`DirectMirScalarProgramAppendExpression`) on C and LLVM on the `a1608bfb3`
-  driver, at 3.1 GiB and 64 s ([run](../evidence/2026-12-10_fixed_drv2_input_regenerated_at_a1608bfb3.md)): the refusal stops it, not
-  memory. Stops on older inputs (7689, 7377) are not compared.
-- Each run reports only its first stop; the full census is work list M3. The
-  [2026-12-03 census](../evidence/2026-12-03_drv2_independent_routine_census.md) found 69 on an older driver.
+- On `99e84d553` the [fixed DRV-2 replay](../evidence/2026-12-11_clone_caller_and_native_oracle.md)
+  passed both zone Clones and the legacy Option local, then refused C and
+  LLVM at `stage=local_refs` in `CompilePergyraCArtifact`, row 8890.
+- The intent plan covers 15 routines and 25 steps. The two named outcomes
+  need one executable `on` definition each. The mixed-zone control reaches
+  `definition-projection` before that, since 23 placements need mixed layouts.
+  Wire the existing plan through action execution, `expect`, writeback and
+  cleanup on C/LLVM. [Controls and observations](../evidence/2026-12-11_clone_caller_and_native_oracle.md#intent-placement-and-writeback)
 - Return provenance has two owners: native's parameter-flow summary in the
   front end, and a backend MIR walk in the self-host
   (`owned_return_parameter_origin_owner.pgy`). The self-host MIR producer
