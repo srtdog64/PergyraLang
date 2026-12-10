@@ -14,12 +14,11 @@ Every run keeps a 14 GiB address-space limit and 1,800 s per target.
 |---|---|---:|---:|---:|---|
 | `a1608bfb3` | W1, producer | 0:58.22 | 53.00 s | 5,446,636 | Published the input |
 | `a1608bfb3` | C / LLVM | 1:05.55 / 1:09.94 | 63.84 / 64.10 s | 3,273,852 / 3,273,692 | Exit 1 at collection ownership transition 7703, `DirectMirScalarProgramAppendExpression` |
+| `34a326da5` | C / LLVM | 0:37.85 / 0:37.92 | 36.13 / 35.53 s | 2,842,776 / 2,842,776 | The same stop and stdout ([scoped reuse slices 1 to 3](../evidence/2026-12-10_scoped_reuse_slices_1_to_3.md); `a1608bfb3` in the same session: 68.40 / 68.16 s) |
 
-[Run](../evidence/2026-12-10_fixed_drv2_input_regenerated_at_a1608bfb3.md). On the previous input `c235d085…` the same routine was 7689; across
-DRV-2 rounds 1 and 2 its C run went from 79.10 s user and 10.7 GiB to 54 to 63 s
-and 3.1 GiB ([round 1](../evidence/2026-12-09_drv2_builtin_table_and_immediate_dominators.md),
-[round 2](../evidence/2026-12-09_drv2_per_lookup_allocations.md),
-[`101942109`](../evidence/2026-12-09_general_route_record_walks_and_binding_local_refs.md)).
+[Run](../evidence/2026-12-10_fixed_drv2_input_regenerated_at_a1608bfb3.md). On the previous input `c235d085…` the same routine was 7689; DRV-2
+rounds 1 and 2 took its C run from 79.10 s user and 10.7 GiB to 54 to 63 s and 3.1 GiB
+([round 1](../evidence/2026-12-09_drv2_builtin_table_and_immediate_dominators.md), [round 2](../evidence/2026-12-09_drv2_per_lookup_allocations.md)).
 Memory no longer stops the run, the refusal does. Graph planning holds the peak (1.75 to 3.11 GiB); the driver's own emitted C releases almost no Arrays. Rounds follow the [time and memory decision](../decisions/2026-12-09_compile_time_and_memory_together.md). Stops on older inputs are not compared.
 
 ## Default-route parity

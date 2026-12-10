@@ -1,6 +1,8 @@
 # Scoped reuse of repeated scans
 
-Status: ACTIVE. Base revision `a1608bfb3` (main), fixed DRV-2 input
+Status: ACTIVE. Slices 1 to 3 are done at `34a326da5`
+([run](../truth/evidence/2026-12-10_scoped_reuse_slices_1_to_3.md)); slice 4
+is next. Base revision `a1608bfb3` (main), fixed DRV-2 input
 `c5cfa16b…` (`.tmp/drv2-regen-a1608bfb3/canonical.mir.json`, 376,606,235
 bytes). One lane; no parallel implementation.
 
