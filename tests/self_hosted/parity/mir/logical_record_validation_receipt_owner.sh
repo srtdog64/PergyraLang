@@ -14,6 +14,17 @@ REL="${WORK#"$ROOT_DIR/"}"
 SOURCE=tests/self_hosted/fixtures/logical_record_negative_lookup_shortcut.pgy
 printf 'true\n%.0s' {1..15} >"$WORK/expected.run"
 sha256sum "$PGY" "$ROOT_DIR/$SOURCE" >"$WORK/input.sha256"
+verify_refusal() {
+    local backend="$1" mode="$2" diagnostic="$3"
+    local log="$WORK/$backend.$mode.raw"
+    if timeout 30s "$WORK/$backend.exe" "$mode" >"$log" 2>&1; then
+        fail "$backend $mode did not stop"
+    fi
+    grep -Fq "MIR-LOWER ERROR: $diagnostic" "$log" || {
+        cat "$log" >&2
+        fail "$backend $mode stopped without the divergence diagnostic"
+    }
+}
 for backend in c llvm; do
     output="$REL/$backend.exe"
     if ! (cd "$ROOT_DIR" && timeout 90s "$PGY" --native-pipeline \
@@ -30,12 +41,10 @@ for backend in c llvm; do
         diff -u "$WORK/expected.run" "$WORK/$backend.run" >&2
         fail "$backend receipt verdicts differed"
     }
-    # An emptied name index under verification must stop the lookup.
-    if timeout 30s "$WORK/$backend.exe" verify-index >"$WORK/$backend.verify.raw" 2>&1; then
-        fail "$backend verified lookup through an emptied name index did not stop"
-    fi
-    grep -Fq 'MIR-LOWER ERROR: logical record name index differs from the name scan for Record' \
-        "$WORK/$backend.verify.raw" || fail "$backend verified lookup stopped without the index divergence"
+    verify_refusal "$backend" verify-index 'logical record name index differs from the name scan for Record'
+    verify_refusal "$backend" verify-stale 'logical record validation receipt is stale'
+    verify_refusal "$backend" verify-field 'logical record inventory differs from its full check'
+    verify_refusal "$backend" verify-order 'logical record inventory differs from its full check'
 done
 sha256sum --quiet -c "$WORK/input.sha256"
 echo "[$LABEL] PASS: C/LLVM production reuse, replay mode, stale/forged/mutated refusal, name-index reads and their verification, and 2048 repeated queries; evidence=$REL"

@@ -180,7 +180,7 @@ func DirectMirScalarProgramRouteAdmissionFromAdmitted(
     let logical_record: DirectMirScalarProgramLogicalRecordFact =
         DirectMirScalarProgramLogicalRecordFactForRouteDemand(
             admitted, routine_instances, payload_free_enum, referenced_enum,
-            identity_cells, false, admitted.routines.verify_sealed_reads);
+            identity_cells, admitted.routines.verify_sealed_reads);
     if !DirectMirScalarProgramLogicalRecordFactReady(logical_record) ||
         !DirectMirScalarProgramLogicalRecordPayloadFreeEnumJoinReady(
             logical_record, payload_free_enum) {

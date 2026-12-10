@@ -128,6 +128,42 @@ func DirectMirScalarProgramLogicalRecordCandidateReady(
     return true;
 }
 
+func DirectMirScalarProgramLogicalRecordIdentityOrder(ref keys: Array<Int>, verify_reuse: Bool
+) -> Array<Int> {
+    var order: Array<Int> = [];
+    if !verify_reuse { return order; }
+    var row: Int = 0;
+    while row < ArrayLength(keys) {
+        ArrayPush(order, row);
+        var position: Int = row;
+        while position > 0 && keys[order[position - 1]] > keys[row] {
+            order[position] = order[position - 1];
+            position = position - 1;
+        }
+        order[position] = row;
+        row = row + 1;
+    }
+    return order;
+}
+
+// In-range rows and strictly increasing keys at full length prove that
+// every row occurs exactly once and all of its keys are distinct.
+func DirectMirScalarProgramLogicalRecordIdentityOrderReady(
+    ref keys: Array<Int>, ref order: Array<Int>
+) -> Bool {
+    let count: Int = ArrayLength(keys);
+    if ArrayLength(order) != count { return false; }
+    var prior: Int = -1;
+    var offset: Int = 0;
+    while offset < count {
+        let row: Int = order[offset];
+        if row < 0 || row >= count || keys[row] <= prior { return false; }
+        prior = keys[row];
+        offset = offset + 1;
+    }
+    return true;
+}
+
 func DirectMirScalarProgramLogicalRecordFactReplayReady(ref fact: DirectMirScalarProgramLogicalRecordFact
 ) -> Bool {
     let count: Int = ArrayLength(fact.declaration_rows);
@@ -143,6 +179,12 @@ func DirectMirScalarProgramLogicalRecordFactReplayReady(ref fact: DirectMirScala
         ArrayLength(fact.field_names) != ArrayLength(fact.field_payload_free_enums) {
         return false;
     }
+    let indexed_replay: Bool = fact.validation.admitted && fact.validation.verify_reuse;
+    if indexed_replay &&
+        (!DirectMirScalarProgramLogicalRecordIdentityOrderReady(fact.declaration_rows, fact.validation.declaration_order) ||
+         !DirectMirScalarProgramLogicalRecordIdentityOrderReady(fact.source_syntax_ids, fact.validation.syntax_order)) {
+        return false;
+    }
     var expected_field: Int = 0;
     var row: Int = 0;
     while row < count {
@@ -156,13 +198,14 @@ func DirectMirScalarProgramLogicalRecordFactReplayReady(ref fact: DirectMirScala
                 fact.physical, row, expected_field, fact.field_counts[row]) {
             return false;
         }
+        // Each indexed name must resolve to its own row, proving uniqueness.
+        if indexed_replay && DirectMirScalarProgramLogicalRecordIndexedRow(fact.names,
+                fact.validation.name_first, fact.validation.name_next, fact.names[row]) != row { return false; }
         var prior: Int = 0;
-        while prior < row {
+        while !indexed_replay && prior < row {
             if fact.declaration_rows[prior] == fact.declaration_rows[row] ||
                 fact.names[prior] == fact.names[row] ||
-                fact.source_syntax_ids[prior] == fact.source_syntax_ids[row] {
-                return false;
-            }
+                fact.source_syntax_ids[prior] == fact.source_syntax_ids[row] { return false; }
             prior = prior + 1;
         }
         var field: Int = expected_field;
@@ -176,15 +219,17 @@ func DirectMirScalarProgramLogicalRecordFactReplayReady(ref fact: DirectMirScala
             let dependency_type: String = fact.field_dependency_types[field];
             if fact.field_payload_free_enums[field] == 0 &&
                 dependency_type != "" {
-                var dependency: Int = 0;
-                var dependency_found: Bool = false;
-                while dependency < row {
-                    if fact.names[dependency] == dependency_type {
-                        dependency_found = true;
+                var dependency: Int = -1;
+                if indexed_replay {
+                    dependency = DirectMirScalarProgramLogicalRecordIndexedRow(fact.names,
+                        fact.validation.name_first, fact.validation.name_next, dependency_type);
+                } else {
+                    dependency = 0;
+                    while dependency < row && fact.names[dependency] != dependency_type {
+                        dependency = dependency + 1;
                     }
-                    dependency = dependency + 1;
                 }
-                if !dependency_found { return false; }
+                if dependency < 0 || dependency >= row { return false; }
             }
             var field_prior: Int = expected_field;
             while field_prior < field {
@@ -205,20 +250,28 @@ func DirectMirScalarProgramLogicalRecordFactReplayReady(ref fact: DirectMirScala
         expected_field == ArrayLength(fact.field_source_syntax_ids);
 }
 
+func DirectMirScalarProgramLogicalRecordReceiptCurrent(
+    ref fact: DirectMirScalarProgramLogicalRecordFact
+) -> Bool {
+    let current: Bool = fact.valid && DirectMirScalarProgramLogicalRecordValidationReceiptMatches(
+            fact.validation, fact.digest, fact.present,
+            ArrayLength(fact.declaration_rows), ArrayLength(fact.field_names),
+            fact.identity_cells.digest);
+    if !current && fact.validation.verify_reuse {
+        MirLowerFailClosed("logical record validation receipt is stale");
+    }
+    return current;
+}
+
 func DirectMirScalarProgramLogicalRecordFactReady(
     ref fact: DirectMirScalarProgramLogicalRecordFact
 ) -> Bool {
     if !fact.validation.admitted {
         return DirectMirScalarProgramLogicalRecordFactReplayReady(fact);
     }
-    if !DirectMirScalarProgramLogicalRecordValidationReceiptMatches(
-            fact.validation, fact.digest, fact.present,
-            ArrayLength(fact.declaration_rows), ArrayLength(fact.field_names),
-            fact.identity_cells.digest) {
-        return false;
-    }
-    if fact.validation.verification_replay {
-        return DirectMirScalarProgramLogicalRecordFactReplayReady(fact);
+    if !DirectMirScalarProgramLogicalRecordReceiptCurrent(fact) { return false; }
+    if fact.validation.verify_reuse && !DirectMirScalarProgramLogicalRecordFactReplayReady(fact) {
+        MirLowerFailClosed("logical record inventory differs from its full check");
     }
     return true;
 }
@@ -462,19 +515,24 @@ func DirectMirScalarProgramLogicalRecordFactFromAdmitted(
 func DirectMirScalarProgramLogicalRecordRow(
     ref fact: DirectMirScalarProgramLogicalRecordFact, type_name: String
 ) -> Int {
-    if !fact.valid || !fact.present || type_name == "" { return -1; }
+    if type_name == "" { return -1; }
     if fact.validation.admitted {
         // An admitted fact carries the name index its replay sealed. Under
         // the verification switch every indexed read is compared with the scan.
-        if !DirectMirScalarProgramLogicalRecordFactReady(fact) { return -1; }
+        if !DirectMirScalarProgramLogicalRecordReceiptCurrent(fact) { return -1; }
         let indexed: Int = DirectMirScalarProgramLogicalRecordIndexedRow(
             fact.names, fact.validation.name_first, fact.validation.name_next, type_name);
         if fact.validation.verify_reuse &&
             indexed != DirectMirScalarProgramLogicalRecordScannedRow(fact.names, type_name) {
             MirLowerFailClosed(Concat("logical record name index differs from the name scan for ", type_name));
         }
+        // A miss publishes no row. Positive reads replay the inventory proof.
+        if indexed >= 0 && fact.validation.verify_reuse {
+            if !DirectMirScalarProgramLogicalRecordFactReady(fact) { return -1; }
+        }
         return indexed;
     }
+    if !fact.valid || !fact.present { return -1; }
     let found: Int = DirectMirScalarProgramLogicalRecordScannedRow(fact.names, type_name);
     // A missing row is a fail-closed answer and does not need to replay the
     // whole sealed inventory. A positive lookup still proves the complete

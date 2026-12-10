@@ -7,21 +7,22 @@ struct DirectMirScalarProgramLogicalRecordValidationReceipt {
     let declaration_count: Int;
     let field_count: Int;
     let identity_digest: Int;
-    let verification_replay: Bool;
     // The replayed fact's rows by name: name_first[bucket] is the first row
     // whose name falls in the bucket and name_next[row] the next one, -1
     // after the last. A row lookup of the admitted fact reads these.
     let name_first: Array<Int>;
     let name_next: Array<Int>;
-    // Set by the admitted input's verification switch: every name-index
-    // read is compared with the name scan and a difference stops.
+    // Verification walks strict ascending key orders of the same rows.
+    let declaration_order: Array<Int>;
+    let syntax_order: Array<Int>;
+    // The admitted input's switch checks the name index and the reused proof.
     let verify_reuse: Bool;
 }
 
 func DirectMirScalarProgramLogicalRecordValidationReceiptEmpty(
 ) -> DirectMirScalarProgramLogicalRecordValidationReceipt {
     return DirectMirScalarProgramLogicalRecordValidationReceipt(
-        false, 0, false, 0, 0, 0, false, [], [], false);
+        false, 0, false, 0, 0, 0, [], [], [], [], false);
 }
 
 func DirectMirScalarProgramLogicalRecordValidationReceiptMatches(
