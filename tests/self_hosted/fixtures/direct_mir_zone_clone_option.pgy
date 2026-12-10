@@ -1,6 +1,11 @@
+struct DeliveryContext {
+    let channel: String;
+}
+
 struct Report {
     let text: String;
     let entries: Int;
+    let context: DeliveryContext;
 }
 
 enum Outcome {
@@ -18,7 +23,7 @@ zone Desk {
 }
 
 func ReportCopies(read_outcome: Bool) -> Void {
-    let present = Desk(Recorder("input", Some(Delivered(Report("saved", 3)))));
+    let present = Desk(Recorder("input", Some(Delivered(Report("saved", 3, DeliveryContext("desk"))))));
     let absent = Desk(Recorder("empty", None));
     let copied_present = Clone(present);
     let copied_absent = Clone(absent);
@@ -30,6 +35,7 @@ func ReportCopies(read_outcome: Bool) -> Void {
             case Delivered(report):
                 Log(report.text);
                 Log(ToString(report.entries));
+                Log(report.context.channel);
             case Skipped:
                 Log("skipped");
         }

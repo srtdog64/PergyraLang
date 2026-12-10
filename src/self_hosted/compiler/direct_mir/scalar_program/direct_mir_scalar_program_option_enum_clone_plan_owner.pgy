@@ -27,31 +27,11 @@ struct DirectMirScalarProgramOptionEnumClonePlan {
     let segment_ordinals: Array<Int>;
 }
 
-func DirectMirScalarProgramOptionEnumCloneStringPaths(
-    ref records: DirectMirScalarProgramLogicalRecordFact, type_name: String,
-    parent: Int, ordinal: Int, depth: Int, inout leaves: Array<Int>,
-    inout parents: Array<Int>, inout ordinals: Array<Int>
-) -> Bool {
-    if DirectMirScalarProgramLogicalRecordCloneByValue(records, type_name) { return true; }
-    let edge: Int = ArrayLength(parents);
-    ArrayPush(parents, parent);
-    ArrayPush(ordinals, ordinal);
-    if type_name == CompilerAbiLayoutStringTypeName() {
-        ArrayPush(leaves, edge);
-        return true;
-    }
-    let row: Int = DirectMirScalarProgramLogicalRecordRow(records, type_name);
-    if row < 0 || depth >= DirectMirScalarProgramLogicalRecordCloneMaxDepth() { return false; }
-    var field: Int = 0;
-    while field < records.field_counts[row] {
-        let nested: String = records.field_types[records.field_starts[row] + field];
-        if !DirectMirScalarProgramOptionEnumCloneStringPaths(
-                records, nested, edge, field, depth + 1, leaves, parents, ordinals) {
-            return false;
-        }
-        field = field + 1;
-    }
-    return true;
+struct DirectMirScalarProgramOptionEnumCloneField {
+    let type_row: Int;
+    let parent: Int;
+    let ordinal: Int;
+    let depth: Int;
 }
 
 func DirectMirScalarProgramOptionEnumClonePlanFromOwners(
@@ -66,18 +46,43 @@ func DirectMirScalarProgramOptionEnumClonePlanFromOwners(
     var leaves: Array<Int> = [];
     var parents: Array<Int> = [];
     var ordinals: Array<Int> = [];
+    var pending: Array<DirectMirScalarProgramOptionEnumCloneField> = [];
     var ordinal: Int = 0;
     while ordinal < enums.variant_counts[enum_row] {
         let variant: Int = enums.variant_starts[enum_row] + ordinal;
         let path_start: Int = ArrayLength(leaves);
-        var parameter: Int = 0;
-        while parameter < enums.variant_param_counts[variant] {
-            let type_name: String = enums.variant_param_types[enums.variant_param_type_starts[variant] + parameter];
-            if !DirectMirScalarProgramOptionEnumCloneStringPaths(
-                    records, type_name, -1, parameter, 0, leaves, parents, ordinals) {
-                return invalid;
+        // Push siblings in reverse order to keep the declaration's leaf order.
+        var parameter: Int = enums.variant_param_counts[variant];
+        while parameter > 0 {
+            parameter = parameter - 1;
+            ArrayPush(pending, DirectMirScalarProgramOptionEnumCloneField(
+                enums.variant_param_type_starts[variant] + parameter, -1, parameter, 0));
+        }
+        // The path arrays stay private to their producer until the plan returns.
+        while ArrayLength(pending) > 0 {
+            let field: DirectMirScalarProgramOptionEnumCloneField = pending[ArrayLength(pending) - 1];
+            ArrayPop(pending);
+            var type_name: String = "";
+            if field.parent < 0 { type_name = enums.variant_param_types[field.type_row]; }
+            else { type_name = records.field_types[field.type_row]; }
+            if DirectMirScalarProgramLogicalRecordCloneByValue(records, type_name) { continue; }
+            let edge: Int = ArrayLength(parents);
+            ArrayPush(parents, field.parent);
+            ArrayPush(ordinals, field.ordinal);
+            if type_name == CompilerAbiLayoutStringTypeName() {
+                ArrayPush(leaves, edge);
+            } else {
+                let row: Int = DirectMirScalarProgramLogicalRecordRow(records, type_name);
+                if row < 0 || field.depth >= DirectMirScalarProgramLogicalRecordCloneMaxDepth() {
+                    return invalid;
+                }
+                var child: Int = records.field_counts[row];
+                while child > 0 {
+                    child = child - 1;
+                    ArrayPush(pending, DirectMirScalarProgramOptionEnumCloneField(
+                        records.field_starts[row] + child, edge, child, field.depth + 1));
+                }
             }
-            parameter = parameter + 1;
         }
         ArrayPush(starts, path_start); ArrayPush(counts, ArrayLength(leaves) - path_start);
         ordinal = ordinal + 1;
