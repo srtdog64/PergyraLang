@@ -48,15 +48,16 @@ func DirectMirScalarCfgWireLaneRows(
     ref rows: JsonArrayObjectFactTable,
     inout nodes: Array<Int>, inout refs: Array<String>
 ) -> Bool {
-    var row: Int = 0;
-    while row < JsonArrayObjectFactCount(rows) {
-        let item: JsonObjectFactTable = JsonArrayObjectFactAt(rows, row);
-        let node_opt: Option<String> = JsonObjectFactNumberFieldOpt(
-            item, "node"
-        );
-        let ref_opt: Option<String> = JsonObjectFactStringFieldOpt(
-            item, "ref"
-        );
+    if !JsonArrayObjectFactTableReady(rows) { return false; }
+    var cursor: Int = rows.start + 1;
+    var bounds: Array<Int> = [0, 0];
+    while JsonArrayNextObjectBounds(
+        rows.json, rows.json_extent, cursor, rows.end, bounds
+    ) {
+        let item: JsonObjectFactTable = JsonObjectFactTableFromBounds(
+            rows.json, rows.json_extent, bounds[0], bounds[1]);
+        let node_opt: Option<String> = JsonObjectFactNumberFieldOpt(item, "node");
+        let ref_opt: Option<String> = JsonObjectFactStringFieldOpt(item, "ref");
         if JsonObjectFactCount(item) != 2 || !IsSome(node_opt) ||
             !IsSome(ref_opt) ||
             ToString(ToInt(UnwrapOption(node_opt))) !=
@@ -66,7 +67,7 @@ func DirectMirScalarCfgWireLaneRows(
         }
         ArrayPush(nodes, ToInt(UnwrapOption(node_opt)));
         ArrayPush(refs, UnwrapOption(ref_opt));
-        row = row + 1;
+        cursor = bounds[1];
     }
     return true;
 }
@@ -175,7 +176,6 @@ func DirectMirScalarCfgWireLocalRefsFromOwners(
                 rows = JsonArrayObjectFactTableFromBounds(admitted.routines.source_json,
                     admitted.routines.source_json_extent, rows_bounds[0], rows_bounds[1]);
             }
-            if !JsonArrayObjectFactTableReady(rows) { return empty; }
         }
         ArrayPush(primary, primary_ref);
         ArrayPush(starts, ArrayLength(nodes));
@@ -193,8 +193,8 @@ func DirectMirScalarCfgWireLocalRefsFromOwners(
                 rows1 = JsonArrayObjectFactTableFromBounds(admitted.routines.source_json,
                     admitted.routines.source_json_extent, rows1_bounds[0], rows1_bounds[1]);
             }
-            if !JsonArrayObjectFactTableReady(rows1) || JsonArrayObjectFactCount(rows1) == 0 ||
-                !DirectMirScalarCfgWireLaneRows(rows1, nodes1, refs1) {
+            if !DirectMirScalarCfgWireLaneRows(rows1, nodes1, refs1) ||
+                ArrayLength(nodes1) == starts1[instruction] {
                 return empty;
             }
             ArrayPush(counts1, ArrayLength(nodes1) - starts1[instruction]);
