@@ -6,14 +6,15 @@ Every remaining item is in the [V1 work list](../../agent_work_directives/v1_rem
 
 ## Ownership automation
 
-- On `947b3d11c` the [fixed DRV-2 replay](../evidence/2026-12-11_mixed_zone_slot_layout.md)
+- On `2173001e5` the [fixed DRV-2 replay](../evidence/2026-12-11_direct_mir_local_ref_lane_scan.md)
   refused C and LLVM at `stage=local_refs` in `CompilePergyraCArtifact`,
-  routine ordinal 8890. The mixed-zone control now reaches this same
-  Intent admission stage. Mixed-zone construction passed on both targets.
+  routine ordinal 8890. [Mixed-zone construction](../evidence/2026-12-11_mixed_zone_slot_layout.md)
+  passed on both targets.
 - The intent plan admits all 15 routines and 25 placements. Preserve each
   step's `on` definition, `expect` order, authority, sync and writeback on
-  C/LLVM. All 25 placed subjects require a transfer and cleanup contract
-  for owned state. [Controls and census](../evidence/2026-12-11_mixed_zone_slot_layout.md#intent-execution-still-required)
+  C/LLVM. The existing Clone admission covers all 25 placed subjects. The
+  replacement and cleanup of each placed subject's previous state still
+  need an executable transfer contract. [Controls and census](../evidence/2026-12-11_direct_mir_local_ref_lane_scan.md#intent-handoff)
 - Return provenance has two owners: native's parameter-flow summary in the
   front end, and a backend MIR walk in the self-host
   (`owned_return_parameter_origin_owner.pgy`). The self-host MIR producer

@@ -17,7 +17,7 @@ Every run keeps a 14 GiB address-space limit and 1,800 s per target.
 | `f54450204` | C / LLVM | | 29.01 / 29.21 s | 2,663,384 / – | The same stop ([slice 4](../evidence/2026-12-10_scoped_reuse_slice_4.md); `34a326da5` in the same session: 37.08 / 40.45 s) |
 | `492c18d37` | C | | 25.17 s | 2,967,704 | Passes 7703 and stops at `Clone(source_c)` in `CompileSourceToC`, about 1,140 routines later ([run](../evidence/2026-12-10_wrapped_array_returns_and_declared_option_locals.md)) |
 | `99e84d553` | C / LLVM | 32.71 / 34.49 s | 30.42 / 32.25 s | 2,992,568 / 2,992,744 | Exit 1 at Intent LocalRefs in `CompilePergyraCArtifact`, row 8890 ([run](../evidence/2026-12-11_clone_caller_and_native_oracle.md)) |
-| `947b3d11c` | C / LLVM | 41.73 / 33.95 s | 36.78 / 31.36 s | 2,993,652 / 2,992,728 | Exit 1 at the same Intent LocalRefs ([run](../evidence/2026-12-11_mixed_zone_slot_layout.md)) |
+| `2173001e5` | C / LLVM | 27.02 / 27.32–27.43 s | 24.23 / 24.37–24.75 s | 2,991,268 / 2,990,532–2,990,724 | Same Intent LocalRef refusal. Paired C base 28.67 s, two paired LLVM runs near 27 s ([run](../evidence/2026-12-11_direct_mir_local_ref_lane_scan.md)) |
 
 [Run](../evidence/2026-12-10_fixed_drv2_input_regenerated_at_a1608bfb3.md). On the previous input `c235d085…` the same routine was 7689; DRV-2
 rounds 1 and 2 took its C run from 79.10 s user and 10.7 GiB to 54 to 63 s and 3.1 GiB
