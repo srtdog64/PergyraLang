@@ -45,7 +45,8 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
     ref array_int_abi: DirectMirScalarProgramArrayIntValueResultFact,
     array_int_projection: Option<DirectMirArrayIntAbiProjection>, target: CompilerTargetProjectionFact
 ) -> DirectMirScalarProgramLlvmExpression {
-    let retire: Array<Int> = DirectMirOwnedExpressionRetiringEdges(expressions, expression_row);
+    var users: Array<Int> = [];
+    let retire: Array<Int> = DirectMirOwnedExpressionRetiringEdges(expressions, expression_row, users);
     var chunks: Array<String> = [];
     var values: Array<String> = [];
     let start: Int = expressions.graph_starts[expression_row];
@@ -179,7 +180,7 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
             let cell: DirectMirScalarProgramLlvmStringExpression = DirectMirIdentityCellLlvmExpression(
                 logical_record, referenced_enum,
                 kind, node, result, type_name, left, arguments,
-                expressions.node_member_ordinals[node]);
+                expressions.node_member_ordinals[node], expressions, argument_rows, users, start);
             if !cell.valid { return DirectMirScalarProgramLlvmExpression(false, "", "", ""); }
             value = cell.value; node_instructions = cell.instructions;
         } else if DirectMirScalarProgramArrayTransformKind(kind) {

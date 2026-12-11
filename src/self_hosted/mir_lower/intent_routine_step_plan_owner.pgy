@@ -16,6 +16,7 @@ struct MirIntentRoutineStepFact {
     who_name: String;
     authority_present: Bool;
     authority_name: String;
+    has_cause: Bool;
     outcome_name: String;
     outcome_type_name: String;
     receiver_binding_row: Int;
@@ -230,10 +231,9 @@ func MirIntentRoutineStepPlanFromOwners(
         }
         var target_kind: String = "action";
         if eval_action.receiver_alias == "" { target_kind = "intent"; }
-        // Typed steps take the `on` phase for an action or a child intent alike.
-        var expected_phase: String = SelfMirIntentTargetPhase(target_kind);
-        if typed_execution { expected_phase = "on"; }
-        if phase_projection.on_phases[step_index] != expected_phase {
+        let phase: String = phase_projection.on_phases[step_index];
+        if phase != "on" && (phase != SelfMirIntentChildVerdictPhase() ||
+                typed_execution || target_kind != "intent") {
             MirLowerFailClosed("MIR intent evaluation phase disagrees with its target kind");
         }
         let receiver_binding_row: Int = MirIntentBindingRowForAlias(
@@ -316,7 +316,7 @@ func MirIntentRoutineStepPlanFromOwners(
             authority_count == 1, authority_name);
         ArrayPush(steps, MirIntentRoutineStepFact(
             step_name, placement, zone_name, zone_alias, who_name,
-            authority_count == 1, authority_name, outcome_name,
+            authority_count == 1, authority_name, cause_count != 0, outcome_name,
             outcome_type_name, receiver_binding_row, action_syntax_id,
             typed_step_row, eval_row, direct_intent_target, placement_binding));
         step_index = step_index + 1;

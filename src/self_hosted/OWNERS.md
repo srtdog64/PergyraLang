@@ -3842,9 +3842,16 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   `direct_mir_intent_cell_transfer_projection_owner.pgy` join the admitted
   Intent slot/declaration identities to private-cell layout and materialize
   Subject-state copy-in/writeback for C and LLVM without pointer replacement.
-  The focused `intent_cell_transfer.py` gate is kernel evidence, not general
-  Intent execution: synchronization, phase CFG and compensation still must be
-  connected before the ordinary GraphPlan callable guard can open.
+  The general routine fold lowers the admitted legacy step, including its
+  `on` result, into a GraphPlan operation followed by the `expect` edge.
+  A false edge runs after writeback. The operation alone authorizes mutation
+  through that slot in the general call guard. The identity-cell state owner
+  uses the declared layout and active-variant copy recipe for String and
+  supported Option fields. Each copied field owns its region until replacement
+  or frame exit. Readers retain independent snapshots for their frame.
+  The kernel gate checks placement and the subject/zone gate exercises the
+  complete writeback. Extra phases and payload returns crossing the reader's
+  frame require further admission evidence.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_logical_record_option_expression_kind_owner.pgy`,
   `direct_mir_scalar_program_logical_record_option_builtin_signature_owner.pgy`,
   `direct_mir_scalar_program_logical_record_option_expression_readiness_owner.pgy`,

@@ -1,0 +1,63 @@
+subject Worker {
+    var count: Int;
+    action Add(self, amount: Int, accepted: Bool) -> Bool {
+        self.count = self.count + amount;
+        return accepted;
+    }
+}
+zone Scope {
+    subject slot worker: Worker
+    authority worker
+}
+intent Update(scope: Scope, worker: Worker, amount: Int, accepted: Bool) {
+    exclusive;
+    step AddCount {
+        using: scope;
+        on updated: worker.Add(amount, accepted);
+        expect: updated;
+    }
+    success: true;
+    failure: false;
+}
+intent ObserveChild(scope: Scope, worker: Worker, amount: Int, accepted: Bool) {
+    exclusive;
+    step Observe {
+        where: Scope;
+        using: scope;
+        who: worker;
+        authorized by: worker;
+        on: Update(scope, worker, amount, accepted);
+        expect: true;
+    }
+    success: true;
+    failure: false;
+}
+intent RequireChild(scope: Scope, worker: Worker, amount: Int, accepted: Bool) {
+    exclusive;
+    step Require {
+        where: Scope;
+        using: scope;
+        who: worker;
+        authorized by: worker;
+        intent: Update(scope, worker, amount, accepted);
+        expect: false;
+    }
+    success: true;
+    failure: false;
+}
+func Main() -> Void {
+    let scope = Scope(Worker(0));
+    let worker = Worker(0);
+    Log(ObserveChild(scope, worker, 1, false));
+    Log(IntentLastFailed());
+    Log(worker.count);
+    Log(scope.worker.count);
+    Log(RequireChild(scope, worker, 2, false));
+    Log(IntentLastFailure());
+    Log(worker.count);
+    Log(scope.worker.count);
+    Log(RequireChild(scope, worker, 4, true));
+    Log(IntentLastFailure());
+    Log(worker.count);
+    Log(scope.worker.count);
+}

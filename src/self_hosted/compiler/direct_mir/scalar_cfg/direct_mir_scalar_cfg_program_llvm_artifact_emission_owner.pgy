@@ -1,5 +1,6 @@
 // Whole-program LLVM materialization around the per-routine emitter.
 import "direct_mir_scalar_cfg_program_llvm_emission_owner.pgy";
+import "direct_mir_scalar_cfg_intent_operation_projection_owner.pgy";
 import "direct_mir_scalar_cfg_program_llvm_log_string_owner.pgy";
 import "../direct_mir_identity_cell_target_preamble_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_collection_ownership_receipt_source_owner.pgy";
@@ -74,6 +75,7 @@ func DirectMirScalarCfgEmitProgramLlvm(
         plan.program.referenced_enum,
         plan.program.logical_record, plan.program.payload_free_enum));
     TextBuilderAppend(output, DirectMirIdentityCellLlvmTargetPreamble(plan, target));
+    TextBuilderAppend(output, DirectMirScalarCfgIntentLlvmPreamble(plan));
     TextBuilderAppend(output, CompilerRuntimeValueLlvmLocalPreamble(plan.local_types, plan.routines.parameter_types));
     TextBuilderAppend(output,
         "@.pgy.scalar.cfg.int.format = private unnamed_addr constant [");
@@ -111,9 +113,6 @@ func DirectMirScalarCfgEmitProgramLlvm(
     TextBuilderAppend(output,
         DirectMirScalarCfgStringLlvmConcatBlock(
             plan, runtime.string_concat, return_clone_required));
-    TextBuilderAppend(output, DirectMirScalarProgramLlvmPayloadEnumOptionClonePreamble(
-        plan.program.referenced_enum, plan.program.logical_record,
-        plan.program.expressions));
     TextBuilderAppend(output,
         DirectMirScalarProgramLlvmBuiltinMaterialization(
             plan, runtime, formatted_print));

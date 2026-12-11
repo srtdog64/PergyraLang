@@ -8,6 +8,41 @@ import "scalar_program/direct_mir_scalar_program_logical_record_expression_readi
 import "scalar_program/direct_mir_scalar_program_payload_enum_option_type_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_c_logical_record_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_llvm_logical_record_owner.pgy";
+import "scalar_cfg/direct_mir_scalar_cfg_region_scope_owner.pgy";
+
+func DirectMirIdentityCellReplaceFieldSymbol(cell: Int, field: Int) -> String {
+    return "pgy_identity_replace_${cell}_${field}";
+}
+
+func DirectMirIdentityCellReleaseSymbol(cell: Int) -> String {
+    return "pgy_identity_release_${cell}";
+}
+
+func DirectMirIdentityCellSnapshotC(
+    ref enums: DirectMirScalarProgramReferencedEnumFact, type_name: String,
+    value: String, region: String
+) -> String {
+    if type_name == CompilerAbiLayoutStringTypeName() {
+        return "pgy_region_string_concat(${region}, ${value}, \"\")";
+    }
+    let row: Int = DirectMirScalarProgramPayloadEnumOptionRow(enums, type_name);
+    if row < 0 { Die("direct MIR identity cell snapshot type is invalid"); }
+    return DirectMirScalarProgramCPayloadEnumOptionTypeNameAt(row) + "_clone(${value}, ${region})";
+}
+
+func DirectMirIdentityCellSnapshotLlvm(
+    ref enums: DirectMirScalarProgramReferencedEnumFact, type_name: String,
+    value: String, region: String, result: String
+) -> String {
+    if type_name == CompilerAbiLayoutStringTypeName() {
+        return "  ${result} = call ptr @" + DirectMirScalarCfgRegionConcatSymbol() +
+            "(ptr ${region}, ptr ${value}, ptr @pgy.identity.snapshot.empty)\n";
+    }
+    let target_type: String = DirectMirScalarProgramLlvmPayloadEnumOptionTypeName(enums, type_name);
+    if target_type == "" { Die("direct MIR identity cell snapshot type is invalid"); }
+    let stem: String = Substring(target_type, 1, StringLength(target_type) - 1);
+    return "  ${result} = call ${target_type} @${stem}.clone(${target_type} ${value}, ptr ${region})\n";
+}
 
 func DirectMirIdentityCellCType(ref cells: DirectMirIdentityCellFacts, type_name: String) -> String {
     let row: Int = DirectMirIdentityCellRow(cells, type_name);
@@ -97,6 +132,15 @@ func DirectMirIdentityCellPreamble(
             if llvm { output = Concat(output, ", i32"); }
             else { output = Concat(output, "uint32_t pgy_generation; "); }
         }
+        if DirectMirIdentityCellSnapshotsRequired(records, referenced_enum, row) {
+            let layout: CompilerRuntimeValueRepresentation = DirectMirScalarCfgRegionLayout();
+            let fields: Int = records.identity_cells.field_counts[row];
+            if llvm {
+                output = output + ", [${fields} x ${layout.llvm_type}]";
+            } else {
+                output = output + layout.c_type + " pgy_backing[${fields}]; ";
+            }
+        }
         if llvm { output = Concat(output, " }\n"); }
         else { output = Concat(output, "};\n"); }
         row = row + 1;
@@ -126,7 +170,8 @@ func DirectMirIdentityCellGraphConstructors(
 }
 
 func DirectMirIdentityCellRoutineStorage(
-    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, llvm: Bool
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, llvm: Bool,
+    release: Bool
 ) -> String {
     if ArrayLength(plan.program.logical_record.identity_cells.names) == 0 { return ""; }
     var nodes: Array<Int> = [];
@@ -150,14 +195,28 @@ func DirectMirIdentityCellRoutineStorage(
     }
     var output: String = ""; var index: Int = 0;
     while index < ArrayLength(nodes) {
-        let node: Int = nodes[index]; let type_name: String = plan.program.expressions.node_types[node];
-        if llvm {
-            output = Concat(output, Concat("  %pgy.identity.storage.", ToString(node)));
-            output = Concat(output, Concat(" = alloca ", DirectMirIdentityCellLlvmType(plan.program.logical_record.identity_cells, type_name)));
-            output = Concat(output, ", align 8\n");
+        let node: Int = nodes[index];
+        let type_name: String = plan.program.expressions.node_types[node];
+        let cell: Int = DirectMirIdentityCellRow(plan.program.logical_record.identity_cells, type_name);
+        let owned: Bool = DirectMirIdentityCellSnapshotsRequired(
+            plan.program.logical_record, plan.program.referenced_enum, cell);
+        if release {
+            if owned {
+                let symbol: String = DirectMirIdentityCellReleaseSymbol(cell);
+                if llvm { output = output + "  call void @${symbol}(ptr %pgy.identity.storage.${node})\n"; }
+                else { output = output + "    ${symbol}(&pgy_identity_storage_${node});\n"; }
+            }
+        } else if llvm {
+            let t: String = DirectMirIdentityCellLlvmType(plan.program.logical_record.identity_cells, type_name);
+            output = output + "  %pgy.identity.storage.${node} = alloca ${t}, align 8\n";
+            if owned {
+                output = output + "  store ${t} zeroinitializer, ptr %pgy.identity.storage.${node}, align 8\n";
+            }
         } else {
-            output = Concat(output, Concat("    ", DirectMirIdentityCellCType(plan.program.logical_record.identity_cells, type_name)));
-            output = Concat(output, Concat(" pgy_identity_storage_", Concat(ToString(node), ";\n")));
+            let t: String = DirectMirIdentityCellCType(plan.program.logical_record.identity_cells, type_name);
+            output = output + "    ${t} pgy_identity_storage_${node}";
+            if owned { output = output + " = {0}"; }
+            output = output + ";\n";
         }
         index = index + 1;
     }
@@ -168,14 +227,21 @@ func DirectMirIdentityCellCExpression(
     ref records: DirectMirScalarProgramLogicalRecordFact,
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
     kind: Int, node: Int,
-    type_name: String, left: String, ref arguments: Array<String>, member: Int
+    type_name: String, left: String, ref arguments: Array<String>, member: Int,
+    ref expressions: DirectMirScalarProgramExpressionSet, ref argument_rows: Array<Int>,
+    ref users: Array<Int>, graph_start: Int
 ) -> Option<String> {
     let row: Int = DirectMirIdentityCellRow(records.identity_cells, type_name);
     if row < 0 { return None; }
     let count: Int = records.identity_cells.field_counts[row];
     if kind == DirectMirScalarProgramExprIdentityCellMember() {
         if left == "" || member < 0 || member >= count || ArrayLength(arguments) != 0 { return None; }
-        return Some(Concat("(", Concat(left, Concat(")->field_", ToString(member)))));
+        let value: String = "(${left})->field_${member}";
+        if DirectMirIdentityCellSnapshotField(records, referenced_enum, row, member) {
+            let field_type: String = DirectMirIdentityCellFieldType(records.identity_cells, type_name, member);
+            return Some(DirectMirIdentityCellSnapshotC(referenced_enum, field_type, value, "&__pgy_region"));
+        }
+        return Some(value);
     }
     if kind != DirectMirScalarProgramExprIdentityCellConstructor() ||
         ArrayLength(arguments) != DirectMirIdentityCellConstructorArgumentCount(records.identity_cells, row) || member != -1 { return None; }
@@ -184,8 +250,13 @@ func DirectMirIdentityCellCExpression(
     var output: String = "("; var field: Int = 0; var argument: Int = 0;
     while field < count {
         var value: String = "";
+        var retire: Bool = false;
         if DirectMirIdentityCellConstructorFieldIsArgument(records.identity_cells, row, field) {
             value = arguments[argument];
+            let source: Int = argument_rows[argument];
+            retire = users[source - graph_start] == 1 &&
+                expressions.node_types[source] == CompilerAbiLayoutStringTypeName() &&
+                DirectMirScalarProgramFreshStringExpressionKind(expressions.node_kinds[source]);
             argument = argument + 1;
         } else {
             let field_type: String = DirectMirIdentityCellCFieldType(records, referenced_enum,
@@ -193,8 +264,12 @@ func DirectMirIdentityCellCExpression(
             if field_type == "" { return None; }
             value = "(${field_type}){0}";
         }
-        output = Concat(output, Concat(storage, Concat(".field_", ToString(field))));
-        output = Concat(output, Concat(" = (", Concat(value, "), ")));
+        if DirectMirIdentityCellSnapshotField(records, referenced_enum, row, field) {
+            let replace: String = DirectMirIdentityCellReplaceFieldSymbol(row, field);
+            output = output + "${replace}(&${storage}, ${value}, ${retire}), ";
+        } else {
+            output = output + "${storage}.field_${field} = (${value}), ";
+        }
         field = field + 1;
     }
     if records.identity_cells.nominal_kinds[row] == "zone" {
@@ -207,7 +282,9 @@ func DirectMirIdentityCellLlvmExpression(
     ref records: DirectMirScalarProgramLogicalRecordFact,
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
     kind: Int, node: Int, result: String,
-    type_name: String, left: String, ref arguments: Array<String>, member: Int
+    type_name: String, left: String, ref arguments: Array<String>, member: Int,
+    ref expressions: DirectMirScalarProgramExpressionSet, ref argument_rows: Array<Int>,
+    ref users: Array<Int>, graph_start: Int
 ) -> DirectMirScalarProgramLlvmStringExpression {
     let missing: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmStringExpression(false, false, "", "");
     if kind != DirectMirScalarProgramExprIdentityCellConstructor() && kind != DirectMirScalarProgramExprIdentityCellMember() { return missing; }
@@ -224,11 +301,19 @@ func DirectMirIdentityCellLlvmExpression(
         let pointer: String = Concat(result, ".field.ptr");
         output = Concat("  ", Concat(pointer, Concat(" = getelementptr ", storage_type)));
         output = Concat(output, Concat(", ptr ", Concat(left, Concat(", i32 0, i32 ", Concat(ToString(member), "\n")))));
-        output = Concat(output, Concat("  ", Concat(result, " = load ")));
+        let owned: Bool = DirectMirIdentityCellSnapshotField(records, referenced_enum, row, member);
+        var loaded: String = result;
+        if owned { loaded = result + ".borrow"; }
+        output = Concat(output, Concat("  ", Concat(loaded, " = load ")));
         output = Concat(output, DirectMirIdentityCellLlvmFieldType(
             records, referenced_enum,
             records.identity_cells.field_types[start + member]));
         output = Concat(output, Concat(", ptr ", Concat(pointer, "\n")));
+        if owned {
+            output = output + DirectMirIdentityCellSnapshotLlvm(
+                referenced_enum, records.identity_cells.field_types[start + member],
+                loaded, "%pgy.region", result);
+        }
         return DirectMirScalarProgramLlvmStringExpression(true, true, output, result);
     }
     if ArrayLength(arguments) != DirectMirIdentityCellConstructorArgumentCount(records.identity_cells, row) || member != -1 {
@@ -238,9 +323,22 @@ func DirectMirIdentityCellLlvmExpression(
     var field: Int = 0; var argument: Int = 0;
     while field < count {
         var value: String = "zeroinitializer";
+        var retire: Bool = false;
         if DirectMirIdentityCellConstructorFieldIsArgument(records.identity_cells, row, field) {
             value = arguments[argument];
+            let source: Int = argument_rows[argument];
+            retire = users[source - graph_start] == 1 &&
+                expressions.node_types[source] == CompilerAbiLayoutStringTypeName() &&
+                DirectMirScalarProgramFreshStringExpressionKind(expressions.node_kinds[source]);
             argument = argument + 1;
+        }
+        if DirectMirIdentityCellSnapshotField(records, referenced_enum, row, field) {
+            let replace: String = DirectMirIdentityCellReplaceFieldSymbol(row, field);
+            let t: String = DirectMirIdentityCellLlvmFieldType(
+                records, referenced_enum, records.identity_cells.field_types[start + field]);
+            output = output + "  call void @${replace}(ptr ${storage}, ${t} ${value}, i1 ${retire})\n";
+            field = field + 1;
+            continue;
         }
         let pointer: String = Concat(result, Concat(".field.", ToString(field)));
         output = Concat(output, Concat("  ", Concat(pointer, Concat(" = getelementptr ", storage_type))));

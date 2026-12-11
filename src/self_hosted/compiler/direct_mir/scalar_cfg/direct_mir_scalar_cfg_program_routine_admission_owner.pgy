@@ -30,18 +30,8 @@ import "direct_mir_scalar_cfg_program_phi_storage_owner.pgy";
 import "direct_mir_scalar_cfg_program_destructure_admission_owner.pgy";
 import "../direct_mir_receiver_field_binding_owner.pgy";
 import "../../../mir_lower/program_sealed_member_read_owner.pgy";
-struct DirectMirScalarCfgProgramRoutineAdmission {
-    let valid: Bool;
-    let storage: DirectMirScalarCfgProgramGraphStorage;
-    let expressions: DirectMirScalarProgramExpressionSet;
-    let option_int_abi: DirectMirOptionMatchAbiFact;
-    let result_abi: DirectMirScalarResultAbiSet;
-    let option_string_abi: DirectMirOptionMatchAbiFact;
-    let option_bool_abi: DirectMirOptionMatchAbiFact;
-    let ranges: DirectMirScalarCfgRangeFactSet;
-    let collection_ownership:
-        DirectMirScalarProgramCollectionOwnershipTransitionFact;
-}
+import "direct_mir_scalar_cfg_intent_routine_owner.pgy";
+import "direct_mir_scalar_cfg_program_routine_admission_schema_owner.pgy";
 func DirectMirScalarCfgProgramInputReady(
     ref input: DirectMirScalarCfgGraphInput
 ) -> Bool {
@@ -90,6 +80,13 @@ func DirectMirScalarCfgProgramAppendRoutine(
           signature.digest !=
               callables.signature_digests[routine_ordinal - 1])) {
         Die("direct MIR scalar program routine signature is invalid");
+    }
+    if signature.kind == "intent" {
+        return DirectMirScalarCfgIntentAppendRoutine(
+            admitted, input, signature, routine_instances, routine_ordinal,
+            storage, expressions, ranges, collection_ownership, option_int_abi,
+            option_string_abi, option_bool_abi, result_abi, logical_record,
+            referenced_enum, refusal);
     }
     option_int_abi = DirectMirScalarProgramOptionIntAbiFromRoutineParameters(option_int_abi, admitted.routines, routine_row, signature.param_count);
     option_string_abi = DirectMirScalarProgramOptionStringAbiFromRoutineParameters(option_string_abi, admitted.routines, routine_row, signature.param_count);

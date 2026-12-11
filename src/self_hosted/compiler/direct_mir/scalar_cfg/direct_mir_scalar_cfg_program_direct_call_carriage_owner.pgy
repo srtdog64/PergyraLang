@@ -1,5 +1,6 @@
 // Admit one direct-call argument against its declared parameter carriage.
 import "direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "direct_mir_scalar_cfg_intent_operation_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_logical_record_value_result_target_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_logical_record_array_value_result_target_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_int_value_result_fact_owner.pgy";
@@ -19,6 +20,9 @@ func DirectMirScalarCfgProgramDirectCallCarriageReady(ref plan: DirectMirScalarC
     target: Int, argument_node: Int, ordinal: Int) -> Bool {
     let parameter_row: Int = plan.routines.parameter_starts[target] + ordinal;
     let carriage: String = plan.routines.parameter_carriages[parameter_row];
+    if argument_node < graph_start || argument_node >= node ||
+        facts.node_types[argument_node] != plan.routines.parameter_types[parameter_row] { return false; }
+    let argument_kind: Int = facts.node_kinds[argument_node];
     let identity_value_result: Bool = carriage == "value-result" &&
         DirectMirScalarProgramIdentityCellParameterCarriageReady(
             plan.program.logical_record.identity_cells,
@@ -29,24 +33,15 @@ func DirectMirScalarCfgProgramDirectCallCarriageReady(ref plan: DirectMirScalarC
     let owned_string_member: Bool = DirectMirScalarProgramOwnedStringMemberArgumentReady(plan.program.logical_record, facts, argument_node, graph_start, carriage, plan.routines.parameter_types[parameter_row]);
     let owned_string_call_result: Bool = DirectMirScalarProgramOwnedStringCallResultArgumentReady(plan,
         facts, argument_node, graph_start, carriage, plan.routines.parameter_types[parameter_row]);
-    var fresh_identity: Bool = false;
-    if argument_node >= graph_start && argument_node < node &&
-        argument_node < ArrayLength(facts.node_kinds) {
-        fresh_identity = carriage == "mutable-identity" &&
-            facts.node_kinds[argument_node] ==
-                DirectMirScalarProgramExprIdentityCellConstructor() &&
-            DirectMirScalarProgramIdentityCellParameterCarriageReady(
-                plan.program.logical_record.identity_cells,
-                plan.routines.parameter_types[parameter_row], carriage);
-    }
-    if argument_node < graph_start || argument_node >= node ||
-        facts.node_types[argument_node] != plan.routines.parameter_types[parameter_row] ||
-        (carriage != "value" &&
-         (facts.node_kinds[argument_node] != DirectMirScalarProgramExprLocal() &&
-          facts.node_kinds[argument_node] != DirectMirScalarProgramExprParameter() &&
-          !(carriage == "readonly-ref" && (readonly_string || facts.node_kinds[argument_node] ==
-                DirectMirScalarProgramExprLogicalRecordMember())) &&
-          !owned_string_member && !owned_string_call_result && !fresh_identity)) {
+    let fresh_identity: Bool = carriage == "mutable-identity" &&
+        argument_kind == DirectMirScalarProgramExprIdentityCellConstructor();
+    let scoped_slot: Bool = argument_kind == DirectMirScalarProgramExprIdentityCellMember() &&
+        DirectMirScalarCfgIntentCallSlotReady(plan, node, argument_node);
+    if carriage != "value" && argument_kind != DirectMirScalarProgramExprLocal() &&
+        argument_kind != DirectMirScalarProgramExprParameter() &&
+        !(carriage == "readonly-ref" && (readonly_string || argument_kind ==
+            DirectMirScalarProgramExprLogicalRecordMember())) &&
+        !owned_string_member && !owned_string_call_result && !fresh_identity && !scoped_slot {
         return false;
     }
     if carriage == "readonly-ref" {
@@ -75,21 +70,21 @@ func DirectMirScalarCfgProgramDirectCallCarriageReady(ref plan: DirectMirScalarC
                 plan.routines.parameter_types[parameter_row]) {
             return false;
         }
-        if readonly_array && facts.node_kinds[argument_node] ==
+        if readonly_array && argument_kind ==
                 DirectMirScalarProgramExprParameter() &&
             !DirectMirScalarProgramReadonlyArrayReborrowAt(plan.routines, plan.program.logical_record, routine,
                 facts.node_parameter_ordinals[argument_node]) {
             return false;
         }
-        if readonly_array && facts.node_kinds[argument_node] ==
+        if readonly_array && argument_kind ==
                 DirectMirScalarProgramExprLogicalRecordMember() &&
             !DirectMirScalarProgramReadonlyArrayMemberArgumentReady(
                 facts, plan.program.logical_record, argument_node, graph_start) { return false; }
     }
     if identity_value_result {
-        return facts.node_kinds[argument_node] ==
+        return argument_kind ==
                 DirectMirScalarProgramExprLocal() ||
-            facts.node_kinds[argument_node] ==
+            argument_kind ==
                 DirectMirScalarProgramExprParameter();
     }
     if carriage == "value-result" {

@@ -45,13 +45,12 @@ func MirIntentRoutineStepTreeLines(
                 phase_projection, step_index, intent_execution_plan,
                 plan.steps[step_index].typed_step_row);
         } else {
-            phase_tree = MirIntentPhaseTreeLines(
-                phase_projection, step_index, plan.steps[step_index].nested_target);
+            phase_tree = MirIntentPhaseTreeLines(phase_projection, step_index);
         }
         if phase_tree == "" ||
             !MirIntentPhaseAppendExpressionOrder(
                 phase_projection, step_index, plan.steps[step_index].on_row,
-                plan.steps[step_index].nested_target, expression_order) {
+                expression_order) {
             MirLowerFailClosed("MIR intent phase tree projection is invalid");
         }
         tree = Concat(tree, phase_tree);

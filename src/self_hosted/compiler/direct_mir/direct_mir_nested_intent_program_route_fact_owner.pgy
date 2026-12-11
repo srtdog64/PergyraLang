@@ -8,6 +8,7 @@
 import "scalar_cfg/direct_mir_scalar_cfg_hash_owner.pgy";
 import "../../mir/declaration_wire_kind_owner.pgy";
 import "../../mir_lower/machine_layer_fact_owner.pgy";
+import "../../mir_lower/intent_priority_projection_owner.pgy";
 
 struct DirectMirNestedIntentProgramRouteFact {
     let valid: Bool;
@@ -110,12 +111,30 @@ func DirectMirNestedIntentProgramRouteFactFromAdmitted(
         }
         routine_row = routine_row + 1;
     }
-    let claimed: Bool = !unsupported && subject_count == 1 && zone_count == 1 &&
+    var claimed: Bool = !unsupported && subject_count == 1 && zone_count == 1 &&
         subject_name != "" && function_count == 1 && method_count == 1 &&
         ArrayLength(intents) == 2 &&
         MirProgramRoutineIndexCount(admitted.routines) == 4 &&
         MirProgramDeclarationIndexCount(
             admitted.domain_runtime_admission.declarations) == 2;
+    if claimed {
+        // This projection implements the priority protocol. Plain nested
+        // calls use the general CFG even when the routine inventory matches.
+        claimed = false;
+        var ordinal: Int = 0;
+        while ordinal < ArrayLength(intents) {
+            let row: Int = intents[ordinal];
+            let name: String = admitted.routines.names[row];
+            let index: MirRoutineFactIndex = BuildMirRoutineFactIndex(admitted.routines, row);
+            let carriers: MirIntentRoutineCarrierProjection =
+                MirIntentRoutineCarrierProjectionFromRoutine(admitted.routines, index, row, name);
+            let priority: MirIntentPriorityProjection =
+                MirIntentPriorityProjectionFromCarriers(admitted.routines, name, carriers);
+            if !carriers.valid || !priority.valid { Die("direct MIR nested intent priority carrier is invalid"); }
+            claimed = claimed || priority.present;
+            ordinal = ordinal + 1;
+        }
+    }
     if !claimed {
         main_row = -1;
         method_row = -1;

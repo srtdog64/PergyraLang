@@ -1,20 +1,21 @@
 # Current blocker
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-11 KST. Published revision and CI are in [main](main.md).
+Checked 2026-12-12 KST. Published revision and CI are in [main](main.md).
 Every remaining item is in the [V1 work list](../../agent_work_directives/v1_remaining_work_2026-12-05.md).
 
 ## Ownership automation
 
-- On `2173001e5` the [fixed DRV-2 replay](../evidence/2026-12-11_direct_mir_local_ref_lane_scan.md)
-  refused C and LLVM at `stage=local_refs` in `CompilePergyraCArtifact`,
-  routine ordinal 8890. [Mixed-zone construction](../evidence/2026-12-11_mixed_zone_slot_layout.md)
-  passed on both targets.
-- The intent plan admits all 15 routines and 25 placements. Preserve each
-  step's `on` definition, `expect` order, authority, sync and writeback on
-  C/LLVM. The existing Clone admission covers all 25 placed subjects. The
-  replacement and cleanup of each placed subject's previous state still
-  need an executable transfer contract. [Controls and census](../evidence/2026-12-11_direct_mir_local_ref_lane_scan.md#intent-handoff)
+- The regenerated fixed MIR reaches expression readiness on C and LLVM after
+  8891. Both refuse `ArrayPushOwnedString(ledger.action_callees, callee)`,
+  instruction row 37762 of the input. The collection lane's next check is the
+  record-field target and retirement proof for 109 pushes and nine map writes.
+  [Replay](../evidence/2026-12-12_intent_clause_fixed_drv2.md)
+- The DIR clause grounds the child verdict. Both general targets execute the
+  distinct nested clauses and preserve slot and caller writeback.
+- Direct `on` writeback survives false `expect` on C and LLVM. The scoped
+  String and Option payload checks cover retirement and failure reporting.
+  Publishing an owned payload through a subsequent return remains open.
 - Return provenance has two owners: native's parameter-flow summary in the
   front end, and a backend MIR walk in the self-host
   (`owned_return_parameter_origin_owner.pgy`). The self-host MIR producer

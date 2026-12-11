@@ -44,6 +44,11 @@ def main():
             raise RuntimeError(f"{label}: failed; see {work}")
         print(f"[intent-completion] PASS: {label}", flush=True)
 
+    def compile_c(source, executable, label):
+        invoke([args.cc, "-x", "c", "-std=c11", "-O0", "-fwrapv", "-fno-strict-aliasing",
+                "-I" + str(root / "src"), "-I" + str(root / "src/runtime"), "-pthread",
+                str(source), "-o", str(executable)], label)
+
     def completion(document):
         intent = next(r for r in document["routines"] if r["kind"] == "intent")
         found = [(b["instructions"], i) for b in intent["blocks"] for i in b["instructions"]
@@ -52,9 +57,11 @@ def main():
         return found[0]
 
     probe = work / "intent-step-plan-probe.exe"
-    invoke([args.native, "--native-pipeline",
-            "tests/self_hosted/parity/fixture/intent_step_plan_probe.pgy",
-            "--backend=c", "-o", relative(probe)], "step-plan-probe-build")
+    probe_c = work / "intent-step-plan-probe.c"
+    invoke([args.driver, "--emit-c-artifact-verified",
+            "tests/self_hosted/parity/fixture/intent_step_plan_probe.pgy", relative(probe_c)],
+           "step-plan-probe-emit")
+    compile_c(probe_c, probe, "step-plan-probe-compile")
     nested_gate = (root / "tests/self_hosted/parity/direct_mir/direct_mir_nested_intent_program_llvm_owner.sh").read_text(encoding="utf-8")
     nested_match = re.search(r"<<'EXPECTED'\n(.*?)\nEXPECTED", nested_gate, re.S)
     if nested_match is None:
@@ -103,9 +110,7 @@ def main():
             exe = work / f"{label}.exe"
             invoke([args.driver, "--mir-json", relative(mir), "-o", relative(c)], label + "-project")
             check(label + "-artifact", c.is_file() and c.stat().st_size > 0)
-            invoke([args.cc, "-x", "c", "-std=c11", "-O0", "-fwrapv", "-fno-strict-aliasing",
-                    "-I" + str(root / "src"), "-I" + str(root / "src/runtime"), "-pthread",
-                    str(c), "-o", str(exe)], label + "-compile")
+            compile_c(c, exe, label + "-compile")
             result = invoke([str(exe)], label + "-run")
             check(label + "-observation", result.stdout.decode().replace("\r\n", "\n") == expected
                   and not result.stderr)
@@ -114,10 +119,14 @@ def main():
             for mutation in ("missing", "duplicate", "foreign-purpose", "wrong-slot", "missing-graph", "result-type", "entry-statement-mirror", "on-target-phase", "placement-slot-kind", "on-statement-mirror", "on-mirror-without-carrier"):
                 bad = copy.deepcopy(document)
                 rows, row = completion(bad)
+                fresh_id = max(i["id"] for r in bad["routines"] for b in r["blocks"]
+                               for i in b["instructions"]) + 1
                 if mutation == "missing":
                     rows.remove(row)
                 elif mutation == "duplicate":
-                    rows.insert(rows.index(row), copy.deepcopy(row))
+                    duplicate = copy.deepcopy(row)
+                    duplicate["id"] = fresh_id
+                    rows.insert(rows.index(row), duplicate)
                 elif mutation == "foreign-purpose":
                     row["arg1"] = row["slot_anchor"] = "Foreign"
                 elif mutation == "wrong-slot":
@@ -128,13 +137,13 @@ def main():
                     row["result"], row["abi_type_name"] = "illegal", "Bool"
                 elif mutation == "entry-statement-mirror":
                     mirror = copy.deepcopy(row)
-                    mirror.update(name="stmt", arg0=None, arg1=None, slot_anchor=None)
+                    mirror.update(id=fresh_id, name="stmt", arg0=None, arg1=None, slot_anchor=None)
                     rows.insert(rows.index(row), mirror)
                 elif mutation == "on-target-phase":
                     intent = next(r for r in bad["routines"] if r["kind"] == "intent")
                     on = next(i for b in intent["blocks"] for i in b["instructions"]
                               if i.get("name") == "IntentEval" and i.get("arg0") == "on")
-                    on["arg0"] = "intent"
+                    on["arg0"] = "child-intent"
                 elif mutation == "placement-slot-kind":
                     zone = next(d for d in bad["decls"] if d["name"] == "HeaderZone")
                     slot = next(f for f in zone["fields"] if f["name"] == "worker")
@@ -144,8 +153,7 @@ def main():
                     body, on = next((b["instructions"], i) for b in intent["blocks"] for i in b["instructions"]
                                     if i.get("name") == "IntentEval" and i.get("arg0") == "on")
                     mirror = copy.deepcopy(on)
-                    mirror.update(id=max(i["id"] for b in intent["blocks"] for i in b["instructions"]) + 1,
-                                  name="stmt", arg0=None, arg1=None, slot_anchor=None)
+                    mirror.update(id=fresh_id, name="stmt", arg0=None, arg1=None, slot_anchor=None)
                     body.insert(body.index(on), mirror)
                     if mutation == "on-mirror-without-carrier":
                         body.remove(on)
@@ -161,7 +169,7 @@ def main():
                     "duplicate": "MIR intent completion purpose or cardinality is invalid",
                     "foreign-purpose": "MIR intent completion purpose or cardinality is invalid",
                     "wrong-slot": "MIR intent completion purpose or cardinality is invalid",
-                    "missing-graph": "MIR intent phase carrier expression graph is missing",
+                    "missing-graph": "MIR instruction expression graph is missing or invalid",
                     "result-type": "MIR intent check result/type shape is invalid",
                     "entry-statement-mirror": "MIR legacy intent executable mirror is retired",
                     "on-target-phase": "MIR intent evaluation phase disagrees with its target kind",
@@ -181,25 +189,23 @@ def main():
         outer = next(r for r in nested_document["routines"] if r["name"] == "OuterPriority")
         nested_evals = [i for b in outer["blocks"] for i in b["instructions"]
                         if i.get("name") == "IntentEval" and i.get("arg1") == "inner"]
-        check(label + "-target-phase", len(nested_evals) == 1 and nested_evals[0]["arg0"] == "intent")
+        check(label + "-target-phase", len(nested_evals) == 1 and nested_evals[0]["arg0"] == "child-intent")
         artifact = work / f"{label}.c"
         executable = work / f"{label}.exe"
         invoke([args.driver, "--mir-json", relative(mir), "-o", relative(artifact)], label + "-project")
         check(label + "-artifact", artifact.is_file() and artifact.stat().st_size > 0)
-        invoke([args.cc, "-x", "c", "-std=c11", "-O0", "-fwrapv", "-fno-strict-aliasing",
-                "-I" + str(root / "src"), "-I" + str(root / "src/runtime"), "-pthread",
-                str(artifact), "-o", str(executable)], label + "-compile")
+        compile_c(artifact, executable, label + "-compile")
         result = invoke([executable], label + "-run")
         check(label + "-observation",
               result.stdout.decode().replace("\r\n", "\n") == nested_expected and not result.stderr)
-        nested_evals[0]["arg0"] = "on"
+        nested_evals[0]["arg0"] = "intent"
         crossed = work / f"{label}-crossed-phase.mir.json"
         refused = work / f"{label}-crossed-phase.c"
         crossed.write_text(json.dumps(nested_document), encoding="utf-8")
         result = invoke([args.driver, "--mir-json", relative(crossed), "-o", relative(refused)],
                         label + "-crossed-phase", expected=1)
         diagnostic = (result.stdout + result.stderr).decode(errors="replace")
-        check(label + "-crossed-phase", "MIR intent evaluation phase disagrees with its target kind" in diagnostic
+        check(label + "-crossed-phase", "direct MIR nested intent call direction is invalid" in diagnostic
               and not refused.exists())
     report = dict(checks=checks, native_sha256=hashlib.sha256(Path(args.native).read_bytes()).hexdigest(),
                   driver_sha256=hashlib.sha256(Path(args.driver).read_bytes()).hexdigest())

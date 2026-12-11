@@ -13,6 +13,7 @@ import "../../../mir/runtime_call_abi_fact_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_string_cleanup_policy_owner.pgy";
 import "direct_mir_scalar_cfg_program_c_log_operation_owner.pgy";
 import "../../mir_compound_assignment_c_owner.pgy";
+import "direct_mir_scalar_cfg_intent_operation_projection_owner.pgy";
 
 func DirectMirScalarCfgProgramCOperation(ref plan: DirectMirScalarCfgGraphPlan, ref lifetime: DirectMirOwnedLocalLifetimeFact, routine: Int, operation: Int,
     formatted_print: CompilerRuntimeCallAbiFact, process_exit: CompilerRuntimeCallAbiFact,
@@ -20,6 +21,13 @@ func DirectMirScalarCfgProgramCOperation(ref plan: DirectMirScalarCfgGraphPlan, 
     array_string_projection: Option<DirectMirArrayStringAbiProjection>, target: CompilerTargetProjectionFact
 ) -> String {
     let kind: Int = plan.operation_kinds[operation];
+    if kind == DirectMirScalarCfgOpIntentEnter() { return DirectMirScalarCfgIntentCEnter(plan, routine, operation); }
+    if kind == DirectMirScalarCfgOpIntentLeave() || kind == DirectMirScalarCfgOpIntentAccepted() {
+        return DirectMirScalarCfgIntentCCompletion(plan, operation);
+    }
+    if kind == DirectMirScalarCfgOpIntentStep() {
+        return DirectMirScalarCfgIntentCStep(plan, routine, operation, runtime, array_string_projection, target);
+    }
     if MirCompoundAssignmentPlanOperation(kind) > 0 {
         return MirCompoundAssignmentC(plan, routine, operation, runtime, array_string_projection, target);
     }

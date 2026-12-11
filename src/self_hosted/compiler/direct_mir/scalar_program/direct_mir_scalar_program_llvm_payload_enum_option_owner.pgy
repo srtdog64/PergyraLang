@@ -175,9 +175,8 @@ func DirectMirScalarProgramLlvmPayloadEnumOptionClone(
 func DirectMirScalarProgramLlvmPayloadEnumOptionClonePreamble(
     ref enums: DirectMirScalarProgramReferencedEnumFact,
     ref records: DirectMirScalarProgramLogicalRecordFact,
-    ref expressions: DirectMirScalarProgramExpressionSet
+    ref rows: Array<Int>
 ) -> String {
-    let rows: Array<Int> = DirectMirScalarProgramOptionEnumCloneRows(expressions, enums);
     if ArrayLength(rows) == 0 { return ""; }
     let concat_symbol: String = DirectMirScalarCfgRegionConcatSymbol();
     var text: String =

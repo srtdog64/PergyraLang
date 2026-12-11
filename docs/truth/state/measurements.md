@@ -1,28 +1,25 @@
 # Measurements
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-11 KST. Each run records its own source and executable.
+Checked 2026-12-12 KST. Each run records its own source and executable.
 
 ## Fixed DRV-2
 
-Since 2026-12-10 the fixed input is 376,606,235 bytes, SHA-256
-`c5cfa16b7bf9b8185b49bc464aaf4aa9b9c7ea37389ff9f3bf863ddd351f29a6`,
-published at `a1608bfb3` ([decision](../decisions/2026-12-10_fixed_drv2_input_carries_local_refs.md)).
-Every run keeps a 14 GiB address-space limit and 1,800 s per target.
+The active input is 376,606,076 bytes, SHA-256 `3233381ac76a7476e3142131084d5984f399497cd53310705eef1df509d50593`.
+It uses the source at `a1608bfb3`, with a 14 GiB address-space limit and
+1,800 s per process. [Decision](../decisions/2026-12-12_fixed_drv2_intent_clause_mir.md)
 
 | Driver | Target | Wall time | User time | Peak RSS (KiB) | Outcome |
 |---|---|---:|---:|---:|---|
-| `a1608bfb3` | W1, producer | 0:58.22 | 53.00 s | 5,446,636 | Published the input |
-| `a1608bfb3` | C / LLVM | 1:05.55 / 1:09.94 | 63.84 / 64.10 s | 3,273,852 / 3,273,692 | Exit 1 at collection ownership transition 7703, `DirectMirScalarProgramAppendExpression` |
-| `f54450204` | C / LLVM | | 29.01 / 29.21 s | 2,663,384 / – | The same stop ([slice 4](../evidence/2026-12-10_scoped_reuse_slice_4.md); `34a326da5` in the same session: 37.08 / 40.45 s) |
-| `492c18d37` | C | | 25.17 s | 2,967,704 | Passes 7703 and stops at `Clone(source_c)` in `CompileSourceToC`, about 1,140 routines later ([run](../evidence/2026-12-10_wrapped_array_returns_and_declared_option_locals.md)) |
-| `99e84d553` | C / LLVM | 32.71 / 34.49 s | 30.42 / 32.25 s | 2,992,568 / 2,992,744 | Exit 1 at Intent LocalRefs in `CompilePergyraCArtifact`, row 8890 ([run](../evidence/2026-12-11_clone_caller_and_native_oracle.md)) |
-| `2173001e5` | C / LLVM | 27.02 / 27.32–27.43 s | 24.23 / 24.37–24.75 s | 2,991,268 / 2,990,532–2,990,724 | Same Intent LocalRef refusal. Paired C base 28.67 s, two paired LLVM runs near 27 s ([run](../evidence/2026-12-11_direct_mir_local_ref_lane_scan.md)) |
+| `447bb02b…` | W1, producer | 59.59 s | 50.03 s | 5,448,772 | Published the regenerated input |
+| `447bb02b…` | C | 58.69 s | 52.81 s | 3,314,504 | Exit 1 at expression readiness, row 37762 |
+| `447bb02b…` | LLVM | 46.87 s | 43.92 s | 3,314,328 | Same refusal |
 
-[Run](../evidence/2026-12-10_fixed_drv2_input_regenerated_at_a1608bfb3.md). On the previous input `c235d085…` the same routine was 7689; DRV-2
-rounds 1 and 2 took its C run from 79.10 s user and 10.7 GiB to 54 to 63 s and 3.1 GiB
-([round 1](../evidence/2026-12-09_drv2_builtin_table_and_immediate_dominators.md), [round 2](../evidence/2026-12-09_drv2_per_lookup_allocations.md)).
-The refusal occurs within the memory limit. Graph planning holds the peak (1.75 to 3.11 GiB); the driver's own emitted C releases almost no Arrays. Stops on older inputs are kept separate. The [ordinary-mode retest](../evidence/2026-12-11_scoped_reuse_ordinary_mode_followup.md) measured 75.20 seconds before the logical-record verification patch and 74.64 seconds after, with byte-identical output.
+[Current replay](../evidence/2026-12-12_intent_clause_fixed_drv2.md).
+The previous input `c5cfa16b…` has separate records for
+[7703](../evidence/2026-12-10_fixed_drv2_input_regenerated_at_a1608bfb3.md),
+[8890](../evidence/2026-12-11_direct_mir_local_ref_lane_scan.md), and
+[8891](../evidence/2026-12-11_general_mir_intent_writeback.md).
 
 ## Default-route parity
 

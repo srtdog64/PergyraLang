@@ -120,7 +120,7 @@ def zero_receiver_source_identity(doc):
 def crosswire_action_name(doc):
     block = [row for block in routine(doc, "OuterPriority")["blocks"] for row in block["instructions"]]
     row = next(row for row in block if
-        row["name"] == "IntentEval" and row["arg0"] == "intent")
+        row["name"] == "IntentEval" and row["arg0"] == "child-intent")
     row["expr0"] = row["expr0"].replace("InnerPriority", "OuterPriority")
     for node in row["expr0_graph"]["nodes"]:
         node["text"] = node["text"].replace("InnerPriority", "OuterPriority")

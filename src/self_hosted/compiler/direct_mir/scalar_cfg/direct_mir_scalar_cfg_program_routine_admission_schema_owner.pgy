@@ -1,0 +1,47 @@
+// The typed routine fold carries one set of accumulators across all routines.
+import "direct_mir_scalar_cfg_program_graph_storage_owner.pgy";
+import "direct_mir_scalar_cfg_range_set_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_logical_record_option_int_abi_owner.pgy";
+
+struct DirectMirScalarCfgProgramRoutineAdmission {
+    let valid: Bool;
+    let storage: DirectMirScalarCfgProgramGraphStorage;
+    let expressions: DirectMirScalarProgramExpressionSet;
+    let option_int_abi: DirectMirOptionMatchAbiFact;
+    let result_abi: DirectMirScalarResultAbiSet;
+    let option_string_abi: DirectMirOptionMatchAbiFact;
+    let option_bool_abi: DirectMirOptionMatchAbiFact;
+    let ranges: DirectMirScalarCfgRangeFactSet;
+    let collection_ownership: DirectMirScalarProgramCollectionOwnershipTransitionFact;
+}
+
+func DirectMirScalarCfgProgramRoutineFoldStart(
+    ref records: DirectMirScalarProgramLogicalRecordFact
+) -> DirectMirScalarCfgProgramRoutineAdmission {
+    return DirectMirScalarCfgProgramRoutineAdmission(
+        true, DirectMirScalarCfgProgramGraphStorageEmpty(),
+        DirectMirScalarProgramExpressionSetEmpty(),
+        DirectMirScalarProgramLogicalRecordOptionIntAbiFromFact(records),
+        DirectMirScalarResultAbiSetEmpty(),
+        DirectMirOptionMatchAbiFactEmpty(), DirectMirOptionMatchAbiFactEmpty(),
+        DirectMirScalarCfgRangeFactSetEmpty(),
+        DirectMirScalarProgramCollectionOwnershipTransitionFactEmpty());
+}
+
+func DirectMirScalarCfgProgramRoutineCountsAppend(
+    storage: DirectMirScalarCfgProgramRoutineCounts,
+    local_count: Int, value_count: Int, block_count: Int,
+    operation_count: Int, phi_count: Int
+) -> DirectMirScalarCfgProgramRoutineCounts {
+    var local_counts: Array<Int> = storage.local_counts;
+    var value_counts: Array<Int> = storage.value_counts;
+    var block_counts: Array<Int> = storage.block_counts;
+    var operation_counts: Array<Int> = storage.operation_counts;
+    var phi_counts: Array<Int> = storage.phi_counts;
+    ArrayPush(local_counts, local_count); ArrayPush(value_counts, value_count);
+    ArrayPush(block_counts, block_count);
+    ArrayPush(operation_counts, operation_count);
+    ArrayPush(phi_counts, phi_count);
+    return DirectMirScalarCfgProgramRoutineCounts(
+        local_counts, value_counts, block_counts, operation_counts, phi_counts);
+}

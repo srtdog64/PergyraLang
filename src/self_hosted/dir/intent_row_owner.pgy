@@ -22,6 +22,7 @@ struct SelfDirIntentStepFacts {
     action_names: Array<String>;
     action_signature_indices: Array<Int>;
     target_kinds: Array<String>;
+    child_success_required: Array<Bool>;
     target_declaration_node_ids: Array<Int>;
     target_indices: Array<Int>;
     target_names: Array<String>;
@@ -66,10 +67,11 @@ func SelfDirIntentParticipantFactsEmpty() -> SelfDirIntentParticipantFacts {
 func SelfDirIntentStepFactsEmpty() -> SelfDirIntentStepFacts {
     let ints: Array<Int> = [];
     let strings: Array<String> = [];
+    let bools: Array<Bool> = [];
     return SelfDirIntentStepFacts(
         ints, strings, strings, ints, strings, strings, strings, strings,
         strings, ints,
-        strings, ints, ints, strings, strings, ints, ints, strings, strings,
+        strings, bools, ints, ints, strings, strings, ints, ints, strings, strings,
         ints, ints, ints, ints, ints, ints, ints, ints, ints, ints, ints, strings, ints,
         ints, ints, strings, ints, ints, strings, ints, ints, ints, strings,
         SelfDirIntentStepProvenanceFactsEmpty()

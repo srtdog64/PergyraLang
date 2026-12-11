@@ -15,8 +15,13 @@ func CodegenIntentEmitOnOutcome(
     on_expression: String,
     outcome_count: Int,
     outcome_name: String,
+    child_verdict: String,
     step_env: CodegenTypeEnv
 ) -> CodegenTypeEnv {
+    if child_verdict != "" {
+        ArrayPush(body, "    bool ${child_verdict} = ${on_expression};\n");
+        return step_env;
+    }
     if outcome_count == 0 {
         ArrayPush(body, Concat("    ", Concat(on_expression, ";\n")));
         return step_env;

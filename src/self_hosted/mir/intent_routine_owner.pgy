@@ -277,9 +277,10 @@ func SelfMirIntentRoutineBuild(
                 build, "MIR intent outcome binding is invalid"
             );
         }
+        var phase: String = "on";
+        if intents.steps.child_success_required[step_row] { phase = SelfMirIntentChildVerdictPhase(); }
         build = SelfMirIntentAppendPhaseCarrier(
-            build, input, target_expression_node_id,
-            SelfMirIntentTargetPhase(intents.steps.target_kinds[step_row]), step_name,
+            build, input, target_expression_node_id, phase, step_name,
             outcome_name, outcome_type_name
         );
         var compensate_i: Int = 0;

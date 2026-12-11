@@ -133,7 +133,7 @@ func DirectMirScalarCfgGraphPlanReady(
             DirectMirScalarProgramArrayMutationParameterTargetKind(kind);
         let phi_count: Int = plan.operation_phi_counts[operation];
         if kind < DirectMirScalarCfgOpConstInt() ||
-            kind > DirectMirScalarCfgOpLogicalRecordArrayPop() ||
+            kind > DirectMirScalarCfgOpIntentAccepted() ||
             result < -1 ||
             left < -1 || right < -1 || left_local < -1 ||
             right_local < -1 || result >= value_count ||

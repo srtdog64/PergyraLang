@@ -1,7 +1,7 @@
 # Gates
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-11 KST. Exact published revision and workflow are in
+Checked 2026-12-12 KST. Exact published revision and workflow are in
 [main](main.md).
 
 | Gate | Observed result |
@@ -12,6 +12,7 @@ Checked 2026-12-11 KST. Exact published revision and workflow are in
 | Cell Clone and fixed replay at `99e84d553` | Release installation and CLI, C/LLVM Clone parity and leak checks, native oracle, and component contract passed. Both fixed backends remain at Intent LocalRefs. [Run](../evidence/2026-12-11_clone_caller_and_native_oracle.md) |
 | Mixed-zone layout and Intent transfer | On `947b3d11c`, C/LLVM zone execution, the topology regression, constructor argument and inactive read refusal, Clone cleanup and the CLI passed. The seed-built transfer probe passed 46 checks across both MIR producers and backends. General Intent execution is open. [Run](../evidence/2026-12-11_mixed_zone_slot_layout.md) |
 | Single-pass LocalRef lane decoding | On `2173001e5`, installed CLI, component contract, reuse verification, match binding and collection iteration gates passed. The fixed replays retain the same refusal. [Run](../evidence/2026-12-11_direct_mir_local_ref_lane_scan.md) |
+| General MIR Intent writeback | The `a2253cd94` candidate passes C/LLVM native parity under ASan/LSan, installed CLI on Linux, and the ordinary bootstrap fixed point at 236,396 lines. Both fixed targets passed routine 8891 admission and refuse at expression readiness. [Run](../evidence/2026-12-12_intent_clause_fixed_drv2.md) |
 | Integrated driver self-compile and local Linux gates at `0d2ad3a90` | The native oracle and seed emitted byte-identical full-source MIR. The ordinary consumer reached `gen2 == gen3` at 234,915 lines, and the local Linux self-host shard passed 50 steps. [Run](../evidence/2026-12-11_mixed_zone_slot_layout.md#integrated-verification-by-revision) |
 | Full driver self-compile at `99e84d553` | The native oracle, seed and join passed. The full source MIR matched across the two producers and the ordinary MIR consumer reached `gen2 == gen3` at 234,736 lines. [Run](../evidence/2026-12-11_clone_caller_and_native_oracle.md#integrated-driver-fixed-point) |
 | Local Linux self-host gates | All 50 steps passed on `99e84d553`. The memory gate observed 651,652 KiB and 4,894,276 KiB inside its two limits. The strengthened LLVM Clone gate passed separately with the same release driver. [Run](../evidence/2026-12-11_clone_caller_and_native_oracle.md) |
@@ -29,7 +30,7 @@ Checked 2026-12-11 KST. Exact published revision and workflow are in
 | Scalar Array retirement and carried copies | Installed C and LLVM gates and ASan/LSan passed. A private call outside the registered module was refused. [Run](../evidence/2026-12-03_registered_scalar_array_retirement.md) |
 | Assignment-time field retirement | Installed C and LLVM execute both equal-result branches and nested forwarding under ASan/LSan. Omitting the state update leaks. [Run](../evidence/2026-12-03_inout_field_retirement.md) |
 | Bool Array pop and guarded field retirement | Candidate C and LLVM runtime parity, ASan/LSan on the focused controls, and refusal of malformed receiver evidence. [Run](../evidence/2026-12-03_scalar_array_pop_guarded_retirement.md) |
-| Full fixed DRV-2 MIR | On the fixed input `c5cfa16b…` (regenerated 2026-12-10) both backends stopped at collection ownership transition 7703 up to `f54450204`. From `4904ece53` they stop at `Clone(source_c)` in `CompileSourceToC` (`stage=builtin-call`; `492c18d37` release driver, C: 25.17 s user, 2.97 GB). A census past that stop logged no ownership refusal before the intents ([run](../evidence/2026-12-10_wrapped_array_returns_and_declared_option_locals.md)) |
+| Full fixed DRV-2 MIR | `3233381a…` regenerated from the unchanged `a1608bfb3` source. Both general targets exit 1 inside the limit at record-field collection mutation. [Current replay](../evidence/2026-12-12_intent_clause_fixed_drv2.md) and [measurements](measurements.md) |
 | Owned String writeback | Re-entered array definitions ran on installed C and LLVM. Each target freed all 59 allocations under ASan/LSan and refused absent append and pop receipts. [Run](../evidence/2026-12-03_inout_loop_reentry_gates.md) |
 | Gates outside push CI | Seven gates that no push job runs fail with the same message on a clean `535f7d1c8` and on `101942109`, among them `mir_json_parity.sh` (`missing_return`) and four match owners. [List](../evidence/2026-12-09_general_route_record_walks_and_binding_local_refs.md#gates-outside-push-ci) |
 | Generality | Default C is equal on 1,531 and default LLVM on 1,093 of 2,028 natively admitted programs. [Measurements](measurements.md) |

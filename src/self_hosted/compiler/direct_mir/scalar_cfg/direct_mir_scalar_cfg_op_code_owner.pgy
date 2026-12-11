@@ -53,6 +53,13 @@ func DirectMirScalarCfgOpIdentityCellStore() -> Int { return 45; }
 // 46 to 50 are the compound assignment kinds (MirCompoundAssignmentPlanKind).
 func DirectMirScalarCfgOpLocalSliceIntSet() -> Int { return 51; }
 func DirectMirScalarCfgOpLogicalRecordArrayPop() -> Int { return 52; }
+func DirectMirScalarCfgOpIntentEnter() -> Int { return 53; }
+func DirectMirScalarCfgOpIntentStep() -> Int { return 54; }
+func DirectMirScalarCfgOpIntentLeave() -> Int { return 55; }
+func DirectMirScalarCfgOpIntentAccepted() -> Int { return 56; }
+func DirectMirScalarCfgOpIsIntent(kind: Int) -> Bool {
+    return kind >= DirectMirScalarCfgOpIntentEnter() && kind <= DirectMirScalarCfgOpIntentAccepted();
+}
 func MirCompoundAssignmentPlanKind(operation: Int) -> Int {
     if operation < 1 || operation > 5 { return -1; }
     return 45 + operation;

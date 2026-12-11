@@ -454,7 +454,7 @@ mir_append_intent_step_eval(MIRRoutine *routine,
                 ast_intent_step_on_exprs(step, NULL)[j], dir_step))
             return false;
     }
-    if (!mir_append_intent_eval(routine, block, step, "intent",
+    if (!mir_append_intent_eval(routine, block, step, PGY_MIR_INTENT_CHILD_VERDICT_PHASE,
             ast_intent_step_intent_expr(step), NULL))
         return false;
 

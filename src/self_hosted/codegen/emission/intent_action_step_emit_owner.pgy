@@ -36,6 +36,7 @@ func CodegenIntentEmitActionStep(
     invariant_node: Int,
     outcome_count: Int,
     outcome_name: String,
+    child_verdict: String,
     uses_intent_observability: Bool,
     env: CodegenTypeEnv
 ) -> CodegenIntentActionStepEmission {
@@ -94,10 +95,8 @@ func CodegenIntentEmitActionStep(
     let on_expression: String = RewriteExprFromSemanticGraph(
         expression_surfaces.expression_graph, on_root_id, step_env
     );
-    step_env = CodegenIntentEmitOnOutcome(
-        body, expression_surfaces.expression_graph, on_root_id,
-        on_expression, outcome_count, outcome_name, step_env
-    );
+    step_env = CodegenIntentEmitOnOutcome(body, expression_surfaces.expression_graph,
+        on_root_id, on_expression, outcome_count, outcome_name, child_verdict, step_env);
     ArrayPush(body, Concat(
         "    ", Concat(binding.sync_symbol, Concat(
             "(", Concat(binding.zone_pointer, ");\n")

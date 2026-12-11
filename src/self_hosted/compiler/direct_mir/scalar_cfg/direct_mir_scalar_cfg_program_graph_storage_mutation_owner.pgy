@@ -7,6 +7,15 @@ func DirectMirScalarCfgProgramOperationsAppendExpression(
     storage: DirectMirScalarCfgProgramOperationStorage,
     kind: Int, result_value: Int, expression_row: Int, secondary_expression_row: Int
 ) -> DirectMirScalarCfgProgramOperationStorage {
+    return DirectMirScalarCfgProgramOperationsAppendLabeledExpression(
+        storage, kind, result_value, expression_row, secondary_expression_row, "", "");
+}
+
+func DirectMirScalarCfgProgramOperationsAppendLabeledExpression(
+    storage: DirectMirScalarCfgProgramOperationStorage,
+    kind: Int, result_value: Int, expression_row: Int, secondary_expression_row: Int,
+    left_literal: String, right_literal: String
+) -> DirectMirScalarCfgProgramOperationStorage {
     var kinds: Array<Int> = storage.kinds;
     var results: Array<Int> = storage.result_values;
     var left_values: Array<Int> = storage.left_values;
@@ -25,7 +34,7 @@ func DirectMirScalarCfgProgramOperationsAppendExpression(
     ArrayPush(results, result_value);
     ArrayPush(left_values, -1); ArrayPush(right_values, -1);
     ArrayPush(left_locals, -1); ArrayPush(right_locals, -1);
-    ArrayPush(left_literals, ""); ArrayPush(right_literals, "");
+    ArrayPush(left_literals, left_literal); ArrayPush(right_literals, right_literal);
     ArrayPush(phi_starts, ArrayLength(storage.phi_predecessor_blocks));
     ArrayPush(phi_counts, 0); ArrayPush(expression_rows, expression_row);
     ArrayPush(secondary_rows, secondary_expression_row);
@@ -78,23 +87,4 @@ func DirectMirScalarCfgProgramBlocksAppend(
         operation_counts, condition_kinds, left_values, right_values,
         left_locals, right_locals, left_literals, right_literals,
         condition_rows, return_rows);
-}
-
-func DirectMirScalarCfgProgramRoutineCountsAppend(
-    storage: DirectMirScalarCfgProgramRoutineCounts,
-    local_count: Int, value_count: Int, block_count: Int,
-    operation_count: Int, phi_count: Int
-) -> DirectMirScalarCfgProgramRoutineCounts {
-    var local_counts: Array<Int> = storage.local_counts;
-    var value_counts: Array<Int> = storage.value_counts;
-    var block_counts: Array<Int> = storage.block_counts;
-    var operation_counts: Array<Int> = storage.operation_counts;
-    var phi_counts: Array<Int> = storage.phi_counts;
-    ArrayPush(local_counts, local_count); ArrayPush(value_counts, value_count);
-    ArrayPush(block_counts, block_count);
-    ArrayPush(operation_counts, operation_count);
-    ArrayPush(phi_counts, phi_count);
-    return DirectMirScalarCfgProgramRoutineCounts(
-        local_counts, value_counts, block_counts,
-        operation_counts, phi_counts);
 }

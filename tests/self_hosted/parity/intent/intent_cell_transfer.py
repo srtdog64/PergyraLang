@@ -126,7 +126,7 @@ def main():
         for target in ("c", "llvm"):
             refused = invoke([str(probe), relative(mir), target], label + "-" + target, expected=1)
             message = (refused.stdout + refused.stderr).decode(errors="replace")
-            if "cell state requires an ownership transfer plan" not in message or "pgy-intent-cell-layout" in message:
+            if "cell transfer is invalid" not in message or "pgy-intent-cell-layout" in message:
                 raise RuntimeError(f"{label}-{target}: no refusal of an unproved state transfer")
             checks += 1
     print(f"[intent-cell-transfer] {checks} checks PASS; kernel only, not GraphPlan execution", flush=True)

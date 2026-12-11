@@ -1,6 +1,6 @@
 subject LabeledWorker {
     var calls: Int;
-    let label: String;
+    let labels: Array<Int>;
 
     action Run(self) -> Void {
         self.calls = self.calls + 1;
@@ -23,7 +23,7 @@ intent Complete(work: LabeledZone, worker: LabeledWorker) {
 }
 
 func Main() -> Void {
-    let work = LabeledZone(LabeledWorker(0, "slot"));
-    let worker = LabeledWorker(0, "participant");
+    let work = LabeledZone(LabeledWorker(0, [1]));
+    let worker = LabeledWorker(0, [2]);
     Log(Complete(work, worker));
 }

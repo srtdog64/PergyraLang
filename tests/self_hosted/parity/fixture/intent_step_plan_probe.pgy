@@ -4,15 +4,14 @@ import "../../../../src/self_hosted/mir_lower/intent_routine_plan_owner.pgy";
 func StepProbeWithForeignTarget(
     own routines: MirProgramRoutineIndex, target_id: String
 ) -> MirProgramRoutineIndex {
-    var ids: Array<String> = [];
+    var ids: Array<String> = Clone(routines.source_syntax_ids);
     var maximum: Int = 0;
     var target_row: Int = -1;
     var row: Int = 0;
-    while row < ArrayLength(routines.source_syntax_ids) {
-        ArrayPush(ids, routines.source_syntax_ids[row]);
-        let id: Int = ToInt(routines.source_syntax_ids[row]);
+    while row < ArrayLength(ids) {
+        let id: Int = ToInt(ids[row]);
         if id > maximum { maximum = id; }
-        if routines.source_syntax_ids[row] == target_id { target_row = row; }
+        if ids[row] == target_id { target_row = row; }
         row = row + 1;
     }
     if target_row < 0 || maximum <= 0 { Die("step probe target setup is invalid"); }
@@ -66,15 +65,9 @@ func Main() -> Void with caps env, io_read {
     if !carriers.valid { Die(carriers.diagnostic_message); }
     let bindings: MirIntentBindingProjection = MirIntentBindingProjectionFromCarriers(
         carriers, routines.names[routine], purpose);
-    var phases: MirIntentPhaseProjection = MirIntentPhaseProjectionFromCarriers(
-        routines, routine, false, bindings.step_names, carriers.carrier_names,
-        carriers.carrier_arg0s, carriers.carrier_arg1s, carriers.carrier_slots,
-        carriers.carrier_results, carriers.carrier_abi_type_names,
-        carriers.carrier_source_types, carriers.carrier_expr0s, carriers.carrier_rows);
+    var phases: MirIntentPhaseProjection = routine_plan.phases;
     let topology: Array<Int> = [];
-    var plan: MirIntentRoutineStepPlan = MirIntentRoutineStepPlanFromOwners(
-        routines, false, typed, purpose, topology, carriers, bindings,
-        bindings.step_names, phases);
+    let plan: MirIntentRoutineStepPlan = routine_plan.steps;
     if plan.purpose_syntax_id != purpose || plan.typed_execution ||
         ArrayLength(plan.steps) != 2 || plan.steps[0].name == plan.steps[1].name ||
         plan.steps[0].on_row == plan.steps[1].on_row ||
@@ -82,11 +75,11 @@ func Main() -> Void with caps env, io_read {
         plan.steps[0].receiver_binding_row != plan.steps[1].receiver_binding_row ||
         !plan.steps[0].placement.present || !plan.steps[1].placement.present ||
         !plan.steps[0].placement_binding.present || !plan.steps[1].placement_binding.present ||
-        plan.steps[0].placement_binding.slot_source_syntax_id != plan.steps[1].placement_binding.slot_source_syntax_id ||
+        plan.steps[0].placement_binding.actor_slot_source_syntax_id != plan.steps[1].placement_binding.actor_slot_source_syntax_id ||
         !MirProgramDeclarationFieldIdentityMatches(
             routines.declarations.field_identities, plan.steps[0].zone_type_name,
-            plan.steps[0].placement_binding.slot_name,
-            plan.steps[0].placement_binding.slot_source_syntax_id, "subject_slot") {
+            plan.steps[0].placement_binding.actor_slot_name,
+            plan.steps[0].placement_binding.actor_slot_source_syntax_id, "subject_slot") {
         Die("step probe lost distinct occurrences of one action/participant");
     }
     if args[1] == "control" { Log("Intent step plan verified: 2 occurrences"); return; }
@@ -101,7 +94,7 @@ func Main() -> Void with caps env, io_read {
         Die("step probe accepted a foreign target identity");
         return;
     } else { Die("step probe mode is unknown"); }
-    plan = MirIntentRoutineStepPlanFromOwners(
+    let accepted: MirIntentRoutineStepPlan = MirIntentRoutineStepPlanFromOwners(
         routines, false, typed, purpose, topology, carriers, bindings,
         bindings.step_names, phases);
     Die("step probe accepted crossed owner facts");

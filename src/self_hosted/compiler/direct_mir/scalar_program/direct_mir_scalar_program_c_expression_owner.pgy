@@ -25,7 +25,8 @@ func DirectMirScalarProgramCExpressionValues(
     ref routines: DirectMirScalarCfgRoutinePartitionFact, routine: Int,
     target: CompilerTargetProjectionFact, ref array_string_abi: DirectMirScalarProgramArrayStringAbiFact,
     array_string_projection: Option<DirectMirArrayStringAbiProjection>) -> Array<String> {
-    let retire: Array<Int> = DirectMirOwnedExpressionRetiringEdges(expressions, expression_row);
+    var users: Array<Int> = [];
+    let retire: Array<Int> = DirectMirOwnedExpressionRetiringEdges(expressions, expression_row, users);
     var values: Array<String> = [];
     let start: Int = expressions.graph_starts[expression_row]; let count: Int = expressions.graph_counts[expression_row]; var node: Int = start;
     while node < start + count {
@@ -80,7 +81,8 @@ func DirectMirScalarProgramCExpressionValues(
             let cell: Option<String> = DirectMirIdentityCellCExpression(
                 logical_record, referenced_enum, kind, node,
                 type_name, left, arguments,
-                expressions.node_member_ordinals[node]);
+                expressions.node_member_ordinals[node],
+                expressions, argument_rows, users, start);
             if !IsSome(cell) { Die("direct MIR identity cell C expression is invalid"); }
             value = UnwrapOption(cell);
         } else if kind == DirectMirScalarProgramExprLocal() {

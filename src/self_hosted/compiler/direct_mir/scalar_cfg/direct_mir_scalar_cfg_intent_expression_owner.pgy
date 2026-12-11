@@ -1,0 +1,122 @@
+// Normalize admitted Intent expressions into the ordinary typed expression set.
+import "direct_mir_scalar_cfg_intent_step_admission_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_expression_mutation_owner.pgy";
+
+struct DirectMirScalarCfgIntentExpressionNode {
+    let kind: Int;
+    let type_name: String;
+    let local_row: Int;
+    let parameter: Int;
+    let member: Int;
+    let literal: String;
+    let callable: Int;
+    let operands: Array<Int>;
+}
+
+struct DirectMirScalarCfgIntentExpressionGraph {
+    let occurrence: Int;
+    let nodes: Array<DirectMirScalarCfgIntentExpressionNode>;
+}
+
+func DirectMirScalarCfgIntentParameterNode(
+    ref signature: DirectMirRoutineSignatureFact, ordinal: Int
+) -> DirectMirScalarCfgIntentExpressionNode {
+    return DirectMirScalarCfgIntentExpressionNode(
+        DirectMirScalarProgramExprParameter(), signature.parameters.type_names[ordinal],
+        -1, ordinal, -1, "", -1, []);
+}
+
+func DirectMirScalarCfgIntentAppendGraphs(
+    facts: DirectMirScalarProgramExpressionSet,
+    ref graphs: Array<DirectMirScalarCfgIntentExpressionGraph>
+) -> DirectMirScalarProgramExpressionSet {
+    var starts: Array<Int> = facts.graph_starts;
+    var counts: Array<Int> = facts.graph_counts;
+    var roots: Array<Int> = facts.graph_roots;
+    var occurrences: Array<Int> = facts.graph_global_rows;
+    var kinds: Array<Int> = facts.node_kinds;
+    var types: Array<String> = facts.node_types;
+    var lefts: Array<Int> = facts.node_lefts;
+    var rights: Array<Int> = facts.node_rights;
+    var locals: Array<Int> = facts.node_local_rows;
+    var params: Array<Int> = facts.node_parameter_ordinals;
+    var members: Array<Int> = facts.node_member_ordinals;
+    var literals: Array<String> = facts.node_literals;
+    var callables: Array<Int> = facts.node_callable_rows;
+    var runtime: Array<Int> = facts.node_runtime_call_abi_ids;
+    var nary: DirectMirScalarProgramNaryOperands = facts.nary_operands;
+    var graph: Int = 0;
+    while graph < ArrayLength(graphs) {
+        let start: Int = ArrayLength(kinds);
+        let count: Int = ArrayLength(graphs[graph].nodes);
+        var row: Int = 0;
+        while row < count {
+            let arity: Int = ArrayLength(graphs[graph].nodes[row].operands);
+            var left: Int = -1;
+            var right: Int = -1;
+            if arity > 0 && arity <= 2 { left = start + graphs[graph].nodes[row].operands[0]; }
+            if arity == 2 { right = start + graphs[graph].nodes[row].operands[1]; }
+            if arity > 2 {
+                var args: Array<Int> = [];
+                var operand: Int = 0;
+                while operand < arity {
+                    ArrayPush(args, start + graphs[graph].nodes[row].operands[operand]);
+                    operand = operand + 1;
+                }
+                nary = DirectMirScalarProgramNaryOperandsAppend(nary, start + row, args);
+            }
+            DirectMirScalarProgramAppendExpressionNode(
+                kinds, types, lefts, rights, locals, params, members, literals, callables, runtime,
+                graphs[graph].nodes[row].kind, graphs[graph].nodes[row].type_name, left, right, graphs[graph].nodes[row].local_row, graphs[graph].nodes[row].parameter,
+                graphs[graph].nodes[row].member, graphs[graph].nodes[row].literal, graphs[graph].nodes[row].callable, -1);
+            row = row + 1;
+        }
+        ArrayPush(occurrences, graphs[graph].occurrence);
+        ArrayPush(starts, start);
+        ArrayPush(counts, count);
+        ArrayPush(roots, start + count - 1);
+        graph = graph + 1;
+    }
+    return DirectMirScalarProgramExpressionSet(
+        facts.valid, 0, occurrences, starts, counts, roots, kinds, types,
+        lefts, rights, locals, params, members, literals, callables, runtime, nary);
+}
+
+func DirectMirScalarCfgIntentBoolGraph(
+    occurrence_row: Int, local_row: Int, literal: String
+) -> DirectMirScalarCfgIntentExpressionGraph {
+    var kind: Int = DirectMirScalarProgramExprBoolLiteral();
+    if local_row >= 0 { kind = DirectMirScalarProgramExprLocal(); }
+    let nodes: Array<DirectMirScalarCfgIntentExpressionNode> = [
+        DirectMirScalarCfgIntentExpressionNode(kind, "Bool", local_row, -1, -1, literal, -1, [])
+    ];
+    return DirectMirScalarCfgIntentExpressionGraph(occurrence_row, nodes);
+}
+
+func DirectMirScalarCfgIntentStepCallGraph(
+    ref step: DirectMirScalarCfgIntentStep,
+    ref signature: DirectMirRoutineSignatureFact, return_type: String
+) -> DirectMirScalarCfgIntentExpressionGraph {
+    var nodes: Array<DirectMirScalarCfgIntentExpressionNode> = [];
+    var operands: Array<Int> = [];
+    var argument: Int = 0;
+    while argument < ArrayLength(step.arguments) {
+        let parameter: Int = step.arguments[argument];
+        if parameter == step.placement.subject_parameter {
+            let zone: Int = ArrayLength(nodes);
+            ArrayPush(nodes, DirectMirScalarCfgIntentParameterNode(signature, step.placement.zone_parameter));
+            ArrayPush(operands, ArrayLength(nodes));
+            ArrayPush(nodes, DirectMirScalarCfgIntentExpressionNode(
+                DirectMirScalarProgramExprIdentityCellMember(),
+                signature.parameters.type_names[parameter], -1, -1,
+                step.placement.slot_ordinal, "", -1, [zone]));
+        } else {
+            ArrayPush(operands, ArrayLength(nodes));
+            ArrayPush(nodes, DirectMirScalarCfgIntentParameterNode(signature, parameter));
+        }
+        argument = argument + 1;
+    }
+    ArrayPush(nodes, DirectMirScalarCfgIntentExpressionNode(
+        DirectMirScalarProgramExprDirectCall(), return_type, -1, -1, -1, "", step.callable, operands));
+    return DirectMirScalarCfgIntentExpressionGraph(step.on_row, nodes);
+}

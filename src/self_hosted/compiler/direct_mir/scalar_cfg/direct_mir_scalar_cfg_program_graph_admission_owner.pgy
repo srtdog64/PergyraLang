@@ -5,8 +5,8 @@ import "direct_mir_scalar_cfg_graph_plan_seal_owner.pgy";
 import "direct_mir_scalar_cfg_program_admission_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_callable_inventory_owner.pgy";
 import "../direct_mir_option_match_abi_fact_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_logical_record_option_int_abi_owner.pgy";
 import "../direct_mir_routine_instance_input_owner.pgy";
+import "direct_mir_scalar_cfg_program_routine_admission_schema_owner.pgy";
 // A probe that only seals a plan treats a routine refusal as fatal.
 func DirectMirScalarCfgProgramGraphPlanFromAdmitted(ref admitted: MirMachineLayerAdmittedJsonInput, own route: DirectMirScalarProgramRouteFact) -> DirectMirScalarCfgGraphPlan {
     var refusal: String = "";
@@ -42,17 +42,7 @@ func DirectMirScalarCfgProgramGraphPlanAdmission(ref admitted: MirMachineLayerAd
     // would only borrow the String-bearing rows returned from the prior
     // accumulator and could not prove their retirement across the loop.
     var routine_state: DirectMirScalarCfgProgramRoutineAdmission =
-        DirectMirScalarCfgProgramRoutineAdmission(
-            true, DirectMirScalarCfgProgramGraphStorageEmpty(),
-            DirectMirScalarProgramExpressionSetEmpty(),
-            DirectMirScalarProgramLogicalRecordOptionIntAbiFromFact(
-                route.logical_record),
-            DirectMirScalarResultAbiSetEmpty(),
-            DirectMirOptionMatchAbiFactEmpty(),
-            DirectMirOptionMatchAbiFactEmpty(),
-            DirectMirScalarCfgRangeFactSetEmpty(),
-            DirectMirScalarProgramCollectionOwnershipTransitionFactEmpty()
-        );
+        DirectMirScalarCfgProgramRoutineFoldStart(route.logical_record);
     var cfg_digests: Array<Int> = [];
     var parameter_flow_masks: Array<Int> = [];
     var parameter_array_preserved: Array<Int> = [];
@@ -98,18 +88,18 @@ func DirectMirScalarCfgProgramGraphPlanAdmission(ref admitted: MirMachineLayerAd
             parameter = parameter + 1;
         }
         routine_state = DirectMirScalarCfgProgramAppendRoutine(
-                admitted, route.routine_rows[ordinal], ordinal, callables,
-                route.routine_instances, input,
-                routine_state.storage, routine_state.expressions,
-                routine_state.ranges,
-                routine_state.collection_ownership,
-                routine_state.option_int_abi, routine_state.option_string_abi,
-                routine_state.option_bool_abi, routine_state.result_abi,
-                route.logical_record,
-                route.payload_free_enum, route.referenced_enum,
-                route.array_int_value_result, route.array_bool_abi,
-                route.array_string_abi, refusal
-            );
+            admitted, route.routine_rows[ordinal], ordinal, callables,
+            route.routine_instances, input,
+            routine_state.storage, routine_state.expressions,
+            routine_state.ranges,
+            routine_state.collection_ownership,
+            routine_state.option_int_abi, routine_state.option_string_abi,
+            routine_state.option_bool_abi, routine_state.result_abi,
+            route.logical_record,
+            route.payload_free_enum, route.referenced_enum,
+            route.array_int_value_result, route.array_bool_abi,
+            route.array_string_abi, refusal
+        );
         if !routine_state.valid {
             if refusal != "" { return DirectMirScalarCfgGraphPlanRefused(); }
             Die(Concat("direct MIR scalar CFG program routine admission is invalid: ordinal=",

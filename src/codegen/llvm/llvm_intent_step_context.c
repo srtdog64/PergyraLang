@@ -8,6 +8,7 @@
 #ifdef PGY_LLVM_ENABLED
 
 #include "llvm_intent_internal.h"
+#include "compiler/mir/mir_intent.h"
 
 #include <string.h>
 
@@ -45,7 +46,8 @@ llvm_intent_step_context_load(LLVMGenCtx *ctx,
         out->on_expr_count = llvm_collect_mir_intent_eval_exprs(
             mir_routine, ctx, step_name, "on", &out->on_exprs);
         out->subintent_expr =
-            llvm_find_mir_intent_eval_expr(mir_routine, ctx, step_name, "intent");
+            llvm_find_mir_intent_eval_expr(
+                mir_routine, ctx, step_name, PGY_MIR_INTENT_CHILD_VERDICT_PHASE);
         out->zone_type_name =
             llvm_find_mir_intent_meta_arg(mir_routine, step_name, "IntentZoneWhere");
         out->zone_alias =
@@ -85,9 +87,10 @@ llvm_intent_step_context_load(LLVMGenCtx *ctx,
             return llvm_intent_step_context_fail(
                 ctx, "MIR-only LLVM path missing intent invariant check carrier");
         if (llvm_mir_intent_has_stmt(mir_routine, step_name, "IntentEval", "intent")
-            && out->subintent_expr == NULL)
+            || (llvm_mir_intent_has_stmt(mir_routine, step_name, "IntentEval",
+                    PGY_MIR_INTENT_CHILD_VERDICT_PHASE) && out->subintent_expr == NULL))
             return llvm_intent_step_context_fail(
-                ctx, "MIR-only LLVM path missing intent subintent eval carrier");
+                ctx, "MIR-only LLVM path invalid child intent phase carrier");
         if (llvm_mir_intent_has_stmt(mir_routine, step_name, "IntentEval", "on")
             && out->on_expr_count == 0)
             return llvm_intent_step_context_fail(

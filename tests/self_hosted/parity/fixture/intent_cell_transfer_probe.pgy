@@ -60,14 +60,14 @@ func Main() -> Void with caps env, io_read {
         let parameters: String = "(" + zone_type + " *zone, " + subject_type + " *participant) {\n";
         Log("// " + metadata + "\n#include <stdint.h>\n#include <stdbool.h>\n" +
             DirectMirIdentityCellPreamble(records, enums, false) + "\nvoid pgy_test_place" + parameters +
-            DirectMirIntentCellTransferC(placement, cells, "zone", "participant", true) + "}\n" +
+            DirectMirIntentCellTransferC(placement, records, enums, "zone", "participant", true) + "}\n" +
             "void pgy_test_writeback" + parameters +
-            DirectMirIntentCellTransferC(placement, cells, "zone", "participant", false) + "}\n");
+            DirectMirIntentCellTransferC(placement, records, enums, "zone", "participant", false) + "}\n");
         return;
     }
     Log("; " + metadata + "\n" + DirectMirIdentityCellPreamble(records, enums, true) +
         "define void @pgy_test_place(ptr %zone, ptr %participant) {\n" +
-        DirectMirIntentCellTransferLlvm(placement, cells, "%zone", "%participant", true, 0) + "  ret void\n}\n" +
+        DirectMirIntentCellTransferLlvm(placement, records, enums, "%zone", "%participant", true, 0) + "  ret void\n}\n" +
         "define void @pgy_test_writeback(ptr %zone, ptr %participant) {\n" +
-        DirectMirIntentCellTransferLlvm(placement, cells, "%zone", "%participant", false, 1) + "  ret void\n}\n");
+        DirectMirIntentCellTransferLlvm(placement, records, enums, "%zone", "%participant", false, 1) + "  ret void\n}\n");
 }

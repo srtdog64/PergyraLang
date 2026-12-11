@@ -109,6 +109,7 @@ func SelfDirIntentFactsFromArtifact(artifact: AstTreeArtifact, ref rows: SelfMir
     var step_action_names: Array<String> = [];
     var step_action_signature_indices: Array<Int> = [];
     var step_target_kinds: Array<String> = [];
+    var step_child_success_required: Array<Bool> = [];
     var step_target_declaration_node_ids: Array<Int> = [];
     var step_target_indices: Array<Int> = [];
     var step_target_names: Array<String> = [];
@@ -269,6 +270,7 @@ func SelfDirIntentFactsFromArtifact(artifact: AstTreeArtifact, ref rows: SelfMir
                 ArrayPush(step_action_signature_indices,
                     resolved.action_signature_index);
                 ArrayPush(step_target_kinds, resolved.target_kind);
+                ArrayPush(step_child_success_required, resolved.child_success_required);
                 ArrayPush(
                     step_target_declaration_node_ids,
                     resolved.target_declaration_node_id
@@ -367,7 +369,7 @@ func SelfDirIntentFactsFromArtifact(artifact: AstTreeArtifact, ref rows: SelfMir
             step_where_declaration_indices, step_using_aliases,
             step_transfer_from_aliases, step_transfer_to_aliases,
             step_receiver_aliases, step_action_names,
-            step_action_signature_indices, step_target_kinds,
+            step_action_signature_indices, step_target_kinds, step_child_success_required,
             step_target_declaration_node_ids, step_target_indices,
             step_target_names, step_target_return_type_names,
             step_target_param_counts, step_outcome_node_ids,
@@ -589,8 +591,4 @@ func SelfDirIntentFactsReady(
         i = i + 1;
     }
     return expected_edges == facts.edge_count;
-}
-
-func SelfDirIntentCount(facts: SelfDirIntentFacts) -> Int {
-    return ArrayLength(facts.intent_node_ids);
 }

@@ -115,9 +115,8 @@ func DirectMirScalarProgramCPayloadEnumOptionClone(
 func DirectMirScalarProgramCPayloadEnumOptionClonePreamble(
     ref enums: DirectMirScalarProgramReferencedEnumFact,
     ref records: DirectMirScalarProgramLogicalRecordFact,
-    ref expressions: DirectMirScalarProgramExpressionSet
+    ref rows: Array<Int>
 ) -> String {
-    let rows: Array<Int> = DirectMirScalarProgramOptionEnumCloneRows(expressions, enums);
     if ArrayLength(rows) == 0 { return ""; }
     var text: String = "#include <stdlib.h>\n";
     var index: Int = 0;

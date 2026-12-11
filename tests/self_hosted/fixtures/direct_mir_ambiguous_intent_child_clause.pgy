@@ -1,0 +1,40 @@
+subject Worker {
+    var count: Int;
+    action Add(self, delta: Int) -> Bool {
+        self.count = self.count + delta;
+        return false;
+    }
+}
+zone Scope {
+    subject slot worker: Worker
+    authority worker
+}
+intent Update(scope: Scope, worker: Worker, delta: Int) {
+    exclusive;
+    step AddCount {
+        using: scope;
+        on accepted: worker.Add(delta);
+        expect: accepted;
+    }
+    success: true;
+    failure: false;
+}
+intent Outer(scope: Scope, worker: Worker, delta: Int) {
+    exclusive;
+    step UpdateCount {
+        where: Scope;
+        using: scope;
+        who: worker;
+        authorized by: worker;
+        on: Update(scope, worker, delta);
+        expect: true;
+    }
+    success: true;
+    failure: false;
+}
+func Main() -> Void {
+    let scope = Scope(Worker(0));
+    let worker = Worker(0);
+    Log(Outer(scope, worker, 1));
+    Log(worker.count);
+}

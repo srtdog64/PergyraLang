@@ -28,6 +28,7 @@ struct SelfDirIntentResolvedStep {
     action_name: String;
     action_signature_index: Int;
     target_kind: String;
+    child_success_required: Bool;
     target_declaration_node_id: Int;
     target_index: Int;
     target_name: String;
@@ -62,7 +63,7 @@ func SelfDirIntentResolvedStepError(message: String) -> SelfDirIntentResolvedSte
     let authorized_names: Array<String> = [];
     let compensate_node_ids: Array<Int> = [];
     return SelfDirIntentResolvedStep(false, message, -1, "", "", -1, "", "", "", "", "", -1,
-        "", -1, -1, "", "", -1, -1, "", "",
+        "", false, -1, -1, "", "", -1, -1, "", "",
         -1, -1, -1, -1, -1, -1, compensate_node_ids, 0, -1, "", -1,
         who_names, requires_names, requires_indices, authorized_names,
         SelfDirIntentStepProvenanceRowEmpty(), 0);
@@ -510,7 +511,7 @@ func SelfDirIntentStepFromArtifact(
         true, "", step_node_id, step_name, where_zone, where_index,
         using_alias, header.transfer_from_alias, header.transfer_to_alias,
         receiver_alias, action_name, action_index,
-        target_kind, target_declaration_node_id, target_index, target_name,
+        target_kind, clauses.intent_node_id >= 0, target_declaration_node_id, target_index, target_name,
         target_return_type_name, target_param_count,
         outcome_node_id, outcome_name, outcome_type_name,
         intent_expression_node_id, clauses.guard_node_id, clauses.post_node_id,

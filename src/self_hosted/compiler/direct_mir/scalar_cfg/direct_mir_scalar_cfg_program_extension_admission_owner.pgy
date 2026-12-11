@@ -6,9 +6,8 @@ import "../scalar_program/direct_mir_scalar_program_array_string_boundary_plan_r
 import "direct_mir_scalar_cfg_program_extension_fact_readiness_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_mutation_readiness_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_option_int_try_admission_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_logical_record_value_result_target_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_runtime_value_lifecycle_owner.pgy";
-import "direct_mir_scalar_cfg_program_statement_admission_owner.pgy";
+import "direct_mir_scalar_cfg_program_discarded_call_readiness_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_diverging_call_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_logical_record_assignment_readiness_owner.pgy";
 import "../direct_mir_identity_cell_store_readiness_owner.pgy";
@@ -22,6 +21,7 @@ import "../scalar_program/direct_mir_scalar_program_hashmap_lifetime_owner.pgy";
 import "../direct_mir_array_storage_release_lifetime_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_index_static_bounds_owner.pgy";
 import "direct_mir_scalar_cfg_program_extension_graph_owner.pgy";
+import "direct_mir_scalar_cfg_intent_routine_owner.pgy";
 
 func DirectMirScalarCfgProgramExtensionReadinessCode(
     ref plan: DirectMirScalarCfgGraphPlan
@@ -140,7 +140,9 @@ func DirectMirScalarCfgProgramExtensionReadinessCode(
              target_member_count != 0) {
             return 10;
         }
-        if kind == DirectMirScalarCfgOpOptionIntTryDefinition() {
+        if DirectMirScalarCfgOpIsIntent(kind) {
+            if !DirectMirScalarCfgIntentOperationReady(plan, routine, operation) { return 30; }
+        } else if kind == DirectMirScalarCfgOpOptionIntTryDefinition() {
             let result: Int = plan.operation_result_values[operation];
             if result < 0 || result >= ArrayLength(plan.value_types) ||
                 plan.value_types[result] != CompilerAbiLayoutIntTypeName() ||

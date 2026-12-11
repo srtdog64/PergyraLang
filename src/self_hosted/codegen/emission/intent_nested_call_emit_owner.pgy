@@ -1,8 +1,8 @@
 // Direct nested-intent call emission from one admitted semantic graph.
 //
 // Nested intent steps have no zone materialization binding of their own. The
-// called intent owns its participant/zone work and reports Bool success to the
-// enclosing intent cleanup boundary.
+// called intent owns its participant/zone work. A child verdict gates the
+// parent only when the admitted clause requires it.
 
 import "../../dir/intent_row_owner.pgy";
 import "../input/semantic_expression_codegen_view_owner.pgy";
@@ -10,6 +10,14 @@ import "../text/text_owner.pgy";
 import "../type_facts/type_env.pgy";
 import "expr_semantic_graph_emit_owner.pgy";
 import "intent_observability_emit_owner.pgy";
+
+func CodegenIntentEmitChildFailure(inout body: Array<String>, verdict: String,
+    step_name: String, uses_intent_observability: Bool) -> Void {
+    let failure_line: String = CodegenIntentObservabilityFailureLine(
+        uses_intent_observability, "intent", step_name);
+    ArrayPush(body, "    if (!( ${verdict} )) {\n        __intent_failed = true;\n" +
+        failure_line + "        goto __intent_cleanup;\n    }\n");
+}
 
 func CodegenIntentEmitNestedCall(
     inout body: Array<String>,
@@ -39,17 +47,9 @@ func CodegenIntentEmitNestedCall(
         "<zone>", steps.who_names, steps.who_starts[step_row],
         steps.who_counts[step_row], "<unbound>"
     );
-    let failure_line: String = CodegenIntentObservabilityFailureLine(
-        uses_intent_observability, "intent", step_name
-    );
-    let failure_body: String = Concat(
-        "        __intent_failed = true;\n", Concat(
-            failure_line, "        goto __intent_cleanup;\n    }\n"
-        )
-    );
-    ArrayPush(body, Concat(
-        "    if (!( ", Concat(
-            call_expression, Concat(" )) {\n", failure_body)
-        )
-    ));
+    if steps.child_success_required[step_row] {
+        CodegenIntentEmitChildFailure(body, call_expression, step_name, uses_intent_observability);
+    } else {
+        ArrayPush(body, "    (void)(${call_expression});\n");
+    }
 }

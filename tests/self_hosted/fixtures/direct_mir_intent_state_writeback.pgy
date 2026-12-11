@@ -1,0 +1,63 @@
+struct Recorded {
+    text: String;
+}
+enum Outcome {
+    RecordedValue(Recorded),
+    Unchanged
+}
+subject Worker {
+    var text: String;
+    var outcome: Option<Outcome>;
+    action Run(self, label: String, accepted: Bool) -> Bool {
+        self.text = Concat(self.text, "!");
+        self.outcome = Some(RecordedValue(Recorded(label)));
+        return accepted;
+    }
+}
+zone Scope {
+    subject slot worker: Worker
+    authority worker
+}
+intent RunOne(scope: Scope, worker: Worker, label: String, accepted: Bool) {
+    exclusive;
+    step Execute {
+        using: scope;
+        on performed: worker.Run(label, accepted);
+        expect: performed;
+    }
+    success: true;
+    failure: false;
+}
+func Main() -> Void {
+    let scope = Scope(Worker("slot", None));
+    let worker = Worker(Concat("work", "er"), None);
+    Log(RunOne(scope, worker, "kept", true));
+    Log(IntentLastFailed());
+    let first = UnwrapOption(worker.outcome);
+    Log(RunOne(scope, worker, "failed", false));
+    Log(IntentLastFailed());
+    Log(IntentLastFailure());
+    Log(IntentLastStepCount());
+    let published = UnwrapOption(scope.worker.outcome);
+    let restored = UnwrapOption(worker.outcome);
+    Log(worker.text);
+    worker.Run("later", true);
+    Log(worker.text);
+    Log(scope.worker.text);
+    match first {
+        case RecordedValue(line): Log(line.text);
+        case Unchanged: Log("no first result");
+    }
+    match published {
+        case RecordedValue(line): Log(line.text);
+        case Unchanged: Log("no published result");
+    }
+    match restored {
+        case RecordedValue(line): Log(line.text);
+        case Unchanged: Log("no restored result");
+    }
+    match UnwrapOption(worker.outcome) {
+        case RecordedValue(line): Log(line.text);
+        case Unchanged: Log("no later result");
+    }
+}

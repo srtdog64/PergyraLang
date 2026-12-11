@@ -1,0 +1,105 @@
+// The step owns the only legal mutable call through its selected zone slot.
+// Its two expression rows carry the call and the original participant place.
+import "direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "../direct_mir_intent_cell_placement_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy";
+
+struct DirectMirScalarCfgIntentOperation {
+    let valid: Bool;
+    let placement: DirectMirIntentCellPlacement;
+    let slot_node: Int;
+    let result: Int;
+}
+
+func DirectMirScalarCfgIntentOperationFromPlan(
+    ref plan: DirectMirScalarCfgGraphPlan, operation: Int, routine: Int
+) -> DirectMirScalarCfgIntentOperation {
+    let invalid: DirectMirScalarCfgIntentOperation = DirectMirScalarCfgIntentOperation(
+        false, DirectMirIntentCellPlacement(false, 0, -1, -1, -1, 0, -1, -1), -1, -1);
+    if routine < 1 || routine >= ArrayLength(plan.routines.roles) ||
+        operation < plan.routines.operation_starts[routine] ||
+        operation >= plan.routines.operation_starts[routine] + plan.routines.operation_counts[routine] ||
+        plan.operation_kinds[operation] != DirectMirScalarCfgOpIntentStep() {
+        return invalid;
+    }
+    let call_graph: Int = plan.program.operation_expression_rows[operation];
+    let actor_graph: Int = plan.program.operation_secondary_expression_rows[operation];
+    let count: Int = ArrayLength(plan.program.expressions.graph_roots);
+    if call_graph < 0 || call_graph >= count || actor_graph < 0 || actor_graph >= count ||
+        plan.program.expressions.graph_counts[actor_graph] != 1 ||
+        plan.program.expressions.graph_global_rows[call_graph] != plan.program.expressions.graph_global_rows[actor_graph] {
+        return invalid;
+    }
+    let call: Int = plan.program.expressions.graph_roots[call_graph];
+    let actor: Int = plan.program.expressions.graph_roots[actor_graph];
+    if plan.program.expressions.node_kinds[call] != DirectMirScalarProgramExprDirectCall() ||
+        plan.program.expressions.node_kinds[actor] != DirectMirScalarProgramExprParameter() {
+        return invalid;
+    }
+    let actor_param: Int = plan.program.expressions.node_parameter_ordinals[actor];
+    let parameter_count: Int = plan.routines.parameter_counts[routine];
+    if actor_param < 0 || actor_param >= parameter_count { return invalid; }
+    let args: DirectMirScalarProgramArgumentView =
+        DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, call);
+    if !args.valid { return invalid; }
+    var member_node: Int = -1;
+    var ordinal: Int = 0;
+    while ordinal < args.count {
+        let arg: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, ordinal);
+        if plan.program.expressions.node_kinds[arg] == DirectMirScalarProgramExprIdentityCellMember() {
+            if member_node >= 0 || plan.program.expressions.node_types[arg] != plan.program.expressions.node_types[actor] {
+                return invalid;
+            }
+            member_node = arg;
+        }
+        ordinal = ordinal + 1;
+    }
+    if member_node < 0 { return invalid; }
+    let zone_node: Int = plan.program.expressions.node_lefts[member_node];
+    if zone_node < plan.program.expressions.graph_starts[call_graph] || zone_node >= member_node ||
+        plan.program.expressions.node_kinds[zone_node] != DirectMirScalarProgramExprParameter() { return invalid; }
+    let zone_parameter: Int = plan.program.expressions.node_parameter_ordinals[zone_node];
+    if zone_parameter < 0 || zone_parameter >= parameter_count { return invalid; }
+    let zone: Int = DirectMirIdentityCellRow(plan.program.logical_record.identity_cells, plan.program.expressions.node_types[zone_node]);
+    let subject_row: Int = DirectMirIdentityCellRow(plan.program.logical_record.identity_cells, plan.program.expressions.node_types[actor]);
+    let member: Int = plan.program.expressions.node_member_ordinals[member_node];
+    if zone < 0 || subject_row < 0 || member < 0 || member >= plan.program.logical_record.identity_cells.field_counts[zone] {
+        return invalid;
+    }
+    let placement: DirectMirIntentCellPlacement = DirectMirIntentCellPlacement(
+        true, plan.program.logical_record.identity_cells.digest, zone, subject_row, member,
+        plan.program.logical_record.identity_cells.field_source_syntax_ids[plan.program.logical_record.identity_cells.field_starts[zone] + member],
+        zone_parameter, actor_param);
+    let result: Int = plan.operation_result_values[operation];
+    if !DirectMirIntentCellPlacementReady(placement, plan.program.logical_record.identity_cells) ||
+        (result >= 0 && (plan.value_types[result] != "Bool" || plan.program.expressions.node_types[call] != "Bool")) {
+        return invalid;
+    }
+    return DirectMirScalarCfgIntentOperation(true, placement, member_node, result);
+}
+
+func DirectMirScalarCfgIntentCallSlotReady(
+    ref plan: DirectMirScalarCfgGraphPlan, call: Int, argument: Int
+) -> Bool {
+    var operation: Int = 0;
+    while operation < ArrayLength(plan.operation_kinds) {
+        if plan.operation_kinds[operation] == DirectMirScalarCfgOpIntentStep() {
+            let graph: Int = plan.program.operation_expression_rows[operation];
+            if graph >= 0 && graph < ArrayLength(plan.program.expressions.graph_roots) &&
+                plan.program.expressions.graph_roots[graph] == call {
+                let routine: Int = DirectMirScalarCfgRoutinePartitionOperationOwner(plan.routines, operation);
+                let step: DirectMirScalarCfgIntentOperation =
+                    DirectMirScalarCfgIntentOperationFromPlan(plan, operation, routine);
+                return step.valid && step.slot_node == argument;
+            }
+        }
+        operation = operation + 1;
+    }
+    return false;
+}
+
+func DirectMirScalarCfgIntentRoutineEntered(ref plan: DirectMirScalarCfgGraphPlan, routine: Int) -> Bool {
+    return routine > 0 && routine < ArrayLength(plan.routines.roles) &&
+        plan.routines.operation_counts[routine] > 0 &&
+        plan.operation_kinds[plan.routines.operation_starts[routine]] == DirectMirScalarCfgOpIntentEnter();
+}

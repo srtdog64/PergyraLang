@@ -11,13 +11,11 @@ func SelfMirIntentPhaseIsCheck(phase: String) -> Bool {
 }
 
 func SelfMirIntentPhaseIsEvaluation(phase: String) -> Bool {
-    return phase == "on" || phase == "intent" || phase == "compensate";
+    return phase == "on" || phase == SelfMirIntentChildVerdictPhase() || phase == "compensate";
 }
 
-func SelfMirIntentTargetPhase(target_kind: String) -> String {
-    if target_kind == "action" { return "on"; }
-    if target_kind == "intent" { return "intent"; }
-    return "";
+func SelfMirIntentChildVerdictPhase() -> String {
+    return "child-intent";
 }
 
 func SelfMirIntentPhaseResultDiagnostic(
@@ -34,7 +32,7 @@ func SelfMirIntentPhaseResultDiagnostic(
     if phase == "compensate" && (result != "" || type_name != "") {
         return "MIR intent compensate result/type shape is invalid";
     }
-    if phase == "intent" && (result != "" || type_name != "") {
+    if phase == SelfMirIntentChildVerdictPhase() && (result != "" || type_name != "") {
         return "MIR intent nested result/type shape is invalid";
     }
     if phase == "on" && ((result == "") != (type_name == "") ||

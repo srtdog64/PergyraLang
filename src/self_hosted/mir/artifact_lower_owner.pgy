@@ -445,7 +445,7 @@ func SelfMirProgramFactsBeforeCanonicalIdsObserved(
     }
     SelfMirArtifactPressureStage(observe_pressure, "intent-lowering:start");
     var intent_i: Int = 0;
-    while intent_i < SelfDirIntentCount(domain_graph.intents) {
+    while intent_i < ArrayLength(domain_graph.intents.intent_node_ids) {
         var intent_source_module_path: String = "";
         let intent_source_module_path_opt: Option<String> = AstSourceModulePathForNode(
             traversal_artifact.source_modules, traversal_artifact.arena,

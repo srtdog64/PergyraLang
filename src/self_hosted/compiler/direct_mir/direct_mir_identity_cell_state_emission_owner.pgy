@@ -1,0 +1,101 @@
+// Each stored snapshot has its own region. Allocation precedes retirement so
+// the replacement may read from the old value, including during writeback.
+import "direct_mir_identity_cell_projection_owner.pgy";
+
+func DirectMirIdentityCellCReplaceField(
+    ref records: DirectMirScalarProgramLogicalRecordFact,
+    ref enums: DirectMirScalarProgramReferencedEnumFact, cell: Int, field: Int
+) -> String {
+    let storage_type: String = DirectMirIdentityCellCType(records.identity_cells, records.identity_cells.names[cell]);
+    let type_name: String = records.identity_cells.field_types[records.identity_cells.field_starts[cell] + field];
+    let field_type: String = DirectMirIdentityCellCFieldType(records, enums, type_name);
+    let symbol: String = DirectMirIdentityCellReplaceFieldSymbol(cell, field);
+    let copied: String = DirectMirIdentityCellSnapshotC(enums, type_name, "input", "&next");
+    var retire: String = "    (void)retire_input;\n";
+    if type_name == CompilerAbiLayoutStringTypeName() {
+        retire = "    if (retire_input) free((void *)input);\n";
+    }
+    return "static inline void ${symbol}(${storage_type} *cell, ${field_type} input, bool retire_input) {\n" +
+        "    PgyRegion next = pgy_region_create(64);\n" +
+        "    ${field_type} value = ${copied};\n" +
+        retire +
+        "    pgy_region_destroy(&cell->pgy_backing[${field}]);\n" +
+        "    cell->pgy_backing[${field}] = next;\n" +
+        "    cell->field_${field} = value;\n}\n";
+}
+
+func DirectMirIdentityCellLlvmReplaceField(
+    ref records: DirectMirScalarProgramLogicalRecordFact,
+    ref enums: DirectMirScalarProgramReferencedEnumFact, cell: Int, field: Int
+) -> String {
+    let storage_type: String = DirectMirIdentityCellLlvmType(records.identity_cells, records.identity_cells.names[cell]);
+    let type_name: String = records.identity_cells.field_types[records.identity_cells.field_starts[cell] + field];
+    let field_type: String = DirectMirIdentityCellLlvmFieldType(records, enums, type_name);
+    let symbol: String = DirectMirIdentityCellReplaceFieldSymbol(cell, field);
+    let layout: CompilerRuntimeValueRepresentation = DirectMirScalarCfgRegionLayout();
+    let region: String = layout.llvm_type;
+    let alignment: Int = layout.align;
+    let fields: Int = records.identity_cells.field_counts[cell];
+    let create: String = DirectMirScalarCfgRegionRuntimeCall("create", "region_ptr_size_to_void");
+    let destroy: String = DirectMirScalarCfgRegionRuntimeCall("destroy", "region_ptr_to_void");
+    var retire: String = "";
+    if type_name == CompilerAbiLayoutStringTypeName() {
+        retire = "  br i1 %retire_input, label %retire, label %install\n" +
+            "retire:\n  call void @free(ptr %input)\n  br label %install\ninstall:\n";
+    }
+    return "define internal void @${symbol}(ptr %cell, ${field_type} %input, i1 %retire_input) {\nentry:\n" +
+        "  %next = alloca ${region}, align ${alignment}\n" +
+        "  call void @${create}(ptr %next, i64 64)\n" +
+        DirectMirIdentityCellSnapshotLlvm(enums, type_name, "%input", "%next", "%copied") +
+        retire +
+        "  %backing = getelementptr ${storage_type}, ptr %cell, i32 0, i32 ${fields}, i32 ${field}\n" +
+        "  call void @${destroy}(ptr %backing)\n" +
+        "  %owner = load ${region}, ptr %next, align ${alignment}\n" +
+        "  store ${region} %owner, ptr %backing, align ${alignment}\n" +
+        "  %field = getelementptr ${storage_type}, ptr %cell, i32 0, i32 ${field}\n" +
+        "  store ${field_type} %copied, ptr %field\n  ret void\n}\n";
+}
+
+func DirectMirIdentityCellStatePreamble(
+    ref plan: DirectMirScalarCfgGraphPlan, llvm: Bool
+) -> String {
+    if !DirectMirIdentityCellStateUsesSnapshots(plan) { return ""; }
+    var output: String = "";
+    if llvm { output = "@pgy.identity.snapshot.empty = private unnamed_addr constant [1 x i8] c\"\\00\"\n"; }
+    let destroy: String = DirectMirScalarCfgRegionRuntimeCall("destroy", "region_ptr_to_void");
+    var cell: Int = 0;
+    while cell < ArrayLength(plan.program.logical_record.identity_cells.names) {
+        if DirectMirIdentityCellSnapshotsRequired(plan.program.logical_record, plan.program.referenced_enum, cell) {
+            let name: String = plan.program.logical_record.identity_cells.names[cell];
+            let fields: Int = plan.program.logical_record.identity_cells.field_counts[cell];
+            let release: String = DirectMirIdentityCellReleaseSymbol(cell);
+            var drops: String = "";
+            var field: Int = 0;
+            while field < fields {
+                if DirectMirIdentityCellSnapshotField(
+                        plan.program.logical_record, plan.program.referenced_enum, cell, field) {
+                    if llvm {
+                        output = output + DirectMirIdentityCellLlvmReplaceField(
+                            plan.program.logical_record, plan.program.referenced_enum, cell, field);
+                        let t: String = DirectMirIdentityCellLlvmType(plan.program.logical_record.identity_cells, name);
+                        drops = drops + "  %backing.${field} = getelementptr ${t}, ptr %cell, i32 0, i32 ${fields}, i32 ${field}\n" +
+                            "  call void @${destroy}(ptr %backing.${field})\n";
+                    } else {
+                        output = output + DirectMirIdentityCellCReplaceField(
+                            plan.program.logical_record, plan.program.referenced_enum, cell, field);
+                        drops = drops + "    pgy_region_destroy(&cell->pgy_backing[${field}]);\n";
+                    }
+                }
+                field = field + 1;
+            }
+            if llvm {
+                output = output + "define internal void @${release}(ptr %cell) {\nentry:\n" + drops + "  ret void\n}\n";
+            } else {
+                let t: String = DirectMirIdentityCellCType(plan.program.logical_record.identity_cells, name);
+                output = output + "static inline void ${release}(${t} *cell) {\n" + drops + "}\n";
+            }
+        }
+        cell = cell + 1;
+    }
+    return output;
+}

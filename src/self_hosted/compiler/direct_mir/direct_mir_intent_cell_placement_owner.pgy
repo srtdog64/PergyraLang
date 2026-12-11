@@ -36,7 +36,7 @@ func DirectMirIntentCellPlacementReady(
 }
 
 func DirectMirIntentCellPlacementFromOwners(
-    ref binding: MirIntentStepPlacementBinding,
+    binding: MirIntentStepPlacementBinding,
     ref parameters: MirIntentBindingProjection,
     ref cells: DirectMirIdentityCellFacts
 ) -> DirectMirIntentCellPlacement {

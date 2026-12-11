@@ -121,10 +121,10 @@ func CodegenIntentDefinitionBlock(
                         steps.where_zone_names[step_row] == "" {
                         Die("codegen DIR placed intent boundary is invalid");
                     }
-                    // A semantically nested intent reached through `on:` may
-                    // retain an outer zone placement.  It uses the same
-                    // action-shaped materialize/call/writeback boundary, but
-                    // its placement receiver is carried explicitly by DIR.
+                    var child_verdict: String = "";
+                    if steps.child_success_required[step_row] {
+                        child_verdict = "__intent_child_ok_" + ToString(local_step);
+                    }
                     let emitted: CodegenIntentActionStepEmission =
                         CodegenIntentEmitActionStep(
                             body,
@@ -139,9 +139,12 @@ func CodegenIntentDefinitionBlock(
                             steps.target_expression_node_ids[step_row],
                             steps.pre_node_ids[step_row],
                             steps.invariant_node_ids[step_row],
-                            0, "", uses_intent_observability, env
+                            0, "", child_verdict, uses_intent_observability, env
                         );
                     step_env = emitted.env;
+                    if child_verdict != "" {
+                        CodegenIntentEmitChildFailure(body, child_verdict, step_name, uses_intent_observability);
+                    }
                     ArrayPush(step_sync_expressions, emitted.sync_expression);
                     ArrayPush(
                         step_writeback_expressions,
@@ -187,7 +190,7 @@ func CodegenIntentDefinitionBlock(
                         steps.target_expression_node_ids[step_row],
                         steps.pre_node_ids[step_row],
                         steps.invariant_node_ids[step_row],
-                        outcome_count, steps.outcome_names[step_row],
+                        outcome_count, steps.outcome_names[step_row], "",
                         uses_intent_observability, env
                     );
                 step_env = emitted.env;

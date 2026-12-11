@@ -163,7 +163,7 @@ func MirIntentPhaseProjectionFromCarriers(ref routines: MirProgramRoutineIndex,
                 // owned String arrays before the last phase comparison, so
                 // retain one independent scalar snapshot for this row.
                 let phase: String = Concat("", carriers.carrier_arg0s[row]);
-                if name == "IntentEval" && (phase == "on" || phase == "intent") {
+                if name == "IntentEval" && (phase == "on" || phase == SelfMirIntentChildVerdictPhase()) {
                     if on_row >= 0 {
                         return MirIntentPhaseProjectionError(
                             projection, "MIR intent on phase cardinality is invalid");

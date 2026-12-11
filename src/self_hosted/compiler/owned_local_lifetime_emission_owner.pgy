@@ -9,6 +9,7 @@ import "direct_mir/scalar_program/direct_mir_scalar_program_payload_enum_type_na
 import "../codegen/runtime_abi/hashmap_runtime_owner.pgy";
 import "../codegen/runtime_abi/hashmap_llvm_runtime_owner.pgy";
 import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_region_scope_owner.pgy";
+import "direct_mir/direct_mir_identity_cell_projection_owner.pgy";
 
 func DirectMirOwnedLocalCRelease(ref plan: DirectMirScalarCfgGraphPlan,
     ref release: DirectMirOwnedStorageReleasePlan, recipe: Int, value: String, selector: String) -> String {
@@ -261,6 +262,9 @@ func DirectMirOwnedLocalExitCleanup(ref plan: DirectMirScalarCfgGraphPlan,
             output = output + DirectMirOwnedLocalCRelease(plan, lifetime.release, recipe, "pgy_local_${binding}", "");
         }
         scheduled = scheduled + 1;
+    }
+    if DirectMirIdentityCellStateUsesSnapshots(plan) {
+        output = output + DirectMirIdentityCellRoutineStorage(plan, routine, llvm, true);
     }
     output = output + DirectMirScalarCfgRegionExitCleanup(plan, routine, llvm);
     while row < end {

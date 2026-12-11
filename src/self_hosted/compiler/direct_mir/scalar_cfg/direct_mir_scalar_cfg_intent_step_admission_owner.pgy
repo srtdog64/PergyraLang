@@ -1,0 +1,165 @@
+// Join the executable Intent occurrence to the ordinary callable inventory.
+// The source graph has no SSA LocalRefs for legacy step arguments. Their
+// lexical scope is the admitted Intent binding list and the step's outcome.
+import "../../../mir_lower/intent_routine_plan_owner.pgy";
+import "../direct_mir_intent_cell_placement_owner.pgy";
+import "../direct_mir_routine_instance_inventory_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_builtin_argument_chain_owner.pgy";
+import "direct_mir_scalar_cfg_expression_base_owner.pgy";
+
+struct DirectMirScalarCfgIntentStep {
+    let valid: Bool;
+    let name: String;
+    let actor_alias: String;
+    let placement: DirectMirIntentCellPlacement;
+    let callable: Int;
+    let arguments: Array<Int>;
+    let on_row: Int;
+    let check_row: Int;
+    let outcome_name: String;
+    let check_result: Bool;
+    let check_literal: String;
+    let child_success_required: Bool;
+}
+
+func DirectMirScalarCfgIntentExpressionAt(
+    ref routines: MirProgramRoutineIndex, row: Int
+) -> MirExpressionGraphSequence {
+    let occurrence: MirProgramInstructionExpressionFact =
+        MirProgramInstructionExpressionIndexAt(routines.instruction_expressions, row);
+    let graph: JsonObjectFactTable = MirProgramInstructionExpressionGraphTable(
+        routines.source_json, routines.source_json_extent, occurrence, 0);
+    return MirExpressionGraphSequenceAppend(MirExpressionGraphSequenceEmpty(), graph);
+}
+
+func DirectMirScalarCfgIntentBoolLiteral(
+    ref expression: MirExpressionGraphSequence
+) -> String {
+    if !expression.ok || ArrayLength(expression.roots) != 1 ||
+        expression.ready_node_count != 1 || expression.roots[0] != 0 ||
+        expression.arena.topology.node_kinds[0] != AstExpressionNodeBoolLiteral() {
+        return "";
+    }
+    let text: String = expression.arena.node_texts[0];
+    if text != "true" && text != "false" { return ""; }
+    return Concat("", text);
+}
+
+func DirectMirScalarCfgIntentBindingOrdinal(
+    ref expression: MirExpressionGraphSequence, node: Int,
+    ref bindings: MirIntentBindingProjection
+) -> Int {
+    if node < 0 || node >= expression.ready_node_count ||
+        expression.arena.topology.node_kinds[node] != AstExpressionNodeLeaf() {
+        return -1;
+    }
+    let ordinal: Int = MirIntentBindingRowForAlias(bindings, expression.arena.node_texts[node]);
+    if ordinal < 0 { return -1; }
+    let identity: Int = expression.arena.identities.binding_kinds[node];
+    if identity == SemanticExpressionBindingNone() { return ordinal; }
+    if identity == SemanticExpressionBindingFormalParameter() &&
+        expression.arena.identities.binding_ordinals[node] == ordinal &&
+        expression.arena.identities.binding_syntax_ids[node] == bindings.source_syntax_ids[ordinal] {
+        return ordinal;
+    }
+    return -1;
+}
+
+func DirectMirScalarCfgIntentStepFromOwners(
+    ref routines: MirProgramRoutineIndex, ref intent_plan: MirIntentRoutinePlan,
+    step_row: Int, ref instances: DirectMirRoutineInstanceInventory, caller: Int
+) -> DirectMirScalarCfgIntentStep {
+    let on_row: Int = intent_plan.steps.steps[step_row].on_row;
+    let outcome_name: String = intent_plan.steps.steps[step_row].outcome_name;
+    let outcome_type: String = intent_plan.steps.steps[step_row].outcome_type_name;
+    let nested: Bool = intent_plan.steps.steps[step_row].nested_target;
+    let child_success_required: Bool = intent_plan.phases.on_phases[step_row] == SelfMirIntentChildVerdictPhase();
+    let placement: DirectMirIntentCellPlacement = DirectMirIntentCellPlacementFromOwners(
+        intent_plan.steps.steps[step_row].placement_binding, intent_plan.bindings, instances.identity_cells);
+    let invalid: DirectMirScalarCfgIntentStep =
+        DirectMirScalarCfgIntentStep(false, "", "", placement, -1, [], -1, -1, "", false, "", false);
+    if !placement.valid || intent_plan.phases.pre_rows[step_row] >= 0 ||
+        intent_plan.phases.guard_rows[step_row] >= 0 ||
+        intent_plan.phases.post_rows[step_row] >= 0 ||
+        intent_plan.phases.invariant_pre_rows[step_row] >= 0 ||
+        intent_plan.phases.invariant_post_rows[step_row] >= 0 ||
+        intent_plan.phases.compensate_counts[step_row] != 0 ||
+        intent_plan.steps.steps[step_row].has_cause ||
+        !IsIdentifier(intent_plan.steps.steps[step_row].name) ||
+        !IsIdentifier(intent_plan.steps.steps[step_row].who_name) ||
+        (intent_plan.steps.steps[step_row].authority_present && intent_plan.steps.steps[step_row].authority_name != intent_plan.steps.steps[step_row].who_name) {
+        return invalid;
+    }
+    let invocation: MirExpressionGraphSequence = DirectMirScalarCfgIntentExpressionAt(routines, on_row);
+    if !invocation.ok || ArrayLength(invocation.roots) != 1 { return invalid; }
+    let root: Int = invocation.roots[0];
+    var call: Int = root;
+    var arguments: Array<Int> = [];
+    if !DirectMirScalarProgramCallMarkerReady(invocation, root) {
+        var rows: Array<Int> = [];
+        while ArrayLength(rows) < invocation.ready_node_count { ArrayPush(rows, ArrayLength(rows)); }
+        let chain: DirectMirScalarProgramBuiltinArgumentChain =
+            DirectMirScalarProgramBuiltinArgumentChainFromGraph(invocation, root, rows, invocation.ready_node_count);
+        if !chain.valid { return invalid; }
+        call = chain.call_node;
+        arguments = chain.argument_rows;
+    }
+    let source_id: Int = invocation.arena.identities.call_target_syntax_ids[call];
+    if source_id <= 0 || ToString(source_id) != intent_plan.steps.steps[step_row].action_syntax_id { return invalid; }
+    let target: Int = DirectMirRoutineInstanceCallOrdinal(instances, caller, on_row, 0, call, source_id);
+    if target <= 0 || target >= ArrayLength(instances.signatures) { return invalid; }
+    let signature: DirectMirRoutineSignatureFact = DirectMirRoutineInstanceSignatureAt(instances, target);
+    var params: Array<Int> = [];
+    if nested {
+        if signature.kind != "intent" || signature.return_type != "Bool" { return invalid; }
+    } else {
+        if intent_plan.steps.steps[step_row].receiver_binding_row != placement.subject_parameter ||
+            signature.receiver_carriage != "mutable-identity" { return invalid; }
+        ArrayPush(params, placement.subject_parameter);
+    }
+    var argument: Int = 0;
+    while argument < ArrayLength(arguments) {
+        let binding: Int = DirectMirScalarCfgIntentBindingOrdinal(invocation, arguments[argument], intent_plan.bindings);
+        if binding < 0 { return invalid; }
+        ArrayPush(params, binding);
+        argument = argument + 1;
+    }
+    if signature.param_count != ArrayLength(params) ||
+        signature.receiver_erased || !(signature.return_type == "Bool" ||
+            (signature.return_type == "Void" && outcome_name == "")) {
+        return invalid;
+    }
+    var actor_count: Int = 0;
+    argument = 0;
+    while argument < ArrayLength(params) {
+        let binding: Int = params[argument];
+        if signature.parameters.type_names[argument] != intent_plan.bindings.type_names[binding] {
+            return invalid;
+        }
+        if binding == placement.subject_parameter { actor_count = actor_count + 1; }
+        argument = argument + 1;
+    }
+    if actor_count != 1 { return invalid; }
+    let check_row: Int = intent_plan.phases.expect_rows[step_row];
+    var literal: String = "true";
+    var uses_outcome: Bool = false;
+    if check_row >= 0 {
+        let check: MirExpressionGraphSequence = DirectMirScalarCfgIntentExpressionAt(routines, check_row);
+        literal = DirectMirScalarCfgIntentBoolLiteral(check);
+        uses_outcome = outcome_name != "" && outcome_type == "Bool" &&
+            check.ok && ArrayLength(check.roots) == 1 && check.roots[0] == 0 &&
+            check.ready_node_count == 1 && check.arena.topology.node_kinds[0] == AstExpressionNodeLeaf() &&
+            check.arena.identities.binding_kinds[0] == SemanticExpressionBindingNone() &&
+            check.arena.node_texts[0] == outcome_name;
+    }
+    if (literal == "" && !uses_outcome) ||
+        (outcome_name != "" && outcome_type != "Bool") { return invalid; }
+    return DirectMirScalarCfgIntentStep(
+        true, intent_plan.steps.steps[step_row].name, intent_plan.steps.steps[step_row].who_name,
+        placement, target, params, on_row, check_row, outcome_name,
+        uses_outcome, literal, child_success_required);
+}
+
+func DirectMirScalarCfgIntentStepHasExpectBranch(ref step: DirectMirScalarCfgIntentStep) -> Bool {
+    return step.check_result || step.check_literal == "false";
+}

@@ -53,7 +53,7 @@ func DirectMirScalarCfgProgramLlvmRoutine(ref plan: DirectMirScalarCfgGraphPlan,
     let output: TextBuilder = TextBuilderNew(4096);
     TextBuilderAppend(output, DirectMirScalarCfgProgramLlvmRoutineSignature(plan, routine));
     TextBuilderAppend(output, " {\nentry:\n");
-    TextBuilderAppend(output, DirectMirIdentityCellRoutineStorage(plan, routine, true));
+    TextBuilderAppend(output, DirectMirIdentityCellRoutineStorage(plan, routine, true, false));
     if routine == plan.routines.entrypoint_ordinal &&
         plan.program.runtime_abi.process_args_id != 0 {
         TextBuilderAppend(output,

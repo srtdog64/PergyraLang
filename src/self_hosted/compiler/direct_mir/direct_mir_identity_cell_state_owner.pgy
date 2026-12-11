@@ -1,0 +1,121 @@
+// Values stored in an Intent participant can be replaced while the cell stays
+// alive. The layout identifies exactly the fields that need private backing.
+import "scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_option_enum_clone_plan_owner.pgy";
+
+func DirectMirIdentityCellCanOccupyZone(
+    ref cells: DirectMirIdentityCellFacts, cell: Int
+) -> Bool {
+    if cell < 0 || cell >= ArrayLength(cells.nominal_kinds) ||
+        cells.nominal_kinds[cell] != "subject" { return false; }
+    let name: String = cells.names[cell];
+    var field: Int = 0;
+    while field < ArrayLength(cells.field_types) {
+        if cells.field_kinds[field] == "subject_slot" && cells.field_types[field] == name {
+            return true;
+        }
+        field = field + 1;
+    }
+    return false;
+}
+
+func DirectMirIdentityCellSnapshotField(
+    ref records: DirectMirScalarProgramLogicalRecordFact,
+    ref enums: DirectMirScalarProgramReferencedEnumFact, cell: Int, ordinal: Int
+) -> Bool {
+    if !DirectMirIdentityCellCanOccupyZone(records.identity_cells, cell) ||
+        ordinal < 0 || ordinal >= records.identity_cells.field_counts[cell] {
+        return false;
+    }
+    let type_name: String = records.identity_cells.field_types[
+        records.identity_cells.field_starts[cell] + ordinal];
+    if type_name == CompilerAbiLayoutStringTypeName() { return true; }
+    let enum_row: Int = DirectMirScalarProgramPayloadEnumOptionRow(enums, type_name);
+    return enum_row >= 0 &&
+        DirectMirScalarProgramOptionEnumClonePlanFromOwners(records, enums, enum_row).valid;
+}
+
+func DirectMirIdentityCellSnapshotsRequired(
+    ref records: DirectMirScalarProgramLogicalRecordFact,
+    ref enums: DirectMirScalarProgramReferencedEnumFact, cell: Int
+) -> Bool {
+    if cell < 0 || cell >= ArrayLength(records.identity_cells.field_counts) { return false; }
+    var field: Int = 0;
+    while field < records.identity_cells.field_counts[cell] {
+        if DirectMirIdentityCellSnapshotField(records, enums, cell, field) { return true; }
+        field = field + 1;
+    }
+    return false;
+}
+
+func DirectMirIdentityCellSnapshotRead(
+    ref plan: DirectMirScalarCfgGraphPlan, node: Int
+) -> Bool {
+    if plan.program.expressions.node_kinds[node] != DirectMirScalarProgramExprIdentityCellMember() {
+        return false;
+    }
+    let left: Int = plan.program.expressions.node_lefts[node];
+    if left < 0 || left >= node { return false; }
+    let cell: Int = DirectMirIdentityCellRow(
+        plan.program.logical_record.identity_cells, plan.program.expressions.node_types[left]);
+    return DirectMirIdentityCellSnapshotField(
+        plan.program.logical_record, plan.program.referenced_enum,
+        cell, plan.program.expressions.node_member_ordinals[node]);
+}
+
+func DirectMirIdentityCellStateReady(
+    ref records: DirectMirScalarProgramLogicalRecordFact,
+    ref enums: DirectMirScalarProgramReferencedEnumFact, cell: Int
+) -> Bool {
+    if !DirectMirIdentityCellCanOccupyZone(records.identity_cells, cell) { return false; }
+    let start: Int = records.identity_cells.field_starts[cell];
+    var ordinal: Int = 0;
+    while ordinal < records.identity_cells.field_counts[cell] {
+        let type_name: String = records.identity_cells.field_types[start + ordinal];
+        if !DirectMirScalarProgramLogicalRecordCloneByValue(records, type_name) &&
+            type_name != CompilerAbiLayoutStringTypeName() {
+            let enum_row: Int = DirectMirScalarProgramPayloadEnumOptionRow(enums, type_name);
+            if enum_row < 0 || !DirectMirScalarProgramOptionEnumClonePlanFromOwners(
+                    records, enums, enum_row).valid { return false; }
+        }
+        ordinal = ordinal + 1;
+    }
+    return true;
+}
+
+func DirectMirIdentityCellStateUsesSnapshots(
+    ref plan: DirectMirScalarCfgGraphPlan
+) -> Bool {
+    var cell: Int = 0;
+    while cell < ArrayLength(plan.program.logical_record.identity_cells.names) {
+        if DirectMirIdentityCellSnapshotsRequired(
+                plan.program.logical_record, plan.program.referenced_enum, cell) { return true; }
+        cell = cell + 1;
+    }
+    return false;
+}
+
+func DirectMirIdentityCellOptionSnapshotRows(ref plan: DirectMirScalarCfgGraphPlan) -> Array<Int> {
+    var rows: Array<Int> = DirectMirScalarProgramOptionEnumCloneRows(
+        plan.program.expressions, plan.program.referenced_enum);
+    var cell: Int = 0;
+    while cell < ArrayLength(plan.program.logical_record.identity_cells.names) {
+        let start: Int = plan.program.logical_record.identity_cells.field_starts[cell];
+        var field: Int = 0;
+        while field < plan.program.logical_record.identity_cells.field_counts[cell] {
+            if DirectMirIdentityCellSnapshotField(
+                    plan.program.logical_record, plan.program.referenced_enum, cell, field) {
+                let row: Int = DirectMirScalarProgramPayloadEnumOptionRow(
+                    plan.program.referenced_enum, plan.program.logical_record.identity_cells.field_types[start + field]);
+                if row >= 0 {
+                    var existing: Int = 0;
+                    while existing < ArrayLength(rows) && rows[existing] != row { existing = existing + 1; }
+                    if existing == ArrayLength(rows) { ArrayPush(rows, row); }
+                }
+            }
+            field = field + 1;
+        }
+        cell = cell + 1;
+    }
+    return rows;
+}

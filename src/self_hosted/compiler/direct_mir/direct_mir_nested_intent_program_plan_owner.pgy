@@ -384,9 +384,10 @@ func DirectMirNestedIntentPolicyFactFromAdmitted(
     let action: MirIntentActionGraphFact = MirIntentActionGraphFromInstruction(
         admitted.routines, phases.on_rows[0], phases.on_texts[0]);
     if !action.ok ||
-        (outer && (action.receiver_alias != "" ||
+        (outer && (phases.on_phases[0] != SelfMirIntentChildVerdictPhase() ||
+                   action.receiver_alias != "" ||
                    action.call_target_name != graph.inner_name)) ||
-        (!outer && (action.receiver_alias != graph.subject_alias ||
+        (!outer && (phases.on_phases[0] != "on" || action.receiver_alias != graph.subject_alias ||
                     action.action_name != graph.method_name)) {
         Die("direct MIR nested intent step target is invalid");
     }

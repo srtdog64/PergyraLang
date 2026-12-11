@@ -58,7 +58,7 @@ func DirectMirScalarCfgProgramCRoutine(ref plan: DirectMirScalarCfgGraphPlan, re
         parameter_ordinal = parameter_ordinal + 1;
     }
     TextBuilderAppend(output, DirectMirScalarProgramCScalarValueResultCopyIn(plan, routine));
-    TextBuilderAppend(output, DirectMirIdentityCellRoutineStorage(plan, routine, false));
+    TextBuilderAppend(output, DirectMirIdentityCellRoutineStorage(plan, routine, false, false));
     if routine == plan.routines.entrypoint_ordinal &&
         plan.program.runtime_abi.process_args_id != 0 {
         TextBuilderAppend(output, HostIORuntimeCArgsCapturePrefix());

@@ -4,6 +4,7 @@
 // Zone slots uniquely contain fresh Subject storage in the same frame. Reading
 // a slot borrows that contained cell; it does not publish a copyable identity.
 import "scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "scalar_cfg/direct_mir_scalar_cfg_intent_operation_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_logical_record_expression_readiness_owner.pgy";
 import "direct_mir_identity_cell_store_readiness_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_callable_parameter_policy_owner.pgy";
@@ -95,7 +96,8 @@ func DirectMirIdentityCellLifetimeReady(ref plan: DirectMirScalarCfgGraphPlan) -
                 } else if kind == DirectMirScalarProgramExprDirectCall() {
                     // A slot mutation requires the Zone synchronization owner;
                     // only ordinary field reads are materialized by this rung.
-                    if plan.program.expressions.node_kinds[source] == DirectMirScalarProgramExprIdentityCellMember() { return false; }
+                    if plan.program.expressions.node_kinds[source] == DirectMirScalarProgramExprIdentityCellMember() &&
+                        !DirectMirScalarCfgIntentCallSlotReady(plan, node, source) { return false; }
                     let callee: Int = plan.program.expressions.node_callable_rows[node];
                     if callee < 1 || callee >= ArrayLength(plan.routines.parameter_counts) ||
                         operand >= plan.routines.parameter_counts[callee] { return false; }

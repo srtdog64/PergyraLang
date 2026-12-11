@@ -22,6 +22,7 @@ import "../scalar_program/direct_mir_scalar_program_c_logical_record_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_logical_record_option_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_payload_enum_owner.pgy";
 import "../direct_mir_identity_cell_target_preamble_owner.pgy";
+import "direct_mir_scalar_cfg_intent_operation_projection_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_logical_record_value_result_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_logical_record_array_value_result_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_set_string_value_result_owner.pgy";
@@ -78,7 +79,7 @@ func DirectMirScalarCfgEmitProgramC(
         plan.program.runtime_abi.case_math.seed_random_id != 0;
     TextBuilderAppend(output, CompilerRuntimeValueCLocalPreamble(plan.local_types, plan.routines.parameter_types));
     if (set_string_runtime_header || compiler_artifact_header || checked_division_header ||
-            hashmap_runtime_header || random_runtime_header) && !runtime_value_header {
+            hashmap_runtime_header || random_runtime_header || DirectMirScalarCfgIntentRuntimeReached(plan)) && !runtime_value_header {
         TextBuilderAppend(output, "#include \"pgy_runtime.h\"\n");
     }
     let array_int_runtime: DirectMirScalarProgramArrayIntRuntimeRequirement =
@@ -135,9 +136,6 @@ func DirectMirScalarCfgEmitProgramC(
     TextBuilderAppend(output, DirectMirIdentityCellCTargetPreamble(plan, target));
     TextBuilderAppend(output, DirectMirScalarCfgStringCPreamble(
         plan, runtime.string_concat, DirectMirOwnedStorageResultCloneReached(lifetime.return_clones)));
-    TextBuilderAppend(output, DirectMirScalarProgramCPayloadEnumOptionClonePreamble(
-        plan.program.referenced_enum, plan.program.logical_record,
-        plan.program.expressions));
     let runtime_header_owns_print: Bool =
         runtime_value_header || set_string_runtime_header ||
         compiler_artifact_header || checked_division_header || hashmap_runtime_header ||

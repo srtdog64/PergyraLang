@@ -24,10 +24,9 @@ func DirectMirOwnedStringObserverResultType(kind: Int) -> String {
     return "";
 }
 
-func DirectMirOwnedExpressionRetiringEdges(ref expressions: DirectMirScalarProgramExpressionSet, graph: Int) -> Array<Int> {
+func DirectMirOwnedExpressionRetiringEdges(ref expressions: DirectMirScalarProgramExpressionSet, graph: Int, inout users: Array<Int>) -> Array<Int> {
     let start: Int = expressions.graph_starts[graph];
     let end: Int = start + expressions.graph_counts[graph];
-    var users: Array<Int> = [];
     var retire: Array<Int> = [];
     var node: Int = start;
     while node < end { ArrayPush(users, 0); ArrayPush(retire, 0); node = node + 1; }

@@ -43,7 +43,10 @@ project() {
 }
 
 for source in tests/self_hosted/fixtures/direct_mir_subject_clone.pgy \
-    tests/self_hosted/fixtures/direct_mir_zone_clone_option.pgy; do
+    tests/self_hosted/fixtures/direct_mir_zone_clone_option.pgy \
+    tests/self_hosted/fixtures/direct_mir_intent_state_writeback.pgy \
+    tests/self_hosted/fixtures/direct_mir_ambiguous_intent_child_clause.pgy \
+    tests/self_hosted/fixtures/direct_mir_intent_child_clauses.pgy; do
     name="$(basename "$source" .pgy)"
     (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$source" -o "$WORK_REL/$name.mir.json") \
         >"$WORK_DIR/$name.producer.out" 2>"$WORK_DIR/$name.producer.err" || {
@@ -113,4 +116,28 @@ for name in return capture; do
             fail "$backend refused $name before proving the Clone extent"; }
     done
 done
-echo "[$LABEL] PASS: subject and zone payload copies match native and release storage on C and LLVM; unproved copies refused"
+
+# A previously conflated phase must refuse before either backend publishes.
+python3 - "$WORK_DIR/direct_mir_intent_child_clauses.mir.json" "$WORK_DIR/child.mir.json" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+source, output = map(Path, sys.argv[1:])
+mir = json.loads(source.read_bytes())
+routine = next(row for row in mir["routines"] if row["name"] == "RequireChild")
+call, = (row for block in routine["blocks"] for row in block["instructions"]
+         if row.get("name") == "IntentEval" and row.get("arg0") == "child-intent")
+call["arg0"] = "intent"
+output.write_text(json.dumps(mir), encoding="utf-8")
+PY
+for backend in c llvm; do
+    if project child "$backend" "$WORK_REL/child.mir.json" "$WORK_REL/child.$backend"; then
+        fail "$backend inferred a verdict from an ambiguous child phase"
+    fi
+    [[ ! -e "$ROOT_DIR/$WORK_REL/child.$backend" ]] || fail "$backend published the ambiguous child program"
+    grep -aq 'MIR intent phase carrier names an unknown phase' "$WORK_DIR/child.$backend.out" "$WORK_DIR/child.$backend.err" || {
+        cat "$WORK_DIR/child.$backend.out" "$WORK_DIR/child.$backend.err" >&2
+        fail "$backend refused the child before checking its phase contract"; }
+done
+echo "[$LABEL] PASS: subject and zone copies, Intent writeback and retirement, and unproved boundaries on C and LLVM"

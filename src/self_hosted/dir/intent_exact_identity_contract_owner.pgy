@@ -149,6 +149,7 @@ func SelfDirIntentReceiptHashStep(
     hash = SelfDirIntentReceiptHashString(hash, facts.steps.action_names[row]);
     hash = SelfDirIntentReceiptHashInt(hash, facts.steps.action_signature_indices[row]);
     hash = SelfDirIntentReceiptHashString(hash, facts.steps.target_kinds[row]);
+    hash = SelfDirIntentReceiptHashBool(hash, facts.steps.child_success_required[row]);
     hash = SelfDirIntentReceiptHashInt(hash, facts.steps.target_declaration_node_ids[row]);
     hash = SelfDirIntentReceiptHashInt(hash, facts.steps.target_indices[row]);
     hash = SelfDirIntentReceiptHashString(hash, facts.steps.target_names[row]);

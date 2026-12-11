@@ -1,0 +1,234 @@
+// C and LLVM spell the same sealed step: materialize, call, publish the
+// result, write back, then hand control to the ordinary CFG branch.
+import "direct_mir_scalar_cfg_intent_operation_owner.pgy";
+import "../direct_mir_intent_cell_transfer_projection_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_c_expression_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_llvm_expression_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_llvm_string_literal_owner.pgy";
+import "../../../codegen/runtime_abi/intent_runtime_symbol_owner.pgy";
+
+struct DirectMirScalarCfgIntentAttribution {
+    let step: String;
+    let zone: String;
+    let participant: String;
+    let slot: String;
+}
+
+func DirectMirScalarCfgIntentAttributionForStep(
+    ref plan: DirectMirScalarCfgGraphPlan, operation: Int, ref placement: DirectMirIntentCellPlacement
+) -> DirectMirScalarCfgIntentAttribution {
+    let cell: Int = placement.zone_row;
+    let field: Int = plan.program.logical_record.identity_cells.field_starts[cell] + placement.slot_ordinal;
+    return DirectMirScalarCfgIntentAttribution(
+        plan.operation_left_literals[operation], plan.program.logical_record.identity_cells.names[cell],
+        plan.operation_right_literals[operation], plan.program.logical_record.identity_cells.field_names[field]);
+}
+
+func DirectMirScalarCfgIntentLlvmGlobal(symbol: String, value: String) -> String {
+    return "@${symbol} = private unnamed_addr constant [${ToString(StringLength(value) + 1)} x i8] c\"" +
+        DirectMirScalarProgramLlvmStringLiteralPayload(value) + "\\00\"\n";
+}
+
+func DirectMirScalarCfgIntentLlvmTraceGlobals(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int
+) -> String {
+    let kind: Int = plan.operation_kinds[operation];
+    let label: String = plan.operation_left_literals[operation];
+    let stem: String = "pgy.intent.trace." + ToString(operation);
+    if kind == DirectMirScalarCfgOpIntentStep() {
+        let step: DirectMirScalarCfgIntentOperation = DirectMirScalarCfgIntentOperationFromPlan(plan, operation, routine);
+        if !step.valid { Die("direct MIR Intent trace step is invalid"); }
+        let names: DirectMirScalarCfgIntentAttribution = DirectMirScalarCfgIntentAttributionForStep(plan, operation, step.placement);
+        return DirectMirScalarCfgIntentLlvmGlobal(stem + ".step", names.step) +
+            DirectMirScalarCfgIntentLlvmGlobal(stem + ".zone", names.zone) +
+            DirectMirScalarCfgIntentLlvmGlobal(stem + ".participant", names.participant) +
+            DirectMirScalarCfgIntentLlvmGlobal(stem + ".slot", names.slot);
+    }
+    if kind == DirectMirScalarCfgOpIntentAccepted() { return DirectMirScalarCfgIntentLlvmGlobal(stem, label); }
+    if kind == DirectMirScalarCfgOpIntentLeave() && label != "" {
+        return DirectMirScalarCfgIntentLlvmGlobal(stem, plan.operation_right_literals[operation] + ":" + label);
+    }
+    return "";
+}
+
+func DirectMirScalarCfgIntentSubjects(ref plan: DirectMirScalarCfgGraphPlan, routine: Int) -> Array<Int> {
+    var subjects: Array<Int> = [];
+    let start: Int = plan.routines.parameter_starts[routine];
+    var ordinal: Int = 0;
+    while ordinal < plan.routines.parameter_counts[routine] {
+        let row: Int = start + ordinal;
+        let cell: Int = DirectMirIdentityCellRow(plan.program.logical_record.identity_cells, plan.routines.parameter_types[row]);
+        if plan.routines.parameter_carriages[row] == "participant" &&
+            cell >= 0 && plan.program.logical_record.identity_cells.nominal_kinds[cell] == "subject" {
+            ArrayPush(subjects, ordinal);
+        }
+        ordinal = ordinal + 1;
+    }
+    return subjects;
+}
+
+func DirectMirScalarCfgIntentRuntimeReached(ref plan: DirectMirScalarCfgGraphPlan) -> Bool {
+    var routine: Int = 1;
+    while routine < ArrayLength(plan.routines.roles) {
+        if DirectMirScalarCfgIntentRoutineEntered(plan, routine) { return true; }
+        routine = routine + 1;
+    }
+    return false;
+}
+
+func DirectMirScalarCfgIntentLlvmPreamble(ref plan: DirectMirScalarCfgGraphPlan) -> String {
+    if !DirectMirScalarCfgIntentRuntimeReached(plan) { return ""; }
+    var output: String = "declare i32 @" + IntentRuntimeCEnterFn() + "(ptr, ptr, i32, i1, i32)\n" +
+        "declare void @" + IntentRuntimeCExitFn() + "(i32)\n" +
+        "declare void @" + IntentRuntimeCTraceStepFn() + "(i32, ptr, ptr)\n" +
+        "declare void @" + IntentRuntimeCTraceBindFn() + "(i32, ptr, ptr)\n" +
+        "declare void @" + IntentRuntimeCTraceMaterializeFn() + "(i32, ptr, ptr, ptr)\n" +
+        "declare void @" + IntentRuntimeCTraceStepOkFn() + "(i32, ptr)\n" +
+        "declare void @" + IntentRuntimeCTraceFailFn() + "(i32, ptr)\n";
+    var routine: Int = 1;
+    while routine < ArrayLength(plan.routines.roles) {
+        if DirectMirScalarCfgIntentRoutineEntered(plan, routine) {
+            let name: String = plan.routines.names[routine];
+            if !IsIdentifier(name) { Die("direct MIR Intent runtime name is invalid"); }
+            output = output + DirectMirScalarCfgIntentLlvmGlobal("pgy.intent.name." + ToString(routine), name);
+            var operation: Int = plan.routines.operation_starts[routine];
+            let end: Int = operation + plan.routines.operation_counts[routine];
+            while operation < end {
+                output = output + DirectMirScalarCfgIntentLlvmTraceGlobals(plan, routine, operation);
+                operation = operation + 1;
+            }
+        }
+        routine = routine + 1;
+    }
+    return output;
+}
+
+func DirectMirScalarCfgIntentCEnter(ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int) -> String {
+    let subjects: Array<Int> = DirectMirScalarCfgIntentSubjects(plan, routine);
+    let count: Int = ArrayLength(subjects);
+    let name: String = plan.routines.names[routine];
+    if !IsIdentifier(name) { Die("direct MIR Intent runtime name is invalid"); }
+    var output: String = "    int32_t pgy_intent_handle;\n";
+    var subject_list: String = "NULL";
+    if count > 0 {
+        subject_list = "pgy_intent_subjects";
+        output = output + "    void *pgy_intent_subjects[" + ToString(count) + "] = {";
+        var ordinal: Int = 0;
+        while ordinal < count {
+            if ordinal > 0 { output = output + ", "; }
+            output = output + "(void *)pgy_param_" + ToString(subjects[ordinal]);
+            ordinal = ordinal + 1;
+        }
+        output = output + "};\n";
+    }
+    let local_row: Int = plan.value_local_rows[plan.operation_result_values[operation]];
+    return output + "    pgy_intent_handle = " + IntentRuntimeCEnterFn() + "(\"" + name +
+        "\", " + subject_list + ", " + ToString(count) + ", false, 0);\n" +
+        "    pgy_local_" + ToString(local_row) + " = pgy_intent_handle != 0;\n";
+}
+
+func DirectMirScalarCfgIntentLlvmEnter(ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int) -> String {
+    let subjects: Array<Int> = DirectMirScalarCfgIntentSubjects(plan, routine);
+    let count: Int = ArrayLength(subjects);
+    var output: String = "";
+    var subject_list: String = "null";
+    if count > 0 {
+        subject_list = "%pgy.intent.subjects";
+        let array_type: String = "[" + ToString(count) + " x ptr]";
+        output = "  " + subject_list + " = alloca " + array_type + "\n";
+        var ordinal: Int = 0;
+        while ordinal < count {
+            let address: String = "%pgy.intent.subject." + ToString(ordinal);
+            output = output + "  " + address + " = getelementptr " + array_type +
+                ", ptr " + subject_list + ", i32 0, i32 " + ToString(ordinal) +
+                "\n  store ptr %pgy.param." + ToString(subjects[ordinal]) +
+                ", ptr " + address + "\n";
+            ordinal = ordinal + 1;
+        }
+    }
+    let local_row: Int = plan.value_local_rows[plan.operation_result_values[operation]];
+    return output + "  %pgy.intent.handle = call i32 @" + IntentRuntimeCEnterFn() +
+        "(ptr @pgy.intent.name." + ToString(routine) + ", ptr " + subject_list +
+        ", i32 " + ToString(count) + ", i1 false, i32 0)\n" +
+        "  %pgy.intent.admitted = icmp ne i32 %pgy.intent.handle, 0\n" +
+        "  store i1 %pgy.intent.admitted, ptr %pgy.local." + ToString(local_row) + "\n";
+}
+
+func DirectMirScalarCfgIntentCStep(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int,
+    ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
+    array_string_projection: Option<DirectMirArrayStringAbiProjection>, target: CompilerTargetProjectionFact
+) -> String {
+    let step: DirectMirScalarCfgIntentOperation = DirectMirScalarCfgIntentOperationFromPlan(plan, operation, routine);
+    if !step.valid { Die("direct MIR Intent C step receipt is invalid"); }
+    let zone: String = "pgy_param_" + ToString(step.placement.zone_parameter);
+    let actor: String = "pgy_param_" + ToString(step.placement.subject_parameter);
+    let invocation: String = DirectMirScalarProgramCExpressionAt(
+        plan, plan.program.expressions, plan.program.operation_expression_rows[operation], runtime,
+        plan.program.logical_record, plan.program.referenced_enum, plan.routines, routine,
+        target, plan.program.array_string_abi, array_string_projection);
+    var statement: String = "    (void)(" + invocation + ");\n";
+    if step.result >= 0 {
+        statement = "    pgy_local_" + ToString(plan.value_local_rows[step.result]) + " = " + invocation + ";\n";
+    }
+    let names: DirectMirScalarCfgIntentAttribution = DirectMirScalarCfgIntentAttributionForStep(plan, operation, step.placement);
+    let trace: String = "    ${IntentRuntimeCTraceStepFn()}(pgy_intent_handle, \"${names.step}\", \"${names.zone}\");\n" +
+        "    ${IntentRuntimeCTraceBindFn()}(pgy_intent_handle, \"${names.participant}\", \"${names.slot}\");\n";
+    let placed: String = "    ${IntentRuntimeCTraceMaterializeFn()}(pgy_intent_handle, \"${names.participant}\", \"${names.slot}\", \"${names.zone}\");\n";
+    return trace + DirectMirIntentCellTransferC(step.placement, plan.program.logical_record, plan.program.referenced_enum, zone, actor, true) + placed +
+        statement + DirectMirIntentCellTransferC(step.placement, plan.program.logical_record, plan.program.referenced_enum, zone, actor, false);
+}
+
+func DirectMirScalarCfgIntentLlvmStep(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int,
+    ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
+    array_string_projection: Option<DirectMirArrayStringAbiProjection>,
+    array_int_projection: Option<DirectMirArrayIntAbiProjection>, target: CompilerTargetProjectionFact
+) -> String {
+    let step: DirectMirScalarCfgIntentOperation = DirectMirScalarCfgIntentOperationFromPlan(plan, operation, routine);
+    if !step.valid { Die("direct MIR Intent LLVM step receipt is invalid"); }
+    let zone: String = "%pgy.param." + ToString(step.placement.zone_parameter);
+    let actor: String = "%pgy.param." + ToString(step.placement.subject_parameter);
+    let invocation: DirectMirScalarProgramLlvmExpression = DirectMirScalarProgramLlvmExpressionAt(
+        plan, plan.program.expressions, plan.program.operation_expression_rows[operation], runtime,
+        plan.program.logical_record, plan.program.payload_free_enum, plan.program.referenced_enum,
+        plan.routines, routine, plan.program.array_string_abi, array_string_projection,
+        plan.program.array_int_value_result, array_int_projection, target);
+    if !invocation.valid { Die("direct MIR Intent LLVM step expression is invalid"); }
+    var statement: String = invocation.instructions;
+    if step.result >= 0 {
+        statement = statement + "  store i1 " + invocation.value + ", ptr %pgy.local." +
+            ToString(plan.value_local_rows[step.result]) + "\n";
+    }
+    let trace: String = "ptr @pgy.intent.trace." + ToString(operation);
+    let trace_begin: String = "  call void @${IntentRuntimeCTraceStepFn()}(i32 %pgy.intent.handle, ${trace}.step, ${trace}.zone)\n" +
+        "  call void @${IntentRuntimeCTraceBindFn()}(i32 %pgy.intent.handle, ${trace}.participant, ${trace}.slot)\n";
+    let placed: String = "  call void @${IntentRuntimeCTraceMaterializeFn()}(i32 %pgy.intent.handle, ${trace}.participant, ${trace}.slot, ${trace}.zone)\n";
+    return trace_begin + DirectMirIntentCellTransferLlvm(step.placement, plan.program.logical_record, plan.program.referenced_enum, zone, actor, true, operation * 2) + placed +
+        statement + DirectMirIntentCellTransferLlvm(step.placement, plan.program.logical_record, plan.program.referenced_enum, zone, actor, false, operation * 2 + 1);
+}
+
+func DirectMirScalarCfgIntentCCompletion(ref plan: DirectMirScalarCfgGraphPlan, operation: Int) -> String {
+    let name: String = plan.operation_left_literals[operation];
+    if plan.operation_kinds[operation] == DirectMirScalarCfgOpIntentAccepted() {
+        return "    ${IntentRuntimeCTraceStepOkFn()}(pgy_intent_handle, \"${name}\");\n";
+    }
+    var output: String = "";
+    if name != "" {
+        let phase: String = plan.operation_right_literals[operation];
+        output = "    ${IntentRuntimeCTraceFailFn()}(pgy_intent_handle, \"${phase}:${name}\");\n";
+    }
+    return output + "    ${IntentRuntimeCExitFn()}(pgy_intent_handle);\n";
+}
+
+func DirectMirScalarCfgIntentLlvmCompletion(ref plan: DirectMirScalarCfgGraphPlan, operation: Int) -> String {
+    let trace: String = "ptr @pgy.intent.trace." + ToString(operation);
+    if plan.operation_kinds[operation] == DirectMirScalarCfgOpIntentAccepted() {
+        return "  call void @${IntentRuntimeCTraceStepOkFn()}(i32 %pgy.intent.handle, ${trace})\n";
+    }
+    var output: String = "";
+    if plan.operation_left_literals[operation] != "" {
+        output = "  call void @${IntentRuntimeCTraceFailFn()}(i32 %pgy.intent.handle, ${trace})\n";
+    }
+    return output + "  call void @${IntentRuntimeCExitFn()}(i32 %pgy.intent.handle)\n";
+}

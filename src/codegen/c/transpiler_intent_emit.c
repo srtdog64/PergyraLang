@@ -23,6 +23,7 @@
 #include "transpiler_intent_zone_slot.h"
 #include "transpiler_mir_inventory_intent_collect.h"
 #include "transpiler_mir_intent_query.h"
+#include "compiler/mir/mir_intent.h"
 #include "transpiler_mir_emit_state.h"
 #include "transpiler_symbols.h"
 #include "transpiler_type_require.h"
@@ -240,7 +241,8 @@ emit_intent_decl(ASTNode *node, CodeBuf *buf, TranspilerCtx *ctx)
             invariant_post_expr = transpiler_find_mir_intent_check_expr(mir_routine, step_name, "invariant-post");
             on_expr_count = transpiler_collect_mir_intent_eval_exprs(
                 mir_routine, step_name, "on", &on_exprs);
-            subintent_expr = transpiler_find_mir_intent_eval_expr(mir_routine, step_name, "intent");
+            subintent_expr = transpiler_find_mir_intent_eval_expr(
+                mir_routine, step_name, PGY_MIR_INTENT_CHILD_VERDICT_PHASE);
             step_zone_name = transpiler_find_mir_intent_meta_arg(mir_routine, step_name, "IntentZoneWhere");
             step_zone_alias = transpiler_find_mir_intent_meta_arg(mir_routine, step_name, "IntentZoneAlias");
             step_from_alias = transpiler_find_mir_intent_meta_arg(mir_routine, step_name, "IntentZoneFrom");
@@ -268,8 +270,9 @@ emit_intent_decl(ASTNode *node, CodeBuf *buf, TranspilerCtx *ctx)
                 && (invariant_pre_expr == NULL || invariant_post_expr == NULL))
                 PGY_MIR_INTENT_CARRIER_FAIL("MIR-only C path missing intent invariant check carrier");
             if (transpiler_mir_intent_has_stmt(mir_routine, step_name, "IntentEval", "intent")
-                && subintent_expr == NULL)
-                PGY_MIR_INTENT_CARRIER_FAIL("MIR-only C path missing intent subintent eval carrier");
+                || (transpiler_mir_intent_has_stmt(mir_routine, step_name, "IntentEval",
+                        PGY_MIR_INTENT_CHILD_VERDICT_PHASE) && subintent_expr == NULL))
+                PGY_MIR_INTENT_CARRIER_FAIL("MIR-only C path invalid child intent phase carrier");
             if (transpiler_mir_intent_has_stmt(mir_routine, step_name, "IntentEval", "on")
                 && on_expr_count == 0)
                 PGY_MIR_INTENT_CARRIER_FAIL("MIR-only C path missing intent on-eval carrier");

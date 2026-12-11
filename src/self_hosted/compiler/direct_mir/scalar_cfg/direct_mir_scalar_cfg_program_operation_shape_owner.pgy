@@ -7,6 +7,7 @@ func DirectMirScalarCfgProgramOperationKind(kind: Int) -> Bool {
         kind == DirectMirScalarCfgOpProcessExit() || kind == DirectMirScalarCfgOpLogicalRecordMemberRebind() ||
         kind == DirectMirScalarCfgOpIdentityCellStore() || MirCompoundAssignmentPlanOperation(kind) > 0 ||
         kind == DirectMirScalarCfgOpLogicalRecordArrayIndexedAssignment() ||
+        DirectMirScalarCfgOpIsIntent(kind) ||
         DirectMirScalarProgramArrayMutationKind(kind);
 }
 
@@ -26,9 +27,10 @@ func DirectMirScalarCfgProgramOperationShapeReady(kind: Int, result: Int, left_c
             kind == DirectMirScalarCfgOpLogicalRecordArrayIndexedAssignment() {
         return result >= 0 && left_count == 0 && right_count == 0;
     }
-    return left_count == 0 && right_count == 0 &&
-        (((kind == DirectMirScalarCfgOpExpressionDefinition() || kind ==
-            DirectMirScalarCfgOpOptionIntTryDefinition()) && result >= 0) ||
-         (kind != DirectMirScalarCfgOpExpressionDefinition() && kind !=
-            DirectMirScalarCfgOpOptionIntTryDefinition() && result == -1));
+    if kind == DirectMirScalarCfgOpIntentStep() { return left_count == 1 && right_count == 1; }
+    if kind == DirectMirScalarCfgOpIntentAccepted() { return result == -1 && left_count == 1 && right_count == 0; }
+    if kind == DirectMirScalarCfgOpIntentLeave() { return result == -1 && left_count <= 1 && left_count == right_count; }
+    let defines: Bool = kind == DirectMirScalarCfgOpExpressionDefinition() ||
+        kind == DirectMirScalarCfgOpOptionIntTryDefinition() || kind == DirectMirScalarCfgOpIntentEnter();
+    return left_count == 0 && right_count == 0 && ((defines && result >= 0) || (!defines && result == -1));
 }

@@ -7,6 +7,7 @@ import "scalar_program/direct_mir_scalar_program_logical_record_expression_readi
 import "scalar_program/direct_mir_scalar_program_payload_enum_expression_kind_owner.pgy";
 import "direct_mir_array_storage_element_lifetime_owner.pgy";
 import "../owned_expression_temporary_owner.pgy";
+import "direct_mir_identity_cell_state_owner.pgy";
 
 func DirectMirIdentityCellCloneRegionalBacking(kind: Int) -> Bool {
     return kind == DirectMirScalarProgramExprRegionConcatString() ||
@@ -103,7 +104,7 @@ func DirectMirIdentityCellCloneLoanClosureReady(
         has_regional_cells = has_regional_cells || regional[row];
         row = row + 1;
     }
-    if !has_regional_cells { return true; }
+    if !has_regional_cells && !DirectMirIdentityCellStateUsesSnapshots(plan) { return true; }
     let graph_owners: Array<Int> = DirectMirIdentityCellCloneGraphOwners(plan);
     var nodes: Array<Bool> = []; var locals: Array<Bool> = [];
     var formals: Array<Bool> = []; var loan_routines: Array<Bool> = [];
@@ -148,7 +149,7 @@ func DirectMirIdentityCellCloneLoanClosureReady(
                 let cell: Int = DirectMirIdentityCellRow(plan.program.logical_record.identity_cells,
                     plan.program.expressions.node_types[source]);
                 if cell < 0 { return false; }
-                loan = loan || (regional[cell] &&
+                loan = loan || DirectMirIdentityCellSnapshotRead(plan, node) || (regional[cell] &&
                     DirectMirIdentityCellRow(plan.program.logical_record.identity_cells,
                         plan.program.expressions.node_types[node]) < 0 &&
                     !DirectMirArrayStoragePlainType(plan, plan.program.expressions.node_types[node], 0));
@@ -202,7 +203,14 @@ func DirectMirIdentityCellCloneLoanClosureReady(
             if kind == DirectMirScalarCfgOpIdentityCellStore() {
                 // The admitted secondary graph names the destination place.
                 // The store evaluates only the primary graph as a value.
-                if loan { return false; }
+                if loan {
+                    let routine: Int = DirectMirScalarCfgRoutinePartitionOperationOwner(plan.routines, operation);
+                    if routine < 0 || plan.routines.parameter_counts[routine] == 0 { return false; }
+                    let cell: Int = DirectMirIdentityCellRow(plan.program.logical_record.identity_cells,
+                        plan.routines.parameter_types[plan.routines.parameter_starts[routine]]);
+                    if !DirectMirIdentityCellSnapshotField(plan.program.logical_record,
+                            plan.program.referenced_enum, cell, plan.operation_right_locals[operation]) { return false; }
+                }
                 operation = operation + 1;
                 continue;
             }

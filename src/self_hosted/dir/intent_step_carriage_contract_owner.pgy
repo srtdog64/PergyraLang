@@ -13,6 +13,7 @@ func SelfDirIntentStepCarriageShapeReady(ref steps: SelfDirIntentStepFacts) -> B
         ArrayLength(steps.receiver_aliases) == count && ArrayLength(steps.action_names) == count &&
         ArrayLength(steps.action_signature_indices) == count &&
         ArrayLength(steps.target_kinds) == count &&
+        ArrayLength(steps.child_success_required) == count &&
         ArrayLength(steps.target_declaration_node_ids) == count &&
         ArrayLength(steps.target_indices) == count && ArrayLength(steps.target_names) == count &&
         ArrayLength(steps.target_return_type_names) == count &&
@@ -57,20 +58,13 @@ func SelfDirIntentStepCarriageReady(
         }
         let compensate_start: Int = steps.compensate_starts[i];
         let compensate_count: Int = steps.compensate_counts[i];
-        var target_ready: Bool = TypedAstArenaNodeKindIs(artifact.arena,
-            steps.target_expression_node_ids[i],
-            TypedAstKindIntentStepIntentTag());
-        if steps.target_kinds[i] == "action" {
-            target_ready = TypedAstArenaNodeKindIs(artifact.arena,
-                steps.target_expression_node_ids[i],
-                TypedAstKindIntentStepOnTag());
-        } else if steps.target_kinds[i] == "intent" {
-            target_ready = target_ready || TypedAstArenaNodeKindIs(
-                artifact.arena, steps.target_expression_node_ids[i],
-                TypedAstKindIntentStepOnTag()
-            );
-        } else {
-            return false;
+        let node: Int = steps.target_expression_node_ids[i];
+        let nested: Bool = steps.target_kinds[i] == "intent";
+        if !nested && steps.target_kinds[i] != "action" { return false; }
+        var target_ready: Bool = TypedAstArenaNodeKindIs(artifact.arena, node, TypedAstKindIntentStepOnTag());
+        if steps.child_success_required[i] {
+            target_ready = nested &&
+                TypedAstArenaNodeKindIs(artifact.arena, node, TypedAstKindIntentStepIntentTag());
         }
         if steps.names[i] == "" || steps.child_counts[i] != child_count ||
             !TypedAstArenaNodeKindIs(

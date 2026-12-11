@@ -49,23 +49,19 @@ func DirectMirScalarProgramDirectCallArgumentRows(ref facts: DirectMirScalarProg
     return rows;
 }
 func DirectMirScalarProgramDirectCallNodeReady(ref facts: DirectMirScalarProgramExpressionSet, node: Int) -> Bool {
-    if !DirectMirScalarProgramArgumentViewFromNode(facts, node).valid { return false; }
-    let arguments: Array<Int> =
-        DirectMirScalarProgramDirectCallArgumentRows(facts, node);
+    let arguments: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(facts, node);
+    if !arguments.valid { return false; }
     if facts.node_kinds[node] != DirectMirScalarProgramExprDirectCall() ||
         facts.node_types[node] == "" ||
         facts.node_local_rows[node] != -1 ||
         facts.node_parameter_ordinals[node] != -1 ||
         facts.node_literals[node] != "" ||
         facts.node_callable_rows[node] < 0 { return false; }
-    let nary: Bool = ArrayLength(
-        DirectMirScalarProgramNaryOperandRows(
-            facts.nary_operands, node)) > 0;
-    if nary && (facts.node_lefts[node] != -1 ||
+    if arguments.nary && (facts.node_lefts[node] != -1 ||
             facts.node_rights[node] != -1) { return false; }
     var ordinal: Int = 0;
-    while ordinal < ArrayLength(arguments) {
-        let argument: Int = arguments[ordinal];
+    while ordinal < arguments.count {
+        let argument: Int = DirectMirScalarProgramArgumentViewAt(facts, arguments, ordinal);
         if argument < 0 || argument >= node ||
             (!DirectMirScalarProgramCallableValueTypeSupported(
                 facts.node_types[argument]) &&
@@ -80,6 +76,7 @@ func DirectMirScalarProgramDirectCallNodeReady(ref facts: DirectMirScalarProgram
                 DirectMirScalarProgramExprDeclaredCallable() &&
              facts.node_kinds[argument] != DirectMirScalarProgramExprLogicalRecordConstructor() &&
              facts.node_kinds[argument] != DirectMirScalarProgramExprIdentityCellConstructor() &&
+             facts.node_kinds[argument] != DirectMirScalarProgramExprIdentityCellMember() &&
              facts.node_kinds[argument] != DirectMirScalarProgramExprLogicalRecordArrayIndex() &&
              facts.node_kinds[argument] !=
                 DirectMirScalarProgramExprLogicalRecordMember() &&

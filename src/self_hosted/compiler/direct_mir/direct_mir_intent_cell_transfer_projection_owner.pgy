@@ -1,59 +1,84 @@
-// Materialize Subject state, never a Zone slot-pointer replacement. This is
-// one operation inside an admitted Intent phase boundary, not that boundary's
-// synchronization, permission, execution order or cleanup proof.
+// Synchronize two admitted identity cells without transferring either cell's
+// identity or backing ledger. The already-placed actor needs no materialization.
 import "direct_mir_intent_cell_placement_owner.pgy";
 import "direct_mir_identity_cell_projection_owner.pgy";
 
-func DirectMirIntentRequirePlainCellState(
-    ref placement: DirectMirIntentCellPlacement, ref cells: DirectMirIdentityCellFacts
-) -> Void {
-    if !DirectMirIntentCellPlacementReady(placement, cells) {
-        Die("direct MIR Intent cell transfer identity is invalid");
-    }
-    let subject_row: Int = placement.subject_row;
-    var ordinal: Int = 0;
-    while ordinal < cells.field_counts[subject_row] {
-        let type_name: String = DirectMirIdentityCellFieldType(cells, cells.names[subject_row], ordinal);
-        if type_name != CompilerAbiLayoutIntTypeName() &&
-            type_name != CompilerAbiLayoutBoolTypeName() {
-            Die("direct MIR Intent cell state requires an ownership transfer plan");
-        }
-        ordinal = ordinal + 1;
-    }
-}
-
 func DirectMirIntentCellTransferC(
-    ref placement: DirectMirIntentCellPlacement, ref cells: DirectMirIdentityCellFacts,
+    ref placement: DirectMirIntentCellPlacement,
+    ref records: DirectMirScalarProgramLogicalRecordFact,
+    ref enums: DirectMirScalarProgramReferencedEnumFact,
     zone: String, participant: String, into_slot: Bool
 ) -> String {
-    if zone == "" || participant == "" {
-        Die("direct MIR Intent C cell transfer identity is invalid");
+    let cell: Int = placement.subject_row;
+    if zone == "" || participant == "" ||
+        !DirectMirIntentCellPlacementReady(placement, records.identity_cells) ||
+        !DirectMirIdentityCellStateReady(records, enums, cell) {
+        Die("direct MIR Intent C cell transfer is invalid");
     }
-    DirectMirIntentRequirePlainCellState(placement, cells);
     let slot: String = "(" + zone + ")->field_" + ToString(placement.slot_ordinal);
-    if into_slot { return "    *(" + slot + ") = *(" + participant + ");\n"; }
-    return "    *(" + participant + ") = *(" + slot + ");\n";
-}
-
-func DirectMirIntentCellTransferLlvm(
-    ref placement: DirectMirIntentCellPlacement, ref cells: DirectMirIdentityCellFacts,
-    zone: String, participant: String, into_slot: Bool, operation_identity: Int
-) -> String {
-    if zone == "" || participant == "" || operation_identity < 0 {
-        Die("direct MIR Intent LLVM cell transfer identity is invalid");
-    }
-    DirectMirIntentRequirePlainCellState(placement, cells);
-    let prefix: String = "%pgy.intent.transfer." + ToString(operation_identity);
-    let address: String = prefix + ".slot.address";
-    let slot: String = prefix + ".slot";
-    let state: String = prefix + ".state";
-    let zone_type: String = DirectMirIdentityCellLlvmType(cells, cells.names[placement.zone_row]);
-    let state_type: String = DirectMirIdentityCellLlvmType(cells, cells.names[placement.subject_row]);
     var source: String = slot;
     var destination: String = participant;
     if into_slot { source = participant; destination = slot; }
-    return "  " + address + " = getelementptr " + zone_type + ", ptr " + zone +
+    var output: String = "    if (" + source + " != " + destination + ") {\n";
+    var field: Int = 0;
+    while field < records.identity_cells.field_counts[cell] {
+        let value: String = "(" + source + ")->field_" + ToString(field);
+        if DirectMirIdentityCellSnapshotField(records, enums, cell, field) {
+            let replace: String = DirectMirIdentityCellReplaceFieldSymbol(cell, field);
+            output = output + "        " + replace + "(" + destination + ", " + value + ", false);\n";
+        } else {
+            output = output + "        (" + destination + ")->field_" + ToString(field) + " = " + value + ";\n";
+        }
+        field = field + 1;
+    }
+    return output + "    }\n";
+}
+
+func DirectMirIntentCellTransferLlvm(
+    ref placement: DirectMirIntentCellPlacement,
+    ref records: DirectMirScalarProgramLogicalRecordFact,
+    ref enums: DirectMirScalarProgramReferencedEnumFact,
+    zone: String, participant: String, into_slot: Bool, operation_identity: Int
+) -> String {
+    let cell: Int = placement.subject_row;
+    if zone == "" || participant == "" || operation_identity < 0 ||
+        !DirectMirIntentCellPlacementReady(placement, records.identity_cells) ||
+        !DirectMirIdentityCellStateReady(records, enums, cell) {
+        Die("direct MIR Intent LLVM cell transfer is invalid");
+    }
+    let prefix: String = "pgy.intent.transfer." + ToString(operation_identity);
+    let address: String = "%" + prefix + ".slot.address";
+    let slot: String = "%" + prefix + ".slot";
+    let zone_type: String = DirectMirIdentityCellLlvmType(
+        records.identity_cells, records.identity_cells.names[placement.zone_row]);
+    let state_type: String = DirectMirIdentityCellLlvmType(
+        records.identity_cells, records.identity_cells.names[cell]);
+    var source: String = slot;
+    var destination: String = participant;
+    if into_slot { source = participant; destination = slot; }
+    var output: String = "  " + address + " = getelementptr " + zone_type + ", ptr " + zone +
         ", i32 0, i32 " + ToString(placement.slot_ordinal) + "\n  " + slot +
-        " = load ptr, ptr " + address + "\n  " + state + " = load " + state_type +
-        ", ptr " + source + "\n  store " + state_type + " " + state + ", ptr " + destination + "\n";
+        " = load ptr, ptr " + address + "\n" +
+        "  %" + prefix + ".same = icmp eq ptr " + source + ", " + destination + "\n" +
+        "  br i1 %" + prefix + ".same, label %" + prefix + ".done, label %" + prefix + ".copy\n" +
+        prefix + ".copy:\n";
+    let start: Int = records.identity_cells.field_starts[cell];
+    var field: Int = 0;
+    while field < records.identity_cells.field_counts[cell] {
+        let path: String = "%" + prefix + ".field." + ToString(field);
+        let t: String = DirectMirIdentityCellLlvmFieldType(records, enums, records.identity_cells.field_types[start + field]);
+        output = output + "  " + path + ".source = getelementptr " + state_type +
+            ", ptr " + source + ", i32 0, i32 " + ToString(field) +
+            "\n  " + path + ".value = load " + t + ", ptr " + path + ".source\n";
+        if DirectMirIdentityCellSnapshotField(records, enums, cell, field) {
+            let replace: String = DirectMirIdentityCellReplaceFieldSymbol(cell, field);
+            output = output + "  call void @" + replace + "(ptr " + destination + ", " + t + " " + path + ".value, i1 false)\n";
+        } else {
+            output = output + "  " + path + ".destination = getelementptr " + state_type +
+                ", ptr " + destination + ", i32 0, i32 " + ToString(field) +
+                "\n  store " + t + " " + path + ".value, ptr " + path + ".destination\n";
+        }
+        field = field + 1;
+    }
+    return output + "  br label %" + prefix + ".done\n" + prefix + ".done:\n";
 }
