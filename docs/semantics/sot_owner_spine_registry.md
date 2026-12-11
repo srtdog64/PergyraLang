@@ -544,6 +544,7 @@ src/self_hosted/parser/expression_fact_owner.pgy | ParserExpressionFact | selfho
 src/self_hosted/parser/expression_scalar_fact_owner.pgy | ParserExpressionScalarFactContractReady | selfhost.expression_graph | local_view
 src/self_hosted/mir/program_fact_owner.pgy | SelfMirProgramFacts | mir.execution_graph | projection
 src/self_hosted/mir/local_ref_fact_owner.pgy | SelfMirInstructionLocalRefRows | mir.execution_graph | projection
+src/self_hosted/mir/routine_build_fact_owner.pgy | SelfMirInstructionLocalRefRowsAttachLane | mir.execution_graph | projection
 src/self_hosted/mir/declaration_fact_owner.pgy | SelfMirDeclarationRows | mir.execution_graph | projection
 src/self_hosted/mir/destructure_fact_owner.pgy | SelfMirDestructureFactRowsAttach | mir.execution_graph | projection
 src/self_hosted/mir/destructure_type_fact_owner.pgy | SelfMirDestructureTypeFactRows | semantic.destructure_binding_type | projection

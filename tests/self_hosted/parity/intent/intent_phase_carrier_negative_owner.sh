@@ -203,7 +203,7 @@ expected_diagnostic() {
         negative-on-result-type-asymmetry)
             echo 'MIR intent on result/type shape is invalid' ;;
         negative-missing-graph)
-            echo 'MIR intent phase carrier expression graph is missing' ;;
+            echo 'MIR instruction expression graph is missing or invalid: expr0' ;;
         negative-duplicate-post)
             echo 'MIR intent post phase cardinality is invalid' ;;
         negative-duplicate-on)
