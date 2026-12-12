@@ -62,13 +62,19 @@ func SemanticAstCollectionAggregateLocalUnchangedBeforeUse(
     ref assignments: SemanticAstAssignmentFacts,
     binding_row: Int, use_syntax_id: Int
 ) -> Bool {
+    // Assignment rows are in syntax order: their producer walks the artifact
+    // by node ID and their own index searches them so. Only the rows between
+    // the declaration and the use can change the binding.
     var row: Int = 0;
-    while row < ArrayLength(assignments.node_ids) {
+    var high: Int = ArrayLength(assignments.node_ids);
+    while row < high {
+        let middle: Int = row + ((high - row) / 2);
+        if assignments.node_ids[middle] <= locals.node_ids[binding_row] { row = middle + 1; } else { high = middle; }
+    }
+    while row < ArrayLength(assignments.node_ids) && assignments.node_ids[row] < use_syntax_id {
         let syntax_id: Int = assignments.node_ids[row];
         if assignments.function_node_ids[row] ==
-                locals.function_node_ids[binding_row] &&
-            syntax_id > locals.node_ids[binding_row] &&
-            syntax_id < use_syntax_id {
+                locals.function_node_ids[binding_row] {
             let target: Option<Int> =
                 SemanticAstExpressionGraphRootForNode(
                     surfaces, syntax_id, AstExpressionLaneAtom()
