@@ -12,10 +12,11 @@ It uses the source at `a1608bfb3`, with a 14 GiB address-space limit and
 | Driver | Target | Wall time | User time | Peak RSS (KiB) | Outcome |
 |---|---|---:|---:|---:|---|
 | `447bb02b…` | W1, producer | 59.59 s | 50.03 s | 5,448,772 | Published the regenerated input |
-| `447bb02b…` | C | 58.69 s | 52.81 s | 3,314,504 | Exit 1 at expression readiness, row 37762 |
-| `447bb02b…` | LLVM | 46.87 s | 43.92 s | 3,314,328 | Same refusal |
+| `ee623f63…` | C | 106.90 s | 101.65 s | 3,784,092 | Exit 1 at scalar CFG readiness 26 |
+| `ee623f63…` | LLVM | 106.62 s | 102.57 s | 3,783,436 | Same refusal |
 
-[Current replay](../evidence/2026-12-12_intent_clause_fixed_drv2.md).
+[Current replay](../evidence/2026-12-12_opaque_zone_call_carriage.md); the
+input's production is in the [earlier replay](../evidence/2026-12-12_intent_clause_fixed_drv2.md).
 The previous input `c5cfa16b…` has separate records for
 [7703](../evidence/2026-12-10_fixed_drv2_input_regenerated_at_a1608bfb3.md),
 [8890](../evidence/2026-12-11_direct_mir_local_ref_lane_scan.md), and

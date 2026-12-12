@@ -6,11 +6,11 @@ Every remaining item is in the [V1 work list](../../agent_work_directives/v1_rem
 
 ## Ownership automation
 
-- The regenerated fixed MIR reaches expression readiness on C and LLVM after
-  8891. Both refuse `ArrayPushOwnedString(ledger.action_callees, callee)`,
-  instruction row 37762 of the input. The collection lane's next check is the
-  record-field target and retirement proof for 109 pushes and nine map writes.
-  [Replay](../evidence/2026-12-12_intent_clause_fixed_drv2.md)
+- The fixed MIR now passes the record-field collection receivers and the
+  opaque Zone calls. Both general targets refuse at readiness 26: 38 String
+  Array pushes of a call whose result is proved neither owned nor copyable
+  (16 callees). The collection lane owns that result proof.
+  [Replay](../evidence/2026-12-12_opaque_zone_call_carriage.md)
 - The DIR clause grounds the child verdict. Both general targets execute the
   distinct nested clauses and preserve slot and caller writeback.
 - Direct `on` writeback survives false `expect` on C and LLVM. The scoped
