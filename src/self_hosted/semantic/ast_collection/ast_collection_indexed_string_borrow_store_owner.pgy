@@ -95,6 +95,12 @@ func SemanticAstIndexedStringBorrowCompleteStore(
         artifact, locals, inferred_types, function_id, syntax_id, surfaces.expression_graph, root);
     var surface: Int = 0;
     while pushed.ok && pushed.type_name == "String" && surface < ArrayLength(surfaces.node_ids) {
+        // Only the pushing function's assignments can reach the push; test
+        // that before the two lookups, which every other surface would pay.
+        if surfaces.function_node_ids[surface] != function_id {
+            surface = surface + 1;
+            continue;
+        }
         let assigned: Option<Int> = SemanticAstAssignmentIndexForNode(assignments, surfaces.node_ids[surface]);
         let value_slot: Int = surface * 3 + AstExpressionLaneValue();
         let target: Option<Int> = SemanticAstExpressionGraphRootForNode(
