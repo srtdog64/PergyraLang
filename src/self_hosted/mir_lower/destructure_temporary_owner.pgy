@@ -22,7 +22,6 @@ func MirExpressionGraphRootNodeKind(ref graph: JsonObjectFactTable) -> Option<In
     if !header.valid { return None; }
     var row: Int = 0;
     var cursor: Int = header.nodes_start + 1;
-    var scratch: Array<Int> = [0];
     while cursor < header.nodes_end {
         cursor = JsonSkipWhitespaceWithin(graph.json, graph.json_extent, cursor, header.nodes_end);
         if cursor >= header.nodes_end { return None; }
@@ -33,7 +32,7 @@ func MirExpressionGraphRootNodeKind(ref graph: JsonObjectFactTable) -> Option<In
             continue;
         }
         let node: MirExpressionGraphNodeCapture = MirExpressionGraphNodeCaptureWithin(
-            graph.json, graph.json_extent, cursor, header.nodes_end, scratch);
+            graph.json, graph.json_extent, cursor, header.nodes_end, false);
         if !node.valid { return None; }
         if row == header.root { return Some(node.kind); }
         row = row + 1;

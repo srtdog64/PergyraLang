@@ -112,7 +112,6 @@ func DirectMirScalarCfgDestructureRowClaimable(
     var calls: Int = 0;
     var fresh: Bool = false;
     var cursor: Int = header.nodes_start + 1;
-    var scratch: Array<Int> = [0];
     while cursor < header.nodes_end {
         cursor = JsonSkipWhitespaceWithin(graph.json, graph.json_extent, cursor, header.nodes_end);
         if cursor >= header.nodes_end { return false; }
@@ -123,7 +122,7 @@ func DirectMirScalarCfgDestructureRowClaimable(
             continue;
         }
         let node: MirExpressionGraphNodeCapture = MirExpressionGraphNodeCaptureWithin(
-            graph.json, graph.json_extent, cursor, header.nodes_end, scratch);
+            graph.json, graph.json_extent, cursor, header.nodes_end, true);
         if !node.valid { return false; }
         if node.kind == AstExpressionNodeCall() {
             // A user callable of the same spelling carries its syntax id.

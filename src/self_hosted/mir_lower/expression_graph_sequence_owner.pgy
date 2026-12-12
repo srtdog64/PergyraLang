@@ -159,7 +159,6 @@ func MirExpressionGraphSequenceAppend(
     }
     var i: Int = 0;
     var cursor: Int = header.nodes_start + 1;
-    var string_end_scratch: Array<Int> = [0];
     while cursor < header.nodes_end {
         cursor = JsonSkipWhitespaceWithin(
             graph.json, graph.json_extent, cursor, header.nodes_end
@@ -177,7 +176,7 @@ func MirExpressionGraphSequenceAppend(
         }
         let node: MirExpressionGraphNodeCapture =
             MirExpressionGraphNodeCaptureWithin(
-                graph.json, graph.json_extent, cursor, header.nodes_end, string_end_scratch
+                graph.json, graph.json_extent, cursor, header.nodes_end, true
             );
         if !node.valid || node.text == "" {
             return MirExpressionGraphSequenceError(sequence);

@@ -32,9 +32,12 @@ func InvalidMirExpressionGraphNodeCapture(
     );
 }
 
+// With read_texts false the node's shape is checked exactly as with it,
+// and its text and call target name are left empty instead of decoded: no
+// check reads them, and a reader that needs only the shape keeps no copy.
 func MirExpressionGraphNodeCaptureWithin(
     json: String, json_extent: Int, start: Int, array_end: Int,
-    inout string_end_scratch: Array<Int>
+    read_texts: Bool
 ) -> MirExpressionGraphNodeCapture {
     if start < 0 || start >= array_end ||
         JsonCharCodeAt(json, json_extent, array_end, start) != JsonAsciiCode("{") {
@@ -226,11 +229,19 @@ func MirExpressionGraphNodeCaptureWithin(
                 (field_kind == 4 && target_name_seen) {
                 return InvalidMirExpressionGraphNodeCapture();
             }
-            let decoded: Option<String> = JsonStringValueSpanning(json, json_extent, i, value_end);
-            if !IsSome(decoded) {
+            // The literal must span the value exactly, read or not.
+            let literal_end: Option<Int> = JsonStringEndWithin(json, json_extent, i, value_end);
+            if !IsSome(literal_end) || UnwrapOption(literal_end) != value_end {
                 return InvalidMirExpressionGraphNodeCapture();
             }
-            let value: String = UnwrapOption(decoded);
+            var value: String = "";
+            if read_texts {
+                let decoded: Option<String> = JsonStringValueSpanning(json, json_extent, i, value_end);
+                if !IsSome(decoded) {
+                    return InvalidMirExpressionGraphNodeCapture();
+                }
+                value = UnwrapOption(decoded);
+            }
             if field_kind == 2 { text = value; text_seen = true; }
             if field_kind == 4 {
                 target_name = value;
