@@ -429,8 +429,11 @@ func MirProgramRoutineIndexStructureReady(
     let routine_count: Int = ArrayLength(index.starts);
     let block_count: Int = ArrayLength(index.block_starts);
     let instruction_count: Int = ArrayLength(index.instruction_starts);
+    // Both constructors set source_length by measuring source_json, and
+    // neither field changes after. Verification mode measures it again.
     if !index.valid ||
-        index.source_length != StringLength(index.source_json) ||
+        (index.verify_sealed_reads &&
+            index.source_length != StringLength(index.source_json)) ||
         routine_count != ArrayLength(index.ends) ||
         routine_count != ArrayLength(index.kinds) {
         return false;
