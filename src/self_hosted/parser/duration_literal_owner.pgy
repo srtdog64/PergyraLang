@@ -18,12 +18,14 @@ struct ParserDurationUnitRead {
     times_six: Bool;
 }
 
-func ParserDurationUnitAt(content: String, at: Int) -> ParserDurationUnitRead {
-    if MatchLanguageWord(content, at, LanguageWordId.WordMin) {
+func ParserDurationUnitAt(
+    content: String, content_extent: Int, at: Int
+) -> ParserDurationUnitRead {
+    if MatchLanguageWordWithin(content, content_extent, at, LanguageWordId.WordMin) {
         return ParserDurationUnitRead(true, LanguageWordLength(LanguageWordId.WordMin), 10, true);
     }
     var cursor: Array<Int> = [at];
-    let unit: String = ReadIdent(content, at, cursor);
+    let unit: String = ReadIdentWithin(content, content_extent, at, cursor);
     if unit == "ns" { return ParserDurationUnitRead(true, 2, 0, false); }
     if unit == "us" { return ParserDurationUnitRead(true, 2, 3, false); }
     if unit == "ms" { return ParserDurationUnitRead(true, 2, 6, false); }

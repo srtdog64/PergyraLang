@@ -94,7 +94,7 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
             location_context, source_locations);
     }
     if MatchLanguageWordWithin(content, content_extent, head_start, LanguageWordId.WordLoop) {
-        return ParseLoopStmt(content, i, cursor_out, stmt_indent, expression_graphs,
+        return ParseLoopStmt(content, content_extent, i, cursor_out, stmt_indent, expression_graphs,
             location_context, source_locations);
     }
     if MatchLanguageWordWithin(content, content_extent, head_start, LanguageWordId.WordWith) {
@@ -139,7 +139,7 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
         }
         ArraySet(cursor_out, 0, i);
         let with_body: String = ParseBlockObserved(
-            content, i, cursor_out, stmt_indent + 4, expression_graphs,
+            content, content_extent, i, cursor_out, stmt_indent + 4, expression_graphs,
             location_context, source_locations);
         i = cursor_out[0];
         var with_out: String = Concat(IndentStr(stmt_indent), Concat("With slot<", Concat(with_type, Concat("> as ", as_name))));
@@ -156,7 +156,7 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
         // a plain `unsafe {`.
         i = ParserUnsafeCapabilityLabelEnd(content, content_extent, i, location_context);
         let body: String = ParseBlockObserved(
-            content, i, cursor_out, stmt_indent + 4, expression_graphs,
+            content, content_extent, i, cursor_out, stmt_indent + 4, expression_graphs,
             location_context, source_locations);
         var output: String = Concat(IndentStr(stmt_indent), "UnsafeBlock:");
         output = AppendLine(output, Concat(IndentStr(stmt_indent + 2), "Block:"));
@@ -241,7 +241,7 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
         out = Concat(out, Concat("\n", Concat(IndentStr(stmt_indent + 2), "Block:")));
         ArraySet(cursor_out, 0, i);
         let body: String = ParseBlockObserved(
-            content, i, cursor_out, stmt_indent + 4, expression_graphs,
+            content, content_extent, i, cursor_out, stmt_indent + 4, expression_graphs,
             location_context, source_locations
         );
         i = cursor_out[0];
@@ -508,8 +508,9 @@ func ParseExpressionStatementTail(
         }
     }
     let expr_text: String = expr_fact.text;
-    let i: Int = ParseStatementTerminatorIn(
-        location_context, content, cursor_out[0], "expression_statement");
+    let i: Int = ParseStatementTerminatorInWithin(
+        location_context, content, content_extent, cursor_out[0],
+        "expression_statement");
     ArraySet(cursor_out, 0, i);
     return Concat(IndentStr(stmt_indent), expr_text);
 }
@@ -568,6 +569,7 @@ func ParseOneStmt(
 
 func ParseBlockObserved(
     content: String,
+    content_extent: Int,
     start: Int,
     inout cursor_out: Array<Int>,
     stmt_indent: Int,
@@ -575,7 +577,9 @@ func ParseBlockObserved(
     location_context: ParserSourceLocationContext,
     inout source_locations: Array<ParserSourceLocationObservation>
 ) -> String {
-    let block_start: Int = SkipWhitespaceAndComments(content, start);
+    let block_start: Int = SkipWhitespaceAndCommentsWithin(
+        content, content_extent, content_extent, start
+    );
     let block_slot: Int = ParserSourceLocationReserve(
         location_context, block_start, source_locations
     );
@@ -583,7 +587,7 @@ func ParseBlockObserved(
         block_slot, TypedAstKindBlockTag(), "", source_locations
     );
     return ParseBlockStatementsObserved(
-        content, start, cursor_out, stmt_indent, expression_graphs,
+        content, content_extent, start, cursor_out, stmt_indent, expression_graphs,
         location_context, source_locations
     );
 }
@@ -593,6 +597,7 @@ func ParseBlockObserved(
 // Block row there has no arena node to join.
 func ParseBlockStatementsObserved(
     content: String,
+    content_extent: Int,
     start: Int,
     inout cursor_out: Array<Int>,
     stmt_indent: Int,
@@ -600,27 +605,26 @@ func ParseBlockStatementsObserved(
     location_context: ParserSourceLocationContext,
     inout source_locations: Array<ParserSourceLocationObservation>
 ) -> String {
-    let n: Int = StringLength(content);
-    let block_start: Int = SkipWhitespaceAndCommentsWithin(content, n, n, start);
-    var i: Int = ParseExpectInWithin(location_context, content, n, start, "{", "block");
+    let block_start: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, start);
+    var i: Int = ParseExpectInWithin(location_context, content, content_extent, start, "{", "block");
     // The block text is its statements' texts joined by newlines, built once
     // at the close; statements before the first non-empty one add nothing.
     var statements: Array<String> = [];
     while true {
-        // Each statement reads the extent measured once above.
-        i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
-        if i >= n {
+        // Each statement reads the extent the caller measured once.
+        i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
+        if i >= content_extent {
             ParseRefuse(location_context, block_start, "block_unclosed",
                 "construct", "block", "source_offset", ToString(block_start));
         }
-        if ParserByteIsWithin(content, n, i, "}") {
+        if ParserByteIsWithin(content, content_extent, i, "}") {
             i = i + 1;
             ArraySet(cursor_out, 0, i);
             return StringJoin(statements, "\n");
         }
         ArraySet(cursor_out, 0, i);
         let stmt: String = ParseOneStmtObserved(
-            content, n, i, cursor_out, stmt_indent, expression_graphs,
+            content, content_extent, i, cursor_out, stmt_indent, expression_graphs,
             location_context, source_locations
         );
         i = cursor_out[0];
@@ -642,7 +646,7 @@ func ParseBlock(
         ParserSourceLocationContextUnknown();
     var locations: Array<ParserSourceLocationObservation> = [];
     return ParseBlockObserved(
-        content, start, cursor_out, stmt_indent, expression_graphs,
-        context, locations
+        content, StringLength(content), start, cursor_out, stmt_indent,
+        expression_graphs, context, locations
     );
 }

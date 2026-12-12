@@ -355,8 +355,8 @@ func ParsePrimaryFact(
         let number_start: Int = i;
         base = ReadNumberWithin(content, content_extent, i, cursor_out);
         i = cursor_out[0];
-        let source_number: String = Substring(
-            content, number_start, i - number_start
+        let source_number: String = SubstringWithLen(
+            content, content_extent, number_start, i - number_start
         );
         preserves_float_literal_fact =
             StringIndexOf(source_number, ".") >= 0;
@@ -370,7 +370,7 @@ func ParsePrimaryFact(
         if preserves_long_literal_fact {
             i = i + 1;
         }
-        let duration_unit: ParserDurationUnitRead = ParserDurationUnitAt(content, i);
+        let duration_unit: ParserDurationUnitRead = ParserDurationUnitAt(content, content_extent, i);
         if duration_unit.present {
             if !preserves_integer_literal_fact {
                 return ParserExpressionInvalidAt(number_start, "duration_literal_invalid");

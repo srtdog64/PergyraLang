@@ -92,7 +92,7 @@ func ParsePinBlockStmt(
     out = Concat(out, Concat("\n", Concat(IndentStr(stmt_indent + 2), view_let)));
     ArraySet(cursor_out, 0, i);
     let body: String = ParseBlockStatementsObserved(
-        content, i, cursor_out, stmt_indent + 2, expression_graphs,
+        content, content_extent, i, cursor_out, stmt_indent + 2, expression_graphs,
         location_context, source_locations
     );
     if StringLength(body) > 0 {

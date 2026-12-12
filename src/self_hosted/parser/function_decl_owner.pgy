@@ -468,7 +468,7 @@ func ParseFunctionObserved(
     } else {
         ArraySet(cursor_out, 0, i);
         body_text = ParseBlockObserved(
-            content, i, cursor_out, base_indent + 6, expression_graphs,
+            content, content_extent, i, cursor_out, base_indent + 6, expression_graphs,
             location_context, source_locations
         );
         i = cursor_out[0];

@@ -70,7 +70,7 @@ func ParseIfStmt(
         match_out = AppendLine(match_out, Concat(IndentStr(stmt_indent + 4), "Block:"));
         ArraySet(cursor_out, 0, i);
         let match_body: String = ParseBlockObserved(
-            content, i, cursor_out, stmt_indent + 6, expression_graphs,
+            content, content_extent, i, cursor_out, stmt_indent + 6, expression_graphs,
             location_context, source_locations
         );
         i = cursor_out[0];
@@ -97,7 +97,7 @@ func ParseIfStmt(
     ArrayPush(lines, Concat(IndentStr(stmt_indent + 4), "Block:"));
     ArraySet(cursor_out, 0, i);
     let then_body: String = ParseBlockObserved(
-        content, i, cursor_out, stmt_indent + 6, expression_graphs,
+        content, content_extent, i, cursor_out, stmt_indent + 6, expression_graphs,
         location_context, source_locations
     );
     i = cursor_out[0];
@@ -130,7 +130,7 @@ func ParseIfStmt(
             ArrayPush(lines, Concat(IndentStr(stmt_indent + 4), "Block:"));
             ArraySet(cursor_out, 0, i);
             let else_body: String = ParseBlockObserved(
-                content, i, cursor_out, stmt_indent + 6, expression_graphs,
+                content, content_extent, i, cursor_out, stmt_indent + 6, expression_graphs,
                 location_context, source_locations
             );
             i = cursor_out[0];
