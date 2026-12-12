@@ -203,7 +203,7 @@ func CodegenWrapperDeclarationDependenciesReady(
 
 func CodegenWrapperDeclarationBlock(
     type_name: String,
-    env: CodegenTypeEnv
+    ref env: CodegenTypeEnv
 ) -> OptionStructDefinitionBlockFact {
     let result_fact: ResultRuntimeFact = ResultRuntimeFactForType(type_name);
     if result_fact.ok {

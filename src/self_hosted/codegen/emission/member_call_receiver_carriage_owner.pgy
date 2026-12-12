@@ -8,7 +8,7 @@ func CodegenMemberCallReceiverArgument(
     call_symbol: String,
     receiver_value: String,
     stable_addressable: Bool,
-    env: CodegenTypeEnv
+    ref env: CodegenTypeEnv
 ) -> String {
     if call_symbol == "" || receiver_value == "" ||
         !LookupKindTypeRowPresent(env, call_symbol, "rc") {

@@ -90,7 +90,7 @@ func OptionResultRuntimeOptionInnerTypeName(
 
 func OptionResultRuntimeStructOptionFact(
     type_name: String,
-    env: CodegenTypeEnv
+    ref env: CodegenTypeEnv
 ) -> Option<OptionStructRuntimeFact> {
     let inner_opt: Option<String> =
         OptionResultRuntimeOptionInnerTypeName(type_name);
@@ -319,7 +319,7 @@ func OptionResultRuntimeOptionValueTypeForPayloadKind(kind: Int) -> String {
 
 func OptionResultRuntimeCValueOptionDefinition(
     option_type_name: String,
-    env: CodegenTypeEnv
+    ref env: CodegenTypeEnv
 ) -> OptionStructDefinitionBlockFact {
     let runtime_fact_opt: Option<OptionStructRuntimeFact> =
         OptionResultRuntimeStructOptionFact(option_type_name, env);

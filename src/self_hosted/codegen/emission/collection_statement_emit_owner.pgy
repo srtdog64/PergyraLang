@@ -72,7 +72,7 @@ func EmitSemanticArrayPushStatement(
 func EmitSemanticArrayPopStatement(
     ref statements: SemanticAstStatementFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
-    idx: Int, env: CodegenTypeEnv
+    idx: Int, ref env: CodegenTypeEnv
 ) -> String {
     let source_target: String = CodegenSemanticArrayPopTargetOrDie(
         statements, idx);

@@ -30,7 +30,7 @@ func CodegenDeclaredCallableSyntaxKey(declaration_syntax_id: Int) -> String {
 }
 
 func CodegenBindingEnvKind(
-    type_name: String, env: CodegenTypeEnv
+    type_name: String, ref env: CodegenTypeEnv
 ) -> String {
     if StartsWith(type_name, "Array<") {
         return CollectionRuntimeFactFromTypeName(type_name, env).kind;
@@ -54,7 +54,7 @@ func CodegenBindingEnvKind(
 func CodegenFunctionValueBindingFactFor(
     source_name: String,
     type_name: String,
-    env: CodegenTypeEnv
+    ref env: CodegenTypeEnv
 ) -> CodegenFunctionValueBindingFact {
     return CodegenFunctionValueBindingFactForCExpression(
         source_name, type_name, env,
@@ -65,7 +65,7 @@ func CodegenFunctionValueBindingFactFor(
 func CodegenFunctionValueBindingFactForCExpression(
     source_name: String,
     type_name: String,
-    env: CodegenTypeEnv,
+    ref env: CodegenTypeEnv,
     c_expression: String
 ) -> CodegenFunctionValueBindingFact {
     if source_name == "" || type_name == "" {

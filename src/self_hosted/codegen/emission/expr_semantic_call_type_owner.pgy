@@ -17,7 +17,7 @@ import "../../semantic/ast_expression/ast_expression_graph_node_view_owner.pgy";
 func CodegenExpressionCallTypeFromGraph(
     ref graph: SemanticExpressionGraphFacts,
     node_id: Int,
-    env: CodegenTypeEnv
+    ref env: CodegenTypeEnv
 ) -> Option<String> {
     let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
         graph, node_id

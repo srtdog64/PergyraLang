@@ -12,7 +12,7 @@ func CodegenImplicitReceiverCParameterOrDie(
     receiver_facts: CodegenCallableReceiverFacts,
     signature_index: Int,
     owner_name: String,
-    env: CodegenTypeEnv
+    ref env: CodegenTypeEnv
 ) -> Option<String> {
     let carriage: String =
         CodegenCallableReceiverCarriageForAdmittedSignatureOrDie(

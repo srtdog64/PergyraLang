@@ -26,7 +26,7 @@ func CodegenForEachCollectionRuntimeFactMissing(
 
 func CodegenForEachCollectionRuntimeFactFromTypeName(
     type_name: String,
-    env: CodegenTypeEnv
+    ref env: CodegenTypeEnv
 ) -> CodegenForEachCollectionRuntimeFact {
     if StartsWith(type_name, "Slice<") {
         let slice_fact: SliceRuntimeFact =

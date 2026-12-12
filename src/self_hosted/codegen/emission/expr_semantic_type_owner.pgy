@@ -15,7 +15,7 @@ import "../../semantic/ast_expression/ast_expression_graph_node_view_owner.pgy";
 func CodegenExpressionLeafTypeFromGraph(
     ref graph: SemanticExpressionGraphFacts,
     node_id: Int,
-    env: CodegenTypeEnv
+    ref env: CodegenTypeEnv
 ) -> Option<String> {
     let text: Option<String> = SemanticExpressionGraphNodeText(
         graph, node_id
@@ -37,7 +37,7 @@ func CodegenExpressionLeafTypeFromGraph(
 func CodegenExpressionMemberTypeFromGraph(
     ref graph: SemanticExpressionGraphFacts,
     node_id: Int,
-    env: CodegenTypeEnv
+    ref env: CodegenTypeEnv
 ) -> Option<String> {
     let view: SemanticMemberAccessView =
         SemanticMemberAccessViewFromGraph(graph, node_id);
@@ -93,7 +93,7 @@ func CodegenExpressionMemberTypeFromGraph(
 func CodegenExpressionMemberFieldTypeFromGraph(
     ref graph: SemanticExpressionGraphFacts,
     node_id: Int,
-    env: CodegenTypeEnv
+    ref env: CodegenTypeEnv
 ) -> Option<String> {
     let view: SemanticMemberAccessView =
         SemanticMemberAccessViewFromGraph(graph, node_id);
@@ -119,7 +119,7 @@ func CodegenExpressionMemberFieldTypeFromGraph(
 func CodegenExpressionTypeFromGraph(
     ref graph: SemanticExpressionGraphFacts,
     node_id: Int,
-    env: CodegenTypeEnv
+    ref env: CodegenTypeEnv
 ) -> Option<String> {
     let kind_opt: Option<Int> = SemanticExpressionGraphNodeKind(
         graph, node_id

@@ -12,7 +12,7 @@ import "../../semantic/role_operator_vocabulary_owner.pgy";
 func CollectRoleOperators(
     roles: SemanticAstRoleFacts,
     signatures: SemanticAstFunctionSignatureFacts,
-    dependency_env: CodegenTypeEnv,
+    ref dependency_env: CodegenTypeEnv,
     inout env_rows: String
 ) -> String {
     var rows: Array<String> = [];
@@ -196,7 +196,7 @@ func CodegenSemanticRoleDispatchTypeBlock(
     roles: SemanticAstRoleFacts,
     signatures: SemanticAstFunctionSignatureFacts,
     ref receiver_facts: CodegenCallableReceiverFacts,
-    struct_env: CodegenTypeEnv
+    ref struct_env: CodegenTypeEnv
 ) -> String {
     var emitted_types: Array<String> = [];
     var blocks: Array<String> = [];

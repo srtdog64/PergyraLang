@@ -8,7 +8,7 @@ import "../type_facts/type_env_state_lifetime_owner.pgy";
 import "../abi_layout/abi_layout_owner.pgy";
 import "../../compiler/symbol_table_owner.pgy";
 
-func EmitMatchCaseValue(pattern: String, subject_type: String, env: CodegenTypeEnv) -> String {
+func EmitMatchCaseValue(pattern: String, subject_type: String, ref env: CodegenTypeEnv) -> String {
     let enum_fact_opt: Option<EnumLiteralProjectionFact> = EnumLiteralProjectionFactOpt(pattern, subject_type, env);
     if IsSome(enum_fact_opt) { return UnwrapOption(enum_fact_opt).c_value; }
     Die(Concat("unsupported match case pattern in self-host codegen subset: ", pattern));
@@ -18,7 +18,7 @@ func EmitTaggedEnumMatchCondition(
     rendered_match_value: String,
     subject_type: String,
     ref fact: AstMatchCasePatternFact,
-    env: CodegenTypeEnv
+    ref env: CodegenTypeEnv
 ) -> String {
     if !fact.ok {
         Die(Concat(
@@ -91,7 +91,7 @@ func EmitMatchCaseLine(
     match_tmp: String,
     match_case_count: Int,
     rendered_match_value: String,
-    env: CodegenTypeEnv
+    ref env: CodegenTypeEnv
 ) -> String {
     var prefix: String = "if (";
     if match_case_count != 0 { prefix = "} else if ("; }

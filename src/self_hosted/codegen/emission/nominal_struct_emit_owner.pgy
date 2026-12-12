@@ -18,7 +18,7 @@ func CollectStructsSelected(
     facts: SemanticAstNominalConstructorFacts,
     roles: SemanticAstRoleFacts,
     selected: Array<Int>,
-    dependency_env: CodegenTypeEnv,
+    ref dependency_env: CodegenTypeEnv,
     ref forwarded_elements: Array<String>
 ) -> CodegenNominalDeclarationBatchFact {
     if ArrayLength(selected) != SemanticAstNominalConstructorCount(facts) {

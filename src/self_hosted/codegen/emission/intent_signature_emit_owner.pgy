@@ -44,7 +44,7 @@ func CodegenIntentCallableEnvRows(
 func CodegenIntentCReturnType(
     ref intents: SemanticAstIntentSignatureFacts,
     intent_index: Int,
-    env: CodegenTypeEnv
+    ref env: CodegenTypeEnv
 ) -> String {
     if intent_index < 0 ||
         intent_index >= ArrayLength(intents.return_type_names) {
@@ -62,7 +62,7 @@ func CodegenIntentCReturnType(
 func CodegenIntentParameterList(
     ref intents: SemanticAstIntentSignatureFacts,
     intent_index: Int,
-    env: CodegenTypeEnv
+    ref env: CodegenTypeEnv
 ) -> String {
     var params: String = "";
     var p: Int = 0;

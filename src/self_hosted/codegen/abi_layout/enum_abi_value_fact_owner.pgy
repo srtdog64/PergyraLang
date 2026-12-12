@@ -53,7 +53,7 @@ func EnumAbiValueFactForRows(
 
 func EnumAbiValueFactFor(
     type_name: String,
-    env: CodegenTypeEnv
+    ref env: CodegenTypeEnv
 ) -> EnumAbiValueFact {
     let layout: String = LookupKindType(env, type_name, "enum");
     if layout == "payload_free" {

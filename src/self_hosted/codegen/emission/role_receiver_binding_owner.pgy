@@ -16,7 +16,7 @@ func CodegenRoleReceiverBindingOrDie(
     target_type: String,
     receiver_carriage: String,
     target_carriage: String,
-    env: CodegenTypeEnv
+    ref env: CodegenTypeEnv
 ) -> CodegenRoleReceiverBinding {
     if target_type == "" || receiver_carriage !=
         CallableReceiverCarriageMutableIdentity() {

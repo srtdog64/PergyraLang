@@ -26,7 +26,7 @@ struct CodegenSemanticLeafBindingProjection {
     c_name: String;
 }
 func CodegenSemanticLeafBindingProjectionFromGraph(ref graph: SemanticExpressionGraphFacts,
-    node_id: Int, text: String, env: CodegenTypeEnv) -> CodegenSemanticLeafBindingProjection {
+    node_id: Int, text: String, ref env: CodegenTypeEnv) -> CodegenSemanticLeafBindingProjection {
     let place_kind: Option<Int> = SemanticExpressionGraphPlaceKind(graph, node_id);
     if !IsSome(place_kind) {
         return CodegenSemanticLeafBindingProjection(false, false, false, "");
@@ -38,7 +38,7 @@ func CodegenSemanticLeafBindingProjectionFromGraph(ref graph: SemanticExpression
     return CodegenSemanticLeafBindingProjection(true, true, c_name != "", c_name);
 }
 func RewriteSemanticLeaf(ref graph: SemanticExpressionGraphFacts, node_id: Int, text: String,
-    env: CodegenTypeEnv) -> String {
+    ref env: CodegenTypeEnv) -> String {
     if IsIdentifier(text) {
         let binding: CodegenSemanticLeafBindingProjection =
             CodegenSemanticLeafBindingProjectionFromGraph(graph, node_id, text, env);
@@ -71,7 +71,7 @@ func RewriteSemanticLeaf(ref graph: SemanticExpressionGraphFacts, node_id: Int, 
     Die(Concat("unsupported semantic leaf expression: ", text));
 }
 func CodegenSemanticTaggedEnumVariantTagFromGraph(ref graph: SemanticExpressionGraphFacts, node_id: Int,
-    env: CodegenTypeEnv) -> Option<String> {
+    ref env: CodegenTypeEnv) -> Option<String> {
     let text: Option<String> = SemanticExpressionGraphNodeText(graph, node_id);
     if !IsSome(text) { return None; }
     let key: String = UnwrapOption(text);
@@ -287,7 +287,7 @@ func RewriteExprFromSemanticGraphTrackedRaw(
 func RewriteSemanticBinaryOperationTracked(
     ref graph: SemanticExpressionGraphFacts, kind: Int, text: String,
     node_id: Int, left_id: Int, right_id: Int, left: String, right: String,
-    env: CodegenTypeEnv, inout owned_fragments: Array<String>
+    ref env: CodegenTypeEnv, inout owned_fragments: Array<String>
 ) -> CodegenCExpressionText {
     if kind == AstExpressionNodeCoalesce() {
         let left_type: Option<String> = CodegenExpressionTypeFromGraph(graph, left_id, env);

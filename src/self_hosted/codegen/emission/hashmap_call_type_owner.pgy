@@ -25,7 +25,7 @@ func CodegenHashMapCallProtocol(
 
 func CodegenHashMapCallReturnTypeFromGraph(
     ref graph: SemanticExpressionGraphFacts, call: SemanticCallSpineView,
-    protocol: SemanticExpressionGraphCollectionCallProtocolFact, env: CodegenTypeEnv
+    protocol: SemanticExpressionGraphCollectionCallProtocolFact, ref env: CodegenTypeEnv
 ) -> Option<String> {
     if !protocol.applies || protocol.family != "HashMap" ||
         ArrayLength(call.argument_nodes) != protocol.expected_arity { return None; }

@@ -7,7 +7,7 @@ import "../runtime_abi/result_runtime_owner.pgy";
 
 func EmitResultRuntimeDefinition(
     type_name: String,
-    env: CodegenTypeEnv
+    ref env: CodegenTypeEnv
 ) -> String {
     let fact: ResultRuntimeFact = ResultRuntimeFactForType(type_name);
     if !fact.ok {

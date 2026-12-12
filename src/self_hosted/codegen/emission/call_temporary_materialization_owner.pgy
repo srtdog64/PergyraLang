@@ -6,7 +6,7 @@ import "../../mir_lower/owned_string_temporary_lifetime_owner.pgy";
 // Project admitted types; the MIR owner alone grants retirement.
 func CodegenStringTemporaryPlanForCall(
     ref graph: SemanticExpressionGraphFacts, ref view: SemanticCallSpineView,
-    env: CodegenTypeEnv, result_type: String
+    ref env: CodegenTypeEnv, result_type: String
 ) -> MirOwnedStringTemporaryPlan {
     var argument_types: Array<String> = [];
     var operand_types: Array<String> = [];

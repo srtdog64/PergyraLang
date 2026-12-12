@@ -13,7 +13,7 @@ struct CodegenEnumDeclarationBatchFact {
 func CollectEnumsSelected(
     facts: SemanticAstEnumFacts,
     selected: Array<Int>,
-    dependency_env: CodegenTypeEnv
+    ref dependency_env: CodegenTypeEnv
 ) -> CodegenEnumDeclarationBatchFact {
     if ArrayLength(selected) != SemanticAstEnumCount(facts) {
         Die("enum declaration selection mask does not match semantic rows");

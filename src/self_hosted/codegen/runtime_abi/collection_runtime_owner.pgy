@@ -193,7 +193,7 @@ func CollectionRuntimeCDropStorageFn(kind_code: Int) -> String {
 }
 
 func CollectionRuntimeFactFromKind(
-    kind: String, env: CodegenTypeEnv
+    kind: String, ref env: CodegenTypeEnv
 ) -> CollectionRuntimeFact {
     if kind == "ArrayInt" || kind == "ArrayLong" || kind == "ArrayString" ||
         kind == "ArrayBool" || kind == "ArrayFloat" || kind == "ArrayDouble" ||
@@ -260,7 +260,7 @@ func CollectionRuntimeFactFromKind(
 }
 
 func CollectionRuntimeFactFromTypeName(
-    type_name: String, env: CodegenTypeEnv
+    type_name: String, ref env: CodegenTypeEnv
 ) -> CollectionRuntimeFact {
     let builtin: Option<String> =
         CollectionRuntimeBuiltinKindFromTypeName(type_name);
@@ -294,7 +294,7 @@ func CollectionRuntimeCStringSortFn() -> String { return "pgy_as_sort"; }
 // The C function of an in-place array transform on `type_name`: ArrayReverse
 // for every collection kind, ArraySort for Array<Int> by value and
 // Array<String> by strcmp. Any other element type has no C sort.
-func CollectionRuntimeCArrayTransformFn(name: String, type_name: String, env: CodegenTypeEnv) -> String {
+func CollectionRuntimeCArrayTransformFn(name: String, type_name: String, ref env: CodegenTypeEnv) -> String {
     let fact: CollectionRuntimeFact = CollectionRuntimeFactFromTypeName(type_name, env);
     if name == "ArrayReverse" { return fact.c_reverse_fn; }
     if name == "ArraySort" && fact.kind == "ArrayInt" { return CollectionRuntimeCIntSortFn(); }

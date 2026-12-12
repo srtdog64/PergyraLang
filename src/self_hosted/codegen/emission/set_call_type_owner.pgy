@@ -30,7 +30,7 @@ func CodegenSetCallApplies(
 func CodegenSetCallReceiverType(
     ref graph: SemanticExpressionGraphFacts,
     receiver_node: Int,
-    env: CodegenTypeEnv
+    ref env: CodegenTypeEnv
 ) -> String {
     let kind: Option<Int> = SemanticExpressionGraphNodeKind(
         graph, receiver_node
@@ -48,7 +48,7 @@ func CodegenSetCallReceiverType(
 func CodegenSetCallReturnTypeFromGraph(
     ref graph: SemanticExpressionGraphFacts,
     root_id: Int,
-    env: CodegenTypeEnv
+    ref env: CodegenTypeEnv
 ) -> Option<String> {
     let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
         graph, root_id

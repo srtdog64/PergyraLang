@@ -21,7 +21,7 @@ func CodegenOptionExpectedValueFactFromGraph(
     ref graph: SemanticExpressionGraphFacts,
     node_id: Int,
     option_type: String,
-    env: CodegenTypeEnv
+    ref env: CodegenTypeEnv
 ) -> CodegenOptionExpectedValueFact {
     var inner_type: String = "";
     var some_fn: String = "";

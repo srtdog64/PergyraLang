@@ -11,7 +11,7 @@ func RewriteSemanticDomainQueryCall(
     ref graph: SemanticExpressionGraphFacts,
     view: SemanticCallSpineView,
     protocol: SemanticAstDomainQueryProtocol,
-    env: CodegenTypeEnv
+    ref env: CodegenTypeEnv
 ) -> String {
     if !protocol.applies ||
         ArrayLength(view.argument_nodes) != protocol.expected_arity {

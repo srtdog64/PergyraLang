@@ -36,7 +36,7 @@ func AbiLayoutRequireCompilerRows() -> Void {
     }
 }
 
-func AbiLayoutCValueType(type_name: String, struct_env: CodegenTypeEnv) -> String {
+func AbiLayoutCValueType(type_name: String, ref struct_env: CodegenTypeEnv) -> String {
     let resource_type: Option<String> =
         CompilerRuntimeCallAbiConstructedCValueType(type_name);
     if IsSome(resource_type) { return UnwrapOption(resource_type); }
@@ -118,7 +118,7 @@ func AbiLayoutCValueType(type_name: String, struct_env: CodegenTypeEnv) -> Strin
     Die(Concat("unsupported C ABI value type (only Int/Long/Bool/Float/Double/String/Array/Result/Option/struct/enum): ", type_name));
 }
 
-func AbiLayoutCParamType(type_name: String, struct_env: CodegenTypeEnv) -> String {
+func AbiLayoutCParamType(type_name: String, ref struct_env: CodegenTypeEnv) -> String {
     return AbiLayoutCValueType(type_name, struct_env);
 }
 func AbiLayoutCReadonlyRefPassesDirect(type_name: String) -> Bool {
@@ -128,7 +128,7 @@ func AbiLayoutCReadonlyRefPassesDirect(type_name: String) -> Bool {
 func AbiLayoutCCallableParamDeclaration(
     type_name: String,
     c_name: String,
-    struct_env: CodegenTypeEnv
+    ref struct_env: CodegenTypeEnv
 ) -> Option<String> {
     let callable: SemanticAstCallableTypeShape =
         SemanticAstCallableTypeShapeFromName(type_name);
@@ -173,7 +173,7 @@ func AbiLayoutCFieldlessNominalInitializer() -> String {
     return "0";
 }
 
-func AbiLayoutCReturnType(type_name: String, struct_env: CodegenTypeEnv) -> String {
+func AbiLayoutCReturnType(type_name: String, ref struct_env: CodegenTypeEnv) -> String {
     if AbiLayoutIsVoidReturnType(type_name) {
         return CompilerAbiLayoutVoidCValueType();
     }
@@ -194,7 +194,7 @@ func AbiLayoutCEmptyParameterList() -> String {
     return CompilerAbiLayoutVoidCValueType();
 }
 
-func AbiLayoutCDefaultReturnValue(type_name: String, struct_env: CodegenTypeEnv) -> String {
+func AbiLayoutCDefaultReturnValue(type_name: String, ref struct_env: CodegenTypeEnv) -> String {
     let row: Option<Int> = CompilerAbiLayoutRowIndex(type_name);
     if IsSome(row) {
         let default_value: String = CompilerAbiLayoutRowDefaultReturnValueAt(UnwrapOption(row));
@@ -211,11 +211,11 @@ func AbiLayoutCDefaultReturnValue(type_name: String, struct_env: CodegenTypeEnv)
     Die(Concat("unsupported bare return default for C ABI type: ", type_name));
 }
 
-func AbiLayoutCLocalType(type_name: String, struct_env: CodegenTypeEnv) -> String {
+func AbiLayoutCLocalType(type_name: String, ref struct_env: CodegenTypeEnv) -> String {
     return AbiLayoutCValueType(type_name, struct_env);
 }
 
-func AbiLayoutCFieldType(type_name: String, struct_env: CodegenTypeEnv) -> String {
+func AbiLayoutCFieldType(type_name: String, ref struct_env: CodegenTypeEnv) -> String {
     let row: Option<Int> = CompilerAbiLayoutRowIndex(type_name);
     if IsSome(row) && !CompilerAbiLayoutFieldAllowed(type_name) {
         Die(Concat(

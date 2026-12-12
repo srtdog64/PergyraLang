@@ -37,7 +37,7 @@ func CodegenResultTryLetShapeOrDie(
     payload_type: String,
     return_type: String,
     tmp: String,
-    env: CodegenTypeEnv,
+    ref env: CodegenTypeEnv,
     provenance: String
 ) -> CodegenResultTryLetShape {
     let operand: String = SemanticCanonicalTypeName(operand_type);

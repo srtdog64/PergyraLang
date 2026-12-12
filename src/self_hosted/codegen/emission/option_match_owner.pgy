@@ -10,7 +10,7 @@ import "function_binding_env_owner.pgy";
 
 func CodegenOptionMatchInnerTypeOrDie(
     subject_type: String,
-    env: CodegenTypeEnv
+    ref env: CodegenTypeEnv
 ) -> String {
     let inner_opt: Option<String> =
         OptionResultRuntimeOptionInnerTypeName(subject_type);
@@ -34,7 +34,7 @@ func EmitOptionMatchCaseLine(
     subject_type: String,
     rendered_match_value: String,
     match_case_count: Int,
-    env: CodegenTypeEnv
+    ref env: CodegenTypeEnv
 ) -> String {
     if !fact.ok {
         Die(Concat("Option match pattern fact is invalid: ", fact.pattern));

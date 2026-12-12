@@ -7,7 +7,7 @@ import "call_argument_order_owner.pgy";
 
 func RewriteSemanticIndex(
     ref graph: SemanticExpressionGraphFacts, receiver_id: Int, receiver: String,
-    index_id: Int, index: String, env: CodegenTypeEnv
+    index_id: Int, index: String, ref env: CodegenTypeEnv
 ) -> String {
     let receiver_type: Option<String> = CodegenExpressionTypeFromGraph(
         graph, receiver_id, env

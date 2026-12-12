@@ -7,7 +7,7 @@ func CodegenCallableParameterPrototypeIfPresent(
     semantic_type_name: String,
     c_binding_name: String,
     mode: Int,
-    struct_env: CodegenTypeEnv
+    ref struct_env: CodegenTypeEnv
 ) -> Option<String> {
     let declaration: Option<String> = AbiLayoutCCallableParamDeclaration(
         semantic_type_name, c_binding_name, struct_env

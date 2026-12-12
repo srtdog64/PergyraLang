@@ -42,7 +42,7 @@ func SliceRuntimeCLengthFn(element_type: String) -> String {
 
 func SliceRuntimeFactFromElementType(
     element_type: String,
-    env: CodegenTypeEnv
+    ref env: CodegenTypeEnv
 ) -> SliceRuntimeFact {
     if element_type != "Int" && element_type != "String" {
         return SliceRuntimeMissingFact();
@@ -78,7 +78,7 @@ func SliceRuntimeFactFromElementType(
 
 func SliceRuntimeFactFromSliceTypeName(
     slice_type: String,
-    env: CodegenTypeEnv
+    ref env: CodegenTypeEnv
 ) -> SliceRuntimeFact {
     let element: Option<String> = SemanticSliceElementType(slice_type);
     if !IsSome(element) { return SliceRuntimeMissingFact(); }
@@ -87,7 +87,7 @@ func SliceRuntimeFactFromSliceTypeName(
 
 func SliceRuntimeFactFromArrayTypeName(
     array_type: String,
-    env: CodegenTypeEnv
+    ref env: CodegenTypeEnv
 ) -> SliceRuntimeFact {
     let element: Option<String> = SemanticArrayElementType(array_type);
     if !IsSome(element) { return SliceRuntimeMissingFact(); }
@@ -143,7 +143,7 @@ func SliceRuntimeCBlockForFact(
     return block;
 }
 
-func SliceRuntimeCBlock(env: CodegenTypeEnv) -> String {
+func SliceRuntimeCBlock(ref env: CodegenTypeEnv) -> String {
     let int_fact: SliceRuntimeFact =
         SliceRuntimeFactFromElementType("Int", env);
     let string_fact: SliceRuntimeFact =

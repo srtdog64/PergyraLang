@@ -15,7 +15,7 @@ import "../../semantic/ast_expression/ast_expression_graph_compiler_clone_owner.
 
 func RewriteSemanticCloneValueAt(
     clone_type_name: String, argument: String,
-    env: CodegenTypeEnv, depth: Int
+    ref env: CodegenTypeEnv, depth: Int
 ) -> String {
     if depth > 16 {
         Die("compiler Clone nests deeper than the admitted value boundary");
@@ -113,7 +113,7 @@ func RewriteSemanticCloneValueAt(
 }
 
 func RewriteSemanticCloneCall(
-    clone_type_name: String, argument: String, env: CodegenTypeEnv
+    clone_type_name: String, argument: String, ref env: CodegenTypeEnv
 ) -> String {
     return RewriteSemanticCloneValueAt(
         clone_type_name, argument, env, 0

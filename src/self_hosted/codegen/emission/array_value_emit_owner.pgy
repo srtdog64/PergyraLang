@@ -7,7 +7,7 @@ import "../runtime_abi/collection_runtime_owner.pgy";
 
 func EmitArrayLiteralFromRenderedItems(
     expected_type: String,
-    env: CodegenTypeEnv,
+    ref env: CodegenTypeEnv,
     item_values: Array<String>
 ) -> String {
     let fact: CollectionRuntimeFact =

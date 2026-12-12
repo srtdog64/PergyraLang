@@ -8,7 +8,7 @@ import "../../semantic/ast_expression/ast_expression_graph_node_view_owner.pgy";
 func EmitAbilityBind(
     statements: SemanticAstStatementFacts,
     node_id: Int,
-    env: CodegenTypeEnv,
+    ref env: CodegenTypeEnv,
     ref graph: SemanticExpressionGraphFacts,
     subject_root_id: Int
 ) -> String {
