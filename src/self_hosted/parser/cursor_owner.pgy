@@ -52,7 +52,9 @@ func ReadIdentWithin(
         i = i + 1;
     }
     ArraySet(cursor_out, 0, i);
-    return Substring(content, start, i - start);
+    // The run ends inside the extent, so the window copy is the same text
+    // without measuring the whole content again.
+    return SubstringWithLen(content, content_extent, start, i - start);
 }
 
 // True if the `len` chars at `i` exactly match `kw` and the byte right after
@@ -150,7 +152,7 @@ func ReadNumber(content: String, start: Int, inout cursor_out: Array<Int>) -> St
         }
     }
     ArraySet(cursor_out, 0, i);
-    var text: String = Substring(content, start, i - start);
+    var text: String = SubstringWithLen(content, n, start, i - start);
     if has_frac {
         // dot_idx in `text` is (frac_start - start).
         let dot_idx: Int = frac_start - start;
@@ -207,7 +209,7 @@ func ReadString(content: String, start: Int, inout cursor_out: Array<Int>) -> St
         i = i + 1;
     }
     ArraySet(cursor_out, 0, i);
-    let text: String = Substring(content, start, i - start);
+    let text: String = SubstringWithLen(content, n, start, i - start);
     // Native prints a literal's value with a line break, CR and tab escaped.
     // A raw one between the quotes must read the same, or the line-based
     // tree text splits the literal across two rows.
@@ -221,9 +223,9 @@ func ReadString(content: String, start: Int, inout cursor_out: Array<Int>) -> St
 
 // Expect the literal `tok` at the cursor, skipping leading whitespace/comments.
 func ExpectOpt(content: String, start: Int, tok: String) -> Option<Int> {
-    let i: Int = SkipWhitespaceAndComments(content, start);
-    let tlen: Int = StringLength(tok);
     let n: Int = StringLength(content);
+    let i: Int = SkipWhitespaceAndCommentsWithin(content, n, n, start);
+    let tlen: Int = StringLength(tok);
     if i + tlen > n {
         return None;
     }
