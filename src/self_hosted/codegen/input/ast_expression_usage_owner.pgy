@@ -289,6 +289,128 @@ func CodegenExpressionPartsCalls(parts: CodegenExpressionParts, callee: String) 
         (parts.has_aux_value && SemanticExpressionSurfaceCalls(parts.aux_value, callee));
 }
 
+// The builtin callees as (name, group) rows. Rows of an identifier name chain
+// from `first` through `next` in table order; a name with any other byte is
+// kept apart and tested with SemanticExpressionSurfaceCalls.
+struct CodegenUsageCalleeTable {
+    first: HashMap<String, Int>;
+    next: Array<Int>;
+    groups: Array<Int>;
+    other_names: Array<String>;
+    other_groups: Array<Int>;
+}
+
+func CodegenUsageNameIsIdentifier(name: String) -> Bool {
+    let n: Int = StringLength(name);
+    var i: Int = 0;
+    while i < n {
+        if !SemanticExpressionSurfaceIdentifierByte(SourceByteAt(name, n, n, i)) {
+            return false;
+        }
+        i = i + 1;
+    }
+    return n > 0;
+}
+
+func CodegenUsageCalleeTableBuild() -> CodegenUsageCalleeTable {
+    var names: Array<String> = [];
+    var groups: Array<Int> = [];
+    var other_names: Array<String> = [];
+    var other_groups: Array<Int> = [];
+    var group: Int = CodegenUsageBuiltinGroupArgs();
+    while group <= CodegenUsageBuiltinGroupClock() {
+        var index: Int = 0;
+        while index < CodegenUsageBuiltinGroupCalleeCount(group) {
+            let callee: String = CodegenUsageBuiltinGroupCalleeAt(group, index);
+            if CodegenUsageNameIsIdentifier(callee) {
+                ArrayPush(names, callee);
+                ArrayPush(groups, group);
+            } else if StringLength(callee) > 0 {
+                ArrayPush(other_names, callee);
+                ArrayPush(other_groups, group);
+            }
+            index = index + 1;
+        }
+        group = group + 1;
+    }
+    var first: HashMap<String, Int> = MapNew();
+    var next: Array<Int> = [];
+    var fill: Int = 0;
+    while fill < ArrayLength(names) {
+        ArrayPush(next, -1);
+        fill = fill + 1;
+    }
+    var row: Int = ArrayLength(names) - 1;
+    while row >= 0 {
+        if MapHas(first, names[row]) {
+            ArraySet(next, row, MapGet(first, names[row]));
+        }
+        MapSet(first, names[row], row);
+        row = row - 1;
+    }
+    return CodegenUsageCalleeTable(first, next, groups, other_names, other_groups);
+}
+
+// Marks the group of every identifier-named callee `text` calls, in one walk
+// with the string automaton of SemanticExpressionSurfaceCalls. Such a callee
+// matches at a position exactly when the identifier run starting there is
+// the callee and "(" follows it, so each run is looked up once instead of
+// testing every callee at every position.
+func CodegenUsageMarkCalledGroups(
+    ref table: CodegenUsageCalleeTable, text: String, inout groups: Array<Bool>
+) -> Void {
+    let n: Int = StringLength(text);
+    var i: Int = 0;
+    var in_string: Bool = false;
+    while i < n {
+        let c: Int = SourceByteAt(text, n, n, i);
+        if in_string {
+            if c == SourceByteOf("\\") { i = i + 2; continue; }
+            if c == SourceByteOf("\"") { in_string = false; }
+            i = i + 1;
+            continue;
+        }
+        if c == SourceByteOf("\"") { in_string = true; i = i + 1; continue; }
+        if SemanticExpressionSurfaceIdentifierByte(c) && (i == 0 ||
+            !SemanticExpressionSurfaceIdentifierByte(SourceByteAt(text, n, n, i - 1))) {
+            var end: Int = i + 1;
+            while end < n && SemanticExpressionSurfaceIdentifierByte(SourceByteAt(text, n, n, end)) {
+                end = end + 1;
+            }
+            if end < n && SourceByteAt(text, n, n, end) == SourceByteOf("(") {
+                let name: String = SubstringWithLen(text, n, i, end - i);
+                if MapHas(table.first, name) {
+                    var row: Int = MapGet(table.first, name);
+                    while row >= 0 {
+                        ArraySet(groups, table.groups[row], true);
+                        row = table.next[row];
+                    }
+                }
+            }
+            // The rest of the run holds no quote and starts no identifier.
+            i = end;
+            continue;
+        }
+        i = i + 1;
+    }
+}
+
+func CodegenUsageMarkPartGroups(
+    ref table: CodegenUsageCalleeTable, parts: CodegenExpressionParts, inout groups: Array<Bool>
+) -> Void {
+    if parts.has_atom { CodegenUsageMarkCalledGroups(table, parts.atom, groups); }
+    if parts.has_value { CodegenUsageMarkCalledGroups(table, parts.value, groups); }
+    if parts.has_aux_value { CodegenUsageMarkCalledGroups(table, parts.aux_value, groups); }
+    var other: Int = 0;
+    while other < ArrayLength(table.other_names) {
+        if !groups[table.other_groups[other]] &&
+            CodegenExpressionPartsCalls(parts, table.other_names[other]) {
+            ArraySet(groups, table.other_groups[other], true);
+        }
+        other = other + 1;
+    }
+}
+
 func CodegenExpressionSurfaceUsagePresenceFromSemantic(
     facts: SemanticAstExpressionSurfaceFacts
 ) -> CodegenExpressionSurfaceUsagePresence {
@@ -298,6 +420,7 @@ func CodegenExpressionSurfaceUsagePresenceFromSemantic(
         ArrayPush(groups, false);
         group = group + 1;
     }
+    let table: CodegenUsageCalleeTable = CodegenUsageCalleeTableBuild();
     var has_none: Bool = false;
     var i: Int = 0;
     while i < SemanticAstExpressionSurfaceCount(facts) {
@@ -305,24 +428,7 @@ func CodegenExpressionSurfaceUsagePresenceFromSemantic(
         if !has_none && CodegenExpressionPartsHasToken(parts, "None") {
             has_none = true;
         }
-        group = CodegenUsageBuiltinGroupArgs();
-        while group <= CodegenUsageBuiltinGroupClock() {
-            if !groups[group] {
-                var callee_index: Int = 0;
-                while callee_index < CodegenUsageBuiltinGroupCalleeCount(group) &&
-                    !groups[group] {
-                    let callee: String = CodegenUsageBuiltinGroupCalleeAt(
-                        group, callee_index
-                    );
-                    if StringLength(callee) > 0 &&
-                        CodegenExpressionPartsCalls(parts, callee) {
-                        ArraySet(groups, group, true);
-                    }
-                    callee_index = callee_index + 1;
-                }
-            }
-            group = group + 1;
-        }
+        CodegenUsageMarkPartGroups(table, parts, groups);
         i = i + 1;
     }
     return CodegenExpressionSurfaceUsagePresence(groups, has_none);
