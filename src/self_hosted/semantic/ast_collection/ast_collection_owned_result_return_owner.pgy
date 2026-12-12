@@ -7,7 +7,7 @@ import "ast_collection_call_effect_fact_owner.pgy";
 import "ast_collection_ownership_verdict_carrier_owner.pgy";
 
 func SemanticAstFreshOwnedStringArrayReturnTransfer(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref initializer_types: SemanticAstInitializerTypeFacts,

@@ -37,7 +37,7 @@ struct SemanticAstCollectionAggregateSinkAliases {
 }
 
 func SemanticAstCollectionAggregateSinkPlaceForNode(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
     function_id: Int, syntax_id: Int, node: Int
@@ -176,7 +176,7 @@ func SemanticAstCollectionAggregateSinkEdgeAfterUse(ref artifact: AstTreeArtifac
 // A write of `restored`, the place the root was moved out of, puts the root
 // back and adds no alias.
 func SemanticAstCollectionAggregateSinkAssignmentAlias(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, function_id: Int, syntax_id: Int,
     ref restored: SemanticAstCollectionAggregateSinkPlace,
@@ -208,7 +208,7 @@ func SemanticAstCollectionAggregateSinkAssignmentAlias(
 // aliases the root's value at that use can have: edges from the root that
 // run after the use are left out.
 func SemanticAstCollectionAggregateSinkAliasesForFunction(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,
     function_id: Int, root_key: Int, ref restored: SemanticAstCollectionAggregateSinkPlace, reach: Int

@@ -488,7 +488,7 @@ func SemanticSingleOwnerHandleCalls(
 // A TextBuilder is retired before every return after its declaration and
 // before its function ends.
 func SemanticSingleOwnerTextBuilderRetirement(
-    analysis: SemanticAstArtifactAnalysis,
+    ref analysis: SemanticAstArtifactAnalysis,
     ref builders: SemanticSingleOwnerTextBuilders
 ) -> SemanticAstBodyVerdict {
     if ArrayLength(builders.node_ids) == 0 { return SemanticAstBodyVerdictOk(); }

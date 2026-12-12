@@ -206,7 +206,7 @@ func SemanticAstIntentSignatureFactsFromArtifact(artifact: AstTreeArtifact
 }
 
 func SemanticAstIntentSignatureFactsAdmittedReady(
-    artifact: AstTreeArtifact, ref facts: SemanticAstIntentSignatureFacts
+    ref artifact: AstTreeArtifact, ref facts: SemanticAstIntentSignatureFacts
 ) -> Bool {
     let count: Int = ArrayLength(facts.intent_node_ids);
     let param_count: Int = ArrayLength(facts.param_node_ids);

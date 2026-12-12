@@ -65,7 +65,7 @@ func SemanticAstFreshStringResultDirect(
 }
 
 func SemanticAstFreshStringResultLocalsFrom(
-    artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,
     ref exposures: SemanticAstOwnedStringDomainExposureFacts, inout tainted: HashMap<String, Int>
 ) -> SemanticAstFreshStringResultLocals {
@@ -129,7 +129,7 @@ func SemanticAstFreshStringResultLocalsFresh(
 }
 
 func SemanticAstFreshStringResultCandidate(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts, ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts, ref statements: SemanticAstStatementFacts,
     ref functions: HashMap<String, Int>, ref fresh: Array<Bool>, signature_row: Int
 ) -> Bool {
@@ -157,7 +157,7 @@ func SemanticAstFreshStringResultCandidate(
 }
 
 func SemanticAstFreshStringResultPlanFromResolvedFacts(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts, ref locals: SemanticAstLocalBindingFacts,
     ref initializer_types: SemanticAstInitializerTypeFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref statements: SemanticAstStatementFacts, ref assignments: SemanticAstAssignmentFacts,
     ref owned_string_results: SemanticAstOwnedStringResultFacts

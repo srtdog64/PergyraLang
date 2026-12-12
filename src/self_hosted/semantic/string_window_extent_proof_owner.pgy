@@ -35,7 +35,7 @@ func SemanticStringWindowPairOf(kind: Int) -> SemanticStringWindowPair {
     return SemanticStringWindowPair(kind, -1, -1, "", "");
 }
 
-func SemanticStringWindowBindingAt(artifact: AstTreeArtifact,
+func SemanticStringWindowBindingAt(ref artifact: AstTreeArtifact,
     ref analysis: SemanticAstArtifactAnalysis, ref inferred: Array<String>,
     surface: Int, node: Int) -> SemanticStringWindowBinding {
     let unbound: SemanticStringWindowBinding = SemanticStringWindowBinding("", 0, 0, -1, "");
@@ -139,7 +139,7 @@ func SemanticStringWindowLengthArgument(ref graph: SemanticExpressionGraphFacts,
     return call.argument_nodes[0];
 }
 
-func SemanticStringWindowSameValue(artifact: AstTreeArtifact,
+func SemanticStringWindowSameValue(ref artifact: AstTreeArtifact,
     ref analysis: SemanticAstArtifactAnalysis, ref inferred: Array<String>,
     ref mutated: HashMap<String, Int>, ref inout_passed: HashMap<String, Int>,
     left_surface: Int, left: Int, right_surface: Int, right: Int) -> Bool {
@@ -157,7 +157,7 @@ func SemanticStringWindowSameValue(artifact: AstTreeArtifact,
 // Two member paths read one record when their member names agree down to one
 // binding root that no call passes as inout. The root may be reassigned:
 // every record value satisfies the field invariant.
-func SemanticStringWindowSameRecordPath(artifact: AstTreeArtifact,
+func SemanticStringWindowSameRecordPath(ref artifact: AstTreeArtifact,
     ref analysis: SemanticAstArtifactAnalysis, ref inferred: Array<String>,
     ref inout_passed: HashMap<String, Int>, surface: Int, left: Int, right: Int) -> Bool {
     var a: Int = left;
@@ -189,7 +189,7 @@ func SemanticStringWindowSameRecordPath(artifact: AstTreeArtifact,
 
 // A readonly place: a `ref` formal of the routine, or a field path over one.
 // No write reaches its elements while the routine runs.
-func SemanticStringWindowReadonlyPath(artifact: AstTreeArtifact,
+func SemanticStringWindowReadonlyPath(ref artifact: AstTreeArtifact,
     ref analysis: SemanticAstArtifactAnalysis, ref inferred: Array<String>,
     surface: Int, left: Int, right: Int) -> Bool {
     var a: Int = left;
@@ -221,7 +221,7 @@ func SemanticStringWindowReadonlyPath(artifact: AstTreeArtifact,
 
 // P8: two reads of one element of a readonly array, at the same stable index
 // binding or the same integer literal.
-func SemanticStringWindowSameElement(artifact: AstTreeArtifact,
+func SemanticStringWindowSameElement(ref artifact: AstTreeArtifact,
     ref analysis: SemanticAstArtifactAnalysis, ref inferred: Array<String>,
     ref mutated: HashMap<String, Int>, ref inout_passed: HashMap<String, Int>,
     surface: Int, left: Int, right: Int) -> Bool {
@@ -250,7 +250,7 @@ func SemanticStringWindowSameElement(artifact: AstTreeArtifact,
 
 // One (source, extent) pair in the routine of `surface`, by P4, P3, P1/P8,
 // P7, P8, P2 and P5 in that order, as the native owner classifies it.
-func SemanticStringWindowClassify(artifact: AstTreeArtifact,
+func SemanticStringWindowClassify(ref artifact: AstTreeArtifact,
     ref analysis: SemanticAstArtifactAnalysis, ref inferred: Array<String>,
     ref mutated: HashMap<String, Int>, ref inout_passed: HashMap<String, Int>,
     surface: Int, source: Int, extent: Int) -> SemanticStringWindowPair {
@@ -301,7 +301,7 @@ func SemanticStringWindowClassify(artifact: AstTreeArtifact,
     return SemanticStringWindowPair(2, source_binding.ordinal, extent_binding.ordinal, "", "");
 }
 
-func SemanticStringWindowFieldPair(artifact: AstTreeArtifact,
+func SemanticStringWindowFieldPair(ref artifact: AstTreeArtifact,
     ref analysis: SemanticAstArtifactAnalysis, ref inferred: Array<String>,
     ref inout_passed: HashMap<String, Int>, surface: Int, source: Int, extent: Int) -> SemanticStringWindowPair {
     let source_view: SemanticMemberAccessView = SemanticMemberAccessViewFromGraph(
@@ -319,7 +319,7 @@ func SemanticStringWindowFieldPair(artifact: AstTreeArtifact,
 }
 
 // P2: the extent's let declares `StringLength(x)` with x the source.
-func SemanticStringWindowWitnessKind(artifact: AstTreeArtifact,
+func SemanticStringWindowWitnessKind(ref artifact: AstTreeArtifact,
     ref analysis: SemanticAstArtifactAnalysis, ref inferred: Array<String>,
     ref mutated: HashMap<String, Int>, ref inout_passed: HashMap<String, Int>,
     let_id: Int, surface: Int, source: Int) -> Int {

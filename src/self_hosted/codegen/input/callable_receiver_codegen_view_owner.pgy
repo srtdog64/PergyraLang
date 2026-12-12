@@ -285,7 +285,7 @@ func CodegenCallableReceiverFactCount(
 
 func CodegenCallableReceiverFactsShapeReady(
     facts: CodegenCallableReceiverFacts,
-    signatures: SemanticAstFunctionSignatureFacts
+    ref signatures: SemanticAstFunctionSignatureFacts
 ) -> Bool {
     let count: Int = SemanticAstFunctionSignatureCount(signatures);
     return facts.ok && CodegenCallableReceiverFactCount(facts) == count &&
@@ -300,7 +300,7 @@ func CodegenCallableReceiverFactsShapeReady(
 
 func CodegenCallableReceiverFactsAdmittedReady(
     facts: CodegenCallableReceiverFacts,
-    signatures: SemanticAstFunctionSignatureFacts
+    ref signatures: SemanticAstFunctionSignatureFacts
 ) -> Bool {
     return facts.admitted &&
         CodegenCallableReceiverFactsShapeReady(facts, signatures);

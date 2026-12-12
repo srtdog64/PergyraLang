@@ -5,7 +5,7 @@ import "../text/text_owner.pgy";
 import "ast_arena_codegen_view_owner.pgy";
 
 func CodegenSemanticFunctionIs(
-    facts: SemanticAstFunctionSignatureFacts,
+    ref facts: SemanticAstFunctionSignatureFacts,
     node_id: Int
 ) -> Bool {
     return IsSome(SemanticAstFunctionSignatureIndexForNode(facts, node_id));

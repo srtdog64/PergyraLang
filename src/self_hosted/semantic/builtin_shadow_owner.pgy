@@ -164,7 +164,7 @@ func SemanticBuiltinNameReservationFor(name: String) -> SemanticBuiltinNameReser
 }
 
 func SemanticProgramFunctionClaimsName(
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     name: String
 ) -> Bool {
     var i: Int = 0;
@@ -186,7 +186,7 @@ func SemanticProgramFunctionClaimsName(
 }
 
 func SemanticBuiltinSignatureSelectedForProgram(
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     name: String
 ) -> Bool {
     return SemanticBuiltinNameReservationFor(name).reserved ||
@@ -196,7 +196,7 @@ func SemanticBuiltinSignatureSelectedForProgram(
 // A reserved spelling keeps its builtin row, so a declaration that reaches
 // the table without the admission check below still fails the table.
 func SeedSemanticOwnedBuiltinSignaturesUnclaimed(
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     inout names: Array<String>,
     inout returns: Array<String>,
     inout params: Array<String>

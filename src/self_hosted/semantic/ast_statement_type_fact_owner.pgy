@@ -32,7 +32,7 @@ struct SemanticAstStatementTypeFacts {
     row_index: SemanticAstStatementTypeRowIndex;
 }
 func SemanticAstStatementTypeStructuralError(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     fact: String
 ) -> SemanticAstStatementTypeFacts {
     let empty_ints: Array<Int> = [];

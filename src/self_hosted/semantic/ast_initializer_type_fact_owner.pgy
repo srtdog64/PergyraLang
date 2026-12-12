@@ -29,7 +29,7 @@ struct SemanticAstInitializerTypeFacts {
     binding_indices: Array<Int>;
 }
 
-func SemanticAstInitializerTypeStructuralError(artifact: AstTreeArtifact
+func SemanticAstInitializerTypeStructuralError(ref artifact: AstTreeArtifact
 ) -> SemanticAstInitializerTypeFacts {
     let empty_ints: Array<Int> = [];
     let empty_strings: Array<String> = [];
@@ -67,7 +67,7 @@ func SemanticAstInitializerTypePressureRow(
     }
 }
 func SemanticAstInitializerTypeFactsFromAdmittedArtifactWithIterationRowsObservedWithFunctionTables(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     signatures: SemanticAstFunctionSignatureFacts,
     constructors: SemanticAstNominalConstructorFacts,
     locals: SemanticAstLocalBindingFacts,
@@ -493,7 +493,7 @@ func SemanticAstInitializerTypeCount(
 }
 
 func SemanticAstInitializerTypeFactsReadyProjection(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref locals: SemanticAstLocalBindingFacts,
     ref facts: SemanticAstInitializerTypeFacts
 ) -> Bool {

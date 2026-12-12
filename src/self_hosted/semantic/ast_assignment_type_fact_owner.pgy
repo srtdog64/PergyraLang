@@ -39,7 +39,7 @@ struct SemanticAstAssignmentTypeFacts {
     diagnostic_codes: Array<String>;
     diagnostic_messages: Array<String>;
 }
-func SemanticAstAssignmentTypeStructuralError(artifact: AstTreeArtifact, dependency: String
+func SemanticAstAssignmentTypeStructuralError(ref artifact: AstTreeArtifact, dependency: String
 ) -> SemanticAstAssignmentTypeFacts {
     let empty_ints: Array<Int> = [];
     let empty_strings: Array<String> = [];

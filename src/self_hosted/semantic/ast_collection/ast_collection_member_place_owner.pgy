@@ -18,7 +18,7 @@ struct SemanticAstCollectionMemberPlace {
 }
 
 func SemanticAstCollectionMemberPlaceForNode(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>, ref resolved_leaf_types: Array<String>,
     function_id: Int, syntax_id: Int, ref graph: SemanticExpressionGraphFacts, node: Int

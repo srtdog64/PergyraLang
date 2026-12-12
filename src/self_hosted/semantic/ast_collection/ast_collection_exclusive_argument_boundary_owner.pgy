@@ -185,7 +185,7 @@ func SemanticAstCollectionExclusiveFocusPartGrownInPlace(
 // refuses such a call instead of copying (call argument move order), and so
 // does this owner.
 func SemanticAstCollectionExclusiveSiblingArgumentSharesPlace(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
     function_id: Int, syntax_id: Int, edge: SemanticCallArgumentEdgeView, end_node: Int
@@ -239,7 +239,7 @@ func SemanticAstCollectionExclusiveSiblingArgumentSharesPlace(
 }
 
 func SemanticAstCollectionExclusiveSiblingInoutGrows(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, mutating: HashMap<String, Int>,
     function_id: Int, syntax_id: Int, edge: SemanticCallArgumentEdgeView, end_node: Int

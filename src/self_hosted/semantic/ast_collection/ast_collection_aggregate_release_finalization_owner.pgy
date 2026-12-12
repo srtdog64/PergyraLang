@@ -30,7 +30,7 @@ struct SemanticAstCollectionAggregateResultStorageAction {
 // compiler Clone at the selected input preserves the local owner; an un-cloned
 // input consumes it. More than one candidate remains unclassified.
 func SemanticAstCollectionAggregateResultStorageActionForRequirement(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,

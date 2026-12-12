@@ -17,7 +17,7 @@ import "../env_value_owner.pgy";
 
 func SemanticExpressionGraphCallTargetSourceParameterOffset(
     target: SemanticExpressionCallTargetFact, local_callable: SemanticAstCallableTypeShape,
-    signatures: SemanticAstFunctionSignatureFacts) -> Option<Int> {
+    ref signatures: SemanticAstFunctionSignatureFacts) -> Option<Int> {
     if target.kind != SemanticCallTargetMember() { return Some(0); }
     if local_callable.ok { return Some(target.parameter_offset); }
     let builtin_offset: Option<Int> =
@@ -28,7 +28,7 @@ func SemanticExpressionGraphCallTargetSourceParameterOffset(
 
 func SemanticExpressionGraphConcreteScalarValueOwned(ref graph: SemanticExpressionGraphFacts,
     node_id: Int, ref constructors: SemanticAstNominalConstructorFacts,
-    signatures: SemanticAstFunctionSignatureFacts, names: Array<String>, types: Array<String>,
+    ref signatures: SemanticAstFunctionSignatureFacts, names: Array<String>, types: Array<String>,
     ref function_names: SemanticCallableNameTable, ref function_returns: Array<String>,
     ref function_params: Array<String>,
     ref enum_values: SemanticAstEnumValueScope) -> Bool {
@@ -141,7 +141,7 @@ func SemanticExpressionGraphConcreteScalarValueOwned(ref graph: SemanticExpressi
 func SemanticExpressionGraphContextualCallArgumentsOwned(
     ref graph: SemanticExpressionGraphFacts, node_id: Int,
     ref constructors: SemanticAstNominalConstructorFacts,
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     names: Array<String>, types: Array<String>,
     ref function_names: SemanticCallableNameTable, ref function_returns: Array<String>,
     ref function_params: Array<String>
@@ -301,7 +301,7 @@ func SemanticExpressionGraphResolvedCallArgumentFactsFromGraph(
     ref graph: SemanticExpressionGraphFacts,
     node_id: Int,
     ref constructors: SemanticAstNominalConstructorFacts,
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     names: Array<String>,
     types: Array<String>,
     ref function_names: SemanticCallableNameTable,
@@ -409,7 +409,7 @@ func SemanticExpressionGraphResolvedCallArgumentFactsFromGraph(
 func SemanticExpressionGraphResolvedCallArgumentsOwned(
     ref graph: SemanticExpressionGraphFacts, node_id: Int,
     ref constructors: SemanticAstNominalConstructorFacts,
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     names: Array<String>, types: Array<String>,
     ref function_names: SemanticCallableNameTable, ref function_returns: Array<String>,
     ref function_params: Array<String>

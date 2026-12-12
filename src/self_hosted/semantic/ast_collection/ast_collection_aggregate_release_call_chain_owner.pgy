@@ -118,7 +118,7 @@ func SemanticAstCollectionAggregateReleaseChainDivergence(
 // A releasing demand reached through callees must not repeat below the
 // divergence point: every deeper edge of its chain is loop-free.
 func SemanticAstCollectionAggregateReleaseDeepChainLoopFree(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref plan: SemanticAstCollectionAggregateReleasePlan,
     demand: Int, divergence: Int
 ) -> Bool {

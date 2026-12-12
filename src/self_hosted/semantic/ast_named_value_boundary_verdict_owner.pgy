@@ -128,7 +128,7 @@ func SemanticAstReadonlySequenceBoundaryVerdict(
 func SemanticAstNamedValueBoundaryVerdictFromResolvedFacts(
     artifact: AstTreeArtifact, ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     ref graph: SemanticExpressionGraphFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref statements: SemanticAstStatementTypeFacts

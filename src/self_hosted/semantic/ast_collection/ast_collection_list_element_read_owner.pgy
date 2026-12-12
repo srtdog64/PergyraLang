@@ -23,7 +23,7 @@ struct SemanticAstCollectionListElementRead {
 // List<String> local or formal that `consumer` takes as argument 0, or -1.
 // A call's value is the outermost argument node of its spine.
 func SemanticAstCollectionListElementReadValue(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, surface_row: Int, base: Int, consumer: Int, root: Int
 ) -> Int {

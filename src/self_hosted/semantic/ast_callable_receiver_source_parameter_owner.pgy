@@ -8,7 +8,7 @@ import "ast_signature_fact_owner.pgy";
 import "callable_resolution_owner.pgy";
 
 func SemanticAstFunctionReceiverSourceParameterOffsetAt(
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     signature_index: Int
 ) -> Option<Int> {
     let count: Int = SemanticAstFunctionSignatureCount(signatures);
@@ -26,7 +26,7 @@ func SemanticAstFunctionReceiverSourceParameterOffsetAt(
 }
 
 func SemanticAstFunctionReceiverSourceParameterOffsetForCallable(
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     callable_name: String
 ) -> Option<Int> {
     var found: Int = -1;

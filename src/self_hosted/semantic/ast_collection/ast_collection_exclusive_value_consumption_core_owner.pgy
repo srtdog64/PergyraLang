@@ -95,7 +95,7 @@ func SemanticAstCollectionExclusiveTreeUnread(
 // value, a local or a formal: the value moves there, so that binding and its
 // aliases are not later readers.
 func SemanticAstCollectionExclusiveDefinitionDestination(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,
     function_id: Int, syntax_id: Int, node: Int
@@ -108,7 +108,7 @@ func SemanticAstCollectionExclusiveDefinitionDestination(
 
 // The binding key the statement at `syntax_id` defines or wholly assigns.
 func SemanticAstCollectionExclusiveWrittenKey(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,
     function_id: Int, syntax_id: Int

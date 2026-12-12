@@ -12,7 +12,7 @@ import "../dir/domain_graph_inventory_owner.pgy";
 
 func CompilerDirTextArtifactFromProjection(
     artifact: AstTreeArtifact,
-    analysis: SemanticAstArtifactAnalysis,
+    ref analysis: SemanticAstArtifactAnalysis,
     projection: SelfMirProgramDomainProjection
 ) -> String {
     let graph: SelfDirDomainGraphFacts = projection.domain_graph;

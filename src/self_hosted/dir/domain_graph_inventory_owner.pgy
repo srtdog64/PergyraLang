@@ -15,7 +15,7 @@ import "domain_topology_row_owner.pgy";
 import "intent_row_owner.pgy";
 import "zone_state_row_fact_owner.pgy";
 func SelfDirGraphInventoryAppendPrimaryNodes(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     rows: SelfMirDeclarationRows,
     intents: SelfDirIntentFacts,
     inout facts: SelfDirGraphInventoryFacts

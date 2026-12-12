@@ -111,7 +111,7 @@ func SemanticAstEnclosingBlockNode(
 
 func SemanticAstLocalBindingFactsFromArtifact(
     artifact: AstTreeArtifact,
-    signatures: SemanticAstFunctionSignatureFacts
+    ref signatures: SemanticAstFunctionSignatureFacts
 ) -> SemanticAstLocalBindingFacts {
     var node_ids: Array<Int> = [];
     var function_node_ids: Array<Int> = [];
@@ -291,7 +291,7 @@ func SemanticAstLocalBindingCount(ref facts: SemanticAstLocalBindingFacts) -> In
 
 func SemanticAstLocalBindingFactsMatchArtifact(
     artifact: AstTreeArtifact,
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     facts: SemanticAstLocalBindingFacts
 ) -> Bool {
     let n: Int = SemanticAstLocalBindingCount(facts);

@@ -55,7 +55,7 @@ func SemanticAstCollectionSelectDefinitionEffects(inout facts: SemanticAstCollec
 
 // Escape removes exclusive storage rights, not known element or Live facts.
 func SemanticAstCollectionStorageEscapedAtUse(
-    artifact: AstTreeArtifact, ref facts: SemanticAstCollectionCallEffectFacts,
+    ref artifact: AstTreeArtifact, ref facts: SemanticAstCollectionCallEffectFacts,
     row: Int, syntax_id: Int
 ) -> Bool {
     return SemanticAstCollectionMutableCallMayBeRetired(
@@ -63,7 +63,7 @@ func SemanticAstCollectionStorageEscapedAtUse(
 }
 
 func SemanticAstCollectionApplyUnknownCallStateAtUse(
-    artifact: AstTreeArtifact, ref facts: SemanticAstCollectionCallEffectFacts,
+    ref artifact: AstTreeArtifact, ref facts: SemanticAstCollectionCallEffectFacts,
     row: Int, syntax_id: Int, inout ownership: Array<Int>, ref dispositions: Array<Int>, inout transitions: Array<Int>
 ) -> Bool {
     let unknown: Bool = SemanticAstCollectionMutableCallMayBeRetired(artifact, syntax_id, facts.first_unknown_sites[row]);

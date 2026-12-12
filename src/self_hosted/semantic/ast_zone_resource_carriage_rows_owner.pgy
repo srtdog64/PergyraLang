@@ -10,7 +10,7 @@ import "ast_nominal_constructor_lookup_owner.pgy";
 import "../lib/nominal_field_kind_owner.pgy";
 
 func SemanticAstZoneValueCarriageVerdictRowsReady(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     locals: SemanticAstLocalBindingFacts,

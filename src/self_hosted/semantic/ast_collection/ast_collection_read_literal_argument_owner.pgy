@@ -48,7 +48,7 @@ func SemanticAstCollectionReadCallReleaseFree(
 // such a read: a String local, a borrowed String formal, or a member or
 // indexed path rooted at a local or borrowed formal. Otherwise -1.
 func SemanticAstCollectionReadLiteralBorrowedPlaces(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref initializer_types: SemanticAstInitializerTypeFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts, surface_row: Int,

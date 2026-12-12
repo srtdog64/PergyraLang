@@ -19,7 +19,7 @@ struct SemanticAstMatchMaterializationFacts {
     synthetic_graph_root_ids: Array<Int>;
 }
 func SemanticAstMatchMaterializationError(
-    artifact: AstTreeArtifact
+    ref artifact: AstTreeArtifact
 ) -> SemanticAstMatchMaterializationFacts {
     let ints: Array<Int> = [];
     let strings: Array<String> = [];

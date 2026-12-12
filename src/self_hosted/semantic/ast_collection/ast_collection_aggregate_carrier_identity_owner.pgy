@@ -19,7 +19,7 @@ import "../ast_body_flow_verdict_owner.pgy";
 import "ast_collection_aggregate_moving_self_rebind_owner.pgy";
 
 func SemanticAstCollectionAggregateValueBindingForNode(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>,
@@ -37,7 +37,7 @@ func SemanticAstCollectionAggregateValueBindingForNode(
 }
 
 func SemanticAstCollectionAggregateFieldCurrentAtUse(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,

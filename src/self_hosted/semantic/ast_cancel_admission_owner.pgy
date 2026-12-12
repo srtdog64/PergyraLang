@@ -19,7 +19,7 @@ func SemanticAstCancelCopyPayload(payload: String, ref enums: SemanticAstEnumFac
     return false;
 }
 
-func SemanticAstCancelAdmissionFromFacts(artifact: AstTreeArtifact,
+func SemanticAstCancelAdmissionFromFacts(ref artifact: AstTreeArtifact,
     analysis: SemanticAstArtifactAnalysis, initializers: SemanticAstInitializerTypeFacts,
     iterations: SemanticAstIterationTypeFacts, tables: SemanticAstExpressionFunctionTableFacts
 ) -> SemanticAstBodyVerdict {

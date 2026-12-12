@@ -8,7 +8,7 @@ import "ast_expression_graph_member_view_owner.pgy";
 import "../ast_local_binding_identity_owner.pgy";
 
 func SemanticAstExpressionStoragePlaceEqual(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>,
     function_node_id: Int,

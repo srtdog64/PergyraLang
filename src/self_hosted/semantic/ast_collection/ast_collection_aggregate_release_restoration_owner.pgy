@@ -16,7 +16,7 @@ import "../ast_expression/ast_expression_graph_compiler_clone_owner.pgy";
 import "../ast_body_flow_verdict_owner.pgy";
 
 func SemanticAstCollectionAggregateReleaseRecordDrop(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref locals: SemanticAstLocalBindingFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
     surface_row: Int, call_node: Int, binding_row: Int,
@@ -104,7 +104,7 @@ func SemanticAstCollectionAggregateReleaseRecordOwnedPush(
 // formal back to the caller. Preserve the caller's member-move identity and
 // record the transition only when the physical call spine completes.
 func SemanticAstCollectionAggregateOwnedPushLeafAtCompletion(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>,
@@ -207,7 +207,7 @@ func SemanticAstCollectionAggregateReleaseEnclosingBlock(
 }
 
 func SemanticAstCollectionAggregateCarrierDisjointExtractionUse(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,
@@ -248,7 +248,7 @@ func SemanticAstCollectionAggregateCarrierDisjointExtractionUse(
 }
 
 func SemanticAstCollectionAggregateCarrierRestorationsReady(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,

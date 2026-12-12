@@ -133,7 +133,7 @@ func SemanticAstBodyTerminationFactsFromFacts(
 }
 
 func SemanticAstBodyFlowVerdictFromFacts(
-    artifact: AstTreeArtifact, signatures: SemanticAstFunctionSignatureFacts,
+    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref statements: SemanticAstStatementFacts, ref types: SemanticAstStatementTypeFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref exhaustive_match_nodes: Array<Int>
 ) -> SemanticAstBodyVerdict {

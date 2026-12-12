@@ -12,7 +12,7 @@ import "ast_collection_member_local_use_owner.pgy";
 
 // The local declaration identity of a direct field read, or 0.
 func SemanticAstCollectionMemberReadLocalRoot(
-    artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>, ref graph: SemanticExpressionGraphFacts,
     function_id: Int, syntax_id: Int, node: Int,
     identity: SemanticAstCollectionMemberMoveIdentity

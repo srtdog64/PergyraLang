@@ -5,7 +5,7 @@ import "ast_collection_call_effect_fact_owner.pgy";
 import "ast_collection_ownership_verdict_carrier_owner.pgy";
 
 func SemanticAstCollectionCompleteDefinition(
-    artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref definitions: SemanticAstCollectionDefinitionFacts,
     ref storage: SemanticAstCollectionStorageAuthorityFacts,
     slot: Int, inout current: Array<Int>, inout effects: SemanticAstCollectionCallEffectFacts,

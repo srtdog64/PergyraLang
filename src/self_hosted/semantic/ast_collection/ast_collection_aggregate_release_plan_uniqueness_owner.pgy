@@ -74,7 +74,7 @@ func SemanticAstCollectionAggregateInputStorageSource(
 }
 
 func SemanticAstCollectionAggregateReleasePlanUnique(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     inout plan: SemanticAstCollectionAggregateReleasePlan,
     ref inputs: SemanticAstCollectionConstructorFieldInputs,
     ref storage: SemanticAstCollectionStorageAuthorityFacts,

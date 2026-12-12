@@ -68,7 +68,7 @@ func SemanticAstMapStringPayloadAtValueCompletion(
 }
 
 func SemanticAstMapStringPayloadLoopUseAtMutation(
-    artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
     inout loans: SemanticAstIndexedStringBorrowState,
     root_slot: Int, node: Int

@@ -34,7 +34,7 @@ struct SemanticAstBodyTypeBundle {
 }
 
 func SemanticAstBodyTypeBundleAdmissionError(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     message: String
 ) -> SemanticAstBodyTypeBundle {
     let empty_ints: Array<Int> = [];

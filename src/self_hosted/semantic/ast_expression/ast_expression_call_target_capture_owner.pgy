@@ -28,7 +28,7 @@ func SemanticExpressionCallTargetNameGraphNode() -> Int { return 2; }
 func SemanticExpressionCallTargetNameCarried() -> Int { return 3; }
 func SemanticExpressionCallTargetDecisionForNode(
     ref graph: SemanticExpressionGraphFacts, signatures: SemanticAstFunctionSignatureFacts,
-    intents: SemanticAstIntentSignatureFacts,
+    ref intents: SemanticAstIntentSignatureFacts,
     ref function_tables: SemanticAstExpressionFunctionTableFacts,
     ref constructor_targets: SemanticConstructorTargetIdentities,
     require_carried: Bool,
@@ -193,7 +193,7 @@ func SemanticExpressionCallTargetDecisionForNode(
 }
 func SemanticExpressionGraphCallTargetCaptureFromSignatures(
     graph: SemanticExpressionGraphFacts, signatures: SemanticAstFunctionSignatureFacts,
-    intents: SemanticAstIntentSignatureFacts,
+    ref intents: SemanticAstIntentSignatureFacts,
     constructors: SemanticAstNominalConstructorFacts,
     enums: SemanticAstEnumFacts,
     require_carried: Bool,
@@ -350,7 +350,7 @@ func SemanticExpressionGraphCallTargetCaptureFromSignatures(
 }
 func SemanticExpressionGraphCallTargetsFromSignatures(
     graph: SemanticExpressionGraphFacts, signatures: SemanticAstFunctionSignatureFacts,
-    intents: SemanticAstIntentSignatureFacts,
+    ref intents: SemanticAstIntentSignatureFacts,
     constructors: SemanticAstNominalConstructorFacts,
     enums: SemanticAstEnumFacts,
     require_carried: Bool,

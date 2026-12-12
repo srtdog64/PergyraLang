@@ -27,7 +27,7 @@ func SemanticAstCollectionOwnershipAssignmentAliasInvalid(
 }
 
 func SemanticAstCollectionOwnershipAssignmentAliasAt(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref locals: SemanticAstLocalBindingFacts,
     ref initializer_types: SemanticAstInitializerTypeFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts,

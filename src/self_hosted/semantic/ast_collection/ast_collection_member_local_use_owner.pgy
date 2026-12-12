@@ -9,7 +9,7 @@ import "ast_collection_formal_descriptor_retention_owner.pgy";
 struct SemanticAstCollectionMemberLocalRootUse { blocked: Bool; site: Int; }
 
 func SemanticAstCollectionMemberLocalAliasStoreReady(
-    artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,
     function_id: Int, syntax_id: Int
 ) -> Bool {
@@ -39,7 +39,7 @@ func SemanticAstCollectionMemberLocalAliasStoreReady(
 // A blocked occurrence records a precise site only for an ordinary local
 // direct-field alias store; all other hazards remain opaque.
 func SemanticAstCollectionMemberReadLocalRootUse(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>, ref resolved_leaf_types: Array<String>,
     ref graph: SemanticExpressionGraphFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,

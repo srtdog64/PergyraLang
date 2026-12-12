@@ -7,7 +7,7 @@ import "ast_collection_aggregate_field_entry_requirement_owner.pgy";
 import "ast_collection_formal_indexed_read_owner.pgy";
 
 func SemanticAstCollectionCallArgumentEffectVerdict(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts, surface_row: Int,

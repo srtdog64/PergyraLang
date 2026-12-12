@@ -35,7 +35,7 @@ struct SemanticAstIterationTypeFacts {
 }
 
 func SemanticAstIterationTypeStructuralError(
-    artifact: AstTreeArtifact
+    ref artifact: AstTreeArtifact
 ) -> SemanticAstIterationTypeFacts {
     let empty_ints: Array<Int> = [];
     let empty_strings: Array<String> = [];
@@ -130,7 +130,7 @@ func SemanticAstIterationSeedVisibleRows(
 }
 
 func SemanticAstIterationTypeFactsFromAdmittedArtifactWithFunctionTables(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     signatures: SemanticAstFunctionSignatureFacts,
     constructors: SemanticAstNominalConstructorFacts,
     locals: SemanticAstLocalBindingFacts,
@@ -487,7 +487,7 @@ func SemanticAstIterationTypeFactsMatchArtifact(
 }
 
 func SemanticAstIterationTypeFactsReadyForMirProjection(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     statements: SemanticAstStatementFacts,
     facts: SemanticAstIterationTypeFacts
 ) -> Bool {

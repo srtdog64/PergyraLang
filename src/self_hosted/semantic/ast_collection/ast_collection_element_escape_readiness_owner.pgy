@@ -77,7 +77,7 @@ func SemanticAstCollectionElementEscapeLocalReady(
 }
 
 func SemanticAstCollectionElementEscapeEntryReady(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref resolved_leaf_types: Array<String>,
@@ -138,7 +138,7 @@ func SemanticAstCollectionElementEscapeEntryReady(
 // The source field id of the last selector of a member path, resolved from
 // the root binding's type outward; 0 when a step does not resolve.
 func SemanticAstCollectionMemberPathFieldId(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>, ref resolved_leaf_types: Array<String>,
     function_id: Int, syntax_id: Int, ref graph: SemanticExpressionGraphFacts, node: Int
@@ -186,7 +186,7 @@ func SemanticAstCollectionMemberPathFieldId(
 // field some routine deep-drops (exact for a direct field of a binding, by
 // field name for a nested path).
 func SemanticAstCollectionIndexedSourceReleasable(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref resolved_leaf_types: Array<String>,
@@ -230,7 +230,7 @@ func SemanticAstCollectionIndexedSourceReleasable(
 // The assignment at this syntax writes a field of the same root binding that
 // the read member path starts from.
 func SemanticAstCollectionElementStoredInOwnRoot(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>, ref resolved_leaf_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, surface_row: Int, syntax_id: Int, base: Int
@@ -248,7 +248,7 @@ func SemanticAstCollectionElementStoredInOwnRoot(
 
 // The non-indexed assignment at this syntax writes a String local.
 func SemanticAstCollectionAssignedStringLocal(
-    artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, syntax_id: Int, surface_row: Int
 ) -> Bool {
     let target: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, syntax_id, AstExpressionLaneAtom());

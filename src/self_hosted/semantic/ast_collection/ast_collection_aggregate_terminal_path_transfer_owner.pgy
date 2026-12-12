@@ -166,7 +166,7 @@ func SemanticAstCollectionAggregateTerminalOwnedLocalPathTransfer(
 // result path on every return. The existing dependency facts resolve a local
 // result holder back to its formal; fresh, crossed and ambiguous holders fail.
 func SemanticAstCollectionAggregateFieldPackTerminalReturnsReady(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,

@@ -13,7 +13,7 @@ import "../ast_assignment_fact_owner.pgy";
 import "ast_collection_owned_element_call_requirement_owner.pgy";
 
 func SemanticAstCollectionOwnedElementParameterRequirements(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>,

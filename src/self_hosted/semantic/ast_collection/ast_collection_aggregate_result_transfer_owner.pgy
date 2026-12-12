@@ -23,7 +23,7 @@ import "ast_collection_aggregate_terminal_path_transfer_owner.pgy";
 import "ast_collection_aggregate_whole_holder_restoration_owner.pgy";
 
 func SemanticAstCollectionAggregateMemberStorageBindingForNode(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref resolved_leaf_types: Array<String>, function_id: Int, syntax_id: Int,
@@ -210,7 +210,7 @@ func SemanticAstCollectionAggregateCarryingPathRecorded(
 // alternative return sites form one transfer set, not duplicate ownership.
 // This is a transfer, not an implicit copy or a guessed type match.
 func SemanticAstCollectionAggregateOwnedLocalResultTransfer(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,
@@ -422,7 +422,7 @@ func SemanticAstCollectionAggregateResultTransferAt(
 
 
 func SemanticAstCollectionAggregateArgumentAliasReady(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref formal_effects: SemanticAstCollectionFormalEffects,

@@ -123,7 +123,7 @@ func SemanticAstFormalTextSourceContained(
 // Text pushed into `receiver` stays contained when it is a local array that
 // starts empty; that array then becomes contained.
 func SemanticAstFormalTextEntersArray(
-    artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, slot: Int, receiver: Int, inout contained: HashMap<String, Int>
 ) -> Bool {
     let array: Int = SemanticAstFormalTextLocal(artifact, locals, inferred_types, surfaces, slot, receiver,

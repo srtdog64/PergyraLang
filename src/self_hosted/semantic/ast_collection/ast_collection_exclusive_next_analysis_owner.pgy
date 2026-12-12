@@ -11,7 +11,7 @@ import "ast_collection_exclusive_value_field_read_owner.pgy";
 // stays a shared copy. A followed site keeps the single analysis that already
 // admits its landing. Returns whether `landed` grew.
 func SemanticAstCollectionExclusiveLandCopySites(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref copies: HashMap<String, Int>, ref clone_nodes: Array<Int>, inout landed: Array<Int>

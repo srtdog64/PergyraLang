@@ -17,7 +17,7 @@ import "ast_collection_indexed_string_borrow_call_result_owner.pgy";
 
 // An Option<String> local handed to a declared (not builtin) call is not fixed.
 func SemanticAstOptionPayloadUnfixHandedOptions(
-    artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, inout fixed: Array<Bool>
 ) -> Bool {
     let graph_roots: Int = ArrayLength(surfaces.expression_graph.roots);
@@ -51,7 +51,7 @@ func SemanticAstOptionPayloadUnfixHandedOptions(
 }
 
 func SemanticAstOptionPayloadFixedLocals(
-    artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,
     ref owned_string_results: SemanticAstOwnedStringResultFacts
 ) -> Array<Bool> {
@@ -101,7 +101,7 @@ func SemanticAstOptionPayloadFixedLocals(
 // The loan `UnwrapOption(o)` at `root` reads back, or `unresolved` when the
 // rule above does not apply.
 func SemanticAstOptionPayloadUnwrappedSource(
-    ref fixed: Array<Bool>, artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
+    ref fixed: Array<Bool>, ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref borrow_sources: Array<Int>, surface_row: Int, root: Int, unresolved: Int
 ) -> Int {

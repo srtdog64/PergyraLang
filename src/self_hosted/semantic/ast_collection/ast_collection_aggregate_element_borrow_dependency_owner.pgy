@@ -152,7 +152,7 @@ func SemanticAstCollectionAggregateCarrierTransferAt(
 // entry owner already records exact deep-drop and owned-push paths; this
 // consumer only joins that fact to the call row and protected first field.
 func SemanticAstCollectionAggregateRootMutationAt(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,
@@ -255,7 +255,7 @@ func SemanticAstCollectionAggregateRootMutationAt(
 // exact escape site. The result is usable only when all matching occurrences
 // under the protected root agree; an absent or ambiguous path fails closed.
 func SemanticAstCollectionAggregateElementBorrowSourceField(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,
@@ -326,7 +326,7 @@ func SemanticAstCollectionAggregateElementBorrowSourceField(
 // storage it carries. Follow only one recorded dependency row; a merely equal
 // type or field spelling never makes a release boundary.
 func SemanticAstCollectionAggregateDependentTransferAt(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,

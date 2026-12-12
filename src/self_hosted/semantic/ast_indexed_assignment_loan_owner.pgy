@@ -6,7 +6,7 @@ import "ast_expression/ast_expression_identity_fact_owner.pgy";
 import "builtin_argument_retention_projection_owner.pgy";
 
 func SemanticAstAssignmentPlacesOverlap(
-    artifact: AstTreeArtifact, analysis: SemanticAstArtifactAnalysis,
+    ref artifact: AstTreeArtifact, analysis: SemanticAstArtifactAnalysis,
     ref initializers: SemanticAstInitializerTypeFacts, function_id: Int,
     syntax: Int, left: Int, right: Int
 ) -> Bool {
@@ -69,7 +69,7 @@ func SemanticAstAssignmentPlacesOverlap(
 }
 
 func SemanticAstIndexedAssignmentLoanVerdict(
-    artifact: AstTreeArtifact, analysis: SemanticAstArtifactAnalysis,
+    ref artifact: AstTreeArtifact, analysis: SemanticAstArtifactAnalysis,
     ref initializers: SemanticAstInitializerTypeFacts, ref leaf_types: Array<String>,
     ref call_roots: SemanticCallSpineRoots
 ) -> SemanticAstBodyVerdict {

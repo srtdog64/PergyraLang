@@ -219,7 +219,7 @@ func SemanticAstCollectionAggregateHolderCarriesFormalWholeAt(
 // than the may-flow carrying summary: a different local or a direct formal on
 // one branch does not authorize the constructor that created this carrier.
 func SemanticAstCollectionAggregateExactHolderTerminalReturnsReady(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,
@@ -320,7 +320,7 @@ func SemanticAstCollectionAggregateExactHolderTerminalReturnsReady(
 // exact carrier.  A constructor spelling or a matching nominal type alone is
 // never authority for this transfer.
 func SemanticAstCollectionAggregateLocalHolderConstructorTransfer(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,

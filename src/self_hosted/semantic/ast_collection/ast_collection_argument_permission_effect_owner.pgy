@@ -15,7 +15,7 @@ struct SemanticAstCollectionArgumentPermissionEffect {
 }
 
 func SemanticAstCollectionArgumentPermissionEffectFromEdge(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, surface: Int,

@@ -9,7 +9,7 @@ import "ast_collection_definition_query_owner.pgy";
 import "ast_collection_exclusive_compiler_clone_owner.pgy";
 
 func SemanticAstCollectionDefinitionFactsFromResolvedFacts(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref assignments: SemanticAstAssignmentFacts, ref types: SemanticAstAssignmentTypeFacts

@@ -69,7 +69,7 @@ func SemanticAstMapPayloadLoanLeavesOnlyThroughResult(
 // unknown, 1 when two different known maps are handed (backings are never 1:
 // a MapNew backing is its call node + 1, a formal one is negative).
 func SemanticAstMapPayloadLentBacking(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,

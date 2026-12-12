@@ -9,7 +9,7 @@ import "role_operator_resolution_owner.pgy";
 
 func SemanticAstRoleOperatorDeclarationPresence(
     roles: SemanticAstRoleFacts,
-    signatures: SemanticAstFunctionSignatureFacts
+    ref signatures: SemanticAstFunctionSignatureFacts
 ) -> Option<Bool> {
     var role_index: Int = 0;
     while role_index < SemanticAstRoleCount(roles) {
@@ -64,7 +64,7 @@ func SemanticExpressionGraphHasRoleOperatorTarget(
 }
 
 func SemanticAstAnalysisResolveRoleOperatorTargetsFromAdmittedBody(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     inout analysis: SemanticAstArtifactAnalysis,
     inferred_types: Array<String>,
     iteration_types: SemanticAstIterationTypeFacts,

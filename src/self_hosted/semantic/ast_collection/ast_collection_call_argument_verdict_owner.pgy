@@ -10,7 +10,7 @@ import "ast_collection_formal_execution_entry_owner.pgy";
 import "ast_collection_call_handoff_owner.pgy";
 
 func SemanticAstCollectionCallArgumentVerdict(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, surface_row: Int,
     edge: SemanticCallArgumentEdgeView,

@@ -14,7 +14,7 @@ import "ast_collection_builtin_mutation_kind_owner.pgy";
 import "ast_collection_builtin_completion_identity_owner.pgy";
 
 func SemanticAstCollectionBuiltinTransitionAtCompletion(
-    artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>, ref signatures: SemanticAstFunctionSignatureFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts, surface_row: Int,
     node: Int, terminal_root: Int, receiver_root_ready: Bool,

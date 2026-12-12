@@ -28,7 +28,7 @@ struct SemanticAstCollectionAggregateElementEscapeProjection {
 // String formal and the call returns a nominal aggregate that can own the
 // copied text.  A String-returning identity call remains an escape.
 func SemanticAstCollectionAggregateElementBorrowCloneLandedAt(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,

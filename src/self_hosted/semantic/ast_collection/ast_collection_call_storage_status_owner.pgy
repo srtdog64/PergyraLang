@@ -9,7 +9,7 @@ struct SemanticAstCollectionCallStorageStatus {
 }
 
 func SemanticAstCollectionCallStorageStatusAtUse(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref locals: SemanticAstLocalBindingFacts, syntax_id: Int,
     ref binding: SemanticAstLocalBindingIdentity,
     ref definitions: SemanticAstCollectionDefinitionFacts,

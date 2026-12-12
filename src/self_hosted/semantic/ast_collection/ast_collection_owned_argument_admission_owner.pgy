@@ -7,7 +7,7 @@ import "ast_collection_ownership_verdict_carrier_owner.pgy";
 import "ast_collection_owned_generation_order_owner.pgy";
 
 func SemanticAstCollectionOwnedArgumentVerdict(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, surface_row: Int,
     edge: SemanticCallArgumentEdgeView, binding: SemanticAstLocalBindingIdentity,
@@ -99,7 +99,7 @@ func SemanticAstCollectionOwnedArgumentSourceReady(
 }
 
 func SemanticAstCollectionRequiredOwnedArgumentReady(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, surface: Int,

@@ -3,7 +3,7 @@
 import "ast_body_verdict_owner.pgy";
 
 func SemanticAstUnsafeBlockAdmissionFromStatements(
-    artifact: AstTreeArtifact, ref statements: SemanticAstStatementFacts
+    ref artifact: AstTreeArtifact, ref statements: SemanticAstStatementFacts
 ) -> SemanticAstBodyVerdict {
     if !statements.ok || statements.artifact_node_count != artifact.count {
         return SemanticAstBodyVerdictError("ast_artifact_invalid",

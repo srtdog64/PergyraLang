@@ -65,7 +65,7 @@ import "ast_expression/ast_expression_function_table_fact_owner.pgy";
 import "builtin_shadow_owner.pgy";
 
 func SemanticAstBuiltinArgumentRetentionSelectionFromFacts(
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     function_tables: SemanticAstExpressionFunctionTableFacts
 ) -> Long {
     if !signatures.ok ||

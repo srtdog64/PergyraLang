@@ -95,7 +95,7 @@ func SemanticAstSignatureRowsAdmittedReady(
 }
 
 func SemanticAstRoleRowsAdmittedReady(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref facts: SemanticAstRoleFacts
 ) -> Bool {
     let role_count: Int = ArrayLength(facts.role_node_ids);
@@ -163,7 +163,7 @@ func SemanticAstRoleRowsAdmittedReady(
 }
 
 func SemanticAstIntentSignatureRowsAdmittedReady(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref facts: SemanticAstIntentSignatureFacts
 ) -> Bool {
     if !SemanticAstIntentSignatureFactsAdmittedReady(artifact, facts) {
@@ -183,7 +183,7 @@ func SemanticAstIntentSignatureRowsAdmittedReady(
 }
 
 func SemanticAstIntentTransitionRowsAdmittedReady(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstIntentSignatureFacts,
     ref facts: SemanticAstIntentTransitionFacts
 ) -> Bool {

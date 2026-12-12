@@ -27,7 +27,7 @@ func SemanticAstMapPayloadAssignmentRootNode(
 }
 
 func SemanticAstMapPayloadRootWrittenBefore(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,
     function_id: Int, syntax_id: Int, root_syntax_id: Int, formal_root: Bool

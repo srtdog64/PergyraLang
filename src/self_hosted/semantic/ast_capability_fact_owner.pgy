@@ -37,7 +37,7 @@ struct SemanticAstCapabilityFacts {
 }
 
 func SemanticAstCapabilityFactsError(
-    artifact: AstTreeArtifact, message: String
+    ref artifact: AstTreeArtifact, message: String
 ) -> SemanticAstCapabilityFacts {
     let empty: Array<Int> = [];
     let deferred: Array<Bool> = [];
@@ -48,7 +48,7 @@ func SemanticAstCapabilityFactsError(
 }
 
 func SemanticAstCapabilityFactsFromAdmittedBody(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref analysis: SemanticAstArtifactAnalysis,
     ref verdict: SemanticAstBodyVerdict,
     ref iterations: SemanticAstIterationTypeFacts,
@@ -267,7 +267,7 @@ func SemanticAstCapabilityFactsFromAdmittedBody(
 }
 
 func SemanticAstCapabilityFactsReady(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref analysis: SemanticAstArtifactAnalysis,
     ref facts: SemanticAstCapabilityFacts
 ) -> Bool {

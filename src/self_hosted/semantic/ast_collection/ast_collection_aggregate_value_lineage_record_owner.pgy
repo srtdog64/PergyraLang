@@ -56,7 +56,7 @@ func SemanticAstCollectionAggregateSourcePathSelectsField(
 }
 
 func SemanticAstCollectionAggregateLocalUnchangedBeforeUse(
-    artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref assignments: SemanticAstAssignmentFacts,
@@ -292,7 +292,7 @@ func SemanticAstCollectionAggregateExactFieldCarrierSource(
 // source formal and selected field name; later in-place mutation does not
 // change that definition identity.
 func SemanticAstCollectionAggregateExactFieldCarrierInitializerReady(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,
@@ -333,7 +333,7 @@ func SemanticAstCollectionAggregateExactFieldCarrierInitializerReady(
 // have several Array arguments at the same syntax site; only the row carrying
 // this local owns its mutation edge.
 func SemanticAstCollectionAggregateMutatingLocalArgumentCallReady(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>,
@@ -374,7 +374,7 @@ func SemanticAstCollectionAggregateMutatingLocalArgumentCallReady(
 }
 
 func SemanticAstCollectionAggregateMutatingLocalArgumentAt(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>,
@@ -403,7 +403,7 @@ func SemanticAstCollectionAggregateMutatingLocalArgumentAt(
 // Each step must stay in this callable execution context. Deferred, async,
 // parallel, and nested-callable mutations remain fail-closed.
 func SemanticAstCollectionAggregateCarrierMutationPlanForLocal(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>,
@@ -451,7 +451,7 @@ func SemanticAstCollectionAggregateCarrierMutationPlanForLocal(
 // lifetimes. Once every demand is known, project exact field lineage into the
 // release plan instead of re-scanning local initializers during the trace.
 func SemanticAstCollectionAggregateRecordDemandInputCarriers(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,

@@ -29,7 +29,7 @@ func SemanticAstIndexedStringBorrowPrimitiveType(type_name: String) -> Bool {
 // The loan source one argument of a direct call reaches: 0 for none, an
 // exact storage id, or -1 when unresolved.
 func SemanticAstIndexedStringBorrowArgumentSource(
-    artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref definitions: SemanticAstCollectionDefinitionFacts,
     ref storage: SemanticAstCollectionStorageAuthorityFacts,

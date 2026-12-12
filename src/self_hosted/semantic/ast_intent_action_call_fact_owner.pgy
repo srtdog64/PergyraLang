@@ -127,7 +127,7 @@ func SemanticAstIntentChildCallFromText(
 }
 
 func SemanticAstIntentStepActorFromFacts(
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     ref intents: SemanticAstIntentSignatureFacts,
     intent_index: Int,
     step_header_text: String,

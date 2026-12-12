@@ -72,7 +72,7 @@ func SemanticAstCollectionFocusRecoveryExitForNode(
 
 // Exact source-written repack is an end of a focus, not a name-based alias.
 func SemanticAstCollectionFocusPartRepack(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,
     function_id: Int, scope_id: Int, definition_id: Int, root_id: Int, field_name: String
@@ -105,7 +105,7 @@ func SemanticAstCollectionFocusPartRepack(
 }
 
 func SemanticAstCollectionFocusRecoveryRepackAt(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,
     ref facts: SemanticAstCollectionFocusRecoveryFacts, group: Int, part: Int, syntax: Int
@@ -367,7 +367,7 @@ func SemanticAstCollectionFocusRecoveryAppendExit(
 // Inspect the admitted occurrences, not a shared bit: only the group's own
 // extraction/repack may name its root while the joint unpack is active.
 func SemanticAstCollectionFocusRecoveryCallTargetReady(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts, ref graph: SemanticExpressionGraphFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts, ref graph: SemanticExpressionGraphFacts,
     ref formal_effects: SemanticAstCollectionFormalEffects,
     ref facts: SemanticAstCollectionFocusRecoveryFacts, edge: SemanticCallArgumentEdgeView, type_name: String, end_node: Int
 ) -> Bool {
@@ -404,7 +404,7 @@ func SemanticAstCollectionFocusRecoveryCallTargetReady(
 }
 
 func SemanticAstCollectionFocusRecoveryLocalActive(
-    artifact: AstTreeArtifact, ref facts: SemanticAstCollectionFocusRecoveryFacts,
+    ref artifact: AstTreeArtifact, ref facts: SemanticAstCollectionFocusRecoveryFacts,
     function_id: Int, syntax_id: Int, local_id: Int
 ) -> Bool {
     if !facts.ok { return false; }

@@ -46,7 +46,7 @@ func SelfMirDestructureTypeFactRowsWithoutFacts(
 }
 
 func SelfMirDestructureTypeFactsReadyForRoutine(
-    analysis: SemanticAstArtifactAnalysis,
+    ref analysis: SemanticAstArtifactAnalysis,
     initializer_types: SemanticAstInitializerTypeFacts,
     function_node_id: Int
 ) -> Bool {
@@ -86,7 +86,7 @@ func SelfMirDestructureTypeFactsReadyForRoutine(
 
 func SelfMirDestructureTypeFactRowsAppendRoutine(
     rows: SelfMirDestructureTypeFactRows,
-    analysis: SemanticAstArtifactAnalysis,
+    ref analysis: SemanticAstArtifactAnalysis,
     initializer_types: SemanticAstInitializerTypeFacts,
     function_node_id: Int
 ) -> SelfMirDestructureTypeFactRows {

@@ -23,7 +23,7 @@ import "ast_collection_aggregate_terminal_alternative_owner.pgy";
 // reaching the later constructor crosses that restoration. A call prefix or matching
 // type alone is never enough.
 func SemanticAstCollectionAggregateReleaseForwardedResultReady(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     inout plan: SemanticAstCollectionAggregateReleasePlan,
     ref inputs: SemanticAstCollectionConstructorFieldInputs,
     ref signatures: SemanticAstFunctionSignatureFacts,
@@ -225,7 +225,7 @@ func SemanticAstCollectionAggregateReleaseForwardedResultReady(
 }
 
 func SemanticAstCollectionAggregateReleaseSharedDemandReady(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     inout plan: SemanticAstCollectionAggregateReleasePlan,
     ref inputs: SemanticAstCollectionConstructorFieldInputs,
     ref signatures: SemanticAstFunctionSignatureFacts,

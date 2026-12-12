@@ -96,7 +96,7 @@ func SemanticAstBodyTypeBundleFocusRecoveryReceiptDigest(
 
 // Only the existing focus-specific receipt projection; general body checks stay with its caller.
 func SemanticAstCollectionFocusRecoveryReceiptMatches(
-    receipt: SemanticAstBodyTypeBundleAdmissionReceipt, artifact: AstTreeArtifact,
+    receipt: SemanticAstBodyTypeBundleAdmissionReceipt, ref artifact: AstTreeArtifact,
     ref facts: SemanticAstCollectionFocusRecoveryFacts
 ) -> Bool
 {

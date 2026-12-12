@@ -74,7 +74,7 @@ func SemanticAstInoutArgumentRefusalFor(
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref surface_readiness: SemanticAstInoutSurfaceReadiness,
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     signature_index: Int,
     ref graph: SemanticExpressionGraphFacts,
     ref call: SemanticCallSpineView,

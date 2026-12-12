@@ -5,7 +5,7 @@ import "../../semantic/ast_assignment_type_fact_owner.pgy";
 import "../text/text_owner.pgy";
 
 func CodegenSemanticAssignmentTypeFactsReady(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref assignments: SemanticAstAssignmentFacts,
     ref facts: SemanticAstAssignmentTypeFacts
 ) -> Bool {

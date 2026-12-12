@@ -15,7 +15,7 @@ import "ast_collection_exclusive_value_classification_owner.pgy";
 // Locals every definition of which is an empty array literal and that are
 // never the receiver of a growth or an inout argument.
 func SemanticAstCollectionExclusiveEmptyLocals(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,
     ref statements: SemanticAstStatementFacts

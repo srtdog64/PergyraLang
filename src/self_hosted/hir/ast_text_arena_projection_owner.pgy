@@ -470,7 +470,7 @@ func AstTreeArtifactFromText(tree_text: String) -> AstTreeArtifact {
 // Graph texts occupy one exact prefix after the empty sentinel. Consumers
 // validate both the layout and the text before using the derived atom index.
 func AstTreeArtifactExpressionGraphTextAtomIndex(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     graph_node: Int
 ) -> Option<Int> {
     let graph_count: Int =

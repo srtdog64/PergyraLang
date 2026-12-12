@@ -71,7 +71,7 @@ func DebugSourceLocationFactsFromParserBuild(
 
 func DebugSourceLocationFactsReadyFor(
     facts: DebugSourceLocationFacts,
-    artifact: AstTreeArtifact
+    ref artifact: AstTreeArtifact
 ) -> Bool {
     return facts.ok && artifact.identity_digest > 0 &&
         facts.artifact_identity_digest == artifact.identity_digest &&

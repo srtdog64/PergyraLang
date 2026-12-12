@@ -130,7 +130,7 @@ func SemanticAstArtifactEntrypointVerdict(artifact: AstTreeArtifact,
 }
 
 func SemanticAstArtifactVerdictMatches(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     verdict: SemanticAstArtifactVerdict,
     requires_entrypoint: Bool
 ) -> Bool {
@@ -145,7 +145,7 @@ func SemanticAstArtifactVerdictMatches(
 // identity carried by the verdict; it deliberately does not reconstruct any
 // semantic fact family from the AST.
 func SemanticAstArtifactAdmissionReady(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref analysis: SemanticAstArtifactAnalysis,
     requires_entrypoint: Bool
 ) -> Bool {

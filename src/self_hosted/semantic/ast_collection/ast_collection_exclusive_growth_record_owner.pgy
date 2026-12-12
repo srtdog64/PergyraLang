@@ -116,7 +116,7 @@ func SemanticAstCollectionExclusiveMarkPassedRoot(
 // carrying path (a fresh result) grows no caller storage. Returns whether a
 // root was newly marked; sets "unconverged" when a member name is missing.
 func SemanticAstCollectionExclusiveMarkCarriedCallResult(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref dep_locals: Array<Int>, ref dep_formals: Array<Int>, ref dep_paths: Array<Int>, ref paths: Array<String>,
@@ -196,7 +196,7 @@ func SemanticAstCollectionExclusiveMarkCarriedCallResult(
 // A call result passed to the mutating formal `formal`: the fields the formal
 // grows (each once, or "*" for any), then what the callee carries into them.
 func SemanticAstCollectionExclusiveMarkPassedCallResult(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
@@ -265,7 +265,7 @@ func SemanticAstCollectionExclusiveRootGrowsAfter(
 // place: its binding root (a local or a formal) and the member path below it.
 // An indexed receiver names its base. Not ok when the receiver is no place.
 func SemanticAstCollectionExclusiveStatementTargetPlace(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, function_id: Int, syntax_id: Int
 ) -> SemanticAstCollectionAggregateSinkPlace {

@@ -5,7 +5,7 @@ import "ast_collection_ownership_state_owner.pgy";
 import "ast_collection_formal_effect_identity_owner.pgy";
 
 func SemanticAstCollectionOwnedElementCallRequirements(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,

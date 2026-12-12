@@ -253,7 +253,7 @@ func SemanticAstCollectionExclusiveValueRead(
 // a whole argument to another aggregate formal reads what that one reads, and
 // any other whole use reads every field (a fixed point over forwarding).
 func SemanticAstCollectionExclusiveFieldReads(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts
 ) -> HashMap<String, Int> {
     var reads: HashMap<String, Int> = MapNew();
@@ -352,7 +352,7 @@ func SemanticAstCollectionExclusiveFieldReads(
 // The fields of the local `destination` its family touches. False when some
 // use takes it whole: then every field may be touched.
 func SemanticAstCollectionExclusiveDestinationFields(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref family: SemanticAstCollectionAggregateSinkAliases,
     first_surface: Int, end_surface: Int, function_id: Int, syntax_id: Int, destination: Int,

@@ -58,7 +58,7 @@ func SelfDirIntentTransitionFactsOwnedForResult(
 }
 
 func SelfDirIntentFactsFromArtifact(artifact: AstTreeArtifact, ref rows: SelfMirDeclarationRows,
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     ref signature_facts: SemanticAstIntentSignatureFacts,
     transition_facts: SemanticAstIntentTransitionFacts,
     ref expression_surfaces: SemanticAstExpressionSurfaceFacts,
@@ -393,7 +393,7 @@ func SelfDirIntentFactsFromArtifact(artifact: AstTreeArtifact, ref rows: SelfMir
 func SelfDirIntentFactsReady(
     artifact: AstTreeArtifact,
     ref rows: SelfMirDeclarationRows,
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     ref intent_signatures: SemanticAstIntentSignatureFacts,
     ref expression_surfaces: SemanticAstExpressionSurfaceFacts,
     facts: SelfDirIntentFacts

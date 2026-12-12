@@ -34,7 +34,7 @@ func SemanticAstCollectionMemberPlaceConsumer(
 // A user formal receiving the place: always an escape edge; a readonly formal
 // is a lending whose callee context the caller must still observe.
 func SemanticAstCollectionMemberPlaceLending(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref graph: SemanticExpressionGraphFacts, consumer: Int, node: Int, root: Int
 ) -> SemanticAstCollectionMemberPlaceUse {
     let hazard: SemanticAstCollectionMemberPlaceUse =

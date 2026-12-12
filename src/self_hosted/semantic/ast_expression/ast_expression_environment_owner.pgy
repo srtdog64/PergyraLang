@@ -109,7 +109,7 @@ func SemanticAstExpressionFunctionRowIndex(
 }
 
 func SemanticAstExpressionFunctionTables(
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     constructors: SemanticAstNominalConstructorFacts,
     enums: SemanticAstEnumFacts,
     inout names: Array<String>,
@@ -257,7 +257,7 @@ func SemanticAstExpressionFunctionTables(
 
 func SemanticAstExpressionFunctionTableFactsFromArtifact(
     artifact: AstTreeArtifact,
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     constructors: SemanticAstNominalConstructorFacts,
     enums: SemanticAstEnumFacts
 ) -> SemanticAstExpressionFunctionTableFacts {

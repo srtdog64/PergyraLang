@@ -88,7 +88,7 @@ func SemanticAstBorrowedTextLocalContainedAt(
 
 // The local a leaf names, or -1 for a formal, a callable or an unresolved name.
 func SemanticAstFormalTextLocal(
-    artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, slot: Int, node: Int, type_name: String
 ) -> Int {
     let identity: SemanticExpressionBindingIdentityFact =

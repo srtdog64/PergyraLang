@@ -56,7 +56,7 @@ func SemanticAstAllocatorLanePhysicalScalar(type_name: String) -> Bool {
 // The allocator local's one definition is AllocatorResult() and no
 // assignment writes it.
 func SemanticAstAllocatorLaneResultLocal(
-    artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
+    ref artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
     ref initializers: SemanticAstInitializerTypeFacts, ref graph: SemanticExpressionGraphFacts, row: Int
 ) -> Bool {
     let node_id: Int = analysis.local_bindings.node_ids[row];
@@ -84,7 +84,7 @@ func SemanticAstAllocatorLaneResultLocal(
 
 // The local row an argument leaf names when it is an Allocator local, or -1.
 func SemanticAstAllocatorLaneArgumentLocal(
-    artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
+    ref artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
     ref initializers: SemanticAstInitializerTypeFacts, ref graph: SemanticExpressionGraphFacts,
     function_id: Int, syntax_id: Int, argument: Int
 ) -> Int {

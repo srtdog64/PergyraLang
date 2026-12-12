@@ -68,7 +68,7 @@ func SemanticAstBodyPostOwnershipPreVerdictFromFacts(
 }
 
 func SemanticAstBodyCapabilityVerdictFromFacts(
-    artifact: AstTreeArtifact, inout analysis: SemanticAstArtifactAnalysis,
+    ref artifact: AstTreeArtifact, inout analysis: SemanticAstArtifactAnalysis,
     verdict: SemanticAstBodyVerdict,
     ref iteration_types: SemanticAstIterationTypeFacts,
     ref match_materializations: SemanticAstMatchMaterializationFacts,

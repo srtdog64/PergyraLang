@@ -51,7 +51,7 @@ func SemanticAstCollectionExclusiveSurfaceRanges(
 // The statement at `syntax_id` assigns the consumed place itself, so later
 // statements read the new value.
 func SemanticAstCollectionExclusiveRedefinesPlace(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,
     function_id: Int, syntax_id: Int, ref place: SemanticAstCollectionAggregateSinkPlace

@@ -58,7 +58,7 @@ func SemanticAstStatementKindCarriesPayload(kind: Int) -> Bool {
         kind != TypedAstKindMatchDefaultStmtTag();
 }
 func SemanticAstStatementStructuralError(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     node_id: Int,
     fact: String
 ) -> SemanticAstStatementFacts {
@@ -81,7 +81,7 @@ func SemanticAstStatementStructuralError(
 }
 func SemanticAstStatementFactsFromArtifact(
     artifact: AstTreeArtifact,
-    signatures: SemanticAstFunctionSignatureFacts
+    ref signatures: SemanticAstFunctionSignatureFacts
 ) -> SemanticAstStatementFacts {
     let function_scopes: SemanticAstFunctionScopeFacts =
         SemanticAstFunctionScopeFactsFromArtifact(artifact);
@@ -409,7 +409,7 @@ func SemanticAstStatementRangeForFunction(
 }
 func SemanticAstStatementFactsMatchArtifact(
     artifact: AstTreeArtifact,
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     facts: SemanticAstStatementFacts
 ) -> Bool {
     let rebuilt: SemanticAstStatementFacts =

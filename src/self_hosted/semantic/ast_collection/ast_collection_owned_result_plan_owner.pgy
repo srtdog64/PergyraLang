@@ -106,7 +106,7 @@ func SemanticAstFreshOwnedStringArrayDirectSource(
 }
 
 func SemanticAstFreshOwnedStringArrayReturnSource(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref initializer_types: SemanticAstInitializerTypeFacts,
@@ -158,7 +158,7 @@ func SemanticAstFreshOwnedStringArrayReturnedLocalContains(
 }
 
 func SemanticAstFreshOwnedStringArrayReturnedLocalHasOwnedPush(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref locals: SemanticAstLocalBindingFacts,
     ref initializer_types: SemanticAstInitializerTypeFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
@@ -200,7 +200,7 @@ func SemanticAstFreshOwnedStringArrayReturnedLocalHasOwnedPush(
 }
 
 func SemanticAstFunctionFreshOwnedStringArrayResultCandidate(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref initializer_types: SemanticAstInitializerTypeFacts,
@@ -260,7 +260,7 @@ func SemanticAstFunctionFreshOwnedStringArrayResultCandidate(
 }
 
 func SemanticAstFreshOwnedStringArrayResultPlanFromResolvedFacts(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref initializer_types: SemanticAstInitializerTypeFacts,

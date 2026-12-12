@@ -16,7 +16,7 @@ func SemanticAstCollectionAggregateNamedInputKind(kind: Int) -> Bool {
 // PendingReady owns kind3 issuance/replay. This comparison is only sharing
 // among fields of that same admitted occurrence, never general source identity.
 func SemanticAstCollectionAggregateNamedVacantPairReady(
-    artifact: AstTreeArtifact, ref inputs: SemanticAstCollectionConstructorFieldInputs, prior: Int, current: Int
+    ref artifact: AstTreeArtifact, ref inputs: SemanticAstCollectionConstructorFieldInputs, prior: Int, current: Int
 ) -> Bool {
     let n: Int = ArrayLength(inputs.producer_kinds);
     if !inputs.ok || inputs.artifact_node_count != artifact.count ||
@@ -203,7 +203,7 @@ func SemanticAstCollectionAggregateTerminalAlternativeReservationReady(
 }
 
 func SemanticAstCollectionAggregateReleaseSourceUseAtEvent(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts,

@@ -84,7 +84,7 @@ func SemanticAstCollectionExclusiveFamilyRead(
 // than to read it: only there may the family storage grow or be kept. Writing
 // the family back to `moved_from`, the path it came from, restores it.
 func SemanticAstCollectionExclusiveFamilyUses(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,
     ref family: SemanticAstCollectionAggregateSinkAliases, ref moved_from: SemanticAstCollectionAggregateSinkPlace,
@@ -169,7 +169,7 @@ func SemanticAstCollectionExclusiveExitAfterUse(
 // each one it can reach follows a write-back of the place that runs after
 // the use.
 func SemanticAstCollectionExclusiveScopedWriteBack(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,
     ref place: SemanticAstCollectionAggregateSinkPlace, ref exits: Array<Int>,

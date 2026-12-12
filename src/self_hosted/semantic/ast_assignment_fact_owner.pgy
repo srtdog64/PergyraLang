@@ -33,7 +33,7 @@ struct SemanticAstAssignmentFacts {
 }
 
 func SemanticAstAssignmentStructuralError(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     node_id: Int,
     fact: String
 ) -> SemanticAstAssignmentFacts {
@@ -73,7 +73,7 @@ func SemanticAstAssignmentRootName(target_base: String) -> Option<String> {
 
 func SemanticAstAssignmentFactsFromArtifact(
     artifact: AstTreeArtifact,
-    signatures: SemanticAstFunctionSignatureFacts
+    ref signatures: SemanticAstFunctionSignatureFacts
 ) -> SemanticAstAssignmentFacts {
     let function_scopes: SemanticAstFunctionScopeFacts =
         SemanticAstFunctionScopeFactsFromArtifact(artifact);
@@ -241,7 +241,7 @@ func SemanticAstAssignmentContainsNode(
 
 func SemanticAstAssignmentFactsMatchArtifact(
     artifact: AstTreeArtifact,
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     facts: SemanticAstAssignmentFacts
 ) -> Bool {
     let rebuilt: SemanticAstAssignmentFacts =

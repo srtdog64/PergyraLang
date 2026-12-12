@@ -8,7 +8,7 @@ import "ast_body_expression_environment_owner.pgy";
 import "ast_intent_expression_environment_owner.pgy";
 
 func SemanticAstAnalysisResolveCallTargetsFromAdmittedBody(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     inout analysis: SemanticAstArtifactAnalysis,
     inferred_types: Array<String>,
     iteration_types: SemanticAstIterationTypeFacts,

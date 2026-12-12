@@ -4,7 +4,7 @@ import "ast_expression_graph_build_owner.pgy";
 
 func SemanticBuiltinMemberCallTargetContractReady(
     signatures: SemanticAstFunctionSignatureFacts,
-    intents: SemanticAstIntentSignatureFacts,
+    ref intents: SemanticAstIntentSignatureFacts,
     constructors: SemanticAstNominalConstructorFacts,
     enums: SemanticAstEnumFacts,
     function_tables: SemanticAstExpressionFunctionTableFacts

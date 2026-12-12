@@ -27,7 +27,7 @@ func SemanticAstCollectionExclusiveStatementMutationProofInvalid(
 // reached input of the current definition has an exact compiler Clone. Other
 // retained-formal escapes remain owned by the call-effect fact and fail closed.
 func SemanticAstCollectionExclusiveCompilerClonesDetachStorageAt(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref call_effects: SemanticAstCollectionCallEffectFacts,
     binding_row: Int, binding_id: Int, current_definition: Int,
     function_id: Int, syntax_id: Int,
@@ -485,7 +485,7 @@ func SemanticAstCollectionExclusivePlaceStatementRootReady(
 // The binding a copy statement gives the copy to: a local's declaration, or
 // the whole local or formal an assignment rebinds; 0 for any other statement.
 func SemanticAstCollectionExclusiveCopyStatementHolder(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,
     function_id: Int, statement: Int

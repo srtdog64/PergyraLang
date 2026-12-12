@@ -229,7 +229,7 @@ func SemanticAstExpressionSeedVisibleMatchBindingsFromAdmittedFacts(
 func SemanticAstExpressionSeedVisibleMatchBindingsFromReadyArtifact(
     artifact: AstTreeArtifact,
     ref expression_surfaces: SemanticAstExpressionSurfaceFacts,
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     constructors: SemanticAstNominalConstructorFacts,
     function_node_id: Int,
     use_node_id: Int,
@@ -257,7 +257,7 @@ func SemanticAstExpressionSeedVisibleMatchBindingsFromReadyArtifact(
 func SemanticAstExpressionSeedVisibleMatchBindings(
     artifact: AstTreeArtifact,
     ref expression_surfaces: SemanticAstExpressionSurfaceFacts,
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     constructors: SemanticAstNominalConstructorFacts,
     function_node_id: Int,
     use_node_id: Int,

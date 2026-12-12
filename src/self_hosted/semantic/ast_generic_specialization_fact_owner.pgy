@@ -142,7 +142,7 @@ func SemanticAstGenericSpecializationAppendCaptured(
 }
 
 func SemanticAstGenericSpecializationFactsFromAdmittedBody(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     signatures: SemanticAstFunctionSignatureFacts,
     constructors: SemanticAstNominalConstructorFacts,
     locals: SemanticAstLocalBindingFacts,
@@ -151,7 +151,7 @@ func SemanticAstGenericSpecializationFactsFromAdmittedBody(
     ref expression_surfaces: SemanticAstExpressionSurfaceFacts,
     function_tables: SemanticAstExpressionFunctionTableFacts,
     enum_facts: SemanticAstEnumFacts,
-    intent_signatures: SemanticAstIntentSignatureFacts,
+    ref intent_signatures: SemanticAstIntentSignatureFacts,
     intent_transitions: SemanticAstIntentTransitionFacts,
     function_scopes: SemanticAstFunctionScopeFacts
 ) -> SemanticAstGenericSpecializationFacts {

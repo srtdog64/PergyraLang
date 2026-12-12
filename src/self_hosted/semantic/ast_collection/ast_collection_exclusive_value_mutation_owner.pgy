@@ -21,7 +21,7 @@ func SemanticAstCollectionExclusiveMemberRootReady(
 }
 // The argument at `node` is not a member alias, or its root may grow in place.
 func SemanticAstCollectionExclusiveAliasRootReadyAt(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, shared_locals: HashMap<String, Int>,
     mutating: HashMap<String, Int>, ref origins: Array<Int>, ref source_binding_syntax_ids: Array<Int>,

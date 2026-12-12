@@ -20,7 +20,7 @@ struct SemanticAstCollectionOwnedArgumentUse {
 }
 
 func SemanticAstCollectionOwnedArgumentUseAtEvent(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref definitions: SemanticAstCollectionDefinitionFacts,
     ref effects: SemanticAstCollectionCallEffectFacts, ref current: Array<Int>,

@@ -215,7 +215,7 @@ func MirExpressionIdentityEpochFromArtifactWithSignatures(
 // must agree with their already admitted routine identity, not register twice.
 func MirExpressionIdentityEpochAppendDeclarationMethods(
     ref routines: MirProgramRoutineIndex,
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     ref triples: MirSignatureTripleRows,
     inout source_ids: Array<Int>,
     inout canonical_ids: Array<Int>,

@@ -85,7 +85,7 @@ func SemanticStringWindowDeclaresField(ref analysis: SemanticAstArtifactAnalysis
 // assignment rebinds its root; an inout argument may rebind it. A field write
 // through an inout argument keeps owner -1, which every record field pair of
 // that name rejects, as the native owner does.
-func SemanticStringWindowMarkPlace(artifact: AstTreeArtifact,
+func SemanticStringWindowMarkPlace(ref artifact: AstTreeArtifact,
     ref analysis: SemanticAstArtifactAnalysis, ref inferred: Array<String>,
     inout sites: SemanticStringWindowSites, inout bindings: HashMap<String, Int>,
     surface: Int, place: Int, inout_argument: Bool) -> Void {
@@ -145,7 +145,7 @@ func SemanticStringWindowNodeSurfaces(ref surfaces: SemanticAstExpressionSurface
     return node_surfaces;
 }
 
-func SemanticStringWindowCollectCall(artifact: AstTreeArtifact,
+func SemanticStringWindowCollectCall(ref artifact: AstTreeArtifact,
     ref analysis: SemanticAstArtifactAnalysis, ref inferred: Array<String>,
     ref roots: SemanticCallSpineRoots, inout sites: SemanticStringWindowSites,
     inout inout_passed: HashMap<String, Int>, node: Int) -> Void {
@@ -248,7 +248,7 @@ func SemanticStringWindowCollectLiteral(ref analysis: SemanticAstArtifactAnalysi
     }
 }
 
-func SemanticStringWindowCollectSites(artifact: AstTreeArtifact,
+func SemanticStringWindowCollectSites(ref artifact: AstTreeArtifact,
     ref analysis: SemanticAstArtifactAnalysis, ref inferred: Array<String>,
     ref roots: SemanticCallSpineRoots, inout mutated: HashMap<String, Int>,
     inout inout_passed: HashMap<String, Int>) -> SemanticStringWindowSites {
@@ -350,7 +350,7 @@ func SemanticStringWindowRefusal(message: String, node: Int) -> SemanticStringWi
     return SemanticStringWindowRound(false, true, message, node);
 }
 
-func SemanticStringWindowVisitWindows(artifact: AstTreeArtifact,
+func SemanticStringWindowVisitWindows(ref artifact: AstTreeArtifact,
     ref analysis: SemanticAstArtifactAnalysis, ref inferred: Array<String>,
     ref roots: SemanticCallSpineRoots, ref sites: SemanticStringWindowSites,
     ref mutated: HashMap<String, Int>, ref inout_passed: HashMap<String, Int>,
@@ -378,7 +378,7 @@ func SemanticStringWindowVisitWindows(artifact: AstTreeArtifact,
 }
 
 // Each requirement (i, j) of the callee is an obligation on its arguments.
-func SemanticStringWindowVisitRoutineCalls(artifact: AstTreeArtifact,
+func SemanticStringWindowVisitRoutineCalls(ref artifact: AstTreeArtifact,
     ref analysis: SemanticAstArtifactAnalysis, ref inferred: Array<String>,
     ref roots: SemanticCallSpineRoots, ref sites: SemanticStringWindowSites,
     ref mutated: HashMap<String, Int>, ref inout_passed: HashMap<String, Int>,
@@ -419,7 +419,7 @@ func SemanticStringWindowVisitRoutineCalls(artifact: AstTreeArtifact,
 
 // A record declaring both fields of a pair proves that pair at every
 // construction; an omitted field leaves it unproven.
-func SemanticStringWindowVisitConstructions(artifact: AstTreeArtifact,
+func SemanticStringWindowVisitConstructions(ref artifact: AstTreeArtifact,
     ref analysis: SemanticAstArtifactAnalysis, ref inferred: Array<String>,
     ref sites: SemanticStringWindowSites, ref mutated: HashMap<String, Int>,
     ref inout_passed: HashMap<String, Int>, inout closure: SemanticStringWindowClosure,
@@ -539,8 +539,8 @@ func SemanticStringWindowIndirectRefusal(ref analysis: SemanticAstArtifactAnalys
     return SemanticStringWindowRound(false, false, "", -1);
 }
 
-func SemanticStringWindowExtentVerdict(artifact: AstTreeArtifact,
-    analysis: SemanticAstArtifactAnalysis, ref initializers: SemanticAstInitializerTypeFacts,
+func SemanticStringWindowExtentVerdict(ref artifact: AstTreeArtifact,
+    ref analysis: SemanticAstArtifactAnalysis, ref initializers: SemanticAstInitializerTypeFacts,
     ref roots: SemanticCallSpineRoots) -> SemanticAstBodyVerdict {
     let count: Int = ArrayLength(analysis.expression_surfaces.expression_graph.arena.topology.node_kinds);
     if !roots.ok || ArrayLength(roots.root_nodes) != count {

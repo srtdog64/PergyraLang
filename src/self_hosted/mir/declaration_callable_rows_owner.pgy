@@ -4,7 +4,7 @@ import "program_fact_owner.pgy";
 import "../semantic/ast_artifact_verdict_owner.pgy";
 
 func SelfMirDeclarationSignatureIndexForNode(
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     method_node_id: Int
 ) -> Option<Int> {
     return SemanticAstFunctionSignatureIndexForNode(signatures, method_node_id);
@@ -36,7 +36,7 @@ func SelfMirDeclarationRawReturnType(
 }
 func SelfMirDeclarationAppendMethodParams(
     artifact: AstTreeArtifact,
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     method_node_id: Int,
     inout method_param_starts: Array<Int>,
     inout method_param_counts: Array<Int>,

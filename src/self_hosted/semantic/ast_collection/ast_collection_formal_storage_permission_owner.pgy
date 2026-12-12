@@ -15,7 +15,7 @@ func SemanticAstCollectionFormalPermissionSite(
 }
 
 func SemanticAstCollectionFormalStoragePermissionUnproved(
-    artifact: AstTreeArtifact, syntax_id: Int, source: Int,
+    ref artifact: AstTreeArtifact, syntax_id: Int, source: Int,
     ref effects: SemanticAstCollectionCallEffectFacts
 ) -> Bool {
     let unknown: Int = SemanticAstCollectionFormalPermissionSite(effects.formal_unknown_sites, source);
@@ -25,7 +25,7 @@ func SemanticAstCollectionFormalStoragePermissionUnproved(
 }
 
 func SemanticAstCollectionFormalStorageMutationUnproved(
-    artifact: AstTreeArtifact, syntax_id: Int, source: Int,
+    ref artifact: AstTreeArtifact, syntax_id: Int, source: Int,
     ref effects: SemanticAstCollectionCallEffectFacts
 ) -> Bool {
     if SemanticAstCollectionFormalStoragePermissionUnproved(artifact, syntax_id, source, effects) { return true; }
@@ -35,7 +35,7 @@ func SemanticAstCollectionFormalStorageMutationUnproved(
 }
 
 func SemanticAstCollectionFormalCurrentDescriptorPermissionUnproved(
-    artifact: AstTreeArtifact, syntax_id: Int, source: Int,
+    ref artifact: AstTreeArtifact, syntax_id: Int, source: Int,
     ref effects: SemanticAstCollectionCallEffectFacts
 ) -> Bool {
     if SemanticAstCollectionFormalStoragePermissionUnproved(

@@ -6,7 +6,7 @@ import "ast_ability_generic_bound_verdict_owner.pgy";
 // Concrete implementations and a caller's declared formal bounds are the two
 // legitimate witnesses. An unrelated role or a similarly named type is not.
 func SemanticAstGenericSpecializationConstraintViolation(
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     roles: SemanticAstRoleFacts,
     scopes: SemanticAstFunctionScopeFacts,
     ref facts: SemanticAstGenericSpecializationFacts

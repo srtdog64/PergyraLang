@@ -15,7 +15,7 @@ struct SemanticAstOwnedStringLocalReassignmentFacts {
 }
 
 func SemanticAstOwnedStringLocalReassignmentFactsFromResolvedFacts(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref initializer_types: SemanticAstInitializerTypeFacts,

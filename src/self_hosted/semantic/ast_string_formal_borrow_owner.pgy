@@ -160,7 +160,7 @@ func SemanticAstStringFormalOccurrence(
 // Formal syntax id -> 1 for every borrow-only String formal. A formal that is
 // absent may retain its text.
 func SemanticAstStringFormalBorrowOnlyFacts(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts
 ) -> HashMap<String, Int> {
     var retaining: HashMap<String, Int> = MapNew();

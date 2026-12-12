@@ -557,7 +557,7 @@ func SemanticAstCollectionFocusRecoveryCopiesReady(
 }
 
 func SemanticAstCollectionFocusRecoveryRetiredLocalUseInvalid(
-    artifact: AstTreeArtifact, ref facts: SemanticAstCollectionFocusRecoveryFacts,
+    ref artifact: AstTreeArtifact, ref facts: SemanticAstCollectionFocusRecoveryFacts,
     retired_locals: HashMap<String, Int>, function_id: Int, syntax_id: Int, binding_id: Int
 ) -> Bool
 {

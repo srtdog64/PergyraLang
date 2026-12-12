@@ -12,7 +12,7 @@ import "../array_type_shape_owner.pgy";
 import "ast_expression_storage_place_identity_owner.pgy";
 import "../env_value_owner.pgy";
 func SemanticCompilerRetireArrayStorageCallerReady(
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     function_node_id: Int
 ) -> Bool {
     let index: Option<Int> = SemanticAstFunctionSignatureIndexForNode(

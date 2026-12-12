@@ -80,7 +80,7 @@ func SemanticExpressionGraphPlaceKindsReady(
 }
 
 func SemanticAstAnalysisResolveExpressionPlacesFromAdmittedBody(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     inout analysis: SemanticAstArtifactAnalysis,
     initializer_types: SemanticAstInitializerTypeFacts,
     iteration_types: SemanticAstIterationTypeFacts,

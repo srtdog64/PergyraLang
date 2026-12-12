@@ -211,7 +211,7 @@ func SelfDirDomainAuthorityEdges(
 func SelfDirDomainGraphFactsFromArtifact(
     artifact: AstTreeArtifact,
     rows: SelfMirDeclarationRows,
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     ref intent_signatures: SemanticAstIntentSignatureFacts,
     intent_transitions: SemanticAstIntentTransitionFacts,
     ref expression_surfaces: SemanticAstExpressionSurfaceFacts,

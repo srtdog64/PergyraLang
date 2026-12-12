@@ -23,7 +23,7 @@ func SemanticAstIndexedStringBorrowBuiltinCloneResult(ref graph: SemanticExpress
 }
 
 func SemanticAstIndexedStringBorrowUseAtEvent(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
@@ -215,7 +215,7 @@ func SemanticAstIndexedStringBorrowCompleteValue(
 // argument. A call whose callee releases elements of an argument is an
 // element release (ast_collection_indexed_string_borrow_element_release_owner).
 func SemanticAstIndexedStringBorrowRecordDeepDrop(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts,

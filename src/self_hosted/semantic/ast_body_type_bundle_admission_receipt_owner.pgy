@@ -44,7 +44,7 @@ func SemanticAstBodyTypeBundleAdmissionReceiptFromFacts(
 
 func SemanticAstBodyTypeBundleAdmissionReceiptReadyFor(
     receipt: SemanticAstBodyTypeBundleAdmissionReceipt,
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref analysis: SemanticAstArtifactAnalysis,
     ref bundle: SemanticAstBodyTypeBundle
 ) -> Bool {

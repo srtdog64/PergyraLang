@@ -86,7 +86,7 @@ func SemanticAstCapabilityCallableIndexForNode(
 }
 
 func SemanticAstCapabilityCallGraphFromSignatures(
-    artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis
+    ref artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis
 ) -> SemanticAstCapabilityCallGraph {
     let empty: Array<Int> = [];
     let bools: Array<Bool> = [];
@@ -203,7 +203,7 @@ func SemanticAstCapabilityCallGraphFromSignatures(
 // identity, because the arena reserves call target syntax ids for call nodes.
 // Recover the implementing method so its authority joins the caller's.
 func SemanticAstCapabilityRoleOperatorTargetNode(
-    signatures: SemanticAstFunctionSignatureFacts, name: String
+    ref signatures: SemanticAstFunctionSignatureFacts, name: String
 ) -> Int {
     let identity: SemanticRoleOperatorTargetIdentity =
         SemanticRoleOperatorTargetIdentityFromName(name);
@@ -226,7 +226,7 @@ func SemanticAstCapabilityRoleOperatorTargetNode(
 
 func SemanticAstCapabilityObserveCallRange(
     ref graph: SemanticExpressionGraphFacts, ref roots: SemanticCallSpineRoots,
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructor_targets: SemanticConstructorTargetIdentities,
     start_node: Int, end_node: Int, callable_index: Int,
     inout state: SemanticAstCapabilityCallGraph

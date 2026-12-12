@@ -144,7 +144,7 @@ func SemanticExpressionCallReturnProjectionAt(
 }
 
 func SemanticAstAnalysisResolveCallReturnTypes(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     inout analysis: SemanticAstArtifactAnalysis,
     ref generic_specializations: SemanticAstGenericSpecializationFacts
 ) -> Bool {

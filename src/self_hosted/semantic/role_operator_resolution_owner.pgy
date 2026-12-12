@@ -48,7 +48,7 @@ func SemanticExpressionGraphRoleOperatorTargetsReady(
 }
 
 func SemanticRoleOperatorSignatureShapeAt(
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     signature_index: Int
 ) -> SemanticRoleOperatorSignatureShape {
     let param_count: Option<Int> = SemanticAstFunctionParamCountAt(
@@ -93,7 +93,7 @@ func SemanticRoleOperatorSignatureShapeAt(
 
 func SemanticRoleOperatorAbilitySignatureIndex(
     roles: SemanticAstRoleFacts,
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     ability_name: String,
     method_name: String
 ) -> Option<Int> {
@@ -135,7 +135,7 @@ func SemanticRoleOperatorResolutionForNode(
     node_id: Int,
     ref constructors: SemanticAstNominalConstructorFacts,
     roles: SemanticAstRoleFacts,
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     names: Array<String>,
     types: Array<String>,
     ref function_names: SemanticCallableNameTable,

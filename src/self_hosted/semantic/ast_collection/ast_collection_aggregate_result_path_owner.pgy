@@ -25,7 +25,7 @@ import "ast_collection_surface_order_readiness_owner.pgy";
 // same field of the same root. Other fields remain the responsibility of
 // their own ownership owners; this proof grants no generic fresh assignment.
 func SemanticAstCollectionAggregateStringArraysReconstructedAt(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,
@@ -167,7 +167,7 @@ func SemanticAstCollectionAggregateResultPathFormal(
 // occur under a second holder field. This consumes the existing exclusive-
 // value dependency owner; it does not infer ownership from field names.
 func SemanticAstCollectionAggregateWholeHolderFormalPath(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>,
@@ -384,7 +384,7 @@ func SemanticAstCollectionAggregateCarriedResultPathForArgument(
 // forwarding summaries to the expression returned by the statement. Every
 // intermediate DAG continuation and carrying row must be unique.
 func SemanticAstCollectionAggregateReturnedResultPath(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,

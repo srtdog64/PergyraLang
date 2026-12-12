@@ -15,7 +15,7 @@ struct SemanticAstCollectionConstructorFieldIdentity {
 }
 
 func SemanticAstCollectionConstructorStorageEscapeField(
-    artifact: AstTreeArtifact, ref constructors: SemanticAstNominalConstructorFacts,
+    ref artifact: AstTreeArtifact, ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, surface: Int,
     edge: SemanticCallArgumentEdgeView

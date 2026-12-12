@@ -3,7 +3,7 @@ import "ast_collection_formal_execution_context_owner.pgy";
 import "ast_collection_formal_effect_identity_owner.pgy";
 
 func SemanticAstCollectionOwnedPushLeafFormals(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref contexts: SemanticAstCollectionFormalExecutionContexts,
     ref inventory: SemanticAstCollectionFormalEffectInventory,
     ref effects: HashMap<String, Int>,

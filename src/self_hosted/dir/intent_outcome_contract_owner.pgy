@@ -8,7 +8,7 @@ import "intent_step_fact_owner.pgy";
 
 func SelfDirIntentStepOutcomeContractReady(
     artifact: AstTreeArtifact,
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     ref intent_signatures: SemanticAstIntentSignatureFacts,
     participants: SelfDirIntentParticipantFacts,
     participant_starts: Array<Int>,

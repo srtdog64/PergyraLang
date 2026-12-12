@@ -80,7 +80,7 @@ func SemanticAstIntentTransitionFactsError(
 
 func SemanticAstIntentTransitionFactsFromArtifact(
     artifact: AstTreeArtifact,
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     ref intent_signatures: SemanticAstIntentSignatureFacts
 ) -> SemanticAstIntentTransitionFacts {
     let enums: SemanticAstEnumFacts = SemanticAstEnumFactsFromArtifact(artifact);

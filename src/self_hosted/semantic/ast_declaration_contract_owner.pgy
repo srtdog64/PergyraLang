@@ -57,7 +57,7 @@ func SemanticAstEnumDeclarationNode(enums: SemanticAstEnumFacts, enum_name: Stri
 // The first top-level function whose name a bare enum variant owns, or -1.
 // The callable table keeps the variant's row, so this is where it is refused.
 func SemanticAstEnumVariantFunctionClashRow(
-    signatures: SemanticAstFunctionSignatureFacts, enums: SemanticAstEnumFacts
+    ref signatures: SemanticAstFunctionSignatureFacts, enums: SemanticAstEnumFacts
 ) -> Int {
     var row: Int = 0;
     while row < ArrayLength(signatures.names) {
@@ -71,7 +71,7 @@ func SemanticAstEnumVariantFunctionClashRow(
 }
 
 func SemanticAstDeclarationContractVerdictFrom(
-    signatures: SemanticAstFunctionSignatureFacts, enums: SemanticAstEnumFacts
+    ref signatures: SemanticAstFunctionSignatureFacts, enums: SemanticAstEnumFacts
 ) -> SemanticAstDeclarationContractVerdict {
     let row: Int = SemanticAstEnumVariantRedeclarationRow(enums);
     if row >= 0 {

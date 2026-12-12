@@ -9,7 +9,7 @@ struct SemanticAstCollectionMemberRootIdentity {
 }
 
 func SemanticAstCollectionMemberRootIdentityForNode(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref resolved_leaf_types: Array<String>,
     function_node_id: Int, use_node_id: Int,

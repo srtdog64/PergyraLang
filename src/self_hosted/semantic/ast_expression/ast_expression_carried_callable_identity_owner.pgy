@@ -7,7 +7,7 @@ import "../ast_callable_type_shape_owner.pgy";
 import "../callable_resolution_owner.pgy";
 
 func SemanticExpressionFormalParameterCarriedIdentityReady(
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     parameter_node_id: Int, parameter_ordinal: Int,
     parameter_name: String
 ) -> Bool {
@@ -73,7 +73,7 @@ func SemanticExpressionDeclaredFunctionSyntaxId(
 
 func SemanticExpressionDeclaredCallableSyntaxId(
     signatures: SemanticAstFunctionSignatureFacts,
-    intents: SemanticAstIntentSignatureFacts,
+    ref intents: SemanticAstIntentSignatureFacts,
     target_name: String
 ) -> Result<Int> {
     if !intents.ok || ArrayLength(intents.names) !=
@@ -107,7 +107,7 @@ func SemanticExpressionDeclaredCallableSyntaxId(
 
 func SemanticExpressionDeclaredCallableTargetExists(
     signatures: SemanticAstFunctionSignatureFacts,
-    intents: SemanticAstIntentSignatureFacts,
+    ref intents: SemanticAstIntentSignatureFacts,
     target_name: String
 ) -> Bool {
     let syntax_id: Result<Int> = SemanticExpressionDeclaredCallableSyntaxId(
@@ -117,7 +117,7 @@ func SemanticExpressionDeclaredCallableTargetExists(
 
 func SemanticExpressionDeclaredCallableCarriedIdentityReady(
     signatures: SemanticAstFunctionSignatureFacts,
-    intents: SemanticAstIntentSignatureFacts,
+    ref intents: SemanticAstIntentSignatureFacts,
     target_name: String, target_node_id: Int
 ) -> Bool {
     let syntax_id: Result<Int> = SemanticExpressionDeclaredCallableSyntaxId(

@@ -11,7 +11,7 @@ import "ast_initializer_type_function_table_bridge_owner.pgy";
 import "ast_expression/ast_expression_typed_binding_owner.pgy";
 
 func SemanticAstInitializerTypeFactsRefinedByIterationsFromAdmittedFactsWithFunctionTables(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     signatures: SemanticAstFunctionSignatureFacts,
     constructors: SemanticAstNominalConstructorFacts,
     locals: SemanticAstLocalBindingFacts,

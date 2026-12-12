@@ -41,7 +41,7 @@ func SemanticAstZoneValueCarriageVerdictError(code: String, message: String, syn
         empty_starts, empty_counts, empty_paths, empty_parameter_ids);
 }
 
-func SemanticAstZoneValueCarriageFactsReady(artifact: AstTreeArtifact,
+func SemanticAstZoneValueCarriageFactsReady(ref artifact: AstTreeArtifact,
     ref constructors: SemanticAstNominalConstructorFacts, locals: SemanticAstLocalBindingFacts,
     initializer_types: SemanticAstInitializerTypeFacts, assignments: SemanticAstAssignmentFacts,
     ref assignment_types: SemanticAstAssignmentTypeFacts, ref expression_surfaces: SemanticAstExpressionSurfaceFacts
@@ -60,7 +60,7 @@ func SemanticAstZoneValueCarriageFactsReady(artifact: AstTreeArtifact,
             expression_surfaces.expression_graph);
 }
 
-func SemanticAstZoneValueCarriageVerdictFromAdmittedFacts(artifact: AstTreeArtifact,
+func SemanticAstZoneValueCarriageVerdictFromAdmittedFacts(ref artifact: AstTreeArtifact,
     ref constructors: SemanticAstNominalConstructorFacts, locals: SemanticAstLocalBindingFacts,
     initializer_types: SemanticAstInitializerTypeFacts, assignments: SemanticAstAssignmentFacts,
     ref assignment_types: SemanticAstAssignmentTypeFacts, ref expression_surfaces: SemanticAstExpressionSurfaceFacts,

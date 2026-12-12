@@ -9,7 +9,7 @@ import "ast_collection_aggregate_field_entry_requirement_commit_owner.pgy";
 import "ast_collection_aggregate_field_entry_formal_owner.pgy";
 
 func SemanticAstCollectionAggregateFieldEntryRequirementRecord(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,

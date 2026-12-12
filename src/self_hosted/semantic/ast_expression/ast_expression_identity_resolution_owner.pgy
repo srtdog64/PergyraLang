@@ -10,7 +10,7 @@ import "../ast_numeric_string_allocation_call_owner.pgy";
 import "../ast_builtin_argument_retention_call_fact_owner.pgy";
 import "../../lib/intent_observability_abi_projection_owner.pgy";
 func SemanticExpressionDirectTargetSyntaxId(
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     target_name: String
 ) -> Int {
     var found: Int = 0; var matches: Int = 0;
@@ -36,7 +36,7 @@ func SemanticExpressionDirectTargetSyntaxId(
     return found;
 }
 func SemanticExpressionFormalParameterOrdinal(
-    signatures: SemanticAstFunctionSignatureFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     function_node_id: Int, binding_name: String
 ) -> Int {
     let signature: Option<Int> = SemanticAstFunctionSignatureIndexForNode(
