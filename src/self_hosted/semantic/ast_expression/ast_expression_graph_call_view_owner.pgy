@@ -49,12 +49,21 @@ func SemanticCallSpineRootsFromGraph(
     return SemanticCallSpineRoots(true, roots);
 }
 
-func SemanticCallSpineViewFromGraph(
+// The call and callee nodes of the call spine rooted at `root_id`: the
+// root's call argument rows lead down to one call node, whose callee leads
+// through its generic actuals to a callable callee. This is the one check of
+// a spine's shape; it collects no rows, so a reader that needs only the call
+// and callee nodes allocates nothing.
+struct SemanticCallSpineHead {
+    ok: Bool;
+    call_node: Int;
+    callee_node: Int;
+}
+
+func SemanticCallSpineHeadFromGraph(
     ref graph: SemanticExpressionGraphFacts,
     root_id: Int
-) -> SemanticCallSpineView {
-    var reversed: Array<Int> = [];
-    let no_actuals: Array<String> = [];
+) -> SemanticCallSpineHead {
     var node: Int = root_id;
     var kind: Option<Int> = SemanticExpressionGraphNodeKind(graph, node);
     while IsSome(kind) &&
@@ -66,23 +75,19 @@ func SemanticCallSpineViewFromGraph(
             graph, node
         );
         if !IsSome(argument) || !IsSome(previous) {
-            return SemanticCallSpineView(
-                false, 0, 0, reversed, no_actuals
-            );
+            return SemanticCallSpineHead(false, 0, 0);
         }
-        ArrayPush(reversed, UnwrapOption(argument));
         node = UnwrapOption(previous);
         kind = SemanticExpressionGraphNodeKind(graph, node);
     }
     if !IsSome(kind) || UnwrapOption(kind) != AstExpressionNodeCall() {
-        return SemanticCallSpineView(false, 0, 0, reversed, no_actuals);
+        return SemanticCallSpineHead(false, 0, 0);
     }
     let callee: Option<Int> = SemanticExpressionGraphLeftChild(graph, node);
     if !IsSome(callee) {
-        return SemanticCallSpineView(false, 0, 0, reversed, no_actuals);
+        return SemanticCallSpineHead(false, 0, 0);
     }
     var base_callee: Int = UnwrapOption(callee);
-    var reversed_actuals: Array<String> = [];
     var callee_kind: Option<Int> = SemanticExpressionGraphNodeKind(
         graph, base_callee
     );
@@ -95,9 +100,7 @@ func SemanticCallSpineViewFromGraph(
             graph, base_callee
         );
         if !IsSome(previous_callee) || !IsSome(actual_node) {
-            return SemanticCallSpineView(
-                false, 0, 0, reversed, no_actuals
-            );
+            return SemanticCallSpineHead(false, 0, 0);
         }
         let actual_kind: Option<Int> = SemanticExpressionGraphNodeKind(
             graph, UnwrapOption(actual_node)
@@ -108,27 +111,56 @@ func SemanticCallSpineViewFromGraph(
         if !IsSome(actual_kind) || UnwrapOption(actual_kind) !=
                 AstExpressionNodeGenericTypeActual() ||
             !IsSome(actual_name) || UnwrapOption(actual_name) == "" {
-            return SemanticCallSpineView(
-                false, 0, 0, reversed, no_actuals
-            );
+            return SemanticCallSpineHead(false, 0, 0);
         }
-        ArrayPush(reversed_actuals, UnwrapOption(actual_name));
         base_callee = UnwrapOption(previous_callee);
         callee_kind = SemanticExpressionGraphNodeKind(graph, base_callee);
     }
     if !IsSome(callee_kind) ||
         !AstExpressionNodeIsCallableCallee(UnwrapOption(callee_kind)) ||
         UnwrapOption(callee_kind) == AstExpressionNodeGenericCallee() {
-        return SemanticCallSpineView(false, 0, 0, reversed, no_actuals);
+        return SemanticCallSpineHead(false, 0, 0);
     }
-    // Both rows were collected from the call spine in reverse order.
-    // The permutation owner swaps elements without manufacturing a second
-    // String owner while a hand-written pair of ArraySet calls temporarily
-    // aliases one String backing across two slots.
-    ArrayReverse(reversed);
-    ArrayReverse(reversed_actuals);
+    return SemanticCallSpineHead(true, node, base_callee);
+}
+
+// The call spine with its argument nodes and generic actual type names in
+// source order. Its shape is the head's; a spine the head refuses has no
+// rows.
+func SemanticCallSpineViewFromGraph(
+    ref graph: SemanticExpressionGraphFacts,
+    root_id: Int
+) -> SemanticCallSpineView {
+    var arguments: Array<Int> = [];
+    var actuals: Array<String> = [];
+    let head: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(
+        graph, root_id
+    );
+    if !head.ok {
+        return SemanticCallSpineView(false, 0, 0, arguments, actuals);
+    }
+    // Both rows are collected from the spine in reverse order. The
+    // permutation owner swaps elements without manufacturing a second String
+    // owner while a hand-written pair of ArraySet calls temporarily aliases
+    // one String backing across two slots.
+    var node: Int = root_id;
+    while node != head.call_node {
+        ArrayPush(arguments, UnwrapOption(
+            SemanticExpressionGraphRightChild(graph, node)));
+        node = UnwrapOption(SemanticExpressionGraphLeftChild(graph, node));
+    }
+    var callee: Int = UnwrapOption(
+        SemanticExpressionGraphLeftChild(graph, head.call_node));
+    while callee != head.callee_node {
+        ArrayPush(actuals, UnwrapOption(SemanticExpressionGraphNodeText(
+            graph, UnwrapOption(SemanticExpressionGraphRightChild(
+                graph, callee)))));
+        callee = UnwrapOption(SemanticExpressionGraphLeftChild(graph, callee));
+    }
+    ArrayReverse(arguments);
+    ArrayReverse(actuals);
     return SemanticCallSpineView(
-        true, node, base_callee, reversed, reversed_actuals
+        true, head.call_node, head.callee_node, arguments, actuals
     );
 }
 
