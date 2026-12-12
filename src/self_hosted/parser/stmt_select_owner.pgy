@@ -34,7 +34,7 @@ func ParseSelectStmt(
         if i >= content_extent {
             ParseRefuse(location_context, open_at, "block_unclosed", "construct", "select", "", "");
         }
-        if ParserCharAtWithin(content, content_extent, i) == "}" {
+        if ParserByteIsWithin(content, content_extent, i, "}") {
             i = i + 1;
             break;
         }
@@ -61,8 +61,8 @@ func ParseSelectStmt(
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent,
             LanguageWordEnd(i, LanguageWordId.WordCase));
         var receive_row: String = "";
-        if ParserCharAtWithin(content, content_extent, i) == "<" &&
-            ParserCharAtWithin(content, content_extent, i + 1) == "-" {
+        if ParserByteIsWithin(content, content_extent, i, "<") &&
+            ParserByteIsWithin(content, content_extent, i + 1, "-") {
             ArraySet(cursor_out, 0, i + 2);
             let channel: String = ParseExprFactIn(
                 location_context, content, content_extent, i + 2, cursor_out).text;
@@ -74,8 +74,8 @@ func ParseSelectStmt(
                 "variable name", "select", cursor_out);
             i = ParseExpectInWithin(location_context, content, content_extent, cursor_out[0], "=", "select");
             let receive_at: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-            if ParserCharAtWithin(content, content_extent, receive_at) != "<" ||
-                ParserCharAtWithin(content, content_extent, receive_at + 1) != "-" {
+            if !ParserByteIsWithin(content, content_extent, receive_at, "<") ||
+                !ParserByteIsWithin(content, content_extent, receive_at + 1, "-") {
                 ParseRefuse(location_context, receive_at, "expected_token",
                     "expected", "<-", "construct", "select");
             }

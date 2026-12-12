@@ -109,14 +109,14 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
         }
         i = LanguageWordEnd(i, LanguageWordId.WordSlot);
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-        if ParserCharAtWithin(content, content_extent, i) != "<" {
+        if !ParserByteIsWithin(content, content_extent, i, "<") {
             ParseRefuse(location_context, i, "expected_token", "construct", "with", "source_offset", ToString(i));
         }
         i = i + 1;
         ArraySet(cursor_out, 0, i);
         let with_type: String = ReadType(content, content_extent, i, cursor_out);
         i = cursor_out[0];
-        if ParserCharAtWithin(content, content_extent, i) != ">" {
+        if !ParserByteIsWithin(content, content_extent, i, ">") {
             ParseRefuse(location_context, i, "expected_token", "construct", "with", "source_offset", ToString(i));
         }
         i = i + 1;
@@ -188,7 +188,7 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
                 ParseRefuse(location_context, head_start, "block_unclosed",
                     "construct", "transaction", "source_offset", ToString(head_start));
             }
-            if ParserCharAtWithin(content, content_extent, i) == "}" {
+            if ParserByteIsWithin(content, content_extent, i, "}") {
                 i = i + 1;
                 break;
             }
@@ -267,11 +267,11 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
         // only when it begins on the same source line.
         let fail_cursor: Int = i;
         var reason_start: Int = i;
-        while ParserCharAtWithin(content, content_extent, reason_start) == " " || ParserCharAtWithin(content, content_extent, reason_start) == "\t" || ParserCharAtWithin(content, content_extent, reason_start) == "\r" {
+        while ParserByteIsWithin(content, content_extent, reason_start, " ") || ParserByteIsWithin(content, content_extent, reason_start, "\t") || ParserByteIsWithin(content, content_extent, reason_start, "\r") {
             reason_start = reason_start + 1;
         }
         let fail_out: String = Concat(IndentStr(stmt_indent), "Fail:");
-        if ParserCharAtWithin(content, content_extent, reason_start) == "\n" || ParserCharAtWithin(content, content_extent, reason_start) == ";" || ParserCharAtWithin(content, content_extent, reason_start) == "}" {
+        if ParserByteIsWithin(content, content_extent, reason_start, "\n") || ParserByteIsWithin(content, content_extent, reason_start, ";") || ParserByteIsWithin(content, content_extent, reason_start, "}") {
             i = ParseStatementTerminatorInWithin(location_context, content, content_extent, fail_cursor, "statement");
             ArraySet(cursor_out, 0, i);
             return AppendLine(fail_out, Concat(IndentStr(stmt_indent + 2), "(null)"));
@@ -298,7 +298,7 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
     if MatchLanguageWordWithin(content, content_extent, head_start, LanguageWordId.WordReturn) {
         // `return ;`  or  `return EXPR ;`
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-        if ParserCharAtWithin(content, content_extent, i) == ";" {
+        if ParserByteIsWithin(content, content_extent, i, ";") {
             i = i + 1;
             ArraySet(cursor_out, 0, i);
             return Concat(IndentStr(stmt_indent), "Return");
@@ -324,7 +324,7 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
         // `Let: IDENT = EXPR` (no `:` segment), matching type-inferred
         // bindings. A `var` binding is recorded as `Let: mut IDENT ...`.
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-        if ParserCharAtWithin(content, content_extent, i) == "(" {
+        if ParserByteIsWithin(content, content_extent, i, "(") {
             if head_is_var {
                 ParseRefuse(location_context, head_start, "binding_form_invalid",
                     "form", "var (", "construct", "var");
@@ -359,7 +359,7 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
         var var_type: String = "";
         var has_type: Bool = false;
-        if ParserCharAtWithin(content, content_extent, i) == ":" {
+        if ParserByteIsWithin(content, content_extent, i, ":") {
             i = i + 1;
             ArraySet(cursor_out, 0, i);
             var_type = ReadTypeIn(location_context, content, content_extent, i, cursor_out);
@@ -413,18 +413,19 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
     let peek: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i_after_lhs);
     // The target's semantic type chooses arithmetic or event subscription.
     // Both retain one target graph and one value graph through parsing.
-    let first: String = ParserCharAtWithin(content, content_extent, peek);
-    let second: String = ParserCharAtWithin(content, content_extent, peek + 1);
+    let first: Int = CharCode(content, content_extent, peek);
+    let second_is_eq: Bool = ParserByteIsWithin(content, content_extent, peek + 1, "=");
     var assignment_token: String = "";
-    if first == "=" && second != "=" { assignment_token = "="; }
-    else if second == "=" && (first == "+" || first == "-" ||
-        first == "*" || first == "/" || first == "%") {
-        assignment_token = Concat(first, "=");
-    }
+    if first == SourceByteOf("=") && !second_is_eq { assignment_token = "="; }
+    else if second_is_eq && first == SourceByteOf("+") { assignment_token = "+="; }
+    else if second_is_eq && first == SourceByteOf("-") { assignment_token = "-="; }
+    else if second_is_eq && first == SourceByteOf("*") { assignment_token = "*="; }
+    else if second_is_eq && first == SourceByteOf("/") { assignment_token = "/="; }
+    else if second_is_eq && first == SourceByteOf("%") { assignment_token = "%="; }
     // Channel send statement: `LHS <- RHS ;` emits
     //   ChannelSend: LHS <- RHS
     // at the statement indent.
-    if ParserCharAtWithin(content, content_extent, peek) == "<" && ParserCharAtWithin(content, content_extent, peek + 1) == "-" {
+    if ParserByteIsWithin(content, content_extent, peek, "<") && ParserByteIsWithin(content, content_extent, peek + 1, "-") {
         i = peek + 2;
         ArraySet(cursor_out, 0, i);
         let send_rhs: String = ParseExprFactIn(location_context, content, content_extent, i, cursor_out).text;
@@ -612,7 +613,7 @@ func ParseBlockStatementsObserved(
             ParseRefuse(location_context, block_start, "block_unclosed",
                 "construct", "block", "source_offset", ToString(block_start));
         }
-        if ParserCharAtWithin(content, n, i) == "}" {
+        if ParserByteIsWithin(content, n, i, "}") {
             i = i + 1;
             ArraySet(cursor_out, 0, i);
             return StringJoin(statements, "\n");

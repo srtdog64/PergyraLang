@@ -53,7 +53,7 @@ func ParseZoneSlotGroupRows(
         ArrayPush(names, ParseNameIn(context, content, i,
             "slot name in group", "zone_slot_group", cursor_out));
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, cursor_out[0]);
-        if ParserCharAtWithin(content, content_extent, i) != "," {
+        if !ParserByteIsWithin(content, content_extent, i, ",") {
             break;
         }
         i = i + 1;

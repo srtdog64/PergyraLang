@@ -67,7 +67,7 @@ func ParseRoleDecl(
         if i >= n {
             ParseRefuse(location_context, open_at, "block_unclosed", "construct", "role", "", "");
         }
-        if ParserCharAtWithin(content, n, i) == "}" {
+        if ParserByteIsWithin(content, n, i, "}") {
             i = i + 1;
             break;
         }
@@ -120,7 +120,7 @@ func ParseRoleDecl(
                 ParseRefuse(location_context, included_at, "type_name_invalid", "construct", "role_include", "", "");
             }
             i = SkipWhitespaceAndCommentsWithin(content, n, n, cursor_out[0]);
-            if ParserCharAtWithin(content, n, i) == ";" { i = i + 1; }
+            if ParserByteIsWithin(content, n, i, ";") { i = i + 1; }
             include_rows = AppendLine(include_rows, Concat("    Include role ", included));
             continue;
         }
@@ -152,7 +152,7 @@ func ParseRoleDecl(
             if i >= n {
                 ParseRefuse(location_context, impl_open_at, "block_unclosed", "construct", "role_impl", "", "");
             }
-            if ParserCharAtWithin(content, n, i) == "}" {
+            if ParserByteIsWithin(content, n, i, "}") {
                 i = i + 1;
                 break;
             }

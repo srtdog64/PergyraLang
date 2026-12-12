@@ -4,9 +4,10 @@ import "../lib/source_scan_owner.pgy";
 import "../lib/string_window_within.pgy";
 
 func SemanticArrayElementType(type_name: String) -> Option<String> {
-    if StringLength(type_name) >= 8 && StartsWith(type_name, "Array<") &&
-        SourceCharAt(type_name, StringLength(type_name) - 1) == ">" {
-        return Some(Substring(type_name, 6, StringLength(type_name) - 7));
+    let length: Int = StringLength(type_name);
+    if length >= 8 && StartsWith(type_name, "Array<") &&
+        CharCode(type_name, length, length - 1) == SourceByteOf(">") {
+        return Some(Substring(type_name, 6, length - 7));
     }
     return None;
 }

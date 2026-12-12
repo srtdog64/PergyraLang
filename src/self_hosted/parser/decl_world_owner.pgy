@@ -25,7 +25,7 @@ func ParseWorldDecl(
     let n: Int = StringLength(content);
     var i: Int = SkipWhitespaceAndCommentsWithin(content, n, n, LanguageWordEnd(start, LanguageWordId.WordWorld));
     let world_name: String = ReadIdentWithin(content, n, i, cursor_out);
-    if world_name == "" || IsDigit(ParserCharAtWithin(content, n, i)) ||
+    if world_name == "" || SourceByteIsDigit(CharCode(content, n, i)) ||
         ParserBindingNameReserved(world_name) {
         ParseRefuse(location_context, i, "declaration_name_missing", "construct", "World", "", "");
     }
@@ -45,7 +45,7 @@ func ParseWorldDecl(
         if i >= n {
             ParseRefuse(location_context, open_at, "block_unclosed", "construct", "World", "", "");
         }
-        if ParserCharAtWithin(content, n, i) == "}" {
+        if ParserByteIsWithin(content, n, i, "}") {
             i = i + 1;
             break;
         }
@@ -99,7 +99,7 @@ func ParseWorldDecl(
             }
             var shared_row: String = Concat("    Shared: ", Concat(field_name, Concat(": ", field_type)));
             i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
-            if ParserCharAtWithin(content, n, i) == "=" {
+            if ParserByteIsWithin(content, n, i, "=") {
                 ArraySet(cursor_out, 0, i + 1);
                 shared_row = Concat(shared_row, Concat(" = ",
                     ParseExprFactIn(location_context, content, n, i + 1, cursor_out).text));
@@ -120,7 +120,7 @@ func ParseWorldDecl(
         }
         // Native ends every non-method member at an optional `;`.
         i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
-        if ParserCharAtWithin(content, n, i) == ";" {
+        if ParserByteIsWithin(content, n, i, ";") {
             i = i + 1;
         }
     }

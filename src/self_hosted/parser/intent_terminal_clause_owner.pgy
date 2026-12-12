@@ -22,7 +22,7 @@ func ParseIntentTerminalClause(
     var i: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, start);
     let step_offset: Int = i;
     var step_name: String = "";
-    if ParserCharAtWithin(content, content_extent, i) != ":" {
+    if !ParserByteIsWithin(content, content_extent, i, ":") {
         ArraySet(cursor_out, 0, i);
         step_name = ReadIdentWithin(content, content_extent, i, cursor_out);
         i = cursor_out[0];

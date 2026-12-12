@@ -28,7 +28,7 @@ func ParseIntentDecl(content: String, start: Int, inout cursor_out: Array<Int>, 
             "name", intent_name, "construct", "intent");
     }
     i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
-    if ParserCharAtWithin(content, n, i) == "{" {
+    if ParserByteIsWithin(content, n, i, "{") {
         ParseRefuse(location_context, i, "surface_not_covered", "surface", "intent without a parameter list", "construct", "intent");
     }
     i = ParseExpectInWithin(location_context, content, n, i, "(", "intent");
@@ -36,7 +36,7 @@ func ParseIntentDecl(content: String, start: Int, inout cursor_out: Array<Int>, 
     // the semantic signature owner consume this same positional contract.
     var parameter_lines: Array<String> = [];
     i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
-    if ParserCharAtWithin(content, n, i) != ")" {
+    if !ParserByteIsWithin(content, n, i, ")") {
         while true {
             i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
             ArraySet(cursor_out, 0, i);
@@ -63,7 +63,7 @@ func ParseIntentDecl(content: String, start: Int, inout cursor_out: Array<Int>, 
             // graph has registered every subject and zone declaration.
             ArrayPush(parameter_lines, Concat("IntentBinding: ", row));
             i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
-            if ParserCharAtWithin(content, n, i) == "," {
+            if ParserByteIsWithin(content, n, i, ",") {
                 i = i + 1;
                 continue;
             }
@@ -73,7 +73,7 @@ func ParseIntentDecl(content: String, start: Int, inout cursor_out: Array<Int>, 
     i = ParseExpectInWithin(location_context, content, n, i, ")", "intent");
     var intent_return_type: String = "";
     i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
-    if ParserCharAtWithin(content, n, i) == "-" && ParserCharAtWithin(content, n, i + 1) == ">" {
+    if ParserByteIsWithin(content, n, i, "-") && ParserByteIsWithin(content, n, i + 1, ">") {
         i = i + 2;
         i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
         ArraySet(cursor_out, 0, i);
@@ -142,7 +142,7 @@ func ParseIntentDecl(content: String, start: Int, inout cursor_out: Array<Int>, 
         if i >= n {
             ParseRefuse(location_context, open_at, "block_unclosed", "construct", "intent", "", "");
         }
-        if ParserCharAtWithin(content, n, i) == "}" {
+        if ParserByteIsWithin(content, n, i, "}") {
             i = i + 1;
             break;
         }
@@ -274,7 +274,7 @@ func ParseIntentDecl(content: String, start: Int, inout cursor_out: Array<Int>, 
                 if i >= n {
                     ParseRefuse(location_context, step_open_at, "block_unclosed", "construct", "intent_step", "", "");
                 }
-                if ParserCharAtWithin(content, n, i) == "}" {
+                if ParserByteIsWithin(content, n, i, "}") {
                     i = i + 1;
                     break;
                 }
@@ -295,7 +295,7 @@ func ParseIntentDecl(content: String, start: Int, inout cursor_out: Array<Int>, 
                     is_transfer = true;
                 } else if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordTransfer) {
                     let peek_colon: Int = SkipWhitespaceAndCommentsWithin(content, n, n, i);
-                    if ParserCharAtWithin(content, n, peek_colon) != ":" {
+                    if !ParserByteIsWithin(content, n, peek_colon, ":") {
                         is_transfer = true;
                     }
                 }
@@ -353,7 +353,7 @@ func ParseIntentDecl(content: String, start: Int, inout cursor_out: Array<Int>, 
                 }
                 if on_clause {
                     let on_head: Int = SkipWhitespaceAndCommentsWithin(content, n, n, i);
-                    let binds_outcome: Bool = ParserCharAtWithin(content, n, on_head) != ":";
+                    let binds_outcome: Bool = !ParserByteIsWithin(content, n, on_head, ":");
                     // Native binds one outcome but keeps every `on:` expression; this parser carries one.
                     if s_on_seen && binds_outcome && s_outcome != "" {
                         ParseRefuse(location_context, clause_start, "declaration_clause_duplicate", "clause", "on outcome binding", "construct", "intent_step");
@@ -376,7 +376,7 @@ func ParseIntentDecl(content: String, start: Int, inout cursor_out: Array<Int>, 
                 if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordTransfer) {
                     i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
                     let t_start: Int = i;
-                    while i < n && ParserCharAtWithin(content, n, i) != ";" {
+                    while i < n && !ParserByteIsWithin(content, n, i, ";") {
                         i = i + 1;
                     }
                     val = Substring(content, t_start, i - t_start);

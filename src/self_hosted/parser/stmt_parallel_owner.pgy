@@ -29,7 +29,7 @@ func ParseParallelStmt(
     i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
     // The join form `parallel (x in xs) [join with MODE] { body }` prints its
     // body as one Block under `Parallel:`; native's tree omits the header.
-    if ParserCharAtWithin(content, content_extent, i) == "(" {
+    if ParserByteIsWithin(content, content_extent, i, "(") {
         let header: ParserParallelJoinHeader = ParserParallelJoinHeaderAt(content, content_extent, i);
         if !header.ok && header.expected == "" {
             ParseExpressionRefuse(location_context, header.failure, header.at, "parallel_join");
@@ -62,13 +62,13 @@ func ParseParallelStmt(
             ParseRefuse(location_context, body_start, "block_unclosed",
                 "construct", "block", "source_offset", ToString(body_start));
         }
-        if ParserCharAtWithin(content, content_extent, i) == "}" {
+        if ParserByteIsWithin(content, content_extent, i, "}") {
             i = i + 1;
             break;
         }
         ArraySet(cursor_out, 0, i);
         var task: String = "";
-        if ParserCharAtWithin(content, content_extent, i) == "{" {
+        if ParserByteIsWithin(content, content_extent, i, "{") {
             let arm_body: String = ParseBlockObserved(
                 content, i, cursor_out, stmt_indent + 4, expression_graphs,
                 location_context, source_locations

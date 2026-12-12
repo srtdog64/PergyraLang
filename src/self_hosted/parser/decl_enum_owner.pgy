@@ -40,7 +40,7 @@ func ParseEnumDecl(
         if i >= n {
             ParseRefuse(location_context, open_at, "block_unclosed", "construct", "enum", "", "");
         }
-        if ParserCharAtWithin(content, n, i) == "}" {
+        if ParserByteIsWithin(content, n, i, "}") {
             i = i + 1;
             break;
         }
@@ -68,12 +68,12 @@ func ParseEnumDecl(
         }
         var variant_text: String = v_name;
         i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
-        if ParserCharAtWithin(content, n, i) == "(" {
+        if ParserByteIsWithin(content, n, i, "(") {
             i = i + 1;
             var params: String = "";
             while true {
                 i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
-                if ParserCharAtWithin(content, n, i) == ")" {
+                if ParserByteIsWithin(content, n, i, ")") {
                     i = i + 1;
                     break;
                 }
@@ -84,7 +84,7 @@ func ParseEnumDecl(
                     content, cursor_out[0]
                 );
                 if StringLength(possible_label) > 0 &&
-                    ParserCharAtWithin(content, n, after_label) == ":" {
+                    ParserByteIsWithin(content, n, after_label, ":") {
                     i = after_label + 1;
                 } else {
                     i = type_start;
@@ -101,11 +101,11 @@ func ParseEnumDecl(
                     params = Concat(params, Concat(", ", param_type));
                 }
                 i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
-                if ParserCharAtWithin(content, n, i) == "," {
+                if ParserByteIsWithin(content, n, i, ",") {
                     i = i + 1;
                     continue;
                 }
-                if ParserCharAtWithin(content, n, i) != ")" {
+                if !ParserByteIsWithin(content, n, i, ")") {
                     ParseRefuse(location_context, i, "expected_token", "expected", ")", "construct", "enum_variant");
                 }
             }
@@ -119,7 +119,7 @@ func ParseEnumDecl(
             variants = Concat(variants, Concat(", ", variant_text));
         }
         i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
-        if ParserCharAtWithin(content, n, i) == "," {
+        if ParserByteIsWithin(content, n, i, ",") {
             i = i + 1;
             continue;
         }

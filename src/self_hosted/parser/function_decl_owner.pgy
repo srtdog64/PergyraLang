@@ -203,7 +203,7 @@ func ParseFunctionObserved(
     i = ParseExpectInWithin(location_context, content, content_extent, i, "(", "function");
     var param_lines: Array<String> = [];
     i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-    if ParserCharAtWithin(content, content_extent, i) != ")" {
+    if !ParserByteIsWithin(content, content_extent, i, ")") {
         while true {
             i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
             var param_mode_prefix: String = "";
@@ -219,7 +219,7 @@ func ParseFunctionObserved(
                 param_mode_prefix = "ref ";
                 i = LanguageWordEnd(i, LanguageWordId.WordRef);
                 i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-            } else if ParserCharAtWithin(content, content_extent, i) == "&" {
+            } else if ParserByteIsWithin(content, content_extent, i, "&") {
                 param_mode_prefix = "ref ";
                 i = i + 1;
                 i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
@@ -240,10 +240,10 @@ func ParseFunctionObserved(
             // `self` row when the name is `self` and the next char is
             // not `:`.
             let after_pname: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-            if p_name == "self" && ParserCharAtWithin(content, content_extent, after_pname) != ":" {
+            if p_name == "self" && !ParserByteIsWithin(content, content_extent, after_pname, ":") {
                 ArrayPush(param_lines, Concat(IndentStr(base_indent + 4), Concat(param_mode_prefix, "self")));
                 i = after_pname;
-                if ParserCharAtWithin(content, content_extent, i) == "," {
+                if ParserByteIsWithin(content, content_extent, i, ",") {
                     i = i + 1;
                     continue;
                 }
@@ -259,7 +259,7 @@ func ParseFunctionObserved(
             }
             ArrayPush(param_lines, Concat(IndentStr(base_indent + 4), Concat(param_mode_prefix, Concat(p_name, Concat(": ", p_type)))));
             i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-            if ParserCharAtWithin(content, content_extent, i) == "," {
+            if ParserByteIsWithin(content, content_extent, i, ",") {
                 i = i + 1;
                 continue;
             }
@@ -289,7 +289,7 @@ func ParseFunctionObserved(
     let is_action: Bool = fn_word == LanguageWordId.WordAction;
     if !signature_done {
     i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-    if ParserCharAtWithin(content, content_extent, i) == "-" && ParserCharAtWithin(content, content_extent, i + 1) == ">" {
+    if ParserByteIsWithin(content, content_extent, i, "-") && ParserByteIsWithin(content, content_extent, i + 1, ">") {
         i = i + 2;
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
         ArraySet(cursor_out, 0, i);
@@ -321,7 +321,7 @@ func ParseFunctionObserved(
             i = cursor_out[0];
             while true {
                 i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-                if ParserCharAtWithin(content, content_extent, i) == "," {
+                if ParserByteIsWithin(content, content_extent, i, ",") {
                     i = i + 1;
                     i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
                     ArraySet(cursor_out, 0, i);
@@ -369,7 +369,7 @@ func ParseFunctionObserved(
                 if StringLength(auth_by) == 0 { Exit(1); }
                 while true {
                     i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-                    if ParserCharAtWithin(content, content_extent, i) == "," {
+                    if ParserByteIsWithin(content, content_extent, i, ",") {
                         i = i + 1;
                         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
                         ArraySet(cursor_out, 0, i);
@@ -411,7 +411,7 @@ func ParseFunctionObserved(
                     // Look for the next `,` without moving past a line end
                     // that may close an ability signature.
                     let after_name: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-                    if ParserCharAtWithin(content, content_extent, after_name) == "," {
+                    if ParserByteIsWithin(content, content_extent, after_name, ",") {
                         i = after_name + 1;
                         continue;
                     }
@@ -436,7 +436,7 @@ func ParseFunctionObserved(
                     // Look for the next `,` without moving past a line end
                     // that may close an ability signature.
                     let after_name: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-                    if ParserCharAtWithin(content, content_extent, after_name) == "," {
+                    if ParserByteIsWithin(content, content_extent, after_name, ",") {
                         i = after_name + 1;
                         continue;
                     }
@@ -449,7 +449,7 @@ func ParseFunctionObserved(
             let where_start: Int = i;
             i = LanguageWordEnd(i, LanguageWordId.WordWhere);
             let n_content: Int = StringLength(content);
-            while i < n_content && ParserCharAtWithin(content, content_extent, i) != "{" && ParserCharAtWithin(content, content_extent, i) != ";" {
+            while i < n_content && !ParserByteIsWithin(content, content_extent, i, "{") && !ParserByteIsWithin(content, content_extent, i, ";") {
                 i = i + 1;
             }
             constraint_clause = StringTrim(Substring(content, where_start, i - where_start));

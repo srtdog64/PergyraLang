@@ -35,6 +35,14 @@ func ParserCharAtWithin(s: String, s_extent: Int, i: Int) -> String {
     return CharAtN(s, s_extent, i);
 }
 
+// Whether the byte at `i` within the extent is the one byte of `ch`; false
+// outside the extent, as comparing ParserCharAtWithin's "" there is. The byte
+// is read in place: ParserCharAtWithin copies it into a new string, which
+// the parser's one-byte tests never free.
+func ParserByteIsWithin(s: String, s_extent: Int, i: Int, ch: String) -> Bool {
+    return CharCode(s, s_extent, i) == SourceByteOf(ch);
+}
+
 // Read an identifier (sequence of alphanum/underscore). Returns the
 // identifier text; advances the cursor by storing in an out-array of 1.
 func ReadIdent(content: String, start: Int, inout cursor_out: Array<Int>) -> String {

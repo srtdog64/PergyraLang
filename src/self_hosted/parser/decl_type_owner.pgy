@@ -25,7 +25,7 @@ func ParseTypeDecl(content: String, start: Int, inout cursor_out: Array<Int>, de
     }
     i = ParseExpectInWithin(location_context, content, n, i, "=", "type");
     i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
-    if ParserCharAtWithin(content, n, i) == "{" {
+    if ParserByteIsWithin(content, n, i, "{") {
         let open_at: Int = i;
         i = i + 1;
         var alias_fields: String = "";
@@ -34,7 +34,7 @@ func ParseTypeDecl(content: String, start: Int, inout cursor_out: Array<Int>, de
             if i >= n {
                 ParseRefuse(location_context, open_at, "block_unclosed", "construct", "type", "", "");
             }
-            if ParserCharAtWithin(content, n, i) == "}" {
+            if ParserByteIsWithin(content, n, i, "}") {
                 i = i + 1;
                 break;
             }
@@ -53,9 +53,9 @@ func ParseTypeDecl(content: String, start: Int, inout cursor_out: Array<Int>, de
             }
             alias_fields = AppendLine(alias_fields, Concat("      ", Concat(af_name, Concat(": ", af_type))));
             i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
-            if ParserCharAtWithin(content, n, i) == "," || ParserCharAtWithin(content, n, i) == ";" {
+            if ParserByteIsWithin(content, n, i, ",") || ParserByteIsWithin(content, n, i, ";") {
                 i = i + 1;
-            } else if ParserCharAtWithin(content, n, i) != "}" {
+            } else if !ParserByteIsWithin(content, n, i, "}") {
                 ParseRefuse(location_context, i, "expected_token", "expected", ", or }", "construct", "type");
             }
         }

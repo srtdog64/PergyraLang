@@ -48,7 +48,7 @@ func ParseZoneDecl(
         if i >= n {
             ParseRefuse(location_context, open_at, "block_unclosed", "construct", "zone", "", "");
         }
-        if ParserCharAtWithin(content, n, i) == "}" {
+        if ParserByteIsWithin(content, n, i, "}") {
             i = i + 1;
             break;
         }
@@ -65,14 +65,14 @@ func ParseZoneDecl(
                 ParseRefuse(location_context, i, "expected_token", "expected", "unsafe", "construct", "zone_forbids");
             }
             i = SkipWhitespaceAndCommentsWithin(content, n, n, LanguageWordEnd(i, LanguageWordId.WordUnsafe));
-            if ParserCharAtWithin(content, n, i) == ";" { i = i + 1; }
+            if ParserByteIsWithin(content, n, i, ";") { i = i + 1; }
             continue;
         }
         let group: ParserZoneSlotGroupRows =
             ParseZoneSlotGroupRows(location_context, content, n, i, cursor_out);
         if group.present {
             i = SkipWhitespaceAndCommentsWithin(content, n, n, cursor_out[0]);
-            if ParserCharAtWithin(content, n, i) == ";" { i = i + 1; }
+            if ParserByteIsWithin(content, n, i, ";") { i = i + 1; }
             if group.layer {
                 layer_accum = AppendLine(layer_accum, group.tree_rows);
             } else {
@@ -122,7 +122,7 @@ func ParseZoneDecl(
 	                            "subject slot name", "zone_apply", cursor_out);
 	                        i = cursor_out[0];
 	                    }
-	                    if i < n && ParserCharAtWithin(content, n, i) == ";" {
+	                    if i < n && ParserByteIsWithin(content, n, i, ";") {
 	                        i = i + 1;
 	                    }
 	                    var apply_row: String = Concat("    Apply: ", Concat(a_eff, Concat(" -> ", a_dest)));
@@ -155,7 +155,7 @@ func ParseZoneDecl(
 	                            "subject slot name", "zone_link", cursor_out);
 	                        i = cursor_out[0];
 	                    }
-	                    if i < n && ParserCharAtWithin(content, n, i) == ";" {
+	                    if i < n && ParserByteIsWithin(content, n, i, ";") {
 	                        i = i + 1;
 	                    }
 	                    var link_row: String = Concat("    Link: ", Concat(l_rel, Concat(" between ", Concat(l_p1, Concat(", ", l_p2)))));
@@ -182,7 +182,7 @@ func ParseZoneDecl(
             }
             i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
             var default_text: String = "";
-            if ParserCharAtWithin(content, n, i) == "=" {
+            if ParserByteIsWithin(content, n, i, "=") {
                 i = i + 1;
                 ArraySet(cursor_out, 0, i);
                 default_text = ParseExprFactIn(location_context, content, n, i, cursor_out).text;
@@ -230,16 +230,16 @@ func ParseZoneDecl(
                 ParseRefuse(location_context, st_start, "expected_token", "expected", "effect or relation", "construct", "zone_state");
             }
             i = st_start;
-            while i < n && ParserCharAtWithin(content, n, i) != ";" &&
-                ParserCharAtWithin(content, n, i) != "\n" &&
-                ParserCharAtWithin(content, n, i) != "\r" &&
-                ParserCharAtWithin(content, n, i) != "}" {
+            while i < n && !ParserByteIsWithin(content, n, i, ";") &&
+                !ParserByteIsWithin(content, n, i, "\n") &&
+                !ParserByteIsWithin(content, n, i, "\r") &&
+                !ParserByteIsWithin(content, n, i, "}") {
                 i = i + 1;
             }
             let st_val: String = StringTrim(
                 Substring(content, st_start, i - st_start)
             );
-            if i < n && ParserCharAtWithin(content, n, i) == ";" { i = i + 1; }
+            if i < n && ParserByteIsWithin(content, n, i, ";") { i = i + 1; }
             state_accum = AppendLine(state_accum, Concat("    State: ", Concat(st_name, Concat(": ", st_val))));
             continue;
         } else if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordRefresh) || MatchLanguageWordWithin(content, n, i, LanguageWordId.WordPublish) ||
@@ -266,14 +266,14 @@ func ParseZoneDecl(
             i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
             let list_start: Int = i;
             var target_count: Int = 0;
-            if ParserCharAtWithin(content, n, i) == "[" {
+            if ParserByteIsWithin(content, n, i, "[") {
                 i = i + 1;
                 while true {
                     let dummy: String = ParseNameIn(location_context, content, i,
                         target_expected, "zone_projection", cursor_out);
                     target_count = target_count + 1;
                     i = SkipWhitespaceAndCommentsWithin(content, n, n, cursor_out[0]);
-                    if ParserCharAtWithin(content, n, i) == "," {
+                    if ParserByteIsWithin(content, n, i, ",") {
                         i = i + 1;
                         continue;
                     }
@@ -310,12 +310,12 @@ func ParseZoneDecl(
                     "rule", "a projection map needs a single target slot", "construct", "zone_projection");
             }
             i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
-            if i < n && ParserCharAtWithin(content, n, i) == ";" {
+            if i < n && ParserByteIsWithin(content, n, i, ";") {
                 i = i + 1;
             }
 
             var k: Int = list_start;
-            if ParserCharAtWithin(content, n, k) == "[" {
+            if ParserByteIsWithin(content, n, k, "[") {
                 k = k + 1;
                 while true {
                     k = SkipWhitespaceAndCommentsWithin(content, n, n, k);
@@ -334,7 +334,7 @@ func ParseZoneDecl(
                     }
                     bind_accum = AppendLine(bind_accum, projection_row);
                     k = SkipWhitespaceAndCommentsWithin(content, n, n, k);
-                    if ParserCharAtWithin(content, n, k) == "," {
+                    if ParserByteIsWithin(content, n, k, ",") {
                         k = k + 1;
                         continue;
                     }
@@ -393,7 +393,7 @@ func ParseZoneDecl(
                 i = cursor_out[0];
                 while true {
                     i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
-                    if ParserCharAtWithin(content, n, i) == "," {
+                    if ParserByteIsWithin(content, n, i, ",") {
                         i = i + 1;
                         i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
                         ArraySet(cursor_out, 0, i);
@@ -406,7 +406,7 @@ func ParseZoneDecl(
                 }
             }
             i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
-            if ParserCharAtWithin(content, n, i) == ";" {
+            if ParserByteIsWithin(content, n, i, ";") {
                 i = i + 1;
             }
             auth_accum = AppendLine(auth_accum, Concat("    Authority: ", auth_name));
@@ -436,7 +436,7 @@ func ParseZoneDecl(
                         "positive pool capacity", "construct", "zone_pool");
                 }
                 i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
-                if ParserCharAtWithin(content, n, i) == ";" { i = i + 1; }
+                if ParserByteIsWithin(content, n, i, ";") { i = i + 1; }
                 layer_accum = AppendLine(layer_accum, Concat("    EffectPool: ", Concat(pool_name,
                     Concat(": ", Concat(pool_type, Concat(" capacity ", ToString(ToInt(capacity))))))));
                 continue;
@@ -454,7 +454,7 @@ func ParseZoneDecl(
                 ParseRefuse(location_context, i, "type_name_invalid", "construct", "zone_slot", "", "");
             }
             i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
-            if ParserCharAtWithin(content, n, i) == "=" {
+            if ParserByteIsWithin(content, n, i, "=") {
                 // Projection initializers have no DIR/MIR/runtime owner.
                 // Preserve native fail-closed behavior instead of silently
                 // discarding a second source/materialization path.
@@ -464,12 +464,12 @@ func ParseZoneDecl(
                         "rule", "an object or tobject slot takes no initializer", "construct", "zone_slot");
                 }
                 i = i + 1;
-                while i < n && ParserCharAtWithin(content, n, i) != ";" &&
-                    ParserCharAtWithin(content, n, i) != "}" {
+                while i < n && !ParserByteIsWithin(content, n, i, ";") &&
+                    !ParserByteIsWithin(content, n, i, "}") {
                     i = i + 1;
                 }
             }
-            if ParserCharAtWithin(content, n, i) == ";" {
+            if ParserByteIsWithin(content, n, i, ";") {
                 i = i + 1;
             }
             let slot_row: String = Concat("    ", Concat(slot_label, Concat(": ", Concat(s_name, Concat(": ", s_type)))));

@@ -68,7 +68,7 @@ func ParseDeclsInto(
             if i >= n {
                 ParseRefuse(location_context, start, "block_unclosed", "construct", "declaration_block", "", "");
             }
-            if ParserCharAtWithin(content, n, i) == "}" {
+            if ParserByteIsWithin(content, n, i, "}") {
                 i = i + 1;
                 ArraySet(cursor_out, 0, i);
                 break;
@@ -89,7 +89,7 @@ func ParseDeclsInto(
         if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordImport) {
             i = LanguageWordEnd(i, LanguageWordId.WordImport);
             i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
-            if ParserCharAtWithin(content, n, i) != "\"" {
+            if !ParserByteIsWithin(content, n, i, "\"") {
                 ParseRefuse(location_context, i, "expected_token", "expected", "\"", "construct", "import");
             }
             ArraySet(cursor_out, 0, i);
@@ -232,7 +232,7 @@ func ParseDeclsInto(
         if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordExtern) {
             i = LanguageWordEnd(i, LanguageWordId.WordExtern);
             i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
-            if ParserCharAtWithin(content, n, i) != "\"" {
+            if !ParserByteIsWithin(content, n, i, "\"") {
                 ParseRefuse(location_context, i, "expected_token", "expected", "\"", "construct", "extern");
             }
             ArraySet(cursor_out, 0, i);
@@ -252,7 +252,7 @@ func ParseDeclsInto(
                 if i >= n {
                     ParseRefuse(location_context, extern_open, "block_unclosed", "construct", "extern", "", "");
                 }
-                if ParserCharAtWithin(content, n, i) == "}" {
+                if ParserByteIsWithin(content, n, i, "}") {
                     i = i + 1;
                     break;
                 }
@@ -280,7 +280,7 @@ func ParseDeclsInto(
             var lc_cursor: Array<Int> = [lc_probe];
             let lc_name: String = ReadIdentWithin(content, n, lc_probe, lc_cursor);
             lc_probe = SkipWhitespaceAndCommentsWithin(content, n, n, lc_cursor[0]);
-            if StringLength(lc_name) > 0 && ParserCharAtWithin(content, n, lc_probe) == "{" {
+            if StringLength(lc_name) > 0 && ParserByteIsWithin(content, n, lc_probe, "{") {
                 if admit_format_surfaces {
                     let lifecycle_slot: Int = ParserSourceLocationReserve(
                         location_context, i, source_locations

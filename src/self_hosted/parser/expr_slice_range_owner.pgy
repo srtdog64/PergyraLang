@@ -9,9 +9,9 @@ import "expression_scalar_fact_owner.pgy";
 
 // `..` inside an index bracket makes it a slice; `...` is not a range.
 func ParserRangeSeparatorAt(content: String, content_extent: Int, at: Int) -> Bool {
-    return ParserCharAtWithin(content, content_extent, at) == "." &&
-        ParserCharAtWithin(content, content_extent, at + 1) == "." &&
-        ParserCharAtWithin(content, content_extent, at + 2) != ".";
+    return ParserByteIsWithin(content, content_extent, at, ".") &&
+        ParserByteIsWithin(content, content_extent, at + 1, ".") &&
+        !ParserByteIsWithin(content, content_extent, at + 2, ".");
 }
 
 // Native desugars `RECV[START..END]` to the call `RECV.Slice(START, (END -
@@ -26,7 +26,7 @@ func ParserSliceRangeFact(
 ) -> ParserExpressionFact {
     var i: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, after_range);
     var end: ParserExpressionFact = ParserExpressionInvalid();
-    if ParserCharAtWithin(content, content_extent, i) == "]" {
+    if ParserByteIsWithin(content, content_extent, i, "]") {
         end = ParserExpressionCallArgument(
             Concat("ArrayLength(", Concat(receiver.text, ")")),
             ParserExpressionCall("ArrayLength()", ParserExpressionLeaf("ArrayLength")),

@@ -48,7 +48,7 @@ func ParseAbilityDecl(
     i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
     if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordWhere) {
         let where_start: Int = i;
-        while i < n && ParserCharAtWithin(content, n, i) != "{" {
+        while i < n && !ParserByteIsWithin(content, n, i, "{") {
             i = i + 1;
         }
         constraint_clause = StringTrim(Substring(
@@ -63,7 +63,7 @@ func ParseAbilityDecl(
         if i >= n {
             ParseRefuse(location_context, open_at, "block_unclosed", "construct", "ability", "", "");
         }
-        if ParserCharAtWithin(content, n, i) == "}" {
+        if ParserByteIsWithin(content, n, i, "}") {
             i = i + 1;
             break;
         }

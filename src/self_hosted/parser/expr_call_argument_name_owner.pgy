@@ -19,10 +19,10 @@ func ParserCallArgumentNameEnd(content: String, content_extent: Int, start: Int)
 func ParserCallArgumentNameAt(content: String, content_extent: Int, start: Int) -> String {
     let at: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, start);
     let end: Int = ParserCallArgumentNameEnd(content, content_extent, start);
-    if end == at || !IsAlpha(ParserCharAtWithin(content, content_extent, at)) { return ""; }
+    if end == at || !SourceByteIsAlpha(CharCode(content, content_extent, at)) { return ""; }
     let colon: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, end);
-    if ParserCharAtWithin(content, content_extent, colon) != ":" ||
-        ParserCharAtWithin(content, content_extent, colon + 1) == ":" {
+    if !ParserByteIsWithin(content, content_extent, colon, ":") ||
+        ParserByteIsWithin(content, content_extent, colon + 1, ":") {
         return "";
     }
     let name: String = Substring(content, at, end - at);

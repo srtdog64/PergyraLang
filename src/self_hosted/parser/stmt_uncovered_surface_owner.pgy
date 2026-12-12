@@ -22,7 +22,7 @@ func ParseRefuseUncoveredStatementSurface(
     // anything else leaves `give` an ordinary name.
     if MatchLanguageWordWithin(content, content_extent, head_start, LanguageWordId.WordGive) {
         var after_give: Int = LanguageWordEnd(head_start, LanguageWordId.WordGive);
-        while ParserCharAtWithin(content, content_extent, after_give) == " " || ParserCharAtWithin(content, content_extent, after_give) == "\t" {
+        while ParserByteIsWithin(content, content_extent, after_give, " ") || ParserByteIsWithin(content, content_extent, after_give, "\t") {
             after_give = after_give + 1;
         }
         let give_next: String = ParserCharAtWithin(content, content_extent, after_give);

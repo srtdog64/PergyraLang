@@ -32,7 +32,7 @@ func IsPrimitiveType(base_type: String) -> Bool {
 // process; ReadType/ReadTypeIn decide that for their callers.
 func ReadTypeFact(content: String, content_extent: Int, start: Int, inout cursor_out: Array<Int>) -> String {
     var i: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, start);
-    if ParserCharAtWithin(content, content_extent, i) == "(" && ParserCharAtWithin(content, content_extent, i + 1) == ")" {
+    if ParserByteIsWithin(content, content_extent, i, "(") && ParserByteIsWithin(content, content_extent, i + 1, ")") {
         ArraySet(cursor_out, 0, i + 2);
         return "Void";
     }
@@ -54,11 +54,11 @@ func ReadTypeFact(content: String, content_extent: Int, start: Int, inout cursor
     }
     var type_text: String = base;
     let after_ws: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-    if MatchLanguageWordWithin(content, content_extent, base_start, LanguageWordId.WordFunc) && ParserCharAtWithin(content, content_extent, after_ws) == "(" {
+    if MatchLanguageWordWithin(content, content_extent, base_start, LanguageWordId.WordFunc) && ParserByteIsWithin(content, content_extent, after_ws, "(") {
         i = after_ws + 1;
         var params: String = "";
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-        if ParserCharAtWithin(content, content_extent, i) != ")" {
+        if !ParserByteIsWithin(content, content_extent, i, ")") {
             while true {
                 ArraySet(cursor_out, 0, i);
                 let param_type: String = ReadTypeFact(content, content_extent, i, cursor_out);
@@ -73,19 +73,19 @@ func ReadTypeFact(content: String, content_extent: Int, start: Int, inout cursor
                     params = Concat(params, Concat(", ", param_type));
                 }
                 i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-                if ParserCharAtWithin(content, content_extent, i) == "," {
+                if ParserByteIsWithin(content, content_extent, i, ",") {
                     i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i + 1);
                     continue;
                 }
                 break;
             }
         }
-        if ParserCharAtWithin(content, content_extent, i) != ")" {
+        if !ParserByteIsWithin(content, content_extent, i, ")") {
             ArraySet(cursor_out, 0, i);
             return "";
         }
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i + 1);
-        if ParserCharAtWithin(content, content_extent, i) != "-" || ParserCharAtWithin(content, content_extent, i + 1) != ">" {
+        if !ParserByteIsWithin(content, content_extent, i, "-") || !ParserByteIsWithin(content, content_extent, i + 1, ">") {
             ArraySet(cursor_out, 0, i);
             return "";
         }
@@ -98,7 +98,7 @@ func ReadTypeFact(content: String, content_extent: Int, start: Int, inout cursor
             return "";
         }
         type_text = Concat("func(", Concat(params, Concat(") -> ", ret_type)));
-    } else if ParserCharAtWithin(content, content_extent, after_ws) == "<" {
+    } else if ParserByteIsWithin(content, content_extent, after_ws, "<") {
         i = after_ws + 1;
         var args: String = "";
         while true {
@@ -127,13 +127,13 @@ func ReadTypeFact(content: String, content_extent: Int, start: Int, inout cursor
                 args = Concat(args, Concat(", ", printed));
             }
             i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-            if ParserCharAtWithin(content, content_extent, i) == "," {
+            if ParserByteIsWithin(content, content_extent, i, ",") {
                 i = i + 1;
                 continue;
             }
             break;
         }
-        if ParserCharAtWithin(content, content_extent, i) != ">" {
+        if !ParserByteIsWithin(content, content_extent, i, ">") {
             ArraySet(cursor_out, 0, i);
             return "";
         }
@@ -141,7 +141,7 @@ func ReadTypeFact(content: String, content_extent: Int, start: Int, inout cursor
         type_text = Concat(base, Concat("<", Concat(args, ">")));
     }
     let arrow_i: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-    if ParserCharAtWithin(content, content_extent, arrow_i) == "-" && ParserCharAtWithin(content, content_extent, arrow_i + 1) == ">" {
+    if ParserByteIsWithin(content, content_extent, arrow_i, "-") && ParserByteIsWithin(content, content_extent, arrow_i + 1, ">") {
         i = arrow_i + 2;
         ArraySet(cursor_out, 0, i);
         let ret_type: String = ReadTypeFact(content, content_extent, i, cursor_out);
@@ -153,7 +153,7 @@ func ReadTypeFact(content: String, content_extent: Int, start: Int, inout cursor
         type_text = Concat("func(", Concat(type_text, Concat(") -> ", ret_type)));
     }
     var intersection_i: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-    while ParserCharAtWithin(content, content_extent, intersection_i) == "&" && ParserCharAtWithin(content, content_extent, intersection_i + 1) != "&" {
+    while ParserByteIsWithin(content, content_extent, intersection_i, "&") && !ParserByteIsWithin(content, content_extent, intersection_i + 1, "&") {
         i = intersection_i + 1;
         ArraySet(cursor_out, 0, i);
         let rhs_type: String = ReadTypeFact(content, content_extent, i, cursor_out);

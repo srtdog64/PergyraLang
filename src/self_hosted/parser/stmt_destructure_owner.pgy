@@ -28,7 +28,7 @@ func ParseDestructureLetStmt(
         }
         ArrayPush(names, name);
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-        if ParserCharAtWithin(content, content_extent, i) == "," {
+        if ParserByteIsWithin(content, content_extent, i, ",") {
             i = i + 1;
             continue;
         }

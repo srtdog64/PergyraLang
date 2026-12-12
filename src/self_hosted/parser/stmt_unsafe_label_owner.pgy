@@ -9,7 +9,7 @@ import "cursor_owner.pgy";
 import "source_refusal_owner.pgy";
 
 func ParserUnsafeLabelNameAt(content: String, content_extent: Int, at: Int) -> Int {
-    if !IsAlpha(ParserCharAtWithin(content, content_extent, at)) { return at; }
+    if !SourceByteIsAlpha(CharCode(content, content_extent, at)) { return at; }
     var end: Int = at;
     while end < content_extent && SourceByteIsAlphaNum(SourceByteAt(content, content_extent, content_extent, end)) {
         end = end + 1;
@@ -24,11 +24,11 @@ func ParserUnsafeCapabilityLabelEnd(
     location_context: ParserSourceLocationContext
 ) -> Int {
     var i: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, after_unsafe);
-    if ParserCharAtWithin(content, content_extent, i) == "(" {
+    if ParserByteIsWithin(content, content_extent, i, "(") {
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i + 1);
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent,
             ParserUnsafeLabelNameAt(content, content_extent, i));
-        while ParserCharAtWithin(content, content_extent, i) == "," {
+        while ParserByteIsWithin(content, content_extent, i, ",") {
             i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i + 1);
             i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent,
                 ParserUnsafeLabelNameAt(content, content_extent, i));
@@ -36,8 +36,8 @@ func ParserUnsafeCapabilityLabelEnd(
         return ParseExpectInWithin(location_context, content, content_extent, i, ")", "unsafe");
     }
     let name_end: Int = ParserUnsafeLabelNameAt(content, content_extent, i);
-    if name_end > i && ParserCharAtWithin(content, content_extent,
-        SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, name_end)) == "{" {
+    if name_end > i && ParserByteIsWithin(content, content_extent,
+        SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, name_end), "{") {
         return name_end;
     }
     return after_unsafe;

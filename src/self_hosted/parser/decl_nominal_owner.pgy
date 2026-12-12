@@ -94,7 +94,7 @@ func ParseNominalDecl(
         }
         i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
         if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordWhere) {
-            while i < n && ParserCharAtWithin(content, n, i) != "{" {
+            while i < n && !ParserByteIsWithin(content, n, i, "{") {
                 i = i + 1;
             }
         }
@@ -115,7 +115,7 @@ func ParseNominalDecl(
             if i >= n {
                 ParseRefuse(location_context, open_at, "block_unclosed", "construct", decl_label, "", "");
             }
-            if ParserCharAtWithin(content, n, i) == "}" {
+            if ParserByteIsWithin(content, n, i, "}") {
                 i = i + 1;
                 break;
             }
@@ -222,7 +222,7 @@ func ParseNominalDecl(
                 i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
                 is_shared = true;
             }
-            if ParserCharAtWithin(content, n, i) == "(" {
+            if ParserByteIsWithin(content, n, i, "(") {
                 i = i + 1;
                 var destructure_fields: Array<String> = [];
                 while true {
@@ -235,7 +235,7 @@ func ParseNominalDecl(
                     }
                     ArrayPush(destructure_fields, df_name);
                     i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
-                    if ParserCharAtWithin(content, n, i) == "," {
+                    if ParserByteIsWithin(content, n, i, ",") {
                         i = i + 1;
                         continue;
                     }
@@ -248,10 +248,10 @@ func ParseNominalDecl(
                 i = cursor_out[0];
                 df_init = df_init;
                 var df_end: Int = i;
-                while ParserCharAtWithin(content, n, df_end) == " " || ParserCharAtWithin(content, n, df_end) == "\t" || ParserCharAtWithin(content, n, df_end) == "\r" {
+                while ParserByteIsWithin(content, n, df_end, " ") || ParserByteIsWithin(content, n, df_end, "\t") || ParserByteIsWithin(content, n, df_end, "\r") {
                     df_end = df_end + 1;
                 }
-                if ParserCharAtWithin(content, n, df_end) == "," {
+                if ParserByteIsWithin(content, n, df_end, ",") {
                     i = df_end + 1;
                 } else {
                     i = ParseStatementTerminatorInWithin(location_context, content, n, df_end, "destructure_field");
@@ -285,10 +285,10 @@ func ParseNominalDecl(
             i = cursor_out[0];
             var default_text: String = "";
             var after_type: Int = i;
-            while ParserCharAtWithin(content, n, after_type) == " " || ParserCharAtWithin(content, n, after_type) == "\t" || ParserCharAtWithin(content, n, after_type) == "\r" {
+            while ParserByteIsWithin(content, n, after_type, " ") || ParserByteIsWithin(content, n, after_type, "\t") || ParserByteIsWithin(content, n, after_type, "\r") {
                 after_type = after_type + 1;
             }
-            if ParserCharAtWithin(content, n, after_type) == "=" {
+            if ParserByteIsWithin(content, n, after_type, "=") {
                 i = after_type + 1;
                 ArraySet(cursor_out, 0, i);
                 let default_expr: String = ParseExprFactIn(location_context, content, n, i, cursor_out).text;
@@ -298,10 +298,10 @@ func ParseNominalDecl(
                 i = after_type;
             }
             var field_end: Int = i;
-            while ParserCharAtWithin(content, n, field_end) == " " || ParserCharAtWithin(content, n, field_end) == "\t" || ParserCharAtWithin(content, n, field_end) == "\r" {
+            while ParserByteIsWithin(content, n, field_end, " ") || ParserByteIsWithin(content, n, field_end, "\t") || ParserByteIsWithin(content, n, field_end, "\r") {
                 field_end = field_end + 1;
             }
-            if ParserCharAtWithin(content, n, field_end) == "," {
+            if ParserByteIsWithin(content, n, field_end, ",") {
                 i = field_end + 1;
             } else {
                 i = ParseStatementTerminatorInWithin(location_context, content, n, field_end, "field");

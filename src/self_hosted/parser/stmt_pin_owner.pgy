@@ -57,7 +57,7 @@ func ParsePinBlockStmt(
     var view_type: String = "";
     var view_callee: String = "ViewRead";
     var view_label: String = "ReadView";
-    if ParserCharAtWithin(content, content_extent, i) == ":" {
+    if ParserByteIsWithin(content, content_extent, i, ":") {
         let type_start: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i + 1);
         ArraySet(cursor_out, 0, i + 1);
         view_type = ReadTypeIn(location_context, content, content_extent, i + 1, cursor_out);

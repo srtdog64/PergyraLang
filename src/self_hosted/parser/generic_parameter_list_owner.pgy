@@ -8,7 +8,7 @@ func ParseGenericParameterListText(
     content: String, content_extent: Int, start: Int, inout cursor_out: Array<Int>
 ) -> String {
     var i: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, start);
-    if ParserCharAtWithin(content, content_extent, i) != "<" {
+    if !ParserByteIsWithin(content, content_extent, i, "<") {
         ArraySet(cursor_out, 0, i);
         return "";
     }
@@ -24,7 +24,7 @@ func ParseGenericParameterListText(
         }
         var parameter: String = name;
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-        if ParserCharAtWithin(content, content_extent, i) == "=" {
+        if ParserByteIsWithin(content, content_extent, i, "=") {
             i = i + 1;
             ArraySet(cursor_out, 0, i);
             let default_type: String = ReadType(content, content_extent, i, cursor_out);
@@ -40,11 +40,11 @@ func ParseGenericParameterListText(
             parameters = Concat(parameters, Concat(", ", parameter));
         }
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-        if ParserCharAtWithin(content, content_extent, i) == "," {
+        if ParserByteIsWithin(content, content_extent, i, ",") {
             i = i + 1;
             continue;
         }
-        if ParserCharAtWithin(content, content_extent, i) != ">" {
+        if !ParserByteIsWithin(content, content_extent, i, ">") {
             Fail("expected ',' or '>' in generic parameter list", content, i);
         }
         i = i + 1;

@@ -44,7 +44,7 @@ func ParserParallelJoinHeaderAt(content: String, content_extent: Int, open: Int)
         return ParserParallelJoinHeader(false, i, "", collection);
     }
     i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, cursor[0]);
-    if ParserCharAtWithin(content, content_extent, i) == "." && ParserCharAtWithin(content, content_extent, i + 1) == "." {
+    if ParserByteIsWithin(content, content_extent, i, ".") && ParserByteIsWithin(content, content_extent, i + 1, ".") {
         ArraySet(cursor, 0, i + 2);
         let range_end: ParserExpressionFact = ParseExprFact(content, content_extent, i + 2, cursor);
         if !range_end.ok {
@@ -52,7 +52,7 @@ func ParserParallelJoinHeaderAt(content: String, content_extent: Int, open: Int)
         }
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, cursor[0]);
     }
-    if ParserCharAtWithin(content, content_extent, i) != ")" {
+    if !ParserByteIsWithin(content, content_extent, i, ")") {
         return ParserParallelJoinHeaderExpected(i, ")");
     }
     i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i + 1);
@@ -76,7 +76,7 @@ func ParserParallelJoinHeaderAt(content: String, content_extent: Int, open: Int)
         }
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, mode_end);
     }
-    if ParserCharAtWithin(content, content_extent, i) != "{" {
+    if !ParserByteIsWithin(content, content_extent, i, "{") {
         return ParserParallelJoinHeaderExpected(i, "{");
     }
     return ParserParallelJoinHeader(true, i, "", collection);
