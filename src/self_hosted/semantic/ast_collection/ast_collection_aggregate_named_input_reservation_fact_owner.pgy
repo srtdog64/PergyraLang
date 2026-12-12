@@ -244,17 +244,16 @@ func SemanticAstCollectionAggregateReleaseSourceUseAtEvent(
                 "aggregate_release_input_missing",
                 surfaces.node_ids[surface], expression_node);
         }
-        let terminal_alternative: Bool =
-            SemanticAstCollectionAggregateTerminalAlternativeSourceFromReadyFacts(
-                inputs, plan, input,
-                surfaces.function_node_ids[surface],
-                surfaces.node_ids[surface], expression_node,
-                locals.node_ids[binding_row], definition);
+        // The terminal-alternative pair decides only a read of this input's
+        // own definition, so it is asked only there.
         if (inputs.producer_kinds[input] == 3 &&
                 inputs.binding_ids[input] == locals.node_ids[binding_row]) ||
             (!write_target && inputs.producer_kinds[input] == 1 &&
                 inputs.definition_rows[input] == definition &&
-                !terminal_alternative) {
+                !SemanticAstCollectionAggregateTerminalAlternativeSourceFromReadyFacts(
+                    inputs, plan, input, surfaces.function_node_ids[surface],
+                    surfaces.node_ids[surface], expression_node,
+                    locals.node_ids[binding_row], definition)) {
             return SemanticAstCollectionOwnershipVerdictError(
                 "move_from_released",
                 SemanticError2("move_from_released", "boundary",
