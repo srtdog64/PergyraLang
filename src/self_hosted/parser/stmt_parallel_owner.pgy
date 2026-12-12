@@ -54,7 +54,7 @@ func ParseParallelStmt(
     // one multi-statement arm and prints as a `Block:` task (docs/177
     // F3(a)); a bare block is an arm only here, not a statement elsewhere.
     let body_start: Int = i;
-    i = ParseExpectIn(location_context, content, i, "{", "block");
+    i = ParseExpectInWithin(location_context, content, content_extent, i, "{", "block");
     var pout: String = Concat(IndentStr(stmt_indent), "Parallel:");
     while true {
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);

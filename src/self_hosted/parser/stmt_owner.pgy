@@ -61,7 +61,7 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
         ArraySet(cursor_out, 0, i);
         let bind_lhs: String = ParseExprFactIn(location_context, content, content_extent, i, cursor_out).text;
         i = cursor_out[0];
-        i = ParseExpectIn(location_context, content, i, "=", "statement");
+        i = ParseExpectInWithin(location_context, content, content_extent, i, "=", "statement");
         // docs/206 section 1: the slot borrows a local subject through a role;
         // a role alone leaves the role's self without a subject.
         let subject_start: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
@@ -80,7 +80,7 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
         }
         ParserExpressionGraphsAppendInto(expression_graphs, TypedAstKindBindStmtTag(),
             AstExpressionLaneValue(), ParserExpressionLeaf(subject_name));
-        i = ParseStatementTerminatorIn(location_context, content, cursor_out[0], "statement");
+        i = ParseStatementTerminatorInWithin(location_context, content, content_extent, cursor_out[0], "statement");
         ArraySet(cursor_out, 0, i);
         return Concat(IndentStr(stmt_indent), Concat("BindStmt: ", Concat(bind_lhs,
             Concat(" = ", Concat(subject_name, Concat(" as ", role_name))))));
@@ -175,7 +175,7 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
         // in source order as a `Compensation:` node holding one expression
         // statement: native checks it in the scope enclosing the transaction.
         // Its graph and location rows join the tree after the body's rows.
-        i = ParseExpectIn(location_context, content, i, "{", "statement");
+        i = ParseExpectInWithin(location_context, content, content_extent, i, "{", "statement");
         var tx_out: String = Concat(IndentStr(stmt_indent), "TransactionBlock:");
         tx_out = AppendLine(tx_out, Concat(IndentStr(stmt_indent + 2), "Block:"));
         var handlers_out: String = "";
@@ -248,17 +248,17 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
         if StringLength(body) > 0 {
             out = Concat(out, Concat("\n", body));
         }
-        i = ParseStatementTerminatorIn(location_context, content, i, "statement");
+        i = ParseStatementTerminatorInWithin(location_context, content, content_extent, i, "statement");
         ArraySet(cursor_out, 0, i);
         return out;
     }
     if MatchLanguageWordWithin(content, content_extent, head_start, LanguageWordId.WordBreak) {
-        i = ParseStatementTerminatorIn(location_context, content, i, "statement");
+        i = ParseStatementTerminatorInWithin(location_context, content, content_extent, i, "statement");
         ArraySet(cursor_out, 0, i);
         return Concat(IndentStr(stmt_indent), "Break");
     }
     if MatchLanguageWordWithin(content, content_extent, head_start, LanguageWordId.WordContinue) {
-        i = ParseStatementTerminatorIn(location_context, content, i, "statement");
+        i = ParseStatementTerminatorInWithin(location_context, content, content_extent, i, "statement");
         ArraySet(cursor_out, 0, i);
         return Concat(IndentStr(stmt_indent), "Continue");
     }
@@ -272,14 +272,14 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
         }
         let fail_out: String = Concat(IndentStr(stmt_indent), "Fail:");
         if ParserCharAtWithin(content, content_extent, reason_start) == "\n" || ParserCharAtWithin(content, content_extent, reason_start) == ";" || ParserCharAtWithin(content, content_extent, reason_start) == "}" {
-            i = ParseStatementTerminatorIn(location_context, content, fail_cursor, "statement");
+            i = ParseStatementTerminatorInWithin(location_context, content, content_extent, fail_cursor, "statement");
             ArraySet(cursor_out, 0, i);
             return AppendLine(fail_out, Concat(IndentStr(stmt_indent + 2), "(null)"));
         }
         ArraySet(cursor_out, 0, reason_start);
         let fail_reason: String = ParseExprFactIn(location_context, content, content_extent, reason_start, cursor_out).text;
         i = cursor_out[0];
-        i = ParseStatementTerminatorIn(location_context, content, i, "statement");
+        i = ParseStatementTerminatorInWithin(location_context, content, content_extent, i, "statement");
         ArraySet(cursor_out, 0, i);
         return AppendLine(fail_out, Concat(IndentStr(stmt_indent + 2), fail_reason));
     }
@@ -313,7 +313,7 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
         );
         let val_text: String = value_fact.text;
         i = cursor_out[0];
-        i = ParseStatementTerminatorIn(location_context, content, i, "return");
+        i = ParseStatementTerminatorInWithin(location_context, content, content_extent, i, "return");
         ArraySet(cursor_out, 0, i);
         return Concat(IndentStr(stmt_indent), Concat("Return: ", val_text));
     }
@@ -370,7 +370,7 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
             }
             has_type = true;
         }
-        i = ParseExpectIn(location_context, content, i, "=", "let");
+        i = ParseExpectInWithin(location_context, content, content_extent, i, "=", "let");
         ArraySet(cursor_out, 0, i);
         let value_fact: ParserExpressionFact = ParseExprFactIn(
             location_context, content, content_extent, i, cursor_out
@@ -381,7 +381,7 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
         );
         let val_text: String = value_fact.text;
         i = cursor_out[0];
-        i = ParseStatementTerminatorIn(location_context, content, i, "let");
+        i = ParseStatementTerminatorInWithin(location_context, content, content_extent, i, "let");
         ArraySet(cursor_out, 0, i);
         var let_text: String = "";
         var binding_name: String = var_name;
@@ -429,7 +429,7 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
         ArraySet(cursor_out, 0, i);
         let send_rhs: String = ParseExprFactIn(location_context, content, content_extent, i, cursor_out).text;
         i = cursor_out[0];
-        i = ParseStatementTerminatorIn(location_context, content, i, "statement");
+        i = ParseStatementTerminatorInWithin(location_context, content, content_extent, i, "statement");
         ArraySet(cursor_out, 0, i);
         let send_text: String = Concat("ChannelSend: ", Concat(lhs, Concat(" <- ", send_rhs)));
         return Concat(IndentStr(stmt_indent), send_text);
@@ -450,7 +450,7 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
         );
         let rhs: String = rhs_fact.text;
         i = cursor_out[0];
-        i = ParseStatementTerminatorIn(location_context, content, i, "assignment");
+        i = ParseStatementTerminatorInWithin(location_context, content, content_extent, i, "assignment");
         ArraySet(cursor_out, 0, i);
         let assign_text: String = "Assign: ${lhs} ${assignment_token} ${rhs}";
         return Concat(IndentStr(stmt_indent), assign_text);
@@ -601,7 +601,7 @@ func ParseBlockStatementsObserved(
 ) -> String {
     let n: Int = StringLength(content);
     let block_start: Int = SkipWhitespaceAndCommentsWithin(content, n, n, start);
-    var i: Int = ParseExpectIn(location_context, content, start, "{", "block");
+    var i: Int = ParseExpectInWithin(location_context, content, n, start, "{", "block");
     var out: String = "";
     while true {
         // Each statement reads the extent measured once above.

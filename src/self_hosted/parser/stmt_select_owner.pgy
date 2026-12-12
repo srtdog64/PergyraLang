@@ -21,7 +21,7 @@ func ParseSelectStmt(
     inout source_locations: Array<ParserSourceLocationObservation>
 ) -> String {
     let open_at: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, after_head);
-    var i: Int = ParseExpectIn(location_context, content, after_head, "{", "select");
+    var i: Int = ParseExpectInWithin(location_context, content, content_extent, after_head, "{", "select");
     var out: String = Concat(IndentStr(stmt_indent), "Select:");
     var default_text: String = "";
     var default_seen: Bool = false;
@@ -72,7 +72,7 @@ func ParseSelectStmt(
             let target_at: Int = i;
             let target: String = ParseNameIn(location_context, content, i,
                 "variable name", "select", cursor_out);
-            i = ParseExpectIn(location_context, content, cursor_out[0], "=", "select");
+            i = ParseExpectInWithin(location_context, content, content_extent, cursor_out[0], "=", "select");
             let receive_at: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
             if ParserCharAtWithin(content, content_extent, receive_at) != "<" ||
                 ParserCharAtWithin(content, content_extent, receive_at + 1) != "-" {
@@ -95,7 +95,7 @@ func ParseSelectStmt(
             );
             receive_row = Concat("Assign: ", Concat(target, Concat(" = ", received.text)));
         }
-        i = ParseExpectIn(location_context, content, i, ":", "select");
+        i = ParseExpectInWithin(location_context, content, content_extent, i, ":", "select");
         ArraySet(cursor_out, 0, i);
         let body: String = ParseOneStmtObserved(
             content, content_extent, i, cursor_out, stmt_indent + 4, expression_graphs,

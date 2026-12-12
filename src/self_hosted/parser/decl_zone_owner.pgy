@@ -22,16 +22,16 @@ func ParseZoneDecl(
     let n: Int = StringLength(content);
     var out: String = "";
     i = LanguageWordEnd(i, LanguageWordId.WordZone);
-    i = SkipWhitespaceAndComments(content, i);
+    i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
     ArraySet(cursor_out, 0, i);
-    let zone_name: String = ReadIdent(content, i, cursor_out);
+    let zone_name: String = ReadIdentWithin(content, n, i, cursor_out);
     i = cursor_out[0];
     if StringLength(zone_name) == 0 {
         ParseRefuse(location_context, i, "declaration_name_missing", "construct", "zone", "", "");
     }
     ArrayPush(involve_types, zone_name);
-    let open_at: Int = SkipWhitespaceAndComments(content, i);
-    i = ParseExpectIn(location_context, content, i, "{", "zone");
+    let open_at: Int = SkipWhitespaceAndCommentsWithin(content, n, n, i);
+    i = ParseExpectInWithin(location_context, content, n, i, "{", "zone");
     var slot_accum: String = "";
     // Effect and relation slots, pools and groups print after every
     // subject/object/tobject/binding slot, as native keeps them apart.
@@ -44,11 +44,11 @@ func ParseZoneDecl(
     var bind_accum: String = "";
     var method_accum: String = "";
     while true {
-        i = SkipWhitespaceAndComments(content, i);
+        i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
         if i >= n {
             ParseRefuse(location_context, open_at, "block_unclosed", "construct", "zone", "", "");
         }
-        if ParserCharAt(content, i) == "}" {
+        if ParserCharAtWithin(content, n, i) == "}" {
             i = i + 1;
             break;
         }
@@ -59,20 +59,20 @@ func ParseZoneDecl(
         var slot_label: String = "";
         var is_auth: Bool = false;
         // `forbids unsafe` sets a zone flag the native tree does not print.
-        if MatchLanguageWord(content, i, LanguageWordId.WordForbids) {
-            i = SkipWhitespaceAndComments(content, LanguageWordEnd(i, LanguageWordId.WordForbids));
-            if !MatchLanguageWord(content, i, LanguageWordId.WordUnsafe) {
+        if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordForbids) {
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, LanguageWordEnd(i, LanguageWordId.WordForbids));
+            if !MatchLanguageWordWithin(content, n, i, LanguageWordId.WordUnsafe) {
                 ParseRefuse(location_context, i, "expected_token", "expected", "unsafe", "construct", "zone_forbids");
             }
-            i = SkipWhitespaceAndComments(content, LanguageWordEnd(i, LanguageWordId.WordUnsafe));
-            if ParserCharAt(content, i) == ";" { i = i + 1; }
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, LanguageWordEnd(i, LanguageWordId.WordUnsafe));
+            if ParserCharAtWithin(content, n, i) == ";" { i = i + 1; }
             continue;
         }
         let group: ParserZoneSlotGroupRows =
             ParseZoneSlotGroupRows(location_context, content, n, i, cursor_out);
         if group.present {
-            i = SkipWhitespaceAndComments(content, cursor_out[0]);
-            if ParserCharAt(content, i) == ";" { i = i + 1; }
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, cursor_out[0]);
+            if ParserCharAtWithin(content, n, i) == ";" { i = i + 1; }
             if group.layer {
                 layer_accum = AppendLine(layer_accum, group.tree_rows);
             } else {
@@ -80,49 +80,49 @@ func ParseZoneDecl(
             }
             continue;
         }
-        if MatchLanguageWord(content, i, LanguageWordId.WordSubject) {
+        if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordSubject) {
             slot_label = "SubjectSlot";
             i = LanguageWordEnd(i, LanguageWordId.WordSubject);
-        } else if MatchLanguageWord(content, i, LanguageWordId.WordObject) {
+        } else if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordObject) {
             slot_label = "ObjectSlot";
             i = LanguageWordEnd(i, LanguageWordId.WordObject);
-        } else if MatchLanguageWord(content, i, LanguageWordId.WordTobject) {
+        } else if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordTobject) {
             slot_label = "TObjectSlot";
             i = LanguageWordEnd(i, LanguageWordId.WordTobject);
-        } else if MatchLanguageWord(content, i, LanguageWordId.WordBinding) {
+        } else if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordBinding) {
             slot_label = "BindingSlot";
             i = LanguageWordEnd(i, LanguageWordId.WordBinding);
-        } else if MatchLanguageWord(content, i, LanguageWordId.WordEffect) {
+        } else if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordEffect) {
             slot_label = "EffectSlot";
             i = LanguageWordEnd(i, LanguageWordId.WordEffect);
-        } else if MatchLanguageWord(content, i, LanguageWordId.WordRelation) {
+        } else if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordRelation) {
             slot_label = "RelationSlot";
             i = LanguageWordEnd(i, LanguageWordId.WordRelation);
-        } else if MatchLanguageWord(content, i, LanguageWordId.WordAuthority) {
+        } else if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordAuthority) {
             is_auth = true;
             i = LanguageWordEnd(i, LanguageWordId.WordAuthority);
-        } else if MatchLanguageWord(content, i, LanguageWordId.WordApply) {
+        } else if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordApply) {
             let apply_at: Int = i;
             i = LanguageWordEnd(i, LanguageWordId.WordApply);
             let a_eff: String = ParseNameIn(location_context, content, i,
                 "effect slot name or state name", "zone_apply", cursor_out);
-            i = SkipWhitespaceAndComments(content, cursor_out[0]);
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, cursor_out[0]);
             // Native also admits `apply STATE` without a target.
-            if !MatchLanguageWord(content, i, LanguageWordId.WordTo) {
+            if !MatchLanguageWordWithin(content, n, i, LanguageWordId.WordTo) {
                 ParseRefuse(location_context, apply_at, "surface_not_covered", "surface", "zone apply of a state", "construct", "zone");
             }
             i = LanguageWordEnd(i, LanguageWordId.WordTo);
 	                    let a_dest: String = ParseNameIn(location_context, content, i,
 	                        "target slot name", "zone_apply", cursor_out);
-	                    i = SkipWhitespaceAndComments(content, cursor_out[0]);
+	                    i = SkipWhitespaceAndCommentsWithin(content, n, n, cursor_out[0]);
 	                    var a_by: String = "";
-	                    if MatchLanguageWord(content, i, LanguageWordId.WordBy) {
+	                    if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordBy) {
 	                        a_by = ParseNameIn(location_context, content,
 	                            LanguageWordEnd(i, LanguageWordId.WordBy),
 	                            "subject slot name", "zone_apply", cursor_out);
 	                        i = cursor_out[0];
 	                    }
-	                    if i < n && ParserCharAt(content, i) == ";" {
+	                    if i < n && ParserCharAtWithin(content, n, i) == ";" {
 	                        i = i + 1;
 	                    }
 	                    var apply_row: String = Concat("    Apply: ", Concat(a_eff, Concat(" -> ", a_dest)));
@@ -131,31 +131,31 @@ func ParseZoneDecl(
 	                    }
 	                    apply_accum = AppendLine(apply_accum, apply_row);
 	                    continue;
-	                } else if MatchLanguageWord(content, i, LanguageWordId.WordLink) {
+	                } else if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordLink) {
             let link_at: Int = i;
             i = LanguageWordEnd(i, LanguageWordId.WordLink);
             let l_rel: String = ParseNameIn(location_context, content, i,
                 "relation slot name or state name", "zone_link", cursor_out);
-            i = SkipWhitespaceAndComments(content, cursor_out[0]);
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, cursor_out[0]);
             // Native also admits `link STATE` without `between`.
-            if !MatchLanguageWord(content, i, LanguageWordId.WordBetween) {
+            if !MatchLanguageWordWithin(content, n, i, LanguageWordId.WordBetween) {
                 ParseRefuse(location_context, link_at, "surface_not_covered", "surface", "zone link of a state", "construct", "zone");
             }
             i = LanguageWordEnd(i, LanguageWordId.WordBetween);
             let l_p1: String = ParseNameIn(location_context, content, i,
                 "left slot name", "zone_link", cursor_out);
-            i = ParseExpectIn(location_context, content, cursor_out[0], ",", "zone_link");
+            i = ParseExpectInWithin(location_context, content, n, cursor_out[0], ",", "zone_link");
 	                    let l_p2: String = ParseNameIn(location_context, content, i,
 	                        "right slot name", "zone_link", cursor_out);
-	                    i = SkipWhitespaceAndComments(content, cursor_out[0]);
+	                    i = SkipWhitespaceAndCommentsWithin(content, n, n, cursor_out[0]);
 	                    var l_by: String = "";
-	                    if MatchLanguageWord(content, i, LanguageWordId.WordBy) {
+	                    if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordBy) {
 	                        l_by = ParseNameIn(location_context, content,
 	                            LanguageWordEnd(i, LanguageWordId.WordBy),
 	                            "subject slot name", "zone_link", cursor_out);
 	                        i = cursor_out[0];
 	                    }
-	                    if i < n && ParserCharAt(content, i) == ";" {
+	                    if i < n && ParserCharAtWithin(content, n, i) == ";" {
 	                        i = i + 1;
 	                    }
 	                    var link_row: String = Concat("    Link: ", Concat(l_rel, Concat(" between ", Concat(l_p1, Concat(", ", l_p2)))));
@@ -164,31 +164,31 @@ func ParseZoneDecl(
 	                    }
 	                    link_accum = AppendLine(link_accum, link_row);
 	                    continue;
-        } else if MatchLanguageWord(content, i, LanguageWordId.WordShared) {
+        } else if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordShared) {
             i = LanguageWordEnd(i, LanguageWordId.WordShared);
-            i = SkipWhitespaceAndComments(content, i);
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
             ArraySet(cursor_out, 0, i);
-            let field_name: String = ReadIdent(content, i, cursor_out);
+            let field_name: String = ReadIdentWithin(content, n, i, cursor_out);
             i = cursor_out[0];
             if field_name == "" {
                 ParseRefuse(location_context, i, "declaration_name_missing", "construct", "zone_shared", "", "");
             }
-            i = ParseExpectIn(location_context, content, i, ":", "zone_shared");
+            i = ParseExpectInWithin(location_context, content, n, i, ":", "zone_shared");
             ArraySet(cursor_out, 0, i);
             let field_type: String = ReadTypeIn(location_context, content, n, i, cursor_out);
             i = cursor_out[0];
             if field_type == "" {
                 ParseRefuse(location_context, i, "type_name_invalid", "construct", "zone_shared", "", "");
             }
-            i = SkipWhitespaceAndComments(content, i);
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
             var default_text: String = "";
-            if ParserCharAt(content, i) == "=" {
+            if ParserCharAtWithin(content, n, i) == "=" {
                 i = i + 1;
                 ArraySet(cursor_out, 0, i);
                 default_text = ParseExprFactIn(location_context, content, n, i, cursor_out).text;
                 i = cursor_out[0];
             }
-            i = ParseStatementTerminatorIn(location_context, content, i, "zone_shared");
+            i = ParseStatementTerminatorInWithin(location_context, content, n, i, "zone_shared");
             var shared_row: String = Concat(
                 "    Shared: ", Concat(field_name, Concat(": ", field_type))
             );
@@ -197,59 +197,59 @@ func ParseZoneDecl(
             }
             shared_accum = AppendLine(shared_accum, shared_row);
             continue;
-        } else if MatchLanguageWord(content, i, LanguageWordId.WordState) {
+        } else if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordState) {
             i = LanguageWordEnd(i, LanguageWordId.WordState);
             let st_name: String = ParseNameIn(location_context, content, i,
                 "state name", "zone_state", cursor_out);
-            i = ParseExpectIn(location_context, content, cursor_out[0], ":", "zone_state");
-            i = SkipWhitespaceAndComments(content, i);
+            i = ParseExpectInWithin(location_context, content, n, cursor_out[0], ":", "zone_state");
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
             let st_start: Int = i;
             // The tree keeps the value as text; its layer and slot names are
             // read here so a non-name refuses where native refuses it.
-            if MatchLanguageWord(content, st_start, LanguageWordId.WordEffect) {
+            if MatchLanguageWordWithin(content, n, st_start, LanguageWordId.WordEffect) {
                 let st_effect: String = ParseNameIn(location_context, content,
                     LanguageWordEnd(st_start, LanguageWordId.WordEffect), "effect slot name", "zone_state", cursor_out);
-                i = SkipWhitespaceAndComments(content, cursor_out[0]);
-                if !MatchLanguageWord(content, i, LanguageWordId.WordOn) {
+                i = SkipWhitespaceAndCommentsWithin(content, n, n, cursor_out[0]);
+                if !MatchLanguageWordWithin(content, n, i, LanguageWordId.WordOn) {
                     ParseRefuse(location_context, i, "expected_token", "expected", "on", "construct", "zone_state");
                 }
                 let st_target: String = ParseNameIn(location_context, content,
                     LanguageWordEnd(i, LanguageWordId.WordOn), "target slot name", "zone_state", cursor_out);
-            } else if MatchLanguageWord(content, st_start, LanguageWordId.WordRelation) {
+            } else if MatchLanguageWordWithin(content, n, st_start, LanguageWordId.WordRelation) {
                 let st_relation: String = ParseNameIn(location_context, content,
                     LanguageWordEnd(st_start, LanguageWordId.WordRelation), "relation slot name", "zone_state", cursor_out);
-                i = SkipWhitespaceAndComments(content, cursor_out[0]);
-                if !MatchLanguageWord(content, i, LanguageWordId.WordBetween) {
+                i = SkipWhitespaceAndCommentsWithin(content, n, n, cursor_out[0]);
+                if !MatchLanguageWordWithin(content, n, i, LanguageWordId.WordBetween) {
                     ParseRefuse(location_context, i, "expected_token", "expected", "between", "construct", "zone_state");
                 }
                 let st_left: String = ParseNameIn(location_context, content,
                     LanguageWordEnd(i, LanguageWordId.WordBetween), "left slot name", "zone_state", cursor_out);
-                i = ParseExpectIn(location_context, content, cursor_out[0], ",", "zone_state");
+                i = ParseExpectInWithin(location_context, content, n, cursor_out[0], ",", "zone_state");
                 let st_right: String = ParseNameIn(location_context, content, i, "right slot name", "zone_state", cursor_out);
             } else {
                 ParseRefuse(location_context, st_start, "expected_token", "expected", "effect or relation", "construct", "zone_state");
             }
             i = st_start;
-            while i < n && ParserCharAt(content, i) != ";" &&
-                ParserCharAt(content, i) != "\n" &&
-                ParserCharAt(content, i) != "\r" &&
-                ParserCharAt(content, i) != "}" {
+            while i < n && ParserCharAtWithin(content, n, i) != ";" &&
+                ParserCharAtWithin(content, n, i) != "\n" &&
+                ParserCharAtWithin(content, n, i) != "\r" &&
+                ParserCharAtWithin(content, n, i) != "}" {
                 i = i + 1;
             }
             let st_val: String = StringTrim(
                 Substring(content, st_start, i - st_start)
             );
-            if i < n && ParserCharAt(content, i) == ";" { i = i + 1; }
+            if i < n && ParserCharAtWithin(content, n, i) == ";" { i = i + 1; }
             state_accum = AppendLine(state_accum, Concat("    State: ", Concat(st_name, Concat(": ", st_val))));
             continue;
-        } else if MatchLanguageWord(content, i, LanguageWordId.WordRefresh) || MatchLanguageWord(content, i, LanguageWordId.WordPublish) ||
-            MatchLanguageWord(content, i, LanguageWordId.WordBind) {
+        } else if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordRefresh) || MatchLanguageWordWithin(content, n, i, LanguageWordId.WordPublish) ||
+            MatchLanguageWordWithin(content, n, i, LanguageWordId.WordBind) {
             // Native reads `refresh`, `publish` and `bind` with one rule: a
             // target or `[targets]`, `from SOURCE`, an optional `by
             // PARTICIPANT`, and for a single target an optional projection
             // map. Only the row label and the target slot kinds differ.
-            let is_ref: Bool = MatchLanguageWord(content, i, LanguageWordId.WordRefresh);
-            let is_bind: Bool = MatchLanguageWord(content, i, LanguageWordId.WordBind);
+            let is_ref: Bool = MatchLanguageWordWithin(content, n, i, LanguageWordId.WordRefresh);
+            let is_bind: Bool = MatchLanguageWordWithin(content, n, i, LanguageWordId.WordBind);
             var ref_pub_label: String = "Publish";
             var ref_pub_kw_len: Int = LanguageWordLength(LanguageWordId.WordPublish);
             var target_expected: String = "tobject slot name";
@@ -263,43 +263,43 @@ func ParseZoneDecl(
                 target_expected = "object/tobject slot name";
             }
             i = i + ref_pub_kw_len;
-            i = SkipWhitespaceAndComments(content, i);
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
             let list_start: Int = i;
             var target_count: Int = 0;
-            if ParserCharAt(content, i) == "[" {
+            if ParserCharAtWithin(content, n, i) == "[" {
                 i = i + 1;
                 while true {
                     let dummy: String = ParseNameIn(location_context, content, i,
                         target_expected, "zone_projection", cursor_out);
                     target_count = target_count + 1;
-                    i = SkipWhitespaceAndComments(content, cursor_out[0]);
-                    if ParserCharAt(content, i) == "," {
+                    i = SkipWhitespaceAndCommentsWithin(content, n, n, cursor_out[0]);
+                    if ParserCharAtWithin(content, n, i) == "," {
                         i = i + 1;
                         continue;
                     }
                     break;
                 }
-                i = ParseExpectIn(location_context, content, i, "]", "zone_projection");
+                i = ParseExpectInWithin(location_context, content, n, i, "]", "zone_projection");
             } else {
                 let dummy: String = ParseNameIn(location_context, content, i,
                     target_expected, "zone_projection", cursor_out);
                 i = cursor_out[0];
                 target_count = 1;
             }
-            i = SkipWhitespaceAndComments(content, i);
-            if !MatchLanguageWord(content, i, LanguageWordId.WordFrom) {
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
+            if !MatchLanguageWordWithin(content, n, i, LanguageWordId.WordFrom) {
                 ParseRefuse(location_context, i, "expected_token", "expected", "from", "construct", "zone_projection");
             }
             let from_name: String = ParseNameIn(location_context, content,
                 LanguageWordEnd(i, LanguageWordId.WordFrom), "source slot name", "zone_projection", cursor_out);
-            i = SkipWhitespaceAndComments(content, cursor_out[0]);
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, cursor_out[0]);
             var by_name: String = "";
-            if MatchLanguageWord(content, i, LanguageWordId.WordBy) {
+            if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordBy) {
                 by_name = ParseNameIn(location_context, content,
                     LanguageWordEnd(i, LanguageWordId.WordBy), "subject slot name", "zone_projection", cursor_out);
                 i = cursor_out[0];
             }
-            i = SkipWhitespaceAndComments(content, i);
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
             let map_at: Int = i;
             ArraySet(cursor_out, 0, i);
             let projection_map: ParserDomainProjectionMapRows =
@@ -309,18 +309,18 @@ func ParseZoneDecl(
                 ParseRefuse(location_context, map_at, "declaration_clause_invalid",
                     "rule", "a projection map needs a single target slot", "construct", "zone_projection");
             }
-            i = SkipWhitespaceAndComments(content, i);
-            if i < n && ParserCharAt(content, i) == ";" {
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
+            if i < n && ParserCharAtWithin(content, n, i) == ";" {
                 i = i + 1;
             }
 
             var k: Int = list_start;
-            if ParserCharAt(content, k) == "[" {
+            if ParserCharAtWithin(content, n, k) == "[" {
                 k = k + 1;
                 while true {
-                    k = SkipWhitespaceAndComments(content, k);
+                    k = SkipWhitespaceAndCommentsWithin(content, n, n, k);
                     ArraySet(cursor_out, 0, k);
-                    let t_name: String = ReadIdent(content, k, cursor_out);
+                    let t_name: String = ReadIdentWithin(content, n, k, cursor_out);
                     k = cursor_out[0];
                     var projection_row: String = Concat(
                         "    ", Concat(ref_pub_label, Concat(
@@ -333,8 +333,8 @@ func ParseZoneDecl(
                         );
                     }
                     bind_accum = AppendLine(bind_accum, projection_row);
-                    k = SkipWhitespaceAndComments(content, k);
-                    if ParserCharAt(content, k) == "," {
+                    k = SkipWhitespaceAndCommentsWithin(content, n, n, k);
+                    if ParserCharAtWithin(content, n, k) == "," {
                         k = k + 1;
                         continue;
                     }
@@ -342,7 +342,7 @@ func ParseZoneDecl(
                 }
             } else {
                 ArraySet(cursor_out, 0, k);
-                let t_name: String = ReadIdent(content, k, cursor_out);
+                let t_name: String = ReadIdentWithin(content, n, k, cursor_out);
                 var projection_row: String = Concat(
                     "    ", Concat(ref_pub_label, Concat(
                         ": ", Concat(t_name, Concat(" from ", from_name))
@@ -362,7 +362,7 @@ func ParseZoneDecl(
             }
             ArraySet(cursor_out, 0, i);
             continue;
-        } else if MatchLanguageWord(content, i, LanguageWordId.WordFunc) {
+        } else if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordFunc) {
             ArraySet(cursor_out, 0, i);
             let m_block: String = ParseFunction(
                 content, n, i, cursor_out, "", false, 4, LanguageWordId.WordFunc, "Function: ",
@@ -373,29 +373,29 @@ func ParseZoneDecl(
             continue;
         } else {
             // Zone members native admits and this parser does not cover yet.
-            if MatchLanguageWord(content, i, LanguageWordId.WordVessel) || MatchLanguageWord(content, i, LanguageWordId.WordDetach) ||
-                MatchLanguageWord(content, i, LanguageWordId.WordUnlink) || MatchLanguageWord(content, i, LanguageWordId.WordMaintain) {
-                ParseRefuse(location_context, i, "surface_not_covered", "surface", Concat("zone ", ReadIdent(content, i, cursor_out)), "construct", "zone");
+            if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordVessel) || MatchLanguageWordWithin(content, n, i, LanguageWordId.WordDetach) ||
+                MatchLanguageWordWithin(content, n, i, LanguageWordId.WordUnlink) || MatchLanguageWordWithin(content, n, i, LanguageWordId.WordMaintain) {
+                ParseRefuse(location_context, i, "surface_not_covered", "surface", Concat("zone ", ReadIdentWithin(content, n, i, cursor_out)), "construct", "zone");
             }
             ParseRefuse(location_context, i, "expected_token", "expected", "zone member", "construct", "zone");
         }
-        i = SkipWhitespaceAndComments(content, i);
+        i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
         if is_auth {
             let auth_name: String = ParseNameIn(location_context, content, i,
                 "subject slot name", "zone_authority", cursor_out);
-            i = SkipWhitespaceAndComments(content, cursor_out[0]);
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, cursor_out[0]);
             var auth_req: String = "";
-            if MatchLanguageWord(content, i, LanguageWordId.WordRequires) {
+            if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordRequires) {
                 i = LanguageWordEnd(i, LanguageWordId.WordRequires);
-                i = SkipWhitespaceAndComments(content, i);
+                i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
                 ArraySet(cursor_out, 0, i);
                 auth_req = ReadTypeIn(location_context, content, n, i, cursor_out);
                 i = cursor_out[0];
                 while true {
-                    i = SkipWhitespaceAndComments(content, i);
-                    if ParserCharAt(content, i) == "," {
+                    i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
+                    if ParserCharAtWithin(content, n, i) == "," {
                         i = i + 1;
-                        i = SkipWhitespaceAndComments(content, i);
+                        i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
                         ArraySet(cursor_out, 0, i);
                         let next_req: String = ReadTypeIn(location_context, content, n, i, cursor_out);
                         i = cursor_out[0];
@@ -405,8 +405,8 @@ func ParseZoneDecl(
                     break;
                 }
             }
-            i = SkipWhitespaceAndComments(content, i);
-            if ParserCharAt(content, i) == ";" {
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
+            if ParserCharAtWithin(content, n, i) == ";" {
                 i = i + 1;
             }
             auth_accum = AppendLine(auth_accum, Concat("    Authority: ", auth_name));
@@ -415,46 +415,46 @@ func ParseZoneDecl(
             }
         } else {
             // `effect pool NAME: TYPE capacity N`; only an effect takes a pool.
-            if slot_label == "EffectSlot" && MatchLanguageWord(content, i, LanguageWordId.WordPool) {
+            if slot_label == "EffectSlot" && MatchLanguageWordWithin(content, n, i, LanguageWordId.WordPool) {
                 let pool_name: String = ParseNameIn(location_context, content,
                     LanguageWordEnd(i, LanguageWordId.WordPool), "pool name", "zone_pool", cursor_out);
-                i = ParseExpectIn(location_context, content, cursor_out[0], ":", "zone_pool");
+                i = ParseExpectInWithin(location_context, content, n, cursor_out[0], ":", "zone_pool");
                 let pool_type: String = ParseNameIn(location_context, content, i,
                     "effect type", "zone_pool", cursor_out);
-                i = SkipWhitespaceAndComments(content, cursor_out[0]);
-                if !MatchLanguageWord(content, i, LanguageWordId.WordCapacity) {
+                i = SkipWhitespaceAndCommentsWithin(content, n, n, cursor_out[0]);
+                if !MatchLanguageWordWithin(content, n, i, LanguageWordId.WordCapacity) {
                     ParseRefuse(location_context, i, "expected_token", "expected", "capacity", "construct", "zone_pool");
                 }
-                i = SkipWhitespaceAndComments(content, LanguageWordEnd(i, LanguageWordId.WordCapacity));
+                i = SkipWhitespaceAndCommentsWithin(content, n, n, LanguageWordEnd(i, LanguageWordId.WordCapacity));
                 let capacity_at: Int = i;
                 ArraySet(cursor_out, 0, i);
-                let capacity: String = ReadNumber(content, i, cursor_out);
+                let capacity: String = ReadNumberWithin(content, n, i, cursor_out);
                 i = cursor_out[0];
                 if StringLength(capacity) == 0 || StringIndexOf(capacity, ".") >= 0 ||
                     ToInt(capacity) <= 0 {
                     ParseRefuse(location_context, capacity_at, "expected_token", "expected",
                         "positive pool capacity", "construct", "zone_pool");
                 }
-                i = SkipWhitespaceAndComments(content, i);
-                if ParserCharAt(content, i) == ";" { i = i + 1; }
+                i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
+                if ParserCharAtWithin(content, n, i) == ";" { i = i + 1; }
                 layer_accum = AppendLine(layer_accum, Concat("    EffectPool: ", Concat(pool_name,
                     Concat(": ", Concat(pool_type, Concat(" capacity ", ToString(ToInt(capacity))))))));
                 continue;
             }
-            if !MatchLanguageWord(content, i, LanguageWordId.WordSlot) {
+            if !MatchLanguageWordWithin(content, n, i, LanguageWordId.WordSlot) {
                 ParseRefuse(location_context, i, "expected_token", "expected", "slot", "construct", "zone_slot");
             }
             i = LanguageWordEnd(i, LanguageWordId.WordSlot);
             let s_name: String = ParseNameIn(location_context, content, i, "slot name", "zone_slot", cursor_out);
-            i = ParseExpectIn(location_context, content, cursor_out[0], ":", "zone_slot");
+            i = ParseExpectInWithin(location_context, content, n, cursor_out[0], ":", "zone_slot");
             ArraySet(cursor_out, 0, i);
             let s_type: String = ReadTypeIn(location_context, content, n, i, cursor_out);
             i = cursor_out[0];
             if StringLength(s_type) == 0 {
                 ParseRefuse(location_context, i, "type_name_invalid", "construct", "zone_slot", "", "");
             }
-            i = SkipWhitespaceAndComments(content, i);
-            if ParserCharAt(content, i) == "=" {
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
+            if ParserCharAtWithin(content, n, i) == "=" {
                 // Projection initializers have no DIR/MIR/runtime owner.
                 // Preserve native fail-closed behavior instead of silently
                 // discarding a second source/materialization path.
@@ -464,12 +464,12 @@ func ParseZoneDecl(
                         "rule", "an object or tobject slot takes no initializer", "construct", "zone_slot");
                 }
                 i = i + 1;
-                while i < n && ParserCharAt(content, i) != ";" &&
-                    ParserCharAt(content, i) != "}" {
+                while i < n && ParserCharAtWithin(content, n, i) != ";" &&
+                    ParserCharAtWithin(content, n, i) != "}" {
                     i = i + 1;
                 }
             }
-            if ParserCharAt(content, i) == ";" {
+            if ParserCharAtWithin(content, n, i) == ";" {
                 i = i + 1;
             }
             let slot_row: String = Concat("    ", Concat(slot_label, Concat(": ", Concat(s_name, Concat(": ", s_type)))));

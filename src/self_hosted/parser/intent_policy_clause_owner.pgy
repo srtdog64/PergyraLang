@@ -92,7 +92,7 @@ func ParserIntentPolicyClauseFromSource(
     let expression: ParserExpressionFact = ParseExprFactIn(
         context, content, content_extent, expression_start, cursor
     );
-    let next: Int = ParseExpectIn(context, content, cursor[0], ";", "intent_priority");
+    let next: Int = ParseExpectInWithin(context, content, content_extent, cursor[0], ";", "intent_priority");
     return ParserIntentPolicyClause(
         true, next, current.mode, expression.text, expression,
         current.mode_explicit, current.rollback_explicit

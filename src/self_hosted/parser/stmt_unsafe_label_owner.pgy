@@ -33,7 +33,7 @@ func ParserUnsafeCapabilityLabelEnd(
             i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent,
                 ParserUnsafeLabelNameAt(content, content_extent, i));
         }
-        return ParseExpectIn(location_context, content, i, ")", "unsafe");
+        return ParseExpectInWithin(location_context, content, content_extent, i, ")", "unsafe");
     }
     let name_end: Int = ParserUnsafeLabelNameAt(content, content_extent, i);
     if name_end > i && ParserCharAtWithin(content, content_extent,

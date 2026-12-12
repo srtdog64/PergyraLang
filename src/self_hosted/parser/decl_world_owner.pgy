@@ -23,15 +23,15 @@ func ParseWorldDecl(
     location_context: ParserSourceLocationContext
 ) -> String {
     let n: Int = StringLength(content);
-    var i: Int = SkipWhitespaceAndComments(content, LanguageWordEnd(start, LanguageWordId.WordWorld));
-    let world_name: String = ReadIdent(content, i, cursor_out);
-    if world_name == "" || IsDigit(ParserCharAt(content, i)) ||
+    var i: Int = SkipWhitespaceAndCommentsWithin(content, n, n, LanguageWordEnd(start, LanguageWordId.WordWorld));
+    let world_name: String = ReadIdentWithin(content, n, i, cursor_out);
+    if world_name == "" || IsDigit(ParserCharAtWithin(content, n, i)) ||
         ParserBindingNameReserved(world_name) {
         ParseRefuse(location_context, i, "declaration_name_missing", "construct", "World", "", "");
     }
     i = cursor_out[0];
-    let open_at: Int = SkipWhitespaceAndComments(content, i);
-    i = ParseExpectIn(location_context, content, i, "{", "World");
+    let open_at: Int = SkipWhitespaceAndCommentsWithin(content, n, n, i);
+    i = ParseExpectInWithin(location_context, content, n, i, "{", "World");
     var roster_rows: String = "";
     var zone_rows: String = "";
     var activate_rows: String = "";
@@ -41,72 +41,72 @@ func ParseWorldDecl(
     var shared_rows: String = "";
     var method_blocks: String = "";
     while true {
-        i = SkipWhitespaceAndComments(content, i);
+        i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
         if i >= n {
             ParseRefuse(location_context, open_at, "block_unclosed", "construct", "World", "", "");
         }
-        if ParserCharAt(content, i) == "}" {
+        if ParserCharAtWithin(content, n, i) == "}" {
             i = i + 1;
             break;
         }
-        if MatchLanguageWord(content, i, LanguageWordId.WordRoster) {
+        if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordRoster) {
             let roster_name: String = ParseNameIn(location_context, content,
                 LanguageWordEnd(i, LanguageWordId.WordRoster), "roster name", "world_roster", cursor_out);
-            i = ParseExpectIn(location_context, content, cursor_out[0], ":", "world_roster");
+            i = ParseExpectInWithin(location_context, content, n, cursor_out[0], ":", "world_roster");
             let roster_type: String = ParseNameIn(location_context, content, i,
                 "roster type", "world_roster", cursor_out);
             i = cursor_out[0];
             roster_rows = AppendLine(roster_rows, Concat("    WorldSystemic: ", Concat(roster_name, Concat(": ", roster_type))));
-        } else if MatchLanguageWord(content, i, LanguageWordId.WordZone) {
+        } else if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordZone) {
             let zone_name: String = ParseNameIn(location_context, content,
                 LanguageWordEnd(i, LanguageWordId.WordZone), "zone name", "world_zone", cursor_out);
-            i = ParseExpectIn(location_context, content, cursor_out[0], ":", "world_zone");
+            i = ParseExpectInWithin(location_context, content, n, cursor_out[0], ":", "world_zone");
             let zone_type: String = ParseNameIn(location_context, content, i,
                 "zone type", "world_zone", cursor_out);
             i = cursor_out[0];
             zone_rows = AppendLine(zone_rows, Concat("    WorldZone: ", Concat(zone_name, Concat(": ", zone_type))));
-        } else if MatchLanguageWord(content, i, LanguageWordId.WordActivate) {
+        } else if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordActivate) {
             let activated: String = ParseNameIn(location_context, content,
                 LanguageWordEnd(i, LanguageWordId.WordActivate),
                 "zone slot name or world state name", "world_activate", cursor_out);
             i = cursor_out[0];
             activate_rows = AppendLine(activate_rows, Concat("    ActivateState: ", activated));
-        } else if MatchLanguageWord(content, i, LanguageWordId.WordDeactivate) {
+        } else if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordDeactivate) {
             let deactivated: String = ParseNameIn(location_context, content,
                 LanguageWordEnd(i, LanguageWordId.WordDeactivate),
                 "zone slot name or world state name", "world_deactivate", cursor_out);
             i = cursor_out[0];
             deactivate_rows = AppendLine(deactivate_rows, Concat("    DeactivateState: ", deactivated));
-        } else if MatchLanguageWord(content, i, LanguageWordId.WordMaintain) {
+        } else if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordMaintain) {
             let maintained: String = ParseNameIn(location_context, content,
                 LanguageWordEnd(i, LanguageWordId.WordMaintain),
                 "zone slot name or world state name", "world_maintain", cursor_out);
             i = cursor_out[0];
             maintain_rows = AppendLine(maintain_rows, Concat("    MaintainZoneState: ", maintained));
-        } else if MatchLanguageWord(content, i, LanguageWordId.WordState) {
+        } else if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordState) {
             let state_row: String = ParseWorldStateRow(location_context, content,
                 LanguageWordEnd(i, LanguageWordId.WordState), cursor_out);
             i = cursor_out[0];
             state_rows = AppendLine(state_rows, state_row);
-        } else if MatchLanguageWord(content, i, LanguageWordId.WordShared) {
+        } else if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordShared) {
             let field_name: String = ParseNameIn(location_context, content,
                 LanguageWordEnd(i, LanguageWordId.WordShared), "field name", "world_shared", cursor_out);
-            i = ParseExpectIn(location_context, content, cursor_out[0], ":", "world_shared");
+            i = ParseExpectInWithin(location_context, content, n, cursor_out[0], ":", "world_shared");
             let field_type: String = ReadTypeIn(location_context, content, n, i, cursor_out);
             i = cursor_out[0];
             if field_type == "" {
                 ParseRefuse(location_context, i, "type_name_invalid", "construct", "world_shared", "", "");
             }
             var shared_row: String = Concat("    Shared: ", Concat(field_name, Concat(": ", field_type)));
-            i = SkipWhitespaceAndComments(content, i);
-            if ParserCharAt(content, i) == "=" {
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
+            if ParserCharAtWithin(content, n, i) == "=" {
                 ArraySet(cursor_out, 0, i + 1);
                 shared_row = Concat(shared_row, Concat(" = ",
                     ParseExprFactIn(location_context, content, n, i + 1, cursor_out).text));
                 i = cursor_out[0];
             }
             shared_rows = AppendLine(shared_rows, shared_row);
-        } else if MatchLanguageWord(content, i, LanguageWordId.WordFunc) {
+        } else if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordFunc) {
             ArraySet(cursor_out, 0, i);
             let method_block: String = ParseFunction(
                 content, n, i, cursor_out, "", false, 4, LanguageWordId.WordFunc, "Function: ",
@@ -119,8 +119,8 @@ func ParseWorldDecl(
             ParseRefuse(location_context, i, "expected_token", "expected", "world member", "construct", "World");
         }
         // Native ends every non-method member at an optional `;`.
-        i = SkipWhitespaceAndComments(content, i);
-        if ParserCharAt(content, i) == ";" {
+        i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
+        if ParserCharAtWithin(content, n, i) == ";" {
             i = i + 1;
         }
     }

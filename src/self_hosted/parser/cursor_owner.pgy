@@ -135,7 +135,13 @@ func ParserBindingNameReserved(name: String) -> Bool {
 // `1.50` to `1.5`, and `3.14` stays `3.14`. Only consumes the `.` when
 // followed by a digit, so `0..10` lexes as `0`, `..`, `10`.
 func ReadNumber(content: String, start: Int, inout cursor_out: Array<Int>) -> String {
-    let n: Int = StringLength(content);
+    return ReadNumberWithin(content, StringLength(content), start, cursor_out);
+}
+
+// The same read for a caller that already holds the content's extent.
+func ReadNumberWithin(
+    content: String, n: Int, start: Int, inout cursor_out: Array<Int>
+) -> String {
     var i: Int = start;
     while i < n && SourceByteIsDigit(SourceByteAt(content, n, n, i)) {
         i = i + 1;
@@ -190,7 +196,13 @@ func ParserNumberSpellingContractReady() -> Bool {
 
 // Read a literal string including the surrounding double-quotes.
 func ReadString(content: String, start: Int, inout cursor_out: Array<Int>) -> String {
-    let n: Int = StringLength(content);
+    return ReadStringWithin(content, StringLength(content), start, cursor_out);
+}
+
+// The same read for a caller that already holds the content's extent.
+func ReadStringWithin(
+    content: String, n: Int, start: Int, inout cursor_out: Array<Int>
+) -> String {
     var i: Int = start + 1;
     while i < n {
         if SourceByteAt(content, n, n, i) == SourceByteOf("\\") {
@@ -223,7 +235,13 @@ func ReadString(content: String, start: Int, inout cursor_out: Array<Int>) -> St
 
 // Expect the literal `tok` at the cursor, skipping leading whitespace/comments.
 func ExpectOpt(content: String, start: Int, tok: String) -> Option<Int> {
-    let n: Int = StringLength(content);
+    return ExpectOptWithin(content, StringLength(content), start, tok);
+}
+
+// The same expectation for a caller that already holds the content's extent.
+func ExpectOptWithin(
+    content: String, n: Int, start: Int, tok: String
+) -> Option<Int> {
     let i: Int = SkipWhitespaceAndCommentsWithin(content, n, n, start);
     let tlen: Int = StringLength(tok);
     if i + tlen > n {
@@ -245,7 +263,13 @@ func Expect(content: String, start: Int, tok: String) -> Int {
 }
 
 func ConsumeStmtTerminatorOpt(content: String, start: Int) -> Option<Int> {
-    let n: Int = StringLength(content);
+    return ConsumeStmtTerminatorOptWithin(content, StringLength(content), start);
+}
+
+// The same read for a caller that already holds the content's extent.
+func ConsumeStmtTerminatorOptWithin(
+    content: String, n: Int, start: Int
+) -> Option<Int> {
     var i: Int = start;
     while i < n {
         let c: Int = SourceByteAt(content, n, n, i);

@@ -11,10 +11,10 @@ func ParseTypeDecl(content: String, start: Int, inout cursor_out: Array<Int>, de
     location_context: ParserSourceLocationContext) -> String {
     var i: Int = LanguageWordEnd(start, LanguageWordId.WordType);
     let n: Int = StringLength(content);
-    i = SkipWhitespaceAndComments(content, i);
+    i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
     ArraySet(cursor_out, 0, i);
     let alias_name_start: Int = i;
-    let alias_name: String = ReadIdent(content, i, cursor_out);
+    let alias_name: String = ReadIdentWithin(content, n, i, cursor_out);
     i = cursor_out[0];
     if StringLength(alias_name) == 0 {
         ParseRefuse(location_context, i, "declaration_name_missing", "construct", "type", "", "");
@@ -23,28 +23,28 @@ func ParseTypeDecl(content: String, start: Int, inout cursor_out: Array<Int>, de
         ParseRefuse(location_context, alias_name_start, "declaration_name_reserved",
             "name", alias_name, "construct", "type");
     }
-    i = ParseExpectIn(location_context, content, i, "=", "type");
-    i = SkipWhitespaceAndComments(content, i);
-    if ParserCharAt(content, i) == "{" {
+    i = ParseExpectInWithin(location_context, content, n, i, "=", "type");
+    i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
+    if ParserCharAtWithin(content, n, i) == "{" {
         let open_at: Int = i;
         i = i + 1;
         var alias_fields: String = "";
         while true {
-            i = SkipWhitespaceAndComments(content, i);
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
             if i >= n {
                 ParseRefuse(location_context, open_at, "block_unclosed", "construct", "type", "", "");
             }
-            if ParserCharAt(content, i) == "}" {
+            if ParserCharAtWithin(content, n, i) == "}" {
                 i = i + 1;
                 break;
             }
             ArraySet(cursor_out, 0, i);
-            let af_name: String = ReadIdent(content, i, cursor_out);
+            let af_name: String = ReadIdentWithin(content, n, i, cursor_out);
             i = cursor_out[0];
             if StringLength(af_name) == 0 {
                 ParseRefuse(location_context, i, "declaration_name_missing", "construct", "type_field", "", "");
             }
-            i = ParseExpectIn(location_context, content, i, ":", "type_field");
+            i = ParseExpectInWithin(location_context, content, n, i, ":", "type_field");
             ArraySet(cursor_out, 0, i);
             let af_type: String = ReadTypeIn(location_context, content, n, i, cursor_out);
             i = cursor_out[0];
@@ -52,10 +52,10 @@ func ParseTypeDecl(content: String, start: Int, inout cursor_out: Array<Int>, de
                 ParseRefuse(location_context, i, "type_name_invalid", "construct", "type_field", "", "");
             }
             alias_fields = AppendLine(alias_fields, Concat("      ", Concat(af_name, Concat(": ", af_type))));
-            i = SkipWhitespaceAndComments(content, i);
-            if ParserCharAt(content, i) == "," || ParserCharAt(content, i) == ";" {
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
+            if ParserCharAtWithin(content, n, i) == "," || ParserCharAtWithin(content, n, i) == ";" {
                 i = i + 1;
-            } else if ParserCharAt(content, i) != "}" {
+            } else if ParserCharAtWithin(content, n, i) != "}" {
                 ParseRefuse(location_context, i, "expected_token", "expected", ", or }", "construct", "type");
             }
         }
@@ -64,7 +64,7 @@ func ParseTypeDecl(content: String, start: Int, inout cursor_out: Array<Int>, de
             alias_out = AppendLine(alias_out, "    Fields:");
             alias_out = AppendLine(alias_out, alias_fields);
         }
-        i = ParseStatementTerminatorIn(location_context, content, i, "type");
+        i = ParseStatementTerminatorInWithin(location_context, content, n, i, "type");
         ArraySet(cursor_out, 0, i);
         return alias_out;
     }
@@ -74,7 +74,7 @@ func ParseTypeDecl(content: String, start: Int, inout cursor_out: Array<Int>, de
     if StringLength(alias_target) == 0 {
         ParseRefuse(location_context, i, "type_name_invalid", "construct", "type", "", "");
     }
-    i = ParseStatementTerminatorIn(location_context, content, i, "type");
+    i = ParseStatementTerminatorInWithin(location_context, content, n, i, "type");
     ArraySet(cursor_out, 0, i);
     return Concat("  TypeAlias: ", Concat(decl_prefix, Concat(alias_name, Concat(" = ", alias_target))));
 }

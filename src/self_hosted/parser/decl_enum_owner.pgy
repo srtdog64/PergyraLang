@@ -19,10 +19,10 @@ func ParseEnumDecl(
 ) -> String {
     var i: Int = LanguageWordEnd(start, LanguageWordId.WordEnum);
     let n: Int = StringLength(content);
-    i = SkipWhitespaceAndComments(content, i);
+    i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
     ArraySet(cursor_out, 0, i);
     let enum_name_start: Int = i;
-    let enum_name: String = ReadIdent(content, i, cursor_out);
+    let enum_name: String = ReadIdentWithin(content, n, i, cursor_out);
     i = cursor_out[0];
     if StringLength(enum_name) == 0 {
         ParseRefuse(location_context, i, "declaration_name_missing", "construct", "enum", "", "");
@@ -31,20 +31,20 @@ func ParseEnumDecl(
         ParseRefuse(location_context, enum_name_start, "declaration_name_reserved",
             "name", enum_name, "construct", "enum");
     }
-    let open_at: Int = SkipWhitespaceAndComments(content, i);
-    i = ParseExpectIn(location_context, content, i, "{", "enum");
+    let open_at: Int = SkipWhitespaceAndCommentsWithin(content, n, n, i);
+    i = ParseExpectInWithin(location_context, content, n, i, "{", "enum");
     var variants: String = "";
     var method_blocks: String = "";
     while true {
-        i = SkipWhitespaceAndComments(content, i);
+        i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
         if i >= n {
             ParseRefuse(location_context, open_at, "block_unclosed", "construct", "enum", "", "");
         }
-        if ParserCharAt(content, i) == "}" {
+        if ParserCharAtWithin(content, n, i) == "}" {
             i = i + 1;
             break;
         }
-        if MatchLanguageWord(content, i, LanguageWordId.WordFunc) {
+        if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordFunc) {
             ArraySet(cursor_out, 0, i);
             let method_block: String = ParseFunction(
                 content, n, i, cursor_out, "", false, 4,
@@ -57,7 +57,7 @@ func ParseEnumDecl(
         }
         ArraySet(cursor_out, 0, i);
         let v_name_start: Int = i;
-        let v_name: String = ReadIdent(content, i, cursor_out);
+        let v_name: String = ReadIdentWithin(content, n, i, cursor_out);
         i = cursor_out[0];
         if StringLength(v_name) == 0 {
             ParseRefuse(location_context, i, "declaration_name_missing", "construct", "enum_variant", "", "");
@@ -67,24 +67,24 @@ func ParseEnumDecl(
                 "name", v_name, "construct", "enum_variant");
         }
         var variant_text: String = v_name;
-        i = SkipWhitespaceAndComments(content, i);
-        if ParserCharAt(content, i) == "(" {
+        i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
+        if ParserCharAtWithin(content, n, i) == "(" {
             i = i + 1;
             var params: String = "";
             while true {
-                i = SkipWhitespaceAndComments(content, i);
-                if ParserCharAt(content, i) == ")" {
+                i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
+                if ParserCharAtWithin(content, n, i) == ")" {
                     i = i + 1;
                     break;
                 }
                 let type_start: Int = i;
                 ArraySet(cursor_out, 0, i);
-                let possible_label: String = ReadIdent(content, i, cursor_out);
+                let possible_label: String = ReadIdentWithin(content, n, i, cursor_out);
                 let after_label: Int = SkipWhitespaceAndComments(
                     content, cursor_out[0]
                 );
                 if StringLength(possible_label) > 0 &&
-                    ParserCharAt(content, after_label) == ":" {
+                    ParserCharAtWithin(content, n, after_label) == ":" {
                     i = after_label + 1;
                 } else {
                     i = type_start;
@@ -100,12 +100,12 @@ func ParseEnumDecl(
                 } else {
                     params = Concat(params, Concat(", ", param_type));
                 }
-                i = SkipWhitespaceAndComments(content, i);
-                if ParserCharAt(content, i) == "," {
+                i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
+                if ParserCharAtWithin(content, n, i) == "," {
                     i = i + 1;
                     continue;
                 }
-                if ParserCharAt(content, i) != ")" {
+                if ParserCharAtWithin(content, n, i) != ")" {
                     ParseRefuse(location_context, i, "expected_token", "expected", ")", "construct", "enum_variant");
                 }
             }
@@ -118,8 +118,8 @@ func ParseEnumDecl(
         } else {
             variants = Concat(variants, Concat(", ", variant_text));
         }
-        i = SkipWhitespaceAndComments(content, i);
-        if ParserCharAt(content, i) == "," {
+        i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
+        if ParserCharAtWithin(content, n, i) == "," {
             i = i + 1;
             continue;
         }

@@ -27,7 +27,7 @@ func ParserIntentDefaultClauseFromSource(
             ParseRefuse(context, start, "surface_not_covered", "surface",
                 "intent who participant declaration", "construct", "intent");
         }
-        i = ParseExpectIn(context, content, i, ":", "intent_who");
+        i = ParseExpectInWithin(context, content, content_extent, i, ":", "intent_who");
         var names: String = "";
         while true {
             i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
@@ -44,7 +44,7 @@ func ParserIntentDefaultClauseFromSource(
             if ParserCharAtWithin(content, content_extent, i) != "," { break; }
             i = i + 1;
         }
-        i = ParseExpectIn(context, content, i, ";", "intent_who");
+        i = ParseExpectInWithin(context, content, content_extent, i, ";", "intent_who");
         return ParserIntentDefaultClause(true, i, names, "");
     }
     if MatchLanguageWordWithin(content, content_extent, start, LanguageWordId.WordWhere) {
@@ -58,7 +58,7 @@ func ParserIntentDefaultClauseFromSource(
             ParseRefuse(context, i, "type_name_invalid",
                 "construct", "intent_where", "", "");
         }
-        i = ParseExpectIn(context, content, i, ";", "intent_where");
+        i = ParseExpectInWithin(context, content, content_extent, i, ";", "intent_where");
         return ParserIntentDefaultClause(true, i, "", type_name);
     }
     return ParserIntentDefaultClauseNone(start);

@@ -31,12 +31,12 @@ func ParseIntentTerminalClause(
                 "expected", ":", "construct", "intent_terminal");
         }
     }
-    i = ParseExpectIn(context, content, i, ":", "intent_terminal");
+    i = ParseExpectInWithin(context, content, content_extent, i, ":", "intent_terminal");
     ArraySet(cursor_out, 0, i);
     let expression: ParserExpressionFact = ParseExprFactIn(
         context, content, content_extent, i, cursor_out
     );
-    i = ParseExpectIn(context, content, cursor_out[0], ";", "intent_terminal");
+    i = ParseExpectInWithin(context, content, content_extent, cursor_out[0], ";", "intent_terminal");
     ArraySet(cursor_out, 0, i);
     return ParserIntentTerminalClause(step_name, step_offset, expression);
 }

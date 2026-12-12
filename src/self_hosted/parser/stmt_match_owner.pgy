@@ -36,23 +36,23 @@ func ParseMatchStmt(
     );
     let scrut: String = scrutinee.text;
     i = cursor_out[0];
-    let open_at: Int = SkipWhitespaceAndComments(content, i);
-    i = ParseExpectIn(location_context, content, i, "{", "statement");
+    let open_at: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
+    i = ParseExpectInWithin(location_context, content, content_extent, i, "{", "statement");
     var out: String = Concat(IndentStr(stmt_indent), Concat("Match: ", scrut));
     while true {
-        i = SkipWhitespaceAndComments(content, i);
+        i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
         if i >= content_extent {
             ParseRefuse(location_context, open_at, "block_unclosed", "construct", "statement", "", "");
         }
-        if ParserCharAt(content, i) == "}" {
+        if ParserCharAtWithin(content, content_extent, i) == "}" {
             i = i + 1;
             break;
         }
         var case_label: String = "";
-        if MatchLanguageWord(content, i, LanguageWordId.WordCase) {
+        if MatchLanguageWordWithin(content, content_extent, i, LanguageWordId.WordCase) {
             let case_at: Int = i;
             i = LanguageWordEnd(i, LanguageWordId.WordCase);
-            i = SkipWhitespaceAndComments(content, i);
+            i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
             ArraySet(cursor_out, 0, i);
             let case_pattern: ParserExpressionFact = ParseExprFact(
                 content, content_extent, i, cursor_out
@@ -70,14 +70,14 @@ func ParseMatchStmt(
             // `case A | B:` lists values that share one arm, spelled on the
             // atom as native prints it. An alternative carries no payload
             // binding: native refuses `Some(x) | None` in semantic.
-            var after_pattern: Int = SkipWhitespaceAndComments(content, i);
-            while ParserCharAt(content, after_pattern) == "|" &&
-                ParserCharAt(content, after_pattern + 1) != "|" {
+            var after_pattern: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
+            while ParserCharAtWithin(content, content_extent, after_pattern) == "|" &&
+                ParserCharAtWithin(content, content_extent, after_pattern + 1) != "|" {
                 if StringIndexOf(case_label, "(") >= 0 {
                     ParseRefuse(location_context, pattern_at, "match_or_pattern_destructure",
                         "construct", "match_arm", "", "");
                 }
-                i = SkipWhitespaceAndComments(content, after_pattern + 1);
+                i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, after_pattern + 1);
                 pattern_at = i;
                 ArraySet(cursor_out, 0, i);
                 let alternative: ParserExpressionFact = ParseExprFact(
@@ -94,11 +94,11 @@ func ParseMatchStmt(
                 }
                 case_label = Concat(case_label, Concat(" | ", alternative.text));
                 i = cursor_out[0];
-                after_pattern = SkipWhitespaceAndComments(content, i);
+                after_pattern = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
             }
             // `case A if COND:` guards the arm; native prints the guard on
             // the case atom as `A if COND`.
-            if MatchLanguageWord(content, after_pattern, LanguageWordId.WordIf) {
+            if MatchLanguageWordWithin(content, content_extent, after_pattern, LanguageWordId.WordIf) {
                 let guard_at: Int = LanguageWordEnd(after_pattern, LanguageWordId.WordIf);
                 ArraySet(cursor_out, 0, guard_at);
                 let guard: ParserExpressionFact = ParseExprFact(
@@ -108,32 +108,32 @@ func ParseMatchStmt(
                 case_label = Concat(case_label, Concat(" if ", guard.text));
                 i = cursor_out[0];
             }
-            i = ParseExpectIn(location_context, content, i, ":", "statement");
+            i = ParseExpectInWithin(location_context, content, content_extent, i, ":", "statement");
             // Arms do not fall through: `case 401: case 403: ...` would run
             // an empty arm for 401 and leave the match.
-            let arm_body_at: Int = SkipWhitespaceAndComments(content, i);
-            if ParserCharAt(content, arm_body_at) == "}" ||
-                MatchLanguageWord(content, arm_body_at, LanguageWordId.WordCase) ||
-                MatchLanguageWord(content, arm_body_at, LanguageWordId.WordDefault) {
+            let arm_body_at: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
+            if ParserCharAtWithin(content, content_extent, arm_body_at) == "}" ||
+                MatchLanguageWordWithin(content, content_extent, arm_body_at, LanguageWordId.WordCase) ||
+                MatchLanguageWordWithin(content, content_extent, arm_body_at, LanguageWordId.WordDefault) {
                 ParseRefuse(location_context, case_at, "match_arm_empty",
                     "construct", "match_arm", "", "");
             }
             out = AppendLine(out, Concat(IndentStr(stmt_indent + 2), Concat("Case: ", case_label)));
-        } else if MatchLanguageWord(content, i, LanguageWordId.WordDefault) {
+        } else if MatchLanguageWordWithin(content, content_extent, i, LanguageWordId.WordDefault) {
             i = LanguageWordEnd(i, LanguageWordId.WordDefault);
-            i = SkipWhitespaceAndComments(content, i);
-            i = ParseExpectIn(location_context, content, i, ":", "statement");
+            i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
+            i = ParseExpectInWithin(location_context, content, content_extent, i, ":", "statement");
             out = AppendLine(out, Concat(IndentStr(stmt_indent + 2), "Default:"));
         } else {
             ParseRefuse(location_context, i, "expected_token", "construct", "statement", "source_offset", ToString(i));
         }
         out = AppendLine(out, Concat(IndentStr(stmt_indent + 4), "Block:"));
         while true {
-            i = SkipWhitespaceAndComments(content, i);
+            i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
             if i >= content_extent {
                 ParseRefuse(location_context, open_at, "block_unclosed", "construct", "statement", "", "");
             }
-            if ParserCharAt(content, i) == "}" || MatchLanguageWord(content, i, LanguageWordId.WordCase) || MatchLanguageWord(content, i, LanguageWordId.WordDefault) {
+            if ParserCharAtWithin(content, content_extent, i) == "}" || MatchLanguageWordWithin(content, content_extent, i, LanguageWordId.WordCase) || MatchLanguageWordWithin(content, content_extent, i, LanguageWordId.WordDefault) {
                 break;
             }
             ArraySet(cursor_out, 0, i);

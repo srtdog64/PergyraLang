@@ -39,7 +39,7 @@ func ParserSliceRangeFact(
         if !end.ok { return end; }
         i = cursor_out[0];
     }
-    let bracket_close: Option<Int> = ExpectOpt(content, i, "]");
+    let bracket_close: Option<Int> = ExpectOptWithin(content, content_extent, i, "]");
     if !IsSome(bracket_close) {
         return ParserExpressionInvalidAt(
             SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i), "expected_token");

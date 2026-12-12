@@ -55,13 +55,13 @@ func ParseIfStmt(
         if StringLength(variant_name) == 0 {
             ParseRefuse(location_context, i, "expected_token", "construct", "statement", "source_offset", ToString(i));
         }
-        i = ParseExpectIn(location_context, content, i, "(", "statement");
+        i = ParseExpectInWithin(location_context, content, content_extent, i, "(", "statement");
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
         ArraySet(cursor_out, 0, i);
         let case_payload: String = ParseIfLetPayload(location_context, content, i, cursor_out);
         i = cursor_out[0];
-        i = ParseExpectIn(location_context, content, i, ")", "statement");
-        i = ParseExpectIn(location_context, content, i, "=", "statement");
+        i = ParseExpectInWithin(location_context, content, content_extent, i, ")", "statement");
+        i = ParseExpectInWithin(location_context, content, content_extent, i, "=", "statement");
         ArraySet(cursor_out, 0, i);
         let match_expr: String = ParseExprFactIn(location_context, content, content_extent, i, cursor_out).text;
         i = cursor_out[0];

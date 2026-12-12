@@ -25,7 +25,7 @@ func ParseEventDecl(content: String, content_extent: Int, start: Int, inout curs
     if ParserCharAtWithin(content, content_extent, i) == ":" {
         i = i + 1;
     }
-    i = ParseExpectIn(location_context, content, i, "(", "event");
+    i = ParseExpectInWithin(location_context, content, content_extent, i, "(", "event");
     var ev_params: Array<String> = [];
     i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
     if ParserCharAtWithin(content, content_extent, i) != ")" {
@@ -42,7 +42,7 @@ func ParseEventDecl(content: String, content_extent: Int, start: Int, inout curs
                 ParseRefuse(location_context, p_start, "declaration_name_reserved",
                     "name", p_name, "construct", "event_parameter");
             }
-            i = ParseExpectIn(location_context, content, i, ":", "event_parameter");
+            i = ParseExpectInWithin(location_context, content, content_extent, i, ":", "event_parameter");
             ArraySet(cursor_out, 0, i);
             let p_type: String = ReadTypeIn(location_context, content, content_extent, i, cursor_out);
             i = cursor_out[0];
@@ -58,8 +58,8 @@ func ParseEventDecl(content: String, content_extent: Int, start: Int, inout curs
             break;
         }
     }
-    i = ParseExpectIn(location_context, content, i, ")", "event");
-    i = ParseExpectIn(location_context, content, i, ";", "event");
+    i = ParseExpectInWithin(location_context, content, content_extent, i, ")", "event");
+    i = ParseExpectInWithin(location_context, content, content_extent, i, ";", "event");
     var event_out: String = Concat("  Event: ", Concat(decl_prefix, ev_name));
     let ev_len: Int = ArrayLength(ev_params);
     if ev_len > 0 {

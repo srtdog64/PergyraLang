@@ -93,8 +93,8 @@ func ParseDeclsInto(
                 ParseRefuse(location_context, i, "expected_token", "expected", "\"", "construct", "import");
             }
             ArraySet(cursor_out, 0, i);
-            let raw_path: String = ReadString(content, i, cursor_out);
-            i = ParseExpectIn(location_context, content, cursor_out[0], ";", "import");
+            let raw_path: String = ReadStringWithin(content, n, i, cursor_out);
+            i = ParseExpectInWithin(location_context, content, n, cursor_out[0], ";", "import");
             // Strip the leading and trailing `"` from raw_path.
             let rp_len: Int = StringLength(raw_path);
             let imp_rel: String = Substring(raw_path, 1, rp_len - 2);
@@ -127,12 +127,12 @@ func ParseDeclsInto(
             i = LanguageWordEnd(i, LanguageWordId.WordNamespace);
             i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
             ArraySet(cursor_out, 0, i);
-            let ns_name: String = ReadIdent(content, i, cursor_out);
+            let ns_name: String = ReadIdentWithin(content, n, i, cursor_out);
             i = cursor_out[0];
             if StringLength(ns_name) == 0 {
                 ParseRefuse(location_context, i, "declaration_name_missing", "construct", "namespace", "", "");
             }
-            i = ParseExpectIn(location_context, content, i, "{", "namespace");
+            i = ParseExpectInWithin(location_context, content, n, i, "{", "namespace");
             let new_prefix: String = Concat(name_prefix, Concat(ns_name, "_"));
             ArraySet(cursor_out, 0, i);
             ParseDeclsInto(
@@ -154,12 +154,12 @@ func ParseDeclsInto(
             i = LanguageWordEnd(i, LanguageWordId.WordWithin);
             i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
             ArraySet(cursor_out, 0, i);
-            let wz_name: String = ReadIdent(content, i, cursor_out);
+            let wz_name: String = ReadIdentWithin(content, n, i, cursor_out);
             i = cursor_out[0];
             if StringLength(wz_name) == 0 {
                 ParseRefuse(location_context, i, "declaration_name_missing", "construct", "within", "", "");
             }
-            i = ParseExpectIn(location_context, content, i, "{", "within");
+            i = ParseExpectInWithin(location_context, content, n, i, "{", "within");
             ArraySet(cursor_out, 0, i);
             ParseDeclsInto(
                 content, i, cursor_out, name_prefix, true, source_dir,
@@ -198,7 +198,7 @@ func ParseDeclsInto(
             }
             let module_name: String = ParseNameIn(location_context, content,
                 LanguageWordEnd(i, LanguageWordId.WordUse), "module name", "use", cursor_out);
-            i = ParseExpectIn(location_context, content, cursor_out[0], ";", "use");
+            i = ParseExpectInWithin(location_context, content, n, cursor_out[0], ";", "use");
             if follow_imports {
                 let use_path: String = ParserStdlibModulePath(source_dir, module_name);
                 if use_path == "" {
@@ -237,7 +237,7 @@ func ParseDeclsInto(
             }
             ArraySet(cursor_out, 0, i);
             let abi_at: Int = i;
-            let raw_abi: String = ReadString(content, i, cursor_out);
+            let raw_abi: String = ReadStringWithin(content, n, i, cursor_out);
             i = cursor_out[0];
             let abi_len: Int = StringLength(raw_abi);
             if abi_len < 2 {
@@ -245,7 +245,7 @@ func ParseDeclsInto(
             }
             let abi_name: String = Substring(raw_abi, 1, abi_len - 2);
             let extern_open: Int = SkipWhitespaceAndCommentsWithin(content, n, n, i);
-            i = ParseExpectIn(location_context, content, i, "{", "extern");
+            i = ParseExpectInWithin(location_context, content, n, i, "{", "extern");
             var extern_out: String = Concat("  Extern Block (", Concat(abi_name, "):"));
             while true {
                 i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
@@ -278,7 +278,7 @@ func ParseDeclsInto(
             var lc_probe: Int = LanguageWordEnd(i, LanguageWordId.WordLifecycle);
             lc_probe = SkipWhitespaceAndCommentsWithin(content, n, n, lc_probe);
             var lc_cursor: Array<Int> = [lc_probe];
-            let lc_name: String = ReadIdent(content, lc_probe, lc_cursor);
+            let lc_name: String = ReadIdentWithin(content, n, lc_probe, lc_cursor);
             lc_probe = SkipWhitespaceAndCommentsWithin(content, n, n, lc_cursor[0]);
             if StringLength(lc_name) > 0 && ParserCharAtWithin(content, n, lc_probe) == "{" {
                 if admit_format_surfaces {

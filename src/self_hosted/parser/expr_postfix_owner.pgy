@@ -172,7 +172,7 @@ func ApplyPostfixFact(
                     if StringLength(init_name) == 0 {
                         return ParserExpressionInvalidAt(i, "expected_token");
                     }
-                    let colon: Option<Int> = ExpectOpt(content, i, ":");
+                    let colon: Option<Int> = ExpectOptWithin(content, content_extent, i, ":");
                     if !IsSome(colon) {
                         return ParserExpressionInvalidAt(
                             SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i),
@@ -212,7 +212,7 @@ func ApplyPostfixFact(
                     break;
                 }
             }
-            let brace_close: Option<Int> = ExpectOpt(content, i, "}");
+            let brace_close: Option<Int> = ExpectOptWithin(content, content_extent, i, "}");
             if !IsSome(brace_close) {
                 return ParserExpressionInvalidAt(
                     SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i), "expected_token");
@@ -292,7 +292,7 @@ func ApplyPostfixFact(
                     break;
                 }
             }
-            let paren_close: Option<Int> = ExpectOpt(content, i, ")");
+            let paren_close: Option<Int> = ExpectOptWithin(content, content_extent, i, ")");
             if !IsSome(paren_close) {
                 return ParserExpressionInvalidAt(
                     SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i), "expected_token");
@@ -342,7 +342,7 @@ func ApplyPostfixFact(
                 base = slice;
                 continue;
             }
-            let bracket_close: Option<Int> = ExpectOpt(content, i, "]");
+            let bracket_close: Option<Int> = ExpectOptWithin(content, content_extent, i, "]");
             if !IsSome(bracket_close) {
                 return ParserExpressionInvalidAt(
                     SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i), "expected_token");

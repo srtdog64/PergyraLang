@@ -48,9 +48,21 @@ func ParseExpectIn(
     context: ParserSourceLocationContext,
     content: String, start: Int, token: String, construct: String
 ) -> Int {
-    let next: Option<Int> = ExpectOpt(content, start, token);
+    return ParseExpectInWithin(
+        context, content, StringLength(content), start, token, construct);
+}
+
+// The same expectation for a caller that already holds the content's extent.
+func ParseExpectInWithin(
+    context: ParserSourceLocationContext,
+    content: String, content_extent: Int, start: Int, token: String,
+    construct: String
+) -> Int {
+    let next: Option<Int> = ExpectOptWithin(content, content_extent, start, token);
     if !IsSome(next) {
-        ParseRefuse(context, SkipWhitespaceAndComments(content, start),
+        ParseRefuse(context,
+            SkipWhitespaceAndCommentsWithin(
+                content, content_extent, content_extent, start),
             "expected_token", "expected", token, "construct", construct);
     }
     return UnwrapOption(next);
@@ -79,9 +91,20 @@ func ParseStatementTerminatorIn(
     context: ParserSourceLocationContext,
     content: String, start: Int, construct: String
 ) -> Int {
-    let next: Option<Int> = ConsumeStmtTerminatorOpt(content, start);
+    return ParseStatementTerminatorInWithin(
+        context, content, StringLength(content), start, construct);
+}
+
+// The same read for a caller that already holds the content's extent.
+func ParseStatementTerminatorInWithin(
+    context: ParserSourceLocationContext,
+    content: String, content_extent: Int, start: Int, construct: String
+) -> Int {
+    let next: Option<Int> =
+        ConsumeStmtTerminatorOptWithin(content, content_extent, start);
     if !IsSome(next) {
-        let at: Int = SkipWhitespaceAndComments(content, start);
+        let at: Int = SkipWhitespaceAndCommentsWithin(
+            content, content_extent, content_extent, start);
         ParseRefuse(context, at, "expression_statement_terminator",
             "construct", construct, "source_offset", ToString(at));
     }

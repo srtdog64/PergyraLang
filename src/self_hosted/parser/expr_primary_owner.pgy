@@ -233,7 +233,7 @@ func ParsePrimaryFact(
                     break;
                 }
             }
-            let lambda_close: Option<Int> = ExpectOpt(content, i, ")");
+            let lambda_close: Option<Int> = ExpectOptWithin(content, content_extent, i, ")");
             if !IsSome(lambda_close) {
                 return ParserExpressionInvalidAt(
                     SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i), "expected_token");
@@ -319,7 +319,7 @@ func ParsePrimaryFact(
                     base = grouped.text;
                     preserves_grouped_graph = true;
                     i = cursor_out[0];
-                    let group_close: Option<Int> = ExpectOpt(content, i, ")");
+                    let group_close: Option<Int> = ExpectOptWithin(content, content_extent, i, ")");
                     if !IsSome(group_close) {
                         return ParserExpressionInvalidAt(
                             SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i),
@@ -334,7 +334,7 @@ func ParsePrimaryFact(
         // `f"..."` and `$"..."` are the same stable form with `{expr}`
         // placeholders, and the C oracle routes both through one body. The
         // check precedes the identifier branch so `f"` is not read as a name.
-        let raw_interp: String = ReadString(content, i + 1, cursor_out);
+        let raw_interp: String = ReadStringWithin(content, content_extent, i + 1, cursor_out);
         interpolation = ParseDollarStringInterpolationFact(raw_interp);
         if !interpolation.ok {
             return ParserExpressionStringRefusal(content, i, cursor_out[0]);
@@ -343,7 +343,7 @@ func ParsePrimaryFact(
         preserves_interpolation_graph = true;
         i = cursor_out[0];
     } else if c == "\"" {
-        let raw_str: String = ReadString(content, i, cursor_out);
+        let raw_str: String = ReadStringWithin(content, content_extent, i, cursor_out);
         interpolation = ParseStringInterpolationFact(raw_str);
         if !interpolation.ok {
             return ParserExpressionStringRefusal(content, i, cursor_out[0]);
@@ -353,7 +353,7 @@ func ParsePrimaryFact(
         i = cursor_out[0];
     } else if IsDigit(c) {
         let number_start: Int = i;
-        base = ReadNumber(content, i, cursor_out);
+        base = ReadNumberWithin(content, content_extent, i, cursor_out);
         i = cursor_out[0];
         let source_number: String = Substring(
             content, number_start, i - number_start
@@ -499,7 +499,7 @@ func ParsePrimaryFact(
                 break;
             }
         }
-        let array_close: Option<Int> = ExpectOpt(content, i, "]");
+        let array_close: Option<Int> = ExpectOptWithin(content, content_extent, i, "]");
         if !IsSome(array_close) {
             return ParserExpressionInvalidAt(
                 SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i), "expected_token");
@@ -517,7 +517,7 @@ func ParsePrimaryFact(
         // `{:}` is the empty map and a `:` after the first element makes the
         // brace a map literal `{ KEY: VALUE, ... }`.
         if ParserCharAtWithin(content, content_extent, i) == ":" {
-            let empty_map_close: Option<Int> = ExpectOpt(content, i + 1, "}");
+            let empty_map_close: Option<Int> = ExpectOptWithin(content, content_extent, i + 1, "}");
             if !IsSome(empty_map_close) {
                 return ParserExpressionInvalidAt(
                     SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i + 1), "expected_token");
@@ -560,7 +560,7 @@ func ParsePrimaryFact(
                 break;
             }
         }
-        let set_close: Option<Int> = ExpectOpt(content, i, "}");
+        let set_close: Option<Int> = ExpectOptWithin(content, content_extent, i, "}");
         if !IsSome(set_close) {
             return ParserExpressionInvalidAt(
                 SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i), "expected_token");
@@ -629,7 +629,7 @@ func ParserMapLiteralFact(
         }
         i = i + 1;
     }
-    let map_close: Option<Int> = ExpectOpt(content, i, "}");
+    let map_close: Option<Int> = ExpectOptWithin(content, content_extent, i, "}");
     if !IsSome(map_close) {
         return ParserExpressionInvalidAt(
             SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i), "expected_token");

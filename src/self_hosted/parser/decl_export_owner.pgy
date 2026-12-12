@@ -25,7 +25,7 @@ func ParserImportedSourceHasExplicitExport(content: String) -> Bool {
         }
         if SourceByteAt(content, n, n, i) == SourceByteOf("\"") {
             ArraySet(cursor, 0, i);
-            ReadString(content, i, cursor);
+            ReadStringWithin(content, n, i, cursor);
             if cursor[0] <= i {
                 return false;
             }

@@ -58,8 +58,8 @@ func ParseZoneSlotGroupRows(
         }
         i = i + 1;
     }
-    i = ParseExpectIn(context, content, i, "]", "zone_slot_group");
-    i = ParseExpectIn(context, content, i, ":", "zone_slot_group");
+    i = ParseExpectInWithin(context, content, content_extent, i, "]", "zone_slot_group");
+    i = ParseExpectInWithin(context, content, content_extent, i, ":", "zone_slot_group");
     var group_type: String = "";
     if layer {
         group_type = ParseNameIn(context, content, i,

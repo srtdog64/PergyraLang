@@ -20,33 +20,33 @@ func ParseRoleDecl(
     let n: Int = StringLength(content);
     var out: String = "";
     i = LanguageWordEnd(i, LanguageWordId.WordRole);
-    i = SkipWhitespaceAndComments(content, i);
+    i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
     ArraySet(cursor_out, 0, i);
-    let role_name: String = ReadIdent(content, i, cursor_out);
+    let role_name: String = ReadIdentWithin(content, n, i, cursor_out);
     i = cursor_out[0];
     if StringLength(role_name) == 0 {
         ParseRefuse(location_context, i, "declaration_name_missing", "construct", "role", "", "");
     }
-    i = SkipWhitespaceAndComments(content, i);
-    if !MatchLanguageWord(content, i, LanguageWordId.WordFor) {
+    i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
+    if !MatchLanguageWordWithin(content, n, i, LanguageWordId.WordFor) {
         ParseRefuse(location_context, i, "expected_token", "expected", "for", "construct", "role");
     }
     i = LanguageWordEnd(i, LanguageWordId.WordFor);
-    i = SkipWhitespaceAndComments(content, i);
+    i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
     ArraySet(cursor_out, 0, i);
-    let role_subj: String = ReadIdent(content, i, cursor_out);
+    let role_subj: String = ReadIdentWithin(content, n, i, cursor_out);
     i = cursor_out[0];
     if StringLength(role_subj) == 0 {
         ParseRefuse(location_context, i, "type_name_invalid", "construct", "role", "", "");
     }
     var compact_impl: String = "";
-    i = SkipWhitespaceAndComments(content, i);
-    if MatchLanguageWord(content, i, LanguageWordId.WordImpl) {
+    i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
+    if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordImpl) {
         i = LanguageWordEnd(i, LanguageWordId.WordImpl);
-        i = SkipWhitespaceAndComments(content, i);
-        if MatchLanguageWord(content, i, LanguageWordId.WordAbility) {
+        i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
+        if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordAbility) {
             i = LanguageWordEnd(i, LanguageWordId.WordAbility);
-            i = SkipWhitespaceAndComments(content, i);
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
         }
         ArraySet(cursor_out, 0, i);
         compact_impl = ReadTypeIn(location_context, content, n, i, cursor_out);
@@ -55,29 +55,29 @@ func ParseRoleDecl(
             ParseRefuse(location_context, i, "type_name_invalid", "construct", "role_impl", "", "");
         }
     }
-    let open_at: Int = SkipWhitespaceAndComments(content, i);
-    i = ParseExpectIn(location_context, content, i, "{", "role");
+    let open_at: Int = SkipWhitespaceAndCommentsWithin(content, n, n, i);
+    i = ParseExpectInWithin(location_context, content, n, i, "{", "role");
     var impl_blocks: String = "";
     var include_rows: String = "";
     if StringLength(compact_impl) > 0 {
         impl_blocks = AppendLine(impl_blocks, Concat("    Impl ability: ", compact_impl));
     }
     while true {
-        i = SkipWhitespaceAndComments(content, i);
+        i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
         if i >= n {
             ParseRefuse(location_context, open_at, "block_unclosed", "construct", "role", "", "");
         }
-        if ParserCharAt(content, i) == "}" {
+        if ParserCharAtWithin(content, n, i) == "}" {
             i = i + 1;
             break;
         }
         // A role reactive parallel block (`parallel on`/`every`/`continuous`)
         // is a declared vision surface (docs/181); native refuses it here too.
-        if MatchLanguageWord(content, i, LanguageWordId.WordParallel) {
+        if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordParallel) {
             ParseRefuse(location_context, i, "vision_surface_not_executable",
                 "surface", "role parallel block", "construct", "role");
         }
-        if StringLength(compact_impl) > 0 && MatchLanguageWord(content, i, LanguageWordId.WordFunc) {
+        if StringLength(compact_impl) > 0 && MatchLanguageWordWithin(content, n, i, LanguageWordId.WordFunc) {
             ArraySet(cursor_out, 0, i);
             let compact_m: String = ParseFunction(
                 content, n, i, cursor_out, "", false, 6, LanguageWordId.WordFunc, "Function: ",
@@ -88,10 +88,10 @@ func ParseRoleDecl(
             impl_blocks = AppendLine(impl_blocks, compact_m);
             continue;
         }
-        if MatchLanguageWord(content, i, LanguageWordId.WordOverride) {
+        if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordOverride) {
             i = LanguageWordEnd(i, LanguageWordId.WordOverride);
-            i = SkipWhitespaceAndComments(content, i);
-            if !MatchLanguageWord(content, i, LanguageWordId.WordFunc) {
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
+            if !MatchLanguageWordWithin(content, n, i, LanguageWordId.WordFunc) {
                 ParseRefuse(location_context, i, "expected_token", "expected", "func", "construct", "role_override");
             }
             ArraySet(cursor_out, 0, i);
@@ -106,10 +106,10 @@ func ParseRoleDecl(
         }
         // `include [role] NAME[<T>];` composes another role. Native prints
         // every include before the role's impl blocks.
-        if MatchLanguageWord(content, i, LanguageWordId.WordInclude) {
-            i = SkipWhitespaceAndComments(content, LanguageWordEnd(i, LanguageWordId.WordInclude));
-            if MatchLanguageWord(content, i, LanguageWordId.WordRole) {
-                i = SkipWhitespaceAndComments(content, LanguageWordEnd(i, LanguageWordId.WordRole));
+        if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordInclude) {
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, LanguageWordEnd(i, LanguageWordId.WordInclude));
+            if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordRole) {
+                i = SkipWhitespaceAndCommentsWithin(content, n, n, LanguageWordEnd(i, LanguageWordId.WordRole));
             }
             let included_at: Int = i;
             let included_name: String = ParseNameIn(location_context, content, i,
@@ -119,24 +119,24 @@ func ParseRoleDecl(
             if included == "" || StringIndexOf(included, included_name) != 0 {
                 ParseRefuse(location_context, included_at, "type_name_invalid", "construct", "role_include", "", "");
             }
-            i = SkipWhitespaceAndComments(content, cursor_out[0]);
-            if ParserCharAt(content, i) == ";" { i = i + 1; }
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, cursor_out[0]);
+            if ParserCharAtWithin(content, n, i) == ";" { i = i + 1; }
             include_rows = AppendLine(include_rows, Concat("    Include role ", included));
             continue;
         }
         // Native also admits a bare method in a role without a compact
         // `impl`; this parser does not cover it yet.
-        if MatchLanguageWord(content, i, LanguageWordId.WordFunc) {
+        if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordFunc) {
             ParseRefuse(location_context, i, "surface_not_covered", "surface", "role method outside an impl", "construct", "role");
         }
-        if !MatchLanguageWord(content, i, LanguageWordId.WordImpl) {
+        if !MatchLanguageWordWithin(content, n, i, LanguageWordId.WordImpl) {
             ParseRefuse(location_context, i, "expected_token", "expected", "impl, override or func", "construct", "role");
         }
         i = LanguageWordEnd(i, LanguageWordId.WordImpl);
-        i = SkipWhitespaceAndComments(content, i);
-        if MatchLanguageWord(content, i, LanguageWordId.WordAbility) {
+        i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
+        if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordAbility) {
             i = LanguageWordEnd(i, LanguageWordId.WordAbility);
-            i = SkipWhitespaceAndComments(content, i);
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
         }
         ArraySet(cursor_out, 0, i);
         let ab_name_impl: String = ReadTypeIn(location_context, content, n, i, cursor_out);
@@ -144,19 +144,19 @@ func ParseRoleDecl(
         if StringLength(ab_name_impl) == 0 {
             ParseRefuse(location_context, i, "type_name_invalid", "construct", "role_impl", "", "");
         }
-        let impl_open_at: Int = SkipWhitespaceAndComments(content, i);
-        i = ParseExpectIn(location_context, content, i, "{", "role_impl");
+        let impl_open_at: Int = SkipWhitespaceAndCommentsWithin(content, n, n, i);
+        i = ParseExpectInWithin(location_context, content, n, i, "{", "role_impl");
         var impl_methods: String = "";
         while true {
-            i = SkipWhitespaceAndComments(content, i);
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
             if i >= n {
                 ParseRefuse(location_context, impl_open_at, "block_unclosed", "construct", "role_impl", "", "");
             }
-            if ParserCharAt(content, i) == "}" {
+            if ParserCharAtWithin(content, n, i) == "}" {
                 i = i + 1;
                 break;
             }
-            if !MatchLanguageWord(content, i, LanguageWordId.WordFunc) {
+            if !MatchLanguageWordWithin(content, n, i, LanguageWordId.WordFunc) {
                 ParseRefuse(location_context, i, "expected_token", "expected", "func", "construct", "role_impl");
             }
             ArraySet(cursor_out, 0, i);

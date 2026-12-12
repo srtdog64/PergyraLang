@@ -30,7 +30,7 @@ func ParseUnaryFact(
         if IsDigit(ParserCharAtWithin(content, content_extent, magnitude_start)) {
             var magnitude_cursor: Array<Int> = [magnitude_start];
             let magnitude: String =
-                ReadNumber(content, magnitude_start, magnitude_cursor);
+                ReadNumberWithin(content, content_extent, magnitude_start, magnitude_cursor);
             let magnitude_end: Int = magnitude_cursor[0];
             let suffix: String = ParserCharAtWithin(content, content_extent, magnitude_end);
             if magnitude == "2147483648" && !IsAlpha(suffix) {
@@ -258,7 +258,7 @@ func ParsePipeFact(
                     break;
                 }
             }
-            let pipe_close: Option<Int> = ExpectOpt(content, i, ")");
+            let pipe_close: Option<Int> = ExpectOptWithin(content, content_extent, i, ")");
             if !IsSome(pipe_close) {
                 return ParserExpressionInvalidAt(
                     SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i), "expected_token");
