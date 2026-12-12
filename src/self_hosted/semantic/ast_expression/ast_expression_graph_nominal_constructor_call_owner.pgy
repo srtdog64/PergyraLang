@@ -62,19 +62,22 @@ func SemanticExpressionGraphNominalConstructorCallFactFromResolvedTarget(
     names: Array<String>, types: Array<String>, ref function_names: SemanticCallableNameTable,
     ref function_returns: Array<String>, ref enum_values: SemanticAstEnumValueScope
 ) -> SemanticExpressionGraphNominalConstructorCallFact {
-    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, root_id);
-    if !call.ok || ArrayLength(call.generic_actual_type_names) > 0 {
+    // The head decides whether the reader applies; the argument rows are
+    // collected only for a constructor call. Generic actuals wrap the callee,
+    // so a call that has any names a callee other than its left child.
+    let head: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(graph, root_id);
+    if !head.ok || UnwrapOption(SemanticExpressionGraphLeftChild(graph, head.call_node)) != head.callee_node {
         return SemanticExpressionGraphNominalConstructorCallNotApplicable();
     }
     if !target.ok || target.kind != SemanticCallTargetDirect() {
         return SemanticExpressionGraphNominalConstructorCallNotApplicable();
     }
     let binding: SemanticExpressionBindingIdentityFact =
-        SemanticExpressionGraphBindingIdentity(graph, call.callee_node);
+        SemanticExpressionGraphBindingIdentity(graph, head.callee_node);
     let target_id: Option<Int> = SemanticExpressionGraphCallTargetSyntaxId(
-        graph, call.call_node);
+        graph, head.call_node);
     let runtime_id: Option<Int> = SemanticExpressionGraphRuntimeCallAbiId(
-        graph, call.call_node);
+        graph, head.call_node);
     if !binding.ok || binding.kind != SemanticExpressionBindingNone() ||
         binding.syntax_id != 0 ||
         !IsSome(target_id) ||
@@ -88,6 +91,7 @@ func SemanticExpressionGraphNominalConstructorCallFactFromResolvedTarget(
         return SemanticExpressionGraphNominalConstructorCallNotApplicable();
     }
     let index: Int = UnwrapOption(constructor_index);
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, root_id);
     // Unsealed initializer analysis has no target yet; a sealed target must
     // equal the declaration already selected by the nominal owner.
     if UnwrapOption(target_id) != 0 && UnwrapOption(target_id) != constructors.node_ids[index] {

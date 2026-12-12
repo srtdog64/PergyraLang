@@ -43,15 +43,15 @@ func SemanticExpressionGraphSetCallFactFromResolvedTarget(
     types: Array<String>,
     ref enum_values: SemanticAstEnumValueScope
 ) -> SemanticExpressionGraphSetCallFact {
-    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
-        graph, root_id
-    );
-    if !call.ok { return SemanticExpressionGraphSetCallNotApplicable(); }
+    // The head decides whether the reader applies; the argument rows are
+    // collected only for a call it applies to.
+    let head: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(graph, root_id);
+    if !head.ok { return SemanticExpressionGraphSetCallNotApplicable(); }
     let callee_kind: Option<Int> = SemanticExpressionGraphNodeKind(
-        graph, call.callee_node
+        graph, head.callee_node
     );
     let callee_text: Option<String> = SemanticExpressionGraphNodeText(
-        graph, call.callee_node
+        graph, head.callee_node
     );
     if !IsSome(callee_kind) || !IsSome(callee_text) ||
         UnwrapOption(callee_kind) != AstExpressionNodeLeaf() {
@@ -74,6 +74,7 @@ func SemanticExpressionGraphSetCallFactFromResolvedTarget(
             )
         );
     }
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, root_id);
     let expected_arity: Int = protocol.expected_arity;
     if ArrayLength(call.argument_nodes) != expected_arity {
         return SemanticExpressionGraphSetCallError(

@@ -83,15 +83,15 @@ func SemanticExpressionGraphWrapperValueFactFromGraph(
         return SemanticExpressionGraphWrapperOk("Option<Unknown>");
     }
 
-    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
-        graph, root_id
-    );
-    if !call.ok { return SemanticExpressionGraphWrapperNotApplicable(); }
+    // The head decides whether the reader applies; the argument rows are
+    // collected only for a call it applies to.
+    let head: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(graph, root_id);
+    if !head.ok { return SemanticExpressionGraphWrapperNotApplicable(); }
     let callee_kind: Option<Int> = SemanticExpressionGraphNodeKind(
-        graph, call.callee_node
+        graph, head.callee_node
     );
     let callee_text: Option<String> = SemanticExpressionGraphNodeText(
-        graph, call.callee_node
+        graph, head.callee_node
     );
     if !IsSome(callee_kind) || !IsSome(callee_text) ||
         UnwrapOption(callee_kind) != AstExpressionNodeLeaf() ||
@@ -109,10 +109,10 @@ func SemanticExpressionGraphWrapperValueFactFromGraph(
         );
     }
     let target_kind: Option<Int> = SemanticExpressionGraphCallTargetKind(
-        graph, call.call_node
+        graph, head.call_node
     );
     let target_name: Option<String> = SemanticExpressionGraphCallTargetName(
-        graph, call.call_node
+        graph, head.call_node
     );
     if !IsSome(target_kind) || !IsSome(target_name) ||
         UnwrapOption(target_kind) != SemanticCallTargetDirect() ||
@@ -142,6 +142,7 @@ func SemanticExpressionGraphWrapperValueFactFromGraph(
         SemanticSignatureRangeFactsFromSource(signature_text);
     let expected_count: Int =
         SemanticDelimitedNonEmptyRangeCount(signature_facts);
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, root_id);
     let actual_count: Int = ArrayLength(call.argument_nodes);
     if expected_count != actual_count {
         return SemanticExpressionGraphWrapperError(
