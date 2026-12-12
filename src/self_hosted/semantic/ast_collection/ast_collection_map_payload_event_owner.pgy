@@ -90,9 +90,8 @@ func SemanticAstMapPayloadLentBacking(
             let flat: Int = signatures.param_starts[formal.signature_row] + formal.ordinal;
             if IsSome(mode) && (UnwrapOption(mode) == 0 || UnwrapOption(mode) == 3) &&
                 flat < ArrayLength(signatures.param_types) {
-                let read: SemanticHashMapCallSignature = SemanticHashMapCallSignatureFrom(
-                    "MapGet", 2, signatures.param_types[flat]);
-                lending = read.applies && read.ok && read.return_type == "String";
+                let value: Option<String> = SemanticHashMapValueTypeOpt(signatures.param_types[flat]);
+                lending = IsSome(value) && UnwrapOption(value) == "String";
             }
         }
         if lending {

@@ -1,0 +1,49 @@
+// Which type names are admitted HashMaps, and why another is not. The
+// builtin signature table (builtin_signature_owner.pgy) refuses a HashMap
+// call through these; a reader that only asks for a map's value type gets
+// it without a refusal text.
+
+import "ast_type_name_canonical_owner.pgy";
+import "collection_key_policy_projection_owner.pgy";
+import "diagnostic_owner.pgy";
+
+// Why a type is not an admitted HashMap: 0 when it is one, 1 when it is not a
+// HashMap of two resolved type arguments, 2 when its key type has no stable
+// key. The refusal text is rendered from this, and only for a refusal.
+func SemanticHashMapTypeRefusal(shape: SemanticConstructedTypeNameFact) -> Int {
+    if !shape.ok || shape.nominal_base_name != "HashMap" ||
+        ArrayLength(shape.actual_type_names) != 2 ||
+        SemanticTypeNameContainsUnresolvedUnknown(shape.canonical_name) {
+        return 1;
+    }
+    if !SemanticCollectionStableKeySupported(shape.actual_type_names[0]) { return 2; }
+    return 0;
+}
+
+func SemanticHashMapTypeError(name: String, shape: SemanticConstructedTypeNameFact) -> String {
+    let refusal: Int = SemanticHashMapTypeRefusal(shape);
+    if refusal == 1 {
+        return SemanticError3("builtin_arg_type_mismatch", "func", name,
+            "expected", "HashMap<K, V>", "actual", shape.canonical_name);
+    }
+    if refusal == 2 {
+        return SemanticError3("builtin_arg_type_mismatch", "func", name,
+            "expected", "HashMap with a supported stable scalar key", "actual", shape.canonical_name);
+    }
+    return "";
+}
+
+// The value type of an admitted HashMap type, which MapGet reads from it, or
+// None for any other type. A consumer that only asks whether a formal is such
+// a map reads this; it renders no refusal for the types that are not.
+func SemanticHashMapValueTypeOpt(type_name: String) -> Option<String> {
+    let shape: SemanticConstructedTypeNameFact = SemanticConstructedTypeNameFactFrom(type_name);
+    if SemanticHashMapTypeRefusal(shape) != 0 { return None; }
+    return Some(shape.actual_type_names[1]);
+}
+
+func SemanticHashMapContextualTypeError(declared: Option<String>, inferred: String) -> String {
+    if inferred != "HashMap<Unknown, Unknown>" || !IsSome(declared) { return ""; }
+    return SemanticHashMapTypeError("MapNew",
+        SemanticConstructedTypeNameFactFrom(UnwrapOption(declared)));
+}

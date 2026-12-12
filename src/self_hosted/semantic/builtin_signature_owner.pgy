@@ -8,6 +8,7 @@ import "builtin_collection_protocol_signature_owner.pgy";
 import "collection_key_policy_projection_owner.pgy";
 import "diagnostic_owner.pgy";
 import "contextual_constructor_built_type_owner.pgy";
+import "hashmap_type_admission_owner.pgy";
 
 func SemanticBuiltinIsCancelledName() -> String { return "IsCancelled"; }
 
@@ -446,26 +447,6 @@ struct SemanticHashMapCallSignature {
     return_type: String;
 }
 
-func SemanticHashMapTypeError(name: String, shape: SemanticConstructedTypeNameFact) -> String {
-    if !shape.ok || shape.nominal_base_name != "HashMap" ||
-        ArrayLength(shape.actual_type_names) != 2 ||
-        SemanticTypeNameContainsUnresolvedUnknown(shape.canonical_name) {
-        return SemanticError3("builtin_arg_type_mismatch", "func", name,
-            "expected", "HashMap<K, V>", "actual", shape.canonical_name);
-    }
-    if !SemanticCollectionStableKeySupported(shape.actual_type_names[0]) {
-        return SemanticError3("builtin_arg_type_mismatch", "func", name,
-            "expected", "HashMap with a supported stable scalar key", "actual", shape.canonical_name);
-    }
-    return "";
-}
-
-func SemanticHashMapContextualTypeError(declared: Option<String>, inferred: String) -> String {
-    if inferred != "HashMap<Unknown, Unknown>" || !IsSome(declared) { return ""; }
-    return SemanticHashMapTypeError("MapNew",
-        SemanticConstructedTypeNameFactFrom(UnwrapOption(declared)));
-}
-
 func SemanticHashMapCallSignatureFrom(
     name: String, argument_count: Int, receiver_type: String
 ) -> SemanticHashMapCallSignature {
@@ -610,6 +591,24 @@ func SemanticBuiltinSignatureContractReady() -> Bool {
             "Log", one_string
         )) {
         return false;
+    }
+    // The value type query answers as the MapGet signature does, without its
+    // refusal text.
+    let map_types: Array<String> = [
+        "HashMap<String, String>", "HashMap<Int, String>", "HashMap<String, Int>",
+        "HashMap<Float, String>", "HashMap<Unknown, String>", "HashMap<String>",
+        "Array<String>", "String", "Unknown", ""
+    ];
+    i = 0;
+    while i < ArrayLength(map_types) {
+        let read: SemanticHashMapCallSignature =
+            SemanticHashMapCallSignatureFrom("MapGet", 2, map_types[i]);
+        let value: Option<String> = SemanticHashMapValueTypeOpt(map_types[i]);
+        if IsSome(value) != (read.applies && read.ok) ||
+            (IsSome(value) && UnwrapOption(value) != read.return_type) {
+            return false;
+        }
+        i = i + 1;
     }
     return IsSome(device_read_type) &&
         UnwrapOption(device_read_type) == "Int" &&
