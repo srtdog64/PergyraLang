@@ -614,22 +614,48 @@ func CodegenAstTextIndentOf(raw: String) -> Int {
     return i;
 }
 
+// A trimmed AST-text line drops these bytes at both ends.
+func CodegenAstTextTrimByte(c: Int) -> Bool {
+    return c == 32 || c == 9 || c == 10 || c == 13;
+}
+
 func CodegenAstTextNodeInventory(tree_text: String, inout nodes: Array<CodegenAstTextNode>, inout count_box: Array<Int>) -> Void {
-    let lines: Array<String> = Split(tree_text, "\n");
-    var line_index: Int = 0;
+    // Each line is read in place: its indentation and trimmed span are
+    // measured within the tree text, and only the trimmed span is copied.
+    let n: Int = StringLength(tree_text);
+    var line_start: Int = 0;
     var param_indent: Int = -1;
     var field_indent: Int = -1;
     var lifecycle_transition_indent: Int = -1;
-    while line_index < ArrayLength(lines) {
-        let raw_line: String = lines[line_index];
-        var trimmed: String = StringTrim(raw_line);
+    while line_start <= n {
+        var line_end: Int = line_start;
+        while line_end < n && CodegenCharCodeAt(tree_text, n, n, line_end) != 10 {
+            line_end = line_end + 1;
+        }
+        var trim_start: Int = line_start;
+        while trim_start < line_end &&
+            CodegenAstTextTrimByte(CodegenCharCodeAt(tree_text, n, n, trim_start)) {
+            trim_start = trim_start + 1;
+        }
+        var trim_end: Int = line_end;
+        while trim_end > trim_start &&
+            CodegenAstTextTrimByte(CodegenCharCodeAt(tree_text, n, n, trim_end - 1)) {
+            trim_end = trim_end - 1;
+        }
+        var trimmed: String = SubstringWithLen(
+            tree_text, n, trim_start, trim_end - trim_start
+        );
         // Namespace/import functions are flattened to top-level exported
         // function lines by the current parser bridge.
         if StartsWith(trimmed, "[export] ") {
             trimmed = Substring(trimmed, 9, StringLength(trimmed) - 9);
         }
         if StringLength(trimmed) > 0 {
-            let indent: Int = CodegenAstTextIndentOf(raw_line);
+            var indent: Int = 0;
+            while line_start + indent < line_end &&
+                CodegenCharCodeAt(tree_text, n, n, line_start + indent) == 32 {
+                indent = indent + 1;
+            }
             var kind: Int = TypedAstTextKindOf(trimmed);
             if kind == TypedAstKindIntentDeclTag() && indent >= 6 {
                 kind = TypedAstKindIntentStepIntentTag();
@@ -681,6 +707,6 @@ func CodegenAstTextNodeInventory(tree_text: String, inout nodes: Array<CodegenAs
             ));
             ArraySet(count_box, 0, count_box[0] + 1);
         }
-        line_index = line_index + 1;
+        line_start = line_end + 1;
     }
 }
