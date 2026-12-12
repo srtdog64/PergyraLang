@@ -45,10 +45,28 @@ func MirPhiPredecessorBindingFactFromOwners(
     let parameter_result: String = Concat(phi.local_name, ".0");
     var incoming_rows: Array<Int> = [];
     var selected_counts: Array<Int> = [];
+    // Each definition read below depends only on the index and a name, and
+    // the index does not change here, so each is read once: one per incoming
+    // value, and one per later row that defines a version of this local.
+    var candidate_definitions: Array<MirRoutineResultDefinitionFact> = [];
     var incoming: Int = 0;
     while incoming < ArrayLength(phi.incoming_results) {
         ArrayPush(selected_counts, 0);
+        ArrayPush(candidate_definitions, MirRoutineFactIndexUniqueResultDefinition(
+            index, phi.incoming_results[incoming]));
         incoming = incoming + 1;
+    }
+    var later_rows: Array<Int> = [];
+    var later_definitions: Array<MirRoutineResultDefinitionFact> = [];
+    var version_row: Int = 0;
+    while version_row < ArrayLength(index.instruction_facts.results) {
+        if MirSsaNameMatches(
+                index.instruction_facts.results[version_row], phi.local_name, true) {
+            ArrayPush(later_rows, version_row);
+            ArrayPush(later_definitions, MirRoutineFactIndexUniqueResultDefinition(
+                index, index.instruction_facts.results[version_row]));
+        }
+        version_row = version_row + 1;
     }
     var predecessor_row: Int = 0;
     while predecessor_row < ArrayLength(predecessors) {
@@ -61,9 +79,7 @@ func MirPhiPredecessorBindingFactFromOwners(
                 continue;
             }
             let definition: MirRoutineResultDefinitionFact =
-                MirRoutineFactIndexUniqueResultDefinition(
-                    index, phi.incoming_results[candidate]
-                );
+                candidate_definitions[candidate];
             let parameter_entry: Bool =
                 phi.incoming_definition_blocks[candidate] == -1;
             if (!parameter_entry &&
@@ -79,14 +95,11 @@ func MirPhiPredecessorBindingFactFromOwners(
             }
             var shadowed: Bool = false;
             var other: Int = 0;
-            while other < ArrayLength(index.instruction_facts.results) {
-                let later_name: String = index.instruction_facts.results[other];
-                if later_name != phi.incoming_results[candidate] &&
-                    MirSsaNameMatches(later_name, phi.local_name, true) {
+            while other < ArrayLength(later_rows) {
+                if index.instruction_facts.results[later_rows[other]] !=
+                    phi.incoming_results[candidate] {
                     let later: MirRoutineResultDefinitionFact =
-                        MirRoutineFactIndexUniqueResultDefinition(
-                            index, later_name
-                        );
+                        later_definitions[other];
                     if MirRoutineResultDefinitionFactReady(later) &&
                         MirRoutineBlockDominates(
                             index, later.block_id, predecessor
