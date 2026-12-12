@@ -264,11 +264,14 @@ func SemanticAstAnalysisResolveExpressionIdentities(
                         graph.arena.topology.node_kinds[node] ==
                             AstExpressionNodeLeaf() && !is_member_name {
                         let binding_name: String = graph.arena.node_texts[node];
-                        let mode: String = EnvMode(names, modes, binding_name);
-                        if IsSome(function_node) &&
-                            (mode == "default_param" ||
-                             mode == "inout_param" ||
-                             mode == "own_param" || mode == "ref_param") {
+                        // The binding's mode is read in place: a formal's
+                        // mode row names its passing mode.
+                        let mode_row: Int = EnvRowForName(names, binding_name);
+                        if IsSome(function_node) && mode_row >= 0 &&
+                            (modes[mode_row] == "default_param" ||
+                             modes[mode_row] == "inout_param" ||
+                             modes[mode_row] == "own_param" ||
+                             modes[mode_row] == "ref_param") {
                             let ordinal: Int =
                                 SemanticExpressionFormalParameterOrdinal(
                                     signatures,
