@@ -67,6 +67,7 @@ func SemanticAstCollectionCallEffectFactsFromResolvedFacts(
         }
         row = row + 1;
     }
+    let deferred_drops: Array<Int> = SemanticAstCollectionDeferredDeepDrops(artifact, locals, inferred_types, surfaces);
     var last: Int = -1;
     var slot: Int = 0;
     while slot < ArrayLength(surfaces.expression_graph.roots) {
@@ -112,7 +113,7 @@ func SemanticAstCollectionCallEffectFactsFromResolvedFacts(
                         var terminal: Bool = SemanticAstCollectionEffectSiteTerminatesFlow(
                             artifact, surfaces.node_ids[slot / 3]);
                         if terminal && local_array && effect.storage_escape && SemanticAstCollectionDeferredDeepDropOf(
-                                artifact, locals, inferred_types, surfaces, surfaces.function_node_ids[slot / 3], binding.row) { terminal = false; }
+                                deferred_drops, surfaces.function_node_ids[slot / 3], binding.row) { terminal = false; }
                         let target_formal: Int = SemanticAstCollectionSourceArrayFormalForArgument(
                             signatures, surfaces.expression_graph, call.call_node, call.ordinal);
                         var definition: Int = -1;

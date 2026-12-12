@@ -1,21 +1,24 @@
 // Deferred deep drops of a routine's locals: a defer runs after every return.
 import "ast_collection_ownership_identity_owner.pgy";
 
-// A deferred statement of `function_id` deep-drops the local `row`. A defer
-// runs after every return of its routine, so a value a return builds from that
-// local still holds what the drop frees: such a return escapes the storage.
-func SemanticAstCollectionDeferredDeepDropOf(
+// The locals a deferred statement deep-drops, as (routine, local row) pairs.
+// A defer runs after every return of its routine, so a value a return builds
+// from such a local still holds what the drop frees: such a return escapes the
+// storage. The surfaces do not change while a caller reads the pairs, so one
+// scan of them answers every routine's question.
+func SemanticAstCollectionDeferredDeepDrops(
     ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
-    ref surfaces: SemanticAstExpressionSurfaceFacts, function_id: Int, row: Int
-) -> Bool {
+    ref surfaces: SemanticAstExpressionSurfaceFacts
+) -> Array<Int> {
+    var drops: Array<Int> = [];
     var surface: Int = 0;
     while surface < ArrayLength(surfaces.node_ids) {
         let statement: Int = surfaces.node_ids[surface];
+        let function_id: Int = surfaces.function_node_ids[surface];
         var deferred: Bool = false;
         var ancestor: Int = statement;
         var remaining: Int = artifact.count;
-        while surfaces.function_node_ids[surface] == function_id && !deferred &&
-            ancestor >= 0 && ancestor < artifact.count && remaining > 0 {
+        while !deferred && ancestor >= 0 && ancestor < artifact.count && remaining > 0 {
             if artifact.arena.kinds[ancestor] == TypedAstKindDeferStmtTag() { deferred = true; }
             let parent: Option<Int> = TypedAstArenaParentId(artifact.arena, ancestor);
             ancestor = -1;
@@ -35,12 +38,26 @@ func SemanticAstCollectionDeferredDeepDropOf(
                     let dropped: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
                         artifact, locals, inferred_types, function_id, statement, surfaces.expression_graph,
                         call.argument_nodes[0]);
-                    if dropped.ok && dropped.row == row { return true; }
+                    if dropped.ok {
+                        ArrayPush(drops, function_id);
+                        ArrayPush(drops, dropped.row);
+                    }
                 }
             }
             lane = lane + 1;
         }
         surface = surface + 1;
+    }
+    return drops;
+}
+
+// A deferred statement of `function_id` deep-drops the local `row`: `drops`
+// holds the pairs SemanticAstCollectionDeferredDeepDrops found.
+func SemanticAstCollectionDeferredDeepDropOf(ref drops: Array<Int>, function_id: Int, row: Int) -> Bool {
+    var pair: Int = 0;
+    while pair + 1 < ArrayLength(drops) {
+        if drops[pair] == function_id && drops[pair + 1] == row { return true; }
+        pair = pair + 2;
     }
     return false;
 }
