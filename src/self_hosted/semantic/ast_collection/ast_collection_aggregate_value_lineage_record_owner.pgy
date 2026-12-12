@@ -342,9 +342,11 @@ func SemanticAstCollectionAggregateMutatingLocalArgumentCallReady(
     formal_effects: HashMap<String, Int>,
     local_id: Int, call: Int
 ) -> Bool {
+    // A read of one call row, asked once per call row of a routine: the
+    // admission after the build replays the plan's rows.
     if local_id <= 0 || call < 0 ||
         call >= ArrayLength(plan.call_syntax_ids) ||
-        !SemanticAstCollectionAggregateReleasePlanShapeReady(plan) {
+        !SemanticAstCollectionAggregateReleasePlanColumnsReady(plan) {
         return false;
     }
     let binding: SemanticAstLocalBindingIdentity =

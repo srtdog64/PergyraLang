@@ -163,8 +163,10 @@ func SemanticAstCollectionAggregateRootMutationAt(
     formal_effects: HashMap<String, Int>,
     root: Int, source_field: String, site: Int
 ) -> Bool {
+    // A read after the ordered scan: the plan's rows were checked where the
+    // plan last changed.
     if root <= 0 || site <= 0 || source_field == "" ||
-        !SemanticAstCollectionAggregateReleasePlanShapeReady(plan) ||
+        !SemanticAstCollectionAggregateReleasePlanColumnsReady(plan) ||
         !SemanticAstCollectionAggregateFieldEntryRequirementsReady(
             requirements) {
         return false;

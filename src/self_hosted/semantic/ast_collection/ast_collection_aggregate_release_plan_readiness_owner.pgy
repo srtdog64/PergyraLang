@@ -23,7 +23,7 @@ func SemanticAstCollectionAggregateTracePathAppend(
 // append-only families. Each family's recorder refuses an invalid or repeated
 // row before it appends, so the quadratic replay below runs where the plan
 // changes: once after the build, before each write of the ordered scan, and
-// at finalization. A scan-time read checks only the columns it indexes.
+// at finalization. A read of the plan checks only the columns it indexes.
 func SemanticAstCollectionAggregateReleasePlanShapeReady(
     ref plan: SemanticAstCollectionAggregateReleasePlan
 ) -> Bool {
