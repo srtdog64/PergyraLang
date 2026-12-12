@@ -73,6 +73,7 @@ func MirExpressionIdentityEpochFromArtifactWithSignatures(
     var routine_canonical_ids: Array<Int> = [];
     var source_ids: Array<Int> = [];
     var canonical_ids: Array<Int> = [];
+    var canonical_sorted: Array<Int> = [];
     let intents: SemanticAstIntentSignatureFacts =
         SemanticAstIntentSignatureFactsFromArtifact(artifact);
     var ok: Bool = MirProgramRoutineIndexStructureReady(routines) &&
@@ -144,7 +145,7 @@ func MirExpressionIdentityEpochFromArtifactWithSignatures(
             !parameter_shape_matches ||
             !MirExpressionIdentityEpochAppend(
                 source_routine_id, canonical_routine_id,
-                source_ids, canonical_ids
+                source_ids, canonical_ids, canonical_sorted
             ) {
             Log("CODEGEN ERROR: MIR routine identity mismatch row=${routine} source=${source_routine_id} canonical=${canonical_routine_id} matches=${matches} source_params=" + ToString(ArrayLength(header.param_names)) + " canonical_params=${canonical_param_count}");
             ok = false;
@@ -181,7 +182,7 @@ func MirExpressionIdentityEpochFromArtifactWithSignatures(
             } else if source_param_id > 0 &&
                 !MirExpressionIdentityEpochAppend(
                     source_param_id, canonical_param_id,
-                    source_ids, canonical_ids
+                    source_ids, canonical_ids, canonical_sorted
                 ) {
                 ok = false;
             }
@@ -191,14 +192,16 @@ func MirExpressionIdentityEpochFromArtifactWithSignatures(
     }
     if ok {
         ok = MirExpressionIdentityEpochAppendDeclarationMethods(
-            routines, signatures, triples, source_ids, canonical_ids
+            routines, signatures, triples, source_ids, canonical_ids, canonical_sorted
         );
     }
     if ok {
-        ok = MirExpressionIdentityEpochAppendEnums(routines, artifact, source_ids, canonical_ids);
+        ok = MirExpressionIdentityEpochAppendEnums(routines, artifact, source_ids, canonical_ids,
+            canonical_sorted);
     }
     if ok {
-        ok = MirExpressionIdentityEpochAppendNominals(routines, artifact, source_ids, canonical_ids);
+        ok = MirExpressionIdentityEpochAppendNominals(routines, artifact, source_ids, canonical_ids,
+            canonical_sorted);
     }
     return MirExpressionIdentityEpoch(
         ok && ArrayLength(routine_canonical_ids) ==
@@ -215,7 +218,8 @@ func MirExpressionIdentityEpochAppendDeclarationMethods(
     signatures: SemanticAstFunctionSignatureFacts,
     ref triples: MirSignatureTripleRows,
     inout source_ids: Array<Int>,
-    inout canonical_ids: Array<Int>
+    inout canonical_ids: Array<Int>,
+    inout canonical_sorted: Array<Int>
 ) -> Bool {
     var seen: Array<Int> = [];
     var declaration: Int = 0;
@@ -270,7 +274,7 @@ func MirExpressionIdentityEpochAppendDeclarationMethods(
                 if matches != 1 { Log("CODEGEN ERROR: MIR declaration method identity mismatch owner=${owner} name=${name} matches=${matches}"); return false; }
                 if declaration_only {
                     if !MirExpressionIdentityEpochAppend(
-                        source_id, canonical_id, source_ids, canonical_ids
+                        source_id, canonical_id, source_ids, canonical_ids, canonical_sorted
                     ) { return false; }
                 } else {
                     let existing: Option<Int> = MirExpressionIdentityEpochLookupRows(

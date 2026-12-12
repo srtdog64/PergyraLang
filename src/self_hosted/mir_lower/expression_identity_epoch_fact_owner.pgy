@@ -6,29 +6,44 @@ struct MirExpressionIdentityEpoch {
     canonical_ids: Array<Int>;
 }
 
+// The first row of ascending `ids` not below `id`.
+func MirExpressionIdentityEpochLowerBound(ref ids: Array<Int>, id: Int) -> Int {
+    var low: Int = 0;
+    var high: Int = ArrayLength(ids);
+    while low < high {
+        let middle: Int = low + ((high - low) / 2);
+        if ids[middle] < id {
+            low = middle + 1;
+        } else {
+            high = middle;
+        }
+    }
+    return low;
+}
+
+// Adds one source-to-canonical row. source_ids stays ascending with
+// canonical_ids beside it; canonical_sorted holds the same canonical ids in
+// ascending order, so each duplicate test is a binary search instead of a
+// scan of every row.
 func MirExpressionIdentityEpochAppend(
     source_id: Int,
     canonical_id: Int,
     inout source_ids: Array<Int>,
-    inout canonical_ids: Array<Int>
+    inout canonical_ids: Array<Int>,
+    inout canonical_sorted: Array<Int>
 ) -> Bool {
     if source_id <= 0 || canonical_id <= 0 ||
-        ArrayLength(source_ids) != ArrayLength(canonical_ids) {
+        ArrayLength(source_ids) != ArrayLength(canonical_ids) ||
+        ArrayLength(canonical_sorted) != ArrayLength(canonical_ids) {
         return false;
     }
     let count: Int = ArrayLength(source_ids);
-    var insertion_index: Int = count;
-    var existing: Int = 0;
-    while existing < count {
-        if source_ids[existing] == source_id ||
-            canonical_ids[existing] == canonical_id {
-            Log("CODEGEN ERROR: MIR identity epoch duplicate source=${source_id} canonical=${canonical_id}");
-            return false;
-        }
-        if insertion_index == count && source_ids[existing] > source_id {
-            insertion_index = existing;
-        }
-        existing = existing + 1;
+    let insertion_index: Int = MirExpressionIdentityEpochLowerBound(source_ids, source_id);
+    let canonical_index: Int = MirExpressionIdentityEpochLowerBound(canonical_sorted, canonical_id);
+    if (insertion_index < count && source_ids[insertion_index] == source_id) ||
+        (canonical_index < count && canonical_sorted[canonical_index] == canonical_id) {
+        Log("CODEGEN ERROR: MIR identity epoch duplicate source=${source_id} canonical=${canonical_id}");
+        return false;
     }
     ArrayPush(source_ids, source_id);
     ArrayPush(canonical_ids, canonical_id);
@@ -40,6 +55,13 @@ func MirExpressionIdentityEpochAppend(
     }
     ArraySet(source_ids, insertion_index, source_id);
     ArraySet(canonical_ids, insertion_index, canonical_id);
+    ArrayPush(canonical_sorted, canonical_id);
+    shift = count;
+    while shift > canonical_index {
+        ArraySet(canonical_sorted, shift, canonical_sorted[shift - 1]);
+        shift = shift - 1;
+    }
+    ArraySet(canonical_sorted, canonical_index, canonical_id);
     return true;
 }
 

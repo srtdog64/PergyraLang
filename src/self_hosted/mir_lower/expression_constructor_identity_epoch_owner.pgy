@@ -10,7 +10,7 @@ import "../semantic/ast_nominal_constructor_core_fact_owner.pgy";
 // Join the admitted declaration to the canonical enum owner in the same module.
 func MirExpressionIdentityEpochAppendEnums(ref routines: MirProgramRoutineIndex,
     artifact: AstTreeArtifact, inout source_ids: Array<Int>,
-    inout canonical_ids: Array<Int>) -> Bool {
+    inout canonical_ids: Array<Int>, inout canonical_sorted: Array<Int>) -> Bool {
     let enums: SemanticAstEnumFacts = SemanticAstEnumFactsFromArtifact(artifact);
     if !SemanticAstEnumRowsReady(enums) { return false; }
     var declaration: Int = 0;
@@ -34,7 +34,8 @@ func MirExpressionIdentityEpochAppendEnums(ref routines: MirProgramRoutineIndex,
                 row = row + 1;
             }
             if source_id <= 0 || ToString(source_id) != source_text || canonical_id <= 0 ||
-                !MirExpressionIdentityEpochAppend(source_id, canonical_id, source_ids, canonical_ids) {
+                !MirExpressionIdentityEpochAppend(source_id, canonical_id, source_ids, canonical_ids,
+                    canonical_sorted) {
                 return false;
             }
         }
@@ -90,7 +91,7 @@ func MirExpressionIdentityEpochEnumTargetsReady(ref routines: MirProgramRoutineI
 // in the join so a same-spelled declaration cannot change the identity epoch.
 func MirExpressionIdentityEpochAppendNominals(ref routines: MirProgramRoutineIndex,
     artifact: AstTreeArtifact, inout source_ids: Array<Int>,
-    inout canonical_ids: Array<Int>) -> Bool {
+    inout canonical_ids: Array<Int>, inout canonical_sorted: Array<Int>) -> Bool {
     let nominals: SemanticAstNominalConstructorFacts = SemanticAstNominalConstructorFactsFromArtifact(artifact);
     if !SemanticAstNominalConstructorRowsReady(nominals) { return false; }
     var declaration: Int = 0;
@@ -115,7 +116,8 @@ func MirExpressionIdentityEpochAppendNominals(ref routines: MirProgramRoutineInd
                 row = row + 1;
             }
             if source_id <= 0 || ToString(source_id) != source_text || canonical_id <= 0 ||
-                !MirExpressionIdentityEpochAppend(source_id, canonical_id, source_ids, canonical_ids) {
+                !MirExpressionIdentityEpochAppend(source_id, canonical_id, source_ids, canonical_ids,
+                    canonical_sorted) {
                 return false;
             }
         }
