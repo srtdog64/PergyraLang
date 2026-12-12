@@ -35,6 +35,10 @@ func SemanticAstCollectionAggregateReleaseAliasesReady(
     ref exclusive_values: SemanticAstCollectionExclusiveValueFacts
 ) -> Bool {
     if !SemanticAstCollectionAggregateReleasePlanShapeReady(plan) { return false; }
+    // This pass records only reconstructions, so the protected bindings it
+    // searches stay those of the admitted plan.
+    let protected_ids: Array<Int> =
+        SemanticAstCollectionAggregateProtectedBindingIds(plan);
     var local_row: Int = 0;
     while local_row < ArrayLength(locals.node_ids) {
         let initializer: Option<Int> = SemanticAstExpressionGraphRootForNode(
@@ -70,7 +74,7 @@ func SemanticAstCollectionAggregateReleaseAliasesReady(
                 return false;
             }
             if !extraction && source > 0 && source != locals.node_ids[local_row] &&
-                SemanticAstCollectionAggregateProtectedBinding(plan, source) &&
+                SemanticAstCollectionAggregateProtectedBindingIn(protected_ids, source) &&
                 !restored_member_carrier {
                 plan.diagnostic_syntax_id = locals.node_ids[local_row];
                 return false;
@@ -167,9 +171,9 @@ func SemanticAstCollectionAggregateReleaseAliasesReady(
                 return false;
             }
             let protected_assignment: Bool =
-                SemanticAstCollectionAggregateProtectedBinding(plan, source) ||
-                SemanticAstCollectionAggregateProtectedBinding(
-                    plan, target_storage);
+                SemanticAstCollectionAggregateProtectedBindingIn(protected_ids, source) ||
+                SemanticAstCollectionAggregateProtectedBindingIn(
+                    protected_ids, target_storage);
             let existing_restoration: Bool =
                 SemanticAstCollectionAggregateRestorationForValue(
                     plan, moved_use, source, syntax_id) ||
@@ -217,8 +221,8 @@ func SemanticAstCollectionAggregateReleaseAliasesReady(
                 plan.diagnostic_syntax_id = statements.node_ids[statement];
                 return false;
             }
-            if SemanticAstCollectionAggregateProtectedBinding(
-                    plan, source) {
+            if SemanticAstCollectionAggregateProtectedBindingIn(
+                    protected_ids, source) {
                 let source_place: SemanticAstCollectionAggregateSinkPlace =
                     SemanticAstCollectionAggregateSinkPlaceForNode(
                         artifact, signatures, locals, inferred_types, surfaces,
@@ -286,8 +290,8 @@ func SemanticAstCollectionAggregateReleaseAliasesReady(
                             edge.argument_node);
                     var returned_constructor_transfer: Bool = false;
                     if source > 0 &&
-                        SemanticAstCollectionAggregateProtectedBinding(
-                            plan, source) {
+                        SemanticAstCollectionAggregateProtectedBindingIn(
+                            protected_ids, source) {
                         var return_statement: Bool = false;
                         var statement_row: Int = 0;
                         while statement_row < ArrayLength(statements.node_ids) {
@@ -353,8 +357,8 @@ func SemanticAstCollectionAggregateReleaseAliasesReady(
                             returned_constructor_transfer = true;
                         }
                     }
-                    if source < 0 || (SemanticAstCollectionAggregateProtectedBinding(
-                            plan, source) &&
+                    if source < 0 || (SemanticAstCollectionAggregateProtectedBindingIn(
+                            protected_ids, source) &&
                         !SemanticAstCollectionAggregateLineageEdge(
                             plan, node) &&
                         !returned_constructor_transfer) {

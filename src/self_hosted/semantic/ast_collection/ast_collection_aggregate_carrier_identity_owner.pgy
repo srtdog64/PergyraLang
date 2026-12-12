@@ -82,30 +82,43 @@ func SemanticAstCollectionAggregateFieldCurrentAtUse(
     return true;
 }
 
-func SemanticAstCollectionAggregateProtectedBinding(
-    ref plan: SemanticAstCollectionAggregateReleasePlan,
-    binding_id: Int
-) -> Bool {
-    if binding_id <= 0 { return false; }
+// The bindings the plan protects: aggregate origins, carriers and their
+// sources, and protected bindings, sorted. A reader that asks about many
+// bindings while those columns stay unchanged builds this once and searches it.
+func SemanticAstCollectionAggregateProtectedBindingIds(
+    ref plan: SemanticAstCollectionAggregateReleasePlan
+) -> Array<Int> {
+    var ids: Array<Int> = [];
     var row: Int = 0;
     while row < ArrayLength(plan.aggregate_origin_ids) {
-        if plan.aggregate_origin_ids[row] == binding_id { return true; }
+        ArrayPush(ids, plan.aggregate_origin_ids[row]);
         row = row + 1;
     }
     row = 0;
     while row < ArrayLength(plan.carrier_local_ids) {
-        if plan.carrier_local_ids[row] == binding_id ||
-            plan.carrier_source_binding_ids[row] == binding_id {
-            return true;
-        }
+        ArrayPush(ids, plan.carrier_local_ids[row]);
+        ArrayPush(ids, plan.carrier_source_binding_ids[row]);
         row = row + 1;
     }
     row = 0;
     while row < ArrayLength(plan.protected_binding_ids) {
-        if plan.protected_binding_ids[row] == binding_id { return true; }
+        ArrayPush(ids, plan.protected_binding_ids[row]);
         row = row + 1;
     }
-    return false;
+    ArraySort(ids);
+    return ids;
+}
+
+// `binding_id` is a positive id in `ids`, a SemanticAstCollectionAggregateProtectedBindingIds list.
+func SemanticAstCollectionAggregateProtectedBindingIn(ref ids: Array<Int>, binding_id: Int) -> Bool {
+    if binding_id <= 0 { return false; }
+    var low: Int = 0;
+    var high: Int = ArrayLength(ids);
+    while low < high {
+        let middle: Int = low + ((high - low) / 2);
+        if ids[middle] < binding_id { low = middle + 1; } else { high = middle; }
+    }
+    return low < ArrayLength(ids) && ids[low] == binding_id;
 }
 
 func SemanticAstCollectionAggregateLineageEdge(
