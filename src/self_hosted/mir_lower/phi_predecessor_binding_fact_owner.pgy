@@ -42,29 +42,43 @@ func MirPhiPredecessorBindingFactFromOwners(
     if ArrayLength(predecessors) != phi.predecessor_count {
         return MirPhiPredecessorBindingFactEmpty();
     }
-    let parameter_result: String = Concat(phi.local_name, ".0");
+    // The parameter result is the local's `.0` name, tested in place.
+    let local_length: Int = StringLength(phi.local_name);
+    let incoming_count: Int = ArrayLength(phi.incoming_results);
     var incoming_rows: Array<Int> = [];
-    var selected_counts: Array<Int> = [];
     // Each definition read below depends only on the index and a name, and
-    // the index does not change here, so each is read once: one per incoming
-    // value, and one per later row that defines a version of this local.
-    var candidate_definitions: Array<MirRoutineResultDefinitionFact> = [];
+    // the index does not change here, so each is read once and kept as its
+    // routine row and block, two per entry: first one entry per incoming
+    // value (row -1 when it is not ready), then one per later row that
+    // defines a ready version of this local. The driver process keeps what
+    // it allocates, so this is the query's one working array.
+    var known: Array<Int> = [];
     var incoming: Int = 0;
-    while incoming < ArrayLength(phi.incoming_results) {
-        ArrayPush(selected_counts, 0);
-        ArrayPush(candidate_definitions, MirRoutineFactIndexUniqueResultDefinition(
-            index, phi.incoming_results[incoming]));
+    while incoming < incoming_count {
+        let definition: MirRoutineResultDefinitionFact =
+            MirRoutineFactIndexUniqueResultDefinition(
+                index, phi.incoming_results[incoming]);
+        if MirRoutineResultDefinitionFactReady(definition) {
+            ArrayPush(known,
+                definition.global_row - index.instruction_facts.global_start);
+            ArrayPush(known, definition.block_id);
+        } else {
+            ArrayPush(known, 0 - 1);
+            ArrayPush(known, 0 - 1);
+        }
         incoming = incoming + 1;
     }
-    var later_rows: Array<Int> = [];
-    var later_definitions: Array<MirRoutineResultDefinitionFact> = [];
     var version_row: Int = 0;
     while version_row < ArrayLength(index.instruction_facts.results) {
         if MirSsaNameMatches(
                 index.instruction_facts.results[version_row], phi.local_name, true) {
-            ArrayPush(later_rows, version_row);
-            ArrayPush(later_definitions, MirRoutineFactIndexUniqueResultDefinition(
-                index, index.instruction_facts.results[version_row]));
+            let version: MirRoutineResultDefinitionFact =
+                MirRoutineFactIndexUniqueResultDefinition(
+                    index, index.instruction_facts.results[version_row]);
+            if MirRoutineResultDefinitionFactReady(version) {
+                ArrayPush(known, version_row);
+                ArrayPush(known, version.block_id);
+            }
         }
         version_row = version_row + 1;
     }
@@ -73,35 +87,48 @@ func MirPhiPredecessorBindingFactFromOwners(
         let predecessor: Int = predecessors[predecessor_row];
         var selected: Int = 0 - 1;
         var candidate: Int = 0;
-        while candidate < ArrayLength(phi.incoming_results) {
-            if selected_counts[candidate] != 0 {
+        while candidate < incoming_count {
+            // Each incoming slot is consumed by one predecessor at most.
+            var taken: Bool = false;
+            var earlier: Int = 0;
+            while earlier < ArrayLength(incoming_rows) && !taken {
+                taken = incoming_rows[earlier] == candidate;
+                earlier = earlier + 1;
+            }
+            if taken {
                 candidate = candidate + 1;
                 continue;
             }
-            let definition: MirRoutineResultDefinitionFact =
-                candidate_definitions[candidate];
+            let candidate_name: String = phi.incoming_results[candidate];
+            let candidate_length: Int = StringLength(candidate_name);
             let parameter_entry: Bool =
                 phi.incoming_definition_blocks[candidate] == -1;
+            let definition: MirRoutineResultDefinitionFact =
+                MirRoutineResultDefinitionAtReadyRow(
+                    index, known[candidate * 2], known[candidate * 2 + 1]);
             if (!parameter_entry &&
                 (!MirRoutineResultDefinitionFactReady(definition) ||
                  definition.block_id !=
                     phi.incoming_definition_blocks[candidate] ||
                  !MirRoutineBlockDominates(
                     index, definition.block_id, predecessor))) ||
-                (parameter_entry && phi.incoming_results[candidate] !=
-                    parameter_result) {
+                (parameter_entry && !(candidate_length == local_length + 2 &&
+                    SubEqualsWithLen(candidate_name, candidate_length, 0,
+                        local_length, phi.local_name) &&
+                    CharCode(candidate_name, candidate_length, local_length) == 46 &&
+                    CharCode(candidate_name, candidate_length, local_length + 1) == 48)) {
                 candidate = candidate + 1;
                 continue;
             }
             var shadowed: Bool = false;
-            var other: Int = 0;
-            while other < ArrayLength(later_rows) {
-                if index.instruction_facts.results[later_rows[other]] !=
-                    phi.incoming_results[candidate] {
+            var other: Int = incoming_count * 2;
+            while other < ArrayLength(known) {
+                if index.instruction_facts.results[known[other]] !=
+                    candidate_name {
                     let later: MirRoutineResultDefinitionFact =
-                        later_definitions[other];
-                    if MirRoutineResultDefinitionFactReady(later) &&
-                        MirRoutineBlockDominates(
+                        MirRoutineResultDefinitionAtReadyRow(
+                            index, known[other], known[other + 1]);
+                    if MirRoutineBlockDominates(
                             index, later.block_id, predecessor
                         ) && (parameter_entry ||
                          MirRoutineDefinitionStrictlyPrecedes(
@@ -109,11 +136,11 @@ func MirPhiPredecessorBindingFactFromOwners(
                         shadowed = true;
                     }
                 }
-                other = other + 1;
+                other = other + 2;
             }
             if !shadowed {
                 if selected >= 0 && phi.incoming_results[selected] !=
-                    phi.incoming_results[candidate] {
+                    candidate_name {
                     return MirPhiPredecessorBindingFactEmpty();
                 }
                 if selected < 0 { selected = candidate; }
@@ -122,15 +149,19 @@ func MirPhiPredecessorBindingFactFromOwners(
         }
         if selected < 0 { return MirPhiPredecessorBindingFactEmpty(); }
         ArrayPush(incoming_rows, selected);
-        ArraySet(selected_counts, selected, selected_counts[selected] + 1);
         predecessor_row = predecessor_row + 1;
     }
-    var selected_row: Int = 0;
-    while selected_row < ArrayLength(selected_counts) {
-        if selected_counts[selected_row] == 0 {
-            return MirPhiPredecessorBindingFactEmpty();
+    // Every incoming slot is consumed.
+    var consumed: Int = 0;
+    while consumed < incoming_count {
+        var found: Bool = false;
+        var row: Int = 0;
+        while row < ArrayLength(incoming_rows) && !found {
+            found = incoming_rows[row] == consumed;
+            row = row + 1;
         }
-        selected_row = selected_row + 1;
+        if !found { return MirPhiPredecessorBindingFactEmpty(); }
+        consumed = consumed + 1;
     }
     return MirPhiPredecessorBindingFact(true, predecessors, incoming_rows);
 }

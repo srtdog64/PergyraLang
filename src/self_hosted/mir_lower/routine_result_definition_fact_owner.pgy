@@ -85,6 +85,24 @@ func MirRoutineFactIndexUniqueResultDefinition(
     );
 }
 
+// The definition MirRoutineFactIndexUniqueResultDefinition returns for the
+// result at routine row `row` in block `block`, when that answer was ready:
+// rebuilt from the two numbers a caller kept instead of the whole fact. A
+// negative row, the caller's mark for an answer that was not ready, gives a
+// fact that is not ready.
+func MirRoutineResultDefinitionAtReadyRow(
+    ref index: MirRoutineFactIndex, row: Int, block: Int
+) -> MirRoutineResultDefinitionFact {
+    if row < 0 || block < 0 ||
+        block >= ArrayLength(index.block_instruction_starts) {
+        return MirRoutineResultDefinitionFactMissing(false, false);
+    }
+    return MirRoutineResultDefinitionFact(
+        true, true, true, index.instruction_facts.global_start + row,
+        block, row - index.block_instruction_starts[block]
+    );
+}
+
 func MirRoutineResultDefinitionFactReady(
     ref fact: MirRoutineResultDefinitionFact
 ) -> Bool {
