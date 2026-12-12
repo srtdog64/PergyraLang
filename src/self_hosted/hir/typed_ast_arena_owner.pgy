@@ -96,11 +96,11 @@ func TypedAstArenaFixture() -> AstArena {
         children, atom_table);
 }
 
-func TypedAstArenaNodeCount(arena: AstArena) -> Int {
+func TypedAstArenaNodeCount(ref arena: AstArena) -> Int {
     return ArrayLength(arena.kinds);
 }
 
-func TypedAstArenaParallelRowsReady(arena: AstArena) -> Bool {
+func TypedAstArenaParallelRowsReady(ref arena: AstArena) -> Bool {
     let n: Int = TypedAstArenaNodeCount(arena);
     return ArrayLength(arena.nominal_subkinds) == n &&
         ArrayLength(arena.atoms) == n &&
@@ -121,7 +121,7 @@ func TypedAstArenaParallelRowsReady(arena: AstArena) -> Bool {
 
 // Cross-row shape is sealed at the AstTreeArtifact boundary. Hot readers only
 // validate the rows they consume, so a node lookup is not an O(row-count) pass.
-func TypedAstArenaHasNode(arena: AstArena, node_id: Int) -> Bool {
+func TypedAstArenaHasNode(ref arena: AstArena, node_id: Int) -> Bool {
     return node_id >= 0 && node_id < TypedAstArenaNodeCount(arena);
 }
 
@@ -129,25 +129,25 @@ func TypedAstArenaRowHasNode(row_count: Int, node_id: Int) -> Bool {
     return node_id >= 0 && node_id < row_count;
 }
 
-func TypedAstArenaNodeKind(arena: AstArena, node_id: Int) -> Option<Int> {
+func TypedAstArenaNodeKind(ref arena: AstArena, node_id: Int) -> Option<Int> {
     if !TypedAstArenaHasNode(arena, node_id) {
         return None;
     }
     return Some(arena.kinds[node_id]);
 }
 
-func TypedAstArenaNodeKindIs(arena: AstArena, node_id: Int, expected_kind: Int) -> Bool {
+func TypedAstArenaNodeKindIs(ref arena: AstArena, node_id: Int, expected_kind: Int) -> Bool {
     let kind: Option<Int> = TypedAstArenaNodeKind(arena, node_id);
     return IsSome(kind) && UnwrapOption(kind) == expected_kind;
 }
 
-func TypedAstArenaNodeKindIsCallable(arena: AstArena, node_id: Int) -> Bool {
+func TypedAstArenaNodeKindIsCallable(ref arena: AstArena, node_id: Int) -> Bool {
     let kind: Option<Int> = TypedAstArenaNodeKind(arena, node_id);
     return IsSome(kind) && TypedAstKindIsCallableDecl(UnwrapOption(kind));
 }
 
 func TypedAstArenaNominalSubkind(
-    arena: AstArena,
+    ref arena: AstArena,
     node_id: Int
 ) -> Option<Int> {
     if !TypedAstArenaRowHasNode(ArrayLength(arena.nominal_subkinds), node_id) ||
@@ -163,7 +163,7 @@ func TypedAstArenaNominalSubkind(
     return Some(subkind);
 }
 
-func TypedAstArenaChildAt(arena: AstArena, node_id: Int, i: Int) -> Option<Int> {
+func TypedAstArenaChildAt(ref arena: AstArena, node_id: Int, i: Int) -> Option<Int> {
     if !TypedAstArenaHasNode(arena, node_id) ||
         !TypedAstArenaRowHasNode(ArrayLength(arena.first_children), node_id) ||
         !TypedAstArenaRowHasNode(ArrayLength(arena.child_counts), node_id) {
@@ -182,7 +182,7 @@ func TypedAstArenaChildAt(arena: AstArena, node_id: Int, i: Int) -> Option<Int> 
     return Some(arena.children[edge]);
 }
 
-func TypedAstArenaParentId(arena: AstArena, node_id: Int) -> Option<Int> {
+func TypedAstArenaParentId(ref arena: AstArena, node_id: Int) -> Option<Int> {
     if !TypedAstArenaHasNode(arena, node_id) ||
         !TypedAstArenaRowHasNode(ArrayLength(arena.parents), node_id) {
         return None;
@@ -195,7 +195,7 @@ func TypedAstArenaParentId(arena: AstArena, node_id: Int) -> Option<Int> {
 }
 
 func TypedAstArenaNodeDescendsFrom(
-    arena: AstArena, node_id: Int, ancestor_id: Int
+    ref arena: AstArena, node_id: Int, ancestor_id: Int
 ) -> Bool {
     var cursor: Option<Int> = Some(node_id);
     var remaining: Int = TypedAstArenaNodeCount(arena) + 1;
@@ -213,7 +213,7 @@ func TypedAstArenaNodeDescendsFrom(
 // pre-order, so the input must be strictly increasing; any other input yields
 // an empty result.
 func TypedAstArenaPostOrderRanks(
-    arena: AstArena, ref node_ids: Array<Int>
+    ref arena: AstArena, ref node_ids: Array<Int>
 ) -> Array<Int> {
     var ranks: Array<Int> = [];
     var open_rows: Array<Int> = [];
@@ -248,7 +248,7 @@ func TypedAstArenaPostOrderRanks(
     return ranks;
 }
 
-func TypedAstArenaIndent(arena: AstArena, node_id: Int) -> Option<Int> {
+func TypedAstArenaIndent(ref arena: AstArena, node_id: Int) -> Option<Int> {
     if !TypedAstArenaHasNode(arena, node_id) ||
         !TypedAstArenaRowHasNode(ArrayLength(arena.indents), node_id) {
         return None;
@@ -256,7 +256,7 @@ func TypedAstArenaIndent(arena: AstArena, node_id: Int) -> Option<Int> {
     return Some(arena.indents[node_id]);
 }
 
-func TypedAstArenaProvenanceText(arena: AstArena, node_id: Int) -> Option<String> {
+func TypedAstArenaProvenanceText(ref arena: AstArena, node_id: Int) -> Option<String> {
     if !TypedAstArenaHasNode(arena, node_id) ||
         !TypedAstArenaRowHasNode(ArrayLength(arena.provenance_texts), node_id) {
         return None;
@@ -264,7 +264,7 @@ func TypedAstArenaProvenanceText(arena: AstArena, node_id: Int) -> Option<String
     return Some(arena.provenance_texts[node_id]);
 }
 
-func TypedAstArenaAtomText(arena: AstArena, node_id: Int) -> Option<String> {
+func TypedAstArenaAtomText(ref arena: AstArena, node_id: Int) -> Option<String> {
     if !TypedAstArenaHasNode(arena, node_id) ||
         !TypedAstArenaRowHasNode(ArrayLength(arena.has_atoms), node_id) ||
         !TypedAstArenaRowHasNode(ArrayLength(arena.atoms), node_id) {
@@ -280,7 +280,7 @@ func TypedAstArenaAtomText(arena: AstArena, node_id: Int) -> Option<String> {
     return Some(arena.atom_table[atom]);
 }
 
-func TypedAstArenaTypeName(arena: AstArena, node_id: Int) -> Option<String> {
+func TypedAstArenaTypeName(ref arena: AstArena, node_id: Int) -> Option<String> {
     if !TypedAstArenaHasNode(arena, node_id) ||
         !TypedAstArenaRowHasNode(ArrayLength(arena.has_type_names), node_id) ||
         !TypedAstArenaRowHasNode(ArrayLength(arena.type_names), node_id) {
@@ -296,7 +296,7 @@ func TypedAstArenaTypeName(arena: AstArena, node_id: Int) -> Option<String> {
     return Some(arena.atom_table[type_atom]);
 }
 
-func TypedAstArenaMode(arena: AstArena, node_id: Int) -> Option<Int> {
+func TypedAstArenaMode(ref arena: AstArena, node_id: Int) -> Option<Int> {
     if !TypedAstArenaHasNode(arena, node_id) ||
         !TypedAstArenaRowHasNode(ArrayLength(arena.modes), node_id) {
         return None;
@@ -304,7 +304,7 @@ func TypedAstArenaMode(arena: AstArena, node_id: Int) -> Option<Int> {
     return Some(arena.modes[node_id]);
 }
 
-func TypedAstArenaLocalWriteMode(arena: AstArena, node_id: Int) -> Option<Int> {
+func TypedAstArenaLocalWriteMode(ref arena: AstArena, node_id: Int) -> Option<Int> {
     if TypedAstArenaNodeKindIs(arena, node_id, TypedAstKindDestructureStmtTag()) {
         return Some(0);
     }
@@ -317,7 +317,7 @@ func TypedAstArenaLocalWriteMode(arena: AstArena, node_id: Int) -> Option<Int> {
     return mode;
 }
 
-func TypedAstArenaFieldWriteMode(arena: AstArena, node_id: Int) -> Option<Int> {
+func TypedAstArenaFieldWriteMode(ref arena: AstArena, node_id: Int) -> Option<Int> {
     if !TypedAstArenaNodeKindIs(arena, node_id, TypedAstKindFieldTag()) {
         return None;
     }
@@ -327,7 +327,7 @@ func TypedAstArenaFieldWriteMode(arena: AstArena, node_id: Int) -> Option<Int> {
     return mode;
 }
 
-func TypedAstArenaValueText(arena: AstArena, node_id: Int) -> Option<String> {
+func TypedAstArenaValueText(ref arena: AstArena, node_id: Int) -> Option<String> {
     if !TypedAstArenaHasNode(arena, node_id) ||
         !TypedAstArenaRowHasNode(ArrayLength(arena.has_values), node_id) ||
         !TypedAstArenaRowHasNode(ArrayLength(arena.values), node_id) {
@@ -343,7 +343,7 @@ func TypedAstArenaValueText(arena: AstArena, node_id: Int) -> Option<String> {
     return Some(arena.atom_table[value_atom]);
 }
 
-func TypedAstArenaAuxValueText(arena: AstArena, node_id: Int) -> Option<String> {
+func TypedAstArenaAuxValueText(ref arena: AstArena, node_id: Int) -> Option<String> {
     if !TypedAstArenaHasNode(arena, node_id) ||
         !TypedAstArenaRowHasNode(ArrayLength(arena.has_aux_values), node_id) ||
         !TypedAstArenaRowHasNode(ArrayLength(arena.aux_values), node_id) {
@@ -362,7 +362,7 @@ func TypedAstArenaAuxValueText(arena: AstArena, node_id: Int) -> Option<String> 
 // Intent terminal source-step identity is a typed AST edge, not an enum
 // consumer's license to inspect the arena's generic auxiliary lane.
 func TypedAstIntentTerminalSourceStepName(
-    arena: AstArena,
+    ref arena: AstArena,
     node_id: Int
 ) -> Option<String> {
     if !TypedAstArenaNodeKindIs(
