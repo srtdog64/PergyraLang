@@ -73,6 +73,9 @@ func BuildMirProgramRoutineIndexFromTable(
     var owners: Array<String> = [];
     var names: Array<String> = [];
     var source_syntax_ids: Array<String> = [];
+    // The syntax ids of the routines captured so far, for the capture's
+    // uniqueness check.
+    var prior_source_syntax_ids: HashMap<String, Int> = MapNew();
     var source_module_paths: Array<String> = [];
     var receiver_carriages: Array<String> = [];
     var owner_nominal_kinds: Array<String> = [];
@@ -156,7 +159,7 @@ func BuildMirProgramRoutineIndexFromTable(
         let receiver_identity: MirProgramRoutineReceiverIdentityCapture =
             CaptureMirProgramRoutineReceiverIdentity(
                 declarations, routine_kind, owner, source_syntax_id,
-                receiver_carriage, source_syntax_ids);
+                receiver_carriage, prior_source_syntax_ids);
         if routine_kind == "method" && !MirProgramRoutineMethodDeclarationIdentityReady(
             routines.json, routines.json_extent, declarations, receiver_identity.owner_declaration_row,
             routine_name, source_syntax_id
@@ -170,6 +173,7 @@ func BuildMirProgramRoutineIndexFromTable(
         ArrayPush(owners, owner);
         ArrayPush(names, routine_name);
         ArrayPush(source_syntax_ids, receiver_identity.source_syntax_id);
+        MapSet(prior_source_syntax_ids, receiver_identity.source_syntax_id, 1);
         ArrayPush(source_module_paths, source_module_path);
         ArrayPush(receiver_carriages, receiver_identity.receiver_carriage);
         ArrayPush(owner_nominal_kinds, receiver_identity.owner_nominal_kind);

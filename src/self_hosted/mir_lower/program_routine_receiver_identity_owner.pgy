@@ -104,31 +104,13 @@ func MirProgramRoutineReceiverIdentityReady(
     return false;
 }
 
-func MirProgramRoutineSourceSyntaxIdentityUniqueExcept(
-    ref source_syntax_ids: Array<String>,
-    source_syntax_id: String,
-    except_row: Int
-) -> Bool {
-    if !MirProgramDeclarationFieldIdentityPositiveDecimal(source_syntax_id) {
-        return false;
-    }
-    var row: Int = 0;
-    while row < ArrayLength(source_syntax_ids) {
-        if row != except_row && source_syntax_ids[row] == source_syntax_id {
-            return false;
-        }
-        row = row + 1;
-    }
-    return true;
-}
-
 func CaptureMirProgramRoutineReceiverIdentity(
     ref declarations: MirProgramDeclarationIndex,
     routine_kind: String,
     owner: String,
     source_syntax_id: String,
     receiver_carriage: String,
-    prior_source_syntax_ids: Array<String>
+    ref prior_source_syntax_ids: HashMap<String, Int>
 ) -> MirProgramRoutineReceiverIdentityCapture {
     var owner_nominal_kind: String = CallableReceiverCarriageNone();
     var owner_declaration_row: Int = 0 - 1;
@@ -139,10 +121,11 @@ func CaptureMirProgramRoutineReceiverIdentity(
             declarations, owner_declaration_row
         );
     }
+    // The syntax id is a positive decimal that no earlier routine carries.
     let valid: Bool =
-        MirProgramRoutineSourceSyntaxIdentityUniqueExcept(
-            prior_source_syntax_ids, source_syntax_id, 0 - 1
-        ) && MirProgramRoutineReceiverIdentityReady(
+        MirProgramDeclarationFieldIdentityPositiveDecimal(source_syntax_id) &&
+        !MapHas(prior_source_syntax_ids, source_syntax_id) &&
+        MirProgramRoutineReceiverIdentityReady(
             routine_kind, owner, owner_nominal_kind, receiver_carriage
         ) && MirProgramRoutineOwnerDeclarationJoinReady(
             declarations, routine_kind, owner,
