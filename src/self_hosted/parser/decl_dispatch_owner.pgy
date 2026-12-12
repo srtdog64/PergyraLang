@@ -62,13 +62,13 @@ func ParseDeclsInto(
         ParserImportedSourceHasExplicitExport(content);
 
     while true {
-        i = SkipWhitespaceAndComments(content, i);
+        i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
         let decl_start: Int = i;
         if until_brace {
             if i >= n {
                 ParseRefuse(location_context, start, "block_unclosed", "construct", "declaration_block", "", "");
             }
-            if ParserCharAt(content, i) == "}" {
+            if ParserCharAtWithin(content, n, i) == "}" {
                 i = i + 1;
                 ArraySet(cursor_out, 0, i);
                 break;
@@ -86,10 +86,10 @@ func ParseDeclsInto(
         // functions in an imported file as exported, so we pass
         // `force_export=true` into the recursive call so each emitted
         // function gets `[export] Function:`.
-        if MatchLanguageWord(content, i, LanguageWordId.WordImport) {
+        if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordImport) {
             i = LanguageWordEnd(i, LanguageWordId.WordImport);
-            i = SkipWhitespaceAndComments(content, i);
-            if ParserCharAt(content, i) != "\"" {
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
+            if ParserCharAtWithin(content, n, i) != "\"" {
                 ParseRefuse(location_context, i, "expected_token", "expected", "\"", "construct", "import");
             }
             ArraySet(cursor_out, 0, i);
@@ -123,9 +123,9 @@ func ParseDeclsInto(
         // `namespace NAME { ... }` recurses with a deeper prefix and
         // inlines the resulting decls; the namespace itself emits no
         // wrapper AST node.
-        if MatchLanguageWord(content, i, LanguageWordId.WordNamespace) {
+        if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordNamespace) {
             i = LanguageWordEnd(i, LanguageWordId.WordNamespace);
-            i = SkipWhitespaceAndComments(content, i);
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
             ArraySet(cursor_out, 0, i);
             let ns_name: String = ReadIdent(content, i, cursor_out);
             i = cursor_out[0];
@@ -150,9 +150,9 @@ func ParseDeclsInto(
 
         // `within ZONE { ... }` parses the body recursively but binds
         // the zone name as `within_zone` for all nested actions/functions.
-        if MatchLanguageWord(content, i, LanguageWordId.WordWithin) {
+        if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordWithin) {
             i = LanguageWordEnd(i, LanguageWordId.WordWithin);
-            i = SkipWhitespaceAndComments(content, i);
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
             ArraySet(cursor_out, 0, i);
             let wz_name: String = ReadIdent(content, i, cursor_out);
             i = cursor_out[0];
@@ -181,7 +181,7 @@ func ParseDeclsInto(
         // `lifecycle` is contextual, so it only counts as a surface when
         // the declaration shape (`lifecycle NAME {`) follows -- a plain
         // identifier spelled lifecycle still parses as a statement.
-        if MatchLanguageWord(content, i, LanguageWordId.WordUse) {
+        if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordUse) {
             if admit_format_surfaces {
                 let use_slot: Int = ParserSourceLocationReserve(
                     location_context, i, source_locations
@@ -229,10 +229,10 @@ func ParseDeclsInto(
         // header with the ABI name and nests each signature one level deeper
         // than a top-level func, so members parse at base_indent=4 with
         // is_signature=true -- the same proven shape ability members use.
-        if MatchLanguageWord(content, i, LanguageWordId.WordExtern) {
+        if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordExtern) {
             i = LanguageWordEnd(i, LanguageWordId.WordExtern);
-            i = SkipWhitespaceAndComments(content, i);
-            if ParserCharAt(content, i) != "\"" {
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
+            if ParserCharAtWithin(content, n, i) != "\"" {
                 ParseRefuse(location_context, i, "expected_token", "expected", "\"", "construct", "extern");
             }
             ArraySet(cursor_out, 0, i);
@@ -244,19 +244,19 @@ func ParseDeclsInto(
                 ParseRefuse(location_context, abi_at, "string_unterminated", "construct", "extern", "", "");
             }
             let abi_name: String = Substring(raw_abi, 1, abi_len - 2);
-            let extern_open: Int = SkipWhitespaceAndComments(content, i);
+            let extern_open: Int = SkipWhitespaceAndCommentsWithin(content, n, n, i);
             i = ParseExpectIn(location_context, content, i, "{", "extern");
             var extern_out: String = Concat("  Extern Block (", Concat(abi_name, "):"));
             while true {
-                i = SkipWhitespaceAndComments(content, i);
+                i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
                 if i >= n {
                     ParseRefuse(location_context, extern_open, "block_unclosed", "construct", "extern", "", "");
                 }
-                if ParserCharAt(content, i) == "}" {
+                if ParserCharAtWithin(content, n, i) == "}" {
                     i = i + 1;
                     break;
                 }
-                if !MatchLanguageWord(content, i, LanguageWordId.WordFunc) {
+                if !MatchLanguageWordWithin(content, n, i, LanguageWordId.WordFunc) {
                     ParseRefuse(location_context, i, "expected_token", "expected", "func", "construct", "extern");
                 }
                 ArraySet(cursor_out, 0, i);
@@ -274,13 +274,13 @@ func ParseDeclsInto(
             ArrayPush(out_module_paths, source_path);
             continue;
         }
-        if MatchLanguageWord(content, i, LanguageWordId.WordLifecycle) {
+        if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordLifecycle) {
             var lc_probe: Int = LanguageWordEnd(i, LanguageWordId.WordLifecycle);
-            lc_probe = SkipWhitespaceAndComments(content, lc_probe);
+            lc_probe = SkipWhitespaceAndCommentsWithin(content, n, n, lc_probe);
             var lc_cursor: Array<Int> = [lc_probe];
             let lc_name: String = ReadIdent(content, lc_probe, lc_cursor);
-            lc_probe = SkipWhitespaceAndComments(content, lc_cursor[0]);
-            if StringLength(lc_name) > 0 && ParserCharAt(content, lc_probe) == "{" {
+            lc_probe = SkipWhitespaceAndCommentsWithin(content, n, n, lc_cursor[0]);
+            if StringLength(lc_name) > 0 && ParserCharAtWithin(content, n, lc_probe) == "{" {
                 if admit_format_surfaces {
                     let lifecycle_slot: Int = ParserSourceLocationReserve(
                         location_context, i, source_locations
@@ -305,19 +305,19 @@ func ParseDeclsInto(
         var is_export: Bool = false;
         var is_private: Bool = false;
         var access_modifier: Bool = false;
-        if MatchLanguageWord(content, i, LanguageWordId.WordExport) ||
-            MatchLanguageWord(content, i, LanguageWordId.WordPublic) {
-            if MatchLanguageWord(content, i, LanguageWordId.WordExport) {
+        if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordExport) ||
+            MatchLanguageWordWithin(content, n, i, LanguageWordId.WordPublic) {
+            if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordExport) {
                 i = LanguageWordEnd(i, LanguageWordId.WordExport);
             } else {
                 i = LanguageWordEnd(i, LanguageWordId.WordPublic);
                 access_modifier = true;
             }
-            i = SkipWhitespaceAndComments(content, i);
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
             is_export = true;
-        } else if MatchLanguageWord(content, i, LanguageWordId.WordPrivate) {
+        } else if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordPrivate) {
             i = LanguageWordEnd(i, LanguageWordId.WordPrivate);
-            i = SkipWhitespaceAndComments(content, i);
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
             is_private = true;
             access_modifier = true;
         }
@@ -344,7 +344,7 @@ func ParseDeclsInto(
             decl_prefix = Concat("__imp0_", name_prefix);
         }
 
-        if MatchLanguageWord(content, i, LanguageWordId.WordType) {
+        if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordType) {
             let type_block: String = ParserExportMarkedDeclaration(
                 ParseTypeDecl(content, i, cursor_out, decl_prefix, location_context), effective_export);
             i = cursor_out[0];
@@ -353,8 +353,8 @@ func ParseDeclsInto(
             continue;
         }
 
-        if MatchLanguageWord(content, i, LanguageWordId.WordAbility) ||
-            MatchLanguageWord(content, i, LanguageWordId.WordInnate) {
+        if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordAbility) ||
+            MatchLanguageWordWithin(content, n, i, LanguageWordId.WordInnate) {
             // An ability is exported unless it is declared private.
             let ability_block: String = ParseAbilityDecl(
                 content, i, cursor_out, decl_prefix, !is_private,
@@ -365,7 +365,7 @@ func ParseDeclsInto(
             continue;
         }
 
-        if MatchLanguageWord(content, i, LanguageWordId.WordZone) {
+        if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordZone) {
             let zone_block: String = ParserExportMarkedDeclaration(ParseZoneDecl(
                 content, i, cursor_out, decl_prefix, involve_types,
                 expression_graphs, location_context
@@ -377,7 +377,7 @@ func ParseDeclsInto(
         }
 
 
-        if MatchLanguageWord(content, i, LanguageWordId.WordEffect) {
+        if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordEffect) {
             let effect_block: String = ParserExportMarkedDeclaration(
                 ParseEffectDecl(content, i, cursor_out, decl_prefix, expression_graphs, location_context), effective_export);
             i = cursor_out[0];
@@ -387,7 +387,7 @@ func ParseDeclsInto(
         }
 
 
-        if MatchLanguageWord(content, i, LanguageWordId.WordRelation) {
+        if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordRelation) {
             let relation_block: String = ParserExportMarkedDeclaration(
                 ParseRelationDecl(content, i, cursor_out, decl_prefix, expression_graphs, location_context), effective_export);
             i = cursor_out[0];
@@ -397,7 +397,7 @@ func ParseDeclsInto(
         }
 
 
-        if MatchLanguageWord(content, i, LanguageWordId.WordRole) {
+        if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordRole) {
             let role_block: String = ParserExportMarkedDeclaration(ParseRoleDecl(
                 content, i, cursor_out, decl_prefix, active_within_zone,
                 expression_graphs, location_context), effective_export);
@@ -408,7 +408,7 @@ func ParseDeclsInto(
         }
 
 
-        if MatchLanguageWord(content, i, LanguageWordId.WordIntent) {
+        if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordIntent) {
             let intent_block: String = ParserExportMarkedDeclaration(ParseIntentDecl(
                 content, i, cursor_out, decl_prefix, expression_graphs, location_context
             ), effective_export);
@@ -419,7 +419,7 @@ func ParseDeclsInto(
         }
 
 
-        if MatchLanguageWord(content, i, LanguageWordId.WordSubject) || MatchLanguageWord(content, i, LanguageWordId.WordClass) || MatchLanguageWord(content, i, LanguageWordId.WordVessel) || MatchLanguageWord(content, i, LanguageWordId.WordStruct) || MatchLanguageWord(content, i, LanguageWordId.WordObject) || MatchLanguageWord(content, i, LanguageWordId.WordTobject) || MatchLanguageWord(content, i, LanguageWordId.WordParty) || MatchLanguageWord(content, i, LanguageWordId.WordRoster) || MatchLanguageWord(content, i, LanguageWordId.WordWorld) {
+        if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordSubject) || MatchLanguageWordWithin(content, n, i, LanguageWordId.WordClass) || MatchLanguageWordWithin(content, n, i, LanguageWordId.WordVessel) || MatchLanguageWordWithin(content, n, i, LanguageWordId.WordStruct) || MatchLanguageWordWithin(content, n, i, LanguageWordId.WordObject) || MatchLanguageWordWithin(content, n, i, LanguageWordId.WordTobject) || MatchLanguageWordWithin(content, n, i, LanguageWordId.WordParty) || MatchLanguageWordWithin(content, n, i, LanguageWordId.WordRoster) || MatchLanguageWordWithin(content, n, i, LanguageWordId.WordWorld) {
             let nominal_block: String = ParseNominalDecl(
                 content, i, cursor_out, decl_prefix, effective_export,
                 active_within_zone,
@@ -432,7 +432,7 @@ func ParseDeclsInto(
         }
 
 
-        if MatchLanguageWord(content, i, LanguageWordId.WordEvent) {
+        if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordEvent) {
             let event_block: String = ParserExportMarkedDeclaration(
                 ParseEventDecl(content, n, i, cursor_out, decl_prefix, location_context), effective_export);
             i = cursor_out[0];
@@ -441,7 +441,7 @@ func ParseDeclsInto(
             continue;
         }
 
-        if MatchLanguageWord(content, i, LanguageWordId.WordEnum) {
+        if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordEnum) {
             let enum_block: String = ParserExportMarkedDeclaration(
                 ParseEnumDecl(content, i, cursor_out, decl_prefix, expression_graphs, location_context), effective_export);
             i = cursor_out[0];
@@ -452,14 +452,14 @@ func ParseDeclsInto(
 
         // Preserve the async execution boundary in the canonical callable row.
         var is_async_decl: Bool = false;
-        if MatchLanguageWord(content, i, LanguageWordId.WordAsync) {
+        if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordAsync) {
             is_async_decl = true;
             i = LanguageWordEnd(i, LanguageWordId.WordAsync);
-            i = SkipWhitespaceAndComments(content, i);
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
         }
 
         // `func NAME(params) -> Type { body }` at top level (base_indent=2).
-        if MatchLanguageWord(content, i, LanguageWordId.WordFunc) {
+        if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordFunc) {
             ArraySet(cursor_out, 0, i);
             let fn_block: String = ParseFunctionObserved(
                 content, n, i, cursor_out, decl_prefix, effective_export,

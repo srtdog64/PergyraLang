@@ -599,17 +599,18 @@ func ParseBlockStatementsObserved(
     location_context: ParserSourceLocationContext,
     inout source_locations: Array<ParserSourceLocationObservation>
 ) -> String {
-    let block_start: Int = SkipWhitespaceAndComments(content, start);
-    var i: Int = ParseExpectIn(location_context, content, start, "{", "block");
     let n: Int = StringLength(content);
+    let block_start: Int = SkipWhitespaceAndCommentsWithin(content, n, n, start);
+    var i: Int = ParseExpectIn(location_context, content, start, "{", "block");
     var out: String = "";
     while true {
-        i = SkipWhitespaceAndComments(content, i);
+        // Each statement reads the extent measured once above.
+        i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
         if i >= n {
             ParseRefuse(location_context, block_start, "block_unclosed",
                 "construct", "block", "source_offset", ToString(block_start));
         }
-        if ParserCharAt(content, i) == "}" {
+        if ParserCharAtWithin(content, n, i) == "}" {
             i = i + 1;
             ArraySet(cursor_out, 0, i);
             return out;
