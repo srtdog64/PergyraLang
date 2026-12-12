@@ -602,7 +602,9 @@ func ParseBlockStatementsObserved(
     let n: Int = StringLength(content);
     let block_start: Int = SkipWhitespaceAndCommentsWithin(content, n, n, start);
     var i: Int = ParseExpectInWithin(location_context, content, n, start, "{", "block");
-    var out: String = "";
+    // The block text is its statements' texts joined by newlines, built once
+    // at the close; statements before the first non-empty one add nothing.
+    var statements: Array<String> = [];
     while true {
         // Each statement reads the extent measured once above.
         i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
@@ -613,7 +615,7 @@ func ParseBlockStatementsObserved(
         if ParserCharAtWithin(content, n, i) == "}" {
             i = i + 1;
             ArraySet(cursor_out, 0, i);
-            return out;
+            return StringJoin(statements, "\n");
         }
         ArraySet(cursor_out, 0, i);
         let stmt: String = ParseOneStmtObserved(
@@ -621,13 +623,11 @@ func ParseBlockStatementsObserved(
             location_context, source_locations
         );
         i = cursor_out[0];
-        if StringLength(out) == 0 {
-            out = stmt;
-        } else {
-            out = Concat(out, Concat("\n", stmt));
+        if ArrayLength(statements) > 0 || StringLength(stmt) > 0 {
+            ArrayPush(statements, stmt);
         }
     }
-    return out;
+    return StringJoin(statements, "\n");
 }
 
 func ParseBlock(

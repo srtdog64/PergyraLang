@@ -89,9 +89,12 @@ func ParseIfStmt(
     );
     let cond: String = condition.text;
     i = cursor_out[0];
-    var out: String = Concat(IndentStr(stmt_indent), Concat("If: ", cond));
-    out = Concat(out, Concat("\n", Concat(IndentStr(stmt_indent + 2), "Then:")));
-    out = Concat(out, Concat("\n", Concat(IndentStr(stmt_indent + 4), "Block:")));
+    // The statement's lines are joined once at the end; each body is copied
+    // into the result once rather than into every longer prefix.
+    var lines: Array<String> = [];
+    ArrayPush(lines, Concat(IndentStr(stmt_indent), Concat("If: ", cond)));
+    ArrayPush(lines, Concat(IndentStr(stmt_indent + 2), "Then:"));
+    ArrayPush(lines, Concat(IndentStr(stmt_indent + 4), "Block:"));
     ArraySet(cursor_out, 0, i);
     let then_body: String = ParseBlockObserved(
         content, i, cursor_out, stmt_indent + 6, expression_graphs,
@@ -99,7 +102,7 @@ func ParseIfStmt(
     );
     i = cursor_out[0];
     if StringLength(then_body) > 0 {
-        out = Concat(out, Concat("\n", then_body));
+        ArrayPush(lines, then_body);
     }
     let saved_i: Int = i;
     let after_ws: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
@@ -112,7 +115,7 @@ func ParseIfStmt(
         // (`stmt_indent + 4`), so ParseOneStmt is invoked with that
         // as its stmt_indent.
         if MatchLanguageWordWithin(content, content_extent, i, LanguageWordId.WordIf) {
-            out = Concat(out, Concat("\n", Concat(IndentStr(stmt_indent + 2), "Else:")));
+            ArrayPush(lines, Concat(IndentStr(stmt_indent + 2), "Else:"));
             ArraySet(cursor_out, 0, i);
             let nested_if: String = ParseOneStmtObserved(
                 content, content_extent, i, cursor_out, stmt_indent + 4, expression_graphs,
@@ -120,11 +123,11 @@ func ParseIfStmt(
             );
             i = cursor_out[0];
             if StringLength(nested_if) > 0 {
-                out = Concat(out, Concat("\n", nested_if));
+                ArrayPush(lines, nested_if);
             }
         } else {
-            out = Concat(out, Concat("\n", Concat(IndentStr(stmt_indent + 2), "Else:")));
-            out = Concat(out, Concat("\n", Concat(IndentStr(stmt_indent + 4), "Block:")));
+            ArrayPush(lines, Concat(IndentStr(stmt_indent + 2), "Else:"));
+            ArrayPush(lines, Concat(IndentStr(stmt_indent + 4), "Block:"));
             ArraySet(cursor_out, 0, i);
             let else_body: String = ParseBlockObserved(
                 content, i, cursor_out, stmt_indent + 6, expression_graphs,
@@ -132,12 +135,12 @@ func ParseIfStmt(
             );
             i = cursor_out[0];
             if StringLength(else_body) > 0 {
-                out = Concat(out, Concat("\n", else_body));
+                ArrayPush(lines, else_body);
             }
         }
     } else {
         i = saved_i;
     }
     ArraySet(cursor_out, 0, i);
-    return out;
+    return StringJoin(lines, "\n");
 }
