@@ -179,9 +179,20 @@ func SelfMirRoutineLocalInventoryFromInput(
             }
             iteration_i = iteration_i + 1;
         } else {
+            // Binding rows are in node id order, so the node's rows are found
+            // by the owner's lower bound within this function's rows rather
+            // than by a scan from the program's first row.
+            let node_start: Int = SemanticAstLocalBindingFirstRowFrom(
+                input.analysis.local_bindings, local_range.start,
+                local_range.end, local_node
+            );
+            let node_end: Int = SemanticAstLocalBindingFirstRowFrom(
+                input.analysis.local_bindings, node_start, local_range.end,
+                local_node + 1
+            );
             let binding_range: SemanticAstLocalBindingFunctionRange =
-                SemanticAstLocalBindingRangeForNode(
-                    input.analysis.local_bindings, local_node
+                SemanticAstLocalBindingFunctionRange(
+                    node_start < node_end, node_start, node_end
                 );
             let initializer_range: SemanticAstLocalBindingFunctionRange =
                 SelfMirInitializerRangeForNodeFromReadyRows(
