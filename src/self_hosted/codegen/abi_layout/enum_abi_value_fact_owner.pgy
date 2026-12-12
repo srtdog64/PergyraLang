@@ -23,7 +23,7 @@ func EnumAbiValueFactForRows(
     env_rows: String
 ) -> EnumAbiValueFact {
     let layout_row: Option<String> = LookupKindTypeRows(
-        env_rows, type_name, "enum"
+        env_rows, StringLength(env_rows), type_name, "enum"
     );
     if !IsSome(layout_row) {
         return EnumAbiValueFactMissing(type_name);

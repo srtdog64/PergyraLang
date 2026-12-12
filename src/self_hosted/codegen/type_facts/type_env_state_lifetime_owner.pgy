@@ -32,7 +32,8 @@ func CodegenTypeEnvStateBindView(
     // `view` already shares the sealed, read-only global epoch with its base
     // environment. Only the function-local row snapshot changes. Returning a
     // new aggregate here would make every statement clone the global index.
-    view.local_rows = state.local_rows;
+    let rows: String = state.local_rows;
+    view.local_scope = CodegenTypeLocalRows(rows, StringLength(rows));
 }
 
 func CodegenTypeEnvStateAppendEpoch(
@@ -78,7 +79,7 @@ func CodegenTypeEnvStateAppendValueBinding(
     if LookupKindType(view, source_name, "v") == value_kind &&
         LookupKindType(view, source_name, "cbind") == c_name { return; }
     let rows: String = TypeEnvValueBindingRows(source_name, value_kind, c_name);
-    let combined: String = Concat(rows, view.local_rows);
+    let combined: String = Concat(rows, view.local_scope.scope_rows);
     var epochs: Array<String> = state.owned_epochs;
     CodegenTypeEnvStateAppendEpoch(epochs, combined);
     state.owned_epochs = epochs;
@@ -93,7 +94,7 @@ func CodegenTypeEnvStateAppendOwnedLocalRows(
 ) -> Void {
     var view: CodegenTypeEnv = env;
     CodegenTypeEnvStateBindView(view, state);
-    let combined: String = Concat(rows, view.local_rows);
+    let combined: String = Concat(rows, view.local_scope.scope_rows);
     var epochs: Array<String> = state.owned_epochs;
     CodegenTypeEnvStateAppendEpoch(epochs, combined);
     state.owned_epochs = epochs;

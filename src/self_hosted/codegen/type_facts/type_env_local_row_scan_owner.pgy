@@ -3,7 +3,15 @@
 
 import "../text/text_owner.pgy";
 
-// `rows_length` is StringLength(rows), measured once by the lookup.
+// A scope's local rows with their length. Every construction measures the
+// rows it is given, so a lookup reads the length instead of measuring the
+// rows again.
+struct CodegenTypeLocalRows {
+    scope_rows: String;
+    scope_rows_extent: Int;
+}
+
+// `rows_length` is StringLength(rows), measured where the rows were made.
 func CodegenTypeLocalRowValueStart(
     rows: String, rows_length: Int, name: String, kind: String
 ) -> Option<Int> {
@@ -47,9 +55,8 @@ func CodegenTypeLocalRowValueStart(
 }
 
 func LookupKindTypeRows(
-    rows: String, name: String, kind: String
+    rows: String, rows_length: Int, name: String, kind: String
 ) -> Option<String> {
-    let rows_length: Int = StringLength(rows);
     let value_start_row: Option<Int> =
         CodegenTypeLocalRowValueStart(rows, rows_length, name, kind);
     if !IsSome(value_start_row) { return None; }

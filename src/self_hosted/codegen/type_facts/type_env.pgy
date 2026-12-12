@@ -14,7 +14,7 @@ struct CodegenTypeEnv {
     preseal_rows: String;
     preseal_rows_extent: Int;
     preseal_index: CodegenTypeGlobalIndex;
-    local_rows: String;
+    local_scope: CodegenTypeLocalRows;
     global_index: CodegenTypeGlobalIndex;
 }
 
@@ -30,7 +30,7 @@ func CodegenTypeEnvFromRows(
     }
     return CodegenTypeEnv(
         global_rows, global_rows_extent, "", 0, CodegenTypeGlobalIndexMissing(),
-        local_rows, global_index
+        CodegenTypeLocalRows(local_rows, StringLength(local_rows)), global_index
     );
 }
 
@@ -55,7 +55,7 @@ func CodegenTypeEnvAppendPresealRows(
     let next_preseal_rows_extent: Int = StringLength(next_preseal_rows);
     return CodegenTypeEnv(
         env.global_rows, env.global_rows_extent, next_preseal_rows,
-        next_preseal_rows_extent, CodegenTypeGlobalIndexMissing(), env.local_rows,
+        next_preseal_rows_extent, CodegenTypeGlobalIndexMissing(), env.local_scope,
         env.global_index
     );
 }
@@ -69,7 +69,7 @@ func CodegenTypeEnvSealPresealRows(env: CodegenTypeEnv) -> CodegenTypeEnv {
     }
     return CodegenTypeEnv(
         env.global_rows, env.global_rows_extent, env.preseal_rows, env.preseal_rows_extent, index,
-        env.local_rows, env.global_index
+        env.local_scope, env.global_index
     );
 }
 
@@ -101,8 +101,8 @@ func LookupKindType(ref env: CodegenTypeEnv, name: String, kind: String) -> Stri
                 env.preseal_index, env.preseal_rows, env.preseal_rows_extent, name, kind
             );
         } else {
-            let preseal_row: Option<String> =
-                LookupKindTypeRows(env.preseal_rows, name, kind);
+            let preseal_row: Option<String> = LookupKindTypeRows(
+                env.preseal_rows, env.preseal_rows_extent, name, kind);
             if IsSome(preseal_row) {
                 let preseal_found: String = UnwrapOption(preseal_row);
                 preseal_value = preseal_found;
@@ -110,8 +110,8 @@ func LookupKindType(ref env: CodegenTypeEnv, name: String, kind: String) -> Stri
         }
     }
     if StringLength(preseal_value) > 0 { return preseal_value; }
-    let local_row_value: Option<String> =
-        LookupKindTypeRows(env.local_rows, name, kind);
+    let local_row_value: Option<String> = LookupKindTypeRows(
+        env.local_scope.scope_rows, env.local_scope.scope_rows_extent, name, kind);
     if !IsSome(local_row_value) { return ""; }
     let local_value: String = UnwrapOption(local_row_value);
     return local_value;
@@ -133,17 +133,17 @@ func LookupKindTypeRowPresent(
             env.preseal_rows, name, kind
         ) { return true; }
     }
-    return LookupKindTypeRowPresentRows(env.local_rows, name, kind);
+    return LookupKindTypeRowPresentRows(env.local_scope.scope_rows, name, kind);
 }
 
 func TypeEnvAppendLocalRows(
     env: CodegenTypeEnv, rows: String
 ) -> CodegenTypeEnv {
     if rows == "" { return env; }
-    let local_rows: String = env.local_rows;
+    let local_rows: String = env.local_scope.scope_rows;
     let next_local_rows: String = Concat(rows, local_rows);
     return CodegenTypeEnv(env.global_rows, env.global_rows_extent, env.preseal_rows, env.preseal_rows_extent, env.preseal_index,
-        next_local_rows,
+        CodegenTypeLocalRows(next_local_rows, StringLength(next_local_rows)),
         env.global_index);
 }
 

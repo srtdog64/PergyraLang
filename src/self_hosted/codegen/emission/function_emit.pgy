@@ -292,7 +292,7 @@ func EmitFunctionWithSpecialization(count: Int, arena: AstArena,
         copyout = Concat(copyout, CodegenRegionDestroyLine());
     }
     var routine_defers: String = "";
-    let base_local_rows: String = base_env.local_rows;
+    let base_local_rows: String = base_env.local_scope.scope_rows;
     local_bindings = CodegenSemanticLocalBindingsForInstance(
         local_bindings, signatures, signature_index, function_node_id, generic_actuals);
     let body_emission: CodegenStatementBlockEmission = EmitStmtList(
@@ -301,7 +301,8 @@ func EmitFunctionWithSpecialization(count: Int, arena: AstArena,
         env_state, body_ret, routine_defers, copyout, "", "", function_node_id, function_scope_id, base_env
     );
     let body: String = body_emission.body;
-    base_env.local_rows = base_local_rows;
+    base_env.local_scope = CodegenTypeLocalRows(
+        base_local_rows, StringLength(base_local_rows));
 
     var signature: String = "";
     if is_main {
