@@ -18,16 +18,21 @@ func SemanticAstCollectionExclusiveCopyLandingFor(
     var sources: Array<Int> = [];
     let root_fields: Array<String> = SemanticAstCollectionExclusiveTypeFields(constructors,
         SemanticAstCollectionExclusiveRootType(signatures, locals, inferred_types, function_id, root));
+    // `copies` does not change here, so each key prefix and edge count is
+    // built once and every key read below is the same text as before.
     let from: String = Concat("from:", ToString(root));
+    let from_prefix: String = Concat(from, ":");
+    let from_count: Int = SemanticAstCollectionExclusiveCopyCount(copies, from);
     var index: Int = 0;
-    while index < SemanticAstCollectionExclusiveCopyCount(copies, from) {
-        let edge: String = ToString(MapGet(copies, Concat(from, Concat(":", ToString(index)))));
+    while index < from_count {
+        let edge: String = ToString(MapGet(copies, Concat(from_prefix, ToString(index))));
         if MapHas(copies, Concat("edge_whole:", edge)) {
             return SemanticAstCollectionExclusiveCopyLanding(false, fields, sources);
         }
+        let field_prefix: String = Concat("edge_field:", Concat(edge, ":"));
         var field_index: Int = 0;
         while field_index < ArrayLength(root_fields) {
-            if MapHas(copies, Concat("edge_field:", Concat(edge, Concat(":", root_fields[field_index])))) {
+            if MapHas(copies, Concat(field_prefix, root_fields[field_index])) {
                 ArrayPush(fields, root_fields[field_index]);
             }
             field_index = field_index + 1;
@@ -35,16 +40,19 @@ func SemanticAstCollectionExclusiveCopyLandingFor(
         index = index + 1;
     }
     let into: String = Concat("into:", ToString(root));
+    let into_prefix: String = Concat(into, ":");
+    let into_count: Int = SemanticAstCollectionExclusiveCopyCount(copies, into);
+    let root_prefix: String = Concat(ToString(root), ".");
     index = 0;
-    while index < SemanticAstCollectionExclusiveCopyCount(copies, into) {
+    while index < into_count {
         let source: Int = MapGet(copies, Concat("edge_root:", ToString(MapGet(copies,
-            Concat(into, Concat(":", ToString(index)))))));
+            Concat(into_prefix, ToString(index))))));
         let mode: Int = SemanticAstCollectionExclusiveRootMode(signatures, function_id, source);
         let landed: Int = ArrayLength(fields);
         if mode == 3 {
             var field_index: Int = 0;
             while field_index < ArrayLength(root_fields) {
-                if MapHas(shared_locals, Concat(ToString(root), Concat(".", root_fields[field_index]))) {
+                if MapHas(shared_locals, Concat(root_prefix, root_fields[field_index])) {
                     ArrayPush(fields, root_fields[field_index]);
                 }
                 field_index = field_index + 1;
