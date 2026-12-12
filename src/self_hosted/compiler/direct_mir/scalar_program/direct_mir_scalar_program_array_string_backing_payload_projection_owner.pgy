@@ -1,5 +1,5 @@
 // Shared layout and effect projection for copies attached to Array<String> backing.
-import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "direct_mir_scalar_program_collection_field_target_owner.pgy";
 import "direct_mir_scalar_program_collection_ownership_transition_fact_owner.pgy";
 import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
 import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
@@ -9,12 +9,20 @@ import "../../../codegen/runtime_abi/collection_runtime_owner.pgy";
 import "../../owned_expression_temporary_c_owner.pgy";
 
 func DirectMirCollectionOwnershipBackingCopiesReached(
-    ref fact: DirectMirScalarProgramCollectionOwnershipTransitionFact
+    ref plan: DirectMirScalarCfgGraphPlan
 ) -> Bool {
     var row: Int = 0;
-    while row < ArrayLength(fact.operation_effect_kinds) {
-        if fact.operation_effect_kinds[row] == DirectMirCollectionOwnershipEffectBackingOwnedCopy() { return true; }
+    while row < ArrayLength(plan.program.collection_ownership.operation_effect_kinds) {
+        if plan.program.collection_ownership.operation_effect_kinds[row] ==
+            DirectMirCollectionOwnershipEffectBackingOwnedCopy() { return true; }
         row = row + 1;
+    }
+    var graph: Int = 0;
+    while graph < ArrayLength(plan.program.expressions.graph_roots) {
+        let root: Int = plan.program.expressions.graph_roots[graph];
+        if plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprArrayStringPushOwned() &&
+            DirectMirCollectionFieldWriteReceiver(plan.program.expressions, root) >= 0 { return true; }
+        graph = graph + 1;
     }
     return false;
 }
@@ -51,8 +59,9 @@ func DirectMirCollectionOwnershipOperationEffectMatches(
 func DirectMirArrayStringBackingCopyAt(ref plan: DirectMirScalarCfgGraphPlan, kind: Int, graph: Int, node: Int) -> Bool {
     return kind == DirectMirScalarProgramExprArrayStringPushOwned() &&
         node == plan.program.expressions.graph_roots[graph] &&
-        DirectMirCollectionOwnershipGraphRecordsCopy(plan.program.collection_ownership,
-            plan.program.operation_expression_rows, graph);
+        (DirectMirCollectionFieldWriteReceiver(plan.program.expressions, node) >= 0 ||
+         DirectMirCollectionOwnershipGraphRecordsCopy(plan.program.collection_ownership,
+            plan.program.operation_expression_rows, graph));
 }
 
 func DirectMirArrayStringCStorageOperation(

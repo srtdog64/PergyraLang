@@ -1,0 +1,23 @@
+// Only independently owned values with an addressable frame slot can be
+// borrowed or updated in place. The caller never receives a copy-out.
+import "../scalar_cfg/direct_mir_scalar_cfg_routine_partition_fact_owner.pgy";
+import "direct_mir_scalar_program_owned_direct_parameter_type_policy_owner.pgy";
+
+func DirectMirScalarProgramOwnedFrameParameterAt(
+    ref routines: DirectMirScalarCfgRoutinePartitionFact,
+    ref logical_record: DirectMirScalarProgramLogicalRecordFact,
+    routine: Int, ordinal: Int
+) -> Bool {
+    if routine < 0 || routine >= ArrayLength(routines.parameter_counts) ||
+        ordinal < 0 || ordinal >= routines.parameter_counts[routine] {
+        return false;
+    }
+    let row: Int = routines.parameter_starts[routine] + ordinal;
+    if row < 0 || row >= ArrayLength(routines.parameter_carriages) ||
+        row >= ArrayLength(routines.parameter_types) ||
+        routines.parameter_carriages[row] != "owner-handle" { return false; }
+    let type_name: String = routines.parameter_types[row];
+    return DirectMirScalarProgramOwnedArrayValueTypeReady(type_name) ||
+        DirectMirScalarProgramHashMapTypeReady(type_name) ||
+        DirectMirScalarProgramLogicalRecordTypeReady(logical_record, type_name);
+}

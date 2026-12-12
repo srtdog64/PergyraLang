@@ -8,14 +8,27 @@ func Check(state: Int, mode: Int, present: Bool, handed: Int) -> Bool {
     var replacements: Array<Int> = [];
     if present { ArrayPush(replacements, mode); }
     let handed_off: Array<Int> = [handed];
-    let no_handoff: Array<DirectMirCollectionOwnershipConstructorHandoff> =
-        [DirectMirCollectionOwnershipConstructorHandoff(-1, 0)];
+    let no_handoff: Array<DirectMirCollectionOwnershipHandoff> =
+        [DirectMirCollectionOwnershipHandoff(-1, -1, 0)];
     let operations: Array<Int> = [];
     let effects: Array<Int> = [];
     let fact: DirectMirScalarProgramCollectionOwnershipTransitionFact =
         DirectMirScalarProgramCollectionOwnershipTransitionFact(
             true, 0, routines, locals, bindings, states, [], replacements,
-            handed_off, no_handoff, operations, effects);
+            handed_off, no_handoff, [DirectMirCollectionOwnershipReturnSource(-1, -1)], operations, effects);
+    let sealed: DirectMirScalarProgramCollectionOwnershipTransitionFact =
+        DirectMirScalarProgramCollectionOwnershipTransitionFactWithDigest(fact);
+    return DirectMirScalarProgramCollectionOwnershipTransitionFactReady(sealed);
+}
+
+func CheckSplit(constructor: Int, move: Int, element: Int, handed: Int) -> Bool {
+    let fact: DirectMirScalarProgramCollectionOwnershipTransitionFact =
+        DirectMirScalarProgramCollectionOwnershipTransitionFact(
+            true, 0, [3], [7], [17], [DirectMirCollectionOwnershipStateByExit()],
+            [DirectMirCollectionOwnershipExitState(0, 4, DirectMirCollectionOwnershipStateRetired()),
+             DirectMirCollectionOwnershipExitState(0, 5, DirectMirCollectionOwnershipStateOwned())],
+            [0], [handed], [DirectMirCollectionOwnershipHandoff(constructor, move, element)],
+            [DirectMirCollectionOwnershipReturnSource(-1, -1)], [], []);
     let sealed: DirectMirScalarProgramCollectionOwnershipTransitionFact =
         DirectMirScalarProgramCollectionOwnershipTransitionFactWithDigest(fact);
     return DirectMirScalarProgramCollectionOwnershipTransitionFactReady(sealed);
@@ -37,4 +50,25 @@ func Main() -> Void {
     let missing: Array<Int> = [1];
     Log(DirectMirScalarProgramCollectionOwnershipTransitionRowIn(routines, locals, 0, 1) == -2);
     Log(DirectMirScalarProgramCollectionOwnershipTransitionRowIn(routines, missing, 0, 1) == -2);
+    let owned = DirectMirCollectionOwnershipStateOwned();
+    Log(CheckSplit(-1, 11, owned, 0));
+    Log(CheckSplit(9, 11, owned, 0));
+    Log(CheckSplit(-1, 11, DirectMirCollectionOwnershipStateBorrowed(), 0));
+    Log(CheckSplit(-1, 11, owned, 1));
+    let callers: Array<Int> = [3];
+    let locals_for_move: Array<Int> = [7];
+    let calls: Array<Int> = [11];
+    let empty: Array<Int> = [];
+    let wrong_call: Array<Int> = [12];
+    let wrong_caller: Array<Int> = [4];
+    let wrong_local: Array<Int> = [8];
+    let two_callers: Array<Int> = [3, 3];
+    let two_locals: Array<Int> = [7, 7];
+    let twice: Array<Int> = [11, 11];
+    Log(DirectMirCollectionOwnershipSplitCallMatches(3, 7, 11, callers, locals_for_move, calls));
+    Log(DirectMirCollectionOwnershipSplitCallMatches(3, 7, 11, empty, empty, empty));
+    Log(DirectMirCollectionOwnershipSplitCallMatches(3, 7, 11, callers, locals_for_move, wrong_call));
+    Log(DirectMirCollectionOwnershipSplitCallMatches(3, 7, 11, wrong_caller, locals_for_move, calls));
+    Log(DirectMirCollectionOwnershipSplitCallMatches(3, 7, 11, callers, wrong_local, calls));
+    Log(DirectMirCollectionOwnershipSplitCallMatches(3, 7, 11, two_callers, two_locals, twice));
 }

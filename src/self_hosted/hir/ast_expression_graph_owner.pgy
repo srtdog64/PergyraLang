@@ -72,6 +72,18 @@ func AstExpressionNodeIsScalarLeaf(kind: Int) -> Bool {
         kind == AstExpressionNodeStringLiteral();
 }
 
+// In postorder a member's right leaf immediately precedes its parent.
+// It names a field and cannot bind a local, even at a loop name collision.
+func AstExpressionLeafIsMemberSelector(ref arena: AstExpressionArena, node: Int) -> Bool {
+    if node < 0 || node >= ArrayLength(arena.node_kinds) ||
+        arena.node_kinds[node] != AstExpressionNodeLeaf() { return false; }
+    let parent: Int = node + 1;
+    return parent < ArrayLength(arena.node_kinds) &&
+        parent < ArrayLength(arena.right_children) &&
+        arena.node_kinds[parent] == AstExpressionNodeMemberAccess() &&
+        arena.right_children[parent] == node;
+}
+
 func AstExpressionBoolLiteralPayloadReady(text: String) -> Bool {
     return text == "true" || text == "false";
 }

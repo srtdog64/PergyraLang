@@ -1,6 +1,6 @@
 // Admit one direct-call argument against its declared parameter carriage.
 import "direct_mir_scalar_cfg_graph_fact_owner.pgy";
-import "direct_mir_scalar_cfg_intent_operation_owner.pgy";
+import "../direct_mir_identity_cell_call_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_logical_record_value_result_target_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_logical_record_array_value_result_target_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_int_value_result_fact_owner.pgy";
@@ -31,17 +31,18 @@ func DirectMirScalarCfgProgramDirectCallCarriageReady(ref plan: DirectMirScalarC
         DirectMirScalarProgramReadonlyStringTargetAt(
             plan.routines, target, ordinal);
     let owned_string_member: Bool = DirectMirScalarProgramOwnedStringMemberArgumentReady(plan.program.logical_record, facts, argument_node, graph_start, carriage, plan.routines.parameter_types[parameter_row]);
-    let owned_string_call_result: Bool = DirectMirScalarProgramOwnedStringCallResultArgumentReady(plan,
-        facts, argument_node, graph_start, carriage, plan.routines.parameter_types[parameter_row]);
+    let owned_string_temporary: Bool = DirectMirScalarProgramOwnedStringTemporaryArgumentReady(plan,
+        facts, argument_node, graph_start, routine, node, ordinal,
+        carriage, plan.routines.parameter_types[parameter_row]);
     let fresh_identity: Bool = carriage == "mutable-identity" &&
         argument_kind == DirectMirScalarProgramExprIdentityCellConstructor();
     let scoped_slot: Bool = argument_kind == DirectMirScalarProgramExprIdentityCellMember() &&
-        DirectMirScalarCfgIntentCallSlotReady(plan, node, argument_node);
+        DirectMirIdentityCellSlotCallReady(plan, node, argument_node, ordinal);
     if carriage != "value" && argument_kind != DirectMirScalarProgramExprLocal() &&
         argument_kind != DirectMirScalarProgramExprParameter() &&
         !(carriage == "readonly-ref" && (readonly_string || argument_kind ==
             DirectMirScalarProgramExprLogicalRecordMember())) &&
-        !owned_string_member && !owned_string_call_result && !fresh_identity && !scoped_slot {
+        !owned_string_member && !owned_string_temporary && !fresh_identity && !scoped_slot {
         return false;
     }
     if carriage == "readonly-ref" {
@@ -98,14 +99,13 @@ func DirectMirScalarCfgProgramDirectCallCarriageReady(ref plan: DirectMirScalarC
             return false;
         }
         if DirectMirScalarProgramHashMapTypeReady(owner_type) &&
-            !DirectMirScalarProgramHashMapOwnerHandleTailMoveReady(
-                plan, facts, node, routine, graph_start, argument_node) {
+            !DirectMirScalarProgramHashMapOwnerHandleMoveReady(
+                plan, facts, node, routine, graph_start, argument_node, ordinal) {
             return false;
         }
-        // A direct result already has the callee-body verdict above. Reuse it;
-        // bound values still need their exact allocation-source join.
+        // Only a unique fresh temporary skips the bound source check.
         if owner_type == CompilerAbiLayoutStringTypeName() &&
-            !owned_string_call_result &&
+            !owned_string_temporary &&
             !DirectMirScalarProgramOwnedStringBoundArgumentSourceReady(
                 plan, argument_node, routine, graph_start) { return false; }
     } else if carriage == "mutable-identity" || carriage == "participant" {

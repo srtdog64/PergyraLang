@@ -1,0 +1,27 @@
+func Fill(inout names: Array<String>, i: Int) -> Bool {
+    ArrayPushOwnedString(names, ToString(i));
+    return i < 2;
+}
+
+func Consume(own names: Array<String>) -> Void {
+    Log(ArrayLength(names));
+    ArrayDropOwnedStrings(names);
+}
+
+func Run(limit: Int) -> Int {
+    var i = 0;
+    while i < limit {
+        var names: Array<String> = [];
+        if !Fill(names, i) { return -1; }
+        Consume(names);
+        Log(ArrayLength(names));
+        i = i + 1;
+    }
+    return i;
+}
+
+func Main() -> Void {
+    Log(Run(0));
+    Log(Run(1));
+    Log(Run(3));
+}

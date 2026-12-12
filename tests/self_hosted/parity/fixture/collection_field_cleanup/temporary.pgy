@@ -1,0 +1,4 @@
+struct Book { names: Array<String>; }
+func Main() -> Void {
+    ArrayPushOwnedString(Book(["before"]).names, "new");
+}

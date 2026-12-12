@@ -1,0 +1,153 @@
+// The frame remains the sole owner during synchronous receiver calls.
+import "scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "scalar_cfg/direct_mir_scalar_cfg_intent_operation_owner.pgy";
+import "direct_mir_identity_cell_parameter_carriage_owner.pgy";
+import "direct_mir_identity_cell_state_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy";
+
+// The routine-instance signature is the receiver receipt. A read-only method
+// has no store operation, so reconstructing receiver identity from stores
+// would reject a valid admitted method and duplicate the signature owner.
+func DirectMirIdentityCellReceiverParameterReady(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, ordinal: Int
+) -> Bool {
+    if routine < 0 || routine >= ArrayLength(plan.routines.parameter_counts) ||
+        ordinal != 0 || plan.routines.parameter_counts[routine] < 1 {
+        return false;
+    }
+    if routine >= ArrayLength(plan.routines.receiver_carriages) ||
+        routine >= ArrayLength(plan.routines.receiver_owner_rows) ||
+        plan.routines.receiver_carriages[routine] != "mutable-identity" {
+        return false;
+    }
+    let parameter: Int = plan.routines.parameter_starts[routine];
+    let type_name: String = plan.routines.parameter_types[parameter];
+    let cell: Int = DirectMirIdentityCellRow(
+        plan.program.logical_record.identity_cells, type_name);
+    return cell >= 0 &&
+        CallableReceiverNominalKindUsesMutableLiteralIdentity(
+            plan.program.logical_record.identity_cells.nominal_kinds[cell]) &&
+        plan.program.logical_record.identity_cells.declaration_rows[cell] ==
+            plan.routines.receiver_owner_rows[routine] &&
+        plan.routines.parameter_carriages[parameter] == "mutable-identity";
+}
+
+// Last call consumers accept an identity parameter only through its ordinary
+// carried mode or the exact mutable-method receiver receipt. Keeping this
+// decision here prevents C and LLVM from inventing separate receiver rules.
+func DirectMirIdentityCellCallParameterReady(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, ordinal: Int
+) -> Bool {
+    if routine < 0 || routine >= ArrayLength(plan.routines.parameter_counts) ||
+        ordinal < 0 || ordinal >= plan.routines.parameter_counts[routine] {
+        return false;
+    }
+    let parameter: Int = plan.routines.parameter_starts[routine] + ordinal;
+    return DirectMirScalarProgramIdentityCellParameterCarriageReady(
+            plan.program.logical_record.identity_cells,
+            plan.routines.parameter_types[parameter],
+            plan.routines.parameter_carriages[parameter]) ||
+        DirectMirIdentityCellReceiverParameterReady(
+            plan, routine, ordinal);
+}
+
+// Every use of the receiver must be a field read. A copied String uses
+// the existing snapshot owner. The receiver itself cannot cross a call,
+// be captured, or be the result, including through a n-ary operand.
+func DirectMirIdentityCellReceiverReadGraph(
+    ref plan: DirectMirScalarCfgGraphPlan, ref facts: DirectMirScalarProgramExpressionSet,
+    graph: Int, cell: Int
+) -> Bool {
+    if graph == -1 || graph == DirectMirScalarCfgVoidReturnExpressionRow() { return true; }
+    if graph < 0 || graph >= ArrayLength(facts.graph_roots) { return false; }
+    let start: Int = facts.graph_starts[graph];
+    let end: Int = start + facts.graph_counts[graph];
+    var node: Int = start;
+    while node < end {
+        let kind: Int = facts.node_kinds[node];
+        if kind == DirectMirScalarProgramExprParameter() && facts.node_parameter_ordinals[node] == 0 &&
+            (node == facts.graph_roots[graph] || facts.node_types[node] !=
+             plan.program.logical_record.identity_cells.names[cell]) { return false; }
+        let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(facts, node);
+        if !args.valid { return false; }
+        var ordinal: Int = 0;
+        while ordinal < args.count {
+            let source: Int = DirectMirScalarProgramArgumentViewAt(facts, args, ordinal);
+            if source < start || source >= node { return false; }
+            if facts.node_kinds[source] == DirectMirScalarProgramExprParameter() &&
+                facts.node_parameter_ordinals[source] == 0 {
+                if kind != DirectMirScalarProgramExprIdentityCellMember() || args.count != 1 ||
+                    facts.node_lefts[node] != source { return false; }
+                let field_type: String = facts.node_types[node];
+                if field_type != CompilerAbiLayoutIntTypeName() && field_type != CompilerAbiLayoutBoolTypeName() &&
+                    (field_type != CompilerAbiLayoutStringTypeName() ||
+                     !DirectMirIdentityCellSnapshotField(plan.program.logical_record, plan.program.referenced_enum,
+                        cell, facts.node_member_ordinals[node])) { return false; }
+            }
+            ordinal = ordinal + 1;
+        }
+        node = node + 1;
+    }
+    return true;
+}
+
+// An ordinary call can observe a contained Subject without acquiring the
+// Zone's mutation authority. A mutating call always needs its Intent step.
+func DirectMirIdentityCellSlotCallReady(
+    ref plan: DirectMirScalarCfgGraphPlan, call: Int, argument: Int, ordinal: Int
+) -> Bool {
+    let zone_node: Int = plan.program.expressions.node_lefts[argument];
+    if zone_node < 0 || zone_node >= argument || argument >= call { return false; }
+    if plan.program.expressions.node_kinds[zone_node] == DirectMirScalarProgramExprParameter() {
+        return DirectMirScalarCfgIntentCallSlotReady(plan, call, argument);
+    }
+    if ordinal != 0 || plan.program.expressions.node_kinds[zone_node] != DirectMirScalarProgramExprIdentityCellMember() {
+        return false;
+    }
+    let world_node: Int = plan.program.expressions.node_lefts[zone_node];
+    if world_node < 0 || world_node >= zone_node ||
+        plan.program.expressions.node_kinds[world_node] != DirectMirScalarProgramExprParameter() { return false; }
+    let target: Int = plan.program.expressions.node_callable_rows[call];
+    if !DirectMirIdentityCellReceiverParameterReady(plan, target, ordinal) { return false; }
+    let subject_row: Int = DirectMirIdentityCellRow(
+        plan.program.logical_record.identity_cells, plan.program.expressions.node_types[argument]);
+    let zone_row: Int = DirectMirIdentityCellRow(
+        plan.program.logical_record.identity_cells, plan.program.expressions.node_types[zone_node]);
+    let world_row: Int = DirectMirIdentityCellRow(
+        plan.program.logical_record.identity_cells, plan.program.expressions.node_types[world_node]);
+    // The sealed field types and kinds already prove both containment edges.
+    if world_row < 0 || zone_row < 0 || subject_row < 0 ||
+        plan.program.logical_record.identity_cells.nominal_kinds[world_row] != "world" ||
+        plan.program.logical_record.identity_cells.nominal_kinds[zone_row] != "zone" ||
+        plan.program.logical_record.identity_cells.nominal_kinds[subject_row] != "subject" ||
+        plan.routines.receiver_owner_rows[target] !=
+            plan.program.logical_record.identity_cells.declaration_rows[subject_row] { return false; }
+    var other: Int = 1;
+    while other < plan.routines.parameter_counts[target] {
+        if DirectMirIdentityCellRow(plan.program.logical_record.identity_cells,
+            plan.routines.parameter_types[plan.routines.parameter_starts[target] + other]) >= 0 { return false; }
+        other = other + 1;
+    }
+    var operation: Int = plan.routines.operation_starts[target];
+    let operation_end: Int = operation + plan.routines.operation_counts[target];
+    while operation < operation_end {
+        let kind: Int = plan.operation_kinds[operation];
+        if kind == DirectMirScalarCfgOpIdentityCellStore() || DirectMirScalarCfgOpIsIntent(kind) ||
+            MirCompoundAssignmentPlanOperation(kind) > 0 ||
+            !DirectMirIdentityCellReceiverReadGraph(plan, plan.program.expressions,
+                plan.program.operation_expression_rows[operation], subject_row) ||
+            !DirectMirIdentityCellReceiverReadGraph(plan, plan.program.expressions,
+                plan.program.operation_secondary_expression_rows[operation], subject_row) { return false; }
+        operation = operation + 1;
+    }
+    var block: Int = plan.routines.block_starts[target];
+    let block_end: Int = block + plan.routines.block_counts[target];
+    while block < block_end {
+        if !DirectMirIdentityCellReceiverReadGraph(plan, plan.program.expressions,
+                plan.program.block_condition_expression_rows[block], subject_row) ||
+            !DirectMirIdentityCellReceiverReadGraph(plan, plan.program.expressions,
+                plan.program.block_return_expression_rows[block], subject_row) { return false; }
+        block = block + 1;
+    }
+    return true;
+}

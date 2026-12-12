@@ -1,0 +1,26 @@
+struct Names {
+    items: Array<String>;
+}
+struct Book {
+    nested: Names;
+    other: Array<String>;
+}
+func Add(inout book: Book, skip: Bool) -> Void {
+    if skip { return; }
+    var i = 0;
+    while i < 17 {
+        ArrayPushOwnedString(book.nested.items, Concat("item", ToString(i)));
+        i = i + 1;
+    }
+}
+func Forward(inout book: Book) -> Void {
+    Add(book, true);
+    Add(book, false);
+}
+func Main() -> Void {
+    var book = Book(Names(["before"]), ["other"]);
+    Forward(book);
+    Log(book.nested.items[0]);
+    Log(book.nested.items[17]);
+    Log(book.other[0]);
+}

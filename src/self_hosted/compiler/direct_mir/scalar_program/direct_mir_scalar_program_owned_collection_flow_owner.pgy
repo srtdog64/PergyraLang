@@ -110,7 +110,7 @@ func DirectMirOwnedCollectionNamedReturnCapture(
                     if capture >= 0 ||
                         !DirectMirScalarProgramOwnedArrayStringMoveEagerPathReady(expressions, graph, node) ||
                         !DirectMirScalarProgramOwnedArrayStringMoveCallLastUseReady(storage, expressions, routine,
-                            operation, graph, target, block, definition, definition_block) ||
+                            operation, graph, target, block, definition, definition_block, false) ||
                         !DirectMirScalarProgramOwnedArrayStringMoveExitPathsCovered(
                             storage, routine, definition_block, consumed) { return -1; }
                     capture = operation;
@@ -250,7 +250,7 @@ func DirectMirOwnedCollectionFlowFrom(
         if capture_block < start || capture_block >= start + count || !index.block_reachable[capture_block - start] ||
             !DirectMirScalarProgramOwnedArrayStringMoveCallLastUseReady(storage, expressions, routine,
                 constructor, storage.operations.expression_rows[constructor], target, capture_block,
-                definition_operation, start + definition_block) ||
+                definition_operation, start + definition_block, false) ||
             !DirectMirOwnedCollectionConstructorReturnCoversCapture(storage, expressions,
                 routine, start, count, constructor, capture_block) { return invalid; }
     }

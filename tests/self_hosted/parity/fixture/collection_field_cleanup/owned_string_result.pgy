@@ -1,0 +1,7 @@
+struct Book { names: Array<String>; }
+func Create(i: Int) -> String { return Concat("item", ToString(i)); }
+func Main() -> Void {
+    var book = Book(["old"]);
+    ArrayPushOwnedString(book.names, Create(1));
+    Log(book.names[1]);
+}

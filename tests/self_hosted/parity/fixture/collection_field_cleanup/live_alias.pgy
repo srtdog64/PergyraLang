@@ -1,0 +1,7 @@
+struct Book { names: Array<String>; }
+func Main() -> Void {
+    var book = Book(["before"]);
+    let alias = book.names;
+    ArrayPushOwnedString(book.names, "new");
+    Log(alias[0]);
+}

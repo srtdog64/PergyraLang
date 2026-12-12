@@ -1,0 +1,183 @@
+// A nonterminal transfer can retire the descriptor in the caller's exit
+// slot only if the callee can observe it solely through scalar map reads.
+import "../../abi_layout_row_owner.pgy";
+import "../direct_mir_storage_binding_use_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "direct_mir_scalar_program_expression_consumer_owner.pgy";
+import "direct_mir_scalar_program_hashmap_parameter_policy_owner.pgy";
+import "../../../mir/local_ref_identity_owner.pgy";
+
+func DirectMirMapScalarUseGraph(
+    ref facts: DirectMirScalarProgramExpressionSet, graph: Int,
+    binding: Int, formal: Bool, allow_set: Bool
+) -> Bool {
+    if graph == -1 || graph == DirectMirScalarCfgVoidReturnExpressionRow() { return true; }
+    if graph < 0 || graph >= ArrayLength(facts.graph_roots) { return false; }
+    var node: Int = facts.graph_starts[graph];
+    let end: Int = node + facts.graph_counts[graph];
+    while node < end {
+        let kind: Int = facts.node_kinds[node];
+        if (formal && kind == DirectMirScalarProgramExprParameter() &&
+                facts.node_parameter_ordinals[node] == binding) ||
+            (!formal && kind == DirectMirScalarProgramExprLocal() &&
+                facts.node_local_rows[node] == binding) {
+            var ordinal: Int = -1;
+            let parent: Int = DirectMirExpressionSingleConsumer(facts, graph, node, ordinal);
+            if parent < 0 || ordinal != 0 { return false; }
+            let use_kind: Int = facts.node_kinds[parent];
+            if use_kind != DirectMirScalarProgramExprMapHas() &&
+                use_kind != DirectMirScalarProgramExprMapSize() &&
+                !(use_kind == DirectMirScalarProgramExprMapGet() &&
+                    facts.node_types[parent] == CompilerAbiLayoutIntTypeName()) &&
+                !(allow_set && use_kind == DirectMirScalarProgramExprMapSet() &&
+                    parent == facts.graph_roots[graph]) { return false; }
+        }
+        node = node + 1;
+    }
+    return true;
+}
+
+func DirectMirMapScalarReader(
+    ref plan: DirectMirScalarCfgGraphPlan, target: Int, ordinal: Int
+) -> Bool {
+    if target < 0 || target >= ArrayLength(plan.routines.parameter_counts) ||
+        ordinal < 0 || ordinal >= plan.routines.parameter_counts[target] { return false; }
+    let parameter: Int = plan.routines.parameter_starts[target] + ordinal;
+    if plan.routines.parameter_carriages[parameter] != "owner-handle" ||
+        !DirectMirScalarProgramHashMapTypeReady(plan.routines.parameter_types[parameter]) {
+        return false;
+    }
+    let identity: String = SelfMirLocalRef("parameter", plan.routines.source_syntax_ids[target], ordinal);
+    var row: Int = plan.routines.local_starts[target];
+    let limit: Int = row + plan.routines.local_counts[target];
+    while row < limit {
+        if plan.local_ref_value_ids[row] == identity { return false; }
+        row = row + 1;
+    }
+    var operation: Int = plan.routines.operation_starts[target];
+    let end: Int = operation + plan.routines.operation_counts[target];
+    while operation < end {
+        if !DirectMirMapScalarUseGraph(plan.program.expressions,
+                plan.program.operation_expression_rows[operation], ordinal, true, false) ||
+            !DirectMirMapScalarUseGraph(plan.program.expressions,
+                plan.program.operation_secondary_expression_rows[operation], ordinal, true, false) {
+            return false;
+        }
+        operation = operation + 1;
+    }
+    var block: Int = plan.routines.block_starts[target];
+    let stop: Int = block + plan.routines.block_counts[target];
+    while block < stop {
+        if !DirectMirMapScalarUseGraph(plan.program.expressions,
+                plan.program.block_condition_expression_rows[block], ordinal, true, false) ||
+            !DirectMirMapScalarUseGraph(plan.program.expressions,
+                plan.program.block_return_expression_rows[block], ordinal, true, false) { return false; }
+        block = block + 1;
+    }
+    return stop > plan.routines.block_starts[target];
+}
+
+// Follow each reachable (block, disposition) once. Before MapNew the frame
+// holds an empty descriptor. From the move onward only exit cleanup may use it.
+func DirectMirMapExitOwnerReady(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, binding: Int,
+    birth: Int, transfer: Int
+) -> Bool {
+    let first: Int = plan.routines.block_starts[routine];
+    let count: Int = plan.routines.block_counts[routine];
+    if count <= 0 { return false; }
+    var visited: Array<Bool> = [];
+    while ArrayLength(visited) < count * 3 { ArrayPush(visited, false); }
+    var pending: Array<Int> = [0];
+    var index: Int = 0;
+    var consumed: Bool = false;
+    while index < ArrayLength(pending) {
+        let state: Int = pending[index];
+        index = index + 1;
+        if visited[state] { continue; }
+        ArraySet(visited, state, true);
+        let block: Int = first + state / 3;
+        var phase: Int = state % 3;
+        var operation: Int = plan.block_operation_starts[block];
+        let end: Int = operation + plan.block_operation_counts[block];
+        while operation < end {
+            if operation == birth {
+                if phase != 0 { return false; }
+                phase = 1;
+            } else if operation == transfer {
+                if phase != 1 { return false; }
+                phase = 2;
+                consumed = true;
+            } else if phase != 1 && DirectMirStorageOperationUses(plan, operation, binding, false) {
+                return false;
+            }
+            operation = operation + 1;
+        }
+        if phase != 1 && (DirectMirStorageExpressionUses(plan.program.expressions,
+                plan.program.block_condition_expression_rows[block], binding, false) ||
+            DirectMirStorageExpressionUses(plan.program.expressions,
+                plan.program.block_return_expression_rows[block], binding, false)) { return false; }
+        var edge: Int = 0;
+        while edge < 2 {
+            var next: Int = plan.block_succ_true[block];
+            if edge == 1 { next = plan.block_succ_false[block]; }
+            if next != -1 {
+                if next < first || next >= first + count { return false; }
+                ArrayPush(pending, (next - first) * 3 + phase);
+            }
+            edge = edge + 1;
+        }
+    }
+    return consumed;
+}
+
+func DirectMirMapLocalMoveReady(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, binding: Int,
+    graph: Int, ordinal: Int
+) -> Bool {
+    if binding < 0 || DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, binding) != routine ||
+        SelfMirLocalRefParameterOrdinalForOwner(plan.local_ref_value_ids[binding],
+            plan.routines.source_syntax_ids[routine]) != -1 { return false; }
+    let root: Int = plan.program.expressions.graph_roots[graph];
+    if !DirectMirMapScalarReader(plan, plan.program.expressions.node_callable_rows[root], ordinal) {
+        return false;
+    }
+    var birth: Int = -1;
+    var transfer: Int = -1;
+    var operation: Int = plan.routines.operation_starts[routine];
+    let end: Int = operation + plan.routines.operation_counts[routine];
+    while operation < end {
+        let expression: Int = plan.program.operation_expression_rows[operation];
+        let secondary: Int = plan.program.operation_secondary_expression_rows[operation];
+        let result: Int = plan.operation_result_values[operation];
+        let kind: Int = plan.operation_kinds[operation];
+        if plan.operation_left_locals[operation] == binding ||
+            plan.operation_right_locals[operation] == binding ||
+            DirectMirStorageExpressionUses(plan.program.expressions, secondary, binding, false) {
+            return false;
+        }
+        if result >= 0 && plan.value_local_rows[result] == binding {
+            if birth >= 0 || expression < 0 || kind != DirectMirScalarCfgOpExpressionDefinition() ||
+                plan.program.expressions.node_kinds[plan.program.expressions.graph_roots[expression]] !=
+                    DirectMirScalarProgramExprMapNew() { return false; }
+            birth = operation;
+        } else if expression == graph {
+            if transfer >= 0 || kind != DirectMirScalarCfgOpExpressionDefinition() ||
+                result < 0 || secondary >= 0 { return false; }
+            transfer = operation;
+        } else if !DirectMirMapScalarUseGraph(plan.program.expressions, expression,
+                binding, false, kind == DirectMirScalarCfgOpExpressionStatement()) { return false; }
+        operation = operation + 1;
+    }
+    var block: Int = plan.routines.block_starts[routine];
+    let stop: Int = block + plan.routines.block_counts[routine];
+    while block < stop {
+        if !DirectMirMapScalarUseGraph(plan.program.expressions,
+                plan.program.block_condition_expression_rows[block], binding, false, false) ||
+            !DirectMirMapScalarUseGraph(plan.program.expressions,
+                plan.program.block_return_expression_rows[block], binding, false, false) { return false; }
+        block = block + 1;
+    }
+    return birth >= 0 && transfer > birth &&
+        DirectMirMapExitOwnerReady(plan, routine, binding, birth, transfer);
+}

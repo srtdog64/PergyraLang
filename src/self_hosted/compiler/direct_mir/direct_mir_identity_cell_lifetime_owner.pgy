@@ -4,7 +4,7 @@
 // Zone slots uniquely contain fresh Subject storage in the same frame. Reading
 // a slot borrows that contained cell; it does not publish a copyable identity.
 import "scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
-import "scalar_cfg/direct_mir_scalar_cfg_intent_operation_owner.pgy";
+import "direct_mir_identity_cell_call_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_logical_record_expression_readiness_owner.pgy";
 import "direct_mir_identity_cell_store_readiness_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_callable_parameter_policy_owner.pgy";
@@ -94,21 +94,14 @@ func DirectMirIdentityCellLifetimeReady(ref plan: DirectMirScalarCfgGraphPlan) -
                         uses[source] != 0 { return false; }
                     contained[source] = 1;
                 } else if kind == DirectMirScalarProgramExprDirectCall() {
-                    // A slot mutation requires the Zone synchronization owner;
-                    // only ordinary field reads are materialized by this rung.
                     if plan.program.expressions.node_kinds[source] == DirectMirScalarProgramExprIdentityCellMember() &&
-                        !DirectMirScalarCfgIntentCallSlotReady(plan, node, source) { return false; }
+                        !DirectMirIdentityCellSlotCallReady(plan, node, source, operand) { return false; }
                     let callee: Int = plan.program.expressions.node_callable_rows[node];
                     if callee < 1 || callee >= ArrayLength(plan.routines.parameter_counts) ||
                         operand >= plan.routines.parameter_counts[callee] { return false; }
                     let callee_parameter: Int = plan.routines.parameter_starts[callee] + operand;
                     if plan.routines.parameter_types[callee_parameter] != type_name ||
-                        (!DirectMirScalarProgramIdentityCellParameterCarriageReady(
-                                plan.program.logical_record.identity_cells,
-                                type_name,
-                                plan.routines.parameter_carriages[callee_parameter]) &&
-                         !DirectMirIdentityCellReceiverParameterReady(
-                                plan, callee, operand)) {
+                        !DirectMirIdentityCellCallParameterReady(plan, callee, operand) {
                         return false;
                     }
                 } else { return false; }

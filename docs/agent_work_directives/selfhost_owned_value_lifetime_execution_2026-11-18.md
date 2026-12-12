@@ -5,6 +5,196 @@ Status: investigation and implementation plan; current results belong to
 Base: `6ff288d70013898a21e867e663f97eaf07e642f8`. Integration: GPT root.
 This continues the [memory plan](selfhost_compile_memory_plan_2026-11-17.md),
 not another implementation track. One edit lane, no delegated edits.
+
+### 2026-12-12 ownership handoff at the fixed MIR expression check
+
+Base `a2253cd94c8aeb5814077eae71682b48ef77940b` plus the main chat's
+Intent patch. The [ownership lane](../truth/lanes/collection_field_cleanup.md)
+works from the same [fixed input](../truth/decisions/2026-12-12_fixed_drv2_intent_clause_mir.md).
+Priority is exact storage identity, single release or transfer on each exit,
+then shared backend behavior. The output is an implementation candidate.
+
+1. Join every failing expression to its instruction and typed root. Cover
+   local, value-result and by-value roots and nested fields. The graph
+   already carries an exact member path for these statements. Use the
+   expression and routine identity checks to reject an unnamed, foreign,
+   readonly or mistyped destination. Never infer a write from a printed
+   expression or grant ownership from a missing local receipt.
+2. Check storage transfer against the owned-local lifetime and result plans.
+   Preserve the containing record's release recipe through inout writeback.
+   A copied String goes with its descriptor, including a mixed borrowed
+   prefix. Reject an unproved return, live competing holder or missing
+   cleanup. Keep MapSet keys alive through the runtime copy.
+3. Consume the same decision at the C lvalue and LLVM address projections.
+   Delete the direct-local-only rule for proved member writes. Never write
+   a temporary copy of the member header. The final consumers are the
+   record's exit cleanup, caller after transfer and backing payload drop.
+4. Run the installed-driver positive and negative cases on both targets
+   (growth, replacement, borrowed prefix, nested path, early exit, wrong
+   root and alias), check native output and ASan/LSan, then replay the
+   unchanged MIR under 14 GiB and 1,800 s per target. Preserve the existing
+   component and ownership gates. Main owns the bootstrap and shared gate.
+   A later refusal is a new measurement, never a zero-refusal result.
+
+The same input then reached the owner-handle move coverage check (code 19).
+Preserve the existing unique definition, eager argument, dominance and
+all-exit checks. The successor walk for a consuming call must stop only
+at a new independent birth, after checking every earlier use in the block.
+Keep constructor capture and return transfers on their existing proof.
+Both replacement and exit cleanup consume the sealed move fact. Reject
+repeated consumption without a fresh birth, a read before the new birth,
+or a path missing its transfer. Check both targets with a loop that
+consumes on alternative arms, the stale-coverage test and the fixed replay.
+
+For field writes, derive operand retirement from unique uses and the
+existing owned result summary. The call result lives until the runtime
+copies it. A borrowed argument or shared expression grants no release.
+Check direct calls producing Strings and a borrowed prefix under leak
+detection. A returned local record needs a complete, matching exit recipe
+and an actual retiring caller before its storage can grow.
+
+The complete move census has 30 affected locals in ten routines. After
+the fresh-definition check, three still reach an unconsumed early return
+in routine 1595. Require disjoint terminal paths and a proven element
+class before scheduling local cleanup. A join with a consumed path,
+an unclassified writer or an escaping loan must still refuse. Preserve
+the check on constructor and return transfers. In the source producer
+share the retirement visibility decision between ordered argument use
+and storage admission. Opposite arms can consume once when the control
+flow cannot repeat. Reject duplicate consumption and reads after the
+join. Replay the sealed-flow mutations against the current plan schema.
+
+The replay also exposed a diagnostic scanning earlier terminals by a
+different exit rule. Keep the extension admission owner as the only
+judge of divergence, unreachable arms and return types. Pass its failed
+block and exhaustive-match verdict to the diagnostic. A preceding
+non-returning call must not mask the actual bad return. Compare the
+reported block with the owner on the unchanged input.
+
+The six writers of the first split local preserve owned elements. Its
+reader forwards a Slice to another reader. Follow only a single immediate
+call operand through its typed Slice formal, checking confinement in the
+same formal worklist and classifying indexed String loans there. A stored,
+returned, duplicated or mutating view cannot justify cleanup. Exercise a
+forwarded read, a retained element and a mixed live/consumed join.
+
+An exit-specific state alone cannot authorize an owner call. Seal the
+exact operation and element state at the CFG transfer. Keep constructor
+capture distinct from owner calls in the same transition row. Check
+routine, binding and operation against the move proof at coverage and
+final plan admission. Require a single matching call before either
+emitter can use a split exit. Reject missing, wrong and double handoffs
+even after the enclosing digest is recomputed. Recheck the replacement
+mode probe and the constructor, loan and exit controls on both targets.
+
+The next full terminal census reaches six ordinary calls on a contained
+subject. Preserve the ordered World and Zone field identities and the
+subject receiver signature. The shared identity-cell call owner must
+prove a synchronous read from typed argument and body graphs before
+the caller and lifetime checks can accept this borrow. Allow scalar
+field reads with existing String snapshots. Reject a store, compound
+write, escaped receiver, second identity argument or wrong declaration.
+Keep the existing Intent step as the only owner of mutable slot calls.
+The last projections are the shared cell address and frame cleanup on C
+and LLVM. Compare a read against native, require write and forwarding
+refusals with unchanged output, check the existing Intent and identity
+gates, then repeat the fixed replay. No new authority or synchronization
+may be inferred from a type name, action name or path spelling.
+
+The first successful contained read exposed an eight-byte Concat result
+left after Log on both backends. Carry the existing all-exit fresh result
+summary from the owned-local plan through C and LLVM log and discard.
+Use it only for a String direct-call root. Keep a borrowed result live
+for its caller. Test a forwarded allocation, returned field snapshot,
+discard and a borrowed literal/parameter under the same leak controls.
+
+The complete operation check now reaches the following groups.
+
+- Fifty owned String arguments come from ToString or Concat. Admit only
+  uniquely consumed results with the existing allocation proof. No
+  release by the caller after transfer. Keep literal and shared inputs
+  refused. Test a consuming callee and both projections under leak checks.
+- Five reads and five inout calls need an already owned Int array or
+  record parameter. Two ArraySet targets are fields of an owned record.
+  Use the formal's typed frame slot, updating all LLVM reads, address
+  projections and header writes. Preserve C's addressable parameter and
+  the single current storage identity. Never grant read-only formals
+  write access. Check owned reborrows, growth, indexed writes and return.
+- One owner-handle map argument reaches a nonterminal definition. Identify
+  the last use, callee disposition and all release paths before changing
+  the terminal rule. A missing disposition must refuse.
+- Two Intent operations pass a projection-only Zone. Consult the main
+  lane's placement and layout contract. Neither absent cells nor an
+  unverified participant may be treated as empty storage. Retain the
+  fixed replay and use its unchanged graph across both backends.
+
+The operation replay exposed a second argument in the same expression
+at 19288. An owned map also needs the existing parameter slot across
+inout calls. Read its updated descriptor in the returned record. For
+the other map at 28664, only the routine's fresh MapNew local can keep
+its physical exit cleanup across a logical move into a synchronous
+observer. Require a unique non-repeating birth, a unique operand in
+the definition, no competing holder or later use on any successor,
+and only scalar map reads of the formal. The C and LLVM local slots
+start empty and both runtime drops accept that state on earlier exits.
+Keep terminal transfer distinct. Reject forwarding, mutation, repeated
+birth, or a read after the move. Check early exits before and after
+birth and the consuming path under leak detection.
+
+The owned-record rebind control returned the right values but lost the
+release of a grown Int array. Reuse the exact returned formal and the
+existing seed and full recipe checks for the same local. A different
+target or an unclassified result must not receive that retirement.
+
+The fixed operation scan next reached two Intent calls. Main owns those
+participants. Independently replay the remaining ownership predicates on
+the same input in a process that cannot emit. Keep diagnostic observations
+separate from admission. The cell loan closure marks unrelated payloads
+in routines that also borrow a String. Share the exact variant and local
+range from expression identity admission with the loan propagation owner.
+Propagate through the matched operand only, including all non-plain fields
+and loop joins. Keep a foreign binding, a captured loan and a borrowed
+outcome returned from the frame refused. Run independent and borrowed
+payload controls, subject Clone and record return retirement on C and
+LLVM. Keep the existing return-retirement diagnostic on the shared guard.
+Unproved String results, explicit array releases and Intent publication
+remain independent prerequisites for a successful production replay.
+
+The release census reaches typed array joins after indexed updates.
+Preserve one storage identity first, then the single birth, release and
+use checks, then patch size. The existing phi admission owner proves the
+same local and type on every incoming edge. Plan storage carries no
+expression for this join and both backends read the same slot. Align
+the array release definition count with owned local lifetime. Never
+infer a new lifetime from a join or reset the after-drop traversal there.
+Only an admitted value phi is exempt from the birth count. A second real
+definition, wrong local, missing predecessor or later use must refuse.
+Exercise a loop-carried array through release on C and LLVM, mutated
+collection phis and the fixed replay. Keep disjoint returned fields
+under the existing escape guard until their exit ownership is proved.
+
+The current ownership implementation introduces a record member whose
+name also occurs as an iteration variable. Full driver source admission
+and both general consumers must preserve the same identifier role.
+Prioritize exact local identity, then a single selector test, then the
+existing C and LLVM projections. Share the HIR topology check for the
+right leaf of a member access between MIR use production, wire scope
+admission and the record marker. A selector contributes no SSA use and
+must carry no LocalRef. Keep uses on both expression lanes and all
+domination checks for value leaves. Never rename a source field to avoid
+the collision or discard a missing reference. Check the colliding
+program, a forged selector reference and an unbound iteration use,
+the iteration gate, both source roots and both general routes.
+
+The in-scope collision also reaches the registered LocalRef producer
+`SelfMirInstructionLocalRefRowsAttachLane`. Use that same HIR rule before
+binding a zero-version name on either lane. Check an iteration operand
+and a same-spelled member in one expression. Reject a forged reference
+on that member even when it points to the live iteration. Keep the old
+fixed MIR byte for byte as the comparison input. Independently compare
+the candidate producer's output, attributing any removed rows to their
+member selectors. Only a later decision can replace the fixed input.
+
 At published `d21aa036d`, a scratch [fixed-input census](../audits/selfhost_full_mir_independent_refusal_census_2026-11-18.md)
 reached all 9,623 route instances and found 109 distinct first refusals,
 including 35 collection-transition failures. It did not emit a program or

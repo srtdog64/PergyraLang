@@ -1,4 +1,5 @@
 // Entry-frame storage for by-value records and record-array descriptors.
+import "direct_mir_scalar_program_owned_frame_parameter_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir_scalar_program_llvm_logical_record_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_target_owner.pgy";
@@ -11,7 +12,9 @@ func DirectMirScalarProgramLlvmLogicalRecordValueParameterAddressableCopyIn(
     while ordinal < plan.routines.parameter_counts[routine] {
         let row: Int = plan.routines.parameter_starts[routine] + ordinal;
         let type_name: String = plan.routines.parameter_types[row];
-        if plan.routines.parameter_carriages[row] == "value" {
+        if plan.routines.parameter_carriages[row] == "value" ||
+            DirectMirScalarProgramOwnedFrameParameterAt(
+                plan.routines, plan.program.logical_record, routine, ordinal) {
             var llvm_type: String = "";
             if DirectMirScalarProgramLogicalRecordTypeReady(plan.program.logical_record, type_name) {
                 llvm_type = DirectMirScalarProgramLlvmLogicalRecordTypeName(

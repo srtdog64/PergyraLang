@@ -16,8 +16,11 @@ func DirectMirScalarProgramArrayMutationKind(kind: Int) -> Bool {
         kind == DirectMirScalarCfgOpArrayStringValueResultPush();
 }
 
+// A member Set uses the local Int opcode even when the member path
+// starts at a parameter. Its right operand remains a formal ordinal.
 func DirectMirScalarProgramArrayMutationParameterTargetKind(kind: Int) -> Bool {
-    return kind == DirectMirScalarCfgOpArrayIntPush() ||
+    return kind == DirectMirScalarCfgOpLocalArrayIntSet() ||
+        kind == DirectMirScalarCfgOpArrayIntPush() ||
         kind == DirectMirScalarCfgOpArrayIntValueResultSet() ||
         kind == DirectMirScalarCfgOpScalarArrayPop() ||
         kind == DirectMirScalarCfgOpArrayBoolPush() ||

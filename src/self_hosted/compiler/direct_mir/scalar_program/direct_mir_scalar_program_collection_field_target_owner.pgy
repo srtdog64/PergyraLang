@@ -1,0 +1,49 @@
+// Statement writes name the storage of a field, never a copied descriptor.
+// The normalized graph carries the member identities even when the MIR
+// instruction has no standalone array target or local_row collection receipt.
+import "direct_mir_scalar_program_typed_record_member_path_owner.pgy";
+import "direct_mir_scalar_program_logical_record_value_result_target_owner.pgy";
+import "../../../mir/local_ref_identity_owner.pgy";
+
+func DirectMirCollectionFieldWriteReceiver(
+    ref expressions: DirectMirScalarProgramExpressionSet, node: Int
+) -> Int {
+    let kind: Int = expressions.node_kinds[node];
+    var receiver: Int = -1;
+    if kind == DirectMirScalarProgramExprArrayStringPushOwned() {
+        receiver = expressions.node_lefts[node];
+    } else if kind == DirectMirScalarProgramExprMapSet() {
+        let args: Array<Int> = DirectMirScalarProgramNaryOperandRows(expressions.nary_operands, node);
+        if ArrayLength(args) == 3 { receiver = args[0]; }
+    }
+    if receiver < 0 || receiver >= node ||
+        expressions.node_kinds[receiver] != DirectMirScalarProgramExprLogicalRecordMember() { return -1; }
+    return receiver;
+}
+
+func DirectMirCollectionFieldWritePath(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, start: Int, receiver: Int
+) -> DirectMirTypedRecordMemberPath {
+    let invalid: DirectMirTypedRecordMemberPath = DirectMirTypedRecordMemberPath(-1, []);
+    let path: DirectMirTypedRecordMemberPath = DirectMirTypedRecordMemberPathFromExpression(
+        plan.program.expressions, start, receiver, ArrayLength(plan.program.logical_record.names));
+    if path.root < 0 || routine < 0 || routine >= ArrayLength(plan.routines.roles) { return invalid; }
+    var ordinal: Int = -1;
+    if plan.program.expressions.node_kinds[path.root] == DirectMirScalarProgramExprLocal() {
+        let local_row: Int = plan.program.expressions.node_local_rows[path.root];
+        let first: Int = plan.routines.local_starts[routine];
+        if local_row < first || local_row >= first + plan.routines.local_counts[routine] ||
+            plan.local_types[local_row] != plan.program.expressions.node_types[path.root] { return invalid; }
+        ordinal = SelfMirLocalRefParameterOrdinalForOwner(
+            plan.local_ref_value_ids[local_row], plan.routines.source_syntax_ids[routine]);
+        if ordinal < 0 { return path; }
+    } else {
+        ordinal = plan.program.expressions.node_parameter_ordinals[path.root];
+    }
+    if ordinal < 0 || ordinal >= plan.routines.parameter_counts[routine] { return invalid; }
+    let row: Int = plan.routines.parameter_starts[routine] + ordinal;
+    if plan.routines.parameter_types[row] != plan.program.expressions.node_types[path.root] ||
+        (plan.routines.parameter_carriages[row] != "value" &&
+         !DirectMirScalarProgramLogicalRecordValueResultAt(plan, routine, ordinal)) { return invalid; }
+    return path;
+}

@@ -1,4 +1,5 @@
 // Exact formal identity selects current mutable parameter storage.
+import "direct_mir_scalar_program_owned_frame_parameter_owner.pgy";
 import "direct_mir_scalar_program_value_result_union_owner.pgy";
 import "direct_mir_scalar_program_owned_array_string_parameter_target_owner.pgy";
 import "../../../mir/local_ref_identity_owner.pgy";
@@ -9,12 +10,12 @@ func DirectMirScalarProgramParameterCurrentStorageLocalRow(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int, ordinal: Int
 ) -> Int {
     if !DirectMirScalarProgramParameterValueResultAt(plan, routine, ordinal) &&
-        !DirectMirScalarProgramOwnedArrayStringMutationParameterAt(
-            plan.routines, routine, ordinal) {
+        !DirectMirScalarProgramOwnedFrameParameterAt(
+            plan.routines, plan.program.logical_record, routine, ordinal) &&
+        !DirectMirScalarProgramOwnedArrayStringMutationParameterAt(plan.routines, routine, ordinal) {
         Die("direct MIR current storage requires an admitted mutable formal");
     }
-    let identity: String = SelfMirLocalRef(
-        "parameter", plan.routines.source_syntax_ids[routine], ordinal);
+    let identity: String = SelfMirLocalRef("parameter", plan.routines.source_syntax_ids[routine], ordinal);
     var found: Int = -1;
     var row: Int = plan.routines.local_starts[routine];
     let end: Int = row + plan.routines.local_counts[routine];
@@ -37,6 +38,5 @@ func DirectMirScalarProgramParameterValueResultLocalRow(
     if !DirectMirScalarProgramParameterValueResultAt(plan, routine, ordinal) {
         Die("direct MIR value-result storage requires an admitted formal");
     }
-    return DirectMirScalarProgramParameterCurrentStorageLocalRow(
-        plan, routine, ordinal);
+    return DirectMirScalarProgramParameterCurrentStorageLocalRow(plan, routine, ordinal);
 }

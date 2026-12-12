@@ -54,7 +54,7 @@ func DirectMirScalarCfgProgramCOperation(ref plan: DirectMirScalarCfgGraphPlan, 
     if kind == DirectMirScalarCfgOpExpressionStatement() {
         let discarded: String = DirectMirScalarProgramCExpressionAt(plan, plan.program.expressions, expression_row, runtime,
             plan.program.logical_record, plan.program.referenced_enum, plan.routines, routine, target, plan.program.array_string_abi, array_string_projection);
-        if !DirectMirOwnedStatementRetiresFreshRoot(plan.program.expressions, kind, expression_row) { return "    " + discarded + ";\n"; }
+        if !DirectMirOwnedStatementRetiresFreshRoot(plan.program.expressions, lifetime.fresh_returns, kind, expression_row) { return "    " + discarded + ";\n"; }
         return "    free((void *)(" + discarded + "));\n";
     }
     if kind == DirectMirScalarCfgOpArrayStringValueResultPush() {
@@ -126,6 +126,6 @@ func DirectMirScalarCfgProgramCOperation(ref plan: DirectMirScalarCfgGraphPlan, 
     }
     if kind != DirectMirScalarCfgOpExpressionLog() { return ""; }
     return DirectMirScalarCfgProgramCLogOperation(
-        plan, routine, operation, formatted_print, runtime,
+        plan, lifetime, routine, operation, formatted_print, runtime,
         int_line_format, string_line_format, array_string_projection, target);
 }

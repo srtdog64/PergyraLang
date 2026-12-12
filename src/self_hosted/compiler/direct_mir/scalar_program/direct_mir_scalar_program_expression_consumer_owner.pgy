@@ -1,0 +1,66 @@
+// Count edges per node for temporary retirement. Two
+// occurrences in the same consumer are two uses, including n-ary calls.
+import "direct_mir_scalar_program_direct_call_readiness_owner.pgy";
+
+func DirectMirExpressionUseCounts(
+    ref expressions: DirectMirScalarProgramExpressionSet, start: Int, end: Int
+) -> Array<Int> {
+    var users: Array<Int> = [];
+    var node: Int = start;
+    while node < end {
+        let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(expressions, node);
+        if !operands.valid { Die("temporary operand identity is invalid"); }
+        var edge: Int = 0;
+        while edge < operands.count {
+            let child: Int = DirectMirScalarProgramArgumentViewAt(expressions, operands, edge);
+            if child < start || child >= node { Die("temporary operand is outside its graph"); }
+            users[child - start] = users[child - start] + 1;
+            edge = edge + 1;
+        }
+        ArrayPush(users, 0);
+        node = node + 1;
+    }
+    return users;
+}
+
+// Find one operand use. Consuming a node twice could pass two aliases in the
+// same call even when its expression root has a storage-free type.
+func DirectMirExpressionSingleConsumer(
+    ref expressions: DirectMirScalarProgramExpressionSet, graph: Int, node: Int,
+    inout ordinal: Int
+) -> Int {
+    let end: Int = expressions.graph_starts[graph] +
+        expressions.graph_counts[graph];
+    var consumer: Int = -1;
+    var row: Int = node + 1;
+    while row < end {
+        let args: DirectMirScalarProgramArgumentView =
+            DirectMirScalarProgramArgumentViewFromNode(expressions, row);
+        if !args.valid { return -1; }
+        var child: Int = 0;
+        while child < args.count {
+            if DirectMirScalarProgramArgumentViewAt(expressions, args, child) == node {
+                if consumer >= 0 { return -1; }
+                consumer = row;
+                ordinal = child;
+            }
+            child = child + 1;
+        }
+        row = row + 1;
+    }
+    return consumer;
+}
+
+func DirectMirExpressionRowContainingNode(
+    ref facts: DirectMirScalarProgramExpressionSet, node: Int
+) -> Int {
+    var row: Int = 0;
+    while row < ArrayLength(facts.graph_starts) {
+        if node >= facts.graph_starts[row] &&
+            node < facts.graph_starts[row] + facts.graph_counts[row] {
+            return row;
+        }
+        row = row + 1;
+    }
+    return -1;
+}

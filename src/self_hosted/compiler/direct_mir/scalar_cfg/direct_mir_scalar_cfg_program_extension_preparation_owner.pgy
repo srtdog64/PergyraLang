@@ -20,6 +20,7 @@ func DirectMirScalarCfgProgramExtensionPreparationFromOwners(
     own route: DirectMirScalarProgramRouteFact,
     ref callables: DirectMirScalarCfgProgramCallableInventory,
     ref storage: DirectMirScalarCfgProgramGraphStorage,
+    ref ownership: DirectMirScalarProgramCollectionOwnershipTransitionFact,
     expressions: DirectMirScalarProgramExpressionSet,
     option_int_abi: DirectMirOptionMatchAbiFact,
     result_abi: DirectMirScalarResultAbiSet,
@@ -49,7 +50,7 @@ func DirectMirScalarCfgProgramExtensionPreparationFromOwners(
     }
     let owned_array_string_move: DirectMirScalarProgramOwnedArrayStringMoveFact =
         DirectMirScalarProgramOwnedArrayStringMoveFactFromProgram(
-            callables, storage, sealed_expressions, abi.array_string);
+            callables, storage, sealed_expressions, ownership, abi.array_string);
     return DirectMirScalarCfgProgramExtensionPreparation(
         callable, closed_call_abi, sealed_expressions, abi,
         owned_array_string_move);

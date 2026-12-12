@@ -1,3 +1,4 @@
+import "direct_mir_scalar_program_expression_consumer_owner.pgy";
 import "../../owned_expression_temporary_c_owner.pgy";
 import "direct_mir_scalar_program_expression_readiness_owner.pgy";
 import "direct_mir_scalar_program_runtime_abi_projection_owner.pgy";
@@ -25,10 +26,11 @@ func DirectMirScalarProgramCExpressionValues(
     ref routines: DirectMirScalarCfgRoutinePartitionFact, routine: Int,
     target: CompilerTargetProjectionFact, ref array_string_abi: DirectMirScalarProgramArrayStringAbiFact,
     array_string_projection: Option<DirectMirArrayStringAbiProjection>) -> Array<String> {
-    var users: Array<Int> = [];
-    let retire: Array<Int> = DirectMirOwnedExpressionRetiringEdges(expressions, expression_row, users);
+    let start: Int = expressions.graph_starts[expression_row]; let count: Int = expressions.graph_counts[expression_row];
+    let users: Array<Int> = DirectMirExpressionUseCounts(expressions, start, start + count);
+    let retire: Array<Int> = DirectMirOwnedExpressionRetiringEdges(plan, expressions, expression_row, users);
     var values: Array<String> = [];
-    let start: Int = expressions.graph_starts[expression_row]; let count: Int = expressions.graph_counts[expression_row]; var node: Int = start;
+    var node: Int = start;
     while node < start + count {
         let kind: Int = expressions.node_kinds[node];
         var left: String = ""; var right: String = ""; var left_type: String = "";
@@ -68,7 +70,7 @@ func DirectMirScalarProgramCExpressionValues(
         var value: String = "";
         let slice_value: Option<String> = DirectMirScalarProgramCSliceExpression(kind, expressions.node_types[node], left_type, left, right, arguments);
         let cast_value: Option<String> = DirectMirScalarProgramCNumericCastExpressionValue(kind, left);
-        let hashmap_value: Option<String> = DirectMirScalarProgramCHashMapExpressionAt(expressions, node, arguments);
+        let hashmap_value: Option<String> = DirectMirScalarProgramCHashMapExpressionAt(expressions, node, arguments, retire[node - start]);
         if IsSome(hashmap_value) { value = UnwrapOption(hashmap_value);
         } else if IsSome(slice_value) { value = UnwrapOption(slice_value);
         } else if IsSome(cast_value) { value = UnwrapOption(cast_value);
@@ -202,7 +204,7 @@ func DirectMirScalarProgramCExpressionValues(
             }
         }
         if retire[node - start] > 0 &&
-            kind != DirectMirScalarProgramExprArrayStringPushOwned() {
+            kind != DirectMirScalarProgramExprArrayStringPushOwned() && kind != DirectMirScalarProgramExprMapSet() {
             var right_value: String = right;
             if right_value == "" { right_value = "NULL"; }
             var region_argument: String = "";

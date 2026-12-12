@@ -20,8 +20,9 @@ struct DirectMirCollectionOwnershipExitState {
     let state: Int;
 }
 
-struct DirectMirCollectionOwnershipConstructorHandoff {
-    let operation: Int;
+struct DirectMirCollectionOwnershipHandoff {
+    let constructor_operation: Int;
+    let move_operation: Int;
     let element_state: Int;
 }
 
@@ -44,30 +45,59 @@ func DirectMirCollectionOwnershipReturnSourceDigest(
 }
 
 func DirectMirCollectionOwnershipTransferReady(
-    constructor: DirectMirCollectionOwnershipConstructorHandoff,
+    handoff: DirectMirCollectionOwnershipHandoff,
     result: DirectMirCollectionOwnershipReturnSource, handed_off: Int, terminal: Int
 ) -> Bool {
+    if handoff.move_operation < -1 { return false; }
+    if handoff.move_operation >= 0 {
+        return handoff.constructor_operation == -1 && handed_off == 0 &&
+            terminal == DirectMirCollectionOwnershipStateByExit() &&
+            handoff.element_state == DirectMirCollectionOwnershipStateOwned() &&
+            result.node == -1 && result.capture == -1;
+    }
     let retired: Bool = terminal == DirectMirCollectionOwnershipStateRetired();
     if result.node < -1 || result.capture < -1 || (result.capture >= 0 && result.node < 0) ||
-        (result.node >= 0 && (!retired || handed_off != 0 || constructor.operation != -1)) ||
-        handed_off < 0 || handed_off > 1 || constructor.operation < -1 { return false; }
-    if constructor.operation < 0 {
-        return constructor.element_state == 0 &&
+        (result.node >= 0 && (!retired || handed_off != 0 || handoff.constructor_operation != -1)) ||
+        handed_off < 0 || handed_off > 1 || handoff.constructor_operation < -1 { return false; }
+    if handoff.constructor_operation < 0 {
+        return handoff.element_state == 0 &&
             (handed_off == 0 || (!retired && terminal != DirectMirCollectionOwnershipStateByExit()));
     }
-    return (handed_off == 1 || (retired && constructor.element_state == DirectMirCollectionOwnershipStateOwned())) &&
-        constructor.element_state >= DirectMirCollectionOwnershipStateEmpty() &&
-        constructor.element_state <= DirectMirCollectionOwnershipStateOwned() &&
+    return (handed_off == 1 || (retired && handoff.element_state == DirectMirCollectionOwnershipStateOwned())) &&
+        handoff.element_state >= DirectMirCollectionOwnershipStateEmpty() &&
+        handoff.element_state <= DirectMirCollectionOwnershipStateOwned() &&
         terminal != DirectMirCollectionOwnershipStateUnknown();
 }
 
-func DirectMirCollectionOwnershipConstructorHandoffDigest(
-    hash: Long, ref handoffs: Array<DirectMirCollectionOwnershipConstructorHandoff>
+// The local's generation leaves at exactly the operation the CFG proved.
+func DirectMirCollectionOwnershipSplitCallMatches(
+    routine: Int, local_row: Int, operation: Int,
+    ref callers: Array<Int>, ref locals: Array<Int>, ref calls: Array<Int>
+) -> Bool {
+    if operation < 0 || routine < 0 || local_row < 0 ||
+        ArrayLength(callers) != ArrayLength(locals) || ArrayLength(callers) != ArrayLength(calls) {
+        return false;
+    }
+    var found: Bool = false;
+    var row: Int = 0;
+    while row < ArrayLength(callers) {
+        if callers[row] == routine && locals[row] == local_row {
+            if found || calls[row] != operation { return false; }
+            found = true;
+        }
+        row = row + 1;
+    }
+    return found;
+}
+
+func DirectMirCollectionOwnershipHandoffDigest(
+    hash: Long, ref handoffs: Array<DirectMirCollectionOwnershipHandoff>
 ) -> Long {
     var digest: Long = DirectMirCfgHashInt(hash, ArrayLength(handoffs));
     var row: Int = 0;
     while row < ArrayLength(handoffs) {
-        digest = DirectMirCfgHashInt(digest, handoffs[row].operation);
+        digest = DirectMirCfgHashInt(digest, handoffs[row].constructor_operation);
+        digest = DirectMirCfgHashInt(digest, handoffs[row].move_operation);
         digest = DirectMirCfgHashInt(digest, handoffs[row].element_state);
         row = row + 1;
     }

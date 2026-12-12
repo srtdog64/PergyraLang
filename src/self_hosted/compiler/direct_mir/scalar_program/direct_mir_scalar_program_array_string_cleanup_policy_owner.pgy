@@ -152,7 +152,7 @@ func DirectMirScalarProgramArrayStringExitRule(
     if transition >= 0 { state = plan.program.collection_ownership.terminal_states[transition]; }
     let by_exit: Bool = state == DirectMirCollectionOwnershipStateByExit();
     let skip: DirectMirLocalArrayExitRule = DirectMirLocalArrayExitRule(local_row, 0, -1, -1);
-    if transition >= 0 && plan.program.collection_ownership.constructor_handoffs[transition].operation >= 0 {
+    if transition >= 0 && plan.program.collection_ownership.handoffs[transition].constructor_operation >= 0 {
         if !transferred { Die("direct MIR constructor handoff cleanup lacks its record owner"); }
         if by_exit { return DirectMirLocalArrayExitRule(local_row, 0, transition, -1); }
         return DirectMirLocalArrayExitRule(local_row, DirectMirArrayStringExitRecipeMode(state), -1, -1);
@@ -176,6 +176,18 @@ func DirectMirScalarProgramArrayStringExitRule(
             return DirectMirLocalArrayExitRule(local_row, DirectMirArrayStringExitRecipeMode(state), -1, return_block);
         }
         if handed_off && return_block < -1 { Die("direct MIR Array<String> return handoff is ambiguous"); }
+    }
+    if by_exit && DirectMirScalarProgramOwnedArrayStringMoveRetiresLocal(
+            plan.program.owned_array_string_move, routine, local_row) {
+        // The local lifetime marks every owner-handle argument transferred.
+        // The sealed split also carries the disjoint exits preceding that call.
+        if plan.program.collection_ownership.handoffs[transition].move_operation < 0 ||
+            !transferred || transfer_operation >= 0 || handed_off ||
+            DirectMirScalarProgramArrayStringHandedFormalStorage(plan, routine, local_row) ||
+            DirectMirScalarProgramArrayStringConstructorInput(plan, routine, local_row) {
+            Die("direct MIR split Array<String> retirement has another storage owner");
+        }
+        return DirectMirLocalArrayExitRule(local_row, 0, transition, -1);
     }
     if transferred {
         if by_exit { Die("direct MIR Array<String> exit cleanup lacks an ownership transfer proof"); }

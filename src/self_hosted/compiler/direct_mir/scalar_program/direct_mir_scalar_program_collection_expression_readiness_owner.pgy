@@ -1,5 +1,5 @@
 // Exact type/shape readiness for normalized collection expressions.
-import "direct_mir_scalar_program_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_typed_record_member_path_owner.pgy";
 import "direct_mir_scalar_program_array_string_literal_readiness_owner.pgy";
 import "direct_mir_scalar_program_array_int_empty_literal_readiness_owner.pgy";
 import "direct_mir_scalar_program_array_int_populated_literal_readiness_owner.pgy";
@@ -80,12 +80,9 @@ func DirectMirScalarProgramCollectionExpressionNodeReady(ref facts: DirectMirSca
             return Some(false);
         }
         let left_kind: Int = facts.node_kinds[left];
-        if kind == DirectMirScalarProgramExprSetStringAdd() {
-            return Some(type_name == CompilerAbiLayoutVoidTypeName() &&
-                (left_kind == DirectMirScalarProgramExprLocal() ||
-                 left_kind == DirectMirScalarProgramExprParameter()));
-        }
-        return Some(type_name == CompilerAbiLayoutBoolTypeName() &&
+        var result_type: String = CompilerAbiLayoutBoolTypeName();
+        if kind == DirectMirScalarProgramExprSetStringAdd() { result_type = CompilerAbiLayoutVoidTypeName(); }
+        return Some(type_name == result_type &&
             (left_kind == DirectMirScalarProgramExprLocal() ||
              left_kind == DirectMirScalarProgramExprParameter()));
     }
@@ -96,10 +93,11 @@ func DirectMirScalarProgramCollectionExpressionNodeReady(ref facts: DirectMirSca
             DirectMirScalarProgramExprLocal() || left_kind == DirectMirScalarProgramExprParameter()));
     }
     if kind == DirectMirScalarProgramExprArrayStringPushOwned() {
-        let left_kind: Int = facts.node_kinds[left]; return Some(type_name == CompilerAbiLayoutVoidTypeName() && right >= 0 && facts.node_types[left] ==
-            CompilerAbiLayoutArrayStringTypeName() && facts.node_types[right] == CompilerAbiLayoutStringTypeName() &&
-            (left_kind == DirectMirScalarProgramExprLocal() ||
-             left_kind == DirectMirScalarProgramExprParameter()));
+        let receiver: Int = facts.node_kinds[left];
+        return Some(type_name == CompilerAbiLayoutVoidTypeName() && right >= 0 &&
+            facts.node_types[left] == CompilerAbiLayoutArrayStringTypeName() && facts.node_types[right] == CompilerAbiLayoutStringTypeName() &&
+            (receiver == DirectMirScalarProgramExprLocal() || receiver == DirectMirScalarProgramExprParameter() ||
+             DirectMirTypedRecordMemberPathFromExpression(facts, 0, left, left).root >= 0));
     }
     if kind == DirectMirScalarProgramExprDirWalk() { return Some(type_name == CompilerAbiLayoutArrayStringTypeName() && right == -1 &&
         facts.node_types[left] == CompilerAbiLayoutStringTypeName()); }

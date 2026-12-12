@@ -11,7 +11,7 @@ import "direct_mir_scalar_program_llvm_nominal_parameter_projection_owner.pgy";
 import "direct_mir_scalar_program_llvm_array_readonly_ref_owner.pgy";
 import "direct_mir_scalar_program_payload_free_enum_fact_owner.pgy";
 import "direct_mir_scalar_program_readonly_string_parameter_owner.pgy";
-import "../direct_mir_identity_cell_store_readiness_owner.pgy";
+import "../direct_mir_identity_cell_call_owner.pgy";
 import "direct_mir_scalar_program_owned_direct_parameter_type_policy_owner.pgy";
 import "../../../codegen/runtime_abi/hashmap_llvm_runtime_owner.pgy";
 struct DirectMirScalarProgramLlvmCallArgument {

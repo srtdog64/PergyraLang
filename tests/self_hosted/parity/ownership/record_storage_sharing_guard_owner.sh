@@ -107,4 +107,6 @@ admitted tests/cases/backend_compare/class_with_array_param/main.pgy ''
 admitted tests/cases/backend_compare/array_insertion_sort/main.pgy ''
 admitted tests/cases/backend_compare/enum_match_array_loop/main.pgy ''
 
+bash "$ROOT_DIR/tests/self_hosted/parity/ownership/collection_field_cleanup_owner.sh"
+
 echo "[$LABEL] PASS: 3 record-held releases refused on default LLVM and direct C/LLVM; 7 neighbours equal to native under ASan, leaks listed"

@@ -1,9 +1,10 @@
 // Sole complete-exit-set proof for caller-local owned Array<String> moves.
 import "direct_mir_scalar_program_owned_array_string_move_coverage_fact_owner.pgy";
 import "direct_mir_scalar_program_owned_array_string_move_flow_owner.pgy";
+import "direct_mir_scalar_program_collection_ownership_transition_fact_owner.pgy";
 
 func DirectMirScalarProgramOwnedArrayStringMoveCoverageInputDigest(
-    valid: Bool, ref expressions: DirectMirScalarProgramExpressionSet,
+    valid: Bool, ownership_digest: Int, ref expressions: DirectMirScalarProgramExpressionSet,
     ref block_counts: Array<Int>, ref operation_counts: Array<Int>,
     ref local_counts: Array<Int>, ref local_types: Array<String>,
     ref value_locals: Array<Int>, ref block_starts: Array<Int>,
@@ -20,6 +21,7 @@ func DirectMirScalarProgramOwnedArrayStringMoveCoverageInputDigest(
 ) -> Int {
     if !valid || !expressions.valid || expressions.digest == 0 { return 0; }
     var hash: Long = DirectMirCfgHashInt(337L, expressions.digest);
+    hash = DirectMirCfgHashInt(hash, ownership_digest);
     hash = DirectMirScalarCfgHashInts(hash, block_counts);
     hash = DirectMirScalarCfgHashInts(hash, operation_counts);
     hash = DirectMirScalarCfgHashInts(hash, local_counts);
@@ -53,6 +55,7 @@ func DirectMirScalarProgramOwnedArrayStringMoveCoverageInputDigest(
 func DirectMirScalarProgramOwnedArrayStringMoveExitSetCoverageReady(
     ref storage: DirectMirScalarCfgProgramGraphStorage,
     ref expressions: DirectMirScalarProgramExpressionSet,
+    ref ownership: DirectMirScalarProgramCollectionOwnershipTransitionFact,
     ref callers: Array<Int>, ref operations: Array<Int>, ref graphs: Array<Int>,
     ref locals: Array<Int>, ref call_blocks: Array<Int>, row: Int
 ) -> Bool {
@@ -70,12 +73,37 @@ func DirectMirScalarProgramOwnedArrayStringMoveExitSetCoverageReady(
         if callers[member] == routine && locals[member] == local_row {
             if !DirectMirScalarProgramOwnedArrayStringMoveCallLastUseReady(
                 storage, expressions, routine, operations[member], graphs[member],
-                local_row, call_blocks[member], definition, definition_block) {
+                local_row, call_blocks[member], definition, definition_block, true) {
                 return false;
             }
             ArrayPush(consuming_blocks, call_blocks[member]);
         }
         member = member + 1;
+    }
+    // The transition owner can prove distinct early exits where the caller
+    // still owns this generation. They must be terminal, never a join with
+    // a transferred path. No other transfer may supplement call coverage.
+    let transition: Int = DirectMirScalarProgramCollectionOwnershipTransitionRow(ownership, routine, local_row);
+    if transition >= 0 && ownership.terminal_states[transition] == DirectMirCollectionOwnershipStateByExit() {
+        if ArrayLength(consuming_blocks) != 1 || ownership.handed_off[transition] != 0 ||
+            ownership.handoffs[transition].move_operation != operations[row] || operations[row] < 0 ||
+            !DirectMirScalarProgramCollectionOwnershipTransitionFactReady(ownership) { return false; }
+        var index: Int = 0;
+        while index < ArrayLength(ownership.exit_states) {
+            let state: Int = ownership.exit_states[index].state;
+            if ownership.exit_states[index].transition_row == transition && state != DirectMirCollectionOwnershipStateRetired() {
+                let block: Int = ownership.exit_states[index].block;
+                if block < 0 || block >= ArrayLength(storage.blocks.return_expression_rows) ||
+                    storage.blocks.return_expression_rows[block] == -1 ||
+                    storage.blocks.succ_true[block] != -1 || storage.blocks.succ_false[block] != -1 ||
+                    (state != DirectMirCollectionOwnershipStateOwned() &&
+                     state != DirectMirCollectionOwnershipStateEmpty()) ||
+                    !DirectMirScalarProgramReturnExpressionLocalUseAbsent(
+                        expressions, storage.blocks.return_expression_rows[block], local_row) { return false; }
+                ArrayPush(consuming_blocks, block);
+            }
+            index = index + 1;
+        }
     }
     return DirectMirScalarProgramOwnedArrayStringMoveExitPathsCovered(
         storage, routine, definition_block, consuming_blocks);
@@ -84,6 +112,7 @@ func DirectMirScalarProgramOwnedArrayStringMoveExitSetCoverageReady(
 func DirectMirScalarProgramOwnedArrayStringMoveCoverageFromProgram(
     ref storage: DirectMirScalarCfgProgramGraphStorage,
     ref expressions: DirectMirScalarProgramExpressionSet,
+    ref ownership: DirectMirScalarProgramCollectionOwnershipTransitionFact,
     ref callers: Array<Int>, ref operations: Array<Int>,
     ref graphs: Array<Int>, ref locals: Array<Int>,
     ref callables: Array<Int>, ref parameters: Array<Int>,
@@ -109,7 +138,7 @@ func DirectMirScalarProgramOwnedArrayStringMoveCoverageFromProgram(
             previous = previous + 1;
         }
         if first && !DirectMirScalarProgramOwnedArrayStringMoveExitSetCoverageReady(
-            storage, expressions, callers, operations, graphs, locals, call_blocks, row) {
+            storage, expressions, ownership, callers, operations, graphs, locals, call_blocks, row) {
             return DirectMirScalarProgramOwnedArrayStringMoveCoverageInvalid();
         }
         row = row + 1;
@@ -118,7 +147,7 @@ func DirectMirScalarProgramOwnedArrayStringMoveCoverageFromProgram(
         DirectMirScalarProgramOwnedArrayStringMoveCoverageFact(
             true, 0, DirectMirScalarProgramOwnedArrayStringMoveCoverageInputDigest(
                 storage.values.valid && storage.blocks.valid && storage.operations.valid,
-                expressions, storage.routines.block_counts,
+                ownership.digest, expressions, storage.routines.block_counts,
                 storage.routines.operation_counts, storage.routines.local_counts,
                 storage.values.local_types, storage.values.value_local_rows,
                 storage.blocks.operation_starts, storage.blocks.operation_counts,

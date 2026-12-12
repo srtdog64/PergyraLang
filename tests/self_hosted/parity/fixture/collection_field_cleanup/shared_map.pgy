@@ -1,0 +1,7 @@
+struct Pair { first: HashMap<String, Int>; second: HashMap<String, Int>; }
+func Main() -> Void {
+    let m: HashMap<String, Int> = MapNew();
+    var pair = Pair(m, m);
+    MapSet(pair.first, "value", 1);
+    Log(MapSize(pair.second));
+}

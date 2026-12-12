@@ -1,7 +1,8 @@
-// LLVM readonly-ref binding for a logical-record member call argument.
+// LLVM member addresses for readonly arguments and admitted collection writes.
 
+import "direct_mir_scalar_program_llvm_collection_parameter_binding_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_routine_partition_fact_owner.pgy";
-import "direct_mir_scalar_program_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_typed_record_member_path_owner.pgy";
 import "direct_mir_scalar_program_llvm_logical_record_owner.pgy";
 import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
 
@@ -11,29 +12,14 @@ func DirectMirScalarProgramLlvmLogicalRecordMemberCallArgument(
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     routine: Int, argument_node: Int, value: String
 ) -> DirectMirScalarProgramLlvmStringExpression {
-    var members: Array<Int> = [];
-    var receiver: Int = argument_node;
-    while receiver >= 0 && receiver < ArrayLength(expressions.node_kinds) &&
-            expressions.node_kinds[receiver] == DirectMirScalarProgramExprLogicalRecordMember() {
-        let parent: Int = expressions.node_lefts[receiver];
-        let member: Int = expressions.node_member_ordinals[receiver];
-        if parent < 0 || parent >= receiver || member < 0 ||
-            !DirectMirScalarProgramLogicalRecordTypeReady(
-                logical_record, expressions.node_types[parent]) {
-            return DirectMirScalarProgramLlvmStringExpression(true, false, "", "");
-        }
-        ArrayPush(members, member);
-        receiver = parent;
-    }
-    if ArrayLength(members) == 0 {
-        return DirectMirScalarProgramLlvmStringExpression(
-            true, false, "", "");
-    }
+    let path: DirectMirTypedRecordMemberPath = DirectMirTypedRecordMemberPathFromExpression(
+        expressions, 0, argument_node, ArrayLength(logical_record.names));
+    let receiver: Int = path.root;
+    if receiver < 0 { return DirectMirScalarProgramLlvmStringExpression(true, false, "", ""); }
     let receiver_type: String =
         DirectMirScalarProgramLlvmLogicalRecordTypeName(
             logical_record, expressions.node_types[receiver]);
     var receiver_pointer: String = "";
-    var receiver_instructions: String = "";
     if expressions.node_kinds[receiver] ==
             DirectMirScalarProgramExprLocal() {
         receiver_pointer = Concat("%pgy.local.", ToString(
@@ -44,22 +30,11 @@ func DirectMirScalarProgramLlvmLogicalRecordMemberCallArgument(
         let source_row: Int = routines.parameter_starts[routine] + source;
         if routines.parameter_carriages[source_row] == "readonly-ref" {
             receiver_pointer = Concat("%pgy.param.", ToString(source));
-        } else if routines.parameter_carriages[source_row] == "value-result" {
+        } else if routines.parameter_carriages[source_row] == "value-result" ||
+                routines.parameter_carriages[source_row] == "value" ||
+                routines.parameter_carriages[source_row] == "owner-handle" {
             receiver_pointer = Concat("%pgy.param.", Concat(
                 ToString(source), ".local"));
-        } else if routines.parameter_carriages[source_row] == "value" ||
-                routines.parameter_carriages[source_row] == "owner-handle" {
-            receiver_pointer = Concat(
-                "%pgy.readonly.receiver.", ToString(argument_node));
-            receiver_instructions = Concat("  ", receiver_pointer);
-            receiver_instructions = Concat(receiver_instructions, Concat(
-                " = alloca ", Concat(receiver_type, "\n")));
-            receiver_instructions = Concat(receiver_instructions,
-                Concat("  store ", receiver_type));
-            receiver_instructions = Concat(receiver_instructions,
-                Concat(" %pgy.param.", ToString(source)));
-            receiver_instructions = Concat(receiver_instructions,
-                Concat(", ptr ", Concat(receiver_pointer, "\n")));
         } else {
             return DirectMirScalarProgramLlvmStringExpression(
                 true, false, "", "");
@@ -69,18 +44,39 @@ func DirectMirScalarProgramLlvmLogicalRecordMemberCallArgument(
             true, false, "", "");
     }
     let pointer: String = Concat(value, ".address");
-    var instructions: String = Concat(receiver_instructions, Concat("  ",
-        Concat(pointer, " = getelementptr inbounds ")));
+    var instructions: String = Concat("  ",
+        Concat(pointer, " = getelementptr inbounds "));
     instructions = Concat(instructions, receiver_type);
     instructions = Concat(instructions, ", ptr ");
     instructions = Concat(instructions, receiver_pointer);
     instructions = Concat(instructions, ", i32 0");
-    var index: Int = ArrayLength(members);
+    var index: Int = ArrayLength(path.member_nodes);
     while index > 0 {
         index = index - 1;
-        instructions = Concat(instructions, Concat(", i32 ", ToString(members[index])));
+        instructions = Concat(instructions, Concat(", i32 ", ToString(expressions.node_member_ordinals[path.member_nodes[index]])));
     }
     instructions = Concat(instructions, "\n");
     return DirectMirScalarProgramLlvmStringExpression(
         true, true, instructions, pointer);
+}
+
+// Resolve the left operand's storage without evaluating its value again.
+func DirectMirScalarProgramLlvmCollectionLeftAddress(
+    ref expressions: DirectMirScalarProgramExpressionSet, ref routines: DirectMirScalarCfgRoutinePartitionFact,
+    ref logical_record: DirectMirScalarProgramLogicalRecordFact, routine: Int, node: Int, result: String
+) -> DirectMirScalarProgramLlvmStringExpression {
+    let left: Int = expressions.node_lefts[node];
+    var address: String = "";
+    if expressions.node_kinds[left] == DirectMirScalarProgramExprLocal() {
+        address = "%pgy.local." + ToString(expressions.node_local_rows[left]);
+    } else if expressions.node_kinds[left] == DirectMirScalarProgramExprParameter() {
+        let ordinal: Int = expressions.node_parameter_ordinals[left];
+        address = DirectMirScalarProgramLlvmCollectionParameterMutationAddress(
+            routines, routines.parameter_starts[routine] + ordinal, ordinal);
+    } else if expressions.node_kinds[node] == DirectMirScalarProgramExprArrayStringPushOwned() &&
+            expressions.node_kinds[left] == DirectMirScalarProgramExprLogicalRecordMember() {
+        return DirectMirScalarProgramLlvmLogicalRecordMemberCallArgument(
+            expressions, routines, logical_record, routine, left, result);
+    }
+    return DirectMirScalarProgramLlvmStringExpression(true, true, "", address);
 }

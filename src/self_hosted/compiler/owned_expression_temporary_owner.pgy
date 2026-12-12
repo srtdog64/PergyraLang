@@ -1,17 +1,7 @@
 // Retirement of fresh String operands after a nonretaining expression use.
 // Local/parameter storage and calls with unknown retention grant no permission.
-import "direct_mir/scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy";
-import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_op_code_owner.pgy";
-
-// A Log, or an expression statement that discards its value, is the one use
-// of its graph root: it writes or drops the text and keeps nothing, so a
-// fresh String root is released right after the statement.
-func DirectMirOwnedStatementRetiresFreshRoot(ref expressions: DirectMirScalarProgramExpressionSet, operation_kind: Int, graph: Int) -> Bool {
-    if (operation_kind != DirectMirScalarCfgOpExpressionLog() && operation_kind != DirectMirScalarCfgOpExpressionStatement()) ||
-        graph < 0 || graph >= ArrayLength(expressions.graph_roots) { return false; }
-    let root: Int = expressions.graph_roots[graph];
-    return expressions.node_types[root] == "String" && DirectMirScalarProgramFreshStringExpressionKind(expressions.node_kinds[root]);
-}
+import "direct_mir/scalar_program/direct_mir_scalar_program_expression_consumer_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
 
 func DirectMirOwnedStringObserverResultType(kind: Int) -> String {
     // This prelude emits a two-operand observer wrapper.  N-ary and host-I/O
@@ -24,37 +14,34 @@ func DirectMirOwnedStringObserverResultType(kind: Int) -> String {
     return "";
 }
 
-func DirectMirOwnedExpressionRetiringEdges(ref expressions: DirectMirScalarProgramExpressionSet, graph: Int, inout users: Array<Int>) -> Array<Int> {
+// MapSet copies its text key and String value. Its n-ary operands 1 and 2
+// use the two retirement bits that binary observers use for left and right.
+func DirectMirOwnedExpressionRetiringEdges(
+    ref plan: DirectMirScalarCfgGraphPlan, ref expressions: DirectMirScalarProgramExpressionSet, graph: Int,
+    ref users: Array<Int>
+) -> Array<Int> {
     let start: Int = expressions.graph_starts[graph];
     let end: Int = start + expressions.graph_counts[graph];
     var retire: Array<Int> = [];
     var node: Int = start;
-    while node < end { ArrayPush(users, 0); ArrayPush(retire, 0); node = node + 1; }
-    node = start;
     while node < end {
-        let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(expressions, node);
-        if !operands.valid { Die("temporary operand identity is invalid"); }
-        var operand: Int = 0;
-        while operand < operands.count {
-            let child: Int = DirectMirScalarProgramArgumentViewAt(expressions, operands, operand);
-            if child < start || child >= node { Die("temporary operand is outside its graph"); }
-            users[child - start] = users[child - start] + 1;
-            operand = operand + 1;
-        }
-        node = node + 1;
-    }
-    node = start;
-    while node < end {
-        if DirectMirOwnedStringObserverResultType(expressions.node_kinds[node]) != "" ||
-            expressions.node_kinds[node] == DirectMirScalarProgramExprArrayStringPushOwned() {
+        ArrayPush(retire, 0);
+        let kind: Int = expressions.node_kinds[node];
+        let map_write: Bool = kind == DirectMirScalarProgramExprMapSet();
+        let copying: Bool = map_write || kind == DirectMirScalarProgramExprArrayStringPushOwned();
+        if copying || DirectMirOwnedStringObserverResultType(kind) != "" {
+            let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(expressions, node);
             var edge: Int = 0;
-            while edge < 2 {
-                var child: Int = expressions.node_lefts[node];
-                var bit: Int = 1;
-                if edge == 1 { child = expressions.node_rights[node]; bit = 2; }
-                if (expressions.node_kinds[node] != DirectMirScalarProgramExprArrayStringPushOwned() || edge == 1) &&
-                    child >= start && child < node && users[child - start] == 1 &&
-                    DirectMirScalarProgramFreshStringExpressionKind(expressions.node_kinds[child]) && expressions.node_types[child] == "String" {
+            if copying { edge = 1; }
+            while edge < operands.count {
+                let child: Int = DirectMirScalarProgramArgumentViewAt(expressions, operands, edge);
+                let source: Int = expressions.node_kinds[child];
+                if users[child - start] == 1 && expressions.node_types[child] == "String" &&
+                    (DirectMirScalarProgramFreshStringExpressionKind(source) ||
+                     (copying && source == DirectMirScalarProgramExprDirectCall() &&
+                      DirectMirScalarProgramFunctionReturnsOwnedString(plan, expressions.node_callable_rows[child]))) {
+                    var bit: Int = 1;
+                    if (map_write && edge == 2) || (!map_write && expressions.node_rights[node] == child) { bit = 2; }
                     retire[node - start] = retire[node - start] + bit;
                 }
                 edge = edge + 1;

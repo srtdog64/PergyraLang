@@ -1,0 +1,21 @@
+struct Book {
+    counts: HashMap<String, Int>;
+}
+func Make() -> Book {
+    let counts: HashMap<String, Int> = MapNew();
+    return Book(counts);
+}
+func Fill(inout book: Book) -> Void {
+    var i = 0;
+    while i < 100 {
+        MapSet(book.counts, ToString(i), i);
+        i = i + 1;
+    }
+    MapSet(book.counts, "23", 801);
+}
+func Main() -> Void {
+    var book = Make();
+    Fill(book);
+    Log(MapSize(book.counts));
+    Log(MapGet(book.counts, "23"));
+}

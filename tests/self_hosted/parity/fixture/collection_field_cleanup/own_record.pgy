@@ -1,0 +1,16 @@
+struct Book { numbers: Array<Int>; }
+func Add(inout book: Book) -> Void {
+    ArrayPush(book.numbers, 4);
+}
+func Consume(own book: Book) -> Book {
+    ArraySet(book.numbers, 0, 3);
+    Add(book);
+    return book;
+}
+func Main() -> Void {
+    var numbers: Array<Int> = [1];
+    var book = Book(numbers);
+    book = Consume(book);
+    Log(book.numbers[0]);
+    Log(book.numbers[1]);
+}

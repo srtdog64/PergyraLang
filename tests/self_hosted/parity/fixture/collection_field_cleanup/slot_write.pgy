@@ -1,0 +1,29 @@
+subject Reader {
+    var label: String;
+
+    action Read(self, suffix: String) -> String
+        within Page
+        authorized by self {
+        self.label = "changed";
+        return Concat(self.label, suffix);
+    }
+}
+
+zone Page {
+    subject slot reader: Reader
+    authority reader
+}
+
+world Library {
+    zone page: Page
+
+    func View(self, suffix: String) -> String {
+        return self.page.reader.Read(suffix);
+    }
+}
+
+func Main() -> Void {
+    let library = Library(Page(Reader("before")));
+    Log(library.View("!"));
+    Log(library.page.reader.label);
+}

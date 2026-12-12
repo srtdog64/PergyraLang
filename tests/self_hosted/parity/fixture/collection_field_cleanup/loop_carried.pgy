@@ -1,0 +1,13 @@
+func Consume(own names: Array<String>) -> Void {
+    ArrayDropOwnedStrings(names);
+}
+
+func Main() -> Void {
+    var names: Array<String> = [];
+    ArrayPushOwnedString(names, "once");
+    var i = 0;
+    while i < 2 {
+        Consume(names);
+        i = i + 1;
+    }
+}

@@ -1,0 +1,7 @@
+func Forward(own m: HashMap<String, Int>) -> HashMap<String, Int> { return m; }
+func Main() -> Void {
+    var m: HashMap<String, Int> = MapNew();
+    MapSet(m, "key", 1);
+    let escaped = Forward(m);
+    Log(MapGet(escaped, "key"));
+}

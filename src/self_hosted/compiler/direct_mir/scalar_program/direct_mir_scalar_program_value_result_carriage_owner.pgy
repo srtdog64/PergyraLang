@@ -1,4 +1,5 @@
 // Admits one value-result argument and any parameter-to-parameter copyout chain.
+import "direct_mir_scalar_program_owned_frame_parameter_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir_scalar_program_logical_record_value_result_target_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_value_result_target_owner.pgy";
@@ -34,13 +35,13 @@ func DirectMirScalarProgramValueResultCarriageReady(
         return true;
     }
     let source_ordinal: Int = facts.node_parameter_ordinals[argument_node];
-    let source_parameter_row: Int =
-        plan.routines.parameter_starts[routine] + source_ordinal;
-    let source_carriage: String =
-        plan.routines.parameter_carriages[source_parameter_row];
-    let value_input: Bool = source_carriage == "value" &&
-        (scalar_copyout || array_int_copyout || logical_record_copyout);
-    if value_input { return true; }
+    if source_ordinal < 0 || source_ordinal >= plan.routines.parameter_counts[routine] { return false; }
+    let row: Int = plan.routines.parameter_starts[routine] + source_ordinal;
+    if plan.routines.parameter_carriages[row] == "value" &&
+        (scalar_copyout || array_int_copyout || logical_record_copyout) { return true; }
+    if (array_int_copyout || logical_record_copyout || hashmap_copyout) &&
+        DirectMirScalarProgramOwnedFrameParameterAt(
+            plan.routines, plan.program.logical_record, routine, source_ordinal) { return true; }
     return !((scalar_copyout &&
             !DirectMirScalarProgramScalarValueResultAt(plan, routine, source_ordinal)) ||
         (array_string_copyout &&
@@ -58,9 +59,7 @@ func DirectMirScalarProgramValueResultCarriageReady(
             !DirectMirScalarProgramLogicalRecordArrayValueResultAt(
                 plan, routine, source_ordinal)) ||
         (set_string_copyout &&
-            !DirectMirScalarProgramSetStringValueResultAt(
-                plan, routine, source_ordinal)) ||
+            !DirectMirScalarProgramSetStringValueResultAt(plan, routine, source_ordinal)) ||
         (hashmap_copyout &&
-            !DirectMirScalarProgramHashMapValueResultAt(
-                plan, routine, source_ordinal)));
+            !DirectMirScalarProgramHashMapValueResultAt(plan, routine, source_ordinal)));
 }

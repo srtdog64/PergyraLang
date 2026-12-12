@@ -2,10 +2,11 @@
 import "../scalar_program/direct_mir_scalar_program_c_expression_owner.pgy";
 import "../../../mir/runtime_call_abi_fact_owner.pgy";
 import "../../../codegen/runtime_abi/string_runtime_symbol_owner.pgy";
-import "../../owned_expression_temporary_owner.pgy";
+import "../../owned_statement_result_retirement_owner.pgy";
+import "../../owned_local_lifetime_owner.pgy";
 
 func DirectMirScalarCfgProgramCLogOperation(
-    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int,
+    ref plan: DirectMirScalarCfgGraphPlan, ref lifetime: DirectMirOwnedLocalLifetimeFact, routine: Int, operation: Int,
     formatted_print: CompilerRuntimeCallAbiFact,
     ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
     int_line_format: String, string_line_format: String,
@@ -39,7 +40,7 @@ func DirectMirScalarCfgProgramCLogOperation(
         log_value = "(" + StringRuntimeCLongPrintArgumentType() + ")(" + log_value + ")";
     }
     let call_head: String = "    " + formatted_print.symbol + "(\"" + line_format + "\", ";
-    if !DirectMirOwnedStatementRetiresFreshRoot(plan.program.expressions, plan.operation_kinds[operation], expression_row) {
+    if !DirectMirOwnedStatementRetiresFreshRoot(plan.program.expressions, lifetime.fresh_returns, plan.operation_kinds[operation], expression_row) {
         return call_head + log_value + ");\n";
     }
     let text: String = "pgy_log_text_" + ToString(operation);

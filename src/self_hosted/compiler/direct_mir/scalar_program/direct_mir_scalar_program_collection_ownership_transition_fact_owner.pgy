@@ -18,9 +18,9 @@ struct DirectMirScalarProgramCollectionOwnershipTransitionFact {
     // (disposition "handed-off"). A re-entered birth also carries the exact
     // handoff and a separate terminal source state for its exit cleanup.
     let handed_off: Array<Int>;
-    // A re-entered birth may skip source cleanup only with a consuming
-    // constructor operation, which must receive the field's release recipe.
-    let constructor_handoffs: Array<DirectMirCollectionOwnershipConstructorHandoff>;
+    // The consuming operation is either a constructor or a split owner call.
+    // The latter must match the move fact before any exit recipe is used.
+    let handoffs: Array<DirectMirCollectionOwnershipHandoff>;
     // Exact consumed local leaf and, for a named result, its definition.
     let return_sources: Array<DirectMirCollectionOwnershipReturnSource>;
     // Exact instruction receipts, keyed by the global MIR operation ordinal.
@@ -66,7 +66,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionFactDigest(
     hash = DirectMirScalarCfgHashInts(hash, fact.terminal_states);
     hash = DirectMirScalarCfgHashInts(hash, fact.replacement_modes);
     hash = DirectMirScalarCfgHashInts(hash, fact.handed_off);
-    hash = DirectMirCollectionOwnershipConstructorHandoffDigest(hash, fact.constructor_handoffs);
+    hash = DirectMirCollectionOwnershipHandoffDigest(hash, fact.handoffs);
     hash = DirectMirCollectionOwnershipReturnSourceDigest(hash, fact.return_sources);
     hash = DirectMirScalarCfgHashInts(hash, fact.operation_ordinals);
     hash = DirectMirScalarCfgHashInts(hash, fact.operation_effect_kinds);
@@ -82,7 +82,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionFactWithDigest(
         DirectMirScalarProgramCollectionOwnershipTransitionFactDigest(fact),
         fact.routine_ordinals, fact.local_rows,
         fact.binding_syntax_ids, fact.terminal_states, fact.exit_states, fact.replacement_modes,
-        fact.handed_off, fact.constructor_handoffs, fact.return_sources, fact.operation_ordinals, fact.operation_effect_kinds
+        fact.handed_off, fact.handoffs, fact.return_sources, fact.operation_ordinals, fact.operation_effect_kinds
     );
 }
 
@@ -108,7 +108,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionFactReady(
         count != ArrayLength(fact.terminal_states) ||
         count != ArrayLength(fact.replacement_modes) ||
         count != ArrayLength(fact.handed_off) ||
-        count != ArrayLength(fact.constructor_handoffs) ||
+        count != ArrayLength(fact.handoffs) ||
         count != ArrayLength(fact.return_sources) ||
         ArrayLength(fact.operation_ordinals) != ArrayLength(fact.operation_effect_kinds) ||
         !DirectMirCollectionOwnershipExitStatesReady(fact.terminal_states, fact.exit_states) {
@@ -123,7 +123,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionFactReady(
             return false;
         }
         let mode: Int = fact.replacement_modes[row];
-        if !DirectMirCollectionOwnershipTransferReady(fact.constructor_handoffs[row], fact.return_sources[row],
+        if !DirectMirCollectionOwnershipTransferReady(fact.handoffs[row], fact.return_sources[row],
                 fact.handed_off[row], fact.terminal_states[row]) ||
             (fact.handed_off[row] == 1 && mode != 0) { return false; }
         if mode < 0 || mode > 2 ||

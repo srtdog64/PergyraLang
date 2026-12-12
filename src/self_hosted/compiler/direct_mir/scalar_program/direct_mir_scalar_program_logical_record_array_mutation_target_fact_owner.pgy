@@ -1,4 +1,5 @@
 // One typed logical-record Array mutation target, independent of backend spelling.
+import "direct_mir_scalar_program_owned_frame_parameter_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir_scalar_program_array_mutation_target_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_value_result_target_owner.pgy";
@@ -25,6 +26,8 @@ func DirectMirScalarProgramArrayMutationRootType(
         parameter_row >= ArrayLength(plan.routines.parameter_carriages) ||
         (plan.routines.parameter_carriages[parameter_row] != "value" &&
          plan.routines.parameter_carriages[parameter_row] != "value-result" &&
+         !DirectMirScalarProgramOwnedFrameParameterAt(
+             plan.routines, plan.program.logical_record, routine, target_parameter) &&
          !DirectMirScalarProgramOwnedArrayStringMutationParameterAt(
              plan.routines, routine, target_parameter)) {
         return "";

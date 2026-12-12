@@ -120,7 +120,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
     var exit_states: Array<DirectMirCollectionOwnershipExitState> = fact.exit_states;
     var replacements: Array<Int> = fact.replacement_modes;
     var handed_off: Array<Int> = fact.handed_off;
-    var constructor_handoffs: Array<DirectMirCollectionOwnershipConstructorHandoff> = fact.constructor_handoffs;
+    var handoffs: Array<DirectMirCollectionOwnershipHandoff> = fact.handoffs;
     var receipt_operations: Array<Int> = fact.operation_ordinals;
     var receipt_effects: Array<Int> = fact.operation_effect_kinds;
     var return_sources: Array<DirectMirCollectionOwnershipReturnSource> = fact.return_sources;
@@ -179,8 +179,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                 ArrayPush(routines, routine); ArrayPush(flow_releases, 0);
                 ArrayPush(locals, matched_local);
                 ArrayPush(bindings, binding); ArrayPush(return_sources, DirectMirCollectionOwnershipReturnSource(-1, -1));
-                var initial_state: Int =
-                    DirectMirCollectionOwnershipStateEmpty();
+                var initial_state: Int = DirectMirCollectionOwnershipStateEmpty();
                 if index.collection_ownership_facts.element_ownerships[
                         ownership_row] == "borrowed-elements" {
                     initial_state = DirectMirCollectionOwnershipStateBorrowed();
@@ -197,12 +196,14 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                 var preceding_generation: Int = 0;
                 var constructor: Int = -1;
                 var handoff_state: Int = 0;
-                var writebacks: DirectMirCollectionOwnershipInoutGraphs =
-                    DirectMirCollectionOwnershipInoutGraphs(true, []);
+                var move_operation: Int = -1;
+                var writebacks: DirectMirCollectionOwnershipInoutGraphs = DirectMirCollectionOwnershipInoutGraphs(true, []);
                 if origin == "empty-literal" && !owned && !retired && !handed &&
                     DirectMirArrayStringDefinitionCanReenter(index, storage, routine, matched_local) {
+                    move_operation = DirectMirCollectionOwnershipLoopHandoff(
+                        storage, expressions, callables, routine, matched_local, operation_offset);
                     writebacks = DirectMirCollectionOwnershipInoutEffectsFromGraphs(
-                        fact, storage, expressions, callables, expression_offset, routine, matched_local);
+                        fact, storage, expressions, callables, expression_offset, routine, matched_local, move_operation);
                     if !writebacks.valid || (ArrayLength(writebacks.effects) > 0 &&
                         DirectMirArrayStringElementLoanLeavesRoutine(storage, expressions, routine, matched_local)) {
                         return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
@@ -235,8 +236,13 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                         index, storage, expressions, receipt_plan.effect_kinds, writebacks.effects,
                         operation_offset, routine, matched_local,
                         initial_state, origin == "empty-literal", !retired && !handed,
-                        ArrayLength(routines) - 1, -1, preceding_generation, handoff_state, exit_states
-                    );
+                        ArrayLength(routines) - 1, move_operation, preceding_generation, handoff_state, exit_states);
+                    if move_operation >= 0 {
+                        if initial_state != DirectMirCollectionOwnershipStateByExit() ||
+                            handoff_state != DirectMirCollectionOwnershipStateOwned() {
+                            return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
+                        }
+                    }
                     if handed && origin == "empty-literal" && preceding_generation != 0 {
                         let field: MirCallHandoffConstructorField = MirCallHandoffConstructorFieldForBinding(
                             json, json_extent, index.routine_start, index.routine_end, binding, false);
@@ -256,7 +262,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                 }
                 ArrayPush(preceding_generations, preceding_generation);
                 ArrayPush(states, initial_state);
-                ArrayPush(constructor_handoffs, DirectMirCollectionOwnershipConstructorHandoff(constructor, handoff_state));
+                ArrayPush(handoffs, DirectMirCollectionOwnershipHandoff(constructor, move_operation, handoff_state));
                 if handed { ArrayPush(handed_off, 1); } else { ArrayPush(handed_off, 0); }
                 var returned_node: Int = -1;
                 var return_blocks: Array<Int> = [];
@@ -475,7 +481,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
         var mode: Int = 0;
         let relative_row: Int = replacement_row - ArrayLength(fact.routine_ordinals);
         if handed_off[replacement_row] == 1 {
-            if constructor_handoffs[replacement_row].operation < 0 &&
+            if handoffs[replacement_row].constructor_operation < 0 &&
                 states[replacement_row] == DirectMirCollectionOwnershipStateRetired() {
                 return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
             }
@@ -492,6 +498,6 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
     }
     return DirectMirScalarProgramCollectionOwnershipTransitionFact(
         true, 0, routines, locals, bindings, states, exit_states, replacements, handed_off,
-        constructor_handoffs, return_sources, receipt_operations, receipt_effects
+        handoffs, return_sources, receipt_operations, receipt_effects
     );
 }

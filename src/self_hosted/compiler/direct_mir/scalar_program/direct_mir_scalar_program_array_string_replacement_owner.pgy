@@ -16,7 +16,8 @@ func DirectMirArrayStringElementRead(
     ref expressions: DirectMirScalarProgramExpressionSet, node: Int, row: Int, formal: Bool
 ) -> Bool {
     if node < 0 || node >= ArrayLength(expressions.node_kinds) ||
-        expressions.node_kinds[node] != DirectMirScalarProgramExprArrayStringIndex() { return false; }
+        (expressions.node_kinds[node] != DirectMirScalarProgramExprArrayStringIndex() &&
+         expressions.node_kinds[node] != DirectMirScalarProgramExprSliceStringIndex()) { return false; }
     var source: Int = expressions.node_lefts[node];
     while source >= 0 && source < ArrayLength(expressions.node_kinds) &&
             DirectMirScalarProgramArrayTransformNodeReady(expressions, source) {

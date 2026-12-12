@@ -5,7 +5,7 @@ import "../../../codegen/runtime_abi/hashmap_runtime_owner.pgy";
 
 func DirectMirScalarProgramCHashMapExpressionAt(
     ref facts: DirectMirScalarProgramExpressionSet,
-    node: Int, arguments: Array<String>
+    node: Int, arguments: Array<String>, retire: Int
 ) -> Option<String> {
     let operation: String = DirectMirScalarProgramHashMapOperation(
         facts.node_kinds[node]);
@@ -36,8 +36,7 @@ func DirectMirScalarProgramCHashMapExpressionAt(
     if operation == "MapNew" {
         return Some(function_name + "()");
     }
-    // Readiness admits a member receiver for reads only; its C member path
-    // ends at a local or parameter, so it is an lvalue.
+    // The admitted member is an lvalue. Updates must reach the actual header.
     if ArrayLength(rows) == 0 ||
         (facts.node_kinds[rows[0]] != DirectMirScalarProgramExprLocal() &&
          facts.node_kinds[rows[0]] != DirectMirScalarProgramExprParameter() &&
@@ -60,15 +59,26 @@ func DirectMirScalarProgramCHashMapExpressionAt(
     }
     let key_c_type: String =
         CompilerAbiLayoutRowCValueTypeAt(UnwrapOption(key_row));
-    var call: String = function_name + "(" + receiver + ", (" +
-        key_c_type + ")(" + arguments[1] + ")";
-    if operation == "MapSet" {
-        if ArrayLength(arguments) != 3 {
-            Die("direct MIR scalar C MapSet value is missing");
-        }
-        call = call + ", (" + runtime.value_c_type + ")(" +
-            arguments[2] + ")";
+    var key: String = arguments[1];
+    var prefix: String = "";
+    var cleanup: String = "";
+    if retire == 1 || retire == 3 {
+        prefix = "const char *pgy_owned_map_key = " + key + "; ";
+        cleanup = "free((void *)pgy_owned_map_key); ";
+        key = "pgy_owned_map_key";
     }
+    var call: String = function_name + "(" + receiver + ", (" + key_c_type + ")(" + key + ")";
+    if operation == "MapSet" {
+        if ArrayLength(arguments) != 3 { Die("direct MIR scalar C MapSet value is missing"); }
+        var stored: String = arguments[2];
+        if retire == 2 || retire == 3 {
+            prefix = prefix + "const char *pgy_owned_map_value = " + stored + "; ";
+            cleanup = cleanup + "free((void *)pgy_owned_map_value); ";
+            stored = "pgy_owned_map_value";
+        }
+        call = call + ", (" + runtime.value_c_type + ")(" + stored + ")";
+    }
+    if retire > 0 { return Some("({ " + prefix + call + "); " + cleanup + "})"); }
     return Some(call + ")");
 }
 

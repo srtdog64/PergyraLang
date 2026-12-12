@@ -1,5 +1,6 @@
 // Owned Array<String> call sites, strict evaluation and exit-path coverage.
 import "direct_mir_scalar_program_owned_array_string_move_use_owner.pgy";
+import "direct_mir_scalar_program_array_string_literal_readiness_owner.pgy";
 import "direct_mir_scalar_program_returned_value_path_owner.pgy";
 import "direct_mir_scalar_program_direct_call_readiness_owner.pgy";
 import "direct_mir_scalar_program_logical_record_expression_readiness_owner.pgy";
@@ -223,7 +224,7 @@ func DirectMirScalarProgramOwnedArrayStringMoveBlockUsesLocal(
 func DirectMirScalarProgramOwnedArrayStringMoveSuccessorUseAbsent(
     ref storage: DirectMirScalarCfgProgramGraphStorage,
     ref expressions: DirectMirScalarProgramExpressionSet,
-    routine: Int, call_block: Int, local_row: Int
+    routine: Int, call_block: Int, local_row: Int, new_birth: Int, birth_block: Int
 ) -> Bool {
     let start: Int = DirectMirScalarProgramRoutinePartitionStart(
         storage.routines.block_counts, routine);
@@ -242,10 +243,21 @@ func DirectMirScalarProgramOwnedArrayStringMoveSuccessorUseAbsent(
         while edge < 2 {
             var next: Int = storage.blocks.succ_true[block];
             if edge == 1 { next = storage.blocks.succ_false[block]; }
-            if next < -1 || next == call_block { return false; }
+            if next < -1 { return false; }
             if next >= 0 {
                 if next < start || next >= start + count { return false; }
-                if !seen[next - start] {
+                if next == birth_block && new_birth >= 0 {
+                    // This call consumed the previous generation. A loop may
+                    // execute the same definition again, even in the call
+                    // block, only without reading the old descriptor first.
+                    var before: Int = storage.blocks.operation_starts[next];
+                    while before <= new_birth {
+                        if DirectMirScalarProgramOperationUsesLocal(
+                                storage, expressions, before, local_row) { return false; }
+                        before = before + 1;
+                    }
+                } else if next == call_block { return false; }
+                else if !seen[next - start] {
                     ArraySet(seen, next - start, true); ArrayPush(queue, next);
                 }
             }
@@ -260,7 +272,7 @@ func DirectMirScalarProgramOwnedArrayStringMoveCallLastUseReady(
     ref storage: DirectMirScalarCfgProgramGraphStorage,
     ref expressions: DirectMirScalarProgramExpressionSet,
     routine: Int, operation: Int, graph: Int, local_row: Int, call_block: Int,
-    definition: Int, definition_block: Int
+    definition: Int, definition_block: Int, consumed_by_call: Bool
 ) -> Bool {
     if call_block < 0 ||
         DirectMirScalarProgramExpressionGraphLocalUseCount(
@@ -288,8 +300,19 @@ func DirectMirScalarProgramOwnedArrayStringMoveCallLastUseReady(
     if definition_block == call_block && operation >= 0 && definition >= operation {
         return false;
     }
+    var new_birth: Int = -1;
+    if consumed_by_call {
+        let initializer: Int = storage.operations.expression_rows[definition];
+        if initializer >= 0 && storage.operations.secondary_expression_rows[definition] < 0 {
+            let root: Int = expressions.graph_roots[initializer];
+            if DirectMirScalarProgramArrayStringLiteralNodeReady(expressions, root) &&
+                ArrayLength(DirectMirScalarProgramArrayStringLiteralOperandRows(expressions, root)) == 0 {
+                new_birth = definition;
+            }
+        }
+    }
     return DirectMirScalarProgramOwnedArrayStringMoveSuccessorUseAbsent(
-        storage, expressions, routine, call_block, local_row);
+        storage, expressions, routine, call_block, local_row, new_birth, definition_block);
 }
 
 // Every return that reads the local must hand its storage to the result, and
@@ -365,7 +388,7 @@ func DirectMirScalarProgramOwnedArrayStringReturnTransferBlock(
                     expressions, graph, node) ||
                 !DirectMirScalarProgramOwnedArrayStringMoveCallLastUseReady(
                     storage, expressions, routine, -1, graph, local_row,
-                    block, definition, definition_block) {
+                    block, definition, definition_block, false) {
                 return -1;
             }
             if first_node < 0 { first_node = node; }

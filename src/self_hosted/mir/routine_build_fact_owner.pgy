@@ -48,7 +48,9 @@ func SelfMirInstructionLocalRefRowsAttachLane(
     while node <= view.root_id {
         let kind: Option<Int> = SemanticExpressionGraphNodeKind(view.graph, node);
         let text: Option<String> = SemanticExpressionGraphNodeText(view.graph, node);
-        if IsSome(kind) && IsSome(text) && UnwrapOption(kind) == AstExpressionNodeLeaf() {
+        if IsSome(kind) && IsSome(text) && UnwrapOption(kind) == AstExpressionNodeLeaf() &&
+            (node == view.root_id ||
+                !AstExpressionLeafIsMemberSelector(view.graph.arena.topology, node)) {
             let binding: Option<Int> = SelfMirRoutineLocalIndex(build, UnwrapOption(text));
             if IsSome(binding) {
                 let index: Int = UnwrapOption(binding);

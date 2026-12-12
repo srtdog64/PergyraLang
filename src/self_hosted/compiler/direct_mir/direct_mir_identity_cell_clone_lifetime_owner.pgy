@@ -2,7 +2,7 @@
 // can carry its backing into private locals, but only a proved independent
 // result can leave the frame or enter storage that another routine owns.
 import "scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
-import "scalar_cfg/direct_mir_scalar_cfg_local_ref_identity_owner.pgy";
+import "scalar_cfg/direct_mir_scalar_cfg_payload_match_binding_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_logical_record_expression_readiness_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_payload_enum_expression_kind_owner.pgy";
 import "direct_mir_array_storage_element_lifetime_owner.pgy";
@@ -179,8 +179,21 @@ func DirectMirIdentityCellCloneLoanClosureReady(
                             loan = loan || !DirectMirArrayStoragePlainType(
                                 plan, plan.program.expressions.node_types[node], 0);
                         } else if kind == DirectMirScalarProgramExprPayloadEnumMatch() {
-                            // The discriminant is scalar, but its case may bind a payload loan.
-                            loan = true;
+                            // The discriminant is a Bool. Only this case's payload
+                            // can borrow the scrutinee, even with several matches.
+                            let count: Int = DirectMirScalarCfgPayloadMatchBindingCount(
+                                plan, plan.program.expressions, node, graph_owners[graph],
+                                plan.program.expressions.graph_starts[graph]);
+                            if count < 0 { return false; }
+                            var field: Int = 0;
+                            while field < count {
+                                let binding: Int = plan.program.expressions.node_local_rows[node] + field;
+                                if !locals[binding] && !DirectMirArrayStoragePlainType(plan, plan.local_types[binding], 0) {
+                                    locals[binding] = true;
+                                    changed = true;
+                                }
+                                field = field + 1;
+                            }
                         } else if DirectMirOwnedStringObserverResultType(kind) == "" &&
                             kind != DirectMirScalarProgramExprStringClone() &&
                             kind != DirectMirScalarProgramExprIsSomePayloadEnum() &&
@@ -242,7 +255,6 @@ func DirectMirIdentityCellCloneLoanClosureReady(
                 let binding: Int = plan.value_local_rows[result];
                 if binding < 0 || SelfMirLocalRefParameterOrdinalForOwner(
                     plan.local_ref_value_ids[binding], plan.routines.source_syntax_ids[routine]) >= 0 { return false; }
-                loan_routines[routine] = true;
                 if !locals[binding] { locals[binding] = true; changed = true; }
             }
             operation = operation + 1;
@@ -260,10 +272,6 @@ func DirectMirIdentityCellCloneLoanClosureReady(
                     }
                     return_clones[return_graph] = true;
                 }
-                if DirectMirIdentityCellCloneGraphCarriesLoan(plan.program.expressions, nodes,
-                        plan.program.block_condition_expression_rows[block]) {
-                    loan_routines[routine] = true;
-                }
                 block = block + 1;
             }
             if loan_routines[routine] {
@@ -276,10 +284,7 @@ func DirectMirIdentityCellCloneLoanClosureReady(
                         let borrowed_formal: Bool = formal >= 0 &&
                             formal < plan.routines.parameter_counts[routine] &&
                             formals[plan.routines.parameter_starts[routine] + formal];
-                        let matched_payload: Bool = plan.local_ref_kinds[binding] ==
-                            DirectMirScalarCfgLocalRefMatchBinding() &&
-                            !DirectMirArrayStoragePlainType(plan, plan.local_types[binding], 0);
-                        if borrowed_formal || matched_payload {
+                        if borrowed_formal {
                             locals[binding] = true; changed = true;
                         }
                     }

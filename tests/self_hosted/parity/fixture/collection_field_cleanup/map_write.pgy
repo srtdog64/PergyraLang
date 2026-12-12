@@ -1,0 +1,14 @@
+func SetKey(inout m: HashMap<String, Int>) -> Void { MapSet(m, "key", 5); }
+func Consume(own m: HashMap<String, Int>) -> Int {
+    SetKey(m); if MapHas(m, "key") { return MapGet(m, "key"); }
+    return -1;
+}
+func Test(n: Int) -> Int {
+    if n == 0 { return 0; }
+    var m: HashMap<String, Int> = MapNew();
+    MapSet(m, "key", n);
+    if n == 1 { return 1; }
+    let seen: Int = Consume(m);
+    return seen + 1;
+}
+func Main() -> Void { Log(Test(0)); Log(Test(1)); Log(Test(2)); }

@@ -1,0 +1,16 @@
+struct Row { binding: Int; }
+func Sum(ref rows: Array<Int>) -> Int {
+    let item: Row = Row(4);
+    var total: Int = 0;
+    for write in rows {
+        total = total + write;
+    }
+    for binding in rows {
+        total = total + binding + item.binding;
+    }
+    return total;
+}
+func Main() -> Void {
+    var numbers: Array<Int> = [1, 2];
+    Log(Sum(numbers));
+}

@@ -1,6 +1,7 @@
 // How an owned local enters a direct call (its parameter carriage), and
 // whether a released local lent to a `ref` formal leaves through the result
 // or through an inout argument of the same call.
+import "direct_mir/scalar_program/direct_mir_scalar_program_hashmap_owner_handle_move_admission_owner.pgy";
 import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_hashmap_parameter_policy_owner.pgy";
@@ -61,6 +62,15 @@ func DirectMirOwnedLocalDirectCallCarriage(
             plan, plan.program.expressions, node, routine, graph_start,
             target, child, argument_ordinal) {
         return "";
+    }
+    // Admission proved the source dead and the callee confined. Only the
+    // physical cleanup stays in this frame on a nonterminal map transfer.
+    if carriage == "owner-handle" &&
+        DirectMirScalarProgramHashMapTypeReady(plan.routines.parameter_types[parameter_row]) {
+        let graph: Int = DirectMirExpressionRowContainingNode(plan.program.expressions, child);
+        if graph >= 0 && DirectMirMapTransferReturnBlock(plan, routine, graph) == -1 {
+            return "value-observed";
+        }
     }
     if carriage == "readonly-ref" || carriage == "value-result" ||
         carriage == "owner-handle" { return carriage; }

@@ -54,6 +54,11 @@ func DirectMirScalarCfgWireRangeScopesReady(
                 let is_leaf: Bool =
                     sequence.arena.topology.node_kinds[node] ==
                         AstExpressionNodeLeaf();
+                if is_leaf && AstExpressionLeafIsMemberSelector(sequence.arena.topology, node) {
+                    if direct_ref != "" { return false; }
+                    node = node + 1;
+                    continue;
+                }
                 let text: String = sequence.arena.node_texts[node];
                 var iteration_leaf: Bool = false;
                 if direct_ref != "" {

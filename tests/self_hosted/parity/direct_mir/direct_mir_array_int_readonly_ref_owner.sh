@@ -85,8 +85,6 @@ for negative in push set return copyout; do
         if [[ "$producer" == native ]]; then arguments+=(--native-pipeline); fi
         if [[ "$producer" == public-llvm ]]; then backend=llvm; fi
         arguments+=(--error-format=json)
-        expected_code=PGY_SEM_BORROW_ESCAPE
-        if [[ "$negative" == push || "$negative" == set ]]; then expected_code=PGY_SEM_BUILTIN_ARGS_INVALID; fi
         if (cd "$ROOT_DIR" && env -u PGY_NATIVE_PIPELINE "$PGY" "${arguments[@]}" \
             "$WORK_REL/$negative.pgy" "--backend=$backend" --opt=dev -o "$WORK_REL/$negative.$producer.exe") \
             >"$WORK_DIR/$negative.$producer.log" 2>&1; then
@@ -95,9 +93,8 @@ for negative in push set return copyout; do
         elif [[ -e "$WORK_DIR/$negative.$producer.exe" || ! -s "$WORK_DIR/$negative.$producer.log" ]]; then
             echo "[$LABEL] $producer failed without a clean diagnostic refusal: $negative" >&2
             source_failures=$((source_failures + 1))
-        elif ! grep -Fq "$expected_code" "$WORK_DIR/$negative.$producer.log" ||
-            { [[ "$expected_code" == PGY_SEM_BORROW_ESCAPE ]] &&
-              ! grep -Fq '"layer":"resource"' "$WORK_DIR/$negative.$producer.log"; }; then
+        elif ! python3 "$ROOT_DIR/tests/self_hosted/parity/direct_mir/direct_mir_array_int_readonly_ref_diagnostic.py" \
+                "$WORK_DIR/$negative.$producer.log" "$negative" "$producer"; then
             echo "[$LABEL] $producer rejected $negative for the wrong reason" >&2
             source_failures=$((source_failures + 1))
         fi

@@ -16,6 +16,9 @@ func DirectMirScalarCfgProgramExpressionRowReady(
             expected_type { return false; }
     var node: Int = start;
     while node < start + count {
+        if node != root && DirectMirCollectionFieldWriteReceiver(plan.program.expressions, node) >= 0 {
+            return false;
+        }
         if !DirectMirScalarCfgProgramExpressionIdentityReady(
                 plan, plan.program.expressions, node, routine, start
         ) { return false; }

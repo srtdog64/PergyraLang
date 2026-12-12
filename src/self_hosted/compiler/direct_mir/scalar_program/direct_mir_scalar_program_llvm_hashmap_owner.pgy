@@ -1,12 +1,14 @@
 // LLVM raw-runtime calls from normalized HashMap facts; no source reconstruction.
 import "direct_mir_scalar_program_hashmap_owner.pgy";
+import "direct_mir_scalar_program_llvm_logical_record_readonly_ref_member_argument_owner.pgy";
 import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_llvm_type_owner.pgy";
 import "direct_mir_scalar_program_llvm_hashmap_cleanup_owner.pgy";
 
 func DirectMirScalarProgramLlvmHashMapExpressionAt(
-    ref facts: DirectMirScalarProgramExpressionSet, node: Int,
-    result: String, values: Array<String>, graph_start: Int
+    ref facts: DirectMirScalarProgramExpressionSet, ref routines: DirectMirScalarCfgRoutinePartitionFact,
+    ref logical_record: DirectMirScalarProgramLogicalRecordFact, routine: Int, node: Int,
+    result: String, ref values: Array<String>, retired_edges: Int, graph_start: Int
 ) -> DirectMirScalarProgramLlvmStringExpression {
     let operation: String = DirectMirScalarProgramHashMapOperation(facts.node_kinds[node]);
     if operation == "" { return DirectMirScalarProgramLlvmStringExpressionMissing(); }
@@ -60,12 +62,11 @@ func DirectMirScalarProgramLlvmHashMapExpressionAt(
             ToString(facts.node_parameter_ordinals[rows[0]]) + ".local";
     } else if facts.node_kinds[rows[0]] ==
             DirectMirScalarProgramExprLogicalRecordMember() {
-        // Readiness admits only reads here; they see the member's buckets
-        // through a copy of its header.
-        receiver = result + ".receiver";
-        output = "  " + receiver + " = alloca " + storage_type + ", align 8\n" +
-            "  store " + storage_type + " " + operands[0] + ", ptr " +
-            receiver + ", align 8\n";
+        let address: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmLogicalRecordMemberCallArgument(
+            facts, routines, logical_record, routine, rows[0], result);
+        if !address.valid { return invalid; }
+        receiver = address.value;
+        output = address.instructions;
     } else { return invalid; }
     if operation == "MapSize" {
         output = output + "  " + result + ".raw = call i32 @" + function_name + "(ptr " + receiver + ")\n" +
@@ -97,10 +98,17 @@ func DirectMirScalarProgramLlvmHashMapExpressionAt(
         output = output + "  call void @" + function_name + "(" + arguments + ")\n";
         return DirectMirScalarProgramLlvmStringExpression(true, true, output, "");
     }
+    var retire: String = "";
+    if retired_edges == 1 || retired_edges == 3 {
+        retire = "  call void @free(ptr " + operands[1] + ")\n";
+    }
+    if retired_edges == 2 || retired_edges == 3 {
+        retire = retire + "  call void @free(ptr " + operands[2] + ")\n";
+    }
     let value_storage: String = result + ".value";
     if operation == "MapSet" && runtime.value_type == "String" {
         output = output + "  call void @" + function_name + "(" + arguments + ", ptr " + operands[2] + ")\n";
-        return DirectMirScalarProgramLlvmStringExpression(true, true, output, "");
+        return DirectMirScalarProgramLlvmStringExpression(true, true, output + retire, "");
     }
     output = output + "  " + value_storage + " = alloca " + runtime.value_storage_type + ", align 8\n";
     var stored: String = "zeroinitializer";
@@ -115,7 +123,7 @@ func DirectMirScalarProgramLlvmHashMapExpressionAt(
     arguments = arguments + ", ptr " + value_storage;
     if runtime.value_type != "String" { arguments = arguments + ", " + size; }
     output = output + "  call void @" + function_name + "(" + arguments + ")\n";
-    if operation == "MapSet" { return DirectMirScalarProgramLlvmStringExpression(true, true, output, ""); }
+    if operation == "MapSet" { return DirectMirScalarProgramLlvmStringExpression(true, true, output + retire, ""); }
     var loaded: String = result;
     if runtime.value_type == "Int" { loaded = result + ".raw"; }
     output = output + "  " + loaded + " = load " + runtime.value_storage_type + ", ptr " + value_storage + ", align 8\n";

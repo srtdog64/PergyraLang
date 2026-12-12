@@ -1,0 +1,40 @@
+func Observe(view: Slice<String>) -> Bool {
+    let item = view[0];
+    return item != "";
+}
+
+func Check(names: Array<String>) -> Bool {
+    return Observe(names.Slice(0, ArrayLength(names)));
+}
+
+func Add(inout names: Array<String>, i: Int) -> Void {
+    ArrayPushOwnedString(names, ToString(i));
+}
+
+func Fill(inout names: Array<String>, i: Int) -> Bool {
+    Add(names, i);
+    return i < 2;
+}
+
+func Consume(own names: Array<String>) -> Void {
+    Log(ArrayLength(names));
+    ArrayDropOwnedStrings(names);
+}
+
+func Run(limit: Int) -> Int {
+    var i = 0;
+    while i < limit {
+        var names: Array<String> = [];
+        if !Fill(names, i) { return -1; }
+        if !Check(names) { return -2; }
+        Consume(names);
+        i = i + 1;
+    }
+    return i;
+}
+
+func Main() -> Void {
+    Log(Run(0));
+    Log(Run(1));
+    Log(Run(3));
+}

@@ -55,7 +55,7 @@ func DirectMirScalarProgramCStringCollectionMaterialization(
             UnwrapOption(projection_opt);
         output = Concat(output, DirectMirScalarProgramCStringArrayStorageBlock(
             plan.program.array_string_abi, projection,
-            DirectMirCollectionOwnershipBackingCopiesReached(plan.program.collection_ownership)));
+            DirectMirCollectionOwnershipBackingCopiesReached(plan)));
     }
     if plan.program.runtime_abi.process_args_id != 0 {
         let projection: DirectMirArrayStringAbiProjection =

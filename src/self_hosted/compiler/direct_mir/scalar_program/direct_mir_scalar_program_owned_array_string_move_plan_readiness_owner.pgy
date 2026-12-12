@@ -10,11 +10,23 @@ func DirectMirScalarProgramOwnedArrayStringMoveReadyForPlan(
         plan.program.owned_array_string_move, plan.program.array_string_abi) {
         return false;
     }
+    // A canonical empty move receipt must not erase a split transfer.
+    var row: Int = 0;
+    while row < ArrayLength(plan.program.collection_ownership.handoffs) {
+        let operation: Int = plan.program.collection_ownership.handoffs[row].move_operation;
+        if operation >= 0 && !DirectMirCollectionOwnershipSplitCallMatches(
+                plan.program.collection_ownership.routine_ordinals[row],
+                plan.program.collection_ownership.local_rows[row], operation,
+                plan.program.owned_array_string_move.caller_routines,
+                plan.program.owned_array_string_move.local_rows,
+                plan.program.owned_array_string_move.call_operation_rows) { return false; }
+        row = row + 1;
+    }
     if !plan.program.owned_array_string_move.present { return true; }
     // Borrow the owned fields for this call; no aggregate alias escapes the plan.
     return plan.program.owned_array_string_move.coverage.input_digest ==
         DirectMirScalarProgramOwnedArrayStringMoveCoverageInputDigest(
-            plan.valid, plan.program.expressions, plan.routines.block_counts,
+            plan.valid, plan.program.collection_ownership.digest, plan.program.expressions, plan.routines.block_counts,
             plan.routines.operation_counts, plan.routines.local_counts,
             plan.local_types, plan.value_local_rows, plan.block_operation_starts,
             plan.block_operation_counts, plan.block_succ_true, plan.block_succ_false,

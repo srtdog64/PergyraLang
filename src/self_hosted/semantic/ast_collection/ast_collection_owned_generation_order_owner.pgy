@@ -1,6 +1,7 @@
 // A lexical loop-local definition starts a new storage generation. This owner
 // proves event scope only; storage and element authority remain with their owners.
 import "ast_collection_definition_fact_owner.pgy";
+import "ast_collection_exclusive_branch_separation_owner.pgy";
 import "../ast_local_binding_fact_owner.pgy";
 import "ast_collection_call_retirement_owner.pgy";
 import "ast_collection_repeated_local_generation_owner.pgy";
@@ -80,6 +81,18 @@ func SemanticAstCollectionOwnRetirementVisibleAtUse(
     ref artifact: AstTreeArtifact, retirement: Int, use_id: Int,
     fresh_generation: Bool
 ) -> Bool {
+    // A bare call in another arm cannot retire this argument in the same
+    // pass. Re-entry and deferred execution need their own ordering proof.
+    if retirement > 0 && retirement < use_id && use_id < artifact.count &&
+        SemanticAstCollectionCallRetirementSite(artifact, retirement) == retirement &&
+        SemanticAstCollectionCallRetirementSite(artifact, use_id) == use_id &&
+        !SemanticAstCollectionFormalEffectSyntaxIsDeferred(artifact, retirement) &&
+        !SemanticAstCollectionFormalEffectSyntaxIsDeferred(artifact, use_id) &&
+        artifact.arena.kinds[retirement] == TypedAstKindBareCallStmtTag() &&
+        artifact.arena.kinds[use_id] == TypedAstKindBareCallStmtTag() &&
+        SemanticAstCollectionExclusiveOtherBranch(artifact, retirement, use_id) {
+        return false;
+    }
     // A fresh generation may leave its loop body; an older binding is scoped
     // only by a tail that exits the function, so no later iteration exists.
     let scope: Int = SemanticAstCollectionTerminatingRetirementScope(artifact, retirement, !fresh_generation);

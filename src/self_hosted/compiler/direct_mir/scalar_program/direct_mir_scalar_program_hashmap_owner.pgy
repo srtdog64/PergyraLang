@@ -1,6 +1,6 @@
 // Concrete HashMap call facts consumed by the existing scalar-program planner.
 import "direct_mir_scalar_program_builtin_signature_fact_owner.pgy";
-import "direct_mir_scalar_program_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_typed_record_member_path_owner.pgy";
 import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
 import "../../../semantic/builtin_signature_owner.pgy";
 import "../../../codegen/runtime_abi/hashmap_llvm_runtime_owner.pgy";
@@ -84,32 +84,11 @@ func DirectMirScalarProgramHashMapArgumentRows(
     return rows;
 }
 
-// A HashMap read leaves the map unchanged, so its receiver may be a record
-// member: C takes the member's address, and LLVM reads through a stack copy
-// of the map header (the buckets stay shared). Writes need the record's own
-// storage and stay limited to a Local or Parameter receiver.
+// Typed member reads and MapSet share the record path. Only the CFG can
+// establish a writable binding and the lifetime plan owns retirement.
 func DirectMirScalarProgramHashMapReadOperation(operation: String) -> Bool {
     return operation == "MapGet" || operation == "MapHas" ||
         operation == "MapSize" || operation == "MapKeys";
-}
-
-// The member chain must end at a Local or Parameter, so the C member path
-// is an lvalue and the LLVM member value is a load of named storage. A
-// member of a call result or other temporary has no storage to read.
-func DirectMirScalarProgramHashMapMemberReceiverReady(
-    ref facts: DirectMirScalarProgramExpressionSet, receiver: Int
-) -> Bool {
-    var root: Int = receiver;
-    while facts.node_kinds[root] ==
-            DirectMirScalarProgramExprLogicalRecordMember() {
-        let parent: Int = facts.node_lefts[root];
-        if parent < 0 || parent >= root ||
-            facts.node_member_ordinals[root] < 0 { return false; }
-        root = parent;
-    }
-    return root < receiver &&
-        (facts.node_kinds[root] == DirectMirScalarProgramExprLocal() ||
-         facts.node_kinds[root] == DirectMirScalarProgramExprParameter());
 }
 
 func DirectMirScalarProgramHashMapCloneTypeReady(type_name: String) -> Bool {
@@ -140,7 +119,7 @@ func DirectMirScalarProgramHashMapNodeReady(
         let receiver_kind: Int = facts.node_kinds[receiver];
         return receiver_kind == DirectMirScalarProgramExprLocal() ||
             receiver_kind == DirectMirScalarProgramExprParameter() ||
-            DirectMirScalarProgramHashMapMemberReceiverReady(facts, receiver);
+            DirectMirTypedRecordMemberPathFromExpression(facts, 0, receiver, receiver).root >= 0;
     }
     if literal != "" { return false; }
     let protocol: SemanticExpressionGraphCollectionCallProtocolFact =
@@ -158,9 +137,8 @@ func DirectMirScalarProgramHashMapNodeReady(
         type_row = rows[0];
         let receiver_kind: Int = facts.node_kinds[rows[0]];
         if receiver_kind == DirectMirScalarProgramExprLogicalRecordMember() {
-            if !DirectMirScalarProgramHashMapReadOperation(operation) ||
-                !DirectMirScalarProgramHashMapMemberReceiverReady(
-                    facts, rows[0]) { return false; }
+            if (!DirectMirScalarProgramHashMapReadOperation(operation) && operation != "MapSet") ||
+                DirectMirTypedRecordMemberPathFromExpression(facts, 0, rows[0], rows[0]).root < 0 { return false; }
         } else if receiver_kind != DirectMirScalarProgramExprLocal() &&
             receiver_kind != DirectMirScalarProgramExprParameter() { return false; }
     }

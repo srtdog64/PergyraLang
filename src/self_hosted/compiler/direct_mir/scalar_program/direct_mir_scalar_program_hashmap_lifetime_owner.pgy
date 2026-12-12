@@ -1,4 +1,6 @@
 // HashMap lifetime proof for fresh locals and admitted parameter carriage.
+import "direct_mir_scalar_program_array_string_storage_sharing_owner.pgy";
+import "direct_mir_scalar_program_expression_consumer_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir_scalar_program_hashmap_owner.pgy";
 import "direct_mir_scalar_program_hashmap_expression_location_owner.pgy";
@@ -102,7 +104,7 @@ func DirectMirScalarProgramCollectionCloneOwnersReady(
             plan.program.expressions.node_types[node] == CompilerAbiLayoutArrayBoolTypeName();
         if map_clone || bool_clone {
             let graph: Int =
-                DirectMirScalarProgramHashMapExpressionRowContainingNode(
+                DirectMirExpressionRowContainingNode(
                     plan.program.expressions, node);
             if graph < 0 || !DirectMirScalarProgramHashMapConstructorPathReady(
                     plan.program.expressions, node, graph) { return false; }
@@ -223,7 +225,11 @@ func DirectMirScalarProgramHashMapLifetimeReadyForPlan(
                         plan.block_operation_starts,
                         plan.block_operation_counts, operation) !=
                         plan.routines.block_starts[result_routine] {
-                    return false;
+                    // Both backends initialize this slot to the runtime's empty
+                    // descriptor. A later birth may not overwrite a live one.
+                    if root_kind != DirectMirScalarProgramExprMapNew() ||
+                        lifetime.local_modes[result_local] != 7 || lifetime.transferred[result_local] ||
+                        DirectMirScalarProgramOperationInCycle(plan, operation, -1) { return false; }
                 }
                 ArraySet(creations, result_local,
                     creations[result_local] + 1);

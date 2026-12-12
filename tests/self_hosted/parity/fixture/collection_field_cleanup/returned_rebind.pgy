@@ -1,0 +1,13 @@
+struct Book {
+    names: Array<String>;
+}
+func Put(book: Book, name: String) -> Book {
+    ArrayPushOwnedString(book.names, name);
+    return book;
+}
+func Main() -> Void {
+    var book = Book(["before"]);
+    book = Put(book, "new");
+    Log(book.names[0]);
+    Log(book.names[1]);
+}

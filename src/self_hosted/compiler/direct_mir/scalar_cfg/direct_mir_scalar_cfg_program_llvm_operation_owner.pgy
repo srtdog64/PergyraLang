@@ -111,7 +111,7 @@ func DirectMirScalarCfgProgramLlvmOperation(
         return output;
     }
     if kind == DirectMirScalarCfgOpExpressionStatement() {
-        if !DirectMirOwnedStatementRetiresFreshRoot(plan.program.expressions, kind, expression_row) { return output; }
+        if !DirectMirOwnedStatementRetiresFreshRoot(plan.program.expressions, lifetime.fresh_returns, kind, expression_row) { return output; }
         return output + "  call void @free(ptr " + expression.value + ")\n";
     }
     if kind == DirectMirScalarCfgOpArrayStringValueResultPush() {
@@ -153,6 +153,6 @@ func DirectMirScalarCfgProgramLlvmOperation(
         return output + ", align " + storage_align + "\n";
     }
     return DirectMirScalarCfgProgramLlvmLogLineOperation(
-        plan, operation, formatted_print, int_line_format,
+        plan, lifetime, operation, formatted_print, int_line_format,
         string_line_format, expression_row, expression, output);
 }

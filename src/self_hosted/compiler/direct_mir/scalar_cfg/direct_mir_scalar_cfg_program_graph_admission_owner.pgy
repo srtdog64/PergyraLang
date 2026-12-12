@@ -117,12 +117,14 @@ func DirectMirScalarCfgProgramGraphPlanAdmission(ref admitted: MirMachineLayerAd
             route.logical_record, route.payload_free_enum,
             route.referenced_enum, route.opaque_readonly_zones
         );
+    let ownership: DirectMirScalarProgramCollectionOwnershipTransitionFact =
+        DirectMirScalarProgramCollectionOwnershipTransitionFactSealOrDie(routine_state.collection_ownership);
     let preparation: DirectMirScalarCfgProgramExtensionPreparation = DirectMirScalarCfgProgramExtensionPreparationFromOwners(
-            admitted, route, callables, routine_state.storage,
+            admitted, route, callables, routine_state.storage, ownership,
             routine_state.expressions, routine_state.option_int_abi,
             routine_state.result_abi, routine_state.option_string_abi, routine_state.option_bool_abi);
     let program: DirectMirScalarCfgProgramExtensionFact = DirectMirScalarCfgProgramExtensionFromPreparation(
-            preparation, routine_state.collection_ownership,
+            preparation, ownership,
             routine_state.storage.blocks.condition_expression_rows,
             routine_state.storage.operations.expression_rows,
             routine_state.storage.operations.secondary_expression_rows,

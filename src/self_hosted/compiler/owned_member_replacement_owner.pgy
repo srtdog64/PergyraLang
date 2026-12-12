@@ -58,7 +58,7 @@ func DirectMirOwnedResultRebindSource(
 // An observation may carry the current descriptor through a member path
 // until a scalar is computed. It cannot leave an alias across a later store.
 func DirectMirOwnedRecordScalarObservation(
-    ref plan: DirectMirScalarCfgGraphPlan, graph: Int, local_row: Int
+    ref plan: DirectMirScalarCfgGraphPlan, graph: Int, local_row: Int, logging: Bool
 ) -> Bool {
     let uses: Int = DirectMirScalarProgramExpressionGraphLocalUseCount(plan.program.expressions, graph, local_row);
     if uses <= 0 { return true; }
@@ -78,9 +78,13 @@ func DirectMirOwnedRecordScalarObservation(
             if child < start || child >= node { return false; }
             if carried[child - start] {
                 let scalar: Bool = SemanticAstCollectionAggregateStorageFreeScalarField(plan.program.expressions.node_types[node]);
+                // A logged element is consumed before the next store. A binding
+                // or return of that same String could outlive the generation.
+                let logged: Bool = logging && node == plan.program.expressions.graph_roots[graph] &&
+                    kind == DirectMirScalarProgramExprArrayStringIndex();
                 if arg != 0 || (kind != DirectMirScalarProgramExprLogicalRecordMember() &&
-                        !(scalar && DirectMirArrayStorageReceiverObserves(kind, false))) { return false; }
-                keeps_storage = !scalar;
+                        !logged && !(scalar && DirectMirArrayStorageReceiverObserves(kind, false))) { return false; }
+                keeps_storage = !scalar && !logged;
             }
             arg = arg + 1;
         }
@@ -131,15 +135,15 @@ func DirectMirOwnedResultRebindSeed(
                 plan.operation_right_locals[operation] == local_row ||
                 (kind != DirectMirScalarCfgOpPhiValue() && ((left >= 0 && plan.value_local_rows[left] == local_row) ||
                     (right >= 0 && plan.value_local_rows[right] == local_row))) ||
-                (!DirectMirOwnedRecordScalarObservation(plan, graph, local_row) &&
+                (!DirectMirOwnedRecordScalarObservation(plan, graph, local_row, kind == DirectMirScalarCfgOpExpressionLog()) &&
                  !DirectMirConstructorHandoffGraphConfined(plan, graph, routine, local_row, true, true, preserving)) ||
-                !DirectMirOwnedRecordScalarObservation(plan, dest, local_row) {
+                !DirectMirOwnedRecordScalarObservation(plan, dest, local_row, false) {
                 return -1;
             }
             operation = operation + 1;
         }
-        if !DirectMirOwnedRecordScalarObservation(plan, plan.program.block_condition_expression_rows[block], local_row) ||
-            !DirectMirOwnedRecordScalarObservation(plan, plan.program.block_return_expression_rows[block], local_row) { return -1; }
+        if !DirectMirOwnedRecordScalarObservation(plan, plan.program.block_condition_expression_rows[block], local_row, false) ||
+            !DirectMirOwnedRecordScalarObservation(plan, plan.program.block_return_expression_rows[block], local_row, false) { return -1; }
         block = block + 1;
     }
     return seed;

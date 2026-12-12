@@ -1,0 +1,23 @@
+// A Log, or an expression statement that discards its value, is the one use
+// of its graph root: it writes or drops the text and keeps nothing, so a
+// fresh String root is released right after the statement.
+import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_op_code_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_expression_fact_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_expression_kind_id_owner.pgy";
+
+func DirectMirOwnedStatementRetiresFreshRoot(
+    ref expressions: DirectMirScalarProgramExpressionSet, ref fresh_returns: Array<Bool>,
+    operation_kind: Int, graph: Int
+) -> Bool {
+    if (operation_kind != DirectMirScalarCfgOpExpressionLog() && operation_kind != DirectMirScalarCfgOpExpressionStatement()) ||
+        graph < 0 || graph >= ArrayLength(expressions.graph_roots) { return false; }
+    let root: Int = expressions.graph_roots[graph];
+    if expressions.node_types[root] != CompilerAbiLayoutStringTypeName() { return false; }
+    let kind: Int = expressions.node_kinds[root];
+    if kind != DirectMirScalarProgramExprDirectCall() { return DirectMirScalarProgramFreshStringExpressionKind(kind); }
+    let callee: Int = expressions.node_callable_rows[root];
+    if callee < 0 || callee >= ArrayLength(fresh_returns) {
+        Die("direct MIR discarded String call lacks its result lifetime");
+    }
+    return fresh_returns[callee];
+}

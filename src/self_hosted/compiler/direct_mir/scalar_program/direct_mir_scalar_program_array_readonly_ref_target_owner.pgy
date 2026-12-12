@@ -1,5 +1,6 @@
 // Routine-partition identity for admitted read-only array parameters.
 
+import "direct_mir_scalar_program_owned_frame_parameter_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_routine_partition_fact_owner.pgy";
 import "direct_mir_scalar_program_array_readonly_ref_policy_owner.pgy";
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
@@ -35,7 +36,9 @@ func DirectMirScalarProgramReadonlyArrayReborrowAt(
     let row: Int = routines.parameter_starts[routine] + ordinal;
     let type_name: String = routines.parameter_types[row];
     let carriage: String = routines.parameter_carriages[row];
-    return (carriage == "readonly-ref" || carriage == "value-result" || carriage == "value") &&
+    return (carriage == "readonly-ref" || carriage == "value-result" || carriage == "value" ||
+        DirectMirScalarProgramOwnedFrameParameterAt(
+            routines, logical_record, routine, ordinal)) &&
         DirectMirScalarProgramReadonlyArrayTypeWithLayoutReady(logical_record, type_name);
 }
 

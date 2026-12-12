@@ -50,7 +50,8 @@ for backend in ['c', 'llvm']:
     require(built.returncode == 0, backend + ' replacement proof did not compile')
     executed = run(backend + '.mode-proof.run', [exe], timeout=10)
     require(executed.returncode == 0 and executed.stderr == b'' and
-            executed.stdout == b'true\ntrue\nfalse\nfalse\nfalse\ntrue\nfalse\nfalse\ntrue\ntrue\n',
+            executed.stdout == (b'true\ntrue\nfalse\nfalse\nfalse\ntrue\nfalse\nfalse\ntrue\ntrue\n'
+                                b'true\nfalse\nfalse\nfalse\ntrue\nfalse\nfalse\nfalse\nfalse\nfalse\n'),
             backend + ' missing/forged replacement authority was accepted')
 
 mir = work / 'exits.mir.json'
@@ -289,16 +290,19 @@ for backend, extension in [('c', 'c'), ('llvm', 'll')]:
     rejected = run(backend + '.unknown-replacement', [driver, '--mir-json-backend=' + backend,
                    unknown_replacement.relative_to(root), '-o', unknown.relative_to(root)])
     require(rejected.returncode != 0 and not unknown.exists() and
-            b'replacement requires its admitted ownership row' in rejected.stdout + rejected.stderr,
+            b'Array<String> cleanup requires an admitted ownership row: routine=0 local=0' in rejected.stdout + rejected.stderr,
             backend + ' guessed ownership for an unproved replacement')
     for mutation, source in mutations:
         artifact = work / (mutation + '.' + extension)
         rejected = run(backend + '.' + mutation,
                        [driver, '--mir-json-backend=' + backend, source.relative_to(root), '-o', artifact.relative_to(root)])
+        reason = {
+            'missing-borrowed-owner': b'Array<String> replacement requires its admitted ownership row',
+            'unsupported-entrypoint': b'stage=entrypoint routine=0 name=Main parameter=-1 type=Bool',
+        }[mutation]
         require(rejected.returncode != 0 and not artifact.exists() and
-                (b'CODEGEN ERROR:' in rejected.stdout + rejected.stderr or
-                 b'MIR-LOWER ERROR:' in rejected.stdout + rejected.stderr),
-                backend + ' accepted ' + mutation)
+                reason in rejected.stdout + rejected.stderr,
+                backend + ' accepted or misdiagnosed ' + mutation)
 
 (work / 'result.json').write_text(json.dumps(summary, indent=2) + '\n')
 print(f'[collection-replacement] PASS: installed C/LLVM, RHS-before-release, exits, constructor handoff, leak controls and negative checks; evidence={work}')

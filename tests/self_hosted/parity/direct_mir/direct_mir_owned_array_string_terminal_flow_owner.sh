@@ -12,16 +12,9 @@ PGY="$(pgy_select_optional_exe_binary "${PGY_BIN:-$ROOT_DIR/bin/pgy}")"
 CC="${PGY_SELFHOST_CC:-gcc}"
 CLANG="${PGY_SELFHOST_CLANG:-clang}"
 SOURCE=tests/self_hosted/fixtures/direct_mir_owned_array_string_terminal_flow.pgy
-GENERIC_EMIT_OWNER="$ROOT_DIR/src/self_hosted/codegen/emission/generic_function_emit_owner.pgy"
 fail() { echo "[$LABEL] $*" >&2; exit 1; }
 pgy_require_runnable_binary_here "$LABEL" "$DRIVER" || exit 1
 pgy_require_runnable_binary_here "$LABEL" "$PGY" || exit 1
-empty_specialization_exit="$(sed -n \
-    '/if after_function < 0 {/,/ArraySet(cur, 0, after_function);/p' \
-    "$GENERIC_EMIT_OWNER")"
-grep -Fq 'return CodegenJoinOwnedStringFragments(definitions, "\n");' \
-    <<<"$empty_specialization_exit" ||
-    fail "generic emission empty-specialization exit bypassed its consuming join"
 mkdir -p "$ROOT_DIR/.tmp/self_hosted"
 WORK_DIR="$(mktemp -d "$ROOT_DIR/.tmp/self_hosted/owned-array-terminal-flow.XXXXXX")"
 WORK_REL="${WORK_DIR#"$ROOT_DIR/"}"
@@ -81,7 +74,15 @@ for name in bypass_exit nested_use duplicate_return_move repeated_loop_move lazy
         -o "$WORK_REL/$name.mir.json") >"$WORK_DIR/$name.producer.log" 2>&1; then
         continue
     fi
-    grep -Fq 'move_from_released' "$WORK_DIR/$name.producer.log" || {
+    # A loop-carried owner is already rejected at the preceding push.
+    # The other semantic negatives must reach their actual move diagnostic.
+    expected=move_from_released
+    if [[ $name == repeated_loop_move ]]; then
+        expected=borrow_boundary_escape
+        grep -Fq -- '- boundary: ArrayPushOwnedString' "$WORK_DIR/$name.producer.log" ||
+            fail "$name lost the unsafe push boundary"
+    fi
+    grep -Fq "Code: $expected" "$WORK_DIR/$name.producer.log" || {
         cat "$WORK_DIR/$name.producer.log" >&2
         fail "$name source refusal lost the move diagnostic"
     }

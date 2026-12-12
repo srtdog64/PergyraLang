@@ -27,6 +27,7 @@ func DirectMirScalarProgramOwnedArrayStringMoveFactFromProgram(
     ref callables: DirectMirScalarCfgProgramCallableInventory,
     ref storage: DirectMirScalarCfgProgramGraphStorage,
     ref expressions: DirectMirScalarProgramExpressionSet,
+    ref ownership: DirectMirScalarProgramCollectionOwnershipTransitionFact,
     ref abi: DirectMirScalarProgramArrayStringAbiFact
 ) -> DirectMirScalarProgramOwnedArrayStringMoveFact {
     if !callables.valid || !storage.values.valid || !storage.blocks.valid ||
@@ -119,7 +120,7 @@ func DirectMirScalarProgramOwnedArrayStringMoveFactFromProgram(
     }
     let coverage: DirectMirScalarProgramOwnedArrayStringMoveCoverageFact =
         DirectMirScalarProgramOwnedArrayStringMoveCoverageFromProgram(
-            storage, expressions, caller_routines, call_operations,
+            storage, expressions, ownership, caller_routines, call_operations,
             call_expressions, moved_locals, callables_used,
             parameter_ordinals, abi_layout_ids);
     if !DirectMirScalarProgramOwnedArrayStringMoveCoverageReady(

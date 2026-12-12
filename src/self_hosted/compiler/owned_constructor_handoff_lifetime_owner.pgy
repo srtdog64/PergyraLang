@@ -220,11 +220,11 @@ func DirectMirConstructorHandoffFieldRecipe(
     if type_name != CompilerAbiLayoutArrayStringTypeName() { return -2; }
     let transition: Int = DirectMirScalarProgramCollectionOwnershipTransitionRow(
         plan.program.collection_ownership, routine, local_row);
-    if transition < 0 || plan.program.collection_ownership.constructor_handoffs[transition].operation != operation {
+    if transition < 0 || plan.program.collection_ownership.handoffs[transition].constructor_operation != operation {
         return -2;
     }
     if !DirectMirConstructorHandoffSourceConfined(plan, routine, local_row, operation) { return -2; }
-    let state: Int = plan.program.collection_ownership.constructor_handoffs[transition].element_state;
+    let state: Int = plan.program.collection_ownership.handoffs[transition].element_state;
     var mode: Int = 5;
     if state == DirectMirCollectionOwnershipStateOwned() { mode = 6; }
     ArrayPush(sources, local_row);
@@ -238,8 +238,8 @@ func DirectMirOwnedConstructorHandoffs(
     inout local_recipes: Array<Int>, inout release: DirectMirOwnedStorageReleasePlan
 ) -> Void {
     var row: Int = 0;
-    while row < ArrayLength(plan.program.collection_ownership.constructor_handoffs) {
-        let operation: Int = plan.program.collection_ownership.constructor_handoffs[row].operation;
+    while row < ArrayLength(plan.program.collection_ownership.handoffs) {
+        let operation: Int = plan.program.collection_ownership.handoffs[row].constructor_operation;
         let source: Int = plan.program.collection_ownership.local_rows[row];
         if operation >= 0 {
             let routine: Int = plan.program.collection_ownership.routine_ordinals[row];

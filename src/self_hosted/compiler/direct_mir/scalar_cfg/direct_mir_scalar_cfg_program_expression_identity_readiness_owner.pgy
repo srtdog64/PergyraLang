@@ -1,5 +1,6 @@
+import "direct_mir_scalar_cfg_payload_match_binding_owner.pgy";
 // Cross-link local, formal-parameter, and direct-call identities to partitions.
-import "direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_collection_field_target_owner.pgy";
 import "direct_mir_scalar_cfg_program_direct_call_carriage_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_set_string_value_result_target_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_readonly_ref_target_owner.pgy";
@@ -23,6 +24,8 @@ func DirectMirScalarCfgProgramExpressionIdentityReady(ref plan: DirectMirScalarC
         return ordinal >= 0 && ordinal < plan.routines.parameter_counts[routine] &&
             plan.routines.parameter_carriages[plan.routines.parameter_starts[routine] + ordinal] == "owner-handle";
     }
+    let member: Int = DirectMirCollectionFieldWriteReceiver(facts, node);
+    if member >= 0 { return DirectMirCollectionFieldWritePath(plan, routine, graph_start, member).root >= 0; }
     if kind == DirectMirScalarProgramExprMapSet() || kind == DirectMirScalarProgramExprMapRemove() {
         let operands: Array<Int> = DirectMirScalarProgramHashMapArgumentRows(facts, node);
         if ArrayLength(operands) == 0 || operands[0] < graph_start || operands[0] >= node { return false; }
@@ -33,31 +36,7 @@ func DirectMirScalarCfgProgramExpressionIdentityReady(ref plan: DirectMirScalarC
                 plan, routine, facts.node_parameter_ordinals[operands[0]]);
     }
     if kind == DirectMirScalarProgramExprPayloadEnumMatch() {
-        let left: Int = facts.node_lefts[node]; if left < graph_start || left >= node { return false; }
-        let enum_row: Int = DirectMirScalarProgramReferencedEnumRow(
-            plan.program.referenced_enum, facts.node_types[left]);
-        let ordinal: Int = facts.node_member_ordinals[node];
-        if enum_row < 0 || ordinal < 0 || ordinal >=
-                plan.program.referenced_enum.variant_counts[enum_row] { return false; }
-        let variant: Int = plan.program.referenced_enum.variant_starts[enum_row] + ordinal;
-        let arity: Int = plan.program.referenced_enum.variant_param_counts[variant];
-        let binding: Int = facts.node_local_rows[node];
-        if arity == 0 { return binding == -1; }
-        let start: Int = plan.routines.local_starts[routine];
-        let end: Int = start + plan.routines.local_counts[routine];
-        if binding < start || arity < 0 || binding > end - arity { return false; }
-        var parameter: Int = 0;
-        while parameter < arity {
-            let local_row: Int = binding + parameter;
-            if plan.local_ref_kinds[local_row] != DirectMirScalarCfgLocalRefMatchBinding() ||
-                plan.local_types[local_row] != plan.program.referenced_enum.variant_param_types[
-                    plan.program.referenced_enum.variant_param_type_starts[variant] + parameter] ||
-                plan.local_ref_syntax_ids[local_row] != plan.local_ref_syntax_ids[binding] + parameter {
-                return false;
-            }
-            parameter = parameter + 1;
-        }
-        return true;
+        return DirectMirScalarCfgPayloadMatchBindingCount(plan, facts, node, routine, graph_start) >= 0;
     }
     if kind == DirectMirScalarProgramExprLocal() {
         let local_start: Int = plan.routines.local_starts[routine]; let local_end: Int = local_start + plan.routines.local_counts[routine];
@@ -87,12 +66,8 @@ func DirectMirScalarCfgProgramExpressionIdentityReady(ref plan: DirectMirScalarC
     if kind == DirectMirScalarProgramExprSetStringAdd() || kind == DirectMirScalarProgramExprArrayStringPushOwned() {
         let left: Int = facts.node_lefts[node];
         if left < graph_start || left >= node { return false; }
-        if facts.node_kinds[left] == DirectMirScalarProgramExprLocal() {
-            return true;
-        }
-        if facts.node_kinds[left] != DirectMirScalarProgramExprParameter() {
-            return false;
-        }
+        if facts.node_kinds[left] == DirectMirScalarProgramExprLocal() { return true; }
+        if facts.node_kinds[left] != DirectMirScalarProgramExprParameter() { return false; }
         if kind == DirectMirScalarProgramExprSetStringAdd() {
             return DirectMirScalarProgramSetStringValueResultAt(
                 plan, routine, facts.node_parameter_ordinals[left]);

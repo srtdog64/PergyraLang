@@ -205,11 +205,3 @@ func DirectMirScalarProgramEnumExhaustiveMatchFallthroughReadinessCode(
     if unreachable[fallthrough - first] != 1 { return 3; }
     return 0;
 }
-
-func DirectMirScalarProgramEnumExhaustiveMatchFallthroughReady(
-    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, fallthrough: Int,
-    ref unreachable: Array<Int>
-) -> Bool {
-    return DirectMirScalarProgramEnumExhaustiveMatchFallthroughReadinessCode(
-        plan, routine, fallthrough, unreachable) == 0;
-}

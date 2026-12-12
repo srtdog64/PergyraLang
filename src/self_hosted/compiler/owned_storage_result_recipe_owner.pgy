@@ -120,9 +120,9 @@ func DirectMirOwnedStorageRecipe(ref plan: DirectMirScalarCfgGraphPlan,
         var state: Int = plan.program.collection_ownership.terminal_states[transition];
         if state == DirectMirCollectionOwnershipStateRetired() &&
             plan.program.collection_ownership.handed_off[transition] == 0 &&
-            plan.program.collection_ownership.constructor_handoffs[transition].operation >= 0 {
+            plan.program.collection_ownership.handoffs[transition].constructor_operation >= 0 {
             // This generation's only surviving owner is the returned constructor.
-            state = plan.program.collection_ownership.constructor_handoffs[transition].element_state;
+            state = plan.program.collection_ownership.handoffs[transition].element_state;
         }
         if state == DirectMirCollectionOwnershipStateOwned() { mode = 6; }
         else if state != DirectMirCollectionOwnershipStateEmpty() &&

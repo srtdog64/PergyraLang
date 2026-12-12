@@ -1,0 +1,10 @@
+func Produce(i: Int) -> String { return Concat("row", ToString(i)); }
+func Echo(text: String) -> String { return text; }
+func Prefix() -> String { return "borrowed"; }
+func Main() -> Void {
+    Log(Produce(1));
+    Produce(2);
+    Log(Echo("keep"));
+    Log(Prefix());
+    Echo("leave");
+}

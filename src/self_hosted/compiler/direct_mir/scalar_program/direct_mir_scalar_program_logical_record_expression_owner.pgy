@@ -90,17 +90,7 @@ func DirectMirScalarProgramLogicalRecordMemberMarkerReady(
     ref record: DirectMirScalarProgramLogicalRecordFact
 ) -> Bool {
     // Nonmember shapes need no whole-record validation; candidates still do.
-    if node < 0 ||
-        node >= ArrayLength(sequence.arena.topology.node_kinds) ||
-        sequence.arena.topology.node_kinds[node] != AstExpressionNodeLeaf() {
-        return false;
-    }
-    let parent: Int = node + 1;
-    if parent >= ArrayLength(sequence.arena.topology.node_kinds) ||
-        sequence.arena.topology.node_kinds[parent] !=
-            AstExpressionNodeMemberAccess() {
-        return false;
-    }
+    if !AstExpressionLeafIsMemberSelector(sequence.arena.topology, node) { return false; }
     if !DirectMirScalarProgramLogicalRecordFactReady(record) ||
         (!record.present && ArrayLength(record.identity_cells.names) == 0) { return false; }
     var field_ready: Bool = record_type == "";
@@ -109,8 +99,7 @@ func DirectMirScalarProgramLogicalRecordMemberMarkerReady(
             record, record_type, sequence.arena.node_texts[node]) >= 0 ||
             DirectMirIdentityCellFieldOrdinal(record.identity_cells, record_type, sequence.arena.node_texts[node]) >= 0;
     }
-    if !field_ready { return false; }
-    return sequence.arena.topology.right_children[parent] == node;
+    return field_ready;
 }
 
 func DirectMirScalarProgramLogicalRecordMemberFromGraph(

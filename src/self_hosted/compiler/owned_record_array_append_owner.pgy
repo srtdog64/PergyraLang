@@ -1,6 +1,7 @@
 // The backing of an appended record's owned fields stays with the caller's
 // Array until its exit recipe consumes those fields and then the buffer.
 import "owned_storage_result_recipe_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_expression_consumer_owner.pgy";
 import "direct_mir/direct_mir_array_storage_aggregate_argument_owner.pgy";
 import "direct_mir/direct_mir_array_storage_release_lifetime_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_logical_record_array_mutation_target_fact_owner.pgy";
@@ -38,6 +39,7 @@ func DirectMirOwnedRecordArrayForwardedActual(
             plan.local_ref_value_ids[local_row], plan.routines.source_syntax_ids[routine]);
     } else if kind == DirectMirScalarProgramExprParameter() {
         formal = plan.program.expressions.node_parameter_ordinals[actual];
+        if !DirectMirScalarProgramLogicalRecordValueResultAt(plan, routine, formal) { return invalid; }
         local_row = DirectMirScalarProgramParameterValueResultLocalRow(plan, routine, formal);
     } else { return invalid; }
     if formal >= 0 && !DirectMirScalarProgramLogicalRecordValueResultAt(plan, routine, formal) {
@@ -113,34 +115,6 @@ func DirectMirOwnedRecordArrayObservingCall(
     return true;
 }
 
-// Find one operand use. Consuming a node twice could pass two aliases in the
-// same call even when its expression root has a storage-free type.
-func DirectMirOwnedRecordArrayGraphUse(
-    ref plan: DirectMirScalarCfgGraphPlan, graph: Int, node: Int,
-    inout ordinal: Int
-) -> Int {
-    let end: Int = plan.program.expressions.graph_starts[graph] +
-        plan.program.expressions.graph_counts[graph];
-    var consumer: Int = -1;
-    var row: Int = node + 1;
-    while row < end {
-        let args: DirectMirScalarProgramArgumentView =
-            DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, row);
-        if !args.valid { return -1; }
-        var child: Int = 0;
-        while child < args.count {
-            if DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, child) == node {
-                if consumer >= 0 { return -1; }
-                consumer = row;
-                ordinal = child;
-            }
-            child = child + 1;
-        }
-        row = row + 1;
-    }
-    return consumer;
-}
-
 func DirectMirOwnedRecordArrayPlainLeaf(type_name: String) -> Bool {
     return type_name == CompilerAbiLayoutArrayIntTypeName() ||
         type_name == CompilerAbiLayoutArrayBoolTypeName();
@@ -160,7 +134,7 @@ func DirectMirOwnedRecordArrayGraphReads(
             var current: Int = node;
             while current != root {
                 var argument: Int = -1;
-                let parent: Int = DirectMirOwnedRecordArrayGraphUse(plan, graph, current, argument);
+                let parent: Int = DirectMirExpressionSingleConsumer(plan.program.expressions, graph, current, argument);
                 if parent < 0 { return false; }
                 let kind: Int = plan.program.expressions.node_kinds[parent];
                 let type_name: String = plan.program.expressions.node_types[parent];

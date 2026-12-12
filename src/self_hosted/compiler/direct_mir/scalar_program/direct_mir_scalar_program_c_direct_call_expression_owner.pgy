@@ -7,7 +7,7 @@ import "direct_mir_scalar_program_c_nominal_parameter_projection_owner.pgy";
 import "direct_mir_scalar_program_c_array_readonly_ref_owner.pgy";
 import "direct_mir_scalar_program_readonly_string_parameter_owner.pgy";
 import "direct_mir_scalar_program_callable_parameter_policy_owner.pgy";
-import "../direct_mir_identity_cell_store_readiness_owner.pgy";
+import "../direct_mir_identity_cell_call_owner.pgy";
 import "../../../codegen/runtime_abi/hashmap_runtime_owner.pgy";
 
 func DirectMirScalarProgramCDirectCallArgumentValue(

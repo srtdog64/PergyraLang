@@ -3,6 +3,7 @@ import "owned_storage_release_plan_owner.pgy";
 import "owned_storage_result_recipe_owner.pgy";
 import "owned_constructor_handoff_lifetime_owner.pgy";
 import "owned_member_replacement_owner.pgy";
+import "owned_collection_field_lifetime_owner.pgy";
 import "direct_mir/direct_mir_array_storage_aggregate_argument_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_transition_fact_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_array_string_literal_readiness_owner.pgy";
@@ -504,7 +505,8 @@ func DirectMirOwnedResultCapturedHolderReady(
 }
 
 func DirectMirOwnedAttachedResultRetirementReady(
-    ref plan: DirectMirScalarCfgGraphPlan, ref result_parameters: Array<Int>,
+    ref plan: DirectMirScalarCfgGraphPlan, ref field_writes: Array<DirectMirOwnedCollectionFieldWrite>,
+    ref result_parameters: Array<Int>, ref owned_rebinds: Array<Int>,
     ref graph_definitions: Array<Int>, inout local_recipes: Array<Int>, inout modes: Array<Int>,
     ref transferred: Array<Bool>,
     ref definitions: Array<Int>, ref blocked: Array<Bool>, ref result_recipes: Array<Int>,
@@ -535,6 +537,20 @@ func DirectMirOwnedAttachedResultRetirementReady(
             ArraySet(producers, routine, true);
         }
         row = row + 1;
+    }
+    for write in field_writes {
+        if write.by_value {
+            let owner: Int = write.binding.routine;
+            if result_parameters[owner] != write.binding.formal {
+                Die("direct MIR collection field growth does not return its by-value owner in routine " + ToString(owner));
+            }
+            while ArrayLength(producers) < ArrayLength(result_parameters) { ArrayPush(producers, false); }
+            ArraySet(producers, owner, true);
+        }
+    }
+    for callee in owned_rebinds {
+        while ArrayLength(producers) < ArrayLength(result_parameters) { ArrayPush(producers, false); }
+        ArraySet(producers, callee, true);
     }
     if ArrayLength(producers) == 0 { return true; }
     var rebind_recipes: HashMap<String, Int> = MapNew();

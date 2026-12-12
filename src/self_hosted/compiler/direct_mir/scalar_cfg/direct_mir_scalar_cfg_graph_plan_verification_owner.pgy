@@ -13,9 +13,10 @@ func DirectMirScalarCfgGraphPlanVerified(
         DirectMirScalarCfgGraphPlanWithDigest(
             plan, DirectMirScalarCfgGraphPlanDigest(plan));
     if !DirectMirScalarCfgGraphPlanReady(verified) {
-        let readiness: Int =
-            DirectMirScalarCfgProgramExtensionReadinessCode(verified);
-        if readiness == 6 { DirectMirScalarCfgProgramTerminalReturnReadinessFailed(verified); }
+        var failed_block: Int = -1;
+        var exhaustive_code: Int = -1;
+        let readiness: Int = DirectMirScalarCfgProgramExtensionReadinessCode(verified, failed_block, exhaustive_code);
+        if readiness == 6 { DirectMirScalarCfgProgramTerminalReturnReadinessFailed(verified, failed_block, exhaustive_code); }
         if readiness == 8 { DirectMirScalarCfgProgramDefinitionReadinessFailed(verified); }
         if readiness == 9 { DirectMirScalarCfgProgramOperationReadinessFailed(verified); }
         if readiness == 22 { DirectMirScalarProgramRuntimeValueLifecycleReadinessFailed(verified); }

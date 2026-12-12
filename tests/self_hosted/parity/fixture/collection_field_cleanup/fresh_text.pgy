@@ -1,0 +1,9 @@
+func Consume(own text: String) -> Void {
+    let texts: Array<String> = [text];
+    Log(texts[0]);
+    ArrayDropOwnedStrings(texts);
+}
+func Main() -> Void {
+    Consume(ToString(9));
+    Consume(Concat("abc", "def"));
+}

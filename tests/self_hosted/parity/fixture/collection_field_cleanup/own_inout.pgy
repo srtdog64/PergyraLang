@@ -1,0 +1,13 @@
+func Add(inout values: Array<Int>) -> Void {
+    ArrayPush(values, 9);
+}
+func Consume(own values: Array<Int>) -> Void {
+    Add(values);
+    Log(ArrayLength(values));
+    Log(values[1]);
+    ArrayDrop(values);
+}
+func Main() -> Void {
+    var values: Array<Int> = [1];
+    Consume(values);
+}

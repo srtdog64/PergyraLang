@@ -1,0 +1,21 @@
+func ConsumeRows(own names: Array<String>, own types: Array<String>) -> Void {
+    Log(ArrayLength(names));
+    ArrayDropOwnedStrings(names);
+    ArrayDropOwnedStrings(types);
+}
+func Main() -> Void {
+    var i = 0;
+    while i < 4 {
+        var names: Array<String> = [];
+        var types: Array<String> = [];
+        ArrayPushOwnedString(names, ToString(i));
+        ArrayPushOwnedString(types, "type");
+        i = i + 1;
+        if i < 3 {
+            ConsumeRows(names, types);
+            continue;
+        }
+        ArrayPushOwnedString(names, "again");
+        ConsumeRows(names, types);
+    }
+}

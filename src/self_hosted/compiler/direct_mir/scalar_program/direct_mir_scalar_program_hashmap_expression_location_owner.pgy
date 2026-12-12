@@ -1,21 +1,8 @@
 // Exact operation or block-boundary location for each HashMap local use.
+import "direct_mir_scalar_program_expression_consumer_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir_scalar_program_hashmap_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_program_direct_call_carriage_owner.pgy";
-
-func DirectMirScalarProgramHashMapExpressionRowContainingNode(
-    ref facts: DirectMirScalarProgramExpressionSet, node: Int
-) -> Int {
-    var row: Int = 0;
-    while row < ArrayLength(facts.graph_starts) {
-        if node >= facts.graph_starts[row] &&
-            node < facts.graph_starts[row] + facts.graph_counts[row] {
-            return row;
-        }
-        row = row + 1;
-    }
-    return -1;
-}
 
 func DirectMirScalarProgramHashMapExpressionOperation(
     ref plan: DirectMirScalarCfgGraphPlan, expression_row: Int
@@ -123,7 +110,7 @@ func DirectMirScalarProgramHashMapLocalNodeUseReady(
         plan.routines, local_row);
     if local_routine < 0 { return false; }
     let expression_row: Int =
-        DirectMirScalarProgramHashMapExpressionRowContainingNode(
+        DirectMirExpressionRowContainingNode(
             plan.program.expressions, node);
     if expression_row < 0 { return false; }
     let operation: Int = DirectMirScalarProgramHashMapExpressionOperation(

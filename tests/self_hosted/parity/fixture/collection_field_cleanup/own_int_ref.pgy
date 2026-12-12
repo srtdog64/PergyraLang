@@ -1,0 +1,9 @@
+func Count(ref values: Array<Int>) -> Int { return ArrayLength(values); }
+func Consume(own values: Array<Int>) -> Void {
+    Log(Count(values));
+    ArrayDrop(values);
+}
+func Main() -> Void {
+    var values: Array<Int> = [1, 2];
+    Consume(values);
+}

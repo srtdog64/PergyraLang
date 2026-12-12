@@ -1,0 +1,15 @@
+func Main() -> Void {
+    var rows: Array<Int> = [];
+    var i: Int = 0;
+    while i < 3 {
+        ArrayPush(rows, i);
+        i = i + 1;
+    }
+    while i > 0 {
+        i = i - 1;
+        rows[i] = i + 4;
+    }
+    if rows[0] > 2 { rows = [4,5,6]; }
+    Log(rows[1]);
+    ArrayDrop(rows);
+}

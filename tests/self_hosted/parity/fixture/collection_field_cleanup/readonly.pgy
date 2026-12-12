@@ -1,0 +1,8 @@
+struct Book { names: Array<String>; }
+func Put(ref book: Book) -> Void {
+    ArrayPushOwnedString(book.names, "new");
+}
+func Main() -> Void {
+    let book = Book(["before"]);
+    Put(book);
+}

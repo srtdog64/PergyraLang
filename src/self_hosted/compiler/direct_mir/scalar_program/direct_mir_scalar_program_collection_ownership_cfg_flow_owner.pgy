@@ -63,7 +63,7 @@ func DirectMirCollectionOwnershipCfgBlockOutput(
         if operation == handoff_operation {
             if state < DirectMirCollectionOwnershipStateEmpty() ||
                 state > DirectMirCollectionOwnershipStateOwned() { return 0; }
-            // The operand is read above. The constructor now owns this
+            // The operand is read above. The recipient now owns this
             // generation, and the source is unavailable until its next birth.
             handoff_state = state;
             state = unborn;

@@ -1,5 +1,7 @@
 // Public release is admitted again at the untrusted MIR boundary. A source
 // verdict is not a permit for a forged local, alias, element type, or CFG use.
+import "direct_mir_storage_binding_use_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_expression_consumer_owner.pgy";
 import "scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_logical_record_array_target_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_hashmap_expression_location_owner.pgy";
@@ -9,31 +11,6 @@ import "direct_mir_array_storage_element_lifetime_owner.pgy";
 import "direct_mir_array_storage_call_preservation_owner.pgy";
 import "direct_mir_array_storage_aggregate_argument_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_typed_record_member_path_owner.pgy";
-
-func DirectMirArrayStorageExpressionUses(ref expressions: DirectMirScalarProgramExpressionSet,
-    graph_row: Int, binding: Int, parameter: Bool) -> Bool {
-    if graph_row < 0 { return false; }
-    var node: Int = expressions.graph_starts[graph_row];
-    let end: Int = node + expressions.graph_counts[graph_row];
-    while node < end {
-        if parameter && expressions.node_kinds[node] == DirectMirScalarProgramExprParameter() &&
-            expressions.node_parameter_ordinals[node] == binding { return true; }
-        if !parameter && expressions.node_kinds[node] == DirectMirScalarProgramExprLocal() &&
-            expressions.node_local_rows[node] == binding { return true; }
-        node = node + 1;
-    }
-    return false;
-}
-
-func DirectMirArrayStorageOperationUses(ref plan: DirectMirScalarCfgGraphPlan,
-    operation: Int, binding: Int, parameter: Bool) -> Bool {
-    if !parameter && (plan.operation_left_locals[operation] == binding ||
-        plan.operation_right_locals[operation] == binding) { return true; }
-    return DirectMirArrayStorageExpressionUses(plan.program.expressions,
-        plan.program.operation_expression_rows[operation], binding, parameter) ||
-        DirectMirArrayStorageExpressionUses(plan.program.expressions,
-            plan.program.operation_secondary_expression_rows[operation], binding, parameter);
-}
 
 func DirectMirArrayStorageMemberPath(ref plan: DirectMirScalarCfgGraphPlan,
     graph: Int) -> DirectMirTypedRecordMemberPath {
@@ -48,7 +25,7 @@ func DirectMirArrayStorageMemberPath(ref plan: DirectMirScalarCfgGraphPlan,
 
 func DirectMirArrayStorageOtherMemberRead(ref plan: DirectMirScalarCfgGraphPlan,
     graph: Int, origin_graph: Int, ordinal: Int, ref origin: DirectMirTypedRecordMemberPath) -> Bool {
-    if graph == origin_graph || !DirectMirArrayStorageExpressionUses(
+    if graph == origin_graph || !DirectMirStorageExpressionUses(
         plan.program.expressions, graph, ordinal, true) { return true; }
     let read: DirectMirTypedRecordMemberPath = DirectMirArrayStorageMemberPath(plan, graph);
     if read.root < 0 { return false; }
@@ -108,13 +85,13 @@ func DirectMirArrayStorageAfterDropReady(ref plan: DirectMirScalarCfgGraphPlan,
             // A loop-local literal creates a new lifetime on re-entry. Stop
             // this retired lifetime at that exact creation, not at an alias.
             if !parameter && operation == creation { reset = true; break; }
-            if DirectMirArrayStorageOperationUses(plan, operation, binding, parameter) { return false; }
+            if DirectMirStorageOperationUses(plan, operation, binding, parameter) { return false; }
             operation = operation + 1;
         }
         if reset { row = row + 1; continue; }
-        if DirectMirArrayStorageExpressionUses(plan.program.expressions,
+        if DirectMirStorageExpressionUses(plan.program.expressions,
             plan.program.block_condition_expression_rows[block], binding, parameter) ||
-            DirectMirArrayStorageExpressionUses(plan.program.expressions,
+            DirectMirStorageExpressionUses(plan.program.expressions,
                 plan.program.block_return_expression_rows[block], binding, parameter) { return false; }
         var edge: Int = 0;
         while edge < 2 {
@@ -191,7 +168,10 @@ func DirectMirArrayStorageBindingReleaseReady(ref plan: DirectMirScalarCfgGraphP
     let end: Int = index + plan.routines.operation_counts[routine];
     while index < end {
         let result: Int = plan.operation_result_values[index];
-        if !parameter && result >= 0 && plan.value_local_rows[result] == binding {
+        // Phi admission proves that every edge carries this same typed slot.
+        // The join neither creates storage nor resets a retired lifetime.
+        if !parameter && result >= 0 && plan.value_local_rows[result] == binding &&
+            plan.operation_kinds[index] != DirectMirScalarCfgOpPhiValue() {
             let initializer: Int = plan.program.operation_expression_rows[index];
             if initializer < 0 || plan.operation_kinds[index] != DirectMirScalarCfgOpExpressionDefinition() { return false; }
             let root: Int = plan.program.expressions.graph_roots[initializer];
@@ -214,7 +194,7 @@ func DirectMirArrayStorageBindingReleaseReady(ref plan: DirectMirScalarCfgGraphP
         }
         if result >= 0 && (parameter || plan.value_local_rows[result] != binding) &&
             IsSome(SemanticArrayElementType(plan.value_types[result])) &&
-            DirectMirArrayStorageOperationUses(plan, index, binding, parameter) { return false; }
+            DirectMirStorageOperationUses(plan, index, binding, parameter) { return false; }
         if DirectMirArrayStorageExpressionEscapes(plan, plan.program.operation_expression_rows[index], binding, parameter, releasing_node, preserving_parameters) ||
             DirectMirArrayStorageExpressionEscapes(plan, plan.program.operation_secondary_expression_rows[index], binding, parameter, releasing_node, preserving_parameters) { return false; }
         index = index + 1;
@@ -224,7 +204,7 @@ func DirectMirArrayStorageBindingReleaseReady(ref plan: DirectMirScalarCfgGraphP
     while block < block_end {
         if DirectMirArrayStorageExpressionEscapes(plan, plan.program.block_condition_expression_rows[block], binding, parameter, releasing_node, preserving_parameters) ||
             DirectMirArrayStorageExpressionEscapes(plan, plan.program.block_return_expression_rows[block], binding, parameter, releasing_node, preserving_parameters) ||
-            DirectMirArrayStorageExpressionUses(plan.program.expressions, plan.program.block_return_expression_rows[block], binding, parameter) { return false; }
+            DirectMirStorageExpressionUses(plan.program.expressions, plan.program.block_return_expression_rows[block], binding, parameter) { return false; }
         block = block + 1;
     }
     if !parameter && (definitions != 1 || creation >= operation) { return false; }
@@ -232,7 +212,7 @@ func DirectMirArrayStorageBindingReleaseReady(ref plan: DirectMirScalarCfgGraphP
 }
 
 func DirectMirArrayStorageNodeRoutine(ref plan: DirectMirScalarCfgGraphPlan, node: Int) -> Int {
-    let graph_row: Int = DirectMirScalarProgramHashMapExpressionRowContainingNode(plan.program.expressions, node);
+    let graph_row: Int = DirectMirExpressionRowContainingNode(plan.program.expressions, node);
     let operation: Int = DirectMirScalarProgramHashMapExpressionOperation(plan, graph_row);
     if operation >= 0 { return DirectMirScalarCfgRoutinePartitionOperationOwner(plan.routines, operation); }
     if operation != -1 { return -1; }
@@ -284,7 +264,7 @@ func DirectMirArrayStorageReleaseLifetimeReady(ref plan: DirectMirScalarCfgGraph
     node = 0;
     while node < ArrayLength(plan.program.expressions.node_kinds) {
         if plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprArrayDropStorage() {
-            let graph: Int = DirectMirScalarProgramHashMapExpressionRowContainingNode(plan.program.expressions, node);
+            let graph: Int = DirectMirExpressionRowContainingNode(plan.program.expressions, node);
             let operation: Int = DirectMirScalarProgramHashMapExpressionOperation(plan, graph);
             let routine: Int = DirectMirArrayStorageNodeRoutine(plan, node);
             if operation < 0 || plan.operation_kinds[operation] != DirectMirScalarCfgOpExpressionStatement() ||
@@ -314,7 +294,7 @@ func DirectMirArrayStorageReleaseLifetimeReady(ref plan: DirectMirScalarCfgGraph
                 let formal_row: Int = plan.routines.parameter_starts[target] + arg;
                 let key: String = ToString(formal_row);
                 if MapHas(required, key) {
-                    let graph: Int = DirectMirScalarProgramHashMapExpressionRowContainingNode(plan.program.expressions, node);
+                    let graph: Int = DirectMirExpressionRowContainingNode(plan.program.expressions, node);
                     let operation: Int = DirectMirScalarProgramHashMapExpressionOperation(plan, graph);
                     let routine: Int = DirectMirArrayStorageNodeRoutine(plan, node);
                     if operation < 0 || routine < 0 ||

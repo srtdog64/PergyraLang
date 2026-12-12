@@ -1,0 +1,22 @@
+struct Index { counts: HashMap<String, Int>; }
+func Add(inout m: HashMap<String, Int>) -> Bool {
+    var n: Int = 0;
+    while n < 80 {
+        MapSet(m, ToString(n), n + 7);
+        n = n + 1;
+    }
+    return true;
+}
+func Fill(own m: HashMap<String, Int>) -> Index {
+    let ok: Bool = Add(m);
+    Log(ok);
+    return Index(m);
+}
+func Make() -> Index {
+    var m: HashMap<String, Int> = MapNew();
+    return Fill(m);
+}
+func Main() -> Void {
+    let index = Make();
+    Log(MapGet(index.counts, "79"));
+}

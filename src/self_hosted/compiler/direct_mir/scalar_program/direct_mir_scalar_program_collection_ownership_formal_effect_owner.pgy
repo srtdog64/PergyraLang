@@ -1,0 +1,176 @@
+// Inout call effects on Array<String> formals. A collection ownership
+// transition reads the element class each callee preserves for the caller.
+
+import "../scalar_cfg/direct_mir_scalar_cfg_op_code_owner.pgy";
+import "direct_mir_scalar_program_collection_ownership_transition_fact_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_program_graph_storage_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_program_routine_partition_owner.pgy";
+import "direct_mir_scalar_program_array_mutation_kind_owner.pgy";
+import "direct_mir_scalar_program_callable_inventory_owner.pgy";
+import "direct_mir_scalar_program_direct_call_readiness_owner.pgy";
+import "direct_mir_scalar_program_array_string_replacement_owner.pgy";
+import "../direct_mir_array_storage_call_preservation_owner.pgy";
+import "direct_mir_scalar_program_expression_consumer_owner.pgy";
+
+struct DirectMirCollectionOwnershipInoutEffect {
+    let transition: Int;
+    let proved: Bool;
+}
+
+struct DirectMirCollectionOwnershipFormal {
+    let routine: Int;
+    let parameter: Int;
+    let writes: Bool;
+}
+
+func DirectMirCollectionOwnershipFormalNode(
+    ref expressions: DirectMirScalarProgramExpressionSet, node: Int, parameter: Int
+) -> Bool {
+    return node >= 0 && expressions.node_kinds[node] == DirectMirScalarProgramExprParameter() &&
+        expressions.node_parameter_ordinals[node] == parameter;
+}
+
+func DirectMirCollectionOwnershipFormalGraphConfined(
+    ref expressions: DirectMirScalarProgramExpressionSet,
+    ref callables: DirectMirScalarCfgProgramCallableInventory,
+    graph: Int, formal: DirectMirCollectionOwnershipFormal, admitted_before: Int, observed_root: Bool,
+    copied_push: Bool,
+    inout pending: Array<DirectMirCollectionOwnershipFormal>
+) -> Bool {
+    if graph < 0 { return true; }
+    if DirectMirCollectionOwnershipFormalNode(expressions, expressions.graph_roots[graph], formal.parameter) ||
+        DirectMirArrayStringElementLoanLeavesStatement(expressions, graph, formal.parameter, true, observed_root) {
+        return false;
+    }
+    var node: Int = expressions.graph_starts[graph];
+    let end: Int = node + expressions.graph_counts[graph];
+    while node < end {
+        let kind: Int = expressions.node_kinds[node];
+        let arguments: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(expressions, node);
+        if kind == DirectMirScalarProgramExprDirectCall() || arguments.nary {
+            var ordinal: Int = 0;
+            var uses: Int = 0;
+            var writes: Bool = false;
+            while ordinal < arguments.count {
+                let argument: Int = DirectMirScalarProgramArgumentViewAt(expressions, arguments, ordinal);
+                if DirectMirCollectionOwnershipFormalNode(expressions, argument, formal.parameter) {
+                    uses = uses + 1;
+                    var target: Int = node;
+                    var position: Int = ordinal;
+                    var expected: String = expressions.node_types[argument];
+                    if kind == DirectMirScalarProgramExprArraySlice() {
+                        // A view must die in this expression. Its only edge
+                        // goes to a reader whose own body is checked below.
+                        if ordinal != 0 || formal.writes || expected != CompilerAbiLayoutArrayStringTypeName() ||
+                            expressions.node_types[node] != CompilerAbiLayoutSliceStringTypeName() { return false; }
+                        target = DirectMirExpressionSingleConsumer(expressions, graph, node, position);
+                        expected = CompilerAbiLayoutSliceStringTypeName();
+                    }
+                    if target < 0 || expressions.node_kinds[target] != DirectMirScalarProgramExprDirectCall() ||
+                        position < 0 { return false; }
+                    let callee: Int = expressions.node_callable_rows[target];
+                    if callee >= admitted_before || !DirectMirScalarCfgProgramCallableInventoryOrdinalReady(callables, callee) ||
+                        position >= callables.parameter_counts[callee - 1] { return false; }
+                    let row: Int = callables.parameter_starts[callee - 1] + position;
+                    let carriage: String = callables.parameter_carriages[row];
+                    let mutates: Bool = carriage == "value-result";
+                    if (expected != CompilerAbiLayoutArrayStringTypeName() &&
+                            expected != CompilerAbiLayoutSliceStringTypeName()) ||
+                        callables.parameter_types[row] != expected ||
+                        (mutates && (!formal.writes || expected != CompilerAbiLayoutArrayStringTypeName())) ||
+                        (!mutates && carriage != "value" && carriage != "readonly-ref") { return false; }
+                    if mutates { writes = true; }
+                    var seen: Int = 0;
+                    while seen < ArrayLength(pending) &&
+                        (pending[seen].routine != callee || pending[seen].parameter != position) {
+                        seen = seen + 1;
+                    }
+                    if seen == ArrayLength(pending) {
+                        ArrayPush(pending, DirectMirCollectionOwnershipFormal(callee, position, mutates));
+                    }
+                }
+                ordinal = ordinal + 1;
+            }
+            if writes && uses != 1 { return false; }
+        } else if DirectMirCollectionOwnershipFormalNode(expressions, expressions.node_rights[node], formal.parameter) ||
+            (DirectMirCollectionOwnershipFormalNode(expressions, expressions.node_lefts[node], formal.parameter) &&
+             !DirectMirArrayStorageReceiverObserves(kind, true) &&
+             kind != DirectMirScalarProgramExprSliceStringIndex() && !(copied_push && node == expressions.graph_roots[graph])) {
+            return false;
+        }
+        node = node + 1;
+    }
+    return true;
+}
+
+// The formal's ordinal determines its copy-out descriptor. A body may leave
+// it alone or modify its owned elements. An unclassified use of the
+// descriptor cannot prove an element class for the caller to retire.
+func DirectMirCollectionOwnershipInoutParameterEffect(
+    ref fact: DirectMirScalarProgramCollectionOwnershipTransitionFact,
+    ref storage: DirectMirScalarCfgProgramGraphStorage,
+    ref expressions: DirectMirScalarProgramExpressionSet,
+    ref callables: DirectMirScalarCfgProgramCallableInventory,
+    callee: Int, parameter: Int, caller: Int, writes: Bool, prove_copies: Bool
+) -> DirectMirCollectionOwnershipInoutEffect {
+    if callee >= caller { return DirectMirCollectionOwnershipInoutEffect(0, false); }
+    // A call cycle only revisits the same typed obligations. Each admitted
+    // body must preserve the element class on every returning path.
+    var pending: Array<DirectMirCollectionOwnershipFormal> = [DirectMirCollectionOwnershipFormal(callee, parameter, writes)];
+    var transition: Int = 0;
+    var proved: Bool = true;
+    var cursor: Int = 0;
+    while cursor < ArrayLength(pending) {
+        let formal: DirectMirCollectionOwnershipFormal = pending[cursor];
+        var block: Int = DirectMirScalarProgramRoutinePartitionStart(storage.routines.block_counts, formal.routine);
+        let block_end: Int = block + storage.routines.block_counts[formal.routine];
+        while block < block_end {
+            if !DirectMirCollectionOwnershipFormalGraphConfined(expressions, callables,
+                    storage.blocks.condition_expression_rows[block], formal, caller, true, false, pending) ||
+                !DirectMirCollectionOwnershipFormalGraphConfined(expressions, callables,
+                    storage.blocks.return_expression_rows[block], formal, caller, false, false, pending) {
+                proved = false;
+            }
+            var operation: Int = storage.blocks.operation_starts[block];
+            let end: Int = operation + storage.blocks.operation_counts[block];
+            while operation < end {
+                let kind: Int = storage.operations.kinds[operation];
+                if DirectMirScalarProgramArrayMutationParameterTargetKind(kind) &&
+                    storage.operations.left_locals[operation] == -1 &&
+                    storage.operations.right_locals[operation] == formal.parameter {
+                    let effect: Int = DirectMirScalarProgramCollectionOwnershipOperationEffect(fact, operation);
+                    if formal.writes && kind == DirectMirScalarCfgOpArrayStringValueResultPush() && effect == 1 {
+                        transition = 1;
+                    } else if formal.writes && ((kind == DirectMirScalarCfgOpArrayStringSet() && effect == 4) ||
+                               (kind == DirectMirScalarCfgOpArrayStringPop() && effect == 5)) {
+                        if transition == 0 { transition = effect; }
+                    } else {
+                        proved = false;
+                    }
+                }
+                let logged: Bool = kind == DirectMirScalarCfgOpExpressionLog();
+                // An explicit copying push is a statement graph, distinct
+                // from a shallow push or a receipt-bound value transfer.
+                let graph: Int = storage.operations.expression_rows[operation];
+                var copied: Bool = false;
+                if prove_copies && formal.writes && kind == DirectMirScalarCfgOpExpressionStatement() &&
+                    graph >= 0 && storage.operations.secondary_expression_rows[operation] == -1 {
+                    let root: Int = expressions.graph_roots[graph];
+                    copied = expressions.node_kinds[root] == DirectMirScalarProgramExprArrayStringPushOwned() &&
+                        DirectMirCollectionOwnershipFormalNode(expressions, expressions.node_lefts[root], formal.parameter);
+                    if copied { transition = 1; }
+                }
+                if !DirectMirCollectionOwnershipFormalGraphConfined(expressions, callables,
+                    graph, formal, caller, logged, copied, pending) ||
+                    !DirectMirCollectionOwnershipFormalGraphConfined(expressions, callables,
+                        storage.operations.secondary_expression_rows[operation], formal, caller, false, false, pending) {
+                    proved = false;
+                }
+                operation = operation + 1;
+            }
+            block = block + 1;
+        }
+        cursor = cursor + 1;
+    }
+    return DirectMirCollectionOwnershipInoutEffect(transition, proved);
+}

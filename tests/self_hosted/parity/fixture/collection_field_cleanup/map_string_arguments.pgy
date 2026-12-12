@@ -1,0 +1,7 @@
+struct Book { counts: HashMap<String, String>; }
+func Main() -> Void {
+    let m: HashMap<String, String> = MapNew();
+    var book = Book(m);
+    MapSet(book.counts, ToString(7), Concat("name", ToString(8)));
+    Log(MapGet(book.counts, "7"));
+}

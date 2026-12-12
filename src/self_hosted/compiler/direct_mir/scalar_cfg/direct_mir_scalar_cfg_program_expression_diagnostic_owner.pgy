@@ -4,9 +4,7 @@ import "../scalar_program/direct_mir_scalar_program_expression_admission_failure
 import "../scalar_program/direct_mir_scalar_program_expression_readiness_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_runtime_value_expression_diagnostic_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy";
-import "direct_mir_scalar_cfg_program_expression_row_readiness_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_enum_exhaustive_match_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_process_exit_owner.pgy";
+import "direct_mir_scalar_cfg_graph_fact_owner.pgy";
 // A routine the scalar route cannot admit is the route's refusal of the
 // program, not a broken invariant: these name the refusal its caller carries.
 func DirectMirScalarCfgProgramExpressionAdmissionRefusal(global_row: Int, source: String,
@@ -59,55 +57,21 @@ func DirectMirScalarCfgProgramExpressionSetReadinessFailed(
     Die("direct MIR scalar program expression set structure is invalid");
 }
 
+// Render the rejection selected by admission. A second terminal walk could
+// blame a preceding diverging call which the owner already accepted.
 func DirectMirScalarCfgProgramTerminalReturnReadinessFailed(
-    ref plan: DirectMirScalarCfgGraphPlan
+    ref plan: DirectMirScalarCfgGraphPlan, block: Int, exhaustive_code: Int
 ) -> Void {
-    var block: Int = 0;
-    var unreachable_routine: Int = -1;
-    var unreachable_blocks: Array<Int> = [];
-    while block < ArrayLength(plan.block_succ_true) {
-        let routine: Int = DirectMirScalarCfgRoutinePartitionBlockOwner(
-            plan.routines, block);
-        let terminal: Bool = plan.block_succ_true[block] < 0 &&
-            plan.block_succ_false[block] < 0;
-        if routine >= 0 && routine != plan.routines.entrypoint_ordinal &&
-            terminal {
-            let row: Int = plan.program.block_return_expression_rows[block];
-            let expected: String = plan.routines.return_types[routine];
-            let operation_start: Int = plan.block_operation_starts[block];
-            let operation_count: Int = plan.block_operation_counts[block];
-            let exits: Bool = row == -1 &&
-                DirectMirScalarProgramBlockEndsWithProcessExit(
-                    plan.operation_kinds, operation_start, operation_count);
-            var ready: Bool = exits ||
-                row == DirectMirScalarCfgVoidReturnExpressionRow();
-            var exhaustive_code: Int = -1;
-            if expected != "Void" && !exits && row == -1 {
-                if unreachable_routine != routine {
-                    unreachable_blocks = DirectMirScalarProgramEnumUnreachableBlocks(plan, routine);
-                    unreachable_routine = routine;
-                }
-                exhaustive_code = DirectMirScalarProgramEnumExhaustiveMatchFallthroughReadinessCode(plan, routine, block, unreachable_blocks);
-                ready = exhaustive_code == 0;
-            } else if expected != "Void" && !exits {
-                ready = DirectMirScalarCfgProgramExpressionRowReady(plan, row, expected, routine);
-            }
-            if !ready {
-                var last_kind: Int = -1;
-                if operation_count > 0 { last_kind = plan.operation_kinds[operation_start + operation_count - 1]; }
-                var detail: String = Concat(
-                    "direct MIR scalar terminal return is invalid: routine=",
-                    ToString(routine));
-                detail = Concat(detail, Concat(" block=", ToString(block)));
-                detail = Concat(detail, Concat(" row=", ToString(row)));
-                detail = Concat(detail, Concat(" expected=", expected));
-                detail = Concat(detail, Concat(" operation_start=", ToString(operation_start)));
-                detail = Concat(detail, Concat(" operation_count=", ToString(operation_count)));
-                detail = Concat(detail, Concat(" exhaustive_code=", ToString(exhaustive_code)));
-                Die(Concat(detail, Concat(" last_kind=", ToString(last_kind))));
-            }
-        }
-        block = block + 1;
+    if block < 0 || block >= ArrayLength(plan.block_succ_true) {
+        Die("direct MIR scalar terminal return failure has no block");
     }
-    Die("direct MIR scalar terminal return failure was not located");
+    let routine: Int = DirectMirScalarCfgRoutinePartitionBlockOwner(plan.routines, block);
+    let row: Int = plan.program.block_return_expression_rows[block];
+    let expected: String = plan.routines.return_types[routine];
+    let operation_start: Int = plan.block_operation_starts[block];
+    let operation_count: Int = plan.block_operation_counts[block];
+    var last_kind: Int = -1;
+    if operation_count > 0 { last_kind = plan.operation_kinds[operation_start + operation_count - 1]; }
+    Die("direct MIR scalar terminal return is invalid: routine=${routine} block=${block} row=${row} expected=${expected}" +
+        " operation_start=${operation_start} operation_count=${operation_count} exhaustive_code=${exhaustive_code} last_kind=${last_kind}");
 }

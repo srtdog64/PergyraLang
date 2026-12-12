@@ -1,0 +1,11 @@
+func Consume(own m: HashMap<String, Int>) -> Int { return MapSize(m); }
+func Main() -> Void {
+    var n: Int = 0;
+    while n < 2 {
+        var m: HashMap<String, Int> = MapNew();
+        MapSet(m, "key", n);
+        let seen = Consume(m);
+        Log(seen);
+        n = n + 1;
+    }
+}

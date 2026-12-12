@@ -1,48 +1,29 @@
-// A HashMap owner-handle crosses a direct call only as one terminal move.
+// The location of the unique move determines its physical cleanup owner.
+// A return transfers storage, a proved scalar reader leaves exit cleanup here.
 
+import "direct_mir_scalar_program_expression_consumer_owner.pgy";
+import "direct_mir_scalar_program_hashmap_local_move_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir_scalar_program_direct_call_readiness_owner.pgy";
 import "direct_mir_scalar_program_hashmap_parameter_policy_owner.pgy";
 
-func DirectMirScalarProgramHashMapOwnerHandleTailMoveReady(
+func DirectMirScalarProgramHashMapOwnerHandleMoveReady(
     ref plan: DirectMirScalarCfgGraphPlan,
     ref facts: DirectMirScalarProgramExpressionSet,
-    node: Int, routine: Int, graph_start: Int, argument_node: Int
+    node: Int, routine: Int, graph_start: Int, argument_node: Int, ordinal: Int
 ) -> Bool {
     if routine < 0 || routine >= ArrayLength(plan.routines.roles) ||
         node < 0 || argument_node < graph_start || argument_node >= node {
         return false;
     }
-    var graph: Int = -1;
-    var row: Int = 0;
-    while row < ArrayLength(facts.graph_starts) {
-        if facts.graph_starts[row] == graph_start &&
-            node < graph_start + facts.graph_counts[row] {
-            if graph >= 0 { return false; }
-            graph = row;
-        }
-        row = row + 1;
-    }
-    if graph < 0 || facts.graph_roots[graph] != node { return false; }
-    var block: Int = -1;
-    row = plan.routines.block_starts[routine];
-    let block_end: Int = row + plan.routines.block_counts[routine];
-    while row < block_end {
-        if plan.program.block_return_expression_rows[row] == graph {
-            if block >= 0 { return false; }
-            block = row;
-        }
-        row = row + 1;
-    }
-    if block < 0 || plan.program.block_condition_expression_rows[block] ==
-            graph || plan.block_succ_true[block] != -1 ||
-        plan.block_succ_false[block] != -1 { return false; }
+    let graph: Int = DirectMirExpressionRowContainingNode(facts, argument_node);
+    if graph < 0 || facts.graph_starts[graph] != graph_start ||
+        facts.graph_roots[graph] != node { return false; }
+    var row: Int = graph_start;
     let source_kind: Int = facts.node_kinds[argument_node];
     if source_kind != DirectMirScalarProgramExprLocal() &&
         source_kind != DirectMirScalarProgramExprParameter() { return false; }
     var binding_count: Int = 0;
-    var parent_count: Int = 0;
-    row = graph_start;
     let graph_end: Int = graph_start + facts.graph_counts[graph];
     while row < graph_end {
         if facts.node_kinds[row] == source_kind &&
@@ -54,19 +35,17 @@ func DirectMirScalarProgramHashMapOwnerHandleTailMoveReady(
                 facts.node_parameter_ordinals[argument_node])) {
             binding_count = binding_count + 1;
         }
-        let operands: DirectMirScalarProgramArgumentView =
-            DirectMirScalarProgramArgumentViewFromNode(facts, row);
-        var operand: Int = 0;
-        while operands.valid && operand < operands.count {
-            if DirectMirScalarProgramArgumentViewAt(
-                    facts, operands, operand) == argument_node {
-                parent_count = parent_count + 1;
-            }
-            operand = operand + 1;
-        }
         row = row + 1;
     }
-    if binding_count != 1 || parent_count != 1 { return false; }
+    var position: Int = -1;
+    if binding_count != 1 || DirectMirExpressionSingleConsumer(
+            facts, graph, argument_node, position) != node || position != ordinal { return false; }
+    let block: Int = DirectMirMapTransferReturnBlock(plan, routine, graph);
+    if block == -1 {
+        return source_kind == DirectMirScalarProgramExprLocal() &&
+            DirectMirMapLocalMoveReady(plan, routine, facts.node_local_rows[argument_node], graph, ordinal);
+    }
+    if block < 0 { return false; }
     if source_kind == DirectMirScalarProgramExprParameter() {
         let source_ordinal: Int =
             facts.node_parameter_ordinals[argument_node];
@@ -80,4 +59,23 @@ func DirectMirScalarProgramHashMapOwnerHandleTailMoveReady(
                 plan.routines.parameter_types[source_row]);
     }
     return true;
+}
+
+// -1 is a nonterminal graph. A conflicting or nonterminal return row is invalid.
+func DirectMirMapTransferReturnBlock(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, graph: Int
+) -> Int {
+    var block: Int = -1;
+    var row: Int = plan.routines.block_starts[routine];
+    let end: Int = row + plan.routines.block_counts[routine];
+    while row < end {
+        if plan.program.block_condition_expression_rows[row] == graph { return -2; }
+        if plan.program.block_return_expression_rows[row] == graph {
+            if block >= 0 || plan.block_succ_true[row] != -1 ||
+                plan.block_succ_false[row] != -1 { return -2; }
+            block = row;
+        }
+        row = row + 1;
+    }
+    return block;
 }

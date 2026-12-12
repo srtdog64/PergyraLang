@@ -1,3 +1,5 @@
+import "direct_mir_scalar_program_expression_consumer_owner.pgy";
+import "direct_mir_scalar_program_owned_frame_parameter_owner.pgy";
 import "../../owned_expression_temporary_owner.pgy";
 // LLVM expression projection from the sealed scalar-program expression arena.
 import "direct_mir_scalar_program_expression_readiness_owner.pgy";
@@ -14,7 +16,7 @@ import "../direct_mir_identity_cell_projection_owner.pgy";
 import "direct_mir_scalar_program_llvm_logical_record_array_literal_expression_owner.pgy";
 import "direct_mir_scalar_program_llvm_external_runtime_expression_owner.pgy";
 import "direct_mir_scalar_program_llvm_array_readonly_ref_owner.pgy";
-import "direct_mir_scalar_program_llvm_collection_parameter_binding_owner.pgy";
+import "direct_mir_scalar_program_llvm_logical_record_readonly_ref_member_argument_owner.pgy";
 import "direct_mir_scalar_program_llvm_int_wrap_expression_owner.pgy";
 import "direct_mir_scalar_program_llvm_match_expression_owner.pgy";
 import "direct_mir_scalar_program_llvm_hashmap_owner.pgy";
@@ -45,12 +47,12 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
     ref array_int_abi: DirectMirScalarProgramArrayIntValueResultFact,
     array_int_projection: Option<DirectMirArrayIntAbiProjection>, target: CompilerTargetProjectionFact
 ) -> DirectMirScalarProgramLlvmExpression {
-    var users: Array<Int> = [];
-    let retire: Array<Int> = DirectMirOwnedExpressionRetiringEdges(expressions, expression_row, users);
-    var chunks: Array<String> = [];
-    var values: Array<String> = [];
     let start: Int = expressions.graph_starts[expression_row];
     let count: Int = expressions.graph_counts[expression_row];
+    let users: Array<Int> = DirectMirExpressionUseCounts(expressions, start, start + count);
+    let retire: Array<Int> = DirectMirOwnedExpressionRetiringEdges(plan, expressions, expression_row, users);
+    var chunks: Array<String> = [];
+    var values: Array<String> = [];
     // Normalization keeps prefix/spine nodes for identity, but only root
     // dependencies execute. Emitting every row allocates unused prefix arrays.
     // Preserve row positions and source order for short-circuit chunk movement.
@@ -85,6 +87,7 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
         if !live[node - start] {
             ArrayPush(chunks, ""); ArrayPush(values, ""); node = node + 1; continue;
         }
+        let result: String = DirectMirScalarProgramLlvmNodeName(expression_row, node);
         var node_instructions: String = "";
         let kind: Int = expressions.node_kinds[node];
         var left: String = ""; var right: String = "";
@@ -94,17 +97,11 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
             left = values[expressions.node_lefts[node] - start];
             let left_node: Int = expressions.node_lefts[node];
             left_type = expressions.node_types[left_node];
-            if expressions.node_kinds[left_node] == DirectMirScalarProgramExprLocal() {
-                left_address = DirectMirScalarProgramLlvmLocalName(
-                    expressions.node_local_rows[left_node]);
-            } else if expressions.node_kinds[left_node] == DirectMirScalarProgramExprParameter() {
-                let left_ordinal: Int = expressions.node_parameter_ordinals[left_node];
-                let left_parameter_row: Int = routines.parameter_starts[routine] + left_ordinal;
-                let parameter_address: String =
-                    DirectMirScalarProgramLlvmCollectionParameterMutationAddress(
-                        routines, left_parameter_row, left_ordinal);
-                if parameter_address != "" { left_address = parameter_address; }
-            }
+            let address: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmCollectionLeftAddress(
+                expressions, routines, logical_record, routine, node, result);
+            if !address.valid { return DirectMirScalarProgramLlvmExpression(false, "", "", ""); }
+            left_address = address.value;
+            node_instructions = address.instructions;
         }
         if expressions.node_rights[node] >= start {
             right = values[expressions.node_rights[node] - start];
@@ -158,10 +155,9 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
             }
         }
         var value: String = "";
-        let result: String = DirectMirScalarProgramLlvmNodeName(expression_row, node);
         let cast: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmNumericCastExpressionAt(kind, result, left);
         let slot_call: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmResourceSlotExpressionAt(plan, expressions, node, result, left, right);
-        let hashmap: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmHashMapExpressionAt(expressions, node, result, values, start);
+        let hashmap: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmHashMapExpressionAt(expressions, routines, logical_record, routine, node, result, values, retire[node - start], start);
         let slice: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmSliceExpressionAt(
             kind, result, expressions.node_types[node], left, left_type,
             right, right_type, arguments, argument_types, array_string_projection, target);
@@ -237,6 +233,8 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
             } else if (routines.parameter_carriages[parameter_row] ==
                         "value-result" ||
                        DirectMirScalarProgramArrayValueParameterSlotAt(routines, parameter_row) ||
+                       DirectMirScalarProgramOwnedFrameParameterAt(
+                           routines, logical_record, routine, ordinal) ||
                        DirectMirScalarProgramOwnedArrayStringMutationParameterAt(
                            routines, routine, ordinal)) &&
                     array_type != "" {
@@ -403,7 +401,8 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
         }
             }
         }
-        let retired_edges: Int = retire[node - start];
+        var retired_edges: Int = retire[node - start];
+        if kind == DirectMirScalarProgramExprMapSet() { retired_edges = 0; }
         if retired_edges == 1 || retired_edges == 3 { node_instructions = node_instructions + "  call void @free(ptr " + left + ")\n"; }
         if retired_edges == 2 || retired_edges == 3 { node_instructions = node_instructions + "  call void @free(ptr " + right + ")\n"; }
         ArrayPush(chunks, node_instructions);

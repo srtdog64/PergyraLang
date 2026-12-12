@@ -16,7 +16,7 @@ func DirectMirScalarProgramLlvmLogicalRecordParameterRead(
     let ordinal: Int = expressions.node_parameter_ordinals[node];
     let parameter_row: Int = routines.parameter_starts[routine] + ordinal;
     let carriage: String = routines.parameter_carriages[parameter_row];
-    if carriage == "owner-handle" || !DirectMirScalarProgramLogicalRecordTypeReady(
+    if !DirectMirScalarProgramLogicalRecordTypeReady(
             logical_record, expressions.node_types[node]) {
         return DirectMirScalarProgramLlvmStringExpression(
             false, true, "", pointer);
@@ -24,7 +24,7 @@ func DirectMirScalarProgramLlvmLogicalRecordParameterRead(
     let type_name: String = DirectMirScalarProgramLlvmLogicalRecordTypeName(
         logical_record, expressions.node_types[node]);
     var source_pointer: String = pointer;
-    if carriage == "value" || carriage == "value-result" {
+    if carriage == "value" || carriage == "value-result" || carriage == "owner-handle" {
         source_pointer = Concat("%pgy.param.", Concat(
             ToString(ordinal), ".local"));
     } else if carriage != "readonly-ref" {

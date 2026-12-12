@@ -1,20 +1,22 @@
-// A proven fresh String call result may move directly into an owner-handle.
-import "direct_mir_scalar_program_expression_fact_owner.pgy";
-import "direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
+// Transfer exactly one fresh, unaliased String temporary to its consuming call.
+import "direct_mir_scalar_program_expression_consumer_owner.pgy";
+import "direct_mir_scalar_program_owned_string_argument_source_owner.pgy";
 
-func DirectMirScalarProgramOwnedStringCallResultArgumentReady(
+func DirectMirScalarProgramOwnedStringTemporaryArgumentReady(
     ref plan: DirectMirScalarCfgGraphPlan,
     ref facts: DirectMirScalarProgramExpressionSet,
-    argument: Int, graph_start: Int,
+    argument: Int, graph_start: Int, routine: Int, call: Int, ordinal: Int,
     target_carriage: String, target_type: String
 ) -> Bool {
     if target_carriage != "owner-handle" ||
         target_type != CompilerAbiLayoutStringTypeName() ||
         argument < graph_start || argument >= ArrayLength(facts.node_kinds) ||
-        facts.node_kinds[argument] != DirectMirScalarProgramExprDirectCall() ||
-        facts.node_types[argument] != CompilerAbiLayoutStringTypeName() {
-        return false;
-    }
-    return DirectMirScalarProgramFunctionReturnsOwnedString(
-        plan, facts.node_callable_rows[argument]);
+        facts.node_types[argument] != target_type ||
+        !DirectMirScalarProgramOwnedStringFreshExpressionReady(
+            plan, argument, routine) { return false; }
+    let graph: Int = DirectMirExpressionRowContainingNode(facts, argument);
+    if graph < 0 || facts.graph_starts[graph] != graph_start { return false; }
+    var position: Int = -1;
+    return DirectMirExpressionSingleConsumer(facts, graph, argument, position) ==
+        call && position == ordinal;
 }

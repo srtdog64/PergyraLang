@@ -1,0 +1,11 @@
+struct Book { names: Array<String>; }
+func Make() -> Book {
+    var book = Book(["initial"]);
+    ArrayPushOwnedString(book.names, "new");
+    return book;
+}
+func Main() -> Void {
+    let book = Make();
+    Log(book.names[0]);
+    Log(book.names[1]);
+}

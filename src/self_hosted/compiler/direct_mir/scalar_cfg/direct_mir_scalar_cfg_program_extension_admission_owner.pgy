@@ -24,7 +24,7 @@ import "direct_mir_scalar_cfg_program_extension_graph_owner.pgy";
 import "direct_mir_scalar_cfg_intent_routine_owner.pgy";
 
 func DirectMirScalarCfgProgramExtensionReadinessCode(
-    ref plan: DirectMirScalarCfgGraphPlan
+    ref plan: DirectMirScalarCfgGraphPlan, inout failed_block: Int, inout exhaustive_code: Int
 ) -> Int {
     if !DirectMirScalarCfgProgramExtensionFactReady(plan.program) { return 1; }
     if !plan.program.valid { return 0; }
@@ -33,14 +33,10 @@ func DirectMirScalarCfgProgramExtensionReadinessCode(
     let routine_count: Int = ArrayLength(plan.routines.roles);
     let callable: Int = plan.program.callable.routine_ordinal;
     if routine_count < 1 ||
-        ArrayLength(plan.program.block_condition_expression_rows) !=
-            block_count ||
-        ArrayLength(plan.program.block_return_expression_rows) !=
-            block_count ||
-        ArrayLength(plan.program.operation_expression_rows) !=
-            operation_count ||
-        ArrayLength(plan.program.operation_secondary_expression_rows) !=
-            operation_count ||
+        ArrayLength(plan.program.block_condition_expression_rows) != block_count ||
+        ArrayLength(plan.program.block_return_expression_rows) != block_count ||
+        ArrayLength(plan.program.operation_expression_rows) != operation_count ||
+        ArrayLength(plan.program.operation_secondary_expression_rows) != operation_count ||
         !DirectMirScalarCfgProgramRoutineEdgesReady(plan) { return 2; }
     if routine_count == 1 {
         if !DirectMirScalarCfgProgramCallableFactCanonicalEmpty(
@@ -80,6 +76,8 @@ func DirectMirScalarCfgProgramExtensionReadinessCode(
         } else if condition_row != -1 { return 4; }
         let terminal: Bool = plan.block_succ_true[block] < 0 &&
             plan.block_succ_false[block] < 0;
+        let exits: Bool = terminal && return_row == -1 &&
+            DirectMirScalarProgramBlockEndsWithDivergence(plan, block, diverging);
         if routine == plan.routines.entrypoint_ordinal {
             let entry_return_type: String =
                 plan.routines.return_types[routine];
@@ -89,9 +87,6 @@ func DirectMirScalarCfgProgramExtensionReadinessCode(
                     return 5;
                 }
             } else if entry_return_type == CompilerAbiLayoutIntTypeName() {
-                let exits: Bool = return_row == -1 &&
-                    DirectMirScalarProgramBlockEndsWithDivergence(
-                        plan, block, diverging);
                 if terminal && !exits &&
                     !DirectMirScalarCfgProgramExpressionRowReady(
                         plan, return_row, entry_return_type, routine) {
@@ -104,23 +99,21 @@ func DirectMirScalarCfgProgramExtensionReadinessCode(
                 return 5;
             }
         } else if terminal {
-            let exits: Bool = return_row == -1 &&
-                DirectMirScalarProgramBlockEndsWithDivergence(
-                    plan, block, diverging);
             if !exits && plan.routines.return_types[routine] == "Void" {
                 if return_row != DirectMirScalarCfgVoidReturnExpressionRow() {
-                    return 6;
+                    failed_block = block; return 6;
                 }
             } else if !exits && return_row == -1 {
                 if unreachable_routine != routine {
                     unreachable = DirectMirScalarProgramEnumUnreachableBlocks(plan, routine);
                     unreachable_routine = routine;
                 }
-                if !DirectMirScalarProgramEnumExhaustiveMatchFallthroughReady(
-                        plan, routine, block, unreachable) { return 6; }
+                let verdict: Int = DirectMirScalarProgramEnumExhaustiveMatchFallthroughReadinessCode(
+                    plan, routine, block, unreachable);
+                if verdict != 0 { exhaustive_code = verdict; failed_block = block; return 6; }
             } else if !exits && !DirectMirScalarCfgProgramExpressionRowReady(
                     plan, return_row, plan.routines.return_types[routine], routine) {
-                return 6;
+                failed_block = block; return 6;
             }
         } else if return_row != -1 { return 7; }
         block = block + 1;
@@ -221,6 +214,8 @@ func DirectMirScalarCfgProgramExtensionReadinessCode(
 func DirectMirScalarCfgProgramExtensionReadyForPlan(
     ref plan: DirectMirScalarCfgGraphPlan
 ) -> Bool {
-    return DirectMirScalarCfgProgramExtensionReadinessCode(plan) == 0;
+    var failed_block: Int = -1;
+    var exhaustive_code: Int = -1;
+    return DirectMirScalarCfgProgramExtensionReadinessCode(plan, failed_block, exhaustive_code) == 0;
 }
 

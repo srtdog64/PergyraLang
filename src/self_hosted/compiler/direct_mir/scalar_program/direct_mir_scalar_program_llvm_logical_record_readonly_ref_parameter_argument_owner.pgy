@@ -13,13 +13,13 @@ func DirectMirScalarProgramLlvmLogicalRecordParameterCallArgument(
 ) -> DirectMirScalarProgramLlvmStringExpression {
     let source: Int = expressions.node_parameter_ordinals[argument_node];
     let source_row: Int = routines.parameter_starts[routine] + source;
-    if routines.parameter_carriages[source_row] == "value-result" {
+    if routines.parameter_carriages[source_row] == "value-result" ||
+        routines.parameter_carriages[source_row] == "owner-handle" {
         return DirectMirScalarProgramLlvmStringExpression(
             true, true, "", Concat("%pgy.param.", Concat(
                 ToString(source), ".local")));
     }
-    if routines.parameter_carriages[source_row] == "value" ||
-        routines.parameter_carriages[source_row] == "owner-handle" {
+    if routines.parameter_carriages[source_row] == "value" {
         let pointer: String = Concat(
             "%pgy.readonly.value.", ToString(argument_node));
         let type_name: String = DirectMirScalarProgramLlvmLogicalRecordTypeName(
