@@ -92,12 +92,12 @@ func SemanticExpressionGraphNominalConstructorCallFactFromResolvedTarget(
     }
     let index: Int = UnwrapOption(constructor_index);
     let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, root_id);
+    let actual_count: Int = ArrayLength(call.argument_nodes);
     // Unsealed initializer analysis has no target yet; a sealed target must
     // equal the declaration already selected by the nominal owner.
     if UnwrapOption(target_id) != 0 && UnwrapOption(target_id) != constructors.node_ids[index] {
         return SemanticExpressionGraphNominalConstructorCallError("ast_artifact_invalid",
-            SemanticError1("ast_artifact_invalid", "owner", "nominal_constructor_target_identity"),
-            ArrayLength(call.argument_nodes));
+            SemanticError1("ast_artifact_invalid", "owner", "nominal_constructor_target_identity"), actual_count);
     }
     // Initializer admission precedes identity sealing. Source signatures, not
     // a not-yet-filled zero call ID, distinguish a declared function here.
@@ -106,17 +106,12 @@ func SemanticExpressionGraphNominalConstructorCallFactFromResolvedTarget(
     if !signatures.ok || IsErr(declared) {
         return SemanticExpressionGraphNominalConstructorCallError(
             "ast_artifact_invalid", SemanticError1("ast_artifact_invalid",
-                "owner", "nominal_constructor_callable_identity"),
-            ArrayLength(call.argument_nodes));
+                "owner", "nominal_constructor_callable_identity"), actual_count);
     }
     if Unwrap(declared) > 0 {
         return SemanticExpressionGraphNominalConstructorCallNotApplicable();
     }
-    let maximum_opt: Option<Int> =
-        SemanticAstNominalConstructorArgumentCountAt(
-        constructors, index
-    );
-    let actual_count: Int = ArrayLength(call.argument_nodes);
+    let maximum_opt: Option<Int> = SemanticAstNominalConstructorArgumentCountAt(constructors, index);
     if !IsSome(maximum_opt) || constructors.node_ids[index] <= 0 {
         return SemanticExpressionGraphNominalConstructorCallError(
             "ast_artifact_invalid",

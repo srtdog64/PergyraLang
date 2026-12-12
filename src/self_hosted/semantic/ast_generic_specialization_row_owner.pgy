@@ -1,0 +1,103 @@
+// Generic specialization rows keyed by expression call node. An explicit
+// append must agree with a row already recorded for that call; a captured
+// append must extend the shared actual-name lane contiguously. The fact owner
+// decides which calls produce rows; this owner keeps the rows consistent.
+
+func SemanticAstGenericSpecializationIndexForCall(
+    ref call_node_ids: Array<Int>,
+    call_node_id: Int
+) -> Option<Int> {
+    var i: Int = 0;
+    while i < ArrayLength(call_node_ids) {
+        if call_node_ids[i] == call_node_id { return Some(i); }
+        i = i + 1;
+    }
+    return None;
+}
+
+func SemanticAstGenericSpecializationAppend(
+    inout call_node_ids: Array<Int>,
+    inout signature_indexes: Array<Int>,
+    inout actual_starts: Array<Int>,
+    inout actual_counts: Array<Int>,
+    inout actual_type_names: Array<String>,
+    call_node_id: Int,
+    signature_index: Int,
+    actuals: Array<String>
+) -> Bool {
+    let existing: Option<Int> = SemanticAstGenericSpecializationIndexForCall(
+        call_node_ids, call_node_id
+    );
+    if IsSome(existing) {
+        let existing_index: Int = UnwrapOption(existing);
+        if signature_indexes[existing_index] != signature_index ||
+            actual_counts[existing_index] != ArrayLength(actuals) {
+            return false;
+        }
+        var i: Int = 0;
+        while i < ArrayLength(actuals) {
+            if actual_type_names[actual_starts[existing_index] + i] !=
+                actuals[i] {
+                return false;
+            }
+            i = i + 1;
+        }
+        return true;
+    }
+    if call_node_id < 0 || signature_index < 0 ||
+        ArrayLength(actuals) == 0 {
+        return false;
+    }
+    ArrayPush(call_node_ids, call_node_id);
+    ArrayPush(signature_indexes, signature_index);
+    ArrayPush(actual_starts, ArrayLength(actual_type_names));
+    ArrayPush(actual_counts, ArrayLength(actuals));
+    var i: Int = 0;
+    while i < ArrayLength(actuals) {
+        if actuals[i] == "" { return false; }
+        // This persistent accumulator owns copies across later inout captures.
+        ArrayPushOwnedString(actual_type_names, actuals[i]);
+        i = i + 1;
+    }
+    return true;
+}
+
+func SemanticAstGenericSpecializationAppendCaptured(
+    inout call_node_ids: Array<Int>,
+    inout signature_indexes: Array<Int>,
+    inout actual_starts: Array<Int>,
+    inout actual_counts: Array<Int>,
+    ref actual_type_names: Array<String>,
+    call_node_id: Int,
+    signature_index: Int,
+    actual_start: Int,
+    actual_count: Int
+) -> Bool {
+    let row_count: Int = ArrayLength(call_node_ids);
+    if ArrayLength(signature_indexes) != row_count ||
+        ArrayLength(actual_starts) != row_count ||
+        ArrayLength(actual_counts) != row_count ||
+        IsSome(SemanticAstGenericSpecializationIndexForCall(
+            call_node_ids, call_node_id
+        )) || call_node_id < 0 || signature_index < 0 ||
+        actual_start < 0 || actual_count <= 0 ||
+        actual_start + actual_count != ArrayLength(actual_type_names) {
+        return false;
+    }
+    var expected_start: Int = 0;
+    if row_count > 0 {
+        expected_start = actual_starts[row_count - 1] +
+            actual_counts[row_count - 1];
+    }
+    if actual_start != expected_start { return false; }
+    var actual: Int = 0;
+    while actual < actual_count {
+        if actual_type_names[actual_start + actual] == "" { return false; }
+        actual = actual + 1;
+    }
+    ArrayPush(call_node_ids, call_node_id);
+    ArrayPush(signature_indexes, signature_index);
+    ArrayPush(actual_starts, actual_start);
+    ArrayPush(actual_counts, actual_count);
+    return true;
+}

@@ -1261,6 +1261,7 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/semantic/ast_generic_specialization_fact_owner.pgy` --
   semantic-owned direct generic call bindings keyed by expression call node;
   explicit calls and bounded inferred initializer calls share these rows.
+- `src/self_hosted/semantic/ast_generic_specialization_row_owner.pgy` -- Specialization rows keyed by call node; an explicit append must agree with the recorded row, a captured append must extend the actual-name lane contiguously.
 - `src/self_hosted/semantic/ast_generic_specialization_query_owner.pgy` --
   read-only count, actual-type, shape, and expression-identity queries over
   generic specialization facts. Declared-bound admission is in the constraint
