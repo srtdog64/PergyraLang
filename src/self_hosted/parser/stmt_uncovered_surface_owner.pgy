@@ -11,6 +11,7 @@ import "source_refusal_owner.pgy";
 
 func ParseRefuseUncoveredStatementSurface(
     content: String,
+    content_extent: Int,
     head_start: Int,
     location_context: ParserSourceLocationContext
 ) -> Void {
@@ -19,12 +20,12 @@ func ParseRefuseUncoveredStatementSurface(
     // leaf. So every `give VALUE` it reaches is refused by native too. A
     // name, number or string on the same line makes it that statement;
     // anything else leaves `give` an ordinary name.
-    if MatchLanguageWord(content, head_start, LanguageWordId.WordGive) {
+    if MatchLanguageWordWithin(content, content_extent, head_start, LanguageWordId.WordGive) {
         var after_give: Int = LanguageWordEnd(head_start, LanguageWordId.WordGive);
-        while ParserCharAt(content, after_give) == " " || ParserCharAt(content, after_give) == "\t" {
+        while ParserCharAtWithin(content, content_extent, after_give) == " " || ParserCharAtWithin(content, content_extent, after_give) == "\t" {
             after_give = after_give + 1;
         }
-        let give_next: String = ParserCharAt(content, after_give);
+        let give_next: String = ParserCharAtWithin(content, content_extent, after_give);
         if IsAlpha(give_next) || IsDigit(give_next) || give_next == "\"" {
             ParseRefuse(location_context, head_start, "give_outside_parallel_join",
                 "construct", "statement", "source_offset", ToString(head_start));

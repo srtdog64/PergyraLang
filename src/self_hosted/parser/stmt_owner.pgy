@@ -47,7 +47,7 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
         ParseRefuse(location_context, head_start, "statement_head_unexpected_token",
             "construct", "statement", "source_offset", ToString(head_start));
     }
-    ParseRefuseUncoveredStatementSurface(content, head_start, location_context);
+    ParseRefuseUncoveredStatementSurface(content, content_extent, head_start, location_context);
     if MatchLanguageWordWithin(content, content_extent, head_start, LanguageWordId.WordSelect) {
         return ParseSelectStmt(content, content_extent, i, cursor_out, stmt_indent,
             expression_graphs, location_context, source_locations);
