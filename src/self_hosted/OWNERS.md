@@ -2165,6 +2165,12 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   and string-array fact reads that consume structure-owner spans without
   rediscovering the full document length. The string-array scanner owns comma,
   exact-end, and string decoding validity once for count and indexed reads.
+- `src/self_hosted/lib/json_container_match.pgy` -- the matching close of
+  each container that one object-end scan passed, to a bounded depth, kept
+  for the later reads inside that object. A position it did not record is
+  scanned afresh, so every answer equals the fresh scan's; with
+  verification on, each recorded answer is rescanned and a difference stops
+  the compile.
 - `src/self_hosted/mir_lower/assignment_binding_mode_fact_owner.pgy` --
   fail-closed comparison of carried MIR assignment modes with semantic
   assignment type facts; the named C-oracle bridge is excluded.

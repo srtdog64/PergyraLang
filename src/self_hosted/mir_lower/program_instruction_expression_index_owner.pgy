@@ -40,7 +40,7 @@ func InvalidMirProgramInstructionExpressionCapture(
 }
 
 func MirProgramInstructionExpressionCaptureWithin(
-    json: String, json_extent: Int, start: Int, end: Int
+    json: String, json_extent: Int, ref matches: JsonContainerMatches, start: Int, end: Int
 ) -> MirProgramInstructionExpressionCapture {
     if start < 0 || end <= start ||
         JsonCharCodeAt(json, json_extent, end, start) != JsonAsciiCode("{") {
@@ -153,7 +153,7 @@ func MirProgramInstructionExpressionCaptureWithin(
             return InvalidMirProgramInstructionExpressionCapture();
         }
         i = JsonSkipWhitespaceWithin(json, json_extent, i + 1, end);
-        let value_end_opt: Option<Int> = JsonValueEndWithin(json, json_extent, i, end);
+        let value_end_opt: Option<Int> = JsonContainerMatchedValueEnd(json, json_extent, matches, i, end);
         if !IsSome(value_end_opt) {
             return InvalidMirProgramInstructionExpressionCapture();
         }

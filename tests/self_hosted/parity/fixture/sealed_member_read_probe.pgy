@@ -11,6 +11,12 @@
 //     moves back one character. With verification on, reading that end must
 //     stop the compile; with it off, the read must return the sealed end the
 //     text does not prove.
+//   corrupt-record-array|corrupt-record-object MIR on|off: in the first
+//     routine's container record, the close of its "blocks" array or of its
+//     first block object moves back one character. With verification on,
+//     reading it through the record must stop the compile; with it off, the
+//     read must answer differently from the text, which shows the read takes
+//     the recorded end instead of scanning.
 // The routine instance inventory's call index (syntax id to ordinals):
 //   agree also looks up every ordinal's syntax id and every generic call
 //     through the index with verification on; prints "calls N".
@@ -169,6 +175,52 @@ func SealedProbeCorrupt(own routines: MirProgramRoutineIndex, verify: Bool,
         routines.instruction_machine_layer_starts,
         routines.instruction_machine_layer_ends, routines.instruction_expressions,
         routines.routine_blocks_starts, blocks_ends, verify);
+}
+
+// The first routine's container record with its "blocks" array close
+// (move_array) or its first block object close moved back one character,
+// read back through the record.
+func SealedProbeCorruptRecord(ref routines: MirProgramRoutineIndex, verify: Bool,
+    move_array: Bool) -> Void {
+    let start: Int = routines.starts[0];
+    let end: Int = routines.ends[0];
+    var matches: JsonContainerMatches = JsonContainerMatchesEmpty(verify);
+    var blocks: Array<Int> = [0, 0];
+    var block: Array<Int> = [0, 0];
+    if !IsSome(JsonObjectEndRecording(routines.source_json, routines.source_json_extent,
+            start, end, 5, matches)) ||
+        !JsonObjectFieldValueBoundsWithin(routines.source_json, routines.source_json_extent,
+            start, end, "blocks", blocks) ||
+        !JsonArrayNextObjectBounds(routines.source_json, routines.source_json_extent,
+            blocks[0] + 1, blocks[1], block) {
+        MirLowerFailClosed("sealed probe routine has no recorded block");
+    }
+    var read: Array<Int> = [0, 0];
+    var found: Bool = false;
+    if move_array {
+        let row: Int = JsonContainerMatchRow(matches.array_opens, matches.array_count, blocks[0]);
+        if row < 0 { MirLowerFailClosed("sealed probe blocks array is not recorded"); }
+        ArraySet(matches.array_closes, row, matches.array_closes[row] - 1);
+        found = JsonContainerMatchedFieldValueBounds(routines.source_json,
+            routines.source_json_extent, matches, start, end, "blocks", read);
+    } else {
+        let row: Int = JsonContainerMatchRow(matches.object_opens, matches.object_count, block[0]);
+        if row < 0 { MirLowerFailClosed("sealed probe block object is not recorded"); }
+        ArraySet(matches.object_closes, row, matches.object_closes[row] - 1);
+        found = JsonContainerMatchedNextObjectBounds(routines.source_json,
+            routines.source_json_extent, matches, blocks[0] + 1, blocks[1], read);
+    }
+    var expected_start: Int = block[0];
+    var expected_end: Int = block[1];
+    if move_array {
+        expected_start = blocks[0];
+        expected_end = blocks[1];
+    }
+    if found && read[0] == expected_start && read[1] == expected_end {
+        Log("corrupt record gave the scanned answer");
+        Exit(1);
+    }
+    Log("corrupt record diverged");
 }
 
 func SealedProbeInventory(ref document: MirDocumentFactIndex,
@@ -356,9 +408,14 @@ func Main() -> Void with caps env, io_read {
         return;
     }
     let seal_mode: Bool = args[0] == "seal-signature" || args[0] == "seal-cells" || args[0] == "seal-inventory";
-    if (args[0] != "corrupt" && args[0] != "corrupt-object" && args[0] != "call-index" && !seal_mode) ||
+    let record_mode: Bool = args[0] == "corrupt-record-array" || args[0] == "corrupt-record-object";
+    if (args[0] != "corrupt" && args[0] != "corrupt-object" && args[0] != "call-index" && !seal_mode && !record_mode) ||
         ArrayLength(args) != 3 || (args[2] != "on" && args[2] != "off") {
-        MirLowerFailClosed("usage: sealed_member_read_probe agree|corrupt|corrupt-object|call-index|seal-* <MIR> [on|off]");
+        MirLowerFailClosed("usage: sealed_member_read_probe agree|corrupt|corrupt-object|corrupt-record-*|call-index|seal-* <MIR> [on|off]");
+    }
+    if record_mode {
+        SealedProbeCorruptRecord(routines, args[2] == "on", args[0] == "corrupt-record-array");
+        return;
     }
     if seal_mode {
         SealedProbeFactSeal(args[0], document, declarations, routines, args[2] == "on");

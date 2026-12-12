@@ -1,7 +1,8 @@
 // One exact block-row capture for the admitted program routine index.
 //
-// Instruction storage can dominate a block object. This owner crosses that
-// storage once while capturing every block field needed by later CFG owners.
+// Instruction storage can dominate a block object. This owner captures every
+// block field later CFG owners need in one walk, and takes the end of the
+// instruction array from the routine's container record instead of crossing it.
 
 import "json_fact_read.pgy";
 import "../mir/intent_execution_schema_owner.pgy";
@@ -26,7 +27,8 @@ func InvalidMirProgramRoutineBlockCapture(
 }
 
 func MirProgramRoutineBlockCaptureWithin(
-    json: String, json_extent: Int, start: Int, end: Int
+    json: String, json_extent: Int, ref matches: JsonContainerMatches,
+    start: Int, end: Int
 ) -> MirProgramRoutineBlockCapture {
     if start < 0 || end <= start ||
         JsonCharCodeAt(json, json_extent, end, start) != JsonAsciiCode("{") {
@@ -96,7 +98,8 @@ func MirProgramRoutineBlockCaptureWithin(
             return InvalidMirProgramRoutineBlockCapture();
         }
         i = JsonSkipWhitespaceWithin(json, json_extent, i + 1, end);
-        let value_end_opt: Option<Int> = JsonValueEndWithin(json, json_extent, i, end);
+        let value_end_opt: Option<Int> =
+            JsonContainerMatchedValueEnd(json, json_extent, matches, i, end);
         if !IsSome(value_end_opt) {
             return InvalidMirProgramRoutineBlockCapture();
         }

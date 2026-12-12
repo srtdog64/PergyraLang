@@ -1,0 +1,334 @@
+// Matching closers of the JSON containers inside one object, recorded by the
+// scan that finds the object's end. A reader that then needs the end of a
+// container inside that object reads the record instead of crossing the
+// container's text again.
+//
+// The record is exact, not trusted. The recording scan keeps the string
+// state JsonObjectEndWithin keeps and counts braces and brackets apart, as
+// JsonObjectEndWithin and JsonArrayEndWithin each count only their own, so a
+// container that opens outside a string ends where those scanners, started
+// at it, end. A container the record does not hold (one inside a string,
+// unclosed within the object, deeper than the recorded levels or outside the
+// object) is scanned fresh. With `verify` on, every answer the record gives
+// is scanned again and a difference stops the compile.
+
+import "json.pgy";
+import "json_bounded_fact_read.pgy";
+
+struct JsonContainerMatches {
+    // Rows [0, object_count) and [0, array_count) are the last scan's
+    // record: each recorded '{' and '[' in ascending position, and the
+    // position of its matching '}' or ']' (-1 while it is unclosed). Rows
+    // past a count are storage an earlier scan left and are never read.
+    // The stacks are the scan's own working storage: the record row of each
+    // container still open, innermost last (-1 when it is not recorded),
+    // kept here so that later scans reuse it.
+    object_opens: Array<Int>;
+    object_closes: Array<Int>;
+    object_count: Int;
+    array_opens: Array<Int>;
+    array_closes: Array<Int>;
+    array_count: Int;
+    object_stack: Array<Int>;
+    array_stack: Array<Int>;
+    verify: Bool;
+}
+
+func JsonContainerMatchesEmpty(verify: Bool) -> JsonContainerMatches {
+    var object_opens: Array<Int> = [];
+    var object_closes: Array<Int> = [];
+    var array_opens: Array<Int> = [];
+    var array_closes: Array<Int> = [];
+    var object_stack: Array<Int> = [];
+    var array_stack: Array<Int> = [];
+    return JsonContainerMatches(
+        object_opens, object_closes, 0, array_opens, array_closes, 0,
+        object_stack, array_stack, verify);
+}
+
+// JsonObjectEndWithin(json, json_extent, open, limit). While it scans, it
+// records the closer of every container it crosses at most `record_depth`
+// levels inside the object (the object itself is level 0). The record
+// replaces the previous scan's and reuses its storage.
+func JsonObjectEndRecording(
+    json: String, json_extent: Int, open: Int, limit: Int, record_depth: Int,
+    inout matches: JsonContainerMatches
+) -> Option<Int> {
+    let open_brace: Int = JsonAsciiCode("{");
+    let close_brace: Int = JsonAsciiCode("}");
+    let open_bracket: Int = JsonAsciiCode("[");
+    let close_bracket: Int = JsonAsciiCode("]");
+    let quote: Int = JsonAsciiCode("\"");
+    let backslash: Int = JsonAsciiCode("\\");
+    matches.object_count = 0;
+    matches.array_count = 0;
+    if open < 0 || open >= limit ||
+        JsonCharCodeAt(json, json_extent, limit, open) != open_brace {
+        return JsonObjectEndWithin(json, json_extent, open, limit);
+    }
+    // Open containers: matches.object_stack[0, object_depth) and
+    // matches.array_stack[0, array_depth).
+    var object_depth: Int = 0;
+    var array_depth: Int = 0;
+    var in_string: Bool = false;
+    var escape: Bool = false;
+    var i: Int = open;
+    while i < limit {
+        let c: Int = JsonCharCodeAt(json, json_extent, limit, i);
+        if in_string {
+            if escape { escape = false; }
+            else if c == backslash { escape = true; }
+            else if c == quote { in_string = false; }
+        } else if c == quote { in_string = true; }
+        else if c == open_brace {
+            var row: Int = 0 - 1;
+            if object_depth + array_depth <= record_depth {
+                row = matches.object_count;
+                if row < ArrayLength(matches.object_opens) {
+                    ArraySet(matches.object_opens, row, i);
+                    ArraySet(matches.object_closes, row, 0 - 1);
+                } else {
+                    ArrayPush(matches.object_opens, i);
+                    ArrayPush(matches.object_closes, 0 - 1);
+                }
+                matches.object_count = row + 1;
+            }
+            if object_depth < ArrayLength(matches.object_stack) {
+                ArraySet(matches.object_stack, object_depth, row);
+            } else {
+                ArrayPush(matches.object_stack, row);
+            }
+            object_depth = object_depth + 1;
+        } else if c == open_bracket {
+            var row: Int = 0 - 1;
+            if object_depth + array_depth <= record_depth {
+                row = matches.array_count;
+                if row < ArrayLength(matches.array_opens) {
+                    ArraySet(matches.array_opens, row, i);
+                    ArraySet(matches.array_closes, row, 0 - 1);
+                } else {
+                    ArrayPush(matches.array_opens, i);
+                    ArrayPush(matches.array_closes, 0 - 1);
+                }
+                matches.array_count = row + 1;
+            }
+            if array_depth < ArrayLength(matches.array_stack) {
+                ArraySet(matches.array_stack, array_depth, row);
+            } else {
+                ArrayPush(matches.array_stack, row);
+            }
+            array_depth = array_depth + 1;
+        } else if c == close_brace {
+            // The object at `open` is the outermost brace, so one is open.
+            object_depth = object_depth - 1;
+            let row: Int = matches.object_stack[object_depth];
+            if row >= 0 { ArraySet(matches.object_closes, row, i); }
+            if object_depth == 0 { return Some(i + 1); }
+        } else if c == close_bracket && array_depth > 0 {
+            array_depth = array_depth - 1;
+            let row: Int = matches.array_stack[array_depth];
+            if row >= 0 { ArraySet(matches.array_closes, row, i); }
+        }
+        i = i + 1;
+    }
+    return None;
+}
+
+// JsonArrayNextObjectBounds, recording the containers of the object it finds
+// as JsonObjectEndRecording does.
+func JsonArrayNextObjectBoundsRecording(
+    json: String, json_extent: Int, cursor: Int, array_end: Int,
+    record_depth: Int, inout bounds: Array<Int>,
+    inout matches: JsonContainerMatches
+) -> Bool {
+    let open: Int = JsonArrayNextObjectOpen(json, json_extent, cursor, array_end);
+    if open < 0 { return false; }
+    let object_end: Option<Int> = JsonObjectEndRecording(
+        json, json_extent, open, array_end, record_depth, matches);
+    if !IsSome(object_end) { return false; }
+    ArraySet(bounds, 0, open);
+    ArraySet(bounds, 1, UnwrapOption(object_end));
+    return true;
+}
+
+// The record row of the container opened at `open` among the first `count`
+// rows, or -1.
+func JsonContainerMatchRow(ref opens: Array<Int>, count: Int, open: Int) -> Int {
+    var low: Int = 0;
+    var high: Int = count;
+    while low < high {
+        let middle: Int = low + (high - low) / 2;
+        if opens[middle] < open { low = middle + 1; } else { high = middle; }
+    }
+    if low < count && opens[low] == open { return low; }
+    return 0 - 1;
+}
+
+// A recorded answer (-1 for None) must equal the fresh scan's.
+func JsonContainerMatchCheck(open: Int, recorded: Int, scanned: Option<Int>) -> Void {
+    var scanned_end: Int = 0 - 1;
+    if IsSome(scanned) { scanned_end = UnwrapOption(scanned); }
+    if recorded != scanned_end {
+        Log(Concat(Concat("JSON-CONTAINER-MATCH ERROR: recorded container end differs from the text at offset ",
+            ToString(open)), Concat(": recorded ", Concat(ToString(recorded),
+            Concat(", scanned ", ToString(scanned_end))))));
+        Exit(1);
+    }
+}
+
+// JsonObjectEndWithin(json, json_extent, open, limit), from the record when
+// it holds the object at `open`.
+func JsonContainerMatchedObjectEnd(
+    json: String, json_extent: Int, ref matches: JsonContainerMatches,
+    open: Int, limit: Int
+) -> Option<Int> {
+    let row: Int = JsonContainerMatchRow(matches.object_opens, matches.object_count, open);
+    if row < 0 || matches.object_closes[row] < 0 {
+        return JsonObjectEndWithin(json, json_extent, open, limit);
+    }
+    var recorded: Int = 0 - 1;
+    if matches.object_closes[row] < limit { recorded = matches.object_closes[row] + 1; }
+    if matches.verify {
+        JsonContainerMatchCheck(open, recorded,
+            JsonObjectEndWithin(json, json_extent, open, limit));
+    }
+    if recorded < 0 { return None; }
+    return Some(recorded);
+}
+
+// JsonArrayEndWithin(json, json_extent, open, limit), from the record when
+// it holds the array at `open`.
+func JsonContainerMatchedArrayEnd(
+    json: String, json_extent: Int, ref matches: JsonContainerMatches,
+    open: Int, limit: Int
+) -> Option<Int> {
+    let row: Int = JsonContainerMatchRow(matches.array_opens, matches.array_count, open);
+    if row < 0 || matches.array_closes[row] < 0 {
+        return JsonArrayEndWithin(json, json_extent, open, limit);
+    }
+    var recorded: Int = 0 - 1;
+    if matches.array_closes[row] < limit { recorded = matches.array_closes[row]; }
+    if matches.verify {
+        JsonContainerMatchCheck(open, recorded,
+            JsonArrayEndWithin(json, json_extent, open, limit));
+    }
+    if recorded < 0 { return None; }
+    return Some(recorded);
+}
+
+// JsonValueEndWithin(json, json_extent, value_start, end), taking an object's
+// or array's end from the record.
+func JsonContainerMatchedValueEnd(
+    json: String, json_extent: Int, ref matches: JsonContainerMatches,
+    value_start: Int, end: Int
+) -> Option<Int> {
+    let i: Int = JsonSkipWhitespaceWithin(json, json_extent, value_start, end);
+    let c: Int = JsonCharCodeAt(json, json_extent, end, i);
+    if c == JsonAsciiCode("{") {
+        return JsonContainerMatchedObjectEnd(json, json_extent, matches, i, end);
+    }
+    if c == JsonAsciiCode("[") {
+        let array_close: Int =
+            JsonContainerMatchedArrayEnd(json, json_extent, matches, i, end)?;
+        return Some(array_close + 1);
+    }
+    return JsonValueEndWithin(json, json_extent, value_start, end);
+}
+
+// JsonArrayNextObjectBounds, taking the object's end from the record.
+func JsonContainerMatchedNextObjectBounds(
+    json: String, json_extent: Int, ref matches: JsonContainerMatches,
+    cursor: Int, array_end: Int, inout bounds: Array<Int>
+) -> Bool {
+    let open: Int = JsonArrayNextObjectOpen(json, json_extent, cursor, array_end);
+    if open < 0 { return false; }
+    let object_end: Option<Int> = JsonContainerMatchedObjectEnd(
+        json, json_extent, matches, open, array_end);
+    if !IsSome(object_end) { return false; }
+    ArraySet(bounds, 0, open);
+    ArraySet(bounds, 1, UnwrapOption(object_end));
+    return true;
+}
+
+// JsonObjectFieldValueBoundsWithin, member by member, with each skipped
+// value's end from JsonContainerMatchedValueEnd.
+func JsonContainerMatchedFieldWalk(
+    json: String, json_extent: Int, ref matches: JsonContainerMatches,
+    start: Int, end: Int, field: String, inout bounds: Array<Int>
+) -> Bool {
+    if start < 0 || end <= start { return false; }
+    let n: Int = end;
+    if JsonCharCodeAt(json, json_extent, n, start) != JsonAsciiCode("{") {
+        return false;
+    }
+    var i: Int = start + 1;
+    while i < end {
+        i = JsonSkipWhitespaceWithin(json, json_extent, i, end);
+        if i >= end { return false; }
+        let c: Int = JsonCharCodeAt(json, json_extent, n, i);
+        if c == JsonAsciiCode("}") { return false; }
+        if c == JsonAsciiCode(",") {
+            i = i + 1;
+            continue;
+        }
+        if c != JsonAsciiCode("\"") { return false; }
+        let key_end_opt: Option<Int> = JsonStringEndWithin(json, json_extent, i, end);
+        if !IsSome(key_end_opt) { return false; }
+        let key_end: Int = UnwrapOption(key_end_opt);
+        let found: Bool = JsonObjectKeyEqualsWithin(
+            json, json_extent, i, key_end, field
+        );
+        i = JsonSkipWhitespaceWithin(json, json_extent, key_end, end);
+        if i >= end || JsonCharCodeAt(json, json_extent, n, i) != JsonAsciiCode(":") {
+            return false;
+        }
+        i = JsonSkipWhitespaceWithin(json, json_extent, i + 1, end);
+        let value_end_opt: Option<Int> =
+            JsonContainerMatchedValueEnd(json, json_extent, matches, i, end);
+        if !IsSome(value_end_opt) { return false; }
+        let value_end: Int = UnwrapOption(value_end_opt);
+        if found {
+            ArraySet(bounds, 0, i);
+            ArraySet(bounds, 1, value_end);
+            return true;
+        }
+        i = value_end;
+    }
+    return false;
+}
+
+// JsonObjectFieldValueBoundsWithin(json, json_extent, start, end, field,
+// bounds), with the record. In verification mode the whole answer is read
+// again from the text.
+func JsonContainerMatchedFieldValueBounds(
+    json: String, json_extent: Int, ref matches: JsonContainerMatches,
+    start: Int, end: Int, field: String, inout bounds: Array<Int>
+) -> Bool {
+    let found: Bool = JsonContainerMatchedFieldWalk(
+        json, json_extent, matches, start, end, field, bounds);
+    if matches.verify {
+        var scanned: Array<Int> = [bounds[0], bounds[1]];
+        let scanned_found: Bool = JsonObjectFieldValueBoundsWithin(
+            json, json_extent, start, end, field, scanned);
+        if scanned_found != found || scanned[0] != bounds[0] ||
+            scanned[1] != bounds[1] {
+            Log(Concat(Concat("JSON-CONTAINER-MATCH ERROR: recorded field read differs from the text: ",
+                field), Concat(" at offset ", ToString(start))));
+            Exit(1);
+        }
+    }
+    return found;
+}
+
+// JsonObjectStringFieldOptWithin, with the record.
+func JsonContainerMatchedStringFieldOpt(
+    json: String, json_extent: Int, ref matches: JsonContainerMatches,
+    start: Int, end: Int, field: String
+) -> Option<String> {
+    var bounds: Array<Int> = [0, 0];
+    if !JsonContainerMatchedFieldValueBounds(
+        json, json_extent, matches, start, end, field, bounds) {
+        return None;
+    }
+    return JsonStringValueOptAt(json, json_extent, bounds[0], bounds[1]);
+}

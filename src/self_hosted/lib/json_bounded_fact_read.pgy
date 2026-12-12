@@ -191,11 +191,18 @@ func JsonObjectStringFieldOptWithin(
     ) {
         return None;
     }
-    if bounds[0] >= bounds[1] ||
-        JsonCharCodeAt(json, json_extent, bounds[1], bounds[0]) != JsonAsciiCode("\"") {
+    return JsonStringValueOptAt(json, json_extent, bounds[0], bounds[1]);
+}
+
+// The string a member value at [value_start, value_end) holds, or None.
+func JsonStringValueOptAt(
+    json: String, json_extent: Int, value_start: Int, value_end: Int
+) -> Option<String> {
+    if value_start >= value_end ||
+        JsonCharCodeAt(json, json_extent, value_end, value_start) != JsonAsciiCode("\"") {
         return None;
     }
-    let read: Option<JsonStringRead> = JsonReadStringBounded(json, json_extent, bounds[0], bounds[1]);
+    let read: Option<JsonStringRead> = JsonReadStringBounded(json, json_extent, value_start, value_end);
     if !IsSome(read) { return None; }
     return Some(UnwrapOption(read).value);
 }

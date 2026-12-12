@@ -133,9 +133,18 @@ func BuildMirProgramRoutineIndexFromTable(
         );
     }
 
+    // One scan finds each routine's end and records the closers of the
+    // containers in it down to an instruction's member values (routine 0,
+    // "blocks" 1, block 2, "instructions" 3, instruction 4, member 5). The
+    // reads below take a container's end from that record instead of
+    // crossing its text again (lib/json_container_match.pgy). Each routine's
+    // scan replaces the record in the same storage.
+    var matches: JsonContainerMatches =
+        JsonContainerMatchesEmpty(verify_sealed_reads);
     var cursor: Int = routines.start + 1;
     var bounds: Array<Int> = [0, 0];
-    while JsonArrayNextObjectBounds(routines.json, routines.json_extent, cursor, routines.end, bounds) {
+    while JsonArrayNextObjectBoundsRecording(routines.json, routines.json_extent,
+        cursor, routines.end, 5, bounds, matches) {
         ArrayPush(starts, bounds[0]);
         ArrayPush(ends, bounds[1]);
         let routine_kind: String = MirObjectStringFactAtBounds(
@@ -144,9 +153,10 @@ func BuildMirProgramRoutineIndexFromTable(
         let routine_name: String = MirObjectStringFactAtBounds(
             routines.json, routines.json_extent, bounds[0], bounds[1], "name"
         );
-        let owner: String = MirObjectStringFactAtBounds(
-            routines.json, routines.json_extent, bounds[0], bounds[1], "owner"
-        );
+        let owner_opt: Option<String> = JsonContainerMatchedStringFieldOpt(
+            routines.json, routines.json_extent, matches, bounds[0], bounds[1], "owner");
+        var owner: String = "";
+        if IsSome(owner_opt) { owner = UnwrapOption(owner_opt); }
         let source_syntax_id: String = MirObjectNumberFactAtBounds(
             routines.json, routines.json_extent, bounds[0], bounds[1], "source_syntax_id"
         );
@@ -182,9 +192,11 @@ func BuildMirProgramRoutineIndexFromTable(
         ArrayPush(routine_block_starts, ArrayLength(block_starts));
         var routine_block_count: Int = 0;
         var blocks_bounds: Array<Int> = [0, 0];
-        if !MirObjectArrayBoundsAtBounds(
-            routines.json, routines.json_extent, bounds[0], bounds[1], "blocks", blocks_bounds
-        ) {
+        if !JsonContainerMatchedFieldValueBounds(routines.json, routines.json_extent,
+                matches, bounds[0], bounds[1], "blocks", blocks_bounds) ||
+            blocks_bounds[0] >= blocks_bounds[1] ||
+            JsonCharCodeAt(routines.json, routines.json_extent, blocks_bounds[1],
+                blocks_bounds[0]) != JsonAsciiCode("[") {
             valid = false;
             ArrayPush(routine_blocks_starts, 0 - 1);
             ArrayPush(routine_blocks_ends, 0 - 1);
@@ -193,12 +205,12 @@ func BuildMirProgramRoutineIndexFromTable(
             ArrayPush(routine_blocks_ends, blocks_bounds[1]);
             var block_cursor: Int = blocks_bounds[0] + 1;
             var block_bounds: Array<Int> = [0, 0];
-            while JsonArrayNextObjectBounds(
-                routines.json, routines.json_extent, block_cursor, blocks_bounds[1], block_bounds
+            while JsonContainerMatchedNextObjectBounds(routines.json,
+                routines.json_extent, matches, block_cursor, blocks_bounds[1], block_bounds
             ) {
                 let block_fact: MirProgramRoutineBlockCapture =
                     MirProgramRoutineBlockCaptureWithin(
-                        routines.json, routines.json_extent, block_bounds[0], block_bounds[1]
+                        routines.json, routines.json_extent, matches, block_bounds[0], block_bounds[1]
                     );
                 if !block_fact.valid ||
                     block_fact.id != ToString(routine_block_count) ||
@@ -219,17 +231,17 @@ func BuildMirProgramRoutineIndexFromTable(
                     var instruction_cursor: Int =
                         block_fact.instructions_start + 1;
                     var instruction_bounds: Array<Int> = [0, 0];
-                    while JsonArrayNextObjectBounds(
-                        routines.json, routines.json_extent, instruction_cursor, block_fact.instructions_end,
-                        instruction_bounds
+                    while JsonContainerMatchedNextObjectBounds(
+                        routines.json, routines.json_extent, matches, instruction_cursor,
+                        block_fact.instructions_end, instruction_bounds
                     ) {
                         ArrayPush(instruction_starts, instruction_bounds[0]);
                         ArrayPush(instruction_ends, instruction_bounds[1]);
                         let expression:
                             MirProgramInstructionExpressionCapture =
                             MirProgramInstructionExpressionCaptureWithin(
-                                routines.json, routines.json_extent, instruction_bounds[0],
-                                instruction_bounds[1]
+                                routines.json, routines.json_extent, matches,
+                                instruction_bounds[0], instruction_bounds[1]
                             );
                         if !MirProgramInstructionExpressionRowsAppend(
                             expression_routing_bounds,

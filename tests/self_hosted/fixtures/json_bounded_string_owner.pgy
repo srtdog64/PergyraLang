@@ -1,7 +1,9 @@
-// Executable contract for exact-bound JSON string materialization.
+// Executable contract for exact-bound JSON string materialization and for
+// the container-end record (lib/json_container_match.pgy).
 
 import "../../../src/self_hosted/lib/json.pgy";
 import "../../../src/self_hosted/lib/json_bounded_fact_read.pgy";
+import "../../../src/self_hosted/lib/json_container_match.pgy";
 
 func JsonBoundedStringEquals(
     encoded: String,
@@ -22,6 +24,72 @@ func JsonBoundedIntegerEquals(
         encoded, StringLength(encoded), start, end
     );
     return IsSome(actual) && UnwrapOption(actual) == expected;
+}
+
+func JsonOptionIntEquals(left: Option<Int>, right: Option<Int>) -> Bool {
+    if IsSome(left) != IsSome(right) { return false; }
+    return !IsSome(left) || UnwrapOption(left) == UnwrapOption(right);
+}
+
+// Every end the record answers, from every position up to every limit, must
+// be the fresh scan's; so must every member read. `matches` holds an earlier
+// text's record, whose storage the scan reuses. Returns the number of
+// differences, or -1 when the scan recorded fewer than `least` containers.
+func JsonContainerRecordDifferences(
+    text: String, record_depth: Int, least: Int,
+    inout matches: JsonContainerMatches
+) -> Int {
+    let n: Int = StringLength(text);
+    let recorded_end: Option<Int> =
+        JsonObjectEndRecording(text, n, 0, n, record_depth, matches);
+    var differences: Int = 0;
+    if !JsonOptionIntEquals(recorded_end, JsonObjectEndWithin(text, n, 0, n)) {
+        differences = differences + 1;
+    }
+    var recorded: Int = 0;
+    var row: Int = 0;
+    while row < matches.object_count {
+        if matches.object_closes[row] >= 0 { recorded = recorded + 1; }
+        row = row + 1;
+    }
+    row = 0;
+    while row < matches.array_count {
+        if matches.array_closes[row] >= 0 { recorded = recorded + 1; }
+        row = row + 1;
+    }
+    if recorded < least { return 0 - 1; }
+    var open: Int = 0;
+    while open <= n {
+        var limit: Int = open;
+        while limit <= n {
+            if !JsonOptionIntEquals(JsonContainerMatchedObjectEnd(text, n, matches, open, limit),
+                    JsonObjectEndWithin(text, n, open, limit)) ||
+                !JsonOptionIntEquals(JsonContainerMatchedArrayEnd(text, n, matches, open, limit),
+                    JsonArrayEndWithin(text, n, open, limit)) ||
+                !JsonOptionIntEquals(JsonContainerMatchedValueEnd(text, n, matches, open, limit),
+                    JsonValueEndWithin(text, n, open, limit)) {
+                differences = differences + 1;
+            }
+            limit = limit + 1;
+        }
+        open = open + 1;
+    }
+    let fields: Array<String> = ["a", "b", "c", "d", "z"];
+    row = 0;
+    while row < ArrayLength(fields) {
+        var recorded_bounds: Array<Int> = [0 - 1, 0 - 1];
+        var scanned_bounds: Array<Int> = [0 - 1, 0 - 1];
+        let recorded_found: Bool = JsonContainerMatchedFieldValueBounds(
+            text, n, matches, 0, n, fields[row], recorded_bounds);
+        let scanned_found: Bool = JsonObjectFieldValueBoundsWithin(
+            text, n, 0, n, fields[row], scanned_bounds);
+        if recorded_found != scanned_found || recorded_bounds[0] != scanned_bounds[0] ||
+            recorded_bounds[1] != scanned_bounds[1] {
+            differences = differences + 1;
+        }
+        row = row + 1;
+    }
+    return differences;
 }
 
 func Main() -> Void {
@@ -89,6 +157,32 @@ func Main() -> Void {
             array_with_suffix, StringLength(array_with_suffix), 2, array_end - 1
         ) != 0 {
         failures = failures + 1;
+    }
+
+    // Strings that hold brackets and escaped quotes, an array left open
+    // inside the object, containers deeper than the recorded levels, and
+    // text after the object. One record serves all the texts in turn, so a
+    // smaller record lies over the rows of a larger one.
+    let record_texts: Array<String> = [
+        "{\"a\":[1,{\"b\":\"x}]{[\\\"}\"}],\"c\":{\"d\":[[]]}}",
+        "{\"a\":[1,2,\"b\":{\"c\":3}} ] {\"d\":[]}",
+        "{\"a\":\"\\\\\",\"b\":[{\"c\":\"]\"},{\"d\":[]}]}",
+        "{\"a\":{\"b\":{\"c\":{\"d\":[1,[2]]}}},\"z\":[]} ]} [{"
+    ];
+    let record_depths: Array<Int> = [5, 5, 5, 1];
+    let record_least: Array<Int> = [6, 2, 5, 3];
+    var unchecked_record: JsonContainerMatches = JsonContainerMatchesEmpty(false);
+    var checked_record: JsonContainerMatches = JsonContainerMatchesEmpty(true);
+    var record_row: Int = 0;
+    while record_row < ArrayLength(record_texts) {
+        if JsonContainerRecordDifferences(record_texts[record_row],
+                record_depths[record_row], record_least[record_row], unchecked_record) != 0 ||
+            JsonContainerRecordDifferences(record_texts[record_row],
+                record_depths[record_row], record_least[record_row], checked_record) != 0 {
+            Log(Concat("json-container-record-differs=", ToString(record_row)));
+            failures = failures + 1;
+        }
+        record_row = record_row + 1;
     }
 
     if failures == 0 {

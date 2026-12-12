@@ -490,23 +490,30 @@ func JsonArrayObjectBoundsAt(json: String, json_extent: Int, array_open: Int, ar
     return false;
 }
 
-func JsonArrayNextObjectBounds(json: String, json_extent: Int, cursor: Int, array_end: Int, inout bounds: Array<Int>) -> Bool {
+// The '{' of the array's next object from `cursor`, past one comma, or -1
+// when the array holds no further object there.
+func JsonArrayNextObjectOpen(json: String, json_extent: Int, cursor: Int, array_end: Int) -> Int {
     let n: Int = array_end;
     var i: Int = JsonSkipWhitespaceWithin(json, json_extent, cursor, array_end);
     if i < array_end && JsonCharCodeAt(json, json_extent, n, i) == JsonAsciiCode(",") {
         i = JsonSkipWhitespaceWithin(json, json_extent, i + 1, array_end);
     }
-    if i >= array_end || JsonCharCodeAt(json, json_extent, n, i) == JsonAsciiCode("]") {
+    if i >= array_end || JsonCharCodeAt(json, json_extent, n, i) != JsonAsciiCode("{") {
+        return 0 - 1;
+    }
+    return i;
+}
+
+func JsonArrayNextObjectBounds(json: String, json_extent: Int, cursor: Int, array_end: Int, inout bounds: Array<Int>) -> Bool {
+    let open: Int = JsonArrayNextObjectOpen(json, json_extent, cursor, array_end);
+    if open < 0 {
         return false;
     }
-    if JsonCharCodeAt(json, json_extent, n, i) != JsonAsciiCode("{") {
-        return false;
-    }
-    let object_end_opt: Option<Int> = JsonObjectEndWithin(json, json_extent, i, array_end);
+    let object_end_opt: Option<Int> = JsonObjectEndWithin(json, json_extent, open, array_end);
     if !IsSome(object_end_opt) {
         return false;
     }
-    ArraySet(bounds, 0, i);
+    ArraySet(bounds, 0, open);
     ArraySet(bounds, 1, UnwrapOption(object_end_opt));
     return true;
 }

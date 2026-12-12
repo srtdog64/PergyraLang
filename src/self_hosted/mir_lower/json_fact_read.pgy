@@ -6,6 +6,7 @@
 
 import "../lib/json.pgy";
 import "../lib/json_bounded_fact_read.pgy";
+import "../lib/json_container_match.pgy";
 import "../lib/json_fact_table.pgy";
 import "error_owner.pgy";
 

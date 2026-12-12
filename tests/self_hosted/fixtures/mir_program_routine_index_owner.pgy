@@ -27,11 +27,13 @@ func MirProgramRoutineIndexJsonReady(json: String) -> Bool {
 
 func Main() -> Void {
     var failures: Int = 0;
+    // No container record: every value end is scanned from the text.
+    let no_record: JsonContainerMatches = JsonContainerMatchesEmpty(true);
     let permuted_block_row: String =
         "{\"instructions\":[],\"id\":0,\"future_fact\":true,\"reachable\":true,\"succ_false\":null,\"succ_true\":1}";
     let permuted_block: MirProgramRoutineBlockCapture =
         MirProgramRoutineBlockCaptureWithin(
-            permuted_block_row, StringLength(permuted_block_row), 0, StringLength(permuted_block_row)
+            permuted_block_row, StringLength(permuted_block_row), no_record, 0, StringLength(permuted_block_row)
         );
     if !permuted_block.valid || permuted_block.id != "0" ||
         !permuted_block.reachable || permuted_block.succ_true != 1 ||
@@ -42,7 +44,7 @@ func Main() -> Void {
     let duplicate_block_row: String =
         "{\"id\":0,\"id\":1,\"reachable\":true,\"instructions\":[]}";
     if MirProgramRoutineBlockCaptureWithin(
-        duplicate_block_row, StringLength(duplicate_block_row), 0, StringLength(duplicate_block_row)
+        duplicate_block_row, StringLength(duplicate_block_row), no_record, 0, StringLength(duplicate_block_row)
     ).valid {
         Log("mir-program-routine-index-owner-duplicate-block-key-accepted");
         failures = failures + 1;
@@ -50,7 +52,8 @@ func Main() -> Void {
     let missing_comma_block_row: String =
         "{\"id\":0 \"reachable\":true,\"instructions\":[]}";
     if MirProgramRoutineBlockCaptureWithin(
-        missing_comma_block_row, StringLength(missing_comma_block_row), 0, StringLength(missing_comma_block_row)
+        missing_comma_block_row, StringLength(missing_comma_block_row), no_record, 0,
+        StringLength(missing_comma_block_row)
     ).valid {
         Log("mir-program-routine-index-owner-missing-block-comma-accepted");
         failures = failures + 1;

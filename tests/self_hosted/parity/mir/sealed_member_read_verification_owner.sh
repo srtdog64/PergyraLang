@@ -8,6 +8,10 @@
 # - A seal that disagrees with the text (a "blocks" end, an instruction object
 #   end) changes the answer when verification is off, and stops the compile
 #   when it is on.
+# - A container record (src/self_hosted/lib/json_container_match.pgy) whose
+#   "blocks" array close or block object close disagrees with the text
+#   changes the answer when verification is off, and stops the compile when
+#   it is on.
 # - Routine instance call lookups through the inventory's syntax-id index
 #   agree with the ordinal scan; an emptied index misses the scanned ordinal
 #   when verification is off and stops the compile when it is on.
@@ -77,6 +81,20 @@ probe_checks() {
     fi
     grep -Fq 'sealed MIR instruction object differs from the text' "$out.object-on" ||
         fail "$name: verification stopped the object end without naming the divergence"
+    for record in array object; do
+        (cd "$ROOT_DIR" && "$WORK_DIR/probe.exe" "corrupt-record-$record" "$mir" off) \
+            >"$out.record-$record-off" 2>&1 || {
+            cat "$out.record-$record-off" >&2; fail "$name: a wrong $record record gave the scanned answer"; }
+        grep -Fq 'corrupt record diverged' "$out.record-$record-off" ||
+            fail "$name: the unverified $record record read did not report its divergence"
+        if (cd "$ROOT_DIR" && "$WORK_DIR/probe.exe" "corrupt-record-$record" "$mir" on) \
+            >"$out.record-$record-on" 2>&1; then
+            fail "$name: verification admitted a wrong $record record"
+        fi
+        grep -Fq 'recorded container end differs from the text' "$out.record-$record-on" ||
+            fail "$name: verification stopped the $record record read without naming the divergence"
+        record_checks=$((record_checks + 1))
+    done
     calls="$(sed -n 's/^calls \([0-9][0-9]*\)$/\1/p' "$out.agree" | tr -d '\r')"
     [[ -n "$calls" ]] || fail "$name: the probe did not report its call-index reads"
     (cd "$ROOT_DIR" && "$WORK_DIR/probe.exe" call-index "$mir" off) >"$out.call-off" 2>&1 || {
@@ -112,6 +130,7 @@ probe_checks() {
 
 total_reads=0
 total_calls=0
+record_checks=0
 seal_checks=0
 call_corruptions=0
 projected=0
@@ -154,8 +173,10 @@ for program in "${PROGRAMS[@]}"; do
 done
 [[ "$projected" -gt 0 ]] || fail "no program projected, so no artifact was compared"
 [[ "$seal_checks" -gt 0 ]] || fail "no fact seal was checked"
+[[ "$record_checks" -gt 0 ]] || fail "no container record was checked"
 [[ "$total_calls" -gt 0 && "$call_corruptions" -gt 0 ]] ||
     fail "no call-index lookup was compared or no emptied call index was caught"
 echo "[$LABEL] ${#PROGRAMS[@]} programs, both producers: $total_reads reads and $total_calls call lookups agree; wrong seals diverge and verification stops them ($call_corruptions emptied call indexes)"
 echo "[$LABEL] fact seals: $seal_checks changed facts read their seal with verification off and stop with it on"
+echo "[$LABEL] container records: $record_checks wrong closes diverge with verification off and stop with it on"
 echo "[$LABEL] ok: --verify-reuse leaves every outcome unchanged ($projected C/LLVM artifacts compared)"

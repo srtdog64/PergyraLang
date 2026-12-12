@@ -6,11 +6,12 @@ import "../../../../src/self_hosted/codegen/text/text_owner.pgy";
 
 func IntentBlockRoleFieldProbe() -> Void {
     let prefix: String = "{\"id\":0,\"reachable\":true,\"instructions\":[],";
+    let no_record: JsonContainerMatches = JsonContainerMatchesEmpty(true);
     let roles: Array<String> = ["entry", "body", "cleanup", "rollback", "invalidation", "execution", "mirror"];
     var row: Int = 0;
     while row < ArrayLength(roles) {
         let text: String = prefix + "\"intent_block_role\":\"" + roles[row] + "\"}";
-        let block: MirProgramRoutineBlockCapture = MirProgramRoutineBlockCaptureWithin(text, StringLength(text), 0, StringLength(text));
+        let block: MirProgramRoutineBlockCapture = MirProgramRoutineBlockCaptureWithin(text, StringLength(text), no_record, 0, StringLength(text));
         if !block.valid || block.intent_role != roles[row] { Die("MIR Intent block role reader lost a producer role"); }
         row = row + 1;
     }
@@ -20,7 +21,7 @@ func IntentBlockRoleFieldProbe() -> Void {
     row = 0;
     while row < ArrayLength(invalid_fields) {
         let text: String = prefix + "\"intent_block_role\":" + invalid_fields[row] + "}";
-        let block: MirProgramRoutineBlockCapture = MirProgramRoutineBlockCaptureWithin(text, StringLength(text), 0, StringLength(text));
+        let block: MirProgramRoutineBlockCapture = MirProgramRoutineBlockCaptureWithin(text, StringLength(text), no_record, 0, StringLength(text));
         if block.valid { Die("MIR Intent role reader admitted an unknown, mistyped or duplicate role"); }
         row = row + 1;
     }
