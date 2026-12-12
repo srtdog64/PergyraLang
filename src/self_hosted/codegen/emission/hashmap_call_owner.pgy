@@ -5,6 +5,7 @@ import "../runtime_abi/hashmap_runtime_owner.pgy";
 import "../abi_layout/abi_layout_owner.pgy";
 import "expr_semantic_call_argument_owner.pgy";
 import "expr_semantic_type_owner.pgy";
+import "call_temporary_materialization_owner.pgy";
 
 func RewriteSemanticHashMapCall(
     ref graph: SemanticExpressionGraphFacts, view: SemanticCallSpineView,
@@ -23,8 +24,22 @@ func RewriteSemanticHashMapCall(
     let signature: SemanticHashMapCallSignature = SemanticHashMapCallSignatureFrom(
         protocol.operation, ArrayLength(view.argument_nodes), fact.type_name);
     if !signature.ok { Die("HashMap concrete argument signature is missing"); }
+    // A fresh String key the call only borrows (the retention registry's
+    // borrowed-for-call row: a stored key is copied, a looked-up key is only
+    // read) has no reader after the call, so the same value-retire plan the
+    // ordered calls use releases it there.
+    var retirement: MirOwnedStringTemporaryPlan = MirOwnedStringTemporaryPlan(
+        true, view.call_node, "String.storage", [], []);
+    if MirOwnedStringTemporaryConsumerIdentity(graph, view) != "" {
+        var result_type: String = "";
+        let result: Option<String> = SemanticExpressionGraphCallReturnTypeName(graph, view.call_node);
+        if IsSome(result) { result_type = UnwrapOption(result); }
+        retirement = CodegenStringTemporaryPlanForCall(graph, view, env, result_type);
+    }
     var output: String = "({ ";
     var arguments: String = "";
+    var releases: String = "";
+    var retire_row: Int = 0;
     var index: Int = 0;
     // C leaves argument evaluation unspecified. Materialize each admitted
     // argument once, in source order, inside this expression's lexical scope.
@@ -39,9 +54,25 @@ func RewriteSemanticHashMapCall(
         output = output + c_type + " " + temporary + " = " + argument + "; ";
         if index > 0 { arguments = arguments + ", "; }
         arguments = arguments + temporary;
+        if retire_row < ArrayLength(retirement.retired_arguments) &&
+            retirement.retired_arguments[retire_row] == index {
+            if mode != "default" { Die("HashMap key retirement cannot consume an address argument"); }
+            releases = releases + "free((void *)" + temporary + "); ";
+            retire_row = retire_row + 1;
+        }
         index = index + 1;
+    }
+    if retire_row != ArrayLength(retirement.retired_arguments) {
+        Die("HashMap key retirement names an argument outside the call");
     }
     var callee_c_name: String = CollectionHashMapRuntimeCFunction(fact, protocol);
     if protocol.operation == "MapKeys" { callee_c_name = CollectionHashMapRuntimeCKeysBridgeName(fact); }
-    return output + callee_c_name + "(" + arguments + "); })";
+    let call: String = callee_c_name + "(" + arguments + ")";
+    if releases == "" { return output + call + "; })"; }
+    if signature.return_type == "Void" { return output + call + "; " + releases + "})"; }
+    var result_name: String = "__pgy_map_result_" + ToString(view.call_node);
+    while TypeEnvSemanticValueType(env, result_name) != "" || LookupKindType(env, result_name, "f") != "" {
+        result_name = result_name + "_";
+    }
+    return output + "__auto_type " + result_name + " = " + call + "; " + releases + result_name + "; })";
 }
