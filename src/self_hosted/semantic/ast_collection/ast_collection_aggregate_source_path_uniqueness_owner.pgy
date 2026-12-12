@@ -13,24 +13,27 @@ import "ast_collection_exclusive_value_class_owner.pgy";
 import "../ast_nominal_constructor_fact_owner.pgy";
 import "../ast_signature_param_node_query_owner.pgy";
 
-func SemanticAstCollectionAggregateNamedInputSourcePath(
+// The one path pair row whose source path names where `binding_id` holds its
+// source `source_id`: its path is exclusive_values.paths[2 * row + 1], never
+// empty. -1 when there is no such single row.
+func SemanticAstCollectionAggregateNamedInputSourcePathRow(
     ref exclusive_values: SemanticAstCollectionExclusiveValueFacts,
     binding_id: Int, source_id: Int
-) -> String {
+) -> Int {
     if !exclusive_values.ok || binding_id <= 0 || source_id <= 0 ||
         ArrayLength(exclusive_values.dep_locals) !=
             ArrayLength(exclusive_values.dep_formals) ||
         ArrayLength(exclusive_values.dep_locals) !=
             ArrayLength(exclusive_values.dep_paths) ||
         ArrayLength(exclusive_values.paths) % 2 != 0 {
-        return "";
+        return -1;
     }
     let key: String = ToString(binding_id);
     if MapHas(exclusive_values.shared_locals, key) ||
         MapHas(exclusive_values.shared_locals, Concat(key, ".*")) {
-        return "";
+        return -1;
     }
-    var path: String = "";
+    var found: Int = -1;
     var matches: Int = 0;
     var row: Int = 0;
     while row < ArrayLength(exclusive_values.dep_locals) {
@@ -41,15 +44,15 @@ func SemanticAstCollectionAggregateNamedInputSourcePath(
                     ArrayLength(exclusive_values.paths) / 2 ||
                 exclusive_values.paths[2 * path_row] != "" ||
                 exclusive_values.paths[2 * path_row + 1] == "" {
-                return "";
+                return -1;
             }
-            path = exclusive_values.paths[2 * path_row + 1];
+            found = path_row;
             matches = matches + 1;
         }
         row = row + 1;
     }
-    if matches != 1 { return ""; }
-    return path;
+    if matches != 1 { return -1; }
+    return found;
 }
 
 func SemanticAstCollectionAggregateSourcePathPrefix(

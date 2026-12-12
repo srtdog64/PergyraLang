@@ -89,8 +89,12 @@ func SemanticAstCollectionAggregateReleasePlanUnique(
 ) -> Bool {
     // Demand pairs ask the borrowed signature table about the binding of an
     // input many times: scan it once per input, on first use (-2 before).
+    // The pairs ask for the source path of an input's binding as often: find
+    // its path row once per input too.
     var input_param_rows: Array<Int> = [];
+    var input_path_rows: Array<Int> = [];
     while ArrayLength(input_param_rows) < ArrayLength(inputs.binding_ids) { ArrayPush(input_param_rows, -2); }
+    while ArrayLength(input_path_rows) < ArrayLength(inputs.binding_ids) { ArrayPush(input_path_rows, -2); }
     var row: Int = 0;
     while row < ArrayLength(plan.constructor_input_rows) {
         let input: Int = plan.constructor_input_rows[row];
@@ -139,20 +143,20 @@ func SemanticAstCollectionAggregateReleasePlanUnique(
                     inputs.producer_kinds[prior_input] != 3 &&
                     inputs.producer_kinds[input] != 3;
                 var disjoint_source_fields: Bool = false;
-                var prior_source_path: String = "";
-                var source_path: String = "";
                 if prior_source > 0 && prior_source == source {
-                    prior_source_path =
-                        SemanticAstCollectionAggregateNamedInputSourcePath(
-                            exclusive_values,
-                            inputs.binding_ids[prior_input], prior_source);
-                    source_path =
-                        SemanticAstCollectionAggregateNamedInputSourcePath(
-                            exclusive_values,
-                            inputs.binding_ids[input], source);
-                    disjoint_source_fields =
+                    if input_path_rows[prior_input] == -2 {
+                        input_path_rows[prior_input] = SemanticAstCollectionAggregateNamedInputSourcePathRow(
+                            exclusive_values, inputs.binding_ids[prior_input], prior_source);
+                    }
+                    if input_path_rows[input] == -2 {
+                        input_path_rows[input] = SemanticAstCollectionAggregateNamedInputSourcePathRow(
+                            exclusive_values, inputs.binding_ids[input], source);
+                    }
+                    // A missing path row (-1) is an empty path, which no path is disjoint from.
+                    disjoint_source_fields = input_path_rows[prior_input] >= 0 && input_path_rows[input] >= 0 &&
                         SemanticAstCollectionAggregateSourcePathsDisjoint(
-                            prior_source_path, source_path);
+                            exclusive_values.paths[2 * input_path_rows[prior_input] + 1],
+                            exclusive_values.paths[2 * input_path_rows[input] + 1]);
                     if !disjoint_source_fields &&
                         inputs.binding_ids[prior_input] ==
                             inputs.binding_ids[input] {
