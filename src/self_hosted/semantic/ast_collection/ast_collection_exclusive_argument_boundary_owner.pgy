@@ -260,13 +260,15 @@ func SemanticAstCollectionExclusiveSiblingInoutGrows(
                 let found: Option<Int> = SemanticAstFunctionParamModeAt(signatures, formal.signature_row, formal.ordinal);
                 if IsSome(found) { mode = UnwrapOption(found); }
             }
-            let there: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionAggregateSinkPlaceForNode(
-                artifact, signatures, locals, inferred_types, surfaces, function_id, syntax_id, sibling.argument_node);
             // A sibling inout formal the callee grows or writes in place
             // (decision 2026-10-23_by_value_argument_beside_its_inout_is_copied).
+            // Only such a sibling's place is compared, so only its place is built.
             if mode == 1 && (MapHas(mutating, ToString(formal.syntax_id)) ||
-                    MapHas(mutating, Concat("w:", ToString(formal.syntax_id)))) &&
-                SemanticAstCollectionExclusivePlacesOverlap(surfaces, here, there) { return true; }
+                    MapHas(mutating, Concat("w:", ToString(formal.syntax_id)))) {
+                let there: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionAggregateSinkPlaceForNode(
+                    artifact, signatures, locals, inferred_types, surfaces, function_id, syntax_id, sibling.argument_node);
+                if SemanticAstCollectionExclusivePlacesOverlap(surfaces, here, there) { return true; }
+            }
         }
         node = node + 1;
     }
