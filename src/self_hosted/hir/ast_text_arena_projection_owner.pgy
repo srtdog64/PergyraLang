@@ -422,14 +422,14 @@ func AstTreeArtifactIdentityDigest(
     return (1073741824L + hash) as Int;
 }
 
-func AstTreeArtifactFromTextWithExpressionGraphs(
+// The typed arena of one tree text; count_box takes its node count.
+func AstTreeArtifactArenaFromText(
     tree_text: String,
-    own expression_graphs: AstExpressionGraphRows
-) -> AstTreeArtifact {
+    ref expression_graphs: AstExpressionGraphRows,
+    inout count_box: Array<Int>
+) -> AstArena {
     var nodes: Array<CodegenAstTextNode> = [];
-    var count_box: Array<Int> = [0];
     CodegenAstTextNodeInventory(tree_text, nodes, count_box);
-    let count: Int = count_box[0];
     // The artifact retains expression_graphs beside the arena, but the arena
     // owns its own table so its automatic cleanup never mixes borrowed and
     // owned String elements. Reserve the final shape before filling it.
@@ -447,10 +447,44 @@ func AstTreeArtifactFromTextWithExpressionGraphs(
         );
         graph_node = graph_node + 1;
     }
-    let arena: AstArena = CodegenAstTextTypedArenaFromNodes(
-        nodes, count, graph_atom_table
+    return CodegenAstTextTypedArenaFromNodes(
+        nodes, count_box[0], graph_atom_table
     );
+}
+
+func AstTreeArtifactFromTextWithExpressionGraphs(
+    tree_text: String,
+    own expression_graphs: AstExpressionGraphRows
+) -> AstTreeArtifact {
+    var count_box: Array<Int> = [0];
+    let arena: AstArena = AstTreeArtifactArenaFromText(
+        tree_text, expression_graphs, count_box
+    );
+    let count: Int = count_box[0];
     let source_modules: AstSourceModuleFacts = AstSourceModuleFactsUnknown();
+    return AstTreeArtifact(
+        tree_text, arena, count, expression_graphs, source_modules,
+        AstTreeArtifactIdentityDigest(
+            tree_text, count, expression_graphs, source_modules
+        )
+    );
+}
+
+// A program artifact whose top-level declarations carry module paths. The
+// paths join the arena before the digest, so the digest is taken once, of
+// the facts the artifact keeps.
+func AstTreeArtifactFromTextWithModulePaths(
+    tree_text: String,
+    own expression_graphs: AstExpressionGraphRows,
+    module_paths: Array<String>
+) -> AstTreeArtifact {
+    var count_box: Array<Int> = [0];
+    let arena: AstArena = AstTreeArtifactArenaFromText(
+        tree_text, expression_graphs, count_box
+    );
+    let count: Int = count_box[0];
+    let source_modules: AstSourceModuleFacts =
+        AstSourceModuleFactsFromTopLevelPaths(arena, module_paths);
     return AstTreeArtifact(
         tree_text, arena, count, expression_graphs, source_modules,
         AstTreeArtifactIdentityDigest(

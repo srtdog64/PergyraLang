@@ -247,20 +247,8 @@ func ParserProgramArtifactFromBuild(
     build: ParserProgramBuild
 ) -> AstTreeArtifact {
     let expression_graphs: AstExpressionGraphRows = build.expression_graphs;
-    let artifact: AstTreeArtifact =
-        AstTreeArtifactFromTextWithExpressionGraphs(
-            build.tree_text, expression_graphs
-        );
-    let source_modules: AstSourceModuleFacts =
-        AstSourceModuleFactsFromTopLevelPaths(
-            artifact.arena, build.declaration_module_paths
-        );
-    let typed: AstTreeArtifact = AstTreeArtifact(
-        artifact.tree_text, artifact.arena, artifact.count,
-        artifact.expression_graphs, source_modules, AstTreeArtifactIdentityDigest(
-            artifact.tree_text, artifact.count, artifact.expression_graphs,
-            source_modules
-        )
+    let typed: AstTreeArtifact = AstTreeArtifactFromTextWithModulePaths(
+        build.tree_text, expression_graphs, build.declaration_module_paths
     );
     let owner_bound: AstTreeArtifact =
         AstTreeArtifactBindExpressionOwnerKinds(typed);
