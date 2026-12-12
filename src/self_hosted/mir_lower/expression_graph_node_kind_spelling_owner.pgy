@@ -1,0 +1,111 @@
+// Persisted expression-graph node kind spellings: allocation-free exact JSON
+// spans mapped to their semantic node kind codes, and the raw-length read
+// that lets each persisted spelling be compared only at its own length.
+
+import "../lib/json_bounded_fact_read.pgy";
+import "../semantic/ast_expression/ast_expression_surface_fact_owner.pgy";
+
+// The raw length of the JSON string value at [start, end), or -1 when it
+// holds an escape. A value with no escape decodes to its raw bytes, so it can
+// equal a spelling only when its raw length is the spelling's length.
+func MirPersistedSpellingRawLength(
+    json: String, json_extent: Int, start: Int, end: Int
+) -> Int {
+    var row: Int = start + 1;
+    while row < end - 1 {
+        if JsonCharCodeAt(json, json_extent, end, row) == JsonAsciiCode("\\") {
+            return 0 - 1;
+        }
+        row = row + 1;
+    }
+    return end - start - 2;
+}
+
+func MirExpressionGraphKindCodeWithin(
+    json: String, json_extent: Int, start: Int, end: Int
+) -> Option<Int> {
+    let n: Int = MirPersistedSpellingRawLength(json, json_extent, start, end);
+    if (n < 0 || n == 4) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "leaf") { return Some(AstExpressionNodeLeaf()); }
+    if (n < 0 || n == 10) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "logical_or") { return Some(AstExpressionNodeLogicalOr()); }
+    if (n < 0 || n == 11) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "logical_and") { return Some(AstExpressionNodeLogicalAnd()); }
+    if (n < 0 || n == 8) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "equality") { return Some(AstExpressionNodeEquality()); }
+    if (n < 0 || n == 10) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "inequality") { return Some(AstExpressionNodeInequality()); }
+    if (n < 0 || n == 4) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "less") { return Some(AstExpressionNodeLess()); }
+    if (n < 0 || n == 10) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "less_equal") { return Some(AstExpressionNodeLessEqual()); }
+    if (n < 0 || n == 7) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "greater") { return Some(AstExpressionNodeGreater()); }
+    if (n < 0 || n == 13) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "greater_equal") { return Some(AstExpressionNodeGreaterEqual()); }
+    if (n < 0 || n == 3) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "add") { return Some(AstExpressionNodeAdd()); }
+    if (n < 0 || n == 8) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "subtract") { return Some(AstExpressionNodeSubtract()); }
+    if (n < 0 || n == 8) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "multiply") { return Some(AstExpressionNodeMultiply()); }
+    if (n < 0 || n == 6) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "divide") { return Some(AstExpressionNodeDivide()); }
+    if (n < 0 || n == 6) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "modulo") { return Some(AstExpressionNodeModulo()); }
+    if (n < 0 || n == 5) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "index") { return Some(AstExpressionNodeIndex()); }
+    if (n < 0 || n == 11) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "logical_not") { return Some(AstExpressionNodeLogicalNot()); }
+    if (n < 0 || n == 6) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "negate") { return Some(AstExpressionNodeNegate()); }
+    if (n < 0 || n == 13) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "float_literal") { return Some(AstExpressionNodeFloatLiteral()); }
+    if (n < 0 || n == 15) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "integer_literal") { return Some(AstExpressionNodeIntegerLiteral()); }
+    if (n < 0 || n == 12) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "long_literal") { return Some(AstExpressionNodeLongLiteral()); }
+    if (n < 0 || n == 12) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "bool_literal") { return Some(AstExpressionNodeBoolLiteral()); }
+    if (n < 0 || n == 14) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "string_literal") { return Some(AstExpressionNodeStringLiteral()); }
+    if (n < 0 || n == 4) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "call") { return Some(AstExpressionNodeCall()); }
+    if (n < 0 || n == 13) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "call_argument") { return Some(AstExpressionNodeCallArgument()); }
+    if (n < 0 || n == 13) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "member_access") { return Some(AstExpressionNodeMemberAccess()); }
+    if (n < 0 || n == 3) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "try") { return Some(AstExpressionNodeTry()); }
+    if (n < 0 || n == 13) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "array_literal") { return Some(AstExpressionNodeArrayLiteral()); }
+    if (n < 0 || n == 13) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "array_element") { return Some(AstExpressionNodeArrayElement()); }
+    if (n < 0 || n == 14) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "struct_literal") { return Some(AstExpressionNodeStructLiteral()); }
+    if (n < 0 || n == 20) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "struct_field_binding") { return Some(AstExpressionNodeStructFieldBinding()); }
+    if (n < 0 || n == 12) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "struct_field") { return Some(AstExpressionNodeStructField()); }
+    if (n < 0 || n == 17) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "struct_field_name") { return Some(AstExpressionNodeStructFieldName()); }
+    if (n < 0 || n == 19) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "generic_type_actual") { return Some(AstExpressionNodeGenericTypeActual()); }
+    if (n < 0 || n == 14) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "generic_callee") { return Some(AstExpressionNodeGenericCallee()); }
+    if (n < 0 || n == 9) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "type_name") { return Some(AstExpressionNodeTypeName()); }
+    if (n < 0 || n == 4) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "cast") { return Some(AstExpressionNodeCast()); }
+    if (n < 0 || n == 5) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "await") { return Some(AstExpressionNodeAwait()); }
+    if (n < 0 || n == 8) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "coalesce") { return Some(AstExpressionNodeCoalesce()); }
+    if (n < 0 || n == 5) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "spawn") { return Some(AstExpressionNodeSpawn()); }
+    if (n < 0 || n == 11) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "set_literal") { return Some(AstExpressionNodeSetLiteral()); }
+    if (n < 0 || n == 11) &&
+        JsonStringValueEqualsWithin(json, json_extent, start, end, "set_element") { return Some(AstExpressionNodeSetElement()); }
+    return None;
+}

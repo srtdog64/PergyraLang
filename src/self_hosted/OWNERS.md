@@ -1911,10 +1911,13 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   arguments are pinned, so a graph naming one callee in its text and another in
   its callee leaf is refused.
 - `src/self_hosted/mir_lower/expression_graph_kind_code_owner.pgy` -- the
-  persisted-shape vocabulary: exact JSON spans for expression-graph node,
-  call-target, and binding kinds mapped allocation-free to their wire codes.
-  The vocabulary mapping is not sequencing logic, and the sequence consumer
-  must not materialize or remap those transient enum Strings.
+  persisted-shape vocabulary: exact JSON spans for expression-graph node field
+  keys, call-target, and binding kinds mapped allocation-free to their wire
+  codes. The vocabulary mapping is not sequencing logic, and the sequence
+  consumer must not materialize or remap those transient enum Strings.
+- `src/self_hosted/mir_lower/expression_graph_node_kind_spelling_owner.pgy` --
+  the expression-graph node kind spellings of that vocabulary, and the raw
+  length read that compares a persisted spelling only at its own length.
 - `src/self_hosted/mir_lower/expression_graph_persisted_read_owner.pgy` --
   one-pass persisted graph-HEADER capture, plus the shared index-bounds helper.
   It validates the exact schema while forbidding field-by-field JSON object
@@ -2132,6 +2135,10 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   readiness and semantic cross-seal boundary for the intent execution plan.
   Its admitted carrier preserves the already-built document index; downstream
   consumers must not revalidate plan/digest/graph facts.
+- `src/self_hosted/mir_lower/machine_contact_coverage_owner.pgy` -- per-routine
+  machine contact coverage: the contact resource-op rows and the contact calls
+  of a routine are equal multisets of "<contact>:<slot>"; the machine-layer
+  fact owner is its one caller.
 - `src/self_hosted/mir_lower/parallel_capture_fact_owner.pgy` -- sealed parallel
   capture boundary/kind/writer fact validation for MIR JSON input.
 - `src/self_hosted/mir_lower/program_declaration_index_owner.pgy` -- one

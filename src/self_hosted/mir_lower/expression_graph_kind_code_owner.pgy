@@ -1,107 +1,38 @@
-// Persisted-shape vocabulary: allocation-free expression node, call-target,
-// and binding-kind JSON spellings mapped to their semantic wire codes.
+// Persisted-shape vocabulary: allocation-free expression node field-key,
+// call-target, and binding-kind JSON spellings mapped to their wire codes.
+// The node kind spellings are in expression_graph_node_kind_spelling_owner.
 
 import "../lib/json_bounded_fact_read.pgy";
 import "../semantic/ast_expression/ast_expression_surface_fact_owner.pgy";
+import "expression_graph_node_kind_spelling_owner.pgy";
 
-func MirExpressionGraphKindCodeWithin(
+// The capture field code of a persisted node key at [start, end), or 0 for a
+// key the node record does not have.
+func MirExpressionGraphNodeFieldCodeWithin(
     json: String, json_extent: Int, start: Int, end: Int
-) -> Option<Int> {
-    // A value with no escape equals a spelling only when its raw length is
-    // the spelling's length, so each spelling is compared only at its own
-    // length.
-    let raw_length: Int = end - start - 2;
-    var escaped: Bool = false;
-    var row: Int = start + 1;
-    while row < end - 1 {
-        if JsonCharCodeAt(json, json_extent, end, row) == JsonAsciiCode("\\") {
-            escaped = true;
-        }
-        row = row + 1;
-    }
-    if (escaped || raw_length == 4) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "leaf") { return Some(AstExpressionNodeLeaf()); }
-    if (escaped || raw_length == 10) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "logical_or") { return Some(AstExpressionNodeLogicalOr()); }
-    if (escaped || raw_length == 11) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "logical_and") { return Some(AstExpressionNodeLogicalAnd()); }
-    if (escaped || raw_length == 8) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "equality") { return Some(AstExpressionNodeEquality()); }
-    if (escaped || raw_length == 10) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "inequality") { return Some(AstExpressionNodeInequality()); }
-    if (escaped || raw_length == 4) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "less") { return Some(AstExpressionNodeLess()); }
-    if (escaped || raw_length == 10) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "less_equal") { return Some(AstExpressionNodeLessEqual()); }
-    if (escaped || raw_length == 7) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "greater") { return Some(AstExpressionNodeGreater()); }
-    if (escaped || raw_length == 13) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "greater_equal") { return Some(AstExpressionNodeGreaterEqual()); }
-    if (escaped || raw_length == 3) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "add") { return Some(AstExpressionNodeAdd()); }
-    if (escaped || raw_length == 8) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "subtract") { return Some(AstExpressionNodeSubtract()); }
-    if (escaped || raw_length == 8) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "multiply") { return Some(AstExpressionNodeMultiply()); }
-    if (escaped || raw_length == 6) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "divide") { return Some(AstExpressionNodeDivide()); }
-    if (escaped || raw_length == 6) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "modulo") { return Some(AstExpressionNodeModulo()); }
-    if (escaped || raw_length == 5) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "index") { return Some(AstExpressionNodeIndex()); }
-    if (escaped || raw_length == 11) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "logical_not") { return Some(AstExpressionNodeLogicalNot()); }
-    if (escaped || raw_length == 6) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "negate") { return Some(AstExpressionNodeNegate()); }
-    if (escaped || raw_length == 13) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "float_literal") { return Some(AstExpressionNodeFloatLiteral()); }
-    if (escaped || raw_length == 15) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "integer_literal") { return Some(AstExpressionNodeIntegerLiteral()); }
-    if (escaped || raw_length == 12) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "long_literal") { return Some(AstExpressionNodeLongLiteral()); }
-    if (escaped || raw_length == 12) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "bool_literal") { return Some(AstExpressionNodeBoolLiteral()); }
-    if (escaped || raw_length == 14) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "string_literal") { return Some(AstExpressionNodeStringLiteral()); }
-    if (escaped || raw_length == 4) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "call") { return Some(AstExpressionNodeCall()); }
-    if (escaped || raw_length == 13) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "call_argument") { return Some(AstExpressionNodeCallArgument()); }
-    if (escaped || raw_length == 13) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "member_access") { return Some(AstExpressionNodeMemberAccess()); }
-    if (escaped || raw_length == 3) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "try") { return Some(AstExpressionNodeTry()); }
-    if (escaped || raw_length == 13) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "array_literal") { return Some(AstExpressionNodeArrayLiteral()); }
-    if (escaped || raw_length == 13) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "array_element") { return Some(AstExpressionNodeArrayElement()); }
-    if (escaped || raw_length == 14) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "struct_literal") { return Some(AstExpressionNodeStructLiteral()); }
-    if (escaped || raw_length == 20) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "struct_field_binding") { return Some(AstExpressionNodeStructFieldBinding()); }
-    if (escaped || raw_length == 12) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "struct_field") { return Some(AstExpressionNodeStructField()); }
-    if (escaped || raw_length == 17) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "struct_field_name") { return Some(AstExpressionNodeStructFieldName()); }
-    if (escaped || raw_length == 19) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "generic_type_actual") { return Some(AstExpressionNodeGenericTypeActual()); }
-    if (escaped || raw_length == 14) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "generic_callee") { return Some(AstExpressionNodeGenericCallee()); }
-    if (escaped || raw_length == 9) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "type_name") { return Some(AstExpressionNodeTypeName()); }
-    if (escaped || raw_length == 4) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "cast") { return Some(AstExpressionNodeCast()); }
-    if (escaped || raw_length == 5) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "await") { return Some(AstExpressionNodeAwait()); }
-    if (escaped || raw_length == 8) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "coalesce") { return Some(AstExpressionNodeCoalesce()); }
-    if (escaped || raw_length == 5) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "spawn") { return Some(AstExpressionNodeSpawn()); }
-    if (escaped || raw_length == 11) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "set_literal") { return Some(AstExpressionNodeSetLiteral()); }
-    if (escaped || raw_length == 11) &&
-        JsonStringValueEqualsWithin(json, json_extent, start, end, "set_element") { return Some(AstExpressionNodeSetElement()); }
-    return None;
+) -> Int {
+    let n: Int = MirPersistedSpellingRawLength(json, json_extent, start, end);
+    if (n < 0 || n == 4) && JsonObjectKeyEqualsWithin(json, json_extent, start, end, "kind") { return 1; }
+    if (n < 0 || n == 4) && JsonObjectKeyEqualsWithin(json, json_extent, start, end, "text") { return 2; }
+    if (n < 0 || n == 16) &&
+        JsonObjectKeyEqualsWithin(json, json_extent, start, end, "call_target_kind") { return 3; }
+    if (n < 0 || n == 16) &&
+        JsonObjectKeyEqualsWithin(json, json_extent, start, end, "call_target_name") { return 4; }
+    if (n < 0 || n == 21) &&
+        JsonObjectKeyEqualsWithin(json, json_extent, start, end, "call_target_syntax_id") { return 7; }
+    if (n < 0 || n == 19) &&
+        JsonObjectKeyEqualsWithin(json, json_extent, start, end, "runtime_call_abi_id") { return 10; }
+    if (n < 0 || n == 12) &&
+        JsonObjectKeyEqualsWithin(json, json_extent, start, end, "binding_kind") { return 8; }
+    if (n < 0 || n == 17) &&
+        JsonObjectKeyEqualsWithin(json, json_extent, start, end, "binding_syntax_id") { return 11; }
+    if (n < 0 || n == 24) &&
+        JsonObjectKeyEqualsWithin(json, json_extent, start, end, "source_binding_syntax_id") { return 12; }
+    if (n < 0 || n == 15) &&
+        JsonObjectKeyEqualsWithin(json, json_extent, start, end, "binding_ordinal") { return 9; }
+    if (n < 0 || n == 4) && JsonObjectKeyEqualsWithin(json, json_extent, start, end, "left") { return 5; }
+    if (n < 0 || n == 5) && JsonObjectKeyEqualsWithin(json, json_extent, start, end, "right") { return 6; }
+    return 0;
 }
 
 func MirExpressionCallTargetKindCodeWithin(
