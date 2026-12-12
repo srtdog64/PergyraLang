@@ -25,7 +25,7 @@ func SemanticAstCollectionAggregateReleaseReserveAtCompletion(
     ref origins: Array<Int>, inout transition_states: Array<Int>,
     inout plan: SemanticAstCollectionAggregateReleasePlan
 ) -> SemanticAstCollectionOwnershipVerdict {
-    if !SemanticAstCollectionAggregateReleasePlanShapeReady(plan) ||
+    if !SemanticAstCollectionAggregateReleasePlanColumnsReady(plan) ||
         !call_effects.ok {
         return SemanticAstCollectionAggregateReleaseError(
             "aggregate_release_plan_invalid", -1, call_node);
@@ -41,6 +41,11 @@ func SemanticAstCollectionAggregateReleaseReserveAtCompletion(
         if call_effects.constructor_inputs.call_nodes[input] != call_node {
             demand = demand + 1;
             continue;
+        }
+        // This demand reserves its input: the plan changes, so its whole
+        // shape is checked first. A completion with no demand only reads.
+        if !SemanticAstCollectionAggregateReleasePlanShapeReady(plan) {
+            return SemanticAstCollectionAggregateReleaseError("aggregate_release_plan_invalid", -1, call_node);
         }
         let syntax_id: Int = surfaces.node_ids[surface_row];
         if call_effects.constructor_inputs.function_ids[input] !=

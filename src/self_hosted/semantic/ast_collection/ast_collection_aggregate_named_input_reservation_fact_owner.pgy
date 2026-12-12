@@ -229,8 +229,9 @@ func SemanticAstCollectionAggregateReleaseSourceUseAtEvent(
         return SemanticAstCollectionOwnershipVerdictOk();
     }
     let definition: Int = current_definitions[binding_row];
+    // A read of the plan: its rows were checked where the plan last changed.
     if !SemanticAstCollectionConstructorFieldInputsReadinessAdmits(inputs_readiness, inputs) ||
-        !SemanticAstCollectionAggregateReleasePlanShapeReady(plan) {
+        !SemanticAstCollectionAggregateReleasePlanColumnsReady(plan) {
         return SemanticAstCollectionAggregateReleaseError(
             "aggregate_release_plan_invalid",
             surfaces.node_ids[surface], expression_node);

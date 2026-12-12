@@ -19,7 +19,26 @@ func SemanticAstCollectionAggregateTracePathAppend(
     return row;
 }
 
+// The whole plan shape: its columns, and valid unique rows in the five
+// append-only families. Each family's recorder refuses an invalid or repeated
+// row before it appends, so the quadratic replay below runs where the plan
+// changes: once after the build, before each write of the ordered scan, and
+// at finalization. A scan-time read checks only the columns it indexes.
 func SemanticAstCollectionAggregateReleasePlanShapeReady(
+    ref plan: SemanticAstCollectionAggregateReleasePlan
+) -> Bool {
+    return SemanticAstCollectionAggregateReleasePlanColumnsReady(plan) &&
+        SemanticAstCollectionAggregateReleaseTerminalAlternativesReady(plan) &&
+        SemanticAstCollectionAggregateReleaseForwardedTransfersReady(plan) &&
+        SemanticAstCollectionAggregateReleaseReconstructionsReady(plan) &&
+        SemanticAstCollectionAggregateReleasePositiveUnique(
+            plan.protected_binding_ids) &&
+        SemanticAstCollectionAggregateReleaseNonNegativeUnique(
+            plan.lineage_call_edge_nodes);
+}
+
+// Every column holds its family's row count and the call rows are sealed.
+func SemanticAstCollectionAggregateReleasePlanColumnsReady(
     ref plan: SemanticAstCollectionAggregateReleasePlan
 ) -> Bool {
     let calls: Int = ArrayLength(plan.call_nodes);
@@ -48,8 +67,12 @@ func SemanticAstCollectionAggregateReleasePlanShapeReady(
         ArrayLength(plan.reserved) == demands &&
         ArrayLength(plan.demand_chain_starts) == demands &&
         ArrayLength(plan.demand_invocation_starts) == demands &&
-        SemanticAstCollectionAggregateReleaseTerminalAlternativesReady(plan) &&
-        SemanticAstCollectionAggregateReleaseForwardedTransfersReady(plan) &&
+        ArrayLength(plan.terminal_alternative_later_input_rows) ==
+            ArrayLength(plan.terminal_alternative_prior_input_rows) &&
+        ArrayLength(plan.forwarded_transfer_syntax_ids) ==
+            ArrayLength(plan.forwarded_transfer_root_ids) &&
+        ArrayLength(plan.reconstruction_syntax_ids) ==
+            ArrayLength(plan.reconstructed_binding_ids) &&
         ArrayLength(plan.carrier_function_ids) == carriers &&
         ArrayLength(plan.carrier_scope_ids) == carriers &&
         ArrayLength(plan.carrier_source_binding_ids) == carriers &&
@@ -58,12 +81,7 @@ func SemanticAstCollectionAggregateReleasePlanShapeReady(
         ArrayLength(plan.carrier_mutation_boundary_syntax_ids) == carriers &&
         ArrayLength(plan.carrier_restoration_syntax_ids) == carriers &&
         ArrayLength(plan.carrier_mutation_step_local_ids) ==
-            ArrayLength(plan.carrier_mutation_step_edge_nodes) &&
-        SemanticAstCollectionAggregateReleaseReconstructionsReady(plan) &&
-        SemanticAstCollectionAggregateReleasePositiveUnique(
-            plan.protected_binding_ids) &&
-        SemanticAstCollectionAggregateReleaseNonNegativeUnique(
-            plan.lineage_call_edge_nodes);
+            ArrayLength(plan.carrier_mutation_step_edge_nodes);
 }
 
 func SemanticAstCollectionAggregateReleaseForwardedTransfersReady(
