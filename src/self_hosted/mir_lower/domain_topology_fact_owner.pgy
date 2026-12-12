@@ -118,11 +118,18 @@ func MirDomainTopologyNullableNameId(
 func MirDomainTopologyRequiredForDocument(
     ref document: MirDocumentFactIndex
 ) -> Bool {
-    let count: Int = JsonArrayObjectFactCount(document.declarations);
-    var i: Int = 0;
-    while i < count {
-        let declaration: JsonObjectFactTable = JsonArrayObjectFactAt(
-            document.declarations, i
+    if !JsonArrayObjectFactTableReady(document.declarations) { return false; }
+    // One walk over the declaration objects, in array order.
+    var bounds: Array<Int> = [0, 0];
+    var cursor: Int = document.declarations.start + 1;
+    while JsonArrayNextObjectBounds(
+        document.declarations.json, document.declarations.json_extent,
+        cursor, document.declarations.end, bounds
+    ) {
+        cursor = bounds[1];
+        let declaration: JsonObjectFactTable = JsonObjectFactTableFromBounds(
+            document.declarations.json, document.declarations.json_extent,
+            bounds[0], bounds[1]
         );
         let nominal_opt: Option<String> = JsonObjectFactStringFieldOpt(
             declaration, "nominal_kind"
@@ -133,7 +140,6 @@ func MirDomainTopologyRequiredForDocument(
              UnwrapOption(nominal_opt) == "relation") {
             return true;
         }
-        i = i + 1;
     }
     return false;
 }

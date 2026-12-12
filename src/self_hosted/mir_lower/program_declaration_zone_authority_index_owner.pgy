@@ -52,11 +52,23 @@ func BuildMirProgramDeclarationZoneAuthorityIndex(
     var ability_starts: Array<Int> = [];
     var ability_counts: Array<Int> = [];
     var abilities: Array<String> = [];
+    // One walk over the declaration objects; the count check above proved
+    // the array holds one object per name.
+    var declaration_bounds: Array<Int> = [0, 0];
+    var declaration_cursor: Int = declarations.start + 1;
     var declaration: Int = 0;
     while declaration < ArrayLength(names) {
         ArrayPush(starts, ArrayLength(slots));
-        let row: JsonObjectFactTable = JsonArrayObjectFactAt(
-            declarations, declaration
+        if !JsonArrayNextObjectBounds(
+            declarations.json, declarations.json_extent,
+            declaration_cursor, declarations.end, declaration_bounds
+        ) {
+            return SelfMirDeclarationZoneAuthorityRowsEmpty();
+        }
+        declaration_cursor = declaration_bounds[1];
+        let row: JsonObjectFactTable = JsonObjectFactTableFromBounds(
+            declarations.json, declarations.json_extent,
+            declaration_bounds[0], declaration_bounds[1]
         );
         let authorities: JsonArrayObjectFactTable =
             JsonObjectFactArrayObjectTable(row, "zone_authorities");
