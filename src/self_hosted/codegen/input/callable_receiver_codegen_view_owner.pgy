@@ -388,10 +388,25 @@ func CodegenCallableReceiverFactsFromAdmittedRowsOrDie(
         ArrayLength(routine_receiver_carriages) != routine_count {
         Die("admitted callable receiver rows are incomplete");
     }
+    // Routine rows by syntax id. A fact's syntax id is the decimal text of
+    // its node (CodegenCallableReceiverFactsReady), so only a row whose id is
+    // the decimal text of a number can match one; such rows are chained per
+    // number, last row first.
     var matched: Array<Bool> = [];
+    var routine_last_by_syntax: HashMap<Int, Int> = MapNew();
+    var routine_next_by_syntax: Array<Int> = [];
     var r0: Int = 0;
     while r0 < routine_count {
         ArrayPush(matched, false);
+        let routine_syntax: Int = ToInt(routine_source_syntax_ids[r0]);
+        var next: Int = 0 - 1;
+        if ToString(routine_syntax) == routine_source_syntax_ids[r0] {
+            if MapHas(routine_last_by_syntax, routine_syntax) {
+                next = MapGet(routine_last_by_syntax, routine_syntax);
+            }
+            MapSet(routine_last_by_syntax, routine_syntax, r0);
+        }
+        ArrayPush(routine_next_by_syntax, next);
         r0 = r0 + 1;
     }
     var i: Int = 0;
@@ -401,10 +416,13 @@ func CodegenCallableReceiverFactsFromAdmittedRowsOrDie(
             continue;
         }
         var found: Int = 0 - 1;
-        var r: Int = 0;
-        while r < routine_count {
-            if routine_source_syntax_ids[r] == facts.source_syntax_ids[i] &&
-                routine_owners[r] == facts.owners[i] &&
+        let fact_syntax: Int = ToInt(facts.source_syntax_ids[i]);
+        var r: Int = 0 - 1;
+        if MapHas(routine_last_by_syntax, fact_syntax) {
+            r = MapGet(routine_last_by_syntax, fact_syntax);
+        }
+        while r >= 0 {
+            if routine_owners[r] == facts.owners[i] &&
                 routine_names[r] == facts.names[i] {
                 if found >= 0 {
                     Die(Concat(
@@ -418,7 +436,7 @@ func CodegenCallableReceiverFactsFromAdmittedRowsOrDie(
                 }
                 found = r;
             }
-            r = r + 1;
+            r = routine_next_by_syntax[r];
         }
         if found < 0 {
             Die(Concat(
