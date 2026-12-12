@@ -205,10 +205,12 @@ func SemanticAstCollectionSourceFormalIdentity(
     let missing: SemanticAstCollectionFormalStorageIdentity = SemanticAstCollectionFormalStorageIdentity(false, 0, -1, -1, "", -1);
     let binding: SemanticExpressionBindingIdentityFact = SemanticExpressionGraphBindingIdentity(graph, node);
     let kind: Option<Int> = SemanticExpressionGraphNodeKind(graph, node);
-    let signature: Option<Int> = SemanticAstFunctionSignatureIndexForNode(signatures, function_node_id);
     if !signatures.ok || !binding.ok || binding.kind != SemanticExpressionBindingFormalParameter() ||
         binding.syntax_id <= 0 || !binding.has_ordinal || !IsSome(kind) ||
-        UnwrapOption(kind) != AstExpressionNodeLeaf() || !IsSome(signature) { return missing; }
+        UnwrapOption(kind) != AstExpressionNodeLeaf() { return missing; }
+    // Only a formal parameter leaf reaches its routine's signature row.
+    let signature: Option<Int> = SemanticAstFunctionSignatureIndexForNode(signatures, function_node_id);
+    if !IsSome(signature) { return missing; }
     let row: Int = UnwrapOption(signature);
     if ArrayLength(signatures.param_starts) != ArrayLength(signatures.function_node_ids) ||
         ArrayLength(signatures.param_counts) != ArrayLength(signatures.function_node_ids) ||
@@ -232,10 +234,8 @@ func SemanticAstCollectionStringArrayFormalIdentity(
 ) -> SemanticAstCollectionFormalStorageIdentity {
     let formal: SemanticAstCollectionFormalStorageIdentity = SemanticAstCollectionSourceFormalIdentity(
         signatures, function_node_id, graph, node);
-    if !formal.ok || !SemanticAstCollectionOwnershipIsStringArray(formal.declared_type_name) {
-        return SemanticAstCollectionFormalStorageIdentity(false, 0, -1, -1, "", -1);
-    }
-    return formal;
+    if formal.ok && SemanticAstCollectionOwnershipIsStringArray(formal.declared_type_name) { return formal; }
+    return SemanticAstCollectionFormalStorageIdentity(false, 0, -1, -1, "", -1);
 }
 
 // mode+1 distinguishes valid default mode0 from a missing source-formal fact.
