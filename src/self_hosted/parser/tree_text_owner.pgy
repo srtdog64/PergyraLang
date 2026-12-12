@@ -2,15 +2,19 @@
 
 import "fixture_manifest_owner.pgy";
 
-// Produce a string of `n` ASCII spaces, used to indent AST output.
+// Produce a string of `n` ASCII spaces, used to indent AST output. The
+// spaces are one copy of a prefix of a fixed run, not one string per space;
+// an indentation deeper than the run joins whole runs.
 func IndentStr(n: Int) -> String {
-    var s: String = "";
-    var k: Int = 0;
-    while k < n {
-        s = Concat(s, " ");
-        k = k + 1;
+    let run: String = "                                                                ";
+    let run_extent: Int = StringLength(run);
+    if n <= 0 {
+        return "";
     }
-    return s;
+    if n <= run_extent {
+        return SubstringWithLen(run, run_extent, 0, n);
+    }
+    return Concat(run, IndentStr(n - run_extent));
 }
 
 // Append a line to a string accumulator, inserting `\n` between
