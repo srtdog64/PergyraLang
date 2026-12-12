@@ -58,18 +58,18 @@ func SemanticExpressionCallIdentityForNode(
             AstExpressionNodeCall() {
         return SemanticExpressionCallIdentityInvalid();
     }
+    // A slot's subtree starts after the root of the nearest earlier slot with
+    // a root, as SemanticExpressionGraphRootStartAt reads it. The forward pass
+    // carries that root instead of scanning back from every slot.
+    var previous_root: Int = -1;
     var slot: Int = 0;
     while slot < ArrayLength(surfaces.expression_graph.roots) {
         if surfaces.expression_graph.has_roots[slot] {
-            let start_opt: Option<Int> =
-                SemanticExpressionGraphRootStartAt(
-                    surfaces.expression_graph, slot
-                );
-            if !IsSome(start_opt) {
+            let root: Int = surfaces.expression_graph.roots[slot];
+            if root <= previous_root {
                 return SemanticExpressionCallIdentityInvalid();
             }
-            let start: Int = UnwrapOption(start_opt);
-            let root: Int = surfaces.expression_graph.roots[slot];
+            let start: Int = previous_root + 1;
             if call_node_id >= start && call_node_id <= root {
                 var ordinal: Int = 0;
                 var node: Int = start;
@@ -94,6 +94,7 @@ func SemanticExpressionCallIdentityForNode(
                 }
                 return SemanticExpressionCallIdentityInvalid();
             }
+            previous_root = root;
         }
         slot = slot + 1;
     }
