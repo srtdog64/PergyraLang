@@ -175,22 +175,31 @@ func SemanticAstCollectionFocusRecoveryLocalRowText(text: String, count: Int) ->
     return row >= 0 && row < count && ToString(row) == text;
 }
 
+// The node id a selection key names, when the text is that id's decimal
+// spelling; None for any other text.
+func SemanticAstCollectionFocusRecoveryNodeIdText(text: String) -> Option<Int> {
+    let id: Int = ToInt(text);
+    if ToString(id) != text { return None; }
+    return Some(id);
+}
+
 func SemanticAstCollectionFocusRecoverySelectionCurrent(
     ref signatures: SemanticAstFunctionSignatureFacts, ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>, selection: HashMap<String, Int>
 ) -> Bool {
-    var formals: HashMap<String, Int> = MapNew();
-    var bindings: HashMap<String, String> = MapNew();
+    // A key names a binding by the decimal text of its node id. The binding's
+    // type is the last local row at that node, else the last formal row.
+    var formal_rows: HashMap<Int, Int> = MapNew();
+    var local_rows: HashMap<Int, Int> = MapNew();
     let row_count: Int = ArrayLength(locals.node_ids);
     var row: Int = 0;
     while row < ArrayLength(signatures.param_node_ids) {
-        MapSet(formals, ToString(signatures.param_node_ids[row]), 1);
-        MapSet(bindings, ToString(signatures.param_node_ids[row]), signatures.param_types[row]);
+        MapSet(formal_rows, signatures.param_node_ids[row], row);
         row = row + 1;
     }
     row = 0;
     while row < ArrayLength(locals.node_ids) {
-        MapSet(bindings, ToString(locals.node_ids[row]), inferred_types[row]);
+        MapSet(local_rows, locals.node_ids[row], row);
         row = row + 1;
     }
     let keys: Array<String> = MapKeys(selection);
@@ -211,23 +220,42 @@ func SemanticAstCollectionFocusRecoverySelectionCurrent(
         } else if StartsWith(key, "rebound:") {
             if !SemanticAstCollectionFocusRecoveryLocalRowText(Substring(key, 8, StringLength(key) - 8), row_count) { return false; }
         } else if StartsWith(key, "root:") {
-            if !MapHas(bindings, Substring(key, 5, StringLength(key) - 5)) { return false; }
+            let root: Option<Int> =
+                SemanticAstCollectionFocusRecoveryNodeIdText(Substring(key, 5, StringLength(key) - 5));
+            if !IsSome(root) ||
+                (!MapHas(local_rows, UnwrapOption(root)) && !MapHas(formal_rows, UnwrapOption(root))) {
+                return false;
+            }
         } else if StartsWith(key, "g:") {
             let tail: String = Substring(key, 2, StringLength(key) - 2);
             let colon: Int = StringIndexOf(tail, ":");
             if colon <= 0 || colon + 1 >= StringLength(tail) { return false; }
-            let binding: String = Substring(tail, 0, colon);
+            let binding: Option<Int> = SemanticAstCollectionFocusRecoveryNodeIdText(Substring(tail, 0, colon));
             let field: String = Substring(tail, colon + 1, StringLength(tail) - colon - 1);
-            if !MapHas(bindings, binding) { return false; }
+            if !IsSome(binding) ||
+                (!MapHas(local_rows, UnwrapOption(binding)) && !MapHas(formal_rows, UnwrapOption(binding))) {
+                return false;
+            }
             if field != "*" {
-                let type_fact: SemanticCanonicalTypeNameFact = SemanticCanonicalTypeNameFactFrom(MapGet(bindings, binding));
+                var binding_type: String = "";
+                if MapHas(local_rows, UnwrapOption(binding)) {
+                    binding_type = inferred_types[MapGet(local_rows, UnwrapOption(binding))];
+                } else {
+                    binding_type = signatures.param_types[MapGet(formal_rows, UnwrapOption(binding))];
+                }
+                let type_fact: SemanticCanonicalTypeNameFact = SemanticCanonicalTypeNameFactFrom(binding_type);
                 let nominal: Option<Int> = SemanticAstNominalConstructorIndexForName(constructors, type_fact.nominal_base_name);
                 if !IsSome(nominal) || !IsSome(SemanticAstNominalConstructorFieldRowForName(constructors, UnwrapOption(nominal), field)) { return false; }
             }
         } else if StartsWith(key, "w:") {
             // A formal written in place (exclusive value growth owner).
-            if !MapHas(formals, Substring(key, 2, StringLength(key) - 2)) { return false; }
-        } else if !MapHas(formals, key) { return false; }
+            let formal: Option<Int> =
+                SemanticAstCollectionFocusRecoveryNodeIdText(Substring(key, 2, StringLength(key) - 2));
+            if !IsSome(formal) || !MapHas(formal_rows, UnwrapOption(formal)) { return false; }
+        } else {
+            let formal: Option<Int> = SemanticAstCollectionFocusRecoveryNodeIdText(key);
+            if !IsSome(formal) || !MapHas(formal_rows, UnwrapOption(formal)) { return false; }
+        }
         row = row + 1;
     }
     return true;
