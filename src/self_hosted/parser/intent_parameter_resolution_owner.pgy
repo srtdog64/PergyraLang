@@ -70,26 +70,37 @@ func ParserIntentParameterRowsResolve(
     tree_text: String,
     ref participant_types: Array<String>
 ) -> ParserIntentParameterResolution {
+    let marker: String = "IntentBinding: ";
     let n: Int = StringLength(tree_text);
+    let newline: Int = SourceByteOf("\n");
     let out: TextBuilder = TextBuilderNew(n + 1);
-    let lines: Array<String> = StringSplit(tree_text, "\n");
-    var line_index: Int = 0;
+    // Only a line that holds the marker can change. The text between two
+    // such lines is copied as one span, so the tree text is never split into
+    // one string per line.
+    var copied: Int = 0;
+    var found: Int = SubIndexOfWithLen(tree_text, n, 0, n, marker);
     var valid: Bool = true;
-    while line_index < ArrayLength(lines) && valid {
-        let resolved: Option<String> =
-            ParserIntentParameterResolvedLine(
-                lines[line_index], participant_types
-            );
+    while found >= 0 && valid {
+        var line_start: Int = copied + found;
+        while line_start > copied && CharCode(tree_text, n, line_start - 1) != newline {
+            line_start = line_start - 1;
+        }
+        var line_end: Int = copied + found;
+        while line_end < n && CharCode(tree_text, n, line_end) != newline {
+            line_end = line_end + 1;
+        }
+        let resolved: Option<String> = ParserIntentParameterResolvedLine(
+            SubstringWithLen(tree_text, n, line_start, line_end - line_start), participant_types);
         if !IsSome(resolved) {
             valid = false;
         } else {
+            TextBuilderAppend(out, SubstringWithLen(tree_text, n, copied, line_start - copied));
             TextBuilderAppend(out, UnwrapOption(resolved));
-            if line_index + 1 < ArrayLength(lines) {
-                TextBuilderAppend(out, "\n");
-            }
-            line_index = line_index + 1;
+            copied = line_end;
+            found = SubIndexOfWithLen(tree_text, n, copied, n - copied, marker);
         }
     }
+    TextBuilderAppend(out, SubstringWithLen(tree_text, n, copied, n - copied));
     let result_allocator: Allocator = AllocatorResult();
     let result: String = TextBuilderFinish(out, result_allocator);
     AllocatorDestroy(result_allocator);
