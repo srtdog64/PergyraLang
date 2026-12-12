@@ -38,8 +38,8 @@ func SemanticExpressionBuiltinMemberCallTargetReady(
     ref function_tables: SemanticAstExpressionFunctionTableFacts,
     call_node: Int
 ) -> Bool {
-    let call: SemanticCallSpineView =
-        SemanticCallSpineViewFromGraph(graph, call_node);
+    let call: SemanticCallSpineHead =
+        SemanticCallSpineHeadFromGraph(graph, call_node);
     if !call.ok || call.call_node != call_node ||
         graph.arena.call_target_kinds[call_node] !=
             SemanticCallTargetMember() {

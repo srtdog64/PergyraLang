@@ -433,7 +433,7 @@ func SemanticAstEnumPayloadReceiverTypeName(
         if !IsSome(collection_type) { return None; }
         return SemanticArrayElementType(UnwrapOption(collection_type));
     }
-    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
+    let call: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(
         graph, receiver_node
     );
     if !call.ok || call.call_node < 0 || call.call_node >=

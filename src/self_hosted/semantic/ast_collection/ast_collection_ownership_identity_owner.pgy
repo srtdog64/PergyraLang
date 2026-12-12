@@ -63,7 +63,7 @@ func SemanticAstCollectionOwnershipArraySliceCall(
         UnwrapOption(syntax_id) != 0 || UnwrapOption(runtime_abi_id) != 0 {
         return false;
     }
-    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
+    let call: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(
         graph, call_node_id);
     let member: SemanticMemberAccessView =
         SemanticMemberAccessViewFromGraph(graph, UnwrapOption(callee));
@@ -124,7 +124,7 @@ func SemanticAstCollectionOwnershipLiteralIsEmpty(
 func SemanticAstCollectionOwnershipRootCallName(
     ref graph: SemanticExpressionGraphFacts, root_id: Int
 ) -> String {
-    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
+    let call: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(
         graph, root_id);
     if !call.ok { return ""; }
     let name: Option<String> = SemanticExpressionGraphCallTargetName(

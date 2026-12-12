@@ -320,13 +320,13 @@ func ProbeCodegenConsumesDirectTarget(
             while candidate < SemanticExpressionGraphArenaNodeCount(
                 analysis.expression_surfaces.expression_graph.arena
             ) {
-                let view: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
+                let view: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(
                     analysis.expression_surfaces.expression_graph, candidate
                 );
                 if view.ok && view.call_node == i { root_id = candidate; }
                 candidate = candidate + 1;
             }
-            let view: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
+            let view: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(
                 analysis.expression_surfaces.expression_graph, root_id
             );
             if !view.ok { return false; }

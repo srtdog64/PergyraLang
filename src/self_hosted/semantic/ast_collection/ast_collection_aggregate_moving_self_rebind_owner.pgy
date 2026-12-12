@@ -116,8 +116,8 @@ func SemanticAstCollectionAggregateMovingSelfRebindEdge(
                 SemanticAstExpressionGraphRootForNode(
                     surfaces, syntax_id, AstExpressionLaneValue());
             if IsSome(target) && IsSome(value) {
-                let call: SemanticCallSpineView =
-                    SemanticCallSpineViewFromGraph(
+                let call: SemanticCallSpineHead =
+                    SemanticCallSpineHeadFromGraph(
                         surfaces.expression_graph, UnwrapOption(value));
                 if call.ok && call.call_node == edge.call_node &&
                     SemanticAstExpressionStoragePlaceEqual(

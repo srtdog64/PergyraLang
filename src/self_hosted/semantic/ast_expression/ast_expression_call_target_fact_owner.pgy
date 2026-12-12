@@ -69,7 +69,7 @@ func SemanticExpressionGraphResolvedCallTarget(
             false, SemanticCallTargetNone(), "", 0
         );
     }
-    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
+    let call: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(
         graph, root_id
     );
     if !call.ok {

@@ -425,8 +425,8 @@ func SemanticExpressionGraphScalarTypeContractReady() -> Bool {
             wrapper_member_graph, wrapper_member_fact.root
         );
     if !wrapper_member.ok { return false; }
-    let wrapper_call: SemanticCallSpineView =
-        SemanticCallSpineViewFromGraph(
+    let wrapper_call: SemanticCallSpineHead =
+        SemanticCallSpineHeadFromGraph(
             wrapper_member_graph, wrapper_member.receiver_node
         );
     if !wrapper_call.ok { return false; }

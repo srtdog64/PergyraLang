@@ -42,7 +42,7 @@ func SemanticAstStaticStringReturn(
     let kind: Option<Int> = SemanticExpressionGraphNodeKind(graph, root);
     if !IsSome(kind) { return false; }
     if UnwrapOption(kind) == AstExpressionNodeStringLiteral() { return true; }
-    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, root);
+    let call: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(graph, root);
     if !call.ok || !SemanticAstIndexedStringBorrowDirectCall(graph, call.call_node) { return false; }
     let target: Option<Int> = SemanticExpressionGraphCallTargetSyntaxId(graph, call.call_node);
     return IsSome(target) && MapHas(static_only, ToString(UnwrapOption(target)));

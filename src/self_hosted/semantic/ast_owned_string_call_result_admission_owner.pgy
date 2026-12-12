@@ -14,7 +14,7 @@ func SemanticAstOwnedStringCallTarget(
         artifact, signatures, locals, initializer_types, surfaces, facts.writes, facts.domain_exposures, facts,
         surfaces.function_node_ids[surface_row], surfaces.node_ids[surface_row], AstExpressionLaneValue(), root);
     if domain.kind != 1 { return 0; }
-    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, root);
+    let call: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(surfaces.expression_graph, root);
     if !call.ok { return 0; }
     let target: Option<Int> = SemanticExpressionGraphCallTargetSyntaxId(surfaces.expression_graph, call.call_node);
     if !IsSome(target) || UnwrapOption(target) <= 0 { return 0; }

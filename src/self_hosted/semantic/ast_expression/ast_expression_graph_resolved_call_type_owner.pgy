@@ -366,8 +366,8 @@ func SemanticExpressionGraphResolvedCallReturnTypeNameFromResolvedTarget(
     // Slicing is a member call, so the sliced sequence is the receiver rather
     // than an argument; the bounds do not take part in the result type.
     if target.name == "Array_Slice" {
-        let slice_call: SemanticCallSpineView =
-            SemanticCallSpineViewFromGraph(graph, root_id);
+        let slice_call: SemanticCallSpineHead =
+            SemanticCallSpineHeadFromGraph(graph, root_id);
         if !slice_call.ok { return None; }
         let slice_member: SemanticMemberAccessView =
             SemanticMemberAccessViewFromGraph(graph, slice_call.callee_node);

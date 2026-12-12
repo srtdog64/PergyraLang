@@ -245,7 +245,7 @@ func SemanticAstBodyFlowBareCallTerminates(
     let root: Option<Int> = SemanticAstExpressionGraphRootForNode(
         surfaces, node, AstExpressionLaneAtom());
     if !IsSome(root) { return false; }
-    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
+    let call: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(
         surfaces.expression_graph, UnwrapOption(root));
     if !call.ok { return false; }
     let target: Option<Int> = SemanticExpressionGraphCallTargetSyntaxId(

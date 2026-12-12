@@ -109,8 +109,8 @@ func SemanticAstCollectionAggregateReleaseForwardedResultReady(
         SemanticAstExpressionGraphRootForNode(
             surfaces, shorter_binding, AstExpressionLaneValue());
     if IsSome(forwarded_initializer) {
-        let forwarded_call: SemanticCallSpineView =
-            SemanticCallSpineViewFromGraph(
+        let forwarded_call: SemanticCallSpineHead =
+            SemanticCallSpineHeadFromGraph(
                 surfaces.expression_graph,
                 UnwrapOption(forwarded_initializer));
         let call_reaches_holder: Bool =
@@ -195,8 +195,8 @@ func SemanticAstCollectionAggregateReleaseForwardedResultReady(
                             surfaces, source_holder,
                             AstExpressionLaneValue());
                     if IsSome(initializer) {
-                        let call: SemanticCallSpineView =
-                            SemanticCallSpineViewFromGraph(
+                        let call: SemanticCallSpineHead =
+                            SemanticCallSpineHeadFromGraph(
                                 surfaces.expression_graph,
                                 UnwrapOption(initializer));
                         let continuation_ready: Bool =

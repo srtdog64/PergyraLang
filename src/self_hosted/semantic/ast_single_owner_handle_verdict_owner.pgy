@@ -128,7 +128,7 @@ func SemanticSingleOwnerHandleLocals(
             if type_name == "TextBuilder" {
                 var fresh: Bool = false;
                 if kind == AstExpressionNodeCall() || kind == AstExpressionNodeCallArgument() {
-                    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, UnwrapOption(root));
+                    let call: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(graph, UnwrapOption(root));
                     fresh = call.ok && graph.arena.call_target_kinds[call.call_node] == SemanticCallTargetDirect() &&
                         graph.arena.identities.call_target_syntax_ids[call.call_node] == 0 &&
                         graph.arena.call_target_names[call.call_node] == "TextBuilderNew";

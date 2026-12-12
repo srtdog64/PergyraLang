@@ -397,8 +397,8 @@ func SemanticAstCollectionAggregateReturnedResultPath(
     if !edge.ok || returned_root < edge.call_node {
         return None;
     }
-    let returned: SemanticCallSpineView =
-        SemanticCallSpineViewFromGraph(
+    let returned: SemanticCallSpineHead =
+        SemanticCallSpineHeadFromGraph(
             surfaces.expression_graph, returned_root);
     if !returned.ok {
         return None;

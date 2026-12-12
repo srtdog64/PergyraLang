@@ -32,7 +32,7 @@ func SemanticAstCollectionAggregateReleaseStatementEndsRoutine(
     while lane < 3 {
         let root: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, UnwrapOption(next), lane);
         if IsSome(root) {
-            let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
+            let call: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(
                 surfaces.expression_graph, UnwrapOption(root));
             if call.ok {
                 let target: Option<Int> = SemanticExpressionGraphCallTargetSyntaxId(

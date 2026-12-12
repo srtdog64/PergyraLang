@@ -11,7 +11,7 @@ func CodegenQueueCallApplies(
     ref graph: SemanticExpressionGraphFacts,
     root_id: Int
 ) -> Bool {
-    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
+    let call: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(
         graph, root_id
     );
     if !call.ok { return false; }

@@ -90,8 +90,8 @@ func SemanticExpressionCallTargetFactContractReady() -> Bool {
         SemanticExpressionGraphCallTargetsFromSignatures(
             builtin_source, signatures, intents, constructors, enums, false,
             function_tables);
-    let builtin_call: SemanticCallSpineView =
-        SemanticCallSpineViewFromGraph(
+    let builtin_call: SemanticCallSpineHead =
+        SemanticCallSpineHeadFromGraph(
             builtin_carried, builtin_build.root_id);
     if !builtin_carried.ok || !builtin_call.ok ||
         builtin_carried.arena.call_target_names[builtin_call.call_node] !=
@@ -161,8 +161,8 @@ func SemanticExpressionCallTargetFactContractReady() -> Bool {
             constructor_source, signatures, intents, constructors, enums, false,
             function_tables
         );
-    let constructor_call: SemanticCallSpineView =
-        SemanticCallSpineViewFromGraph(
+    let constructor_call: SemanticCallSpineHead =
+        SemanticCallSpineHeadFromGraph(
             constructor_carried, constructor_build.root_id
         );
     if !constructor_carried.ok || !constructor_call.ok ||
@@ -194,8 +194,8 @@ func SemanticExpressionCallTargetFactContractReady() -> Bool {
                 member_target_kinds, member_target_names
             )
         );
-    let member_call: SemanticCallSpineView =
-        SemanticCallSpineViewFromGraph(member_unbound, member_build.root_id);
+    let member_call: SemanticCallSpineHead =
+        SemanticCallSpineHeadFromGraph(member_unbound, member_build.root_id);
     if !member_call.ok {
         return false;
     }

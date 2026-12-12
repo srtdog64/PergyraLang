@@ -54,7 +54,7 @@ func SemanticExpressionCallTargetDecisionForNode(
             true, SemanticCallTargetNone(),
             SemanticExpressionCallTargetNameNone(), -1, 0);
     }
-    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
+    let call: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(
         graph, node_id
     );
     if !call.ok || call.call_node != node_id {

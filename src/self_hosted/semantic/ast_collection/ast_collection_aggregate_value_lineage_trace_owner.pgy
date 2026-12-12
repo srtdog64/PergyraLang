@@ -402,7 +402,7 @@ func SemanticAstCollectionAggregateTraceExpression(
         }
         return result;
     }
-    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
+    let call: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(
         surfaces.expression_graph, expression_node);
     if call.ok {
         let field_id: Int = trace.path_field_ids[path_row];

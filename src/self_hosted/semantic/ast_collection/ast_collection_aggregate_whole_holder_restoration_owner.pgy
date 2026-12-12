@@ -342,8 +342,8 @@ func SemanticAstCollectionAggregateLocalHolderConstructorTransfer(
     let value: Option<Int> = SemanticAstExpressionGraphRootForNode(
         surfaces, syntax_id, AstExpressionLaneValue());
     if !IsSome(value) { return false; }
-    let initializer_call: SemanticCallSpineView =
-        SemanticCallSpineViewFromGraph(
+    let initializer_call: SemanticCallSpineHead =
+        SemanticCallSpineHeadFromGraph(
             surfaces.expression_graph, UnwrapOption(value));
     if !initializer_call.ok ||
         initializer_call.call_node != edge.call_node {

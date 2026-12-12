@@ -26,8 +26,8 @@ func SemanticBuiltinMemberCallTargetContractReady(
             kinds, texts, left, right, target_kinds, target_names
         )
     );
-    let call: SemanticCallSpineView =
-        SemanticCallSpineViewFromGraph(source, build.root_id);
+    let call: SemanticCallSpineHead =
+        SemanticCallSpineHeadFromGraph(source, build.root_id);
     if !call.ok { return false; }
     ArraySet(target_kinds, call.call_node, SemanticCallTargetMember());
     ArraySet(target_names, call.call_node, "Array_Slice");

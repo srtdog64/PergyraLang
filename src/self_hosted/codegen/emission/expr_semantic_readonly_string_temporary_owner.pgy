@@ -75,8 +75,8 @@ func RewriteSemanticCallArgumentWithReadonlyStringTemporary(
         // compound literal is an lvalue whose lifetime covers the call.  The
         // carried target identity distinguishes that exact case from an
         // arbitrary value-returning call.
-        let call: SemanticCallSpineView =
-            SemanticCallSpineViewFromGraph(graph, node_id);
+        let call: SemanticCallSpineHead =
+            SemanticCallSpineHeadFromGraph(graph, node_id);
         var fresh_constructor: Bool = false;
         if call.ok && carried_place_kind == SemanticExpressionPlaceValue() {
             let target_kind: Option<Int> =

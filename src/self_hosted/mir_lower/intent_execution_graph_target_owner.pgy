@@ -139,7 +139,7 @@ func MirIntentExecutionGraphTargetProject(
     let roots: Array<Int> = [expression_root];
     let present: Array<Bool> = [true];
     let graph: SemanticExpressionGraphFacts = SemanticExpressionGraphFacts(true, roots, present, sequence.arena);
-    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, expression_root);
+    let call: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(graph, expression_root);
     let node: Int = call.call_node;
     if !call.ok || node < first_new_node || node >= SemanticExpressionGraphArenaNodeCount(sequence.arena) ||
         sequence.arena.topology.node_kinds[node] != AstExpressionNodeCall() ||

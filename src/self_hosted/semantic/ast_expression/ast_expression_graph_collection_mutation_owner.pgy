@@ -104,8 +104,8 @@ func SemanticExpressionGraphArrayStorageMutationFact(
             let root: Option<Int> = SemanticAstExpressionGraphRootForNode(
                 surfaces, locals.node_ids[row], AstExpressionLaneValue());
             if IsSome(root) {
-                let call: SemanticCallSpineView =
-                    SemanticCallSpineViewFromGraph(
+                let call: SemanticCallSpineHead =
+                    SemanticCallSpineHeadFromGraph(
                         surfaces.expression_graph, UnwrapOption(root));
                 var target: Option<String> = None;
                 if call.ok {

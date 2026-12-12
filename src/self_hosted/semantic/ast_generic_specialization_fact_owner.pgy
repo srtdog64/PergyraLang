@@ -409,8 +409,8 @@ func SemanticAstGenericSpecializationFactsFromAdmittedBody(
                 while ArrayLength(pending) > 0 {
                     let current: Int = pending[ArrayLength(pending) - 1];
                     ArrayPop(pending);
-                    let view: SemanticCallSpineView =
-                        SemanticCallSpineViewFromGraph(
+                    let view: SemanticCallSpineHead =
+                        SemanticCallSpineHeadFromGraph(
                             expression_surfaces.expression_graph, current
                         );
                     if view.ok &&

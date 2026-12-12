@@ -36,7 +36,7 @@ struct SemanticAstFreshStringResultLocals {
 func SemanticAstFreshStringResultCall(
     ref plan: SemanticAstFreshStringResultPlan, ref graph: SemanticExpressionGraphFacts, root: Int
 ) -> Bool {
-    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, root);
+    let call: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(graph, root);
     if !plan.ok || !call.ok || !SemanticAstIndexedStringBorrowDirectCall(graph, call.call_node) { return false; }
     let target: Option<Int> = SemanticExpressionGraphCallTargetSyntaxId(graph, call.call_node);
     return IsSome(target) && MapHas(plan.functions, ToString(UnwrapOption(target)));
