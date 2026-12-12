@@ -358,31 +358,34 @@ func SemanticAstCollectionAggregateDependentTransferAt(
         ArrayLength(exclusive_values.paths) % 2 != 0 {
         return false;
     }
+    // Only a dependency of `root` can transfer it; its recorded source field
+    // is read after that integer test.
     var row: Int = 0;
     while row < ArrayLength(exclusive_values.dep_locals) {
         let candidate: Int = exclusive_values.dep_locals[row];
-        let path_row: Int = exclusive_values.dep_paths[row];
-        var source_matches: Bool = path_row < 0;
-        if path_row >= 0 &&
-            path_row < ArrayLength(exclusive_values.paths) / 2 {
-            let recorded_source: String =
-                exclusive_values.paths[2 * path_row + 1];
-            source_matches = recorded_source == "" ||
-                (source_field != "" && recorded_source == source_field);
-        }
-        if exclusive_values.dep_formals[row] == root && candidate > 0 &&
-            source_matches &&
-            !MapHas(exclusive_values.shared_locals, ToString(candidate)) &&
-            (SemanticAstCollectionAggregateMutatingLocalArgumentAt(
-                 artifact, signatures, locals, inferred_types, surfaces,
-                 plan, formal_effects, candidate, site) ||
-             SemanticAstCollectionAggregateRootMutationAt(
-                 artifact, signatures, constructors, locals,
-                 inferred_types, surfaces, plan, requirements, formal_effects,
-                 candidate, source_field, site) ||
-             SemanticAstCollectionAggregateCarrierTransferAt(
-                 plan, candidate, site)) {
-            return true;
+        if exclusive_values.dep_formals[row] == root && candidate > 0 {
+            let path_row: Int = exclusive_values.dep_paths[row];
+            var source_matches: Bool = path_row < 0;
+            if path_row >= 0 &&
+                path_row < ArrayLength(exclusive_values.paths) / 2 {
+                let recorded_source: String =
+                    exclusive_values.paths[2 * path_row + 1];
+                source_matches = recorded_source == "" ||
+                    (source_field != "" && recorded_source == source_field);
+            }
+            if source_matches &&
+                !MapHas(exclusive_values.shared_locals, ToString(candidate)) &&
+                (SemanticAstCollectionAggregateMutatingLocalArgumentAt(
+                     artifact, signatures, locals, inferred_types, surfaces,
+                     plan, formal_effects, candidate, site) ||
+                 SemanticAstCollectionAggregateRootMutationAt(
+                     artifact, signatures, constructors, locals,
+                     inferred_types, surfaces, plan, requirements, formal_effects,
+                     candidate, source_field, site) ||
+                 SemanticAstCollectionAggregateCarrierTransferAt(
+                     plan, candidate, site)) {
+                return true;
+            }
         }
         row = row + 1;
     }
