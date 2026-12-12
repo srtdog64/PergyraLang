@@ -87,7 +87,15 @@ func CodegenExpressionMemberTypeFromGraph(
                 enum_type, UnwrapOption(member_text)));
         }
     }
-    return CodegenExpressionMemberFieldTypeFromGraph(graph, node_id, env);
+    // The field step of CodegenExpressionMemberFieldTypeFromGraph, on the
+    // view, member and receiver type already read above from the same graph
+    // and environment.
+    if !IsSome(receiver_type) { return None; }
+    let field_type: String = LookupFieldType(
+        env, UnwrapOption(receiver_type), UnwrapOption(member_text)
+    );
+    if field_type == "" { return None; }
+    return Some(field_type);
 }
 
 func CodegenExpressionMemberFieldTypeFromGraph(
