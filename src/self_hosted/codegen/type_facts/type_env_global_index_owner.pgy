@@ -30,28 +30,33 @@ func CodegenTypeGlobalIndexMissing() -> CodegenTypeGlobalIndex {
     );
 }
 
+// A key's slot: the base-131 polynomial of its name bytes, 61 and its kind
+// bytes, modulo `capacity`. A residue below 2^31 that takes four steps of
+// `* 131 + byte` stays below 2^60, so both hashes reduce after every fourth
+// byte and at the end; the slot equals a reduction after every byte.
 func CodegenTypeGlobalIndexHash(
-    name: String, kind: String, capacity: Int
+    name: String, name_length: Int, kind: String, kind_length: Int,
+    capacity: Int
 ) -> Int {
     if capacity <= 0 { return -1; }
     let modulus: Long = capacity as Long;
     var hash: Long = 17L;
-    let name_length: Int = StringLength(name);
     var i: Int = 0;
     while i < name_length {
-        hash = (hash * 131L +
-            (CodegenCharCodeAt(name, name_length, name_length, i) as Long)) % modulus;
+        hash = hash * 131L +
+            (CodegenCharCodeAt(name, name_length, name_length, i) as Long);
+        if i % 4 == 3 { hash = hash % modulus; }
         i = i + 1;
     }
     hash = (hash * 131L + 61L) % modulus;
-    let kind_length: Int = StringLength(kind);
     i = 0;
     while i < kind_length {
-        hash = (hash * 131L +
-            (CodegenCharCodeAt(kind, kind_length, kind_length, i) as Long)) % modulus;
+        hash = hash * 131L +
+            (CodegenCharCodeAt(kind, kind_length, kind_length, i) as Long);
+        if i % 4 == 3 { hash = hash % modulus; }
         i = i + 1;
     }
-    return hash as Int;
+    return (hash % modulus) as Int;
 }
 
 func CodegenTypeGlobalIndexHashRow(
@@ -68,20 +73,20 @@ func CodegenTypeGlobalIndexHashRow(
     var hash: Long = 17L;
     var i: Int = 0;
     while i < name_length {
-        hash = (hash * 131L +
-            (CodegenCharCodeAt(rows, rows_extent, rows_length, name_start + i) as Long)) %
-            modulus;
+        hash = hash * 131L +
+            (CodegenCharCodeAt(rows, rows_extent, rows_length, name_start + i) as Long);
+        if i % 4 == 3 { hash = hash % modulus; }
         i = i + 1;
     }
     hash = (hash * 131L + 61L) % modulus;
     i = 0;
     while i < kind_length {
-        hash = (hash * 131L +
-            (CodegenCharCodeAt(rows, rows_extent, rows_length, kind_start + i) as Long)) %
-            modulus;
+        hash = hash * 131L +
+            (CodegenCharCodeAt(rows, rows_extent, rows_length, kind_start + i) as Long);
+        if i % 4 == 3 { hash = hash % modulus; }
         i = i + 1;
     }
-    return hash as Int;
+    return (hash % modulus) as Int;
 }
 
 func CodegenTypeGlobalIndexArraysReady(
@@ -277,11 +282,12 @@ func CodegenTypeGlobalIndexLookupAdmitted(
     if !CodegenTypeGlobalIndexArraysReady(index) {
         Die("codegen global type-row index is missing or stale");
     }
-    if name == "" || kind == "" { return ""; }
-    let capacity: Int = ArrayLength(index.occupied);
     let name_length: Int = StringLength(name);
     let kind_length: Int = StringLength(kind);
-    var slot: Int = CodegenTypeGlobalIndexHash(name, kind, capacity);
+    if name_length == 0 || kind_length == 0 { return ""; }
+    let capacity: Int = ArrayLength(index.occupied);
+    var slot: Int = CodegenTypeGlobalIndexHash(
+        name, name_length, kind, kind_length, capacity);
     var probes: Int = 0;
     while probes < capacity {
         if !index.occupied[slot] { return ""; }
@@ -324,11 +330,12 @@ func CodegenTypeGlobalIndexContainsAdmitted(
     if !CodegenTypeGlobalIndexArraysReady(index) {
         Die("codegen global type-row index is missing or stale");
     }
-    if name == "" || kind == "" { return false; }
-    let capacity: Int = ArrayLength(index.occupied);
     let name_length: Int = StringLength(name);
     let kind_length: Int = StringLength(kind);
-    var slot: Int = CodegenTypeGlobalIndexHash(name, kind, capacity);
+    if name_length == 0 || kind_length == 0 { return false; }
+    let capacity: Int = ArrayLength(index.occupied);
+    var slot: Int = CodegenTypeGlobalIndexHash(
+        name, name_length, kind, kind_length, capacity);
     var probes: Int = 0;
     while probes < capacity {
         if !index.occupied[slot] { return false; }
