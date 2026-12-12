@@ -14,8 +14,9 @@ func SemanticAstCollectionExclusiveFollowRead(
 ) -> Void {
     if !MapHas(first_edges, target) { return; }
     var index: Int = MapGet(first_edges, target);
+    let field_suffix: String = Concat(":", field);
     while index >= 0 {
-        let copied: String = Concat(ToString(forwarding[index * 2]), Concat(":", field));
+        let copied: String = Concat(ToString(forwarding[index * 2]), field_suffix);
         if !MapHas(reads, copied) {
             MapSet(reads, Concat("", copied), 1);
             MapSet(added, copied, 1);
