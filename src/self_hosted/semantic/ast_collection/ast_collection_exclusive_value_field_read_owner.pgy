@@ -62,10 +62,18 @@ func SemanticAstCollectionExclusiveRootMode(
 
 // Types whose values hold no Array buffer the verdict tracks. Array<Int> is
 // String-free but its buffer grows like any other.
+// A name can equal only the listed names of its own length, so one length read
+// selects them; an aggregate or Array name usually has none to compare.
 func SemanticAstCollectionExclusiveUntrackedType(name: String) -> Bool {
-    return name == "" || name == "String" || name == "Void" || name == "Int" || name == "Bool" ||
-        name == "Long" || name == "Float" || name == "Double" || name == "Char" ||
-        name == "Option<Int>" || name == "Option<Bool>" || name == "Option<Long>" || name == "Option<String>";
+    let length: Int = StringLength(name);
+    if length == 0 { return true; }
+    if length == 3 { return name == "Int"; }
+    if length == 4 { return name == "Void" || name == "Bool" || name == "Long" || name == "Char"; }
+    if length == 5 { return name == "Float"; }
+    if length == 6 { return name == "String" || name == "Double"; }
+    if length == 11 { return name == "Option<Int>"; }
+    if length == 12 { return name == "Option<Bool>" || name == "Option<Long>"; }
+    return length == 14 && name == "Option<String>";
 }
 
 // The name of step `index` of a place whose alias prefix and occurrence are given.
