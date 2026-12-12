@@ -66,11 +66,28 @@ func SemanticAstAllocatorLaneResultLocal(
     let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, UnwrapOption(value));
     if !call.ok || ArrayLength(call.argument_nodes) != 0 ||
         !SemanticAstAllocatorLaneBuiltinCall(graph, call.call_node, "AllocatorResult") { return false; }
+    // A leaf resolves only to a row named as it is spelled, so only a target
+    // spelled like a binding of this declaration is resolved.
+    var declared: Array<Int> = [];
+    var declared_row: Int = 0;
+    while declared_row < ArrayLength(analysis.local_bindings.node_ids) {
+        if analysis.local_bindings.node_ids[declared_row] == node_id { ArrayPush(declared, declared_row); }
+        declared_row = declared_row + 1;
+    }
     var index: Int = 0;
     while index < ArrayLength(analysis.assignments.node_ids) {
         let target: Option<Int> = SemanticAstExpressionGraphRootForNode(
             analysis.expression_surfaces, analysis.assignments.node_ids[index], AstExpressionLaneAtom());
+        var spelled: Bool = false;
         if IsSome(target) {
+            let text: Option<String> = SemanticExpressionGraphNodeText(graph, UnwrapOption(target));
+            var named: Int = 0;
+            while IsSome(text) && !spelled && named < ArrayLength(declared) {
+                spelled = analysis.local_bindings.names[declared[named]] == UnwrapOption(text);
+                named = named + 1;
+            }
+        }
+        if spelled {
             let written_row: Int = SemanticAstScopedLocalBindingRowForGraphLeaf(
                 artifact, analysis.local_bindings, initializers.inferred_type_names,
                 analysis.assignments.function_node_ids[index], analysis.assignments.node_ids[index],
