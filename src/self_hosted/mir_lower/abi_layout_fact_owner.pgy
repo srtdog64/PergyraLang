@@ -123,7 +123,7 @@ func InvalidMirAbiLayoutRowCapture() -> MirAbiLayoutRowCapture {
 // fields remain forward-compatible; duplicate selected fields fail closed.
 func MirAbiSelectedObjectBoundsWithin(
     json: String, json_extent: Int, start: Int, end: Int,
-    keys: Array<String>, inout starts: Array<Int>, inout ends: Array<Int>
+    ref keys: Array<String>, inout starts: Array<Int>, inout ends: Array<Int>
 ) -> Bool {
     if start < 0 || end <= start || ArrayLength(keys) == 0 ||
         ArrayLength(keys) != ArrayLength(starts) ||
@@ -145,9 +145,8 @@ func MirAbiSelectedObjectBoundsWithin(
         var selected: Int = 0 - 1;
         var key_row: Int = 0;
         while key_row < ArrayLength(keys) {
-            let expected: String = Concat("", keys[key_row]);
             if JsonObjectKeyEqualsWithin(
-                json, json_extent, i, key_end, expected
+                json, json_extent, i, key_end, keys[key_row]
             ) {
                 selected = key_row;
                 key_row = ArrayLength(keys);
