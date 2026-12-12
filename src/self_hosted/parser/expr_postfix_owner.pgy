@@ -239,11 +239,12 @@ func ApplyPostfixFact(
             // name. A call whose arguments are all named is the record
             // literal native's `Type { NAME: value }` also builds, so it
             // takes that graph; a call that mixes the two forms has none.
+            // The record graph starts at the first named argument: a call
+            // with none never reads it, and `base` does not change while the
+            // arguments are read, so the later start builds the same graph.
             var named_count: Int = 0;
             var argument_count: Int = 0;
-            var named_record: ParserExpressionFact = ParserExpressionStructLiteral(
-                Concat(base.text, "()"), base
-            );
+            var named_record: ParserExpressionFact = ParserExpressionInvalid();
             i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
             if !ParserByteIsWithin(content, content_extent, i, ")") {
                 while true {
@@ -264,6 +265,11 @@ func ApplyPostfixFact(
                         named_count = named_count + 1;
                     }
                     argument_count = argument_count + 1;
+                    if argument_name != "" && named_count == 1 {
+                        named_record = ParserExpressionStructLiteral(
+                            Concat(base.text, "()"), base
+                        );
+                    }
                     if StringLength(arg_text) == 0 {
                         arg_text = shown_argument;
                     } else {
