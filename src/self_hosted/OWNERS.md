@@ -2409,7 +2409,10 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   fail-closed node-kind identity projection for ability/event declaration
   routing.
 - `src/self_hosted/codegen/input/ast_expression_usage_owner.pgy` -- backend
-  builtin-group vocabulary projected from semantic expression-surface facts.
+  builtin-group usage projected from semantic expression-surface facts.
+- `src/self_hosted/codegen/input/ast_expression_usage_builtin_group_owner.pgy`
+  -- backend builtin-group vocabulary: the group ids and the builtin callees
+  of each group.
 - `src/self_hosted/codegen/input/ast_kind_usage_owner.pgy` -- backend runtime
   statement-kind projection from semantic kind-surface facts.
 - `src/self_hosted/codegen/input/ast_type_usage_owner.pgy` -- backend runtime
