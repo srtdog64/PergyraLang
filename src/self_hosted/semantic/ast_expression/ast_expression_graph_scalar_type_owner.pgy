@@ -82,10 +82,12 @@ func SemanticExpressionGraphScalarTypeName(
         return "Unknown";
     }
     if AstExpressionNodeIsCallSpine(kind) {
-        let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
+        // Argument rows are collected only for a callee whose result type
+        // reads its arguments.
+        let head: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(
             graph, root_id
         );
-        if !call.ok { return "Unknown"; }
+        if !head.ok { return "Unknown"; }
         let target_fact: SemanticExpressionCallTargetFact =
             SemanticExpressionGraphResolvedCallTarget(
                 graph, root_id, constructors, names, types,
@@ -97,95 +99,103 @@ func SemanticExpressionGraphScalarTypeName(
         if callee == "IsSome" || callee == "IsOk" || callee == "IsErr" {
             return "Bool";
         }
-        if callee == "Some" && ArrayLength(call.argument_nodes) == 1 {
-            let payload: String = SemanticExpressionGraphScalarTypeName(
-                graph, call.argument_nodes[0], constructors, names, types,
-                function_names, function_returns, enum_values
+        if callee == "Some" || callee == "Ok" || callee == "Err" ||
+            callee == "UnwrapOption" || callee == "Unwrap" ||
+            callee == "UnwrapErr" || callee == "UnwrapOr" ||
+            SemanticBuiltinReturnDependsOnArguments(callee) {
+            let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
+                graph, root_id
             );
-            return Concat("Option<", Concat(payload, ">"));
-        }
-        if callee == "Ok" && ArrayLength(call.argument_nodes) == 1 {
-            let payload2: String = SemanticExpressionGraphScalarTypeName(
-                graph, call.argument_nodes[0], constructors, names, types,
-                function_names, function_returns, enum_values
-            );
-            return Concat("Result<", Concat(payload2, ">"));
-        }
-        if callee == "Err" && ArrayLength(call.argument_nodes) == 1 {
-            let error_payload: String =
-                SemanticExpressionGraphScalarTypeName(
-                    graph, call.argument_nodes[0], constructors,
-                    names, types, function_names, function_returns, enum_values
+            if callee == "Some" && ArrayLength(call.argument_nodes) == 1 {
+                let payload: String = SemanticExpressionGraphScalarTypeName(
+                    graph, call.argument_nodes[0], constructors, names, types,
+                    function_names, function_returns, enum_values
                 );
-            if error_payload == "Unknown" {
-                return "Result<Unknown>";
+                return Concat("Option<", Concat(payload, ">"));
             }
-            return Concat(
-                "Result<Unknown, ", Concat(error_payload, ">")
-            );
-        }
-        if (callee == "UnwrapOption" || callee == "Unwrap") &&
-            ArrayLength(call.argument_nodes) == 1 {
-            let wrapped: String = SemanticExpressionGraphScalarTypeName(
-                graph, call.argument_nodes[0], constructors, names, types,
-                function_names, function_returns, enum_values
-            );
-            if IsOptionType(wrapped) {
-                return Substring(wrapped, 7, StringLength(wrapped) - 8);
-            }
-            let result_payload: Option<String> = ResultPayloadTypeOpt(wrapped);
-            if IsSome(result_payload) { return UnwrapOption(result_payload); }
-            return "Unknown";
-        }
-        if callee == "UnwrapErr" &&
-            ArrayLength(call.argument_nodes) == 1 {
-            let wrapped_error: String =
-                SemanticExpressionGraphScalarTypeName(
-                    graph, call.argument_nodes[0], constructors,
-                    names, types, function_names, function_returns, enum_values
+            if callee == "Ok" && ArrayLength(call.argument_nodes) == 1 {
+                let payload2: String = SemanticExpressionGraphScalarTypeName(
+                    graph, call.argument_nodes[0], constructors, names, types,
+                    function_names, function_returns, enum_values
                 );
-            let result_error: Option<String> =
-                ResultErrorTypeOpt(wrapped_error);
-            if IsSome(result_error) { return UnwrapOption(result_error); }
-            return "Unknown";
-        }
-        if callee == "UnwrapOr" && ArrayLength(call.argument_nodes) == 2 {
-            let wrapped2: String = SemanticExpressionGraphScalarTypeName(
-                graph, call.argument_nodes[0], constructors, names, types,
-                function_names, function_returns, enum_values
-            );
-            let result_payload2: Option<String> = ResultPayloadTypeOpt(wrapped2);
-            if IsSome(result_payload2) &&
-                UnwrapOption(result_payload2) != "Unknown" {
-                return UnwrapOption(result_payload2);
+                return Concat("Result<", Concat(payload2, ">"));
             }
-            return SemanticExpressionGraphScalarTypeName(
-                graph, call.argument_nodes[1], constructors, names, types,
-                function_names, function_returns, enum_values
-            );
-        }
-        if SemanticBuiltinReturnDependsOnArguments(callee) {
-            var builtin_argument_types: Array<String> = [];
-            var builtin_argument_index: Int = 0;
-            while builtin_argument_index < ArrayLength(call.argument_nodes) {
-                ArrayPush(
-                    builtin_argument_types,
+            if callee == "Err" && ArrayLength(call.argument_nodes) == 1 {
+                let error_payload: String =
                     SemanticExpressionGraphScalarTypeName(
-                        graph, call.argument_nodes[builtin_argument_index],
-                        constructors, names, types,
-                        function_names, function_returns, enum_values
-                    )
+                        graph, call.argument_nodes[0], constructors,
+                        names, types, function_names, function_returns, enum_values
+                    );
+                if error_payload == "Unknown" {
+                    return "Result<Unknown>";
+                }
+                return Concat(
+                    "Result<Unknown, ", Concat(error_payload, ">")
                 );
-                builtin_argument_index = builtin_argument_index + 1;
             }
-            let polymorphic_return: Option<String> =
-                SemanticPolymorphicBuiltinReturnTypeOpt(
-                    callee, builtin_argument_types
+            if (callee == "UnwrapOption" || callee == "Unwrap") &&
+                ArrayLength(call.argument_nodes) == 1 {
+                let wrapped: String = SemanticExpressionGraphScalarTypeName(
+                    graph, call.argument_nodes[0], constructors, names, types,
+                    function_names, function_returns, enum_values
                 );
-            if IsSome(polymorphic_return) {
-                return UnwrapOption(polymorphic_return);
+                if IsOptionType(wrapped) {
+                    return Substring(wrapped, 7, StringLength(wrapped) - 8);
+                }
+                let result_payload: Option<String> = ResultPayloadTypeOpt(wrapped);
+                if IsSome(result_payload) { return UnwrapOption(result_payload); }
+                return "Unknown";
             }
-            return "Unknown";
+            if callee == "UnwrapErr" &&
+                ArrayLength(call.argument_nodes) == 1 {
+                let wrapped_error: String =
+                    SemanticExpressionGraphScalarTypeName(
+                        graph, call.argument_nodes[0], constructors,
+                        names, types, function_names, function_returns, enum_values
+                    );
+                let result_error: Option<String> =
+                    ResultErrorTypeOpt(wrapped_error);
+                if IsSome(result_error) { return UnwrapOption(result_error); }
+                return "Unknown";
+            }
+            if callee == "UnwrapOr" && ArrayLength(call.argument_nodes) == 2 {
+                let wrapped2: String = SemanticExpressionGraphScalarTypeName(
+                    graph, call.argument_nodes[0], constructors, names, types,
+                    function_names, function_returns, enum_values
+                );
+                let result_payload2: Option<String> = ResultPayloadTypeOpt(wrapped2);
+                if IsSome(result_payload2) &&
+                    UnwrapOption(result_payload2) != "Unknown" {
+                    return UnwrapOption(result_payload2);
+                }
+                return SemanticExpressionGraphScalarTypeName(
+                    graph, call.argument_nodes[1], constructors, names, types,
+                    function_names, function_returns, enum_values
+                );
+            }
+            if SemanticBuiltinReturnDependsOnArguments(callee) {
+                var builtin_argument_types: Array<String> = [];
+                var builtin_argument_index: Int = 0;
+                while builtin_argument_index < ArrayLength(call.argument_nodes) {
+                    ArrayPush(
+                        builtin_argument_types,
+                        SemanticExpressionGraphScalarTypeName(
+                            graph, call.argument_nodes[builtin_argument_index],
+                            constructors, names, types,
+                            function_names, function_returns, enum_values
+                        )
+                    );
+                    builtin_argument_index = builtin_argument_index + 1;
+                }
+                let polymorphic_return: Option<String> =
+                    SemanticPolymorphicBuiltinReturnTypeOpt(
+                        callee, builtin_argument_types
+                    );
+                if IsSome(polymorphic_return) {
+                    return UnwrapOption(polymorphic_return);
+                }
+                return "Unknown";
+            }
         }
         let resolved: Option<String> =
             SemanticExpressionGraphResolvedCallReturnTypeNameFromResolvedTarget(

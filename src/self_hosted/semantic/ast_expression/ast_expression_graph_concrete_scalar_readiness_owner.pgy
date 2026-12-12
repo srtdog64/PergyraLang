@@ -241,16 +241,19 @@ func SemanticExpressionGraphHashMapCallErrorFromResolvedTarget(ref graph: Semant
     target: SemanticExpressionCallTargetFact, ref constructors: SemanticAstNominalConstructorFacts,
     names: Array<String>, types: Array<String>, ref function_names: SemanticCallableNameTable,
     ref function_returns: Array<String>, ref enum_values: SemanticAstEnumValueScope) -> String {
-    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, node_id);
-    if !call.ok { return ""; }
+    // Only a HashMap protocol call is checked: the protocol is asked before
+    // the name's binding is looked up and the argument rows are collected.
+    let head: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(graph, node_id);
+    if !head.ok { return ""; }
     if !target.ok || target.kind != SemanticCallTargetDirect() ||
-        graph.arena.identities.call_target_syntax_ids[call.call_node] > 0 { return ""; }
-    let bound_callable: SemanticAstCallableTypeShape = SemanticAstCallableTypeShapeFromName(
-        EnvValueLookup(names, types, enum_values, target.name));
-    if bound_callable.ok { return ""; }
+        graph.arena.identities.call_target_syntax_ids[head.call_node] > 0 { return ""; }
     let protocol: SemanticExpressionGraphCollectionCallProtocolFact =
         SemanticExpressionGraphCollectionCallProtocolFromName(target.name);
     if !protocol.applies || protocol.family != "HashMap" { return ""; }
+    let bound_callable: SemanticAstCallableTypeShape = SemanticAstCallableTypeShapeFromName(
+        EnvValueLookup(names, types, enum_values, target.name));
+    if bound_callable.ok { return ""; }
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, node_id);
     // Arity and constructor admission do not require a receiver value.
     if ArrayLength(call.argument_nodes) != protocol.expected_arity || protocol.return_kind == "constructor" {
         let constructed: SemanticHashMapCallSignature = SemanticHashMapCallSignatureFrom(

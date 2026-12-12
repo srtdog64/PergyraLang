@@ -53,21 +53,26 @@ func SemanticExpressionGraphIntrinsicTypeName(
             graph, root_id, function_names, function_returns
         );
     if IsSome(direct) { return direct; }
-    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
+    // Only a Some(...) call's argument row is collected.
+    let head: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(
         graph, root_id
     );
-    if !call.ok || ArrayLength(call.argument_nodes) != 1 {
-        return None;
-    }
+    if !head.ok { return None; }
     let callee_kind: Option<Int> = SemanticExpressionGraphNodeKind(
-        graph, call.callee_node
+        graph, head.callee_node
     );
     let callee_text: Option<String> = SemanticExpressionGraphNodeText(
-        graph, call.callee_node
+        graph, head.callee_node
     );
     if !IsSome(callee_kind) ||
         UnwrapOption(callee_kind) != AstExpressionNodeLeaf() ||
         !IsSome(callee_text) || UnwrapOption(callee_text) != "Some" {
+        return None;
+    }
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
+        graph, root_id
+    );
+    if !call.ok || ArrayLength(call.argument_nodes) != 1 {
         return None;
     }
     let payload_type: Option<String> =

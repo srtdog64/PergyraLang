@@ -127,10 +127,11 @@ func SemanticExpressionGraphDomainQueryValidateCall(
     inout symbolic_identifier_nodes: Array<Int>,
     ref enum_values: SemanticAstEnumValueScope
 ) -> SemanticExpressionGraphDomainQueryFact {
-    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
+    // The argument rows are collected only for a domain query call.
+    let head: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(
         graph, root_id
     );
-    if !call.ok {
+    if !head.ok {
         return SemanticExpressionGraphDomainQueryError(
             "ast_artifact_invalid",
             SemanticError1("ast_artifact_invalid", "owner", "domain_query_spine"),
@@ -148,6 +149,9 @@ func SemanticExpressionGraphDomainQueryValidateCall(
     if !protocol.applies {
         return SemanticExpressionGraphDomainQueryReady(symbolic_identifier_nodes);
     }
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
+        graph, root_id
+    );
     if ArrayLength(call.argument_nodes) != protocol.expected_arity {
         return SemanticExpressionGraphDomainQueryError(
             "call_arity_mismatch",
