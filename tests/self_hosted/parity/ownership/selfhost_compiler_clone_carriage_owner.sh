@@ -459,12 +459,13 @@ site = next(row for routine in document["routines"] for block in routine["blocks
 site["expr0_clone_sites"] = [site["expr0_graph"]["root"]]
 open(out, "w", encoding="utf-8").write(json.dumps(document, separators=(",", ":")))
 PY
-# The nested map write still lacks a field recipe; a record call result is not
-# a place the record Clone may read again.
+# The nested map write now reaches the field lifetime owner, which finds an
+# unproved competing use of the field; a record call result is not a place
+# the record Clone may read again.
 for stem in local_copy_map_held_at_field_changed_landed_valid \
     default_aggregate_move_cloned_growth_landed_valid; do
     case "$stem" in
-        local_copy_map_held_at_field_changed_landed_valid) expect='expression set is invalid' ;;
+        local_copy_map_held_at_field_changed_landed_valid) expect='collection field has an unproved competing use' ;;
         *) expect='stage=record-clone-source' ;;
     esac
     cp "$ROOT_DIR/$FIXTURES/$stem.pgy" "$WORK_DIR/$stem.pgy"
