@@ -3,10 +3,10 @@
 
 import "../text/text_owner.pgy";
 
+// `rows_length` is StringLength(rows), measured once by the lookup.
 func CodegenTypeLocalRowValueStart(
-    rows: String, name: String, kind: String
+    rows: String, rows_length: Int, name: String, kind: String
 ) -> Option<Int> {
-    let rows_length: Int = StringLength(rows);
     let name_length: Int = StringLength(name);
     let kind_length: Int = StringLength(kind);
     if name_length == 0 {
@@ -51,7 +51,7 @@ func LookupKindTypeRows(
 ) -> Option<String> {
     let rows_length: Int = StringLength(rows);
     let value_start_row: Option<Int> =
-        CodegenTypeLocalRowValueStart(rows, name, kind);
+        CodegenTypeLocalRowValueStart(rows, rows_length, name, kind);
     if !IsSome(value_start_row) { return None; }
     let value_start: Int = UnwrapOption(value_start_row);
     let value_length: Int = SubIndexOfWithLen(
@@ -59,13 +59,15 @@ func LookupKindTypeRows(
         rows_length - value_start, "|"
     );
     if value_length < 0 {
-        return Some(Substring(rows, value_start, rows_length - value_start));
+        return Some(SubstringWithLen(
+            rows, rows_length, value_start, rows_length - value_start));
     }
-    return Some(Substring(rows, value_start, value_length));
+    return Some(SubstringWithLen(rows, rows_length, value_start, value_length));
 }
 
 func LookupKindTypeRowPresentRows(
     rows: String, name: String, kind: String
 ) -> Bool {
-    return IsSome(CodegenTypeLocalRowValueStart(rows, name, kind));
+    return IsSome(CodegenTypeLocalRowValueStart(
+        rows, StringLength(rows), name, kind));
 }
