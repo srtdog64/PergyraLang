@@ -290,12 +290,14 @@ func CodegenExpressionPartsCalls(parts: CodegenExpressionParts, callee: String) 
 }
 
 // The builtin callees as (name, group) rows. Rows of an identifier name chain
-// from `first` through `next` in table order; a name with any other byte is
-// kept apart and tested with SemanticExpressionSurfaceCalls.
+// by name length from `length_first` through `next` in table order; a name
+// with any other byte is kept apart and tested with
+// SemanticExpressionSurfaceCalls.
 struct CodegenUsageCalleeTable {
-    first: HashMap<String, Int>;
-    next: Array<Int>;
+    names: Array<String>;
     groups: Array<Int>;
+    length_first: Array<Int>;
+    next: Array<Int>;
     other_names: Array<String>;
     other_groups: Array<Int>;
 }
@@ -333,7 +335,7 @@ func CodegenUsageCalleeTableBuild() -> CodegenUsageCalleeTable {
         }
         group = group + 1;
     }
-    var first: HashMap<String, Int> = MapNew();
+    var length_first: Array<Int> = [];
     var next: Array<Int> = [];
     var fill: Int = 0;
     while fill < ArrayLength(names) {
@@ -342,20 +344,24 @@ func CodegenUsageCalleeTableBuild() -> CodegenUsageCalleeTable {
     }
     var row: Int = ArrayLength(names) - 1;
     while row >= 0 {
-        if MapHas(first, names[row]) {
-            ArraySet(next, row, MapGet(first, names[row]));
+        let length: Int = StringLength(names[row]);
+        while ArrayLength(length_first) <= length {
+            ArrayPush(length_first, -1);
         }
-        MapSet(first, names[row], row);
+        ArraySet(next, row, length_first[length]);
+        ArraySet(length_first, length, row);
         row = row - 1;
     }
-    return CodegenUsageCalleeTable(first, next, groups, other_names, other_groups);
+    return CodegenUsageCalleeTable(
+        names, groups, length_first, next, other_names, other_groups
+    );
 }
 
 // Marks the group of every identifier-named callee `text` calls, in one walk
 // with the string automaton of SemanticExpressionSurfaceCalls. Such a callee
 // matches at a position exactly when the identifier run starting there is
-// the callee and "(" follows it, so each run is looked up once instead of
-// testing every callee at every position.
+// the callee and "(" follows it, so each run is compared in place with the
+// callees of its length instead of testing every callee at every position.
 func CodegenUsageMarkCalledGroups(
     ref table: CodegenUsageCalleeTable, text: String, inout groups: Array<Bool>
 ) -> Void {
@@ -377,14 +383,23 @@ func CodegenUsageMarkCalledGroups(
             while end < n && SemanticExpressionSurfaceIdentifierByte(SourceByteAt(text, n, n, end)) {
                 end = end + 1;
             }
-            if end < n && SourceByteAt(text, n, n, end) == SourceByteOf("(") {
-                let name: String = SubstringWithLen(text, n, i, end - i);
-                if MapHas(table.first, name) {
-                    var row: Int = MapGet(table.first, name);
-                    while row >= 0 {
-                        ArraySet(groups, table.groups[row], true);
-                        row = table.next[row];
+            let length: Int = end - i;
+            if end < n && SourceByteAt(text, n, n, end) == SourceByteOf("(") &&
+                length < ArrayLength(table.length_first) {
+                var row: Int = table.length_first[length];
+                while row >= 0 {
+                    let name: String = table.names[row];
+                    let name_length: Int = StringLength(name);
+                    var k: Int = 0;
+                    while name_length == length && k < name_length &&
+                        SourceByteAt(name, name_length, name_length, k) ==
+                            SourceByteAt(text, n, n, i + k) {
+                        k = k + 1;
                     }
+                    if name_length == length && k == name_length {
+                        ArraySet(groups, table.groups[row], true);
+                    }
+                    row = table.next[row];
                 }
             }
             // The rest of the run holds no quote and starts no identifier.
