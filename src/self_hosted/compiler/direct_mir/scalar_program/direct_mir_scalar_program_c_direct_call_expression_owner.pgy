@@ -8,6 +8,7 @@ import "direct_mir_scalar_program_c_array_readonly_ref_owner.pgy";
 import "direct_mir_scalar_program_readonly_string_parameter_owner.pgy";
 import "direct_mir_scalar_program_callable_parameter_policy_owner.pgy";
 import "../direct_mir_identity_cell_call_owner.pgy";
+import "direct_mir_scalar_program_opaque_zone_call_carriage_owner.pgy";
 import "../../../codegen/runtime_abi/hashmap_runtime_owner.pgy";
 
 func DirectMirScalarProgramCDirectCallArgumentValue(
@@ -59,28 +60,12 @@ func DirectMirScalarProgramCDirectCallArgumentValue(
     if DirectMirScalarProgramOpaqueReadonlyZoneRow(
             plan.program.opaque_readonly_zones,
             routines.parameter_types[parameter_row]) >= 0 {
-        let target_carriage: String =
-            routines.parameter_carriages[parameter_row];
-        if (target_carriage != "readonly-ref" &&
-                target_carriage != "participant") ||
-            expressions.node_kinds[argument_node] !=
-                DirectMirScalarProgramExprParameter() {
-            Die("direct MIR scalar C opaque Zone argument is invalid");
-        }
-        let source: Int =
-            expressions.node_parameter_ordinals[argument_node];
-        if source < 0 || source >= routines.parameter_counts[routine] {
-            Die("direct MIR scalar C opaque Zone source is invalid");
-        }
-        let source_row: Int = routines.parameter_starts[routine] + source;
-        if routines.parameter_types[source_row] !=
-                routines.parameter_types[parameter_row] ||
-            routines.parameter_carriages[source_row] != target_carriage ||
-            DirectMirScalarProgramOpaqueReadonlyZoneRow(
-                plan.program.opaque_readonly_zones,
-                routines.parameter_types[source_row]) < 0 {
+        if !DirectMirScalarProgramOpaqueZoneCallCarriageReady(routines,
+                plan.program.opaque_readonly_zones, expressions, routine,
+                callable, argument, argument_node) {
             Die("direct MIR scalar C opaque Zone forwarding is invalid");
         }
+        // A participant handle converts implicitly to the `const` read-only one.
         return value;
     }
     return DirectMirScalarProgramCNominalCallArgument(

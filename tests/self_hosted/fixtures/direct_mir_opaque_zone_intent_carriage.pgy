@@ -1,0 +1,59 @@
+// Object-slot Zones have no identity cell. An Intent forwards them to a
+// child Intent as participants, the child lends them read-only to an
+// action, and the action passes its read-only refs on to a function. The
+// compiler world carries TypeEnvZone and AbiLayoutZone the same way.
+object Bindings { schema: String; }
+object Layouts { schema: String; }
+
+func Inspect(ref bindings: BindingZone, ref layouts: LayoutZone) -> Int {
+    return 2;
+}
+
+subject Emitter {
+    var count: Int;
+    action Emit(self, ref bindings: BindingZone, ref layouts: LayoutZone) -> Bool {
+        self.count = self.count + Inspect(bindings, layouts);
+        return true;
+    }
+}
+
+zone BindingZone {
+    object slot bindings: Bindings
+}
+
+zone LayoutZone {
+    object slot layouts: Layouts
+}
+
+zone EmitZone {
+    subject slot emitter: Emitter
+    authority emitter
+}
+
+intent EmitArtifact(emit_zone: EmitZone, bindings: BindingZone, layouts: LayoutZone, emitter: Emitter) {
+    exclusive;
+    step Emit {
+        using: emit_zone;
+        on: emitter.Emit(bindings, layouts);
+        expect: true;
+    }
+    success: true;
+    failure: false;
+}
+
+intent Pipeline(bindings: BindingZone, layouts: LayoutZone, emit_zone: EmitZone, emitter: Emitter) {
+    exclusive;
+    step Run {
+        using: emit_zone;
+        who: emitter;
+        on: EmitArtifact(emit_zone, bindings, layouts, emitter);
+        expect: true;
+    }
+    success: true;
+    failure: false;
+}
+
+func Main() -> Void {
+    let emitter = Emitter(5);
+    Log(emitter.count);
+}

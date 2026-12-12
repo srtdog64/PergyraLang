@@ -15,6 +15,7 @@ import "../scalar_program/direct_mir_scalar_program_callable_parameter_policy_ow
 import "../scalar_program/direct_mir_scalar_program_owned_direct_parameter_type_policy_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_hashmap_owner_handle_move_admission_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_value_result_carriage_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_opaque_zone_call_carriage_owner.pgy";
 func DirectMirScalarCfgProgramDirectCallCarriageReady(ref plan: DirectMirScalarCfgGraphPlan,
     ref facts: DirectMirScalarProgramExpressionSet, node: Int, routine: Int, graph_start: Int,
     target: Int, argument_node: Int, ordinal: Int) -> Bool {
@@ -23,6 +24,9 @@ func DirectMirScalarCfgProgramDirectCallCarriageReady(ref plan: DirectMirScalarC
     if argument_node < graph_start || argument_node >= node ||
         facts.node_types[argument_node] != plan.routines.parameter_types[parameter_row] { return false; }
     let argument_kind: Int = facts.node_kinds[argument_node];
+    // An opaque Zone has no identity cell; its own owner decides every carriage.
+    if DirectMirScalarProgramOpaqueReadonlyZoneRow(plan.program.opaque_readonly_zones, plan.routines.parameter_types[parameter_row]) >= 0 {
+        return DirectMirScalarProgramOpaqueZoneCallCarriageReady(plan.routines, plan.program.opaque_readonly_zones, facts, routine, target, ordinal, argument_node); }
     let identity_value_result: Bool = carriage == "value-result" &&
         DirectMirScalarProgramIdentityCellParameterCarriageReady(
             plan.program.logical_record.identity_cells,

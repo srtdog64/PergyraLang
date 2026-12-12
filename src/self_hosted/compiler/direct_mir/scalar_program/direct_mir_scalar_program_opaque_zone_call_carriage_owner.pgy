@@ -1,0 +1,50 @@
+// Direct-call carriage of a declaration-owned opaque Zone handle. The handle
+// has no identity cell and no layout, so the only admitted argument is the
+// caller's own parameter of the same Zone declaration. Forwarding keeps the
+// caller's carriage. An Intent participant may lend a read-only view for the
+// synchronous call; a read-only handle never becomes a participant, and no
+// writable carriage exists for this handle.
+import "direct_mir_scalar_program_opaque_readonly_zone_fact_owner.pgy";
+import "direct_mir_scalar_program_expression_fact_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_routine_partition_fact_owner.pgy";
+
+func DirectMirScalarProgramOpaqueZoneCallCarriageReady(
+    ref routines: DirectMirScalarCfgRoutinePartitionFact,
+    ref zones: DirectMirScalarProgramOpaqueReadonlyZoneFact,
+    ref expressions: DirectMirScalarProgramExpressionSet,
+    routine: Int, callable: Int, argument: Int, argument_node: Int
+) -> Bool {
+    if routine < 0 || routine >= ArrayLength(routines.parameter_counts) ||
+        callable < 0 || callable >= ArrayLength(routines.parameter_counts) ||
+        argument < 0 || argument >= routines.parameter_counts[callable] ||
+        argument_node < 0 ||
+        argument_node >= ArrayLength(expressions.node_kinds) {
+        return false;
+    }
+    let target_row: Int = routines.parameter_starts[callable] + argument;
+    let zone: Int = DirectMirScalarProgramOpaqueReadonlyZoneRow(
+        zones, routines.parameter_types[target_row]);
+    if zone < 0 || expressions.node_kinds[argument_node] !=
+            DirectMirScalarProgramExprParameter() ||
+        expressions.node_types[argument_node] !=
+            routines.parameter_types[target_row] {
+        return false;
+    }
+    let source: Int = expressions.node_parameter_ordinals[argument_node];
+    if source < 0 || source >= routines.parameter_counts[routine] {
+        return false;
+    }
+    let source_row: Int = routines.parameter_starts[routine] + source;
+    if routines.parameter_types[source_row] !=
+            routines.parameter_types[target_row] ||
+        DirectMirScalarProgramOpaqueReadonlyZoneRow(
+            zones, routines.parameter_types[source_row]) != zone {
+        return false;
+    }
+    let from: String = routines.parameter_carriages[source_row];
+    let to: String = routines.parameter_carriages[target_row];
+    if from == to {
+        return to == "participant" || to == "readonly-ref";
+    }
+    return from == "participant" && to == "readonly-ref";
+}
