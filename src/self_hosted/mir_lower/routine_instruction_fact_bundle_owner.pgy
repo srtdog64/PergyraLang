@@ -24,7 +24,10 @@ struct MirRoutineInstructionFactBundle {
     let abi_type_values_ready: Array<Bool>;
     let abi_layout_bounds: Array<Int>;
     let match_variants: Array<String>;
-    // Six per instruction: the runtime-call ABI value spans of its capture.
+    // The routine-local rows whose capture holds a runtime-call ABI field,
+    // ascending, and the six value spans of each of those captures. Few
+    // instructions carry one; every other row reads as having none.
+    let runtime_abi_rows: Array<Int>;
     let runtime_abi_bounds: Array<Int>;
     let block_phi_prefix_counts: Array<Int>;
     let block_branch_global_rows: Array<Int>;
@@ -48,6 +51,7 @@ func BuildMirRoutineInstructionFactBundle(
     var abi_type_values_ready: Array<Bool> = [];
     var abi_layout_bounds: Array<Int> = [];
     var match_variants: Array<String> = [];
+    var runtime_abi_rows: Array<Int> = [];
     var runtime_abi_bounds: Array<Int> = [];
     var block_phi_prefix_counts: Array<Int> = [];
     var block_branch_global_rows: Array<Int> = [];
@@ -135,12 +139,17 @@ func BuildMirRoutineInstructionFactBundle(
             ArrayPush(abi_layout_bounds, scalar.abi_layout_start);
             ArrayPush(abi_layout_bounds, scalar.abi_layout_end);
             ArrayPush(match_variants, scalar.match_variant);
-            ArrayPush(runtime_abi_bounds, scalar.runtime_abi_required_start);
-            ArrayPush(runtime_abi_bounds, scalar.runtime_abi_required_end);
-            ArrayPush(runtime_abi_bounds, scalar.runtime_abi_start);
-            ArrayPush(runtime_abi_bounds, scalar.runtime_abi_end);
-            ArrayPush(runtime_abi_bounds, scalar.runtime_abi_aux_start);
-            ArrayPush(runtime_abi_bounds, scalar.runtime_abi_aux_end);
+            if scalar.runtime_abi_required_start >= 0 ||
+                scalar.runtime_abi_start >= 0 ||
+                scalar.runtime_abi_aux_start >= 0 {
+                ArrayPush(runtime_abi_rows, ArrayLength(starts) - 1);
+                ArrayPush(runtime_abi_bounds, scalar.runtime_abi_required_start);
+                ArrayPush(runtime_abi_bounds, scalar.runtime_abi_required_end);
+                ArrayPush(runtime_abi_bounds, scalar.runtime_abi_start);
+                ArrayPush(runtime_abi_bounds, scalar.runtime_abi_end);
+                ArrayPush(runtime_abi_bounds, scalar.runtime_abi_aux_start);
+                ArrayPush(runtime_abi_bounds, scalar.runtime_abi_aux_end);
+            }
             if routines.instruction_kinds[global_row] == "phi" {
                 if seen_non_phi {
                     phi_prefix_count = 0 - 1;
@@ -176,8 +185,8 @@ func BuildMirRoutineInstructionFactBundle(
         valid, global_start, starts, ends, names, results, expr0s, expr1s,
         arg0s, arg1s, slot_anchors, abi_type_names,
         abi_type_values_ready,
-        abi_layout_bounds, match_variants, runtime_abi_bounds,
-        block_phi_prefix_counts,
+        abi_layout_bounds, match_variants, runtime_abi_rows,
+        runtime_abi_bounds, block_phi_prefix_counts,
         block_branch_global_rows,
         block_has_conditional_branch
     );
@@ -208,7 +217,25 @@ func MirRoutineInstructionFactBundleReady(
         count == ArrayLength(facts.abi_type_values_ready) &&
         count * 8 == ArrayLength(facts.abi_layout_bounds) &&
         count == ArrayLength(facts.match_variants) &&
-        count * 6 == ArrayLength(facts.runtime_abi_bounds);
+        MirRoutineInstructionRuntimeAbiRowsReady(facts, count);
+}
+
+// The runtime-call ABI rows ascend within the routine's `count` rows and
+// each has its six spans.
+func MirRoutineInstructionRuntimeAbiRowsReady(
+    ref facts: MirRoutineInstructionFactBundle, count: Int
+) -> Bool {
+    let entries: Int = ArrayLength(facts.runtime_abi_rows);
+    if entries * 6 != ArrayLength(facts.runtime_abi_bounds) { return false; }
+    var previous: Int = 0 - 1;
+    var entry: Int = 0;
+    while entry < entries {
+        let row: Int = facts.runtime_abi_rows[entry];
+        if row <= previous || row >= count { return false; }
+        previous = row;
+        entry = entry + 1;
+    }
+    return true;
 }
 
 func MirRoutineInstructionFactBundleAtGlobal(
@@ -230,11 +257,34 @@ func MirRoutineInstructionFactBundleAtGlobal(
         count != ArrayLength(facts.abi_type_values_ready) ||
         count * 8 != ArrayLength(facts.abi_layout_bounds) ||
         count != ArrayLength(facts.match_variants) ||
-        count * 6 != ArrayLength(facts.runtime_abi_bounds) {
+        ArrayLength(facts.runtime_abi_rows) * 6 !=
+            ArrayLength(facts.runtime_abi_bounds) {
         return InvalidMirRoutineInstructionScalarCapture();
     }
     let abi_row: Int = row * 8;
-    let runtime_row: Int = row * 6;
+    // An equality scan over the few recorded rows, which does not rely on
+    // their order.
+    let runtime_entries: Int = ArrayLength(facts.runtime_abi_rows);
+    var runtime_entry: Int = 0;
+    while runtime_entry < runtime_entries &&
+        facts.runtime_abi_rows[runtime_entry] != row {
+        runtime_entry = runtime_entry + 1;
+    }
+    var runtime_required_start: Int = 0 - 1;
+    var runtime_required_end: Int = 0 - 1;
+    var runtime_start: Int = 0 - 1;
+    var runtime_end: Int = 0 - 1;
+    var runtime_aux_start: Int = 0 - 1;
+    var runtime_aux_end: Int = 0 - 1;
+    if runtime_entry < runtime_entries {
+        let runtime_row: Int = runtime_entry * 6;
+        runtime_required_start = facts.runtime_abi_bounds[runtime_row];
+        runtime_required_end = facts.runtime_abi_bounds[runtime_row + 1];
+        runtime_start = facts.runtime_abi_bounds[runtime_row + 2];
+        runtime_end = facts.runtime_abi_bounds[runtime_row + 3];
+        runtime_aux_start = facts.runtime_abi_bounds[runtime_row + 4];
+        runtime_aux_end = facts.runtime_abi_bounds[runtime_row + 5];
+    }
     return MirRoutineInstructionScalarCapture(
         true, facts.names[row], facts.results[row],
         facts.expr0s[row], facts.expr1s[row],
@@ -251,11 +301,7 @@ func MirRoutineInstructionFactBundleAtGlobal(
         facts.abi_layout_bounds[abi_row + 7],
         0 - 1, 0 - 1, 0 - 1, 0 - 1,
         "", "", 0 - 1, 0 - 1, 0 - 1, 0 - 1,
-        facts.runtime_abi_bounds[runtime_row],
-        facts.runtime_abi_bounds[runtime_row + 1],
-        facts.runtime_abi_bounds[runtime_row + 2],
-        facts.runtime_abi_bounds[runtime_row + 3],
-        facts.runtime_abi_bounds[runtime_row + 4],
-        facts.runtime_abi_bounds[runtime_row + 5]
+        runtime_required_start, runtime_required_end,
+        runtime_start, runtime_end, runtime_aux_start, runtime_aux_end
     );
 }

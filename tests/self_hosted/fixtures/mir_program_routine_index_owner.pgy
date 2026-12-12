@@ -989,6 +989,7 @@ func Main() -> Void {
             phi_admission_index.instruction_facts.abi_type_values_ready,
             phi_admission_index.instruction_facts.abi_layout_bounds,
             phi_admission_index.instruction_facts.match_variants,
+            phi_admission_index.instruction_facts.runtime_abi_rows,
             phi_admission_index.instruction_facts.runtime_abi_bounds,
             truncated_phi_prefix_counts,
             phi_admission_index.instruction_facts.block_branch_global_rows,
@@ -1029,6 +1030,7 @@ func Main() -> Void {
             first_facts.instruction_facts.abi_type_values_ready,
             truncated_abi_bounds,
             first_facts.instruction_facts.match_variants,
+            first_facts.instruction_facts.runtime_abi_rows,
             first_facts.instruction_facts.runtime_abi_bounds,
             first_facts.instruction_facts.block_phi_prefix_counts,
             first_facts.instruction_facts.block_branch_global_rows,
@@ -1042,9 +1044,13 @@ func Main() -> Void {
         Log("mir-program-routine-index-owner-truncated-abi-bounds-failed");
         failures = failures + 1;
     }
-    var truncated_runtime_abi_bounds: Array<Int> =
+    // A recorded runtime-call ABI row without its six spans, and two rows
+    // out of order, are both refused.
+    var truncated_runtime_abi_rows: Array<Int> =
+        first_facts.instruction_facts.runtime_abi_rows;
+    ArrayPush(truncated_runtime_abi_rows, 0);
+    let truncated_runtime_abi_bounds: Array<Int> =
         first_facts.instruction_facts.runtime_abi_bounds;
-    ArrayPop(truncated_runtime_abi_bounds);
     let truncated_runtime_abi_facts: MirRoutineInstructionFactBundle =
         MirRoutineInstructionFactBundle(
             first_facts.instruction_facts.valid,
@@ -1062,6 +1068,7 @@ func Main() -> Void {
             first_facts.instruction_facts.abi_type_values_ready,
             first_facts.instruction_facts.abi_layout_bounds,
             first_facts.instruction_facts.match_variants,
+            truncated_runtime_abi_rows,
             truncated_runtime_abi_bounds,
             first_facts.instruction_facts.block_phi_prefix_counts,
             first_facts.instruction_facts.block_branch_global_rows,
@@ -1073,6 +1080,38 @@ func Main() -> Void {
             truncated_runtime_abi_facts, first_view.global_row
         ).valid {
         Log("mir-program-routine-index-owner-truncated-runtime-abi-bounds-failed");
+        failures = failures + 1;
+    }
+    let unordered_runtime_abi_rows: Array<Int> = [0, 0];
+    let unordered_runtime_abi_bounds: Array<Int> = [
+        0 - 1, 0 - 1, 0 - 1, 0 - 1, 0 - 1, 0 - 1,
+        0 - 1, 0 - 1, 0 - 1, 0 - 1, 0 - 1, 0 - 1
+    ];
+    let unordered_runtime_abi_facts: MirRoutineInstructionFactBundle =
+        MirRoutineInstructionFactBundle(
+            first_facts.instruction_facts.valid,
+            first_facts.instruction_facts.global_start,
+            first_facts.instruction_facts.starts,
+            first_facts.instruction_facts.ends,
+            first_facts.instruction_facts.names,
+            first_facts.instruction_facts.results,
+            first_facts.instruction_facts.expr0s,
+            first_facts.instruction_facts.expr1s,
+            first_facts.instruction_facts.arg0s,
+            first_facts.instruction_facts.arg1s,
+            first_facts.instruction_facts.slot_anchors,
+            first_facts.instruction_facts.abi_type_names,
+            first_facts.instruction_facts.abi_type_values_ready,
+            first_facts.instruction_facts.abi_layout_bounds,
+            first_facts.instruction_facts.match_variants,
+            unordered_runtime_abi_rows,
+            unordered_runtime_abi_bounds,
+            first_facts.instruction_facts.block_phi_prefix_counts,
+            first_facts.instruction_facts.block_branch_global_rows,
+            first_facts.instruction_facts.block_has_conditional_branch
+        );
+    if MirRoutineInstructionFactBundleReady(unordered_runtime_abi_facts, 1) {
+        Log("mir-program-routine-index-owner-unordered-runtime-abi-rows-failed");
         failures = failures + 1;
     }
     if failures == 0 {
