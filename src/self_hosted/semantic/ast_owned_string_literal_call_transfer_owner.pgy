@@ -60,7 +60,7 @@ func SemanticAstOwnedStringLiteralTransferRequiresFormal(
 }
 
 func SemanticAstOwnedStringLiteralTransferCallArgumentVerdict(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,

@@ -102,7 +102,7 @@ func SemanticAstCollectionReadLiteralBorrowedPlaces(
 }
 
 func SemanticAstCollectionReadLiteralArgumentReady(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref initializer_types: SemanticAstInitializerTypeFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts,

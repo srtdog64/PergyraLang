@@ -186,7 +186,7 @@ func SemanticAstCollectionExclusivePropagateCopies(
 // Every use of `holder` stays where the fixed point sees it: reads,
 // conditions, logs, returns, rebinding, and the values of definitions.
 func SemanticAstCollectionExclusiveHolderContained(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, first_surface: Int, end_surface: Int,
     function_id: Int, holder: Int
@@ -266,7 +266,7 @@ func SemanticAstCollectionExclusiveHolderContained(
 // No statement from `syntax_id` on in its exit scope uses `binding`, except
 // a later return before the consumed family is first used.
 func SemanticAstCollectionExclusiveBindingUnreadAfter(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, first_surface: Int, end_surface: Int,
     function_id: Int, syntax_id: Int, scoped: Bool, scope: Int, ref uses: Array<Int>, early_returns: Bool,
@@ -327,7 +327,7 @@ func SemanticAstCollectionExclusiveBindingUnreadAfter(
 
 // The binding the statement at `statement` defines or wholly assigns, or 0.
 func SemanticAstCollectionExclusiveStatementBinding(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, function_id: Int, statement: Int
 ) -> Int {
@@ -344,7 +344,7 @@ func SemanticAstCollectionExclusiveStatementBinding(
 
 // The assignment at `statement` writes the whole binding `binding`.
 func SemanticAstCollectionExclusiveRebindsBinding(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, function_id: Int, statement: Int, binding: Int
 ) -> Bool {
@@ -368,7 +368,7 @@ func SemanticAstCollectionExclusiveDeclaredFrom(
 // A use of `place` at `syntax_id` is the last one only if no holder of a
 // copy of it, and no source of a copy it holds, is used later.
 func SemanticAstCollectionExclusiveCopiesUnread(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref copies: HashMap<String, Int>,
     ref place: SemanticAstCollectionAggregateSinkPlace, first_surface: Int, end_surface: Int,
@@ -474,7 +474,7 @@ func SemanticAstCollectionExclusiveCopiedPlace(
 // `holder` follows every copy it receives: each of its uses stays where the
 // fixed point sees it (memoized in `copied`).
 func SemanticAstCollectionExclusiveHolderFollowed(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, surface_starts: HashMap<String, Int>,
     surface_ends: HashMap<String, Int>, inout copied: HashMap<String, Int>, function_id: Int, holder: Int

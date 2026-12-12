@@ -26,7 +26,7 @@ import "ast_collection/ast_collection_ownership_member_restoration_owner.pgy";
 import "ast_collection/ast_collection_focus_recovery_admission_owner.pgy";
 
 func SemanticAstBodyTypeBundleReadinessError(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref analysis: SemanticAstArtifactAnalysis,
     ref bundle: SemanticAstBodyTypeBundle
 ) -> String {

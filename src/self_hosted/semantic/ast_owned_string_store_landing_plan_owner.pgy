@@ -11,7 +11,7 @@ import "ast_owned_string_literal_transfer_owner.pgy";
 import "diagnostic_span_owner.pgy";
 
 func SemanticAstOwnedStringStoreLandingPlanSelect(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref initializer_types: SemanticAstInitializerTypeFacts,

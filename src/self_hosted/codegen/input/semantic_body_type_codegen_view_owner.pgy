@@ -99,7 +99,7 @@ func CodegenSemanticMutableResourceParameter(
 }
 
 func CodegenSemanticBodyTypeFactsFromBundleOrDie(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref analysis: SemanticAstArtifactAnalysis,
     own bundle: SemanticAstBodyTypeBundle,
     own generic_specializations: CodegenGenericSpecializationFacts

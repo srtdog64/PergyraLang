@@ -7,7 +7,7 @@ import "ast_collection_exclusive_value_consumption_core_owner.pgy";
 // place reads an alias in `aliases` the loop does not declare: a later
 // iteration runs every statement of the loop after the use.
 func SemanticAstCollectionExclusiveLoopRereadsUnread(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref aliases: SemanticAstCollectionAggregateSinkAliases,
@@ -54,7 +54,7 @@ func SemanticAstCollectionExclusiveLoopRereadsUnread(
 }
 
 func SemanticAstCollectionExclusiveConsumedAt(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,

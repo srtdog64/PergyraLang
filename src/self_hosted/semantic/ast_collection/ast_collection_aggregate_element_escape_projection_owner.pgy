@@ -141,7 +141,7 @@ func SemanticAstCollectionAggregateElementBorrowCloneLandedAt(
 // callee frame ends before a caller can retire its readonly input. A later use,
 // an unknown local, or an unproved control order remains an element escape.
 func SemanticAstCollectionAggregateElementBorrowExpiresBeforeLineage(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,
@@ -244,7 +244,7 @@ func SemanticAstCollectionAggregateElementBorrowExpiresBeforeLineage(
 // exact String occurrence is independently copied or whose local text is
 // proved frame-contained. Propagated caller roots then disappear naturally.
 func SemanticAstCollectionAggregateEffectiveElementEscapes(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,
@@ -305,7 +305,7 @@ func SemanticAstCollectionAggregateEffectiveElementEscapes(
 }
 
 func SemanticAstCollectionAggregateElementBorrowSiteIn(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,
@@ -343,7 +343,7 @@ func SemanticAstCollectionAggregateElementBorrowSiteIn(
 
 // The first borrow site of a protected root, or 0.
 func SemanticAstCollectionAggregateReleaseElementBorrowSite(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,

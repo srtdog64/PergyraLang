@@ -16,7 +16,7 @@ func SemanticAstSubjectBoundaryType(ref subject_types: Array<String>, type_name:
 }
 
 func SemanticAstSubjectValueBoundaryFromFacts(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     locals: SemanticAstLocalBindingFacts,

@@ -7,7 +7,7 @@ import "ast_collection_exclusive_copy_landing_fact_owner.pgy";
 // The last-use proof of a sink argument that grows only the first fields
 // `grown`: a copy outside them is not a reader of grown storage.
 func SemanticAstCollectionExclusiveSinkArgumentConsumed(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,

@@ -168,7 +168,7 @@ func SemanticAffineStorageShapeVerdict(
 }
 
 func SemanticAstFutureStorageAdmissionFromFacts(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     constructors: SemanticAstNominalConstructorFacts,
     locals: SemanticAstLocalBindingFacts,

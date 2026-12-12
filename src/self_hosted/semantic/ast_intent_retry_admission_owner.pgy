@@ -5,7 +5,7 @@ import "ast_kind_surface_fact_owner.pgy";
 import "ast_intent_signature_fact_owner.pgy";
 
 func SemanticAstIntentRetryAdmissionFromFacts(
-    artifact: AstTreeArtifact, ref kinds: SemanticAstKindSurfaceFacts,
+    ref artifact: AstTreeArtifact, ref kinds: SemanticAstKindSurfaceFacts,
     ref intents: SemanticAstIntentSignatureFacts
 ) -> SemanticAstBodyVerdict {
     if !kinds.ok || kinds.artifact_node_count != artifact.count ||

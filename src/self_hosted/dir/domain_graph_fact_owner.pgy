@@ -106,7 +106,7 @@ func SelfDirAbilityMethodCount(
 }
 
 func SelfDirDomainAuthorityEdges(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     rows: SelfMirDeclarationRows,
     ref authorities: SemanticAstZoneAuthorityFacts,
     ref roles: SemanticAstRoleFacts

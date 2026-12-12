@@ -2,7 +2,7 @@
 // Consumers retain its generation-bound coverage instead of rescanning roots.
 import "ast_collection_execution_context_fact_owner.pgy";
 import "../ast_expression/ast_expression_graph_surface_order_owner.pgy";
-func SemanticAstCollectionFormalArtifactNodeOmitsExecution(artifact: AstTreeArtifact, node_id: Int) -> Bool {
+func SemanticAstCollectionFormalArtifactNodeOmitsExecution(ref artifact: AstTreeArtifact, node_id: Int) -> Bool {
     if TypedAstArenaNodeKindIsCallable(artifact.arena, node_id) {
         let mode: Option<Int> = TypedAstArenaMode(artifact.arena, node_id);
         return !IsSome(mode) ||
@@ -34,7 +34,7 @@ func SemanticAstCollectionFormalGraphNodeOmitsExecution(ref graph: SemanticExpre
     return StartsWith(UnwrapOption(text), "lambda(") ||
         UnwrapOption(text) == "parallel {...}";
 }
-func SemanticAstCollectionFormalExecutionContextsWithSurfaceOrder(artifact: AstTreeArtifact,
+func SemanticAstCollectionFormalExecutionContextsWithSurfaceOrder(ref artifact: AstTreeArtifact,
     ref candidate_function_ids: Array<Int>,
     ref scopes: SemanticAstFunctionScopeFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts,

@@ -10,7 +10,7 @@ func SelfMirDeclarationSignatureIndexForNode(
     return SemanticAstFunctionSignatureIndexForNode(signatures, method_node_id);
 }
 func SelfMirDeclarationRawReturnType(
-    artifact: AstTreeArtifact, method_node_id: Int
+    ref artifact: AstTreeArtifact, method_node_id: Int
 ) -> String {
     var child_index: Int = 0;
     var child: Option<Int> = TypedAstArenaChildAt(
@@ -35,7 +35,7 @@ func SelfMirDeclarationRawReturnType(
     return "";
 }
 func SelfMirDeclarationAppendMethodParams(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     method_node_id: Int,
     inout method_param_starts: Array<Int>,

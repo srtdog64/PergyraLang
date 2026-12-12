@@ -53,7 +53,7 @@ func SemanticAstCollectionAggregateFieldPackCarriedResultPath(
 // consumed by this assignment. Missing, crossed, nested and foreign-field
 // packs therefore fail closed instead of becoming an aggregate exemption.
 func SemanticAstCollectionAggregateFieldPackSelfRebind(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,

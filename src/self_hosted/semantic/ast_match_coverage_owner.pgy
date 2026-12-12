@@ -11,7 +11,7 @@ func SemanticAstMatchCoverageInvalid(node: Int, detail: String) -> SemanticAstBo
 }
 
 func SemanticAstNamedEnumMatchCoverageFromFacts(
-    artifact: AstTreeArtifact, ref enums: SemanticAstEnumFacts,
+    ref artifact: AstTreeArtifact, ref enums: SemanticAstEnumFacts,
     ref statements: SemanticAstStatementFacts,
     ref types: SemanticAstStatementTypeFacts,
     inout exhaustive_match_nodes: Array<Int>

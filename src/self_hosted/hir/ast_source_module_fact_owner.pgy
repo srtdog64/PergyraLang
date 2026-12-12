@@ -29,7 +29,7 @@ func AstSourceModuleFactsInvalid() -> AstSourceModuleFacts {
 }
 
 func AstSourceModuleFactsFromTopLevelPaths(
-    arena: AstArena, module_paths: Array<String>
+    ref arena: AstArena, module_paths: Array<String>
 ) -> AstSourceModuleFacts {
     var declaration_node_ids: Array<Int> = [];
     if !TypedAstArenaParallelRowsReady(arena) ||
@@ -66,7 +66,7 @@ func AstSourceModuleFactsFromTopLevelPaths(
 }
 
 func AstSourceModuleFactsReady(
-    arena: AstArena, facts: AstSourceModuleFacts
+    ref arena: AstArena, facts: AstSourceModuleFacts
 ) -> Bool {
     if !facts.ok || !AstSourceLocationFactsReady(arena, facts.locations) { return false; }
     if !facts.known {
@@ -94,7 +94,7 @@ func AstSourceModuleFactsReady(
 }
 
 func AstSourceModulePathForNode(
-    ref facts: AstSourceModuleFacts, arena: AstArena, node_id: Int
+    ref facts: AstSourceModuleFacts, ref arena: AstArena, node_id: Int
 ) -> Option<String> {
     if !facts.ok || !facts.known || node_id <= 0 ||
         node_id >= TypedAstArenaNodeCount(arena) {

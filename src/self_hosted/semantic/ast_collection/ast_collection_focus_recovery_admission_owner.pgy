@@ -8,7 +8,7 @@ import "ast_collection_exclusive_value_consumption_owner.pgy";
 // A root use may touch only a fully checked extraction or callee footprint.
 // All group copies are validated before this compositional use check.
 func SemanticAstCollectionFocusRecoveryRootUseReady(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref assignments: SemanticAstAssignmentFacts, ref statements: SemanticAstStatementFacts,
     ref facts: SemanticAstCollectionFocusRecoveryFacts, group: Int, syntax: Int, node: Int, root: Int
@@ -89,7 +89,7 @@ func SemanticAstCollectionFocusRecoveryRootUseReady(
 }
 
 func SemanticAstCollectionFocusRecoveryUsesReady(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts, ref statements: SemanticAstStatementFacts,
     ref formal_effects: SemanticAstCollectionFormalEffects, ref facts: SemanticAstCollectionFocusRecoveryFacts, group: Int
@@ -262,7 +262,7 @@ func SemanticAstCollectionFocusRecoverySelectionCurrent(
 }
 
 func SemanticAstCollectionFocusRecoveryCurrent(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref statements: SemanticAstStatementFacts,
@@ -464,7 +464,7 @@ func SemanticAstCollectionFocusRecoveryCurrent(
 }
 
 func SemanticAstCollectionFocusRecoveryCopiesReady(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref assignments: SemanticAstAssignmentFacts, ref facts: SemanticAstCollectionFocusRecoveryFacts,

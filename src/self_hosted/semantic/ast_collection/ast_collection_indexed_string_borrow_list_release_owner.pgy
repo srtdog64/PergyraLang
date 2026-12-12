@@ -9,7 +9,7 @@ import "ast_collection_indexed_string_borrow_element_release_owner.pgy";
 import "ast_collection_ownership_identity_owner.pgy";
 
 func SemanticAstIndexedStringBorrowReleaseListElement(
-    artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref assignments: SemanticAstAssignmentFacts,
     inout state: SemanticAstIndexedStringBorrowState,

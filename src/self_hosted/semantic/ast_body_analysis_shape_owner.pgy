@@ -50,7 +50,7 @@ func SemanticAstSignatureTypeExpressionRowsAdmittedReady(
 }
 
 func SemanticAstSignatureRowsAdmittedReady(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref facts: SemanticAstFunctionSignatureFacts
 ) -> Bool {
     let count: Int = ArrayLength(facts.function_node_ids);
@@ -214,7 +214,7 @@ func SemanticAstIntentTransitionRowsAdmittedReady(
 }
 
 func SemanticAstBodyAnalysisRowsAdmittedReady(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref analysis: SemanticAstArtifactAnalysis
 ) -> Bool {
     return SemanticAstSignatureRowsAdmittedReady(

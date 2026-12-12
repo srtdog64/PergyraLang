@@ -59,7 +59,7 @@ func SemanticAstCollectionListElementReadValue(
 // a use the scan reaches after a release inside the `for` (`released_loops`),
 // or a use inside a loop nested in the `for` whose body releases.
 func SemanticAstCollectionListElementReadAt(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref list_releases: SemanticAstCollectionListElementReleaseFacts,
     ref released_loops: HashMap<String, Int>, surface_row: Int, node: Int, base: Int, consumer: Int, root: Int

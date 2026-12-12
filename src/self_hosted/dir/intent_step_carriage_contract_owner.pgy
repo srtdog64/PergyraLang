@@ -40,7 +40,7 @@ func SelfDirIntentStepCarriageShapeReady(ref steps: SelfDirIntentStepFacts) -> B
 }
 
 func SelfDirIntentStepCarriageReady(
-    artifact: AstTreeArtifact, steps: SelfDirIntentStepFacts
+    ref artifact: AstTreeArtifact, steps: SelfDirIntentStepFacts
 ) -> Bool {
     if !SelfDirIntentStepCarriageShapeReady(steps) { return false; }
     var expected_compensate_start: Int = 0;

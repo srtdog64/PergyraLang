@@ -11,7 +11,7 @@ import "ast_collection_formal_descriptor_retention_owner.pgy";
 import "ast_collection_exclusive_value_class_owner.pgy";
 
 func SemanticAstCollectionAggregateReleaseStatementEndsRoutine(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts, syntax_id: Int
 ) -> Bool {
     if SemanticAstCollectionEffectSiteTerminatesFlow(artifact, syntax_id) {

@@ -112,7 +112,7 @@ func SemanticAstCollectionConstructorFieldInputsReadinessAdmits(
 }
 
 func SemanticAstCollectionConstructorFieldInputRecord(
-    artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>, ref definitions: SemanticAstCollectionDefinitionFacts,
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>, ref definitions: SemanticAstCollectionDefinitionFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts, slot: Int, edge_node: Int,
     edge: SemanticCallArgumentEdgeView, field: SemanticAstCollectionConstructorFieldIdentity,
     binding_row: Int, ref current: Array<Int>, inout facts: SemanticAstCollectionConstructorFieldInputs
@@ -145,7 +145,7 @@ func SemanticAstCollectionConstructorFieldInputRecord(
 // not AST roots or row-by-row graph searches. Replay is prepass selection, not
 // runtime occurrence, freshness, Live, element ownership or a field seal.
 func SemanticAstCollectionConstructorFieldInputsPendingReady(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref facts: SemanticAstCollectionConstructorFieldInputs, ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>, ref definitions: SemanticAstCollectionDefinitionFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts

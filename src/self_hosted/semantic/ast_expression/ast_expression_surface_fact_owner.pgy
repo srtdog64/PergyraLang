@@ -338,7 +338,7 @@ func SemanticAstExpressionGraphRootSpellingMatches(
 }
 
 func SemanticAstExpressionSurfaceFactsWithGraph(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     facts: SemanticAstExpressionSurfaceFacts,
     graph: SemanticExpressionGraphFacts
 ) -> SemanticAstExpressionSurfaceFacts {

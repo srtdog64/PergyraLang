@@ -60,7 +60,7 @@ func SemanticExpressionFormalParameterOrdinal(
     return found;
 }
 func SemanticAstAnalysisResolveExpressionIdentities(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     inout analysis: SemanticAstArtifactAnalysis,
     inferred_types: Array<String>,
     iteration_types: SemanticAstIterationTypeFacts,

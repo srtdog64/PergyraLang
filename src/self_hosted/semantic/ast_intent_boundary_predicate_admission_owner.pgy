@@ -7,7 +7,7 @@ import "ast_expression/ast_expression_function_table_fact_owner.pgy";
 import "ast_expression/ast_expression_environment_owner.pgy";
 
 func SemanticAstIntentBoundaryPredicateAdmission(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref analysis: SemanticAstArtifactAnalysis,
     ref function_tables: SemanticAstExpressionFunctionTableFacts
 ) -> SemanticAstBodyVerdict {

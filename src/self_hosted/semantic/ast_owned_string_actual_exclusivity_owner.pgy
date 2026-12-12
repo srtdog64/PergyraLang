@@ -69,7 +69,7 @@ func SemanticAstOwnedStringLiteralTransferComparisonUseExclusive(
 }
 
 func SemanticAstOwnedStringLiteralTransferLocalUsesExclusive(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
@@ -130,7 +130,7 @@ func SemanticAstOwnedStringLiteralTransferLocalUsesExclusive(
 }
 
 func SemanticAstOwnedStringLiteralTransferFunctionResultExclusive(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref initializer_types: SemanticAstInitializerTypeFacts,
@@ -167,7 +167,7 @@ func SemanticAstOwnedStringLiteralTransferFunctionResultExclusive(
 }
 
 func SemanticAstOwnedStringLiteralTransferExpressionExclusive(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref initializer_types: SemanticAstInitializerTypeFacts,

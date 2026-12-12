@@ -15,7 +15,7 @@ struct MirExpressionSemanticOccurrenceIndex {
 }
 
 func MirExpressionSemanticOccurrenceIndexFromFacts(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref order: MirStructuredExpressionEmissionOrder,
     ref surfaces: SemanticAstExpressionSurfaceFacts
 ) -> MirExpressionSemanticOccurrenceIndex {

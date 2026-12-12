@@ -11,7 +11,7 @@ import "../mir/artifact_lower_owner.pgy";
 import "../dir/domain_graph_inventory_owner.pgy";
 
 func CompilerDirTextArtifactFromProjection(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref analysis: SemanticAstArtifactAnalysis,
     projection: SelfMirProgramDomainProjection
 ) -> String {

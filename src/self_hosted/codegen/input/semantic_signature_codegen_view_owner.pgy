@@ -274,7 +274,7 @@ func CodegenSemanticFunctionParamModeOrDie(
 }
 
 func CodegenSemanticCallableContractAdvanceRowOrDie(
-    arena: AstArena,
+    ref arena: AstArena,
     count: Int,
     expected_node_id: Int,
     expected_kind: Int,
@@ -291,7 +291,7 @@ func CodegenSemanticCallableContractAdvanceRowOrDie(
 func CodegenSemanticCallableContractAdvanceOrDie(
     facts: SemanticAstFunctionSignatureFacts,
     signature_index: Int,
-    arena: AstArena,
+    ref arena: AstArena,
     count: Int,
     inout cur: Array<Int>
 ) -> Void {

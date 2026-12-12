@@ -290,7 +290,7 @@ func SemanticAstCollectionExclusiveStatementTargetPlace(
 // (an open gap: a read of the source path before the write-back is not
 // checked).
 func SemanticAstCollectionExclusiveWriteBackCopy(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,
     function_id: Int, local_id: Int

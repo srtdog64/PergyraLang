@@ -52,7 +52,7 @@ func AstSourceSpanUnknown() -> AstSourceSpan {
 // A function row names its callable and sits directly under Program; every
 // other row is matched by kind in preorder after the previous match.
 func AstSourceLocationRowMatches(
-    arena: AstArena,
+    ref arena: AstArena,
     node_id: Int,
     kind: Int,
     callable_name: String
@@ -75,7 +75,7 @@ func AstSourceLocationRowMatches(
 // Fails closed: a row that finds no node, or two rows on one node, means the
 // parser rows and the arena describe different trees.
 func AstSourceLocationFactsFromParserRows(
-    arena: AstArena,
+    ref arena: AstArena,
     node_count: Int,
     kinds: Array<Int>,
     paths: Array<String>,
@@ -152,7 +152,7 @@ func AstSourceLocationFactsFromParserRows(
 }
 
 func AstSourceLocationFactsReady(
-    arena: AstArena, facts: AstSourceLocationFacts
+    ref arena: AstArena, facts: AstSourceLocationFacts
 ) -> Bool {
     if !facts.ok { return false; }
     if !facts.known {
@@ -169,7 +169,7 @@ func AstSourceLocationFactsReady(
 // The nearest observed node at or above node_id. The walk is bounded by the
 // node count so a malformed parent chain cannot loop.
 func AstSourceSpanForNode(
-    facts: AstSourceLocationFacts, arena: AstArena, node_id: Int
+    facts: AstSourceLocationFacts, ref arena: AstArena, node_id: Int
 ) -> AstSourceSpan {
     if !facts.ok || !facts.known || node_id < 0 ||
         node_id >= ArrayLength(facts.node_lines) {

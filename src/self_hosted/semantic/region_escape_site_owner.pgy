@@ -89,7 +89,7 @@ func SemanticRegionEscapeArgumentBorrowed(
 }
 
 func SemanticRegionEscapeSitesCollect(
-    arena: AstArena,
+    ref arena: AstArena,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts
 ) -> SemanticRegionEscapeSites {

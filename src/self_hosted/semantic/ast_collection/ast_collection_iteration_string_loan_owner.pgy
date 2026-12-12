@@ -13,7 +13,7 @@ import "../ast_expression/ast_expression_graph_view_owner.pgy";
 
 // The `for` statement of the routine whose binding the leaf names, or -1.
 func SemanticAstIterationBindingFor(
-    artifact: AstTreeArtifact, ref surfaces: SemanticAstExpressionSurfaceFacts, surface_row: Int, leaf: Int
+    ref artifact: AstTreeArtifact, ref surfaces: SemanticAstExpressionSurfaceFacts, surface_row: Int, leaf: Int
 ) -> Int {
     let text: Option<String> = SemanticExpressionGraphNodeText(surfaces.expression_graph, leaf);
     if !IsSome(text) { return -1; }
@@ -35,7 +35,7 @@ func SemanticAstIterationBindingFor(
 }
 
 func SemanticAstIterationStringLoanSource(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
@@ -66,7 +66,7 @@ func SemanticAstIterationStringLoanSource(
 // elements of a List<String> local or formal, or -1. Each binding reads an
 // element in place, as ListGet does (list element read owner).
 func SemanticAstIterationListStringFor(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, surface_row: Int, leaf: Int
 ) -> Int {

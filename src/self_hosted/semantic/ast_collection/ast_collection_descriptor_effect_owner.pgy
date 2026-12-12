@@ -5,7 +5,7 @@ import "ast_collection_formal_effect_fixed_point_owner.pgy";
 import "../ast_string_formal_text_containment_owner.pgy";
 
 func SemanticAstCollectionFormalEffectFacetsResolve(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, borrowed_text: HashMap<String, Int>,
     ref inventory: SemanticAstCollectionFormalEffectInventory,

@@ -63,7 +63,7 @@ func ProbeInitializerFacts(
 }
 
 func ProbeExpressionSurfacesWithScalarOperand(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     surfaces: SemanticAstExpressionSurfaceFacts,
     replacement: String,
     replacement_kind: Int
@@ -100,7 +100,7 @@ func ProbeExpressionSurfacesWithScalarOperand(
 }
 
 func ProbeExpressionSurfacesWithCallCallee(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     surfaces: SemanticAstExpressionSurfaceFacts,
     replacement: String,
     from_end: Bool
@@ -141,7 +141,7 @@ func ProbeExpressionSurfacesWithCallCallee(
 }
 
 func ProbeAnalysisWithCallTarget(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     analysis: SemanticAstArtifactAnalysis,
     expected: String,
     replacement: String
@@ -187,7 +187,7 @@ func ProbeAnalysisWithCallTarget(
 }
 
 func ProbeExpressionSurfacesWithMemberName(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     surfaces: SemanticAstExpressionSurfaceFacts,
     replacement: String
 ) -> SemanticAstExpressionSurfaceFacts {
@@ -221,7 +221,7 @@ func ProbeExpressionSurfacesWithMemberName(
 }
 
 func ProbeAnalysisWithoutCallTarget(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     analysis: SemanticAstArtifactAnalysis,
     target_kind: Int
 ) -> SemanticAstArtifactAnalysis {

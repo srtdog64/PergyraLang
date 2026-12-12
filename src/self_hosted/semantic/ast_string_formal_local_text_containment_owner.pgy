@@ -4,7 +4,7 @@ import "ast_string_formal_borrow_owner.pgy";
 import "ast_assignment_fact_owner.pgy";
 
 func SemanticAstFormalTextContained(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, borrow_only: HashMap<String, Int>,
     function_id: Int, formal: Int
@@ -40,7 +40,7 @@ func SemanticAstFormalTextContained(
 // returning the text, storing it in external storage, or forwarding it to a
 // retaining String formal still fails.
 func SemanticAstBorrowedTextLocalContainedAt(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>,

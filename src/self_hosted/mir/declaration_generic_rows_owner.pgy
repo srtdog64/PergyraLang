@@ -8,7 +8,7 @@ import "../semantic/ast_artifact_verdict_owner.pgy";
 import "../semantic/ast_generic_parameter_fact_owner.pgy";
 
 func SelfMirDeclarationAppendNominalGenericRows(
-    artifact: AstTreeArtifact, decl_node_id: Int,
+    ref artifact: AstTreeArtifact, decl_node_id: Int,
     inout generic_names: Array<String>,
     inout generic_constraints: Array<String>,
     inout generic_defaults: Array<String>

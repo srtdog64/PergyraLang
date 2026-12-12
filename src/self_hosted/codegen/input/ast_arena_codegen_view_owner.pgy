@@ -25,31 +25,31 @@ func CodegenAstTreeArtifactReady(artifact: AstTreeArtifact) -> Bool {
         artifact.count > 0 && CodegenAstArenaIsProgramRoot(artifact.arena, 0);
 }
 
-func CodegenAstArenaIsProgramRoot(arena: AstArena, node_id: Int) -> Bool {
+func CodegenAstArenaIsProgramRoot(ref arena: AstArena, node_id: Int) -> Bool {
     return TypedAstArenaNodeKindIs(arena, node_id, TypedAstKindProgramTag());
 }
 
-func CodegenAstArenaIsParameters(arena: AstArena, node_id: Int) -> Bool {
+func CodegenAstArenaIsParameters(ref arena: AstArena, node_id: Int) -> Bool {
     return TypedAstArenaNodeKindIs(arena, node_id, TypedAstKindParametersTag());
 }
 
-func CodegenAstArenaIsReturns(arena: AstArena, node_id: Int) -> Bool {
+func CodegenAstArenaIsReturns(ref arena: AstArena, node_id: Int) -> Bool {
     return TypedAstArenaNodeKindIs(arena, node_id, TypedAstKindReturnsTag());
 }
 
-func CodegenAstArenaIsFieldsHeader(arena: AstArena, node_id: Int) -> Bool {
+func CodegenAstArenaIsFieldsHeader(ref arena: AstArena, node_id: Int) -> Bool {
     return TypedAstArenaNodeKindIs(arena, node_id, TypedAstKindFieldsHeaderTag());
 }
 
-func CodegenAstArenaIsBody(arena: AstArena, node_id: Int) -> Bool {
+func CodegenAstArenaIsBody(ref arena: AstArena, node_id: Int) -> Bool {
     return TypedAstArenaNodeKindIs(arena, node_id, TypedAstKindBodyTag());
 }
 
-func CodegenAstArenaIsBlock(arena: AstArena, node_id: Int) -> Bool {
+func CodegenAstArenaIsBlock(ref arena: AstArena, node_id: Int) -> Bool {
     return TypedAstArenaNodeKindIs(arena, node_id, TypedAstKindBlockTag());
 }
 
-func CodegenAstArenaIsThen(arena: AstArena, node_id: Int) -> Bool {
+func CodegenAstArenaIsThen(ref arena: AstArena, node_id: Int) -> Bool {
     return TypedAstArenaNodeKindIs(arena, node_id, TypedAstKindThenTag());
 }
 
@@ -99,7 +99,7 @@ func CodegenAstArenaExpectThen(arena: AstArena, count: Int, inout cur: Array<Int
     CodegenAstArenaExpectKind(arena, count, cur, TypedAstKindThenTag(), "Then:");
 }
 
-func CodegenAstArenaIsElseStmt(arena: AstArena, node_id: Int) -> Bool {
+func CodegenAstArenaIsElseStmt(ref arena: AstArena, node_id: Int) -> Bool {
     return TypedAstArenaNodeKindIs(arena, node_id, TypedAstKindElseStmtTag());
 }
 
@@ -129,7 +129,7 @@ func CodegenAstArenaParentOrDie(arena: AstArena, node_id: Int) -> Int {
     return UnwrapOption(parent);
 }
 
-func CodegenAstArenaIsDescendantOf(arena: AstArena, node_id: Int, ancestor_id: Int) -> Bool {
+func CodegenAstArenaIsDescendantOf(ref arena: AstArena, node_id: Int, ancestor_id: Int) -> Bool {
     if node_id < 0 || ancestor_id < 0 {
         return false;
     }

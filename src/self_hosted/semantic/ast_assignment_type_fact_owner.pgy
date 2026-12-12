@@ -83,7 +83,7 @@ func SemanticAstAssignmentTypeFactsFromArtifact(
     );
 }
 func SemanticAstAssignmentTypeFactsFromAdmittedArtifact(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     signatures: SemanticAstFunctionSignatureFacts,
     constructors: SemanticAstNominalConstructorFacts,
     locals: SemanticAstLocalBindingFacts,

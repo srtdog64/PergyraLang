@@ -101,7 +101,7 @@ func SemanticAstBodyCapabilityVerdictFromFacts(
 }
 
 func SemanticAstBodySourceBoundaryVerdictFromFacts(
-    artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
+    ref artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
     verdict: SemanticAstBodyVerdict,
     ref initializer_types: SemanticAstInitializerTypeFacts,
     ref statement_types: SemanticAstStatementTypeFacts,

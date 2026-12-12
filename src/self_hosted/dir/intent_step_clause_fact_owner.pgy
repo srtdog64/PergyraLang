@@ -52,7 +52,7 @@ func SelfDirIntentStepClauseAppendUniqueNames(payload: String, inout names: Arra
     return ArrayLength(names) > 0;
 }
 
-func SelfDirIntentStepClauseFactsFromArtifact(artifact: AstTreeArtifact, step_node_id: Int
+func SelfDirIntentStepClauseFactsFromArtifact(ref artifact: AstTreeArtifact, step_node_id: Int
 ) -> SelfDirIntentStepClauseFacts {
     var on_text: String = "";
     var on_node_id: Int = -1;

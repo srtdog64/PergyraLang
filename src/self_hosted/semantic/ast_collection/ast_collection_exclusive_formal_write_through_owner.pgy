@@ -84,7 +84,7 @@ struct SemanticAstCollectionExclusiveInPlaceWrite {
 //   (SemanticAstCollectionExclusiveLocalWriteCopied).
 // `syntax_id` is the statement of the write.
 func SemanticAstCollectionExclusiveInPlaceWriteAt(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref assignments: SemanticAstAssignmentFacts, ref surface_starts: HashMap<String, Int>,
@@ -148,7 +148,7 @@ func SemanticAstCollectionExclusiveInPlaceWriteAt(
 // Array Clone copies whole, is rebound by a whole assignment, or is assigned
 // back to its path, or when no such copy site defines it.
 func SemanticAstCollectionExclusiveLocalWriteCopied(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref assignments: SemanticAstAssignmentFacts, ref surface_starts: HashMap<String, Int>,

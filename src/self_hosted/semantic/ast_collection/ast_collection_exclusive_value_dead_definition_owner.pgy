@@ -9,7 +9,7 @@ import "ast_collection_exclusive_value_copy_owner.pgy";
 // Rows follow preorder node ids, so the rows a statement encloses follow its
 // own row and end at the first row it does not enclose.
 func SemanticAstCollectionExclusiveRowsUse(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, function_id: Int, first_surface: Int, end_surface: Int,
     statement: Int, row_only: Bool, binding: Int
@@ -55,7 +55,7 @@ func SemanticAstCollectionExclusiveRowsUse(
 // it writes the whole binding or leaves before reading it, -1 when a path may
 // read it first, 0 when it reaches the next statement without either.
 func SemanticAstCollectionExclusiveStatementCover(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, function_id: Int, first_surface: Int, end_surface: Int,
     statement: Int, binding: Int, depth: Int
@@ -120,7 +120,7 @@ func SemanticAstCollectionExclusiveStatementCover(
 // statement of its block writes the whole binding first, leaves, or ends the
 // block without reading it.
 func SemanticAstCollectionExclusiveDefinitionDead(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, function_id: Int, first_surface: Int, end_surface: Int,
     definition: Int

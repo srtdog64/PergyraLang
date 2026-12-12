@@ -77,7 +77,7 @@ func SemanticAstEnumPayloadBindingIdentityEqual(
 }
 
 func SemanticAstEnumPayloadUseWithinLoop(
-    arena: AstArena,
+    ref arena: AstArena,
     node_id: Int
 ) -> Bool {
     var cursor: Option<Int> = Some(node_id);
@@ -98,7 +98,7 @@ func SemanticAstEnumPayloadUseWithinLoop(
 }
 
 func SemanticAstEnumPayloadDirectBodyBlock(
-    arena: AstArena,
+    ref arena: AstArena,
     owner_node_id: Int
 ) -> Option<Int> {
     var child_index: Int = 0;
@@ -119,7 +119,7 @@ func SemanticAstEnumPayloadDirectBodyBlock(
 }
 
 func SemanticAstEnumPayloadFunctionBodyBlock(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     function_node_id: Int
 ) -> Option<Int> {
@@ -146,7 +146,7 @@ func SemanticAstEnumPayloadFunctionBodyBlock(
 }
 
 func SemanticAstEnumPayloadReceiverShadowedByMatchBinder(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref statements: SemanticAstStatementFacts,
     use_node_id: Int,
     ref graph: SemanticExpressionGraphFacts,
@@ -500,7 +500,7 @@ func SemanticAstEnumPayloadAssignmentEffect(
 }
 
 func SemanticAstEnumPayloadSubtreeMayAssignBinding(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>,
@@ -655,7 +655,7 @@ func SemanticAstEnumPayloadNodeMayMutateBindingThroughCall(
 }
 
 func SemanticAstEnumPayloadControlChild(
-    arena: AstArena,
+    ref arena: AstArena,
     owner_node_id: Int,
     kind: Int
 ) -> Option<Int> {
@@ -676,7 +676,7 @@ func SemanticAstEnumPayloadControlChild(
 }
 
 func SemanticAstEnumPayloadApplyBlockToEnd(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>,
@@ -713,7 +713,7 @@ func SemanticAstEnumPayloadApplyBlockToEnd(
 }
 
 func SemanticAstEnumPayloadApplyNodeToEnd(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>,
@@ -926,7 +926,7 @@ func SemanticAstEnumPayloadMatchArmEntryState(
 }
 
 func SemanticAstEnumPayloadStateBeforeUseInBlock(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>,
@@ -983,7 +983,7 @@ func SemanticAstEnumPayloadStateBeforeUseInBlock(
 }
 
 func SemanticAstEnumPayloadStateBeforeUseInNode(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>,
@@ -1157,7 +1157,7 @@ func SemanticAstEnumPayloadStateBeforeUseInNode(
 }
 
 func SemanticAstEnumPayloadVariantAtUse(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>,
@@ -1243,7 +1243,7 @@ func SemanticAstEnumPayloadVariantProvenanceVerdictError(
 }
 
 func SemanticAstEnumPayloadVariantProvenanceVerdictFromAdmittedFacts(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,

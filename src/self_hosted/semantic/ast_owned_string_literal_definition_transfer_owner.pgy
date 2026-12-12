@@ -29,7 +29,7 @@ func SemanticAstOwnedStringTransferLocalSource() -> Int { return 2; }
 
 // A local source and its literal share their nearest block; a loop
 // iteration re-binds both, so one transfer still pairs with one release.
-func SemanticAstOwnedStringLiteralTransferRegion(artifact: AstTreeArtifact, definition_id: Int) -> Int {
+func SemanticAstOwnedStringLiteralTransferRegion(ref artifact: AstTreeArtifact, definition_id: Int) -> Int {
     let parent: Option<Int> = TypedAstArenaParentId(artifact.arena, definition_id);
     if !IsSome(parent) || !TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(parent), TypedAstKindBlockTag()) { return 0; }
     return UnwrapOption(parent);
@@ -37,7 +37,7 @@ func SemanticAstOwnedStringLiteralTransferRegion(artifact: AstTreeArtifact, defi
 
 // The region is the function for a formal source, else the literal's block.
 func SemanticAstOwnedStringLiteralTransferDirectDefinition(
-    artifact: AstTreeArtifact, region_id: Int, definition_id: Int
+    ref artifact: AstTreeArtifact, region_id: Int, definition_id: Int
 ) -> Bool {
     if region_id <= 0 || definition_id <= 0 ||
         region_id >= artifact.count || definition_id >= artifact.count {
@@ -71,7 +71,7 @@ func SemanticAstOwnedStringLiteralTransferDirectDefinition(
 }
 
 func SemanticAstOwnedStringLiteralTransferUsesReady(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
     function_id: Int, formal_syntax_id: Int,
@@ -122,7 +122,7 @@ func SemanticAstOwnedStringLiteralTransferUsesReady(
 }
 
 func SemanticAstOwnedStringLiteralTransferDeepDropReady(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
@@ -178,7 +178,7 @@ func SemanticAstOwnedStringLiteralTransferDeepDropReady(
 }
 
 func SemanticAstOwnedStringLiteralTransferLocalUsesReady(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
@@ -248,7 +248,7 @@ func SemanticAstOwnedStringLiteralTransferLocalSourceDirect(
 }
 
 func SemanticAstOwnedStringLiteralTransferFactsFromDefinitions(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref initializer_types: SemanticAstInitializerTypeFacts,

@@ -35,7 +35,7 @@ struct SemanticAstRoleFacts {
 
 
 func SemanticAstRoleAncestorNodeId(
-    arena: AstArena,
+    ref arena: AstArena,
     node_id: Int
 ) -> Option<Int> {
     var parent: Option<Int> = TypedAstArenaParentId(arena, node_id);
@@ -54,7 +54,7 @@ func SemanticAstRoleAncestorNodeId(
 }
 
 func SemanticAstRoleMethodAbilityName(
-    arena: AstArena,
+    ref arena: AstArena,
     method_node_id: Int
 ) -> Option<String> {
     let parent: Option<Int> = TypedAstArenaParentId(arena, method_node_id);
@@ -317,7 +317,7 @@ func SemanticAstRoleNameAt(
 }
 
 func SemanticAstRoleIncludeNameAtNode(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     node_id: Int
 ) -> Option<String> {
     if !TypedAstArenaNodeKindIs(

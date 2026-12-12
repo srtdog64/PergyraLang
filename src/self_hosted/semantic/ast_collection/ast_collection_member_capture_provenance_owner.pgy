@@ -14,7 +14,7 @@ struct SemanticAstCollectionMemberCaptureSource {
 
 // The binding whose storage a root leaf reads, with its readonly mode.
 func SemanticAstCollectionMemberCaptureBinding(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>, ref resolved_leaf_types: Array<String>,
     ref statements: SemanticAstStatementFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
@@ -42,7 +42,7 @@ func SemanticAstCollectionMemberCaptureBinding(
 // of its match subject. Any other root (a loop binding, an unresolved name)
 // has no admitted provenance and stays invalid.
 func SemanticAstCollectionMemberCaptureProvenance(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>, ref resolved_leaf_types: Array<String>,
     ref statements: SemanticAstStatementFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
@@ -80,7 +80,7 @@ func SemanticAstCollectionMemberCaptureProvenance(
 // The storage root of a match case's subject; a subject that is not rooted in
 // a binding (a call result, a constant) is a fresh value.
 func SemanticAstCollectionMemberCaptureSubject(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>, ref resolved_leaf_types: Array<String>,
     ref statements: SemanticAstStatementFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,

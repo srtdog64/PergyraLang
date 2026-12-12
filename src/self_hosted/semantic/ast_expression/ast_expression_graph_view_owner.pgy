@@ -3,7 +3,7 @@ import "ast_expression_surface_fact_owner.pgy";
 import "ast_expression_graph_root_projection_owner.pgy";
 import "../ast_signature_fact_owner.pgy";
 import "../ast_intent_expression_environment_owner.pgy";
-func SemanticAstExpressionSurfaceBorrowReady(artifact: AstTreeArtifact,
+func SemanticAstExpressionSurfaceBorrowReady(ref artifact: AstTreeArtifact,
     ref facts: SemanticAstExpressionSurfaceFacts) -> Bool {
     let count: Int = ArrayLength(facts.node_ids);
     if !facts.ok || facts.artifact_node_count != artifact.count ||

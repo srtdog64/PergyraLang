@@ -5,7 +5,7 @@
 import "../../hir/typed_ast_arena_owner.pgy";
 
 func SemanticAstExpressionScopeVisible(
-    arena: AstArena,
+    ref arena: AstArena,
     scope_node_id: Int,
     use_node_id: Int
 ) -> Bool {
@@ -25,7 +25,7 @@ func SemanticAstExpressionScopeVisible(
 // The nodes SemanticAstExpressionScopeVisible visits from one use node, in
 // order and under the same bound, for callers that test many scopes there.
 func SemanticAstExpressionScopeChain(
-    arena: AstArena,
+    ref arena: AstArena,
     use_node_id: Int
 ) -> Array<Int> {
     var chain: Array<Int> = [];

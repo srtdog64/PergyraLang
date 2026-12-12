@@ -23,7 +23,7 @@ import "../ast_body_flow_verdict_owner.pgy";
 // the old value's last use.  A second matching argument or a ref/inout/own
 // formal is not this implicit default-aggregate move.
 func SemanticAstCollectionAggregateMovingSelfRebind(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,
@@ -90,7 +90,7 @@ func SemanticAstCollectionAggregateMovingSelfRebind(
 // exact proof only for the one physical edge that names the destination place;
 // another argument of the same call does not inherit this authority.
 func SemanticAstCollectionAggregateMovingSelfRebindEdge(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,

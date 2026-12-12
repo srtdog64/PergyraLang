@@ -13,7 +13,7 @@ struct SemanticAstCollectionMemberCaptureSite {
 }
 
 func SemanticAstCollectionMemberCaptureSiteForNode(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
     slot: Int, node: Int, root: Int

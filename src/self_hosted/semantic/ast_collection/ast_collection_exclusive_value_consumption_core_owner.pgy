@@ -3,7 +3,7 @@
 import "ast_collection_exclusive_value_field_read_owner.pgy";
 
 func SemanticAstCollectionExclusiveTreeUnread(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
@@ -213,7 +213,7 @@ func SemanticAstCollectionExclusiveAliasesOutside(
 // alias of it), not repeated by a loop that keeps it. A statement that
 // assigns the same place ends the old value's life itself.
 func SemanticAstCollectionExclusivePlaceConsumed(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,

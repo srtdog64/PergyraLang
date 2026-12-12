@@ -26,7 +26,7 @@ func SemanticAstBodyTypeBundleFromAnalysis(artifact: AstTreeArtifact,
     inout analysis: SemanticAstArtifactAnalysis) -> SemanticAstBodyTypeBundle {
     return SemanticAstBodyTypeBundleFromAnalysisObserved(artifact, analysis, false);
 }
-func SemanticAstBodyTypeBundleReady(artifact: AstTreeArtifact,
+func SemanticAstBodyTypeBundleReady(ref artifact: AstTreeArtifact,
     ref analysis: SemanticAstArtifactAnalysis, ref bundle: SemanticAstBodyTypeBundle) -> Bool {
     return SemanticAstBodyTypeBundleReadinessError(
         artifact, analysis, bundle

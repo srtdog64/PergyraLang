@@ -8,7 +8,7 @@ import "ast_zone_resource_shape_owner.pgy";
 import "ast_body_verdict_owner.pgy";
 
 func SemanticAstZoneSpawnBoundaryVerdictFromAdmittedFacts(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts
@@ -103,7 +103,7 @@ func SemanticAstZoneSpawnBoundaryVerdictFromAdmittedFacts(
 
 func SemanticAstBodyZoneSpawnBoundaryVerdictFromAdmittedFacts(
     prior: SemanticAstBodyVerdict,
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts

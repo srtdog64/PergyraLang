@@ -129,7 +129,7 @@ func SemanticAstCollectionFocusRecoveryRepackAt(
 }
 
 func SemanticAstCollectionFocusRecoveryPartRestoredBeforeExit(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts, ref statements: SemanticAstStatementFacts,
     ref facts: SemanticAstCollectionFocusRecoveryFacts, group: Int, part: Int, syntax: Int, kind: Int
@@ -195,7 +195,7 @@ func SemanticAstCollectionFocusRecoveryPartRestoredBeforeExit(
 // A settled descriptor must never overwrite a later holder of the same field.
 // Every actual mutation still needs its own exact source repack on all exits.
 func SemanticAstCollectionFocusRecoveryMapPartSettled(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,
     ref statements: SemanticAstStatementFacts, ref facts: SemanticAstCollectionFocusRecoveryFacts, group: Int, part: Int
@@ -280,7 +280,7 @@ func SemanticAstCollectionFocusRecoveryMapPartSettled(
 }
 
 func SemanticAstCollectionFocusRecoveryPendingPartCount(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts, ref statements: SemanticAstStatementFacts,
     ref facts: SemanticAstCollectionFocusRecoveryFacts, group: Int, syntax: Int, kind: Int
@@ -297,7 +297,7 @@ func SemanticAstCollectionFocusRecoveryPendingPartCount(
 }
 
 func SemanticAstCollectionFocusRecoveryGroupActiveForExit(
-    artifact: AstTreeArtifact, ref facts: SemanticAstCollectionFocusRecoveryFacts, group: Int,
+    ref artifact: AstTreeArtifact, ref facts: SemanticAstCollectionFocusRecoveryFacts, group: Int,
     function_id: Int, scope_id: Int, syntax_id: Int, kind: Int
 ) -> Bool {
     if facts.group_function_ids[group] != function_id { return false; }
@@ -326,7 +326,7 @@ func SemanticAstCollectionFocusRecoveryGroupActiveForExit(
 }
 
 func SemanticAstCollectionFocusRecoveryAppendExit(
-    artifact: AstTreeArtifact, inout facts: SemanticAstCollectionFocusRecoveryFacts,
+    ref artifact: AstTreeArtifact, inout facts: SemanticAstCollectionFocusRecoveryFacts,
     ref signatures: SemanticAstFunctionSignatureFacts, ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts, ref statements: SemanticAstStatementFacts,
     function_id: Int, scope_id: Int, syntax_id: Int, kind: Int

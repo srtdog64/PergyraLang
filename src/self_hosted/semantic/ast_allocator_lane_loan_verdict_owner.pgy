@@ -126,7 +126,7 @@ func SemanticAstAllocatorLaneObservedBy(
 }
 
 // A statement that only reads the value at the root of one of its lanes.
-func SemanticAstAllocatorLaneStatementReadsRoot(artifact: AstTreeArtifact, statement: Int, discarded_call: Bool) -> Bool {
+func SemanticAstAllocatorLaneStatementReadsRoot(ref artifact: AstTreeArtifact, statement: Int, discarded_call: Bool) -> Bool {
     return TypedAstArenaNodeKindIs(artifact.arena, statement, TypedAstKindLogStmtTag()) ||
         TypedAstArenaNodeKindIs(artifact.arena, statement, TypedAstKindIfStmtTag()) ||
         TypedAstArenaNodeKindIs(artifact.arena, statement, TypedAstKindWhileStmtTag()) ||
@@ -135,7 +135,7 @@ func SemanticAstAllocatorLaneStatementReadsRoot(artifact: AstTreeArtifact, state
 
 // Every use of the local `row`, which holds a loan, only reads it.
 func SemanticAstAllocatorLaneCarrierStays(
-    artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
+    ref artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
     ref initializers: SemanticAstInitializerTypeFacts, ref graph: SemanticExpressionGraphFacts,
     borrow_only: HashMap<String, Int>, function_id: Int, row: Int
 ) -> Bool {
@@ -178,7 +178,7 @@ func SemanticAstAllocatorLaneCarrierStays(
 // The loan made at `value` (statement `statement`, lane `lane`) stays in its
 // routine.
 func SemanticAstAllocatorLaneLoanStays(
-    artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
+    ref artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
     ref initializers: SemanticAstInitializerTypeFacts, ref graph: SemanticExpressionGraphFacts,
     borrow_only: HashMap<String, Int>, function_id: Int, statement: Int, lane: Int, root: Int, value: Int
 ) -> Bool {
@@ -196,7 +196,7 @@ func SemanticAstAllocatorLaneLoanStays(
 // top-level statement after the allocator's declaration, and no later
 // statement reads the allocator or a non-scalar local named in between.
 func SemanticAstAllocatorLaneDestroyReady(
-    artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
+    ref artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
     ref initializers: SemanticAstInitializerTypeFacts, ref graph: SemanticExpressionGraphFacts,
     function_id: Int, destroy: Int, row: Int
 ) -> Bool {
@@ -257,7 +257,7 @@ func SemanticAstAllocatorLaneDestroyReady(
 }
 
 func SemanticAstAllocatorLaneLoanVerdict(
-    artifact: AstTreeArtifact, analysis: SemanticAstArtifactAnalysis,
+    ref artifact: AstTreeArtifact, analysis: SemanticAstArtifactAnalysis,
     ref initializers: SemanticAstInitializerTypeFacts
 ) -> SemanticAstBodyVerdict {
     let graph: SemanticExpressionGraphFacts = analysis.expression_surfaces.expression_graph;

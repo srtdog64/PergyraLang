@@ -7,7 +7,7 @@ import "ast_expression/ast_expression_builtin_member_call_target_owner.pgy";
 import "ast_callable_receiver_source_parameter_owner.pgy";
 
 func SemanticAstSliceDefinitionReachesUse(
-    artifact: AstTreeArtifact, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref artifact: AstTreeArtifact, ref surfaces: SemanticAstExpressionSurfaceFacts,
     definition: Int, use_node: Int
 ) -> Bool {
     if definition < use_node { return true; }
@@ -38,7 +38,7 @@ func SemanticAstSliceDefinitionReachesUse(
 // cycles terminate through exact graph identities; their other origins still
 // participate. Lexical scopes bound the lifetime of every local backing place.
 func SemanticAstSliceBackingAdmittedAt(
-    artifact: AstTreeArtifact, analysis: SemanticAstArtifactAnalysis,
+    ref artifact: AstTreeArtifact, analysis: SemanticAstArtifactAnalysis,
     ref initializers: SemanticAstInitializerTypeFacts,
     ref leaf_types: Array<String>, function_id: Int, use_node: Int, value: Int,
     lifetime_node: Int, require_write: Bool
@@ -201,7 +201,7 @@ func SemanticAstSliceReceiverType(
 }
 
 func SemanticAstSliceWritePermissionVerdict(
-    artifact: AstTreeArtifact, analysis: SemanticAstArtifactAnalysis,
+    ref artifact: AstTreeArtifact, analysis: SemanticAstArtifactAnalysis,
     ref initializers: SemanticAstInitializerTypeFacts, ref leaf_types: Array<String>,
     ref call_roots: SemanticCallSpineRoots
 ) -> SemanticAstBodyVerdict {

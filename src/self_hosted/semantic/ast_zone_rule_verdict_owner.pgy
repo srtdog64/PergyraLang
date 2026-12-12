@@ -6,7 +6,7 @@ import "ast_nominal_constructor_lookup_owner.pgy";
 import "ast_zone_authority_fact_owner.pgy";
 
 func SemanticAstZoneRuleViolation(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref authorities: SemanticAstZoneAuthorityFacts
 ) -> Option<String> {

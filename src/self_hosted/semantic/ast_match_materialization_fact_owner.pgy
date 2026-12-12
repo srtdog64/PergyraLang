@@ -46,7 +46,7 @@ func SemanticAstMatchScrutineeNeedsMaterialization(
 }
 
 func SemanticAstMatchMaterializationFactsAttach(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     inout analysis: SemanticAstArtifactAnalysis,
     ref statement_types: SemanticAstStatementTypeFacts
 ) -> SemanticAstMatchMaterializationFacts {
@@ -198,7 +198,7 @@ func SemanticAstMatchMaterializationFactsAttach(
 }
 
 func SemanticAstMatchMaterializationFactsReady(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref analysis: SemanticAstArtifactAnalysis,
     ref statement_types: SemanticAstStatementTypeFacts,
     ref facts: SemanticAstMatchMaterializationFacts

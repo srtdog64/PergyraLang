@@ -390,7 +390,7 @@ func ChildAt(arena: AstArena, node: AstNode, i: Int) -> Option<Int> {
     return ChildAtFromEdges(arena.children, node.first_child, node.child_count, i);
 }
 
-func AtomText(arena: AstArena, node: AstNode) -> Option<String> {
+func AtomText(ref arena: AstArena, node: AstNode) -> Option<String> {
     if !node.has_atom {
         return None;
     }

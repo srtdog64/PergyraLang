@@ -311,7 +311,7 @@ func SelfMirRoutineInputRowsReady(ref input: SelfMirRoutineInput) -> Bool {
         SelfMirMatchMaterializationRowsReady(input.match_materializations);
 }
 
-func SelfMirControlBodyBlock(arena: AstArena, node_id: Int) -> Option<Int> {
+func SelfMirControlBodyBlock(ref arena: AstArena, node_id: Int) -> Option<Int> {
     var child_index: Int = 0;
     var child_opt: Option<Int> = TypedAstArenaChildAt(
         arena, node_id, child_index
@@ -343,7 +343,7 @@ func SelfMirControlBodyBlock(arena: AstArena, node_id: Int) -> Option<Int> {
     return None;
 }
 
-func SelfMirIfElseLoweringRoot(arena: AstArena, if_node_id: Int) -> Option<Int> {
+func SelfMirIfElseLoweringRoot(ref arena: AstArena, if_node_id: Int) -> Option<Int> {
     var child_index: Int = 0;
     var child_opt: Option<Int> = TypedAstArenaChildAt(
         arena, if_node_id, child_index
@@ -362,7 +362,7 @@ func SelfMirIfElseLoweringRoot(arena: AstArena, if_node_id: Int) -> Option<Int> 
 }
 
 func SelfMirIfElseNestedIfRoot(
-    arena: AstArena, if_node_id: Int
+    ref arena: AstArena, if_node_id: Int
 ) -> Option<Int> {
     var child_index: Int = 0;
     var child_opt: Option<Int> = TypedAstArenaChildAt(
@@ -389,7 +389,7 @@ func SelfMirIfElseNestedIfRoot(
 }
 
 func SelfMirFunctionBodyBlock(
-    arena: AstArena, function_node_id: Int
+    ref arena: AstArena, function_node_id: Int
 ) -> Option<Int> {
     var child_index: Int = 0;
     var child_opt: Option<Int> = TypedAstArenaChildAt(

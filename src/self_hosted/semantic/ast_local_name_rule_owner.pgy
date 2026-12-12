@@ -21,7 +21,7 @@ struct SemanticAstNamedBindings {
 // True when scope node `outer` is `inner` or one of its ancestors. A scope
 // node is a block or, for a match binding, the case node, whose body block
 // descends from it.
-func SemanticAstScopeEncloses(arena: AstArena, outer: Int, inner: Int) -> Bool {
+func SemanticAstScopeEncloses(ref arena: AstArena, outer: Int, inner: Int) -> Bool {
     var cursor: Option<Int> = Some(inner);
     var steps: Int = 0;
     while IsSome(cursor) && steps <= TypedAstArenaNodeCount(arena) {
@@ -101,7 +101,7 @@ func SemanticAstLocalNameRebound(
 }
 
 func SemanticAstLocalNameRuleVerdict(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref statements: SemanticAstStatementFacts

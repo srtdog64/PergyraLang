@@ -48,7 +48,7 @@ func SemanticAstIndexedStringBorrowEndsAtElementRelease(
 // the loop's next pass reads it after the release. Overwriting the whole
 // local is no read. A walk that cannot finish counts as a read.
 func SemanticAstIndexedStringBorrowLoopReadsAfterRelease(
-    artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref assignments: SemanticAstAssignmentFacts, row: Int, surface: Int
 ) -> Bool {
@@ -107,7 +107,7 @@ func SemanticAstIndexedStringBorrowLoopReadsAfterRelease(
 // Ends the loans of the release's function that the release of `released`
 // at `surface` may free, and refuses one that a loop reads again after it.
 func SemanticAstIndexedStringBorrowReleaseElements(
-    artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref assignments: SemanticAstAssignmentFacts,
     inout state: SemanticAstIndexedStringBorrowState,
@@ -148,7 +148,7 @@ func SemanticAstIndexedStringBorrowReleaseElements(
 // or set receipt that syntax issued (statement or call form) releases one
 // element of its receiver. The receipts of one syntax are the table's suffix.
 func SemanticAstIndexedStringBorrowCompleteSlot(
-    artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref assignments: SemanticAstAssignmentFacts,
     ref definitions: SemanticAstCollectionDefinitionFacts,
@@ -206,7 +206,7 @@ func SemanticAstIndexedStringBorrowCopiedWhereTaken(
 // earlier argument is read after that release, unless a compiler Clone landed
 // where the argument was taken copies it first.
 func SemanticAstIndexedStringBorrowReleaseAtCallCompletion(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,
     ref definitions: SemanticAstCollectionDefinitionFacts,

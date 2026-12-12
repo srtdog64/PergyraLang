@@ -7,7 +7,7 @@ import "ast_builtin_argument_retention_call_fact_owner.pgy";
 import "ast_owned_string_fresh_expression_owner.pgy";
 
 func SemanticAstOwnedStringAllocatorExpressionDomain(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref initializer_types: SemanticAstInitializerTypeFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref writes: SemanticAstOwnedStringLocalReassignmentFacts,
@@ -61,7 +61,7 @@ func SemanticAstOwnedStringAllocatorExpressionDomain(
     return SemanticAstOwnedStringDomainUnknown();
 }
 func SemanticAstOwnedStringCallAllocationDomain(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref initializer_types: SemanticAstInitializerTypeFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref writes: SemanticAstOwnedStringLocalReassignmentFacts,
@@ -96,7 +96,7 @@ func SemanticAstOwnedStringCallAllocationDomain(
         function_id, use_id, lane, call.argument_nodes[argument]);
 }
 func SemanticAstOwnedStringExpressionAllocationDomain(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref initializer_types: SemanticAstInitializerTypeFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref writes: SemanticAstOwnedStringLocalReassignmentFacts,

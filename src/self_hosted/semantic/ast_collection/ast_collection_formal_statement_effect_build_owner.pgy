@@ -14,7 +14,7 @@ import "ast_collection_formal_alias_closure_owner.pgy";
 // landing is an owned mutation; every other parser mutation is only a shallow
 // descriptor mutation.
 func SemanticAstCollectionFormalStatementEffectsFromFacts(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref initializer_types: SemanticAstInitializerTypeFacts,

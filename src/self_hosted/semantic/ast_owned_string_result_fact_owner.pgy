@@ -4,7 +4,7 @@
 import "ast_owned_string_expression_domain_owner.pgy";
 
 func SemanticAstFunctionStringResultAllocationDomain(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref initializer_types: SemanticAstInitializerTypeFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref statements: SemanticAstStatementFacts,
     ref facts: SemanticAstOwnedStringResultFacts,
@@ -41,7 +41,7 @@ func SemanticAstFunctionStringResultAllocationDomain(
 }
 
 func SemanticAstOwnedStringResultFactsFromResolvedFacts(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
     ref initializer_types: SemanticAstInitializerTypeFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref numeric_string_allocations: SemanticAstNumericStringAllocationCalls,

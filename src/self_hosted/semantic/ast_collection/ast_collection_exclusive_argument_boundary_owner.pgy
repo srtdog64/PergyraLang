@@ -8,7 +8,7 @@ import "../call_handoff_rule_projection_owner.pgy";
 // a formal whose storage flows into a result or to a constructor: the result
 // would keep the buffer the growth frees.
 func SemanticAstCollectionExclusiveSharingUseReady(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,
@@ -114,7 +114,7 @@ func SemanticAstCollectionExclusiveLandArgumentCopy(
 // copy is read from the call on. Copies made only after the call name the new
 // buffer.
 func SemanticAstCollectionExclusiveLocalGrowsInPlace(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref copies: HashMap<String, Int>,
     surface_starts: HashMap<String, Int>, surface_ends: HashMap<String, Int>,
@@ -277,7 +277,7 @@ func SemanticAstCollectionExclusiveSiblingInoutGrows(
 // formal needs an exclusive, consumed argument, and a growing root handed to
 // a carrying formal must be consumed there.
 func SemanticAstCollectionExclusiveArgumentBoundary(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,

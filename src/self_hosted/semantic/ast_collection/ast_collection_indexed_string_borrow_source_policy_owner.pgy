@@ -39,7 +39,7 @@ func SemanticAstIndexedStringBorrowInvalidatedByDrop(
 }
 
 func SemanticAstIndexedStringBorrowSourceForRoot(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts,

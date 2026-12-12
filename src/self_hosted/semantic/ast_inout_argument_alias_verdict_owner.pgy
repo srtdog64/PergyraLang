@@ -44,7 +44,7 @@ struct SemanticAstInoutSurfaceReadiness {
 }
 
 func SemanticAstInoutSurfaceReadinessFor(
-    artifact: AstTreeArtifact, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref artifact: AstTreeArtifact, ref surfaces: SemanticAstExpressionSurfaceFacts,
     verify_reuse: Bool
 ) -> SemanticAstInoutSurfaceReadiness {
     return SemanticAstInoutSurfaceReadiness(
@@ -56,7 +56,7 @@ func SemanticAstInoutSurfaceReadinessFor(
 
 func SemanticAstInoutSurfaceReadinessAdmits(
     ref readiness: SemanticAstInoutSurfaceReadiness,
-    artifact: AstTreeArtifact, ref surfaces: SemanticAstExpressionSurfaceFacts
+    ref artifact: AstTreeArtifact, ref surfaces: SemanticAstExpressionSurfaceFacts
 ) -> Bool {
     if !readiness.ready || readiness.artifact_count != artifact.count ||
         readiness.surface_count != ArrayLength(surfaces.node_ids) ||
@@ -70,7 +70,7 @@ func SemanticAstInoutSurfaceReadinessAdmits(
 
 // TypedAstArena modes are 1=inout, 2=own, 3=ref; not native ParamMode ordinals.
 func SemanticAstInoutArgumentRefusalFor(
-    artifact: AstTreeArtifact, ref constructors: SemanticAstNominalConstructorFacts,
+    ref artifact: AstTreeArtifact, ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref surface_readiness: SemanticAstInoutSurfaceReadiness,

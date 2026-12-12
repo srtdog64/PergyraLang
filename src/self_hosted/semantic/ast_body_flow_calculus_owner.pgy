@@ -109,7 +109,7 @@ func SemanticAstBodyFlowInvalid() -> SemanticAstBodyFlowFact {
 // in the enclosing scope) only when a `fail` is reachable, and that failure
 // path continues after the transaction.
 func SemanticAstBodyFlowOfTransactionObserved(
-    artifact: AstTreeArtifact, ref statements: SemanticAstStatementFacts,
+    ref artifact: AstTreeArtifact, ref statements: SemanticAstStatementFacts,
     ref types: SemanticAstStatementTypeFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref exhaustive_match_nodes: Array<Int>, ref termination: SemanticAstBodyTerminationFacts,
     inout reachable_statements: Array<Bool>, node: Int, path_reachable: Bool
@@ -142,7 +142,7 @@ func SemanticAstBodyFlowFirstReturn(earlier: Int, later: Int) -> Int {
 }
 
 // The one Block child of a Body/Then/Else/Case/Default/loop/with node.
-func SemanticAstBodyFlowBlockChild(artifact: AstTreeArtifact, node: Int) -> Option<Int> {
+func SemanticAstBodyFlowBlockChild(ref artifact: AstTreeArtifact, node: Int) -> Option<Int> {
     let child: Option<Int> = TypedAstArenaChildAt(artifact.arena, node, 0);
     if !IsSome(child) ||
         !TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(child), TypedAstKindBlockTag()) {
@@ -168,7 +168,7 @@ func SemanticAstBodyFlowLiteralText(
 }
 
 func SemanticAstBodyFlowOfBlockObserved(
-    artifact: AstTreeArtifact, ref statements: SemanticAstStatementFacts,
+    ref artifact: AstTreeArtifact, ref statements: SemanticAstStatementFacts,
     ref types: SemanticAstStatementTypeFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref exhaustive_match_nodes: Array<Int>,
     ref termination: SemanticAstBodyTerminationFacts,
@@ -198,7 +198,7 @@ func SemanticAstBodyFlowOfBlockObserved(
 }
 
 func SemanticAstBodyFlowOfBlock(
-    artifact: AstTreeArtifact, ref statements: SemanticAstStatementFacts,
+    ref artifact: AstTreeArtifact, ref statements: SemanticAstStatementFacts,
     ref types: SemanticAstStatementTypeFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref exhaustive_match_nodes: Array<Int>, block: Int
@@ -257,7 +257,7 @@ func SemanticAstBodyFlowBareCallTerminates(
 }
 
 func SemanticAstBodyFlowOfStatementObserved(
-    artifact: AstTreeArtifact, ref statements: SemanticAstStatementFacts,
+    ref artifact: AstTreeArtifact, ref statements: SemanticAstStatementFacts,
     ref types: SemanticAstStatementTypeFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref exhaustive_match_nodes: Array<Int>,
     ref termination: SemanticAstBodyTerminationFacts,
@@ -331,7 +331,7 @@ func SemanticAstBodyFlowOfStatementObserved(
 }
 
 func SemanticAstBodyFlowOfIfObserved(
-    artifact: AstTreeArtifact, ref statements: SemanticAstStatementFacts,
+    ref artifact: AstTreeArtifact, ref statements: SemanticAstStatementFacts,
     ref types: SemanticAstStatementTypeFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref exhaustive_match_nodes: Array<Int>,
     ref termination: SemanticAstBodyTerminationFacts,
@@ -403,7 +403,7 @@ func SemanticAstBodyFlowCaseLiteralMatch(
 // Case coverage of a match without default, as native
 // match_stmt_has_total_case_coverage decides it.
 func SemanticAstBodyFlowMatchCasesTotal(
-    artifact: AstTreeArtifact, ref statements: SemanticAstStatementFacts,
+    ref artifact: AstTreeArtifact, ref statements: SemanticAstStatementFacts,
     ref types: SemanticAstStatementTypeFacts, ref exhaustive_match_nodes: Array<Int>, node: Int
 ) -> Bool {
     var proven: Int = 0;
@@ -442,7 +442,7 @@ func SemanticAstBodyFlowMatchCasesTotal(
 }
 
 func SemanticAstBodyFlowOfMatchObserved(
-    artifact: AstTreeArtifact, ref statements: SemanticAstStatementFacts,
+    ref artifact: AstTreeArtifact, ref statements: SemanticAstStatementFacts,
     ref types: SemanticAstStatementTypeFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref exhaustive_match_nodes: Array<Int>,
     ref termination: SemanticAstBodyTerminationFacts,
@@ -523,7 +523,7 @@ func SemanticAstBodyFlowOfMatchObserved(
 // A loop absorbs its body's break and continue. `is_while` selects the
 // while rule; otherwise the node is a for loop.
 func SemanticAstBodyFlowOfLoopObserved(
-    artifact: AstTreeArtifact, ref statements: SemanticAstStatementFacts,
+    ref artifact: AstTreeArtifact, ref statements: SemanticAstStatementFacts,
     ref types: SemanticAstStatementTypeFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref exhaustive_match_nodes: Array<Int>,
     ref termination: SemanticAstBodyTerminationFacts,

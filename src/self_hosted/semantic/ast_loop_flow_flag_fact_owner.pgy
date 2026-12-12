@@ -30,7 +30,7 @@ func SemanticAstLoopFlowFlagFactsReady(
 // -1 when the loop has no flow fact.  A `while false` loop and a for loop over
 // an empty literal range never run their body: native returns FALLTHROUGH.
 func SemanticAstLoopFlowFlagsOf(
-    artifact: AstTreeArtifact, ref statements: SemanticAstStatementFacts,
+    ref artifact: AstTreeArtifact, ref statements: SemanticAstStatementFacts,
     ref types: SemanticAstStatementTypeFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref exhaustive_match_nodes: Array<Int>, ref termination: SemanticAstBodyTerminationFacts,
     node: Int, is_while: Bool
@@ -68,7 +68,7 @@ func SemanticAstLoopFlowFlagsOf(
 }
 
 func SemanticAstLoopFlowFlagFactsFromFacts(
-    artifact: AstTreeArtifact, ref statements: SemanticAstStatementFacts,
+    ref artifact: AstTreeArtifact, ref statements: SemanticAstStatementFacts,
     ref types: SemanticAstStatementTypeFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref exhaustive_match_nodes: Array<Int>, ref termination: SemanticAstBodyTerminationFacts
 ) -> SemanticAstLoopFlowFlagFacts {

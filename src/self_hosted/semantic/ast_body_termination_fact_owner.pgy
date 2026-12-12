@@ -8,7 +8,7 @@ import "diagnostic_owner.pgy";
 import "ast_body_flow_calculus_owner.pgy";
 
 func SemanticAstBodyTerminationFactsFromFacts(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref statements: SemanticAstStatementFacts,
     ref types: SemanticAstStatementTypeFacts,
@@ -133,7 +133,7 @@ func SemanticAstBodyTerminationFactsFromFacts(
 }
 
 func SemanticAstBodyFlowVerdictFromFacts(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref statements: SemanticAstStatementFacts, ref types: SemanticAstStatementTypeFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref exhaustive_match_nodes: Array<Int>
 ) -> SemanticAstBodyVerdict {

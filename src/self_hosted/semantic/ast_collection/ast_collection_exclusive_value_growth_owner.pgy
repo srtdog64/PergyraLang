@@ -9,7 +9,7 @@ import "ast_collection_exclusive_formal_write_through_owner.pgy";
 // Mutating formals: default or inout formals whose storage the body grows
 // through a member alias, or passes to a mutating formal (a fixed point).
 func SemanticAstCollectionMutatingFormals(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, proved: HashMap<String, Int>,

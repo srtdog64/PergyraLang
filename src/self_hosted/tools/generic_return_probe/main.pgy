@@ -55,7 +55,7 @@ func GenericReturnProbeArtifact() -> AstTreeArtifact {
 }
 
 func GenericReturnProbeWithTarget(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     analysis: SemanticAstArtifactAnalysis,
     replacement: String
 ) -> SemanticAstArtifactAnalysis {

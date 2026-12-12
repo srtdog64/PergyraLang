@@ -41,7 +41,7 @@ struct SemanticAstFunctionOwnerFact {
     receiver_type: String;
     runtime_callable: Bool;
 }
-func SemanticAstFunctionAbilityDefaultRows(arena: AstArena, function_node_id: Int,
+func SemanticAstFunctionAbilityDefaultRows(ref arena: AstArena, function_node_id: Int,
     inout names: Array<String>, inout default_type_names: Array<String>) -> Bool {
     let parent: Option<Int> = TypedAstArenaParentId(arena, function_node_id);
     if !IsSome(parent) || !TypedAstArenaNodeKindIs(
@@ -52,7 +52,7 @@ func SemanticAstFunctionAbilityDefaultRows(arena: AstArena, function_node_id: In
         arena, UnwrapOption(parent), names, default_type_names);
     return parsed;
 }
-func SemanticAstFunctionOwnerFactFromArena(arena: AstArena, function_node_id: Int
+func SemanticAstFunctionOwnerFactFromArena(ref arena: AstArena, function_node_id: Int
 ) -> Option<SemanticAstFunctionOwnerFact> {
     var parent: Option<Int> = TypedAstArenaParentId(arena, function_node_id);
     var remaining: Int = TypedAstArenaNodeCount(arena);

@@ -91,7 +91,7 @@ struct SemanticAstLocalBindingFunctionRange {
 }
 
 func SemanticAstEnclosingBlockNode(
-    arena: AstArena,
+    ref arena: AstArena,
     node_id: Int
 ) -> Option<Int> {
     var cursor: Option<Int> = TypedAstArenaParentId(arena, node_id);

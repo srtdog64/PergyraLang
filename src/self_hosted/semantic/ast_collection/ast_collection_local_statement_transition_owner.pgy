@@ -9,7 +9,7 @@ import "ast_collection_statement_transition_result_owner.pgy";
 import "ast_collection_exclusive_compiler_clone_owner.pgy";
 
 func SemanticAstCollectionLocalStatementTransition(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref initializer_types: SemanticAstInitializerTypeFacts,

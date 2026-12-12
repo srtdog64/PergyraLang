@@ -26,7 +26,7 @@ import "../ast_expression/ast_expression_graph_struct_view_owner.pgy";
 // ArraySet or ArrayPop freed a field (or a nested literal's field) that the
 // LLVM route then read.
 func SemanticAstIndexedStringBorrowStructLiteralSource(
-    artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref definitions: SemanticAstCollectionDefinitionFacts,
     ref storage: SemanticAstCollectionStorageAuthorityFacts,
@@ -55,7 +55,7 @@ func SemanticAstIndexedStringBorrowStructLiteralSource(
 }
 
 func SemanticAstIndexedStringBorrowCompleteStore(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts,

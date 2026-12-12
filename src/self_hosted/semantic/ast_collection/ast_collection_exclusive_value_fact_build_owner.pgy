@@ -134,7 +134,7 @@ func SemanticAstCollectionExclusiveEmptyLocals(
 // exclusive, and a round only marks more of them shared or adds dependencies.
 // A table that has not converged within its bound is not admitted.
 func SemanticAstCollectionExclusiveValueFactsFrom(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,

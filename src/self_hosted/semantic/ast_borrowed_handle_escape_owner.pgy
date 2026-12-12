@@ -57,7 +57,7 @@ func SemanticBorrowedHandleFormalsFrom(ref signatures: SemanticAstFunctionSignat
 // The statements native's anchored handle checks execute: the termination
 // facts' reachable rows, extended by every reachable defer block until no
 // defer is added. False when the facts are not ready.
-func SemanticAnchoredHandleExecutedStatements(artifact: AstTreeArtifact,
+func SemanticAnchoredHandleExecutedStatements(ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts, ref statements: SemanticAstStatementFacts,
     ref statement_types: SemanticAstStatementTypeFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref exhaustive_match_nodes: Array<Int>, ref termination: SemanticAstBodyTerminationFacts,
@@ -169,7 +169,7 @@ func SemanticBorrowedHandleReturnVerdict(ref analysis: SemanticAstArtifactAnalys
     return SemanticAstBodyVerdictOk();
 }
 
-func SemanticAstBorrowedHandleEscapeVerdict(artifact: AstTreeArtifact,
+func SemanticAstBorrowedHandleEscapeVerdict(ref artifact: AstTreeArtifact,
     ref analysis: SemanticAstArtifactAnalysis, ref statement_types: SemanticAstStatementTypeFacts,
     ref exhaustive_match_nodes: Array<Int>, ref call_roots: SemanticCallSpineRoots,
     ref termination: SemanticAstBodyTerminationFacts

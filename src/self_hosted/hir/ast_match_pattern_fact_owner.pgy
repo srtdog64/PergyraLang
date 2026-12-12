@@ -163,7 +163,7 @@ func AstMatchCasePatternFactContractReady() -> Bool {
 // boundary. Keep the local node/kind/atom checks here, but do not reopen the
 // whole artifact and expression-graph proof for every nested match use site.
 func AstMatchCasePatternFactFromReadyArtifact(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     case_node_id: Int
 ) -> AstMatchCasePatternFact {
     if case_node_id < 0 || case_node_id >= artifact.count ||

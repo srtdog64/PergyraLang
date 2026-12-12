@@ -41,7 +41,7 @@ func SemanticAstCollectionExclusiveAliasRootReadyAt(
 // A call argument entering a mutating formal must be exclusive, and consumed
 // unless the formal is inout (the value comes back to the same place).
 func SemanticAstCollectionExclusiveSinkEntryReady(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,

@@ -18,7 +18,7 @@ import "ast_collection_exclusive_whole_carried_field_owner.pgy";
 // copy landing of this value clones: `node` itself, or the call whose result
 // shares the place's storage.
 func SemanticAstCollectionExclusiveClassify(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,

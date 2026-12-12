@@ -60,7 +60,7 @@ func SelfDirIntentPriorityFactError(
 }
 
 func SelfDirIntentPriorityFactFromAdmittedFacts(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref intent_signatures: SemanticAstIntentSignatureFacts,
     ref expression_surfaces: SemanticAstExpressionSurfaceFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
@@ -127,7 +127,7 @@ func SelfDirIntentPriorityFactFromAdmittedFacts(
 }
 
 func SelfDirIntentPriorityRowReady(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref expression_surfaces: SemanticAstExpressionSurfaceFacts,
     intent_node_id: Int,
     present: Bool,
@@ -194,7 +194,7 @@ func SelfDirIntentPriorityFactsFromArtifact(
 }
 
 func SelfDirIntentPriorityFactsReady(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref expression_surfaces: SemanticAstExpressionSurfaceFacts,
     ref intent_node_ids: Array<Int>,
     ref facts: SelfDirIntentPriorityFacts

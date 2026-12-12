@@ -49,7 +49,7 @@ func SemanticAstCollectionAggregateTraceAffectedFields(
 }
 
 func SemanticAstCollectionAggregateTraceSinkConsumed(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,
@@ -82,7 +82,7 @@ func SemanticAstCollectionAggregateTraceSinkConsumed(
 }
 
 func SemanticAstCollectionAggregateTraceExpression(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,

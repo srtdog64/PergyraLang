@@ -64,7 +64,7 @@ func CodegenValueWrapperUsageCollectType(
 
 func CodegenValueWrapperUsageFactsFromSemantic(
     facts: SemanticAstTypeSurfaceFacts,
-    arena: AstArena,
+    ref arena: AstArena,
     signatures: SemanticAstFunctionSignatureFacts,
     specializations: CodegenGenericSpecializationFacts
 ) -> CodegenValueWrapperUsageFacts {
@@ -128,7 +128,7 @@ func CodegenValueWrapperUsageFactsFromSemantic(
 func CodegenValueWrapperUsageSurfaceHasFormal(
     facts: SemanticAstTypeSurfaceFacts,
     surface_index: Int,
-    arena: AstArena,
+    ref arena: AstArena,
     signatures: SemanticAstFunctionSignatureFacts,
     ref generic_signatures: Array<Int>
 ) -> Bool {

@@ -28,7 +28,7 @@ import "ast_collection_list_element_release_fact_owner.pgy";
 // a routine that releases List elements is a copy too, as on native: its
 // loan has no exact List source, so no carrier could follow it.
 func SemanticAstCollectionOwnedElementEscapeAtEvent(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref resolved_leaf_types: Array<String>,

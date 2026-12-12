@@ -188,7 +188,7 @@ func SemanticAstCollectionAggregateReleaseIntervalStraightLine(
 }
 
 func SemanticAstCollectionAggregateReleaseEnclosingBlock(
-    artifact: AstTreeArtifact, node_id: Int
+    ref artifact: AstTreeArtifact, node_id: Int
 ) -> Int {
     var node: Int = node_id;
     var remaining: Int = artifact.count;
@@ -574,7 +574,7 @@ func SemanticAstCollectionAggregateReturnedMutationControlReady(
 }
 
 func SemanticAstCollectionAggregateDirectRestorationReady(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref locals: SemanticAstLocalBindingFacts,
     ref requirements: SemanticAstCollectionAggregateFieldEntryRequirements,
     requirement: Int, restoration_site: Int

@@ -5,7 +5,7 @@ import "ast_collection_constructor_storage_escape_owner.pgy";
 import "ast_collection_surface_order_readiness_owner.pgy";
 
 func SemanticAstCollectionConstructorNamedVacantAt(
-    artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref definitions: SemanticAstCollectionDefinitionFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts, slot: Int, argument: Int,
     binding_row: Int, ref current: Array<Int>, ref order: SemanticAstCollectionSurfaceOrderReadiness
@@ -117,7 +117,7 @@ func SemanticAstCollectionConstructorNamedVacantAt(
 
 // No lane from `start` up to `slot` mentions the binding after its source.
 func SemanticAstCollectionConstructorNamedVacantPrefixClear(
-    artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, slot: Int, source: Int, scope: Int, binding_row: Int,
     start: Int, start_root: Int
 ) -> Bool {

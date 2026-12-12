@@ -13,7 +13,7 @@ import "ast_collection_formal_statement_transition_owner.pgy";
 import "ast_collection_local_statement_transition_owner.pgy";
 
 func SemanticAstCollectionStatementTransitionForSyntax(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref initializer_types: SemanticAstInitializerTypeFacts,

@@ -148,7 +148,7 @@ func SemanticAstCollectionAggregateResultStorageActionForRequirement(
 }
 
 func SemanticAstCollectionAggregateReleasePlanFinalized(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,

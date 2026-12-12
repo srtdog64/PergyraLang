@@ -5,7 +5,7 @@ import "ast_collection_ownership_member_restoration_owner.pgy";
 import "ast_collection_ownership_verdict_carrier_owner.pgy";
 
 func SemanticAstCollectionOwnershipFinalize(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,

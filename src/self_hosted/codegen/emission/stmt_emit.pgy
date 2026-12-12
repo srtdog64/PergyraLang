@@ -43,7 +43,7 @@ struct CodegenStatementBlockEmission {
     scope_cleanup: String;
 }
 
-func EmitLet(local_bindings: SemanticAstLocalBindingFacts, arena: AstArena, idx: Int,
+func EmitLet(local_bindings: SemanticAstLocalBindingFacts, ref arena: AstArena, idx: Int,
     inout env_state: CodegenTypeEnvState, env: CodegenTypeEnv,
     ref graph: SemanticExpressionGraphFacts, root_id: Int
 ) -> String {

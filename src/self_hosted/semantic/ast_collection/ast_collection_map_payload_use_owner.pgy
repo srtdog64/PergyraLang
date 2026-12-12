@@ -4,7 +4,7 @@ import "ast_collection_map_payload_event_owner.pgy";
 import "ast_collection_element_escape_entry_owner.pgy";
 
 func SemanticAstMapStringPayloadAtValueCompletion(
-    artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref assignments: SemanticAstAssignmentFacts, ref definitions: SemanticAstCollectionDefinitionFacts,
     ref storage: SemanticAstCollectionStorageAuthorityFacts, ref current_definitions: Array<Int>,

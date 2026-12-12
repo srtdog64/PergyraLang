@@ -27,7 +27,7 @@ import "ast_collection_exclusive_compiler_clone_owner.pgy";
 // keeps the part followed. A copy-site row that is missing answers true, so
 // the caller selects the Clone instead of admitting the sharing.
 func SemanticAstCollectionExclusiveCopyFamilyReadAfter(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref copies: HashMap<String, Int>,
     ref compiler_clone_expression_node_ids: Array<Int>, first_surface: Int, end_surface: Int,

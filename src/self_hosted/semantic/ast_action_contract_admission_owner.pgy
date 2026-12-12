@@ -173,7 +173,7 @@ func SemanticAstZoneAuthorityAbilityVerdict(
 }
 
 func SemanticAstActionContractAdmissionFromFacts(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref roles: SemanticAstRoleFacts,

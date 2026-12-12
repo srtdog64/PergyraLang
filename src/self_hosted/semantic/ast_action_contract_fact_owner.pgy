@@ -90,7 +90,7 @@ func SemanticAstActionContractAppendList(
 }
 
 func SemanticAstActionContractOwnerNominalSubkind(
-    arena: AstArena, callable_node_id: Int
+    ref arena: AstArena, callable_node_id: Int
 ) -> Option<Int> {
     var parent: Option<Int> = TypedAstArenaParentId(arena, callable_node_id);
     var remaining: Int = TypedAstArenaNodeCount(arena);
@@ -374,7 +374,7 @@ func SemanticAstActionContractFactsFromArtifact(
 }
 
 func SemanticAstActionContractFactsReady(
-    artifact: AstTreeArtifact, ref facts: SemanticAstActionContractFacts
+    ref artifact: AstTreeArtifact, ref facts: SemanticAstActionContractFacts
 ) -> Bool {
     let count: Int = ArrayLength(facts.callable_node_ids);
     if !facts.ok || facts.artifact_node_count != artifact.count ||
@@ -430,7 +430,7 @@ func SemanticAstActionContractFactsReady(
 }
 
 func SemanticAstActionContractChildCount(
-    arena: AstArena, callable_node_id: Int, expected_kind: Int
+    ref arena: AstArena, callable_node_id: Int, expected_kind: Int
 ) -> Int {
     var count: Int = 0;
     var child_index: Int = 0;
@@ -448,7 +448,7 @@ func SemanticAstActionContractChildCount(
 }
 
 func SemanticAstActionContractNodeMatches(
-    arena: AstArena,
+    ref arena: AstArena,
     callable_node_id: Int,
     node_id: Int,
     expected_kind: Int,
@@ -470,7 +470,7 @@ func SemanticAstActionContractNodeMatches(
 }
 
 func SemanticAstActionContractFactsMatchArtifact(
-    artifact: AstTreeArtifact, ref facts: SemanticAstActionContractFacts
+    ref artifact: AstTreeArtifact, ref facts: SemanticAstActionContractFacts
 ) -> Bool {
     if !SemanticAstActionContractFactsReady(artifact, facts) {
         return false;

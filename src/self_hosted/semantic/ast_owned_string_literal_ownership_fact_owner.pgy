@@ -39,7 +39,7 @@ func SemanticAstOwnedStringLiteralOwnershipFactsEmpty(
 // allocated. String literals remain permanent borrowed values, and an
 // allocator-dependent or unknown result fails closed.
 func SemanticAstCollectionOwnershipLiteralIsOwned(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref initializer_types: SemanticAstInitializerTypeFacts,
@@ -89,7 +89,7 @@ func SemanticAstCollectionOwnershipLiteralIsOwned(
 // traced to every return. Publish it once per local generation; landing and
 // collection admission consume the same rows instead of repeating that walk.
 func SemanticAstOwnedStringLiteralOwnershipFactsFromResolvedFacts(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref initializer_types: SemanticAstInitializerTypeFacts,

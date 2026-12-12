@@ -6,7 +6,7 @@ import "ast_collection/ast_collection_formal_effect_receipt_owner.pgy";
 import "ast_collection/ast_collection_focus_recovery_receipt_owner.pgy";
 
 func SemanticAstBodyTypeBundleAdmissionReceiptFromFacts(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref analysis: SemanticAstArtifactAnalysis,
     ref bundle: SemanticAstBodyTypeBundle
 ) -> SemanticAstBodyTypeBundleAdmissionReceipt {

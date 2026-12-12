@@ -111,7 +111,7 @@ func SemanticAstCollectionExclusiveCompilerClonesDetachStorageAt(
 // copy the mutating call itself returns (an ArraySort or ArrayReverse result,
 // formed after the call writes), which is never selected by that write.
 func SemanticAstCollectionExclusiveSelectCopiesBeforeMutation(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>,
@@ -211,7 +211,7 @@ func SemanticAstCollectionExclusiveSelectCopiesBeforeMutation(
 // summary's (ast_collection_exclusive_value_growth_owner.pgy); a temporary
 // is named by nothing else.
 func SemanticAstCollectionExclusiveSelectCopiesBeforeInPlaceCalls(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     mutating: HashMap<String, Int>, ref focus: SemanticAstCollectionFocusRecoveryFacts,
     ref assignments: SemanticAstAssignmentFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
@@ -320,7 +320,7 @@ func SemanticAstCollectionExclusiveStatementMutationKind(
 // evaluated. This pass only selects landings. The ordered scan still checks
 // each mutation against the current storage definition and effect facts.
 func SemanticAstCollectionExclusivePlanMutationCopies(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref statements: SemanticAstStatementFacts,
@@ -410,7 +410,7 @@ func SemanticAstCollectionExclusivePlanMutationCopies(
 // constructor result is a temporary no other value names. A formal receiver
 // and a write-back copy keep their earlier admission (see the growth owner).
 func SemanticAstCollectionExclusivePlaceStatementRootReady(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,
     shared_locals: HashMap<String, Int>,
@@ -511,7 +511,7 @@ func SemanticAstCollectionExclusiveCopyStatementHolder(
 // definition is a call or constructor result (a Slice view among them) keeps
 // its earlier admission, as does a copy of a formal's storage.
 func SemanticAstCollectionExclusiveInPlaceWriteUnfollowed(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,
     ref copies: HashMap<String, Int>, surface_starts: HashMap<String, Int>, surface_ends: HashMap<String, Int>,
@@ -579,7 +579,7 @@ func SemanticAstCollectionExclusiveFieldArgumentLanded(
 // The statement-form mutation at `syntax_id` targets no member alias, or one
 // whose root may grow in place.
 func SemanticAstCollectionExclusiveStatementRootReady(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref statements: SemanticAstStatementFacts,
     ref assignments: SemanticAstAssignmentFacts, shared_locals: HashMap<String, Int>,

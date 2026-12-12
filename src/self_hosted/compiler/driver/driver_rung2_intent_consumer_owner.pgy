@@ -24,7 +24,7 @@ func DriverRung2IntentTreeEmissionOrDie(
 }
 
 func DriverRung2IntentExpressionOccurrencesOrDie(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref order: MirStructuredExpressionEmissionOrder,
     ref surfaces: SemanticAstExpressionSurfaceFacts
 ) -> MirExpressionSemanticOccurrenceIndex {

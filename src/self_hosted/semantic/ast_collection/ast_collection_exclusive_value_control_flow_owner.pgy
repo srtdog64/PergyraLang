@@ -11,7 +11,7 @@ import "../ast_expression/ast_expression_graph_call_argument_edge_owner.pgy";
 import "ast_collection_storage_observation_owner.pgy";
 
 func SemanticAstCollectionExclusiveSurfaceRanges(
-    artifact: AstTreeArtifact, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref artifact: AstTreeArtifact, ref surfaces: SemanticAstExpressionSurfaceFacts,
     inout starts: HashMap<String, Int>, inout ends: HashMap<String, Int>
 ) -> Void {
     var broken: HashMap<String, Int> = MapNew();
@@ -223,7 +223,7 @@ func SemanticAstCollectionExclusiveContinuationRestoredBeforeUse(
 // with no jump leaving the block before, or by ending in a function exit.
 // Writes at `settle_from` or later settle the place. -1 otherwise.
 func SemanticAstCollectionExclusiveBranchesWrite(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,
     function_id: Int, statement: Int, ref place: SemanticAstCollectionAggregateSinkPlace, settle_from: Int

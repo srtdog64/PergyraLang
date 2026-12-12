@@ -3,14 +3,14 @@
 import "../../hir/ast_text_arena_projection_owner.pgy";
 import "../../hir/ast_expression_lane_policy_owner.pgy";
 
-func SemanticAstExpressionGraphAtomLaneRequired(artifact: AstTreeArtifact, node_id: Int) -> Bool {
+func SemanticAstExpressionGraphAtomLaneRequired(ref artifact: AstTreeArtifact, node_id: Int) -> Bool {
     let kind: Option<Int> = TypedAstArenaNodeKind(artifact.arena, node_id);
     return IsSome(kind) &&
         AstExpressionGraphAtomLaneRequiredForKind(UnwrapOption(kind));
 }
 
 func SemanticAstExpressionGraphAtomLaneProducerOnly(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     node_id: Int
 ) -> Bool {
     let kind: Option<Int> = TypedAstArenaNodeKind(artifact.arena, node_id);
@@ -19,7 +19,7 @@ func SemanticAstExpressionGraphAtomLaneProducerOnly(
 }
 
 func SemanticAstExpressionGraphLaneCarriesPersistedIdentity(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     node_id: Int,
     lane: Int
 ) -> Bool {
@@ -28,7 +28,7 @@ func SemanticAstExpressionGraphLaneCarriesPersistedIdentity(
 }
 
 func SemanticAstExpressionGraphValueLaneRequired(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     node_id: Int
 ) -> Bool {
     let kind: Option<Int> = TypedAstArenaNodeKind(artifact.arena, node_id);
@@ -37,7 +37,7 @@ func SemanticAstExpressionGraphValueLaneRequired(
 }
 
 func SemanticAstExpressionGraphAuxiliaryLaneRequired(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     node_id: Int
 ) -> Bool {
     let kind: Option<Int> = TypedAstArenaNodeKind(artifact.arena, node_id);

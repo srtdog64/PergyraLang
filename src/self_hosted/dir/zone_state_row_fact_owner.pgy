@@ -52,7 +52,7 @@ func SelfDirZoneStateRowsError(message: String) -> SelfDirZoneStateRows {
 }
 
 func SelfDirZoneStateRowsFromArtifact(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     declarations: SelfMirDeclarationRows
 ) -> SelfDirZoneStateRows {
     var owner_names: Array<String> = [];

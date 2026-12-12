@@ -23,7 +23,7 @@ struct SemanticAstCollectionListElementReleaseFacts {
 
 // The nearest `for` or `while` statement of the routine that encloses the
 // node, or -1. Repeated from its result, it lists every enclosing loop.
-func SemanticAstCollectionEnclosingLoop(artifact: AstTreeArtifact, node: Int, function_id: Int) -> Int {
+func SemanticAstCollectionEnclosingLoop(ref artifact: AstTreeArtifact, node: Int, function_id: Int) -> Int {
     var ancestor: Option<Int> = TypedAstArenaParentId(artifact.arena, node);
     var remaining: Int = artifact.count;
     while IsSome(ancestor) && remaining > 0 && UnwrapOption(ancestor) != function_id {
@@ -39,7 +39,7 @@ func SemanticAstCollectionEnclosingLoop(artifact: AstTreeArtifact, node: Int, fu
 
 // Records the routine and every loop that encloses the releasing statement.
 func SemanticAstCollectionListReleaseSite(
-    artifact: AstTreeArtifact, inout facts: SemanticAstCollectionListElementReleaseFacts, statement: Int, function_id: Int
+    ref artifact: AstTreeArtifact, inout facts: SemanticAstCollectionListElementReleaseFacts, statement: Int, function_id: Int
 ) -> Void {
     MapSet(facts.releasing_functions, ToString(function_id), 1);
     var enclosing: Int = SemanticAstCollectionEnclosingLoop(artifact, statement, function_id);
@@ -61,7 +61,7 @@ func SemanticAstCollectionListFormalForArgument(
 }
 
 func SemanticAstCollectionListElementReleaseFactsFor(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref roots: SemanticCallSpineRoots
 ) -> SemanticAstCollectionListElementReleaseFacts {
     let freeing: HashMap<String, Int> = MapNew();

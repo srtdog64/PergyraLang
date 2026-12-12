@@ -34,7 +34,7 @@ func SemanticAstBindSubjectInvalid(subject_name: String, reason: String, detail:
 // at most one; -1 when the name is a parameter or not a local of this function.
 func SemanticAstBindVisibleLetScope(
     ref locals: SemanticAstLocalBindingFacts,
-    arena: AstArena, function_node: Int, name: String, node_id: Int
+    ref arena: AstArena, function_node: Int, name: String, node_id: Int
 ) -> Int {
     var row: Int = 0;
     while row < ArrayLength(locals.node_ids) {
@@ -57,7 +57,7 @@ func SemanticAstBindStatementTypeVerdictFor(
     row: Int,
     ref expression_surfaces: SemanticAstExpressionSurfaceFacts,
     ref locals: SemanticAstLocalBindingFacts,
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref enum_values: SemanticAstEnumValueScope
 ) -> SemanticAstBindStatementTypeVerdict {
     let party_binding: String = statements.payload_texts[row];

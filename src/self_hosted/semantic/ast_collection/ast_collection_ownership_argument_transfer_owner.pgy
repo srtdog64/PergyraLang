@@ -104,7 +104,7 @@ func SemanticAstCollectionOwnedArgumentUseAtEvent(
 
 // RHS reads finish before source movement and destination activation.
 func SemanticAstCollectionOwnedArgumentDefinitionAtSlot(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref definitions: SemanticAstCollectionDefinitionFacts, ref effects: SemanticAstCollectionCallEffectFacts,
     ref statements: SemanticAstStatementFacts, ref assignments: SemanticAstAssignmentFacts,

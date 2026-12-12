@@ -79,7 +79,7 @@ func SemanticAstGenericParameterDefaultRowsFromText(
 }
 
 func SemanticAstGenericParameterDefaultRowsFromNode(
-    arena: AstArena,
+    ref arena: AstArena,
     node_id: Int,
     inout names: Array<String>,
     inout default_type_names: Array<String>
@@ -96,7 +96,7 @@ func SemanticAstGenericParameterDefaultRowsFromNode(
 }
 
 func SemanticAstAbilityGenericParameterDefaultRowsFromProvenance(
-    arena: AstArena,
+    ref arena: AstArena,
     ability_node_id: Int,
     inout names: Array<String>,
     inout default_type_names: Array<String>
@@ -133,7 +133,7 @@ func SemanticAstAbilityGenericParameterDefaultRowsFromProvenance(
 }
 
 func SemanticAstAbilityGenericParameterDefaultRowsFromNode(
-    arena: AstArena,
+    ref arena: AstArena,
     ability_node_id: Int,
     inout names: Array<String>,
     inout default_type_names: Array<String>
@@ -171,7 +171,7 @@ func SemanticAstAbilityGenericParameterDefaultRowsFromNode(
 }
 
 func SemanticAstGenericParameterFactRowsFromOwnerNode(
-    arena: AstArena,
+    ref arena: AstArena,
     owner_node_id: Int
 ) -> SemanticAstGenericParameterFactRows {
     var row_names: Array<String> = [];

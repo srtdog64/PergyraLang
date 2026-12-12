@@ -3,7 +3,7 @@
 import "ast_signature_fact_owner.pgy";
 
 func SemanticAstFunctionSignatureRowMatchesArtifact(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref facts: SemanticAstFunctionSignatureFacts,
     signature_index: Int
 ) -> Bool {

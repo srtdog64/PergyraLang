@@ -18,7 +18,7 @@ import "ast_collection_aggregate_release_restoration_owner.pgy";
 import "ast_collection_aggregate_release_finalization_owner.pgy";
 
 func SemanticAstCollectionAggregateReleaseAliasesReady(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref requirements: SemanticAstCollectionAggregateFieldEntryRequirements,

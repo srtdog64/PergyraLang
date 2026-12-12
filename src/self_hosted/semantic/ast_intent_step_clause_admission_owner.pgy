@@ -14,7 +14,7 @@ import "ast_intent_call_fact_owner.pgy";
 import "ast_kind_surface_fact_owner.pgy";
 
 func SemanticAstIntentStepClauseAdmissionFromFacts(
-    artifact: AstTreeArtifact, ref kinds: SemanticAstKindSurfaceFacts,
+    ref artifact: AstTreeArtifact, ref kinds: SemanticAstKindSurfaceFacts,
     ref intents: SemanticAstIntentSignatureFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts
 ) -> SemanticAstBodyVerdict {
@@ -68,7 +68,7 @@ func SemanticAstIntentStepClauseAdmissionFromFacts(
 
 // A step's `on` clause names a child purpose only when its outcome is bound.
 func SemanticAstIntentStepHasOutcome(
-    artifact: AstTreeArtifact, ref kinds: SemanticAstKindSurfaceFacts, on_row: Int
+    ref artifact: AstTreeArtifact, ref kinds: SemanticAstKindSurfaceFacts, on_row: Int
 ) -> Bool {
     let step: Option<Int> = TypedAstArenaParentId(artifact.arena, on_row);
     if !IsSome(step) { return false; }
@@ -84,7 +84,7 @@ func SemanticAstIntentStepHasOutcome(
 
 // The intent declaration a step clause belongs to, as a signature index.
 func SemanticAstIntentOwnerIndex(
-    artifact: AstTreeArtifact, ref intents: SemanticAstIntentSignatureFacts, row: Int
+    ref artifact: AstTreeArtifact, ref intents: SemanticAstIntentSignatureFacts, row: Int
 ) -> Int {
     var current: Option<Int> = TypedAstArenaParentId(artifact.arena, row);
     var budget: Int = artifact.count;

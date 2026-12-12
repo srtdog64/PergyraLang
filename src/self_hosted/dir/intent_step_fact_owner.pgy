@@ -105,7 +105,7 @@ func SelfDirIntentStepAppendActionContractRange(
 }
 
 func SelfDirIntentStepFromArtifact(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref rows: SelfMirDeclarationRows,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref contracts: SemanticAstActionContractFacts,

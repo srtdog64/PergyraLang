@@ -13,7 +13,7 @@ import "ast_collection_owned_generation_order_owner.pgy";
 import "ast_collection_deferred_deep_drop_owner.pgy";
 
 func SemanticAstCollectionCallEffectFactsFromResolvedFacts(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts,

@@ -3,7 +3,7 @@
 import "ast_owned_string_expression_domain_owner.pgy";
 
 func SemanticAstOwnedStringCallTarget(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref initializer_types: SemanticAstInitializerTypeFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref facts: SemanticAstOwnedStringResultFacts, surface_row: Int, root: Int

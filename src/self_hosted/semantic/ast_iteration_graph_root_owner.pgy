@@ -9,7 +9,7 @@ import "ast_artifact_verdict_owner.pgy";
 import "ast_expression/ast_expression_graph_node_view_owner.pgy";
 
 func SemanticAstIterationSyntheticOrdinal(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     facts: SemanticAstIterationTypeFacts,
     node_id: Int
 ) -> Option<Int> {
@@ -41,7 +41,7 @@ func SemanticAstIterationSyntheticOrdinal(
 }
 
 func SemanticAstIterationSyntheticGraphRootsAttach(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     inout analysis: SemanticAstArtifactAnalysis,
     inout facts: SemanticAstIterationTypeFacts
 ) -> Bool {
@@ -163,7 +163,7 @@ func SemanticAstIterationSyntheticGraphRootsAttach(
 }
 
 func SemanticAstIterationSyntheticGraphRootsReady(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     statements: SemanticAstStatementFacts,
     expression_surfaces: SemanticAstExpressionSurfaceFacts,
     facts: SemanticAstIterationTypeFacts

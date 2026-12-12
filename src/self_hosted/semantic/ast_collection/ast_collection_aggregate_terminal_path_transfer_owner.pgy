@@ -26,7 +26,7 @@ import "ast_collection_aggregate_result_path_owner.pgy";
 // statement must consume its last use. This does not authorize a borrow, an
 // inout alias, a duplicate argument or a merely type-compatible result.
 func SemanticAstCollectionAggregateTerminalOwnedLocalPathTransfer(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,

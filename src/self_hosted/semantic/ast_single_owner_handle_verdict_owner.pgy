@@ -99,7 +99,7 @@ func SemanticSingleOwnerHandleParameterBoundary(
 // A TextBuilder local starts from TextBuilderNew in an immutable binding at
 // its function's top level; any other handle local refuses a place initializer.
 func SemanticSingleOwnerHandleLocals(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     analysis: SemanticAstArtifactAnalysis,
     ref initializers: SemanticAstInitializerTypeFacts,
     box_builtin: Bool,
@@ -316,7 +316,7 @@ func SemanticHandleStoredLeafVerdict(
 // A named TextBuilder local of the calling function; Finish and Drop also
 // run in the builder's declaration scope and retire it.
 func SemanticSingleOwnerTextBuilderOperation(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     analysis: SemanticAstArtifactAnalysis,
     ref leaf_types: Array<String>,
     ref call: SemanticCallSpineView,
@@ -394,7 +394,7 @@ func SemanticAnchoredHandleArgumentModeVerdict(
 // Every direct builtin call in source order: AllocatorDestroy of a borrowed
 // parameter, and the TextBuilder operations; and every call argument's mode.
 func SemanticSingleOwnerHandleCalls(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     analysis: SemanticAstArtifactAnalysis,
     ref leaf_types: Array<String>,
     box_builtin: Bool,
@@ -524,7 +524,7 @@ func SemanticSingleOwnerTextBuilderRetirement(
 }
 
 func SemanticAstSingleOwnerHandleVerdictFromResolvedFacts(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     analysis: SemanticAstArtifactAnalysis,
     ref initializers: SemanticAstInitializerTypeFacts,
     ref assignment_types: SemanticAstAssignmentTypeFacts,

@@ -171,7 +171,7 @@ func SelfDirProjectionSourceFieldSyntaxId(
 }
 
 func SelfDirDomainTopologyRowsFromArtifact(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     declarations: SelfMirDeclarationRows
 ) -> SelfDirDomainTopologyRows {
     var owner_names: Array<String> = [];

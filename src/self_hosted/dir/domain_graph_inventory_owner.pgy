@@ -74,7 +74,7 @@ func SelfDirGraphInventoryAppendPrimaryNodes(
 }
 
 func SelfDirGraphInventoryAppendRoleEdges(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     rows: SelfMirDeclarationRows,
     node_id: Int,
     declaration: Int,
@@ -131,7 +131,7 @@ func SelfDirGraphInventoryAppendRoleEdges(
 }
 
 func SelfDirGraphInventoryRoleSlotSourceSyntaxId(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     party_source_syntax_id: Int,
     slot_name: String
 ) -> Int {
@@ -158,7 +158,7 @@ func SelfDirGraphInventoryRoleSlotSourceSyntaxId(
 }
 
 func SelfDirGraphInventoryAppendPartyEdges(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     rows: SelfMirDeclarationRows,
     node_id: Int,
     declaration: Int,
@@ -507,7 +507,7 @@ func SelfDirGraphInventoryAppendIntentEdges(
     return true;
 }
 func SelfDirGraphInventoryFactsFromAdmittedFacts(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     rows: SelfMirDeclarationRows,
     intents: SelfDirIntentFacts,
     zone_states: SelfDirZoneStateRows,

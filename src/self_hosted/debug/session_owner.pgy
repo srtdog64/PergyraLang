@@ -145,7 +145,7 @@ func DebugSessionReadCommand(
 }
 
 func DebugSessionShowCurrent(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     state: DebugSessionState
 ) -> Void with caps io_write {
     var provenance: String = "<typed-node>";
@@ -161,7 +161,7 @@ func DebugSessionShowCurrent(
 }
 
 func DebugSessionCommandLine(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     command: String,
     inout state: DebugSessionState
 ) -> Bool with caps io_write {
@@ -220,7 +220,7 @@ func DebugSessionCommandLine(
 }
 
 func DebugSessionPauseAt(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     facts: DebugSourceLocationFacts,
     node_id: Int,
     inout state: DebugSessionState
@@ -253,7 +253,7 @@ func DebugSessionPauseAt(
 }
 
 func DebugSessionWalkNode(
-    artifact: AstTreeArtifact,
+    ref artifact: AstTreeArtifact,
     facts: DebugSourceLocationFacts,
     node_id: Int,
     inout state: DebugSessionState

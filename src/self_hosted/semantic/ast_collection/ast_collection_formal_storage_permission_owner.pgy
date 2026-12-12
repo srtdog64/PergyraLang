@@ -67,7 +67,7 @@ func SemanticAstCollectionStorageMutationCall(
 }
 
 func SemanticAstCollectionOwnFormalStatementMutationUnproved(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref statements: SemanticAstStatementFacts, ref assignments: SemanticAstAssignmentFacts,
     function_id: Int, syntax_id: Int, lane: Int,
     ref graph: SemanticExpressionGraphFacts, root: Int,
