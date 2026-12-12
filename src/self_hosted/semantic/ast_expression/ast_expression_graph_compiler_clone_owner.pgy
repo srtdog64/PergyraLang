@@ -33,23 +33,28 @@ func SemanticExpressionGraphCompilerCloneLandingsReady(
     if !facts.ok || ArrayLength(facts.arena.compiler_clone_kinds) != count {
         return false;
     }
+    // The landing nodes are exactly the selected ones: each selected node is
+    // distinct and lands, and as many nodes land as were selected.
     var selected: HashMap<String, Int> = MapNew();
     var index: Int = 0;
     while index < ArrayLength(selected_nodes) {
         let node: Int = selected_nodes[index];
+        if node < 0 || node >= count { return false; }
         let key: String = ToString(node);
-        if node < 0 || node >= count || MapHas(selected, key) { return false; }
+        if MapHas(selected, key) ||
+            facts.arena.compiler_clone_kinds[node] != 1 { return false; }
         MapSet(selected, key, 1);
         index = index + 1;
     }
+    var landed: Int = 0;
     var node: Int = 0;
     while node < count {
         let kind: Int = facts.arena.compiler_clone_kinds[node];
-        if kind < 0 || kind > 1 ||
-            (kind == 1) != MapHas(selected, ToString(node)) { return false; }
+        if kind < 0 || kind > 1 { return false; }
+        if kind == 1 { landed = landed + 1; }
         node = node + 1;
     }
-    return true;
+    return landed == ArrayLength(selected_nodes);
 }
 
 func SemanticExpressionGraphCompilerCloneAt(
