@@ -180,14 +180,18 @@ func SemanticAstCollectionExclusiveWholeCarriedFieldForFormal(
     let carried_count: Int = SemanticAstCollectionExclusiveCopyCount(
         carrying, Concat("cn:", formal_key));
     if carried_count <= 0 { return invalid; }
+    // `carrying` does not change here, so each carried path is read once,
+    // under the same key, and the loops below read the list.
+    let carried_prefix: String = Concat("ci:", Concat(formal_key, ":"));
+    var carried_paths: Array<Int> = [];
     var checked: Int = 0;
     while checked < carried_count {
         let checked_path: Int = MapGet(
-            carrying, Concat("ci:", Concat(formal_key,
-                Concat(":", ToString(checked)))));
+            carrying, Concat(carried_prefix, ToString(checked)));
         if checked_path < 0 || checked_path >= ArrayLength(paths) / 2 {
             return invalid;
         }
+        ArrayPush(carried_paths, checked_path);
         checked = checked + 1;
     }
     // An identity-wide pack is the formal itself. It must contain every
@@ -197,9 +201,7 @@ func SemanticAstCollectionExclusiveWholeCarriedFieldForFormal(
     var identity_whole_rows: Int = 0;
     var identity_carried: Int = 0;
     while identity_carried < carried_count {
-        let identity_path: Int = MapGet(
-            carrying, Concat("ci:", Concat(formal_key,
-                Concat(":", ToString(identity_carried)))));
+        let identity_path: Int = carried_paths[identity_carried];
         let identity_destination: String = paths[2 * identity_path];
         let identity_source: String = paths[2 * identity_path + 1];
         if identity_source == "" {
@@ -222,9 +224,7 @@ func SemanticAstCollectionExclusiveWholeCarriedFieldForFormal(
             var identity_matches: Int = 0;
             identity_carried = 0;
             while identity_carried < carried_count {
-                let identity_path: Int = MapGet(
-                    carrying, Concat("ci:", Concat(formal_key,
-                        Concat(":", ToString(identity_carried)))));
+                let identity_path: Int = carried_paths[identity_carried];
                 if paths[2 * identity_path] == identity_field &&
                     paths[2 * identity_path + 1] == identity_field {
                     identity_matches = identity_matches + 1;
@@ -244,9 +244,7 @@ func SemanticAstCollectionExclusiveWholeCarriedFieldForFormal(
     var whole_rows: Int = 0;
     var carried: Int = 0;
     while carried < carried_count {
-        let path: Int = MapGet(
-            carrying, Concat("ci:", Concat(formal_key,
-                Concat(":", ToString(carried)))));
+        let path: Int = carried_paths[carried];
         if paths[2 * path + 1] == "" {
             if paths[2 * path] == "" ||
                 (result_field != "" && result_field != paths[2 * path]) {
@@ -268,9 +266,7 @@ func SemanticAstCollectionExclusiveWholeCarriedFieldForFormal(
             var matches: Int = 0;
             carried = 0;
             while carried < carried_count {
-                let path: Int = MapGet(
-                    carrying, Concat("ci:", Concat(formal_key,
-                        Concat(":", ToString(carried)))));
+                let path: Int = carried_paths[carried];
                 if path < 0 || path >= ArrayLength(paths) / 2 {
                     return invalid;
                 }
