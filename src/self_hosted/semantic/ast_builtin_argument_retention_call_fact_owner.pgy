@@ -61,11 +61,18 @@ func SemanticAstBuiltinArgumentRetentionRecordResolvedCall(
         lane > AstExpressionLaneAuxiliary() || local_call_ordinal < 0 {
         return false;
     }
+    // Recorded calls ascend by call node: a call is appended only after every
+    // recorded one. The first at or after call_node is found by halving.
     var existing: Int = 0;
-    while existing < ArrayLength(graph.arena.identities.builtin_argument_retention_calls) &&
-        graph.arena.identities.builtin_argument_retention_calls[existing]
-            .call_node < call_node {
-        existing = existing + 1;
+    var after: Int = ArrayLength(graph.arena.identities.builtin_argument_retention_calls);
+    while existing < after {
+        let middle: Int = existing + (after - existing) / 2;
+        if graph.arena.identities.builtin_argument_retention_calls[middle]
+                .call_node < call_node {
+            existing = middle + 1;
+        } else {
+            after = middle;
+        }
     }
     if existing < ArrayLength(graph.arena.identities.builtin_argument_retention_calls) &&
         graph.arena.identities.builtin_argument_retention_calls[existing]
