@@ -14,6 +14,12 @@ func SelfMirLoopBindHeaderBackedgeLocalVersions(
             build, "MIR loop header or backedge snapshots are invalid"
         );
     }
+    // Every phi row of the header is rebound in one rebuild of the use table:
+    // its rows, and their new uses one after another.
+    var phi_rows: Array<Int> = [];
+    var phi_use_starts: Array<Int> = [];
+    var phi_use_counts: Array<Int> = [];
+    var phi_uses: Array<String> = [];
     var instruction_row: Int = build.cfg.blocks.instruction_starts[header];
     let instruction_end: Int = instruction_row +
         build.cfg.blocks.instruction_counts[header];
@@ -34,9 +40,9 @@ func SelfMirLoopBindHeaderBackedgeLocalVersions(
             }
             let use_start: Int =
                 build.cfg.instructions.use_starts[instruction_row];
-            var phi_uses: Array<String> = [
-                build.cfg.instructions.uses[use_start]
-            ];
+            ArrayPush(phi_rows, instruction_row);
+            ArrayPush(phi_use_starts, ArrayLength(phi_uses));
+            ArrayPush(phi_uses, Concat("", build.cfg.instructions.uses[use_start]));
             var backedge_row: Int = 0;
             while backedge_row < ArrayLength(backedges.blocks) {
                 let block: Int = backedges.blocks[backedge_row];
@@ -58,13 +64,15 @@ func SelfMirLoopBindHeaderBackedgeLocalVersions(
                 );
                 backedge_row = backedge_row + 1;
             }
-            build = SelfMirRoutineWithCfg(
-                build, SelfMirCfgSetInstructionUses(
-                    build.cfg, instruction_row, phi_uses
-                )
-            );
+            ArrayPush(phi_use_counts,
+                ArrayLength(phi_uses) - phi_use_starts[ArrayLength(phi_use_starts) - 1]);
         }
         instruction_row = instruction_row + 1;
     }
-    return build;
+    if ArrayLength(phi_rows) == 0 { return build; }
+    return SelfMirRoutineWithCfg(
+        build, SelfMirCfgSetInstructionUses(
+            build.cfg, phi_rows, phi_use_starts, phi_use_counts, phi_uses
+        )
+    );
 }

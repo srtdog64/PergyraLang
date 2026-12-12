@@ -2,28 +2,50 @@
 
 import "program_fact_owner.pgy";
 
+// Replaces the uses of each instruction row in `rows` in one rebuild of the
+// use table. `rows` ascend; rows[k] takes the replacement uses
+// replacement[replacement_starts[k] .. + replacement_counts[k]). Every other
+// row keeps its uses. An out-of-range or unordered edit list changes nothing.
 func SelfMirCfgSetInstructionUses(
     cfg: SelfMirCfgRows,
-    instruction_index: Int,
-    replacement: Array<String>
+    ref rows: Array<Int>,
+    ref replacement_starts: Array<Int>,
+    ref replacement_counts: Array<Int>,
+    ref replacement: Array<String>
 ) -> SelfMirCfgRows {
     let instruction_count: Int = ArrayLength(cfg.instructions.ids);
-    if instruction_index < 0 || instruction_index >= instruction_count {
+    let edit_count: Int = ArrayLength(rows);
+    if edit_count == 0 || ArrayLength(replacement_starts) != edit_count ||
+        ArrayLength(replacement_counts) != edit_count {
         return cfg;
+    }
+    var edit: Int = 0;
+    while edit < edit_count {
+        if rows[edit] < 0 || rows[edit] >= instruction_count ||
+            (edit > 0 && rows[edit] <= rows[edit - 1]) ||
+            replacement_starts[edit] < 0 || replacement_counts[edit] < 0 ||
+            replacement_starts[edit] + replacement_counts[edit] >
+                ArrayLength(replacement) {
+            return cfg;
+        }
+        edit = edit + 1;
     }
     var use_starts: Array<Int> = [];
     var use_counts: Array<Int> = [];
     var uses: Array<String> = [];
+    edit = 0;
     var row: Int = 0;
     while row < instruction_count {
         ArrayPush(use_starts, ArrayLength(uses));
-        if row == instruction_index {
-            ArrayPush(use_counts, ArrayLength(replacement));
+        if edit < edit_count && rows[edit] == row {
+            ArrayPush(use_counts, replacement_counts[edit]);
             var replacement_i: Int = 0;
-            while replacement_i < ArrayLength(replacement) {
-                ArrayPush(uses, Concat("", replacement[replacement_i]));
+            while replacement_i < replacement_counts[edit] {
+                ArrayPush(uses, Concat("",
+                    replacement[replacement_starts[edit] + replacement_i]));
                 replacement_i = replacement_i + 1;
             }
+            edit = edit + 1;
         } else {
             let old_start: Int = cfg.instructions.use_starts[row];
             let old_count: Int = cfg.instructions.use_counts[row];
