@@ -411,12 +411,35 @@ func SelfMirFunctionBodyBlock(
 func SelfMirTypeIsNominal(
     ref input: SelfMirRoutineInput, type_name: String
 ) -> Bool {
-    var i: Int = 0;
-    while i < SemanticAstNominalConstructorCount(input.analysis.constructors) {
-        if input.analysis.constructors.names[i] == type_name { return true; }
-        i = i + 1;
+    // The constructor facts count the rows of each name once, when they are
+    // built; their table answers for every row, and its first row must carry
+    // the name. In verification mode the answer is compared with the scan.
+    let count: Int = SemanticAstNominalConstructorCount(input.analysis.constructors);
+    if ArrayLength(input.analysis.constructors.names) != count {
+        Die("MIR nominal type test reads misaligned constructor rows");
     }
-    return false;
+    let nominal: Bool = SemanticCallableNameTableValue(
+        input.analysis.constructors.name_row_counts, type_name) >= 1;
+    if nominal {
+        let first: Int = SemanticCallableNameTableValue(
+            input.analysis.constructors.name_first_rows, type_name);
+        if first < 0 || first >= count ||
+            input.analysis.constructors.names[first] != type_name {
+            Die(Concat("MIR nominal type test reads a stale constructor name table for ", type_name));
+        }
+    }
+    if input.verify_reuse {
+        var scanned: Bool = false;
+        var i: Int = 0;
+        while i < count && !scanned {
+            scanned = input.analysis.constructors.names[i] == type_name;
+            i = i + 1;
+        }
+        if scanned != nominal {
+            Die(Concat("MIR nominal type test differs from the constructor row scan for ", type_name));
+        }
+    }
+    return nominal;
 }
 
 // The ids are pre-order when, visiting them in order, every node's parent is
