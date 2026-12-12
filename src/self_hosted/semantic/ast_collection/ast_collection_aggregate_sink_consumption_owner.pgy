@@ -42,17 +42,17 @@ func SemanticAstCollectionAggregateSinkPlaceForNode(
     ref surfaces: SemanticAstExpressionSurfaceFacts,
     function_id: Int, syntax_id: Int, node: Int
 ) -> SemanticAstCollectionAggregateSinkPlace {
-    var reversed: Array<Int> = [];
     var chain: Array<Int> = [];
     var current: Int = node;
     var member: SemanticMemberAccessView = SemanticMemberAccessViewFromGraph(surfaces.expression_graph, current);
-    while member.ok && ArrayLength(reversed) < 64 {
-        ArrayPush(reversed, member.member_node);
+    while member.ok && ArrayLength(chain) < 64 {
+        ArrayPush(chain, member.member_node);
         current = member.receiver_node;
         member = SemanticMemberAccessViewFromGraph(surfaces.expression_graph, current);
     }
-    var index: Int = ArrayLength(reversed) - 1;
-    while index >= 0 { ArrayPush(chain, reversed[index]); index = index - 1; }
+    // The walk meets the outermost member first; the chain lists the
+    // members from the root.
+    ArrayReverse(chain);
     let kind: Option<Int> = SemanticExpressionGraphNodeKind(surfaces.expression_graph, current);
     if !IsSome(kind) || member.ok {
         return SemanticAstCollectionAggregateSinkPlace(false, false, 0, -1, -1, chain);
