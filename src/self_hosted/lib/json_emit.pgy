@@ -1,12 +1,17 @@
 // Shared JSON emission primitives for self-hosted fact-shaped tools.
 
 import "string_window_within.pgy";
+
+// The escape token for the byte at `index`, or "" when the byte is written
+// as is. The byte is read once; outside the window the code is -1, which no
+// token matches.
 func JsonEscapeTokenAt(value: String, value_extent: Int, length: Int, index: Int) -> String {
-    if StringWindowSubEquals(value, value_extent, length, index, 1, "\"") { return "\\\""; }
-    if StringWindowSubEquals(value, value_extent, length, index, 1, "\\") { return "\\\\"; }
-    if StringWindowSubEquals(value, value_extent, length, index, 1, "\n") { return "\\n"; }
-    if StringWindowSubEquals(value, value_extent, length, index, 1, "\r") { return "\\r"; }
-    if StringWindowSubEquals(value, value_extent, length, index, 1, "\t") { return "\\t"; }
+    let code: Int = StringWindowCharCode(value, value_extent, length, index);
+    if code == 34 { return "\\\""; }
+    if code == 92 { return "\\\\"; }
+    if code == 10 { return "\\n"; }
+    if code == 13 { return "\\r"; }
+    if code == 9 { return "\\t"; }
     return "";
 }
 
