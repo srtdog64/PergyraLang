@@ -172,10 +172,21 @@ func SemanticAstGenericSpecializationFactsFromAdmittedBody(
             actual_type_names
         );
     }
+    // Each call is read at its call node. A call argument row's spine view
+    // names the same call node and generic actuals, and the call node is the
+    // first of its spine in node order, so the argument rows add nothing.
     var node_id: Int = 0;
     while node_id < SemanticExpressionGraphArenaNodeCount(
         expression_surfaces.expression_graph.arena
     ) {
+        let scan_kind: Option<Int> = SemanticExpressionGraphNodeKind(
+            expression_surfaces.expression_graph, node_id
+        );
+        if !IsSome(scan_kind) ||
+            UnwrapOption(scan_kind) != AstExpressionNodeCall() {
+            node_id = node_id + 1;
+            continue;
+        }
         let view: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
             expression_surfaces.expression_graph, node_id
         );
@@ -498,6 +509,14 @@ func SemanticAstGenericSpecializationFactsFromAdmittedBody(
     while node_id < SemanticExpressionGraphArenaNodeCount(
         expression_surfaces.expression_graph.arena
     ) {
+        let scan_kind: Option<Int> = SemanticExpressionGraphNodeKind(
+            expression_surfaces.expression_graph, node_id
+        );
+        if !IsSome(scan_kind) ||
+            UnwrapOption(scan_kind) != AstExpressionNodeCall() {
+            node_id = node_id + 1;
+            continue;
+        }
         let view: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
             expression_surfaces.expression_graph, node_id
         );
