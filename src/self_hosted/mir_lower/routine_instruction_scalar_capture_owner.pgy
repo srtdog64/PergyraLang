@@ -37,6 +37,14 @@ struct MirRoutineInstructionScalarCapture {
     let machine_contact_end: Int;
     let machine_layer_start: Int;
     let machine_layer_end: Int;
+    // The first value of each runtime-call ABI field, as the resource row
+    // check reads it, or -1 when the field is absent.
+    let runtime_abi_required_start: Int;
+    let runtime_abi_required_end: Int;
+    let runtime_abi_start: Int;
+    let runtime_abi_end: Int;
+    let runtime_abi_aux_start: Int;
+    let runtime_abi_aux_end: Int;
 }
 
 func InvalidMirRoutineInstructionScalarCapture(
@@ -46,7 +54,8 @@ func InvalidMirRoutineInstructionScalarCapture(
         0 - 1, 0 - 1, 0 - 1, 0 - 1,
         0 - 1, 0 - 1, 0 - 1, 0 - 1,
         0 - 1, 0 - 1, 0 - 1, 0 - 1,
-        "", "", 0 - 1, 0 - 1, 0 - 1, 0 - 1
+        "", "", 0 - 1, 0 - 1, 0 - 1, 0 - 1,
+        0 - 1, 0 - 1, 0 - 1, 0 - 1, 0 - 1, 0 - 1
     );
 }
 
@@ -103,6 +112,12 @@ func MirRoutineInstructionScalarCaptureWithin(
     var machine_layer_start: Int = 0 - 1;
     var machine_layer_end: Int = 0 - 1;
     var machine_layer_seen: Bool = false;
+    var runtime_abi_required_start: Int = 0 - 1;
+    var runtime_abi_required_end: Int = 0 - 1;
+    var runtime_abi_start: Int = 0 - 1;
+    var runtime_abi_end: Int = 0 - 1;
+    var runtime_abi_aux_start: Int = 0 - 1;
+    var runtime_abi_aux_end: Int = 0 - 1;
     var abi_fields_unique: Bool = true;
     var expect_member: Bool = true;
     var after_comma: Bool = false;
@@ -138,7 +153,10 @@ func MirRoutineInstructionScalarCaptureWithin(
                 expr1_graph_start, expr1_graph_end,
                 kind, source_type,
                 machine_contact_start, machine_contact_end,
-                machine_layer_start, machine_layer_end
+                machine_layer_start, machine_layer_end,
+                runtime_abi_required_start, runtime_abi_required_end,
+                runtime_abi_start, runtime_abi_end,
+                runtime_abi_aux_start, runtime_abi_aux_end
             );
         }
         if !expect_member {
@@ -219,6 +237,19 @@ func MirRoutineInstructionScalarCaptureWithin(
         let is_abi_layout: Bool =
             (key_has_escape || raw_key_length == 10) &&
             JsonObjectKeyEqualsWithin(json, json_extent, i, key_end, "abi_layout");
+        let is_runtime_abi_required: Bool =
+            (key_has_escape || raw_key_length == 25) &&
+            JsonObjectKeyEqualsWithin(
+                json, json_extent, i, key_end, "runtime_call_abi_required"
+            );
+        let is_runtime_abi: Bool =
+            (key_has_escape || raw_key_length == 16) &&
+            JsonObjectKeyEqualsWithin(json, json_extent, i, key_end, "runtime_call_abi");
+        let is_runtime_abi_aux: Bool =
+            (key_has_escape || raw_key_length == 20) &&
+            JsonObjectKeyEqualsWithin(
+                json, json_extent, i, key_end, "runtime_call_abi_aux"
+            );
         i = JsonSkipWhitespaceWithin(json, json_extent, key_end, end);
         if i >= end || JsonCharCodeAt(json, json_extent, end, i) != JsonAsciiCode(":") {
             return InvalidMirRoutineInstructionScalarCapture();
@@ -351,6 +382,20 @@ func MirRoutineInstructionScalarCaptureWithin(
                 machine_layer_end = value_end;
                 machine_layer_seen = true;
             }
+        }
+        // The resource row check reads the first occurrence of each field,
+        // as a field lookup over the same span does.
+        if is_runtime_abi_required && runtime_abi_required_start < 0 {
+            runtime_abi_required_start = i;
+            runtime_abi_required_end = value_end;
+        }
+        if is_runtime_abi && runtime_abi_start < 0 {
+            runtime_abi_start = i;
+            runtime_abi_end = value_end;
+        }
+        if is_runtime_abi_aux && runtime_abi_aux_start < 0 {
+            runtime_abi_aux_start = i;
+            runtime_abi_aux_end = value_end;
         }
         i = value_end;
         expect_member = false;

@@ -5,6 +5,7 @@
 import "json_fact_read.pgy";
 import "machine_layer_fact_owner.pgy";
 import "routine_instruction_view_owner.pgy";
+import "routine_instruction_scalar_capture_owner.pgy";
 import "../mir/runtime_call_abi_fact_owner.pgy";
 import "../compiler/runtime_call_abi_structured_fact_owner.pgy";
 import "../compiler/runtime_value_call_abi_owner.pgy";
@@ -77,25 +78,25 @@ func MirResourceRuntimeAuxRowFactReady(
             domain, type_name, operation);
 }
 
+// `scalar` is the admitted one-pass capture of the same instruction span:
+// its name and the first span of each runtime-call ABI field are what a
+// field lookup over that span finds.
 func MirResourceRuntimeRowFactReady(
     ref routines: MirProgramRoutineIndex,
-    instruction_view: MirRoutineInstructionView
+    instruction_view: MirRoutineInstructionView,
+    scalar: MirRoutineInstructionScalarCapture
 ) -> Bool {
-    if !instruction_view.valid { return false; }
+    if !instruction_view.valid || !scalar.valid { return false; }
     let inst_start: Int = instruction_view.start;
     let inst_end: Int = instruction_view.end;
-    var required_bounds: Array<Int> = [0, 0];
-    let required: Bool = MirObjectFieldValueBoundsAtBounds(
-        routines.source_json, routines.source_json_extent, inst_start, inst_end,
-        "runtime_call_abi_required", required_bounds);
+    let required: Bool = scalar.runtime_abi_required_start >= 0;
     if required && !JsonObjectBoolFieldEqualsWithin(
         routines.source_json, routines.source_json_extent, inst_start, inst_end,
         "runtime_call_abi_required", true
     ) {
         return false;
     }
-    let operation: String = MirObjectStringFactAtBounds(
-        routines.source_json, routines.source_json_extent, inst_start, inst_end, "name");
+    let operation: String = scalar.name;
     let machine_operation: String =
         MirMachineLayerInstructionRuntimeOperationAtBounds(
             routines.source_json, routines.source_json_extent, instruction_view.machine_layer_start,
@@ -104,9 +105,8 @@ func MirResourceRuntimeRowFactReady(
     if !MirResourceRuntimeRowRequired(expected_operation) {
         expected_operation = machine_operation;
     }
-    var row_bounds: Array<Int> = [0, 0];
-    let has_row: Bool = MirObjectFieldValueBoundsAtBounds(
-        routines.source_json, routines.source_json_extent, inst_start, inst_end, "runtime_call_abi", row_bounds);
+    let has_row: Bool = scalar.runtime_abi_start >= 0;
+    let row_bounds: Array<Int> = [scalar.runtime_abi_start, scalar.runtime_abi_end];
     if !MirResourceRuntimeRowRequired(expected_operation) {
         if has_row && row_bounds[0] < row_bounds[1] &&
             JsonCharCodeAt(routines.source_json, routines.source_json_extent, row_bounds[1], row_bounds[0]) ==
@@ -115,9 +115,8 @@ func MirResourceRuntimeRowFactReady(
                 routines.source_json, routines.source_json_extent, row_bounds[0], row_bounds[1], "operation");
         }
     }
-    var aux_bounds: Array<Int> = [0, 0];
-    let has_aux: Bool = MirObjectFieldValueBoundsAtBounds(
-        routines.source_json, routines.source_json_extent, inst_start, inst_end, "runtime_call_abi_aux", aux_bounds);
+    let has_aux: Bool = scalar.runtime_abi_aux_start >= 0;
+    let aux_bounds: Array<Int> = [scalar.runtime_abi_aux_start, scalar.runtime_abi_aux_end];
     if has_row && row_bounds[0] < row_bounds[1] &&
         JsonCharCodeAt(routines.source_json, routines.source_json_extent, row_bounds[1], row_bounds[0]) ==
             JsonAsciiCode("{") {

@@ -66,5 +66,8 @@ func DirectMirRoutineInstanceInstructionCapture(
         source.abi_layout_required_start, source.abi_layout_required_end, source.abi_layout_start, source.abi_layout_end,
         source.expr0_graph_start, source.expr0_graph_end, source.expr1_graph_start, source.expr1_graph_end,
         source.kind, source.source_type, source.machine_contact_start, source.machine_contact_end,
-        source.machine_layer_start, source.machine_layer_end);
+        source.machine_layer_start, source.machine_layer_end,
+        source.runtime_abi_required_start, source.runtime_abi_required_end,
+        source.runtime_abi_start, source.runtime_abi_end,
+        source.runtime_abi_aux_start, source.runtime_abi_aux_end);
 }

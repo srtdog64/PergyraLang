@@ -46,7 +46,7 @@ func DirectMirRoutineInstanceGraphInput(
         original.expr0s, original.expr1s, original.arg0s,
         original.arg1s, original.slot_anchors, abi_types,
         original.abi_type_values_ready, original.abi_layout_bounds, original.match_variants,
-        original.block_phi_prefix_counts, original.block_branch_global_rows, original.block_has_conditional_branch);
+        original.runtime_abi_bounds, original.block_phi_prefix_counts, original.block_branch_global_rows, original.block_has_conditional_branch);
     let typed: MirRoutineFactIndex = MirRoutineFactIndex(
         index.valid, index.validation_stage, index.loop_flow_facts_valid,
         index.routine_start, index.routine_end, index.block_starts,
