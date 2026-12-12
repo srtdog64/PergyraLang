@@ -404,7 +404,7 @@ func SemanticAstNominalConstructorIndexForNode(ref facts: SemanticAstNominalCons
     return None;
 }
 func SemanticAstNominalConstructorNameAt(
-    facts: SemanticAstNominalConstructorFacts, constructor_index: Int
+    ref facts: SemanticAstNominalConstructorFacts, constructor_index: Int
 ) -> Option<String> {
     if !facts.ok || constructor_index < 0 ||
         constructor_index >= SemanticAstNominalConstructorCount(facts) {
@@ -412,7 +412,7 @@ func SemanticAstNominalConstructorNameAt(
     }
     return Some(facts.names[constructor_index]);
 }
-func SemanticAstNominalConstructorFieldCountAt(facts: SemanticAstNominalConstructorFacts, constructor_index: Int) -> Option<Int> {
+func SemanticAstNominalConstructorFieldCountAt(ref facts: SemanticAstNominalConstructorFacts, constructor_index: Int) -> Option<Int> {
     if !facts.ok || constructor_index < 0 ||
         constructor_index >= SemanticAstNominalConstructorCount(facts) {
         return None;

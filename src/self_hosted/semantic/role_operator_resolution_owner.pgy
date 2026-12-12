@@ -92,7 +92,7 @@ func SemanticRoleOperatorSignatureShapeAt(
 }
 
 func SemanticRoleOperatorAbilitySignatureIndex(
-    roles: SemanticAstRoleFacts,
+    ref roles: SemanticAstRoleFacts,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ability_name: String,
     method_name: String
@@ -134,7 +134,7 @@ func SemanticRoleOperatorResolutionForNode(
     ref graph: SemanticExpressionGraphFacts,
     node_id: Int,
     ref constructors: SemanticAstNominalConstructorFacts,
-    roles: SemanticAstRoleFacts,
+    ref roles: SemanticAstRoleFacts,
     ref signatures: SemanticAstFunctionSignatureFacts,
     names: Array<String>,
     types: Array<String>,

@@ -7,12 +7,12 @@ import "ast_initializer_type_fact_owner.pgy";
 func SemanticAstInitializerTypeFactsFromAdmittedArtifactWithIterationRowsUsingFunctionTables(
     ref artifact: AstTreeArtifact,
     signatures: SemanticAstFunctionSignatureFacts,
-    constructors: SemanticAstNominalConstructorFacts,
+    ref constructors: SemanticAstNominalConstructorFacts,
     locals: SemanticAstLocalBindingFacts,
     ref statements: SemanticAstStatementFacts,
     ref expression_surfaces: SemanticAstExpressionSurfaceFacts,
-    enum_facts: SemanticAstEnumFacts,
-    function_scopes: SemanticAstFunctionScopeFacts,
+    ref enum_facts: SemanticAstEnumFacts,
+    ref function_scopes: SemanticAstFunctionScopeFacts,
     iteration_node_ids: Array<Int>,
     iteration_function_node_ids: Array<Int>,
     iteration_binding_names: Array<String>,
@@ -20,7 +20,7 @@ func SemanticAstInitializerTypeFactsFromAdmittedArtifactWithIterationRowsUsingFu
     iteration_verified: Array<Int>,
     base_facts: SemanticAstInitializerTypeFacts,
     reuse_unaffected: Bool,
-    function_tables: SemanticAstExpressionFunctionTableFacts
+    ref function_tables: SemanticAstExpressionFunctionTableFacts
 ) -> SemanticAstInitializerTypeFacts {
     return SemanticAstInitializerTypeFactsFromAdmittedArtifactWithIterationRowsObservedWithFunctionTables(
         artifact, signatures, constructors, locals, statements,
@@ -45,7 +45,7 @@ func SemanticAstInitializerTypeFactsFromArtifactWithIterationRowsUsingFunctionTa
     iteration_verified: Array<Int>,
     base_facts: SemanticAstInitializerTypeFacts,
     reuse_unaffected: Bool,
-    function_tables: SemanticAstExpressionFunctionTableFacts
+    ref function_tables: SemanticAstExpressionFunctionTableFacts
 ) -> SemanticAstInitializerTypeFacts {
     return SemanticAstInitializerTypeFactsFromArtifactWithIterationRowsObservedWithFunctionTables(
         artifact, signatures, constructors, locals, expression_surfaces,
@@ -58,14 +58,14 @@ func SemanticAstInitializerTypeFactsFromArtifactWithIterationRowsUsingFunctionTa
 func SemanticAstInitializerTypeFactsFromAdmittedArtifactObservedWithFunctionTables(
     ref artifact: AstTreeArtifact,
     signatures: SemanticAstFunctionSignatureFacts,
-    constructors: SemanticAstNominalConstructorFacts,
+    ref constructors: SemanticAstNominalConstructorFacts,
     locals: SemanticAstLocalBindingFacts,
     ref statements: SemanticAstStatementFacts,
     ref expression_surfaces: SemanticAstExpressionSurfaceFacts,
-    enum_facts: SemanticAstEnumFacts,
-    function_scopes: SemanticAstFunctionScopeFacts,
+    ref enum_facts: SemanticAstEnumFacts,
+    ref function_scopes: SemanticAstFunctionScopeFacts,
     observe_pressure: Bool,
-    function_tables: SemanticAstExpressionFunctionTableFacts
+    ref function_tables: SemanticAstExpressionFunctionTableFacts
 ) -> SemanticAstInitializerTypeFacts {
     let empty_ints: Array<Int> = [];
     let empty_strings: Array<String> = [];
@@ -86,7 +86,7 @@ func SemanticAstInitializerTypeFactsFromArtifactObservedWithFunctionTables(
     locals: SemanticAstLocalBindingFacts,
     ref expression_surfaces: SemanticAstExpressionSurfaceFacts,
     observe_pressure: Bool,
-    function_tables: SemanticAstExpressionFunctionTableFacts
+    ref function_tables: SemanticAstExpressionFunctionTableFacts
 ) -> SemanticAstInitializerTypeFacts {
     let empty_ints: Array<Int> = [];
     let empty_strings: Array<String> = [];

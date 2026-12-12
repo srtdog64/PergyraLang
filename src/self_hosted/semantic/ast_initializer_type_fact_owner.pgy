@@ -69,12 +69,12 @@ func SemanticAstInitializerTypePressureRow(
 func SemanticAstInitializerTypeFactsFromAdmittedArtifactWithIterationRowsObservedWithFunctionTables(
     ref artifact: AstTreeArtifact,
     signatures: SemanticAstFunctionSignatureFacts,
-    constructors: SemanticAstNominalConstructorFacts,
+    ref constructors: SemanticAstNominalConstructorFacts,
     locals: SemanticAstLocalBindingFacts,
     ref statements: SemanticAstStatementFacts,
     ref expression_surfaces: SemanticAstExpressionSurfaceFacts,
-    enum_facts: SemanticAstEnumFacts,
-    function_scopes: SemanticAstFunctionScopeFacts,
+    ref enum_facts: SemanticAstEnumFacts,
+    ref function_scopes: SemanticAstFunctionScopeFacts,
     iteration_node_ids: Array<Int>,
     iteration_function_node_ids: Array<Int>,
     iteration_binding_names: Array<String>,
@@ -83,7 +83,7 @@ func SemanticAstInitializerTypeFactsFromAdmittedArtifactWithIterationRowsObserve
     base_facts: SemanticAstInitializerTypeFacts,
     reuse_unaffected: Bool,
     observe_pressure: Bool,
-    function_tables: SemanticAstExpressionFunctionTableFacts
+    ref function_tables: SemanticAstExpressionFunctionTableFacts
 ) -> SemanticAstInitializerTypeFacts {
     SemanticAstInitializerTypePressureStage(
         observe_pressure, "admitted:start"
@@ -366,7 +366,7 @@ func SemanticAstInitializerTypeFactsFromArtifactWithIterationRowsObservedWithFun
     base_facts: SemanticAstInitializerTypeFacts,
     reuse_unaffected: Bool,
     observe_pressure: Bool,
-    function_tables: SemanticAstExpressionFunctionTableFacts
+    ref function_tables: SemanticAstExpressionFunctionTableFacts
 ) -> SemanticAstInitializerTypeFacts {
     SemanticAstInitializerTypePressureStage(observe_pressure, "ready:start");
     if !AstTreeArtifactReady(artifact) ||
@@ -487,7 +487,7 @@ func SemanticAstInitializerTypeFactsFromArtifact(
 }
 
 func SemanticAstInitializerTypeCount(
-    facts: SemanticAstInitializerTypeFacts
+    ref facts: SemanticAstInitializerTypeFacts
 ) -> Int {
     return ArrayLength(facts.node_ids);
 }

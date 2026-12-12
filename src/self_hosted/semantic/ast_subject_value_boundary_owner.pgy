@@ -19,8 +19,8 @@ func SemanticAstSubjectValueBoundaryFromFacts(
     ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
-    locals: SemanticAstLocalBindingFacts,
-    initializers: SemanticAstInitializerTypeFacts,
+    ref locals: SemanticAstLocalBindingFacts,
+    ref initializers: SemanticAstInitializerTypeFacts,
     surfaces: SemanticAstExpressionSurfaceFacts
 ) -> SemanticAstBodyVerdict {
     if !SemanticAstSignatureRowsAdmittedReady(artifact, signatures) ||

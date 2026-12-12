@@ -53,11 +53,11 @@ func SemanticAstStatementTypeFactsFromArtifact(
     artifact: AstTreeArtifact,
     signatures: SemanticAstFunctionSignatureFacts,
     constructors: SemanticAstNominalConstructorFacts,
-    locals: SemanticAstLocalBindingFacts,
-    initializer_types: SemanticAstInitializerTypeFacts,
+    ref locals: SemanticAstLocalBindingFacts,
+    ref initializer_types: SemanticAstInitializerTypeFacts,
     expression_surfaces: SemanticAstExpressionSurfaceFacts,
     iteration_types: SemanticAstIterationTypeFacts,
-    statements: SemanticAstStatementFacts,
+    ref statements: SemanticAstStatementFacts,
     function_tables: SemanticAstExpressionFunctionTableFacts
 ) -> SemanticAstStatementTypeFacts {
     if !AstTreeArtifactReady(artifact) {
@@ -121,15 +121,15 @@ func SemanticAstStatementTypeFactsFromArtifact(
 func SemanticAstStatementTypeFactsFromAdmittedArtifact(
     ref artifact: AstTreeArtifact,
     signatures: SemanticAstFunctionSignatureFacts,
-    constructors: SemanticAstNominalConstructorFacts,
-    locals: SemanticAstLocalBindingFacts,
-    initializer_types: SemanticAstInitializerTypeFacts,
-    expression_surfaces: SemanticAstExpressionSurfaceFacts,
+    ref constructors: SemanticAstNominalConstructorFacts,
+    ref locals: SemanticAstLocalBindingFacts,
+    ref initializer_types: SemanticAstInitializerTypeFacts,
+    ref expression_surfaces: SemanticAstExpressionSurfaceFacts,
     iteration_types: SemanticAstIterationTypeFacts,
-    statements: SemanticAstStatementFacts,
-    enum_facts: SemanticAstEnumFacts,
-    role_facts: SemanticAstRoleFacts,
-    function_scopes: SemanticAstFunctionScopeFacts,
+    ref statements: SemanticAstStatementFacts,
+    ref enum_facts: SemanticAstEnumFacts,
+    ref role_facts: SemanticAstRoleFacts,
+    ref function_scopes: SemanticAstFunctionScopeFacts,
     function_tables: SemanticAstExpressionFunctionTableFacts
 ) -> SemanticAstStatementTypeFacts {
     var node_ids: Array<Int> = [];

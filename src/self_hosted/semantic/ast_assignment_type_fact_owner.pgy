@@ -53,13 +53,13 @@ func SemanticAstAssignmentTypeFactsFromArtifact(
     artifact: AstTreeArtifact,
     signatures: SemanticAstFunctionSignatureFacts,
     constructors: SemanticAstNominalConstructorFacts,
-    locals: SemanticAstLocalBindingFacts,
-    initializer_types: SemanticAstInitializerTypeFacts,
-    statements: SemanticAstStatementFacts,
+    ref locals: SemanticAstLocalBindingFacts,
+    ref initializer_types: SemanticAstInitializerTypeFacts,
+    ref statements: SemanticAstStatementFacts,
     expression_surfaces: SemanticAstExpressionSurfaceFacts,
     iteration_types: SemanticAstIterationTypeFacts,
-    assignments: SemanticAstAssignmentFacts,
-    enum_facts: SemanticAstEnumFacts,
+    ref assignments: SemanticAstAssignmentFacts,
+    ref enum_facts: SemanticAstEnumFacts,
     function_tables: SemanticAstExpressionFunctionTableFacts
 ) -> SemanticAstAssignmentTypeFacts {
     if !AstTreeArtifactReady(artifact) { return SemanticAstAssignmentTypeStructuralError(artifact, "AstTreeArtifact"); }
@@ -85,15 +85,15 @@ func SemanticAstAssignmentTypeFactsFromArtifact(
 func SemanticAstAssignmentTypeFactsFromAdmittedArtifact(
     ref artifact: AstTreeArtifact,
     signatures: SemanticAstFunctionSignatureFacts,
-    constructors: SemanticAstNominalConstructorFacts,
-    locals: SemanticAstLocalBindingFacts,
-    initializer_types: SemanticAstInitializerTypeFacts,
-    statements: SemanticAstStatementFacts,
-    expression_surfaces: SemanticAstExpressionSurfaceFacts,
+    ref constructors: SemanticAstNominalConstructorFacts,
+    ref locals: SemanticAstLocalBindingFacts,
+    ref initializer_types: SemanticAstInitializerTypeFacts,
+    ref statements: SemanticAstStatementFacts,
+    ref expression_surfaces: SemanticAstExpressionSurfaceFacts,
     iteration_types: SemanticAstIterationTypeFacts,
-    assignments: SemanticAstAssignmentFacts,
-    enum_facts: SemanticAstEnumFacts,
-    function_scopes: SemanticAstFunctionScopeFacts,
+    ref assignments: SemanticAstAssignmentFacts,
+    ref enum_facts: SemanticAstEnumFacts,
+    ref function_scopes: SemanticAstFunctionScopeFacts,
     function_tables: SemanticAstExpressionFunctionTableFacts
 ) -> SemanticAstAssignmentTypeFacts {
     var node_ids: Array<Int> = [];
@@ -452,12 +452,12 @@ func SemanticAstAssignmentTypeFactsMatchArtifact(
     artifact: AstTreeArtifact,
     signatures: SemanticAstFunctionSignatureFacts,
     constructors: SemanticAstNominalConstructorFacts,
-    locals: SemanticAstLocalBindingFacts,
-    initializer_types: SemanticAstInitializerTypeFacts,
-    statements: SemanticAstStatementFacts,
+    ref locals: SemanticAstLocalBindingFacts,
+    ref initializer_types: SemanticAstInitializerTypeFacts,
+    ref statements: SemanticAstStatementFacts,
     expression_surfaces: SemanticAstExpressionSurfaceFacts,
     iteration_types: SemanticAstIterationTypeFacts,
-    assignments: SemanticAstAssignmentFacts,
+    ref assignments: SemanticAstAssignmentFacts,
     enum_facts: SemanticAstEnumFacts,
     facts: SemanticAstAssignmentTypeFacts
 ) -> Bool {

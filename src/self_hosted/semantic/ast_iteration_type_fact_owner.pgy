@@ -52,7 +52,7 @@ func SemanticAstIterationTypeStructuralError(
 }
 
 func SemanticAstIterationCollectionIsBoundIdentifier(
-    expression_surfaces: SemanticAstExpressionSurfaceFacts,
+    ref expression_surfaces: SemanticAstExpressionSurfaceFacts,
     node_id: Int,
     names: Array<String>
 ) -> Bool {
@@ -132,13 +132,13 @@ func SemanticAstIterationSeedVisibleRows(
 func SemanticAstIterationTypeFactsFromAdmittedArtifactWithFunctionTables(
     ref artifact: AstTreeArtifact,
     signatures: SemanticAstFunctionSignatureFacts,
-    constructors: SemanticAstNominalConstructorFacts,
-    locals: SemanticAstLocalBindingFacts,
-    initializer_types: SemanticAstInitializerTypeFacts,
-    statements: SemanticAstStatementFacts,
-    expression_surfaces: SemanticAstExpressionSurfaceFacts,
+    ref constructors: SemanticAstNominalConstructorFacts,
+    ref locals: SemanticAstLocalBindingFacts,
+    ref initializer_types: SemanticAstInitializerTypeFacts,
+    ref statements: SemanticAstStatementFacts,
+    ref expression_surfaces: SemanticAstExpressionSurfaceFacts,
     enum_facts: SemanticAstEnumFacts,
-    function_scopes: SemanticAstFunctionScopeFacts,
+    ref function_scopes: SemanticAstFunctionScopeFacts,
     function_tables: SemanticAstExpressionFunctionTableFacts
 ) -> SemanticAstIterationTypeFacts {
     let local_count: Int = SemanticAstLocalBindingCount(locals);
@@ -357,9 +357,9 @@ func SemanticAstIterationTypeFactsFromArtifactWithFunctionTables(
     artifact: AstTreeArtifact,
     signatures: SemanticAstFunctionSignatureFacts,
     constructors: SemanticAstNominalConstructorFacts,
-    locals: SemanticAstLocalBindingFacts,
-    initializer_types: SemanticAstInitializerTypeFacts,
-    statements: SemanticAstStatementFacts,
+    ref locals: SemanticAstLocalBindingFacts,
+    ref initializer_types: SemanticAstInitializerTypeFacts,
+    ref statements: SemanticAstStatementFacts,
     expression_surfaces: SemanticAstExpressionSurfaceFacts,
     enum_facts: SemanticAstEnumFacts,
     function_tables: SemanticAstExpressionFunctionTableFacts
@@ -397,9 +397,9 @@ func SemanticAstIterationTypeFactsFromArtifact(
     artifact: AstTreeArtifact,
     signatures: SemanticAstFunctionSignatureFacts,
     constructors: SemanticAstNominalConstructorFacts,
-    locals: SemanticAstLocalBindingFacts,
-    initializer_types: SemanticAstInitializerTypeFacts,
-    statements: SemanticAstStatementFacts,
+    ref locals: SemanticAstLocalBindingFacts,
+    ref initializer_types: SemanticAstInitializerTypeFacts,
+    ref statements: SemanticAstStatementFacts,
     expression_surfaces: SemanticAstExpressionSurfaceFacts
 ) -> SemanticAstIterationTypeFacts {
     let enum_facts: SemanticAstEnumFacts =
@@ -415,7 +415,7 @@ func SemanticAstIterationTypeFactsFromArtifact(
 }
 
 func SemanticAstIterationTypeCount(
-    facts: SemanticAstIterationTypeFacts
+    ref facts: SemanticAstIterationTypeFacts
 ) -> Int {
     return ArrayLength(facts.node_ids);
 }
@@ -445,9 +445,9 @@ func SemanticAstIterationTypeFactsMatchArtifact(
     artifact: AstTreeArtifact,
     signatures: SemanticAstFunctionSignatureFacts,
     constructors: SemanticAstNominalConstructorFacts,
-    locals: SemanticAstLocalBindingFacts,
-    initializer_types: SemanticAstInitializerTypeFacts,
-    statements: SemanticAstStatementFacts,
+    ref locals: SemanticAstLocalBindingFacts,
+    ref initializer_types: SemanticAstInitializerTypeFacts,
+    ref statements: SemanticAstStatementFacts,
     expression_surfaces: SemanticAstExpressionSurfaceFacts,
     facts: SemanticAstIterationTypeFacts
 ) -> Bool {
@@ -488,7 +488,7 @@ func SemanticAstIterationTypeFactsMatchArtifact(
 
 func SemanticAstIterationTypeFactsReadyForMirProjection(
     ref artifact: AstTreeArtifact,
-    statements: SemanticAstStatementFacts,
+    ref statements: SemanticAstStatementFacts,
     facts: SemanticAstIterationTypeFacts
 ) -> Bool {
     let count: Int = SemanticAstIterationTypeCount(facts);

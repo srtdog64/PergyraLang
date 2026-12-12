@@ -242,7 +242,7 @@ func SemanticAstAssignmentContainsNode(
 func SemanticAstAssignmentFactsMatchArtifact(
     artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
-    facts: SemanticAstAssignmentFacts
+    ref facts: SemanticAstAssignmentFacts
 ) -> Bool {
     let rebuilt: SemanticAstAssignmentFacts =
         SemanticAstAssignmentFactsFromArtifact(artifact, signatures);

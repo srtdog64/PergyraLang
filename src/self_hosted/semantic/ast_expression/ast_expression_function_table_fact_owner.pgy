@@ -14,7 +14,7 @@ struct SemanticAstExpressionFunctionTableFacts {
 }
 
 func SemanticAstExpressionFunctionTableFactsReady(
-    facts: SemanticAstExpressionFunctionTableFacts
+    ref facts: SemanticAstExpressionFunctionTableFacts
 ) -> Bool {
     return facts.ok && ArrayLength(facts.names) == ArrayLength(facts.returns) &&
         ArrayLength(facts.names) == ArrayLength(facts.params);

@@ -5,9 +5,9 @@ import "ast_expression_graph_build_owner.pgy";
 func SemanticBuiltinMemberCallTargetContractReady(
     signatures: SemanticAstFunctionSignatureFacts,
     ref intents: SemanticAstIntentSignatureFacts,
-    constructors: SemanticAstNominalConstructorFacts,
-    enums: SemanticAstEnumFacts,
-    function_tables: SemanticAstExpressionFunctionTableFacts
+    ref constructors: SemanticAstNominalConstructorFacts,
+    ref enums: SemanticAstEnumFacts,
+    ref function_tables: SemanticAstExpressionFunctionTableFacts
 ) -> Bool {
     var kinds: Array<Int> = [];
     var texts: Array<String> = [];

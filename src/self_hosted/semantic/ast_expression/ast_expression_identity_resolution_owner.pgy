@@ -65,7 +65,7 @@ func SemanticAstAnalysisResolveExpressionIdentities(
     inferred_types: Array<String>,
     iteration_types: SemanticAstIterationTypeFacts,
     match_synthetic_graph_root_ids: Array<Int>,
-    function_tables: SemanticAstExpressionFunctionTableFacts,
+    ref function_tables: SemanticAstExpressionFunctionTableFacts,
     ref call_roots: SemanticCallSpineRoots,
     require_carried_identities: Bool,
     inout leaf_type_names: Array<String>,

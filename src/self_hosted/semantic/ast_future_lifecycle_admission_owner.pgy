@@ -154,10 +154,10 @@ func SemanticFutureNode(ref facts: SemanticFutureBindings, inout flow: SemanticF
 
 func SemanticAstFutureLifecycleAdmissionFromFacts(artifact: AstTreeArtifact,
     signatures: SemanticAstFunctionSignatureFacts,
-    constructors: SemanticAstNominalConstructorFacts,
-    locals: SemanticAstLocalBindingFacts,
-    initializers: SemanticAstInitializerTypeFacts, surfaces: SemanticAstExpressionSurfaceFacts,
-    enums: SemanticAstEnumFacts,
+    ref constructors: SemanticAstNominalConstructorFacts,
+    ref locals: SemanticAstLocalBindingFacts,
+    ref initializers: SemanticAstInitializerTypeFacts, surfaces: SemanticAstExpressionSurfaceFacts,
+    ref enums: SemanticAstEnumFacts,
     exhaustive_match_nodes: Array<Int>
 ) -> SemanticAstBodyVerdict {
     if !SemanticAstSignatureRowsAdmittedReady(artifact, signatures) ||

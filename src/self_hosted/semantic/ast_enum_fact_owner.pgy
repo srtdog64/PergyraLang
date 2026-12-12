@@ -306,7 +306,7 @@ func SemanticAstEnumNestedPayloadContractReady() -> Bool {
 }
 
 func SemanticAstEnumExpressionRow(
-    facts: SemanticAstEnumFacts,
+    ref facts: SemanticAstEnumFacts,
     expression: String
 ) -> Option<Int> {
     if !SemanticAstEnumRowsReady(facts) {
@@ -334,7 +334,7 @@ func SemanticAstEnumExpressionRow(
 }
 
 func SemanticAstEnumExpressionType(
-    facts: SemanticAstEnumFacts,
+    ref facts: SemanticAstEnumFacts,
     expression: String
 ) -> Option<String> {
     let row: Option<Int> =
@@ -344,7 +344,7 @@ func SemanticAstEnumExpressionType(
 }
 
 func SemanticAstPayloadFreeEnumValueAssignableToInt(
-    facts: SemanticAstEnumFacts,
+    ref facts: SemanticAstEnumFacts,
     expected: String,
     actual: String,
     expression: String
@@ -515,7 +515,7 @@ func SemanticAstEnumVariantPayloadTypeAt(
 
 func SemanticAstEnumFactsMatchArtifact(
     artifact: AstTreeArtifact,
-    facts: SemanticAstEnumFacts
+    ref facts: SemanticAstEnumFacts
 ) -> Bool {
     let rebuilt: SemanticAstEnumFacts =
         SemanticAstEnumFactsFromArtifact(artifact);

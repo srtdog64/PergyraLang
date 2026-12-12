@@ -122,9 +122,9 @@ func SemanticAstZoneCarriageVerdictFromAdmittedFacts(
     ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
-    locals: SemanticAstLocalBindingFacts,
-    initializer_types: SemanticAstInitializerTypeFacts,
-    assignments: SemanticAstAssignmentFacts,
+    ref locals: SemanticAstLocalBindingFacts,
+    ref initializer_types: SemanticAstInitializerTypeFacts,
+    ref assignments: SemanticAstAssignmentFacts,
     ref assignment_types: SemanticAstAssignmentTypeFacts,
     ref expression_surfaces: SemanticAstExpressionSurfaceFacts
 ) -> SemanticAstZoneValueCarriageVerdict {

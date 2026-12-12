@@ -42,8 +42,8 @@ func SemanticAstZoneValueCarriageVerdictError(code: String, message: String, syn
 }
 
 func SemanticAstZoneValueCarriageFactsReady(ref artifact: AstTreeArtifact,
-    ref constructors: SemanticAstNominalConstructorFacts, locals: SemanticAstLocalBindingFacts,
-    initializer_types: SemanticAstInitializerTypeFacts, assignments: SemanticAstAssignmentFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref initializer_types: SemanticAstInitializerTypeFacts, ref assignments: SemanticAstAssignmentFacts,
     ref assignment_types: SemanticAstAssignmentTypeFacts, ref expression_surfaces: SemanticAstExpressionSurfaceFacts
 ) -> Bool {
     let assignment_count: Int = SemanticAstAssignmentCount(assignments);
@@ -61,8 +61,8 @@ func SemanticAstZoneValueCarriageFactsReady(ref artifact: AstTreeArtifact,
 }
 
 func SemanticAstZoneValueCarriageVerdictFromAdmittedFacts(ref artifact: AstTreeArtifact,
-    ref constructors: SemanticAstNominalConstructorFacts, locals: SemanticAstLocalBindingFacts,
-    initializer_types: SemanticAstInitializerTypeFacts, assignments: SemanticAstAssignmentFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref initializer_types: SemanticAstInitializerTypeFacts, ref assignments: SemanticAstAssignmentFacts,
     ref assignment_types: SemanticAstAssignmentTypeFacts, ref expression_surfaces: SemanticAstExpressionSurfaceFacts,
     mutable_borrow_parameter_node_ids: Array<Int>) -> SemanticAstZoneValueCarriageVerdict {
     var fresh_local_node_ids: Array<Int> = [];

@@ -144,13 +144,13 @@ func SemanticAstGenericSpecializationAppendCaptured(
 func SemanticAstGenericSpecializationFactsFromAdmittedBody(
     ref artifact: AstTreeArtifact,
     signatures: SemanticAstFunctionSignatureFacts,
-    constructors: SemanticAstNominalConstructorFacts,
-    locals: SemanticAstLocalBindingFacts,
-    initializer_types: SemanticAstInitializerTypeFacts,
+    ref constructors: SemanticAstNominalConstructorFacts,
+    ref locals: SemanticAstLocalBindingFacts,
+    ref initializer_types: SemanticAstInitializerTypeFacts,
     ref statements: SemanticAstStatementFacts,
     ref expression_surfaces: SemanticAstExpressionSurfaceFacts,
-    function_tables: SemanticAstExpressionFunctionTableFacts,
-    enum_facts: SemanticAstEnumFacts,
+    ref function_tables: SemanticAstExpressionFunctionTableFacts,
+    ref enum_facts: SemanticAstEnumFacts,
     ref intent_signatures: SemanticAstIntentSignatureFacts,
     intent_transitions: SemanticAstIntentTransitionFacts,
     function_scopes: SemanticAstFunctionScopeFacts
@@ -592,9 +592,9 @@ func SemanticAstGenericSpecializationFactsFromAdmittedBody(
 func SemanticAstGenericSpecializationFactsFromBody(
     artifact: AstTreeArtifact,
     signatures: SemanticAstFunctionSignatureFacts,
-    constructors: SemanticAstNominalConstructorFacts,
-    locals: SemanticAstLocalBindingFacts,
-    initializer_types: SemanticAstInitializerTypeFacts,
+    ref constructors: SemanticAstNominalConstructorFacts,
+    ref locals: SemanticAstLocalBindingFacts,
+    ref initializer_types: SemanticAstInitializerTypeFacts,
     ref expression_surfaces: SemanticAstExpressionSurfaceFacts,
     function_tables: SemanticAstExpressionFunctionTableFacts
 ) -> SemanticAstGenericSpecializationFacts {

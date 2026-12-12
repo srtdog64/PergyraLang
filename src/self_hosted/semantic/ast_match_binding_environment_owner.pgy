@@ -18,8 +18,8 @@ func SemanticAstExpressionSeedMatchCaseBindings(
     ref expression_graph: SemanticExpressionGraphFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref enums: SemanticAstEnumFacts,
-    function_scopes: SemanticAstFunctionScopeFacts,
-    function_tables: SemanticAstExpressionFunctionTableFacts,
+    ref function_scopes: SemanticAstFunctionScopeFacts,
+    ref function_tables: SemanticAstExpressionFunctionTableFacts,
     function_node_id: Int,
     case_node_id: Int,
     inout names: Array<String>,
@@ -148,13 +148,13 @@ func SemanticAstExpressionSeedVisibleMatchBindingsFromProjection(
     ref expression_graph: SemanticExpressionGraphFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref enums: SemanticAstEnumFacts,
-    function_scopes: SemanticAstFunctionScopeFacts,
+    ref function_scopes: SemanticAstFunctionScopeFacts,
     function_node_id: Int,
     use_node_id: Int,
     inout names: Array<String>,
     inout types: Array<String>,
     inout modes: Array<String>,
-    function_tables: SemanticAstExpressionFunctionTableFacts
+    ref function_tables: SemanticAstExpressionFunctionTableFacts
 ) -> Bool {
     if use_node_id < 0 || use_node_id >= artifact.count ||
         !statements.ok ||
@@ -206,13 +206,13 @@ func SemanticAstExpressionSeedVisibleMatchBindingsFromAdmittedFacts(
     ref expression_surfaces: SemanticAstExpressionSurfaceFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref enums: SemanticAstEnumFacts,
-    function_scopes: SemanticAstFunctionScopeFacts,
+    ref function_scopes: SemanticAstFunctionScopeFacts,
     function_node_id: Int,
     use_node_id: Int,
     inout names: Array<String>,
     inout types: Array<String>,
     inout modes: Array<String>,
-    function_tables: SemanticAstExpressionFunctionTableFacts
+    ref function_tables: SemanticAstExpressionFunctionTableFacts
 ) -> Bool {
     return SemanticAstExpressionSeedVisibleMatchBindingsFromProjection(
         artifact, statements, expression_surfaces.ok,
@@ -230,13 +230,13 @@ func SemanticAstExpressionSeedVisibleMatchBindingsFromReadyArtifact(
     artifact: AstTreeArtifact,
     ref expression_surfaces: SemanticAstExpressionSurfaceFacts,
     ref signatures: SemanticAstFunctionSignatureFacts,
-    constructors: SemanticAstNominalConstructorFacts,
+    ref constructors: SemanticAstNominalConstructorFacts,
     function_node_id: Int,
     use_node_id: Int,
     inout names: Array<String>,
     inout types: Array<String>,
     inout modes: Array<String>,
-    function_tables: SemanticAstExpressionFunctionTableFacts
+    ref function_tables: SemanticAstExpressionFunctionTableFacts
 ) -> Bool {
     let enums: SemanticAstEnumFacts =
         SemanticAstEnumFactsFromArtifact(artifact);
@@ -258,13 +258,13 @@ func SemanticAstExpressionSeedVisibleMatchBindings(
     artifact: AstTreeArtifact,
     ref expression_surfaces: SemanticAstExpressionSurfaceFacts,
     ref signatures: SemanticAstFunctionSignatureFacts,
-    constructors: SemanticAstNominalConstructorFacts,
+    ref constructors: SemanticAstNominalConstructorFacts,
     function_node_id: Int,
     use_node_id: Int,
     inout names: Array<String>,
     inout types: Array<String>,
     inout modes: Array<String>,
-    function_tables: SemanticAstExpressionFunctionTableFacts
+    ref function_tables: SemanticAstExpressionFunctionTableFacts
 ) -> Bool {
     if !AstTreeArtifactReady(artifact) ||
         !SemanticAstExpressionSurfaceBorrowReady(

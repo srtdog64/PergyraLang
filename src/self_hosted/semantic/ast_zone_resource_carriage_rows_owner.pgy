@@ -13,8 +13,8 @@ func SemanticAstZoneValueCarriageVerdictRowsReady(
     ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
-    locals: SemanticAstLocalBindingFacts,
-    initializer_types: SemanticAstInitializerTypeFacts,
+    ref locals: SemanticAstLocalBindingFacts,
+    ref initializer_types: SemanticAstInitializerTypeFacts,
     ref verdict: SemanticAstZoneValueCarriageVerdict
 ) -> Bool {
     if !verdict.ok || !SemanticAstInitializerTypeFactsReadyProjection(

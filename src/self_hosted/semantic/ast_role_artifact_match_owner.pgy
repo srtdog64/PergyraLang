@@ -4,7 +4,7 @@ import "ast_role_fact_owner.pgy";
 
 func SemanticAstRoleFactsMatchArtifact(
     artifact: AstTreeArtifact,
-    facts: SemanticAstRoleFacts
+    ref facts: SemanticAstRoleFacts
 ) -> Bool {
     let rebuilt: SemanticAstRoleFacts = SemanticAstRoleFactsFromArtifact(artifact);
     let count: Int = SemanticAstRoleCount(facts);

@@ -49,8 +49,8 @@ func SemanticAstBindVisibleLetScope(
 }
 
 func SemanticAstBindStatementTypeVerdictFor(
-    constructors: SemanticAstNominalConstructorFacts,
-    roles: SemanticAstRoleFacts,
+    ref constructors: SemanticAstNominalConstructorFacts,
+    ref roles: SemanticAstRoleFacts,
     names: Array<String>,
     types: Array<String>,
     ref statements: SemanticAstStatementFacts,

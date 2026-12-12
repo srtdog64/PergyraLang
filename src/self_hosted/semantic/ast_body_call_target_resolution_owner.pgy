@@ -12,7 +12,7 @@ func SemanticAstAnalysisResolveCallTargetsFromAdmittedBody(
     inout analysis: SemanticAstArtifactAnalysis,
     inferred_types: Array<String>,
     iteration_types: SemanticAstIterationTypeFacts,
-    function_tables: SemanticAstExpressionFunctionTableFacts
+    ref function_tables: SemanticAstExpressionFunctionTableFacts
 ) -> Bool {
     let no_enum_values: SemanticAstEnumValueScope = SemanticAstEnumValueScopeEmpty();
     if !analysis.verdict.ok || !analysis.signatures.ok ||
@@ -147,7 +147,7 @@ func SemanticAstAnalysisResolveCallTargetsFromBody(
     inout analysis: SemanticAstArtifactAnalysis,
     inferred_types: Array<String>,
     iteration_types: SemanticAstIterationTypeFacts,
-    function_tables: SemanticAstExpressionFunctionTableFacts
+    ref function_tables: SemanticAstExpressionFunctionTableFacts
 ) -> Bool {
     if !SemanticAstExpressionSurfaceBorrowReady(
         artifact, analysis.expression_surfaces

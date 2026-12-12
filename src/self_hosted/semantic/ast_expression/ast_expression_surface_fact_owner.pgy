@@ -213,7 +213,7 @@ func SemanticAstExpressionSurfaceCount(
 }
 
 func SemanticAstExpressionSurfaceAtomAt(
-    facts: SemanticAstExpressionSurfaceFacts,
+    ref facts: SemanticAstExpressionSurfaceFacts,
     index: Int
 ) -> Option<String> {
     if !facts.ok || index < 0 || index >= SemanticAstExpressionSurfaceCount(facts) ||
@@ -222,7 +222,7 @@ func SemanticAstExpressionSurfaceAtomAt(
 }
 
 func SemanticAstExpressionSurfaceValueAt(
-    facts: SemanticAstExpressionSurfaceFacts,
+    ref facts: SemanticAstExpressionSurfaceFacts,
     index: Int
 ) -> Option<String> {
     if !facts.ok || index < 0 || index >= SemanticAstExpressionSurfaceCount(facts) ||
@@ -231,7 +231,7 @@ func SemanticAstExpressionSurfaceValueAt(
 }
 
 func SemanticAstExpressionSurfaceAuxiliaryAt(
-    facts: SemanticAstExpressionSurfaceFacts,
+    ref facts: SemanticAstExpressionSurfaceFacts,
     index: Int
 ) -> Option<String> {
     if !facts.ok || index < 0 || index >= SemanticAstExpressionSurfaceCount(facts) ||

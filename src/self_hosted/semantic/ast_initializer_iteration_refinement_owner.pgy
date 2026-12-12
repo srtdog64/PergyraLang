@@ -13,12 +13,12 @@ import "ast_expression/ast_expression_typed_binding_owner.pgy";
 func SemanticAstInitializerTypeFactsRefinedByIterationsFromAdmittedFactsWithFunctionTables(
     ref artifact: AstTreeArtifact,
     signatures: SemanticAstFunctionSignatureFacts,
-    constructors: SemanticAstNominalConstructorFacts,
+    ref constructors: SemanticAstNominalConstructorFacts,
     locals: SemanticAstLocalBindingFacts,
     ref expression_surfaces: SemanticAstExpressionSurfaceFacts,
-    enum_facts: SemanticAstEnumFacts,
-    function_scopes: SemanticAstFunctionScopeFacts,
-    statements: SemanticAstStatementFacts,
+    ref enum_facts: SemanticAstEnumFacts,
+    ref function_scopes: SemanticAstFunctionScopeFacts,
+    ref statements: SemanticAstStatementFacts,
     base_facts: SemanticAstInitializerTypeFacts,
     iterations: SemanticAstIterationTypeFacts,
     function_tables: SemanticAstExpressionFunctionTableFacts
@@ -64,7 +64,7 @@ func SemanticAstInitializerTypeFactsRefinedByIterationsWithFunctionTables(
     constructors: SemanticAstNominalConstructorFacts,
     locals: SemanticAstLocalBindingFacts,
     ref expression_surfaces: SemanticAstExpressionSurfaceFacts,
-    statements: SemanticAstStatementFacts,
+    ref statements: SemanticAstStatementFacts,
     base_facts: SemanticAstInitializerTypeFacts,
     iterations: SemanticAstIterationTypeFacts,
     function_tables: SemanticAstExpressionFunctionTableFacts
@@ -106,7 +106,7 @@ func SemanticAstInitializerTypeFactsRefinedByIterations(
     constructors: SemanticAstNominalConstructorFacts,
     locals: SemanticAstLocalBindingFacts,
     ref expression_surfaces: SemanticAstExpressionSurfaceFacts,
-    statements: SemanticAstStatementFacts,
+    ref statements: SemanticAstStatementFacts,
     base_facts: SemanticAstInitializerTypeFacts,
     iterations: SemanticAstIterationTypeFacts
 ) -> SemanticAstInitializerTypeFacts {

@@ -65,7 +65,7 @@ func SemanticExpressionSurfaceCalls(text: String, callee: String) -> Bool {
 }
 
 func SemanticAstExpressionSurfaceTokenPresent(
-    facts: SemanticAstExpressionSurfaceFacts,
+    ref facts: SemanticAstExpressionSurfaceFacts,
     token: String
 ) -> Bool {
     var i: Int = 0;
@@ -86,7 +86,7 @@ func SemanticAstExpressionSurfaceTokenPresent(
 }
 
 func SemanticAstExpressionSurfaceCallPresent(
-    facts: SemanticAstExpressionSurfaceFacts,
+    ref facts: SemanticAstExpressionSurfaceFacts,
     callee: String
 ) -> Bool {
     var i: Int = 0;

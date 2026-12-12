@@ -159,7 +159,7 @@ func SemanticExpressionGraphEnumPayloadTypeName(
     ref graph: SemanticExpressionGraphFacts,
     node_id: Int,
     ref constructors: SemanticAstNominalConstructorFacts,
-    enum_facts: SemanticAstEnumFacts,
+    ref enum_facts: SemanticAstEnumFacts,
     names: Array<String>,
     types: Array<String>,
     ref function_names: SemanticCallableNameTable,

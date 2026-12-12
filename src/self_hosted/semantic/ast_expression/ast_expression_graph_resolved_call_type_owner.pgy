@@ -48,7 +48,7 @@ func SemanticExpressionGraphListCallError(
 func SemanticExpressionGraphListCallFactFromResolvedTarget(
     ref graph: SemanticExpressionGraphFacts,
     root_id: Int,
-    target: SemanticExpressionCallTargetFact,
+    ref target: SemanticExpressionCallTargetFact,
     names: Array<String>,
     types: Array<String>,
     ref enum_values: SemanticAstEnumValueScope

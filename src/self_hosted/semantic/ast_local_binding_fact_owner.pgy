@@ -292,7 +292,7 @@ func SemanticAstLocalBindingCount(ref facts: SemanticAstLocalBindingFacts) -> In
 func SemanticAstLocalBindingFactsMatchArtifact(
     artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
-    facts: SemanticAstLocalBindingFacts
+    ref facts: SemanticAstLocalBindingFacts
 ) -> Bool {
     let n: Int = SemanticAstLocalBindingCount(facts);
     let rebuilt: SemanticAstLocalBindingFacts =
@@ -406,7 +406,7 @@ func SemanticAstLocalBindingIndexForNode(
 }
 
 func SemanticAstLocalBindingRangeForNode(
-    facts: SemanticAstLocalBindingFacts,
+    ref facts: SemanticAstLocalBindingFacts,
     node_id: Int
 ) -> SemanticAstLocalBindingFunctionRange {
     var start: Int = 0;
@@ -424,7 +424,7 @@ func SemanticAstLocalBindingRangeForNode(
 }
 
 func SemanticAstLocalBindingNameAt(
-    facts: SemanticAstLocalBindingFacts,
+    ref facts: SemanticAstLocalBindingFacts,
     index: Int
 ) -> Option<String> {
     if index < 0 || index >= SemanticAstLocalBindingCount(facts) {
@@ -434,7 +434,7 @@ func SemanticAstLocalBindingNameAt(
 }
 
 func SemanticAstLocalBindingOrdinalAt(
-    facts: SemanticAstLocalBindingFacts,
+    ref facts: SemanticAstLocalBindingFacts,
     index: Int
 ) -> Option<Int> {
     let count: Int = SemanticAstLocalBindingCount(facts);
@@ -476,7 +476,7 @@ func SemanticAstLocalBindingDeclaredTypeAt(
 }
 
 func SemanticAstLocalBindingInitializerAt(
-    facts: SemanticAstLocalBindingFacts,
+    ref facts: SemanticAstLocalBindingFacts,
     index: Int
 ) -> Option<String> {
     if index < 0 || index >= SemanticAstLocalBindingCount(facts) {

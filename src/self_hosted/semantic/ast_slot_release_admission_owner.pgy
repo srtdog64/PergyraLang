@@ -468,8 +468,8 @@ func SemanticSlotNode(ref facts: SemanticFutureBindings, ref executed: Array<Boo
 }
 
 func SemanticAstSlotReleaseAdmissionFromFacts(artifact: AstTreeArtifact,
-    signatures: SemanticAstFunctionSignatureFacts, locals: SemanticAstLocalBindingFacts,
-    initializers: SemanticAstInitializerTypeFacts, surfaces: SemanticAstExpressionSurfaceFacts,
+    signatures: SemanticAstFunctionSignatureFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref initializers: SemanticAstInitializerTypeFacts, surfaces: SemanticAstExpressionSurfaceFacts,
     exhaustive_match_nodes: Array<Int>, ref statements: SemanticAstStatementFacts,
     ref statement_types: SemanticAstStatementTypeFacts, ref termination: SemanticAstBodyTerminationFacts,
     release_pass: Bool

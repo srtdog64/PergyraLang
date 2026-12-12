@@ -57,7 +57,7 @@ func SemanticAstEnumPayloadVariantKnown(
 
 func SemanticAstEnumPayloadVariantJoin(
     left: SemanticAstEnumPayloadVariantFact,
-    right: SemanticAstEnumPayloadVariantFact
+    ref right: SemanticAstEnumPayloadVariantFact
 ) -> SemanticAstEnumPayloadVariantFact {
     if left.known && right.known &&
         left.variant_row == right.variant_row {

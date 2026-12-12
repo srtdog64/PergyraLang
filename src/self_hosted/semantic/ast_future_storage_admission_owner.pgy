@@ -170,9 +170,9 @@ func SemanticAffineStorageShapeVerdict(
 func SemanticAstFutureStorageAdmissionFromFacts(
     ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
-    constructors: SemanticAstNominalConstructorFacts,
-    locals: SemanticAstLocalBindingFacts,
-    initializers: SemanticAstInitializerTypeFacts,
+    ref constructors: SemanticAstNominalConstructorFacts,
+    ref locals: SemanticAstLocalBindingFacts,
+    ref initializers: SemanticAstInitializerTypeFacts,
     enums: SemanticAstEnumFacts
 ) -> SemanticAstBodyVerdict {
     if !SemanticAstSignatureRowsAdmittedReady(artifact, signatures) ||

@@ -8,7 +8,7 @@ import "ast_intent_expression_environment_owner.pgy";
 import "role_operator_resolution_owner.pgy";
 
 func SemanticAstRoleOperatorDeclarationPresence(
-    roles: SemanticAstRoleFacts,
+    ref roles: SemanticAstRoleFacts,
     ref signatures: SemanticAstFunctionSignatureFacts
 ) -> Option<Bool> {
     var role_index: Int = 0;
@@ -68,7 +68,7 @@ func SemanticAstAnalysisResolveRoleOperatorTargetsFromAdmittedBody(
     inout analysis: SemanticAstArtifactAnalysis,
     inferred_types: Array<String>,
     iteration_types: SemanticAstIterationTypeFacts,
-    function_tables: SemanticAstExpressionFunctionTableFacts
+    ref function_tables: SemanticAstExpressionFunctionTableFacts
 ) -> Bool {
     if !analysis.verdict.ok || !analysis.signatures.ok ||
         !analysis.constructors.ok || !analysis.roles.ok ||

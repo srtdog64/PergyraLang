@@ -7,8 +7,8 @@ import "ast_ability_generic_bound_verdict_owner.pgy";
 // legitimate witnesses. An unrelated role or a similarly named type is not.
 func SemanticAstGenericSpecializationConstraintViolation(
     ref signatures: SemanticAstFunctionSignatureFacts,
-    roles: SemanticAstRoleFacts,
-    scopes: SemanticAstFunctionScopeFacts,
+    ref roles: SemanticAstRoleFacts,
+    ref scopes: SemanticAstFunctionScopeFacts,
     ref facts: SemanticAstGenericSpecializationFacts
 ) -> Option<String> {
     if !signatures.ok || !roles.ok || !scopes.ok ||

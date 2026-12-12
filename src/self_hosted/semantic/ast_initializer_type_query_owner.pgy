@@ -3,7 +3,7 @@
 import "ast_initializer_type_fact_owner.pgy";
 
 func SemanticAstInitializerTypesAllVerified(
-    facts: SemanticAstInitializerTypeFacts
+    ref facts: SemanticAstInitializerTypeFacts
 ) -> Bool {
     if !facts.ok { return false; }
     var i: Int = 0;
@@ -15,7 +15,7 @@ func SemanticAstInitializerTypesAllVerified(
 }
 
 func SemanticAstInitializerFirstDiagnosticCode(
-    facts: SemanticAstInitializerTypeFacts
+    ref facts: SemanticAstInitializerTypeFacts
 ) -> String {
     if !facts.ok { return facts.diagnostic_code; }
     var i: Int = 0;
@@ -27,7 +27,7 @@ func SemanticAstInitializerFirstDiagnosticCode(
 }
 
 func SemanticAstInitializerFirstDiagnosticMessage(
-    facts: SemanticAstInitializerTypeFacts
+    ref facts: SemanticAstInitializerTypeFacts
 ) -> String {
     if !facts.ok { return facts.diagnostic_message; }
     var i: Int = 0;
@@ -44,7 +44,7 @@ func SemanticAstInitializerTypeFactsMatchArtifact(
     constructors: SemanticAstNominalConstructorFacts,
     locals: SemanticAstLocalBindingFacts,
     ref expression_surfaces: SemanticAstExpressionSurfaceFacts,
-    facts: SemanticAstInitializerTypeFacts
+    ref facts: SemanticAstInitializerTypeFacts
 ) -> Bool {
     let rebuilt: SemanticAstInitializerTypeFacts =
         SemanticAstInitializerTypeFactsFromArtifact(

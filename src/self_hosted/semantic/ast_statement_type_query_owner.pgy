@@ -98,11 +98,11 @@ func SemanticAstStatementTypeFactsMatchArtifact(
     artifact: AstTreeArtifact,
     signatures: SemanticAstFunctionSignatureFacts,
     constructors: SemanticAstNominalConstructorFacts,
-    locals: SemanticAstLocalBindingFacts,
-    initializer_types: SemanticAstInitializerTypeFacts,
+    ref locals: SemanticAstLocalBindingFacts,
+    ref initializer_types: SemanticAstInitializerTypeFacts,
     expression_surfaces: SemanticAstExpressionSurfaceFacts,
     iteration_types: SemanticAstIterationTypeFacts,
-    statements: SemanticAstStatementFacts,
+    ref statements: SemanticAstStatementFacts,
     facts: SemanticAstStatementTypeFacts
 ) -> Bool {
     let enum_facts: SemanticAstEnumFacts =

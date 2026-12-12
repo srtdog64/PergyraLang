@@ -8,7 +8,7 @@ struct SemanticAstExpressionRootSlots {
 }
 
 func SemanticAstExpressionLanePresent(
-    facts: SemanticAstExpressionSurfaceFacts,
+    ref facts: SemanticAstExpressionSurfaceFacts,
     index: Int,
     lane: Int
 ) -> Bool {
@@ -21,7 +21,7 @@ func SemanticAstExpressionLanePresent(
 }
 
 func SemanticAstExpressionLaneText(
-    facts: SemanticAstExpressionSurfaceFacts,
+    ref facts: SemanticAstExpressionSurfaceFacts,
     index: Int,
     lane: Int
 ) -> String {
@@ -39,7 +39,7 @@ func SemanticAstExpressionLaneText(
 
 func SemanticAstExpressionRootSlotsFromArtifact(
     artifact: AstTreeArtifact,
-    facts: SemanticAstExpressionSurfaceFacts
+    ref facts: SemanticAstExpressionSurfaceFacts
 ) -> SemanticAstExpressionRootSlots {
     var slots: Array<Int> = [];
     let rows: AstExpressionGraphRows = artifact.expression_graphs;

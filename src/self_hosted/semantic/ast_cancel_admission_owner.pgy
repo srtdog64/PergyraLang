@@ -20,8 +20,8 @@ func SemanticAstCancelCopyPayload(payload: String, ref enums: SemanticAstEnumFac
 }
 
 func SemanticAstCancelAdmissionFromFacts(ref artifact: AstTreeArtifact,
-    analysis: SemanticAstArtifactAnalysis, initializers: SemanticAstInitializerTypeFacts,
-    iterations: SemanticAstIterationTypeFacts, tables: SemanticAstExpressionFunctionTableFacts
+    analysis: SemanticAstArtifactAnalysis, ref initializers: SemanticAstInitializerTypeFacts,
+    iterations: SemanticAstIterationTypeFacts, ref tables: SemanticAstExpressionFunctionTableFacts
 ) -> SemanticAstBodyVerdict {
     let no_enum_values: SemanticAstEnumValueScope = SemanticAstEnumValueScopeEmpty();
     let graph: SemanticExpressionGraphFacts = analysis.expression_surfaces.expression_graph;

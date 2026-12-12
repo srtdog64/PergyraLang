@@ -194,10 +194,10 @@ func SemanticExpressionCallTargetDecisionForNode(
 func SemanticExpressionGraphCallTargetCaptureFromSignatures(
     graph: SemanticExpressionGraphFacts, signatures: SemanticAstFunctionSignatureFacts,
     ref intents: SemanticAstIntentSignatureFacts,
-    constructors: SemanticAstNominalConstructorFacts,
-    enums: SemanticAstEnumFacts,
+    ref constructors: SemanticAstNominalConstructorFacts,
+    ref enums: SemanticAstEnumFacts,
     require_carried: Bool,
-    function_tables: SemanticAstExpressionFunctionTableFacts
+    ref function_tables: SemanticAstExpressionFunctionTableFacts
 ) -> SemanticExpressionCallTargetCapture {
     // Move the value parameter into the one local mutation owner. The
     // functional-update boundary returns this graph; it does not expose an
@@ -351,10 +351,10 @@ func SemanticExpressionGraphCallTargetCaptureFromSignatures(
 func SemanticExpressionGraphCallTargetsFromSignatures(
     graph: SemanticExpressionGraphFacts, signatures: SemanticAstFunctionSignatureFacts,
     ref intents: SemanticAstIntentSignatureFacts,
-    constructors: SemanticAstNominalConstructorFacts,
-    enums: SemanticAstEnumFacts,
+    ref constructors: SemanticAstNominalConstructorFacts,
+    ref enums: SemanticAstEnumFacts,
     require_carried: Bool,
-    function_tables: SemanticAstExpressionFunctionTableFacts
+    ref function_tables: SemanticAstExpressionFunctionTableFacts
 ) -> SemanticExpressionGraphFacts {
     return SemanticExpressionGraphCallTargetCaptureFromSignatures(
         graph, signatures, intents, constructors, enums, require_carried,

@@ -51,7 +51,7 @@ func SemanticAstTypeImplementsAbility(
 }
 
 func SemanticAstAbilityGenericBoundsVerdict(
-    roles: SemanticAstRoleFacts
+    ref roles: SemanticAstRoleFacts
 ) -> SemanticAstAbilityGenericBoundVerdict {
     if !roles.ok {
         return SemanticAstAbilityGenericBoundVerdictError(
