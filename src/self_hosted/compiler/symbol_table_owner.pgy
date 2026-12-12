@@ -82,18 +82,6 @@ func CompilerSymbolCharAt(s: String, i: Int) -> String {
     }
     return Substring(s, i, 1);
 }
-func CompilerSymbolCIdentChar(c: String) -> Bool {
-    if StringLength(c) != 1 {
-        return false;
-    }
-    return StringIndexOf("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_", c) >= 0;
-}
-func CompilerSymbolCIdentStart(c: String) -> Bool {
-    if StringLength(c) != 1 {
-        return false;
-    }
-    return StringIndexOf("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_", c) >= 0;
-}
 func CompilerSymbolCReservedWord(name: String) -> Bool {
     return name == "auto" || name == "break" || name == "case" ||
         name == "char" || name == "const" || name == "continue" ||
@@ -128,24 +116,28 @@ func CompilerSymbolCIdentifier(source_name: String) -> String {
     }
     let result_allocator: Allocator = AllocatorResult();
     let output: TextBuilder = TextBuilderNew(n + 5);
+    // An identifier byte (ASCII letter, digit or "_") is kept and any other
+    // byte becomes "_"; a leading digit is kept after a "_". Runs of kept
+    // bytes are appended whole.
+    var run_start: Int = 0;
     var i: Int = 0;
     while i < n {
-        let c: String = CompilerSymbolCharAt(name, i);
-        if i == 0 {
-            if CompilerSymbolCIdentStart(c) {
-                TextBuilderAppend(output, c);
-            } else if CompilerSymbolCIdentChar(c) {
-                TextBuilderAppend(output, "_");
-                TextBuilderAppend(output, c);
-            } else {
-                TextBuilderAppend(output, "_");
+        let code: Int = CharCode(name, n, i);
+        let digit: Bool = code >= 48 && code <= 57;
+        let kept: Bool = digit || code == 95 ||
+            (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+        if i == 0 && digit { TextBuilderAppend(output, "_"); }
+        if !kept {
+            if i > run_start {
+                TextBuilderAppend(output, Substring(name, run_start, i - run_start));
             }
-        } else if CompilerSymbolCIdentChar(c) {
-            TextBuilderAppend(output, c);
-        } else {
             TextBuilderAppend(output, "_");
+            run_start = i + 1;
         }
         i = i + 1;
+    }
+    if n > run_start {
+        TextBuilderAppend(output, Substring(name, run_start, n - run_start));
     }
     let out: String = TextBuilderFinish(output, result_allocator);
     AllocatorDestroy(result_allocator);
