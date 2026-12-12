@@ -91,7 +91,8 @@ func SemanticAstCollectionExclusiveClassify(
                         artifact, signatures, locals, inferred_types, surfaces, function_id, syntax_id,
                         call.argument_nodes[index]);
                     var other: Int = 0;
-                    while other < index {
+                    // A temporary or unnamed part overlaps no other part.
+                    while here.ok && !here.temporary && other < index {
                         if !SemanticAstCollectionExclusiveUntrackedType(constructors.param_type_names[start + other]) {
                             let there: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionAggregateSinkPlaceForNode(
                                 artifact, signatures, locals, inferred_types, surfaces, function_id, syntax_id,
