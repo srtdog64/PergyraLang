@@ -58,6 +58,9 @@ struct SemanticCallSpineHead {
     ok: Bool;
     call_node: Int;
     callee_node: Int;
+    // The GenericCallee links between the call and its base callee: one per
+    // generic actual type name the full view collects.
+    generic_actual_count: Int;
 }
 
 func SemanticCallSpineHeadFromGraph(
@@ -75,19 +78,20 @@ func SemanticCallSpineHeadFromGraph(
             graph, node
         );
         if !IsSome(argument) || !IsSome(previous) {
-            return SemanticCallSpineHead(false, 0, 0);
+            return SemanticCallSpineHead(false, 0, 0, 0);
         }
         node = UnwrapOption(previous);
         kind = SemanticExpressionGraphNodeKind(graph, node);
     }
     if !IsSome(kind) || UnwrapOption(kind) != AstExpressionNodeCall() {
-        return SemanticCallSpineHead(false, 0, 0);
+        return SemanticCallSpineHead(false, 0, 0, 0);
     }
     let callee: Option<Int> = SemanticExpressionGraphLeftChild(graph, node);
     if !IsSome(callee) {
-        return SemanticCallSpineHead(false, 0, 0);
+        return SemanticCallSpineHead(false, 0, 0, 0);
     }
     var base_callee: Int = UnwrapOption(callee);
+    var generic_actual_count: Int = 0;
     var callee_kind: Option<Int> = SemanticExpressionGraphNodeKind(
         graph, base_callee
     );
@@ -100,7 +104,7 @@ func SemanticCallSpineHeadFromGraph(
             graph, base_callee
         );
         if !IsSome(previous_callee) || !IsSome(actual_node) {
-            return SemanticCallSpineHead(false, 0, 0);
+            return SemanticCallSpineHead(false, 0, 0, 0);
         }
         let actual_kind: Option<Int> = SemanticExpressionGraphNodeKind(
             graph, UnwrapOption(actual_node)
@@ -111,17 +115,18 @@ func SemanticCallSpineHeadFromGraph(
         if !IsSome(actual_kind) || UnwrapOption(actual_kind) !=
                 AstExpressionNodeGenericTypeActual() ||
             !IsSome(actual_name) || UnwrapOption(actual_name) == "" {
-            return SemanticCallSpineHead(false, 0, 0);
+            return SemanticCallSpineHead(false, 0, 0, 0);
         }
         base_callee = UnwrapOption(previous_callee);
+        generic_actual_count = generic_actual_count + 1;
         callee_kind = SemanticExpressionGraphNodeKind(graph, base_callee);
     }
     if !IsSome(callee_kind) ||
         !AstExpressionNodeIsCallableCallee(UnwrapOption(callee_kind)) ||
         UnwrapOption(callee_kind) == AstExpressionNodeGenericCallee() {
-        return SemanticCallSpineHead(false, 0, 0);
+        return SemanticCallSpineHead(false, 0, 0, 0);
     }
-    return SemanticCallSpineHead(true, node, base_callee);
+    return SemanticCallSpineHead(true, node, base_callee, generic_actual_count);
 }
 
 // The call spine with its argument nodes and generic actual type names in

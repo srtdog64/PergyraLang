@@ -187,13 +187,18 @@ func SemanticAstGenericSpecializationFactsFromAdmittedBody(
             node_id = node_id + 1;
             continue;
         }
-        let view: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
+        // The head counts the generic actuals; only a call that has some
+        // collects the full view for their names.
+        let head: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(
             expression_surfaces.expression_graph, node_id
         );
-        if view.ok && ArrayLength(view.generic_actual_type_names) > 0 &&
+        if head.ok && head.generic_actual_count > 0 &&
             !IsSome(SemanticAstGenericSpecializationIndexForCall(
-                call_node_ids, view.call_node
+                call_node_ids, head.call_node
             )) {
+            let view: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
+                expression_surfaces.expression_graph, node_id
+            );
             let target_kind: Option<Int> =
                 SemanticExpressionGraphCallTargetKind(
                     expression_surfaces.expression_graph, view.call_node
@@ -517,20 +522,20 @@ func SemanticAstGenericSpecializationFactsFromAdmittedBody(
             node_id = node_id + 1;
             continue;
         }
-        let view: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
+        let head: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(
             expression_surfaces.expression_graph, node_id
         );
-        if view.ok && ArrayLength(view.generic_actual_type_names) == 0 &&
+        if head.ok && head.generic_actual_count == 0 &&
             !IsSome(SemanticAstGenericSpecializationIndexForCall(
-                call_node_ids, view.call_node
+                call_node_ids, head.call_node
             )) {
             let target_kind: Option<Int> =
                 SemanticExpressionGraphCallTargetKind(
-                    expression_surfaces.expression_graph, view.call_node
+                    expression_surfaces.expression_graph, head.call_node
                 );
             let target_name: Option<String> =
                 SemanticExpressionGraphCallTargetName(
-                    expression_surfaces.expression_graph, view.call_node
+                    expression_surfaces.expression_graph, head.call_node
                 );
             if IsSome(target_kind) && IsSome(target_name) &&
                 UnwrapOption(target_kind) == SemanticCallTargetDirect() {
