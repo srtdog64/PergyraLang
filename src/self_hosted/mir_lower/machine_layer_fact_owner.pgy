@@ -298,9 +298,10 @@ func MirMachineContactKindAt(ref routines: MirProgramRoutineIndex, row: Int) -> 
 }
 
 // Whether any node of the persisted graph at [start, end) carries a call
-// target that names a machine contact. It reads each node's target field in
+// target that names a machine contact. It walks each node's members once in
 // place, building nothing, so the coverage check costs one read of the
-// graphs. An unreadable graph answers true and the full read decides.
+// graphs. A graph or node it cannot walk answers true and the full read
+// decides.
 func MirMachineContactGraphNamesContactAt(
     json: String, json_extent: Int, start: Int, end: Int,
     inout scratch: Array<Int>
@@ -323,23 +324,57 @@ func MirMachineContactGraphNamesContactAt(
             cursor = cursor + 1;
             continue;
         }
-        let node_end: Option<Int> =
-            JsonObjectEndWithin(json, json_extent, cursor, nodes_end);
-        if !IsSome(node_end) { return true; }
-        if MirObjectFieldValueBoundsAtBounds(json, json_extent, cursor,
-                UnwrapOption(node_end), "call_target_name", scratch) {
-            var i: Int = 0;
-            while i < CompilerRuntimeCallAbiMachineLayerContactCount() {
-                let source: String = CompilerRuntimeCallAbiMachineLayerContactSourceAt(i);
-                if scratch[1] - scratch[0] == StringLength(source) + 2 &&
-                    StringWindowSubEquals(json, json_extent, scratch[1] - 1,
-                        scratch[0] + 1, StringLength(source), source) {
+        if c != JsonAsciiCode("{") { return true; }
+        // The node's first call_target_name value, and the node's end.
+        var target_start: Int = 0 - 1;
+        var target_end: Int = 0 - 1;
+        var node_end: Int = 0 - 1;
+        var i: Int = cursor + 1;
+        while node_end < 0 {
+            i = JsonSkipWhitespaceWithin(json, json_extent, i, nodes_end);
+            if i >= nodes_end { return true; }
+            let member: Int = JsonCharCodeAt(json, json_extent, nodes_end, i);
+            if member == JsonAsciiCode("}") {
+                node_end = i + 1;
+            } else if member == JsonAsciiCode(",") {
+                i = i + 1;
+            } else {
+                if member != JsonAsciiCode("\"") { return true; }
+                let key_end: Option<Int> =
+                    JsonStringEndWithin(json, json_extent, i, nodes_end);
+                if !IsSome(key_end) { return true; }
+                let is_target: Bool = target_start < 0 &&
+                    JsonObjectKeyEqualsWithin(json, json_extent, i,
+                        UnwrapOption(key_end), "call_target_name");
+                i = JsonSkipWhitespaceWithin(json, json_extent, UnwrapOption(key_end), nodes_end);
+                if i >= nodes_end ||
+                    JsonCharCodeAt(json, json_extent, nodes_end, i) != JsonAsciiCode(":") {
                     return true;
                 }
-                i = i + 1;
+                i = JsonSkipWhitespaceWithin(json, json_extent, i + 1, nodes_end);
+                let value_end: Option<Int> =
+                    JsonValueEndWithin(json, json_extent, i, nodes_end);
+                if !IsSome(value_end) { return true; }
+                if is_target {
+                    target_start = i;
+                    target_end = UnwrapOption(value_end);
+                }
+                i = UnwrapOption(value_end);
             }
         }
-        cursor = UnwrapOption(node_end);
+        if target_start >= 0 {
+            var contact: Int = 0;
+            while contact < CompilerRuntimeCallAbiMachineLayerContactCount() {
+                let source: String = CompilerRuntimeCallAbiMachineLayerContactSourceAt(contact);
+                if target_end - target_start == StringLength(source) + 2 &&
+                    StringWindowSubEquals(json, json_extent, target_end - 1,
+                        target_start + 1, StringLength(source), source) {
+                    return true;
+                }
+                contact = contact + 1;
+            }
+        }
+        cursor = node_end;
     }
     return false;
 }
