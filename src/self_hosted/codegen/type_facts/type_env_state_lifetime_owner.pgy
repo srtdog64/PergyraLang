@@ -62,7 +62,8 @@ func CodegenTypeEnvStateAdoptAfterLastConsumer(
         if ArrayLength(next_state.owned_epochs) == 0 {
             Die("codegen type environment replacement is not owned");
         }
-        CodegenTypeEnvStateAppendEpoch(epochs, Concat("", next_state.local_rows));
+        // The push stores its own copy of the borrowed rows.
+        ArrayPushOwnedString(epochs, next_state.local_rows);
     }
     state.owned_epochs = epochs;
     if ArrayLength(state.owned_epochs) != 0 {
