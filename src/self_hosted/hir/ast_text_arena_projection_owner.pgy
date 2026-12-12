@@ -432,17 +432,13 @@ func AstTreeArtifactArenaFromText(
     CodegenAstTextNodeInventory(tree_text, nodes, count_box);
     // The artifact retains expression_graphs beside the arena, but the arena
     // owns its own table so its automatic cleanup never mixes borrowed and
-    // owned String elements. Reserve the final shape before filling it.
+    // owned String elements. Row 0 is the empty atom; each graph node's text
+    // follows at its node id plus one.
     var graph_atom_table: Array<String> = [Clone("")];
     var graph_node: Int = 0;
     while graph_node < ArrayLength(expression_graphs.arena.node_texts) {
-        ArrayPush(graph_atom_table, Clone(""));
-        graph_node = graph_node + 1;
-    }
-    graph_node = 0;
-    while graph_node < ArrayLength(expression_graphs.arena.node_texts) {
-        ArraySet(
-            graph_atom_table, graph_node + 1,
+        ArrayPush(
+            graph_atom_table,
             Clone(expression_graphs.arena.node_texts[graph_node])
         );
         graph_node = graph_node + 1;
