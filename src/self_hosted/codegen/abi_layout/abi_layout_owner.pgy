@@ -23,6 +23,10 @@ import "../../semantic/array_type_shape_owner.pgy";
 import "../../semantic/ast_type_name_canonical_owner.pgy";
 import "../../semantic/ast_signature_type_expression_fact_owner.pgy";
 
+// Both checks read only this compiler's constant rows, so their answer is
+// fixed for the whole process. GenerateCUnitFromReadySemanticFacts, the one
+// production entry to the C type spellings below, runs them once per C unit
+// before any spelling is read.
 func AbiLayoutRequireCompilerRows() -> Void {
     if !CompilerAbiLayoutRowsReady() {
         Die("compiler ABI/layout row owner is not ready");
@@ -33,7 +37,6 @@ func AbiLayoutRequireCompilerRows() -> Void {
 }
 
 func AbiLayoutCValueType(type_name: String, struct_env: CodegenTypeEnv) -> String {
-    AbiLayoutRequireCompilerRows();
     let resource_type: Option<String> =
         CompilerRuntimeCallAbiConstructedCValueType(type_name);
     if IsSome(resource_type) { return UnwrapOption(resource_type); }
@@ -192,7 +195,6 @@ func AbiLayoutCEmptyParameterList() -> String {
 }
 
 func AbiLayoutCDefaultReturnValue(type_name: String, struct_env: CodegenTypeEnv) -> String {
-    AbiLayoutRequireCompilerRows();
     let row: Option<Int> = CompilerAbiLayoutRowIndex(type_name);
     if IsSome(row) {
         let default_value: String = CompilerAbiLayoutRowDefaultReturnValueAt(UnwrapOption(row));

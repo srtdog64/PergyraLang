@@ -1,5 +1,6 @@
 // Program-level C assembly owner for self-host C emission.
 import "../text/text_owner.pgy";
+import "../abi_layout/abi_layout_owner.pgy";
 import "../runtime_abi/platform_macro_hygiene_owner.pgy";
 import "../../semantic/ast_artifact_verdict_owner.pgy";
 import "../input/ast_arena_codegen_view_owner.pgy";
@@ -219,6 +220,9 @@ func GenerateCUnitFromReadySemanticFacts(
         Die("codegen semantic admission receipt is missing or stale");
     }
     RejectUnsupportedCodegenBuiltins(artifact.tree_text);
+    // Every C type spelling of this unit reads the compiler's constant ABI
+    // rows; admit them once here instead of once per spelling.
+    AbiLayoutRequireCompilerRows();
     if observe_pressure { Log("[codegen-pressure-stage] entry:ready"); }
     let count: Int = artifact.count;
     let arena: AstArena = artifact.arena;
