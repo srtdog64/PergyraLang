@@ -74,8 +74,10 @@ func SemanticAstCollectionExclusiveTreeUnread(
                     }
                     if !disjoint { return false; }
                 }
+                // A place that names a binding names the same binding from each
+                // receiver on its member path, so no receiver reaches an alias.
                 let receiver: Option<Int> = SemanticExpressionGraphLeftChild(surfaces.expression_graph, node);
-                if row < 0 && UnwrapOption(kind) == AstExpressionNodeMemberAccess() &&
+                if row < 0 && (!place.ok || place.temporary) && UnwrapOption(kind) == AstExpressionNodeMemberAccess() &&
                     IsSome(receiver) && UnwrapOption(receiver) >= 0 {
                     ArrayPush(pending, UnwrapOption(receiver));
                 }
