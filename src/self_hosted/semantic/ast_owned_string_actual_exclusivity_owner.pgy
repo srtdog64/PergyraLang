@@ -76,11 +76,16 @@ func SemanticAstOwnedStringLiteralTransferLocalUsesExclusive(
     ref binding: SemanticAstLocalBindingIdentity,
     consuming_syntax_id: Int, consuming_node: Int
 ) -> Bool {
+    let function_node_id: Int = locals.function_node_ids[binding.row];
     var slot: Int = 0;
     while slot < ArrayLength(surfaces.expression_graph.roots) {
-        if surfaces.expression_graph.has_roots[slot] &&
-            surfaces.function_node_ids[slot / 3] ==
-                locals.function_node_ids[binding.row] {
+        // A surface row of another function holds no use of the binding:
+        // its three lanes are passed over at once.
+        if surfaces.function_node_ids[slot / 3] != function_node_id {
+            slot = (slot / 3 + 1) * 3;
+            continue;
+        }
+        if surfaces.expression_graph.has_roots[slot] {
             let start: Option<Int> =
                 SemanticExpressionGraphRootStartAt(
                     surfaces.expression_graph, slot);
@@ -88,13 +93,13 @@ func SemanticAstOwnedStringLiteralTransferLocalUsesExclusive(
             let root: Int = surfaces.expression_graph.roots[slot];
             var node: Int = UnwrapOption(start);
             while node <= root {
-                let occurrence: SemanticAstLocalBindingIdentity =
-                    SemanticAstScopedLocalBindingIdentityForGraphLeaf(
-                        artifact, locals, inferred_types,
-                        locals.function_node_ids[binding.row],
+                // The row alone identifies the occurrence; no type is copied.
+                let occurrence: Int =
+                    SemanticAstScopedLocalBindingRowForGraphLeaf(
+                        artifact, locals, inferred_types, function_node_id,
                         surfaces.node_ids[slot / 3],
                         surfaces.expression_graph, node);
-                if occurrence.ok && occurrence.row == binding.row {
+                if occurrence >= 0 && occurrence == binding.row {
                     // The selected own argument is the single consumer being
                     // proved, not an alias. All other observers must precede it.
                     let consuming_entry: Bool = consuming_syntax_id > 0 &&
