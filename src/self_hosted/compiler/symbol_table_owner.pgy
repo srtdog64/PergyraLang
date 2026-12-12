@@ -98,13 +98,19 @@ func CompilerSymbolCReservedWord(name: String) -> Bool {
 }
 func CompilerSymbolCEscapedReservedWord(name: String) -> Bool {
     var cursor: String = name;
-    while StringLength(cursor) > 4 && Substring(cursor, 0, 4) == "pgy_" {
+    while StringLength(cursor) > 4 && StartsWith(cursor, "pgy_") {
         cursor = Substring(cursor, 4, StringLength(cursor) - 4);
         if CompilerSymbolCReservedWord(cursor) {
             return true;
         }
     }
     return false;
+}
+// A byte a C identifier keeps as it is: an ASCII letter, "_", or a digit
+// that does not lead the name.
+func CompilerSymbolCIdentifierByte(code: Int, leading: Bool) -> Bool {
+    if code >= 48 && code <= 57 { return !leading; }
+    return code == 95 || (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
 }
 func CompilerSymbolCIdentifier(source_name: String) -> String {
     CompilerSymbolRequireTable();
@@ -113,6 +119,20 @@ func CompilerSymbolCIdentifier(source_name: String) -> String {
     if n == 0 {
         Log("SYMBOL ERROR: empty source name cannot be projected");
         Exit(1);
+    }
+    // A name of identifier bytes only, not led by a digit, projects to
+    // itself: the loop below would append it whole as one run.
+    var changed_at: Int = 0;
+    while changed_at < n && CompilerSymbolCIdentifierByte(
+        CharCode(name, n, changed_at), changed_at == 0) {
+        changed_at = changed_at + 1;
+    }
+    if changed_at == n {
+        if CompilerSymbolCReservedWord(name)
+            || CompilerSymbolCEscapedReservedWord(name) {
+            return Concat("pgy_", name);
+        }
+        return name;
     }
     let result_allocator: Allocator = AllocatorResult();
     let output: TextBuilder = TextBuilderNew(n + 5);
@@ -124,8 +144,7 @@ func CompilerSymbolCIdentifier(source_name: String) -> String {
     while i < n {
         let code: Int = CharCode(name, n, i);
         let digit: Bool = code >= 48 && code <= 57;
-        let kept: Bool = digit || code == 95 ||
-            (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+        let kept: Bool = CompilerSymbolCIdentifierByte(code, false);
         if i == 0 && digit { TextBuilderAppend(output, "_"); }
         if !kept {
             if i > run_start {
