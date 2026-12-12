@@ -167,13 +167,21 @@ func SemanticAstCollectionFocusRecoveryUsesReady(
     return true;
 }
 
+// Whether `text` is the decimal text of a local row: the row set is 0 to
+// `count` - 1, so a range test and one round trip answer what a map of every
+// row's text did, without the probe chains consecutive decimal keys build.
+func SemanticAstCollectionFocusRecoveryLocalRowText(text: String, count: Int) -> Bool {
+    let row: Int = ToInt(text);
+    return row >= 0 && row < count && ToString(row) == text;
+}
+
 func SemanticAstCollectionFocusRecoverySelectionCurrent(
     ref signatures: SemanticAstFunctionSignatureFacts, ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>, selection: HashMap<String, Int>
 ) -> Bool {
     var formals: HashMap<String, Int> = MapNew();
     var bindings: HashMap<String, String> = MapNew();
-    var rows: HashMap<String, Int> = MapNew();
+    let row_count: Int = ArrayLength(locals.node_ids);
     var row: Int = 0;
     while row < ArrayLength(signatures.param_node_ids) {
         MapSet(formals, ToString(signatures.param_node_ids[row]), 1);
@@ -182,7 +190,6 @@ func SemanticAstCollectionFocusRecoverySelectionCurrent(
     }
     row = 0;
     while row < ArrayLength(locals.node_ids) {
-        MapSet(rows, ToString(row), 1);
         MapSet(bindings, ToString(locals.node_ids[row]), inferred_types[row]);
         row = row + 1;
     }
@@ -196,13 +203,13 @@ func SemanticAstCollectionFocusRecoverySelectionCurrent(
         if key == "unconverged" || (copy_row && MapGet(selection, key) < 0) ||
             (!copy_row && MapGet(selection, key) != 1) { return false; }
         if copy_row {
-            if !MapHas(rows, Substring(key, 11, StringLength(key) - 11)) { return false; }
+            if !SemanticAstCollectionFocusRecoveryLocalRowText(Substring(key, 11, StringLength(key) - 11), row_count) { return false; }
         } else if StartsWith(key, "alias_shared:") {
             let shared_tail: String = Substring(key, 13, StringLength(key) - 13);
             let colon: Int = StringIndexOf(shared_tail, ":");
-            if colon <= 0 || !MapHas(rows, Substring(shared_tail, 0, colon)) { return false; }
+            if colon <= 0 || !SemanticAstCollectionFocusRecoveryLocalRowText(Substring(shared_tail, 0, colon), row_count) { return false; }
         } else if StartsWith(key, "rebound:") {
-            if !MapHas(rows, Substring(key, 8, StringLength(key) - 8)) { return false; }
+            if !SemanticAstCollectionFocusRecoveryLocalRowText(Substring(key, 8, StringLength(key) - 8), row_count) { return false; }
         } else if StartsWith(key, "root:") {
             if !MapHas(bindings, Substring(key, 5, StringLength(key) - 5)) { return false; }
         } else if StartsWith(key, "g:") {
