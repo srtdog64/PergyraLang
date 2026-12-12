@@ -286,22 +286,22 @@ func SemanticAstCollectionExclusiveArgumentBoundary(
     ref focus: SemanticAstCollectionFocusRecoveryFacts, ref formal_effects: SemanticAstCollectionFormalEffects, end_node: Int,
     inout compiler_clone_expression_node_ids: Array<Int>
 ) -> String {
-    let binding: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
+    let binding_row: Int = SemanticAstScopedLocalBindingRowForGraphLeaf(
         artifact, locals, inferred_types, function_id, syntax_id, surfaces.expression_graph, edge.argument_node);
-    if binding.ok && SemanticAstCollectionFocusRecoveryLocalActive(artifact, focus, function_id, syntax_id,
-            locals.node_ids[binding.row]) && SemanticAstCollectionFocusRecoveryCallTargetReady(artifact, signatures,
-                surfaces.expression_graph, formal_effects, focus, edge, inferred_types[binding.row], end_node) { return ""; }
-    if binding.ok && SemanticAstCollectionFocusRecoveryLocalActive(artifact, focus, function_id, syntax_id,
-            locals.node_ids[binding.row]) &&
+    if binding_row >= 0 && SemanticAstCollectionFocusRecoveryLocalActive(artifact, focus, function_id, syntax_id,
+            locals.node_ids[binding_row]) && SemanticAstCollectionFocusRecoveryCallTargetReady(artifact, signatures,
+                surfaces.expression_graph, formal_effects, focus, edge, inferred_types[binding_row], end_node) { return ""; }
+    if binding_row >= 0 && SemanticAstCollectionFocusRecoveryLocalActive(artifact, focus, function_id, syntax_id,
+            locals.node_ids[binding_row]) &&
         SemanticAstCollectionExclusiveFocusPartGrownInPlace(signatures, surfaces, edge) { return ""; }
     // A write-back copy handed to an inout formal comes back to the copy,
     // which the routine assigns back to its source path (see the owner).
     let inout_formal: SemanticAstCollectionArgumentFormalTarget = SemanticAstCollectionArgumentFormalTargetForArgument(
         signatures, surfaces.expression_graph, edge.call_node, edge.ordinal);
-    if binding.ok && inout_formal.ok &&
+    if binding_row >= 0 && inout_formal.ok &&
         signatures.param_modes[signatures.param_starts[inout_formal.signature_row] + inout_formal.ordinal] == 1 &&
         SemanticAstCollectionExclusiveWriteBackCopy(artifact, signatures, locals, inferred_types,
-            surfaces, assignments, function_id, locals.node_ids[binding.row]) { return ""; }
+            surfaces, assignments, function_id, locals.node_ids[binding_row]) { return ""; }
     // A by-value argument beside an inout argument the callee grows or writes
     // over the same storage takes a copy where the call takes it, or is refused.
     let argument_formal: SemanticAstCollectionArgumentFormalTarget = SemanticAstCollectionArgumentFormalTargetForArgument(
@@ -335,10 +335,10 @@ func SemanticAstCollectionExclusiveArgumentBoundary(
                 compiler_clone_expression_node_ids) {
             return "";
         }
-        if binding.ok && inout_formal.ok &&
+        if binding_row >= 0 && inout_formal.ok &&
             signatures.param_modes[signatures.param_starts[inout_formal.signature_row] + inout_formal.ordinal] == 1 &&
             SemanticAstCollectionExclusiveLocalGrowsInPlace(artifact, signatures, locals, inferred_types, surfaces,
-                values.copies, values.surface_starts, values.surface_ends, function_id, syntax_id, binding.row) {
+                values.copies, values.surface_starts, values.surface_ends, function_id, syntax_id, binding_row) {
             return "";
         }
         return "unproved_exclusive_sink_entry";

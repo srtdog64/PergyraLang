@@ -218,17 +218,17 @@ func SemanticAstCollectionAggregateReleaseSourceUseAtEvent(
         SemanticAstCollectionDefinitionWriteTarget(
             definitions, root_slot, expression_node);
     let surface: Int = root_slot / 3;
-    let binding: SemanticAstLocalBindingIdentity =
-        SemanticAstScopedLocalBindingIdentityForGraphLeaf(
+    let binding_row: Int =
+        SemanticAstScopedLocalBindingRowForGraphLeaf(
             artifact, locals, inferred_types,
             surfaces.function_node_ids[surface], surfaces.node_ids[surface],
             surfaces.expression_graph, expression_node);
-    if !binding.ok || binding.row < 0 ||
-        binding.row >= ArrayLength(current_definitions) ||
-        current_definitions[binding.row] < 0 {
+    if binding_row < 0 ||
+        binding_row >= ArrayLength(current_definitions) ||
+        current_definitions[binding_row] < 0 {
         return SemanticAstCollectionOwnershipVerdictOk();
     }
-    let definition: Int = current_definitions[binding.row];
+    let definition: Int = current_definitions[binding_row];
     if !SemanticAstCollectionConstructorFieldInputsReadinessAdmits(inputs_readiness, inputs) ||
         !SemanticAstCollectionAggregateReleasePlanShapeReady(plan) {
         return SemanticAstCollectionAggregateReleaseError(
@@ -248,9 +248,9 @@ func SemanticAstCollectionAggregateReleaseSourceUseAtEvent(
                 inputs, plan, input,
                 surfaces.function_node_ids[surface],
                 surfaces.node_ids[surface], expression_node,
-                locals.node_ids[binding.row], definition);
+                locals.node_ids[binding_row], definition);
         if (inputs.producer_kinds[input] == 3 &&
-                inputs.binding_ids[input] == locals.node_ids[binding.row]) ||
+                inputs.binding_ids[input] == locals.node_ids[binding_row]) ||
             (!write_target && inputs.producer_kinds[input] == 1 &&
                 inputs.definition_rows[input] == definition &&
                 !terminal_alternative) {

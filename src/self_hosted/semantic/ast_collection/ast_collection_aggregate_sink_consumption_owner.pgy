@@ -60,11 +60,11 @@ func SemanticAstCollectionAggregateSinkPlaceForNode(
     if UnwrapOption(kind) != AstExpressionNodeLeaf() {
         return SemanticAstCollectionAggregateSinkPlace(true, true, 0, -1, -1, chain);
     }
-    let binding: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
+    let binding_row: Int = SemanticAstScopedLocalBindingRowForGraphLeaf(
         artifact, locals, inferred_types, function_id, syntax_id, surfaces.expression_graph, current);
-    if binding.ok {
-        return SemanticAstCollectionAggregateSinkPlace(true, false, binding.row,
-            locals.node_ids[binding.row], -1, chain);
+    if binding_row >= 0 {
+        return SemanticAstCollectionAggregateSinkPlace(true, false, binding_row,
+            locals.node_ids[binding_row], -1, chain);
     }
     let formal: SemanticAstCollectionFormalStorageIdentity = SemanticAstCollectionSourceFormalIdentity(
         signatures, function_id, surfaces.expression_graph, current);
