@@ -93,8 +93,10 @@ func SemanticAstIndexedStringBorrowCompleteStore(
         !SemanticAstIndexedStringBorrowBuiltinCloneResult(surfaces.expression_graph, root) { carried = incoming; }
     let pushed: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
         artifact, locals, inferred_types, function_id, syntax_id, surfaces.expression_graph, root);
+    // `pushed` does not change in the loop, so its type is compared once.
+    let pushed_string: Bool = pushed.ok && pushed.type_name == "String";
     var surface: Int = 0;
-    while pushed.ok && pushed.type_name == "String" && surface < ArrayLength(surfaces.node_ids) {
+    while pushed_string && surface < ArrayLength(surfaces.node_ids) {
         // Only the pushing function's assignments can reach the push; test
         // that before the two lookups, which every other surface would pay.
         if surfaces.function_node_ids[surface] != function_id {
