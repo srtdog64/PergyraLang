@@ -71,11 +71,11 @@ func SemanticAstAllocatorLaneResultLocal(
         let target: Option<Int> = SemanticAstExpressionGraphRootForNode(
             analysis.expression_surfaces, analysis.assignments.node_ids[index], AstExpressionLaneAtom());
         if IsSome(target) {
-            let written: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
+            let written_row: Int = SemanticAstScopedLocalBindingRowForGraphLeaf(
                 artifact, analysis.local_bindings, initializers.inferred_type_names,
                 analysis.assignments.function_node_ids[index], analysis.assignments.node_ids[index],
                 graph, UnwrapOption(target));
-            if written.ok && written.declaration_node_id == node_id { return false; }
+            if written_row >= 0 && analysis.local_bindings.node_ids[written_row] == node_id { return false; }
         }
         index = index + 1;
     }
