@@ -140,12 +140,17 @@ func MirExpressionIdentityEpochNominalTargetsReady(ref routines: MirProgramRouti
     }
     var node: Int = 0;
     while node < SemanticExpressionGraphArenaNodeCount(graph.arena) {
-        let source: String = ToString(graph.arena.identities.call_target_syntax_ids[node]);
-        if MapHas(targets, source) {
-            let row: Int = MapGet(targets, source);
-            if graph.arena.call_target_kinds[node] != SemanticCallTargetDirect() ||
-                graph.arena.call_target_names[node] != routines.declarations.names[row] {
-                return false;
+        // Every key reads above 0, so a node with no call target (id 0) has
+        // no row; it skips the text and the probe "0" would make.
+        let target_id: Int = graph.arena.identities.call_target_syntax_ids[node];
+        if target_id > 0 {
+            let source: String = ToString(target_id);
+            if MapHas(targets, source) {
+                let row: Int = MapGet(targets, source);
+                if graph.arena.call_target_kinds[node] != SemanticCallTargetDirect() ||
+                    graph.arena.call_target_names[node] != routines.declarations.names[row] {
+                    return false;
+                }
             }
         }
         node = node + 1;

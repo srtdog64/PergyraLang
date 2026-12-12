@@ -15,6 +15,56 @@ import "../semantic/callable_resolution_owner.pgy";
 import "expression_identity_epoch_fact_owner.pgy";
 import "expression_constructor_identity_epoch_owner.pgy";
 
+// Signature rows by (owner, name, module path), indexed once per epoch: a
+// routine or a declaration method walks only the rows with its own triple
+// instead of every signature. The key is length-prefixed, so two triples
+// share it only when all three parts are equal, and the walk still compares
+// each part. Rows chain in ascending order, as the full scan met them.
+struct MirSignatureTripleRows {
+    first: HashMap<String, Int>;
+    next: Array<Int>;
+}
+
+func MirSignatureTripleKey(owner: String, name: String, module_path: String) -> String {
+    return ToString(StringLength(owner)) + ":" + owner + ToString(StringLength(name)) + ":" +
+        name + module_path;
+}
+
+// Built only from signature facts that matched the artifact, whose name,
+// owner and module columns all hold one row per signature.
+func MirSignatureTripleRowsFrom(ref signatures: SemanticAstFunctionSignatureFacts) -> MirSignatureTripleRows {
+    var first: HashMap<String, Int> = MapNew();
+    var next: Array<Int> = [];
+    let count: Int = SemanticAstFunctionSignatureCount(signatures);
+    var fill: Int = 0;
+    while fill < count {
+        ArrayPush(next, -1);
+        fill = fill + 1;
+    }
+    var row: Int = count - 1;
+    while row >= 0 {
+        let key: String = MirSignatureTripleKey(
+            signatures.owner_names[row], signatures.names[row], signatures.module_paths[row]);
+        if MapHas(first, key) {
+            ArraySet(next, row, MapGet(first, key));
+        }
+        MapSet(first, key, row);
+        row = row - 1;
+    }
+    return MirSignatureTripleRows(first, next);
+}
+
+// The first signature row with this triple, or -1.
+func MirSignatureTripleFirst(
+    ref rows: MirSignatureTripleRows, owner: String, name: String, module_path: String
+) -> Int {
+    let key: String = MirSignatureTripleKey(owner, name, module_path);
+    if !MapHas(rows.first, key) {
+        return -1;
+    }
+    return MapGet(rows.first, key);
+}
+
 func MirExpressionIdentityEpochFromArtifactWithSignatures(
     ref routines: MirProgramRoutineIndex,
     artifact: AstTreeArtifact,
@@ -29,6 +79,12 @@ func MirExpressionIdentityEpochFromArtifactWithSignatures(
         SemanticAstFunctionSignatureFactsMatchArtifact(
             artifact, signatures
         ) && SemanticAstIntentSignatureFactsReady(artifact, intents);
+    let no_first: HashMap<String, Int> = MapNew();
+    let no_next: Array<Int> = [];
+    var triples: MirSignatureTripleRows = MirSignatureTripleRows(no_first, no_next);
+    if ok {
+        triples = MirSignatureTripleRowsFrom(signatures);
+    }
     var routine: Int = 0;
     while routine < MirProgramRoutineIndexCount(routines) && ok {
         let header: MirRoutineHeaderFacts = BuildMirRoutineHeaderFacts(routines, routine);
@@ -55,9 +111,10 @@ func MirExpressionIdentityEpochFromArtifactWithSignatures(
             }
         } else if routines.kinds[routine] == "function" ||
             routines.kinds[routine] == "method" {
-            var signature: Int = 0;
-            while signature <
-                SemanticAstFunctionSignatureCount(signatures) {
+            var signature: Int = MirSignatureTripleFirst(triples,
+                routines.owners[routine], routines.names[routine],
+                routines.source_module_paths[routine]);
+            while signature >= 0 {
                 if signatures.owner_names[signature] ==
                         routines.owners[routine] &&
                     signatures.names[signature] == routines.names[routine] &&
@@ -71,7 +128,7 @@ func MirExpressionIdentityEpochFromArtifactWithSignatures(
                         signatures.param_counts[signature];
                     matches = matches + 1;
                 }
-                signature = signature + 1;
+                signature = triples.next[signature];
             }
         }
         var parameter_shape_matches: Bool =
@@ -134,7 +191,7 @@ func MirExpressionIdentityEpochFromArtifactWithSignatures(
     }
     if ok {
         ok = MirExpressionIdentityEpochAppendDeclarationMethods(
-            routines, signatures, source_ids, canonical_ids
+            routines, signatures, triples, source_ids, canonical_ids
         );
     }
     if ok {
@@ -156,6 +213,7 @@ func MirExpressionIdentityEpochFromArtifactWithSignatures(
 func MirExpressionIdentityEpochAppendDeclarationMethods(
     ref routines: MirProgramRoutineIndex,
     signatures: SemanticAstFunctionSignatureFacts,
+    ref triples: MirSignatureTripleRows,
     inout source_ids: Array<Int>,
     inout canonical_ids: Array<Int>
 ) -> Bool {
@@ -195,8 +253,9 @@ func MirExpressionIdentityEpochAppendDeclarationMethods(
                 ArrayPush(seen, source_id);
                 var canonical_id: Int = -1;
                 var matches: Int = 0;
-                var signature: Int = 0;
-                while signature < SemanticAstFunctionSignatureCount(signatures) {
+                var signature: Int = MirSignatureTripleFirst(triples, owner, name,
+                    routines.declarations.source_module_paths[declaration]);
+                while signature >= 0 {
                     if signatures.owner_names[signature] == owner &&
                         signatures.names[signature] == name &&
                         signatures.module_paths[signature] ==
@@ -206,7 +265,7 @@ func MirExpressionIdentityEpochAppendDeclarationMethods(
                         canonical_id = signatures.function_node_ids[signature];
                         matches = matches + 1;
                     }
-                    signature = signature + 1;
+                    signature = triples.next[signature];
                 }
                 if matches != 1 { Log("CODEGEN ERROR: MIR declaration method identity mismatch owner=${owner} name=${name} matches=${matches}"); return false; }
                 if declaration_only {
