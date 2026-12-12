@@ -34,6 +34,7 @@ func SemanticAstLocalBindingIdentityRowsReady(
         ArrayLength(locals.declared_type_names) == count &&
         ArrayLength(locals.has_declared_types) == count &&
         ArrayLength(locals.binding_indices) == count &&
+        ArrayLength(locals.name_index.rows) == count &&
         ArrayLength(inferred_types) == count;
 }
 
@@ -78,19 +79,46 @@ func SemanticAstScopedLocalBindingIdentityForName(
     // chosen is the visible match with the largest node id, then the largest
     // binding index, then the lowest row. Walking down from the last row
     // before the use, the first match fixes that node id, so only rows with
-    // the same node id are checked after it.
+    // the same node id are checked after it. Rows with another name never
+    // match, so the first match is found among the rows of the identifier's
+    // name group, visited in the same descending order.
     var selected: Int = -1;
-    var row: Int = SemanticAstLocalBindingFirstRowFrom(
+    let before_use: Int = SemanticAstLocalBindingFirstRowFrom(
         locals, range.start, range.end, use_node_id
     ) - 1;
-    while row >= range.start &&
-        (selected < 0 || locals.node_ids[row] == locals.node_ids[selected]) {
+    if before_use >= range.start && MapHas(locals.name_index.groups, identifier) {
+        let group: Int = MapGet(locals.name_index.groups, identifier);
+        let group_start: Int = locals.name_index.starts[group];
+        var after: Int = group_start;
+        var group_end: Int = locals.name_index.starts[group + 1];
+        while after < group_end {
+            let middle: Int = after + ((group_end - after) / 2);
+            if locals.name_index.rows[middle] <= before_use {
+                after = middle + 1;
+            } else {
+                group_end = middle;
+            }
+        }
+        var position: Int = after - 1;
+        while selected < 0 && position >= group_start &&
+            locals.name_index.rows[position] >= range.start {
+            let candidate: Int = locals.name_index.rows[position];
+            if SemanticAstExpressionScopeVisible(
+                artifact.arena, locals.scope_node_ids[candidate], use_node_id
+            ) {
+                selected = candidate;
+            }
+            position = position - 1;
+        }
+    }
+    var row: Int = selected - 1;
+    while selected >= 0 && row >= range.start &&
+        locals.node_ids[row] == locals.node_ids[selected] {
         if locals.names[row] == identifier &&
             SemanticAstExpressionScopeVisible(
                 artifact.arena, locals.scope_node_ids[row], use_node_id
             ) {
-            if selected < 0 ||
-                locals.binding_indices[row] >= locals.binding_indices[selected] {
+            if locals.binding_indices[row] >= locals.binding_indices[selected] {
                 selected = row;
             }
         }

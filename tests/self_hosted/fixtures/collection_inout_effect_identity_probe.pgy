@@ -969,7 +969,8 @@ func InspectOwnArgumentOccurrenceOrder(
     let strings: Array<String> = [];
     let no_locals: SemanticAstLocalBindingFacts = SemanticAstLocalBindingFacts(
         true, "", "", SemanticDiagnosticMessageFactEmpty(), artifact.count,
-        ints, ints, ints, strings, strings, ints, strings, ints, ints, ints);
+        ints, ints, ints, strings, strings, ints, strings, ints, ints, ints,
+        SemanticAstLocalBindingNameIndexFrom(strings));
     let definitions: SemanticAstCollectionDefinitionFacts = SemanticAstCollectionDefinitionFactsFromResolvedFacts(
         artifact, analysis.signatures, no_locals, strings,
         projected, analysis.assignments, bundle.assignment_types);

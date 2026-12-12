@@ -748,15 +748,16 @@ func ProbeInitializerEnvironmentDestructureAtomic() -> Bool {
         Log("cursor destructure fixture owner is invalid");
         return false;
     }
+    let fake_names: Array<String> = ["left", "right"];
     let fake: SemanticAstLocalBindingFacts = SemanticAstLocalBindingFacts(
         true, "", "", SemanticDiagnosticMessageFactEmpty(), artifact.count,
         [actual.node_ids[0], actual.node_ids[0]],
         [actual.function_node_ids[0], actual.function_node_ids[0]],
         [actual.scope_node_ids[0], actual.scope_node_ids[0]],
-        ["left", "right"], ["Int", "Int"], [1, 1], ["pair", "pair"],
+        fake_names, ["Int", "Int"], [1, 1], ["pair", "pair"],
         [SemanticAstLocalBindingKindDestructure(),
             SemanticAstLocalBindingKindDestructure()],
-        [0, 1], [2, 2]
+        [0, 1], [2, 2], SemanticAstLocalBindingNameIndexFrom(fake_names)
     );
     let inferred: Array<String> = ["Int", "Int"];
     var names: Array<String> = [];

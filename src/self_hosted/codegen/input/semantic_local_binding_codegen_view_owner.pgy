@@ -43,7 +43,8 @@ func CodegenSemanticLocalBindingsForInstance(
     }
     return SemanticAstLocalBindingFacts(facts.ok, facts.diagnostic_code, facts.diagnostic_message,
         facts.diagnostic_fact, facts.artifact_node_count, nodes, functions, scopes, names,
-        types, declared, initializers, kinds, indices, arities);
+        types, declared, initializers, kinds, indices, arities,
+        SemanticAstLocalBindingNameIndexFrom(names));
 }
 
 func CodegenSemanticLocalBindingIs(
