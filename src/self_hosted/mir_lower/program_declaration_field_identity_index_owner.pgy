@@ -107,10 +107,15 @@ func BuildMirProgramDeclarationFieldIdentityIndexFromDeclarationSpans(
             if !JsonArrayObjectFactTableReady(fields) {
                 return EmptyMirProgramDeclarationFieldIdentityIndex();
             }
-            var field_index: Int = 0;
-            while field_index < JsonArrayObjectFactCount(fields) {
-                let field: JsonObjectFactTable = JsonArrayObjectFactAt(
-                    fields, field_index
+            // One walk over the field objects, in the order a count and an
+            // indexed read of each met them.
+            var field_bounds: Array<Int> = [0, 0];
+            var field_cursor: Int = fields.start + 1;
+            while JsonArrayNextObjectBounds(
+                fields.json, fields.json_extent, field_cursor, fields.end, field_bounds
+            ) {
+                let field: JsonObjectFactTable = JsonObjectFactTableFromBounds(
+                    fields.json, fields.json_extent, field_bounds[0], field_bounds[1]
                 );
                 let field_name_opt: Option<String> =
                     JsonObjectFactStringFieldOpt(field, "name");
@@ -146,7 +151,7 @@ func BuildMirProgramDeclarationFieldIdentityIndexFromDeclarationSpans(
                 ArrayPush(field_ids, UnwrapOption(field_id_opt));
                 ArrayPush(field_kinds, UnwrapOption(field_kind_opt));
                 ArrayPush(field_types, UnwrapOption(field_type_opt));
-                field_index = field_index + 1;
+                field_cursor = field_bounds[1];
             }
         }
         declaration_index = declaration_index + 1;
