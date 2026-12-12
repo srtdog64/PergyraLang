@@ -43,6 +43,24 @@ func SemanticAstArenaSubtreeRangesFor(
     return SemanticAstArenaSubtreeRanges(pre_order, verify_reuse, count, ends);
 }
 
+// The last node id below ancestor_id when the issued ranges answer descent
+// without walking: Descends is then true exactly for the ids from ancestor_id
+// to this one, so a reader whose rows ascend by node id may visit only those
+// rows. None when the ids are not pre-order, the arena is not the issuing one,
+// ancestor_id is not a node, or in verification mode, where every row is
+// asked.
+func SemanticAstArenaSubtreeRangeLastDescendant(
+    ref ranges: SemanticAstArenaSubtreeRanges, ref arena: AstArena,
+    ancestor_id: Int
+) -> Option<Int> {
+    if ranges.node_count != TypedAstArenaNodeCount(arena) ||
+        !ranges.pre_order || ranges.verify_reuse ||
+        ancestor_id < 0 || ancestor_id >= ranges.node_count {
+        return None;
+    }
+    return Some(ranges.ends[ancestor_id]);
+}
+
 // Some(true) when node_id is ancestor_id or lies below it. None when the
 // arena is not the issuing one or the verification walk disagrees.
 func SemanticAstArenaSubtreeRangeDescends(

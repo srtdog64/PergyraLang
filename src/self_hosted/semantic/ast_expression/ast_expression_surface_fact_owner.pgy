@@ -247,9 +247,19 @@ func SemanticAstExpressionSurfaceIndexForNode(
         return None;
     }
     let count: Int = SemanticAstExpressionSurfaceCount(facts);
-    // Expression-surface rows retain producer traversal order by syntax node.
+    let low: Int = SemanticAstExpressionSurfaceFirstRowFrom(facts, node_id);
+    if low < count && facts.node_ids[low] == node_id { return Some(low); }
+    return None;
+}
+
+// The first row whose node id is node_id or later, or the row count.
+// Expression-surface rows retain producer traversal order by syntax node.
+func SemanticAstExpressionSurfaceFirstRowFrom(
+    ref facts: SemanticAstExpressionSurfaceFacts,
+    node_id: Int
+) -> Int {
     var low: Int = 0;
-    var high: Int = count;
+    var high: Int = SemanticAstExpressionSurfaceCount(facts);
     while low < high {
         let middle: Int = low + ((high - low) / 2);
         if facts.node_ids[middle] < node_id {
@@ -258,8 +268,7 @@ func SemanticAstExpressionSurfaceIndexForNode(
             high = middle;
         }
     }
-    if low < count && facts.node_ids[low] == node_id { return Some(low); }
-    return None;
+    return low;
 }
 
 func SemanticAstExpressionShapeAt(

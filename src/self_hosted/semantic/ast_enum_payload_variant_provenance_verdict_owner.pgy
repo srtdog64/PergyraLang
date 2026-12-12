@@ -548,8 +548,27 @@ func SemanticAstEnumPayloadNodeMayMutateBindingThroughCall(
     owner_node_id: Int,
     include_descendant_surfaces: Bool
 ) -> Bool {
+    // Surface rows ascend by node id (the verdict's readiness checks it), so
+    // the rows in scope are the run whose ids lie from the owner to its last
+    // descendant: no row outside it is the owner or below it. Without a last
+    // descendant (ids not pre-order, verification mode) every row is asked.
     var surface_row: Int = 0;
-    while surface_row < ArrayLength(surfaces.node_ids) {
+    var row_end: Int = ArrayLength(surfaces.node_ids);
+    var last_node: Option<Int> = Some(owner_node_id);
+    if include_descendant_surfaces {
+        last_node = SemanticAstArenaSubtreeRangeLastDescendant(
+            ranges, artifact.arena, owner_node_id
+        );
+    }
+    if IsSome(last_node) {
+        surface_row = SemanticAstExpressionSurfaceFirstRowFrom(
+            surfaces, owner_node_id
+        );
+        row_end = SemanticAstExpressionSurfaceFirstRowFrom(
+            surfaces, UnwrapOption(last_node) + 1
+        );
+    }
+    while surface_row < row_end {
         var in_scope: Bool = surfaces.node_ids[surface_row] == owner_node_id;
         if !in_scope && include_descendant_surfaces {
             let descends: Option<Bool> = SemanticAstArenaSubtreeRangeDescends(
