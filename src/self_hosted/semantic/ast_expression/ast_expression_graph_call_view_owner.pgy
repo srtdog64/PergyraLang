@@ -178,13 +178,28 @@ func SemanticCallSpineViewForCallNodeWithin(
         UnwrapOption(call_kind) != AstExpressionNodeCall() ||
         end_node < call_node || end_node >=
             SemanticExpressionGraphArenaNodeCount(graph.arena) {
-        return SemanticCallSpineView(
-            false, 0, 0, no_arguments, no_actuals
-        );
+        return SemanticCallSpineView(false, 0, 0, no_arguments, no_actuals);
     }
+    // A sealed arena carries each node's first consumer and how many operand
+    // slots consume it. With at most one, the spine's next argument row is
+    // that consumer or there is none, so the rows between are not visited.
+    let count: Int = SemanticExpressionGraphArenaNodeCount(graph.arena);
+    let sealed: Bool = graph.arena.shape_ready && ArrayLength(graph.arena.consumer_rows) == count &&
+        ArrayLength(graph.arena.consumer_multiplicities) == count;
     var spine_root: Int = call_node;
     var node: Int = call_node + 1;
     while node <= end_node {
+        if sealed && graph.arena.consumer_multiplicities[spine_root] <= 1 {
+            let consumer: Int = graph.arena.consumer_rows[spine_root];
+            if consumer <= spine_root || consumer > end_node ||
+                graph.arena.topology.node_kinds[consumer] != AstExpressionNodeCallArgument() ||
+                graph.arena.topology.left_children[consumer] != spine_root {
+                break;
+            }
+            spine_root = consumer;
+            node = consumer + 1;
+            continue;
+        }
         let kind: Option<Int> = SemanticExpressionGraphNodeKind(graph, node);
         if IsSome(kind) &&
             UnwrapOption(kind) == AstExpressionNodeCallArgument() {
@@ -197,13 +212,9 @@ func SemanticCallSpineViewForCallNodeWithin(
         }
         node = node + 1;
     }
-    let view: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
-        graph, spine_root
-    );
+    let view: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, spine_root);
     if !view.ok || view.call_node != call_node {
-        return SemanticCallSpineView(
-            false, 0, 0, no_arguments, no_actuals
-        );
+        return SemanticCallSpineView(false, 0, 0, no_arguments, no_actuals);
     }
     return view;
 }
