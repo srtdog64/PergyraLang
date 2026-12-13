@@ -29,10 +29,8 @@ Outputs are implementation candidates; the integration gate below decides.
 
 ## Ownership contract (this slice)
 
-- List storage is not released at scope end, as on both native backends
-  (neither runtime has a List release export). The compiler program does
-  not use List, so this is outside the V1 ownership goal. Open item:
-  release at the last owner once a runtime export exists.
+- Superseded by slice 7: a List, Set or Queue value a routine creates is
+  dropped at its exits. Both native backends still leak it.
 - String elements follow the runtime: `ListPush` and `ListSet` store a copy,
   `ListSet` and `ListRemove` free the old element, `ListGet` lends the
   stored element. A fresh String operand of `ListPush`/`ListSet` is retired
@@ -217,3 +215,53 @@ a `List<Int>` site reached the Array literal path and failed on the type
   a fresh first one; and a fresh 62nd element refused by name. With leak
   detection on, the general C of the String programs leaks only the
   collections' own storage and the copies inside it, as native does.
+
+## Slice 7: releasing List, Set and Queue values
+
+Measured on the slice 6a driver with leak detection on: every program of
+the collection value gate leaked on both general backends (64 B to 735 B),
+and the native C build of the same programs leaks too. Nothing released a
+List, Set or Queue value: no runtime had a drop for them, and the release
+plan gave their types mode 0.
+
+- Objective: each List, Set and Queue value a routine creates is freed
+  once, with the Strings a String collection holds, and no String read out
+  of one outlives it. Priority: no double free or dangling element first,
+  then no leak.
+- Fact owner: the release plan (`owned_storage_release_plan_owner`) gives
+  every admitted List, Set and Queue type mode 12, and
+  `owned_element_collection_release_owner` names its fresh producers
+  (`ListNew`, `SetNew`, `QueueNew`, a collection literal) and its drop.
+  The release right comes from the existing lifetime proof: one fresh
+  definition, not blocked, not transferred. Each family's runtime ABI owner
+  names the drop; C runtime: `pgy_{list,set,queue}_drop_{int,string}`;
+  LLVM: `pgy_{list,set,queue}_drop[_string]_raw_export`. Each frees the
+  buffers and, for String elements, the live copies, and leaves the value
+  empty, so dropping a zeroed or never-defined local is harmless.
+- Last consumers: the C and LLVM release emission at exits and before a
+  rebind (`owned_local_lifetime_emission_owner`, the C rebind takes the
+  collection's C type), and the LLVM cleanup declarations, now one walk for
+  HashMap and element collection drops.
+- Rebinds: a local whose every definition is fresh (`ListNew`, `SetNew`,
+  `QueueNew`, a literal, `[]` or `{}`) keeps its right, as a storage-free
+  record array does, and each rebind releases the last value. A use that
+  could keep an older value alive refuses the right; the receiver of an
+  element operation and a by-value or `ref` argument of a call with a scalar
+  result keep none (a collection formal is neither mutated nor stored on the
+  general route).
+- Loans: `ListGet` on a `List<String>` lends the stored copy and carries its
+  receiver's origin like a record member read. A local bound to the lent
+  String records a loan, decided once every use is known: the List stays
+  alive when that local is returned or transferred, held elsewhere, or when
+  the List's definition can run again in a loop; otherwise it is released.
+  Measured on the probe before the rule: a bound element returned was read
+  after free on both backends; a returned `ListGet` and a callee's returned
+  element were already copied by a MIR `Clone`. Set has no element read,
+  and `QueuePop` moves the String out.
+- Not taken: a by-value collection formal cannot be mutated on the general
+  route (only `value`, `readonly-ref` and `value-result` carriage is
+  admitted), so a callee never grows a buffer the caller then frees. A
+  collection rebound from a call result keeps no right and still leaks.
+- Gate: the collection value gate runs the general C and LLVM of every
+  positive under ASan with leak detection and fails on any leak; the
+  floating value gate turns leak detection on for its general C.

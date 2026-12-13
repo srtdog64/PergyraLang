@@ -129,7 +129,16 @@ PGY_RT_PROGRAM_BODY({ \
 }) \
 \
 PGY_RT_PROGRAM_DECL int32_t pgy_set_size_##SuffixName(PgySet_##SuffixName *s) \
-PGY_RT_PROGRAM_BODY({ return PGY_RUNTIME_SET_IS_INITIALIZED(s, CType) ? (int32_t)s->count : 0; })
+PGY_RT_PROGRAM_BODY({ return PGY_RUNTIME_SET_IS_INITIALIZED(s, CType) ? (int32_t)s->count : 0; }) \
+\
+/* Releases the slots of a Set the compiler retires and leaves it empty. */ \
+PGY_RT_PROGRAM_DECL void pgy_set_drop_##SuffixName(PgySet_##SuffixName *s) \
+PGY_RT_PROGRAM_BODY({ \
+    if (s == NULL) \
+        PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_INTERNAL_INVARIANT, "set drop on null set"); \
+    free(s->data); free(s->occupied); \
+    s->data = NULL; s->occupied = NULL; s->count = 0; s->capacity = 0; \
+})
 
 #define PGY_SET_VALUES_DEFINE(SetSuffixName, CType, ArraySuffixName) \
 PGY_RT_PROGRAM_DECL PgyArray_##ArraySuffixName pgy_set_values_##SetSuffixName(PgySet_##SetSuffixName *s) \

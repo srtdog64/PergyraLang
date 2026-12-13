@@ -166,6 +166,22 @@ PGY_RT_DECL int32_t pgy_list_size_int(PgyList_Int *l)
 ;
 #endif
 
+/* Releases the buffer of a List the compiler retires and leaves it empty. */
+PGY_RT_DECL void pgy_list_drop_int(PgyList_Int *l)
+
+#ifndef PGY_RUNTIME_DECLS_ONLY
+{
+    if (l == NULL)
+        PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_INTERNAL_INVARIANT, "list drop on null list");
+    free(l->data);
+    l->data = NULL;
+    l->count = 0;
+    l->capacity = 0;
+}
+#else
+;
+#endif
+
 
 PGY_RT_DECL void pgy_list_remove_int(PgyList_Int *l, int32_t index)
 
@@ -333,6 +349,24 @@ PGY_RT_DECL int32_t pgy_list_size_string(PgyList_String *l)
 ;
 #endif
 
+/* A String List owns each element's copy: those are freed with the buffer. */
+PGY_RT_DECL void pgy_list_drop_string(PgyList_String *l)
+
+#ifndef PGY_RUNTIME_DECLS_ONLY
+{
+    if (l == NULL)
+        PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_INTERNAL_INVARIANT, "list drop on null list");
+    for (size_t index = 0; l->data != NULL && index < l->count; index++)
+        free(l->data[index]);
+    free(l->data);
+    l->data = NULL;
+    l->count = 0;
+    l->capacity = 0;
+}
+#else
+;
+#endif
+
 
 /* =================================================================
  * Set<String> — hash set (string keys)
@@ -490,6 +524,28 @@ PGY_RT_DECL int32_t pgy_set_size_string(PgySet_String *s)
 #ifndef PGY_RUNTIME_DECLS_ONLY
 {
     return PGY_RUNTIME_STRING_SET_IS_INITIALIZED(s) ? (int32_t)s->count : 0;
+}
+#else
+;
+#endif
+
+/* A String Set owns its live keys; removed slots are already freed. */
+PGY_RT_DECL void pgy_set_drop_string(PgySet_String *s)
+
+#ifndef PGY_RUNTIME_DECLS_ONLY
+{
+    if (s == NULL)
+        PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_INTERNAL_INVARIANT, "set drop on null set");
+    for (size_t h = 0; s->keys != NULL && s->occupied != NULL && h < s->capacity; h++) {
+        if (s->occupied[h] == PGY_SET_INLINE_LIVE)
+            free(s->keys[h]);
+    }
+    free(s->keys);
+    free(s->occupied);
+    s->keys = NULL;
+    s->occupied = NULL;
+    s->count = 0;
+    s->capacity = 0;
 }
 #else
 ;

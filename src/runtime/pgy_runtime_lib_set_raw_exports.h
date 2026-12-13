@@ -156,4 +156,33 @@ pgy_set_size_raw_export(void *set_ptr)
     return (int32_t)set->count;
 }
 
+/* Releases the slots of a Set the compiler retires and leaves it empty. */
+void
+pgy_set_drop_raw_export(void *set_ptr)
+{
+    PgySetRaw *set = (PgySetRaw *)set_ptr;
+    if (set == NULL)
+        PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_INTERNAL_INVARIANT, "set drop on null set");
+    free(set->data);
+    free(set->occupied);
+    set->data = NULL;
+    set->occupied = NULL;
+    set->count = 0;
+    set->capacity = 0;
+}
+
+/* A String Set owns its live keys; removed slots are already freed. */
+void
+pgy_set_drop_string_raw_export(void *set_ptr)
+{
+    PgySetRaw *set = (PgySetRaw *)set_ptr;
+    if (set == NULL)
+        PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_INTERNAL_INVARIANT, "set drop on null set");
+    for (size_t h = 0; set->data != NULL && set->occupied != NULL && h < set->capacity; h++) {
+        if (set->occupied[h] == PGY_SET_RAW_LIVE)
+            free(((char **)set->data)[h]);
+    }
+    pgy_set_drop_raw_export(set_ptr);
+}
+
 #endif /* PGY_RUNTIME_LIB_SET_RAW_EXPORTS_H */

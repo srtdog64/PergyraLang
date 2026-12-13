@@ -91,3 +91,9 @@ func CollectionSetRuntimeContractReady() -> Bool {
         !CollectionSetRuntimeFactFromTypeName("Set<Unknown>").ok &&
         !CollectionSetRuntimeFactFromTypeName("Queue<Int>").ok;
 }
+
+// Releases a retired value: the buffer, and the Strings a String Set owns.
+func CollectionSetRuntimeCDropFunction(fact: CollectionSetRuntimeFact) -> String {
+    if !fact.ok { Die("Set C runtime ABI fact is missing"); }
+    return CompilerSymbolCSetOperationName("drop", fact.element_type);
+}

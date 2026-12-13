@@ -1,6 +1,7 @@
 // LLVM release calls and declarations from the same fresh-local proof as C.
 import "direct_mir_scalar_program_hashmap_lifetime_owner.pgy";
 import "../../../codegen/runtime_abi/hashmap_llvm_runtime_owner.pgy";
+import "../../owned_element_collection_release_owner.pgy";
 
 func DirectMirScalarProgramLlvmHashMapCleanup(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int
@@ -29,17 +30,19 @@ func DirectMirScalarProgramLlvmHashMapCleanup(
     return output;
 }
 
-func DirectMirScalarProgramLlvmHashMapCleanupDeclarations(
+func DirectMirScalarProgramLlvmCollectionCleanupDeclarations(
     ref release: DirectMirOwnedStorageReleasePlan
 ) -> String {
     var output: String = "";
     var seen: Array<String> = [];
     var recipe: Int = 0;
     while recipe < ArrayLength(release.modes) {
-        if release.modes[recipe] == 7 {
-            let runtime: CollectionHashMapLlvmFact =
-                CollectionHashMapLlvmFactFromTypeName(release.types[recipe]);
-            let declaration: String = CollectionHashMapLlvmDropDeclaration(runtime);
+        let mode: Int = release.modes[recipe];
+        if mode == 7 || mode == DirectMirOwnedStorageElementCollectionRecipe() {
+            var declaration: String = "";
+            if mode == 7 {
+                declaration = CollectionHashMapLlvmDropDeclaration(CollectionHashMapLlvmFactFromTypeName(release.types[recipe]));
+            } else { declaration = DirectMirOwnedElementCollectionLlvmDrop(release.types[recipe], true); }
             var known: Bool = false;
             var prior: Int = 0;
             while prior < ArrayLength(seen) {

@@ -42,6 +42,8 @@ func CollectionListLlvmFunction(fact: CollectionListLlvmFact, operation: String)
     if operation == "ListGet" { word = "get"; }
     if operation == "ListSet" { word = "set"; }
     if operation == "ListRemove" { word = "remove"; }
+    // ListDrop releases a retired value; a String List frees its elements.
+    if operation == "ListDrop" { word = "drop"; }
     if word == "" { Die("List raw runtime operation is missing"); }
     if fact.string_elements { return "pgy_list_" + word + "_string_raw_export"; }
     return "pgy_list_" + word + "_raw_export";
@@ -51,6 +53,7 @@ func CollectionListLlvmDeclaration(fact: CollectionListLlvmFact, operation: Stri
     let name: String = CollectionListLlvmFunction(fact, operation);
     if operation == "ListNew" { return "declare void @" + name + "(ptr, i64)\n"; }
     if operation == "ListSize" { return "declare i32 @" + name + "(ptr)\n"; }
+    if operation == "ListDrop" { return "declare void @" + name + "(ptr)\n"; }
     var parameters: String = "ptr";
     if operation == "ListGet" || operation == "ListSet" || operation == "ListRemove" {
         parameters = parameters + ", i32";

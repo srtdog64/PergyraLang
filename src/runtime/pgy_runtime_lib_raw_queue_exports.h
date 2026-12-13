@@ -224,3 +224,27 @@ pgy_queue_empty_raw_export(void *queue_ptr)
     }
     return queue->count == 0;
 }
+
+/* Releases the ring of a Queue the compiler retires and leaves it empty. */
+void
+pgy_queue_drop_raw_export(void *queue_ptr)
+{
+    PgyQueueRaw *queue = (PgyQueueRaw *)queue_ptr;
+    if (queue == NULL)
+        PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_INTERNAL_INVARIANT, "queue drop on null queue");
+    free(queue->data);
+    queue->data = NULL;
+    queue->head = queue->tail = queue->count = queue->capacity = 0;
+}
+
+/* A String Queue owns the copies still queued: the count slots from head. */
+void
+pgy_queue_drop_string_raw_export(void *queue_ptr)
+{
+    PgyQueueRaw *queue = (PgyQueueRaw *)queue_ptr;
+    if (queue == NULL)
+        PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_INTERNAL_INVARIANT, "queue drop on null queue");
+    for (size_t index = 0; queue->data != NULL && queue->capacity != 0 && index < queue->count; index++)
+        free(((char **)queue->data)[(queue->head + index) % queue->capacity]);
+    pgy_queue_drop_raw_export(queue_ptr);
+}

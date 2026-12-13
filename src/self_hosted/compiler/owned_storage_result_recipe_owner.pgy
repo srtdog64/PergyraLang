@@ -69,8 +69,8 @@ func DirectMirOwnedStorageImmediateRecipeMode(kind: Int, type_name: String) -> I
     if kind == DirectMirScalarProgramExprArrayBoolPopulatedLiteral() ||
         kind == DirectMirScalarProgramExprArrayBoolEmptyLiteral() ||
         (kind == DirectMirScalarProgramExprArrayClone() && type_name == CompilerAbiLayoutArrayBoolTypeName()) { return 3; }
-    if kind == DirectMirScalarProgramExprLogicalRecordArrayPopulatedLiteral() ||
-        kind == DirectMirScalarProgramExprLogicalRecordArrayEmptyLiteral() { return 9; }
+    if kind == DirectMirScalarProgramExprLogicalRecordArrayPopulatedLiteral() || kind == DirectMirScalarProgramExprLogicalRecordArrayEmptyLiteral() { return 9; }
+    if DirectMirOwnedElementCollectionFreshKind(kind, type_name) { return DirectMirOwnedStorageElementCollectionRecipe(); }
     return 0;
 }
 

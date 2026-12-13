@@ -333,4 +333,29 @@ pgy_list_remove_string_raw_export(void *list_ptr, int32_t index)
     list->count--;
 }
 
+/* Releases the buffer of a List the compiler retires and leaves it empty. */
+void
+pgy_list_drop_raw_export(void *list_ptr)
+{
+    PgyListRaw *list = (PgyListRaw *)list_ptr;
+    if (list == NULL)
+        PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_INTERNAL_INVARIANT, "list drop on null list");
+    free(list->data);
+    list->data = NULL;
+    list->count = 0;
+    list->capacity = 0;
+}
+
+/* A String List owns each element's copy: those are freed with the buffer. */
+void
+pgy_list_drop_string_raw_export(void *list_ptr)
+{
+    PgyListRaw *list = (PgyListRaw *)list_ptr;
+    if (list == NULL)
+        PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_INTERNAL_INVARIANT, "list drop on null list");
+    for (size_t index = 0; list->data != NULL && index < list->count; index++)
+        free(((char **)list->data)[index]);
+    pgy_list_drop_raw_export(list_ptr);
+}
+
 #endif /* PGY_RUNTIME_LIB_LIST_RAW_EXPORTS_H */

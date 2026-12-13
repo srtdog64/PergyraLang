@@ -42,6 +42,8 @@ func CollectionSetLlvmFunction(fact: CollectionSetLlvmFact, operation: String) -
     if operation == "SetAdd" { word = "add"; }
     if operation == "SetHas" { word = "has"; }
     if operation == "SetRemove" { word = "remove"; }
+    // SetDrop releases a retired value; a String Set frees its live keys.
+    if operation == "SetDrop" { word = "drop"; }
     if word == "" { Die("Set raw runtime operation is missing"); }
     if fact.string_elements { return "pgy_set_" + word + "_string_raw_export"; }
     return "pgy_set_" + word + "_raw_export";
@@ -51,6 +53,7 @@ func CollectionSetLlvmDeclaration(fact: CollectionSetLlvmFact, operation: String
     let name: String = CollectionSetLlvmFunction(fact, operation);
     if operation == "SetNew" { return "declare void @" + name + "(ptr, i64)\n"; }
     if operation == "SetSize" { return "declare i32 @" + name + "(ptr)\n"; }
+    if operation == "SetDrop" { return "declare void @" + name + "(ptr)\n"; }
     var result: String = "void";
     if operation == "SetHas" { result = "i1"; }
     var parameters: String = "ptr, ptr";

@@ -94,3 +94,9 @@ func CollectionQueueRuntimeContractReady() -> Bool {
         !CollectionQueueRuntimeFactFromTypeName("Queue<Unknown>").ok &&
         !CollectionQueueRuntimeFactFromTypeName("List<Int>").ok;
 }
+
+// Releases a retired value: the buffer, and the Strings a String Queue owns.
+func CollectionQueueRuntimeCDropFunction(fact: CollectionQueueRuntimeFact) -> String {
+    if !fact.ok { Die("Queue C runtime ABI fact is missing"); }
+    return CompilerSymbolCQueueOperationName("drop", fact.element_type);
+}

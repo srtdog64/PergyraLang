@@ -14,6 +14,7 @@ import "../scalar_program/direct_mir_scalar_program_array_string_cleanup_policy_
 import "direct_mir_scalar_cfg_program_c_log_operation_owner.pgy";
 import "../../mir_compound_assignment_c_owner.pgy";
 import "direct_mir_scalar_cfg_intent_operation_projection_owner.pgy";
+import "../../owned_element_collection_release_owner.pgy";
 
 func DirectMirScalarCfgProgramCOperation(ref plan: DirectMirScalarCfgGraphPlan, ref lifetime: DirectMirOwnedLocalLifetimeFact, routine: Int, operation: Int,
     formatted_print: CompilerRuntimeCallAbiFact, process_exit: CompilerRuntimeCallAbiFact,
@@ -91,6 +92,7 @@ func DirectMirScalarCfgProgramCOperation(ref plan: DirectMirScalarCfgGraphPlan, 
             let value_type: String = plan.local_types[owned_local];
             var c_type: String = DirectMirScalarProgramCLogicalRecordFieldType(plan.program.logical_record, value_type);
             if lifetime.local_modes[owned_local] == 9 { c_type = DirectMirScalarProgramCLogicalRecordArrayTypeName(plan.program.logical_record, value_type); }
+            if lifetime.local_modes[owned_local] == DirectMirOwnedStorageElementCollectionRecipe() { c_type = DirectMirScalarProgramElementCollectionCValueType(value_type); }
             if c_type == "" { Die("owned local C storage type is missing"); }
             let next: String = "pgy_owned_next_${operation}";
             let expression: String = DirectMirScalarProgramCExpressionAt(plan, plan.program.expressions,

@@ -1,0 +1,65 @@
+// Retirement of List, Set and Queue values (release mode 12). The release
+// plan grants the right; each family's runtime ABI owner names the drop. A
+// String element collection owns copies of its Strings and frees them with
+// its buffers, so a String read out of it is never retired separately.
+import "direct_mir/scalar_program/direct_mir_scalar_program_element_collection_owner.pgy";
+import "../semantic/ast_collection/ast_collection_aggregate_carrier_identity_owner.pgy";
+import "../codegen/runtime_abi/list_runtime_owner.pgy";
+import "../codegen/runtime_abi/list_llvm_runtime_owner.pgy";
+import "../codegen/runtime_abi/set_runtime_owner.pgy";
+import "../codegen/runtime_abi/set_llvm_runtime_owner.pgy";
+import "../codegen/runtime_abi/queue_runtime_owner.pgy";
+import "../codegen/runtime_abi/queue_llvm_runtime_owner.pgy";
+
+func DirectMirOwnedStorageElementCollectionRecipe() -> Int { return 12; }
+
+// A constructor or literal allocates a value no other binding holds.
+func DirectMirOwnedElementCollectionFreshKind(kind: Int, type_name: String) -> Bool {
+    return (kind == DirectMirScalarProgramExprListNew() || kind == DirectMirScalarProgramExprSetNew() ||
+        kind == DirectMirScalarProgramExprQueueNew() || kind == DirectMirScalarProgramExprElementCollectionLiteral()) &&
+        DirectMirScalarProgramElementCollectionTypeReady(type_name);
+}
+
+// A use of a reassigned List, Set or Queue that keeps no older value alive:
+// the receiver of an element operation (a String it lends carries the
+// receiver's origin onward), or a by-value or `ref` argument of a call with a
+// scalar result. A collection formal is neither mutated nor stored on the
+// general route, so only a call's result could hold its storage.
+func DirectMirOwnedElementCollectionGenerationUse(kind: Int, receiver: Bool, carriage: String,
+    collection_type: String, result_type: String) -> Bool {
+    if !DirectMirScalarProgramElementCollectionTypeReady(collection_type) { return false; }
+    if receiver && DirectMirScalarProgramElementCollectionOperation(kind) != "" { return true; }
+    return (carriage == "value" || carriage == "readonly-ref") && SemanticAstCollectionAggregateStorageFreeScalarField(result_type);
+}
+
+func DirectMirOwnedElementCollectionReleasesStrings(type_name: String) -> Bool {
+    return DirectMirScalarProgramElementCollectionTypeFrom(type_name).element_type == "String";
+}
+
+func DirectMirOwnedElementCollectionCRelease(type_name: String, value: String) -> String {
+    let family: String = DirectMirScalarProgramElementCollectionTypeFrom(type_name).family;
+    var drop: String = "";
+    if family == "List" { drop = CollectionListRuntimeCDropFunction(CollectionListRuntimeFactFromTypeName(type_name)); }
+    if family == "Set" { drop = CollectionSetRuntimeCDropFunction(CollectionSetRuntimeFactFromTypeName(type_name)); }
+    if family == "Queue" { drop = CollectionQueueRuntimeCDropFunction(CollectionQueueRuntimeFactFromTypeName(type_name)); }
+    if drop == "" { Die("owned element collection C cleanup ABI is missing: " + type_name); }
+    return "    " + drop + "(&" + value + ");\n";
+}
+
+func DirectMirOwnedElementCollectionLlvmDrop(type_name: String, declaration: Bool) -> String {
+    let family: String = DirectMirScalarProgramElementCollectionTypeFrom(type_name).family;
+    if family == "List" {
+        let list: CollectionListLlvmFact = CollectionListLlvmFactFromTypeName(type_name);
+        if declaration { return CollectionListLlvmDeclaration(list, "ListDrop"); }
+        return CollectionListLlvmFunction(list, "ListDrop");
+    }
+    if family == "Set" {
+        let set: CollectionSetLlvmFact = CollectionSetLlvmFactFromTypeName(type_name);
+        if declaration { return CollectionSetLlvmDeclaration(set, "SetDrop"); }
+        return CollectionSetLlvmFunction(set, "SetDrop");
+    }
+    if family != "Queue" { Die("owned element collection LLVM cleanup ABI is missing: " + type_name); }
+    let queue: CollectionQueueLlvmFact = CollectionQueueLlvmFactFromTypeName(type_name);
+    if declaration { return CollectionQueueLlvmDeclaration(queue, "QueueDrop"); }
+    return CollectionQueueLlvmFunction(queue, "QueueDrop");
+}

@@ -42,6 +42,8 @@ func CollectionQueueLlvmFunction(fact: CollectionQueueLlvmFact, operation: Strin
     var word: String = "";
     if operation == "QueuePush" { word = "push"; }
     if operation == "QueuePop" { word = "pop"; }
+    // QueueDrop releases a retired value; a String Queue frees what it holds.
+    if operation == "QueueDrop" { word = "drop"; }
     if word == "" { Die("Queue raw runtime operation is missing"); }
     if fact.string_elements { return "pgy_queue_" + word + "_string_raw_export"; }
     return "pgy_queue_" + word + "_raw_export";
@@ -52,6 +54,7 @@ func CollectionQueueLlvmDeclaration(fact: CollectionQueueLlvmFact, operation: St
     if operation == "QueueNew" { return "declare void @" + name + "(ptr, i64)\n"; }
     if operation == "QueueSize" { return "declare i32 @" + name + "(ptr)\n"; }
     if operation == "QueueEmpty" { return "declare i1 @" + name + "(ptr)\n"; }
+    if operation == "QueueDrop" { return "declare void @" + name + "(ptr)\n"; }
     // QueuePush passes a String value itself and an Int through a slot with
     // its size; QueuePop passes its result slot the same way.
     var parameters: String = "ptr, ptr";

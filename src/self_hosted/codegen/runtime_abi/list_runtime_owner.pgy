@@ -114,3 +114,9 @@ func CollectionListRuntimeContractReady() -> Bool {
             "HashMap<String, Int>"
         ).ok;
 }
+
+// Releases a retired value: the buffer, and the Strings a String List owns.
+func CollectionListRuntimeCDropFunction(fact: CollectionListRuntimeFact) -> String {
+    if !fact.ok { Die("List C runtime ABI fact is missing"); }
+    return CompilerSymbolCListOperationName("drop", fact.element_type);
+}

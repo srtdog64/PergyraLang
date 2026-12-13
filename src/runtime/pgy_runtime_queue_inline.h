@@ -197,6 +197,16 @@ static inline int32_t pgy_queue_pop_int(PgyQueue_Int *q)
 static inline int32_t pgy_queue_size_int(PgyQueue_Int *q) { return q != NULL ? (int32_t)q->count : 0; }
 static inline bool pgy_queue_empty_int(PgyQueue_Int *q) { return q == NULL || q->count == 0; }
 
+/* Releases the ring of a Queue the compiler retires and leaves it empty. */
+static inline void pgy_queue_drop_int(PgyQueue_Int *q)
+{
+    if (q == NULL)
+        PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_INTERNAL_INVARIANT, "queue drop on null queue");
+    free(q->data);
+    q->data = NULL;
+    q->head = q->tail = q->count = q->capacity = 0;
+}
+
 typedef struct
 {
     char   **data;
@@ -303,6 +313,18 @@ static inline int32_t pgy_queue_size_string(PgyQueue_String *q)
 static inline bool pgy_queue_empty_string(PgyQueue_String *q)
 {
     return q == NULL || q->count == 0;
+}
+
+/* A String Queue owns the copies still queued: the count slots from head. */
+static inline void pgy_queue_drop_string(PgyQueue_String *q)
+{
+    if (q == NULL)
+        PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_INTERNAL_INVARIANT, "queue drop on null queue");
+    for (size_t index = 0; q->data != NULL && q->capacity != 0 && index < q->count; index++)
+        free(q->data[(q->head + index) % q->capacity]);
+    free(q->data);
+    q->data = NULL;
+    q->head = q->tail = q->count = q->capacity = 0;
 }
 
 #endif /* PGY_RUNTIME_QUEUE_INLINE_H */

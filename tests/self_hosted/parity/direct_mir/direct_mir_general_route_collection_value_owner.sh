@@ -9,11 +9,15 @@
 # Queue and collection literal program before.
 # Each positive runs on native C/LLVM, the default C/LLVM routes and the
 # general emitter's C backend with the same stdout, and the general emitter's
-# C runs under ASan with no freed-memory access: ListSet and ListRemove free
-# the old String element while fresh String operands and Set keys are retired
-# after the runtime copies or reads them, and a popped String is owned by
-# the caller like any fresh String. List, Set and Queue storage is not
-# released, as on both native backends, so leak detection stays off.
+# C and LLVM run under ASan with no memory error and no leak: ListSet and
+# ListRemove free the old String element while fresh String operands and Set
+# keys are retired after the runtime copies or reads them, a popped String is
+# owned by the caller like any fresh String, and each List, Set and Queue
+# value a routine creates is dropped with the Strings it holds at the
+# routine's exits unless it is returned, and before each fresh rebind. Both
+# native backends still leak it. A String a List lends stays valid: a local
+# bound to one keeps the List alive when it is returned or when the List's
+# definition runs again in a loop; those two programs list their exact leak.
 # A collection result runs on every leg but default C, whose MIR-to-AST round
 # trip refuses a collection local bound to a call result on its own.
 # Each negative neighbour runs on native LLVM and stays refused by the default
@@ -25,6 +29,8 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 source "$ROOT_DIR/tests/pgy_binary_path_helpers.sh"
+source "$ROOT_DIR/tests/self_hosted/parity/linked_runtime_compile_profile_owner.sh"
+pgy_selfhost_select_linked_runtime_compile_profile
 pgy_prepend_windows_runtime_paths
 
 LABEL="direct-mir-general-route-collection-value"
@@ -33,14 +39,22 @@ DRIVER="$(pgy_select_optional_exe_binary "${PGY_SELF_DRIVER_BIN:-$ROOT_DIR/bin/p
 WORK_REL=".tmp/self_hosted/direct_mir_general_route_collection_value"
 WORK_DIR="$ROOT_DIR/$WORK_REL"
 CC="${PGY_SELFHOST_CC:-gcc}"
+CLANG="${PGY_SELFHOST_CLANG:-clang}"
 LEGS=(native-c native-llvm default-c default-llvm direct-c)
 
 fail() { echo "[$LABEL] $*" >&2; exit 1; }
 pgy_require_runnable_binary_here "$LABEL" "$PGY" || exit 1
 pgy_require_runnable_binary_here "$LABEL" "$DRIVER" || exit 1
 
+command -v "$CLANG" >/dev/null 2>&1 || fail "missing LLVM compiler: $CLANG"
+
 rm -rf "$WORK_DIR"
 mkdir -p "$WORK_DIR"
+# The general LLVM leg links the raw collection exports of the runtime.
+runtime_object="$WORK_DIR/pgy-runtime-lib.o"
+"$CLANG" "${PGY_SELFHOST_RUNTIME_C_COMPILE_FLAGS[@]}" -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" \
+    -c "$ROOT_DIR/src/runtime/pgy_runtime_lib.c" -o "$runtime_object" >"$WORK_DIR/runtime.log" 2>&1 ||
+    { cat "$WORK_DIR/runtime.log" >&2; fail "LLVM runtime object did not compile"; }
 
 cat >"$WORK_DIR/list_int.pgy" <<'PGY'
 func Main() -> Void {
@@ -84,6 +98,90 @@ func Main() -> Void {
     var xs: List<Double> = ListNew();
     ListPush(xs, 1.5);
     Log(ListSize(xs));
+}
+PGY
+
+# A List, Set and Queue defined in a loop body is released before each new
+# pass; a List is released on both exits of a routine.
+cat >"$WORK_DIR/loop_body.pgy" <<'PGY'
+func Main() -> Void {
+    var i: Int = 0;
+    var total: Int = 0;
+    while i < 4 {
+        var q: Queue<String> = QueueNew();
+        QueuePush(q, ToString(i));
+        QueuePush(q, "x");
+        total = total + StringLength(QueuePop(q));
+        var s: Set<Int> = SetNew();
+        SetAdd(s, i);
+        total = total + SetSize(s);
+        var xs: List<String> = ListNew();
+        ListPush(xs, Concat("p", ToString(i)));
+        total = total + ListSize(xs);
+        i = i + 1;
+    }
+    Log(total);
+}
+PGY
+
+cat >"$WORK_DIR/early_return.pgy" <<'PGY'
+func Count(n: Int) -> Int {
+    var xs: List<Int> = ListNew();
+    ListPush(xs, n);
+    if n > 2 {
+        return ListSize(xs) + 10;
+    }
+    ListPush(xs, n + 1);
+    return ListSize(xs);
+}
+
+func Main() -> Void {
+    Log(Count(1));
+    Log(Count(5));
+}
+PGY
+
+# The loop variable borrows each element; the List is still released.
+cat >"$WORK_DIR/loan_loop_variable.pgy" <<'PGY'
+func Main() -> Void {
+    var xs: List<String> = ListNew();
+    ListPush(xs, Concat("a", "b"));
+    ListPush(xs, "c");
+    var total: Int = 0;
+    for s in xs {
+        total = total + StringLength(s);
+    }
+    Log(total);
+}
+PGY
+
+# A bound element returned keeps the List alive: the old route freed it
+# before the caller printed it.
+cat >"$WORK_DIR/loan_returned.pgy" <<'PGY'
+func Pick() -> String {
+    var xs: List<String> = ListNew();
+    ListPush(xs, Concat("pi", "ck"));
+    let s: String = ListGet(xs, 0);
+    return s;
+}
+
+func Main() -> Void {
+    Log(Pick());
+}
+PGY
+
+# The List is defined in a loop body and its element outlives the pass.
+cat >"$WORK_DIR/loan_loop.pgy" <<'PGY'
+func Main() -> Void {
+    var last: String = "none";
+    var i: Int = 0;
+    while i < 3 {
+        var xs: List<String> = ListNew();
+        ListPush(xs, ToString(i * 7));
+        last = ListGet(xs, 0);
+        i = i + 1;
+    }
+    Log(last);
 }
 PGY
 
@@ -517,7 +615,8 @@ compile() {
 }
 
 # expect_run NAME STDOUT [LEG...]: every leg (default: all five) prints
-# STDOUT and exits 0, and the general emitter's C prints it under ASan.
+# STDOUT and exits 0, and the general emitter's C and LLVM print it under
+# ASan with leak detection.
 expect_run() {
     local name="$1" expected_out="$2" leg status
     shift 2
@@ -541,10 +640,38 @@ expect_run() {
         -D_POSIX_C_SOURCE=200809L -Isrc -Isrc/runtime -pthread "$WORK_REL/$name-direct.c" \
         -o "$WORK_REL/$name-asan.exe" -lm) >"$WORK_DIR/$name-asan.compile.log" 2>&1 ||
         { cat "$WORK_DIR/$name-asan.compile.log" >&2; fail "$name did not compile with ASan"; }
-    ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 "$WORK_DIR/$name-asan.exe" </dev/null \
-        2>"$WORK_DIR/$name-asan.err" | tr -d '\r' >"$WORK_DIR/$name-asan.out" || status=$?
-    [[ "$status" == 0 ]] || { cat "$WORK_DIR/$name-asan.err" >&2; fail "$name failed under ASan"; }
-    cmp -s "$WORK_DIR/$name.expected" "$WORK_DIR/$name-asan.out" || fail "$name printed other output under ASan"
+    (cd "$ROOT_DIR" && "$DRIVER" --mir-json-backend=llvm "$WORK_REL/$name.mir.json" -o "$WORK_REL/$name-direct.ll" &&
+        ! grep -Fq 'CODEGEN ERROR' "$WORK_REL/$name-direct.ll") >"$WORK_DIR/$name-llvm.project.log" 2>&1 ||
+        { cat "$WORK_DIR/$name-llvm.project.log" >&2; fail "$name: general LLVM projection refused"; }
+    sed -E 's/^(define [^{]*\))([^{]*)\{[[:space:]]*$/\1\2 sanitize_address {/' \
+        "$WORK_DIR/$name-direct.ll" >"$WORK_DIR/$name-llvm-asan.ll"
+    "$CLANG" -g -O0 -fsanitize=address -x ir "$WORK_DIR/$name-llvm-asan.ll" -x none "$runtime_object" -pthread -lm \
+        -o "$WORK_DIR/$name-llvm-asan.exe" >"$WORK_DIR/$name-llvm-asan.compile.log" 2>&1 ||
+        { cat "$WORK_DIR/$name-llvm-asan.compile.log" >&2; fail "$name: general LLVM did not compile with ASan"; }
+    local run leak listed
+    for run in asan llvm-asan; do
+        status=0
+        ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 LSAN_OPTIONS=use_stacks=0:use_registers=0:exitcode=0 \
+            "$WORK_DIR/$name-$run.exe" </dev/null \
+            2>"$WORK_DIR/$name-$run.err" | tr -d '\r' >"$WORK_DIR/$name-$run.out" || status=$?
+        [[ "$status" == 0 ]] && ! grep -q 'ERROR: AddressSanitizer' "$WORK_DIR/$name-$run.err" ||
+            { cat "$WORK_DIR/$name-$run.err" >&2; fail "$name failed under $run"; }
+        cmp -s "$WORK_DIR/$name.expected" "$WORK_DIR/$name-$run.out" || fail "$name printed other output under $run"
+        leak="$(grep -E '^SUMMARY: AddressSanitizer: [0-9]+ byte' "$WORK_DIR/$name-$run.err" |
+            sed -E 's/^SUMMARY: AddressSanitizer: //' || true)"
+        listed="$(known_leak "$name:$run")"
+        [[ "$leak" == "$listed" ]] || { cat "$WORK_DIR/$name-$run.err" >&2
+            fail "$name: $run leak '$leak' differs from the listed '$listed'"; }
+    done
+}
+
+# A local bound to a lent String keeps its List alive in these two programs;
+# any other leak, or a change in one of these, fails.
+known_leak() {
+    case "$1" in
+        loan_returned:asan | loan_returned:llvm-asan) printf '%s' '133 byte(s) leaked in 2 allocation(s).' ;;
+        loan_loop:asan | loan_loop:llvm-asan) printf '%s' '391 byte(s) leaked in 6 allocation(s).' ;;
+    esac
 }
 
 # expect_named_refusal NAME NATIVE_STDOUT REASON: native LLVM runs NAME, and
@@ -571,6 +698,11 @@ expect_named_refusal() {
 expect_run list_int $'124\n4\n100'
 expect_run list_string $'de\nbc\n2\nde\n42'
 expect_run list_param '5'
+expect_run loop_body '12'
+expect_run early_return $'2\n11'
+expect_run loan_loop_variable '3'
+expect_run loan_returned 'pick'
+expect_run loan_loop '14'
 expect_run list_inout $'5\n99\ntail\n3'
 expect_run list_result $'20\n4' native-c native-llvm default-llvm direct-c
 
@@ -598,4 +730,4 @@ expect_named_refusal queue_double '1' 'type=Queue<Double>'
 expect_named_refusal queue_inout_double '2' 'parameter=0 type=Queue<Double> carriage=value-result'
 expect_named_refusal literal_wide_fresh '62' 'stage=collection-literal-element'
 
-echo "[$LABEL] 5 List, 4 Set, 4 Queue and 5 literal programs equal on their legs and under ASan; 7 neighbours refused by name: PASS"
+echo "[$LABEL] 5 List, 4 Set, 4 Queue, 5 literal and 5 release programs equal on their legs and under ASan with leak detection; 7 neighbours refused by name: PASS"
