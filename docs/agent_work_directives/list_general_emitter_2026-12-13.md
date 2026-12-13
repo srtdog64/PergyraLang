@@ -60,3 +60,25 @@ Outputs are implementation candidates; the integration gate below decides.
   miscompiled.
 - Integration: `make ci-push-linux` all, full driver bootstrap gen2==gen3,
   full sweep, W1/W2 hashes, before push.
+
+## Slice 2: List parameters and results
+
+Measured after slice 1 (mini-sweep `lg3`): the general LLVM route refuses
+20 of the 39 List programs native admits. Six stop at a List parameter
+(five `value-result`, one `value`) and one at a List result.
+
+- Fact owner: the parameter carriage HashMap already uses, widened to a
+  collection-handle family (HashMap or an admitted List type) in one new
+  owner. List admits `value`, `readonly-ref` and `value-result`, not
+  `owner-handle`: nothing releases List storage, so no carriage moves it.
+- Consumers to move to the family predicate: callable parameter policy and
+  role projection, the value-result target, the C and LLVM copy-in and
+  copy-out, the direct-call carriage (`readonly-ref`), the owned-local call
+  carriage, the C program type, and the callable return type.
+- Consumers that stay HashMap-only: release, lifetime, local move and
+  owner-handle move admission.
+- Emitters: List node readiness accepts a Parameter receiver; LLVM reads it
+  through `%pgy.param.N.local`, C through the copied-in parameter.
+- Gate: the slice 1 gate's List parameter neighbour moves to a positive,
+  and a new neighbour (an `owner-handle` List argument, if MIR produces
+  one, else a List record field) stays refused by name.
