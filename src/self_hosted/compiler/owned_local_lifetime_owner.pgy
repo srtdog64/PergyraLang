@@ -47,6 +47,9 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
 ) -> DirectMirOwnedLocalLifetimeFact {
     var definitions: Array<Int> = [];
     var fresh_rebinds: Array<Int> = [];
+    // Rebinds from calls returning a List, Set or Queue: kept once the
+    // callee's result is known to be a fresh element collection.
+    var call_rebind_locals: Array<Int> = []; var call_rebind_calls: Array<Int> = [];
     var blocked: Array<Bool> = [];
     var modes: Array<Int> = [];
     var local_recipes: Array<Int> = [];
@@ -119,6 +122,12 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
                     if graph >= 0 { rebind_mode = DirectMirOwnedStorageImmediateRecipeMode(
                             plan.program.expressions.node_kinds[plan.program.expressions.graph_roots[graph]],
                             plan.program.expressions.node_types[plan.program.expressions.graph_roots[graph]]); }
+                    var call_root: Int = -1;
+                    if graph >= 0 { call_root = plan.program.expressions.graph_roots[graph]; }
+                    if call_root < 0 || plan.program.expressions.node_kinds[call_root] != DirectMirScalarProgramExprDirectCall() ||
+                        !DirectMirScalarProgramElementCollectionTypeReady(plan.program.expressions.node_types[call_root]) { call_root = -1; }
+                    if call_root >= 0 { rebind_mode = DirectMirOwnedStorageElementCollectionRecipe();
+                        ArrayPush(call_rebind_locals, local_row); ArrayPush(call_rebind_calls, call_root); }
                     if operation_kind == DirectMirScalarCfgOpExpressionDefinition() &&
                         (rebind_mode == 9 || rebind_mode == DirectMirOwnedStorageElementCollectionRecipe()) {
                         if fresh_rebinds[local_row] == -1 {
@@ -288,6 +297,15 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         plan, definitions, blocked, result_parameter_ordinals, return_clones, release);
     let fresh_returns: Array<Bool> = results.fresh;
     let result_recipes: Array<Int> = results.recipes;
+    var call_rebind: Int = 0;
+    while call_rebind < ArrayLength(call_rebind_locals) {
+        let callee: Int = plan.program.expressions.node_callable_rows[call_rebind_calls[call_rebind]];
+        if callee < 0 || callee >= ArrayLength(result_recipes) || result_recipes[callee] < 0 ||
+            release.modes[result_recipes[callee]] != DirectMirOwnedStorageElementCollectionRecipe() {
+            fresh_rebinds[call_rebind_locals[call_rebind]] = -2;
+        }
+        call_rebind = call_rebind + 1;
+    }
     DirectMirOwnedConstructorHandoffs(plan, definitions, blocked, preserving, fresh_returns, transferred, local_recipes, release);
     var retired_storage: Array<Int> = [];
     if !DirectMirArrayStorageReleaseLifetimeReady(plan, retired_storage) { Die("direct MIR caller storage transfer is unproved"); }

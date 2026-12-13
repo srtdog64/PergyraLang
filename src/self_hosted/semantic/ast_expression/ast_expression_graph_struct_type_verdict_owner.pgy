@@ -5,6 +5,7 @@ import "ast_expression_graph_struct_view_owner.pgy";
 import "ast_expression_graph_field_type_owner.pgy";
 import "../expr_type_owner.pgy";
 import "ast_expression_graph_generic_call_owner.pgy";
+import "ast_expression_graph_nominal_constructor_argument_owner.pgy";
 import "../ast_nominal_constructor_fact_owner.pgy";
 import "../diagnostic_owner.pgy";
 import "ast_expression_graph_node_view_owner.pgy";
@@ -172,8 +173,8 @@ func SemanticExpressionGraphStructValueTypeError(
         if generic_applies {
             actual_opt = Some(generic_return_type);
         } else {
-            actual_opt = SemanticExpressionGraphFieldValueTypeName(
-                graph, field.value_node, constructors, names, types,
+            actual_opt = SemanticExpressionGraphNominalFieldValueTypeName(
+                graph, field.value_node, constructors, field_row, names, types,
                 function_names, function_returns, enum_values
             );
         }

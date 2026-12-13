@@ -14,6 +14,42 @@ struct SemanticExpressionGraphNominalConstructorArgumentFact {
     actual_type_name: String;
 }
 
+// The type of the value bound to one nominal field row, as the positional
+// constructor call and the struct literal both see it. The declared field
+// contextualizes empty values; nonempty values retain their own type.
+func SemanticExpressionGraphNominalFieldValueTypeName(
+    ref graph: SemanticExpressionGraphFacts, argument_node_id: Int,
+    ref constructors: SemanticAstNominalConstructorFacts, row: Int,
+    names: Array<String>, types: Array<String>,
+    ref function_names: SemanticCallableNameTable, ref function_returns: Array<String>,
+    ref enum_values: SemanticAstEnumValueScope
+) -> Option<String> {
+    let expected: String = constructors.param_type_names[row];
+    var actual: Option<String> = SemanticExpressionGraphFieldValueTypeName(
+        graph, argument_node_id, constructors, names, types,
+        function_names, function_returns, enum_values);
+    let array_view: SemanticArrayLiteralView =
+        SemanticArrayLiteralViewFromGraph(graph, argument_node_id);
+    let set_view: SemanticSetLiteralView =
+        SemanticSetLiteralViewFromGraph(graph, argument_node_id);
+    if set_view.ok {
+        actual = SemanticExpressionGraphSetLiteralTypeName(
+            graph, argument_node_id, constructors, names, types,
+            function_names, function_returns, enum_values);
+    }
+    let empty: Bool =
+        (array_view.ok && ArrayLength(array_view.element_nodes) == 0) ||
+        (set_view.ok && ArrayLength(set_view.element_nodes) == 0);
+    if empty &&
+        (SemanticExpressionGraphArrayLiteralMatchesDeclaredType(
+            graph, argument_node_id, expected, constructors, names, types,
+            function_names, function_returns, enum_values) ||
+         SemanticExpressionGraphSetLiteralMatchesDeclaredType(
+            graph, argument_node_id, expected, constructors, names, types,
+            function_names, function_returns, enum_values)) { actual = Some(expected); }
+    return actual;
+}
+
 func SemanticExpressionGraphNominalConstructorArgumentFactFromGraph(
     ref graph: SemanticExpressionGraphFacts, argument_node_id: Int,
     ref constructors: SemanticAstNominalConstructorFacts,
@@ -35,30 +71,9 @@ func SemanticExpressionGraphNominalConstructorArgumentFactFromGraph(
         constructors.field_source_syntax_ids[row] <= 0 { return invalid; }
     let expected: String = constructors.param_type_names[row];
     if expected == "" || expected == "Unknown" { return invalid; }
-    var actual: Option<String> = SemanticExpressionGraphFieldValueTypeName(
-        graph, argument_node_id, constructors, names, types,
+    let actual: Option<String> = SemanticExpressionGraphNominalFieldValueTypeName(
+        graph, argument_node_id, constructors, row, names, types,
         function_names, function_returns, enum_values);
-    // The declared field contextualizes empty values; nonempty values retain
-    // their own type. The call owner consumes this same identity/type fact.
-    let array_view: SemanticArrayLiteralView =
-        SemanticArrayLiteralViewFromGraph(graph, argument_node_id);
-    let set_view: SemanticSetLiteralView =
-        SemanticSetLiteralViewFromGraph(graph, argument_node_id);
-    if set_view.ok {
-        actual = SemanticExpressionGraphSetLiteralTypeName(
-            graph, argument_node_id, constructors, names, types,
-            function_names, function_returns, enum_values);
-    }
-    let empty: Bool =
-        (array_view.ok && ArrayLength(array_view.element_nodes) == 0) ||
-        (set_view.ok && ArrayLength(set_view.element_nodes) == 0);
-    if empty &&
-        (SemanticExpressionGraphArrayLiteralMatchesDeclaredType(
-            graph, argument_node_id, expected, constructors, names, types,
-            function_names, function_returns, enum_values) ||
-         SemanticExpressionGraphSetLiteralMatchesDeclaredType(
-            graph, argument_node_id, expected, constructors, names, types,
-            function_names, function_returns, enum_values)) { actual = Some(expected); }
     if !IsSome(actual) { return invalid; }
     return SemanticExpressionGraphNominalConstructorArgumentFact(
         true, ExpressionAssignableTo(expected, UnwrapOption(actual), ""),

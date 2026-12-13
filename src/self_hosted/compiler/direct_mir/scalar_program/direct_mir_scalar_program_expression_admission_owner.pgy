@@ -159,6 +159,7 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                 DirectMirScalarProgramContextualExpectedType(
                     sequence, node, expected_type, callables, signature,
                     logical_record);
+            if literal_expected_type == "" { literal_expected_type = DirectMirScalarProgramNamedRecordValueExpectedType(named_records, node, logical_record); }
             if literal_expected_type == "" && node == source_root {
                 literal_expected_type = expected_type;
             }
