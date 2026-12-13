@@ -1,7 +1,7 @@
 # Measurements
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-12 KST. Each run records its own source and executable.
+Checked 2026-12-13 KST. Each run records its own source and executable.
 
 ## Fixed DRV-2
 
@@ -24,16 +24,15 @@ The previous input `c5cfa16b…` has separate records for
 
 ## Default-route parity
 
-2,746-program sweep on `c8f70406d` ([run](../evidence/2026-12-10_wrapped_array_returns_and_declared_option_locals.md)).
+2,746-program sweep on `7a655d4f2` ([run](../evidence/2026-12-13_selfhost_compile_parallel_lanes.md)).
 Columns cover the 2,028 programs the 2026-11-24 native rows admit.
 
 | Target | Runtime equal | Refused by self-host | Other output | Admitted though native refuses |
 |---|---:|---:|---:|---:|
-| Default C | 1,531 | 494 | 3 | 74 |
-| Default LLVM | 1,093 | 935 | 0 | 42 |
+| Default C | 1,532 | 493 | 3 | 74 |
+| Default LLVM | 1,103 | 925 | 0 | 42 |
 
-`array_destructure.pgy` (LLVM, last column) is a stale native row.
-`direct_mir_*` sources: 734 files, 67,875 lines.
+`array_destructure.pgy` (LLVM, last column) is a stale native row. `direct_mir_*` sources: 734 files, 67,875 lines.
 
 ## Self-host compile
 
@@ -48,6 +47,8 @@ Ratio: (W1 + W2 + clang on the emitted C) / clang, new driver, by wall time and,
 | `8611badb4` → `58bcc68b9` | 1:26.30 → 1:24.38 | 1:55.48 → 1:52.35 | 2.81 / 11.84 |
 | `ccbd03707` → `00fef5ec3` | 1:05.73 → 0:58.87 | 1:39.50 → 1:33.93 | 2.66 / 13.21 (2.69 / 13.19) |
 | `acaeaf623` → `33aa4950b` | 0:53.95 → 0:45.00 | 1:39.32 → 1:04.34 | 1.90 / 7.70 (1.93 / 8.27) |
+
+The four parallel lanes ([record](../evidence/2026-12-13_selfhost_compile_parallel_lanes.md)) were accepted on counts and peak RSS, not time: W1 3,911,368 → 3,688,368 KiB, W2 4,589,248 → 4,428,776 KiB. Their time row needs a quiet-box pair.
 
 ## Corpus re-baseline
 
