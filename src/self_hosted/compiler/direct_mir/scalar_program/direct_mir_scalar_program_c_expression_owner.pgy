@@ -18,6 +18,7 @@ import "direct_mir_scalar_program_c_match_expression_owner.pgy";
 import "direct_mir_scalar_program_backend_value_result_storage_owner.pgy";
 import "../../../lib/json_emit.pgy";
 import "../direct_mir_identity_cell_projection_owner.pgy";
+import "direct_mir_scalar_program_c_argument_order_owner.pgy";
 func DirectMirScalarProgramCLocalName(row: Int) -> String { return Concat("pgy_local_", ToString(row)); }
 func DirectMirScalarProgramCExpressionValues(
     ref plan: DirectMirScalarCfgGraphPlan, ref expressions: DirectMirScalarProgramExpressionSet, expression_row: Int,
@@ -29,14 +30,13 @@ func DirectMirScalarProgramCExpressionValues(
     let start: Int = expressions.graph_starts[expression_row]; let count: Int = expressions.graph_counts[expression_row];
     let users: Array<Int> = DirectMirExpressionUseCounts(expressions, start, start + count);
     let retire: Array<Int> = DirectMirOwnedExpressionRetiringEdges(plan, expressions, expression_row, users);
+    let effects: Array<Bool> = DirectMirScalarProgramCExpressionEffects(expressions, start, start + count);
     var values: Array<String> = [];
     var node: Int = start;
     while node < start + count {
         let kind: Int = expressions.node_kinds[node];
         var left: String = ""; var right: String = ""; var left_type: String = "";
-        if expressions.node_lefts[node] >= start {
-            left = values[expressions.node_lefts[node] - start]; left_type = expressions.node_types[expressions.node_lefts[node]];
-        }
+        if expressions.node_lefts[node] >= start { left = values[expressions.node_lefts[node] - start]; left_type = expressions.node_types[expressions.node_lefts[node]]; }
         if expressions.node_rights[node] >= start { right = values[expressions.node_rights[node] - start]; }
         var arguments: Array<String> = [];
         var argument_rows: Array<Int> = DirectMirScalarProgramCCollectionProtocolArgumentRows(expressions, node, DirectMirScalarProgramNaryOperandRows(expressions.nary_operands, node));
@@ -51,11 +51,10 @@ func DirectMirScalarProgramCExpressionValues(
             argument_rows = DirectMirScalarProgramArrayIntPopulatedLiteralOperandRows(expressions, node);
         } else if kind == DirectMirScalarProgramExprArrayBoolPopulatedLiteral() {
             argument_rows = DirectMirScalarProgramArrayBoolPopulatedLiteralOperandRows(expressions, node); }
+        let sequenced: Bool = DirectMirScalarProgramCArgumentsSequenced(effects, start, kind, argument_rows); var prelude: String = "";
         var argument: Int = 0;
         while argument < ArrayLength(argument_rows) {
-            if argument_rows[argument] < start || argument_rows[argument] >= node {
-                Die("direct MIR scalar C n-ary operand is invalid");
-            }
+            if argument_rows[argument] < start || argument_rows[argument] >= node { Die("direct MIR scalar C n-ary operand is invalid"); }
             var argument_value: String = values[argument_rows[argument] - start];
             if kind == DirectMirScalarProgramExprDirectCall() &&
                 expressions.node_callable_rows[node] >= 0 {
@@ -64,9 +63,14 @@ func DirectMirScalarProgramCExpressionValues(
                     expressions.node_callable_rows[node], argument,
                     argument_rows[argument], argument_value);
             }
+            if sequenced { prelude = Concat(prelude, DirectMirScalarProgramCSequencedArgumentBinding(node, argument, argument_value)); argument_value = DirectMirScalarProgramCSequencedArgumentName(node, argument); }
             ArrayPush(arguments, argument_value);
             argument = argument + 1;
         }
+        let ordered: DirectMirScalarProgramCOrderedOperands =
+            DirectMirScalarProgramCSequencedOperands(expressions, effects, start, node, ArrayLength(argument_rows), left, right);
+        left = ordered.left; right = ordered.right;
+        prelude = Concat(prelude, ordered.prelude);
         var value: String = "";
         let slice_value: Option<String> = DirectMirScalarProgramCSliceExpression(kind, expressions.node_types[node], left_type, left, right, arguments);
         let cast_value: Option<String> = DirectMirScalarProgramCNumericCastExpressionValue(kind, expressions.node_types[node], left);
@@ -140,15 +144,10 @@ func DirectMirScalarProgramCExpressionValues(
                     referenced_enum);
             if IsSome(match_value) {
                 value = UnwrapOption(match_value);
-                if value == "" {
-                    Die("direct MIR scalar C match expression is invalid");
-                }
+                if value == "" { Die("direct MIR scalar C match expression is invalid"); }
             } else {
-            let runtime_value: Option<String> =
-                DirectMirScalarProgramCExternalRuntimeExpressionAt(
-                    expressions, node, left, right);
-            if IsSome(runtime_value) {
-                value = UnwrapOption(runtime_value);
+            let runtime_value: Option<String> = DirectMirScalarProgramCExternalRuntimeExpressionAt(expressions, node, left, right);
+            if IsSome(runtime_value) { value = UnwrapOption(runtime_value);
             } else {
             var record_type: String = expressions.node_types[node];
             if kind == DirectMirScalarProgramExprLogicalRecordMember() && expressions.node_lefts[node] >= start {
@@ -212,6 +211,7 @@ func DirectMirScalarProgramCExpressionValues(
             value =DirectMirOwnedStringObserverCName(kind) + "(" + region_argument + left + ", " +
                 right_value + ", " + ToString(retire[node - start]) + ")";
         }
+        if prelude != "" { value = Concat("({ ", Concat(prelude, Concat(value, "; })"))); }
         ArrayPush(values, value);
         node = node + 1;
     }

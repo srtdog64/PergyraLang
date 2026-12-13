@@ -40,6 +40,11 @@ rm -rf "$WORK_DIR"; mkdir -p "$WORK_DIR"
 # an inout callee writes.
 STEMS="local_copy_source_sorted_landed_valid by_value_argument_before_its_inout_landed_valid by_value_argument_beside_its_inout_landed_valid string_element_kept_by_callee_landed_valid string_element_tostring_opaque_call_landed_valid"
 RECORD_STEMS="default_aggregate_move_reuse_landed_valid default_aggregate_move_loop_reuse_landed_valid by_value_formal_array_sorted_landed_valid by_value_field_alias_written_by_inout_callee_landed_valid"
+# Two parts of one value that name one storage land the earlier part's copy:
+# constructor parts through a local alias, constructor parts returned, and
+# (below) two record elements of a literal and a member path written before
+# it joins a constructor.
+RECORD_STEMS="$RECORD_STEMS one_storage_through_alias_in_two_parts_landed_valid one_storage_in_two_constructor_parts_returned_landed_valid"
 for stem in $STEMS $RECORD_STEMS; do cp "$ROOT_DIR/$FIXTURES/$stem.pgy" "$WORK_DIR/$stem.pgy"; done
 # A nested record (a record, an Int, an Array<Int>, a String and an
 # Array<String> inside) landed at a growing callee's argument.
@@ -70,6 +75,45 @@ func Main() -> Int {
     Print(ToString(ArrayLength(o.inner.ids) + ArrayLength(p.inner.ids) + ArrayLength(o.names) + ArrayLength(p.names)));
     Print(ToString(o.inner.ids[0] * 10 + p.inner.n));
     Print(o.tag);
+    return 0;
+}
+EOF
+cat >"$WORK_DIR/literal_record_elements_one_storage.pgy" <<'EOF'
+struct Rec {
+    items: Array<Int>;
+    tag: Int;
+}
+
+func Make() -> Array<Rec> {
+    let r: Rec = Rec([1, 2], 7);
+    return [r, r];
+}
+
+func Main() -> Int {
+    let rs: Array<Rec> = Make();
+    var first: Rec = rs[0];
+    ArrayPush(first.items, 3);
+    Print(ToString(ArrayLength(rs[1].items) + rs[1].tag * 10));
+    return 0;
+}
+EOF
+cat >"$WORK_DIR/member_written_before_constructor_part.pgy" <<'EOF'
+struct Pair {
+    left: Array<Int>;
+    right: Array<Int>;
+}
+
+func Build() -> Pair {
+    var held: Pair = Pair([1], [2]);
+    let rows: Array<Int> = [5, 6];
+    held.left = rows;
+    return Pair(held.left, rows);
+}
+
+func Main() -> Int {
+    var pair: Pair = Build();
+    ArrayPush(pair.left, 7);
+    Print(ToString(ArrayLength(pair.left) * 10 + ArrayLength(pair.right)));
     return 0;
 }
 EOF
@@ -284,7 +328,7 @@ PY
 }
 for stem in $STEMS $RECORD_STEMS nested_record_landed explicit_record_clone owned_field_copy_set \
     explicit_map_clone explicit_bool_clone_return explicit_clone_member_push sorted_result_landed \
-    binary_condition_argument_landed; do
+    binary_condition_argument_landed literal_record_elements_one_storage member_written_before_constructor_part; do
     produce_landed_mir "$stem"
     for backend in c llvm; do
         suffix=c; [[ "$backend" == llvm ]] && suffix=ll
@@ -461,11 +505,16 @@ open(out, "w", encoding="utf-8").write(json.dumps(document, separators=(",", ":"
 PY
 # The nested map write now reaches the field lifetime owner, which finds an
 # unproved competing use of the field; a record call result is not a place
-# the record Clone may read again.
+# the record Clone may read again. A record whose member path grows holds the
+# storage of a local the routine would release: an inout callee stored a
+# by-value argument into it, and the self-host lands no copy of the argument
+# yet (native copies it). Both direct backends ran it freeing that storage
+# twice before the release refused it.
 for stem in local_copy_map_held_at_field_changed_landed_valid \
-    default_aggregate_move_cloned_growth_landed_valid; do
+    default_aggregate_move_cloned_growth_landed_valid inout_owned_param_input_return_moves_landed_valid; do
     case "$stem" in
         local_copy_map_held_at_field_changed_landed_valid) expect='collection field has an unproved competing use' ;;
+        inout_owned_param_input_return_moves_landed_valid) expect='a member path of a record holding it may have grown it' ;;
         *) expect='stage=record-clone-source' ;;
     esac
     cp "$ROOT_DIR/$FIXTURES/$stem.pgy" "$WORK_DIR/$stem.pgy"
