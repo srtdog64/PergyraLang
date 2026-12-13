@@ -10,8 +10,8 @@
 #   copies an Array argument as well. Direct MIR has no record copy: a record
 #   argument is refused there (today before its site is read).
 # - A member initializer copied before growth carries the Clone at its
-#   exact MIR expression. Default C applies it and runs under ASan. Direct
-#   LLVM refuses the initializer until its landed record copy is supported.
+#   exact MIR expression. Default C applies it and runs under ASan, and
+#   direct LLVM copies the record and runs it.
 # - A pooled String that escapes or is read after destruction, a String
 #   element read after its Array was handed to `own`, and a loan held while
 #   its map changes are refused on both legs with no artifact.
@@ -260,7 +260,7 @@ grep -Fxq 'SUMMARY: AddressSanitizer: 48 byte(s) leaked in 2 allocation(s).' "$W
     { cat "$WORK_DIR/member_copy.err" >&2; fail "member Clone leak differs from the listed 48 bytes in 2 allocations"; }
 cmp -s "$WORK_DIR/member_copy_grown.expected" "$WORK_DIR/member_copy.run" ||
     fail "member Clone output differs from the independent source and copy"
-refuse member_copy_grown --emit-llvm ll 'verified plan identity is invalid: program_readiness=0'
+run member_copy_grown llvm
 for flag in --emit-c --emit-llvm; do
     extension=c
     [[ "$flag" == --emit-llvm ]] && extension=ll
@@ -273,4 +273,4 @@ run neighbours c
 run neighbours llvm
 run map_read_first c
 
-echo "[$LABEL] PASS landed=3+1 refused=10 admitted=1x2+1 evidence=$WORK_REL"
+echo "[$LABEL] PASS landed=3+2 refused=9 admitted=1x2+1 evidence=$WORK_REL"

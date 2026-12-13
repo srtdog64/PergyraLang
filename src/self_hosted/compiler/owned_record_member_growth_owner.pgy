@@ -1,0 +1,106 @@
+// Record storage a member-path mutation changes. A record local holds the
+// storage of the locals its constructor operands, the arguments a routine
+// result keeps, member bases and member stores name; growing a member path of
+// the record can move that storage, so releasing one of those locals
+// afterwards would free it twice, and any write through the path is seen by
+// every other holder of the storage. The direct MIR release refuses such a
+// routine until the front end lands a copy or a transfer of the storage.
+import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_array_mutation_kind_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_array_mutation_target_owner.pgy";
+import "owned_record_held_storage_owner.pgy";
+import "../mir/local_ref_identity_owner.pgy";
+
+// What a member-path Array mutation of a record local reaches that another
+// holder still names. `kind` 0: nothing; 1: a released local, whose release
+// would free storage the growth may have moved; 2: a local the mutation is
+// not handed, which would see the write or read moved storage; 3: a borrowed
+// or inout formal of the routine, whose caller would. `holder` is the mutated record local and
+// `input` the local row or formal ordinal. A copy the front end lands (Clone)
+// or a fresh value stops the walk, so it reaches no other holder.
+struct DirectMirOwnedMemberMutationSharing {
+    let kind: Int;
+    let holder: Int;
+    let input: Int;
+}
+
+func DirectMirOwnedRecordInputGrownThroughMember(
+    ref plan: DirectMirScalarCfgGraphPlan, ref modes: Array<Int>, ref blocked: Array<Bool>,
+    ref transferred: Array<Bool>, ref fresh_returns: Array<Bool>
+) -> DirectMirOwnedMemberMutationSharing {
+    // Each local's defining operations and member stores, indexed once, and
+    // each formal's local row.
+    var defining: HashMap<String, Int> = MapNew();
+    var operation: Int = 0;
+    while operation < ArrayLength(plan.operation_kinds) {
+        let value: Int = plan.operation_result_values[operation];
+        if (plan.operation_kinds[operation] == DirectMirScalarCfgOpExpressionDefinition() ||
+            plan.operation_kinds[operation] == DirectMirScalarCfgOpLogicalRecordMemberRebind()) &&
+            plan.program.operation_expression_rows[operation] >= 0 &&
+            value >= 0 && value < ArrayLength(plan.value_local_rows) && plan.value_local_rows[value] >= 0 {
+            let key: String = ToString(plan.value_local_rows[value]);
+            var count: Int = 0;
+            if MapHas(defining, key) { count = MapGet(defining, key); }
+            MapSet(defining, Concat(key, Concat(":", ToString(count))), operation);
+            MapSet(defining, key, count + 1);
+        }
+        operation = operation + 1;
+    }
+    var local_row: Int = 0;
+    while local_row < ArrayLength(plan.local_ref_value_ids) {
+        let owner: Int = DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, local_row);
+        if owner >= 0 && StartsWith(plan.local_ref_value_ids[local_row], "parameter:") {
+            let ordinal: Int = SelfMirLocalRefParameterOrdinalForOwner(
+                plan.local_ref_value_ids[local_row], plan.routines.source_syntax_ids[owner]);
+            if ordinal >= 0 { MapSet(defining, Concat("f", Concat(ToString(owner), Concat(":", ToString(ordinal)))), local_row); }
+        }
+        local_row = local_row + 1;
+    }
+    var carried: HashMap<String, Int> = MapNew();
+    // A record mutated at several member paths is walked once.
+    var walked: HashMap<String, Int> = MapNew();
+    var sharing: DirectMirOwnedMemberMutationSharing = DirectMirOwnedMemberMutationSharing(0, -1, -1);
+    operation = 0;
+    while operation < ArrayLength(plan.operation_kinds) {
+        let kind: Int = plan.operation_kinds[operation];
+        let holder: Int = plan.operation_left_locals[operation];
+        if DirectMirScalarProgramArrayMutationKind(kind) && !DirectMirScalarProgramLogicalRecordArrayMutationKind(kind) &&
+            holder >= 0 && !MapHas(walked, ToString(holder)) && DirectMirScalarProgramArrayMutationTargetMemberCount(
+                plan.program.operation_target_paths, operation) > 0 {
+            MapSet(walked, ToString(holder), 1);
+            var held: Array<Int> = [];
+            var ordinals: Array<Int> = [];
+            var roots: Array<Int> = [];
+            let key: String = ToString(holder);
+            var definition: Int = 0;
+            while MapHas(defining, key) && definition < MapGet(defining, key) {
+                let graph: Int = plan.program.operation_expression_rows[MapGet(defining, Concat(key, Concat(":", ToString(definition))))];
+                ArrayPush(roots, plan.program.expressions.graph_roots[graph]);
+                definition = definition + 1;
+            }
+            let routine: Int = DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, holder);
+            DirectMirOwnedHeldStorageWalk(plan, fresh_returns, carried, defining, routine, roots, held, ordinals);
+            for input in held {
+                if input != holder && input < ArrayLength(modes) && modes[input] > 0 && !blocked[input] && !transferred[input] {
+                    return DirectMirOwnedMemberMutationSharing(1, holder, input);
+                }
+                if sharing.kind == 0 && input != holder && (input >= ArrayLength(transferred) || !transferred[input]) {
+                    sharing = DirectMirOwnedMemberMutationSharing(2, holder, input);
+                }
+            }
+            // A by-value formal's storage is the routine's own: the caller
+            // handed it over or copied it (decision 2026-10-22).
+            for ordinal in ordinals {
+                var carriage: String = "";
+                if routine >= 0 && ordinal >= 0 && ordinal < plan.routines.parameter_counts[routine] {
+                    carriage = plan.routines.parameter_carriages[plan.routines.parameter_starts[routine] + ordinal];
+                }
+                if sharing.kind == 0 && carriage != "value" && carriage != "owner-handle" {
+                    sharing = DirectMirOwnedMemberMutationSharing(3, holder, ordinal);
+                }
+            }
+        }
+        operation = operation + 1;
+    }
+    return sharing;
+}

@@ -10,7 +10,12 @@ import "direct_mir_scalar_cfg_program_extension_readiness_owner.pgy";
 import "direct_mir_scalar_cfg_program_operation_shape_owner.pgy";
 func DirectMirScalarCfgGraphPlanReady(
     ref plan: DirectMirScalarCfgGraphPlan
-) -> Bool {
+) -> Bool { return DirectMirScalarCfgGraphPlanFailure(plan) == ""; }
+
+// The first check a sealed plan fails, or "" when it is ready.
+func DirectMirScalarCfgGraphPlanFailure(
+    ref plan: DirectMirScalarCfgGraphPlan
+) -> String {
     let local_count: Int = ArrayLength(plan.local_names);
     let value_count: Int = ArrayLength(plan.value_names);
     let block_count: Int = ArrayLength(plan.block_succ_true);
@@ -57,7 +62,7 @@ func DirectMirScalarCfgGraphPlanReady(
             ArrayLength(plan.phi_incoming_values) ||
         plan.target_schema != CompilerTargetCapabilitySchema() ||
         plan.target_fingerprint != CompilerTargetCapabilityFingerprint() {
-        return false;
+        return "plan-shape";
     }
     var expected_operation: Int = 0;
     var block: Int = 0;
@@ -81,19 +86,19 @@ func DirectMirScalarCfgGraphPlanReady(
             left_local < -1 || right_local < -1 ||
             left_value >= value_count || right_value >= value_count ||
             left_local >= local_count || right_local >= local_count {
-            return false;
+            return "block-shape block=" + ToString(block);
         }
         if condition == DirectMirScalarCfgConditionNone() {
             if false_target >= 0 || !DirectMirScalarCfgOperandsEmpty(
                     left_value, left_local, left_literal,
                     right_value, right_local, right_literal) {
-                return false;
+                return "block-condition block=" + ToString(block);
             }
         } else if condition == DirectMirScalarCfgConditionExpression() {
             if true_target < 0 || false_target < 0 || !plan.program.valid ||
                 !DirectMirScalarCfgOperandsEmpty(
                     left_value, left_local, left_literal,
-                    right_value, right_local, right_literal) { return false; }
+                    right_value, right_local, right_literal) { return "block-condition block=" + ToString(block); }
         } else if true_target < 0 ||
             DirectMirScalarCfgOperandCount(
                 left_value, left_local, left_literal
@@ -105,13 +110,13 @@ func DirectMirScalarCfgGraphPlanReady(
                 DirectMirScalarCfgOperandCount(
                     right_value, right_local, right_literal
                 ) != 1) {
-            return false;
+            return "block-condition block=" + ToString(block);
         }
         expected_operation = expected_operation +
             plan.block_operation_counts[block];
         block = block + 1;
     }
-    if expected_operation != operation_count { return false; }
+    if expected_operation != operation_count { return "block-operations"; }
     var expected_phi: Int = 0;
     var operation: Int = 0;
     while operation < operation_count {
@@ -143,20 +148,20 @@ func DirectMirScalarCfgGraphPlanReady(
                 kind != DirectMirScalarCfgOpIdentityCellStore()) ||
             plan.operation_phi_starts[operation] != expected_phi ||
             phi_count < 0 {
-            return false;
+            return "operation-shape operation=" + ToString(operation);
         }
         if kind == DirectMirScalarCfgOpPhiInt() ||
                 kind == DirectMirScalarCfgOpPhiString() ||
                 kind == DirectMirScalarCfgOpPhiValue() {
             if result < 0 || phi_count < 2 || left_count != 0 ||
                 right_count != 0 {
-                return false;
+                return "phi-shape operation=" + ToString(operation);
             }
         } else if DirectMirScalarCfgProgramOperationKind(kind) {
             if !DirectMirScalarCfgProgramOperationShapeReady(
                     kind, result, left_count, right_count,
                     phi_count, plan.program.valid) {
-                return false;
+                return "operation-shape operation=" + ToString(operation);
             }
         } else if phi_count != 0 ||
             (kind == DirectMirScalarCfgOpConstInt() &&
@@ -184,28 +189,29 @@ func DirectMirScalarCfgGraphPlanReady(
                  right_count != 0)) ||
             (DirectMirScalarCfgCollectionOperationHasNoOperands(kind) &&
                 (result >= 0 || left_count != 0 || right_count != 0)) {
-            return false;
+            return "operation-shape operation=" + ToString(operation);
         }
         expected_phi = expected_phi + phi_count;
         operation = operation + 1;
     }
-    if expected_phi != ArrayLength(plan.phi_predecessor_blocks) { return false; }
+    if expected_phi != ArrayLength(plan.phi_predecessor_blocks) { return "phi-rows"; }
     var phi_row: Int = 0;
     while phi_row < expected_phi {
         if plan.phi_predecessor_blocks[phi_row] < 0 ||
             plan.phi_predecessor_blocks[phi_row] >= block_count ||
             plan.phi_incoming_values[phi_row] < 0 ||
             plan.phi_incoming_values[phi_row] >= value_count {
-            return false;
+            return "phi-rows";
         }
         phi_row = phi_row + 1;
     }
-    if !DirectMirScalarCfgRangeGraphReady(plan) ||
-        !DirectMirScalarCfgTypedPlanReady(plan) ||
-        !DirectMirScalarCfgProgramExtensionReadyForPlan(plan) { return false; }
-    return CompilerArtifactIdentityReady(
-        CompilerEmittedCArtifactKind(), plan.revision, plan.digest
-    ) && CompilerArtifactIdentityReady(
-        CompilerEmittedLlvmArtifactKind(), plan.revision, plan.digest
-    );
+    if !DirectMirScalarCfgRangeGraphReady(plan) { return "range-graph"; }
+    let typed: String = DirectMirScalarCfgTypedPlanFailure(plan);
+    if typed != "" { return typed; }
+    if !DirectMirScalarCfgProgramExtensionReadyForPlan(plan) { return "program-extension"; }
+    if !CompilerArtifactIdentityReady(CompilerEmittedCArtifactKind(), plan.revision, plan.digest) ||
+        !CompilerArtifactIdentityReady(CompilerEmittedLlvmArtifactKind(), plan.revision, plan.digest) {
+        return "artifact-identity";
+    }
+    return "";
 }

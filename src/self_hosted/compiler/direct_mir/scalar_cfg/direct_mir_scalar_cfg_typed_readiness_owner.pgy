@@ -18,8 +18,8 @@ func DirectMirScalarCfgPlanOperandType(
     }
     return "";
 }
-func DirectMirScalarCfgTypedOperationsReady(
-    ref plan: DirectMirScalarCfgGraphPlan) -> Bool {
+func DirectMirScalarCfgTypedOperationsFailure(
+    ref plan: DirectMirScalarCfgGraphPlan) -> String {
     var concat_seen: Bool = plan.program.runtime_abi.string_concat_id != 0;
     var row: Int = 0;
     while row < ArrayLength(plan.operation_kinds) {
@@ -79,13 +79,12 @@ func DirectMirScalarCfgTypedOperationsReady(
             kind == DirectMirScalarCfgOpLogArrayIndexConcatString() ||
             (kind == DirectMirScalarCfgOpArrayPushInt() &&
                 (result >= 0 || !left_is_int || !right_is_int)) ||
-            (plan.operation_left_locals[row] >= 0 &&
-                DirectMirScalarProgramLocalArrayMutationKind(kind) &&
-                !DirectMirScalarProgramArrayMutationTargetTypeReady(
-                    kind, left_type)) ||
+            // An array mutation's target, through any member path, is checked
+            // by DirectMirScalarProgramArrayMutationOperationReady.
             (kind == DirectMirScalarCfgOpAddArrayReadInt() &&
                 (!is_int_result || !left_is_int || !right_is_int)) {
-            return false;
+            return "typed-operation operation=" + ToString(row) + " kind=" + ToString(kind) +
+                " left=" + left_type + " result=" + result_type;
         }
         if kind == DirectMirScalarCfgOpConcatString() {
             concat_seen = true;
@@ -94,19 +93,19 @@ func DirectMirScalarCfgTypedOperationsReady(
     }
     let concat: CompilerRuntimeCallAbiFact =
         CompilerRuntimeCallAbiStringConcatFact();
-    if concat_seen {
-        return CompilerRuntimeCallAbiStringConcatFactReady(concat) &&
-            plan.string_concat_runtime_call_abi_id ==
-                concat.runtime_call_abi_id;
-    }
-    return plan.string_concat_runtime_call_abi_id == 0;
+    if concat_seen && (!CompilerRuntimeCallAbiStringConcatFactReady(concat) ||
+            plan.string_concat_runtime_call_abi_id != concat.runtime_call_abi_id) { return "string-concat-abi"; }
+    if !concat_seen && plan.string_concat_runtime_call_abi_id != 0 { return "string-concat-abi"; }
+    return "";
 }
-func DirectMirScalarCfgTypedPlanReady(
+// The first type check a plan fails, or "" when every local, value and
+// operation type is admitted.
+func DirectMirScalarCfgTypedPlanFailure(
     ref plan: DirectMirScalarCfgGraphPlan
-) -> Bool {
+) -> String {
     if ArrayLength(plan.local_names) != ArrayLength(plan.local_types) ||
         ArrayLength(plan.value_names) != ArrayLength(plan.value_types) {
-        return false;
+        return "type-rows";
     }
     var row: Int = 0;
     while row < ArrayLength(plan.local_types) {
@@ -159,7 +158,7 @@ func DirectMirScalarCfgTypedPlanReady(
                     plan.program.referenced_enum) ||
                 DirectMirScalarProgramResourceSlotAbiRow(plan.program.resource_slot, type_name) >= 0;
         }
-        if !type_ready { return false; }
+        if !type_ready { return "local-type local=" + plan.local_names[row] + " type=" + type_name; }
         row = row + 1;
     }
     row = 0;
@@ -167,9 +166,9 @@ func DirectMirScalarCfgTypedPlanReady(
         let local_binding: Int = plan.value_local_rows[row];
         if local_binding < 0 || local_binding >= ArrayLength(plan.local_types) ||
             plan.value_types[row] != plan.local_types[local_binding] {
-            return false;
+            return "value-type value=" + plan.value_names[row];
         }
         row = row + 1;
     }
-    return DirectMirScalarCfgTypedOperationsReady(plan);
+    return DirectMirScalarCfgTypedOperationsFailure(plan);
 }

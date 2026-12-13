@@ -1,0 +1,248 @@
+// The storage a part of a constructed value names. Two parts of one value
+// that name the same storage leave the value's parts sharing it, so the
+// earlier part is copied (decision
+// 2026-10-23_one_storage_in_two_parts_of_a_value_is_copied). A part names its
+// own place and, through every definition of a local on the way, the place
+// that definition copies: a local's initializer, a whole or member assignment
+// of it, or an argument of the constructor that made it. Native follows the
+// same local copies through its carrier rows (part_storage_collect in
+// src/semantic/default_aggregate_copy_owner.c). The walk does not order the
+// definitions, so a definition after the part also counts: it may only add a
+// copy. A fresh value, a scalar or String, or one a compiler Clone already
+// copies names nothing.
+
+import "ast_collection_aggregate_sink_consumption_owner.pgy";
+import "ast_collection_exclusive_whole_carried_field_owner.pgy";
+import "ast_collection_exclusive_compiler_clone_owner.pgy";
+import "ast_collection_exclusive_value_field_read_owner.pgy";
+import "../ast_constructor_call_identity_owner.pgy";
+import "../ast_expression/ast_expression_graph_call_view_owner.pgy";
+import "../ast_expression/ast_expression_graph_member_view_owner.pgy";
+import "../ast_nominal_constructor_lookup_owner.pgy";
+
+// Each row: a binding key (a local row, or minus a formal's syntax id), its
+// name, and the member path from it (".a.b"; "" is the whole value). A walk
+// that outgrows its rows is not complete and is read as sharing.
+struct SemanticAstCollectionExclusivePartOrigins {
+    keys: Array<Int>;
+    names: Array<String>;
+    paths: Array<String>;
+    complete: Bool;
+}
+
+func SemanticAstCollectionExclusivePartPathsOverlap(left: String, right: String) -> Bool {
+    let a: String = Concat(left, ".");
+    let b: String = Concat(right, ".");
+    return StartsWith(a, b) || StartsWith(b, a);
+}
+
+// The place `node` names, as an origin row with `rest` appended to its path.
+// A value a compiler Clone copies, a temporary other than a constructor call,
+// and a place no binding owns add nothing.
+func SemanticAstCollectionExclusivePartOriginFromValue(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref copied: HashMap<String, Int>, function_id: Int, syntax_id: Int, node: Int, rest: String,
+    inout origins: SemanticAstCollectionExclusivePartOrigins
+) -> Void {
+    if MapHas(copied, Concat("landed:", ToString(node))) ||
+        MapHas(copied, Concat("compiler_clone_node:", ToString(node))) { return; }
+    let place: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionAggregateSinkPlaceForNode(
+        artifact, signatures, locals, inferred_types, surfaces, function_id, syntax_id, node);
+    if !place.ok { return; }
+    if place.temporary {
+        let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, node);
+        let row: Option<Int> = SemanticExpressionGraphNominalConstructorRow(
+            constructors, surfaces.expression_graph, call.call_node);
+        if !call.ok || !IsSome(row) ||
+            constructors.param_counts[UnwrapOption(row)] != ArrayLength(call.argument_nodes) { return; }
+        let start: Int = constructors.param_starts[UnwrapOption(row)];
+        var index: Int = 0;
+        while index < ArrayLength(call.argument_nodes) {
+            let field: String = Concat(".", constructors.field_names[start + index]);
+            if rest == "" || SemanticAstCollectionExclusivePartPathsOverlap(rest, field) {
+                var inner: String = "";
+                if StringLength(rest) > StringLength(field) { inner = Substring(rest, StringLength(field), StringLength(rest) - StringLength(field)); }
+                SemanticAstCollectionExclusivePartOriginFromValue(artifact, signatures, constructors, locals,
+                    inferred_types, surfaces, copied, function_id, syntax_id, call.argument_nodes[index], inner,
+                    origins);
+            }
+            index = index + 1;
+        }
+        return;
+    }
+    // A scalar or String names no storage (an Int index local among them),
+    // as native records copy rows only for aggregate values.
+    let place_type: Option<String> = SemanticAstCollectionExclusivePlaceType(
+        signatures, constructors, inferred_types, surfaces, function_id, place);
+    if IsSome(place_type) && SemanticAstCollectionExclusiveUntrackedType(UnwrapOption(place_type)) { return; }
+    var path: String = "";
+    var member: Int = 0;
+    while member < ArrayLength(place.chain) {
+        let text: Option<String> = SemanticExpressionGraphNodeText(surfaces.expression_graph, place.chain[member]);
+        if !IsSome(text) { origins.complete = false; return; }
+        path = Concat(path, Concat(".", UnwrapOption(text)));
+        member = member + 1;
+    }
+    var root: Int = node;
+    var view: SemanticMemberAccessView = SemanticMemberAccessViewFromGraph(surfaces.expression_graph, root);
+    while view.ok {
+        root = view.receiver_node;
+        view = SemanticMemberAccessViewFromGraph(surfaces.expression_graph, root);
+    }
+    let name: Option<String> = SemanticExpressionGraphNodeText(surfaces.expression_graph, root);
+    if !IsSome(name) { origins.complete = false; return; }
+    path = Concat(path, rest);
+    var row: Int = 0;
+    while row < ArrayLength(origins.keys) {
+        if origins.keys[row] == place.key && origins.paths[row] == path { return; }
+        row = row + 1;
+    }
+    if ArrayLength(origins.keys) >= 32 { origins.complete = false; return; }
+    ArrayPush(origins.keys, place.key);
+    ArrayPush(origins.names, UnwrapOption(name));
+    ArrayPush(origins.paths, path);
+}
+
+// Every origin of the place `node` names: the place itself, then, for each
+// row in turn, the values its binding's definitions write over or into it.
+func SemanticAstCollectionExclusivePartOriginsOf(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref copied: HashMap<String, Int>, first_surface: Int, end_surface: Int,
+    function_id: Int, syntax_id: Int, node: Int
+) -> SemanticAstCollectionExclusivePartOrigins {
+    let keys: Array<Int> = [];
+    let names: Array<String> = [];
+    let paths: Array<String> = [];
+    var origins: SemanticAstCollectionExclusivePartOrigins =
+        SemanticAstCollectionExclusivePartOrigins(keys, names, paths, true);
+    SemanticAstCollectionExclusivePartOriginFromValue(artifact, signatures, constructors, locals, inferred_types,
+        surfaces, copied, function_id, syntax_id, node, "", origins);
+    var next: Int = 0;
+    while next < ArrayLength(origins.keys) && origins.complete {
+        let key: Int = origins.keys[next];
+        let name: String = origins.names[next];
+        let path: String = origins.paths[next];
+        next = next + 1;
+        if key >= 0 && key < ArrayLength(locals.node_ids) {
+            let initializer: Option<Int> = SemanticAstExpressionGraphRootForNode(
+                surfaces, locals.node_ids[key], AstExpressionLaneValue());
+            if IsSome(initializer) {
+                SemanticAstCollectionExclusivePartOriginFromValue(artifact, signatures, constructors, locals,
+                    inferred_types, surfaces, copied, function_id, locals.node_ids[key], UnwrapOption(initializer),
+                    path, origins);
+            }
+        }
+        var surface: Int = first_surface;
+        while surface < end_surface && origins.complete {
+            let atom: String = surfaces.normalized_atoms[surface];
+            let definition: Int = surfaces.node_ids[surface];
+            surface = surface + 1;
+            if !surfaces.has_atoms[surface - 1] || (key >= 0 && definition == locals.node_ids[key]) ||
+                (atom != name && !StartsWith(atom, Concat(name, "."))) { continue; }
+            let target: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, definition, AstExpressionLaneAtom());
+            let value: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, definition, AstExpressionLaneValue());
+            if !IsSome(target) || !IsSome(value) { continue; }
+            let written: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionAggregateSinkPlaceForNode(
+                artifact, signatures, locals, inferred_types, surfaces, function_id, definition, UnwrapOption(target));
+            if !written.ok || written.temporary || written.key != key { continue; }
+            var written_path: String = "";
+            var member: Int = 0;
+            while member < ArrayLength(written.chain) {
+                let text: Option<String> = SemanticExpressionGraphNodeText(
+                    surfaces.expression_graph, written.chain[member]);
+                if !IsSome(text) { origins.complete = false; return origins; }
+                written_path = Concat(written_path, Concat(".", UnwrapOption(text)));
+                member = member + 1;
+            }
+            // A write over the part's path or a prefix of it puts the value
+            // there; a write into the part puts the value inside it.
+            if !SemanticAstCollectionExclusivePartPathsOverlap(path, written_path) { continue; }
+            var rest: String = "";
+            if StringLength(path) > StringLength(written_path) {
+                rest = Substring(path, StringLength(written_path), StringLength(path) - StringLength(written_path));
+            }
+            SemanticAstCollectionExclusivePartOriginFromValue(artifact, signatures, constructors, locals,
+                inferred_types, surfaces, copied, function_id, definition, UnwrapOption(value), rest, origins);
+        }
+    }
+    return origins;
+}
+
+// Whether the part at `other_node` and the place `here` of a later part of
+// the value made in `syntax_id` name the same storage.
+func SemanticAstCollectionExclusivePartSharesStorage(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    surface_starts: HashMap<String, Int>, surface_ends: HashMap<String, Int>, ref copied: HashMap<String, Int>,
+    function_id: Int, syntax_id: Int, ref here: SemanticAstCollectionAggregateSinkPlace, here_node: Int,
+    other_node: Int
+) -> Bool {
+    let there: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionAggregateSinkPlaceForNode(
+        artifact, signatures, locals, inferred_types, surfaces, function_id, syntax_id, other_node);
+    if SemanticAstCollectionExclusivePlacesOverlap(surfaces, here, there) { return true; }
+    if !here.ok || here.temporary || !there.ok || there.temporary { return false; }
+    let key: String = ToString(function_id);
+    if !MapHas(surface_starts, key) || !MapHas(surface_ends, key) { return true; }
+    let first: Int = MapGet(surface_starts, key);
+    let end: Int = MapGet(surface_ends, key);
+    if first < 0 || end < first || end > ArrayLength(surfaces.node_ids) { return true; }
+    let left: SemanticAstCollectionExclusivePartOrigins = SemanticAstCollectionExclusivePartOriginsOf(
+        artifact, signatures, constructors, locals, inferred_types, surfaces, copied, first, end,
+        function_id, syntax_id, here_node);
+    let right: SemanticAstCollectionExclusivePartOrigins = SemanticAstCollectionExclusivePartOriginsOf(
+        artifact, signatures, constructors, locals, inferred_types, surfaces, copied, first, end,
+        function_id, syntax_id, other_node);
+    if !left.complete || !right.complete { return true; }
+    var a: Int = 0;
+    while a < ArrayLength(left.keys) {
+        var b: Int = 0;
+        while b < ArrayLength(right.keys) {
+            if left.keys[a] == right.keys[b] &&
+                SemanticAstCollectionExclusivePartPathsOverlap(left.paths[a], right.paths[b]) { return true; }
+            b = b + 1;
+        }
+        a = a + 1;
+    }
+    return false;
+}
+
+// The elements of an Array literal are parts of one value, as a
+// constructor's arguments are: an earlier element that names a later one's
+// storage is the copy native lands (`[Clone(r), r]`). Returns whether the
+// value is still exclusive: false when a selected Clone copies only by value.
+func SemanticAstCollectionExclusiveLiteralPartsDistinct(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    surface_starts: HashMap<String, Int>, surface_ends: HashMap<String, Int>, inout copied: HashMap<String, Int>,
+    function_id: Int, syntax_id: Int, ref elements: Array<Int>
+) -> Bool {
+    var exclusive: Bool = true;
+    var index: Int = 1;
+    while index < ArrayLength(elements) {
+        let here: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionAggregateSinkPlaceForNode(
+            artifact, signatures, locals, inferred_types, surfaces, function_id, syntax_id, elements[index]);
+        let here_type: Option<String> = SemanticAstCollectionExclusivePlaceType(
+            signatures, constructors, inferred_types, surfaces, function_id, here);
+        var other: Int = 0;
+        while IsSome(here_type) && !SemanticAstCollectionExclusiveUntrackedType(UnwrapOption(here_type)) &&
+            other < index {
+            if SemanticAstCollectionExclusivePartSharesStorage(artifact, signatures, constructors, locals,
+                    inferred_types, surfaces, surface_starts, surface_ends, copied, function_id, syntax_id, here,
+                    elements[index], elements[other]) {
+                SemanticAstCollectionExclusiveSelectCompilerClone(copied, elements[other]);
+                if !SemanticAstCollectionExclusiveCloneCopiesWhole(constructors, UnwrapOption(here_type), 0) {
+                    exclusive = false;
+                }
+            }
+            other = other + 1;
+        }
+        index = index + 1;
+    }
+    return exclusive;
+}

@@ -11,6 +11,7 @@ import "ast_collection_ownership_state_owner.pgy";
 import "../ast_type_name_canonical_owner.pgy";
 import "ast_collection_exclusive_copy_site_projection_owner.pgy";
 import "ast_collection_exclusive_whole_carried_field_owner.pgy";
+import "ast_collection_exclusive_part_storage_origin_owner.pgy";
 
 // The classification of the value at `node` in statement `syntax_id`. With
 // `consume`, a binding or member path must also be the last use of its place.
@@ -35,7 +36,12 @@ func SemanticAstCollectionExclusiveClassify(
     // analysis of decisions 2026-10-20 and 2026-10-21 rule 3).
     if MapHas(copied, Concat("landed:", ToString(node))) { return SemanticAstCollectionExclusiveFresh(); }
     let literal: SemanticArrayLiteralView = SemanticArrayLiteralViewFromGraph(surfaces.expression_graph, node);
-    if literal.ok { return SemanticAstCollectionExclusiveFresh(); }
+    if literal.ok {
+        if SemanticAstCollectionExclusiveLiteralPartsDistinct(artifact, signatures, constructors, locals,
+                inferred_types, surfaces, surface_starts, surface_ends, copied, function_id, syntax_id,
+                literal.element_nodes) { return SemanticAstCollectionExclusiveFresh(); }
+        return SemanticAstCollectionExclusiveShared();
+    }
     let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, node);
     // ArraySort and ArrayReverse rewrite their receiver in place and return
     // its storage (decision 2026-10-21_array_sort_permutes_in_place): the
@@ -94,22 +100,25 @@ func SemanticAstCollectionExclusiveClassify(
                     // A temporary or unnamed part overlaps no other part.
                     while here.ok && !here.temporary && other < index {
                         if !SemanticAstCollectionExclusiveUntrackedType(constructors.param_type_names[start + other]) {
-                            let there: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionAggregateSinkPlaceForNode(
-                                artifact, signatures, locals, inferred_types, surfaces, function_id, syntax_id,
-                                call.argument_nodes[other]);
-                            if SemanticAstCollectionExclusivePlacesOverlap(surfaces, here, there) &&
+                            if SemanticAstCollectionExclusivePartSharesStorage(artifact, signatures, constructors, locals,
+                                    inferred_types, surfaces, surface_starts, surface_ends, copied, function_id, syntax_id,
+                                    here, call.argument_nodes[index], call.argument_nodes[other]) &&
                                 !(here.key >= 0 && ArrayLength(here.chain) == 0 &&
                                   MapHas(empty_locals, ToString(locals.node_ids[here.key]))) {
                                 // The earlier part is the carrier native
                                 // landing selects.  Codegen later consumes
                                 // this exact expression node; it must not
                                 // guess from the constructor's shape.
-                                SemanticAstCollectionExclusiveSelectCompilerClone(
-                                    copied, call.argument_nodes[other]);
+                                SemanticAstCollectionExclusiveSelectCompilerClone(copied, call.argument_nodes[other]);
                                 // Keep scanning the constructor: another later
                                 // field may repeat a different buffer and needs
-                                // its own earlier landing selected as well.
-                                result.exclusive = false;
+                                // its own earlier landing selected as well. A
+                                // Clone that copies the part whole leaves the
+                                // value's parts independent, so the value stays
+                                // exclusive and no caller copies it again; one
+                                // that copies only by value leaves it shared.
+                                if !SemanticAstCollectionExclusiveCloneCopiesWhole(
+                                    constructors, constructors.param_type_names[start + other], 0) { result.exclusive = false; }
                             }
                         }
                         other = other + 1;
@@ -154,12 +163,8 @@ func SemanticAstCollectionExclusiveClassify(
                 if whole.ok {
                     SemanticAstCollectionExclusiveCollapseWholeFormalClass(
                         signatures, constructors, part);
-                    if whole.field == "" {
-                        SemanticAstCollectionExclusiveJoin(result, part);
-                    } else {
-                        SemanticAstCollectionExclusiveJoinField(
-                            result, part, whole.field);
-                    }
+                    if whole.field == "" { SemanticAstCollectionExclusiveJoin(result, part); }
+                    else { SemanticAstCollectionExclusiveJoinField(result, part, whole.field); }
                 } else {
                     if carried == 0 { SemanticAstCollectionExclusiveJoin(result, part); }
                     var carried_index: Int = 0;
@@ -191,9 +196,7 @@ func SemanticAstCollectionExclusiveClassify(
         var receiver: Int = node;
         var member: SemanticMemberAccessView = SemanticMemberAccessViewFromGraph(surfaces.expression_graph, receiver);
         while member.ok {
-            let field: Option<String> =
-                SemanticExpressionGraphNodeText(
-                    surfaces.expression_graph, member.member_node);
+            let field: Option<String> = SemanticExpressionGraphNodeText(surfaces.expression_graph, member.member_node);
             if !IsSome(field) { return SemanticAstCollectionExclusiveShared(); }
             ArrayPush(fields, UnwrapOption(field));
             receiver = member.receiver_node;
@@ -208,8 +211,7 @@ func SemanticAstCollectionExclusiveClassify(
         var field_index: Int = ArrayLength(fields);
         while field_index > 0 {
             field_index = field_index - 1;
-            result = SemanticAstCollectionExclusiveFieldOf(
-                result, fields[field_index]);
+            result = SemanticAstCollectionExclusiveFieldOf(result, fields[field_index]);
         }
         return result;
     }
@@ -276,9 +278,8 @@ func SemanticAstCollectionExclusiveClassify(
         if depth > 0 || !only_copies {
             let landings: Array<String> = SemanticAstCollectionExclusiveCopyLandingFields(
                 signatures, constructors, surfaces, carrying, paths, syntax_id, made_at);
-            SemanticAstCollectionExclusiveRecordCopySiteProjection(
-                signatures, constructors, locals, inferred_types, copied,
-                function_id, syntax_id, made_at, root_id, field, holder, landings);
+            SemanticAstCollectionExclusiveRecordCopySiteProjection(signatures, constructors, locals, inferred_types,
+                copied, function_id, syntax_id, made_at, root_id, field, holder, landings);
         }
     }
     // The destination of a holder holds what it holds.

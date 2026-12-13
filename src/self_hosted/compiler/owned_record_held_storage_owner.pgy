@@ -1,0 +1,87 @@
+// The storage a record value may hold, walked from its defining expressions
+// back through constructor operands, routine results, member bases and the
+// locals and formals they name. The member-path mutation owner asks it which
+// other holders a grown record still shares storage with.
+import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy";
+import "owned_storage_release_plan_owner.pgy";
+
+// The storage a value may hold, walked from `roots`: constructor operands,
+// the arguments a routine result can hold, member bases and the definitions
+// of the locals they name, when the node's type holds storage. A Clone,
+// literal or builtin result, or a routine whose result is fresh, is new
+// storage, where the walk stops. A local or a formal of `routine` also holds
+// what its member stores store ("fR:K" in `defining` names the local row of
+// formal K of routine R). Reached locals and formal ordinals are appended
+// once each. `carried` memoises, per routine, which formals its result can
+// hold ("R" is 1 while computing, 2 when done; "R:K" marks formal K); a
+// routine reached again while it is computed is taken to hold every argument.
+func DirectMirOwnedHeldStorageWalk(
+    ref plan: DirectMirScalarCfgGraphPlan, ref fresh_returns: Array<Bool>, inout carried: HashMap<String, Int>,
+    ref defining: HashMap<String, Int>, routine: Int, roots: Array<Int>, inout locals: Array<Int>, inout ordinals: Array<Int>
+) -> Void {
+    var seen: HashMap<String, Int> = MapNew();
+    var pending: Array<Int> = [];
+    for root in roots { ArrayPush(pending, root); }
+    var at: Int = 0;
+    while at < ArrayLength(pending) {
+        let node: Int = pending[at];
+        at = at + 1;
+        let kind: Int = plan.program.expressions.node_kinds[node];
+        let callee: Int = plan.program.expressions.node_callable_rows[node];
+        let call: Bool = kind == DirectMirScalarProgramExprDirectCall() && callee >= 0 &&
+            callee < ArrayLength(fresh_returns) && !fresh_returns[callee];
+        if call && !MapHas(carried, ToString(callee)) {
+            MapSet(carried, ToString(callee), 1);
+            var returns: Array<Int> = [];
+            var block: Int = plan.routines.block_starts[callee];
+            while block < plan.routines.block_starts[callee] + plan.routines.block_counts[callee] {
+                let graph: Int = plan.program.block_return_expression_rows[block];
+                if graph >= 0 { ArrayPush(returns, plan.program.expressions.graph_roots[graph]); }
+                block = block + 1;
+            }
+            var callee_locals: Array<Int> = [];
+            var callee_ordinals: Array<Int> = [];
+            DirectMirOwnedHeldStorageWalk(plan, fresh_returns, carried, defining, callee, returns, callee_locals, callee_ordinals);
+            for ordinal in callee_ordinals { MapSet(carried, Concat(ToString(callee), Concat(":", ToString(ordinal))), 1); }
+            MapSet(carried, ToString(callee), 2);
+        }
+        if kind == DirectMirScalarProgramExprLogicalRecordConstructor() || call {
+            let operands: DirectMirScalarProgramArgumentView =
+                DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+            var operand: Int = 0;
+            while operands.valid && operand < operands.count {
+                let child: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, operand);
+                if child >= 0 && DirectMirOwnedLocalStorageMode(plan, plan.program.expressions.node_types[child], 0) > 0 &&
+                    (!call || MapGet(carried, ToString(callee)) == 1 ||
+                     MapHas(carried, Concat(ToString(callee), Concat(":", ToString(operand))))) {
+                    ArrayPush(pending, child);
+                }
+                operand = operand + 1;
+            }
+        } else if kind == DirectMirScalarProgramExprLogicalRecordMember() && plan.program.expressions.node_lefts[node] >= 0 &&
+            DirectMirOwnedLocalStorageMode(plan, plan.program.expressions.node_types[node], 0) > 0 {
+            ArrayPush(pending, plan.program.expressions.node_lefts[node]);
+        } else if kind == DirectMirScalarProgramExprParameter() || kind == DirectMirScalarProgramExprLocal() {
+            let ordinal: Int = plan.program.expressions.node_parameter_ordinals[node];
+            var row: Int = plan.program.expressions.node_local_rows[node];
+            var visit: String = ToString(row);
+            if kind == DirectMirScalarProgramExprParameter() {
+                visit = Concat("p", ToString(ordinal));
+                row = -1;
+                let formal: String = Concat("f", Concat(ToString(routine), Concat(":", ToString(ordinal))));
+                if MapHas(defining, formal) { row = MapGet(defining, formal); }
+            }
+            if MapHas(seen, visit) || (kind == DirectMirScalarProgramExprLocal() && row < 0) { continue; }
+            MapSet(seen, visit, 1);
+            if kind == DirectMirScalarProgramExprParameter() { ArrayPush(ordinals, ordinal); } else { ArrayPush(locals, row); }
+            let key: String = ToString(row);
+            var definition: Int = 0;
+            while MapHas(defining, key) && definition < MapGet(defining, key) {
+                let graph: Int = plan.program.operation_expression_rows[MapGet(defining, Concat(key, Concat(":", ToString(definition))))];
+                ArrayPush(pending, plan.program.expressions.graph_roots[graph]);
+                definition = definition + 1;
+            }
+        }
+    }
+}

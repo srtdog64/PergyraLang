@@ -20,9 +20,8 @@ func DirectMirScalarCfgGraphPlanVerified(
         if readiness == 8 { DirectMirScalarCfgProgramDefinitionReadinessFailed(verified); }
         if readiness == 9 { DirectMirScalarCfgProgramOperationReadinessFailed(verified); }
         if readiness == 22 { DirectMirScalarProgramRuntimeValueLifecycleReadinessFailed(verified); }
-        Die(Concat(
-            "direct MIR scalar CFG verified plan identity is invalid: program_readiness=",
-            ToString(readiness)));
+        Die("direct MIR scalar CFG verified plan identity is invalid: program_readiness=" + ToString(readiness) +
+            " failed=" + DirectMirScalarCfgGraphPlanFailure(verified));
     }
     if !DirectMirScalarCfgGraphPlanMutationRejected(verified) {
         Die("direct MIR scalar CFG verified plan mutation rejection is invalid");

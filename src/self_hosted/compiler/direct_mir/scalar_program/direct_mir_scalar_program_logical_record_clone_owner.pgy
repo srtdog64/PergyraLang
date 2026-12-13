@@ -7,7 +7,10 @@
 // of the record type takes the results. A field of any other type has no
 // direct-MIR copy and refuses the copy. The lowering reads the source once
 // per field, and C emits each read as text, so the source must be a place: a
-// local, a parameter, or a member of one.
+// local, a parameter, a member of one, an element of a record array place at
+// a literal, local or parameter index, or the unwrapped Option of a place.
+// Each is a read with no effect but a bounds or None panic, which the first
+// read raises.
 // A subject or vessel cell is copied the same way into a fresh cell of the
 // same fields. A zone cell is copied into a fresh zone cell whose subject
 // slots hold copies of the source's slot cells, so the copy shares no cell
@@ -138,7 +141,7 @@ func DirectMirScalarProgramLogicalRecordCloneSignature(
 // True when `row` is a place the lowering may read once per field: a local
 // or parameter, or a record or cell member of one.
 func DirectMirScalarProgramLogicalRecordClonePlace(
-    ref kinds: Array<Int>, ref lefts: Array<Int>, row: Int
+    ref kinds: Array<Int>, ref lefts: Array<Int>, ref rights: Array<Int>, row: Int
 ) -> Bool {
     var cursor: Int = row;
     while cursor >= 0 && cursor < ArrayLength(kinds) {
@@ -147,11 +150,18 @@ func DirectMirScalarProgramLogicalRecordClonePlace(
             kind == DirectMirScalarProgramExprParameter() {
             return true;
         }
-        if (kind != DirectMirScalarProgramExprLogicalRecordMember() &&
-            kind != DirectMirScalarProgramExprIdentityCellMember()) ||
-            lefts[cursor] >= cursor {
+        if kind == DirectMirScalarProgramExprLogicalRecordArrayIndex() {
+            let index: Int = rights[cursor];
+            if index < 0 || index >= cursor || (kinds[index] != DirectMirScalarProgramExprIntLiteral() &&
+                kinds[index] != DirectMirScalarProgramExprLocal() && kinds[index] != DirectMirScalarProgramExprParameter()) {
+                return false;
+            }
+        } else if kind != DirectMirScalarProgramExprLogicalRecordMember() &&
+            kind != DirectMirScalarProgramExprIdentityCellMember() &&
+            kind != DirectMirScalarProgramExprUnwrapOptionLogicalRecord() {
             return false;
         }
+        if lefts[cursor] >= cursor { return false; }
         cursor = lefts[cursor];
     }
     return false;
