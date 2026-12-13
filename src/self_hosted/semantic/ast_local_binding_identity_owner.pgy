@@ -5,6 +5,7 @@
 // binding index; it may not join later facts by name.
 
 import "ast_local_binding_fact_owner.pgy";
+import "ast_local_binding_scoped_row_owner.pgy";
 import "ast_expression/ast_expression_environment_owner.pgy";
 import "ast_expression/ast_expression_graph_node_view_owner.pgy";
 
@@ -20,111 +21,6 @@ struct SemanticAstLocalBindingIdentity {
 func SemanticAstLocalBindingIdentityUnresolved() ->
     SemanticAstLocalBindingIdentity {
     return SemanticAstLocalBindingIdentity(false, -1, -1, -1, -1, "");
-}
-
-func SemanticAstLocalBindingIdentityRowsReady(
-    ref locals: SemanticAstLocalBindingFacts,
-    ref inferred_types: Array<String>
-) -> Bool {
-    let count: Int = ArrayLength(locals.node_ids);
-    return locals.ok &&
-        ArrayLength(locals.function_node_ids) == count &&
-        ArrayLength(locals.scope_node_ids) == count &&
-        ArrayLength(locals.names) == count &&
-        ArrayLength(locals.declared_type_names) == count &&
-        ArrayLength(locals.has_declared_types) == count &&
-        ArrayLength(locals.binding_indices) == count &&
-        ArrayLength(locals.name_index.rows) == count &&
-        ArrayLength(inferred_types) == count;
-}
-
-// The local row SemanticAstScopedLocalBindingIdentityForName resolves, or
-// -1 when it resolves none. It copies no text, so a caller that needs only
-// the row, declaration or binding index reads them from `locals`.
-func SemanticAstScopedLocalBindingRowForName(
-    ref artifact: AstTreeArtifact,
-    ref locals: SemanticAstLocalBindingFacts,
-    ref inferred_types: Array<String>,
-    function_node_id: Int,
-    use_node_id: Int,
-    identifier: String
-) -> Int {
-    // A name no local row has resolves no row.
-    if !SemanticAstLocalBindingIdentityRowsReady(locals, inferred_types) ||
-        identifier == "" || use_node_id < 0 || use_node_id >= artifact.count ||
-        !MapHas(locals.name_index.groups, identifier) {
-        return -1;
-    }
-    // Rows are in the producer's order: function node ids ascend, and node
-    // ids ascend within one function's rows. A row of this function precedes
-    // the use exactly when its (function, node) pair is below
-    // (function_node_id, use_node_id), so only the name group's rows are
-    // searched, by that pair. The binding chosen is the visible match with the
-    // largest node id, then the largest binding index, then the lowest row.
-    // Walking down from the last group row below the pair, the first visible
-    // row fixes that node id, and the walk ends at an earlier function's row.
-    let group: Int = MapGet(locals.name_index.groups, identifier);
-    let group_start: Int = locals.name_index.starts[group];
-    var after: Int = group_start;
-    var group_end: Int = locals.name_index.starts[group + 1];
-    while after < group_end {
-        let middle: Int = after + ((group_end - after) / 2);
-        let middle_row: Int = locals.name_index.rows[middle];
-        let middle_function: Int = locals.function_node_ids[middle_row];
-        if middle_function < function_node_id ||
-            (middle_function == function_node_id &&
-             locals.node_ids[middle_row] < use_node_id) {
-            after = middle + 1;
-        } else {
-            group_end = middle;
-        }
-    }
-    var selected: Int = -1;
-    var position: Int = after - 1;
-    while selected < 0 && position >= group_start &&
-        locals.function_node_ids[locals.name_index.rows[position]] ==
-            function_node_id {
-        let candidate: Int = locals.name_index.rows[position];
-        if SemanticAstExpressionScopeVisible(
-            artifact.arena, locals.scope_node_ids[candidate], use_node_id
-        ) {
-            selected = candidate;
-        }
-        position = position - 1;
-    }
-    // Rows with the selected node id lie just below it, in its function.
-    var row: Int = selected - 1;
-    while selected >= 0 && row >= 0 &&
-        locals.function_node_ids[row] == function_node_id &&
-        locals.node_ids[row] == locals.node_ids[selected] {
-        if locals.names[row] == identifier &&
-            SemanticAstExpressionScopeVisible(
-                artifact.arena, locals.scope_node_ids[row], use_node_id
-            ) {
-            if locals.binding_indices[row] >= locals.binding_indices[selected] {
-                selected = row;
-            }
-        }
-        row = row - 1;
-    }
-    if selected < 0 { return -1; }
-    // The binding's type is its declared type, else its inferred one; a
-    // missing, empty or Unknown type resolves no binding.
-    if locals.has_declared_types[selected] != 0 {
-        if locals.declared_type_names[selected] == "" ||
-            locals.declared_type_names[selected] == "Unknown" {
-            return -1;
-        }
-    } else if selected >= ArrayLength(inferred_types) ||
-        inferred_types[selected] == "" ||
-        inferred_types[selected] == "Unknown" {
-        return -1;
-    }
-    if locals.node_ids[selected] <= 0 ||
-        locals.binding_indices[selected] < 0 {
-        return -1;
-    }
-    return selected;
 }
 
 func SemanticAstScopedLocalBindingIdentityForName(

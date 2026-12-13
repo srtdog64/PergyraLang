@@ -1424,6 +1424,10 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/semantic/ast_local_binding_identity_owner.pgy` -- stable
   lexical local identity keyed by function, declaration node, and binding
   index; name-only downstream provenance joins are forbidden.
+- `src/self_hosted/semantic/ast_local_binding_scoped_row_owner.pgy` -- the
+  local row a name resolves to at a use, searched among the name group's rows
+  by function and node; it copies no text, and the identity owner builds the
+  identity from the row.
 - `src/self_hosted/semantic/ast_enum_payload_variant_provenance_verdict_owner.pgy`
   -- source-semantic `Known(variant) | Unproven` transfer and final payload-read
   admission, including stable-subject then-branch equality refinement;
