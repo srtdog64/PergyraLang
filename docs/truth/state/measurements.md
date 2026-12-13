@@ -1,7 +1,7 @@
 # Measurements
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-13 KST. Each run records its own source and executable.
+Checked 2026-12-14 KST. Each run records its own source and executable.
 
 ## Fixed DRV-2
 
@@ -13,10 +13,10 @@ It uses the source at `a1608bfb3`, with a 14 GiB address-space limit and
 |---|---|---:|---:|---:|---|
 | `447bb02b…` | W1, producer | 59.59 s | 50.03 s | 5,448,772 | Published the regenerated input |
 | `ee623f63…` | C / LLVM | 106.90 / 106.62 s | 101.65 / 102.57 s | 3,784,092 / 3,783,436 | Exit 1 at scalar CFG readiness 26 |
-| `954c4700…`, test profile (main) | C / LLVM | 586.63 / 580.44 s | 583.66 / 577.36 s | 3,454,600 / 3,454,952 | Same refusal |
-| `16d40f2b…`, test profile (List) | C / LLVM | 565.25 / 563.26 s | 562.51 / 560.06 s | 3,453,904 / 3,453,560 | Same refusal |
+| `16d40f2b…`, test profile (main, List locals) | C / LLVM | 565.77 / 561.04 s | 563.22 / 558.32 s | 3,452,796 / 3,452,972 | Same refusal |
+| `945ff2cb…`, test profile (List parameters) | C / LLVM | 563.65 / 560.97 s | 560.84 / 558.16 s | 3,453,640 / 3,454,360 | Same refusal |
 
-[Current replay](../evidence/2026-12-12_opaque_zone_call_carriage.md), [test-profile pair](../evidence/2026-12-13_list_general_emitter.md#peak-memory-on-drv-2);
+[Current replay](../evidence/2026-12-12_opaque_zone_call_carriage.md), [test-profile pair](../evidence/2026-12-13_list_general_emitter_parameters.md#drv-2);
 the input's production is in the [earlier replay](../evidence/2026-12-12_intent_clause_fixed_drv2.md).
 The previous input `c5cfa16b…` has separate records for
 [7703](../evidence/2026-12-10_fixed_drv2_input_regenerated_at_a1608bfb3.md),
@@ -25,15 +25,15 @@ The previous input `c5cfa16b…` has separate records for
 
 ## Default-route parity
 
-2,746-program sweep on `0bb3d060e` ([run](../evidence/2026-12-13_list_general_emitter.md)).
+2,746-program sweep on `b2c3c860c` ([run](../evidence/2026-12-13_list_general_emitter_parameters.md)).
 Columns cover the 2,028 programs the 2026-11-24 native rows admit.
 
 | Target | Runtime equal | Refused by self-host | Other output | Admitted though native refuses |
 |---|---:|---:|---:|---:|
 | Default C | 1,536 | 489 | 3 | 74 |
-| Default LLVM | 1,122 | 906 | 0 | 42 |
+| Default LLVM | 1,127 | 901 | 0 | 42 |
 
-`array_destructure.pgy` (LLVM, last column) is a stale native row. `direct_mir_*` sources, general emitter owners included: 762 files, 71,527 lines.
+`array_destructure.pgy` (LLVM, last column) is a stale native row. `direct_mir_*` sources, general emitter owners included: 763 files, 71,589 lines.
 
 ## Self-host compile
 

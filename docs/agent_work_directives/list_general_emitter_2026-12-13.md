@@ -80,8 +80,11 @@ admitted natively and refused by name on general LLVM.
   projection (the role count is renamed), return type policy and the
   composable signature, expression identity readiness (List writes),
   value-result carriage and union, LLVM value-result address and type,
-  C readonly-ref argument, direct-call and owned-local call carriage,
-  C program type.
+  C and LLVM readonly-ref arguments, direct-call and owned-local call
+  carriage, C program type. The LLVM readonly-ref argument was missed in
+  the survey: still HashMap only, it passed a pointer where the callee took
+  a List by value and printed garbage, which the `readonly-ref` probe
+  caught.
 - HashMap only, unchanged: release mode, lifetime, local move, owner-handle
   move and owned frame/direct parameter type policy.
 - Emitters: List node readiness accepts a Parameter receiver; LLVM reads it
