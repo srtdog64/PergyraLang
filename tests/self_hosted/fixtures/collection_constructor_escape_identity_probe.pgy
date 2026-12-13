@@ -266,6 +266,8 @@ func CollectionConstructorEscapeIdentityProbeMain(args: Array<String>) -> Void w
             row = row + 1;
         }
         if !found { Log("fixture callable missing"); Exit(2); }
+        // A renamed row joins its new name's group, as the producer indexes it.
+        locals.name_index = SemanticAstLocalBindingNameIndexFrom(locals.names);
     } else if mutation == 13 {
         if !second.ok { Log("fixture second edge missing"); Exit(2); }
         edge = second; expected = constructors.field_source_syntax_ids[field + 1];

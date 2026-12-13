@@ -173,6 +173,8 @@ func InspectMemberIdentity(
     if mutation == 24 {
         analysis.expression_surfaces.expression_graph.arena.identities.binding_ordinals[leaf] = 99;
         analysis.local_bindings.names[shadow] = "a";
+        analysis.local_bindings.name_index =
+            SemanticAstLocalBindingNameIndexFrom(analysis.local_bindings.names);
     }
     if mutation == 25 { analysis.expression_surfaces.expression_graph.arena.identities.binding_syntax_ids[leaf] = analysis.signatures.param_node_ids[parameter + 1]; }
     if mutation == 26 { analysis.expression_surfaces.expression_graph.arena.node_texts[analysis.expression_surfaces.expression_graph.arena.topology.right_children[root]] = "missing"; }
