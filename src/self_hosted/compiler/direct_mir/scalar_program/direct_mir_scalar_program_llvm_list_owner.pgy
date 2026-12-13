@@ -4,6 +4,7 @@
 import "direct_mir_scalar_program_element_collection_owner.pgy";
 import "direct_mir_scalar_program_llvm_hashmap_owner.pgy";
 import "direct_mir_scalar_program_llvm_set_owner.pgy";
+import "direct_mir_scalar_program_llvm_queue_owner.pgy";
 import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
 
 func DirectMirScalarProgramLlvmListExpressionAt(
@@ -99,6 +100,9 @@ func DirectMirScalarProgramLlvmCollectionProtocolExpressionAt(
     let set: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmSetExpressionAt(
         facts, node, result, values, retired_edges, graph_start);
     if set.matched { return set; }
+    let queue: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmQueueExpressionAt(
+        facts, node, result, values, retired_edges, graph_start);
+    if queue.matched { return queue; }
     return DirectMirScalarProgramLlvmHashMapExpressionAt(facts, routines, logical_record, routine,
         node, result, values, retired_edges, graph_start);
 }
@@ -126,5 +130,5 @@ func DirectMirScalarProgramLlvmListDeclarations(ref facts: DirectMirScalarProgra
 
 func DirectMirScalarProgramLlvmCollectionProtocolDeclarations(ref facts: DirectMirScalarProgramExpressionSet) -> String {
     return DirectMirScalarProgramLlvmHashMapDeclarations(facts) + DirectMirScalarProgramLlvmListDeclarations(facts) +
-        DirectMirScalarProgramLlvmSetDeclarations(facts);
+        DirectMirScalarProgramLlvmSetDeclarations(facts) + DirectMirScalarProgramLlvmQueueDeclarations(facts);
 }

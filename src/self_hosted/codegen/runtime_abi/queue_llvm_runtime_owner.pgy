@@ -1,0 +1,60 @@
+// Raw Queue<T> runtime boundary for LLVM (pgy_runtime_lib_raw_queue_exports.h).
+// The element type picks the export family: a String push copies its value and
+// a String pop hands the caller the stored copy; an Int element is stored as
+// i32 like the native runtime and crosses i64/i32 here through the generic
+// exports with its element size. Release has no export; Queue storage is not
+// freed, as on both native backends.
+import "../../semantic/ast_type_name_canonical_owner.pgy";
+
+struct CollectionQueueLlvmFact {
+    ok: Bool;
+    type_name: String;
+    element_type: String;
+    element_llvm_type: String;
+    element_storage_type: String;
+    string_elements: Bool;
+}
+
+func CollectionQueueLlvmFactFromTypeName(type_name: String) -> CollectionQueueLlvmFact {
+    let missing: CollectionQueueLlvmFact = CollectionQueueLlvmFact(false, "", "", "", "", false);
+    let shape: SemanticConstructedTypeNameFact = SemanticConstructedTypeNameFactFrom(type_name);
+    if !shape.ok || shape.nominal_base_name != "Queue" ||
+        ArrayLength(shape.actual_type_names) != 1 ||
+        SemanticTypeNameContainsUnresolvedUnknown(shape.canonical_name) { return missing; }
+    let element: String = shape.actual_type_names[0];
+    if element == "Int" {
+        return CollectionQueueLlvmFact(true, shape.canonical_name, element, "i64", "i32", false);
+    }
+    if element == "String" {
+        return CollectionQueueLlvmFact(true, shape.canonical_name, element, "ptr", "ptr", true);
+    }
+    return missing;
+}
+
+// PgyQueueRaw: data, head, tail, count, capacity.
+func CollectionQueueLlvmStorageType() -> String { return "{ ptr, i64, i64, i64, i64 }"; }
+
+func CollectionQueueLlvmFunction(fact: CollectionQueueLlvmFact, operation: String) -> String {
+    if !fact.ok { Die("Queue raw runtime ABI fact is missing"); }
+    if operation == "QueueNew" { return "pgy_queue_new_raw_export"; }
+    if operation == "QueueSize" { return "pgy_queue_size_raw_export"; }
+    if operation == "QueueEmpty" { return "pgy_queue_empty_raw_export"; }
+    var word: String = "";
+    if operation == "QueuePush" { word = "push"; }
+    if operation == "QueuePop" { word = "pop"; }
+    if word == "" { Die("Queue raw runtime operation is missing"); }
+    if fact.string_elements { return "pgy_queue_" + word + "_string_raw_export"; }
+    return "pgy_queue_" + word + "_raw_export";
+}
+
+func CollectionQueueLlvmDeclaration(fact: CollectionQueueLlvmFact, operation: String) -> String {
+    let name: String = CollectionQueueLlvmFunction(fact, operation);
+    if operation == "QueueNew" { return "declare void @" + name + "(ptr, i64)\n"; }
+    if operation == "QueueSize" { return "declare i32 @" + name + "(ptr)\n"; }
+    if operation == "QueueEmpty" { return "declare i1 @" + name + "(ptr)\n"; }
+    // QueuePush passes a String value itself and an Int through a slot with
+    // its size; QueuePop passes its result slot the same way.
+    var parameters: String = "ptr, ptr";
+    if !fact.string_elements { parameters = parameters + ", i64"; }
+    return "declare void @" + name + "(" + parameters + ")\n";
+}

@@ -1,0 +1,33 @@
+// C calls from normalized Queue facts on the inline Queue<Int|String> runtime.
+// QueuePush copies a String value, so a fresh value the owned-temporary owner
+// retires is freed after the call. A String QueuePop returns the stored copy,
+// which the caller owns as a fresh String.
+import "direct_mir_scalar_program_element_collection_owner.pgy";
+
+func DirectMirScalarProgramCQueueExpressionAt(
+    ref facts: DirectMirScalarProgramExpressionSet,
+    node: Int, arguments: Array<String>, retire: Int
+) -> Option<String> {
+    if DirectMirScalarProgramElementCollectionFamily(facts.node_kinds[node]) != "Queue" { return None; }
+    let operation: String = DirectMirScalarProgramElementCollectionOperation(facts.node_kinds[node]);
+    if !DirectMirScalarProgramElementCollectionNodeReady(facts, node) || retire == 1 || retire == 3 ||
+        (retire == 2 && operation != "QueuePush") {
+        Die("direct MIR scalar C Queue facts are invalid");
+    }
+    let rows: Array<Int> = DirectMirScalarProgramElementCollectionArgumentRows(facts, node);
+    if ArrayLength(rows) != ArrayLength(arguments) {
+        Die("direct MIR scalar C Queue operands are invalid");
+    }
+    let runtime: CollectionQueueRuntimeFact = CollectionQueueRuntimeFactFromTypeName(
+        DirectMirScalarProgramElementCollectionNodeType(facts, node));
+    if !runtime.ok { Die("direct MIR scalar C Queue ABI is invalid"); }
+    if operation == "QueueNew" { return Some(runtime.c_new_fn + "()"); }
+    let receiver: String = "&(" + arguments[0] + ")";
+    if operation == "QueueSize" { return Some(runtime.c_size_fn + "(" + receiver + ")"); }
+    if operation == "QueueEmpty" { return Some(runtime.c_empty_fn + "(" + receiver + ")"); }
+    if operation == "QueuePop" { return Some(runtime.c_pop_fn + "(" + receiver + ")"); }
+    let call: String = runtime.c_push_fn + "(" + receiver;
+    if retire != 2 { return Some(call + ", (" + runtime.element_c_type + ")(" + arguments[1] + "))"); }
+    return Some("({ const char *pgy_owned_queue_value = " + arguments[1] + "; " + call +
+        ", pgy_owned_queue_value); free((void *)pgy_owned_queue_value); })");
+}

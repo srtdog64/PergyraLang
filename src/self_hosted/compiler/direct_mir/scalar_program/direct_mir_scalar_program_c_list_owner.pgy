@@ -4,6 +4,7 @@
 import "direct_mir_scalar_program_element_collection_owner.pgy";
 import "direct_mir_scalar_program_c_hashmap_owner.pgy";
 import "direct_mir_scalar_program_c_set_owner.pgy";
+import "direct_mir_scalar_program_c_queue_owner.pgy";
 
 func DirectMirScalarProgramCListExpressionAt(
     ref facts: DirectMirScalarProgramExpressionSet,
@@ -50,6 +51,8 @@ func DirectMirScalarProgramCCollectionProtocolExpressionAt(
     if IsSome(list) { return list; }
     let set: Option<String> = DirectMirScalarProgramCSetExpressionAt(facts, node, arguments, retire);
     if IsSome(set) { return set; }
+    let queue: Option<String> = DirectMirScalarProgramCQueueExpressionAt(facts, node, arguments, retire);
+    if IsSome(queue) { return queue; }
     return DirectMirScalarProgramCHashMapExpressionAt(facts, node, arguments, retire);
 }
 

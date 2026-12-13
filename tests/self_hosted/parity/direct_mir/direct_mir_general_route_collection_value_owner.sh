@@ -1,21 +1,23 @@
 #!/usr/bin/env bash
-# The general direct-MIR route emits List<Int|String> and Set<Int|String>
-# values: ListNew, ListPush, ListGet, ListSet, ListRemove, ListSize and
-# `for x in xs`; SetNew, SetAdd, SetHas, SetRemove and SetSize. They run on
+# The general direct-MIR route emits List<Int|String>, Set<Int|String> and
+# Queue<Int|String> values: ListNew, ListPush, ListGet, ListSet, ListRemove,
+# ListSize and `for x in xs`; SetNew, SetAdd, SetHas, SetRemove and SetSize;
+# QueueNew, QueuePush, QueuePop, QueueSize and QueueEmpty. They run on
 # routine locals, parameters by value and `inout`, and results. The general
-# LLVM route refused every List program and every Set<Int> program before.
+# LLVM route refused every List, Set<Int> and Queue program before.
 # Each positive runs on native C/LLVM, the default C/LLVM routes and the
 # general emitter's C backend with the same stdout, and the general emitter's
 # C runs under ASan with no freed-memory access: ListSet and ListRemove free
 # the old String element while fresh String operands and Set keys are retired
-# after the runtime copies or reads them. List and Set storage is not
+# after the runtime copies or reads them, and a popped String is owned by
+# the caller like any fresh String. List, Set and Queue storage is not
 # released, as on both native backends, so leak detection stays off.
 # A collection result runs on every leg but default C, whose MIR-to-AST round
 # trip refuses a collection local bound to a call result on its own.
 # Each negative neighbour runs on native LLVM and stays refused by the default
 # LLVM route with a CODEGEN ERROR naming the collection type it does not
-# emit: a List<Double> or Set<Double> local and an `inout` List<Double> or
-# Set<Double> parameter.
+# emit: a List<Double>, Set<Double> or Queue<Double> local and an `inout`
+# parameter of each.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -261,6 +263,128 @@ func Main() -> Void {
 }
 PGY
 
+cat >"$WORK_DIR/queue_int.pgy" <<'PGY'
+func Main() -> Void {
+    var q: Queue<Int> = QueueNew();
+    if QueueEmpty(q) {
+        Log("empty");
+    }
+    var i: Int = 0;
+    while i < 10 {
+        QueuePush(q, i);
+        i = i + 1;
+    }
+    var total: Int = 0;
+    i = 0;
+    while i < 4 {
+        total = total + QueuePop(q);
+        i = i + 1;
+    }
+    while i < 24 {
+        QueuePush(q, i * 10);
+        i = i + 1;
+    }
+    Log(QueueSize(q));
+    while !QueueEmpty(q) {
+        let value: Int = QueuePop(q);
+        if value == 40 {
+            QueuePush(q, 1);
+        }
+        total = total + value;
+    }
+    Log(total);
+    Log(QueueSize(q));
+}
+PGY
+
+cat >"$WORK_DIR/queue_string.pgy" <<'PGY'
+func Main() -> Void {
+    var q: Queue<String> = QueueNew();
+    QueuePush(q, "a");
+    QueuePush(q, Concat("b", "c"));
+    QueuePush(q, ToString(42));
+    let first: String = QueuePop(q);
+    Log(first);
+    QueuePush(q, first);
+    Log(QueuePop(q));
+    Log(Concat(QueuePop(q), "!"));
+    Log(QueueSize(q));
+    let last: String = QueuePop(q);
+    Log(last);
+    if QueueEmpty(q) {
+        Log("drained");
+    }
+}
+PGY
+
+cat >"$WORK_DIR/queue_param.pgy" <<'PGY'
+func Count(values: Queue<Int>) -> Int {
+    return QueueSize(values);
+}
+
+func Rotate(inout jobs: Queue<String>) -> String {
+    let head: String = QueuePop(jobs);
+    QueuePush(jobs, Concat(head, "+"));
+    return head;
+}
+
+func Main() -> Void {
+    var values: Queue<Int> = QueueNew();
+    QueuePush(values, 3);
+    QueuePush(values, 4);
+    Log(Count(values));
+    var jobs: Queue<String> = QueueNew();
+    QueuePush(jobs, "x");
+    QueuePush(jobs, "y");
+    let taken: String = Rotate(jobs);
+    Log(taken);
+    Log(QueueSize(jobs));
+    Log(QueuePop(jobs));
+    Log(QueuePop(jobs));
+}
+PGY
+
+cat >"$WORK_DIR/queue_result.pgy" <<'PGY'
+func Countdown(n: Int) -> Queue<Int> {
+    var values: Queue<Int> = QueueNew();
+    var i: Int = n;
+    while i > 0 {
+        QueuePush(values, i);
+        i = i - 1;
+    }
+    return values;
+}
+
+func Main() -> Void {
+    var values: Queue<Int> = Countdown(3);
+    QueuePush(values, 9);
+    Log(QueueSize(values));
+    let head: Int = QueuePop(values);
+    Log(head);
+}
+PGY
+
+cat >"$WORK_DIR/queue_double.pgy" <<'PGY'
+func Main() -> Void {
+    var values: Queue<Double> = QueueNew();
+    QueuePush(values, 1.5);
+    Log(QueueSize(values));
+}
+PGY
+
+cat >"$WORK_DIR/queue_inout_double.pgy" <<'PGY'
+func Widen(inout values: Queue<Double>) -> Void {
+    QueuePush(values, 2.5);
+}
+
+func Main() -> Void {
+    var values: Queue<Double> = QueueNew();
+    QueuePush(values, 1.0);
+    Widen(values);
+    Log(QueueSize(values));
+}
+PGY
+
 leg_flags() {
     case "$1" in
         native-c) echo "--native-pipeline --backend=c" ;;
@@ -358,9 +482,16 @@ expect_run set_string $'2\nbc\nno 42'
 expect_run set_param $'2\n0\n2\ntwo'
 expect_run set_result $'5\nsix' native-c native-llvm default-llvm direct-c
 
+expect_run queue_int $'empty\n26\n2746\n0'
+expect_run queue_string $'a\nbc\n42!\n1\na\ndrained'
+expect_run queue_param $'2\nx\n2\ny\nx+'
+expect_run queue_result $'4\n3' native-c native-llvm default-llvm direct-c
+
 expect_named_refusal list_double '1' 'type=List<Double>'
 expect_named_refusal list_inout_double '1' 'parameter=0 type=List<Double> carriage=value-result'
 expect_named_refusal set_double '1' 'type=Set<Double>'
 expect_named_refusal set_inout_double '2' 'parameter=0 type=Set<Double> carriage=value-result'
+expect_named_refusal queue_double '1' 'type=Queue<Double>'
+expect_named_refusal queue_inout_double '2' 'parameter=0 type=Queue<Double> carriage=value-result'
 
-echo "[$LABEL] 5 List and 4 Set programs equal on their legs and under ASan; 4 neighbours refused by name: PASS"
+echo "[$LABEL] 5 List, 4 Set and 4 Queue programs equal on their legs and under ASan; 6 neighbours refused by name: PASS"

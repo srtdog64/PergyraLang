@@ -1,4 +1,6 @@
-// Stable normalized identities for List<T> and Set<T> operations.
+// Stable normalized identities for List<T>, Set<T> and Queue<T> operations.
+// QueuePop of a Queue<String> is its own identity: it returns fresh String
+// storage the caller owns, where an Int pop returns a scalar.
 func DirectMirScalarProgramExprListNew() -> Int { return 171; }
 func DirectMirScalarProgramExprListPush() -> Int { return 172; }
 func DirectMirScalarProgramExprListGet() -> Int { return 173; }
@@ -10,3 +12,9 @@ func DirectMirScalarProgramExprSetAdd() -> Int { return 102; }
 func DirectMirScalarProgramExprSetHas() -> Int { return 103; }
 func DirectMirScalarProgramExprSetSize() -> Int { return 158; }
 func DirectMirScalarProgramExprSetRemove() -> Int { return 177; }
+func DirectMirScalarProgramExprQueueNew() -> Int { return 178; }
+func DirectMirScalarProgramExprQueuePush() -> Int { return 179; }
+func DirectMirScalarProgramExprQueuePop() -> Int { return 180; }
+func DirectMirScalarProgramExprQueuePopString() -> Int { return 181; }
+func DirectMirScalarProgramExprQueueSize() -> Int { return 182; }
+func DirectMirScalarProgramExprQueueEmpty() -> Int { return 183; }

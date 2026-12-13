@@ -1,8 +1,8 @@
-// Concrete List<T> and Set<T> call facts for the scalar-program planner. The
-// semantic collection protocol owns each operation's family, arity and
-// argument roles; a collection type is admitted only when the C and the LLVM
-// runtime ABI owners of its family agree on it. A receiver is a routine local
-// or a formal parameter.
+// Concrete List<T>, Set<T> and Queue<T> call facts for the scalar-program
+// planner. The semantic collection protocol owns each operation's family,
+// arity and argument roles; a collection type is admitted only when the C and
+// the LLVM runtime ABI owners of its family agree on it. A receiver is a
+// routine local or a formal parameter.
 import "direct_mir_scalar_program_builtin_signature_fact_owner.pgy";
 import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
@@ -12,6 +12,8 @@ import "../../../codegen/runtime_abi/list_llvm_runtime_owner.pgy";
 import "../../../codegen/runtime_abi/list_runtime_owner.pgy";
 import "../../../codegen/runtime_abi/set_llvm_runtime_owner.pgy";
 import "../../../codegen/runtime_abi/set_runtime_owner.pgy";
+import "../../../codegen/runtime_abi/queue_llvm_runtime_owner.pgy";
+import "../../../codegen/runtime_abi/queue_runtime_owner.pgy";
 
 func DirectMirScalarProgramElementCollectionOperation(kind: Int) -> String {
     if kind == DirectMirScalarProgramExprListNew() { return "ListNew"; }
@@ -25,14 +27,22 @@ func DirectMirScalarProgramElementCollectionOperation(kind: Int) -> String {
     if kind == DirectMirScalarProgramExprSetHas() { return "SetHas"; }
     if kind == DirectMirScalarProgramExprSetRemove() { return "SetRemove"; }
     if kind == DirectMirScalarProgramExprSetSize() { return "SetSize"; }
+    if kind == DirectMirScalarProgramExprQueueNew() { return "QueueNew"; }
+    if kind == DirectMirScalarProgramExprQueuePush() { return "QueuePush"; }
+    if kind == DirectMirScalarProgramExprQueuePop() || kind == DirectMirScalarProgramExprQueuePopString() { return "QueuePop"; }
+    if kind == DirectMirScalarProgramExprQueueSize() { return "QueueSize"; }
+    if kind == DirectMirScalarProgramExprQueueEmpty() { return "QueueEmpty"; }
     return "";
 }
 
-// "List", "Set" or "": each family has its own runtime emitter.
+// "List", "Set", "Queue" or "": each family has its own runtime emitter.
 func DirectMirScalarProgramElementCollectionFamily(kind: Int) -> String {
     if kind == DirectMirScalarProgramExprSetNew() || kind == DirectMirScalarProgramExprSetAdd() ||
         kind == DirectMirScalarProgramExprSetHas() || kind == DirectMirScalarProgramExprSetRemove() ||
         kind == DirectMirScalarProgramExprSetSize() { return "Set"; }
+    if kind == DirectMirScalarProgramExprQueueNew() || kind == DirectMirScalarProgramExprQueuePush() ||
+        kind == DirectMirScalarProgramExprQueuePop() || kind == DirectMirScalarProgramExprQueuePopString() ||
+        kind == DirectMirScalarProgramExprQueueSize() || kind == DirectMirScalarProgramExprQueueEmpty() { return "Queue"; }
     if DirectMirScalarProgramElementCollectionOperation(kind) != "" { return "List"; }
     return "";
 }
@@ -49,11 +59,16 @@ func DirectMirScalarProgramElementCollectionKind(name: String) -> Int {
     if name == "SetHas" { return DirectMirScalarProgramExprSetHas(); }
     if name == "SetRemove" { return DirectMirScalarProgramExprSetRemove(); }
     if name == "SetSize" { return DirectMirScalarProgramExprSetSize(); }
+    if name == "QueueNew" { return DirectMirScalarProgramExprQueueNew(); }
+    if name == "QueuePush" { return DirectMirScalarProgramExprQueuePush(); }
+    if name == "QueuePop" { return DirectMirScalarProgramExprQueuePop(); }
+    if name == "QueueSize" { return DirectMirScalarProgramExprQueueSize(); }
+    if name == "QueueEmpty" { return DirectMirScalarProgramExprQueueEmpty(); }
     return -1;
 }
 
 func DirectMirScalarProgramElementCollectionFamilyAdmitted(family: String) -> Bool {
-    return family == "List" || family == "Set";
+    return family == "List" || family == "Set" || family == "Queue";
 }
 
 struct DirectMirScalarProgramElementCollectionType {
@@ -62,8 +77,9 @@ struct DirectMirScalarProgramElementCollectionType {
     element_type: String;
 }
 
-// The family ("List" or "Set") of an admitted type, its canonical name and
-// element; an empty family when the two runtime owners do not both admit it.
+// The family ("List", "Set" or "Queue") of an admitted type, its canonical
+// name and element; an empty family when the two runtime owners of its family
+// do not both admit it.
 func DirectMirScalarProgramElementCollectionTypeFrom(type_name: String) -> DirectMirScalarProgramElementCollectionType {
     let missing: DirectMirScalarProgramElementCollectionType = DirectMirScalarProgramElementCollectionType("", "", "");
     // A constructed type's nominal base is the trimmed text before its '<'
@@ -79,14 +95,23 @@ func DirectMirScalarProgramElementCollectionTypeFrom(type_name: String) -> Direc
             }
         }
     }
-    if StringIndexOf(type_name, "Set") < 0 { return missing; }
-    let set_llvm: CollectionSetLlvmFact = CollectionSetLlvmFactFromTypeName(type_name);
-    if !set_llvm.ok { return missing; }
-    let set_c: CollectionSetRuntimeFact = CollectionSetRuntimeFactFromTypeName(type_name);
-    if !set_c.ok || set_llvm.type_name != set_c.type_name || set_llvm.element_type != set_c.element_type {
+    if StringIndexOf(type_name, "Set") >= 0 {
+        let set_llvm: CollectionSetLlvmFact = CollectionSetLlvmFactFromTypeName(type_name);
+        if set_llvm.ok {
+            let set_c: CollectionSetRuntimeFact = CollectionSetRuntimeFactFromTypeName(type_name);
+            if set_c.ok && set_llvm.type_name == set_c.type_name && set_llvm.element_type == set_c.element_type {
+                return DirectMirScalarProgramElementCollectionType("Set", set_llvm.type_name, set_llvm.element_type);
+            }
+        }
+    }
+    if StringIndexOf(type_name, "Queue") < 0 { return missing; }
+    let queue_llvm: CollectionQueueLlvmFact = CollectionQueueLlvmFactFromTypeName(type_name);
+    if !queue_llvm.ok { return missing; }
+    let queue_c: CollectionQueueRuntimeFact = CollectionQueueRuntimeFactFromTypeName(type_name);
+    if !queue_c.ok || queue_llvm.type_name != queue_c.type_name || queue_llvm.element_type != queue_c.element_type {
         return missing;
     }
-    return DirectMirScalarProgramElementCollectionType("Set", set_llvm.type_name, set_llvm.element_type);
+    return DirectMirScalarProgramElementCollectionType("Queue", queue_llvm.type_name, queue_llvm.element_type);
 }
 
 func DirectMirScalarProgramElementCollectionTypeReady(type_name: String) -> Bool {
@@ -105,6 +130,7 @@ func DirectMirScalarProgramElementCollectionLlvmStorageType(type_name: String) -
     let family: String = DirectMirScalarProgramElementCollectionTypeFrom(type_name).family;
     if family == "List" { return CollectionListLlvmStorageType(); }
     if family == "Set" { return CollectionSetLlvmStorageType(); }
+    if family == "Queue" { return CollectionQueueLlvmStorageType(); }
     return "";
 }
 
@@ -112,6 +138,7 @@ func DirectMirScalarProgramElementCollectionCValueType(type_name: String) -> Str
     let family: String = DirectMirScalarProgramElementCollectionTypeFrom(type_name).family;
     if family == "List" { return Concat("", CollectionListRuntimeFactFromTypeName(type_name).c_value_type); }
     if family == "Set" { return Concat("", CollectionSetRuntimeFactFromTypeName(type_name).c_value_type); }
+    if family == "Queue" { return Concat("", CollectionQueueRuntimeFactFromTypeName(type_name).c_value_type); }
     return "";
 }
 
@@ -187,9 +214,15 @@ func DirectMirScalarProgramElementCollectionSignatureForCall(
     if collection.family != protocol.family { return invalid; }
     let parameters: Array<String> = DirectMirScalarProgramElementCollectionParameterTypes(protocol, collection);
     if ArrayLength(parameters) != protocol.expected_arity { return invalid; }
+    // The receiver's element decides QueuePop's identity: a String pop
+    // returns storage the caller owns.
+    var kind: Int = fact.expression_kind;
+    if DirectMirScalarProgramElementCollectionOperation(kind) == "QueuePop" {
+        kind = DirectMirScalarProgramExprQueuePop();
+        if collection.element_type == "String" { kind = DirectMirScalarProgramExprQueuePopString(); }
+    }
     return DirectMirScalarProgramBuiltinSignatureFact(true, fact.registry_row, fact.name,
-        DirectMirScalarProgramElementCollectionResultType(protocol, collection), parameters,
-        fact.expression_kind, -1);
+        DirectMirScalarProgramElementCollectionResultType(protocol, collection), parameters, kind, -1);
 }
 
 // Operands in protocol order: ListSet's three are n-ary operands, a smaller

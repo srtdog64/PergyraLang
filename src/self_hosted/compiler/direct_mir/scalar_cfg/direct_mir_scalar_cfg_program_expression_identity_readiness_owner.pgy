@@ -11,6 +11,7 @@ import "direct_mir_scalar_cfg_program_callable_expression_identity_readiness_own
 import "direct_mir_scalar_cfg_program_result_expression_identity_readiness_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_collection_handle_value_result_target_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_element_collection_owner.pgy";
+import "../../../semantic/collection_mutation_policy_owner.pgy";
 func DirectMirScalarCfgProgramExpressionIdentityReady(ref plan: DirectMirScalarCfgGraphPlan, ref facts: DirectMirScalarProgramExpressionSet, node: Int, routine: Int, graph_start: Int) -> Bool {
     let kind: Int = facts.node_kinds[node];
     let result_ready: Option<Bool> = DirectMirScalarCfgProgramResultExpressionIdentityReady(
@@ -26,10 +27,10 @@ func DirectMirScalarCfgProgramExpressionIdentityReady(ref plan: DirectMirScalarC
     }
     let member: Int = DirectMirCollectionFieldWriteReceiver(facts, node);
     if member >= 0 { return DirectMirCollectionFieldWritePath(plan, routine, graph_start, member).root >= 0; }
-    // A collection write through a formal needs the caller's copy-out.
-    let element_write: Bool = kind == DirectMirScalarProgramExprListPush() ||
-        kind == DirectMirScalarProgramExprListSet() || kind == DirectMirScalarProgramExprListRemove() ||
-        kind == DirectMirScalarProgramExprSetAdd() || kind == DirectMirScalarProgramExprSetRemove();
+    // A collection write through a formal needs the caller's copy-out. The
+    // semantic mutation policy names the writes (QueuePop removes an element).
+    let element_operation: String = DirectMirScalarProgramElementCollectionOperation(kind);
+    let element_write: Bool = element_operation != "" && SemanticCollectionMutatorName(element_operation);
     if kind == DirectMirScalarProgramExprMapSet() || kind == DirectMirScalarProgramExprMapRemove() || element_write {
         var operands: Array<Int> = [];
         if element_write { operands = DirectMirScalarProgramElementCollectionArgumentRows(facts, node);

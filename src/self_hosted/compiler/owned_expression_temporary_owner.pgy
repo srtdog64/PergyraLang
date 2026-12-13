@@ -23,8 +23,9 @@ func DirectMirOwnedStringCollectionWriteRetiresInline(kind: Int) -> Bool {
 
 // MapSet copies its text key and String value, ListSet its String value. Their
 // n-ary operands 1 and 2 use the two retirement bits binary observers use for
-// left and right. ListPush copies its String value, the right operand; SetAdd
-// copies its String key and SetHas/SetRemove only read it, the right operand.
+// left and right. ListPush and QueuePush copy their String value, the right
+// operand; SetAdd copies its String key and SetHas/SetRemove only read it, the
+// right operand.
 func DirectMirOwnedExpressionRetiringEdges(
     ref plan: DirectMirScalarCfgGraphPlan, ref expressions: DirectMirScalarProgramExpressionSet, graph: Int,
     ref users: Array<Int>
@@ -39,7 +40,8 @@ func DirectMirOwnedExpressionRetiringEdges(
         let keyed_write: Bool = kind == DirectMirScalarProgramExprMapSet() || kind == DirectMirScalarProgramExprListSet();
         let copying: Bool = keyed_write || kind == DirectMirScalarProgramExprArrayStringPushOwned() ||
             kind == DirectMirScalarProgramExprListPush() || kind == DirectMirScalarProgramExprSetAdd() ||
-            kind == DirectMirScalarProgramExprSetHas() || kind == DirectMirScalarProgramExprSetRemove();
+            kind == DirectMirScalarProgramExprSetHas() || kind == DirectMirScalarProgramExprSetRemove() ||
+            kind == DirectMirScalarProgramExprQueuePush();
         if copying || DirectMirOwnedStringObserverResultType(kind) != "" {
             let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(expressions, node);
             var edge: Int = 0;

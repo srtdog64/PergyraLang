@@ -1,0 +1,102 @@
+// LLVM raw-runtime calls from normalized Queue facts; no source reconstruction.
+// QueuePush copies a String value, so a fresh value the owned-temporary owner
+// retires is freed after the call. A String QueuePop writes the stored copy to
+// its result slot, and the caller owns it as a fresh String.
+import "direct_mir_scalar_program_element_collection_owner.pgy";
+import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
+
+func DirectMirScalarProgramLlvmQueueExpressionAt(
+    ref facts: DirectMirScalarProgramExpressionSet, node: Int, result: String,
+    ref values: Array<String>, retired_edges: Int, graph_start: Int
+) -> DirectMirScalarProgramLlvmStringExpression {
+    if DirectMirScalarProgramElementCollectionFamily(facts.node_kinds[node]) != "Queue" {
+        return DirectMirScalarProgramLlvmStringExpressionMissing();
+    }
+    let operation: String = DirectMirScalarProgramElementCollectionOperation(facts.node_kinds[node]);
+    let invalid: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmStringExpression(true, false, "", "");
+    if !DirectMirScalarProgramElementCollectionNodeReady(facts, node) || retired_edges == 1 || retired_edges == 3 ||
+        (retired_edges == 2 && operation != "QueuePush") { return invalid; }
+    let rows: Array<Int> = DirectMirScalarProgramElementCollectionArgumentRows(facts, node);
+    var operands: Array<String> = []; var index: Int = 0;
+    while index < ArrayLength(rows) {
+        let row: Int = rows[index] - graph_start;
+        if row < 0 || row >= ArrayLength(values) { return invalid; }
+        ArrayPush(operands, values[row]); index = index + 1;
+    }
+    let runtime: CollectionQueueLlvmFact = CollectionQueueLlvmFactFromTypeName(
+        DirectMirScalarProgramElementCollectionNodeType(facts, node));
+    let function_name: String = CollectionQueueLlvmFunction(runtime, operation);
+    let storage_type: String = CollectionQueueLlvmStorageType();
+    let size: String = "i64 ptrtoint (ptr getelementptr (" + runtime.element_storage_type + ", ptr null, i32 1) to i64)";
+    if operation == "QueueNew" {
+        let storage: String = result + ".queue";
+        let created: String = "  " + storage + " = alloca " + storage_type + ", align 8\n" +
+            "  store " + storage_type + " zeroinitializer, ptr " + storage + ", align 8\n" +
+            "  call void @" + function_name + "(ptr " + storage + ", " + size + ")\n" +
+            "  " + result + " = load " + storage_type + ", ptr " + storage + ", align 8\n";
+        return DirectMirScalarProgramLlvmStringExpression(true, true, created, result);
+    }
+    // A formal receiver lives in the copy-in slot the collection-handle
+    // lifecycle allocates for every admitted carriage.
+    var receiver: String = "%pgy.local." + ToString(facts.node_local_rows[rows[0]]);
+    if facts.node_kinds[rows[0]] == DirectMirScalarProgramExprParameter() {
+        receiver = "%pgy.param." + ToString(facts.node_parameter_ordinals[rows[0]]) + ".local";
+    }
+    if operation == "QueueSize" {
+        let measured: String = "  " + result + ".raw = call i32 @" + function_name + "(ptr " + receiver + ")\n" +
+            "  " + result + " = sext i32 " + result + ".raw to i64\n";
+        return DirectMirScalarProgramLlvmStringExpression(true, true, measured, result);
+    }
+    if operation == "QueueEmpty" {
+        let tested: String = "  " + result + " = call i1 @" + function_name + "(ptr " + receiver + ")\n";
+        return DirectMirScalarProgramLlvmStringExpression(true, true, tested, result);
+    }
+    let slot: String = result + ".slot";
+    if operation == "QueuePop" {
+        var popped: String = "  " + slot + " = alloca " + runtime.element_storage_type + ", align 8\n" +
+            "  store " + runtime.element_storage_type + " zeroinitializer, ptr " + slot + ", align 8\n";
+        if runtime.string_elements {
+            popped = popped + "  call void @" + function_name + "(ptr " + receiver + ", ptr " + slot + ")\n" +
+                "  " + result + " = load ptr, ptr " + slot + ", align 8\n";
+        } else {
+            popped = popped + "  call void @" + function_name + "(ptr " + receiver + ", ptr " + slot + ", " + size + ")\n" +
+                "  " + result + ".raw = load i32, ptr " + slot + ", align 4\n" +
+                "  " + result + " = sext i32 " + result + ".raw to i64\n";
+        }
+        return DirectMirScalarProgramLlvmStringExpression(true, true, popped, result);
+    }
+    // QueuePush: the value is the second operand.
+    let value: String = operands[1];
+    var output: String = "";
+    if runtime.string_elements {
+        output = "  call void @" + function_name + "(ptr " + receiver + ", ptr " + value + ")\n";
+    } else {
+        output = "  " + result + ".stored = trunc i64 " + value + " to i32\n" +
+            "  " + slot + " = alloca i32, align 4\n" +
+            "  store i32 " + result + ".stored, ptr " + slot + ", align 4\n" +
+            "  call void @" + function_name + "(ptr " + receiver + ", ptr " + slot + ", " + size + ")\n";
+    }
+    if retired_edges == 2 { output = output + "  call void @free(ptr " + value + ")\n"; }
+    return DirectMirScalarProgramLlvmStringExpression(true, true, output, "");
+}
+
+func DirectMirScalarProgramLlvmQueueDeclarations(ref facts: DirectMirScalarProgramExpressionSet) -> String {
+    var seen: Array<String> = []; var output: String = ""; var node: Int = 0;
+    while node < ArrayLength(facts.node_kinds) {
+        if DirectMirScalarProgramElementCollectionFamily(facts.node_kinds[node]) == "Queue" {
+            if !DirectMirScalarProgramElementCollectionNodeReady(facts, node) { Die("Queue declaration has invalid normalized call facts"); }
+            let runtime: CollectionQueueLlvmFact = CollectionQueueLlvmFactFromTypeName(
+                DirectMirScalarProgramElementCollectionNodeType(facts, node));
+            let declaration: String = CollectionQueueLlvmDeclaration(runtime,
+                DirectMirScalarProgramElementCollectionOperation(facts.node_kinds[node]));
+            var known: Bool = false; var index: Int = 0;
+            while index < ArrayLength(seen) {
+                if seen[index] == declaration { known = true; }
+                index = index + 1;
+            }
+            if !known { ArrayPush(seen, declaration); output = output + declaration; }
+        }
+        node = node + 1;
+    }
+    return output;
+}

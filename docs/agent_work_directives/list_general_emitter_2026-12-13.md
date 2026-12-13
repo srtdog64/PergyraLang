@@ -137,3 +137,39 @@ type the compiler program itself uses.
   parameter gate keeps its producer receipts and mutation negatives; its
   by-value carriage mutation becomes `owner-handle`, since `readonly-ref`
   is now an admitted carriage.
+
+## Slice 4: Queue values
+
+Measured on the slice 3 driver: of the 27 Set and Queue programs, the
+general LLVM route refuses all eight Queue programs at their `Queue<Int>`
+or `Queue<String>` local. Default C admits seven of them.
+
+- One Queue family beside List and Set in the element-collection owner:
+  `QueueNew`, `QueuePush`, `QueuePop`, `QueueSize` and `QueueEmpty`, for
+  `Queue<Int>` and `Queue<String>`. A type is admitted only when
+  `CollectionQueueRuntimeFact` (C) and a new `CollectionQueueLlvmFact`
+  (raw exports, `PgyQueueRaw` storage `{ ptr, i64, i64, i64, i64 }`, an
+  `i32` Int element) agree on it.
+- Ownership: `QueuePop` of a `Queue<String>` hands the caller the stored
+  copy (`pgy_queue_pop_string` nulls the slot). `SignatureForCall`, which
+  sees the receiver's element, gives that call its own kind,
+  `QueuePopString`, and the one fresh-String classification
+  (`DirectMirScalarProgramFreshStringExpressionKind`) names it, so every
+  lifetime, transfer and retirement consumer treats a popped String like
+  a `Concat` result. An Int pop stays a scalar. `QueuePush` copies a
+  String value, so a fresh value is retired after the call. Queue storage
+  is not released, as on both native backends.
+- Writes through a formal: the identity readiness owner read its own list
+  of List and Set writes; it now reads the semantic mutation policy
+  (`SemanticCollectionMutatorName`), which already names `QueuePush` and
+  `QueuePop`. A Queue formal is `value`, `readonly-ref` or `value-result`,
+  as List and Set.
+- Refused by name: Queue literals, other element types.
+- Gate: the collection value gate gains a `Queue<Int>` that grows past its
+  first 16 slots after four pops, a `Queue<String>` whose pops are bound,
+  logged, re-pushed and concatenated, a by-value `Queue<Int>` and an
+  `inout` `Queue<String>` formal whose popped value is returned, a
+  `Queue<Int>` result, and a `Queue<Double>` local and `inout` formal
+  refused by name. With leak detection on, the general C of the String
+  programs leaks only the queues' own slot arrays, as native does, and no
+  popped String.
