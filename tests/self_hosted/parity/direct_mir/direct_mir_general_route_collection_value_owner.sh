@@ -14,7 +14,8 @@
 # keys are retired after the runtime copies or reads them, a popped String is
 # owned by the caller like any fresh String, and each List, Set and Queue
 # value a routine creates is dropped with the Strings it holds at the
-# routine's exits unless it is returned, and before each fresh rebind. Both
+# routine's exits unless it is returned, and before each fresh rebind,
+# including a rebind to a call's fresh result and one inside a loop. Both
 # native backends still leak it. A String a List lends stays valid: a local
 # bound to one keeps the List alive when it is returned or when the List's
 # definition runs again in a loop; those two programs list their exact leak.
@@ -229,11 +230,32 @@ func Make(n: Int) -> List<Int> {
     return xs;
 }
 
+func Words(n: Int) -> List<String> {
+    var ws: List<String> = ListNew();
+    var i: Int = 0;
+    while i < n {
+        ListPush(ws, ToString(i) + "w");
+        i = i + 1;
+    }
+    return ws;
+}
+
 func Main() -> Void {
     var xs: List<Int> = Make(3);
     ListPush(xs, 7);
     Log(ListGet(xs, 2));
     Log(ListSize(xs));
+    xs = Make(2);
+    Log(ListSize(xs));
+    var ws: List<String> = Words(2);
+    ws = Words(3);
+    Log(ListGet(ws, 2));
+    var i: Int = 0;
+    while i < 2 {
+        ws = Words(i + 1);
+        i = i + 1;
+    }
+    Log(ListSize(ws));
 }
 PGY
 
@@ -704,7 +726,7 @@ expect_run loan_loop_variable '3'
 expect_run loan_returned 'pick'
 expect_run loan_loop '14'
 expect_run list_inout $'5\n99\ntail\n3'
-expect_run list_result $'20\n4' native-c native-llvm default-llvm direct-c
+expect_run list_result $'20\n4\n2\n2w\n2' native-c native-llvm default-llvm direct-c
 
 expect_run set_int $'4\nsix\nno four'
 expect_run set_string $'2\nbc\nno 42'

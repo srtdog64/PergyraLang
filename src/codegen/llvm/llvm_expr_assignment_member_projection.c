@@ -13,6 +13,7 @@
 #include "llvm_internal_api.h"
 #include "llvm_runtime_internal.h"
 #include "llvm_mir_local_expected_type.h"
+#include "llvm_mir_store_coercion.h"
 #include "../../compiler/mir/mir_abi_layout.h"
 #include "../../compiler/mir/mir_source_local_expr_types.h"
 
@@ -432,6 +433,9 @@ llvm_emit_assignment_parts(ASTNode *diagnostic_anchor,
             return llvm_assignment_error(ctx, node,
                 "LLVM assignment could not lower value expression");
 
+        /* A literal the local's type did not reach (a negated `-3` stored
+         * in a Long) is widened with its sign, as a declaration is. */
+        val = llvm_mir_coerce_value_for_store(ctx, val, var.type);
         LLVMBuildStore(ctx->builder, val, var.alloca);
         return val;
     }

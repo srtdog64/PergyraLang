@@ -9,7 +9,8 @@
 # does, the cast of its double value; 16777217 then rounds to 16777216 on
 # every leg, and adding 1 to 16777216 leaves it unchanged. Both natives round
 # a decimal literal to Float where a Double is expected, so a Double literal
-# holds the widened f32 value on every leg.
+# holds the widened f32 value on every leg. A whole literal where a Long is
+# expected is a Long literal, as on both natives.
 # Each positive runs on native C/LLVM, the default C/LLVM routes and the
 # general emitter's C backend with the same stdout, and the general
 # emitter's C and LLVM run under ASan with leak detection and must not leak.
@@ -351,6 +352,21 @@ func Main() -> Void {
 }
 PGY
 
+cat >"$WORK_DIR/long_literal.pgy" <<'PGY'
+func Twice(x: Long) -> Long {
+    return x * 2L;
+}
+
+func Main() -> Void {
+    let n: Long = 5;
+    Log(n);
+    Log(Twice(7));
+    var t: Long = 10L;
+    t = -3;
+    Log(t);
+}
+PGY
+
 cat >"$WORK_DIR/float_option.pgy" <<'PGY'
 func Half(x: Float) -> Option<Float> {
     if x < 0.0 { return None(); }
@@ -497,10 +513,11 @@ expect_run float_loop $'4\n1.000000\n15.625000\n2.000000\n4\n0.625000'
 expect_run float_parse $'6.500000\n3.000000\n1.000000\n2.750000\n0.000000\n3.500000\n101.000000'
 expect_run float_record $'3.000000\n1\n3.25\n2.250000'
 expect_run double_record $'150.000000\n-0.500000' native-c default-c default-llvm direct-c
+expect_run long_literal $'5\n14\n-3'
 
 expect_panic float_cast_range '1' 'float-to-int conversion out of range' native-c native-llvm default-llvm direct-c
 
 expect_named_refusal float_array $'2.250000\n3' 'type=Array<Float>'
 expect_named_refusal float_option '1.500000' 'type=Option<Float>'
 
-echo "[$LABEL] 13 programs equal on their legs and leak-free under ASan on general C and LLVM; out-of-range Float as Int panics on 4 legs; 2 neighbours refused by name: PASS"
+echo "[$LABEL] 14 programs equal on their legs and leak-free under ASan on general C and LLVM; out-of-range Float as Int panics on 4 legs; 2 neighbours refused by name: PASS"
