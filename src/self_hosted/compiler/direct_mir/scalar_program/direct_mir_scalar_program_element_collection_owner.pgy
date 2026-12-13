@@ -1,0 +1,267 @@
+// Concrete List<T> and Set<T> call facts for the scalar-program planner. The
+// semantic collection protocol owns each operation's family, arity and
+// argument roles; a collection type is admitted only when the C and the LLVM
+// runtime ABI owners of its family agree on it. A receiver is a routine local
+// or a formal parameter.
+import "direct_mir_scalar_program_builtin_signature_fact_owner.pgy";
+import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
+import "direct_mir_scalar_program_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_nary_operand_owner.pgy";
+import "../../../semantic/builtin_signature_owner.pgy";
+import "../../../codegen/runtime_abi/list_llvm_runtime_owner.pgy";
+import "../../../codegen/runtime_abi/list_runtime_owner.pgy";
+import "../../../codegen/runtime_abi/set_llvm_runtime_owner.pgy";
+import "../../../codegen/runtime_abi/set_runtime_owner.pgy";
+
+func DirectMirScalarProgramElementCollectionOperation(kind: Int) -> String {
+    if kind == DirectMirScalarProgramExprListNew() { return "ListNew"; }
+    if kind == DirectMirScalarProgramExprListPush() { return "ListPush"; }
+    if kind == DirectMirScalarProgramExprListGet() { return "ListGet"; }
+    if kind == DirectMirScalarProgramExprListSet() { return "ListSet"; }
+    if kind == DirectMirScalarProgramExprListRemove() { return "ListRemove"; }
+    if kind == DirectMirScalarProgramExprListSize() { return "ListSize"; }
+    if kind == DirectMirScalarProgramExprSetNew() { return "SetNew"; }
+    if kind == DirectMirScalarProgramExprSetAdd() { return "SetAdd"; }
+    if kind == DirectMirScalarProgramExprSetHas() { return "SetHas"; }
+    if kind == DirectMirScalarProgramExprSetRemove() { return "SetRemove"; }
+    if kind == DirectMirScalarProgramExprSetSize() { return "SetSize"; }
+    return "";
+}
+
+// "List", "Set" or "": each family has its own runtime emitter.
+func DirectMirScalarProgramElementCollectionFamily(kind: Int) -> String {
+    if kind == DirectMirScalarProgramExprSetNew() || kind == DirectMirScalarProgramExprSetAdd() ||
+        kind == DirectMirScalarProgramExprSetHas() || kind == DirectMirScalarProgramExprSetRemove() ||
+        kind == DirectMirScalarProgramExprSetSize() { return "Set"; }
+    if DirectMirScalarProgramElementCollectionOperation(kind) != "" { return "List"; }
+    return "";
+}
+
+func DirectMirScalarProgramElementCollectionKind(name: String) -> Int {
+    if name == "ListNew" { return DirectMirScalarProgramExprListNew(); }
+    if name == "ListPush" { return DirectMirScalarProgramExprListPush(); }
+    if name == "ListGet" { return DirectMirScalarProgramExprListGet(); }
+    if name == "ListSet" { return DirectMirScalarProgramExprListSet(); }
+    if name == "ListRemove" { return DirectMirScalarProgramExprListRemove(); }
+    if name == "ListSize" { return DirectMirScalarProgramExprListSize(); }
+    if name == "SetNew" { return DirectMirScalarProgramExprSetNew(); }
+    if name == "SetAdd" { return DirectMirScalarProgramExprSetAdd(); }
+    if name == "SetHas" { return DirectMirScalarProgramExprSetHas(); }
+    if name == "SetRemove" { return DirectMirScalarProgramExprSetRemove(); }
+    if name == "SetSize" { return DirectMirScalarProgramExprSetSize(); }
+    return -1;
+}
+
+func DirectMirScalarProgramElementCollectionFamilyAdmitted(family: String) -> Bool {
+    return family == "List" || family == "Set";
+}
+
+struct DirectMirScalarProgramElementCollectionType {
+    family: String;
+    type_name: String;
+    element_type: String;
+}
+
+// The family ("List" or "Set") of an admitted type, its canonical name and
+// element; an empty family when the two runtime owners do not both admit it.
+func DirectMirScalarProgramElementCollectionTypeFrom(type_name: String) -> DirectMirScalarProgramElementCollectionType {
+    let missing: DirectMirScalarProgramElementCollectionType = DirectMirScalarProgramElementCollectionType("", "", "");
+    // A constructed type's nominal base is the trimmed text before its '<'
+    // (SemanticConstructedTypeNameFactFrom), so a name without "<" and a
+    // family name is none; the ABI owners are not asked to canonicalize it.
+    if StringIndexOf(type_name, "<") < 0 { return missing; }
+    if StringIndexOf(type_name, "List") >= 0 {
+        let list_llvm: CollectionListLlvmFact = CollectionListLlvmFactFromTypeName(type_name);
+        if list_llvm.ok {
+            let list_c: CollectionListRuntimeFact = CollectionListRuntimeFactFromTypeName(type_name);
+            if list_c.ok && list_llvm.type_name == list_c.type_name && list_llvm.element_type == list_c.element_type {
+                return DirectMirScalarProgramElementCollectionType("List", list_llvm.type_name, list_llvm.element_type);
+            }
+        }
+    }
+    if StringIndexOf(type_name, "Set") < 0 { return missing; }
+    let set_llvm: CollectionSetLlvmFact = CollectionSetLlvmFactFromTypeName(type_name);
+    if !set_llvm.ok { return missing; }
+    let set_c: CollectionSetRuntimeFact = CollectionSetRuntimeFactFromTypeName(type_name);
+    if !set_c.ok || set_llvm.type_name != set_c.type_name || set_llvm.element_type != set_c.element_type {
+        return missing;
+    }
+    return DirectMirScalarProgramElementCollectionType("Set", set_llvm.type_name, set_llvm.element_type);
+}
+
+func DirectMirScalarProgramElementCollectionTypeReady(type_name: String) -> Bool {
+    return DirectMirScalarProgramElementCollectionTypeFrom(type_name).family != "";
+}
+
+// The element of an admitted List, or ""; a range walks a List through its
+// size and element reads, and a Set has no admitted iteration.
+func DirectMirScalarProgramListElementType(type_name: String) -> String {
+    let collection: DirectMirScalarProgramElementCollectionType = DirectMirScalarProgramElementCollectionTypeFrom(type_name);
+    if collection.family != "List" { return ""; }
+    return collection.element_type;
+}
+
+func DirectMirScalarProgramElementCollectionLlvmStorageType(type_name: String) -> String {
+    let family: String = DirectMirScalarProgramElementCollectionTypeFrom(type_name).family;
+    if family == "List" { return CollectionListLlvmStorageType(); }
+    if family == "Set" { return CollectionSetLlvmStorageType(); }
+    return "";
+}
+
+func DirectMirScalarProgramElementCollectionCValueType(type_name: String) -> String {
+    let family: String = DirectMirScalarProgramElementCollectionTypeFrom(type_name).family;
+    if family == "List" { return Concat("", CollectionListRuntimeFactFromTypeName(type_name).c_value_type); }
+    if family == "Set" { return Concat("", CollectionSetRuntimeFactFromTypeName(type_name).c_value_type); }
+    return "";
+}
+
+// The registry row shape the semantic protocol implies; the projection
+// compares it with the builtin registry and refuses a mismatch.
+func DirectMirScalarProgramElementCollectionSignatureExpected(name: String) -> Array<String> {
+    let kind: Int = DirectMirScalarProgramElementCollectionKind(name);
+    if kind < 0 { return []; }
+    let protocol: SemanticExpressionGraphCollectionCallProtocolFact =
+        SemanticExpressionGraphCollectionCallProtocolFromName(name);
+    if !protocol.applies || !DirectMirScalarProgramElementCollectionFamilyAdmitted(protocol.family) { return []; }
+    var result: String = Concat("", protocol.return_kind);
+    if result == "constructor" { result = protocol.family + "<Unknown>"; }
+    if result == "element" { result = "Unknown"; }
+    var parameters: String = ""; var i: Int = 0;
+    while i < protocol.expected_arity {
+        if i > 0 { parameters = parameters + "|"; }
+        if i == protocol.index_argument_index { parameters = parameters + "Int";
+        } else { parameters = parameters + "Unknown"; }
+        i = i + 1;
+    }
+    return [result, parameters, ToString(kind)];
+}
+
+// Parameter types of `operation` on the admitted collection type; empty when
+// the protocol names a role this family does not type.
+func DirectMirScalarProgramElementCollectionParameterTypes(
+    ref protocol: SemanticExpressionGraphCollectionCallProtocolFact,
+    ref collection: DirectMirScalarProgramElementCollectionType
+) -> Array<String> {
+    var parameters: Array<String> = [];
+    var index: Int = 0;
+    while index < protocol.expected_arity {
+        var expected: String = "";
+        if index == protocol.receiver_argument_index { expected = Concat("", collection.type_name); }
+        if index == protocol.index_argument_index { expected = "Int"; }
+        if index == protocol.value_argument_index { expected = Concat("", collection.element_type); }
+        if expected == "" { return []; }
+        ArrayPush(parameters, expected);
+        index = index + 1;
+    }
+    return parameters;
+}
+
+func DirectMirScalarProgramElementCollectionResultType(
+    ref protocol: SemanticExpressionGraphCollectionCallProtocolFact,
+    ref collection: DirectMirScalarProgramElementCollectionType
+) -> String {
+    if protocol.return_kind == "constructor" { return Concat("", collection.type_name); }
+    if protocol.return_kind == "element" { return Concat("", collection.element_type); }
+    return Concat("", protocol.return_kind);
+}
+
+func DirectMirScalarProgramElementCollectionSignatureForCall(
+    fact: DirectMirScalarProgramBuiltinSignatureFact,
+    actual_types: Array<String>, expected_type: String
+) -> DirectMirScalarProgramBuiltinSignatureFact {
+    let invalid: DirectMirScalarProgramBuiltinSignatureFact =
+        DirectMirScalarProgramBuiltinSignatureFactInvalid();
+    let protocol: SemanticExpressionGraphCollectionCallProtocolFact =
+        SemanticExpressionGraphCollectionCallProtocolFromName(fact.name);
+    if !fact.valid || !protocol.applies || !DirectMirScalarProgramElementCollectionFamilyAdmitted(protocol.family) ||
+        ArrayLength(actual_types) > protocol.expected_arity { return invalid; }
+    var collection_type: String = expected_type;
+    if protocol.return_kind != "constructor" {
+        // A call marker precedes its actuals; keep the unspecialized marker
+        // incomplete. The receiver owns the specialization.
+        if ArrayLength(actual_types) == 0 { return fact; }
+        collection_type = Concat("", actual_types[0]);
+    }
+    let collection: DirectMirScalarProgramElementCollectionType =
+        DirectMirScalarProgramElementCollectionTypeFrom(collection_type);
+    if collection.family != protocol.family { return invalid; }
+    let parameters: Array<String> = DirectMirScalarProgramElementCollectionParameterTypes(protocol, collection);
+    if ArrayLength(parameters) != protocol.expected_arity { return invalid; }
+    return DirectMirScalarProgramBuiltinSignatureFact(true, fact.registry_row, fact.name,
+        DirectMirScalarProgramElementCollectionResultType(protocol, collection), parameters,
+        fact.expression_kind, -1);
+}
+
+// Operands in protocol order: ListSet's three are n-ary operands, a smaller
+// call's are its left and right.
+func DirectMirScalarProgramElementCollectionArgumentRows(
+    ref facts: DirectMirScalarProgramExpressionSet, node: Int
+) -> Array<Int> {
+    if node < 0 || node >= ArrayLength(facts.node_kinds) { return []; }
+    if facts.node_kinds[node] == DirectMirScalarProgramExprListSet() {
+        return DirectMirScalarProgramNaryOperandRows(facts.nary_operands, node);
+    }
+    var rows: Array<Int> = [];
+    if facts.node_lefts[node] >= 0 { ArrayPush(rows, facts.node_lefts[node]); }
+    if facts.node_rights[node] >= 0 { ArrayPush(rows, facts.node_rights[node]); }
+    return rows;
+}
+
+// The collection type a node operates on: its receiver's, or its own for a
+// constructor.
+func DirectMirScalarProgramElementCollectionNodeType(
+    ref facts: DirectMirScalarProgramExpressionSet, node: Int
+) -> String {
+    let rows: Array<Int> = DirectMirScalarProgramElementCollectionArgumentRows(facts, node);
+    if ArrayLength(rows) > 0 { return Concat("", facts.node_types[rows[0]]); }
+    return Concat("", facts.node_types[node]);
+}
+
+func DirectMirScalarProgramElementCollectionNodeReady(
+    ref facts: DirectMirScalarProgramExpressionSet, node: Int
+) -> Bool {
+    let operation: String = DirectMirScalarProgramElementCollectionOperation(facts.node_kinds[node]);
+    if operation == "" || facts.node_local_rows[node] != -1 ||
+        facts.node_parameter_ordinals[node] != -1 || facts.node_member_ordinals[node] != -1 ||
+        facts.node_callable_rows[node] != -1 || facts.node_runtime_call_abi_ids[node] != -1 ||
+        facts.node_literals[node] != "" { return false; }
+    let protocol: SemanticExpressionGraphCollectionCallProtocolFact =
+        SemanticExpressionGraphCollectionCallProtocolFromName(operation);
+    let rows: Array<Int> = DirectMirScalarProgramElementCollectionArgumentRows(facts, node);
+    if !protocol.applies || ArrayLength(rows) != protocol.expected_arity { return false; }
+    if protocol.expected_arity > 2 && (facts.node_lefts[node] != -1 || facts.node_rights[node] != -1) {
+        return false;
+    }
+    var index: Int = 0;
+    while index < ArrayLength(rows) {
+        if rows[index] < 0 || rows[index] >= node { return false; }
+        index = index + 1;
+    }
+    // The receiver is a routine local or a formal; identity readiness
+    // requires `value-result` for a write through a formal.
+    if ArrayLength(rows) > 0 &&
+        facts.node_kinds[rows[0]] != DirectMirScalarProgramExprLocal() &&
+        facts.node_kinds[rows[0]] != DirectMirScalarProgramExprParameter() { return false; }
+    let collection: DirectMirScalarProgramElementCollectionType = DirectMirScalarProgramElementCollectionTypeFrom(
+        DirectMirScalarProgramElementCollectionNodeType(facts, node));
+    if collection.family != protocol.family { return false; }
+    let parameters: Array<String> = DirectMirScalarProgramElementCollectionParameterTypes(protocol, collection);
+    if ArrayLength(parameters) != ArrayLength(rows) { return false; }
+    index = 0;
+    while index < ArrayLength(rows) {
+        if facts.node_types[rows[index]] != parameters[index] { return false; }
+        index = index + 1;
+    }
+    return facts.node_types[node] == DirectMirScalarProgramElementCollectionResultType(protocol, collection);
+}
+
+// A collection type the plan stores anywhere; the C header and LLVM
+// declarations follow it.
+func DirectMirScalarProgramElementCollectionTypeReached(ref types: Array<String>) -> Bool {
+    var row: Int = 0;
+    while row < ArrayLength(types) {
+        if DirectMirScalarProgramElementCollectionTypeReady(types[row]) { return true; }
+        row = row + 1;
+    }
+    return false;
+}

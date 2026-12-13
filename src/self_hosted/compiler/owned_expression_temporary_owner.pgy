@@ -2,7 +2,7 @@
 // Local/parameter storage and calls with unknown retention grant no permission.
 import "direct_mir/scalar_program/direct_mir_scalar_program_expression_consumer_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
-import "direct_mir/scalar_program/direct_mir_scalar_program_list_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_element_collection_owner.pgy";
 
 func DirectMirOwnedStringObserverResultType(kind: Int) -> String {
     // This prelude emits a two-operand observer wrapper.  N-ary and host-I/O
@@ -18,12 +18,13 @@ func DirectMirOwnedStringObserverResultType(kind: Int) -> String {
 // A copying collection write frees its own retired operands after its call;
 // the generic observer retirement skips it.
 func DirectMirOwnedStringCollectionWriteRetiresInline(kind: Int) -> Bool {
-    return kind == DirectMirScalarProgramExprMapSet() || DirectMirScalarProgramListOperation(kind) != "";
+    return kind == DirectMirScalarProgramExprMapSet() || DirectMirScalarProgramElementCollectionOperation(kind) != "";
 }
 
 // MapSet copies its text key and String value, ListSet its String value. Their
 // n-ary operands 1 and 2 use the two retirement bits binary observers use for
-// left and right. ListPush copies its String value, the right operand.
+// left and right. ListPush copies its String value, the right operand; SetAdd
+// copies its String key and SetHas/SetRemove only read it, the right operand.
 func DirectMirOwnedExpressionRetiringEdges(
     ref plan: DirectMirScalarCfgGraphPlan, ref expressions: DirectMirScalarProgramExpressionSet, graph: Int,
     ref users: Array<Int>
@@ -37,7 +38,8 @@ func DirectMirOwnedExpressionRetiringEdges(
         let kind: Int = expressions.node_kinds[node];
         let keyed_write: Bool = kind == DirectMirScalarProgramExprMapSet() || kind == DirectMirScalarProgramExprListSet();
         let copying: Bool = keyed_write || kind == DirectMirScalarProgramExprArrayStringPushOwned() ||
-            kind == DirectMirScalarProgramExprListPush();
+            kind == DirectMirScalarProgramExprListPush() || kind == DirectMirScalarProgramExprSetAdd() ||
+            kind == DirectMirScalarProgramExprSetHas() || kind == DirectMirScalarProgramExprSetRemove();
         if copying || DirectMirOwnedStringObserverResultType(kind) != "" {
             let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(expressions, node);
             var edge: Int = 0;

@@ -1329,10 +1329,6 @@ require_max_lines \
     "tests/self_hosted/fixtures/direct_mir_set_string_value_parameter.pgy" 20
 require_max_lines \
     "tests/self_hosted/parity/direct_mir/direct_mir_scalar_set_string_value_parameter_owner.sh" 220
-require_max_lines \
-    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_set_string_expression_owner.pgy" 40
-require_max_lines \
-    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_llvm_set_string_expression_owner.pgy" 80
 for readonly_array_owner in \
     "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_array_readonly_ref_policy_owner.pgy" \
     "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_array_readonly_ref_target_owner.pgy" \

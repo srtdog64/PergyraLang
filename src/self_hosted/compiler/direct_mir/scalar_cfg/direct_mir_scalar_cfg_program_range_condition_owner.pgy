@@ -8,7 +8,7 @@ import "../direct_mir_routine_signature_schema_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_expression_admission_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_collection_expression_kind_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_logical_record_array_index_expression_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_list_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_element_collection_owner.pgy";
 import "direct_mir_scalar_cfg_program_graph_storage_mutation_owner.pgy";
 import "direct_mir_scalar_cfg_program_expression_diagnostic_owner.pgy";
 import "direct_mir_scalar_cfg_iteration_element_owner.pgy";

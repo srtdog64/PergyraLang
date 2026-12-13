@@ -7,7 +7,7 @@ import "../direct_mir_scalar_result_abi_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_mutation_target_owner.pgy";
 import "direct_mir_scalar_cfg_program_phi_type_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_referenced_enum_target_type_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_list_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_element_collection_owner.pgy";
 func DirectMirScalarCfgPlanOperandType(
     ref plan: DirectMirScalarCfgGraphPlan, value: Int, local_binding: Int) -> String {
     if value >= 0 && value < ArrayLength(plan.value_types) && local_binding < 0 {
@@ -125,9 +125,6 @@ func DirectMirScalarCfgTypedPlanReady(
             plan.program.array_bool_abi.present &&
             DirectMirScalarProgramArrayBoolAbiFactReady(
                 plan.program.array_bool_abi);
-        let program_set_string_ready: Bool =
-            type_name == CompilerAbiLayoutSetStringTypeName() &&
-            CompilerAbiLayoutSetStringRowReady();
         let program_option_string_ready: Bool =
             type_name == CompilerAbiLayoutOptionStringTypeName() &&
             DirectMirOptionStringAbiFactReady(
@@ -143,9 +140,9 @@ func DirectMirScalarCfgTypedPlanReady(
             let hashmap: CollectionHashMapLlvmFact = CollectionHashMapLlvmFactFromTypeName(type_name);
             type_ready = DirectMirScalarCfgScalarTypeSupported(type_name) ||
                 hashmap.ok || type_name == CompilerAbiLayoutArrayLongTypeName() ||
-                DirectMirScalarProgramListTypeReady(type_name) ||
+                DirectMirScalarProgramElementCollectionTypeReady(type_name) ||
                 program_collection_ready || program_array_int_ready ||
-                program_array_bool_ready || program_set_string_ready ||
+                program_array_bool_ready ||
                 DirectMirScalarCfgSliceTypeSupported(type_name) ||
                 (type_name == CompilerAbiLayoutOptionIntTypeName() && DirectMirScalarProgramOptionIntAbiReadyForExpressions(plan.program.option_int_abi, plan.program.expressions)) ||
                 (DirectMirScalarResultAbiRuntimeForType(type_name).ok && DirectMirScalarResultAbiSetReadyForExpressions(plan.program.result_abi, plan.program.expressions)) ||

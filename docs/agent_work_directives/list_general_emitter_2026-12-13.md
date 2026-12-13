@@ -92,3 +92,48 @@ admitted natively and refused by name on general LLVM.
 - Gate: the slice 1 parameter neighbour becomes a positive (`inout`
   `List<String>` with set and push, a List result); an `inout`
   `List<Double>` parameter stays refused by name on the general route.
+
+## Slice 3: Set values
+
+Measured on sweep `lst2`: the general LLVM route refuses 15 of the 16 Set
+programs native admits. Eight stop at a `Set<Int>` local
+(`value type plan rejected ... type=Set<Int>`), one at `SetRemove` on a
+`Set<String>`; the rest stop on other shapes first. The general route
+already emits `Set<String>` (`SetNew`, `SetAdd`, `SetHas`, `SetSize`), the
+type the compiler program itself uses.
+
+- One Set family, element-typed: the `Set<String>` kinds become `SetNew`,
+  `SetAdd`, `SetHas`, `SetSize` (ids kept) and gain `SetRemove`; node
+  readiness, signatures, C and LLVM emission, local storage, type
+  spelling and the runtime header read the element from the Set runtime
+  facts. A Set is `Set<Int>` or `Set<String>`; nothing else is admitted.
+- Fact owners: `CollectionSetRuntimeFact` (C names, `PgySet_int` comes from
+  `pgy_runtime.h`) and a new `CollectionSetLlvmFact` (raw exports: the
+  copying `_string_` family for String, the generic `elem_size` family for
+  an `i32` Int element). The four LLVM raw names move out of the C owner.
+- Parameters and results join the collection-handle family, as List did
+  in slice 2: a Set formal is `value`, `readonly-ref` or `value-result`
+  (no `owner-handle`; Set storage has no release), a write through a
+  formal needs `value-result`, and a Set result is admitted. The
+  receiver is a routine local or a formal's copy-in slot. The four
+  `Set<String>` value-result owners (policy, target, C and LLVM
+  lifecycle) and the `Set<String>` builtin signature, readiness and
+  emitters are deleted; `Set<String>` is one row of the family.
+- Ownership: Set storage release is unchanged (none on either native
+  backend). Every Set String operation copies or only reads its key, so a
+  fresh String key of `SetAdd`, `SetHas` or `SetRemove` is retired after
+  the call by the owned-temporary owner, as for `ListPush` and `MapSet`.
+- Also: the record Clone admission marker (kind 170) was only rejected
+  by the kind bound while the last kind was below it; the List kinds
+  moved the bound past it, so the expression validator now rejects the
+  marker by name.
+- Refused by name: Set literals, `SetValues`, iteration over a Set, other
+  element types.
+- Gate: the List gate becomes the collection value gate and gains Set
+  positives (`Set<Int>` with add, has, remove and size; a `Set<String>`
+  with fresh keys and remove; a by-value `Set<Int>` and an `inout`
+  `Set<String>` parameter; a `Set<Int>` result) and a `Set<Double>` local
+  and `inout` parameter refused by name. The `Set<String>` value
+  parameter gate keeps its producer receipts and mutation negatives; its
+  by-value carriage mutation becomes `owner-handle`, since `readonly-ref`
+  is now an admitted carriage.

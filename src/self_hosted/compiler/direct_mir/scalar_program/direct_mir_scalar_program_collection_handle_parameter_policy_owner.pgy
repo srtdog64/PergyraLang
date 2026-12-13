@@ -1,20 +1,20 @@
-// Collection handles at a call boundary: a HashMap or an admitted List is
-// one runtime struct that crosses a call by value or through the caller's
-// storage. List storage has no release, so no List carriage moves it: a
-// List admits `value`, `readonly-ref` and `value-result`, not `owner-handle`.
+// Collection handles at a call boundary: a HashMap or an admitted List or Set
+// is one runtime struct that crosses a call by value or through the caller's
+// storage. List and Set storage has no release, so no carriage moves it: they
+// admit `value`, `readonly-ref` and `value-result`, not `owner-handle`.
 import "../direct_mir_routine_signature_fact_owner.pgy";
 import "direct_mir_scalar_program_hashmap_parameter_policy_owner.pgy";
-import "direct_mir_scalar_program_list_owner.pgy";
+import "direct_mir_scalar_program_element_collection_owner.pgy";
 
 func DirectMirScalarProgramCollectionHandleTypeReady(type_name: String) -> Bool {
-    return DirectMirScalarProgramListTypeReady(type_name) ||
+    return DirectMirScalarProgramElementCollectionTypeReady(type_name) ||
         DirectMirScalarProgramHashMapTypeReady(type_name);
 }
 
 func DirectMirScalarProgramCollectionHandleParameterCarriageReady(
     type_name: String, carriage: String
 ) -> Bool {
-    if DirectMirScalarProgramListTypeReady(type_name) {
+    if DirectMirScalarProgramElementCollectionTypeReady(type_name) {
         return carriage == "value" || carriage == "readonly-ref" ||
             carriage == "value-result";
     }
@@ -36,10 +36,8 @@ func DirectMirScalarProgramCollectionHandleParameterReady(
 
 // The C value type of an admitted handle, or "".
 func DirectMirScalarProgramCollectionHandleCValueType(type_name: String) -> String {
-    if DirectMirScalarProgramListTypeReady(type_name) {
-        let list: CollectionListRuntimeFact = CollectionListRuntimeFactFromTypeName(type_name);
-        return Concat("", list.c_value_type);
-    }
+    let element: String = DirectMirScalarProgramElementCollectionCValueType(type_name);
+    if element != "" { return element; }
     let hashmap: CollectionHashMapRuntimeFact = CollectionHashMapRuntimeFactFromTypeName(type_name);
     if hashmap.ok { return Concat("", hashmap.c_value_type); }
     return "";
@@ -47,7 +45,8 @@ func DirectMirScalarProgramCollectionHandleCValueType(type_name: String) -> Stri
 
 // The LLVM storage type of an admitted handle, or "".
 func DirectMirScalarProgramCollectionHandleLlvmStorageType(type_name: String) -> String {
-    if DirectMirScalarProgramListTypeReady(type_name) { return CollectionListLlvmStorageType(); }
+    let element: String = DirectMirScalarProgramElementCollectionLlvmStorageType(type_name);
+    if element != "" { return element; }
     if DirectMirScalarProgramHashMapTypeReady(type_name) { return CollectionHashMapLlvmStorageType(); }
     return "";
 }

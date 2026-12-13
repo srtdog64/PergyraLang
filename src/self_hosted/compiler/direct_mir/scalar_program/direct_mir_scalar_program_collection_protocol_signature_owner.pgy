@@ -2,12 +2,12 @@
 // program emits. The operation's family picks its owner; no other owner
 // specializes a HashMap or List call.
 import "direct_mir_scalar_program_hashmap_owner.pgy";
-import "direct_mir_scalar_program_list_owner.pgy";
+import "direct_mir_scalar_program_element_collection_owner.pgy";
 
 func DirectMirScalarProgramCollectionProtocolSignatureExpected(name: String) -> Array<String> {
     let hashmap: Array<String> = DirectMirScalarProgramHashMapSignatureExpected(name);
     if ArrayLength(hashmap) != 0 { return hashmap; }
-    return DirectMirScalarProgramListSignatureExpected(name);
+    return DirectMirScalarProgramElementCollectionSignatureExpected(name);
 }
 
 func DirectMirScalarProgramCollectionProtocolSignatureForCall(
@@ -17,8 +17,8 @@ func DirectMirScalarProgramCollectionProtocolSignatureForCall(
     if DirectMirScalarProgramHashMapOperation(fact.expression_kind) != "" {
         return Some(DirectMirScalarProgramHashMapSignatureForCall(fact, actual_types, expected_type));
     }
-    if DirectMirScalarProgramListOperation(fact.expression_kind) != "" {
-        return Some(DirectMirScalarProgramListSignatureForCall(fact, actual_types, expected_type));
+    if DirectMirScalarProgramElementCollectionOperation(fact.expression_kind) != "" {
+        return Some(DirectMirScalarProgramElementCollectionSignatureForCall(fact, actual_types, expected_type));
     }
     return None;
 }

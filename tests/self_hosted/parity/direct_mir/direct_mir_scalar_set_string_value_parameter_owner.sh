@@ -69,10 +69,9 @@ for backend in c llvm; do
             fail "C omitted the canonical Set<String> runtime header"
         grep -Fq 'pgy_set_new_string()' "$artifact" ||
             fail "C omitted canonical Set<String> construction"
-        grep -Fq 'pgy_set_add_string(&pgy_local_' "$artifact" ||
-            grep -Fq 'pgy_set_add_string(&pgy_param_0' "$artifact" ||
+        grep -Fq 'pgy_set_add_string(&(pgy_param_0), (const char *)(pgy_param_1))' "$artifact" ||
             fail "C omitted addressable Set<String> value-result mutation"
-        grep -Fq 'pgy_set_has_string(&pgy_param_0, pgy_param_1)' "$artifact" ||
+        grep -Fq 'pgy_set_has_string(&(pgy_param_0), (const char *)(pgy_param_1))' "$artifact" ||
             fail "C omitted by-value Set<String> lookup"
         grep -Eq 'static void pgy_scalar_routine_[0-9]+\(PgySet_String \*pgy_param_0_mutref, const char\* pgy_param_1\)' "$artifact" ||
             fail "C signature omitted the Set<String> value-result pointer"

@@ -54,7 +54,7 @@ func DirectMirScalarCfgLlvmLocalDeclarationsInRange(
             llvm_type = slot_storage;
             output = output + " = alloca " + llvm_type + ", align 8\n  store " + llvm_type + " zeroinitializer, ptr %pgy.local.";
         } else if hashmap.ok || plan.local_types[row] == CompilerAbiLayoutArrayLongTypeName() ||
-                DirectMirScalarProgramListTypeReady(plan.local_types[row]) {
+                DirectMirScalarProgramElementCollectionTypeReady(plan.local_types[row]) {
             llvm_type = DirectMirScalarProgramLlvmType(plan.local_types[row]);
             output = output + " = alloca " + llvm_type + ", align 8\n  store " + llvm_type + " zeroinitializer, ptr %pgy.local.";
         } else if runtime_value.valid {
@@ -96,7 +96,6 @@ func DirectMirScalarCfgLlvmLocalDeclarationsInRange(
             );
         } else if plan.local_types[row] == CompilerAbiLayoutSliceIntTypeName() { llvm_type = "%pgy.slice.int"; output = Concat(output, " = alloca %pgy.slice.int, align 8\n  store %pgy.slice.int zeroinitializer, ptr %pgy.local.");
         } else if plan.local_types[row] == CompilerAbiLayoutSliceStringTypeName() { llvm_type = "%pgy.slice.string"; output = Concat(output, " = alloca %pgy.slice.string, align 8\n  store %pgy.slice.string zeroinitializer, ptr %pgy.local.");
-        } else if plan.local_types[row] == CompilerAbiLayoutSetStringTypeName() { llvm_type = DirectMirScalarProgramLlvmSetStringTypeName(); output = Concat(output, Concat(" = alloca ", Concat(llvm_type, Concat(", align 8\n  store ", Concat(llvm_type, " zeroinitializer, ptr %pgy.local.")))));
         } else if plan.local_types[row] ==
                 CompilerAbiLayoutOptionIntTypeName() {
             llvm_type = DirectMirScalarProgramLlvmOptionIntTypeName();

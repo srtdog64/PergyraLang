@@ -1,24 +1,25 @@
 // C calls from normalized List facts on the inline List<Int|String> runtime.
 // The runtime copies a pushed or set String element, so a fresh operand the
 // owned-temporary owner retires is freed after the call.
-import "direct_mir_scalar_program_list_owner.pgy";
+import "direct_mir_scalar_program_element_collection_owner.pgy";
 import "direct_mir_scalar_program_c_hashmap_owner.pgy";
+import "direct_mir_scalar_program_c_set_owner.pgy";
 
 func DirectMirScalarProgramCListExpressionAt(
     ref facts: DirectMirScalarProgramExpressionSet,
     node: Int, arguments: Array<String>, retire: Int
 ) -> Option<String> {
-    let operation: String = DirectMirScalarProgramListOperation(facts.node_kinds[node]);
-    if operation == "" { return None; }
-    if !DirectMirScalarProgramListNodeReady(facts, node) || retire == 1 || retire == 3 {
+    if DirectMirScalarProgramElementCollectionFamily(facts.node_kinds[node]) != "List" { return None; }
+    let operation: String = DirectMirScalarProgramElementCollectionOperation(facts.node_kinds[node]);
+    if !DirectMirScalarProgramElementCollectionNodeReady(facts, node) || retire == 1 || retire == 3 {
         Die("direct MIR scalar C List facts are invalid");
     }
-    let rows: Array<Int> = DirectMirScalarProgramListArgumentRows(facts, node);
+    let rows: Array<Int> = DirectMirScalarProgramElementCollectionArgumentRows(facts, node);
     if ArrayLength(rows) != ArrayLength(arguments) {
         Die("direct MIR scalar C List operands are invalid");
     }
     let runtime: CollectionListRuntimeFact = CollectionListRuntimeFactFromTypeName(
-        DirectMirScalarProgramListNodeType(facts, node));
+        DirectMirScalarProgramElementCollectionNodeType(facts, node));
     if !runtime.ok { Die("direct MIR scalar C List ABI is invalid"); }
     if operation == "ListNew" { return Some(runtime.c_new_fn + "()"); }
     let receiver: String = "&(" + arguments[0] + ")";
@@ -47,6 +48,8 @@ func DirectMirScalarProgramCCollectionProtocolExpressionAt(
 ) -> Option<String> {
     let list: Option<String> = DirectMirScalarProgramCListExpressionAt(facts, node, arguments, retire);
     if IsSome(list) { return list; }
+    let set: Option<String> = DirectMirScalarProgramCSetExpressionAt(facts, node, arguments, retire);
+    if IsSome(set) { return set; }
     return DirectMirScalarProgramCHashMapExpressionAt(facts, node, arguments, retire);
 }
 
@@ -54,8 +57,8 @@ func DirectMirScalarProgramCCollectionProtocolArgumentRows(
     ref facts: DirectMirScalarProgramExpressionSet,
     node: Int, fallback: Array<Int>
 ) -> Array<Int> {
-    if DirectMirScalarProgramListOperation(facts.node_kinds[node]) != "" {
-        return DirectMirScalarProgramListArgumentRows(facts, node);
+    if DirectMirScalarProgramElementCollectionOperation(facts.node_kinds[node]) != "" {
+        return DirectMirScalarProgramElementCollectionArgumentRows(facts, node);
     }
     return DirectMirScalarProgramCHashMapArgumentRows(facts, node, fallback);
 }

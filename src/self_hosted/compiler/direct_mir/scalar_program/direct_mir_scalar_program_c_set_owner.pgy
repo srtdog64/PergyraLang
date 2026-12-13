@@ -1,0 +1,36 @@
+// C calls from normalized Set facts on the inline Set<Int|String> runtime.
+// SetAdd copies a String key and SetHas/SetRemove only read it, so a fresh
+// key the owned-temporary owner retires is freed after the call.
+import "direct_mir_scalar_program_element_collection_owner.pgy";
+
+func DirectMirScalarProgramCSetExpressionAt(
+    ref facts: DirectMirScalarProgramExpressionSet,
+    node: Int, arguments: Array<String>, retire: Int
+) -> Option<String> {
+    if DirectMirScalarProgramElementCollectionFamily(facts.node_kinds[node]) != "Set" { return None; }
+    let operation: String = DirectMirScalarProgramElementCollectionOperation(facts.node_kinds[node]);
+    if !DirectMirScalarProgramElementCollectionNodeReady(facts, node) || retire == 1 || retire == 3 {
+        Die("direct MIR scalar C Set facts are invalid");
+    }
+    let rows: Array<Int> = DirectMirScalarProgramElementCollectionArgumentRows(facts, node);
+    if ArrayLength(rows) != ArrayLength(arguments) {
+        Die("direct MIR scalar C Set operands are invalid");
+    }
+    let runtime: CollectionSetRuntimeFact = CollectionSetRuntimeFactFromTypeName(
+        DirectMirScalarProgramElementCollectionNodeType(facts, node));
+    if !runtime.ok { Die("direct MIR scalar C Set ABI is invalid"); }
+    if operation == "SetNew" { return Some(runtime.c_new_fn + "()"); }
+    let receiver: String = "&(" + arguments[0] + ")";
+    if operation == "SetSize" { return Some(runtime.c_size_fn + "(" + receiver + ")"); }
+    var function_name: String = runtime.c_add_fn;
+    if operation == "SetHas" { function_name = runtime.c_has_fn; }
+    if operation == "SetRemove" { function_name = runtime.c_remove_fn; }
+    let call: String = function_name + "(" + receiver;
+    if retire != 2 { return Some(call + ", (" + runtime.element_c_type + ")(" + arguments[1] + "))"); }
+    let key: String = "const char *pgy_owned_set_key = " + arguments[1] + "; ";
+    if operation == "SetHas" {
+        return Some("({ " + key + "bool pgy_owned_set_found = " + call +
+            ", pgy_owned_set_key); free((void *)pgy_owned_set_key); pgy_owned_set_found; })");
+    }
+    return Some("({ " + key + call + ", pgy_owned_set_key); free((void *)pgy_owned_set_key); })");
+}

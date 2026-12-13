@@ -1,7 +1,12 @@
-// Stable normalized identities for List<T> operations.
+// Stable normalized identities for List<T> and Set<T> operations.
 func DirectMirScalarProgramExprListNew() -> Int { return 171; }
 func DirectMirScalarProgramExprListPush() -> Int { return 172; }
 func DirectMirScalarProgramExprListGet() -> Int { return 173; }
 func DirectMirScalarProgramExprListSet() -> Int { return 174; }
 func DirectMirScalarProgramExprListRemove() -> Int { return 175; }
 func DirectMirScalarProgramExprListSize() -> Int { return 176; }
+func DirectMirScalarProgramExprSetNew() -> Int { return 101; }
+func DirectMirScalarProgramExprSetAdd() -> Int { return 102; }
+func DirectMirScalarProgramExprSetHas() -> Int { return 103; }
+func DirectMirScalarProgramExprSetSize() -> Int { return 158; }
+func DirectMirScalarProgramExprSetRemove() -> Int { return 177; }

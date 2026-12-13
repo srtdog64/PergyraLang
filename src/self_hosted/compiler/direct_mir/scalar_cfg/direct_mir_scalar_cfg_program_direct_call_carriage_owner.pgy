@@ -4,7 +4,6 @@ import "../direct_mir_identity_cell_call_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_logical_record_value_result_target_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_logical_record_array_value_result_target_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_int_value_result_fact_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_set_string_value_result_target_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_readonly_ref_target_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_owned_string_member_argument_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_owned_string_call_result_argument_owner.pgy";

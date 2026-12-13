@@ -12,8 +12,7 @@ func DirectMirScalarProgramLlvmCollectionParameterMutationAddress(
     let type_name: String = routines.parameter_types[parameter_row];
     let carriage: String = routines.parameter_carriages[parameter_row];
     let value_result_address: Bool = carriage == "value-result" &&
-        (type_name == CompilerAbiLayoutSetStringTypeName() ||
-         type_name == CompilerAbiLayoutArrayStringTypeName() ||
+        (type_name == CompilerAbiLayoutArrayStringTypeName() ||
          DirectMirScalarProgramCollectionHandleTypeReady(type_name));
     let owned_array_address: Bool = carriage == "owner-handle" &&
         (type_name == CompilerAbiLayoutArrayStringTypeName() ||
@@ -34,9 +33,6 @@ func DirectMirScalarProgramLlvmValueResultCollectionTypeName(
     }
     if type_name == CompilerAbiLayoutArrayBoolTypeName() {
         return "%pgy.array.bool";
-    }
-    if type_name == CompilerAbiLayoutSetStringTypeName() {
-        return DirectMirScalarProgramLlvmSetStringTypeName();
     }
     let handle: String = DirectMirScalarProgramCollectionHandleLlvmStorageType(type_name);
     if handle != "" { return handle; }

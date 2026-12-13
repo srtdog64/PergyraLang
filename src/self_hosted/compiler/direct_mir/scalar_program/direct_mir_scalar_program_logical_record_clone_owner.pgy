@@ -20,11 +20,6 @@ import "direct_mir_scalar_program_collection_clone_signature_owner.pgy";
 import "direct_mir_scalar_program_nary_operand_owner.pgy";
 import "direct_mir_scalar_program_expression_mutation_owner.pgy";
 
-// Admission-only marker for a record Clone signature. The admission replaces
-// it with the lowered nodes; it is past DirectMirScalarProgramExpressionKindLast,
-// so an expression set holding it is invalid.
-func DirectMirScalarProgramExprLogicalRecordCloneLowering() -> Int { return 170; }
-
 // The explicit Clone of a storage field; invalid when direct MIR has none.
 func DirectMirScalarProgramLogicalRecordCloneFieldCopy(
     ref named: DirectMirScalarProgramBuiltinSignatureFact, field_type: String

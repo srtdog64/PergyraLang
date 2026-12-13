@@ -1,30 +1,31 @@
 #!/usr/bin/env bash
-# The general direct-MIR route emits List<Int> and List<String> values:
-# ListNew, ListPush, ListGet, ListSet, ListRemove, ListSize and `for x in xs`
-# on routine locals, List parameters by value and `inout`, and List results.
-# The general LLVM route refused every List program, parameter and result
-# before.
+# The general direct-MIR route emits List<Int|String> and Set<Int|String>
+# values: ListNew, ListPush, ListGet, ListSet, ListRemove, ListSize and
+# `for x in xs`; SetNew, SetAdd, SetHas, SetRemove and SetSize. They run on
+# routine locals, parameters by value and `inout`, and results. The general
+# LLVM route refused every List program and every Set<Int> program before.
 # Each positive runs on native C/LLVM, the default C/LLVM routes and the
 # general emitter's C backend with the same stdout, and the general emitter's
 # C runs under ASan with no freed-memory access: ListSet and ListRemove free
-# the old String element while fresh String operands are retired after the
-# runtime copies them. List storage is not released, as on both native
-# backends, so leak detection stays off.
-# The List result runs on every leg but default C, whose MIR-to-AST round
-# trip refuses a List local bound to a call result on its own.
+# the old String element while fresh String operands and Set keys are retired
+# after the runtime copies or reads them. List and Set storage is not
+# released, as on both native backends, so leak detection stays off.
+# A collection result runs on every leg but default C, whose MIR-to-AST round
+# trip refuses a collection local bound to a call result on its own.
 # Each negative neighbour runs on native LLVM and stays refused by the default
-# LLVM route with a CODEGEN ERROR naming the List type it does not emit:
-# a List<Double> local and an `inout` List<Double> parameter.
+# LLVM route with a CODEGEN ERROR naming the collection type it does not
+# emit: a List<Double> or Set<Double> local and an `inout` List<Double> or
+# Set<Double> parameter.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 source "$ROOT_DIR/tests/pgy_binary_path_helpers.sh"
 pgy_prepend_windows_runtime_paths
 
-LABEL="direct-mir-general-route-list-value"
+LABEL="direct-mir-general-route-collection-value"
 PGY="$(pgy_select_optional_exe_binary "${PGY_BIN:-$ROOT_DIR/bin/pgy}")"
 DRIVER="$(pgy_select_optional_exe_binary "${PGY_SELF_DRIVER_BIN:-$ROOT_DIR/bin/pgy-self-driver}")"
-WORK_REL=".tmp/self_hosted/direct_mir_general_route_list_value"
+WORK_REL=".tmp/self_hosted/direct_mir_general_route_collection_value"
 WORK_DIR="$ROOT_DIR/$WORK_REL"
 CC="${PGY_SELFHOST_CC:-gcc}"
 LEGS=(native-c native-llvm default-c default-llvm direct-c)
@@ -146,6 +147,120 @@ func Main() -> Void {
 }
 PGY
 
+cat >"$WORK_DIR/set_int.pgy" <<'PGY'
+func Main() -> Void {
+    var seen: Set<Int> = SetNew();
+    var i: Int = 0;
+    while i < 5 {
+        SetAdd(seen, i * 2);
+        SetAdd(seen, i * 2);
+        i = i + 1;
+    }
+    SetRemove(seen, 4);
+    Log(SetSize(seen));
+    if SetHas(seen, 6) {
+        Log("six");
+    }
+    if !SetHas(seen, 4) {
+        Log("no four");
+    }
+}
+PGY
+
+cat >"$WORK_DIR/set_string.pgy" <<'PGY'
+func Main() -> Void {
+    var names: Set<String> = SetNew();
+    SetAdd(names, "a");
+    SetAdd(names, Concat("b", "c"));
+    SetAdd(names, Concat("b", "c"));
+    SetAdd(names, ToString(42));
+    SetRemove(names, Concat("4", "2"));
+    Log(SetSize(names));
+    if SetHas(names, Concat("b", "c")) {
+        Log("bc");
+    }
+    if !SetHas(names, "42") {
+        Log("no 42");
+    }
+}
+PGY
+
+cat >"$WORK_DIR/set_param.pgy" <<'PGY'
+func Count(values: Set<Int>, key: Int) -> Int {
+    if SetHas(values, key) {
+        return SetSize(values);
+    }
+    return 0;
+}
+
+func AddAll(inout names: Set<String>, n: Int) -> Void {
+    var i: Int = 0;
+    while i < n {
+        SetAdd(names, ToString(i));
+        i = i + 1;
+    }
+    SetRemove(names, "0");
+}
+
+func Main() -> Void {
+    var values: Set<Int> = SetNew();
+    SetAdd(values, 7);
+    SetAdd(values, 9);
+    Log(Count(values, 9));
+    var other: Set<Int> = SetNew();
+    SetAdd(other, 1);
+    Log(Count(other, 8));
+    var names: Set<String> = SetNew();
+    AddAll(names, 3);
+    Log(SetSize(names));
+    if SetHas(names, "2") {
+        Log("two");
+    }
+}
+PGY
+
+cat >"$WORK_DIR/set_result.pgy" <<'PGY'
+func Evens(n: Int) -> Set<Int> {
+    var values: Set<Int> = SetNew();
+    var i: Int = 0;
+    while i < n {
+        SetAdd(values, i * 2);
+        i = i + 1;
+    }
+    return values;
+}
+
+func Main() -> Void {
+    var values: Set<Int> = Evens(4);
+    SetAdd(values, 3);
+    Log(SetSize(values));
+    if SetHas(values, 6) {
+        Log("six");
+    }
+}
+PGY
+
+cat >"$WORK_DIR/set_double.pgy" <<'PGY'
+func Main() -> Void {
+    var values: Set<Double> = SetNew();
+    SetAdd(values, 1.5);
+    Log(SetSize(values));
+}
+PGY
+
+cat >"$WORK_DIR/set_inout_double.pgy" <<'PGY'
+func Widen(inout values: Set<Double>) -> Void {
+    SetAdd(values, 2.5);
+}
+
+func Main() -> Void {
+    var values: Set<Double> = SetNew();
+    SetAdd(values, 1.0);
+    Widen(values);
+    Log(SetSize(values));
+}
+PGY
+
 leg_flags() {
     case "$1" in
         native-c) echo "--native-pipeline --backend=c" ;;
@@ -238,7 +353,14 @@ expect_run list_param '5'
 expect_run list_inout $'5\n99\ntail\n3'
 expect_run list_result $'20\n4' native-c native-llvm default-llvm direct-c
 
+expect_run set_int $'4\nsix\nno four'
+expect_run set_string $'2\nbc\nno 42'
+expect_run set_param $'2\n0\n2\ntwo'
+expect_run set_result $'5\nsix' native-c native-llvm default-llvm direct-c
+
 expect_named_refusal list_double '1' 'type=List<Double>'
 expect_named_refusal list_inout_double '1' 'parameter=0 type=List<Double> carriage=value-result'
+expect_named_refusal set_double '1' 'type=Set<Double>'
+expect_named_refusal set_inout_double '2' 'parameter=0 type=Set<Double> carriage=value-result'
 
-echo "[$LABEL] 5 List programs equal on their legs and under ASan; 2 neighbours refused by name: PASS"
+echo "[$LABEL] 5 List and 4 Set programs equal on their legs and under ASan; 4 neighbours refused by name: PASS"

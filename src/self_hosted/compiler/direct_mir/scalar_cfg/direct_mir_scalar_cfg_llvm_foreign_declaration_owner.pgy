@@ -6,7 +6,6 @@ import "../scalar_program/direct_mir_scalar_program_array_mutation_target_owner.
 import "../scalar_program/direct_mir_scalar_program_collection_ownership_transition_plan_readiness_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_int_runtime_requirement_owner.pgy";
 import "../../../codegen/runtime_abi/collection_bounds_owner.pgy";
-import "../../../codegen/runtime_abi/set_runtime_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_list_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_slice_expression_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_unwrap_panic_owner.pgy";
@@ -36,10 +35,6 @@ func DirectMirScalarCfgLlvmForeignDeclarations(ref plan: DirectMirScalarCfgGraph
         DirectMirScalarProgramExpressionContainsKind(plan.program.expressions, DirectMirScalarProgramExprArrayDropStorage()) ||
         DirectMirScalarProgramLogicalRecordArrayMutationRequired(plan.operation_kinds) || slice_any || DirectMirScalarProgramExpressionContainsKind(plan.program.expressions, DirectMirScalarProgramExprLogicalRecordArrayPopulatedLiteral());
     let replace: Bool = plan.program.runtime_abi.case_math.replace_id != 0;
-    let set_new: Bool = DirectMirScalarProgramExpressionContainsKind(plan.program.expressions, DirectMirScalarProgramExprSetStringNew());
-    let set_add: Bool = DirectMirScalarProgramExpressionContainsKind(plan.program.expressions, DirectMirScalarProgramExprSetStringAdd());
-    let set_has: Bool = DirectMirScalarProgramExpressionContainsKind(plan.program.expressions, DirectMirScalarProgramExprSetStringHas());
-    let set_size: Bool = DirectMirScalarProgramExpressionContainsKind(plan.program.expressions, DirectMirScalarProgramExprSetStringSize());
     let owned_string_push: Bool = DirectMirScalarProgramExpressionContainsKind(plan.program.expressions, DirectMirScalarProgramExprArrayStringPushOwned());
     let ownership_value_copy: Bool =
         DirectMirScalarProgramCollectionOwnershipValueCopyReached(plan);
@@ -133,14 +128,6 @@ func DirectMirScalarCfgLlvmForeignDeclarations(ref plan: DirectMirScalarCfgGraph
     if needs_memcmp { output = Concat(output, "declare i32 @memcmp(ptr, ptr, i64)\n"); }
     if needs_strstr { output = Concat(output, "declare ptr @strstr(ptr, ptr)\n"); }
     if replace { output = Concat(output, "declare i32 @strncmp(ptr, ptr, i64)\n"); }
-    if set_new { output = Concat(output, Concat("declare void @", Concat(
-        CollectionSetRuntimeLlvmNewRawFn(), "(ptr, i64)\n"))); }
-    if set_add { output = Concat(output, Concat("declare void @", Concat(
-        CollectionSetRuntimeLlvmAddStringRawFn(), "(ptr, ptr)\n"))); }
-    if set_has { output = Concat(output, Concat("declare i1 @", Concat(
-        CollectionSetRuntimeLlvmHasStringRawFn(), "(ptr, ptr)\n"))); }
-    if set_size { output = Concat(output, Concat("declare i32 @", Concat(
-        CollectionSetRuntimeLlvmSizeRawFn(), "(ptr)\n"))); }
     if collection { output = Concat(output, "declare ptr @realloc(ptr, i64)\n"); }
     // Released owned locals, collections and fresh String operands retired
     // inside an expression all free; an unused declaration costs nothing.

@@ -1,19 +1,22 @@
 // LLVM raw-runtime calls from normalized List facts; no source reconstruction.
 // The runtime copies a pushed or set String element, so a fresh operand the
 // owned-temporary owner retires is freed after the call.
-import "direct_mir_scalar_program_list_owner.pgy";
+import "direct_mir_scalar_program_element_collection_owner.pgy";
 import "direct_mir_scalar_program_llvm_hashmap_owner.pgy";
+import "direct_mir_scalar_program_llvm_set_owner.pgy";
 import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
 
 func DirectMirScalarProgramLlvmListExpressionAt(
     ref facts: DirectMirScalarProgramExpressionSet, node: Int, result: String,
     ref values: Array<String>, retired_edges: Int, graph_start: Int
 ) -> DirectMirScalarProgramLlvmStringExpression {
-    let operation: String = DirectMirScalarProgramListOperation(facts.node_kinds[node]);
-    if operation == "" { return DirectMirScalarProgramLlvmStringExpressionMissing(); }
+    if DirectMirScalarProgramElementCollectionFamily(facts.node_kinds[node]) != "List" {
+        return DirectMirScalarProgramLlvmStringExpressionMissing();
+    }
+    let operation: String = DirectMirScalarProgramElementCollectionOperation(facts.node_kinds[node]);
     let invalid: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmStringExpression(true, false, "", "");
-    if !DirectMirScalarProgramListNodeReady(facts, node) || retired_edges == 1 || retired_edges == 3 { return invalid; }
-    let rows: Array<Int> = DirectMirScalarProgramListArgumentRows(facts, node);
+    if !DirectMirScalarProgramElementCollectionNodeReady(facts, node) || retired_edges == 1 || retired_edges == 3 { return invalid; }
+    let rows: Array<Int> = DirectMirScalarProgramElementCollectionArgumentRows(facts, node);
     var operands: Array<String> = []; var index: Int = 0;
     while index < ArrayLength(rows) {
         let row: Int = rows[index] - graph_start;
@@ -21,7 +24,7 @@ func DirectMirScalarProgramLlvmListExpressionAt(
         ArrayPush(operands, values[row]); index = index + 1;
     }
     let runtime: CollectionListLlvmFact = CollectionListLlvmFactFromTypeName(
-        DirectMirScalarProgramListNodeType(facts, node));
+        DirectMirScalarProgramElementCollectionNodeType(facts, node));
     let function_name: String = CollectionListLlvmFunction(runtime, operation);
     let storage_type: String = CollectionListLlvmStorageType();
     let size: String = "i64 ptrtoint (ptr getelementptr (" + runtime.element_storage_type + ", ptr null, i32 1) to i64)";
@@ -93,6 +96,9 @@ func DirectMirScalarProgramLlvmCollectionProtocolExpressionAt(
     let list: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmListExpressionAt(
         facts, node, result, values, retired_edges, graph_start);
     if list.matched { return list; }
+    let set: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmSetExpressionAt(
+        facts, node, result, values, retired_edges, graph_start);
+    if set.matched { return set; }
     return DirectMirScalarProgramLlvmHashMapExpressionAt(facts, routines, logical_record, routine,
         node, result, values, retired_edges, graph_start);
 }
@@ -100,11 +106,11 @@ func DirectMirScalarProgramLlvmCollectionProtocolExpressionAt(
 func DirectMirScalarProgramLlvmListDeclarations(ref facts: DirectMirScalarProgramExpressionSet) -> String {
     var seen: Array<String> = []; var output: String = ""; var node: Int = 0;
     while node < ArrayLength(facts.node_kinds) {
-        let operation: String = DirectMirScalarProgramListOperation(facts.node_kinds[node]);
-        if operation != "" {
-            if !DirectMirScalarProgramListNodeReady(facts, node) { Die("List declaration has invalid normalized call facts"); }
+        let operation: String = DirectMirScalarProgramElementCollectionOperation(facts.node_kinds[node]);
+        if DirectMirScalarProgramElementCollectionFamily(facts.node_kinds[node]) == "List" {
+            if !DirectMirScalarProgramElementCollectionNodeReady(facts, node) { Die("List declaration has invalid normalized call facts"); }
             let runtime: CollectionListLlvmFact = CollectionListLlvmFactFromTypeName(
-                DirectMirScalarProgramListNodeType(facts, node));
+                DirectMirScalarProgramElementCollectionNodeType(facts, node));
             let declaration: String = CollectionListLlvmDeclaration(runtime, operation);
             var known: Bool = false; var index: Int = 0;
             while index < ArrayLength(seen) {
@@ -119,5 +125,6 @@ func DirectMirScalarProgramLlvmListDeclarations(ref facts: DirectMirScalarProgra
 }
 
 func DirectMirScalarProgramLlvmCollectionProtocolDeclarations(ref facts: DirectMirScalarProgramExpressionSet) -> String {
-    return DirectMirScalarProgramLlvmHashMapDeclarations(facts) + DirectMirScalarProgramLlvmListDeclarations(facts);
+    return DirectMirScalarProgramLlvmHashMapDeclarations(facts) + DirectMirScalarProgramLlvmListDeclarations(facts) +
+        DirectMirScalarProgramLlvmSetDeclarations(facts);
 }

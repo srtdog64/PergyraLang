@@ -1,0 +1,59 @@
+// Raw Set<T> runtime boundary for LLVM (pgy_runtime_lib_raw_set_exports.h and
+// pgy_runtime_lib_set_raw_exports.h). The element type picks the export
+// family: String elements use the copying _string_ exports, an Int element is
+// stored as i32 like the native runtime and crosses i64/i32 here through the
+// generic exports with its element size. Release has no export; Set storage
+// is not freed, as on both native backends.
+import "../../semantic/ast_type_name_canonical_owner.pgy";
+
+struct CollectionSetLlvmFact {
+    ok: Bool;
+    type_name: String;
+    element_type: String;
+    element_llvm_type: String;
+    element_storage_type: String;
+    string_elements: Bool;
+}
+
+func CollectionSetLlvmFactFromTypeName(type_name: String) -> CollectionSetLlvmFact {
+    let missing: CollectionSetLlvmFact = CollectionSetLlvmFact(false, "", "", "", "", false);
+    let shape: SemanticConstructedTypeNameFact = SemanticConstructedTypeNameFactFrom(type_name);
+    if !shape.ok || shape.nominal_base_name != "Set" ||
+        ArrayLength(shape.actual_type_names) != 1 ||
+        SemanticTypeNameContainsUnresolvedUnknown(shape.canonical_name) { return missing; }
+    let element: String = shape.actual_type_names[0];
+    if element == "Int" {
+        return CollectionSetLlvmFact(true, shape.canonical_name, element, "i64", "i32", false);
+    }
+    if element == "String" {
+        return CollectionSetLlvmFact(true, shape.canonical_name, element, "ptr", "ptr", true);
+    }
+    return missing;
+}
+
+// PgySetRaw: data, occupied, count, capacity.
+func CollectionSetLlvmStorageType() -> String { return "{ ptr, ptr, i64, i64 }"; }
+
+func CollectionSetLlvmFunction(fact: CollectionSetLlvmFact, operation: String) -> String {
+    if !fact.ok { Die("Set raw runtime ABI fact is missing"); }
+    if operation == "SetNew" { return "pgy_set_new_raw_export"; }
+    if operation == "SetSize" { return "pgy_set_size_raw_export"; }
+    var word: String = "";
+    if operation == "SetAdd" { word = "add"; }
+    if operation == "SetHas" { word = "has"; }
+    if operation == "SetRemove" { word = "remove"; }
+    if word == "" { Die("Set raw runtime operation is missing"); }
+    if fact.string_elements { return "pgy_set_" + word + "_string_raw_export"; }
+    return "pgy_set_" + word + "_raw_export";
+}
+
+func CollectionSetLlvmDeclaration(fact: CollectionSetLlvmFact, operation: String) -> String {
+    let name: String = CollectionSetLlvmFunction(fact, operation);
+    if operation == "SetNew" { return "declare void @" + name + "(ptr, i64)\n"; }
+    if operation == "SetSize" { return "declare i32 @" + name + "(ptr)\n"; }
+    var result: String = "void";
+    if operation == "SetHas" { result = "i1"; }
+    var parameters: String = "ptr, ptr";
+    if !fact.string_elements { parameters = parameters + ", i64"; }
+    return "declare " + result + " @" + name + "(" + parameters + ")\n";
+}

@@ -484,8 +484,10 @@ def main():
         param = set_string_value_param(document)
         if param is None:
             raise SystemExit("fixture has no value Set<String> parameter")
+        # readonly-ref is an admitted collection-handle carriage; a Set has no
+        # release, so no carriage may move it.
         if kind.endswith("carriage"):
-            param["carriage"] = "readonly-ref"
+            param["carriage"] = "owner-handle"
         elif kind.endswith("pass-shape"):
             param["pass"] = "indirect"
         elif kind.endswith("type"):

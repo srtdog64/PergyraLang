@@ -126,6 +126,14 @@ func DirectMirScalarProgramLiteralEmbeddable(value: String) -> Bool {
     return true;
 }
 
+// Admission-only marker for a record Clone signature. The admission replaces
+// it with the lowered nodes, so an expression set never stores it.
+func DirectMirScalarProgramExprLogicalRecordCloneLowering() -> Int { return 170; }
+func DirectMirScalarProgramExpressionKindStored(kind: Int) -> Bool {
+    return kind >= DirectMirScalarProgramExprLocal() && kind <= DirectMirScalarProgramExpressionKindLast() &&
+        kind != DirectMirScalarProgramExprLogicalRecordCloneLowering();
+}
+
 func DirectMirScalarProgramExpressionSetShapeReady(
     ref facts: DirectMirScalarProgramExpressionSet
 ) -> Bool {
@@ -174,8 +182,7 @@ func DirectMirScalarProgramExpressionSetShapeReady(
         let callable: Int = facts.node_callable_rows[node];
         let runtime_call_abi_id: Int =
             facts.node_runtime_call_abi_ids[node];
-        if kind < DirectMirScalarProgramExprLocal() ||
-            kind > DirectMirScalarProgramExpressionKindLast() ||
+        if !DirectMirScalarProgramExpressionKindStored(kind) ||
             facts.node_types[node] == "" || left >= node || right >= node ||
             left < -1 || right < -1 || local_binding < -1 || param < -1 ||
             member < -1 ||

@@ -4,7 +4,6 @@ import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir_scalar_program_logical_record_value_result_target_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_value_result_target_owner.pgy";
 import "direct_mir_scalar_program_array_int_value_result_fact_owner.pgy";
-import "direct_mir_scalar_program_set_string_value_result_target_owner.pgy";
 import "direct_mir_scalar_program_collection_handle_value_result_target_owner.pgy";
 import "direct_mir_scalar_program_value_result_union_owner.pgy";
 func DirectMirScalarProgramValueResultCarriageReady(
@@ -23,13 +22,11 @@ func DirectMirScalarProgramValueResultCarriageReady(
         plan, target, ordinal);
     let logical_record_array_copyout: Bool =
         DirectMirScalarProgramLogicalRecordArrayValueResultAt(plan, target, ordinal);
-    let set_string_copyout: Bool =
-        DirectMirScalarProgramSetStringValueResultAt(plan, target, ordinal);
     let collection_handle_copyout: Bool =
         DirectMirScalarProgramCollectionHandleValueResultAt(plan, target, ordinal);
     if !scalar_copyout && !array_string_copyout && !array_int_copyout &&
         !array_bool_copyout && !logical_record_copyout &&
-        !logical_record_array_copyout && !set_string_copyout &&
+        !logical_record_array_copyout &&
         !collection_handle_copyout { return false; }
     if facts.node_kinds[argument_node] != DirectMirScalarProgramExprParameter() {
         return true;
@@ -58,8 +55,6 @@ func DirectMirScalarProgramValueResultCarriageReady(
         (logical_record_array_copyout &&
             !DirectMirScalarProgramLogicalRecordArrayValueResultAt(
                 plan, routine, source_ordinal)) ||
-        (set_string_copyout &&
-            !DirectMirScalarProgramSetStringValueResultAt(plan, routine, source_ordinal)) ||
         (collection_handle_copyout &&
             !DirectMirScalarProgramCollectionHandleValueResultAt(plan, routine, source_ordinal)));
 }

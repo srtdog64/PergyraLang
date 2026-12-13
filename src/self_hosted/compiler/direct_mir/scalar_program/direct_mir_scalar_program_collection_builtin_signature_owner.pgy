@@ -56,14 +56,6 @@ func DirectMirScalarProgramCollectionBuiltinSignatureExpected(name: String) -> A
         return ["Int", "String", ToString(
             DirectMirScalarProgramExprToIntString())];
     }
-    if name == "SetNew" { return ["Set<Unknown>", "", ToString(
-        DirectMirScalarProgramExprSetStringNew())]; }
-    if name == "SetAdd" { return ["Void", "Unknown|Unknown", ToString(
-        DirectMirScalarProgramExprSetStringAdd())]; }
-    if name == "SetHas" { return ["Bool", "Unknown|Unknown", ToString(
-        DirectMirScalarProgramExprSetStringHas())]; }
-    if name == "SetSize" { return ["Int", "Unknown", ToString(
-        DirectMirScalarProgramExprSetStringSize())]; }
     return [];
 }
 
@@ -75,62 +67,4 @@ func DirectMirScalarProgramCollectionBuiltinArgumentType(
     }
     if name == "ToInt" { return "String"; }
     return expected;
-}
-
-func DirectMirScalarProgramSetStringBuiltinSelected(
-    name: String, actual_types: Array<String>, expected_type: String
-) -> Bool {
-    if name == "SetNew" {
-        return ArrayLength(actual_types) == 0 && expected_type ==
-            CompilerAbiLayoutSetStringTypeName();
-    }
-    if name == "SetSize" {
-        return (expected_type == "" || expected_type ==
-                CompilerAbiLayoutIntTypeName()) &&
-            ArrayLength(actual_types) <= 1 &&
-            (ArrayLength(actual_types) == 0 || actual_types[0] ==
-                CompilerAbiLayoutSetStringTypeName());
-    }
-    if name != "SetAdd" && name != "SetHas" { return false; }
-    if (name == "SetAdd" && expected_type != "" &&
-            expected_type != CompilerAbiLayoutVoidTypeName()) ||
-            (name == "SetHas" && expected_type != CompilerAbiLayoutBoolTypeName()) ||
-            ArrayLength(actual_types) > 2 { return false; }
-    if ArrayLength(actual_types) > 0 && actual_types[0] !=
-            CompilerAbiLayoutSetStringTypeName() { return false; }
-    if ArrayLength(actual_types) > 1 && actual_types[1] !=
-            CompilerAbiLayoutStringTypeName() { return false; }
-    return true;
-}
-struct DirectMirScalarProgramSetStringBuiltinSignature {
-    let selected: Bool;
-    let return_type: String;
-    let parameter_types: Array<String>;
-}
-func DirectMirScalarProgramSetStringBuiltinSignatureFor(
-    name: String, actual_types: Array<String>, expected_type: String
-) -> DirectMirScalarProgramSetStringBuiltinSignature {
-    let no_parameters: Array<String> = [];
-    if !DirectMirScalarProgramSetStringBuiltinSelected(
-            name, actual_types, expected_type) {
-        return DirectMirScalarProgramSetStringBuiltinSignature(
-            false, "", no_parameters);
-    }
-    if name == "SetNew" {
-        return DirectMirScalarProgramSetStringBuiltinSignature(
-            true, CompilerAbiLayoutSetStringTypeName(), no_parameters);
-    }
-    if name == "SetSize" {
-        let size_parameter_types: Array<String> = [
-            CompilerAbiLayoutSetStringTypeName()];
-        return DirectMirScalarProgramSetStringBuiltinSignature(
-            true, CompilerAbiLayoutIntTypeName(), size_parameter_types);
-    }
-    var return_type: String = CompilerAbiLayoutVoidTypeName();
-    if name == "SetHas" { return_type = CompilerAbiLayoutBoolTypeName(); }
-    let set_parameter_types: Array<String> = [
-        CompilerAbiLayoutSetStringTypeName(),
-        CompilerAbiLayoutStringTypeName()];
-    return DirectMirScalarProgramSetStringBuiltinSignature(
-        true, return_type, set_parameter_types);
 }
