@@ -820,6 +820,7 @@ CODEGEN_SOURCES  = $(CODEGEN_DIR)/c/transpiler_allocator_builtin_emit.c \
                    $(CODEGEN_DIR)/codegen_hashmap_key_policy.c \
                    $(CODEGEN_DIR)/codegen_match_subject_lookup.c \
                    $(CODEGEN_DIR)/codegen_match_variant_policy.c \
+                   $(CODEGEN_DIR)/codegen_type_decl_dependency.c \
                    $(CODEGEN_DIR)/codegen_scalar_arithmetic_policy.c \
                    $(CODEGEN_DIR)/codegen_subject_argument_policy.c \
                    $(CODEGEN_DIR)/codegen_slot_type_policy.c \
@@ -2656,6 +2657,11 @@ native-imported-private-nominal-test-smoke: $(PGY)
 	PGY_NATIVE_BOUNDARY_BACKENDS="$(if $(filter 1,$(LLVM_ENABLED)),c llvm,c)" \
 	"$(BASH)" tests/backend/native_imported_private_nominal_smoke.sh
 
+native-nominal-layout-order-test-smoke: $(PGY)
+	PGY_BIN="$(abspath $(PGY))" \
+	PGY_NATIVE_BOUNDARY_BACKENDS="$(if $(filter 1,$(LLVM_ENABLED)),c llvm,c)" \
+	"$(BASH)" tests/backend/native_nominal_layout_order_smoke.sh
+
 native-string-result-control-ownership-test-smoke: $(PGY)
 	PGY_BIN="$(abspath $(PGY))" \
 	PGY_TEST_BACKENDS="$(if $(filter 1,$(LLVM_ENABLED)),c llvm,c)" \
@@ -2671,12 +2677,14 @@ native-compiler-boundary-regression-test-smoke: \
 	native-match-scrutinee-single-evaluation-test-smoke \
 	native-c-callable-macro-hygiene-test-smoke \
 	native-imported-private-nominal-test-smoke \
+	native-nominal-layout-order-test-smoke \
 	native-string-result-control-ownership-test-smoke
 
 .PHONY: native-match-scrutinee-single-evaluation-test-smoke \
 	native-loop-local-collection-cleanup-test-smoke \
 	native-c-callable-macro-hygiene-test-smoke \
 	native-imported-private-nominal-test-smoke \
+	native-nominal-layout-order-test-smoke \
 	native-string-result-control-ownership-test-smoke \
 	native-compiler-boundary-regression-test-smoke
 

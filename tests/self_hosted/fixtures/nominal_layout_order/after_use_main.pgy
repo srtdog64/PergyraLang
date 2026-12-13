@@ -1,0 +1,59 @@
+// Nominals whose layouts name nominals declared after them. The C type
+// declaration schedule declared them in dependency order; LLVM registered
+// layouts in declaration order and refused the later nominal as
+// unregistered. Both backends now read one dependency owner.
+struct Ledger {
+    let head: Entry;
+    let total: Int;
+}
+
+class Account {
+    let ledger: Ledger;
+    let last: Option<Entry>;
+
+    func Balance(self) -> Int {
+        return self.ledger.total + self.ledger.head.amount;
+    }
+}
+
+// A container of the nominal itself is not a by-value dependency.
+struct Tree {
+    let value: Int;
+    let children: Array<Tree>;
+}
+
+struct Entry {
+    let amount: Int;
+    let note: Mark;
+}
+
+struct Mark {
+    let code: Int;
+}
+
+enum Move {
+    Credit(Entry),
+    Debit(Int),
+    Hold
+}
+
+func Apply(m: Move, base: Int) -> Int {
+    match m {
+        case Credit(e): return base + e.amount + e.note.code;
+        case Debit(n): return base - n;
+        case Hold: return base;
+    }
+}
+
+func Main() -> Void {
+    let ledger: Ledger = Ledger(Entry(7, Mark(2)), 30);
+    Log(ToString(ledger.head.amount + ledger.head.note.code + ledger.total));
+    Log(ToString(Apply(Credit(Entry(5, Mark(1))), 10)));
+    Log(ToString(Apply(Debit(3), 10)));
+    Log(ToString(Apply(Hold, 10)));
+    let account: Account = Account(Ledger(Entry(4, Mark(0)), 20), Some(Entry(1, Mark(1))));
+    Log(ToString(account.Balance()));
+    let leaf: Tree = Tree(3, []);
+    let root: Tree = Tree(1, [leaf]);
+    Log(ToString(root.value + ArrayLength(root.children)));
+}
