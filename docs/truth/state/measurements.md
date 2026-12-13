@@ -13,10 +13,10 @@ It uses the source at `a1608bfb3`, with a 14 GiB address-space limit and
 |---|---|---:|---:|---:|---|
 | `447bb02b…` | W1, producer | 59.59 s | 50.03 s | 5,448,772 | Published the regenerated input |
 | `ee623f63…` | C / LLVM | 106.90 / 106.62 s | 101.65 / 102.57 s | 3,784,092 / 3,783,436 | Exit 1 at scalar CFG readiness 26 |
-| `16d40f2b…`, test profile (main, List locals) | C / LLVM | 565.77 / 561.04 s | 563.22 / 558.32 s | 3,452,796 / 3,452,972 | Same refusal |
-| `945ff2cb…`, test profile (List parameters) | C / LLVM | 563.65 / 560.97 s | 560.84 / 558.16 s | 3,453,640 / 3,454,360 | Same refusal |
+| `945ff2cb…`, test profile (List parameters), 12-14 session | C / LLVM | 571.65 / 570.94 s | 568.63 / 567.23 s | 3,454,104 / 3,454,088 | Same refusal |
+| `375695df…`, test profile (Set, Queue, literals) | C / LLVM | 566.92 / 564.72 s | 564.81 / 561.03 s | 3,453,592 / 3,453,144 | Same refusal |
 
-[Current replay](../evidence/2026-12-12_opaque_zone_call_carriage.md), [test-profile pair](../evidence/2026-12-13_list_general_emitter_parameters.md#drv-2);
+[Current replay](../evidence/2026-12-12_opaque_zone_call_carriage.md), [test-profile pairs](../evidence/2026-12-14_queue_and_literal_general_emitter.md#drv-2) (LLVM: mean of three runs, largest RSS);
 the input's production is in the [earlier replay](../evidence/2026-12-12_intent_clause_fixed_drv2.md).
 The previous input `c5cfa16b…` has separate records for
 [7703](../evidence/2026-12-10_fixed_drv2_input_regenerated_at_a1608bfb3.md),
@@ -25,15 +25,15 @@ The previous input `c5cfa16b…` has separate records for
 
 ## Default-route parity
 
-2,746-program sweep on `b2c3c860c` ([run](../evidence/2026-12-13_list_general_emitter_parameters.md)).
+2,746-program sweep on `4717da2c0` ([run](../evidence/2026-12-14_queue_and_literal_general_emitter.md)).
 Columns cover the 2,028 programs the 2026-11-24 native rows admit.
 
 | Target | Runtime equal | Refused by self-host | Other output | Admitted though native refuses |
 |---|---:|---:|---:|---:|
-| Default C | 1,536 | 489 | 3 | 74 |
-| Default LLVM | 1,127 | 901 | 0 | 42 |
+| Default C | 1,538 | 487 | 3 | 74 |
+| Default LLVM | 1,147 | 881 | 0 | 42 |
 
-`array_destructure.pgy` (LLVM, last column) is a stale native row. `direct_mir_*` sources, general emitter owners included: 763 files, 71,589 lines.
+`array_destructure.pgy` (LLVM, last column) is a stale native row. `direct_mir_*` sources, general emitter owners included: 764 files, 71,918 lines.
 
 ## Self-host compile
 
