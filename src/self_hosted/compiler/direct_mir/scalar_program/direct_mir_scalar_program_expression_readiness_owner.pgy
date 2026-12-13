@@ -31,7 +31,7 @@ import "direct_mir_scalar_program_runtime_value_expression_readiness_owner.pgy";
 import "direct_mir_scalar_program_external_runtime_expression_readiness_owner.pgy";
 import "direct_mir_scalar_program_compiler_artifact_expression_readiness_owner.pgy";
 import "direct_mir_scalar_program_slice_expression_readiness_owner.pgy";
-import "direct_mir_scalar_program_float_literal_readiness_owner.pgy";
+import "direct_mir_scalar_program_floating_expression_owner.pgy";
 import "direct_mir_scalar_program_lane_site_owner.pgy";
 import "direct_mir_scalar_program_option_logical_record_match_kind_owner.pgy";
 import "direct_mir_scalar_program_coalesce_expression_kind_owner.pgy";
@@ -131,6 +131,7 @@ func DirectMirScalarProgramExpressionNodeReady(
             left == -1 && right == -1 && local_binding == -1 && param == -1 && callable == -1;
     }
     if kind == DirectMirScalarProgramExprFloatLiteral() { return DirectMirScalarProgramFloatLiteralNodeReady(facts, node); }
+    if DirectMirScalarProgramFloatingExpressionKind(kind) { return DirectMirScalarProgramFloatingNodeReady(facts, node); }
     if kind == DirectMirScalarProgramExprBoolLiteral() {
         return type_name == CompilerAbiLayoutBoolTypeName() &&
             (literal == "true" || literal == "false") && left == -1 &&

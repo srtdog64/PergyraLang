@@ -26,21 +26,15 @@ func DirectMirScalarCfgProgramLlvmLogOperation(
     } else if plan.program.expressions.node_types[root] == CompilerAbiLayoutFloatTypeName() {
         format_name = "@.pgy.scalar.cfg.float.format";
         line_format = StringRuntimeCFloatLineFormat();
+        // A variadic argument passes a Float widened to double, as C does.
         value_type = "double";
+        log_value = "%pgy.log.float." + ToString(operation);
+        output = output + "  " + log_value + " = fpext float " + expression.value + " to double\n";
     } else if plan.program.expressions.node_types[root] == CompilerAbiLayoutBoolTypeName() {
         log_value = "%pgy.log.bool." + ToString(operation);
         output = output + "  " + log_value + " = select i1 " + expression.value +
             ", ptr @.pgy.log.true, ptr @.pgy.log.false\n";
     }
     let format_size: Int = DirectMirScalarLlvmFormatByteCount(line_format);
-    output = Concat(output, "  call i32 (ptr, ...) @");
-    output = Concat(output, formatted_print.symbol);
-    output = Concat(output, "(ptr getelementptr inbounds ([");
-    output = Concat(output, ToString(format_size));
-    output = Concat(output, " x i8], ptr ");
-    output = Concat(output, format_name);
-    output = Concat(output, ", i64 0, i64 0), ");
-    output = Concat(output, value_type);
-    output = Concat(output, " ");
-    return Concat(output, Concat(log_value, ")\n"));
+    return output + "  call i32 (ptr, ...) @${formatted_print.symbol}(ptr getelementptr inbounds ([${format_size} x i8], ptr ${format_name}, i64 0, i64 0), ${value_type} ${log_value})\n";
 }

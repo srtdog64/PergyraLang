@@ -2,6 +2,7 @@
 
 import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
 import "../../abi_layout_row_owner.pgy";
+import "direct_mir_scalar_program_c_floating_expression_owner.pgy";
 
 func DirectMirScalarProgramCNumericCastExpressionValue(
     kind: Int, left: String

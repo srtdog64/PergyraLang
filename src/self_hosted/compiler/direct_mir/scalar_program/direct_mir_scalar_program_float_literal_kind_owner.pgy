@@ -7,7 +7,7 @@ func DirectMirScalarProgramFloatLiteralPayloadReady(value: String) -> Bool {
     if length < 2 { return false; }
     var row: Int = 0;
     if CharCode(value, length, 0) == 45 { row = 1; }
-    if row >= length { return false; }
+    if row >= length || CharCode(value, length, row) < 48 || CharCode(value, length, row) > 57 { return false; }
     var seen_dot: Bool = false;
     var seen_digit: Bool = false;
     while row < length {

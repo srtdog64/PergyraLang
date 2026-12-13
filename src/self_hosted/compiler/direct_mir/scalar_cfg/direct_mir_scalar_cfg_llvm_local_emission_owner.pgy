@@ -71,9 +71,9 @@ func DirectMirScalarCfgLlvmLocalDeclarationsInRange(
                 " = alloca i1, align 1\n  store i1 false, ptr %pgy.local."
             );
         } else if plan.local_types[row] == CompilerAbiLayoutFloatTypeName() {
-            llvm_type = "double";
+            llvm_type = "float";
             output = Concat(output,
-                " = alloca double, align 8\n  store double 0.0, ptr %pgy.local."
+                " = alloca float, align 8\n  store float 0.0, ptr %pgy.local."
             );
         } else if plan.local_types[row] ==
                 CompilerAbiLayoutArrayStringTypeName() {

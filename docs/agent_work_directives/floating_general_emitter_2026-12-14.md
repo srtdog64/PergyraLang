@@ -1,0 +1,84 @@
+# Float and Double values on the general MIR emitter (2026-12-14)
+
+Status: ACTIVE. Base revision `0576ad4db`. One agent, branch `float-ge`.
+Outputs are implementation candidates; the integration gate below decides.
+
+## Objective card
+
+- Objective: the general MIR emitter (scalar program route, C and LLVM)
+  admits `Float` and `Double` values with output equal to the native
+  compiler: arithmetic, negation, comparison, `Log`, `ToString`,
+  conversions and the math builtins, then Float elements.
+- Measured start (sweep `lit3` on `4717da2c0`): 66 programs mention `Float`,
+  `Double` or a decimal literal; native admits 53. Default C: 36 equal,
+  17 refused. General LLVM: 11 equal, 42 refused. The first refusal is
+  `expression-kind` at a Float operator or `builtin-call` at a Float
+  builtin.
+- Priority: semantic identity (the MIR ABI row fixes the width: `Float` is
+  f32 and `Double` f64 on both native backends), one operator family per
+  ABI row, fail-closed refusal for every shape a slice does not emit,
+  behavioural negative gate, then patch size.
+- Fact owners: MIR `abi-type` rows and graph node kinds; the ABI layout
+  rows give the C value type; `floating_text_runtime_owner.pgy` gives the
+  `%g` text native's `pgy_float_to_string`/`pgy_double_to_string` print.
+- Last consumers: the scalar program C and LLVM expression emitters, the
+  scalar-CFG local and Log emitters.
+- Forbidden: a per-program route, a type table beside the ABI rows,
+  computing Float arithmetic in double on one backend, falling back to the
+  round trip once the scalar route claims a program.
+
+## Found before the change
+
+The route already admits Float literals, locals, formals, results and
+`Log`. The LLVM emitter stores Float as `double` while both native
+backends use f32 and the general C emitter uses `float`. The general C
+emitter writes a Float literal as its bare decimal text, a C `double`, where
+native C writes `((float)<value>)`. Neither shows in output today because no
+Float operator is admitted; both would once one is.
+
+## Slices
+
+- 6a, operators: `+ - * /`, unary `-` and the six comparisons on two
+  operands of one floating row. One kind per operator for both rows; the
+  node's ABI row picks `float` or `double`. LLVM uses `fadd`/`fsub`/
+  `fmul`/`fdiv`/`fneg` and the predicates native LLVM uses (`oeq`, `one`,
+  `olt`, `ole`, `ogt`, `oge`); C writes the operators. Float becomes f32 on
+  LLVM: storage, formals, results, a literal as `fptrunc double <text> to
+  float`, and `fpext` before the variadic print. C writes a Float literal as
+  `((float)<text>)`. Refused by name: mixed `Float`/`Int` or `Float`/`Double`
+  operands, `%` on floats.
+- 6b, text: `ToString` of Float and Double as a fresh String, one runtime
+  ABI row each (generated helper, `%g` of the value widened to double).
+- 6c, Double and conversions: Double locals, formals, results and `Log`;
+  `ToFloat`, `ToInt`, `Double(...)` and `as` casts between Int, Long, Float
+  and Double with native's rounding.
+- 6d, math builtins on Float: `Sqrt`, `Pow`, `Abs`, `Floor`, `Ceil`,
+  `Round`, `Min`, `Max`, `Clamp`, the trigonometric functions, `Exp`,
+  `MathLog`, `Log2`, `Log10`.
+- 6e, elements: Float and Double in Arrays, record fields and collections.
+
+## Slice notes
+
+- 6a (branch `float-ge`): the Float mini-sweep moves `float_signature`,
+  `float_arith_chain` and `float_compare_branches` from refused to equal on
+  general LLVM (14 equal, 39 refused); default C does not move (36/17) and
+  no equal program moves. The compound assignments (`+=` and the rest)
+  already reach the general emitter through
+  `mir_compound_arithmetic_projection_owner.pgy`, which now writes
+  `f<op> float`; default C's round trip still refuses a Float compound
+  assignment, so the gate runs that program on the other four legs.
+- NaN is left out of the gates: native C's `!=` is true on a NaN operand,
+  native LLVM's `fcmp one` is false. The general emitters follow their own
+  native backend; the two natives disagree with each other.
+- A Float literal reaches LLVM only with a digit before the point: the
+  literal kind requires one, since `fptrunc double .5` is not LLVM syntax.
+
+## Gates
+
+- Mini-sweep after each slice: the 53 programs native admits, C and LLVM,
+  against native output; no previously equal program may move.
+- Collection-style gate `direct_mir_general_route_floating_value_owner.sh`:
+  positives equal on native C, native LLVM, general C and general LLVM;
+  each slice's out-of-scope shapes refused by name.
+- Integration: `make ci-push-linux` all, full driver bootstrap gen2==gen3,
+  full sweep and the quiet DRV-2 pair, before push.

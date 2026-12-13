@@ -1,0 +1,44 @@
+// LLVM text of a Float literal and of the Float and Double operators. A Float
+// value is an f32 register and a Double value an f64 one, as on native LLVM;
+// the comparisons use the ordered predicates native LLVM uses. Readiness has
+// admitted the node, so a node this owner cannot spell is a broken invariant.
+import "direct_mir_scalar_program_floating_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_llvm_type_owner.pgy";
+
+func DirectMirScalarProgramLlvmFloatingOpcode(kind: Int) -> String {
+    if kind == DirectMirScalarProgramExprFloatingAdd() { return "fadd"; }
+    if kind == DirectMirScalarProgramExprFloatingSubtract() { return "fsub"; }
+    if kind == DirectMirScalarProgramExprFloatingMultiply() { return "fmul"; }
+    if kind == DirectMirScalarProgramExprFloatingDivide() { return "fdiv"; }
+    if kind == DirectMirScalarProgramExprFloatingEqual() { return "fcmp oeq"; }
+    if kind == DirectMirScalarProgramExprFloatingNotEqual() { return "fcmp one"; }
+    if kind == DirectMirScalarProgramExprFloatingLess() { return "fcmp olt"; }
+    if kind == DirectMirScalarProgramExprFloatingLessEqual() { return "fcmp ole"; }
+    if kind == DirectMirScalarProgramExprFloatingGreater() { return "fcmp ogt"; }
+    if kind == DirectMirScalarProgramExprFloatingGreaterEqual() { return "fcmp oge"; }
+    return "";
+}
+
+func DirectMirScalarProgramLlvmFloatingInstructions(
+    ref expressions: DirectMirScalarProgramExpressionSet, node: Int,
+    result: String, left: String, right: String
+) -> String {
+    let kind: Int = expressions.node_kinds[node];
+    // The literal's decimal text is read as a double and rounded to f32: the
+    // value native LLVM's f32 constant of the parsed double holds.
+    if kind == DirectMirScalarProgramExprFloatLiteral() {
+        return "  " + result + " = fptrunc double " + expressions.node_literals[node] + " to float\n";
+    }
+    let left_node: Int = expressions.node_lefts[node];
+    if !DirectMirScalarProgramFloatingExpressionKind(kind) || left_node < 0 || left_node >= node || left == "" {
+        Die("direct MIR scalar LLVM floating node is invalid");
+    }
+    let operand_type: String = DirectMirScalarProgramLlvmType(expressions.node_types[left_node]);
+    if operand_type != "float" && operand_type != "double" { Die("direct MIR scalar LLVM floating operand is invalid"); }
+    if kind == DirectMirScalarProgramExprFloatingNegate() {
+        return "  " + result + " = fneg " + operand_type + " " + left + "\n";
+    }
+    if right == "" { Die("direct MIR scalar LLVM floating operand is invalid"); }
+    return "  " + result + " = " + DirectMirScalarProgramLlvmFloatingOpcode(kind) + " " + operand_type + " " + left + ", " + right + "\n";
+}

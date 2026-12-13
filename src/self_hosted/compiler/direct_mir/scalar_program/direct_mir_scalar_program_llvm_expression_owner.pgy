@@ -268,9 +268,10 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
             value = Concat("@pgy.scalar.routine.", ToString(expressions.node_callable_rows[node]));
         } else if kind == DirectMirScalarProgramExprIntLiteral() || kind ==
                 DirectMirScalarProgramExprLongLiteral() ||
-                kind == DirectMirScalarProgramExprFloatLiteral() ||
                 kind == DirectMirScalarProgramExprBoolLiteral() {
             value = expressions.node_literals[node];
+        } else if DirectMirScalarProgramFloatingNodeKind(kind) {
+            node_instructions = DirectMirScalarProgramLlvmFloatingInstructions(expressions, node, result, left, right); value = result;
         } else if kind == DirectMirScalarProgramExprPayloadFreeEnumVariant() {
             value = ToString(expressions.node_member_ordinals[node]);
         } else if kind == DirectMirScalarProgramExprStringLiteral() {

@@ -25,7 +25,7 @@ func DirectMirScalarProgramLlvmType(type_name: String) -> String {
     if type_name == "Void" { return "void"; }
     if type_name == CompilerAbiLayoutIntTypeName() { return "i64"; }
     if type_name == CompilerAbiLayoutLongTypeName() { return "i64"; }
-    if type_name == CompilerAbiLayoutFloatTypeName() { return "double"; }
+    if type_name == CompilerAbiLayoutFloatTypeName() { return "float"; }
     if type_name == CompilerAbiLayoutBoolTypeName() { return "i1"; }
     if type_name == CompilerAbiLayoutStringTypeName() { return "ptr"; }
     if type_name == CompilerAbiLayoutArrayStringTypeName() {

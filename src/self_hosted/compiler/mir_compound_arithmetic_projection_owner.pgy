@@ -65,7 +65,7 @@ func MirCompoundArithmeticLlvm(type_name: String, operation: Int,
     }
     if type_name == "Long" { return "  ${result} = ${opcode} i64 ${left}, ${right}\n"; }
     if type_name == "Float" {
-        return "  ${result}.left = fptrunc double ${left} to float\n  ${result}.right = fptrunc double ${right} to float\n  ${result}.value = f${opcode} float ${result}.left, ${result}.right\n  ${result} = fpext float ${result}.value to double\n";
+        return "  ${result} = f${opcode} float ${left}, ${right}\n";
     }
     Die("compound arithmetic scalar type is invalid"); return "";
 }

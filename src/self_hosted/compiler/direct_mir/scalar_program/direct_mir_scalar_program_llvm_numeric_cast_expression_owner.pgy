@@ -3,6 +3,7 @@
 
 import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
 import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_llvm_floating_expression_owner.pgy";
 
 func DirectMirScalarProgramLlvmNumericCastExpressionAt(
     kind: Int, result: String, left: String

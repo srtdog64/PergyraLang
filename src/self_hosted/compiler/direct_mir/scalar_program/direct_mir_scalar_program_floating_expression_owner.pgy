@@ -1,0 +1,73 @@
+// Admits the Float and Double operators: + - * / and unary - on one floating
+// row, and the six comparisons of two operands of one row. Mixed rows (Float
+// with Int or with Double) and % are not admitted.
+import "../scalar_cfg/direct_mir_scalar_cfg_expression_base_owner.pgy";
+import "direct_mir_scalar_program_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_expression_kind_fact_owner.pgy";
+import "direct_mir_scalar_program_floating_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_float_literal_readiness_owner.pgy";
+
+func DirectMirScalarProgramFloatingTypeName(type_name: String) -> Bool {
+    return type_name == CompilerAbiLayoutFloatTypeName() ||
+        type_name == CompilerAbiLayoutDoubleTypeName();
+}
+
+func DirectMirScalarProgramFloatingOperatorKind(source_kind: Int) -> Int {
+    if source_kind == AstExpressionNodeAdd() { return DirectMirScalarProgramExprFloatingAdd(); }
+    if source_kind == AstExpressionNodeSubtract() { return DirectMirScalarProgramExprFloatingSubtract(); }
+    if source_kind == AstExpressionNodeMultiply() { return DirectMirScalarProgramExprFloatingMultiply(); }
+    if source_kind == AstExpressionNodeDivide() { return DirectMirScalarProgramExprFloatingDivide(); }
+    if source_kind == AstExpressionNodeEquality() { return DirectMirScalarProgramExprFloatingEqual(); }
+    if source_kind == AstExpressionNodeInequality() { return DirectMirScalarProgramExprFloatingNotEqual(); }
+    if source_kind == AstExpressionNodeLess() { return DirectMirScalarProgramExprFloatingLess(); }
+    if source_kind == AstExpressionNodeLessEqual() { return DirectMirScalarProgramExprFloatingLessEqual(); }
+    if source_kind == AstExpressionNodeGreater() { return DirectMirScalarProgramExprFloatingGreater(); }
+    if source_kind == AstExpressionNodeGreaterEqual() { return DirectMirScalarProgramExprFloatingGreaterEqual(); }
+    return 0;
+}
+
+func DirectMirScalarProgramFloatingExpressionKindFact(
+    source_kind: Int, left_type: String, right_type: String, arity: Int
+) -> DirectMirScalarProgramExpressionKindFact {
+    let invalid: DirectMirScalarProgramExpressionKindFact =
+        DirectMirScalarProgramExpressionKindFactInvalid();
+    if !DirectMirScalarProgramFloatingTypeName(left_type) { return invalid; }
+    // The fact keeps its own copy of the borrowed type name.
+    let row: String = Concat("", left_type);
+    if source_kind == AstExpressionNodeNegate() && arity == 1 {
+        return DirectMirScalarProgramExpressionKindFact(
+            true, DirectMirScalarProgramExprFloatingNegate(), row, "");
+    }
+    if arity != 2 || right_type != left_type { return invalid; }
+    let kind: Int = DirectMirScalarProgramFloatingOperatorKind(source_kind);
+    if kind == 0 { return invalid; }
+    if DirectMirScalarProgramFloatingComparisonKind(kind) {
+        return DirectMirScalarProgramExpressionKindFact(
+            true, kind, CompilerAbiLayoutBoolTypeName(), "");
+    }
+    return DirectMirScalarProgramExpressionKindFact(true, kind, row, "");
+}
+
+func DirectMirScalarProgramFloatingNodeReady(
+    ref facts: DirectMirScalarProgramExpressionSet, node: Int
+) -> Bool {
+    let kind: Int = facts.node_kinds[node];
+    let left: Int = facts.node_lefts[node];
+    let right: Int = facts.node_rights[node];
+    if !DirectMirScalarProgramFloatingExpressionKind(kind) ||
+        left < 0 || left >= node || facts.node_local_rows[node] != -1 ||
+        facts.node_parameter_ordinals[node] != -1 ||
+        facts.node_callable_rows[node] != -1 || facts.node_literals[node] != "" {
+        return false;
+    }
+    let row: String = facts.node_types[left];
+    if !DirectMirScalarProgramFloatingTypeName(row) { return false; }
+    if kind == DirectMirScalarProgramExprFloatingNegate() {
+        return right == -1 && facts.node_types[node] == row;
+    }
+    if right < 0 || right >= node || facts.node_types[right] != row { return false; }
+    if DirectMirScalarProgramFloatingComparisonKind(kind) {
+        return facts.node_types[node] == CompilerAbiLayoutBoolTypeName();
+    }
+    return facts.node_types[node] == row;
+}

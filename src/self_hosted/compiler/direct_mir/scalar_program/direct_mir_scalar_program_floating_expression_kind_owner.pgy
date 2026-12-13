@@ -1,0 +1,31 @@
+// Stable identity of the Float and Double operators. One kind per operator
+// serves both rows; the operand's ABI row (Float is f32, Double f64 on both
+// native backends) picks the width.
+import "direct_mir_scalar_program_float_literal_kind_owner.pgy";
+
+func DirectMirScalarProgramExprFloatingAdd() -> Int { return 185; }
+func DirectMirScalarProgramExprFloatingSubtract() -> Int { return 186; }
+func DirectMirScalarProgramExprFloatingMultiply() -> Int { return 187; }
+func DirectMirScalarProgramExprFloatingDivide() -> Int { return 188; }
+func DirectMirScalarProgramExprFloatingNegate() -> Int { return 189; }
+func DirectMirScalarProgramExprFloatingEqual() -> Int { return 190; }
+func DirectMirScalarProgramExprFloatingNotEqual() -> Int { return 191; }
+func DirectMirScalarProgramExprFloatingLess() -> Int { return 192; }
+func DirectMirScalarProgramExprFloatingLessEqual() -> Int { return 193; }
+func DirectMirScalarProgramExprFloatingGreater() -> Int { return 194; }
+func DirectMirScalarProgramExprFloatingGreaterEqual() -> Int { return 195; }
+
+func DirectMirScalarProgramFloatingExpressionKind(kind: Int) -> Bool {
+    return kind >= DirectMirScalarProgramExprFloatingAdd() &&
+        kind <= DirectMirScalarProgramExprFloatingGreaterEqual();
+}
+
+// A Float literal or a floating operator: the nodes the floating emitters own.
+func DirectMirScalarProgramFloatingNodeKind(kind: Int) -> Bool {
+    return kind == DirectMirScalarProgramExprFloatLiteral() || DirectMirScalarProgramFloatingExpressionKind(kind);
+}
+
+func DirectMirScalarProgramFloatingComparisonKind(kind: Int) -> Bool {
+    return kind >= DirectMirScalarProgramExprFloatingEqual() &&
+        kind <= DirectMirScalarProgramExprFloatingGreaterEqual();
+}

@@ -70,10 +70,12 @@ func DirectMirScalarProgramCExpressionValues(
         var value: String = "";
         let slice_value: Option<String> = DirectMirScalarProgramCSliceExpression(kind, expressions.node_types[node], left_type, left, right, arguments);
         let cast_value: Option<String> = DirectMirScalarProgramCNumericCastExpressionValue(kind, left);
+        let floating_value: Option<String> = DirectMirScalarProgramCFloatingExpression(kind, left, right, expressions.node_literals[node]);
         let hashmap_value: Option<String> = DirectMirScalarProgramCCollectionProtocolExpressionAt(expressions, node, arguments, retire[node - start]);
         if IsSome(hashmap_value) { value = UnwrapOption(hashmap_value);
         } else if IsSome(slice_value) { value = UnwrapOption(slice_value);
         } else if IsSome(cast_value) { value = UnwrapOption(cast_value);
+        } else if IsSome(floating_value) { value = UnwrapOption(floating_value);
         } else if kind == DirectMirScalarProgramExprIdentityCellConstructor() ||
                 kind == DirectMirScalarProgramExprIdentityCellMember() {
             var type_name: String = expressions.node_types[node];
@@ -106,8 +108,6 @@ func DirectMirScalarProgramCExpressionValues(
                 ordinal, value);
         } else if kind == DirectMirScalarProgramExprIntLiteral() || kind == DirectMirScalarProgramExprLongLiteral() {
             value = Concat(expressions.node_literals[node], "LL"); if value == "-9223372036854775808LL" { value = "(-9223372036854775807LL - 1LL)"; }
-        } else if kind == DirectMirScalarProgramExprFloatLiteral() {
-            value = expressions.node_literals[node];
         } else if kind == DirectMirScalarProgramExprBoolLiteral() {
             value = expressions.node_literals[node];
         } else if kind == DirectMirScalarProgramExprPayloadFreeEnumVariant() {
