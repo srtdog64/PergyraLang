@@ -24,7 +24,7 @@ func DirectMirScalarProgramCallableParameterRolePlanFromSignatureWithReferencedE
     var logical_record_value_result_count: Int = 0;
     var logical_record_array_value_result_count: Int = 0;
     var logical_record_array_value_count: Int = 0;
-    var hashmap_parameter_count: Int = 0;
+    var collection_handle_parameter_count: Int = 0;
     var abi_value_count: Int = 0;
     var payload_free_enum_count: Int = 0;
     var payload_enum_count: Int = 0;
@@ -52,7 +52,7 @@ func DirectMirScalarProgramCallableParameterRolePlanFromSignatureWithReferencedE
                 signature, ordinal, logical_record);
         let logical_record_array_value: Bool = DirectMirScalarProgramLogicalRecordArrayValueParameterReady(
             signature, ordinal, logical_record);
-        let hashmap_parameter: Bool = DirectMirScalarProgramHashMapParameterReady(signature, ordinal);
+        let collection_handle_parameter: Bool = DirectMirScalarProgramCollectionHandleParameterReady(signature, ordinal);
         let abi_value: Bool =
             DirectMirScalarProgramAbiValueParameterReady(
                 signature, ordinal);
@@ -88,7 +88,7 @@ func DirectMirScalarProgramCallableParameterRolePlanFromSignatureWithReferencedE
         if logical_record_value_result { claim_count = claim_count + 1; }
         if logical_record_array_value_result { claim_count = claim_count + 1; }
         if logical_record_array_value { claim_count = claim_count + 1; }
-        if hashmap_parameter { claim_count = claim_count + 1; }
+        if collection_handle_parameter { claim_count = claim_count + 1; }
         if abi_value { claim_count = claim_count + 1; }
         if payload_free_enum_parameter { claim_count = claim_count + 1; }
         if payload_enum { claim_count = claim_count + 1; }
@@ -117,7 +117,7 @@ func DirectMirScalarProgramCallableParameterRolePlanFromSignatureWithReferencedE
             logical_record_array_value_count =
                 logical_record_array_value_count + 1;
         }
-        if hashmap_parameter { hashmap_parameter_count = hashmap_parameter_count + 1; }
+        if collection_handle_parameter { collection_handle_parameter_count = collection_handle_parameter_count + 1; }
         if abi_value {
             abi_value_count = abi_value_count + 1;
         }
@@ -147,7 +147,7 @@ func DirectMirScalarProgramCallableParameterRolePlanFromSignatureWithReferencedE
             logical_record_value_result_count,
             logical_record_array_value_result_count,
             logical_record_array_value_count,
-            hashmap_parameter_count,
+            collection_handle_parameter_count,
             abi_value_count, payload_free_enum_count,
             payload_enum_count,
             plain_array_value_result_count, array_string_value_result_count,

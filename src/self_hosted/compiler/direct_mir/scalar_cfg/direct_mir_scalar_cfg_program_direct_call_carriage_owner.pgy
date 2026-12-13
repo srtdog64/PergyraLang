@@ -54,8 +54,8 @@ func DirectMirScalarCfgProgramDirectCallCarriageReady(ref plan: DirectMirScalarC
             plan.program.logical_record.identity_cells, plan.routines.parameter_types[parameter_row], carriage);
         let readonly_array: Bool = DirectMirScalarProgramArrayReadonlyRefAt(
             plan.routines, plan.program.logical_record, target, ordinal);
-        let readonly_hashmap: Bool =
-            DirectMirScalarProgramHashMapParameterCarriageReady(
+        let readonly_handle: Bool =
+            DirectMirScalarProgramCollectionHandleParameterCarriageReady(
                 plan.routines.parameter_types[parameter_row], carriage);
         let readonly_payload_free_enum: Bool =
             DirectMirScalarProgramPayloadFreeEnumReadonlyRefAt(
@@ -68,7 +68,7 @@ func DirectMirScalarCfgProgramDirectCallCarriageReady(ref plan: DirectMirScalarC
         let readonly_value: Bool = DirectMirScalarProgramReadonlyValueTargetAt(
             plan.routines, target, ordinal);
         if !readonly_array && !readonly_string && !readonly_cell &&
-            !readonly_hashmap && !readonly_payload_free_enum &&
+            !readonly_handle && !readonly_payload_free_enum &&
             !readonly_payload_enum && !readonly_value &&
             !DirectMirScalarProgramResourceSlotTypeReady(plan.routines.parameter_types[parameter_row]) &&
             !DirectMirScalarProgramLogicalRecordTypeReady(plan.program.logical_record,

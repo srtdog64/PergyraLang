@@ -5,7 +5,7 @@ import "direct_mir_scalar_program_logical_record_value_result_target_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_value_result_target_owner.pgy";
 import "direct_mir_scalar_program_array_int_value_result_fact_owner.pgy";
 import "direct_mir_scalar_program_set_string_value_result_target_owner.pgy";
-import "direct_mir_scalar_program_hashmap_value_result_target_owner.pgy";
+import "direct_mir_scalar_program_collection_handle_value_result_target_owner.pgy";
 import "direct_mir_scalar_program_value_result_union_owner.pgy";
 func DirectMirScalarProgramValueResultCarriageReady(
     ref plan: DirectMirScalarCfgGraphPlan,
@@ -25,12 +25,12 @@ func DirectMirScalarProgramValueResultCarriageReady(
         DirectMirScalarProgramLogicalRecordArrayValueResultAt(plan, target, ordinal);
     let set_string_copyout: Bool =
         DirectMirScalarProgramSetStringValueResultAt(plan, target, ordinal);
-    let hashmap_copyout: Bool =
-        DirectMirScalarProgramHashMapValueResultAt(plan, target, ordinal);
+    let collection_handle_copyout: Bool =
+        DirectMirScalarProgramCollectionHandleValueResultAt(plan, target, ordinal);
     if !scalar_copyout && !array_string_copyout && !array_int_copyout &&
         !array_bool_copyout && !logical_record_copyout &&
         !logical_record_array_copyout && !set_string_copyout &&
-        !hashmap_copyout { return false; }
+        !collection_handle_copyout { return false; }
     if facts.node_kinds[argument_node] != DirectMirScalarProgramExprParameter() {
         return true;
     }
@@ -39,7 +39,7 @@ func DirectMirScalarProgramValueResultCarriageReady(
     let row: Int = plan.routines.parameter_starts[routine] + source_ordinal;
     if plan.routines.parameter_carriages[row] == "value" &&
         (scalar_copyout || array_int_copyout || logical_record_copyout) { return true; }
-    if (array_int_copyout || logical_record_copyout || hashmap_copyout) &&
+    if (array_int_copyout || logical_record_copyout || collection_handle_copyout) &&
         DirectMirScalarProgramOwnedFrameParameterAt(
             plan.routines, plan.program.logical_record, routine, source_ordinal) { return true; }
     return !((scalar_copyout &&
@@ -60,6 +60,6 @@ func DirectMirScalarProgramValueResultCarriageReady(
                 plan, routine, source_ordinal)) ||
         (set_string_copyout &&
             !DirectMirScalarProgramSetStringValueResultAt(plan, routine, source_ordinal)) ||
-        (hashmap_copyout &&
-            !DirectMirScalarProgramHashMapValueResultAt(plan, routine, source_ordinal)));
+        (collection_handle_copyout &&
+            !DirectMirScalarProgramCollectionHandleValueResultAt(plan, routine, source_ordinal)));
 }

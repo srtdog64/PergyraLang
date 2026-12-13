@@ -1,23 +1,20 @@
-// HashMap callable carriage and value-result copy-in/copy-out lifecycle.
+// Collection-handle callable carriage and value-result copy-in/copy-out
+// lifecycle. Each row spells its own handle type (HashMap or List).
 
 import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir_scalar_program_scalar_value_result_storage_owner.pgy";
-import "direct_mir_scalar_program_hashmap_value_result_target_owner.pgy";
-import "../../../codegen/runtime_abi/hashmap_runtime_owner.pgy";
-import "../../../codegen/runtime_abi/hashmap_llvm_runtime_owner.pgy";
+import "direct_mir_scalar_program_collection_handle_value_result_target_owner.pgy";
 
-func DirectMirScalarProgramCHashMapValueResultCopyIn(
+func DirectMirScalarProgramCCollectionHandleValueResultCopyIn(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int
 ) -> String {
     var output: String = "";
     var ordinal: Int = 0;
     while ordinal < plan.routines.parameter_counts[routine] {
-        if DirectMirScalarProgramHashMapValueResultAt(plan, routine, ordinal) {
+        if DirectMirScalarProgramCollectionHandleValueResultAt(plan, routine, ordinal) {
             let row: Int = plan.routines.parameter_starts[routine] + ordinal;
-            let fact: CollectionHashMapRuntimeFact =
-                CollectionHashMapRuntimeFactFromTypeName(
-                    plan.routines.parameter_types[row]);
-            output = output + "    " + fact.c_value_type +
+            output = output + "    " +
+                DirectMirScalarProgramCollectionHandleCValueType(plan.routines.parameter_types[row]) +
                 " pgy_param_" + ToString(ordinal) + " = *pgy_param_" +
                 ToString(ordinal) + "_mutref;\n";
         }
@@ -26,13 +23,13 @@ func DirectMirScalarProgramCHashMapValueResultCopyIn(
     return output;
 }
 
-func DirectMirScalarProgramCHashMapValueResultCopyOut(
+func DirectMirScalarProgramCCollectionHandleValueResultCopyOut(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int
 ) -> String {
     var output: String = "";
     var ordinal: Int = 0;
     while ordinal < plan.routines.parameter_counts[routine] {
-        if DirectMirScalarProgramHashMapValueResultAt(plan, routine, ordinal) {
+        if DirectMirScalarProgramCollectionHandleValueResultAt(plan, routine, ordinal) {
             let local_row: Int =
                 DirectMirScalarProgramParameterValueResultLocalRow(
                     plan, routine, ordinal);
@@ -48,17 +45,18 @@ func DirectMirScalarProgramCHashMapValueResultCopyOut(
     return output;
 }
 
-func DirectMirScalarProgramLlvmHashMapParameterCopyIn(
+func DirectMirScalarProgramLlvmCollectionHandleParameterCopyIn(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int
 ) -> String {
     var output: String = "";
     var ordinal: Int = 0;
-    let type_name: String = CollectionHashMapLlvmStorageType();
     while ordinal < plan.routines.parameter_counts[routine] {
         let row: Int = plan.routines.parameter_starts[routine] + ordinal;
-        if DirectMirScalarProgramHashMapParameterCarriageReady(
+        if DirectMirScalarProgramCollectionHandleParameterCarriageReady(
                 plan.routines.parameter_types[row],
                 plan.routines.parameter_carriages[row]) {
+            let type_name: String = DirectMirScalarProgramCollectionHandleLlvmStorageType(
+                plan.routines.parameter_types[row]);
             let spelling: String = ToString(ordinal);
             output = output + "  %pgy.param." + spelling +
                 ".local = alloca " + type_name + ", align 8\n";
@@ -81,14 +79,16 @@ func DirectMirScalarProgramLlvmHashMapParameterCopyIn(
     return output;
 }
 
-func DirectMirScalarProgramLlvmHashMapValueResultCopyOut(
+func DirectMirScalarProgramLlvmCollectionHandleValueResultCopyOut(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int, exit_block: Int
 ) -> String {
     var output: String = "";
     var ordinal: Int = 0;
-    let type_name: String = CollectionHashMapLlvmStorageType();
     while ordinal < plan.routines.parameter_counts[routine] {
-        if DirectMirScalarProgramHashMapValueResultAt(plan, routine, ordinal) {
+        if DirectMirScalarProgramCollectionHandleValueResultAt(plan, routine, ordinal) {
+            let row: Int = plan.routines.parameter_starts[routine] + ordinal;
+            let type_name: String = DirectMirScalarProgramCollectionHandleLlvmStorageType(
+                plan.routines.parameter_types[row]);
             let spelling: String = ToString(ordinal);
             let local_row: Int =
                 DirectMirScalarProgramParameterValueResultLocalRow(

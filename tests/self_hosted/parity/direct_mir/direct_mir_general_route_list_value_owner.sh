@@ -1,16 +1,20 @@
 #!/usr/bin/env bash
-# The general direct-MIR route emits routine-local List<Int> and List<String>
-# values: ListNew, ListPush, ListGet, ListSet, ListRemove, ListSize and
-# `for x in xs`. The general LLVM route refused every List program before.
+# The general direct-MIR route emits List<Int> and List<String> values:
+# ListNew, ListPush, ListGet, ListSet, ListRemove, ListSize and `for x in xs`
+# on routine locals, List parameters by value and `inout`, and List results.
+# The general LLVM route refused every List program, parameter and result
+# before.
 # Each positive runs on native C/LLVM, the default C/LLVM routes and the
 # general emitter's C backend with the same stdout, and the general emitter's
 # C runs under ASan with no freed-memory access: ListSet and ListRemove free
 # the old String element while fresh String operands are retired after the
 # runtime copies them. List storage is not released, as on both native
 # backends, so leak detection stays off.
+# The List result runs on every leg but default C, whose MIR-to-AST round
+# trip refuses a List local bound to a call result on its own.
 # Each negative neighbour runs on native LLVM and stays refused by the default
 # LLVM route with a CODEGEN ERROR naming the List type it does not emit:
-# a List<Double> local and a List parameter.
+# a List<Double> local and an `inout` List<Double> parameter.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -79,13 +83,66 @@ PGY
 
 cat >"$WORK_DIR/list_param.pgy" <<'PGY'
 func Total(xs: List<Int>) -> Int {
-    return ListSize(xs);
+    return ListSize(xs) + ListGet(xs, 0);
 }
 
 func Main() -> Void {
     var xs: List<Int> = ListNew();
     ListPush(xs, 4);
     Log(Total(xs));
+}
+PGY
+
+# `first` borrows items[0] and Replace's ListSet frees it, so the compiler
+# copies `first` where it is defined.
+cat >"$WORK_DIR/list_inout.pgy" <<'PGY'
+func Replace(inout items: List<String>) -> Void {
+    ListSet(items, 0, ToString(99));
+    ListPush(items, Concat("ta", "il"));
+}
+
+func Main() -> Void {
+    var items: List<String> = ListNew();
+    ListPush(items, ToString(5));
+    ListPush(items, "b");
+    let first: String = ListGet(items, 0);
+    Replace(items);
+    Log(first);
+    Log(ListGet(items, 0));
+    Log(ListGet(items, 2));
+    Log(ListSize(items));
+}
+PGY
+
+cat >"$WORK_DIR/list_result.pgy" <<'PGY'
+func Make(n: Int) -> List<Int> {
+    var xs: List<Int> = ListNew();
+    var i: Int = 0;
+    while i < n {
+        ListPush(xs, i * 10);
+        i = i + 1;
+    }
+    return xs;
+}
+
+func Main() -> Void {
+    var xs: List<Int> = Make(3);
+    ListPush(xs, 7);
+    Log(ListGet(xs, 2));
+    Log(ListSize(xs));
+}
+PGY
+
+cat >"$WORK_DIR/list_inout_double.pgy" <<'PGY'
+func Scale(inout items: List<Double>) -> Void {
+    ListSet(items, 0, 2.5);
+}
+
+func Main() -> Void {
+    var items: List<Double> = ListNew();
+    ListPush(items, 1.0);
+    Scale(items);
+    Log(ListSize(items));
 }
 PGY
 
@@ -123,12 +180,15 @@ compile() {
     return "$status"
 }
 
-# expect_run NAME STDOUT: every leg prints STDOUT and exits 0, and the
-# general emitter's C prints it under ASan.
+# expect_run NAME STDOUT [LEG...]: every leg (default: all five) prints
+# STDOUT and exits 0, and the general emitter's C prints it under ASan.
 expect_run() {
     local name="$1" expected_out="$2" leg status
+    shift 2
+    local legs=("${LEGS[@]}")
+    [[ "$#" -eq 0 ]] || legs=("$@")
     printf '%s\n' "$expected_out" >"$WORK_DIR/$name.expected"
-    for leg in "${LEGS[@]}"; do
+    for leg in "${legs[@]}"; do
         compile "$name" "$leg" ||
             { cat "$WORK_DIR/$name-$leg.compile.log" >&2; fail "$leg did not compile $name"; }
         status=0
@@ -174,8 +234,11 @@ expect_named_refusal() {
 
 expect_run list_int $'124\n4\n100'
 expect_run list_string $'de\nbc\n2\nde\n42'
+expect_run list_param '5'
+expect_run list_inout $'5\n99\ntail\n3'
+expect_run list_result $'20\n4' native-c native-llvm default-llvm direct-c
 
 expect_named_refusal list_double '1' 'type=List<Double>'
-expect_named_refusal list_param '1' 'parameter=0 type=List<Int>'
+expect_named_refusal list_inout_double '1' 'parameter=0 type=List<Double> carriage=value-result'
 
-echo "[$LABEL] 2 List programs equal on five legs and under ASan; 2 neighbours refused by name: PASS"
+echo "[$LABEL] 5 List programs equal on their legs and under ASan; 2 neighbours refused by name: PASS"

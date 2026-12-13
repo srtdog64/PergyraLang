@@ -9,7 +9,6 @@ import "direct_mir_scalar_program_readonly_string_parameter_owner.pgy";
 import "direct_mir_scalar_program_callable_parameter_policy_owner.pgy";
 import "../direct_mir_identity_cell_call_owner.pgy";
 import "direct_mir_scalar_program_opaque_zone_call_carriage_owner.pgy";
-import "../../../codegen/runtime_abi/hashmap_runtime_owner.pgy";
 
 func DirectMirScalarProgramCDirectCallArgumentValue(
     ref plan: DirectMirScalarCfgGraphPlan,
@@ -54,8 +53,8 @@ func DirectMirScalarProgramCDirectCallArgumentValue(
     }
     if DirectMirScalarProgramReadonlyStringTargetAt(
             routines, callable, argument) { return value; }
-    if routines.parameter_carriages[parameter_row] == "readonly-ref" && (CollectionHashMapRuntimeFactFromTypeName(
-            routines.parameter_types[parameter_row]).ok ||
+    if routines.parameter_carriages[parameter_row] == "readonly-ref" && (DirectMirScalarProgramCollectionHandleTypeReady(
+            routines.parameter_types[parameter_row]) ||
         DirectMirScalarProgramReadonlyValueTypeSupported(routines.parameter_types[parameter_row])) { return value; }
     if DirectMirScalarProgramOpaqueReadonlyZoneRow(
             plan.program.opaque_readonly_zones,

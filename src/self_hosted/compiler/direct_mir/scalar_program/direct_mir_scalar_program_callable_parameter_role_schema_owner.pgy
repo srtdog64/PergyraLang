@@ -13,7 +13,7 @@ struct DirectMirScalarProgramCallableParameterRolePlan {
     let logical_record_value_result_count: Int;
     let logical_record_array_value_result_count: Int;
     let logical_record_array_value_count: Int;
-    let hashmap_parameter_count: Int;
+    let collection_handle_parameter_count: Int;
     let abi_value_count: Int;
     let payload_free_enum_count: Int;
     let payload_enum_count: Int;
@@ -35,7 +35,7 @@ func DirectMirScalarProgramCallableParameterRolePlanReady(
         plan.logical_record_value_result_count >= 0 &&
         plan.logical_record_array_value_result_count >= 0 &&
         plan.logical_record_array_value_count >= 0 &&
-        plan.hashmap_parameter_count >= 0 && plan.abi_value_count >= 0 &&
+        plan.collection_handle_parameter_count >= 0 && plan.abi_value_count >= 0 &&
         plan.payload_free_enum_count >= 0 && plan.payload_enum_count >= 0 &&
         plan.plain_array_value_result_count >= 0 && plan.array_string_value_result_count >= 0 &&
         plan.set_string_value_result_count >= 0 &&
@@ -46,7 +46,7 @@ func DirectMirScalarProgramCallableParameterRolePlanReady(
             plan.logical_record_value_result_count +
             plan.logical_record_array_value_result_count +
             plan.logical_record_array_value_count +
-            plan.hashmap_parameter_count +
+            plan.collection_handle_parameter_count +
             plan.abi_value_count +
             plan.payload_free_enum_count +
             plan.payload_enum_count +

@@ -33,7 +33,12 @@ func DirectMirScalarProgramLlvmListExpressionAt(
             "  " + result + " = load " + storage_type + ", ptr " + storage + ", align 8\n";
         return DirectMirScalarProgramLlvmStringExpression(true, true, created, result);
     }
-    let receiver: String = "%pgy.local." + ToString(facts.node_local_rows[rows[0]]);
+    // A formal receiver lives in the copy-in slot the collection-handle
+    // lifecycle allocates for every admitted carriage.
+    var receiver: String = "%pgy.local." + ToString(facts.node_local_rows[rows[0]]);
+    if facts.node_kinds[rows[0]] == DirectMirScalarProgramExprParameter() {
+        receiver = "%pgy.param." + ToString(facts.node_parameter_ordinals[rows[0]]) + ".local";
+    }
     if operation == "ListSize" {
         let measured: String = "  " + result + ".raw = call i32 @" + function_name + "(ptr " + receiver + ")\n" +
             "  " + result + " = sext i32 " + result + ".raw to i64\n";

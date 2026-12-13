@@ -25,7 +25,7 @@ import "../scalar_program/direct_mir_scalar_program_c_payload_enum_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_logical_record_value_result_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_logical_record_array_value_result_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_set_string_value_result_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_hashmap_parameter_lifecycle_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_collection_handle_parameter_lifecycle_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_int_populated_literal_readiness_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_array_int_populated_literal_materialization_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_array_bool_populated_literal_owner.pgy";
@@ -69,7 +69,7 @@ func DirectMirScalarCfgProgramCRoutine(ref plan: DirectMirScalarCfgGraphPlan, re
     TextBuilderAppend(output, DirectMirScalarProgramCLogicalRecordValueResultCopyIn(plan, routine));
     TextBuilderAppend(output, DirectMirScalarProgramCLogicalRecordArrayValueResultCopyIn(plan, routine));
     TextBuilderAppend(output, DirectMirScalarProgramCSetStringValueResultCopyIn(plan, routine));
-    TextBuilderAppend(output, DirectMirScalarProgramCHashMapValueResultCopyIn(plan, routine));
+    TextBuilderAppend(output, DirectMirScalarProgramCCollectionHandleValueResultCopyIn(plan, routine));
     TextBuilderAppend(output, DirectMirScalarCfgCLocalDeclarationsInRange(
         plan, int_c_type, plan.routines.local_starts[routine],
         plan.routines.local_counts[routine], routine));

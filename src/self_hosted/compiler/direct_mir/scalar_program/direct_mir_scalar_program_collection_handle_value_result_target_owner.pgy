@@ -1,9 +1,9 @@
-// GraphPlan identity for admitted HashMap value-result parameters.
+// GraphPlan identity for admitted collection-handle value-result parameters.
 
 import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
-import "direct_mir_scalar_program_hashmap_parameter_policy_owner.pgy";
+import "direct_mir_scalar_program_collection_handle_parameter_policy_owner.pgy";
 
-func DirectMirScalarProgramHashMapValueResultAt(
+func DirectMirScalarProgramCollectionHandleValueResultAt(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int, ordinal: Int
 ) -> Bool {
     if routine < 0 || routine >= ArrayLength(plan.routines.roles) ||
@@ -12,7 +12,7 @@ func DirectMirScalarProgramHashMapValueResultAt(
     }
     let row: Int = plan.routines.parameter_starts[routine] + ordinal;
     return plan.routines.parameter_carriages[row] == "value-result" &&
-        DirectMirScalarProgramHashMapParameterCarriageReady(
+        DirectMirScalarProgramCollectionHandleParameterCarriageReady(
             plan.routines.parameter_types[row],
             plan.routines.parameter_carriages[row]);
 }

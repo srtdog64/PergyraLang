@@ -28,7 +28,7 @@ import "direct_mir_scalar_program_owned_string_parameter_policy_owner.pgy";
 import "direct_mir_scalar_program_callable_type_policy_owner.pgy";
 import "../direct_mir_identity_cell_parameter_carriage_owner.pgy";
 import "direct_mir_scalar_program_payload_enum_option_type_owner.pgy";
-import "direct_mir_scalar_program_hashmap_parameter_policy_owner.pgy";
+import "direct_mir_scalar_program_collection_handle_parameter_policy_owner.pgy";
 import "../direct_mir_scalar_result_abi_owner.pgy";
 import "direct_mir_scalar_program_readonly_string_parameter_owner.pgy";
 import "direct_mir_scalar_program_logical_record_option_parameter_policy_owner.pgy";
@@ -67,7 +67,7 @@ func DirectMirScalarProgramCallableReturnTypeSupportedWithReferencedEnum(type_na
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact) -> Bool {
     return DirectMirScalarProgramCallableReturnTypeSupportedWithFacts(
             type_name, logical_record) ||
-        DirectMirScalarProgramHashMapTypeReady(type_name) ||
+        DirectMirScalarProgramCollectionHandleTypeReady(type_name) ||
         DirectMirScalarProgramPayloadEnumTypeReady(
             referenced_enum, type_name) ||
         DirectMirScalarProgramPayloadEnumOptionTypeReady(
@@ -241,7 +241,7 @@ func DirectMirScalarProgramCallableParameterSupportedWithFacts(
 ) -> Bool {
     return DirectMirScalarProgramCallableParameterSupported(signature, ordinal) ||
         DirectMirScalarProgramLogicalRecordArrayReadonlyRefParameterReady(signature, ordinal, logical_record) ||
-        DirectMirScalarProgramHashMapParameterReady(signature, ordinal) ||
+        DirectMirScalarProgramCollectionHandleParameterReady(signature, ordinal) ||
         DirectMirScalarProgramIdentityCellParameterRoleReady(
             signature, ordinal, logical_record.identity_cells) ||
         DirectMirScalarProgramLogicalRecordParameterReady(

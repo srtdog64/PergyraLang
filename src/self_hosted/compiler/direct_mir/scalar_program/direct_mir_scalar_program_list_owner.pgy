@@ -1,7 +1,7 @@
 // Concrete List<T> call facts for the scalar-program planner. The semantic
 // collection protocol owns each operation's arity and argument roles; a List
 // type is admitted only when the C and the LLVM runtime ABI owners agree.
-// This slice admits routine-local receivers only.
+// A receiver is a routine local or a formal parameter.
 import "direct_mir_scalar_program_builtin_signature_fact_owner.pgy";
 import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
@@ -156,9 +156,11 @@ func DirectMirScalarProgramListNodeReady(
         if rows[index] < 0 || rows[index] >= node { return false; }
         index = index + 1;
     }
-    // Only a routine-local List is addressable in this slice.
+    // The receiver is a routine local or a formal; identity readiness
+    // requires `value-result` for a write through a formal.
     if ArrayLength(rows) > 0 &&
-        facts.node_kinds[rows[0]] != DirectMirScalarProgramExprLocal() { return false; }
+        facts.node_kinds[rows[0]] != DirectMirScalarProgramExprLocal() &&
+        facts.node_kinds[rows[0]] != DirectMirScalarProgramExprParameter() { return false; }
     let list_type: String = DirectMirScalarProgramListNodeType(facts, node);
     if !DirectMirScalarProgramListTypeReady(list_type) { return false; }
     let runtime: CollectionListLlvmFact = CollectionListLlvmFactFromTypeName(list_type);

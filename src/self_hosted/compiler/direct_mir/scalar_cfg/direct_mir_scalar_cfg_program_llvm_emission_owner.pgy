@@ -24,7 +24,7 @@ import "../scalar_program/direct_mir_scalar_program_llvm_logical_record_value_re
 import "../scalar_program/direct_mir_scalar_program_llvm_logical_record_value_parameter_address_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_logical_record_array_value_result_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_set_string_value_result_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_hashmap_parameter_lifecycle_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_collection_handle_parameter_lifecycle_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_process_exit_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_string_collection_materialization_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_hashmap_cleanup_owner.pgy";
@@ -74,7 +74,7 @@ func DirectMirScalarCfgProgramLlvmRoutine(ref plan: DirectMirScalarCfgGraphPlan,
             plan, routine));
     TextBuilderAppend(output, DirectMirScalarProgramLlvmLogicalRecordArrayValueResultCopyIn(plan, routine));
     TextBuilderAppend(output, DirectMirScalarProgramLlvmSetStringValueResultCopyIn(plan, routine));
-    TextBuilderAppend(output, DirectMirScalarProgramLlvmHashMapParameterCopyIn(plan, routine));
+    TextBuilderAppend(output, DirectMirScalarProgramLlvmCollectionHandleParameterCopyIn(plan, routine));
     TextBuilderAppend(output, DirectMirScalarCfgProgramLlvmRuntimeValueParameterStorage(plan, routine));
     TextBuilderAppend(output, DirectMirScalarCfgLlvmLocalDeclarationsInRange(
         plan, plan.routines.local_starts[routine], plan.routines.local_counts[routine], routine, array_string_projection));
@@ -142,7 +142,7 @@ func DirectMirScalarCfgProgramLlvmRoutine(ref plan: DirectMirScalarCfgGraphPlan,
                     DirectMirScalarProgramLlvmSetStringValueResultCopyOut(
                         plan, routine, block));
                 TextBuilderAppend(output,
-                    DirectMirScalarProgramLlvmHashMapValueResultCopyOut(
+                    DirectMirScalarProgramLlvmCollectionHandleValueResultCopyOut(
                         plan, routine, block));
                 TextBuilderAppend(output, DirectMirOwnedLocalExitCleanup(plan, lifetime, routine, block, true));
                 TextBuilderAppend(output, "  ret void\n");
@@ -189,7 +189,7 @@ func DirectMirScalarCfgProgramLlvmRoutine(ref plan: DirectMirScalarCfgGraphPlan,
                 DirectMirScalarProgramLlvmSetStringValueResultCopyOut(
                     plan, routine, block));
             TextBuilderAppend(output,
-                DirectMirScalarProgramLlvmHashMapValueResultCopyOut(
+                DirectMirScalarProgramLlvmCollectionHandleValueResultCopyOut(
                     plan, routine, block));
             TextBuilderAppend(output, DirectMirOwnedLocalExitCleanup(plan, lifetime, routine, block, true));
             if routine == plan.routines.entrypoint_ordinal {

@@ -14,7 +14,7 @@ import "direct_mir_scalar_program_readonly_string_parameter_owner.pgy";
 import "../direct_mir_identity_cell_call_owner.pgy";
 import "direct_mir_scalar_program_opaque_zone_call_carriage_owner.pgy";
 import "direct_mir_scalar_program_owned_direct_parameter_type_policy_owner.pgy";
-import "../../../codegen/runtime_abi/hashmap_llvm_runtime_owner.pgy";
+import "direct_mir_scalar_program_collection_handle_parameter_policy_owner.pgy";
 struct DirectMirScalarProgramLlvmCallArgument {
     let valid: Bool;
     let instructions: String;
@@ -56,8 +56,8 @@ func DirectMirScalarProgramLlvmCallArgumentValue(
         return DirectMirScalarProgramLlvmCallArgument(address != "", "", address, carriage);
     }
     if carriage == "readonly-ref" &&
-        CollectionHashMapLlvmFactFromTypeName(
-            routines.parameter_types[parameter_row]).ok {
+        DirectMirScalarProgramCollectionHandleTypeReady(
+            routines.parameter_types[parameter_row]) {
         return DirectMirScalarProgramLlvmCallArgument(
             true, "", value, carriage);
     }
@@ -139,23 +139,23 @@ func DirectMirScalarProgramLlvmDirectCallExpressionAt(
     while ordinal < ArrayLength(arguments) {
         if ordinal > 0 { output = Concat(output, ", "); }
         var argument_type: String = "";
-        let readonly_hashmap: Bool =
+        let readonly_handle: Bool =
             argument_carriages[ordinal] == "readonly-ref" &&
-            CollectionHashMapLlvmFactFromTypeName(
-                argument_types[ordinal]).ok;
+            DirectMirScalarProgramCollectionHandleTypeReady(
+                argument_types[ordinal]);
         let readonly_payload_free_enum: Bool =
             argument_carriages[ordinal] == "readonly-ref" &&
             DirectMirScalarProgramPayloadFreeEnumTypeReady(
                 payload_free_enum, argument_types[ordinal]);
         // A read-only scalar or Slice passes its value.
         let readonly_value: Bool = argument_carriages[ordinal] == "readonly-ref" && DirectMirScalarProgramReadonlyValueTypeSupported(argument_types[ordinal]);
-        if (argument_carriages[ordinal] == "readonly-ref" && !readonly_hashmap && !readonly_payload_free_enum && !readonly_value) ||
+        if (argument_carriages[ordinal] == "readonly-ref" && !readonly_handle && !readonly_payload_free_enum && !readonly_value) ||
             argument_carriages[ordinal] == "mutable-identity" ||
             argument_carriages[ordinal] == "participant" ||
             argument_carriages[ordinal] == "value-result" {
             argument_type = "ptr";
         } else if argument_carriages[ordinal] == "value" ||
-                readonly_hashmap || readonly_payload_free_enum || readonly_value ||
+                readonly_handle || readonly_payload_free_enum || readonly_value ||
                 argument_carriages[ordinal] == "owner-handle" {
             if argument_carriages[ordinal] == "owner-handle" &&
                 !DirectMirScalarProgramOwnedDirectParameterTypeReadyWithReferencedEnum(

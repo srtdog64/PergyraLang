@@ -63,22 +63,29 @@ Outputs are implementation candidates; the integration gate below decides.
 
 ## Slice 2: List parameters and results
 
-Measured after slice 1 (mini-sweep `lg3`): the general LLVM route refuses
-20 of the 39 List programs native admits. Six stop at a List parameter
-(five `value-result`, one `value`) and one at a List result.
+Measured after slice 1 (sweep `lst2`): the general LLVM route refuses 20 of
+the 39 List programs native admits; five stop at a `value-result` List
+parameter, one at a `value` List parameter and one at a List result.
+Probes on `0bb3d060e`: an `inout` List parameter and a List result are
+admitted natively and refused by name on general LLVM.
 
-- Fact owner: the parameter carriage HashMap already uses, widened to a
-  collection-handle family (HashMap or an admitted List type) in one new
-  owner. List admits `value`, `readonly-ref` and `value-result`, not
-  `owner-handle`: nothing releases List storage, so no carriage moves it.
-- Consumers to move to the family predicate: callable parameter policy and
-  role projection, the value-result target, the C and LLVM copy-in and
-  copy-out, the direct-call carriage (`readonly-ref`), the owned-local call
-  carriage, the C program type, and the callable return type.
-- Consumers that stay HashMap-only: release, lifetime, local move and
-  owner-handle move admission.
+- Fact owner: one new collection-handle parameter policy (HashMap or an
+  admitted List). List admits `value`, `readonly-ref` and `value-result`,
+  not `owner-handle`: nothing releases List storage, so no carriage moves
+  it. A List write through a parameter needs `value-result`.
+- Renamed with the widening, old names deleted: the HashMap value-result
+  target and the HashMap parameter copy-in/copy-out lifecycle become
+  collection-handle owners that spell each row's own C and LLVM type.
+- Consumers moved to the family: callable parameter policy and role
+  projection (the role count is renamed), return type policy and the
+  composable signature, expression identity readiness (List writes),
+  value-result carriage and union, LLVM value-result address and type,
+  C readonly-ref argument, direct-call and owned-local call carriage,
+  C program type.
+- HashMap only, unchanged: release mode, lifetime, local move, owner-handle
+  move and owned frame/direct parameter type policy.
 - Emitters: List node readiness accepts a Parameter receiver; LLVM reads it
-  through `%pgy.param.N.local`, C through the copied-in parameter.
-- Gate: the slice 1 gate's List parameter neighbour moves to a positive,
-  and a new neighbour (an `owner-handle` List argument, if MIR produces
-  one, else a List record field) stays refused by name.
+  through `%pgy.param.N.local`, C through `pgy_param_N`.
+- Gate: the slice 1 parameter neighbour becomes a positive (`inout`
+  `List<String>` with set and push, a List result); an `inout`
+  `List<Double>` parameter stays refused by name on the general route.

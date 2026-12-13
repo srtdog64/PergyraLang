@@ -20,14 +20,12 @@ import "../direct_mir_identity_cell_projection_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_callable_parameter_policy_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_payload_free_enum_result_projection_owner.pgy";
 import "../../../codegen/runtime_abi/host_io_runtime_owner.pgy";
-import "../../../codegen/runtime_abi/hashmap_runtime_owner.pgy";
 
 func DirectMirScalarCfgProgramCType(type_name: String, int_c_type: String,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact) -> String {
-    let hashmap: CollectionHashMapRuntimeFact =
-        CollectionHashMapRuntimeFactFromTypeName(type_name);
-    if hashmap.ok { return hashmap.c_value_type; }
+    let handle: String = DirectMirScalarProgramCollectionHandleCValueType(type_name);
+    if handle != "" { return handle; }
     let runtime_value: CompilerRuntimeValueRepresentation =
         CompilerRuntimeValueRepresentationFor(type_name);
     if runtime_value.valid { return runtime_value.c_type; }
