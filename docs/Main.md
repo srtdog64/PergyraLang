@@ -1,38 +1,43 @@
-# Documentation Facade
+# Pergyra documentation
 
-This page is the task-oriented entry point to PergyraLang documentation.
-Numbered documents remain the canonical owners of design decisions, status,
-and gates. The functional `Main.md` pages only provide reading order and
-navigation; they must not restate mutable status as a second source of truth.
+**New to Pergyra?** [Run your first program](../README.md#quick-start)
+or [start in Korean](README_ko.md#빠른-시작). Then try the
+[cargo delivery example](../README.md#how-to-read-pergyra-examples) to
+see how an intent ties actions in different zones to one outcome.
 
-## Functional Areas
+**Returning to compiler work?** Start with the [current handoff](current_work_handoff.md).
+[Project status](truth/README.md) links to the revision and test results.
+The [compiler registry](semantics/sot_owner_spine_registry.md) identifies
+which part of the compiler makes each decision.
 
-| Area | Start Here |
+## Functional areas
+
+| I want to… | Start here |
 |---|---|
-| Language surface and identity | [`language/Main.md`](language/Main.md) |
-| Compiler, IR, ABI, and backends | [`compiler/Main.md`](compiler/Main.md) |
-| Runtime and materialization | [`runtime/Main.md`](runtime/Main.md) |
-| Async and parallel execution | [`concurrency/Main.md`](concurrency/Main.md) |
-| Formal semantics and SoT ownership | [`semantics/Main.md`](semantics/Main.md) |
-| Security, unsafe, and sandbox boundaries | [`security/Main.md`](security/Main.md) |
-| Hard self-host and bootstrap | [`self_hosted/Main.md`](self_hosted/Main.md) |
-| Standard library | [`stdlib/Main.md`](stdlib/Main.md) |
-| Diagnostics, builds, performance, and contributor tools | [`tooling/Main.md`](tooling/Main.md) |
-| Beta closure and release evidence | [`release/Main.md`](release/Main.md) |
-| Checked external reviews | [`reviews/Main.md`](reviews/Main.md) |
+| Look up a declaration or check a type | [Syntax](grammar/01_syntax.md) · [Language design](language/Main.md) |
+| Find a working example | [Examples by topic and test coverage](release/65_stable_example_surface_board.md) |
+| Use a module | [Standard library](stdlib/Main.md) |
+| Understand slots, lifetimes and runtime storage | [Runtime](runtime/Main.md) · [Automatic cleanup](compiler/207_compiler_owned_cleanup_algorithm.md) |
+| Coordinate concurrent work | [Async and parallel execution](concurrency/Main.md) |
+| Trace a program from source to C or LLVM | [Compiler and ABI](compiler/Main.md) · [Inspect the pipeline](compiler/20_compiler_pipeline_guide.md#6-자주-쓰는-로컬-워크플로) |
+| Check what the compiler verifies and what the proofs assume | [Formal semantics](semantics/Main.md) · [AIR](compiler/104_air_compiler_architecture.md) |
+| Understand access, unsafe code and sandbox limits | [Security](security/Main.md) |
+| Build the compiler with Pergyra | [Self-hosting and bootstrap](self_hosted/Main.md) |
+| Investigate a diagnostic, a build failure or performance | [Developer tools](tooling/Main.md) |
+| Check the beta requirements | [Release guides](release/Main.md) · [Beta subset](release/107_beta_stable_subset.md) |
+| Find an external review the project has checked | [Reviews](reviews/Main.md) |
 
-## Index Roles
+## Index roles
 
-- [`INDEX.md`](INDEX.md) is the exhaustive curated index.
-- This file and the functional `Main.md` pages are navigation facades.
-- Numbered and named design documents own their respective contracts.
-- Machine-readable manifests and smoke gates own executable inventories.
+Use the [full index](INDEX.md) to look up a document by name or number.
+The `Main.md` pages suggest reading order. The linked design documents
+define each contract, and the manifests and tests specify what runs.
+Keep changing results in [project status](truth/README.md).
 
-## Migration Rule
+## Migration rule
 
-Each numbered or named design document lives in the area directory of the
-facade that owns it; only the indexes, this facade, the Korean README and the
-current-work handoff stay at the root. Keep a document's number and file name
-when it moves. A move is allowed only together with its inbound links,
-scripts, gates and ownership registries in the same change; otherwise add or
-improve a facade link.
+Keep each design document in its subject directory. At the top of `docs/`,
+keep only the indexes, this guide, the Korean README and the current handoff.
+When moving a design document, keep its number and filename. Update incoming
+links, scripts, tests and ownership registries in the same change. If they
+cannot move together, link to the existing file from the relevant `Main.md`.

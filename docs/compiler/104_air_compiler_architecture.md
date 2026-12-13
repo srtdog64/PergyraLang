@@ -2,14 +2,26 @@
 
 ## 0. Inspection Path
 
-AIR is a verification-only synthesis IR. It is not a codegen IR and it is not
-carried in `CompilerIRBundle`.
+Use the native pipeline to inspect AIR. From the repository root, run
 
-Use `pgy --air <source.pgy>` to inspect the synthesized AIR state after
-HIR/DIR/RIR evidence collection and before driver drift failure. The dump is
-for review/debugging only; C and LLVM backends must not consume `AIRProgram`.
+```bash
+./bin/pgy examples/hello.pgy --native-pipeline --air
+./bin/pgy examples/hello.pgy --native-pipeline --air-json
+```
 
-The expected dump shape starts with:
+The [native driver](../../src/compiler/driver_app.c) first builds AIR from
+HIR, DIR and RIR, adds DAG evidence and verifies the result. After validating
+MIR it adds MIR evidence and verifies AIR again. A drift detected in the
+first pass can stop the text request early. The JSON request can continue
+past that drift check to record the evidence. A dump alone does not establish
+that the compiler would admit the program for emission.
+
+The driver passes the verification result separately from `CompilerIRBundle`.
+The [C](../../src/compiler/compiler.c) and [LLVM](../../src/compiler/compiler_llvm.c)
+paths use it to check their projection plans. Code generation consumes MIR
+and those plans. The backends must never lower `AIRProgram` into code.
+
+The text report begins with a summary.
 
 ```text
 AIRProgram intents=... boundaries=... evidence_nodes=... drifts=... strict_evidence=...
@@ -279,7 +291,7 @@ Phase 1 에서 구현하는 단 하나의 pass. `air_check_drift(...)`는 오래
 compression(A/B/C)과 백엔드 객체에서 *실측*한 물리 잔여물이 어긋날 때, AIR 가
 보지 못하는 post-codegen `nm` 사실을 가진 out-of-band 계기판(`tests/air_erasure`)이
 채운다. drift vocabulary 는 공유하되 ground truth 는 컴파일 바깥에 있다. 자세한 건
-위 "Retain Cause and the Erasure Dashboard" 와 `docs/semantics/14`.
+위 "Retain Cause and the Erasure Dashboard"와 [AIR 소거 측정](../semantics/14_air_erasure_measurement.md)을 참고한다.
 
 ## 5. AIR 가 아닌 것 — 명시적 negative space
 
@@ -372,8 +384,8 @@ sixth compiler core and the architecture is wrong.
   observability evidence are represented as provenance-carrying nodes. The next
   closure target is deeper consumer coverage, not reintroducing boolean-only
   proof.
-- `pgy --air` has a stable text dump and a stable machine-readable dump for CI /
-  tooling.
+- `pgy --native-pipeline --air` prints text. Use `--native-pipeline --air-json`
+  for a machine-readable report in CI and tooling.
 - Positive and negative dogfood fixtures exercise intent, zone/world, event,
   IO/channel/parallel, pin/cleanup, and generic/ability contract evidence.
 - C and LLVM backends remain non-consumers of `AIRProgram`.
@@ -566,7 +578,7 @@ sixth compiler core and the architecture is wrong.
 - backend non-impact 회귀: `make air-backend-nonimpact-test-smoke` 는 relaxed AIR (`PGY_AIR_STRICT_EVIDENCE=0`)와 default strict AIR가 no-drift intent/zone, cross-world transfer, handoff frontier, world projection, relation/effect, authority-failure fixture set에서 동일한 C/LLVM 텍스트를 생성하는지 비교한다.
 - full sweep: `make air-backend-nonimpact-full-test-smoke` 는 `tests/cases/backend_compare/*/main.pgy` 전체를 같은 방식으로 비교한다. 이 타겟은 Linux CI gate로 승격되어 default strict AIR가 backend output을 바꾸지 않는다는 full frozen fixture 증거를 제공한다.
 - execution parity: `make air-strict-backend-compare-test-smoke` 는 strict evidence 상태에서 C/LLVM backend compare를 실행해, default strict AIR validation이 실제 실행 결과 parity를 깨지 않는지 확인한다.
-- JSON schema gate: `make air-json-schema-test-smoke` 는 `pgy --air-json`
+- JSON schema gate: `make air-json-schema-test-smoke`는 `pgy --native-pipeline --air-json`
   출력이 `pgy.air.graph.v1` graph shape를 유지하는지 확인한다. Python이
   있으면 실제 JSON parser로 summary/boundary/evidence/observability schema를
   검증하고, Python이 없는 환경에서는 literal schema gate로 통과한다.
@@ -634,7 +646,7 @@ Three program-level counts in `pgy.air.graph.v1` source the buckets the per-node
 
 The honest thesis this encodes is **not** "loss = 0"; it is **bounded, measured,
 attributed loss**. AIR *declares* the A/B/C decomposition; an out-of-band
-instrument (`tests/air_erasure`, see `docs/semantics/14`) *measures* the physical
+instrument (`tests/air_erasure`, see [AIR erasure measurement](../semantics/14_air_erasure_measurement.md)) *measures* the physical
 residue that survives `-O2` and **joins** the two. AIR is off-path and pre-codegen
 — it cannot see `nm` facts — so a compiler self-grading its own erasure is not
 evidence; the independence of the two instruments is the point.

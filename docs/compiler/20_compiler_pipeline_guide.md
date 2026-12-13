@@ -1,73 +1,70 @@
 # Pergyra 컴파일러 파이프라인 가이드
 
-마지막 업데이트: 2026-07-10
+프로그램 하나를 컴파일할 때 어디에 중단점을 걸어야 할까? 먼저 실행한 명령을 확인한다.
+`pgy`는 기본으로 설치된 self-host 드라이버를 호출한다. `--native-pipeline`을 붙이면
+네이티브 컴파일러가 같은 프로세스 안에서 소스를 처리한다.
+두 경로는 같은 입력에서도 결과가 다를 수 있다.
 
-이 문서는 "현재 저장소가 실제로 어떻게 동작하는가"를 설명한다. 이상적인 미래 설계가 아니라, 다음 기여자가 바로 코드를 따라 들어갈 수 있게 만드는 contributor guide다.
-
-논리적 owner/handle/gate의 현재-목표 구분은
-[`180_compiler_logical_spine_handles_gates.md`](180_compiler_logical_spine_handles_gates.md)가
-소유한다. 이 문서의 파일 순서를 목표 SoT 순서로 오해하면 안 된다.
+[실행 명령](#6-자주-쓰는-로컬-워크플로) · [소스 탐색 순서](#8-다음-주자가-처음-읽으면-좋은-파일-순서) · [컴파일러 구조와 변경 기준](180_compiler_logical_spine_handles_gates.md)
 
 ## 1. 한눈에 보는 파이프라인
 
+[`src/pgy_driver.c`](../../src/pgy_driver.c)의 `main()`이 명령행 옵션을 읽고 처리 경로를 정한다.
+`--backend=c`와 `--backend=llvm`은 생성할 코드의 종류를 정한다.
+`--native-pipeline`은 어떤 컴파일러로 그 코드를 만들지 정한다.
+기본 드라이버가 프로그램을 거부하면 진단을 반환하며 네이티브 경로로 다시 시도하지 않는다.
+
 ```text
-.pgy source
-  -> read_file()                        [src/pgy_driver.c]
-  -> Lexer                              [src/lexer/*]
-  -> Parser -> AST_PROGRAM              [src/parser/*]
-  -> import inline merge                [src/pgy_driver.c]
-  -> semantic_analyze()                 [src/semantic/*]
-  -> annotated AST
-  -> annotated AST fan-out
-       |-> hir_lower()                   [src/compiler/hir.c]
-       |-> dir_lower() + dir_validate()  [src/compiler/dir.c]
-       `-> rir_lower() + rir_validate()  [src/compiler/rir.c]
-           + HIR flow enrichment
-  -> mir_lower(HIR, RIR) + mir_validate()[src/compiler/mir.c]
-  -> CompilerIRBundle
-  -> backend dispatch                   [src/pgy_driver.c]
-       -> LLVM backend (default if enabled)
-          -> object file
-          -> gcc link + runtime
-       -> C backend (fallback/reference)
-          -> generated .c
-          -> gcc compile + runtime
-  -> native binary
+pgy
+  ├─ 기본 경로            → 설치된 pgy-self-driver → C 또는 LLVM
+  └─ --native-pipeline   → driver_run_pipeline() → C 또는 LLVM
 ```
 
-중요한 점은 세 가지다.
+아래 표와 3절은 **네이티브 컴파일러**를 기준으로 읽는다.
+소스에서 실행 파일까지의 순서는 [`driver_run_pipeline_timed()`](../../src/compiler/driver_app.c)에서 확인할 수 있다.
+특정 단계만 출력하는 명령은 해당 지점에서 끝날 수 있다.
 
-- 프론트엔드의 기준 자료구조는 여전히 AST다.
-- driver는 backend 진입 전에 항상 `HIR`, `DIR`, `RIR`, `MIR`를 모두 만든다.
-- backend runner는 현재 `CompilerIRBundle`을 받는다.
-- **양쪽 백엔드 모두 MIR을 수신한다.** compiler MIR entry에서는 C 백엔드가 `transpile_from_mir(bundle->mir, ...)`, LLVM 백엔드가 `llvm_codegen_from_mir(bundle->mir, ...)` 또는 `llvm_codegen_to_object_from_mir(bundle->mir, ...)`를 호출한다.
-- C 백엔드: MIR CFG/SSA 기반 함수 본문 emit + intent cleanup/rollback/invalidation block 직접 emit. MIR path에서는 ordinary function / class method / enum method / intent step carrier 누락이 hard error이며, intent run-body도 MIR step/check/eval/meta carrier를 우선 source로 읽는다. 도메인 선언(zone/world/relation/effect)은 아직 AST-carried declaration inventory를 소비한다.
-- LLVM 백엔드: MIR 기반 함수/intent/method emit (`llvm_emit_func_from_mir` + intent carrier lookup)이며, MIR path에서는 ordinary function / nominal method / intent carrier 누락이 hard error다. Domain struct 타입 등록은 MIR emit 전에 MIR-carried declaration inventory에서 seed한다.
-- backend 정책상 LLVM/native가 primary path이고, C backend는 reference/bootstrap/debug path로 취급한다. 자세한 역할 정의는 [51_c_backend_reference_policy.md](/mnt/e/PergyraLang/docs/compiler/51_c_backend_reference_policy.md), 전환 계획은 [52_llvm_native_first_roadmap.md](/mnt/e/PergyraLang/docs/compiler/52_llvm_native_first_roadmap.md)에 둔다.
-- `driver_run_pipeline_timed()`는 같은 파이프라인을 phase별로 계측한다. ABI benchmark harness는 이 timing을 읽어 CI에서는 hard upper bound, 로컬에서는 comparative metric으로 사용한다. backend timing은 다시 `codegen`, `native_compile`, `link`로 분해된다.
-- HIR는 아직 SSA 같은 깊은 IR은 아니지만, 더 이상 단순 top-level 분류 버킷만도 아니다.
-- compiler 구현 파일은 점진적으로 역할 분리 중이다. 최근에는 `mir.c`가 `mir_lower(...)`와 block construction만 소유하고, instruction insertion primitive는 [`mir_base_helpers.c`](../../src/compiler/mir/mir_base_helpers.c), RIR resource/fallback population은 [`mir_lower_population.c`](../../src/compiler/mir/mir_lower_population.c), program validation은 [`mir_program_validate.c`](../../src/compiler/mir/mir_program_validate.c), public MIR query/surface refresh는 [`mir_public_surface.c`](../../src/compiler/mir/mir_public_surface.c)로 분리했다. `mir_lower_public_api.h`는 declaration-only wrapper로 남고, pass-through `mir_public.inc` shim은 제거됐다. `rir.c`도 named owner header로 flow 분석, scope 수집, dump/validation 표면을 갈라놓았다.
-- parser domain constructors also follow the same owner rule: base domain constructors stay in `ast_domain_constructors.c`, while world / intent / zone constructors live in `ast_world_constructors.c`, `ast_intent_constructors.c`, and `ast_zone_constructors.c`.
+| 순서 | 처리하는 일 | 코드에서 찾을 이름 |
+|---|---|---|
+| 1 | 소스와 import를 읽고 구문 트리와 모듈 그래프를 만든다. | `module_loader_load_program_with_graph` |
+| 2 | 타입과 자원 사용을 검사하고 분석 결과를 반영한다. | `semantic_analyze_landing_fixed_point` |
+| 3 | 의미 분석 결과에서 HIR을 만들고 도메인 관계(DIR)와 자원 경계(RIR)를 검사한다. | `hir_lower_with_semantic_facts`, `dir_lower_with_hir_facts`, `rir_lower` |
+| 4 | HIR·DIR·RIR로 AIR를 만들고 DAG에서 수집한 근거까지 검증한다. | `air_synthesize`, `air_collect_dag_evidence`, `air_verify` |
+| 5 | 제어 흐름과 정리 동작을 담은 MIR을 만들고 검증한다. | `MIRLowerRequest`, `mir_lower`, `mir_validate` |
+| 6 | MIR에서 수집한 근거를 AIR에 추가하고 다시 검증한다. | `air_collect_mir_evidence`, `air_verify` |
+| 7 | 검증 결과를 반영한 계획과 MIR로 C 또는 LLVM 코드를 생성한다. | `c_runner_execute`, `llvm_runner_execute` |
+
+`CompilerIRBundle`은 HIR·DIR·RIR·MIR을 담는다. [AIR](104_air_compiler_architecture.md)는
+별도 인자로 전달된다. 예를 들어 어떤 병렬 캡처를 허용하는지 결정할 때는 검증된 근거가 필요하다.
+실제 명령을 생성할 때 두 백엔드가 읽는 것은 MIR과 그렇게 만든 계획이다.
 
 ## 2. 어디서 시작하나
 
-실제 진입점은 `src/pgy_driver.c`의 `main()`과 `run_pipeline()`이다.
+- **기본 경로에서만 실패한다면** [런처](../../src/pgy_driver.c)의 요청 분기와
+  [self-host 드라이버 진입점](../../src/self_hosted/compiler/driver/driver_bootstrap_main.pgy)을 확인한다.
+- **네이티브 경로에서 실패한다면** [`driver_app.c`](../../src/compiler/driver_app.c)의
+  `driver_run_pipeline()`에서 시작한다. 단계별 시간이 필요할 때는
+  `driver_run_pipeline_timed()`이 기록하는 값을 읽는다. 백엔드 시간은 `codegen`,
+  `native_compile`, `link`로 나뉜다.
+- **두 백엔드의 결과가 다르다면** 먼저 같은 입력과 컴파일 경로를 선택했는지 확인한다.
+  네이티브 경로에서는 [C](../../src/compiler/compiler.c)와
+  [LLVM](../../src/compiler/compiler_llvm.c)이 각각 MIR을 받는 지점을 대조한다.
 
-이 파일이 하는 일:
+<details>
+<summary>선언 처리와 MIR 구현 파일 찾기</summary>
 
-- 소스 파일 읽기
-- 토큰 dump / AST dump / HIR dump 같은 CLI 모드 처리
-- 렉서와 파서 생성
-- import 해석과 AST 병합
-- 시맨틱 분석 호출
-- HIR lowering 호출
-- DIR / RIR / MIR lowering + structural validation
-- 선택적으로 `driver_run_pipeline_timed()`를 통한 phase timing 수집
-- `CompilerIRBundle` 생성
-- LLVM 또는 C 백엔드 선택
-- 네이티브 바이너리 링크 및 `--run` 실행
+파서의 기본 도메인 생성자는 `ast_domain_constructors.c`에 있다. `world`, `intent`,
+`zone`은 각각 `ast_world_constructors.c`, `ast_intent_constructors.c`,
+`ast_zone_constructors.c`에서 만든다.
 
-즉, "언어 파이프라인의 연결 지점"은 대부분 이 파일에서 보인다.
+`mir.c`에서 `mir_lower`와 블록 구성을 따라가다가 필요한 단계로 이동한다.
+
+- [명령 삽입](../../src/compiler/mir/mir_base_helpers.c)
+- [RIR 자원 정보 반영](../../src/compiler/mir/mir_lower_population.c)
+- [프로그램 검증](../../src/compiler/mir/mir_program_validate.c)
+- [MIR 조회와 공개 정보 갱신](../../src/compiler/mir/mir_public_surface.c)
+
+</details>
 
 ## 3. 단계별 설명
 
@@ -127,22 +124,14 @@
 
 ### 3.3 Import 해석
 
-이 프로젝트에서 import 해석은 별도 모듈 로더가 아니라 드라이버 안에서 처리된다.
+[모듈 로더](../../src/compiler/module_loader.c)의 `module_loader_load_program_with_graph`가
+[import 해석기](../../src/compiler/import_resolver.c)의 `import_resolver_load_program_with_snapshot`을
+호출한다. 해석기는 가져온 파일까지 합친 프로그램과 입력 스냅샷을 돌려준다.
+로더는 이 프로그램에서 모듈 그래프를 만들고 입력 스냅샷을 그래프에 보관한다.
 
-관련 위치:
-
-- `src/pgy_driver.c`
-
-흐름:
-
-1. 메인 파일을 파싱해 `AST_PROGRAM` 생성
-2. top-level에서 `AST_IMPORT_DECL`을 찾음
-3. 가져온 파일을 다시 lex/parse
-4. 가져온 AST의 statements를 원래 AST에 inline splice
-
-즉 현재 import는 "semantic 이전의 AST 병합"이다. 따라서 다음 단계들은 import가 이미 펼쳐진 단일 프로그램처럼 본다.
-
-이 구조의 장점은 단순하다는 것이고, 단점은 import 시스템이 아직 드라이버 레벨 구현이라는 점이다.
+그래프를 만들 수 없으면 로더가 프로그램과 스냅샷을 정리하고 실패를 보고한다.
+의미 분석을 다시 수행할 때는 `module_loader_reload_program_from_graph`가
+이미 읽어 둔 입력을 사용한다.
 
 ### 3.4 Semantic
 
@@ -157,7 +146,8 @@
 
 - `SemanticResult *semantic_analyze(ASTNode *ast)`
 
-`semantic_analyze()`는 현재 두 덩어리로 동작한다.
+네이티브 드라이버는 `semantic_analyze_landing_fixed_point`로 분석을 시작한다.
+한 차례의 의미 분석에서 살펴볼 두 검사는 다음과 같다.
 
 1. `type_check_program(ast, ctx)`
 2. 에러가 없을 때 `slot_analyze_program(ast, sa)`
@@ -170,7 +160,7 @@
 - `error_count`
 - `warning_count`
 
-중요한 점은 `annotated_ast`가 새로운 트리를 만드는 게 아니라, 기존 AST에 타입 정보와 검증 결과를 붙인 같은 트리라는 것이다. 이후 HIR lowering은 이 annotated AST를 입력으로 받는다.
+한 차례의 분석에서 `annotated_ast`는 타입 정보와 검증 결과를 붙인 AST를 가리킨다. HIR은 이 트리와 의미 분석 결과를 함께 참조한다.
 
 ### 3.5 DIR Lowering
 
@@ -179,11 +169,8 @@
 - `src/compiler/dir.h`
 - `src/compiler/dir.c`
 
-주 진입점:
-
-- `DIRProgram *dir_lower(ASTNode *annotated_ast, char **error_message)`
-
-현재 DIR의 역할은 "도메인 선언과 관계를 독립 그래프로 정리하는 시작점"이다. backend codegen의 직접 입력은 아니지만, driver는 backend dispatch 전에 항상 `dir_lower()`와 `dir_validate()`를 수행한다.
+`dir_lower_with_hir_facts`는 의미 분석을 거친 AST와 HIR을 받아 도메인 선언과 관계를 그래프로 만든다.
+드라이버는 `dir_validate`로 그래프를 검증한 뒤 RIR을 만든다.
 
 현재 DIR가 하는 일:
 
@@ -218,26 +205,20 @@
   - `step -> causes effect`
   - `step(n) -> step(n+1)` dependency
 
-즉 지금 DIR는 "도메인 관계 그래프"다. 아직 flow-sensitive IR은 아니다.
+DIR은 도메인 선언 사이의 관계를 기록한다. 실행 순서에 따라 달라지는 상태는 아래의 RIR과 MIR에서 살펴본다.
 
 ### 3.6 RIR Lowering
 
-관련 파일:
+RIR에는 어떤 자원을 점유하고 옮기거나 돌려주는지 기록한다.
+[`rir_lower`](../../src/compiler/rir/rir_builder.c)는 의미 분석을 마친 AST를 받는다.
+[`rir_enrich_with_hir_flow`](../../src/compiler/rir/rir_flow_enrichment.c)가 제어 흐름을 보완하면
+드라이버는 [RIR 자체의 규칙](../../src/compiler/rir/rir_validation.c)과
+[DIR 선언과의 일치 여부](../../src/compiler/rir/rir_validation_dir.c)를 차례로 검사한다.
 
-- `src/compiler/rir.h`
-- `src/compiler/rir.c`
-- `src/compiler/rir_flow.inc`
-- `src/compiler/rir_builder.inc`
-- `src/compiler/rir_public_surface.h`
+자료구조는 [`rir.h`](../../src/compiler/rir.h), 상태 전이는 [`rir.c`](../../src/compiler/rir.c),
+연산 수집은 [빌더](../../src/compiler/rir/rir_builder.c), 분기 처리는 [흐름 분석](../../src/compiler/rir/rir_flow.c)에서 확인한다.
 
-주 진입점:
-
-- `RIRProgram *rir_lower(ASTNode *annotated_ast, char **error_message)`
-- `bool rir_validate_against_dir(const RIRProgram *rir, const DIRProgram *dir, char **error_message)`
-
-현재 RIR의 역할은 "explicit resource op와 static fact를 실제 코드 계층으로 여는 시작점"이다. 아직 DIR를 직접 입력으로 삼는 완성형은 아니고, annotated AST에서 직접 수집한다. backend codegen의 직접 입력은 아니지만, driver는 backend dispatch 전에 항상 `rir_lower()`, `rir_enrich_with_hir_flow()`, `rir_validate()`, `rir_validate_against_dir()`를 수행한다.
-
-현재 RIR가 하는 일:
+RIR에서 추적하는 항목은 다음과 같다.
 
 - scope 수집
   - `function`
@@ -286,20 +267,21 @@
 - 마지막 관련 op
 - transition error 여부
 
-즉 지금 RIR는 "resource graph + transfer ops + static ownership facts"를 넘어서 **CFG 비의존 선형 경로의 normalized state summary**와 **HIR-enriched `flow-block[...]` branch/join lattice summary**까지 가진다. 각 flow fact는 최소한:
+위 요약은 연산을 순서대로 읽은 결과다. 분기에 따라 자원의 상태가 달라진다면
+HIR의 제어 흐름을 반영한 `flow-block[...]`을 읽는다.
+[텍스트 출력](../../src/compiler/rir/rir_public_surface.c)에서 필드 이름은 다음과 같이 줄어든다.
 
-- `entry_state`
-- `exit_state`
-- `merged_from_join`
-- `widened_by_loop`
-- `entry_conflict`
-- `exit-conflict`
+| 확인할 정보 | 필드 | 출력 |
+|---|---|---|
+| 블록 진입과 종료 시점의 상태 | `entry_state`, `exit_state` | `entry=`, `exit=` |
+| 분기 합류와 루프에서의 확장 | `merged_from_join`, `widened_by_loop` | `join=`, `widened=` |
+| 진입과 종료 시점의 충돌 | `entry_conflict`, `has_merge_conflict` | `entry-conflict=`, `exit-conflict=` |
 
-를 덤프한다. 완전한 CFG 기반 cleanup/exception merge는 여전히 MIR로 이월한다.
+자원 상태가 없는 블록에도 투영이나 Intent·world 간 인계가 있을 수 있다.
+이 경우 범위의 `semantics=`와 블록의 `sem-entry=`, `sem-exit=`에 표시한다.
+정리 경로와 예외 경로가 합쳐지는 지점은 MIR에서 추적한다.
 
-추가로, `RIR-flow`는 resource state가 없는 block도 버리지 않는다. projection op나 intent/world handoff처럼 "상태 lattice로는 안 보이지만 의미론적으로 중요한 것"은 scope-level `semantics=`와 block-level `sem-entry=` / `sem-exit=` conservative flag로 남긴다.
-
-현재 merge는 resource kind를 함께 본다.
+상태를 합칠 때는 자원의 종류도 고려한다.
 
 - `zone/world handle`은 ownership/borrow 중심으로 병합
 - `relation/effect handle`은 detach/sync/dirty lifecycle 중심으로 병합
@@ -374,7 +356,10 @@ public operation API/umbrella이며 저장 구조를 다시 선언하지 않는�
   - lowering 중 `liveness` 재계산 수행
   - dead `def` / dead `phi` 제거 DCE pass 수행
 
-즉 지금 MIR는 "실행 구조 스켈레톤 + instruction-level SSA/use-def 시작점 + routine-level value summary + slot-aware exceptional CFG 시작점"이다. full optimizer나 backend 전체를 아직 대체하진 않지만, phi/result/use와 cleanup-root/rollback/invalidation block이 이미 들어갔고, lowering 안에서 실제 liveness/DCE pass가 돌며, C backend에는 branch/return top-level function subset, MIR block 안의 non-SSA statement fallback, intent cleanup CFG를 MIR block/terminator에서 직접 emit하는 vertical slice가 들어갔기 때문에 더 이상 순수 dump 전용 계층은 아니다. 추가로 intent exceptional CFG에 있는 cleanup/resource op는 현재 `pgy_mir_cleanup_op_export(...)` no-op runtime hook 호출로 직접 emit되어, 분석용 op가 codegen 경로에도 명시적으로 남는다.
+C 백엔드는 지원하는 함수의 분기와 반환, Intent 정리 경로를 MIR 블록과 종결 명령에서 읽는다.
+정리 동작을 확인할 때는 [`pgy_mir_cleanup_op_export`](../../src/runtime/pgy_runtime_lib_mir_trace_exports.c)
+호출만으로 판단하면 안 된다. 이 함수는 `PGY_MIR_TRACE`가 켜져 있을 때 추적 정보를 출력한다.
+어떤 자원을 실제로 해제하는지는 생성된 코드의 해제 동작까지 따라가야 한다.
 
 ### 3.8 HIR Lowering
 
@@ -385,11 +370,12 @@ public operation API/umbrella이며 저장 구조를 다시 선언하지 않는�
 
 주 진입점:
 
-- `HIRProgram *hir_lower(ASTNode *annotated_ast, char **error_message)`
+- `hir_lower_with_semantic_facts` (네이티브 드라이버에서 호출)
 - `void hir_dump_mode(const HIRProgram *hir, FILE *out, HIRDumpMode mode)`
 - `bool hir_run_block_pass(HIRProgram *hir, HIRBlockPass *pass, char **error_message)`
 
-현재 HIR의 역할은 아직 "깊은 중간표현 생성"보다는 "top-level program 분류와 백엔드 입력 정규화"에 가깝다. 다만 최근 구조화로 `decl index`와 `routine summary`가 들어와, 단순 버킷 분류기에서 "백엔드/최적화 패스가 읽을 수 있는 indexed view"로 한 단계 올라왔다.
+HIR은 최상위 선언과 함수별 요약에 색인을 붙인다. 이후 분석은 `decl index`와
+`routine summary`에서 필요한 선언이나 블록을 찾을 수 있다.
 
 `HIRProgram`이 갖는 핵심 버킷:
 
@@ -440,80 +426,48 @@ public operation API/umbrella이며 저장 구조를 다시 선언하지 않는�
 - `is_entry_reachable`
   - `Main`, exported function, top-level intent를 root로 잡아 계산한 보수적 reachability bit
 
-또한 `hir_run_routine_pass(...)`와 `hir_run_block_pass(...)`가 있어서, 새 패스는 AST 전체를 다시 재귀 순회하는 대신 HIR routine/block summary를 기준으로 "어떤 루틴/블록을 볼지" 먼저 고를 수 있다. 현재 이 pass-friendly 표면 위에 `func` body는 CFG v0로 정규화되고, predecessor/call-edge/reachability/immediate-dominator/dominance-frontier/dominator-tree/natural-loop-depth/local-def/phi-candidate/phi-node-skeleton까지 계산된다.
+`hir_run_routine_pass(...)`와 `hir_run_block_pass(...)`는 위 요약에서 분석할 함수와
+블록을 선택한다. 새 분석을 추가할 때는 이미 계산한 선행 블록, 지배 관계, 루프 깊이,
+지역 정의와 phi 후보를 먼저 확인한다.
 
-중요한 구현 특성:
+**HIR이 참조하는 AST의 수명**에 유의한다. 각 항목은 `ASTNode *`를 보관한다.
+[드라이버의 정리 순서](../../src/compiler/driver_app.c)는 `hir_destroy`,
+`semantic_result_destroy`, `ast_destroy` 순이다.
 
-- HIR는 AST 노드를 복사하지 않는다.
-- 각 버킷 원소는 여전히 `ASTNode *`다.
-- 따라서 현재 HIR는 owning IR이 아니라 annotated AST를 빌려 쓰는 indexed view다.
-- lifetime 규칙은 `HIR -> SemanticResult/annotated AST` 순서가 아니라, 반드시 `HIR를 먼저 파기하고 그 다음 annotated AST를 파기`하는 쪽이다.
-- `Main` 함수 존재 여부는 lowering 단계에서 `has_main_function`으로 기록된다.
-- `AST_IMPORT_DECL`은 여기 오기 전에 드라이버에서 이미 해소되어 skip된다.
-
-즉, 현재 HIR는 "백엔드가 AST 전체를 다시 뒤지지 않도록 top-level 구조를 정리한 뷰"이면서, 동시에 "초기 최적화 패스와 분석 패스가 읽을 수 있는 indexed program view"라고 보는 편이 맞다. 아직 SSA rename 단계는 아니지만, 최소한 routine graph, inter-routine edge, block predecessor, immediate dominator, dominance frontier, dominator tree, natural loop depth, block-local defs, phi candidate, phi-node skeleton은 HIR에서 직접 읽을 수 있다.
+관련 모듈은 HIR을 만들기 전에 로더가 읽는다. `AST_IMPORT_DECL`은 이 단계에서
+건너뛰고, `Main`의 존재 여부는 `has_main_function`에 기록한다.
 
 ### 3.9 Backend: LLVM과 C
 
-관련 파일:
-
-- `src/compiler/compiler.h`
-- `src/compiler/compiler.c`
-- `src/codegen/llvm/llvm_backend.h`
-- `src/codegen/llvm/llvm_backend.c`
-- `src/codegen/transpiler.h`
-- `src/codegen/transpiler.c`
-
-드라이버는 HIR 이후에 백엔드를 선택한다.
+네이티브 드라이버는 MIR 검증을 마친 뒤 출력 요청을 처리한다.
+기본값은 LLVM을 지원하는 빌드에서는 LLVM이고 C 전용 빌드에서는 C다.
+두 경로를 비교할 때는 `--backend=llvm`과 `--backend=c`를 명시한다.
 
 #### LLVM 백엔드
 
-기본 경로다. `PGY_LLVM_ENABLED`로 빌드된 경우 `pgy`는 LLVM을 기본 백엔드로 사용한다.
-
-주 API:
-
-- `compiler_emit_llvm_ir()`
-- `compiler_emit_llvm_ir_to_file()`
-- `compiler_build_native_llvm()`
-
-LLVM 경로는 대략 다음 순서다.
-
-1. `llvm_codegen()` 또는 `llvm_codegen_to_object()`
-2. `.o` 생성
-3. `gcc`로 런타임과 함께 링크
-4. 실행 파일 생성
-
-즉 "순수 LLVM 툴체인만 사용"은 아니고, 최종 링크는 현재도 `gcc`와 런타임 C 파일을 사용한다.
+[`llvm_runner.c`](../../src/compiler/llvm_runner.c)에서 출력 요청을 나눈다.
+[`compiler_llvm.c`](../../src/compiler/compiler_llvm.c)의 `compiler_emit_llvm_ir()`와
+`compiler_emit_llvm_ir_to_file()`은 `llvm_codegen_from_mir_with_projection_plans`로 IR을 만든다.
+실행 파일을 요청하면 `compiler_build_native_llvm()`이
+`llvm_codegen_to_object_from_mir_with_projection_plans`로 목적 파일을 만들고 링크한다.
 
 #### C 백엔드
 
-참조 구현이자 fallback 경로다.
+[`c_runner.c`](../../src/compiler/c_runner.c)는 C 소스만 요청하면 `compiler_emit_c()`를,
+실행 파일을 요청하면 `compiler_build_native()`를 호출한다.
+[`compiler.c`](../../src/compiler/compiler.c)에서 `transpile_from_mir_with_projection_plans`에
+`bundle->mir`과 검증한 계획을 전달한다. 실행 파일이 필요하면 생성된 C 코드도 컴파일한다.
 
-주 API:
-
-- `compiler_emit_c()`
-- `compiler_build_native()`
-- `transpile()`
-
-흐름:
-
-1. HIR를 C 코드로 변환
-2. `.c` 파일 생성
-3. `gcc`로 컴파일
-4. 실행 파일 생성
-
-중요한 점은 C 백엔드도 이제 AST 루트를 직접 받지 않고 `HIRProgram`을 입력으로 받는다는 것이다.
+C는 부트스트랩과 회귀 비교의 기준으로도 쓴다.
+[두 백엔드의 역할](51_c_backend_reference_policy.md)과
+[LLVM 전환 계획](52_llvm_native_first_roadmap.md)에서 적용 범위를 확인할 수 있다.
 
 ### 3.10 Runtime / Link
 
-관련 파일:
-
-- `src/runtime/pgy_runtime.h`
-- `src/runtime/pgy_runtime_lib.c`
-
-백엔드가 무엇이든 최종 바이너리는 현재 런타임 심볼에 의존한다. 특히 LLVM 경로도 object만 LLVM이 만들고, 링크 시에는 런타임 C 구현이 같이 들어간다.
-
-따라서 새 기능이 런타임 내장 함수나 ABI를 요구하면 백엔드만 고치면 끝나지 않고 런타임도 같이 수정해야 한다.
+기본 런타임으로 실행 파일을 만들면 두 경로 모두
+[런타임 구현](../../src/runtime/pgy_runtime_lib.c)과 연결한다.
+새 내장 함수나 ABI를 추가할 때는 [런타임 선언](../../src/runtime/pgy_runtime.h)과
+양쪽 백엔드의 호출 규약을 함께 확인한다.
 
 ## 4. 디렉터리별 책임
 
@@ -522,11 +476,12 @@ src/
   lexer/       토큰화
   parser/      AST 생성
   semantic/    타입 검사, 슬롯 분석, 진단
-  compiler/    HIR + 빌드 파사드
+  compiler/    네이티브 컴파일러, 중간 표현과 검증
+  self_hosted/compiler/  Pergyra로 작성한 컴파일러
   codegen/     LLVM / C 백엔드
   runtime/     런타임 심볼과 헬퍼
   lsp/         LSP 서버
-  pgy_driver.c CLI와 전체 파이프라인 연결
+  pgy_driver.c 명령행 옵션과 컴파일 경로 선택
 
 examples/      예제 입력
 tests/         회귀 테스트, 백엔드 비교 스크립트
@@ -535,90 +490,69 @@ docs/          설계 문서와 상태 문서
 
 ## 5. 새 문법이나 기능을 넣을 때 체크리스트
 
-새 기능이 들어오면 보통 아래 순서로 본다.
-
-1. 렉서
-   새 키워드나 토큰 종류가 필요하면 `src/lexer/*` 수정.
-
-2. AST
-   새 노드 타입이나 필드가 필요하면 `src/parser/ast.h`와 생성/파괴 로직 수정.
-
-3. 파서
-   `parser_parse_*` 계열 함수 추가 또는 기존 분기 확장.
-   문맥 제약이 있으면 `Parser` 플래그도 같이 검토.
-
-4. 시맨틱
-   타입 검사 규칙, 심볼 등록, 진단 메시지 추가.
-   슬롯 자원 경계 상태와 관련 있으면 `slot_analyzer`까지 같이 수정.
-
-5. HIR
-   top-level 선언이면 `hir_lower()`의 분류 규칙에 추가.
-   expression/statement 레벨 기능이면 HIR 수정이 필요 없을 수도 있다.
-
-6. C 백엔드
-   `src/codegen/transpiler.c`에 해당 노드 emit 추가.
-
-7. LLVM 백엔드
-   `src/codegen/llvm/llvm_backend.c`에 동일 기능 추가.
-
-8. 런타임
-   새 builtin, 메모리 모델, ABI가 필요하면 `src/runtime/*` 수정.
-
-9. 테스트
-   최소한 단위 테스트와 예제를 추가.
-   가능하면 `tests/backend/compare_backends.sh` 대상에도 넣어서 C/LLVM 결과를 맞춘다.
-
-이 프로젝트에서는 "파서만 되고 LLVM은 안 됨" 상태가 금방 쌓이기 쉽다. 새 기능은 가능하면 C와 LLVM을 같이 닫는 편이 맞다.
+1. [정보별 책임 모듈](../semantics/sot_owner_spine_registry.md)과 실제 호출 경로를 확인한다.
+   어떤 정보를 어디서 결정하고 마지막으로 어디서 쓰는지, 누락되면 무엇을 거부할지 정한다.
+2. 새 토큰이나 노드가 필요하면 렉서, `src/parser/ast.h`, 생성과 파괴 코드, 파서 문맥을 검토한다.
+3. 타입 검사와 심볼 등록, 진단을 맞춘다. 슬롯 상태가 바뀐다면 슬롯 분석도 함께 검토한다.
+4. 필요한 정보를 HIR·DIR·RIR에서 MIR까지 전달한다. 검증에 필요한 근거는 AIR에서 확인한다.
+5. C와 LLVM이 같은 MIR 정보로 코드를 만들도록 하고, 런타임 호출과 ABI가 일치하는지 확인한다.
+6. 정상 입력과 잘못된 입력을 모두 실행한다. 같은 프로그램을 두 백엔드에서 비교하고,
+   self-host 구현이라면 설치된 드라이버에서도 따로 확인한다.
 
 ## 6. 자주 쓰는 로컬 워크플로
 
-빌드:
+저장소 최상위에서 실행한다. `make all`은 네이티브 도구와 self-host 도구를 함께 빌드한다.
+WSL에서 빌드 결과가 다른 디렉터리에 생기면 [빌드 옵션](../../README.md#quick-start)을 확인한다.
 
 ```bash
-make LLVM_ENABLED=1 bin/pgy
 make LLVM_ENABLED=1 all
-```
-
-예제 실행:
-
-```bash
 ./bin/pgy examples/hello.pgy --run -v
-./bin/pgy examples/slots.pgy --run -v
 ```
 
-IR 출력:
-
-```bash
-./bin/pgy examples/hello.pgy --emit-llvm -o hello.ll
-```
-
-테스트:
-
-```bash
-make llvm-test-all
-make llvm-test-backend-compare
-```
-
-파이프라인 중간 상태 확인:
+`Hello, Pergyra!`가 출력되면 같은 소스에서 토큰, 구문 트리, 도메인 관계와 MIR을 비교해 본다.
+마지막 명령은 LLVM IR을 `hello.ll`에 쓴다.
 
 ```bash
 ./bin/pgy examples/hello.pgy --tokens
 ./bin/pgy examples/hello.pgy --ast
-./bin/pgy examples/hello.pgy --hir
-./bin/pgy examples/hello.pgy --hir-cfg
-./bin/pgy examples/hello.pgy --hir-dom
-./bin/pgy examples/hello.pgy --hir-ssa
+./bin/pgy examples/hello.pgy --dir
+./bin/pgy examples/hello.pgy --mir
+./bin/pgy examples/hello.pgy --emit-llvm -o hello.ll
 ```
+
+HIR의 제어 흐름과 지배 관계, SSA, 자원 정보와 검증 근거는 네이티브 경로에서 출력한다.
+[슬롯 예제](../../examples/slots.pgy)의 `parallel` 블록도 이 경로로 실행한다.
+
+```bash
+./bin/pgy examples/hello.pgy --native-pipeline --hir
+./bin/pgy examples/hello.pgy --native-pipeline --hir-cfg
+./bin/pgy examples/hello.pgy --native-pipeline --hir-dom
+./bin/pgy examples/hello.pgy --native-pipeline --hir-ssa
+./bin/pgy examples/hello.pgy --native-pipeline --rir
+./bin/pgy examples/hello.pgy --native-pipeline --air
+./bin/pgy examples/slots.pgy --native-pipeline --run -v
+```
+
+LLVM 테스트 묶음은 `make llvm-test-all`로, 두 백엔드의 실행 결과 비교는
+`make llvm-test-backend-compare`로 실행한다. 한쪽에서만 실패했다면 사용한
+컴파일 경로와 백엔드를 각각 기록한다.
 
 ## 7. 현재 구조에서 꼭 알아야 할 제약
 
-### 7.1 HIR는 아직 얕다
+<a id="71-hir는-아직-얕다"></a>
 
-이름은 HIR지만, 여전히 expression/statement 수준이 전면 SSA 값 그래프로 재구성되지는 않는다. 다만 이제는 단순 버킷 분류만 있는 것이 아니라 `decl index` / `routine summary` / `signature_type_refs` / direct-call 스냅샷 / routine call-edge / entry reachability / `hir_run_routine_pass(...)` / `hir_run_block_pass(...)` / function CFG v0 / immediate dominator / dominance frontier / dominator tree / natural loop depth / block-local def / phi-candidate placement skeleton / phi-node skeleton이 있으므로, 이후 pass는 최소한 "무엇을 최적화할지"와 "어떤 routine/block이 연결되는지"를 AST 전체 재탐색 없이 고를 수 있다.
+### 7.1 HIR에서 확인할 수 있는 범위
 
-### 7.2 import는 드라이버 책임이다
+HIR에 있는 phi 후보와 선행 블록 목록만으로는 모든 표현식의 SSA 값이 확정되지 않는다.
+함수 간 호출 관계와 블록 구조는 [HIR](#38-hir-lowering)에서, 구체적인 정의와 사용,
+정리 경로를 거치는 값은 [MIR](#37-mir-lowering)에서 확인한다.
 
-모듈 시스템이나 패키지 로더가 따로 있는 게 아니다. import 확장은 `src/pgy_driver.c`에 있다.
+<a id="72-import는-드라이버-책임이다"></a>
+
+### 7.2 import를 다시 읽을 때
+
+네이티브 드라이버는 모듈 로더가 보관한 입력으로 프로그램을 다시 구성한다.
+동일한 분석 중에 다른 파일을 읽지 않도록 [모듈 그래프](#33-import-해석)의 수명을 확인한다.
 
 ### 7.3 annotated AST가 프론트엔드의 실질 기준 구조다
 
@@ -626,9 +560,11 @@ semantic 단계 이후에도 많은 정보는 AST에 달려 있다. 따라서 AS
 
 HIR도 여전히 이 annotated AST를 참조한다. 즉 현재의 HIR는 "AST와 분리된 독립 IR"이 아니라 "AST를 빌려 쓰는 pass-friendly view"에 가깝다.
 
-### 7.4 LLVM가 기본이지만 런타임 의존은 남아 있다
+<a id="74-llvm가-기본이지만-런타임-의존은-남아-있다"></a>
 
-LLVM이 object를 만들어도 최종 실행 파일은 런타임 C 구현과 링크된다. 따라서 "완전 독립 LLVM 세계"라고 생각하면 구조를 잘못 읽게 된다.
+### 7.4 LLVM과 런타임 링크
+
+기본 런타임을 쓰는 빌드에서 LLVM은 목적 파일을 만들고, 링커는 이 파일을 C 런타임과 연결한다.
 
 ### 7.5 C 백엔드는 아직 중요한 참조 구현이다
 
@@ -636,17 +572,8 @@ LLVM이 object를 만들어도 최종 실행 파일은 런타임 C 구현과 링
 
 ## 8. 다음 주자가 처음 읽으면 좋은 파일 순서
 
-추천 순서:
-
-1. `src/pgy_driver.c`
-2. `src/parser/parser.h`
-3. `src/parser/ast.h`
-4. `src/semantic/semantic.h`
-5. `src/semantic/type_checker.*`
-6. `src/compiler/hir.h`
-7. `src/codegen/llvm/llvm_backend.c`
-8. `src/codegen/transpiler.c`
-9. `src/compiler/compiler.c`
-10. `tests/backend/compare_backends.sh`
-
-이 순서로 보면 "입력 -> 프론트엔드 -> lowering -> 백엔드 -> 검증" 흐름이 가장 빨리 잡힌다.
+1. [런처](../../src/pgy_driver.c)에서 옵션을 따라 [네이티브 드라이버](../../src/compiler/driver_app.c)로 들어간다.
+2. [파서](../../src/parser/parser.h)와 [AST](../../src/parser/ast.h)를 확인한 뒤 [의미 분석](../../src/semantic/semantic.h)과 [타입 검사](../../src/semantic/type_checker.c)를 읽는다.
+3. [HIR](../../src/compiler/hir.h)과 [MIR](../../src/compiler/mir.h)에서 같은 함수가 어떻게 표현되는지 비교한다.
+4. [LLVM](../../src/compiler/compiler_llvm.c)과 [C](../../src/compiler/compiler.c)에서 MIR을 넘겨받는 지점을 찾는다.
+5. [백엔드 비교 스크립트](../../tests/backend/compare_backends.sh)에서 실제로 실행한 입력과 비교 방법을 확인한다.
