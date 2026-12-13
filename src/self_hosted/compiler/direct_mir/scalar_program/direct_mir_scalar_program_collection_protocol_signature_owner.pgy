@@ -1,0 +1,24 @@
+// Builtin signatures of the semantic collection-protocol families the scalar
+// program emits. The operation's family picks its owner; no other owner
+// specializes a HashMap or List call.
+import "direct_mir_scalar_program_hashmap_owner.pgy";
+import "direct_mir_scalar_program_list_owner.pgy";
+
+func DirectMirScalarProgramCollectionProtocolSignatureExpected(name: String) -> Array<String> {
+    let hashmap: Array<String> = DirectMirScalarProgramHashMapSignatureExpected(name);
+    if ArrayLength(hashmap) != 0 { return hashmap; }
+    return DirectMirScalarProgramListSignatureExpected(name);
+}
+
+func DirectMirScalarProgramCollectionProtocolSignatureForCall(
+    fact: DirectMirScalarProgramBuiltinSignatureFact,
+    actual_types: Array<String>, expected_type: String
+) -> Option<DirectMirScalarProgramBuiltinSignatureFact> {
+    if DirectMirScalarProgramHashMapOperation(fact.expression_kind) != "" {
+        return Some(DirectMirScalarProgramHashMapSignatureForCall(fact, actual_types, expected_type));
+    }
+    if DirectMirScalarProgramListOperation(fact.expression_kind) != "" {
+        return Some(DirectMirScalarProgramListSignatureForCall(fact, actual_types, expected_type));
+    }
+    return None;
+}

@@ -1,0 +1,61 @@
+// C calls from normalized List facts on the inline List<Int|String> runtime.
+// The runtime copies a pushed or set String element, so a fresh operand the
+// owned-temporary owner retires is freed after the call.
+import "direct_mir_scalar_program_list_owner.pgy";
+import "direct_mir_scalar_program_c_hashmap_owner.pgy";
+
+func DirectMirScalarProgramCListExpressionAt(
+    ref facts: DirectMirScalarProgramExpressionSet,
+    node: Int, arguments: Array<String>, retire: Int
+) -> Option<String> {
+    let operation: String = DirectMirScalarProgramListOperation(facts.node_kinds[node]);
+    if operation == "" { return None; }
+    if !DirectMirScalarProgramListNodeReady(facts, node) || retire == 1 || retire == 3 {
+        Die("direct MIR scalar C List facts are invalid");
+    }
+    let rows: Array<Int> = DirectMirScalarProgramListArgumentRows(facts, node);
+    if ArrayLength(rows) != ArrayLength(arguments) {
+        Die("direct MIR scalar C List operands are invalid");
+    }
+    let runtime: CollectionListRuntimeFact = CollectionListRuntimeFactFromTypeName(
+        DirectMirScalarProgramListNodeType(facts, node));
+    if !runtime.ok { Die("direct MIR scalar C List ABI is invalid"); }
+    if operation == "ListNew" { return Some(runtime.c_new_fn + "()"); }
+    let receiver: String = "&(" + arguments[0] + ")";
+    if operation == "ListSize" { return Some(runtime.c_size_fn + "(" + receiver + ")"); }
+    if operation == "ListPush" || operation == "ListSet" {
+        var call: String = runtime.c_push_fn + "(" + receiver;
+        if operation == "ListSet" {
+            call = runtime.c_set_fn + "(" + receiver + ", (int32_t)(" + arguments[1] + ")";
+        }
+        let value: String = arguments[ArrayLength(arguments) - 1];
+        if retire == 2 {
+            return Some("({ const char *pgy_owned_list_value = " + value + "; " + call +
+                ", pgy_owned_list_value); free((void *)pgy_owned_list_value); })");
+        }
+        return Some(call + ", (" + runtime.element_c_type + ")(" + value + "))");
+    }
+    var function_name: String = runtime.c_get_fn;
+    if operation == "ListRemove" { function_name = runtime.c_remove_fn; }
+    return Some(function_name + "(" + receiver + ", (int32_t)(" + arguments[1] + "))");
+}
+
+// The collection-protocol families select their C emitter by operation.
+func DirectMirScalarProgramCCollectionProtocolExpressionAt(
+    ref facts: DirectMirScalarProgramExpressionSet,
+    node: Int, arguments: Array<String>, retire: Int
+) -> Option<String> {
+    let list: Option<String> = DirectMirScalarProgramCListExpressionAt(facts, node, arguments, retire);
+    if IsSome(list) { return list; }
+    return DirectMirScalarProgramCHashMapExpressionAt(facts, node, arguments, retire);
+}
+
+func DirectMirScalarProgramCCollectionProtocolArgumentRows(
+    ref facts: DirectMirScalarProgramExpressionSet,
+    node: Int, fallback: Array<Int>
+) -> Array<Int> {
+    if DirectMirScalarProgramListOperation(facts.node_kinds[node]) != "" {
+        return DirectMirScalarProgramListArgumentRows(facts, node);
+    }
+    return DirectMirScalarProgramCHashMapArgumentRows(facts, node, fallback);
+}

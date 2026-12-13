@@ -5,7 +5,7 @@ import "direct_mir_scalar_program_bool_to_string_builtin_signature_owner.pgy";
 import "direct_mir_scalar_program_collection_clone_signature_owner.pgy";
 import "direct_mir_scalar_program_logical_record_clone_owner.pgy";
 import "../../../semantic/builtin_signature_owner.pgy";
-import "direct_mir_scalar_program_hashmap_owner.pgy";
+import "direct_mir_scalar_program_collection_protocol_signature_owner.pgy";
 import "direct_mir_scalar_program_checked_int_owner.pgy";
 import "direct_mir_scalar_program_array_transform_owner.pgy";
 import "direct_mir_scalar_program_array_int_combinator_owner.pgy";
@@ -38,8 +38,8 @@ func DirectMirScalarProgramBuiltinSignatureExpected(
     let task: Array<String> =
         DirectMirScalarProgramTaskBuiltinSignatureExpected(name);
     if ArrayLength(task) != 0 { return task; }
-    let hashmap: Array<String> = DirectMirScalarProgramHashMapSignatureExpected(name);
-    if ArrayLength(hashmap) != 0 { return hashmap; }
+    let protocol_family: Array<String> = DirectMirScalarProgramCollectionProtocolSignatureExpected(name);
+    if ArrayLength(protocol_family) != 0 { return protocol_family; }
     if name == "ToString" {
         return ["String", "Unknown", ToString(DirectMirScalarProgramExprToStringSignedInteger())];
     }
@@ -161,9 +161,9 @@ func DirectMirScalarProgramBuiltinSignatureFactForCall(
     if DirectMirScalarProgramArrayIntCombinatorKind(fact.expression_kind) {
         return DirectMirScalarProgramArrayIntCombinatorSignatureForCall(fact, actual_types);
     }
-    if DirectMirScalarProgramHashMapOperation(fact.expression_kind) != "" {
-        return DirectMirScalarProgramHashMapSignatureForCall(fact, actual_types, expected_type);
-    }
+    let protocol_call: Option<DirectMirScalarProgramBuiltinSignatureFact> =
+        DirectMirScalarProgramCollectionProtocolSignatureForCall(fact, actual_types, expected_type);
+    if IsSome(protocol_call) { return UnwrapOption(protocol_call); }
     let collection_clone: DirectMirScalarProgramBuiltinSignatureFact =
         DirectMirScalarProgramCollectionCloneSignature(
             fact, name, actual_types, expected_type);

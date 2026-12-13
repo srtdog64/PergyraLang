@@ -65,7 +65,8 @@ func DirectMirScalarCfgEmitProgramC(
             plan.local_types, plan.routines.parameter_types,
             plan.routines.return_types);
     let runtime_value_header: Bool = CompilerRuntimeValueTypesPresent(plan.local_types, plan.routines.parameter_types);
-    let hashmap_runtime_header: Bool = DirectMirScalarProgramCHashMapReached(plan);
+    let hashmap_runtime_header: Bool = DirectMirScalarProgramCHashMapReached(plan) ||
+        DirectMirScalarProgramListTypeReached(plan.local_types);
     let checked_division_header: Bool = DirectMirScalarProgramCheckedCallReached(
         plan.program.expressions, DirectMirScalarProgramExprDivideInt()) ||
         MirCompoundAssignmentHasOperation(plan, 4) || MirCompoundAssignmentHasOperation(plan, 5);

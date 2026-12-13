@@ -8,6 +8,7 @@ import "direct_mir_scalar_cfg_scalar_type_family_owner.pgy";
 import "../../../semantic/ast_type_name_canonical_owner.pgy";
 import "../direct_mir_scalar_result_abi_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_resource_slot_family_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_list_owner.pgy";
 
 func DirectMirScalarCfgCollectionTypeSupported(type_name: String) -> Bool {
     return type_name == CompilerAbiLayoutArrayIntTypeName() ||
@@ -19,6 +20,7 @@ func DirectMirScalarCfgSourceLocalTypeSupported(type_name: String) -> Bool {
     let hashmap: CollectionHashMapLlvmFact = CollectionHashMapLlvmFactFromTypeName(type_name);
     return DirectMirScalarCfgScalarTypeSupported(type_name) ||
         hashmap.ok || type_name == CompilerAbiLayoutArrayLongTypeName() ||
+        DirectMirScalarProgramListTypeReady(type_name) ||
         DirectMirScalarCfgCollectionTypeSupported(type_name) ||
         type_name == CompilerAbiLayoutArrayBoolTypeName() ||
         DirectMirScalarCfgSliceTypeSupported(type_name) ||

@@ -16,6 +16,7 @@ import "../scalar_program/direct_mir_scalar_program_owned_direct_parameter_type_
 import "../scalar_program/direct_mir_scalar_program_payload_free_enum_result_projection_owner.pgy";
 import "../../runtime_value_representation_owner.pgy";
 import "../../../codegen/runtime_abi/hashmap_runtime_owner.pgy";
+import "../../../codegen/runtime_abi/list_runtime_owner.pgy";
 import "../../../mir/local_ref_identity_owner.pgy";
 func DirectMirScalarCfgCLocalDeclarationsInRange(
     ref plan: DirectMirScalarCfgGraphPlan, int_c_type: String, start: Int, count: Int, routine: Int
@@ -29,7 +30,8 @@ func DirectMirScalarCfgCLocalDeclarationsInRange(
     var output: String = "";
     var row: Int = start;
     while row < start + count {
-        let hashmap: CollectionHashMapRuntimeFact = CollectionHashMapRuntimeFactFromTypeName(plan.local_types[row]); let runtime_value: CompilerRuntimeValueRepresentation = CompilerRuntimeValueRepresentationFor(plan.local_types[row]);
+        let hashmap: CollectionHashMapRuntimeFact = CollectionHashMapRuntimeFactFromTypeName(plan.local_types[row]);
+        let list: CollectionListRuntimeFact = CollectionListRuntimeFactFromTypeName(plan.local_types[row]); let runtime_value: CompilerRuntimeValueRepresentation = CompilerRuntimeValueRepresentationFor(plan.local_types[row]);
         let result_type: String = Concat("", plan.local_types[row]);
         let scalar_result_type: String =
             DirectMirScalarResultAbiCTypeName(result_type);
@@ -39,6 +41,7 @@ func DirectMirScalarCfgCLocalDeclarationsInRange(
                 plan.program.referenced_enum);
         output = Concat(output, "    ");
         if hashmap.ok { output = Concat(output, hashmap.c_value_type);
+        } else if list.ok { output = Concat(output, list.c_value_type);
         } else if runtime_value.valid {
             output = Concat(output, runtime_value.c_type);
         } else if plan.local_types[row] == CompilerAbiLayoutStringTypeName() {
@@ -91,7 +94,7 @@ func DirectMirScalarCfgCLocalDeclarationsInRange(
         } else { Die("direct MIR C local has no admitted type representation"); }
         output = Concat(output, " pgy_local_${row}");
         let zero_aggregate: Bool =
-            hashmap.ok || runtime_value.valid ||
+            hashmap.ok || list.ok || runtime_value.valid ||
             plan.local_types[row] == CompilerAbiLayoutArrayStringTypeName() ||
             plan.local_types[row] == CompilerAbiLayoutArrayIntTypeName() ||
             plan.local_types[row] == CompilerAbiLayoutArrayBoolTypeName() ||

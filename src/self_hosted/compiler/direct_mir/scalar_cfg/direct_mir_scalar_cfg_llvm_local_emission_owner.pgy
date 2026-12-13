@@ -16,6 +16,7 @@ import "../../../mir/local_ref_identity_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_string_abi_projection_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_payload_free_enum_result_projection_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_resource_slot_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_llvm_type_owner.pgy";
 func DirectMirScalarCfgLlvmLocalDeclarationsInRange(
     ref plan: DirectMirScalarCfgGraphPlan, start: Int, count: Int, routine: Int,
     array_string_projection: Option<DirectMirArrayStringAbiProjection>) -> String {
@@ -52,9 +53,9 @@ func DirectMirScalarCfgLlvmLocalDeclarationsInRange(
         if slot_storage != "" {
             llvm_type = slot_storage;
             output = output + " = alloca " + llvm_type + ", align 8\n  store " + llvm_type + " zeroinitializer, ptr %pgy.local.";
-        } else if hashmap.ok || plan.local_types[row] == CompilerAbiLayoutArrayLongTypeName() {
-            llvm_type = CollectionHashMapLlvmStorageType();
-            if !hashmap.ok { llvm_type = "%pgy.array.long"; }
+        } else if hashmap.ok || plan.local_types[row] == CompilerAbiLayoutArrayLongTypeName() ||
+                DirectMirScalarProgramListTypeReady(plan.local_types[row]) {
+            llvm_type = DirectMirScalarProgramLlvmType(plan.local_types[row]);
             output = output + " = alloca " + llvm_type + ", align 8\n  store " + llvm_type + " zeroinitializer, ptr %pgy.local.";
         } else if runtime_value.valid {
             llvm_type = runtime_value.llvm_type;

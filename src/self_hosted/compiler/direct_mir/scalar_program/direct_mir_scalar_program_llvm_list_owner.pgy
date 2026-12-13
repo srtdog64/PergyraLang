@@ -1,0 +1,118 @@
+// LLVM raw-runtime calls from normalized List facts; no source reconstruction.
+// The runtime copies a pushed or set String element, so a fresh operand the
+// owned-temporary owner retires is freed after the call.
+import "direct_mir_scalar_program_list_owner.pgy";
+import "direct_mir_scalar_program_llvm_hashmap_owner.pgy";
+import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
+
+func DirectMirScalarProgramLlvmListExpressionAt(
+    ref facts: DirectMirScalarProgramExpressionSet, node: Int, result: String,
+    ref values: Array<String>, retired_edges: Int, graph_start: Int
+) -> DirectMirScalarProgramLlvmStringExpression {
+    let operation: String = DirectMirScalarProgramListOperation(facts.node_kinds[node]);
+    if operation == "" { return DirectMirScalarProgramLlvmStringExpressionMissing(); }
+    let invalid: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmStringExpression(true, false, "", "");
+    if !DirectMirScalarProgramListNodeReady(facts, node) || retired_edges == 1 || retired_edges == 3 { return invalid; }
+    let rows: Array<Int> = DirectMirScalarProgramListArgumentRows(facts, node);
+    var operands: Array<String> = []; var index: Int = 0;
+    while index < ArrayLength(rows) {
+        let row: Int = rows[index] - graph_start;
+        if row < 0 || row >= ArrayLength(values) { return invalid; }
+        ArrayPush(operands, values[row]); index = index + 1;
+    }
+    let runtime: CollectionListLlvmFact = CollectionListLlvmFactFromTypeName(
+        DirectMirScalarProgramListNodeType(facts, node));
+    let function_name: String = CollectionListLlvmFunction(runtime, operation);
+    let storage_type: String = CollectionListLlvmStorageType();
+    let size: String = "i64 ptrtoint (ptr getelementptr (" + runtime.element_storage_type + ", ptr null, i32 1) to i64)";
+    if operation == "ListNew" {
+        let storage: String = result + ".list";
+        let created: String = "  " + storage + " = alloca " + storage_type + ", align 8\n" +
+            "  store " + storage_type + " zeroinitializer, ptr " + storage + ", align 8\n" +
+            "  call void @" + function_name + "(ptr " + storage + ", " + size + ")\n" +
+            "  " + result + " = load " + storage_type + ", ptr " + storage + ", align 8\n";
+        return DirectMirScalarProgramLlvmStringExpression(true, true, created, result);
+    }
+    let receiver: String = "%pgy.local." + ToString(facts.node_local_rows[rows[0]]);
+    if operation == "ListSize" {
+        let measured: String = "  " + result + ".raw = call i32 @" + function_name + "(ptr " + receiver + ")\n" +
+            "  " + result + " = sext i32 " + result + ".raw to i64\n";
+        return DirectMirScalarProgramLlvmStringExpression(true, true, measured, result);
+    }
+    var output: String = "";
+    var arguments: String = "ptr " + receiver;
+    if operation != "ListPush" {
+        output = "  " + result + ".index = trunc i64 " + operands[1] + " to i32\n";
+        arguments = arguments + ", i32 " + result + ".index";
+    }
+    if operation == "ListRemove" {
+        if !runtime.string_elements { arguments = arguments + ", " + size; }
+        output = output + "  call void @" + function_name + "(" + arguments + ")\n";
+        return DirectMirScalarProgramLlvmStringExpression(true, true, output, "");
+    }
+    let slot: String = result + ".element";
+    if operation == "ListGet" {
+        output = output + "  " + slot + " = alloca " + runtime.element_storage_type + ", align 8\n";
+        arguments = arguments + ", ptr " + slot;
+        if !runtime.string_elements { arguments = arguments + ", " + size; }
+        output = output + "  call void @" + function_name + "(" + arguments + ")\n";
+        if runtime.string_elements {
+            output = output + "  " + result + " = load ptr, ptr " + slot + ", align 8\n";
+            return DirectMirScalarProgramLlvmStringExpression(true, true, output, result);
+        }
+        output = output + "  " + result + ".raw = load i32, ptr " + slot + ", align 4\n" +
+            "  " + result + " = sext i32 " + result + ".raw to i64\n";
+        return DirectMirScalarProgramLlvmStringExpression(true, true, output, result);
+    }
+    // ListPush and ListSet: the element operand is the last one.
+    let value: String = operands[ArrayLength(operands) - 1];
+    if runtime.string_elements {
+        arguments = arguments + ", ptr " + value;
+    } else {
+        output = output + "  " + result + ".stored = trunc i64 " + value + " to i32\n" +
+            "  " + slot + " = alloca i32, align 4\n" +
+            "  store i32 " + result + ".stored, ptr " + slot + ", align 4\n";
+        arguments = arguments + ", ptr " + slot + ", " + size;
+    }
+    output = output + "  call void @" + function_name + "(" + arguments + ")\n";
+    if retired_edges == 2 { output = output + "  call void @free(ptr " + value + ")\n"; }
+    return DirectMirScalarProgramLlvmStringExpression(true, true, output, "");
+}
+
+// The collection-protocol families select their emitter by operation.
+func DirectMirScalarProgramLlvmCollectionProtocolExpressionAt(
+    ref facts: DirectMirScalarProgramExpressionSet, ref routines: DirectMirScalarCfgRoutinePartitionFact,
+    ref logical_record: DirectMirScalarProgramLogicalRecordFact, routine: Int, node: Int,
+    result: String, ref values: Array<String>, retired_edges: Int, graph_start: Int
+) -> DirectMirScalarProgramLlvmStringExpression {
+    let list: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmListExpressionAt(
+        facts, node, result, values, retired_edges, graph_start);
+    if list.matched { return list; }
+    return DirectMirScalarProgramLlvmHashMapExpressionAt(facts, routines, logical_record, routine,
+        node, result, values, retired_edges, graph_start);
+}
+
+func DirectMirScalarProgramLlvmListDeclarations(ref facts: DirectMirScalarProgramExpressionSet) -> String {
+    var seen: Array<String> = []; var output: String = ""; var node: Int = 0;
+    while node < ArrayLength(facts.node_kinds) {
+        let operation: String = DirectMirScalarProgramListOperation(facts.node_kinds[node]);
+        if operation != "" {
+            if !DirectMirScalarProgramListNodeReady(facts, node) { Die("List declaration has invalid normalized call facts"); }
+            let runtime: CollectionListLlvmFact = CollectionListLlvmFactFromTypeName(
+                DirectMirScalarProgramListNodeType(facts, node));
+            let declaration: String = CollectionListLlvmDeclaration(runtime, operation);
+            var known: Bool = false; var index: Int = 0;
+            while index < ArrayLength(seen) {
+                if seen[index] == declaration { known = true; }
+                index = index + 1;
+            }
+            if !known { ArrayPush(seen, declaration); output = output + declaration; }
+        }
+        node = node + 1;
+    }
+    return output;
+}
+
+func DirectMirScalarProgramLlvmCollectionProtocolDeclarations(ref facts: DirectMirScalarProgramExpressionSet) -> String {
+    return DirectMirScalarProgramLlvmHashMapDeclarations(facts) + DirectMirScalarProgramLlvmListDeclarations(facts);
+}

@@ -1,0 +1,61 @@
+// Raw List<T> runtime boundary for LLVM (pgy_runtime_lib_list_raw_exports.h).
+// The element type picks the export family: String elements use the copying
+// _string_ exports, an Int element is stored as i32 like the native runtime
+// and crosses i64/i32 here. Release has no export; List storage is not freed.
+import "../text/text_owner.pgy";
+import "../../semantic/ast_type_name_canonical_owner.pgy";
+
+struct CollectionListLlvmFact {
+    ok: Bool;
+    type_name: String;
+    element_type: String;
+    element_llvm_type: String;
+    element_storage_type: String;
+    string_elements: Bool;
+}
+
+func CollectionListLlvmFactFromTypeName(type_name: String) -> CollectionListLlvmFact {
+    let missing: CollectionListLlvmFact = CollectionListLlvmFact(false, "", "", "", "", false);
+    let shape: SemanticConstructedTypeNameFact = SemanticConstructedTypeNameFactFrom(type_name);
+    if !shape.ok || shape.nominal_base_name != "List" ||
+        ArrayLength(shape.actual_type_names) != 1 ||
+        SemanticTypeNameContainsUnresolvedUnknown(shape.canonical_name) { return missing; }
+    let element: String = shape.actual_type_names[0];
+    if element == "Int" {
+        return CollectionListLlvmFact(true, shape.canonical_name, element, "i64", "i32", false);
+    }
+    if element == "String" {
+        return CollectionListLlvmFact(true, shape.canonical_name, element, "ptr", "ptr", true);
+    }
+    return missing;
+}
+
+// PgyListRaw: data, count, capacity.
+func CollectionListLlvmStorageType() -> String { return "{ ptr, i64, i64 }"; }
+
+func CollectionListLlvmFunction(fact: CollectionListLlvmFact, operation: String) -> String {
+    if !fact.ok { Die("List raw runtime ABI fact is missing"); }
+    if operation == "ListNew" { return "pgy_list_new_raw_export"; }
+    if operation == "ListSize" { return "pgy_list_size_raw_export"; }
+    var word: String = "";
+    if operation == "ListPush" { word = "push"; }
+    if operation == "ListGet" { word = "get"; }
+    if operation == "ListSet" { word = "set"; }
+    if operation == "ListRemove" { word = "remove"; }
+    if word == "" { Die("List raw runtime operation is missing"); }
+    if fact.string_elements { return "pgy_list_" + word + "_string_raw_export"; }
+    return "pgy_list_" + word + "_raw_export";
+}
+
+func CollectionListLlvmDeclaration(fact: CollectionListLlvmFact, operation: String) -> String {
+    let name: String = CollectionListLlvmFunction(fact, operation);
+    if operation == "ListNew" { return "declare void @" + name + "(ptr, i64)\n"; }
+    if operation == "ListSize" { return "declare i32 @" + name + "(ptr)\n"; }
+    var parameters: String = "ptr";
+    if operation == "ListGet" || operation == "ListSet" || operation == "ListRemove" {
+        parameters = parameters + ", i32";
+    }
+    if operation != "ListRemove" { parameters = parameters + ", ptr"; }
+    if !fact.string_elements { parameters = parameters + ", i64"; }
+    return "declare void @" + name + "(" + parameters + ")\n";
+}

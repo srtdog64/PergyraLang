@@ -1,0 +1,7 @@
+// Stable normalized identities for List<T> operations.
+func DirectMirScalarProgramExprListNew() -> Int { return 171; }
+func DirectMirScalarProgramExprListPush() -> Int { return 172; }
+func DirectMirScalarProgramExprListGet() -> Int { return 173; }
+func DirectMirScalarProgramExprListSet() -> Int { return 174; }
+func DirectMirScalarProgramExprListRemove() -> Int { return 175; }
+func DirectMirScalarProgramExprListSize() -> Int { return 176; }

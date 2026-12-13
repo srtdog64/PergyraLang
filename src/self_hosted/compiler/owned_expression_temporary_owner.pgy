@@ -2,6 +2,7 @@
 // Local/parameter storage and calls with unknown retention grant no permission.
 import "direct_mir/scalar_program/direct_mir_scalar_program_expression_consumer_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_list_owner.pgy";
 
 func DirectMirOwnedStringObserverResultType(kind: Int) -> String {
     // This prelude emits a two-operand observer wrapper.  N-ary and host-I/O
@@ -14,8 +15,15 @@ func DirectMirOwnedStringObserverResultType(kind: Int) -> String {
     return "";
 }
 
-// MapSet copies its text key and String value. Its n-ary operands 1 and 2
-// use the two retirement bits that binary observers use for left and right.
+// A copying collection write frees its own retired operands after its call;
+// the generic observer retirement skips it.
+func DirectMirOwnedStringCollectionWriteRetiresInline(kind: Int) -> Bool {
+    return kind == DirectMirScalarProgramExprMapSet() || DirectMirScalarProgramListOperation(kind) != "";
+}
+
+// MapSet copies its text key and String value, ListSet its String value. Their
+// n-ary operands 1 and 2 use the two retirement bits binary observers use for
+// left and right. ListPush copies its String value, the right operand.
 func DirectMirOwnedExpressionRetiringEdges(
     ref plan: DirectMirScalarCfgGraphPlan, ref expressions: DirectMirScalarProgramExpressionSet, graph: Int,
     ref users: Array<Int>
@@ -27,8 +35,9 @@ func DirectMirOwnedExpressionRetiringEdges(
     while node < end {
         ArrayPush(retire, 0);
         let kind: Int = expressions.node_kinds[node];
-        let map_write: Bool = kind == DirectMirScalarProgramExprMapSet();
-        let copying: Bool = map_write || kind == DirectMirScalarProgramExprArrayStringPushOwned();
+        let keyed_write: Bool = kind == DirectMirScalarProgramExprMapSet() || kind == DirectMirScalarProgramExprListSet();
+        let copying: Bool = keyed_write || kind == DirectMirScalarProgramExprArrayStringPushOwned() ||
+            kind == DirectMirScalarProgramExprListPush();
         if copying || DirectMirOwnedStringObserverResultType(kind) != "" {
             let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(expressions, node);
             var edge: Int = 0;
@@ -41,7 +50,7 @@ func DirectMirOwnedExpressionRetiringEdges(
                      (copying && source == DirectMirScalarProgramExprDirectCall() &&
                       DirectMirScalarProgramFunctionReturnsOwnedString(plan, expressions.node_callable_rows[child]))) {
                     var bit: Int = 1;
-                    if (map_write && edge == 2) || (!map_write && expressions.node_rights[node] == child) { bit = 2; }
+                    if (keyed_write && edge == 2) || (!keyed_write && expressions.node_rights[node] == child) { bit = 2; }
                     retire[node - start] = retire[node - start] + bit;
                 }
                 edge = edge + 1;

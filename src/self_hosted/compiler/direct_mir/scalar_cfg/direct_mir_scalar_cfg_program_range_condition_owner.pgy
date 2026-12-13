@@ -8,6 +8,7 @@ import "../direct_mir_routine_signature_schema_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_expression_admission_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_collection_expression_kind_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_logical_record_array_index_expression_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_list_owner.pgy";
 import "direct_mir_scalar_cfg_program_graph_storage_mutation_owner.pgy";
 import "direct_mir_scalar_cfg_program_expression_diagnostic_owner.pgy";
 import "direct_mir_scalar_cfg_iteration_element_owner.pgy";
@@ -142,6 +143,14 @@ func DirectMirScalarCfgProgramCollectionRangeFactsFromIterable(
     var element: DirectMirScalarProgramExpressionKindFact =
         DirectMirScalarProgramCollectionExpressionKindFact(
             AstExpressionNodeIndex(), range.iterable_type, CompilerAbiLayoutIntTypeName(), 2);
+    // A List walks through its own size and element reads.
+    let list_element: String = DirectMirScalarProgramListElementType(range.iterable_type);
+    var length_kind: Int = DirectMirScalarProgramExprArrayStringLength();
+    if list_element != "" {
+        element = DirectMirScalarProgramExpressionKindFact(
+            true, DirectMirScalarProgramExprListGet(), list_element, "");
+        length_kind = DirectMirScalarProgramExprListSize();
+    }
     if !element.valid {
         element = DirectMirScalarProgramLogicalRecordArrayIndexKindFact(
             AstExpressionNodeIndex(), range.iterable_type,
@@ -170,7 +179,7 @@ func DirectMirScalarCfgProgramCollectionRangeFactsFromIterable(
         DirectMirScalarProgramAppendExpressionNode(
             kinds, types, lefts, rights, local_rows, params, members,
             literals, callables, runtime_ids,
-            DirectMirScalarProgramExprArrayStringLength(), CompilerAbiLayoutIntTypeName(),
+            length_kind, CompilerAbiLayoutIntTypeName(),
             iterable, -1, -1, -1, -1, "", -1, -1);
     }
     let cursor: Int = ArrayLength(kinds);
@@ -486,6 +495,8 @@ func DirectMirScalarCfgProgramCollectionRangeElementType(
         element_type = CompilerAbiLayoutBoolTypeName();
     } else if range.iterable_type == CompilerAbiLayoutArrayStringTypeName() {
         element_type = CompilerAbiLayoutStringTypeName();
+    } else if DirectMirScalarProgramListElementType(range.iterable_type) != "" {
+        element_type = DirectMirScalarProgramListElementType(range.iterable_type);
     } else {
         let record: Option<String> = DirectMirScalarProgramLogicalRecordArrayElementType(
             logical_record, range.iterable_type);

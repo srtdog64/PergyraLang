@@ -1,6 +1,7 @@
 // Exact schema and type invariants for normalized scalar-program expressions.
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_hashmap_owner.pgy";
+import "direct_mir_scalar_program_list_owner.pgy";
 import "direct_mir_scalar_program_checked_int_owner.pgy";
 import "direct_mir_scalar_program_array_transform_owner.pgy";
 import "direct_mir_scalar_program_array_int_combinator_owner.pgy";
@@ -51,9 +52,8 @@ func DirectMirScalarProgramExpressionNodeReady(
     if DirectMirScalarProgramCheckedIntKind(kind) { return DirectMirScalarProgramCheckedIntNodeReady(facts, node); }
     if DirectMirScalarProgramArrayTransformKind(kind) { return DirectMirScalarProgramArrayTransformNodeReady(facts, node); }
     if DirectMirScalarProgramArrayIntCombinatorKind(kind) { return DirectMirScalarProgramArrayIntCombinatorNodeReady(facts, node); }
-    if DirectMirScalarProgramHashMapOperation(kind) != "" {
-        return DirectMirScalarProgramHashMapNodeReady(facts, node);
-    }
+    if DirectMirScalarProgramHashMapOperation(kind) != "" { return DirectMirScalarProgramHashMapNodeReady(facts, node); }
+    if DirectMirScalarProgramListOperation(kind) != "" { return DirectMirScalarProgramListNodeReady(facts, node); }
     if kind == DirectMirScalarProgramExprRuntimeValueCall() { return DirectMirScalarProgramRuntimeValueCallNodeReady(facts, node); }
     let external_ready: Option<Bool> = DirectMirScalarProgramExternalRuntimeExpressionNodeReady(facts, node); if IsSome(external_ready) { return UnwrapOption(external_ready); }
     let artifact_ready: Option<Bool> = DirectMirScalarProgramCompilerArtifactExpressionNodeReady(facts, node); if IsSome(artifact_ready) { return UnwrapOption(artifact_ready); }
