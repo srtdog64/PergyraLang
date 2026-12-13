@@ -1,5 +1,5 @@
 schema=pgy.selfhost.runtime-call-abi-row.v2
-count=280
+count=299
 0|collection|array-int.new|pgy_ai_new|function|generated_runtime_helper|returns_collection
 1|collection|array-int.push|pgy_ai_push|function|generated_runtime_helper|collection_value_to_void
 2|collection|array-int.set|pgy_ai_set|function|generated_runtime_helper|collection_index_value_to_void
@@ -280,6 +280,25 @@ count=280
 277|region|create|pgy_region_create_export|function|target_library|region_ptr_size_to_void
 278|region|string-concat|pgy_region_string_concat_export|function|target_library|region_ptr_string_string_to_string
 279|region|destroy|pgy_region_destroy_export|function|target_library|region_ptr_to_void
+280|string|float-to-string|pgy_float_to_string|function|generated_runtime_helper|float_to_string
+281|string|double-to-string|pgy_double_to_string|function|generated_runtime_helper|double_to_string
+282|math|float-sqrt|Sqrt|function|target_library|float_to_float
+283|math|float-pow|Pow|function|target_library|float_float_to_float
+284|math|float-floor|Floor|function|target_library|float_to_float
+285|math|float-ceil|Ceil|function|target_library|float_to_float
+286|math|float-round|Round|function|target_library|float_to_float
+287|math|float-sin|Sin|function|target_library|float_to_float
+288|math|float-cos|Cos|function|target_library|float_to_float
+289|math|float-tan|Tan|function|target_library|float_to_float
+290|math|float-asin|Asin|function|target_library|float_to_float
+291|math|float-acos|Acos|function|target_library|float_to_float
+292|math|float-atan|Atan|function|target_library|float_to_float
+293|math|float-atan2|Atan2|function|target_library|float_float_to_float
+294|math|float-exp|Exp|function|target_library|float_to_float
+295|math|float-mathlog|MathLog|function|target_library|float_to_float
+296|math|float-log10|Log10|function|target_library|float_to_float
+297|math|float-log2|Log2|function|target_library|float_to_float
+298|math|float-tofloat|ToFloat|function|target_library|string_to_float
 constructed_probe=Vec2
 constructed_probe=Array<Int>
 constructed_probe=HashMap<String, Int>

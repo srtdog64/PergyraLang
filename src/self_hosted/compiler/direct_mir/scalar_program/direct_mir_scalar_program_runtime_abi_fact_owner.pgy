@@ -3,6 +3,7 @@ import "../scalar_cfg/direct_mir_scalar_cfg_hash_owner.pgy";
 import "direct_mir_scalar_program_case_math_runtime_requirement_owner.pgy";
 import "direct_mir_scalar_program_string_index_runtime_owner.pgy";
 import "direct_mir_scalar_program_string_trim_runtime_owner.pgy";
+import "direct_mir_scalar_program_floating_runtime_owner.pgy";
 struct DirectMirScalarProgramRuntimeAbiFact {
     let valid: Bool;
     let digest: Int;
@@ -39,6 +40,7 @@ struct DirectMirScalarProgramRuntimeAbiFact {
     let compiler_artifact_commit_id: Int;
     let compiler_artifact_abort_id: Int;
     let case_math: DirectMirScalarProgramCaseMathRuntimeIds;
+    let floating: DirectMirScalarProgramFloatingRuntimeIds;
 }
 func DirectMirScalarProgramRuntimeAbiFactEmpty(
 ) -> DirectMirScalarProgramRuntimeAbiFact {
@@ -47,7 +49,7 @@ func DirectMirScalarProgramRuntimeAbiFactEmpty(
         DirectMirScalarProgramStringIndexRuntimeFactEmpty(),
         DirectMirScalarProgramStringTrimRuntimeFactEmpty(), 0, 0, 0, 0, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0, 0,
-        DirectMirScalarProgramCaseMathRuntimeIdsEmpty()
+        DirectMirScalarProgramCaseMathRuntimeIdsEmpty(), DirectMirScalarProgramFloatingRuntimeIdsEmpty()
     );
 }
 
@@ -74,14 +76,12 @@ func DirectMirScalarProgramRuntimeAbiFactCanonicalEmpty(
         fact.string_join_id == 0 &&
         fact.string_to_int_id == 0 && fact.array_string_length_id == 0 &&
         fact.array_string_get_id == 0 && fact.process_args_id == 0 &&
-        fact.dir_walk_id == 0 &&
-        fact.file_exists_id == 0 &&
-        fact.read_file_id == 0 &&
-        fact.write_file_id == 0 &&
+        fact.dir_walk_id == 0 && fact.file_exists_id == 0 &&
+        fact.read_file_id == 0 && fact.write_file_id == 0 &&
         fact.compiler_artifact_write_id == 0 &&
         fact.compiler_artifact_begin_id == 0 &&
         fact.compiler_artifact_commit_id == 0 &&
         fact.compiler_artifact_abort_id == 0 &&
-        DirectMirScalarProgramCaseMathRuntimeIdsCanonicalEmpty(
-            fact.case_math);
+        DirectMirScalarProgramCaseMathRuntimeIdsCanonicalEmpty(fact.case_math) &&
+        DirectMirScalarProgramFloatingRuntimeIdsCanonicalEmpty(fact.floating);
 }

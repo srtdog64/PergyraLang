@@ -36,6 +36,8 @@ import "direct_mir_scalar_program_lane_site_owner.pgy";
 import "direct_mir_scalar_program_option_logical_record_match_kind_owner.pgy";
 import "direct_mir_scalar_program_coalesce_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_resource_slot_expression_owner.pgy";
+import "direct_mir_scalar_program_floating_cast_owner.pgy";
+import "direct_mir_scalar_program_floating_math_owner.pgy";
 func DirectMirScalarProgramExpressionNodeReady(
     ref facts: DirectMirScalarProgramExpressionSet, node: Int) -> Bool {
     if node < 0 || node >= ArrayLength(facts.node_kinds) { return false; }
@@ -59,6 +61,9 @@ func DirectMirScalarProgramExpressionNodeReady(
     let external_ready: Option<Bool> = DirectMirScalarProgramExternalRuntimeExpressionNodeReady(facts, node); if IsSome(external_ready) { return UnwrapOption(external_ready); }
     let artifact_ready: Option<Bool> = DirectMirScalarProgramCompilerArtifactExpressionNodeReady(facts, node); if IsSome(artifact_ready) { return UnwrapOption(artifact_ready); }
     let slot_ready: Option<Bool> = DirectMirScalarProgramResourceSlotNodeReady(facts, node); if IsSome(slot_ready) { return UnwrapOption(slot_ready); }
+    // A Float to integer cast carries its checked runtime row.
+    let floating_cast_ready: Option<Bool> = DirectMirScalarProgramFloatingCastNodeReady(facts, node); if IsSome(floating_cast_ready) { return UnwrapOption(floating_cast_ready); }
+    let floating_math_ready: Option<Bool> = DirectMirScalarProgramFloatingMathNodeReady(facts, node); if IsSome(floating_math_ready) { return UnwrapOption(floating_math_ready); }
     if runtime_call_abi_id != -1 { return false; }
     if kind == DirectMirScalarProgramExprLogicalRecordConstructor() ||
         kind == DirectMirScalarProgramExprIdentityCellConstructor() ||
@@ -67,9 +72,7 @@ func DirectMirScalarProgramExpressionNodeReady(
         kind == DirectMirScalarProgramExprLogicalRecordArrayEmptyLiteral() || kind == DirectMirScalarProgramExprLogicalRecordArrayPopulatedLiteral() {
         return DirectMirScalarProgramLogicalRecordExpressionNodeReady(facts, node);
     }
-    if kind == DirectMirScalarProgramExprArrayBoolEmptyLiteral() {
-        return DirectMirScalarProgramArrayBoolEmptyLiteralNodeReady(facts, node);
-    }
+    if kind == DirectMirScalarProgramExprArrayBoolEmptyLiteral() { return DirectMirScalarProgramArrayBoolEmptyLiteralNodeReady(facts, node); }
     if kind == DirectMirScalarProgramExprArrayBoolPopulatedLiteral() {
         return DirectMirScalarProgramArrayBoolPopulatedLiteralNodeReady(facts, node);
     }
@@ -89,8 +92,7 @@ func DirectMirScalarProgramExpressionNodeReady(
     if IsSome(result_ready) { return UnwrapOption(result_ready); }
     if member != -1 { return false; }
     let cast_ready: Option<Bool> = DirectMirScalarProgramNumericCastExpressionNodeReady(facts, node); if IsSome(cast_ready) { return UnwrapOption(cast_ready); }
-    let comparison_ready: Option<Bool> = DirectMirScalarProgramComparisonExpressionNodeReady(facts, node);
-    if IsSome(comparison_ready) { return UnwrapOption(comparison_ready); }
+    let comparison_ready: Option<Bool> = DirectMirScalarProgramComparisonExpressionNodeReady(facts, node); if IsSome(comparison_ready) { return UnwrapOption(comparison_ready); }
     let nary_ready: Option<Bool> = DirectMirScalarProgramNaryExpressionNodeReady(facts, node);
     if IsSome(nary_ready) { return UnwrapOption(nary_ready); }
     let collection_ready: Option<Bool> = DirectMirScalarProgramCollectionExpressionNodeReady(facts, node);

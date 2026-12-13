@@ -4,7 +4,6 @@
 // artifact. The native MIR ABI owner is the authority for MIR resource rows;
 // this file is a self-host projection consumed by parity and artifact gates,
 // never a second semantic owner.
-
 import "../codegen/runtime_abi/collection_runtime_owner.pgy";
 import "../codegen/runtime_abi/checked_arithmetic_runtime_owner.pgy";
 import "../codegen/runtime_abi/checked_builtin_runtime_owner.pgy";
@@ -151,14 +150,14 @@ func CompilerRuntimeCallAbiMathCallShape(operation: String) -> String {
     if operation == "abs" { return "int_to_int"; }
     if operation == "min" || operation == "max" { return "int_int_to_int"; }
     if operation == "pow" { return "double_double_to_double"; }
+    if operation == "float-pow" || operation == "float-atan2" { return "float_float_to_float"; }
+    if operation == "float-tofloat" { return "string_to_float"; }
     if operation == "seed-random" { return "int_to_void"; }
     if operation == "random" { return "returns_int"; }
     return "float_to_float";
 }
 
-func CompilerRuntimeCallAbiCheckedArithmeticCallShape(
-    operation: String
-) -> String {
+func CompilerRuntimeCallAbiCheckedArithmeticCallShape(operation: String) -> String {
     if operation == "float-to-int" { return "double_to_int"; }
     if operation == "float-to-long" { return "double_to_long"; }
     if operation == "long-modulo" { return "long_long_to_long"; }
@@ -194,6 +193,8 @@ func CompilerRuntimeCallAbiStringCallShape(operation: String) -> String {
     if operation == "join" { return "array_string_string_to_string"; }
     if operation == "to-string" { return "value_to_string"; }
     if operation == "bool-to-string" { return "bool_to_string"; }
+    if operation == "float-to-string" { return "float_to_string"; }
+    if operation == "double-to-string" { return "double_to_string"; }
     return "string_runtime_call";
 }
 
@@ -220,30 +221,14 @@ func CompilerRuntimeCallAbiHostIoCallShape(operation: String) -> String {
 }
 
 func CompilerRuntimeCallAbiCallShape(domain: String, operation: String, materialization: String) -> String {
-    if domain == "native-resource" {
-        return CompilerRuntimeCallAbiNativeResourceCallShape(operation);
-    }
-    if domain == "collection" {
-        return CompilerRuntimeCallAbiCollectionCallShape(operation);
-    }
-    if domain == "option-result" {
-        return CompilerRuntimeCallAbiOptionResultCallShape(operation);
-    }
-    if domain == "math" {
-        return CompilerRuntimeCallAbiMathCallShape(operation);
-    }
-    if domain == "checked-arithmetic" {
-        return CompilerRuntimeCallAbiCheckedArithmeticCallShape(operation);
-    }
-    if domain == "string" {
-        return CompilerRuntimeCallAbiStringCallShape(operation);
-    }
-    if domain == "host-io" {
-        return CompilerRuntimeCallAbiHostIoCallShape(operation);
-    }
-    if domain == "selfhost-c-text-builder" {
-        return CompilerRuntimeCallAbiTextBuilderCallShape(operation);
-    }
+    if domain == "native-resource" { return CompilerRuntimeCallAbiNativeResourceCallShape(operation); }
+    if domain == "collection" { return CompilerRuntimeCallAbiCollectionCallShape(operation); }
+    if domain == "option-result" { return CompilerRuntimeCallAbiOptionResultCallShape(operation); }
+    if domain == "math" { return CompilerRuntimeCallAbiMathCallShape(operation); }
+    if domain == "checked-arithmetic" { return CompilerRuntimeCallAbiCheckedArithmeticCallShape(operation); }
+    if domain == "string" { return CompilerRuntimeCallAbiStringCallShape(operation); }
+    if domain == "host-io" { return CompilerRuntimeCallAbiHostIoCallShape(operation); }
+    if domain == "selfhost-c-text-builder" { return CompilerRuntimeCallAbiTextBuilderCallShape(operation); }
     if domain == "task" && operation == TaskRuntimeIsCancelledOperation() { return "returns_bool"; }
     if domain == "region" && operation == "create" { return "region_ptr_size_to_void"; }
     if domain == "region" && operation == "string-concat" { return "region_ptr_string_string_to_string"; }
@@ -263,7 +248,7 @@ func CompilerRuntimeCallAbiRow(input: CompilerRuntimeCallAbiRowInput) -> String 
     return Concat(row, CompilerRuntimeCallAbiCallShape(input.domain, input.operation, input.materialization));
 }
 
-func CompilerRuntimeCallAbiConcreteRowCount() -> Int { return 280; }
+func CompilerRuntimeCallAbiConcreteRowCount() -> Int { return 299; }
 func CompilerRuntimeCallAbiNativeScalarTypeAt(index: Int) -> String {
     if index == 0 { return "Int"; }
     if index == 1 { return "Long"; }
@@ -380,9 +365,7 @@ func CompilerRuntimeCallAbiNativeDeviceSubmitRowInputAt(index: Int) -> CompilerR
         CompilerRuntimeCallAbiMaterialMirResourceRow());
 }
 
-func CompilerRuntimeCallAbiNativeArrayReleaseStorageRowInputAt(
-    index: Int
-) -> CompilerRuntimeCallAbiRowInput {
+func CompilerRuntimeCallAbiNativeArrayReleaseStorageRowInputAt(index: Int) -> CompilerRuntimeCallAbiRowInput {
     let scalar: String = CompilerRuntimeCallAbiNativeScalarTypeAt(index);
     let type_name: String = Concat(Concat("Array<", scalar), ">");
     return CompilerRuntimeCallAbiRowInput(
@@ -465,6 +448,27 @@ func CompilerRuntimeCallAbiMathRowInputAt(index: Int) -> CompilerRuntimeCallAbiR
     return CompilerRuntimeCallAbiRowInput("", "", "", "");
 }
 
+// Float math and ToFloat: both native backends call the runtime function named
+// by the source builtin, an f32 function in the runtime library and C header.
+// Every builtin call's signature lookup reads these names, so the lookup
+// allocates nothing.
+func CompilerRuntimeCallAbiFloatMathSourceAt(index: Int) -> String {
+    if index == 0 { return "Sqrt"; } if index == 1 { return "Pow"; } if index == 2 { return "Floor"; } if index == 3 { return "Ceil"; }
+    if index == 4 { return "Round"; } if index == 5 { return "Sin"; } if index == 6 { return "Cos"; } if index == 7 { return "Tan"; }
+    if index == 8 { return "Asin"; } if index == 9 { return "Acos"; } if index == 10 { return "Atan"; } if index == 11 { return "Atan2"; }
+    if index == 12 { return "Exp"; } if index == 13 { return "MathLog"; } if index == 14 { return "Log10"; } if index == 15 { return "Log2"; } if index == 16 { return "ToFloat"; }
+    return "";
+}
+
+// The row's operation is the source name in lower case, spelled out: the native
+// parameter flow summary of the codegen tool's recursive emitters fails closed
+// on ToLower of a call result reached from this row table.
+func CompilerRuntimeCallAbiFloatMathRowInputAt(index: Int) -> CompilerRuntimeCallAbiRowInput {
+    let operations: Array<String> = ["sqrt", "pow", "floor", "ceil", "round", "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "exp", "mathlog", "log10", "log2", "tofloat"];
+    if index < 0 || index >= ArrayLength(operations) { return CompilerRuntimeCallAbiRowInput("", "", "", ""); }
+    return CompilerRuntimeCallAbiRowInput("math", Concat("float-", operations[index]), CompilerRuntimeCallAbiFloatMathSourceAt(index), CompilerRuntimeCallAbiMaterialTargetLibrary());
+}
+
 func CompilerRuntimeCallAbiStringRowInputAt(index: Int) -> CompilerRuntimeCallAbiRowInput {
     if index == 0 { return CompilerRuntimeCallAbiRowInput("string", "concat", StringRuntimeCConcatFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
     if index == 1 { return CompilerRuntimeCallAbiRowInput("string", "log", StringRuntimeCLogFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
@@ -492,6 +496,8 @@ func CompilerRuntimeCallAbiStringRowInputAt(index: Int) -> CompilerRuntimeCallAb
     if index == 23 { return CompilerRuntimeCallAbiRowInput("string", "to-string", StringRuntimeCToStringFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
     if index == 24 { return CompilerRuntimeCallAbiRowInput("string", "substring-with-len", StringRuntimeCSubstringWithLenFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
     if index == 25 { return CompilerRuntimeCallAbiRowInput("string", "bool-to-string", StringRuntimeCBoolToStringFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 26 { return CompilerRuntimeCallAbiRowInput("string", "float-to-string", StringRuntimeCFloatToStringFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
+    if index == 27 { return CompilerRuntimeCallAbiRowInput("string", "double-to-string", StringRuntimeCDoubleToStringFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper()); }
     return CompilerRuntimeCallAbiRowInput("", "", "", "");
 }
 
@@ -539,9 +545,7 @@ func CompilerRuntimeCallAbiCheckedArithmeticRowInputAt(index: Int) -> CompilerRu
 }
 
 // Typed transform variants share one row-input issuer with the consumers.
-func CompilerRuntimeCallAbiArrayTransformRowInput(
-    operation: String, element_kind: Int
-) -> CompilerRuntimeCallAbiRowInput {
+func CompilerRuntimeCallAbiArrayTransformRowInput(operation: String, element_kind: Int) -> CompilerRuntimeCallAbiRowInput {
     if operation == "sort" && element_kind == 1 {
         return CompilerRuntimeCallAbiRowInput("collection", "array-int.sort-data",
             CollectionRuntimeLlvmIntSortFn(), CompilerRuntimeCallAbiMaterialTargetLibrary());
@@ -602,6 +606,9 @@ func CompilerRuntimeCallAbiRowInputAt(index: Int) -> CompilerRuntimeCallAbiRowIn
     if index == 277 { return CompilerRuntimeCallAbiRegionRowInput("create"); }
     if index == 278 { return CompilerRuntimeCallAbiRegionRowInput("string-concat"); }
     if index == 279 { return CompilerRuntimeCallAbiRegionRowInput("destroy"); }
+    if index == 280 { return CompilerRuntimeCallAbiStringRowInputAt(26); }
+    if index == 281 { return CompilerRuntimeCallAbiStringRowInputAt(27); }
+    if index >= 282 && index < 299 { return CompilerRuntimeCallAbiFloatMathRowInputAt(index - 282); }
     return CompilerRuntimeCallAbiRowInput("", "", "", "");
 }
 

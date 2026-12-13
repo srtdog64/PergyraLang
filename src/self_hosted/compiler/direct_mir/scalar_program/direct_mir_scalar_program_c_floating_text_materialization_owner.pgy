@@ -1,0 +1,26 @@
+// C bodies of the Float and Double text helpers a program reaches when the
+// runtime header is absent: the header's contract, a fresh String of the
+// value's %g text, Float widened to double first.
+import "direct_mir_scalar_program_floating_runtime_owner.pgy";
+
+func DirectMirScalarProgramCFloatingTextMaterialization(
+    ref ids: DirectMirScalarProgramFloatingRuntimeIds,
+    ref projection: DirectMirScalarProgramFloatingRuntimeProjection
+) -> String {
+    if !DirectMirScalarProgramFloatingRuntimeRequired(ids) { return ""; }
+    if !DirectMirScalarProgramFloatingRuntimeProjectionReady(projection, ids) {
+        Die("direct MIR scalar C floating text ABI is invalid");
+    }
+    var output: String = "#include <stdio.h>\n#include <stdlib.h>\n";
+    if ids.float_text_id != 0 {
+        output = output + "static char *${projection.float_text.symbol}(float value) {\n" +
+            "    char *result = (char *)malloc(32);\n" +
+            "    if (result != NULL) { snprintf(result, 32, \"%g\", (double)value); }\n    return result;\n}\n";
+    }
+    if ids.double_text_id != 0 {
+        output = output + "static char *${projection.double_text.symbol}(double value) {\n" +
+            "    char *result = (char *)malloc(32);\n" +
+            "    if (result != NULL) { snprintf(result, 32, \"%g\", value); }\n    return result;\n}\n";
+    }
+    return output;
+}

@@ -544,6 +544,20 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
             }
             kind = classified.kind; type_name = classified.type_name;
             literal = classified.literal;
+            if kind == DirectMirScalarProgramExprFloatLiteral() || kind == DirectMirScalarProgramExprIntLiteral() {
+                // Both natives round a decimal literal to Float and widen it where a Double is expected, and
+                // an integer literal is a Long where a Long is expected; a negation keeps its operand's type.
+                var context_node: Int = node;
+                while context_node + 1 < ArrayLength(sequence.arena.topology.node_kinds) &&
+                    sequence.arena.topology.node_kinds[context_node + 1] == AstExpressionNodeNegate() &&
+                    sequence.arena.topology.left_children[context_node + 1] == context_node { context_node = context_node + 1; }
+                var literal_context: String = DirectMirScalarProgramContextualExpectedType(
+                    sequence, context_node, expected_type, callables, signature, logical_record);
+                if literal_context == "" { literal_context = DirectMirScalarProgramNamedRecordValueExpectedType(named_records, context_node, logical_record); }
+                if literal_context == "" && context_node == source_root { literal_context = expected_type; }
+                if kind == DirectMirScalarProgramExprFloatLiteral() && literal_context == CompilerAbiLayoutDoubleTypeName() { type_name = CompilerAbiLayoutDoubleTypeName(); }
+                if kind == DirectMirScalarProgramExprIntLiteral() && literal_context == CompilerAbiLayoutLongTypeName() { kind = DirectMirScalarProgramExprLongLiteral(); type_name = CompilerAbiLayoutLongTypeName(); }
+            }
             if DirectMirScalarProgramLaneSiteListed(region_sites, node) {
                 if kind != DirectMirScalarProgramExprConcatString() {
                     failed_stage = "region-site-kind"; failed_node = node; break;
@@ -556,6 +570,9 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                     failed_stage = "checked-int-runtime"; failed_node = node; break;
                 }
                 runtime_call_abi_id = abi.runtime_call_abi_id;
+            }
+            if kind == DirectMirScalarProgramExprCastFloatToInteger() {
+                runtime_call_abi_id = DirectMirScalarProgramFloatToIntegerRuntimeFact(type_name).runtime_call_abi_id;
             }
             }
         }

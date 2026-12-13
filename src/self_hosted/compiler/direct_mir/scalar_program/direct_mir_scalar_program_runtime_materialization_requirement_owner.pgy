@@ -23,5 +23,6 @@ func DirectMirScalarProgramRuntimeRequiresMaterialization(
         abi.string_join_id != 0 ||
         abi.string_to_int_id != 0 || abi.array_string_length_id != 0 ||
         abi.array_string_get_id != 0 ||
-        DirectMirScalarProgramCaseMathRuntimeRequired(abi.case_math);
+        DirectMirScalarProgramCaseMathRuntimeRequired(abi.case_math) ||
+        DirectMirScalarProgramFloatingRuntimeRequired(abi.floating);
 }

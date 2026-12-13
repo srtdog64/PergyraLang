@@ -4,6 +4,7 @@ import "direct_mir_scalar_program_llvm_string_window_materialization_owner.pgy";
 import "direct_mir_scalar_program_llvm_case_math_materialization_owner.pgy";
 import "direct_mir_scalar_program_llvm_string_index_materialization_owner.pgy";
 import "direct_mir_scalar_program_llvm_string_trim_materialization_owner.pgy";
+import "direct_mir_scalar_program_llvm_floating_text_materialization_owner.pgy";
 
 func DirectMirScalarProgramLlvmAdditionalMaterialization(
     ref plan: DirectMirScalarCfgGraphPlan,
@@ -15,6 +16,7 @@ func DirectMirScalarProgramLlvmAdditionalMaterialization(
         DirectMirScalarProgramLlvmStringIndexMaterialization(plan, runtime));
     output = Concat(output,
         DirectMirScalarProgramLlvmStringTrimMaterialization(plan, runtime));
+    output = Concat(output, DirectMirScalarProgramLlvmFloatingTextMaterialization(plan.program.runtime_abi.floating, runtime.floating));
     return Concat(output,
         DirectMirScalarProgramLlvmCaseMathMaterialization(plan, runtime));
 }

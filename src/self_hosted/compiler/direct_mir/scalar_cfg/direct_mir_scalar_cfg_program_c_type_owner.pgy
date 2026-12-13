@@ -36,6 +36,7 @@ func DirectMirScalarCfgProgramCType(type_name: String, int_c_type: String,
     if type_name == CompilerAbiLayoutIntTypeName() { return int_c_type; }
     if type_name == CompilerAbiLayoutLongTypeName() { return CompilerAbiLayoutLongCValueType(); }
     if type_name == CompilerAbiLayoutFloatTypeName() { return CompilerAbiLayoutFloatCValueType(); }
+    if type_name == CompilerAbiLayoutDoubleTypeName() { return CompilerAbiLayoutDoubleCValueType(); }
     if type_name == CompilerAbiLayoutBoolTypeName() { return "bool"; }
     if type_name == CompilerAbiLayoutStringTypeName() { return CompilerAbiLayoutStringCValueType(); }
     if type_name == CompilerAbiLayoutSliceIntTypeName() {

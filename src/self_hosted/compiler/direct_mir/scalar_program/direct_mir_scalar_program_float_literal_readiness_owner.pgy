@@ -5,7 +5,9 @@ import "direct_mir_scalar_program_expression_fact_owner.pgy";
 func DirectMirScalarProgramFloatLiteralNodeReady(
     ref facts: DirectMirScalarProgramExpressionSet, node: Int
 ) -> Bool {
-    if facts.node_types[node] != CompilerAbiLayoutFloatTypeName() ||
+    // A Double literal is the Float literal widened where a Double is expected.
+    if (facts.node_types[node] != CompilerAbiLayoutFloatTypeName() &&
+            facts.node_types[node] != CompilerAbiLayoutDoubleTypeName()) ||
         !DirectMirScalarProgramFloatLiteralPayloadReady(
             facts.node_literals[node]) {
         return false;

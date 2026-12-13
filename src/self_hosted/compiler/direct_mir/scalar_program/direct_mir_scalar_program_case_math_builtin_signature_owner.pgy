@@ -45,6 +45,8 @@ func DirectMirScalarProgramCaseMathBuiltinArgumentType(
     name: String, registry_type: String
 ) -> String {
     if name == "StringReplace" { return "String"; }
-    if name == "Abs" || name == "Min" || name == "Max" { return "Int"; }
+    // The registry leaves the operand open; the Int rows fill it, and a
+    // Float or Double specialization keeps its own operand row.
+    if (name == "Abs" || name == "Min" || name == "Max") && registry_type == "Unknown" { return "Int"; }
     return registry_type;
 }

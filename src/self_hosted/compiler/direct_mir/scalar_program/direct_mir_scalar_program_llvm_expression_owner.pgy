@@ -155,7 +155,7 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
             }
         }
         var value: String = "";
-        let cast: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmNumericCastExpressionAt(kind, result, left);
+        let cast: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmNumericCastExpressionAt(kind, expressions.node_types[node], result, left);
         let slot_call: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmResourceSlotExpressionAt(plan, expressions, node, result, left, right);
         let hashmap: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmCollectionProtocolExpressionAt(expressions, routines, logical_record, routine, node, result, values, retire[node - start], start);
         let slice: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmSliceExpressionAt(
@@ -271,7 +271,7 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
                 kind == DirectMirScalarProgramExprBoolLiteral() {
             value = expressions.node_literals[node];
         } else if DirectMirScalarProgramFloatingNodeKind(kind) {
-            node_instructions = DirectMirScalarProgramLlvmFloatingInstructions(expressions, node, result, left, right); value = result;
+            node_instructions = DirectMirScalarProgramLlvmFloatingInstructions(expressions, node, result, left, right, arguments); value = result;
         } else if kind == DirectMirScalarProgramExprPayloadFreeEnumVariant() {
             value = ToString(expressions.node_member_ordinals[node]);
         } else if kind == DirectMirScalarProgramExprStringLiteral() {

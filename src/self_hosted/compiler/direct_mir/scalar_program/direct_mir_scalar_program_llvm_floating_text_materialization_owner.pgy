@@ -1,0 +1,32 @@
+// LLVM bodies of the Float and Double text helpers: a fresh String of the
+// value's %g text, Float widened to double first, as native's runtime does.
+// The foreign declaration owner declares malloc and snprintf.
+import "direct_mir_scalar_program_floating_runtime_owner.pgy";
+
+// A Double reaches printf as it is; a Float is widened first.
+func DirectMirScalarProgramLlvmFloatingTextHelper(symbol: String, value_type: String, widen: String, argument: String) -> String {
+    return "define internal ptr @${symbol}(${value_type} %value) {\nentry:\n${widen}" +
+        "  %result = call ptr @malloc(i64 32)\n" +
+        "  %written = call i32 (ptr, i64, ptr, ...) @snprintf(ptr %result, i64 32, ptr @.pgy.scalar.floating.text.format, double ${argument})\n" +
+        "  ret ptr %result\n}\n\n";
+}
+
+func DirectMirScalarProgramLlvmFloatingTextMaterialization(
+    ref ids: DirectMirScalarProgramFloatingRuntimeIds,
+    ref projection: DirectMirScalarProgramFloatingRuntimeProjection
+) -> String {
+    if !DirectMirScalarProgramFloatingRuntimeRequired(ids) { return ""; }
+    if !DirectMirScalarProgramFloatingRuntimeProjectionReady(projection, ids) {
+        Die("direct MIR scalar LLVM floating text ABI is invalid");
+    }
+    var output: String = "@.pgy.scalar.floating.text.format = private unnamed_addr constant [3 x i8] c\"%g\\00\", align 1\n\n";
+    if ids.float_text_id != 0 {
+        output = output + DirectMirScalarProgramLlvmFloatingTextHelper(
+            projection.float_text.symbol, "float", "  %wide = fpext float %value to double\n", "%wide");
+    }
+    if ids.double_text_id != 0 {
+        output = output + DirectMirScalarProgramLlvmFloatingTextHelper(
+            projection.double_text.symbol, "double", "", "%value");
+    }
+    return output;
+}

@@ -1,6 +1,7 @@
 // Exact graph-to-signature identity policy for runtime-backed builtins.
 import "direct_mir_scalar_program_builtin_signature_projection_owner.pgy";
 import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
+import "direct_mir_scalar_program_floating_math_owner.pgy";
 import "direct_mir_scalar_program_resource_slot_expression_kind_owner.pgy";
 func DirectMirScalarProgramBuiltinRuntimeCallIdentityReady(
     ref signature: DirectMirScalarProgramBuiltinSignatureFact, carried: Int) -> Bool {
@@ -8,6 +9,7 @@ func DirectMirScalarProgramBuiltinRuntimeCallIdentityReady(
     // Target-library rows are selected by admission, not carried in the graph.
     if DirectMirScalarProgramTaskExpressionKind(signature.expression_kind) { return DirectMirScalarProgramTaskRuntimeCallIdentityReady(signature, carried); }
     let kind: Int = signature.expression_kind;
+    if DirectMirScalarProgramFloatingRuntimeCallKind(kind) { return DirectMirScalarProgramFloatingMathFactForId(signature.runtime_call_abi_id).ok && carried == 0; }
     if DirectMirScalarProgramCheckedIntKind(kind) || DirectMirScalarProgramArrayTransformKind(kind) ||
             DirectMirScalarProgramArrayIntCombinatorKind(kind) {
         var abi: CompilerRuntimeCallAbiFact = DirectMirScalarProgramCheckedIntRuntimeFact(kind);
@@ -27,8 +29,6 @@ func DirectMirScalarProgramBuiltinRuntimeCallIdentityReady(
             DirectMirScalarProgramExprCompilerArtifactAbort() {
         return signature.runtime_call_abi_id > 0 && carried == 0;
     }
-    if signature.runtime_call_abi_id > 0 {
-        return carried == signature.runtime_call_abi_id;
-    }
+    if signature.runtime_call_abi_id > 0 { return carried == signature.runtime_call_abi_id; }
     return signature.valid && carried == 0;
 }

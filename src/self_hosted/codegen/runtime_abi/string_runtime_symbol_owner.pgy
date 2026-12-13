@@ -148,3 +148,7 @@ func StringRuntimeCToStringFn() -> String {
 func StringRuntimeCBoolToStringFn() -> String {
     return "pgy_bool_to_string";
 }
+
+// The runtime header's fresh %g text of a Float or Double.
+func StringRuntimeCFloatToStringFn() -> String { return "pgy_float_to_string"; }
+func StringRuntimeCDoubleToStringFn() -> String { return "pgy_double_to_string"; }

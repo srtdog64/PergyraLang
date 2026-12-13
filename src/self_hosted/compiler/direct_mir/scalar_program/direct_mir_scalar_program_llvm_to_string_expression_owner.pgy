@@ -1,6 +1,7 @@
 // LLVM projection of scalar ToString specializations.
 import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_runtime_abi_projection_owner.pgy";
+import "direct_mir_scalar_program_floating_runtime_owner.pgy";
 
 func DirectMirScalarProgramLlvmToStringExpressionAt(
     kind: Int, result: String, left: String,
@@ -21,6 +22,12 @@ func DirectMirScalarProgramLlvmToStringExpressionAt(
         symbol = runtime.bool_to_string.symbol; argument_type = "i1";
         ready = CompilerRuntimeCallAbiBoolToStringFactReady(
             runtime.bool_to_string);
+    } else if kind == DirectMirScalarProgramExprToStringFloat() {
+        symbol = runtime.floating.float_text.symbol; argument_type = "float";
+        ready = runtime.floating.valid && DirectMirScalarProgramFloatingTextRuntimeFactReady(runtime.floating.float_text, kind);
+    } else if kind == DirectMirScalarProgramExprToStringDouble() {
+        symbol = runtime.floating.double_text.symbol; argument_type = "double";
+        ready = runtime.floating.valid && DirectMirScalarProgramFloatingTextRuntimeFactReady(runtime.floating.double_text, kind);
     } else { return DirectMirScalarProgramLlvmStringExpressionMissing(); }
     if !ready {
         return DirectMirScalarProgramLlvmStringExpression(

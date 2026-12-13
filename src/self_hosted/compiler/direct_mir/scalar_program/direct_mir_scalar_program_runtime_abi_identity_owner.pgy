@@ -40,6 +40,7 @@ func DirectMirScalarProgramRuntimeAbiFactDigest(
     hash = DirectMirCfgHashInt(hash, fact.compiler_artifact_commit_id);
     hash = DirectMirCfgHashInt(hash, fact.compiler_artifact_abort_id);
     hash = DirectMirCfgHashInt(hash, fact.case_math.digest);
+    hash = DirectMirCfgHashInt(hash, fact.floating.digest);
     return DirectMirCfgBoundedDigest(hash);
 }
 
@@ -63,12 +64,10 @@ func DirectMirScalarProgramRuntimeAbiFactWithDigest(
         fact.string_join_id,
         fact.string_to_int_id, fact.array_string_length_id,
         fact.array_string_get_id, fact.process_args_id, fact.dir_walk_id,
-        fact.file_exists_id,
-        fact.read_file_id,
-        fact.write_file_id,
+        fact.file_exists_id, fact.read_file_id, fact.write_file_id,
         fact.compiler_artifact_write_id,
         fact.compiler_artifact_begin_id,
         fact.compiler_artifact_commit_id,
         fact.compiler_artifact_abort_id,
-        fact.case_math);
+        fact.case_math, fact.floating);
 }

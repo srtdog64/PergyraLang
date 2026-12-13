@@ -19,8 +19,10 @@ Outputs are implementation candidates; the integration gate below decides.
   ABI row, fail-closed refusal for every shape a slice does not emit,
   behavioural negative gate, then patch size.
 - Fact owners: MIR `abi-type` rows and graph node kinds; the ABI layout
-  rows give the C value type; `floating_text_runtime_owner.pgy` gives the
-  `%g` text native's `pgy_float_to_string`/`pgy_double_to_string` print.
+  rows give the C value type; `direct_mir_scalar_program_floating_runtime_owner.pgy`
+  gives the `%g` text native's `pgy_float_to_string`/`pgy_double_to_string`
+  print; the runtime call ABI rows name the checked Float conversions and
+  the f32 runtime functions (`CompilerRuntimeCallAbiFloatMathSourceAt`).
 - Last consumers: the scalar program C and LLVM expression emitters, the
   scalar-CFG local and Log emitters.
 - Forbidden: a per-program route, a type table beside the ABI rows,
@@ -72,6 +74,34 @@ Float operator is admitted; both would once one is.
   native backend; the two natives disagree with each other.
 - A Float literal reaches LLVM only with a digit before the point: the
   literal kind requires one, since `fptrunc double .5` is not LLVM syntax.
+- 6b: `ToString` of Float and Double are kinds 196/197 with runtime rows
+  280/281 (`pgy_float_to_string`, `pgy_double_to_string`, generated
+  helpers that `snprintf` `%g`). The projected text facts are read in
+  place: returning a field of a borrowed projection was refused by the
+  ownership checker on the DRV-2 build.
+- 6c: Double locals, formals, results, `Log`, operators and compound
+  assignment; `as` casts Int/Long to Float (`(float)` / `sitofp`) and Float
+  to Int/Long through the checked runtime rows 243/244, which panic on NaN
+  or out of range. Native refuses `as Double`, casts from Double and mixed
+  Double/Float operands, so none is admitted. Both natives round a decimal
+  literal to f32 where a Double is expected; the literal's contextual type
+  makes it a Double node holding that widened value. The cast node carries
+  its runtime row, so its readiness runs before the generic refusal of a
+  node with a runtime row. A Double compound assignment on the general C
+  route printed `0.000000` (its temporaries were `long long`) until the C
+  compound owner took the ABI row's `double`.
+- 6d: `Sqrt`, `Pow`, `Floor`, `Ceil`, `Round`, the six trigonometric
+  functions, `Exp`, `MathLog`, `Log10`, `Log2` and `ToFloat(String)` are
+  one kind (201) whose runtime row (282..298, symbol = builtin name, shape
+  `float_to_float`, `float_float_to_float` or `string_to_float`) names the
+  function; C calls it through the runtime header, LLVM declares it. The
+  row is selected at admission, not carried by the graph. `Abs`, `Min`,
+  `Max` and `Clamp` of Float or Double values are kinds 202..205 that
+  compare and select as native LLVM does. Native C writes `Clamp` as its
+  Int runtime function, so a Float Clamp with a fraction truncates on
+  native C only (a native C defect, not fixed here); the gate keeps Clamp
+  results whole. The self-host front end typed `Min`/`Max` of Double as
+  unresolved; its polymorphic result now admits Double as native does.
 
 ## Gates
 

@@ -203,7 +203,7 @@ func SemanticExpressionGraphListCallFactFromGraph(
 func SemanticResolvedCallConcreteScalarType(type_name: String) -> Bool {
     return type_name == "Bool" || type_name == "Int" ||
         type_name == "Long" || type_name == "Float" ||
-        type_name == "String";
+        type_name == "Double" || type_name == "String";
 }
 
 func SemanticExpressionGraphResolvedCallReturnTypeName(

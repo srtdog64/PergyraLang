@@ -110,8 +110,8 @@ func DirectMirScalarProgramStringRuntimeRequirement(
         DirectMirScalarProgramStringCollectionRuntimeRequirement(expressions);
     let host_io: DirectMirScalarProgramHostIoRuntimeIds =
         DirectMirScalarProgramHostIoRuntimeRequirement(expressions);
-    let case_math: DirectMirScalarProgramCaseMathRuntimeIds =
-        DirectMirScalarProgramCaseMathRuntimeRequirement(expressions);
+    let case_math: DirectMirScalarProgramCaseMathRuntimeIds = DirectMirScalarProgramCaseMathRuntimeRequirement(expressions);
+    let floating: DirectMirScalarProgramFloatingRuntimeIds = DirectMirScalarProgramFloatingRuntimeRequirement(expressions);
     if (compare_required && !CompilerRuntimeCallAbiStringCompareFactReady(compare)) ||
         (concat_required && !CompilerRuntimeCallAbiStringConcatFactReady(concat)) ||
         (to_string_required && !CompilerRuntimeCallAbiStringToStringFactReady(to_string)) ||
@@ -154,7 +154,7 @@ func DirectMirScalarProgramStringRuntimeRequirement(
         !DirectMirScalarProgramStringIndexRuntimeFactReady(string_index) ||
         !DirectMirScalarProgramStringTrimRuntimeFactReady(string_trim) ||
         !DirectMirScalarProgramCaseMathRuntimeIdsReady(case_math) ||
-        !host_io.valid {
+        !DirectMirScalarProgramFloatingRuntimeIdsReady(floating) || !host_io.valid {
         return DirectMirScalarProgramRuntimeAbiFactEmpty();
     }
     var compare_id: Int = 0; var concat_id: Int = 0;
@@ -204,7 +204,7 @@ func DirectMirScalarProgramStringRuntimeRequirement(
             host_io.compiler_artifact_begin_id,
             host_io.compiler_artifact_commit_id,
             host_io.compiler_artifact_abort_id,
-            case_math);
+            case_math, floating);
     return DirectMirScalarProgramRuntimeAbiFactWithDigest(
         source, DirectMirScalarProgramRuntimeAbiFactDigest(source));
 }

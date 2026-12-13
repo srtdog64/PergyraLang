@@ -30,6 +30,10 @@ func DirectMirScalarCfgProgramLlvmLogOperation(
         value_type = "double";
         log_value = "%pgy.log.float." + ToString(operation);
         output = output + "  " + log_value + " = fpext float " + expression.value + " to double\n";
+    } else if plan.program.expressions.node_types[root] == CompilerAbiLayoutDoubleTypeName() {
+        format_name = "@.pgy.scalar.cfg.float.format";
+        line_format = StringRuntimeCFloatLineFormat();
+        value_type = "double";
     } else if plan.program.expressions.node_types[root] == CompilerAbiLayoutBoolTypeName() {
         log_value = "%pgy.log.bool." + ToString(operation);
         output = output + "  " + log_value + " = select i1 " + expression.value +

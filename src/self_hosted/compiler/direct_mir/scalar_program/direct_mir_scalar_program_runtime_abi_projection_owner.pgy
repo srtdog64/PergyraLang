@@ -41,6 +41,7 @@ struct DirectMirScalarProgramRuntimeAbiProjection {
     let compiler_artifact_commit: CompilerRuntimeCallAbiFact;
     let compiler_artifact_abort: CompilerRuntimeCallAbiFact;
     let case_math: DirectMirScalarProgramCaseMathRuntimeProjection;
+    let floating: DirectMirScalarProgramFloatingRuntimeProjection;
 }
 func DirectMirScalarProgramRuntimeAbiProjectionFromFact(
     ref fact: DirectMirScalarProgramRuntimeAbiFact
@@ -98,18 +99,15 @@ func DirectMirScalarProgramRuntimeAbiProjectionFromFact(
             CompilerRuntimeCallAbiRowInput(
                 "host-io", "dir-walk", HostIORuntimeCDirWalkFn(),
                 CompilerRuntimeCallAbiMaterialGeneratedHelper())),
-        CompilerRuntimeCallAbiFactFromRowInput(
-            CompilerRuntimeCallAbiRowInput(
-                "host-io", "file-exists", HostIORuntimeCFileExistsFn(),
-                CompilerRuntimeCallAbiMaterialGeneratedHelper())),
-        CompilerRuntimeCallAbiFactFromRowInput(
-            CompilerRuntimeCallAbiRowInput(
-                "host-io", "read-file", HostIORuntimeCReadFileFn(),
-                CompilerRuntimeCallAbiMaterialGeneratedHelper())),
+        CompilerRuntimeCallAbiFactFromRowInput(CompilerRuntimeCallAbiRowInput(
+            "host-io", "file-exists", HostIORuntimeCFileExistsFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())),
+        CompilerRuntimeCallAbiFactFromRowInput(CompilerRuntimeCallAbiRowInput(
+            "host-io", "read-file", HostIORuntimeCReadFileFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())),
         DirectMirScalarProgramWriteFileRuntimeFact(),
         CompilerRuntimeCallAbiCompilerArtifactWriteFact(),
         CompilerRuntimeCallAbiCompilerArtifactBeginFact(),
         CompilerRuntimeCallAbiCompilerArtifactCommitFact(),
         CompilerRuntimeCallAbiCompilerArtifactAbortFact(),
-        DirectMirScalarProgramCaseMathRuntimeProjectionFromIds(fact.case_math));
+        DirectMirScalarProgramCaseMathRuntimeProjectionFromIds(fact.case_math),
+        DirectMirScalarProgramFloatingRuntimeProjectionFromIds(fact.floating));
 }

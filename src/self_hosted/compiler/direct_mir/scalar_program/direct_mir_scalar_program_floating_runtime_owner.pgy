@@ -1,0 +1,107 @@
+// Sealed runtime-call IDs of the Float and Double expressions and their
+// projection: the fresh %g text of ToString. The floating family keeps one
+// subfact, so a new floating runtime row extends this owner and not every
+// runtime ABI site.
+import "../scalar_cfg/direct_mir_scalar_cfg_hash_owner.pgy";
+import "direct_mir_scalar_program_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_expression_kind_query_owner.pgy";
+import "direct_mir_scalar_program_floating_expression_kind_owner.pgy";
+import "../../runtime_call_abi_structured_fact_owner.pgy";
+import "../../../codegen/runtime_abi/string_runtime_symbol_owner.pgy";
+
+struct DirectMirScalarProgramFloatingRuntimeIds {
+    let valid: Bool;
+    let digest: Int;
+    let float_text_id: Int;
+    let double_text_id: Int;
+}
+
+struct DirectMirScalarProgramFloatingRuntimeProjection {
+    let valid: Bool;
+    let float_text: CompilerRuntimeCallAbiFact;
+    let double_text: CompilerRuntimeCallAbiFact;
+}
+
+func DirectMirScalarProgramFloatingRuntimeIdsEmpty() -> DirectMirScalarProgramFloatingRuntimeIds {
+    return DirectMirScalarProgramFloatingRuntimeIds(false, 0, 0, 0);
+}
+
+func DirectMirScalarProgramFloatingRuntimeIdsDigest(ref fact: DirectMirScalarProgramFloatingRuntimeIds) -> Int {
+    if !fact.valid { return 0; }
+    let hash: Long = DirectMirCfgHashInt(283L, fact.float_text_id);
+    return DirectMirCfgBoundedDigest(DirectMirCfgHashInt(hash, fact.double_text_id));
+}
+
+func DirectMirScalarProgramFloatingRuntimeIdsReady(ref fact: DirectMirScalarProgramFloatingRuntimeIds) -> Bool {
+    return fact.valid && fact.digest != 0 && fact.digest == DirectMirScalarProgramFloatingRuntimeIdsDigest(fact);
+}
+
+func DirectMirScalarProgramFloatingRuntimeIdsCanonicalEmpty(ref fact: DirectMirScalarProgramFloatingRuntimeIds) -> Bool {
+    return !fact.valid && fact.digest == 0 && fact.float_text_id == 0 && fact.double_text_id == 0;
+}
+
+func DirectMirScalarProgramFloatingRuntimeRequired(ref fact: DirectMirScalarProgramFloatingRuntimeIds) -> Bool {
+    return fact.float_text_id != 0 || fact.double_text_id != 0;
+}
+
+// The sealed ID one floating text kind needs; 0 for any other kind.
+func DirectMirScalarProgramFloatingTextRuntimeId(ref fact: DirectMirScalarProgramFloatingRuntimeIds, kind: Int) -> Int {
+    if kind == DirectMirScalarProgramExprToStringFloat() { return fact.float_text_id; }
+    if kind == DirectMirScalarProgramExprToStringDouble() { return fact.double_text_id; }
+    return 0;
+}
+
+func DirectMirScalarProgramFloatingTextRuntimeFact(kind: Int) -> CompilerRuntimeCallAbiFact {
+    if kind == DirectMirScalarProgramExprToStringFloat() {
+        return CompilerRuntimeCallAbiStringGeneratedBuiltinFact("float-to-string", StringRuntimeCFloatToStringFn());
+    }
+    return CompilerRuntimeCallAbiStringGeneratedBuiltinFact("double-to-string", StringRuntimeCDoubleToStringFn());
+}
+
+func DirectMirScalarProgramFloatingTextRuntimeFactReady(fact: CompilerRuntimeCallAbiFact, kind: Int) -> Bool {
+    if kind == DirectMirScalarProgramExprToStringFloat() {
+        return CompilerRuntimeCallAbiStringGeneratedBuiltinFactReady(
+            fact, "float-to-string", StringRuntimeCFloatToStringFn(), "float_to_string");
+    }
+    return kind == DirectMirScalarProgramExprToStringDouble() && CompilerRuntimeCallAbiStringGeneratedBuiltinFactReady(
+        fact, "double-to-string", StringRuntimeCDoubleToStringFn(), "double_to_string");
+}
+
+func DirectMirScalarProgramFloatingRuntimeRequirement(
+    ref expressions: DirectMirScalarProgramExpressionSet
+) -> DirectMirScalarProgramFloatingRuntimeIds {
+    let float_required: Bool = DirectMirScalarProgramExpressionContainsKind(expressions, DirectMirScalarProgramExprToStringFloat());
+    let double_required: Bool = DirectMirScalarProgramExpressionContainsKind(expressions, DirectMirScalarProgramExprToStringDouble());
+    let float_text: CompilerRuntimeCallAbiFact = DirectMirScalarProgramFloatingTextRuntimeFact(DirectMirScalarProgramExprToStringFloat());
+    let double_text: CompilerRuntimeCallAbiFact = DirectMirScalarProgramFloatingTextRuntimeFact(DirectMirScalarProgramExprToStringDouble());
+    if (float_required && !DirectMirScalarProgramFloatingTextRuntimeFactReady(float_text, DirectMirScalarProgramExprToStringFloat())) ||
+        (double_required && !DirectMirScalarProgramFloatingTextRuntimeFactReady(double_text, DirectMirScalarProgramExprToStringDouble())) {
+        return DirectMirScalarProgramFloatingRuntimeIdsEmpty();
+    }
+    var float_text_id: Int = 0;
+    var double_text_id: Int = 0;
+    if float_required { float_text_id = float_text.runtime_call_abi_id; }
+    if double_required { double_text_id = double_text.runtime_call_abi_id; }
+    let source: DirectMirScalarProgramFloatingRuntimeIds = DirectMirScalarProgramFloatingRuntimeIds(true, 0, float_text_id, double_text_id);
+    return DirectMirScalarProgramFloatingRuntimeIds(
+        true, DirectMirScalarProgramFloatingRuntimeIdsDigest(source), float_text_id, double_text_id);
+}
+
+func DirectMirScalarProgramFloatingRuntimeProjectionFromIds(
+    ref ids: DirectMirScalarProgramFloatingRuntimeIds
+) -> DirectMirScalarProgramFloatingRuntimeProjection {
+    return DirectMirScalarProgramFloatingRuntimeProjection(ids.valid,
+        DirectMirScalarProgramFloatingTextRuntimeFact(DirectMirScalarProgramExprToStringFloat()),
+        DirectMirScalarProgramFloatingTextRuntimeFact(DirectMirScalarProgramExprToStringDouble()));
+}
+
+func DirectMirScalarProgramFloatingRuntimeProjectionReady(
+    ref projection: DirectMirScalarProgramFloatingRuntimeProjection,
+    ref ids: DirectMirScalarProgramFloatingRuntimeIds
+) -> Bool {
+    if !projection.valid || !DirectMirScalarProgramFloatingRuntimeIdsReady(ids) { return false; }
+    return (ids.float_text_id == 0 || (projection.float_text.runtime_call_abi_id == ids.float_text_id &&
+            DirectMirScalarProgramFloatingTextRuntimeFactReady(projection.float_text, DirectMirScalarProgramExprToStringFloat()))) &&
+        (ids.double_text_id == 0 || (projection.double_text.runtime_call_abi_id == ids.double_text_id &&
+            DirectMirScalarProgramFloatingTextRuntimeFactReady(projection.double_text, DirectMirScalarProgramExprToStringDouble())));
+}

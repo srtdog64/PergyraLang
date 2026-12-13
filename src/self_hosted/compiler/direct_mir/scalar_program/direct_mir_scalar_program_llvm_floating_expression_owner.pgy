@@ -5,6 +5,7 @@
 import "direct_mir_scalar_program_floating_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_llvm_type_owner.pgy";
+import "direct_mir_scalar_program_floating_math_owner.pgy";
 
 func DirectMirScalarProgramLlvmFloatingOpcode(kind: Int) -> String {
     if kind == DirectMirScalarProgramExprFloatingAdd() { return "fadd"; }
@@ -22,13 +23,29 @@ func DirectMirScalarProgramLlvmFloatingOpcode(kind: Int) -> String {
 
 func DirectMirScalarProgramLlvmFloatingInstructions(
     ref expressions: DirectMirScalarProgramExpressionSet, node: Int,
-    result: String, left: String, right: String
+    result: String, left: String, right: String, ref arguments: Array<String>
 ) -> String {
     let kind: Int = expressions.node_kinds[node];
     // The literal's decimal text is read as a double and rounded to f32: the
     // value native LLVM's f32 constant of the parsed double holds.
+    if kind == DirectMirScalarProgramExprFloatLiteral() && expressions.node_types[node] == CompilerAbiLayoutDoubleTypeName() {
+        // Both natives round a Double literal to f32 and widen it back.
+        return "  " + result + ".narrow = fptrunc double " + expressions.node_literals[node] + " to float\n" +
+            "  " + result + " = fpext float " + result + ".narrow to double\n";
+    }
     if kind == DirectMirScalarProgramExprFloatLiteral() {
         return "  " + result + " = fptrunc double " + expressions.node_literals[node] + " to float\n";
+    }
+    if DirectMirScalarProgramFloatingRuntimeCallKind(kind) {
+        return DirectMirScalarProgramLlvmFloatingMathInstruction(expressions.node_runtime_call_abi_ids[node], result, left, right);
+    }
+    let row: String = DirectMirScalarProgramLlvmType(expressions.node_types[node]);
+    if kind == DirectMirScalarProgramExprFloatingClamp() {
+        return DirectMirScalarProgramLlvmFloatingSelectInstructions(kind, row, result, arguments);
+    }
+    if kind >= DirectMirScalarProgramExprFloatingAbs() && kind <= DirectMirScalarProgramExprFloatingMax() {
+        let operands: Array<String> = [Concat("", left), Concat("", right)];
+        return DirectMirScalarProgramLlvmFloatingSelectInstructions(kind, row, result, operands);
     }
     let left_node: Int = expressions.node_lefts[node];
     if !DirectMirScalarProgramFloatingExpressionKind(kind) || left_node < 0 || left_node >= node || left == "" {

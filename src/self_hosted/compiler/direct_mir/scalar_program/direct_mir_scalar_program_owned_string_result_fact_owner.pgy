@@ -4,6 +4,7 @@ import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_routine_partition_fact_owner.pgy";
 import "../../runtime_value_call_abi_owner.pgy";
 import "../../runtime_call_abi_structured_fact_owner.pgy";
+import "direct_mir_scalar_program_floating_runtime_owner.pgy";
 // Retire query-local integer scratch only; no GraphPlan storage is consumed.
 func DirectMirScalarProgramOwnedStringProofStorageRetire(own rows: Array<Int>) -> Void {
     CompilerRetireArrayStorage(rows);
@@ -133,11 +134,10 @@ func DirectMirScalarProgramOwnedStringAllocatingExpressionReady(ref plan: Direct
         if kind == DirectMirScalarProgramExprToStringBool() {
             return plan.program.runtime_abi.bool_to_string_id != 0;
         }
-        if kind == DirectMirScalarProgramExprSubstring() {
-            return plan.program.runtime_abi.string_substring_id != 0;
-        }
-        if kind == DirectMirScalarProgramExprSubstringWithLen() {
-            return plan.program.runtime_abi.string_substring_with_len_id != 0;
+        if kind == DirectMirScalarProgramExprSubstring() { return plan.program.runtime_abi.string_substring_id != 0; }
+        if kind == DirectMirScalarProgramExprSubstringWithLen() { return plan.program.runtime_abi.string_substring_with_len_id != 0; }
+        if DirectMirScalarProgramFloatingTextKind(kind) {
+            return DirectMirScalarProgramFloatingTextRuntimeId(plan.program.runtime_abi.floating, kind) != 0;
         }
         if kind == DirectMirScalarProgramExprStringTrim() {
             return plan.program.runtime_abi.string_trim.runtime_call_abi_id != 0 &&

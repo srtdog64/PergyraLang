@@ -14,6 +14,29 @@ func DirectMirScalarProgramExprFloatingLess() -> Int { return 192; }
 func DirectMirScalarProgramExprFloatingLessEqual() -> Int { return 193; }
 func DirectMirScalarProgramExprFloatingGreater() -> Int { return 194; }
 func DirectMirScalarProgramExprFloatingGreaterEqual() -> Int { return 195; }
+// ToString of a Float or Double: a fresh String of the value's %g text.
+func DirectMirScalarProgramExprToStringFloat() -> Int { return 196; }
+func DirectMirScalarProgramExprToStringDouble() -> Int { return 197; }
+func DirectMirScalarProgramExprTypeNameFloat() -> Int { return 198; }
+func DirectMirScalarProgramExprCastIntegerToFloat() -> Int { return 199; }
+func DirectMirScalarProgramExprCastFloatToInteger() -> Int { return 200; }
+// A call of a Float math runtime function; its runtime row names the function.
+func DirectMirScalarProgramExprFloatingMathCall() -> Int { return 201; }
+// Abs, Min, Max and Clamp of Float or Double values: compare and select.
+func DirectMirScalarProgramExprFloatingAbs() -> Int { return 202; }
+func DirectMirScalarProgramExprFloatingMin() -> Int { return 203; }
+func DirectMirScalarProgramExprFloatingMax() -> Int { return 204; }
+func DirectMirScalarProgramExprFloatingClamp() -> Int { return 205; }
+// ToFloat(String): a runtime call that reads, and may retire, a String.
+func DirectMirScalarProgramExprFloatingParse() -> Int { return 206; }
+
+func DirectMirScalarProgramFloatingRuntimeCallKind(kind: Int) -> Bool {
+    return kind == DirectMirScalarProgramExprFloatingMathCall() || kind == DirectMirScalarProgramExprFloatingParse();
+}
+
+func DirectMirScalarProgramFloatingTextKind(kind: Int) -> Bool {
+    return kind == DirectMirScalarProgramExprToStringFloat() || kind == DirectMirScalarProgramExprToStringDouble();
+}
 
 func DirectMirScalarProgramFloatingExpressionKind(kind: Int) -> Bool {
     return kind >= DirectMirScalarProgramExprFloatingAdd() &&
@@ -22,7 +45,8 @@ func DirectMirScalarProgramFloatingExpressionKind(kind: Int) -> Bool {
 
 // A Float literal or a floating operator: the nodes the floating emitters own.
 func DirectMirScalarProgramFloatingNodeKind(kind: Int) -> Bool {
-    return kind == DirectMirScalarProgramExprFloatLiteral() || DirectMirScalarProgramFloatingExpressionKind(kind);
+    return kind == DirectMirScalarProgramExprFloatLiteral() || DirectMirScalarProgramFloatingExpressionKind(kind) ||
+        (kind >= DirectMirScalarProgramExprFloatingMathCall() && kind <= DirectMirScalarProgramExprFloatingParse());
 }
 
 func DirectMirScalarProgramFloatingComparisonKind(kind: Int) -> Bool {

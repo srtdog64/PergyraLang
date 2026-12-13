@@ -8,7 +8,8 @@ func DirectMirScalarProgramRuntimeAbiFactReadyForExpressions(
 ) -> Bool {
     if !fact.valid || fact.digest == 0 ||
         fact.digest != DirectMirScalarProgramRuntimeAbiFactDigest(fact) ||
-        !DirectMirScalarProgramCaseMathRuntimeIdsReady(fact.case_math) {
+        !DirectMirScalarProgramCaseMathRuntimeIdsReady(fact.case_math) ||
+        !DirectMirScalarProgramFloatingRuntimeIdsReady(fact.floating) {
         return false;
     }
     let expected: DirectMirScalarProgramRuntimeAbiFact =
@@ -50,5 +51,6 @@ func DirectMirScalarProgramRuntimeAbiFactReadyForExpressions(
             fact.compiler_artifact_commit_id &&
         expected.compiler_artifact_abort_id ==
             fact.compiler_artifact_abort_id &&
-        expected.case_math.digest == fact.case_math.digest;
+        expected.case_math.digest == fact.case_math.digest &&
+        expected.floating.digest == fact.floating.digest;
 }

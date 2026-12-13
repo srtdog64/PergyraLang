@@ -25,6 +25,7 @@ func MirCompoundAssignmentC(ref plan: DirectMirScalarCfgGraphPlan,
     var old: String = "*${stem}_place";
     var scalar_type: String = "long long";
     if type_name == "Float" { scalar_type = CompilerAbiLayoutFloatCValueType(); }
+    if type_name == "Double" { scalar_type = CompilerAbiLayoutDoubleCValueType(); }
     if type_name == "Long" { scalar_type = "int64_t"; }
     var output: String = "";
     if indexed {

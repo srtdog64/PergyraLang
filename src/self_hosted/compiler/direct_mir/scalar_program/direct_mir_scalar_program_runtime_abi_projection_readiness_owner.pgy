@@ -79,6 +79,6 @@ func DirectMirScalarProgramRuntimeAbiProjectionReady(
             projection.string_trim, fact.string_trim) &&
         DirectMirScalarProgramStringCollectionRuntimeProjectionReady(
             projection, fact) &&
-        DirectMirScalarProgramCaseMathRuntimeProjectionReady(
-            projection.case_math, fact.case_math);
+        DirectMirScalarProgramCaseMathRuntimeProjectionReady(projection.case_math, fact.case_math) &&
+        DirectMirScalarProgramFloatingRuntimeProjectionReady(projection.floating, fact.floating);
 }

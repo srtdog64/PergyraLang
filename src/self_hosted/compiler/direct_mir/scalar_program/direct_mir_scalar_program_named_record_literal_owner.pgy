@@ -164,3 +164,29 @@ func DirectMirScalarProgramNamedRecordConstructorFromPlan(
     return DirectMirScalarProgramLogicalRecordExpressionFact(
         true, true, true, kind, type_name, arguments, -1, -1, -1);
 }
+
+// The field type a named record literal expects of the value node at NODE, or
+// "" when NODE fills no field; a literal value takes its field's type.
+func DirectMirScalarProgramNamedRecordValueExpectedType(
+    ref plan: DirectMirScalarProgramNamedRecordLiterals, node: Int,
+    ref records: DirectMirScalarProgramLogicalRecordFact
+) -> String {
+    if !plan.valid { return ""; }
+    var seed: Int = 0;
+    while seed < ArrayLength(plan.records) {
+        let record: Int = plan.records[seed]; let cell: Int = plan.cells[seed];
+        var field_count: Int = 0; var field_start: Int = 0;
+        if record >= 0 { field_count = records.field_counts[record]; field_start = records.field_starts[record]; }
+        else if cell >= 0 { field_count = records.identity_cells.field_counts[cell]; field_start = records.identity_cells.field_starts[cell]; }
+        var ordinal: Int = 0;
+        while ordinal < field_count {
+            if plan.value_sources[plan.starts[seed] + ordinal] == node {
+                if record >= 0 { return records.field_types[field_start + ordinal]; }
+                return records.identity_cells.field_types[field_start + ordinal];
+            }
+            ordinal = ordinal + 1;
+        }
+        seed = seed + 1;
+    }
+    return "";
+}

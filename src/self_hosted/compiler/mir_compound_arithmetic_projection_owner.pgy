@@ -24,7 +24,7 @@ func MirCompoundArithmeticC(type_name: String, operation: Int, left: String, rig
     if safe_divisor && (operation == 4 || operation == 5) {
         return DirectMirScalarProgramCSafeLiteralDivision(operation == 4, left, right);
     }
-    if type_name != "Float" && operation >= 4 {
+    if type_name != "Float" && type_name != "Double" && operation >= 4 {
         let abi: CompilerRuntimeCallAbiFact = MirCompoundArithmeticRuntime(type_name, operation);
         if !abi.ok { Die("compound arithmetic runtime ABI is missing"); }
         return "${abi.symbol}(${left}, ${right})";
@@ -40,6 +40,7 @@ func MirCompoundArithmeticC(type_name: String, operation: Int, left: String, rig
         return "((int64_t)((uint64_t)${left} ${op} (uint64_t)${right}))";
     }
     if type_name == "Float" { return "((double)((float)${left} ${op} (float)${right}))"; }
+    if type_name == "Double" { return "((double)${left} ${op} (double)${right})"; }
     Die("compound arithmetic scalar type is invalid"); return "";
 }
 
@@ -48,7 +49,7 @@ func MirCompoundArithmeticLlvm(type_name: String, operation: Int,
     if safe_divisor && (operation == 4 || operation == 5) {
         return DirectMirScalarProgramLlvmSafeLiteralDivision(operation == 4, result, left, right);
     }
-    if type_name != "Float" && operation >= 4 {
+    if type_name != "Float" && type_name != "Double" && operation >= 4 {
         let abi: CompilerRuntimeCallAbiFact = MirCompoundArithmeticRuntime(type_name, operation);
         if !abi.ok { Die("compound arithmetic runtime ABI is missing"); }
         if type_name == "Int" && operation == 4 {
@@ -64,8 +65,8 @@ func MirCompoundArithmeticLlvm(type_name: String, operation: Int,
         return "  ${result}.wide = ${opcode} i64 ${left}, ${right}\n  ${result}.narrow = trunc i64 ${result}.wide to i32\n  ${result} = sext i32 ${result}.narrow to i64\n";
     }
     if type_name == "Long" { return "  ${result} = ${opcode} i64 ${left}, ${right}\n"; }
-    if type_name == "Float" {
-        return "  ${result} = f${opcode} float ${left}, ${right}\n";
+    if type_name == "Float" || type_name == "Double" {
+        return "  ${result} = f${opcode} ${DirectMirScalarProgramLlvmType(type_name)} ${left}, ${right}\n";
     }
     Die("compound arithmetic scalar type is invalid"); return "";
 }

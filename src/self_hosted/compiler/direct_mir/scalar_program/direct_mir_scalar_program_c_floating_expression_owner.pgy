@@ -3,11 +3,21 @@
 // float); a float divisor of zero gives an infinity, as native C, so there
 // is no divisor guard.
 import "direct_mir_scalar_program_floating_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_floating_math_owner.pgy";
 
 // Native C writes a Float literal as the cast of its double value, so the
 // rounding to f32 is the one native LLVM's constant makes.
-func DirectMirScalarProgramCFloatingExpression(kind: Int, left: String, right: String, literal: String) -> Option<String> {
+func DirectMirScalarProgramCFloatingExpression(kind: Int, left: String, right: String, literal: String,
+    runtime_call_abi_id: Int, ref arguments: Array<String>) -> Option<String> {
     if kind == DirectMirScalarProgramExprFloatLiteral() { return Some("((float)" + literal + ")"); }
+    if DirectMirScalarProgramFloatingRuntimeCallKind(kind) {
+        return Some(DirectMirScalarProgramCFloatingMathValue(runtime_call_abi_id, left, right));
+    }
+    if kind == DirectMirScalarProgramExprFloatingClamp() { return Some(DirectMirScalarProgramCFloatingSelectValue(kind, arguments)); }
+    if kind >= DirectMirScalarProgramExprFloatingAbs() && kind <= DirectMirScalarProgramExprFloatingMax() {
+        let operands: Array<String> = [Concat("", left), Concat("", right)];
+        return Some(DirectMirScalarProgramCFloatingSelectValue(kind, operands));
+    }
     if !DirectMirScalarProgramFloatingExpressionKind(kind) { return None; }
     if kind == DirectMirScalarProgramExprFloatingNegate() { return Some("(-" + left + ")"); }
     var symbol: String = "";

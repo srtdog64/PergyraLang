@@ -67,9 +67,7 @@ func DirectMirScalarProgramLlvmBuiltinMaterialization(
     }
     if plan.program.runtime_abi.string_to_string_id != 0 {
         output = Concat(output,
-            "@.pgy.scalar.tostr.format = private unnamed_addr constant [5 x i8] c\"%lld\\00\", align 1\n");
-        output = Concat(output,
-            "declare i32 @snprintf(ptr, i64, ptr, ...)\n\n");
+            "@.pgy.scalar.tostr.format = private unnamed_addr constant [5 x i8] c\"%lld\\00\", align 1\n\n");
         output = Concat(output, Concat("define internal ptr @",
             runtime.string_to_string.symbol));
         output = Concat(output, "(i64 %value) {\nentry:\n");

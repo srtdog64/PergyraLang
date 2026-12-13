@@ -17,6 +17,8 @@ func DirectMirScalarProgramLlvmLogicalRecordFieldType(
     if hashmap.ok { return CollectionHashMapLlvmStorageType(); }
     if type_name == CompilerAbiLayoutBoolTypeName() { return "i1"; }
     if type_name == CompilerAbiLayoutIntTypeName() { return "i64"; }
+    if type_name == CompilerAbiLayoutFloatTypeName() { return "float"; }
+    if type_name == CompilerAbiLayoutDoubleTypeName() { return "double"; }
     if type_name == CompilerAbiLayoutStringTypeName() { return "ptr"; }
     if type_name == CompilerAbiLayoutOptionIntTypeName() { return DirectMirScalarProgramLlvmOptionIntTypeName(); }
     if DirectMirScalarProgramLogicalRecordOptionTypeReady(fact, type_name) { return DirectMirScalarProgramLlvmLogicalRecordOptionTypeName(fact, type_name); }
@@ -49,8 +51,7 @@ func DirectMirScalarProgramLlvmLogicalRecordPreamble(ref fact: DirectMirScalarPr
         var ordinal: Int = 0;
         while ordinal < fact.field_counts[row] {
             if ordinal > 0 { output = Concat(output, ", "); }
-            let field_type: String = DirectMirScalarProgramLlvmLogicalRecordStorageFieldType(
-                    fact, fact.names[row], ordinal);
+            let field_type: String = DirectMirScalarProgramLlvmLogicalRecordStorageFieldType(fact, fact.names[row], ordinal);
             if field_type == "" { Die("direct MIR logical record LLVM field type is invalid"); }
             output = Concat(output, field_type);
             ordinal = ordinal + 1;

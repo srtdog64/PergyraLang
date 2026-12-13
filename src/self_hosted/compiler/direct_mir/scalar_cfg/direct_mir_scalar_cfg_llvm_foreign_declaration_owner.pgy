@@ -10,6 +10,8 @@ import "../scalar_program/direct_mir_scalar_program_llvm_list_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_slice_expression_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_unwrap_panic_owner.pgy";
 import "../../mir_compound_assignment_readiness_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_floating_cast_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_floating_math_owner.pgy";
 import "../../mir_compound_arithmetic_projection_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_resource_slot_owner.pgy";
 func DirectMirScalarCfgLlvmForeignDeclarations(ref plan: DirectMirScalarCfgGraphPlan, return_clone_reached: Bool) -> String {
@@ -64,9 +66,11 @@ func DirectMirScalarCfgLlvmForeignDeclarations(ref plan: DirectMirScalarCfgGraph
         owned_string_push || ownership_value_copy;
     if DirectMirScalarProgramSliceStringCopyReached(plan.program.expressions) { needs_strlen = true; }
     if plan.program.runtime_abi.process_args_id != 0 || plan.program.runtime_abi.string_join_id != 0 { needs_strlen = true; }
+    // Int, Float and Double text helpers write through snprintf.
+    let floating_text: Bool = DirectMirScalarProgramFloatingRuntimeRequired(plan.program.runtime_abi.floating);
     var needs_malloc: Bool = concat ||
         plan.program.runtime_abi.string_to_string_id != 0 ||
-        plan.program.runtime_abi.bool_to_string_id != 0 ||
+        plan.program.runtime_abi.bool_to_string_id != 0 || floating_text ||
         plan.program.runtime_abi.string_to_upper_id != 0 ||
         plan.program.runtime_abi.string_to_lower_id != 0 ||
         plan.program.runtime_abi.string_substring_id != 0 ||
@@ -98,6 +102,8 @@ func DirectMirScalarCfgLlvmForeignDeclarations(ref plan: DirectMirScalarCfgGraph
     var output: String = DirectMirScalarProgramLlvmCollectionProtocolDeclarations(plan.program.expressions) +
         DirectMirScalarProgramLlvmResourceSlotDeclarations(plan);
     output = Concat(output, DirectMirScalarProgramLlvmSliceForeignDeclarations(plan.program.expressions));
+    output = Concat(output, DirectMirScalarProgramLlvmFloatingCastDeclarations(plan.program.expressions));
+    output = Concat(output, DirectMirScalarProgramLlvmFloatingMathDeclarations(plan.program.expressions));
     if MirCompoundAssignmentHasOperation(plan, 4) && plan.program.runtime_abi.case_math.long_division_id == 0 {
         let abi: CompilerRuntimeCallAbiFact = MirCompoundArithmeticRuntime("Long", 4);
         if !abi.ok { Die("compound division runtime ABI is missing"); }
@@ -124,6 +130,8 @@ func DirectMirScalarCfgLlvmForeignDeclarations(ref plan: DirectMirScalarCfgGraph
     output = Concat(output, DirectMirScalarProgramLlvmArrayTransformDeclarations(plan.program.expressions));
     if needs_strlen { output = Concat(output, "declare i64 @strlen(ptr)\n"); }
     if needs_malloc { output = Concat(output, "declare ptr @malloc(i64)\n"); }
+    if floating_text || plan.program.runtime_abi.string_to_string_id != 0 {
+        output = Concat(output, "declare i32 @snprintf(ptr, i64, ptr, ...)\n"); }
     if needs_memcpy { output = Concat(output, "declare ptr @memcpy(ptr, ptr, i64)\n"); }
     if needs_memcmp { output = Concat(output, "declare i32 @memcmp(ptr, ptr, i64)\n"); }
     if needs_strstr { output = Concat(output, "declare ptr @strstr(ptr, ptr)\n"); }

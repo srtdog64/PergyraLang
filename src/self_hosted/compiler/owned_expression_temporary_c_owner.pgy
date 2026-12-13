@@ -28,17 +28,17 @@ func DirectMirOwnedStringObserverCPrelude(ref expressions: DirectMirScalarProgra
         }
         if result_type != "" && !emitted {
             var c_type: String = "int64_t";
-            if result_type == "String" { c_type = "const char *"; }
-            else if result_type == "Bool" { c_type = "bool"; }
+            if result_type == "String" { c_type = "const char *"; } else if result_type == "Bool" { c_type = "bool"; }
+            else if result_type == "Float" { c_type = CompilerAbiLayoutFloatCValueType(); }
             let arguments: Array<String> = [];
-            var expression: Option<String> = DirectMirScalarProgramCStringExpression(
-                kind, "left", "right", arguments, runtime);
+            var expression: Option<String> = DirectMirScalarProgramCStringExpression(kind, "left", "right", arguments, runtime);
             var region_parameter: String = "";
             if kind == DirectMirScalarProgramExprRegionConcatString() {
                 // The region is the calling routine's; the observer receives it.
                 region_parameter = CompilerAbiLayoutRegionCValueType() + " *region, ";
                 expression = Some("pgy_region_string_concat(region, left, right)");
             }
+            if kind == DirectMirScalarProgramExprFloatingParse() { expression = Some(DirectMirScalarProgramCFloatingParseValue("left")); }
             if !IsSome(expression) { Die("retiring String observer has no C projection"); }
             output = output + "static " + c_type + " " + DirectMirOwnedStringObserverCName(kind) +
                 "(" + region_parameter + "const char *left, const char *right, int retire) {\n    " + c_type +

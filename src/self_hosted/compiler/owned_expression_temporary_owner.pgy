@@ -12,7 +12,7 @@ func DirectMirOwnedStringObserverResultType(kind: Int) -> String {
         kind == DirectMirScalarProgramExprStringIndexOf() { return "Int"; }
     if kind == DirectMirScalarProgramExprStringContains() || kind == DirectMirScalarProgramExprEqualString() ||
         kind == DirectMirScalarProgramExprNotEqualString() { return "Bool"; }
-    return "";
+    if kind == DirectMirScalarProgramExprFloatingParse() { return "Float"; } return "";
 }
 
 // A copying collection write or literal frees its own retired operands after

@@ -1,5 +1,6 @@
 // Exact input/output shapes for scalar ToString specializations.
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_floating_expression_kind_owner.pgy";
 
 func DirectMirScalarProgramToStringExpressionNodeReady(
     ref facts: DirectMirScalarProgramExpressionSet, node: Int
@@ -7,17 +8,17 @@ func DirectMirScalarProgramToStringExpressionNodeReady(
     let kind: Int = facts.node_kinds[node];
     if kind != DirectMirScalarProgramExprToStringSignedInteger() && kind !=
             DirectMirScalarProgramExprToStringString() && kind !=
-            DirectMirScalarProgramExprToStringBool() { return None; }
+            DirectMirScalarProgramExprToStringBool() && !DirectMirScalarProgramFloatingTextKind(kind) { return None; }
     let left: Int = facts.node_lefts[node];
     if left < 0 || left >= node { return Some(false); }
     let input: String = facts.node_types[left];
-    var expected: Bool = input == CompilerAbiLayoutIntTypeName() ||
-        input == CompilerAbiLayoutLongTypeName();
+    var expected: Bool = input == CompilerAbiLayoutIntTypeName() || input == CompilerAbiLayoutLongTypeName();
     if kind == DirectMirScalarProgramExprToStringString() {
         expected = input == CompilerAbiLayoutStringTypeName();
     } else if kind == DirectMirScalarProgramExprToStringBool() {
         expected = input == CompilerAbiLayoutBoolTypeName();
-    }
+    } else if kind == DirectMirScalarProgramExprToStringFloat() { expected = input == CompilerAbiLayoutFloatTypeName();
+    } else if kind == DirectMirScalarProgramExprToStringDouble() { expected = input == CompilerAbiLayoutDoubleTypeName(); }
     return Some(facts.node_types[node] == CompilerAbiLayoutStringTypeName() &&
         expected &&
         facts.node_rights[node] == -1 && facts.node_local_rows[node] == -1 &&

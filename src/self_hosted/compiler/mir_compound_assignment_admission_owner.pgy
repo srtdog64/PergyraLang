@@ -6,7 +6,7 @@ import "../hir/assignment_operation_owner.pgy";
 func MirCompoundAssignmentScalarType(type_name: String, operation: Int) -> Bool {
     return operation >= 1 && operation <= 5 &&
         (type_name == "Int" || type_name == "Long" ||
-         (type_name == "Float" && operation != 5));
+         ((type_name == "Float" || type_name == "Double") && operation != 5));
 }
 
 func MirCompoundAssignmentIndexedKind(kind: Int) -> Bool {

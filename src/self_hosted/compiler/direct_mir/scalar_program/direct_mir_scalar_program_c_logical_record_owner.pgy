@@ -18,6 +18,8 @@ func DirectMirScalarProgramCLogicalRecordFieldType(
     if hashmap.ok { return hashmap.c_value_type; }
     if type_name == CompilerAbiLayoutBoolTypeName() { return "bool"; }
     if type_name == CompilerAbiLayoutIntTypeName() { return "int64_t"; }
+    if type_name == CompilerAbiLayoutFloatTypeName() { return CompilerAbiLayoutFloatCValueType(); }
+    if type_name == CompilerAbiLayoutDoubleTypeName() { return CompilerAbiLayoutDoubleCValueType(); }
     if type_name == CompilerAbiLayoutStringTypeName() { return CompilerAbiLayoutStringCValueType(); }
     if type_name == CompilerAbiLayoutOptionIntTypeName() { return DirectMirScalarProgramCOptionIntTypeName(); }
     if DirectMirScalarProgramLogicalRecordOptionTypeReady(fact, type_name) { return DirectMirScalarProgramCLogicalRecordOptionTypeName(fact, type_name); }
@@ -38,8 +40,7 @@ func DirectMirScalarProgramCLogicalRecordReceiptAssertions(
     var output: String = Concat("#include <stddef.h>\n_Static_assert(sizeof(", type_name);
     output = Concat(output, Concat(") == ", ToString(fact.physical.sizes[row])));
     output = Concat(output, ", \"record size receipt\");\n_Static_assert(_Alignof(");
-    output = Concat(output, Concat(type_name, ") == "));
-    output = Concat(output, ToString(fact.physical.aligns[row]));
+    output = Concat(output, Concat(Concat(type_name, ") == "), ToString(fact.physical.aligns[row])));
     output = Concat(output, ", \"record alignment receipt\");\n");
     var ordinal: Int = 0;
     while ordinal < fact.field_counts[row] {

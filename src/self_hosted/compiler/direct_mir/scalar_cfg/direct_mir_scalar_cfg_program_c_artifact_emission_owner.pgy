@@ -67,6 +67,9 @@ func DirectMirScalarCfgEmitProgramC(
     let hashmap_runtime_header: Bool = DirectMirScalarProgramCHashMapReached(plan);
     let checked_division_header: Bool = DirectMirScalarProgramCheckedCallReached(
         plan.program.expressions, DirectMirScalarProgramExprDivideInt()) ||
+        DirectMirScalarProgramCheckedCallReached(plan.program.expressions, DirectMirScalarProgramExprCastFloatToInteger()) ||
+        DirectMirScalarProgramCheckedCallReached(plan.program.expressions, DirectMirScalarProgramExprFloatingMathCall()) ||
+        DirectMirScalarProgramCheckedCallReached(plan.program.expressions, DirectMirScalarProgramExprFloatingParse()) ||
         MirCompoundAssignmentHasOperation(plan, 4) || MirCompoundAssignmentHasOperation(plan, 5);
     let compiler_artifact_header: Bool =
         plan.program.runtime_abi.compiler_artifact_write_id != 0 ||

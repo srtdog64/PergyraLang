@@ -395,7 +395,7 @@ func SemanticPolymorphicBuiltinReturnTypeOpt(
         return Some(result_type);
     }
     if result_type != "Int" && result_type != "Long" &&
-        result_type != "Float" {
+        result_type != "Float" && result_type != "Double" {
         return None;
     }
     var i: Int = 1;

@@ -20,7 +20,8 @@ func DirectMirScalarCfgProgramCLogOperation(
     if plan.program.expressions.node_types[root] == CompilerAbiLayoutLongTypeName() {
         line_format = StringRuntimeCIntLineFormat();
     }
-    if plan.program.expressions.node_types[root] == CompilerAbiLayoutFloatTypeName() {
+    // Native prints Float and Double alike: printf's %f of the double value.
+    if DirectMirScalarProgramFloatingTypeName(plan.program.expressions.node_types[root]) {
         line_format = StringRuntimeCFloatLineFormat();
     }
     var log_value: String = DirectMirScalarProgramCExpressionAt(

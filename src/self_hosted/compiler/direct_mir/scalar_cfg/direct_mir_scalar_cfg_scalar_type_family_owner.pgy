@@ -9,7 +9,7 @@ func DirectMirScalarCfgSliceTypeSupported(type_name: String) -> Bool { return ty
 func DirectMirScalarCfgScalarTypeSupported(type_name: String) -> Bool {
     return type_name == CompilerAbiLayoutIntTypeName() ||
         type_name == CompilerAbiLayoutLongTypeName() ||
-        type_name == CompilerAbiLayoutFloatTypeName() ||
+        type_name == CompilerAbiLayoutFloatTypeName() || type_name == CompilerAbiLayoutDoubleTypeName() ||
         type_name == CompilerAbiLayoutBoolTypeName() ||
         type_name == CompilerAbiLayoutStringTypeName();
 }

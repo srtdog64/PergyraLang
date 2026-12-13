@@ -3,19 +3,17 @@
 import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
 import "../../abi_layout_row_owner.pgy";
 import "direct_mir_scalar_program_c_floating_expression_owner.pgy";
+import "direct_mir_scalar_program_floating_cast_owner.pgy";
 
 func DirectMirScalarProgramCNumericCastExpressionValue(
-    kind: Int, left: String
+    kind: Int, type_name: String, left: String
 ) -> Option<String> {
     if kind == DirectMirScalarProgramExprTypeNameLong() { return Some(""); }
     if kind == DirectMirScalarProgramExprTypeNameInt() { return Some(""); }
-    if kind == DirectMirScalarProgramExprCastIntToLong() {
-        return Some(Concat("((", Concat(CompilerAbiLayoutLongCValueType(),
-            Concat(")(", Concat(left, "))")))));
-    }
+    if kind == DirectMirScalarProgramExprCastIntToLong() { return Some("((" + CompilerAbiLayoutLongCValueType() + ")(" + left + "))"); }
     if kind == DirectMirScalarProgramExprCastLongToInt() {
         return Some(Concat("((", Concat(CompilerAbiLayoutIntCValueType(),
             Concat(")(", Concat(left, "))")))));
     }
-    return None;
+    return DirectMirScalarProgramCFloatingCastValue(kind, type_name, left);
 }
