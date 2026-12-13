@@ -2,9 +2,11 @@
 # The general direct-MIR route emits List<Int|String>, Set<Int|String> and
 # Queue<Int|String> values: ListNew, ListPush, ListGet, ListSet, ListRemove,
 # ListSize and `for x in xs`; SetNew, SetAdd, SetHas, SetRemove and SetSize;
-# QueueNew, QueuePush, QueuePop, QueueSize and QueueEmpty. They run on
-# routine locals, parameters by value and `inout`, and results. The general
-# LLVM route refused every List, Set<Int> and Queue program before.
+# QueueNew, QueuePush, QueuePop, QueueSize and QueueEmpty; and `[a, b]` or
+# `{a, b}` literals and empty `[]` or `{}` where a declaration fixes the
+# collection type. They run on routine locals, parameters by value and
+# `inout`, and results. The general LLVM route refused every List, Set<Int>,
+# Queue and collection literal program before.
 # Each positive runs on native C/LLVM, the default C/LLVM routes and the
 # general emitter's C backend with the same stdout, and the general emitter's
 # C runs under ASan with no freed-memory access: ListSet and ListRemove free
@@ -17,7 +19,8 @@
 # Each negative neighbour runs on native LLVM and stays refused by the default
 # LLVM route with a CODEGEN ERROR naming the collection type it does not
 # emit: a List<Double>, Set<Double> or Queue<Double> local and an `inout`
-# parameter of each.
+# parameter of each; and a fresh String element past a literal's 60th, whose
+# retirement bit one Int does not hold.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -385,6 +388,100 @@ func Main() -> Void {
 }
 PGY
 
+cat >"$WORK_DIR/literal_list.pgy" <<'PGY'
+func Count(items: List<Int>) -> Int {
+    return ListSize(items) * 100 + ListGet(items, ListSize(items) - 1);
+}
+
+func Main() -> Void {
+    var nums: List<Int> = [3, 4, 5];
+    Log(ListSize(nums) * 10 + ListGet(nums, 2));
+    var more: List<Int> = [9];
+    ListPush(more, 8);
+    Log(ListGet(more, 0) * 10 + ListGet(more, 1));
+    let counted: List<Int> = [1, 2, 7];
+    Log(Count(counted));
+    nums = [];
+    Log(ListSize(nums));
+    let label: String = "c";
+    var names: List<String> = ["a" + "b", label, ToString(42) + "!"];
+    Log(ListGet(names, 0));
+    Log(ListGet(names, 2));
+    let empty: List<String> = [];
+    Log(ListSize(empty) + ListSize(names));
+}
+PGY
+
+cat >"$WORK_DIR/literal_set.pgy" <<'PGY'
+func Has(tags: Set<String>, key: String) -> Bool {
+    return SetHas(tags, key);
+}
+
+func Main() -> Void {
+    let seen: Set<Int> = {1, 2, 2, 3};
+    Log(SetSize(seen));
+    let x: String = "x";
+    var tags: Set<String> = {x + "y", x + "y", "z"};
+    Log(SetSize(tags));
+    if Has(tags, "xy") {
+        Log("xy");
+    }
+    let single: Set<String> = {"q"};
+    if Has(single, "q") {
+        Log("q");
+    }
+    var none: Set<Int> = {};
+    SetAdd(none, 4);
+    Log(SetSize(none));
+    tags = {};
+    Log(SetSize(tags));
+}
+PGY
+
+cat >"$WORK_DIR/literal_queue.pgy" <<'PGY'
+func Main() -> Void {
+    var q: Queue<Int> = [7, 8];
+    Log(QueueSize(q));
+    let first: Int = QueuePop(q);
+    Log(first * 10 + QueuePop(q));
+    let s: String = "a";
+    var words: Queue<String> = [s, s + "b", "c"];
+    Log(QueuePop(words));
+    Log(QueuePop(words));
+    let empty: Queue<String> = [];
+    Log(QueueSize(empty) + QueueSize(words));
+}
+PGY
+
+cat >"$WORK_DIR/literal_result.pgy" <<'PGY'
+func Pair(n: Int) -> List<Int> {
+    let pair: List<Int> = [n, n + 1];
+    return pair;
+}
+
+func Words(w: String) -> Queue<String> {
+    var words: Queue<String> = [w, w + "!"];
+    return words;
+}
+
+func Main() -> Void {
+    let pair: List<Int> = Pair(20);
+    Log(ListGet(pair, 0) + ListGet(pair, 1));
+    var words: Queue<String> = Words("hi");
+    Log(QueuePop(words));
+    Log(QueuePop(words));
+}
+PGY
+
+# 61 String constants: past the 60th, an element that is not fresh takes no
+# retirement bit, and a fresh one is refused by name.
+wide_words=""
+for ((word = 0; word < 61; word++)); do wide_words+="\"w$word\", "; done
+printf 'func Main() -> Void {\n    let words: List<String> = ["a" + "b", %s"z"];\n    Log(ListSize(words));\n    Log(ListGet(words, 0));\n    Log(ListGet(words, 61));\n}\n' \
+    "$wide_words" >"$WORK_DIR/literal_wide.pgy"
+printf 'func Main() -> Void {\n    let words: List<String> = [%s"a" + "b"];\n    Log(ListSize(words));\n}\n' \
+    "$wide_words" >"$WORK_DIR/literal_wide_fresh.pgy"
+
 leg_flags() {
     case "$1" in
         native-c) echo "--native-pipeline --backend=c" ;;
@@ -487,11 +584,18 @@ expect_run queue_string $'a\nbc\n42!\n1\na\ndrained'
 expect_run queue_param $'2\nx\n2\ny\nx+'
 expect_run queue_result $'4\n3' native-c native-llvm default-llvm direct-c
 
+expect_run literal_list $'35\n98\n307\n0\nab\n42!\n3'
+expect_run literal_set $'3\n2\nxy\nq\n1\n0'
+expect_run literal_queue $'2\n78\na\nab\n1'
+expect_run literal_result $'41\nhi\nhi!' native-c native-llvm default-llvm direct-c
+expect_run literal_wide $'63\nab\nw60'
+
 expect_named_refusal list_double '1' 'type=List<Double>'
 expect_named_refusal list_inout_double '1' 'parameter=0 type=List<Double> carriage=value-result'
 expect_named_refusal set_double '1' 'type=Set<Double>'
 expect_named_refusal set_inout_double '2' 'parameter=0 type=Set<Double> carriage=value-result'
 expect_named_refusal queue_double '1' 'type=Queue<Double>'
 expect_named_refusal queue_inout_double '2' 'parameter=0 type=Queue<Double> carriage=value-result'
+expect_named_refusal literal_wide_fresh '62' 'stage=collection-literal-element'
 
-echo "[$LABEL] 5 List, 4 Set and 4 Queue programs equal on their legs and under ASan; 6 neighbours refused by name: PASS"
+echo "[$LABEL] 5 List, 4 Set, 4 Queue and 5 literal programs equal on their legs and under ASan; 7 neighbours refused by name: PASS"

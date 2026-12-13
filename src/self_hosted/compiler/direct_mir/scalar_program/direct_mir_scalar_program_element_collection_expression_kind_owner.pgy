@@ -1,6 +1,7 @@
 // Stable normalized identities for List<T>, Set<T> and Queue<T> operations.
 // QueuePop of a Queue<String> is its own identity: it returns fresh String
-// storage the caller owns, where an Int pop returns a scalar.
+// storage the caller owns, where an Int pop returns a scalar. A populated
+// List, Set or Queue literal is one n-ary node of its collection type.
 func DirectMirScalarProgramExprListNew() -> Int { return 171; }
 func DirectMirScalarProgramExprListPush() -> Int { return 172; }
 func DirectMirScalarProgramExprListGet() -> Int { return 173; }
@@ -18,3 +19,4 @@ func DirectMirScalarProgramExprQueuePop() -> Int { return 180; }
 func DirectMirScalarProgramExprQueuePopString() -> Int { return 181; }
 func DirectMirScalarProgramExprQueueSize() -> Int { return 182; }
 func DirectMirScalarProgramExprQueueEmpty() -> Int { return 183; }
+func DirectMirScalarProgramExprElementCollectionLiteral() -> Int { return 184; }

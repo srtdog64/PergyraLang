@@ -164,7 +164,7 @@ or `Queue<String>` local. Default C admits seven of them.
   (`SemanticCollectionMutatorName`), which already names `QueuePush` and
   `QueuePop`. A Queue formal is `value`, `readonly-ref` or `value-result`,
   as List and Set.
-- Refused by name: Queue literals, other element types.
+- Refused by name: Queue literals (slice 5), other element types.
 - Gate: the collection value gate gains a `Queue<Int>` that grows past its
   first 16 slots after four pops, a `Queue<String>` whose pops are bound,
   logged, re-pushed and concatenated, a by-value `Queue<Int>` and an
@@ -173,3 +173,47 @@ or `Queue<String>` local. Default C admits seven of them.
   refused by name. With leak detection on, the general C of the String
   programs leaks only the queues' own slot arrays, as native does, and no
   popped String.
+
+## Slice 5: collection literals
+
+Measured on the slice 4 driver: the general LLVM route refuses the four
+List, Set and Queue literal programs of the 75-program list. `[a, b]` with
+a `List<Int>` site reached the Array literal path and failed on the type
+(`admitted-type`), `[]` failed `empty-array-literal-type`, and `{a, b}` or
+`{}` failed `expression-kind` at the Set seed.
+
+- Native C and LLVM admit a populated literal only at a declaration (`let`
+  or `var` with a collection type); an empty `[]` or `{}` also at a
+  reassignment, a call argument and a return. The general route reads the
+  same expected type the empty Array literal reads: a direct-call
+  parameter first, then the instruction's own type at the root.
+- One plan per expression graph marks each spine's seed and inner nodes as
+  emitting nothing, and the outermost node of a spine whose site fixes an
+  admitted List, Set or Queue becomes one n-ary node
+  (`ElementCollectionLiteral`, operands the elements in source order, type
+  the collection). Unlike the Array literal path, no prefix literal is
+  appended for an inner node, so each element has one user.
+- Empty `[]` with a List or Queue site and `{}` with a Set site become the
+  family's constructor.
+- Emitters: C builds the literal in one statement expression (constructor,
+  then one push or add per element); LLVM allocates the family's storage,
+  calls the raw constructor and one insert per element, then loads it.
+  Declarations come from the family owners' text, added once beside theirs.
+- Ownership: each insert copies a String element, so a fresh element (a
+  String-producing node or an owned String call result) is freed after its
+  insert. Element n takes retirement bit 2^n; a possibly fresh String
+  element past the 60th is refused by name (`collection-literal-element`),
+  while constants and locals there take no bit. The literal is a borrowing
+  node for owned locals it reads.
+- Refused by name: literals whose site fixes no admitted collection
+  (builtin arguments, other element types), and an Array `[]` in a record
+  constructor argument (`empty_literal_typed_site`), whose expected type
+  the record field would have to give.
+- Gate: the collection value gate gains a `List<Int>` and `List<String>`
+  literal with fresh and local elements and a `[]` reassignment; a
+  `Set<Int>` with a duplicate and a `Set<String>` with two equal fresh
+  keys, `{}` reassigned; `Queue<Int>` and `Queue<String>` literals popped;
+  List and Queue literals returned through a local; 63 String elements with
+  a fresh first one; and a fresh 62nd element refused by name. With leak
+  detection on, the general C of the String programs leaks only the
+  collections' own storage and the copies inside it, as native does.

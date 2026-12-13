@@ -5,6 +5,7 @@ import "direct_mir_scalar_program_nested_array_literal_operand_owner.pgy";
 import "direct_mir_scalar_program_array_bool_empty_literal_admission_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_empty_literal_admission_owner.pgy";
 import "direct_mir_scalar_program_expression_kind_fact_owner.pgy";
+import "direct_mir_scalar_program_element_collection_literal_owner.pgy";
 
 func DirectMirScalarProgramEmptyArrayLiteralKind(
     expected_type: String,
@@ -31,7 +32,8 @@ func DirectMirScalarProgramEmptyArrayLiteralKind(
             true, DirectMirScalarProgramExprLogicalRecordArrayEmptyLiteral(),
             expected_type, "");
     }
-    return DirectMirScalarProgramExpressionKindFactInvalid();
+    // A List or Queue site makes `[]` that collection's constructor.
+    return DirectMirScalarProgramElementCollectionEmptyLiteralKind(expected_type, false);
 }
 
 func DirectMirScalarProgramAppendLiteralExpression(

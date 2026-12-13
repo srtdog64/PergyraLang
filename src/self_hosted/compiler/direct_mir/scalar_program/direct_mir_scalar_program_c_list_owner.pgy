@@ -5,6 +5,7 @@ import "direct_mir_scalar_program_element_collection_owner.pgy";
 import "direct_mir_scalar_program_c_hashmap_owner.pgy";
 import "direct_mir_scalar_program_c_set_owner.pgy";
 import "direct_mir_scalar_program_c_queue_owner.pgy";
+import "direct_mir_scalar_program_c_element_collection_literal_owner.pgy";
 
 func DirectMirScalarProgramCListExpressionAt(
     ref facts: DirectMirScalarProgramExpressionSet,
@@ -47,6 +48,8 @@ func DirectMirScalarProgramCCollectionProtocolExpressionAt(
     ref facts: DirectMirScalarProgramExpressionSet,
     node: Int, arguments: Array<String>, retire: Int
 ) -> Option<String> {
+    let literal: Option<String> = DirectMirScalarProgramCElementCollectionLiteralAt(facts, node, arguments, retire);
+    if IsSome(literal) { return literal; }
     let list: Option<String> = DirectMirScalarProgramCListExpressionAt(facts, node, arguments, retire);
     if IsSome(list) { return list; }
     let set: Option<String> = DirectMirScalarProgramCSetExpressionAt(facts, node, arguments, retire);
@@ -62,6 +65,9 @@ func DirectMirScalarProgramCCollectionProtocolArgumentRows(
 ) -> Array<Int> {
     if DirectMirScalarProgramElementCollectionOperation(facts.node_kinds[node]) != "" {
         return DirectMirScalarProgramElementCollectionArgumentRows(facts, node);
+    }
+    if facts.node_kinds[node] == DirectMirScalarProgramExprElementCollectionLiteral() {
+        return DirectMirScalarProgramElementCollectionLiteralOperandRows(facts, node);
     }
     return DirectMirScalarProgramCHashMapArgumentRows(facts, node, fallback);
 }

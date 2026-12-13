@@ -15,17 +15,19 @@ func DirectMirOwnedStringObserverResultType(kind: Int) -> String {
     return "";
 }
 
-// A copying collection write frees its own retired operands after its call;
-// the generic observer retirement skips it.
+// A copying collection write or literal frees its own retired operands after
+// its call; the generic observer retirement skips it.
 func DirectMirOwnedStringCollectionWriteRetiresInline(kind: Int) -> Bool {
-    return kind == DirectMirScalarProgramExprMapSet() || DirectMirScalarProgramElementCollectionOperation(kind) != "";
+    return kind == DirectMirScalarProgramExprMapSet() || DirectMirScalarProgramElementCollectionOperation(kind) != "" ||
+        kind == DirectMirScalarProgramExprElementCollectionLiteral();
 }
 
 // MapSet copies its text key and String value, ListSet its String value. Their
 // n-ary operands 1 and 2 use the two retirement bits binary observers use for
 // left and right. ListPush and QueuePush copy their String value, the right
 // operand; SetAdd copies its String key and SetHas/SetRemove only read it, the
-// right operand.
+// right operand. A collection literal copies every String element; element n
+// takes bit 2^n.
 func DirectMirOwnedExpressionRetiringEdges(
     ref plan: DirectMirScalarCfgGraphPlan, ref expressions: DirectMirScalarProgramExpressionSet, graph: Int,
     ref users: Array<Int>
@@ -42,21 +44,26 @@ func DirectMirOwnedExpressionRetiringEdges(
             kind == DirectMirScalarProgramExprListPush() || kind == DirectMirScalarProgramExprSetAdd() ||
             kind == DirectMirScalarProgramExprSetHas() || kind == DirectMirScalarProgramExprSetRemove() ||
             kind == DirectMirScalarProgramExprQueuePush();
-        if copying || DirectMirOwnedStringObserverResultType(kind) != "" {
+        let literal: Bool = kind == DirectMirScalarProgramExprElementCollectionLiteral();
+        if copying || literal || DirectMirOwnedStringObserverResultType(kind) != "" {
             let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(expressions, node);
             var edge: Int = 0;
             if copying { edge = 1; }
+            var literal_bit: Int = 1;
             while edge < operands.count {
                 let child: Int = DirectMirScalarProgramArgumentViewAt(expressions, operands, edge);
                 let source: Int = expressions.node_kinds[child];
                 if users[child - start] == 1 && expressions.node_types[child] == "String" &&
                     (DirectMirScalarProgramFreshStringExpressionKind(source) ||
-                     (copying && source == DirectMirScalarProgramExprDirectCall() &&
+                     ((copying || literal) && source == DirectMirScalarProgramExprDirectCall() &&
                       DirectMirScalarProgramFunctionReturnsOwnedString(plan, expressions.node_callable_rows[child]))) {
                     var bit: Int = 1;
                     if (keyed_write && edge == 2) || (!keyed_write && expressions.node_rights[node] == child) { bit = 2; }
+                    if literal && edge >= 60 { Die("collection literal element past its retirement bits"); }
+                    if literal { bit = literal_bit; }
                     retire[node - start] = retire[node - start] + bit;
                 }
+                literal_bit = literal_bit * 2;
                 edge = edge + 1;
             }
         }

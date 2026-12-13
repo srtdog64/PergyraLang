@@ -1,0 +1,48 @@
+// C for a populated List, Set or Queue literal: one statement expression that
+// builds the collection with its family's constructor and one push or add per
+// element. Each runtime insert copies a String element, so a fresh element
+// whose operand bit the owned-temporary owner sets is freed after its insert.
+import "direct_mir_scalar_program_element_collection_literal_owner.pgy";
+
+func DirectMirScalarProgramCElementCollectionLiteralAt(
+    ref facts: DirectMirScalarProgramExpressionSet,
+    node: Int, arguments: Array<String>, retire: Int
+) -> Option<String> {
+    let family: String = DirectMirScalarProgramElementCollectionLiteralFamily(facts, node);
+    if family == "" { return None; }
+    let rows: Array<Int> = DirectMirScalarProgramElementCollectionLiteralOperandRows(facts, node);
+    if !DirectMirScalarProgramElementCollectionLiteralNodeReady(facts, node) || ArrayLength(rows) != ArrayLength(arguments) {
+        Die("direct MIR scalar C collection literal facts are invalid");
+    }
+    let type_name: String = facts.node_types[node];
+    var value_type: String = ""; var new_fn: String = ""; var insert_fn: String = ""; var element_c_type: String = "";
+    if family == "List" {
+        let list: CollectionListRuntimeFact = CollectionListRuntimeFactFromTypeName(type_name);
+        if list.ok { value_type = list.c_value_type; new_fn = list.c_new_fn; insert_fn = list.c_push_fn; element_c_type = list.element_c_type; }
+    }
+    if family == "Set" {
+        let set: CollectionSetRuntimeFact = CollectionSetRuntimeFactFromTypeName(type_name);
+        if set.ok { value_type = set.c_value_type; new_fn = set.c_new_fn; insert_fn = set.c_add_fn; element_c_type = set.element_c_type; }
+    }
+    if family == "Queue" {
+        let queue: CollectionQueueRuntimeFact = CollectionQueueRuntimeFactFromTypeName(type_name);
+        if queue.ok { value_type = queue.c_value_type; new_fn = queue.c_new_fn; insert_fn = queue.c_push_fn; element_c_type = queue.element_c_type; }
+    }
+    if new_fn == "" { Die("direct MIR scalar C collection literal ABI is invalid"); }
+    let name: String = "pgy_literal_" + ToString(node);
+    var output: String = "({ " + value_type + " " + name + " = " + new_fn + "(); ";
+    var remaining: Int = retire;
+    var index: Int = 0;
+    while index < ArrayLength(arguments) {
+        if remaining % 2 == 1 {
+            output = output + "{ const char *pgy_owned_literal_value = " + arguments[index] + "; " + insert_fn + "(&" + name +
+                ", pgy_owned_literal_value); free((void *)pgy_owned_literal_value); } ";
+        } else {
+            output = output + insert_fn + "(&" + name + ", (" + element_c_type + ")(" + arguments[index] + ")); ";
+        }
+        remaining = remaining / 2;
+        index = index + 1;
+    }
+    if remaining != 0 { Die("direct MIR scalar C collection literal retirement is invalid"); }
+    return Some(output + name + "; })");
+}

@@ -1,0 +1,221 @@
+// List, Set and Queue literals. A literal takes the collection type its site
+// fixes: `[a, b]` a List or Queue, `{a, b}` a Set. An empty literal is the
+// family's constructor; a populated one is one n-ary node whose operands are
+// the elements in source order, built by the constructor and one push or add
+// per element. The spine (`[] -> [a] -> [a, b]`) is read once from the root
+// of an instruction whose expected type is the collection; its seed and inner
+// nodes emit nothing.
+import "direct_mir_scalar_program_element_collection_owner.pgy";
+import "direct_mir_scalar_program_expression_kind_fact_owner.pgy";
+import "direct_mir_scalar_program_nary_operand_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_expression_base_owner.pgy";
+import "direct_mir_scalar_program_call_argument_expected_type_owner.pgy";
+import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
+
+struct DirectMirScalarProgramElementCollectionLiteralSpine {
+    applies: Bool;
+    type_name: String;
+    element_type: String;
+    // The seed, then each element node, ascending; the last is the root.
+    nodes: Array<Int>;
+}
+
+func DirectMirScalarProgramElementCollectionLiteralSyntaxReady(
+    ref sequence: MirExpressionGraphSequence, node: Int
+) -> Bool {
+    return sequence.arena.call_target_kinds[node] == SemanticCallTargetNone() &&
+        sequence.arena.call_target_names[node] == "" &&
+        sequence.arena.identities.binding_kinds[node] == SemanticExpressionBindingNone();
+}
+
+func DirectMirScalarProgramElementCollectionLiteralSpineFromRoot(
+    ref sequence: MirExpressionGraphSequence, root: Int, expected_type: String
+) -> DirectMirScalarProgramElementCollectionLiteralSpine {
+    let none: Array<Int> = [];
+    let missing: DirectMirScalarProgramElementCollectionLiteralSpine =
+        DirectMirScalarProgramElementCollectionLiteralSpine(false, "", "", none);
+    let count: Int = ArrayLength(sequence.arena.topology.node_kinds);
+    if root < 0 || root >= count { return missing; }
+    let root_kind: Int = sequence.arena.topology.node_kinds[root];
+    // The kind is read before the type, so other roots build no type fact.
+    if root_kind != AstExpressionNodeArrayElement() && root_kind != AstExpressionNodeSetElement() { return missing; }
+    let collection: DirectMirScalarProgramElementCollectionType = DirectMirScalarProgramElementCollectionTypeFrom(expected_type);
+    if collection.family == "" { return missing; }
+    var element_kind: Int = AstExpressionNodeArrayElement();
+    var seed_kind: Int = AstExpressionNodeArrayLiteral();
+    var seed_text: String = "[]";
+    if collection.family == "Set" {
+        element_kind = AstExpressionNodeSetElement(); seed_kind = AstExpressionNodeSetLiteral(); seed_text = "{}";
+    }
+    if root_kind != element_kind { return missing; }
+    var reverse: Array<Int> = [];
+    var cursor: Int = root;
+    while cursor >= 0 && cursor < count && sequence.arena.topology.node_kinds[cursor] == element_kind {
+        let left: Int = sequence.arena.topology.left_children[cursor];
+        let right: Int = sequence.arena.topology.right_children[cursor];
+        if left < 0 || left >= cursor || right < 0 || right >= cursor ||
+            !DirectMirScalarProgramElementCollectionLiteralSyntaxReady(sequence, cursor) { return missing; }
+        ArrayPush(reverse, cursor);
+        cursor = left;
+    }
+    if cursor < 0 || cursor >= count || sequence.arena.topology.node_kinds[cursor] != seed_kind ||
+        sequence.arena.topology.left_children[cursor] != 0 || sequence.arena.topology.right_children[cursor] != 0 ||
+        sequence.arena.node_texts[cursor] != seed_text ||
+        !DirectMirScalarProgramElementCollectionLiteralSyntaxReady(sequence, cursor) { return missing; }
+    var nodes: Array<Int> = [cursor];
+    var row: Int = ArrayLength(reverse);
+    while row > 0 { row = row - 1; ArrayPush(nodes, reverse[row]); }
+    return DirectMirScalarProgramElementCollectionLiteralSpine(true, collection.type_name, collection.element_type, nodes);
+}
+
+struct DirectMirScalarProgramElementCollectionLiteralPlan {
+    // Per source node: 1 a spine node that emits nothing, 2 the node that
+    // closes a literal. Both are empty when the graph holds no such literal.
+    roles: Array<Int>;
+    // Per source node, the collection type of the literal it closes.
+    types: Array<String>;
+}
+
+// One pass marks each spine's inner nodes, then each outermost spine node
+// takes the type its site expects (a call parameter or the instruction's own
+// type at the root), the same order an empty `[]` reads it in.
+func DirectMirScalarProgramElementCollectionLiteralPlanFromGraph(
+    ref sequence: MirExpressionGraphSequence, count: Int, source_root: Int, expected_type: String,
+    ref callables: DirectMirScalarCfgProgramCallableInventory, ref signature: DirectMirRoutineSignatureFact,
+    ref logical_record: DirectMirScalarProgramLogicalRecordFact
+) -> DirectMirScalarProgramElementCollectionLiteralPlan {
+    var roles: Array<Int> = [];
+    var types: Array<String> = [];
+    var inner: Array<Bool> = [];
+    var node: Int = 0;
+    while node < count {
+        let kind: Int = sequence.arena.topology.node_kinds[node];
+        if kind == AstExpressionNodeArrayElement() || kind == AstExpressionNodeSetElement() {
+            while ArrayLength(inner) < count { ArrayPush(inner, false); }
+            let left: Int = sequence.arena.topology.left_children[node];
+            if left >= 0 && left < node && sequence.arena.topology.node_kinds[left] == kind { inner[left] = true; }
+        }
+        node = node + 1;
+    }
+    node = 0;
+    while ArrayLength(inner) > 0 && node < count {
+        let kind: Int = sequence.arena.topology.node_kinds[node];
+        if (kind == AstExpressionNodeArrayElement() || kind == AstExpressionNodeSetElement()) && !inner[node] {
+            var literal_type: String = DirectMirScalarProgramContextualExpectedType(
+                sequence, node, expected_type, callables, signature, logical_record);
+            if literal_type == "" && node == source_root { literal_type = expected_type; }
+            let spine: DirectMirScalarProgramElementCollectionLiteralSpine =
+                DirectMirScalarProgramElementCollectionLiteralSpineFromRoot(sequence, node, literal_type);
+            if spine.applies {
+                while ArrayLength(roles) < count { ArrayPush(roles, 0); ArrayPush(types, ""); }
+                var index: Int = 0;
+                while index + 1 < ArrayLength(spine.nodes) { roles[spine.nodes[index]] = 1; index = index + 1; }
+                roles[node] = 2;
+                types[node] = spine.type_name;
+            }
+        }
+        node = node + 1;
+    }
+    return DirectMirScalarProgramElementCollectionLiteralPlan(roles, types);
+}
+
+// Element n of a String literal is retired by bit 2^n of one Int, so an
+// element past the 60th that may be a fresh String (a String-producing node
+// or a call) is refused; a constant or a local takes no bit.
+func DirectMirScalarProgramElementCollectionLiteralElementFits(index: Int, element_type: String, kind: Int) -> Bool {
+    return index < 60 || element_type != "String" ||
+        (!DirectMirScalarProgramFreshStringExpressionKind(kind) && kind != DirectMirScalarProgramExprDirectCall());
+}
+
+// The admitted element rows in source order, or none when an element is not
+// the collection's element type or does not fit its retirement bit.
+func DirectMirScalarProgramElementCollectionLiteralOperands(
+    ref sequence: MirExpressionGraphSequence, node: Int, type_name: String,
+    ref source_rows: Array<Int>, ref types: Array<String>, ref kinds: Array<Int>, start: Int
+) -> Array<Int> {
+    let spine: DirectMirScalarProgramElementCollectionLiteralSpine =
+        DirectMirScalarProgramElementCollectionLiteralSpineFromRoot(sequence, node, type_name);
+    var rows: Array<Int> = [];
+    if !spine.applies { return rows; }
+    var index: Int = 1;
+    while index < ArrayLength(spine.nodes) {
+        let right: Int = sequence.arena.topology.right_children[spine.nodes[index]];
+        if right < 0 || right >= ArrayLength(source_rows) { return []; }
+        let operand: Int = source_rows[right];
+        if operand < start || operand >= ArrayLength(types) || types[operand] != spine.element_type ||
+            !DirectMirScalarProgramElementCollectionLiteralElementFits(index - 1, spine.element_type, kinds[operand]) { return []; }
+        ArrayPush(rows, operand);
+        index = index + 1;
+    }
+    return rows;
+}
+
+// `{}` with no element: a Set constructor when its site fixes a Set.
+func DirectMirScalarProgramEmptySetLiteralNodeReady(ref sequence: MirExpressionGraphSequence, node: Int) -> Bool {
+    let count: Int = ArrayLength(sequence.arena.topology.node_kinds);
+    if node < 0 || node >= count || sequence.arena.topology.node_kinds[node] != AstExpressionNodeSetLiteral() ||
+        sequence.arena.topology.left_children[node] != 0 || sequence.arena.topology.right_children[node] != 0 ||
+        sequence.arena.node_texts[node] != "{}" ||
+        !DirectMirScalarProgramElementCollectionLiteralSyntaxReady(sequence, node) { return false; }
+    var candidate: Int = node + 1;
+    while candidate < count {
+        if sequence.arena.topology.node_kinds[candidate] == AstExpressionNodeSetElement() &&
+            sequence.arena.topology.left_children[candidate] == node { return false; }
+        candidate = candidate + 1;
+    }
+    return true;
+}
+
+// An empty `[]` is a List or Queue constructor and `{}` a Set constructor
+// when the expected type is that collection.
+func DirectMirScalarProgramElementCollectionEmptyLiteralKind(
+    expected_type: String, set_literal: Bool
+) -> DirectMirScalarProgramExpressionKindFact {
+    let collection: DirectMirScalarProgramElementCollectionType = DirectMirScalarProgramElementCollectionTypeFrom(expected_type);
+    let set_family: Bool = collection.family == "Set";
+    if collection.family == "" || set_family != set_literal {
+        return DirectMirScalarProgramExpressionKindFactInvalid();
+    }
+    return DirectMirScalarProgramExpressionKindFact(true,
+        DirectMirScalarProgramElementCollectionKind(collection.family + "New"), collection.type_name, "");
+}
+
+func DirectMirScalarProgramElementCollectionLiteralOperandRows(
+    ref facts: DirectMirScalarProgramExpressionSet, node: Int
+) -> Array<Int> {
+    var rows: Array<Int> = DirectMirScalarProgramNaryOperandRows(facts.nary_operands, node);
+    if ArrayLength(rows) > 0 { return rows; }
+    if facts.node_lefts[node] >= 0 { ArrayPush(rows, facts.node_lefts[node]); }
+    if facts.node_rights[node] >= 0 { ArrayPush(rows, facts.node_rights[node]); }
+    return rows;
+}
+
+// The family of a literal node, or "".
+func DirectMirScalarProgramElementCollectionLiteralFamily(
+    ref facts: DirectMirScalarProgramExpressionSet, node: Int
+) -> String {
+    if facts.node_kinds[node] != DirectMirScalarProgramExprElementCollectionLiteral() { return ""; }
+    return DirectMirScalarProgramElementCollectionTypeFrom(facts.node_types[node]).family;
+}
+
+func DirectMirScalarProgramElementCollectionLiteralNodeReady(
+    ref facts: DirectMirScalarProgramExpressionSet, node: Int
+) -> Bool {
+    if node < 0 || node >= ArrayLength(facts.node_kinds) ||
+        facts.node_kinds[node] != DirectMirScalarProgramExprElementCollectionLiteral() ||
+        facts.node_local_rows[node] != -1 || facts.node_parameter_ordinals[node] != -1 ||
+        facts.node_member_ordinals[node] != -1 || facts.node_callable_rows[node] != -1 ||
+        facts.node_runtime_call_abi_ids[node] != -1 || facts.node_literals[node] != "" { return false; }
+    let collection: DirectMirScalarProgramElementCollectionType =
+        DirectMirScalarProgramElementCollectionTypeFrom(facts.node_types[node]);
+    if collection.family == "" { return false; }
+    let rows: Array<Int> = DirectMirScalarProgramElementCollectionLiteralOperandRows(facts, node);
+    if ArrayLength(rows) == 0 { return false; }
+    var index: Int = 0;
+    while index < ArrayLength(rows) {
+        if rows[index] < 0 || rows[index] >= node || facts.node_types[rows[index]] != collection.element_type ||
+            !DirectMirScalarProgramElementCollectionLiteralElementFits(index, collection.element_type, facts.node_kinds[rows[index]]) { return false; }
+        index = index + 1;
+    }
+    return true;
+}

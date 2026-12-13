@@ -1,0 +1,115 @@
+// LLVM for a populated List, Set or Queue literal: the family's constructor
+// on fresh storage, then one push or add per element through the raw runtime
+// exports. Each insert copies a String element, so a fresh element whose
+// operand bit the owned-temporary owner sets is freed after its insert.
+import "direct_mir_scalar_program_element_collection_literal_owner.pgy";
+import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
+
+struct DirectMirScalarProgramLlvmElementCollectionLiteralAbi {
+    ok: Bool;
+    storage_type: String;
+    new_fn: String;
+    insert_fn: String;
+    element_storage_type: String;
+    string_elements: Bool;
+    // The family owner's declarations of the constructor and the insert.
+    declarations: Array<String>;
+}
+
+func DirectMirScalarProgramLlvmElementCollectionLiteralAbiFor(
+    family: String, type_name: String
+) -> DirectMirScalarProgramLlvmElementCollectionLiteralAbi {
+    if family == "List" {
+        let list: CollectionListLlvmFact = CollectionListLlvmFactFromTypeName(type_name);
+        if list.ok { return DirectMirScalarProgramLlvmElementCollectionLiteralAbi(true, CollectionListLlvmStorageType(),
+            CollectionListLlvmFunction(list, "ListNew"), CollectionListLlvmFunction(list, "ListPush"),
+            list.element_storage_type, list.string_elements,
+            [CollectionListLlvmDeclaration(list, "ListNew"), CollectionListLlvmDeclaration(list, "ListPush")]); }
+    }
+    if family == "Set" {
+        let set: CollectionSetLlvmFact = CollectionSetLlvmFactFromTypeName(type_name);
+        if set.ok { return DirectMirScalarProgramLlvmElementCollectionLiteralAbi(true, CollectionSetLlvmStorageType(),
+            CollectionSetLlvmFunction(set, "SetNew"), CollectionSetLlvmFunction(set, "SetAdd"),
+            set.element_storage_type, set.string_elements,
+            [CollectionSetLlvmDeclaration(set, "SetNew"), CollectionSetLlvmDeclaration(set, "SetAdd")]); }
+    }
+    if family == "Queue" {
+        let queue: CollectionQueueLlvmFact = CollectionQueueLlvmFactFromTypeName(type_name);
+        if queue.ok { return DirectMirScalarProgramLlvmElementCollectionLiteralAbi(true, CollectionQueueLlvmStorageType(),
+            CollectionQueueLlvmFunction(queue, "QueueNew"), CollectionQueueLlvmFunction(queue, "QueuePush"),
+            queue.element_storage_type, queue.string_elements,
+            [CollectionQueueLlvmDeclaration(queue, "QueueNew"), CollectionQueueLlvmDeclaration(queue, "QueuePush")]); }
+    }
+    let none: Array<String> = [];
+    return DirectMirScalarProgramLlvmElementCollectionLiteralAbi(false, "", "", "", "", false, none);
+}
+
+// The constructor and insert declarations of every literal that `prior`, the
+// family owners' declarations, does not already hold; a line is one whole
+// `declare` of one exported name, so containment is identity.
+func DirectMirScalarProgramLlvmElementCollectionLiteralDeclarations(
+    ref facts: DirectMirScalarProgramExpressionSet, prior: String
+) -> String {
+    var output: String = "";
+    var node: Int = 0;
+    while node < ArrayLength(facts.node_kinds) {
+        let family: String = DirectMirScalarProgramElementCollectionLiteralFamily(facts, node);
+        if family != "" {
+            let abi: DirectMirScalarProgramLlvmElementCollectionLiteralAbi =
+                DirectMirScalarProgramLlvmElementCollectionLiteralAbiFor(family, facts.node_types[node]);
+            if !abi.ok { Die("collection literal declaration has no raw runtime ABI"); }
+            var index: Int = 0;
+            while index < ArrayLength(abi.declarations) {
+                let declaration: String = abi.declarations[index];
+                if !StringContains(prior, declaration) && !StringContains(output, declaration) {
+                    output = output + declaration;
+                }
+                index = index + 1;
+            }
+        }
+        node = node + 1;
+    }
+    return output;
+}
+
+func DirectMirScalarProgramLlvmElementCollectionLiteralAt(
+    ref facts: DirectMirScalarProgramExpressionSet, node: Int, result: String,
+    ref values: Array<String>, retired_edges: Int, graph_start: Int
+) -> DirectMirScalarProgramLlvmStringExpression {
+    let family: String = DirectMirScalarProgramElementCollectionLiteralFamily(facts, node);
+    if family == "" { return DirectMirScalarProgramLlvmStringExpressionMissing(); }
+    let invalid: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmStringExpression(true, false, "", "");
+    if !DirectMirScalarProgramElementCollectionLiteralNodeReady(facts, node) { return invalid; }
+    let abi: DirectMirScalarProgramLlvmElementCollectionLiteralAbi =
+        DirectMirScalarProgramLlvmElementCollectionLiteralAbiFor(family, facts.node_types[node]);
+    if !abi.ok { return invalid; }
+    let rows: Array<Int> = DirectMirScalarProgramElementCollectionLiteralOperandRows(facts, node);
+    let storage: String = result + ".literal";
+    let size: String = "i64 ptrtoint (ptr getelementptr (" + abi.element_storage_type + ", ptr null, i32 1) to i64)";
+    var output: String = "  " + storage + " = alloca " + abi.storage_type + ", align 8\n" +
+        "  store " + abi.storage_type + " zeroinitializer, ptr " + storage + ", align 8\n" +
+        "  call void @" + abi.new_fn + "(ptr " + storage + ", " + size + ")\n";
+    var remaining: Int = retired_edges;
+    var index: Int = 0;
+    while index < ArrayLength(rows) {
+        let row: Int = rows[index] - graph_start;
+        if row < 0 || row >= ArrayLength(values) { return invalid; }
+        let value: String = values[row];
+        if abi.string_elements {
+            output = output + "  call void @" + abi.insert_fn + "(ptr " + storage + ", ptr " + value + ")\n";
+            if remaining % 2 == 1 { output = output + "  call void @free(ptr " + value + ")\n"; }
+        } else {
+            if remaining % 2 == 1 { return invalid; }
+            let slot: String = result + ".slot." + ToString(index);
+            output = output + "  " + slot + ".stored = trunc i64 " + value + " to i32\n" +
+                "  " + slot + " = alloca i32, align 4\n" +
+                "  store i32 " + slot + ".stored, ptr " + slot + ", align 4\n" +
+                "  call void @" + abi.insert_fn + "(ptr " + storage + ", ptr " + slot + ", " + size + ")\n";
+        }
+        remaining = remaining / 2;
+        index = index + 1;
+    }
+    if remaining != 0 { return invalid; }
+    output = output + "  " + result + " = load " + abi.storage_type + ", ptr " + storage + ", align 8\n";
+    return DirectMirScalarProgramLlvmStringExpression(true, true, output, result);
+}
