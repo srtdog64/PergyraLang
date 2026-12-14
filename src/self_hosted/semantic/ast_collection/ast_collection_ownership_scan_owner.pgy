@@ -91,6 +91,31 @@ func SemanticAstCollectionOwnershipScanIntoVerdict(
             if !mutation_proof.ok {
                 verdict = SemanticAstCollectionExclusiveMemberMutationRefusal(surfaces, surfaces.node_ids[root_slot / 3]); return;
             }
+            // A stored element is copied before the store decides what the
+            // collection owns: the escape owner lands that copy here, and its
+            // event walk below finds it selected.
+            let store_row: Option<Int> = SemanticAstStatementIndexForNode(statements, surfaces.node_ids[root_slot / 3]);
+            let store_assigned: Option<Int> = SemanticAstAssignmentIndexForNode(assignments, surfaces.node_ids[root_slot / 3]);
+            var store_slot: Int = -1;
+            if IsSome(store_row) && statements.kind_tags[UnwrapOption(store_row)] == TypedAstKindArrayPushStmtTag() { store_slot = root_slot + AstExpressionLaneValue(); }
+            if IsSome(store_row) && statements.kind_tags[UnwrapOption(store_row)] == TypedAstKindArraySetStmtTag() { store_slot = root_slot + AstExpressionLaneAuxiliary(); }
+            if !IsSome(store_row) && IsSome(store_assigned) && assignments.target_is_indexed[UnwrapOption(store_assigned)] != 0 { store_slot = root_slot + AstExpressionLaneValue(); }
+            if store_slot >= 0 && surfaces.expression_graph.has_roots[store_slot] {
+                let store_root: Int = surfaces.expression_graph.roots[store_slot];
+                let store_start: Option<Int> = SemanticExpressionGraphSubtreeStart(surfaces.expression_graph, store_root);
+                if !IsSome(store_start) { verdict = SemanticAstCollectionOwnershipVerdictError("ast_artifact_invalid",
+                    SemanticError1("ast_artifact_invalid", "owner", "collection_store_value_order"), surfaces.node_ids[root_slot / 3], store_root); return; }
+                var event: Int = UnwrapOption(store_start);
+                while event <= store_root {
+                    let store_escape: SemanticAstCollectionOwnershipVerdict = SemanticAstCollectionOwnedElementEscapeAtEvent(artifact, signatures,
+                        constructors, locals, initializer_types.inferred_type_names, resolved_leaf_types, surfaces, assignments,
+                        formal_effects.borrowed_text_formals, released_fields.ok, released_fields.field_ids, released_fields.names, ownership,
+                        origins, transition_states, origin_syntax_ids, compiler_clone_expression_node_ids, list_releases,
+                        indexed_string_borrows.list_released_loops, store_slot, event);
+                    if !store_escape.ok { verdict = store_escape; return; }
+                    event = event + 1;
+                }
+            }
             let statement_transitions: SemanticAstCollectionStatementTransitionResult = SemanticAstCollectionStatementTransitionForSyntax(artifact, signatures, locals, initializer_types,
                     surfaces, statements, assignments, surfaces.node_ids[root_slot / 3], call_effects, definitions,
                     storage, current_definitions, ownership, dispositions, origins, transition_states,

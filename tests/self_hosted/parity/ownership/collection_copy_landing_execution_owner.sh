@@ -52,9 +52,9 @@ CASES=(
     "exclusive_scalar_set_holder_growth_landed_positive|0|a/3|110 byte(s) leaked in 7 allocation(s).|70 byte(s) leaked in 5 allocation(s)."
     "indexed_string_fresh_borrowed_element_landed_positive|0|true|41 byte(s) leaked in 2 allocation(s).|41 byte(s) leaked in 2 allocation(s)."
     "owned_element_literal_escape_landed_positive|2||3 byte(s) leaked in 1 allocation(s).|3 byte(s) leaked in 1 allocation(s)."
-    "owned_element_push_escape_landed_positive|2||3 byte(s) leaked in 1 allocation(s).|3 byte(s) leaked in 1 allocation(s)."
+    "owned_element_push_escape_landed_positive|2||-|-"
     "map_payload_clone_string_positive|3||284 byte(s) leaked in 6 allocation(s).|-"
-    "exclusive_scalar_set_holder_positive|0|a/3|142 byte(s) leaked in 8 allocation(s).|68 byte(s) leaked in 4 allocation(s)."
+    "exclusive_scalar_set_holder_positive|0|a/3|142 byte(s) leaked in 8 allocation(s).|66 byte(s) leaked in 3 allocation(s)."
     "exclusive_nested_copy_grown_read_original_index_panic|134||-|-"
     "exclusive_nested_copy_prefix_read_original_index_panic|134||-|-"
 )

@@ -158,6 +158,12 @@ PGY
 
 # A bound element returned keeps the List alive: the old route freed it
 # before the caller printed it.
+# An Array<String> push of a ListGet element stores its own copy (the
+# owned-push receipt); ListSet then frees the List's String, and out[0] still
+# reads the copy.
+cp "$ROOT_DIR/tests/cases/unknown_string_store/list_get_pushed_then_set_copied_valid.pgy" \
+    "$WORK_DIR/list_element_pushed_copy.pgy"
+
 cat >"$WORK_DIR/loan_returned.pgy" <<'PGY'
 func Pick() -> String {
     var xs: List<String> = ListNew();
@@ -727,6 +733,7 @@ expect_run loan_returned 'pick'
 expect_run loan_loop '14'
 expect_run list_inout $'5\n99\ntail\n3'
 expect_run list_result $'20\n4\n2\n2w\n2' native-c native-llvm default-llvm direct-c
+expect_run list_element_pushed_copy $'5\n77\n1'
 
 expect_run set_int $'4\nsix\nno four'
 expect_run set_string $'2\nbc\nno 42'
@@ -752,4 +759,4 @@ expect_named_refusal queue_double '1' 'type=Queue<Double>'
 expect_named_refusal queue_inout_double '2' 'parameter=0 type=Queue<Double> carriage=value-result'
 expect_named_refusal literal_wide_fresh '62' 'stage=collection-literal-element'
 
-echo "[$LABEL] 5 List, 4 Set, 4 Queue, 5 literal and 5 release programs equal on their legs and under ASan with leak detection; 7 neighbours refused by name: PASS"
+echo "[$LABEL] 6 List, 4 Set, 4 Queue, 5 literal and 5 release programs equal on their legs and under ASan with leak detection; 7 neighbours refused by name: PASS"

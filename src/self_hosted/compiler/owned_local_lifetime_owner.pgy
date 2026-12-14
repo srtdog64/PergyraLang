@@ -26,6 +26,7 @@ import "direct_mir/scalar_program/direct_mir_scalar_program_array_string_cleanup
 import "owned_record_storage_sharing_owner.pgy";
 import "owned_record_member_growth_owner.pgy";
 import "owned_collection_field_lifetime_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_transition_plan_readiness_owner.pgy";
 
 struct DirectMirOwnedLocalLifetimeFact {
     let valid: Bool;
@@ -140,7 +141,9 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
                 }
             }
         }
-        if graph >= 0 && (sibling_borrow || operation_kind == DirectMirScalarCfgOpExpressionLog() || operation_kind == DirectMirScalarCfgOpExpressionStatement()) {
+        // An owned push that copies its value ends the value's loan there.
+        if graph >= 0 && (sibling_borrow || operation_kind == DirectMirScalarCfgOpExpressionLog() || operation_kind == DirectMirScalarCfgOpExpressionStatement() ||
+                DirectMirScalarProgramCollectionOwnershipOperationRequiresValueCopy(plan, operation)) {
             graph_observations[graph] = true;
         }
         if sibling_borrow { graph_observations[plan.program.operation_secondary_expression_rows[operation]] = true; }

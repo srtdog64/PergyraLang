@@ -21,6 +21,7 @@ import "direct_mir_scalar_program_array_mutation_target_owner.pgy";
 import "direct_mir_scalar_program_value_result_union_owner.pgy";
 import "direct_mir_scalar_program_array_transform_owner.pgy";
 import "direct_mir_scalar_program_array_string_replacement_owner.pgy";
+import "direct_mir_scalar_program_collection_ownership_transition_plan_readiness_owner.pgy";
 import "../../../mir/local_ref_identity_owner.pgy";
 
 func DirectMirScalarProgramArrayStringLocalNode(
@@ -129,7 +130,9 @@ func DirectMirScalarProgramArrayStringRoutineShares(
                 preserving, proved, return_transfer >= 0);
             let observed_root: Bool = lane == 0 &&
                 (kind == DirectMirScalarCfgOpExpressionLog() || kind == DirectMirScalarCfgOpExpressionStatement());
-            if retires_elements && DirectMirArrayStringElementLoanLeavesStatement(
+            // An owned push that copies its value ends the element loan there.
+            if retires_elements && !(lane == 0 && DirectMirScalarProgramCollectionOwnershipOperationRequiresValueCopy(plan, operation)) &&
+                    DirectMirArrayStringElementLoanLeavesStatement(
                     plan.program.expressions, graph, target_local, false, observed_root) { return 1; }
             if found == 1 { return 1; }
             if found == 2 { code = 2; }

@@ -5,6 +5,7 @@ import "../scalar_cfg/direct_mir_scalar_cfg_program_graph_storage_owner.pgy";
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_collection_ownership_transition_fact_owner.pgy";
 import "../direct_mir_routine_signature_fact_owner.pgy";
+import "direct_mir_scalar_program_element_collection_expression_kind_owner.pgy";
 
 func DirectMirCollectionOwnershipValueCopySourceReady(
     ref expressions: DirectMirScalarProgramExpressionSet,
@@ -26,7 +27,7 @@ func DirectMirCollectionOwnershipValueCopySourceReady(
         kind == DirectMirScalarProgramExprParameter() ||
         kind == DirectMirScalarProgramExprUnwrapOptionString() ||
         kind == DirectMirScalarProgramExprLogicalRecordMember() ||
-        kind == DirectMirScalarProgramExprArrayStringIndex() ||
+        kind == DirectMirScalarProgramExprArrayStringIndex() || kind == DirectMirScalarProgramExprListGet() ||
         kind == DirectMirScalarProgramExprLogicalRecordArrayIndex();
 }
 
