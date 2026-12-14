@@ -89,6 +89,7 @@ func DirectMirOwnedResultLifetimesFromPlan(
                 var eligible: Bool = true;
                 var has_owned: Bool = false;
                 var has_borrowed: Bool = false;
+                var lends_formal: Bool = false;
                 var normalized_recipe: Int = -1;
                 var borrowed_graphs: Array<Int> = [];
                 var block: Int = plan.routines.block_starts[routine];
@@ -118,11 +119,27 @@ func DirectMirOwnedResultLifetimesFromPlan(
                              plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprStringLiteral()) {
                             has_borrowed = true;
                             ArrayPush(borrowed_graphs, graph);
+                            if plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprParameter() &&
+                                DirectMirOwnedReadonlyStringFormal(plan, routine,
+                                    plan.program.expressions.node_parameter_ordinals[root]) { lends_formal = true; }
                         } else {
                             eligible = false;
                         }
                     }
                     block = block + 1;
+                }
+                // A routine that only lends a readonly ref String formal (and
+                // maybe literals) copies every borrowed return, so the caller
+                // owns the result and frees its own argument independently.
+                if eligible && has_borrowed && !has_owned && lends_formal {
+                    if cloned_string_recipe < 0 {
+                        let no_children: Array<Int> = [];
+                        let string_type: String = CompilerAbiLayoutStringTypeName();
+                        cloned_string_recipe = DirectMirOwnedStorageReleaseAppend(release,
+                            DirectMirOwnedLocalStorageMode(plan, string_type, 0), string_type, no_children);
+                    }
+                    normalized_recipe = cloned_string_recipe;
+                    has_owned = true;
                 }
                 if eligible && has_owned && has_borrowed {
                     fresh_returns[routine] = true;
@@ -153,5 +170,51 @@ func DirectMirOwnedResultLifetimesFromPlan(
         }
         routine = routine + 1;
     }
+    let lending: Int = DirectMirOwnedReadonlyStringLoanReturn(plan, fresh_returns);
+    if lending >= 0 {
+        Die("direct MIR String result may lend a readonly ref String formal: routine=" +
+            plan.routines.names[lending]);
+    }
     return DirectMirOwnedResultLifetimes(fresh_returns, result_recipes);
+}
+
+func DirectMirOwnedReadonlyStringFormal(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, ordinal: Int
+) -> Bool {
+    if ordinal < 0 || ordinal >= plan.routines.parameter_counts[routine] { return false; }
+    let row: Int = plan.routines.parameter_starts[routine] + ordinal;
+    return plan.routines.parameter_carriages[row] == "readonly-ref" &&
+        plan.routines.parameter_types[row] == CompilerAbiLayoutStringTypeName();
+}
+
+// The first routine whose String result may still be a loan of a readonly
+// ref String formal, or -1. Its result must be fresh (allocated, or copied at
+// each return that lends the formal) or a static literal at every return; a
+// local or member that may name the formal is not proved and is refused,
+// because the caller frees its argument without regard to the result.
+func DirectMirOwnedReadonlyStringLoanReturn(
+    ref plan: DirectMirScalarCfgGraphPlan, ref fresh_returns: Array<Bool>
+) -> Int {
+    var routine: Int = 0;
+    while routine < ArrayLength(fresh_returns) {
+        var lends: Bool = !fresh_returns[routine] &&
+            plan.routines.return_types[routine] == CompilerAbiLayoutStringTypeName();
+        var ordinal: Int = 0;
+        var formal: Bool = false;
+        while lends && ordinal < plan.routines.parameter_counts[routine] {
+            if DirectMirOwnedReadonlyStringFormal(plan, routine, ordinal) { formal = true; }
+            ordinal = ordinal + 1;
+        }
+        var block: Int = plan.routines.block_starts[routine];
+        let end: Int = block + plan.routines.block_counts[routine];
+        lends = lends && formal;
+        while lends && block < end {
+            let graph: Int = plan.program.block_return_expression_rows[block];
+            if graph >= 0 && plan.program.expressions.node_kinds[plan.program.expressions.graph_roots[graph]] !=
+                    DirectMirScalarProgramExprStringLiteral() { return routine; }
+            block = block + 1;
+        }
+        routine = routine + 1;
+    }
+    return -1;
 }

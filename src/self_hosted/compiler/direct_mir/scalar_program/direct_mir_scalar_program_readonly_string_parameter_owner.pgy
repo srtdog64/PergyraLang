@@ -15,7 +15,7 @@ func DirectMirScalarProgramReadonlyStringParameterReady(
         signature.parameters.pass_shapes[ordinal] == "direct" &&
         !signature.parameters.abi_required[ordinal] &&
         signature.parameters.abi_layout_ids[ordinal] == 0 &&
-        DirectMirScalarProgramReadonlyStringReturnBorrowIndependent(signature.return_type);
+        DirectMirScalarProgramReadonlyStringResultAdmitted(signature.return_type);
 }
 func DirectMirScalarProgramReadonlyStringTargetAt(
     ref routines: DirectMirScalarCfgRoutinePartitionFact,
@@ -29,5 +29,5 @@ func DirectMirScalarProgramReadonlyStringTargetAt(
     return row >= 0 && row < ArrayLength(routines.parameter_types) &&
         routines.parameter_carriages[row] == "readonly-ref" &&
         CompilerAbiLayoutReadonlyRefPassesDirect(routines.parameter_types[row]) &&
-        DirectMirScalarProgramReadonlyStringReturnBorrowIndependent(routines.return_types[routine]);
+        DirectMirScalarProgramReadonlyStringResultAdmitted(routines.return_types[routine]);
 }

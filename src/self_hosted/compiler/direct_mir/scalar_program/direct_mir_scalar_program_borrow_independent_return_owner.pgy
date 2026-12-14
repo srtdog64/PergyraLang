@@ -1,15 +1,15 @@
-// Whether a routine result can hold a borrow of the String a readonly ref
-// formal lends it. A plain value cannot, and neither can an Option of a plain
-// value: it carries only a tag and that value. Any other result may be the
-// lent text itself (a String, or a record or Option holding one), so such a
-// formal stays outside the general route until a return-loan fact carries
-// the argument's lifetime to the result's last use.
+// Which routine results the general route admits beside a readonly ref String
+// formal. A plain value cannot hold the lent String, and neither can an Option
+// of a plain value: it carries only a tag and that value. A String result is
+// admitted because the result lifetime owner proves it: each return that
+// lends the formal is copied there, and a return it cannot prove is refused.
+// Any other result (a record or Option holding a String) may hold the lent
+// text inside it and stays outside the general route.
 import "../../abi_layout_row_owner.pgy";
 import "../../../semantic/wrapper_type_owner.pgy";
-func DirectMirScalarProgramReadonlyStringReturnBorrowIndependent(
-    return_type: String
-) -> Bool {
-    if return_type == CompilerAbiLayoutVoidTypeName() { return true; }
+func DirectMirScalarProgramReadonlyStringResultAdmitted(return_type: String) -> Bool {
+    if return_type == CompilerAbiLayoutVoidTypeName() ||
+        return_type == CompilerAbiLayoutStringTypeName() { return true; }
     let row: Option<Int> = CompilerAbiLayoutRowIndex(return_type);
     if !IsSome(row) { return false; }
     let shape: String = CompilerAbiLayoutRowOwnershipShapeAt(UnwrapOption(row));
