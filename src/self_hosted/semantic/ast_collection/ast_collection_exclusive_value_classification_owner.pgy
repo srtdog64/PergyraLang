@@ -93,40 +93,14 @@ func SemanticAstCollectionExclusiveClassify(
                         call.argument_nodes[index], true, depth + 1, holder, call.argument_nodes[index]);
                     SemanticAstCollectionExclusiveJoinField(result, part,
                         constructors.field_names[start + index]);
-                    let here: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionAggregateSinkPlaceForNode(
-                        artifact, signatures, locals, inferred_types, surfaces, function_id, syntax_id,
-                        call.argument_nodes[index]);
-                    var other: Int = 0;
-                    // A temporary or unnamed part, or one that holds no buffer, overlaps no other part.
-                    while here.ok && !here.temporary && other < index &&
-                        !SemanticAstCollectionExclusivePartNamesNoStorage(constructors, constructors.param_type_names[start + index], 0) {
-                        if !SemanticAstCollectionExclusivePartNamesNoStorage(constructors, constructors.param_type_names[start + other], 0) {
-                            if SemanticAstCollectionExclusivePartSharesStorage(artifact, signatures, constructors, locals,
-                                    inferred_types, surfaces, surface_starts, surface_ends, copied, function_id, syntax_id,
-                                    here, call.argument_nodes[index], call.argument_nodes[other]) &&
-                                !(here.key >= 0 && ArrayLength(here.chain) == 0 &&
-                                  MapHas(empty_locals, ToString(locals.node_ids[here.key]))) {
-                                // The earlier part is the carrier native
-                                // landing selects.  Codegen later consumes
-                                // this exact expression node; it must not
-                                // guess from the constructor's shape.
-                                SemanticAstCollectionExclusiveSelectCompilerClone(copied, call.argument_nodes[other]);
-                                // Keep scanning the constructor: another later
-                                // field may repeat a different buffer and needs
-                                // its own earlier landing selected as well. A
-                                // Clone that copies the part whole leaves the
-                                // value's parts independent, so the value stays
-                                // exclusive and no caller copies it again; one
-                                // that copies only by value leaves it shared.
-                                if !SemanticAstCollectionExclusiveCloneCopiesWhole(
-                                    constructors, constructors.param_type_names[start + other], 0) { result.exclusive = false; }
-                            }
-                        }
-                        other = other + 1;
-                    }
                 }
                 index = index + 1;
             }
+            // Two parts naming one storage: the earlier one is copied, and a
+            // Clone that copies only by value leaves the value shared.
+            if !SemanticAstCollectionExclusiveConstructorPartsDistinct(artifact, signatures, constructors, locals,
+                    inferred_types, surfaces, surface_starts, surface_ends, copied, empty_locals, function_id,
+                    syntax_id, call.argument_nodes, start) { result.exclusive = false; }
             return result;
         }
         let signature: Option<Int> = SemanticAstFunctionSignatureIndexForNode(signatures, UnwrapOption(target));

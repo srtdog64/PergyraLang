@@ -2224,7 +2224,7 @@ for collection_owner_cap in \
     src/self_hosted/semantic/ast_collection/ast_collection_aggregate_value_lineage_record_owner.pgy:550 \
     src/self_hosted/semantic/ast_collection/ast_collection_aggregate_value_lineage_trace_owner.pgy:510 \
     src/self_hosted/semantic/ast_collection/ast_collection_exclusive_whole_carried_field_owner.pgy:310 \
-    src/self_hosted/semantic/ast_collection/ast_collection_exclusive_value_classification_owner.pgy:310 \
+    src/self_hosted/semantic/ast_collection/ast_collection_exclusive_value_classification_owner.pgy:292 \
     src/self_hosted/semantic/ast_collection/ast_collection_exclusive_value_fact_build_owner.pgy:320 \
     src/self_hosted/semantic/ast_collection/ast_collection_aggregate_release_plan_record_schema_owner.pgy:160 \
     src/self_hosted/semantic/ast_collection/ast_collection_aggregate_release_plan_readiness_owner.pgy:190 \
