@@ -13,8 +13,14 @@ mkdir -p "$receipt_base"
 receipt="$(mktemp -d "$receipt_base/run.XXXXXX")"
 proofs=(
   docs/semantics/proofs/OwnershipCleanCore.v
+  docs/semantics/proofs/OwnershipCleanComposition.v
+  docs/semantics/proofs/OwnershipCleanReadOnly.v
   docs/semantics/proofs/OwnershipRefusalExplanation.v
+  docs/semantics/proofs/CollectionOwnershipTransfer.v
+  docs/semantics/proofs/OwnershipStringReturn.v
+  docs/semantics/proofs/OwnershipStringReturnCore.v
   tests/coq/OwnershipRefusalExplanationAudit.v
+  tests/coq/OwnershipStringReturnAudit.v
   tests/coq/OwnershipRefusalExplanationExtraction.v
 )
 inputs=("${proofs[@]}" tests/ocaml/ownership_refusal_driver.ml

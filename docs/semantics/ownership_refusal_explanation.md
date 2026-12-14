@@ -97,6 +97,37 @@ These contracts add no axioms or admitted proofs. The existing assumption
 budget is unchanged. Independent proposition consumers are in
 [`OwnershipRefusalExplanationAudit.v`](../../tests/coq/OwnershipRefusalExplanationAudit.v).
 
+## Who releases a returned String?
+
+A unique owner can still leak a value. For example, a caller can copy a fresh
+result into an array, discard the original and release only the copy.
+[`copy_only_misses_owned_source`](proofs/OwnershipStringReturn.v) shows why
+the collection ledger's uniqueness and retirement checks permit this state.
+
+`StringReturn.decide` checks every supplied normal exit of an owning push.
+A result allocation can move only from a known, exclusive binding. A literal,
+loan or pool result needs a copy while its custodian is live. A copy already
+made at return lets the caller move that copy. If the exits require different
+caller operations, the checker refuses the push. Allocator-dependent results
+require a matching formal, ordinal and actual allocation mode.
+
+For the selected exit, `validate_sound` checks the initial owners and retirement
+history and identifies the one generation the element must release. The
+ledger permits any finite sequence of transfers to empty bindings. A shallow
+view has a separate check, `loan_through`, over supplied lender snapshots.
+
+[`checked_core_release`](proofs/OwnershipStringReturnCore.v) connects this
+decision to `OwnershipCleanCore.elab` and `texec` for an immediate array push,
+observation and drop. The core models a String as one leaf. The theorem
+checks where the copy occurs, the appended value, and the final heap against
+the enclosing frame. It assumes the selected binding and frame correspond to
+the input state. The [independent audit](../../tests/coq/OwnershipStringReturnAudit.v)
+executes all three paths with a nonempty array and frame.
+
+The input provider still owes complete exits, truthful sharing and allocator
+facts, a real return copy when claimed, and the mapping to runtime storage.
+The reference checker cannot establish those facts from compiler output.
+
 ## Executable evidence and remaining production work
 
 Run on Linux through the pinned Rocq 9.3.0 / Stdlib 9.2.0 wrapper:
@@ -114,7 +145,8 @@ and artifacts with SHA-256 receipts under `.tmp/ownership-refusal-explanation/`.
 Naturals retain their inductive representation; there is no unchecked native
 integer extraction. Extraction and the OCaml toolchain remain trusted tools.
 The executable exposes model self-tests; its generated `.ml`/`.mli` library
-exposes `check_witness`. There is no production artifact parser yet.
+exposes `check_witness`, `StringReturn.validate` and `StringReturn.loan_through`.
+There is no production artifact parser yet.
 
 The self-test plants wrong-rule acceptance, unrelated-reader acceptance, and
 a weakened responsibility theorem in isolated copies. The last must break the

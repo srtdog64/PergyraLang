@@ -64,7 +64,7 @@ if [ "$production_corpus" -eq 1 ]; then
                     OwnershipCleanGCComparisonAudit OwnershipCleanCostFloorAudit MemoryBoundaryCompositionAudit \
                     OwnershipTeardownRedteam OwnershipCutoverPreflightAudit \
                     GraphCycleReclaimAudit GraphActionScopeAudit \
-                    OwnershipRefusalExplanationAudit OwnershipCleanupSpineAudit; do
+                    OwnershipRefusalExplanationAudit OwnershipStringReturnAudit OwnershipCleanupSpineAudit; do
         cp "$ROOT_DIR/tests/coq/$consumer.v" "$PROOFS_DIR/"
     done
 fi

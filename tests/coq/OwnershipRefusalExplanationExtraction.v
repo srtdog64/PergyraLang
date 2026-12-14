@@ -1,4 +1,5 @@
 Require Import OwnershipRefusalExplanation OwnershipRefusalExplanationAudit.
+Require Import OwnershipStringReturn OwnershipStringReturnAudit.
 Require Import Stdlib.extraction.Extraction Stdlib.extraction.ExtrOcamlBasic.
 Import RefusalExplanation.
 
@@ -12,4 +13,4 @@ Definition extraction_refusal : forall p s requested,
   refusal p s requested = true -> exists w, check_witness p s requested w = true := audit_refusal_cause.
 Extraction Language OCaml.
 Extraction "ownership_refusal.ml" check_witness refusal check_tree run rounds
-  witness_support.
+  witness_support StringReturn.validate StringReturn.loan_through.

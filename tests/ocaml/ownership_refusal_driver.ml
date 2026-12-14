@@ -31,7 +31,84 @@ let check label condition =
   incr checks;
   Printf.printf "ok: %s\n%!" label
 
+(* The call has two distinct custodians. Binding 3 is reachable from the
+   alias seed only when both adverse facts are enabled. *)
+let test_returns () =
+  let open StringReturn in
+  let quiet _ = false in
+  let src = { binding = n 3; generation = n 10 } in
+  let lender = { binding = O; generation = n 7 } in
+  let owned = { origin = Independent src; return_copy = None } in
+  let literal = { origin = Literal lender; return_copy = None } in
+  let loan = { origin = Borrowed lender; return_copy = None } in
+  let copied = { loan with return_copy = Some (n 11) } in
+  let slots = [Some (n 7); None; None; Some (n 10)] in
+  let history = [n 4] in
+  let run ?(facts = quiet) ?(args = []) ?(receipt = OwnElements true)
+      ?(table = slots) ?(past = history) ?(path = [4;5]) ?(index = 0)
+      exits plan events =
+    validate p facts args receipt exits (n index) table past (n 11) (n 1)
+      (List.map n path) plan (List.map n events) in
+  check "same owned callee on both exits"
+    (run [owned;owned] MoveResult [10] && run ~index:1 [owned;owned] MoveResult [10]);
+  check "mixed borrowed-branch cannot force all-copy or all-move"
+    (List.for_all (fun exits -> List.for_all (fun index ->
+       not (run ~index exits MoveResult [10] || run ~index exits CopyAtPush [11]))
+       [0;1]) [[owned;literal];[literal;owned]]);
+  check "only the borrowed exit was cloned at return"
+    (run [owned;copied] MoveResult [10] && run ~index:1 [owned;copied] MoveResult [11]);
+  check "no second copy of a return clone"
+    (not (run [copied] CopyAtPush [11]));
+  check "a copy cannot stand in for an owed original"
+    (not (run [owned] CopyAtPush [11] || run [owned] MoveResult [11]));
+  check "copy from either read-only exit while live"
+    (run [loan;literal] CopyAtPush [11] && run ~index:1 [loan;literal] CopyAtPush [11]);
+  check "explicit move-only policy rejects implicit copy"
+    (not (run ~receipt:(OwnElements false) [loan] CopyAtPush [11]));
+  check "no owning drop for shallow or missing receipt"
+    (List.for_all (fun receipt -> not (run ~receipt [owned] MoveResult [10])) [Shallow;Missing]);
+  check "transitive share blocks a move"
+    (not (run ~facts:summary [owned] MoveResult [10]));
+  check "missing graph node cannot establish exclusivity"
+    (not (run ~table:[None;None;None;None;Some (n 10)]
+      [{owned with origin = Independent {src with binding = n 4}}] MoveResult [10]));
+  check "unknown origin even on an unselected exit"
+    (not (run [owned;{owned with origin = Unknown}] MoveResult [10]));
+  check "absent exit or out-of-range selection"
+    (not (run [] MoveResult [10] || run ~index:1 [owned] MoveResult [10]));
+  check "invalid retirement log"
+    (List.for_all (fun events -> not (run [owned] MoveResult events))
+      [[];[10;10];[7];[10;7];[4;10]] && not (run [loan] CopyAtPush [7]));
+  check "no overwrite, self-handoff or occupied destination"
+    (not (run ~path:[1] [owned] MoveResult [10] ||
+          run ~path:[4;0] [owned] MoveResult [10] ||
+          run ~table:[Some (n 7);Some (n 6);None;Some (n 10)] [owned] MoveResult [10]));
+  check "duplicate owner, retired owner, duplicate retirement or reused generation"
+    (not (run ~table:[Some (n 10);None;None;Some (n 10)] [owned] MoveResult [10]) &&
+     List.for_all (fun past -> not (run ~past [loan] CopyAtPush [11]))
+       [[n 7];[n 4;n 4];[n 11]]);
+  check "stale return clone or expired lender"
+    (not (run [{copied with return_copy = Some (n 4)}] MoveResult [11] ||
+          run ~table:[Some (n 8)] [loan] CopyAtPush [11]));
+  let finish = { owned with origin = Finish (n 1, n 6, src) } in
+  let actual lane = [(n 5, ResultLane);(n 6, lane)] in
+  check "same formal, result allocator moves and pool allocator copies"
+    (run ~args:(actual ResultLane) [finish] MoveResult [10] &&
+     run ~args:(actual (Pool lender)) [finish] CopyAtPush [11] &&
+     not (run ~args:(actual (Pool lender)) [finish] MoveResult [10]));
+  check "unresolved, missing, swapped or duplicate allocator formal"
+    (List.for_all (fun args -> not (run ~args [finish] MoveResult [10] ||
+                                   run ~args [finish] CopyAtPush [11]))
+      [actual Unresolved; []; List.rev (actual ResultLane);
+       [(n 6, Pool lender);(n 6, ResultLane)]]);
+  let before = initial slots history in
+  let rebound = initial [Some (n 8)] [n 7;n 4] in
+  check "shallow view must retain its lender even between two matching reads"
+    (loan_through lender before [before] &&
+     not (loan_through lender before [rebound;before]))
+
 let selftest () =
+  test_returns ();
   check "actual copied-descriptor stale read"
     (run p.relocates empty_heap trace = StaleRead (n 3, block 0));
   check "hazard certificate" (check_witness p summary O hazard);
