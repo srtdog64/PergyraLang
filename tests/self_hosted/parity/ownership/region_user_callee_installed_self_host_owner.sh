@@ -186,6 +186,11 @@ for mutation in pass-indirect resource-region abi-required carriage-value-result
             diagnostic='direct MIR scalar operation expression is invalid:'
             require_text "$WORK_DIR/$mutation.$backend.out" 'target_carriage=value-result target_type=String'
         fi
+        # The envelope admits a String result beside a readonly ref String
+        # formal; the routine's void return then fails its return ABI.
+        if [[ "$mutation" == return-string ]]; then
+            diagnostic='direct MIR scalar CFG program routine admission stage is invalid: stage=return_abi'
+        fi
         grep -Fq "$diagnostic" "$WORK_DIR/$mutation.$backend.out" \
             "$WORK_DIR/$mutation.$backend.err" || fail "$backend $mutation escaped route owner"
     done
@@ -200,16 +205,30 @@ reject_bad_source() {
 }
 reject_bad_source source-c "$WORK_DIR/bad-source.c" "$DRIVER" \
     --emit-c-artifact-verified "$BAD_SOURCE_REL" "$WORK_REL/bad-source.c"
-reject_bad_source source-llvm "$WORK_DIR/bad-source.ll" "$DRIVER" \
-    --emit-source-llvm-ir-verified "$BAD_SOURCE_REL" -o "$WORK_REL/bad-source.ll"
 reject_bad_source public-c "$WORK_DIR/bad-public.c" env -u PGY_NATIVE_PIPELINE \
     -u PGY_SELF_DRIVER_BIN PGY_DEBUG_PIPELINE_TIMING=1 "$PGY" "$BAD_SOURCE_REL" \
     --emit-c -o "$WORK_REL/bad-public.c"
-reject_bad_source public-llvm "$WORK_DIR/bad-public.ll" env -u PGY_NATIVE_PIPELINE \
-    -u PGY_SELF_DRIVER_BIN PGY_DEBUG_PIPELINE_TIMING=1 "$PGY" "$BAD_SOURCE_REL" \
-    --emit-llvm -o "$WORK_REL/bad-public.ll"
 grep -Fq 'ref argument must be addressable' "$WORK_DIR/bad-source-c.out" || fail "source C lost escape diagnostic"
-grep -Fq 'callable-route-envelope' "$WORK_DIR/bad-source-llvm.out" || fail "source LLVM lost route diagnostic"
+# On LLVM the routine returns a copy of its readonly ref String formal, so
+# the temporary does not escape: both LLVM routes admit the program, emit
+# one artifact, and it runs as native under ASan with leak detection.
+(cd "$ROOT_DIR" && "$DRIVER" --emit-source-llvm-ir-verified "$BAD_SOURCE_REL" \
+    -o "$WORK_REL/bad-source.ll") >"$WORK_DIR/bad-source-llvm.out" \
+    2>"$WORK_DIR/bad-source-llvm.err" || fail "source LLVM refused the copied String result"
+(cd "$ROOT_DIR" && env -u PGY_NATIVE_PIPELINE -u PGY_SELF_DRIVER_BIN \
+    PGY_DEBUG_PIPELINE_TIMING=1 "$PGY" "$BAD_SOURCE_REL" --emit-llvm \
+    -o "$WORK_REL/bad-public.ll") >"$WORK_DIR/bad-public-llvm.out" \
+    2>"$WORK_DIR/bad-public-llvm.err" || fail "public LLVM refused the copied String result"
+cmp -s "$WORK_DIR/bad-source.ll" "$WORK_DIR/bad-public.ll" || fail "public LLVM differs from source LLVM"
+"$CLANG" -DPGY_LLVM_ENABLED -fsanitize=address -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" \
+    -c "$ROOT_DIR/src/runtime/pgy_runtime_lib.c" -o "$WORK_DIR/runtime-asan.o" \
+    >/dev/null 2>"$WORK_DIR/runtime-asan.compile.err" || fail "ASan runtime object did not compile"
+"$CLANG" -fsanitize=address -x ir "$WORK_DIR/bad-source.ll" -x none "$WORK_DIR/runtime-asan.o" \
+    -pthread -lm -o "$WORK_DIR/bad-llvm-asan.exe" >/dev/null 2>"$WORK_DIR/bad-llvm-asan.compile.err" ||
+    fail "copied String result LLVM did not compile under ASan"
+ASAN_OPTIONS=detect_leaks=1 "$WORK_DIR/bad-llvm-asan.exe" 2>"$WORK_DIR/bad-llvm-asan.err" |
+    tr -d '\r' >"$WORK_DIR/bad-llvm-asan.run" || fail "copied String result leaked or failed under ASan"
+cmp -s "$WORK_DIR/expected.run" "$WORK_DIR/bad-llvm-asan.run" || fail "copied String result LLVM drifted from native"
 ! grep -Fq '[pipeline timing]' "$WORK_DIR/bad-public-c.err" "$WORK_DIR/bad-public-llvm.err" || fail "bad public route retried native pipeline"
 
 echo "[$LABEL] readonly String direct carriage is exact across Void and Bool C/LLVM callables"
