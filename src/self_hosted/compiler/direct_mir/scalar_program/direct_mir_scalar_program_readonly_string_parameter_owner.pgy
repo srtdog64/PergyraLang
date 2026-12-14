@@ -2,14 +2,7 @@
 import "../direct_mir_routine_signature_fact_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_routine_partition_fact_owner.pgy";
 import "../../abi_layout_row_owner.pgy";
-func DirectMirScalarProgramReadonlyStringReturnBorrowIndependent(
-    return_type: String
-) -> Bool {
-    if return_type == CompilerAbiLayoutVoidTypeName() { return true; }
-    let row: Option<Int> = CompilerAbiLayoutRowIndex(return_type);
-    return IsSome(row) && CompilerAbiLayoutRowOwnershipShapeAt(UnwrapOption(row)) ==
-        CompilerAbiLayoutOwnershipPlainValue();
-}
+import "direct_mir_scalar_program_borrow_independent_return_owner.pgy";
 func DirectMirScalarProgramReadonlyStringParameterReady(
     ref signature: DirectMirRoutineSignatureFact, ordinal: Int
 ) -> Bool {
