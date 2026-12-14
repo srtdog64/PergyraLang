@@ -8,14 +8,14 @@ func DirectMirScalarProgramReadonlyStringParameterReady(
 ) -> Bool {
     if !DirectMirRoutineSignatureFactReady(signature) || ordinal < 0 ||
         ordinal >= signature.param_count { return false; }
-    return DirectMirScalarProgramReadonlyStringReturnBorrowIndependent(
-            signature.return_type) &&
+    // The cheap row checks come first: the result rule may parse its type.
+    return signature.parameters.carriages[ordinal] == "readonly-ref" &&
         CompilerAbiLayoutReadonlyRefPassesDirect(signature.parameters.type_names[ordinal]) &&
-        signature.parameters.carriages[ordinal] == "readonly-ref" &&
         signature.parameters.resources[ordinal] == "none" &&
         signature.parameters.pass_shapes[ordinal] == "direct" &&
         !signature.parameters.abi_required[ordinal] &&
-        signature.parameters.abi_layout_ids[ordinal] == 0;
+        signature.parameters.abi_layout_ids[ordinal] == 0 &&
+        DirectMirScalarProgramReadonlyStringReturnBorrowIndependent(signature.return_type);
 }
 func DirectMirScalarProgramReadonlyStringTargetAt(
     ref routines: DirectMirScalarCfgRoutinePartitionFact,
@@ -25,9 +25,9 @@ func DirectMirScalarProgramReadonlyStringTargetAt(
         routines.roles[routine] != DirectMirScalarCfgRoutineRoleCallable() ||
         ordinal < 0 || ordinal >= routines.parameter_counts[routine] { return false; }
     let row: Int = routines.parameter_starts[routine] + ordinal;
+    // Asked for every direct-call argument: the carriage is checked first.
     return row >= 0 && row < ArrayLength(routines.parameter_types) &&
-        DirectMirScalarProgramReadonlyStringReturnBorrowIndependent(
-            routines.return_types[routine]) &&
+        routines.parameter_carriages[row] == "readonly-ref" &&
         CompilerAbiLayoutReadonlyRefPassesDirect(routines.parameter_types[row]) &&
-        routines.parameter_carriages[row] == "readonly-ref";
+        DirectMirScalarProgramReadonlyStringReturnBorrowIndependent(routines.return_types[routine]);
 }

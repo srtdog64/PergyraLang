@@ -6,7 +6,6 @@
 // the argument's lifetime to the result's last use.
 import "../../abi_layout_row_owner.pgy";
 import "../../../semantic/wrapper_type_owner.pgy";
-
 func DirectMirScalarProgramReadonlyStringReturnBorrowIndependent(
     return_type: String
 ) -> Bool {
@@ -15,8 +14,9 @@ func DirectMirScalarProgramReadonlyStringReturnBorrowIndependent(
     if !IsSome(row) { return false; }
     let shape: String = CompilerAbiLayoutRowOwnershipShapeAt(UnwrapOption(row));
     if shape == CompilerAbiLayoutOwnershipPlainValue() { return true; }
+    if shape != CompilerAbiLayoutOwnershipTaggedValue() { return false; }
     let payload: Option<String> = OptionPayloadTypeOpt(return_type);
-    if shape != CompilerAbiLayoutOwnershipTaggedValue() || !IsSome(payload) { return false; }
+    if !IsSome(payload) { return false; }
     let payload_row: Option<Int> = CompilerAbiLayoutRowIndex(UnwrapOption(payload));
     return IsSome(payload_row) &&
         CompilerAbiLayoutRowOwnershipShapeAt(UnwrapOption(payload_row)) ==
