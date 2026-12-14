@@ -34,7 +34,9 @@ pgy_selfhost_verify_driver_rung2_list_shadow_scope() {
         echo "[self-host-parity:driver-rung2] $backend missing inner List type was accepted" >&2
         exit 1
     fi
-    grep -Fq 'local declaration is missing its MIR ABI type fact' "$out" "$err" || {
+    # The general route owns List locals; it refuses the inner local by name
+    # with an empty ABI type at local projection.
+    cat "$out" "$err" | tr -d '\r' | grep -E '^CODEGEN ERROR: direct MIR scalar CFG value type plan rejected: stage=local-projection local=items type=$' >/dev/null || {
         echo "[self-host-parity:driver-rung2] $backend missing inner List type diagnostic drifted" >&2
         cat "$out" "$err" >&2
         exit 1
