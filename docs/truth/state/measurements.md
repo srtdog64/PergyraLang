@@ -1,7 +1,7 @@
 # Measurements
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-14 KST. Each run records its own source and executable.
+Checked 2026-12-15 KST. Each run records its own source and executable.
 
 ## Fixed DRV-2
 
@@ -13,10 +13,10 @@ It uses the source at `a1608bfb3`, with a 14 GiB address-space limit and
 |---|---|---:|---:|---:|---|
 | `447bb02b…` | W1, producer | 59.59 s | 50.03 s | 5,448,772 | Published the regenerated input |
 | `ee623f63…` | C / LLVM | 106.90 / 106.62 s | 101.65 / 102.57 s | 3,784,092 / 3,783,436 | Exit 1 at scalar CFG readiness 26 |
-| `945ff2cb…`, test profile (List parameters), 12-14 session | C / LLVM | 571.65 / 570.94 s | 568.63 / 567.23 s | 3,454,104 / 3,454,088 | Same refusal |
 | `375695df…`, test profile (Set, Queue, literals) | C / LLVM | 566.92 / 564.72 s | 564.81 / 561.03 s | 3,453,592 / 3,453,144 | Same refusal |
+| `375695df…` / `fc80c583…` (`b1be49bae`), test profile, 12-15 pairs | LLVM, base / candidate | 591.49 / 588.67 s | 587.84 / 584.82 s | 3,454,796 / 3,472,248 | Same refusal |
 
-[Current replay](../evidence/2026-12-12_opaque_zone_call_carriage.md), [test-profile pairs](../evidence/2026-12-14_queue_and_literal_general_emitter.md#drv-2) (LLVM: mean of three runs, largest RSS);
+[Current replay](../evidence/2026-12-12_opaque_zone_call_carriage.md), test-profile pairs for [`375695df…`](../evidence/2026-12-14_queue_and_literal_general_emitter.md#drv-2) (LLVM: mean of three runs, largest RSS) and [`b1be49bae`](../evidence/2026-12-14_floating_collection_release_copy_landing_integration.md#drv-2) (mean of two pairs);
 the input's production is in the [earlier replay](../evidence/2026-12-12_intent_clause_fixed_drv2.md).
 The previous input `c5cfa16b…` has separate records for
 [7703](../evidence/2026-12-10_fixed_drv2_input_regenerated_at_a1608bfb3.md),
@@ -25,15 +25,15 @@ The previous input `c5cfa16b…` has separate records for
 
 ## Default-route parity
 
-2,746-program sweep on `4717da2c0` ([run](../evidence/2026-12-14_queue_and_literal_general_emitter.md)).
+2,746-program sweep on `b1be49bae` ([run](../evidence/2026-12-14_floating_collection_release_copy_landing_integration.md)).
 Columns cover the 2,028 programs the 2026-11-24 native rows admit.
 
 | Target | Runtime equal | Refused by self-host | Other output | Admitted though native refuses |
 |---|---:|---:|---:|---:|
-| Default C | 1,538 | 487 | 3 | 74 |
-| Default LLVM | 1,147 | 881 | 0 | 42 |
+| Default C | 1,541 | 484 | 3 | 75 |
+| Default LLVM | 1,278 | 750 | 0 | 45 |
 
-`array_destructure.pgy` (LLVM, last column) is a stale native row. `direct_mir_*` sources, general emitter owners included: 764 files, 71,918 lines.
+In the last column, `array_destructure.pgy` (LLVM) and `string_utils.pgy` are stale native rows, and two LLVM `_invalid` programs take a copy the self-host lands. `direct_mir_*` sources, general emitter owners included: 779 files, 73,243 lines (main `23ac5bfa9`: 764, 71,918).
 
 ## Self-host compile
 

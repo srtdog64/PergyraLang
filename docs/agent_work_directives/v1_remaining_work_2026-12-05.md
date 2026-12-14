@@ -116,7 +116,10 @@ are merged by the integration owner.
   walk in `owned_return_parameter_origin_owner.pgy` and
   `owned_member_replacement_owner.pgy` is deleted.
 - **O5.** The open leaks the gates list by size (record Array literal,
-  shared phi source, member Clone on round-trip C, landed positives).
+  shared phi source, member Clone on round-trip C, landed positives), and a
+  fresh String passed to a by-value formal that only reads it, on native and
+  general LLVM alike
+  ([defer record](../truth/evidence/2026-12-14_floating_collection_release_copy_landing_integration.md#defer)).
 - **O6.** Programs native admits by landing a copy and the self-host front
   end refuses: 85 `borrow_boundary_escape` and 6 `task_lifecycle_invalid`.
 - **O7.** Programs native refuses and the self-host admits (M5).

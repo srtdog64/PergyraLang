@@ -1,13 +1,13 @@
 # Gates
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-12 KST. Exact published revision and workflow are in
+Checked 2026-12-15 KST. Exact published revision and workflow are in
 [main](main.md).
 
 | Gate | Observed result |
 |---|---|
 | Published baseline fixed point | `gen2 == gen3` on the [green baseline](main.md). The [local run](../evidence/2026-12-10_wrapped_array_returns_and_declared_option_locals.md) recorded the codegen fixed point at 130,864 lines for `c8f70406d` |
-| Local integration at `c8f70406d` | The [run](../evidence/2026-12-10_wrapped_array_returns_and_declared_option_locals.md) records the native build, installed-driver build, native oracle and 2,746-program sweep. Its `ci-push-linux` result and full driver fixed-point receipt are open |
+| Local integration at `b1be49bae` | `make ci-push-linux` all 163 steps, both sanitizer jobs, codegen bootstrap (132,582 lines) and full driver bootstrap (243,045 lines) at gen2 == gen3, native oracle emission and the 2,746-program sweep passed, and two DRV-2 pairs reached the base's refusal with its time. Runs on `175d58068`, `2067dc402`, `0eca10b33` and `f52eee802` each found a failure; the [record](../evidence/2026-12-14_floating_collection_release_copy_landing_integration.md) gives each fix |
 | Cell Clone and fixed replay at `7a955eb9b` | Release installer and C/LLVM Clone parity under ASan/LSan passed. Both fixed backends reached the same Intent LocalRef refusal. [Run](../evidence/2026-12-11_cell_clone_ownership_and_intent_boundary.md) |
 | Cell Clone and fixed replay at `99e84d553` | Release installation and CLI, C/LLVM Clone parity and leak checks, native oracle, and component contract passed. Both fixed backends remain at Intent LocalRefs. [Run](../evidence/2026-12-11_clone_caller_and_native_oracle.md) |
 | Mixed-zone layout and Intent transfer | On `947b3d11c`, C/LLVM zone execution, the topology regression, constructor argument and inactive read refusal, Clone cleanup and the CLI passed. The seed-built transfer probe passed 46 checks across both MIR producers and backends. General Intent execution is open. [Run](../evidence/2026-12-11_mixed_zone_slot_layout.md) |
@@ -35,7 +35,7 @@ Checked 2026-12-12 KST. Exact published revision and workflow are in
 | Full fixed DRV-2 MIR | `3233381a…` regenerated from the unchanged `a1608bfb3` source. Both general targets exit 1 inside the limit at scalar CFG readiness 26, String Array pushes of unproved call results. [Current replay](../evidence/2026-12-12_opaque_zone_call_carriage.md) and [measurements](measurements.md) |
 | Owned String writeback | Re-entered array definitions ran on installed C and LLVM. Each target freed all 59 allocations under ASan/LSan and refused absent append and pop receipts. [Run](../evidence/2026-12-03_inout_loop_reentry_gates.md) |
 | Gates outside push CI | Seven gates that no push job runs fail with the same message on a clean `535f7d1c8` and on `101942109`, among them `mir_json_parity.sh` (`missing_return`) and four match owners. [List](../evidence/2026-12-09_general_route_record_walks_and_binding_local_refs.md#gates-outside-push-ci) |
-| Generality | Default C is equal on 1,531 and default LLVM on 1,093 of 2,028 natively admitted programs. [Measurements](measurements.md) |
+| Generality | Default C is equal on 1,541 and default LLVM on 1,278 of 2,028 natively admitted programs. [Measurements](measurements.md) |
 
 Optional record-value-result fixture `ValidationSession` still fails
 `immutable_field_write` on both baseline and rebind candidates before
