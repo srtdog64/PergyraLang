@@ -1,0 +1,59 @@
+// Expected type of a value from the expression that immediately holds it.
+// A direct-call argument takes the callee's parameter type. The sole
+// argument of a builtin Ok or Err takes the payload or error type of the
+// Result that constructor is expected to be: its own context, else the
+// expression's expected type. Array elements consume the element type,
+// never the outer Array<T> carrier type. The postorder arena places each
+// enclosing node directly after the value it wraps, so every step remains
+// identity-bound. A wrong context only names a type the constructor's or
+// variant's own admission then refuses.
+
+import "direct_mir_scalar_program_call_argument_expected_type_owner.pgy";
+import "../../../semantic/wrapper_type_owner.pgy";
+
+func DirectMirScalarProgramContextualExpectedType(
+    ref sequence: MirExpressionGraphSequence, expression_root: Int,
+    expected_type: String,
+    ref callables: DirectMirScalarCfgProgramCallableInventory,
+    ref signature: DirectMirRoutineSignatureFact,
+    ref logical_record: DirectMirScalarProgramLogicalRecordFact
+) -> String {
+    let direct: String = DirectMirScalarProgramDirectCallArgumentExpectedType(
+        sequence, expression_root, callables, signature, logical_record);
+    if direct != "" { return direct; }
+    let node_count: Int = ArrayLength(sequence.arena.topology.node_kinds);
+    let wrapper: Int = expression_root + 1;
+    if expression_root >= 0 && wrapper < node_count &&
+        sequence.arena.topology.node_kinds[wrapper] == AstExpressionNodeCallArgument() &&
+        sequence.arena.topology.right_children[wrapper] == expression_root {
+        let call: Int = sequence.arena.topology.left_children[wrapper];
+        if call < 0 || call >= expression_root ||
+            sequence.arena.topology.node_kinds[call] != AstExpressionNodeCall() ||
+            sequence.arena.call_target_kinds[call] != SemanticCallTargetDirect() ||
+            sequence.arena.identities.call_target_syntax_ids[call] != 0 { return ""; }
+        let name: String = sequence.arena.call_target_names[call];
+        if name != "Ok" && name != "Err" { return ""; }
+        var result_type: String = DirectMirScalarProgramContextualExpectedType(
+            sequence, wrapper, expected_type, callables, signature, logical_record);
+        if result_type == "" { result_type = expected_type; }
+        var part: Option<String> = ResultErrorTypeOpt(result_type);
+        if name == "Ok" { part = ResultPayloadTypeOpt(result_type); }
+        if !IsSome(part) { return ""; }
+        return UnwrapOption(part);
+    }
+    var cursor: Int = expression_root;
+    var contextual: String = expected_type;
+    var descended: Bool = false;
+    while cursor >= 0 && cursor + 1 < node_count &&
+            sequence.arena.topology.node_kinds[cursor + 1] ==
+                AstExpressionNodeArrayElement() &&
+            sequence.arena.topology.right_children[cursor + 1] == cursor {
+        let element: Option<String> = SemanticArrayElementType(contextual);
+        if !IsSome(element) { return ""; }
+        contextual = UnwrapOption(element);
+        cursor = cursor + 1;
+        descended = true;
+    }
+    if descended { return contextual; }
+    return "";
+}

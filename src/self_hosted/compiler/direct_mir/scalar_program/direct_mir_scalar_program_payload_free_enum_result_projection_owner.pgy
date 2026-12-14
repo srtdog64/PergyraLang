@@ -116,3 +116,9 @@ func DirectMirScalarProgramPayloadFreeEnumResultTypeReady(
     return DirectMirScalarProgramPayloadFreeEnumResultProjectionReady(
         projection, logical_record, referenced_enum);
 }
+
+// A value formal of such a Result type: the by-value carriage its return uses, no resource, no layout row.
+func DirectMirScalarProgramPayloadFreeEnumResultParameterReady(ref signature: DirectMirRoutineSignatureFact, ordinal: Int, ref logical_record: DirectMirScalarProgramLogicalRecordFact, ref referenced_enum: DirectMirScalarProgramReferencedEnumFact) -> Bool {
+    return ordinal >= 0 && ordinal < signature.param_count && signature.parameters.carriages[ordinal] == "value" && signature.parameters.resources[ordinal] == "none" && signature.parameters.pass_shapes[ordinal] == "direct" &&
+        !signature.parameters.abi_required[ordinal] && signature.parameters.abi_layout_ids[ordinal] == 0 && DirectMirScalarProgramPayloadFreeEnumResultTypeReady(signature.parameters.type_names[ordinal], logical_record, referenced_enum);
+}

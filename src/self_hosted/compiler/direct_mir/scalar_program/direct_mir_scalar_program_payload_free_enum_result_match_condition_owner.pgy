@@ -30,7 +30,9 @@ func DirectMirScalarProgramPayloadFreeEnumResultMatchFromInstruction(
         value_node >= facts.graph_starts[expression_row] +
             facts.graph_counts[expression_row] ||
         value_node >= ArrayLength(facts.node_types) ||
-        facts.node_kinds[value_node] != DirectMirScalarProgramExprLocal() {
+        // The subject is a local or a formal; each arm reads it again.
+        (facts.node_kinds[value_node] != DirectMirScalarProgramExprLocal() &&
+         facts.node_kinds[value_node] != DirectMirScalarProgramExprParameter()) {
         return DirectMirScalarProgramExpressionSetInvalid(facts);
     }
     let projection: DirectMirScalarProgramPayloadFreeEnumResultProjection =

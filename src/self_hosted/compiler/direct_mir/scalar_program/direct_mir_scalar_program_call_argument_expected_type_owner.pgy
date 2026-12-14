@@ -100,35 +100,3 @@ func DirectMirScalarProgramDirectCallArgumentExpectedType(ref sequence:
     }
     return "";
 }
-
-// Expected type follows the immediate expression context after direct-call
-// parameter lookup. Array elements consume the element type, never the outer
-// Array<T> carrier type. The postorder arena places each enclosing element
-// directly after the value it wraps, so every descent remains identity-bound.
-func DirectMirScalarProgramContextualExpectedType(
-    ref sequence: MirExpressionGraphSequence, expression_root: Int,
-    expected_type: String,
-    ref callables: DirectMirScalarCfgProgramCallableInventory,
-    ref signature: DirectMirRoutineSignatureFact,
-    ref logical_record: DirectMirScalarProgramLogicalRecordFact
-) -> String {
-    let direct: String = DirectMirScalarProgramDirectCallArgumentExpectedType(
-        sequence, expression_root, callables, signature, logical_record);
-    if direct != "" { return direct; }
-    let node_count: Int = ArrayLength(sequence.arena.topology.node_kinds);
-    var cursor: Int = expression_root;
-    var contextual: String = expected_type;
-    var descended: Bool = false;
-    while cursor >= 0 && cursor + 1 < node_count &&
-            sequence.arena.topology.node_kinds[cursor + 1] ==
-                AstExpressionNodeArrayElement() &&
-            sequence.arena.topology.right_children[cursor + 1] == cursor {
-        let element: Option<String> = SemanticArrayElementType(contextual);
-        if !IsSome(element) { return ""; }
-        contextual = UnwrapOption(element);
-        cursor = cursor + 1;
-        descended = true;
-    }
-    if descended { return contextual; }
-    return "";
-}

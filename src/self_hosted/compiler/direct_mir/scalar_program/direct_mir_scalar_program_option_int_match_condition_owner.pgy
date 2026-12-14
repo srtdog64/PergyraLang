@@ -37,7 +37,9 @@ func DirectMirScalarProgramOptionIntMatchConditionFromInstruction(
             facts.graph_counts[expression_row] ||
         value_node >= ArrayLength(facts.node_types) ||
         facts.node_types[value_node] != option_int_abi.type_name ||
-        facts.node_kinds[value_node] != DirectMirScalarProgramExprLocal() {
+        // The subject is a local or a formal; each arm reads it again.
+        (facts.node_kinds[value_node] != DirectMirScalarProgramExprLocal() &&
+         facts.node_kinds[value_node] != DirectMirScalarProgramExprParameter()) {
         return invalid;
     }
     var variant: Int = -1;

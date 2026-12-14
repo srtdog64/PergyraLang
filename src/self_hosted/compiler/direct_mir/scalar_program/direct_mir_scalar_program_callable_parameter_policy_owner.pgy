@@ -270,6 +270,8 @@ func DirectMirScalarProgramCallableParameterSupportedWithReferencedEnum(
             signature, ordinal, referenced_enum) ||
         DirectMirScalarProgramPayloadEnumOptionParameterReady(
             signature, ordinal, referenced_enum) ||
+        DirectMirScalarProgramPayloadFreeEnumResultParameterReady(
+            signature, ordinal, logical_record, referenced_enum) ||
         DirectMirScalarProgramOpaqueReadonlyZoneParameterReady(
             signature, ordinal, opaque_readonly_zones) || DirectMirScalarProgramResourceSlotParameterReady(signature, ordinal);
 }

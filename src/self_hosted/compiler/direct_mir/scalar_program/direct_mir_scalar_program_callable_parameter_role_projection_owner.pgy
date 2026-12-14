@@ -58,9 +58,12 @@ func DirectMirScalarProgramCallableParameterRolePlanFromSignatureWithReferencedE
         let payload_free_enum_parameter: Bool =
             DirectMirScalarProgramPayloadFreeEnumParameterReady(
                 signature, ordinal, payload_free_enum);
+        // A Result with a payload-free enum error is the same kind of tagged value.
         let payload_enum: Bool =
             DirectMirScalarProgramPayloadEnumParameterReady(
-                signature, ordinal, referenced_enum);
+                signature, ordinal, referenced_enum) ||
+            DirectMirScalarProgramPayloadFreeEnumResultParameterReady(
+                signature, ordinal, logical_record, referenced_enum);
         let plain_array_value_result: Bool =
             DirectMirScalarProgramPlainArrayValueResultParameterReady(
                 signature, ordinal);

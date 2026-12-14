@@ -9,7 +9,7 @@ import "direct_mir_scalar_program_element_collection_owner.pgy";
 import "direct_mir_scalar_program_expression_kind_fact_owner.pgy";
 import "direct_mir_scalar_program_nary_operand_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_expression_base_owner.pgy";
-import "direct_mir_scalar_program_call_argument_expected_type_owner.pgy";
+import "direct_mir_scalar_program_contextual_expected_type_owner.pgy";
 import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
 
 struct DirectMirScalarProgramElementCollectionLiteralSpine {

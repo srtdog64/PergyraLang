@@ -82,6 +82,7 @@ func DirectMirScalarProgramDirectCallNodeReady(ref facts: DirectMirScalarProgram
                 DirectMirScalarProgramExprLogicalRecordMember() &&
              facts.node_kinds[argument] !=
                 DirectMirScalarProgramExprPayloadFreeEnumVariant() &&
+             facts.node_kinds[argument] != DirectMirScalarProgramExprOkInt() && facts.node_kinds[argument] != DirectMirScalarProgramExprErrInt() &&
              facts.node_kinds[argument] !=
                 DirectMirScalarProgramExprPayloadEnumConstructor()) {
             return false;
