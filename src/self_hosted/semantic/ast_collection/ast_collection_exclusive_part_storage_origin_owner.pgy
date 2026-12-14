@@ -305,7 +305,8 @@ func SemanticAstCollectionExclusivePartsDistinct(
     while index < ArrayLength(parts) {
         let here: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionAggregateSinkPlaceForNode(
             artifact, signatures, locals, inferred_types, surfaces, function_id, syntax_id, parts[index]);
-        let empty_local: Bool = here.key >= 0 && ArrayLength(here.chain) == 0 &&
+        // Only a placed, non-temporary part's key names a local row.
+        let empty_local: Bool = here.ok && !here.temporary && here.key >= 0 && ArrayLength(here.chain) == 0 &&
             MapHas(empty_locals, ToString(locals.node_ids[here.key]));
         var other: Int = 0;
         // A temporary or unnamed part, or one that holds no buffer, overlaps no other part.

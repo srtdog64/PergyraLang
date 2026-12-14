@@ -169,6 +169,29 @@ func Main() -> Int {
     return 0;
 }
 EOF
+# Two class parts built from constructor temporaries in a program with no
+# local binding: a temporary part names no local row, so the parts share
+# nothing and take no copy.
+cat >"$WORK_DIR/unshared_temporary_class_parts.pgy" <<'EOF'
+class Point {
+    let x: Int;
+    let y: Int;
+}
+
+class Span {
+    let to: Point;
+    let from: Point;
+}
+
+func MakeSpan(a: Int, b: Int) -> Span {
+    return Span(Point(b, a), Point(a, b));
+}
+
+func Main() -> Int {
+    Print(ToString(MakeSpan(3, 9).to.x - MakeSpan(3, 9).from.x));
+    return 0;
+}
+EOF
 # An explicit Clone of a three-field record: writing the copy's Array leaves
 # the source's as it was.
 cat >"$WORK_DIR/explicit_record_clone.pgy" <<'EOF'
@@ -382,7 +405,7 @@ PY
 for stem in $STEMS $RECORD_STEMS nested_record_landed explicit_record_clone owned_field_copy_set \
     explicit_map_clone explicit_bool_clone_return explicit_clone_member_push sorted_result_landed \
     binary_condition_argument_landed literal_record_elements_one_storage member_written_before_constructor_part \
-    text_and_rows_in_two_parts unshared_text_record_parts; do
+    text_and_rows_in_two_parts unshared_text_record_parts unshared_temporary_class_parts; do
     produce_landed_mir "$stem"
     for backend in c llvm; do
         suffix=c; [[ "$backend" == llvm ]] && suffix=ll
