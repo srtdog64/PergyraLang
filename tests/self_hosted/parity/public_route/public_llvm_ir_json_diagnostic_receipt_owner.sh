@@ -215,22 +215,23 @@ llvm_route_refusal_receipt() {
         require_text "$WORK_DIR/$name-expected.json" "$fact"
     done
 }
-# The general scalar route claims these Float programs, but routine admission
-# cannot admit their Float arithmetic or comparison. That refusal travels as
-# the same typed receipt as a route-level one.
-# One routine: a Float product passed to Log.
-llvm_route_refusal_receipt float-arith \
-    'CODEGEN ERROR: direct MIR scalar CFG program expression admission is invalid: stage=expression-kind node=2 row=1 source=AST_CALL' \
-    'func Main() -> Void {' '    let f: Float = 1.5;' '    Log(f * 2.0);' '}'
-# One routine whose branches compare a Float.
-llvm_route_refusal_receipt float-cfg-shape \
-    'CODEGEN ERROR: direct MIR scalar CFG program expression admission is invalid: stage=expression-kind node=2 row=1 source=AST_BINARY' \
-    'func Main() -> Void {' '    let f: Float = 1.5;' '    if f > 1.0 { Log(1); }' \
-    '    if f > 2.0 { Log(2); }' '    if f > 3.0 { Log(3); }' '    if f > 4.0 { Log(4); }' '}'
-# A Float-returning callable whose body multiplies a Float.
-llvm_route_refusal_receipt float-callable \
-    'CODEGEN ERROR: direct MIR scalar CFG program expression admission is invalid: stage=expression-kind node=2 row=0 source=AST_BINARY' \
-    'func Twice(x: Float) -> Float {' '    return x * 2.0;' '}' '' \
-    'func Main() -> Void {' '    Log(Twice(1.5));' '}'
+# Three route owners decline a program native admits; each refusal travels as
+# the same typed receipt. Each program is one the general route does not cover
+# yet. When it covers one, take another refusal of the same owner from the
+# sweep (Float arithmetic, once the examples here, is now covered).
+# Expression admission: a builtin call the general route has no emitter for.
+llvm_route_refusal_receipt clamp-builtin \
+    'CODEGEN ERROR: direct MIR scalar CFG program expression admission is invalid: stage=builtin-call node=3 row=0 source=AST_CALL' \
+    'func Main() -> Void {' '    Log(Clamp(12, 0, 10));' '}'
+# Routine admission: a String popped from an owning Array and dropped.
+llvm_route_refusal_receipt array-string-pop \
+    'CODEGEN ERROR: direct MIR scalar CFG program routine admission stage is invalid: stage=collection_ownership_transition ordinal=0 block=-1 row=-1 source=' \
+    'func Main() -> Void {' '    var rows: Array<String> = ["borrowed"];' '    ArrayPop(rows);' \
+    '    Log(ArrayLength(rows));' '}'
+# Program route: a class receiver passed by value to its method.
+llvm_route_refusal_receipt class-receiver \
+    'CODEGEN ERROR: direct MIR scalar program route rejected: owner=callable-route-envelope stage=parameter-type-or-carriage routine=1 name=Calc_Add parameter=0 type=Calc carriage=value' \
+    'class Calc {' '    func Add(self, a: Int) -> Int { return a + 1; }' '}' \
+    'func Main() -> Void {' '    let c: Calc = Calc();' '    Log(c.Add(3));' '}'
 
 echo "[self-host-public-llvm-ir-json-diagnostic] stdout/file bytes, exact Pergyra receipt, and opaque C relay; 3 typed direct-MIR route refusals: PASS"
