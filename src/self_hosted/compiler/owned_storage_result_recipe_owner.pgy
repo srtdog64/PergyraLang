@@ -64,8 +64,9 @@ func DirectMirOwnedParameterOccursOnceInGraph(
 func DirectMirOwnedStorageImmediateRecipeMode(kind: Int, type_name: String) -> Int {
     if DirectMirScalarProgramFreshStringExpressionKind(kind) { return 1; }
     if kind == DirectMirScalarProgramExprMapNew() || kind == DirectMirScalarProgramExprMapClone() { return 7; }
-    if kind == DirectMirScalarProgramExprArrayIntPopulatedLiteral() || kind == DirectMirScalarProgramExprArrayIntEmptyLiteral() ||
-        DirectMirScalarProgramArrayIntCombinatorKind(kind) { return 2; }
+    // An Array<Int> Clone owns a new buffer, like the literals and combinators.
+    if kind == DirectMirScalarProgramExprArrayIntPopulatedLiteral() || kind == DirectMirScalarProgramExprArrayIntEmptyLiteral() || DirectMirScalarProgramArrayIntCombinatorKind(kind) ||
+        (kind == DirectMirScalarProgramExprArrayClone() && type_name == CompilerAbiLayoutArrayIntTypeName()) { return 2; }
     if kind == DirectMirScalarProgramExprArrayBoolPopulatedLiteral() ||
         kind == DirectMirScalarProgramExprArrayBoolEmptyLiteral() ||
         (kind == DirectMirScalarProgramExprArrayClone() && type_name == CompilerAbiLayoutArrayBoolTypeName()) { return 3; }

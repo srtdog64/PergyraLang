@@ -1,0 +1,46 @@
+// Each expression graph belongs to the one routine whose operations or blocks
+// read it. -1 marks a graph no routine reads and -2 one that two routines read;
+// a consumer that needs one owner per graph refuses -2. The caller passes an
+// empty literal Array, so the rows keep the caller's storage provenance.
+import "scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+
+func DirectMirExpressionGraphSetRoutineOwner(
+    inout owners: Array<Int>, graph: Int, routine: Int
+) -> Void {
+    if graph < 0 || graph >= ArrayLength(owners) { return; }
+    let previous: Int = owners[graph];
+    if previous == -1 { owners[graph] = routine; }
+    else if previous != routine { owners[graph] = -2; }
+}
+
+func DirectMirExpressionGraphRoutineOwnersFill(
+    ref plan: DirectMirScalarCfgGraphPlan, inout owners: Array<Int>
+) -> Void {
+    if ArrayLength(owners) != 0 { Die("direct MIR expression graph routine owners need an empty Array"); }
+    var row: Int = 0;
+    while row < ArrayLength(plan.program.expressions.graph_roots) {
+        ArrayPush(owners, -1); row = row + 1;
+    }
+    var routine: Int = 0;
+    while routine < ArrayLength(plan.routines.roles) {
+        var operation: Int = plan.routines.operation_starts[routine];
+        let operation_end: Int = operation + plan.routines.operation_counts[routine];
+        while operation < operation_end {
+            DirectMirExpressionGraphSetRoutineOwner(
+                owners, plan.program.operation_expression_rows[operation], routine);
+            DirectMirExpressionGraphSetRoutineOwner(
+                owners, plan.program.operation_secondary_expression_rows[operation], routine);
+            operation = operation + 1;
+        }
+        var block: Int = plan.routines.block_starts[routine];
+        let block_end: Int = block + plan.routines.block_counts[routine];
+        while block < block_end {
+            DirectMirExpressionGraphSetRoutineOwner(
+                owners, plan.program.block_condition_expression_rows[block], routine);
+            DirectMirExpressionGraphSetRoutineOwner(
+                owners, plan.program.block_return_expression_rows[block], routine);
+            block = block + 1;
+        }
+        routine = routine + 1;
+    }
+}

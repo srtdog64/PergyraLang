@@ -8,6 +8,7 @@ import "scalar_program/direct_mir_scalar_program_payload_enum_expression_kind_ow
 import "direct_mir_array_storage_element_lifetime_owner.pgy";
 import "../owned_expression_temporary_owner.pgy";
 import "direct_mir_identity_cell_state_owner.pgy";
+import "direct_mir_expression_graph_routine_owner.pgy";
 
 func DirectMirIdentityCellCloneRegionalBacking(kind: Int) -> Bool {
     return kind == DirectMirScalarProgramExprRegionConcatString() ||
@@ -52,46 +53,6 @@ func DirectMirIdentityCellCloneBorrowingProjection(kind: Int) -> Bool {
         kind == DirectMirScalarProgramExprUnwrapOptionPayloadEnum();
 }
 
-func DirectMirIdentityCellCloneSetGraphOwner(
-    inout owners: Array<Int>, graph: Int, routine: Int
-) -> Void {
-    if graph < 0 { return; }
-    let previous: Int = owners[graph];
-    if previous == -1 { owners[graph] = routine; }
-    else if previous != routine { owners[graph] = -2; }
-}
-
-func DirectMirIdentityCellCloneGraphOwners(ref plan: DirectMirScalarCfgGraphPlan) -> Array<Int> {
-    var owners: Array<Int> = [];
-    var row: Int = 0;
-    while row < ArrayLength(plan.program.expressions.graph_roots) {
-        ArrayPush(owners, -1); row = row + 1;
-    }
-    var routine: Int = 0;
-    while routine < ArrayLength(plan.routines.roles) {
-        var operation: Int = plan.routines.operation_starts[routine];
-        let operation_end: Int = operation + plan.routines.operation_counts[routine];
-        while operation < operation_end {
-            DirectMirIdentityCellCloneSetGraphOwner(
-                owners, plan.program.operation_expression_rows[operation], routine);
-            DirectMirIdentityCellCloneSetGraphOwner(
-                owners, plan.program.operation_secondary_expression_rows[operation], routine);
-            operation = operation + 1;
-        }
-        var block: Int = plan.routines.block_starts[routine];
-        let block_end: Int = block + plan.routines.block_counts[routine];
-        while block < block_end {
-            DirectMirIdentityCellCloneSetGraphOwner(
-                owners, plan.program.block_condition_expression_rows[block], routine);
-            DirectMirIdentityCellCloneSetGraphOwner(
-                owners, plan.program.block_return_expression_rows[block], routine);
-            block = block + 1;
-        }
-        routine = routine + 1;
-    }
-    return owners;
-}
-
 func DirectMirIdentityCellCloneLoanClosureReady(
     ref plan: DirectMirScalarCfgGraphPlan, inout return_clones: Array<Bool>,
     inout preserving: HashMap<String, Int>
@@ -105,7 +66,8 @@ func DirectMirIdentityCellCloneLoanClosureReady(
         row = row + 1;
     }
     if !has_regional_cells && !DirectMirIdentityCellStateUsesSnapshots(plan) { return true; }
-    let graph_owners: Array<Int> = DirectMirIdentityCellCloneGraphOwners(plan);
+    var graph_owners: Array<Int> = [];
+    DirectMirExpressionGraphRoutineOwnersFill(plan, graph_owners);
     var nodes: Array<Bool> = []; var locals: Array<Bool> = [];
     var formals: Array<Bool> = []; var loan_routines: Array<Bool> = [];
     row = 0;
