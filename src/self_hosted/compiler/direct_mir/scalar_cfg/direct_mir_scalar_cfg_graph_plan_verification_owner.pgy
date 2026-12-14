@@ -12,16 +12,17 @@ func DirectMirScalarCfgGraphPlanVerified(
     let verified: DirectMirScalarCfgGraphPlan =
         DirectMirScalarCfgGraphPlanWithDigest(
             plan, DirectMirScalarCfgGraphPlanDigest(plan));
-    if !DirectMirScalarCfgGraphPlanReady(verified) {
-        var failed_block: Int = -1;
-        var exhaustive_code: Int = -1;
-        let readiness: Int = DirectMirScalarCfgProgramExtensionReadinessCode(verified, failed_block, exhaustive_code);
+    var failed_block: Int = -1; var exhaustive_code: Int = -1; var readiness: Int = 0;
+    let failure: String = DirectMirScalarCfgGraphPlanFailure(verified, failed_block, exhaustive_code, readiness);
+    if failure != "" {
+        // A check before the program extension leaves no code; report it as before.
+        if readiness == 0 { readiness = DirectMirScalarCfgProgramExtensionReadinessCode(verified, failed_block, exhaustive_code); }
         if readiness == 6 { DirectMirScalarCfgProgramTerminalReturnReadinessFailed(verified, failed_block, exhaustive_code); }
         if readiness == 8 { DirectMirScalarCfgProgramDefinitionReadinessFailed(verified); }
         if readiness == 9 { DirectMirScalarCfgProgramOperationReadinessFailed(verified); }
         if readiness == 22 { DirectMirScalarProgramRuntimeValueLifecycleReadinessFailed(verified); }
         Die("direct MIR scalar CFG verified plan identity is invalid: program_readiness=" + ToString(readiness) +
-            " failed=" + DirectMirScalarCfgGraphPlanFailure(verified));
+            " failed=" + failure);
     }
     if !DirectMirScalarCfgGraphPlanMutationRejected(verified) {
         Die("direct MIR scalar CFG verified plan mutation rejection is invalid");

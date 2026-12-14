@@ -10,11 +10,18 @@ import "direct_mir_scalar_cfg_program_extension_readiness_owner.pgy";
 import "direct_mir_scalar_cfg_program_operation_shape_owner.pgy";
 func DirectMirScalarCfgGraphPlanReady(
     ref plan: DirectMirScalarCfgGraphPlan
-) -> Bool { return DirectMirScalarCfgGraphPlanFailure(plan) == ""; }
+) -> Bool {
+    var failed_block: Int = -1; var exhaustive_code: Int = -1; var readiness: Int = 0;
+    return DirectMirScalarCfgGraphPlanFailure(plan, failed_block, exhaustive_code, readiness) == "";
+}
 
-// The first check a sealed plan fails, or "" when it is ready.
+// The first check a sealed plan fails, or "" when it is ready. The program
+// extension check walks the whole program; its readiness code, failed block
+// and exhaustive match code are left in the inout rows, so a caller
+// reporting the failure does not run it again.
 func DirectMirScalarCfgGraphPlanFailure(
-    ref plan: DirectMirScalarCfgGraphPlan
+    ref plan: DirectMirScalarCfgGraphPlan,
+    inout failed_block: Int, inout exhaustive_code: Int, inout readiness: Int
 ) -> String {
     let local_count: Int = ArrayLength(plan.local_names);
     let value_count: Int = ArrayLength(plan.value_names);
@@ -208,7 +215,8 @@ func DirectMirScalarCfgGraphPlanFailure(
     if !DirectMirScalarCfgRangeGraphReady(plan) { return "range-graph"; }
     let typed: String = DirectMirScalarCfgTypedPlanFailure(plan);
     if typed != "" { return typed; }
-    if !DirectMirScalarCfgProgramExtensionReadyForPlan(plan) { return "program-extension"; }
+    readiness = DirectMirScalarCfgProgramExtensionReadinessCode(plan, failed_block, exhaustive_code);
+    if readiness != 0 { return "program-extension"; }
     if !CompilerArtifactIdentityReady(CompilerEmittedCArtifactKind(), plan.revision, plan.digest) ||
         !CompilerArtifactIdentityReady(CompilerEmittedLlvmArtifactKind(), plan.revision, plan.digest) {
         return "artifact-identity";
