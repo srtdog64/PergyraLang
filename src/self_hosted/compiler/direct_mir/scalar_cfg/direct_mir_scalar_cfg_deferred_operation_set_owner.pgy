@@ -1,0 +1,75 @@
+// The operations a `defer` body was admitted as. Each is written where its
+// defer stands and runs at the one exit block recorded for it: after the
+// return value, before copy-out and cleanup, the last registered defer
+// first and the parts of one defer in order.
+import "direct_mir_scalar_cfg_hash_owner.pgy";
+import "direct_mir_scalar_cfg_op_code_owner.pgy";
+
+struct DirectMirScalarCfgDeferredOperationSet {
+    var operations: Array<Int>;
+    // One ordinal per defer statement; the parts of a defer share it.
+    var groups: Array<Int>;
+    var exit_blocks: Array<Int>;
+}
+
+func DirectMirScalarCfgDeferredOperationSetEmpty() -> DirectMirScalarCfgDeferredOperationSet {
+    return DirectMirScalarCfgDeferredOperationSet([], [], []);
+}
+
+func DirectMirScalarCfgDeferredOperation(ref deferred: DirectMirScalarCfgDeferredOperationSet, operation: Int) -> Bool {
+    var row: Int = 0;
+    while row < ArrayLength(deferred.operations) {
+        if deferred.operations[row] == operation { return true; }
+        row = row + 1;
+    }
+    return false;
+}
+
+// The deferred operations that run at `exit_block`, in the order they run.
+func DirectMirScalarCfgDeferredOperationsAt(ref deferred: DirectMirScalarCfgDeferredOperationSet,
+    exit_block: Int) -> Array<Int> {
+    var order: Array<Int> = [];
+    var end: Int = ArrayLength(deferred.operations);
+    while end > 0 {
+        var start: Int = end - 1;
+        while start > 0 && deferred.groups[start - 1] == deferred.groups[end - 1] { start = start - 1; }
+        if deferred.exit_blocks[start] == exit_block {
+            var row: Int = start;
+            while row < end { ArrayPush(order, deferred.operations[row]); row = row + 1; }
+        }
+        end = start;
+    }
+    return order;
+}
+
+// Rows in operation order, one defer's parts adjacent, each a logged value
+// or a call statement whose exit block ends its routine.
+func DirectMirScalarCfgDeferredOperationSetReady(ref deferred: DirectMirScalarCfgDeferredOperationSet,
+    ref operation_kinds: Array<Int>, ref block_succ_true: Array<Int>, ref block_succ_false: Array<Int>) -> Bool {
+    let count: Int = ArrayLength(deferred.operations);
+    if ArrayLength(deferred.groups) != count || ArrayLength(deferred.exit_blocks) != count { return false; }
+    var row: Int = 0;
+    while row < count {
+        let operation: Int = deferred.operations[row];
+        let exit_block: Int = deferred.exit_blocks[row];
+        if operation < 0 || operation >= ArrayLength(operation_kinds) ||
+            (operation_kinds[operation] != DirectMirScalarCfgOpExpressionLog() &&
+             operation_kinds[operation] != DirectMirScalarCfgOpExpressionStatement()) ||
+            exit_block < 0 || exit_block >= ArrayLength(block_succ_true) ||
+            block_succ_true[exit_block] >= 0 || block_succ_false[exit_block] >= 0 { return false; }
+        if row > 0 && (operation <= deferred.operations[row - 1] || deferred.groups[row] < deferred.groups[row - 1] ||
+            (deferred.groups[row] == deferred.groups[row - 1] &&
+             (operation != deferred.operations[row - 1] + 1 || exit_block != deferred.exit_blocks[row - 1]))) {
+            return false;
+        }
+        row = row + 1;
+    }
+    return true;
+}
+
+func DirectMirScalarCfgDeferredOperationSetDigest(hash: Long,
+    ref deferred: DirectMirScalarCfgDeferredOperationSet) -> Long {
+    hash = DirectMirScalarCfgHashInts(hash, deferred.operations);
+    hash = DirectMirScalarCfgHashInts(hash, deferred.groups);
+    return DirectMirScalarCfgHashInts(hash, deferred.exit_blocks);
+}

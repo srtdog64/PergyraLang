@@ -91,7 +91,7 @@ func DirectMirScalarCfgProgramGraphPlanAdmission(ref admitted: MirMachineLayerAd
             admitted, route.routine_rows[ordinal], ordinal, callables,
             route.routine_instances, input,
             routine_state.storage, routine_state.expressions,
-            routine_state.ranges,
+            routine_state.ranges, routine_state.deferred,
             routine_state.collection_ownership,
             routine_state.option_int_abi, routine_state.option_string_abi,
             routine_state.option_bool_abi, routine_state.result_abi,
@@ -151,6 +151,6 @@ func DirectMirScalarCfgProgramGraphPlanAdmission(ref admitted: MirMachineLayerAd
         routine_state.storage.operations.right_literals, routine_state.storage.operations.phi_starts,
         routine_state.storage.operations.phi_counts, routine_state.storage.operations.phi_predecessor_blocks,
         routine_state.storage.operations.phi_incoming_values,
-        routine_state.ranges, program
+        routine_state.ranges, routine_state.deferred, program
     );
 }

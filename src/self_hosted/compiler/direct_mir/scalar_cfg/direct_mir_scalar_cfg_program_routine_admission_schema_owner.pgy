@@ -1,6 +1,7 @@
 // The typed routine fold carries one set of accumulators across all routines.
 import "direct_mir_scalar_cfg_program_graph_storage_owner.pgy";
 import "direct_mir_scalar_cfg_range_set_owner.pgy";
+import "direct_mir_scalar_cfg_deferred_operation_set_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_logical_record_option_int_abi_owner.pgy";
 
 struct DirectMirScalarCfgProgramRoutineAdmission {
@@ -12,6 +13,7 @@ struct DirectMirScalarCfgProgramRoutineAdmission {
     let option_string_abi: DirectMirOptionMatchAbiFact;
     let option_bool_abi: DirectMirOptionMatchAbiFact;
     let ranges: DirectMirScalarCfgRangeFactSet;
+    let deferred: DirectMirScalarCfgDeferredOperationSet;
     let collection_ownership: DirectMirScalarProgramCollectionOwnershipTransitionFact;
 }
 
@@ -24,7 +26,7 @@ func DirectMirScalarCfgProgramRoutineFoldStart(
         DirectMirScalarProgramLogicalRecordOptionIntAbiFromFact(records),
         DirectMirScalarResultAbiSetEmpty(),
         DirectMirOptionMatchAbiFactEmpty(), DirectMirOptionMatchAbiFactEmpty(),
-        DirectMirScalarCfgRangeFactSetEmpty(),
+        DirectMirScalarCfgRangeFactSetEmpty(), DirectMirScalarCfgDeferredOperationSetEmpty(),
         DirectMirScalarProgramCollectionOwnershipTransitionFactEmpty());
 }
 

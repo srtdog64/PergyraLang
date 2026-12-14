@@ -33,7 +33,7 @@ func DirectMirScalarCfgProgramAppendStatement(operations: DirectMirScalarCfgProg
 ) -> DirectMirScalarCfgProgramStatementAdmission {
     // A refusal hands back the sets as they are now: once an expression is
     // appended, the descriptors this call received are stale.
-    if source != "AST_CALL" || capture.result != "" { return DirectMirScalarCfgProgramStatementAdmission(false, operations, expressions); }
+    if (source != "AST_CALL" && source != "AST_DEFER_STMT") || capture.result != "" { return DirectMirScalarCfgProgramStatementAdmission(false, operations, expressions); }
     if !DirectMirInstructionHasNoPhysicalAbi(instruction.json, instruction.json_extent, capture, "") ||
         capture.abi_type_end != capture.abi_type_start + 4 { return DirectMirScalarCfgProgramStatementAdmission(false, operations, expressions); }
     var operation_kind: Int = 0;

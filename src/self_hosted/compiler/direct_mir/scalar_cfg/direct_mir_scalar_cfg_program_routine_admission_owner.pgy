@@ -4,7 +4,7 @@ import "direct_mir_scalar_cfg_program_value_storage_owner.pgy";
 import "direct_mir_scalar_cfg_program_graph_storage_mutation_owner.pgy";
 import "direct_mir_scalar_cfg_program_array_mutation_storage_owner.pgy";
 import "direct_mir_scalar_cfg_program_instruction_expression_owner.pgy";
-import "direct_mir_scalar_cfg_program_statement_admission_owner.pgy";
+import "direct_mir_scalar_cfg_deferred_statement_owner.pgy";
 import "direct_mir_scalar_cfg_graph_input_owner.pgy";
 import "direct_mir_scalar_cfg_phi_operation_admission_owner.pgy";
 import "direct_mir_scalar_cfg_program_parameter_identity_owner.pgy";
@@ -47,6 +47,7 @@ func DirectMirScalarCfgProgramAppendRoutine(
     storage: DirectMirScalarCfgProgramGraphStorage,
     expressions: DirectMirScalarProgramExpressionSet,
     ranges: DirectMirScalarCfgRangeFactSet,
+    deferred: DirectMirScalarCfgDeferredOperationSet,
     collection_ownership:
         DirectMirScalarProgramCollectionOwnershipTransitionFact,
     option_int_abi: DirectMirOptionMatchAbiFact,
@@ -84,7 +85,7 @@ func DirectMirScalarCfgProgramAppendRoutine(
     if signature.kind == "intent" {
         return DirectMirScalarCfgIntentAppendRoutine(
             admitted, input, signature, routine_instances, routine_ordinal,
-            storage, expressions, ranges, collection_ownership, option_int_abi,
+            storage, expressions, ranges, deferred, collection_ownership, option_int_abi,
             option_string_abi, option_bool_abi, result_abi, logical_record,
             referenced_enum, refusal);
     }
@@ -268,29 +269,11 @@ func DirectMirScalarCfgProgramAppendRoutine(
                 expressions = definition.expressions;
                 if refusal != "" { break; }
             } else if kind == "stmt" {
-                let statement: DirectMirScalarCfgProgramStatementAdmission =
-                    DirectMirScalarCfgProgramAppendStatement(
-                        operations, expressions, expression_failure, source, capture, instruction,
-                        input.use_facts, input.index, global_row,
-                        local_instruction, locals,
-                        types, input.wire, local_offset, parameter_types,
-                        callables, routine_instances, logical_record,
-                        payload_free_enum,
-                        referenced_enum, signature,
-                        array_int_value_result, array_bool_abi,
-                        array_string_abi,
-                        routine_ordinal);
-                if !statement.valid {
-                    if expression_failure.present {
-                        refusal = DirectMirScalarCfgProgramExpressionAdmissionRefusal(
-                            global_row, source, expression_failure);
-                    } else {
-                        refusal = DirectMirScalarCfgProgramRoutineAdmissionRefusal(
-                            "statement", routine_ordinal, block, global_row, source);
-                    }
-                }
-                operations = statement.operations;
-                expressions = statement.expressions;
+                refusal = DirectMirScalarCfgProgramAppendStatementRow(operations, expressions, expression_failure,
+                    deferred, source, capture, instruction, input.use_facts, input.index, global_row, local_instruction,
+                    locals, types, input.wire, local_offset, parameter_types, callables, routine_instances,
+                    logical_record, payload_free_enum, referenced_enum, signature, array_int_value_result,
+                    array_bool_abi, array_string_abi, routine_ordinal, block, block_offset);
                 if refusal != "" { break; }
             } else if kind == "destructure" {
                 refusal = DirectMirScalarCfgProgramAppendDestructure(operations, expressions, expression_failure,
@@ -446,6 +429,6 @@ func DirectMirScalarCfgProgramAppendRoutine(
     return DirectMirScalarCfgProgramRoutineAdmission(
         refusal == "", appended_storage, expressions,
         option_int_abi, result_abi,
-        option_string_abi, option_bool_abi, ranges,
+        option_string_abi, option_bool_abi, ranges, deferred,
         collection_ownership);
 }

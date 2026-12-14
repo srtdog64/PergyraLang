@@ -25,6 +25,7 @@ func DirectMirScalarCfgSealGraphPlan(
     operation_phi_starts: Array<Int>, operation_phi_counts: Array<Int>,
     phi_predecessor_blocks: Array<Int>, phi_incoming_values: Array<Int>,
     ranges: DirectMirScalarCfgRangeFactSet,
+    deferred: DirectMirScalarCfgDeferredOperationSet,
     program: DirectMirScalarCfgProgramExtensionFact
 ) -> DirectMirScalarCfgGraphPlan {
     var string_concat_runtime_call_abi_id: Int =
@@ -58,7 +59,7 @@ func DirectMirScalarCfgSealGraphPlan(
         operation_right_locals, operation_left_literals,
         operation_right_literals, operation_phi_starts,
         operation_phi_counts, phi_predecessor_blocks, phi_incoming_values,
-        ranges,
+        ranges, deferred,
         string_concat_runtime_call_abi_id,
         program, DirectMirOwnedMemberModePlanEmpty()
     );

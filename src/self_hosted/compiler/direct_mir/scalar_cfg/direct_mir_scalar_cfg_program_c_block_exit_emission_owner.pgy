@@ -39,12 +39,13 @@ func DirectMirScalarCfgProgramCBlockExit(
     ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
     int_c_type: String,
     array_string_projection: Option<DirectMirArrayStringAbiProjection>,
-    target: CompilerTargetProjectionFact
+    target: CompilerTargetProjectionFact, deferred_text: String
 ) -> String {
     let output_allocator: Allocator = AllocatorResult();
     let output: TextBuilder = TextBuilderNew(1024);
     let return_row: Int = plan.program.block_return_expression_rows[block];
     if return_row == DirectMirScalarCfgVoidReturnExpressionRow() {
+        TextBuilderAppend(output, deferred_text);
         if routine != plan.routines.entrypoint_ordinal {
             TextBuilderAppend(output, DirectMirScalarProgramCScalarValueResultCopyOut(plan, routine));
             TextBuilderAppend(output, DirectMirScalarProgramCArrayStringValueResultCopyOut(
@@ -91,6 +92,8 @@ func DirectMirScalarCfgProgramCBlockExit(
             plan.routines, routine, target, plan.program.array_string_abi, array_string_projection));
         if clone_return { TextBuilderAppend(output, ")"); }
         TextBuilderAppend(output, ";\n");
+        // The return value is computed before the deferred bodies run.
+        TextBuilderAppend(output, deferred_text);
         TextBuilderAppend(output, DirectMirScalarProgramCScalarValueResultCopyOut(plan, routine));
         TextBuilderAppend(output, DirectMirScalarProgramCArrayIntValueResultCopyOut(
                 plan, routine));
@@ -142,6 +145,7 @@ func DirectMirScalarCfgProgramCBlockExit(
         TextBuilderAppend(output, ToString(plan.block_succ_true[block]));
         TextBuilderAppend(output, ";\n");
     } else if routine == plan.routines.entrypoint_ordinal {
+        TextBuilderAppend(output, deferred_text);
         TextBuilderAppend(output, DirectMirOwnedLocalExitCleanup(plan, lifetime, routine, block, false));
         TextBuilderAppend(output, "    return 0;\n");
     } else if DirectMirScalarProgramBlockEndsWithProcessExit(

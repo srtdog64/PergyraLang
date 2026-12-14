@@ -82,6 +82,8 @@ func DirectMirScalarCfgProgramCRoutine(ref plan: DirectMirScalarCfgGraphPlan, re
         let operation_end: Int = operation +
             plan.block_operation_counts[block];
         while operation < operation_end {
+            // A deferred body runs at its exit, not where it stands.
+            if DirectMirScalarCfgDeferredOperation(plan.deferred_operations, operation) { operation = operation + 1; continue; }
             let emitted: String = DirectMirScalarCfgProgramCOperation(
                 plan, lifetime, routine, operation, formatted_print, process_exit,
                 runtime, int_line_format, string_line_format, array_string_projection, target);
@@ -101,9 +103,17 @@ func DirectMirScalarCfgProgramCRoutine(ref plan: DirectMirScalarCfgGraphPlan, re
         TextBuilderAppend(output, DirectMirScalarCfgRangeCBlockEffects(
             plan.range_iterations,
             ArrayLength(plan.block_succ_true), block));
+        let deferred: Array<Int> = DirectMirScalarCfgDeferredOperationsAt(plan.deferred_operations, block);
+        var deferred_text: String = "";
+        var replay: Int = 0;
+        while replay < ArrayLength(deferred) {
+            deferred_text = deferred_text + DirectMirScalarCfgProgramCOperation(plan, lifetime, routine, deferred[replay],
+                formatted_print, process_exit, runtime, int_line_format, string_line_format, array_string_projection, target);
+            replay = replay + 1;
+        }
         TextBuilderAppend(output, DirectMirScalarCfgProgramCBlockExit(
             plan, lifetime, routine, block, runtime, int_c_type,
-            array_string_projection, target));
+            array_string_projection, target, deferred_text));
         block = block + 1;
     }
     TextBuilderAppend(output, "}\n");

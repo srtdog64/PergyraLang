@@ -47,6 +47,8 @@ func DirectMirScalarCfgGraphPlanFailure(
         ) ||
         (operation_count < 1 && !plan.program.valid) ||
         block_count != ArrayLength(plan.block_succ_false) ||
+        !DirectMirScalarCfgDeferredOperationSetReady(plan.deferred_operations, plan.operation_kinds,
+            plan.block_succ_true, plan.block_succ_false) ||
         block_count != ArrayLength(plan.block_operation_starts) ||
         block_count != ArrayLength(plan.block_operation_counts) ||
         block_count != ArrayLength(plan.block_condition_kinds) ||

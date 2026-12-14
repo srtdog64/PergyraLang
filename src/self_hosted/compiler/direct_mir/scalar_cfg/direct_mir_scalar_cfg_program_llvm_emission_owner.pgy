@@ -91,6 +91,8 @@ func DirectMirScalarCfgProgramLlvmRoutine(ref plan: DirectMirScalarCfgGraphPlan,
         let operation_end: Int = operation +
             plan.block_operation_counts[block];
         while operation < operation_end {
+            // A deferred body runs at its exit below, not where it stands.
+            if DirectMirScalarCfgDeferredOperation(plan.deferred_operations, operation) { operation = operation + 1; continue; }
             let emitted: String = DirectMirScalarCfgProgramLlvmOperation(
                 plan, lifetime, routine, operation, formatted_print, process_exit,
                 runtime, int_line_format, string_line_format, array_string_projection, array_int_projection, target);
@@ -117,7 +119,17 @@ func DirectMirScalarCfgProgramLlvmRoutine(ref plan: DirectMirScalarCfgGraphPlan,
             ArrayLength(plan.block_succ_true), block));
         let return_row: Int =
             plan.program.block_return_expression_rows[block];
+        let deferred: Array<Int> = DirectMirScalarCfgDeferredOperationsAt(plan.deferred_operations, block);
+        var deferred_text: String = "";
+        var replay: Int = 0;
+        while replay < ArrayLength(deferred) {
+            deferred_text = deferred_text + DirectMirScalarCfgProgramLlvmOperation(
+                plan, lifetime, routine, deferred[replay], formatted_print, process_exit,
+                runtime, int_line_format, string_line_format, array_string_projection, array_int_projection, target);
+            replay = replay + 1;
+        }
         if return_row == DirectMirScalarCfgVoidReturnExpressionRow() {
+            TextBuilderAppend(output, deferred_text);
             if routine == plan.routines.entrypoint_ordinal {
                 TextBuilderAppend(output, DirectMirOwnedLocalExitCleanup(plan, lifetime, routine, block, true));
                 TextBuilderAppend(output, "  ret i32 0\n");
@@ -166,6 +178,8 @@ func DirectMirScalarCfgProgramLlvmRoutine(ref plan: DirectMirScalarCfgGraphPlan,
                 TextBuilderAppend(output,
                     "(ptr @pgy.scalar.owned.return.empty, ptr ${expression.value})\n");
             }
+            // The return value is computed before the deferred bodies run.
+            TextBuilderAppend(output, deferred_text);
             TextBuilderAppend(output, DirectMirScalarProgramLlvmScalarValueResultCopyOut(plan, routine, block));
             TextBuilderAppend(output,
                 DirectMirScalarProgramLlvmArrayIntValueResultCopyOut(
@@ -247,6 +261,7 @@ func DirectMirScalarCfgProgramLlvmRoutine(ref plan: DirectMirScalarCfgGraphPlan,
             TextBuilderAppend(output, ToString(plan.block_succ_true[block]));
             TextBuilderAppend(output, "\n");
         } else if routine == plan.routines.entrypoint_ordinal {
+            TextBuilderAppend(output, deferred_text);
             TextBuilderAppend(output, DirectMirOwnedLocalExitCleanup(plan, lifetime, routine, block, true));
             TextBuilderAppend(output, "  ret i32 0\n");
         } else if DirectMirScalarProgramBlockEndsWithProcessExit(

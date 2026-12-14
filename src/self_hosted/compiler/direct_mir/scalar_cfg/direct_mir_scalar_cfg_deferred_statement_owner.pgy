@@ -1,0 +1,145 @@
+// Admits one statement row: run where it stands, or a `defer` body
+// registered to run at the one exit its registration reaches.
+import "direct_mir_scalar_cfg_program_statement_admission_owner.pgy";
+import "direct_mir_scalar_cfg_program_expression_diagnostic_owner.pgy";
+import "direct_mir_scalar_cfg_deferred_operation_set_owner.pgy";
+import "direct_mir_scalar_cfg_scalar_type_family_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_expression_kind_id_owner.pgy";
+import "../../../mir_lower/routine_definition_dominance_fact_owner.pgy";
+
+func DirectMirScalarCfgProgramAppendStatementRow(
+    inout operations: DirectMirScalarCfgProgramOperationStorage,
+    inout expressions: DirectMirScalarProgramExpressionSet,
+    inout failure: DirectMirScalarProgramExpressionAdmissionFailure,
+    inout deferred: DirectMirScalarCfgDeferredOperationSet, source: String,
+    ref capture: MirRoutineInstructionScalarCapture, ref instruction: JsonObjectFactTable,
+    ref uses: MirRoutineInstructionUseFacts, ref index: MirRoutineFactIndex,
+    global_row: Int, local_instruction: Int, ref locals: DirectMirScalarCfgLocalRefPlan,
+    ref types: DirectMirScalarCfgValueTypePlan, ref wire: DirectMirScalarCfgWireLocalRefs,
+    local_offset: Int, parameter_types: Array<String>,
+    ref callables: DirectMirScalarCfgProgramCallableInventory,
+    ref routine_instances: DirectMirRoutineInstanceInventory,
+    ref logical_record: DirectMirScalarProgramLogicalRecordFact,
+    ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
+    ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
+    ref signature: DirectMirRoutineSignatureFact,
+    ref array_int_value_result: DirectMirScalarProgramArrayIntValueResultFact,
+    ref array_bool_abi: DirectMirScalarProgramArrayBoolAbiFact,
+    ref array_string_abi: DirectMirScalarProgramArrayStringAbiFact,
+    routine_ordinal: Int, block: Int, block_offset: Int
+) -> String {
+    let deferred_body: Bool = source == "AST_DEFER_STMT";
+    // A deferred body is a logged value or a call statement.
+    if deferred_body && capture.arg0 != "Log" && capture.arg0 != "Call" {
+        return DirectMirScalarCfgProgramRoutineAdmissionRefusal("defer_body", routine_ordinal, block, global_row, source);
+    }
+    let statement: DirectMirScalarCfgProgramStatementAdmission = DirectMirScalarCfgProgramAppendStatement(
+        operations, expressions, failure, source, capture, instruction, uses, index, global_row,
+        local_instruction, locals, types, wire, local_offset, parameter_types, callables, routine_instances,
+        logical_record, payload_free_enum, referenced_enum, signature, array_int_value_result,
+        array_bool_abi, array_string_abi, routine_ordinal);
+    operations = statement.operations;
+    expressions = statement.expressions;
+    if !statement.valid {
+        if failure.present { return DirectMirScalarCfgProgramExpressionAdmissionRefusal(global_row, source, failure); }
+        return DirectMirScalarCfgProgramRoutineAdmissionRefusal("statement", routine_ordinal, block, global_row, source);
+    }
+    if !deferred_body { return ""; }
+    let operation: Int = ArrayLength(operations.kinds) - 1;
+    let stage: String = DirectMirScalarCfgDeferredStatementRegister(deferred, index, expressions, callables,
+        operation, operations.expression_rows[operation], block, block_offset, capture.arg1);
+    if stage == "" { return ""; }
+    return DirectMirScalarCfgProgramRoutineAdmissionRefusal(stage, routine_ordinal, block, global_row, source);
+}
+
+func DirectMirScalarCfgDeferredStatementRegister(
+    inout deferred: DirectMirScalarCfgDeferredOperationSet, ref index: MirRoutineFactIndex,
+    ref expressions: DirectMirScalarProgramExpressionSet,
+    ref callables: DirectMirScalarCfgProgramCallableInventory,
+    operation: Int, expression_row: Int, block: Int, block_offset: Int, part: String
+) -> String {
+    if !DirectMirScalarCfgDeferredBodyReady(expressions, callables, expression_row) { return "defer_body"; }
+    let count: Int = ArrayLength(deferred.operations);
+    // A part after the first ("2/3") continues the defer registered last.
+    if part != "" && StringIndexOf(part, "1/") != 0 {
+        if count == 0 || deferred.operations[count - 1] != operation - 1 { return "defer_part"; }
+        ArrayPush(deferred.operations, operation);
+        ArrayPush(deferred.groups, deferred.groups[count - 1]);
+        ArrayPush(deferred.exit_blocks, deferred.exit_blocks[count - 1]);
+        return "";
+    }
+    let exit_block: Int = DirectMirScalarCfgDeferredExitBlock(index, block);
+    if exit_block < 0 { return "defer_exit"; }
+    var group: Int = 0;
+    if count > 0 { group = deferred.groups[count - 1] + 1; }
+    ArrayPush(deferred.operations, operation);
+    ArrayPush(deferred.groups, group);
+    ArrayPush(deferred.exit_blocks, exit_block + block_offset);
+    return "";
+}
+
+// A deferred body reads nothing the routine can still release or move:
+// the locals and parameters it reads hold a number or a Bool, and each call
+// it makes takes its arguments by value.
+func DirectMirScalarCfgDeferredBodyReady(ref expressions: DirectMirScalarProgramExpressionSet,
+    ref callables: DirectMirScalarCfgProgramCallableInventory, expression_row: Int) -> Bool {
+    if expression_row < 0 || expression_row >= ArrayLength(expressions.graph_starts) { return false; }
+    var node: Int = expressions.graph_starts[expression_row];
+    let end: Int = node + expressions.graph_counts[expression_row];
+    while node < end {
+        let kind: Int = expressions.node_kinds[node];
+        let type_name: String = expressions.node_types[node];
+        if type_name != "Void" && !DirectMirScalarCfgScalarTypeSupported(type_name) { return false; }
+        if (kind == DirectMirScalarProgramExprLocal() || kind == DirectMirScalarProgramExprParameter()) &&
+            type_name == CompilerAbiLayoutStringTypeName() { return false; }
+        if kind == DirectMirScalarProgramExprDirectCall() {
+            let callee: Int = expressions.node_callable_rows[node];
+            if callee <= 0 || callee > ArrayLength(callables.parameter_starts) { return false; }
+            var parameter: Int = callables.parameter_starts[callee - 1];
+            let parameter_end: Int = parameter + callables.parameter_counts[callee - 1];
+            while parameter < parameter_end {
+                if callables.parameter_carriages[parameter] != "value" { return false; }
+                parameter = parameter + 1;
+            }
+        }
+        node = node + 1;
+    }
+    return true;
+}
+
+// The one exit block the registration reaches, or -1. The registration must
+// dominate it, lie on no loop, and the exit must not end the process.
+func DirectMirScalarCfgDeferredExitBlock(ref index: MirRoutineFactIndex, block: Int) -> Int {
+    let block_count: Int = ArrayLength(index.block_starts);
+    if block < 0 || block >= block_count || !index.block_reachable[block] { return -1; }
+    let successors: Array<Int> = [index.block_succ_true[block], index.block_succ_false[block]];
+    var edge: Int = 0;
+    while edge < 2 {
+        // A registration its own successor reaches again lies on a loop.
+        if successors[edge] >= 0 {
+            let again: Array<Int> = MirRoutineGraphDistances(index.block_succ_true, index.block_succ_false, successors[edge]);
+            if again[block] >= 0 { return -1; }
+        }
+        edge = edge + 1;
+    }
+    let reached: Array<Int> = MirRoutineGraphDistances(index.block_succ_true, index.block_succ_false, block);
+    var exit_block: Int = -1;
+    var row: Int = 0;
+    while row < block_count {
+        if reached[row] >= 0 && index.block_succ_true[row] < 0 && index.block_succ_false[row] < 0 {
+            if exit_block >= 0 { return -1; }
+            exit_block = row;
+        }
+        row = row + 1;
+    }
+    if exit_block < 0 || !MirRoutineBlockDominates(index, block, exit_block) { return -1; }
+    var instruction: Int = index.block_instruction_starts[exit_block];
+    let instruction_end: Int = instruction + index.block_instruction_counts[exit_block];
+    while instruction < instruction_end {
+        let capture: MirRoutineInstructionScalarCapture = MirRoutineInstructionFactBundleAtGlobal(
+            index.instruction_facts, index.instruction_facts.global_start + instruction);
+        if !capture.valid || capture.arg0 == "Exit" { return -1; }
+        instruction = instruction + 1;
+    }
+    return exit_block;
+}
