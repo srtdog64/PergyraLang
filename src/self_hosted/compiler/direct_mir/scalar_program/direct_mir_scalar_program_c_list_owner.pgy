@@ -2,6 +2,7 @@
 // The runtime copies a pushed or set String element, so a fresh operand the
 // owned-temporary owner retires is freed after the call.
 import "direct_mir_scalar_program_element_collection_owner.pgy";
+import "../../owned_expression_temporary_owner.pgy";
 import "direct_mir_scalar_program_c_hashmap_owner.pgy";
 import "direct_mir_scalar_program_c_set_owner.pgy";
 import "direct_mir_scalar_program_c_queue_owner.pgy";
@@ -13,7 +14,7 @@ func DirectMirScalarProgramCListExpressionAt(
 ) -> Option<String> {
     if DirectMirScalarProgramElementCollectionFamily(facts.node_kinds[node]) != "List" { return None; }
     let operation: String = DirectMirScalarProgramElementCollectionOperation(facts.node_kinds[node]);
-    if !DirectMirScalarProgramElementCollectionNodeReady(facts, node) || retire == 1 || retire == 3 {
+    if !DirectMirScalarProgramElementCollectionNodeReady(facts, node) || DirectMirOwnedExpressionLeftEdgeRetires(retire) {
         Die("direct MIR scalar C List facts are invalid");
     }
     let rows: Array<Int> = DirectMirScalarProgramElementCollectionArgumentRows(facts, node);
@@ -32,7 +33,7 @@ func DirectMirScalarProgramCListExpressionAt(
             call = runtime.c_set_fn + "(" + receiver + ", (int32_t)(" + arguments[1] + ")";
         }
         let value: String = arguments[ArrayLength(arguments) - 1];
-        if retire == 2 {
+        if DirectMirOwnedExpressionRightEdgeRetires(retire) {
             return Some("({ const char *pgy_owned_list_value = " + value + "; " + call +
                 ", pgy_owned_list_value); free((void *)pgy_owned_list_value); })");
         }

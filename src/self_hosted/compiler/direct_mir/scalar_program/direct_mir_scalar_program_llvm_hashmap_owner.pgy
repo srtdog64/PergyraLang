@@ -1,5 +1,6 @@
 // LLVM raw-runtime calls from normalized HashMap facts; no source reconstruction.
 import "direct_mir_scalar_program_hashmap_owner.pgy";
+import "../../owned_expression_temporary_owner.pgy";
 import "direct_mir_scalar_program_llvm_logical_record_readonly_ref_member_argument_owner.pgy";
 import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_llvm_type_owner.pgy";
@@ -99,10 +100,10 @@ func DirectMirScalarProgramLlvmHashMapExpressionAt(
         return DirectMirScalarProgramLlvmStringExpression(true, true, output, "");
     }
     var retire: String = "";
-    if retired_edges == 1 || retired_edges == 3 {
+    if DirectMirOwnedExpressionLeftEdgeRetires(retired_edges) {
         retire = "  call void @free(ptr " + operands[1] + ")\n";
     }
-    if retired_edges == 2 || retired_edges == 3 {
+    if DirectMirOwnedExpressionRightEdgeRetires(retired_edges) {
         retire = retire + "  call void @free(ptr " + operands[2] + ")\n";
     }
     let value_storage: String = result + ".value";

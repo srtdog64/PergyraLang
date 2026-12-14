@@ -22,6 +22,13 @@ func DirectMirOwnedStringCollectionWriteRetiresInline(kind: Int) -> Bool {
         kind == DirectMirScalarProgramExprElementCollectionLiteral();
 }
 
+// The two retirement bits a binary observer uses: 1 retires the left
+// operand, 2 the right operand, and 3 both. Emitters ask these instead of
+// comparing the bit mask to numbers. A collection literal uses one bit per
+// element instead (2^n).
+func DirectMirOwnedExpressionLeftEdgeRetires(retire: Int) -> Bool { return retire == 1 || retire == 3; }
+func DirectMirOwnedExpressionRightEdgeRetires(retire: Int) -> Bool { return retire == 2 || retire == 3; }
+
 // MapSet copies its text key and String value, ListSet its String value. Their
 // n-ary operands 1 and 2 use the two retirement bits binary observers use for
 // left and right. ListPush and QueuePush copy their String value, the right
@@ -34,8 +41,7 @@ func DirectMirOwnedExpressionRetiringEdges(
 ) -> Array<Int> {
     let start: Int = expressions.graph_starts[graph];
     let end: Int = start + expressions.graph_counts[graph];
-    var retire: Array<Int> = [];
-    var node: Int = start;
+    var retire: Array<Int> = []; var node: Int = start;
     while node < end {
         ArrayPush(retire, 0);
         let kind: Int = expressions.node_kinds[node];
@@ -47,8 +53,7 @@ func DirectMirOwnedExpressionRetiringEdges(
         let literal: Bool = kind == DirectMirScalarProgramExprElementCollectionLiteral();
         if copying || literal || DirectMirOwnedStringObserverResultType(kind) != "" {
             let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(expressions, node);
-            var edge: Int = 0;
-            if copying { edge = 1; }
+            var edge: Int = 0; if copying { edge = 1; }
             var literal_bit: Int = 1;
             while edge < operands.count {
                 let child: Int = DirectMirScalarProgramArgumentViewAt(expressions, operands, edge);
@@ -63,8 +68,7 @@ func DirectMirOwnedExpressionRetiringEdges(
                     if literal { bit = literal_bit; }
                     retire[node - start] = retire[node - start] + bit;
                 }
-                literal_bit = literal_bit * 2;
-                edge = edge + 1;
+                literal_bit = literal_bit * 2; edge = edge + 1;
             }
         }
         node = node + 1;

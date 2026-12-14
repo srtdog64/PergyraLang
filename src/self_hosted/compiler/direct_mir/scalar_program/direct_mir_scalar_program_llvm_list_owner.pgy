@@ -2,6 +2,7 @@
 // The runtime copies a pushed or set String element, so a fresh operand the
 // owned-temporary owner retires is freed after the call.
 import "direct_mir_scalar_program_element_collection_owner.pgy";
+import "../../owned_expression_temporary_owner.pgy";
 import "direct_mir_scalar_program_llvm_hashmap_owner.pgy";
 import "direct_mir_scalar_program_llvm_set_owner.pgy";
 import "direct_mir_scalar_program_llvm_queue_owner.pgy";
@@ -17,7 +18,7 @@ func DirectMirScalarProgramLlvmListExpressionAt(
     }
     let operation: String = DirectMirScalarProgramElementCollectionOperation(facts.node_kinds[node]);
     let invalid: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmStringExpression(true, false, "", "");
-    if !DirectMirScalarProgramElementCollectionNodeReady(facts, node) || retired_edges == 1 || retired_edges == 3 { return invalid; }
+    if !DirectMirScalarProgramElementCollectionNodeReady(facts, node) || DirectMirOwnedExpressionLeftEdgeRetires(retired_edges) { return invalid; }
     let rows: Array<Int> = DirectMirScalarProgramElementCollectionArgumentRows(facts, node);
     var operands: Array<String> = []; var index: Int = 0;
     while index < ArrayLength(rows) {
@@ -85,7 +86,7 @@ func DirectMirScalarProgramLlvmListExpressionAt(
         arguments = arguments + ", ptr " + slot + ", " + size;
     }
     output = output + "  call void @" + function_name + "(" + arguments + ")\n";
-    if retired_edges == 2 { output = output + "  call void @free(ptr " + value + ")\n"; }
+    if DirectMirOwnedExpressionRightEdgeRetires(retired_edges) { output = output + "  call void @free(ptr " + value + ")\n"; }
     return DirectMirScalarProgramLlvmStringExpression(true, true, output, "");
 }
 

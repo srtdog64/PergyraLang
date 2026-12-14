@@ -3,6 +3,7 @@
 // retires is freed after the call. A String QueuePop returns the stored copy,
 // which the caller owns as a fresh String.
 import "direct_mir_scalar_program_element_collection_owner.pgy";
+import "../../owned_expression_temporary_owner.pgy";
 
 func DirectMirScalarProgramCQueueExpressionAt(
     ref facts: DirectMirScalarProgramExpressionSet,
@@ -10,8 +11,8 @@ func DirectMirScalarProgramCQueueExpressionAt(
 ) -> Option<String> {
     if DirectMirScalarProgramElementCollectionFamily(facts.node_kinds[node]) != "Queue" { return None; }
     let operation: String = DirectMirScalarProgramElementCollectionOperation(facts.node_kinds[node]);
-    if !DirectMirScalarProgramElementCollectionNodeReady(facts, node) || retire == 1 || retire == 3 ||
-        (retire == 2 && operation != "QueuePush") {
+    if !DirectMirScalarProgramElementCollectionNodeReady(facts, node) || DirectMirOwnedExpressionLeftEdgeRetires(retire) ||
+        (DirectMirOwnedExpressionRightEdgeRetires(retire) && operation != "QueuePush") {
         Die("direct MIR scalar C Queue facts are invalid");
     }
     let rows: Array<Int> = DirectMirScalarProgramElementCollectionArgumentRows(facts, node);
@@ -27,7 +28,7 @@ func DirectMirScalarProgramCQueueExpressionAt(
     if operation == "QueueEmpty" { return Some(runtime.c_empty_fn + "(" + receiver + ")"); }
     if operation == "QueuePop" { return Some(runtime.c_pop_fn + "(" + receiver + ")"); }
     let call: String = runtime.c_push_fn + "(" + receiver;
-    if retire != 2 { return Some(call + ", (" + runtime.element_c_type + ")(" + arguments[1] + "))"); }
+    if !DirectMirOwnedExpressionRightEdgeRetires(retire) { return Some(call + ", (" + runtime.element_c_type + ")(" + arguments[1] + "))"); }
     return Some("({ const char *pgy_owned_queue_value = " + arguments[1] + "; " + call +
         ", pgy_owned_queue_value); free((void *)pgy_owned_queue_value); })");
 }

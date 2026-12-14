@@ -2,6 +2,7 @@
 // SetAdd copies a String key and SetHas/SetRemove only read it, so a fresh
 // key the owned-temporary owner retires is freed after the call.
 import "direct_mir_scalar_program_element_collection_owner.pgy";
+import "../../owned_expression_temporary_owner.pgy";
 
 func DirectMirScalarProgramCSetExpressionAt(
     ref facts: DirectMirScalarProgramExpressionSet,
@@ -9,7 +10,7 @@ func DirectMirScalarProgramCSetExpressionAt(
 ) -> Option<String> {
     if DirectMirScalarProgramElementCollectionFamily(facts.node_kinds[node]) != "Set" { return None; }
     let operation: String = DirectMirScalarProgramElementCollectionOperation(facts.node_kinds[node]);
-    if !DirectMirScalarProgramElementCollectionNodeReady(facts, node) || retire == 1 || retire == 3 {
+    if !DirectMirScalarProgramElementCollectionNodeReady(facts, node) || DirectMirOwnedExpressionLeftEdgeRetires(retire) {
         Die("direct MIR scalar C Set facts are invalid");
     }
     let rows: Array<Int> = DirectMirScalarProgramElementCollectionArgumentRows(facts, node);
@@ -26,7 +27,7 @@ func DirectMirScalarProgramCSetExpressionAt(
     if operation == "SetHas" { function_name = runtime.c_has_fn; }
     if operation == "SetRemove" { function_name = runtime.c_remove_fn; }
     let call: String = function_name + "(" + receiver;
-    if retire != 2 { return Some(call + ", (" + runtime.element_c_type + ")(" + arguments[1] + "))"); }
+    if !DirectMirOwnedExpressionRightEdgeRetires(retire) { return Some(call + ", (" + runtime.element_c_type + ")(" + arguments[1] + "))"); }
     let key: String = "const char *pgy_owned_set_key = " + arguments[1] + "; ";
     if operation == "SetHas" {
         return Some("({ " + key + "bool pgy_owned_set_found = " + call +
