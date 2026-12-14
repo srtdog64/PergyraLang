@@ -1334,6 +1334,7 @@ ifneq ($(LLVM_ENABLED),0)
                          $(CODEGEN_DIR)/llvm/llvm_registry_resource_types.c \
                          $(CODEGEN_DIR)/llvm/llvm_error.c \
                           $(CODEGEN_DIR)/llvm/llvm_register.c \
+                          $(CODEGEN_DIR)/llvm/llvm_register_nominal_order.c \
                           $(CODEGEN_DIR)/llvm/llvm_registration_names.c \
                           $(CODEGEN_DIR)/llvm/llvm_runtime.c \
                           $(CODEGEN_DIR)/llvm/llvm_runtime_row.c \
