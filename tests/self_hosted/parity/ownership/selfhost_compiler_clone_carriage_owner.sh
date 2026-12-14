@@ -192,6 +192,51 @@ func Main() -> Int {
     return 0;
 }
 EOF
+# A record of 18 Arrays rebuilt from a formal's fields beside another field
+# of that formal: the parts name disjoint paths of `tree`, so nothing is
+# copied. Two origin rows per field outgrew a walk of 32 rows, which read
+# as sharing and copied the whole rebuilt record.
+cat >"$WORK_DIR/unshared_wide_record_parts.pgy" <<'EOF'
+struct Arena {
+    k0: Array<Int>;
+    k1: Array<Int>;
+    k2: Array<Int>;
+    k3: Array<Int>;
+    k4: Array<Int>;
+    k5: Array<Int>;
+    k6: Array<Int>;
+    k7: Array<Int>;
+    k8: Array<Int>;
+    k9: Array<Int>;
+    k10: Array<Int>;
+    k11: Array<Int>;
+    k12: Array<Int>;
+    k13: Array<Int>;
+    k14: Array<Int>;
+    k15: Array<Int>;
+    k16: Array<Int>;
+    k17: Array<Int>;
+}
+
+struct Tree {
+    arena: Arena;
+    rows: Array<Int>;
+}
+
+func Rebind(tree: Tree) -> Tree {
+    let arena: Arena = tree.arena;
+    var first: Array<Int> = arena.k0;
+    ArrayPush(first, 5);
+    let bound: Arena = Arena(first, arena.k1, arena.k2, arena.k3, arena.k4, arena.k5, arena.k6, arena.k7, arena.k8, arena.k9, arena.k10, arena.k11, arena.k12, arena.k13, arena.k14, arena.k15, arena.k16, arena.k17);
+    return Tree(bound, tree.rows);
+}
+
+func Main() -> Int {
+    let next: Tree = Rebind(Tree(Arena([1], [2], [3], [4], [5], [6], [7], [8], [9], [10], [11], [12], [13], [14], [15], [16], [17], [18]), [7, 8]));
+    Print(ToString(ArrayLength(next.arena.k0) * 100 + next.arena.k17[0] * 10 + ArrayLength(next.rows)));
+    return 0;
+}
+EOF
 # An explicit Clone of a three-field record: writing the copy's Array leaves
 # the source's as it was.
 cat >"$WORK_DIR/explicit_record_clone.pgy" <<'EOF'
@@ -405,7 +450,7 @@ PY
 for stem in $STEMS $RECORD_STEMS nested_record_landed explicit_record_clone owned_field_copy_set \
     explicit_map_clone explicit_bool_clone_return explicit_clone_member_push sorted_result_landed \
     binary_condition_argument_landed literal_record_elements_one_storage member_written_before_constructor_part \
-    text_and_rows_in_two_parts unshared_text_record_parts unshared_temporary_class_parts; do
+    text_and_rows_in_two_parts unshared_text_record_parts unshared_temporary_class_parts unshared_wide_record_parts; do
     produce_landed_mir "$stem"
     for backend in c llvm; do
         suffix=c; [[ "$backend" == llvm ]] && suffix=ll

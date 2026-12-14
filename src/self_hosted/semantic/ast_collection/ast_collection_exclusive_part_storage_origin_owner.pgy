@@ -24,7 +24,10 @@ import "../../lib/nominal_field_kind_owner.pgy";
 
 // Each row: a binding key (a local row, or minus a formal's syntax id), its
 // name, and the member path from it (".a.b"; "" is the whole value). A walk
-// that outgrows its rows is not complete and is read as sharing.
+// that outgrows its rows is not complete and is read as sharing. Unlike
+// native's 32 sources, the walk keeps a row for each local path on the way,
+// so a value rebuilt from a wide record's fields takes two rows per field:
+// the compiler's own MirRoutineFactIndex rebuild needs more than 128.
 struct SemanticAstCollectionExclusivePartOrigins {
     keys: Array<Int>;
     names: Array<String>;
@@ -132,7 +135,7 @@ func SemanticAstCollectionExclusivePartOriginFromValue(
         if origins.keys[row] == place.key && origins.paths[row] == path { return; }
         row = row + 1;
     }
-    if ArrayLength(origins.keys) >= 32 { origins.complete = false; return; }
+    if ArrayLength(origins.keys) >= 256 { origins.complete = false; return; }
     ArrayPush(origins.keys, place.key);
     ArrayPush(origins.names, UnwrapOption(name));
     ArrayPush(origins.paths, path);
