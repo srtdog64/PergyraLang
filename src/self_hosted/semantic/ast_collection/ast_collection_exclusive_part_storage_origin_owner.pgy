@@ -19,6 +19,8 @@ import "../ast_constructor_call_identity_owner.pgy";
 import "../ast_expression/ast_expression_graph_call_view_owner.pgy";
 import "../ast_expression/ast_expression_graph_member_view_owner.pgy";
 import "../ast_nominal_constructor_lookup_owner.pgy";
+import "../ast_type_name_canonical_owner.pgy";
+import "../../lib/nominal_field_kind_owner.pgy";
 
 // Each row: a binding key (a local row, or minus a formal's syntax id), its
 // name, and the member path from it (".a.b"; "" is the whole value). A walk
@@ -28,6 +30,29 @@ struct SemanticAstCollectionExclusivePartOrigins {
     names: Array<String>;
     paths: Array<String>;
     complete: Bool;
+}
+
+// A scalar, a String, or a struct whose fields hold only such values holds
+// no buffer, so a part of that type shares nothing with another part; Clone
+// of it would copy its Strings only. A class, collection or enum may hold one.
+func SemanticAstCollectionExclusivePartNamesNoStorage(
+    ref constructors: SemanticAstNominalConstructorFacts, type_name: String, depth: Int
+) -> Bool {
+    if SemanticAstCollectionExclusiveUntrackedType(type_name) { return true; }
+    let canonical: SemanticCanonicalTypeNameFact = SemanticCanonicalTypeNameFactFrom(type_name);
+    let row: Option<Int> = SemanticAstNominalConstructorIndexForName(constructors, canonical.canonical_name);
+    if depth > 16 || canonical.canonical_name != canonical.nominal_base_name || !IsSome(row) ||
+        UnwrapOption(row) >= ArrayLength(constructors.nominal_kinds) ||
+        constructors.nominal_kinds[UnwrapOption(row)] != "struct" { return false; }
+    let start: Int = constructors.param_starts[UnwrapOption(row)];
+    var field: Int = 0;
+    while field < constructors.param_counts[UnwrapOption(row)] {
+        if constructors.field_kinds[start + field] == NominalFieldKindSubjectSlot() ||
+            !SemanticAstCollectionExclusivePartNamesNoStorage(
+                constructors, constructors.param_type_names[start + field], depth + 1) { return false; }
+        field = field + 1;
+    }
+    return true;
 }
 
 func SemanticAstCollectionExclusivePartPathsOverlap(left: String, right: String) -> Bool {
@@ -76,7 +101,7 @@ func SemanticAstCollectionExclusivePartOriginFromValue(
     // as native records copy rows only for aggregate values.
     let place_type: Option<String> = SemanticAstCollectionExclusivePlaceType(
         signatures, constructors, inferred_types, surfaces, function_id, place);
-    if IsSome(place_type) && SemanticAstCollectionExclusiveUntrackedType(UnwrapOption(place_type)) { return; }
+    if IsSome(place_type) && SemanticAstCollectionExclusivePartNamesNoStorage(constructors, UnwrapOption(place_type), 0) { return; }
     var path: String = "";
     var member: Int = 0;
     while member < ArrayLength(place.chain) {
@@ -230,7 +255,7 @@ func SemanticAstCollectionExclusiveLiteralPartsDistinct(
         let here_type: Option<String> = SemanticAstCollectionExclusivePlaceType(
             signatures, constructors, inferred_types, surfaces, function_id, here);
         var other: Int = 0;
-        while IsSome(here_type) && !SemanticAstCollectionExclusiveUntrackedType(UnwrapOption(here_type)) &&
+        while IsSome(here_type) && !SemanticAstCollectionExclusivePartNamesNoStorage(constructors, UnwrapOption(here_type), 0) &&
             other < index {
             if SemanticAstCollectionExclusivePartSharesStorage(artifact, signatures, constructors, locals,
                     inferred_types, surfaces, surface_starts, surface_ends, copied, function_id, syntax_id, here,

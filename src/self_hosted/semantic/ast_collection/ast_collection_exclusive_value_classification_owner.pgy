@@ -97,9 +97,10 @@ func SemanticAstCollectionExclusiveClassify(
                         artifact, signatures, locals, inferred_types, surfaces, function_id, syntax_id,
                         call.argument_nodes[index]);
                     var other: Int = 0;
-                    // A temporary or unnamed part overlaps no other part.
-                    while here.ok && !here.temporary && other < index {
-                        if !SemanticAstCollectionExclusiveUntrackedType(constructors.param_type_names[start + other]) {
+                    // A temporary or unnamed part, or one that holds no buffer, overlaps no other part.
+                    while here.ok && !here.temporary && other < index &&
+                        !SemanticAstCollectionExclusivePartNamesNoStorage(constructors, constructors.param_type_names[start + index], 0) {
+                        if !SemanticAstCollectionExclusivePartNamesNoStorage(constructors, constructors.param_type_names[start + other], 0) {
                             if SemanticAstCollectionExclusivePartSharesStorage(artifact, signatures, constructors, locals,
                                     inferred_types, surfaces, surface_starts, surface_ends, copied, function_id, syntax_id,
                                     here, call.argument_nodes[index], call.argument_nodes[other]) &&

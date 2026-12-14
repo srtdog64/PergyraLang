@@ -117,6 +117,58 @@ func Main() -> Int {
     return 0;
 }
 EOF
+# A record holding an Array in two parts lands the earlier part's copy, a
+# String beside the Array included. A record of Strings and scalars holds no
+# buffer, so the same two parts share nothing and take no copy (decision
+# 2026-10-23: parts that hold no storage are left as they are); both run as
+# native under ASan.
+cat >"$WORK_DIR/text_and_rows_in_two_parts.pgy" <<'EOF'
+struct Tagged {
+    name: String;
+    ids: Array<Int>;
+}
+
+struct TwoTagged {
+    first: Tagged;
+    second: Tagged;
+}
+
+func Make(name: String) -> TwoTagged {
+    let t: Tagged = Tagged(name, [1]);
+    return TwoTagged(t, t);
+}
+
+func Main() -> Int {
+    var two: TwoTagged = Make(Concat("ab", "cd"));
+    ArrayPush(two.first.ids, 7);
+    Print(two.second.name);
+    Print(ToString(ArrayLength(two.second.ids) * 10 + ArrayLength(two.first.ids)));
+    return 0;
+}
+EOF
+cat >"$WORK_DIR/unshared_text_record_parts.pgy" <<'EOF'
+struct Text {
+    body: String;
+    size: Int;
+}
+
+struct TwoTexts {
+    first: Text;
+    second: Text;
+}
+
+func Make(body: String) -> TwoTexts {
+    let t: Text = Text(body, StringLength(body));
+    return TwoTexts(t, t);
+}
+
+func Main() -> Int {
+    let two: TwoTexts = Make(Concat("ab", "cd"));
+    Print(two.first.body);
+    Print(ToString(two.second.size * 10 + StringLength(two.second.body)));
+    return 0;
+}
+EOF
 # An explicit Clone of a three-field record: writing the copy's Array leaves
 # the source's as it was.
 cat >"$WORK_DIR/explicit_record_clone.pgy" <<'EOF'
@@ -306,29 +358,31 @@ MEMBER_PATH_STEMS="$MEMBER_PATH_STEMS member_path_sorted_result_copy_landed memb
     fail "runtime object did not compile"
 # produce_landed_mir STEM: run STEM on native C and write its self-host MIR.
 # The fixtures other than explicit_* spell no Clone: each Clone call in their
-# MIR is a compiler landing, and there must be one.
+# MIR is a compiler landing, and there must be one; an unshared_* one has none.
 produce_landed_mir() {
-    local stem="$1"
+    local stem="$1" want=some
+    [[ "$stem" != unshared_* ]] || want=none
     "$PGY" --native-pipeline --backend=c "$WORK_DIR/$stem.pgy" -o "$WORK_DIR/$stem.native.exe" \
         >/dev/null 2>"$WORK_DIR/$stem.native.err" || fail "$stem native compile failed"
     "$WORK_DIR/$stem.native.exe" | tr -d '\r' >"$WORK_DIR/$stem.native.run"
     (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$WORK_REL/$stem.pgy" \
         -o "$WORK_REL/$stem.mir.json") >/dev/null 2>"$WORK_DIR/$stem.mir.err" ||
         fail "$stem MIR production failed"
-    [[ "$stem" == explicit_* ]] || "$PYTHON_BIN" - "$WORK_DIR/$stem.mir.json" <<'PY' ||
+    [[ "$stem" == explicit_* ]] || "$PYTHON_BIN" - "$WORK_DIR/$stem.mir.json" "$want" <<'PY' ||
 import json, sys
 document = json.load(open(sys.argv[1], encoding="utf-8"))
 landed = sum(1 for routine in document["routines"] for block in routine["blocks"]
              for row in block["instructions"] for lane in ("expr0_graph", "expr1_graph")
              for node in (row.get(lane) or {}).get("nodes") or []
              if node["kind"] == "call" and node.get("call_target_name") == "Clone")
-sys.exit(0 if landed else 1)
+sys.exit(0 if (landed > 0) == (sys.argv[2] == "some") else 1)
 PY
-        fail "$stem MIR carries no compiler Clone call"
+        fail "$stem MIR compiler Clone calls: expected $want"
 }
 for stem in $STEMS $RECORD_STEMS nested_record_landed explicit_record_clone owned_field_copy_set \
     explicit_map_clone explicit_bool_clone_return explicit_clone_member_push sorted_result_landed \
-    binary_condition_argument_landed literal_record_elements_one_storage member_written_before_constructor_part; do
+    binary_condition_argument_landed literal_record_elements_one_storage member_written_before_constructor_part \
+    text_and_rows_in_two_parts unshared_text_record_parts; do
     produce_landed_mir "$stem"
     for backend in c llvm; do
         suffix=c; [[ "$backend" == llvm ]] && suffix=ll
