@@ -260,8 +260,74 @@ plan gave their types mode 0.
   and `QueuePop` moves the String out.
 - Not taken: a by-value collection formal cannot be mutated on the general
   route (only `value`, `readonly-ref` and `value-result` carriage is
-  admitted), so a callee never grows a buffer the caller then frees. A
-  collection rebound from a call result keeps no right and still leaks.
+  admitted), so a callee never grows a buffer the caller then frees.
+- Later: a local rebound from a call keeps its right once the callee's
+  result summary is a fresh List, Set or Queue (128 bytes leaked on both
+  general backends before, on a three-call probe). A List, Set or Queue
+  rebound inside a loop is a phi value (a memory local on both backends);
+  it was refused at the phi stage before.
+- Stored element copies (2026-12-14): the self-host chose the compiler's
+  `Clone` of a stored String after the statement transition, so the push
+  carried a shallow-mutation receipt and the general route leaked the copy
+  (12 bytes on both general backends in
+  `array_result_local_owned_element_container_copy_landing_valid`; native
+  was clean). The ownership scan now runs the escape owner on the stored
+  value of `ArrayPush`, `ArraySet` and an indexed assignment before the
+  transition, so the push is an owned-string push and keeps the original
+  value graph; the backend copies before it stores. A `ListGet` element is a
+  value-copy source of that push (`list_get_pushed_then_set_copied_valid`
+  was refused for one build in between), and the push that copies it ends
+  the element's loan, so the List is released (133 bytes before).
+- Argument order: effectful call arguments and binary operands are bound to
+  temporaries in source order on general C; a node with an operand list
+  (an Array literal) renders from that list and is not bound again (an
+  earlier build ran its calls twice in `constant_literal_lifetime`).
 - Gate: the collection value gate runs the general C and LLVM of every
   positive under ASan with leak detection and fails on any leak; the
   floating value gate turns leak detection on for its general C.
+- Element loan in the sharing check (2026-12-14): the Array<String>
+  storage sharing check counted an element pushed by such a copying push
+  as a loan that leaves the statement, so default LLVM refused the
+  exclusive return handoff of `exclusive_scalar_set_holder_positive`. The
+  same value-copy fact now ends the loan there; the program runs and leaks
+  66 bytes in 3 allocations (68 in 4 before).
+- Member path mutation (2026-12-14): removing the typed member-path check
+  let the general LLVM route run `owned_param_field_store_ref_return_invalid`
+  with a heap-use-after-free and print wrong values for two
+  `local_copy_other_side_*_invalid` programs. One owner now refuses a
+  member path mutation of a record whose storage another holder still
+  names (a local not handed over, or a ref or inout formal; a by-value
+  formal owns its storage), and the release of a record input after such
+  a mutation. A scalar or String part names no storage: an Int index local
+  had landed a false `Clone(node_lines)` in the compiler's own
+  `AstSourceLocationFactsFromParserRows`.
+- OPEN, precision: the sharing rule does not track order, so five natively
+  admitted `function_param_flow_summary` programs whose other holder is
+  rebound or unused after the mutation stay refused (`local_copy_rebound`,
+  `local_copy_grown_source_unused`, `array_handed_to_three_keeping_formals`,
+  `default_aggregate_move_field_alias_passed_on`,
+  `local_copy_other_side_passed_to_reader_of_other_rows`). Missing fact: the
+  other holder's reads after the mutation.
+- OPEN, producer: the self-host lands no `Clone` for a take-out and restore
+  (`var c = h.r; ArraySet(c.items, ...); read h.r; h.r = c`), where native
+  does, and does not refuse a ref-borrowed storage escape through a member
+  store (`rows.values = source.values`), which native refuses. The general
+  route refuses the first through the member path rule above; the second
+  is not measured there.
+- Copy where the value is taken (2026-12-14): the self-host lands a whole
+  record `Clone` at `var first: Block = blocks[0]` in
+  `default_aggregate_move_array_element_alias_store_invalid` and
+  `default_aggregate_move_nested_field_store_invalid`, so `Grow` changes a
+  copy and `Main` still reads `1`. Since a record `Clone` may read an Array
+  element, general LLVM admits both; they print `3` with no ASan error and
+  leak 32 bytes in 2 allocations. Native refuses them because it cannot
+  make that copy. The
+  [2026-11-12 decision](../truth/decisions/2026-11-12_unwritten_field_copy_is_a_copy.md)
+  lets a front end that can make the copy land it.
+- OPEN, native: native copy landing can wrap an `inout` String argument in
+  `Clone` and then refuse it under its own rule ("An inout argument must
+  be a variable"). Repro: in a loop, `left` and `right` are bound from
+  elements of an `Array<String>` that grows after the call, then passed to
+  `inout left: String, inout right: String`. The self-host compiles and
+  runs it. The C argument-order owner passes its operand texts by value,
+  so the compiler's own source avoids it; native precision is outside V1.

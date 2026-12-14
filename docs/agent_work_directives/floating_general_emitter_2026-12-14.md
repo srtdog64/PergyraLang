@@ -102,6 +102,42 @@ Float operator is admitted; both would once one is.
   native C only (a native C defect, not fixed here); the gate keeps Clamp
   results whole. The self-host front end typed `Min`/`Max` of Double as
   unresolved; its polymorphic result now admits Double as native does.
+- 6d, after: `ToFloat` of a fresh String (`ToFloat(a + ".5")`) leaked the
+  operand on both general backends. `ToFloat` is now its own kind (206)
+  under the same runtime row, and it is a retiring String observer like
+  `==` on Strings: C wraps the call and frees the fresh operand, LLVM frees
+  it after the call. Float and Double locals carried around a loop or
+  joined after a branch are phi values (memory locals on both backends).
+  The front end forced Int on `Abs`/`Min`/`Max` operands even for Float; it
+  now does so only when the registry type is unknown. `Clamp` arguments are
+  admitted one prefix at a time like every builtin, so the Float signature
+  accepts a prefix of its operands.
+- 6e, records: Float and Double record fields are admitted (field facts,
+  C field type from the ABI row, LLVM `float`/`double`). A decimal literal
+  in a Double field or argument and a whole literal where a Long is
+  expected take the context's type, through a unary minus too; the context
+  of a struct literal field is the field's declared type. Native LLVM
+  refuses a record whose Double field is built from a decimal literal (it
+  types the literal Float there); native C and every self-host leg agree.
+- 6e, still refused by name: `Array<Float>`, `Array<Double>` (no ABI layout
+  row; `Array<Long>` has row 12 for indexing only), `List`/`Set`/`Queue` of
+  Long or Double (the runtime has only raw exports for them) and
+  `Option<Float|Double|Long>` (ABI rows exist, not admitted). Each needs an
+  element row on both backends; that is its own slice.
+- 6e, measured and held (2026-12-14, sweep on `fs27`): these shapes reach 5
+  of the 2,746 swept programs (`array_scalar_aggregate_core`,
+  `array_double_aggregate_core`, `option_int_core`,
+  `collection_value_widening`, `scalar_arrays`); the rest of the 18 corpus
+  files that name them stop earlier, in the self-host front end. Each
+  scalar element Array is its own path today: `Array<Bool>` alone is named
+  in 59 general-route owners. Copying that path per element type is the
+  per-shape growth V1 removes, so the next step is one scalar-element Array
+  path keyed by the ABI row (element C/LLVM type, width, literal, index,
+  push, release), with Int and Bool moved onto it first and Long, Float
+  and Double added as rows. Until then the shapes stay refused by name.
+- Native defects found and not fixed here: native C writes a Float `Clamp`
+  as its Int runtime function; default C's round trip writes `Clamp` with
+  no declaration; default C drops buffered stdout at a runtime panic.
 
 ## Gates
 
