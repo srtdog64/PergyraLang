@@ -188,9 +188,8 @@ for mutation in pass-indirect resource-region abi-required carriage-value-result
         fi
         # The envelope admits a String result beside a readonly ref String
         # formal; the routine's void return then fails its return ABI.
-        if [[ "$mutation" == return-string ]]; then
+        [[ "$mutation" != return-string ]] ||
             diagnostic='direct MIR scalar CFG program routine admission stage is invalid: stage=return_abi'
-        fi
         grep -Fq "$diagnostic" "$WORK_DIR/$mutation.$backend.out" \
             "$WORK_DIR/$mutation.$backend.err" || fail "$backend $mutation escaped route owner"
     done
@@ -212,17 +211,14 @@ grep -Fq 'ref argument must be addressable' "$WORK_DIR/bad-source-c.out" || fail
 # On LLVM the routine returns a copy of its readonly ref String formal, so
 # the temporary does not escape: both LLVM routes admit the program, emit
 # one artifact, and it runs as native under ASan with leak detection.
-(cd "$ROOT_DIR" && "$DRIVER" --emit-source-llvm-ir-verified "$BAD_SOURCE_REL" \
-    -o "$WORK_REL/bad-source.ll") >"$WORK_DIR/bad-source-llvm.out" \
-    2>"$WORK_DIR/bad-source-llvm.err" || fail "source LLVM refused the copied String result"
-(cd "$ROOT_DIR" && env -u PGY_NATIVE_PIPELINE -u PGY_SELF_DRIVER_BIN \
-    PGY_DEBUG_PIPELINE_TIMING=1 "$PGY" "$BAD_SOURCE_REL" --emit-llvm \
-    -o "$WORK_REL/bad-public.ll") >"$WORK_DIR/bad-public-llvm.out" \
+(cd "$ROOT_DIR" && "$DRIVER" --emit-source-llvm-ir-verified "$BAD_SOURCE_REL" -o "$WORK_REL/bad-source.ll") \
+    >"$WORK_DIR/bad-source-llvm.out" 2>"$WORK_DIR/bad-source-llvm.err" || fail "source LLVM refused the copied String result"
+(cd "$ROOT_DIR" && env -u PGY_NATIVE_PIPELINE -u PGY_SELF_DRIVER_BIN PGY_DEBUG_PIPELINE_TIMING=1 \
+    "$PGY" "$BAD_SOURCE_REL" --emit-llvm -o "$WORK_REL/bad-public.ll") >"$WORK_DIR/bad-public-llvm.out" \
     2>"$WORK_DIR/bad-public-llvm.err" || fail "public LLVM refused the copied String result"
 cmp -s "$WORK_DIR/bad-source.ll" "$WORK_DIR/bad-public.ll" || fail "public LLVM differs from source LLVM"
 "$CLANG" -DPGY_LLVM_ENABLED -fsanitize=address -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" \
-    -c "$ROOT_DIR/src/runtime/pgy_runtime_lib.c" -o "$WORK_DIR/runtime-asan.o" \
-    >/dev/null 2>"$WORK_DIR/runtime-asan.compile.err" || fail "ASan runtime object did not compile"
+    -c "$ROOT_DIR/src/runtime/pgy_runtime_lib.c" -o "$WORK_DIR/runtime-asan.o" 2>"$WORK_DIR/runtime-asan.err" || fail "ASan runtime failed"
 "$CLANG" -fsanitize=address -x ir "$WORK_DIR/bad-source.ll" -x none "$WORK_DIR/runtime-asan.o" \
     -pthread -lm -o "$WORK_DIR/bad-llvm-asan.exe" >/dev/null 2>"$WORK_DIR/bad-llvm-asan.compile.err" ||
     fail "copied String result LLVM did not compile under ASan"
