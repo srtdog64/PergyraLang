@@ -12,11 +12,6 @@ import "../../mir/instruction_scalar_mutation_owner.pgy";
 import "../../semantic/ast_expression/ast_expression_graph_build_owner.pgy";
 import "../../compiler/machine_layer_declaration_consumer.pgy";
 
-struct MachineProbeProgramGraph {
-    graph: SemanticExpressionGraphFacts;
-    root_ids: Array<Int>;
-}
-
 // Each probe statement calls one contact on `dev`, as a source program does.
 func MachineProbeCallText(index: Int) -> String {
     if index == 0 { return "ClaimDeviceSlot()"; }
@@ -26,7 +21,7 @@ func MachineProbeCallText(index: Int) -> String {
     return "SubmitDeviceRead(dev)";
 }
 
-func MachineProbeProgramExpressionGraph() -> MachineProbeProgramGraph {
+func MachineProbeProgramExpressionGraph() -> SemanticExpressionGraphFacts {
     var kinds: Array<Int> = [];
     var texts: Array<String> = [];
     var left_children: Array<Int> = [];
@@ -77,7 +72,7 @@ func MachineProbeProgramExpressionGraph() -> MachineProbeProgramGraph {
         Log("machine probe program graph facts failed");
         Exit(1);
     }
-    return MachineProbeProgramGraph(graph, root_ids);
+    return graph;
 }
 
 func MachineProbeGraphWithoutTarget() -> SemanticExpressionGraphView {
@@ -168,7 +163,9 @@ func MachineProbeAddCall(
 func MachineProbeFacts(
     declaration: SelfHostMachineLayerDeclaration
 ) -> SelfMirProgramFacts {
-    let program_graph: MachineProbeProgramGraph =
+    // Each call's root is read from the graph's own roots; a second copy of
+    // the root list beside the graph would make the value share storage.
+    let program_graph: SemanticExpressionGraphFacts =
         MachineProbeProgramExpressionGraph();
     let cfg0: SelfMirCfgRows = SelfMirCfgAddBlock(SelfMirCfgRowsEmpty());
     let no_uses: Array<String> = [];
@@ -177,7 +174,7 @@ func MachineProbeFacts(
         cfg0, 0, "def", "ssa-def", "dev.1", "dev", "",
         MachineProbeCallText(0), "AST_LET_DECL", "DeviceSlot<Int>", no_uses,
         SemanticExpressionGraphView(
-            true, program_graph.root_ids[0], program_graph.graph
+            true, program_graph.roots[0], program_graph
         ),
         declaration
     );
@@ -185,7 +182,7 @@ func MachineProbeFacts(
         cfg1, 1, "def", "ssa-def", "current.1", "current", "",
         MachineProbeCallText(1), "AST_LET_DECL", "Int", ["dev.1"],
         SemanticExpressionGraphView(
-            true, program_graph.root_ids[1], program_graph.graph
+            true, program_graph.roots[1], program_graph
         ),
         declaration
     );
@@ -193,7 +190,7 @@ func MachineProbeFacts(
         cfg2, 2, "stmt", "stmt", "", "DeviceWrite", "current",
         MachineProbeCallText(2), "AST_CALL", "", ["dev.1", "current.1"],
         SemanticExpressionGraphView(
-            true, program_graph.root_ids[2], program_graph.graph
+            true, program_graph.roots[2], program_graph
         ),
         declaration
     );
@@ -201,7 +198,7 @@ func MachineProbeFacts(
         cfg3, 3, "stmt", "stmt", "", "ReleaseDeviceSlot", "",
         MachineProbeCallText(3), "AST_CALL", "", ["dev.1"],
         SemanticExpressionGraphView(
-            true, program_graph.root_ids[3], program_graph.graph
+            true, program_graph.roots[3], program_graph
         ),
         declaration
     );
@@ -209,7 +206,7 @@ func MachineProbeFacts(
         cfg4, 4, "stmt", "stmt", "", "SubmitDeviceRead", "",
         MachineProbeCallText(4), "AST_CALL", "", ["dev.1"],
         SemanticExpressionGraphView(
-            true, program_graph.root_ids[4], program_graph.graph
+            true, program_graph.roots[4], program_graph
         ),
         declaration
     );
@@ -236,7 +233,7 @@ func MachineProbeFacts(
         SelfMirGenericSpecializationWithOccurrences(
             generic_rows,
             SelfMirGenericCallOccurrencesFromCfg(
-                generic_rows, routines, cfg5, program_graph.graph, no_ints));
+                generic_rows, routines, cfg5, program_graph, no_ints));
     let declarations: SelfMirDeclarationRows = SelfMirDeclarationRowsEmpty();
     return SelfMirProgramFacts(
         true, "", "", 1,
@@ -251,7 +248,7 @@ func MachineProbeFacts(
         ), SelfMirCollectionOwnershipReceiptRowsAppendEmptyInstructions(
             SelfMirCollectionOwnershipReceiptRowsEmpty(),
             ArrayLength(cfg5.instructions.ids)
-        ), program_graph.graph, MirIntentExecutionPlanFromFacts(
+        ), program_graph, MirIntentExecutionPlanFromFacts(
             MirIntentStepTransitionFactsEmpty(), MirIntentTerminalTransitionFactsEmpty()),
         no_ints, no_ints
     );
