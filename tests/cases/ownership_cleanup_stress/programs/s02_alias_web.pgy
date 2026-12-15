@@ -1,0 +1,54 @@
+// Stress 02: copies and Clones of the same Arrays at three levels. One side
+// grows, is overwritten or is swapped through a temporary while the other
+// sides are read again; every round ends with all copies still readable.
+struct Box {
+    rows: Array<Int>;
+    names: Array<String>;
+}
+
+struct Holder {
+    box: Box;
+    spare: Array<Int>;
+}
+
+func Total(rows: Array<Int>) -> Int {
+    var sum: Int = 0;
+    for v in rows {
+        sum = sum + v;
+    }
+    return sum;
+}
+
+func RunRound(seed: Int) -> Int {
+    var base: Array<Int> = [seed, seed + 1, seed + 2];
+    var copy: Array<Int> = base;
+    var cloned: Array<Int> = Clone(base);
+    ArrayPush(copy, 9);
+    ArrayPush(cloned, 7);
+    ArrayPush(cloned, 8);
+    var holder: Holder = Holder(Box(Clone(base), ["x"]), Clone(copy));
+    var inner: Array<Int> = holder.box.rows;
+    ArrayPush(inner, 100);
+    var temp: Array<Int> = Clone(holder.spare);
+    holder.spare = Clone(cloned);
+    cloned = temp;
+    if seed % 3 == 0 {
+        base = [1];
+    }
+    var names: Array<String> = Clone(holder.box.names);
+    ArrayPushOwnedString(names, Concat("n", ToString(seed)));
+    return Total(base) + Total(copy) + Total(cloned) + Total(inner) +
+        Total(holder.box.rows) + Total(holder.spare) + ArrayLength(names) +
+        ArrayLength(holder.box.names);
+}
+
+func Main() -> Int {
+    var sum: Int = 0;
+    var i: Int = 0;
+    while i < 400 {
+        sum = sum + RunRound(i) % 977;
+        i = i + 1;
+    }
+    Log(sum);
+    return 0;
+}

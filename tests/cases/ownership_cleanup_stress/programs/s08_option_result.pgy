@@ -1,0 +1,64 @@
+// Stress 08: Option and Result values carry records and fresh Strings out of
+// callees; match arms bind them, some arms return early and others fall
+// through, inside a loop that drops each round's values.
+enum Fault { Empty, TooBig }
+
+struct Span {
+    start: Int;
+    width: Int;
+}
+
+func Find(rows: Array<Int>, wanted: Int) -> Option<Span> {
+    var i: Int = 0;
+    while i < ArrayLength(rows) {
+        if rows[i] == wanted {
+            return Some(Span(i, ArrayLength(rows) - i));
+        }
+        i = i + 1;
+    }
+    return None();
+}
+
+func Check(n: Int) -> Result<Int, Fault> {
+    if n == 0 { return Err(Empty); }
+    if n > 40 { return Err(TooBig); }
+    return Ok(n * 2);
+}
+
+func Describe(n: Int) -> String {
+    match Check(n) {
+        case Ok(v): return Concat("ok", ToString(v));
+        case Err(e):
+            match e {
+                case Empty: return "empty";
+                case TooBig: return Concat("big", ToString(n));
+            }
+    }
+}
+
+func RunRound(seed: Int) -> Int {
+    var rows: Array<Int> = [];
+    var i: Int = 0;
+    while i < 8 {
+        ArrayPush(rows, (seed * 7 + i * 3) % 11);
+        i = i + 1;
+    }
+    var score: Int = 0;
+    match Find(rows, seed % 11) {
+        case Some(span): score = score + span.start * 10 + span.width;
+        case None: score = score - 1;
+    }
+    let text: String = Describe(seed % 50);
+    return score + StringLength(text);
+}
+
+func Main() -> Int {
+    var sum: Int = 0;
+    var i: Int = 0;
+    while i < 300 {
+        sum = sum + RunRound(i);
+        i = i + 1;
+    }
+    Log(sum);
+    return 0;
+}

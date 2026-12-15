@@ -1,0 +1,13 @@
+// The loan names an element; an inout callee frees it by replacing it.
+func Replace(inout names: Array<String>) -> Void {
+    ArraySet(names, 0, Concat("z", ToString(9)));
+}
+
+func Main() -> Int {
+    var names: Array<String> = [];
+    ArrayPushOwnedString(names, Concat("a", ToString(1)));
+    let first: String = names[0];
+    Replace(names);
+    Log(first);
+    return 0;
+}

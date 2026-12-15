@@ -1,0 +1,97 @@
+// Stress 01: a five-level record tree is rebuilt 300 times. Each round reads it
+// through a chain of readers, replaces subtrees at several depths, and leaves
+// the round by continue, break or return with the tree in different states.
+struct Leaf {
+    rows: Array<Int>;
+    tag: String;
+}
+
+struct Pair {
+    left: Leaf;
+    right: Leaf;
+}
+
+struct Branch {
+    pair: Pair;
+    extra: Array<Int>;
+}
+
+struct Root {
+    first: Branch;
+    second: Branch;
+    label: String;
+}
+
+func MakeLeaf(seed: Int) -> Leaf {
+    var rows: Array<Int> = [];
+    var i: Int = 0;
+    while i < 3 + seed % 4 {
+        ArrayPush(rows, seed + i);
+        i = i + 1;
+    }
+    return Leaf(rows, Concat("t", ToString(seed)));
+}
+
+func MakeBranch(seed: Int) -> Branch {
+    var extra: Array<Int> = [seed, seed * 2];
+    return Branch(Pair(MakeLeaf(seed), MakeLeaf(seed + 7)), extra);
+}
+
+func MakeRoot(seed: Int) -> Root {
+    return Root(MakeBranch(seed), MakeBranch(seed + 100), Concat("root", ToString(seed)));
+}
+
+func LeafSum(leaf: Leaf) -> Int {
+    var sum: Int = 0;
+    for v in leaf.rows {
+        sum = sum + v;
+    }
+    return sum;
+}
+
+func PairSum(pair: Pair) -> Int {
+    return LeafSum(pair.left) + LeafSum(pair.right);
+}
+
+func BranchSum(branch: Branch) -> Int {
+    return PairSum(branch.pair) + branch.extra[1];
+}
+
+func RootSum(root: Root) -> Int {
+    return BranchSum(root.first) + BranchSum(root.second);
+}
+
+func Churn(rounds: Int, stop: Int) -> Int {
+    var total: Int = 0;
+    var i: Int = 0;
+    while i < rounds {
+        var root: Root = MakeRoot(i);
+        i = i + 1;
+        if i % 5 == 0 {
+            root.first.pair.left = MakeLeaf(i * 3);
+        }
+        if i % 7 == 0 {
+            root.second = MakeBranch(i + 50);
+        }
+        if i % 11 == 0 {
+            root.first.pair = Pair(MakeLeaf(i), MakeLeaf(i + 1));
+            continue;
+        }
+        if i == stop {
+            return total + RootSum(root);
+        }
+        total = total + RootSum(root) % 1000;
+        if total > 1000000 {
+            break;
+        }
+    }
+    return total;
+}
+
+func Main() -> Int {
+    Log(Churn(0, 3));
+    Log(Churn(40, 999));
+    Log(Churn(300, 250));
+    Log(Churn(300, 999));
+    return 0;
+}

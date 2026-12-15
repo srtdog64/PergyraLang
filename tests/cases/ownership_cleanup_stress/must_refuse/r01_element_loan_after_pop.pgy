@@ -1,0 +1,10 @@
+// The loan names an element that ArrayPop frees; reading it is use-after-free.
+func Main() -> Int {
+    var names: Array<String> = [];
+    ArrayPushOwnedString(names, Concat("a", ToString(1)));
+    ArrayPushOwnedString(names, Concat("b", ToString(2)));
+    let last: String = names[1];
+    ArrayPop(names);
+    Log(last);
+    return 0;
+}

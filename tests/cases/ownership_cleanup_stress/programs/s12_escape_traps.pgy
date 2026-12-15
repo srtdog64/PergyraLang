@@ -1,0 +1,59 @@
+// Stress 12: values escape from storage that the compiler releases. A String
+// element, a record field Array and a whole record leave a routine whose
+// locals are cleaned; copies and aliases are grown after the split. A wrong
+// release reads freed memory here; a correct one keeps or copies the value.
+struct Leaf {
+    rows: Array<Int>;
+    tag: String;
+}
+
+func MakeLeaf(seed: Int) -> Leaf {
+    var rows: Array<Int> = [seed, seed + 1];
+    return Leaf(rows, Concat("t", ToString(seed)));
+}
+
+func FirstName(seed: Int) -> String {
+    var xs: Array<String> = [];
+    ArrayPushOwnedString(xs, Concat("f", ToString(seed)));
+    ArrayPushOwnedString(xs, Concat("g", ToString(seed)));
+    return Concat("", xs[0]);
+}
+
+func Tag(seed: Int) -> String {
+    let leaf: Leaf = MakeLeaf(seed);
+    return Concat(leaf.tag, "!");
+}
+
+func Rows(seed: Int) -> Array<Int> {
+    let leaf: Leaf = MakeLeaf(seed);
+    return Clone(leaf.rows);
+}
+
+func KeepLast(seed: Int) -> Leaf {
+    var first: Leaf = MakeLeaf(seed);
+    let second: Leaf = MakeLeaf(seed + 1);
+    first = second;
+    return first;
+}
+
+func Main() -> Int {
+    var sum: Int = 0;
+    var i: Int = 0;
+    while i < 200 {
+        let name: String = FirstName(i);
+        let tag: String = Tag(i);
+        var rows: Array<Int> = Rows(i);
+        ArrayPush(rows, 9);
+        let kept: Leaf = KeepLast(i);
+        var a: Array<Int> = [i];
+        var b: Array<Int> = Clone(a);
+        ArrayPush(a, 5);
+        ArrayPush(b, 6);
+        ArrayPush(b, 7);
+        sum = sum + StringLength(name) + StringLength(tag) + ArrayLength(rows) + kept.rows[0] +
+            StringLength(kept.tag) + ArrayLength(a) + ArrayLength(b) + b[2];
+        i = i + 1;
+    }
+    Log(sum);
+    return 0;
+}

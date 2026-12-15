@@ -1,0 +1,54 @@
+// Stress 05: an Array of records that own a String and an Array<Int>. Records
+// are pushed, replaced in place, iterated with early exits and read by
+// borrowed callees; the Array is rebuilt every round.
+struct Rule {
+    let name: String;
+    let weights: Array<Int>;
+    let enabled: Bool;
+}
+
+func Pick(rules: Array<Rule>, wanted: String) -> Int {
+    for rule in rules {
+        if rule.enabled && rule.name == wanted {
+            var total: Int = 0;
+            for w in rule.weights {
+                total = total + w;
+            }
+            return total;
+        }
+    }
+    return -1;
+}
+
+func RunRound(seed: Int) -> Int {
+    var rules: Array<Rule> = [];
+    var i: Int = 0;
+    while i < 5 + seed % 4 {
+        ArrayPush(rules, Rule("r" + ToString(i), [i, seed, i + seed], i % 3 != 0));
+        i = i + 1;
+    }
+    ArraySet(rules, 1, Rule("r" + ToString(99), [7, 7], true));
+    var score: Int = Pick(rules, "r2") + Pick(rules, "r99") + Pick(rules, "missing");
+    var count: Int = 0;
+    for rule in rules {
+        if !rule.enabled {
+            continue;
+        }
+        count = count + ArrayLength(rule.weights);
+        if count > 12 {
+            break;
+        }
+    }
+    return score + count;
+}
+
+func Main() -> Int {
+    var sum: Int = 0;
+    var i: Int = 0;
+    while i < 300 {
+        sum = sum + RunRound(i);
+        i = i + 1;
+    }
+    Log(sum);
+    return 0;
+}

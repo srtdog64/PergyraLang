@@ -1,0 +1,50 @@
+// Stress 11: records that own an Array<String> are lent to callees that only
+// read it (length, element compare, iteration).
+struct Book {
+    title: String;
+    tags: Array<String>;
+    pages: Array<Int>;
+}
+
+func TagCount(book: Book) -> Int {
+    return ArrayLength(book.tags);
+}
+
+func HasTag(book: Book, wanted: String) -> Bool {
+    for tag in book.tags {
+        if tag == wanted {
+            return true;
+        }
+    }
+    return false;
+}
+
+func Pages(book: Book) -> Int {
+    var sum: Int = 0;
+    for p in book.pages {
+        sum = sum + p;
+    }
+    return sum;
+}
+
+func MakeBook(i: Int) -> Book {
+    var tags: Array<String> = [];
+    ArrayPushOwnedString(tags, Concat("t", ToString(i % 7)));
+    ArrayPushOwnedString(tags, Concat("g", ToString(i)));
+    return Book(Concat("b", ToString(i)), tags, [i, i + 1]);
+}
+
+func Main() -> Int {
+    var sum: Int = 0;
+    var i: Int = 0;
+    while i < 200 {
+        let book: Book = MakeBook(i);
+        sum = sum + Pages(book) + TagCount(book);
+        if HasTag(book, "t3") {
+            sum = sum + 1000;
+        }
+        i = i + 1;
+    }
+    Log(sum);
+    return 0;
+}

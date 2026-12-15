@@ -1,0 +1,50 @@
+// Stress 03: Array<String> elements built by Concat and ToString are pushed,
+// replaced, popped and read back while the Array is lent to readers, cloned,
+// grown in the clone and rebuilt every round.
+func Count(names: Array<String>, prefix: String) -> Int {
+    var n: Int = 0;
+    for name in names {
+        if StringLength(name) > StringLength(prefix) {
+            n = n + 1;
+        }
+    }
+    return n;
+}
+
+func Fill(inout names: Array<String>, seed: Int, count: Int) -> Void {
+    var i: Int = 0;
+    while i < count {
+        ArrayPushOwnedString(names, Concat(Concat("k", ToString(seed)), Concat("-", ToString(i))));
+        i = i + 1;
+    }
+}
+
+func RunRound(seed: Int) -> Int {
+    var names: Array<String> = [];
+    Fill(names, seed, 6 + seed % 5);
+    ArraySet(names, 0, Concat("replaced", ToString(seed)));
+    ArraySet(names, 1, ToString(seed * 3));
+    let popped: String = Concat("", names[ArrayLength(names) - 1]);
+    ArrayPop(names);
+    var copy: Array<String> = Clone(names);
+    Fill(copy, seed + 1, 3);
+    ArraySet(copy, 2, Concat(copy[3], copy[4]));
+    var score: Int = Count(names, "k") + Count(copy, "kk") + StringLength(popped);
+    if seed % 4 == 0 {
+        var again: Array<String> = [];
+        Fill(again, seed, 2);
+        score = score + Count(again, "");
+    }
+    return score + ArrayLength(names) + ArrayLength(copy);
+}
+
+func Main() -> Int {
+    var sum: Int = 0;
+    var i: Int = 0;
+    while i < 300 {
+        sum = sum + RunRound(i);
+        i = i + 1;
+    }
+    Log(sum);
+    return 0;
+}

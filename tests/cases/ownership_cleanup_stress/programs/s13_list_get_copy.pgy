@@ -1,0 +1,20 @@
+// Stress 13: ListGet hands out a String that ListRemove and ListSet then free
+// in the List. Native admits this because ListGet copies; a route that lent
+// the element instead would read freed memory here.
+func Main() -> Int {
+    var sum: Int = 0;
+    var i: Int = 0;
+    while i < 200 {
+        var xs: List<String> = ListNew();
+        ListPush(xs, Concat("a", ToString(i)));
+        ListPush(xs, Concat("b", ToString(i + 1)));
+        let first: String = ListGet(xs, 0);
+        ListRemove(xs, 0);
+        let second: String = ListGet(xs, 0);
+        ListSet(xs, 0, Concat("z", ToString(i)));
+        sum = sum + StringLength(first) + StringLength(second) + StringLength(ListGet(xs, 0));
+        i = i + 1;
+    }
+    Log(sum);
+    return 0;
+}

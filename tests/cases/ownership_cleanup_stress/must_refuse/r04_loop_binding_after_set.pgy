@@ -1,0 +1,13 @@
+// The loop binding names an element that ArraySet frees in the same pass.
+func Main() -> Int {
+    var names: Array<String> = [];
+    ArrayPushOwnedString(names, Concat("a", ToString(1)));
+    ArrayPushOwnedString(names, Concat("b", ToString(2)));
+    var total: Int = 0;
+    for name in names {
+        ArraySet(names, 0, Concat("z", ToString(9)));
+        total = total + StringLength(name);
+    }
+    Log(total);
+    return 0;
+}

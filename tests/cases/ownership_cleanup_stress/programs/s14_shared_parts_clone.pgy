@@ -1,0 +1,42 @@
+// Stress 14: a record holding an Array of records is put into a second record
+// together with one of its own Array fields. Native refuses two parts that
+// share storage, so the record goes in as a Clone: a Clone of a value that
+// holds an Array of records. A copy of one field is grown while the original
+// is read again.
+struct Item {
+    weights: Array<Int>;
+    tag: Int;
+}
+
+struct Bag {
+    items: Array<Item>;
+    counts: Array<Int>;
+}
+
+struct View {
+    bag: Bag;
+    counts: Array<Int>;
+}
+
+func MakeBag(seed: Int) -> Bag {
+    var items: Array<Item> = [];
+    ArrayPush(items, Item([seed, 1], seed));
+    ArrayPush(items, Item([seed, 2, 3], seed + 1));
+    return Bag(items, [seed, seed + 4]);
+}
+
+func Main() -> Int {
+    var sum: Int = 0;
+    var i: Int = 0;
+    while i < 100 {
+        let bag: Bag = MakeBag(i);
+        let view: View = View(Clone(bag), bag.counts);
+        var counts: Array<Int> = Clone(view.counts);
+        ArrayPush(counts, 9);
+        sum = sum + view.bag.items[1].weights[2] + view.bag.items[0].tag + ArrayLength(counts) +
+            ArrayLength(bag.counts) + view.bag.counts[1];
+        i = i + 1;
+    }
+    Log(sum);
+    return 0;
+}

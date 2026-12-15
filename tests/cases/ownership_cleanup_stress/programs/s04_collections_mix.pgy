@@ -1,0 +1,60 @@
+// Stress 04: List, Set, Queue and HashMap of fresh Strings are built in a
+// loop body, mutated through inout callees, iterated, read through borrowed
+// callees and abandoned on continue, break and early return.
+func FillList(inout xs: List<String>, seed: Int) -> Void {
+    var i: Int = 0;
+    while i < 4 {
+        ListPush(xs, Concat("l", ToString(seed + i)));
+        i = i + 1;
+    }
+    ListSet(xs, 1, Concat("set", ToString(seed)));
+    ListRemove(xs, 0);
+}
+
+func CountMap(ref counts: HashMap<String, Int>, key: String) -> Int {
+    if MapHas(counts, key) {
+        return MapGet(counts, key);
+    }
+    return 0;
+}
+
+func RunRound(seed: Int, stop: Int) -> Int {
+    var total: Int = 0;
+    var r: Int = 0;
+    while r < 6 {
+        var xs: List<String> = ListNew();
+        FillList(xs, seed + r);
+        var seen: Set<String> = SetNew();
+        var q: Queue<String> = QueueNew();
+        var counts: HashMap<String, Int> = MapNew();
+        for x in xs {
+            SetAdd(seen, x);
+            QueuePush(q, Concat(x, "!"));
+            MapSet(counts, x, StringLength(x));
+        }
+        SetAdd(seen, Concat("l", ToString(seed + r + 1)));
+        r = r + 1;
+        if r == stop {
+            return total + SetSize(seen);
+        }
+        if r % 2 == 0 {
+            continue;
+        }
+        total = total + StringLength(QueuePop(q)) + CountMap(counts, ListGet(xs, 0)) + SetSize(seen) + ListSize(xs);
+        if total > 100000 {
+            break;
+        }
+    }
+    return total;
+}
+
+func Main() -> Int {
+    var sum: Int = 0;
+    var i: Int = 0;
+    while i < 120 {
+        sum = sum + RunRound(i, i % 7);
+        i = i + 1;
+    }
+    Log(sum);
+    return 0;
+}

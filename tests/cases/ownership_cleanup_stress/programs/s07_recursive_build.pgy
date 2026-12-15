@@ -1,0 +1,43 @@
+// Stress 07: recursion returns fresh records and Arrays that the caller
+// combines into new ones, so every level owns what deeper levels made.
+struct Chunk {
+    rows: Array<Int>;
+    name: String;
+}
+
+func Build(depth: Int) -> Chunk {
+    if depth == 0 {
+        return Chunk([0], "leaf");
+    }
+    let below: Chunk = Build(depth - 1);
+    var rows: Array<Int> = Clone(below.rows);
+    ArrayPush(rows, depth);
+    return Chunk(rows, Concat(below.name, ToString(depth % 10)));
+}
+
+func Merge(depth: Int) -> Chunk {
+    if depth == 0 {
+        return Chunk([1], "m");
+    }
+    let left: Chunk = Merge(depth - 1);
+    let right: Chunk = Merge(depth - 1);
+    var rows: Array<Int> = Clone(left.rows);
+    for v in right.rows {
+        ArrayPush(rows, v + depth);
+    }
+    return Chunk(rows, Concat(left.name, right.name));
+}
+
+func Main() -> Int {
+    var sum: Int = 0;
+    var i: Int = 0;
+    while i < 30 {
+        let chunk: Chunk = Build(i);
+        sum = sum + ArrayLength(chunk.rows) + StringLength(chunk.name);
+        let merged: Chunk = Merge(i % 8);
+        sum = sum + ArrayLength(merged.rows) + merged.rows[ArrayLength(merged.rows) - 1] + StringLength(merged.name);
+        i = i + 1;
+    }
+    Log(sum);
+    return 0;
+}

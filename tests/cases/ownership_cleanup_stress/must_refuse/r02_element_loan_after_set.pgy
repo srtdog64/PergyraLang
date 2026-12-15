@@ -1,0 +1,9 @@
+// The loan names an element that ArraySet replaces and frees.
+func Main() -> Int {
+    var names: Array<String> = [];
+    ArrayPushOwnedString(names, Concat("a", ToString(1)));
+    let first: String = names[0];
+    ArraySet(names, 0, Concat("z", ToString(9)));
+    Log(first);
+    return 0;
+}

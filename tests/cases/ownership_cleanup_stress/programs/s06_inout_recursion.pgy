@@ -1,0 +1,38 @@
+// Stress 06: an Array<Int> and an Array<String> pass inout down a recursion
+// 24 levels deep; each level grows, replaces or pops them and some levels
+// return early, so every depth leaves the storage in a different state.
+func Dive(inout rows: Array<Int>, inout names: Array<String>, depth: Int, limit: Int) -> Int {
+    if depth == limit {
+        return ArrayLength(rows);
+    }
+    ArrayPush(rows, depth);
+    ArrayPushOwnedString(names, Concat("d", ToString(depth)));
+    if depth % 3 == 0 && ArrayLength(names) > 1 {
+        ArraySet(names, 0, Concat("top", ToString(depth)));
+    }
+    if depth % 5 == 4 {
+        let dropped: Int = rows[ArrayLength(rows) - 1];
+        ArrayPop(rows);
+        if dropped < 0 {
+            return -1;
+        }
+    }
+    if depth == 17 && limit > 20 {
+        return ArrayLength(names) * 100;
+    }
+    return Dive(rows, names, depth + 1, limit) + 1;
+}
+
+func Main() -> Int {
+    var sum: Int = 0;
+    var i: Int = 0;
+    while i < 60 {
+        var rows: Array<Int> = [i];
+        var names: Array<String> = [];
+        sum = sum + Dive(rows, names, 0, i % 25);
+        sum = sum + ArrayLength(rows) + ArrayLength(names);
+        i = i + 1;
+    }
+    Log(sum);
+    return 0;
+}

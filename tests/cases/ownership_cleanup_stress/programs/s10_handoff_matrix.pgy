@@ -1,0 +1,38 @@
+// Stress 10: owned values are handed to constructors in the caller and in
+// callees, moved through by-value parameters, and kept in records that are
+// returned, replaced and dropped. Wrap returns its parameter inside a new
+// record.
+struct Leaf {
+    rows: Array<Int>;
+}
+
+struct Pair {
+    left: Leaf;
+    right: Leaf;
+}
+
+func MakeLeaf(seed: Int) -> Leaf {
+    var rows: Array<Int> = [seed];
+    ArrayPush(rows, seed + 1);
+    return Leaf(rows);
+}
+
+func Wrap(leaf: Leaf, seed: Int) -> Pair {
+    return Pair(leaf, MakeLeaf(seed));
+}
+
+func Main() -> Int {
+    var sum: Int = 0;
+    var i: Int = 0;
+    while i < 100 {
+        var rows: Array<Int> = [i, i + 1];
+        let leaf: Leaf = Leaf(rows);
+        var pair: Pair = Pair(leaf, MakeLeaf(i + 5));
+        pair.right = MakeLeaf(i + 9);
+        let wrapped: Pair = Wrap(MakeLeaf(i), i + 2);
+        sum = sum + pair.left.rows[1] + pair.right.rows[0] + wrapped.left.rows[1] + wrapped.right.rows[0];
+        i = i + 1;
+    }
+    Log(sum);
+    return 0;
+}

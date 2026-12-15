@@ -1,0 +1,36 @@
+// Stress 09: routines holding several owned locals register defer blocks and
+// leave through four different returns, inside loops that also break early.
+func Work(seed: Int) -> Int {
+    var rows: Array<Int> = [seed];
+    var names: Array<String> = [];
+    ArrayPushOwnedString(names, Concat("w", ToString(seed)));
+    defer { Log(0); };
+    if seed % 4 == 0 {
+        return ArrayLength(rows);
+    }
+    ArrayPush(rows, seed * 2);
+    var copy: Array<Int> = Clone(rows);
+    ArrayPush(copy, 5);
+    if seed % 4 == 1 {
+        return ArrayLength(copy) + ArrayLength(names);
+    }
+    ArrayPushOwnedString(names, ToString(seed));
+    if seed % 4 == 2 {
+        return StringLength(names[1]);
+    }
+    return ArrayLength(rows) + ArrayLength(copy) + ArrayLength(names);
+}
+
+func Main() -> Int {
+    var sum: Int = 0;
+    var i: Int = 0;
+    while i < 40 {
+        sum = sum + Work(i);
+        if sum > 1000 {
+            break;
+        }
+        i = i + 1;
+    }
+    Log(sum);
+    return 0;
+}
