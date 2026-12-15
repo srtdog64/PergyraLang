@@ -4,6 +4,7 @@ import "../scalar_program/direct_mir_scalar_program_expression_admission_owner.p
 import "direct_mir_scalar_cfg_program_extension_fact_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_int_literal_expression_row_owner.pgy";
 import "direct_mir_scalar_cfg_program_match_expression_admission_owner.pgy";
+import "direct_mir_scalar_cfg_match_guard_condition_owner.pgy";
 import "direct_mir_scalar_cfg_type_family_owner.pgy";
 func DirectMirScalarCfgProgramAppendTypedExpressionFieldWithOptionIntMatch(
     inout expressions: DirectMirScalarProgramExpressionSet,
@@ -42,11 +43,13 @@ func DirectMirScalarCfgProgramAppendTypedExpressionFieldWithOptionIntMatch(
         expressions = admission.facts;
         return None;
     }
+    // One source-type read serves the match condition and its guard.
+    let match_case: Bool = JsonObjectFactStringFieldEquals(instruction, "source_type", "AST_MATCH_CASE");
     let appended: DirectMirScalarProgramExpressionSet =
         DirectMirScalarCfgProgramMatchExpressionFromInstruction(
             admission.facts, instruction, expression_row, global_row,
             local_offset, index, locals, logical_record,
-            payload_free_enum, referenced_enum, option_int_abi);
+            payload_free_enum, referenced_enum, option_int_abi, match_case);
     if !appended.valid {
         if !failure.present {
             failure = DirectMirScalarProgramExpressionAdmissionFailureAt(
@@ -63,17 +66,23 @@ func DirectMirScalarCfgProgramAppendTypedExpressionFieldWithOptionIntMatch(
         expressions = appended;
         return None;
     }
-    let root: Int = appended.graph_roots[expression_row];
+    expressions = appended;
+    if !DirectMirScalarCfgMatchGuardJoin(expressions, failure, instruction, uses, index,
+            global_row, local_instruction, locals, types, wire, local_offset, parameter_types,
+            signature, callables, routine_instances, caller_ordinal, logical_record,
+            payload_free_enum, referenced_enum, use_offset, require_all_uses, expression_row,
+            match_case) {
+        return None;
+    }
+    let root: Int = expressions.graph_roots[expression_row];
     if (expected_type != "" && !DirectMirScalarCfgSourceLocalTypeMatchesResolved(
-            expected_type, appended.node_types[root])) ||
-            appended.node_types[root] == "" {
+            expected_type, expressions.node_types[root])) ||
+            expressions.node_types[root] == "" {
         if !failure.present {
             failure = DirectMirScalarProgramExpressionAdmissionFailureAt(
                 "admitted-type", root);
         }
-        expressions = appended;
         return None;
     }
-    expressions = appended;
     return Some(expression_row);
 }

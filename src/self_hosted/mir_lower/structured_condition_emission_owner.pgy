@@ -46,6 +46,11 @@ func BlockCondWithExpressionOrder(ref index: MirRoutineFactIndex,
         if pattern_count > 1 && scalar.match_variant != "" {
             MirLowerFailClosed("or-pattern match case carries a variant payload");
         }
+        // This rendering has no guard: an arm run on its pattern alone
+        // would skip `case PATTERN if COND`.
+        if scalar.expr1 != "" {
+            MirLowerFailClosed("match-case guard has no rendering on the MIR-to-AST route");
+        }
         if !MirStructuredExpressionEmissionOrderAppend(
             expression_order, instruction.global_row,
             AstExpressionLaneAtom(), 0

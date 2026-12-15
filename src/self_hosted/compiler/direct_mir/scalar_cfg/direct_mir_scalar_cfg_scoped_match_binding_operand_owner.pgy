@@ -21,7 +21,7 @@ func DirectMirScalarCfgInstructionBlockAt(
 func DirectMirScalarCfgScopedMatchBindingLocalOperandRow(
     ref index: MirRoutineFactIndex,
     ref local_refs: DirectMirScalarCfgLocalRefPlan,
-    instruction_row: Int, node_text: String
+    instruction_row: Int, node_text: String, lane: Int
 ) -> Int {
     let use_block: Int = DirectMirScalarCfgInstructionBlockAt(index, instruction_row);
     if use_block < 0 { return -1; }
@@ -44,7 +44,10 @@ func DirectMirScalarCfgScopedMatchBindingLocalOperandRow(
                     ArrayLength(index.block_succ_true) {
                 return -1;
             }
-            let scope: Int = index.block_succ_true[match_block];
+            var scope: Int = index.block_succ_true[match_block];
+            // A case guard (lane 1) reads the payloads its own pattern bound,
+            // in the case block, before the true arm.
+            if lane == 1 && match_instruction == instruction_row { scope = match_block; }
             if scope >= 0 &&
                 MirRoutineBlockDominates(index, scope, use_block) {
                 if selected < 0 {
@@ -90,7 +93,7 @@ func DirectMirScalarCfgLeafOrScopedMatchBindingOperandFromOwners(
             local_refs.local_ref_kinds[operand.local_row] ==
                 DirectMirScalarCfgLocalRefMatchBinding() &&
             DirectMirScalarCfgScopedMatchBindingLocalOperandRow(
-                index, local_refs, instruction_row, node_text) !=
+                index, local_refs, instruction_row, node_text, lane) !=
                     operand.local_row {
             return DirectMirScalarCfgLeafOperand(false, -1, -1, 0);
         }
@@ -109,7 +112,7 @@ func DirectMirScalarCfgLeafOrScopedMatchBindingOperandFromOwners(
     if wire.required { return operand; }
     let scoped_local: Int =
         DirectMirScalarCfgScopedMatchBindingLocalOperandRow(
-            index, local_refs, instruction_row, node_text);
+            index, local_refs, instruction_row, node_text, lane);
     if scoped_local < 0 { return operand; }
     return DirectMirScalarCfgLeafOperand(true, -1, scoped_local, 0);
 }

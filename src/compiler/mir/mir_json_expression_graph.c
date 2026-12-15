@@ -52,6 +52,10 @@ mir_json_instruction_expression(const MIRInstruction *inst, int lane)
         return NULL;
     }
     if (lane == 1) {
+        /* A match case publishes its guard here; a consumer that reads only
+         * the pattern would otherwise run the case body unguarded. */
+        if (mir_instruction_match_guard(inst) != NULL)
+            return mir_instruction_match_guard(inst);
         if ((inst->kind == MIR_INST_ASSIGN || inst->kind == MIR_INST_DEF)
             && mir_instruction_source_node_type_or(inst, AST_PROGRAM)
                 == AST_ASSIGNMENT) {

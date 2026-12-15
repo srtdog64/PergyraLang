@@ -16,10 +16,9 @@ func DirectMirScalarCfgProgramMatchExpressionFromInstruction(
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
-    ref option_int_abi: DirectMirOptionMatchAbiFact
+    ref option_int_abi: DirectMirOptionMatchAbiFact, match_case: Bool
 ) -> DirectMirScalarProgramExpressionSet {
-    if !JsonObjectFactStringFieldEquals(
-            instruction, "source_type", "AST_MATCH_CASE") {
+    if !match_case {
         return DirectMirScalarProgramPayloadFreeEnumMatchConditionFromInstruction(
             facts, instruction, expression_row, payload_free_enum);
     }

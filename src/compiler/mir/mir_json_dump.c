@@ -310,7 +310,8 @@ mir_json_emit_instruction(FILE *out, const MIRRoutine *routine,
     fputs(",\"expr0_graph\":", out);
     mir_json_emit_instruction_expression_graph(out, routine, inst, 0);
     fputs(",\"expr1\":", out);
-    mir_json_emit_expr_or_null(out, inst->expr1);
+    mir_json_emit_expr_or_null(out, mir_instruction_match_guard(inst) != NULL
+        ? mir_instruction_match_guard(inst) : inst->expr1);
     fputs(",\"expr1_graph\":", out);
     mir_json_emit_instruction_expression_graph(out, routine, inst, 1);
     if (inst->kind == MIR_INST_STMT && inst->arg0 != NULL

@@ -1,0 +1,100 @@
+// A match case's guard (MIR lane 1 of the case branch) joins the case
+// condition as the right operand of a short-circuit And. The pattern test
+// binds the payload locals first, so the guard reads them only on a match.
+
+import "../scalar_program/direct_mir_scalar_program_expression_admission_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_expression_mutation_owner.pgy";
+import "direct_mir_scalar_cfg_expression_base_owner.pgy";
+
+// Joins the guard to the admitted case condition at `expression_row`, the
+// last row of `expressions`. A case without a guard keeps its condition. A
+// guard that cannot be admitted or joined sets `failure` and returns false.
+func DirectMirScalarCfgMatchGuardJoin(
+    inout expressions: DirectMirScalarProgramExpressionSet,
+    inout failure: DirectMirScalarProgramExpressionAdmissionFailure,
+    ref instruction: JsonObjectFactTable, ref uses: MirRoutineInstructionUseFacts,
+    ref index: MirRoutineFactIndex, global_row: Int, local_instruction: Int,
+    ref locals: DirectMirScalarCfgLocalRefPlan, ref types: DirectMirScalarCfgValueTypePlan,
+    ref wire: DirectMirScalarCfgWireLocalRefs, local_offset: Int, parameter_types: Array<String>,
+    ref signature: DirectMirRoutineSignatureFact,
+    ref callables: DirectMirScalarCfgProgramCallableInventory,
+    ref routine_instances: DirectMirRoutineInstanceInventory, caller_ordinal: Int,
+    ref logical_record: DirectMirScalarProgramLogicalRecordFact,
+    ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
+    ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
+    inout use_offset: Int, require_all_uses: Bool, expression_row: Int, match_case: Bool
+) -> Bool {
+    if !match_case { return true; }
+    let guard_kind: Option<String> = JsonObjectFactValueKind(instruction, "expr1_graph");
+    if IsSome(guard_kind) && UnwrapOption(guard_kind) == "null" { return true; }
+    // The join needs the condition root last in the final row, so the guard
+    // graph lands right after it and the And node after the guard.
+    let guard_start: Int = expressions.graph_starts[expression_row] +
+        expressions.graph_counts[expression_row];
+    let condition: Int = expressions.graph_roots[expression_row];
+    if !IsSome(guard_kind) || expression_row + 1 != ArrayLength(expressions.graph_starts) ||
+        condition != guard_start - 1 || guard_start != ArrayLength(expressions.node_kinds) {
+        if !failure.present { failure = DirectMirScalarProgramExpressionAdmissionFailureAt("match-guard", condition); }
+        return false;
+    }
+    let admission: DirectMirScalarProgramExpressionAdmission = DirectMirScalarProgramAppendExpression(
+        expressions, DirectMirScalarCfgExpressionSequenceForField(instruction, "expr1_graph"), 1,
+        instruction, uses, index, global_row, local_instruction, locals, types, wire,
+        local_offset, parameter_types, signature, callables, routine_instances,
+        caller_ordinal, logical_record, payload_free_enum, referenced_enum, use_offset,
+        require_all_uses, CompilerAbiLayoutBoolTypeName(), false, -1, false);
+    if !admission.valid {
+        if !failure.present { failure = admission.failure; }
+        expressions = admission.facts;
+        return false;
+    }
+    let guard_row: Int = expression_row + 1;
+    var guard_root: Int = -1;
+    if ArrayLength(admission.facts.graph_roots) == guard_row + 1 { guard_root = admission.facts.graph_roots[guard_row]; }
+    if ArrayLength(admission.facts.graph_starts) != guard_row + 1 ||
+        admission.facts.graph_starts[guard_row] != guard_start ||
+        guard_root != guard_start + admission.facts.graph_counts[guard_row] - 1 ||
+        admission.facts.node_types[guard_root] != CompilerAbiLayoutBoolTypeName() {
+        if !failure.present { failure = DirectMirScalarProgramExpressionAdmissionFailureAt("match-guard", guard_root); }
+        expressions = admission.facts;
+        return false;
+    }
+    let folded: DirectMirScalarProgramExpressionSet =
+        DirectMirScalarCfgMatchGuardFold(admission.facts, expression_row, condition, guard_root);
+    expressions = folded;
+    return true;
+}
+
+// Appends And(condition, guard_root) and folds the guard row into the case
+// row: one row per branch condition. The set arrives by value, so the fold
+// appends to arrays of its own.
+func DirectMirScalarCfgMatchGuardFold(
+    facts: DirectMirScalarProgramExpressionSet, expression_row: Int, condition: Int, guard_root: Int
+) -> DirectMirScalarProgramExpressionSet {
+    var kinds: Array<Int> = facts.node_kinds;
+    var node_types: Array<String> = facts.node_types;
+    var lefts: Array<Int> = facts.node_lefts;
+    var rights: Array<Int> = facts.node_rights;
+    var local_rows: Array<Int> = facts.node_local_rows;
+    var params: Array<Int> = facts.node_parameter_ordinals;
+    var members: Array<Int> = facts.node_member_ordinals;
+    var literals: Array<String> = facts.node_literals;
+    var callable_rows: Array<Int> = facts.node_callable_rows;
+    var runtime_ids: Array<Int> = facts.node_runtime_call_abi_ids;
+    let joined: Int = ArrayLength(kinds);
+    DirectMirScalarProgramAppendExpressionNode(
+        kinds, node_types, lefts, rights, local_rows, params, members,
+        literals, callable_rows, runtime_ids, DirectMirScalarProgramExprLogicalAnd(),
+        CompilerAbiLayoutBoolTypeName(), condition, guard_root, -1, -1, -1, "", -1, -1);
+    var global_rows: Array<Int> = facts.graph_global_rows;
+    var starts: Array<Int> = facts.graph_starts;
+    var counts: Array<Int> = facts.graph_counts;
+    var roots: Array<Int> = facts.graph_roots;
+    ArrayPop(global_rows); ArrayPop(starts); ArrayPop(counts); ArrayPop(roots);
+    ArraySet(counts, expression_row, joined + 1 - starts[expression_row]);
+    ArraySet(roots, expression_row, joined);
+    return DirectMirScalarProgramExpressionSet(
+        true, 0, global_rows, starts, counts, roots, kinds, node_types,
+        lefts, rights, local_rows, params, members, literals, callable_rows,
+        runtime_ids, facts.nary_operands);
+}
