@@ -234,8 +234,17 @@ done
 
 name=direct_mir_mixed_array_string_return
 fixture="$ROOT_DIR/tests/self_hosted/fixtures/$name.pgy"
+# A callee that only reads the field's length leaves the record with the
+# caller, which still retires the returned String Array; a callee that
+# returns one of its elements leaves that retirement unproved.
 sed -e 's/^func Main() -> Void {/func Observe(value: Rows) -> Void { Log(ArrayLength(value.labels)); }\n\nfunc Main() -> Void {/' \
     -e '/Log(ArrayLength(unchanged.labels));/a\    Observe(result);' \
+    "$fixture" > "$WORK_DIR/$name.observed-retirement.pgy"
+produce_mir "$name.observed-retirement" "$WORK_REL/$name.observed-retirement.pgy"
+printf 'borrowed\ncopied\n9\n0\n9\n' > "$WORK_DIR/$name.observed-retirement.expected"
+for backend in c llvm; do project_and_run "$name.observed-retirement" "$backend" 1; done
+sed -e 's/^func Main() -> Void {/func Observe(value: Rows) -> String { return value.labels[0]; }\n\nfunc Main() -> Void {/' \
+    -e '/Log(ArrayLength(unchanged.labels));/a\    Log(Observe(result));' \
     "$fixture" > "$WORK_DIR/$name.unproved-retirement.pgy"
 produce_mir "$name.unproved-retirement" "$WORK_REL/$name.unproved-retirement.pgy"
 

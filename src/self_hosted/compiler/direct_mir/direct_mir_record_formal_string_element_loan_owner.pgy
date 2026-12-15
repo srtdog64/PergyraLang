@@ -1,0 +1,77 @@
+// Whether a record formal lends an element of one of its Array<String> fields
+// past the statement that reads it. The caller's release recipe for the
+// record frees those elements, so descriptor preservation proves a record
+// formal only when each such element is observed or copied where it is read:
+// a length, a comparison, a fresh String, an owned push that copies it, a Log.
+// A return, a binding, a store, a plain push or a call argument can keep the
+// text past the call, so the caller keeps that record unreleased.
+import "scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "scalar_cfg/direct_mir_scalar_cfg_op_code_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_logical_record_fact_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_array_string_replacement_owner.pgy";
+import "../abi_layout_row_owner.pgy";
+
+// Whether a record type holds an Array<String> field, directly or through a
+// record field. A record nested past the depth bound counts as holding one.
+func DirectMirRecordHoldsStringArray(ref plan: DirectMirScalarCfgGraphPlan, type_name: String, depth: Int) -> Bool {
+    let record: Int = DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, type_name);
+    if record < 0 || depth >= 32 { return record >= 0; }
+    var field: Int = plan.program.logical_record.field_starts[record];
+    let end: Int = field + plan.program.logical_record.field_counts[record];
+    while field < end {
+        if plan.program.logical_record.field_types[field] == CompilerAbiLayoutArrayStringTypeName() ||
+            DirectMirRecordHoldsStringArray(plan, plan.program.logical_record.field_types[field], depth + 1) { return true; }
+        field = field + 1;
+    }
+    return false;
+}
+
+func DirectMirRecordFormalStringElementLoanLeavesRoutine(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, formal: Int
+) -> Bool {
+    var operation: Int = plan.routines.operation_starts[routine];
+    let operation_end: Int = operation + plan.routines.operation_counts[routine];
+    while operation < operation_end {
+        let kind: Int = plan.operation_kinds[operation];
+        let observed: Bool = kind == DirectMirScalarCfgOpExpressionLog() ||
+            kind == DirectMirScalarCfgOpExpressionStatement();
+        if DirectMirArrayStringElementLoanLeavesStatement(plan.program.expressions,
+                plan.program.operation_expression_rows[operation], formal, true, observed) ||
+            DirectMirArrayStringElementLoanLeavesStatement(plan.program.expressions,
+                plan.program.operation_secondary_expression_rows[operation], formal, true, false) { return true; }
+        operation = operation + 1;
+    }
+    var block: Int = plan.routines.block_starts[routine];
+    let block_end: Int = block + plan.routines.block_counts[routine];
+    while block < block_end {
+        if DirectMirArrayStringElementLoanLeavesStatement(plan.program.expressions,
+                plan.program.block_condition_expression_rows[block], formal, true, true) ||
+            DirectMirArrayStringElementLoanLeavesStatement(plan.program.expressions,
+                plan.program.block_return_expression_rows[block], formal, true, false) { return true; }
+        block = block + 1;
+    }
+    return false;
+}
+
+// Fills the caller's empty Array with one row per formal row of the program:
+// true for a record formal whose Array<String> field elements can leave their
+// statement. Filling a literal keeps the caller's ArrayDrop provenance.
+func DirectMirRecordFormalStringElementLoansFill(
+    ref plan: DirectMirScalarCfgGraphPlan, inout leaves: Array<Bool>
+) -> Void {
+    if ArrayLength(leaves) != 0 { Die("direct MIR record formal element loans need an empty Array"); }
+    while ArrayLength(leaves) < ArrayLength(plan.routines.parameter_types) { ArrayPush(leaves, false); }
+    var routine: Int = 0;
+    while routine < ArrayLength(plan.routines.parameter_counts) {
+        var ordinal: Int = 0;
+        while ordinal < plan.routines.parameter_counts[routine] {
+            let row: Int = plan.routines.parameter_starts[routine] + ordinal;
+            if row >= 0 && row < ArrayLength(leaves) &&
+                DirectMirRecordHoldsStringArray(plan, plan.routines.parameter_types[row], 0) {
+                leaves[row] = DirectMirRecordFormalStringElementLoanLeavesRoutine(plan, routine, ordinal);
+            }
+            ordinal = ordinal + 1;
+        }
+        routine = routine + 1;
+    }
+}

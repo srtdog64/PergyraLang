@@ -11,7 +11,8 @@ import "../../runtime_value_call_abi_identity_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_op_code_owner.pgy";
 
 // Whether `node` reads an element of the local (through in-place transforms,
-// which return the same descriptor).
+// which return the same descriptor). An element of a formal is also read
+// through a field path of a record formal: the caller's record owns it.
 func DirectMirArrayStringElementRead(
     ref expressions: DirectMirScalarProgramExpressionSet, node: Int, row: Int, formal: Bool
 ) -> Bool {
@@ -20,7 +21,8 @@ func DirectMirArrayStringElementRead(
          expressions.node_kinds[node] != DirectMirScalarProgramExprSliceStringIndex()) { return false; }
     var source: Int = expressions.node_lefts[node];
     while source >= 0 && source < ArrayLength(expressions.node_kinds) &&
-            DirectMirScalarProgramArrayTransformNodeReady(expressions, source) {
+            (DirectMirScalarProgramArrayTransformNodeReady(expressions, source) || (formal &&
+                expressions.node_kinds[source] == DirectMirScalarProgramExprLogicalRecordMember())) {
         source = expressions.node_lefts[source];
     }
     if source < 0 || source >= ArrayLength(expressions.node_kinds) { return false; }

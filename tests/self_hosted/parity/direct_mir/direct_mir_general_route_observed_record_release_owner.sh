@@ -3,14 +3,22 @@
 # Array<Int> made by Clone, and a record lent to a by-value formal that only
 # reads it. MIR proves the read: each field read yields a value without
 # storage, or an Array or record whose own uses only observe it or lend it to
-# another such formal.
+# another such formal. An element of an Array<String> field is the caller's
+# String: the callee may only observe or copy it in the statement that reads
+# it (a length, a comparison, a Concat, a Log).
 # Each positive runs on native C/LLVM, the default C/LLVM routes and the
 # general emitter's C backend with the same stdout, and the general emitter's
 # C and LLVM run under ASan with no memory error and no leak.
 # Each falsifier hands the record to a callee that grows its array through a
-# local, binds a field to a local, or stores the record in its result. The
-# caller must keep that record alive, so the release stays withheld: each one
-# runs under ASan with no memory error and lists the leak it keeps.
+# local, binds a field to a local, or stores the record in its result, or
+# that returns, stores or pushes elsewhere an element of its Array<String>
+# field. The caller must keep that record alive, so the release stays
+# withheld: each one runs under ASan with no memory error and lists the leak
+# it keeps. The element falsifiers build the record in a routine that ends
+# before the element is read: releasing the record there frees the returned
+# or stored element before Main reads it. The general route copies a String
+# it pushes, so the pushed falsifier holds the fail-closed side: the proof
+# counts any plain push of an element as leaving.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -303,6 +311,214 @@ func Main() -> Int {
 }
 PGY
 
+# A Leaf holds an Array<String> whose elements are fresh Strings; the record
+# releases them with its names.
+LEAF_SOURCE='struct Leaf {
+    rows: Array<Int>;
+    names: Array<String>;
+}
+
+func MakeLeaf(seed: Int, size: Int) -> Leaf {
+    var rows: Array<Int> = [];
+    var names: Array<String> = [];
+    var i: Int = 0;
+    while i < size {
+        ArrayPush(rows, seed + i);
+        ArrayPushOwnedString(names, Concat("n", ToString(seed + i)));
+        i = i + 1;
+    }
+    return Leaf(rows, names);
+}
+'
+# Four record levels above the Leaf.
+TREE_SOURCE='struct Pair {
+    left: Leaf;
+    right: Leaf;
+}
+
+struct Branch {
+    pair: Pair;
+    extra: Array<Int>;
+}
+
+struct Root {
+    first: Branch;
+    second: Branch;
+    flag: Bool;
+}
+
+func MakePair(seed: Int, size: Int) -> Pair {
+    return Pair(MakeLeaf(seed, size), MakeLeaf(seed + 100, size));
+}
+
+func MakeBranch(seed: Int, size: Int) -> Branch {
+    var extra: Array<Int> = [seed];
+    ArrayPush(extra, seed * 2);
+    return Branch(MakePair(seed, size), extra);
+}
+
+func MakeRoot(seed: Int, size: Int) -> Root {
+    return Root(MakeBranch(seed, size), MakeBranch(seed + 1000, size), true);
+}
+'
+
+# Readers count, compare, log and Concat the record's String elements.
+{ printf '%s\n' "$LEAF_SOURCE"; cat <<'PGY'
+func NameCount(leaf: Leaf) -> Int {
+    return ArrayLength(leaf.names);
+}
+
+func HasFirst(leaf: Leaf) -> Bool {
+    return leaf.names[0] == "n1";
+}
+
+func Label(leaf: Leaf) -> String {
+    Log(leaf.names[1]);
+    return Concat(leaf.names[0], "!");
+}
+
+func Main() -> Int {
+    let leaf: Leaf = MakeLeaf(1, 4);
+    Log(NameCount(leaf));
+    if HasFirst(leaf) { Log(1); }
+    let label: String = Label(leaf);
+    Log(label);
+    Log(leaf.names[2]);
+    return 0;
+}
+PGY
+} >"$WORK_DIR/record_string_field_observed.pgy"
+
+# A four-level tree read through three call layers, down to Leaf reads of
+# its rows and the length of its names.
+{ printf '%s\n%s\n' "$LEAF_SOURCE" "$TREE_SOURCE"; cat <<'PGY'
+func LeafSum(leaf: Leaf) -> Int {
+    var sum: Int = 0;
+    var i: Int = 0;
+    while i < ArrayLength(leaf.rows) {
+        sum = sum + leaf.rows[i];
+        i = i + 1;
+    }
+    return sum + ArrayLength(leaf.names);
+}
+
+func PairSum(pair: Pair) -> Int {
+    return LeafSum(pair.left) + LeafSum(pair.right);
+}
+
+func BranchSum(branch: Branch) -> Int {
+    return PairSum(branch.pair) + branch.extra[1];
+}
+
+func RootSum(root: Root) -> Int {
+    return BranchSum(root.first) + BranchSum(root.second);
+}
+
+func Main() -> Int {
+    let root: Root = MakeRoot(1, 4);
+    Log(RootSum(root));
+    Log(RootSum(root));
+    Log(root.second.pair.right.rows[3]);
+    if root.first.pair.left.names[2] != "n3" { return 1; }
+    return 0;
+}
+PGY
+} >"$WORK_DIR/record_string_tree_read.pgy"
+
+# The tree is built on every pass and released on continue, break and the
+# early return.
+{ printf '%s\n%s\n' "$LEAF_SOURCE" "$TREE_SOURCE"; cat <<'PGY'
+func Probe(root: Root) -> Int {
+    return root.first.pair.left.rows[0] + root.second.pair.right.rows[1] + ArrayLength(root.second.pair.left.names);
+}
+
+func Run(rounds: Int, stop: Int) -> Int {
+    var sum: Int = 0;
+    var i: Int = 0;
+    while i < rounds {
+        let root: Root = MakeRoot(i, 3);
+        i = i + 1;
+        if i % 3 == 0 { continue; }
+        if i == stop { return sum; }
+        sum = sum + Probe(root);
+        if sum > 100000 { break; }
+    }
+    return sum;
+}
+
+func Main() -> Int {
+    Log(Run(0, 5));
+    Log(Run(10, 99));
+    Log(Run(200, 150));
+    Log(Run(200, 999));
+    return 0;
+}
+PGY
+} >"$WORK_DIR/record_string_tree_loop.pgy"
+
+# Falsifier: the callee returns an element of the record's String Array.
+{ printf '%s\n' "$LEAF_SOURCE"; cat <<'PGY'
+func FirstName(leaf: Leaf) -> String {
+    return leaf.names[0];
+}
+
+func Remember(seed: Int) -> String {
+    let leaf: Leaf = MakeLeaf(seed, 3);
+    return FirstName(leaf);
+}
+
+func Main() -> Int {
+    let first: String = Remember(5);
+    Log(first);
+    return 0;
+}
+PGY
+} >"$WORK_DIR/record_string_name_returned.pgy"
+
+# Falsifier: the callee stores an element in the record it returns.
+{ printf '%s\n' "$LEAF_SOURCE"; cat <<'PGY'
+struct Tag {
+    name: String;
+}
+
+func TagOf(leaf: Leaf) -> Tag {
+    return Tag(leaf.names[0]);
+}
+
+func Remember(seed: Int) -> Tag {
+    let leaf: Leaf = MakeLeaf(seed, 3);
+    return TagOf(leaf);
+}
+
+func Main() -> Int {
+    let tag: Tag = Remember(5);
+    Log(tag.name);
+    return 0;
+}
+PGY
+} >"$WORK_DIR/record_string_name_stored.pgy"
+
+# Falsifier: the callee pushes an element into its caller's Array.
+{ printf '%s\n' "$LEAF_SOURCE"; cat <<'PGY'
+func Keep(leaf: Leaf, inout kept: Array<String>) -> Int {
+    ArrayPush(kept, leaf.names[0]);
+    return ArrayLength(kept);
+}
+
+func Collect(seed: Int, inout kept: Array<String>) -> Int {
+    let leaf: Leaf = MakeLeaf(seed, 3);
+    return Keep(leaf, kept);
+}
+
+func Main() -> Int {
+    var kept: Array<String> = [];
+    Log(Collect(5, kept));
+    Log(kept[0]);
+    return 0;
+}
+PGY
+} >"$WORK_DIR/record_string_name_pushed.pgy"
+
 leg_flags() {
     case "$1" in
         native-c) echo "--native-pipeline --backend=c" ;;
@@ -337,13 +553,15 @@ compile() {
     return "$status"
 }
 
-# The leak each falsifier keeps because its caller does not release the
-# record. Every other program leaks nothing.
+# The leak each falsifier keeps under both ASan runs because its caller
+# does not release the record. Every other program leaks nothing.
 known_leak() {
     case "$1" in
-        record_grown_by_callee:asan | record_grown_by_callee:llvm-asan) printf '%s' '48 byte(s) leaked in 2 allocation(s).' ;;
-        record_field_bound_by_callee:asan | record_field_bound_by_callee:llvm-asan) printf '%s' '12 byte(s) leaked in 1 allocation(s).' ;;
-        record_stored_by_callee:asan | record_stored_by_callee:llvm-asan) printf '%s' '8 byte(s) leaked in 1 allocation(s).' ;;
+        record_grown_by_callee) printf '%s' '48 byte(s) leaked in 2 allocation(s).' ;;
+        record_field_bound_by_callee) printf '%s' '12 byte(s) leaked in 1 allocation(s).' ;;
+        record_stored_by_callee) printf '%s' '8 byte(s) leaked in 1 allocation(s).' ;;
+        record_string_name_returned | record_string_name_stored) printf '%s' '57 byte(s) leaked in 5 allocation(s).' ;;
+        record_string_name_pushed) printf '%s' '60 byte(s) leaked in 6 allocation(s).' ;;
     esac
 }
 
@@ -387,7 +605,7 @@ expect_run() {
         cmp -s "$WORK_DIR/$name.expected" "$WORK_DIR/$name-$run.out" || fail "$name printed other output under $run"
         leak="$(grep -E '^SUMMARY: AddressSanitizer: [0-9]+ byte' "$WORK_DIR/$name-$run.err" |
             sed -E 's/^SUMMARY: AddressSanitizer: //' || true)"
-        listed="$(known_leak "$name:$run")"
+        listed="$(known_leak "$name")"
         [[ "$leak" == "$listed" ]] || { cat "$WORK_DIR/$name-$run.err" >&2
             fail "$name: $run leak '$leak' differs from the listed '$listed'"; }
     done
@@ -403,5 +621,11 @@ expect_run layered_clone_chain $'40\n2\n1'
 expect_run record_grown_by_callee '3'
 expect_run record_field_bound_by_callee $'6\n4'
 expect_run record_stored_by_callee '5'
+expect_run record_string_field_observed $'4\n1\nn2\nn1!\nn3'
+expect_run record_string_tree_read $'10860\n10860\n1104'
+expect_run record_string_tree_loop $'0\n7788\n100450\n100450'
+expect_run record_string_name_returned 'n5'
+expect_run record_string_name_stored 'n5'
+expect_run record_string_name_pushed $'1\nn5'
 
-echo "[$LABEL] PASS: 7 programs release on the general route with no leak; 3 falsifiers keep their record alive"
+echo "[$LABEL] PASS: 10 programs release on the general route with no leak; 6 falsifiers keep their record alive"
