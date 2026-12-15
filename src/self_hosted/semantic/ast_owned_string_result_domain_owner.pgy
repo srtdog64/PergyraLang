@@ -42,6 +42,27 @@ struct SemanticAstOwnedStringDomainExposureFacts {
     string_written_source_syntax_ids: Array<Int>;
 }
 
+// Functions whose String result never borrows storage an argument reaches,
+// built by ast_collection/ast_collection_fresh_string_result_plan_owner.pgy.
+struct SemanticAstFreshStringResultPlan {
+    ok: Bool;
+    functions: HashMap<String, Int>;
+    // Locals UnwrapOption may read back (ast_collection_option_payload_loan_owner).
+    fixed_locals: Array<Bool>;
+    // The static returns the plan copies where they are returned, in function
+    // and statement order, and the same expression nodes as keys.
+    static_return_copies: Array<Int>;
+    static_return_copy_keys: HashMap<String, Int>;
+}
+
+func SemanticAstFreshStringResultPlanEmpty() -> SemanticAstFreshStringResultPlan {
+    let functions: HashMap<String, Int> = MapNew();
+    let fixed: Array<Bool> = [];
+    let copies: Array<Int> = [];
+    let keys: HashMap<String, Int> = MapNew();
+    return SemanticAstFreshStringResultPlan(false, functions, fixed, copies, keys);
+}
+
 struct SemanticAstOwnedStringResultFacts {
     ok: Bool;
     function_syntax_ids: Array<Int>;
@@ -50,13 +71,17 @@ struct SemanticAstOwnedStringResultFacts {
     allocator_formal_ordinals: Array<Int>;
     writes: SemanticAstOwnedStringLocalReassignmentFacts;
     domain_exposures: SemanticAstOwnedStringDomainExposureFacts;
+    // Built before the domain rows, which count its static return copies as
+    // owned; the collection ownership verdict reads the same plan.
+    fresh_results: SemanticAstFreshStringResultPlan;
 }
 
 func SemanticAstOwnedStringResultFactsEmpty() -> SemanticAstOwnedStringResultFacts {
     let rows: Array<Int> = [];
     return SemanticAstOwnedStringResultFacts(false, rows, rows, rows, rows,
         SemanticAstOwnedStringLocalReassignmentFacts(false, rows, rows),
-        SemanticAstOwnedStringDomainExposureFacts(false, rows, rows, rows, rows));
+        SemanticAstOwnedStringDomainExposureFacts(false, rows, rows, rows, rows),
+        SemanticAstFreshStringResultPlanEmpty());
 }
 
 func SemanticAstOwnedStringResultDomainForFunction(

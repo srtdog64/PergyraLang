@@ -1,7 +1,10 @@
 // Stable returned allocation domains over resolved source identities.
 // All returns must have one exact domain. Completed/current/exclusive lifetime
 // and actual formal-to-literal materialization remain separate obligations.
+// A static return the fresh String result plan copies where it is returned is
+// owned; the plan is built first and carried for the ownership verdict.
 import "ast_owned_string_expression_domain_owner.pgy";
+import "ast_collection/ast_collection_static_string_return_clone_owner.pgy";
 
 func SemanticAstFunctionStringResultAllocationDomain(
     ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
@@ -25,9 +28,12 @@ func SemanticAstFunctionStringResultAllocationDomain(
             let root: Option<Int> = SemanticAstExpressionGraphRootForNode(
                 surfaces, statements.node_ids[row], AstExpressionLaneAtom());
             if !IsSome(root) { return SemanticAstOwnedStringDomainUnknown(); }
-            let actual: SemanticAstOwnedStringAllocationDomain = SemanticAstOwnedStringExpressionAllocationDomain(
-                artifact, signatures, locals, initializer_types, surfaces, facts.writes, facts.domain_exposures,
-                facts, numeric, function_id, statements.node_ids[row], AstExpressionLaneAtom(), UnwrapOption(root), 0);
+            var actual: SemanticAstOwnedStringAllocationDomain = SemanticAstOwnedStringDomainHeapOrNull();
+            if !MapHas(facts.fresh_results.static_return_copy_keys, ToString(UnwrapOption(root))) {
+                actual = SemanticAstOwnedStringExpressionAllocationDomain(
+                    artifact, signatures, locals, initializer_types, surfaces, facts.writes, facts.domain_exposures,
+                    facts, numeric, function_id, statements.node_ids[row], AstExpressionLaneAtom(), UnwrapOption(root), 0);
+            }
             if actual.kind == 0 || (saw_return && !SemanticAstOwnedStringDomainsEqual(domain, actual)) {
                 return SemanticAstOwnedStringDomainUnknown();
             }
@@ -67,11 +73,17 @@ func SemanticAstOwnedStringResultFactsFromResolvedFacts(
         SemanticAstOwnedStringDomainExposureFactsFromResolvedFacts(
             artifact, signatures, locals, initializer_types, surfaces, call_roots);
     var facts: SemanticAstOwnedStringResultFacts =
-        SemanticAstOwnedStringResultFacts(false, ids, kinds, parameters, ordinals, writes, exposures);
+        SemanticAstOwnedStringResultFacts(false, ids, kinds, parameters, ordinals, writes, exposures,
+            SemanticAstFreshStringResultPlanEmpty());
     if !signatures.ok || !locals.ok || !initializer_types.ok || !surfaces.ok || !statements.ok ||
         !writes.ok || !exposures.ok || !SemanticAstNumericStringAllocationCallsReady(numeric_string_allocations) ||
         ArrayLength(initializer_types.inferred_type_names) != ArrayLength(locals.node_ids) { return facts; }
     facts.ok = true;
+    // The plan reads only the writes and the domain exposures.
+    var fresh_results: SemanticAstFreshStringResultPlan = SemanticAstFreshStringResultPlanFromResolvedFacts(
+        artifact, signatures, locals, initializer_types, surfaces, statements, assignments, facts);
+    SemanticAstFreshStringResultStaticReturnCopiesSelect(signatures, surfaces, statements, fresh_results);
+    facts.fresh_results = fresh_results;
     var remaining: Int = ArrayLength(signatures.function_node_ids);
     var changed: Bool = true;
     while changed && remaining > 0 {

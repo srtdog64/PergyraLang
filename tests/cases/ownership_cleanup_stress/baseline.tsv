@@ -72,3 +72,7 @@ s14_shared_parts_clone	default-c	REFUSED	0	0
 s14_shared_parts_clone	default-llvm	REFUSED	0	0
 s14_shared_parts_clone	general-c	REFUSED	0	0
 s14_shared_parts_clone	general-llvm	REFUSED	0	0
+s15_static_return_text	default-c	LEAK	3037	696
+s15_static_return_text	default-llvm	LEAK	3037	696
+s15_static_return_text	general-c	LEAK	3037	696
+s15_static_return_text	general-llvm	LEAK	3037	696

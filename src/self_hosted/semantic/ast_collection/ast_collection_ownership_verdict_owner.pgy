@@ -462,9 +462,7 @@ func SemanticAstCollectionOwnershipVerdictFromResolvedFactsWithFormalEffects(
                 aggregate_release_plan.diagnostic_reason),
             aggregate_release_plan.diagnostic_syntax_id, -1);
     }
-    let fresh_string_results: SemanticAstFreshStringResultPlan = SemanticAstFreshStringResultPlanFromResolvedFacts(
-        artifact, signatures, locals, initializer_types, surfaces, statements, assignments, owned_string_results);
-    if !fresh_string_results.ok {
+    if !owned_string_results.fresh_results.ok {
         return SemanticAstCollectionOwnershipVerdictError("ast_artifact_invalid",
             SemanticError1("ast_artifact_invalid", "owner", "collection_fresh_string_result_plan"), -1, -1);
     }
@@ -498,7 +496,7 @@ func SemanticAstCollectionOwnershipVerdictFromResolvedFactsWithFormalEffects(
         statements, assignments, formal_effects,
         compiler_clone_nodes, owned_string_store_nodes,
         body_termination,
-        owned_result_plan, fresh_string_results,
+        owned_result_plan, owned_string_results.fresh_results,
         definitions, storage, moved_use, element_requirements, list_releases, field_requirements,
         ownership, dispositions, origins, transition_states, origin_syntax_ids,
         source_binding_syntax_ids, member_path_starts, member_path_counts,
@@ -512,8 +510,7 @@ func SemanticAstCollectionOwnershipVerdictFromResolvedFactsWithFormalEffects(
     if verdict.ok {
         SemanticAstCollectionConstructorHandOffApply(artifact, locals, definitions, call_effects,
             surfaces, call_handoff, verdict);
-        SemanticAstStaticStringReturnClones(signatures, surfaces, statements,
-            fresh_string_results, verdict);
+        SemanticAstStaticStringReturnClones(owned_string_results.fresh_results, verdict);
     }
     // The copy plan rows join the ledger once every Clone is selected.
     if verdict.ok && !SemanticAstCollectionCallHandoffLedgerAppendClones(

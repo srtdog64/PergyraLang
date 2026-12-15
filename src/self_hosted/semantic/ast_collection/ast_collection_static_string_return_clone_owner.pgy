@@ -4,8 +4,10 @@
 // (collection_ownership_fact_owned_string_results.c): once every owned source
 // is proven fresh, each static return is copied where it is returned, so the
 // caller always owns the result. The fresh String result plan proves the
-// owned sources; this owner selects the static return roots to copy and adds
-// them to the verdict's compiler Clone landings.
+// owned sources. Its static return copies are selected once, when the String
+// result domains are built (ast_owned_string_result_fact_owner.pgy): the
+// domains count them as owned, and the collection ownership verdict lands a
+// compiler Clone at each of the same roots.
 import "../ast_signature_fact_owner.pgy";
 import "../ast_statement_fact_owner.pgy";
 import "../ast_expression/ast_expression_graph_view_owner.pgy";
@@ -15,7 +17,7 @@ import "ast_collection_indexed_string_borrow_call_result_owner.pgy";
 import "ast_collection_fresh_string_result_plan_owner.pgy";
 import "ast_collection_ownership_verdict_schema_owner.pgy";
 
-// The value return roots of one planned function, or empty when it has none.
+// The value return roots of one function, or empty when it has none.
 func SemanticAstStaticStringReturnRoots(
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref statements: SemanticAstStatementFacts, function_id: Int
 ) -> Array<Int> {
@@ -25,8 +27,7 @@ func SemanticAstStaticStringReturnRoots(
     var row: Int = range.start;
     while row < range.end {
         if statements.kind_tags[row] == TypedAstKindValueReturnStmtTag() {
-            let root: Option<Int> = SemanticAstExpressionGraphRootForNode(
-                surfaces, statements.node_ids[row], AstExpressionLaneAtom());
+            let root: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, statements.node_ids[row], AstExpressionLaneAtom());
             if IsSome(root) { ArrayPush(roots, UnwrapOption(root)); }
         }
         row = row + 1;
@@ -48,15 +49,13 @@ func SemanticAstStaticStringReturn(
     return IsSome(target) && MapHas(static_only, ToString(UnwrapOption(target)));
 }
 
-// Appends to the verdict's compiler Clone landings the static return roots
-// of every planned function that also returns an owned value; a root already
-// selected is not repeated.
-func SemanticAstStaticStringReturnClones(
+// Records the static return roots of every planned function that also
+// returns an owned value. Return roots are distinct syntax nodes. A plan
+// that is not ok has no functions, so it selects none.
+func SemanticAstFreshStringResultStaticReturnCopiesSelect(
     ref signatures: SemanticAstFunctionSignatureFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
-    ref statements: SemanticAstStatementFacts, ref plan: SemanticAstFreshStringResultPlan,
-    inout verdict: SemanticAstCollectionOwnershipVerdict
+    ref statements: SemanticAstStatementFacts, inout plan: SemanticAstFreshStringResultPlan
 ) -> Void {
-    if !plan.ok { return; }
     var static_only: HashMap<String, Int> = MapNew();
     var row: Int = 0;
     while row < ArrayLength(signatures.function_node_ids) {
@@ -74,12 +73,6 @@ func SemanticAstStaticStringReturnClones(
         }
         row = row + 1;
     }
-    var already: HashMap<String, Int> = MapNew();
-    row = 0;
-    while row < ArrayLength(verdict.compiler_clone_expression_node_ids) {
-        MapSet(already, ToString(verdict.compiler_clone_expression_node_ids[row]), 1);
-        row = row + 1;
-    }
     row = 0;
     while row < ArrayLength(signatures.function_node_ids) {
         let function_id: Int = signatures.function_node_ids[row];
@@ -88,21 +81,37 @@ func SemanticAstStaticStringReturnClones(
             var owned: Bool = false;
             var index: Int = 0;
             while index < ArrayLength(roots) {
-                if !SemanticAstStaticStringReturn(surfaces.expression_graph, static_only, roots[index]) {
-                    owned = true;
-                }
+                if !SemanticAstStaticStringReturn(surfaces.expression_graph, static_only, roots[index]) { owned = true; }
                 index = index + 1;
             }
             index = 0;
             while owned && index < ArrayLength(roots) {
-                let root: Int = roots[index];
-                if SemanticAstStaticStringReturn(surfaces.expression_graph, static_only, root) &&
-                    !MapHas(already, ToString(root)) {
-                    ArrayPush(verdict.compiler_clone_expression_node_ids, root);
-                    MapSet(already, ToString(root), 1);
+                if SemanticAstStaticStringReturn(surfaces.expression_graph, static_only, roots[index]) {
+                    ArrayPush(plan.static_return_copies, roots[index]);
+                    MapSet(plan.static_return_copy_keys, ToString(roots[index]), 1);
                 }
                 index = index + 1;
             }
+        }
+        row = row + 1;
+    }
+}
+
+
+// Appends the plan's static return copies to the verdict's compiler Clone
+// landings; a root already selected is not repeated.
+func SemanticAstStaticStringReturnClones(
+    ref plan: SemanticAstFreshStringResultPlan, inout verdict: SemanticAstCollectionOwnershipVerdict
+) -> Void {
+    var already: HashMap<String, Int> = MapNew();
+    var row: Int = 0;
+    while row < ArrayLength(verdict.compiler_clone_expression_node_ids) {
+        MapSet(already, ToString(verdict.compiler_clone_expression_node_ids[row]), 1); row = row + 1;
+    }
+    row = 0;
+    while row < ArrayLength(plan.static_return_copies) {
+        if !MapHas(already, ToString(plan.static_return_copies[row])) {
+            ArrayPush(verdict.compiler_clone_expression_node_ids, plan.static_return_copies[row]);
         }
         row = row + 1;
     }

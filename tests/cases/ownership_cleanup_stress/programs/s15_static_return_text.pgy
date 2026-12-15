@@ -1,0 +1,47 @@
+// Stress 15: a String function that returns fresh text on one path and a
+// literal, or a call that returns only literals, on another. The literal is
+// copied where it is returned, so every call hands its caller owned text
+// (native: collection_ownership_fact_owned_string_results.c). A local or
+// inout Array that stores such results owns them and frees them with itself.
+// A route that stored them as loans would leak every one, and a route that
+// freed a literal would crash.
+func Fixed() -> String {
+    return "fixed";
+}
+
+func Label(kind: Int) -> String {
+    if kind == 0 { return "none"; }
+    return Concat("k", ToString(kind));
+}
+
+func Pick(kind: Int) -> String {
+    if kind > 2 { return Fixed(); }
+    return Label(kind);
+}
+
+func Fill(inout names: Array<String>, count: Int) -> Void {
+    var i: Int = 0;
+    while i < count {
+        ArrayPush(names, Pick(i));
+        i = i + 1;
+    }
+}
+
+func Main() -> Int {
+    var sum: Int = 0;
+    var i: Int = 0;
+    while i < 200 {
+        var xs: Array<String> = [];
+        ArrayPush(xs, Label(i % 3));
+        ArrayPush(xs, Pick(i % 5));
+        ArraySet(xs, 0, Pick((i + 1) % 5));
+        var names: Array<String> = [];
+        Fill(names, i % 6);
+        sum = sum + ArrayLength(xs) + StringLength(xs[0]) + StringLength(xs[1]) + ArrayLength(names);
+        if ArrayLength(names) > 0 { sum = sum + StringLength(names[0]); }
+        i = i + 1;
+    }
+    Log(sum);
+    Log(Pick(4));
+    return 0;
+}

@@ -8,6 +8,7 @@
 // element read, a member access, ToString or Clone of a String, or anything
 // else leaves the function out, as does an assignment in it whose target does
 // not resolve. Bounded fixed point, as the fresh owned Array<String> plan.
+// Its static return copies come from ast_collection_static_string_return_clone_owner.pgy.
 import "../ast_assignment_fact_owner.pgy";
 import "../ast_declared_runtime_call_identity_owner.pgy";
 import "../ast_local_binding_identity_owner.pgy";
@@ -17,13 +18,6 @@ import "../call_handoff_rule_projection_owner.pgy";
 import "ast_collection_ownership_identity_owner.pgy";
 import "ast_collection_indexed_string_borrow_call_result_owner.pgy";
 import "ast_collection_option_payload_loan_owner.pgy";
-
-struct SemanticAstFreshStringResultPlan {
-    ok: Bool;
-    functions: HashMap<String, Int>;
-    // Locals UnwrapOption may read back (ast_collection_option_payload_loan_owner).
-    fixed_locals: Array<Bool>;
-}
 
 // The String locals a return may read, and their definitions' value roots.
 struct SemanticAstFreshStringResultLocals {
@@ -162,9 +156,7 @@ func SemanticAstFreshStringResultPlanFromResolvedFacts(
     ref statements: SemanticAstStatementFacts, ref assignments: SemanticAstAssignmentFacts,
     ref owned_string_results: SemanticAstOwnedStringResultFacts
 ) -> SemanticAstFreshStringResultPlan {
-    let functions: HashMap<String, Int> = MapNew();
-    let unfixed: Array<Bool> = [];
-    var plan: SemanticAstFreshStringResultPlan = SemanticAstFreshStringResultPlan(false, functions, unfixed);
+    var plan: SemanticAstFreshStringResultPlan = SemanticAstFreshStringResultPlanEmpty();
     if !signatures.ok || !surfaces.ok || !statements.ok || !assignments.ok || !owned_string_results.domain_exposures.ok ||
         !SemanticAstLocalBindingIdentityRowsReady(locals, initializer_types.inferred_type_names) {
         return plan;
@@ -199,4 +191,3 @@ func SemanticAstFreshStringResultPlanFromResolvedFacts(
     }
     return plan;
 }
-
