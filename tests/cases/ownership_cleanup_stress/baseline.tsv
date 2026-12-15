@@ -53,9 +53,9 @@ s09_defer_exits	default-llvm	REFUSED	0	0
 s09_defer_exits	general-c	REFUSED	0	0
 s09_defer_exits	general-llvm	REFUSED	0	0
 s10_handoff_matrix	default-c	LEAK	8000	500
-s10_handoff_matrix	default-llvm	LEAK	3200	400
-s10_handoff_matrix	general-c	LEAK	3200	400
-s10_handoff_matrix	general-llvm	LEAK	3200	400
+s10_handoff_matrix	default-llvm	LEAK	1600	200
+s10_handoff_matrix	general-c	LEAK	1600	200
+s10_handoff_matrix	general-llvm	LEAK	1600	200
 s11_string_field_reader	default-c	LEAK	13470	1400
 s11_string_field_reader	default-llvm	CLEAN	0	0
 s11_string_field_reader	general-c	CLEAN	0	0

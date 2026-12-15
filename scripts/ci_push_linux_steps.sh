@@ -86,6 +86,7 @@ if [[ "$PGY_CI_PUSH_LINUX_RUN_CORE" == "1" ]]; then
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_general_route_defer_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_general_route_observed_record_release_owner.sh'
     run 'bash tests/self_hosted/parity/ownership/ownership_cleanup_stress_owner.sh'
+    run 'bash tests/self_hosted/parity/direct_mir/direct_mir_general_route_moved_record_formal_release_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_mutable_declaration_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/default_route_native_runtime_parity_owner.sh'
     run 'bash tests/self_hosted/parity/mir/json_projection_output_lifetime.sh'

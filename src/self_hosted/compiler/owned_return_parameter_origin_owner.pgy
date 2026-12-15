@@ -434,7 +434,7 @@ func DirectMirOwnedAppendFormalExitRetirements(
 func DirectMirOwnedEmptyResultEntryRecipe(
     ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>,
     ref blocked: Array<Bool>, ref result_recipes: Array<Int>, ref result_parameters: Array<Int>,
-    graph: Int, target: Int, ordinal: Int, inout release: DirectMirOwnedStorageReleasePlan
+    ref moved_formals: Array<Bool>, graph: Int, target: Int, ordinal: Int, inout release: DirectMirOwnedStorageReleasePlan
 ) -> Int {
     let operation: Int = definitions[target];
     if operation < 0 || plan.program.operation_expression_rows[operation] != graph { return -1; }
@@ -451,9 +451,9 @@ func DirectMirOwnedEmptyResultEntryRecipe(
     let local_row: Int = plan.program.expressions.node_local_rows[source];
     if DirectMirStorageAggregateSingleUseDefinition(
             plan, caller, block, local_row, operation, graph) < 0 { return -1; }
-    var origins: Array<Int> = [];
+    var origins: Array<Int> = []; var frames: Array<Int> = [];
     return DirectMirOwnedStorageRecipe(plan, definitions, blocked, result_recipes,
-        result_parameters, caller, source, true, 0, origins, release);
+        result_parameters, moved_formals, caller, source, true, 0, frames, origins, release);
 }
 
 func DirectMirOwnedEmptyResultRecipeReady(
@@ -509,7 +509,7 @@ func DirectMirOwnedAttachedResultRetirementReady(
     ref result_parameters: Array<Int>, ref owned_rebinds: Array<Int>,
     ref graph_definitions: Array<Int>, inout local_recipes: Array<Int>, inout modes: Array<Int>,
     ref transferred: Array<Bool>,
-    ref definitions: Array<Int>, ref blocked: Array<Bool>, ref result_recipes: Array<Int>,
+    ref definitions: Array<Int>, ref blocked: Array<Bool>, ref result_recipes: Array<Int>, ref moved_formals: Array<Bool>,
     ref empty_exits: Array<Int>, ref preserving: HashMap<String, Int>, inout release: DirectMirOwnedStorageReleasePlan,
     inout returning_rebinds: Array<Bool>,
     inout retirements: Array<DirectMirOwnedFormalExitRetirement>
@@ -591,10 +591,10 @@ func DirectMirOwnedAttachedResultRetirementReady(
                             preserving, caller, target, returning_rebinds);
                         if seed < 0 { return false; }
                         let seed_graph: Int = plan.program.operation_expression_rows[seed];
-                        var origins: Array<Int> = [];
+                        var origins: Array<Int> = []; var frames: Array<Int> = [];
                         let recipe: Int = DirectMirOwnedStorageRecipe(plan, definitions, blocked, result_recipes,
-                            result_parameters, caller, plan.program.expressions.graph_roots[seed_graph], true,
-                            0, origins, release);
+                            result_parameters, moved_formals, caller, plan.program.expressions.graph_roots[seed_graph], true,
+                            0, frames, origins, release);
                         if recipe < 0 || release.modes[recipe] != 4 ||
                             !DirectMirOwnedEmptyResultRecipeReady(release, recipe) ||
                             (local_recipes[target] >= 0 && !DirectMirOwnedStorageReleaseEqual(
@@ -611,7 +611,7 @@ func DirectMirOwnedAttachedResultRetirementReady(
                     var recipe: Int = rebound;
                     if recipe < 0 {
                         recipe = DirectMirOwnedEmptyResultEntryRecipe(plan, definitions, blocked, result_recipes,
-                            result_parameters, graph, target, parameter, release);
+                            result_parameters, moved_formals, graph, target, parameter, release);
                     }
                     let previous: Int = discarded_entry_recipes[callee];
                     if recipe < 0 || !DirectMirOwnedEmptyResultRecipeReady(release, recipe) ||

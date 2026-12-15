@@ -6,6 +6,43 @@ struct DirectMirOwnedResultLifetimes {
     let recipes: Array<Int>;
 }
 
+// Join two return recipes when an exit returns a proved-empty Array<String>.
+func DirectMirOwnedStorageReleaseMerge(inout release: DirectMirOwnedStorageReleasePlan,
+    left: Int, right: Int) -> Int {
+    if left == right { return left; }
+    if left < 0 || right < 0 || release.types[left] != release.types[right] ||
+        release.child_counts[left] != release.child_counts[right] { return -1; }
+    if release.modes[left] != release.modes[right] {
+        if release.modes[left] == 5 && release.empty_string_arrays[left] && release.modes[right] == 6 { return right; }
+        if release.modes[right] == 5 && release.empty_string_arrays[right] && release.modes[left] == 6 { return left; }
+        return -1;
+    }
+    let count: Int = release.child_counts[left];
+    if count == 0 {
+        if release.empty_string_arrays[left] && !release.empty_string_arrays[right] { return right; }
+        return left;
+    }
+    var children: Array<Int> = [];
+    var same_left: Bool = true;
+    var same_right: Bool = true;
+    var child: Int = 0;
+    while child < count {
+        let left_child: Int = release.children[release.child_starts[left] + child];
+        let right_child: Int = release.children[release.child_starts[right] + child];
+        var merged: Int = -1;
+        if left_child >= 0 || right_child >= 0 {
+            merged = DirectMirOwnedStorageReleaseMerge(release, left_child, right_child);
+            if merged < 0 { return -1; }
+        }
+        if merged != left_child { same_left = false; }
+        if merged != right_child { same_right = false; }
+        ArrayPush(children, merged); child = child + 1;
+    }
+    if same_left { return left; }
+    if same_right { return right; }
+    return DirectMirOwnedStorageReleaseAppend(release, release.modes[left], release.types[left], children);
+}
+
 func DirectMirOwnedClonedResultRetireAlias(
     ref plan: DirectMirScalarCfgGraphPlan, ref return_clones: Array<Bool>,
     inout parameter_ordinals: Array<Int>
@@ -31,7 +68,7 @@ func DirectMirOwnedClonedResultRetireAlias(
 func DirectMirOwnedResultLifetimesFromPlan(
     ref plan: DirectMirScalarCfgGraphPlan,
     ref definitions: Array<Int>, ref blocked: Array<Bool>,
-    ref result_parameter_ordinals: Array<Int>,
+    ref result_parameter_ordinals: Array<Int>, ref moved_formals: Array<Bool>,
     inout return_clones: Array<Bool>, inout release: DirectMirOwnedStorageReleasePlan
 ) -> DirectMirOwnedResultLifetimes {
     // Fresh-result summaries grow monotonically. Cycles without a grounded
@@ -64,11 +101,11 @@ func DirectMirOwnedResultLifetimesFromPlan(
                     if graph >= 0 {
                         var candidate: Int = cloned_string_recipe;
                         if !return_clones[graph] {
-                            var return_origins: Array<Int> = [];
+                            var return_origins: Array<Int> = []; var frames: Array<Int> = [];
                             candidate = DirectMirOwnedStorageRecipe(
                                 plan, definitions, blocked, result_recipes,
-                                result_parameter_ordinals, routine,
-                                plan.program.expressions.graph_roots[graph], true, 0, return_origins, release);
+                                result_parameter_ordinals, moved_formals, routine,
+                                plan.program.expressions.graph_roots[graph], true, 0, frames, return_origins, release);
                         }
                         if candidate < 0 { fresh = false; }
                         else if !found { recipe = candidate; }
@@ -100,11 +137,11 @@ func DirectMirOwnedResultLifetimesFromPlan(
                         let root: Int = plan.program.expressions.graph_roots[graph];
                         var candidate: Int = cloned_string_recipe;
                         if !return_clones[graph] {
-                            var return_origins: Array<Int> = [];
+                            var return_origins: Array<Int> = []; var frames: Array<Int> = [];
                             candidate = DirectMirOwnedStorageRecipe(
                                 plan, definitions, blocked, result_recipes,
-                                result_parameter_ordinals, routine, root, true, 0,
-                                return_origins, release);
+                                result_parameter_ordinals, moved_formals, routine, root, true, 0,
+                                frames, return_origins, release);
                         }
                         if candidate >= 0 {
                             if has_owned && !DirectMirOwnedStorageReleaseEqual(

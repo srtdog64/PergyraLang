@@ -1,0 +1,147 @@
+// The by-value record formals each routine moves into its result. A caller
+// whose argument for such a formal is a fresh value owns the whole result,
+// because the callee keeps the argument nowhere else.
+import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy";
+import "direct_mir/direct_mir_expression_graph_routine_owner.pgy";
+import "owned_storage_release_plan_owner.pgy";
+
+// The graph of the routine's one value return, or -1 when it has none or
+// several.
+func DirectMirOwnedSingleValueReturnGraph(ref plan: DirectMirScalarCfgGraphPlan, routine: Int) -> Int {
+    if routine < 0 || routine >= ArrayLength(plan.routines.block_starts) { return -1; }
+    var found: Int = -1;
+    var block: Int = plan.routines.block_starts[routine];
+    let end: Int = block + plan.routines.block_counts[routine];
+    while block < end {
+        let graph: Int = plan.program.block_return_expression_rows[block];
+        if graph >= 0 {
+            if found >= 0 { return -1; }
+            found = graph;
+        }
+        block = block + 1;
+    }
+    return found;
+}
+
+func DirectMirOwnedRoutineMovesFormal(ref plan: DirectMirScalarCfgGraphPlan, ref moved: Array<Bool>,
+    routine: Int) -> Bool {
+    if routine < 0 || routine >= ArrayLength(plan.routines.parameter_starts) { return false; }
+    var row: Int = plan.routines.parameter_starts[routine];
+    let end: Int = row + plan.routines.parameter_counts[routine];
+    while row < end && row < ArrayLength(moved) {
+        if moved[row] { return true; }
+        row = row + 1;
+    }
+    return false;
+}
+
+// A formal is moved when it occurs once in its routine: in the routine's only
+// value return, as a field of the record that return builds or as the
+// argument of a callee that moves its own formal the same way. No operation
+// targets it, and no record value of the routine lacks a local identity that
+// could alias it. A graph no routine reads, or one two routines read, could
+// hold an uncounted use, so either one leaves every formal unmoved.
+func DirectMirOwnedMovedRecordFormals(ref plan: DirectMirScalarCfgGraphPlan) -> Array<Bool> {
+    var moved: Array<Bool> = [];
+    var candidate: Array<Bool> = [];
+    var uses: Array<Int> = [];
+    var row: Int = 0;
+    while row < ArrayLength(plan.routines.parameter_types) {
+        ArrayPush(moved, false); ArrayPush(uses, 0);
+        // Mode 4 is a logical record holding storage.
+        ArrayPush(candidate, plan.routines.parameter_carriages[row] == "value" &&
+            DirectMirOwnedLocalStorageMode(plan, plan.routines.parameter_types[row], 0) == 4);
+        row = row + 1;
+    }
+    var owners: Array<Int> = [];
+    DirectMirExpressionGraphRoutineOwnersFill(plan, owners);
+    var graph: Int = 0;
+    while graph < ArrayLength(owners) {
+        let routine: Int = owners[graph];
+        var node: Int = plan.program.expressions.graph_starts[graph];
+        let end: Int = node + plan.program.expressions.graph_counts[graph];
+        while node < end {
+            if plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprParameter() {
+                let ordinal: Int = plan.program.expressions.node_parameter_ordinals[node];
+                if routine < 0 || ordinal < 0 || ordinal >= plan.routines.parameter_counts[routine] { return moved; }
+                row = plan.routines.parameter_starts[routine] + ordinal;
+                uses[row] = uses[row] + 1;
+            }
+            node = node + 1;
+        }
+        graph = graph + 1;
+    }
+    var routine: Int = 0;
+    while routine < ArrayLength(plan.routines.parameter_starts) {
+        let start: Int = plan.routines.parameter_starts[routine];
+        let count: Int = plan.routines.parameter_counts[routine];
+        var operation: Int = plan.routines.operation_starts[routine];
+        let operation_end: Int = operation + plan.routines.operation_counts[routine];
+        while operation < operation_end {
+            let result: Int = plan.operation_result_values[operation];
+            let target: Int = plan.operation_right_locals[operation];
+            if plan.operation_left_locals[operation] == -1 && target >= 0 && target < count {
+                candidate[start + target] = false;
+            }
+            if result >= 0 && plan.value_local_rows[result] < 0 &&
+                DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, plan.value_types[result]) >= 0 {
+                row = start;
+                while row < start + count { candidate[row] = false; row = row + 1; }
+            }
+            operation = operation + 1;
+        }
+        routine = routine + 1;
+    }
+    var changed: Bool = true;
+    while changed {
+        changed = false;
+        routine = 0;
+        while routine < ArrayLength(plan.routines.parameter_starts) {
+            if DirectMirOwnedMovedRecordFormalsPlace(plan, routine, candidate, uses, moved) { changed = true; }
+            routine = routine + 1;
+        }
+    }
+    return moved;
+}
+
+// Marks the candidates placed in the routine's one value return; true when a
+// new formal moved.
+func DirectMirOwnedMovedRecordFormalsPlace(ref plan: DirectMirScalarCfgGraphPlan, routine: Int,
+    ref candidate: Array<Bool>, ref uses: Array<Int>, inout moved: Array<Bool>) -> Bool {
+    let graph: Int = DirectMirOwnedSingleValueReturnGraph(plan, routine);
+    if graph < 0 { return false; }
+    let start: Int = plan.program.expressions.graph_starts[graph];
+    let root: Int = plan.program.expressions.graph_roots[graph];
+    if root < start || root >= start + plan.program.expressions.graph_counts[graph] { return false; }
+    var placed: Array<Bool> = [];
+    var node: Int = start;
+    while node <= root { ArrayPush(placed, node == root); node = node + 1; }
+    var grew: Bool = false;
+    node = root;
+    while node >= start {
+        let kind: Int = plan.program.expressions.node_kinds[node];
+        if placed[node - start] && kind == DirectMirScalarProgramExprParameter() {
+            let row: Int = plan.routines.parameter_starts[routine] + plan.program.expressions.node_parameter_ordinals[node];
+            if node != root && candidate[row] && uses[row] == 1 && !moved[row] { moved[row] = true; grew = true; }
+        }
+        let callee: Int = plan.program.expressions.node_callable_rows[node];
+        let call: Bool = kind == DirectMirScalarProgramExprDirectCall() && callee >= 0 &&
+            callee < ArrayLength(plan.routines.parameter_starts);
+        if placed[node - start] && (call || kind == DirectMirScalarProgramExprLogicalRecordConstructor()) {
+            let args: DirectMirScalarProgramArgumentView =
+                DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+            var ordinal: Int = 0;
+            while args.valid && ordinal < args.count {
+                let child: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, ordinal);
+                if child >= start && child < node && (!call || (ordinal < plan.routines.parameter_counts[callee] &&
+                        moved[plan.routines.parameter_starts[callee] + ordinal])) {
+                    placed[child - start] = true;
+                }
+                ordinal = ordinal + 1;
+            }
+        }
+        node = node - 1;
+    }
+    return grew;
+}

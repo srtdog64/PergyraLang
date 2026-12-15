@@ -20,6 +20,7 @@ import "owned_local_call_carriage_owner.pgy";
 import "direct_mir/direct_mir_array_storage_call_preservation_owner.pgy";
 import "owned_member_replacement_owner.pgy";
 import "owned_constructor_handoff_lifetime_owner.pgy";
+import "owned_moved_record_formal_owner.pgy";
 import "owned_record_array_append_owner.pgy";
 import "direct_mir/direct_mir_array_storage_release_lifetime_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_array_string_cleanup_policy_owner.pgy";
@@ -80,6 +81,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     var empty_exits: Array<Int> = [];
     var result_parameter_ordinals: Array<Int> = DirectMirOwnedResultParameterOrdinals(plan, empty_exits);
     DirectMirOwnedClonedResultRetireAlias(plan, return_clones, result_parameter_ordinals);
+    let moved_formals: Array<Bool> = DirectMirOwnedMovedRecordFormals(plan);
     var field_writes: Array<DirectMirOwnedCollectionFieldWrite> = [];
     var returning_rebinds: Array<Bool> = [];
     var routine: Int = 0;
@@ -298,7 +300,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         graph = graph + 1;
     }
     let results: DirectMirOwnedResultLifetimes = DirectMirOwnedResultLifetimesFromPlan(
-        plan, definitions, blocked, result_parameter_ordinals, return_clones, release);
+        plan, definitions, blocked, result_parameter_ordinals, moved_formals, return_clones, release);
     let fresh_returns: Array<Bool> = results.fresh;
     let result_recipes: Array<Int> = results.recipes;
     var call_rebind: Int = 0;
@@ -343,11 +345,11 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         if target >= 0 && target < ArrayLength(blocked) && local_recipes[target] < 0 && !blocked[target] &&
             !transferred[target] && carrier {
             let target_routine: Int = DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, target);
-            var aggregate_origins: Array<Int> = [];
+            var aggregate_origins: Array<Int> = []; var frames: Array<Int> = [];
             let aggregate_recipe: Int = DirectMirOwnedStorageRecipe(
                 plan, definitions, blocked, result_recipes,
-                result_parameter_ordinals, target_routine, root, false, 0,
-                aggregate_origins, release);
+                result_parameter_ordinals, moved_formals, target_routine, root, false, 0,
+                frames, aggregate_origins, release);
             if aggregate_recipe >= 0 {
                 // The aggregate becomes the only owner of what it takes.
                 let taken: Int = DirectMirOwnedLocalStorageTakenTwice(
@@ -391,11 +393,11 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
             if graph >= 0 && plan.local_types[local_row] != CompilerAbiLayoutArrayStringTypeName() {
                 var recipe: Int = local_recipes[local_row];
                 if recipe < 0 {
-                    var local_origins: Array<Int> = [];
+                    var local_origins: Array<Int> = []; var frames: Array<Int> = [];
                     recipe = DirectMirOwnedStorageRecipe(
                         plan, definitions, blocked, result_recipes,
-                        result_parameter_ordinals, routine,
-                        plan.program.expressions.graph_roots[graph], false, 0, local_origins, release);
+                        result_parameter_ordinals, moved_formals, routine,
+                        plan.program.expressions.graph_roots[graph], false, 0, frames, local_origins, release);
                 }
                 if recipe >= 0 { modes[local_row] = release.modes[recipe]; local_recipes[local_row] = recipe; }
             }
@@ -406,7 +408,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     var formal_exit_retirements: Array<DirectMirOwnedFormalExitRetirement> = [];
     if !DirectMirOwnedAttachedResultRetirementReady(
             plan, field_writes, result_parameter_ordinals, owned_rebinds, graph_definitions, local_recipes, modes, transferred,
-            definitions, blocked, result_recipes, empty_exits, preserving, release, returning_rebinds, formal_exit_retirements) {
+            definitions, blocked, result_recipes, moved_formals, empty_exits, preserving, release, returning_rebinds, formal_exit_retirements) {
         if ArrayLength(field_writes) == 0 && ArrayLength(owned_rebinds) == 0 {
             Die("direct MIR copied String array member has no complete return retirement proof");
         }

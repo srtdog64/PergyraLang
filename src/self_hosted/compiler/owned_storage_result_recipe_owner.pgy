@@ -7,6 +7,7 @@ import "owned_payload_enum_match_binding_owner.pgy";
 import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_local_ref_identity_owner.pgy";
 import "../mir/local_ref_identity_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_array_int_combinator_owner.pgy";
+import "owned_moved_record_formal_owner.pgy";
 
 func DirectMirOwnedLocalFreshOrigin(inout origins: Array<Int>, node: Int) -> Bool {
     var row: Int = 0;
@@ -75,11 +76,13 @@ func DirectMirOwnedStorageImmediateRecipeMode(kind: Int, type_name: String) -> I
     return 0;
 }
 
+// `frames` holds a (caller routine, call node) pair for each callee whose
+// return is walked to place its moved formals; `routine` is the last callee.
 func DirectMirOwnedStorageRecipe(ref plan: DirectMirScalarCfgGraphPlan,
     ref definitions: Array<Int>, ref blocked: Array<Bool>,
     ref result_recipes: Array<Int>, ref result_parameter_ordinals: Array<Int>,
-    routine: Int, node: Int, follow_locals: Bool, depth: Int,
-    inout origins: Array<Int>,
+    ref moved_formals: Array<Bool>, routine: Int, node: Int, follow_locals: Bool, depth: Int,
+    inout frames: Array<Int>, inout origins: Array<Int>,
     inout release: DirectMirOwnedStorageReleasePlan) -> Int {
     if node < 0 || node >= ArrayLength(plan.program.expressions.node_kinds) ||
         depth > ArrayLength(definitions) + ArrayLength(plan.program.logical_record.names) + 1 { return -1; }
@@ -109,9 +112,9 @@ func DirectMirOwnedStorageRecipe(ref plan: DirectMirScalarCfgGraphPlan,
         let graph: Int = plan.program.operation_expression_rows[operation];
         if graph < 0 { return -1; }
         let recipe: Int = DirectMirOwnedStorageRecipe(plan, definitions, blocked,
-            result_recipes, result_parameter_ordinals,
+            result_recipes, result_parameter_ordinals, moved_formals,
             routine, plan.program.expressions.graph_roots[graph], true,
-            depth + 1, origins, release);
+            depth + 1, frames, origins, release);
         if recipe < 0 || mode != 5 { return recipe; }
         // Mutation can change element ownership after allocation. Only the
         // admitted terminal transition can select the corresponding drop.
@@ -148,15 +151,30 @@ func DirectMirOwnedStorageRecipe(ref plan: DirectMirScalarCfgGraphPlan,
         let arguments: DirectMirScalarProgramArgumentView =
             DirectMirScalarProgramArgumentViewFromNode(
                 plan.program.expressions, node);
-        if alias < 0 || !arguments.valid || alias >= arguments.count {
-            return -1;
+        if alias < 0 {
+            // The callee's one return builds the result around its moved
+            // formals; each of them takes this call's argument below.
+            let returned: Int = DirectMirOwnedSingleValueReturnGraph(plan, callee);
+            var frame: Int = 1;
+            while frame < ArrayLength(frames) {
+                if plan.program.expressions.node_callable_rows[frames[frame]] == callee { return -1; }
+                frame = frame + 2;
+            }
+            if returned < 0 || !arguments.valid || !DirectMirOwnedRoutineMovesFormal(plan, moved_formals, callee) { return -1; }
+            ArrayPush(frames, routine); ArrayPush(frames, node);
+            let moved: Int = DirectMirOwnedStorageRecipe(plan, definitions, blocked, result_recipes,
+                result_parameter_ordinals, moved_formals, callee, plan.program.expressions.graph_roots[returned],
+                true, depth + 1, frames, origins, release);
+            ArrayPop(frames); ArrayPop(frames);
+            return moved;
         }
+        if !arguments.valid || alias >= arguments.count { return -1; }
         return DirectMirOwnedStorageRecipe(
             plan, definitions, blocked, result_recipes,
-            result_parameter_ordinals, routine,
+            result_parameter_ordinals, moved_formals, routine,
             DirectMirScalarProgramArgumentViewAt(
                 plan.program.expressions, arguments, alias),
-            true, depth + 1, origins, release);
+            true, depth + 1, frames, origins, release);
     }
     if kind == DirectMirScalarProgramExprParameter() {
         let ordinal: Int =
@@ -166,6 +184,23 @@ func DirectMirOwnedStorageRecipe(ref plan: DirectMirScalarCfgGraphPlan,
                 plan.routines.parameter_counts[routine] { return -1; }
         let parameter_row: Int = plan.routines.parameter_starts[routine] +
             ordinal;
+        let frame_count: Int = ArrayLength(frames);
+        if frame_count >= 2 && moved_formals[parameter_row] {
+            // A moved formal is the caller's argument. Only a fresh argument
+            // leaves with the result; a named local keeps its own owner.
+            let caller: Int = frames[frame_count - 2];
+            let call: Int = frames[frame_count - 1];
+            let arguments: DirectMirScalarProgramArgumentView =
+                DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, call);
+            if !arguments.valid || ordinal >= arguments.count { return -1; }
+            ArrayPop(frames); ArrayPop(frames);
+            let taken: Int = DirectMirOwnedStorageRecipe(plan, definitions, blocked, result_recipes,
+                result_parameter_ordinals, moved_formals, caller,
+                DirectMirScalarProgramArgumentViewAt(plan.program.expressions, arguments, ordinal),
+                false, depth + 1, frames, origins, release);
+            ArrayPush(frames, caller); ArrayPush(frames, call);
+            return taken;
+        }
         if !DirectMirOwnedParameterOccursOnceInGraph(
                 plan, node, routine, ordinal) ||
             plan.routines.parameter_types[parameter_row] != type_name ||
@@ -208,7 +243,7 @@ func DirectMirOwnedStorageRecipe(ref plan: DirectMirScalarCfgGraphPlan,
                 plan.program.expressions.node_kinds[input] == DirectMirScalarProgramExprStringLiteral();
             if !static_text && DirectMirOwnedLocalStorageMode(plan, field_type, 0) > 0 {
                 child = DirectMirOwnedStorageRecipe(plan, definitions, blocked, result_recipes,
-                    result_parameter_ordinals, routine, input, true, depth + 1, origins, release);
+                    result_parameter_ordinals, moved_formals, routine, input, true, depth + 1, frames, origins, release);
                 if child == DirectMirOwnedStorageRecipeAliasCovered() { child = -1; }
                 else if child < 0 { return -1; }
             }
@@ -243,41 +278,4 @@ func DirectMirOwnedStorageRecipe(ref plan: DirectMirScalarCfgGraphPlan,
     let row: Int = DirectMirOwnedStorageReleaseAppend(release, mode, type_name, children);
     if empty_string_array { ArraySet(release.empty_string_arrays, row, true); }
     return row;
-}
-
-// Join two return recipes when an exit returns a proved-empty Array<String>.
-func DirectMirOwnedStorageReleaseMerge(inout release: DirectMirOwnedStorageReleasePlan,
-    left: Int, right: Int) -> Int {
-    if left == right { return left; }
-    if left < 0 || right < 0 || release.types[left] != release.types[right] ||
-        release.child_counts[left] != release.child_counts[right] { return -1; }
-    if release.modes[left] != release.modes[right] {
-        if release.modes[left] == 5 && release.empty_string_arrays[left] && release.modes[right] == 6 { return right; }
-        if release.modes[right] == 5 && release.empty_string_arrays[right] && release.modes[left] == 6 { return left; }
-        return -1;
-    }
-    let count: Int = release.child_counts[left];
-    if count == 0 {
-        if release.empty_string_arrays[left] && !release.empty_string_arrays[right] { return right; }
-        return left;
-    }
-    var children: Array<Int> = [];
-    var same_left: Bool = true;
-    var same_right: Bool = true;
-    var child: Int = 0;
-    while child < count {
-        let left_child: Int = release.children[release.child_starts[left] + child];
-        let right_child: Int = release.children[release.child_starts[right] + child];
-        var merged: Int = -1;
-        if left_child >= 0 || right_child >= 0 {
-            merged = DirectMirOwnedStorageReleaseMerge(release, left_child, right_child);
-            if merged < 0 { return -1; }
-        }
-        if merged != left_child { same_left = false; }
-        if merged != right_child { same_right = false; }
-        ArrayPush(children, merged); child = child + 1;
-    }
-    if same_left { return left; }
-    if same_right { return right; }
-    return DirectMirOwnedStorageReleaseAppend(release, release.modes[left], release.types[left], children);
 }
