@@ -59,7 +59,9 @@ fi
 
 if command -v "$NM" >/dev/null 2>&1; then
     for obj in "$WORK/rt.o" "$WORK/rt_llvm.o"; do
-        if ! "$NM" "$obj" | grep -qw "pgy_mn_scheduler_create"; then
+        # grep reads all of nm's output: under pipefail, grep -q would exit
+        # at the first match and nm's SIGPIPE would fail the pipeline.
+        if ! "$NM" "$obj" | grep -w "pgy_mn_scheduler_create" >/dev/null; then
             echo "[$LABEL] $obj does not materialize the M:N core" >&2
             exit 1
         fi
