@@ -46,13 +46,17 @@ pgy_selfhost_verify_driver_rung2_list_shadow_scope() {
 pgy_selfhost_verify_driver_rung2_list_shadow_scope_emitted_c() {
     local backend="$1" base="$2" emitted_c="$3"
     [[ "$base" == "list_shadow_scope_metadata" ]] || return 0
+    # The general route gives each binding its own local slot: the inner
+    # String List and the later Int List never share storage or element type.
     for term in \
-        'PgyList_Int items = pgy_list_new_int()' \
-        'PgyList_String items = pgy_list_new_string()' \
-        'pgy_list_push_string(&items, "inner")' \
-        'pgy_list_get_string(&items, 0)' \
-        'pgy_list_push_int(&items, 20)' \
-        'pgy_list_get_int(&items, 1)'; do
+        'PgyList_String pgy_local_0 = {0};' \
+        'PgyList_Int pgy_local_1 = {0};' \
+        'pgy_list_push_string(&(pgy_local_0), (const char *)("inner"));' \
+        'pgy_list_get_string(&(pgy_local_0), (int32_t)(0LL))' \
+        'pgy_list_push_int(&(pgy_local_1), (int32_t)(20LL));' \
+        'pgy_list_get_int(&(pgy_local_1), (int32_t)(1LL))' \
+        'pgy_list_drop_string(&pgy_local_0);' \
+        'pgy_list_drop_int(&pgy_local_1);'; do
         grep -Fq "$term" "$emitted_c" || {
             echo "[self-host-parity:driver-rung2] $backend scoped List C fact drifted: $term" >&2
             exit 1
