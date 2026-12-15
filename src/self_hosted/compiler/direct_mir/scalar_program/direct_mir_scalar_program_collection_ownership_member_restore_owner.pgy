@@ -1,61 +1,98 @@
 // A record member rebind that stores a member-moved local back into the exact
-// field it was moved from consumes that local. The MIR ownership row must
+// place it was moved from consumes that local. The MIR ownership row must
 // already say so (origin member-move, disposition retired); this owner only
-// matches the operation to that row: the rebound value, the record and the
-// field must all be the row's.
+// matches the operation to that row and to the local's definition: the
+// rebound value, the record, and every member on the path must be the ones
+// the definition moved out of.
 import "direct_mir_scalar_program_collection_ownership_binding_local_owner.pgy";
 import "direct_mir_scalar_program_owned_collection_definition_owner.pgy";
+import "direct_mir_scalar_program_typed_record_member_path_owner.pgy";
 import "direct_mir_scalar_program_logical_record_fact_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_program_graph_storage_owner.pgy";
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_op_code_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_local_ref_identity_owner.pgy";
+import "../../../mir/local_ref_identity_owner.pgy";
 
-// The restored local's row, or -1 when the operation restores nothing.
-func DirectMirCollectionOwnershipMemberRestoreLocal(
+// True when `node` names the record the rebind writes: that local itself, or
+// the formal the local materializes.
+func DirectMirCollectionOwnershipMemberRestoreRecordNode(
+    ref storage: DirectMirScalarCfgProgramGraphStorage,
+    ref expressions: DirectMirScalarProgramExpressionSet,
+    ref signature: DirectMirRoutineSignatureFact,
+    node: Int, record_local: Int
+) -> Bool {
+    if node < 0 || node >= ArrayLength(expressions.node_kinds) ||
+        expressions.node_types[node] != storage.values.local_types[record_local] {
+        return false;
+    }
+    if expressions.node_kinds[node] == DirectMirScalarProgramExprLocal() {
+        return expressions.node_local_rows[node] == record_local;
+    }
+    return expressions.node_kinds[node] == DirectMirScalarProgramExprParameter() &&
+        record_local < ArrayLength(storage.values.local_ref_kinds) &&
+        record_local < ArrayLength(storage.values.local_ref_value_ids) &&
+        storage.values.local_ref_kinds[record_local] == DirectMirScalarCfgLocalRefValue() &&
+        storage.values.local_ref_value_ids[record_local] == SelfMirLocalRef(
+            "parameter", signature.source_syntax_id,
+            expressions.node_parameter_ordinals[node]);
+}
+
+// True when the operation stores `target` back into the member path that
+// `definition_root` (the member expression of its definition) moved it from.
+func DirectMirCollectionOwnershipMemberRestoresTarget(
     ref index: MirRoutineFactIndex,
     ref storage: DirectMirScalarCfgProgramGraphStorage,
     ref expressions: DirectMirScalarProgramExpressionSet,
     ref signature: DirectMirRoutineSignatureFact,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
-    operation: Int, local_start: Int, local_end: Int
-) -> Int {
+    operation: Int, local_start: Int, local_end: Int,
+    target: Int, definition_root: Int
+) -> Bool {
     if operation < 0 || operation >= ArrayLength(storage.operations.kinds) ||
         storage.operations.kinds[operation] != DirectMirScalarCfgOpLogicalRecordMemberRebind() {
-        return -1;
+        return false;
     }
     let graph: Int = storage.operations.expression_rows[operation];
-    if graph < 0 || graph >= ArrayLength(expressions.graph_roots) { return -1; }
+    if graph < 0 || graph >= ArrayLength(expressions.graph_roots) { return false; }
     let root: Int = expressions.graph_roots[graph];
     if root < 0 || root >= ArrayLength(expressions.node_kinds) ||
-        expressions.node_kinds[root] != DirectMirScalarProgramExprLocal() { return -1; }
-    let value_local: Int = expressions.node_local_rows[root];
+        expressions.node_kinds[root] != DirectMirScalarProgramExprLocal() ||
+        expressions.node_local_rows[root] != target { return false; }
     let record_value: Int = storage.operations.result_values[operation];
-    if record_value < 0 || record_value >= ArrayLength(storage.values.value_local_rows) { return -1; }
+    if record_value < 0 || record_value >= ArrayLength(storage.values.value_local_rows) { return false; }
     let record_local: Int = storage.values.value_local_rows[record_value];
-    if record_local < local_start || record_local >= local_end { return -1; }
-    let target: Int = storage.operations.secondary_expression_rows[operation];
-    if target < 0 || target >= ArrayLength(expressions.graph_roots) { return -1; }
-    let member_node: Int = expressions.graph_roots[target];
-    if member_node < 0 || member_node >= ArrayLength(expressions.node_kinds) ||
-        expressions.node_kinds[member_node] != DirectMirScalarProgramExprLogicalRecordMember() {
-        return -1;
+    if record_local < local_start || record_local >= local_end { return false; }
+    let destination: Int = storage.operations.secondary_expression_rows[operation];
+    if destination < 0 || destination >= ArrayLength(expressions.graph_roots) { return false; }
+    let path: DirectMirTypedRecordMemberPath = DirectMirTypedRecordMemberPathFromExpression(
+        expressions, 0, expressions.graph_roots[destination], 64);
+    let moved: DirectMirTypedRecordMemberPath = DirectMirTypedRecordMemberPathFromExpression(
+        expressions, 0, definition_root, 64);
+    if ArrayLength(path.member_nodes) != ArrayLength(moved.member_nodes) ||
+        !DirectMirCollectionOwnershipMemberRestoreRecordNode(
+            storage, expressions, signature, path.root, record_local) ||
+        !DirectMirCollectionOwnershipMemberRestoreRecordNode(
+            storage, expressions, signature, moved.root, record_local) {
+        return false;
     }
-    let receiver: Int = expressions.node_lefts[member_node];
-    // This receipt names the record and a single field declaration.
-    if receiver < 0 || receiver >= member_node ||
-        (expressions.node_kinds[receiver] != DirectMirScalarProgramExprParameter() &&
-         (expressions.node_kinds[receiver] != DirectMirScalarProgramExprLocal() ||
-          expressions.node_local_rows[receiver] != record_local)) ||
-        expressions.node_types[receiver] != storage.values.local_types[record_local] {
-        return -1;
+    var current_type: String = expressions.node_types[path.root];
+    var field_syntax_id: Int = -1;
+    var position: Int = ArrayLength(path.member_nodes) - 1;
+    while position >= 0 {
+        let member_node: Int = path.member_nodes[position];
+        let record: Int = DirectMirScalarProgramLogicalRecordRow(logical_record, current_type);
+        let member: Int = expressions.node_member_ordinals[member_node];
+        if record < 0 || member < 0 || member >= logical_record.field_counts[record] ||
+            member != expressions.node_member_ordinals[moved.member_nodes[position]] {
+            return false;
+        }
+        let field: Int = logical_record.field_starts[record] + member;
+        field_syntax_id = logical_record.field_source_syntax_ids[field];
+        current_type = logical_record.field_types[field];
+        position = position - 1;
     }
-    let record: Int = DirectMirScalarProgramLogicalRecordRow(
-        logical_record, expressions.node_types[receiver]);
-    let member: Int = expressions.node_member_ordinals[member_node];
-    if record < 0 || member < 0 || member >= logical_record.field_counts[record] { return -1; }
-    let field_syntax_id: Int = logical_record.field_source_syntax_ids[
-        logical_record.field_starts[record] + member];
-    var matched: Int = -1;
+    var matched: Int = 0;
     var row: Int = 0;
     while row < ArrayLength(index.collection_ownership_facts.binding_syntax_ids) {
         if index.collection_ownership_facts.origins[row] == "member-move" &&
@@ -63,22 +100,24 @@ func DirectMirCollectionOwnershipMemberRestoreLocal(
             index.collection_ownership_facts.origin_syntax_ids[row] == field_syntax_id &&
             DirectMirCollectionOwnershipBindingLocalRow(index, storage,
                 index.collection_ownership_facts.binding_syntax_ids[row],
-                local_start, local_end) == value_local {
+                local_start, local_end) == target {
             let source_binding: Int =
                 index.collection_ownership_facts.source_binding_syntax_ids[row];
             let declared_record: Bool =
                 DirectMirCollectionOwnershipBindingLocalRow(index, storage,
                     source_binding, local_start, local_end) == record_local;
+            // The member returns to the formal it came from: an inout
+            // (value-result) formal or a by-value formal the call moved.
             let parameter_record: Bool =
-                DirectMirOwnedCollectionMaterializedValueResultParameterLocalReady(
+                DirectMirOwnedCollectionMaterializedParameterLocalReady(
                     storage, signature, record_local, source_binding,
-                    local_start, local_end);
-            if declared_record != parameter_record {
-                if matched >= 0 { return -1; }
-                matched = value_local;
-            }
+                    local_start, local_end, "value-result") ||
+                DirectMirOwnedCollectionMaterializedParameterLocalReady(
+                    storage, signature, record_local, source_binding,
+                    local_start, local_end, "value");
+            if declared_record != parameter_record { matched = matched + 1; }
         }
         row = row + 1;
     }
-    return matched;
+    return matched == 1;
 }

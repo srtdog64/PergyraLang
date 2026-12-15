@@ -225,7 +225,7 @@ llvm_route_refusal_receipt clamp-builtin \
     'func Main() -> Void {' '    Log(Clamp(12, 0, 10));' '}'
 # Routine admission: a String popped from an owning Array and dropped.
 llvm_route_refusal_receipt array-string-pop \
-    'CODEGEN ERROR: direct MIR scalar CFG program routine admission stage is invalid: stage=collection_ownership_transition ordinal=0 block=-1 row=-1 source=' \
+    'CODEGEN ERROR: direct MIR scalar CFG program routine admission stage is invalid: stage=collection_ownership_transition ordinal=0 block=-1 row=-1 source=receipt operation=1 expected=2 receipt=0' \
     'func Main() -> Void {' '    var rows: Array<String> = ["borrowed"];' '    ArrayPop(rows);' \
     '    Log(ArrayLength(rows));' '}'
 # Program route: a class receiver passed by value to its method.

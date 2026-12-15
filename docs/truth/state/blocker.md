@@ -42,7 +42,7 @@ Every remaining item is in the [V1 work list](../../agent_work_directives/v1_rem
   on both targets. The [12-09 sweep](../evidence/2026-12-09_general_route_record_walks_and_binding_local_refs.md)
   leaves 3 default C wrong outputs and none on default LLVM.
 - Default C keeps programs with declarations on the round trip; the general
-  emitter refuses 41 of them ([G13 census](../evidence/2026-12-15_default_c_declaring_program_claim_census.md)).
+  emitter refuses 39 of them ([G13 slice 2](../evidence/2026-12-15_value_formal_member_restore.md)).
 - A `ref` parameter of an enum whose payload is another enum is refused on
   both general backends (`owned array result has no fresh or transferred
   storage owner`), on `535f7d1c8` too; the cause is not pinned. Seven gates

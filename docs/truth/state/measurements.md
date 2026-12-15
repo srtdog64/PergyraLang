@@ -1,7 +1,7 @@
 # Measurements
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-15 KST. Each run records its own source and executable.
+Checked 2026-12-16 KST. Each run records its own source and executable.
 
 ## Fixed DRV-2
 
@@ -14,9 +14,9 @@ It uses the source at `a1608bfb3`, with a 14 GiB address-space limit and
 | `447bb02b…` | W1, producer | 59.59 s | 50.03 s | 5,448,772 | Published the regenerated input |
 | `ee623f63…` | C / LLVM | 106.90 / 106.62 s | 101.65 / 102.57 s | 3,784,092 / 3,783,436 | Exit 1 at scalar CFG readiness 26 |
 | `375695df…`, test profile (Set, Queue, literals) | C / LLVM | 566.92 / 564.72 s | 564.81 / 561.03 s | 3,453,592 / 3,453,144 | Same refusal |
-| `375695df…` / `fc80c583…` (`b1be49bae`), test profile, 12-15 pairs | LLVM, base / candidate | 591.49 / 588.67 s | 587.84 / 584.82 s | 3,454,796 / 3,472,248 | Same refusal |
+| `b3472ddc…` (G13 slice 2), release, 12-16 pair with base `94b57d06…` (`532064481`) | C / LLVM | 62.52 / 61.88 s (base 63.11 / 62.37) | 59.12 / 59.17 s | 3,468,856 / 3,468,628 (base 3,469,024 / 3,468,880) | Same refusal |
 
-[Current replay](../evidence/2026-12-12_opaque_zone_call_carriage.md), test-profile pairs for [`375695df…`](../evidence/2026-12-14_queue_and_literal_general_emitter.md#drv-2) (LLVM: mean of three runs, largest RSS) and [`b1be49bae`](../evidence/2026-12-14_floating_collection_release_copy_landing_integration.md#drv-2) (mean of two pairs);
+[Current replay](../evidence/2026-12-12_opaque_zone_call_carriage.md), the test-profile runs for [`375695df…`](../evidence/2026-12-14_queue_and_literal_general_emitter.md#drv-2) (LLVM: mean of three runs, largest RSS) and the [G13 slice 2 pair](../evidence/2026-12-15_value_formal_member_restore.md#drv-2);
 the input's production is in the [earlier replay](../evidence/2026-12-12_intent_clause_fixed_drv2.md).
 The previous input `c5cfa16b…` has separate records for
 [7703](../evidence/2026-12-10_fixed_drv2_input_regenerated_at_a1608bfb3.md),

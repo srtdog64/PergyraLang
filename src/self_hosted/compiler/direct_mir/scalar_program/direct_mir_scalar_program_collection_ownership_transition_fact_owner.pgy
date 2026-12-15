@@ -28,10 +28,12 @@ struct DirectMirScalarProgramCollectionOwnershipTransitionFact {
     // from an operation kind or terminal local state.
     let operation_ordinals: Array<Int>;
     let operation_effect_kinds: Array<Int>;
+    // Why an invalid fact was refused; empty on a valid fact.
+    let refusal: String;
 }
 
 func DirectMirCollectionOwnershipTransitionUnsealed(
-    valid: Bool
+    valid: Bool, refusal: String
 ) -> DirectMirScalarProgramCollectionOwnershipTransitionFact {
     let routines: Array<Int> = [];
     let locals: Array<Int> = [];
@@ -40,18 +42,19 @@ func DirectMirCollectionOwnershipTransitionUnsealed(
     let operations: Array<Int> = []; let effects: Array<Int> = [];
     return DirectMirScalarProgramCollectionOwnershipTransitionFact(
         valid, 0, routines, locals, bindings, states, [], states, states,
-        [], [], operations, effects
+        [], [], operations, effects, refusal
     );
 }
 
 func DirectMirScalarProgramCollectionOwnershipTransitionFactEmpty(
 ) -> DirectMirScalarProgramCollectionOwnershipTransitionFact {
-    return DirectMirCollectionOwnershipTransitionUnsealed(true);
+    return DirectMirCollectionOwnershipTransitionUnsealed(true, "");
 }
 
 func DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid(
+    refusal: String
 ) -> DirectMirScalarProgramCollectionOwnershipTransitionFact {
-    return DirectMirCollectionOwnershipTransitionUnsealed(false);
+    return DirectMirCollectionOwnershipTransitionUnsealed(false, refusal);
 }
 
 func DirectMirScalarProgramCollectionOwnershipTransitionFactDigest(
@@ -82,7 +85,8 @@ func DirectMirScalarProgramCollectionOwnershipTransitionFactWithDigest(
         DirectMirScalarProgramCollectionOwnershipTransitionFactDigest(fact),
         fact.routine_ordinals, fact.local_rows,
         fact.binding_syntax_ids, fact.terminal_states, fact.exit_states, fact.replacement_modes,
-        fact.handed_off, fact.handoffs, fact.return_sources, fact.operation_ordinals, fact.operation_effect_kinds
+        fact.handed_off, fact.handoffs, fact.return_sources, fact.operation_ordinals, fact.operation_effect_kinds,
+        fact.refusal
     );
 }
 

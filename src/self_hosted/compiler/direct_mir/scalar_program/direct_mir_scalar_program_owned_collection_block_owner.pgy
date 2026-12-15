@@ -187,7 +187,7 @@ func DirectMirOwnedCollectionBlockOutput(
     ref receipt_effects: Array<Int>, operation_offset: Int,
     block: Int, target: Int, row: Int, input: Int,
     local_start: Int, local_end: Int, constructor: Int, stop_operation: Int,
-    returned_member: Bool
+    returned_member: Bool, definition_root: Int
 ) -> Int {
     if block < 0 || block >= ArrayLength(storage.blocks.operation_starts) ||
         block >= ArrayLength(storage.blocks.operation_counts) { return 0; }
@@ -243,8 +243,9 @@ func DirectMirOwnedCollectionBlockOutput(
             var prior: Int = 0;
             if state >= 8 { prior = 8; }
             state = 4 + prior;
-        } else if DirectMirCollectionOwnershipMemberRestoreLocal(index, storage, expressions,
-                signature, logical_record, operation, local_start, local_end) == target {
+        } else if DirectMirCollectionOwnershipMemberRestoresTarget(index, storage, expressions,
+                signature, logical_record, operation, local_start, local_end,
+                target, definition_root) {
             if state % 8 == 2 {
                 // The record takes the live member back; the local retires.
                 var prior: Int = 0;

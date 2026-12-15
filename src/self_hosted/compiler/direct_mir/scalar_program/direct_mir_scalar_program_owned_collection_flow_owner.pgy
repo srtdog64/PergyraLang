@@ -130,6 +130,12 @@ struct DirectMirOwnedCollectionFlow {
     let terminal: Int;
     let replacement: Bool;
     let return_source: DirectMirCollectionOwnershipReturnSource;
+    // Why the flow was refused; empty when ok.
+    let refusal: String;
+}
+
+func DirectMirOwnedCollectionFlowRefused(refusal: String) -> DirectMirOwnedCollectionFlow {
+    return DirectMirOwnedCollectionFlow(false, 0, false, DirectMirCollectionOwnershipReturnSource(-1, -1), refusal);
 }
 
 func DirectMirOwnedCollectionFlowFrom(
@@ -142,7 +148,6 @@ func DirectMirOwnedCollectionFlowFrom(
     routine: Int, target: Int, row: Int, constructor: Int
 ) -> DirectMirOwnedCollectionFlow {
     let no_return_source: DirectMirCollectionOwnershipReturnSource = DirectMirCollectionOwnershipReturnSource(-1, -1);
-    let invalid: DirectMirOwnedCollectionFlow = DirectMirOwnedCollectionFlow(false, 0, false, no_return_source);
     let count: Int = ArrayLength(index.block_starts);
     let start: Int = DirectMirScalarProgramRoutinePartitionStart(storage.routines.block_counts, routine);
     let local_start: Int = DirectMirScalarProgramRoutinePartitionStart(
@@ -164,14 +169,14 @@ func DirectMirOwnedCollectionFlowFrom(
         routine >= ArrayLength(storage.routines.operation_counts) ||
         operation_offset < 0 || ArrayLength(receipt_effects) !=
             storage.routines.operation_counts[routine] ||
-        !index.block_reachable[0] { return invalid; }
+        !index.block_reachable[0] { return DirectMirOwnedCollectionFlowRefused("flow-input"); }
 
     var return_transfer_block: Int = -1;
     let call_result: Bool = index.collection_ownership_facts.origins[row] == "call-result" &&
         index.collection_ownership_facts.element_ownerships[row] == "retired";
     let member_move: Bool = index.collection_ownership_facts.origins[row] == "member-move";
     let retired_claim: Bool = index.collection_ownership_facts.dispositions[row] == "retired";
-    if call_result && signature.return_type != CompilerAbiLayoutArrayStringTypeName() { return invalid; }
+    if call_result && signature.return_type != CompilerAbiLayoutArrayStringTypeName() { return DirectMirOwnedCollectionFlowRefused("call-result-return-type"); }
     var check_forwarding_result: Bool = false;
     var inputs: Array<Int> = [];
     var outputs: Array<Int> = [];
@@ -179,6 +184,7 @@ func DirectMirOwnedCollectionFlowFrom(
     var definition_block: Int = -1;
     var definition_operation: Int = -1;
     var definition_producer: Int = 0;
+    var definition_root: Int = -1;
     var block: Int = 0;
     while block < count {
         ArrayPush(inputs, 0); ArrayPush(outputs, 0);
@@ -188,7 +194,7 @@ func DirectMirOwnedCollectionFlowFrom(
             end - operation_offset > ArrayLength(receipt_effects) ||
             end > ArrayLength(storage.operations.kinds) ||
             end > ArrayLength(storage.operations.result_values) ||
-            end > ArrayLength(storage.operations.expression_rows) { return invalid; }
+            end > ArrayLength(storage.operations.expression_rows) { return DirectMirOwnedCollectionFlowRefused(Concat("block-operation-range block=", ToString(block))); }
         while operation < end {
             if member_move && !check_forwarding_result {
                 var receiver: Int = -1;
@@ -207,17 +213,18 @@ func DirectMirOwnedCollectionFlowFrom(
                     index, storage, expressions, callables, signature,
                     logical_record, definition, row,
                     local_start, local_end) {
-                    return invalid;
+                    return DirectMirOwnedCollectionFlowRefused(Concat("definition operation=", ToString(operation)));
                 }
                 definitions = definitions + 1;
                 definition_block = block; definition_operation = operation;
                 definition_producer = definition.producer;
+                if definition.producer == 6 { definition_root = definition.source; }
             }
             operation = operation + 1;
         }
         block = block + 1;
     }
-    if definitions != 1 { return invalid; }
+    if definitions != 1 { return DirectMirOwnedCollectionFlowRefused(Concat("definition-count=", ToString(definitions))); }
     var return_node: Int = -1;
     var capture: Int = -1;
     // Each typed return edge that hands the local to the result ends its
@@ -232,10 +239,10 @@ func DirectMirOwnedCollectionFlowFrom(
         if return_transfer_block >= 0 {
             for return_block in return_blocks {
                 if return_block < start || return_block >= start + count ||
-                    !index.block_reachable[return_block - start] { return invalid; }
+                    !index.block_reachable[return_block - start] { return DirectMirOwnedCollectionFlowRefused("return-block-unreachable"); }
                 ArraySet(return_edges, return_block - start, true);
             }
-        } else if call_result { return invalid; }
+        } else if call_result { return DirectMirOwnedCollectionFlowRefused("call-result-without-return-transfer"); }
         else if check_forwarding_result {
             return_node = -1;
             capture = DirectMirOwnedCollectionNamedReturnCapture(storage, expressions, callables, logical_record,
@@ -252,7 +259,7 @@ func DirectMirOwnedCollectionFlowFrom(
                 constructor, storage.operations.expression_rows[constructor], target, capture_block,
                 definition_operation, start + definition_block, false) ||
             !DirectMirOwnedCollectionConstructorReturnCoversCapture(storage, expressions,
-                routine, start, count, constructor, capture_block) { return invalid; }
+                routine, start, count, constructor, capture_block) { return DirectMirOwnedCollectionFlowRefused("constructor-capture"); }
     }
     var changed: Bool = true;
     var iteration: Int = 0;
@@ -277,11 +284,12 @@ func DirectMirOwnedCollectionFlowFrom(
                         index, storage, expressions, callables, signature,
                         logical_record, receipt_effects,
                         operation_offset, start + block, target, row, joined,
-                        local_start, local_end, transfer_operation, -1, returned_member);
-                    if output == 0 { return invalid; }
+                        local_start, local_end, transfer_operation, -1, returned_member,
+                        definition_root);
+                    if output == 0 { return DirectMirOwnedCollectionFlowRefused(Concat("block-output block=", ToString(block))); }
                     if return_edges[block] {
                         // Only a typed return edge ends the live generation.
-                        if output != 2 { return invalid; }
+                        if output != 2 { return DirectMirOwnedCollectionFlowRefused(Concat(Concat("return-edge block=", ToString(block)), Concat(" state=", ToString(output)))); }
                         output = 4;
                     }
                     if inputs[block] != joined || outputs[block] != output {
@@ -293,26 +301,26 @@ func DirectMirOwnedCollectionFlowFrom(
         }
         iteration = iteration + 1;
     }
-    if changed { return invalid; }
+    if changed { return DirectMirOwnedCollectionFlowRefused("no-fixpoint"); }
     let retired: Bool = retired_claim || returned_member;
     var terminals: Int = 0;
     block = 0;
     while block < count {
         let left: Int = index.block_succ_true[block];
         let right: Int = index.block_succ_false[block];
-        if left < -1 || right < -1 || left >= count || right >= count { return invalid; }
+        if left < -1 || right < -1 || left >= count || right >= count { return DirectMirOwnedCollectionFlowRefused(Concat("successor-range block=", ToString(block))); }
         if index.block_reachable[block] {
             let state: Int = outputs[block];
-            if state == 0 { return invalid; }
+            if state == 0 { return DirectMirOwnedCollectionFlowRefused(Concat("unreached-state block=", ToString(block))); }
             if left < 0 && right < 0 {
                 terminals = terminals + 1;
-                if retired && state != 1 && state != 4 && state != 5 { return invalid; }
-                if !retired && state % 8 != 1 && state % 8 != 2 && state % 8 != 3 { return invalid; }
+                if retired && state != 1 && state != 4 && state != 5 { return DirectMirOwnedCollectionFlowRefused(Concat(Concat("retired-terminal block=", ToString(block)), Concat(" state=", ToString(state)))); }
+                if !retired && state % 8 != 1 && state % 8 != 2 && state % 8 != 3 { return DirectMirOwnedCollectionFlowRefused(Concat(Concat("live-terminal block=", ToString(block)), Concat(" state=", ToString(state)))); }
             }
         }
         block = block + 1;
     }
-    if terminals == 0 { return invalid; }
+    if terminals == 0 { return DirectMirOwnedCollectionFlowRefused("no-terminal"); }
     var terminal: Int = DirectMirCollectionOwnershipStateOwned();
     if retired { terminal = DirectMirCollectionOwnershipStateRetired(); }
     else if index.collection_ownership_facts.element_ownerships[row] ==
@@ -327,12 +335,13 @@ func DirectMirOwnedCollectionFlowFrom(
             index, storage, expressions, callables, signature,
             logical_record, receipt_effects, operation_offset,
             start + definition_block, target, row, inputs[definition_block],
-            local_start, local_end, transfer_operation, definition_operation, returned_member);
-        if reach == 0 { return invalid; }
+            local_start, local_end, transfer_operation, definition_operation, returned_member,
+            definition_root);
+        if reach == 0 { return DirectMirOwnedCollectionFlowRefused("definition-reach"); }
         replacement = (reach / 2) % 2 == 1 &&
             DirectMirOwnedCollectionDefinitionReleasesPrior(definition_producer, reach);
     }
     var return_source: DirectMirCollectionOwnershipReturnSource = no_return_source;
     if returned_member { return_source = DirectMirCollectionOwnershipReturnSource(return_node, capture); }
-    return DirectMirOwnedCollectionFlow(true, terminal, replacement, return_source);
+    return DirectMirOwnedCollectionFlow(true, terminal, replacement, return_source, "");
 }

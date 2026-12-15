@@ -106,12 +106,12 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
         ArrayLength(index.collection_ownership_facts.binding_syntax_ids) != ArrayLength(index.collection_ownership_facts.origins) ||
         ArrayLength(index.collection_ownership_facts.binding_syntax_ids) != ArrayLength(index.collection_ownership_facts.dispositions) ||
         ArrayLength(index.collection_ownership_facts.binding_syntax_ids) != ArrayLength(index.collection_ownership_facts.element_ownerships) {
-        return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
+        return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid("routine-input");
     }
     let receipt_plan: DirectMirCollectionOwnershipRoutineReceiptPlan = DirectMirCollectionOwnershipRoutineReceiptPlanFromJson(
         json, json_extent, index, element_blocks, storage.routines.operation_counts[routine]);
     if !receipt_plan.valid {
-        return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
+        return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid("receipt-plan");
     }
     var routines: Array<Int> = fact.routine_ordinals;
     var locals: Array<Int> = fact.local_rows;
@@ -156,7 +156,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                     index, storage, binding, local_offset, local_end);
             if matched_local < 0 || storage.values.local_types[matched_local] !=
                     CompilerAbiLayoutArrayStringTypeName() {
-                return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
+                return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid(Concat("binding-local binding=", ToString(binding)));
             }
             let unknown_literal_storage: Bool = unknown &&
                 DirectMirCollectionOwnershipUnknownLiteralStorageReady(
@@ -174,7 +174,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                 if !owned && ArrayLength(index.block_starts) != 1 &&
                     (origin == "member-move" || origin == "binding" ||
                      (retired && origin != "empty-literal")) {
-                    return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
+                    return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid(Concat(Concat("multi-block-origin origin=", origin), Concat(" binding=", ToString(binding))));
                 }
                 ArrayPush(routines, routine); ArrayPush(flow_releases, 0);
                 ArrayPush(locals, matched_local);
@@ -206,7 +206,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                         fact, storage, expressions, callables, expression_offset, routine, matched_local, move_operation);
                     if !writebacks.valid || (ArrayLength(writebacks.effects) > 0 &&
                         DirectMirArrayStringElementLoanLeavesRoutine(storage, expressions, routine, matched_local)) {
-                        return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
+                        return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid(Concat("reentry-writeback binding=", ToString(binding)));
                     }
                 }
                 if origin == "clone" && retired &&
@@ -215,7 +215,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                         json, json_extent, index.routine_start, index.routine_end, binding, true);
                     constructor = DirectMirCollectionOwnershipConstructorHandoffOperation(storage, expressions,
                         operation_offset, storage.routines.operation_counts[routine], matched_local, field.callee, field.ordinal);
-                    if constructor < 0 { return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid(); }
+                    if constructor < 0 { return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid(Concat("clone-retired-constructor binding=", ToString(binding))); }
                     handoff_state = DirectMirCollectionOwnershipStateOwned();
                 }
                 if owned {
@@ -225,7 +225,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                         receipt_plan.effect_kinds, operation_offset, routine,
                         matched_local, ownership_row, constructor);
                     if !flow.ok {
-                        return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
+                        return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid(Concat(Concat("owned-flow binding=", ToString(binding)), Concat(" ", flow.refusal)));
                     }
                     initial_state = flow.terminal;
                     ArraySet(return_sources, ArrayLength(return_sources) - 1, flow.return_source);
@@ -240,7 +240,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                     if move_operation >= 0 {
                         if initial_state != DirectMirCollectionOwnershipStateByExit() ||
                             handoff_state != DirectMirCollectionOwnershipStateOwned() {
-                            return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
+                            return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid(Concat("loop-handoff-exit binding=", ToString(binding)));
                         }
                     }
                     if handed && origin == "empty-literal" && preceding_generation != 0 {
@@ -249,14 +249,14 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                         constructor = DirectMirCollectionOwnershipConstructorHandoffOperation(
                             storage, expressions, operation_offset,
                             storage.routines.operation_counts[routine], matched_local, field.callee, field.ordinal);
-                        if constructor < 0 { return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid(); }
+                        if constructor < 0 { return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid(Concat("handed-constructor binding=", ToString(binding))); }
                         initial_state = DirectMirCollectionOwnershipCfgTerminalState(
                             index, storage, expressions, receipt_plan.effect_kinds, writebacks.effects,
                             operation_offset, routine, matched_local, initial_state, true, false,
                             ArrayLength(routines) - 1, constructor, preceding_generation, handoff_state, exit_states);
                     }
                     if initial_state == 0 {
-                        return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
+                        return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid(Concat("cfg-terminal-state binding=", ToString(binding)));
                     }
                     ArrayPush(cfg_rows, ArrayLength(routines) - 1);
                 }
@@ -291,7 +291,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
             let root: Int = expressions.graph_roots[graph];
             // A fresh String cannot reach copy-out as a borrowed element.
             if DirectMirScalarProgramFreshStringExpressionKind(expressions.node_kinds[root]) {
-                return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
+                return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid(Concat("fresh-string-borrowed-push operation=", ToString(operation)));
             }
         }
         let receipt_receiver: Int =
@@ -332,7 +332,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                 } else if states[tracked] ==
                         DirectMirCollectionOwnershipStateUnknown() {
                     if expected_effect != 2 || receipt_present {
-                        return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
+                        return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid(Concat("tracked-unknown-effect operation=", ToString(operation)));
                     }
                 } else {
                     let explicit_owned_effect: Bool = !receipt_present &&
@@ -351,7 +351,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                                 receipt_present, receipt_effect,
                                 receipt_source, callables, storage,
                                 expressions, signature, operation) {
-                            return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
+                            return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid(Concat(Concat("tracked-receipt operation=", ToString(operation)), Concat(Concat(" expected=", ToString(expected_effect)), Concat(" receipt=", ToString(receipt_effect)))));
                         }
                     }
                 }
@@ -361,7 +361,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
             } else if states[tracked] ==
                     DirectMirCollectionOwnershipStateUnknown() {
                 if expected_effect != 2 || receipt_present {
-                    return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
+                    return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid(Concat("unknown-effect operation=", ToString(operation)));
                 }
                 next = DirectMirCollectionOwnershipNextState(
                     states[tracked], expected_effect
@@ -383,14 +383,14 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                         receipt_present, receipt_effect, receipt_source,
                         callables, storage, expressions, signature,
                         operation) {
-                    return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
+                    return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid(Concat(Concat("receipt operation=", ToString(operation)), Concat(Concat(" expected=", ToString(expected_effect)), Concat(" receipt=", ToString(receipt_effect)))));
                 }
                 next = DirectMirCollectionOwnershipNextState(
                     states[tracked], expected_effect
                 );
             }
             if next == 0 {
-                return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
+                return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid(Concat("next-state operation=", ToString(operation)));
             }
             ArraySet(states, tracked, next);
         } else if receipt_present {
@@ -405,7 +405,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                         receipt_present, receipt_effect, receipt_source,
                         callables, storage, expressions, signature,
                         operation) {
-                    return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
+                    return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid(Concat(Concat("owner-parameter-receipt operation=", ToString(operation)), Concat(Concat(" expected=", ToString(expected_effect)), Concat(" receipt=", ToString(receipt_effect)))));
                 }
             } else {
                 let empty_binding: Int =
@@ -420,7 +420,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                         receipt_present, receipt_effect, receipt_source,
                         callables, storage, expressions, signature,
                         operation) {
-                    return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
+                    return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid(Concat(Concat("untracked-receipt operation=", ToString(operation)), Concat(Concat(" expected=", ToString(expected_effect)), Concat(" receipt=", ToString(receipt_effect)))));
                 }
             }
         }
@@ -443,7 +443,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
             var prior: Int = 0;
             while prior < ArrayLength(receipt_operations) {
                 if receipt_operations[prior] == operation {
-                    return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
+                    return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid(Concat("duplicate-receipt operation=", ToString(operation)));
                 }
                 prior = prior + 1;
             }
@@ -453,7 +453,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
         operation = operation + 1;
     }
     if operation != operation_end {
-        return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
+        return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid("operation-walk");
     }
     var transfer: Int = 0;
     while transfer < ArrayLength(aggregate_return_transfer_rows) {
@@ -465,7 +465,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                 DirectMirCollectionOwnershipStateEmpty() &&
              states[transition_row] !=
                 DirectMirCollectionOwnershipStateOwned()) {
-            return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
+            return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid("aggregate-return-transfer");
         }
         ArraySet(
             states, transition_row,
@@ -473,7 +473,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
         transfer = transfer + 1;
     }
     if !DirectMirCollectionOwnershipFinalRetiredClaimsReady(index, bindings, states, ArrayLength(fact.routine_ordinals)) {
-        return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
+        return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid("final-retired-claim");
     }
     var replacement_row: Int = ArrayLength(fact.routine_ordinals);
     while replacement_row < ArrayLength(routines) {
@@ -483,7 +483,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
         if handed_off[replacement_row] == 1 {
             if handoffs[replacement_row].constructor_operation < 0 &&
                 states[replacement_row] == DirectMirCollectionOwnershipStateRetired() {
-                return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
+                return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid("handoff-without-constructor");
             }
         } else {
             mode = DirectMirArrayStringReplacementModeFromOwners(
@@ -491,13 +491,13 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                 flow_releases[relative_row] == 1);
         }
         if !DirectMirArrayStringReplacementCoversGeneration(preceding_generations[relative_row], mode) {
-            return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid();
+            return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid("replacement-generation");
         }
         ArrayPush(replacements, mode);
         replacement_row = replacement_row + 1;
     }
     return DirectMirScalarProgramCollectionOwnershipTransitionFact(
         true, 0, routines, locals, bindings, states, exit_states, replacements, handed_off,
-        handoffs, return_sources, receipt_operations, receipt_effects
+        handoffs, return_sources, receipt_operations, receipt_effects, ""
     );
 }

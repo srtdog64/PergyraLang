@@ -419,11 +419,11 @@ func DirectMirScalarCfgProgramAppendRoutine(
                 collection_ownership, admitted.routines.source_json, admitted.routines.source_json_extent,
                 input.index, appended_storage, expressions, callables,
                 signature, logical_record, routine_ordinal, local_offset, operation_offset, expression_offset,
-                DirectMirScalarCfgRangeCollectionBodyBlocks(routine_ranges)
-            );
+                DirectMirScalarCfgRangeCollectionBodyBlocks(routine_ranges));
         if !collection_ownership.valid {
             refusal = DirectMirScalarCfgProgramRoutineAdmissionRefusal(
-                "collection_ownership_transition", routine_ordinal, -1, -1, "");
+                "collection_ownership_transition", routine_ordinal, -1, -1,
+                collection_ownership.refusal);
         }
     }
     return DirectMirScalarCfgProgramRoutineAdmission(

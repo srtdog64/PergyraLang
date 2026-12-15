@@ -184,6 +184,9 @@ C hides gaps behind the round trip (153 refused):
     `--mir-json-backend` dispatch. Claiming programs with declarations
     waits for the 41 general emitter refusals in the
     [census](../truth/evidence/2026-12-15_default_c_declaring_program_claim_census.md).
+  - Slice 2 (2026-12-15): the ownership transition records why it refuses,
+    and member restores into by-value formals and nested paths are admitted.
+    39 of the 41 remain ([record](../truth/evidence/2026-12-15_value_formal_member_restore.md)).
 - **G14.** Shape owners are deleted family by family (729 `direct_mir_*`
   files at base, classed by M7).
 

@@ -2,7 +2,17 @@
 # Test protocol only: exact observed refusal reasons from existing owners.
 owned_collection_refusal_reason() {
     case "$1" in
-        flip-final|flip-final-live|delete-drop|prior-live-final-drop|missing-receipt|wrong-receipt-op|wrong-receipt-root|wrong-receipt-source)
+        flip-final)
+            printf '%s' 'CODEGEN ERROR: direct MIR scalar CFG program routine admission stage is invalid: stage=collection_ownership_transition ordinal=0 block=-1 row=-1 source=owned-flow binding=22 live-terminal block=0 state=4' ;;
+        flip-final-live|delete-drop)
+            printf '%s' 'CODEGEN ERROR: direct MIR scalar CFG program routine admission stage is invalid: stage=collection_ownership_transition ordinal=0 block=-1 row=-1 source=owned-flow binding=22 retired-terminal block=0 state=2' ;;
+        wrong-receipt-op)
+            printf '%s' 'CODEGEN ERROR: direct MIR scalar CFG program routine admission stage is invalid: stage=collection_ownership_transition ordinal=0 block=-1 row=-1 source=tracked-receipt operation=4 expected=3 receipt=2' ;;
+        wrong-receipt-root)
+            printf '%s' 'CODEGEN ERROR: direct MIR scalar CFG program routine admission stage is invalid: stage=collection_ownership_transition ordinal=0 block=-1 row=-1 source=tracked-receipt operation=4 expected=3 receipt=3' ;;
+        wrong-receipt-source)
+            printf '%s' 'CODEGEN ERROR: direct MIR scalar CFG program routine admission stage is invalid: stage=collection_ownership_transition ordinal=0 block=-1 row=-1 source=receipt-plan' ;;
+        prior-live-final-drop|missing-receipt)
             printf '%s' 'CODEGEN ERROR: direct MIR scalar CFG program routine admission stage is invalid: stage=collection_ownership_transition ordinal=0 block=-1 row=-1 source=' ;;
         duplicate-drop|duplicate-definition)
             printf '%s' 'MIR-LOWER ERROR: MIR instruction identities are missing or duplicated' ;;

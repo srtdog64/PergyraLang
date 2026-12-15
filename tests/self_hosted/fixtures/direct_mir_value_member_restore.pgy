@@ -1,0 +1,28 @@
+struct Bag { names: Array<String>; }
+struct Shelf { bag: Bag; }
+
+func Grow(bag: Bag) -> Bag {
+    var names: Array<String> = bag.names;
+    ArrayPush(names, "x");
+    bag.names = names;
+    return bag;
+}
+
+func Stock(shelf: Shelf) -> Shelf {
+    var names: Array<String> = shelf.bag.names;
+    ArrayPush(names, "y");
+    shelf.bag.names = names;
+    return shelf;
+}
+
+func Main() -> Void {
+    let bag: Bag = Bag(["a"]);
+    let grown: Bag = Grow(bag);
+    Log(ArrayLength(grown.names));
+    Log(ArrayLength(bag.names));
+    Log(bag.names[0]);
+    let shelf: Shelf = Shelf(Bag(["s"]));
+    let stocked: Shelf = Stock(shelf);
+    Log(ArrayLength(stocked.bag.names));
+    Log(stocked.bag.names[1]);
+}

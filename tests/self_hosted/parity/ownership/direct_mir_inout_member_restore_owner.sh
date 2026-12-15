@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# A moved collection field returns to the exact inout record that supplied it.
+# A moved collection field returns to the exact inout record that supplied it,
+# or to the by-value record formal the call moved (the caller that reads its
+# record again passes a Clone).
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -11,6 +13,7 @@ CLANG="${PGY_SELFHOST_CLANG:-clang}"
 SOURCE="tests/self_hosted/fixtures/direct_mir_inout_member_restore.pgy"
 THREE_DROP="tests/self_hosted/fixtures/direct_mir_inout_member_three_drop_restore.pgy"
 HANDED="tests/self_hosted/fixtures/direct_mir_inout_member_restore_handoff_refused.pgy"
+VALUE_FORMAL="tests/self_hosted/fixtures/direct_mir_value_member_restore.pgy"
 fail() { echo "[self-host-inout-member-restore] $*" >&2; exit 1; }
 pgy_require_runnable_binary_here "self-host-inout-member-restore" "$DRIVER" || exit 1
 for command_name in "$CC" "$CLANG" python3 timeout cmp; do
@@ -25,6 +28,9 @@ cd "$ROOT_DIR"
 "$DRIVER" --emit-mir-json-verified "$THREE_DROP" \
     -o "$WORK_REL/three_drop.mir.json" >"$WORK_DIR/three_drop.producer.log" 2>&1 ||
     fail "three-drop source-to-MIR refused"
+"$DRIVER" --emit-mir-json-verified "$VALUE_FORMAL" \
+    -o "$WORK_REL/value_formal.mir.json" >"$WORK_DIR/value_formal.producer.log" 2>&1 ||
+    fail "by-value formal source-to-MIR refused"
 if "$DRIVER" --emit-mir-json-verified "$HANDED" \
         -o "$WORK_REL/handed.mir.json" >"$WORK_DIR/handed.log" 2>&1; then
     fail "callee hand-off was restored into the record"
@@ -56,6 +62,7 @@ facts[0]["origin_syntax_id"] += 1000000
 PY
 printf '2\n' >"$WORK_DIR/program.expected"
 printf '0\n' >"$WORK_DIR/three_drop.expected"
+printf '2\n1\na\n2\ny\n' >"$WORK_DIR/value_formal.expected"
 "$CLANG" -DPGY_LLVM_ENABLED -Isrc -Isrc/runtime -O0 -g \
     -fsanitize=address -fno-omit-frame-pointer -c src/runtime/pgy_runtime_lib.c \
     -o "$WORK_DIR/runtime.o" >"$WORK_DIR/runtime.compile.log" 2>&1 ||
@@ -63,7 +70,7 @@ printf '0\n' >"$WORK_DIR/three_drop.expected"
 for backend in c llvm; do
     extension=c
     [[ "$backend" != llvm ]] || extension=ll
-    for case_name in program three_drop; do
+    for case_name in program three_drop value_formal; do
         "$DRIVER" "--mir-json-backend=$backend" "$WORK_REL/$case_name.mir.json" \
             -o "$WORK_REL/$case_name.$extension" \
             >"$WORK_DIR/$backend.$case_name.project.log" 2>&1 ||
@@ -85,7 +92,7 @@ for backend in c llvm; do
         fi
         leak_check=1
         # The nonempty record still lacks automatic field retirement (S2).
-        [[ "$case_name" != program ]] || leak_check=0
+        [[ "$case_name" == three_drop ]] || leak_check=0
         ASAN_OPTIONS=detect_leaks=$leak_check:halt_on_error=1 timeout 30 \
             "$WORK_DIR/$backend.$case_name.exe" >"$WORK_DIR/$backend.$case_name.run" \
             2>"$WORK_DIR/$backend.$case_name.sanitizer.log" ||
