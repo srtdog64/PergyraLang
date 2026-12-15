@@ -1,12 +1,13 @@
 # Gates
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-15 KST. Exact published revision and workflow are in
+Checked 2026-12-16 KST. Exact published revision and workflow are in
 [main](main.md).
 
 | Gate | Observed result |
 |---|---|
 | Published baseline fixed point | `gen2 == gen3` on the [green baseline](main.md). The [local run](../evidence/2026-12-10_wrapped_array_returns_and_declared_option_locals.md) recorded the codegen fixed point at 130,864 lines for `c8f70406d` |
+| Local integration at `24b0ba751` | Match guards on the general MIR route. On its first candidate: codegen bootstrap (132,582 lines) and full driver bootstrap (243,662 lines) at `gen2 == gen3`, `ci-push-linux` all 167 steps with the new guard gate, both sanitizer jobs, the seed-step targets, the record field Array ABI gate, zone sync, preparation contract and the 2,746-program sweep with no class change. On `24b0ba751`: the guard gate, the seed codegen check, codegen bootstrap (132,582 lines) and full driver bootstrap (243,663 lines) at `gen2 == gen3`, zone sync and preparation contract. The guard gate fails on the `5c59cea50` driver. [Run](../evidence/2026-12-16_match_guard_general_route.md#results) |
 | Local integration at `226db0006` | `make ci-push-linux` all 163 steps, both sanitizer jobs, codegen bootstrap (132,582 lines) and full driver bootstrap (243,057 lines) at gen2 == gen3, the five seed-step targets of `self-host-bootstrap-linux`, the record field Array ABI gate, the bootstrap policy corpus, native oracle emission and the 2,746-program sweep passed. The Platform driver shard found two stale emitted C checks, fixed by `5480fb1ba`; on that head the shard passed all 285 MIR fixtures on both lanes. Local `ci-linux` with the Platform settings found the probe and `nm` pipe faults, fixed by `ae409e6d3` and `35e84b4e1`; its other failures were local setup. [Record](../evidence/2026-12-15_main_ci_repair_and_rocq_string_return_landing.md). The previous landing's runs are in its [record](../evidence/2026-12-14_floating_collection_release_copy_landing_integration.md) |
 | Local integration at `44561d82a` | Codegen bootstrap (132,582 lines) and full driver bootstrap (243,044 lines) at `gen2 == gen3`, zone sync, preparation contract (Rocq declared skipped on this machine), `ci-push-linux` all (step 152 passed alone after a timeout under load), both sanitizer jobs, the seed-step targets, native oracle emission, the Platform driver shard and the 2,746-program sweep with no class change passed. [Record](../evidence/2026-12-15_observed_record_and_clone_release.md) |
 | Local integration at `89e68ad19` | The moved record formal release on `29515aa75`. Codegen bootstrap (132,582 lines) and full driver bootstrap (243,542 lines) at `gen2 == gen3`, zone sync, preparation contract, `ci-push-linux` all 166 steps, both sanitizer jobs, the seed-step targets, native oracle emission, the Platform driver shard and the 2,746-program sweep with no class change against the `29515aa75` driver passed. The new gate and the stress gate's `s10` rows fail on the base driver. [Run](../evidence/2026-12-15_moved_record_formal_release.md) |
@@ -38,7 +39,7 @@ Checked 2026-12-15 KST. Exact published revision and workflow are in
 | Full fixed DRV-2 MIR | `3233381a…` regenerated from the unchanged `a1608bfb3` source. Both general targets exit 1 inside the limit at scalar CFG readiness 26, String Array pushes of unproved call results. [Current replay](../evidence/2026-12-12_opaque_zone_call_carriage.md) and [measurements](measurements.md) |
 | Owned String writeback | Re-entered array definitions ran on installed C and LLVM. Each target freed all 59 allocations under ASan/LSan and refused absent append and pop receipts. [Run](../evidence/2026-12-03_inout_loop_reentry_gates.md) |
 | Gates outside push CI | Seven gates that no push job runs fail with the same message on a clean `535f7d1c8` and on `101942109`, among them `mir_json_parity.sh` (`missing_return`) and four match owners. [List](../evidence/2026-12-09_general_route_record_walks_and_binding_local_refs.md#gates-outside-push-ci) |
-| Generality | Default C is equal on 1,541 and default LLVM on 1,278 of 2,028 natively admitted programs. [Measurements](measurements.md) |
+| Generality | Default C is equal on 1,541 and default LLVM on 1,280 of 2,028 natively admitted programs. [Measurements](measurements.md) |
 
 Optional record-value-result fixture `ValidationSession` still fails
 `immutable_field_write` on both baseline and rebind candidates before

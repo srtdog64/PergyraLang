@@ -132,6 +132,11 @@ Front end, 399 programs refused on both targets:
 - **G2.** Statements the semantic owner sends to the native pipeline: 75
   (parallel block 33, pin block 19, channel send 18, match guard 5). Each
   needs the statement in semantic, MIR and both emitters.
+  - Match guard slice 1 (2026-12-16): native MIR carries the guard, the
+    general route runs it, and the round trip refuses a guarded case instead
+    of dropping it ([record](../truth/evidence/2026-12-16_match_guard_general_route.md)).
+    The five programs stay refused until the self-host front end admits
+    guards (slice 2).
 - **G3.** Builtins the semantic owner sends to the native pipeline: 33.
 - **G4.** Typing: 126 across ten codes, and 47 `ast_artifact_invalid`.
 - **G5.** Ownership parity: O6.
