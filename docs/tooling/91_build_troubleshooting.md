@@ -6768,3 +6768,16 @@ parser, timeout increase, or CFG shortcut to hide this pattern. Also keep
 structural shell gates honest: `require_function_text` accepts one required
 term. Use a separate call for every claimed body invariant; extra shell
 arguments are ignored and can create a false green.
+
+## A stale compiler binary reports the CompilerRetireArrayStorage restriction
+
+Git ignores `bin/`, so `git status` does not show that `bin/pgy` is older
+than the source. The native compiler builds
+`src/common/compiler_internal_builtin_caller_registry.def` into the binary, so
+an old `bin/pgy` keeps the caller paths of its own revision. Once a source file
+that calls `CompilerRetireArrayStorage` has moved, the old binary refuses the
+current source with
+`CompilerRetireArrayStorage is restricted to self-host storage lifetime owners`,
+although the current registry names that caller. Rebuild before trusting the
+diagnostic (`make all`, or `make compiler` and `make self-host-compiler`), then
+run the same input again.

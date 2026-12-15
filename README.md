@@ -421,6 +421,35 @@ Both backends generate code from MIR and the verified plans. The
 [pipeline guide](docs/compiler/20_compiler_pipeline_guide.md) shows where
 each check runs.
 
+### Check ownership cleanup
+
+The collection-field ownership gate compiles each fixture through the general
+MIR route to C and LLVM, runs it under AddressSanitizer,
+UndefinedBehaviorSanitizer and LeakSanitizer, and compares its output. It also
+checks that the fixtures the compiler must refuse are refused on both backends
+without overwriting an earlier output. It needs `clang` and the self-hosted
+driver `bin/pgy-self-driver` (`make self-host-compiler`).
+
+```bash
+bash tests/self_hosted/parity/ownership/collection_field_cleanup_owner.sh
+```
+
+To look at one program, emit its MIR and C with the driver, then compile and
+run the C. `loop_view.pgy` prints `0`, `1`, `1`, `1`, `1` and `-1`.
+
+```bash
+mkdir -p .tmp
+driver=./bin/pgy-self-driver
+fixture=tests/self_hosted/parity/fixture/collection_field_cleanup/loop_view.pgy
+$driver --emit-mir-json-verified "$fixture" -o .tmp/loop_view.mir.json
+$driver --mir-json-backend=c .tmp/loop_view.mir.json -o .tmp/loop_view.c
+clang -g -O0 -fwrapv -fno-strict-aliasing -fsanitize=address,undefined \
+  -fno-omit-frame-pointer -Isrc -Isrc/runtime -pthread -x c .tmp/loop_view.c \
+  -lm -o .tmp/loop_view
+ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
+  .tmp/loop_view
+```
+
 <a id="surface-trust-policy"></a>
 
 ## What the beta covers

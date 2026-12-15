@@ -4,6 +4,9 @@ All notable changes to the Pergyra Language will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+> Historical ledger. The newest entry below is 2026-07-28. Current language
+> and compiler state is owned by [docs/truth/state/main.md](docs/truth/state/main.md).
+
 ## [Unreleased]
 
 ### Projection Slot Source-of-Truth Closure (2026-07-28)
