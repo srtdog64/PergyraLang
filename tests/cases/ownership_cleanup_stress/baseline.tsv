@@ -57,9 +57,9 @@ s10_handoff_matrix	default-llvm	LEAK	3200	400
 s10_handoff_matrix	general-c	LEAK	3200	400
 s10_handoff_matrix	general-llvm	LEAK	3200	400
 s11_string_field_reader	default-c	LEAK	13470	1400
-s11_string_field_reader	default-llvm	LEAK	10380	1000
-s11_string_field_reader	general-c	LEAK	10380	1000
-s11_string_field_reader	general-llvm	LEAK	10380	1000
+s11_string_field_reader	default-llvm	CLEAN	0	0
+s11_string_field_reader	general-c	CLEAN	0	0
+s11_string_field_reader	general-llvm	CLEAN	0	0
 s12_escape_traps	default-c	LEAK	37902	3600
 s12_escape_traps	default-llvm	LEAK	4982	800
 s12_escape_traps	general-c	LEAK	4982	800

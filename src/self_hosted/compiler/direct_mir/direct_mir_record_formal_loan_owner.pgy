@@ -1,0 +1,226 @@
+// Whether a record formal lends the caller's storage past the call. The
+// caller's release recipe frees the record's fields, so descriptor
+// preservation proves a record formal only when its callee keeps no loan:
+// - the text of a String field or of an Array<String> field element is
+//   observed or copied where it is read (a length, a comparison, a fresh
+//   String, an owned push that copies it, a Log), or bound to a String local
+//   whose reads are. A return, a store, a plain push or a call argument can
+//   keep the text past the call, so the caller keeps that record unreleased.
+// - a collection iteration over a field walks a local the front end hoists
+//   from the field path. That local is a loan of the field: it is proved when
+//   it has one definition and only its length and its elements are read, and
+//   its String elements follow the text rule.
+import "scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "scalar_cfg/direct_mir_scalar_cfg_op_code_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_logical_record_fact_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_array_string_replacement_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy";
+import "../abi_layout_row_owner.pgy";
+import "../../semantic/array_type_shape_owner.pgy";
+
+// Whether a record type holds text it lends: a String or Array<String> field,
+// directly or through a record field. A record nested past the depth bound
+// counts as holding one.
+func DirectMirRecordHoldsLoanedText(ref plan: DirectMirScalarCfgGraphPlan, type_name: String, depth: Int) -> Bool {
+    let record: Int = DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, type_name);
+    if record < 0 || depth >= 32 { return record >= 0; }
+    var field: Int = plan.program.logical_record.field_starts[record];
+    let end: Int = field + plan.program.logical_record.field_counts[record];
+    while field < end {
+        let field_type: String = plan.program.logical_record.field_types[field];
+        if field_type == CompilerAbiLayoutArrayStringTypeName() || field_type == CompilerAbiLayoutStringTypeName() ||
+            DirectMirRecordHoldsLoanedText(plan, field_type, depth + 1) { return true; }
+        field = field + 1;
+    }
+    return false;
+}
+
+// The String local an operation binds from a loan read at its root, or -1.
+// The local has this one definition, so the loan is all it ever holds.
+func DirectMirRecordFormalLoanBinding(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int, row: Int, formal: Bool
+) -> Int {
+    let value: Int = plan.operation_result_values[operation];
+    let graph: Int = plan.program.operation_expression_rows[operation];
+    if plan.operation_kinds[operation] != DirectMirScalarCfgOpExpressionDefinition() || value < 0 ||
+        graph < 0 || plan.value_types[value] != CompilerAbiLayoutStringTypeName() ||
+        !DirectMirArrayStringElementRead(plan.program.expressions, plan.program.expressions.graph_roots[graph], row, formal) {
+        return -1;
+    }
+    let held: Int = plan.value_local_rows[value];
+    var other: Int = plan.routines.operation_starts[routine];
+    let end: Int = other + plan.routines.operation_counts[routine];
+    while held >= 0 && other < end {
+        let result: Int = plan.operation_result_values[other];
+        if other != operation && result >= 0 && plan.value_local_rows[result] == held { return -1; }
+        other = other + 1;
+    }
+    return held;
+}
+
+// Whether a loan of `row` (a formal with `formal`, else a local) can leave
+// the statement that reads it. A String local bound from one may hold it
+// when its own reads keep it in their statements; `bindings` allows that.
+func DirectMirRecordFormalLoanLeavesRoutine(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, row: Int, formal: Bool, bindings: Bool
+) -> Bool {
+    var operation: Int = plan.routines.operation_starts[routine];
+    let operation_end: Int = operation + plan.routines.operation_counts[routine];
+    while operation < operation_end {
+        let kind: Int = plan.operation_kinds[operation];
+        var observed: Bool = kind == DirectMirScalarCfgOpExpressionLog() || kind == DirectMirScalarCfgOpExpressionStatement();
+        var binding: Int = -1;
+        if bindings { binding = DirectMirRecordFormalLoanBinding(plan, routine, operation, row, formal); }
+        if binding >= 0 {
+            if DirectMirRecordFormalLoanLeavesRoutine(plan, routine, binding, false, false) { return true; }
+            observed = true;
+        }
+        if DirectMirArrayStringElementLoanLeavesStatement(plan.program.expressions,
+                plan.program.operation_expression_rows[operation], row, formal, observed) ||
+            DirectMirArrayStringElementLoanLeavesStatement(plan.program.expressions,
+                plan.program.operation_secondary_expression_rows[operation], row, formal, false) { return true; }
+        operation = operation + 1;
+    }
+    var block: Int = plan.routines.block_starts[routine];
+    let block_end: Int = block + plan.routines.block_counts[routine];
+    while block < block_end {
+        if DirectMirArrayStringElementLoanLeavesStatement(plan.program.expressions,
+                plan.program.block_condition_expression_rows[block], row, formal, true) ||
+            DirectMirArrayStringElementLoanLeavesStatement(plan.program.expressions,
+                plan.program.block_return_expression_rows[block], row, formal, false) { return true; }
+        block = block + 1;
+    }
+    return false;
+}
+
+// The formal ordinal whose field path is the whole of a graph, or -1.
+func DirectMirRecordFormalFieldPathOrdinal(ref expressions: DirectMirScalarProgramExpressionSet, graph: Int) -> Int {
+    if graph < 0 || graph >= ArrayLength(expressions.graph_roots) { return -1; }
+    var node: Int = expressions.graph_roots[graph];
+    if node < 0 || expressions.node_kinds[node] != DirectMirScalarProgramExprLogicalRecordMember() { return -1; }
+    while node >= 0 && expressions.node_kinds[node] == DirectMirScalarProgramExprLogicalRecordMember() {
+        node = expressions.node_lefts[node];
+    }
+    if node < 0 || expressions.node_kinds[node] != DirectMirScalarProgramExprParameter() { return -1; }
+    return expressions.node_parameter_ordinals[node];
+}
+
+func DirectMirRecordFormalWalkedLocalNode(ref expressions: DirectMirScalarProgramExpressionSet, node: Int, held: Int) -> Bool {
+    return node >= 0 && expressions.node_kinds[node] == DirectMirScalarProgramExprLocal() &&
+        expressions.node_local_rows[node] == held;
+}
+
+// Whether a node reads its receiver the way a walk does: the length or one
+// element.
+func DirectMirRecordFormalWalkRead(kind: Int) -> Bool {
+    return kind == DirectMirScalarProgramExprArrayStringLength() ||
+        kind == DirectMirScalarProgramExprArrayIntIndex() || kind == DirectMirScalarProgramExprArrayBoolIndex() ||
+        kind == DirectMirScalarProgramExprArrayLongIndex() || kind == DirectMirScalarProgramExprArrayStringIndex() ||
+        kind == DirectMirScalarProgramExprLogicalRecordArrayIndex();
+}
+
+// Whether a graph uses the walked local other than as the receiver of a
+// walk read.
+func DirectMirRecordFormalWalkGraphEscapes(ref expressions: DirectMirScalarProgramExpressionSet, graph: Int, held: Int) -> Bool {
+    if graph < 0 { return false; }
+    if graph >= ArrayLength(expressions.graph_roots) ||
+        DirectMirRecordFormalWalkedLocalNode(expressions, expressions.graph_roots[graph], held) { return true; }
+    var node: Int = expressions.graph_starts[graph];
+    let end: Int = node + expressions.graph_counts[graph];
+    while node < end {
+        let arguments: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(expressions, node);
+        if !arguments.valid { return true; }
+        var ordinal: Int = 0;
+        while arguments.nary && ordinal < arguments.count {
+            if DirectMirRecordFormalWalkedLocalNode(expressions,
+                    DirectMirScalarProgramArgumentViewAt(expressions, arguments, ordinal), held) { return true; }
+            ordinal = ordinal + 1;
+        }
+        if (DirectMirRecordFormalWalkedLocalNode(expressions, expressions.node_lefts[node], held) &&
+                !DirectMirRecordFormalWalkRead(expressions.node_kinds[node])) ||
+            DirectMirRecordFormalWalkedLocalNode(expressions, expressions.node_rights[node], held) { return true; }
+        node = node + 1;
+    }
+    return false;
+}
+
+// Whether the local `definition` binds from a field path is used other than
+// by its walk: a second definition, an operand or target of an operation, or
+// a read that is not a length or an element of it.
+func DirectMirRecordFormalWalkEscapes(ref plan: DirectMirScalarCfgGraphPlan, routine: Int, definition: Int, held: Int) -> Bool {
+    var operation: Int = plan.routines.operation_starts[routine];
+    let operation_end: Int = operation + plan.routines.operation_counts[routine];
+    while operation < operation_end {
+        let result: Int = plan.operation_result_values[operation];
+        if operation != definition && ((result >= 0 && plan.value_local_rows[result] == held) ||
+            plan.operation_left_locals[operation] == held || plan.operation_right_locals[operation] == held ||
+            DirectMirRecordFormalWalkGraphEscapes(plan.program.expressions, plan.program.operation_expression_rows[operation], held) ||
+            DirectMirRecordFormalWalkGraphEscapes(plan.program.expressions,
+                plan.program.operation_secondary_expression_rows[operation], held)) { return true; }
+        operation = operation + 1;
+    }
+    var block: Int = plan.routines.block_starts[routine];
+    let block_end: Int = block + plan.routines.block_counts[routine];
+    while block < block_end {
+        if DirectMirRecordFormalWalkGraphEscapes(plan.program.expressions, plan.program.block_condition_expression_rows[block], held) ||
+            DirectMirRecordFormalWalkGraphEscapes(plan.program.expressions, plan.program.block_return_expression_rows[block], held) {
+            return true;
+        }
+        block = block + 1;
+    }
+    return false;
+}
+
+// Marks each definition graph of a walked field local in `walked` and
+// returns whether a walked local of this record formal lends its field past
+// the call.
+func DirectMirRecordFormalWalksLeave(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, formal: Int, inout walked: Array<Bool>
+) -> Bool {
+    var leaves: Bool = false;
+    var operation: Int = plan.routines.operation_starts[routine];
+    let operation_end: Int = operation + plan.routines.operation_counts[routine];
+    while operation < operation_end {
+        let value: Int = plan.operation_result_values[operation];
+        let graph: Int = plan.program.operation_expression_rows[operation];
+        if plan.operation_kinds[operation] == DirectMirScalarCfgOpExpressionDefinition() && value >= 0 &&
+            plan.value_local_rows[value] >= 0 && IsSome(SemanticArrayElementType(plan.value_types[value])) &&
+            DirectMirRecordFormalFieldPathOrdinal(plan.program.expressions, graph) == formal {
+            let held: Int = plan.value_local_rows[value];
+            walked[graph] = true;
+            leaves = leaves || DirectMirRecordFormalWalkEscapes(plan, routine, operation, held) ||
+                (plan.value_types[value] == CompilerAbiLayoutArrayStringTypeName() &&
+                 DirectMirRecordFormalLoanLeavesRoutine(plan, routine, held, false, true));
+        }
+        operation = operation + 1;
+    }
+    return leaves;
+}
+
+// Fills the caller's empty Arrays: `leaves` with one row per formal row of
+// the program, true for a record formal that lends its storage past the
+// call, and `walked` with one row per expression graph, true for the
+// definition of a walked field local. Filling literals keeps the caller's
+// ArrayDrop provenance.
+func DirectMirRecordFormalLoansFill(
+    ref plan: DirectMirScalarCfgGraphPlan, inout leaves: Array<Bool>, inout walked: Array<Bool>
+) -> Void {
+    if ArrayLength(leaves) != 0 || ArrayLength(walked) != 0 { Die("direct MIR record formal loans need empty Arrays"); }
+    while ArrayLength(leaves) < ArrayLength(plan.routines.parameter_types) { ArrayPush(leaves, false); }
+    while ArrayLength(walked) < ArrayLength(plan.program.expressions.graph_roots) { ArrayPush(walked, false); }
+    var routine: Int = 0;
+    while routine < ArrayLength(plan.routines.parameter_counts) {
+        var ordinal: Int = 0;
+        while ordinal < plan.routines.parameter_counts[routine] {
+            let row: Int = plan.routines.parameter_starts[routine] + ordinal;
+            let type_name: String = plan.routines.parameter_types[row];
+            if DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, type_name) >= 0 {
+                leaves[row] = DirectMirRecordFormalWalksLeave(plan, routine, ordinal, walked) ||
+                    (DirectMirRecordHoldsLoanedText(plan, type_name, 0) &&
+                     DirectMirRecordFormalLoanLeavesRoutine(plan, routine, ordinal, true, true));
+            }
+            ordinal = ordinal + 1;
+        }
+        routine = routine + 1;
+    }
+}

@@ -4,11 +4,12 @@
 // descriptor is in question, so an element read or a join observes it.
 // A record parameter is proved when each field read either yields a value
 // without storage or yields an Array or record field whose own uses pass the
-// same proof; any other field read keeps the record unproved. An element of
-// an Array<String> field is a loan of the caller's record: the record stays
-// unproved when one can leave the statement that reads it.
+// same proof, or a String; any other field read keeps the record unproved.
+// The record formal loan owner proves the loans: the text of a String field
+// or an Array<String> element, and the local a collection iteration over a
+// field walks, whose definition from the field path is then no store.
 import "direct_mir_array_storage_element_lifetime_owner.pgy";
-import "direct_mir_record_formal_string_element_loan_owner.pgy";
+import "direct_mir_record_formal_loan_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_hashmap_expression_location_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_array_string_expression_kind_owner.pgy";
@@ -46,8 +47,8 @@ func DirectMirArrayStoragePreservingParameters(ref plan: DirectMirScalarCfgGraph
         if owners[owner_graph] == -2 { ArrayDrop(owners); return proved; }
         owner_graph = owner_graph + 1;
     }
-    var blocked: Array<Bool> = []; var node_parameters: Array<Int> = [];
-    DirectMirRecordFormalStringElementLoansFill(plan, blocked);
+    var blocked: Array<Bool> = []; var walked: Array<Bool> = []; var node_parameters: Array<Int> = [];
+    DirectMirRecordFormalLoansFill(plan, blocked, walked);
     var sources: Array<Int> = []; var targets: Array<Int> = []; var flat: Int = 0;
     while flat < ArrayLength(plan.routines.parameter_types) {
         let element: Option<String> = SemanticArrayElementType(plan.routines.parameter_types[flat]);
@@ -112,7 +113,7 @@ func DirectMirArrayStoragePreservingParameters(ref plan: DirectMirScalarCfgGraph
                             (IsSome(field_element) && (DirectMirArrayStoragePlainType(plan, UnwrapOption(field_element), 0) ||
                                 UnwrapOption(field_element) == "String")) {
                             node_parameters[node] = source;
-                        } else if !DirectMirArrayStoragePlainType(plan, field_type, 0) { blocked[source] = true; }
+                        } else if !DirectMirArrayStoragePlainType(plan, field_type, 0) && field_type != "String" { blocked[source] = true; }
                     } else if source >= 0 && !(edge == 0 && DirectMirArrayStorageReceiverObserves(kind, true)) &&
                         !(kind == DirectMirScalarProgramExprDirectCall() && !arguments.nary && arguments.count > 0) {
                         blocked[source] = true;
@@ -124,7 +125,7 @@ func DirectMirArrayStoragePreservingParameters(ref plan: DirectMirScalarCfgGraph
         }
         if ok {
             let root: Int = plan.program.expressions.graph_roots[graph];
-            if root >= 0 && root < ArrayLength(node_parameters) && node_parameters[root] >= 0 {
+            if root >= 0 && root < ArrayLength(node_parameters) && node_parameters[root] >= 0 && !walked[graph] {
                 // A bare descriptor root is a store/return, not an element read.
                 blocked[node_parameters[root]] = true;
             }
@@ -159,17 +160,12 @@ func DirectMirArrayStoragePreservingParameters(ref plan: DirectMirScalarCfgGraph
             }
             operation = operation + 1;
         }
-        if unknown_definition {
-            flat = plan.routines.parameter_starts[routine]; end = flat + plan.routines.parameter_counts[routine];
-            while flat < end { blocked[flat] = true; flat = flat + 1; }
-        }
         // An unmodelled record value may alias a record parameter's storage.
-        if unknown_record_definition {
+        if unknown_definition || unknown_record_definition {
             flat = plan.routines.parameter_starts[routine]; end = flat + plan.routines.parameter_counts[routine];
             while flat < end {
-                if DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, plan.routines.parameter_types[flat]) >= 0 {
-                    blocked[flat] = true;
-                }
+                blocked[flat] = blocked[flat] || unknown_definition ||
+                    DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, plan.routines.parameter_types[flat]) >= 0;
                 flat = flat + 1;
             }
         }
@@ -192,6 +188,6 @@ func DirectMirArrayStoragePreservingParameters(ref plan: DirectMirScalarCfgGraph
         if !blocked[flat] { MapSet(proved, ToString(flat), 1); }
         flat = flat + 1;
     }
-    ArrayDrop(owners); ArrayDrop(blocked); ArrayDrop(node_parameters); ArrayDrop(sources); ArrayDrop(targets);
+    ArrayDrop(owners); ArrayDrop(blocked); ArrayDrop(walked); ArrayDrop(node_parameters); ArrayDrop(sources); ArrayDrop(targets);
     return proved;
 }

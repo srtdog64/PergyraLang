@@ -3,22 +3,26 @@
 # Array<Int> made by Clone, and a record lent to a by-value formal that only
 # reads it. MIR proves the read: each field read yields a value without
 # storage, or an Array or record whose own uses only observe it or lend it to
-# another such formal. An element of an Array<String> field is the caller's
-# String: the callee may only observe or copy it in the statement that reads
-# it (a length, a comparison, a Concat, a Log).
+# another such formal. A String field and an element of an Array<String>
+# field are the caller's text: the callee may only observe or copy it in the
+# statement that reads it (a length, a comparison, a Concat, a Log), or bind
+# it to a String local whose reads do. A local bound from a field path, such
+# as the one a for loop over a field walks, may only be read for its length
+# and its elements.
 # Each positive runs on native C/LLVM, the default C/LLVM routes and the
 # general emitter's C backend with the same stdout, and the general emitter's
 # C and LLVM run under ASan with no memory error and no leak.
 # Each falsifier hands the record to a callee that grows its array through a
-# local, binds a field to a local, or stores the record in its result, or
-# that returns, stores or pushes elsewhere an element of its Array<String>
-# field. The caller must keep that record alive, so the release stays
-# withheld: each one runs under ASan with no memory error and lists the leak
-# it keeps. The element falsifiers build the record in a routine that ends
-# before the element is read: releasing the record there frees the returned
-# or stored element before Main reads it. The general route copies a String
-# it pushes, so the pushed falsifier holds the fail-closed side: the proof
-# counts any plain push of an element as leaving.
+# local or stores the record in its result, that returns, stores or pushes
+# elsewhere an element of its Array<String> field or its String field (read
+# directly, through a for loop binding or through a String local), or that
+# stores a field bound to a local. The caller must keep that record alive, so
+# the release stays withheld: each one runs under ASan with no memory error
+# and lists the leak it keeps. The element falsifiers build the record in a
+# routine that ends before the element is read: releasing the record there
+# frees the returned or stored text before Main reads it. The general route
+# copies a String it pushes, so the pushed falsifier holds the fail-closed
+# side: the proof counts any plain push of an element as leaving.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -270,8 +274,8 @@ func Main() -> Int {
 }
 PGY
 
-# Falsifier: the callee binds the record's field to a local.
-cat >"$WORK_DIR/record_field_bound_by_callee.pgy" <<'PGY'
+# The callee binds the record's field to a local it only reads.
+cat >"$WORK_DIR/record_field_bound_reader.pgy" <<'PGY'
 struct Inner {
     rows: Array<Int>;
 }
@@ -519,6 +523,193 @@ func Main() -> Int {
 PGY
 } >"$WORK_DIR/record_string_name_pushed.pgy"
 
+# A Tagged record adds a String field to the Leaf's fields.
+TAGGED_SOURCE='struct Tagged {
+    rows: Array<Int>;
+    names: Array<String>;
+    tag: String;
+}
+
+func MakeTagged(seed: Int, size: Int) -> Tagged {
+    var rows: Array<Int> = [];
+    var names: Array<String> = [];
+    var i: Int = 0;
+    while i < size {
+        ArrayPush(rows, seed + i);
+        ArrayPushOwnedString(names, Concat("n", ToString(seed + i)));
+        i = i + 1;
+    }
+    return Tagged(rows, names, Concat("t", ToString(seed)));
+}
+'
+
+# Readers walk the record's fields with for loops, compare a walked String,
+# read the String field directly and through a String local, and read a
+# field bound to a local.
+{ printf '%s\n' "$TAGGED_SOURCE"; cat <<'PGY'
+func RowSum(item: Tagged) -> Int {
+    var sum: Int = 0;
+    for v in item.rows {
+        sum = sum + v;
+    }
+    return sum;
+}
+
+func HasName(item: Tagged, wanted: String) -> Bool {
+    for n in item.names {
+        if n == wanted {
+            return true;
+        }
+    }
+    return false;
+}
+
+func TagScore(item: Tagged) -> Int {
+    let t: String = item.tag;
+    if t == "t3" {
+        return 100;
+    }
+    return StringLength(t) + StringLength(item.tag);
+}
+
+func Edge(item: Tagged) -> Int {
+    let rows: Array<Int> = item.rows;
+    return rows[ArrayLength(rows) - 1];
+}
+
+func Main() -> Int {
+    var sum: Int = 0;
+    var i: Int = 0;
+    while i < 50 {
+        let item: Tagged = MakeTagged(i, 3);
+        sum = sum + RowSum(item) + TagScore(item) + Edge(item);
+        if HasName(item, "n7") {
+            sum = sum + 1000;
+        }
+        i = i + 1;
+    }
+    Log(sum);
+    let last: Tagged = MakeTagged(9, 2);
+    Log(RowSum(last));
+    Log(last.tag);
+    return 0;
+}
+PGY
+} >"$WORK_DIR/record_field_walk_read.pgy"
+
+# Falsifiers: the callee returns a String its for loop walks, returns the
+# String field directly or through a String local, stores a walked String in
+# its result, or stores a field it bound to a local in its result.
+{ printf '%s\n' "$TAGGED_SOURCE"; cat <<'PGY'
+func FindName(item: Tagged, wanted: String) -> String {
+    for n in item.names {
+        if n == wanted {
+            return n;
+        }
+    }
+    return "none";
+}
+
+func Remember(seed: Int) -> String {
+    let item: Tagged = MakeTagged(seed, 3);
+    return FindName(item, "n6");
+}
+
+func Main() -> Int {
+    let found: String = Remember(5);
+    Log(found);
+    return 0;
+}
+PGY
+} >"$WORK_DIR/record_walk_name_returned.pgy"
+
+{ printf '%s\n' "$TAGGED_SOURCE"; cat <<'PGY'
+func TagOf(item: Tagged) -> String {
+    return item.tag;
+}
+
+func Remember(seed: Int) -> String {
+    let item: Tagged = MakeTagged(seed, 3);
+    return TagOf(item);
+}
+
+func Main() -> Int {
+    let tag: String = Remember(5);
+    Log(tag);
+    return 0;
+}
+PGY
+} >"$WORK_DIR/record_tag_returned.pgy"
+
+{ printf '%s\n' "$TAGGED_SOURCE"; cat <<'PGY'
+func TagOf(item: Tagged) -> String {
+    let t: String = item.tag;
+    return t;
+}
+
+func Remember(seed: Int) -> String {
+    let item: Tagged = MakeTagged(seed, 3);
+    return TagOf(item);
+}
+
+func Main() -> Int {
+    let tag: String = Remember(5);
+    Log(tag);
+    return 0;
+}
+PGY
+} >"$WORK_DIR/record_tag_bound_returned.pgy"
+
+{ printf '%s\n' "$TAGGED_SOURCE"; cat <<'PGY'
+struct Label {
+    text: String;
+}
+
+func LabelOf(item: Tagged) -> Label {
+    for n in item.names {
+        if n == "n6" {
+            return Label(n);
+        }
+    }
+    return Label(item.tag);
+}
+
+func Remember(seed: Int) -> Label {
+    let item: Tagged = MakeTagged(seed, 3);
+    return LabelOf(item);
+}
+
+func Main() -> Int {
+    let label: Label = Remember(5);
+    Log(label.text);
+    return 0;
+}
+PGY
+} >"$WORK_DIR/record_walk_name_stored.pgy"
+
+{ printf '%s\n' "$TAGGED_SOURCE"; cat <<'PGY'
+struct Box {
+    rows: Array<Int>;
+}
+
+func BoxOf(item: Tagged) -> Box {
+    let rows: Array<Int> = item.rows;
+    return Box(rows);
+}
+
+func Remember(seed: Int) -> Box {
+    let item: Tagged = MakeTagged(seed, 3);
+    return BoxOf(item);
+}
+
+func Main() -> Int {
+    let box: Box = Remember(5);
+    Log(box.rows[1]);
+    return 0;
+}
+PGY
+} >"$WORK_DIR/record_rows_bound_stored.pgy"
+
 leg_flags() {
     case "$1" in
         native-c) echo "--native-pipeline --backend=c" ;;
@@ -558,10 +749,10 @@ compile() {
 known_leak() {
     case "$1" in
         record_grown_by_callee) printf '%s' '48 byte(s) leaked in 2 allocation(s).' ;;
-        record_field_bound_by_callee) printf '%s' '12 byte(s) leaked in 1 allocation(s).' ;;
         record_stored_by_callee) printf '%s' '8 byte(s) leaked in 1 allocation(s).' ;;
         record_string_name_returned | record_string_name_stored) printf '%s' '57 byte(s) leaked in 5 allocation(s).' ;;
-        record_string_name_pushed) printf '%s' '60 byte(s) leaked in 6 allocation(s).' ;;
+        record_string_name_pushed | record_walk_name_returned | record_tag_returned) printf '%s' '60 byte(s) leaked in 6 allocation(s).' ;;
+        record_tag_bound_returned | record_walk_name_stored | record_rows_bound_stored) printf '%s' '60 byte(s) leaked in 6 allocation(s).' ;;
     esac
 }
 
@@ -619,7 +810,7 @@ expect_run clone_returned $'3\n6\n2'
 expect_run clone_record_result $'3\n1'
 expect_run layered_clone_chain $'40\n2\n1'
 expect_run record_grown_by_callee '3'
-expect_run record_field_bound_by_callee $'6\n4'
+expect_run record_field_bound_reader $'6\n4'
 expect_run record_stored_by_callee '5'
 expect_run record_string_field_observed $'4\n1\nn2\nn1!\nn3'
 expect_run record_string_tree_read $'10860\n10860\n1104'
@@ -627,5 +818,11 @@ expect_run record_string_tree_loop $'0\n7788\n100450\n100450'
 expect_run record_string_name_returned 'n5'
 expect_run record_string_name_stored 'n5'
 expect_run record_string_name_pushed $'1\nn5'
+expect_run record_field_walk_read $'8526\n19\nt9'
+expect_run record_walk_name_returned 'n6'
+expect_run record_tag_returned 't5'
+expect_run record_tag_bound_returned 't5'
+expect_run record_walk_name_stored 'n6'
+expect_run record_rows_bound_stored '6'
 
-echo "[$LABEL] PASS: 10 programs release on the general route with no leak; 6 falsifiers keep their record alive"
+echo "[$LABEL] PASS: 12 programs release on the general route with no leak; 10 falsifiers keep their record alive"

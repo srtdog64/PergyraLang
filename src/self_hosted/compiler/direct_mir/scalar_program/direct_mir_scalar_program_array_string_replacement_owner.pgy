@@ -12,13 +12,18 @@ import "../scalar_cfg/direct_mir_scalar_cfg_op_code_owner.pgy";
 
 // Whether `node` reads an element of the local (through in-place transforms,
 // which return the same descriptor). An element of a formal is also read
-// through a field path of a record formal: the caller's record owns it.
+// through a field path of a record formal: the caller's record owns it, and
+// a String field on that path is read the same way. A String local that was
+// bound from such a read holds the loan, so its own read is one.
 func DirectMirArrayStringElementRead(
     ref expressions: DirectMirScalarProgramExpressionSet, node: Int, row: Int, formal: Bool
 ) -> Bool {
-    if node < 0 || node >= ArrayLength(expressions.node_kinds) ||
-        (expressions.node_kinds[node] != DirectMirScalarProgramExprArrayStringIndex() &&
-         expressions.node_kinds[node] != DirectMirScalarProgramExprSliceStringIndex()) { return false; }
+    if node < 0 || node >= ArrayLength(expressions.node_kinds) { return false; }
+    let kind: Int = expressions.node_kinds[node];
+    let text: Bool = expressions.node_types[node] == "String";
+    if !formal && text && kind == DirectMirScalarProgramExprLocal() { return expressions.node_local_rows[node] == row; }
+    if kind != DirectMirScalarProgramExprArrayStringIndex() && kind != DirectMirScalarProgramExprSliceStringIndex() &&
+        !(formal && text && kind == DirectMirScalarProgramExprLogicalRecordMember()) { return false; }
     var source: Int = expressions.node_lefts[node];
     while source >= 0 && source < ArrayLength(expressions.node_kinds) &&
             (DirectMirScalarProgramArrayTransformNodeReady(expressions, source) || (formal &&
