@@ -180,6 +180,10 @@ C hides gaps behind the round trip (153 refused):
 - **G12.** Wrong output: default C 8, default LLVM 1.
 - **G13.** Default C uses the general emitter for every program, then the
   MIR to AST round trip and its AST codegen consumers are deleted.
+  - Slice 1 (2026-12-15): a claimed default C program goes through the
+    `--mir-json-backend` dispatch. Claiming programs with declarations
+    waits for the 41 general emitter refusals in the
+    [census](../truth/evidence/2026-12-15_default_c_declaring_program_claim_census.md).
 - **G14.** Shape owners are deleted family by family (729 `direct_mir_*`
   files at base, classed by M7).
 
