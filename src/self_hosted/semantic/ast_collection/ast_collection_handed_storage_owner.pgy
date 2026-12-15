@@ -1,0 +1,58 @@
+// Storage a routine was handed that returns to its caller: an inout formal, a
+// member path of one, or a local that takes either, directly or through
+// another such local. Such a local is a loan of the caller's storage (decision
+// 2026-11-29, the release half): the routine releases none of it, and a
+// write-back of it puts the same storage back. What the routine stores there
+// stays in the caller's storage, so it must be independent of what the
+// routine holds (decision 2026-11-29, the store half).
+import "ast_collection_ownership_identity_owner.pgy";
+import "../ast_local_binding_identity_owner.pgy";
+import "../ast_expression/ast_expression_graph_member_view_owner.pgy";
+import "../ast_expression/ast_expression_graph_receiver_type_owner.pgy";
+
+// Whether `target`, held by syntax `use_node_id` of this function, is an
+// Array<String> whose storage is an inout formal's. A by-value formal's
+// storage moves into the callee when the callee changes it (decision
+// 2026-10-18), and a ref formal cannot be stored into, so neither counts.
+func SemanticAstCollectionHandedInoutStringArray(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts,
+    ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts,
+    function_id: Int, use_node_id: Int, target: Int
+) -> Bool {
+    var node: Int = target;
+    var use_node: Int = use_node_id;
+    var depth: Int = 0;
+    while depth < 16 {
+        var members: Int = 0;
+        var member: SemanticMemberAccessView = SemanticMemberAccessViewFromGraph(surfaces.expression_graph, node);
+        while member.ok {
+            node = member.receiver_node;
+            members = members + 1;
+            member = SemanticMemberAccessViewFromGraph(surfaces.expression_graph, node);
+        }
+        let formal: SemanticAstCollectionFormalStorageIdentity = SemanticAstCollectionSourceFormalIdentity(
+            signatures, function_id, surfaces.expression_graph, node);
+        let binding: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
+            artifact, locals, inferred_types, function_id, use_node, surfaces.expression_graph, node);
+        var root_type: String = binding.type_name;
+        if formal.ok { root_type = formal.declared_type_name; }
+        if depth == 0 {
+            let target_type: Option<String> = SemanticExpressionGraphValueReceiverProjectedTypeName(
+                surfaces.expression_graph, target, constructors, members, root_type);
+            if !IsSome(target_type) || SemanticCanonicalTypeName(UnwrapOption(target_type)) != "Array<String>" {
+                return false;
+            }
+        }
+        if formal.ok { return formal.mode == 1; }
+        if !binding.ok { return false; }
+        let initializer: Option<Int> = SemanticAstExpressionGraphRootForNode(
+            surfaces, binding.declaration_node_id, AstExpressionLaneValue());
+        if !IsSome(initializer) { return false; }
+        node = UnwrapOption(initializer);
+        use_node = binding.declaration_node_id;
+        depth = depth + 1;
+    }
+    return false;
+}

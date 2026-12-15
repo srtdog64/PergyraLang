@@ -1,7 +1,9 @@
 // One Array<String> must not mix borrowed and owned elements.  Select exact
-// Clone landings for inout-formal stores and for every later store into a
-// fresh local whose first push established owned elements.  ArraySet's stored
-// value lives in the auxiliary lane; its value lane is the index.
+// Clone landings for inout-formal stores, for stores into storage an inout
+// formal hands the routine (a member path of it, or a local that takes it),
+// and for every later store into a fresh local whose first push established
+// owned elements.  ArraySet's stored value lives in the auxiliary lane; its
+// value lane is the index.
 import "ast_collection/ast_collection_ownership_identity_owner.pgy";
 import "ast_owned_string_expression_domain_owner.pgy";
 import "ast_collection/ast_collection_exclusive_compiler_clone_owner.pgy";
@@ -9,10 +11,12 @@ import "ast_assignment_fact_owner.pgy";
 import "ast_collection/ast_collection_formal_effect_fact_owner.pgy";
 import "ast_owned_string_literal_transfer_owner.pgy";
 import "diagnostic_span_owner.pgy";
+import "ast_collection/ast_collection_handed_storage_owner.pgy";
 
 func SemanticAstOwnedStringStoreLandingPlanSelect(
     ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref initializer_types: SemanticAstInitializerTypeFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
@@ -53,6 +57,38 @@ func SemanticAstOwnedStringStoreLandingPlanSelect(
             if binding.ok {
                 MapSet(reassigned_locals,
                     ToString(locals.node_ids[binding.row]), 1);
+            }
+        } else {
+            // An indexed store into storage an inout formal hands the routine
+            // stays in the caller's storage (decision 2026-11-29).
+            let indexed: Option<Int> = SemanticAstExpressionGraphRootForNode(
+                surfaces, assignments.node_ids[assignment_row], AstExpressionLaneAtom());
+            let stored: Option<Int> = SemanticAstExpressionGraphRootForNode(
+                surfaces, assignments.node_ids[assignment_row], AstExpressionLaneValue());
+            // Every assignment surface carries its target and value lanes.
+            if !IsSome(indexed) || !IsSome(stored) { return false; }
+            let indexed_kind: Option<Int> = SemanticExpressionGraphNodeKind(
+                surfaces.expression_graph, UnwrapOption(indexed));
+            let receiver: Option<Int> = SemanticExpressionGraphLeftChild(
+                surfaces.expression_graph, UnwrapOption(indexed));
+            if IsSome(indexed_kind) && UnwrapOption(indexed_kind) == AstExpressionNodeIndex() &&
+                IsSome(receiver) &&
+                SemanticAstOwnedStringExpressionAllocationDomain(
+                    artifact, signatures, locals, initializer_types, surfaces,
+                    owned_string_results.writes, owned_string_results.domain_exposures,
+                    owned_string_results, numeric_string_allocations,
+                    assignments.function_node_ids[assignment_row],
+                    assignments.node_ids[assignment_row], AstExpressionLaneValue(),
+                    UnwrapOption(stored), 0).kind != 1 &&
+                SemanticAstCollectionHandedInoutStringArray(artifact, signatures,
+                    constructors, locals, initializer_types.inferred_type_names, surfaces,
+                    assignments.function_node_ids[assignment_row],
+                    assignments.node_ids[assignment_row], UnwrapOption(receiver)) &&
+                !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(
+                    selected_nodes, UnwrapOption(stored)) &&
+                !SemanticAstCollectionExclusiveSelectCompilerCloneNode(
+                    selected_nodes, UnwrapOption(stored)) {
+                return false;
             }
         }
         assignment_row = assignment_row + 1;
@@ -131,6 +167,18 @@ func SemanticAstOwnedStringStoreLandingPlanSelect(
                         owned_store_nodes, node) {
                     return false;
                 }
+            } else if domain.kind != 1 &&
+                SemanticAstCollectionHandedInoutStringArray(artifact, signatures,
+                    constructors, locals, initializer_types.inferred_type_names, surfaces,
+                    statements.function_node_ids[row], statements.node_ids[row],
+                    UnwrapOption(target_root)) &&
+                !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(
+                    selected_nodes, node) &&
+                !SemanticAstCollectionExclusiveSelectCompilerCloneNode(
+                    selected_nodes, node) {
+                // A member path of an inout formal, or a loan of one: the
+                // caller keeps what is stored there (decision 2026-11-29).
+                return false;
             }
             // Only a push can create the first element of an empty local.  A
             // set may preserve an already-owned local, but cannot establish

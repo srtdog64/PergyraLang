@@ -1,0 +1,14 @@
+// A callee pushes a borrowed literal into a field of its inout record. The
+// caller releases the record with its elements, so the callee stores a copy.
+struct Pair { value: Array<String>; }
+
+func Add(inout pair: Pair) -> Void {
+    ArrayPush(pair.value, "");
+}
+
+func Main() -> Void {
+    var pair: Pair = Pair([Concat("a", "b")]);
+    Add(pair);
+    Log(ArrayLength(pair.value));
+    Log(pair.value[0]);
+}

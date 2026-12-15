@@ -217,7 +217,7 @@ func SemanticAstBodyTypeBundleFromAdmittedAnalysisObservedWithIdentityPolicy(
         SemanticAstCollectionFormalEffects =
         SemanticAstCollectionFormalEffectsEmpty();
     if verdict.ok && !SemanticAstOwnedStringStoreLandingPlanSelect(
-            artifact, analysis.signatures, analysis.local_bindings,
+            artifact, analysis.signatures, analysis.constructors, analysis.local_bindings,
             initializer_types, analysis.expression_surfaces,
             analysis.statements, analysis.assignments,
             owned_string_result_domains, numeric_string_allocations,
@@ -248,7 +248,7 @@ func SemanticAstBodyTypeBundleFromAdmittedAnalysisObservedWithIdentityPolicy(
                 owned_string_store_nodes, occurrence_order);
     }
     if verdict.ok && !SemanticAstOwnedStringStoreLandingPlanSelect(
-            artifact, analysis.signatures, analysis.local_bindings,
+            artifact, analysis.signatures, analysis.constructors, analysis.local_bindings,
             initializer_types, analysis.expression_surfaces,
             analysis.statements, analysis.assignments,
             owned_string_result_domains, numeric_string_allocations,

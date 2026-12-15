@@ -1,0 +1,19 @@
+// A callee grows a loan of its inout field with borrowed literals and
+// restores it. The pushed Strings are copies; the caller built that field from
+// a literal whose elements it does not own, so the copies leak instead of a
+// literal being freed.
+struct Bag { names: Array<String>; }
+
+func Grow(inout bag: Bag) -> Void {
+    var names: Array<String> = bag.names;
+    ArrayPush(names, "x");
+    ArrayPush(names, "y");
+    bag.names = names;
+}
+
+func Main() -> Void {
+    var bag: Bag = Bag(["a"]);
+    Grow(bag);
+    Log(ArrayLength(bag.names));
+    Log(bag.names[2]);
+}

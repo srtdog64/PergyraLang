@@ -1,0 +1,16 @@
+// A callee stores a borrowed literal into a field of its inout record by an
+// indexed assignment. The stored element is a copy, which the caller frees
+// with its record; the replaced element leaks (no owned-store receipt reaches
+// a member path of the formal).
+struct Pair { value: Array<String>; }
+
+func Rename(inout pair: Pair) -> Void {
+    pair.value[0] = "renamed";
+}
+
+func Main() -> Void {
+    var pair: Pair = Pair([Concat("a", "b"), Concat("c", "d")]);
+    Rename(pair);
+    Log(pair.value[0]);
+    Log(pair.value[1]);
+}

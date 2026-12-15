@@ -577,7 +577,7 @@ func SemanticAstCollectionOwnershipVerdictFromResolvedFacts(
         SemanticAstCollectionFormalEffects =
         SemanticAstCollectionFormalEffectsEmpty();
     if !SemanticAstOwnedStringStoreLandingPlanSelect(
-            artifact, signatures, locals, initializer_types, surfaces,
+            artifact, signatures, constructors, locals, initializer_types, surfaces,
             statements, assignments, owned_string_results,
             numeric_string_allocations, owned_literal_facts,
             no_collection_formal_effects,
@@ -599,7 +599,7 @@ func SemanticAstCollectionOwnershipVerdictFromResolvedFacts(
             owned_string_results, owned_string_store_nodes,
             occurrence_order);
     if !SemanticAstOwnedStringStoreLandingPlanSelect(
-            artifact, signatures, locals, initializer_types, surfaces,
+            artifact, signatures, constructors, locals, initializer_types, surfaces,
             statements, assignments, owned_string_results,
             numeric_string_allocations, owned_literal_facts, formal_effects,
             owned_string_store_clone_nodes, owned_string_store_nodes) {

@@ -1,0 +1,18 @@
+// A callee grows a loan of its inout field (taken through a local alias)
+// with a borrowed literal and writes it back by rebuilding the formal; the
+// stored element is a copy.
+struct Pair { value: Array<String>; }
+
+func Add(inout pair: Pair) -> Void {
+    let alias: Pair = pair;
+    var v: Array<String> = alias.value;
+    ArrayPush(v, "");
+    pair = Pair(v);
+}
+
+func Main() -> Void {
+    var pair: Pair = Pair([Concat("a", "b")]);
+    Add(pair);
+    Log(ArrayLength(pair.value));
+    Log(pair.value[0]);
+}
