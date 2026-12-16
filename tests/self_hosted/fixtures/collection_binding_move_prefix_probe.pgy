@@ -61,8 +61,12 @@ func CollectionBindingMovePrefixProbeMain(args: Array<String>) -> Void with caps
         artifact, analysis.signatures, analysis.local_bindings, bundle.initializer_types.inferred_type_names,
         analysis.expression_surfaces, analysis.assignments, bundle.assignment_types);
     if !definitions.ok { Log("definition admission refused"); Exit(2); }
+    // The probe lands no owned String stores, so no returned local is
+    // grounded by one.
+    let owned_store_nodes: Array<Int> = [];
     let plan: SemanticAstFreshOwnedStringArrayResultPlan = SemanticAstFreshOwnedStringArrayResultPlanFromResolvedFacts(
-        artifact, analysis.signatures, analysis.local_bindings, bundle.initializer_types, analysis.expression_surfaces, analysis.statements);
+        artifact, analysis.signatures, analysis.local_bindings, bundle.initializer_types, analysis.expression_surfaces,
+        analysis.statements, owned_store_nodes);
     if !SemanticAstFreshOwnedStringArrayResultPlanReady(plan, analysis.signatures) ||
         !SemanticAstCollectionOwnedResultDefinitionsApply(analysis.signatures, analysis.expression_surfaces, plan, definitions)
     { Log("owned-result admission refused"); Exit(2); }
