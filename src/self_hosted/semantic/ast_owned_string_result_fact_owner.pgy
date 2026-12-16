@@ -37,8 +37,7 @@ func SemanticAstFunctionStringResultAllocationDomain(
             if actual.kind == 0 || (saw_return && !SemanticAstOwnedStringDomainsEqual(domain, actual)) {
                 return SemanticAstOwnedStringDomainUnknown();
             }
-            domain = actual;
-            saw_return = true;
+            domain = actual; saw_return = true;
         }
         row = row + 1;
     }
@@ -62,10 +61,8 @@ func SemanticAstOwnedStringResultFactsFromResolvedFacts(
         }
         signature_row = signature_row + 1;
     }
-    let ids: Array<Int> = [];
-    let kinds: Array<Int> = [];
-    let parameters: Array<Int> = [];
-    let ordinals: Array<Int> = [];
+    let ids: Array<Int> = []; let kinds: Array<Int> = [];
+    let parameters: Array<Int> = []; let ordinals: Array<Int> = [];
     let writes: SemanticAstOwnedStringLocalReassignmentFacts =
         SemanticAstOwnedStringLocalReassignmentFactsFromResolvedFacts(
             artifact, signatures, constructors, locals, initializer_types, surfaces, assignments, assignment_types);
@@ -87,8 +84,7 @@ func SemanticAstOwnedStringResultFactsFromResolvedFacts(
     var remaining: Int = ArrayLength(signatures.function_node_ids);
     var changed: Bool = true;
     while changed && remaining > 0 {
-        changed = false;
-        var row: Int = 0;
+        changed = false; var row: Int = 0;
         while row < ArrayLength(signatures.function_node_ids) {
             let function_id: Int = signatures.function_node_ids[row];
             if SemanticAstOwnedStringResultDomainForFunction(facts, function_id).kind == 0 {
