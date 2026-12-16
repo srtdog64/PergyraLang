@@ -2009,6 +2009,7 @@ for collection_owner_cap in \
     src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_borrow_owner.pgy:240 \
     src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_borrow_element_release_owner.pgy:250 \
     src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_borrow_list_release_owner.pgy:30 \
+    src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_borrow_release_scope_owner.pgy:112 \
     src/self_hosted/semantic/ast_collection/ast_collection_list_element_release_fact_owner.pgy:140 \
     src/self_hosted/semantic/ast_collection/ast_collection_list_element_read_owner.pgy:70 \
     src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_borrow_release_path_owner.pgy:80 \

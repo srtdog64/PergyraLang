@@ -719,6 +719,112 @@ func Main() -> Void {
 }
 PGY
 
+# A `for` binding over an Array<String> local is used after an owned set of
+# that array in the same pass, which may have freed the element it names; a
+# loop nested in the `for` reads it again after the set; the set's block
+# reads it before leaving the `for`. Native refuses all three. Before
+# 2026-12-16 the self-host front end admitted them, and the general emitter
+# stopped only because it had no String `for` yet.
+cat >"$WORK_DIR/foreach_set_then_use.pgy" <<'PGY'
+func Main() -> Void {
+    var names: Array<String> = [];
+    ArrayPushOwnedString(names, ToString(5));
+    ArrayPushOwnedString(names, ToString(6));
+    var total: Int = 0;
+    for name in names {
+        ArraySet(names, 0, ToString(70));
+        total = total + StringLength(name);
+    }
+    Log(total);
+}
+PGY
+
+cat >"$WORK_DIR/foreach_inner_loop_set.pgy" <<'PGY'
+func Main() -> Void {
+    var names: Array<String> = [];
+    ArrayPushOwnedString(names, ToString(5));
+    var total: Int = 0;
+    for name in names {
+        var k: Int = 0;
+        while k < 2 {
+            total = total + StringLength(name);
+            ArraySet(names, 0, ToString(70 + k));
+            k = k + 1;
+        }
+    }
+    Log(total);
+}
+PGY
+
+cat >"$WORK_DIR/foreach_set_use_then_break.pgy" <<'PGY'
+func Main() -> Void {
+    var names: Array<String> = [];
+    ArrayPushOwnedString(names, ToString(5));
+    var total: Int = 0;
+    for name in names {
+        if StringLength(name) > 0 {
+            ArraySet(names, 0, ToString(70));
+            total = total + StringLength(name);
+            break;
+        }
+    }
+    Log(total);
+}
+PGY
+
+# Their neighbours: the binding read before the set, a set of another array,
+# and a set whose block leaves the `for` before any read. Native admits them,
+# and so must the self-host front end.
+cat >"$WORK_DIR/foreach_use_before_set.pgy" <<'PGY'
+func Main() -> Void {
+    var names: Array<String> = [];
+    ArrayPushOwnedString(names, ToString(5));
+    ArrayPushOwnedString(names, ToString(66));
+    var total: Int = 0;
+    for name in names {
+        total = total + StringLength(name);
+        ArraySet(names, 0, ToString(70));
+    }
+    Log(total);
+    Log(names[0]);
+}
+PGY
+
+cat >"$WORK_DIR/foreach_other_array_set.pgy" <<'PGY'
+func Main() -> Void {
+    var names: Array<String> = [];
+    ArrayPushOwnedString(names, ToString(5));
+    ArrayPushOwnedString(names, ToString(66));
+    var other: Array<String> = [];
+    ArrayPushOwnedString(other, ToString(7));
+    var total: Int = 0;
+    for name in names {
+        ArraySet(other, 0, ToString(70));
+        total = total + StringLength(name);
+    }
+    Log(total);
+    Log(other[0]);
+}
+PGY
+
+cat >"$WORK_DIR/foreach_set_then_break.pgy" <<'PGY'
+func Main() -> Void {
+    var names: Array<String> = [];
+    ArrayPushOwnedString(names, ToString(5));
+    ArrayPushOwnedString(names, ToString(66));
+    var total: Int = 0;
+    for name in names {
+        if StringLength(name) > 1 {
+            ArraySet(names, 0, ToString(70));
+            break;
+        }
+        total = total + StringLength(name);
+    }
+    Log(total);
+    Log(names[0]);
+}
+PGY
+
 DEFAULT_LEGS=(default-c default-llvm)
 flags_for() {
     case "$1" in
@@ -795,6 +901,24 @@ admitted() {
         fail "$name printed other output under ASan"
 }
 
+# front_end_admitted NAME STDOUT: native admits NAME and prints STDOUT, and
+# the MIR producer admits it too. Neither default route nor the general
+# emitter has a String `for` yet, so the self-host legs stop at the MIR.
+front_end_admitted() {
+    local name="$1" expected="$2" status=0
+    printf '%s\n' "$expected" >"$WORK_DIR/$name.expected"
+    (cd "$ROOT_DIR" && env -u PGY_NATIVE_PIPELINE "$PGY" --native-pipeline "$WORK_REL/$name.pgy" --backend=c \
+        -o "$WORK_REL/$name-native.exe") >"$WORK_DIR/$name-native.log" 2>&1 ||
+        { cat "$WORK_DIR/$name-native.log" >&2; fail "native refused $name"; }
+    "$WORK_DIR/$name-native.exe" </dev/null | tr -d '\r' >"$WORK_DIR/$name-native.out" || status=$?
+    [[ "$status" == 0 ]] && cmp -s "$WORK_DIR/$name.expected" "$WORK_DIR/$name-native.out" ||
+        fail "native $name printed other output"
+    (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$WORK_REL/$name.pgy" \
+        -o "$WORK_REL/$name.mir.json") >"$WORK_DIR/$name.mir.log" 2>&1 ||
+        { cat "$WORK_DIR/$name.mir.log" >&2; fail "the MIR producer refused $name"; }
+    [[ -s "$WORK_DIR/$name.mir.json" ]] || fail "the MIR producer wrote no MIR for $name"
+}
+
 # copied_where_taken NAME STDOUT: the front end admits NAME, and the default C
 # route, which carries the landed Clone, prints STDOUT under ASan with no
 # freed-memory access. The direct MIR routes refuse a landed Clone they
@@ -840,6 +964,9 @@ refused nested_struct_literal_set indexed_string_use_after_element_release
 refused foreach_literal_pushed_then_set indexed_string_use_after_element_release
 refused list_foreach_set_then_use indexed_string_use_after_element_release
 refused list_foreach_inner_loop_set indexed_string_use_after_element_release
+refused foreach_set_then_use indexed_string_use_after_element_release
+refused foreach_inner_loop_set indexed_string_loop_use_after_element_release
+refused foreach_set_use_then_break indexed_string_use_after_element_release
 admitted pop_after_last_read $'3\n2\n1\n3'
 admitted pop_fresh_copy $'2\n1\n2'
 admitted fresh_result_pop $'22\n1'
@@ -850,6 +977,9 @@ admitted ref_formal_loan $'x\n2\nx0\nx1'
 admitted foreach_pushed_kept $'5\n6\n2'
 admitted read_then_reassigned $'5\n7\n1'
 admitted other_array_reassigned $'5\n0'
+front_end_admitted foreach_use_before_set $'3\n70'
+front_end_admitted foreach_other_array_set $'3\n70'
+front_end_admitted foreach_set_then_break $'1\n70'
 copied_where_taken copied_argument_before_release '75'
 copied_where_taken list_let_remove_read $'5\n77'
 copied_where_taken list_let_field_then_set $'5\n77'
@@ -857,4 +987,4 @@ copied_where_taken list_callee_remove $'5\n77\n1'
 copied_where_taken list_foreach_literal_then_set $'5\n77'
 copied_where_taken list_foreach_use_before_set $'5\n6\n70'
 
-echo "[$LABEL] 22 element releases or reassignments under a live String loan refused on the MIR producer and both default routes; 10 neighbours equal on both routes and clean under ASan; 6 loans copied where they are taken or bound admitted: PASS"
+echo "[$LABEL] 25 element releases or reassignments under a live String loan refused on the MIR producer and both default routes; 10 neighbours equal on both routes and clean under ASan; 3 \`for\` neighbours admitted by native and the MIR producer; 6 loans copied where they are taken or bound admitted: PASS"

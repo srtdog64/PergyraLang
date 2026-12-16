@@ -14,34 +14,11 @@ import "ast_collection_exclusive_value_exit_flow_owner.pgy";
 import "ast_collection_formal_effect_identity_owner.pgy";
 import "ast_collection_indexed_string_borrow_owner.pgy";
 import "ast_collection_indexed_string_borrow_index_source_owner.pgy";
+import "ast_collection_indexed_string_borrow_release_scope_owner.pgy";
 import "ast_collection_list_element_release_fact_owner.pgy";
 import "ast_collection_ownership_identity_owner.pgy";
 import "ast_collection_ownership_receipt_owner.pgy";
 import "ast_collection_ownership_verdict_carrier_owner.pgy";
-
-// Who frees the released elements: the releasing statement itself, a callee
-// handed the storage, or ListSet/ListRemove on a List<String>.
-func SemanticAstIndexedStringBorrowDirectRelease() -> Int { return 0; }
-func SemanticAstIndexedStringBorrowCalleeRelease() -> Int { return 1; }
-func SemanticAstIndexedStringBorrowListElementRelease() -> Int { return 2; }
-
-// A direct release may free the element a loan borrows when the loan is
-// proved to borrow that storage, when the loan's source is unresolved or
-// joined (-1, -2), or when the released storage is unresolved, as a direct
-// deep drop retires. A release inside a callee ends only the loans proved to
-// borrow the one known storage it is handed. A List element release ends the
-// unresolved and joined loans, which every ListGet result is; the runtime
-// copies each String a List is given, so no proved Array<String> element
-// loan borrows a List element. A proved-independent value (0) and a map
-// payload loan (below -2) borrow no Array<String> or List<String> element.
-func SemanticAstIndexedStringBorrowEndsAtElementRelease(
-    borrow: Int, released: Int, scope: Int
-) -> Bool {
-    if borrow == 0 || borrow < -2 { return false; }
-    if scope == SemanticAstIndexedStringBorrowListElementRelease() { return borrow < 0; }
-    if scope == SemanticAstIndexedStringBorrowCalleeRelease() { return released > 0 && borrow == released; }
-    return borrow < 0 || released <= 0 || borrow == released;
-}
 
 // The loan `row` is read inside the outermost loop around the release at
 // `surface` that does not also declare the row, at or before the release:
@@ -144,6 +121,14 @@ func SemanticAstIndexedStringBorrowReleaseElements(
     return SemanticAstCollectionOwnershipVerdictOk();
 }
 
+// A nested loop reads a `for` binding again after a release ends its loan.
+func SemanticAstIndexedStringBorrowLoopBindingReread(
+    ref surfaces: SemanticAstExpressionSurfaceFacts, surface: Int
+) -> SemanticAstCollectionOwnershipVerdict {
+    return SemanticAstCollectionOwnershipVerdictError("borrow_boundary_escape", SemanticError2("borrow_boundary_escape",
+        "boundary", "indexed_string_loop_use_after_element_release", "type", "String"), surfaces.node_ids[surface], -1);
+}
+
 // One slot's loan completion. After the last lane of a syntax, each owned pop
 // or set receipt that syntax issued (statement or call form) releases one
 // element of its receiver. The receipts of one syntax are the table's suffix.
@@ -176,6 +161,10 @@ func SemanticAstIndexedStringBorrowCompleteSlot(
                 artifact, locals, inferred_types, surfaces, assignments, state, released,
                 SemanticAstIndexedStringBorrowDirectRelease(), surface, -1);
             if !verdict.ok { return verdict; }
+            if !SemanticAstIterationStringReleaseLoops(artifact, locals, inferred_types, surfaces, definitions, storage,
+                    current_definitions, state, released, SemanticAstIndexedStringBorrowDirectRelease(), surface) {
+                return SemanticAstIndexedStringBorrowLoopBindingReread(surfaces, surface);
+            }
         }
         receipt = receipt - 1;
     }
@@ -254,6 +243,10 @@ func SemanticAstIndexedStringBorrowReleaseAtCallCompletion(
                 artifact, locals, inferred_types, surfaces, assignments, state, released, scope,
                 surface_row, terminal_root);
             if !verdict.ok { return verdict; }
+            if requirement && !SemanticAstIterationStringReleaseLoops(artifact, locals, inferred_types, surfaces, definitions,
+                    storage, current_definitions, state, released, scope, surface_row) {
+                return SemanticAstIndexedStringBorrowLoopBindingReread(surfaces, surface_row);
+            }
             released_any = true;
         }
         ordinal = ordinal + 1;

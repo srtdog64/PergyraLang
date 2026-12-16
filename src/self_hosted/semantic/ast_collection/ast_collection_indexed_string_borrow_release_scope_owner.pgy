@@ -1,0 +1,146 @@
+// Which String loans an Array<String> or List<String> element release ends.
+// The element release owner decides that a release happened and ends the
+// loans of String locals; this owner holds the rule for which storage a
+// release frees, and applies it to `for` bindings over String elements. The
+// binding of `for x in xs` reads `xs[cursor]` at the start of each pass and
+// borrows that element (decision 2026-11-20_foreach_string_binding_lends_its_element).
+// An owned pop or set of `xs`, or a callee handed `xs` that frees elements,
+// may free the element of the current pass. A use of the binding that the
+// release reaches later in that pass may read freed memory, and so may a
+// read in a loop nested in the `for` at or before the release, which runs
+// again after it. Both are refused, as on native. List loops stay with the
+// List element read owner.
+import "ast_collection_call_retirement_owner.pgy";
+import "ast_collection_iteration_string_loan_owner.pgy";
+import "ast_collection_list_element_release_fact_owner.pgy";
+import "ast_collection_indexed_string_borrow_release_path_owner.pgy";
+import "ast_collection_indexed_string_borrow_state_owner.pgy";
+
+// Who frees the released elements: the releasing statement itself, a callee
+// handed the storage, or ListSet/ListRemove on a List<String>.
+func SemanticAstIndexedStringBorrowDirectRelease() -> Int { return 0; }
+func SemanticAstIndexedStringBorrowCalleeRelease() -> Int { return 1; }
+func SemanticAstIndexedStringBorrowListElementRelease() -> Int { return 2; }
+
+// A direct release may free the element a loan borrows when the loan is
+// proved to borrow that storage, when the loan's source is unresolved or
+// joined (-1, -2), or when the released storage is unresolved, as a direct
+// deep drop retires. A release inside a callee ends only the loans proved to
+// borrow the one known storage it is handed. A List element release ends the
+// unresolved and joined loans, which every ListGet result is; the runtime
+// copies each String a List is given, so no proved Array<String> element
+// loan borrows a List element. A proved-independent value (0) and a map
+// payload loan (below -2) borrow no Array<String> or List<String> element.
+func SemanticAstIndexedStringBorrowEndsAtElementRelease(
+    borrow: Int, released: Int, scope: Int
+) -> Bool {
+    if borrow == 0 || borrow < -2 { return false; }
+    if scope == SemanticAstIndexedStringBorrowListElementRelease() { return borrow < 0; }
+    if scope == SemanticAstIndexedStringBorrowCalleeRelease() { return released > 0 && borrow == released; }
+    return borrow < 0 || released <= 0 || borrow == released;
+}
+
+// A read of the binding of `walk` inside the outermost loop that encloses
+// the release at `surface` within `walk`, at or before the release. A walk
+// that cannot finish counts as a read.
+func SemanticAstIterationBindingRereadAfterRelease(
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, walk: Int, surface: Int
+) -> Bool {
+    var inner: Int = -1;
+    var ancestor: Option<Int> = TypedAstArenaParentId(artifact.arena, surfaces.node_ids[surface]);
+    var remaining: Int = artifact.count;
+    while IsSome(ancestor) && UnwrapOption(ancestor) != walk && remaining > 0 {
+        if TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(ancestor), TypedAstKindWhileStmtTag()) ||
+            TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(ancestor), TypedAstKindForStmtTag()) {
+            inner = UnwrapOption(ancestor);
+        }
+        ancestor = TypedAstArenaParentId(artifact.arena, UnwrapOption(ancestor));
+        remaining = remaining - 1;
+    }
+    if remaining == 0 { return true; }
+    if inner < 0 || SemanticAstIndexedStringBorrowReleaseLeavesLoop(artifact, surfaces.node_ids[surface], inner) {
+        return false;
+    }
+    // A parent's syntax id precedes its children's, so the loop's surfaces
+    // lie between the loop node and the release.
+    var earlier: Int = surface;
+    while earlier >= 0 && surfaces.node_ids[earlier] >= inner {
+        var lane: Int = 0;
+        if !SemanticAstCollectionNodeEnclosedBy(artifact, surfaces.node_ids[earlier], inner) { lane = 3; }
+        while lane < 3 {
+            let slot: Int = earlier * 3 + lane;
+            if surfaces.expression_graph.has_roots[slot] {
+                let root: Int = surfaces.expression_graph.roots[slot];
+                let start: Option<Int> = SemanticExpressionGraphSubtreeStart(surfaces.expression_graph, root);
+                if !IsSome(start) { return true; }
+                var leaf: Int = UnwrapOption(start);
+                while leaf <= root {
+                    let declared: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
+                        artifact, locals, inferred_types, surfaces.function_node_ids[earlier], surfaces.node_ids[earlier],
+                        surfaces.expression_graph, leaf);
+                    let kind: Option<Int> = SemanticExpressionGraphNodeKind(surfaces.expression_graph, leaf);
+                    if !declared.ok && IsSome(kind) && UnwrapOption(kind) == AstExpressionNodeLeaf() &&
+                        SemanticAstIterationBindingFor(artifact, surfaces, earlier, leaf) == walk { return true; }
+                    leaf = leaf + 1;
+                }
+            }
+            lane = lane + 1;
+        }
+        earlier = earlier - 1;
+    }
+    return false;
+}
+
+// Records each `for` around the release at `surface` whose String elements
+// the release of `released` in `scope` may free, with the release site its
+// later uses are followed from. Refuses one whose binding a nested loop reads
+// again after the release: the verdict is false then.
+func SemanticAstIterationStringReleaseLoops(
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref definitions: SemanticAstCollectionDefinitionFacts,
+    ref storage: SemanticAstCollectionStorageAuthorityFacts, ref current_definitions: Array<Int>,
+    inout state: SemanticAstIndexedStringBorrowState, released: Int, scope: Int, surface: Int
+) -> Bool {
+    let function_id: Int = surfaces.function_node_ids[surface];
+    let site: Int = surfaces.node_ids[surface];
+    var walk: Int = SemanticAstCollectionEnclosingLoop(artifact, site, function_id);
+    while walk >= 0 {
+        let iterable: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, walk, AstExpressionLaneValue());
+        if TypedAstArenaNodeKindIs(artifact.arena, walk, TypedAstKindForStmtTag()) && IsSome(iterable) {
+            let source: Int = SemanticAstIterationForLoanSource(artifact, locals, inferred_types, surfaces, definitions,
+                storage, current_definitions, function_id, walk, UnwrapOption(iterable), false);
+            if SemanticAstIndexedStringBorrowEndsAtElementRelease(source, released, scope) {
+                let key: String = ToString(walk);
+                var earlier: Int = 0;
+                if MapHas(state.array_released_loops, key) { earlier = MapGet(state.array_released_loops, key); }
+                MapSet(state.array_released_loops, key,
+                    SemanticAstIndexedStringBorrowJoinedReleaseSite(MapHas(state.array_released_loops, key), earlier, site));
+                if SemanticAstIterationBindingRereadAfterRelease(artifact, locals, inferred_types, surfaces, walk, surface) {
+                    return false;
+                }
+            }
+        }
+        walk = SemanticAstCollectionEnclosingLoop(artifact, walk, function_id);
+    }
+    return true;
+}
+
+// The leaf `node`, a name no local declares, is the binding of a `for` whose
+// element a release reaching this use may have freed in the current pass. A
+// release whose block then leaves the `for` reaches only that block's reads.
+func SemanticAstIterationStringUseAfterRelease(
+    ref artifact: AstTreeArtifact, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref state: SemanticAstIndexedStringBorrowState, surface_row: Int, node: Int
+) -> Bool {
+    if MapSize(state.array_released_loops) == 0 { return false; }
+    let walk: Int = SemanticAstIterationBindingFor(artifact, surfaces, surface_row, node);
+    let key: String = ToString(walk);
+    if walk < 0 || !MapHas(state.array_released_loops, key) { return false; }
+    let site: Int = MapGet(state.array_released_loops, key);
+    let use_site: Int = surfaces.node_ids[surface_row];
+    if !SemanticAstIndexedStringBorrowReleaseReaches(artifact, walk, site, use_site) { return false; }
+    if site <= 0 { return true; }
+    let exit_block: Int = SemanticAstIndexedStringBorrowReleaseLoopExitBlock(artifact, site, walk);
+    return exit_block < 0 || SemanticAstCollectionNodeEnclosedBy(artifact, use_site, exit_block);
+}

@@ -31,7 +31,10 @@
 #   runs them under ASan with no freed-memory access.
 # - A String walk whose body pops or sets an Array is refused at the typed
 #   `collection_range` stage; either can release the borrowed element (the
-#   native backends print freed memory for both).
+#   native backends print freed memory for both). Here the walks release
+#   after the binding's last read in the pass, which the front end admits: a
+#   read after the release is refused before MIR, as native refuses it
+#   (element_release_loan_refusal_owner.sh, since 2026-12-16).
 # - A hoisted iterable (a call result, an array literal or a record field) is
 #   the loop's own `let`, walked like any local. Its LocalRef row is
 #   `iteration-synthetic:<loop>:0`, admitted only for an iteration whose type
@@ -279,8 +282,8 @@ func Drain(seed: Int) -> Int {
     ArrayPush(names, ToString(seed + 2));
     var n: Int = 0;
     for name in names {
-        ArrayPop(names);
         Log(name);
+        ArrayPop(names);
         n = n + 1;
     }
     return n;
@@ -298,8 +301,8 @@ func Swap(seed: Int) -> Int {
     ArrayPush(names, ToString(seed + 1));
     var n: Int = 0;
     for name in names {
-        ArraySet(names, 0, ToString(99));
         Log(name);
+        ArraySet(names, 0, ToString(99));
         n = n + 1;
     }
     return n;

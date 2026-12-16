@@ -14,6 +14,7 @@ import "ast_collection_indexed_string_borrow_store_owner.pgy";
 import "ast_collection_exclusive_compiler_clone_owner.pgy";
 import "ast_collection_fresh_string_result_plan_owner.pgy";
 import "ast_collection_indexed_string_borrow_release_path_owner.pgy";
+import "ast_collection_indexed_string_borrow_release_scope_owner.pgy";
 
 // The value at `root` is a builtin Clone call: a String it copies whole.
 func SemanticAstIndexedStringBorrowBuiltinCloneResult(ref graph: SemanticExpressionGraphFacts, root: Int) -> Bool {
@@ -57,6 +58,11 @@ func SemanticAstIndexedStringBorrowUseAtEvent(
     // Array retires.
     let carrier: Bool = binding.ok && binding.type_name != "String" &&
         binding.row < ArrayLength(state.source_storage_ids) && state.source_storage_ids[binding.row] != 0;
+    // A name no local declares may be a `for` binding a release in this pass ended.
+    if !binding.ok && SemanticAstIterationStringUseAfterRelease(artifact, surfaces, state, surface_row, node) {
+        return SemanticAstCollectionOwnershipVerdictError("borrow_boundary_escape", SemanticError2("borrow_boundary_escape",
+            "boundary", "indexed_string_use_after_element_release", "type", "String"), surfaces.node_ids[surface_row], node);
+    }
     if !binding.ok || (binding.type_name != "String" && !carrier) ||
         binding.row >= ArrayLength(state.invalidated) { return SemanticAstCollectionOwnershipVerdictOk(); }
     let dropped: Bool = state.invalidated[binding.row] &&

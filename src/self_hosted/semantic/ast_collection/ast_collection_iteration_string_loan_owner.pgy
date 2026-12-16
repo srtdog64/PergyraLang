@@ -47,11 +47,23 @@ func SemanticAstIterationStringLoanSource(
     if walk < 0 { return 0; }
     let iterable: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, walk, AstExpressionLaneValue());
     if !IsSome(iterable) { return -1; }
+    return SemanticAstIterationForLoanSource(artifact, locals, inferred_types, surfaces, definitions, storage,
+        current_definitions, surfaces.function_node_ids[surface_row], walk, UnwrapOption(iterable), true);
+}
+
+// The loan of the binding of `walk`, whose iterable is the graph node
+// `iterable`; a List<String> iterable lends an unknown source only when
+// `list` asks for it, so an Array element release can leave a List loop out.
+func SemanticAstIterationForLoanSource(
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref definitions: SemanticAstCollectionDefinitionFacts,
+    ref storage: SemanticAstCollectionStorageAuthorityFacts, ref current_definitions: Array<Int>,
+    function_id: Int, walk: Int, iterable: Int, list: Bool
+) -> Int {
     let walked: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
-        artifact, locals, inferred_types, surfaces.function_node_ids[surface_row], walk,
-        surfaces.expression_graph, UnwrapOption(iterable));
+        artifact, locals, inferred_types, function_id, walk, surfaces.expression_graph, iterable);
     if !walked.ok { return 0; }
-    if walked.type_name == "Slice<String>" || walked.type_name == "List<String>" { return -1; }
+    if walked.type_name == "Slice<String>" || (list && walked.type_name == "List<String>") { return -1; }
     if !SemanticAstCollectionOwnershipIsStringArray(walked.type_name) ||
         walked.row >= ArrayLength(current_definitions) {
         return 0;

@@ -22,6 +22,10 @@ struct SemanticAstIndexedStringBorrowState {
     // The `for` and `while` statements in which the scan has passed a List
     // element release (list element read owner).
     list_released_loops: HashMap<String, Int>;
+    // The `for` statements over String elements that an Array<String>
+    // element release may have freed, with the release site their binding's
+    // later uses are followed from (release scope owner).
+    array_released_loops: HashMap<String, Int>;
 }
 
 func SemanticAstMapPayloadLoansIn(
@@ -52,9 +56,10 @@ func SemanticAstIndexedStringBorrowStateForLocals(
     let loan_functions: HashMap<String, Int> = MapNew();
     let none: HashMap<String, Int> = MapNew();
     let released_loops: HashMap<String, Int> = MapNew();
+    let array_released_loops: HashMap<String, Int> = MapNew();
     return SemanticAstIndexedStringBorrowState(
         locals.ok, sources, invalidated, release_sites, release_paths, map_sources, map_syntax_ids, map_invalidations, map_functions,
-        loan_functions, none, released_loops
+        loan_functions, none, released_loops, array_released_loops
     );
 }
 

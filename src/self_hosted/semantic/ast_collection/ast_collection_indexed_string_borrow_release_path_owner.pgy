@@ -59,14 +59,20 @@ func SemanticAstIndexedStringBorrowReleaseReaches(
 // itself that no other jump of the block skips, starts no further pass of
 // `loop`. Any ancestor other than a block, branch or loop fails closed.
 func SemanticAstIndexedStringBorrowReleaseLeavesLoop(ref artifact: AstTreeArtifact, release: Int, loop: Int) -> Bool {
+    return SemanticAstIndexedStringBorrowReleaseLoopExitBlock(artifact, release, loop) >= 0;
+}
+
+// The block whose end leaves `loop` after the release, as above, or -1. Only
+// the reads in that block after the release still follow the release.
+func SemanticAstIndexedStringBorrowReleaseLoopExitBlock(ref artifact: AstTreeArtifact, release: Int, loop: Int) -> Int {
     var below: Int = release;
     var block: Int = artifact.arena.parents[release];
     var remaining: Int = artifact.count;
     while block >= 0 && block < artifact.count && block != loop && remaining > 0 {
         let kind: Int = artifact.arena.kinds[block];
-        if !SemanticAstIndexedStringBorrowStructuralScope(kind) { return false; }
+        if !SemanticAstIndexedStringBorrowStructuralScope(kind) { return -1; }
         if kind == TypedAstKindBlockTag() {
-            if SemanticAstCollectionExclusiveBlockExits(artifact, block, below) { return true; }
+            if SemanticAstCollectionExclusiveBlockExits(artifact, block, below) { return block; }
             let edge: Int = artifact.arena.first_children[block] + artifact.arena.child_counts[block] - 1;
             if edge >= 0 && edge < ArrayLength(artifact.arena.children) {
                 let terminal: Int = artifact.arena.children[edge];
@@ -77,7 +83,7 @@ func SemanticAstIndexedStringBorrowReleaseLeavesLoop(ref artifact: AstTreeArtifa
                 }
                 if terminal >= below && artifact.arena.kinds[terminal] == TypedAstKindBreakStmtTag() &&
                     target == loop && SemanticAstCollectionExclusiveBlockJumpFree(artifact, block, 0, terminal) {
-                    return true;
+                    return block;
                 }
             }
         }
@@ -85,5 +91,5 @@ func SemanticAstIndexedStringBorrowReleaseLeavesLoop(ref artifact: AstTreeArtifa
         block = artifact.arena.parents[block];
         remaining = remaining - 1;
     }
-    return false;
+    return -1;
 }
