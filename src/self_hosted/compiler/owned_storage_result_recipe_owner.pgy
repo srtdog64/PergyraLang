@@ -8,6 +8,7 @@ import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_local_ref_identity_owner.pgy
 import "../mir/local_ref_identity_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_array_int_combinator_owner.pgy";
 import "owned_moved_record_formal_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
 
 func DirectMirOwnedLocalFreshOrigin(inout origins: Array<Int>, node: Int) -> Bool {
     var row: Int = 0;
@@ -147,6 +148,12 @@ func DirectMirOwnedStorageRecipe(ref plan: DirectMirScalarCfgGraphPlan,
             }
             return result_recipes[callee];
         }
+        // A String result the sealed provenance table proves owned at this
+        // call site is a fresh allocation of the caller, like a Concat.
+        if mode == 1 && DirectMirScalarProgramDirectCallReturnsOwnedString(plan, node) {
+            if !DirectMirOwnedLocalFreshOrigin(origins, node) { return DirectMirOwnedStorageRecipeAliasCovered(); }
+            return DirectMirOwnedStorageReleaseAppend(release, mode, type_name, children);
+        }
         let alias: Int = result_parameter_ordinals[callee];
         let arguments: DirectMirScalarProgramArgumentView =
             DirectMirScalarProgramArgumentViewFromNode(
@@ -271,6 +278,9 @@ func DirectMirOwnedStorageRecipe(ref plan: DirectMirScalarCfgGraphPlan,
                     plan.program.expressions, args, child)] != DirectMirScalarProgramExprStringLiteral() { return -1; }
             child = child + 1;
         }
+    } else if mode == 1 && kind == DirectMirScalarProgramExprRuntimeValueCall() {
+        // Text finished into a local result lane is heap storage of its own.
+        if !DirectMirScalarProgramOwnedStringAllocatingExpressionReady(plan, node, routine) { return -1; }
     } else if DirectMirOwnedStorageImmediateRecipeMode(kind, type_name) != mode { return -1; }
     if !DirectMirOwnedLocalFreshOrigin(origins, node) {
         return DirectMirOwnedStorageRecipeAliasCovered();

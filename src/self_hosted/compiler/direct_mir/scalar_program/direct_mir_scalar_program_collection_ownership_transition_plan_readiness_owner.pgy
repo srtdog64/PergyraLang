@@ -39,8 +39,7 @@ func DirectMirScalarProgramCollectionOwnershipOperationRequiresValueCopy(
     }
     let callable: Int =
         plan.program.expressions.node_callable_rows[root];
-    return !DirectMirScalarProgramFunctionReturnsOwnedString(plan, callable) &&
-        DirectMirScalarProgramFunctionReturnsCopyableString(plan, callable);
+    return DirectMirScalarProgramFunctionReturnsCopyableString(plan, callable);
 }
 
 func DirectMirScalarProgramCollectionOwnershipValueCopyReached(
@@ -120,8 +119,8 @@ func DirectMirScalarProgramCollectionOwnershipTransitionReadyForPlan(
                     DirectMirScalarProgramExprDirectCall() {
                 let callable: Int =
                     plan.program.expressions.node_callable_rows[root];
-                if !DirectMirScalarProgramFunctionReturnsOwnedString(
-                        plan, callable) &&
+                if !DirectMirScalarProgramDirectCallReturnsOwnedString(
+                        plan, root) &&
                     !DirectMirScalarProgramFunctionReturnsCopyableString(
                         plan, callable) {
                     return false;

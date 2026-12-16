@@ -1,0 +1,36 @@
+// Per-routine String result provenance of one GraphPlan. The seal derives it
+// once from the sealed rows (direct_mir_scalar_program_owned_string_result_fact_owner.pgy);
+// every consumer reads this one table instead of walking callee bodies again.
+//
+// A routine's result is owned when every return path allocates, lent when
+// every return path lends a String literal or a value String formal, and
+// unproved otherwise: a path of each kind, a cycle, or a path the owner does
+// not know. An owned result may need Allocator formals of the routine to
+// receive a result allocator at the call (TextBuilderFinish into a formal).
+// Each requirement row names the routine and one formal ordinal. Few
+// routines have any, so the rows are kept apart from the per-routine kinds.
+struct DirectMirScalarProgramStringResultProvenance {
+    valid: Bool;
+    kinds: Array<Int>;
+    requirement_routines: Array<Int>;
+    requirement_ordinals: Array<Int>;
+}
+
+func DirectMirScalarProgramStringResultUnproved() -> Int { return 0; }
+func DirectMirScalarProgramStringResultOwned() -> Int { return 1; }
+func DirectMirScalarProgramStringResultLent() -> Int { return 2; }
+
+// A plan that has not been sealed has no provenance; every query refuses.
+func DirectMirScalarProgramStringResultProvenanceEmpty() -> DirectMirScalarProgramStringResultProvenance {
+    let rows: Array<Int> = [];
+    return DirectMirScalarProgramStringResultProvenance(false, rows, rows, rows);
+}
+
+func DirectMirScalarProgramStringResultKind(
+    ref provenance: DirectMirScalarProgramStringResultProvenance, routine: Int
+) -> Int {
+    if !provenance.valid || routine < 0 || routine >= ArrayLength(provenance.kinds) {
+        return DirectMirScalarProgramStringResultUnproved();
+    }
+    return provenance.kinds[routine];
+}

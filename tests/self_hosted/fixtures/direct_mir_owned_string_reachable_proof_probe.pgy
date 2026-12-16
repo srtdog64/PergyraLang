@@ -1,6 +1,6 @@
-// Reaches the production owned-result owner with typed, minimal plan views.
-// This is not whole GraphPlan admission or a replacement ownership solver.
-import "../../../src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
+// Reaches the production String result provenance owner with typed, minimal
+// plan views. This is not whole GraphPlan admission or a replacement solver.
+import "../../../src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_string_result_provenance_derivation_owner.pgy";
 import "../../../src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_nested_array_literal_operand_owner.pgy";
 
 func OwnedResultProbePlan(layers: Int, mode: String) -> DirectMirScalarCfgGraphPlan
@@ -245,8 +245,17 @@ func OwnedResultProbePlan(layers: Int, mode: String) -> DirectMirScalarCfgGraphP
         blockOperationStarts, blockOperationCounts, ints, ints, ints, ints, ints,
         strings, strings, operationKinds, operationResults, ints, ints, ints,
         ints, strings, strings, ints, ints, ints, ints,
-        DirectMirScalarCfgRangeFactSetEmpty(), concat.runtime_call_abi_id, program,
-        DirectMirOwnedMemberModePlanEmpty());
+        DirectMirScalarCfgRangeFactSetEmpty(), DirectMirScalarCfgDeferredOperationSetEmpty(),
+        concat.runtime_call_abi_id, program, DirectMirOwnedMemberModePlanEmpty(),
+        DirectMirScalarProgramStringResultProvenanceEmpty());
+}
+
+// The seal derives the table once; the probe reads routine 1's provenance.
+func OwnedResultProbeKind(layers: Int, mode: String) -> Int
+{
+    var plan: DirectMirScalarCfgGraphPlan = OwnedResultProbePlan(layers, mode);
+    plan.string_results = DirectMirScalarProgramStringResultProvenanceFromPlan(plan);
+    return DirectMirScalarProgramStringResultKind(plan.string_results, 1);
 }
 
 func Main() -> Void
@@ -255,23 +264,17 @@ func Main() -> Void
     if ArrayLength(args) != 2 { Die("expected layers and mode"); }
     let layers: Int = ToInt(args[0]);
     if layers < 2 { Die("at least two callable layers required"); }
+    let lent: Int = DirectMirScalarProgramStringResultLent();
     if args[1] == "copyable-borrowed-parameter"
     {
-        let plan: DirectMirScalarCfgGraphPlan =
-            OwnedResultProbePlan(layers, "borrowed-parameter");
-        Log(ToString(DirectMirScalarProgramFunctionReturnsCopyableString(
-            plan, 1)));
+        Log(ToString(OwnedResultProbeKind(layers, "borrowed-parameter") == lent));
         return;
     }
     if args[1] == "copyable-direct-cycle"
     {
-        let plan: DirectMirScalarCfgGraphPlan =
-            OwnedResultProbePlan(layers, "direct-cycle");
-        Log(ToString(DirectMirScalarProgramFunctionReturnsCopyableString(
-            plan, 1)));
+        Log(ToString(OwnedResultProbeKind(layers, "direct-cycle") == lent));
         return;
     }
-    let plan: DirectMirScalarCfgGraphPlan = OwnedResultProbePlan(layers, args[1]);
-    let ready: Bool = DirectMirScalarProgramFunctionReturnsOwnedString(plan, 1);
-    Log(ToString(ready));
+    Log(ToString(OwnedResultProbeKind(layers, args[1]) ==
+        DirectMirScalarProgramStringResultOwned()));
 }

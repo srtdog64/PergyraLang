@@ -12,6 +12,7 @@ CC="${PGY_SELFHOST_CC:-gcc}"
 FIXTURE="tests/self_hosted/fixtures/direct_mir_owned_string_reachable_proof_probe.pgy"
 RESTRICTED_FIXTURE="tests/self_hosted/semantic/fixture/owned_string_proof_storage_wrong_path_rejected.pgy"
 OWNER="src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_owned_string_result_fact_owner.pgy"
+DERIVATION="src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_string_result_provenance_derivation_owner.pgy"
 BUILD_TIMEOUT="${PGY_SELFHOST_PROBE_BUILD_TIMEOUT:-300}s"
 STEP_TIMEOUT="${PGY_SELFHOST_PROBE_TIMEOUT:-45}s"
 fail() { echo "[$LABEL] $*; evidence: ${WORK_DIR:-not-created}" >&2; exit 1; }
@@ -24,7 +25,7 @@ WORK_DIR="$(mktemp -d "$ROOT_DIR/.tmp/self_hosted/owned_string_reachable_proof.X
 WORK_REL="${WORK_DIR#"$ROOT_DIR"/}"
 echo "[$LABEL] evidence: $WORK_DIR"
 cd "$ROOT_DIR"
-sha256sum "$FIXTURE" "$RESTRICTED_FIXTURE" "$OWNER" "$PGY" > "$WORK_DIR/source-before.sha256"
+sha256sum "$FIXTURE" "$RESTRICTED_FIXTURE" "$OWNER" "$DERIVATION" "$PGY" > "$WORK_DIR/source-before.sha256"
 # Exact function/type spelling in a different module must not gain the new
 # compiler-internal retirement authority. Refusal precedes C publication.
 if timeout "$STEP_TIMEOUT" "$PGY" "$RESTRICTED_FIXTURE" \
@@ -49,12 +50,12 @@ if ! timeout "$BUILD_TIMEOUT" "$PGY" "$FIXTURE" --native-pipeline --emit-c \
     cat "$WORK_DIR/emit.out" "$WORK_DIR/emit.err" >&2
     fail "native bootstrap probe emission failed"
 fi
-sha256sum "$FIXTURE" "$RESTRICTED_FIXTURE" "$OWNER" "$PGY" > "$WORK_DIR/source-after.sha256"
+sha256sum "$FIXTURE" "$RESTRICTED_FIXTURE" "$OWNER" "$DERIVATION" "$PGY" > "$WORK_DIR/source-after.sha256"
 cmp -s "$WORK_DIR/source-before.sha256" "$WORK_DIR/source-after.sha256" ||
     fail "owner/probe/launcher changed during emission"
 
-# Route generated-runtime frees through an observer and register only the two
-# query-local Array<Int> backings immediately before their real drop call. This
+# Route generated-runtime frees through an observer and register only the four
+# build-local Array<Int> backings immediately before their real drop call. This
 # proves distinct storage reaches free exactly once without copying the owner.
 python - "$WORK_DIR/probe.c" "$WORK_DIR/probe-watched.c" <<'PY'
 import pathlib
@@ -88,7 +89,8 @@ PY
 
 # Instrument actual generated-owner function entry points, never a second
 # ownership implementation. BlockHasProcessExit is called for each inspected
-# terminal block; the positive DAG has exactly two terminal blocks per body.
+# terminal block; the positive DAG has exactly two terminal blocks per body,
+# and the one table build inspects each block once.
 python - "$WORK_DIR/probe.c" "$WORK_DIR/call_symbols.h" <<'PY'
 import pathlib
 import re
@@ -96,12 +98,11 @@ import sys
 
 source = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
 definitions = re.findall(
-    r"^(?:bool|int32_t|void) ([A-Za-z_][A-Za-z0-9_]*)\([^;\n]*\)\n\{",
+    r"^(?:bool|int32_t|void|DirectMirScalarProgramStringResultProvenance) ([A-Za-z_][A-Za-z0-9_]*)\([^;\n]*\)\n\{",
     source, re.MULTILINE,
 )
 logical_names = (
-    "DirectMirScalarProgramFunctionReturnsOwnedString",
-    "DirectMirScalarProgramFunctionReturnsCopyableString",
+    "DirectMirScalarProgramStringResultProvenanceFromPlan",
     "DirectMirScalarProgramBlockHasProcessExit",
     "DirectMirScalarProgramOwnedStringDefinitionExpression",
     "DirectMirScalarProgramOwnedStringProofStorageRetire",
@@ -124,12 +125,12 @@ pathlib.Path(sys.argv[1]).write_text(r'''
 #include <stdlib.h>
 #include "call_symbols.h"
 static uint64_t queries, terminals, definitions, retirements;
-static void *scratch_backings[2];
-static uint64_t scratch_registers, scratch_frees[2];
+static void *scratch_backings[4];
+static uint64_t scratch_registers, scratch_frees[4];
 static bool scratch_invalid;
 __attribute__((no_instrument_function))
 void pgy_test_watch_scratch(void *ptr) {
-    if (ptr == NULL || scratch_registers >= 2) {
+    if (ptr == NULL || scratch_registers >= 4) {
         scratch_invalid = true;
         return;
     }
@@ -148,8 +149,7 @@ void pgy_test_observed_free(void *ptr) {
 __attribute__((no_instrument_function))
 void __cyg_profile_func_enter(void *callee, void *caller) {
     (void)caller;
-    if (callee == (void *)DirectMirScalarProgramFunctionReturnsOwnedString ||
-        callee == (void *)DirectMirScalarProgramFunctionReturnsCopyableString) ++queries;
+    if (callee == (void *)DirectMirScalarProgramStringResultProvenanceFromPlan) ++queries;
     if (callee == (void *)DirectMirScalarProgramBlockHasProcessExit) ++terminals;
     if (callee == (void *)DirectMirScalarProgramOwnedStringDefinitionExpression) ++definitions;
     if (callee == (void *)DirectMirScalarProgramOwnedStringProofStorageRetire) ++retirements;
@@ -158,12 +158,14 @@ __attribute__((no_instrument_function))
 void __cyg_profile_func_exit(void *callee, void *caller) { (void)callee; (void)caller; }
 __attribute__((destructor, no_instrument_function))
 static void report_calls(void) {
-    fprintf(stderr, "owned-result-query-entries=%llu terminal-inspections=%llu local-definition-queries=%llu scratch-retire-calls=%llu scratch-backing-registers=%llu scratch-backing-frees=%llu,%llu scratch-backing-invalid=%u\n",
+    fprintf(stderr, "owned-result-query-entries=%llu terminal-inspections=%llu local-definition-queries=%llu scratch-retire-calls=%llu scratch-backing-registers=%llu scratch-backing-frees=%llu,%llu,%llu,%llu scratch-backing-invalid=%u\n",
         (unsigned long long)queries, (unsigned long long)terminals,
         (unsigned long long)definitions, (unsigned long long)retirements,
         (unsigned long long)scratch_registers,
         (unsigned long long)scratch_frees[0],
         (unsigned long long)scratch_frees[1],
+        (unsigned long long)scratch_frees[2],
+        (unsigned long long)scratch_frees[3],
         scratch_invalid ? 1u : 0u);
 }
 ''', encoding="utf-8")
@@ -195,20 +197,20 @@ check_case() {
 import pathlib
 import re
 import sys
-observed = re.search(r"owned-result-query-entries=(\d+) terminal-inspections=(\d+) local-definition-queries=(\d+) scratch-retire-calls=(\d+) scratch-backing-registers=(\d+) scratch-backing-frees=(\d+),(\d+) scratch-backing-invalid=(\d+)",
+observed = re.search(r"owned-result-query-entries=(\d+) terminal-inspections=(\d+) local-definition-queries=(\d+) scratch-retire-calls=(\d+) scratch-backing-registers=(\d+) scratch-backing-frees=(\d+),(\d+),(\d+),(\d+) scratch-backing-invalid=(\d+)",
                      pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
 if not observed or int(observed[1]) != 1:
-    raise SystemExit("missing instrumentation or recursive public-query entry")
-if int(observed[4]) != 2:
-    raise SystemExit("query-local pending/state scratch did not reach both retirement boundaries")
-if tuple(int(observed[index]) for index in range(5, 9)) != (2, 1, 1, 0):
-    raise SystemExit("query-local pending/state scratch did not free two distinct backings exactly once")
+    raise SystemExit("missing instrumentation or more than one table build")
+if int(observed[4]) != 4:
+    raise SystemExit("build-local scratch did not reach all four retirement boundaries")
+if tuple(int(observed[index]) for index in range(5, 11)) != (4, 1, 1, 1, 1, 0):
+    raise SystemExit("build-local scratch did not free four distinct backings exactly once")
 expected = int(sys.argv[2])
 if expected >= 0 and int(observed[2]) != expected:
     raise SystemExit("same reachable terminal body was re-inspected")
 print("query_entries=" + observed[1] + " terminal_inspections=" + observed[2] +
       " local_definition_queries=" + observed[3] + " scratch_retire_calls=" + observed[4] +
-      " scratch_backing_frees=" + observed[6] + "," + observed[7])
+      " scratch_backing_frees=" + ",".join(observed[index] for index in range(6, 10)))
 PY
     echo "[$LABEL] $stem: $expected"
 }

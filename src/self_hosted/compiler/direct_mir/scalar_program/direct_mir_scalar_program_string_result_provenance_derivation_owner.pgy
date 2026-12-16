@@ -1,0 +1,263 @@
+// Derives the String result provenance table of one GraphPlan at its seal:
+// one post-order walk over the sealed callable graph classifies every String
+// routine from its traced return leaves. The proof predicates it applies are
+// direct_mir_scalar_program_owned_string_result_fact_owner.pgy; the table is
+// direct_mir_scalar_program_string_result_provenance_fact_owner.pgy.
+import "direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
+
+// Follow one returned String to the node that decides its provenance:
+// through the unique reaching definition of a local, and through ToString of
+// a String, after which only a lent value keeps its meaning. -1 is unproved.
+func DirectMirScalarProgramStringReturnLeaf(
+    ref plan: DirectMirScalarCfgGraphPlan, node: Int, routine: Int, block: Int,
+    before_operation: Int, inout lent_only: Int
+) -> Int {
+    var steps: Int = 0;
+    while steps <= ArrayLength(plan.program.expressions.node_kinds) {
+        if node < 0 || node >= ArrayLength(plan.program.expressions.node_kinds) ||
+            plan.program.expressions.node_types[node] != CompilerAbiLayoutStringTypeName() {
+            return -1;
+        }
+        let kind: Int = plan.program.expressions.node_kinds[node];
+        if kind == DirectMirScalarProgramExprLocal() {
+            let local_row: Int = plan.program.expressions.node_local_rows[node];
+            if local_row < 0 || DirectMirScalarCfgRoutinePartitionLocalOwner(
+                    plan.routines, local_row) != routine { return -1; }
+            let definition: Int =
+                DirectMirScalarProgramOwnedStringReachingDefinitionOperation(
+                    plan, routine, block, local_row, before_operation);
+            if definition < 0 { return -1; }
+            let expression: Int =
+                plan.program.operation_expression_rows[definition];
+            if expression < 0 || expression >= ArrayLength(
+                    plan.program.expressions.graph_roots) { return -1; }
+            node = plan.program.expressions.graph_roots[expression];
+            before_operation = definition;
+        } else if kind == DirectMirScalarProgramExprToStringString() {
+            let input: Int = plan.program.expressions.node_lefts[node];
+            if input < 0 || input >= node { return -1; }
+            lent_only = 1;
+            node = input;
+        } else {
+            return node;
+        }
+        steps = steps + 1;
+    }
+    return -1;
+}
+
+func DirectMirScalarProgramBlockHasProcessExit(
+    ref plan: DirectMirScalarCfgGraphPlan, block: Int
+) -> Bool {
+    var operation: Int = plan.block_operation_starts[block];
+    let end: Int = operation + plan.block_operation_counts[block];
+    while operation < end {
+        if plan.operation_kinds[operation] ==
+                DirectMirScalarCfgOpProcessExit() {
+            return true;
+        }
+        operation = operation + 1;
+    }
+    return false;
+}
+
+// An allocator operand gives its text heap storage of its own when it is a
+// local result lane of this routine, or a value Allocator formal; the formal
+// is then a requirement every caller must meet with a result lane.
+func DirectMirScalarProgramStringResultAllocatorBound(
+    ref plan: DirectMirScalarCfgGraphPlan, allocator: Int, routine: Int,
+    inout routines: Array<Int>, inout ordinals: Array<Int>, segment: Int
+) -> Bool {
+    if allocator < 0 || allocator >= ArrayLength(plan.program.expressions.node_kinds) { return false; }
+    if plan.program.expressions.node_kinds[allocator] == DirectMirScalarProgramExprLocal() {
+        return DirectMirScalarProgramOwnedStringAllocatorLocalReady(
+            plan, routine, plan.program.expressions.node_local_rows[allocator]);
+    }
+    let row: Int = DirectMirScalarProgramStringResultParameterRow(plan, allocator, routine);
+    if row < 0 || plan.routines.parameter_types[row] != "Allocator" ||
+        plan.routines.parameter_carriages[row] != "value" { return false; }
+    let ordinal: Int = plan.program.expressions.node_parameter_ordinals[allocator];
+    var existing: Int = segment;
+    while existing < ArrayLength(ordinals) {
+        if ordinals[existing] == ordinal { return true; }
+        existing = existing + 1;
+    }
+    ArrayPush(routines, routine);
+    ArrayPush(ordinals, ordinal);
+    return true;
+}
+
+// Provenance of one traced return leaf, given every completed callee. A
+// callee still on the stack is part of a cycle and has no provenance yet.
+func DirectMirScalarProgramStringLeafKind(
+    ref plan: DirectMirScalarCfgGraphPlan, ref kinds: Array<Int>,
+    inout routines: Array<Int>, inout ordinals: Array<Int>,
+    segment: Int, leaf: Int, lent_only: Int, routine: Int, concat_ready: Bool
+) -> Int {
+    let unproved: Int = DirectMirScalarProgramStringResultUnproved();
+    if leaf < 0 { return unproved; }
+    let kind: Int = plan.program.expressions.node_kinds[leaf];
+    if kind == DirectMirScalarProgramExprStringLiteral() { return DirectMirScalarProgramStringResultLent(); }
+    if kind == DirectMirScalarProgramExprParameter() {
+        let row: Int = DirectMirScalarProgramStringResultParameterRow(plan, leaf, routine);
+        if row >= 0 && plan.routines.parameter_types[row] == CompilerAbiLayoutStringTypeName() &&
+            plan.routines.parameter_carriages[row] == "value" {
+            return DirectMirScalarProgramStringResultLent();
+        }
+        return unproved;
+    }
+    if kind == DirectMirScalarProgramExprDirectCall() {
+        let target: Int = plan.program.expressions.node_callable_rows[leaf];
+        if target <= plan.routines.entrypoint_ordinal || target >= ArrayLength(kinds) { return unproved; }
+        if kinds[target] == DirectMirScalarProgramStringResultLent() { return kinds[target]; }
+        if kinds[target] != DirectMirScalarProgramStringResultOwned() || lent_only != 0 { return unproved; }
+        let view: DirectMirScalarProgramArgumentView =
+            DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, leaf);
+        var row: Int = 0;
+        while row < segment {
+            if routines[row] == target && !DirectMirScalarProgramStringResultAllocatorBound(plan,
+                    DirectMirScalarProgramArgumentViewAt(plan.program.expressions, view, ordinals[row]),
+                    routine, routines, ordinals, segment) {
+                return unproved;
+            }
+            row = row + 1;
+        }
+        return kinds[target];
+    }
+    if lent_only != 0 { return unproved; }
+    let allocator: Int = DirectMirScalarProgramTextBuilderFinishAllocator(plan, leaf);
+    if allocator >= 0 {
+        if DirectMirScalarProgramStringResultAllocatorBound(plan, allocator, routine, routines, ordinals, segment) {
+            return DirectMirScalarProgramStringResultOwned();
+        }
+        return unproved;
+    }
+    if DirectMirScalarProgramFreshStringExpressionKind(kind) &&
+        DirectMirScalarProgramOwnedStringAllocatingExpressionReadyWith(plan, leaf, routine, concat_ready) {
+        return DirectMirScalarProgramStringResultOwned();
+    }
+    return unproved;
+}
+
+// First visit: trace every terminal return of the routine once, stack the
+// traced leaves with their count on top, and queue the String callees those
+// returns reach. Callees complete and pop their own leaves first.
+func DirectMirScalarProgramStringResultVisit(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, inout leaves: Array<Int>,
+    inout lent_only: Array<Int>, ref states: Array<Int>, inout pending: Array<Int>
+) -> Void {
+    var count: Int = 0;
+    var block: Int = plan.routines.block_starts[routine];
+    let end: Int = block + plan.routines.block_counts[routine];
+    while block < end {
+        if plan.block_succ_true[block] < 0 && plan.block_succ_false[block] < 0 &&
+            !DirectMirScalarProgramBlockHasProcessExit(plan, block) {
+            let expression: Int = plan.program.block_return_expression_rows[block];
+            var only: Int = 0;
+            var leaf: Int = -1;
+            if expression >= 0 && expression < ArrayLength(plan.program.expressions.graph_roots) {
+                leaf = DirectMirScalarProgramStringReturnLeaf(plan,
+                    plan.program.expressions.graph_roots[expression], routine, block,
+                    plan.block_operation_starts[block] + plan.block_operation_counts[block], only);
+            }
+            ArrayPush(leaves, leaf);
+            ArrayPush(lent_only, only);
+            count = count + 1;
+            if leaf >= 0 && plan.program.expressions.node_kinds[leaf] == DirectMirScalarProgramExprDirectCall() {
+                let target: Int = plan.program.expressions.node_callable_rows[leaf];
+                if target > plan.routines.entrypoint_ordinal && target < ArrayLength(states) &&
+                    states[target] == 0 &&
+                    plan.routines.return_types[target] == CompilerAbiLayoutStringTypeName() {
+                    ArrayPush(pending, target);
+                }
+            }
+        }
+        block = block + 1;
+    }
+    ArrayPush(leaves, count);
+    ArrayPush(lent_only, 0);
+}
+
+// Every terminal return except process exit must give the same provenance;
+// one return path cannot authorize another, and a routine with none proves
+// nothing. A refused routine keeps no requirement rows. The routine's leaves
+// are on top of the stack; they are popped here.
+func DirectMirScalarProgramStringResultClassify(
+    ref plan: DirectMirScalarCfgGraphPlan, inout leaves: Array<Int>,
+    inout lent_only: Array<Int>, inout kinds: Array<Int>,
+    inout routines: Array<Int>, inout ordinals: Array<Int>, routine: Int, concat_ready: Bool
+) -> Void {
+    let count: Int = leaves[ArrayLength(leaves) - 1];
+    ArrayPop(leaves);
+    ArrayPop(lent_only);
+    let first: Int = ArrayLength(leaves) - count;
+    let segment: Int = ArrayLength(ordinals);
+    var kind: Int = DirectMirScalarProgramStringResultUnproved();
+    var ok: Bool = count > 0;
+    var row: Int = first;
+    while ok && row < first + count {
+        let leaf_kind: Int = DirectMirScalarProgramStringLeafKind(plan, kinds, routines,
+            ordinals, segment, leaves[row], lent_only[row], routine, concat_ready);
+        if leaf_kind == DirectMirScalarProgramStringResultUnproved() ||
+            (row > first && leaf_kind != kind) { ok = false; }
+        kind = leaf_kind;
+        row = row + 1;
+    }
+    while ArrayLength(leaves) > first { ArrayPop(leaves); ArrayPop(lent_only); }
+    if !ok {
+        kind = DirectMirScalarProgramStringResultUnproved();
+        while ArrayLength(ordinals) > segment { ArrayPop(routines); ArrayPop(ordinals); }
+    }
+    kinds[routine] = kind;
+}
+
+// One post-order walk over the sealed callable graph. A routine completes
+// only after the callees its returns reach; a callee met while still active
+// closes a cycle, which stays unproved. Shared callees are completed once.
+// Scratch is bounded by the walk depth, not by the plan's blocks.
+func DirectMirScalarProgramStringResultProvenanceFromPlan(
+    ref plan: DirectMirScalarCfgGraphPlan
+) -> DirectMirScalarProgramStringResultProvenance {
+    let routine_count: Int = ArrayLength(plan.routines.return_types);
+    var kinds: Array<Int> = [];
+    var routines: Array<Int> = [];
+    var ordinals: Array<Int> = [];
+    var states: Array<Int> = [];
+    var row: Int = 0;
+    while row < routine_count {
+        ArrayPush(kinds, 0);
+        ArrayPush(states, 0);
+        row = row + 1;
+    }
+    var leaves: Array<Int> = [];
+    var lent_only: Array<Int> = [];
+    var pending: Array<Int> = [];
+    let concat_ready: Bool = DirectMirScalarProgramOwnedStringConcatReady(plan);
+    var root: Int = plan.routines.entrypoint_ordinal + 1;
+    while root < routine_count {
+        if states[root] == 0 &&
+            plan.routines.return_types[root] == CompilerAbiLayoutStringTypeName() {
+            ArrayPush(pending, root);
+        }
+        while ArrayLength(pending) > 0 {
+            let current: Int = pending[ArrayLength(pending) - 1];
+            ArrayPop(pending);
+            if current < 0 {
+                DirectMirScalarProgramStringResultClassify(plan, leaves, lent_only,
+                    kinds, routines, ordinals, -current - 1, concat_ready);
+                states[-current - 1] = 2;
+            } else if states[current] == 0 {
+                states[current] = 1;
+                ArrayPush(pending, -current - 1);
+                DirectMirScalarProgramStringResultVisit(plan, current, leaves, lent_only,
+                    states, pending);
+            }
+        }
+        root = root + 1;
+    }
+    DirectMirScalarProgramOwnedStringProofStorageRetire(pending);
+    DirectMirScalarProgramOwnedStringProofStorageRetire(states);
+    DirectMirScalarProgramOwnedStringProofStorageRetire(leaves);
+    DirectMirScalarProgramOwnedStringProofStorageRetire(lent_only);
+    return DirectMirScalarProgramStringResultProvenance(true, kinds, routines, ordinals);
+}

@@ -76,3 +76,7 @@ s15_static_return_text	default-c	LEAK	3037	696
 s15_static_return_text	default-llvm	LEAK	3037	696
 s15_static_return_text	general-c	LEAK	3037	696
 s15_static_return_text	general-llvm	LEAK	3037	696
+s16_text_lanes	default-c	LEAK	1200	200
+s16_text_lanes	default-llvm	CLEAN	0	0
+s16_text_lanes	general-c	CLEAN	0	0
+s16_text_lanes	general-llvm	CLEAN	0	0

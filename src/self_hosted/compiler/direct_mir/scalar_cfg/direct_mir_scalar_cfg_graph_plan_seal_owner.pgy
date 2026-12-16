@@ -2,6 +2,7 @@
 import "direct_mir_scalar_cfg_graph_plan_verification_owner.pgy";
 import "direct_mir_scalar_cfg_local_ref_plan_owner.pgy";
 import "direct_mir_scalar_cfg_string_expression_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_string_result_provenance_derivation_owner.pgy";
 func DirectMirScalarCfgSealGraphPlan(
     ref admitted: MirMachineLayerAdmittedJsonInput,
     own routine_partition: DirectMirScalarCfgRoutinePartitionFact,
@@ -38,7 +39,7 @@ func DirectMirScalarCfgSealGraphPlan(
         }
         string_concat_runtime_call_abi_id = program.runtime_abi.string_concat_id;
     }
-    let plan: DirectMirScalarCfgGraphPlan = DirectMirScalarCfgGraphPlan(
+    var plan: DirectMirScalarCfgGraphPlan = DirectMirScalarCfgGraphPlan(
         true, DirectMirScalarCfgGraphPlanSchema(),
         CompilerArtifactPlanRevision(), 0,
         DirectMirCfgMirDigest(admitted.routines.source_json), cfg_digest,
@@ -61,7 +62,10 @@ func DirectMirScalarCfgSealGraphPlan(
         operation_phi_counts, phi_predecessor_blocks, phi_incoming_values,
         ranges, deferred,
         string_concat_runtime_call_abi_id,
-        program, DirectMirOwnedMemberModePlanEmpty()
+        program, DirectMirOwnedMemberModePlanEmpty(),
+        DirectMirScalarProgramStringResultProvenanceEmpty()
     );
+    // Readiness and every String result consumer read this one table.
+    plan.string_results = DirectMirScalarProgramStringResultProvenanceFromPlan(plan);
     return DirectMirScalarCfgGraphPlanVerified(plan);
 }

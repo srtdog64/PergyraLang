@@ -202,12 +202,13 @@ func DirectMirScalarProgramCExpressionValues(
             }
             }
         }
-        if retire[node - start] > 0 &&
+        if retire[node - start] == 2 && kind == DirectMirScalarProgramExprRuntimeValueCall() {
+            // The append copies its text; the fresh text is freed after the call returns.
+            value = "({ const char *pgy_appended_text = " + right + "; " + UnwrapOption(DirectMirScalarProgramCExternalRuntimeExpressionAt(expressions, node, left, "pgy_appended_text")) + "; free((void *)pgy_appended_text); })";
+        } else if retire[node - start] > 0 &&
             kind != DirectMirScalarProgramExprArrayStringPushOwned() && !DirectMirOwnedStringCollectionWriteRetiresInline(kind) {
-            var right_value: String = right;
-            if right_value == "" { right_value = "NULL"; }
-            var region_argument: String = "";
-            if kind == DirectMirScalarProgramExprRegionConcatString() { region_argument = "&__pgy_region, "; }
+            var right_value: String = right; if right_value == "" { right_value = "NULL"; }
+            var region_argument: String = ""; if kind == DirectMirScalarProgramExprRegionConcatString() { region_argument = "&__pgy_region, "; }
             value =DirectMirOwnedStringObserverCName(kind) + "(" + region_argument + left + ", " +
                 right_value + ", " + ToString(retire[node - start]) + ")";
         }

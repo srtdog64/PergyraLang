@@ -12,8 +12,7 @@ func DirectMirScalarProgramOwnedStringFreshExpressionReady(
             CompilerAbiLayoutStringTypeName() { return false; }
     let kind: Int = plan.program.expressions.node_kinds[node];
     if kind == DirectMirScalarProgramExprDirectCall() {
-        return DirectMirScalarProgramFunctionReturnsOwnedString(
-            plan, plan.program.expressions.node_callable_rows[node]);
+        return DirectMirScalarProgramDirectCallReturnsOwnedString(plan, node);
     }
     // Do not recurse through a copied local and invent a second allocation.
     return DirectMirScalarProgramOwnedStringAllocatingExpressionReady(

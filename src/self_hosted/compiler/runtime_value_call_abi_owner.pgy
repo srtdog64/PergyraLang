@@ -82,6 +82,14 @@ func CompilerRuntimeValueCallAbiFactForId(
     return CompilerRuntimeValueCallAbiFactForSource(identity.source_name);
 }
 
+// A builder append copies the bytes of its String operand and keeps no
+// pointer to it, so a fresh operand may be freed when the call returns.
+func CompilerRuntimeValueCallCopiesStringOperand(runtime_call_abi_id: Int) -> Bool {
+    let call: CompilerRuntimeValueCallAbiFact = CompilerRuntimeValueCallAbiFactForId(runtime_call_abi_id);
+    return call.valid && call.c_shape == "builder_ptr_string_to_void" &&
+        call.llvm_shape == "builder_ptr_string_to_void";
+}
+
 func CompilerRuntimeValueCallParameterSchema(
     ref fact: CompilerRuntimeValueCallAbiFact
 ) -> String {
