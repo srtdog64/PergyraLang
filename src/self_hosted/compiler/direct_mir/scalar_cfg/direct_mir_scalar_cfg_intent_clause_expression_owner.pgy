@@ -1,0 +1,184 @@
+// Translate one Intent clause expression (expect, post, success, priority or
+// a nested step argument) into the ordinary typed expression set. The clause
+// is read in the intent's own scope: a leaf names one of the intent's
+// bindings (DirectMirScalarCfgIntentBindingOrdinal) or the step's Bool
+// outcome. Every other leaf, every call, and every operator or literal whose
+// operands or value are not Int, Long or Bool is refused, so a clause never
+// allocates or moves storage.
+import "direct_mir_scalar_cfg_intent_expression_owner.pgy";
+import "../direct_mir_identity_cell_type_join_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_expression_kind_owner.pgy";
+
+struct DirectMirScalarCfgIntentClause {
+    let valid: Bool;
+    let graph: DirectMirScalarCfgIntentExpressionGraph;
+}
+
+func DirectMirScalarCfgIntentClauseScalar(type_name: String) -> Bool {
+    return type_name == CompilerAbiLayoutIntTypeName() ||
+        type_name == CompilerAbiLayoutLongTypeName() ||
+        type_name == CompilerAbiLayoutBoolTypeName();
+}
+
+func DirectMirScalarCfgIntentClauseRejected() -> DirectMirScalarCfgIntentExpressionNode {
+    return DirectMirScalarCfgIntentExpressionNode(0, "", -1, -1, -1, "", -1, []);
+}
+
+func DirectMirScalarCfgIntentClauseLeaf(
+    ref sequence: MirExpressionGraphSequence, node: Int,
+    ref bindings: MirIntentBindingProjection, ref signature: DirectMirRoutineSignatureFact,
+    outcome_name: String, outcome_local: Int
+) -> DirectMirScalarCfgIntentExpressionNode {
+    if outcome_local >= 0 && sequence.arena.node_texts[node] == outcome_name &&
+        sequence.arena.identities.binding_kinds[node] == SemanticExpressionBindingNone() {
+        return DirectMirScalarCfgIntentExpressionNode(
+            DirectMirScalarProgramExprLocal(), CompilerAbiLayoutBoolTypeName(),
+            outcome_local, -1, -1, "", -1, []);
+    }
+    let ordinal: Int = DirectMirScalarCfgIntentBindingOrdinal(sequence, node, bindings);
+    if ordinal < 0 || ordinal >= ArrayLength(signature.parameters.type_names) {
+        return DirectMirScalarCfgIntentClauseRejected();
+    }
+    return DirectMirScalarCfgIntentParameterNode(signature, ordinal);
+}
+
+// A member of an identity cell (a zone slot or a subject field) or of a
+// logical record. The base is already translated at row `base`.
+func DirectMirScalarCfgIntentClauseMember(
+    ref records: DirectMirScalarProgramLogicalRecordFact,
+    base_type: String, name: String, base: Int
+) -> DirectMirScalarCfgIntentExpressionNode {
+    let cell_member: Int = DirectMirIdentityCellFieldOrdinal(records.identity_cells, base_type, name);
+    if cell_member >= 0 {
+        return DirectMirScalarCfgIntentExpressionNode(
+            DirectMirScalarProgramExprIdentityCellMember(),
+            DirectMirIdentityCellReadableFieldType(records, base_type, cell_member),
+            -1, -1, cell_member, "", -1, [base]);
+    }
+    let record_member: Int = DirectMirScalarProgramLogicalRecordFieldOrdinal(records, base_type, name);
+    if record_member < 0 { return DirectMirScalarCfgIntentClauseRejected(); }
+    return DirectMirScalarCfgIntentExpressionNode(
+        DirectMirScalarProgramExprLogicalRecordMember(),
+        DirectMirScalarProgramLogicalRecordFieldType(records, base_type, record_member),
+        -1, -1, record_member, "", -1, [base]);
+}
+
+func DirectMirScalarCfgIntentClausePush(
+    inout nodes: Array<DirectMirScalarCfgIntentExpressionNode>,
+    node: DirectMirScalarCfgIntentExpressionNode
+) -> Int {
+    if node.kind == 0 || node.type_name == "" { return -1; }
+    ArrayPush(nodes, node);
+    return ArrayLength(nodes) - 1;
+}
+
+// Appends the subtree at `node` in post order and returns its row in
+// `nodes`, or -1 when any part of it is outside the clause language.
+func DirectMirScalarCfgIntentClauseAppend(
+    ref sequence: MirExpressionGraphSequence, node: Int,
+    ref bindings: MirIntentBindingProjection, ref signature: DirectMirRoutineSignatureFact,
+    outcome_name: String, outcome_local: Int,
+    ref records: DirectMirScalarProgramLogicalRecordFact,
+    inout nodes: Array<DirectMirScalarCfgIntentExpressionNode>
+) -> Int {
+    if node < 0 || node >= sequence.ready_node_count { return -1; }
+    // The sealed sequence stores an absent child as 0; the kind's arity says
+    // which children exist, and each precedes its parent.
+    let kind: Int = sequence.arena.topology.node_kinds[node];
+    let arity: Int = AstExpressionNodeArity(kind);
+    var left: Int = -1;
+    var right: Int = -1;
+    if arity >= 1 { left = sequence.arena.topology.left_children[node]; }
+    if arity >= 2 { right = sequence.arena.topology.right_children[node]; }
+    if arity > 2 || left >= node || right >= node { return -1; }
+    if kind == AstExpressionNodeLeaf() {
+        return DirectMirScalarCfgIntentClausePush(nodes, DirectMirScalarCfgIntentClauseLeaf(
+            sequence, node, bindings, signature, outcome_name, outcome_local));
+    }
+    if kind == AstExpressionNodeMemberAccess() {
+        if right < 0 || sequence.arena.topology.node_kinds[right] != AstExpressionNodeLeaf() { return -1; }
+        let base: Int = DirectMirScalarCfgIntentClauseAppend(
+            sequence, left, bindings, signature, outcome_name, outcome_local, records, nodes);
+        if base < 0 { return -1; }
+        let base_type: String = nodes[base].type_name;
+        return DirectMirScalarCfgIntentClausePush(nodes, DirectMirScalarCfgIntentClauseMember(
+            records, base_type, sequence.arena.node_texts[right], base));
+    }
+    var operands: Array<Int> = [];
+    var left_type: String = "";
+    var right_type: String = "";
+    if left >= 0 {
+        let operand: Int = DirectMirScalarCfgIntentClauseAppend(
+            sequence, left, bindings, signature, outcome_name, outcome_local, records, nodes);
+        if operand < 0 || !DirectMirScalarCfgIntentClauseScalar(nodes[operand].type_name) { return -1; }
+        left_type = nodes[operand].type_name;
+        ArrayPush(operands, operand);
+    }
+    if right >= 0 {
+        let operand: Int = DirectMirScalarCfgIntentClauseAppend(
+            sequence, right, bindings, signature, outcome_name, outcome_local, records, nodes);
+        if operand < 0 || !DirectMirScalarCfgIntentClauseScalar(nodes[operand].type_name) { return -1; }
+        right_type = nodes[operand].type_name;
+        ArrayPush(operands, operand);
+    }
+    let fact: DirectMirScalarProgramExpressionKindFact = DirectMirScalarProgramExpressionKindFactFromSource(
+        kind, sequence.arena.node_texts[node], left_type, right_type, ArrayLength(operands), records);
+    if !fact.valid || !DirectMirScalarCfgIntentClauseScalar(fact.type_name) { return -1; }
+    return DirectMirScalarCfgIntentClausePush(nodes, DirectMirScalarCfgIntentExpressionNode(
+        fact.kind, fact.type_name, -1, -1, -1, fact.literal, -1, operands));
+}
+
+// The whole clause at MIR row `row`, whose value has `expected_type`.
+func DirectMirScalarCfgIntentClauseAt(
+    ref routines: MirProgramRoutineIndex, row: Int,
+    ref bindings: MirIntentBindingProjection, ref signature: DirectMirRoutineSignatureFact,
+    outcome_name: String, outcome_local: Int,
+    ref records: DirectMirScalarProgramLogicalRecordFact, expected_type: String
+) -> DirectMirScalarCfgIntentClause {
+    let rejected: DirectMirScalarCfgIntentClause =
+        DirectMirScalarCfgIntentClause(false, DirectMirScalarCfgIntentExpressionGraph(row, []));
+    if row < 0 { return rejected; }
+    let sequence: MirExpressionGraphSequence = DirectMirScalarCfgIntentExpressionAt(routines, row);
+    if !sequence.ok || ArrayLength(sequence.roots) != 1 { return rejected; }
+    var nodes: Array<DirectMirScalarCfgIntentExpressionNode> = [];
+    let root: Int = DirectMirScalarCfgIntentClauseAppend(
+        sequence, sequence.roots[0], bindings, signature, outcome_name, outcome_local, records, nodes);
+    if root < 0 || root != ArrayLength(nodes) - 1 || nodes[root].type_name != expected_type {
+        return rejected;
+    }
+    return DirectMirScalarCfgIntentClause(true, DirectMirScalarCfgIntentExpressionGraph(row, nodes));
+}
+
+// A nested step's call: each written argument is a clause whose type is the
+// callee's formal type. `call` is the call node of the `on` row graph and
+// `arguments` its argument rows.
+func DirectMirScalarCfgIntentChildCallAt(
+    ref routines: MirProgramRoutineIndex, row: Int, arguments: Array<Int>,
+    ref bindings: MirIntentBindingProjection, ref signature: DirectMirRoutineSignatureFact,
+    ref callee: DirectMirRoutineSignatureFact, callable: Int,
+    ref records: DirectMirScalarProgramLogicalRecordFact
+) -> DirectMirScalarCfgIntentClause {
+    let rejected: DirectMirScalarCfgIntentClause =
+        DirectMirScalarCfgIntentClause(false, DirectMirScalarCfgIntentExpressionGraph(row, []));
+    let count: Int = ArrayLength(arguments);
+    if callable <= 0 || callee.param_count != count ||
+        ArrayLength(callee.parameters.type_names) != count { return rejected; }
+    let sequence: MirExpressionGraphSequence = DirectMirScalarCfgIntentExpressionAt(routines, row);
+    if !sequence.ok { return rejected; }
+    var nodes: Array<DirectMirScalarCfgIntentExpressionNode> = [];
+    var operands: Array<Int> = [];
+    var argument: Int = 0;
+    while argument < count {
+        let operand: Int = DirectMirScalarCfgIntentClauseAppend(
+            sequence, arguments[argument], bindings, signature, "", -1, records, nodes);
+        if operand < 0 || nodes[operand].type_name != callee.parameters.type_names[argument] {
+            return rejected;
+        }
+        ArrayPush(operands, operand);
+        argument = argument + 1;
+    }
+    ArrayPush(nodes, DirectMirScalarCfgIntentExpressionNode(
+        DirectMirScalarProgramExprDirectCall(), CompilerAbiLayoutBoolTypeName(),
+        -1, -1, -1, "", callable, operands));
+    return DirectMirScalarCfgIntentClause(true, DirectMirScalarCfgIntentExpressionGraph(row, nodes));
+}

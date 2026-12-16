@@ -22,12 +22,18 @@ func DirectMirScalarCfgProgramCOperation(ref plan: DirectMirScalarCfgGraphPlan, 
     array_string_projection: Option<DirectMirArrayStringAbiProjection>, target: CompilerTargetProjectionFact
 ) -> String {
     let kind: Int = plan.operation_kinds[operation];
-    if kind == DirectMirScalarCfgOpIntentEnter() { return DirectMirScalarCfgIntentCEnter(plan, routine, operation); }
-    if kind == DirectMirScalarCfgOpIntentLeave() || kind == DirectMirScalarCfgOpIntentAccepted() {
+    if kind == DirectMirScalarCfgOpIntentEnter() {
+        return DirectMirScalarCfgIntentCEnter(plan, routine, operation, runtime, array_string_projection, target);
+    }
+    if kind == DirectMirScalarCfgOpIntentLeave() || kind == DirectMirScalarCfgOpIntentAccepted() ||
+        kind == DirectMirScalarCfgOpIntentFailed() {
         return DirectMirScalarCfgIntentCCompletion(plan, operation);
     }
-    if kind == DirectMirScalarCfgOpIntentStep() {
+    if kind == DirectMirScalarCfgOpIntentStep() || kind == DirectMirScalarCfgOpIntentCompensate() {
         return DirectMirScalarCfgIntentCStep(plan, routine, operation, runtime, array_string_projection, target);
+    }
+    if kind == DirectMirScalarCfgOpIntentChildStep() {
+        return DirectMirScalarCfgIntentCChildStep(plan, routine, operation, runtime, array_string_projection, target);
     }
     if MirCompoundAssignmentPlanOperation(kind) > 0 {
         return MirCompoundAssignmentC(plan, routine, operation, runtime, array_string_projection, target);

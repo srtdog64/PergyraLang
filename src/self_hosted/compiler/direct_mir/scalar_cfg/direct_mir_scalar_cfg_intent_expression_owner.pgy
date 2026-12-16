@@ -93,23 +93,26 @@ func DirectMirScalarCfgIntentBoolGraph(
     return DirectMirScalarCfgIntentExpressionGraph(occurrence_row, nodes);
 }
 
-func DirectMirScalarCfgIntentStepCallGraph(
-    ref step: DirectMirScalarCfgIntentStep,
+// A placed call (a step's `on` action or its compensation) at MIR row `row`:
+// the subject argument is read through the step's zone slot.
+func DirectMirScalarCfgIntentPlacedCallGraph(
+    row: Int, callable: Int, parameters: Array<Int>,
+    placement: DirectMirIntentCellPlacement,
     ref signature: DirectMirRoutineSignatureFact, return_type: String
 ) -> DirectMirScalarCfgIntentExpressionGraph {
     var nodes: Array<DirectMirScalarCfgIntentExpressionNode> = [];
     var operands: Array<Int> = [];
     var argument: Int = 0;
-    while argument < ArrayLength(step.arguments) {
-        let parameter: Int = step.arguments[argument];
-        if parameter == step.placement.subject_parameter {
+    while argument < ArrayLength(parameters) {
+        let parameter: Int = parameters[argument];
+        if parameter == placement.subject_parameter {
             let zone: Int = ArrayLength(nodes);
-            ArrayPush(nodes, DirectMirScalarCfgIntentParameterNode(signature, step.placement.zone_parameter));
+            ArrayPush(nodes, DirectMirScalarCfgIntentParameterNode(signature, placement.zone_parameter));
             ArrayPush(operands, ArrayLength(nodes));
             ArrayPush(nodes, DirectMirScalarCfgIntentExpressionNode(
                 DirectMirScalarProgramExprIdentityCellMember(),
                 signature.parameters.type_names[parameter], -1, -1,
-                step.placement.slot_ordinal, "", -1, [zone]));
+                placement.slot_ordinal, "", -1, [zone]));
         } else {
             ArrayPush(operands, ArrayLength(nodes));
             ArrayPush(nodes, DirectMirScalarCfgIntentParameterNode(signature, parameter));
@@ -117,6 +120,6 @@ func DirectMirScalarCfgIntentStepCallGraph(
         argument = argument + 1;
     }
     ArrayPush(nodes, DirectMirScalarCfgIntentExpressionNode(
-        DirectMirScalarProgramExprDirectCall(), return_type, -1, -1, -1, "", step.callable, operands));
-    return DirectMirScalarCfgIntentExpressionGraph(step.on_row, nodes);
+        DirectMirScalarProgramExprDirectCall(), return_type, -1, -1, -1, "", callable, operands));
+    return DirectMirScalarCfgIntentExpressionGraph(row, nodes);
 }

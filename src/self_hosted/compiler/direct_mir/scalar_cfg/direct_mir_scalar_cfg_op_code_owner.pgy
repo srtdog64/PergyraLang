@@ -57,8 +57,23 @@ func DirectMirScalarCfgOpIntentEnter() -> Int { return 53; }
 func DirectMirScalarCfgOpIntentStep() -> Int { return 54; }
 func DirectMirScalarCfgOpIntentLeave() -> Int { return 55; }
 func DirectMirScalarCfgOpIntentAccepted() -> Int { return 56; }
+// A failed check records its phase and step; the compensations and the exit
+// follow as their own operations.
+func DirectMirScalarCfgOpIntentFailed() -> Int { return 57; }
+func DirectMirScalarCfgOpIntentCompensate() -> Int { return 58; }
+func DirectMirScalarCfgOpIntentChildStep() -> Int { return 59; }
 func DirectMirScalarCfgOpIsIntent(kind: Int) -> Bool {
-    return kind >= DirectMirScalarCfgOpIntentEnter() && kind <= DirectMirScalarCfgOpIntentAccepted();
+    return kind >= DirectMirScalarCfgOpIntentEnter() && kind <= DirectMirScalarCfgOpIntentChildStep();
+}
+// Literal operands: a step names itself and its participant, a failure its
+// phase, Enter only an optional `concurrent`. Leave has none.
+func DirectMirScalarCfgIntentOperationShapeReady(kind: Int, result: Int, left_count: Int, right_count: Int) -> Bool {
+    if kind == DirectMirScalarCfgOpIntentEnter() { return result >= 0 && left_count <= 1 && right_count == 0; }
+    if kind == DirectMirScalarCfgOpIntentStep() { return left_count == 1 && right_count == 1; }
+    if kind == DirectMirScalarCfgOpIntentChildStep() { return result >= 0 && left_count == 1 && right_count == 1; }
+    if kind == DirectMirScalarCfgOpIntentFailed() { return result == -1 && left_count == 1 && right_count == 1; }
+    return result == -1 && left_count == 1 && right_count == 0 &&
+        (kind == DirectMirScalarCfgOpIntentAccepted() || kind == DirectMirScalarCfgOpIntentCompensate());
 }
 func MirCompoundAssignmentPlanKind(operation: Int) -> Int {
     if operation < 1 || operation > 5 { return -1; }

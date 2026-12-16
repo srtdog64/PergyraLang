@@ -1,5 +1,6 @@
 // The step owns the only legal mutable call through its selected zone slot.
 // Its two expression rows carry the call and the original participant place.
+// A compensation is the same placed call, run on the failure path.
 import "direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "../direct_mir_intent_cell_placement_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy";
@@ -11,6 +12,10 @@ struct DirectMirScalarCfgIntentOperation {
     let result: Int;
 }
 
+func DirectMirScalarCfgIntentPlacedOperation(kind: Int) -> Bool {
+    return kind == DirectMirScalarCfgOpIntentStep() || kind == DirectMirScalarCfgOpIntentCompensate();
+}
+
 func DirectMirScalarCfgIntentOperationFromPlan(
     ref plan: DirectMirScalarCfgGraphPlan, operation: Int, routine: Int
 ) -> DirectMirScalarCfgIntentOperation {
@@ -19,7 +24,7 @@ func DirectMirScalarCfgIntentOperationFromPlan(
     if routine < 1 || routine >= ArrayLength(plan.routines.roles) ||
         operation < plan.routines.operation_starts[routine] ||
         operation >= plan.routines.operation_starts[routine] + plan.routines.operation_counts[routine] ||
-        plan.operation_kinds[operation] != DirectMirScalarCfgOpIntentStep() {
+        !DirectMirScalarCfgIntentPlacedOperation(plan.operation_kinds[operation]) {
         return invalid;
     }
     let call_graph: Int = plan.program.operation_expression_rows[operation];
@@ -83,7 +88,7 @@ func DirectMirScalarCfgIntentCallSlotReady(
 ) -> Bool {
     var operation: Int = 0;
     while operation < ArrayLength(plan.operation_kinds) {
-        if plan.operation_kinds[operation] == DirectMirScalarCfgOpIntentStep() {
+        if DirectMirScalarCfgIntentPlacedOperation(plan.operation_kinds[operation]) {
             let graph: Int = plan.program.operation_expression_rows[operation];
             if graph >= 0 && graph < ArrayLength(plan.program.expressions.graph_roots) &&
                 plan.program.expressions.graph_roots[graph] == call {

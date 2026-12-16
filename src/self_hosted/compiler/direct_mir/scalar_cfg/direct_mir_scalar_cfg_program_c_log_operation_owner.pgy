@@ -2,8 +2,7 @@
 import "../scalar_program/direct_mir_scalar_program_c_expression_owner.pgy";
 import "../../../mir/runtime_call_abi_fact_owner.pgy";
 import "../../../codegen/runtime_abi/string_runtime_symbol_owner.pgy";
-import "../../owned_statement_result_retirement_owner.pgy";
-import "../../owned_local_lifetime_owner.pgy";
+import "direct_mir_scalar_cfg_program_c_log_string_owner.pgy";
 
 func DirectMirScalarCfgProgramCLogOperation(
     ref plan: DirectMirScalarCfgGraphPlan, ref lifetime: DirectMirOwnedLocalLifetimeFact, routine: Int, operation: Int,
@@ -29,6 +28,9 @@ func DirectMirScalarCfgProgramCLogOperation(
         plan.program.logical_record, plan.program.referenced_enum,
         plan.routines, routine, target, plan.program.array_string_abi,
         array_string_projection);
+    if plan.program.expressions.node_types[root] == CompilerAbiLayoutStringTypeName() {
+        return DirectMirScalarCfgProgramCLogStringOperation(plan, lifetime, operation, root, log_value);
+    }
     if plan.program.expressions.node_types[root] == CompilerAbiLayoutBoolTypeName() {
         log_value = "(" + log_value + " ? \"true\" : \"false\")";
     }
@@ -40,10 +42,5 @@ func DirectMirScalarCfgProgramCLogOperation(
     if plan.program.expressions.node_types[root] == CompilerAbiLayoutLongTypeName() {
         log_value = "(" + StringRuntimeCLongPrintArgumentType() + ")(" + log_value + ")";
     }
-    let call_head: String = "    " + formatted_print.symbol + "(\"" + line_format + "\", ";
-    if !DirectMirOwnedStatementRetiresFreshRoot(plan.program.expressions, lifetime.fresh_returns, plan.operation_kinds[operation], expression_row) {
-        return call_head + log_value + ");\n";
-    }
-    let text: String = "pgy_log_text_" + ToString(operation);
-    return "    { const char *" + text + " = " + log_value + ";\n" + call_head + text + ");\n    free((void *)" + text + "); }\n";
+    return "    " + formatted_print.symbol + "(\"" + line_format + "\", " + log_value + ");\n";
 }

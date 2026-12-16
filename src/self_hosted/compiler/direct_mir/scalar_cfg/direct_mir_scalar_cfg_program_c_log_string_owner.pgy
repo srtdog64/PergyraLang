@@ -1,0 +1,55 @@
+// Log of a String in the scalar program's C routines, with the runtime line
+// rule (codegen/runtime_abi/log_line_text_owner.pgy): the value is written as
+// it is, then a line break unless it already ends with one; a null value is
+// written as "(null)", as pgy_log_string does. A String literal the Log
+// writes is first normalized as a banner, as native C and LLVM do. Other
+// types keep the formatted print (direct_mir_scalar_cfg_program_c_log_operation_owner.pgy).
+import "direct_mir_scalar_cfg_program_log_string_root_owner.pgy";
+import "../../../codegen/runtime_abi/log_line_text_owner.pgy";
+import "../../../lib/json_emit.pgy";
+import "../../owned_statement_result_retirement_owner.pgy";
+import "../../owned_local_lifetime_owner.pgy";
+
+func DirectMirScalarCfgProgramCLogStringFunctionName() -> String {
+    return "pgy_log_line_string";
+}
+
+// The line rule's function, when some Log writes a String.
+func DirectMirScalarCfgProgramCLogStringPreamble(
+    ref plan: DirectMirScalarCfgGraphPlan, formatted_print_symbol: String
+) -> String {
+    var operation: Int = 0;
+    while operation < ArrayLength(plan.operation_kinds) {
+        if DirectMirScalarCfgProgramLogStringRoot(plan, operation) >= 0 {
+            if formatted_print_symbol == "" {
+                Die("direct MIR C Log line rule requires the formatted print symbol");
+            }
+            return "static void " + DirectMirScalarCfgProgramCLogStringFunctionName() +
+                "(const char *value) {\n    const char *text = value == NULL ? \"(null)\" : value;\n" +
+                "    int written = " + formatted_print_symbol + "(\"%s\", text);\n" +
+                "    if (written <= 0 || text[written - 1] != '\\n') { " + formatted_print_symbol +
+                "(\"\\n\"); }\n}\n\n";
+        }
+        operation = operation + 1;
+    }
+    return "";
+}
+
+// `value` is the C expression of the String root; a fresh result is freed
+// after the Log writes it.
+func DirectMirScalarCfgProgramCLogStringOperation(
+    ref plan: DirectMirScalarCfgGraphPlan, ref lifetime: DirectMirOwnedLocalLifetimeFact,
+    operation: Int, root: Int, value: String
+) -> String {
+    var text_value: String = value;
+    if plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprStringLiteral() {
+        text_value = JsonStringLiteral(LogLineLiteralText(plan.program.expressions.node_literals[root]));
+    }
+    let call: String = "    " + DirectMirScalarCfgProgramCLogStringFunctionName() + "(";
+    if !DirectMirOwnedStatementRetiresFreshRoot(plan.program.expressions, lifetime.fresh_returns,
+            plan.operation_kinds[operation], plan.program.operation_expression_rows[operation]) {
+        return call + text_value + ");\n";
+    }
+    let text: String = "pgy_log_text_" + ToString(operation);
+    return "    { const char *" + text + " = " + text_value + ";\n" + call + text + ");\n    free((void *)" + text + "); }\n";
+}
