@@ -118,12 +118,12 @@ func SemanticAstCollectionBuiltinTransitionAtCompletion(
                 }
                 let state: Int = ownership[binding.row];
                 // An owned push into storage whose elements are all owned (a
-                // proved owned call result, or live storage such as a Clone)
-                // keeps them owned.
+                // proved owned call result, or a live Clone) keeps them owned.
                 let owned_elements_push: Bool = mutation.owned_push &&
                     state == SemanticAstCollectionOwnershipOwnedElements() &&
                     (origins[binding.row] == SemanticAstCollectionOriginCallResult() ||
-                     dispositions[binding.row] == SemanticAstCollectionDispositionLive());
+                     (origins[binding.row] == SemanticAstCollectionOriginClone() &&
+                      dispositions[binding.row] == SemanticAstCollectionDispositionLive()));
                 if origins[binding.row] ==
                         SemanticAstCollectionOriginEmptyLiteral() || owned_elements_push {
                     let transition: Int =
