@@ -655,6 +655,12 @@ for backend in c llvm; do
             inout_borrowed_push_drop_negative.pgy|inout_shadow_drop_negative.pgy|inout_unknown_then_copy_negative.pgy|inout_moved_unknown_drop_negative.pgy|inout_branch_borrow_drop_negative.pgy|builtin_completion_nested_borrowed_negative.pgy|builtin_retention_unregistered_call_negative.pgy)
                 # Same String landing copy as above.
                 printf 'body_ok=true\nbody_diagnostic=\n' >"$WORK/expected" ;;
+            indexed_string_unknown_call_after_owned_drop_negative.pgy)
+                # Forward keeps `values[0]` in its result, so both front
+                # ends copy the argument there (980a50514) and the drop
+                # leaves `borrowed` its own text; native and general C/LLVM
+                # print it clean under ASan.
+                printf 'body_ok=true\nbody_diagnostic=\n' >"$WORK/expected" ;;
             descriptor_text_escape_opaque_negative.pgy|inout_index_string_lambda_negative.pgy)
                 # A lambda that captures a local: the self-host does not
                 # resolve the capture and native refuses lambda captures.
@@ -743,7 +749,6 @@ builtin_retention_text_builder_append_retainer_negative.pgy|unproved_formal_elem
 builtin_retention_array_push_owned_string_shadow_negative.pgy|unproved_formal_element_use_entry|CopyIndexedString(source, destination)|Main
 indexed_string_alias_after_owned_drop_negative.pgy|indexed_string_use_after_deep_drop|borrowed|Main
 indexed_string_branch_rebind_after_owned_drop_negative.pgy|indexed_string_use_after_deep_drop|borrowed|Observe
-indexed_string_unknown_call_after_owned_drop_negative.pgy|indexed_string_use_after_deep_drop|borrowed|Main
 indexed_string_tostring_passthrough_after_owned_drop_negative.pgy|indexed_string_use_after_deep_drop|borrowed|Main
 aggregate_owned_push_retaining_aggregate_negative.pgy|aggregate_release_incomplete|Observe(rows)|Append
 read_temporary_releasing_sibling_negative.pgy|unproved_formal_indexed_read_entry|ReadAfterRelease(holder, [first])|Main

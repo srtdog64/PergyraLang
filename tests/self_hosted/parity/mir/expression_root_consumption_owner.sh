@@ -16,15 +16,18 @@ PROBE=tests/self_hosted/fixtures/nominal_constructor_source_arity_probe.pgy
 INPUT=tests/self_hosted/parity/fixture/codegen_expression_root_commit_frontier_probe.pgy
 INVALID=tests/self_hosted/parity/fixture/codegen_expression_root_commit_invalid_probe.pgy
 F=tests/self_hosted/parity/fixture/collection_field_lifetime
+# Forward keeps its String argument in its result, so both front ends
+# copy `values[0]` there (980a50514) and the drop frees only the Array's
+# own text; native and general C/LLVM print it clean under ASan.
 POSITIVE=("$INPUT" "$F/own_indexed_copy_retirement_positive.pgy"
-    "$F/own_wrapper_owned_positive.pgy" "$F/shadow_owned_drop_callable_positive.pgy")
+    "$F/own_wrapper_owned_positive.pgy" "$F/shadow_owned_drop_callable_positive.pgy"
+    "$F/indexed_string_unknown_call_after_owned_drop_negative.pgy")
 NEGATIVE=(own_indexed_copy_retirement_borrowed_negative
     own_indexed_copy_retirement_after_negative own_indexed_copy_retirement_repeat_negative
     own_indexed_copy_retirement_escape_negative own_indexed_copy_retirement_deferred_negative
     own_wrapper_borrowed_negative own_formal_shallow_after_drop_negative
     own_formal_read_after_forward_negative own_formal_double_forward_negative
     indexed_string_alias_after_owned_drop_negative
-    indexed_string_unknown_call_after_owned_drop_negative
     indexed_string_tostring_passthrough_after_owned_drop_negative
     default_indexed_deep_retirement_negative own_storage_nested_same_binding_negative)
 sha256sum "$PGY" "$PROBE" "$INVALID" "${BASH_SOURCE[0]}" "${POSITIVE[@]}" >"$B/input.sha256"
@@ -70,4 +73,4 @@ done
 sha256sum --quiet -c "$B/input.sha256"
 sha256sum --quiet -c "$B/import.sha256"
 sha256sum "$B"/*.exe >"$B/binaries.sha256"
-echo "[$LABEL] native C/LLVM production/copy values, two fatal epochs, four source positives and fourteen lifetime refusals per backend PASS; evidence=$B"
+echo "[$LABEL] native C/LLVM production/copy values, two fatal epochs, five source positives and thirteen lifetime refusals per backend PASS; evidence=$B"
