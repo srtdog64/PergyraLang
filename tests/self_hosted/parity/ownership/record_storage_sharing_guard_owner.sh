@@ -101,8 +101,8 @@ refused array_push_loan_past_owner_landed_valid \
     "owned local lent to a ref formal is released while the call result that may hold its storage leaves the routine"
 admitted "$CASES/inout_member_lent_result_exact_restore_valid.pgy" ''
 admitted "$CASES/array_push_loan_local_view_valid.pgy" '32 byte(s) leaked in 1 allocation(s).'
-admitted "$CASES/default_struct_field_move_sibling_use_valid.pgy" '160 byte(s) leaked in 3 allocation(s).'
-admitted "$CASES/option_none_ref_loan_returned_landed_valid.pgy" '24 byte(s) leaked in 1 allocation(s).'
+admitted "$CASES/default_struct_field_move_sibling_use_valid.pgy" '136 byte(s) leaked in 2 allocation(s).'
+admitted "$CASES/option_none_ref_loan_returned_landed_valid.pgy" ''
 admitted tests/cases/backend_compare/class_with_array_param/main.pgy ''
 admitted tests/cases/backend_compare/array_insertion_sort/main.pgy ''
 admitted tests/cases/backend_compare/enum_match_array_loop/main.pgy ''
