@@ -599,6 +599,57 @@ func Main() -> Void {
 }
 PGY
 
+# A HashMap born in a loop body: the next round's birth releases the last
+# round's map, and the early return and the end release the live one. A
+# Clone of a map after a loop and one inside a loop are released the same
+# way. The general route refused a map born outside the entry block, other
+# than a MapNew that no loop runs again, before 2026-12-17.
+cat >"$WORK_DIR/map_loop_birth.pgy" <<'PGY'
+func Count(ref counts: HashMap<String, Int>, key: String) -> Int {
+    if MapHas(counts, key) { return MapGet(counts, key); }
+    return 0;
+}
+
+func RunRound(seed: Int, stop: Int) -> Int {
+    var total: Int = 0;
+    var r: Int = 0;
+    while r < 5 {
+        var counts: HashMap<String, Int> = MapNew();
+        MapSet(counts, Concat("k", ToString(seed + r)), r + 1);
+        MapSet(counts, "fixed", 7);
+        r = r + 1;
+        if r == stop { return total + MapSize(counts); }
+        if r % 2 == 0 { continue; }
+        total = total + Count(counts, "fixed") + MapSize(counts);
+    }
+    return total;
+}
+
+func Main() -> Int {
+    var sum: Int = 0;
+    var i: Int = 0;
+    while i < 6 {
+        sum = sum + RunRound(i, i);
+        i = i + 1;
+    }
+    Log(sum);
+    var words: HashMap<String, String> = MapNew();
+    MapSet(words, "k", Concat("o", "ne"));
+    var copied: HashMap<String, String> = Clone(words);
+    MapSet(copied, "k", "two");
+    Log(MapGet(words, "k"));
+    Log(MapGet(copied, "k"));
+    var n: Int = 0;
+    while n < 3 {
+        var twin: HashMap<String, String> = Clone(words);
+        MapSet(twin, Concat("n", ToString(n)), "x");
+        Log(MapSize(twin));
+        n = n + 1;
+    }
+    return 0;
+}
+PGY
+
 # 61 String constants: past the 60th, an element that is not fresh takes no
 # retirement bit, and a fresh one is refused by name.
 wide_words=""
@@ -750,6 +801,7 @@ expect_run literal_set $'3\n2\nxy\nq\n1\n0'
 expect_run literal_queue $'2\n78\na\nab\n1'
 expect_run literal_result $'41\nhi\nhi!' native-c native-llvm default-llvm direct-c
 expect_run literal_wide $'63\nab\nw60'
+expect_run map_loop_birth $'91\none\ntwo\n2\n2\n2'
 
 expect_named_refusal list_double '1' 'type=List<Double>'
 expect_named_refusal list_inout_double '1' 'parameter=0 type=List<Double> carriage=value-result'
@@ -759,4 +811,4 @@ expect_named_refusal queue_double '1' 'type=Queue<Double>'
 expect_named_refusal queue_inout_double '2' 'parameter=0 type=Queue<Double> carriage=value-result'
 expect_named_refusal literal_wide_fresh '62' 'stage=collection-literal-element'
 
-echo "[$LABEL] 6 List, 4 Set, 4 Queue, 5 literal and 5 release programs equal on their legs and under ASan with leak detection; 7 neighbours refused by name: PASS"
+echo "[$LABEL] 6 List, 4 Set, 4 Queue, 5 literal, 5 release and 1 HashMap loop birth programs equal on their legs and under ASan with leak detection; 7 neighbours refused by name: PASS"

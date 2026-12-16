@@ -1,5 +1,4 @@
 // HashMap lifetime proof for fresh locals and admitted parameter carriage.
-import "direct_mir_scalar_program_array_string_storage_sharing_owner.pgy";
 import "direct_mir_scalar_program_expression_consumer_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir_scalar_program_hashmap_owner.pgy";
@@ -117,10 +116,7 @@ func DirectMirScalarProgramCollectionCloneOwnersReady(
                 if routine < 0 || result < 0 ||
                     plan.operation_kinds[operation] !=
                         DirectMirScalarCfgOpExpressionDefinition() ||
-                    plan.program.operation_expression_rows[operation] != graph ||
-                    (map_clone && DirectMirScalarCfgRoutinePartitionRangeOwner(
-                        plan.block_operation_starts, plan.block_operation_counts,
-                        operation) != plan.routines.block_starts[routine]) {
+                    plan.program.operation_expression_rows[operation] != graph {
                     return false;
                 }
                 let local_row: Int = plan.value_local_rows[result];
@@ -226,10 +222,11 @@ func DirectMirScalarProgramHashMapLifetimeReadyForPlan(
                         plan.block_operation_counts, operation) !=
                         plan.routines.block_starts[result_routine] {
                     // Both backends initialize this slot to the runtime's empty
-                    // descriptor. A later birth may not overwrite a live one.
-                    if root_kind != DirectMirScalarProgramExprMapNew() ||
-                        lifetime.local_modes[result_local] != 7 || lifetime.transferred[result_local] ||
-                        DirectMirScalarProgramOperationInCycle(plan, operation, -1) { return false; }
+                    // descriptor, and the definition of an owned local releases
+                    // the value it replaces, so a birth in a loop frees the
+                    // previous round's map.
+                    if (root_kind != DirectMirScalarProgramExprMapNew() && root_kind != DirectMirScalarProgramExprMapClone()) ||
+                        lifetime.local_modes[result_local] != 7 || lifetime.transferred[result_local] { return false; }
                 }
                 ArraySet(creations, result_local,
                     creations[result_local] + 1);
