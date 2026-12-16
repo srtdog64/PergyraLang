@@ -1,0 +1,79 @@
+// A String local that holds an element loan (`let path = rows[i]`) may be
+// passed to a by-value or `own` String formal the callee keeps. When the
+// call's result is not a String, the callee keeps the text in a record, a
+// collection or an inout place that the loan tracker does not follow past the
+// release of the loan's Array, so the argument is copied where the call takes
+// it, as an element expression argument is (owned element escape owner) and
+// as native does. A String result keeps the loan through the lent result
+// formals (indexed String borrow call result owner); a borrow-only formal, an
+// inout formal and a ref formal take no copy. An argument a compiler Clone
+// copies, here or as an element expression, lends that result nothing.
+import "ast_collection_exclusive_compiler_clone_owner.pgy";
+import "ast_collection_indexed_string_borrow_source_policy_owner.pgy";
+import "ast_collection_formal_effect_identity_owner.pgy";
+import "ast_collection_indexed_string_borrow_state_owner.pgy";
+import "../ast_string_formal_borrow_owner.pgy";
+import "../ast_expression/ast_expression_graph_call_argument_edge_owner.pgy";
+
+func SemanticAstIndexedStringLoanArgumentCopyAtEvent(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, borrowed_text: HashMap<String, Int>,
+    ref state: SemanticAstIndexedStringBorrowState, inout clone_nodes: Array<Int>,
+    root_slot: Int, node: Int
+) -> Void {
+    let kind: Option<Int> = SemanticExpressionGraphNodeKind(surfaces.expression_graph, node);
+    if !IsSome(kind) || UnwrapOption(kind) != AstExpressionNodeLeaf() { return; }
+    let consumer: Int = SemanticAstBorrowedTextConsumer(
+        surfaces.expression_graph, node, surfaces.expression_graph.roots[root_slot]);
+    if consumer < 0 ||
+        surfaces.expression_graph.arena.topology.node_kinds[consumer] != AstExpressionNodeCallArgument() { return; }
+    let edge: SemanticCallArgumentEdgeView = SemanticCallArgumentEdgeFromGraph(surfaces.expression_graph, consumer);
+    if !edge.ok || edge.argument_node != node ||
+        SemanticAstStringFormalBorrowedArgument(signatures, surfaces.expression_graph,
+            borrowed_text, edge.call_node, edge.ordinal) {
+        return;
+    }
+    let target: SemanticAstCollectionArgumentFormalTarget = SemanticAstCollectionArgumentFormalTargetForArgument(
+        signatures, surfaces.expression_graph, edge.call_node, edge.ordinal);
+    if !target.ok || signatures.return_types[target.signature_row] == "String" { return; }
+    let mode: Int = signatures.param_modes[signatures.param_starts[target.signature_row] + target.ordinal];
+    if mode != 0 && mode != 2 { return; }
+    let surface_row: Int = root_slot / 3;
+    let binding: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
+        artifact, locals, inferred_types, surfaces.function_node_ids[surface_row],
+        surfaces.node_ids[surface_row], surfaces.expression_graph, node);
+    if !binding.ok || binding.type_name != "String" || binding.row >= ArrayLength(state.source_storage_ids) ||
+        state.source_storage_ids[binding.row] == 0 {
+        return;
+    }
+    if !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(clone_nodes, node) &&
+        !SemanticAstCollectionExclusiveSelectCompilerCloneNode(clone_nodes, node) { return; }
+}
+
+// The loan a direct call's String result carries once the arguments a
+// selected compiler Clone copies are fresh text. `incoming` is the source
+// policy's answer for the whole call; a map payload loan source is kept.
+func SemanticAstIndexedStringLoanUncopiedCallSource(
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref definitions: SemanticAstCollectionDefinitionFacts, ref storage: SemanticAstCollectionStorageAuthorityFacts,
+    ref current_definitions: Array<Int>, ref borrow_sources: Array<Int>, ref clone_nodes: Array<Int>,
+    surface_row: Int, root: Int, incoming: Int
+) -> Int {
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, root);
+    if incoming < -1 || !call.ok || !SemanticAstIndexedStringBorrowDirectCall(surfaces.expression_graph, call.call_node) {
+        return incoming;
+    }
+    var joined: Int = 0;
+    var argument: Int = 0;
+    while argument < ArrayLength(call.argument_nodes) {
+        if !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(clone_nodes, call.argument_nodes[argument]) {
+            joined = SemanticAstIndexedStringBorrowSourceJoin(joined, SemanticAstIndexedStringBorrowArgumentSource(artifact,
+                locals, inferred_types, surfaces, definitions, storage, current_definitions, borrow_sources, surface_row,
+                call.argument_nodes[argument]));
+        }
+        argument = argument + 1;
+    }
+    return joined;
+}

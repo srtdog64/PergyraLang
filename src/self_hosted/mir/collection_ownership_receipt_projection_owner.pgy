@@ -45,12 +45,12 @@ func SelfMirCollectionOwnershipReceiptBindingReady(
             matched = matched + 1;
             let origin: Int = facts.origins[row];
             let ownership: Int = facts.element_ownerships[row];
-            // The exact push happened before a later return retired the binding.
-            let owned_result_push: Bool =
-                effect == SemanticAstCollectionOwnershipEffectOwnedStringPush() &&
-                origin == SemanticAstCollectionOriginCallResult() &&
-                (ownership == SemanticAstCollectionOwnershipOwnedElements() ||
-                 (ownership == SemanticAstCollectionOwnershipRetired() &&
+            // A call result the fresh owned result plan owns: the exact push, set
+            // or pop happened before a later return retired the binding.
+            let owned_result_effect: Bool = origin == SemanticAstCollectionOriginCallResult() &&
+                (effect == SemanticAstCollectionOwnershipEffectOwnedStringPush() ||
+                 effect == SemanticAstCollectionOwnershipEffectOwnedStringSet() || effect == SemanticAstCollectionOwnershipEffectOwnedStringPop()) &&
+                (ownership == SemanticAstCollectionOwnershipOwnedElements() || (ownership == SemanticAstCollectionOwnershipRetired() &&
                   facts.dispositions[row] == SemanticAstCollectionDispositionRetired()));
             let owned_effect: Bool =
                 (effect == SemanticAstCollectionOwnershipEffectOwnedStringPush() ||
@@ -64,7 +64,7 @@ func SelfMirCollectionOwnershipReceiptBindingReady(
                  origin == SemanticAstCollectionOriginOwnedLiteral() ||
                  origin == SemanticAstCollectionOriginBinding());
             if origin != SemanticAstCollectionOriginEmptyLiteral() &&
-                !owned_effect && !owned_result_push { return false; }
+                !owned_effect && !owned_result_effect { return false; }
         }
         row = row + 1;
     }

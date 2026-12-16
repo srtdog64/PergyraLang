@@ -4,6 +4,7 @@
 import "ast_collection_ownership_statement_transition_owner.pgy";
 import "ast_collection_lifetime_event_order_owner.pgy";
 import "ast_collection_indexed_string_borrow_owner.pgy";
+import "ast_collection_indexed_string_loan_argument_copy_owner.pgy";
 import "ast_collection_indexed_string_borrow_element_release_owner.pgy";
 import "ast_collection_indexed_string_borrow_list_release_owner.pgy";
 import "ast_collection_map_payload_use_owner.pgy";
@@ -154,12 +155,10 @@ func SemanticAstCollectionOwnershipScanIntoVerdict(
                 if step.right >= 0 { ArrayPush(pending, step.right); ArrayPush(prefixes, false); }
                 if step.left >= 0 { ArrayPush(pending, step.left); ArrayPush(prefixes, step.left_prefix); }
                 let node: Int = step.event_node;
-                let indexed_string_use: SemanticAstCollectionOwnershipVerdict =
-                    SemanticAstIndexedStringBorrowUseAtEvent(
-                        artifact, locals,
-                        initializer_types.inferred_type_names, surfaces,
-                        assignments, indexed_string_borrows, root_slot, node
-                    );
+                SemanticAstIndexedStringLoanArgumentCopyAtEvent(artifact, signatures, locals, initializer_types.inferred_type_names,
+                    surfaces, formal_effects.borrowed_text_formals, indexed_string_borrows, compiler_clone_expression_node_ids, root_slot, node);
+                let indexed_string_use: SemanticAstCollectionOwnershipVerdict = SemanticAstIndexedStringBorrowUseAtEvent(
+                    artifact, locals, initializer_types.inferred_type_names, surfaces, assignments, indexed_string_borrows, root_slot, node);
                 if !indexed_string_use.ok {
                     ArrayDrop(pending); ArrayDrop(prefixes);
                     verdict = indexed_string_use; return;

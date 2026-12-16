@@ -15,6 +15,7 @@ import "ast_collection_exclusive_compiler_clone_owner.pgy";
 import "ast_collection_fresh_string_result_plan_owner.pgy";
 import "ast_collection_indexed_string_borrow_release_path_owner.pgy";
 import "ast_collection_indexed_string_borrow_release_scope_owner.pgy";
+import "ast_collection_indexed_string_loan_argument_copy_owner.pgy";
 
 // The value at `root` is a builtin Clone call: a String it copies whole.
 func SemanticAstIndexedStringBorrowBuiltinCloneResult(ref graph: SemanticExpressionGraphFacts, root: Int) -> Bool {
@@ -184,20 +185,19 @@ func SemanticAstIndexedStringBorrowCompleteValue(
     }
     var incoming: Int = 0;
     if SemanticAstMapPayloadLoansIn(state, surfaces.function_node_ids[surface_row]) {
-        incoming = SemanticAstIndexedStringBorrowSourceForRoot(
-            artifact, locals, inferred_types, surfaces, definitions, storage,
-            current_definitions, state.source_storage_ids, state.map_payload_sources, surface_row, root
-        );
+        incoming = SemanticAstIndexedStringBorrowSourceForRoot(artifact, locals, inferred_types, surfaces, definitions,
+            storage, current_definitions, state.source_storage_ids, state.map_payload_sources, surface_row, root);
     } else {
-        incoming = SemanticAstIndexedStringBorrowSourceForRoot(
-            artifact, locals, inferred_types, surfaces, definitions, storage,
-            current_definitions, state.source_storage_ids, state.map_payload_none, surface_row, root
-        );
+        incoming = SemanticAstIndexedStringBorrowSourceForRoot(artifact, locals, inferred_types, surfaces, definitions,
+            storage, current_definitions, state.source_storage_ids, state.map_payload_none, surface_row, root);
     }
     // A value a selected compiler Clone or a builtin Clone copies is fresh
     // text and borrows nothing.
     if incoming != 0 && SemanticAstCollectionExclusiveCompilerCloneNodeSelected(clone_nodes, root) { incoming = 0; }
     if incoming != 0 && SemanticAstIndexedStringBorrowBuiltinCloneResult(surfaces.expression_graph, root) { incoming = 0; }
+    // So is a direct call's argument a compiler Clone copies.
+    if incoming != 0 { incoming = SemanticAstIndexedStringLoanUncopiedCallSource(artifact, locals, inferred_types, surfaces,
+        definitions, storage, current_definitions, state.source_storage_ids, clone_nodes, surface_row, root, incoming); }
     // So is a call to a function whose String result is always fresh text.
     if incoming != 0 && SemanticAstFreshStringResultCall(fresh_string_results, surfaces.expression_graph, root) { incoming = 0; }
     // UnwrapOption of a fixed Option local takes the loan of the call that made it.

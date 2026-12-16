@@ -2007,6 +2007,7 @@ for collection_owner_cap in \
     src/self_hosted/semantic/ast_collection/ast_collection_ownership_verdict_owner.pgy:600 \
     src/self_hosted/semantic/ast_collection/ast_collection_ownership_scan_owner.pgy:415 \
     src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_borrow_owner.pgy:240 \
+    src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_loan_argument_copy_owner.pgy:68 \
     src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_borrow_element_release_owner.pgy:250 \
     src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_borrow_list_release_owner.pgy:30 \
     src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_borrow_release_scope_owner.pgy:112 \
@@ -2112,7 +2113,7 @@ for collection_owner_cap in \
     src/self_hosted/semantic/ast_collection/ast_collection_aggregate_named_input_reservation_owner.pgy:280 \
     src/self_hosted/semantic/ast_collection/ast_collection_aggregate_release_transition_owner.pgy:710 \
     src/self_hosted/mir/collection_ownership_receipt_fact_owner.pgy:180 \
-    src/self_hosted/mir/collection_ownership_receipt_projection_owner.pgy:180 \
+    src/self_hosted/mir/collection_ownership_receipt_projection_owner.pgy:179 \
     src/self_hosted/mir/collection_ownership_receipt_json_projection_owner.pgy:100 \
     src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_transition_fact_owner.pgy:189 \
     src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_transition_policy_owner.pgy:120 \

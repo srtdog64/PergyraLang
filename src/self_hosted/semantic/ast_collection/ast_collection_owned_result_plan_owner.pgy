@@ -3,9 +3,10 @@
 // A row proves one inseparable contract: the returned descriptor has fresh,
 // exclusive storage and its elements are either empty or uniformly owned.
 // Return spelling and type alone never create the row. The bounded fixed point
-// is grounded by an exact owned-push builder, Clone/MapKeys, or an already
-// proved exact result call. The collection verdict seals current definitions
-// and every return before publishing these function identities.
+// is grounded by an exact owned-push builder, a push or set the String store
+// landing plan lands owned (owned_store_nodes, its value roots), Clone/MapKeys,
+// or an already proved exact result call. The collection verdict seals current
+// definitions and every return before publishing these function identities.
 import "../ast_declared_runtime_call_identity_owner.pgy";
 import "../ast_initializer_type_fact_owner.pgy";
 import "../ast_statement_fact_owner.pgy";
@@ -164,13 +165,33 @@ func SemanticAstFreshOwnedStringArrayReturnedLocalHasOwnedPush(
     ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref statements: SemanticAstStatementFacts,
     function_syntax_id: Int,
-    ref returned_local_rows: Array<Int>
+    ref returned_local_rows: Array<Int>,
+    ref owned_store_nodes: Array<Int>
 ) -> Bool {
     let range: SemanticAstLocalBindingFunctionRange =
         SemanticAstStatementRangeForFunction(statements, function_syntax_id);
     if !range.ok { return false; }
     var row: Int = range.start;
     while row < range.end {
+        let kind: Int = statements.kind_tags[row];
+        if kind == TypedAstKindArrayPushStmtTag() || kind == TypedAstKindArraySetStmtTag() {
+            // ArraySet's stored value lives in the auxiliary lane.
+            var value_lane: Int = AstExpressionLaneValue();
+            if kind == TypedAstKindArraySetStmtTag() { value_lane = AstExpressionLaneAuxiliary(); }
+            let value: Option<Int> = SemanticAstExpressionGraphRootForNode(
+                surfaces, statements.node_ids[row], value_lane);
+            if IsSome(value) && SemanticAstFreshOwnedStringArrayReturnedLocalContains(
+                    owned_store_nodes, UnwrapOption(value)) {
+                let target: SemanticAstLocalBindingIdentity =
+                    SemanticAstCollectionOwnershipLocalForStatementTarget(
+                        artifact, locals, initializer_types.inferred_type_names,
+                        surfaces, function_syntax_id, statements.node_ids[row]);
+                if target.ok && SemanticAstFreshOwnedStringArrayReturnedLocalContains(
+                        returned_local_rows, target.row) {
+                    return true;
+                }
+            }
+        }
         let surface: Option<Int> = SemanticAstExpressionSurfaceIndexForNode(
             surfaces, statements.node_ids[row]);
         let root: Option<Int> = SemanticAstExpressionGraphRootForNode(
@@ -207,6 +228,7 @@ func SemanticAstFunctionFreshOwnedStringArrayResultCandidate(
     ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref statements: SemanticAstStatementFacts,
     ref plan: SemanticAstFreshOwnedStringArrayResultPlan,
+    ref owned_store_nodes: Array<Int>,
     signature_row: Int
 ) -> Bool {
     if !SemanticAstRuntimeCallableSignatureRowReady(
@@ -254,7 +276,7 @@ func SemanticAstFunctionFreshOwnedStringArrayResultCandidate(
     if !grounded {
         grounded = SemanticAstFreshOwnedStringArrayReturnedLocalHasOwnedPush(
             artifact, locals, initializer_types, surfaces, statements,
-            function_id, returned_locals);
+            function_id, returned_locals, owned_store_nodes);
     }
     return grounded;
 }
@@ -265,7 +287,8 @@ func SemanticAstFreshOwnedStringArrayResultPlanFromResolvedFacts(
     ref locals: SemanticAstLocalBindingFacts,
     ref initializer_types: SemanticAstInitializerTypeFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
-    ref statements: SemanticAstStatementFacts
+    ref statements: SemanticAstStatementFacts,
+    ref owned_store_nodes: Array<Int>
 ) -> SemanticAstFreshOwnedStringArrayResultPlan {
     let ids: Array<Int> = [];
     var plan: SemanticAstFreshOwnedStringArrayResultPlan =
@@ -297,7 +320,7 @@ func SemanticAstFreshOwnedStringArrayResultPlanFromResolvedFacts(
                     plan, function_id) &&
                 SemanticAstFunctionFreshOwnedStringArrayResultCandidate(
                     artifact, signatures, locals, initializer_types,
-                    surfaces, statements, plan, signature_row) {
+                    surfaces, statements, plan, owned_store_nodes, signature_row) {
                 ArrayPush(plan.function_syntax_ids, function_id);
                 changed = true;
             }

@@ -102,7 +102,7 @@ func SemanticAstCollectionOwnershipVerdictFromResolvedFactsWithFormalEffects(
     let owned_result_plan: SemanticAstFreshOwnedStringArrayResultPlan =
         SemanticAstFreshOwnedStringArrayResultPlanFromResolvedFacts(
             artifact, signatures, locals, initializer_types, surfaces,
-            statements);
+            statements, owned_string_store_nodes);
     if !SemanticAstFreshOwnedStringArrayResultPlanReady(
             owned_result_plan, signatures) {
         return SemanticAstCollectionOwnershipVerdictError(

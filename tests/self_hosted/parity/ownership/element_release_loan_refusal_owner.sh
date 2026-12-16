@@ -176,8 +176,25 @@ func Drain(seed: Int) -> Int {
 func Main() -> Void { Log(Drain(1)); }
 PGY
 
-# A callee that returns its argument hands the element loan back.
+# A callee that returns its argument hands the loan of a String local back.
 cat >"$WORK_DIR/returned_loan_pop.pgy" <<'PGY'
+func Same(text: String) -> String { return text; }
+func Drain(seed: Int) -> Int {
+    var names: Array<String> = [];
+    ArrayPush(names, ToString(seed));
+    ArrayPush(names, ToString(seed + 1));
+    let loan: String = names[1];
+    let last: String = Same(loan);
+    ArrayPop(names);
+    Log(last);
+    return ArrayLength(names);
+}
+func Main() -> Void { Log(Drain(1)); }
+PGY
+
+# An element passed straight to that callee is copied where the call takes
+# it, so the result borrows nothing the pop frees.
+cat >"$WORK_DIR/returned_element_copied_pop.pgy" <<'PGY'
 func Same(text: String) -> String { return text; }
 func Drain(seed: Int) -> Int {
     var names: Array<String> = [];
@@ -189,6 +206,35 @@ func Drain(seed: Int) -> Int {
     return ArrayLength(names);
 }
 func Main() -> Void { Log(Drain(1)); }
+PGY
+
+# A String local holding an element loan, passed to a callee that keeps it in
+# a record, is copied where the call takes it: the record outlives the Array.
+cat >"$WORK_DIR/kept_loan_copied_release.pgy" <<'PGY'
+struct Target { path: String; }
+func Rows() -> Array<String> {
+    var out: Array<String> = [];
+    ArrayPushOwnedString(out, ToString(1));
+    ArrayPushOwnedString(out, ToString(2));
+    return out;
+}
+func TargetOf(path: String) -> Target { return Target(path); }
+func Collect() -> Array<Target> {
+    let rows: Array<String> = Rows();
+    var targets: Array<Target> = [];
+    var i: Int = 0;
+    while i < ArrayLength(rows) {
+        let path: String = rows[i];
+        ArrayPush(targets, TargetOf(path));
+        i = i + 1;
+    }
+    return targets;
+}
+func Main() -> Void {
+    let targets: Array<Target> = Collect();
+    Log(targets[0].path);
+    Log(targets[1].path);
+}
 PGY
 
 # A callee whose String local is fresh text on every definition returns
@@ -215,7 +261,8 @@ func Drain(seed: Int) -> Int {
 func Main() -> Void { Log(Drain(1)); }
 PGY
 
-# One definition of the returned local is the argument: the loan comes back.
+# One definition of the returned local is the argument: the loan of the
+# String local it was given comes back.
 cat >"$WORK_DIR/joined_local_result_pop.pgy" <<'PGY'
 func Pick(text: String, n: Int) -> String {
     var out: String = "";
@@ -226,7 +273,8 @@ func Drain(seed: Int) -> Int {
     var names: Array<String> = [];
     ArrayPush(names, ToString(seed));
     ArrayPush(names, ToString(seed + 1));
-    let last: String = Pick(names[1], 1);
+    let loan: String = names[1];
+    let last: String = Pick(loan, 1);
     ArrayPop(names);
     Log(last);
     return ArrayLength(names);
@@ -250,7 +298,8 @@ func Drain(seed: Int) -> Int {
     var names: Array<String> = [];
     ArrayPush(names, ToString(seed));
     ArrayPush(names, ToString(seed + 1));
-    let last: String = Pick(names[1]);
+    let loan: String = names[1];
+    let last: String = Pick(loan);
     ArrayPop(names);
     Log(last);
     return ArrayLength(names);
@@ -977,6 +1026,8 @@ admitted ref_formal_loan $'x\n2\nx0\nx1'
 admitted foreach_pushed_kept $'5\n6\n2'
 admitted read_then_reassigned $'5\n7\n1'
 admitted other_array_reassigned $'5\n0'
+admitted returned_element_copied_pop $'2\n1'
+admitted kept_loan_copied_release $'1\n2'
 front_end_admitted foreach_use_before_set $'3\n70'
 front_end_admitted foreach_other_array_set $'3\n70'
 front_end_admitted foreach_set_then_break $'1\n70'
@@ -987,4 +1038,4 @@ copied_where_taken list_callee_remove $'5\n77\n1'
 copied_where_taken list_foreach_literal_then_set $'5\n77'
 copied_where_taken list_foreach_use_before_set $'5\n6\n70'
 
-echo "[$LABEL] 25 element releases or reassignments under a live String loan refused on the MIR producer and both default routes; 10 neighbours equal on both routes and clean under ASan; 3 \`for\` neighbours admitted by native and the MIR producer; 6 loans copied where they are taken or bound admitted: PASS"
+echo "[$LABEL] 25 element releases or reassignments under a live String loan refused on the MIR producer and both default routes; 12 neighbours equal on both routes and clean under ASan; 3 \`for\` neighbours admitted by native and the MIR producer; 6 loans copied where they are taken or bound admitted: PASS"
