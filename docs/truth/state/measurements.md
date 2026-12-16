@@ -12,11 +12,11 @@ It uses the source at `a1608bfb3`, with a 14 GiB address-space limit and
 | Driver | Target | Wall time | User time | Peak RSS (KiB) | Outcome |
 |---|---|---:|---:|---:|---|
 | `447bb02b…` | W1, producer | 59.59 s | 50.03 s | 5,448,772 | Published the regenerated input |
-| `ee623f63…` | C / LLVM | 106.90 / 106.62 s | 101.65 / 102.57 s | 3,784,092 / 3,783,436 | Exit 1 at scalar CFG readiness 26 |
 | `375695df…`, test profile (Set, Queue, literals) | C / LLVM | 566.92 / 564.72 s | 564.81 / 561.03 s | 3,453,592 / 3,453,144 | Same refusal |
 | `c0e221e7…` (`24b0ba751`, match guards), release, 12-16 pair with base `65889e56…` (`5c59cea50`) | C / LLVM | 64.18 / 63.90 s (base 64.00 / 63.78) | 61.06 / 61.02 s (base 60.91 / 60.77) | 3,469,268 / 3,469,980 (base 3,468,708 / 3,468,888) | Same refusal |
+| `bc9d9b7b…` (`557061cb2`, String result provenance), release, 12-16 pair with base `808d0a74…` (`188abd140`) in a slower session | C / LLVM | 90.36 / 86.25 s (base 97.04 / 85.70) | 86.78 / 82.42 s (base 91.22 / 81.76) | 3,468,792 / 3,469,604 (base 3,469,384 / 3,469,304) | Same refusal, 28 pushes (base 38) |
 
-[Current replay](../evidence/2026-12-12_opaque_zone_call_carriage.md), the test-profile runs for [`375695df…`](../evidence/2026-12-14_queue_and_literal_general_emitter.md#drv-2) (LLVM: mean of three runs, largest RSS) and the [match guard pairs](../evidence/2026-12-16_match_guard_general_route.md#drv-2) (the G13 slice 2 pair is in [its record](../evidence/2026-12-15_value_formal_member_restore.md#drv-2));
+The [12-12 replay](../evidence/2026-12-12_opaque_zone_call_carriage.md) (106.90 / 106.62 s, before the release profile), the test-profile runs for [`375695df…`](../evidence/2026-12-14_queue_and_literal_general_emitter.md#drv-2) (LLVM: mean of three runs, largest RSS) the [match guard pairs](../evidence/2026-12-16_match_guard_general_route.md#drv-2) and the [String result pairs](../evidence/2026-12-16_string_result_provenance_and_allocator_text.md#drv-2) (the G13 slice 2 pair is in [its record](../evidence/2026-12-15_value_formal_member_restore.md#drv-2));
 the input's production is in the [earlier replay](../evidence/2026-12-12_intent_clause_fixed_drv2.md).
 The previous input `c5cfa16b…` has separate records for
 [7703](../evidence/2026-12-10_fixed_drv2_input_regenerated_at_a1608bfb3.md),
@@ -25,7 +25,7 @@ The previous input `c5cfa16b…` has separate records for
 
 ## Default-route parity
 
-2,746-program sweep on the first `24b0ba751` candidate ([run](../evidence/2026-12-16_match_guard_general_route.md#results)).
+2,746-program sweep on `557061cb2` ([run](../evidence/2026-12-16_string_result_provenance_and_allocator_text.md#results)), the same counts as on `24b0ba751`.
 Columns cover the 2,028 programs the 2026-11-24 native rows admit.
 
 | Target | Runtime equal | Refused by self-host | Other output | Admitted though native refuses |
@@ -33,7 +33,7 @@ Columns cover the 2,028 programs the 2026-11-24 native rows admit.
 | Default C | 1,541 | 484 | 3 | 75 |
 | Default LLVM | 1,280 | 748 | 0 | 45 |
 
-In the last column, `array_destructure.pgy` (LLVM) and `string_utils.pgy` are stale native rows, and two LLVM `_invalid` programs take a copy the self-host lands. `direct_mir_*` sources, general emitter owners included: 782 files, 73,657 lines at `24b0ba751` (`5c59cea50`: 781, 73,546; `23ac5bfa9`: 764, 71,918).
+In the last column, `array_destructure.pgy` (LLVM) and `string_utils.pgy` are stale native rows, and two LLVM `_invalid` programs take a copy the self-host lands. `direct_mir_*` sources, general emitter owners included: 784 files, 73,945 lines at `557061cb2` (`24b0ba751`: 782, 73,657; `5c59cea50`: 781, 73,546).
 
 ## Self-host compile
 

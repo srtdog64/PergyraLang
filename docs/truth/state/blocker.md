@@ -1,32 +1,32 @@
 # Current blocker
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-12 KST. Published revision and CI are in [main](main.md).
+Checked 2026-12-16 KST. Published revision and CI are in [main](main.md).
 Every remaining item is in the [V1 work list](../../agent_work_directives/v1_remaining_work_2026-12-05.md).
 
 ## Ownership automation
 
-- The fixed MIR now passes the record-field collection receivers and the
-  opaque Zone calls. Both general targets refuse at readiness 26: 38 String
-  Array pushes of a call whose result is proved neither owned nor copyable
-  (16 callees). The collection lane owns that result proof.
-  [Replay](../evidence/2026-12-12_opaque_zone_call_carriage.md)
-- The DIR clause grounds the child verdict. Both general targets execute the
-  distinct nested clauses and preserve slot and caller writeback.
-- Direct `on` writeback survives false `expect` on C and LLVM. The scoped
-  String and Option payload checks cover retirement and failure reporting.
-  Publishing an owned payload through a subsequent return remains open.
+- The fixed MIR stops at readiness 26 on both general targets: 28 String
+  Array pushes of a call whose String result is unproved, 38 before the
+  [provenance table](../evidence/2026-12-16_string_result_provenance_and_allocator_text.md#drv-2).
+  Their returns end in accumulator locals with several definitions, Option
+  payloads, a record member, an Array element and recursion. A mixed result
+  (allocating on some paths, lending on others) is copied where its receipt
+  asks and leaks its allocation; the
+  [directive](../../agent_work_directives/drv2_string_result_ownership_2026-12-13.md)
+  moves that copy to the producer (work list O4).
+- Publishing an owned Option payload through a subsequent return remains
+  open; nested clauses and `on` writeback run on both general targets.
 - Return provenance has two owners: native's parameter-flow summary in the
   front end, and a backend MIR walk in the self-host
   (`owned_return_parameter_origin_owner.pgy`). The self-host MIR producer
   writes no `function_param_flow_summaries`, so the general route refuses a
   by-value payload-enum formal whose payload holds a String. Work list O4
   moves both to the front end.
-- The `Array<record>` field layout of `9d52ba73f` let default LLVM compile
-  19 programs native refuses. Three of them free memory twice or read
-  released storage; the direct MIR sharing guard now refuses those three.
-  The other 16 run without a memory error but leak. The front-end rule for
-  record formals is work list O3.
+- Default LLVM compiles 16 programs native refuses (the `9d52ba73f`
+  `Array<record>` layout); they leak without a memory error. The sharing
+  guard refuses three more that freed twice or read released storage. The
+  record formal rule is work list O3.
 - Open leaks are listed by program and size in the
   [repair record](../evidence/2026-12-06_record_sharing_guard_and_review_repairs.md):
   15 copy-landed fixtures, record Array literals, a phi-shared source and

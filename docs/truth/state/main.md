@@ -6,11 +6,11 @@ Checked 2026-12-16 KST against `origin/main` and GitHub Actions.
 
 | Item | Observed value |
 |---|---|
-| Last fully green published revision | `5c59cea50`: the ownership transition records why it refuses, and member restores into by-value formals and nested paths are admitted ([record](../evidence/2026-12-15_value_formal_member_restore.md)). All 34 push jobs passed with none skipped, including codegen bootstrap, self-host bootstrap, native oracle, fixed-point join and Rocq. [CI 49577463351](https://github.com/srtdog64/PergyraLang/actions/runs/49577463351) |
-| Runs since | None |
-| Local candidate | Branch `match-guard` (`24b0ba751`): match case guards on the general MIR route ([record](../evidence/2026-12-16_match_guard_general_route.md)) |
+| Last fully green published revision | `188abd140`: match case guards on the general MIR route ([record](../evidence/2026-12-16_match_guard_general_route.md)). All 34 push jobs passed with none skipped, including codegen bootstrap, self-host bootstrap, native oracle, fixed-point join and Rocq. [CI 49623959827](https://github.com/srtdog64/PergyraLang/actions/runs/49623959827) |
+| Runs since | None before this landing |
+| Local candidate | `557061cb2` and its record, pushed together: one String result provenance table per plan, Allocator formal text and mixed result copies ([record](../evidence/2026-12-16_string_result_provenance_and_allocator_text.md)) |
 | Scheduled platform matrix | A `Platform full` dispatch on `451511dbb` passed all 18 jobs ([run 49455238825](https://github.com/srtdog64/PergyraLang/actions/runs/49455238825)). The run before it, on `23ac5bfa9`, failed the size gate and the List shadow gate ([49218719404](https://github.com/srtdog64/PergyraLang/actions/runs/49218719404)) |
-| Working checkout | `C:/Users/user/pgy-wt/uw`, branch `match-guard` |
+| Working checkout | `C:/Users/user/pgy-wt/uw`, branch `main` |
 | Current V1 blocker | [Fixed DRV-2 and remaining generality](blocker.md) |
 | Remaining V1 work | [Work list](../../agent_work_directives/v1_remaining_work_2026-12-05.md) |
 | Gates and measurements | [Gate results](gates.md) · [Run measurements](measurements.md) |

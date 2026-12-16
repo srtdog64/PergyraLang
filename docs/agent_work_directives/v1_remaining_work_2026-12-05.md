@@ -115,6 +115,13 @@ are merged by the integration owner.
 - **O4.** The front end publishes return provenance in MIR. The backend
   walk in `owned_return_parameter_origin_owner.pgy` and
   `owned_member_replacement_owner.pgy` is deleted.
+  - The self-host MIR producer writes `function_param_flow_summaries`; the
+    general route refuses a by-value payload-enum formal without them.
+  - Both front ends clone the lending return paths of a mixed String result
+    (value formals; literal returns are cloned already), so that it is
+    owned at the return. Readiness 26 then refuses every mixed push, which
+    `557061cb2` still copies where the receipt names no source
+    ([record](../truth/evidence/2026-12-16_string_result_provenance_and_allocator_text.md#remaining)).
 - **O5.** The open leaks the gates list by size (record Array literal,
   shared phi source, member Clone on round-trip C, landed positives), and a
   fresh String passed to a by-value formal that only reads it, on native and
