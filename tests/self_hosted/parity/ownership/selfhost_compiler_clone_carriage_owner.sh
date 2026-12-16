@@ -333,6 +333,29 @@ func Main() -> Int {
     return 0;
 }
 EOF
+# An explicit owned push into a Clone keeps its elements owned: the push
+# carries an owned-string-push receipt and the Clone's release frees the text.
+cat >"$WORK_DIR/explicit_clone_owned_push.pgy" <<'EOF'
+struct Rows { types: Array<String>; }
+
+func Capture(inout rows: Rows) -> Int {
+    var types: Array<String> = Clone(rows.types);
+    var count: Int = 0;
+    while count < 3 {
+        ArrayPushOwnedString(types, Concat("row", ToString(count)));
+        count = count + 1;
+    }
+    Log(types[3]);
+    return ArrayLength(types);
+}
+
+func Main() -> Int {
+    var rows: Rows = Rows(["seed"]);
+    Log(Capture(rows));
+    Log(rows.types[0]);
+    return 0;
+}
+EOF
 # A copy selected inside a binary condition: the MIR lane writes the root in
 # one pair of parentheses, `(a && F(xs[i]).ok)`, and the landing keeps them.
 cat >"$WORK_DIR/binary_condition_argument_landed.pgy" <<'EOF'
@@ -448,7 +471,7 @@ PY
         fail "$stem MIR compiler Clone calls: expected $want"
 }
 for stem in $STEMS $RECORD_STEMS nested_record_landed explicit_record_clone owned_field_copy_set \
-    explicit_map_clone explicit_bool_clone_return explicit_clone_member_push sorted_result_landed \
+    explicit_map_clone explicit_bool_clone_return explicit_clone_member_push explicit_clone_owned_push sorted_result_landed \
     binary_condition_argument_landed literal_record_elements_one_storage member_written_before_constructor_part \
     text_and_rows_in_two_parts unshared_text_record_parts unshared_temporary_class_parts unshared_wide_record_parts; do
     produce_landed_mir "$stem"
@@ -458,12 +481,13 @@ for stem in $STEMS $RECORD_STEMS nested_record_landed explicit_record_clone owne
             -o "$WORK_REL/$stem.direct.$suffix") >"$WORK_DIR/$stem.direct-$backend.out" 2>&1 ||
             fail "$stem direct $backend failed: $(grep -m1 -o 'CODEGEN ERROR.*' "$WORK_DIR/$stem.direct-$backend.out")"
     done
-    # The three collection cases have complete source and result recipes.
+    # The four collection cases have complete source and result recipes.
     leak_check=0
     case "$stem" in
         explicit_map_clone) leak_check=1; printf '1\n2\n' >"$WORK_DIR/$stem.expected" ;;
         explicit_bool_clone_return) leak_check=1; printf 'false\ntrue\n' >"$WORK_DIR/$stem.expected" ;;
         explicit_clone_member_push) leak_check=1; printf '4\nseed\n' >"$WORK_DIR/$stem.expected" ;;
+        explicit_clone_owned_push) leak_check=1; printf 'row2\n4\nseed\n' >"$WORK_DIR/$stem.expected" ;;
     esac
     [[ "$leak_check" == 0 ]] || cmp -s "$WORK_DIR/$stem.expected" "$WORK_DIR/$stem.native.run" ||
         fail "$stem native behavior differs from the expected copy"
