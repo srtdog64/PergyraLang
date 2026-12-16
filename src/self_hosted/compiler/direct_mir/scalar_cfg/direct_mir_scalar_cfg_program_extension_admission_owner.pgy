@@ -204,9 +204,12 @@ func DirectMirScalarCfgProgramExtensionReadinessCode(
     if !DirectMirScalarProgramPayloadEnumMembersReadyForPlan(plan) { return 24; }
     if !DirectMirScalarProgramRuntimeValueLifecycleReady(plan) { return 22; }
     if !DirectMirIdentityCellLifetimeReady(plan) { return 25; }
-    if !DirectMirScalarProgramHashMapLifetimeReadyForPlan(plan) { return 27; }
+    // The HashMap check builds the owned local lifetime, which requires the
+    // storage release fact; check that fact first so its refusal is the one
+    // reported.
     var transferred_storage: Array<Int> = [];
     if !DirectMirArrayStorageReleaseLifetimeReady(plan, transferred_storage) { return 28; }
+    if !DirectMirScalarProgramHashMapLifetimeReadyForPlan(plan) { return 27; }
     if !DirectMirScalarProgramArrayIndexStaticBoundsReady(plan) { return 29; }
     return 0;
 }
