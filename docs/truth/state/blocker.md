@@ -6,11 +6,11 @@ Every remaining item is in the [V1 work list](../../agent_work_directives/v1_rem
 
 ## Ownership automation
 
-- The fixed MIR stops at readiness 26 on both general targets: 28 String
-  Array pushes of a call whose String result is unproved, 38 before the
-  [provenance table](../evidence/2026-12-16_string_result_provenance_and_allocator_text.md#drv-2).
-  Their returns end in accumulator locals with several definitions, Option
-  payloads, a record member, an Array element and recursion. A mixed result
+- The fixed MIR stops at readiness 26 on both general targets: 14 String
+  Array pushes of a call whose String result is unproved, 28 before
+  [lent result formals](../evidence/2026-12-16_lent_string_result_formals.md).
+  Twelve read a field of a local record in `MirObjectStringFactAtBounds`;
+  only a front-end copy and a regenerated fixed input remove them. A mixed result
   (allocating on some paths, lending on others) is copied where its receipt
   asks and leaks its allocation; the
   [directive](../../agent_work_directives/drv2_string_result_ownership_2026-12-13.md)

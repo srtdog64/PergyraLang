@@ -262,9 +262,9 @@ owner, 마지막 consumer, 게이트 하나를 요구한다.
     - 그 뒤 `DriverRung2IntentTreeEmissionOrDie`가 MIR에서 AST 텍스트를 다시
       만들고 semantic 분석을 한 번 더 돌린다. codegen은 그 결과를 소비한다.
     - 직접 MIR→C 경로는 주장한 조각만 덮는다:
-      `DriverRung2ScalarCSubstitutionIfClaimed`,
-      `DriverRung2NestedIntentCSubstitutionIfClaimed`, 그리고 레지스트리의
-      `projection.direct_mir_*` 행.
+      선언 없는 프로그램을 주장하는 `DriverRung2ScalarCSubstitutionIfClaimed`와
+      레지스트리의 `projection.direct_mir_*` 행. 중첩 intent 프로그램의 전용
+      C 대체는 2026-12-16에 지워졌고, 그 프로그램도 이제 재구성 경로를 탄다.
   - **P2b(먼저).** codegen이 MIR 사실을 직접 소비하게 해서 MIR→AST 재구성과
     두 번째 semantic 분석을 지운다.
     - 이미 있는 direct-MIR GraphPlan 조각을 넓히는 일이다. P1의 모양별
