@@ -1,0 +1,83 @@
+// A step whose target is a child intent. Written `on:`, it is a placed step:
+// the child's false result is the step's value, and the parent goes on.
+// Written `intent:`, the child's verdict is the step's, and the parent fails.
+subject Probe {
+    var hits: Int;
+
+    action Hit(self) -> Bool {
+        hits = hits + 1;
+        let depth: Int = IntentActiveCount();
+        Log("hit=" + ToString(hits) + " depth=" + ToString(depth) + " innermost=" + IntentActiveName(depth - 1));
+        return true;
+    }
+}
+
+zone ProbeZone {
+    subject slot probe: Probe
+}
+
+intent Child(world: ProbeZone, probe: Probe) {
+    exclusive;
+
+    step observe {
+        where: ProbeZone;
+        using: world;
+        who: probe;
+        on: probe.Hit();
+        expect: probe.hits == 99;
+    }
+
+    success: true;
+    failure: false;
+}
+
+intent PlacedChild(world: ProbeZone, probe: Probe) {
+    exclusive;
+
+    step inner {
+        where: ProbeZone;
+        using: world;
+        who: probe;
+        on: Child(world, probe);
+        expect: true;
+    }
+
+    step after {
+        where: ProbeZone;
+        using: world;
+        who: probe;
+        on: probe.Hit();
+        expect: true;
+    }
+
+    success: true;
+    failure: false;
+}
+
+intent VerdictChild(world: ProbeZone, probe: Probe) {
+    exclusive;
+
+    step inner {
+        intent: Child(world, probe);
+        expect: true;
+    }
+
+    step after {
+        where: ProbeZone;
+        using: world;
+        who: probe;
+        on: probe.Hit();
+        expect: true;
+    }
+
+    success: true;
+    failure: false;
+}
+
+func Main() -> Void {
+    let probe = Probe(0);
+    let world = ProbeZone(Clone(probe));
+    Log("placed.ok=" + ToString(PlacedChild(world, probe)));
+    Log("verdict.ok=" + ToString(VerdictChild(world, probe)));
+    Log("hits=" + ToString(probe.hits));
+}

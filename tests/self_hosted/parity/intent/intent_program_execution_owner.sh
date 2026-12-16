@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Intent programs (placed steps, nested child intents, priority, concurrency,
-# post checks, completion and compensation) run through the installed
+# Intent programs (placed steps, nested child intents written `on:` and
+# `intent:`, priority, concurrency, post checks, completion and compensation) run through the installed
 # self-host driver on C and LLVM, through the public routes and the direct
 # MIR-to-C emitter, and must match the native compiler and an independent
 # expected observation.
@@ -22,15 +22,13 @@ WORK_BASE="$ROOT_DIR/.tmp/self_hosted/intent_program_execution"
 fail() { echo "[$LABEL] $*" >&2; exit 1; }
 pgy_require_runnable_binary_here "$LABEL" "$PGY" || exit 1
 pgy_require_runnable_binary_here "$LABEL" "$DRIVER" || exit 1
-command -v "$PYTHON_BIN" >/dev/null 2>&1 || fail "missing Python"
-command -v "$CC" >/dev/null 2>&1 || fail "missing C compiler"
+command -v "$PYTHON_BIN" >/dev/null 2>&1 && command -v "$CC" >/dev/null 2>&1 || fail "missing Python or C compiler"
 pgy_selfhost_select_emitted_c_compile_profile || fail "emitted C compile profile is invalid"
 mkdir -p "$WORK_BASE"
 WORK_DIR="$(mktemp -d "$WORK_BASE/run.XXXXXX")"
 WORK_REL="${WORK_DIR#"$ROOT_DIR"/}"
 echo "[$LABEL] evidence: $WORK_DIR"
-suffix=""
-[[ "$PGY" != *.exe ]] || suffix=".exe"
+suffix=""; [[ "$PGY" != *.exe ]] || suffix=".exe"
 driver_for_pgy="$(pgy_path_for_compiler "$PGY" "$DRIVER")"
 
 # A reserve step that fails its post check and compensates, and a root
@@ -56,6 +54,7 @@ PY
 FIXTURE="tests/self_hosted/parity/fixture"
 printf 'active.count=2\nactive.0.name=OuterPriority\nactive.0.priority=1\nactive.0.concurrent=false\nactive.1.name=InnerPriority\nactive.1.priority=9\nactive.1.concurrent=true\nouter.ok=true\ncaptures=1\n' \
     >"$WORK_DIR/nested.expected"
+printf 'hit=1 depth=2 innermost=Child\nhit=2 depth=1 innermost=PlacedChild\nplaced.ok=true\nhit=3 depth=2 innermost=Child\nverdict.ok=false\nhits=3\n' >"$WORK_DIR/child_forms.expected"
 # name|source|exact expected observation ("" when lines are checked below)
 CASES="legacy|$FIXTURE/direct_mir_legacy_intent_program_llvm.pgy|true
 order|$FIXTURE/direct_mir_legacy_intent_binding_order.pgy|true
@@ -64,6 +63,7 @@ spelling|$FIXTURE/intent_carrier_spelling_local.pgy|6
 completion_false|$FIXTURE/direct_mir_legacy_intent_binding_completion_false.pgy|false
 completion_true|$FIXTURE/direct_mir_legacy_intent_binding_completion_true.pgy|true
 nested|$FIXTURE/intent_priority_nested_observability.pgy|@nested.expected
+child_forms|$FIXTURE/intent_child_step_forms.pgy|@child_forms.expected
 composite|$COMPOSITE|
 composite_failure|$WORK_REL/failure.pgy|
 composite_completion|$WORK_REL/completion.pgy|"
@@ -137,4 +137,4 @@ require_line composite_completion '[Intent] ProcessOrder=false'
 require_line composite_completion '[Runtime] name=ProcessOrder steps=1 failed=false'
 require_line composite_completion '[CanonicalClerk] reserved=1 charged=1 shipped=1'
 
-echo "[$LABEL] ten Intent programs, $legs self-host legs equal to native LLVM and to independent observations: PASS"
+echo "[$LABEL] eleven Intent programs, $legs self-host legs equal to native LLVM and to independent observations: PASS"
