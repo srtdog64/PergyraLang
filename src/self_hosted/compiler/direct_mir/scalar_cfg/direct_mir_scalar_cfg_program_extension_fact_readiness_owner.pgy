@@ -92,7 +92,10 @@ func DirectMirScalarCfgProgramExtensionFactReadinessCode(ref fact: DirectMirScal
         return 1;
     }
     let callable_ready: Bool =
-        (DirectMirScalarCfgProgramCallableFactReady(fact.callable) &&
+        (DirectMirScalarCfgProgramCallableFactReadyWithReferencedEnum(
+             fact.callable, fact.logical_record,
+             fact.payload_free_enum, fact.referenced_enum,
+             fact.opaque_readonly_zones) &&
          DirectMirClosedModuleCallAbiFactReady(fact.closed_call_abi)) ||
         (DirectMirScalarCfgProgramCallableFactCanonicalEmpty(fact.callable) &&
          DirectMirClosedModuleCallAbiFactCanonicalEmpty(fact.closed_call_abi));

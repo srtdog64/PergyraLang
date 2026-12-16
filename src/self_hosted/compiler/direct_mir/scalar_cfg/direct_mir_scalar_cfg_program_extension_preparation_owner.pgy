@@ -33,7 +33,9 @@ func DirectMirScalarCfgProgramExtensionPreparationFromOwners(
         DirectMirClosedModuleCallAbiFactEmpty();
     if ArrayLength(route.routine_rows) == 2 {
         callable = DirectMirScalarProgramCallableFactFromInstance(
-            route.routine_instances, 1);
+            route.routine_instances, 1, route.logical_record,
+            route.payload_free_enum, route.referenced_enum,
+            route.opaque_readonly_zones);
         closed_call_abi = DirectMirClosedModuleCallAbiFactFromOwner();
     }
     let sealed_expressions: DirectMirScalarProgramExpressionSet =

@@ -107,7 +107,7 @@ for backend in c llvm; do
         fail "$backend accepted an unowned Option<Long> record field"
     fi
     [[ ! -e "$output" ]] || fail "$backend published the negative artifact"
-    grep -Fq 'signature has no admitted type: routine=2 type=Metadata' \
+    grep -Fq 'owner=callable-route-envelope stage=return-type' \
         "$WORK_DIR/negative.$backend.out" "$WORK_DIR/negative.$backend.err" ||
         fail "$backend discarded the exact rejection boundary"
 done

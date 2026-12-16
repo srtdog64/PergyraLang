@@ -14,8 +14,8 @@ func DirectMirScalarCfgProgramLlvmRoutineSignature(
         }
         return "define i32 @main()";
     }
-    let return_type: String = DirectMirScalarProgramLlvmSignatureType(
-        plan.routines.return_types[routine], routine, plan.program.logical_record,
+    let return_type: String = DirectMirScalarProgramLlvmTypeForProgramWithReferencedEnum(
+        plan.routines.return_types[routine], plan.program.logical_record,
         plan.program.payload_free_enum, plan.program.referenced_enum);
     var output: String = "define internal " + return_type + " @pgy.scalar.routine." + ToString(routine) + "(";
     var ordinal: Int = 0;
@@ -54,8 +54,8 @@ func DirectMirScalarCfgProgramLlvmRoutineSignature(
         }
         else {
             output = Concat(output,
-                DirectMirScalarProgramLlvmSignatureType(
-                plan.routines.parameter_types[parameter_row], routine,
+                DirectMirScalarProgramLlvmTypeForProgramWithReferencedEnum(
+                plan.routines.parameter_types[parameter_row],
                 plan.program.logical_record,
                 plan.program.payload_free_enum,
                 plan.program.referenced_enum));

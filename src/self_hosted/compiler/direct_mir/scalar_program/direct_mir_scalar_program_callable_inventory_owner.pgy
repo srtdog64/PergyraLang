@@ -97,7 +97,12 @@ func DirectMirScalarCfgProgramCallableInventoryReady(
 
 func DirectMirScalarCfgProgramCallableInventoryFromAdmitted(
     ref admitted: MirMachineLayerAdmittedJsonInput,
-    ref routine_instances: DirectMirRoutineInstanceInventory
+    ref routine_instances: DirectMirRoutineInstanceInventory,
+    ref logical_record: DirectMirScalarProgramLogicalRecordFact,
+    ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
+    ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
+    ref opaque_readonly_zones:
+        DirectMirScalarProgramOpaqueReadonlyZoneFact
 ) -> DirectMirScalarCfgProgramCallableInventory {
     var ordinals: Array<Int> = [];
     var syntax_ids: Array<Int> = [];
@@ -113,8 +118,11 @@ func DirectMirScalarCfgProgramCallableInventoryFromAdmitted(
     var ordinal: Int = 1;
     while ordinal < ArrayLength(routine_instances.source_rows) {
         let fact: DirectMirScalarCfgProgramCallableFact = DirectMirScalarProgramCallableFactFromInstance(
-                routine_instances, ordinal);
-        if !DirectMirScalarCfgProgramCallableFactReady(fact) {
+                routine_instances, ordinal, logical_record,
+                payload_free_enum, referenced_enum,
+                opaque_readonly_zones);
+        if !DirectMirScalarCfgProgramCallableFactReadyWithReferencedEnum(fact, logical_record, payload_free_enum,
+                referenced_enum, opaque_readonly_zones) {
             return DirectMirScalarCfgProgramCallableInventory(false, 0, ordinals, syntax_ids, names, return_types,
                 parameter_starts, parameter_counts, parameter_types,
                 parameter_carriages, signature_digests, source_names, builtin_signatures);

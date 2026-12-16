@@ -101,17 +101,3 @@ func DirectMirScalarCfgProgramCTypeWithReferencedEnum(
         type_name, logical_record, referenced_enum);
 }
 
-// A routine signature lowers every parameter and result type: a type with no
-// C representation is refused here instead of being written as no name.
-func DirectMirScalarCfgProgramCSignatureType(
-    type_name: String, routine: Int, int_c_type: String,
-    ref logical_record: DirectMirScalarProgramLogicalRecordFact,
-    ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
-    ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
-    ref array_string_abi: DirectMirScalarProgramArrayStringAbiFact, array_string_projection: Option<DirectMirArrayStringAbiProjection>
-) -> String {
-    let projected: String = DirectMirScalarCfgProgramCTypeWithReferencedEnum(type_name, int_c_type,
-        logical_record, payload_free_enum, referenced_enum, array_string_abi, array_string_projection);
-    if projected == "" { Die("direct MIR scalar C signature has no admitted type: routine=" + ToString(routine) + " type=" + type_name); }
-    return projected;
-}

@@ -165,5 +165,5 @@ expect_same arms_return
 expect_same option_formal
 expect_same option_arms_return
 expect_refused string_error \
-    'direct MIR scalar CFG program expression admission is invalid: stage=admitted-type node=11 row=1 source=AST_CALL'
+    'direct MIR scalar program route rejected: owner=callable-route-envelope stage=return-type routine=1 name=Check'
 echo "[$LABEL] 3 programs pass and match a Result with an enum error and 2 match an Option<Int> on general C and LLVM under ASan without a leak; a String error stays refused: PASS"

@@ -2,13 +2,20 @@
 
 import "../../../semantic/ast_entrypoint_selection_policy_owner.pgy";
 import "direct_mir_scalar_cfg_routine_partition_fact_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_callable_signature_owner.pgy";
 import "direct_mir_scalar_cfg_program_parameter_identity_owner.pgy";
 import "direct_mir_scalar_cfg_type_family_owner.pgy";
 import "direct_mir_scalar_cfg_program_routine_identity_schema_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_opaque_readonly_zone_fact_owner.pgy";
 
 func DirectMirScalarCfgProgramRoutineIdentityFromOwners(
     ref instances: DirectMirRoutineInstanceInventory,
-    cfg_digests: Array<Int>
+    cfg_digests: Array<Int>,
+    ref logical_record: DirectMirScalarProgramLogicalRecordFact,
+    ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
+    ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
+    ref opaque_readonly_zones:
+        DirectMirScalarProgramOpaqueReadonlyZoneFact
 ) -> DirectMirScalarCfgProgramRoutineIdentity {
     var roles: Array<Int> = [];
     var source_rows: Array<Int> = []; var source_syntax_ids: Array<Int> = [];
@@ -35,6 +42,10 @@ func DirectMirScalarCfgProgramRoutineIdentityFromOwners(
             (ordinal == 0 && (!SemanticEntrypointSingleRuntimeCallableSelected(signature.name) ||
              !DirectMirScalarCfgEntrypointReturnTypeSupported(
                  signature.return_type) || signature.param_count != 0)) ||
+            (ordinal > 0 &&
+             !DirectMirScalarProgramCallableSignatureSupportedWithReferencedEnum(
+                signature, logical_record, payload_free_enum,
+                referenced_enum, opaque_readonly_zones)) ||
             cfg_digests[ordinal] == 0 {
             identity_valid = false;
         } else {

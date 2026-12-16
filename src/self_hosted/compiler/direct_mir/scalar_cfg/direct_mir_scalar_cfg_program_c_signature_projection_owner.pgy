@@ -59,8 +59,8 @@ func DirectMirScalarCfgProgramCSignature(ref plan: DirectMirScalarCfgGraphPlan,
         return "int main(void)";
     }
     var output: String = Concat("static ", Concat(
-        DirectMirScalarCfgProgramCSignatureType(
-            plan.routines.return_types[routine], routine, int_c_type,
+        DirectMirScalarCfgProgramCTypeWithReferencedEnum(
+            plan.routines.return_types[routine], int_c_type,
             plan.program.logical_record,
             plan.program.payload_free_enum,
             plan.program.referenced_enum, plan.program.array_string_abi, array_string_projection), " "));
@@ -120,8 +120,8 @@ func DirectMirScalarCfgProgramCSignature(ref plan: DirectMirScalarCfgGraphPlan,
             output = Concat(output, opaque_zone_type);
         } else {
             output = Concat(output,
-                DirectMirScalarCfgProgramCSignatureType(
-                plan.routines.parameter_types[parameter_row], routine, int_c_type,
+                DirectMirScalarCfgProgramCTypeWithReferencedEnum(
+                plan.routines.parameter_types[parameter_row], int_c_type,
                 plan.program.logical_record,
                 plan.program.payload_free_enum,
                 plan.program.referenced_enum, plan.program.array_string_abi,

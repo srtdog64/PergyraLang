@@ -56,3 +56,17 @@ func DirectMirScalarProgramLlvmPayloadEnumOptionTypeName(
     if row < 0 { return ""; }
     return DirectMirScalarProgramLlvmPayloadEnumOptionTypeNameAt(row);
 }
+
+func DirectMirScalarProgramPayloadEnumOptionParameterReady(
+    ref signature: DirectMirRoutineSignatureFact, ordinal: Int,
+    ref fact: DirectMirScalarProgramReferencedEnumFact
+) -> Bool {
+    return ordinal >= 0 && ordinal < signature.param_count &&
+        DirectMirScalarProgramPayloadEnumOptionTypeReady(
+            fact, signature.parameters.type_names[ordinal]) &&
+        signature.parameters.carriages[ordinal] == "value" &&
+        signature.parameters.resources[ordinal] == "none" &&
+        signature.parameters.pass_shapes[ordinal] == "direct" &&
+        !signature.parameters.abi_required[ordinal] &&
+        signature.parameters.abi_layout_ids[ordinal] == 0;
+}
