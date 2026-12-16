@@ -360,9 +360,10 @@ src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_opt
 src/self_hosted/compiler/direct_mir/direct_mir_scalar_result_abi_owner.pgy|435
 src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_owned_array_bool_return_policy_owner.pgy|20
 src/self_hosted/compiler/owned_expression_temporary_c_owner.pgy|50
-src/self_hosted/compiler/owned_expression_temporary_owner.pgy|61
+src/self_hosted/compiler/owned_expression_temporary_owner.pgy|60
 src/self_hosted/compiler/owned_local_lifetime_emission_owner.pgy|310
 src/self_hosted/compiler/owned_local_lifetime_owner.pgy|435
+src/self_hosted/compiler/owned_string_return_exit_owner.pgy|127
 src/self_hosted/compiler/owned_storage_parameter_recipe_owner.pgy|162
 src/self_hosted/compiler/owned_storage_release_plan_owner.pgy|125
 src/self_hosted/compiler/owned_storage_result_recipe_owner.pgy|264

@@ -270,7 +270,7 @@ func DirectMirOwnedLocalExitCleanup(ref plan: DirectMirScalarCfgGraphPlan,
     }
     output = output + DirectMirScalarCfgRegionExitCleanup(plan, routine, llvm);
     while row < end {
-        if lifetime.local_modes[row] > 0 {
+        if lifetime.local_modes[row] > 0 && lifetime.exit_kept[block] != row {
             let selector: String = DirectMirOwnedMemberModeLocalPointer(plan, row, llvm);
             if llvm {
                 output = output + DirectMirOwnedLocalLlvmRelease(plan, lifetime.release, lifetime.local_recipes[row],

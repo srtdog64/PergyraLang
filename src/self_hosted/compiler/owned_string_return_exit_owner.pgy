@@ -1,0 +1,139 @@
+// A String local that a routine returns unchanged at some exits is released
+// at its other exits. It qualifies when its one definition is a fresh String
+// or the result of a call that holds no formal's storage, and every other use
+// reads it and keeps none of its storage: a String observer, a fresh String
+// built from it, Print, or the whole value of a Log or a discarded statement.
+// Any other use leaves it transferred and never released, as before.
+import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_op_code_owner.pgy";
+import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_local_ref_identity_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_expression_kind_id_owner.pgy";
+import "../mir/local_ref_identity_owner.pgy";
+
+// Per expression graph: the local that graph returns when the graph is a
+// bare return of a qualifying local, else -1.
+func DirectMirOwnedStringReturnExitGraphs(ref plan: DirectMirScalarCfgGraphPlan,
+    ref result_parameter_ordinals: Array<Int>) -> Array<Int> {
+    var births: Array<Int> = [];
+    var local_row: Int = 0;
+    while local_row < ArrayLength(plan.local_types) {
+        var birth: Int = -1;
+        let routine: Int = DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, local_row);
+        if plan.local_types[local_row] != CompilerAbiLayoutStringTypeName() || routine < 0 ||
+            plan.local_ref_kinds[local_row] != DirectMirScalarCfgLocalRefValue() ||
+            SelfMirLocalRefParameterOrdinalForOwner(plan.local_ref_value_ids[local_row],
+                plan.routines.source_syntax_ids[routine]) >= 0 { birth = -2; }
+        ArrayPush(births, birth);
+        local_row = local_row + 1;
+    }
+    // Graph roles: 1 a block's return, 2 a Log or a discarded statement.
+    var roles: Array<Int> = [];
+    var graph: Int = 0;
+    while graph < ArrayLength(plan.program.expressions.graph_roots) { ArrayPush(roles, 0); graph = graph + 1; }
+    var operation: Int = 0;
+    while operation < ArrayLength(plan.operation_kinds) {
+        let kind: Int = plan.operation_kinds[operation];
+        graph = plan.program.operation_expression_rows[operation];
+        if graph >= 0 && (kind == DirectMirScalarCfgOpExpressionLog() || kind == DirectMirScalarCfgOpExpressionStatement()) {
+            roles[graph] = 2;
+        }
+        let value: Int = plan.operation_result_values[operation];
+        if value >= 0 && value < ArrayLength(plan.value_local_rows) && kind != DirectMirScalarCfgOpPhiValue() {
+            local_row = plan.value_local_rows[value];
+            if local_row >= 0 && local_row < ArrayLength(births) && births[local_row] != -2 {
+                if births[local_row] != -1 || kind != DirectMirScalarCfgOpExpressionDefinition() || graph < 0 {
+                    births[local_row] = -2;
+                } else { births[local_row] = operation; }
+            }
+        }
+        operation = operation + 1;
+    }
+    var block: Int = 0;
+    while block < ArrayLength(plan.program.block_return_expression_rows) {
+        if plan.program.block_return_expression_rows[block] >= 0 { roles[plan.program.block_return_expression_rows[block]] = 1; }
+        block = block + 1;
+    }
+    // Every use other than a bare return must read the local.
+    graph = 0;
+    while graph < ArrayLength(plan.program.expressions.graph_roots) {
+        let start: Int = plan.program.expressions.graph_starts[graph];
+        let end: Int = start + plan.program.expressions.graph_counts[graph];
+        var node: Int = start;
+        while node < end {
+            let kind: Int = plan.program.expressions.node_kinds[node];
+            let reads: Bool = kind == DirectMirScalarProgramExprStringLength() ||
+                kind == DirectMirScalarProgramExprStringContains() || kind == DirectMirScalarProgramExprEqualString() ||
+                kind == DirectMirScalarProgramExprNotEqualString() || kind == DirectMirScalarProgramExprStringIndexOf() ||
+                kind == DirectMirScalarProgramExprPrintString() || DirectMirScalarProgramFreshStringExpressionKind(kind);
+            var operands: Array<Int> = [plan.program.expressions.node_lefts[node], plan.program.expressions.node_rights[node]];
+            let view: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+            if !view.valid { Die("owned String return exit operand identity is invalid"); }
+            var argument: Int = 0;
+            while view.nary && argument < view.count {
+                ArrayPush(operands, DirectMirScalarProgramArgumentViewAt(plan.program.expressions, view, argument));
+                argument = argument + 1;
+            }
+            var operand: Int = 0;
+            while !reads && operand < ArrayLength(operands) {
+                let child: Int = operands[operand];
+                if child >= 0 && plan.program.expressions.node_kinds[child] == DirectMirScalarProgramExprLocal() {
+                    local_row = plan.program.expressions.node_local_rows[child];
+                    if local_row >= 0 && local_row < ArrayLength(births) { births[local_row] = -2; }
+                }
+                operand = operand + 1;
+            }
+            node = node + 1;
+        }
+        let root: Int = plan.program.expressions.graph_roots[graph];
+        if plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprLocal() {
+            local_row = plan.program.expressions.node_local_rows[root];
+            let bare: Bool = roles[graph] == 1 && end - start == 1;
+            if local_row >= 0 && local_row < ArrayLength(births) && !bare && roles[graph] != 2 { births[local_row] = -2; }
+        }
+        graph = graph + 1;
+    }
+    var returned: Array<Int> = [];
+    graph = 0;
+    while graph < ArrayLength(plan.program.expressions.graph_roots) {
+        let root: Int = plan.program.expressions.graph_roots[graph];
+        var held: Int = -1;
+        if roles[graph] == 1 && plan.program.expressions.graph_counts[graph] == 1 &&
+            plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprLocal() {
+            local_row = plan.program.expressions.node_local_rows[root];
+            if local_row >= 0 && local_row < ArrayLength(births) && births[local_row] >= 0 {
+                let birth_graph: Int = plan.program.operation_expression_rows[births[local_row]];
+                let birth_root: Int = plan.program.expressions.graph_roots[birth_graph];
+                let birth_kind: Int = plan.program.expressions.node_kinds[birth_root];
+                var holds_formal: Bool = !DirectMirScalarProgramFreshStringExpressionKind(birth_kind);
+                if birth_kind == DirectMirScalarProgramExprDirectCall() {
+                    let callee: Int = plan.program.expressions.node_callable_rows[birth_root];
+                    holds_formal = callee < 0 || callee >= ArrayLength(result_parameter_ordinals) ||
+                        result_parameter_ordinals[callee] >= 0;
+                }
+                if !holds_formal { held = local_row; }
+            }
+        }
+        ArrayPush(returned, held);
+        graph = graph + 1;
+    }
+    return returned;
+}
+
+// The local each block's exit keeps because it returns that local, or -1.
+// A qualifying local that the routine does not release stays transferred.
+func DirectMirOwnedStringReturnExitsKept(ref plan: DirectMirScalarCfgGraphPlan, ref returned: Array<Int>,
+    ref modes: Array<Int>, inout transferred: Array<Bool>) -> Array<Int> {
+    var kept: Array<Int> = [];
+    var block: Int = 0;
+    while block < ArrayLength(plan.program.block_return_expression_rows) {
+        let graph: Int = plan.program.block_return_expression_rows[block];
+        var held: Int = -1;
+        if graph >= 0 && returned[graph] >= 0 {
+            if modes[returned[graph]] > 0 { held = returned[graph]; } else { transferred[returned[graph]] = true; }
+        }
+        ArrayPush(kept, held);
+        block = block + 1;
+    }
+    return kept;
+}

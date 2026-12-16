@@ -27,6 +27,7 @@ import "direct_mir/scalar_program/direct_mir_scalar_program_array_string_cleanup
 import "owned_record_storage_sharing_owner.pgy";
 import "owned_record_member_growth_owner.pgy";
 import "owned_collection_field_lifetime_owner.pgy";
+import "owned_string_return_exit_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_transition_plan_readiness_owner.pgy";
 
 struct DirectMirOwnedLocalLifetimeFact {
@@ -45,6 +46,8 @@ struct DirectMirOwnedLocalLifetimeFact {
     let members: DirectMirOwnedMemberReplacements;
     let array_exits: DirectMirLocalArrayExitPlan;
     let release: DirectMirOwnedStorageReleasePlan;
+    // Per block: a String local its exit returns and so does not release.
+    let exit_kept: Array<Int>;
 }
 func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
 ) -> DirectMirOwnedLocalLifetimeFact {
@@ -80,6 +83,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     }
     var empty_exits: Array<Int> = [];
     var result_parameter_ordinals: Array<Int> = DirectMirOwnedResultParameterOrdinals(plan, empty_exits);
+    let returned_strings: Array<Int> = DirectMirOwnedStringReturnExitGraphs(plan, result_parameter_ordinals);
     DirectMirOwnedClonedResultRetireAlias(plan, return_clones, result_parameter_ordinals);
     let moved_formals: Array<Bool> = DirectMirOwnedMovedRecordFormals(plan);
     var field_writes: Array<DirectMirOwnedCollectionFieldWrite> = [];
@@ -177,10 +181,9 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     var block_row: Int = 0;
     while block_row < ArrayLength(plan.program.block_return_expression_rows) {
         graph = plan.program.block_return_expression_rows[block_row];
-        if graph >= 0 {
-            graph_returns[graph] = true;
-            DirectMirOwnedStorageReturnClosure(
-                plan, definitions, result_parameter_ordinals,
+        if graph >= 0 { graph_returns[graph] = true; }
+        if graph >= 0 && returned_strings[graph] < 0 {
+            DirectMirOwnedStorageReturnClosure(plan, definitions, result_parameter_ordinals,
                 plan.program.expressions.graph_roots[graph], transferred, 0);
         }
         block_row = block_row + 1;
@@ -293,7 +296,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         }
         let root: Int = plan.program.expressions.graph_roots[graph];
         if origins[root] >= 0 {
-            if return_carrier { transferred[origins[root]] = true; }
+            if return_carrier { transferred[origins[root]] = transferred[origins[root]] || returned_strings[graph] < 0; }
             else if !graph_observations[graph] && target >= 0 &&
                 DirectMirScalarProgramElementCollectionTypeReady(plan.local_types[origins[root]]) {
                 // A local bound to a String the List lends; decided once every use is known.
@@ -329,11 +332,8 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         let root_kind: Int = plan.program.expressions.node_kinds[root];
         var carrier: Bool = root_kind == DirectMirScalarProgramExprLogicalRecordConstructor();
         if root_kind == DirectMirScalarProgramExprDirectCall() {
-            let callee: Int =
-                plan.program.expressions.node_callable_rows[root];
-            if callee >= 0 && callee <
-                    ArrayLength(result_parameter_ordinals) &&
-                result_parameter_ordinals[callee] >= 0 {
+            let callee: Int = plan.program.expressions.node_callable_rows[root];
+            if callee >= 0 && callee < ArrayLength(result_parameter_ordinals) && result_parameter_ordinals[callee] >= 0 {
                 let formal: Int = result_parameter_ordinals[callee];
                 // Returning the same record through an inout growth and
                 // self-rebind keeps the seed's recipe. It cannot take itself.
@@ -411,6 +411,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         }
         local_row = local_row + 1;
     }
+    let exit_kept: Array<Int> = DirectMirOwnedStringReturnExitsKept(plan, returned_strings, modes, transferred);
     DirectMirOwnedRecordArrayAppendsRequire(plan, definitions, result_recipes, preserving, transferred, modes, local_recipes, release);
     var formal_exit_retirements: Array<DirectMirOwnedFormalExitRetirement> = [];
     if !DirectMirOwnedAttachedResultRetirementReady(
@@ -465,5 +466,5 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     return DirectMirOwnedLocalLifetimeFact(valid, plan.digest, modes, fresh_returns,
         transferred, local_recipes, return_clones, payload_enum_parameters.consuming,
         payload_enum_parameters.recipes, formal_exit_retirements, returning_rebinds,
-        members, array_exits, release);
+        members, array_exits, release, exit_kept);
 }

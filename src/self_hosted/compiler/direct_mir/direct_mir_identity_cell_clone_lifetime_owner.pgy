@@ -159,8 +159,7 @@ func DirectMirIdentityCellCloneLoanClosureReady(
                         } else if DirectMirOwnedStringObserverResultType(kind) == "" &&
                             kind != DirectMirScalarProgramExprStringClone() &&
                             kind != DirectMirScalarProgramExprIsSomePayloadEnum() &&
-                            kind != DirectMirScalarProgramExprClonePayloadEnumOption() &&
-                            kind != DirectMirScalarProgramExprPrintString() {
+                            kind != DirectMirScalarProgramExprClonePayloadEnumOption() {
                             return false;
                         }
                     }
