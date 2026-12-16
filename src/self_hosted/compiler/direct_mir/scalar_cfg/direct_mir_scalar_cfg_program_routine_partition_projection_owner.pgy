@@ -4,7 +4,6 @@ import "direct_mir_scalar_cfg_routine_partition_fact_owner.pgy";
 import "direct_mir_scalar_cfg_program_routine_identity_owner.pgy";
 import "../../../codegen/text/text_owner.pgy";
 import "direct_mir_scalar_cfg_program_routine_partition_schema_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_opaque_readonly_zone_fact_owner.pgy";
 
 func DirectMirScalarCfgProgramRoutineStarts(counts: Array<Int>) -> Array<Int> {
     var starts: Array<Int> = [];
@@ -28,12 +27,7 @@ func DirectMirScalarCfgProgramRoutinePartitionFromOwners(
     local_counts: Array<Int>, value_counts: Array<Int>,
     block_counts: Array<Int>, operation_counts: Array<Int>, phi_counts: Array<Int>,
     parameter_flow_masks: Array<Int>,
-    parameter_array_preserved: Array<Int>,
-    ref logical_record: DirectMirScalarProgramLogicalRecordFact,
-    ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
-    ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
-    ref opaque_readonly_zones:
-        DirectMirScalarProgramOpaqueReadonlyZoneFact
+    parameter_array_preserved: Array<Int>
 ) -> DirectMirScalarCfgRoutinePartitionFact {
     let routine_count: Int = ArrayLength(local_counts);
     if routine_count < 1 || !DirectMirRoutineInstanceInventoryReady(instances) ||
@@ -45,8 +39,7 @@ func DirectMirScalarCfgProgramRoutinePartitionFromOwners(
         Die("direct MIR scalar CFG program routine partition is invalid");
     }
     let identity: DirectMirScalarCfgProgramRoutineIdentity =
-        DirectMirScalarCfgProgramRoutineIdentityFromOwners(instances, cfg_digests, logical_record,
-            payload_free_enum, referenced_enum, opaque_readonly_zones);
+        DirectMirScalarCfgProgramRoutineIdentityFromOwners(instances, cfg_digests);
     if !identity.valid {
         Die("direct MIR scalar CFG program routine identity is invalid");
     }

@@ -71,7 +71,7 @@ for backend in c llvm; do
         2>"$WORK_DIR/$backend.err" || fail "$backend projection failed"
     [[ -s "$artifact" ]] || fail "$backend projection emitted no artifact"
     if [[ "$backend" == c ]]; then
-        grep -Eq 'typedef struct \{ bool field_0; pgy_scalar_option_int field_1; \} pgy_scalar_logical_record_value_[0-9]+;' "$artifact" ||
+        grep -Eq 'typedef struct (pgy_scalar_logical_record_value_[0-9]+) \{ bool field_0; pgy_scalar_option_int field_1; \} \1;' "$artifact" ||
             fail "C artifact omitted the owner-projected Option field"
         command=("$CC" -x c -std=c11 "$artifact")
         if pgy_selfhost_emitted_c_uses_runtime_headers "$artifact"; then
@@ -107,7 +107,7 @@ for backend in c llvm; do
         fail "$backend accepted an unowned Option<Long> record field"
     fi
     [[ ! -e "$output" ]] || fail "$backend published the negative artifact"
-    grep -Fq 'owner=callable-route-envelope stage=return-type' \
+    grep -Fq 'signature has no admitted type: routine=2 type=Metadata' \
         "$WORK_DIR/negative.$backend.out" "$WORK_DIR/negative.$backend.err" ||
         fail "$backend discarded the exact rejection boundary"
 done

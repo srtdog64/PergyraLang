@@ -31,9 +31,7 @@ func DirectMirScalarCfgProgramGraphPlanAdmission(ref admitted: MirMachineLayerAd
     let entry_signature: DirectMirRoutineSignatureFact = DirectMirRoutineInstanceSignatureAt(route.routine_instances, 0);
     let entry: DirectMirScalarCfgGraphInput = DirectMirScalarCfgProgramGraphInputFromAdmitted(admitted, route.entrypoint_row, entry_signature.parameters.names);
     let callables: DirectMirScalarCfgProgramCallableInventory =
-        DirectMirScalarCfgProgramCallableInventoryFromAdmitted(admitted, route.routine_instances,
-            route.logical_record, route.payload_free_enum,
-            route.referenced_enum, route.opaque_readonly_zones);
+        DirectMirScalarCfgProgramCallableInventoryFromAdmitted(admitted, route.routine_instances);
     if !DirectMirScalarCfgProgramCallableInventoryReady(
             callables, route.routine_instances,
             ArrayLength(route.routine_rows)) {
@@ -113,9 +111,7 @@ func DirectMirScalarCfgProgramGraphPlanAdmission(ref admitted: MirMachineLayerAd
             routine_state.storage.routines.block_counts,
             routine_state.storage.routines.operation_counts,
             routine_state.storage.routines.phi_counts,
-            parameter_flow_masks, parameter_array_preserved,
-            route.logical_record, route.payload_free_enum,
-            route.referenced_enum, route.opaque_readonly_zones
+            parameter_flow_masks, parameter_array_preserved
         );
     let ownership: DirectMirScalarProgramCollectionOwnershipTransitionFact =
         DirectMirScalarProgramCollectionOwnershipTransitionFactSealOrDie(routine_state.collection_ownership);

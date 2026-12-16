@@ -3911,64 +3911,6 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   A by-value write never authorizes caller copyout. Non-record assignments are
   outside this owner. Target/source spelling, generic assignment-type guessing, a
   second record compiler, and backend MIR rereads are forbidden.
-- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_logical_record_mixed_collection_value_result_policy_owner.pgy`
-  -- the exact declaration-keyed logical-record return plus mixed public
-  collection copyout signatures. Both admitted families have four
-  `Array<Int>` value-results at ordinals 0/2/3/4, two `Array<String>`
-  value-results at ordinals 1/5; the ten-parameter family then carries ordered
-  Int/String/Int/Int values, while the seven-parameter family carries one
-  String value. It
-  consumes the persisted Array ABI identities and existing C/LLVM copy
-  lifecycle rather than reconstructing layout or emission facts. Routine-name
-  branches, count-only matching, copyout reordering, first-array ABI
-  substitution, general multi-array widening, and backend MIR rereads are
-  forbidden.
-- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_bool_mixed_collection_value_result_policy_owner.pgy`,
-  `direct_mir_scalar_program_c_array_bool_value_result_owner.pgy`, and
-  `direct_mir_scalar_program_llvm_array_bool_value_result_owner.pgy` -- the
-  exact Bool-returning 11-parameter family with five ordered `Array<Int>`, one
-  `Array<Bool>`, and two `Array<String>` value-results followed by
-  Bool/Bool/String values. The policy consumes each persisted ABI identity;
-  the backend owners copy the ArrayBool carrier in and out on every explicit
-  return. LLVM materializes a mutable parameter-local carrier only when the
-  shared operation inventory targets that parameter, then copies the latest
-  aggregate back. Routine-name branches, count-only matching, ArrayInt
-  substitution, copied layouts, partial return handling, and backend MIR
-  rereads are forbidden.
-- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_void_logical_record_array_int_value_result_policy_owner.pgy`
-  -- the exact three-parameter Void signature joining one persisted public
-  `Array<Int>` value-result, one declaration-keyed logical-record value, and
-  one direct String value. The policy owns only complete signature admission;
-  the existing ArrayInt and logical-record owners remain the physical and
-  backend copy authorities. Routine-name branches, arbitrary Void widening,
-  record-shape guessing, count-only matching, copied layouts, and backend MIR
-  rereads are forbidden.
-- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_logical_record_inputs_value_result_policy_owner.pgy`
-  -- the exact Bool-returning three-parameter signature joining three distinct
-  declaration-keyed logical-record identities. Ordinals 0/1 are direct values;
-  ordinal 2 alone is a direct value-result and consumes the existing record
-  copyout route. The owner adds no physical ABI fact and does not authorize the
-  caller-side three-record `AST_CALL` boundary. Routine-name branches,
-  record-shape guessing, arbitrary value-result widening, count-only matching,
-  and backend MIR rereads are forbidden.
-- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_readonly_logical_record_array_string_value_result_policy_owner.pgy`
-  -- the exact Bool-returning five-parameter signature joining one indirect
-  readonly-ref declaration-keyed logical record, two direct String values, and
-  two direct `Array<String>` value-results. The copyouts must carry positive
-  equal persisted ABI layout identities. This policy creates no record or
-  Array carrier authority; existing readonly-record and ArrayString C/LLVM
-  owners remain the last consumers. Routine-name branches, broad signature
-  widening, count-only matching, copied layouts, and backend MIR rereads are
-  forbidden.
-- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_bool_two_array_string_two_array_int_value_result_policy_owner.pgy`
-  -- the exact Bool-returning eight-parameter signature with two direct
-  `Array<String>` value-results, two direct `Array<Int>` value-results, and
-  four direct String values. Each collection pair must carry one positive
-  equal persisted layout identity, while the two collection families must
-  remain distinct. This policy creates no carrier fact; existing ArrayString
-  and ArrayInt C/LLVM owners remain the last consumers. Routine-name branches,
-  broad mixed-copyout widening, count-only matching, copied or cross-family
-  layouts, and backend MIR rereads are forbidden.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_owned_array_bool_return_policy_owner.pgy`
   -- the general owned `Array<Bool>` return family. Parameter rows remain under
   the callable role owner; this policy creates no parameter-shaped exception.
@@ -3976,42 +3918,6 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   its sealed layout before C/LLVM emit the aggregate value. Routine-name
   branches, borrowed-array escape, guessed or copied layouts, and backend MIR
   rereads are forbidden.
-- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_owned_logical_record_return_policy_owner.pgy`
-  -- the exact single-parameter signature transferring one declaration-keyed
-  logical record by `owner-handle` and returning that same record identity.
-  It adds no destructor or physical layout: the source/MIR ownership carriage
-  remains authoritative. The carried call-target identity and callable
-  inventory admit the same owner handle at direct calls; existing logical-
-  record C/LLVM value emitters remain the last consumers. Treating the handle
-  as value, readonly-ref, or
-  value-result, accepting a different return record, general owner-handle
-  widening, routine/record-name branches, or backend MIR rereads are forbidden.
-- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_readonly_logical_record_string_array_string_value_result_policy_owner.pgy`
-  -- the exact Bool-returning signature joining one declaration-keyed indirect
-  readonly-ref logical record, one direct String value, and one direct
-  `Array<String>` value-result. The record inventory and persisted ArrayString
-  ABI identity remain the fact owners; existing C/LLVM readonly-record and
-  collection copy-in/out emitters are the last consumers. Routine/record-name
-  branches, a broad one-copyout rule, record-as-value coercion, copied or
-  missing ArrayString layouts, and backend MIR rereads are forbidden.
-- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_logical_record_return_array_string_value_result_policy_owner.pgy`
-  -- the exact same-record return signature joining one direct ArrayString
-  value-result, one direct declaration-keyed logical-record value, and one
-  direct String value. The return must preserve the record parameter identity,
-  while the persisted ArrayString ABI remains the sole collection-layout fact.
-  Existing C/LLVM collection copyout, record-value, and record-return emitters
-  are the last consumers. Name branches, broad record-return/copyout widening,
-  identity mismatch, copied layouts, and backend MIR rereads are forbidden.
-- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_void_logical_record_array_string_value_result_policy_owner.pgy`
-  -- the exact Void signature family joining one direct ArrayString value-result
-  with one direct declaration-keyed logical-record value and exactly zero,
-  three, or four ordered direct String values. The admitted tail-cardinality
-  set is the union of reached production shapes, not an arbitrary scalar tail.
-  The logical-record inventory and persisted ArrayString ABI remain the fact
-  owners; existing C/LLVM collection copyout, record-value, and String-value
-  emitters are the last consumers. The retired three-String policy may not
-  reappear. Routine/record-name branches, other tail counts, carriage coercion,
-  missing or copied layouts, and backend MIR rereads are forbidden.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_logical_record_array_value_result_policy_owner.pgy`,
   `direct_mir_scalar_program_logical_record_array_value_result_target_owner.pgy`,
   `direct_mir_scalar_program_logical_record_array_target_owner.pgy`,
@@ -4388,14 +4294,12 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   storage. No same-type parameter guess, second literal decoder, tag-name table,
   empty-literal fallback, or backend MIR reread is permitted.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_callable_parameter_policy_owner.pgy`,
-  `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_callable_route_envelope_owner.pgy`,
   `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_readonly_string_parameter_owner.pgy`,
   and
   `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_callable_signature_empty_owner.pgy`
   -- one
   callable value/carriage/ABI policy, exact direct borrowed-String parameter
-  row, broad typed claimant envelope with its exact failure assessment, and
-  the canonical empty signature projection.
+  row, and the canonical empty signature projection.
   Zero-parameter non-entrypoint callables are admitted only for bounded returns
   and C emits an exact `(void)` prototype. Standalone zero-argument call
   expressions stay closed; the populated ArrayInt literal owner admits only

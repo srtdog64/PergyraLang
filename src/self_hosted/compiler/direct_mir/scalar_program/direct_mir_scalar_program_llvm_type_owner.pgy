@@ -88,3 +88,12 @@ func DirectMirScalarProgramLlvmTypeForProgramWithReferencedEnum(
     return DirectMirScalarProgramLlvmReferencedEnumTargetType(
         type_name, logical_record, referenced_enum);
 }
+
+// A routine signature lowers every parameter and result type: a type with no
+// LLVM representation is refused here instead of being written as no name.
+func DirectMirScalarProgramLlvmSignatureType(type_name: String, routine: Int, ref logical_record: DirectMirScalarProgramLogicalRecordFact,
+    ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact, ref referenced_enum: DirectMirScalarProgramReferencedEnumFact) -> String {
+    let projected: String = DirectMirScalarProgramLlvmTypeForProgramWithReferencedEnum(type_name, logical_record, payload_free_enum, referenced_enum);
+    if projected == "" { Die("direct MIR scalar LLVM signature has no admitted type: routine=" + ToString(routine) + " type=" + type_name); }
+    return projected;
+}

@@ -4,8 +4,6 @@
 import "direct_mir_scalar_program_route_fact_owner.pgy";
 import "direct_mir_scalar_program_array_bool_abi_capture_owner.pgy";
 import "direct_mir_scalar_program_array_abi_routine_pass_owner.pgy";
-import "direct_mir_scalar_program_callable_route_envelope_owner.pgy";
-import "direct_mir_scalar_program_callable_signature_owner.pgy";
 import "../direct_mir_routine_signature_fact_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_type_family_owner.pgy";
 import "../../../mir_lower/routine_inventory_owner.pgy";
@@ -52,12 +50,7 @@ func DirectMirScalarProgramRouteAdmissionOwnerStageReady(
             stage == "method-routine-join" || stage == "method-identity" ||
             stage == "impl-method-join";
     }
-    if owner == "callable-route-envelope" {
-        return stage == "signature" || stage == "parameter-count" ||
-            stage == "return-type" ||
-            stage == "parameter-type-or-carriage";
-    }
-    return owner == "callable-signature" && stage == "signature-family";
+    return owner == "callable-signature" && stage == "signature";
 }
 func DirectMirScalarProgramRouteAdmissionReady(
     ref admission: DirectMirScalarProgramRouteAdmission
@@ -218,27 +211,13 @@ func DirectMirScalarProgramRouteAdmissionFromAdmitted(
                 "scalar-program-route", "entrypoint", row,
                 signature.name, -1, signature.return_type, "");
         }
-        if row > 0 {
-            let assessment:
-                DirectMirScalarProgramCallableRouteEnvelopeAssessment =
-                    DirectMirScalarProgramCallableRouteEnvelopeAssessWithReferencedEnum(
-                        signature, logical_record,
-                        payload_free_enum, referenced_enum,
-                        opaque_readonly_zones);
-            if !DirectMirScalarProgramCallableRouteEnvelopeAssessmentReady(
-                    assessment) || !assessment.supported {
-                return DirectMirScalarProgramRouteAdmissionRejected(
-                    "callable-route-envelope", assessment.stage, row,
-                    signature.name, assessment.parameter_ordinal,
-                    assessment.type_name, assessment.carriage);
-            }
-            if !DirectMirScalarProgramCallableSignatureSupportedWithReferencedEnum(
-                    signature, logical_record, payload_free_enum,
-                    referenced_enum, opaque_readonly_zones) {
-                return DirectMirScalarProgramRouteAdmissionRejected(
-                    "callable-signature", "signature-family", row,
-                    signature.name, -1, signature.return_type, "");
-            }
+        // A callable's parameters and result are checked by the consumers
+        // that lower them (ABI rows, role plans, lifetime owners), each of
+        // which refuses what it cannot carry.
+        if row > 0 && !DirectMirRoutineSignatureFactReady(signature) {
+            return DirectMirScalarProgramRouteAdmissionRejected(
+                "callable-signature", "signature", row,
+                signature.name, -1, signature.return_type, "");
         }
         ArrayPush(routine_rows, routine_instances.source_rows[row]);
         row = row + 1;
