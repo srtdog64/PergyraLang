@@ -25,8 +25,9 @@
 # tests/self_hosted/fixtures/borrow_boundary/ is a use after free the
 # checker keeps refusing, and each NATIVE_REFUSED program is one native
 # refuses that a looser rule here would admit (an element in an Option
-# payload; a defer cleanup after the binding was kept or returned): both
-# default routes refuse each and leave no binary.
+# payload; a defer cleanup after the binding was kept or returned; a Slice
+# view of a local returned through a call that lends it): both default
+# routes refuse each and leave no binary.
 set -euo pipefail
 
 unset PGY_NATIVE_PIPELINE
@@ -82,6 +83,7 @@ NATIVE_REFUSED=(
     "$CASES/array_result_owned_element_option_some_invalid.pgy"
     "$CASES/defer_array_drop_return_keep_invalid.pgy"
     "$CASES/defer_own_handoff_cleanup_kept_invalid.pgy"
+    "$CASES/slice_view_ref_return_invalid.pgy"
 )
 
 # native_expected REL NAME: the native C output and exit status.

@@ -1,0 +1,23 @@
+// Window lends a Slice view of its `ref` Array. MakeWindow first takes a
+// view of its caller's Array, then reassigns the same variable to a view of
+// its own local, and returns it: the local's storage is released at
+// MakeWindow's exit while Main still reads the view. Native refuses the
+// return; the self-host front end follows every assignment to the returned
+// variable, not only its initializer.
+func Window(ref rows: Array<Int>) -> Slice<Int> {
+    return rows.Slice(0, 1);
+}
+
+func MakeWindow(ref outer: Array<Int>) -> Slice<Int> {
+    let rows: Array<Int> = [7, 8];
+    var view: Slice<Int> = Window(outer);
+    view = Window(rows);
+    return view;
+}
+
+func Main() -> Int {
+    let outer: Array<Int> = [1, 2];
+    let view: Slice<Int> = MakeWindow(outer);
+    Print(ToString(view[0]));
+    return 0;
+}

@@ -1,0 +1,134 @@
+// A Slice result a callee builds from a `ref` formal is a view of the
+// argument's storage. When that argument is a local of the routine that
+// returns the view, the routine releases the storage at its exit and its
+// caller reads freed memory. Native refuses that return as a borrowed
+// boundary value escaping through a helper call
+// (type_checker_ownership_boundaries.c, OWNERSHIP_CONSUMER_HELPER_CALL);
+// this owner refuses the same returns on the self-host front end.
+//
+// A returned value is followed to the expression that produced it: directly,
+// or through a local, whose initializer and every assignment to it are each
+// followed once. A producer that is a direct call of a source callable with a
+// Slice result lends each `ref` formal whose type is an Array or a Slice: a
+// Slice result can only view storage, and no per-formal summary narrows that
+// here, so a local passed at any such formal is refused.
+//
+// Not decided here: a view of the routine's own local returned directly
+// (`return values.Slice(0, 2)`), whose backing the local cleanup keeps; a
+// by-value formal, which the call moves; a view of a formal of the returning
+// routine, which its own caller still owns.
+
+import "ast_body_verdict_owner.pgy";
+import "ast_signature_fact_owner.pgy";
+import "ast_type_name_canonical_owner.pgy";
+import "ast_local_binding_identity_owner.pgy";
+import "ast_collection/ast_collection_ownership_identity_owner.pgy";
+import "ast_collection/ast_collection_formal_effect_identity_owner.pgy";
+import "ast_expression/ast_expression_graph_call_view_owner.pgy";
+import "ast_expression/ast_expression_graph_view_owner.pgy";
+
+func SemanticReturnedViewType(type_name: String) -> Bool {
+    return StartsWith(SemanticCanonicalTypeName(type_name), "Slice<");
+}
+
+func SemanticReturnedViewStorageType(type_name: String) -> Bool {
+    let canonical: String = SemanticCanonicalTypeName(type_name);
+    return StartsWith(canonical, "Array<") || StartsWith(canonical, "Slice<");
+}
+
+// The name of a local of `function_id` that a call at `root` lends to its
+// Slice result, or "" when the root is no such call.
+func SemanticReturnedViewLentLocal(ref artifact: AstTreeArtifact,
+    ref analysis: SemanticAstArtifactAnalysis, ref inferred: Array<String>,
+    function_id: Int, use_node: Int, root: Int
+) -> String {
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
+        analysis.expression_surfaces.expression_graph, root);
+    if !call.ok { return ""; }
+    var ordinal: Int = 0;
+    while ordinal < ArrayLength(call.argument_nodes) {
+        let target: SemanticAstCollectionArgumentFormalTarget =
+            SemanticAstCollectionArgumentFormalTargetForArgument(
+                analysis.signatures, analysis.expression_surfaces.expression_graph, call.call_node, ordinal);
+        if target.ok && SemanticReturnedViewType(analysis.signatures.return_types[target.signature_row]) {
+            let formal: Int = analysis.signatures.param_starts[target.signature_row] + target.ordinal;
+            let argument: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
+                artifact, analysis.local_bindings, inferred, function_id, use_node,
+                analysis.expression_surfaces.expression_graph, call.argument_nodes[ordinal]);
+            if analysis.signatures.param_modes[formal] == 3 &&
+                SemanticReturnedViewStorageType(analysis.signatures.param_types[formal]) && argument.ok {
+                return analysis.local_bindings.names[argument.row];
+            }
+        }
+        ordinal = ordinal + 1;
+    }
+    return "";
+}
+
+// The lent local behind a returned local: its initializer, then each
+// assignment to it in the same routine.
+func SemanticReturnedViewLocalLent(ref artifact: AstTreeArtifact,
+    ref analysis: SemanticAstArtifactAnalysis, ref inferred: Array<String>,
+    function_id: Int, ref binding: SemanticAstLocalBindingIdentity
+) -> String {
+    let initializer: Option<Int> = SemanticAstExpressionGraphRootForNode(
+        analysis.expression_surfaces, binding.declaration_node_id, AstExpressionLaneValue());
+    if IsSome(initializer) {
+        let lent: String = SemanticReturnedViewLentLocal(artifact, analysis, inferred,
+            function_id, binding.declaration_node_id, UnwrapOption(initializer));
+        if lent != "" { return lent; }
+    }
+    var surface: Int = 0;
+    while surface < ArrayLength(analysis.expression_surfaces.node_ids) {
+        let node: Int = analysis.expression_surfaces.node_ids[surface];
+        if analysis.expression_surfaces.function_node_ids[surface] == function_id &&
+            TypedAstArenaNodeKindIs(artifact.arena, node, TypedAstKindAssignStmtTag()) {
+            let target: SemanticAstLocalBindingIdentity = SemanticAstCollectionOwnershipLocalForStatementTarget(
+                artifact, analysis.local_bindings, inferred, analysis.expression_surfaces, function_id, node);
+            let value: Option<Int> = SemanticAstExpressionGraphRootForNode(
+                analysis.expression_surfaces, node, AstExpressionLaneValue());
+            if target.ok && target.row == binding.row && IsSome(value) {
+                let lent: String = SemanticReturnedViewLentLocal(artifact, analysis, inferred,
+                    function_id, node, UnwrapOption(value));
+                if lent != "" { return lent; }
+            }
+        }
+        surface = surface + 1;
+    }
+    return "";
+}
+
+func SemanticAstReturnedViewLoanVerdict(ref artifact: AstTreeArtifact,
+    ref analysis: SemanticAstArtifactAnalysis, ref initializer_types: SemanticAstInitializerTypeFacts
+) -> SemanticAstBodyVerdict {
+    if !analysis.signatures.ok || !analysis.local_bindings.ok || !analysis.statements.ok {
+        return SemanticAstBodyVerdictError("ast_artifact_invalid",
+            SemanticError1("ast_artifact_invalid", "owner", "returned_view_loan"), -1);
+    }
+    var row: Int = 0;
+    while row < ArrayLength(analysis.statements.node_ids) {
+        let node_id: Int = analysis.statements.node_ids[row];
+        let function_id: Int = analysis.statements.function_node_ids[row];
+        let signature: Option<Int> = SemanticAstFunctionSignatureIndexForNode(analysis.signatures, function_id);
+        let root: Option<Int> = SemanticAstExpressionGraphRootForNode(
+            analysis.expression_surfaces, node_id, AstExpressionLaneAtom());
+        if analysis.statements.kind_tags[row] == TypedAstKindValueReturnStmtTag() && IsSome(signature) &&
+            IsSome(root) && SemanticReturnedViewType(analysis.signatures.return_types[UnwrapOption(signature)]) {
+            var lent: String = SemanticReturnedViewLentLocal(artifact, analysis,
+                initializer_types.inferred_type_names, function_id, node_id, UnwrapOption(root));
+            let returned: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
+                artifact, analysis.local_bindings, initializer_types.inferred_type_names, function_id, node_id,
+                analysis.expression_surfaces.expression_graph, UnwrapOption(root));
+            if lent == "" && returned.ok {
+                lent = SemanticReturnedViewLocalLent(artifact, analysis,
+                    initializer_types.inferred_type_names, function_id, returned);
+            }
+            if lent != "" {
+                return SemanticAstBodyVerdictError("borrow_boundary_escape", SemanticError2(
+                    "borrow_boundary_escape", "binding", lent, "boundary", "return"), node_id);
+            }
+        }
+        row = row + 1;
+    }
+    return SemanticAstBodyVerdictOk();
+}
