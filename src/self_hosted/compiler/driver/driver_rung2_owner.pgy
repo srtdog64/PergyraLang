@@ -24,7 +24,6 @@ import "../canonical_mir_identity_epoch_owner.pgy";
 import "../domain_topology_graph_plan_consumer_owner.pgy";
 import "../codegen_callable_receiver_bridge_owner.pgy";
 import "driver_rung2_intent_consumer_owner.pgy";
-import "driver_rung2_nested_intent_c_substitution_owner.pgy";
 import "driver_rung2_scalar_c_substitution_owner.pgy";
 import "driver_rung2_enum_payload_variant_admission_owner.pgy";
 struct DriverRung2VerifiedFacts {
@@ -272,10 +271,6 @@ func CompileMachineAdmittedMirJsonToCForTargetVerifiedObserved(
     let scalar_c: Option<CompilerEmissionArtifact> = DriverRung2ScalarCSubstitutionIfClaimed(
         admitted, target_projection);
     if IsSome(scalar_c) { return UnwrapOption(scalar_c); }
-    let nested_c: Option<CompilerEmissionArtifact> =
-        DriverRung2NestedIntentCSubstitutionIfClaimed(
-            admitted, target_projection);
-    if IsSome(nested_c) { return UnwrapOption(nested_c); }
     let json: String = admitted.routines.source_json;
     let topology_receipt: MirDomainTopologyGraphPlanConsumptionReceipt =
         MirDomainTopologyGraphPlanConsumptionFromAdmitted(admitted);

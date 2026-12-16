@@ -671,38 +671,8 @@ require_max_lines "src/self_hosted/mir/routine_defer_owner.pgy" 120
 require_max_lines "src/self_hosted/codegen/runtime_abi/runtime_header_owner.pgy" 60
 require_max_lines "src/self_hosted/codegen/runtime_abi/runtime_header_ownership_owner.pgy" 60
 require_max_lines "tests/self_hosted/parity/intent/intent_observability_installed_self_host_owner.sh" 160
-require_max_lines "tests/self_hosted/parity/direct_mir/direct_mir_legacy_intent_program_llvm_owner.sh" 190
-require_max_lines "src/self_hosted/compiler/direct_mir/direct_mir_intent_completion_fact_owner.pgy" 40
-require_max_lines "src/self_hosted/compiler/direct_mir/direct_mir_intent_completion_llvm_emission_owner.pgy" 40
-require_max_lines "tests/self_hosted/parity/direct_mir/direct_mir_composite_intent_program_llvm_owner.sh" 200
-require_max_lines "tests/self_hosted/parity/direct_mir/direct_mir_nested_intent_program_llvm_owner.sh" 190
-require_max_lines "tests/self_hosted/parity/direct_mir/direct_mir_nested_intent_program_c_owner.sh" 220
-while IFS='|' read -r composite_intent_owner composite_intent_cap; do
-    require_max_lines \
-        "src/self_hosted/compiler/$composite_intent_owner" \
-        "$composite_intent_cap"
-done <<'COMPOSITE_INTENT_OWNERS'
-direct_mir/direct_mir_composite_intent_program_route_fact_owner.pgy|170
-direct_mir/direct_mir_composite_intent_program_graph_fact_owner.pgy|350
-direct_mir/direct_mir_composite_intent_program_projection_owner.pgy|40
-COMPOSITE_INTENT_OWNERS
-require_responsibility_owner_max_lines \
-    "src/self_hosted/compiler/direct_mir/direct_mir_composite_intent_program_plan_owner.pgy"
-require_responsibility_owner_max_lines \
-    "src/self_hosted/compiler/direct_mir/direct_mir_composite_intent_program_llvm_emission_owner.pgy"
-while IFS='|' read -r nested_intent_owner nested_intent_cap; do
-    require_max_lines \
-        "src/self_hosted/compiler/$nested_intent_owner" \
-        "$nested_intent_cap"
-done <<'NESTED_INTENT_OWNERS'
-direct_mir/direct_mir_nested_intent_program_route_fact_owner.pgy|170
-direct_mir/direct_mir_nested_intent_program_graph_fact_owner.pgy|600
-direct_mir/direct_mir_nested_intent_program_plan_owner.pgy|700
-direct_mir/direct_mir_nested_intent_program_c_emission_owner.pgy|360
-direct_mir/direct_mir_nested_intent_program_llvm_emission_owner.pgy|360
-direct_mir/direct_mir_nested_intent_program_projection_owner.pgy|40
-driver/driver_rung2_nested_intent_c_substitution_owner.pgy|50
-NESTED_INTENT_OWNERS
+require_max_lines "tests/self_hosted/parity/intent/intent_program_execution_owner.sh" 140
+require_max_lines "tests/self_hosted/parity/intent/intent_program_mir_refusal_owner.sh" 110
 require_max_lines "tests/self_hosted/parity/intent/intent_observability_mir_identity_owner.sh" 145
 require_max_lines "tests/self_hosted/parity/intent/intent_observability_mir_identity_mutations.py" 90
 require_max_lines "tests/self_hosted/parity/emitted_c_runtime_header_owner.sh" 20
@@ -1106,8 +1076,6 @@ require_max_lines "src/self_hosted/mir_lower/match_json_fact_owner.pgy" 180
 # Ordered binding spans and their validation remain in the same typed-row owner.
 require_max_lines \
     "tests/self_hosted/parity/one_mir/one_mir_option_match_projection.sh" 200
-require_max_lines \
-    "src/self_hosted/compiler/direct_mir/direct_mir_array_int_graph_fact_owner.pgy" 220
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/direct_mir_array_literal_spine_owner.pgy" 92
 require_max_lines \
@@ -2188,7 +2156,7 @@ for collection_owner_cap in \
     src/self_hosted/mir_lower/collection_ownership_binding_move_query_owner.pgy:60 \
     src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_c_routine_emission_owner.pgy:200 \
     src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_c_block_exit_emission_owner.pgy:165 \
-    src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_c_artifact_emission_owner.pgy:187 \
+    src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_c_artifact_emission_owner.pgy:184 \
     src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_nested_array_literal_operand_owner.pgy:110 \
     src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_extension_graph_owner.pgy:80 \
     src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_extension_admission_owner.pgy:223 \

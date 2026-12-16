@@ -130,8 +130,9 @@ checks both producers through MIR-to-C, including no-artifact refusal of the
 removed entry-statement mirror. The common identity-epoch owner canonicalizes
 method spelling using admitted declaration IDs; source-local names are only
 cross-checks. These gates do not close ordinary Main/direct GraphPlan LLVM.
-The bounded legacy/nested/composite emitters must refuse a nonconstant
-completion they cannot execute, rather than silently returning true.
+The general direct-MIR emitter translates the completion clause with the
+other Intent clauses and refuses a clause it cannot translate, rather than
+silently returning true.
 
 Legacy step execution also belongs solely to the step-attached `IntentEval`
 phase row. Native HIR keeps its step/block skeleton and independent direct-call

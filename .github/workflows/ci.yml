@@ -346,9 +346,8 @@ jobs:
           PGY_SELFHOST_FIXED_POINT_DRIVER_BIN="$PWD/.tmp/self_hosted/driver/bootstrap/driver_gen2.exe" \
           PGY_SELFHOST_FIXED_POINT_DRIVER_RECEIPT="$PWD/.tmp/self_hosted/driver/bootstrap/driver_gen2.fixed-point.receipt" \
           make self-host-driver-bootstrap-full-test-smoke \
-            self-host-direct-mir-legacy-intent-program-llvm-test-smoke \
-            self-host-direct-mir-composite-intent-program-llvm-test-smoke \
-            self-host-direct-mir-nested-intent-program-llvm-test-smoke \
+            self-host-intent-program-execution-test-smoke \
+            self-host-intent-program-mir-refusal-test-smoke \
             self-host-driver-source-c-execution-action-test-smoke \
             self-host-installed-driver-cli-mode-test-smoke
           PGY_BIN="$PWD/bin/pgy" PGY_SELF_DRIVER_BIN="$PWD/bin/pgy-self-driver" \

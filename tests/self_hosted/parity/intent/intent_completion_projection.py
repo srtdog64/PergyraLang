@@ -9,7 +9,6 @@ import copy
 import hashlib
 import json
 from pathlib import Path
-import re
 import subprocess
 import tempfile
 
@@ -62,11 +61,12 @@ def main():
             "tests/self_hosted/parity/fixture/intent_step_plan_probe.pgy", relative(probe_c)],
            "step-plan-probe-emit")
     compile_c(probe_c, probe, "step-plan-probe-compile")
-    nested_gate = (root / "tests/self_hosted/parity/direct_mir/direct_mir_nested_intent_program_llvm_owner.sh").read_text(encoding="utf-8")
-    nested_match = re.search(r"<<'EXPECTED'\n(.*?)\nEXPECTED", nested_gate, re.S)
-    if nested_match is None:
-        raise RuntimeError("nested Intent independent expected observation is missing")
-    nested_expected = nested_match.group(1) + "\n"
+    # The native compiler's run of the same source is the nested oracle.
+    nested_native = work / "nested-native.exe"
+    invoke([args.native, "--native-pipeline", "--backend=c",
+            "tests/self_hosted/parity/fixture/intent_priority_nested_observability.pgy",
+            "-o", relative(nested_native)], "nested-native-compile")
+    nested_expected = invoke([nested_native], "nested-native-run").stdout.decode().replace("\r\n", "\n")
 
     for producer in ("native", "self"):
         for case, expected in (("false", "false\n1\n1\n"),

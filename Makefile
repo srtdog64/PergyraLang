@@ -4646,20 +4646,15 @@ self-host-intent-observability-mir-identity-test-smoke: self-host-compiler
 	PGY_BIN="$(abspath $(PGY))" PGY_SELF_DRIVER_BIN="$(abspath $(SELF_HOST_DRIVER))" \
 		"$(BASH)" tests/self_hosted/parity/intent/intent_observability_mir_identity_owner.sh
 
-.PHONY: self-host-direct-mir-legacy-intent-program-llvm-test-smoke
-self-host-direct-mir-legacy-intent-program-llvm-test-smoke: $(PGY) self-host-compiler
+.PHONY: self-host-intent-program-execution-test-smoke
+self-host-intent-program-execution-test-smoke: $(PGY) self-host-compiler
 	PGY_BIN="$(abspath $(PGY))" PGY_SELF_DRIVER_BIN="$(abspath $(SELF_HOST_DRIVER))" \
-		"$(BASH)" tests/self_hosted/parity/direct_mir/direct_mir_legacy_intent_program_llvm_owner.sh
+		"$(BASH)" tests/self_hosted/parity/intent/intent_program_execution_owner.sh
 
-.PHONY: self-host-direct-mir-composite-intent-program-llvm-test-smoke
-self-host-direct-mir-composite-intent-program-llvm-test-smoke: $(PGY) self-host-compiler
+.PHONY: self-host-intent-program-mir-refusal-test-smoke
+self-host-intent-program-mir-refusal-test-smoke: $(PGY) self-host-compiler
 	PGY_BIN="$(abspath $(PGY))" PGY_SELF_DRIVER_BIN="$(abspath $(SELF_HOST_DRIVER))" \
-		"$(BASH)" tests/self_hosted/parity/direct_mir/direct_mir_composite_intent_program_llvm_owner.sh
-
-.PHONY: self-host-direct-mir-nested-intent-program-llvm-test-smoke
-self-host-direct-mir-nested-intent-program-llvm-test-smoke: $(PGY) self-host-compiler
-	PGY_BIN="$(abspath $(PGY))" PGY_SELF_DRIVER_BIN="$(abspath $(SELF_HOST_DRIVER))" \
-		"$(BASH)" tests/self_hosted/parity/direct_mir/direct_mir_nested_intent_program_llvm_owner.sh
+		"$(BASH)" tests/self_hosted/parity/intent/intent_program_mir_refusal_owner.sh
 
 self-host-progress-metric-test-smoke:
 	"$(BASH)" tests/self_hosted/gates/self_host_progress_metric_smoke.sh
