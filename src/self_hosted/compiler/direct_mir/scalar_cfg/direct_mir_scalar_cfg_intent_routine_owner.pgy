@@ -14,10 +14,13 @@ import "direct_mir_scalar_cfg_program_expression_row_readiness_owner.pgy";
 import "direct_mir_scalar_cfg_program_routine_admission_schema_owner.pgy";
 
 // One checked phase of one step; a false value takes its rejection block.
+// `graph` is the position of its predicate among the routine's graphs, which
+// hold each graph once; `occurrence` is that predicate's source row.
 struct DirectMirScalarCfgIntentCheck {
     let step: Int;
     let phase: String;
-    let graph: DirectMirScalarCfgIntentExpressionGraph;
+    let graph: Int;
+    let occurrence: Int;
 }
 
 func DirectMirScalarCfgIntentAppendBoolLocal(
@@ -74,8 +77,19 @@ func DirectMirScalarCfgIntentAppendRoutine(
             "intent_check", routine, -1, intent_plan.phases.success_row, signature.name);
     }
     let local_start: Int = ArrayLength(storage.values.local_names);
+    // Graphs land in their final order: priority, admission, then each step's
+    // call, participant and checks; later ones follow the step blocks.
+    var graphs: Array<DirectMirScalarCfgIntentExpressionGraph> = [];
+    var priority_graph: Int = -1;
+    if priority.valid {
+        priority_graph = 0;
+        ArrayPush(graphs, priority.graph);
+    }
+    let admitted_graph: Int = ArrayLength(graphs);
+    ArrayPush(graphs, DirectMirScalarCfgIntentBoolGraph(
+        input.index.instruction_facts.global_start, local_start, ""));
     var steps: Array<DirectMirScalarCfgIntentStep> = [];
-    var calls: Array<DirectMirScalarCfgIntentExpressionGraph> = [];
+    var calls: Array<Int> = [];
     var outcome_locals: Array<Int> = [];
     var check_counts: Array<Int> = [];
     var checks: Array<DirectMirScalarCfgIntentCheck> = [];
@@ -110,12 +124,16 @@ func DirectMirScalarCfgIntentAppendRoutine(
                     "intent_step", routine, -1, step.on_row, signature.name);
                 break;
             }
-            ArrayPush(calls, child.graph);
-            ArrayPush(checks, DirectMirScalarCfgIntentCheck(
-                ordinal, "intent", DirectMirScalarCfgIntentBoolGraph(step.on_row, outcome_local, "")));
+            ArrayPush(calls, ArrayLength(graphs));
+            ArrayPush(graphs, child.graph);
+            ArrayPush(checks, DirectMirScalarCfgIntentCheck(ordinal, "intent", ArrayLength(graphs), step.on_row));
+            ArrayPush(graphs, DirectMirScalarCfgIntentBoolGraph(step.on_row, outcome_local, ""));
         } else {
-            ArrayPush(calls, DirectMirScalarCfgIntentPlacedCallGraph(
+            ArrayPush(calls, ArrayLength(graphs));
+            ArrayPush(graphs, DirectMirScalarCfgIntentPlacedCallGraph(
                 step.on_row, step.callable, step.arguments, step.placement, signature, callee.return_type));
+            ArrayPush(graphs, DirectMirScalarCfgIntentExpressionGraph(step.on_row,
+                [DirectMirScalarCfgIntentParameterNode(signature, step.placement.subject_parameter)]));
         }
         // A child's verdict local is not a source name its clauses can read.
         var clause_local: Int = outcome_local;
@@ -134,7 +152,8 @@ func DirectMirScalarCfgIntentAppendRoutine(
                         "intent_check", routine, -1, row, signature.name);
                     break;
                 }
-                ArrayPush(checks, DirectMirScalarCfgIntentCheck(ordinal, name, clause.graph));
+                ArrayPush(checks, DirectMirScalarCfgIntentCheck(ordinal, name, ArrayLength(graphs), clause.graph.occurrence));
+                ArrayPush(graphs, clause.graph);
             }
             phase = phase + 1;
         }
@@ -152,7 +171,6 @@ func DirectMirScalarCfgIntentAppendRoutine(
     var values: DirectMirScalarCfgProgramValueStorage = storage.values;
     var operations: DirectMirScalarCfgProgramOperationStorage = storage.operations;
     var blocks: DirectMirScalarCfgProgramBlockStorage = storage.blocks;
-    var graphs: Array<DirectMirScalarCfgIntentExpressionGraph> = [];
     let expression_start: Int = ArrayLength(expressions.graph_roots);
     let block_start: Int = ArrayLength(blocks.succ_true);
     let value_start: Int = ArrayLength(values.value_names);
@@ -168,20 +186,13 @@ func DirectMirScalarCfgIntentAppendRoutine(
     let rejection_block: Int = success_block + 2;
     values = DirectMirScalarCfgIntentAppendBoolLocal(
         values, "_pgy_intent_admitted", signature.source_syntax_id, 0, block_start);
-    var priority_graph: Int = -1;
-    if priority.valid {
-        priority_graph = expression_start;
-        ArrayPush(graphs, priority.graph);
-    }
+    if priority_graph >= 0 { priority_graph = expression_start + priority_graph; }
     var concurrent: String = "";
     if mode == "concurrent" { concurrent = "concurrent"; }
     operations = DirectMirScalarCfgProgramOperationsAppendLabeledExpression(
         operations, DirectMirScalarCfgOpIntentEnter(), value_start, priority_graph, -1, concurrent, "");
-    let admitted_graph: Int = expression_start + ArrayLength(graphs);
-    ArrayPush(graphs, DirectMirScalarCfgIntentBoolGraph(
-        input.index.instruction_facts.global_start, local_start, ""));
     blocks = DirectMirScalarCfgProgramBlocksAppend(
-        blocks, block_start + 1, success_block + 1, op_start, 1, admitted_graph, -1);
+        blocks, block_start + 1, success_block + 1, op_start, 1, expression_start + admitted_graph, -1);
 
     var block: Int = block_start + 1;
     var check: Int = 0;
@@ -199,15 +210,12 @@ func DirectMirScalarCfgIntentAppendRoutine(
             values = DirectMirScalarCfgIntentAppendBoolLocal(
                 values, result_name, signature.source_syntax_id, ordinal + 1, block);
         }
-        let call_graph: Int = expression_start + ArrayLength(graphs);
-        ArrayPush(graphs, calls[ordinal]);
+        let call_graph: Int = expression_start + calls[ordinal];
         var participant: Int = -1;
         var kind: Int = DirectMirScalarCfgOpIntentChildStep();
         if !step.child {
             kind = DirectMirScalarCfgOpIntentStep();
             participant = call_graph + 1;
-            ArrayPush(graphs, DirectMirScalarCfgIntentExpressionGraph(step.on_row,
-                [DirectMirScalarCfgIntentParameterNode(signature, step.placement.subject_parameter)]));
         }
         var condition_start: Int = ArrayLength(operations.kinds);
         var condition_ops: Int = 1;
@@ -215,8 +223,7 @@ func DirectMirScalarCfgIntentAppendRoutine(
             operations, kind, result, call_graph, participant, step.name, step.actor_alias);
         var remaining: Int = check_counts[ordinal];
         while remaining > 0 {
-            let predicate: Int = expression_start + ArrayLength(graphs);
-            ArrayPush(graphs, checks[check].graph);
+            let predicate: Int = expression_start + checks[check].graph;
             var next: Int = block + 1;
             blocks = DirectMirScalarCfgProgramBlocksAppend(
                 blocks, next, rejection_block + check, condition_start, condition_ops, predicate, -1);
@@ -275,7 +282,7 @@ func DirectMirScalarCfgIntentAppendRoutine(
         operations = DirectMirScalarCfgProgramOperationsAppendExpression(
             operations, DirectMirScalarCfgOpIntentLeave(), -1, -1, -1);
         let result_graph: Int = expression_start + ArrayLength(graphs);
-        ArrayPush(graphs, DirectMirScalarCfgIntentBoolGraph(checks[check].graph.occurrence, -1, "false"));
+        ArrayPush(graphs, DirectMirScalarCfgIntentBoolGraph(checks[check].occurrence, -1, "false"));
         blocks = DirectMirScalarCfgProgramBlocksAppend(
             blocks, -1, -1, first, ArrayLength(operations.kinds) - first, -1, result_graph);
         check = check + 1;
