@@ -175,8 +175,13 @@ PGY_CALL_HANDOFF_DIVERGENCE(SELF_UNPROVED_EFFECT_NOT_MOVING, SELF_HOST, PROJECTI
  * - The constructor hand-off owner does not read the element axis: a
  *   borrowed-literal input is handed to an owned field (S0 cause 2a, 15 rows;
  *   the 9 callee-side rows of cause 2b need the revised S4).
- * - A binding given to two constructor inputs takes no Clone at the earlier
- *   input, so every input is USED_AGAIN and none is handed off (S0 cause 4).
+ * - A binding given to two constructor inputs takes a Clone at an input
+ *   that a later statement's input follows, and at a later argument of the
+ *   same call; an input already copied takes the binding from neither (S0
+ *   cause 4). An input a loop reaches again before the later one takes
+ *   none: every input is USED_AGAIN and none is handed off. Native also
+ *   copies the last input when the binding is read after it (the later-use
+ *   Clone, SELF_LATER_USE_NOT_READ).
  * - A named-field struct literal is not a constructor input (S0 cause 5). */
 PGY_CALL_HANDOFF_DIVERGENCE(SELF_UNPROVED_REFUSED_AT_ENTRY, SELF_HOST, INPUT, S5)
 PGY_CALL_HANDOFF_DIVERGENCE(SELF_LATER_USE_NOT_READ, SELF_HOST, INPUT, S5)

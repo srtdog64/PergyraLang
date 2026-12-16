@@ -356,6 +356,28 @@ func Main() -> Int {
     return 0;
 }
 EOF
+# One Array<String> local given to three constructors. Each input that a
+# later one follows (in the same statement list, or after the `if` holding
+# it) lands a copy, as native's move owner does, and the last input takes
+# the local. The driver at d646852be lands no copy and refuses it on both
+# direct legs with `constructor input has no hand-off fact`.
+cat >"$WORK_DIR/constructor_inputs_reused_landed.pgy" <<'EOF'
+struct Rows { names: Array<String>; }
+
+func Main() -> Int {
+    var names: Array<String> = [];
+    ArrayPushOwnedString(names, Concat("a", "b"));
+    let first: Rows = Rows(names);
+    let total: Int = ArrayLength(first.names);
+    if total > 0 {
+        let second: Rows = Rows(names);
+        Log(second.names[0]);
+    }
+    let third: Rows = Rows(names);
+    Log(total + ArrayLength(third.names));
+    return 0;
+}
+EOF
 # A copy selected inside a binary condition: the MIR lane writes the root in
 # one pair of parentheses, `(a && F(xs[i]).ok)`, and the landing keeps them.
 cat >"$WORK_DIR/binary_condition_argument_landed.pgy" <<'EOF'
@@ -472,6 +494,7 @@ PY
 }
 for stem in $STEMS $RECORD_STEMS nested_record_landed explicit_record_clone owned_field_copy_set \
     explicit_map_clone explicit_bool_clone_return explicit_clone_member_push explicit_clone_owned_push sorted_result_landed \
+    constructor_inputs_reused_landed \
     binary_condition_argument_landed literal_record_elements_one_storage member_written_before_constructor_part \
     text_and_rows_in_two_parts unshared_text_record_parts unshared_temporary_class_parts unshared_wide_record_parts; do
     produce_landed_mir "$stem"
@@ -481,13 +504,14 @@ for stem in $STEMS $RECORD_STEMS nested_record_landed explicit_record_clone owne
             -o "$WORK_REL/$stem.direct.$suffix") >"$WORK_DIR/$stem.direct-$backend.out" 2>&1 ||
             fail "$stem direct $backend failed: $(grep -m1 -o 'CODEGEN ERROR.*' "$WORK_DIR/$stem.direct-$backend.out")"
     done
-    # The four collection cases have complete source and result recipes.
+    # The five collection cases have complete source and result recipes.
     leak_check=0
     case "$stem" in
         explicit_map_clone) leak_check=1; printf '1\n2\n' >"$WORK_DIR/$stem.expected" ;;
         explicit_bool_clone_return) leak_check=1; printf 'false\ntrue\n' >"$WORK_DIR/$stem.expected" ;;
         explicit_clone_member_push) leak_check=1; printf '4\nseed\n' >"$WORK_DIR/$stem.expected" ;;
         explicit_clone_owned_push) leak_check=1; printf 'row2\n4\nseed\n' >"$WORK_DIR/$stem.expected" ;;
+        constructor_inputs_reused_landed) leak_check=1; printf 'ab\n2\n' >"$WORK_DIR/$stem.expected" ;;
     esac
     [[ "$leak_check" == 0 ]] || cmp -s "$WORK_DIR/$stem.expected" "$WORK_DIR/$stem.native.run" ||
         fail "$stem native behavior differs from the expected copy"

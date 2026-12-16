@@ -13,9 +13,12 @@
 // issued only when the input is the binding's single definition handed once:
 // - a Clone landed at the input copies it instead (a fresh value), and the
 //   local stays live;
-// - a binding given to two constructor inputs would reach two records: each
-//   input is used again, and none takes a Clone here (divergence
-//   SELF_CONSTRUCTOR_TWICE_NOT_COPIED);
+// - a binding given to two constructor inputs would reach two records: an
+//   input that a later one follows, or a later argument of the call whose
+//   earlier argument takes the binding, takes a Clone (the rule's
+//   CLONE_ARGUMENT, landed where native's move owner lands it); an input
+//   another owner already copies competes with neither; a Clone site is
+//   ONCE and the one input left can take the binding;
 // - a binding with another definition or a member-move row keeps its row;
 // - a row the release plan already retired keeps `retired` (divergence
 //   SELF_RETIRED_CONSTRUCTOR_INPUT_KEPT, a row of the rule);
@@ -33,6 +36,76 @@ import "ast_collection_formal_descriptor_retention_owner.pgy";
 import "ast_collection_ownership_verdict_schema_owner.pgy";
 import "../call_handoff_rule_projection_owner.pgy";
 import "ast_collection_call_handoff_ledger_owner.pgy";
+import "ast_collection_exclusive_compiler_clone_owner.pgy";
+
+// Whether another constructor input of the same definition takes the local
+// instead of `input`: an earlier argument of the same call (native copies
+// the later argument), or an input inside a statement that follows, in some
+// enclosing block, the statement holding `input`. Branches of one `if` or
+// `match` share no block, so neither follows the other. An input already
+// selected for a copy takes no local and so takes none from `input`.
+func SemanticAstCollectionConstructorInputFollowed(
+    ref artifact: AstTreeArtifact, ref inputs: SemanticAstCollectionConstructorFieldInputs, input: Int,
+    ref clones: Array<Int>
+) -> Bool {
+    let site: Int = inputs.syntax_ids[input];
+    var later: Int = 0;
+    while later < ArrayLength(inputs.binding_ids) {
+        if later != input && inputs.binding_ids[later] == inputs.binding_ids[input] &&
+            inputs.function_ids[later] == inputs.function_ids[input] &&
+            inputs.definition_rows[later] == inputs.definition_rows[input] &&
+            !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(clones, inputs.argument_nodes[later]) {
+            if inputs.syntax_ids[later] == site {
+                if inputs.call_nodes[later] == inputs.call_nodes[input] &&
+                    inputs.ordinals[later] < inputs.ordinals[input] { return true; }
+            } else if SemanticAstCollectionStatementFollows(artifact, site, inputs.syntax_ids[later],
+                    inputs.function_ids[input]) { return true; }
+        }
+        later = later + 1;
+    }
+    return false;
+}
+
+// A statement of an enclosing block that holds `later` follows `earlier`
+// when no return, fail, exit, break or continue of that block, or of an
+// inner block holding `earlier`, comes between them. A break or continue is
+// refused here, not followed out of its loop.
+func SemanticAstCollectionStatementFollows(ref artifact: AstTreeArtifact, earlier: Int, later: Int, function_id: Int) -> Bool {
+    var held: Int = earlier;
+    var remaining: Int = artifact.count;
+    while held > function_id && remaining > 0 {
+        let block: Option<Int> = TypedAstArenaParentId(artifact.arena, held);
+        if !IsSome(block) { return false; }
+        let kind: Int = artifact.arena.kinds[UnwrapOption(block)];
+        if kind == TypedAstKindBlockTag() || kind == TypedAstKindBodyTag() {
+            var statement: Int = later;
+            var depth: Int = artifact.count;
+            var sibling: Int = -1;
+            while statement > UnwrapOption(block) && depth > 0 {
+                let above: Option<Int> = TypedAstArenaParentId(artifact.arena, statement);
+                if !IsSome(above) { depth = 0; }
+                else if UnwrapOption(above) == UnwrapOption(block) { sibling = statement; depth = 0; }
+                else { statement = UnwrapOption(above); depth = depth - 1; }
+            }
+            var limit: Int = later;
+            if sibling > held { limit = sibling; }
+            var between: Int = held;
+            while between < limit {
+                if between == held || IsSome(TypedAstArenaParentId(artifact.arena, between)) &&
+                        UnwrapOption(TypedAstArenaParentId(artifact.arena, between)) == UnwrapOption(block) {
+                    if SemanticAstCollectionEffectSiteTerminatesFlow(artifact, between) ||
+                        artifact.arena.kinds[between] == TypedAstKindBreakStmtTag() ||
+                        artifact.arena.kinds[between] == TypedAstKindContinueStmtTag() { return false; }
+                }
+                between = between + 1;
+            }
+            if sibling > held { return true; }
+        }
+        held = UnwrapOption(block);
+        remaining = remaining - 1;
+    }
+    return false;
+}
 
 func SemanticAstCollectionConstructorHandOffApply(
     ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
@@ -42,7 +115,20 @@ func SemanticAstCollectionConstructorHandOffApply(
     inout call_handoff: SemanticAstCollectionCallHandoffLedger,
     inout verdict: SemanticAstCollectionOwnershipVerdict
 ) -> Void {
+    var clones: Array<Int> = verdict.compiler_clone_expression_node_ids;
     var input: Int = 0;
+    while input < ArrayLength(call_effects.constructor_inputs.binding_ids) {
+        let producer: Int = call_effects.constructor_inputs.producer_kinds[input];
+        if (producer == 1 || producer == 3) && call_effects.constructor_inputs.binding_ids[input] > 0 &&
+            call_effects.constructor_inputs.definition_rows[input] >= 0 &&
+            !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(clones, call_effects.constructor_inputs.argument_nodes[input]) &&
+            SemanticAstCollectionConstructorInputFollowed(artifact, call_effects.constructor_inputs, input, clones) {
+            SemanticAstCollectionExclusiveSelectCompilerCloneNode(clones, call_effects.constructor_inputs.argument_nodes[input]);
+        }
+        input = input + 1;
+    }
+    verdict.compiler_clone_expression_node_ids = clones;
+    input = 0;
     while input < ArrayLength(call_effects.constructor_inputs.binding_ids) {
         let binding_id: Int = call_effects.constructor_inputs.binding_ids[input];
         let definition: Int = call_effects.constructor_inputs.definition_rows[input];
@@ -61,13 +147,16 @@ func SemanticAstCollectionConstructorHandOffApply(
             candidate = candidate + 1;
         }
         // One record takes the binding: a second input of the same binding
-        // would hand the same storage to two records.
+        // would hand the same storage to two records. An input a Clone
+        // copies hands over the copy and is not counted.
         var inputs_of_binding: Int = 0;
         candidate = 0;
         while row >= 0 && candidate < ArrayLength(call_effects.constructor_inputs.binding_ids) {
             if call_effects.constructor_inputs.binding_ids[candidate] == binding_id &&
                 call_effects.constructor_inputs.function_ids[candidate] ==
-                    call_effects.constructor_inputs.function_ids[input] {
+                    call_effects.constructor_inputs.function_ids[input] &&
+                !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(verdict.compiler_clone_expression_node_ids,
+                    call_effects.constructor_inputs.argument_nodes[candidate]) {
                 inputs_of_binding = inputs_of_binding + 1;
             }
             candidate = candidate + 1;
@@ -96,7 +185,7 @@ func SemanticAstCollectionConstructorHandOffApply(
         var origin: Int = SemanticCallHandoffOriginLocal();
         if landed { origin = SemanticCallHandoffOriginFresh(); }
         var later: Int = SemanticCallHandoffLaterUsedAgain();
-        if once && inputs_of_binding == 1 { later = SemanticCallHandoffLaterOnce(); }
+        if once && (landed || inputs_of_binding == 1) { later = SemanticCallHandoffLaterOnce(); }
         var divergences: Int = 0;
         if row >= 0 && row < ArrayLength(verdict.element_ownerships) &&
             verdict.element_ownerships[row] == SemanticAstCollectionOwnershipRetired() {

@@ -6,8 +6,7 @@
 # in semantic, as native does), a local handed to a
 # callee that grows it without a hand-off fact (through an alias whose formal
 # is read after it grew, or with an element the self-host cannot classify), a
-# local given to two records or
-# to a record in a loop that does not declare it, and an alias of an inout
+# local given to a record in a loop that does not declare it, and an alias of an inout
 # member that grows in place, and a record lent to a ref formal beside an
 # inout output that may keep its Strings are refused with no artifact; none is
 # released from its operation shape. A local the semantic verdict hands to a record
@@ -16,6 +15,9 @@
 # --mir-json route too; with the hand-off removed, or forged onto a member move,
 # the route refuses it. A callee that reads a member of a record it is given
 # by value releases nothing, so the caller's record releases it once.
+# A local given to two records is copied at the first, which a later input
+# follows, as native's move owner copies it; the second record takes the
+# local, so each record releases its own storage once.
 # A local handed again on every loop iteration to a callee that grows it is
 # copied where the call takes it: the self-host MIR carries that compiler
 # Clone landing, so the callee grows the copy and the program runs.
@@ -132,8 +134,8 @@ func Main() -> Int {
     return ArrayLength(facts.types);
 }
 EOF
-# One local given to two records: no record takes it, and releasing it
-# frees what both records still hold.
+# One local given to two records: the first takes a copy, the second the
+# local. Before the copy landed no record took it, and the route refused it.
 cat >"$WORK_DIR/constructor_twice.pgy" <<'EOF'
 struct Rows { names: Array<String>; }
 func Main() -> Void {
@@ -332,6 +334,7 @@ func Main() -> Void {
 EOF
 printf '1\n' >"$WORK_DIR/formal_member_read.expected"
 printf '1\n' >"$WORK_DIR/constructor_handoff.expected"
+printf '2\n' >"$WORK_DIR/constructor_twice.expected"
 : >"$WORK_DIR/grown_record.expected"
 # The Pair takes `first` and the function also returns it: the Pair's release
 # and the caller's would free one Array<Int> storage twice.
@@ -419,7 +422,6 @@ refuse alias_owned_element --emit-c c "$SHARED"
 refuse alias_owned_element --emit-llvm ll "$SHARED"
 # A program with a struct takes the round-trip C route, which copies instead;
 # only the LLVM leg reaches the direct MIR cleanup.
-refuse constructor_twice --emit-llvm ll "$NO_HANDOFF"
 refuse constructor_loop --emit-llvm ll "$NO_HANDOFF"
 refuse lent_beside_inout --emit-llvm ll "$LENT_INOUT"
 refuse record_then_return --emit-llvm ll "$TAKEN"
@@ -458,6 +460,7 @@ for backend in c llvm; do
     run_admitted grown_handoff "$backend" 0
     run_admitted alias_other_formal "$backend" 0
     run_admitted grown_loop "$backend" 0
+    run_admitted constructor_twice "$backend" 0
 done
 
 # Native MIR into the installed backend (--mir-json): the native semantic
