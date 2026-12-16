@@ -279,7 +279,10 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
                         DirectMirScalarProgramArrayTransformNodeReady(plan.program.expressions, node) {
                         // A discarded transform observes the existing descriptor;
                         // retaining it requires a separate transfer proof.
-                    } else if !DirectMirOwnedLocalBorrowingNode(kind) && call_carriage == "" {
+                    } else if !DirectMirOwnedLocalBorrowingNode(kind) && call_carriage == "" && !(edge == 1 && kind == DirectMirScalarProgramExprRuntimeValueCall() &&
+                        CompilerRuntimeValueCallCopiesStringOperand(plan.program.expressions.node_runtime_call_abi_ids[node])) {
+                        // Any other use may keep the value. A builder append, excluded
+                        // above, copies the text it reads and keeps no pointer to it.
                         blocked[origins[child]] = true;
                     }
                 }
@@ -398,6 +401,10 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
                         plan, definitions, blocked, result_recipes,
                         result_parameter_ordinals, moved_formals, routine,
                         plan.program.expressions.graph_roots[graph], false, 0, frames, local_origins, release);
+                }
+                if recipe < 0 && plan.local_types[local_row] == CompilerAbiLayoutStringTypeName() {
+                    let held: Int = DirectMirScalarProgramStringFormalAllocatorOrdinal(plan, plan.program.expressions.graph_roots[graph], routine);
+                    if held >= 0 { recipe = DirectMirOwnedStorageReleaseAppendAllocatorText(release, held); }
                 }
                 if recipe >= 0 { modes[local_row] = release.modes[recipe]; local_recipes[local_row] = recipe; }
             }

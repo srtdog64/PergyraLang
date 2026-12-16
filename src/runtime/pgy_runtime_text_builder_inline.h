@@ -167,4 +167,21 @@ pgy_text_builder_drop(PgyTextBuilder *builder)
 #endif
 
 
+/* Text finished into `allocator` goes back to it after its last reader: a
+ * pool records the release and keeps the bytes until it is destroyed; any
+ * other allocator frees the buffer. NULL is text that was never assigned. */
+PGY_RT_DECL void
+pgy_text_builder_release_text(PgyAllocator *allocator, char *text)
+
+#ifndef PGY_RUNTIME_DECLS_ONLY
+{
+    if (text == NULL)
+        return;
+    pgy_free(allocator, text, strlen(text) + 1);
+}
+#else
+;
+#endif
+
+
 #endif /* PGY_RUNTIME_TEXT_BUILDER_INLINE_H */

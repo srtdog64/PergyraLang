@@ -11,7 +11,8 @@ func DirectMirOwnedStorageReleaseMerge(inout release: DirectMirOwnedStorageRelea
     left: Int, right: Int) -> Int {
     if left == right { return left; }
     if left < 0 || right < 0 || release.types[left] != release.types[right] ||
-        release.child_counts[left] != release.child_counts[right] { return -1; }
+        release.child_counts[left] != release.child_counts[right] ||
+        release.allocator_ordinals[left] != release.allocator_ordinals[right] { return -1; }
     if release.modes[left] != release.modes[right] {
         if release.modes[left] == 5 && release.empty_string_arrays[left] && release.modes[right] == 6 { return right; }
         if release.modes[right] == 5 && release.empty_string_arrays[right] && release.modes[left] == 6 { return left; }

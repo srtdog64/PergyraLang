@@ -1,13 +1,25 @@
 // Stress 16: one routine finishes text into the allocator its caller passes.
 // A local result lane gives the caller heap text it must free; a pool keeps
 // its text until AllocatorDestroy, so freeing that text would crash. Each
-// iteration calls the routine with both. A fresh String appended to a text
-// builder is freed once the append has copied it; a route that freed it
-// before the append, or kept it, shows up under ASan and LSan.
-func Quoted(value: String, allocator: Allocator) -> String {
-    let output: TextBuilder = TextBuilderNew(StringLength(value) + 3);
-    TextBuilderAppend(output, "<");
+// iteration calls the routine with both. Quoted also finishes an inner text
+// into the same allocator and appends it: that text goes back to the
+// allocator after its last append. A fresh String appended to a text builder
+// is freed once the append has copied it; a route that freed either text
+// before its last reader, or kept it, shows up under ASan and LSan.
+func Bracketed(value: String, allocator: Allocator) -> String {
+    let output: TextBuilder = TextBuilderNew(StringLength(value) + 2);
+    TextBuilderAppend(output, "[");
     TextBuilderAppend(output, Substring(value, 0, StringLength(value)));
+    TextBuilderAppend(output, "]");
+    let text: String = TextBuilderFinish(output, allocator);
+    return text;
+}
+
+func Quoted(value: String, allocator: Allocator) -> String {
+    let inner: String = Bracketed(value, allocator);
+    let output: TextBuilder = TextBuilderNew(StringLength(inner) + 2);
+    TextBuilderAppend(output, "<");
+    TextBuilderAppend(output, inner);
     TextBuilderAppend(output, ">");
     let text: String = TextBuilderFinish(output, allocator);
     return text;

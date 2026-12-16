@@ -100,7 +100,8 @@ if command -v llvm-nm >/dev/null 2>&1; then
     for symbol in pgy_text_builder_new_export \
                   pgy_text_builder_append_export \
                   pgy_text_builder_finish_export \
-                  pgy_text_builder_drop_export; do
+                  pgy_text_builder_drop_export \
+                  pgy_text_builder_release_text_export; do
         if ! printf '%s\n' "$SYMBOLS" | grep -Eq " T ${symbol}$"; then
             echo "build_runtime_bc: ERROR: missing TextBuilder export '$symbol'" >&2
             exit 1

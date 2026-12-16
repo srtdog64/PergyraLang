@@ -30,4 +30,10 @@ pgy_text_builder_drop_export(PgyTextBuilder *builder)
     pgy_text_builder_drop(builder);
 }
 
+void
+pgy_text_builder_release_text_export(PgyAllocator *allocator, char *text)
+{
+    pgy_text_builder_release_text(allocator, text);
+}
+
 #endif /* PGY_RUNTIME_LIB_TEXT_BUILDER_EXPORTS_H */

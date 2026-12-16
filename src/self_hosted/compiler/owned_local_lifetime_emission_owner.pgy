@@ -8,6 +8,7 @@ import "direct_mir/scalar_program/direct_mir_scalar_program_logical_record_array
 import "direct_mir/scalar_program/direct_mir_scalar_program_payload_enum_type_name_owner.pgy";
 import "../codegen/runtime_abi/hashmap_runtime_owner.pgy";
 import "../codegen/runtime_abi/hashmap_llvm_runtime_owner.pgy";
+import "../codegen/runtime_abi/text_builder_runtime_owner.pgy";
 import "owned_element_collection_release_owner.pgy";
 import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_region_scope_owner.pgy";
 import "direct_mir/direct_mir_identity_cell_projection_owner.pgy";
@@ -21,6 +22,7 @@ func DirectMirOwnedLocalCRelease(ref plan: DirectMirScalarCfgGraphPlan,
         return DirectMirOwnedArrayStringModeCRelease(value, selector);
     }
     if mode == 1 { return "    free((void *)" + value + ");\n"; }
+    if mode == DirectMirOwnedStorageAllocatorTextRecipe() { return "    " + TextBuilderRuntimeCReleaseTextFn() + "(&pgy_param_" + ToString(release.allocator_ordinals[recipe]) + ", (char *)" + value + ");\n"; }
     if mode == 2 || mode == 3 {
         let layout: DirectMirArrayStorageLayoutContract = DirectMirArrayStorageLayoutContractFact();
         if !DirectMirArrayStorageLayoutContractReady(layout) { Die("owned Array C storage layout is missing"); }
@@ -44,15 +46,12 @@ func DirectMirOwnedLocalCRelease(ref plan: DirectMirScalarCfgGraphPlan,
     }
     if mode == DirectMirOwnedStorageElementCollectionRecipe() { return DirectMirOwnedElementCollectionCRelease(type_name, value); }
     if mode == 8 {
-        let enum_row: Int = DirectMirScalarProgramReferencedEnumRow(
-            plan.program.referenced_enum, type_name);
-        if enum_row < 0 ||
-            plan.program.referenced_enum.payload_flags[enum_row] != 1 {
+        let enum_row: Int = DirectMirScalarProgramReferencedEnumRow(plan.program.referenced_enum, type_name);
+        if enum_row < 0 || plan.program.referenced_enum.payload_flags[enum_row] != 1 {
             Die("owned payload-enum C cleanup type is invalid");
         }
         var output: String = "    switch (" + value + ".tag) {\n";
-        var child: Int = 0;
-        var ordinal: Int = 0;
+        var child: Int = 0; var ordinal: Int = 0;
         while ordinal < plan.program.referenced_enum.variant_counts[enum_row] {
             let variant: Int =
                 plan.program.referenced_enum.variant_starts[enum_row] + ordinal;
@@ -107,6 +106,8 @@ func DirectMirOwnedLocalLlvmRelease(ref plan: DirectMirScalarCfgGraphPlan,
     if mode == 1 {
         return "  " + prefix + " = load ptr, ptr " + address + "\n  call void @free(ptr " + prefix + ")\n";
     }
+    if mode == DirectMirOwnedStorageAllocatorTextRecipe() { return "  " + prefix + " = load ptr, ptr " + address + "\n  call void @" +
+        TextBuilderRuntimeLlvmReleaseTextFn() + "(ptr %pgy.param." + ToString(release.allocator_ordinals[recipe]) + ".runtime, ptr " + prefix + ")\n"; }
     if mode == 2 || mode == 3 {
         var llvm_type: String = "%pgy.array.int";
         if mode == 3 { llvm_type = "%pgy.array.bool"; }

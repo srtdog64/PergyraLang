@@ -13,6 +13,7 @@ func TextBuilderRuntimeCNewFn() -> String { return "pgy_text_builder_new"; }
 func TextBuilderRuntimeCAppendFn() -> String { return "pgy_text_builder_append"; }
 func TextBuilderRuntimeCFinishFn() -> String { return "pgy_text_builder_finish"; }
 func TextBuilderRuntimeCDropFn() -> String { return "pgy_text_builder_drop"; }
+func TextBuilderRuntimeCReleaseTextFn() -> String { return "pgy_text_builder_release_text"; }
 
 // LLVM consumes the same logical runtime-value rows through pointer-oriented
 // exports.  These are target spellings, not a second operation registry.
@@ -36,4 +37,7 @@ func TextBuilderRuntimeLlvmFinishFn() -> String {
 }
 func TextBuilderRuntimeLlvmDropFn() -> String {
     return "pgy_text_builder_drop_export";
+}
+func TextBuilderRuntimeLlvmReleaseTextFn() -> String {
+    return "pgy_text_builder_release_text_export";
 }

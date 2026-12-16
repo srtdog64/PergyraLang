@@ -82,7 +82,7 @@ func DirectMirOwnedLocalInitialization(ref plan: DirectMirScalarCfgGraphPlan,
             }
         }
         // Other owned representations already use aggregate zero initialization.
-        if lifetime.local_modes[row] == 1 {
+        if lifetime.local_modes[row] == 1 || lifetime.local_modes[row] == DirectMirOwnedStorageAllocatorTextRecipe() {
             if llvm { output = output + "  store ptr null, ptr %pgy.local.${row}\n"; }
             else { output = output + "    pgy_local_${row} = NULL;\n"; }
         }

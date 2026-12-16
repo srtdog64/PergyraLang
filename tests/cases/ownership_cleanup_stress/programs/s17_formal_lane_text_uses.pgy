@@ -1,0 +1,73 @@
+// Stress 17: text a routine finishes into its caller's allocator, used in
+// ways that can keep it: pushed into an Array, stored in a record field,
+// passed to another finishing call, and returned whole. Each round runs once
+// with a result lane and once with a pool. Pool text must never reach
+// free(), and text a lane gives the caller must be freed once; a route that
+// frees either too early or twice shows up under ASan, and one that keeps
+// it shows up under LSan.
+struct Label {
+    text: String;
+}
+
+func Bracketed(value: String, allocator: Allocator) -> String {
+    let output: TextBuilder = TextBuilderNew(StringLength(value) + 2);
+    TextBuilderAppend(output, "[");
+    TextBuilderAppend(output, value);
+    TextBuilderAppend(output, "]");
+    let text: String = TextBuilderFinish(output, allocator);
+    return text;
+}
+
+func Collect(value: String, allocator: Allocator) -> Int {
+    var names: Array<String> = [];
+    let inner: String = Bracketed(value, allocator);
+    ArrayPush(names, inner);
+    return StringLength(names[0]) + StringLength(inner);
+}
+
+func Wrap(value: String, allocator: Allocator) -> Int {
+    let inner: String = Bracketed(value, allocator);
+    let label: Label = Label(inner);
+    return StringLength(label.text) + StringLength(inner);
+}
+
+func Pass(value: String, allocator: Allocator) -> String {
+    let inner: String = Bracketed(value, allocator);
+    return inner;
+}
+
+func Twice(value: String, allocator: Allocator) -> Int {
+    let first: String = Bracketed(value, allocator);
+    let second: String = Bracketed(first, allocator);
+    return StringLength(first) + StringLength(second);
+}
+
+func Run(allocator: Allocator) -> Int {
+    return Collect("a", allocator) + Wrap("bb", allocator) + Twice("c", allocator);
+}
+
+func HeapRound() -> Int {
+    let lane: Allocator = AllocatorResult();
+    let passed: String = Pass("dd", lane);
+    let total: Int = Run(lane);
+    AllocatorDestroy(lane);
+    return total + StringLength(passed);
+}
+
+func PoolRound() -> Int {
+    let pool: Allocator = AllocatorPool(256);
+    let total: Int = Run(pool);
+    AllocatorDestroy(pool);
+    return total;
+}
+
+func Main() -> Int {
+    var total: Int = 0;
+    var i: Int = 0;
+    while i < 50 {
+        total = total + HeapRound() + PoolRound();
+        i = i + 1;
+    }
+    Log(total);
+    return 0;
+}

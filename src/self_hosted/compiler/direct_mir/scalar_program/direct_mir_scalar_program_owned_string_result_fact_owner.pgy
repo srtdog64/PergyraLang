@@ -247,6 +247,38 @@ func DirectMirScalarProgramDirectCallReturnsOwnedString(
     return true;
 }
 
+// The value Allocator formal of `routine` whose allocator holds the text this
+// String node allocates, or -1: TextBuilderFinish into the formal, or a call
+// whose owned result needs exactly that one formal as its result lane. A
+// pool keeps such text; any other allocator gives it heap storage.
+func DirectMirScalarProgramStringFormalAllocatorOrdinal(
+    ref plan: DirectMirScalarCfgGraphPlan, node: Int, routine: Int
+) -> Int {
+    var allocator: Int = DirectMirScalarProgramTextBuilderFinishAllocator(plan, node);
+    if allocator < 0 && node >= 0 && node < ArrayLength(plan.program.expressions.node_kinds) &&
+        plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprDirectCall() {
+        let target: Int = plan.program.expressions.node_callable_rows[node];
+        if DirectMirScalarProgramStringResultKind(plan.string_results, target) !=
+                DirectMirScalarProgramStringResultOwned() { return -1; }
+        var ordinal: Int = -1;
+        var row: Int = 0;
+        while row < ArrayLength(plan.string_results.requirement_routines) {
+            if plan.string_results.requirement_routines[row] == target {
+                if ordinal >= 0 { return -1; }
+                ordinal = plan.string_results.requirement_ordinals[row];
+            }
+            row = row + 1;
+        }
+        if ordinal < 0 { return -1; }
+        allocator = DirectMirScalarProgramArgumentViewAt(plan.program.expressions,
+            DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node), ordinal);
+    }
+    let parameter: Int = DirectMirScalarProgramStringResultParameterRow(plan, allocator, routine);
+    if parameter < 0 || plan.routines.parameter_types[parameter] != "Allocator" ||
+        plan.routines.parameter_carriages[parameter] != "value" { return -1; }
+    return plan.program.expressions.node_parameter_ordinals[allocator];
+}
+
 // A copyable result lends on every return path: a String literal or a
 // value-carried String formal, valid at the call boundary. Collection storage
 // consumes only an immediate backend copy of it. A result that also allocates
