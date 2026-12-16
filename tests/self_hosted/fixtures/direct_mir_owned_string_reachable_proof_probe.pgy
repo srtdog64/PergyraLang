@@ -270,6 +270,12 @@ func Main() -> Void
         Log(ToString(OwnedResultProbeKind(layers, "borrowed-parameter") == lent));
         return;
     }
+    if args[1] == "copyable-borrowed-branch"
+    {
+        Log(ToString(OwnedResultProbeKind(layers, "borrowed-branch") ==
+            DirectMirScalarProgramStringResultMixed()));
+        return;
+    }
     if args[1] == "copyable-direct-cycle"
     {
         Log(ToString(OwnedResultProbeKind(layers, "direct-cycle") == lent));

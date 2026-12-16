@@ -1,0 +1,49 @@
+// Stress 18: String results that allocate on one return path and lend their
+// formal on another, pushed into an Array<String>. The producer cannot prove
+// such a result owned, so its push receipt names no source and the push
+// stores a copy. The copy must outlive the call and be freed once with the
+// Array; a route that stores the result itself frees a literal or a formal.
+// The allocation a mixed result makes is not released yet: the baseline
+// records it until the producer makes every return path own its result.
+func TrimLead(text: String) -> String {
+    let n: Int = StringLength(text);
+    if n > 0 && Substring(text, 0, 1) == " " {
+        return Substring(text, 1, n - 1);
+    }
+    return text;
+}
+
+func Canonical(text: String) -> String {
+    let trimmed: String = TrimLead(text);
+    let open: Int = StringIndexOf(trimmed, "<");
+    if open <= 0 {
+        return trimmed;
+    }
+    return Concat(Substring(trimmed, 0, open), "<>");
+}
+
+func RoundTotal(seed: Int) -> Int {
+    var names: Array<String> = [];
+    ArrayPush(names, TrimLead(" lead"));
+    ArrayPush(names, TrimLead("kept"));
+    ArrayPush(names, Canonical(" Map<Int>"));
+    ArrayPush(names, Canonical("Plain"));
+    var total: Int = seed;
+    var i: Int = 0;
+    while i < ArrayLength(names) {
+        total = total + StringLength(names[i]);
+        i = i + 1;
+    }
+    return total;
+}
+
+func Main() -> Int {
+    var sum: Int = 0;
+    var round: Int = 0;
+    while round < 50 {
+        sum = sum + RoundTotal(round);
+        round = round + 1;
+    }
+    Print(ToString(sum));
+    return 0;
+}

@@ -28,6 +28,9 @@ struct DirectMirScalarProgramCollectionOwnershipTransitionFact {
     // from an operation kind or terminal local state.
     let operation_ordinals: Array<Int>;
     let operation_effect_kinds: Array<Int>;
+    // The source binding a producer receipt names for the operation's value,
+    // 0 when it names none: then the producer asked for a backend copy.
+    let operation_receipt_sources: Array<Int>;
     // Why an invalid fact was refused; empty on a valid fact.
     let refusal: String;
 }
@@ -42,7 +45,7 @@ func DirectMirCollectionOwnershipTransitionUnsealed(
     let operations: Array<Int> = []; let effects: Array<Int> = [];
     return DirectMirScalarProgramCollectionOwnershipTransitionFact(
         valid, 0, routines, locals, bindings, states, [], states, states,
-        [], [], operations, effects, refusal
+        [], [], operations, effects, effects, refusal
     );
 }
 
@@ -73,6 +76,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionFactDigest(
     hash = DirectMirCollectionOwnershipReturnSourceDigest(hash, fact.return_sources);
     hash = DirectMirScalarCfgHashInts(hash, fact.operation_ordinals);
     hash = DirectMirScalarCfgHashInts(hash, fact.operation_effect_kinds);
+    hash = DirectMirScalarCfgHashInts(hash, fact.operation_receipt_sources);
     return DirectMirCfgBoundedDigest(
         DirectMirCollectionOwnershipExitDigest(hash, fact.exit_states));
 }
@@ -86,7 +90,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionFactWithDigest(
         fact.routine_ordinals, fact.local_rows,
         fact.binding_syntax_ids, fact.terminal_states, fact.exit_states, fact.replacement_modes,
         fact.handed_off, fact.handoffs, fact.return_sources, fact.operation_ordinals, fact.operation_effect_kinds,
-        fact.refusal
+        fact.operation_receipt_sources, fact.refusal
     );
 }
 
@@ -115,6 +119,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionFactReady(
         count != ArrayLength(fact.handoffs) ||
         count != ArrayLength(fact.return_sources) ||
         ArrayLength(fact.operation_ordinals) != ArrayLength(fact.operation_effect_kinds) ||
+        ArrayLength(fact.operation_ordinals) != ArrayLength(fact.operation_receipt_sources) ||
         !DirectMirCollectionOwnershipExitStatesReady(fact.terminal_states, fact.exit_states) {
         return false;
     }

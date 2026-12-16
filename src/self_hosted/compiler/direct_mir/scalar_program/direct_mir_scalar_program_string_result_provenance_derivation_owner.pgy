@@ -89,12 +89,16 @@ func DirectMirScalarProgramStringResultAllocatorBound(
 
 // Provenance of one traced return leaf, given every completed callee. A
 // callee still on the stack is part of a cycle and has no provenance yet.
+// Behind ToString of a String an allocation is only valid at the boundary:
+// it does not move to the caller, so the leaf is mixed rather than owned.
 func DirectMirScalarProgramStringLeafKind(
     ref plan: DirectMirScalarCfgGraphPlan, ref kinds: Array<Int>,
     inout routines: Array<Int>, inout ordinals: Array<Int>,
     segment: Int, leaf: Int, lent_only: Int, routine: Int, concat_ready: Bool
 ) -> Int {
     let unproved: Int = DirectMirScalarProgramStringResultUnproved();
+    var owned: Int = DirectMirScalarProgramStringResultOwned();
+    if lent_only != 0 { owned = DirectMirScalarProgramStringResultMixed(); }
     if leaf < 0 { return unproved; }
     let kind: Int = plan.program.expressions.node_kinds[leaf];
     if kind == DirectMirScalarProgramExprStringLiteral() { return DirectMirScalarProgramStringResultLent(); }
@@ -109,8 +113,7 @@ func DirectMirScalarProgramStringLeafKind(
     if kind == DirectMirScalarProgramExprDirectCall() {
         let target: Int = plan.program.expressions.node_callable_rows[leaf];
         if target <= plan.routines.entrypoint_ordinal || target >= ArrayLength(kinds) { return unproved; }
-        if kinds[target] == DirectMirScalarProgramStringResultLent() { return kinds[target]; }
-        if kinds[target] != DirectMirScalarProgramStringResultOwned() || lent_only != 0 { return unproved; }
+        if kinds[target] != DirectMirScalarProgramStringResultOwned() { return kinds[target]; }
         let view: DirectMirScalarProgramArgumentView =
             DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, leaf);
         var row: Int = 0;
@@ -122,19 +125,18 @@ func DirectMirScalarProgramStringLeafKind(
             }
             row = row + 1;
         }
-        return kinds[target];
+        return owned;
     }
-    if lent_only != 0 { return unproved; }
     let allocator: Int = DirectMirScalarProgramTextBuilderFinishAllocator(plan, leaf);
     if allocator >= 0 {
         if DirectMirScalarProgramStringResultAllocatorBound(plan, allocator, routine, routines, ordinals, segment) {
-            return DirectMirScalarProgramStringResultOwned();
+            return owned;
         }
         return unproved;
     }
     if DirectMirScalarProgramFreshStringExpressionKind(kind) &&
         DirectMirScalarProgramOwnedStringAllocatingExpressionReadyWith(plan, leaf, routine, concat_ready) {
-        return DirectMirScalarProgramStringResultOwned();
+        return owned;
     }
     return unproved;
 }
@@ -178,10 +180,11 @@ func DirectMirScalarProgramStringResultVisit(
     ArrayPush(lent_only, 0);
 }
 
-// Every terminal return except process exit must give the same provenance;
+// Every terminal return except process exit needs a provenance of its own;
 // one return path cannot authorize another, and a routine with none proves
-// nothing. A refused routine keeps no requirement rows. The routine's leaves
-// are on top of the stack; they are popped here.
+// nothing. Paths that differ make the result mixed. Only an owned routine
+// keeps requirement rows. The routine's leaves are on top of the stack; they
+// are popped here.
 func DirectMirScalarProgramStringResultClassify(
     ref plan: DirectMirScalarCfgGraphPlan, inout leaves: Array<Int>,
     inout lent_only: Array<Int>, inout kinds: Array<Int>,
@@ -198,14 +201,13 @@ func DirectMirScalarProgramStringResultClassify(
     while ok && row < first + count {
         let leaf_kind: Int = DirectMirScalarProgramStringLeafKind(plan, kinds, routines,
             ordinals, segment, leaves[row], lent_only[row], routine, concat_ready);
-        if leaf_kind == DirectMirScalarProgramStringResultUnproved() ||
-            (row > first && leaf_kind != kind) { ok = false; }
-        kind = leaf_kind;
+        if leaf_kind == DirectMirScalarProgramStringResultUnproved() { ok = false; }
+        if row > first && leaf_kind != kind { kind = DirectMirScalarProgramStringResultMixed(); } else { kind = leaf_kind; }
         row = row + 1;
     }
     while ArrayLength(leaves) > first { ArrayPop(leaves); ArrayPop(lent_only); }
-    if !ok {
-        kind = DirectMirScalarProgramStringResultUnproved();
+    if !ok { kind = DirectMirScalarProgramStringResultUnproved(); }
+    if kind != DirectMirScalarProgramStringResultOwned() {
         while ArrayLength(ordinals) > segment { ArrayPop(routines); ArrayPop(ordinals); }
     }
     kinds[routine] = kind;

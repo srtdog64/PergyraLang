@@ -1,8 +1,8 @@
 // Callee-body proof of a String result, sealed once per GraphPlan: every
 // return path allocates (owned) or every return path lends a literal or a
 // value String formal (lent). A result that allocates on one path and lends on
-// another proves neither. Return type alone never grants ownership to a
-// direct-call result. The table is direct_mir_scalar_program_string_result_provenance_fact_owner.pgy;
+// another is mixed: storage may copy it, but nobody owns it. Return type
+// alone never grants ownership to a direct-call result. The table is direct_mir_scalar_program_string_result_provenance_fact_owner.pgy;
 // direct_mir_scalar_program_string_result_provenance_derivation_owner.pgy derives it.
 import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_routine_partition_fact_owner.pgy";
@@ -279,13 +279,15 @@ func DirectMirScalarProgramStringFormalAllocatorOrdinal(
     return plan.program.expressions.node_parameter_ordinals[allocator];
 }
 
-// A copyable result lends on every return path: a String literal or a
-// value-carried String formal, valid at the call boundary. Collection storage
-// consumes only an immediate backend copy of it. A result that also allocates
-// on some path is not copyable: the copy would leave that allocation behind.
+// A copyable result is valid at the call boundary on every return path: it
+// lends a String literal or a value-carried String formal, or allocates on
+// some paths and lends on others. Collection storage consumes only an
+// immediate backend copy of it. The copy leaves a mixed result's allocation
+// unreleased: only the producer can make every path own its result.
 func DirectMirScalarProgramFunctionReturnsCopyableString(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int
 ) -> Bool {
-    return DirectMirScalarProgramStringResultKind(plan.string_results, routine) ==
-        DirectMirScalarProgramStringResultLent();
+    let kind: Int = DirectMirScalarProgramStringResultKind(plan.string_results, routine);
+    return kind == DirectMirScalarProgramStringResultLent() ||
+        kind == DirectMirScalarProgramStringResultMixed();
 }

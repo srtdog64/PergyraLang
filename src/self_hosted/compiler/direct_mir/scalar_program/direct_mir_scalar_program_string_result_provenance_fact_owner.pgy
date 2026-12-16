@@ -3,10 +3,14 @@
 // every consumer reads this one table instead of walking callee bodies again.
 //
 // A routine's result is owned when every return path allocates, lent when
-// every return path lends a String literal or a value String formal, and
-// unproved otherwise: a path of each kind, a cycle, or a path the owner does
-// not know. An owned result may need Allocator formals of the routine to
-// receive a result allocator at the call (TextBuilderFinish into a formal).
+// every return path lends a String literal or a value String formal, mixed
+// when every path does one or the other but not all the same one, and
+// unproved otherwise: a cycle, or a path the owner does not know. A lent or
+// mixed result is valid at the call boundary, so storage may take a copy of
+// it; only an owned result may be stored as it is, and a mixed result's
+// allocation is not released. An owned result may need Allocator formals of
+// the routine to receive a result allocator at the call (TextBuilderFinish
+// into a formal).
 // Each requirement row names the routine and one formal ordinal. Few
 // routines have any, so the rows are kept apart from the per-routine kinds.
 struct DirectMirScalarProgramStringResultProvenance {
@@ -19,7 +23,7 @@ struct DirectMirScalarProgramStringResultProvenance {
 func DirectMirScalarProgramStringResultUnproved() -> Int { return 0; }
 func DirectMirScalarProgramStringResultOwned() -> Int { return 1; }
 func DirectMirScalarProgramStringResultLent() -> Int { return 2; }
-
+func DirectMirScalarProgramStringResultMixed() -> Int { return 3; }
 // A plan that has not been sealed has no provenance; every query refuses.
 func DirectMirScalarProgramStringResultProvenanceEmpty() -> DirectMirScalarProgramStringResultProvenance {
     let rows: Array<Int> = [];

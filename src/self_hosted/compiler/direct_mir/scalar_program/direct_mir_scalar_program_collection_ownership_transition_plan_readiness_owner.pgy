@@ -42,6 +42,19 @@ func DirectMirScalarProgramCollectionOwnershipOperationRequiresValueCopy(
     return DirectMirScalarProgramFunctionReturnsCopyableString(plan, callable);
 }
 
+// The source binding the producer receipt of `operation` names; 0 when the
+// receipt names none or the operation has no receipt.
+func DirectMirCollectionOwnershipOperationReceiptSource(ref plan: DirectMirScalarCfgGraphPlan, operation: Int) -> Int {
+    var row: Int = 0;
+    while row < ArrayLength(plan.program.collection_ownership.operation_ordinals) {
+        if plan.program.collection_ownership.operation_ordinals[row] == operation {
+            return plan.program.collection_ownership.operation_receipt_sources[row];
+        }
+        row = row + 1;
+    }
+    return 0;
+}
+
 func DirectMirScalarProgramCollectionOwnershipValueCopyReached(
     ref plan: DirectMirScalarCfgGraphPlan
 ) -> Bool {
@@ -91,12 +104,9 @@ func DirectMirScalarProgramCollectionOwnershipTransitionReadyForPlan(
         row = row + 1;
     }
     row = 0;
-    while row < ArrayLength(
-            plan.program.collection_ownership.operation_ordinals) {
-        let operation: Int =
-            plan.program.collection_ownership.operation_ordinals[row];
-        let effect: Int =
-            plan.program.collection_ownership.operation_effect_kinds[row];
+    while row < ArrayLength(plan.program.collection_ownership.operation_ordinals) {
+        let operation: Int = plan.program.collection_ownership.operation_ordinals[row];
+        let effect: Int = plan.program.collection_ownership.operation_effect_kinds[row];
         if !DirectMirCollectionOwnershipOperationEffectMatches(plan, operation, effect) { return false; }
         row = row + 1;
     }
@@ -106,23 +116,22 @@ func DirectMirScalarProgramCollectionOwnershipTransitionReadyForPlan(
         if operation_kind == DirectMirScalarCfgOpLocalArrayStringPush() ||
             operation_kind ==
                 DirectMirScalarCfgOpArrayStringValueResultPush() {
-            let expression: Int =
-                plan.program.operation_expression_rows[operation];
-            if expression < 0 || expression >= ArrayLength(
-                    plan.program.expressions.graph_roots) {
-                return false;
-            }
+            let expression: Int = plan.program.operation_expression_rows[operation];
+            if expression < 0 || expression >= ArrayLength(plan.program.expressions.graph_roots) { return false; }
             let root: Int = plan.program.expressions.graph_roots[expression];
             if root >= 0 && root < ArrayLength(
                     plan.program.expressions.node_kinds) &&
                 plan.program.expressions.node_kinds[root] ==
                     DirectMirScalarProgramExprDirectCall() {
-                let callable: Int =
-                    plan.program.expressions.node_callable_rows[root];
-                if !DirectMirScalarProgramDirectCallReturnsOwnedString(
-                        plan, root) &&
-                    !DirectMirScalarProgramFunctionReturnsCopyableString(
-                        plan, callable) {
+                let callable: Int = plan.program.expressions.node_callable_rows[root];
+                let kind: Int = DirectMirScalarProgramStringResultKind(plan.string_results, callable);
+                // The backend copies a mixed result only where the producer
+                // asked for that copy. A receipt that names the source claims
+                // an owned result, which a mixed one contradicts.
+                if (!DirectMirScalarProgramDirectCallReturnsOwnedString(plan, root) &&
+                        !DirectMirScalarProgramFunctionReturnsCopyableString(plan, callable)) ||
+                    (kind == DirectMirScalarProgramStringResultMixed() &&
+                        DirectMirCollectionOwnershipOperationReceiptSource(plan, operation) != 0) {
                     return false;
                 }
             }
