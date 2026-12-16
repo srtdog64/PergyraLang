@@ -6,7 +6,10 @@
 # alone, and the general route admits the leaf only by it, inside the arm the
 # case instruction opens. Before 2026-12-09 a binding had no LocalRef: the
 # route refused every such read once the routine needed LocalRefs (the fixed
-# DRV-2 input stopped at `DriverSourceCRequestIdentitySnapshot`).
+# DRV-2 input stopped at `DriverSourceCRequestIdentitySnapshot`). The
+# subject the producer binds for a match on a call carries
+# `match-synthetic:<match>:0`, and the route admits that let as it admits a
+# declaration.
 # - Each program runs on native C/LLVM, the default LLVM route and the
 #   general emitter's C backend with the same stdout and exit status.
 # - A forged MIR that drops a binding leaf's LocalRef, points it at the
@@ -181,6 +184,45 @@ func Main() -> Void {
 }
 PGY
 
+# A match on a call result in a routine that pushes to an Array: the subject
+# local is synthesized, and the push makes the routine's LocalRefs required.
+cat >"$WORK_DIR/call_subject_push.pgy" <<'PGY'
+struct Span {
+    start: Int;
+    width: Int;
+}
+
+func Find(rows: Array<Int>, wanted: Int) -> Option<Span> {
+    var i: Int = 0;
+    while i < ArrayLength(rows) {
+        if rows[i] == wanted { return Some(Span(i, ArrayLength(rows) - i)); }
+        i = i + 1;
+    }
+    return None();
+}
+
+func Score(seed: Int) -> Int {
+    var rows: Array<Int> = [];
+    var i: Int = 0;
+    while i < 4 {
+        ArrayPush(rows, seed + i);
+        i = i + 1;
+    }
+    var score: Int = 0;
+    match Find(rows, seed * 2) {
+        case Some(span): score = span.start * 10 + span.width;
+        case None: score = -1;
+    }
+    return score;
+}
+
+func Main() -> Int {
+    Log(Score(1));
+    Log(Score(5));
+    return 0;
+}
+PGY
+
 leg_flags() {
     case "$1" in
         native-c) echo "--native-pipeline --backend=c" ;;
@@ -234,6 +276,7 @@ expect_run same_name_arms $'plain-json\nnamed-x\nnamed-y-json'
 expect_run pair_push $'4203\n702\n302'
 expect_run nested_flat $'10\n5\n0'
 expect_run nested_two $'438\n7\n5\n0'
+expect_run call_subject_push $'13\n-1'
 
 # forge MODE OUT: rewrites the LocalRef of the first `flag` leaf of Mode.
 forge() {
@@ -283,4 +326,4 @@ for backend in c llvm; do
     expect_refused forged_unknown_case.mir.json "$backend"
 done
 
-echo "[$LABEL] 4 programs equal on four legs; 6 forged MIR refused: PASS"
+echo "[$LABEL] 5 programs equal on four legs; 6 forged MIR refused: PASS"
