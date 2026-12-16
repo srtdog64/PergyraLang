@@ -2121,8 +2121,10 @@ for collection_owner_cap in \
     src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_transition_admission_owner.pgy:485 \
     src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_transition_plan_readiness_owner.pgy:136 \
     src/self_hosted/compiler/driver/driver_rung2_scalar_c_substitution_owner.pgy:100 \
-    src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_owned_string_result_fact_owner.pgy:311 \
-    src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_string_result_provenance_derivation_owner.pgy:239 \
+    src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_owned_string_result_fact_owner.pgy:225 \
+    src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_string_result_provenance_derivation_owner.pgy:216 \
+    src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_string_return_leaf_owner.pgy:195 \
+    src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_string_result_lending_owner.pgy:83 \
     src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_string_result_provenance_fact_owner.pgy:24 \
     src/self_hosted/semantic/ast_collection/ast_collection_aggregate_named_input_reservation_fact_owner.pgy:260 \
     src/self_hosted/semantic/ast_collection/ast_collection_aggregate_named_input_reservation_completion_owner.pgy:160 \

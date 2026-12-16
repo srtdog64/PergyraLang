@@ -82,6 +82,7 @@ if [[ "$PGY_CI_PUSH_LINUX_RUN_CORE" == "1" ]]; then
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_general_route_nominal_literal_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_general_route_argument_order_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_general_route_readonly_string_result_owner.sh'
+    run 'bash tests/self_hosted/parity/direct_mir/direct_mir_string_result_lending_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_general_route_enum_result_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_general_route_defer_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_general_route_observed_record_release_owner.sh'

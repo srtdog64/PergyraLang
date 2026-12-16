@@ -50,48 +50,6 @@ func DirectMirScalarProgramOwnedStringDefinitionExpression(
     return plan.program.operation_expression_rows[operation];
 }
 
-// Resolve the value that actually reaches one use. A later assignment cannot
-// prove an earlier alias, and a definition in another block needs a CFG fact
-// that this bounded proof does not own.
-func DirectMirScalarProgramOwnedStringReachingDefinitionOperation(
-    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, block: Int,
-    local_row: Int, before_operation: Int
-) -> Int {
-    if block < 0 || block >= ArrayLength(plan.block_operation_starts) ||
-        block >= ArrayLength(plan.block_operation_counts) ||
-        DirectMirScalarCfgRoutinePartitionBlockOwner(
-            plan.routines, block) != routine {
-        return -1;
-    }
-    let start: Int = plan.block_operation_starts[block];
-    let end: Int = start + plan.block_operation_counts[block];
-    if start < 0 || end < start ||
-        end > ArrayLength(plan.operation_kinds) ||
-        end > ArrayLength(plan.operation_result_values) ||
-        end > ArrayLength(plan.program.operation_expression_rows) ||
-        before_operation < start || before_operation > end {
-        return -1;
-    }
-    var operation: Int = before_operation;
-    while operation > start {
-        operation = operation - 1;
-        let result: Int = plan.operation_result_values[operation];
-        if result >= 0 && result < ArrayLength(plan.value_local_rows) &&
-            plan.value_local_rows[result] == local_row {
-            if plan.operation_kinds[operation] !=
-                    DirectMirScalarCfgOpExpressionDefinition() {
-                return -1;
-            }
-            return operation;
-        }
-    }
-    // The admitted MIR use row already names one SSA value.  If this source
-    // local has exactly one definition in the routine, crossing a block edge
-    // cannot select a different value; reassignment remains fail-closed.
-    return DirectMirScalarProgramOwnedStringDefinitionOperation(
-        plan, routine, local_row);
-}
-
 func DirectMirScalarProgramOwnedStringAllocatorLocalReady(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int, local_row: Int
 ) -> Bool {

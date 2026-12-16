@@ -37,6 +37,7 @@ func OwnedResultProbePlan(layers: Int, mode: String) -> DirectMirScalarCfgGraphP
     var nodeTypes: Array<String> = [];
     var targets: Array<Int> = [];
     var absent: Array<Int> = [];
+    var lefts: Array<Int> = [];
     var parameterOrdinals: Array<Int> = [];
     var literalStrings: Array<String> = [];
     var localRows: Array<Int> = [];
@@ -72,6 +73,21 @@ func OwnedResultProbePlan(layers: Int, mode: String) -> DirectMirScalarCfgGraphP
         } else {
             ArrayPush(parameterCounts, 0);
         }
+        let start: Int = ArrayLength(kinds);
+        // The call that reaches the borrowed parameter passes it a literal:
+        // the callee lends that formal, so its argument is read at the call.
+        if mode == "borrowed-parameter" && row == layers - 1
+        {
+            ArrayPush(kinds, DirectMirScalarProgramExprStringLiteral());
+            ArrayPush(nodeTypes, "String");
+            ArrayPush(targets, -1);
+            ArrayPush(absent, -1);
+            ArrayPush(lefts, -1);
+            ArrayPush(parameterOrdinals, -1);
+            ArrayPush(literalStrings, "lent");
+            ArrayPush(localRows, -1);
+            ArrayPush(runtimeIds, 0);
+        }
         let root: Int = ArrayLength(kinds);
         var kind: Int = DirectMirScalarProgramExprDirectCall();
         var target: Int = row + 1;
@@ -106,13 +122,15 @@ func OwnedResultProbePlan(layers: Int, mode: String) -> DirectMirScalarCfgGraphP
         {
             parameterOrdinal = 0;
         }
-        ArrayPush(graphStarts, root);
-        ArrayPush(graphCounts, 1);
+        ArrayPush(graphStarts, start);
+        ArrayPush(graphCounts, root - start + 1);
         ArrayPush(graphRoots, root);
         ArrayPush(kinds, kind);
         ArrayPush(nodeTypes, "String");
         ArrayPush(targets, target);
         ArrayPush(absent, -1);
+        ArrayPush(lefts, -1);
+        if root > start { lefts[root] = start; }
         ArrayPush(parameterOrdinals, parameterOrdinal);
         ArrayPush(literalStrings, "");
         ArrayPush(localRows, -1);
@@ -139,6 +157,7 @@ func OwnedResultProbePlan(layers: Int, mode: String) -> DirectMirScalarCfgGraphP
         ArrayPush(nodeTypes, "String");
         ArrayPush(targets, -1);
         ArrayPush(absent, -1);
+        ArrayPush(lefts, -1);
         ArrayPush(literalStrings, "borrowed");
         ArrayPush(localRows, -1);
         ArrayPush(runtimeIds, 0);
@@ -157,6 +176,7 @@ func OwnedResultProbePlan(layers: Int, mode: String) -> DirectMirScalarCfgGraphP
         ArrayPush(nodeTypes, "String");
         ArrayPush(targets, 2);
         ArrayPush(absent, -1);
+        ArrayPush(lefts, -1);
         ArrayPush(literalStrings, "");
         ArrayPush(localRows, -1);
         ArrayPush(runtimeIds, 0);
@@ -172,7 +192,7 @@ func OwnedResultProbePlan(layers: Int, mode: String) -> DirectMirScalarCfgGraphP
     }
     let expressions: DirectMirScalarProgramExpressionSet =
         DirectMirScalarProgramExpressionSet(true, 1, graphStarts, graphStarts,
-            graphCounts, graphRoots, kinds, nodeTypes, absent, absent,
+            graphCounts, graphRoots, kinds, nodeTypes, lefts, absent,
             localRows, parameterOrdinals, absent, literalStrings, targets, runtimeIds,
             DirectMirScalarProgramNaryOperandsEmpty());
     let empty: DirectMirScalarCfgProgramExtensionFact =

@@ -1,0 +1,226 @@
+// Return leaves of one String or Option<String> routine for its result
+// provenance (direct_mir_scalar_program_string_result_provenance_derivation_owner.pgy):
+// every terminal return except a process exit has its own. A returned value is followed through every definition of a local that may
+// reach the use, through ToString of a String, and through the payload of an
+// Option<String>, to the nodes that decide its provenance. More than one leaf
+// per return is a join: the derivation classifies each and the result is
+// owned only when every leaf is. No route releases an Option<String> local,
+// so its unwrapped payload leaves the routine as the callee produced it.
+import "direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
+import "direct_mir_scalar_program_option_string_expression_kind_owner.pgy";
+
+// A String result, or the payload of an Option<String> result: the walk
+// classifies both, and publishes only the first.
+func DirectMirScalarProgramStringResultTraced(ref plan: DirectMirScalarCfgGraphPlan, routine: Int) -> Bool {
+    return plan.routines.return_types[routine] == CompilerAbiLayoutStringTypeName() ||
+        plan.routines.return_types[routine] == CompilerAbiLayoutOptionStringTypeName();
+}
+
+// The block of `operation` among the routine's own blocks; -1 outside them.
+func DirectMirScalarProgramStringRoutineOperationBlock(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int
+) -> Int {
+    var block: Int = plan.routines.block_starts[routine];
+    let end: Int = block + plan.routines.block_counts[routine];
+    while block < end {
+        let start: Int = plan.block_operation_starts[block];
+        if operation >= start && operation < start + plan.block_operation_counts[block] { return block; }
+        block = block + 1;
+    }
+    return -1;
+}
+
+// Every definition that may reach a use of `local_row` before
+// `before_operation` in `block`: the nearest earlier write in that block, or
+// else every definition of the local in the routine. Taking them all is a
+// superset of the reaching ones, so the join can only grow less owned. A phi
+// (PhiString for a String, PhiValue for an Option<String>) selects among
+// those definitions and adds none. Returns 1 for the nearest
+// write, 2 for every definition, and 0 when some other kind of operation
+// writes the local.
+func DirectMirScalarProgramStringReachingDefinitions(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, block: Int,
+    local_row: Int, before_operation: Int, inout definitions: Array<Int>
+) -> Int {
+    if block < 0 || block >= ArrayLength(plan.block_operation_starts) ||
+        DirectMirScalarCfgRoutinePartitionBlockOwner(plan.routines, block) != routine { return 0; }
+    let start: Int = plan.block_operation_starts[block];
+    if before_operation < start || before_operation > start + plan.block_operation_counts[block] { return 0; }
+    var operation: Int = before_operation;
+    var scanning: Bool = true;
+    while scanning && operation > start {
+        operation = operation - 1;
+        let result: Int = plan.operation_result_values[operation];
+        if result >= 0 && result < ArrayLength(plan.value_local_rows) && plan.value_local_rows[result] == local_row {
+            if plan.operation_kinds[operation] == DirectMirScalarCfgOpExpressionDefinition() {
+                ArrayPush(definitions, operation);
+                return 1;
+            }
+            if plan.operation_kinds[operation] != DirectMirScalarCfgOpPhiString() &&
+                plan.operation_kinds[operation] != DirectMirScalarCfgOpPhiValue() { return 0; }
+            scanning = false;
+        }
+    }
+    operation = plan.routines.operation_starts[routine];
+    let end: Int = operation + plan.routines.operation_counts[routine];
+    while operation < end {
+        let result: Int = plan.operation_result_values[operation];
+        if result >= 0 && result < ArrayLength(plan.value_local_rows) && plan.value_local_rows[result] == local_row &&
+            plan.operation_kinds[operation] != DirectMirScalarCfgOpPhiString() &&
+            plan.operation_kinds[operation] != DirectMirScalarCfgOpPhiValue() {
+            if plan.operation_kinds[operation] != DirectMirScalarCfgOpExpressionDefinition() { return 0; }
+            ArrayPush(definitions, operation);
+        }
+        operation = operation + 1;
+    }
+    return 2;
+}
+
+// Push the leaves of the value at `node`, used before `before_operation` in
+// `block`, with their lent-only marks (behind ToString of a String only a
+// lent value keeps its meaning). Mark 1 is that lent-only bit; mark 2 traces
+// an Option<String> whose payload is the value: Some names it, None adds no
+// leaf, and only a call can say more. An unproved path pushes -1, and so does
+// a String with no leaf at all: every definition it reaches is an alias of
+// itself. Once every definition of a local is queued with a mark, a later use
+// of that local with the same mark adds nothing: its reaching definitions are
+// among them. `work` (node, block, before, mark rows), `expanded` and
+// `definitions` are the caller's scratch, emptied here. Returns the count.
+func DirectMirScalarProgramStringReturnLeaves(
+    ref plan: DirectMirScalarCfgGraphPlan, node: Int, routine: Int, block: Int,
+    before_operation: Int, payload_mark: Int, inout work: Array<Int>, inout expanded: Array<Int>,
+    inout definitions: Array<Int>, inout leaves: Array<Int>, inout lent_only: Array<Int>
+) -> Int {
+    while ArrayLength(work) > 0 { ArrayPop(work); }
+    while ArrayLength(expanded) > 0 { ArrayPop(expanded); }
+    ArrayPush(work, node); ArrayPush(work, block); ArrayPush(work, before_operation); ArrayPush(work, payload_mark);
+    var count: Int = 0;
+    var steps: Int = 0;
+    while ArrayLength(work) > 0 {
+        let top: Int = ArrayLength(work) - 4;
+        let current: Int = work[top];
+        let at: Int = work[top + 1];
+        let before: Int = work[top + 2];
+        let mark: Int = work[top + 3];
+        ArrayPop(work); ArrayPop(work); ArrayPop(work); ArrayPop(work);
+        steps = steps + 1;
+        let payload: Bool = mark >= 2;
+        var expected: String = CompilerAbiLayoutStringTypeName();
+        if payload { expected = CompilerAbiLayoutOptionStringTypeName(); }
+        var leaf: Int = -1;
+        var follow: Bool = false;
+        if steps <= ArrayLength(plan.program.expressions.node_kinds) && current >= 0 &&
+            current < ArrayLength(plan.program.expressions.node_kinds) &&
+            plan.program.expressions.node_types[current] == expected {
+            let kind: Int = plan.program.expressions.node_kinds[current];
+            let input: Int = plan.program.expressions.node_lefts[current];
+            var input_mark: Int = -1;
+            if !payload && kind == DirectMirScalarProgramExprToStringString() { input_mark = 1; }
+            if !payload && kind == DirectMirScalarProgramExprUnwrapOptionString() { input_mark = mark + 2; }
+            if payload && kind == DirectMirScalarProgramExprSomeString() { input_mark = mark - 2; }
+            leaf = current;
+            if payload && kind != DirectMirScalarProgramExprDirectCall() { leaf = -1; }
+            if payload && kind == DirectMirScalarProgramExprNoneString() { follow = true; }
+            if input_mark >= 0 {
+                leaf = -1;
+                if input >= 0 && input < current {
+                    ArrayPush(work, input); ArrayPush(work, at); ArrayPush(work, before); ArrayPush(work, input_mark);
+                    follow = true;
+                }
+            } else if kind == DirectMirScalarProgramExprLocal() {
+                leaf = -1;
+                let local_row: Int = plan.program.expressions.node_local_rows[current];
+                let key: Int = local_row * 4 + mark;
+                var seen: Bool = false;
+                var row: Int = 0;
+                while row < ArrayLength(expanded) {
+                    if expanded[row] == key { seen = true; }
+                    row = row + 1;
+                }
+                while ArrayLength(definitions) > 0 { ArrayPop(definitions); }
+                var reach: Int = 0;
+                if !seen && local_row >= 0 &&
+                    DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, local_row) == routine {
+                    reach = DirectMirScalarProgramStringReachingDefinitions(plan, routine, at, local_row, before, definitions);
+                }
+                if seen { follow = true; } else if reach > 0 && ArrayLength(definitions) > 0 {
+                    if reach == 2 { ArrayPush(expanded, key); }
+                    follow = true;
+                    row = 0;
+                    while follow && row < ArrayLength(definitions) {
+                        let definition: Int = definitions[row];
+                        let expression: Int = plan.program.operation_expression_rows[definition];
+                        let definition_block: Int = DirectMirScalarProgramStringRoutineOperationBlock(plan, routine, definition);
+                        if expression < 0 || expression >= ArrayLength(plan.program.expressions.graph_roots) ||
+                            definition_block < 0 {
+                            follow = false;
+                        } else {
+                            ArrayPush(work, plan.program.expressions.graph_roots[expression]);
+                            ArrayPush(work, definition_block); ArrayPush(work, definition); ArrayPush(work, mark);
+                        }
+                        row = row + 1;
+                    }
+                }
+            }
+        }
+        if !follow || leaf >= 0 {
+            ArrayPush(leaves, leaf);
+            if payload { ArrayPush(lent_only, mark - 2); } else { ArrayPush(lent_only, mark); }
+            count = count + 1;
+        }
+    }
+    if count == 0 && payload_mark == 0 {
+        ArrayPush(leaves, -1);
+        ArrayPush(lent_only, 0);
+        count = 1;
+    }
+    return count;
+}
+
+func DirectMirScalarProgramBlockHasProcessExit(
+    ref plan: DirectMirScalarCfgGraphPlan, block: Int
+) -> Bool {
+    var operation: Int = plan.block_operation_starts[block];
+    let end: Int = operation + plan.block_operation_counts[block];
+    while operation < end {
+        if plan.operation_kinds[operation] ==
+                DirectMirScalarCfgOpProcessExit() {
+            return true;
+        }
+        operation = operation + 1;
+    }
+    return false;
+}
+
+// The leaves of every terminal return of `routine` except a process exit,
+// pushed in block order; returns how many. A return without an expression
+// pushes -1. The payload of an Option<String> result is traced with mark 2.
+func DirectMirScalarProgramStringRoutineReturnLeaves(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, inout work: Array<Int>,
+    inout expanded: Array<Int>, inout definitions: Array<Int>,
+    inout leaves: Array<Int>, inout lent_only: Array<Int>
+) -> Int {
+    var count: Int = 0;
+    var payload_mark: Int = 0;
+    if plan.routines.return_types[routine] != CompilerAbiLayoutStringTypeName() { payload_mark = 2; }
+    var block: Int = plan.routines.block_starts[routine];
+    let end: Int = block + plan.routines.block_counts[routine];
+    while block < end {
+        if plan.block_succ_true[block] < 0 && plan.block_succ_false[block] < 0 &&
+            !DirectMirScalarProgramBlockHasProcessExit(plan, block) {
+            let expression: Int = plan.program.block_return_expression_rows[block];
+            if expression >= 0 && expression < ArrayLength(plan.program.expressions.graph_roots) {
+                count = count + DirectMirScalarProgramStringReturnLeaves(plan,
+                    plan.program.expressions.graph_roots[expression], routine, block,
+                    plan.block_operation_starts[block] + plan.block_operation_counts[block], payload_mark,
+                    work, expanded, definitions, leaves, lent_only);
+            } else {
+                ArrayPush(leaves, -1);
+                ArrayPush(lent_only, 0);
+                count = count + 1;
+            }
+        }
+        block = block + 1;
+    }
+    return count;
+}

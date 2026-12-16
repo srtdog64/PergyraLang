@@ -1,0 +1,106 @@
+// Lending rows of the String result provenance derivation
+// (direct_mir_scalar_program_string_result_provenance_derivation_owner.pgy).
+// A lent result borrows storage the caller owns: a literal, or a formal the
+// callee only reads. Which formal matters, because the storage is valid only
+// while the actual argument at each call is: a caller that passes its own
+// local and returns the result would return storage it releases at its exit.
+// A row is the formal's ordinal times two, plus one for an aggregate formal,
+// whose fields and elements are paths of the argument. Behind a String value
+// formal any argument will do: a call result that holds the argument is a
+// path of it, so the caller keeps the argument alive while the result leaves.
+// Each completed lent or mixed routine owns one run of rows, closed by -1.
+import "direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
+
+// The lending row of a String read from a formal of `routine`: the formal
+// itself, or a field or element reached from it through readonly-ref or value
+// storage. -1 when the value is not read from such a formal.
+func DirectMirScalarProgramStringLendingFormal(
+    ref plan: DirectMirScalarCfgGraphPlan, node: Int, routine: Int
+) -> Int {
+    if node < 0 || node >= ArrayLength(plan.program.expressions.node_kinds) { return -1; }
+    var root: Int = node;
+    if plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprArrayStringIndex() {
+        root = plan.program.expressions.node_lefts[root];
+    }
+    while root >= 0 && root <= node &&
+        plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprLogicalRecordMember() &&
+        plan.program.expressions.node_lefts[root] < root {
+        root = plan.program.expressions.node_lefts[root];
+    }
+    let row: Int = DirectMirScalarProgramStringResultParameterRow(plan, root, routine);
+    if row < 0 { return -1; }
+    let carriage: String = plan.routines.parameter_carriages[row];
+    if carriage != "readonly-ref" && carriage != "value" { return -1; }
+    let ordinal: Int = plan.program.expressions.node_parameter_ordinals[root];
+    if plan.routines.parameter_types[row] == CompilerAbiLayoutStringTypeName() {
+        if root != node { return -1; }
+        if carriage == "value" { return ordinal * 2; }
+    }
+    return ordinal * 2 + 1;
+}
+
+func DirectMirScalarProgramStringLendingRowAdd(inout rows: Array<Int>, segment: Int, row: Int) -> Void {
+    var at: Int = segment;
+    while at < ArrayLength(rows) {
+        if rows[at] == row { return; }
+        at = at + 1;
+    }
+    ArrayPush(rows, row);
+}
+
+// Map the rows from `start` (up to -1 or the end) through the arguments of
+// the call `leaf` in `routine`, adding the caller's own rows to the run that
+// begins at `segment`. A literal lends nothing and a lending formal of the
+// caller lends that formal. Any other argument is the caller's own storage:
+// kept alive as the path of a String value formal's result, and refused
+// behind an aggregate row.
+func DirectMirScalarProgramStringCallLends(
+    ref plan: DirectMirScalarCfgGraphPlan, leaf: Int, routine: Int,
+    inout rows: Array<Int>, start: Int, segment: Int
+) -> Bool {
+    if start < 0 { return false; }
+    if start >= ArrayLength(rows) || rows[start] < 0 { return true; }
+    let view: DirectMirScalarProgramArgumentView =
+        DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, leaf);
+    if !view.valid { return false; }
+    var at: Int = start;
+    while at < ArrayLength(rows) && rows[at] >= 0 {
+        let argument: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, view, rows[at] / 2);
+        if argument < 0 { return false; }
+        if plan.program.expressions.node_kinds[argument] != DirectMirScalarProgramExprStringLiteral() {
+            let lender: Int = DirectMirScalarProgramStringLendingFormal(plan, argument, routine);
+            if lender >= 0 {
+                DirectMirScalarProgramStringLendingRowAdd(rows, segment, lender);
+            } else if rows[at] % 2 == 1 {
+                return false;
+            }
+        }
+        at = at + 1;
+    }
+    return true;
+}
+
+// A direct call of the routine itself returns what its other returns do, but
+// with its own arguments: each must lend what the routine's rows say, which
+// may add rows the earlier calls must meet in turn. Leaves are the routine's
+// run from `first`.
+func DirectMirScalarProgramStringSelfCallsLend(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, ref leaves: Array<Int>,
+    ref lent_only: Array<Int>, first: Int, count: Int, inout rows: Array<Int>, segment: Int
+) -> Bool {
+    var checked: Int = -1;
+    while checked != ArrayLength(rows) {
+        checked = ArrayLength(rows);
+        var row: Int = first;
+        while row < first + count {
+            let leaf: Int = leaves[row];
+            if leaf >= 0 && lent_only[row] == 0 && plan.program.expressions.node_kinds[leaf] ==
+                    DirectMirScalarProgramExprDirectCall() && plan.program.expressions.node_callable_rows[leaf] == routine &&
+                !DirectMirScalarProgramStringCallLends(plan, leaf, routine, rows, segment, segment) {
+                return false;
+            }
+            row = row + 1;
+        }
+    }
+    return true;
+}
