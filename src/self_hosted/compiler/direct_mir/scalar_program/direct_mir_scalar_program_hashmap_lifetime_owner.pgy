@@ -163,7 +163,7 @@ func DirectMirScalarProgramHashMapLifetimeReadyForPlan(
     }
     let lifetime: DirectMirOwnedLocalLifetimeFact =
         DirectMirOwnedLocalLifetimeFromPlan(plan);
-    if !lifetime.valid || lifetime.plan_digest != plan.digest ||
+    if lifetime.refusal != "" || lifetime.plan_digest != plan.digest ||
         ArrayLength(lifetime.local_modes) != ArrayLength(plan.local_types) ||
         ArrayLength(lifetime.transferred) != ArrayLength(plan.local_types) {
         return false;

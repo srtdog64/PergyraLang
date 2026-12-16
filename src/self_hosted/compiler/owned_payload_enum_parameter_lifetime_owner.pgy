@@ -11,8 +11,9 @@ struct DirectMirOwnedPayloadEnumFlowState {
     let moved: Bool;
 }
 
+// `refusal` is empty for a proved fact and otherwise says what is unproved.
 struct DirectMirOwnedPayloadEnumParameterLifetimeFact {
-    let valid: Bool;
+    let refusal: String;
     let consuming: Array<Bool>;
     let recipes: Array<Int>;
     let cleanup_blocks: Array<Int>;
@@ -25,16 +26,16 @@ struct DirectMirOwnedPayloadEnumParameterRecipeFact {
 }
 
 struct DirectMirOwnedPayloadEnumConsumingFact {
-    let valid: Bool;
+    let refusal: String;
     let consuming: Array<Bool>;
 }
 
-func DirectMirOwnedPayloadEnumParameterLifetimeInvalid(
+func DirectMirOwnedPayloadEnumParameterLifetimeInvalid(refusal: String
 ) -> DirectMirOwnedPayloadEnumParameterLifetimeFact {
     let bools: Array<Bool> = [];
     let ints: Array<Int> = [];
     return DirectMirOwnedPayloadEnumParameterLifetimeFact(
-        false, bools, ints, ints, ints);
+        refusal, bools, ints, ints, ints);
 }
 
 func DirectMirOwnedPayloadEnumReturnedSourceParameter(
@@ -277,22 +278,25 @@ func DirectMirOwnedPayloadEnumConsumingFromPlan(
                     plan.routines.parameter_array_preserved[parameter];
                 if mask < 0 || preserved < 0 {
                     return DirectMirOwnedPayloadEnumConsumingFact(
-                        false, consuming);
+                        "a by-value payload-enum formal has no parameter flow summary: parameter_row=${parameter} type=" +
+                        plan.routines.parameter_types[parameter], consuming);
                 }
                 consumes = mask > 1 || preserved == 0;
             } else if carriage != "readonly-ref" &&
                     carriage != "value-result" {
                 return DirectMirOwnedPayloadEnumConsumingFact(
-                    false, consuming);
+                    "a payload-enum formal has an unsupported carriage: parameter_row=${parameter} carriage=" + carriage,
+                    consuming);
             }
         }
         ArrayPush(consuming, consumes);
         parameter = parameter + 1;
     }
     if !DirectMirOwnedPayloadEnumCallSourcesReady(plan, consuming) {
-        return DirectMirOwnedPayloadEnumConsumingFact(false, consuming);
+        return DirectMirOwnedPayloadEnumConsumingFact(
+            "a consumed payload-enum argument has no proved source", consuming);
     }
-    return DirectMirOwnedPayloadEnumConsumingFact(true, consuming);
+    return DirectMirOwnedPayloadEnumConsumingFact("", consuming);
 }
 
 func DirectMirOwnedPayloadEnumCleanupFromPlan(
@@ -300,7 +304,8 @@ func DirectMirOwnedPayloadEnumCleanupFromPlan(
     ref consuming: Array<Bool>, ref recipes: Array<Int>
 ) -> DirectMirOwnedPayloadEnumParameterLifetimeFact {
     let invalid: DirectMirOwnedPayloadEnumParameterLifetimeFact =
-        DirectMirOwnedPayloadEnumParameterLifetimeInvalid();
+        DirectMirOwnedPayloadEnumParameterLifetimeInvalid(
+            "a consumed payload-enum formal has no proved flow to each exit");
     var cleanup_blocks: Array<Int> = [];
     var cleanup_parameters: Array<Int> = [];
     var changed: Bool = false;
@@ -399,21 +404,24 @@ func DirectMirOwnedPayloadEnumCleanupFromPlan(
         routine = routine + 1;
     }
     return DirectMirOwnedPayloadEnumParameterLifetimeFact(
-        true, consuming, recipes, cleanup_blocks, cleanup_parameters);
+        "", consuming, recipes, cleanup_blocks, cleanup_parameters);
 }
 
 func DirectMirOwnedPayloadEnumParameterLifetimeFromPlan(
     ref plan: DirectMirScalarCfgGraphPlan,
     inout release: DirectMirOwnedStorageReleasePlan
 ) -> DirectMirOwnedPayloadEnumParameterLifetimeFact {
-    let invalid: DirectMirOwnedPayloadEnumParameterLifetimeFact =
-        DirectMirOwnedPayloadEnumParameterLifetimeInvalid();
     let recipes: DirectMirOwnedPayloadEnumParameterRecipeFact =
         DirectMirOwnedPayloadEnumParameterRecipesFromPlan(plan, release);
-    if !recipes.valid { return invalid; }
+    if !recipes.valid {
+        return DirectMirOwnedPayloadEnumParameterLifetimeInvalid(
+            "a payload-enum formal type has no storage recipe");
+    }
     let consuming: DirectMirOwnedPayloadEnumConsumingFact =
         DirectMirOwnedPayloadEnumConsumingFromPlan(plan, recipes.recipes);
-    if !consuming.valid { return invalid; }
+    if consuming.refusal != "" {
+        return DirectMirOwnedPayloadEnumParameterLifetimeInvalid(consuming.refusal);
+    }
     return DirectMirOwnedPayloadEnumCleanupFromPlan(
         plan, consuming.consuming, recipes.recipes);
 }

@@ -31,7 +31,8 @@ import "owned_string_return_exit_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_transition_plan_readiness_owner.pgy";
 
 struct DirectMirOwnedLocalLifetimeFact {
-    let valid: Bool;
+    // Empty when every owned local has a proof; otherwise why one has none.
+    let refusal: String;
     let plan_digest: Int;
     let local_modes: Array<Int>;
     let fresh_returns: Array<Bool>;
@@ -448,13 +449,13 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     }
     let payload_enum_parameters: DirectMirOwnedPayloadEnumParameterLifetimeFact =
         DirectMirOwnedPayloadEnumParameterLifetimeFromPlan(plan, release);
-    var valid: Bool = payload_enum_parameters.valid;
+    var refusal: String = payload_enum_parameters.refusal;
     routine = 0;
     while routine < ArrayLength(fresh_returns) {
         let return_type: String = plan.routines.return_types[routine];
         let plain_array: Bool = return_type == CompilerAbiLayoutArrayIntTypeName() ||
             return_type == CompilerAbiLayoutArrayBoolTypeName();
-        if plain_array && !fresh_returns[routine] && result_parameter_ordinals[routine] < 0 { valid = false; }
+        if plain_array && !fresh_returns[routine] && result_parameter_ordinals[routine] < 0 && refusal == "" { refusal = "owned array result has no fresh or transferred storage owner"; }
         routine = routine + 1;
     }
     DirectMirOwnedAppendFormalExitRetirements(
@@ -463,7 +464,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     let members: DirectMirOwnedMemberReplacements = DirectMirOwnedMemberReplacementsFromPlan(plan, definitions, local_recipes, release);
     let array_exits: DirectMirLocalArrayExitPlan = DirectMirLocalArrayExitPlanFromLifetime(
         plan, transferred, definitions, blocked, members.operations, release);
-    return DirectMirOwnedLocalLifetimeFact(valid, plan.digest, modes, fresh_returns,
+    return DirectMirOwnedLocalLifetimeFact(refusal, plan.digest, modes, fresh_returns,
         transferred, local_recipes, return_clones, payload_enum_parameters.consuming,
         payload_enum_parameters.recipes, formal_exit_retirements, returning_rebinds,
         members, array_exits, release, exit_kept);
