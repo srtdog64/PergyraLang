@@ -37,9 +37,10 @@ func SemanticAstCollectionConstructorNamedVacantAt(
     if body < 0 || body >= artifact.count || artifact.arena.kinds[body] != TypedAstKindBodyTag() ||
         artifact.arena.parents[body] != locals.function_node_ids[binding_row] { return false; }
     // Check the complete joint argument spine before any input is certified.
-    // Repeated direct leaves of the same vacant binding are the joint capture.
-    // A composed sibling is allowed only when its subtree does not mention the
-    // binding; an unrelated nested value must not erase vacancy evidence.
+    // Repeated direct leaves of the same vacant binding, and siblings that
+    // are exactly `Clone(binding)`, are the joint capture. Any other composed
+    // sibling is allowed only when its subtree does not mention the binding;
+    // an unrelated nested value must not erase vacancy evidence.
     var node: Int = surfaces.expression_graph.roots[slot];
     var selected_call: Int = -1;
     var found: Bool = false;
@@ -70,25 +71,27 @@ func SemanticAstCollectionConstructorNamedVacantAt(
                 found = true;
             }
         } else {
-            let subtree_start: Option<Int> =
-                SemanticExpressionGraphSubtreeStart(
-                    surfaces.expression_graph, edge.argument_node);
+            // A sibling that is exactly `Clone(binding)` copies the vacant
+            // value into a fresh empty one and joins the capture; it is the
+            // input itself when the vacant copy owner asks about it. Any other
+            // mention of the binding erases the vacancy evidence.
+            let copied: SemanticCallArgumentEdgeView = SemanticCallArgumentEdgeFromGraph(surfaces.expression_graph, edge.argument_node);
+            var copied_leaf: Int = -1;
+            if copied.ok && copied.ordinal == 0 && SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, copied.call_node, "Clone") {
+                let copy_of: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
+                    artifact, locals, inferred_types, locals.function_node_ids[binding_row], use_id, surfaces.expression_graph, copied.argument_node);
+                if copy_of.ok && copy_of.row == binding_row { copied_leaf = copied.argument_node; found = found || edge.argument_node == argument; }
+            }
+            let subtree_start: Option<Int> = SemanticExpressionGraphSubtreeStart(surfaces.expression_graph, edge.argument_node);
             if !IsSome(subtree_start) { return false; }
             var nested: Int = UnwrapOption(subtree_start);
             while nested <= edge.argument_node {
-                let nested_kind: Option<Int> =
-                    SemanticExpressionGraphNodeKind(
-                        surfaces.expression_graph, nested);
+                let nested_kind: Option<Int> = SemanticExpressionGraphNodeKind(surfaces.expression_graph, nested);
                 if !IsSome(nested_kind) { return false; }
-                if UnwrapOption(nested_kind) == AstExpressionNodeLeaf() {
-                    let nested_binding: SemanticAstLocalBindingIdentity =
-                        SemanticAstScopedLocalBindingIdentityForGraphLeaf(
-                            artifact, locals, inferred_types,
-                            locals.function_node_ids[binding_row], use_id,
-                            surfaces.expression_graph, nested);
-                    if nested_binding.ok && nested_binding.row == binding_row {
-                        return false;
-                    }
+                if UnwrapOption(nested_kind) == AstExpressionNodeLeaf() && nested != copied_leaf {
+                    let nested_binding: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
+                        artifact, locals, inferred_types, locals.function_node_ids[binding_row], use_id, surfaces.expression_graph, nested);
+                    if nested_binding.ok && nested_binding.row == binding_row { return false; }
                 }
                 nested = nested + 1;
             }

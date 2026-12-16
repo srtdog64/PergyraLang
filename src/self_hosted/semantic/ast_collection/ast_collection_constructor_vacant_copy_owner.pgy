@@ -1,0 +1,32 @@
+// Vacant copy constructor input.
+//
+// A constructor input written `Clone(binding)`, where the binding is still the
+// vacant empty literal the named vacant owner proves at this call, is a fresh
+// empty value: producer kind 2, as a literal `[]` is. It names no binding, so
+// it neither takes nor competes for the binding's hand-off.
+//
+// Self-host MIR writes a compiler copy as such a Clone call (decision
+// docs/truth/decisions/2026-12-07_selfhost_mir_writes_compiler_copies_as_clone_calls.md).
+// The constructor hand-off owner copies every input of a vacant binding but
+// the one that takes it, so the MIR round trip reads the copied inputs as
+// `Clone(binding)`. Classified here as the fresh empty values they are, they
+// leave the round trip the source's verdict.
+
+import "ast_collection_constructor_named_vacant_owner.pgy";
+
+func SemanticAstCollectionConstructorVacantCopyAt(
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref definitions: SemanticAstCollectionDefinitionFacts,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, slot: Int, argument: Int,
+    ref current: Array<Int>, ref order: SemanticAstCollectionSurfaceOrderReadiness
+) -> Bool {
+    if slot < 0 || slot / 3 >= ArrayLength(surfaces.node_ids) || slot / 3 >= ArrayLength(surfaces.function_node_ids) { return false; }
+    let copied: SemanticCallArgumentEdgeView = SemanticCallArgumentEdgeFromGraph(surfaces.expression_graph, argument);
+    if !copied.ok || copied.ordinal != 0 ||
+        !SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, copied.call_node, "Clone") { return false; }
+    let copy_of: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
+        artifact, locals, inferred_types, surfaces.function_node_ids[slot / 3], surfaces.node_ids[slot / 3],
+        surfaces.expression_graph, copied.argument_node);
+    return copy_of.ok && copy_of.row >= 0 && SemanticAstCollectionConstructorNamedVacantAt(
+        artifact, locals, inferred_types, definitions, surfaces, slot, argument, copy_of.row, current, order);
+}

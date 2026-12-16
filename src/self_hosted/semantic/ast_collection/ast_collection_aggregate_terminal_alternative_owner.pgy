@@ -338,7 +338,9 @@ func SemanticAstCollectionAggregateInvocationExtensionForDemands(
 // One selected result may come from a fresh allocation-free producer while
 // the other comes from an outer caller. Missing identity never grants the
 // alternative; the common extension fact above proves the exact lineage and
-// this rule adds the existing kind-3 vacant producer proof.
+// this rule adds the vacant producer proof: a named vacant binding (kind 3)
+// or a fresh empty value (kind 2, a literal `[]` or a Clone of a vacant
+// binding).
 func SemanticAstCollectionAggregateReleaseVacantAlternativeReady(
     ref plan: SemanticAstCollectionAggregateReleasePlan,
     ref inputs: SemanticAstCollectionConstructorFieldInputs,
@@ -349,7 +351,7 @@ func SemanticAstCollectionAggregateReleaseVacantAlternativeReady(
             plan, inputs, prior, current);
     return extension.ok && extension.longer_input >= 0 &&
         extension.longer_input < ArrayLength(inputs.producer_kinds) &&
-        inputs.producer_kinds[extension.longer_input] == 3;
+        (inputs.producer_kinds[extension.longer_input] == 2 || inputs.producer_kinds[extension.longer_input] == 3);
 }
 
 func SemanticAstCollectionAggregateReleaseRecordForwardedTransfer(

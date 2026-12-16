@@ -2128,6 +2128,7 @@ for collection_owner_cap in \
     src/self_hosted/semantic/ast_collection/ast_collection_member_place_usage_owner.pgy:180 \
     src/self_hosted/semantic/ast_collection/ast_collection_constructor_named_vacant_owner.pgy:160 \
     src/self_hosted/semantic/ast_collection/ast_collection_constructor_field_input_producer_owner.pgy:40 \
+    src/self_hosted/semantic/ast_collection/ast_collection_constructor_vacant_copy_owner.pgy:20 \
     src/self_hosted/semantic/ast_collection/ast_collection_formal_indexed_read_owner.pgy:40 \
     src/self_hosted/semantic/ast_collection/ast_collection_call_argument_effect_admission_owner.pgy:220 \
     src/self_hosted/semantic/ast_collection/ast_collection_formal_statement_effect_schema_owner.pgy:20 \

@@ -2,7 +2,7 @@
 
 import "ast_collection_assignment_definition_owner.pgy";
 import "ast_collection_constructor_storage_escape_owner.pgy";
-import "ast_collection_constructor_named_vacant_owner.pgy";
+import "ast_collection_constructor_vacant_copy_owner.pgy";
 
 struct SemanticAstCollectionConstructorFieldInputProducer {
     ok: Bool;
@@ -32,7 +32,8 @@ func SemanticAstCollectionConstructorFieldInputProducerAt(
         if SemanticAstCollectionConstructorNamedVacantAt(artifact, locals, inferred_types, definitions, surfaces, slot, argument, binding_row, current, order) {
             producer.kind = 3;
         }
-    } else if SemanticAstCollectionOwnershipLiteralIsEmpty(surfaces.expression_graph, argument) { producer.kind = 2; }
+    } else if SemanticAstCollectionOwnershipLiteralIsEmpty(surfaces.expression_graph, argument) ||
+        SemanticAstCollectionConstructorVacantCopyAt(artifact, locals, inferred_types, definitions, surfaces, slot, argument, current, order) { producer.kind = 2; }
     producer.ok = true;
     return producer;
 }
