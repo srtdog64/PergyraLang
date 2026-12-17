@@ -1,8 +1,8 @@
 // Expected type of a value from the expression that immediately holds it.
 // A direct-call argument takes the callee's parameter type. The sole
-// argument of a builtin Ok or Err takes the payload or error type of the
-// Result that constructor is expected to be: its own context, else the
-// expression's expected type. Array elements consume the element type,
+// argument of a builtin Ok, Err or Some takes the payload or error type of
+// the Result or Option that constructor is expected to be: its own context,
+// else the expression's expected type. Array elements consume the element type,
 // never the outer Array<T> carrier type. The postorder arena places each
 // enclosing node directly after the value it wraps, so every step remains
 // identity-bound. A wrong context only names a type the constructor's or
@@ -32,12 +32,12 @@ func DirectMirScalarProgramContextualExpectedType(
             sequence.arena.call_target_kinds[call] != SemanticCallTargetDirect() ||
             sequence.arena.identities.call_target_syntax_ids[call] != 0 { return ""; }
         let name: String = sequence.arena.call_target_names[call];
-        if name != "Ok" && name != "Err" { return ""; }
+        if name != "Ok" && name != "Err" && name != "Some" { return ""; }
         var result_type: String = DirectMirScalarProgramContextualExpectedType(
             sequence, wrapper, expected_type, callables, signature, logical_record);
         if result_type == "" { result_type = expected_type; }
         var part: Option<String> = ResultErrorTypeOpt(result_type);
-        if name == "Ok" { part = ResultPayloadTypeOpt(result_type); }
+        if name == "Ok" { part = ResultPayloadTypeOpt(result_type); } else if name == "Some" { part = OptionPayloadTypeOpt(result_type); }
         if !IsSome(part) { return ""; }
         return UnwrapOption(part);
     }

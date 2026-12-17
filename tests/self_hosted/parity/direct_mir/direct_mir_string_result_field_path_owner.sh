@@ -48,11 +48,13 @@ func ReadTokenAt(text: String, i: Int) -> Option<TokenRead> {
 }'
 
 # A literal and a Substring field reach the Array through a payload function
-# and a String function that also returns a literal.
+# that also returns a literal payload (copied inside Some), and a String
+# function that also returns a literal.
 cat >"$WORK_DIR/payload_chain.pgy" <<PGY
 $token_read
 
 func TokenFieldOpt(text: String, i: Int) -> Option<String> {
+    if i == 3 { return Some("x"); }
     let read: Option<TokenRead> = ReadTokenAt(text, i);
     if !IsSome(read) { return None; }
     return Some(UnwrapOption(read).value);
@@ -295,7 +297,7 @@ expect_refused() {
     done
 }
 
-expect_same payload_chain none ',,h,he,hel'
+expect_same payload_chain none ',,h,he,x'
 expect_same field_token none 'el,,h,he,hel,'
 expect_same lent_payload leaks '5hello'
 expect_same lent_field leaks '5hello'
