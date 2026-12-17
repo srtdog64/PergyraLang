@@ -1,49 +1,10 @@
-// Stable returned allocation domains over resolved source identities.
-// All returns must have one exact domain. Completed/current/exclusive lifetime
-// and actual formal-to-literal materialization remain separate obligations.
-// A static return the fresh String result plan copies where it is returned is
-// owned; the plan is built first and carried for the ownership verdict.
-import "ast_owned_string_expression_domain_owner.pgy";
-import "ast_collection/ast_collection_static_string_return_clone_owner.pgy";
-
-func SemanticAstFunctionStringResultAllocationDomain(
-    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
-    ref locals: SemanticAstLocalBindingFacts, ref initializer_types: SemanticAstInitializerTypeFacts,
-    ref surfaces: SemanticAstExpressionSurfaceFacts, ref statements: SemanticAstStatementFacts,
-    ref facts: SemanticAstOwnedStringResultFacts,
-    ref numeric: SemanticAstNumericStringAllocationCalls, signature_row: Int
-) -> SemanticAstOwnedStringAllocationDomain {
-    if !SemanticAstRuntimeCallableSignatureRowReady(signatures, signature_row) ||
-        signatures.return_types[signature_row] != "String" || !signatures.runtime_callables[signature_row] {
-        return SemanticAstOwnedStringDomainUnknown();
-    }
-    let function_id: Int = signatures.function_node_ids[signature_row];
-    let range: SemanticAstLocalBindingFunctionRange = SemanticAstStatementRangeForFunction(statements, function_id);
-    if !range.ok { return SemanticAstOwnedStringDomainUnknown(); }
-    var saw_return: Bool = false;
-    var domain: SemanticAstOwnedStringAllocationDomain = SemanticAstOwnedStringDomainUnknown();
-    var row: Int = range.start;
-    while row < range.end {
-        if statements.kind_tags[row] == TypedAstKindValueReturnStmtTag() {
-            let root: Option<Int> = SemanticAstExpressionGraphRootForNode(
-                surfaces, statements.node_ids[row], AstExpressionLaneAtom());
-            if !IsSome(root) { return SemanticAstOwnedStringDomainUnknown(); }
-            var actual: SemanticAstOwnedStringAllocationDomain = SemanticAstOwnedStringDomainHeapOrNull();
-            if !MapHas(facts.fresh_results.static_return_copy_keys, ToString(UnwrapOption(root))) {
-                actual = SemanticAstOwnedStringExpressionAllocationDomain(
-                    artifact, signatures, locals, initializer_types, surfaces, facts.writes, facts.domain_exposures,
-                    facts, numeric, function_id, statements.node_ids[row], AstExpressionLaneAtom(), UnwrapOption(root), 0);
-            }
-            if actual.kind == 0 || (saw_return && !SemanticAstOwnedStringDomainsEqual(domain, actual)) {
-                return SemanticAstOwnedStringDomainUnknown();
-            }
-            domain = actual; saw_return = true;
-        }
-        row = row + 1;
-    }
-    if !saw_return { return SemanticAstOwnedStringDomainUnknown(); }
-    return domain;
-}
+// Stable returned allocation domains over resolved source identities, one per
+// function (ast_owned_string_result_return_domain_owner.pgy). Completed/
+// current/exclusive lifetime and actual formal-to-literal materialization
+// remain separate obligations. The fresh String result plan is built first and
+// carried for the ownership verdict, with the static copies it selects before
+// the domains and the literal copies of the paths they prove owned after them.
+import "ast_owned_string_result_return_domain_owner.pgy";
 
 func SemanticAstOwnedStringResultFactsFromResolvedFacts(
     ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
@@ -78,9 +39,9 @@ func SemanticAstOwnedStringResultFactsFromResolvedFacts(
     facts.ok = true;
     // The plan reads only the writes and the domain exposures.
     var fresh_results: SemanticAstFreshStringResultPlan = SemanticAstFreshStringResultPlanFromResolvedFacts(
-        artifact, signatures, locals, initializer_types, surfaces, statements, assignments, facts);
+        artifact, signatures, constructors, locals, initializer_types, surfaces, statements, assignments, facts);
     SemanticAstFreshStringResultStaticReturnCopiesSelect(signatures, surfaces, statements, fresh_results);
-    facts.fresh_results = fresh_results;
+    var owned_paths: HashMap<String, Int> = MapNew();
     var remaining: Int = ArrayLength(signatures.function_node_ids);
     var changed: Bool = true;
     while changed && remaining > 0 {
@@ -88,8 +49,9 @@ func SemanticAstOwnedStringResultFactsFromResolvedFacts(
         while row < ArrayLength(signatures.function_node_ids) {
             let function_id: Int = signatures.function_node_ids[row];
             if SemanticAstOwnedStringResultDomainForFunction(facts, function_id).kind == 0 {
-                let domain: SemanticAstOwnedStringAllocationDomain = SemanticAstFunctionStringResultAllocationDomain(
-                    artifact, signatures, locals, initializer_types, surfaces, statements, facts, numeric_string_allocations, row);
+                let domain: SemanticAstOwnedStringAllocationDomain = SemanticAstFunctionStringResultAllocationDomain(artifact,
+                    signatures, constructors, locals, initializer_types, surfaces, statements, facts, fresh_results, numeric_string_allocations,
+                    owned_paths, row);
                 if domain.kind > 0 {
                     ArrayPush(facts.function_syntax_ids, function_id);
                     ArrayPush(facts.domain_kinds, domain.kind);
@@ -102,5 +64,8 @@ func SemanticAstOwnedStringResultFactsFromResolvedFacts(
         }
         remaining = remaining - 1;
     }
+    SemanticAstFreshStringPathCopiesSelect(artifact, signatures, constructors, locals, initializer_types.inferred_type_names,
+        surfaces, statements, owned_paths, fresh_results);
+    facts.fresh_results = fresh_results;
     return facts;
 }

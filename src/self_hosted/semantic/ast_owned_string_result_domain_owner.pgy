@@ -50,9 +50,17 @@ struct SemanticAstFreshStringResultPlan {
     // Locals UnwrapOption may read back (ast_collection_option_payload_loan_owner).
     fixed_locals: Array<Bool>;
     // The static returns the plan copies where they are returned, in function
-    // and statement order, and the same expression nodes as keys.
+    // and statement order, then the literal leaves of owned payload and field
+    // paths it copies where they are built, and the same expression nodes as keys.
     static_return_copies: Array<Int>;
     static_return_copy_keys: HashMap<String, Int>;
+    // Option<String> functions whose payload is fresh, and "function:field"
+    // String fields of Option<record> results that are, each to its signature
+    // row, and the Option locals a path read may name
+    // (ast_collection/ast_collection_fresh_string_path_plan_owner.pgy).
+    payloads: HashMap<String, Int>;
+    fields: HashMap<String, Int>;
+    path_locals: Array<Bool>;
 }
 
 func SemanticAstFreshStringResultPlanEmpty() -> SemanticAstFreshStringResultPlan {
@@ -60,7 +68,10 @@ func SemanticAstFreshStringResultPlanEmpty() -> SemanticAstFreshStringResultPlan
     let fixed: Array<Bool> = [];
     let copies: Array<Int> = [];
     let keys: HashMap<String, Int> = MapNew();
-    return SemanticAstFreshStringResultPlan(false, functions, fixed, copies, keys);
+    let payloads: HashMap<String, Int> = MapNew();
+    let fields: HashMap<String, Int> = MapNew();
+    let path_locals: Array<Bool> = [];
+    return SemanticAstFreshStringResultPlan(false, functions, fixed, copies, keys, payloads, fields, path_locals);
 }
 
 struct SemanticAstOwnedStringResultFacts {

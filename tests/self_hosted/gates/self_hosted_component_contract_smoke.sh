@@ -1606,7 +1606,8 @@ require_max_lines "src/self_hosted/semantic/ast_owned_string_domain_exposure_own
 require_max_lines "src/self_hosted/semantic/ast_owned_string_expression_domain_owner.pgy" 200
 require_max_lines "src/self_hosted/semantic/ast_owned_string_call_result_admission_owner.pgy" 30
 require_max_lines "src/self_hosted/semantic/ast_owned_string_member_actual_owner.pgy" 90
-require_max_lines "src/self_hosted/semantic/ast_owned_string_result_fact_owner.pgy" 100
+require_max_lines "src/self_hosted/semantic/ast_owned_string_result_fact_owner.pgy" 70
+require_max_lines "src/self_hosted/semantic/ast_owned_string_result_return_domain_owner.pgy" 95
 require_max_lines "tests/self_hosted/fixtures/owned_string_allocator_domain_unit.pgy" 175
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_readonly_logical_record_string_array_string_value_result_policy_owner.pgy" 55
@@ -2017,6 +2018,7 @@ for collection_owner_cap in \
     src/self_hosted/semantic/ast_collection/ast_collection_exclusive_next_analysis_owner.pgy:60 \
     src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_borrow_call_result_owner.pgy:65 \
     src/self_hosted/semantic/ast_collection/ast_collection_fresh_string_result_plan_owner.pgy:190 \
+    src/self_hosted/semantic/ast_collection/ast_collection_fresh_string_path_plan_owner.pgy:320 \
     src/self_hosted/semantic/ast_collection/ast_collection_static_string_return_clone_owner.pgy:100 \
     src/self_hosted/semantic/ast_collection/ast_collection_option_payload_loan_owner.pgy:140 \
     src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_borrow_source_policy_owner.pgy:125 \
@@ -2124,7 +2126,9 @@ for collection_owner_cap in \
     src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_transition_plan_readiness_owner.pgy:136 \
     src/self_hosted/compiler/driver/driver_rung2_scalar_c_substitution_owner.pgy:100 \
     src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_owned_string_result_fact_owner.pgy:225 \
-    src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_string_result_provenance_derivation_owner.pgy:216 \
+    src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_string_result_provenance_derivation_owner.pgy:165 \
+    src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_string_result_leaf_kind_owner.pgy:100 \
+    src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_string_result_field_path_owner.pgy:70 \
     src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_string_return_leaf_owner.pgy:195 \
     src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_string_result_lending_owner.pgy:83 \
     src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_string_result_provenance_fact_owner.pgy:24 \

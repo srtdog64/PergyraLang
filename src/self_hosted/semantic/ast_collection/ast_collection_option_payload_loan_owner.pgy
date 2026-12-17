@@ -7,15 +7,16 @@
 // Option<String> binding that no whole-local assignment targets and no call
 // may rebind: a String local the domain exposure facts list, or an
 // Option<String> local handed to a declared function (an inout formal could
-// rebind it), is not fixed. An assignment whose target does not resolve
-// unfixes its routine. Any other UnwrapOption stays unresolved.
+// rebind it), is not fixed. An Option<record> local is fixed by the same
+// rule, for the record field reads of the fresh String result plan. An
+// assignment whose target does not resolve unfixes its routine. Any other UnwrapOption stays unresolved.
 import "../ast_assignment_fact_owner.pgy";
 import "../ast_local_binding_identity_owner.pgy";
 import "../ast_owned_string_result_domain_owner.pgy";
 import "ast_collection_ownership_identity_owner.pgy";
 import "ast_collection_indexed_string_borrow_call_result_owner.pgy";
 
-// An Option<String> local handed to a declared (not builtin) call is not fixed.
+// An Option local handed to a declared (not builtin) call is not fixed.
 func SemanticAstOptionPayloadUnfixHandedOptions(
     ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, inout fixed: Array<Bool>
@@ -37,7 +38,7 @@ func SemanticAstOptionPayloadUnfixHandedOptions(
                     let name: Option<String> = SemanticExpressionGraphCallTargetName(surfaces.expression_graph, edge.call_node);
                     let builtin: Bool = IsSome(name) && SemanticAstCollectionOwnershipBuiltinCall(
                         surfaces.expression_graph, edge.call_node, UnwrapOption(name));
-                    if binding.ok && binding.type_name == "Option<String>" && binding.row < ArrayLength(fixed) && !builtin {
+                    if binding.ok && StartsWith(binding.type_name, "Option<") && binding.row < ArrayLength(fixed) && !builtin {
                         fixed[binding.row] = false;
                     }
                 }
@@ -66,7 +67,7 @@ func SemanticAstOptionPayloadFixedLocals(
     while row < ArrayLength(locals.node_ids) {
         let text: Bool = inferred_types[row] == "String" && row < ArrayLength(owned_string_results.writes.written_binding_rows) &&
             owned_string_results.writes.written_binding_rows[row] == 0;
-        ArrayPush(fixed, (text || inferred_types[row] == "Option<String>") &&
+        ArrayPush(fixed, (text || StartsWith(inferred_types[row], "Option<")) &&
             locals.binding_kinds[row] == SemanticAstLocalBindingKindNormal() && locals.binding_indices[row] == 0 &&
             !MapHas(rebound, ToString(locals.node_ids[row])));
         row = row + 1;

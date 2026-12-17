@@ -4,11 +4,14 @@
 // fresh text (the call hand-off rule, TextBuilderFinish), a call to a function
 // already in the plan, or a normal String local whose every definition (its
 // initializer and each whole-local assignment) is one of those and that no
-// call may rebind (the domain exposure facts). A bare return, a formal, an
-// element read, a member access, ToString or Clone of a String, or anything
-// else leaves the function out, as does an assignment in it whose target does
-// not resolve. Bounded fixed point, as the fresh owned Array<String> plan.
-// Its static return copies come from ast_collection_static_string_return_clone_owner.pgy.
+// call may rebind (the domain exposure facts). A return may also read an
+// Option<String> payload or an Option<record> String field the plan proves
+// (ast_collection_fresh_string_path_plan_owner.pgy). A bare return, a formal,
+// an element read, any other member access, ToString or Clone of a String, or
+// anything else leaves the function out, as does an assignment in it whose
+// target does not resolve. Bounded fixed point, as the fresh owned
+// Array<String> plan. Its static return copies come from
+// ast_collection_static_string_return_clone_owner.pgy.
 import "../ast_assignment_fact_owner.pgy";
 import "../ast_declared_runtime_call_identity_owner.pgy";
 import "../ast_local_binding_identity_owner.pgy";
@@ -18,6 +21,7 @@ import "../call_handoff_rule_projection_owner.pgy";
 import "ast_collection_ownership_identity_owner.pgy";
 import "ast_collection_indexed_string_borrow_call_result_owner.pgy";
 import "ast_collection_option_payload_loan_owner.pgy";
+import "ast_collection_fresh_string_path_plan_owner.pgy";
 
 // The String locals a return may read, and their definitions' value roots.
 struct SemanticAstFreshStringResultLocals {
@@ -125,7 +129,7 @@ func SemanticAstFreshStringResultLocalsFresh(
 func SemanticAstFreshStringResultCandidate(
     ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts, ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts, ref statements: SemanticAstStatementFacts,
-    ref functions: HashMap<String, Int>, ref fresh: Array<Bool>, signature_row: Int
+    ref plan: SemanticAstFreshStringResultPlan, ref fresh: Array<Bool>, signature_row: Int
 ) -> Bool {
     if !signatures.runtime_callables[signature_row] || signatures.return_types[signature_row] != "String" { return false; }
     let function_id: Int = signatures.function_node_ids[signature_row];
@@ -138,7 +142,9 @@ func SemanticAstFreshStringResultCandidate(
         if statements.kind_tags[row] == TypedAstKindValueReturnStmtTag() {
             let root: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, statements.node_ids[row], AstExpressionLaneAtom());
             if !IsSome(root) { return false; }
-            if !SemanticAstFreshStringResultDirect(signatures, surfaces.expression_graph, functions, UnwrapOption(root)) {
+            if !SemanticAstFreshStringResultDirect(signatures, surfaces.expression_graph, plan.functions, UnwrapOption(root)) &&
+                SemanticAstFreshStringPathReadKey(artifact, locals, inferred_types, surfaces, plan, function_id,
+                    statements.node_ids[row], UnwrapOption(root)) == "" {
                 let binding: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(artifact, locals,
                     inferred_types, function_id, statements.node_ids[row], surfaces.expression_graph, UnwrapOption(root));
                 if !binding.ok || binding.row < 0 || binding.row >= ArrayLength(fresh) || !fresh[binding.row] { return false; }
@@ -151,7 +157,8 @@ func SemanticAstFreshStringResultCandidate(
 }
 
 func SemanticAstFreshStringResultPlanFromResolvedFacts(
-    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
     ref initializer_types: SemanticAstInitializerTypeFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref statements: SemanticAstStatementFacts, ref assignments: SemanticAstAssignmentFacts,
     ref owned_string_results: SemanticAstOwnedStringResultFacts
@@ -163,6 +170,8 @@ func SemanticAstFreshStringResultPlanFromResolvedFacts(
     }
     plan.fixed_locals = SemanticAstOptionPayloadFixedLocals(artifact, locals, initializer_types.inferred_type_names,
         surfaces, assignments, owned_string_results);
+    plan.path_locals = SemanticAstFreshStringPathLocals(artifact, locals, initializer_types.inferred_type_names, surfaces,
+        plan.fixed_locals);
     var tainted: HashMap<String, Int> = MapNew();
     let candidates: SemanticAstFreshStringResultLocals = SemanticAstFreshStringResultLocalsFrom(artifact, locals,
         initializer_types.inferred_type_names, surfaces, assignments, owned_string_results.domain_exposures, tainted);
@@ -181,8 +190,13 @@ func SemanticAstFreshStringResultPlanFromResolvedFacts(
             if !MapHas(plan.functions, ToString(function_id)) && !MapHas(tainted, ToString(function_id)) &&
                 SemanticAstRuntimeCallableSignatureRowReady(signatures, row) &&
                 SemanticAstFreshStringResultCandidate(artifact, signatures, locals, initializer_types.inferred_type_names,
-                    surfaces, statements, plan.functions, fresh, row) {
+                    surfaces, statements, plan, fresh, row) {
                 MapSet(plan.functions, ToString(function_id), 1);
+                changed = true;
+            }
+            if !MapHas(tainted, ToString(function_id)) && SemanticAstRuntimeCallableSignatureRowReady(signatures, row) &&
+                SemanticAstFreshStringPathPlanStep(artifact, signatures, constructors, locals,
+                    initializer_types.inferred_type_names, surfaces, statements, fresh, plan, row) {
                 changed = true;
             }
             row = row + 1;

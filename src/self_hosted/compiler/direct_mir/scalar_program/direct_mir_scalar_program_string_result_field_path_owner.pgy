@@ -1,0 +1,95 @@
+// String fields of Option<record> results for the String result provenance
+// (direct_mir_scalar_program_string_result_provenance_derivation_owner.pgy).
+// A String read as `UnwrapOption(local).field` leaves its routine as the
+// callee that made the record produced it: no route releases an
+// Option<record> local, as none releases an Option<String> one. The return
+// walk (direct_mir_scalar_program_string_return_leaf_owner.pgy) traces such
+// a field with a field mark, 4 + 4 * field + 2 * option + lent: option is set
+// while the value at hand is the Option<record>, and lent is the ToString bit
+// of the String the field was read as. Some and UnwrapOption cross the option
+// layer, a record constructor gives its argument at the field, None gives no
+// value, and a direct call returning the Option<record> is the leaf: the
+// field of that callee's Some payload, which the derivation classifies as a
+// path of its own. A plain record local or call result is released or shared
+// elsewhere, so the walk does not follow it.
+import "direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
+import "direct_mir_scalar_program_logical_record_option_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_logical_record_expression_readiness_owner.pgy";
+
+func DirectMirScalarProgramStringFieldMark(field: Int, option: Int, lent: Int) -> Int {
+    return 4 + 4 * field + 2 * option + lent;
+}
+func DirectMirScalarProgramStringFieldOf(mark: Int) -> Int { return (mark - 4) / 4; }
+func DirectMirScalarProgramStringFieldOption(mark: Int) -> Int { return ((mark - 4) / 2) % 2; }
+func DirectMirScalarProgramStringFieldLent(mark: Int) -> Int { return (mark - 4) % 2; }
+
+// Queues `node` with `mark` when it precedes `current` in the graph.
+// Returns -2 when queued, -1 otherwise.
+func DirectMirScalarProgramStringFieldQueue(
+    inout work: Array<Int>, node: Int, current: Int, at: Int, before: Int, mark: Int
+) -> Int {
+    if node < 0 || node >= current { return -1; }
+    ArrayPush(work, node); ArrayPush(work, at); ArrayPush(work, before); ArrayPush(work, mark);
+    return -2;
+}
+
+// One step of the walk at a non-local node that a field mark reaches, or at a
+// String record member (mark below 4): a member of `UnwrapOption(..)` starts
+// the field mark, and any other member is itself the leaf, as before field
+// paths. Returns the node when it is the leaf (such a member, or a direct call
+// returning the Option<record>), -2 after queueing the value that decides the
+// field, -3 for None (no value), and -1 when the node does not decide it.
+func DirectMirScalarProgramStringFieldStep(
+    ref plan: DirectMirScalarCfgGraphPlan, current: Int, mark: Int, at: Int, before: Int, inout work: Array<Int>
+) -> Int {
+    let kind: Int = plan.program.expressions.node_kinds[current];
+    let input: Int = plan.program.expressions.node_lefts[current];
+    if mark < 4 {
+        if kind != DirectMirScalarProgramExprLogicalRecordMember() { return -1; }
+        if input < 0 || input >= current ||
+            plan.program.expressions.node_kinds[input] != DirectMirScalarProgramExprUnwrapOptionLogicalRecord() { return current; }
+        return DirectMirScalarProgramStringFieldQueue(work, input, current, at, before, DirectMirScalarProgramStringFieldMark(
+            plan.program.expressions.node_member_ordinals[current], 0, mark % 2));
+    }
+    if DirectMirScalarProgramStringFieldOption(mark) == 1 {
+        if kind == DirectMirScalarProgramExprDirectCall() { return current; }
+        if kind == DirectMirScalarProgramExprNoneLogicalRecord() { return -3; }
+        if kind != DirectMirScalarProgramExprSomeLogicalRecord() { return -1; }
+        return DirectMirScalarProgramStringFieldQueue(work, input, current, at, before, mark - 2);
+    }
+    if kind == DirectMirScalarProgramExprUnwrapOptionLogicalRecord() {
+        return DirectMirScalarProgramStringFieldQueue(work, input, current, at, before, mark + 2);
+    }
+    if kind != DirectMirScalarProgramExprLogicalRecordConstructor() { return -1; }
+    let operands: Array<Int> = DirectMirScalarProgramLogicalRecordArgumentRows(plan.program.expressions, current);
+    let field: Int = DirectMirScalarProgramStringFieldOf(mark);
+    if field < 0 || field >= ArrayLength(operands) { return -1; }
+    return DirectMirScalarProgramStringFieldQueue(work, operands[field], current, at, before,
+        DirectMirScalarProgramStringFieldLent(mark));
+}
+
+// The (routine, field) paths the walk met, one row each in `path_routines`
+// and `path_fields`. A path's slot follows the routine slots, so the
+// derivation keeps its state and kind with the routines'. The slot of
+// (routine, field), or -1 when the walk has not met it.
+func DirectMirScalarProgramStringFieldPathSlot(
+    ref path_routines: Array<Int>, ref path_fields: Array<Int>, routine_count: Int, routine: Int, field: Int
+) -> Int {
+    var row: Int = 0;
+    while row < ArrayLength(path_routines) {
+        if path_routines[row] == routine && path_fields[row] == field { return routine_count + row; }
+        row = row + 1;
+    }
+    return -1;
+}
+
+// The slot of (routine, field), added when new.
+func DirectMirScalarProgramStringFieldPathAdd(
+    inout path_routines: Array<Int>, inout path_fields: Array<Int>, routine_count: Int, routine: Int, field: Int
+) -> Int {
+    let slot: Int = DirectMirScalarProgramStringFieldPathSlot(path_routines, path_fields, routine_count, routine, field);
+    if slot >= 0 { return slot; }
+    ArrayPush(path_routines, routine);
+    ArrayPush(path_fields, field);
+    return routine_count + ArrayLength(path_routines) - 1;
+}

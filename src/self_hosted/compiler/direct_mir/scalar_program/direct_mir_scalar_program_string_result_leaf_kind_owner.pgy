@@ -1,0 +1,107 @@
+// Provenance of one traced return leaf for the String result provenance
+// derivation (direct_mir_scalar_program_string_result_provenance_derivation_owner.pgy).
+// A field leaf (a field mark, direct_mir_scalar_program_string_result_field_path_owner.pgy)
+// takes the provenance of the callee's field path; an owned field read behind
+// ToString is only valid at the boundary, as an owned call result is.
+import "direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
+import "direct_mir_scalar_program_string_result_lending_owner.pgy";
+import "direct_mir_scalar_program_string_result_field_path_owner.pgy";
+
+// An allocator operand gives its text heap storage of its own when it is a
+// local result lane of this routine, or a value Allocator formal; the formal
+// is then a requirement every caller must meet with a result lane.
+func DirectMirScalarProgramStringResultAllocatorBound(
+    ref plan: DirectMirScalarCfgGraphPlan, allocator: Int, routine: Int,
+    inout routines: Array<Int>, inout ordinals: Array<Int>, segment: Int
+) -> Bool {
+    if allocator < 0 || allocator >= ArrayLength(plan.program.expressions.node_kinds) { return false; }
+    if plan.program.expressions.node_kinds[allocator] == DirectMirScalarProgramExprLocal() {
+        return DirectMirScalarProgramOwnedStringAllocatorLocalReady(
+            plan, routine, plan.program.expressions.node_local_rows[allocator]);
+    }
+    let row: Int = DirectMirScalarProgramStringResultParameterRow(plan, allocator, routine);
+    if row < 0 || plan.routines.parameter_types[row] != "Allocator" ||
+        plan.routines.parameter_carriages[row] != "value" { return false; }
+    let ordinal: Int = plan.program.expressions.node_parameter_ordinals[allocator];
+    var existing: Int = segment;
+    while existing < ArrayLength(ordinals) {
+        if ordinals[existing] == ordinal { return true; }
+        existing = existing + 1;
+    }
+    ArrayPush(routines, routine);
+    ArrayPush(ordinals, ordinal);
+    return true;
+}
+
+// Provenance of one traced return leaf, given every completed callee. A
+// callee still on the stack is part of a cycle and has no provenance yet.
+// Behind ToString of a String an allocation is only valid at the boundary:
+// it does not move to the caller, so the leaf is mixed rather than owned.
+func DirectMirScalarProgramStringLeafKind(
+    ref plan: DirectMirScalarCfgGraphPlan, ref kinds: Array<Int>,
+    inout routines: Array<Int>, inout ordinals: Array<Int>,
+    segment: Int, leaf: Int, lent_only: Int, routine: Int, concat_ready: Bool,
+    ref lent_starts: Array<Int>, inout lent_rows: Array<Int>, lent_segment: Int,
+    ref path_routines: Array<Int>, ref path_fields: Array<Int>
+) -> Int {
+    let unproved: Int = DirectMirScalarProgramStringResultUnproved();
+    var owned: Int = DirectMirScalarProgramStringResultOwned();
+    if lent_only != 0 { owned = DirectMirScalarProgramStringResultMixed(); }
+    if leaf < 0 { return unproved; }
+    let kind: Int = plan.program.expressions.node_kinds[leaf];
+    if lent_only >= 4 {
+        // A String field of a callee's Option<record>: that path's provenance.
+        if kind != DirectMirScalarProgramExprDirectCall() { return unproved; }
+        let slot: Int = DirectMirScalarProgramStringFieldPathSlot(path_routines, path_fields, ArrayLength(plan.routines.return_types),
+            plan.program.expressions.node_callable_rows[leaf], DirectMirScalarProgramStringFieldOf(lent_only));
+        if slot < 0 || slot >= ArrayLength(kinds) || kinds[slot] == unproved { return unproved; }
+        if kinds[slot] == DirectMirScalarProgramStringResultOwned() {
+            if DirectMirScalarProgramStringFieldLent(lent_only) != 0 { return DirectMirScalarProgramStringResultMixed(); }
+            return kinds[slot];
+        }
+        if !DirectMirScalarProgramStringCallLends(plan, leaf, routine, lent_rows, lent_starts[slot], lent_segment) {
+            return unproved;
+        }
+        return kinds[slot];
+    }
+    if kind == DirectMirScalarProgramExprStringLiteral() { return DirectMirScalarProgramStringResultLent(); }
+    let lending: Int = DirectMirScalarProgramStringLendingFormal(plan, leaf, routine);
+    if lending >= 0 {
+        DirectMirScalarProgramStringLendingRowAdd(lent_rows, lent_segment, lending);
+        return DirectMirScalarProgramStringResultLent();
+    }
+    if kind == DirectMirScalarProgramExprParameter() { return unproved; }
+    if kind == DirectMirScalarProgramExprDirectCall() {
+        let target: Int = plan.program.expressions.node_callable_rows[leaf];
+        if target <= plan.routines.entrypoint_ordinal || target >= ArrayLength(kinds) { return unproved; }
+        if kinds[target] != DirectMirScalarProgramStringResultOwned() {
+            if kinds[target] != unproved && !DirectMirScalarProgramStringCallLends(
+                    plan, leaf, routine, lent_rows, lent_starts[target], lent_segment) { return unproved; }
+            return kinds[target];
+        }
+        let view: DirectMirScalarProgramArgumentView =
+            DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, leaf);
+        var row: Int = 0;
+        while row < segment {
+            if routines[row] == target && !DirectMirScalarProgramStringResultAllocatorBound(plan,
+                    DirectMirScalarProgramArgumentViewAt(plan.program.expressions, view, ordinals[row]),
+                    routine, routines, ordinals, segment) {
+                return unproved;
+            }
+            row = row + 1;
+        }
+        return owned;
+    }
+    let allocator: Int = DirectMirScalarProgramTextBuilderFinishAllocator(plan, leaf);
+    if allocator >= 0 {
+        if DirectMirScalarProgramStringResultAllocatorBound(plan, allocator, routine, routines, ordinals, segment) {
+            return owned;
+        }
+        return unproved;
+    }
+    if DirectMirScalarProgramFreshStringExpressionKind(kind) &&
+        DirectMirScalarProgramOwnedStringAllocatingExpressionReadyWith(plan, leaf, routine, concat_ready) {
+        return owned;
+    }
+    return unproved;
+}

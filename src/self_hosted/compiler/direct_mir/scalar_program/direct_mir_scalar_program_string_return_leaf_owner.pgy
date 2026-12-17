@@ -1,13 +1,16 @@
-// Return leaves of one String or Option<String> routine for its result
-// provenance (direct_mir_scalar_program_string_result_provenance_derivation_owner.pgy):
+// Return leaves of one String or Option<String> routine, or of a String field
+// of an Option<record> routine, for its result provenance
+// (direct_mir_scalar_program_string_result_provenance_derivation_owner.pgy):
 // every terminal return except a process exit has its own. A returned value is followed through every definition of a local that may
 // reach the use, through ToString of a String, and through the payload of an
 // Option<String>, to the nodes that decide its provenance. More than one leaf
 // per return is a join: the derivation classifies each and the result is
 // owned only when every leaf is. No route releases an Option<String> local,
 // so its unwrapped payload leaves the routine as the callee produced it.
+// Record fields: direct_mir_scalar_program_string_result_field_path_owner.pgy.
 import "direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
 import "direct_mir_scalar_program_option_string_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_string_result_field_path_owner.pgy";
 
 // A String result, or the payload of an Option<String> result: the walk
 // classifies both, and publishes only the first.
@@ -104,14 +107,15 @@ func DirectMirScalarProgramStringReturnLeaves(
         let mark: Int = work[top + 3];
         ArrayPop(work); ArrayPop(work); ArrayPop(work); ArrayPop(work);
         steps = steps + 1;
-        let payload: Bool = mark >= 2;
+        let field: Bool = mark >= 4;
+        let payload: Bool = mark >= 2 && !field;
         var expected: String = CompilerAbiLayoutStringTypeName();
         if payload { expected = CompilerAbiLayoutOptionStringTypeName(); }
         var leaf: Int = -1;
         var follow: Bool = false;
         if steps <= ArrayLength(plan.program.expressions.node_kinds) && current >= 0 &&
             current < ArrayLength(plan.program.expressions.node_kinds) &&
-            plan.program.expressions.node_types[current] == expected {
+            (field || plan.program.expressions.node_types[current] == expected) {
             let kind: Int = plan.program.expressions.node_kinds[current];
             let input: Int = plan.program.expressions.node_lefts[current];
             var input_mark: Int = -1;
@@ -121,21 +125,25 @@ func DirectMirScalarProgramStringReturnLeaves(
             leaf = current;
             if payload && kind != DirectMirScalarProgramExprDirectCall() { leaf = -1; }
             if payload && kind == DirectMirScalarProgramExprNoneString() { follow = true; }
-            if input_mark >= 0 {
+            if (field || (!payload && kind == DirectMirScalarProgramExprLogicalRecordMember())) &&
+                kind != DirectMirScalarProgramExprLocal() {
+                leaf = DirectMirScalarProgramStringFieldStep(plan, current, mark, at, before, work);
+                follow = leaf == -2 || leaf == -3;
+                if leaf < 0 { leaf = -1; }
+            } else if input_mark >= 0 {
                 leaf = -1;
                 if input >= 0 && input < current {
                     ArrayPush(work, input); ArrayPush(work, at); ArrayPush(work, before); ArrayPush(work, input_mark);
                     follow = true;
                 }
-            } else if kind == DirectMirScalarProgramExprLocal() {
+            } else if kind == DirectMirScalarProgramExprLocal() && (!field || DirectMirScalarProgramStringFieldOption(mark) == 1) {
                 leaf = -1;
                 let local_row: Int = plan.program.expressions.node_local_rows[current];
-                let key: Int = local_row * 4 + mark;
                 var seen: Bool = false;
                 var row: Int = 0;
-                while row < ArrayLength(expanded) {
-                    if expanded[row] == key { seen = true; }
-                    row = row + 1;
+                while row + 1 < ArrayLength(expanded) {
+                    if expanded[row] == local_row && expanded[row + 1] == mark { seen = true; }
+                    row = row + 2;
                 }
                 while ArrayLength(definitions) > 0 { ArrayPop(definitions); }
                 var reach: Int = 0;
@@ -144,7 +152,7 @@ func DirectMirScalarProgramStringReturnLeaves(
                     reach = DirectMirScalarProgramStringReachingDefinitions(plan, routine, at, local_row, before, definitions);
                 }
                 if seen { follow = true; } else if reach > 0 && ArrayLength(definitions) > 0 {
-                    if reach == 2 { ArrayPush(expanded, key); }
+                    if reach == 2 { ArrayPush(expanded, local_row); ArrayPush(expanded, mark); }
                     follow = true;
                     row = 0;
                     while follow && row < ArrayLength(definitions) {
@@ -161,7 +169,7 @@ func DirectMirScalarProgramStringReturnLeaves(
                         row = row + 1;
                     }
                 }
-            }
+            } else if field { leaf = -1; }
         }
         if !follow || leaf >= 0 {
             ArrayPush(leaves, leaf);
@@ -177,16 +185,11 @@ func DirectMirScalarProgramStringReturnLeaves(
     return count;
 }
 
-func DirectMirScalarProgramBlockHasProcessExit(
-    ref plan: DirectMirScalarCfgGraphPlan, block: Int
-) -> Bool {
+func DirectMirScalarProgramBlockHasProcessExit(ref plan: DirectMirScalarCfgGraphPlan, block: Int) -> Bool {
     var operation: Int = plan.block_operation_starts[block];
     let end: Int = operation + plan.block_operation_counts[block];
     while operation < end {
-        if plan.operation_kinds[operation] ==
-                DirectMirScalarCfgOpProcessExit() {
-            return true;
-        }
+        if plan.operation_kinds[operation] == DirectMirScalarCfgOpProcessExit() { return true; }
         operation = operation + 1;
     }
     return false;
@@ -194,15 +197,17 @@ func DirectMirScalarProgramBlockHasProcessExit(
 
 // The leaves of every terminal return of `routine` except a process exit,
 // pushed in block order; returns how many. A return without an expression
-// pushes -1. The payload of an Option<String> result is traced with mark 2.
+// pushes -1. The payload of an Option<String> result is traced with mark 2;
+// a field of an Option<record> result with the `start_mark` the caller names.
 func DirectMirScalarProgramStringRoutineReturnLeaves(
-    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, inout work: Array<Int>,
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, start_mark: Int, inout work: Array<Int>,
     inout expanded: Array<Int>, inout definitions: Array<Int>,
     inout leaves: Array<Int>, inout lent_only: Array<Int>
 ) -> Int {
     var count: Int = 0;
-    var payload_mark: Int = 0;
-    if plan.routines.return_types[routine] != CompilerAbiLayoutStringTypeName() { payload_mark = 2; }
+    var payload_mark: Int = start_mark;
+    if start_mark < 0 && plan.routines.return_types[routine] != CompilerAbiLayoutStringTypeName() { payload_mark = 2; }
+    if payload_mark < 0 { payload_mark = 0; }
     var block: Int = plan.routines.block_starts[routine];
     let end: Int = block + plan.routines.block_counts[routine];
     while block < end {
@@ -214,11 +219,7 @@ func DirectMirScalarProgramStringRoutineReturnLeaves(
                     plan.program.expressions.graph_roots[expression], routine, block,
                     plan.block_operation_starts[block] + plan.block_operation_counts[block], payload_mark,
                     work, expanded, definitions, leaves, lent_only);
-            } else {
-                ArrayPush(leaves, -1);
-                ArrayPush(lent_only, 0);
-                count = count + 1;
-            }
+            } else { ArrayPush(leaves, -1); ArrayPush(lent_only, 0); count = count + 1; }
         }
         block = block + 1;
     }

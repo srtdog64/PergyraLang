@@ -1,0 +1,365 @@
+// Option<String> payloads and String fields of Option<record> results in the
+// fresh String result plan (ast_collection_fresh_string_result_plan_owner.pgy).
+//
+// A payload function returns Option<String>; each of its value returns is
+// None, Some(X) with X fresh text, or a planned payload call (directly or
+// through a fixed local it made). A field path is one String field of the
+// record an Option<record> function returns; each value return is None,
+// Some(R(..)) whose argument at that field is fresh text, or a call to the
+// same field path of a planned function (directly or through a fixed local).
+// Fresh text is what the plan admits for a String return, or a read of
+// either kind: `UnwrapOption(o)` of a payload call, `UnwrapOption(o).field`
+// of a field path call. A path local is a fixed Option local (never
+// reassigned, never handed to a declared call:
+// ast_collection_option_payload_loan_owner.pgy) read once besides IsSome and
+// IsNone, so it holds the call's result where it is read and nothing else
+// keeps the text. The String result domains decide which paths are owned
+// (ast_owned_string_result_return_domain_owner.pgy); an owned path copies each
+// literal leaf where it is built. The MIR verifier proves the same paths
+// (direct_mir_scalar_program_string_result_field_path_owner.pgy).
+import "../ast_constructor_call_identity_owner.pgy";
+import "../nominal_constructor_argument_policy_owner.pgy";
+import "../ast_nominal_constructor_field_query_owner.pgy";
+import "../ast_expression/ast_expression_graph_member_view_owner.pgy";
+
+// The direct call `node` names: the call itself, or the initializer of the
+// path local it reads. -1 for anything else.
+func SemanticAstFreshStringPathSourceCall(
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref fixed: Array<Bool>, function_id: Int, use_id: Int, node: Int
+) -> Int {
+    var root: Int = node;
+    let kind: Option<Int> = SemanticExpressionGraphNodeKind(surfaces.expression_graph, node);
+    if !IsSome(kind) { return -1; }
+    if UnwrapOption(kind) == AstExpressionNodeLeaf() {
+        let held: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(artifact, locals,
+            inferred_types, function_id, use_id, surfaces.expression_graph, node);
+        if !held.ok || held.row < 0 || held.row >= ArrayLength(fixed) || !fixed[held.row] { return -1; }
+        let made: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, held.declaration_node_id, AstExpressionLaneValue());
+        if !IsSome(made) { return -1; }
+        root = UnwrapOption(made);
+    }
+    let call: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(surfaces.expression_graph, root);
+    if !call.ok || !SemanticAstIndexedStringBorrowDirectCall(surfaces.expression_graph, call.call_node) { return -1; }
+    return call.call_node;
+}
+
+// The plan key of the function a direct call targets; "" without a call.
+func SemanticAstFreshStringPathCallKey(ref graph: SemanticExpressionGraphFacts, call_node: Int) -> String {
+    if call_node < 0 { return ""; }
+    let target: Option<Int> = SemanticExpressionGraphCallTargetSyntaxId(graph, call_node);
+    if !IsSome(target) { return ""; }
+    return ToString(UnwrapOption(target));
+}
+
+// The plan key `root` reads: `UnwrapOption(o)` of a planned payload call, or
+// `UnwrapOption(o).field` of a planned field path call, with `o` the call or
+// a path local it made. "" for anything else.
+func SemanticAstFreshStringPathReadKey(
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref plan: SemanticAstFreshStringResultPlan,
+    function_id: Int, use_id: Int, root: Int
+) -> String {
+    var unwrap: Int = root;
+    var field: String = "";
+    let member: SemanticMemberAccessView = SemanticMemberAccessViewFromGraph(surfaces.expression_graph, root);
+    if member.ok {
+        let name: Option<String> = SemanticExpressionGraphNodeText(surfaces.expression_graph, member.member_node);
+        if !IsSome(name) || UnwrapOption(name) == "" { return ""; }
+        field = UnwrapOption(name);
+        unwrap = member.receiver_node;
+    }
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, unwrap);
+    if !call.ok || ArrayLength(call.argument_nodes) != 1 ||
+        !SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, call.call_node, "UnwrapOption") { return ""; }
+    let key: String = SemanticAstFreshStringPathCallKey(surfaces.expression_graph, SemanticAstFreshStringPathSourceCall(
+        artifact, locals, inferred_types, surfaces, plan.path_locals, function_id, use_id, call.argument_nodes[0]));
+    if key == "" { return ""; }
+    if field == "" && MapHas(plan.payloads, key) { return key; }
+    if field != "" && MapHas(plan.fields, key + ":" + field) { return key + ":" + field; }
+    return "";
+}
+
+// The fixed Option locals read once besides as the argument of IsSome or
+// IsNone. Every read is a graph leaf of its statement's lanes.
+func SemanticAstFreshStringPathLocals(
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref fixed: Array<Bool>
+) -> Array<Bool> {
+    var reads: Array<Int> = [];
+    var names: HashMap<String, Int> = MapNew();
+    var row: Int = 0;
+    while row < ArrayLength(fixed) {
+        ArrayPush(reads, 0);
+        if fixed[row] && StartsWith(inferred_types[row], "Option<") { MapSet(names, locals.names[row], 1); }
+        row = row + 1;
+    }
+    var last_root: Int = -1;
+    var slot: Int = 0;
+    while slot < ArrayLength(surfaces.expression_graph.roots) {
+        if surfaces.expression_graph.has_roots[slot] {
+            var node: Int = last_root + 1;
+            while node <= surfaces.expression_graph.roots[slot] {
+                let kind: Option<Int> = SemanticExpressionGraphNodeKind(surfaces.expression_graph, node);
+                let text: Option<String> = SemanticExpressionGraphNodeText(surfaces.expression_graph, node);
+                if IsSome(kind) && UnwrapOption(kind) == AstExpressionNodeLeaf() && IsSome(text) && MapHas(names, UnwrapOption(text)) {
+                    let held: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(artifact, locals,
+                        inferred_types, surfaces.function_node_ids[slot / 3], surfaces.node_ids[slot / 3], surfaces.expression_graph, node);
+                    if held.ok && held.row >= 0 && held.row < ArrayLength(reads) { reads[held.row] = reads[held.row] + 1; }
+                }
+                if IsSome(kind) && UnwrapOption(kind) == AstExpressionNodeCallArgument() {
+                    let edge: SemanticCallArgumentEdgeView = SemanticCallArgumentEdgeFromGraph(surfaces.expression_graph, node);
+                    let argument: Option<String> = SemanticExpressionGraphNodeText(surfaces.expression_graph, edge.argument_node);
+                    if edge.ok && IsSome(argument) && MapHas(names, UnwrapOption(argument)) &&
+                        (SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, edge.call_node, "IsSome") ||
+                            SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, edge.call_node, "IsNone")) {
+                        let held: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(artifact,
+                            locals, inferred_types, surfaces.function_node_ids[slot / 3], surfaces.node_ids[slot / 3], surfaces.expression_graph,
+                            edge.argument_node);
+                        if held.ok && held.row >= 0 && held.row < ArrayLength(reads) { reads[held.row] = reads[held.row] - 1; }
+                    }
+                }
+                node = node + 1;
+            }
+            last_root = surfaces.expression_graph.roots[slot];
+        }
+        slot = slot + 1;
+    }
+    var single: Array<Bool> = [];
+    row = 0;
+    while row < ArrayLength(fixed) {
+        ArrayPush(single, fixed[row] && StartsWith(inferred_types[row], "Option<") && reads[row] == 1);
+        row = row + 1;
+    }
+    return single;
+}
+
+// The leaves of every value return of `function_id`: each Some payload (an
+// Option<String> result, `field` "") or record argument at `field` (an
+// Option<`record`> result) is pushed with its statement to `leaves` and
+// `uses`, and each source call's plan key to `sources`. False when a return
+// is bare or of another shape.
+func SemanticAstFreshStringPathLeaves(
+    ref artifact: AstTreeArtifact, ref constructors: SemanticAstNominalConstructorFacts,
+    ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref statements: SemanticAstStatementFacts, ref fixed: Array<Bool>,
+    function_id: Int, record: String, field: String,
+    inout leaves: Array<Int>, inout uses: Array<Int>, inout sources: Array<String>
+) -> Bool {
+    let range: SemanticAstLocalBindingFunctionRange = SemanticAstStatementRangeForFunction(statements, function_id);
+    if !range.ok { return false; }
+    var row: Int = range.start;
+    while row < range.end {
+        if statements.kind_tags[row] == TypedAstKindBareReturnStmtTag() { return false; }
+        if statements.kind_tags[row] == TypedAstKindValueReturnStmtTag() {
+            let use_id: Int = statements.node_ids[row];
+            let found: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, use_id, AstExpressionLaneAtom());
+            if !IsSome(found) { return false; }
+            let root: Int = UnwrapOption(found);
+            let kind: Option<Int> = SemanticExpressionGraphNodeKind(surfaces.expression_graph, root);
+            let text: Option<String> = SemanticExpressionGraphNodeText(surfaces.expression_graph, root);
+            let some: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, root);
+            if IsSome(kind) && UnwrapOption(kind) == AstExpressionNodeLeaf() && IsSome(text) && UnwrapOption(text) == "None" {
+                // None holds no text.
+            } else if some.ok && ArrayLength(some.argument_nodes) == 1 &&
+                    SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, some.call_node, "Some") {
+                var leaf: Int = some.argument_nodes[0];
+                if field != "" {
+                    leaf = SemanticAstFreshStringPathFieldArgument(constructors, surfaces.expression_graph, leaf, record, field);
+                    if leaf < 0 { return false; }
+                }
+                ArrayPush(leaves, leaf); ArrayPush(uses, use_id);
+            } else {
+                let key: String = SemanticAstFreshStringPathCallKey(surfaces.expression_graph,
+                    SemanticAstFreshStringPathSourceCall(artifact, locals, inferred_types, surfaces, fixed, function_id, use_id, root));
+                if key == "" { return false; }
+                if field == "" { ArrayPush(sources, key); } else { ArrayPush(sources, key + ":" + field); }
+            }
+        }
+        row = row + 1;
+    }
+    return true;
+}
+
+// The argument a `record` constructor call at `node` gives `field`; -1 when
+// `node` is no such call.
+func SemanticAstFreshStringPathFieldArgument(
+    ref constructors: SemanticAstNominalConstructorFacts, ref graph: SemanticExpressionGraphFacts,
+    node: Int, record: String, field: String
+) -> Int {
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, node);
+    if !call.ok { return -1; }
+    let identity: Option<Int> = SemanticExpressionGraphNominalConstructorRow(constructors, graph, call.call_node);
+    if !IsSome(identity) || constructors.names[UnwrapOption(identity)] != record { return -1; }
+    var ordinal: Int = 0;
+    while ordinal < ArrayLength(call.argument_nodes) {
+        let index: Option<Int> = SemanticAstNominalConstructorArgumentFieldIndexAt(constructors, UnwrapOption(identity), ordinal);
+        if !IsSome(index) { return -1; }
+        let name: Option<String> = SemanticAstNominalConstructorFieldNameAt(constructors, UnwrapOption(identity), UnwrapOption(index));
+        if IsSome(name) && UnwrapOption(name) == field { return call.argument_nodes[ordinal]; }
+        ordinal = ordinal + 1;
+    }
+    return -1;
+}
+
+// Fresh text at `node`, read at statement `use_id` of `function_id`: what
+// the plan admits for a String return, a payload or field path read, or a
+// fresh String local.
+func SemanticAstFreshStringPathText(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref plan: SemanticAstFreshStringResultPlan, ref fresh: Array<Bool>,
+    function_id: Int, use_id: Int, node: Int
+) -> Bool {
+    if SemanticAstFreshStringResultDirect(signatures, surfaces.expression_graph, plan.functions, node) ||
+        SemanticAstFreshStringPathReadKey(artifact, locals, inferred_types, surfaces, plan, function_id, use_id, node) != "" {
+        return true;
+    }
+    let binding: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(artifact, locals,
+        inferred_types, function_id, use_id, surfaces.expression_graph, node);
+    return binding.ok && binding.row >= 0 && binding.row < ArrayLength(fresh) && fresh[binding.row];
+}
+
+// Every leaf of the payload (`field` "") or field path of `function_id` is
+// fresh text and every source is planned.
+func SemanticAstFreshStringPathProved(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref statements: SemanticAstStatementFacts, ref plan: SemanticAstFreshStringResultPlan, ref fresh: Array<Bool>,
+    function_id: Int, record: String, field: String
+) -> Bool {
+    var leaves: Array<Int> = []; var uses: Array<Int> = []; var sources: Array<String> = [];
+    if !SemanticAstFreshStringPathLeaves(artifact, constructors, locals, inferred_types, surfaces, statements,
+            plan.path_locals, function_id, record, field, leaves, uses, sources) { return false; }
+    var row: Int = 0;
+    while row < ArrayLength(sources) {
+        if (field == "" && !MapHas(plan.payloads, sources[row])) || (field != "" && !MapHas(plan.fields, sources[row])) {
+            return false;
+        }
+        row = row + 1;
+    }
+    row = 0;
+    while row < ArrayLength(leaves) {
+        if !SemanticAstFreshStringPathText(artifact, signatures, locals, inferred_types, surfaces, plan, fresh,
+                function_id, uses[row], leaves[row]) { return false; }
+        row = row + 1;
+    }
+    return true;
+}
+
+// The record an Option<record> result holds, "String" for Option<String>,
+// "" for any other result.
+func SemanticAstFreshStringPathRecord(ref signatures: SemanticAstFunctionSignatureFacts, signature_row: Int) -> String {
+    let type_name: String = signatures.return_types[signature_row];
+    if !signatures.runtime_callables[signature_row] || !StartsWith(type_name, "Option<") ||
+        StringLength(type_name) < 9 { return ""; }
+    return Substring(type_name, 7, StringLength(type_name) - 8);
+}
+
+// Adds what the current plan proves of the function at `signature_row`: its
+// payload, or each String field path of its record. True when one is new.
+func SemanticAstFreshStringPathPlanStep(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref statements: SemanticAstStatementFacts, ref fresh: Array<Bool>,
+    inout plan: SemanticAstFreshStringResultPlan, signature_row: Int
+) -> Bool {
+    let record: String = SemanticAstFreshStringPathRecord(signatures, signature_row);
+    let function_id: Int = signatures.function_node_ids[signature_row];
+    if record == "" { return false; }
+    if record == "String" {
+        if MapHas(plan.payloads, ToString(function_id)) || !SemanticAstFreshStringPathProved(artifact, signatures,
+                constructors, locals, inferred_types, surfaces, statements, plan, fresh, function_id, "", "") { return false; }
+        MapSet(plan.payloads, ToString(function_id), signature_row);
+        return true;
+    }
+    let constructor: Option<Int> = SemanticAstNominalConstructorIndexForName(constructors, record);
+    if !IsSome(constructor) { return false; }
+    var added: Bool = false;
+    var index: Int = 0;
+    while index < constructors.param_counts[UnwrapOption(constructor)] {
+        let name: Option<String> = SemanticAstNominalConstructorFieldNameAt(constructors, UnwrapOption(constructor), index);
+        let field_type: Option<String> = SemanticAstNominalConstructorFieldTypeAt(constructors, UnwrapOption(constructor), index);
+        if IsSome(name) && IsSome(field_type) && UnwrapOption(field_type) == "String" {
+            let key: String = ToString(function_id) + ":" + UnwrapOption(name);
+            if !MapHas(plan.fields, key) && SemanticAstFreshStringPathProved(artifact, signatures, constructors, locals,
+                    inferred_types, surfaces, statements, plan, fresh, function_id, record, UnwrapOption(name)) {
+                MapSet(plan.fields, key, signature_row);
+                added = true;
+            }
+        }
+        index = index + 1;
+    }
+    return added;
+}
+
+// The function of the planned path `key` (a payload function's id, or
+// "function:field"), with the leaves, statements and source keys
+// SemanticAstFreshStringPathLeaves gives it; -1 for a key the plan lacks.
+func SemanticAstFreshStringPathKeyLeaves(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref statements: SemanticAstStatementFacts, ref plan: SemanticAstFreshStringResultPlan, key: String,
+    inout leaves: Array<Int>, inout uses: Array<Int>, inout sources: Array<String>
+) -> Int {
+    var row: Int = -1;
+    var field: String = "";
+    if MapHas(plan.payloads, key) { row = MapGet(plan.payloads, key); }
+    if MapHas(plan.fields, key) {
+        row = MapGet(plan.fields, key);
+        let at: Int = StringLength(ToString(signatures.function_node_ids[row])) + 1;
+        field = Substring(key, at, StringLength(key) - at);
+    }
+    if row < 0 || !SemanticAstFreshStringPathLeaves(artifact, constructors, locals, inferred_types, surfaces, statements,
+            plan.path_locals, signatures.function_node_ids[row], SemanticAstFreshStringPathRecord(signatures, row), field,
+            leaves, uses, sources) { return -1; }
+    return signatures.function_node_ids[row];
+}
+
+// Copies each literal leaf of an `owned` payload or field path where it is
+// built, in function, field and statement order.
+func SemanticAstFreshStringPathCopiesSelect(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref statements: SemanticAstStatementFacts, ref owned: HashMap<String, Int>, inout plan: SemanticAstFreshStringResultPlan
+) -> Void {
+    var signature_row: Int = 0;
+    while signature_row < ArrayLength(signatures.function_node_ids) {
+        let record: String = SemanticAstFreshStringPathRecord(signatures, signature_row);
+        let function_key: String = ToString(signatures.function_node_ids[signature_row]);
+        var constructor: Option<Int> = None;
+        var count: Int = 0;
+        if record != "" && record != "String" { constructor = SemanticAstNominalConstructorIndexForName(constructors, record); }
+        if IsSome(constructor) { count = constructors.param_counts[UnwrapOption(constructor)]; }
+        // Index -1 is the String payload path; 0 and up are the record's fields.
+        var index: Int = -1;
+        while index < count {
+            var key: String = "";
+            if index < 0 && record == "String" { key = function_key; }
+            if index >= 0 {
+                let name: Option<String> = SemanticAstNominalConstructorFieldNameAt(constructors, UnwrapOption(constructor), index);
+                if IsSome(name) { key = function_key + ":" + UnwrapOption(name); }
+            }
+            var leaves: Array<Int> = []; var uses: Array<Int> = []; var sources: Array<String> = [];
+            if key != "" && MapHas(owned, key) && SemanticAstFreshStringPathKeyLeaves(artifact, signatures, constructors, locals,
+                    inferred_types, surfaces, statements, plan, key, leaves, uses, sources) >= 0 {
+                var row: Int = 0;
+                while row < ArrayLength(leaves) {
+                    let kind: Option<Int> = SemanticExpressionGraphNodeKind(surfaces.expression_graph, leaves[row]);
+                    if IsSome(kind) && UnwrapOption(kind) == AstExpressionNodeStringLiteral() &&
+                        !MapHas(plan.static_return_copy_keys, ToString(leaves[row])) {
+                        ArrayPush(plan.static_return_copies, leaves[row]);
+                        MapSet(plan.static_return_copy_keys, ToString(leaves[row]), 1);
+                    }
+                    row = row + 1;
+                }
+            }
+            index = index + 1;
+        }
+        signature_row = signature_row + 1;
+    }
+}
