@@ -1,7 +1,7 @@
 # Current blocker
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-16 KST. Published revision and CI are in [main](main.md).
+Checked 2026-12-17 KST. Published revision and CI are in [main](main.md).
 Every remaining item is in the [V1 work list](../../agent_work_directives/v1_remaining_work_2026-12-05.md).
 
 ## Ownership automation
@@ -25,8 +25,7 @@ Every remaining item is in the [V1 work list](../../agent_work_directives/v1_rem
   moves both to the front end.
 - Default LLVM compiles 16 programs native refuses (the `9d52ba73f`
   `Array<record>` layout); they leak without a memory error. The sharing
-  guard refuses three more that freed twice or read released storage. The
-  record formal rule is work list O3.
+  guard refuses three more that freed twice or read released storage (O3).
 - Open leaks are listed by program and size in the
   [repair record](../evidence/2026-12-06_record_sharing_guard_and_review_repairs.md):
   15 copy-landed fixtures, record Array literals, a phi-shared source and
@@ -42,11 +41,12 @@ Every remaining item is in the [V1 work list](../../agent_work_directives/v1_rem
   on both targets. The [12-09 sweep](../evidence/2026-12-09_general_route_record_walks_and_binding_local_refs.md)
   leaves 3 default C wrong outputs and none on default LLVM.
 - Default C keeps programs with declarations on the round trip; the general
-  emitter refuses 39 of them ([G13 slice 2](../evidence/2026-12-15_value_formal_member_restore.md)).
-- A `ref` parameter of an enum whose payload is another enum is refused on
-  both general backends (`owned array result has no fresh or transferred
-  storage owner`), on `535f7d1c8` too; the cause is not pinned. Seven gates
-  no push CI job runs fail there as well; [gates](gates.md) lists them.
+  emitter refuses 35 of them, in eleven missing facts, and admits the same
+  15 stress positives ([record](../evidence/2026-12-17_general_route_stress_admission.md#sweep)).
+- A by-value formal of a payload enum holding storage is refused on both
+  general backends (`owned array result has no fresh or transferred storage
+  owner`): the self-host MIR has no parameter flow summary (work list O4).
+  Seven gates no push CI job runs fail; [gates](gates.md) lists them.
 - `selfhost.semantic_artifact_admission` remains ACTIVE and eleven rows
   remain BRIDGE. The work list names the item each one closes with. The
   four native IR spine rows wait for the
