@@ -1,0 +1,8 @@
+func Main() -> Int {
+    let left: String = "b";
+    let right: String = "a";
+    if left < right {
+        return 1;
+    }
+    return 0;
+}

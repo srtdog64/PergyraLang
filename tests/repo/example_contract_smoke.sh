@@ -323,6 +323,8 @@ run_stable_examples() {
         "$ROOT_DIR/examples/adapter_policy_stack/main.pgy" "=== ADAPTER POLICY STACK ===" "[Route] checkout -> /api/checkout" "[API] /api/checkout ok=true handle=4101" "[API] /api/refund#8831:true"
     run_expect_lines "pattern_library_basics" "$backend" \
         "$ROOT_DIR/examples/pattern_library_basics" "PERGYRA PATTERN LIBRARY BASICS" "CONTEXTUAL SINGLETON" "FACTORY / SPEC BUILDER" "STRATEGY CARD + RESOLVER" "EXPLICIT RELAY / OBSERVER"
+    run_expect_lines "string_sort_slow_inputs" "$backend" \
+        "$ROOT_DIR/examples/string_sort_slow_inputs" "== STRING SORT SLOW INPUTS ==" "bulk count=202 first_len=304 second_len=304 last=b"
     run_expect_lines "function_clause_order_minimal" "$backend" \
         "$ROOT_DIR/examples/function_clause_order_minimal.pgy" "clause-order-minimal"
     run_expect_lines "generic_ability_requires_minimal" "$backend" \

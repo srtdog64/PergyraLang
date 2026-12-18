@@ -2,6 +2,8 @@
  * Array operations - extern wrappers for LLVM linker
  * ================================================================= */
 
+#include "pgy_runtime_string_sort_core.h"
+
 #define PGY_ARRAY_EXPORT_COPY_VALUE_Int(value)    (value)
 #define PGY_ARRAY_EXPORT_COPY_VALUE_Long(value)   (value)
 #define PGY_ARRAY_EXPORT_COPY_VALUE_Float(value)  (value)
@@ -320,8 +322,6 @@ static int pgy_array_sort_export_cmp_Float(const void *a, const void *b)
 static int pgy_array_sort_export_cmp_Double(const void *a, const void *b)
 { double x = *(const double *)a, y = *(const double *)b;
   return (x > y) - (x < y); }
-static int pgy_array_sort_export_cmp_String(const void *a, const void *b)
-{ return strcmp(*(const char *const *)a, *(const char *const *)b); }
 static int pgy_array_sort_export_cmp_Bool(const void *a, const void *b)
 { return (int)(*(const bool *)a) - (int)(*(const bool *)b); }
 
@@ -334,7 +334,7 @@ void pgy_array_sort_Float(float *arr, size_t n)
 void pgy_array_sort_Double(double *arr, size_t n)
 { if (n > 1) qsort(arr, n, sizeof(double), pgy_array_sort_export_cmp_Double); }
 void pgy_array_sort_String(char **arr, size_t n)
-{ if (n > 1) qsort(arr, n, sizeof(char *), pgy_array_sort_export_cmp_String); }
+{ if (n > 1) pgy_string_sort_range((const char **)arr, 0, n - 1, 0); }
 void pgy_array_sort_Bool(bool *arr, size_t n)
 { if (n > 1) qsort(arr, n, sizeof(bool), pgy_array_sort_export_cmp_Bool); }
 

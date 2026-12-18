@@ -23,6 +23,7 @@ func SemanticDiagnosticCodes() -> Array<String> {
         "logical_operand_not_bool",
         "not_operand_not_bool",
         "compare_type_mismatch",
+        "string_order_compare_unsupported",
         "binop_type_mismatch",
         "modulo_operand_not_integer",
         "array_index_type_mismatch",
@@ -198,6 +199,9 @@ func SemanticDiagnosticOracleCode(code: String) -> String {
         return "PGY_SEM_UNOP_TYPE_MISMATCH";
     }
     if code == "compare_type_mismatch" {
+        return "PGY_SEM_BINOP_TYPE_MISMATCH";
+    }
+    if code == "string_order_compare_unsupported" {
         return "PGY_SEM_BINOP_TYPE_MISMATCH";
     }
     if code == "binop_type_mismatch" {

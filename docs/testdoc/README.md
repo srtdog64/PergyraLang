@@ -44,3 +44,4 @@ For a regression-grade scenario:
 - `logistics_intent_probe`
 - `resource_scheduler_async_probe`
 - `spray_device_probe`
+- `string_sort_slow_inputs`

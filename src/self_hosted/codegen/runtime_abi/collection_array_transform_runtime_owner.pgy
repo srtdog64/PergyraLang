@@ -49,11 +49,22 @@ func CollectionRuntimeCIntSortBlock(
     return block;
 }
 
-// ArraySort of an Array<String> sorts in place by strcmp, as native's
-// pgy_array_sort_String does.
+// ArraySort of an Array<String> sorts in place by unsigned byte order, as
+// strcmp orders strings. The emitted sort is a 3-way radix quicksort with
+// common-prefix skipping: it reads one byte per element per partition instead
+// of rescanning a shared prefix in strcmp() on every comparison, and recurses
+// only into the two smaller partitions so the depth is O(log n). Native's
+// pgy_array_sort_String uses the same algorithm
+// (pgy_runtime_string_sort_core.h).
 func CollectionRuntimeCStringSortBlock(array_type: String, sort_fn: String, enabled: Bool) -> String {
     if array_type == "" || sort_fn == "" { Die("Array<String> sort descriptor projection is missing"); }
     if !enabled { return ""; }
-    return "static int pgy_as_cmp(const void *pa, const void *pb) { return strcmp(*(const char *const *)pa, *(const char *const *)pb); }\n" +
-        "static ${array_type} ${sort_fn}(${array_type} a) { if (a.len > 1) { qsort((void *)a.data, (size_t)a.len, sizeof(const char *), pgy_as_cmp); } return a; }\n\n";
+    var block: String = "static void pgy_as_sort_range(const char **arr, size_t lo, size_t hi, size_t depth) {\n";
+    block = Concat(block, "    while (lo < hi) {\n        size_t i;\n        for (;;) {\n            unsigned char first = (unsigned char)arr[lo][depth];\n            i = lo + 1;\n            while (i <= hi && (unsigned char)arr[i][depth] == first) i++;\n            if (i <= hi) break;\n            if (first == 0) return;\n            depth++;\n        }\n");
+    block = Concat(block, "        unsigned char a = (unsigned char)arr[lo][depth];\n        unsigned char b = (unsigned char)arr[(lo + hi) / 2][depth];\n        unsigned char c = (unsigned char)arr[hi][depth];\n        unsigned char pivot;\n        if (a < b) { pivot = (b < c) ? b : ((a < c) ? c : a); }\n        else { pivot = (a < c) ? a : ((b < c) ? c : b); }\n");
+    block = Concat(block, "        size_t lt = lo;\n        size_t gt = hi + 1;\n        i = lo;\n        while (i < gt) {\n            unsigned char ch = (unsigned char)arr[i][depth];\n");
+    block = Concat(block, "            if (ch < pivot) { const char *tmp = arr[lt]; arr[lt] = arr[i]; arr[i] = tmp; lt++; i++; }\n            else if (ch > pivot) { const char *tmp; gt--; tmp = arr[i]; arr[i] = arr[gt]; arr[gt] = tmp; }\n            else i++;\n        }\n");
+    block = Concat(block, "        size_t less = lt - lo;\n        size_t equal = gt - lt;\n        size_t greater = hi + 1 - gt;\n        if (equal >= less && equal >= greater) {\n            if (less > 1) pgy_as_sort_range(arr, lo, lt - 1, depth);\n            if (greater > 1) pgy_as_sort_range(arr, gt, hi, depth);\n            lo = lt; hi = gt - 1; depth++;\n        } else if (less >= greater) {\n            if (equal > 1) pgy_as_sort_range(arr, lt, gt - 1, depth + 1);\n            if (greater > 1) pgy_as_sort_range(arr, gt, hi, depth);\n            hi = lt - 1;\n        } else {\n            if (less > 1) pgy_as_sort_range(arr, lo, lt - 1, depth);\n            if (equal > 1) pgy_as_sort_range(arr, lt, gt - 1, depth + 1);\n            lo = gt;\n        }\n    }\n}\n");
+    block = Concat(block, "static ${array_type} ${sort_fn}(${array_type} a) { if (a.len > 1) { pgy_as_sort_range(a.data, 0, (size_t)a.len - 1, 0); } return a; }\n\n");
+    return block;
 }

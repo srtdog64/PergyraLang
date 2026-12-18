@@ -68,6 +68,7 @@ func SemanticReason(code: String) -> String {
     if code == "logical_operand_not_bool" { return "logical operators require Bool operands"; }
     if code == "not_operand_not_bool" { return "logical not requires a Bool operand"; }
     if code == "compare_type_mismatch" { return "comparison operands must have the same type"; }
+    if code == "string_order_compare_unsupported" { return "String has no ordering comparison: only '==' and '!=' compare String values"; }
     if code == "binop_type_mismatch" { return "arithmetic operands must have the same type"; }
     if code == "modulo_operand_not_integer" { return "the remainder operator is defined only for Int and Long operands"; }
     if code == "array_index_type_mismatch" { return "array access requires an Int index"; }
@@ -208,6 +209,7 @@ func SemanticFix(code: String) -> String {
     }
     if code == "not_operand_not_bool" { return "apply ! only to a Bool expression"; }
     if code == "compare_type_mismatch" { return "compare values with matching types"; }
+    if code == "string_order_compare_unsupported" { return "compare strings with == or !=, or sort an Array<String> with ArraySort"; }
     if code == "binop_type_mismatch" { return "use operands with matching arithmetic types"; }
     if code == "modulo_operand_not_integer" { return "apply % to Int or Long operands"; }
     if code == "array_index_type_mismatch" { return "use an Int expression for the array index"; }
@@ -340,7 +342,7 @@ func SemanticVerdictPayloadFixtureCount() -> Int {
 }
 
 func SemanticVerdictPayloadFixtureFrontierCount() -> Int {
-    return 122;
+    return 123;
 }
 
 func SemanticVerdictPayloadFixtureDir() -> String {

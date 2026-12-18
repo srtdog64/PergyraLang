@@ -124,6 +124,7 @@ if [[ "$PGY_CI_PUSH_LINUX_RUN_CORE" == "1" ]]; then
     run 'bash tests/self_hosted/parity/ownership/copy_family_write_owner.sh'
     run 'bash tests/self_hosted/parity/ownership/growth_definition_copy_owner.sh'
     run 'bash tests/self_hosted/parity/codegen/string_array_sort_c_owner.sh'
+    run 'bash tests/runtime/string_sort_runtime_smoke.sh'
 
     run 'make build-source-inventory-test-smoke'
     run 'make gate-subject-declaration-test-smoke'

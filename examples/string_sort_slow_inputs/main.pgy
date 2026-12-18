@@ -1,0 +1,45 @@
+// ArraySort of Array<String> on slow-sort adversarial shapes: one family of
+// strings with a long shared prefix, a bulk of one-byte strings beside two
+// identical long strings, and prefix/duplicate edges.
+
+func Main() -> Void
+{
+    Log("== STRING SORT SLOW INPUTS ==");
+
+    let prefix = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    var names: Array<String> = [];
+    var i = 0;
+    while i < 2000 {
+        ArrayPush(names, prefix + ToString(i));
+        i = i + 1;
+    }
+    ArraySort(names);
+    Log("prefixed count=" + ToString(ArrayLength(names)));
+    Log("sorted.0=" + names[0]);
+    Log("sorted.1=" + names[1]);
+    Log("sorted.2=" + names[2]);
+    Log("sorted.100=" + names[100]);
+    Log("sorted.1000=" + names[1000]);
+    Log("sorted.1999=" + names[1999]);
+
+    let long = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    var bulk: Array<String> = [];
+    var k = 0;
+    while k < 200 {
+        ArrayPush(bulk, "b");
+        k = k + 1;
+    }
+    ArrayPush(bulk, long);
+    ArrayPush(bulk, long);
+    ArraySort(bulk);
+    Log("bulk count=" + ToString(ArrayLength(bulk)) +
+        " first_len=" + ToString(StringLength(bulk[0])) +
+        " second_len=" + ToString(StringLength(bulk[1])) +
+        " last=" + bulk[ArrayLength(bulk) - 1]);
+
+    var edges: Array<String> = ["", "a", "aa", "ab", "b", "a", "ba", "z"];
+    ArraySort(edges);
+    Log("edges=" + edges[0] + "," + edges[1] + "," + edges[2] + "," +
+        edges[3] + "," + edges[4] + "," + edges[5] + "," + edges[6] + "," +
+        edges[7]);
+}

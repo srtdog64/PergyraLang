@@ -1,5 +1,6 @@
 #ifndef PGY_RUNTIME_ARRAY_SORT_INLINE_H
 #define PGY_RUNTIME_ARRAY_SORT_INLINE_H
+#include "pgy_runtime_string_sort_core.h"
 /* =================================================================
  * AlphaDev-optimized sort kernels (sort3, sort4, sort5)
  *
@@ -98,8 +99,6 @@ PGY_RT_MACRO_BODY({ float fa = *(const float *)a, fb = *(const float *)b;
 PGY_RT_DECL int pgy_cmp_Double(const void *a, const void *b)
 PGY_RT_MACRO_BODY({ double da = *(const double *)a, db = *(const double *)b;
   return (da > db) - (da < db); })
-PGY_RT_DECL int pgy_cmp_String(const void *a, const void *b)
-PGY_RT_MACRO_BODY({ return strcmp(*(const char *const *)a, *(const char *const *)b); })
 PGY_RT_DECL int pgy_cmp_Bool(const void *a, const void *b)
 PGY_RT_MACRO_BODY({ return (int)(*(const bool *)a) - (int)(*(const bool *)b); })
 
@@ -109,10 +108,12 @@ PGY_ARRAY_SORT_DEFINE(Long,   int64_t, pgy_cmp_Long)
 PGY_ARRAY_SORT_DEFINE(Float,  float,   pgy_cmp_Float)
 PGY_ARRAY_SORT_DEFINE(Double, double,  pgy_cmp_Double)
 PGY_ARRAY_SORT_DEFINE(Bool,   bool,    pgy_cmp_Bool)
-/* String sort uses qsort only (pointer comparison != strcmp) */
+/* String sort is a 3-way radix quicksort over the string bytes: it does
+ * not depend on the C library's qsort algorithm and does not rescan a
+ * shared prefix per comparison. */
 PGY_RT_DECL void pgy_array_sort_String(char **arr, size_t n) PGY_RT_MACRO_BODY({
     if (n <= 1) return;
-    qsort(arr, n, sizeof(char *), pgy_cmp_String);
+    pgy_string_sort_range((const char **)arr, 0, n - 1, 0);
 })
 
 #endif /* PGY_RUNTIME_ARRAY_SORT_INLINE_H */

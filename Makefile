@@ -3268,6 +3268,10 @@ parallel-production-contract-test-smoke: \
 string-value-copy-test-smoke:
 	CC="$(CC)" "$(BASH)" tests/runtime/string_value_copy_smoke.sh
 
+.PHONY: string-sort-runtime-test-smoke
+string-sort-runtime-test-smoke:
+	CC="$(CC)" "$(BASH)" tests/runtime/string_sort_runtime_smoke.sh
+
 runtime-cache-identity-test-smoke: $(PGY)
 	PGY_BIN="$(abspath $(PGY))" "$(BASH)" tests/runtime/runtime_cache_identity_smoke.sh
 
