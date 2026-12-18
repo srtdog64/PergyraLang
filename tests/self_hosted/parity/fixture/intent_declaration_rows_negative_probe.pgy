@@ -2,6 +2,7 @@
 
 import "../../../../src/self_hosted/compiler/driver/driver_pipeline_owner.pgy";
 import "../../../../src/self_hosted/compiler/intent_execution_c_codegen_bridge_owner.pgy";
+import "../../../../src/self_hosted/compiler/semantic_intent_zone_authority_transition_codegen_bridge_owner.pgy";
 
 func Main() -> Void with caps env, io_read {
     let args: Array<String> = Args();
@@ -21,12 +22,17 @@ func Main() -> Void with caps env, io_read {
         CodegenIntentSourceFactsFromAdmittedSemanticOrDie(
             artifact, analysis, declarations
         );
+    let zone_transitions: CodegenIntentZoneAuthorityTransitionFacts =
+        CodegenIntentZoneAuthorityTransitionsFromSemanticOrDie(
+            facts, declarations
+        );
     let mode: String = args[1];
     var view: CodegenIntentExecutionView =
         CodegenIntentExecutionViewEmpty(true);
     if mode == "missing-source-view" {
         if CodegenIntentExecutionViewReadyForSemantic(
-            artifact.identity_digest, analysis.intent_signatures, view
+            artifact.identity_digest, analysis.intent_signatures, view,
+            analysis.expression_surfaces.expression_graph
         ) {
             Die("missing source intent view was admitted");
         }
@@ -34,9 +40,12 @@ func Main() -> Void with caps env, io_read {
         return;
     }
     if mode == "artifact-epoch-crosswire" {
-        view = CodegenIntentExecutionViewWithSourceFacts(view, facts);
+        view = CodegenIntentExecutionViewWithSourceFactsAndZoneAuthorityTransitions(
+            view, facts, zone_transitions
+        );
         if CodegenIntentExecutionViewReadyForSemantic(
-            artifact.identity_digest + 1, analysis.intent_signatures, view
+            artifact.identity_digest + 1, analysis.intent_signatures, view,
+            analysis.expression_surfaces.expression_graph
         ) {
             Die("cross-epoch source intent receipt was admitted");
         }
@@ -90,9 +99,12 @@ func Main() -> Void with caps env, io_read {
         Die("unknown intent declaration rows mutation mode");
     }
     facts.steps = steps;
-    view = CodegenIntentExecutionViewWithSourceFacts(view, facts);
+    view = CodegenIntentExecutionViewWithSourceFactsAndZoneAuthorityTransitions(
+        view, facts, zone_transitions
+    );
     if CodegenIntentExecutionViewReadyForSemantic(
-        artifact.identity_digest, analysis.intent_signatures, view
+        artifact.identity_digest, analysis.intent_signatures, view,
+        analysis.expression_surfaces.expression_graph
     ) {
         Die(Concat("crossed source intent view was admitted: ", mode));
     }

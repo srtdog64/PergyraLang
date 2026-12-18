@@ -1,10 +1,10 @@
-// Stress 18: String results that allocate on one return path and lend their
-// formal on another, pushed into an Array<String>. The producer cannot prove
-// such a result owned, so its push receipt names no source and the push
-// stores a copy. The copy must outlive the call and be freed once with the
-// Array; a route that stores the result itself frees a literal or a formal.
-// The allocation a mixed result makes is not released yet: the baseline
-// records it until the producer makes every return path own its result.
+// TrimLead returns a substring or its input. Canonical forwards the result
+// or constructs another string. All four values must survive until the read.
+// A zero source binding alone says nothing about whether ArrayPush copies.
+// Read the mutation kind and the element ownership together. Account for
+// the intermediate string on Canonical's replacement branch separately
+// from the four stored strings and the final ToString used for printing.
+// Expected sum over 50 rounds: 2125.
 func TrimLead(text: String) -> String {
     let n: Int = StringLength(text);
     if n > 0 && Substring(text, 0, 1) == " " {

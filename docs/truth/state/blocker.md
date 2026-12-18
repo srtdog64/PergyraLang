@@ -6,15 +6,18 @@ Every remaining item is in the [V1 work list](../../agent_work_directives/v1_rem
 
 ## Ownership automation
 
-- The fixed MIR stops at readiness 26 on both general targets: 14 String
-  Array pushes of a call whose String result is unproved, 28 before
-  [lent result formals](../evidence/2026-12-16_lent_string_result_formals.md).
-  Twelve read a field of a local record in `MirObjectStringFactAtBounds`;
-  only a front-end copy and a regenerated fixed input remove them. A mixed result
-  (allocating on some paths, lending on others) is copied where its receipt
-  asks and leaks its allocation; the
+- The fixed MIR stops at readiness 26 on both general targets: one String
+  Array push, of the mixed result of `SemanticExpressionGraphScalarTypeName`
+  ([record](../evidence/2026-12-17_string_result_field_paths.md#what-remains));
+  14 before owned payload and field paths. A mixed result (allocating on
+  some paths, lending on others) is copied where its receipt asks and leaks
+  its allocation; the
   [directive](../../agent_work_directives/drv2_string_result_ownership_2026-12-13.md)
   moves that copy to the producer (work list O4).
+- Past that push, readiness 28 (Array storage release lifetime) logs 72
+  failure sites in a scratch census of the fixed input: argument
+  exclusivity, aggregate handoff to the `StorageRetire` routines, released
+  bindings.
 - Publishing an owned Option payload through a subsequent return remains
   open; nested clauses and `on` writeback run on both general targets.
 - Return provenance has two owners: native's parameter-flow summary in the

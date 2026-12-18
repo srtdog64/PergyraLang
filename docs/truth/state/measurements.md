@@ -5,20 +5,19 @@ Checked 2026-12-17 KST. Each run records its own source and executable.
 
 ## Fixed DRV-2
 
-The active input is 376,606,076 bytes, SHA-256 `3233381ac76a7476e3142131084d5984f399497cd53310705eef1df509d50593`.
+The active input is 377,264,796 bytes, SHA-256 `9d809a103efffbf6c3227fe0a1671e5be73a0a02893a51b58c93a8c01c5cf183`.
 It uses the source at `a1608bfb3`, with a 14 GiB address-space limit and
-1,800 s per process. [Decision](../decisions/2026-12-12_fixed_drv2_intent_clause_mir.md)
+1,800 s per process. [Decision](../decisions/2026-12-17_fixed_drv2_input_owned_string_paths.md)
 
 | Driver | Target | Wall time | User time | Peak RSS (KiB) | Outcome |
 |---|---|---:|---:|---:|---|
-| `447bb02b…` | W1, producer | 59.59 s | 50.03 s | 5,448,772 | Published the regenerated input |
-| `375695df…`, test profile (Set, Queue, literals) | C / LLVM | 566.92 / 564.72 s | 564.81 / 561.03 s | 3,453,592 / 3,453,144 | Same refusal |
-| `fe5fea21…` (`415747ba2`, lent result formals), release, 12-16 pair with base `8f714c03…` (`fa3954500`), runs at load 7+ left out | C / LLVM | 86.45 / 86.52 s (base 86.83 / 92.68) | 83.98 / 82.93 s (base 83.55 / 88.87) | 3,469,736 / 3,469,728 (base 3,469,664 / 3,469,648) | Same refusal, 14 pushes (base 28) |
-| `c93164c5…` (`4060f50bf`), release, 12-17 pair with base `fe5fea21…`, mean of two rounds | C / LLVM | 75.71 / 74.29 s (base 76.15 / 73.57) | 72.75 / 69.89 s (base 72.57 / 70.74) | 3,469,336 / 3,469,360 (base 3,468,420 / 3,468,376) | Same refusal, readiness 26 |
+| `84c72ad9…` (`a68e7127f`), release | W1, producer | 36.72 s | 30.90 s | 3,692,072 | Published the regenerated input; the `d3442084f` driver published it byte-identical in 25.11 s |
+| `601bbf92…` (`d3442084f`), release | C / LLVM | 68.89 / 67.11 s | 66.28 / 65.04 s | 3,485,492 / 3,484,984 | Readiness 26, 1 push |
+| `84c72ad9…` (`a68e7127f`), release, 12-17 pair on the previous input `3233381a…` with base `173107df…` (`8e23100d7`), mean of two rounds | C / LLVM | 93.95 / 92.01 s (base 95.54 / 89.94) | 89.81 / 87.35 s (base 92.66 / 86.57) | 3,469,344 / 3,469,624 (base 3,468,552 / 3,468,506) | Readiness 26, 1 push (base 14) |
 
-The [12-12 replay](../evidence/2026-12-12_opaque_zone_call_carriage.md) (106.90 / 106.62 s, before the release profile), the test-profile runs for [`375695df…`](../evidence/2026-12-14_queue_and_literal_general_emitter.md#drv-2) (LLVM: mean of three runs, largest RSS) the [match guard pairs](../evidence/2026-12-16_match_guard_general_route.md#drv-2), the [lent result pairs](../evidence/2026-12-16_lent_string_result_formals.md#fixed-drv-2), the [12-17 pairs](../evidence/2026-12-17_returned_views_vacant_copies_and_envelope_revert.md#results) and the [String result pairs](../evidence/2026-12-16_string_result_provenance_and_allocator_text.md#drv-2) (the G13 slice 2 pair is in [its record](../evidence/2026-12-15_value_formal_member_restore.md#drv-2));
-the input's production is in the [earlier replay](../evidence/2026-12-12_intent_clause_fixed_drv2.md).
-The previous input `c5cfa16b…` has separate records for
+Runs on the previous input `3233381a…` ([decision](../decisions/2026-12-12_fixed_drv2_intent_clause_mir.md)): the [12-12 replay](../evidence/2026-12-12_opaque_zone_call_carriage.md) (106.90 / 106.62 s, before the release profile), the test-profile runs for [`375695df…`](../evidence/2026-12-14_queue_and_literal_general_emitter.md#drv-2), the [match guard pairs](../evidence/2026-12-16_match_guard_general_route.md#drv-2), the [lent result pairs](../evidence/2026-12-16_lent_string_result_formals.md#fixed-drv-2), the [12-17 pairs](../evidence/2026-12-17_returned_views_vacant_copies_and_envelope_revert.md#results), the [String result pairs](../evidence/2026-12-16_string_result_provenance_and_allocator_text.md#drv-2) and the [path pairs](../evidence/2026-12-17_string_result_field_paths.md#fixed-drv-2-input-3233381a);
+its production is in the [earlier replay](../evidence/2026-12-12_intent_clause_fixed_drv2.md).
+The input before it, `c5cfa16b…`, has separate records for
 [7703](../evidence/2026-12-10_fixed_drv2_input_regenerated_at_a1608bfb3.md),
 [8890](../evidence/2026-12-11_direct_mir_local_ref_lane_scan.md), and
 [8891](../evidence/2026-12-11_general_mir_intent_writeback.md).
