@@ -55,7 +55,7 @@ cmp -s "$WORK_DIR/source-before.sha256" "$WORK_DIR/source-after.sha256" ||
     fail "owner/probe/launcher changed during emission"
 
 # Route generated-runtime frees through an observer and register the backings
-# of the nine build-local Array<Int> scratch rows immediately before their real
+# of the eleven build-local Array<Int> scratch rows immediately before their real
 # drop call; a row that never grew has none. This proves distinct storage
 # reaches free exactly once without copying the owner.
 python - "$WORK_DIR/probe.c" "$WORK_DIR/probe-watched.c" <<'PY'
@@ -126,7 +126,7 @@ pathlib.Path(sys.argv[1]).write_text(r'''
 #include <stdlib.h>
 #include "call_symbols.h"
 static uint64_t queries, terminals, definitions, retirements;
-#define SCRATCH_ROWS 9
+#define SCRATCH_ROWS 11
 static void *scratch_backings[SCRATCH_ROWS];
 static uint64_t scratch_registers, scratch_frees[SCRATCH_ROWS];
 static bool scratch_invalid;
@@ -203,11 +203,11 @@ observed = re.search(r"owned-result-query-entries=(\d+) terminal-inspections=(\d
                      pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
 if not observed or int(observed[1]) != 1:
     raise SystemExit("missing instrumentation or more than one table build")
-if int(observed[4]) != 9:
-    raise SystemExit("build-local scratch did not reach all nine retirement boundaries")
+if int(observed[4]) != 11:
+    raise SystemExit("build-local scratch did not reach all eleven retirement boundaries")
 registers = int(observed[5])
 frees = [int(value) for value in observed[6].split(",")]
-if registers < 4 or frees != [1] * registers + [0] * (9 - registers) or int(observed[7]) != 0:
+if registers < 4 or frees != [1] * registers + [0] * (11 - registers) or int(observed[7]) != 0:
     raise SystemExit("build-local scratch did not free its distinct backings exactly once")
 expected = int(sys.argv[2])
 if expected >= 0 and int(observed[2]) != expected:

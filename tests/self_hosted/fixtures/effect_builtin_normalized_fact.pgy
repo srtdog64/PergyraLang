@@ -96,7 +96,7 @@ func Main() -> Void {
     Log(!DirectMirScalarProgramArrayTransformSignatureForCall(transform, two_types).valid);
     Log(!DirectMirScalarProgramArrayTransformSignatureForCall(transform, long_types).valid);
     let sort: DirectMirScalarProgramBuiltinSignatureFact = DirectMirScalarProgramBuiltinSignatureFactFromName(registry, "ArraySort");
-    Log(!DirectMirScalarProgramArrayTransformSignatureForCall(sort, string_types).valid);
+    Log(DirectMirScalarProgramArrayTransformSignatureForCall(sort, string_types).valid);
     abi_ids[6] = -1;
     Log(!EffectNodeReady(kinds, types, rights, abi_ids, 6));
 }

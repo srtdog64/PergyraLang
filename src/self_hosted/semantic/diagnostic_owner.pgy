@@ -10,7 +10,6 @@ struct SemanticDiagnosticMessageFact {
     second_key: String;
     second_value: String;
 }
-
 func SemanticDiagnosticMessageFactEmpty() -> SemanticDiagnosticMessageFact {
     return SemanticDiagnosticMessageFact(false, "", "", "", "", "");
 }

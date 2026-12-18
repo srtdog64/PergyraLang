@@ -116,8 +116,8 @@ func CompilerRuntimeCallAbiNativeResourceCallShape(operation: String) -> String 
 
 func CompilerRuntimeCallAbiCollectionCallShape(operation: String) -> String {
     if operation == "array-int.sort-data" || operation == "array-int.reverse-data" ||
-        operation == "array-string.sort-data" ||
-        operation == "array-string.reverse-data" || operation == "array-bool.reverse-data" {
+        operation == "array-string.sort-data" || operation == "array-string.reverse-data" ||
+        operation == "array-bool.reverse-data" {
         return "data_count_to_void";
     }
     if StringContains(operation, ".new") { return "returns_collection"; }
@@ -547,14 +547,8 @@ func CompilerRuntimeCallAbiCheckedArithmeticRowInputAt(index: Int) -> CompilerRu
 
 // Typed transform variants share one row-input issuer with the consumers.
 func CompilerRuntimeCallAbiArrayTransformRowInput(operation: String, element_kind: Int) -> CompilerRuntimeCallAbiRowInput {
-    if operation == "sort" && element_kind == 1 {
-        return CompilerRuntimeCallAbiRowInput("collection", "array-int.sort-data",
-            CollectionRuntimeLlvmIntSortFn(), CompilerRuntimeCallAbiMaterialTargetLibrary());
-    }
-    if operation == "sort" && element_kind == 2 {
-        return CompilerRuntimeCallAbiRowInput("collection", "array-string.sort-data",
-            CollectionRuntimeLlvmStringSortFn(), CompilerRuntimeCallAbiMaterialTargetLibrary());
-    }
+    if operation == "sort" && element_kind == 1 { return CompilerRuntimeCallAbiRowInput("collection", "array-int.sort-data", CollectionRuntimeLlvmIntSortFn(), CompilerRuntimeCallAbiMaterialTargetLibrary()); }
+    if operation == "sort" && element_kind == 2 { return CompilerRuntimeCallAbiRowInput("collection", "array-string.sort-data", CollectionRuntimeLlvmStringSortFn(), CompilerRuntimeCallAbiMaterialTargetLibrary()); }
     if operation == "reverse" {
         var name: String = ""; var symbol: String = "";
         if element_kind == 1 {
