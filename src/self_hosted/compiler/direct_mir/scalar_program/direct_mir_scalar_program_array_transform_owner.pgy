@@ -103,7 +103,11 @@ func DirectMirScalarProgramCArrayTransformMaterialization(
                     c_type = CompilerAbiLayoutArrayBoolCValueType();
                 } else { Die("direct MIR C array transform type is not admitted"); }
                 if kind == DirectMirScalarProgramExprArrayIntSort() {
-                    output = output + CollectionRuntimeCIntSortBlock(c_type, CollectionRuntimeCIntSortFn(), length, true);
+                    if element_kind == 2 {
+                        output = output + CollectionRuntimeCStringSortBlock(c_type, CollectionRuntimeCStringSortFn(), length, true);
+                    } else {
+                        output = output + CollectionRuntimeCIntSortBlock(c_type, CollectionRuntimeCIntSortFn(), length, true);
+                    }
                 } else {
                     output = output + CollectionRuntimeCArrayReverseBlock(c_type, "__typeof__(*a.data)", CollectionRuntimeCReverseFn(element_kind), length, true);
                 }

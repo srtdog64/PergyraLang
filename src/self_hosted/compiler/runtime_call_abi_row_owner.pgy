@@ -116,6 +116,7 @@ func CompilerRuntimeCallAbiNativeResourceCallShape(operation: String) -> String 
 
 func CompilerRuntimeCallAbiCollectionCallShape(operation: String) -> String {
     if operation == "array-int.sort-data" || operation == "array-int.reverse-data" ||
+        operation == "array-string.sort-data" ||
         operation == "array-string.reverse-data" || operation == "array-bool.reverse-data" {
         return "data_count_to_void";
     }
@@ -248,7 +249,7 @@ func CompilerRuntimeCallAbiRow(input: CompilerRuntimeCallAbiRowInput) -> String 
     return Concat(row, CompilerRuntimeCallAbiCallShape(input.domain, input.operation, input.materialization));
 }
 
-func CompilerRuntimeCallAbiConcreteRowCount() -> Int { return 299; }
+func CompilerRuntimeCallAbiConcreteRowCount() -> Int { return 300; }
 func CompilerRuntimeCallAbiNativeScalarTypeAt(index: Int) -> String {
     if index == 0 { return "Int"; }
     if index == 1 { return "Long"; }
@@ -550,6 +551,10 @@ func CompilerRuntimeCallAbiArrayTransformRowInput(operation: String, element_kin
         return CompilerRuntimeCallAbiRowInput("collection", "array-int.sort-data",
             CollectionRuntimeLlvmIntSortFn(), CompilerRuntimeCallAbiMaterialTargetLibrary());
     }
+    if operation == "sort" && element_kind == 2 {
+        return CompilerRuntimeCallAbiRowInput("collection", "array-string.sort-data",
+            CollectionRuntimeLlvmStringSortFn(), CompilerRuntimeCallAbiMaterialTargetLibrary());
+    }
     if operation == "reverse" {
         var name: String = ""; var symbol: String = "";
         if element_kind == 1 {
@@ -609,6 +614,7 @@ func CompilerRuntimeCallAbiRowInputAt(index: Int) -> CompilerRuntimeCallAbiRowIn
     if index == 280 { return CompilerRuntimeCallAbiStringRowInputAt(26); }
     if index == 281 { return CompilerRuntimeCallAbiStringRowInputAt(27); }
     if index >= 282 && index < 299 { return CompilerRuntimeCallAbiFloatMathRowInputAt(index - 282); }
+    if index == 299 { return CompilerRuntimeCallAbiArrayTransformRowInput("sort", 2); }
     return CompilerRuntimeCallAbiRowInput("", "", "", "");
 }
 

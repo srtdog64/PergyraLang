@@ -14,7 +14,10 @@ func DirectMirScalarProgramCStringCollectionExpression(kind: Int, left_type: Str
         let abi: CompilerRuntimeCallAbiFact = DirectMirScalarProgramArrayTransformRuntimeFact(kind, left_type);
         if !abi.ok { return None; }
         var callee: String = CollectionRuntimeCIntSortFn();
-        if kind == DirectMirScalarProgramExprArrayReverse() {
+        if kind == DirectMirScalarProgramExprArrayIntSort() &&
+            CollectionRuntimeKindCode(CollectionRuntimeKindFromTypeName(left_type)) == 2 {
+            callee = CollectionRuntimeCStringSortFn();
+        } else if kind == DirectMirScalarProgramExprArrayReverse() {
             callee = CollectionRuntimeCReverseFn(CollectionRuntimeKindCode(CollectionRuntimeKindFromTypeName(left_type)));
         }
         return Some(Concat(callee, Concat("(", Concat(left, ")"))));

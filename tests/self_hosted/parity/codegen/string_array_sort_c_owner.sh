@@ -7,14 +7,17 @@
 #     var box: Box = Box(["pear", "apple", "fig"]);
 #     ArraySort(box.names);   // pgy_ai_sort(box.names): incompatible type
 #
-# The codegen now picks the sort by the argument's collection kind
-# (CollectionRuntimeCArrayTransformFn): Array<Int> by value, Array<String> by
-# strcmp, and any other kind is refused.
+# The codegen picks the sort by the argument's collection kind
+# (CollectionRuntimeCArrayTransformFn): Array<Int> by value, Array<String> in
+# strcmp's unsigned-byte order, and any other kind is refused. The general
+# MIR route resolves the same Array<String> sort through the
+# array-string.sort-data ABI row and emits pgy_as_sort / pgy_array_sort_String.
 #   - two sorts of an Array<String> record member failed the C compile before;
 #   - the sort of an Array<Int> record member was admitted before.
 # Each program prints native C's output on native LLVM and default C, and
-# default C runs clean under AddressSanitizer. Default LLVM has no Array<String>
-# sort row (direct MIR builtin call), so it is not a leg here.
+# default C runs clean under AddressSanitizer. The local Array<String> program
+# also runs on default LLVM (the general MIR route's array-string.sort-data
+# row); the record-member programs are not general-route admitted yet.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -74,12 +77,23 @@ func Main() -> Void {
     Log(box.items[2]);
 }
 PGY
+program local_names_sorted <<'PGY'
+func Main() -> Void {
+    var names: Array<String> = ["pear", "apple", "fig", "Banana"];
+    ArraySort(names);
+    Log(names[0]);
+    Log(names[1]);
+    Log(names[3]);
+    Log(ArrayLength(names));
+}
+PGY
 
 flags_for() {
     case "$1" in
         native-c) flags=(--native-pipeline --backend=c) ;;
         native-llvm) flags=(--native-pipeline --backend=llvm) ;;
         default-c) flags=(--backend=c) ;;
+        default-llvm) flags=(--backend=llvm) ;;
     esac
 }
 
@@ -104,8 +118,8 @@ same_as_native() {
 # matches_native NAME: native C's output, printed again by native LLVM and
 # default C, and by default C built from its emitted C under ASan.
 matches_native() {
-    local name="$1" leg
-    for leg in native-c native-llvm default-c; do
+    local name="$1" legs="${2:-native-c native-llvm default-c}" leg
+    for leg in $legs; do
         build "$name" "$leg" || { cat "$WORK_DIR/$name-$leg.log" >&2; fail "$leg refused $name"; }
         "$WORK_DIR/$name-$leg.exe" </dev/null 2>&1 | tr -d '\r' >"$WORK_DIR/$name-$leg.out" ||
             fail "$leg $name exited non-zero"
@@ -134,6 +148,7 @@ matches_native() {
 for name in member_names_sorted member_names_sorted_then_read member_items_sorted; do
     matches_native "$name"
 done
+matches_native local_names_sorted "native-c native-llvm default-c default-llvm"
 
-echo "[$LABEL] 2 sorts of an Array<String> record member and 1 control print native C's output" \
-    "on native LLVM and default C, default C clean under ASan: PASS"
+echo "[$LABEL] sorts of an Array<String> record member and a local print native C's output" \
+    "on native LLVM and default C; the local also on default LLVM; default C clean under ASan: PASS"
