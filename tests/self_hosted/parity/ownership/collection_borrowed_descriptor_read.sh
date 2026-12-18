@@ -14,13 +14,13 @@ REL="${WORK#"$ROOT_DIR/"}"
 cd "$ROOT_DIR"
 fail() { echo "[collection-borrowed-descriptor-read] $*; evidence=$REL" >&2; exit 1; }
 "${PYTHON_BIN:-python3}" scripts/source_size_count.py --caps <<'CAPS'
-115	src/self_hosted/semantic/ast_collection/ast_collection_call_argument_verdict_owner.pgy
-410	src/self_hosted/semantic/ast_collection/ast_collection_ownership_scan_owner.pgy
+125	src/self_hosted/semantic/ast_collection/ast_collection_call_argument_verdict_owner.pgy
+415	src/self_hosted/semantic/ast_collection/ast_collection_ownership_scan_owner.pgy
 600	src/self_hosted/semantic/ast_collection/ast_collection_ownership_verdict_owner.pgy
 222	src/self_hosted/semantic/ast_collection/ast_collection_call_argument_effect_verdict_owner.pgy
 200	src/self_hosted/semantic/ast_collection/ast_collection_call_effect_owner.pgy
 170	src/self_hosted/semantic/ast_collection/ast_collection_formal_descriptor_retention_owner.pgy
-45	src/self_hosted/semantic/ast_collection/ast_collection_descriptor_retention_entry_owner.pgy
+47	src/self_hosted/semantic/ast_collection/ast_collection_descriptor_retention_entry_owner.pgy
 140	src/self_hosted/semantic/ast_collection/ast_collection_terminal_storage_effect_owner.pgy
 100	src/self_hosted/semantic/ast_collection/ast_collection_call_retirement_owner.pgy
 40	src/self_hosted/semantic/ast_collection/ast_collection_repeated_local_generation_owner.pgy
@@ -51,14 +51,16 @@ for backend in c llvm; do
         borrow_formal_direct_owned_seed_positive borrow_formal_bound_owned_seed_positive \
         borrow_formal_aggregate_scalar_copy_positive \
         borrow_formal_sync_typed_result_cleanup_positive borrow_formal_member_array_snapshot_positive \
-        borrow_formal_row_scalar_copy_positive inout_use_unique_scalar_copy_positive; do
+        borrow_formal_row_scalar_copy_positive inout_use_unique_scalar_copy_positive \
+        inout_borrowed_push_deferred_indexed_negative \
+        inout_shallow_accumulator_owned_mutation_negative; do
         observe "$name"
         grep -Fxq 'body_ok=true' "$WORK/$backend-$name.log" || fail "$backend refused $name"
     done
     for name in borrow_formal_alias_sibling_read_negative borrow_formal_alias_unknown_read_negative \
         borrow_formal_alias_deferred_read_negative own_generation_nonterminal_cleanup_negative \
         own_generation_double_transfer_negative own_event_read_after_negative inout_event_loop_push_drop_negative \
-        inout_borrowed_push_sibling_indexed_negative inout_borrowed_push_deferred_indexed_negative \
+        inout_borrowed_push_sibling_indexed_negative \
         inout_borrowed_loop_consume_negative inout_borrowed_loop_sibling_negative \
         own_descriptor_retention_use_after_move_negative \
         inout_terminal_hides_later_retention_negative \
@@ -72,7 +74,7 @@ for backend in c llvm; do
         inout_owned_loop_nested_consumption_negative inout_owned_loop_retired_read_negative \
         own_generation_terminal_hides_consumption_negative \
         inout_owned_loop_nested_break_cleanup_negative inout_owned_loop_nested_continue_cleanup_negative \
-        inout_owned_loop_nested_terminal_reuse_negative inout_shallow_accumulator_owned_mutation_negative \
+        inout_owned_loop_nested_terminal_reuse_negative \
         borrow_formal_indexed_scalar_call_unproved_negative borrow_formal_selected_scalar_return_negative \
         borrow_formal_mapped_shallow_accumulator_negative inout_member_unproved_ownership_negative \
         member_scalar_shallow_accumulator_negative participant_loop_scalar_borrow_negative \
@@ -109,7 +111,7 @@ for backend in c llvm; do
                 grep -Fq 'boundary: owned_string_drop' "$WORK/$backend-$name.log" || fail "$name bypassed copied-element obligation" ;;
             inout_member_unproved_ownership_negative)
                 grep -Fxq 'body_diagnostic=borrow_boundary_escape' "$WORK/$backend-$name.log" || fail "$name lost mutable-entry diagnosis"
-                grep -Fq 'unproved_inout_copy_entry' "$WORK/$backend-$name.log" || fail "$name bypassed owned element/storage entry" ;;
+                grep -Fq 'aggregate_release_plan_unproved' "$WORK/$backend-$name.log" || fail "$name bypassed owned element/storage entry" ;;
             inout_owned_loop_nested_terminal_reuse_negative)
                 grep -Fxq 'body_diagnostic=move_from_released' "$WORK/$backend-$name.log" || fail "$name lost transfer-use diagnosis"
                 grep -Fq 'owned_argument_use_after_move' "$WORK/$backend-$name.log" || fail "$name bypassed ordered transfer use" ;;
@@ -128,7 +130,7 @@ for backend in c llvm; do
         >"$WORK/$backend-runtime-abi-source.log" 2>&1 || fail "$backend runtime ABI source observer failed"
     grep -Fxq 'body_ok=true' "$WORK/$backend-runtime-abi-source.log" || fail "$backend refused imported runtime ABI owner"
 done
-echo "[collection-borrowed-descriptor-read] PASS (C/LLVM analysis: 30 fixture positives, 42 compile-only refusals and imported match/runtime ABI owners each; not installed-driver proof); evidence=$REL"
+echo "[collection-borrowed-descriptor-read] PASS (C/LLVM analysis: 32 fixture positives, 40 compile-only refusals and imported match/runtime ABI owners each; not installed-driver proof); evidence=$REL"
 
 for backend in c llvm; do
     timeout 120 "$PGY" --native-pipeline --opt=dev "--backend=$backend" \

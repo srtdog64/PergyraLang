@@ -1,24 +1,15 @@
+import "../../../src/self_hosted/mir/routine_build_owner.pgy";
 import "../../../src/self_hosted/mir/routine_expression_runtime_abi_owner.pgy";
 
 func Main() -> Void {
-    var names: Array<String> = [];
-    ArrayPushOwnedString(names, "slot");
-    ArrayPushOwnedString(names, "slot");
-    ArrayPushOwnedString(names, "device");
-    var types: Array<String> = [];
-    ArrayPushOwnedString(types, "Slot<Int>");
-    ArrayPushOwnedString(types, "Slot<String>");
-    ArrayPushOwnedString(types, "DeviceSlot<Int>");
-    let wrong_types: Array<String> = [];
+    var build: SelfMirRoutineBuild = SelfMirRoutineBuildEmpty();
+    build = SelfMirRoutinePushLocal(build, "slot", "Slot<Int>", 0, "slot.0");
+    build = SelfMirRoutinePushLocal(build, "slot", "Slot<String>", 0, "slot.0");
+    build = SelfMirRoutinePushLocal(build, "device", "DeviceSlot<Int>", 0, "device.0");
     // Native ordinary String results still need an explicit lifetime copy.
-    let slot: String = Concat("", SelfMirExpressionRuntimeAbiLocalType(names, types, "slot"));
-    let device: String = Concat("", SelfMirExpressionRuntimeAbiLocalType(names, types, "device"));
-    let missing: String = Concat("", SelfMirExpressionRuntimeAbiLocalType(names, types, "missing"));
-    let malformed: String = Concat("", SelfMirExpressionRuntimeAbiLocalType(names, wrong_types, "slot"));
-    ArrayDropOwnedStrings(names);
-    ArrayDropOwnedStrings(types);
-    ArrayDropOwnedStrings(wrong_types);
-    if slot != "Slot<String>" || device != "DeviceSlot<Int>" ||
-        missing != "" || malformed != "" { Exit(1); }
+    let slot: String = Concat("", SelfMirExpressionRuntimeAbiLocalType(build, "slot"));
+    let device: String = Concat("", SelfMirExpressionRuntimeAbiLocalType(build, "device"));
+    let missing: String = Concat("", SelfMirExpressionRuntimeAbiLocalType(build, "missing"));
+    if slot != "Slot<String>" || device != "DeviceSlot<Int>" || missing != "" { Exit(1); }
     Log("MIR RUNTIME ABI TYPE SCALAR COPY PASS");
 }
