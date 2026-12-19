@@ -1,8 +1,8 @@
 func Main() -> Void {
-    var values: HashMap<String, Int> = MapNew();
-    MapSet(values, "owned", 1);
     var row: Int = 0;
     while row < 2 {
+        var values: HashMap<String, Int> = MapNew();
+        MapSet(values, "owned", 1);
         let keys: Array<String> = MapKeys(values);
         Log(ArrayLength(keys));
         row = row + 1;

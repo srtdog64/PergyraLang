@@ -413,8 +413,7 @@ INPUTS+=(
 )
 sha256sum "$PGY" >"$WORK/native.sha256"
 sha256sum "$SOURCE_PROBE" "$IDENTITY_PROBE" "$CONSTRUCTOR_PROBE" "$EVENT_PROBE" "$STORAGE_PROBE" \
-    tests/self_hosted/fixtures/direct_mir_owned_collection_execution_probe.pgy \
-    tests/self_hosted/fixtures/direct_mir_semantic_type_projection_probe.pgy \
+    tests/self_hosted/parity/fixture/identity_cell_receiver_probe.pgy \
     tests/self_hosted/parity/fixture/collection_field_lifetime/direct_owned_collection_parameter_return_positive.pgy \
     tests/self_hosted/parity/direct_mir/direct_mir_semantic_type_projection_mutations.py \
     tests/self_hosted/parity/direct_mir/direct_mir_owned_collection_execution_owner.sh \

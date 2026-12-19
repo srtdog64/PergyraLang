@@ -1,6 +1,8 @@
 // Production admission and identity cell lifetime owners only. Projection
 // to C/LLVM is the installed driver's --mir-json-backend route; rejected
-// MIR is never executed.
+// MIR is never executed. This is the direct-MIR admission program of the
+// shared semantic owner probe build; the modes `signature-projection` and
+// `owned-collection` serve direct_mir_owned_collection_execution_owner.sh.
 import "../../../../src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_graph_admission_owner.pgy";
 import "../../../../src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_route_admission_owner.pgy";
 import "../../../../src/self_hosted/mir_lower/mir_json_input_owner.pgy";
@@ -8,9 +10,51 @@ import "../../../../src/self_hosted/compiler/machine_layer_declaration_consumer.
 
 func Main() -> Void with caps env, io_read {
     let args: Array<String> = Args();
-    if ArrayLength(args) < 1 || ArrayLength(args) > 2 { Die("receiver probe requires MIR and an optional zone mode"); }
+    if ArrayLength(args) < 1 || ArrayLength(args) > 2 { Die("receiver probe requires MIR and an optional mode"); }
     let admitted: MirMachineLayerAdmittedJsonInput = MirJsonReadMachineAdmittedInput(args[0], SelfHostMachineLayerDeclarationEmpty());
+    var signature_mode: Bool = false;
+    var owned_mode: Bool = false;
+    if ArrayLength(args) == 2 {
+        signature_mode = args[1] == "signature-projection";
+        owned_mode = args[1] == "owned-collection";
+    }
+    if signature_mode {
+        // Projection only: neither the HashMap callable route nor execution is admitted.
+        var returns_ready: Bool = false;
+        var parameters_ready: Bool = false;
+        var signature_row: Int = 0;
+        while signature_row < ArrayLength(admitted.routines.names) {
+            let count: Int = MirProgramRoutineIndexBlockInstructionCountAt(admitted.routines, signature_row, 0);
+            let signature: DirectMirRoutineSignatureFact = DirectMirRoutineSignatureFactAt(admitted.routines, signature_row, count);
+            if !DirectMirRoutineSignatureFactReady(signature) { Log(false); return; }
+            if signature.name == "BuildMapForSnapshot" {
+                if returns_ready || signature.param_count != 0 || signature.return_type != "HashMap<String, Int>" { Log(false); return; }
+                returns_ready = true;
+            }
+            if signature.name == "ReadMapValue" {
+                var types: Array<String> = [];
+                if parameters_ready || signature.param_count != 1 || signature.return_type != "Int" ||
+                    !DirectMirScalarCfgProgramAppendParameterTypes(types, signature) { Log(false); return; }
+                parameters_ready = ArrayLength(types) == 1 && types[0] == "HashMap<String, Int>";
+            }
+            signature_row = signature_row + 1;
+        }
+        Log(returns_ready && parameters_ready);
+        return;
+    }
     let calls: MirGenericCallOccurrenceIndex = MirGenericCallOccurrenceIndexFromDocument(admitted.document, admitted.routines);
+    if owned_mode {
+        // Whole-program GraphPlan readiness. A refused route exits 2 with no
+        // output; a refused routine dies with its owner's line.
+        let owned_instances: GenericInstanceClosure = MirGenericInstanceClosureFromOccurrences(calls);
+        if !calls.valid || !owned_instances.valid { Exit(2); }
+        let owned_admission: DirectMirScalarProgramRouteAdmission = DirectMirScalarProgramRouteAdmissionFromAdmitted(admitted, calls, owned_instances);
+        if !DirectMirScalarProgramRouteAdmissionReady(owned_admission) || !owned_admission.route.claimed { Exit(2); }
+        let owned_route: DirectMirScalarProgramRouteFact = owned_admission.route;
+        let owned_plan: DirectMirScalarCfgGraphPlan = DirectMirScalarCfgProgramGraphPlanFromAdmitted(admitted, owned_route);
+        Log(DirectMirScalarCfgGraphPlanReady(owned_plan));
+        return;
+    }
     if !calls.valid { Die("receiver probe call identity is invalid"); }
     let instances: GenericInstanceClosure = MirGenericInstanceClosureFromOccurrences(calls);
     if !instances.valid { Die(instances.diagnostic); }
@@ -88,7 +132,7 @@ func Main() -> Void with caps env, io_read {
             Log("zone ownership: shared/borrowed backing and crossed slot kind refused");
             return;
         }
-        Die("receiver probe mode must be zone-readonly or zone-ownership");
+        Die("receiver probe mode must be zone-readonly, zone-ownership, owned-collection or signature-projection");
     }
     let plan: DirectMirScalarCfgGraphPlan = DirectMirScalarCfgProgramGraphPlanFromAdmitted(admitted, route);
     if !DirectMirScalarCfgGraphPlanReady(plan) { Die("receiver GraphPlan did not seal"); }

@@ -15,7 +15,8 @@
 # Programs: `probe` holds every merged probe that imports the semantic owners;
 # `identity` is the identity cell receiver probe, which imports the direct-MIR
 # admission owner (tests/concept_semantics/identity_cell_receiver_execution.py
-# takes it through `pgy_semantic_owner_probe_binary`).
+# and direct_mir_owned_collection_execution_owner.sh take it through
+# `pgy_semantic_owner_probe_binary`).
 
 PGY_SEMANTIC_OWNER_PROBE_PROGRAMS=(
     "probe|tests/self_hosted/fixtures/semantic_owner_probe.pgy"

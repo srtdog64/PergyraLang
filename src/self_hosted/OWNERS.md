@@ -5058,7 +5058,8 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   -- owned-local generation state across admitted CFG edges; no scope-exit retirement.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_final_claim_owner.pgy`
   -- final disposition claims compared to witnessed terminal states, never forced.
-  Validation-only gate: `tests/self_hosted/parity/direct_mir/direct_mir_owned_collection_execution_owner.sh`.
+  Validation-only gate: `tests/self_hosted/parity/direct_mir/direct_mir_owned_collection_execution_owner.sh`
+  (`make self-host-direct-mir-owned-collection-execution-test-smoke`, not in CI).
   Native stage-0 typed MIR input is bounded bootstrap evidence, not installed-driver substitution.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_value_type_projection_owner.pgy`
   -- subordinate admitted raw-envelope/family-to-semantic-type projection for the
@@ -5070,6 +5071,7 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   -- contextual return-expression semantic type projection through the existing
   canonical type owner; raw physical ABI capture remains unchanged.
   The native JSON HashMap parameter/return witness is checked by
-  `tests/self_hosted/fixtures/direct_mir_semantic_type_projection_probe.pgy`,
+  the `signature-projection` mode of
+  `tests/self_hosted/parity/fixture/identity_cell_receiver_probe.pgy`,
   separately from the six owned-collection fullgraph controls. This unit does
   not claim support for the currently unclaimed HashMap routine route.

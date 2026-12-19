@@ -5457,6 +5457,13 @@ self-host-identity-cell-receiver-test-smoke: $(PGY) self-host-compiler self-host
 		python3 tests/concept_semantics/identity_cell_receiver_execution.py \
 		"$(abspath $(PGY))" "$(abspath $(SELF_HOST_DRIVER))"
 
+# Forged native MIR against the owned-collection flow, through two modes of
+# the identity program above. Admission only; not in CI.
+.PHONY: self-host-direct-mir-owned-collection-execution-test-smoke
+self-host-direct-mir-owned-collection-execution-test-smoke: $(PGY) self-host-semantic-owner-probe-build
+	PGY_SEMANTIC_OWNER_PROBE_DIR="$(SEMANTIC_OWNER_PROBE_DIR)" PGY_BIN="$(abspath $(PGY))" \
+		"$(BASH)" tests/self_hosted/parity/direct_mir/direct_mir_owned_collection_execution_owner.sh
+
 self-host-collection-ownership-semantic-test-smoke: collection-ownership-fact-projection-test-smoke self-host-collection-ownership-fact-carrier-test-smoke self-host-call-handoff-row-reader-test-smoke hashmap-key-storage-runtime-test-smoke hashmap-admission-test-smoke self-host-public-array-drop-test-smoke self-host-nominal-constructor-field-identity-test-smoke self-host-collection-inout-effect-test-smoke self-host-collection-owned-result-test-smoke self-host-collection-member-identity-test-smoke self-host-collection-aggregate-entry-requirement-test-smoke self-host-collection-aggregate-release-source-test-smoke self-host-collection-constructor-field-input-test-smoke collection-native-storage-escape-test-smoke
 	PGY_BIN="$(abspath $(PGY))" PGY_SELF_DRIVER_BIN="$(abspath $(SELF_HOST_DRIVER))" \
 		"$(BASH)" tests/self_hosted/parity/ownership/collection_ownership_semantic_owner.sh

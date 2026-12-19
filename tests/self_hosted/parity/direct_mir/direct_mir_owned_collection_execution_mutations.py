@@ -21,7 +21,7 @@ definition = next(row for row in instructions if row["kind"] == "def" and row["a
 
 if mode == "flip-final":
     destination["disposition"] = "live" if destination["disposition"] == "retired" else "retired"
-elif mode in ("delete-drop", "duplicate-drop", "prior-live-final-drop", "missing-receipt", "wrong-receipt-op", "wrong-receipt-root", "wrong-receipt-source"):
+elif mode in ("delete-drop", "duplicate-drop", "receiptless-drop", "receiptless-second-drop", "wrong-receipt-op", "wrong-receipt-root", "wrong-receipt-source"):
     matches = [(block, ordinal, row) for block in routine["blocks"]
                for ordinal, row in enumerate(block["instructions"])
                if (row.get("collection_ownership_receipt") or {}).get("kind") == "drop"]
@@ -29,52 +29,20 @@ elif mode in ("delete-drop", "duplicate-drop", "prior-live-final-drop", "missing
     block, ordinal, drop = matches[0]
     if mode == "delete-drop":
         del block["instructions"][ordinal]
-    elif mode == "prior-live-final-drop":
-        terminals = [row for row in routine["blocks"]
-                     if row.get("reachable", False) and "succ_true" not in row and "succ_false" not in row]
-        assert len(terminals) == 1 and terminals[0] is not block, "requires balanced-loop control with distinct exit"
-        # Assert the real serialized control excludes the old weak zero-birth
-        # refusal. Do not rewrite CFG reachability to manufacture this premise.
-        blocks = routine["blocks"]
-        birth_block = next(index for index, row in enumerate(blocks)
-                           if any(instruction is definition for instruction in row["instructions"]))
-        terminal_index = next(index for index, row in enumerate(blocks) if row is terminals[0])
-        pending = [0]
-        seen = set()
-        while pending:
-            current = pending.pop()
-            if current in seen or current == birth_block:
-                continue
-            seen.add(current)
-            assert current != terminal_index, "control has an UNBORN exit; not a prior-live-generation falsifier"
-            for edge in ("succ_true", "succ_false"):
-                if edge in blocks[current] and blocks[blocks[current][edge]].get("reachable", False):
-                    pending.append(blocks[current][edge])
-        pending = [blocks[birth_block][edge] for edge in ("succ_true", "succ_false") if edge in blocks[birth_block]]
-        seen = set()
-        repeated_birth = False
-        while pending:
-            current = pending.pop()
-            if current == birth_block:
-                repeated_birth = True
-                break
-            if current in seen or current == terminal_index:
-                continue
-            seen.add(current)
-            for edge in ("succ_true", "succ_false"):
-                if edge in blocks[current] and blocks[blocks[current][edge]].get("reachable", False):
-                    pending.append(blocks[current][edge])
-        assert repeated_birth, "control has no repeated static birth path"
-        del block["instructions"][ordinal]
-        terminal = terminals[0]
-        slot = len(terminal["instructions"])
-        if slot and terminal["instructions"][-1]["kind"] == "return":
-            slot -= 1
-        terminal["instructions"].insert(slot, drop)
     elif mode == "duplicate-drop":
         block["instructions"].insert(ordinal, json.loads(json.dumps(drop)))
-    elif mode == "missing-receipt":
+    elif mode == "receiptless-drop":
+        # Accepted: the typed ArrayDropOwnedStrings operation names the effect,
+        # receiver and source a drop receipt would carry, and the CFG flow
+        # proves the one release of the owned generation.
         drop["collection_ownership_receipt"] = None
+    elif mode == "receiptless-second-drop":
+        # Without receipts the flow alone must refuse a second release of the
+        # retired generation. A fresh identity keeps the identity check out.
+        drop["collection_ownership_receipt"] = None
+        second = json.loads(json.dumps(drop))
+        second["id"] = max(row["id"] for row in instructions) + 1
+        block["instructions"].insert(ordinal + 1, second)
     elif mode == "wrong-receipt-op":
         drop["collection_ownership_receipt"]["kind"] = "shallow-mutation"
     elif mode == "wrong-receipt-root":
