@@ -4,6 +4,12 @@
 // written as "(null)", as pgy_log_string does. A String literal the Log
 // writes is first normalized as a banner, as native C and LLVM do. Other
 // types keep the formatted print (direct_mir_scalar_cfg_program_c_log_operation_owner.pgy).
+//
+// pgy_log_string then flushes stdout, so the line is out before a later
+// stderr line (a runtime warning) when both go to one pipe or file. The line
+// rule's function flushes there too. Native's Int, Long, Float, Double and
+// Bool Logs only print, and so do the other types here: flushing them would
+// move their lines ahead of a warning that native prints first.
 import "direct_mir_scalar_cfg_program_log_string_root_owner.pgy";
 import "../../../codegen/runtime_abi/log_line_text_owner.pgy";
 import "../../../lib/json_emit.pgy";
@@ -28,7 +34,7 @@ func DirectMirScalarCfgProgramCLogStringPreamble(
                 "(const char *value) {\n    const char *text = value == NULL ? \"(null)\" : value;\n" +
                 "    int written = " + formatted_print_symbol + "(\"%s\", text);\n" +
                 "    if (written <= 0 || text[written - 1] != '\\n') { " + formatted_print_symbol +
-                "(\"\\n\"); }\n}\n\n";
+                "(\"\\n\"); }\n    fflush(stdout);\n}\n\n";
         }
         operation = operation + 1;
     }
