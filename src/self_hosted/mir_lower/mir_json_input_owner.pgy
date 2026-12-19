@@ -138,9 +138,22 @@ func MirJsonReadAdmittedInputUnderGraphPolicy(
     expression_graphs_required: Bool,
     verify_sealed_reads: Bool
 ) -> MirMachineLayerAdmittedJsonInput {
+    // ReadFile returns no text both for a path that does not open and for a
+    // file that reads empty. FileExists asks the same runtime file policy
+    // whether the path opens, so the two failures are reported apart.
+    // TryReadFile would also name a policy refusal apart from an open
+    // failure, but its runtime size cap refuses the compiler's own MIR.
+    if !FileExists(path) {
+        MirLowerFailClosed(Concat(
+            "MIR-JSON file read failed: the path does not open under the runtime file policy: ",
+            path
+        ));
+    }
     let json: String = ReadFile(path);
     if StringLength(json) == 0 {
-        MirLowerFailClosed(Concat("empty or unreadable MIR-JSON file: ", path));
+        MirLowerFailClosed(Concat(
+            "MIR-JSON file read failed: the file opens but reads no text: ", path
+        ));
     }
     MirJsonInputPressureStage(
         observe_pressure, "consumer:input:file-read:done"

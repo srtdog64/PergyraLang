@@ -75,7 +75,7 @@ def main():
         diagnostic = refused.stdout + refused.stderr
         check(stem, refused.returncode == 1 and bool(diagnostic.strip()) and
               b"receiver GraphPlan admitted" not in diagnostic and
-              b"empty or unreadable" not in diagnostic)
+              b"MIR-JSON file read failed" not in diagnostic)
 
     for name, source_text, expected, native_code, public_code in cases:
         source = work / (name + ".pgy")

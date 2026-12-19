@@ -235,7 +235,7 @@ def main():
                     check(f"{zone_stem}.zone-{name}", rejected.returncode == 1 and
                           bool(rejected.stdout.strip() or rejected.stderr.strip()) and
                           b"receiver GraphPlan admitted" not in rejected.stdout and
-                          b"empty or unreadable" not in rejected.stdout + rejected.stderr)
+                          b"MIR-JSON file read failed" not in rejected.stdout + rejected.stderr)
                     if name == "direct-ref" and label == "zone_readonly_call" and not shared_only:
                         for backend in ("c", "llvm"):
                             artifact = work / f"{zone_stem}.refused.{backend}"
@@ -265,7 +265,7 @@ def main():
                     check(f"{zone_stem}.zone-{name}", rejected.returncode == 1 and
                           bool(rejected.stdout.strip() or rejected.stderr.strip()) and
                           b"receiver GraphPlan admitted" not in rejected.stdout and
-                          b"empty or unreadable" not in rejected.stdout + rejected.stderr)
+                          b"MIR-JSON file read failed" not in rejected.stdout + rejected.stderr)
             if label != "identity_cell_receiver_valid":
                 continue
             # Reordering is a valid identity control, checked before mutants.
@@ -285,7 +285,7 @@ def main():
                 rejected = run(f"{origin}.{name}", [probe, path], 30)
                 check(f"{origin}.{name}", rejected.returncode == 1 and bool(rejected.stdout.strip() or rejected.stderr.strip())
                       and b"receiver GraphPlan admitted" not in rejected.stdout
-                      and b"empty or unreadable" not in rejected.stdout + rejected.stderr)
+                      and b"MIR-JSON file read failed" not in rejected.stdout + rejected.stderr)
     readonly_write = root / "tests/self_hosted/parity/fixture/zone_readonly_write_rejected.pgy"
     hashes[str(readonly_write)] = hashlib.sha256(readonly_write.read_bytes()).hexdigest()
     for origin, compiler, flags, diagnostic in (

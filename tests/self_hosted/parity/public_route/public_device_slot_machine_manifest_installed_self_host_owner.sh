@@ -112,11 +112,15 @@ missing_rc=$?
     >"$WORK_DIR/corrupt.out" 2>"$WORK_DIR/corrupt.err"
 corrupt_rc=$?
 set -e
+# A missing companion fails its read; a corrupt one reads and fails its schema.
+missing_diagnostic='machine manifest read failed: the path does not open under the runtime file policy: '
+corrupt_diagnostic='source C machine declaration is invalid'
 for case_name in missing corrupt; do
     rc_name="${case_name}_rc"
+    diagnostic_name="${case_name}_diagnostic"
     [[ "${!rc_name}" -ne 0 && ! -e "$WORK_DIR/$case_name.c" ]] ||
         device_manifest_fail "$case_name companion published a C artifact"
-    grep -Fq 'source C machine declaration is invalid' \
+    grep -Fq "${!diagnostic_name}" \
         "$WORK_DIR/$case_name.out" "$WORK_DIR/$case_name.err" ||
         device_manifest_fail "$case_name companion lost its typed diagnostic"
     ! grep -Fq '[pipeline timing]' "$WORK_DIR/$case_name.err" ||

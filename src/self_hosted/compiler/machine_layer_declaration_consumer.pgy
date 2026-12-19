@@ -179,12 +179,21 @@ func SelfHostMachineLayerDeclarationFromJson(
     );
 }
 
+// A named manifest that does not open, or reads empty, is refused with that
+// reason. As an empty declaration it was silently ignored by every route
+// whose MIR has no machine-layer row.
+func MachineDeclarationManifestTextOrExit(path: String) -> String {
+    if !FileExists(path) { Log(Concat("machine manifest read failed: the path does not open under the runtime file policy: ", path)); Exit(1); }
+    let text: String = ReadFile(path);
+    if text == "" { Log(Concat("machine manifest read failed: the file opens but reads no text: ", path)); Exit(1); }
+    return text;
+}
+
 func SelfHostMachineLayerDeclarationFromPath(
     path: String
 ) -> SelfHostMachineLayerDeclaration {
     if path == "" { return SelfHostMachineLayerDeclarationEmpty(); }
-    let json: String = ReadFile(path);
-    return SelfHostMachineLayerDeclarationFromJson(json);
+    return SelfHostMachineLayerDeclarationFromJson(MachineDeclarationManifestTextOrExit(path));
 }
 
 func SelfHostMachineLayerDeclarationArtifactPayloadFromPathVerified(
@@ -193,7 +202,7 @@ func SelfHostMachineLayerDeclarationArtifactPayloadFromPathVerified(
     if path == "" {
         Log("installed machine declaration artifact path is empty"); Exit(1); return "";
     }
-    let payload: String = ReadFile(path);
+    let payload: String = MachineDeclarationManifestTextOrExit(path);
     let declaration: SelfHostMachineLayerDeclaration =
         SelfHostMachineLayerDeclarationFromJson(payload);
     if !SelfHostMachineLayerDeclarationReady(declaration) {

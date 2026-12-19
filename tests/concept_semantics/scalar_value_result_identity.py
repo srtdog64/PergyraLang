@@ -49,7 +49,7 @@ def main():
         diagnostic = refused.stdout + refused.stderr
         check(stem, refused.returncode == 1 and bool(diagnostic.strip()) and
               b"receiver GraphPlan admitted" not in diagnostic and
-              b"empty or unreadable" not in diagnostic)
+              b"MIR-JSON file read failed" not in diagnostic)
 
     if len(sys.argv) != 4:
         built = run("probe-build", [native, "--native-pipeline", "--backend=c", "--opt=dev",
