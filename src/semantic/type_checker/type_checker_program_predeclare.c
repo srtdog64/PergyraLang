@@ -166,11 +166,9 @@ program_predeclare_event(ASTNode *stmt, SemanticContext *ctx)
 }
 
 bool
-program_predeclare_enum(ASTNode *stmt, SemanticContext *ctx)
+program_predeclare_enum_type(ASTNode *stmt, SemanticContext *ctx)
 {
     const char *ename = ast_enum_name(stmt);
-    size_t variant_count = 0;
-    char **variants = ast_enum_variants(stmt, &variant_count);
     if (ename != NULL && scope_lookup_current(ctx->scope, ename) == NULL) {
         Type *t = type_alloc();
         if (t == NULL)
@@ -187,6 +185,17 @@ program_predeclare_enum(ASTNode *stmt, SemanticContext *ctx)
         s->kind = SYMBOL_CLASS;
         scope_declare(ctx->scope, s);
     }
+    return true;
+}
+
+/* Runs after every nominal name is registered, so a payload that names a
+ * nominal declared later (or in a later import) reads that nominal. */
+bool
+program_predeclare_enum_variants(ASTNode *stmt, SemanticContext *ctx)
+{
+    const char *ename = ast_enum_name(stmt);
+    size_t variant_count = 0;
+    char **variants = ast_enum_variants(stmt, &variant_count);
     Symbol *enum_sym = scope_lookup_current(ctx->scope, ename);
     Type *etype = enum_sym != NULL ? enum_sym->type : TYPE_UNKNOWN;
     for (size_t j = 0; j < variant_count; j++) {

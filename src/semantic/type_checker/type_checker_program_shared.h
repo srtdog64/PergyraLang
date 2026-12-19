@@ -54,7 +54,9 @@ program_predeclare_function(ASTNode *stmt, SemanticContext *ctx);
 bool
 program_predeclare_event(ASTNode *stmt, SemanticContext *ctx);
 bool
-program_predeclare_enum(ASTNode *stmt, SemanticContext *ctx);
+program_predeclare_enum_type(ASTNode *stmt, SemanticContext *ctx);
+bool
+program_predeclare_enum_variants(ASTNode *stmt, SemanticContext *ctx);
 bool
 program_predeclare_extern_block(ASTNode *stmt, SemanticContext *ctx);
 bool

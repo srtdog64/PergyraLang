@@ -22,6 +22,14 @@ struct Tree {
     let children: Array<Tree>;
 }
 
+// The semantic checker reads this payload after every nominal name is
+// registered; it typed the payload, and the match binding on it, Unknown.
+enum Move {
+    Credit(Entry),
+    Debit(Int),
+    Hold
+}
+
 struct Entry {
     let amount: Int;
     let note: Mark;
@@ -29,12 +37,6 @@ struct Entry {
 
 struct Mark {
     let code: Int;
-}
-
-enum Move {
-    Credit(Entry),
-    Debit(Int),
-    Hold
 }
 
 func Apply(m: Move, base: Int) -> Int {

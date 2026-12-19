@@ -459,6 +459,42 @@ test_match_stmt(void)
         lexer_destroy(lexer);
     }
 
+    TEST("enum payload reads a later nominal; an undefined one is refused");
+    {
+        /* The payload type was read before Entry was registered, so the
+         * binding and the constructor argument were Unknown. */
+        const char *sources[] = {
+            "enum Move { Credit(Entry), Hold }\n"
+            "struct Entry { let amount: Int; }\n"
+            "func Apply(m: Move) -> Int {\n"
+            "    match m { case Credit(e): return e.amount;\n"
+            "        case Hold: return 0; }\n"
+            "}\n",
+            "enum Move { Credit(Entry), Hold }\n"
+            "struct Entry { let amount: Int; }\n"
+            "func Make() -> Move { return Credit(5); }\n",
+            "enum Move { Credit(Nope), Hold }\n"
+            "func Make() -> Move { return Hold; }\n",
+        };
+        for (size_t i = 0; i < sizeof(sources) / sizeof(sources[0]); ++i) {
+            Lexer *lexer = lexer_create(sources[i]);
+            Parser *parser = parser_create(lexer);
+            ASTNode *program = parser_parse_program(parser);
+            SemanticResult *result = semantic_analyze(program);
+
+            EXPECT(!parser_has_error(parser));
+            EXPECT(result != NULL && (i == 0
+                ? result->error_count == 0 : result->error_count > 0));
+            if (i == 2)
+                EXPECT(ctx_has_diagnostic_substring_from_result(result,
+                    "Enum 'Move' variant 'Credit' has a payload of unknown type 'Nope'"));
+            semantic_result_destroy(result);
+            ast_destroy(program);
+            parser_destroy(parser);
+            lexer_destroy(lexer);
+        }
+    }
+
     TEST("Option<T> match without None is non-exhaustive");
     {
         const char *source =

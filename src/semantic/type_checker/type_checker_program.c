@@ -106,6 +106,47 @@ program_check_entrypoint_result(ASTNode *program, SemanticContext *ctx)
         result->name != NULL ? result->name : "<unknown>");
 }
 
+/* The names a type reference can name. */
+static bool
+program_predeclare_nominal_name(ASTNode *stmt, SemanticContext *ctx)
+{
+    switch (stmt->type) {
+    case AST_TYPE_ALIAS:
+        return program_predeclare_type_alias(stmt, ctx);
+    case AST_CLASS_DECL:
+        return program_predeclare_class(stmt, ctx);
+    case AST_ABILITY_DECL:
+        return program_predeclare_ability(stmt, ctx);
+    case AST_ENUM_DECL:
+        return program_predeclare_enum_type(stmt, ctx);
+    case AST_PARTY_DECL: case AST_ROSTER_DECL: case AST_WORLD_DECL:
+    case AST_RELATION_DECL: case AST_EFFECT_DECL: case AST_ZONE_DECL:
+        return program_predeclare_domain(stmt, ctx);
+    default:
+        return true;
+    }
+}
+
+/* The placeholders that read type metadata; every nominal name is known. */
+static bool
+program_predeclare_signature(ASTNode *stmt, SemanticContext *ctx)
+{
+    switch (stmt->type) {
+    case AST_FUNC_DECL:
+        return program_predeclare_function(stmt, ctx);
+    case AST_EVENT_DECL:
+        return program_predeclare_event(stmt, ctx);
+    case AST_ENUM_DECL:
+        return program_predeclare_enum_variants(stmt, ctx);
+    case AST_EXTERN_BLOCK:
+        return program_predeclare_extern_block(stmt, ctx);
+    case AST_INTENT_DECL:
+        return program_predeclare_intent(stmt, ctx);
+    default:
+        return true;
+    }
+}
+
 bool
 type_check_program(ASTNode *program, SemanticContext *ctx)
 {
@@ -166,44 +207,22 @@ type_check_program(ASTNode *program, SemanticContext *ctx)
     }
 
     /*
-     * Pass 1: collect all top-level function and class names
-     * so that forward references within the same file work.
+     * Pass 1: collect all top-level names so that forward references work.
+     * Every nominal name goes first, from the program and the imports
+     * appended to it; the placeholders whose signatures read type metadata
+     * (function results, event parameters, enum payloads, intent bindings)
+     * follow, so a type that names a nominal declared later resolves to it
+     * instead of Unknown.
      */
     for (size_t i = 0; i < ast_program_statement_count(program); i++) {
-        ASTNode *stmt = ast_program_statement(program, i);
-        if (stmt->type == AST_TYPE_ALIAS) {
-            if (!program_predeclare_type_alias(stmt, ctx))
-                return false;
-        } else if (stmt->type == AST_CLASS_DECL) {
-            if (!program_predeclare_class(stmt, ctx))
-                return false;
-        } else if (stmt->type == AST_ABILITY_DECL) {
-            if (!program_predeclare_ability(stmt, ctx))
-                return false;
-        } else if (stmt->type == AST_FUNC_DECL) {
-            if (!program_predeclare_function(stmt, ctx))
-                return false;
-        } else if (stmt->type == AST_EVENT_DECL) {
-            if (!program_predeclare_event(stmt, ctx))
-                return false;
-        } else if (stmt->type == AST_ENUM_DECL) {
-            if (!program_predeclare_enum(stmt, ctx))
-                return false;
-        } else if (stmt->type == AST_EXTERN_BLOCK) {
-            if (!program_predeclare_extern_block(stmt, ctx))
-                return false;
-        } else if (stmt->type == AST_INTENT_DECL) {
-            if (!program_predeclare_intent(stmt, ctx))
-                return false;
-        } else if (stmt->type == AST_PARTY_DECL
-                   || stmt->type == AST_ROSTER_DECL
-                   || stmt->type == AST_WORLD_DECL
-                   || stmt->type == AST_RELATION_DECL
-                   || stmt->type == AST_EFFECT_DECL
-                   || stmt->type == AST_ZONE_DECL) {
-            if (!program_predeclare_domain(stmt, ctx))
-                return false;
-        }
+        if (!program_predeclare_nominal_name(
+                ast_program_statement(program, i), ctx))
+            return false;
+    }
+    for (size_t i = 0; i < ast_program_statement_count(program); i++) {
+        if (!program_predeclare_signature(
+                ast_program_statement(program, i), ctx))
+            return false;
     }
 
     /* Before the bodies, as the self-host entrypoint verdict precedes its
