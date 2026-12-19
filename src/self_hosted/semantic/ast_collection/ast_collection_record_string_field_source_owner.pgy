@@ -1,0 +1,342 @@
+// Declaration-checked String field source. Source classification is not an
+ // ownership permission: CFG validation and exit cleanup own that decision.
+import "../ast_constructor_call_identity_owner.pgy";
+import "../nominal_constructor_argument_policy_owner.pgy";
+import "../ast_nominal_constructor_field_query_owner.pgy";
+import "../ast_declared_runtime_call_identity_owner.pgy";
+import "../ast_statement_fact_owner.pgy";
+import "../ast_local_binding_identity_owner.pgy";
+import "../ast_expression/ast_expression_graph_member_view_owner.pgy";
+import "../call_handoff_rule_projection_owner.pgy";
+import "ast_collection_ownership_identity_owner.pgy";
+
+// Exact constructor argument ordinal for one field. Malformed mappings
+// (out-of-range field ids or duplicates) cannot establish provenance.
+func SemanticAstFreshStringPathUniqueArgument(
+    ref mapping: Array<Int>, field_count: Int, wanted: Int
+) -> Int {
+    if wanted < 0 || wanted >= field_count { return -1; }
+    var seen: Array<Bool> = [];
+    var index: Int = 0;
+    while index < field_count { ArrayPush(seen, false); index = index + 1; }
+    var found: Int = -1;
+    var ordinal: Int = 0;
+    while ordinal < ArrayLength(mapping) {
+        let field: Int = mapping[ordinal];
+        if field < 0 || field >= field_count || seen[field] { return -1; }
+        seen[field] = true;
+        if field == wanted { found = ordinal; }
+        ordinal = ordinal + 1;
+    }
+    return found;
+}
+
+// The String argument a `record` constructor call at `node` gives `field`;
+// -1 unless the call, declared field, and argument mapping all agree.
+func SemanticAstFreshStringPathFieldArgument(
+    ref constructors: SemanticAstNominalConstructorFacts, ref graph: SemanticExpressionGraphFacts,
+    node: Int, record: String, field: String
+) -> Int {
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, node);
+    if !call.ok { return -1; }
+    let identity: Option<Int> = SemanticExpressionGraphNominalConstructorRow(constructors, graph, call.call_node);
+    if !IsSome(identity) || constructors.names[UnwrapOption(identity)] != record { return -1; }
+    let row: Int = UnwrapOption(identity);
+    let count: Int = constructors.param_counts[row];
+    var wanted: Int = -1;
+    var index: Int = 0;
+    while index < count {
+        let name: Option<String> = SemanticAstNominalConstructorFieldNameAt(constructors, row, index);
+        if IsSome(name) && UnwrapOption(name) == field {
+            let ty: Option<String> = SemanticAstNominalConstructorFieldTypeAt(constructors, row, index);
+            if wanted >= 0 || !IsSome(ty) || UnwrapOption(ty) != "String" { return -1; }
+            wanted = index;
+        }
+        index = index + 1;
+    }
+    if wanted < 0 { return -1; }
+    var mapping: Array<Int> = [];
+    var ordinal: Int = 0;
+    while ordinal < ArrayLength(call.argument_nodes) {
+        let mapped: Option<Int> = SemanticAstNominalConstructorArgumentFieldIndexAt(constructors, row, ordinal);
+        if !IsSome(mapped) { return -1; }
+        ArrayPush(mapping, UnwrapOption(mapped));
+        ordinal = ordinal + 1;
+    }
+    let found: Int = SemanticAstFreshStringPathUniqueArgument(mapping, count, wanted);
+    if found < 0 { return -1; }
+    return call.argument_nodes[found];
+}
+
+// Unknown includes loans, unsupported calls and malformed constructors.
+// Forwarding records need a separately proved same-field callee summary.
+struct SemanticAstRecordStringFieldSource {
+    let kind: Int;
+    let leaf: Int;
+    let callee_syntax_id: Int;
+}
+
+func SemanticAstRecordStringFieldSourceUnknown() -> Int { return 0; }
+func SemanticAstRecordStringFieldSourceStatic() -> Int { return 1; }
+func SemanticAstRecordStringFieldSourceFresh() -> Int { return 2; }
+func SemanticAstRecordStringFieldSourceForwarded() -> Int { return 3; }
+
+func SemanticAstRecordStringFieldSourceAtReturn(
+    ref constructors: SemanticAstNominalConstructorFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
+    ref graph: SemanticExpressionGraphFacts,
+    root: Int, record: String, field: String
+) -> SemanticAstRecordStringFieldSource {
+    let unknown: SemanticAstRecordStringFieldSource = SemanticAstRecordStringFieldSource(
+        SemanticAstRecordStringFieldSourceUnknown(), -1, -1);
+    let leaf: Int = SemanticAstFreshStringPathFieldArgument(constructors, graph, root, record, field);
+    if leaf >= 0 {
+        let kind: Option<Int> = SemanticExpressionGraphNodeKind(graph, leaf);
+        if IsSome(kind) && UnwrapOption(kind) == AstExpressionNodeStringLiteral() {
+            return SemanticAstRecordStringFieldSource(SemanticAstRecordStringFieldSourceStatic(), leaf, -1);
+        }
+        let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, leaf);
+        if call.ok {
+            let name: Option<String> = SemanticExpressionGraphCallTargetName(graph, call.call_node);
+            if IsSome(name) && SemanticAstCollectionOwnershipBuiltinCall(graph, call.call_node, UnwrapOption(name)) &&
+                    SemanticCallHandoffStringResultFresh(UnwrapOption(name), ArrayLength(call.argument_nodes), "") {
+                return SemanticAstRecordStringFieldSource(SemanticAstRecordStringFieldSourceFresh(), leaf, -1);
+            }
+        }
+        return unknown;
+    }
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, root);
+    if !call.ok { return unknown; }
+    let target: Option<Int> = SemanticAstDeclaredRuntimeCallSignature(signatures, graph, call.call_node);
+    if !IsSome(target) { return unknown; }
+    let row: Int = UnwrapOption(target);
+    if signatures.return_types[row] != record ||
+        signatures.param_counts[row] != ArrayLength(call.argument_nodes) { return unknown; }
+    return SemanticAstRecordStringFieldSource(SemanticAstRecordStringFieldSourceForwarded(),
+        -1, signatures.function_node_ids[row]);
+}
+
+
+// Exact producer facts by return statement. Keeping exits separate avoids
+// treating a static default as a heap owner merely because another branch
+// allocates. An unknown exit invalidates the entire summary.
+struct SemanticAstRecordStringFieldReturnRows {
+    let ok: Bool;
+    let routine_syntax_id: Int;
+    let exit_syntax_ids: Array<Int>;
+    let sources: Array<SemanticAstRecordStringFieldSource>;
+}
+
+func SemanticAstRecordStringFieldReturns(
+    ref constructors: SemanticAstNominalConstructorFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
+    ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref statements: SemanticAstStatementFacts,
+    signature_row: Int, field: String
+) -> SemanticAstRecordStringFieldReturnRows {
+    var exits: Array<Int> = [];
+    var sources: Array<SemanticAstRecordStringFieldSource> = [];
+    let invalid: SemanticAstRecordStringFieldReturnRows =
+        SemanticAstRecordStringFieldReturnRows(false, -1, [], []);
+    if signature_row < 0 || signature_row >= ArrayLength(signatures.function_node_ids) ||
+            !signatures.runtime_callables[signature_row] { return invalid; }
+    let routine: Int = signatures.function_node_ids[signature_row];
+    let record: String = signatures.return_types[signature_row];
+    if !IsSome(SemanticAstNominalConstructorIndexForName(constructors, record)) { return invalid; }
+    let range: SemanticAstLocalBindingFunctionRange = SemanticAstStatementRangeForFunction(statements, routine);
+    if !range.ok { return invalid; }
+    var row: Int = range.start;
+    while row < range.end {
+        if statements.kind_tags[row] == TypedAstKindBareReturnStmtTag() { return invalid; }
+        if statements.kind_tags[row] == TypedAstKindValueReturnStmtTag() {
+            let use_id: Int = statements.node_ids[row];
+            let root: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, use_id, AstExpressionLaneAtom());
+            if !IsSome(root) { return invalid; }
+            let source: SemanticAstRecordStringFieldSource = SemanticAstRecordStringFieldSourceAtReturn(
+                constructors, signatures, surfaces.expression_graph, UnwrapOption(root), record, field);
+            if source.kind == SemanticAstRecordStringFieldSourceUnknown() ||
+                    (source.kind == SemanticAstRecordStringFieldSourceForwarded() &&
+                        source.callee_syntax_id == routine) { return invalid; }
+            ArrayPush(exits, use_id);
+            ArrayPush(sources, source);
+        }
+        row = row + 1;
+    }
+    if ArrayLength(exits) == 0 { return invalid; }
+    return SemanticAstRecordStringFieldReturnRows(true, routine, exits, sources);
+}
+
+
+// Bind a member read to its exact local initializer and the callee declaration.
+// The fixed-local witness must come from the mutation/escape owner; a binding's
+// spelling or a field's type cannot stand in for it.
+struct SemanticAstRecordStringLocalMemberSource {
+    let ok: Bool;
+    let local_syntax_id: Int;
+    let use_syntax_id: Int;
+    let field: String;
+    let exits: SemanticAstRecordStringFieldReturnRows;
+}
+
+func SemanticAstRecordStringLocalMemberAt(
+    ref artifact: AstTreeArtifact,
+    ref constructors: SemanticAstNominalConstructorFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
+    ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref statements: SemanticAstStatementFacts,
+    ref fixed_record_locals: Array<Bool>,
+    routine: Int, use_id: Int, root: Int
+) -> SemanticAstRecordStringLocalMemberSource {
+    let invalid: SemanticAstRecordStringLocalMemberSource = SemanticAstRecordStringLocalMemberSource(
+        false, -1, -1, "", SemanticAstRecordStringFieldReturnRows(false, -1, [], []));
+    let member: SemanticMemberAccessView = SemanticMemberAccessViewFromGraph(surfaces.expression_graph, root);
+    if !member.ok { return invalid; }
+    let field: Option<String> = SemanticExpressionGraphNodeText(surfaces.expression_graph, member.member_node);
+    if !IsSome(field) || UnwrapOption(field) == "" { return invalid; }
+    let resolved_binding: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
+        artifact, locals, inferred_types, routine, use_id, surfaces.expression_graph, member.receiver_node);
+    if !resolved_binding.ok || resolved_binding.row < 0 || resolved_binding.row >= ArrayLength(fixed_record_locals) ||
+            !fixed_record_locals[resolved_binding.row] { return invalid; }
+    let init: Option<Int> = SemanticAstExpressionGraphRootForNode(
+        surfaces, resolved_binding.declaration_node_id, AstExpressionLaneValue());
+    if !IsSome(init) { return invalid; }
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, UnwrapOption(init));
+    if !call.ok { return invalid; }
+    let target: Option<Int> = SemanticAstDeclaredRuntimeCallSignature(signatures, surfaces.expression_graph, call.call_node);
+    if !IsSome(target) { return invalid; }
+    let row: Int = UnwrapOption(target);
+    if signatures.return_types[row] != resolved_binding.type_name ||
+            signatures.param_counts[row] != ArrayLength(call.argument_nodes) { return invalid; }
+    let exits: SemanticAstRecordStringFieldReturnRows =
+        SemanticAstRecordStringFieldReturns(constructors, signatures, surfaces, statements, row, UnwrapOption(field));
+    if !exits.ok { return invalid; }
+    return SemanticAstRecordStringLocalMemberSource(true, resolved_binding.declaration_node_id, use_id, UnwrapOption(field), exits);
+}
+
+// Exact constructor witness for the one-allocation transfer case. No
+// sibling may own storage; the named discriminator must be literal true.
+// This does not prove that the caller takes the corresponding CFG edge.
+func SemanticAstRecordStringSingleTransferConstructor(
+    ref constructors: SemanticAstNominalConstructorFacts,
+    ref graph: SemanticExpressionGraphFacts,
+    root: Int, record: String, field: String, condition: String
+) -> Bool {
+    let selected: Int = SemanticAstFreshStringPathFieldArgument(constructors, graph, root, record, field);
+    if selected < 0 || condition == "" || condition == field { return false; }
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, root);
+    if !call.ok { return false; }
+    let identity: Option<Int> = SemanticExpressionGraphNominalConstructorRow(constructors, graph, call.call_node);
+    if !IsSome(identity) { return false; }
+    let ctor: Int = UnwrapOption(identity);
+    var saw_condition: Bool = false;
+    var ordinal: Int = 0;
+    while ordinal < ArrayLength(call.argument_nodes) {
+        let argument: Int = call.argument_nodes[ordinal];
+        let mapped: Option<Int> = SemanticAstNominalConstructorArgumentFieldIndexAt(constructors, ctor, ordinal);
+        if !IsSome(mapped) { return false; }
+        let name: Option<String> = SemanticAstNominalConstructorFieldNameAt(constructors, ctor, UnwrapOption(mapped));
+        let ty: Option<String> = SemanticAstNominalConstructorFieldTypeAt(constructors, ctor, UnwrapOption(mapped));
+        let kind: Option<Int> = SemanticExpressionGraphNodeKind(graph, argument);
+        if !IsSome(name) || !IsSome(ty) || !IsSome(kind) { return false; }
+        let k: Int = UnwrapOption(kind);
+        let t: String = UnwrapOption(ty);
+        if UnwrapOption(name) == condition {
+            let value: Option<String> = SemanticExpressionGraphNodeText(graph, argument);
+            if saw_condition || t != "Bool" || k != AstExpressionNodeBoolLiteral() ||
+                    !IsSome(value) || UnwrapOption(value) != "true" { return false; }
+            saw_condition = true;
+        } else if argument != selected {
+            if !((t == "Bool" && k == AstExpressionNodeBoolLiteral()) ||
+                ((t == "Int" || t == "Long") && (k == AstExpressionNodeIntegerLiteral() ||
+                    k == AstExpressionNodeLongLiteral())) ||
+                (t == "String" && k == AstExpressionNodeStringLiteral())) { return false; }
+        }
+        ordinal = ordinal + 1;
+    }
+    return saw_condition;
+}
+// Prove the exact local-to-payload move before publishing an owned result.
+// Restrict this first slice to adjacent declaration/guard in the routine
+// body, and a then block that immediately transfers the only heap field.
+func SemanticAstRecordStringGuardedTransferLeaf(
+    ref artifact: AstTreeArtifact, ref constructors: SemanticAstNominalConstructorFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref statements: SemanticAstStatementFacts, routine: Int, use_id: Int, node: Int
+) -> Int {
+    let member: SemanticMemberAccessView = SemanticMemberAccessViewFromGraph(surfaces.expression_graph, node);
+    if !member.ok { return -1; }
+    let name: Option<String> = SemanticExpressionGraphNodeText(surfaces.expression_graph, member.member_node);
+    if !IsSome(name) { return -1; }
+    let held: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
+        artifact, locals, types, routine, use_id, surfaces.expression_graph, member.receiver_node);
+    if !held.ok || held.row < 0 || held.row >= ArrayLength(locals.node_ids) ||
+        locals.binding_kinds[held.row] != SemanticAstLocalBindingKindNormal() ||
+        locals.binding_arities[held.row] != 1 { return -1; }
+    let decl: Int = held.declaration_node_id;
+    let scope: Int = locals.scope_node_ids[held.row];
+    if !TypedAstArenaNodeKindIs(artifact.arena, decl, TypedAstKindLetStmtTag()) ||
+        !TypedAstArenaNodeKindIs(artifact.arena, scope, TypedAstKindBlockTag()) ||
+        artifact.arena.parents[decl] != scope { return -1; }
+    let body: Int = artifact.arena.parents[scope];
+    if !TypedAstArenaNodeKindIs(artifact.arena, body, TypedAstKindBodyTag()) ||
+        artifact.arena.parents[body] != routine || use_id < 0 || use_id >= artifact.count { return -1; }
+    let then_block: Int = artifact.arena.parents[use_id];
+    if !TypedAstArenaNodeKindIs(artifact.arena, then_block, TypedAstKindBlockTag()) ||
+        artifact.arena.child_counts[then_block] != 1 { return -1; }
+    let then_arm: Int = artifact.arena.parents[then_block];
+    if !TypedAstArenaNodeKindIs(artifact.arena, then_arm, TypedAstKindThenTag()) { return -1; }
+    let guard: Int = artifact.arena.parents[then_arm];
+    if !TypedAstArenaNodeKindIs(artifact.arena, guard, TypedAstKindIfStmtTag()) ||
+        artifact.arena.parents[guard] != scope { return -1; }
+    var index: Int = 0;
+    var adjacent: Bool = false;
+    while index + 1 < artifact.arena.child_counts[scope] {
+        let left: Option<Int> = TypedAstArenaChildAt(artifact.arena, scope, index);
+        let right: Option<Int> = TypedAstArenaChildAt(artifact.arena, scope, index + 1);
+        if IsSome(left) && IsSome(right) && UnwrapOption(left) == decl && UnwrapOption(right) == guard {
+            adjacent = true;
+        }
+        index = index + 1;
+    }
+    if !adjacent { return -1; }
+    let tested: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, guard, AstExpressionLaneAtom());
+    if !IsSome(tested) { return -1; }
+    let condition: SemanticMemberAccessView = SemanticMemberAccessViewFromGraph(surfaces.expression_graph, UnwrapOption(tested));
+    if !condition.ok { return -1; }
+    let condition_name: Option<String> = SemanticExpressionGraphNodeText(surfaces.expression_graph, condition.member_node);
+    if !IsSome(condition_name) { return -1; }
+    let observed: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
+        artifact, locals, types, routine, guard, surfaces.expression_graph, condition.receiver_node);
+    if !observed.ok || observed.declaration_node_id != decl { return -1; }
+    let init: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, decl, AstExpressionLaneValue());
+    if !IsSome(init) { return -1; }
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, UnwrapOption(init));
+    if !call.ok { return -1; }
+    let target: Option<Int> = SemanticAstDeclaredRuntimeCallSignature(signatures, surfaces.expression_graph, call.call_node);
+    if !IsSome(target) { return -1; }
+    let target_row: Int = UnwrapOption(target);
+    if signatures.return_types[target_row] != held.type_name ||
+        signatures.param_counts[target_row] != ArrayLength(call.argument_nodes) { return -1; }
+    let target_id: Int = signatures.function_node_ids[target_row];
+    let range: SemanticAstLocalBindingFunctionRange = SemanticAstStatementRangeForFunction(statements, target_id);
+    if !range.ok || range.end != range.start + 1 ||
+        statements.kind_tags[range.start] != TypedAstKindValueReturnStmtTag() { return -1; }
+    let returned: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, statements.node_ids[range.start], AstExpressionLaneAtom());
+    if !IsSome(returned) { return -1; }
+    let root: Int = UnwrapOption(returned);
+    if !SemanticAstRecordStringSingleTransferConstructor(constructors, surfaces.expression_graph,
+        root, held.type_name, UnwrapOption(name), UnwrapOption(condition_name)) { return -1; }
+    let origin: SemanticAstRecordStringFieldSource = SemanticAstRecordStringFieldSourceAtReturn(
+        constructors, signatures, surfaces.expression_graph, root, held.type_name, UnwrapOption(name));
+    if origin.kind != SemanticAstRecordStringFieldSourceFresh() { return -1; }
+    // This first transfer proof publishes a heap result domain. Other
+    // fresh builtins can have an allocator-specific domain; do not infer
+    // their domain just from the Fresh classification.
+    let allocating: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, origin.leaf);
+    if !allocating.ok || ArrayLength(allocating.argument_nodes) != 2 ||
+        !SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, allocating.call_node, "Concat") { return -1; }
+    return origin.leaf;
+}

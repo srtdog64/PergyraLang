@@ -104,6 +104,29 @@ func Main() -> Int {
 }
 PGY
 
+# Resolve forwarding declarations by identity, not source order. The two
+# forwarding-only helpers still lend static text; only the mixed routine's
+# static branch clones. A runtime call result controls the copied branch.
+cat >"$WORK_DIR/static_forward_chain.pgy" <<'PGY'
+func Mixed(flag: Bool, text: String) -> String {
+    if flag { return ForwardTwo(); }
+    return Fresh(text);
+}
+
+func ForwardTwo() -> String { return ForwardOne(); }
+func Fresh(text: String) -> String { return Concat(text, "!"); }
+func ForwardOne() -> String { return Seed(); }
+func Seed() -> String { return "still"; }
+
+func Main() -> Int {
+    var results: Array<String> = [];
+    ArrayPush(results, Mixed(true, "hello"));
+    ArrayPush(results, Mixed(false, "hello"));
+    Print(StringJoin(results, ","));
+    return 0;
+}
+PGY
+
 # neighbour NAME DECLARATIONS FACT: FACT(text, i) is pushed into an Array that
 # Collect drops; Main prints the count and then the lender.
 neighbour() {
@@ -297,11 +320,142 @@ expect_refused() {
     done
 }
 
+# A uniquely defined local record with literal fields may lend its String.
+cat >"$WORK_DIR/static_local_record.pgy" <<'PGY'
+struct CallableShape {
+    ok: Bool;
+    return_type: String;
+}
+
+func GetShape(seed: String) -> CallableShape {
+    return CallableShape { ok: true, return_type: "static" };
+}
+
+func OptionalResult(seed: String, enabled: Bool) -> Option<String> {
+    if !enabled { return None; }
+    let callable: CallableShape = GetShape(seed);
+    if callable.ok { return Some(callable.return_type); }
+    return None;
+}
+
+func Classify(seed: String, enabled: Bool) -> String {
+    let out: Option<String> = OptionalResult(seed, enabled);
+    if IsSome(out) { return UnwrapOption(out); }
+    return "none";
+}
+
+func Main() -> Int {
+    var results: Array<String> = [];
+    ArrayPush(results, Classify("x", true));
+    ArrayPush(results, Classify("x", false));
+    Print(StringJoin(results, ","));
+    return 0;
+}
+PGY
+
+# A write through that field invalidates the literal witness.
+cat >"$WORK_DIR/mutated_local_record.pgy" <<'PGY'
+struct CallableShape {
+    ok: Bool;
+    return_type: String;
+}
+
+func GetShape(seed: String) -> CallableShape {
+    return CallableShape { ok: true, return_type: "static" };
+}
+
+func OptionalResult(seed: String, enabled: Bool) -> Option<String> {
+    if !enabled { return None; }
+    var callable: CallableShape = GetShape(seed);
+    callable.return_type = Concat(seed, "?");
+    if callable.ok { return Some(callable.return_type); }
+    return None;
+}
+
+func Classify(seed: String, enabled: Bool) -> String {
+    let out: Option<String> = OptionalResult(seed, enabled);
+    if IsSome(out) { return UnwrapOption(out); }
+    return "none";
+}
+
+func Main() -> Int {
+    var results: Array<String> = [];
+    ArrayPush(results, Classify("x", true));
+    ArrayPush(results, Classify("x", false));
+    Print(StringJoin(results, ","));
+    return 0;
+}
+PGY
+
+expect_same static_local_record none 'static,none'
+# Every producer exit must be checked, including a forwarded exit. The two
+# static strings differ to ensure provenance never replaces the actual value.
+python3 - "$WORK_DIR" <<'PY'
+from pathlib import Path
+import sys
+
+work = Path(sys.argv[1])
+base = (work / "static_local_record.pgy").read_text(encoding="utf-8")
+original = '''func GetShape(seed: String) -> CallableShape {
+    return CallableShape { ok: true, return_type: "static" };
+}'''
+replacement = '''func ForwardShape() -> CallableShape {
+    return CallableShape { ok: true, return_type: "forwarded" };
+}
+
+func GetShape(seed: String) -> CallableShape {
+    if seed == "x" { return CallableShape { ok: true, return_type: "static" }; }
+    return ForwardShape();
+}'''
+assert base.count(original) == 1
+assert base.count('Classify("x", false)') == 1
+positive = base.replace(original, replacement).replace(
+    'Classify("x", false)', 'Classify("y", true)')
+(work / "static_record_forwarded_join.pgy").write_text(positive, encoding="utf-8")
+mixed = positive.replace('return_type: "forwarded"', 'return_type: Concat("for", "warded")')
+(work / "mixed_record_forwarded_join.pgy").write_text(mixed, encoding="utf-8")
+PY
+expect_same static_record_forwarded_join none 'static,forwarded'
+expect_refused mixed_record_forwarded_join
+expect_refused mutated_local_record
 expect_same payload_chain none ',,h,he,x'
 expect_same field_token none 'el,,h,he,hel,'
+expect_same static_forward_chain none 'still,hello!'
+# Runtime parity alone cannot distinguish an unnecessary copy of the fresh
+# branch or copies added to the forwarding functions.
+python3 - "$WORK_DIR/static_forward_chain.mir.json" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as handle:
+    routines = json.load(handle)["routines"]
+routines = {row["name"]: row for row in routines}
+clones = []
+for name, routine in routines.items():
+    for block in routine["blocks"]:
+        for instruction in block["instructions"]:
+            if instruction["kind"] != "return":
+                continue
+            graph = instruction["expr0_graph"]
+            if graph is None:
+                continue
+            nodes = graph["nodes"]
+            clone_nodes = [n for n, node in enumerate(nodes) if node["call_target_name"] == "Clone"]
+            for clone in clone_nodes:
+                root = nodes[graph["root"]]
+                if root["kind"] != "call_argument" or root["left"] != clone:
+                    sys.exit(f"{name}: expected Clone as the outer one-argument call")
+                operand = nodes[root["right"]]
+                if operand["kind"] != "call" or operand["call_target_name"] != "ForwardTwo":
+                    sys.exit(f"{name}: unexpected Clone operand {operand!r}")
+                clones.append((name, [operand["call_target_syntax_id"]]))
+expected = [("Mixed", [routines["ForwardTwo"]["source_syntax_id"]])]
+if clones != expected:
+    sys.exit(f"exact static return copy mismatch: got {clones!r}, expected {expected!r}")
+PY
 expect_same lent_payload leaks '5hello'
 expect_same lent_field leaks '5hello'
 expect_same rebound_option leaks '5hello'
 expect_same field_read_twice leaks '5hel'
 expect_refused field_of_local
-echo "[$LABEL] 2 owned payload and field paths move into an owning Array with no leak; 4 lent, rebound or twice-read paths stay unowned and run under ASan; 1 field of a released local is refused at readiness 26: PASS"
+echo "[$LABEL] owned payload, field, and forwarded static results move into owning Arrays with no leak; 5 lent, static, rebound or twice-read paths run under ASan; 2 unsafe local field paths are refused at readiness 26: PASS"

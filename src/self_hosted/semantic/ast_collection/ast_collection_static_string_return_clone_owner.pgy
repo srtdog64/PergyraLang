@@ -28,24 +28,102 @@ func SemanticAstStaticStringReturnRoots(
     while row < range.end {
         if statements.kind_tags[row] == TypedAstKindValueReturnStmtTag() {
             let root: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, statements.node_ids[row], AstExpressionLaneAtom());
-            if IsSome(root) { ArrayPush(roots, UnwrapOption(root)); }
+            if !IsSome(root) { return []; }
+            ArrayPush(roots, UnwrapOption(root));
         }
         row = row + 1;
     }
     return roots;
 }
 
-// A static return: a String literal, or a direct call to a planned function
-// whose every return is a literal (`static_only`).
+func SemanticAstStaticStringReturnTarget(ref graph: SemanticExpressionGraphFacts, root: Int) -> Option<Int> {
+    let call: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(graph, root);
+    if !call.ok || !SemanticAstIndexedStringBorrowDirectCall(graph, call.call_node) { return None; }
+    return SemanticExpressionGraphCallTargetSyntaxId(graph, call.call_node);
+}
+
+func SemanticAstStaticStringReturnLiteral(ref graph: SemanticExpressionGraphFacts, root: Int) -> Bool {
+    let kind: Option<Int> = SemanticExpressionGraphNodeKind(graph, root);
+    return IsSome(kind) && UnwrapOption(kind) == AstExpressionNodeStringLiteral();
+}
+
+// Ground static results in literal leaves. Each resolved forwarding edge is
+// consumed once, independently of source order. A non-static leaf or a
+// cycle keeps its callers out; a caller never supplies its own evidence.
+func SemanticAstStaticStringReturnRoutines(
+    ref signatures: SemanticAstFunctionSignatureFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref statements: SemanticAstStatementFacts, ref functions: HashMap<String, Int>
+) -> HashMap<String, Int> {
+    var rows: HashMap<String, Int> = MapNew();
+    var static_only: HashMap<String, Int> = MapNew();
+    var pending: Array<Int> = [];
+    var heads: Array<Int> = [];
+    var callers: Array<Int> = [];
+    var next_edges: Array<Int> = [];
+    var ready: Array<Int> = [];
+    let count: Int = ArrayLength(signatures.function_node_ids);
+    var row: Int = 0;
+    while row < count {
+        let key: String = ToString(signatures.function_node_ids[row]);
+        if MapHas(functions, key) { MapSet(rows, key, row); }
+        ArrayPush(heads, -1);
+        ArrayPush(pending, -1);
+        row = row + 1;
+    }
+    row = 0;
+    while row < count {
+        let function_id: Int = signatures.function_node_ids[row];
+        if MapHas(rows, ToString(function_id)) {
+            let roots: Array<Int> = SemanticAstStaticStringReturnRoots(surfaces, statements, function_id);
+            var valid: Bool = ArrayLength(roots) > 0;
+            var waits: Int = 0;
+            var i: Int = 0;
+            while valid && i < ArrayLength(roots) {
+                if !SemanticAstStaticStringReturnLiteral(surfaces.expression_graph, roots[i]) {
+                    let target: Option<Int> = SemanticAstStaticStringReturnTarget(surfaces.expression_graph, roots[i]);
+                    if !IsSome(target) || !MapHas(rows, ToString(UnwrapOption(target))) {
+                        valid = false;
+                    } else {
+                        let callee: Int = MapGet(rows, ToString(UnwrapOption(target)));
+                        let edge: Int = ArrayLength(callers);
+                        ArrayPush(callers, row);
+                        ArrayPush(next_edges, heads[callee]);
+                        heads[callee] = edge;
+                        waits = waits + 1;
+                    }
+                }
+                i = i + 1;
+            }
+            if valid {
+                pending[row] = waits;
+                if waits == 0 { ArrayPush(ready, row); }
+            }
+        }
+        row = row + 1;
+    }
+    var cursor: Int = 0;
+    while cursor < ArrayLength(ready) {
+        let done: Int = ready[cursor];
+        MapSet(static_only, ToString(signatures.function_node_ids[done]), 1);
+        var edge: Int = heads[done];
+        while edge >= 0 {
+            let caller: Int = callers[edge];
+            if pending[caller] > 0 {
+                pending[caller] = pending[caller] - 1;
+                if pending[caller] == 0 { ArrayPush(ready, caller); }
+            }
+            edge = next_edges[edge];
+        }
+        cursor = cursor + 1;
+    }
+    return static_only;
+}
+
 func SemanticAstStaticStringReturn(
     ref graph: SemanticExpressionGraphFacts, ref static_only: HashMap<String, Int>, root: Int
 ) -> Bool {
-    let kind: Option<Int> = SemanticExpressionGraphNodeKind(graph, root);
-    if !IsSome(kind) { return false; }
-    if UnwrapOption(kind) == AstExpressionNodeStringLiteral() { return true; }
-    let call: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(graph, root);
-    if !call.ok || !SemanticAstIndexedStringBorrowDirectCall(graph, call.call_node) { return false; }
-    let target: Option<Int> = SemanticExpressionGraphCallTargetSyntaxId(graph, call.call_node);
+    if SemanticAstStaticStringReturnLiteral(graph, root) { return true; }
+    let target: Option<Int> = SemanticAstStaticStringReturnTarget(graph, root);
     return IsSome(target) && MapHas(static_only, ToString(UnwrapOption(target)));
 }
 
@@ -56,24 +134,9 @@ func SemanticAstFreshStringResultStaticReturnCopiesSelect(
     ref signatures: SemanticAstFunctionSignatureFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref statements: SemanticAstStatementFacts, inout plan: SemanticAstFreshStringResultPlan
 ) -> Void {
-    var static_only: HashMap<String, Int> = MapNew();
+    let static_only: HashMap<String, Int> =
+        SemanticAstStaticStringReturnRoutines(signatures, surfaces, statements, plan.functions);
     var row: Int = 0;
-    while row < ArrayLength(signatures.function_node_ids) {
-        let function_id: Int = signatures.function_node_ids[row];
-        if MapHas(plan.functions, ToString(function_id)) {
-            let roots: Array<Int> = SemanticAstStaticStringReturnRoots(surfaces, statements, function_id);
-            var literal_only: Bool = ArrayLength(roots) > 0;
-            var index: Int = 0;
-            while index < ArrayLength(roots) {
-                let kind: Option<Int> = SemanticExpressionGraphNodeKind(surfaces.expression_graph, roots[index]);
-                if !IsSome(kind) || UnwrapOption(kind) != AstExpressionNodeStringLiteral() { literal_only = false; }
-                index = index + 1;
-            }
-            if literal_only { MapSet(static_only, ToString(function_id), 1); }
-        }
-        row = row + 1;
-    }
-    row = 0;
     while row < ArrayLength(signatures.function_node_ids) {
         let function_id: Int = signatures.function_node_ids[row];
         if MapHas(plan.functions, ToString(function_id)) && !MapHas(static_only, ToString(function_id)) {

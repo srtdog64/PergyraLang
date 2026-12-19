@@ -10,11 +10,11 @@
 // layer, a record constructor gives its argument at the field, None gives no
 // value, and a direct call returning the Option<record> is the leaf: the
 // field of that callee's Some payload, which the derivation classifies as a
-// path of its own. A plain record local or call result is released or shared
-// elsewhere, so the walk does not follow it.
+// path of its own. Plain record reads can resolve only to a proved static
+// origin; unknown ownership leaves the member as the unresolved leaf.
 import "direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
 import "direct_mir_scalar_program_logical_record_option_expression_kind_owner.pgy";
-import "direct_mir_scalar_program_logical_record_expression_readiness_owner.pgy";
+import "direct_mir_scalar_program_plain_record_string_origin_owner.pgy";
 
 func DirectMirScalarProgramStringFieldMark(field: Int, option: Int, lent: Int) -> Int {
     return 4 + 4 * field + 2 * option + lent;
@@ -46,8 +46,10 @@ func DirectMirScalarProgramStringFieldStep(
     let input: Int = plan.program.expressions.node_lefts[current];
     if mark < 4 {
         if kind != DirectMirScalarProgramExprLogicalRecordMember() { return -1; }
-        if input < 0 || input >= current ||
-            plan.program.expressions.node_kinds[input] != DirectMirScalarProgramExprUnwrapOptionLogicalRecord() { return current; }
+        if input < 0 || input >= current { return current; }
+        if plan.program.expressions.node_kinds[input] != DirectMirScalarProgramExprUnwrapOptionLogicalRecord() {
+            return DirectMirScalarProgramPlainRecordMemberLeafOrSelf(plan, input, current, at);
+        }
         return DirectMirScalarProgramStringFieldQueue(work, input, current, at, before, DirectMirScalarProgramStringFieldMark(
             plan.program.expressions.node_member_ordinals[current], 0, mark % 2));
     }
@@ -61,10 +63,10 @@ func DirectMirScalarProgramStringFieldStep(
         return DirectMirScalarProgramStringFieldQueue(work, input, current, at, before, mark + 2);
     }
     if kind != DirectMirScalarProgramExprLogicalRecordConstructor() { return -1; }
-    let operands: Array<Int> = DirectMirScalarProgramLogicalRecordArgumentRows(plan.program.expressions, current);
-    let field: Int = DirectMirScalarProgramStringFieldOf(mark);
-    if field < 0 || field >= ArrayLength(operands) { return -1; }
-    return DirectMirScalarProgramStringFieldQueue(work, operands[field], current, at, before,
+    let operand: Int = DirectMirScalarProgramRecordStringConstructorOperand(
+        plan.program.logical_record, plan.program.expressions,
+        current, DirectMirScalarProgramStringFieldOf(mark));
+    return DirectMirScalarProgramStringFieldQueue(work, operand, current, at, before,
         DirectMirScalarProgramStringFieldLent(mark));
 }
 

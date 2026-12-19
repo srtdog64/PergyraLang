@@ -1,0 +1,197 @@
+// Resolve a String field at the exact constructor that creates the record.
+// The operand carries provenance, not disposition: a caller must separately
+// prove that its reached record is unique and account for every exit.
+import "direct_mir_scalar_program_logical_record_expression_readiness_owner.pgy";
+import "direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
+import "direct_mir_scalar_program_option_string_expression_kind_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_local_ref_identity_owner.pgy";
+
+func DirectMirScalarProgramRecordStringConstructorOperand(
+    ref records: DirectMirScalarProgramLogicalRecordFact,
+    ref facts: DirectMirScalarProgramExpressionSet,
+    constructor: Int, field: Int
+) -> Int {
+    if constructor < 0 || constructor >= ArrayLength(facts.node_kinds) ||
+        field < 0 || facts.node_kinds[constructor] !=
+            DirectMirScalarProgramExprLogicalRecordConstructor() { return -1; }
+    let record_type: String = facts.node_types[constructor];
+    let record: Int = DirectMirScalarProgramLogicalRecordRow(records, record_type);
+    if record < 0 || field >= records.field_counts[record] ||
+        DirectMirScalarProgramLogicalRecordFieldType(records, record_type, field) != "String" {
+        return -1;
+    }
+    let operands: Array<Int> = DirectMirScalarProgramLogicalRecordArgumentRows(facts, constructor);
+    if ArrayLength(operands) != records.field_counts[record] { return -1; }
+    let operand: Int = operands[field];
+    if operand < 0 || operand >= constructor || facts.node_types[operand] != "String" {
+        return -1;
+    }
+    return operand;
+}
+
+// Reject a second expression edge, an extra root reference, or a n-ary
+// argument. The only permitted operand position is the expected left edge.
+func DirectMirScalarProgramStaticRecordOneUse(
+    ref facts: DirectMirScalarProgramExpressionSet, node: Int, parent: Int
+) -> Bool {
+    var row: Int = 0;
+    while row < ArrayLength(facts.node_kinds) {
+        if (facts.node_lefts[row] == node && row != parent) ||
+            facts.node_rights[row] == node { return false; }
+        row = row + 1;
+    }
+    row = 0;
+    while row < ArrayLength(facts.nary_operands.operand_rows) {
+        if facts.nary_operands.operand_rows[row] == node { return false; }
+        row = row + 1;
+    }
+    var roots: Int = 0;
+    row = 0;
+    while row < ArrayLength(facts.graph_roots) {
+        if facts.graph_roots[row] == node { roots = roots + 1; }
+        row = row + 1;
+    }
+    if parent < 0 { return roots == 1; }
+    return roots == 0;
+}
+// A provenance witness, not a replacement for the selected value. Every
+// return must hand back the same layout; any literal String can witness that
+// all terminal constructors are static. This owns no move/drop decision.
+// Bound work independently of the plan size and reject recursive forwarding.
+func DirectMirScalarProgramStaticRecordResultLeaf(
+    ref plan: DirectMirScalarCfgGraphPlan, callee: Int, record_type: String,
+    field: Int, inout budget: Int
+) -> Int {
+    if callee <= plan.routines.entrypoint_ordinal ||
+        callee >= ArrayLength(plan.routines.block_counts) ||
+        plan.routines.return_types[callee] != record_type ||
+        plan.routines.operation_counts[callee] != 0 ||
+        plan.routines.block_counts[callee] < 1 { return -1; }
+    var witness: Int = -1;
+    var block: Int = plan.routines.block_starts[callee];
+    let stop: Int = block + plan.routines.block_counts[callee];
+    while block < stop {
+        if budget <= 0 { return -1; }
+        budget = budget - 1;
+        let ret: Int = plan.program.block_return_expression_rows[block];
+        if ret < 0 {
+            if plan.block_succ_true[block] < 0 && plan.block_succ_false[block] < 0 {
+                return -1;
+            }
+            block = block + 1;
+            continue;
+        }
+        if plan.block_succ_true[block] >= 0 || plan.block_succ_false[block] >= 0 ||
+            ret >= ArrayLength(plan.program.expressions.graph_roots) { return -1; }
+        let root: Int = plan.program.expressions.graph_roots[ret];
+        if root < 0 || root >= ArrayLength(plan.program.expressions.node_kinds) ||
+            plan.program.expressions.node_types[root] != record_type { return -1; }
+        if plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprDirectCall() {
+            let target: Int = plan.program.expressions.node_callable_rows[root];
+            if target == callee { return -1; }
+            let forwarded: Int = DirectMirScalarProgramStaticRecordResultLeaf(
+                plan, target, record_type, field, budget);
+            if forwarded < 0 { return -1; }
+            witness = forwarded;
+        } else {
+            let leaf: Int = DirectMirScalarProgramRecordStringConstructorOperand(
+                plan.program.logical_record, plan.program.expressions, root, field);
+            if leaf < 0 { return -1; }
+            let operands: Array<Int> = DirectMirScalarProgramLogicalRecordArgumentRows(
+                plan.program.expressions, root);
+            var index: Int = 0;
+            while index < ArrayLength(operands) {
+                let kind: Int = plan.program.expressions.node_kinds[operands[index]];
+                if kind != DirectMirScalarProgramExprStringLiteral() &&
+                    kind != DirectMirScalarProgramExprBoolLiteral() &&
+                    kind != DirectMirScalarProgramExprIntLiteral() &&
+                    kind != DirectMirScalarProgramExprLongLiteral() { return -1; }
+                index = index + 1;
+            }
+            witness = leaf;
+        }
+        block = block + 1;
+    }
+    return witness;
+}
+// A plain record local may lend a static member without acquiring a disposal
+// obligation, when every field of all its defining call's terminal
+// constructors is an allocation-free scalar literal. Other record results
+// require a separate move/drop plan; do not classify them here.
+func DirectMirScalarProgramPlainRecordMemberLeaf(
+    ref plan: DirectMirScalarCfgGraphPlan, receiver: Int, field: Int, block: Int
+) -> Int {
+    if plan.program.expressions.node_kinds[receiver] !=
+            DirectMirScalarProgramExprLocal() { return -1; }
+    let local_row: Int = plan.program.expressions.node_local_rows[receiver];
+    let routine: Int = DirectMirScalarCfgRoutinePartitionBlockOwner(plan.routines, block);
+    if routine < 0 || local_row < 0 || local_row >= ArrayLength(plan.local_types) ||
+        plan.local_ref_kinds[local_row] != DirectMirScalarCfgLocalRefValue() ||
+        DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, local_row) != routine {
+        return -1;
+    }
+    let graph: Int = DirectMirScalarProgramOwnedStringDefinitionExpression(plan, routine, local_row);
+    if graph < 0 || graph >= ArrayLength(plan.program.expressions.graph_roots) { return -1; }
+    let call: Int = plan.program.expressions.graph_roots[graph];
+    if call < 0 || call >= ArrayLength(plan.program.expressions.node_kinds) ||
+        plan.program.expressions.node_kinds[call] != DirectMirScalarProgramExprDirectCall() {
+        return -1;
+    }
+    if plan.program.expressions.node_types[call] != plan.local_types[local_row] { return -1; }
+    let callee: Int = plan.program.expressions.node_callable_rows[call];
+    var budget: Int = 32;
+    let operand: Int = DirectMirScalarProgramStaticRecordResultLeaf(
+        plan, callee, plan.local_types[local_row], field, budget);
+    if operand < 0 { return -1; }
+    // Require exactly one operation class that can define the binding and no
+    // secondary graph in this routine (including field-assignment targets).
+    // The definition query above rejects any further value write.
+    var op: Int = plan.routines.operation_starts[routine];
+    let stop: Int = op + plan.routines.operation_counts[routine];
+    while op < stop {
+        if plan.program.operation_secondary_expression_rows[op] >= 0 { return -1; }
+        op = op + 1;
+    }
+    // The record itself cannot escape: its only uses are scalar member
+    // reads with one exact parent per operand.
+    var node: Int = 0;
+    let count: Int = ArrayLength(plan.program.expressions.node_kinds);
+    while node < count {
+        if plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprLocal() &&
+            plan.program.expressions.node_local_rows[node] == local_row {
+            if node + 1 >= count ||
+                plan.program.expressions.node_kinds[node + 1] != DirectMirScalarProgramExprLogicalRecordMember() ||
+                plan.program.expressions.node_lefts[node + 1] != node {
+                return -1;
+            }
+            let member: Int = node + 1;
+            var root: Int = member;
+            if plan.program.expressions.node_types[member] == "String" {
+                root = member + 1;
+                if root >= count ||
+                    plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprSomeString() ||
+                    plan.program.expressions.node_lefts[root] != member { return -1; }
+            } else if plan.program.expressions.node_types[member] != "Bool" { return -1; }
+            if !DirectMirScalarProgramStaticRecordOneUse(plan.program.expressions, node, member) ||
+                !DirectMirScalarProgramStaticRecordOneUse(plan.program.expressions, root, -1) {
+                return -1;
+            }
+            if root != member &&
+                !DirectMirScalarProgramStaticRecordOneUse(plan.program.expressions, member, root) {
+                return -1;
+            }
+        }
+        node = node + 1;
+    }
+    return operand;
+}
+
+// Keep the unresolved member when a static plain-record proof is unavailable.
+func DirectMirScalarProgramPlainRecordMemberLeafOrSelf(
+    ref plan: DirectMirScalarCfgGraphPlan, receiver: Int, member: Int, block: Int
+) -> Int {
+    let field: Int = plan.program.expressions.node_member_ordinals[member];
+    let leaf: Int = DirectMirScalarProgramPlainRecordMemberLeaf(plan, receiver, field, block);
+    if leaf >= 0 { return leaf; }
+    return member;
+}

@@ -17,7 +17,7 @@
 // (ast_owned_string_result_return_domain_owner.pgy); an owned path copies each
 // literal leaf where it is built. The MIR verifier proves the same paths
 // (direct_mir_scalar_program_string_result_field_path_owner.pgy).
-import "../ast_constructor_call_identity_owner.pgy";
+import "ast_collection_record_string_field_source_owner.pgy";
 import "../nominal_constructor_argument_policy_owner.pgy";
 import "../ast_nominal_constructor_field_query_owner.pgy";
 import "../ast_expression/ast_expression_graph_member_view_owner.pgy";
@@ -181,27 +181,6 @@ func SemanticAstFreshStringPathLeaves(
     return true;
 }
 
-// The argument a `record` constructor call at `node` gives `field`; -1 when
-// `node` is no such call.
-func SemanticAstFreshStringPathFieldArgument(
-    ref constructors: SemanticAstNominalConstructorFacts, ref graph: SemanticExpressionGraphFacts,
-    node: Int, record: String, field: String
-) -> Int {
-    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, node);
-    if !call.ok { return -1; }
-    let identity: Option<Int> = SemanticExpressionGraphNominalConstructorRow(constructors, graph, call.call_node);
-    if !IsSome(identity) || constructors.names[UnwrapOption(identity)] != record { return -1; }
-    var ordinal: Int = 0;
-    while ordinal < ArrayLength(call.argument_nodes) {
-        let index: Option<Int> = SemanticAstNominalConstructorArgumentFieldIndexAt(constructors, UnwrapOption(identity), ordinal);
-        if !IsSome(index) { return -1; }
-        let name: Option<String> = SemanticAstNominalConstructorFieldNameAt(constructors, UnwrapOption(identity), UnwrapOption(index));
-        if IsSome(name) && UnwrapOption(name) == field { return call.argument_nodes[ordinal]; }
-        ordinal = ordinal + 1;
-    }
-    return -1;
-}
-
 // Fresh text at `node`, read at statement `use_id` of `function_id`: what
 // the plan admits for a String return, a payload or field path read, or a
 // fresh String local.
@@ -241,7 +220,9 @@ func SemanticAstFreshStringPathProved(
     }
     row = 0;
     while row < ArrayLength(leaves) {
-        if !SemanticAstFreshStringPathText(artifact, signatures, locals, inferred_types, surfaces, plan, fresh,
+        if !(field == "" && SemanticAstRecordStringGuardedTransferLeaf(artifact, constructors, signatures, locals,
+                inferred_types, surfaces, statements, function_id, uses[row], leaves[row]) >= 0) &&
+            !SemanticAstFreshStringPathText(artifact, signatures, locals, inferred_types, surfaces, plan, fresh,
                 function_id, uses[row], leaves[row]) { return false; }
         row = row + 1;
     }

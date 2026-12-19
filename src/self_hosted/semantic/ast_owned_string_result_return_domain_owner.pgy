@@ -36,6 +36,10 @@ func SemanticAstOwnedStringPathOwned(
         if read != "" {
             if !SemanticAstOwnedStringPathOwned(artifact, signatures, constructors, locals, initializer_types, surfaces,
                     statements, facts, plan, numeric, owned, read, depth + 1) { return false; }
+        } else if SemanticAstRecordStringGuardedTransferLeaf(artifact, constructors, signatures, locals,
+                    initializer_types.inferred_type_names, surfaces, statements, function_id, uses[row], leaves[row]) >= 0 {
+            // The sealed local-to-payload witness transfers its Concat
+            // allocation; this is not a general member-read allocation.
         } else if !IsSome(kind) || UnwrapOption(kind) != AstExpressionNodeStringLiteral() {
             let domain: SemanticAstOwnedStringAllocationDomain = SemanticAstOwnedStringExpressionAllocationDomain(
                 artifact, signatures, locals, initializer_types, surfaces, facts.writes, facts.domain_exposures,
