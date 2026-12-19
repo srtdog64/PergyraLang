@@ -468,6 +468,29 @@ bool function_param_flow_unproved_current(FunctionParamFlowSummaryStore *store, 
         function_param_flow_backing_required(store, entry->function_decl, entry->param_index, &required) &&
         function_param_flow_backing_unsupported(store, entry->function_decl, entry->param_index);
 }
+/* The closure frame a failed required relation waited on: the first one left
+ * incomplete without a pending edge of its own. While the closure runs, a
+ * caller reads an unfinished callee relation as pending, since only the
+ * fixed point shows whether the two are recursive. With no recursion that
+ * pending is never settled, and the failure lands on the demanded root, far
+ * from the frame that is actually incomplete. NULL when every frame of the
+ * closure is complete or pending, for a stale relation. */
+static const FunctionParamFlowSummaryEntry *function_param_flow_incomplete_frame(
+    const FunctionParamFlowSummaryStore *store)
+{
+    for (size_t i = store->active_start; i < store->count; i++) {
+        const FunctionParamFlowSummaryEntry *entry = &store->entries[i];
+        size_t ordinal = function_param_flow_program_point_index_find(store,
+            ast_node_stable_id(entry->function_decl));
+        if (ordinal == SIZE_MAX || ordinal >= store->program_point_index_count) continue;
+        const FunctionParamFlowProgramPointIndex *index = &store->program_point_indexes[ordinal];
+        const FunctionParamFlowBackingFact *frame = index->function_decl == entry->function_decl &&
+            index->backing_frames != NULL && entry->param_index < index->backing_frame_count
+            ? index->backing_frames[entry->param_index] : NULL;
+        if (frame != NULL && !frame->complete && !frame->pending && !frame->building) return entry;
+    }
+    return NULL;
+}
 void function_param_flow_complete_return_relations(FunctionParamFlowSummaryStore *store)
 {
     for (size_t i = store->active_start;
@@ -478,9 +501,21 @@ void function_param_flow_complete_return_relations(FunctionParamFlowSummaryStore
             store->entries[i].param_index, &required);
         bool output_current = required_known && (!required ||
             function_param_flow_output_current(store, i, false));
-        if (!required_known || !output_current) {
+        if (required_known && output_current) continue;
+        const FunctionParamFlowSummaryEntry *cause = function_param_flow_incomplete_frame(store);
+        FuncParam *param = cause == NULL ? NULL : ast_func_param(cause->function_decl, cause->param_index);
+        const char *cause_name = cause == NULL ? NULL : ast_declaration_name(cause->function_decl);
+        if (cause == NULL || param == NULL || param->name == NULL || cause_name == NULL) {
             function_param_flow_fail(store, store->entries[i].function_decl,
                 "required return backing relation is incomplete or stale");
+            continue;
         }
+        char reason[1024];
+        snprintf(reason, sizeof(reason),
+            "required return backing relation is incomplete or stale; first incomplete"
+            " backing frame: parameter '%s' of '%s' (%s:%u:%u)", param->name, cause_name,
+            cause->function_decl->origin_path != NULL ? cause->function_decl->origin_path : "<unknown source>",
+            cause->function_decl->line, cause->function_decl->column);
+        function_param_flow_fail(store, store->entries[i].function_decl, reason);
     }
 }

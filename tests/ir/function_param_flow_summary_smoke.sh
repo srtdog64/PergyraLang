@@ -2662,10 +2662,17 @@ print("[function-param-flow-summary] native missing-return CFG refusals: PASS")
 # These constructors were already unready before the Result-birth premise.
 # Preserve the existing required-backing refusal rather than recategorising
 # it as a completed backing relation or a borrow-only refusal.
-required_backing_message = (
-    "Function parameter flow summary failed closed: "
-    "required return backing relation is incomplete or stale"
-)
+required_backing_reason = "required return backing relation is incomplete or stale"
+def required_backing_refusal(row, source):
+    # The refusal names the routine and the file it stands in, then the
+    # reason, which may go on to name the frame the relation waited on. The
+    # file is compared by identity, not by spelling.
+    match = re.fullmatch(r"Function parameter flow summary failed closed in '([^']+)' \((.+?)\): (.*)",
+                         row.get("message", ""), re.S)
+    return (match is not None and
+            os.path.realpath(match.group(2)) == os.path.realpath(str(source)) and
+            (match.group(3) == required_backing_reason or
+             match.group(3).startswith(required_backing_reason + "; first incomplete backing frame: ")))
 for name in (
     "opaque_builder_birth_invalid",
 ):
@@ -2680,7 +2687,7 @@ for name in (
         raise SystemExit(f"resource-birth unready {name} lost structured diagnostics: {output}")
     errors = [row for row in diagnostics if isinstance(row, dict) and row.get("severity") == "error"] if isinstance(diagnostics, list) else []
     owner_errors = [row for row in errors if (
-        row.get("message") == required_backing_message and
+        required_backing_refusal(row, source) and
         row.get("stage") == "semantic" and "code" not in row and "cause_ir" not in row)]
     if checked.returncode != 1 or checked.stdout or '"pgy.mir.v1"' in output or not owner_errors or any(
             row not in owner_errors and (
@@ -2718,7 +2725,9 @@ except json.JSONDecodeError:
 errors = [row for row in diagnostics if isinstance(row, dict) and row.get("severity") == "error"] if isinstance(diagnostics, list) else []
 first = errors[0] if errors else {}
 if (checked.returncode != 1 or checked.stdout or '"pgy.mir.v1"' in output or
-        first.get("message") != required_backing_message or first.get("stage") != "semantic" or
+        not required_backing_refusal(
+            first, unbuilt_cases / "declared_result_unbuilt_intent_audit_read_invalid.pgy") or
+        first.get("stage") != "semantic" or
         (first.get("location", {}).get("line"), first.get("location", {}).get("column")) != (69, 10)):
     sys.stderr.buffer.write(checked.stderr)
     raise SystemExit("unbuilt declared-result read negative lost its required-backing refusal at Execute")
@@ -2743,7 +2752,7 @@ for name in (
         raise SystemExit(f"private Int store negative {name} lost structured diagnostics: {output}")
     errors = [row for row in diagnostics if isinstance(row, dict) and row.get("severity") == "error"] if isinstance(diagnostics, list) else []
     def required_relation(row):
-        return (row.get("stage") == "semantic" and row.get("message") == required_backing_message and
+        return (row.get("stage") == "semantic" and required_backing_refusal(row, source) and
                 "code" not in row and "cause_ir" not in row and
                 (row.get("location", {}).get("line"), row.get("location", {}).get("column")) == (35, 6))
     if checked.returncode != 1 or checked.stdout or len(errors) != 1 or not required_relation(errors[0]):

@@ -22,10 +22,11 @@ function_param_flow_fail(FunctionParamFlowSummaryStore *store,
                 store->entries[store->active_start].function_decl)
             : NULL;
         fprintf(stderr,
-            "pgy: function-param-flow-fail function=%s line=%u column=%u"
+            "pgy: function-param-flow-fail function=%s path=%s line=%u column=%u"
             " root=%s reason=%s prior_error=%d solving=%d work_units=%zu"
             " work_budget=%zu active_start=%zu entries=%zu\n",
             function_name != NULL ? function_name : "<unknown>",
+            site != NULL && site->origin_path != NULL ? site->origin_path : "<unknown>",
             site != NULL ? site->line : 0,
             site != NULL ? site->column : 0,
             root_name != NULL ? root_name : "<none>",
@@ -34,9 +35,20 @@ function_param_flow_fail(FunctionParamFlowSummaryStore *store,
             store->work_budget, store->active_start, store->count);
     }
     if (store->ctx->has_error) return;
+    /* A multi-file program reports line and column only; the path says which
+     * file they belong to. */
+    const char *path = site != NULL && site->origin_path != NULL
+        ? site->origin_path : "<unknown source>";
+    const char *name = ast_declaration_name(site);
+    if (name != NULL) {
+        semantic_error(store->ctx, site,
+            "Function parameter flow summary failed closed in '%s' (%s): %s",
+            name, path, reason != NULL ? reason : "unknown owner failure");
+        return;
+    }
     semantic_error(store->ctx, site,
-        "Function parameter flow summary failed closed: %s",
-        reason != NULL ? reason : "unknown owner failure");
+        "Function parameter flow summary failed closed in %s: %s",
+        path, reason != NULL ? reason : "unknown owner failure");
 }
 
 bool
