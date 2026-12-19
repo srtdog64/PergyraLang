@@ -50,6 +50,13 @@ bool semantic_indexed_string_result_inputs_source_evaluation(const IndexedString
     uint32_t caller, const ASTNode *value);
 bool semantic_indexed_string_result_inputs_source_return(const IndexedStringResultInputs *inputs,
     uint32_t caller, const ASTNode *statement, const ASTNode *value);
+/* The sealed producer returns of an Option proof: their count, and the Some
+ * payload of one (NULL for a None return). Source zero says no payload
+ * borrows an input or an Array<String> element, not that it is allocated. */
+bool semantic_indexed_string_result_inputs_option_return_count(const IndexedStringResultInputs *inputs,
+    size_t *count);
+bool semantic_indexed_string_result_inputs_option_payload_at(const IndexedStringResultInputs *inputs,
+    size_t ordinal, const ASTNode **payload);
 
 bool indexed_string_field_call_capture(SemanticContext *ctx, ASTNode *call,
     IndexedStringFieldCall *out);

@@ -269,6 +269,15 @@ semantic_collection_owned_string_results_prepare(SemanticContext *ctx)
         PublishedOwnedStringResult *receipt = row->owned_string_result;
         if (receipt != NULL && (receipt->static_return_normalization
                 || receipt->source_validation_pending)) {
+            /* The record-time line says a candidate was published; this
+             * one says no source proof retired it. */
+            if (getenv("PGY_DEBUG_OWNED_STRING_RESULTS") != NULL) {
+                const char *name = ast_declaration_name(row->node);
+                fprintf(stderr,
+                    "[owned String result] routine=%s id=%u withdrawn=1 cycle=%d\n",
+                    name != NULL ? name : "<none>", row->id,
+                    row->owned_string_result_cycle_withdrawn ? 1 : 0);
+            }
             collection_owned_string_receipt_destroy(receipt);
             row->owned_string_result = NULL;
         }

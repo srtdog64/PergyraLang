@@ -1,5 +1,30 @@
 #include "collection_ownership_fact_result_shared.h"
 
+/* Source zero from the Option proof says no Some payload borrows an input or
+ * an Array<String> element; it does not say the payload is allocated. A
+ * literal, a formal, a field read or a call that hands back its argument
+ * leaves storage that another owner keeps or that is static. Each payload
+ * must itself be an owned allocation. */
+static bool collection_owned_string_option_payloads_owned(SemanticContext *ctx,
+    const IndexedStringResultInputs *inputs, const OwnedStringResultVisit *parent)
+{
+    size_t count = 0, owned = 0;
+    if (!semantic_indexed_string_result_inputs_option_return_count(inputs, &count))
+        return false;
+    for (size_t r = 0; r < count; r++) {
+        const ASTNode *payload = NULL;
+        if (!semantic_indexed_string_result_inputs_option_payload_at(inputs, r, &payload))
+            return false;
+        if (payload == NULL)
+            continue;
+        if ((payload->type != AST_CALL && payload->type != AST_BINARY)
+            || !collection_owned_string_source_current(payload, ctx, parent, NULL))
+            return false;
+        owned++;
+    }
+    return owned != 0;
+}
+
 bool collection_owned_string_source_current(const ASTNode *expression,
     SemanticContext *ctx, const OwnedStringResultVisit *parent,
     IndexedStringResultInputs *inputs)
@@ -23,20 +48,18 @@ bool collection_owned_string_source_current(const ASTNode *expression,
         uint32_t source = UINT32_MAX;
         return semantic_indexed_string_result_source_current(
                 ctx, expression, &source, inputs)
-            && source == 0;
+            && source == 0
+            && collection_owned_string_option_payloads_owned(ctx, inputs, parent);
     }
     if (row->kind_present && row->builtin == BUILTIN_TEXT_BUILDER_FINISH)
         return semantic_param_publication_checked_finish_independent(
             ctx, expression);
     if (semantic_indexed_string_independent_result(expression, ctx)) return true;
-    /* Source zero says the result borrows no argument; it does not say the
-     * result is allocated. A callee whose every return is a literal hands
-     * back static storage. */
-    uint32_t flow_source = UINT32_MAX;
-    if (function_param_flow_string_result_source_current(
-            ctx, expression, &flow_source)
-        && flow_source == 0 && !collection_owned_string_callee_static_only(expression, ctx))
-        return true;
+    /* A flow source of zero says the result borrows no Array<String> element;
+     * it does not say the result is allocated. A callee that hands back its
+     * argument, a literal or a field read returns storage another owner
+     * keeps, so only the callee's own owned-result receipt proves a user
+     * call result below. */
     bool result_lane = false;
     for (size_t a = 0; a < ast_call_arg_count(expression); a++)
         if (semantic_param_publication_result_lane_argument(
@@ -275,11 +298,11 @@ semantic_collection_owned_string_result_flow_demands_prepare(
                 return false;
             }
             /* Composition through another exact receipt is settled by the
-             * result finalizer. A leaf without that receipt is owned by the
-             * existing flow summary, including ordinary identity functions
-             * as well as explicit allocator result lanes. Materialize that
-             * exact result source now; finalization only consumes its sealed
-             * current verdict. */
+             * result finalizer. A leaf without that receipt is owned only
+             * through an explicit allocator result lane, whose verdict reads
+             * the callee's parameter-flow rows; an identity function hands
+             * back storage it does not own. Materialize those rows now;
+             * finalization only consumes their sealed current verdict. */
             if (callee_row->owned_string_result != NULL)
                 continue;
             FunctionParamFlowSummaryStore *flow =

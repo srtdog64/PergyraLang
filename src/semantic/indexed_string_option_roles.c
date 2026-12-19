@@ -211,6 +211,33 @@ bool indexed_string_option_syntax(const IndexedStringResultInputs *inputs)
 bool semantic_indexed_string_result_inputs_has_option(const IndexedStringResultInputs *inputs)
 { return inputs != NULL && inputs->option != NULL && semantic_indexed_string_result_inputs_syntax_current(inputs); }
 
+bool semantic_indexed_string_result_inputs_option_return_count(const IndexedStringResultInputs *inputs,
+    size_t *count)
+{
+    if (count == NULL) return false;
+    *count = 0;
+    if (inputs == NULL || inputs->option == NULL || !option_input_seal_current(inputs->option)) return false;
+    *count = inputs->option->return_count;
+    return true;
+}
+
+bool semantic_indexed_string_result_inputs_option_payload_at(const IndexedStringResultInputs *inputs,
+    size_t ordinal, const ASTNode **payload)
+{
+    if (payload == NULL) return false;
+    *payload = NULL;
+    if (inputs == NULL || inputs->option == NULL || !option_input_seal_current(inputs->option) ||
+        ordinal >= inputs->option->return_count) return false;
+    const IndexedStringOptionReturn *row = &inputs->option->returns[ordinal];
+    if (!option_id(row->statement, row->statement_id) || !option_id(row->value, row->value_id) ||
+        row->none != (row->payload == NULL) ||
+        (row->payload != NULL && (!option_id(row->payload, row->payload_id) ||
+            row->value->type != AST_CALL || ast_call_arg_count(row->value) != 1 ||
+            ast_call_argument(row->value, 0) != row->payload))) return false;
+    *payload = row->payload;
+    return true;
+}
+
 bool semantic_indexed_string_result_inputs_source_write_count(const IndexedStringResultInputs *inputs, size_t *count)
 {
     if (count == NULL) return false;
