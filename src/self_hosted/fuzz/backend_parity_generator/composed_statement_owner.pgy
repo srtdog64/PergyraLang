@@ -1,0 +1,433 @@
+// Statement forms of the composed fuzz cases: the variables in scope and
+// the declarations, changes, reads and conditions drawn over them. Each
+// form names only variables of its kind that are in scope; a change names a
+// mutable one, a read any one. Every Random call is bound by its own
+// statement, so a C and an LLVM build of the generator draw in one order.
+
+struct ComposedScope {
+    arrays: Array<Int>;
+    texts: Array<Int>;
+    names: Array<Int>;
+    bags: Array<Int>;
+    ints: Array<Int>;
+    read_arrays: Array<Int>;
+    read_texts: Array<Int>;
+    // The id of a helper's inout Array parameter, or -1 in Main.
+    inout_array: Int;
+    next: Int;
+}
+
+func ComposedLiteral() -> String {
+    let value: Int = 1 + Random(9);
+    return ToString(value);
+}
+
+func ComposedFresh(inout scope: ComposedScope) -> Int {
+    let id: Int = scope.next;
+    scope.next = scope.next + 1;
+    return id;
+}
+
+func ComposedEmit(inout lines: Array<String>, indent: String, text: String) -> Void {
+    ArrayPush(lines, Concat(indent, text));
+}
+
+// A variable a statement may read: any mutable or read-only one of the kind.
+func ComposedReadArray(scope: ComposedScope) -> String {
+    let mutable_count: Int = ArrayLength(scope.arrays);
+    let total: Int = mutable_count + ArrayLength(scope.read_arrays);
+    if total == 0 {
+        return "";
+    }
+    let pick: Int = Random(total);
+    if pick < mutable_count {
+        return Concat("a", ToString(scope.arrays[pick]));
+    }
+    return Concat("a", ToString(scope.read_arrays[pick - mutable_count]));
+}
+
+func ComposedReadText(scope: ComposedScope) -> String {
+    let mutable_count: Int = ArrayLength(scope.texts);
+    let total: Int = mutable_count + ArrayLength(scope.read_texts);
+    if total == 0 {
+        return "";
+    }
+    let pick: Int = Random(total);
+    if pick < mutable_count {
+        return Concat("s", ToString(scope.texts[pick]));
+    }
+    return Concat("s", ToString(scope.read_texts[pick - mutable_count]));
+}
+
+// A variable a statement may change: only the mutable ones of the kind.
+func ComposedPick(prefix: String, ids: Array<Int>) -> String {
+    if ArrayLength(ids) == 0 {
+        return "";
+    }
+    let pick: Int = Random(ArrayLength(ids));
+    return Concat(prefix, ToString(ids[pick]));
+}
+
+func ComposedArrayOrLiteral(scope: ComposedScope) -> String {
+    let source: String = ComposedReadArray(scope);
+    if source == "" {
+        let value: String = ComposedLiteral();
+        return Concat("[", Concat(value, "]"));
+    }
+    return source;
+}
+
+func ComposedTextOrLiteral(scope: ComposedScope) -> String {
+    let source: String = ComposedReadText(scope);
+    if source == "" {
+        let value: String = ComposedLiteral();
+        return Concat("\"x", Concat(value, "\""));
+    }
+    return source;
+}
+
+func ComposedDeclareArray(inout scope: ComposedScope, inout lines: Array<String>, indent: String) -> Void {
+    let id: Int = ComposedFresh(scope);
+    let head: String = Concat("var a", Concat(ToString(id), ": Array<Int> = "));
+    let form: Int = Random(6);
+    let first: String = ComposedLiteral();
+    let source: String = ComposedReadArray(scope);
+    let bag: String = ComposedPick("b", scope.bags);
+    var value: String = Concat("[", Concat(first, ", 2]"));
+    if form == 1 && source != "" {
+        value = Concat("Clone(", Concat(source, ")"));
+    }
+    if form == 2 && source != "" {
+        value = source;
+    }
+    if form == 3 && source != "" {
+        value = Concat("Grown(", Concat(source, Concat(", ", Concat(first, ")"))));
+    }
+    if form == 4 && bag != "" {
+        value = Concat(bag, ".xs");
+    }
+    ComposedEmit(lines, indent, Concat(head, Concat(value, ";")));
+    ArrayPush(scope.arrays, id);
+}
+
+func ComposedDeclareText(inout scope: ComposedScope, inout lines: Array<String>, indent: String) -> Void {
+    let id: Int = ComposedFresh(scope);
+    let head: String = Concat("var s", Concat(ToString(id), ": String = "));
+    let form: Int = Random(5);
+    let first: String = ComposedLiteral();
+    let source: String = ComposedReadText(scope);
+    let other: String = ComposedReadText(scope);
+    let bag: String = ComposedPick("b", scope.bags);
+    var value: String = Concat("\"t", Concat(first, "\""));
+    if form == 1 && source != "" {
+        value = Concat("Label(", Concat(source, Concat(", ", Concat(first, ")"))));
+    }
+    if form == 2 && source != "" {
+        value = Concat("Concat(", Concat(source, Concat(", ", Concat(other, ")"))));
+    }
+    if form == 3 && bag != "" {
+        value = Concat(bag, ".name");
+    }
+    if form == 4 {
+        value = Concat("ToString(", Concat(first, ")"));
+    }
+    ComposedEmit(lines, indent, Concat(head, Concat(value, ";")));
+    ArrayPush(scope.texts, id);
+}
+
+func ComposedDeclareNames(inout scope: ComposedScope, inout lines: Array<String>, indent: String) -> Void {
+    let id: Int = ComposedFresh(scope);
+    let head: String = Concat("var n", Concat(ToString(id), ": Array<String> = "));
+    let form: Int = Random(4);
+    let count: Int = 1 + Random(3);
+    let first: String = ComposedLiteral();
+    let source: String = ComposedPick("n", scope.names);
+    var value: String = Concat("Names(", Concat(ToString(count), ")"));
+    if form == 1 && source != "" {
+        value = Concat("Clone(", Concat(source, ")"));
+    }
+    if form == 2 {
+        value = "[]";
+    }
+    if form == 3 {
+        value = Concat("[Label(\"q\", ", Concat(first, ")]"));
+    }
+    ComposedEmit(lines, indent, Concat(head, Concat(value, ";")));
+    ArrayPush(scope.names, id);
+}
+
+func ComposedDeclareBag(inout scope: ComposedScope, inout lines: Array<String>, indent: String) -> Void {
+    let id: Int = ComposedFresh(scope);
+    let head: String = Concat("var b", Concat(ToString(id), ": Bag = "));
+    let form: Int = Random(4);
+    let first: String = ComposedLiteral();
+    let rows: String = ComposedArrayOrLiteral(scope);
+    let text: String = ComposedTextOrLiteral(scope);
+    let source: String = ComposedPick("b", scope.bags);
+    var value: String = Concat("Bag(", Concat(first, Concat(", ", Concat(rows, Concat(", ", Concat(text, ")"))))));
+    if form == 1 {
+        value = Concat("Wrap(", Concat(rows, Concat(", ", Concat(text, ")"))));
+    }
+    if form == 2 {
+        value = Concat("Bag(", Concat(first, Concat(", [", Concat(first, "], \"b\")"))));
+    }
+    if form == 3 && source != "" {
+        value = source;
+    }
+    ComposedEmit(lines, indent, Concat(head, Concat(value, ";")));
+    ArrayPush(scope.bags, id);
+}
+
+func ComposedDeclareInt(inout scope: ComposedScope, inout lines: Array<String>, indent: String) -> Void {
+    let id: Int = ComposedFresh(scope);
+    let head: String = Concat("var t", Concat(ToString(id), ": Int = "));
+    let form: Int = Random(3);
+    let first: String = ComposedLiteral();
+    let rows: String = ComposedReadArray(scope);
+    let text: String = ComposedReadText(scope);
+    var value: String = first;
+    if form == 1 && rows != "" {
+        value = Concat("Total(", Concat(rows, ")"));
+    }
+    if form == 2 && text != "" {
+        value = Concat("StringLength(", Concat(text, ")"));
+    }
+    ComposedEmit(lines, indent, Concat(head, Concat(value, ";")));
+    ArrayPush(scope.ints, id);
+}
+
+func ComposedDeclare(inout scope: ComposedScope, inout lines: Array<String>, indent: String) -> Void {
+    let kind: Int = Random(5);
+    if kind == 0 {
+        ComposedDeclareArray(scope, lines, indent);
+        return;
+    }
+    if kind == 1 {
+        ComposedDeclareText(scope, lines, indent);
+        return;
+    }
+    if kind == 2 {
+        ComposedDeclareNames(scope, lines, indent);
+        return;
+    }
+    if kind == 3 {
+        ComposedDeclareBag(scope, lines, indent);
+        return;
+    }
+    ComposedDeclareInt(scope, lines, indent);
+}
+
+func ComposedChangeArray(inout scope: ComposedScope, inout lines: Array<String>, indent: String) -> Void {
+    let target: String = ComposedPick("a", scope.arrays);
+    if target == "" {
+        ComposedDeclareArray(scope, lines, indent);
+        return;
+    }
+    // The native checker refuses a call whose result rebinds its own Array
+    // argument, and any use of a caller's Array after a helper rebinds the
+    // inout parameter it was passed to. Those forms are drawn least: 5, 6
+    // when the source is the target, and 3 to 6 on the inout parameter,
+    // which keeps only form 6 (as a Clone) there. Most cases then reach
+    // all four routes.
+    var form: Int = Random(12);
+    if form > 6 {
+        form = form - 7;
+    }
+    if target == Concat("a", ToString(scope.inout_array)) && form >= 3 {
+        form = form - 3;
+    }
+    let first: String = ComposedLiteral();
+    let source: String = ComposedReadArray(scope);
+    var text: String = Concat("AddInto(", Concat(target, Concat(", ", Concat(first, ");"))));
+    if form == 1 {
+        text = Concat("ArrayPush(", Concat(target, Concat(", ", Concat(first, ");"))));
+    }
+    if form == 2 {
+        text = Concat("if ArrayLength(", Concat(target, Concat(") > 0 { ArraySet(", Concat(target,
+            Concat(", 0, ", Concat(first, "); }"))))));
+    }
+    if form == 3 {
+        text = Concat(target, Concat(" = Clone(", Concat(source, ");")));
+    }
+    if form == 4 {
+        text = Concat(target, Concat(" = [", Concat(first, "];")));
+    }
+    if form == 5 {
+        text = Concat(target, Concat(" = Grown(", Concat(target, Concat(", ", Concat(first, ");")))));
+    }
+    if form == 6 {
+        text = Concat(target, Concat(" = Grown(", Concat(source, Concat(", ", Concat(first, ");")))));
+    }
+    ComposedEmit(lines, indent, text);
+}
+
+func ComposedChangeText(inout scope: ComposedScope, inout lines: Array<String>, indent: String) -> Void {
+    let target: String = ComposedPick("s", scope.texts);
+    if target == "" {
+        ComposedDeclareText(scope, lines, indent);
+        return;
+    }
+    let form: Int = Random(3);
+    let first: String = ComposedLiteral();
+    let other: String = ComposedReadText(scope);
+    var text: String = Concat(target, Concat(" = Label(", Concat(target, Concat(", ", Concat(first, ");")))));
+    if form == 1 {
+        text = Concat(target, Concat(" = Concat(Label(\"c\", ", Concat(first, Concat("), ", Concat(other, ");")))));
+    }
+    if form == 2 {
+        text = Concat(target, Concat(" = Label(\"r\", ", Concat(first, ");")));
+    }
+    ComposedEmit(lines, indent, text);
+}
+
+func ComposedChangeNames(inout scope: ComposedScope, inout lines: Array<String>, indent: String) -> Void {
+    let target: String = ComposedPick("n", scope.names);
+    if target == "" {
+        ComposedDeclareNames(scope, lines, indent);
+        return;
+    }
+    let form: Int = Random(3);
+    let first: String = ComposedLiteral();
+    let other: String = ComposedTextOrLiteral(scope);
+    var text: String = Concat("ArrayPush(", Concat(target, Concat(", Label(\"p\", ", Concat(first, "));"))));
+    if form == 1 {
+        text = Concat("AddName(", Concat(target, Concat(", ", Concat(other, ");"))));
+    }
+    if form == 2 {
+        text = Concat(target, Concat(" = Names(", Concat(first, ");")));
+    }
+    ComposedEmit(lines, indent, text);
+}
+
+func ComposedChangeBag(inout scope: ComposedScope, inout lines: Array<String>, indent: String) -> Void {
+    let target: String = ComposedPick("b", scope.bags);
+    if target == "" {
+        ComposedDeclareBag(scope, lines, indent);
+        return;
+    }
+    let form: Int = Random(6);
+    let first: String = ComposedLiteral();
+    let rows: String = ComposedArrayOrLiteral(scope);
+    var text: String = Concat("Refill(", Concat(target, Concat(", ", Concat(first, ");"))));
+    if form == 1 {
+        text = Concat("ArrayPush(", Concat(target, Concat(".xs, ", Concat(first, ");"))));
+    }
+    if form == 2 {
+        text = Concat(target, Concat(".name = Label(", Concat(target, Concat(".name, ", Concat(first, ");")))));
+    }
+    if form == 3 {
+        text = Concat(target, Concat(".xs = Clone(", Concat(rows, ");")));
+    }
+    if form == 4 {
+        text = Concat(target, Concat(".n = ", Concat(target, Concat(".n + ", Concat(first, ";")))));
+    }
+    if form == 5 {
+        text = Concat(target, Concat(" = Wrap(Clone(", Concat(rows, Concat("), Label(\"w\", ", Concat(first, "));")))));
+    }
+    ComposedEmit(lines, indent, text);
+}
+
+func ComposedChangeInt(inout scope: ComposedScope, inout lines: Array<String>, indent: String) -> Void {
+    let target: String = ComposedPick("t", scope.ints);
+    if target == "" {
+        ComposedDeclareInt(scope, lines, indent);
+        return;
+    }
+    let form: Int = Random(4);
+    let first: String = ComposedLiteral();
+    let rows: String = ComposedArrayOrLiteral(scope);
+    let text: String = ComposedTextOrLiteral(scope);
+    let bag: String = ComposedPick("b", scope.bags);
+    var value: String = Concat("Total(", Concat(rows, ")"));
+    if form == 1 {
+        value = Concat("FirstAt(", Concat(rows, Concat(", ", Concat(first, ")"))));
+    }
+    if form == 2 {
+        value = Concat("StringLength(", Concat(text, ")"));
+    }
+    if form == 3 && bag != "" {
+        value = Concat("BagScore(", Concat(bag, ")"));
+    }
+    ComposedEmit(lines, indent, Concat(target, Concat(" = ", Concat(target, Concat(" + ", Concat(value, ";"))))));
+}
+
+func ComposedChange(inout scope: ComposedScope, inout lines: Array<String>, indent: String) -> Void {
+    let kind: Int = Random(5);
+    if kind == 0 {
+        ComposedChangeArray(scope, lines, indent);
+        return;
+    }
+    if kind == 1 {
+        ComposedChangeText(scope, lines, indent);
+        return;
+    }
+    if kind == 2 {
+        ComposedChangeNames(scope, lines, indent);
+        return;
+    }
+    if kind == 3 {
+        ComposedChangeBag(scope, lines, indent);
+        return;
+    }
+    ComposedChangeInt(scope, lines, indent);
+}
+
+func ComposedObserve(inout scope: ComposedScope, inout lines: Array<String>, indent: String) -> Void {
+    let kind: Int = Random(5);
+    let rows: String = ComposedArrayOrLiteral(scope);
+    let text: String = ComposedTextOrLiteral(scope);
+    let names: String = ComposedPick("n", scope.names);
+    let bag: String = ComposedPick("b", scope.bags);
+    let total: String = ComposedPick("t", scope.ints);
+    var value: String = Concat("Total(", Concat(rows, ")"));
+    if kind == 1 {
+        value = text;
+    }
+    if kind == 2 && names != "" {
+        value = Concat("JoinAll(", Concat(names, ")"));
+    }
+    if kind == 3 && bag != "" {
+        value = Concat("BagScore(", Concat(bag, ")"));
+    }
+    if kind == 4 && total != "" {
+        value = total;
+    }
+    ComposedEmit(lines, indent, Concat("Log(", Concat(value, ");")));
+}
+
+// Leaves a block: the variables it declared go out of scope.
+func ComposedLeave(inout scope: ComposedScope, arrays: Int, texts: Int, names: Int, bags: Int, ints: Int) -> Void {
+    while ArrayLength(scope.arrays) > arrays {
+        ArrayPop(scope.arrays);
+    }
+    while ArrayLength(scope.texts) > texts {
+        ArrayPop(scope.texts);
+    }
+    while ArrayLength(scope.names) > names {
+        ArrayPop(scope.names);
+    }
+    while ArrayLength(scope.bags) > bags {
+        ArrayPop(scope.bags);
+    }
+    while ArrayLength(scope.ints) > ints {
+        ArrayPop(scope.ints);
+    }
+}
+
+func ComposedCondition(scope: ComposedScope) -> String {
+    let form: Int = Random(3);
+    let first: String = ComposedLiteral();
+    let rows: String = ComposedArrayOrLiteral(scope);
+    let text: String = ComposedTextOrLiteral(scope);
+    if form == 0 {
+        return Concat("Total(", Concat(rows, Concat(") > ", Concat(first, "0"))));
+    }
+    if form == 1 {
+        return Concat("StringLength(", Concat(text, ") % 2 == 0"));
+    }
+    return Concat("ArrayLength(", Concat(rows, Concat(") > ", first)));
+}
+
+func ComposedScopeEmpty(next: Int) -> ComposedScope {
+    return ComposedScope([], [], [], [], [], [], [], -1, next);
+}

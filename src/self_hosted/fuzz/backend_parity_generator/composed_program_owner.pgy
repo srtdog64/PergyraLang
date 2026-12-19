@@ -1,0 +1,336 @@
+// Composed ownership-shaped cases for the backend parity fuzz. A case is a
+// fixed library (a record with an Array and a String field, by-value,
+// inout and moving callees), up to two generated helpers and a Main whose
+// statements are drawn over the variables in scope: Array<Int>, String,
+// Array<String>, Bag and Int. Copies, Clones, records that take a local,
+// self-rebinding calls, inout calls, loops with break, continue and early
+// return, and reads after each of them come out in random order.
+//
+// Every statement stays deterministic and in bounds. Whether a route admits
+// a case is what the gate measures. Each Random call is bound by its own
+// statement: a C and an LLVM build of this generator must draw in the same
+// order, and argument evaluation order is not a contract between them.
+
+import "composed_statement_owner.pgy";
+
+func ComposedLibraryLines(inout lines: Array<String>) -> Void {
+    ArrayPush(lines, "struct Bag {");
+    ArrayPush(lines, "    n: Int;");
+    ArrayPush(lines, "    xs: Array<Int>;");
+    ArrayPush(lines, "    name: String;");
+    ArrayPush(lines, "}");
+    ArrayPush(lines, "");
+    ArrayPush(lines, "func Grown(xs: Array<Int>, v: Int) -> Array<Int> {");
+    ArrayPush(lines, "    var ys: Array<Int> = Clone(xs);");
+    ArrayPush(lines, "    ArrayPush(ys, v);");
+    ArrayPush(lines, "    return ys;");
+    ArrayPush(lines, "}");
+    ArrayPush(lines, "");
+    ArrayPush(lines, "func Total(xs: Array<Int>) -> Int {");
+    ArrayPush(lines, "    var t: Int = 0;");
+    ArrayPush(lines, "    for x in xs {");
+    ArrayPush(lines, "        t = t + x;");
+    ArrayPush(lines, "    }");
+    ArrayPush(lines, "    return t;");
+    ArrayPush(lines, "}");
+    ArrayPush(lines, "");
+    ArrayPush(lines, "func AddInto(inout xs: Array<Int>, v: Int) -> Void {");
+    ArrayPush(lines, "    ArrayPush(xs, v);");
+    ArrayPush(lines, "}");
+    ArrayPush(lines, "");
+    ArrayPush(lines, "func Label(s: String, n: Int) -> String {");
+    ArrayPush(lines, "    return Concat(s, ToString(n));");
+    ArrayPush(lines, "}");
+    ArrayPush(lines, "");
+    ArrayPush(lines, "func FirstAt(xs: Array<Int>, t: Int) -> Int {");
+    ArrayPush(lines, "    var i: Int = 0;");
+    ArrayPush(lines, "    while i < ArrayLength(xs) {");
+    ArrayPush(lines, "        if xs[i] == t {");
+    ArrayPush(lines, "            return i;");
+    ArrayPush(lines, "        }");
+    ArrayPush(lines, "        i = i + 1;");
+    ArrayPush(lines, "    }");
+    ArrayPush(lines, "    return 0 - 1;");
+    ArrayPush(lines, "}");
+    ArrayPush(lines, "");
+    ArrayPush(lines, "func Names(n: Int) -> Array<String> {");
+    ArrayPush(lines, "    var out: Array<String> = [];");
+    ArrayPush(lines, "    var i: Int = 0;");
+    ArrayPush(lines, "    while i < n {");
+    ArrayPush(lines, "        ArrayPush(out, Concat(\"n\", ToString(i)));");
+    ArrayPush(lines, "        i = i + 1;");
+    ArrayPush(lines, "    }");
+    ArrayPush(lines, "    return out;");
+    ArrayPush(lines, "}");
+    ArrayPush(lines, "");
+    ArrayPush(lines, "func JoinAll(ns: Array<String>) -> String {");
+    ArrayPush(lines, "    var s: String = \"\";");
+    ArrayPush(lines, "    for x in ns {");
+    ArrayPush(lines, "        s = Concat(s, x);");
+    ArrayPush(lines, "    }");
+    ArrayPush(lines, "    return s;");
+    ArrayPush(lines, "}");
+    ArrayPush(lines, "");
+    ArrayPush(lines, "func AddName(inout ns: Array<String>, s: String) -> Void {");
+    ArrayPush(lines, "    ArrayPush(ns, Concat(s, \".\"));");
+    ArrayPush(lines, "}");
+    ArrayPush(lines, "");
+    ArrayPush(lines, "func Refill(inout b: Bag, v: Int) -> Void {");
+    ArrayPush(lines, "    ArrayPush(b.xs, v);");
+    ArrayPush(lines, "    b.n = b.n + 1;");
+    ArrayPush(lines, "}");
+    ArrayPush(lines, "");
+    ArrayPush(lines, "func Wrap(xs: Array<Int>, s: String) -> Bag {");
+    ArrayPush(lines, "    return Bag(ArrayLength(xs), xs, s);");
+    ArrayPush(lines, "}");
+    ArrayPush(lines, "");
+    ArrayPush(lines, "func BagScore(b: Bag) -> Int {");
+    ArrayPush(lines, "    return b.n + Total(b.xs) + StringLength(b.name);");
+    ArrayPush(lines, "}");
+    ArrayPush(lines, "");
+}
+
+func ComposedBlock(inout scope: ComposedScope, inout lines: Array<String>, indent: String,
+    depth: Int, count: Int, exit_value: String, loop_counter: String, helpers: Int) -> Void {
+    let arrays: Int = ArrayLength(scope.arrays);
+    let texts: Int = ArrayLength(scope.texts);
+    let names: Int = ArrayLength(scope.names);
+    let bags: Int = ArrayLength(scope.bags);
+    let ints: Int = ArrayLength(scope.ints);
+    var made: Int = 0;
+    while made < count {
+        ComposedStatement(scope, lines, indent, depth, exit_value, loop_counter, helpers);
+        made = made + 1;
+    }
+    ComposedLeave(scope, arrays, texts, names, bags, ints);
+}
+
+func ComposedBranch(inout scope: ComposedScope, inout lines: Array<String>, indent: String,
+    depth: Int, exit_value: String, loop_counter: String, helpers: Int) -> Void {
+    let condition: String = ComposedCondition(scope);
+    let then_count: Int = 1 + Random(3);
+    let else_count: Int = Random(3);
+    let inner: String = Concat(indent, "    ");
+    ComposedEmit(lines, indent, Concat("if ", Concat(condition, " {")));
+    ComposedBlock(scope, lines, inner, depth + 1, then_count, exit_value, loop_counter, helpers);
+    if else_count == 0 {
+        ComposedEmit(lines, indent, "}");
+        return;
+    }
+    ComposedEmit(lines, indent, "} else {");
+    ComposedBlock(scope, lines, inner, depth + 1, else_count, exit_value, loop_counter, helpers);
+    ComposedEmit(lines, indent, "}");
+}
+
+func ComposedLoop(inout scope: ComposedScope, inout lines: Array<String>, indent: String,
+    depth: Int, exit_value: String, helpers: Int) -> Void {
+    let id: Int = ComposedFresh(scope);
+    let counter: String = Concat("i", ToString(id));
+    let rounds: Int = 2 + Random(4);
+    let body_count: Int = 1 + Random(4);
+    let inner: String = Concat(indent, "    ");
+    ComposedEmit(lines, indent, Concat("var ", Concat(counter, ": Int = 0;")));
+    ComposedEmit(lines, indent, Concat("while ", Concat(counter, Concat(" < ", Concat(ToString(rounds), " {")))));
+    ComposedBlock(scope, lines, inner, depth + 1, body_count, exit_value, counter, helpers);
+    ComposedEmit(lines, inner, Concat(counter, Concat(" = ", Concat(counter, " + 1;"))));
+    ComposedEmit(lines, indent, "}");
+}
+
+func ComposedForEach(inout scope: ComposedScope, inout lines: Array<String>, indent: String) -> Void {
+    let rows: String = ComposedReadArray(scope);
+    if rows == "" {
+        ComposedDeclareArray(scope, lines, indent);
+        return;
+    }
+    var total: String = ComposedPick("t", scope.ints);
+    if total == "" {
+        let made: Int = ComposedFresh(scope);
+        total = Concat("t", ToString(made));
+        ComposedEmit(lines, indent, Concat("var ", Concat(total, ": Int = 0;")));
+        ArrayPush(scope.ints, made);
+    }
+    let id: Int = ComposedFresh(scope);
+    let item: String = Concat("v", ToString(id));
+    let limit: String = ComposedLiteral();
+    ComposedEmit(lines, indent, Concat("for ", Concat(item, Concat(" in ", Concat(rows, " {")))));
+    ComposedEmit(lines, indent, Concat("    ", Concat(total, Concat(" = ", Concat(total, Concat(" + ", Concat(item, ";")))))));
+    ComposedEmit(lines, indent, Concat("    if ", Concat(item, Concat(" > ", Concat(limit, " {")))));
+    ComposedEmit(lines, indent, "        break;");
+    ComposedEmit(lines, indent, "    }");
+    ComposedEmit(lines, indent, "}");
+}
+
+// A guarded exit: break or continue in a loop, otherwise an early return.
+func ComposedExit(scope: ComposedScope, inout lines: Array<String>, indent: String,
+    exit_value: String, loop_counter: String) -> Void {
+    let form: Int = Random(3);
+    let first: String = ComposedLiteral();
+    if loop_counter != "" && form == 0 {
+        ComposedEmit(lines, indent, Concat("if ", Concat(loop_counter, Concat(" == ", Concat(first, " {")))));
+        ComposedEmit(lines, indent, "    break;");
+        ComposedEmit(lines, indent, "}");
+        return;
+    }
+    if loop_counter != "" && form == 1 {
+        ComposedEmit(lines, indent, Concat("if ", Concat(loop_counter, " % 3 == 2 {")));
+        ComposedEmit(lines, indent, Concat("    ", Concat(loop_counter, Concat(" = ", Concat(loop_counter, " + 1;")))));
+        ComposedEmit(lines, indent, "    continue;");
+        ComposedEmit(lines, indent, "}");
+        return;
+    }
+    let condition: String = ComposedCondition(scope);
+    ComposedEmit(lines, indent, Concat("if ", Concat(condition, " {")));
+    ComposedEmit(lines, indent, Concat("    return ", Concat(exit_value, ";")));
+    ComposedEmit(lines, indent, "}");
+}
+
+func ComposedCall(inout scope: ComposedScope, inout lines: Array<String>, indent: String, helpers: Int) -> Void {
+    let changed: String = ComposedPick("a", scope.arrays);
+    let total: String = ComposedPick("t", scope.ints);
+    if helpers == 0 || changed == "" || total == "" {
+        ComposedChange(scope, lines, indent);
+        return;
+    }
+    let helper: Int = Random(helpers);
+    var rows: String = ComposedReadArray(scope);
+    if rows == changed {
+        rows = Concat("Clone(", Concat(changed, ")"));
+    }
+    let text: String = ComposedTextOrLiteral(scope);
+    let first: String = ComposedLiteral();
+    let call: String = Concat("H", Concat(ToString(helper), Concat("(", Concat(rows,
+        Concat(", ", Concat(text, Concat(", ", Concat(changed, Concat(", ", Concat(first, ")"))))))))));
+    ComposedEmit(lines, indent, Concat(total, Concat(" = ", Concat(total, Concat(" + ", Concat(call, ";"))))));
+}
+
+func ComposedStatement(inout scope: ComposedScope, inout lines: Array<String>, indent: String,
+    depth: Int, exit_value: String, loop_counter: String, helpers: Int) -> Void {
+    let pick: Int = Random(22);
+    if pick < 4 {
+        ComposedDeclare(scope, lines, indent);
+        return;
+    }
+    if pick < 11 {
+        ComposedChange(scope, lines, indent);
+        return;
+    }
+    if pick < 14 {
+        ComposedObserve(scope, lines, indent);
+        return;
+    }
+    if pick < 16 && depth < 2 {
+        ComposedBranch(scope, lines, indent, depth, exit_value, loop_counter, helpers);
+        return;
+    }
+    if pick < 18 && depth < 2 {
+        ComposedLoop(scope, lines, indent, depth, exit_value, helpers);
+        return;
+    }
+    if pick == 18 {
+        ComposedForEach(scope, lines, indent);
+        return;
+    }
+    if pick == 19 {
+        ComposedExit(scope, lines, indent, exit_value, loop_counter);
+        return;
+    }
+    if pick > 19 && helpers > 0 {
+        ComposedCall(scope, lines, indent, helpers);
+        return;
+    }
+    ComposedChange(scope, lines, indent);
+}
+
+// Helper k reads an Array and a String, changes an inout Array, and returns
+// an Int it may return early from inside a loop.
+func ComposedHelper(inout lines: Array<String>, helper: Int) -> Void {
+    // Formals a1 (read), s2 (read), inout a3 and t4, then the total t5.
+    let rows: Int = 1;
+    let text: Int = 2;
+    let changed: Int = 3;
+    let limit: Int = 4;
+    let total: Int = 5;
+    var scope: ComposedScope = ComposedScope([changed], [], [], [], [total], [rows], [text], changed, 6);
+    ArrayPush(lines, Concat("func H", Concat(ToString(helper), Concat("(a", Concat(ToString(rows),
+        Concat(": Array<Int>, s", Concat(ToString(text), Concat(": String, inout a", Concat(ToString(changed),
+        Concat(": Array<Int>, t", Concat(ToString(limit), ": Int) -> Int {")))))))))));
+    let total_name: String = Concat("t", ToString(total));
+    ArrayPush(lines, Concat("    var ", Concat(total_name, Concat(": Int = t", Concat(ToString(limit), ";")))));
+    let count: Int = 3 + Random(5);
+    var made: Int = 0;
+    while made < count {
+        ComposedHelperStatement(scope, lines, total_name);
+        made = made + 1;
+    }
+    ArrayPush(lines, Concat("    return ", Concat(total_name, ";")));
+    ArrayPush(lines, "}");
+    ArrayPush(lines, "");
+}
+
+// Helpers call no helper, so a helper statement never draws a call.
+func ComposedHelperStatement(inout scope: ComposedScope, inout lines: Array<String>, total_name: String) -> Void {
+    let pick: Int = Random(20);
+    if pick < 19 {
+        ComposedStatement(scope, lines, "    ", 0, total_name, "", 0);
+        return;
+    }
+    ComposedExit(scope, lines, "    ", total_name, "");
+}
+
+func ComposedMainDigest(scope: ComposedScope, inout lines: Array<String>) -> Void {
+    for array_id in scope.arrays {
+        ArrayPush(lines, Concat("    Log(Total(a", Concat(ToString(array_id), "));")));
+    }
+    for text_id in scope.texts {
+        ArrayPush(lines, Concat("    Log(s", Concat(ToString(text_id), ");")));
+    }
+    for names_id in scope.names {
+        ArrayPush(lines, Concat("    Log(JoinAll(n", Concat(ToString(names_id), "));")));
+    }
+    for bag_id in scope.bags {
+        ArrayPush(lines, Concat("    Log(BagScore(b", Concat(ToString(bag_id), "));")));
+    }
+    for int_id in scope.ints {
+        ArrayPush(lines, Concat("    Log(t", Concat(ToString(int_id), ");")));
+    }
+}
+
+func ComposedRenderProgram(index: Int) -> String {
+    var lines: Array<String> = [];
+    ArrayPush(lines, Concat("// composed case ", ToString(index)));
+    ComposedLibraryLines(lines);
+    let helpers: Int = Random(3);
+    var helper: Int = 0;
+    while helper < helpers {
+        ComposedHelper(lines, helper);
+        helper = helper + 1;
+    }
+    var scope: ComposedScope = ComposedScopeEmpty(1);
+    ArrayPush(lines, "func Main() -> Int {");
+    let first: Int = ComposedFresh(scope);
+    let total: Int = ComposedFresh(scope);
+    ArrayPush(lines, Concat("    var a", Concat(ToString(first), ": Array<Int> = [1, 2];")));
+    ArrayPush(lines, Concat("    var t", Concat(ToString(total), ": Int = 0;")));
+    ArrayPush(scope.arrays, first);
+    ArrayPush(scope.ints, total);
+    let count: Int = 6 + Random(9);
+    var made: Int = 0;
+    while made < count {
+        ComposedMainStatement(scope, lines, helpers);
+        made = made + 1;
+    }
+    ComposedMainDigest(scope, lines);
+    ArrayPush(lines, "    return 0;");
+    ArrayPush(lines, "}");
+    return Concat(StringJoin(lines, "\n"), "\n");
+}
+
+// Main draws a helper call one time in five when it has helpers.
+func ComposedMainStatement(inout scope: ComposedScope, inout lines: Array<String>, helpers: Int) -> Void {
+    let pick: Int = Random(5);
+    if pick == 0 && helpers > 0 {
+        ComposedCall(scope, lines, "    ", helpers);
+        return;
+    }
+    ComposedStatement(scope, lines, "    ", 0, "0", "", helpers);
+}

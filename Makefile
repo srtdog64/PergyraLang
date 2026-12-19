@@ -4623,9 +4623,9 @@ fuzz-backend-parity-test-smoke: $(PGY)
 	PGY_FUZZ_BACKEND_RUN_ORACLE=1 PGY_BIN="$(abspath $(PGY))" "$(BASH)" tests/self_hosted/parity/frontend/fuzz_backend_parity_generator_parity.sh
 
 fuzz-backend-parity-matrix-test-smoke: $(PGY)
-	PGY_FUZZ_BACKEND_RUN_ORACLE=1 PGY_FUZZ_COUNT=12 PGY_FUZZ_SEED=1 PGY_BIN="$(abspath $(PGY))" "$(BASH)" tests/self_hosted/parity/frontend/fuzz_backend_parity_generator_parity.sh
-	PGY_FUZZ_BACKEND_RUN_ORACLE=1 PGY_FUZZ_COUNT=12 PGY_FUZZ_SEED=42 PGY_BIN="$(abspath $(PGY))" "$(BASH)" tests/self_hosted/parity/frontend/fuzz_backend_parity_generator_parity.sh
-	PGY_FUZZ_BACKEND_RUN_ORACLE=1 PGY_FUZZ_COUNT=12 PGY_FUZZ_SEED=1001 PGY_BIN="$(abspath $(PGY))" "$(BASH)" tests/self_hosted/parity/frontend/fuzz_backend_parity_generator_parity.sh
+	PGY_FUZZ_BACKEND_RUN_ORACLE=1 PGY_FUZZ_COUNT=12 PGY_FUZZ_SEED=1 PGY_FUZZ_REFUSAL_BASELINE=tests/self_hosted/parity/frontend/fuzz_backend_parity_refusals.tsv PGY_BIN="$(abspath $(PGY))" "$(BASH)" tests/self_hosted/parity/frontend/fuzz_backend_parity_generator_parity.sh
+	PGY_FUZZ_BACKEND_RUN_ORACLE=1 PGY_FUZZ_COUNT=12 PGY_FUZZ_SEED=42 PGY_FUZZ_REFUSAL_BASELINE=tests/self_hosted/parity/frontend/fuzz_backend_parity_refusals.tsv PGY_BIN="$(abspath $(PGY))" "$(BASH)" tests/self_hosted/parity/frontend/fuzz_backend_parity_generator_parity.sh
+	PGY_FUZZ_BACKEND_RUN_ORACLE=1 PGY_FUZZ_COUNT=12 PGY_FUZZ_SEED=1001 PGY_FUZZ_REFUSAL_BASELINE=tests/self_hosted/parity/frontend/fuzz_backend_parity_refusals.tsv PGY_BIN="$(abspath $(PGY))" "$(BASH)" tests/self_hosted/parity/frontend/fuzz_backend_parity_generator_parity.sh
 
 # Campaign variant: same oracle-on differential fuzz, but the seed and
 # count come from the environment (defaults keep a bare `make` useful).

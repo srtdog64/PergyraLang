@@ -59,7 +59,9 @@ The parity set currently covers:
   `make fuzz-backend-parity-matrix-test-smoke` repeats that oracle over a
   bounded seed matrix. The generated corpus includes predicate-driven cursor
   updates so branch-style and predicate-value-style state transitions stay
-  equivalent across backends)
+  equivalent across backends. Half the cases are composed ownership shapes
+  that a route may refuse; a refusal is counted, and the matrix seeds fail on
+  a refusal `fuzz_backend_parity_refusals.tsv` does not list)
 - `lexer` (rung-1 compiler-internal lexer substitution)
 - `parser` (rung-1 compiler-internal parser substitution)
 - `semantic` (rung-2 compiler-internal semantic verdict substitution)

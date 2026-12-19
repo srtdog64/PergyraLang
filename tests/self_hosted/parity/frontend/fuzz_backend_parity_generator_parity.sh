@@ -14,6 +14,15 @@
 # Every compile goes through the default route unless the leg names the
 # native pipeline, so the generator itself is compiled by the self-host
 # driver on C and LLVM.
+#
+# Half the generated cases are composed ownership shapes, and a leg may
+# refuse one: a refusal is the compiler's own exit 1 with its diagnostic and
+# is counted, not failed. A crash, a timeout, C or LLVM the toolchain
+# rejects, a run that does not exit 0, or output that differs from the
+# oracle fails. The oracle is native C, or the first admitted leg when
+# native C refuses. PGY_FUZZ_REFUSAL_BASELINE names a seed/case/leg file:
+# a refusal it does not list fails, and PGY_FUZZ_WRITE_REFUSAL_BASELINE=1
+# rewrites this seed's rows.
 
 set -euo pipefail
 
@@ -63,6 +72,12 @@ if [[ -z "$SANITIZE" ]]; then
     esac
 fi
 SANITIZE_CC="${PGY_FUZZ_SANITIZE_CC:-gcc}"
+COMPILE_TIMEOUT_SECONDS="${PGY_FUZZ_COMPILE_TIMEOUT_SECONDS:-180}"
+REFUSAL_BASELINE="${PGY_FUZZ_REFUSAL_BASELINE:-}"
+WRITE_REFUSAL_BASELINE="${PGY_FUZZ_WRITE_REFUSAL_BASELINE:-0}"
+if [[ -n "$REFUSAL_BASELINE" && "$REFUSAL_BASELINE" != /* ]]; then
+    REFUSAL_BASELINE="$ROOT_DIR/$REFUSAL_BASELINE"
+fi
 
 WORK_ROOT="$ROOT_DIR/.tmp/self_hosted"
 mkdir -p "$WORK_ROOT"
@@ -177,10 +192,41 @@ compile_leg() {
     local route=()
 
     [[ "$leg" == native-* ]] && route=(--native-pipeline)
-    (cd "$ROOT_DIR" && "$PGY" \
+    local limit=()
+    command -v timeout >/dev/null 2>&1 && limit=(timeout "${COMPILE_TIMEOUT_SECONDS}s")
+    (cd "$ROOT_DIR" && ${limit[@]+"${limit[@]}"} "$PGY" \
         "$(pgy_path_for_compiler "$PGY" "$source")" \
         ${route[@]+"${route[@]}"} --backend="${leg#*-}" "$@" \
         -o "$(pgy_path_for_compiler "$PGY" "$out")") >"$log" 2>&1
+}
+
+# compile_refused LOG RC: a refusal is the compiler's own fail-closed exit 1:
+# the native front end, the native LLVM code generator, or the self-host
+# driver on C or LLVM as the launcher reports it. C or LLVM IR that the
+# toolchain rejects, a failed link and a module that fails verification are
+# never refusals.
+compile_refused() {
+    local log="$1"
+    local rc="$2"
+    [[ "$rc" -eq 1 ]] || return 1
+    grep -Eq '^pgy: self-host C compile failed|^pgy: self-host LLVM compile failed|^pgy: LLVM compile failed: .*([Ll]ink|[Vv]erif)' "$log" && return 1
+    grep -Eq '^pgy: [0-9]+ error\(s\); aborting$|^pgy: LLVM compile failed: |^pgy: self-host driver failed \(exit 1\) |^pgy: self-host source LLVM intent failed with code 1$' "$log"
+}
+
+# record_refusal INDEX LEG LOG: the refusal row and its reason, which is the
+# Code and Reason lines of a structured self-host diagnostic, else the first
+# line that is not a bare error count.
+record_refusal() {
+    local index="$1"
+    local leg="$2"
+    local log="$3"
+    local reason
+    printf '%s\t%s\t%s\n' "$SEED" "$index" "$leg" >>"$REFUSALS"
+    reason="$(grep -E '^(Code|Reason): ' "$log" | head -2 | tr '\n' ' ' || true)"
+    if [[ -z "$reason" ]]; then
+        reason="$(grep -Ev '^[[:space:]]*$|^[0-9]+ error\(s\), [0-9]+ warning\(s\)$' "$log" | head -1 || true)"
+    fi
+    printf 'case %s %s: %s\n' "$index" "$leg" "$reason" >>"$WORK_DIR/refusal_reasons.txt"
 }
 
 assert_file_equal() {
@@ -229,8 +275,8 @@ run_generator() {
     fi
 }
 
-# run_backend_case INDEX SOURCE: every leg compiles the case, exits 0 and
-# prints what the native C leg prints.
+# run_backend_case INDEX SOURCE: every leg compiles the case or refuses it;
+# every admitted leg exits 0 and prints what the oracle leg prints.
 run_backend_case() {
     local index="$1"
     local source="$2"
@@ -238,11 +284,21 @@ run_backend_case() {
     local leg
     local bin
     local rc
+    local oracle=""
+    local admitted=" "
 
     for leg in "${LEGS[@]}"; do
         bin="$case_base.$leg.bin"
-        if ! compile_leg "$source" "$leg" "$bin" "$case_base.$leg.compile.log"; then
-            echo "[self-host-parity:fuzz-generator] generated case $index failed $leg compile" >&2
+        set +e
+        compile_leg "$source" "$leg" "$bin" "$case_base.$leg.compile.log"
+        rc=$?
+        set -e
+        if [[ "$rc" -ne 0 ]]; then
+            if compile_refused "$case_base.$leg.compile.log" "$rc"; then
+                record_refusal "$index" "$leg" "$case_base.$leg.compile.log"
+                continue
+            fi
+            echo "[self-host-parity:fuzz-generator] generated case $index failed $leg compile rc=$rc (not a refusal)" >&2
             cat "$case_base.$leg.compile.log" >&2
             exit 1
         fi
@@ -258,25 +314,36 @@ run_backend_case() {
         fi
         normalize_output "$case_base.$leg.stdout" "$case_base.$leg.stdout.norm"
         normalize_output "$case_base.$leg.stderr" "$case_base.$leg.stderr.norm"
-        [[ "$leg" == native-c ]] && continue
+        admitted="$admitted$leg "
+        if [[ -z "$oracle" ]]; then
+            oracle="$leg"
+            continue
+        fi
         assert_file_equal "generated case $index $leg stdout" \
-            "$case_base.native-c.stdout.norm" "$case_base.$leg.stdout.norm"
+            "$case_base.$oracle.stdout.norm" "$case_base.$leg.stdout.norm"
         assert_file_equal "generated case $index $leg stderr" \
-            "$case_base.native-c.stderr.norm" "$case_base.$leg.stderr.norm"
+            "$case_base.$oracle.stderr.norm" "$case_base.$leg.stderr.norm"
     done
+    if [[ -z "$oracle" ]]; then
+        ALL_REFUSED=$((ALL_REFUSED + 1))
+        return 0
+    fi
+    [[ "$oracle" == native-c ]] || ORACLE_NOT_NATIVE_C=$((ORACLE_NOT_NATIVE_C + 1))
     [[ "$SANITIZE" == "1" ]] || return 0
     for leg in native-c default-c; do
-        run_sanitized_leg "$index" "$source" "$leg"
+        [[ "$admitted" == *" $leg "* ]] || continue
+        run_sanitized_leg "$index" "$source" "$leg" "$oracle"
     done
 }
 
-# run_sanitized_leg INDEX SOURCE LEG: the C that LEG emits, built with ASan
-# and UBSan under the emitted-C arithmetic flags, exits 0 and prints what the
-# native C leg prints.
+# run_sanitized_leg INDEX SOURCE LEG ORACLE: the C that LEG emits, built
+# with ASan and UBSan under the emitted-C arithmetic flags, exits 0 and
+# prints what the oracle leg prints.
 run_sanitized_leg() {
     local index="$1"
     local source="$2"
     local leg="$3"
+    local oracle="$4"
     local base="$WORK_DIR/case_${index}.$leg.san"
     local rc
 
@@ -305,7 +372,43 @@ run_sanitized_leg() {
     fi
     normalize_output "$base.stdout" "$base.stdout.norm"
     assert_file_equal "generated case $index $leg sanitized stdout" \
-        "$WORK_DIR/case_${index}.native-c.stdout.norm" "$base.stdout.norm"
+        "$WORK_DIR/case_${index}.$oracle.stdout.norm" "$base.stdout.norm"
+}
+
+# compare_refusal_baseline: this seed's refusals against the baseline rows
+# for the seed. A refusal the baseline lacks fails; a listed case that every
+# leg now admits is reported. With the write flag the seed's rows are
+# replaced instead.
+compare_refusal_baseline() {
+    local expected="$WORK_DIR/refusals.expected"
+    local observed="$WORK_DIR/refusals.observed"
+    local kept="$WORK_DIR/refusals.kept"
+    sort "$REFUSALS" >"$observed"
+    touch "$REFUSAL_BASELINE"
+    awk -F '\t' -v seed="$SEED" '$1 == seed' "$REFUSAL_BASELINE" | sort >"$expected"
+    if [[ "$WRITE_REFUSAL_BASELINE" == "1" ]]; then
+        grep -v '^#' "$REFUSAL_BASELINE" | awk -F '\t' -v seed="$SEED" 'NF && $1 != seed' >"$kept" || true
+        {
+            printf '# Generator fuzz refusals on the fixed seeds: seed, case, leg. The gate\n'
+            printf '# fails on a refusal not listed. Rewrite with PGY_FUZZ_WRITE_REFUSAL_BASELINE=1.\n'
+            sort -t "$(printf '\t')" -k1,1n -k2,2n -k3,3 "$kept" "$observed"
+        } >"$REFUSAL_BASELINE.new"
+        mv "$REFUSAL_BASELINE.new" "$REFUSAL_BASELINE"
+        BASELINE_NOTE="baseline rewritten for seed $SEED"
+        return 0
+    fi
+    local added
+    added="$(comm -13 "$expected" "$observed")"
+    if [[ -n "$added" ]]; then
+        echo "[self-host-parity:fuzz-generator] refusals not in $REFUSAL_BASELINE (seed=$SEED):" >&2
+        printf '%s\n' "$added" >&2
+        cat "$WORK_DIR/refusal_reasons.txt" >&2
+        exit 1
+    fi
+    local gone
+    gone="$(comm -23 "$expected" "$observed" | grep -c . || true)"
+    BASELINE_NOTE="baseline matches"
+    [[ "$gone" -eq 0 ]] || BASELINE_NOTE="$gone baseline refusals now admitted; rewrite with PGY_FUZZ_WRITE_REFUSAL_BASELINE=1"
 }
 
 C_GEN="$WORK_DIR/backend_parity_generator_c"
@@ -328,8 +431,13 @@ run_generator "c" "$C_GEN" "$C_CORPUS_REL" \
     "$WORK_DIR/generator_c.stdout" "$WORK_DIR/generator_c.stderr"
 
 if [[ "$LLVM_AVAILABLE" -eq 0 ]]; then
-    echo "[self-host-parity:fuzz-generator] SKIP LLVM leg unavailable; C generator ok (seed=$SEED count=$COUNT)"
-    exit 0
+    if [[ "${PGY_FUZZ_ALLOW_MISSING_LLVM:-0}" == "1" ]]; then
+        echo "[self-host-parity:fuzz-generator] SKIP LLVM leg unavailable (PGY_FUZZ_ALLOW_MISSING_LLVM=1); C generator ok (seed=$SEED count=$COUNT)"
+        exit 0
+    fi
+    echo "[self-host-parity:fuzz-generator] LLVM generator compile failed" >&2
+    cat "$WORK_DIR/generator_llvm.compile.log" >&2
+    exit 1
 fi
 
 LLVM_GEN="$(resolve_native_bin "$LLVM_GEN")"
@@ -350,12 +458,29 @@ for ((i = 0; i < COUNT; i++)); do
 done
 
 if [[ "$RUN_ORACLE" == "1" ]]; then
+    REFUSALS="$WORK_DIR/refusals.tsv"
+    : >"$REFUSALS"
+    : >"$WORK_DIR/refusal_reasons.txt"
+    ALL_REFUSED=0
+    ORACLE_NOT_NATIVE_C=0
+    BASELINE_NOTE="no baseline"
     for ((i = 0; i < COUNT; i++)); do
         run_backend_case "$i" "$ROOT_DIR/$C_CORPUS_REL/f${i}.pgy"
     done
+    [[ -z "$REFUSAL_BASELINE" ]] || compare_refusal_baseline
+    composed="$(grep -c '"variant":9' "$ROOT_DIR/$C_CORPUS_REL/manifest.jsonl" || true)"
+    refused=""
+    for leg in "${LEGS[@]}"; do
+        refused="$refused $leg=$(awk -F '\t' -v leg="$leg" '$3 == leg' "$REFUSALS" | grep -c . || true)"
+    done
     sanitized="ASan+UBSan native/default C"
     [[ "$SANITIZE" == "1" ]] || sanitized="sanitizer legs off (PGY_FUZZ_SANITIZE=$SANITIZE)"
-    echo "[self-host-parity:fuzz-generator] generator + generated oracle ok on native/default C/LLVM, $sanitized (seed=$SEED count=$COUNT)"
+    echo "[self-host-parity:fuzz-generator] generator + generated oracle ok on native/default C/LLVM, $sanitized (seed=$SEED count=$COUNT composed=$composed; refused$refused; oracle not native C=$ORACLE_NOT_NATIVE_C; all legs refused=$ALL_REFUSED; $BASELINE_NOTE)"
+    if [[ -s "$WORK_DIR/refusal_reasons.txt" ]]; then
+        echo "[self-host-parity:fuzz-generator] refusals by leg and first diagnostic:"
+        sed -E 's/^case [0-9]+ //; s/[0-9]+/N/g' "$WORK_DIR/refusal_reasons.txt" \
+            | sort | uniq -c | sort -rn | head -n 20 || true
+    fi
 else
     echo "[self-host-parity:fuzz-generator] generator parity ok (seed=$SEED count=$COUNT)"
 fi

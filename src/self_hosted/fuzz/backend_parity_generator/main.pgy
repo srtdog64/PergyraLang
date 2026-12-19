@@ -8,6 +8,7 @@
 // manifest_owner.pgy.
 
 import "manifest_owner.pgy";
+import "composed_program_owner.pgy";
 
 func Die(message: String) -> Never {
     Log(Concat("FUZZ GENERATOR ERROR ", message));
@@ -290,6 +291,9 @@ func RenderProgram(index: Int, variant: Int) -> String {
     if variant == 7 {
         return RenderPredicateCursorCase(index, base, twist);
     }
+    if variant == 9 {
+        return ComposedRenderProgram(index);
+    }
     return RenderArrayParamCase(index, base, twist);
 }
 
@@ -317,7 +321,12 @@ func Main() -> Void {
 
     var i: Int = 0;
     while i < count {
-        var variant: Int = Random(9);
+        // Half the cases are composed (variant 9), half one of the nine
+        // fixed templates.
+        var variant: Int = Random(18);
+        if variant > 9 {
+            variant = 9;
+        }
         if i == 0 {
             variant = 7;
         }

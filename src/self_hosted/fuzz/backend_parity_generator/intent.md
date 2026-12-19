@@ -21,6 +21,14 @@ compiler remains the C implementation during beta closure.
   `if`, `while`, `for`, helper calls, boolean logic, arrays, array
   parameter/return flow, structs, plain slots, substring windows, and string
   output.
+- Half the cases are composed (`composed_program_owner.pgy`,
+  `composed_statement_owner.pgy`): statements drawn over the Array, String,
+  Array<String>, record and Int variables in scope, so copies, Clones,
+  records that take a local, self-rebinding and inout calls, nested loops
+  with break, continue and early return, and reads after each of them meet
+  in an order no template fixes. A route may refuse a composed case; the
+  parity gate counts that refusal and still compares every route that
+  admits it.
 - Failure is observable through a non-zero exit and a diagnostic line.
 
 ## Exclusions
