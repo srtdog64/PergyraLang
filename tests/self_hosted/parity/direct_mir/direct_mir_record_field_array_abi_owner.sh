@@ -210,8 +210,9 @@ done
 # Both returns hand the member-moved String Arrays to the result through a
 # builder call that returns its argument whole. A builder that also does
 # work proves no such hand-off, so the same retired facts stay refused.
-# Leak detection stays off: the caller's record locals leak on this route
-# with one direct return too (work list O5).
+# Leak detection stays off (work list O5). Among other leaks, Run hands
+# Finish a member read, `first.names`, which takes no result alias, and
+# Main's Array literal arguments are never released.
 name=direct_mir_string_array_wrapped_result_returns
 produce_mir "$name"
 native_run "$name"
@@ -230,6 +231,69 @@ for backend in c llvm; do
     [[ ! -e "$ROOT_DIR/$output" ]] || fail "$backend published the busy builder"
     grep -Fq 'stage=collection_ownership_transition' "$diagnostic" ||
         { cat "$diagnostic" >&2; fail "$backend did not reach the return hand-off proof"; }
+done
+
+# Finish moves the String Arrays out of its record formal, grows them through
+# an inout callee that adds only owned elements, and returns them in a
+# rebuilt record. The result takes the caller's backing: its proved-empty
+# leaves become owned, so the caller releases every element (LSan on). When
+# Seed's row claims borrowed elements instead, the grown leaf mixes element
+# classes and the caller's argument would keep a stale descriptor, so the
+# return stays refused.
+name=direct_mir_inout_grown_member_return
+cat > "$WORK_DIR/$name.pgy" <<'PGY'
+struct Names { let valid: Bool; let items: Array<String>; let notes: Array<String>; }
+
+func Seed() -> Names {
+    let items: Array<String> = [];
+    let notes: Array<String> = [];
+    return Names(true, items, notes);
+}
+
+func AddName(inout items: Array<String>, inout notes: Array<String>, at: Int) -> Void {
+    ArrayPushOwnedString(items, Concat("item", ToString(at)));
+    ArrayPush(notes, "note");
+}
+
+func Finish(set: Names) -> Names {
+    var items: Array<String> = set.items;
+    var notes: Array<String> = set.notes;
+    AddName(items, notes, 9);
+    return Names(set.valid, items, notes);
+}
+
+func Main() -> Void {
+    let seed: Names = Seed();
+    let done: Names = Finish(seed);
+    Log(ArrayLength(done.items));
+    Log(done.notes[0]);
+}
+PGY
+produce_mir "$name" "$WORK_REL/$name.pgy"
+printf '1\nnote\n' > "$WORK_DIR/$name.expected"
+for backend in c llvm; do project_and_run "$name" "$backend" 1; done
+"$PYTHON_BIN" - "$WORK_DIR/$name.mir.json" "$WORK_DIR/$name.borrowed-leaf.mir.json" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as source:
+    document = json.load(source)
+routine = next(row for row in document["routines"] if row["name"] == "Seed")
+row = next(row for row in routine["collection_ownership_facts"] if row["origin"] == "empty-literal")
+row.update(origin="borrowed-literal", element_ownership="borrowed-elements")
+with open(sys.argv[2], "w", encoding="utf-8") as output:
+    json.dump(document, output)
+PY
+for backend in c llvm; do
+    output="$WORK_REL/$name.borrowed-leaf.$backend"
+    diagnostic="$WORK_DIR/$name.borrowed-leaf.$backend.refusal"
+    if (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" \
+        "$WORK_REL/$name.borrowed-leaf.mir.json" -o "$output") >"$diagnostic" 2>&1; then
+        fail "$backend admitted owned growth over a borrowed String Array leaf"
+    fi
+    [[ ! -e "$ROOT_DIR/$output" ]] || fail "$backend published the borrowed-leaf growth"
+    grep -Fq 'no complete return retirement proof' "$diagnostic" ||
+        { cat "$diagnostic" >&2; fail "$backend did not reach the grown result recipe"; }
 done
 
 name=direct_mir_mixed_array_string_return

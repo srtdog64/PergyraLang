@@ -1,0 +1,288 @@
+// Member-moved String Arrays a routine grows and then returns. A copying push
+// on the local attaches its copy to the backing (kind 0). A direct call that
+// takes the local at a value-result String Array formal grows it in the
+// callee: kind 1 when that callee only adds owned elements, -1 when that is
+// unproved. The routine's result keeps the backing of the formal the local was
+// moved from, so the caller's argument recipe passes to the result.
+import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_op_code_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_expression_kind_id_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_array_mutation_kind_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_transition_fact_owner.pgy";
+import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_local_ref_identity_owner.pgy";
+import "../mir/local_ref_identity_owner.pgy";
+import "owned_storage_release_plan_owner.pgy";
+
+struct DirectMirOwnedReturnedMemberGrowth {
+    let routine: Int;
+    let local_row: Int;
+    let transition: Int;
+    let kind: Int;
+}
+
+func DirectMirOwnedReturnedMemberGrowths(ref plan: DirectMirScalarCfgGraphPlan
+) -> Array<DirectMirOwnedReturnedMemberGrowth> {
+    var growths: Array<DirectMirOwnedReturnedMemberGrowth> = [];
+    var row: Int = 0;
+    while row < ArrayLength(plan.program.collection_ownership.operation_ordinals) {
+        if plan.program.collection_ownership.operation_effect_kinds[row] ==
+            DirectMirCollectionOwnershipEffectBackingOwnedCopy() {
+            let operation: Int = plan.program.collection_ownership.operation_ordinals[row];
+            let routine: Int = DirectMirScalarCfgRoutinePartitionOperationOwner(plan.routines, operation);
+            let root: Int = plan.program.expressions.graph_roots[plan.program.operation_expression_rows[operation]];
+            let local_row: Int = plan.program.expressions.node_local_rows[plan.program.expressions.node_lefts[root]];
+            ArrayPush(growths, DirectMirOwnedReturnedMemberGrowth(routine, local_row,
+                DirectMirScalarProgramCollectionOwnershipTransitionRow(plan.program.collection_ownership, routine, local_row), 0));
+        }
+        row = row + 1;
+    }
+    var routine: Int = -1;
+    row = 0;
+    while row < ArrayLength(plan.program.collection_ownership.routine_ordinals) {
+        // Rows of one routine are adjacent; scan each returning routine once.
+        let owner: Int = plan.program.collection_ownership.routine_ordinals[row];
+        if owner != routine && owner >= 0 && owner < ArrayLength(plan.routines.operation_starts) &&
+            plan.program.collection_ownership.return_sources[row].node >= 0 {
+            routine = owner;
+            DirectMirOwnedRoutineCallGrowths(plan, routine, growths);
+        }
+        row = row + 1;
+    }
+    return growths;
+}
+
+func DirectMirOwnedRoutineReturnsTransitionRow(ref plan: DirectMirScalarCfgGraphPlan, routine: Int) -> Bool {
+    var row: Int = 0;
+    while row < ArrayLength(plan.program.collection_ownership.routine_ordinals) {
+        if plan.program.collection_ownership.routine_ordinals[row] == routine &&
+            plan.program.collection_ownership.return_sources[row].node >= 0 { return true; }
+        row = row + 1;
+    }
+    return false;
+}
+
+// Each returned transition row of the routine that a direct call passes to a
+// value-result String Array formal.
+func DirectMirOwnedRoutineCallGrowths(ref plan: DirectMirScalarCfgGraphPlan, routine: Int,
+    inout growths: Array<DirectMirOwnedReturnedMemberGrowth>) -> Void {
+    var operation: Int = plan.routines.operation_starts[routine];
+    let end: Int = operation + plan.routines.operation_counts[routine];
+    while operation < end {
+        let graph: Int = plan.program.operation_expression_rows[operation];
+        var node: Int = 0;
+        var node_end: Int = 0;
+        if graph >= 0 {
+            node = plan.program.expressions.graph_starts[graph];
+            node_end = node + plan.program.expressions.graph_counts[graph];
+        }
+        while node < node_end {
+            let callee: Int = plan.program.expressions.node_callable_rows[node];
+            if plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprDirectCall() &&
+                callee >= 0 && callee < ArrayLength(plan.routines.parameter_starts) {
+                let args: DirectMirScalarProgramArgumentView =
+                    DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+                var ordinal: Int = 0;
+                while args.valid && ordinal < args.count && ordinal < plan.routines.parameter_counts[callee] {
+                    let parameter: Int = plan.routines.parameter_starts[callee] + ordinal;
+                    let argument: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, ordinal);
+                    if plan.routines.parameter_carriages[parameter] == "value-result" &&
+                        plan.routines.parameter_types[parameter] == CompilerAbiLayoutArrayStringTypeName() &&
+                        argument >= 0 && plan.program.expressions.node_kinds[argument] == DirectMirScalarProgramExprLocal() {
+                        let local_row: Int = plan.program.expressions.node_local_rows[argument];
+                        let transition: Int = DirectMirScalarProgramCollectionOwnershipTransitionRow(
+                            plan.program.collection_ownership, routine, local_row);
+                        if transition >= 0 && plan.program.collection_ownership.return_sources[transition].node >= 0 {
+                            var kind: Int = -1;
+                            if DirectMirOwnedInoutFormalGrowsOwned(plan, callee, ordinal) { kind = 1; }
+                            ArrayPush(growths, DirectMirOwnedReturnedMemberGrowth(routine, local_row, transition, kind));
+                        }
+                    }
+                    ordinal = ordinal + 1;
+                }
+            }
+            node = node + 1;
+        }
+        operation = operation + 1;
+    }
+}
+
+func DirectMirOwnedFormalNodeCount(ref plan: DirectMirScalarCfgGraphPlan, graph: Int, ordinal: Int) -> Int {
+    if graph < 0 { return 0; }
+    var count: Int = 0;
+    var node: Int = plan.program.expressions.graph_starts[graph];
+    let end: Int = node + plan.program.expressions.graph_counts[graph];
+    while node < end {
+        if plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprParameter() &&
+            plan.program.expressions.node_parameter_ordinals[node] == ordinal { count = count + 1; }
+        node = node + 1;
+    }
+    return count;
+}
+
+// The callee only adds owned elements to the formal: each mutation of it is
+// a push with a sealed owned receipt (effect 1) or a copying push statement,
+// and no other node names it. Anything else leaves the growth unproved.
+func DirectMirOwnedInoutFormalGrowsOwned(ref plan: DirectMirScalarCfgGraphPlan, callee: Int, ordinal: Int) -> Bool {
+    var pushes: Int = 0;
+    var named: Int = 0;
+    var operation: Int = plan.routines.operation_starts[callee];
+    let end: Int = operation + plan.routines.operation_counts[callee];
+    while operation < end {
+        let kind: Int = plan.operation_kinds[operation];
+        let graph: Int = plan.program.operation_expression_rows[operation];
+        let secondary: Int = plan.program.operation_secondary_expression_rows[operation];
+        if DirectMirScalarProgramArrayMutationParameterTargetKind(kind) &&
+            plan.operation_left_locals[operation] == -1 && plan.operation_right_locals[operation] == ordinal {
+            if kind != DirectMirScalarCfgOpArrayStringValueResultPush() || DirectMirScalarProgramCollectionOwnershipOperationEffect(
+                    plan.program.collection_ownership, operation) != 1 { return false; }
+            pushes = pushes + 1;
+        }
+        if kind == DirectMirScalarCfgOpExpressionStatement() && graph >= 0 && secondary == -1 {
+            let root: Int = plan.program.expressions.graph_roots[graph];
+            let receiver: Int = plan.program.expressions.node_lefts[root];
+            if plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprArrayStringPushOwned() &&
+                receiver >= 0 && plan.program.expressions.node_kinds[receiver] == DirectMirScalarProgramExprParameter() &&
+                plan.program.expressions.node_parameter_ordinals[receiver] == ordinal {
+                pushes = pushes + 1;
+                named = named - 1;
+            }
+        }
+        named = named + DirectMirOwnedFormalNodeCount(plan, graph, ordinal) + DirectMirOwnedFormalNodeCount(plan, secondary, ordinal);
+        operation = operation + 1;
+    }
+    var block: Int = plan.routines.block_starts[callee];
+    let block_end: Int = block + plan.routines.block_counts[callee];
+    while block < block_end {
+        named = named + DirectMirOwnedFormalNodeCount(plan, plan.program.block_condition_expression_rows[block], ordinal) +
+            DirectMirOwnedFormalNodeCount(plan, plan.program.block_return_expression_rows[block], ordinal);
+        block = block + 1;
+    }
+    return pushes > 0 && named == 0;
+}
+
+// The member path of the formal the local was moved from.
+func DirectMirOwnedMemberMovePath(ref plan: DirectMirScalarCfgGraphPlan, routine: Int, local_row: Int) -> Array<Int> {
+    var path: Array<Int> = [];
+    var operation: Int = plan.routines.operation_starts[routine];
+    let end: Int = operation + plan.routines.operation_counts[routine];
+    while operation < end {
+        let value: Int = plan.operation_result_values[operation];
+        let graph: Int = plan.program.operation_expression_rows[operation];
+        if value >= 0 && plan.value_local_rows[value] == local_row && graph >= 0 &&
+            plan.operation_kinds[operation] == DirectMirScalarCfgOpExpressionDefinition() {
+            var reversed: Array<Int> = [];
+            var node: Int = plan.program.expressions.graph_roots[graph];
+            while node >= 0 && plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprLogicalRecordMember() {
+                ArrayPush(reversed, plan.program.expressions.node_member_ordinals[node]);
+                node = plan.program.expressions.node_lefts[node];
+            }
+            if node < 0 || plan.program.expressions.node_kinds[node] != DirectMirScalarProgramExprParameter() { return path; }
+            var field: Int = ArrayLength(reversed);
+            while field > 0 {
+                field = field - 1;
+                ArrayPush(path, reversed[field]);
+            }
+            return path;
+        }
+        operation = operation + 1;
+    }
+    return path;
+}
+
+// After the call every element at a grown leaf is owned only if the leaf the
+// caller passed was proved empty or already owned; any other leaf is refused.
+func DirectMirOwnedRecipeWithOwnedLeaf(inout release: DirectMirOwnedStorageReleasePlan,
+    recipe: Int, ref path: Array<Int>, depth: Int) -> Int {
+    var children: Array<Int> = [];
+    if recipe < 0 { return -1; }
+    if depth == ArrayLength(path) {
+        if release.types[recipe] != CompilerAbiLayoutArrayStringTypeName() ||
+            (release.modes[recipe] != 6 && !(release.modes[recipe] == 5 && release.empty_string_arrays[recipe])) { return -1; }
+        return DirectMirOwnedStorageReleaseAppend(release, 6, release.types[recipe], children);
+    }
+    if release.modes[recipe] != 4 || path[depth] < 0 || path[depth] >= release.child_counts[recipe] { return -1; }
+    var field: Int = 0;
+    while field < release.child_counts[recipe] {
+        var child: Int = release.children[release.child_starts[recipe] + field];
+        if field == path[depth] {
+            child = DirectMirOwnedRecipeWithOwnedLeaf(release, child, path, depth + 1);
+            if child < 0 { return -1; }
+        }
+        ArrayPush(children, child);
+        field = field + 1;
+    }
+    return DirectMirOwnedStorageReleaseAppend(release, 4, release.types[recipe], children);
+}
+
+// The recipe a call to an aliasing callee hands its result: the argument's
+// recipe with every proved callee growth applied at its member path.
+func DirectMirOwnedGrownResultRecipe(ref plan: DirectMirScalarCfgGraphPlan, callee: Int, recipe: Int,
+    inout release: DirectMirOwnedStorageReleasePlan) -> Int {
+    if recipe < 0 || callee < 0 || callee >= ArrayLength(plan.routines.operation_starts) ||
+        !DirectMirOwnedRoutineReturnsTransitionRow(plan, callee) { return recipe; }
+    var growths: Array<DirectMirOwnedReturnedMemberGrowth> = [];
+    DirectMirOwnedRoutineCallGrowths(plan, callee, growths);
+    var grown: Int = recipe;
+    for growth in growths {
+        let path: Array<Int> = DirectMirOwnedMemberMovePath(plan, callee, growth.local_row);
+        if growth.kind != 1 || ArrayLength(path) == 0 { return -1; }
+        grown = DirectMirOwnedRecipeWithOwnedLeaf(release, grown, path, 0);
+        if grown < 0 { return -1; }
+    }
+    return grown;
+}
+
+// A callee growth may move the argument's buffer, so its old descriptor must
+// never be released. Each call then binds the result to a local and passes a
+// defined value local at the aliased formal: that local's recipe becomes the
+// result's, or the caller is refused. Another call shape leaves the routine
+// without a result alias, and the argument stays blocked as before.
+func DirectMirOwnedGrownResultCallsBound(ref plan: DirectMirScalarCfgGraphPlan, routine: Int, ordinal: Int) -> Bool {
+    var bound: Int = 0;
+    var operation: Int = 0;
+    while operation < ArrayLength(plan.operation_kinds) {
+        let graph: Int = plan.program.operation_expression_rows[operation];
+        if graph >= 0 && plan.operation_result_values[operation] >= 0 &&
+            plan.operation_kinds[operation] == DirectMirScalarCfgOpExpressionDefinition() {
+            let root: Int = plan.program.expressions.graph_roots[graph];
+            let args: DirectMirScalarProgramArgumentView =
+                DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, root);
+            if plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprDirectCall() &&
+                plan.program.expressions.node_callable_rows[root] == routine && args.valid && ordinal < args.count {
+                let argument: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, ordinal);
+                let caller: Int = DirectMirScalarCfgRoutinePartitionOperationOwner(plan.routines, operation);
+                if argument >= 0 && caller >= 0 && plan.program.expressions.node_kinds[argument] == DirectMirScalarProgramExprLocal() {
+                    let row: Int = plan.program.expressions.node_local_rows[argument];
+                    if row >= 0 && plan.local_ref_kinds[row] == DirectMirScalarCfgLocalRefValue() &&
+                        SelfMirLocalRefParameterOrdinalForOwner(plan.local_ref_value_ids[row],
+                            plan.routines.source_syntax_ids[caller]) < 0 { bound = bound + 1; }
+                }
+            }
+        }
+        operation = operation + 1;
+    }
+    var calls: Int = 0;
+    var node: Int = 0;
+    while node < ArrayLength(plan.program.expressions.node_kinds) {
+        let kind: Int = plan.program.expressions.node_kinds[node];
+        if plan.program.expressions.node_callable_rows[node] == routine &&
+            (kind == DirectMirScalarProgramExprDirectCall() || kind == DirectMirScalarProgramExprDeclaredCallable()) {
+            calls = calls + 1;
+        }
+        node = node + 1;
+    }
+    return calls == bound;
+}
+
+// The argument a callee grew keeps its own release recipe: its descriptor is
+// stale after the call, so a result without a recipe cannot leave it there.
+func DirectMirOwnedGrownArgumentReleased(ref plan: DirectMirScalarCfgGraphPlan, call: Int, ordinal: Int,
+    ref local_recipes: Array<Int>) -> Bool {
+    let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, call);
+    if !args.valid || ordinal < 0 || ordinal >= args.count { return true; }
+    let argument: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, ordinal);
+    if argument < 0 || plan.program.expressions.node_kinds[argument] != DirectMirScalarProgramExprLocal() { return true; }
+    let row: Int = plan.program.expressions.node_local_rows[argument];
+    return row < 0 || row >= ArrayLength(local_recipes) || local_recipes[row] >= 0;
+}

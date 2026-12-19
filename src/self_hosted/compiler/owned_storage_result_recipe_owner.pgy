@@ -8,14 +8,11 @@ import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_local_ref_identity_owner.pgy
 import "../mir/local_ref_identity_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_array_int_combinator_owner.pgy";
 import "owned_moved_record_formal_owner.pgy";
+import "owned_returned_member_growth_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
 
 func DirectMirOwnedLocalFreshOrigin(inout origins: Array<Int>, node: Int) -> Bool {
-    var row: Int = 0;
-    while row < ArrayLength(origins) {
-        if origins[row] == node { return false; }
-        row = row + 1;
-    }
+    for origin in origins { if origin == node { return false; } }
     ArrayPush(origins, node); return true;
 }
 
@@ -176,12 +173,13 @@ func DirectMirOwnedStorageRecipe(ref plan: DirectMirScalarCfgGraphPlan,
             return moved;
         }
         if !arguments.valid || alias >= arguments.count { return -1; }
-        return DirectMirOwnedStorageRecipe(
+        // A callee that grows the returned backing changes its element class.
+        return DirectMirOwnedGrownResultRecipe(plan, callee, DirectMirOwnedStorageRecipe(
             plan, definitions, blocked, result_recipes,
             result_parameter_ordinals, moved_formals, routine,
             DirectMirScalarProgramArgumentViewAt(
                 plan.program.expressions, arguments, alias),
-            true, depth + 1, frames, origins, release);
+            true, depth + 1, frames, origins, release), release);
     }
     if kind == DirectMirScalarProgramExprParameter() {
         let ordinal: Int =

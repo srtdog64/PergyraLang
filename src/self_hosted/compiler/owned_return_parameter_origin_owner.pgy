@@ -1,6 +1,7 @@
 // The formal whose exact backing survives all result-producing exits.
 import "owned_storage_release_plan_owner.pgy";
 import "owned_storage_result_recipe_owner.pgy";
+import "owned_returned_member_growth_owner.pgy";
 import "owned_constructor_handoff_lifetime_owner.pgy";
 import "owned_member_replacement_owner.pgy";
 import "owned_collection_field_lifetime_owner.pgy";
@@ -359,6 +360,10 @@ func DirectMirOwnedResultLocalDefinitions(ref plan: DirectMirScalarCfgGraphPlan
     }
     return definitions;
 }
+// A routine that grows a member-moved local and returns it is checked as a
+// rebuild of one formal; the grown local must reach the result at the exact
+// member it was moved from. An unproved callee growth keeps the routine out of
+// result aliasing. Only an admitted alias records its discarded empty exits.
 func DirectMirOwnedResultParameterOrdinals(
     ref plan: DirectMirScalarCfgGraphPlan, inout empty_exits: Array<Int>
 ) -> Array<Int> {
@@ -368,49 +373,50 @@ func DirectMirOwnedResultParameterOrdinals(
         ArrayPush(ordinals, DirectMirOwnedResultParameterOrdinal(plan, routine));
         routine = routine + 1;
     }
-    var definitions: Array<Int> = [];
+    let growths: Array<DirectMirOwnedReturnedMemberGrowth> = DirectMirOwnedReturnedMemberGrowths(plan);
+    if ArrayLength(growths) == 0 { return ordinals; }
+    let definitions: Array<Int> = DirectMirOwnedResultLocalDefinitions(plan);
     var roots: Array<Int> = [];
+    var checked: Array<Int> = [];
+    while ArrayLength(roots) < ArrayLength(ordinals) {
+        ArrayPush(roots, -2);
+        ArrayPush(checked, 0);
+    }
     var carried_members: Array<Int> = [];
-    var checked: Array<Bool> = [];
-    var effect: Int = 0;
-    while effect < ArrayLength(plan.program.collection_ownership.operation_ordinals) {
-        if plan.program.collection_ownership.operation_effect_kinds[effect] ==
-            DirectMirCollectionOwnershipEffectBackingOwnedCopy() {
-            let operation: Int = plan.program.collection_ownership.operation_ordinals[effect];
-            routine = DirectMirScalarCfgRoutinePartitionOperationOwner(plan.routines, operation);
-            if routine >= 0 {
-                if ArrayLength(roots) == 0 {
-                    definitions = DirectMirOwnedResultLocalDefinitions(plan);
-                    var candidate: Int = 0;
-                    while candidate < ArrayLength(ordinals) {
-                        ArrayPush(roots, -2);
-                        ArrayPush(checked, false);
-                        candidate = candidate + 1;
-                    }
-                    while ArrayLength(carried_members) < ArrayLength(definitions) {
-                        ArrayPush(carried_members, -1);
-                    }
-                }
-                if !checked[routine] {
-                    let parameter: Int = DirectMirOwnedRebuiltResultParameter(
-                        plan, definitions, roots, carried_members, routine, empty_exits);
-                    ArraySet(ordinals, routine, parameter);
-                    ArraySet(checked, routine, true);
-                }
-                let graph: Int = plan.program.operation_expression_rows[operation];
-                let root: Int = plan.program.expressions.graph_roots[graph];
-                let receiver: Int = plan.program.expressions.node_lefts[root];
-                let local_row: Int = plan.program.expressions.node_local_rows[receiver];
-                let transition: Int = DirectMirScalarProgramCollectionOwnershipTransitionRow(
-                    plan.program.collection_ownership, routine, local_row);
-                if local_row < 0 || local_row >= ArrayLength(carried_members) || transition < 0 ||
-                    carried_members[local_row] < 0 || carried_members[local_row] !=
-                        plan.program.collection_ownership.return_sources[transition].node {
-                    ArraySet(ordinals, routine, -1);
-                }
+    while ArrayLength(carried_members) < ArrayLength(definitions) { ArrayPush(carried_members, -1); }
+    for unproved in growths {
+        if unproved.kind < 0 && unproved.routine >= 0 { ArraySet(checked, unproved.routine, -1); }
+    }
+    var discarded: Array<Int> = [];
+    var callee_grown: Array<Bool> = [];
+    while ArrayLength(callee_grown) < ArrayLength(ordinals) { ArrayPush(callee_grown, false); }
+    for growth in growths {
+        routine = growth.routine;
+        if routine >= 0 {
+            if growth.kind == 1 { ArraySet(callee_grown, routine, true); }
+            if checked[routine] == 0 {
+                ArraySet(ordinals, routine, DirectMirOwnedRebuiltResultParameter(
+                    plan, definitions, roots, carried_members, routine, discarded));
+                ArraySet(checked, routine, 1);
+            }
+            let local_row: Int = growth.local_row;
+            if checked[routine] < 0 || local_row < 0 || local_row >= ArrayLength(carried_members) ||
+                growth.transition < 0 || carried_members[local_row] < 0 || carried_members[local_row] !=
+                    plan.program.collection_ownership.return_sources[growth.transition].node {
+                ArraySet(ordinals, routine, -1);
             }
         }
-        effect = effect + 1;
+    }
+    routine = 0;
+    while routine < ArrayLength(checked) {
+        if checked[routine] == 1 && ordinals[routine] >= 0 && callee_grown[routine] &&
+            !DirectMirOwnedGrownResultCallsBound(plan, routine, ordinals[routine]) {
+            ArraySet(ordinals, routine, -1);
+        }
+        if checked[routine] == 1 && ordinals[routine] >= 0 {
+            DirectMirOwnedRebuiltResultParameter(plan, definitions, roots, carried_members, routine, empty_exits);
+        }
+        routine = routine + 1;
     }
     return ordinals;
 }
@@ -519,28 +525,29 @@ func DirectMirOwnedAttachedResultRetirementReady(
     inout retirements: Array<DirectMirOwnedFormalExitRetirement>
 ) -> Bool {
     var producers: Array<Bool> = [];
-    var row: Int = 0;
-    while row < ArrayLength(plan.program.collection_ownership.operation_ordinals) {
-        if plan.program.collection_ownership.operation_effect_kinds[row] ==
-            DirectMirCollectionOwnershipEffectBackingOwnedCopy() {
-            let operation: Int = plan.program.collection_ownership.operation_ordinals[row];
-            let routine: Int = DirectMirScalarCfgRoutinePartitionOperationOwner(plan.routines, operation);
-            let graph: Int = plan.program.operation_expression_rows[operation];
-            let root: Int = plan.program.expressions.graph_roots[graph];
-            let receiver: Int = plan.program.expressions.node_lefts[root];
-            let local_row: Int = plan.program.expressions.node_local_rows[receiver];
-            let transition: Int = DirectMirScalarProgramCollectionOwnershipTransitionRow(
-                plan.program.collection_ownership, routine, local_row);
-            if routine < 0 || result_parameters[routine] < 0 || transition < 0 ||
-                plan.program.collection_ownership.terminal_states[transition] != DirectMirCollectionOwnershipStateRetired() ||
+    // A routine only a callee grows attaches nothing to the backing: a caller
+    // that releases neither the argument nor the result only leaks.
+    var callee_grown: Array<Bool> = [];
+    while ArrayLength(callee_grown) < ArrayLength(result_parameters) { ArrayPush(callee_grown, false); }
+    let growths: Array<DirectMirOwnedReturnedMemberGrowth> = DirectMirOwnedReturnedMemberGrowths(plan);
+    for grown in growths {
+        if grown.kind == 1 && grown.routine >= 0 && result_parameters[grown.routine] >= 0 {
+            ArraySet(callee_grown, grown.routine, true);
+        }
+    }
+    for growth in growths {
+        let routine: Int = growth.routine;
+        if growth.kind == 0 && routine >= 0 { ArraySet(callee_grown, routine, false); }
+        if growth.kind == 0 || (routine >= 0 && result_parameters[routine] >= 0) {
+            if routine < 0 || result_parameters[routine] < 0 || growth.transition < 0 ||
+                plan.program.collection_ownership.terminal_states[growth.transition] != DirectMirCollectionOwnershipStateRetired() ||
                 !DirectMirOwnedResultCapturedHolderReady(plan, preserving,
-                    plan.program.collection_ownership.return_sources[transition], routine, local_row) {
+                    plan.program.collection_ownership.return_sources[growth.transition], routine, growth.local_row) {
                 return false;
             }
             while ArrayLength(producers) < ArrayLength(result_parameters) { ArrayPush(producers, false); }
             ArraySet(producers, routine, true);
         }
-        row = row + 1;
     }
     for write in field_writes {
         if write.by_value {
@@ -550,11 +557,13 @@ func DirectMirOwnedAttachedResultRetirementReady(
             }
             while ArrayLength(producers) < ArrayLength(result_parameters) { ArrayPush(producers, false); }
             ArraySet(producers, owner, true);
+            ArraySet(callee_grown, owner, false);
         }
     }
     for callee in owned_rebinds {
         while ArrayLength(producers) < ArrayLength(result_parameters) { ArrayPush(producers, false); }
         ArraySet(producers, callee, true);
+        ArraySet(callee_grown, callee, false);
     }
     if ArrayLength(producers) == 0 { return true; }
     var rebind_recipes: HashMap<String, Int> = MapNew();
@@ -609,7 +618,8 @@ func DirectMirOwnedAttachedResultRetirementReady(
                     }
                     rebound = MapGet(rebind_recipes, key);
                 }
-                if local_recipes[target] < 0 && !transferred[target] { return false; }
+                if local_recipes[target] < 0 && !transferred[target] && (!callee_grown[callee] ||
+                    DirectMirOwnedGrownArgumentReleased(plan, node, parameter, local_recipes)) { return false; }
                 if ArrayLength(discarded_entry_recipes) > 0 && discarded_entry_recipes[callee] != -2 {
                     if local_recipes[target] < 0 { return false; }
                     var recipe: Int = rebound;
