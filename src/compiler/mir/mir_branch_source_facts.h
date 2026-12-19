@@ -24,6 +24,10 @@ void mir_free_collection_ownership_facts(MIRRoutine *routine);
 const MIRCollectionOwnershipFact *mir_routine_collection_ownership_fact(
     const MIRRoutine *routine,
     uint32_t binding_syntax_id);
+/* Declared type of a local or parameter binding; NULL when the identity is
+ * unknown or names both. */
+const char *mir_collection_binding_type_name(const MIRRoutine *routine,
+                                             uint32_t binding_syntax_id);
 bool mir_validate_collection_ownership_facts(
     const MIRRoutine *routine,
     char **error_message);

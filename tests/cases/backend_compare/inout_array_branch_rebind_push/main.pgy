@@ -1,0 +1,22 @@
+// An inout Array parameter rebound on both branches joins at a PHI; ArrayPush,
+// ArraySet and an index read after the join reach the joined storage.
+func Touch(inout xs: Array<Int>, flip: Bool) -> Int {
+    if flip {
+        xs = Clone(xs);
+    } else {
+        xs = [9, 8, 7];
+    }
+    ArrayPush(xs, 5);
+    ArraySet(xs, 1, 6);
+    return xs[1] + ArrayLength(xs);
+}
+
+func Main() -> Int {
+    var a: Array<Int> = [1, 2];
+    Log(Touch(a, true));
+    Log(a[1]);
+    var b: Array<Int> = [1];
+    Log(Touch(b, false));
+    Log(b[0]);
+    return 0;
+}

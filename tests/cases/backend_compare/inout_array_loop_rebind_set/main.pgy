@@ -1,0 +1,19 @@
+// An inout Array parameter rebound in a loop joins at a PHI; the native LLVM
+// backend must still find it as an Array receiver for ArraySet after the loop.
+func Touch(inout xs: Array<Int>) -> Int {
+    var i: Int = 0;
+    while i < 2 {
+        xs = Clone(xs);
+        i = i + 1;
+    }
+    if ArrayLength(xs) > 0 {
+        ArraySet(xs, 0, 4);
+    }
+    return ArrayLength(xs);
+}
+
+func Main() -> Int {
+    var a: Array<Int> = [1, 2];
+    Log(Touch(a));
+    return 0;
+}

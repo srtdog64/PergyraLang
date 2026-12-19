@@ -1,6 +1,7 @@
 #ifdef PGY_LLVM_ENABLED
 
 #include "llvm_mir_local_emit_shared.h"
+#include "../../compiler/mir/mir_branch_source_facts.h"
 
 void
 llvm_emit_mir_local_allocas(const MIRRoutine *routine, LLVMGenCtx *ctx,
@@ -242,22 +243,23 @@ llvm_emit_mir_local_allocas(const MIRRoutine *routine, LLVMGenCtx *ctx,
                  * The declaring `let` registers its version when emitted; a
                  * version made by a reassignment under a branch or loop, or
                  * by the join PHI, takes the element type from its binding's
-                 * declared type here. */
+                 * declared type here. The binding may be a parameter: an
+                 * inout Array rebound in a loop joins at a PHI too. */
                 if (has_base_name && vars[var_count].alloca != NULL
                     && inst->binding_syntax_id != 0
                     && (inst->kind == MIR_INST_PHI
                         || inst->source_node_type == AST_ASSIGNMENT)) {
-                    const MIRSourceLocalType *binding_type =
-                        mir_routine_source_local_type_fact_by_binding_syntax_id(
+                    const char *binding_type_name =
+                        mir_collection_binding_type_name(
                             routine, inst->binding_syntax_id);
-                    LLVMTypeRef elem_type = binding_type != NULL
+                    LLVMTypeRef elem_type = binding_type_name != NULL
                         ? llvm_mir_local_elem_type_from_type_name(ctx,
-                            binding_type->type_name)
+                            binding_type_name)
                         : NULL;
                     char elem_name[256];
                     if (elem_type != NULL
                         && llvm_constructed_arg_name_copy(
-                            binding_type->type_name, 0, elem_name,
+                            binding_type_name, 0, elem_name,
                             sizeof(elem_name)))
                         llvm_register_array_var_binding(ctx, base_name,
                             vars[var_count].alloca, elem_type, elem_name, -1);

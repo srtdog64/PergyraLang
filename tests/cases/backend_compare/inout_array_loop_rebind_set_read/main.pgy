@@ -1,0 +1,21 @@
+// The set through the loop-joined inout Array is read back in the callee and
+// copied out to the caller.
+func Touch(inout xs: Array<Int>) -> Int {
+    var i: Int = 0;
+    while i < 2 {
+        xs = Clone(xs);
+        i = i + 1;
+    }
+    if ArrayLength(xs) > 0 {
+        ArraySet(xs, 0, 4);
+    }
+    Log(xs[0]);
+    return ArrayLength(xs);
+}
+
+func Main() -> Int {
+    var a: Array<Int> = [1, 2];
+    Log(Touch(a));
+    Log(a[0]);
+    return 0;
+}
