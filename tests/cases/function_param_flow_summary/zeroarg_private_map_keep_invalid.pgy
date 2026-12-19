@@ -1,0 +1,29 @@
+// The builder hands the String it stores to foreign code. The private map
+// store does not hide that external store: the builder's result frame stays
+// open and Render's required String relation still fails closed.
+extern "C" { func KeepText(text: String) -> Void; }
+
+func TableBuild() -> HashMap<String, Int> {
+    var first: HashMap<String, Int> = MapNew();
+    let key: String = Concat("k", "");
+    KeepText(key);
+    MapSet(first, key, 1);
+    return first;
+}
+
+func Lookup(facts: Array<String>) -> Bool {
+    let table: HashMap<String, Int> = TableBuild();
+    return MapHas(table, facts[0]);
+}
+
+func Render(facts: Array<String>) -> String {
+    let found: Bool = Lookup(facts);
+    return "x";
+}
+
+func Main() -> Int {
+    var facts: Array<String> = [];
+    ArrayPush(facts, "k");
+    Print(Render(facts));
+    return 0;
+}

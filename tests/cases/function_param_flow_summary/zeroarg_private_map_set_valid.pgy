@@ -1,0 +1,46 @@
+// A parameterless builder fills its own fresh HashMap and returns it inside
+// a struct. MapSet writes storage no caller holds, so the builder's result
+// stays closed and the caller's String result relation completes.
+struct CalleeTable {
+    names: Array<String>;
+    first: HashMap<String, Int>;
+}
+
+func CalleeName(index: Int) -> String {
+    if index == 0 { return "Print"; }
+    return Concat("Name", ToString(index));
+}
+
+func TableBuild() -> CalleeTable {
+    var names: Array<String> = [];
+    var index: Int = 0;
+    while index < 3 {
+        ArrayPush(names, CalleeName(index));
+        index = index + 1;
+    }
+    var first: HashMap<String, Int> = MapNew();
+    var row: Int = ArrayLength(names) - 1;
+    while row >= 0 {
+        MapSet(first, names[row], row);
+        row = row - 1;
+    }
+    MapSet(first, "k", 9);
+    return CalleeTable(names, first);
+}
+
+func Lookup(facts: Array<String>) -> Bool {
+    let table: CalleeTable = TableBuild();
+    return MapHas(table.first, facts[0]);
+}
+
+func Render(facts: Array<String>) -> String {
+    if Lookup(facts) { return Concat("found ", facts[0]); }
+    return "missing";
+}
+
+func Main() -> Int {
+    var facts: Array<String> = [];
+    ArrayPush(facts, "Name2");
+    Print(Render(facts));
+    return 0;
+}

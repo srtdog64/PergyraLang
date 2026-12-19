@@ -2760,6 +2760,47 @@ for name in (
         raise SystemExit(f"private Int store negative {name} lost its exact fail-closed relation")
 print("[function-param-flow-summary] private Int store relation failures: PASS")
 
+# A parameterless builder that fills its own fresh HashMap (MapNew, then
+# MapSet) keeps its result closed: the change writes storage no caller holds.
+# Before, the builder's no-store graph counted that MapSet as an output, the
+# caller's frame stayed incomplete, and Render's required String relation
+# failed closed with no file and no named cause. The builder stays a store
+# when it hands the stored String to foreign code or rebinds the map local
+# first. Render then still fails closed, and the refusal names the
+# incomplete Lookup frame and the file both stand in.
+map_cases = root / "tests/cases/function_param_flow_summary"
+source = map_cases / "zeroarg_private_map_set_valid.pgy"
+checked = subprocess.run(
+    [pgy, "--native-pipeline", "--mir-json", "--error-format=json", str(source)],
+    stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30.0, check=False)
+if checked.returncode != 0 or b'"pgy.mir.v1"' not in checked.stdout:
+    sys.stderr.buffer.write(checked.stderr)
+    raise SystemExit("private map store positive lost MIR admission")
+for name, site, lookup in (
+    ("zeroarg_private_map_keep_invalid", (19, 6), (14, 6)),
+    ("zeroarg_private_map_rebind_invalid", (21, 6), (16, 6)),
+):
+    source = map_cases / (name + ".pgy")
+    checked = subprocess.run(
+        [pgy, "--native-pipeline", "--mir-json", "--error-format=json", str(source)],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30.0, check=False)
+    output = (checked.stdout + checked.stderr).decode(errors="replace")
+    try:
+        diagnostics = json.loads(output)
+    except json.JSONDecodeError:
+        raise SystemExit(f"private map store negative {name} lost structured diagnostics: {output}")
+    errors = [row for row in diagnostics if isinstance(row, dict) and row.get("severity") == "error"] if isinstance(diagnostics, list) else []
+    cause = re.search(r"; first incomplete backing frame: parameter 'facts' of 'Lookup' \((.+):(\d+):(\d+)\)$",
+                      errors[0].get("message", "")) if len(errors) == 1 else None
+    if (checked.returncode != 1 or checked.stdout or len(errors) != 1 or
+            not required_backing_refusal(errors[0], source) or "code" in errors[0] or
+            (errors[0].get("location", {}).get("line"), errors[0].get("location", {}).get("column")) != site or
+            cause is None or os.path.realpath(cause.group(1)) != os.path.realpath(str(source)) or
+            (int(cause.group(2)), int(cause.group(3))) != lookup):
+        sys.stderr.buffer.write(checked.stderr)
+        raise SystemExit(f"private map store negative {name} lost its named fail-closed relation: {output}")
+print("[function-param-flow-summary] private map store relation: PASS")
+
 # This original full-program falsifier intentionally keeps ClaimSlot, Release
 # and invocation after the rejected Make definition. Native error recovery can
 # leave those later locals unbound. Only this independently observed case uses

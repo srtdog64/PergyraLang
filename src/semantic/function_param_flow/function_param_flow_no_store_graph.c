@@ -147,6 +147,50 @@ bool function_param_flow_locals_record(FunctionParamFlowProgramPointIndex *index
         if (!function_param_flow_locals_record(index, function_param_flow_claim_child(node, i))) return false;
     return true;
 }
+/* A HashMap, Set, List or Queue change whose receiver is this routine's own
+ * fresh collection: an annotated local whose initializer is the stdlib
+ * constructor of its type (the empty collection binding) and that no
+ * assignment in the routine rebinds. The change writes storage no caller
+ * holds, as a private Array push does. Any later sharing of that local is a
+ * call, store or return this walk reaches by itself. Every other actual must
+ * be a value the change copies: a physical scalar, or a String the call
+ * only borrows. */
+static bool function_param_flow_private_collection_change(SemanticContext *ctx,
+    const FunctionParamFlowProgramPointIndex *index, ASTNode *call)
+{
+    size_t stored = 0;
+    ASTNode *receiver = ast_call_arg_count(call) == 0 ? NULL : ast_call_argument(call, 0);
+    if (!semantic_param_publication_checked_collection_change(ctx, call, &stored) ||
+        receiver == NULL || receiver->type != AST_IDENTIFIER || index->claims == NULL ||
+        !semantic_param_publication_checked_argument(ctx, call, 0)) return false;
+    uint32_t binding = semantic_param_publication_binding(ctx, receiver);
+    if (binding == 0 || binding != ast_identifier_binding_syntax_id(receiver)) return false;
+    bool fresh = false;
+    for (size_t i = 0; i < index->local_count; i++)
+        if (index->local_ids[i] == binding && index->local_definitions[i] != NULL &&
+            ast_node_stable_id(index->local_definitions[i]) == binding &&
+            semantic_param_publication_empty_collection_binding(ctx, index->local_definitions[i])) fresh = true;
+    if (!fresh) return false;
+    /* The sealed claims cover the whole body. A rebinding anywhere, or an
+     * assignment target this rule cannot read, keeps the change a store. */
+    for (size_t c = 0; c < index->claims->count; c++) {
+        const FunctionParamFlowIndexClaim *row = &index->claims->rows[c];
+        if (row->shape != AST_ASSIGNMENT) continue;
+        ASTNode *target = row->node == NULL ? NULL : ast_assignment_target(row->node);
+        if (target != NULL && (target->type == AST_MEMBER_ACCESS || target->type == AST_ARRAY_ACCESS)) continue;
+        if (target == NULL || target->type != AST_IDENTIFIER ||
+            ast_identifier_binding_syntax_id(target) == binding) return false;
+    }
+    for (size_t p = 1; p < ast_call_arg_count(call); p++) {
+        ASTNode *arg = ast_call_argument(call, p);
+        SemanticPublishedValue value = semantic_param_publication_value(ctx, arg);
+        if (!semantic_param_publication_checked_argument(ctx, call, p) || !value.ok || value.meta) return false;
+        if (semantic_param_publication_value_is_physical_scalar(ctx, arg)) continue;
+        if (!type_equals(value.type, TYPE_STRING) ||
+            !semantic_param_publication_argument_borrowed_for_call(ctx, call, p)) return false;
+    }
+    return true;
+}
 bool function_param_flow_mutable_output_required(SemanticContext *ctx, ASTNode *decl, FunctionParamFlowProgramPointIndex *index, ASTNode *node)
 {
     if (node == NULL) return false;
@@ -189,6 +233,12 @@ bool function_param_flow_mutable_output_required(SemanticContext *ctx, ASTNode *
             for (size_t p = 0; p < ast_call_arg_count(node); p++)
                 if (!semantic_param_publication_checked_argument(ctx, node, p) ||
                     function_param_flow_mutable_output_required(ctx, decl, index, ast_call_argument(node, p))) return true;
+            return false;
+        }
+        if (function_param_flow_private_collection_change(ctx, index, node)) {
+            index->private_local_stores = true;
+            for (size_t p = 0; p < ast_call_arg_count(node); p++)
+                if (function_param_flow_mutable_output_required(ctx, decl, index, ast_call_argument(node, p))) return true;
             return false;
         }
         if (!semantic_param_publication_value_call_target(ctx, node) &&
