@@ -1,27 +1,20 @@
 # Generator fuzz refusals on the fixed seeds: seed, case, leg. The gate
 # fails on a refusal not listed. Rewrite with PGY_FUZZ_WRITE_REFUSAL_BASELINE=1.
-1	2	default-c
-1	2	default-llvm
 1	2	native-c
 1	2	native-llvm
+1	5	default-c
 1	5	default-llvm
 1	5	native-c
 1	5	native-llvm
 1	6	native-c
 1	6	native-llvm
-42	1	default-llvm
 42	1	native-c
 42	1	native-llvm
 42	2	native-c
 42	2	native-llvm
 42	5	default-c
 42	5	default-llvm
-42	7	default-c
-42	7	default-llvm
-42	8	default-llvm
-1001	2	default-llvm
 1001	2	native-c
 1001	2	native-llvm
-1001	3	default-llvm
 1001	9	default-c
 1001	9	default-llvm
