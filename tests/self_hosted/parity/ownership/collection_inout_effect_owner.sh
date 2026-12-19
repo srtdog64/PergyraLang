@@ -538,7 +538,6 @@ sha256sum "$SOURCE_PROBE" "$IDENTITY_PROBE" "$CONSTRUCTOR_PROBE" "$EVENT_PROBE" 
     "${BASH_SOURCE[0]}" \
     tests/registry/builtin_argument_retention_registry_smoke.sh >"$WORK/owners.sha256"
 sha256sum tests/self_hosted/parity/ownership/collection_map_payload_written_root_owner.sh >>"$WORK/owners.sha256"
-sha256sum tests/self_hosted/parity/ownership/collection_copy_field_owner.sh >>"$WORK/owners.sha256"
 ACTUAL_INPUT="$FIXTURES/callable_table_from_artifact_release_probe.pgy"
 sha256sum "${INPUTS[@]}" "$FIXTURES/inout_index_identity_input.pgy" \
     "$FIXTURES/own_storage_identity_input.pgy" "$FIXTURES/own_storage_foreign_identity_input.pgy" "$FIXTURES/own_event_order_identity_input.pgy" \
