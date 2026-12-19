@@ -51,6 +51,10 @@
 #   error leaves rebuilt in the return's specialization on native C, native
 #   LLVM and default C; a Result with another error type is refused by the
 #   native checker and by default C code generation.
+# - Two for-each loops over Arrays may reuse one loop name in one scope. The
+#   default C route declared each loop's collection temporary in the
+#   enclosing block, so the second loop redeclared it and the C compiler
+#   stopped. A break or continue in such a loop leaves only that loop.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -813,4 +817,41 @@ PGY
 expect_values intent-participant-alias "$WORK_REL/intent_participant_alias.pgy" \
     '1' native-c native-llvm default-c
 
-echo "[$LABEL] reserved-word escape, Long Abs/Min/Max, nested builtin arguments, try on an explicit Result, DirWalk inside PGY_IO_ROOT, a zone made only of apply rows, a hosted func in a within subject, an intent called inside an action, a typed child intent step, a zone built inside an action above its declaration, a step participant named apart from its slot and the capability gate on Print, Now and Random agree with native C, and an out-of-range Long literal, a mismatched try error type, a nested intent cycle and a struct constructor missing a field are refused: PASS"
+cat >"$WORK_DIR/foreach_reused_loop_name.pgy" <<'PGY'
+func Main() -> Int {
+    let a: Array<Int> = [1, 2];
+    let b: Array<Int> = [3];
+    var t: Int = 0;
+    for id in a {
+        t = t + id;
+    }
+    for id in b {
+        t = t + id * 10;
+    }
+    Log(t);
+    return 0;
+}
+PGY
+expect_values foreach-reused-loop-name "$WORK_REL/foreach_reused_loop_name.pgy" \
+    '33' native-c native-llvm default-c default-llvm
+cat >"$WORK_DIR/foreach_reused_loop_name_exit.pgy" <<'PGY'
+func Main() -> Int {
+    let a: Array<Int> = [1, 2, 3];
+    var t: Int = 0;
+    for id in a {
+        if id == 3 { break; }
+        t = t + id;
+    }
+    for id in a {
+        if id == 1 { continue; }
+        t = t + id * 10;
+    }
+    Log(t);
+    return 0;
+}
+PGY
+expect_values foreach-reused-loop-name-exit \
+    "$WORK_REL/foreach_reused_loop_name_exit.pgy" \
+    '53' native-c native-llvm default-c default-llvm
+
+echo "[$LABEL] reserved-word escape, Long Abs/Min/Max, nested builtin arguments, try on an explicit Result, DirWalk inside PGY_IO_ROOT, a zone made only of apply rows, a hosted func in a within subject, an intent called inside an action, a typed child intent step, a zone built inside an action above its declaration, a step participant named apart from its slot, two for-each loops with one loop name in one scope and the capability gate on Print, Now and Random agree with native C, and an out-of-range Long literal, a mismatched try error type, a nested intent cycle and a struct constructor missing a field are refused: PASS"
