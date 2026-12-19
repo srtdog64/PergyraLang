@@ -80,3 +80,4 @@ the one it replaces. OPEN files wait for the user.
 | 2026-12-10 | [The fixed DRV-2 input carries the new LocalRefs](2026-12-10_fixed_drv2_input_carries_local_refs.md) | in force |
 | 2026-12-10 | [Bind repeated scans to scoped reuse first, then close SoT rows](2026-12-10_scoped_reuse_before_sot_closure.md) | in force |
 | 2026-12-12 | [Regenerate fixed DRV-2 MIR with exact Intent call clauses](2026-12-12_fixed_drv2_intent_clause_mir.md) | in force |
+| 2026-12-19 | [Which typed read for the compiler's own large input files?](2026-12-19_open_typed_read_for_compiler_artifacts.md) | OPEN |
