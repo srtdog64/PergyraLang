@@ -199,8 +199,12 @@ type_check_let_decl(ASTNode *node, SemanticContext *ctx)
                        && type_is_constructed_named(decl_type, "DeviceSlot")) {
                 init_type = decl_type;
             }
-            if (!slot_transfer_compatible(init_type, decl_type))
-                require_assignable(init_type, decl_type, init, ctx);
+            if (!slot_transfer_compatible(init_type, decl_type)) {
+                if (init != NULL && (init->line != 0 || init->column != 0))
+                    require_assignable(init_type, decl_type, init, ctx);
+                else
+                    require_assignable(init_type, decl_type, node, ctx);
+            }
         }
     } else if (init != NULL) {
         /* Infer type from initializer */

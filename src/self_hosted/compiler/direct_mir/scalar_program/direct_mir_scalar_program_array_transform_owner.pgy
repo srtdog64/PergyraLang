@@ -53,7 +53,9 @@ func DirectMirScalarProgramArrayTransformNodeReady(
     return abi.ok && facts.node_runtime_call_abi_ids[node] == abi.runtime_call_abi_id &&
         left >= 0 && left < node && facts.node_rights[node] == -1 &&
         facts.node_types[left] == facts.node_types[node] &&
-        facts.node_kinds[left] == DirectMirScalarProgramExprLocal() &&
+        (facts.node_kinds[left] == DirectMirScalarProgramExprLocal() ||
+         (facts.node_kinds[left] == DirectMirScalarProgramExprLogicalRecordMember() &&
+          facts.node_member_ordinals[left] >= 0)) &&
         facts.node_local_rows[node] == -1 && facts.node_parameter_ordinals[node] == -1 &&
         facts.node_member_ordinals[node] == -1 && facts.node_callable_rows[node] == -1 &&
         facts.node_literals[node] == "" &&

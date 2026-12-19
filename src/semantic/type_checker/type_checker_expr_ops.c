@@ -261,16 +261,6 @@ type_check_binary(ASTNode *expr, SemanticContext *ctx)
                 "Cannot compare '%s' and '%s'",
                 type_name_or_unknown(left), type_name_or_unknown(right));
         }
-        if (left == TYPE_STRING && right == TYPE_STRING &&
-            op != TOKEN_EQUAL && op != TOKEN_NOT_EQUAL) {
-            semantic_error_with_hints(ctx,
-                PGY_CODE_SEM_BINOP_TYPE_MISMATCH,
-                PGY_CAUSE_BINOP_OPERAND_TYPES,
-                PGY_FIX_ALIGN_OPERAND_TYPES_OR_OVERLOAD,
-                expr,
-                "String has no ordering comparison: only '==' and '!=' compare String values; '<', '<=', '>' and '>=' are defined for numeric operands and declared operator overloads");
-            return TYPE_UNKNOWN;
-        }
         return TYPE_BOOL;
     }
 

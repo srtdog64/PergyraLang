@@ -411,5 +411,18 @@ pgy_string_equals(const char *a, const char *b)
 ;
 #endif
 
+PGY_RT_DECL int
+pgy_string_compare(const char *a, const char *b)
+
+#ifndef PGY_RUNTIME_DECLS_ONLY
+{
+    if (a == NULL) a = "";
+    if (b == NULL) b = "";
+    return strcmp(a, b);
+}
+#else
+;
+#endif
+
 
 #endif /* PGY_RUNTIME_STRING_BUILTIN_INLINE_H */

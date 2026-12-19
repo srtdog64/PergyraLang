@@ -22,6 +22,32 @@ func SubView(s: String, start: Int, len: Int) -> StrView
     return StrView(s, StringLength(s), start, len);
 }
 
+// Measure a String once, then read one byte (0..255) or -1 outside the window.
+func CharCodeAt(s: String, i: Int) -> Int
+{
+    return CharCode(s, StringLength(s), i);
+}
+
+// Measure a String once, then copy the one-character window at i ("" outside).
+func CharAt(s: String, i: Int) -> String
+{
+    return CharAtN(s, StringLength(s), i);
+}
+
+// Read one byte at a view-relative index without measuring the source again.
+func ViewCharCode(v: StrView, i: Int) -> Int
+{
+    if i < 0 || i >= v.length { return -1; }
+    return CharCode(v.source, v.sourceLength, v.start + i);
+}
+
+// Copy one character at a view-relative index without measuring the source.
+func ViewCharAt(v: StrView, i: Int) -> String
+{
+    if i < 0 || i >= v.length { return ""; }
+    return CharAtN(v.source, v.sourceLength, v.start + i);
+}
+
 // View over the whole string.
 func ViewOf(s: String) -> StrView
 {

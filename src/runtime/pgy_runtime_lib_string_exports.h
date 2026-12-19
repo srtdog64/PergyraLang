@@ -283,4 +283,12 @@ bool pgy_string_equals(const char *a, const char *b)
         b = "";
     return strcmp(a, b) == 0;
 }
+int pgy_string_compare(const char *a, const char *b)
+{
+    if (a == NULL)
+        a = "";
+    if (b == NULL)
+        b = "";
+    return strcmp(a, b);
+}
 #include "pgy_runtime_lib_string_split_exports.h"

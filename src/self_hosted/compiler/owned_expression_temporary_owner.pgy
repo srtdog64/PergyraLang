@@ -10,8 +10,7 @@ func DirectMirOwnedStringObserverResultType(kind: Int) -> String {
     if kind == DirectMirScalarProgramExprPrintString() { return "Void"; }
     if DirectMirScalarProgramConcatBackedFreshStringExpressionKind(kind) || kind == DirectMirScalarProgramExprRegionConcatString() { return "String"; }
     if kind == DirectMirScalarProgramExprStringLength() || kind == DirectMirScalarProgramExprStringIndexOf() { return "Int"; }
-    if kind == DirectMirScalarProgramExprStringContains() || kind == DirectMirScalarProgramExprEqualString() ||
-        kind == DirectMirScalarProgramExprNotEqualString() { return "Bool"; }
+    if kind == DirectMirScalarProgramExprStringContains() || kind == DirectMirScalarProgramExprEqualString() || kind == DirectMirScalarProgramExprNotEqualString() || kind == DirectMirScalarProgramExprLessString() || kind == DirectMirScalarProgramExprLessEqualString() || kind == DirectMirScalarProgramExprGreaterString() || kind == DirectMirScalarProgramExprGreaterEqualString() { return "Bool"; }
     if kind == DirectMirScalarProgramExprFloatingParse() { return "Float"; } return "";
 }
 

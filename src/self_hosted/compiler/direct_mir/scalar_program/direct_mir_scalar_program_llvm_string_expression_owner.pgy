@@ -36,8 +36,8 @@ func DirectMirScalarProgramLlvmStringExpressionAt(
         DirectMirScalarProgramLlvmStringWindowExpressionAt(
             kind, result, left, arguments, runtime);
     if window.matched { return window; }
-    if kind == DirectMirScalarProgramExprEqualString() ||
-            kind == DirectMirScalarProgramExprNotEqualString() {
+    if kind == DirectMirScalarProgramExprEqualString() || kind == DirectMirScalarProgramExprNotEqualString() || kind == DirectMirScalarProgramExprLessString() ||
+            kind == DirectMirScalarProgramExprLessEqualString() || kind == DirectMirScalarProgramExprGreaterString() || kind == DirectMirScalarProgramExprGreaterEqualString() {
         if !CompilerRuntimeCallAbiStringCompareFactReady(
                 runtime.string_compare) {
             return DirectMirScalarProgramLlvmStringExpression(
@@ -49,9 +49,7 @@ func DirectMirScalarProgramLlvmStringExpressionAt(
                     left, Concat(", ptr ", Concat(right, ")\n"))))))));
         let compared: String = Concat(result, ".bool");
         var predicate: String = "ne";
-        if kind == DirectMirScalarProgramExprEqualString() {
-            predicate = "eq";
-        }
+        if kind == DirectMirScalarProgramExprEqualString() { predicate = "eq"; } else if kind == DirectMirScalarProgramExprLessString() { predicate = "slt"; } else if kind == DirectMirScalarProgramExprLessEqualString() { predicate = "sle"; } else if kind == DirectMirScalarProgramExprGreaterString() { predicate = "sgt"; } else if kind == DirectMirScalarProgramExprGreaterEqualString() { predicate = "sge"; }
         output = Concat(output, Concat("  ", Concat(compared,
             Concat(" = icmp ", Concat(
                 predicate,

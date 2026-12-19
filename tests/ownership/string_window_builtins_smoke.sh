@@ -59,4 +59,4 @@ for backend in c llvm; do
     echo "[string-window] backend=$backend ok"
 done
 
-echo "[string-window] string-window builtins + StrView ok (SubstringWithLen/Sub*/Sub*WithLen/CharAtN/StrView)"
+echo "[string-window] string-window builtins + StrView ok (SubstringWithLen/Sub*/Sub*WithLen/CharAtN/StrView/CharCodeAt/CharAt/ViewCharCode/ViewCharAt)"

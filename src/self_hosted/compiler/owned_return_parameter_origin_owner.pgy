@@ -36,6 +36,10 @@ func DirectMirOwnedResultForwardingGraph(
             kind != DirectMirScalarProgramExprLogicalAnd() &&
             kind != DirectMirScalarProgramExprLogicalOr() &&
             kind != DirectMirScalarProgramExprEqualString() &&
+            kind != DirectMirScalarProgramExprLessString() &&
+            kind != DirectMirScalarProgramExprLessEqualString() &&
+            kind != DirectMirScalarProgramExprGreaterString() &&
+            kind != DirectMirScalarProgramExprGreaterEqualString() &&
             kind != DirectMirScalarProgramExprLongLiteral() &&
             kind != DirectMirScalarProgramExprFloatLiteral() &&
             kind != DirectMirScalarProgramExprStringLiteral() &&

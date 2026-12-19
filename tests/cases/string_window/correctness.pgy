@@ -36,6 +36,11 @@ func Main() -> Void {
         let v: StrView = SubView(s, i, 8);
         if ViewIndexOf(v, "o") != SubIndexOf(s, i, 8, "o") { fails = fails + 1; }
         if ViewToString(v) != Substring(s, i, 8) { fails = fails + 1; }
+        // The measured helpers match the explicit-extent builtins.
+        if CharCodeAt(s, i) != CharCode(s, n, i) { fails = fails + 1; }
+        if CharAt(s, i) != CharAtN(s, n, i) { fails = fails + 1; }
+        if ViewCharCode(v, 3) != CharCode(s, n, i + 3) { fails = fails + 1; }
+        if ViewCharAt(v, 3) != CharAtN(s, n, i + 3) { fails = fails + 1; }
         i = i + 1;
     }
     // edge cases
@@ -49,6 +54,11 @@ func Main() -> Void {
     if SubstringWithLen(s, n, n - 3, 99) != Substring(s, n - 3, 99) { fails = fails + 1; }
     if CharAtN(s, n, 0 - 1) != "" { fails = fails + 1; }
     if CharAtN(s, n, 9999) != "" { fails = fails + 1; }
+    if CharCodeAt(s, n) != (0 - 1) { fails = fails + 1; }
+    if CharAt(s, n) != "" { fails = fails + 1; }
+    let edge_view: StrView = SubView(s, 4, 5);
+    if ViewCharCode(edge_view, 5) != (0 - 1) { fails = fails + 1; }
+    if ViewCharAt(edge_view, 5) != "" { fails = fails + 1; }
     if ViewLength(SubView(s, 4, 5)) != 5 { fails = fails + 1; }
     if fails == 0 { Log("ALL OK"); } else { Log("FAILS=" + ToString(fails)); }
 }

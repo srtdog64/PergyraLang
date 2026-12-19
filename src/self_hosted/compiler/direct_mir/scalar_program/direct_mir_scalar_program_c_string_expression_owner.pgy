@@ -19,18 +19,16 @@ func DirectMirScalarProgramCStringExpression(
     let window: Option<String> = DirectMirScalarProgramCStringWindowExpression(
         kind, left, arguments, runtime);
     if IsSome(window) { return window; }
-    if kind == DirectMirScalarProgramExprEqualString() ||
-            kind == DirectMirScalarProgramExprNotEqualString() {
-        if !CompilerRuntimeCallAbiStringCompareFactReady(
-                runtime.string_compare) {
-            Die("direct MIR scalar program string compare ABI is invalid");
-        }
-        let value: String = Concat("(", Concat(
-            runtime.string_compare.symbol, Concat("(", Concat(
-                left, Concat(", ", Concat(right, ")"))))));
-        if kind == DirectMirScalarProgramExprEqualString() {
-            return Some(Concat(value, " == 0)"));
-        }
+    if kind == DirectMirScalarProgramExprEqualString() || kind == DirectMirScalarProgramExprNotEqualString() || kind == DirectMirScalarProgramExprLessString() ||
+            kind == DirectMirScalarProgramExprLessEqualString() || kind == DirectMirScalarProgramExprGreaterString() || kind == DirectMirScalarProgramExprGreaterEqualString() {
+        if !CompilerRuntimeCallAbiStringCompareFactReady(runtime.string_compare) { Die("direct MIR scalar program string compare ABI is invalid"); }
+        let value: String = Concat("(", Concat(runtime.string_compare.symbol, Concat("(", Concat(left, Concat(", ", Concat(right, ")"))))));
+        if kind == DirectMirScalarProgramExprEqualString() { return Some(Concat(value, " == 0)")); }
+        if kind == DirectMirScalarProgramExprNotEqualString() { return Some(Concat(value, " != 0)")); }
+        if kind == DirectMirScalarProgramExprLessString() { return Some(Concat(value, " < 0)")); }
+        if kind == DirectMirScalarProgramExprLessEqualString() { return Some(Concat(value, " <= 0)")); }
+        if kind == DirectMirScalarProgramExprGreaterString() { return Some(Concat(value, " > 0)")); }
+        if kind == DirectMirScalarProgramExprGreaterEqualString() { return Some(Concat(value, " >= 0)")); }
         return Some(Concat(value, " != 0)"));
     }
     if kind == DirectMirScalarProgramExprRegionConcatString() {

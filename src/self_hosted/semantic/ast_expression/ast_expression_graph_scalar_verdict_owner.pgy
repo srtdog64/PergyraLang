@@ -131,15 +131,6 @@ func SemanticExpressionGraphNumericOperandError(
         (left == "Float" || left == "Double") {
         return SemanticError1("modulo_operand_not_integer", "actual", left);
     }
-    if left == "String" && right == "String" &&
-        (kind == AstExpressionNodeLess() ||
-         kind == AstExpressionNodeLessEqual() ||
-         kind == AstExpressionNodeGreater() ||
-         kind == AstExpressionNodeGreaterEqual()) {
-        return SemanticError1(
-            "string_order_compare_unsupported", "actual", left
-        );
-    }
     let left_numeric: Bool = SemanticArithmeticOperandType(left);
     let right_numeric: Bool = SemanticArithmeticOperandType(right);
     if kind >= AstExpressionNodeAdd() && kind <= AstExpressionNodeModulo() {

@@ -3,6 +3,7 @@ func DirectMirScalarProgramExprStringLiteral() -> Int { return 5; }
 func DirectMirScalarProgramExprToStringSignedInteger() -> Int { return 14; }
 func DirectMirScalarProgramExprEqualString() -> Int { return 15; }
 func DirectMirScalarProgramExprNotEqualString() -> Int { return 16; }
+func DirectMirScalarProgramExprLessString() -> Int { return 207; } func DirectMirScalarProgramExprLessEqualString() -> Int { return 208; } func DirectMirScalarProgramExprGreaterString() -> Int { return 209; } func DirectMirScalarProgramExprGreaterEqualString() -> Int { return 210; }
 func DirectMirScalarProgramExprConcatString() -> Int { return 17; }
 func DirectMirScalarProgramExprToUpperString() -> Int { return 18; }
 func DirectMirScalarProgramExprToLowerString() -> Int { return 19; }
@@ -22,9 +23,4 @@ func DirectMirScalarProgramExprRegionConcatString() -> Int { return 159; }
 // These two normalized expressions share the StringConcat runtime ABI.  The
 // complete fresh-String classification lives with the full expression-kind
 // registry because it also spans String window, host-I/O and collection kinds.
-func DirectMirScalarProgramConcatBackedFreshStringExpressionKind(
-    kind: Int
-) -> Bool {
-    return kind == DirectMirScalarProgramExprConcatString() ||
-        kind == DirectMirScalarProgramExprStringClone();
-}
+func DirectMirScalarProgramConcatBackedFreshStringExpressionKind(kind: Int) -> Bool { return kind == DirectMirScalarProgramExprConcatString() || kind == DirectMirScalarProgramExprStringClone(); }

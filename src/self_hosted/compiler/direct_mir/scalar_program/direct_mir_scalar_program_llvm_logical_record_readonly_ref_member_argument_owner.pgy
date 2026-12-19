@@ -5,6 +5,7 @@ import "../scalar_cfg/direct_mir_scalar_cfg_routine_partition_fact_owner.pgy";
 import "direct_mir_scalar_program_typed_record_member_path_owner.pgy";
 import "direct_mir_scalar_program_llvm_logical_record_owner.pgy";
 import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_array_transform_owner.pgy";
 
 func DirectMirScalarProgramLlvmLogicalRecordMemberCallArgument(
     ref expressions: DirectMirScalarProgramExpressionSet,
@@ -73,7 +74,8 @@ func DirectMirScalarProgramLlvmCollectionLeftAddress(
         let ordinal: Int = expressions.node_parameter_ordinals[left];
         address = DirectMirScalarProgramLlvmCollectionParameterMutationAddress(
             routines, routines.parameter_starts[routine] + ordinal, ordinal);
-    } else if expressions.node_kinds[node] == DirectMirScalarProgramExprArrayStringPushOwned() &&
+    } else if (expressions.node_kinds[node] == DirectMirScalarProgramExprArrayStringPushOwned() ||
+            DirectMirScalarProgramArrayTransformKind(expressions.node_kinds[node])) &&
             expressions.node_kinds[left] == DirectMirScalarProgramExprLogicalRecordMember() {
         return DirectMirScalarProgramLlvmLogicalRecordMemberCallArgument(
             expressions, routines, logical_record, routine, left, result);

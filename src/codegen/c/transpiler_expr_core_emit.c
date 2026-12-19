@@ -122,6 +122,20 @@ transpiler_binary_operation(ASTNode *expr, TranspilerCtx *ctx,
         }
     }
 
+    if (op_type == TOKEN_LESS || op_type == TOKEN_LESS_EQUAL
+        || op_type == TOKEN_GREATER || op_type == TOKEN_GREATER_EQUAL) {
+        const char *lt = infer_expression_type_name(ctx, left_expr);
+        const char *rt = infer_expression_type_name(ctx, right_expr);
+        if ((lt != NULL && strcmp(lt, "String") == 0)
+            || (rt != NULL && strcmp(rt, "String") == 0)) {
+            const char *comparison = op_type == TOKEN_LESS ? "<" :
+                op_type == TOKEN_LESS_EQUAL ? "<=" :
+                op_type == TOKEN_GREATER ? ">" : ">=";
+            return strdup_fmt("(pgy_string_compare(%s, %s) %s 0)",
+                left, right, comparison);
+        }
+    }
+
     {
         const char *lt = infer_expression_type_name(ctx, left_expr);
         char lt_buf[128];

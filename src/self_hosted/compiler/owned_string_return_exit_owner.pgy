@@ -62,10 +62,10 @@ func DirectMirOwnedStringReturnExitGraphs(ref plan: DirectMirScalarCfgGraphPlan,
         var node: Int = start;
         while node < end {
             let kind: Int = plan.program.expressions.node_kinds[node];
-            let reads: Bool = kind == DirectMirScalarProgramExprStringLength() ||
-                kind == DirectMirScalarProgramExprStringContains() || kind == DirectMirScalarProgramExprEqualString() ||
-                kind == DirectMirScalarProgramExprNotEqualString() || kind == DirectMirScalarProgramExprStringIndexOf() ||
-                kind == DirectMirScalarProgramExprPrintString() || DirectMirScalarProgramFreshStringExpressionKind(kind);
+            let reads: Bool = kind == DirectMirScalarProgramExprStringLength() || kind == DirectMirScalarProgramExprStringContains() || kind == DirectMirScalarProgramExprEqualString() || kind == DirectMirScalarProgramExprNotEqualString() ||
+                kind == DirectMirScalarProgramExprStringIndexOf() || kind == DirectMirScalarProgramExprLessString() || kind == DirectMirScalarProgramExprLessEqualString() || kind == DirectMirScalarProgramExprGreaterString() ||
+                kind == DirectMirScalarProgramExprGreaterEqualString() || kind == DirectMirScalarProgramExprPrintString() ||
+                DirectMirScalarProgramFreshStringExpressionKind(kind);
             var operands: Array<Int> = [plan.program.expressions.node_lefts[node], plan.program.expressions.node_rights[node]];
             let view: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
             if !view.valid { Die("owned String return exit operand identity is invalid"); }

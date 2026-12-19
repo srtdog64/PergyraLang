@@ -49,5 +49,8 @@ func DirectMirScalarProgramCollectionExpressionKindFact(
         return DirectMirScalarProgramExpressionKindFact(
             true, kind, CompilerAbiLayoutBoolTypeName(), "");
     }
+    if source_kind == AstExpressionNodeLess() || source_kind == AstExpressionNodeLessEqual() || source_kind == AstExpressionNodeGreater() || source_kind == AstExpressionNodeGreaterEqual() {
+        var kind: Int = DirectMirScalarProgramExprLessString(); if source_kind == AstExpressionNodeLessEqual() { kind = DirectMirScalarProgramExprLessEqualString(); } else if source_kind == AstExpressionNodeGreater() { kind = DirectMirScalarProgramExprGreaterString(); } else if source_kind == AstExpressionNodeGreaterEqual() { kind = DirectMirScalarProgramExprGreaterEqualString(); }
+        return DirectMirScalarProgramExpressionKindFact(true, kind, CompilerAbiLayoutBoolTypeName(), ""); }
     return invalid;
 }

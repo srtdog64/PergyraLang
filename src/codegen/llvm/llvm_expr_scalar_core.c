@@ -528,6 +528,31 @@ llvm_emit_binary(ASTNode *node, LLVMGenCtx *ctx)
             "LLVM string comparison could not lower/coerce operands");
     }
 
+    if ((op_type == TOKEN_LESS || op_type == TOKEN_LESS_EQUAL
+         || op_type == TOKEN_GREATER || op_type == TOKEN_GREATER_EQUAL)
+        && (left_type == ctx->type_i8ptr || right_type == ctx->type_i8ptr)) {
+        LLVMFuncEntry *fn = llvm_required_scalar_runtime_function(ctx, node,
+            "string ordering comparison", "pgy_string_compare");
+        if (left_type != ctx->type_i8ptr)
+            left = llvm_coerce_value_to_string(left, ctx);
+        if (right_type != ctx->type_i8ptr)
+            right = llvm_coerce_value_to_string(right, ctx);
+        if (fn != NULL && left != NULL && right != NULL
+            && LLVMTypeOf(left) == ctx->type_i8ptr
+            && LLVMTypeOf(right) == ctx->type_i8ptr) {
+            LLVMValueRef args[] = { left, right };
+            LLVMValueRef compared = LLVMBuildCall2(ctx->builder, fn->fn_type,
+                fn->fn, args, 2, llvm_tmp_name(ctx));
+            LLVMIntPredicate predicate = op_type == TOKEN_LESS ? LLVMIntSLT :
+                op_type == TOKEN_LESS_EQUAL ? LLVMIntSLE :
+                op_type == TOKEN_GREATER ? LLVMIntSGT : LLVMIntSGE;
+            return LLVMBuildICmp(ctx->builder, predicate, compared,
+                LLVMConstInt(ctx->type_i32, 0, 0), llvm_tmp_name(ctx));
+        }
+        return llvm_scalar_expr_error(ctx, node,
+            "LLVM string ordering comparison could not lower/coerce operands");
+    }
+
     return llvm_emit_scalar_binary_values(node, op_type, left, right,
         left_expr, right_expr, ctx);
 }

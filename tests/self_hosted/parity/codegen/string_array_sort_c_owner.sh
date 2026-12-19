@@ -88,6 +88,42 @@ func Main() -> Void {
 }
 PGY
 
+program string_order_compare <<'PGY'
+func Main() -> Void {
+    let a: String = "apple";
+    let b: String = "banana";
+    Log(ToString(a < b));
+    Log(ToString(a <= b));
+    Log(ToString(a > b));
+    Log(ToString(a >= b));
+    Log(ToString(a == b));
+    Log(ToString(a != b));
+    Log(ToString("" < "a"));
+    Log(ToString("ab" < "abc"));
+    Log(ToString("abc" < "ab"));
+    Log(ToString("Z" < "a"));
+    Log(ToString("a" < "a"));
+    Log(ToString("a" <= "a"));
+    Log(ToString("b" >= "a"));
+    Log(ToString("b" > "a"));
+}
+PGY
+
+program diag_let_mismatch <<'PGY'
+func Main() -> Void {
+    let x: Int = "text";
+    Log(f"x={x}");
+}
+PGY
+
+program diag_condition_cascade <<'PGY'
+func Main() -> Void {
+    if 1 + "x" {
+        Log("x");
+    }
+}
+PGY
+
 flags_for() {
     case "$1" in
         native-c) flags=(--native-pipeline --backend=c) ;;
@@ -146,9 +182,23 @@ matches_native() {
 }
 
 for name in member_names_sorted member_names_sorted_then_read member_items_sorted; do
-    matches_native "$name"
+    matches_native "$name" "native-c native-llvm default-c default-llvm"
 done
 matches_native local_names_sorted "native-c native-llvm default-c default-llvm"
+matches_native string_order_compare "native-c native-llvm default-c default-llvm"
 
-echo "[$LABEL] sorts of an Array<String> record member and a local print native C's output" \
-    "on native LLVM and default C; the local also on default LLVM; default C clean under ASan: PASS"
+diag_check() {
+    local name="$1" expected="$2"
+    (cd "$ROOT_DIR" && env -u PGY_NATIVE_PIPELINE "$PGY" "$WORK_REL/$name.pgy" \
+        --native-pipeline --backend=c -o "$WORK_REL/$name.exe") \
+        >"$WORK_DIR/$name.diag" 2>&1 && fail "$name was accepted"
+    [[ "$(grep -c '^\[ERROR\]' "$WORK_DIR/$name.diag")" == "1" ]] ||
+        { cat "$WORK_DIR/$name.diag" >&2; fail "$name did not emit exactly one error"; }
+    grep -Fq "$expected" "$WORK_DIR/$name.diag" ||
+        { cat "$WORK_DIR/$name.diag" >&2; fail "$name lost its diagnostic position"; }
+}
+diag_check diag_let_mismatch "[ERROR] 7:9 - Type mismatch"
+diag_check diag_condition_cascade "[ERROR] 7:10 - Type mismatch in binary operation"
+
+echo "[$LABEL] String sort and ordering comparisons print native C's output on native" \
+    "LLVM and default C/LLVM; default C clean under ASan; one positioned error per bad expression: PASS"

@@ -60,6 +60,10 @@ func DirectMirArrayStringElementLoanLeavesStatement(
             kind == DirectMirScalarProgramExprStringIndexOf() ||
             kind == DirectMirScalarProgramExprEqualString() ||
             kind == DirectMirScalarProgramExprNotEqualString() ||
+            kind == DirectMirScalarProgramExprLessString() ||
+            kind == DirectMirScalarProgramExprLessEqualString() ||
+            kind == DirectMirScalarProgramExprGreaterString() ||
+            kind == DirectMirScalarProgramExprGreaterEqualString() ||
             DirectMirScalarProgramFreshStringExpressionKind(kind);
         let arguments: DirectMirScalarProgramArgumentView =
             DirectMirScalarProgramArgumentViewFromNode(expressions, node);

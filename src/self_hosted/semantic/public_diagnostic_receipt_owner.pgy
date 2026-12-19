@@ -345,13 +345,6 @@ func SemanticPublicDiagnosticIdentityForOwnedCode(
             "align-operand-types-or-overload"
         );
     }
-    if code == "string_order_compare_unsupported" {
-        return SemanticPublicDiagnosticIdentity(
-            true,
-            "semantic:binop:operand_types",
-            "align-operand-types-or-overload"
-        );
-    }
     if code == "modulo_operand_not_integer" {
         return SemanticPublicDiagnosticIdentity(
             true,

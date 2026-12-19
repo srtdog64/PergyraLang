@@ -398,6 +398,33 @@ func RewriteSemanticBinaryOperationTracked(
             Die("tagged enum equality requires a variant tag operand");
         }
     }
+    if kind == AstExpressionNodeLess() ||
+        kind == AstExpressionNodeLessEqual() ||
+        kind == AstExpressionNodeGreater() ||
+        kind == AstExpressionNodeGreaterEqual() {
+        let left_type: Option<String> = CodegenExpressionTypeFromGraph(
+            graph, left_id, env
+        );
+        let right_type: Option<String> = CodegenExpressionTypeFromGraph(
+            graph, right_id, env
+        );
+        if !IsSome(left_type) || !IsSome(right_type) {
+            Die("semantic ordering operand type fact is missing");
+        }
+        if UnwrapOption(left_type) == "String" ||
+            UnwrapOption(right_type) == "String" {
+            var comparison: String = " < 0)";
+            if kind == AstExpressionNodeLessEqual() { comparison = " <= 0)"; } else if kind == AstExpressionNodeGreater() { comparison = " > 0)"; } else if kind == AstExpressionNodeGreaterEqual() { comparison = " >= 0)"; }
+            return CodegenCExpressionTextOwned(
+                owned_fragments, Concat("(", Concat(
+                StringRuntimeCStringCompareFn(), Concat(
+                    "(", Concat(left, Concat(
+                        ", ", Concat(right, Concat(")", comparison))
+                    ))
+                )
+            )));
+        }
+    }
     if kind == AstExpressionNodeIndex() {
         return CodegenCExpressionTextOwned(
             owned_fragments, RewriteSemanticIndex(

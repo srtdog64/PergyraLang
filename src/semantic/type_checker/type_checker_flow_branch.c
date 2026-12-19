@@ -128,6 +128,7 @@ FlowFlags
 type_check_if_stmt_flow(ASTNode *node, SemanticContext *ctx,
                         LoopFlowState *loop_flow)
 {
+    size_t cond_diagnostic_base = ctx->diagnostic_count;
     Type *cond = flow_normalize_type(
         type_check_expression(ast_if_condition(node), ctx));
     uint32_t effect_base = ctx->current_function_effects;
@@ -164,7 +165,8 @@ type_check_if_stmt_flow(ASTNode *node, SemanticContext *ctx,
     for (size_t i = 0; strings_joined && i < base.deferred_string_count; i++)
         call_release_heads[i] = UINT32_MAX;
 
-    if (!type_equals(cond, TYPE_BOOL)) {
+    if (!type_equals(cond, TYPE_BOOL) &&
+        ctx->diagnostic_count == cond_diagnostic_base) {
         semantic_error_with_hints(ctx, PGY_CODE_SEM_TYPE_MISMATCH,
             PGY_CAUSE_CONDITION_NON_BOOL, PGY_FIX_CONVERT_CONDITION_TO_BOOL,
             node,
@@ -347,9 +349,11 @@ type_check_match_stmt_flow(ASTNode *node, SemanticContext *ctx,
         }
 
         if (ast_match_case_guard(mc) != NULL) {
+            size_t guard_diagnostic_base = ctx->diagnostic_count;
             Type *guard_type = flow_normalize_type(
                 type_check_expression(ast_match_case_guard(mc), ctx));
-            if (!type_equals(guard_type, TYPE_BOOL)) {
+            if (!type_equals(guard_type, TYPE_BOOL) &&
+                ctx->diagnostic_count == guard_diagnostic_base) {
                 semantic_error_with_hints(ctx, PGY_CODE_SEM_TYPE_MISMATCH,
                     PGY_CAUSE_CONDITION_NON_BOOL,
                     PGY_FIX_CONVERT_CONDITION_TO_BOOL,

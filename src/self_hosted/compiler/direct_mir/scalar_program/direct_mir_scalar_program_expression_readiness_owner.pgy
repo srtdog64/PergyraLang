@@ -197,10 +197,9 @@ func DirectMirScalarProgramExpressionNodeReady(
         kind == DirectMirScalarProgramExprSubtractLong();
     let bool_binary: Bool = kind == DirectMirScalarProgramExprLogicalAnd() ||
         kind == DirectMirScalarProgramExprLogicalOr();
-    let string_binary: Bool = kind == DirectMirScalarProgramExprEqualString() ||
-        kind == DirectMirScalarProgramExprNotEqualString() ||
-        kind == DirectMirScalarProgramExprConcatString() ||
-        kind == DirectMirScalarProgramExprRegionConcatString();
+    let string_binary: Bool = kind == DirectMirScalarProgramExprEqualString() || kind == DirectMirScalarProgramExprNotEqualString() ||
+        kind == DirectMirScalarProgramExprLessString() || kind == DirectMirScalarProgramExprLessEqualString() || kind == DirectMirScalarProgramExprGreaterString() || kind == DirectMirScalarProgramExprGreaterEqualString() ||
+        kind == DirectMirScalarProgramExprConcatString() || kind == DirectMirScalarProgramExprRegionConcatString();
     if (!int_binary && !long_binary && !bool_binary && !string_binary) ||
         left < 0 || right < 0 ||
         local_binding != -1 || param != -1 || literal != "" || callable != -1 {

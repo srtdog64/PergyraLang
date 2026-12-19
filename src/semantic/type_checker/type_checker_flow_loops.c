@@ -381,9 +381,11 @@ type_check_while_loop_flow(ASTNode *node, SemanticContext *ctx)
         if (ast_while_body(node) != NULL && semantic_param_publication_pending(ctx) &&
             !semantic_param_publication_record_execution(ctx, ast_while_body(node), false))
             semantic_error(ctx, node, "Unreachable loop body publication failed");
+        size_t cond_diagnostic_base = ctx->diagnostic_count;
         Type *cond = flow_normalize_type(
             type_check_expression(ast_while_condition(node), ctx));
-        if (!type_equals(cond, TYPE_BOOL)) {
+        if (!type_equals(cond, TYPE_BOOL) &&
+            ctx->diagnostic_count == cond_diagnostic_base) {
             semantic_error_with_hints(ctx,
                 PGY_CODE_SEM_TYPE_MISMATCH,
                 PGY_CAUSE_CONDITION_NON_BOOL,
@@ -462,9 +464,11 @@ type_check_while_loop_flow(ASTNode *node, SemanticContext *ctx)
         loop_flow.loop_scope = ctx->scope;
         restore_resource_states(&entry);
         ctx->current_function_effects = effect_base;
+        size_t cond_diagnostic_base = ctx->diagnostic_count;
         Type *cond = flow_normalize_type(
             type_check_expression(ast_while_condition(node), ctx));
-        if (!type_equals(cond, TYPE_BOOL)) {
+        if (!type_equals(cond, TYPE_BOOL) &&
+            ctx->diagnostic_count == cond_diagnostic_base) {
             semantic_error_with_hints(ctx,
                 PGY_CODE_SEM_TYPE_MISMATCH,
                 PGY_CAUSE_CONDITION_NON_BOOL,
