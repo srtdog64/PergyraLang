@@ -1,0 +1,37 @@
+struct CallableShape {
+    ok: Bool;
+    parameter_types: Array<String>;
+    return_type: String;
+}
+func Invalid() -> CallableShape {
+    let parameters: Array<String> = [];
+    return CallableShape(false, parameters, "");
+}
+func Shape(seed: String, good: Bool, count: Int) -> CallableShape {
+    var parameters: Array<String> = [];
+    if !good { return Invalid(); }
+    var i: Int = 0;
+    while i < count {
+        ArrayPushOwnedString(parameters, Concat(seed, "?"));
+        i = i + 1;
+    }
+    return CallableShape(true, parameters, Concat(seed, "!"));
+}
+func OptionalResult(seed: String, good: Bool, count: Int) -> Option<String> {
+    let callable: CallableShape = Shape(seed, good, count);
+    if callable.ok { return Some(callable.return_type); }
+    return None;
+}
+func Classify(seed: String, good: Bool, count: Int) -> String {
+    let out: Option<String> = OptionalResult(seed, good, count);
+    if IsSome(out) { return UnwrapOption(out); }
+    return "none";
+}
+func Main() -> Int {
+    var results: Array<String> = [];
+    ArrayPush(results, Classify("x", true, 2));
+    ArrayPush(results, Classify("y", true, 0));
+    ArrayPush(results, Classify("z", false, 2));
+    Print(StringJoin(results, ","));
+    return 0;
+}
