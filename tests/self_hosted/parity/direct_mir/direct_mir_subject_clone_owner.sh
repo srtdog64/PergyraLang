@@ -3,7 +3,10 @@
 # cell takes a copy of each field (a String field through its Clone), so the
 # copy, the original and a zone slot built from a copy change independently.
 # A zone copy owns fresh slot cells and copies an active outcome payload.
-# Both direct backends print native's output and retire the copied backing.
+# An Intent step copies the participant into its placed slot, chosen by slot
+# identity among two subject slots, and writes it back; the other slot keeps
+# its value. Both direct backends print native's output and retire the copied
+# backing.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -45,6 +48,8 @@ project() {
 for source in tests/self_hosted/fixtures/direct_mir_subject_clone.pgy \
     tests/self_hosted/fixtures/direct_mir_zone_clone_option.pgy \
     tests/self_hosted/fixtures/direct_mir_intent_state_writeback.pgy \
+    tests/concept_semantics/intent_predicates/header_success_placement_exact.pgy \
+    tests/concept_semantics/intent_predicates/header_success_placement_unique.pgy \
     tests/self_hosted/fixtures/direct_mir_ambiguous_intent_child_clause.pgy \
     tests/self_hosted/fixtures/direct_mir_intent_child_clauses.pgy; do
     name="$(basename "$source" .pgy)"

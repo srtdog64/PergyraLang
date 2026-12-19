@@ -3809,9 +3809,9 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   uses the declared layout and active-variant copy recipe for String and
   supported Option fields. Each copied field owns its region until replacement
   or frame exit. Readers retain independent snapshots for their frame.
-  The kernel gate checks placement and the subject/zone gate exercises the
-  complete writeback. Extra phases and payload returns crossing the reader's
-  frame require further admission evidence.
+  `direct_mir_subject_clone_owner.sh` checks slot choice and the complete
+  writeback on C and LLVM. Extra phases and payload returns crossing the
+  reader's frame require further admission evidence.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_logical_record_option_expression_kind_owner.pgy`,
   `direct_mir_scalar_program_logical_record_option_builtin_signature_owner.pgy`,
   `direct_mir_scalar_program_logical_record_option_expression_readiness_owner.pgy`,
