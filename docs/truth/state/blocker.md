@@ -1,7 +1,7 @@
 # Current blocker
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-17 KST. Published revision and CI are in [main](main.md).
+Checked 2026-12-19 KST. Published revision and CI are in [main](main.md).
 Every remaining item is in the [V1 work list](../../agent_work_directives/v1_remaining_work_2026-12-05.md).
 
 ## Ownership automation
@@ -14,10 +14,10 @@ Every remaining item is in the [V1 work list](../../agent_work_directives/v1_rem
   its allocation; the
   [directive](../../agent_work_directives/drv2_string_result_ownership_2026-12-13.md)
   moves that copy to the producer (work list O4).
-- Past that push, readiness 28 (Array storage release lifetime) logs 72
-  failure sites in a scratch census of the fixed input: argument
-  exclusivity, aggregate handoff to the `StorageRetire` routines, released
-  bindings.
+- Past that push, readiness 28 (Array storage release) logs 33 sites in a
+  scratch census of the fixed input, 72 before the [release paths](../evidence/2026-12-19_readiness28_release_paths.md):
+  29 record arguments to retiring formals and 4 `inout` field moves
+  ([directive](../../agent_work_directives/drv2_array_storage_release_2026-12-19.md)).
 - Publishing an owned Option payload through a subsequent return remains
   open; nested clauses and `on` writeback run on both general targets.
 - Return provenance has two owners: native's parameter-flow summary in the
@@ -46,10 +46,7 @@ Every remaining item is in the [V1 work list](../../agent_work_directives/v1_rem
 - Default C keeps programs with declarations on the round trip; the general
   emitter refuses 35 of them, in eleven missing facts, and admits the same
   15 stress positives ([record](../evidence/2026-12-17_general_route_stress_admission.md#sweep)).
-- A by-value formal of a payload enum holding storage is refused on both
-  general backends (`owned array result has no fresh or transferred storage
-  owner`): the self-host MIR has no parameter flow summary (work list O4).
-  Seven gates no push CI job runs fail; [gates](gates.md) lists them.
+- Seven gates no push CI job runs fail; [gates](gates.md) lists them.
 - `selfhost.semantic_artifact_admission` remains ACTIVE and eleven rows
   remain BRIDGE. The work list names the item each one closes with. The
   four native IR spine rows wait for the

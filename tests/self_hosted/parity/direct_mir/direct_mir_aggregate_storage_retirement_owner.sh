@@ -4,9 +4,9 @@
 # the callee retires, and no registered aggregate routine retires all of its
 # record's Arrays, so no program can run that release. Both backends refuse,
 # at storage release lifetime admission and without publishing an artifact,
-# a program that carries the registered AST-arena owners, a caller that hands
-# over a produced aggregate, and a caller that hands over a fresh aggregate
-# the callee only partly retires.
+# a caller that hands over a produced aggregate and a caller that hands over
+# a fresh aggregate the callee only partly retires. A program that only
+# carries the owners has no such caller, so this rule does not decide it.
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 source "$ROOT_DIR/tests/pgy_binary_path_helpers.sh"
@@ -25,15 +25,6 @@ mkdir -p "$WORK_DIR"
 rm -rf "${WORK_DIR:?}"/*
 
 OWNER_IMPORT='import "../../../src/self_hosted/mir/ast_arena_storage_lifetime_owner.pgy";'
-cat >"$WORK_DIR/carried.pgy" <<PGY
-$OWNER_IMPORT
-
-func Main() -> Int {
-    let kept: Array<Int> = [4, 5];
-    Log(ArrayLength(kept) + 21);
-    return 0;
-}
-PGY
 cat >"$WORK_DIR/produced_caller.pgy" <<PGY
 $OWNER_IMPORT
 
@@ -61,7 +52,7 @@ func Main() -> Int {
 }
 PGY
 
-for name in carried produced_caller partial_fresh_caller; do
+for name in produced_caller partial_fresh_caller; do
     (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$WORK_REL/$name.pgy" -o "$WORK_REL/$name.mir.json") \
         >"$WORK_DIR/$name.producer.log" 2>&1 ||
         { tail -3 "$WORK_DIR/$name.producer.log" >&2; fail "$name: MIR production failed"; }
@@ -79,4 +70,4 @@ for name in carried produced_caller partial_fresh_caller; do
     done
 done
 
-echo "[$LABEL] PASS: carried owners, a produced-aggregate caller and a partial fresh caller refused at storage release lifetime admission on C and LLVM"
+echo "[$LABEL] PASS: a produced-aggregate caller and a partial fresh caller refused at storage release lifetime admission on C and LLVM"

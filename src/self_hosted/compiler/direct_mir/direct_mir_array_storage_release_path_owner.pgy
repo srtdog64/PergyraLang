@@ -1,0 +1,83 @@
+// Where an Array storage release runs on the routine CFG relative to the
+// uses of its binding: a use after the release, and the blocks from which a
+// path reaches it.
+import "direct_mir_storage_binding_use_owner.pgy";
+import "scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+
+func DirectMirArrayStorageAfterDropReady(ref plan: DirectMirScalarCfgGraphPlan,
+    drop_operation: Int, binding: Int, parameter: Bool, routine: Int,
+    creation: Int) -> Bool {
+    let first: Int = DirectMirScalarCfgRoutinePartitionRangeOwner(
+        plan.block_operation_starts, plan.block_operation_counts, drop_operation);
+    let start: Int = plan.routines.block_starts[routine];
+    let count: Int = plan.routines.block_counts[routine];
+    if first < start || first >= start + count { return false; }
+    var seen: Array<Bool> = [];
+    var row: Int = 0;
+    while row < count { ArrayPush(seen, false); row = row + 1; }
+    var queue: Array<Int> = [first];
+    row = 0;
+    while row < ArrayLength(queue) {
+        let block: Int = queue[row];
+        var operation: Int = plan.block_operation_starts[block];
+        let end: Int = operation + plan.block_operation_counts[block];
+        if row == 0 { operation = drop_operation + 1; }
+        var reset: Bool = false;
+        while operation < end {
+            // A loop-local literal creates a new lifetime on re-entry. Stop
+            // this retired lifetime at that exact creation, not at an alias.
+            if !parameter && operation == creation { reset = true; break; }
+            if DirectMirStorageOperationUses(plan, operation, binding, parameter) { return false; }
+            operation = operation + 1;
+        }
+        if reset { row = row + 1; continue; }
+        if DirectMirStorageExpressionUses(plan.program.expressions,
+            plan.program.block_condition_expression_rows[block], binding, parameter) ||
+            DirectMirStorageExpressionUses(plan.program.expressions,
+                plan.program.block_return_expression_rows[block], binding, parameter) { return false; }
+        var edge: Int = 0;
+        while edge < 2 {
+            var next: Int = plan.block_succ_true[block];
+            if edge == 1 { next = plan.block_succ_false[block]; }
+            if next >= 0 {
+                if next < start || next >= start + count { return false; }
+                if !seen[next - start] { ArraySet(seen, next - start, true); ArrayPush(queue, next); }
+            }
+            edge = edge + 1;
+        }
+        row = row + 1;
+    }
+    return true;
+}
+
+// For each block of `routine`, whether a path of at least one edge from it
+// reaches block `target`; a loop back edge counts, and an edge leaving the
+// routine counts as reaching. A target outside the routine reaches from all.
+func DirectMirArrayStorageBlocksReachingRelease(ref plan: DirectMirScalarCfgGraphPlan,
+    routine: Int, target: Int) -> Array<Bool> {
+    let start: Int = plan.routines.block_starts[routine];
+    let count: Int = plan.routines.block_counts[routine];
+    let outside: Bool = target < start || target >= start + count;
+    var reaches: Array<Bool> = [];
+    var row: Int = 0;
+    while row < count { ArrayPush(reaches, outside); row = row + 1; }
+    var changed: Bool = !outside;
+    while changed {
+        changed = false;
+        row = count - 1;
+        while row >= 0 {
+            var edge: Int = 0;
+            while edge < 2 && !reaches[row] {
+                var next: Int = plan.block_succ_true[start + row];
+                if edge == 1 { next = plan.block_succ_false[start + row]; }
+                if next >= 0 && (next < start || next >= start + count || next == target || reaches[next - start]) {
+                    ArraySet(reaches, row, true);
+                    changed = true;
+                }
+                edge = edge + 1;
+            }
+            row = row - 1;
+        }
+    }
+    return reaches;
+}

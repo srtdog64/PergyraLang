@@ -15,6 +15,7 @@ PYTHON="${PYTHON_BIN:-python3}"
 110	src/self_hosted/semantic/array_storage_release_parameter_requirement_owner.pgy
 60	src/self_hosted/semantic/array_storage_element_lifetime_owner.pgy
 360	src/self_hosted/compiler/direct_mir/direct_mir_array_storage_release_lifetime_owner.pgy
+80	src/self_hosted/compiler/direct_mir/direct_mir_array_storage_release_path_owner.pgy
 130	src/self_hosted/compiler/direct_mir/direct_mir_array_storage_aggregate_argument_owner.pgy
 180	src/self_hosted/compiler/direct_mir/direct_mir_array_storage_call_preservation_owner.pgy
 60	src/self_hosted/compiler/direct_mir/direct_mir_array_storage_element_lifetime_owner.pgy

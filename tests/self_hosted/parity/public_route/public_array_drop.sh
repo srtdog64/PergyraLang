@@ -160,9 +160,73 @@ func Main() -> Int {
     return 0;
 }
 PGY
-    for name in scalar own own_bool own_pair inout_write compiler-retirement; do
+    # A release on one path and an escape, alias or tail-call release on a
+    # path that never reaches it.
+    cat >"$WORK_DIR/release-paths.pgy" <<'PGY'
+struct DropBox { values: Array<Int>; }
+
+func MakeBox(stop: Bool) -> DropBox {
+    let values: Array<Int> = [7];
+    if stop { ArrayDrop(values); return DropBox([]); }
+    let box: DropBox = DropBox(values);
+    Log(box.values[0]);
+    return box;
+}
+
+func Retire(own values: Array<Int>) -> Int {
+    let first: Int = values[0];
+    ArrayDrop(values);
+    return first;
+}
+
+func Forward(own values: Array<Int>) -> Int { return Retire(values); }
+
+func LocalTail() -> Int {
+    let values: Array<Int> = [6];
+    return Retire(values);
+}
+
+func Hold(own values: Array<Int>) -> Int {
+    let spare: Array<Int> = [1];
+    let box: DropBox = DropBox(spare);
+    Log(box.values[0]);
+    return Retire(values);
+}
+
+func Doubled(own values: Array<Int>) -> Array<Int> {
+    let first: Int = values[0];
+    ArrayDrop(values);
+    return [first, first];
+}
+
+func Tail(own values: Array<Int>, size: Int) -> Array<Int> {
+    let first: Int = values[0];
+    ArrayDrop(values);
+    return [first, size];
+}
+
+func Main() -> Void {
+    let empty: DropBox = MakeBox(true);
+    Log(ArrayLength(empty.values));
+    let full: DropBox = MakeBox(false);
+    Log(full.values[0]);
+    let forwarded: Array<Int> = [5];
+    Log(Forward(forwarded));
+    Log(LocalTail());
+    let held: Array<Int> = [8];
+    Log(Hold(held));
+    let seed: Array<Int> = [4];
+    let twice: Array<Int> = Doubled(seed);
+    Log(twice[1]);
+    let head: Array<Int> = [3];
+    let other: Array<Int> = [2, 2];
+    let tail: Array<Int> = Tail(head, ArrayLength(other));
+    Log(tail[1]);
+}
+PGY
+    for name in scalar own own_bool own_pair inout_write compiler-retirement release-paths; do
         source="$FIXTURES/public_array_drop_$name.pgy"
-        [[ "$name" != compiler-retirement ]] || source="$WORK_REL/$name.pgy"
+        [[ "$name" != compiler-retirement && "$name" != release-paths ]] || source="$WORK_REL/$name.pgy"
         (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified \
             "$source" -o "$WORK_REL/$name.mir.json") \
             >"$WORK_DIR/$name.mir.out" 2>"$WORK_DIR/$name.mir.err" ||
@@ -173,6 +237,7 @@ PGY
         [[ "$name" == own_pair ]] && expected=$'3\n4'
         [[ "$name" == inout_write ]] && expected=7
         [[ "$name" == compiler-retirement ]] && expected=23
+        [[ "$name" == release-paths ]] && expected=$'0\n7\n7\n5\n6\n1\n8\n4\n2'
         mir_hash="$(sha256sum "$WORK_DIR/$name.mir.json" | cut -d' ' -f1)"
         for backend in c llvm; do
             suffix=c
@@ -209,8 +274,10 @@ routine["source_module_path"] = "tests/unregistered_owner.pgy"
 (work / "mir-unregistered-retirement.mir.json").write_text(json.dumps(artifact), encoding="utf-8")
 PY
     "${PYTHON_BIN:-python3}" "$ROOT_DIR/tests/self_hosted/parity/public_route/public_array_drop_mir_mutations.py" \
-        "$WORK_DIR/scalar.mir.json" "$WORK_DIR/own.mir.json" "$WORK_DIR/own_pair.mir.json" "$WORK_DIR"
-    for mutation in mir-double-drop mir-use-after-drop mir-borrowed-forward mir-use-after-transfer mir-duplicate-own-argument mir-unregistered-retirement; do
+        "$WORK_DIR/scalar.mir.json" "$WORK_DIR/own.mir.json" "$WORK_DIR/own_pair.mir.json" "$WORK_DIR" \
+        --paths "$WORK_DIR/release-paths.mir.json"
+    for mutation in mir-double-drop mir-use-after-drop mir-borrowed-forward mir-use-after-transfer mir-duplicate-own-argument \
+        mir-escape-reaches-drop mir-escape-reaches-return-release mir-release-result-alias mir-unregistered-retirement; do
         expected_stage=program_readiness=28
         [[ "$mutation" != mir-unregistered-retirement ]] || expected_stage=stage=builtin-call
         for backend in c llvm; do
@@ -230,7 +297,7 @@ PY
     done
 fi
 if [[ "$STAGE" == mir ]]; then
-    echo "[$LABEL] PASS stage=mir (6 issued MIR inputs executed and 6 preserved-artifact refusals per C/LLVM backend; no source gate claimed)"
+    echo "[$LABEL] PASS stage=mir (7 issued MIR inputs executed and 9 preserved-artifact refusals per C/LLVM backend; no source gate claimed)"
 else
-    echo "[$LABEL] PASS stage=$STAGE (native C/LLVM: 18 positives each, 2 of them declaration-order; all-stage source-C: 16 and public LLVM: 13; 32 preserved-artifact refusals per lane plus 2 native declaration-order refusals; all-stage also executes 6 issued MIR inputs and checks 6 MIR refusals per backend)"
+    echo "[$LABEL] PASS stage=$STAGE (native C/LLVM: 18 positives each, 2 of them declaration-order; all-stage source-C: 16 and public LLVM: 13; 32 preserved-artifact refusals per lane plus 2 native declaration-order refusals; all-stage also executes 7 issued MIR inputs and checks 9 MIR refusals per backend)"
 fi
