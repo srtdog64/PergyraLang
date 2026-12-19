@@ -10,7 +10,8 @@ import "owned_storage_release_plan_owner.pgy";
 // the arguments a routine result can hold, member bases and the definitions
 // of the locals they name, when the node's type holds storage. A Clone,
 // literal or builtin result, or a routine whose result is fresh, is new
-// storage, where the walk stops. A local or a formal of `routine` also holds
+// storage, where the walk stops, and so is a node of a known scalar type,
+// which holds none. A local or a formal of `routine` also holds
 // what its member stores store ("fR:K" in `defining` names the local row of
 // formal K of routine R). Reached locals and formal ordinals are appended
 // once each. `carried` memoises, per routine, which formals its result can
@@ -21,12 +22,12 @@ func DirectMirOwnedHeldStorageWalk(
     ref defining: HashMap<String, Int>, routine: Int, roots: Array<Int>, inout locals: Array<Int>, inout ordinals: Array<Int>
 ) -> Void {
     var seen: HashMap<String, Int> = MapNew();
-    var pending: Array<Int> = [];
-    for root in roots { ArrayPush(pending, root); }
+    var pending: Array<Int> = Clone(roots);
     var at: Int = 0;
     while at < ArrayLength(pending) {
         let node: Int = pending[at];
         at = at + 1;
+        if DirectMirOwnedKnownScalarType(plan.program.expressions.node_types[node]) { continue; }
         let kind: Int = plan.program.expressions.node_kinds[node];
         let callee: Int = plan.program.expressions.node_callable_rows[node];
         let call: Bool = kind == DirectMirScalarProgramExprDirectCall() && callee >= 0 &&

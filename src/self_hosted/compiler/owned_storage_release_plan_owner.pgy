@@ -49,6 +49,12 @@ func DirectMirOwnedStorageReleaseEqual(ref release: DirectMirOwnedStorageRelease
     return true;
 }
 
+// A known scalar value holds no backing storage. Any other type, including
+// one no retirement recipe supports, is not evidence that it holds none.
+func DirectMirOwnedKnownScalarType(type_name: String) -> Bool {
+    return type_name == "Int" || type_name == "Bool" || type_name == "Long" || type_name == "Float";
+}
+
 func DirectMirOwnedLocalStorageMode(ref plan: DirectMirScalarCfgGraphPlan,
     type_name: String, depth: Int) -> Int {
     if type_name == CompilerAbiLayoutStringTypeName() { return 1; }
@@ -73,7 +79,7 @@ func DirectMirOwnedLocalStorageMode(ref plan: DirectMirScalarCfgGraphPlan,
     while field < end {
         let child: String = plan.program.logical_record.field_types[field];
         if DirectMirOwnedLocalStorageMode(plan, child, depth + 1) > 0 { has_storage = true; }
-        else if child != "Int" && child != "Bool" && child != "Long" && child != "Float" { return 0; }
+        else if !DirectMirOwnedKnownScalarType(child) { return 0; }
         field = field + 1;
     }
     if has_storage { return 4; }
@@ -87,10 +93,7 @@ func DirectMirOwnedStorageReturnClosure(ref plan: DirectMirScalarCfgGraphPlan,
     node: Int, inout transferred: Array<Bool>, depth: Int) -> Void {
     if node < 0 || node >= ArrayLength(plan.program.expressions.node_kinds) ||
         depth > ArrayLength(definitions) + ArrayLength(plan.program.logical_record.names) + 1 { return; }
-    // Known scalar observations carry no backing storage. An unsupported
-    // retirement type is not evidence that an aggregate contains no storage.
-    let type_name: String = plan.program.expressions.node_types[node];
-    if type_name == "Int" || type_name == "Bool" || type_name == "Long" || type_name == "Float" { return; }
+    if DirectMirOwnedKnownScalarType(plan.program.expressions.node_types[node]) { return; }
     let kind: Int = plan.program.expressions.node_kinds[node];
     if kind == DirectMirScalarProgramExprLocal() {
         let local_row: Int = plan.program.expressions.node_local_rows[node];

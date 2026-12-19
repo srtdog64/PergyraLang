@@ -16,6 +16,10 @@
 #   element read after its Array was handed to `own`, and a loan held while
 #   its map changes are refused on both legs with no artifact.
 # - Neighbours that share nothing still compile and run on both legs.
+# - A member store of a scalar names no storage, so the scalar local is not
+#   another holder of the grown record (direct LLVM used to refuse it). A
+#   member store of an Array local is, and direct LLVM still refuses growing
+#   it, as it refuses two function_param_flow_summary invalid programs.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -186,6 +190,35 @@ func Main() -> Int {
 }
 EOF
 printf 'xy' >"$WORK_DIR/map_read_first.expected"
+cat >"$WORK_DIR/scalar_member_store.pgy" <<'EOF'
+struct S { xs: Array<Int>; k: Int; n: Int; }
+func Main() -> Int {
+    var s: S = S([], -1, 1);
+    let a: Int = s.n;
+    ArrayPush(s.xs, a);
+    s.k = a;
+    Log(s.k);
+    Log(ArrayLength(s.xs));
+    return 0;
+}
+EOF
+printf '11' >"$WORK_DIR/scalar_member_store.expected"
+cat >"$WORK_DIR/array_member_store_grown.pgy" <<'EOF'
+struct S { xs: Array<Int>; k: Int; }
+func Main() -> Int {
+    let a: Array<Int> = [5];
+    var s: S = S([], 0);
+    s.xs = a;
+    ArrayPush(s.xs, 7);
+    ArrayPush(s.xs, 8);
+    ArrayPush(s.xs, 9);
+    Log(a[0] + ArrayLength(s.xs));
+    return 0;
+}
+EOF
+CASES="$ROOT_DIR/tests/cases/function_param_flow_summary"
+cp "$CASES/owned_param_field_store_ref_return_invalid.pgy" "$WORK_DIR/field_store_ref_return.pgy"
+cp "$CASES/local_copy_other_side_passed_to_reader_of_changed_rows_invalid.pgy" "$WORK_DIR/copy_other_side_changed.pgy"
 
 refuse() {
     local name="$1" flag="$2" extension="$3" message="$4" rc
@@ -272,5 +305,10 @@ done
 run neighbours c
 run neighbours llvm
 run map_read_first c
+run scalar_member_store c
+run scalar_member_store llvm
+refuse array_member_store_grown --emit-llvm ll "$DIRECT"
+refuse field_store_ref_return --emit-llvm ll "$DIRECT"
+refuse copy_other_side_changed --emit-llvm ll "$DIRECT"
 
-echo "[$LABEL] PASS landed=3+2 refused=9 admitted=1x2+1 evidence=$WORK_REL"
+echo "[$LABEL] PASS landed=3+2 refused=9+3 admitted=2x2+1 evidence=$WORK_REL"
