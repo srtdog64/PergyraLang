@@ -326,6 +326,37 @@ semantic_collection_ownership_initialize_binding(
     return true;
 }
 
+/* The premise of an empty-literal birth, and of the receipts after it,
+ * describes the value the rebind abandons. An exact `[]` is again a fresh
+ * empty array whose vacuous all-elements-owned premise holds. Any other
+ * value revokes the premise, so owned replacement, owned pop, deep drop and
+ * an inout owned-element requirement on the new value need their own proof.
+ * A premise that depends on the assigned call or literal is not kept:
+ * every consumer of an empty-literal fact reads the premise as having no
+ * dependency, and the MIR transition owner refuses those effects after the
+ * same rebind (mir_collection_rebind_apply). Path-state capture and joins
+ * carry the result like any other premise change. Bindings of other
+ * origins keep their premise owner. */
+void
+semantic_collection_ownership_rebind_binding(const Symbol *binding,
+                                             const ASTNode *value,
+                                             SemanticContext *ctx)
+{
+    PgyCollectionOwnershipFact *fact;
+
+    if (binding == NULL || value == NULL || ctx == NULL
+        || binding->decl_syntax_id == 0
+        || !collection_array_string_type(binding->type))
+        return;
+    fact = collection_ownership_fact_find_mutable(
+        ctx, current_function_syntax_id(ctx), binding->decl_syntax_id);
+    if (fact == NULL || fact->origin != PGY_COLLECTION_ORIGIN_EMPTY_LITERAL)
+        return;
+    fact->return_elements_owned = array_literal_is_empty(value);
+    fact->return_elements_source = NULL;
+    fact->return_elements_source_id = 0;
+}
+
 bool
 semantic_collection_ownership_finalize_call_result_births(
     SemanticContext *ctx)

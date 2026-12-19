@@ -214,6 +214,18 @@ mir_validate_collection_ownership_transitions_local(
                      inst_row++) {
                     const MIRInstruction *inst =
                         &block->instructions[inst_row];
+                    if (mir_collection_rebind_source(
+                            inst, fact->binding_syntax_id)) {
+                        if (!mir_collection_rebind_apply(
+                                inst, fact->binding_syntax_id, &state)) {
+                            free(outputs);
+                            return mir_collection_transition_apply_error(
+                                routine, error_message,
+                                fact->binding_syntax_id, block_id, inst_row,
+                                inst, state, "invalid-rebind");
+                        }
+                        continue;
+                    }
                     if (inst->kind == MIR_INST_DEF
                         && inst->binding_syntax_id == fact->binding_syntax_id) {
                         if (!mir_collection_empty_birth_ready(
@@ -250,7 +262,8 @@ mir_validate_collection_ownership_transitions_local(
                         free(outputs);
                         return mir_collection_transition_apply_error(
                             routine, error_message, fact->binding_syntax_id,
-                            block_id, inst_row, inst, state);
+                            block_id, inst_row, inst, state,
+                            "invalid-state-transition");
                     }
                 }
                 if (outputs[block_id] != state) {

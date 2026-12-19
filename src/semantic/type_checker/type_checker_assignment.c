@@ -540,6 +540,7 @@ type_check_assignment(ASTNode *expr, SemanticContext *ctx)
             target_sym, value, expr, ctx);
         semantic_map_payload_view_record_assignment(target_sym, value, expr, ctx);
         semantic_owned_string_record_assignment(target_sym, value, ctx);
+        semantic_collection_ownership_rebind_binding(target_sym, value, ctx);
         semantic_member_borrow_carrier_record_binding(target_sym, expr, value, ctx);
         if (target_sym != NULL && type_is_constructed_named(target_sym->type, "Slice")) {
             ownership_slice_record_source(target_sym, value, ctx);

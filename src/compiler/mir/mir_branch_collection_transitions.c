@@ -245,6 +245,73 @@ mir_collection_binding_requires_transition_validation(
     return false;
 }
 
+/* `x = value` replaces the value bound to x. Straight-line code lowers it to
+ * MIR_INST_ASSIGN, which carries no binding identity; under a branch or loop
+ * the same statement is the SSA version DEF of x. Any instruction sourced at
+ * an assignment whose target is x, and any DEF of x sourced at an assignment,
+ * is read as a rebind of x, so a fault in its shape fails closed instead of
+ * hiding the rebind from the transition state. */
+bool
+mir_collection_rebind_source(const MIRInstruction *inst,
+                             uint32_t binding_syntax_id)
+{
+    ASTNode *target;
+
+    if (inst == NULL || binding_syntax_id == 0 || inst->ast == NULL
+        || inst->ast->type != AST_ASSIGNMENT)
+        return false;
+    target = ast_assignment_target(inst->ast);
+    return (target != NULL && target->type == AST_IDENTIFIER
+            && ast_identifier_binding_syntax_id(target) == binding_syntax_id)
+        || (inst->kind == MIR_INST_DEF
+            && inst->binding_syntax_id == binding_syntax_id);
+}
+
+/* Only the exact statement qualifies: a plain `=` on a born binding whose
+ * instruction carries that statement's own target and value. The old value
+ * is abandoned, not released. A `[]` value is a fresh empty array, as at the
+ * birth. Any other value has elements no fact of this binding describes, so
+ * the binding becomes REBOUND (see mir_collection_transition_apply). The
+ * semantic owner reads the statement the same way
+ * (semantic_collection_ownership_rebind_binding). */
+bool
+mir_collection_rebind_apply(const MIRInstruction *inst,
+                            uint32_t binding_syntax_id,
+                            MIRCollectionTransitionState *state)
+{
+    const ASTNode *place = NULL;
+    const ASTNode *value = NULL;
+    ASTNode *target;
+
+    if (state == NULL || *state == MIR_COLLECTION_STATE_BOTTOM
+        || (*state & MIR_COLLECTION_STATE_UNBORN) != 0
+        || !mir_collection_rebind_source(inst, binding_syntax_id)
+        || inst->source_node_type != AST_ASSIGNMENT
+        || inst->source_stable_id != ast_node_stable_id(inst->ast)
+        || ast_assignment_operation(inst->ast) != AST_ASSIGN_SET
+        || inst->requires_source_local_decl_emit
+        || inst->has_collection_ownership_receipt)
+        return false;
+    if (inst->kind == MIR_INST_DEF
+        && inst->binding_syntax_id == binding_syntax_id) {
+        place = inst->expr1;
+        value = inst->expr0;
+    } else if (inst->kind == MIR_INST_ASSIGN
+               && inst->binding_syntax_id == 0) {
+        place = inst->expr0;
+        value = inst->expr1;
+    }
+    target = ast_assignment_target(inst->ast);
+    if (place == NULL || place != target || target->type != AST_IDENTIFIER
+        || ast_identifier_binding_syntax_id(target) != binding_syntax_id
+        || value == NULL || value != ast_assignment_value(inst->ast))
+        return false;
+    *state = value->type == AST_ARRAY_LITERAL
+            && ast_array_literal_count(value) == 0
+        ? MIR_COLLECTION_STATE_EMPTY : MIR_COLLECTION_STATE_REBOUND;
+    return true;
+}
+
 bool
 mir_collection_empty_birth_ready(const MIRRoutine *routine,
                                  const MIRInstruction *inst,
@@ -272,12 +339,31 @@ bool
 mir_collection_transition_apply(const MIRInstruction *inst,
                                 MIRCollectionTransitionState *state)
 {
+    PgyCollectionOwnershipEffectKind kind;
+
     if (inst == NULL || state == NULL
         || *state == MIR_COLLECTION_STATE_BOTTOM
         || !inst->has_collection_ownership_receipt)
         return false;
-    switch ((PgyCollectionOwnershipEffectKind)
-                inst->collection_ownership_effect_kind) {
+    kind = (PgyCollectionOwnershipEffectKind)
+        inst->collection_ownership_effect_kind;
+    /* Once a path may hold a REBOUND value, the binding is never deep
+     * released again: DROP, owned SET and owned POP are refused, and the
+     * cleanup owner issues no release for a binding with a second
+     * definition. A store then adds an element nobody frees, whatever the
+     * other live paths held, and the value stays REBOUND. */
+    if ((*state & MIR_COLLECTION_STATE_REBOUND) != 0) {
+        if ((kind != PGY_COLLECTION_EFFECT_OWNED_STRING_PUSH
+                && kind != PGY_COLLECTION_EFFECT_SHALLOW_MUTATION)
+            || (*state & ~(MIR_COLLECTION_STATE_EMPTY
+                           | MIR_COLLECTION_STATE_BORROWED
+                           | MIR_COLLECTION_STATE_OWNED
+                           | MIR_COLLECTION_STATE_REBOUND)) != 0)
+            return false;
+        *state = MIR_COLLECTION_STATE_REBOUND;
+        return true;
+    }
+    switch (kind) {
     case PGY_COLLECTION_EFFECT_OWNED_STRING_PUSH:
         if ((*state & ~(MIR_COLLECTION_STATE_EMPTY
                         | MIR_COLLECTION_STATE_OWNED)) != 0)
@@ -348,7 +434,8 @@ mir_collection_transition_apply_error(const MIRRoutine *routine,
                                       size_t block_id,
                                       size_t instruction_id,
                                       const MIRInstruction *inst,
-                                      MIRCollectionTransitionState state)
+                                      MIRCollectionTransitionState state,
+                                      const char *stage)
 {
     if (error_message != NULL) {
         const MIRSourceLocalType *local =
@@ -360,7 +447,7 @@ mir_collection_transition_apply_error(const MIRRoutine *routine,
         char detail[768];
         snprintf(detail, sizeof(detail),
             "MIR collection ownership transition is invalid "
-            "(routine=%s binding=%u local=%s stage=invalid-state-transition"
+            "(routine=%s binding=%u local=%s stage=%s"
             " block=%zu instruction=%zu state=%u effect=%u call=%s"
             " source=%u receiver=%u effect_source=%u line=%u column=%u"
             " path=%s)",
@@ -369,6 +456,7 @@ mir_collection_transition_apply_error(const MIRRoutine *routine,
             binding_syntax_id,
             local != NULL && local->name != NULL
                 ? local->name : "<unknown>",
+            stage != NULL ? stage : "unknown",
             block_id, instruction_id, (unsigned)state,
             inst != NULL
                 ? inst->collection_ownership_effect_kind : 0,

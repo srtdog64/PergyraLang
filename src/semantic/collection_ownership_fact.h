@@ -173,6 +173,12 @@ bool semantic_collection_ownership_initialize_binding(
     const ASTNode *initializer,
     const Type *binding_type,
     SemanticContext *ctx);
+/* An admitted plain `=` to a local Array<String> born from `[]` replaces its
+ * value; the element premise follows the assigned value. */
+void semantic_collection_ownership_rebind_binding(
+    const Symbol *binding,
+    const ASTNode *value,
+    SemanticContext *ctx);
 
 /* The live local Array<String> rows whose single definition a moving
  * default-mode formal or a struct constructor takes once

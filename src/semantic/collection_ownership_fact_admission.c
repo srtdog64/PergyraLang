@@ -197,7 +197,7 @@ semantic_collection_admit_owned_string_drop(
                 semantic_error_with_hints(ctx,
                     PGY_CODE_SEM_BORROW_ESCAPE, PGY_CAUSE_BORROW_ESCAPE,
                     PGY_FIX_USE_MOVE_OR_RETAIN_BINDING, receiver,
-                    "ArrayDropOwnedStrings cannot release '%s': shallow mutation withdrew its owned String-element premise",
+                    "ArrayDropOwnedStrings cannot release '%s': a shallow mutation or a rebind withdrew its owned String-element premise",
                     name);
             return false;
         }

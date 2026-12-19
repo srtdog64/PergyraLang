@@ -28,7 +28,10 @@ typedef enum
     MIR_COLLECTION_STATE_EMPTY = 2,
     MIR_COLLECTION_STATE_BORROWED = 4,
     MIR_COLLECTION_STATE_OWNED = 8,
-    MIR_COLLECTION_STATE_RETIRED = 16
+    MIR_COLLECTION_STATE_RETIRED = 16,
+    /* A rebind to anything but `[]` replaced the value: no fact of this
+     * binding describes its elements, so it is never deep released. */
+    MIR_COLLECTION_STATE_REBOUND = 32
 } MIRCollectionTransitionState;
 
 const char *
@@ -50,6 +53,13 @@ mir_collection_binding_requires_transition_validation(
     const MIRRoutine *routine,
     uint32_t binding_syntax_id);
 bool
+mir_collection_rebind_source(const MIRInstruction *inst,
+                             uint32_t binding_syntax_id);
+bool
+mir_collection_rebind_apply(const MIRInstruction *inst,
+                            uint32_t binding_syntax_id,
+                            MIRCollectionTransitionState *state);
+bool
 mir_collection_empty_birth_ready(const MIRRoutine *routine,
                                  const MIRInstruction *inst,
                                  const MIRCollectionOwnershipFact *fact);
@@ -68,7 +78,8 @@ mir_collection_transition_apply_error(const MIRRoutine *routine,
                                       size_t block_id,
                                       size_t instruction_id,
                                       const MIRInstruction *inst,
-                                      MIRCollectionTransitionState state);
+                                      MIRCollectionTransitionState state,
+                                      const char *stage);
 bool
 mir_collection_empty_birth_error(const MIRRoutine *routine,
                                  char **error_message,
