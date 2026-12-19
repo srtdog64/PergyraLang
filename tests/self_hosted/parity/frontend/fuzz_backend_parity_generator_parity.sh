@@ -5,8 +5,15 @@
 #   1. compile the generator through C;
 #   2. when LLVM is available, compile it through LLVM too;
 #   3. assert both generator binaries emit the same manifest and sources;
-#   4. optionally compile/run generated cases through C and LLVM and compare
-#      observable stdout/stderr/exit.
+#   4. optionally compile/run generated cases on four legs -- the native
+#      pipeline and the installed self-host driver (the default route), each
+#      on C and LLVM -- and compare observable stdout/stderr/exit;
+#   5. with the oracle on Linux, also build the C that the native and the
+#      default route emit under ASan and UBSan and require the same run.
+#
+# Every compile goes through the default route unless the leg names the
+# native pipeline, so the generator itself is compiled by the self-host
+# driver on C and LLVM.
 
 set -euo pipefail
 
@@ -43,6 +50,19 @@ SEED="${PGY_FUZZ_SEED:-1001}"
 COUNT="${PGY_FUZZ_COUNT:-8}"
 RUN_ORACLE="${PGY_FUZZ_BACKEND_RUN_ORACLE:-0}"
 RUN_TIMEOUT_SECONDS="${PGY_FUZZ_RUN_TIMEOUT_SECONDS:-30}"
+LEGS=(native-c native-llvm default-c default-llvm)
+# Sanitizer legs run by default on Linux; MinGW ships no libasan. Leak
+# detection stays off: both C routes still leak intermediate Strings (the
+# Concat and ToString results inside Log(Concat(.., ToString(..)))), and
+# LeakSanitizer drops buffered stdout when it reports.
+SANITIZE="${PGY_FUZZ_SANITIZE:-}"
+if [[ -z "$SANITIZE" ]]; then
+    case "$(uname -s 2>/dev/null || echo unknown)" in
+        Linux) SANITIZE=1 ;;
+        *) SANITIZE=0 ;;
+    esac
+fi
+SANITIZE_CC="${PGY_FUZZ_SANITIZE_CC:-gcc}"
 
 WORK_ROOT="$ROOT_DIR/.tmp/self_hosted"
 mkdir -p "$WORK_ROOT"
@@ -146,15 +166,20 @@ run_native_capture() {
     cmd.exe //d //c "cd /d \"${cwd_native}\" && \"${bin_native}\"${args_cmd} > \"${out_native}\" 2> \"${err_native}\""
 }
 
-compile_backend() {
+# compile_leg SOURCE LEG OUT LOG [--emit-c]: a native-* leg runs the
+# in-process native pipeline, a default-* leg the installed self-host driver.
+compile_leg() {
     local source="$1"
-    local backend="$2"
+    local leg="$2"
     local out="$3"
     local log="$4"
+    shift 4
+    local route=()
 
+    [[ "$leg" == native-* ]] && route=(--native-pipeline)
     (cd "$ROOT_DIR" && "$PGY" \
         "$(pgy_path_for_compiler "$PGY" "$source")" \
-        --backend="$backend" \
+        ${route[@]+"${route[@]}"} --backend="${leg#*-}" "$@" \
         -o "$(pgy_path_for_compiler "$PGY" "$out")") >"$log" 2>&1
 }
 
@@ -204,69 +229,89 @@ run_generator() {
     fi
 }
 
+# run_backend_case INDEX SOURCE: every leg compiles the case, exits 0 and
+# prints what the native C leg prints.
 run_backend_case() {
     local index="$1"
     local source="$2"
     local case_base="$WORK_DIR/case_${index}"
-    local c_bin="${case_base}_c_bin"
-    local llvm_bin="${case_base}_llvm_bin"
-    local c_stdout="$case_base.c.stdout"
-    local llvm_stdout="$case_base.llvm.stdout"
-    local c_stderr="$case_base.c.stderr"
-    local llvm_stderr="$case_base.llvm.stderr"
-    local c_stdout_norm="$case_base.c.stdout.norm"
-    local llvm_stdout_norm="$case_base.llvm.stdout.norm"
-    local c_stderr_norm="$case_base.c.stderr.norm"
-    local llvm_stderr_norm="$case_base.llvm.stderr.norm"
-    local c_rc
-    local llvm_rc
+    local leg
+    local bin
+    local rc
 
-    if ! compile_backend "$source" c "$c_bin" "$case_base.c.compile.log"; then
-        echo "[self-host-parity:fuzz-generator] generated case $index failed C compile" >&2
-        cat "$case_base.c.compile.log" >&2
+    for leg in "${LEGS[@]}"; do
+        bin="$case_base.$leg.bin"
+        if ! compile_leg "$source" "$leg" "$bin" "$case_base.$leg.compile.log"; then
+            echo "[self-host-parity:fuzz-generator] generated case $index failed $leg compile" >&2
+            cat "$case_base.$leg.compile.log" >&2
+            exit 1
+        fi
+        bin="$(resolve_native_bin "$bin")"
+        set +e
+        run_native_capture "$ROOT_DIR" "$case_base.$leg.stdout" "$case_base.$leg.stderr" "$bin"
+        rc=$?
+        set -e
+        if [[ "$rc" -ne 0 ]]; then
+            echo "[self-host-parity:fuzz-generator] generated case $index $leg exited rc=$rc" >&2
+            cat "$case_base.$leg.stdout" "$case_base.$leg.stderr" >&2 || true
+            exit 1
+        fi
+        normalize_output "$case_base.$leg.stdout" "$case_base.$leg.stdout.norm"
+        normalize_output "$case_base.$leg.stderr" "$case_base.$leg.stderr.norm"
+        [[ "$leg" == native-c ]] && continue
+        assert_file_equal "generated case $index $leg stdout" \
+            "$case_base.native-c.stdout.norm" "$case_base.$leg.stdout.norm"
+        assert_file_equal "generated case $index $leg stderr" \
+            "$case_base.native-c.stderr.norm" "$case_base.$leg.stderr.norm"
+    done
+    [[ "$SANITIZE" == "1" ]] || return 0
+    for leg in native-c default-c; do
+        run_sanitized_leg "$index" "$source" "$leg"
+    done
+}
+
+# run_sanitized_leg INDEX SOURCE LEG: the C that LEG emits, built with ASan
+# and UBSan under the emitted-C arithmetic flags, exits 0 and prints what the
+# native C leg prints.
+run_sanitized_leg() {
+    local index="$1"
+    local source="$2"
+    local leg="$3"
+    local base="$WORK_DIR/case_${index}.$leg.san"
+    local rc
+
+    if ! compile_leg "$source" "$leg" "$base.c" "$base.emit.log" --emit-c; then
+        echo "[self-host-parity:fuzz-generator] generated case $index $leg did not emit C" >&2
+        cat "$base.emit.log" >&2
         exit 1
     fi
-    if ! compile_backend "$source" llvm "$llvm_bin" "$case_base.llvm.compile.log"; then
-        echo "[self-host-parity:fuzz-generator] generated case $index failed LLVM compile" >&2
-        cat "$case_base.llvm.compile.log" >&2
+    if ! (cd "$ROOT_DIR" && "$SANITIZE_CC" -x c -std=c11 -O1 -g -fno-omit-frame-pointer \
+            -fsanitize=address,undefined -fno-sanitize-recover=undefined \
+            -fwrapv -fno-strict-aliasing -D_POSIX_C_SOURCE=200809L -D_XOPEN_SOURCE=700 \
+            -Isrc -Isrc/runtime -pthread "$base.c" -o "$base.bin" -lm) >"$base.cc.log" 2>&1; then
+        echo "[self-host-parity:fuzz-generator] generated case $index $leg C did not build with ASan+UBSan" >&2
+        cat "$base.cc.log" >&2
         exit 1
     fi
-
-    c_bin="$(resolve_native_bin "$c_bin")"
-    llvm_bin="$(resolve_native_bin "$llvm_bin")"
-
     set +e
-    run_native_capture "$ROOT_DIR" "$c_stdout" "$c_stderr" "$c_bin"
-    c_rc=$?
-    run_native_capture "$ROOT_DIR" "$llvm_stdout" "$llvm_stderr" "$llvm_bin"
-    llvm_rc=$?
+    (export ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1
+     run_native_capture "$ROOT_DIR" "$base.stdout" "$base.stderr" "$base.bin")
+    rc=$?
     set -e
-
-    if [[ "$c_rc" -ne "$llvm_rc" ]]; then
-        echo "[self-host-parity:fuzz-generator] generated case $index exit mismatch C=$c_rc LLVM=$llvm_rc" >&2
+    if [[ "$rc" -ne 0 ]]; then
+        echo "[self-host-parity:fuzz-generator] generated case $index $leg failed under ASan+UBSan rc=$rc" >&2
+        cat "$base.stderr" >&2 || true
         exit 1
     fi
-    if [[ "$c_rc" -ne 0 ]]; then
-        echo "[self-host-parity:fuzz-generator] generated case $index failed invariant rc=$c_rc" >&2
-        echo "[self-host-parity:fuzz-generator] C stdout:" >&2
-        cat "$c_stdout" >&2 || true
-        echo "[self-host-parity:fuzz-generator] C stderr:" >&2
-        cat "$c_stderr" >&2 || true
-        exit 1
-    fi
-
-    normalize_output "$c_stdout" "$c_stdout_norm"
-    normalize_output "$llvm_stdout" "$llvm_stdout_norm"
-    normalize_output "$c_stderr" "$c_stderr_norm"
-    normalize_output "$llvm_stderr" "$llvm_stderr_norm"
-    assert_file_equal "generated case $index stdout" "$c_stdout_norm" "$llvm_stdout_norm"
-    assert_file_equal "generated case $index stderr" "$c_stderr_norm" "$llvm_stderr_norm"
+    normalize_output "$base.stdout" "$base.stdout.norm"
+    assert_file_equal "generated case $index $leg sanitized stdout" \
+        "$WORK_DIR/case_${index}.native-c.stdout.norm" "$base.stdout.norm"
 }
 
 C_GEN="$WORK_DIR/backend_parity_generator_c"
 LLVM_GEN="$WORK_DIR/backend_parity_generator_llvm"
 
-if ! compile_backend "$TOOL_SOURCE" c "$C_GEN" "$WORK_DIR/generator_c.compile.log"; then
+if ! compile_leg "$TOOL_SOURCE" default-c "$C_GEN" "$WORK_DIR/generator_c.compile.log"; then
     echo "[self-host-parity:fuzz-generator] C generator compile failed" >&2
     cat "$WORK_DIR/generator_c.compile.log" >&2
     exit 1
@@ -274,7 +319,7 @@ fi
 C_GEN="$(resolve_native_bin "$C_GEN")"
 
 LLVM_AVAILABLE=1
-if ! compile_backend "$TOOL_SOURCE" llvm "$LLVM_GEN" "$WORK_DIR/generator_llvm.compile.log"; then
+if ! compile_leg "$TOOL_SOURCE" default-llvm "$LLVM_GEN" "$WORK_DIR/generator_llvm.compile.log"; then
     LLVM_AVAILABLE=0
 fi
 
@@ -308,7 +353,9 @@ if [[ "$RUN_ORACLE" == "1" ]]; then
     for ((i = 0; i < COUNT; i++)); do
         run_backend_case "$i" "$ROOT_DIR/$C_CORPUS_REL/f${i}.pgy"
     done
-    echo "[self-host-parity:fuzz-generator] generator + generated backend oracle ok (seed=$SEED count=$COUNT)"
+    sanitized="ASan+UBSan native/default C"
+    [[ "$SANITIZE" == "1" ]] || sanitized="sanitizer legs off (PGY_FUZZ_SANITIZE=$SANITIZE)"
+    echo "[self-host-parity:fuzz-generator] generator + generated oracle ok on native/default C/LLVM, $sanitized (seed=$SEED count=$COUNT)"
 else
     echo "[self-host-parity:fuzz-generator] generator parity ok (seed=$SEED count=$COUNT)"
 fi
