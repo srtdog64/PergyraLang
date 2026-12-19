@@ -277,20 +277,28 @@ func ComposedHelperStatement(inout scope: ComposedScope, inout lines: Array<Stri
     ComposedExit(scope, lines, "    ", total_name, "");
 }
 
+// The default C route iterates a named collection only, so each scope list
+// is bound to a local first (the self-host codegen bootstrap builds this
+// generator through that route).
 func ComposedMainDigest(scope: ComposedScope, inout lines: Array<String>) -> Void {
-    for array_id in scope.arrays {
+    let arrays: Array<Int> = scope.arrays;
+    for array_id in arrays {
         ArrayPush(lines, Concat("    Log(Total(a", Concat(ToString(array_id), "));")));
     }
-    for text_id in scope.texts {
+    let texts: Array<Int> = scope.texts;
+    for text_id in texts {
         ArrayPush(lines, Concat("    Log(s", Concat(ToString(text_id), ");")));
     }
-    for names_id in scope.names {
+    let names: Array<Int> = scope.names;
+    for names_id in names {
         ArrayPush(lines, Concat("    Log(JoinAll(n", Concat(ToString(names_id), "));")));
     }
-    for bag_id in scope.bags {
+    let bags: Array<Int> = scope.bags;
+    for bag_id in bags {
         ArrayPush(lines, Concat("    Log(BagScore(b", Concat(ToString(bag_id), "));")));
     }
-    for int_id in scope.ints {
+    let ints: Array<Int> = scope.ints;
+    for int_id in ints {
         ArrayPush(lines, Concat("    Log(t", Concat(ToString(int_id), ");")));
     }
 }
