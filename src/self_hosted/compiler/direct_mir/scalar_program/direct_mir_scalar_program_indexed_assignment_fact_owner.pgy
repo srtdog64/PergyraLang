@@ -108,6 +108,17 @@ func DirectMirScalarProgramIndexedAssignmentFactSetFromOwners(
             let target: MirExpressionGraphSequence =
                 DirectMirScalarCfgInstructionGraphAt(
                     instruction_fact, "expr1_graph");
+            // A whole-formal rebind (`xs = Clone(xs)`) targets the formal leaf
+            // itself: a value-result definition, not an indexed store.
+            if target.ok && ArrayLength(target.roots) == 1 && target.roots[0] == 0 &&
+                target.ready_node_count == 1 &&
+                target.arena.topology.node_kinds[0] == AstExpressionNodeLeaf() &&
+                target.arena.identities.binding_kinds[0] ==
+                    SemanticExpressionBindingFormalParameter() &&
+                target.arena.node_texts[0] == capture.arg0 {
+                instruction = instruction + 1;
+                continue;
+            }
             let target_fact:
                 DirectMirScalarProgramIndexedAssignmentTargetFact =
                 DirectMirScalarProgramIndexedAssignmentTargetFactFrom(
