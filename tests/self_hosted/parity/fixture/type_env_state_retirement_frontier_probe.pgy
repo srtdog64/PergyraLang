@@ -7,26 +7,30 @@ func Main() -> Void {
     ArrayPushOwnedString(initial_rows, "");
     var state: CodegenTypeEnvState = CodegenTypeEnvStateOwned(
         CodegenJoinOwnedStringFragments(initial_rows, ""));
-    CodegenTypeEnvStateAppendTypedValueBinding(state, env, "first", "Int", "value", "first_c");
-    CodegenTypeEnvStateAppendTypedValueBinding(state, env, "second", "Bool", "value", "second_c");
-    let view: CodegenTypeEnv = CodegenTypeEnvStateView(state, env);
+    CodegenTypeEnvStateAppendTypedValueBinding(state, "first", "Int", "value", "first_c");
+    CodegenTypeEnvStateAppendTypedValueBinding(state, "second", "Bool", "value", "second_c");
+    var view: CodegenTypeEnv = env;
+    CodegenTypeEnvStateBindView(view, state);
     if LookupKindType(view, "first", "type") != "Int" { Exit(1); }
     if LookupKindType(view, "second", "type") != "Bool" { Exit(2); }
     var child: CodegenTypeEnvState = CodegenTypeEnvStateBorrow(state);
-    CodegenTypeEnvStateAppendTypedValueBinding(child, env, "first", "Long", "value", "child_c");
-    let child_view: CodegenTypeEnv = CodegenTypeEnvStateView(child, env);
+    CodegenTypeEnvStateAppendTypedValueBinding(child, "first", "Long", "value", "child_c");
+    var child_view: CodegenTypeEnv = env;
+    CodegenTypeEnvStateBindView(child_view, child);
     if LookupKindType(child_view, "first", "type") != "Long" { Exit(3); }
     if LookupKindType(view, "first", "type") != "Int" { Exit(4); }
     CodegenTypeEnvStateAdoptAfterLastConsumer(state, child);
     CodegenTypeEnvStateReleaseLocal(child);
-    let adopted: CodegenTypeEnv = CodegenTypeEnvStateView(state, env);
+    var adopted: CodegenTypeEnv = env;
+    CodegenTypeEnvStateBindView(adopted, state);
     if LookupKindType(adopted, "first", "type") != "Long" { Exit(5); }
     if LookupKindType(adopted, "second", "type") != "Bool" { Exit(6); }
     var unchanged: CodegenTypeEnvState = CodegenTypeEnvStateBorrow(state);
     CodegenTypeEnvStateAdoptAfterLastConsumer(state, unchanged);
     CodegenTypeEnvStateReleaseLocal(unchanged);
     CodegenTypeEnvStateAppendOwnedLocalRows(state, env, Concat("", ""));
-    let final_view: CodegenTypeEnv = CodegenTypeEnvStateView(state, env);
+    var final_view: CodegenTypeEnv = env;
+    CodegenTypeEnvStateBindView(final_view, state);
     if LookupKindType(final_view, "first", "type") != "Long" { Exit(7); }
     if LookupKindType(view, "second", "type") != "Bool" { Exit(8); }
     CodegenTypeEnvStateReleaseLocal(state);

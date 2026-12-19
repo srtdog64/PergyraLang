@@ -4,12 +4,8 @@ import "../../../src/self_hosted/codegen/type_facts/type_env.pgy";
 
 func Main() -> Void {
     let args: Array<String> = Args();
-    var global_rows: Array<String> = [
-        "|Root=s:struct|Shared=type:Int|"
-    ];
-    var env: CodegenTypeEnv = CodegenTypeEnvFromPresealRows(
-        global_rows[0], ""
-    );
+    var global_rows: String = "|Root=s:struct|Shared=type:Int|";
+    var env: CodegenTypeEnv = CodegenTypeEnvFromPresealRows(global_rows, "");
     if ArrayLength(args) > 0 && args[0] == "--malformed" {
         env = CodegenTypeEnvAdvancePresealRows(
             global_rows, env, "Broken=s:struct"
@@ -32,7 +28,7 @@ func Main() -> Void {
     let shadowed_local_env: CodegenTypeEnv = TypeEnvAppendLocalRows(
         local_env, "Local=type:Newest|Fresh=type:First|"
     );
-    if global_rows[0] ==
+    if global_rows ==
             "|Root=s:struct|Shared=type:Int|Later=s:struct|Alias=type:String|Later=s:shadow|Tail=type:Bool|" &&
         LookupKindType(env, "Root", "s") == "struct" &&
         LookupKindType(env, "Shared", "type") == "Int" &&
