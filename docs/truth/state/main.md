@@ -6,9 +6,9 @@ Checked 2026-12-19 KST against `origin/main` and GitHub Actions.
 
 | Item | Observed value |
 |---|---|
-| Last fully green published revision | `08797a87c`: member-path copy permutations on both direct routes. All 34 push jobs passed with none skipped. [CI 50430996612](https://github.com/srtdog64/PergyraLang/actions/runs/50430996612) |
+| Last fully green published revision | `7a5da04e0`: readiness-28 release paths ([record](../evidence/2026-12-19_readiness28_release_paths.md)) and the four-leg backend fuzz ([record](../evidence/2026-12-19_four_leg_backend_fuzz.md)). All 34 push jobs passed with none skipped. [CI 50459798888](https://github.com/srtdog64/PergyraLang/actions/runs/50459798888) |
 | Runs since | Not yet observed for this landing |
-| This landing | Readiness-28 release paths ([record](../evidence/2026-12-19_readiness28_release_paths.md)) and the four-leg backend fuzz ([record](../evidence/2026-12-19_four_leg_backend_fuzz.md)), after their [local integration](gates.md) |
+| This landing | Generator fuzz on push and on a daily seed ([record](../evidence/2026-12-19_fuzz_push_and_daily_rotation.md)) |
 | Scheduled platform matrix | A `Platform full` dispatch on `451511dbb` passed all 18 jobs ([run 49455238825](https://github.com/srtdog64/PergyraLang/actions/runs/49455238825)). The run before it, on `23ac5bfa9`, failed the size gate and the List shadow gate ([49218719404](https://github.com/srtdog64/PergyraLang/actions/runs/49218719404)) |
 | Working checkout | `D:/PergyraLang`, branch `main` |
 | Current V1 blocker | [Fixed DRV-2 and remaining generality](blocker.md) |

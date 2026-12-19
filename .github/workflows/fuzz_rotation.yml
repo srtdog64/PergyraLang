@@ -1,0 +1,67 @@
+name: Fuzz rotation
+
+# The generator fuzz on native and default C and LLVM, with the emitted C
+# under ASan and UBSan, on a seed that changes every day. Push CI runs the
+# same gate on three fixed seeds, so its result does not depend on the seed;
+# a failure here is a defect already on the tested commit, and the run log
+# names the seed that reproduces it (PGY_FUZZ_SEED, PGY_FUZZ_COUNT).
+on:
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: 'Generator seed (1 to 9 digits); empty uses the UTC date'
+        required: false
+        default: ''
+  schedule:
+    - cron: '0 18 * * *'
+
+concurrency:
+  group: fuzz-rotation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  fuzz-rotation-linux:
+    runs-on: ubuntu-latest
+    # Push CI builds the native compiler and codegen seed in about 14 minutes
+    # and the installed driver in about 7; 120 cases took about 3 minutes on
+    # a local Linux machine.
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install dependencies
+        timeout-minutes: 10
+        run: |
+          printf 'Acquire::Retries "3";\nAcquire::ForceIPv4 "true";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' \
+            | sudo tee /etc/apt/apt.conf.d/99-pgy-ci-hardening >/dev/null
+          sudo apt-get update
+          sudo apt-get install -y gcc make llvm-dev llvm libomp-dev
+
+      - name: Build the native compiler and the installed driver
+        env:
+          PGY_SELFHOST_CODEGEN_SEED_GATES: deferred
+        run: make CC=gcc self-host-compiler
+
+      - name: Run the generator fuzz on the rotated seed
+        env:
+          PGY_FUZZ_ROTATION_SEED: ${{ inputs.seed }}
+          PGY_FUZZ_COUNT: '120'
+        run: |
+          seed="${PGY_FUZZ_ROTATION_SEED:-$(date -u +%Y%m%d)}"
+          if [[ ! "$seed" =~ ^[0-9]{1,9}$ ]]; then
+            # SeedRandom takes an int32.
+            echo "fuzz-rotation: seed must be 1 to 9 digits: $seed" >&2
+            exit 1
+          fi
+          echo "fuzz-rotation: PGY_FUZZ_SEED=$seed PGY_FUZZ_COUNT=$PGY_FUZZ_COUNT"
+          PGY_SELF_DRIVER_BIN="$PWD/bin/pgy-self-driver" PGY_FUZZ_SEED="$seed" \
+            make CC=gcc fuzz-backend-parity-campaign-test-smoke
+
+      - name: Upload the failing fuzz work directory
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-rotation-work
+          if-no-files-found: ignore
+          retention-days: 14
+          path: .tmp/self_hosted/fuzz_backend_parity.*

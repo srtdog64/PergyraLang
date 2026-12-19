@@ -235,4 +235,8 @@ if [[ "$PGY_CI_PUSH_LINUX_RUN_SELF_HOST_GATES" == "1" ]]; then
     run 'make self-host-domain-runtime-zone-sync-test-smoke'
     run 'make self-host-zone-spawn-transport-admission-test-smoke'
     run 'bash tests/self_hosted/parity/driver/selfhost_compile_memory_owner.sh'
+    # Generator fuzz on native and default C and LLVM, with the emitted C
+    # under ASan and UBSan. Fixed seeds keep a push's result independent of
+    # the seed; fuzz_rotation.yml runs a new seed every day.
+    run 'make fuzz-backend-parity-matrix-test-smoke'
 fi
