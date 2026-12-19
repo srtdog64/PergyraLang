@@ -273,15 +273,21 @@ func HostIORuntimeCFileIOBlock() -> String {
     block = Concat(block, Concat("    if (!", Concat(HostIORuntimeCPathAllowedFn(), "(path)) { return 0; }\n")));
     block = Concat(block, Concat("    FILE *f = ", Concat(HostIORuntimeCSecureFileOpenFn(), "(path, \"rb\");\n")));
     block = Concat(block, "    if (f) { fclose(f); return 1; }\n    return 0;\n}\n\n");
+    // ReadFile answers every failure with no text, as native pgy_read_file
+    // does, and never writes through a buffer it did not get: a directory
+    // opens, its end seeks to a size no allocation meets, and the old body
+    // stored through the null buffer.
     block = Concat(block, Concat("static char *", Concat(HostIORuntimeCReadFileFn(), "(const char *path)\n{\n")));
-    block = Concat(block, Concat("    if (!", Concat(HostIORuntimeCPathAllowedFn(), "(path)) { char *e = (char *)malloc(1); e[0] = '\\0'; return e; }\n")));
+    block = Concat(block, "    char *e = (char *)malloc(1);\n    if (!e) { abort(); }\n    e[0] = '\\0';\n");
+    block = Concat(block, Concat("    if (!", Concat(HostIORuntimeCPathAllowedFn(), "(path)) { return e; }\n")));
     block = Concat(block, Concat("    FILE *f = ", Concat(HostIORuntimeCSecureFileOpenFn(), "(path, \"rb\");\n")));
-    block = Concat(block, "    if (!f) { char *e = (char *)malloc(1); e[0] = '\\0'; return e; }\n");
-    block = Concat(block, "    fseek(f, 0, SEEK_END);\n    long sz = ftell(f);\n    fseek(f, 0, SEEK_SET);\n");
-    block = Concat(block, "    if (sz < 0) { sz = 0; }\n");
-    block = Concat(block, "    char *buf = (char *)malloc((size_t)sz + 1);\n");
-    block = Concat(block, "    size_t rd = fread(buf, 1, (size_t)sz, f);\n");
-    block = Concat(block, "    buf[rd] = '\\0';\n    fclose(f);\n    return buf;\n}\n\n");
+    block = Concat(block, "    if (!f) { return e; }\n");
+    block = Concat(block, "    long sz = fseek(f, 0, SEEK_END) == 0 ? ftell(f) : -1L;\n");
+    block = Concat(block, "    char *buf = sz >= 0 && fseek(f, 0, SEEK_SET) == 0 ? (char *)malloc((size_t)sz + 1) : NULL;\n");
+    block = Concat(block, "    size_t rd = buf != NULL ? fread(buf, 1, (size_t)sz, f) : 0;\n");
+    block = Concat(block, "    fclose(f);\n");
+    block = Concat(block, "    if (buf == NULL || rd != (size_t)sz) { free(buf); return e; }\n");
+    block = Concat(block, "    free(e);\n    buf[rd] = '\\0';\n    return buf;\n}\n\n");
     block = Concat(block, Concat("static char *", Concat(HostIORuntimeCReadStdinFn(), "(long long max_bytes)\n{\n")));
     block = Concat(block, "#ifdef _WIN32\n    if (_setmode(_fileno(stdin), _O_BINARY) == -1) { abort(); }\n#endif\n");
     block = Concat(block, "    if (max_bytes <= 0) { char *e = (char *)malloc(1); if (!e) { abort(); } e[0] = '\\0'; return e; }\n");
