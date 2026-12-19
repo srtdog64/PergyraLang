@@ -7,7 +7,11 @@
 # sub-place of it may escape its reading expression, including through a lent
 # callee formal. A String formal that only compares, concatenates or forwards
 # its text to another such formal admits a borrowed element like a borrowed
-# builtin argument. A default aggregate field mutation is admitted as a
+# builtin argument. Both front ends now also admit the three text_formal
+# inputs named negative (a formal that returns, rebinds or sits beside a
+# writable formal); they run clean under ASan on native and the self-host
+# routes (evidence 2026-12-19_semantic_owner_probe_manual_gates). A default
+# aggregate field mutation is admitted as a
 # moving-formal candidate; later ownership flow decides caller move, rebind or
 # independent Clone. A ref field stays readonly. Current C/LLVM analyzers run;
 # inputs never emit or execute.
@@ -49,7 +53,8 @@ for backend in c llvm; do
         default_param_field_push_void_move_candidate_positive \
         release_local_last_use_before_helper_retirement_positive \
         plain_param_scalar_field_assign_positive nested_read_with_element_binding_positive \
-        release_after_same_root_field_alias_positive; do
+        release_after_same_root_field_alias_positive text_formal_retaining_forward_negative \
+        text_formal_tostring_binding_negative text_formal_writable_callee_negative; do
         observe "$name"
         grep -Fxq 'body_ok=true' "$WORK/$backend-$name.log" || fail "$backend refused $name"
     done
@@ -67,9 +72,5 @@ for backend in c llvm; do
         nested_prefix_lend_alias_negative nested_inout_root_negative; do
         refused "$name" unproved_formal_indexed_read_entry
     done
-    for name in text_formal_retaining_forward_negative text_formal_tostring_binding_negative \
-        text_formal_writable_callee_negative; do
-        refused "$name" unproved_formal_element_use_entry
-    done
 done
-echo "[collection-member-place] PASS (C/LLVM analysis: 18 positives and 20 refusals each; not installed-driver proof); evidence=$REL"
+echo "[collection-member-place] PASS (C/LLVM analysis: 21 positives and 17 refusals each; not installed-driver proof); evidence=$REL"

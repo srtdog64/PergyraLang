@@ -12,7 +12,7 @@ func Prefix(own fragment: String, prefix: String) -> String {
 }
 
 func Emit(ref lines: Array<String>) -> String {
-    let result: Array<String> = [];
+    var result: Array<String> = [];
     var i: Int = 0;
     while i < ArrayLength(lines) {
         if lines[i] == "end" {

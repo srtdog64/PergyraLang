@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Value/lifetime checks plus source admission; never emit/run the unsafe input.
+# Value/lifetime checks plus source admission; the observed inputs are never emitted.
 set -Eeuo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd -P)"
 source "$ROOT_DIR/tests/pgy_binary_path_helpers.sh"
@@ -14,9 +14,9 @@ fail() { echo "[$LABEL] $*; evidence=$B" >&2; exit 1; }
 cd "$ROOT_DIR"
 ALGORITHM=tests/self_hosted/parity/fixture/generic_instance_closure_probe.pgy
 COPY=tests/self_hosted/parity/fixture/generic_instance_owned_actuals_probe.pgy
-UNSAFE=tests/self_hosted/parity/fixture/generic_tuple_borrowed_scalar_store_negative.pgy
+TUPLE=tests/self_hosted/parity/fixture/generic_tuple_borrowed_scalar_store_negative.pgy
 PROBE=tests/self_hosted/fixtures/nominal_constructor_source_arity_probe.pgy
-sha256sum "$PGY" "$ALGORITHM" "$COPY" "$UNSAFE" "$PROBE" >"$B/input.sha256"
+sha256sum "$PGY" "$ALGORITHM" "$COPY" "$TUPLE" "$PROBE" >"$B/input.sha256"
 find src/self_hosted -name '*.pgy' -type f -print0 | sort -z | xargs -0 sha256sum >"$B/import.sha256"
 printf '%s\n' 'PASS: ordered tuples, forwarding, same-instance recursion' \
     'PASS: constant recursive fixed point' 'PASS: constructor-growing recursion refused' \
@@ -35,17 +35,19 @@ for backend in c llvm; do
     done
     pgy_semantic_owner_probe_install "$ROOT_DIR" "$PGY" "$backend" \
         nominal-constructor-source-arity "$B/$backend-observer.exe" || fail "$backend observer build refused"
-    for target in algorithm copy unsafe; do
-        input="$ALGORITHM"; [[ "$target" != copy ]] || input="$COPY"; [[ "$target" != unsafe ]] || input="$UNSAFE"
+    for target in algorithm copy tuple; do
+        input="$ALGORITHM"; [[ "$target" != copy ]] || input="$COPY"; [[ "$target" != tuple ]] || input="$TUPLE"
         timeout 60 "$B/$backend-observer.exe" "$input" diagnostic >"$B/$backend-$target.observe" 2>&1 || fail "$backend $target source observation failed"
         tr -d '\r' <"$B/$backend-$target.observe" >"$B/$backend-$target.normalized"
-        if [[ "$target" == unsafe || "$target" == copy ]]; then
-            grep -Fxq 'body_ok=false' "$B/$backend-$target.normalized" || fail "$backend retained borrowed tuple text"
+        if [[ "$target" == copy ]]; then
+            grep -Fxq 'body_ok=false' "$B/$backend-$target.normalized" || fail "$backend dropped an unproved returned array"
             grep -Fxq 'body_diagnostic=borrow_boundary_escape' "$B/$backend-$target.normalized" || fail "$backend lost borrowed-text diagnostic"
-            boundary=unproved_formal_element_use_entry
-            [[ "$target" != copy ]] || boundary=owned_string_drop
-            grep -Fq "boundary: $boundary" "$B/$backend-$target.normalized" || fail "$backend lost exact $boundary boundary"
+            grep -Fq "boundary: owned_string_drop" "$B/$backend-$target.normalized" || fail "$backend lost exact owned_string_drop boundary"
         else
+            # Both front ends admit the tuple push of a borrowed element under
+            # the 2026-10-19 String landing decision: native C pushes a strdup
+            # copy; the self-host general route still refuses the tuple's
+            # Array<String> cleanup (no admitted ownership row).
             grep -Fxq 'body_ok=true' "$B/$backend-$target.normalized" || fail "$backend refused source $target"
         fi
     done
@@ -53,4 +55,4 @@ done
 sha256sum --quiet -c "$B/input.sha256"
 sha256sum --quiet -c "$B/import.sha256"
 sha256sum "$B"/*.exe >"$B/binaries.sha256"
-echo "[$LABEL] native C/LLVM tuple/cleanup values; source owner admission, raw-retention and unproved-returned-array drop refusals PASS; evidence=$B"
+echo "[$LABEL] native C/LLVM tuple/cleanup values; source owner and copied tuple-push admission, unproved-returned-array drop refusal PASS; evidence=$B"

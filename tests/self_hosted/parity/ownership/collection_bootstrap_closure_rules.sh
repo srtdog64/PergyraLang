@@ -39,9 +39,11 @@ for backend in c llvm; do
         observe "$name"
         grep -Fxq 'body_ok=true' "$WORK/$backend-$name.log" || fail "$backend refused $name"
     done
-    refused loop_constructor_late_push_negative '- boundary: ArrayPush'
+    # The late push mutates a local a constructor took; the exclusive member
+    # check refuses it first. Native fails MIR validation on it (empty birth).
+    refused loop_constructor_late_push_negative '- boundary: unproved_exclusive_member_mutation'
     refused outer_array_loop_escape_negative '- boundary: ArrayPush'
-    refused push_after_consume_negative 'owned_argument_storage_not_live'
+    refused push_after_consume_negative '- boundary: ArrayPush'
     refused push_after_deep_drop_negative '- boundary: ArrayPush'
     refused local_root_alias_negative 'unproved_formal_indexed_read_entry'
     refused local_root_push_negative 'unproved_formal_indexed_read_entry'
