@@ -50,7 +50,7 @@ void AsyncScopeParallelFor(AsyncScope* scope, ParallelTask* tasks, size_t taskCo
         .scope = scope,
         .tasks = tasks,
         .taskCount = taskCount,
-        .completed = ATOMIC_VAR_INIT(0)
+        .completed = 0
     };
     
     /* Spawn workers */
@@ -122,7 +122,7 @@ int AsyncScopeRace(AsyncScope* scope, RaceTask* tasks, size_t taskCount)
         .scope = raceScope,
         .tasks = tasks,
         .taskCount = taskCount,
-        .winnerIndex = ATOMIC_VAR_INIT(-1)
+        .winnerIndex = -1
     };
 
     if (taskCount > SIZE_MAX / sizeof(*workerArgs)) {

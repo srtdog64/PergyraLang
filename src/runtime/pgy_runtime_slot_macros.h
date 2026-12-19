@@ -191,7 +191,7 @@ typedef struct { \
  * release/re-claim false-matched the new slot. A monotonic counter makes \
  * every claim's identity fresh; a stale token can never equal a later one. */ \
 static atomic_uint_least64_t pgy_secure_token_counter_##SuffixName = \
-    ATOMIC_VAR_INIT(0x9e3779b97f4a7c15ULL); \
+    0x9e3779b97f4a7c15ULL; \
 \
 static inline void \
 pgy_make_token_##SuffixName(PgySecureSlot_##SuffixName* s, \

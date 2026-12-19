@@ -8,7 +8,7 @@
 
 #define PGY_DEFINE_SECURE_SLOT_EXPORTS(Suffix, CType, ZeroExpr)                \
 static atomic_uint_least64_t pgy_secure_token_counter_##Suffix =               \
-    ATOMIC_VAR_INIT(0x9e3779b97f4a7c15ULL);                                    \
+    0x9e3779b97f4a7c15ULL;                                                     \
                                                                                \
 typedef struct {                                                               \
     CType    value;                                                            \
