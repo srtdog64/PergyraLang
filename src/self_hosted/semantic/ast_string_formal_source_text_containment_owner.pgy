@@ -39,24 +39,10 @@ func SemanticAstFormalTextRootContained(
             let text: Int = SemanticAstFormalTextLocal(artifact, locals, inferred_types, surfaces, slot, node, "String");
             source = text >= 0 && MapHas(contained, ToString(text)) && !(target && node == root);
             // The binding of `for x in formal` reads the formal's element, as
-            // an index read of it does. A local of that name shadows it.
-            let named: SemanticExpressionBindingIdentityFact =
-                SemanticExpressionGraphBindingIdentity(surfaces.expression_graph, node);
-            if formal > 0 && text < 0 && named.ok &&
-                named.kind != SemanticExpressionBindingFormalParameter() &&
-                !SemanticAstScopedLocalBindingIdentityForGraphLeaf(artifact, locals, inferred_types,
-                    surfaces.function_node_ids[slot / 3], statement, surfaces.expression_graph, node).ok {
-                let walk: Int = SemanticAstIterationBindingFor(artifact, surfaces, slot / 3, node);
-                var iterable: Option<Int> = None;
-                if walk >= 0 {
-                    iterable = SemanticAstExpressionGraphRootForNode(surfaces, walk, AstExpressionLaneValue());
-                }
-                if IsSome(iterable) {
-                    let iterated: SemanticExpressionBindingIdentityFact =
-                        SemanticExpressionGraphBindingIdentity(surfaces.expression_graph, UnwrapOption(iterable));
-                    source = iterated.ok && iterated.kind == SemanticExpressionBindingFormalParameter() &&
-                        iterated.syntax_id == formal && !(target && node == root);
-                }
+            // an index read of it does (iteration loan owner).
+            if formal > 0 && text < 0 && !(target && node == root) {
+                source = SemanticAstIterationBindingFormal(artifact, locals, inferred_types, surfaces, slot / 3, node) ==
+                    formal;
             }
             let array: Int = SemanticAstFormalTextLocal(artifact, locals, inferred_types, surfaces, slot, node,
                 "Array<String>");

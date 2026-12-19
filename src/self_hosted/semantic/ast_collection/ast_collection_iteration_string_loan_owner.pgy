@@ -74,6 +74,79 @@ func SemanticAstIterationForLoanSource(
     return source;
 }
 
+// The formal whose elements the `for` statement binding the leaf iterates, or
+// -1. A formal or local of the leaf's name shadows the binding. The formal
+// text containment owner reads such a binding as an index read of the formal.
+func SemanticAstIterationBindingFormal(
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, surface_row: Int, leaf: Int
+) -> Int {
+    let named: SemanticExpressionBindingIdentityFact = SemanticExpressionGraphBindingIdentity(surfaces.expression_graph, leaf);
+    if !named.ok || named.kind == SemanticExpressionBindingFormalParameter() ||
+        SemanticAstScopedLocalBindingIdentityForGraphLeaf(artifact, locals, inferred_types,
+            surfaces.function_node_ids[surface_row], surfaces.node_ids[surface_row], surfaces.expression_graph, leaf).ok {
+        return -1;
+    }
+    let walk: Int = SemanticAstIterationBindingFor(artifact, surfaces, surface_row, leaf);
+    if walk < 0 { return -1; }
+    let iterable: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, walk, AstExpressionLaneValue());
+    if !IsSome(iterable) { return -1; }
+    let iterated: SemanticExpressionBindingIdentityFact =
+        SemanticExpressionGraphBindingIdentity(surfaces.expression_graph, UnwrapOption(iterable));
+    if !iterated.ok || iterated.kind != SemanticExpressionBindingFormalParameter() { return -1; }
+    return iterated.syntax_id;
+}
+
+// Whether value root `root` of surface slot `slot` is the iterable of a `for`
+// statement over a default, inout or ref (mode other than 2) Array<String>
+// formal, given that formal's function node and ordinal. Each binding reads
+// an element, as `let x = ns[i]` does (formal use owner).
+func SemanticAstIterationReadsStringArrayFormal(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, slot: Int, root: Int, function_node: Int, ordinal: Int, mode: Int
+) -> Bool {
+    if slot % 3 != AstExpressionLaneValue() || mode == 2 ||
+        !TypedAstArenaNodeKindIs(artifact.arena, surfaces.node_ids[slot / 3], TypedAstKindForStmtTag()) {
+        return false;
+    }
+    let iterable: SemanticExpressionBindingIdentityFact = SemanticExpressionGraphBindingIdentity(surfaces.expression_graph, root);
+    let signature: Option<Int> = SemanticAstFunctionSignatureIndexForNode(signatures, function_node);
+    return iterable.ok && iterable.kind == SemanticExpressionBindingFormalParameter() && IsSome(signature) &&
+        SemanticAstCollectionOwnershipIsStringArray(
+            signatures.param_types[signatures.param_starts[UnwrapOption(signature)] + ordinal]);
+}
+
+// The iteration read follows a binding's element only over a formal the
+// callee neither changes nor forwards. Such a change could release an element
+// a binding still reads, so that formal's iteration stays blocked. All arrays
+// are the formal use owner's per-formal rows; rows of unequal count are
+// refused before any is read.
+func SemanticAstIterationFormalReadsResolve(
+    ref iterated: Array<Bool>, ref mutations: Array<Bool>, ref shallow_mutations: Array<Bool>,
+    ref forwarding_counts: Array<Int>, ref escape_free: Array<Bool>, inout blocked: Array<Bool>,
+    inout leaf_disqualified: Array<Bool>, inout element_reads: Array<Bool>, inout text_escapes: Array<Bool>
+) -> Bool {
+    let count: Int = ArrayLength(iterated);
+    if ArrayLength(mutations) != count || ArrayLength(shallow_mutations) != count ||
+        ArrayLength(forwarding_counts) != count || ArrayLength(escape_free) != count ||
+        ArrayLength(blocked) != count || ArrayLength(leaf_disqualified) != count ||
+        ArrayLength(element_reads) != count || ArrayLength(text_escapes) != count {
+        return false;
+    }
+    var row: Int = 0;
+    while row < count {
+        if iterated[row] && (mutations[row] || shallow_mutations[row] || forwarding_counts[row] > 0) {
+            blocked[row] = true;
+            leaf_disqualified[row] = true;
+        } else if iterated[row] {
+            element_reads[row] = true;
+            if !escape_free[row] { text_escapes[row] = true; }
+        }
+        row = row + 1;
+    }
+    return true;
+}
+
 // The `for` statement that binds the leaf, a name no local declares, to the
 // elements of a List<String> local or formal, or -1. Each binding reads an
 // element in place, as ListGet does (list element read owner).
