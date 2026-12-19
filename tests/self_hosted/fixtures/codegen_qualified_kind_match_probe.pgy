@@ -1,5 +1,19 @@
 import "../../../src/self_hosted/codegen/emission/expr_semantic_type_owner.pgy";
 
+func QualifiedMemberGraph(texts: Array<String>) -> SemanticExpressionGraphFacts {
+    let kinds: Array<Int> = [AstExpressionNodeLeaf(), AstExpressionNodeLeaf(), AstExpressionNodeMemberAccess()];
+    let left: Array<Int> = [-1, -1, 0];
+    let right: Array<Int> = [-1, -1, 1];
+    let empty: Array<String> = ["", "", ""];
+    let zeros: Array<Int> = [0, 0, 0];
+    let consumer_rows: Array<Int> = [];
+    return SemanticExpressionGraphFacts(
+        true, [2], [true], SemanticExpressionGraphArena(
+            AstExpressionArena(kinds, texts, left, right), texts,
+            zeros, empty, empty, SemanticExpressionIdentityRowsUnknown(3), zeros,
+            false, consumer_rows, [], []));
+}
+
 func Main() -> Void {
     let env: CodegenTypeEnv = CodegenTypeEnvFromRows(
         "|Shape=enum:tagged|Shape.Circle=etype:Shape|Shape.Other=etype:Other|Shape.Circle.More=etype:Other|",
@@ -27,23 +41,17 @@ func Main() -> Void {
         Exit(1);
     }
 
-    let kinds: Array<Int> = [AstExpressionNodeLeaf(), AstExpressionNodeLeaf(), AstExpressionNodeMemberAccess()];
+    // A graph keeps its own copy of the texts it is built from (decision
+    // 2026-10-22), so each member text gets a graph of its own.
     var texts: Array<String> = ["receiver", "Circle", "receiver.Circle"];
-    let left: Array<Int> = [-1, -1, 0];
-    let right: Array<Int> = [-1, -1, 1];
-    let empty: Array<String> = ["", "", ""];
-    let zeros: Array<Int> = [0, 0, 0];
-    let consumer_rows: Array<Int> = [];
-    let graph: SemanticExpressionGraphFacts = SemanticExpressionGraphFacts(
-        true, [2], [true], SemanticExpressionGraphArena(
-            AstExpressionArena(kinds, texts, left, right), texts,
-            zeros, empty, empty, SemanticExpressionIdentityRowsUnknown(3), zeros,
-            false, consumer_rows, [], []));
-    let selected: Option<String> = CodegenExpressionMemberTypeFromGraph(graph, 2, env);
+    let circle: SemanticExpressionGraphFacts = QualifiedMemberGraph(texts);
+    let selected: Option<String> = CodegenExpressionMemberTypeFromGraph(circle, 2, env);
     if !IsSome(selected) || UnwrapOption(selected) != "Shape.Circle" { Exit(1); }
     ArraySet(texts, 1, "Other");
-    if IsSome(CodegenExpressionMemberTypeFromGraph(graph, 2, env)) { Exit(1); }
+    let other: SemanticExpressionGraphFacts = QualifiedMemberGraph(texts);
+    if IsSome(CodegenExpressionMemberTypeFromGraph(other, 2, env)) { Exit(1); }
     ArraySet(texts, 1, "Missing");
-    if IsSome(CodegenExpressionMemberTypeFromGraph(graph, 2, env)) { Exit(1); }
+    let missing: SemanticExpressionGraphFacts = QualifiedMemberGraph(texts);
+    if IsSome(CodegenExpressionMemberTypeFromGraph(missing, 2, env)) { Exit(1); }
     Log("QUALIFIED KIND MATCH PASS");
 }
