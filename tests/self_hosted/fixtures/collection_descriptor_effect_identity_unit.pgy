@@ -3,8 +3,7 @@ import "../../../src/self_hosted/parser/program_parse_owner.pgy";
 import "../../../src/self_hosted/semantic/ast_body_type_bundle_owner.pgy";
 import "../../../src/self_hosted/semantic/ast_body_type_bundle_admission_receipt_owner.pgy";
 
-func Main() -> Void with caps env, io_read {
-    let args: Array<String> = Args();
+func CollectionDescriptorEffectIdentityUnitMain(args: Array<String>) -> Void with caps env, io_read {
     if ArrayLength(args) != 2 { Exit(2); }
     let mode: Int = ToInt(args[1]);
     if mode < 0 || mode > 7 || args[1] != ToString(mode) { Exit(2); }

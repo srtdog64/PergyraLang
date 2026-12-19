@@ -6,6 +6,7 @@ import "collection_aggregate_entry_requirement_probe.pgy";
 import "collection_binding_move_prefix_probe.pgy";
 import "collection_constructor_escape_identity_probe.pgy";
 import "collection_constructor_field_input_probe.pgy";
+import "collection_descriptor_effect_identity_unit.pgy";
 import "collection_field_read_summary_probe.pgy";
 import "collection_focus_recovery_probe.pgy";
 import "collection_formal_key_consumption_probe.pgy";
@@ -31,6 +32,7 @@ func Main() -> Void with caps env, io_read, io_write {
     if selected == "collection-binding-move-prefix" { CollectionBindingMovePrefixProbeMain(rest); return; }
     if selected == "collection-constructor-escape-identity" { CollectionConstructorEscapeIdentityProbeMain(rest); return; }
     if selected == "collection-constructor-field-input" { CollectionConstructorFieldInputProbeMain(rest); return; }
+    if selected == "collection-descriptor-effect-identity" { CollectionDescriptorEffectIdentityUnitMain(rest); return; }
     if selected == "collection-field-read-summary" { CollectionFieldReadSummaryProbeMain(rest); return; }
     if selected == "collection-focus-recovery" { CollectionFocusRecoveryProbeMain(rest); return; }
     if selected == "collection-formal-key-consumption" { CollectionFormalKeyConsumptionProbeMain(rest); return; }
