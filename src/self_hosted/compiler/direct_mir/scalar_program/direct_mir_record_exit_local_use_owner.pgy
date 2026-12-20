@@ -1,0 +1,84 @@
+// Prove one local binding has no alias, rewrite or second projected use.
+import "direct_mir_record_exit_liveness_owner.pgy";
+import "direct_mir_scalar_program_plain_record_string_origin_owner.pgy";
+
+func DirectMirRecordVariantGraphLocalReadCount(
+    ref facts: DirectMirScalarProgramExpressionSet, graph: Int, local_row: Int
+) -> Int {
+    if graph < 0 { return 0; }
+    if graph >= ArrayLength(facts.graph_roots) { return -1; }
+    var node: Int = facts.graph_starts[graph];
+    let stop: Int = node + facts.graph_counts[graph];
+    if node < 0 || node >= stop || stop > ArrayLength(facts.node_kinds) { return -1; }
+    var count: Int = 0;
+    while node < stop {
+        if facts.node_kinds[node] == DirectMirScalarProgramExprLocal() &&
+            facts.node_local_rows[node] == local_row { count = count + 1; }
+        node = node + 1;
+    }
+    return count;
+}
+
+func DirectMirRecordVariantExactSomeReturn(
+    ref plan: DirectMirScalarCfgGraphPlan, graph: Int, local_row: Int, field: Int
+) -> Bool {
+    if graph < 0 || graph >= ArrayLength(plan.program.expressions.graph_roots) { return false; }
+    let first: Int = plan.program.expressions.graph_starts[graph];
+    let root: Int = plan.program.expressions.graph_roots[graph];
+    if first < 0 || root < 2 || root >= ArrayLength(plan.program.expressions.node_kinds) ||
+        plan.program.expressions.graph_counts[graph] != 3 || root != first + 2 ||
+        plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprSomeString() { return false; }
+    let member: Int = plan.program.expressions.node_lefts[root];
+    if member != first + 1 ||
+        plan.program.expressions.node_kinds[member] != DirectMirScalarProgramExprLogicalRecordMember() ||
+        plan.program.expressions.node_member_ordinals[member] != field ||
+        plan.program.expressions.node_types[member] != "String" ||
+        plan.program.expressions.node_lefts[member] != first { return false; }
+    return plan.program.expressions.node_kinds[first] == DirectMirScalarProgramExprLocal() &&
+        plan.program.expressions.node_local_rows[first] == local_row;
+}
+
+func DirectMirRecordVariantLocalUseShape(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, local_row: Int,
+    guard: Int, exit: Int, selector: Int, field: Int
+) -> Bool {
+    if local_row < 0 || local_row >= ArrayLength(plan.local_types) ||
+        plan.local_ref_kinds[local_row] != DirectMirScalarCfgLocalRefValue() ||
+        DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, local_row) != routine ||
+        routine < 0 || routine >= ArrayLength(plan.routines.block_counts) { return false; }
+    var op: Int = plan.routines.operation_starts[routine];
+    let op_end: Int = op + plan.routines.operation_counts[routine];
+    while op < op_end {
+        if plan.operation_left_locals[op] == local_row || plan.operation_right_locals[op] == local_row {
+            return false;
+        }
+        if DirectMirRecordVariantGraphLocalReadCount(
+            plan.program.expressions, plan.program.operation_expression_rows[op], local_row) != 0 ||
+            DirectMirRecordVariantGraphLocalReadCount(
+            plan.program.expressions, plan.program.operation_secondary_expression_rows[op], local_row) != 0 {
+            return false;
+        }
+        op = op + 1;
+    }
+    var block: Int = plan.routines.block_starts[routine];
+    let end: Int = block + plan.routines.block_counts[routine];
+    if guard < block || guard >= end || exit < block || exit >= end { return false; }
+    while block < end {
+        let condition: Int = plan.program.block_condition_expression_rows[block];
+        let returned: Int = plan.program.block_return_expression_rows[block];
+        let condition_reads: Int = DirectMirRecordVariantGraphLocalReadCount(
+            plan.program.expressions, condition, local_row);
+        let return_reads: Int = DirectMirRecordVariantGraphLocalReadCount(
+            plan.program.expressions, returned, local_row);
+        if block == guard {
+            if condition_reads != 1 || DirectMirRecordVariantGuardPolarity(
+                plan, block, local_row, selector) == 0 { return false; }
+        } else if condition_reads != 0 { return false; }
+        if block == exit {
+            if return_reads != 1 ||
+                !DirectMirRecordVariantExactSomeReturn(plan, returned, local_row, field) { return false; }
+        } else if return_reads != 0 { return false; }
+        block = block + 1;
+    }
+    return true;
+}

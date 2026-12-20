@@ -1,0 +1,44 @@
+// Classify whether the record is uninitialized, live false, or live true at an exit.
+import "direct_mir_record_exit_guard_owner.pgy";
+
+func DirectMirRecordVariantClassifyExit(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, definition: Int, guard: Int,
+    exit: Int, local_row: Int, selector: Int
+) -> Int {
+    if routine < 0 || routine >= ArrayLength(plan.routines.block_counts) { return -1; }
+    let first: Int = plan.routines.block_starts[routine];
+    let stop: Int = first + plan.routines.block_counts[routine];
+    if definition < first || definition >= stop || guard < first || guard >= stop ||
+        exit < first || exit >= stop { return -1; }
+    if DirectMirRecordVariantReachable(plan, first, stop, first, exit, -1, false, -1) != 1 {
+        return -1;
+    }
+    let from_def: Int =
+        DirectMirRecordVariantReachable(plan, first, stop, definition, exit, -1, false, -1);
+    if from_def < 0 { return -1; }
+    if from_def == 0 { return 0; }
+    if DirectMirRecordVariantReachable(plan, first, stop, first, exit, -1, false, definition) != 0 {
+        return -1;
+    }
+    if DirectMirRecordVariantExitHasTag(plan, routine, guard, exit, local_row, selector, true) {
+        return 2;
+    }
+    if DirectMirRecordVariantExitHasTag(plan, routine, guard, exit, local_row, selector, false) {
+        return 1;
+    }
+    return -1;
+}
+
+// A declaration in a loop body is one definition in the plan but may execute
+// repeatedly. Refuse when a live binding can be initialized again.
+func DirectMirRecordVariantDefinitionMayRepeat(
+    ref plan: DirectMirScalarCfgGraphPlan, first: Int, stop: Int, definition: Int
+) -> Bool {
+    if definition < first || definition >= stop { return true; }
+    let yes: Int = plan.block_succ_true[definition];
+    let no: Int = plan.block_succ_false[definition];
+    return (yes >= 0 &&
+        DirectMirRecordVariantReachable(plan, first, stop, yes, definition, -1, false, -1) != 0) ||
+        (no >= 0 &&
+        DirectMirRecordVariantReachable(plan, first, stop, no, definition, -1, false, -1) != 0);
+}

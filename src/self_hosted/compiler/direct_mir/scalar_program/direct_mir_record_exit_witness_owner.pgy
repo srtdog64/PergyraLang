@@ -1,0 +1,57 @@
+// Complete edge-bound lifetime witness. No producer value or release permissions.
+import "direct_mir_record_exit_local_use_owner.pgy";
+
+func DirectMirRecordVariantDefinitionBlock(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int
+) -> Int {
+    var block: Int = plan.routines.block_starts[routine];
+    let stop: Int = block + plan.routines.block_counts[routine];
+    while block < stop {
+        let start: Int = plan.block_operation_starts[block];
+        if operation >= start && operation < start + plan.block_operation_counts[block] {
+            return block;
+        }
+        block = block + 1;
+    }
+    return -1;
+}
+
+struct DirectMirRecordVariantExitWitness {
+    let blocks: Array<Int>;
+    let tags: Array<Int>;
+}
+
+// This owner establishes only edge identity and alias-free lifetime. It does
+// not classify a producer value, authorize a drop, or admit the return.
+func DirectMirRecordVariantExitWitnessFromPlan(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, local_row: Int,
+    guard: Int, return_block: Int, selector: Int, field: Int, operation: Int
+) -> Option<DirectMirRecordVariantExitWitness> {
+    if !DirectMirRecordVariantLocalUseShape(plan, routine, local_row, guard, return_block, selector, field) ||
+        operation < 0 ||
+        operation != DirectMirScalarProgramOwnedStringDefinitionOperation(plan, routine, local_row) { return None; }
+    let first: Int = plan.routines.block_starts[routine];
+    let stop: Int = first + plan.routines.block_counts[routine];
+    let definition: Int = DirectMirRecordVariantDefinitionBlock(plan, routine, operation);
+    if definition < 0 || DirectMirRecordVariantDefinitionMayRepeat(plan, first, stop, definition) ||
+        (guard != definition && DirectMirRecordVariantReachable(
+            plan, first, stop, first, guard, -1, false, definition) != 0) { return None; }
+    var blocks: Array<Int> = []; var tags: Array<Int> = [];
+    var block: Int = first;
+    var saw_transfer: Bool = false;
+    while block < stop {
+        if plan.block_succ_true[block] < 0 && plan.block_succ_false[block] < 0 {
+            let tag: Int = DirectMirRecordVariantClassifyExit(
+                plan, routine, definition, guard, block, local_row, selector);
+            if tag < 0 { return None; }
+            if block == return_block {
+                if tag != 2 { return None; }
+                saw_transfer = true;
+            }
+            if tag > 0 { ArrayPush(blocks, block); ArrayPush(tags, tag); }
+        }
+        block = block + 1;
+    }
+    if !saw_transfer { return None; }
+    return Some(DirectMirRecordVariantExitWitness(blocks, tags));
+}

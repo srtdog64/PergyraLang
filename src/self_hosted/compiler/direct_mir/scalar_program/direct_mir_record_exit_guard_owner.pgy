@@ -1,0 +1,84 @@
+// Read a validated Boolean selector and prove its edge dominates an exit.
+import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+
+// Polarity of the branch condition relative to the slot: +/-1, or 0 if unproved.
+func DirectMirRecordVariantGuardPolarity(
+    ref plan: DirectMirScalarCfgGraphPlan, block: Int, local_row: Int, field: Int
+) -> Int {
+    let graph: Int = plan.program.block_condition_expression_rows[block];
+    if graph < 0 || graph >= ArrayLength(plan.program.expressions.graph_roots) { return 0; }
+    var node: Int = plan.program.expressions.graph_roots[graph];
+    if node < 0 || node >= ArrayLength(plan.program.expressions.node_kinds) { return 0; }
+    var polarity: Int = 1;
+    if plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprLogicalNot() {
+        let operand: Int = plan.program.expressions.node_lefts[node];
+        if operand < 0 || operand >= node { return 0; }
+        polarity = -1;
+        node = operand;
+    }
+    if plan.program.expressions.node_kinds[node] != DirectMirScalarProgramExprLogicalRecordMember() ||
+        plan.program.expressions.node_types[node] != "Bool" ||
+        plan.program.expressions.node_member_ordinals[node] != field { return 0; }
+    let receiver: Int = plan.program.expressions.node_lefts[node];
+    if receiver < 0 || receiver >= node ||
+        plan.program.expressions.node_kinds[receiver] != DirectMirScalarProgramExprLocal() ||
+        plan.program.expressions.node_local_rows[receiver] != local_row { return 0; }
+    return polarity;
+}
+
+// 1 reachable, 0 unreachable, -1 invalid. Drop one edge, not the successor
+// block: a join into the successor from a different predecessor still counts.
+func DirectMirRecordVariantReachable(
+    ref plan: DirectMirScalarCfgGraphPlan, first: Int, stop: Int, start: Int, target: Int,
+    skip_from: Int, skip_true: Bool, skip_block: Int
+) -> Int {
+    if first < 0 || stop <= first || start < first || start >= stop ||
+        target < first || target >= stop ||
+        stop > ArrayLength(plan.block_succ_true) || stop > ArrayLength(plan.block_succ_false) {
+        return -1;
+    }
+    var seen: Array<Bool> = [];
+    var i: Int = first;
+    while i < stop { ArrayPush(seen, false); i = i + 1; }
+    if start == skip_block { return 0; }
+    var work: Array<Int> = [start];
+    ArraySet(seen, start - first, true);
+    i = 0;
+    while i < ArrayLength(work) {
+        let at: Int = work[i];
+        if at == target { return 1; }
+        let yes: Int = plan.block_succ_true[at];
+        let no: Int = plan.block_succ_false[at];
+        if yes >= 0 && (at != skip_from || !skip_true) {
+            if yes < first || yes >= stop { return -1; }
+            if yes != skip_block && !seen[yes - first] {
+                ArraySet(seen, yes - first, true); ArrayPush(work, yes);
+            }
+        }
+        if no >= 0 && (at != skip_from || skip_true) {
+            if no < first || no >= stop { return -1; }
+            if no != skip_block && !seen[no - first] {
+                ArraySet(seen, no - first, true); ArrayPush(work, no);
+            }
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+func DirectMirRecordVariantExitHasTag(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, guard: Int, exit: Int,
+    local_row: Int, selector: Int, desired: Bool
+) -> Bool {
+    if routine < 0 || routine >= ArrayLength(plan.routines.block_counts) { return false; }
+    let first: Int = plan.routines.block_starts[routine];
+    let stop: Int = first + plan.routines.block_counts[routine];
+    if guard < first || guard >= stop { return false; }
+    let polarity: Int = DirectMirRecordVariantGuardPolarity(plan, guard, local_row, selector);
+    if polarity == 0 ||
+        plan.block_succ_true[guard] < first || plan.block_succ_true[guard] >= stop ||
+        plan.block_succ_false[guard] < first || plan.block_succ_false[guard] >= stop { return false; }
+    if DirectMirRecordVariantReachable(plan, first, stop, first, exit, -1, false, -1) != 1 { return false; }
+    let matching_edge_is_true: Bool = desired == (polarity == 1);
+    return DirectMirRecordVariantReachable(plan, first, stop, first, exit, guard, matching_edge_is_true, -1) == 0;
+}

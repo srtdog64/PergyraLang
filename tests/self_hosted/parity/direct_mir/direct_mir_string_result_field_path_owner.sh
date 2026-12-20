@@ -459,3 +459,93 @@ expect_same rebound_option leaks '5hello'
 expect_same field_read_twice leaks '5hel'
 expect_refused field_of_local
 echo "[$LABEL] owned payload, field, and forwarded static results move into owning Arrays with no leak; 5 lent, static, rebound or twice-read paths run under ASan; 2 unsafe local field paths are refused at readiness 26: PASS"
+
+# A successful projection is static; on rejection neither owned field escapes.
+cat >"$WORK_DIR/selected_static_with_owned_failure.pgy" <<'PGY'
+struct Signature {
+    ok: Bool;
+    error: String;
+    value: String;
+}
+func MakeSignature(seed: String, good: Bool) -> Signature {
+    if good { return Signature(true, "", "static"); }
+    return Signature(false, Concat("error ", seed), Concat("discard ", seed));
+}
+func Selected(seed: String, good: Bool) -> Option<String> {
+    let sig: Signature = MakeSignature(seed, good);
+    if sig.ok { return Some(sig.value); }
+    return None;
+}
+func Classify(seed: String, good: Bool) -> String {
+    let answer: Option<String> = Selected(seed, good);
+    if IsSome(answer) { return UnwrapOption(answer); }
+    return "none";
+}
+func Main() -> Int {
+    var values: Array<String> = [];
+    ArrayPush(values, Classify("a", true));
+    ArrayPush(values, Classify("b", false));
+    Print(StringJoin(values, ","));
+    return 0;
+}
+PGY
+cat >"$WORK_DIR/selected_static_with_owned_failure_missing_guard.pgy" <<'PGY'
+struct Signature {
+    ok: Bool;
+    error: String;
+    value: String;
+}
+func MakeSignature(seed: String, good: Bool) -> Signature {
+    if good { return Signature(true, "", "static"); }
+    return Signature(false, Concat("error ", seed), Concat("discard ", seed));
+}
+func Selected(seed: String, good: Bool) -> Option<String> {
+    let sig: Signature = MakeSignature(seed, good);
+    return Some(sig.value);
+}
+func Classify(seed: String, good: Bool) -> String {
+    let answer: Option<String> = Selected(seed, good);
+    if IsSome(answer) { return UnwrapOption(answer); }
+    return "none";
+}
+func Main() -> Int {
+    var values: Array<String> = [];
+    ArrayPush(values, Classify("a", true));
+    ArrayPush(values, Classify("b", false));
+    Print(StringJoin(values, ","));
+    return 0;
+}
+PGY
+cat >"$WORK_DIR/selected_static_with_owned_failure_mixed.pgy" <<'PGY'
+struct Signature {
+    ok: Bool;
+    error: String;
+    value: String;
+}
+func MakeSignature(seed: String, good: Bool) -> Signature {
+    if good && seed == "mixed" { return Signature(true, "", Concat("dynamic ", seed)); }
+    if good { return Signature(true, "", "static"); }
+    return Signature(false, Concat("error ", seed), Concat("discard ", seed));
+}
+func Selected(seed: String, good: Bool) -> Option<String> {
+    let sig: Signature = MakeSignature(seed, good);
+    if sig.ok { return Some(sig.value); }
+    return None;
+}
+func Classify(seed: String, good: Bool) -> String {
+    let answer: Option<String> = Selected(seed, good);
+    if IsSome(answer) { return UnwrapOption(answer); }
+    return "none";
+}
+func Main() -> Int {
+    var values: Array<String> = [];
+    ArrayPush(values, Classify("a", true));
+    ArrayPush(values, Classify("b", false));
+    Print(StringJoin(values, ","));
+    return 0;
+}
+PGY
+expect_same selected_static_with_owned_failure none 'static,none'
+expect_refused selected_static_with_owned_failure_missing_guard
+expect_refused selected_static_with_owned_failure_mixed
+echo "[$LABEL] guarded static selection retires rejected String siblings; two guarded-neighbour negatives remain refused: PASS"

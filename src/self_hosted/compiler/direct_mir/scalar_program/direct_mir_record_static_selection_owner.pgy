@@ -1,0 +1,107 @@
+// A local guarded record can publish a static String only if all field dispositions are proved.
+import "direct_mir_record_exit_witness_owner.pgy";
+import "direct_mir_record_variant_string_origin_owner.pgy";
+import "../../owned_storage_release_plan_owner.pgy";
+
+struct DirectMirStaticSelectedRecordProof {
+    let binding_row: Int;
+    let ty: String;
+    let failure_fields: Array<Bool>;
+    let exits: DirectMirRecordVariantExitWitness;
+}
+
+func DirectMirStaticSelectedRecordAt(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, leaf: Int
+) -> Option<DirectMirStaticSelectedRecordProof> {
+    if routine < 0 || routine >= ArrayLength(plan.routines.block_counts) ||
+        leaf < 0 || leaf >= ArrayLength(plan.program.expressions.node_kinds) ||
+        plan.program.expressions.node_kinds[leaf] != DirectMirScalarProgramExprLogicalRecordMember() ||
+        plan.program.expressions.node_types[leaf] != "String" { return None; }
+    let receiver: Int = plan.program.expressions.node_lefts[leaf];
+    if receiver < 0 || receiver >= leaf || plan.program.expressions.node_kinds[receiver] != DirectMirScalarProgramExprLocal() { return None; }
+    let binding: Int = plan.program.expressions.node_local_rows[receiver];
+    if binding < 0 || binding >= ArrayLength(plan.local_types) { return None; }
+    let field: Int = plan.program.expressions.node_member_ordinals[leaf];
+    let operation: Int = DirectMirScalarProgramOwnedStringDefinitionOperation(plan, routine, binding);
+    if operation < 0 { return None; }
+    let view: Int = plan.program.operation_expression_rows[operation];
+    if view < 0 || view >= ArrayLength(plan.program.expressions.graph_roots) { return None; }
+    let call: Int = plan.program.expressions.graph_roots[view];
+    let ty: String = plan.local_types[binding];
+    if call < 0 || call >= ArrayLength(plan.program.expressions.node_kinds) || plan.program.expressions.node_types[call] != ty ||
+        plan.program.expressions.node_kinds[call] != DirectMirScalarProgramExprDirectCall() { return None; }
+    return DirectMirStaticSelectedRecordEdges(plan, routine, binding, operation, leaf, field,
+        ty, plan.program.expressions.node_callable_rows[call]);
+}
+
+func DirectMirStaticSelectedFailureSlots(
+    ref plan: DirectMirScalarCfgGraphPlan, ty: String, producer: Int, tag: Int, selected: Int
+) -> Array<Bool> {
+    let r: Int = DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, ty);
+    if r < 0 { return []; }
+    let count: Int = plan.program.logical_record.field_counts[r];
+    if tag < 0 || tag >= count || selected < 0 || selected >= count || count > 16 { return []; }
+    var drops: Array<Bool> = [];
+    var has_drop: Bool = false;
+    var slot: Int = 0;
+    while slot < count {
+        let slot_type: String = DirectMirScalarProgramLogicalRecordFieldType(plan.program.logical_record, ty, slot);
+        if slot_type != "String" {
+            if !DirectMirOwnedKnownScalarType(slot_type) { return []; }
+            ArrayPush(drops, false);
+        } else {
+            let origins: Array<Int> = DirectMirRecordVariantStringOrigins(plan, producer, ty, tag, slot);
+            if ArrayLength(origins) != 2 || origins[1] != 1 || (origins[0] != 1 && origins[0] != 2) {
+                return [];
+            }
+            let owned: Bool = origins[0] == 2;
+            ArrayPush(drops, owned);
+            if owned { has_drop = true; }
+        }
+        slot = slot + 1;
+    }
+    if !has_drop { return []; }
+    return drops;
+}
+
+func DirectMirStaticSelectedRecordEdges(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, binding: Int,
+    operation: Int, leaf: Int, field: Int, ty: String, producer: Int
+) -> Option<DirectMirStaticSelectedRecordProof> {
+    let from: Int = plan.routines.block_starts[routine];
+    let stop: Int = from + plan.routines.block_counts[routine];
+    var exit: Int = from;
+    while exit < stop {
+        let row: Int = plan.program.block_return_expression_rows[exit];
+        if DirectMirRecordVariantExactSomeReturn(plan, row, binding, field) &&
+            plan.program.expressions.graph_roots[row] == leaf + 1 { break; }
+        exit = exit + 1;
+    }
+    if exit >= stop { return None; }
+    var guard: Int = from;
+    while guard < stop {
+        let graph: Int = plan.program.block_condition_expression_rows[guard];
+        if graph >= 0 && graph < ArrayLength(plan.program.expressions.graph_roots) {
+            var g: Int = plan.program.expressions.graph_roots[graph];
+            if g >= 0 && g < ArrayLength(plan.program.expressions.node_kinds) &&
+                plan.program.expressions.node_kinds[g] == DirectMirScalarProgramExprLogicalNot() {
+                g = plan.program.expressions.node_lefts[g];
+            }
+            if g >= 0 && plan.program.expressions.node_kinds[g] == DirectMirScalarProgramExprLogicalRecordMember() {
+                let selector: Int = plan.program.expressions.node_member_ordinals[g];
+                if DirectMirRecordVariantGuardPolarity(plan, guard, binding, selector) != 0 {
+                    let witness: Option<DirectMirRecordVariantExitWitness> =
+                        DirectMirRecordVariantExitWitnessFromPlan(plan, routine, binding, guard, exit, selector, field, operation);
+                    if IsSome(witness) {
+                        let slots: Array<Bool> = DirectMirStaticSelectedFailureSlots(plan, ty, producer, selector, field);
+                        if ArrayLength(slots) > 0 {
+                            return Some(DirectMirStaticSelectedRecordProof(binding, ty, slots, UnwrapOption(witness)));
+                        }
+                    }
+                }
+            }
+        }
+        guard = guard + 1;
+    }
+    return None;
+}

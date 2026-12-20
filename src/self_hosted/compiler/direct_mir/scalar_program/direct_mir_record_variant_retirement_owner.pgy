@@ -1,0 +1,110 @@
+// Append the guarded record retirement plan to the shared C and LLVM exit schedule.
+import "direct_mir_record_static_selection_owner.pgy";
+import "direct_mir_scalar_program_array_string_cleanup_policy_owner.pgy";
+func DirectMirStaticSelectedRecordAppendRetirements(
+    ref plan: DirectMirScalarCfgGraphPlan, ref existing: DirectMirLocalArrayExitPlan,
+    ref local_modes: Array<Int>, inout release: DirectMirOwnedStorageReleasePlan
+) -> DirectMirLocalArrayExitPlan {
+    var by_block: Array<Int> = [];
+    var recipe_for: Array<Int> = [];
+    var block: Int = 0;
+    while block < ArrayLength(plan.block_succ_true) {
+        ArrayPush(by_block, -1); ArrayPush(recipe_for, -1);
+        block = block + 1;
+    }
+    var routine: Int = 0;
+    while routine < ArrayLength(plan.routines.return_types) {
+        if plan.routines.return_types[routine] == CompilerAbiLayoutOptionStringTypeName() {
+            DirectMirStaticSelectedRecordScheduleRoutine(plan, routine, existing, local_modes, release, by_block, recipe_for);
+        }
+        routine = routine + 1;
+    }
+    var starts: Array<Int> = [];
+    var bindings: Array<Int> = [];
+    var recipes: Array<Int> = [];
+    block = 0;
+    while block < ArrayLength(by_block) {
+        ArrayPush(starts, ArrayLength(bindings));
+        var i: Int = existing.starts[block];
+        while i < existing.starts[block + 1] {
+            ArrayPush(bindings, existing.bindings[i]); ArrayPush(recipes, existing.recipes[i]);
+            i = i + 1;
+        }
+        if by_block[block] >= 0 {
+            ArrayPush(bindings, by_block[block]); ArrayPush(recipes, recipe_for[block]);
+        }
+        block = block + 1;
+    }
+    ArrayPush(starts, ArrayLength(bindings));
+    return DirectMirLocalArrayExitPlan(starts, bindings, recipes);
+}
+
+func DirectMirStaticSelectedRecordScheduleRoutine(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, ref existing: DirectMirLocalArrayExitPlan,
+    ref local_modes: Array<Int>, inout release: DirectMirOwnedStorageReleasePlan,
+    inout by_block: Array<Int>, inout recipe_for: Array<Int>
+) -> Void {
+    var block: Int = plan.routines.block_starts[routine];
+    let stop: Int = block + plan.routines.block_counts[routine];
+    while block < stop {
+        DirectMirStaticSelectedRecordScheduleExit(
+            plan, routine, block, existing, local_modes, release, by_block, recipe_for);
+        block = block + 1;
+    }
+}
+func DirectMirStaticSelectedRecordScheduleExit(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, block: Int, ref existing: DirectMirLocalArrayExitPlan,
+    ref local_modes: Array<Int>, inout release: DirectMirOwnedStorageReleasePlan,
+    inout by_block: Array<Int>, inout recipe_for: Array<Int>
+) -> Void {
+    let graph: Int = plan.program.block_return_expression_rows[block];
+    if graph < 0 { return; }
+    let head: Int = plan.program.expressions.graph_roots[graph];
+    if head < 2 || plan.program.expressions.node_kinds[head] != DirectMirScalarProgramExprSomeString() {
+        return;
+    }
+    let proof: Option<DirectMirStaticSelectedRecordProof> = DirectMirStaticSelectedRecordAt(
+        plan, routine, plan.program.expressions.node_lefts[head]);
+    if !IsSome(proof) { return; }
+    let claim: DirectMirStaticSelectedRecordProof = UnwrapOption(proof);
+    let binding: Int = claim.binding_row;
+    if local_modes[binding] != 0 { Die("static selected record has competing local mode"); }
+    let empty: Array<Int> = [];
+    let text: Int = DirectMirOwnedStorageReleaseAppend(release, 1, "String", empty);
+    var children: Array<Int> = [];
+    var field: Int = 0;
+    while field < ArrayLength(claim.failure_fields) {
+        var child: Int = -1;
+        if claim.failure_fields[field] { child = text; }
+        ArrayPush(children, child);
+        field = field + 1;
+    }
+    let recipe: Int = DirectMirOwnedStorageReleaseAppend(release, 4, claim.ty, children);
+    var i: Int = 0;
+    while i < ArrayLength(claim.exits.blocks) {
+        let at: Int = claim.exits.blocks[i];
+        if claim.exits.tags[i] == 1 {
+            if by_block[at] >= 0 { Die("conflicting guarded record retirements"); }
+            var j: Int = existing.starts[at];
+            while j < existing.starts[at + 1] {
+                if existing.bindings[j] == binding { Die("guarded record cleanup duplicates retirement"); }
+                j = j + 1;
+            }
+            ArraySet(by_block, at, binding);
+            ArraySet(recipe_for, at, recipe);
+        }
+        i = i + 1;
+    }
+}
+// Compose existing array retirements with the new guarded record exits.
+// Each recipe retains its original authority and is emitted once.
+func DirectMirRecordVariantComposeExitPlan(
+    ref plan: DirectMirScalarCfgGraphPlan, ref transferred: Array<Bool>,
+    ref definitions: Array<Int>, ref blocked: Array<Bool>,
+    ref members: Array<DirectMirOwnedMemberReplacement>, ref modes: Array<Int>,
+    inout release: DirectMirOwnedStorageReleasePlan
+) -> DirectMirLocalArrayExitPlan {
+    let array_exits: DirectMirLocalArrayExitPlan = DirectMirLocalArrayExitPlanFromLifetime(
+        plan, transferred, definitions, blocked, members, release);
+    return DirectMirStaticSelectedRecordAppendRetirements(plan, array_exits, modes, release);
+}

@@ -6,6 +6,7 @@
 import "direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
 import "direct_mir_scalar_program_string_result_lending_owner.pgy";
 import "direct_mir_scalar_program_string_result_field_path_owner.pgy";
+import "direct_mir_record_static_selection_owner.pgy";
 
 // An allocator operand gives its text heap storage of its own when it is a
 // local result lane of this routine, or a value Allocator formal; the formal
@@ -65,6 +66,8 @@ func DirectMirScalarProgramStringLeafKind(
         return kinds[slot];
     }
     if kind == DirectMirScalarProgramExprStringLiteral() { return DirectMirScalarProgramStringResultLent(); }
+    if kind == DirectMirScalarProgramExprLogicalRecordMember() &&
+        IsSome(DirectMirStaticSelectedRecordAt(plan, routine, leaf)) { return DirectMirScalarProgramStringResultLent(); }
     let lending: Int = DirectMirScalarProgramStringLendingFormal(plan, leaf, routine);
     if lending >= 0 {
         DirectMirScalarProgramStringLendingRowAdd(lent_rows, lent_segment, lending);
