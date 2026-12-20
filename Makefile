@@ -4836,6 +4836,11 @@ self-host-collection-replacement-cleanup-test-smoke: $(PGY) self-host-compiler
 	PGY_BIN="$(abspath $(PGY))" PGY_SELF_DRIVER_BIN="$(abspath $(SELF_HOST_DRIVER))" \
 		"$(BASH)" tests/self_hosted/parity/ownership/collection_replacement_cleanup_owner.sh
 
+.PHONY: self-host-rebound-string-array-test-smoke
+self-host-rebound-string-array-test-smoke: $(PGY) self-host-compiler
+	PGY_BIN="$(abspath $(PGY))" PGY_SELF_DRIVER_BIN="$(abspath $(SELF_HOST_DRIVER))" \
+		"$(BASH)" tests/self_hosted/parity/ownership/rebound_string_array_owner.sh
+
 .PHONY: self-host-direct-mir-scalar-result-bool-test-smoke
 self-host-direct-mir-scalar-result-bool-test-smoke: $(PGY) self-host-compiler
 	PGY_BIN="$(abspath $(PGY))" PGY_SELF_DRIVER_BIN="$(abspath $(SELF_HOST_DRIVER))" \

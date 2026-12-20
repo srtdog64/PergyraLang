@@ -17,9 +17,10 @@ func SemanticAstCollectionDefinitionFactsFromResolvedFacts(
     let ints: Array<Int> = [];
     let flags: Array<Bool> = [];
     let alias_flags: Array<Bool> = [];
+    let join_flags: Array<Bool> = [];
     var facts: SemanticAstCollectionDefinitionFacts = SemanticAstCollectionDefinitionFacts(
         false, ArrayLength(locals.node_ids), ints, ints, ints, ints, ints, ints,
-        ints, ints, ints, ints, ints, flags, alias_flags);
+        ints, ints, ints, ints, ints, flags, alias_flags, join_flags);
     let n: Int = ArrayLength(assignments.node_ids);
     if !assignments.ok || !types.ok || !SemanticAstLocalBindingIdentityRowsReady(locals, inferred_types) ||
         ArrayLength(locals.scope_node_ids) != facts.local_count ||
@@ -70,7 +71,7 @@ func SemanticAstCollectionDefinitionFactsFromResolvedFacts(
         ArrayPush(facts.ownerships, ownership);
         ArrayPush(facts.transitions, transition);
         ArrayPush(facts.owned_result_function_syntax_ids, 0);
-        ArrayPush(facts.fresh, true);
+        ArrayPush(facts.fresh, true); ArrayPush(facts.join_previous, false);
         ArrayPush(facts.shallow_alias_admitted,
             local_source >= 0 || borrowed_formal_source);
         row = row + 1;
@@ -138,8 +139,11 @@ func SemanticAstCollectionDefinitionFactsFromResolvedFacts(
         } else if SemanticAstCollectionOwnershipRootCallName(surfaces.expression_graph, value_node) == "MapKeys" {
             origin = SemanticAstCollectionOriginMapKeys(); state = SemanticAstCollectionOwnershipMapKeysSnapshot(); fresh = true;
         }
-        // Type admission is not dominance or a storage-production proof.
-        if assignments.scope_node_ids[row] != locals.scope_node_ids[binding.row] { fresh = false; origin = SemanticAstCollectionOriginUnknown(); state = SemanticAstCollectionOwnershipUnknown(); transition = SemanticAstCollectionTransitionUntracked(); }
+        // Type admission is not dominance or a storage-production proof. A
+        // child-block write leaves the binding untracked: reads stay, no
+        // owned element operation or cleanup follows. A fresh Clone there
+        // stays fresh, joined with the generation it may replace.
+        if !same_scope { fresh = origin == SemanticAstCollectionOriginClone(); origin = SemanticAstCollectionOriginUnknown(); state = SemanticAstCollectionOwnershipUnknown(); transition = SemanticAstCollectionTransitionUntracked(); }
         facts.surface_rows[UnwrapOption(surface)] = ArrayLength(facts.syntax_ids);
         ArrayPush(facts.syntax_ids, assignments.node_ids[row]); ArrayPush(facts.binding_rows, binding.row);
         ArrayPush(facts.target_nodes, target_node); ArrayPush(facts.value_nodes, value_node);
@@ -147,7 +151,7 @@ func SemanticAstCollectionDefinitionFactsFromResolvedFacts(
         ArrayPush(facts.origins, origin); ArrayPush(facts.ownerships, state);
         ArrayPush(facts.transitions, transition);
         ArrayPush(facts.owned_result_function_syntax_ids, 0);
-        ArrayPush(facts.fresh, fresh);
+        ArrayPush(facts.fresh, fresh); ArrayPush(facts.join_previous, !same_scope);
         ArrayPush(facts.shallow_alias_admitted, shallow_alias_admitted);
         row = row + 1;
     }

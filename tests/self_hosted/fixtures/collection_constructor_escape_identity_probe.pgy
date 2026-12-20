@@ -141,7 +141,7 @@ func InspectConstructorEffectFrame(mutation: Int) -> Bool {
     let ints: Array<Int> = [1, 2, 3];
     let definitions: SemanticAstCollectionDefinitionFacts = SemanticAstCollectionDefinitionFacts(
         true, 3, ints, ints, ints, ints, ints, ints, ints, ints, ints, ints, ints,
-        [true, true, true], [false, true, true]);
+        [true, true, true], [false, true, true], [false, false, false]);
     var storage: SemanticAstCollectionStorageAuthorityFacts = SemanticAstCollectionStorageAuthorityFacts(
         true, [false, true, true], [-1, -1, -1], [1, 0, 0]);
     let parents: Array<Int> = [-1, 0, 0];

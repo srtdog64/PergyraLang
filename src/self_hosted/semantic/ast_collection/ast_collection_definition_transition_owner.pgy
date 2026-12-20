@@ -64,7 +64,8 @@ func SemanticAstCollectionCompleteDefinition(
         origins[row] = definitions.origins[definition];
         transitions[row] = definitions.transitions[definition];
         source_binding_ids[row] = 0;
-        if definitions.fresh[definition] { dispositions[row] = SemanticAstCollectionDispositionLive(); }
+        // A child-block write leaves a retired binding retired on the path that skips it.
+        if definitions.fresh[definition] && (!definitions.join_previous[definition] || dispositions[row] != SemanticAstCollectionDispositionRetired()) { dispositions[row] = SemanticAstCollectionDispositionLive(); }
         SemanticAstCollectionSelectDefinitionEffects(effects, row, definition);
     } else if definitions.local_sources[definition] >= 0 {
         let source: Int = definitions.local_sources[definition];
