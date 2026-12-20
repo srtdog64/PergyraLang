@@ -36,7 +36,7 @@ func DirectMirRecordVariantTrackStringLeaf(
 
 func DirectMirRecordVariantVisitStringReturns(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int, record_type: String,
-    selector: Int, field: Int, inout budget: Int, inout origins: Array<Int>
+    selector: Int, field: Int, inout budget: Int, inout origins: Array<Int>, ref reachable: Array<Bool>
 ) -> Bool {
     if routine <= plan.routines.entrypoint_ordinal ||
         routine >= ArrayLength(plan.routines.block_counts) ||
@@ -47,6 +47,10 @@ func DirectMirRecordVariantVisitStringReturns(
     while row < stop {
         if budget <= 0 { return false; }
         budget = budget - 1;
+        if ArrayLength(reachable) != 0 && !reachable[row - plan.routines.block_starts[routine]] {
+            row = row + 1;
+            continue;
+        }
         let ret: Int = plan.program.block_return_expression_rows[row];
         let terminal: Bool = plan.block_succ_true[row] < 0 && plan.block_succ_false[row] < 0;
         row = row + 1;
@@ -59,9 +63,10 @@ func DirectMirRecordVariantVisitStringReturns(
         if root < 0 || root >= ArrayLength(plan.program.expressions.node_kinds) ||
             plan.program.expressions.node_types[root] != record_type { return false; }
         if plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprDirectCall() {
+            let all: Array<Bool> = [];
             let forwarded: Int = plan.program.expressions.node_callable_rows[root];
             if !DirectMirRecordVariantVisitStringReturns(
-                plan, forwarded, record_type, selector, field, budget, origins) { return false; }
+                plan, forwarded, record_type, selector, field, budget, origins, all) { return false; }
         } else if !DirectMirRecordVariantTrackStringLeaf(plan, root, selector, field, origins) {
             return false;
         }
@@ -73,12 +78,12 @@ func DirectMirRecordVariantVisitStringReturns(
 // An empty result denotes unknown or mixed ownership for one tag.
 func DirectMirRecordVariantStringOrigins(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int, record_type: String,
-    selector: Int, field: Int
+    selector: Int, field: Int, ref reachable: Array<Bool>
 ) -> Array<Int> {
     var budget: Int = 64;
     var origins: Array<Int> = [0, 0];
     if !DirectMirRecordVariantVisitStringReturns(
-        plan, routine, record_type, selector, field, budget, origins) { return []; }
+        plan, routine, record_type, selector, field, budget, origins, reachable) { return []; }
     if origins[0] == 0 && origins[1] == 0 { return []; }
     return origins;
 }

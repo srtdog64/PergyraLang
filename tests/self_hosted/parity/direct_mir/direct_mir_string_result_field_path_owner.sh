@@ -654,3 +654,96 @@ expect_same selected_static_array_handoff none 'static,none'
 expect_refused selected_static_array_borrowed
 expect_refused selected_static_array_shared_definition
 echo "[$LABEL] guarded empty/owned Array field retirements and withheld handoffs: PASS"
+
+# A literal call argument restricts one producer partition, not a routine-wide promise.
+cat >"$WORK_DIR/selected_static_literal_context.pgy" <<'PGY'
+struct Signature {
+    ok: Bool;
+    error: String;
+    value: String;
+}
+func MakeSignature(kind: String, seed: String, good: Bool) -> Signature {
+    if kind != "constructor" { return Signature(true, "", Concat("dynamic ", seed)); }
+    if good { return Signature(true, "", "static"); }
+    return Signature(false, Concat("error ", seed), Concat("discard ", seed));
+}
+func Selected(seed: String, good: Bool) -> Option<String> {
+    let sig: Signature = MakeSignature("constructor", seed, good);
+    if sig.ok { return Some(sig.value); }
+    return None;
+}
+func Classify(seed: String, good: Bool) -> String {
+    let answer: Option<String> = Selected(seed, good);
+    if IsSome(answer) { return UnwrapOption(answer); }
+    return "none";
+}
+func Main() -> Int {
+    var values: Array<String> = [];
+    ArrayPush(values, Classify("a", true));
+    ArrayPush(values, Classify("b", false));
+    Print(StringJoin(values, ","));
+    return 0;
+}
+PGY
+cat >"$WORK_DIR/selected_static_unknown_context.pgy" <<'PGY'
+struct Signature {
+    ok: Bool;
+    error: String;
+    value: String;
+}
+func MakeSignature(kind: String, seed: String, good: Bool) -> Signature {
+    if kind != "constructor" { return Signature(true, "", Concat("dynamic ", seed)); }
+    if good { return Signature(true, "", "static"); }
+    return Signature(false, Concat("error ", seed), Concat("discard ", seed));
+}
+func Selected(seed: String, good: Bool) -> Option<String> {
+    let sig: Signature = MakeSignature(seed, seed, good);
+    if sig.ok { return Some(sig.value); }
+    return None;
+}
+func Classify(seed: String, good: Bool) -> String {
+    let answer: Option<String> = Selected(seed, good);
+    if IsSome(answer) { return UnwrapOption(answer); }
+    return "none";
+}
+func Main() -> Int {
+    var values: Array<String> = [];
+    ArrayPush(values, Classify("a", true));
+    ArrayPush(values, Classify("b", false));
+    Print(StringJoin(values, ","));
+    return 0;
+}
+PGY
+cat >"$WORK_DIR/selected_static_wrong_context.pgy" <<'PGY'
+struct Signature {
+    ok: Bool;
+    error: String;
+    value: String;
+}
+func MakeSignature(kind: String, seed: String, good: Bool) -> Signature {
+    if kind != "constructor" { return Signature(true, "", Concat("dynamic ", seed)); }
+    if good { return Signature(true, "", "static"); }
+    return Signature(false, Concat("error ", seed), Concat("discard ", seed));
+}
+func Selected(seed: String, good: Bool) -> Option<String> {
+    let sig: Signature = MakeSignature("lookup", seed, good);
+    if sig.ok { return Some(sig.value); }
+    return None;
+}
+func Classify(seed: String, good: Bool) -> String {
+    let answer: Option<String> = Selected(seed, good);
+    if IsSome(answer) { return UnwrapOption(answer); }
+    return "none";
+}
+func Main() -> Int {
+    var values: Array<String> = [];
+    ArrayPush(values, Classify("a", true));
+    ArrayPush(values, Classify("b", false));
+    Print(StringJoin(values, ","));
+    return 0;
+}
+PGY
+expect_same selected_static_literal_context none 'static,none'
+expect_refused selected_static_unknown_context
+expect_refused selected_static_wrong_context
+echo "[$LABEL] exact literal context and unknown/wrong calls: PASS"

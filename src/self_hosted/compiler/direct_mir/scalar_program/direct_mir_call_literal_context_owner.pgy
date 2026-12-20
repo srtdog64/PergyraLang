@@ -1,0 +1,96 @@
+import "direct_mir_scalar_program_plain_record_string_origin_owner.pgy";
+
+// A bounded reachability over a verified routine partition. Unknown
+// conditions retain both successors and no mutation of the graph is made.
+func DirectMirLiteralContextBlocks(ref plan: DirectMirScalarCfgGraphPlan,
+    routine: Int, ordinal: Int, actual: String) -> Array<Bool> {
+    let first: Int = plan.routines.block_starts[routine];
+    let count: Int = plan.routines.block_counts[routine];
+    let stop: Int = first + count;
+    if first < 0 || count < 1 || count > 64 || stop > ArrayLength(plan.block_succ_true) ||
+        stop > ArrayLength(plan.block_succ_false) { return []; }
+    var seen: Array<Bool> = [];
+    var i: Int = 0;
+    while i < count { ArrayPush(seen, false); i = i + 1; }
+    var work: Array<Int> = [first];
+    ArraySet(seen, 0, true);
+    i = 0;
+    while i < ArrayLength(work) {
+        let block: Int = work[i];
+        i = i + 1;
+        let yes: Int = plan.block_succ_true[block];
+        let no: Int = plan.block_succ_false[block];
+        if (yes >= 0 && (yes < first || yes >= stop)) ||
+            (no >= 0 && (no < first || no >= stop)) { return []; }
+        let test: Int = DirectMirLiteralContextCondition(
+            plan, routine, plan.program.block_condition_expression_rows[block], ordinal, actual);
+        if test != 0 && yes >= 0 && !seen[yes - first] {
+            ArraySet(seen, yes - first, true); ArrayPush(work, yes);
+        }
+        if test != 1 && no >= 0 && !seen[no - first] {
+            ArraySet(seen, no - first, true); ArrayPush(work, no);
+        }
+    }
+    return seen;
+}
+
+func DirectMirLiteralContextFromCall(ref plan: DirectMirScalarCfgGraphPlan,
+    call: Int, target: Int) -> Array<Bool> {
+    if target <= plan.routines.entrypoint_ordinal || target >= ArrayLength(plan.routines.parameter_counts) {
+        return [];
+    }
+    let args: DirectMirScalarProgramArgumentView =
+        DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, call);
+    if !args.valid || args.count != plan.routines.parameter_counts[target] { return []; }
+    var ordinal: Int = 0;
+    while ordinal < args.count {
+        let param: Int = plan.routines.parameter_starts[target] + ordinal;
+        let node: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, ordinal);
+        if node >= 0 && node < call && plan.routines.parameter_types[param] == "String" &&
+            plan.routines.parameter_carriages[param] == "value" &&
+            plan.program.expressions.node_types[node] == "String" &&
+            plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprStringLiteral() {
+            return DirectMirLiteralContextBlocks(plan, target, ordinal, plan.program.expressions.node_literals[node]);
+        }
+        ordinal = ordinal + 1;
+    }
+    return [];
+}
+// Only a literal or the exact immutable String formal named by the call context.
+func DirectMirLiteralContextOperand(ref plan: DirectMirScalarCfgGraphPlan,
+    routine: Int, node: Int, ordinal: Int, actual: String) -> Option<String> {
+    if node < 0 || node >= ArrayLength(plan.program.expressions.node_kinds) ||
+        plan.program.expressions.node_types[node] != "String" { return None; }
+    let kind: Int = plan.program.expressions.node_kinds[node];
+    if kind == DirectMirScalarProgramExprStringLiteral() {
+        return Some(plan.program.expressions.node_literals[node]);
+    }
+    if kind != DirectMirScalarProgramExprParameter() ||
+        plan.program.expressions.node_parameter_ordinals[node] != ordinal ||
+        routine < 0 || routine >= ArrayLength(plan.routines.parameter_counts) ||
+        ordinal < 0 || ordinal >= plan.routines.parameter_counts[routine] { return None; }
+    let param: Int = plan.routines.parameter_starts[routine] + ordinal;
+    if plan.routines.parameter_types[param] != "String" ||
+        plan.routines.parameter_carriages[param] != "value" { return None; }
+    return Some(actual);
+}
+
+// Unknown keeps both edges. This does not infer storage ownership.
+func DirectMirLiteralContextCondition(ref plan: DirectMirScalarCfgGraphPlan,
+    routine: Int, graph: Int, ordinal: Int, actual: String) -> Int {
+    if graph < 0 || graph >= ArrayLength(plan.program.expressions.graph_roots) { return -1; }
+    let root: Int = plan.program.expressions.graph_roots[graph];
+    if root < 0 || root >= ArrayLength(plan.program.expressions.node_kinds) { return -1; }
+    let kind: Int = plan.program.expressions.node_kinds[root];
+    if kind != DirectMirScalarProgramExprEqualString() &&
+        kind != DirectMirScalarProgramExprNotEqualString() { return -1; }
+    let l: Int = plan.program.expressions.node_lefts[root];
+    let r: Int = plan.program.expressions.node_rights[root];
+    if l >= root || r >= root { return -1; }
+    let a: Option<String> = DirectMirLiteralContextOperand(plan, routine, l, ordinal, actual);
+    let b: Option<String> = DirectMirLiteralContextOperand(plan, routine, r, ordinal, actual);
+    if !IsSome(a) || !IsSome(b) { return -1; }
+    let equal: Bool = UnwrapOption(a) == UnwrapOption(b);
+    if equal == (kind == DirectMirScalarProgramExprEqualString()) { return 1; }
+    return 0;
+}

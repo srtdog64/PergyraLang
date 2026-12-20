@@ -52,7 +52,7 @@ func DirectMirRecordVariantArraySiblingMode(
 
 func DirectMirRecordVariantFindArraySiblingLeaves(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int, record_type: String,
-    selector: Int, field: Int, inout budget: Int, inout modes: Array<Int>
+    selector: Int, field: Int, inout budget: Int, inout modes: Array<Int>, ref reachable: Array<Bool>
 ) -> Bool {
     if routine <= plan.routines.entrypoint_ordinal ||
         routine >= ArrayLength(plan.routines.block_counts) ||
@@ -63,6 +63,10 @@ func DirectMirRecordVariantFindArraySiblingLeaves(
     while row < stop {
         if budget <= 0 { return false; }
         budget = budget - 1;
+        if ArrayLength(reachable) != 0 && !reachable[row - plan.routines.block_starts[routine]] {
+            row = row + 1;
+            continue;
+        }
         let at: Int = row;
         row = row + 1;
         let terminal: Bool = plan.block_succ_true[at] < 0 && plan.block_succ_false[at] < 0;
@@ -77,9 +81,10 @@ func DirectMirRecordVariantFindArraySiblingLeaves(
             plan.program.expressions.node_types[root] != record_type { return false; }
         let kind: Int = plan.program.expressions.node_kinds[root];
         if kind == DirectMirScalarProgramExprDirectCall() {
+            let all: Array<Bool> = [];
             let forwarded: Int = plan.program.expressions.node_callable_rows[root];
             if !DirectMirRecordVariantFindArraySiblingLeaves(
-                plan, forwarded, record_type, selector, field, budget, modes) { return false; }
+                plan, forwarded, record_type, selector, field, budget, modes, all) { return false; }
         } else if kind != DirectMirScalarProgramExprLogicalRecordConstructor() ||
             !DirectMirRecordVariantFindArraySiblingLeaf(plan, routine, at, root, selector, field, modes) {
             return false;
@@ -110,12 +115,12 @@ func DirectMirRecordVariantFindArraySiblingLeaf(
 
 // Slots are [false, true]; unknown, conflict or missing leaf means no observation.
 func DirectMirRecordVariantFindArraySiblingModes(
-    ref plan: DirectMirScalarCfgGraphPlan, producer: Int, record_type: String, selector: Int, field: Int
+    ref plan: DirectMirScalarCfgGraphPlan, producer: Int, record_type: String, selector: Int, field: Int, ref reachable: Array<Bool>
 ) -> Array<Int> {
     var budget: Int = 64;
     var modes: Array<Int> = [0, 0];
     if !DirectMirRecordVariantFindArraySiblingLeaves(
-        plan, producer, record_type, selector, field, budget, modes) ||
+        plan, producer, record_type, selector, field, budget, modes, reachable) ||
         modes[0] == 0 || modes[1] == 0 { return []; }
     return modes;
 }
