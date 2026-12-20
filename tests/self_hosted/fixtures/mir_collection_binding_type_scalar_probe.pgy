@@ -65,7 +65,8 @@ func MirCollectionNestedMemberPathFactsPass() -> Bool {
             constructors, "Outer", nested, 0, 2, outer_direct_id);
 }
 
-func Main() -> Void {
+func MirCollectionBindingTypeScalarProbeMain(args: Array<String>) -> Void {
+    if ArrayLength(args) != 0 { Exit(2); }
     var local_types: Array<String> = [];
     ArrayPushOwnedString(local_types, "Box<String>");
     let local_ids: Array<Int> = [10];

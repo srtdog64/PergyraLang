@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Descriptor read admission plus native value checks for copied type scalars.
-# Supplied analyzer inputs are never emitted or executed.
+# Supplied analyzer inputs are never emitted or executed. The probes that
+# import compiler owners are modes of the shared semantic owner probe build
+# (docs/truth/decisions/2026-11-11_semantic_owner_probes_merge_into_one_build.md):
+# run `make self-host-semantic-owner-probe-build` and export
+# PGY_SEMANTIC_OWNER_PROBE_DIR first.
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd -P)"
 source "$ROOT_DIR/tests/pgy_binary_path_helpers.sh"
@@ -123,20 +127,19 @@ for backend in c llvm; do
                 grep -Fq 'unproved_formal_element_use_entry' "$WORK/$backend-$name.log" || fail "$name bypassed scalar argument proof" ;;
         esac
     done
-    "$observer" tests/self_hosted/fixtures/mir_match_fact_snapshot_probe.pgy \
+    "$observer" tests/self_hosted/parity/fixture/descriptor_read_mir_match_fact_snapshot_root.pgy \
         >"$WORK/$backend-match-owner-source.log" 2>&1 || fail "$backend match owner source observer failed"
     grep -Fxq 'body_ok=true' "$WORK/$backend-match-owner-source.log" || fail "$backend refused imported match owner"
-    "$observer" tests/self_hosted/fixtures/mir_runtime_abi_local_type_scalar_probe.pgy \
+    "$observer" tests/self_hosted/parity/fixture/descriptor_read_mir_runtime_abi_local_type_scalar_root.pgy \
         >"$WORK/$backend-runtime-abi-source.log" 2>&1 || fail "$backend runtime ABI source observer failed"
     grep -Fxq 'body_ok=true' "$WORK/$backend-runtime-abi-source.log" || fail "$backend refused imported runtime ABI owner"
 done
 echo "[collection-borrowed-descriptor-read] PASS (C/LLVM analysis: 32 fixture positives, 40 compile-only refusals and imported match/runtime ABI owners each; not installed-driver proof); evidence=$REL"
 
 for backend in c llvm; do
-    timeout 120 "$PGY" --native-pipeline --opt=dev "--backend=$backend" \
-        tests/self_hosted/fixtures/collection_definition_type_scalar_probe.pgy \
-        -o "$REL/type-scalar-$backend.exe" >"$WORK/$backend-type-scalar.compile.log" 2>&1 ||
-        fail "$backend type scalar value probe did not compile"
+    pgy_semantic_owner_probe_install "$ROOT_DIR" "$PGY" "$backend" \
+        collection-definition-type-scalar "$WORK/type-scalar-$backend.exe" ||
+        fail "$backend type scalar value probe has no shared probe build"
     timeout 30 "$WORK/type-scalar-$backend.exe" >"$WORK/$backend-type-scalar.raw" 2>&1 ||
         fail "$backend type scalar value probe failed"
     tr -d '\r' <"$WORK/$backend-type-scalar.raw" >"$WORK/$backend-type-scalar.log"
@@ -171,10 +174,9 @@ done
 echo "[collection-borrowed-descriptor-read] native C/LLVM array snapshot independent of source mutation PASS; no member-array cleanup or installed-driver claim"
 
 for backend in c llvm; do
-    timeout 120 "$PGY" --native-pipeline --opt=dev "--backend=$backend" \
-        tests/self_hosted/fixtures/mir_collection_binding_type_scalar_probe.pgy \
-        -o "$REL/mir-binding-type-$backend.exe" >"$WORK/$backend-mir-binding-type.compile.log" 2>&1 ||
-        fail "$backend MIR binding type scalar did not compile"
+    pgy_semantic_owner_probe_install "$ROOT_DIR" "$PGY" "$backend" \
+        mir-collection-binding-type-scalar "$WORK/mir-binding-type-$backend.exe" ||
+        fail "$backend MIR binding type scalar has no shared probe build"
     timeout 30 "$WORK/mir-binding-type-$backend.exe" >"$WORK/$backend-mir-binding-type.raw" 2>&1 ||
         fail "$backend MIR binding type scalar failed"
     [[ "$(tr -d '\r' <"$WORK/$backend-mir-binding-type.raw")" == 'MIR BINDING TYPE SCALAR COPY PASS' ]] ||
@@ -184,10 +186,9 @@ done
 echo "[collection-borrowed-descriptor-read] native C/LLVM MIR binding type values with explicit caller copies and missing/duplicate guards PASS; no ordinary String-result lifetime or installed-driver claim"
 
 for backend in c llvm; do
-    timeout 120 "$PGY" --native-pipeline --opt=dev "--backend=$backend" \
-        tests/self_hosted/fixtures/mir_match_fact_snapshot_probe.pgy \
-        -o "$REL/mir-match-$backend.exe" >"$WORK/$backend-mir-match.compile.log" 2>&1 ||
-        fail "$backend MIR match fact snapshot did not compile"
+    pgy_semantic_owner_probe_install "$ROOT_DIR" "$PGY" "$backend" \
+        mir-match-fact-snapshot "$WORK/mir-match-$backend.exe" ||
+        fail "$backend MIR match fact snapshot has no shared probe build"
     timeout 30 "$WORK/mir-match-$backend.exe" >"$WORK/$backend-mir-match.raw" 2>&1 ||
         fail "$backend MIR match fact snapshot failed"
     [[ "$(tr -d '\r' <"$WORK/$backend-mir-match.raw")" == 'MIR MATCH FACT SNAPSHOT PASS' ]] ||
@@ -197,10 +198,9 @@ done
 echo "[collection-borrowed-descriptor-read] native C/LLVM match fact snapshot and invalid-case no-mutation PASS; not installed-driver proof"
 
 for backend in c llvm; do
-    timeout 120 "$PGY" --native-pipeline --opt=dev "--backend=$backend" \
-        tests/self_hosted/fixtures/mir_runtime_abi_local_type_scalar_probe.pgy \
-        -o "$REL/mir-runtime-abi-$backend.exe" >"$WORK/$backend-mir-runtime-abi.compile.log" 2>&1 ||
-        fail "$backend runtime ABI type scalar did not compile"
+    pgy_semantic_owner_probe_install "$ROOT_DIR" "$PGY" "$backend" \
+        mir-runtime-abi-local-type-scalar "$WORK/mir-runtime-abi-$backend.exe" ||
+        fail "$backend runtime ABI type scalar has no shared probe build"
     timeout 30 "$WORK/mir-runtime-abi-$backend.exe" >"$WORK/$backend-mir-runtime-abi.raw" 2>&1 ||
         fail "$backend runtime ABI type scalar failed"
     [[ "$(tr -d '\r' <"$WORK/$backend-mir-runtime-abi.raw")" == 'MIR RUNTIME ABI TYPE SCALAR COPY PASS' ]] ||
@@ -210,10 +210,9 @@ done
 echo "[collection-borrowed-descriptor-read] native C/LLVM runtime ABI type values with explicit caller copies and last-binding/missing/malformed guards PASS; not installed-driver proof"
 
 for backend in c llvm; do
-    timeout 120 "$PGY" --native-pipeline --opt=dev "--backend=$backend" \
-        tests/self_hosted/fixtures/mir_instruction_use_snapshot_probe.pgy \
-        -o "$REL/mir-instruction-use-$backend.exe" >"$WORK/$backend-mir-instruction-use.compile.log" 2>&1 ||
-        fail "$backend MIR instruction use snapshot did not compile"
+    pgy_semantic_owner_probe_install "$ROOT_DIR" "$PGY" "$backend" \
+        mir-instruction-use-snapshot "$WORK/mir-instruction-use-$backend.exe" ||
+        fail "$backend MIR instruction use snapshot has no shared probe build"
     timeout 30 "$WORK/mir-instruction-use-$backend.exe" >"$WORK/$backend-mir-instruction-use.raw" 2>&1 ||
         fail "$backend MIR instruction use snapshot failed"
     [[ "$(tr -d '\r' <"$WORK/$backend-mir-instruction-use.raw")" == 'MIR INSTRUCTION USE SNAPSHOT PASS' ]] ||
@@ -223,10 +222,9 @@ done
 echo "[collection-borrowed-descriptor-read] native C/LLVM instruction use snapshot and empty append offsets PASS; no destination deep-drop or installed-driver claim"
 
 for backend in c llvm; do
-    timeout 120 "$PGY" --native-pipeline --opt=dev "--backend=$backend" \
-        tests/self_hosted/fixtures/mir_local_ref_snapshot_probe.pgy \
-        -o "$REL/mir-local-ref-$backend.exe" >"$WORK/$backend-mir-local-ref.compile.log" 2>&1 ||
-        fail "$backend MIR LocalRef snapshot did not compile"
+    pgy_semantic_owner_probe_install "$ROOT_DIR" "$PGY" "$backend" \
+        mir-local-ref-snapshot "$WORK/mir-local-ref-$backend.exe" ||
+        fail "$backend MIR LocalRef snapshot has no shared probe build"
     timeout 30 "$WORK/mir-local-ref-$backend.exe" >"$WORK/$backend-mir-local-ref.raw" 2>&1 ||
         fail "$backend MIR LocalRef snapshot failed"
     [[ "$(tr -d '\r' <"$WORK/$backend-mir-local-ref.raw")" == 'MIR LOCAL REF SNAPSHOT PASS' ]] ||
@@ -236,10 +234,9 @@ done
 echo "[collection-borrowed-descriptor-read] native C/LLVM LocalRef snapshot, shadowing/shape/repeat guards and append ranges PASS; no destination deep-drop or installed-driver claim"
 
 for backend in c llvm; do
-    timeout 120 "$PGY" --native-pipeline --opt=dev "--backend=$backend" \
-        tests/self_hosted/fixtures/mir_unique_use_snapshot_probe.pgy \
-        -o "$REL/mir-unique-use-$backend.exe" >"$WORK/$backend-mir-unique-use.compile.log" 2>&1 ||
-        fail "$backend MIR unique-use snapshot did not compile"
+    pgy_semantic_owner_probe_install "$ROOT_DIR" "$PGY" "$backend" \
+        mir-unique-use-snapshot "$WORK/mir-unique-use-$backend.exe" ||
+        fail "$backend MIR unique-use snapshot has no shared probe build"
     timeout 30 "$WORK/mir-unique-use-$backend.exe" >"$WORK/$backend-mir-unique-use.raw" 2>&1 ||
         fail "$backend MIR unique-use snapshot failed"
     [[ "$(tr -d '\r' <"$WORK/$backend-mir-unique-use.raw")" == 'MIR UNIQUE USE SNAPSHOT PASS' ]] ||

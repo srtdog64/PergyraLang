@@ -1,0 +1,8 @@
+// Analyzer root for collection_borrowed_descriptor_read.sh: the self-host
+// semantic pass reads the probe and the match fact owner it imports from here.
+import "../../fixtures/mir_match_fact_snapshot_probe.pgy";
+
+func Main() -> Void {
+    let none: Array<String> = [];
+    MirMatchFactSnapshotProbeMain(none);
+}

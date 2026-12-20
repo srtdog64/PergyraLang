@@ -1,0 +1,8 @@
+// Analyzer root for collection_borrowed_descriptor_read.sh: the self-host
+// semantic pass reads the probe and the runtime ABI owners it imports from here.
+import "../../fixtures/mir_runtime_abi_local_type_scalar_probe.pgy";
+
+func Main() -> Void {
+    let none: Array<String> = [];
+    MirRuntimeAbiLocalTypeScalarProbeMain(none);
+}

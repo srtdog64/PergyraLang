@@ -1,6 +1,7 @@
 import "../../../src/self_hosted/mir/program_fact_owner.pgy";
 
-func Main() -> Void {
+func MirInstructionUseSnapshotProbeMain(args: Array<String>) -> Void {
+    if ArrayLength(args) != 0 { Exit(2); }
     var source_uses: Array<String> = [];
     ArrayPushOwnedString(source_uses, "value.1");
     ArrayPushOwnedString(source_uses, "other.2");
