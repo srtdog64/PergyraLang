@@ -170,6 +170,8 @@ fi
 
 if [[ "$PGY_CI_PUSH_LINUX_RUN_SELF_HOST" == "1" ]]; then
     run 'make self-host-identity-cell-receiver-test-smoke'
+    # Forged native MIR against the owned-collection flow of the same identity program.
+    run 'make self-host-direct-mir-owned-collection-execution-test-smoke'
     run 'make self-host-collection-ownership-semantic-test-smoke'
     run 'make self-host-semantic-query-reuse-test-smoke'
     run 'make self-host-direct-mir-array-string-cleanup-test-smoke'

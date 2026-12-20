@@ -5471,7 +5471,7 @@ self-host-identity-cell-receiver-test-smoke: $(PGY) self-host-compiler self-host
 		"$(abspath $(PGY))" "$(abspath $(SELF_HOST_DRIVER))"
 
 # Forged native MIR against the owned-collection flow, through two modes of
-# the identity program above. Admission only; not in CI.
+# the identity program above. Admission only; push CI runs it in the self-host shard.
 .PHONY: self-host-direct-mir-owned-collection-execution-test-smoke
 self-host-direct-mir-owned-collection-execution-test-smoke: $(PGY) self-host-semantic-owner-probe-build
 	PGY_SEMANTIC_OWNER_PROBE_DIR="$(SEMANTIC_OWNER_PROBE_DIR)" PGY_BIN="$(abspath $(PGY))" \
