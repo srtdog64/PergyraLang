@@ -27,6 +27,23 @@ func Main() -> Void {
     Log(!SemanticHashMapCallSignatureFrom("MapSet", 3, "Array<Int>").ok &&
         !SemanticHashMapCallSignatureFrom("MapSize", 1, "HashMap<Float, Int>").ok);
     Log(!SemanticHashMapCallSignatureFrom("MapGet", 2, "HashMap<String, Unknown>").ok);
+    // A call made before receiver resolution can only return a constructor type
+    // or the not-applicable empty result. Nonconstructors still need a receiver.
+    let constructor: SemanticHashMapCallSignature = SemanticHashMapCallSignatureFrom("MapNew", 0, "");
+    Log(constructor.applies && constructor.ok && constructor.error == "" &&
+        ArrayLength(constructor.parameter_types) == 0 && constructor.return_type == "HashMap<Unknown, Unknown>");
+    let wrong_arity: SemanticHashMapCallSignature = SemanticHashMapCallSignatureFrom("MapNew", 1, "");
+    Log(wrong_arity.applies && !wrong_arity.ok && wrong_arity.error != "" &&
+        ArrayLength(wrong_arity.parameter_types) == 0 && wrong_arity.return_type == "");
+    let missing_get_receiver: SemanticHashMapCallSignature = SemanticHashMapCallSignatureFrom("MapGet", 2, "");
+    Log(missing_get_receiver.applies && !missing_get_receiver.ok && missing_get_receiver.error != "" &&
+        ArrayLength(missing_get_receiver.parameter_types) == 0 && missing_get_receiver.return_type == "");
+    let missing_keys_receiver: SemanticHashMapCallSignature = SemanticHashMapCallSignatureFrom("MapKeys", 1, "");
+    Log(missing_keys_receiver.applies && !missing_keys_receiver.ok && missing_keys_receiver.error != "" &&
+        ArrayLength(missing_keys_receiver.parameter_types) == 0 && missing_keys_receiver.return_type == "");
+    let other_family: SemanticHashMapCallSignature = SemanticHashMapCallSignatureFrom("ListNew", 0, "");
+    Log(!other_family.applies && other_family.ok && other_family.error == "" &&
+        ArrayLength(other_family.parameter_types) == 0 && other_family.return_type == "");
     Log(!SemanticHashMapCallSignatureFrom("unregistered", 0, "").applies);
     Log(StringContains(SemanticHashMapContextualTypeError(Some("HashMap<Float, Int>"),
         "HashMap<Unknown, Unknown>"), "supported stable scalar key"));
