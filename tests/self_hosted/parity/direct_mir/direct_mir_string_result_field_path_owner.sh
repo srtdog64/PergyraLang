@@ -549,3 +549,108 @@ expect_same selected_static_with_owned_failure none 'static,none'
 expect_refused selected_static_with_owned_failure_missing_guard
 expect_refused selected_static_with_owned_failure_mixed
 echo "[$LABEL] guarded static selection retires rejected String siblings; two guarded-neighbour negatives remain refused: PASS"
+
+# Return handoff is per exact constructor slot and distinct local lifetime.
+cat >"$WORK_DIR/selected_static_array_handoff.pgy" <<'PGY'
+struct Signature {
+    ok: Bool;
+    error: String;
+    siblings: Array<String>;
+    value: String;
+}
+func MakeSignature(seed: String, good: Bool) -> Signature {
+    if good {
+        let empty: Array<String> = [];
+        return Signature(true, "", empty, "static");
+    }
+    var siblings: Array<String> = [];
+    ArrayPushOwnedString(siblings, Concat("owned ", seed));
+    return Signature(false, Concat("error ", seed), siblings, Concat("discard ", seed));
+}
+func Selected(seed: String, good: Bool) -> Option<String> {
+    let sig: Signature = MakeSignature(seed, good);
+    if sig.ok { return Some(sig.value); }
+    return None;
+}
+func Classify(seed: String, good: Bool) -> String {
+    let answer: Option<String> = Selected(seed, good);
+    if IsSome(answer) { return UnwrapOption(answer); }
+    return "none";
+}
+func Main() -> Int {
+    var values: Array<String> = [];
+    ArrayPush(values, Classify("a", true));
+    ArrayPush(values, Classify("b", false));
+    Print(StringJoin(values, ","));
+    return 0;
+}
+PGY
+cat >"$WORK_DIR/selected_static_array_borrowed.pgy" <<'PGY'
+struct Signature {
+    ok: Bool;
+    error: String;
+    siblings: Array<String>;
+    value: String;
+}
+func MakeSignature(seed: String, good: Bool) -> Signature {
+    if good {
+        let empty: Array<String> = [];
+        return Signature(true, "", empty, "static");
+    }
+    var siblings: Array<String> = [];
+    ArrayPush(siblings, seed);
+    return Signature(false, Concat("error ", seed), siblings, Concat("discard ", seed));
+}
+func Selected(seed: String, good: Bool) -> Option<String> {
+    let sig: Signature = MakeSignature(seed, good);
+    if sig.ok { return Some(sig.value); }
+    return None;
+}
+func Classify(seed: String, good: Bool) -> String {
+    let answer: Option<String> = Selected(seed, good);
+    if IsSome(answer) { return UnwrapOption(answer); }
+    return "none";
+}
+func Main() -> Int {
+    var values: Array<String> = [];
+    ArrayPush(values, Classify("a", true));
+    ArrayPush(values, Classify("b", false));
+    Print(StringJoin(values, ","));
+    return 0;
+}
+PGY
+cat >"$WORK_DIR/selected_static_array_shared_definition.pgy" <<'PGY'
+struct Signature {
+    ok: Bool;
+    error: String;
+    siblings: Array<String>;
+    value: String;
+}
+func MakeSignature(seed: String, good: Bool) -> Signature {
+    var siblings: Array<String> = [];
+    if good { return Signature(true, "", siblings, "static"); }
+    ArrayPushOwnedString(siblings, Concat("owned ", seed));
+    return Signature(false, Concat("error ", seed), siblings, Concat("discard ", seed));
+}
+func Selected(seed: String, good: Bool) -> Option<String> {
+    let sig: Signature = MakeSignature(seed, good);
+    if sig.ok { return Some(sig.value); }
+    return None;
+}
+func Classify(seed: String, good: Bool) -> String {
+    let answer: Option<String> = Selected(seed, good);
+    if IsSome(answer) { return UnwrapOption(answer); }
+    return "none";
+}
+func Main() -> Int {
+    var values: Array<String> = [];
+    ArrayPush(values, Classify("a", true));
+    ArrayPush(values, Classify("b", false));
+    Print(StringJoin(values, ","));
+    return 0;
+}
+PGY
+expect_same selected_static_array_handoff none 'static,none'
+expect_refused selected_static_array_borrowed
+expect_refused selected_static_array_shared_definition
+echo "[$LABEL] guarded empty/owned Array field retirements and withheld handoffs: PASS"

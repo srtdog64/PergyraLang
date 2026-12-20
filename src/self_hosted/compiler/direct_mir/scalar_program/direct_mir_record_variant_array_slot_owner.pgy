@@ -1,0 +1,121 @@
+// Exact returned Array<String> slot with the producer handoff proved for every tag.
+import "direct_mir_scalar_program_array_string_cleanup_policy_owner.pgy";
+import "direct_mir_scalar_program_returned_value_path_owner.pgy";
+
+func DirectMirRecordVariantArraySiblingMode(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, block: Int, field: Int
+) -> Int {
+    if routine < 0 || routine >= ArrayLength(plan.routines.block_counts) { return 0; }
+    let start: Int = plan.routines.block_starts[routine];
+    if block < start || block >= start + plan.routines.block_counts[routine] ||
+        plan.block_succ_true[block] >= 0 || plan.block_succ_false[block] >= 0 { return 0; }
+    let graph: Int = plan.program.block_return_expression_rows[block];
+    if graph < 0 || graph >= ArrayLength(plan.program.expressions.graph_roots) { return 0; }
+    let root: Int = plan.program.expressions.graph_roots[graph];
+    if root < 0 || root >= ArrayLength(plan.program.expressions.node_kinds) ||
+        plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprLogicalRecordConstructor() {
+        return 0;
+    }
+    let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(
+        plan.program.expressions, root);
+    let type_name: String = CompilerAbiLayoutArrayStringTypeName();
+    let record_type: String = plan.program.expressions.node_types[root];
+    let record: Int = DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, record_type);
+    if record < 0 || !args.valid || args.count != plan.program.logical_record.field_counts[record] ||
+        field < 0 || field >= args.count ||
+        DirectMirScalarProgramLogicalRecordFieldType(plan.program.logical_record, record_type, field) != type_name {
+        return 0;
+    }
+    let source: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, field);
+    if source < 0 || source >= root || plan.program.expressions.node_types[source] != type_name ||
+        plan.program.expressions.node_kinds[source] != DirectMirScalarProgramExprLocal() { return 0; }
+    let local_row: Int = plan.program.expressions.node_local_rows[source];
+    if local_row < 0 || local_row >= ArrayLength(plan.local_types) ||
+        DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, local_row) != routine { return 0; }
+    let transition: Int = DirectMirScalarProgramCollectionOwnershipTransitionRow(
+        plan.program.collection_ownership, routine, local_row);
+    if transition < 0 || plan.program.collection_ownership.handed_off[transition] != 1 ||
+        plan.program.collection_ownership.handoffs[transition].move_operation >= 0 ||
+        plan.program.collection_ownership.handoffs[transition].constructor_operation >= 0 ||
+        DirectMirLocalArrayConstructorReturnBlock(plan, routine, local_row, type_name, false) != block ||
+        DirectMirScalarProgramOwnedArrayStringReturnFieldNode(plan.program.expressions,
+            plan.program.logical_record, graph, local_row, type_name, false) != source { return 0; }
+    let state: Int = plan.program.collection_ownership.terminal_states[transition];
+    // First frozen route only: an owned or empty generation. A borrowed
+    // element declaration is not enough to admit another caller drop recipe.
+    if state != DirectMirCollectionOwnershipStateOwned() &&
+        state != DirectMirCollectionOwnershipStateEmpty() { return 0; }
+    if DirectMirScalarProgramLocalArrayStorageShared(plan, routine, local_row, -1, block,
+        state == DirectMirCollectionOwnershipStateOwned()) { return 0; }
+    return DirectMirArrayStringExitRecipeMode(state);
+}
+
+func DirectMirRecordVariantFindArraySiblingLeaves(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, record_type: String,
+    selector: Int, field: Int, inout budget: Int, inout modes: Array<Int>
+) -> Bool {
+    if routine <= plan.routines.entrypoint_ordinal ||
+        routine >= ArrayLength(plan.routines.block_counts) ||
+        plan.routines.block_counts[routine] < 1 ||
+        plan.routines.return_types[routine] != record_type { return false; }
+    var row: Int = plan.routines.block_starts[routine];
+    let stop: Int = row + plan.routines.block_counts[routine];
+    while row < stop {
+        if budget <= 0 { return false; }
+        budget = budget - 1;
+        let at: Int = row;
+        row = row + 1;
+        let terminal: Bool = plan.block_succ_true[at] < 0 && plan.block_succ_false[at] < 0;
+        let graph: Int = plan.program.block_return_expression_rows[at];
+        if graph < 0 {
+            if terminal { return false; }
+            continue;
+        }
+        if !terminal || graph >= ArrayLength(plan.program.expressions.graph_roots) { return false; }
+        let root: Int = plan.program.expressions.graph_roots[graph];
+        if root < 0 || root >= ArrayLength(plan.program.expressions.node_kinds) ||
+            plan.program.expressions.node_types[root] != record_type { return false; }
+        let kind: Int = plan.program.expressions.node_kinds[root];
+        if kind == DirectMirScalarProgramExprDirectCall() {
+            let forwarded: Int = plan.program.expressions.node_callable_rows[root];
+            if !DirectMirRecordVariantFindArraySiblingLeaves(
+                plan, forwarded, record_type, selector, field, budget, modes) { return false; }
+        } else if kind != DirectMirScalarProgramExprLogicalRecordConstructor() ||
+            !DirectMirRecordVariantFindArraySiblingLeaf(plan, routine, at, root, selector, field, modes) {
+            return false;
+        }
+    }
+    return true;
+}
+
+func DirectMirRecordVariantFindArraySiblingLeaf(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, block: Int, root: Int,
+    selector: Int, field: Int, inout modes: Array<Int>
+) -> Bool {
+    let operands: Array<Int> =
+        DirectMirScalarProgramLogicalRecordArgumentRows(plan.program.expressions, root);
+    if selector < 0 || selector >= ArrayLength(operands) { return false; }
+    let flag: Int = operands[selector];
+    if flag < 0 || flag >= root ||
+        plan.program.expressions.node_kinds[flag] != DirectMirScalarProgramExprBoolLiteral() { return false; }
+    let literal: String = plan.program.expressions.node_literals[flag];
+    var variant: Int = 0;
+    if literal == "true" { variant = 1; }
+    else if literal != "false" { return false; }
+    let mode: Int = DirectMirRecordVariantArraySiblingMode(plan, routine, block, field);
+    if mode == 0 || (modes[variant] != 0 && mode != modes[variant]) { return false; }
+    ArraySet(modes, variant, mode);
+    return true;
+}
+
+// Slots are [false, true]; unknown, conflict or missing leaf means no observation.
+func DirectMirRecordVariantFindArraySiblingModes(
+    ref plan: DirectMirScalarCfgGraphPlan, producer: Int, record_type: String, selector: Int, field: Int
+) -> Array<Int> {
+    var budget: Int = 64;
+    var modes: Array<Int> = [0, 0];
+    if !DirectMirRecordVariantFindArraySiblingLeaves(
+        plan, producer, record_type, selector, field, budget, modes) ||
+        modes[0] == 0 || modes[1] == 0 { return []; }
+    return modes;
+}

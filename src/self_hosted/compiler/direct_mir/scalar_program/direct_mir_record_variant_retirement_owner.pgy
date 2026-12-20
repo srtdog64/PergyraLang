@@ -69,21 +69,14 @@ func DirectMirStaticSelectedRecordScheduleExit(
     let claim: DirectMirStaticSelectedRecordProof = UnwrapOption(proof);
     let binding: Int = claim.binding_row;
     if local_modes[binding] != 0 { Die("static selected record has competing local mode"); }
-    let empty: Array<Int> = [];
-    let text: Int = DirectMirOwnedStorageReleaseAppend(release, 1, "String", empty);
-    var children: Array<Int> = [];
-    var field: Int = 0;
-    while field < ArrayLength(claim.failure_fields) {
-        var child: Int = -1;
-        if claim.failure_fields[field] { child = text; }
-        ArrayPush(children, child);
-        field = field + 1;
-    }
-    let recipe: Int = DirectMirOwnedStorageReleaseAppend(release, 4, claim.ty, children);
+    let no: Int = DirectMirRecordVariantRecipeForModes(release, claim.ty, claim.failure_modes);
+    let yes: Int = DirectMirRecordVariantRecipeForModes(release, claim.ty, claim.success_modes);
     var i: Int = 0;
     while i < ArrayLength(claim.exits.blocks) {
         let at: Int = claim.exits.blocks[i];
-        if claim.exits.tags[i] == 1 {
+        var recipe: Int = no;
+        if claim.exits.tags[i] == 2 { recipe = yes; }
+        if recipe >= 0 {
             if by_block[at] >= 0 { Die("conflicting guarded record retirements"); }
             var j: Int = existing.starts[at];
             while j < existing.starts[at + 1] {
@@ -107,4 +100,26 @@ func DirectMirRecordVariantComposeExitPlan(
     let array_exits: DirectMirLocalArrayExitPlan = DirectMirLocalArrayExitPlanFromLifetime(
         plan, transferred, definitions, blocked, members, release);
     return DirectMirStaticSelectedRecordAppendRetirements(plan, array_exits, modes, release);
+}
+
+func DirectMirRecordVariantRecipeForModes(
+    inout release: DirectMirOwnedStorageReleasePlan, ty: String, ref modes: Array<Int>
+) -> Int {
+    let empty: Array<Int> = [];
+    var children: Array<Int> = [];
+    var has_drop: Bool = false;
+    var i: Int = 0;
+    while i < ArrayLength(modes) {
+        let mode: Int = modes[i];
+        var child: Int = -1;
+        if mode == 1 { child = DirectMirOwnedStorageReleaseAppend(release, mode, "String", empty); }
+        else if mode == 5 || mode == 6 {
+            child = DirectMirOwnedStorageReleaseAppend(release, mode, CompilerAbiLayoutArrayStringTypeName(), empty);
+        } else if mode != 0 { Die("unproved guarded record field disposition"); }
+        if child >= 0 { has_drop = true; }
+        ArrayPush(children, child);
+        i = i + 1;
+    }
+    if !has_drop { return -1; }
+    return DirectMirOwnedStorageReleaseAppend(release, 4, ty, children);
 }
