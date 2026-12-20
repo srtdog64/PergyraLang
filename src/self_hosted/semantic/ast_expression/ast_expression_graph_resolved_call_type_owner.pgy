@@ -255,10 +255,7 @@ func SemanticExpressionGraphResolvedCallReturnTypeNameFromResolvedTarget(
         if !map_call.ok { return None; }
         if graph.arena.identities.call_target_syntax_ids[map_call.call_node] <= 0 {
             if map_protocol.return_kind == "constructor" {
-                let constructed: SemanticHashMapCallSignature = SemanticHashMapCallSignatureFrom(
-                    target.name, ArrayLength(map_call.argument_nodes), "");
-                if !constructed.ok { return None; }
-                return Some(constructed.return_type);
+                return SemanticHashMapConstructorTypeOpt(map_protocol, ArrayLength(map_call.argument_nodes));
             }
             if map_protocol.receiver_argument_index < 0 ||
                 map_protocol.receiver_argument_index >= ArrayLength(map_call.argument_nodes) { return None; }

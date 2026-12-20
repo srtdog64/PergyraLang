@@ -463,7 +463,7 @@ func SemanticHashMapCallSignatureFrom(
         ), empty, "");
     }
     if protocol.return_kind == "constructor" {
-        return SemanticHashMapCallSignature(true, true, "", empty, "HashMap<Unknown, Unknown>");
+        return SemanticHashMapCallSignature(true, true, "", empty, SemanticHashMapConstructorTypeName());
     }
     let shape: SemanticConstructedTypeNameFact = SemanticConstructedTypeNameFactFrom(receiver_type);
     let type_error: String = SemanticHashMapTypeError(name, shape);

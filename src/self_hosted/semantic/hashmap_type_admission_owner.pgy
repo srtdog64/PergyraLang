@@ -4,6 +4,7 @@
 // it without a refusal text.
 
 import "ast_type_name_canonical_owner.pgy";
+import "ast_expression/ast_expression_graph_collection_call_protocol_owner.pgy";
 import "collection_key_policy_projection_owner.pgy";
 import "diagnostic_owner.pgy";
 
@@ -43,7 +44,20 @@ func SemanticHashMapValueTypeOpt(type_name: String) -> Option<String> {
 }
 
 func SemanticHashMapContextualTypeError(declared: Option<String>, inferred: String) -> String {
-    if inferred != "HashMap<Unknown, Unknown>" || !IsSome(declared) { return ""; }
+    if inferred != SemanticHashMapConstructorTypeName() || !IsSome(declared) { return ""; }
     return SemanticHashMapTypeError("MapNew",
         SemanticConstructedTypeNameFactFrom(UnwrapOption(declared)));
+}
+
+func SemanticHashMapConstructorTypeName() -> String {
+    return "HashMap<Unknown, Unknown>";
+}
+
+// Constructor type projection does not create or return a diagnostic record.
+func SemanticHashMapConstructorTypeOpt(
+    ref protocol: SemanticExpressionGraphCollectionCallProtocolFact, argument_count: Int
+) -> Option<String> {
+    if !protocol.applies || protocol.family != "HashMap" ||
+        protocol.return_kind != "constructor" || argument_count != protocol.expected_arity { return None; }
+    return Some(SemanticHashMapConstructorTypeName());
 }

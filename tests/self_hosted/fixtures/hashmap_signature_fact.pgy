@@ -32,6 +32,17 @@ func Main() -> Void {
     let constructor: SemanticHashMapCallSignature = SemanticHashMapCallSignatureFrom("MapNew", 0, "");
     Log(constructor.applies && constructor.ok && constructor.error == "" &&
         ArrayLength(constructor.parameter_types) == 0 && constructor.return_type == "HashMap<Unknown, Unknown>");
+    let map_new_protocol: SemanticExpressionGraphCollectionCallProtocolFact =
+        SemanticExpressionGraphCollectionCallProtocolFromName("MapNew");
+    let projected: Option<String> = SemanticHashMapConstructorTypeOpt(map_new_protocol, 0);
+    Log(IsSome(projected) && UnwrapOption(projected) == constructor.return_type);
+    Log(!IsSome(SemanticHashMapConstructorTypeOpt(map_new_protocol, 1)));
+    let keys_protocol: SemanticExpressionGraphCollectionCallProtocolFact =
+        SemanticExpressionGraphCollectionCallProtocolFromName("MapKeys");
+    let list_protocol: SemanticExpressionGraphCollectionCallProtocolFact =
+        SemanticExpressionGraphCollectionCallProtocolFromName("ListNew");
+    Log(!IsSome(SemanticHashMapConstructorTypeOpt(keys_protocol, 1)));
+    Log(!IsSome(SemanticHashMapConstructorTypeOpt(list_protocol, 0)));
     let wrong_arity: SemanticHashMapCallSignature = SemanticHashMapCallSignatureFrom("MapNew", 1, "");
     Log(wrong_arity.applies && !wrong_arity.ok && wrong_arity.error != "" &&
         ArrayLength(wrong_arity.parameter_types) == 0 && wrong_arity.return_type == "");
