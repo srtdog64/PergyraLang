@@ -115,7 +115,8 @@ restore_resource_states(const ResourceConsumeSnapshot *snap)
                         snap->array_storage_states[i].return_elements_owned,
                         snap->array_storage_states[i].return_elements_source,
                         snap->array_storage_states[i]
-                            .return_elements_source_id);
+                            .return_elements_source_id,
+                        snap->array_storage_states[i].rebound);
                 bool member_elements_restored = missing_array_state
                     || semantic_array_storage_restore_member_element_path_state(
                         snap->symbols[i], snap->context,
@@ -170,7 +171,8 @@ restore_resource_states_for_context(const ResourceConsumeSnapshot *snap,
                         snap->array_storage_states[i].return_elements_owned,
                         snap->array_storage_states[i].return_elements_source,
                         snap->array_storage_states[i]
-                            .return_elements_source_id);
+                            .return_elements_source_id,
+                        snap->array_storage_states[i].rebound);
                 bool member_elements_restored = missing_array_state
                     || semantic_array_storage_restore_member_element_path_state(
                         symbol, ctx,

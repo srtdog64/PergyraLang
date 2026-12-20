@@ -166,6 +166,15 @@ typedef struct PgyCollectionOwnershipFact
      * A shallow element store revokes it; owned mutations and exact preserving
      * inout calls keep it. Resource-flow snapshots own branch/loop merging. */
     bool member_move_elements_current;
+    /* Type checking only, path-local: on this path a plain `=` replaced the
+     * value of a binding that was not born from `[]`. The element ownership
+     * above describes the abandoned birth value, so owned replacement, owned
+     * pop, deep drop, a move into another binding, an owned-element argument
+     * and a returned-elements premise are refused while it is set.
+     * Resource-flow snapshots own branch/loop merging; a recheck of the
+     * birth, or a fresh Clone assigned over a live value, clears it.
+     * HIR/MIR ignore it. */
+    bool rebound;
 } PgyCollectionOwnershipFact;
 
 bool semantic_collection_ownership_initialize_binding(
@@ -173,11 +182,14 @@ bool semantic_collection_ownership_initialize_binding(
     const ASTNode *initializer,
     const Type *binding_type,
     SemanticContext *ctx);
-/* An admitted plain `=` to a local Array<String> born from `[]` replaces its
- * value; the element premise follows the assigned value. */
+/* An admitted plain `=` to a local Array<String> replaces its value. For a
+ * `[]` birth the element premise follows the assigned value; any other birth
+ * is marked rebound on the current path, unless the value is a fresh Clone
+ * and the replaced value was live (neither dropped nor moved) there. */
 void semantic_collection_ownership_rebind_binding(
     const Symbol *binding,
     const ASTNode *value,
+    bool replaces_live_value,
     SemanticContext *ctx);
 
 /* The live local Array<String> rows whose single definition a moving

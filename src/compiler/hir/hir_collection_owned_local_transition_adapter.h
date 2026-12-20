@@ -10,4 +10,7 @@ bool hir_collection_source_expression_current(const PgyCollectionEffectSnapshot 
 bool hir_collection_source_execution_current(const PgyCollectionEffectSnapshot *snapshot,
     const HIRRoutine *routine, ASTNode *root, const ASTNode *execution_root,
     bool *occurrences, size_t count, bool *writes, size_t write_count);
+/* The HIR and MIR rebind operations read the assigned value through this:
+ * true for an admitted call of the builtin Clone typed Array<String>. */
+bool hir_collection_rebind_value_is_fresh_clone(const ASTNode *value);
 #endif

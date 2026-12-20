@@ -243,7 +243,8 @@ semantic_collection_ownership_initialize_binding(
             }
             if (source_fact->origin ==
                     PGY_COLLECTION_ORIGIN_EMPTY_LITERAL ||
-                source_fact->origin == PGY_COLLECTION_ORIGIN_BINDING) {
+                source_fact->origin == PGY_COLLECTION_ORIGIN_BINDING
+                || source_fact->rebound) {
                 semantic_error_with_hints(ctx,
                     PGY_CODE_SEM_BORROW_ESCAPE,
                     PGY_CAUSE_BORROW_ESCAPE,
@@ -291,8 +292,9 @@ semantic_collection_ownership_initialize_binding(
             || source_fact->member_move_source_id != fact.member_move_source_id)
             return false;
         /* The rechecked birth moved the field of the source's current
-         * incarnation. */
+         * incarnation, and binds the birth value again. */
         source_fact->source_birth_serial = fact.source_birth_serial;
+        source_fact->rebound = false;
         source_fact->member_move_elements_current =
             fact.member_move_elements_current;
     } else {
@@ -335,11 +337,24 @@ semantic_collection_ownership_initialize_binding(
  * every consumer of an empty-literal fact reads the premise as having no
  * dependency, and the MIR transition owner refuses those effects after the
  * same rebind (mir_collection_rebind_apply). Path-state capture and joins
- * carry the result like any other premise change. Bindings of other
- * origins keep their premise owner. */
+ * carry the result like any other premise change.
+ *
+ * The element ownership of any other birth (an owned literal, Clone,
+ * MapKeys, a call result, a moved binding, a field) describes the birth
+ * value only: after `names = ["q"]` an owned ArraySet, ArrayPop or
+ * ArrayDropOwnedStrings freed the literal. Such a binding is marked rebound
+ * on the current path; its owned operations stay refused until the birth
+ * runs again, and the MIR owned-local transition owner reads the same
+ * statement as a rebind. The one exception is a fresh builtin Clone over a
+ * value that is live on this path: Clone copies every element into the new
+ * array, so the owned premise of the birth holds for it, and the binding is
+ * no longer rebound. A Clone over a dropped or moved value stays rebound,
+ * as the transition owner reads it (pgy_collection_owned_local_transitions_
+ * validate). The abandoned value is not released either way. */
 void
 semantic_collection_ownership_rebind_binding(const Symbol *binding,
                                              const ASTNode *value,
+                                             bool replaces_live_value,
                                              SemanticContext *ctx)
 {
     PgyCollectionOwnershipFact *fact;
@@ -350,8 +365,13 @@ semantic_collection_ownership_rebind_binding(const Symbol *binding,
         return;
     fact = collection_ownership_fact_find_mutable(
         ctx, current_function_syntax_id(ctx), binding->decl_syntax_id);
-    if (fact == NULL || fact->origin != PGY_COLLECTION_ORIGIN_EMPTY_LITERAL)
+    if (fact == NULL)
         return;
+    if (fact->origin != PGY_COLLECTION_ORIGIN_EMPTY_LITERAL) {
+        fact->rebound = !replaces_live_value
+            || !collection_call_is_unshadowed_builtin(value, "Clone");
+        return;
+    }
     fact->return_elements_owned = array_literal_is_empty(value);
     fact->return_elements_source = NULL;
     fact->return_elements_source_id = 0;

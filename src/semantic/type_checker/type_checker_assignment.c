@@ -529,6 +529,8 @@ type_check_assignment(ASTNode *expr, SemanticContext *ctx)
         /* The target is a write place, not a read of its old generation.
          * Restore liveness only after the RHS and all assignment contracts
          * admit the new value; this grants no array storage exclusivity. */
+        bool replaces_live_value = target_sym != NULL
+            && !target_sym->is_consumed && !target_sym->storage_moved_out;
         if (tracked_value_place && target_sym != NULL) {
             target_sym->is_consumed = false;
             target_sym->storage_moved_out = false;
@@ -540,7 +542,8 @@ type_check_assignment(ASTNode *expr, SemanticContext *ctx)
             target_sym, value, expr, ctx);
         semantic_map_payload_view_record_assignment(target_sym, value, expr, ctx);
         semantic_owned_string_record_assignment(target_sym, value, ctx);
-        semantic_collection_ownership_rebind_binding(target_sym, value, ctx);
+        semantic_collection_ownership_rebind_binding(target_sym, value,
+            replaces_live_value, ctx);
         semantic_member_borrow_carrier_record_binding(target_sym, expr, value, ctx);
         if (target_sym != NULL && type_is_constructed_named(target_sym->type, "Slice")) {
             ownership_slice_record_source(target_sym, value, ctx);

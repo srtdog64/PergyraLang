@@ -177,7 +177,9 @@ owned_string_local_lifecycle_current(const PgyCollectionOwnershipFact *fact,
                                      const Symbol *binding,
                                      const SemanticContext *ctx)
 {
-    if (!owned_string_local_binding_current(fact, binding, ctx))
+    /* A rebound value is not the birth value the classification describes. */
+    if (!owned_string_local_binding_current(fact, binding, ctx)
+        || fact->rebound)
         return false;
     if (fact->element_ownership == PGY_STRING_ARRAY_OWNED_ELEMENTS
         || fact->element_ownership == PGY_STRING_ARRAY_MAP_KEYS_SNAPSHOT)
@@ -294,7 +296,9 @@ semantic_collection_admit_owned_string_set(ASTNode *receiver,
             PGY_CAUSE_BORROW_ESCAPE,
             PGY_FIX_USE_MOVE_OR_RETAIN_BINDING,
             receiver,
-            "Owned String replacement requires one live Array<String> owner for '%s'",
+            fact != NULL && fact->rebound
+                ? "Owned String replacement cannot free an element of '%s': a rebind withdrew the owned String-element premise of its birth"
+                : "Owned String replacement requires one live Array<String> owner for '%s'",
             name);
         return false;
     }
@@ -352,7 +356,9 @@ semantic_collection_admit_owned_string_pop(ASTNode *receiver,
             PGY_CAUSE_BORROW_ESCAPE,
             PGY_FIX_USE_MOVE_OR_RETAIN_BINDING,
             receiver,
-            "Owned String pop requires one live Array<String> owner for '%s'",
+            fact != NULL && fact->rebound
+                ? "Owned String pop cannot free an element of '%s': a rebind withdrew the owned String-element premise of its birth"
+                : "Owned String pop requires one live Array<String> owner for '%s'",
             name);
         return false;
     }

@@ -267,31 +267,26 @@ mir_collection_rebind_source(const MIRInstruction *inst,
             && inst->binding_syntax_id == binding_syntax_id);
 }
 
-/* Only the exact statement qualifies: a plain `=` on a born binding whose
- * instruction carries that statement's own target and value. The old value
- * is abandoned, not released. A `[]` value is a fresh empty array, as at the
- * birth. Any other value has elements no fact of this binding describes, so
- * the binding becomes REBOUND (see mir_collection_transition_apply). The
- * semantic owner reads the statement the same way
- * (semantic_collection_ownership_rebind_binding). */
-bool
-mir_collection_rebind_apply(const MIRInstruction *inst,
-                            uint32_t binding_syntax_id,
-                            MIRCollectionTransitionState *state)
+/* Only the exact statement qualifies: a plain `=` to the binding whose
+ * instruction carries that statement's own target and value. Returns the
+ * assigned value, or NULL for any other shape. Both transition owners read
+ * a rebind through it: the empty-birth state machine below and the owned
+ * local view (mir_collection_validate_owned_local_transitions). */
+const ASTNode *
+mir_collection_rebind_value(const MIRInstruction *inst,
+                            uint32_t binding_syntax_id)
 {
     const ASTNode *place = NULL;
     const ASTNode *value = NULL;
     ASTNode *target;
 
-    if (state == NULL || *state == MIR_COLLECTION_STATE_BOTTOM
-        || (*state & MIR_COLLECTION_STATE_UNBORN) != 0
-        || !mir_collection_rebind_source(inst, binding_syntax_id)
+    if (!mir_collection_rebind_source(inst, binding_syntax_id)
         || inst->source_node_type != AST_ASSIGNMENT
         || inst->source_stable_id != ast_node_stable_id(inst->ast)
         || ast_assignment_operation(inst->ast) != AST_ASSIGN_SET
         || inst->requires_source_local_decl_emit
         || inst->has_collection_ownership_receipt)
-        return false;
+        return NULL;
     if (inst->kind == MIR_INST_DEF
         && inst->binding_syntax_id == binding_syntax_id) {
         place = inst->expr1;
@@ -305,6 +300,27 @@ mir_collection_rebind_apply(const MIRInstruction *inst,
     if (place == NULL || place != target || target->type != AST_IDENTIFIER
         || ast_identifier_binding_syntax_id(target) != binding_syntax_id
         || value == NULL || value != ast_assignment_value(inst->ast))
+        return NULL;
+    return value;
+}
+
+/* The old value is abandoned, not released. A `[]` value is a fresh empty
+ * array, as at the birth. Any other value has elements no fact of this
+ * binding describes, so the binding becomes REBOUND (see
+ * mir_collection_transition_apply). The semantic owner reads the statement
+ * the same way (semantic_collection_ownership_rebind_binding). */
+bool
+mir_collection_rebind_apply(const MIRInstruction *inst,
+                            uint32_t binding_syntax_id,
+                            MIRCollectionTransitionState *state)
+{
+    const ASTNode *value;
+
+    if (state == NULL || *state == MIR_COLLECTION_STATE_BOTTOM
+        || (*state & MIR_COLLECTION_STATE_UNBORN) != 0)
+        return false;
+    value = mir_collection_rebind_value(inst, binding_syntax_id);
+    if (value == NULL)
         return false;
     *state = value->type == AST_ARRAY_LITERAL
             && ast_array_literal_count(value) == 0

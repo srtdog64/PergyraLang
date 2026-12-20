@@ -508,8 +508,24 @@ hir_owned_expression_body(HIRCollectionOperations *operations, ASTNode *node)
     } else if (node->type == AST_ASSIGNMENT) {
         ASTNode *place = ast_assignment_target(node);
         if (!hir_owned_source_definition(operations, node, place, ast_assignment_value(node), false)) return false;
-        return hir_owned_expression(operations, ast_assignment_target(node))
-            && hir_owned_expression(operations, ast_assignment_value(node));
+        if (!hir_owned_expression(operations, ast_assignment_target(node))
+            || !hir_owned_expression(operations, ast_assignment_value(node)))
+            return false;
+        if (operations->source_only || operations->snapshot != NULL
+            || place == NULL || place->type != AST_IDENTIFIER
+            || hir_owned_local_fact(operations->routine,
+                ast_identifier_binding_syntax_id(place)) == NULL)
+            return true;
+        /* A plain `=` replaces the value of a tracked binding after its
+         * value is evaluated (semantic_collection_ownership_rebind_binding). */
+        return hir_owned_operation_append(operations,
+            (PgyCollectionTransitionOperation){
+                hir_collection_rebind_value_is_fresh_clone(
+                        ast_assignment_value(node))
+                    ? PGY_COLLECTION_TRANSITION_CLONE_REBIND
+                    : PGY_COLLECTION_TRANSITION_REBIND,
+                ast_identifier_binding_syntax_id(place), 0,
+                ast_node_stable_id(node)});
     }
     if (operations->source_only) {
         switch (node->type) {
@@ -520,4 +536,30 @@ hir_owned_expression_body(HIRCollectionOperations *operations, ASTNode *node)
         }
     }
     return true;
+}
+
+/* Clone of an Array<String> copies every element into the new array
+ * (pgy_as_clone), so the value owns its elements whatever the source held.
+ * The callee must be the unshadowed stdlib builtin, as at a Clone birth. */
+bool
+hir_collection_rebind_value_is_fresh_clone(const ASTNode *value)
+{
+    ASTNode *callee;
+    const char *type;
+    uint32_t builtin = 0;
+
+    if (value == NULL || value->type != AST_CALL
+        || ast_call_arg_count(value) != 1)
+        return false;
+    callee = ast_call_callee(value);
+    type = ast_call_semantic_value_type_name(value);
+    return callee != NULL && callee->type == AST_IDENTIFIER
+        && ast_identifier_binding_syntax_id(callee) == 0
+        && ast_call_semantic_callee_is_stdlib(value)
+        && ast_call_semantic_callee_decl_id(value) == 0
+        && ast_call_semantic_callee_value_binding_id(value) == 0
+        && !ast_call_semantic_callee_declared_callable(value)
+        && ast_call_semantic_callee_builtin_kind(value, &builtin)
+        && builtin == BUILTIN_CLONE
+        && type != NULL && strcmp(type, "Array<String>") == 0;
 }

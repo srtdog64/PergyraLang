@@ -111,7 +111,7 @@ semantic_array_storage_return_elements_owned(ASTNode *value,
             || binding->is_consumed || binding_id == 0 || binding->decl_syntax_id != binding_id
             || !type_equals(binding->type, row->value_type) || fact == NULL
             || fact->disposition != PGY_COLLECTION_DISPOSITION_LIVE
-            || !fact->return_elements_owned) return false;
+            || !fact->return_elements_owned || fact->rebound) return false;
         if ((fact->return_elements_source == NULL) != (fact->return_elements_source_id == 0)) return false;
         if (fact->return_elements_source != NULL) {
             if (fact->return_elements_source_id == 0
@@ -226,8 +226,11 @@ semantic_array_storage_capture_element_use(ASTNode *value,
         const PgyCollectionOwnershipFact *fact = semantic_collection_ownership_fact_find(
             ctx, receipt->function_id, binding_id);
         if (fact != NULL) {
+            /* The premise of a rebound binding describes its birth value.
+             * The receipt records the path state where the value is used; a
+             * replay after a later rebind does not read the flag again. */
             receipt->owned = fact->disposition == PGY_COLLECTION_DISPOSITION_LIVE
-                && fact->return_elements_owned;
+                && fact->return_elements_owned && !fact->rebound;
             receipt->dependency_call = fact->return_elements_source;
             receipt->dependency_call_id = fact->return_elements_source_id;
         }

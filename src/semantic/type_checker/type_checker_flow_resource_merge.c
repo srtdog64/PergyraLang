@@ -130,6 +130,8 @@ merge_resource_states(ResourceConsumeSnapshot *dst,
             return;
         }
         if (left->return_elements_present) {
+            /* One path that may hold a rebound value makes the join one. */
+            left->rebound |= right->rebound;
             left->return_elements_owned &= right->return_elements_owned;
             if (left->return_elements_source
                     != right->return_elements_source

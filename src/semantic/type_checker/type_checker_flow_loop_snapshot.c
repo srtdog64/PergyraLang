@@ -105,6 +105,8 @@ resource_snapshots_equal(const ResourceConsumeSnapshot *a,
                 != b->array_storage_states[i].return_elements_source
             || a->array_storage_states[i].return_elements_source_id
                 != b->array_storage_states[i].return_elements_source_id
+            || a->array_storage_states[i].rebound
+                != b->array_storage_states[i].rebound
             || !member_element_states_equal(
                 &a->array_storage_states[i].member_elements,
                 &b->array_storage_states[i].member_elements))
@@ -152,6 +154,8 @@ resource_snapshot_availability_equal(const ResourceConsumeSnapshot *a,
                 != b->array_storage_states[i].return_elements_source
             || a->array_storage_states[i].return_elements_source_id
                 != b->array_storage_states[i].return_elements_source_id
+            || a->array_storage_states[i].rebound
+                != b->array_storage_states[i].rebound
             || !member_element_states_equal(
                 &a->array_storage_states[i].member_elements,
                 &b->array_storage_states[i].member_elements)) {

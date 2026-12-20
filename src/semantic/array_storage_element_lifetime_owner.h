@@ -80,12 +80,15 @@ bool semantic_array_storage_initialize_return_elements(PgyCollectionOwnershipFac
 /* The resource-flow owner carries this collection-owned premise across CFG
  * alternatives. Missing collection rows are outside this facet; a present row
  * is restored only to the same function/binding and dependency identity. */
+/* The rebound flag of the binding's collection fact travels with the
+ * premise: both describe the value the binding holds on this path. */
 bool semantic_array_storage_capture_return_element_path_state(
     const Symbol *binding, SemanticContext *ctx, bool *present_out,
-    bool *owned_out, const ASTNode **source_out, uint32_t *source_id_out);
+    bool *owned_out, const ASTNode **source_out, uint32_t *source_id_out,
+    bool *rebound_out);
 bool semantic_array_storage_restore_return_element_path_state(
     const Symbol *binding, SemanticContext *ctx, bool present, bool owned,
-    const ASTNode *source, uint32_t source_id);
+    const ASTNode *source, uint32_t source_id, bool rebound);
 bool semantic_array_storage_capture_member_element_path_state(
     const Symbol *binding, SemanticContext *ctx,
     ArrayStorageMemberElementPremiseState *state_out);

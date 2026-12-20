@@ -173,17 +173,50 @@ mir_collection_validate_owned_local_transitions(
                 }
                 continue;
             }
-            /* A straight-line reassignment is an `assign` with no binding
-             * identity, so it is not a transition of this view. Under a
-             * branch or loop the same reassignment also gets an SSA version
-             * definition (named by the binding, sourced at the assignment)
-             * and a join PHI. Neither births, moves nor retires the
-             * binding's storage, so both are read the way the straight-line
-             * assignment is; the semantic owner already admitted the value
-             * assigned. */
-            if (inst->kind == MIR_INST_PHI
-                || (inst->kind == MIR_INST_DEF
-                    && inst->source_node_type == AST_ASSIGNMENT))
+            /* `x = value` replaces the value of a tracked x. Straight-line
+             * code lowers it to an `assign` with no binding identity; under
+             * a branch or loop it is also the SSA version DEF of x. Each is
+             * one REBIND of the statement (a DEF next to the `assign` of the
+             * same statement is not a second one), after which owned
+             * set, pop, drop and moves of x fail. A fresh builtin Clone value
+             * is a CLONE_REBIND instead, which keeps a live x owned. A shape
+             * fault fails closed. The semantic owner marks the binding
+             * rebound at the same statement. A join PHI is not a
+             * transition. */
+            if (inst->kind == MIR_INST_PHI)
+                continue;
+            if (inst->ast != NULL && inst->ast->type == AST_ASSIGNMENT) {
+                ASTNode *place = ast_assignment_target(inst->ast);
+                uint32_t target_id = place != NULL
+                        && place->type == AST_IDENTIFIER
+                    ? ast_identifier_binding_syntax_id(place) : 0;
+                const MIRCollectionOwnershipFact *target_fact =
+                    mir_routine_collection_ownership_fact(routine, target_id);
+                if (pgy_collection_owned_local_fact_tracked(target_fact)
+                    && mir_collection_rebind_source(inst, target_id)) {
+                    uint32_t statement_id = ast_node_stable_id(inst->ast);
+                    const ASTNode *value =
+                        mir_collection_rebind_value(inst, target_id);
+                    PgyCollectionTransitionOperationKind kind =
+                        hir_collection_rebind_value_is_fresh_clone(value)
+                            ? PGY_COLLECTION_TRANSITION_CLONE_REBIND
+                            : PGY_COLLECTION_TRANSITION_REBIND;
+                    failure_binding = target_id;
+                    failure_stage = "owned-rebind-shape";
+                    if (statement_id == 0 || value == NULL)
+                        goto done;
+                    if (next_operation == blocks[b].operation_start
+                        || operations[next_operation - 1].kind != kind
+                        || operations[next_operation - 1].syntax_id
+                            != statement_id)
+                        operations[next_operation++] =
+                            (PgyCollectionTransitionOperation){
+                                kind, target_id, 0, statement_id};
+                }
+            }
+            /* The `assign` still has its evaluated value checked below. */
+            if (inst->kind == MIR_INST_DEF
+                && inst->source_node_type == AST_ASSIGNMENT)
                 continue;
             ASTNode *evaluated_roots[2] = {NULL, NULL};
             failure_stage = "owned-evaluated-expression";

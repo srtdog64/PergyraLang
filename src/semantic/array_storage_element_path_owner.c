@@ -116,15 +116,17 @@ array_storage_return_element_dependency_current(const ASTNode *source,
 bool
 semantic_array_storage_capture_return_element_path_state(
     const Symbol *binding, SemanticContext *ctx, bool *present_out,
-    bool *owned_out, const ASTNode **source_out, uint32_t *source_id_out)
+    bool *owned_out, const ASTNode **source_out, uint32_t *source_id_out,
+    bool *rebound_out)
 {
     if (present_out == NULL || owned_out == NULL || source_out == NULL
-        || source_id_out == NULL)
+        || source_id_out == NULL || rebound_out == NULL)
         return false;
     *present_out = false;
     *owned_out = false;
     *source_out = NULL;
     *source_id_out = 0;
+    *rebound_out = false;
     if (binding == NULL || ctx == NULL
         || !type_is_constructed_named(binding->type, "Array")
         || !type_equals(type_get_constructed_arg(binding->type, 0),
@@ -148,13 +150,14 @@ semantic_array_storage_capture_return_element_path_state(
     *owned_out = fact->return_elements_owned;
     *source_out = fact->return_elements_source;
     *source_id_out = fact->return_elements_source_id;
+    *rebound_out = fact->rebound;
     return true;
 }
 
 bool
 semantic_array_storage_restore_return_element_path_state(
     const Symbol *binding, SemanticContext *ctx, bool present, bool owned,
-    const ASTNode *source, uint32_t source_id)
+    const ASTNode *source, uint32_t source_id, bool rebound)
 {
     if (!present) return true;
     if (binding == NULL || ctx == NULL || binding->decl_syntax_id == 0
@@ -175,6 +178,7 @@ semantic_array_storage_restore_return_element_path_state(
     fact->return_elements_owned = owned;
     fact->return_elements_source = source;
     fact->return_elements_source_id = source_id;
+    fact->rebound = rebound;
     return true;
 }
 

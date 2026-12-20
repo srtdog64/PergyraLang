@@ -225,6 +225,52 @@ int main(void)
     view.retirement_count = 1;
     expect(&view, false, "active owned literal still needs every retirement edge");
 
+    /* A plain `=` (REBIND) leaves the binding REBOUND: it stays live and
+     * may gain pushed elements, but nothing drops or writes it as owned. A
+     * fresh Clone over a value live on every path (CLONE_REBIND) owns its
+     * elements again. */
+    owned_fact.disposition = PGY_COLLECTION_DISPOSITION_LIVE;
+    PgyCollectionTransitionOperation rebind_ops[] = {
+        {PGY_COLLECTION_TRANSITION_BIRTH, 20, 0, 20},
+        {PGY_COLLECTION_TRANSITION_REBIND, 20, 0, 24},
+        {PGY_COLLECTION_TRANSITION_DROP, 20, 0, 25},
+        {PGY_COLLECTION_TRANSITION_DROP, 20, 0, 26}
+    };
+    PgyCollectionTransitionBlock rebind_block = {true, true, 0, 0, 0, 2};
+    view = (PgyCollectionTransitionView){
+        .function_syntax_id = 1,
+        .bindings = &owned_fact,
+        .binding_count = 1,
+        .blocks = &rebind_block,
+        .block_count = 1,
+        .operations = rebind_ops,
+        .operation_count = 2,
+        .entry_block = 0
+    };
+    expect(&view, true, "rebound binding stays live");
+    rebind_ops[2].kind = PGY_COLLECTION_TRANSITION_OWNED_STRING_PUSH;
+    rebind_block.operation_count = view.operation_count = 3;
+    expect(&view, true, "owned push into a rebound binding");
+    rebind_ops[2].kind = PGY_COLLECTION_TRANSITION_OWNED_STRING_SET;
+    expect(&view, false, "owned set after a rebind");
+    rebind_ops[2].kind = PGY_COLLECTION_TRANSITION_DROP;
+    owned_fact.disposition = PGY_COLLECTION_DISPOSITION_RETIRED;
+    expect(&view, false, "drop after a rebind");
+    rebind_ops[1].kind = PGY_COLLECTION_TRANSITION_CLONE_REBIND;
+    expect(&view, true, "drop after a Clone over a live value");
+    rebind_ops[1] = rebind_ops[2];
+    rebind_ops[2] = (PgyCollectionTransitionOperation){
+        PGY_COLLECTION_TRANSITION_CLONE_REBIND, 20, 0, 24};
+    rebind_ops[3].kind = PGY_COLLECTION_TRANSITION_DROP;
+    rebind_block.operation_count = view.operation_count = 4;
+    expect(&view, false, "drop after a Clone over a dropped value");
+    rebind_ops[0] = rebind_ops[2];
+    rebind_ops[1] = (PgyCollectionTransitionOperation){
+        PGY_COLLECTION_TRANSITION_BIRTH, 20, 0, 20};
+    rebind_ops[2] = rebind_ops[3];
+    rebind_block.operation_count = view.operation_count = 3;
+    expect(&view, false, "Clone rebind before birth");
+
     printf("OWNED LOCAL TRANSITION %u checks, %u failures\n", checks, failures);
     return failures != 0;
 }

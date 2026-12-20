@@ -3,8 +3,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+/* REBOUND: the binding holds a value assigned after its birth. Its elements
+ * have no ownership fact, so it is never deep released (an owned push only
+ * adds an element nobody frees). A rebind does not release or track the
+ * value it abandons: that value leaks, as after an empty-birth rebind. */
 enum { COLLECTION_UNBORN = 1, COLLECTION_OWNED = 2,
-       COLLECTION_RETIRED = 4, COLLECTION_PRIOR_LIVE = 8 };
+       COLLECTION_RETIRED = 4, COLLECTION_PRIOR_LIVE = 8,
+       COLLECTION_REBOUND = 16 };
 
 bool
 pgy_collection_owned_local_fact_tracked(const PgyCollectionOwnershipFact *fact)
@@ -202,7 +207,10 @@ pgy_collection_owned_local_transitions_validate(
                         && op->kind !=
                             PGY_COLLECTION_TRANSITION_OWNED_STRING_SET
                         && op->kind !=
-                            PGY_COLLECTION_TRANSITION_OWNED_STRING_POP)
+                            PGY_COLLECTION_TRANSITION_OWNED_STRING_POP
+                        && op->kind != PGY_COLLECTION_TRANSITION_REBIND
+                        && op->kind !=
+                            PGY_COLLECTION_TRANSITION_CLONE_REBIND)
                 || op->source_binding_syntax_id != 0) goto done;
         }
     }
@@ -290,9 +298,26 @@ pgy_collection_owned_local_transitions_validate(
                      * generation. A previous live allocation is not cleaned
                      * by this birth or by dropping the new allocation. */
                     unsigned char prior = state[row] & COLLECTION_PRIOR_LIVE;
-                    if ((state[row] & COLLECTION_OWNED) != 0)
+                    if ((state[row] & (COLLECTION_OWNED | COLLECTION_REBOUND)) != 0)
                         prior = COLLECTION_PRIOR_LIVE;
                     state[row] = COLLECTION_OWNED | prior;
+                } else if (op->kind == PGY_COLLECTION_TRANSITION_REBIND
+                    || op->kind == PGY_COLLECTION_TRANSITION_CLONE_REBIND) {
+                    /* A fresh Clone over a value live on every path owns
+                     * its elements again, as the birth's did. Any other
+                     * value, or a Clone over a retired value, is REBOUND;
+                     * the semantic owner reads the statement the same way
+                     * (semantic_collection_ownership_rebind_binding). */
+                    unsigned char prior = state[row] & COLLECTION_PRIOR_LIVE;
+                    unsigned char held = state[row] & ~COLLECTION_PRIOR_LIVE;
+                    if ((state[row] & COLLECTION_UNBORN) != 0)
+                        goto done;
+                    state[row] = (op->kind ==
+                                PGY_COLLECTION_TRANSITION_CLONE_REBIND
+                            && held != 0
+                            && (held & ~(COLLECTION_OWNED
+                                    | COLLECTION_REBOUND)) == 0
+                        ? COLLECTION_OWNED : COLLECTION_REBOUND) | prior;
                 } else if (op->kind == PGY_COLLECTION_TRANSITION_MOVE) {
                     size_t source = collection_transition_row(view, op->source_binding_syntax_id);
                     if ((state[row] & ~(COLLECTION_UNBORN | COLLECTION_RETIRED)) != 0
@@ -300,6 +325,14 @@ pgy_collection_owned_local_transitions_validate(
                         goto done;
                     state[source] = COLLECTION_RETIRED;
                     state[row] = COLLECTION_OWNED;
+                } else if (op->kind ==
+                               PGY_COLLECTION_TRANSITION_OWNED_STRING_PUSH
+                    && (state[row] & COLLECTION_REBOUND) != 0) {
+                    /* Each path keeps its state: OWNED stays OWNED, and a
+                     * rebound value only gains an element nobody frees. */
+                    if ((state[row] & ~(COLLECTION_OWNED | COLLECTION_REBOUND
+                            | COLLECTION_PRIOR_LIVE)) != 0)
+                        goto done;
                 } else if (op->kind ==
                                PGY_COLLECTION_TRANSITION_OWNED_STRING_PUSH
                     || op->kind ==
@@ -353,7 +386,7 @@ pgy_collection_owned_local_transitions_validate(
             if (witnessed == 0 || (view->blocks[block].terminal
                     && (!deferred
                         && ((witnessed & ~(COLLECTION_UNBORN | expected |
-                                COLLECTION_PRIOR_LIVE)) != 0
+                                COLLECTION_PRIOR_LIVE | COLLECTION_REBOUND)) != 0
                             || (expected == COLLECTION_RETIRED
                                 && (witnessed & COLLECTION_PRIOR_LIVE)
                                     != 0)))))

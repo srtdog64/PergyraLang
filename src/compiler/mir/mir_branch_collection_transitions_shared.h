@@ -13,6 +13,7 @@
 #include "../../parser/ast_api.h"
 #include "mir_decl_headers.h"
 #include "../collection_owned_local_transition_owner.h"
+#include "../hir/hir_collection_owned_local_transition_adapter.h"
 #include "mir_call_fact.h"
 #include "../../semantic/builtin_kind.h"
 #include "mir_json_expression_graph_materialize.h"
@@ -55,6 +56,9 @@ mir_collection_binding_requires_transition_validation(
 bool
 mir_collection_rebind_source(const MIRInstruction *inst,
                              uint32_t binding_syntax_id);
+const ASTNode *
+mir_collection_rebind_value(const MIRInstruction *inst,
+                            uint32_t binding_syntax_id);
 bool
 mir_collection_rebind_apply(const MIRInstruction *inst,
                             uint32_t binding_syntax_id,

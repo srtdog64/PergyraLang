@@ -237,7 +237,8 @@ snapshot_resource_states_from_scope(Scope *scope, SemanticContext *ctx)
                     sym, ctx, &array_state.return_elements_present,
                     &array_state.return_elements_owned,
                     &array_state.return_elements_source,
-                    &array_state.return_elements_source_id)
+                    &array_state.return_elements_source_id,
+                    &array_state.rebound)
                 || !semantic_array_storage_capture_member_element_path_state(
                     sym, ctx, &array_state.member_elements)) {
                 destroy_resource_snapshot(&snap);

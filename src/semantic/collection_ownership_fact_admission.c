@@ -68,6 +68,21 @@ semantic_collection_reject_unsafe_owned_string_mutation(
     if (fact->element_ownership != PGY_STRING_ARRAY_MAP_KEYS_SNAPSHOT
         && fact->element_ownership != PGY_STRING_ARRAY_OWNED_ELEMENTS)
         return false;
+    if (fact->rebound) {
+        semantic_error_with_hints(ctx,
+            PGY_CODE_SEM_BORROW_ESCAPE, PGY_CAUSE_BORROW_ESCAPE,
+            PGY_FIX_USE_MOVE_OR_RETAIN_BINDING, receiver,
+            "%s cannot mutate String elements of '%s' after a rebind.\n"
+            "Reason:\n"
+            "- its owned String-element premise describes the value of its birth\n"
+            "- no fact describes the elements of the value assigned since\n"
+            "Fix:\n"
+            "- bind the new value to a new local",
+            operation != NULL ? operation : "Array mutation",
+            binding != NULL && binding->name != NULL
+                ? binding->name : "<array>");
+        return true;
+    }
     semantic_error_with_hints(ctx,
         PGY_CODE_SEM_BORROW_ESCAPE,
         PGY_CAUSE_BORROW_ESCAPE,
@@ -121,14 +136,24 @@ semantic_collection_admit_owned_string_drop(
             "- move the value into one named binding with proved provenance first");
         return false;
     }
-
     /* Element ownership alone cannot retire storage retained by a field or
-     * container. Unknown storage production is a separate bootstrap boundary. */
+     * container. Unknown storage production is a separate bootstrap boundary.
+     * This storage refusal is checked before the rebind premise below: a
+     * rebind to a stored field descriptor is first a release of storage the
+     * record still holds, whatever its elements are. */
     if (binding != NULL && binding->has_escaped_array_storage
         && !current_inout_member_move) {
         semantic_error_with_hints(ctx, PGY_CODE_SEM_BORROW_ESCAPE,
             PGY_CAUSE_BORROW_ESCAPE, PGY_FIX_USE_MOVE_OR_RETAIN_BINDING,
             receiver, "ArrayDropOwnedStrings cannot release escaped array storage in '%s'",
+            name);
+        return false;
+    }
+    if (fact != NULL && fact->rebound) {
+        semantic_error_with_hints(ctx,
+            PGY_CODE_SEM_BORROW_ESCAPE, PGY_CAUSE_BORROW_ESCAPE,
+            PGY_FIX_USE_MOVE_OR_RETAIN_BINDING, receiver,
+            "ArrayDropOwnedStrings cannot release '%s': a rebind withdrew the owned String-element premise of its birth",
             name);
         return false;
     }

@@ -18,6 +18,7 @@ typedef struct
     bool return_elements_owned;
     const ASTNode *return_elements_source;
     uint32_t return_elements_source_id;
+    bool rebound;
     ArrayStorageMemberElementPremiseState member_elements;
 } ArrayStoragePathState;
 

@@ -14,7 +14,12 @@ typedef enum {
     PGY_COLLECTION_TRANSITION_DROP,
     PGY_COLLECTION_TRANSITION_OWNED_STRING_SET,
     PGY_COLLECTION_TRANSITION_OWNED_STRING_POP,
-    PGY_COLLECTION_TRANSITION_OWNED_STRING_PUSH
+    PGY_COLLECTION_TRANSITION_OWNED_STRING_PUSH,
+    /* A plain `=` to the binding. Its syntax id is the assignment's. */
+    PGY_COLLECTION_TRANSITION_REBIND,
+    /* A plain `=` whose value is a fresh builtin `Clone`
+     * (hir_collection_rebind_value_is_fresh_clone). Same syntax id. */
+    PGY_COLLECTION_TRANSITION_CLONE_REBIND
 } PgyCollectionTransitionOperationKind;
 
 typedef struct {
