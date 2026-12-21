@@ -1,21 +1,21 @@
 # Current blocker
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-19 KST. Published revision and CI are in [main](main.md).
+Checked 2026-12-22 KST. Published revision and CI are in [main](main.md).
 Every remaining item is in the [V1 work list](../../agent_work_directives/v1_remaining_work_2026-12-05.md).
 
 ## Ownership automation
 
-- The fixed MIR stops at readiness 26 on both general targets: one String
-  Array push, of the mixed result of `SemanticExpressionGraphScalarTypeName`
-  ([record](../evidence/2026-12-17_string_result_field_paths.md#what-remains));
-  14 before owned payload and field paths. A mixed result (allocating on
-  some paths, lending on others) is copied where its receipt asks and leaks
-  its allocation; the
-  [directive](../../agent_work_directives/drv2_string_result_ownership_2026-12-13.md)
+- The fixed MIR passes readiness 26 and stops at readiness 28 (Array
+  storage release) on both general targets
+  ([record](../evidence/2026-12-22_kept_record_string_results.md)). A
+  String read in place from a kept record local is lent and the record is
+  never released ([cost](../evidence/2026-12-22_kept_record_string_results.md#cost)).
+  A mixed result is copied where its receipt asks and leaks its
+  allocation; the [directive](../../agent_work_directives/drv2_string_result_ownership_2026-12-13.md)
   moves that copy to the producer (work list O4).
-- Past that push, readiness 28 (Array storage release) logs 33 sites in a
-  scratch census of the fixed input, 72 before the [release paths](../evidence/2026-12-19_readiness28_release_paths.md):
+- Readiness 28 logged 33 sites in a scratch census of the fixed input, 72
+  before the [release paths](../evidence/2026-12-19_readiness28_release_paths.md):
   29 record arguments to retiring formals and 4 `inout` field moves
   ([directive](../../agent_work_directives/drv2_array_storage_release_2026-12-19.md)).
 - Publishing an owned Option payload through a subsequent return remains

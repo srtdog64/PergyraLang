@@ -2,11 +2,11 @@
 
 Owner: Claude lane, holding the GPT root lane's work since 2026-11-19
 ([decision](../decisions/2026-11-19_claude_takes_over_gpt_root_lane.md)).
-Checked 2026-12-21 KST against `origin/main` and GitHub Actions.
+Checked 2026-12-22 KST against `origin/main` and GitHub Actions.
 
 | Item | Observed value |
 |---|---|
-| Last fully green published revision | `ad3f34029`: the [owned-birth rebind](../evidence/2026-12-20_owned_birth_rebind.md), the descriptor-read probes in the shared probe build, the owned-collection gate in the push shard and the compiler artifact decision. All 34 push jobs passed with none skipped. [CI 50691319356](https://github.com/srtdog64/PergyraLang/actions/runs/50691319356) |
+| Last fully green published revision | `628217db1`: the [child-block Clone](../evidence/2026-12-21_rebound_string_array.md) on the default routes and its run record. All 34 push jobs passed with none skipped. [CI 50703475839](https://github.com/srtdog64/PergyraLang/actions/runs/50703475839) |
 | Runs since | none |
 | Scheduled platform matrix | The `Platform full` schedule on `8abd6e5f1` passed all 18 jobs ([run 50666251470](https://github.com/srtdog64/PergyraLang/actions/runs/50666251470)) |
 | Working checkout | `D:/PergyraLang`, branch `main` |
