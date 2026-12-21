@@ -79,7 +79,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         ArrayPush(graph_definitions, -1); ArrayPush(return_clones, false);
         graph = graph + 1;
     }
-    var preserving: HashMap<String, Int> = DirectMirArrayStoragePreservingParameters(plan, false, true);
+    var preserving: HashMap<String, Int> = DirectMirArrayStoragePreservingParameters(plan, false, true, true);
     if !DirectMirIdentityCellCloneLoanClosureReady(plan, return_clones, preserving) {
         Die("direct MIR cell Clone backing has an unproved use outside its frame");
     }

@@ -1,0 +1,114 @@
+// An element of an Array<String> field of a kept record local
+// (direct_mir_scalar_program_kept_record_local_owner.pgy) is kept storage as
+// well when the record's producer made that array itself: an array literal,
+// or a local defined only by one and grown by pushes. The String result leaf
+// kind (direct_mir_scalar_program_string_result_leaf_kind_owner.pgy) takes
+// such an element as lent.
+import "direct_mir_scalar_program_kept_record_local_owner.pgy";
+import "direct_mir_scalar_program_string_return_leaf_owner.pgy";
+
+// An element `holder.field[i]` of a kept record local is kept storage when
+// every definition of the holder is a call whose producer made that
+// Array<String> field itself.
+func DirectMirScalarProgramKeptArrayElement(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, leaf: Int, inout kept: DirectMirScalarProgramKeptRecordScope
+) -> Bool {
+    let member: Int = plan.program.expressions.node_lefts[leaf];
+    if plan.program.expressions.node_kinds[leaf] != DirectMirScalarProgramExprArrayStringIndex() ||
+        member < 0 || member >= leaf ||
+        plan.program.expressions.node_kinds[member] != DirectMirScalarProgramExprLogicalRecordMember() { return false; }
+    let receiver: Int = plan.program.expressions.node_lefts[member];
+    if receiver < 0 || receiver >= member ||
+        plan.program.expressions.node_kinds[receiver] != DirectMirScalarProgramExprLocal() { return false; }
+    let local_row: Int = plan.program.expressions.node_local_rows[receiver];
+    if !DirectMirScalarProgramKeptRecordLocal(plan, routine, local_row, kept) { return false; }
+    var defined: Bool = false;
+    var operation: Int = plan.routines.operation_starts[routine];
+    let end: Int = operation + plan.routines.operation_counts[routine];
+    while operation < end {
+        let value: Int = plan.operation_result_values[operation];
+        let graph: Int = plan.program.operation_expression_rows[operation];
+        if value >= 0 && value < ArrayLength(plan.value_local_rows) && plan.value_local_rows[value] == local_row &&
+            plan.operation_kinds[operation] == DirectMirScalarCfgOpExpressionDefinition() {
+            if graph < 0 || graph >= ArrayLength(plan.program.expressions.graph_roots) { return false; }
+            let call: Int = plan.program.expressions.graph_roots[graph];
+            var budget: Int = 16;
+            if plan.program.expressions.node_kinds[call] != DirectMirScalarProgramExprDirectCall() ||
+                !DirectMirScalarProgramRecordArrayFieldFresh(plan, plan.program.expressions.node_callable_rows[call],
+                    plan.program.expressions.node_member_ordinals[member], budget) { return false; }
+            defined = true;
+        }
+        operation = operation + 1;
+    }
+    return defined;
+}
+
+// Whether every return of `callee`, a routine returning a plain record,
+// gives `field` an Array<String> the call made: an array literal, a local
+// whose every definition is one (pushes grow it in place), or that field of
+// a forwarded call. `budget` bounds the forwarding.
+func DirectMirScalarProgramRecordArrayFieldFresh(
+    ref plan: DirectMirScalarCfgGraphPlan, callee: Int, field: Int, inout budget: Int
+) -> Bool {
+    if callee <= plan.routines.entrypoint_ordinal || callee >= ArrayLength(plan.routines.block_counts) || budget <= 0 {
+        return false;
+    }
+    budget = budget - 1;
+    let record_type: String = plan.routines.return_types[callee];
+    if DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, record_type) < 0 { return false; }
+    var returns: Int = 0;
+    var block: Int = plan.routines.block_starts[callee];
+    let end: Int = block + plan.routines.block_counts[callee];
+    while block < end {
+        if plan.block_succ_true[block] < 0 && plan.block_succ_false[block] < 0 &&
+            !DirectMirScalarProgramBlockHasProcessExit(plan, block) {
+            let graph: Int = plan.program.block_return_expression_rows[block];
+            if graph < 0 || graph >= ArrayLength(plan.program.expressions.graph_roots) { return false; }
+            let root: Int = plan.program.expressions.graph_roots[graph];
+            let kind: Int = plan.program.expressions.node_kinds[root];
+            if plan.program.expressions.node_types[root] != record_type { return false; }
+            if kind == DirectMirScalarProgramExprDirectCall() {
+                let target: Int = plan.program.expressions.node_callable_rows[root];
+                if target == callee || !DirectMirScalarProgramRecordArrayFieldFresh(plan, target, field, budget) { return false; }
+            } else {
+                if kind != DirectMirScalarProgramExprLogicalRecordConstructor() { return false; }
+                let operands: Array<Int> = DirectMirScalarProgramLogicalRecordArgumentRows(plan.program.expressions, root);
+                if field < 0 || field >= ArrayLength(operands) ||
+                    !DirectMirScalarProgramKeptArrayOperandFresh(plan, callee, operands[field]) { return false; }
+            }
+            returns = returns + 1;
+        }
+        block = block + 1;
+    }
+    return returns > 0;
+}
+
+func DirectMirScalarProgramKeptArrayOperandFresh(ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operand: Int) -> Bool {
+    if operand < 0 || operand >= ArrayLength(plan.program.expressions.node_kinds) ||
+        plan.program.expressions.node_types[operand] != CompilerAbiLayoutArrayStringTypeName() { return false; }
+    if plan.program.expressions.node_kinds[operand] == DirectMirScalarProgramExprArrayStringLiteral() { return true; }
+    let local_row: Int = plan.program.expressions.node_local_rows[operand];
+    if plan.program.expressions.node_kinds[operand] != DirectMirScalarProgramExprLocal() ||
+        local_row < 0 || local_row >= ArrayLength(plan.local_types) ||
+        plan.local_ref_kinds[local_row] != DirectMirScalarCfgLocalRefValue() ||
+        DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, local_row) != routine { return false; }
+    var defined: Bool = false;
+    var operation: Int = plan.routines.operation_starts[routine];
+    let end: Int = operation + plan.routines.operation_counts[routine];
+    while operation < end {
+        let kind: Int = plan.operation_kinds[operation];
+        let value: Int = plan.operation_result_values[operation];
+        let graph: Int = plan.program.operation_expression_rows[operation];
+        if value >= 0 && value < ArrayLength(plan.value_local_rows) && plan.value_local_rows[value] == local_row &&
+            kind != DirectMirScalarCfgOpPhiString() && kind != DirectMirScalarCfgOpPhiValue() &&
+            kind != DirectMirScalarCfgOpLocalArrayStringPush() {
+            if kind != DirectMirScalarCfgOpExpressionDefinition() || graph < 0 ||
+                graph >= ArrayLength(plan.program.expressions.graph_roots) ||
+                plan.program.expressions.node_kinds[plan.program.expressions.graph_roots[graph]] !=
+                    DirectMirScalarProgramExprArrayStringLiteral() { return false; }
+            defined = true;
+        }
+        operation = operation + 1;
+    }
+    return defined;
+}

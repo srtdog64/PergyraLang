@@ -9,6 +9,7 @@ import "../direct_mir_pressure_observation_owner.pgy";
 import "../direct_mir_scalar_int_format_projection_owner.pgy";
 import "../../codegen_route_refusal_owner.pgy";
 import "../../owned_local_lifetime_owner.pgy";
+import "../../owned_kept_record_storage_owner.pgy";
 
 func CompileAdmittedDirectMirScalarProgramForTarget(
     ref admitted: MirMachineLayerAdmittedJsonInput,
@@ -59,6 +60,7 @@ func CompileAdmittedDirectMirScalarProgramForTargetObserved(
     let string_line_format: String = StringRuntimeCStringLineFormat();
     DirectMirPressureStage(observe_pressure, "emission:start");
     let lifetime: DirectMirOwnedLocalLifetimeFact = DirectMirOwnedLocalLifetimeFromPlan(plan);
+    DirectMirOwnedKeptRecordStorageRequire(plan, lifetime);
     plan.member_modes = lifetime.members.modes;
     var payload: String = "";
     if is_llvm {

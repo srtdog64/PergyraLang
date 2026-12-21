@@ -13,11 +13,16 @@
 // into a formal).
 // Each requirement row names the routine and one formal ordinal. Few
 // routines have any, so the rows are kept apart from the per-routine kinds.
+// `kept_rows` are the local rows a lent or mixed result reads in place: a
+// kept record local and each local bound to its storage
+// (direct_mir_scalar_program_kept_record_local_owner.pgy). The owned local
+// lifetime must release none of them.
 struct DirectMirScalarProgramStringResultProvenance {
     valid: Bool;
     kinds: Array<Int>;
     requirement_routines: Array<Int>;
     requirement_ordinals: Array<Int>;
+    kept_rows: Array<Int>;
 }
 
 func DirectMirScalarProgramStringResultUnproved() -> Int { return 0; }
@@ -27,12 +32,10 @@ func DirectMirScalarProgramStringResultMixed() -> Int { return 3; }
 // A plan that has not been sealed has no provenance; every query refuses.
 func DirectMirScalarProgramStringResultProvenanceEmpty() -> DirectMirScalarProgramStringResultProvenance {
     let rows: Array<Int> = [];
-    return DirectMirScalarProgramStringResultProvenance(false, rows, rows, rows);
+    return DirectMirScalarProgramStringResultProvenance(false, rows, rows, rows, rows);
 }
 
-func DirectMirScalarProgramStringResultKind(
-    ref provenance: DirectMirScalarProgramStringResultProvenance, routine: Int
-) -> Int {
+func DirectMirScalarProgramStringResultKind(ref provenance: DirectMirScalarProgramStringResultProvenance, routine: Int) -> Int {
     if !provenance.valid || routine < 0 || routine >= ArrayLength(provenance.kinds) {
         return DirectMirScalarProgramStringResultUnproved();
     }

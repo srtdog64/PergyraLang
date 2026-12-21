@@ -1,0 +1,282 @@
+// Plain record locals whose Strings a String result reads in place
+// (direct_mir_scalar_program_string_result_field_step_owner.pgy). The value
+// read stays in the record's storage, so the result is valid only while
+// nothing frees that storage. A kept local never lets it go: the record goes
+// only to member reads and to call arguments the callee only reads, and each
+// String or Array<String> read out of it is only observed, copied, returned,
+// or bound to a local that obeys the same rule. The owned local lifetime
+// refuses to release a kept local or a local bound to its storage
+// (../../owned_kept_record_storage_owner.pgy).
+import "direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
+import "direct_mir_scalar_program_logical_record_expression_readiness_owner.pgy";
+import "direct_mir_scalar_program_collection_ownership_receipt_source_owner.pgy";
+import "../../../mir/local_ref_identity_owner.pgy";
+import "../direct_mir_array_storage_call_preservation_owner.pgy";
+
+// One derivation's kept marks, one per local row (see
+// DirectMirScalarProgramKeptLocalConfined), and the formals a record or
+// Array argument of a kept local must reach.
+struct DirectMirScalarProgramKeptRecordScope {
+    marks: Array<Int>;
+    preserving: HashMap<String, Int>;
+}
+
+// Where `graph` sits in `routine`: the operation whose expression it is, -2
+// for a block return, -3 for a block condition, and -1 otherwise.
+func DirectMirScalarProgramKeptGraphPlace(ref plan: DirectMirScalarCfgGraphPlan, routine: Int, graph: Int) -> Int {
+    var block: Int = plan.routines.block_starts[routine];
+    let blocks: Int = block + plan.routines.block_counts[routine];
+    while block < blocks {
+        if plan.program.block_return_expression_rows[block] == graph { return -2; }
+        if plan.program.block_condition_expression_rows[block] == graph { return -3; }
+        block = block + 1;
+    }
+    var operation: Int = plan.routines.operation_starts[routine];
+    let end: Int = operation + plan.routines.operation_counts[routine];
+    while operation < end {
+        if plan.program.operation_expression_rows[operation] == graph { return operation; }
+        operation = operation + 1;
+    }
+    return -1;
+}
+
+// How many operand edges of `parent` name `child`.
+func DirectMirScalarProgramKeptUseEdges(ref facts: DirectMirScalarProgramExpressionSet, parent: Int, child: Int) -> Int {
+    var edges: Int = 0;
+    if facts.node_lefts[parent] == child { edges = edges + 1; }
+    if facts.node_rights[parent] == child { edges = edges + 1; }
+    let view: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(facts, parent);
+    var ordinal: Int = 0;
+    while view.valid && view.nary && ordinal < view.count {
+        if DirectMirScalarProgramArgumentViewAt(facts, view, ordinal) == child { edges = edges + 1; }
+        ordinal = ordinal + 1;
+    }
+    return edges;
+}
+
+// A call borrows `child` when it is one argument of a user routine whose
+// formal has its type and is carried by value or as a readonly ref. A String
+// formal is a loan the callee never frees. A record or Array formal must be
+// in the scope's `preserving`, the formals whose callee keeps, hands off,
+// releases and changes none of the storage the caller passed
+// (../direct_mir_array_storage_call_preservation_owner.pgy). The callee may
+// lend the text on: a kept local is never released, and no holder of a loan
+// frees it.
+func DirectMirScalarProgramKeptCallArgumentBorrowed(
+    ref plan: DirectMirScalarCfgGraphPlan, call: Int, child: Int, ref kept: DirectMirScalarProgramKeptRecordScope
+) -> Bool {
+    let target: Int = plan.program.expressions.node_callable_rows[call];
+    if target <= plan.routines.entrypoint_ordinal || target >= ArrayLength(plan.routines.parameter_counts) { return false; }
+    let view: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, call);
+    var found: Int = -1;
+    var ordinal: Int = 0;
+    while view.valid && ordinal < view.count {
+        if DirectMirScalarProgramArgumentViewAt(plan.program.expressions, view, ordinal) == child {
+            if found >= 0 { return false; }
+            found = ordinal;
+        }
+        ordinal = ordinal + 1;
+    }
+    if found < 0 || found >= plan.routines.parameter_counts[target] { return false; }
+    let row: Int = plan.routines.parameter_starts[target] + found;
+    let carriage: String = plan.routines.parameter_carriages[row];
+    if plan.routines.parameter_types[row] != plan.program.expressions.node_types[child] ||
+        (carriage != "readonly-ref" && carriage != "value") { return false; }
+    return plan.routines.parameter_types[row] == CompilerAbiLayoutStringTypeName() || MapHas(kept.preserving, ToString(row));
+}
+
+// Uses that read a String and keep nothing of it: comparisons, searches,
+// printing, and every expression that builds a fresh String from it.
+func DirectMirScalarProgramKeptStringObserved(kind: Int) -> Bool {
+    return kind == DirectMirScalarProgramExprEqualString() || kind == DirectMirScalarProgramExprNotEqualString() ||
+        kind == DirectMirScalarProgramExprLessString() || kind == DirectMirScalarProgramExprLessEqualString() ||
+        kind == DirectMirScalarProgramExprGreaterString() || kind == DirectMirScalarProgramExprGreaterEqualString() ||
+        kind == DirectMirScalarProgramExprStringLength() || kind == DirectMirScalarProgramExprStringContains() ||
+        kind == DirectMirScalarProgramExprStringIndexOf() || kind == DirectMirScalarProgramExprCharCode() ||
+        kind == DirectMirScalarProgramExprSubIndexOfWithLen() || kind == DirectMirScalarProgramExprSubEqualsWithLen() ||
+        kind == DirectMirScalarProgramExprSubContainsWithLen() || kind == DirectMirScalarProgramExprSubStartsWithLen() ||
+        kind == DirectMirScalarProgramExprPrintString() || kind == DirectMirScalarProgramExprToIntString() ||
+        DirectMirScalarProgramFreshStringExpressionKind(kind);
+}
+
+// Whether one use of `child` by `parent` leaves kept storage alive.
+func DirectMirScalarProgramKeptUseKeeps(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, graph: Int, parent: Int, child: Int,
+    depth: Int, inout kept: DirectMirScalarProgramKeptRecordScope, inout touched: Array<Int>
+) -> Bool {
+    let kind: Int = plan.program.expressions.node_kinds[parent];
+    let child_type: String = plan.program.expressions.node_types[child];
+    let returned: Bool = parent == plan.program.expressions.graph_roots[graph] &&
+        DirectMirScalarProgramKeptGraphPlace(plan, routine, graph) == -2;
+    if kind == DirectMirScalarProgramExprDirectCall() { return DirectMirScalarProgramKeptCallArgumentBorrowed(plan, parent, child, kept); }
+    if (kind == DirectMirScalarProgramExprLogicalRecordMember() || kind == DirectMirScalarProgramExprArrayStringIndex()) &&
+        plan.program.expressions.node_lefts[parent] == child {
+        return DirectMirScalarProgramKeptValueConfined(plan, routine, graph, parent, depth + 1, kept, touched);
+    }
+    if child_type == CompilerAbiLayoutStringTypeName() {
+        if DirectMirScalarProgramKeptStringObserved(kind) { return true; }
+        return returned && (kind == DirectMirScalarProgramExprSomeString() ||
+            kind == DirectMirScalarProgramExprLogicalRecordConstructor());
+    }
+    if child_type == CompilerAbiLayoutArrayStringTypeName() {
+        return kind == DirectMirScalarProgramExprArrayStringLength() || kind == DirectMirScalarProgramExprStringJoin() ||
+            (returned && kind == DirectMirScalarProgramExprLogicalRecordConstructor());
+    }
+    return false;
+}
+
+// Whether every use of `node`, a value read out of kept storage in `graph`,
+// keeps that storage. Scalars hold none. A String or Array<String> bound to
+// a local makes that local kept storage too. A value used nowhere is a
+// String return, a log or discard, or a String a push stores: a copying
+// push (an owned push of a copyable source, effect 1) or a shallow one
+// (effect 2), whose array owns none of its elements and frees none.
+func DirectMirScalarProgramKeptValueConfined(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, graph: Int, node: Int,
+    depth: Int, inout kept: DirectMirScalarProgramKeptRecordScope, inout touched: Array<Int>
+) -> Bool {
+    let type_name: String = plan.program.expressions.node_types[node];
+    let record: Bool = DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, type_name) >= 0;
+    if !record && type_name != CompilerAbiLayoutStringTypeName() && type_name != CompilerAbiLayoutArrayStringTypeName() {
+        return type_name == "Int" || type_name == "Bool" || type_name == "Long";
+    }
+    if depth > 12 { return false; }
+    let end: Int = plan.program.expressions.graph_starts[graph] + plan.program.expressions.graph_counts[graph];
+    var uses: Int = 0;
+    var parent: Int = node + 1;
+    while parent < end {
+        if DirectMirScalarProgramKeptUseEdges(plan.program.expressions, parent, node) > 0 {
+            uses = uses + 1;
+            if !DirectMirScalarProgramKeptUseKeeps(plan, routine, graph, parent, node, depth, kept, touched) { return false; }
+        }
+        parent = parent + 1;
+    }
+    if uses > 0 { return true; }
+    if record || node != plan.program.expressions.graph_roots[graph] { return false; }
+    let place: Int = DirectMirScalarProgramKeptGraphPlace(plan, routine, graph);
+    if place == -2 { return type_name == CompilerAbiLayoutStringTypeName(); }
+    if place < 0 { return false; }
+    let kind: Int = plan.operation_kinds[place];
+    if kind == DirectMirScalarCfgOpExpressionLog() || kind == DirectMirScalarCfgOpExpressionStatement() { return true; }
+    if kind == DirectMirScalarCfgOpLocalArrayStringPush() {
+        return DirectMirScalarProgramCollectionOwnershipOperationEffect(plan.program.collection_ownership, place) == 2 ||
+            DirectMirCollectionOwnershipOperationRequiresValueCopy(plan.program.collection_ownership,
+                plan.program.operation_expression_rows, plan.program.expressions, place);
+    }
+    let value: Int = plan.operation_result_values[place];
+    if kind != DirectMirScalarCfgOpExpressionDefinition() || value < 0 || value >= ArrayLength(plan.value_local_rows) {
+        return false;
+    }
+    return DirectMirScalarProgramKeptLocalConfined(plan, routine, plan.value_local_rows[value], 3, depth + 1, kept, touched);
+}
+
+// Whether `local_row` of `routine` is kept storage, cached in `kept.marks`: 1 a
+// kept record, 3 a local bound to kept storage, 2 refused. Only its own
+// definitions write it, and every read keeps the storage. A local met again
+// while it is checked counts as kept; its other reads decide. `touched`
+// names the rows this check marked, so a refusal can take them all back.
+func DirectMirScalarProgramKeptLocalConfined(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, local_row: Int, state: Int,
+    depth: Int, inout kept: DirectMirScalarProgramKeptRecordScope, inout touched: Array<Int>
+) -> Bool {
+    if local_row < 0 || local_row >= ArrayLength(kept.marks) || kept.marks[local_row] == 2 { return false; }
+    if kept.marks[local_row] != 0 { return true; }
+    if plan.local_ref_kinds[local_row] != DirectMirScalarCfgLocalRefValue() ||
+        DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, local_row) != routine ||
+        SelfMirLocalRefParameterOrdinalForOwner(plan.local_ref_value_ids[local_row],
+            plan.routines.source_syntax_ids[routine]) >= 0 { return false; }
+    kept.marks[local_row] = state;
+    ArrayPush(touched, local_row);
+    var operation: Int = plan.routines.operation_starts[routine];
+    let end: Int = operation + plan.routines.operation_counts[routine];
+    while operation < end {
+        let kind: Int = plan.operation_kinds[operation];
+        let value: Int = plan.operation_result_values[operation];
+        if plan.operation_left_locals[operation] == local_row || plan.operation_right_locals[operation] == local_row ||
+            (value >= 0 && value < ArrayLength(plan.value_local_rows) && plan.value_local_rows[value] == local_row &&
+             kind != DirectMirScalarCfgOpExpressionDefinition() && kind != DirectMirScalarCfgOpPhiString() &&
+             kind != DirectMirScalarCfgOpPhiValue()) { return false; }
+        if !DirectMirScalarProgramKeptGraphReadsConfined(plan, routine, plan.program.operation_expression_rows[operation],
+                local_row, depth, kept, touched) ||
+            !DirectMirScalarProgramKeptGraphReadsConfined(plan, routine, plan.program.operation_secondary_expression_rows[operation],
+                local_row, depth, kept, touched) { return false; }
+        operation = operation + 1;
+    }
+    var block: Int = plan.routines.block_starts[routine];
+    let blocks: Int = block + plan.routines.block_counts[routine];
+    while block < blocks {
+        if !DirectMirScalarProgramKeptGraphReadsConfined(plan, routine, plan.program.block_condition_expression_rows[block],
+                local_row, depth, kept, touched) ||
+            !DirectMirScalarProgramKeptGraphReadsConfined(plan, routine, plan.program.block_return_expression_rows[block],
+                local_row, depth, kept, touched) { return false; }
+        block = block + 1;
+    }
+    return true;
+}
+
+func DirectMirScalarProgramKeptGraphReadsConfined(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, graph: Int, local_row: Int,
+    depth: Int, inout kept: DirectMirScalarProgramKeptRecordScope, inout touched: Array<Int>
+) -> Bool {
+    if graph < 0 { return true; }
+    if graph >= ArrayLength(plan.program.expressions.graph_roots) { return false; }
+    var node: Int = plan.program.expressions.graph_starts[graph];
+    let end: Int = node + plan.program.expressions.graph_counts[graph];
+    while node < end {
+        if plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprLocal() &&
+            plan.program.expressions.node_local_rows[node] == local_row &&
+            !DirectMirScalarProgramKeptValueConfined(plan, routine, graph, node, depth, kept, touched) { return false; }
+        node = node + 1;
+    }
+    return true;
+}
+
+// The derivation's question for a plain record local: is it kept? A refusal
+// takes back every row the check marked on the way.
+func DirectMirScalarProgramKeptRecordLocal(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, local_row: Int, inout kept: DirectMirScalarProgramKeptRecordScope
+) -> Bool {
+    if local_row < 0 || local_row >= ArrayLength(kept.marks) || routine < 0 ||
+        DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, plan.local_types[local_row]) < 0 { return false; }
+    if kept.marks[local_row] != 0 { return kept.marks[local_row] == 1; }
+    var touched: Array<Int> = [];
+    if DirectMirScalarProgramKeptLocalConfined(plan, routine, local_row, 1, 0, kept, touched) { return true; }
+    var row: Int = 0;
+    while row < ArrayLength(touched) {
+        kept.marks[touched[row]] = 2;
+        row = row + 1;
+    }
+    kept.marks[local_row] = 2;
+    return false;
+}
+
+// The scope of one derivation: every mark unknown (0). Only a plain record
+// local is ever kept, so a plan without one needs no preserving formals.
+func DirectMirScalarProgramKeptRecordScopeFor(ref plan: DirectMirScalarCfgGraphPlan) -> DirectMirScalarProgramKeptRecordScope {
+    var marks: Array<Int> = [];
+    var records: Bool = false;
+    var row: Int = 0;
+    while row < ArrayLength(plan.local_types) {
+        ArrayPush(marks, 0);
+        if DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, plan.local_types[row]) >= 0 { records = true; }
+        row = row + 1;
+    }
+    if records {
+        let preserving: HashMap<String, Int> = DirectMirArrayStoragePreservingParameters(plan, false, true, false);
+        return DirectMirScalarProgramKeptRecordScope(marks, preserving);
+    }
+    let none: HashMap<String, Int> = MapNew();
+    return DirectMirScalarProgramKeptRecordScope(marks, none);
+}
+
+// The rows the owned local lifetime must not release: each kept record (1)
+// and each local bound to its storage (3).
+func DirectMirScalarProgramKeptRecordRows(ref kept: DirectMirScalarProgramKeptRecordScope) -> Array<Int> {
+    var rows: Array<Int> = [];
+    var row: Int = 0;
+    while row < ArrayLength(kept.marks) {
+        if kept.marks[row] == 1 || kept.marks[row] == 3 { ArrayPush(rows, row); }
+        row = row + 1;
+    }
+    return rows;
+}

@@ -18,6 +18,11 @@
 # promotion is a use after free under ASan (the twice-read field was one on
 # 2026-12-17 with the read count dropped); each prints its stdout. A field
 # lent from a local record its routine releases is refused at readiness 26.
+# A field of a record local that only member reads and read-only calls see
+# is lent from a kept record the routine never releases
+# (direct_mir_scalar_program_kept_record_local_owner.pgy), so a static and a
+# Concat exit may join there; once the record is handed to a callee that
+# returns it, the joined field must have a static origin and is refused.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -414,9 +419,23 @@ positive = base.replace(original, replacement).replace(
 (work / "static_record_forwarded_join.pgy").write_text(positive, encoding="utf-8")
 mixed = positive.replace('return_type: "forwarded"', 'return_type: Concat("for", "warded")')
 (work / "mixed_record_forwarded_join.pgy").write_text(mixed, encoding="utf-8")
+read = '''    let callable: CallableShape = GetShape(seed);
+    if callable.ok { return Some(callable.return_type); }'''
+handed = '''    let callable: CallableShape = GetShape(seed);
+    let echoed: CallableShape = Echo(callable);
+    if echoed.ok && callable.ok { return Some(callable.return_type); }'''
+echo = '''func Echo(shape: CallableShape) -> CallableShape {
+    return shape;
+}
+
+func OptionalResult'''
+assert mixed.count(read) == 1 and mixed.count('func OptionalResult') == 1
+handed_on = mixed.replace(read, handed).replace('func OptionalResult', echo)
+(work / "mixed_record_handed_on.pgy").write_text(handed_on, encoding="utf-8")
 PY
 expect_same static_record_forwarded_join none 'static,forwarded'
-expect_refused mixed_record_forwarded_join
+expect_same mixed_record_forwarded_join leaks 'static,forwarded'
+expect_refused mixed_record_handed_on
 expect_refused mutated_local_record
 expect_same payload_chain none ',,h,he,x'
 expect_same field_token none 'el,,h,he,hel,'
@@ -458,7 +477,7 @@ expect_same lent_field leaks '5hello'
 expect_same rebound_option leaks '5hello'
 expect_same field_read_twice leaks '5hel'
 expect_refused field_of_local
-echo "[$LABEL] owned payload, field, and forwarded static results move into owning Arrays with no leak; 5 lent, static, rebound or twice-read paths run under ASan; 2 unsafe local field paths are refused at readiness 26: PASS"
+echo "[$LABEL] owned payload, field, and forwarded static results move into owning Arrays with no leak; 5 lent, rebound, twice-read or kept-record paths run under ASan; 3 unsafe local field paths are refused at readiness 26: PASS"
 
 # A successful projection is static; on rejection neither owned field escapes.
 cat >"$WORK_DIR/selected_static_with_owned_failure.pgy" <<'PGY'
@@ -489,6 +508,10 @@ func Main() -> Int {
     return 0;
 }
 PGY
+# Without the guard, or with a dynamic success value, the selection is not
+# static. The record is then kept (never released) and its field lent, so
+# each prints its stdout under ASan; a selection that released the record
+# would free the field the unguarded rejection path returns.
 cat >"$WORK_DIR/selected_static_with_owned_failure_missing_guard.pgy" <<'PGY'
 struct Signature {
     ok: Bool;
@@ -541,14 +564,15 @@ func Main() -> Int {
     var values: Array<String> = [];
     ArrayPush(values, Classify("a", true));
     ArrayPush(values, Classify("b", false));
+    ArrayPush(values, Classify("mixed", true));
     Print(StringJoin(values, ","));
     return 0;
 }
 PGY
 expect_same selected_static_with_owned_failure none 'static,none'
-expect_refused selected_static_with_owned_failure_missing_guard
-expect_refused selected_static_with_owned_failure_mixed
-echo "[$LABEL] guarded static selection retires rejected String siblings; two guarded-neighbour negatives remain refused: PASS"
+expect_same selected_static_with_owned_failure_missing_guard leaks 'static,discard b'
+expect_same selected_static_with_owned_failure_mixed leaks 'static,none,dynamic mixed'
+echo "[$LABEL] guarded static selection retires rejected String siblings; the unguarded and dynamic neighbours keep their record: PASS"
 
 # Return handoff is per exact constructor slot and distinct local lifetime.
 cat >"$WORK_DIR/selected_static_array_handoff.pgy" <<'PGY'
@@ -585,6 +609,9 @@ func Main() -> Int {
     return 0;
 }
 PGY
+# A borrowed or shared sibling Array is withheld from the selection. The
+# record is kept, so neither neighbour frees the borrowed element or the
+# shared storage (a released record would, under ASan).
 cat >"$WORK_DIR/selected_static_array_borrowed.pgy" <<'PGY'
 struct Signature {
     ok: Bool;
@@ -651,9 +678,9 @@ func Main() -> Int {
 }
 PGY
 expect_same selected_static_array_handoff none 'static,none'
-expect_refused selected_static_array_borrowed
-expect_refused selected_static_array_shared_definition
-echo "[$LABEL] guarded empty/owned Array field retirements and withheld handoffs: PASS"
+expect_same selected_static_array_borrowed leaks 'static,none'
+expect_same selected_static_array_shared_definition leaks 'static,none'
+echo "[$LABEL] guarded empty/owned Array field retirements; withheld handoffs keep their record: PASS"
 
 # A literal call argument restricts one producer partition, not a routine-wide promise.
 cat >"$WORK_DIR/selected_static_literal_context.pgy" <<'PGY'
@@ -685,6 +712,8 @@ func Main() -> Int {
     return 0;
 }
 PGY
+# An unknown or wrong context reaches the dynamic exit; the record is kept
+# and the dynamic field lent.
 cat >"$WORK_DIR/selected_static_unknown_context.pgy" <<'PGY'
 struct Signature {
     ok: Bool;
@@ -744,6 +773,6 @@ func Main() -> Int {
 }
 PGY
 expect_same selected_static_literal_context none 'static,none'
-expect_refused selected_static_unknown_context
-expect_refused selected_static_wrong_context
-echo "[$LABEL] exact literal context and unknown/wrong calls: PASS"
+expect_same selected_static_unknown_context leaks 'dynamic a,dynamic b'
+expect_same selected_static_wrong_context leaks 'dynamic a,dynamic b'
+echo "[$LABEL] exact literal context; unknown/wrong calls keep their record: PASS"

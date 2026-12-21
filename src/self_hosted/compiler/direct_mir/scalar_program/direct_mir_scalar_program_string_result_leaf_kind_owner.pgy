@@ -2,10 +2,14 @@
 // derivation (direct_mir_scalar_program_string_result_provenance_derivation_owner.pgy).
 // A field leaf (a field mark, direct_mir_scalar_program_string_result_field_path_owner.pgy)
 // takes the provenance of the callee's field path; an owned field read behind
-// ToString is only valid at the boundary, as an owned call result is.
+// ToString is only valid at the boundary, as an owned call result is. An
+// element of an Array<String> field of a kept record local is lent when the
+// record's producer made that array
+// (direct_mir_scalar_program_kept_record_array_element_owner.pgy).
 import "direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
 import "direct_mir_scalar_program_string_result_lending_owner.pgy";
 import "direct_mir_scalar_program_string_result_field_path_owner.pgy";
+import "direct_mir_scalar_program_kept_record_array_element_owner.pgy";
 import "direct_mir_record_static_selection_owner.pgy";
 
 // An allocator operand gives its text heap storage of its own when it is a
@@ -43,7 +47,7 @@ func DirectMirScalarProgramStringLeafKind(
     inout routines: Array<Int>, inout ordinals: Array<Int>,
     segment: Int, leaf: Int, lent_only: Int, routine: Int, concat_ready: Bool,
     ref lent_starts: Array<Int>, inout lent_rows: Array<Int>, lent_segment: Int,
-    ref path_routines: Array<Int>, ref path_fields: Array<Int>
+    ref path_routines: Array<Int>, ref path_fields: Array<Int>, inout kept: DirectMirScalarProgramKeptRecordScope
 ) -> Int {
     let unproved: Int = DirectMirScalarProgramStringResultUnproved();
     var owned: Int = DirectMirScalarProgramStringResultOwned();
@@ -66,6 +70,8 @@ func DirectMirScalarProgramStringLeafKind(
         return kinds[slot];
     }
     if kind == DirectMirScalarProgramExprStringLiteral() { return DirectMirScalarProgramStringResultLent(); }
+    if kind == DirectMirScalarProgramExprArrayStringIndex() &&
+        DirectMirScalarProgramKeptArrayElement(plan, routine, leaf, kept) { return DirectMirScalarProgramStringResultLent(); }
     if kind == DirectMirScalarProgramExprLogicalRecordMember() &&
         IsSome(DirectMirStaticSelectedRecordAt(plan, routine, leaf)) { return DirectMirScalarProgramStringResultLent(); }
     let lending: Int = DirectMirScalarProgramStringLendingFormal(plan, leaf, routine);

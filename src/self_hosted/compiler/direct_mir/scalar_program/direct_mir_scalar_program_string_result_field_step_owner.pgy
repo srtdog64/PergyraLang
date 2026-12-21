@@ -1,0 +1,74 @@
+// One step of the String field walk
+// (direct_mir_scalar_program_string_result_field_path_owner.pgy). Some and
+// UnwrapOption cross the option layer, a record constructor gives its
+// argument at the field, None gives no value, and a direct call returning
+// the Option<record> is the leaf: the field of that callee's Some payload.
+// A member of a plain record local resolves to a proved static origin, to
+// its static selection, or, when the local is kept
+// (direct_mir_scalar_program_kept_record_local_owner.pgy), to the field of
+// the record its definitions produced (option 0). The String stays in that
+// record, so the lent bit is set: the caller copies it and never frees it.
+// At option 0 a call returning the record is the leaf under the lent bit,
+// or when it is what a plain record routine returns; any other member is
+// the unresolved leaf.
+import "direct_mir_scalar_program_string_result_field_path_owner.pgy";
+import "direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
+import "direct_mir_scalar_program_logical_record_option_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_plain_record_string_origin_owner.pgy";
+import "direct_mir_scalar_program_kept_record_local_owner.pgy";
+import "direct_mir_record_static_selection_owner.pgy";
+
+// One step of the walk at a non-local node that a field mark reaches, or at a
+// String record member (mark below 4): a member of `UnwrapOption(..)` or of
+// a kept plain record local starts the field mark, and any other member is
+// itself the leaf, as before field paths. Returns the node when it is the
+// leaf (such a member, or a direct call returning the record), -2 after
+// queueing the value that decides the field, -3 for None (no value), and -1
+// when the node does not decide it. `kept` holds the kept local marks.
+func DirectMirScalarProgramStringFieldStep(
+    ref plan: DirectMirScalarCfgGraphPlan, current: Int, mark: Int, at: Int, before: Int, inout work: Array<Int>,
+    inout kept: DirectMirScalarProgramKeptRecordScope
+) -> Int {
+    let kind: Int = plan.program.expressions.node_kinds[current];
+    let input: Int = plan.program.expressions.node_lefts[current];
+    if mark < 4 {
+        if kind != DirectMirScalarProgramExprLogicalRecordMember() { return -1; }
+        if input < 0 || input >= current { return current; }
+        if plan.program.expressions.node_kinds[input] != DirectMirScalarProgramExprUnwrapOptionLogicalRecord() {
+            let leaf: Int = DirectMirScalarProgramPlainRecordMemberLeafOrSelf(plan, input, current, at);
+            let routine: Int = DirectMirScalarCfgRoutinePartitionBlockOwner(plan.routines, at);
+            if leaf != current || plan.program.expressions.node_kinds[input] != DirectMirScalarProgramExprLocal() ||
+                IsSome(DirectMirStaticSelectedRecordAt(plan, routine, current)) ||
+                !DirectMirScalarProgramKeptRecordLocal(plan, routine, plan.program.expressions.node_local_rows[input], kept) {
+                return leaf;
+            }
+            return DirectMirScalarProgramStringFieldQueue(work, input, current, at, before, DirectMirScalarProgramStringFieldMark(
+                plan.program.expressions.node_member_ordinals[current], 0, 1));
+        }
+        return DirectMirScalarProgramStringFieldQueue(work, input, current, at, before, DirectMirScalarProgramStringFieldMark(
+            plan.program.expressions.node_member_ordinals[current], 0, mark % 2));
+    }
+    if DirectMirScalarProgramStringFieldOption(mark) == 1 {
+        if kind == DirectMirScalarProgramExprDirectCall() { return current; }
+        if kind == DirectMirScalarProgramExprNoneLogicalRecord() { return -3; }
+        if kind != DirectMirScalarProgramExprSomeLogicalRecord() { return -1; }
+        return DirectMirScalarProgramStringFieldQueue(work, input, current, at, before, mark - 2);
+    }
+    if kind == DirectMirScalarProgramExprUnwrapOptionLogicalRecord() {
+        return DirectMirScalarProgramStringFieldQueue(work, input, current, at, before, mark + 2);
+    }
+    if kind == DirectMirScalarProgramExprDirectCall() &&
+        DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, plan.program.expressions.node_types[current]) >= 0 {
+        let returned: Int = plan.program.block_return_expression_rows[at];
+        if DirectMirScalarProgramStringFieldLent(mark) != 0 || (returned >= 0 &&
+            returned < ArrayLength(plan.program.expressions.graph_roots) &&
+            plan.program.expressions.graph_roots[returned] == current) { return current; }
+        return -1;
+    }
+    if kind != DirectMirScalarProgramExprLogicalRecordConstructor() { return -1; }
+    let operand: Int = DirectMirScalarProgramRecordStringConstructorOperand(
+        plan.program.logical_record, plan.program.expressions,
+        current, DirectMirScalarProgramStringFieldOf(mark));
+    return DirectMirScalarProgramStringFieldQueue(work, operand, current, at, before,
+        DirectMirScalarProgramStringFieldLent(mark));
+}

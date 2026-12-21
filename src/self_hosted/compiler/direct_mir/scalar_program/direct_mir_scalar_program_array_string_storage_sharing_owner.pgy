@@ -178,7 +178,7 @@ func DirectMirScalarProgramLocalArrayStorageShared(
         plan, routine, target_local, preserving, false, transfer_operation, return_transfer, retires_elements);
     if unproved != 2 { return unproved == 1; }
     // Only a call argument needs the whole-program proof; build it once here.
-    preserving = DirectMirArrayStoragePreservingParameters(plan, true, false);
+    preserving = DirectMirArrayStoragePreservingParameters(plan, true, false, true);
     return DirectMirScalarProgramArrayStringRoutineShares(
         plan, routine, target_local, preserving, true, transfer_operation, return_transfer, retires_elements) == 1;
 }

@@ -173,9 +173,9 @@ func DirectMirRecordFormalWalkEscapes(ref plan: DirectMirScalarCfgGraphPlan, rou
 
 // Marks each definition graph of a walked field local in `walked` and
 // returns whether a walked local of this record formal lends its field past
-// the call.
+// the call; with `text`, also whether it lends the text of a String element.
 func DirectMirRecordFormalWalksLeave(
-    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, formal: Int, inout walked: Array<Bool>
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, formal: Int, text: Bool, inout walked: Array<Bool>
 ) -> Bool {
     var leaves: Bool = false;
     var operation: Int = plan.routines.operation_starts[routine];
@@ -189,7 +189,7 @@ func DirectMirRecordFormalWalksLeave(
             let held: Int = plan.value_local_rows[value];
             walked[graph] = true;
             leaves = leaves || DirectMirRecordFormalWalkEscapes(plan, routine, operation, held) ||
-                (plan.value_types[value] == CompilerAbiLayoutArrayStringTypeName() &&
+                (text && plan.value_types[value] == CompilerAbiLayoutArrayStringTypeName() &&
                  DirectMirRecordFormalLoanLeavesRoutine(plan, routine, held, false, true));
         }
         operation = operation + 1;
@@ -199,11 +199,11 @@ func DirectMirRecordFormalWalksLeave(
 
 // Fills the caller's empty Arrays: `leaves` with one row per formal row of
 // the program, true for a record formal that lends its storage past the
-// call, and `walked` with one row per expression graph, true for the
-// definition of a walked field local. Filling literals keeps the caller's
-// ArrayDrop provenance.
+// call (with `text`, also its text), and `walked` with one row per
+// expression graph, true for the definition of a walked field local.
+// Filling literals keeps the caller's ArrayDrop provenance.
 func DirectMirRecordFormalLoansFill(
-    ref plan: DirectMirScalarCfgGraphPlan, inout leaves: Array<Bool>, inout walked: Array<Bool>
+    ref plan: DirectMirScalarCfgGraphPlan, text: Bool, inout leaves: Array<Bool>, inout walked: Array<Bool>
 ) -> Void {
     if ArrayLength(leaves) != 0 || ArrayLength(walked) != 0 { Die("direct MIR record formal loans need empty Arrays"); }
     while ArrayLength(leaves) < ArrayLength(plan.routines.parameter_types) { ArrayPush(leaves, false); }
@@ -215,8 +215,8 @@ func DirectMirRecordFormalLoansFill(
             let row: Int = plan.routines.parameter_starts[routine] + ordinal;
             let type_name: String = plan.routines.parameter_types[row];
             if DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, type_name) >= 0 {
-                leaves[row] = DirectMirRecordFormalWalksLeave(plan, routine, ordinal, walked) ||
-                    (DirectMirRecordHoldsLoanedText(plan, type_name, 0) &&
+                leaves[row] = DirectMirRecordFormalWalksLeave(plan, routine, ordinal, text, walked) ||
+                    (text && DirectMirRecordHoldsLoanedText(plan, type_name, 0) &&
                      DirectMirRecordFormalLoanLeavesRoutine(plan, routine, ordinal, true, true));
             }
             ordinal = ordinal + 1;

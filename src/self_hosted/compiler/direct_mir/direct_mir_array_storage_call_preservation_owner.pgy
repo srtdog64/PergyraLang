@@ -8,6 +8,9 @@
 // The record formal loan owner proves the loans: the text of a String field
 // or an Array<String> element, and the local a collection iteration over a
 // field walks, whose definition from the field path is then no store.
+// Without text_loans only the storage is in question: a caller that never
+// releases the record (a kept record local) may lend its text on, as no
+// holder of a loan frees it.
 import "direct_mir_array_storage_element_lifetime_owner.pgy";
 import "direct_mir_record_formal_loan_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy";
@@ -38,7 +41,7 @@ func DirectMirArrayStorageReceiverObserves(kind: Int, string_elements: Bool) -> 
 // is not proved: that callee may grow it in place, and its copy-back renews
 // only the forwarding routine's descriptor, not the one its caller holds.
 func DirectMirArrayStoragePreservingParameters(ref plan: DirectMirScalarCfgGraphPlan,
-    string_elements: Bool, value_result_changes: Bool) -> HashMap<String, Int> {
+    string_elements: Bool, value_result_changes: Bool, text_loans: Bool) -> HashMap<String, Int> {
     var proved: HashMap<String, Int> = MapNew();
     var owners: Array<Int> = [];
     DirectMirExpressionGraphRoutineOwnersFill(plan, owners);
@@ -48,7 +51,7 @@ func DirectMirArrayStoragePreservingParameters(ref plan: DirectMirScalarCfgGraph
         owner_graph = owner_graph + 1;
     }
     var blocked: Array<Bool> = []; var walked: Array<Bool> = []; var node_parameters: Array<Int> = [];
-    DirectMirRecordFormalLoansFill(plan, blocked, walked);
+    DirectMirRecordFormalLoansFill(plan, text_loans, blocked, walked);
     var sources: Array<Int> = []; var targets: Array<Int> = []; var flat: Int = 0;
     while flat < ArrayLength(plan.routines.parameter_types) {
         let element: Option<String> = SemanticArrayElementType(plan.routines.parameter_types[flat]);

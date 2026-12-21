@@ -10,7 +10,7 @@
 // Record fields: direct_mir_scalar_program_string_result_field_path_owner.pgy.
 import "direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
 import "direct_mir_scalar_program_option_string_expression_kind_owner.pgy";
-import "direct_mir_scalar_program_string_result_field_path_owner.pgy";
+import "direct_mir_scalar_program_string_result_field_step_owner.pgy";
 
 // A String result, or the payload of an Option<String> result: the walk
 // classifies both, and publishes only the first.
@@ -87,12 +87,15 @@ func DirectMirScalarProgramStringReachingDefinitions(
 // a String with no leaf at all: every definition it reaches is an alias of
 // itself. Once every definition of a local is queued with a mark, a later use
 // of that local with the same mark adds nothing: its reaching definitions are
-// among them. `work` (node, block, before, mark rows), `expanded` and
-// `definitions` are the caller's scratch, emptied here. Returns the count.
+// among them. A record local is followed only under a field mark: an
+// Option<record> one, or a kept plain record one. `work` (node, block,
+// before, mark rows), `expanded` and `definitions` are the caller's scratch,
+// emptied here; `kept` holds the kept local marks. Returns the count.
 func DirectMirScalarProgramStringReturnLeaves(
     ref plan: DirectMirScalarCfgGraphPlan, node: Int, routine: Int, block: Int,
     before_operation: Int, payload_mark: Int, inout work: Array<Int>, inout expanded: Array<Int>,
-    inout definitions: Array<Int>, inout leaves: Array<Int>, inout lent_only: Array<Int>
+    inout definitions: Array<Int>, inout leaves: Array<Int>, inout lent_only: Array<Int>,
+    inout kept: DirectMirScalarProgramKeptRecordScope
 ) -> Int {
     while ArrayLength(work) > 0 { ArrayPop(work); }
     while ArrayLength(expanded) > 0 { ArrayPop(expanded); }
@@ -127,7 +130,7 @@ func DirectMirScalarProgramStringReturnLeaves(
             if payload && kind == DirectMirScalarProgramExprNoneString() { follow = true; }
             if (field || (!payload && kind == DirectMirScalarProgramExprLogicalRecordMember())) &&
                 kind != DirectMirScalarProgramExprLocal() {
-                leaf = DirectMirScalarProgramStringFieldStep(plan, current, mark, at, before, work);
+                leaf = DirectMirScalarProgramStringFieldStep(plan, current, mark, at, before, work, kept);
                 follow = leaf == -2 || leaf == -3;
                 if leaf < 0 { leaf = -1; }
             } else if input_mark >= 0 {
@@ -136,7 +139,8 @@ func DirectMirScalarProgramStringReturnLeaves(
                     ArrayPush(work, input); ArrayPush(work, at); ArrayPush(work, before); ArrayPush(work, input_mark);
                     follow = true;
                 }
-            } else if kind == DirectMirScalarProgramExprLocal() && (!field || DirectMirScalarProgramStringFieldOption(mark) == 1) {
+            } else if kind == DirectMirScalarProgramExprLocal() && (!field || DirectMirScalarProgramStringFieldOption(mark) == 1 ||
+                DirectMirScalarProgramKeptRecordLocal(plan, routine, plan.program.expressions.node_local_rows[current], kept)) {
                 leaf = -1;
                 let local_row: Int = plan.program.expressions.node_local_rows[current];
                 var seen: Bool = false;
@@ -198,11 +202,12 @@ func DirectMirScalarProgramBlockHasProcessExit(ref plan: DirectMirScalarCfgGraph
 // The leaves of every terminal return of `routine` except a process exit,
 // pushed in block order; returns how many. A return without an expression
 // pushes -1. The payload of an Option<String> result is traced with mark 2;
-// a field of an Option<record> result with the `start_mark` the caller names.
+// a field of a record or Option<record> result with the `start_mark` the
+// caller names.
 func DirectMirScalarProgramStringRoutineReturnLeaves(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int, start_mark: Int, inout work: Array<Int>,
     inout expanded: Array<Int>, inout definitions: Array<Int>,
-    inout leaves: Array<Int>, inout lent_only: Array<Int>
+    inout leaves: Array<Int>, inout lent_only: Array<Int>, inout kept: DirectMirScalarProgramKeptRecordScope
 ) -> Int {
     var count: Int = 0;
     var payload_mark: Int = start_mark;
@@ -218,7 +223,7 @@ func DirectMirScalarProgramStringRoutineReturnLeaves(
                 count = count + DirectMirScalarProgramStringReturnLeaves(plan,
                     plan.program.expressions.graph_roots[expression], routine, block,
                     plan.block_operation_starts[block] + plan.block_operation_counts[block], payload_mark,
-                    work, expanded, definitions, leaves, lent_only);
+                    work, expanded, definitions, leaves, lent_only, kept);
             } else { ArrayPush(leaves, -1); ArrayPush(lent_only, 0); count = count + 1; }
         }
         block = block + 1;

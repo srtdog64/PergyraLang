@@ -1,0 +1,30 @@
+// A String result read in place out of a kept record local
+// (direct_mir/scalar_program/direct_mir_scalar_program_kept_record_local_owner.pgy)
+// is valid only while that record's storage lives. The String result
+// provenance names the kept locals and the locals bound to their storage.
+// The kept rule passes a kept record only to formals the callee reads, so no
+// callee retires it; the owned local lifetime must plan no release of one
+// either: no scope-exit recipe and no contextual exit binding. A route that
+// would release one is refused before either backend emits it.
+import "owned_local_lifetime_owner.pgy";
+
+func DirectMirOwnedKeptRecordStorageRequire(
+    ref plan: DirectMirScalarCfgGraphPlan, ref lifetime: DirectMirOwnedLocalLifetimeFact
+) -> Void {
+    var row: Int = 0;
+    while row < ArrayLength(plan.string_results.kept_rows) {
+        let local_row: Int = plan.string_results.kept_rows[row];
+        var released: Bool = local_row < 0 || local_row >= ArrayLength(lifetime.local_modes) ||
+            lifetime.local_modes[local_row] != 0 || lifetime.local_recipes[local_row] >= 0;
+        var binding: Int = 0;
+        while binding < ArrayLength(lifetime.array_exits.bindings) {
+            if lifetime.array_exits.bindings[binding] == local_row { released = true; }
+            binding = binding + 1;
+        }
+        if released {
+            Die(Concat("direct MIR String result reads storage of a record local that a route releases: local=",
+                ToString(local_row)));
+        }
+        row = row + 1;
+    }
+}
