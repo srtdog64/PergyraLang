@@ -58,6 +58,24 @@ static const char *phi_canonical_type_name(TranspilerCtx *ctx,
     return transpiler_infer_arena_copy_type_name(ctx, resolved);
 }
 
+/* A builtin's result spells its type `HashMap<String,Int>` and a signature
+ * spells it `HashMap<String, Int>`: the space is not part of the name. */
+static bool phi_type_names_same(const char *left, const char *right)
+{
+    for (;;) {
+        while (*left == ' ')
+            left++;
+        while (*right == ' ')
+            right++;
+        if (*left != *right)
+            return false;
+        if (*left == '\0')
+            return true;
+        left++;
+        right++;
+    }
+}
+
 bool transpiler_mir_phi_types_from_incomings(
     TranspilerCtx *ctx, const MIRRoutine *routine,
     const char *const *names, size_t count, TranspilerMIRPhiType *out)
@@ -152,7 +170,7 @@ bool transpiler_mir_phi_types_from_incomings(
                 if (rows[i].type_name == NULL) {
                     rows[i].type_name = input->type_name;
                     changed = true;
-                } else if (strcmp(rows[i].type_name, input->type_name) != 0) {
+                } else if (!phi_type_names_same(rows[i].type_name, input->type_name)) {
                     phi_type_failure(ctx, rows[i].name, "conflicting incoming types");
                     goto cleanup;
                 }
@@ -173,7 +191,7 @@ bool transpiler_mir_phi_types_from_incomings(
             MIRPhiTypeRow *input = find_phi_type_row(rows, count,
                 phi->phi_incomings[e].value_name);
             if (input == NULL || input->type_name == NULL ||
-                strcmp(rows[i].type_name, input->type_name) != 0) {
+                !phi_type_names_same(rows[i].type_name, input->type_name)) {
                 phi_type_failure(ctx, rows[i].name, "missing or crossed incoming type fact");
                 goto cleanup;
             }

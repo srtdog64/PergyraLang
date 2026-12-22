@@ -1,0 +1,68 @@
+// A List, Set or Queue local that is assigned again on some paths is read
+// after the join with the element type of its declaration.
+func Rows(limit: Int) -> List<Int> {
+    var made: List<Int> = ListNew();
+    var row: Int = 0;
+    while row < limit {
+        ListPush(made, row * 2);
+        row = row + 1;
+    }
+    return made;
+}
+
+func Marks(limit: Int) -> Set<String> {
+    var made: Set<String> = SetNew();
+    var row: Int = 0;
+    while row < limit {
+        SetAdd(made, Concat("m", ToString(row)));
+        row = row + 1;
+    }
+    return made;
+}
+
+func Jobs(limit: Int) -> Queue<Int> {
+    var made: Queue<Int> = QueueNew();
+    var row: Int = 0;
+    while row < limit {
+        QueuePush(made, row + 5);
+        row = row + 1;
+    }
+    return made;
+}
+
+func ReadRows(limit: Int) -> Int {
+    var rows: List<Int> = ListNew();
+    ListPush(rows, 7);
+    if limit > 3 {
+        rows = Rows(limit);
+    }
+    return ListSize(rows) * 100 + ListGet(rows, ListSize(rows) - 1);
+}
+
+func ReadMarks(limit: Int) -> Bool {
+    var marks: Set<String> = SetNew();
+    if limit > 3 {
+        marks = Marks(limit);
+    }
+    return SetHas(marks, "m3");
+}
+
+func ReadJobs(rounds: Int) -> Int {
+    var jobs: Queue<Int> = QueueNew();
+    var total: Int = 0;
+    var row: Int = 0;
+    while row < rounds {
+        total = total + QueueSize(jobs);
+        jobs = Jobs(row);
+        row = row + 1;
+    }
+    return total * 100 + QueuePop(jobs);
+}
+
+func Main() -> Void {
+    Log(ToString(ReadRows(2)));
+    Log(ToString(ReadRows(6)));
+    Log(ToString(ReadMarks(2)));
+    Log(ToString(ReadMarks(6)));
+    Log(ToString(ReadJobs(4)));
+}

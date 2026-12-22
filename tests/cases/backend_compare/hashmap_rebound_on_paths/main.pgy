@@ -1,0 +1,51 @@
+// A HashMap local that is assigned again on some paths reaches the join with
+// either map. MapNew() spells its type `HashMap<String,Int>` and a signature
+// spells it `HashMap<String, Int>`: both name one type.
+func Filled(limit: Int) -> HashMap<String, Int> {
+    var made: HashMap<String, Int> = MapNew();
+    var row: Int = 0;
+    while row < limit {
+        MapSet(made, Concat("k", ToString(row)), row);
+        row = row + 1;
+    }
+    return made;
+}
+
+func OnBranch(limit: Int) -> Int {
+    var seen: HashMap<String, Int> = MapNew();
+    if limit > 3 {
+        seen = Filled(limit);
+    }
+    return MapSize(seen);
+}
+
+func InLoop(rounds: Int) -> Int {
+    var seen: HashMap<String, Int> = MapNew();
+    var total: Int = 0;
+    var row: Int = 0;
+    while row < rounds {
+        total = total + MapSize(seen);
+        seen = Filled(row);
+        row = row + 1;
+    }
+    return total * 100 + MapSize(seen);
+}
+
+func OrReturned(limit: Int) -> HashMap<String, Int> {
+    var seen: HashMap<String, Int> = MapNew();
+    MapSet(seen, "first", 1);
+    if limit > 3 {
+        seen = Filled(limit);
+    }
+    return seen;
+}
+
+func Main() -> Void {
+    Log(ToString(OnBranch(2)));
+    Log(ToString(OnBranch(20)));
+    Log(ToString(InLoop(5)));
+    let kept: HashMap<String, Int> = OrReturned(1);
+    let replaced: HashMap<String, Int> = OrReturned(9);
+    Log(ToString(MapSize(kept)));
+    Log(ToString(MapSize(replaced)));
+}

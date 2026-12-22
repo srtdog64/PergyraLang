@@ -238,8 +238,8 @@ llvm_emit_mir_local_allocas(const MIRRoutine *routine, LLVMGenCtx *ctx,
                 vars[var_count].type = alloca_type;
                 vars[var_count].alloca = llvm_create_entry_alloca(
                     ctx, alloca_type, inst->result_name);
-                /* Each SSA version of a sequence local has its own storage,
-                 * and array operations find a receiver by name and storage.
+                /* Each SSA version of a collection local has its own storage,
+                 * and its operations find a receiver by name and storage.
                  * The declaring `let` registers its version when emitted; a
                  * version made by a reassignment under a branch or loop, or
                  * by the join PHI, takes the element type from its binding's
@@ -263,6 +263,19 @@ llvm_emit_mir_local_allocas(const MIRRoutine *routine, LLVMGenCtx *ctx,
                             sizeof(elem_name)))
                         llvm_register_array_var_binding(ctx, base_name,
                             vars[var_count].alloca, elem_type, elem_name, -1);
+                    switch (binding_type_name != NULL
+                            ? pgy_classify_type(binding_type_name)
+                            : PGY_TK_UNKNOWN) {
+                    case PGY_TK_HASHMAP:
+                    case PGY_TK_LIST:
+                    case PGY_TK_QUEUE:
+                    case PGY_TK_SET:
+                        llvm_register_typed_var_abi_binding(ctx, base_name,
+                            vars[var_count].alloca, binding_type_name);
+                        break;
+                    default:
+                        break;
+                    }
                 }
                 if (has_base_name && vars[var_count].alloca != NULL
                     && llvm_current_host_class_name(ctx) != NULL
