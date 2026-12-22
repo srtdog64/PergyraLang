@@ -50,33 +50,16 @@ func DirectMirScalarProgramLogicalRecordAssignmentTargetReady(
     }
     if base < 0 { return false; }
     let parameter: Int = SelfMirLocalRefParameterOrdinalForOwner(plan.local_ref_value_ids[local_row], plan.routines.source_syntax_ids[routine]);
-    if parameter < 0 {
-        return plan.program.expressions.node_kinds[base] ==
-                DirectMirScalarProgramExprLocal() &&
-            plan.program.expressions.node_local_rows[base] == local_row &&
-            plan.local_ref_kinds[local_row] ==
-                DirectMirScalarCfgLocalRefValue();
-    }
-    let base_kind: Int = plan.program.expressions.node_kinds[base];
-    if base_kind == DirectMirScalarProgramExprLocal() {
-        let parameter_row: Int = plan.routines.parameter_starts[routine] + parameter;
-        return parameter < plan.routines.parameter_counts[routine] &&
-            plan.program.expressions.node_local_rows[base] == local_row &&
-            plan.routines.parameter_types[parameter_row] ==
-                plan.value_types[result] &&
-            plan.routines.parameter_carriages[parameter_row] == "value-result" &&
-            local_row == DirectMirScalarProgramParameterValueResultLocalRow(plan, routine, parameter);
-    }
-    if base_kind != DirectMirScalarProgramExprParameter() { return false; }
-    let ordinal: Int = plan.program.expressions.node_parameter_ordinals[base];
-    if ordinal != parameter || ordinal >= plan.routines.parameter_counts[routine] { return false; }
-    let parameter_row: Int = plan.routines.parameter_starts[routine] + ordinal;
-    if plan.routines.parameter_types[parameter_row] !=
-            plan.value_types[result] { return false; }
+    // A formal is written through the local that holds its current value.
+    if plan.program.expressions.node_kinds[base] != DirectMirScalarProgramExprLocal() ||
+        plan.program.expressions.node_local_rows[base] != local_row { return false; }
+    if parameter < 0 { return plan.local_ref_kinds[local_row] == DirectMirScalarCfgLocalRefValue(); }
+    let parameter_row: Int = plan.routines.parameter_starts[routine] + parameter;
+    if parameter >= plan.routines.parameter_counts[routine] ||
+        plan.routines.parameter_types[parameter_row] != plan.value_types[result] { return false; }
     let carriage: String = plan.routines.parameter_carriages[parameter_row];
-    return carriage == "value" &&
-        plan.local_ref_value_ids[local_row] == SelfMirLocalRef(
-            "parameter", plan.routines.source_syntax_ids[routine], ordinal);
+    return carriage == "value" || (carriage == "value-result" &&
+        local_row == DirectMirScalarProgramParameterValueResultLocalRow(plan, routine, parameter));
 }
 func DirectMirScalarProgramLogicalRecordArrayIndexedAssignmentReady(
     ref plan: DirectMirScalarCfgGraphPlan,

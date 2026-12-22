@@ -111,10 +111,7 @@ func DirectMirCollectionOwnershipMemberRestoresTarget(
             let parameter_record: Bool =
                 DirectMirOwnedCollectionMaterializedParameterLocalReady(
                     storage, signature, record_local, source_binding,
-                    local_start, local_end, "value-result") ||
-                DirectMirOwnedCollectionMaterializedParameterLocalReady(
-                    storage, signature, record_local, source_binding,
-                    local_start, local_end, "value");
+                    local_start, local_end);
             if declared_record != parameter_record { matched = matched + 1; }
         }
         row = row + 1;

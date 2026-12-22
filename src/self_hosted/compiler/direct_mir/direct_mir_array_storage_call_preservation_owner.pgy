@@ -24,6 +24,7 @@ import "scalar_program/direct_mir_scalar_program_array_mutation_kind_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_value_result_union_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_array_int_combinator_owner.pgy";
 import "direct_mir_expression_graph_routine_owner.pgy";
+import "../../mir/local_ref_identity_owner.pgy";
 
 func DirectMirArrayStorageReceiverObserves(kind: Int, string_elements: Bool) -> Bool {
     return kind == DirectMirScalarProgramExprArrayStringLength() ||
@@ -152,6 +153,12 @@ func DirectMirArrayStoragePreservingParameters(ref plan: DirectMirScalarCfgGraph
             if result >= 0 && plan.value_local_rows[result] < 0 &&
                 DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, plan.value_types[result]) >= 0 {
                 unknown_record_definition = true;
+            }
+            // A formal the routine binds again is read through a local row.
+            if result >= 0 && plan.value_local_rows[result] >= 0 {
+                let rebound: Int = SelfMirLocalRefParameterOrdinalForOwner(
+                    plan.local_ref_value_ids[plan.value_local_rows[result]], plan.routines.source_syntax_ids[routine]);
+                if rebound >= 0 { blocked[plan.routines.parameter_starts[routine] + rebound] = true; }
             }
             // An own formal any operation targets is retired by its callee.
             if plan.operation_left_locals[operation] == -1 && plan.operation_right_locals[operation] >= 0 &&

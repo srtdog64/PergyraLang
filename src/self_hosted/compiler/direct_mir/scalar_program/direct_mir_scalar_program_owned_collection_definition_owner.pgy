@@ -179,7 +179,7 @@ func DirectMirOwnedCollectionMaterializedParameterLocalReady(
     ref storage: DirectMirScalarCfgProgramGraphStorage,
     ref signature: DirectMirRoutineSignatureFact,
     local_row: Int, source_binding_syntax_id: Int,
-    local_start: Int, local_end: Int, carriage: String
+    local_start: Int, local_end: Int
 ) -> Bool {
     if !DirectMirRoutineSignatureFactReady(signature) ||
         source_binding_syntax_id <= 0 || local_row < local_start ||
@@ -199,8 +199,9 @@ func DirectMirOwnedCollectionMaterializedParameterLocalReady(
         }
         ordinal = ordinal + 1;
     }
-    if parameter < 0 ||
-        signature.parameters.carriages[parameter] != carriage ||
+    // Either carriage gives a written formal one local of this identity.
+    if parameter < 0 || (signature.parameters.carriages[parameter] != "value" &&
+            signature.parameters.carriages[parameter] != "value-result") ||
         signature.parameters.resources[parameter] != "none" ||
         signature.parameters.pass_shapes[parameter] != "direct" ||
         storage.values.local_ref_kinds[local_row] !=
@@ -267,7 +268,7 @@ func DirectMirOwnedCollectionMemberDefinitionReady(
         let parameter_local_ready: Bool =
             DirectMirOwnedCollectionMaterializedParameterLocalReady(
                 storage, signature, local_row, source_binding_syntax_id,
-                local_start, local_end, "value-result");
+                local_start, local_end);
         if declared_local_ready == parameter_local_ready { return false; }
         current_type = storage.values.local_types[local_row];
     } else {

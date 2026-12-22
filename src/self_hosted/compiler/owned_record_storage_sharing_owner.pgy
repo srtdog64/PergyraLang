@@ -2,6 +2,7 @@
 // sharing guard refuses to release it until one front-end hand-off rule
 // covers record formals (decision 2026-11-16): neither front end publishes
 // that class for a record formal today, so the direct MIR routes check it.
+import "../mir/local_ref_identity_owner.pgy";
 import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_array_mutation_kind_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy";
@@ -179,8 +180,8 @@ func DirectMirOwnedLocalDefinitionRoot(ref plan: DirectMirScalarCfgGraphPlan, ro
     return root;
 }
 
-// The formal a member path names: its base is the formal or the local an
-// inout formal is materialized into. -1 for a bare formal or a local.
+// The formal a member path names: its base is the formal or the local a
+// written formal is materialized into. -1 for a bare formal or a local.
 func DirectMirOwnedPathFormal(ref plan: DirectMirScalarCfgGraphPlan, routine: Int, node: Int) -> Int {
     let base: Int = DirectMirOwnedMemberBase(plan.program.expressions, node);
     if base == node || base < 0 { return -1; }
@@ -188,13 +189,9 @@ func DirectMirOwnedPathFormal(ref plan: DirectMirScalarCfgGraphPlan, routine: In
         return plan.program.expressions.node_parameter_ordinals[base];
     }
     if plan.program.expressions.node_kinds[base] != DirectMirScalarProgramExprLocal() { return -1; }
-    var ordinal: Int = 0;
-    while ordinal < plan.routines.parameter_counts[routine] {
-        if DirectMirScalarProgramParameterValueResultLocalRow(plan, routine, ordinal) ==
-            plan.program.expressions.node_local_rows[base] { return ordinal; }
-        ordinal = ordinal + 1;
-    }
-    return -1;
+    return SelfMirLocalRefParameterOrdinalForOwner(
+        plan.local_ref_value_ids[plan.program.expressions.node_local_rows[base]],
+        plan.routines.source_syntax_ids[routine]);
 }
 
 // Whether two member paths name the same field of the same formal.

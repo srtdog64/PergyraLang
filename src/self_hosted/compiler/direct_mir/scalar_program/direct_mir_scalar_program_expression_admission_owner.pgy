@@ -435,11 +435,13 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                             expected_uses = expected_uses + 1;
                         }
                     }
-                    if signature.parameters.carriages[param] == "value-result" {
-                        let wanted: String = SelfMirLocalRef("parameter", signature.source_syntax_id, param);
-                        let parameter_local: Int = DirectMirScalarCfgLocalIdentityRow(locals.local_ref_value_ids, wanted);
-                        if parameter_local >= 0 { kind = DirectMirScalarProgramExprLocal(); local_row = parameter_local + local_offset; param = -1;
-                        } else { kind = DirectMirScalarProgramExprParameter(); }
+                    // A formal the routine writes has one local, set from the
+                    // formal at entry: its current value is there. An identity
+                    // receiver keeps its current value in its cell.
+                    let wanted: String = SelfMirLocalRef("parameter", signature.source_syntax_id, param);
+                    let parameter_local: Int = DirectMirScalarCfgLocalIdentityRow(locals.local_ref_value_ids, wanted);
+                    if parameter_local >= 0 && signature.parameters.carriages[param] != "mutable-identity" {
+                        kind = DirectMirScalarProgramExprLocal(); local_row = parameter_local + local_offset; param = -1;
                     } else { kind = DirectMirScalarProgramExprParameter(); }
                 } else if operand.valid && operand_local >= 0 {
                     ArrayPush(bound_leaf_texts, sequence.arena.node_texts[node]);
