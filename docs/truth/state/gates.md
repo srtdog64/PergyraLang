@@ -1,12 +1,13 @@
 # Gates
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-22 KST. Exact published revision and workflow are in
+Checked 2026-12-23 KST. Exact published revision and workflow are in
 [main](main.md).
 
 | Gate | Observed result |
 |---|---|
 | Published baseline fixed point | `gen2 == gen3` on the [green baseline](main.md). The [local run](../evidence/2026-12-10_wrapped_array_returns_and_declared_option_locals.md) recorded the codegen fixed point at 130,864 lines for `c8f70406d` |
+| Written by-value formals read their current value | On `4ff49282f`: codegen bootstrap (134,272 lines) and full driver bootstrap (248,900 lines) at `gen2 == gen3`, the core, self-host and gates shards (189 steps), zone sync, the preparation contract, the seed-step targets and the Platform driver shard passed in one battery. The 2,746-program sweep did not change on C or LLVM. [Run](../evidence/2026-12-22_written_formal_current_value.md#integration) |
 | Releases withdrawn from held storage | On `1057e8640`: codegen bootstrap (134,272 lines) and full driver bootstrap (248,915 lines) at `gen2 == gen3`, the core, self-host and gates shards (188 steps), zone sync, the preparation contract, the seed-step targets and the Platform driver shard passed in one battery. The 2,746-program sweep did not change on C or LLVM. [Run](../evidence/2026-12-22_held_storage_release.md#integration) |
 | Array releases judged by shared storage | On `8d9ae4692`: codegen bootstrap and full driver bootstrap (247,718 lines) at `gen2 == gen3`, the self-host shard, zone sync, the preparation contract and the Platform driver shard passed. Five steps that failed in the parallel battery passed when run alone. The 2,746-program sweep did not change on C or LLVM. [Run](../evidence/2026-12-22_readiness28_storage_sharing.md#integration) |
 | Child-block Clone on the default routes | On `ad3f34029` (`57af4ae2a`): codegen bootstrap (134,272 lines) and full driver bootstrap (245,107 lines) at `gen2 == gen3`, `ci-push-linux` all 182 steps with the new gate, both sanitizer jobs, the seed-step targets, the record field Array ABI gate, native oracle emission and the 2,746-program sweep with no class change. [Run](../evidence/2026-12-21_rebound_string_array.md#integration) |

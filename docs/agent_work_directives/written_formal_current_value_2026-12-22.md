@@ -1,6 +1,7 @@
 # Current value of a written formal, 2026-12-22
 
-Status: active. Base revision: `21e1ce4a3`. One lane (this session); no
+Status: landed on 2026-12-23 as `4ff49282f`; the run record is in
+[the evidence](../truth/evidence/2026-12-22_written_formal_current_value.md). Base revision: `21e1ce4a3`. One lane (this session); no
 parallel tracks.
 
 ## Objective card
