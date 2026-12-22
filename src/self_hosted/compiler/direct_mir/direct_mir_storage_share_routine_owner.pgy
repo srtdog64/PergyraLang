@@ -1,0 +1,470 @@
+// One routine's storage sharing: every value it moves joins the class of the
+// place it lands in, and a callee's summary is copied in at each call. The
+// trace keeps what the release judgement needs: where a binding's storage is
+// read, and what each call or ArrayDrop releases.
+import "direct_mir_storage_share_graph_owner.pgy";
+import "direct_mir_storage_share_program_owner.pgy";
+import "scalar_cfg/direct_mir_scalar_cfg_payload_match_binding_owner.pgy";
+
+struct DirectMirStorageShareRun {
+    // One row per expression node, valid while its routine is built.
+    var node_shares: Array<Int>;
+    var node_bindings: Array<Int>;
+    var node_quiet: Array<Bool>;
+    var local_nodes: Array<Int>;
+    // The formals of the routine being built, and the summaries callers copy.
+    var formal_nodes: Array<Int>;
+    var summary_formals: Array<Int>;
+    var summary_results: Array<Int>;
+    var result_node: Int;
+    var retiring: Array<Bool>;
+    // The recursion group whose members share nodes instead of copies, or -1.
+    var joint_group: Int;
+}
+
+func DirectMirStorageShareRunFor(ref plan: DirectMirScalarCfgGraphPlan) -> DirectMirStorageShareRun {
+    var run: DirectMirStorageShareRun = DirectMirStorageShareRun([], [], [], [], [], [], [], -1, [], -1);
+    var row: Int = 0;
+    while row < ArrayLength(plan.program.expressions.node_kinds) {
+        ArrayPush(run.node_shares, -1); ArrayPush(run.node_bindings, -1); ArrayPush(run.node_quiet, false);
+        row = row + 1;
+    }
+    row = 0;
+    while row < ArrayLength(plan.local_types) { ArrayPush(run.local_nodes, -1); row = row + 1; }
+    row = 0;
+    while row < ArrayLength(plan.routines.parameter_types) {
+        ArrayPush(run.formal_nodes, -1); ArrayPush(run.summary_formals, -1);
+        row = row + 1;
+    }
+    row = 0;
+    while row < ArrayLength(plan.routines.parameter_counts) {
+        ArrayPush(run.summary_results, -1); ArrayPush(run.retiring, false);
+        row = row + 1;
+    }
+    return run;
+}
+
+struct DirectMirStorageShareTrace {
+    routine: Int;
+    collecting: Bool;
+    var event_positions: Array<Int>;
+    var event_nodes: Array<Int>;
+    var event_bindings: Array<Int>;
+    var event_shares: Array<Int>;
+    // A release names its position, its call or ArrayDrop node and the callee
+    // (-1 for ArrayDrop). Its rows pair a node here with the callee's node.
+    var release_positions: Array<Int>;
+    var release_nodes: Array<Int>;
+    var release_callees: Array<Int>;
+    var release_ends: Array<Int>;
+    var retired_shares: Array<Int>;
+    var retired_sources: Array<Int>;
+    var read_ends: Array<Int>;
+    var read_shares: Array<Int>;
+    var read_sources: Array<Int>;
+}
+
+func DirectMirStorageShareTraceFor(routine: Int, collecting: Bool) -> DirectMirStorageShareTrace {
+    return DirectMirStorageShareTrace(routine, collecting, [], [], [], [], [], [], [], [], [], [], [], [], []);
+}
+
+// Positions are operation rows; a block's condition or return follows them.
+func DirectMirStorageBoundaryPosition(ref plan: DirectMirScalarCfgGraphPlan, block: Int) -> Int {
+    return ArrayLength(plan.operation_kinds) + block;
+}
+
+// A binding is a local row, or a formal's parameter row after every local.
+func DirectMirStorageFormalBinding(ref plan: DirectMirScalarCfgGraphPlan, routine: Int, ordinal: Int) -> Int {
+    return ArrayLength(plan.local_types) + plan.routines.parameter_starts[routine] + ordinal;
+}
+
+func DirectMirStorageLocalBinding(ref plan: DirectMirScalarCfgGraphPlan, ref program: DirectMirStorageShareProgram,
+    routine: Int, local_row: Int) -> Int {
+    if program.local_formals[local_row] >= 0 {
+        return DirectMirStorageFormalBinding(plan, routine, program.local_formals[local_row]);
+    }
+    return local_row;
+}
+
+func DirectMirStorageLocalShare(ref plan: DirectMirScalarCfgGraphPlan, ref program: DirectMirStorageShareProgram,
+    inout graph: DirectMirStorageShareGraph, inout run: DirectMirStorageShareRun, routine: Int, local_row: Int) -> Int {
+    if !program.local_carries[local_row] { return -1; }
+    if program.local_formals[local_row] >= 0 {
+        return run.formal_nodes[plan.routines.parameter_starts[routine] + program.local_formals[local_row]];
+    }
+    if program.local_births[local_row] == DirectMirStorageBirthEmpty() { return -1; }
+    if run.local_nodes[local_row] < 0 {
+        let node: Int = DirectMirStorageShareNode(graph);
+        if program.local_births[local_row] == DirectMirStorageBirthUnseen() {
+            DirectMirStorageShareMark(graph, node, DirectMirStorageShareOpaque());
+        }
+        ArraySet(run.local_nodes, local_row, node);
+    }
+    return run.local_nodes[local_row];
+}
+
+func DirectMirStorageShareReadAt(inout graph: DirectMirStorageShareGraph, inout trace: DirectMirStorageShareTrace,
+    position: Int, node: Int, binding: Int, share: Int) -> Void {
+    if share < 0 { return; }
+    DirectMirStorageShareMark(graph, share, DirectMirStorageShareRead());
+    if !trace.collecting || binding < 0 { return; }
+    ArrayPush(trace.event_positions, position); ArrayPush(trace.event_nodes, node);
+    ArrayPush(trace.event_bindings, binding); ArrayPush(trace.event_shares, share);
+}
+
+func DirectMirStorageShareReleased(inout trace: DirectMirStorageShareTrace, position: Int, node: Int, callee: Int) -> Void {
+    ArrayPush(trace.release_positions, position); ArrayPush(trace.release_nodes, node);
+    ArrayPush(trace.release_callees, callee);
+    ArrayPush(trace.release_ends, ArrayLength(trace.retired_shares));
+    ArrayPush(trace.read_ends, ArrayLength(trace.read_shares));
+}
+
+func DirectMirStorageShareCall(ref plan: DirectMirScalarCfgGraphPlan, ref program: DirectMirStorageShareProgram,
+    inout graph: DirectMirStorageShareGraph, inout run: DirectMirStorageShareRun,
+    inout trace: DirectMirStorageShareTrace, node: Int, position: Int) -> Int {
+    let callee: Int = plan.program.expressions.node_callable_rows[node];
+    let first: Int = plan.routines.parameter_starts[callee];
+    let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+    let joint: Bool = run.joint_group >= 0 && program.groups[callee] == run.joint_group;
+    let base: Int = ArrayLength(graph.parents);
+    var copied: Array<Int> = [];
+    var ordinal: Int = 0;
+    while ordinal < operands.count {
+        let operand: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, ordinal);
+        let share: Int = run.node_shares[operand];
+        if share >= 0 && program.formal_carries[first + ordinal] {
+            if joint {
+                DirectMirStorageShareReadAt(graph, trace, position, node, run.node_bindings[operand], share);
+                DirectMirStorageShareUnify(graph, share, run.summary_formals[first + ordinal]);
+            } else { DirectMirStorageShareCopy(graph, run.summary_formals[first + ordinal], base, copied); }
+        }
+        ordinal = ordinal + 1;
+    }
+    if joint {
+        if program.node_carries[node] { return run.summary_results[callee]; }
+        return -1;
+    }
+    var result: Int = -1;
+    if program.node_carries[node] { result = DirectMirStorageShareCopy(graph, run.summary_results[callee], base, copied); }
+    let retired_before: Int = ArrayLength(trace.retired_shares);
+    var row: Int = 0;
+    while row < ArrayLength(copied) {
+        if DirectMirStorageShareMarked(graph.marks[copied[row]], DirectMirStorageShareRetired()) {
+            DirectMirStorageShareMark(graph, graph.images[copied[row]], DirectMirStorageShareRetired());
+            ArrayPush(trace.retired_shares, graph.images[copied[row]]); ArrayPush(trace.retired_sources, copied[row]);
+        }
+        row = row + 1;
+    }
+    ordinal = 0;
+    while ordinal < operands.count {
+        let operand: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, ordinal);
+        if run.node_shares[operand] >= 0 && program.formal_carries[first + ordinal] {
+            // Every formal that leads to a node the callee reads lends it, so
+            // each argument's own binding records the read.
+            var reached: Array<Int> = [];
+            DirectMirStorageShareWalk(graph, run.summary_formals[first + ordinal], reached);
+            row = 0;
+            while row < ArrayLength(reached) {
+                if DirectMirStorageShareMarked(graph.marks[reached[row]], DirectMirStorageShareRead()) {
+                    DirectMirStorageShareReadAt(graph, trace, position, node,
+                        run.node_bindings[operand], graph.images[reached[row]]);
+                    if trace.collecting && ArrayLength(trace.retired_shares) > retired_before {
+                        ArrayPush(trace.read_shares, graph.images[reached[row]]); ArrayPush(trace.read_sources, reached[row]);
+                    }
+                }
+                row = row + 1;
+            }
+        }
+        ordinal = ordinal + 1;
+    }
+    if ArrayLength(trace.retired_shares) > retired_before { DirectMirStorageShareReleased(trace, position, node, callee); }
+    ordinal = 0;
+    while ordinal < operands.count {
+        let operand: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, ordinal);
+        if run.node_shares[operand] >= 0 && program.formal_carries[first + ordinal] {
+            DirectMirStorageShareUnify(graph, run.node_shares[operand],
+                graph.images[DirectMirStorageShareRoot(graph, run.summary_formals[first + ordinal])]);
+        }
+        ordinal = ordinal + 1;
+    }
+    return result;
+}
+
+// Nodes whose value is a new value holding its operands: the label of
+// operand `ordinal`, or -3 when the kind is not such a node.
+func DirectMirStorageShareHoldingLabel(kind: Int, ordinal: Int) -> Int {
+    if kind == DirectMirScalarProgramExprLogicalRecordConstructor() ||
+        kind == DirectMirScalarProgramExprIdentityCellConstructor() { return ordinal; }
+    if kind == DirectMirScalarProgramExprArrayStringLiteral() ||
+        kind == DirectMirScalarProgramExprArrayIntPopulatedLiteral() ||
+        kind == DirectMirScalarProgramExprArrayBoolPopulatedLiteral() ||
+        kind == DirectMirScalarProgramExprLogicalRecordArrayPopulatedLiteral() ||
+        kind == DirectMirScalarProgramExprElementCollectionLiteral() { return DirectMirStorageShareElement(); }
+    if kind == DirectMirScalarProgramExprSomeLogicalRecord() ||
+        kind == DirectMirScalarProgramExprSomePayloadEnum() ||
+        kind == DirectMirScalarProgramExprPayloadEnumConstructor() { return DirectMirStorageSharePayload(); }
+    return -3;
+}
+
+// Reads that lend part of their first operand: its label, or -3.
+func DirectMirStorageShareLendingLabel(kind: Int) -> Int {
+    if kind == DirectMirScalarProgramExprLogicalRecordArrayIndex() || kind == DirectMirScalarProgramExprMapGet() ||
+        kind == DirectMirScalarProgramExprListGet() || kind == DirectMirScalarProgramExprQueuePop() {
+        return DirectMirStorageShareElement();
+    }
+    if kind == DirectMirScalarProgramExprUnwrapOptionLogicalRecord() ||
+        kind == DirectMirScalarProgramExprUnwrapOptionPayloadEnum() ||
+        kind == DirectMirScalarProgramExprPayloadEnumMember() { return DirectMirStorageSharePayload(); }
+    return -3;
+}
+
+func DirectMirStorageShareBirthKind(kind: Int) -> Bool {
+    return kind == DirectMirScalarProgramExprStringSplit() || kind == DirectMirScalarProgramExprProcessArgs() ||
+        kind == DirectMirScalarProgramExprDirWalk() || kind == DirectMirScalarProgramExprSetNew() ||
+        kind == DirectMirScalarProgramExprMapNew() ||
+        kind == DirectMirScalarProgramExprListNew() || kind == DirectMirScalarProgramExprQueueNew();
+}
+
+// A copy has its own backing; what its elements hold is still shared.
+func DirectMirStorageShareCopyKind(kind: Int) -> Bool {
+    return kind == DirectMirScalarProgramExprArrayClone() || kind == DirectMirScalarProgramExprSliceCopy() ||
+        kind == DirectMirScalarProgramExprMapClone() || kind == DirectMirScalarProgramExprMapKeys();
+}
+
+func DirectMirStorageShareStoringKind(kind: Int) -> Bool {
+    return kind == DirectMirScalarProgramExprMapSet() || kind == DirectMirScalarProgramExprSetAdd() ||
+        kind == DirectMirScalarProgramExprListPush() || kind == DirectMirScalarProgramExprListSet() ||
+        kind == DirectMirScalarProgramExprQueuePush();
+}
+
+// The value of a node that is neither a path nor a call. A kind no rule
+// names may alias or keep any storage it is given.
+func DirectMirStorageShareOtherValue(ref plan: DirectMirScalarCfgGraphPlan, ref program: DirectMirStorageShareProgram,
+    inout graph: DirectMirStorageShareGraph, inout run: DirectMirStorageShareRun,
+    inout trace: DirectMirStorageShareTrace, start: Int, node: Int, position: Int) -> Int {
+    let kind: Int = plan.program.expressions.node_kinds[node];
+    let carries: Bool = program.node_carries[node];
+    if kind == DirectMirScalarProgramExprDeclaredCallable() || kind == DirectMirScalarProgramExprNoneLogicalRecord() ||
+        kind == DirectMirScalarProgramExprNonePayloadEnum() || kind == DirectMirScalarProgramExprPayloadFreeEnumVariant() ||
+        DirectMirStorageEmptyLiteral(plan.program.expressions, node) { return -1; }
+    let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+    var held: Array<Int> = [];
+    var labels: Array<Int> = [];
+    var first: Int = -1;
+    var ordinal: Int = 0;
+    while ordinal < operands.count {
+        let operand: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, ordinal);
+        if operand >= 0 && run.node_shares[operand] >= 0 {
+            ArrayPush(held, run.node_shares[operand]);
+            ArrayPush(labels, DirectMirStorageShareHoldingLabel(kind, ordinal));
+            if ordinal == 0 { first = run.node_shares[operand]; }
+        }
+        ordinal = ordinal + 1;
+    }
+    var row: Int = 0;
+    if carries && DirectMirStorageShareHoldingLabel(kind, 0) != -3 {
+        let whole: Int = DirectMirStorageShareNode(graph);
+        if kind == DirectMirScalarProgramExprIdentityCellConstructor() {
+            DirectMirStorageShareMark(graph, whole, DirectMirStorageShareCell());
+        }
+        while row < ArrayLength(held) {
+            DirectMirStorageShareUnify(graph, DirectMirStorageShareChild(graph, whole, labels[row]), held[row]);
+            row = row + 1;
+        }
+        return whole;
+    }
+    if DirectMirStorageShareLendingLabel(kind) != -3 {
+        if !carries || first < 0 { return -1; }
+        return DirectMirStorageShareChild(graph, first, DirectMirStorageShareLendingLabel(kind));
+    }
+    if carries && ArrayLength(held) == 0 && (DirectMirStorageShareBirthKind(kind) || DirectMirStorageShareCopyKind(kind)) {
+        return DirectMirStorageShareNode(graph);
+    }
+    // These lend their operand, so one without a backing stays without one.
+    if carries && (ArrayLength(held) == 0 || (first >= 0 && ArrayLength(held) == 1)) &&
+        (kind == DirectMirScalarProgramExprArraySlice() || kind == DirectMirScalarProgramExprArrayIntSort() ||
+         kind == DirectMirScalarProgramExprArrayReverse()) { return first; }
+    if carries && first >= 0 && ArrayLength(held) == 1 && DirectMirStorageShareCopyKind(kind) {
+        let copy: Int = DirectMirStorageShareNode(graph);
+        DirectMirStorageShareUnify(graph, DirectMirStorageShareChild(graph, copy, DirectMirStorageShareElement()),
+            DirectMirStorageShareChild(graph, first, DirectMirStorageShareElement()));
+        return copy;
+    }
+    if kind == DirectMirScalarProgramExprPayloadEnumMatch() {
+        let bound: Int = DirectMirScalarCfgPayloadMatchBindingCount(plan, plan.program.expressions, node, trace.routine,
+            start);
+        while row < bound && first >= 0 {
+            let local_row: Int = plan.program.expressions.node_local_rows[node] + row;
+            if program.local_carries[local_row] {
+                DirectMirStorageShareUnify(graph, DirectMirStorageLocalShare(plan, program, graph, run, trace.routine, local_row),
+                    DirectMirStorageShareChild(graph, first, DirectMirStorageSharePayload()));
+            }
+            row = row + 1;
+        }
+        return -1;
+    }
+    if DirectMirStorageShareStoringKind(kind) && first >= 0 {
+        row = 1;
+        while row < ArrayLength(held) {
+            DirectMirStorageShareUnify(graph, DirectMirStorageShareChild(graph, first, DirectMirStorageShareElement()), held[row]);
+            row = row + 1;
+        }
+        if !carries { return -1; }
+        return first;
+    }
+    if !carries && ArrayLength(held) < 2 { return -1; }
+    let unknown: Int = DirectMirStorageShareNode(graph);
+    DirectMirStorageShareMark(graph, unknown, DirectMirStorageShareOpaque());
+    while row < ArrayLength(held) { DirectMirStorageShareUnify(graph, unknown, held[row]); row = row + 1; }
+    if !carries { return -1; }
+    return unknown;
+}
+
+// The storage class of one expression's value. `target` marks an assignment
+// target: naming the place it writes is not a read of what it held.
+func DirectMirStorageShareExpression(ref plan: DirectMirScalarCfgGraphPlan, ref program: DirectMirStorageShareProgram,
+    inout graph: DirectMirStorageShareGraph, inout run: DirectMirStorageShareRun,
+    inout trace: DirectMirStorageShareTrace, expression: Int, position: Int, target: Bool) -> Int {
+    if expression < 0 { return -1; }
+    let start: Int = plan.program.expressions.graph_starts[expression];
+    let end: Int = start + plan.program.expressions.graph_counts[expression];
+    let root: Int = plan.program.expressions.graph_roots[expression];
+    var node: Int = start;
+    while node < end { ArraySet(run.node_quiet, node, false); node = node + 1; }
+    if target { ArraySet(run.node_quiet, root, true); }
+    node = start;
+    while node < end {
+        let kind: Int = plan.program.expressions.node_kinds[node];
+        if DirectMirStorageMemberKind(kind) {
+            ArraySet(run.node_quiet, plan.program.expressions.node_lefts[node], true);
+        } else if kind == DirectMirScalarProgramExprDirectCall() {
+            let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+            var ordinal: Int = 0;
+            while ordinal < operands.count {
+                ArraySet(run.node_quiet, DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, ordinal), true);
+                ordinal = ordinal + 1;
+            }
+        }
+        node = node + 1;
+    }
+    node = start;
+    while node < end {
+        let kind: Int = plan.program.expressions.node_kinds[node];
+        var share: Int = -1;
+        var binding: Int = -1;
+        if kind == DirectMirScalarProgramExprLocal() {
+            let local_row: Int = plan.program.expressions.node_local_rows[node];
+            binding = DirectMirStorageLocalBinding(plan, program, trace.routine, local_row);
+            share = DirectMirStorageLocalShare(plan, program, graph, run, trace.routine, local_row);
+        } else if kind == DirectMirScalarProgramExprParameter() {
+            let ordinal: Int = plan.program.expressions.node_parameter_ordinals[node];
+            binding = DirectMirStorageFormalBinding(plan, trace.routine, ordinal);
+            if program.node_carries[node] { share = run.formal_nodes[plan.routines.parameter_starts[trace.routine] + ordinal]; }
+        } else if DirectMirStorageMemberKind(kind) {
+            let whole: Int = plan.program.expressions.node_lefts[node];
+            binding = run.node_bindings[whole];
+            if run.node_shares[whole] >= 0 {
+                if kind == DirectMirScalarProgramExprIdentityCellMember() {
+                    DirectMirStorageShareMark(graph, run.node_shares[whole], DirectMirStorageShareCell());
+                }
+                if program.node_carries[node] {
+                    share = DirectMirStorageShareChild(graph, run.node_shares[whole], plan.program.expressions.node_member_ordinals[node]);
+                }
+            }
+        } else if kind == DirectMirScalarProgramExprDirectCall() {
+            share = DirectMirStorageShareCall(plan, program, graph, run, trace, node, position);
+        } else {
+            share = DirectMirStorageShareOtherValue(plan, program, graph, run, trace, start, node, position);
+            if kind == DirectMirScalarProgramExprArrayDropStorage() {
+                let receiver: Int = run.node_shares[plan.program.expressions.node_lefts[node]];
+                if receiver >= 0 {
+                    DirectMirStorageShareMark(graph, receiver, DirectMirStorageShareRetired());
+                    ArrayPush(trace.retired_shares, receiver); ArrayPush(trace.retired_sources, -1);
+                    DirectMirStorageShareReleased(trace, position, node, -1);
+                }
+            }
+        }
+        if share >= 0 && !run.node_quiet[node] && (binding >= 0 || DirectMirStorageMemberKind(kind)) {
+            DirectMirStorageShareReadAt(graph, trace, position, node, binding, share);
+        }
+        ArraySet(run.node_shares, node, share);
+        ArraySet(run.node_bindings, node, binding);
+        node = node + 1;
+    }
+    return run.node_shares[root];
+}
+
+func DirectMirStorageShareOperation(ref plan: DirectMirScalarCfgGraphPlan, ref program: DirectMirStorageShareProgram,
+    inout graph: DirectMirStorageShareGraph, inout run: DirectMirStorageShareRun,
+    inout trace: DirectMirStorageShareTrace, operation: Int) -> Void {
+    let kind: Int = plan.operation_kinds[operation];
+    if kind == DirectMirScalarCfgOpPhiValue() { return; }
+    let stores: Bool = kind == DirectMirScalarCfgOpLogicalRecordMemberRebind() ||
+        kind == DirectMirScalarCfgOpLogicalRecordArrayIndexedAssignment() || kind == DirectMirScalarCfgOpIdentityCellStore();
+    let value: Int = DirectMirStorageShareExpression(plan, program, graph, run, trace,
+        plan.program.operation_expression_rows[operation], operation, false);
+    let second: Int = DirectMirStorageShareExpression(plan, program, graph, run, trace,
+        plan.program.operation_secondary_expression_rows[operation], operation, stores);
+    if stores {
+        if value >= 0 && second >= 0 { DirectMirStorageShareUnify(graph, second, value); }
+        else if value >= 0 { DirectMirStorageShareMark(graph, value, DirectMirStorageShareOpaque()); }
+        return;
+    }
+    let left: Int = plan.operation_left_locals[operation];
+    let right: Int = plan.operation_right_locals[operation];
+    if DirectMirScalarProgramArrayMutationKind(kind) {
+        var binding: Int = -1;
+        var place: Int = -1;
+        if left >= 0 {
+            binding = DirectMirStorageLocalBinding(plan, program, trace.routine, left);
+            place = DirectMirStorageLocalShare(plan, program, graph, run, trace.routine, left);
+        } else if right >= 0 {
+            binding = DirectMirStorageFormalBinding(plan, trace.routine, right);
+            place = run.formal_nodes[plan.routines.parameter_starts[trace.routine] + right];
+        }
+        if place >= 0 {
+            var member: Int = plan.program.operation_target_paths.starts[operation];
+            let members: Int = member + plan.program.operation_target_paths.counts[operation];
+            while member < members {
+                place = DirectMirStorageShareChild(graph, place, plan.program.operation_target_paths.member_ordinals[member]);
+                member = member + 1;
+            }
+            DirectMirStorageShareReadAt(graph, trace, operation, -1, binding, place);
+            if value >= 0 { DirectMirStorageShareUnify(graph, DirectMirStorageShareChild(graph, place, DirectMirStorageShareElement()), value); }
+            if second >= 0 { DirectMirStorageShareUnify(graph, DirectMirStorageShareChild(graph, place, DirectMirStorageShareElement()), second); }
+        } else if value >= 0 { DirectMirStorageShareMark(graph, value, DirectMirStorageShareOpaque()); }
+        return;
+    }
+    if left >= 0 {
+        DirectMirStorageShareReadAt(graph, trace, operation, -1, DirectMirStorageLocalBinding(plan, program, trace.routine, left),
+            DirectMirStorageLocalShare(plan, program, graph, run, trace.routine, left));
+    }
+    let result: Int = plan.operation_result_values[operation];
+    if result < 0 || !program.local_carries[plan.value_local_rows[result]] { return; }
+    let place: Int = DirectMirStorageLocalShare(plan, program, graph, run, trace.routine, plan.value_local_rows[result]);
+    if kind != DirectMirScalarCfgOpExpressionDefinition() {
+        if place >= 0 { DirectMirStorageShareMark(graph, place, DirectMirStorageShareOpaque()); }
+    } else if value >= 0 && place >= 0 { DirectMirStorageShareUnify(graph, place, value); }
+}
+
+func DirectMirStorageShareRoutine(ref plan: DirectMirScalarCfgGraphPlan, ref program: DirectMirStorageShareProgram,
+    inout graph: DirectMirStorageShareGraph, inout run: DirectMirStorageShareRun,
+    inout trace: DirectMirStorageShareTrace) -> Void {
+    var block: Int = plan.routines.block_starts[trace.routine];
+    let blocks: Int = block + plan.routines.block_counts[trace.routine];
+    while block < blocks {
+        var operation: Int = plan.block_operation_starts[block];
+        let end: Int = operation + plan.block_operation_counts[block];
+        while operation < end {
+            DirectMirStorageShareOperation(plan, program, graph, run, trace, operation);
+            operation = operation + 1;
+        }
+        let boundary: Int = DirectMirStorageBoundaryPosition(plan, block);
+        DirectMirStorageShareExpression(plan, program, graph, run, trace,
+            plan.program.block_condition_expression_rows[block], boundary, false);
+        let returned: Int = DirectMirStorageShareExpression(plan, program, graph, run, trace,
+            plan.program.block_return_expression_rows[block], boundary, false);
+        if returned >= 0 { DirectMirStorageShareUnify(graph, run.result_node, returned); }
+        block = block + 1;
+    }
+}

@@ -1,0 +1,545 @@
+// Whether each storage release of one routine is safe on that routine's
+// settled sharing classes: the released backings are distinct and known, no
+// binding that may still name one is read after the release, and what the
+// caller sees afterwards is moved or replaced.
+import "direct_mir_storage_share_routine_owner.pgy";
+import "direct_mir_array_storage_element_lifetime_owner.pgy";
+import "direct_mir_array_storage_release_path_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_array_string_literal_readiness_owner.pgy";
+
+// The routine's edges, target to source, and its opaque nodes. Rows are node
+// numbers from `base`; every node the routine made lies at or after it.
+struct DirectMirStorageReleaseView {
+    base: Int;
+    var firsts: Array<Int>;
+    var sources: Array<Int>;
+    var labels: Array<Int>;
+    var nexts: Array<Int>;
+    var opaque: Array<Int>;
+}
+
+func DirectMirStorageReleaseViewFrom(inout graph: DirectMirStorageShareGraph, base: Int) -> DirectMirStorageReleaseView {
+    var view: DirectMirStorageReleaseView = DirectMirStorageReleaseView(base, [], [], [], [], []);
+    let end: Int = ArrayLength(graph.parents);
+    var node: Int = base;
+    while node < end { ArrayPush(view.firsts, -1); node = node + 1; }
+    node = base;
+    while node < end {
+        if graph.parents[node] == node {
+            if DirectMirStorageShareMarked(graph.marks[node], DirectMirStorageShareOpaque()) { ArrayPush(view.opaque, node); }
+            var edge: Int = graph.first_edges[node];
+            while edge >= 0 {
+                let target: Int = DirectMirStorageShareRoot(graph, graph.edge_targets[edge]);
+                ArrayPush(view.sources, node); ArrayPush(view.labels, graph.edge_labels[edge]);
+                ArrayPush(view.nexts, view.firsts[target - base]);
+                ArraySet(view.firsts, target - base, ArrayLength(view.sources) - 1);
+                edge = graph.edge_nexts[edge];
+            }
+        }
+        node = node + 1;
+    }
+    return view;
+}
+
+func DirectMirStorageReleaseSeed(inout graph: DirectMirStorageShareGraph, node: Int, inout reached: Array<Int>) -> Bool {
+    let root: Int = DirectMirStorageShareRoot(graph, node);
+    if graph.visits[root] == graph.visit { return false; }
+    ArraySet(graph.visits, root, graph.visit); ArrayPush(reached, root);
+    return true;
+}
+
+// Adds every node that leads to a reached one. False when a way there goes
+// through an element, a payload or a cell: the holder keeps its own release
+// and another name for the instance may outlive this routine.
+func DirectMirStorageReleaseLeads(inout graph: DirectMirStorageShareGraph, ref view: DirectMirStorageReleaseView,
+    inout reached: Array<Int>) -> Bool {
+    var fields_only: Bool = true;
+    var row: Int = 0;
+    while row < ArrayLength(reached) {
+        if DirectMirStorageShareMarked(graph.marks[reached[row]], DirectMirStorageShareCell()) { fields_only = false; }
+        var link: Int = view.firsts[reached[row] - view.base];
+        while link >= 0 {
+            if view.labels[link] < 0 { fields_only = false; }
+            if graph.visits[view.sources[link]] != graph.visit {
+                ArraySet(graph.visits, view.sources[link], graph.visit); ArrayPush(reached, view.sources[link]);
+            }
+            link = view.nexts[link];
+        }
+        row = row + 1;
+    }
+    return fields_only;
+}
+
+func DirectMirStorageReleaseTouches(inout graph: DirectMirStorageShareGraph, share: Int) -> Bool {
+    return share >= 0 && graph.visits[DirectMirStorageShareRoot(graph, share)] == graph.visit;
+}
+
+// The field labels of the only way from `start` to `target`, outermost
+// first. False when there is no way or more than one.
+func DirectMirStorageReleaseOnlyPath(inout graph: DirectMirStorageShareGraph, ref view: DirectMirStorageReleaseView,
+    start: Int, target: Int, inout labels: Array<Int>) -> Bool {
+    var reached: Array<Int> = [];
+    DirectMirStorageShareWalk(graph, start, reached);
+    let first: Int = DirectMirStorageShareRoot(graph, start);
+    var node: Int = DirectMirStorageShareRoot(graph, target);
+    if graph.visits[node] != graph.visit { return false; }
+    var reversed: Array<Int> = [];
+    var steps: Int = 0;
+    while steps <= ArrayLength(reached) {
+        var source: Int = -1;
+        var link: Int = view.firsts[node - view.base];
+        while link >= 0 {
+            if graph.visits[view.sources[link]] == graph.visit {
+                if source >= 0 || node == first { return false; }
+                source = view.sources[link];
+                ArrayPush(reversed, view.labels[link]);
+            }
+            link = view.nexts[link];
+        }
+        if source < 0 {
+            var row: Int = ArrayLength(reversed) - 1;
+            while row >= 0 { ArrayPush(labels, reversed[row]); row = row - 1; }
+            return node == first;
+        }
+        node = source;
+        steps = steps + 1;
+    }
+    return false;
+}
+
+// The positions of one block in the order they run.
+func DirectMirStorageReleaseSequence(ref plan: DirectMirScalarCfgGraphPlan, block: Int) -> Array<Int> {
+    var positions: Array<Int> = [];
+    var operation: Int = plan.block_operation_starts[block];
+    let end: Int = operation + plan.block_operation_counts[block];
+    while operation < end {
+        if !DirectMirScalarCfgDeferredOperation(plan.deferred_operations, operation) { ArrayPush(positions, operation); }
+        operation = operation + 1;
+    }
+    ArrayPush(positions, DirectMirStorageBoundaryPosition(plan, block));
+    if ArrayLength(plan.deferred_operations.operations) > 0 {
+        let deferred: Array<Int> = DirectMirScalarCfgDeferredOperationsAt(plan.deferred_operations, block);
+        var row: Int = 0;
+        while row < ArrayLength(deferred) { ArrayPush(positions, deferred[row]); row = row + 1; }
+    }
+    return positions;
+}
+
+// The block a position runs in: a deferred operation runs at its exit block.
+func DirectMirStorageReleaseBlock(ref plan: DirectMirScalarCfgGraphPlan, routine: Int, position: Int) -> Int {
+    if position >= ArrayLength(plan.operation_kinds) { return position - ArrayLength(plan.operation_kinds); }
+    var row: Int = 0;
+    while row < ArrayLength(plan.deferred_operations.operations) {
+        if plan.deferred_operations.operations[row] == position { return plan.deferred_operations.exit_blocks[row]; }
+        row = row + 1;
+    }
+    var block: Int = plan.routines.block_starts[routine];
+    let end: Int = block + plan.routines.block_counts[routine];
+    while block < end {
+        if position >= plan.block_operation_starts[block] &&
+            position < plan.block_operation_starts[block] + plan.block_operation_counts[block] { return block; }
+        block = block + 1;
+    }
+    return -1;
+}
+
+func DirectMirStorageReleaseDefines(ref plan: DirectMirScalarCfgGraphPlan, ref program: DirectMirStorageShareProgram,
+    routine: Int, position: Int, binding: Int) -> Bool {
+    if position >= ArrayLength(plan.operation_kinds) ||
+        plan.operation_kinds[position] != DirectMirScalarCfgOpExpressionDefinition() { return false; }
+    let result: Int = plan.operation_result_values[position];
+    return result >= 0 && DirectMirStorageLocalBinding(plan, program, routine, plan.value_local_rows[result]) == binding;
+}
+
+// Whether a marked read of `binding` runs after `position` on some path that
+// does not first give the binding a new value.
+func DirectMirStorageReleaseReadAfter(ref plan: DirectMirScalarCfgGraphPlan, ref program: DirectMirStorageShareProgram,
+    routine: Int, position: Int, binding: Int, ref read_marks: Array<Int>, read_mark: Int) -> Bool {
+    let start: Int = plan.routines.block_starts[routine];
+    let count: Int = plan.routines.block_counts[routine];
+    var entered: Array<Bool> = [];
+    var row: Int = 0;
+    while row < count { ArrayPush(entered, false); row = row + 1; }
+    var blocks: Array<Int> = [DirectMirStorageReleaseBlock(plan, routine, position)];
+    row = 0;
+    while row < ArrayLength(blocks) {
+        let block: Int = blocks[row];
+        if block < start || block >= start + count { return true; }
+        let positions: Array<Int> = DirectMirStorageReleaseSequence(plan, block);
+        var index: Int = 0;
+        var ended: Bool = false;
+        if row == 0 {
+            while index < ArrayLength(positions) && positions[index] != position { index = index + 1; }
+            ended = DirectMirStorageReleaseDefines(plan, program, routine, position, binding);
+            index = index + 1;
+        }
+        while index < ArrayLength(positions) && !ended {
+            if read_marks[positions[index]] == read_mark { return true; }
+            ended = DirectMirStorageReleaseDefines(plan, program, routine, positions[index], binding);
+            index = index + 1;
+        }
+        if !ended {
+            var edge: Int = 0;
+            while edge < 2 {
+                var next: Int = plan.block_succ_true[block];
+                if edge == 1 { next = plan.block_succ_false[block]; }
+                if next >= 0 {
+                    if next < start || next >= start + count { return true; }
+                    if !entered[next - start] { ArraySet(entered, next - start, true); ArrayPush(blocks, next); }
+                }
+                edge = edge + 1;
+            }
+        }
+        row = row + 1;
+    }
+    return false;
+}
+
+func DirectMirStorageReleaseWritesInout(ref plan: DirectMirScalarCfgGraphPlan, ref run: DirectMirStorageShareRun,
+    expression: Int, binding: Int) -> Bool {
+    if expression < 0 { return false; }
+    var node: Int = plan.program.expressions.graph_starts[expression];
+    let end: Int = node + plan.program.expressions.graph_counts[expression];
+    while node < end {
+        if plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprDirectCall() {
+            let first: Int = plan.routines.parameter_starts[plan.program.expressions.node_callable_rows[node]];
+            let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+            var ordinal: Int = 0;
+            while ordinal < operands.count {
+                if run.node_bindings[DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, ordinal)] == binding &&
+                    plan.routines.parameter_carriages[first + ordinal] == "value-result" { return true; }
+                ordinal = ordinal + 1;
+            }
+        }
+        node = node + 1;
+    }
+    return false;
+}
+
+// An inout record stays whole for its caller only when the released field
+// was given an empty Array earlier in the same block, and nothing in between
+// writes that record again except other fields.
+func DirectMirStorageReleaseMovedOut(ref plan: DirectMirScalarCfgGraphPlan, ref program: DirectMirStorageShareProgram,
+    ref run: DirectMirStorageShareRun, routine: Int, position: Int, binding: Int, ref labels: Array<Int>) -> Bool {
+    let positions: Array<Int> = DirectMirStorageReleaseSequence(plan, DirectMirStorageReleaseBlock(plan, routine, position));
+    var index: Int = 0;
+    while index < ArrayLength(positions) && positions[index] != position { index = index + 1; }
+    while index > 0 {
+        index = index - 1;
+        let operation: Int = positions[index];
+        if operation >= ArrayLength(plan.operation_kinds) ||
+            DirectMirStorageReleaseDefines(plan, program, routine, operation, binding) ||
+            DirectMirStorageReleaseWritesInout(plan, run, plan.program.operation_expression_rows[operation], binding) { return false; }
+        let kind: Int = plan.operation_kinds[operation];
+        let left: Int = plan.operation_left_locals[operation];
+        if DirectMirScalarProgramArrayMutationKind(kind) &&
+            (left < 0 || DirectMirStorageLocalBinding(plan, program, routine, left) == binding) { return false; }
+        let target: Int = plan.program.operation_secondary_expression_rows[operation];
+        if target >= 0 && run.node_bindings[plan.program.expressions.graph_roots[target]] == binding {
+            if kind != DirectMirScalarCfgOpLogicalRecordMemberRebind() { return false; }
+            var node: Int = plan.program.expressions.graph_roots[target];
+            var written: Array<Int> = [];
+            while DirectMirStorageMemberKind(plan.program.expressions.node_kinds[node]) {
+                ArrayPush(written, plan.program.expressions.node_member_ordinals[node]);
+                node = plan.program.expressions.node_lefts[node];
+            }
+            var depth: Int = 0;
+            while depth < ArrayLength(written) && depth < ArrayLength(labels) &&
+                written[ArrayLength(written) - 1 - depth] == labels[depth] { depth = depth + 1; }
+            if depth == ArrayLength(written) || depth == ArrayLength(labels) {
+                return ArrayLength(written) == ArrayLength(labels) && DirectMirStorageEmptyLiteral(plan.program.expressions,
+                    plan.program.expressions.graph_roots[plan.program.operation_expression_rows[operation]]);
+            }
+        }
+    }
+    return false;
+}
+
+// Whether the callee's own reads of what it was lent stay as separate from
+// what it releases as the callee's judgement assumed. The caller may have
+// passed one backing twice.
+func DirectMirStorageReleaseReadsApart(inout graph: DirectMirStorageShareGraph, ref view: DirectMirStorageReleaseView,
+    ref trace: DirectMirStorageShareTrace, retired: Int, read: Int, read_end: Int) -> Bool {
+    var reached: Array<Int> = [];
+    graph.visit = graph.visit + 1;
+    DirectMirStorageReleaseSeed(graph, trace.retired_shares[retired], reached);
+    var row: Int = 0;
+    while row < ArrayLength(view.opaque) { DirectMirStorageReleaseSeed(graph, view.opaque[row], reached); row = row + 1; }
+    DirectMirStorageReleaseLeads(graph, view, reached);
+    var touched: Array<Int> = [];
+    while read < read_end {
+        if DirectMirStorageReleaseTouches(graph, trace.read_shares[read]) { ArrayPush(touched, trace.read_sources[read]); }
+        read = read + 1;
+    }
+    row = 0;
+    while row < ArrayLength(touched) {
+        var below: Array<Int> = [];
+        DirectMirStorageShareWalk(graph, touched[row], below);
+        var known: Bool = DirectMirStorageReleaseTouches(graph, trace.retired_sources[retired]);
+        var node: Int = 0;
+        while node < ArrayLength(below) && !known {
+            known = DirectMirStorageShareMarked(graph.marks[below[node]], DirectMirStorageShareOpaque());
+            node = node + 1;
+        }
+        if !known { return false; }
+        row = row + 1;
+    }
+    return true;
+}
+
+// The operand nodes of `node`, itself included: what runs before it does.
+func DirectMirStorageReleaseOperands(ref plan: DirectMirScalarCfgGraphPlan, node: Int) -> Array<Int> {
+    var rows: Array<Int> = [node];
+    var row: Int = 0;
+    while row < ArrayLength(rows) {
+        let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, rows[row]);
+        var ordinal: Int = 0;
+        while ordinal < operands.count {
+            ArrayPush(rows, DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, ordinal));
+            ordinal = ordinal + 1;
+        }
+        row = row + 1;
+    }
+    return rows;
+}
+
+// Reads of what a release may have freed, on the visit that marks every node
+// leading to it. In the releasing statement only the release's own operands
+// are known to run first. A restored binding reaches the released field one
+// way only, and the callee left an empty Array there.
+func DirectMirStorageReleaseUnread(ref plan: DirectMirScalarCfgGraphPlan, ref program: DirectMirStorageShareProgram,
+    inout graph: DirectMirStorageShareGraph, ref trace: DirectMirStorageShareTrace,
+    release: Int, ref restored: Array<Int>, inout read_marks: Array<Int>, inout read_mark: Int) -> Bool {
+    let position: Int = trace.release_positions[release];
+    let operands: Array<Int> = DirectMirStorageReleaseOperands(plan, trace.release_nodes[release]);
+    var events: Array<Int> = [];
+    var event: Int = 0;
+    while event < ArrayLength(trace.event_positions) {
+        if DirectMirStorageReleaseTouches(graph, trace.event_shares[event]) {
+            ArrayPush(events, event);
+            if trace.event_positions[event] == position {
+                var row: Int = 0;
+                while row < ArrayLength(operands) && operands[row] != trace.event_nodes[event] { row = row + 1; }
+                if row == ArrayLength(operands) { return false; }
+            }
+        }
+        event = event + 1;
+    }
+    var walked: Array<Int> = Clone(restored);
+    event = 0;
+    while event < ArrayLength(events) {
+        let binding: Int = trace.event_bindings[events[event]];
+        var row: Int = 0;
+        while row < ArrayLength(walked) && walked[row] != binding { row = row + 1; }
+        if row == ArrayLength(walked) {
+            ArrayPush(walked, binding);
+            read_mark = read_mark + 1;
+            row = event;
+            while row < ArrayLength(events) {
+                if trace.event_bindings[events[row]] == binding {
+                    ArraySet(read_marks, trace.event_positions[events[row]], read_mark);
+                }
+                row = row + 1;
+            }
+            if DirectMirStorageReleaseReadAfter(plan, program, trace.routine, position, binding, read_marks, read_mark) { return false; }
+        }
+        event = event + 1;
+    }
+    return true;
+}
+
+// ArrayDrop is a statement on a named Array whose elements need no release
+// of their own, or whose Strings the caller that lent the Array still owns.
+func DirectMirStorageReleaseDropReady(ref plan: DirectMirScalarCfgGraphPlan, node: Int, position: Int, lent: Bool) -> Bool {
+    if position >= ArrayLength(plan.operation_kinds) ||
+        plan.operation_kinds[position] != DirectMirScalarCfgOpExpressionStatement() ||
+        plan.program.expressions.graph_roots[plan.program.operation_expression_rows[position]] != node { return false; }
+    let receiver: Int = plan.program.expressions.node_lefts[node];
+    let kind: Int = plan.program.expressions.node_kinds[receiver];
+    let element: Option<String> = SemanticArrayElementType(plan.program.expressions.node_types[receiver]);
+    if !IsSome(element) || (kind != DirectMirScalarProgramExprLocal() && kind != DirectMirScalarProgramExprParameter()) { return false; }
+    return DirectMirArrayStoragePlainType(plan, UnwrapOption(element), 0) || (lent && UnwrapOption(element) == "String");
+}
+
+// Whether a caller may see formal `ordinal` lose what this release frees.
+func DirectMirStorageReleaseFormalReady(ref plan: DirectMirScalarCfgGraphPlan, ref program: DirectMirStorageShareProgram,
+    inout graph: DirectMirStorageShareGraph, ref run: DirectMirStorageShareRun, ref view: DirectMirStorageReleaseView,
+    ref trace: DirectMirStorageShareTrace, release: Int, retired: Int, ordinal: Int) -> Bool {
+    let parameter: Int = plan.routines.parameter_starts[trace.routine] + ordinal;
+    let carriage: String = plan.routines.parameter_carriages[parameter];
+    if carriage == "owner-handle" { return true; }
+    if carriage == "value" { return !IsSome(SemanticArrayElementType(plan.routines.parameter_types[parameter])); }
+    if carriage != "value-result" { return false; }
+    while retired < trace.release_ends[release] {
+        var labels: Array<Int> = [];
+        var reached: Array<Int> = [];
+        DirectMirStorageShareWalk(graph, run.formal_nodes[parameter], reached);
+        if DirectMirStorageReleaseTouches(graph, trace.retired_shares[retired]) &&
+            (!DirectMirStorageReleaseOnlyPath(graph, view, run.formal_nodes[parameter], trace.retired_shares[retired], labels) ||
+             !DirectMirStorageReleaseMovedOut(plan, program, run, trace.routine, trace.release_positions[release],
+                DirectMirStorageFormalBinding(plan, trace.routine, ordinal), labels)) { return false; }
+        retired = retired + 1;
+    }
+    return true;
+}
+
+// The bindings a releasing call returns whole: arguments of inout formals the
+// callee moved a field out of. Each must lead to that field one way only.
+func DirectMirStorageReleaseRestored(ref plan: DirectMirScalarCfgGraphPlan, inout graph: DirectMirStorageShareGraph,
+    ref run: DirectMirStorageShareRun, ref view: DirectMirStorageReleaseView, ref trace: DirectMirStorageShareTrace,
+    release: Int, retired_start: Int, inout restored: Array<Int>) -> Bool {
+    let callee: Int = trace.release_callees[release];
+    if callee < 0 { return true; }
+    let operands: DirectMirScalarProgramArgumentView =
+        DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, trace.release_nodes[release]);
+    var ordinal: Int = 0;
+    while ordinal < operands.count {
+        let formal: Int = plan.routines.parameter_starts[callee] + ordinal;
+        if plan.routines.parameter_carriages[formal] == "value-result" && run.summary_formals[formal] >= 0 {
+            let binding: Int = run.node_bindings[DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, ordinal)];
+            var retired: Int = retired_start;
+            while retired < trace.release_ends[release] {
+                var reached: Array<Int> = [];
+                DirectMirStorageShareWalk(graph, run.summary_formals[formal], reached);
+                if DirectMirStorageReleaseTouches(graph, trace.retired_sources[retired]) {
+                    var labels: Array<Int> = [];
+                    if binding < 0 || binding >= ArrayLength(plan.local_types) || !DirectMirStorageReleaseOnlyPath(
+                            graph, view, run.local_nodes[binding], trace.retired_shares[retired], labels) { return false; }
+                    ArrayPush(restored, binding);
+                }
+                retired = retired + 1;
+            }
+        }
+        ordinal = ordinal + 1;
+    }
+    return true;
+}
+
+// Locals that hold released storage when the release runs. Their own scope
+// exit must not release it again.
+func DirectMirStorageReleaseTransfers(ref plan: DirectMirScalarCfgGraphPlan, ref program: DirectMirStorageShareProgram,
+    inout graph: DirectMirStorageShareGraph, ref run: DirectMirStorageShareRun, ref trace: DirectMirStorageShareTrace,
+    release: Int, ref restored: Array<Int>, inout transferred_rows: Array<Int>) -> Bool {
+    let position: Int = trace.release_positions[release];
+    let block: Int = DirectMirStorageReleaseBlock(plan, trace.routine, position);
+    let reaches: Array<Bool> = DirectMirArrayStorageBlocksReachingRelease(plan, trace.routine, block);
+    let first: Int = plan.routines.local_starts[trace.routine];
+    var held: Array<Bool> = [];
+    var owns_text: Array<Bool> = [];
+    var row: Int = 0;
+    while row < plan.routines.local_counts[trace.routine] {
+        ArrayPush(owns_text, false);
+        ArrayPush(held, plan.local_ref_kinds[first + row] == DirectMirScalarCfgLocalRefMatchBinding());
+        row = row + 1;
+    }
+    var from: Int = plan.routines.block_starts[trace.routine];
+    let blocks: Int = from + plan.routines.block_counts[trace.routine];
+    while from < blocks {
+        var operation: Int = plan.block_operation_starts[from];
+        let end: Int = operation + plan.block_operation_counts[from];
+        while operation < end {
+            let result: Int = plan.operation_result_values[operation];
+            if result >= 0 && (reaches[from - plan.routines.block_starts[trace.routine]] ||
+                (from == block && (operation < position || DirectMirScalarCfgDeferredOperation(plan.deferred_operations, position)))) {
+                ArraySet(held, plan.value_local_rows[result] - first, true);
+                let value: Int = plan.program.operation_expression_rows[operation];
+                if value >= 0 && plan.program.expressions.node_kinds[plan.program.expressions.graph_roots[value]] ==
+                        DirectMirScalarProgramExprArrayStringLiteral() &&
+                    DirectMirScalarProgramArrayStringLiteralOwnsElements(plan.program.expressions,
+                        plan.program.expressions.graph_roots[value], plan.routines, trace.routine) {
+                    ArraySet(owns_text, plan.value_local_rows[result] - first, true);
+                }
+            }
+            operation = operation + 1;
+        }
+        from = from + 1;
+    }
+    var receiver: Int = -1;
+    if trace.release_callees[release] < 0 {
+        receiver = plan.program.expressions.node_local_rows[plan.program.expressions.node_lefts[trace.release_nodes[release]]];
+    }
+    row = 0;
+    while row < ArrayLength(held) {
+        let local_row: Int = first + row;
+        if held[row] && local_row != receiver && program.local_formals[local_row] < 0 &&
+            DirectMirStorageReleaseTouches(graph, run.local_nodes[local_row]) {
+            var kept: Bool = false;
+            var other: Int = 0;
+            while other < ArrayLength(restored) { if restored[other] == local_row { kept = true; } other = other + 1; }
+            // Only the backing goes; element copies it owns would stay behind.
+            if owns_text[row] { return false; }
+            if !kept { ArrayPush(transferred_rows, local_row); }
+        }
+        row = row + 1;
+    }
+    return true;
+}
+
+func DirectMirStorageReleaseReady(ref plan: DirectMirScalarCfgGraphPlan, ref program: DirectMirStorageShareProgram,
+    inout graph: DirectMirStorageShareGraph, ref run: DirectMirStorageShareRun, ref view: DirectMirStorageReleaseView,
+    ref trace: DirectMirStorageShareTrace, release: Int, inout read_marks: Array<Int>, inout read_mark: Int,
+    inout transferred_rows: Array<Int>) -> Bool {
+    var retired_start: Int = 0;
+    var read_start: Int = 0;
+    if release > 0 { retired_start = trace.release_ends[release - 1]; read_start = trace.read_ends[release - 1]; }
+    let retired_end: Int = trace.release_ends[release];
+    let callee: Int = trace.release_callees[release];
+    let position: Int = trace.release_positions[release];
+    let first_formal: Int = plan.routines.parameter_starts[trace.routine];
+    var formals: Array<Int> = [];
+    var retired: Int = retired_start;
+    while retired < retired_end {
+        if DirectMirStorageShareMarked(graph.marks[DirectMirStorageShareRoot(graph, trace.retired_shares[retired])],
+                DirectMirStorageShareOpaque()) { return false; }
+        if callee >= 0 && !DirectMirStorageReleaseReadsApart(graph, view, trace, retired, read_start, trace.read_ends[release]) { return false; }
+        retired = retired + 1;
+    }
+    var restored: Array<Int> = [];
+    if !DirectMirStorageReleaseRestored(plan, graph, run, view, trace, release, retired_start, restored) { return false; }
+    let deferred: Bool = DirectMirScalarCfgDeferredOperation(plan.deferred_operations, position);
+    if callee >= 0 && position >= ArrayLength(plan.operation_kinds) && run.summary_results[callee] >= 0 {
+        // Nothing runs after a releasing return, so its own result is the
+        // only value that could still hold what the callee released.
+        var returned: Array<Int> = [];
+        DirectMirStorageShareWalk(graph, run.summary_results[callee], returned);
+        retired = retired_start;
+        while retired < retired_end {
+            if DirectMirStorageReleaseTouches(graph, trace.retired_sources[retired]) { return false; }
+            retired = retired + 1;
+        }
+    }
+    // The locals and formals that lead to a released backing.
+    var reached: Array<Int> = [];
+    graph.visit = graph.visit + 1;
+    retired = retired_start;
+    while retired < retired_end {
+        if !DirectMirStorageReleaseSeed(graph, trace.retired_shares[retired], reached) { return false; }
+        retired = retired + 1;
+    }
+    if !DirectMirStorageReleaseLeads(graph, view, reached) ||
+        !DirectMirStorageReleaseTransfers(plan, program, graph, run, trace, release, restored, transferred_rows) { return false; }
+    var ordinal: Int = 0;
+    while ordinal < plan.routines.parameter_counts[trace.routine] {
+        if DirectMirStorageReleaseTouches(graph, run.formal_nodes[first_formal + ordinal]) { ArrayPush(formals, ordinal); }
+        ordinal = ordinal + 1;
+    }
+    if callee < 0 && !DirectMirStorageReleaseDropReady(plan, trace.release_nodes[release], position, ArrayLength(formals) > 0) { return false; }
+    // From here an opaque node counts as leading there too.
+    var row: Int = 0;
+    while row < ArrayLength(view.opaque) { DirectMirStorageReleaseSeed(graph, view.opaque[row], reached); row = row + 1; }
+    DirectMirStorageReleaseLeads(graph, view, reached);
+    var touching: Int = 0;
+    ordinal = 0;
+    while ordinal < plan.routines.parameter_counts[trace.routine] {
+        if DirectMirStorageReleaseTouches(graph, run.formal_nodes[first_formal + ordinal]) { touching = touching + 1; }
+        ordinal = ordinal + 1;
+    }
+    if touching != ArrayLength(formals) || (deferred && DirectMirStorageReleaseTouches(graph, run.result_node)) ||
+        !DirectMirStorageReleaseUnread(plan, program, graph, trace, release, restored, read_marks, read_mark) { return false; }
+    row = 0;
+    while row < ArrayLength(formals) {
+        if !DirectMirStorageReleaseFormalReady(plan, program, graph, run, view, trace, release, retired_start, formals[row]) { return false; }
+        row = row + 1;
+    }
+    return true;
+}

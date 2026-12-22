@@ -151,11 +151,24 @@ if [[ "$STAGE" != native ]]; then
     cat >"$WORK_DIR/compiler-retirement.pgy" <<'PGY'
 import "../../../src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_borrow_storage_lifetime_owner.pgy";
 
+struct DropPair { first: Array<Int>; second: Array<Int>; }
+
+func RetireFields(own pair: DropPair) -> Void {
+    let first: Array<Int> = pair.first;
+    let second: Array<Int> = pair.second;
+    SemanticAstIndexedStringBorrowSourceStorageRetire(first);
+    SemanticAstIndexedStringBorrowSourceStorageRetire(second);
+}
+
 func Main() -> Int {
     let flags: Array<Bool> = [true, false];
     let ids: Array<Int> = [4, 5];
     SemanticAstIndexedStringBorrowInvalidationStorageRetire(flags);
     SemanticAstIndexedStringBorrowSourceStorageRetire(ids);
+    let left: Array<Int> = [1];
+    let right: Array<Int> = [2];
+    let pair: DropPair = DropPair(left, right);
+    RetireFields(pair);
     Log(23);
     return 0;
 }
@@ -193,6 +206,13 @@ func Hold(own values: Array<Int>) -> Int {
     return Retire(values);
 }
 
+func LateRead(own values: Array<Int>) -> Int {
+    let spare: Array<Int> = [9];
+    let box: DropBox = DropBox(spare);
+    ArrayDrop(values);
+    return box.values[0];
+}
+
 func Doubled(own values: Array<Int>) -> Array<Int> {
     let first: Int = values[0];
     ArrayDrop(values);
@@ -215,6 +235,8 @@ func Main() -> Void {
     Log(LocalTail());
     let held: Array<Int> = [8];
     Log(Hold(held));
+    let late: Array<Int> = [1];
+    Log(LateRead(late));
     let seed: Array<Int> = [4];
     let twice: Array<Int> = Doubled(seed);
     Log(twice[1]);
@@ -224,6 +246,42 @@ func Main() -> Void {
     Log(tail[1]);
 }
 PGY
+    # On Linux every MIR input also runs under ASan.
+    sanitize=()
+    [[ "$(uname -s)" != Linux ]] || sanitize=(-fsanitize=address)
+    # run_mir NAME EXPECTED: both general projections of one MIR input run.
+    run_mir() {
+        local name="$1" expected="$2" mir_hash backend suffix artifact executable
+        local -a compile
+        mir_hash="$(sha256sum "$WORK_DIR/$name.mir.json" | cut -d' ' -f1)"
+        for backend in c llvm; do
+            suffix=c
+            [[ "$backend" == llvm ]] && suffix=ll
+            artifact="$WORK_REL/$name-direct.$suffix"
+            executable="$WORK_DIR/$name-direct-$backend.exe"
+            (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" \
+                "$WORK_REL/$name.mir.json" -o "$artifact") \
+                >"$WORK_DIR/$name-direct-$backend.out" 2>"$WORK_DIR/$name-direct-$backend.err" ||
+                fail "$name direct $backend projection refused"
+            compile=("${PGY_SELFHOST_CC:-gcc}" -std=c11 -O0 -fwrapv -fno-strict-aliasing ${sanitize[@]+"${sanitize[@]}"} \
+                "-I$ROOT_DIR/src" "-I$ROOT_DIR/src/runtime" -pthread "$ROOT_DIR/$artifact")
+            if [[ "$backend" == llvm ]]; then
+                [[ "${#sanitize[@]}" == 0 ]] || sed -i -E \
+                    's/^(define [^{]*\))([^{]*)\{[[:space:]]*$/\1\2 sanitize_address {/' "$ROOT_DIR/$artifact"
+                compile=("${PGY_SELFHOST_CLANG:-clang}" ${sanitize[@]+"${sanitize[@]}"} -x ir "$ROOT_DIR/$artifact" \
+                    -x none "$WORK_DIR/runtime.o" -pthread -lm)
+            fi
+            "${compile[@]}" -o "$executable" >"$WORK_DIR/$name-direct-$backend.compile" 2>&1 ||
+                fail "$name direct $backend compilation failed"
+            ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 "$executable" \
+                >"$WORK_DIR/$name-direct-$backend.run" 2>"$WORK_DIR/$name-direct-$backend.run.err" ||
+                { cat "$WORK_DIR/$name-direct-$backend.run.err" >&2; fail "$name direct $backend run failed"; }
+            [[ "$(tr -d '\r' <"$WORK_DIR/$name-direct-$backend.run")" == "$expected" ]] ||
+                fail "$name direct $backend output mismatch"
+            [[ "$(sha256sum "$WORK_DIR/$name.mir.json" | cut -d' ' -f1)" == "$mir_hash" ]] ||
+                fail "$name direct $backend mutated producer MIR"
+        done
+    }
     for name in scalar own own_bool own_pair inout_write compiler-retirement release-paths; do
         source="$FIXTURES/public_array_drop_$name.pgy"
         [[ "$name" != compiler-retirement && "$name" != release-paths ]] || source="$WORK_REL/$name.pgy"
@@ -237,29 +295,8 @@ PGY
         [[ "$name" == own_pair ]] && expected=$'3\n4'
         [[ "$name" == inout_write ]] && expected=7
         [[ "$name" == compiler-retirement ]] && expected=23
-        [[ "$name" == release-paths ]] && expected=$'0\n7\n7\n5\n6\n1\n8\n4\n2'
-        mir_hash="$(sha256sum "$WORK_DIR/$name.mir.json" | cut -d' ' -f1)"
-        for backend in c llvm; do
-            suffix=c
-            [[ "$backend" == llvm ]] && suffix=ll
-            artifact="$WORK_REL/$name-direct.$suffix"
-            executable="$WORK_DIR/$name-direct-$backend.exe"
-            (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" \
-                "$WORK_REL/$name.mir.json" -o "$artifact") \
-                >"$WORK_DIR/$name-direct-$backend.out" 2>"$WORK_DIR/$name-direct-$backend.err" ||
-                fail "$name direct $backend projection refused"
-            compile=("${PGY_SELFHOST_CC:-gcc}" -std=c11 -O0 -fwrapv -fno-strict-aliasing \
-                "-I$ROOT_DIR/src" "-I$ROOT_DIR/src/runtime" -pthread "$ROOT_DIR/$artifact")
-            [[ "$backend" == llvm ]] && compile=("${PGY_SELFHOST_CLANG:-clang}" -x ir "$ROOT_DIR/$artifact" \
-                -x none "$WORK_DIR/runtime.o" -pthread -lm)
-            "${compile[@]}" -o "$executable" >"$WORK_DIR/$name-direct-$backend.compile" 2>&1 ||
-                fail "$name direct $backend compilation failed"
-            "$executable" >"$WORK_DIR/$name-direct-$backend.run"
-            [[ "$(tr -d '\r' <"$WORK_DIR/$name-direct-$backend.run")" == "$expected" ]] ||
-                fail "$name direct $backend output mismatch"
-            [[ "$(sha256sum "$WORK_DIR/$name.mir.json" | cut -d' ' -f1)" == "$mir_hash" ]] ||
-                fail "$name direct $backend mutated producer MIR"
-        done
+        [[ "$name" == release-paths ]] && expected=$'0\n7\n7\n5\n6\n1\n8\n9\n4\n2'
+        run_mir "$name" "$expected"
     done
     "${PYTHON_BIN:-python3}" - "$WORK_DIR" <<'PY'
 import json
@@ -275,9 +312,11 @@ routine["source_module_path"] = "tests/unregistered_owner.pgy"
 PY
     "${PYTHON_BIN:-python3}" "$ROOT_DIR/tests/self_hosted/parity/public_route/public_array_drop_mir_mutations.py" \
         "$WORK_DIR/scalar.mir.json" "$WORK_DIR/own.mir.json" "$WORK_DIR/own_pair.mir.json" "$WORK_DIR" \
-        --paths "$WORK_DIR/release-paths.mir.json"
+        --paths "$WORK_DIR/release-paths.mir.json" --fields "$WORK_DIR/compiler-retirement.mir.json"
+    run_mir mir-unread-holder $'0\n7\n7\n5\n6\n8\n8\n9\n4\n2'
+    run_mir mir-operand-read-first $'0\n7\n7\n5\n6\n1\n8\n9\n4\n1'
     for mutation in mir-double-drop mir-use-after-drop mir-borrowed-forward mir-use-after-transfer mir-duplicate-own-argument \
-        mir-escape-reaches-drop mir-escape-reaches-return-release mir-release-result-alias mir-unregistered-retirement; do
+        mir-escape-reaches-drop mir-holder-read-after mir-shared-fields mir-unregistered-retirement; do
         expected_stage=program_readiness=28
         [[ "$mutation" != mir-unregistered-retirement ]] || expected_stage=stage=builtin-call
         for backend in c llvm; do
@@ -297,7 +336,7 @@ PY
     done
 fi
 if [[ "$STAGE" == mir ]]; then
-    echo "[$LABEL] PASS stage=mir (7 issued MIR inputs executed and 9 preserved-artifact refusals per C/LLVM backend; no source gate claimed)"
+    echo "[$LABEL] PASS stage=mir (7 issued and 2 forged MIR inputs executed and 9 preserved-artifact refusals per C/LLVM backend; no source gate claimed)"
 else
-    echo "[$LABEL] PASS stage=$STAGE (native C/LLVM: 18 positives each, 2 of them declaration-order; all-stage source-C: 16 and public LLVM: 13; 32 preserved-artifact refusals per lane plus 2 native declaration-order refusals; all-stage also executes 7 issued MIR inputs and checks 9 MIR refusals per backend)"
+    echo "[$LABEL] PASS stage=$STAGE (native C/LLVM: 18 positives each, 2 of them declaration-order; all-stage source-C: 16 and public LLVM: 13; 32 preserved-artifact refusals per lane plus 2 native declaration-order refusals; all-stage also executes 7 issued and 2 forged MIR inputs and checks 9 MIR refusals per backend)"
 fi

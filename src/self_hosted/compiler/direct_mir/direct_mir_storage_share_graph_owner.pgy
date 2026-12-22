@@ -1,0 +1,213 @@
+// Storage sharing classes. One node stands for the storage of one value: an
+// Array or collection backing, or the record or cell whose fields hold them.
+// Two values that may name one backing have one node, so a node pair that
+// stays apart names two backings. An edge leads to a field, an element or a
+// payload. Classes only merge; nothing here depends on statement order.
+
+struct DirectMirStorageShareGraph {
+    var parents: Array<Int>;
+    var first_edges: Array<Int>;
+    var marks: Array<Int>;
+    // The copy of this node in the newest instantiation that copied it.
+    var images: Array<Int>;
+    var visits: Array<Int>;
+    var visit: Int;
+    var edge_labels: Array<Int>;
+    var edge_targets: Array<Int>;
+    var edge_nexts: Array<Int>;
+}
+
+func DirectMirStorageShareGraphEmpty() -> DirectMirStorageShareGraph {
+    return DirectMirStorageShareGraph([], [], [], [], [], 0, [], [], []);
+}
+
+// Edge labels: a field ordinal, or one of these two.
+func DirectMirStorageShareElement() -> Int { return -1; }
+func DirectMirStorageSharePayload() -> Int { return -2; }
+
+// Mark bits. An opaque node may name any storage; a retired one is released
+// by the routine or a callee; a read one is read by either; a cell is an
+// instance other holders may still name after the routine returns.
+func DirectMirStorageShareOpaque() -> Int { return 1; }
+func DirectMirStorageShareRetired() -> Int { return 2; }
+func DirectMirStorageShareRead() -> Int { return 4; }
+func DirectMirStorageShareCell() -> Int { return 8; }
+
+func DirectMirStorageShareNode(inout graph: DirectMirStorageShareGraph) -> Int {
+    let node: Int = ArrayLength(graph.parents);
+    ArrayPush(graph.parents, node); ArrayPush(graph.first_edges, -1);
+    ArrayPush(graph.marks, 0); ArrayPush(graph.images, -1); ArrayPush(graph.visits, 0);
+    return node;
+}
+
+func DirectMirStorageShareRoot(inout graph: DirectMirStorageShareGraph, node: Int) -> Int {
+    var root: Int = node;
+    while graph.parents[root] != root {
+        let above: Int = graph.parents[graph.parents[root]];
+        ArraySet(graph.parents, root, above);
+        root = above;
+    }
+    return root;
+}
+
+func DirectMirStorageShareMarked(marks: Int, mark: Int) -> Bool { return (marks / mark) % 2 == 1; }
+
+func DirectMirStorageShareMark(inout graph: DirectMirStorageShareGraph, node: Int, mark: Int) -> Void {
+    let root: Int = DirectMirStorageShareRoot(graph, node);
+    if !DirectMirStorageShareMarked(graph.marks[root], mark) { ArraySet(graph.marks, root, graph.marks[root] + mark); }
+}
+
+func DirectMirStorageShareEdge(ref graph: DirectMirStorageShareGraph, root: Int, label: Int) -> Int {
+    var edge: Int = graph.first_edges[root];
+    while edge >= 0 {
+        if graph.edge_labels[edge] == label { return edge; }
+        edge = graph.edge_nexts[edge];
+    }
+    return -1;
+}
+
+func DirectMirStorageShareLink(inout graph: DirectMirStorageShareGraph, root: Int, label: Int, target: Int) -> Void {
+    ArrayPush(graph.edge_labels, label); ArrayPush(graph.edge_targets, target);
+    ArrayPush(graph.edge_nexts, graph.first_edges[root]);
+    ArraySet(graph.first_edges, root, ArrayLength(graph.edge_labels) - 1);
+}
+
+// What an opaque node leads to is as unknown as the node itself.
+func DirectMirStorageShareSettleOpaque(inout graph: DirectMirStorageShareGraph, base: Int) -> Void {
+    var pending: Array<Int> = [];
+    var node: Int = base;
+    while node < ArrayLength(graph.parents) {
+        if graph.parents[node] == node && DirectMirStorageShareMarked(graph.marks[node], DirectMirStorageShareOpaque()) {
+            ArrayPush(pending, node);
+        }
+        node = node + 1;
+    }
+    var row: Int = 0;
+    while row < ArrayLength(pending) {
+        var edge: Int = graph.first_edges[pending[row]];
+        while edge >= 0 {
+            let target: Int = DirectMirStorageShareRoot(graph, graph.edge_targets[edge]);
+            if !DirectMirStorageShareMarked(graph.marks[target], DirectMirStorageShareOpaque()) {
+                DirectMirStorageShareMark(graph, target, DirectMirStorageShareOpaque()); ArrayPush(pending, target);
+            }
+            edge = graph.edge_nexts[edge];
+        }
+        row = row + 1;
+    }
+}
+
+// Clears the retired mark of every node from `base` on that visit `kept`
+// did not reach.
+func DirectMirStorageShareForgetRetired(inout graph: DirectMirStorageShareGraph, base: Int, kept: Int) -> Void {
+    var node: Int = base;
+    while node < ArrayLength(graph.parents) {
+        if graph.parents[node] == node && graph.visits[node] != kept &&
+            DirectMirStorageShareMarked(graph.marks[node], DirectMirStorageShareRetired()) {
+            ArraySet(graph.marks, node, graph.marks[node] - DirectMirStorageShareRetired());
+        }
+        node = node + 1;
+    }
+}
+
+// The node one step below `node`. What an opaque node leads to is opaque.
+func DirectMirStorageShareChild(inout graph: DirectMirStorageShareGraph, node: Int, label: Int) -> Int {
+    let root: Int = DirectMirStorageShareRoot(graph, node);
+    let edge: Int = DirectMirStorageShareEdge(graph, root, label);
+    if edge >= 0 { return DirectMirStorageShareRoot(graph, graph.edge_targets[edge]); }
+    let child: Int = DirectMirStorageShareNode(graph);
+    if DirectMirStorageShareMarked(graph.marks[root], DirectMirStorageShareOpaque()) {
+        DirectMirStorageShareMark(graph, child, DirectMirStorageShareOpaque());
+    }
+    DirectMirStorageShareLink(graph, root, label, child);
+    return child;
+}
+
+// Merges two classes and, step by step, everything below them.
+func DirectMirStorageShareUnify(inout graph: DirectMirStorageShareGraph, first: Int, second: Int) -> Void {
+    var lefts: Array<Int> = [first];
+    var rights: Array<Int> = [second];
+    var row: Int = 0;
+    while row < ArrayLength(lefts) {
+        let kept: Int = DirectMirStorageShareRoot(graph, lefts[row]);
+        let taken: Int = DirectMirStorageShareRoot(graph, rights[row]);
+        row = row + 1;
+        if kept == taken { continue; }
+        ArraySet(graph.parents, taken, kept);
+        var mark: Int = 1;
+        while mark <= DirectMirStorageShareCell() {
+            if DirectMirStorageShareMarked(graph.marks[taken], mark) { DirectMirStorageShareMark(graph, kept, mark); }
+            mark = mark * 2;
+        }
+        var edge: Int = graph.first_edges[taken];
+        while edge >= 0 {
+            let next: Int = graph.edge_nexts[edge];
+            let same: Int = DirectMirStorageShareEdge(graph, kept, graph.edge_labels[edge]);
+            if same >= 0 {
+                ArrayPush(lefts, graph.edge_targets[same]); ArrayPush(rights, graph.edge_targets[edge]);
+            } else {
+                ArraySet(graph.edge_nexts, edge, graph.first_edges[kept]);
+                ArraySet(graph.first_edges, kept, edge);
+            }
+            edge = next;
+        }
+        ArraySet(graph.first_edges, taken, -1);
+    }
+}
+
+// Visits everything `node` leads to under a fresh visit number, so the caller
+// can ask which nodes that read or argument may touch. Returns the roots.
+func DirectMirStorageShareWalk(inout graph: DirectMirStorageShareGraph, node: Int, inout reached: Array<Int>) -> Void {
+    graph.visit = graph.visit + 1;
+    DirectMirStorageShareWalkOn(graph, node, reached);
+}
+
+// The same walk, adding to what the current visit already reached.
+func DirectMirStorageShareWalkOn(inout graph: DirectMirStorageShareGraph, node: Int, inout reached: Array<Int>) -> Void {
+    let start: Int = DirectMirStorageShareRoot(graph, node);
+    if graph.visits[start] == graph.visit { return; }
+    var row: Int = ArrayLength(reached);
+    ArraySet(graph.visits, start, graph.visit); ArrayPush(reached, start);
+    while row < ArrayLength(reached) {
+        var edge: Int = graph.first_edges[reached[row]];
+        while edge >= 0 {
+            let target: Int = DirectMirStorageShareRoot(graph, graph.edge_targets[edge]);
+            if graph.visits[target] != graph.visit {
+                ArraySet(graph.visits, target, graph.visit); ArrayPush(reached, target);
+            }
+            edge = graph.edge_nexts[edge];
+        }
+        row = row + 1;
+    }
+}
+
+// Copies the class graph below a settled summary node. Nodes copied since
+// `base` belong to the same instantiation and are shared, so two formals that
+// share storage in the callee share it in the copy. `copied` gains the
+// summary nodes; `images` leads from each to its copy.
+func DirectMirStorageShareCopy(inout graph: DirectMirStorageShareGraph, node: Int, base: Int, inout copied: Array<Int>) -> Int {
+    let start: Int = DirectMirStorageShareRoot(graph, node);
+    if graph.images[start] >= base { return graph.images[start]; }
+    var row: Int = ArrayLength(copied);
+    ArraySet(graph.images, start, DirectMirStorageShareNode(graph)); ArrayPush(copied, start);
+    while row < ArrayLength(copied) {
+        let source: Int = copied[row];
+        let image: Int = graph.images[source];
+        if DirectMirStorageShareMarked(graph.marks[source], DirectMirStorageShareOpaque()) {
+            DirectMirStorageShareMark(graph, image, DirectMirStorageShareOpaque());
+        }
+        if DirectMirStorageShareMarked(graph.marks[source], DirectMirStorageShareCell()) {
+            DirectMirStorageShareMark(graph, image, DirectMirStorageShareCell());
+        }
+        var edge: Int = graph.first_edges[source];
+        while edge >= 0 {
+            let target: Int = DirectMirStorageShareRoot(graph, graph.edge_targets[edge]);
+            if graph.images[target] < base {
+                ArraySet(graph.images, target, DirectMirStorageShareNode(graph)); ArrayPush(copied, target);
+            }
+            DirectMirStorageShareLink(graph, image, graph.edge_labels[edge], graph.images[target]);
+            edge = graph.edge_nexts[edge];
+        }
+        row = row + 1;
+    }
+    return graph.images[start];
+}

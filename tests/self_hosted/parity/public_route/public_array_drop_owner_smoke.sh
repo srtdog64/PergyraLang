@@ -14,9 +14,13 @@ PYTHON="${PYTHON_BIN:-python3}"
 240	src/self_hosted/semantic/array_storage_release_verdict_owner.pgy
 110	src/self_hosted/semantic/array_storage_release_parameter_requirement_owner.pgy
 60	src/self_hosted/semantic/array_storage_element_lifetime_owner.pgy
-360	src/self_hosted/compiler/direct_mir/direct_mir_array_storage_release_lifetime_owner.pgy
+180	src/self_hosted/compiler/direct_mir/direct_mir_array_storage_release_lifetime_owner.pgy
+200	src/self_hosted/compiler/direct_mir/direct_mir_storage_share_graph_owner.pgy
+270	src/self_hosted/compiler/direct_mir/direct_mir_storage_share_program_owner.pgy
+450	src/self_hosted/compiler/direct_mir/direct_mir_storage_share_routine_owner.pgy
+510	src/self_hosted/compiler/direct_mir/direct_mir_storage_release_judgement_owner.pgy
 80	src/self_hosted/compiler/direct_mir/direct_mir_array_storage_release_path_owner.pgy
-130	src/self_hosted/compiler/direct_mir/direct_mir_array_storage_aggregate_argument_owner.pgy
+70	src/self_hosted/compiler/direct_mir/direct_mir_array_storage_aggregate_argument_owner.pgy
 180	src/self_hosted/compiler/direct_mir/direct_mir_array_storage_call_preservation_owner.pgy
 60	src/self_hosted/compiler/direct_mir/direct_mir_array_storage_element_lifetime_owner.pgy
 130	src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy

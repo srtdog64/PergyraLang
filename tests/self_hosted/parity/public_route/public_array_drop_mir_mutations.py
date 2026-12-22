@@ -33,13 +33,29 @@ def graph_digest(graph: dict) -> int:
     return 1073741824 + value
 
 
+def rename_leaf(row: dict, old: str, new: dict) -> None:
+    """Make every `old` leaf of the row's expression name the binding of `new`."""
+    graph = row["expr0_graph"]
+    assert graph_digest(graph) == graph["digest"], "wire digest counterpart drifted"
+    assert sum(node["kind"] == "leaf" and node["text"] == old for node in graph["nodes"]) == 1
+    for node in graph["nodes"]:
+        if node["text"] == old:
+            for key in ("binding_syntax_id", "binding_kind", "binding_ordinal"):
+                node[key] = new[key]
+        node["text"] = node["text"].replace(old, new["text"])
+    row["expr0"] = row["expr0"].replace(old, new["text"])
+    row["uses"] = [value for value in row["uses"] if not value.startswith(f"{old}.")]
+    graph["digest"] = graph_digest(graph)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("scalar", type=Path)
     parser.add_argument("own", type=Path)
     parser.add_argument("pair", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--paths", type=Path, help="release-paths MIR for the reachability refusals")
+    parser.add_argument("--paths", type=Path, help="release-paths MIR for the reachability cases")
+    parser.add_argument("--fields", type=Path, help="compiler-retirement MIR for the record field refusal")
     args = parser.parse_args()
     scalar = json.loads(args.scalar.read_text(encoding="utf-8-sig"))
     owned = json.loads(args.own.read_text(encoding="utf-8-sig"))
@@ -104,6 +120,13 @@ def main() -> None:
                     if not value.startswith("second.")]
     graph["digest"] = graph_digest(graph)
     emit("mir-duplicate-own-argument", duplicate)
+
+    # Two fields the callee frees must not hold one Array.
+    if args.fields:
+        shared = json.loads(args.fields.read_text(encoding="utf-8-sig"))
+        built = next(row for row in first_instructions(shared) if row.get("expr0") == "DropPair(left, right)")
+        rename_leaf(built, "right", next(node for node in built["expr0_graph"]["nodes"] if node["text"] == "left"))
+        emit("mir-shared-fields", shared)
     if paths is None:
         return
 
@@ -119,42 +142,29 @@ def main() -> None:
     replacement["id"] = identity
     emit("mir-escape-reaches-drop", escape)
 
-    # A release that is the whole return expression still refuses an escape
-    # of the released formal earlier on its path.
+    # The two below are safe and run. A record that still names the released
+    # formal is never read again, and the releasing call reads its own
+    # argument before it runs.
     tail = copy.deepcopy(paths)
     rows = routine_instructions(tail, "Hold")
-    held = next(row for row in rows if row.get("expr0") == "DropBox(spare)")
     formal = next(node for row in rows if row.get("expr0") == "Retire(values)"
                   for node in row["expr0_graph"]["nodes"] if node["text"] == "values")
-    graph = held["expr0_graph"]
-    assert graph_digest(graph) == graph["digest"], "wire digest counterpart drifted"
-    held["expr0"] = "DropBox(values)"
-    for node in graph["nodes"]:
-        if node["text"] == "spare":
-            for key in ("binding_syntax_id", "binding_kind", "binding_ordinal"):
-                node[key] = formal[key]
-        node["text"] = node["text"].replace("spare", "values")
-    held["uses"] = [value for value in held["uses"] if not value.startswith("spare.")]
-    graph["digest"] = graph_digest(graph)
-    emit("mir-escape-reaches-return-release", tail)
+    rename_leaf(next(row for row in rows if row.get("expr0") == "DropBox(spare)"), "spare", formal)
+    emit("mir-unread-holder", tail)
 
-    # The releasing call's Array result is admitted only when the released
-    # binding is its single use; a second read in the same call refuses.
-    alias = copy.deepcopy(paths)
-    rows = routine_instructions(alias, "Main")
-    call = next(row for row in rows if row.get("expr0") == "Tail(head, ArrayLength(other))")
-    graph = call["expr0_graph"]
-    assert graph_digest(graph) == graph["digest"], "wire digest counterpart drifted"
-    head = next(node for node in graph["nodes"] if node["text"] == "head")
-    for node in graph["nodes"]:
-        if node["text"] == "other":
-            for key in ("binding_syntax_id", "binding_kind", "binding_ordinal"):
-                node[key] = head[key]
-        node["text"] = node["text"].replace("other", "head")
-    call["expr0"] = "Tail(head, ArrayLength(head))"
-    call["uses"] = [value for value in call["uses"] if not value.startswith("other.")]
-    graph["digest"] = graph_digest(graph)
-    emit("mir-release-result-alias", alias)
+    operand = copy.deepcopy(paths)
+    call = next(row for row in routine_instructions(operand, "Main")
+                if row.get("expr0") == "Tail(head, ArrayLength(other))")
+    rename_leaf(call, "other", next(node for node in call["expr0_graph"]["nodes"] if node["text"] == "head"))
+    emit("mir-operand-read-first", operand)
+
+    # The same holder, read after the release.
+    late = copy.deepcopy(paths)
+    rows = routine_instructions(late, "LateRead")
+    formal = next(node for row in rows if row.get("expr0") == "ArrayDrop(values)"
+                  for node in row["expr0_graph"]["nodes"] if node["text"] == "values")
+    rename_leaf(next(row for row in rows if row.get("expr0") == "DropBox(spare)"), "spare", formal)
+    emit("mir-holder-read-after", late)
 
 
 if __name__ == "__main__":
