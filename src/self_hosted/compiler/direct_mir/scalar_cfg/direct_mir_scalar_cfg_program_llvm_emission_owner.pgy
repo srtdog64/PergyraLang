@@ -28,6 +28,7 @@ import "../scalar_program/direct_mir_scalar_program_process_exit_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_string_collection_materialization_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_hashmap_cleanup_owner.pgy";
 import "direct_mir_scalar_cfg_llvm_foreign_declaration_owner.pgy";
+import "direct_mir_scalar_cfg_return_copy_projection_owner.pgy";
 import "direct_mir_scalar_cfg_program_llvm_signature_owner.pgy";
 import "../direct_mir_llvm_text_format_owner.pgy";
 import "../../runtime_value_representation_owner.pgy";
@@ -167,16 +168,10 @@ func DirectMirScalarCfgProgramLlvmRoutine(ref plan: DirectMirScalarCfgGraphPlan,
             TextBuilderAppend(output, expression.instructions);
             var return_value: String = expression.value;
             if lifetime.return_clones[return_row] {
-                if expression.type_name != CompilerAbiLayoutStringTypeName() ||
-                    !CompilerRuntimeCallAbiStringConcatFactReady(
-                        runtime.string_concat) {
-                    Die("owned String return normalization has no LLVM ABI");
-                }
-                return_value = "%pgy.return.clone.${block}";
-                TextBuilderAppend(output, "  ${return_value} = call ptr @");
-                TextBuilderAppend(output, runtime.string_concat.symbol);
-                TextBuilderAppend(output,
-                    "(ptr @pgy.scalar.owned.return.empty, ptr ${expression.value})\n");
+                let copied: DirectMirScalarCfgReturnCopyLlvm = DirectMirScalarCfgReturnCopyLlvmAt(
+                    plan, runtime.string_concat, expression.type_name, expression.value, block);
+                TextBuilderAppend(output, copied.instructions);
+                return_value = copied.value;
             }
             // The return value is computed before the deferred bodies run.
             TextBuilderAppend(output, deferred_text);

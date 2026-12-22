@@ -1,0 +1,34 @@
+// Locals whose producer row names no owner of their elements.
+
+import "direct_mir_scalar_program_collection_ownership_binding_local_owner.pgy";
+import "direct_mir_scalar_program_collection_ownership_transition_fact_owner.pgy";
+
+// A user call result, a member read or a join of such values gets a row that
+// says so. A local with no row at all is a different case: its MIR lacks a
+// fact, and the cleanup refuses it.
+func DirectMirCollectionOwnershipUnownedLocalsAppend(
+    ref index: MirRoutineFactIndex, ref storage: DirectMirScalarCfgProgramGraphStorage,
+    local_start: Int, local_end: Int, inout unowned: Array<Int>
+) -> Void {
+    var row: Int = 0;
+    while row < ArrayLength(index.collection_ownership_facts.binding_syntax_ids) {
+        if index.collection_ownership_facts.element_ownerships[row] == "unknown" &&
+            index.collection_ownership_facts.dispositions[row] == "live" {
+            let local_row: Int = DirectMirCollectionOwnershipBindingLocalRow(index, storage,
+                index.collection_ownership_facts.binding_syntax_ids[row], local_start, local_end);
+            if local_row >= 0 { ArrayPush(unowned, local_row); }
+        }
+        row = row + 1;
+    }
+}
+
+func DirectMirScalarProgramArrayStringLocalUnowned(
+    ref ownership: DirectMirScalarProgramCollectionOwnershipTransitionFact, local_row: Int
+) -> Bool {
+    var row: Int = 0;
+    while row < ArrayLength(ownership.unowned_locals) {
+        if ownership.unowned_locals[row] == local_row { return true; }
+        row = row + 1;
+    }
+    return false;
+}

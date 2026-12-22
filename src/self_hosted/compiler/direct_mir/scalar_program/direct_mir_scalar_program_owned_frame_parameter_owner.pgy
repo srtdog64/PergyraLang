@@ -21,3 +21,20 @@ func DirectMirScalarProgramOwnedFrameParameterAt(
         DirectMirScalarProgramHashMapTypeReady(type_name) ||
         DirectMirScalarProgramLogicalRecordTypeReady(logical_record, type_name);
 }
+
+// A by-value record formal is its own entry-frame copy of the record. A write
+// to one of its member Arrays updates that copy, which every read loads.
+func DirectMirScalarProgramRecordFrameParameterAt(
+    ref routines: DirectMirScalarCfgRoutinePartitionFact,
+    ref logical_record: DirectMirScalarProgramLogicalRecordFact,
+    routine: Int, ordinal: Int
+) -> Bool {
+    if routine < 0 || routine >= ArrayLength(routines.parameter_counts) ||
+        ordinal < 0 || ordinal >= routines.parameter_counts[routine] {
+        return false;
+    }
+    let row: Int = routines.parameter_starts[routine] + ordinal;
+    return (routines.parameter_carriages[row] == "value" ||
+            routines.parameter_carriages[row] == "owner-handle") &&
+        DirectMirScalarProgramLogicalRecordTypeReady(logical_record, routines.parameter_types[row]);
+}

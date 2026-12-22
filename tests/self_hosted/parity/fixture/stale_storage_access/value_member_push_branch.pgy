@@ -1,0 +1,17 @@
+// prints 9|2
+// leaves 64/1
+struct Rows { var ids: Array<Int>; let count: Int; }
+func Append(rows: Rows, id: Int) -> Rows {
+    if id < 0 { return rows; }
+    var i: Int = 0;
+    while i < id { ArrayPush(rows.ids, i); i = i + 1; }
+    return Rows(rows.ids, ArrayLength(rows.ids));
+}
+func Main() -> Void {
+    let ids: Array<Int> = [];
+    var rows: Rows = Rows(ids, 0);
+    rows = Append(rows, 6);
+    rows = Append(rows, 0 - 1);
+    rows = Append(rows, 3);
+    Log(rows.count); Log(rows.ids[8]);
+}

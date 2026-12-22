@@ -1,0 +1,9 @@
+// prints 1|4
+// leaves 210/4
+func Main() -> Void {
+    var values: HashMap<String, Int> = MapNew();
+    MapSet(values, "k", 4);
+    let alias: HashMap<String, Int> = values;
+    Log(MapSize(alias));
+    Log(MapGet(alias, "k"));
+}

@@ -1,4 +1,5 @@
 // Target spelling for scalar local storage already sealed by the graph plan.
+import "../../../codegen/runtime_abi/slice_runtime_owner.pgy";
 import "direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "../direct_mir_identity_cell_projection_owner.pgy";
 import "../direct_mir_identity_cell_call_owner.pgy";
@@ -56,8 +57,8 @@ func DirectMirScalarCfgCLocalDeclarationsInRange(
         } else if plan.local_types[row] == CompilerAbiLayoutArrayStringTypeName() { output = Concat(output, CompilerAbiLayoutArrayStringCValueType());
         } else if plan.local_types[row] == CompilerAbiLayoutArrayIntTypeName() { output = Concat(output, CompilerAbiLayoutArrayIntCValueType());
         } else if plan.local_types[row] == CompilerAbiLayoutArrayBoolTypeName() { output = Concat(output, CompilerAbiLayoutArrayBoolCValueType());
-        } else if plan.local_types[row] == CompilerAbiLayoutSliceIntTypeName() { output = Concat(output, CompilerAbiLayoutSliceIntCValueType());
-        } else if plan.local_types[row] == CompilerAbiLayoutSliceStringTypeName() { output = Concat(output, CompilerAbiLayoutSliceStringCValueType());
+        } else if plan.local_types[row] == CompilerAbiLayoutSliceIntTypeName() { output = Concat(output, SliceRuntimeCTypeName("Int"));
+        } else if plan.local_types[row] == CompilerAbiLayoutSliceStringTypeName() { output = Concat(output, SliceRuntimeCTypeName("String"));
         } else if plan.local_types[row] == CompilerAbiLayoutOptionIntTypeName() {
             output = Concat(output, DirectMirScalarProgramCOptionIntTypeName());
         } else if plan.local_types[row] == CompilerAbiLayoutOptionStringTypeName() {

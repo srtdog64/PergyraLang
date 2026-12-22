@@ -1,0 +1,31 @@
+// Make returns an Option whose Pair holds the Array of its own local, lent to
+// Keep by ref. Main reads an element of it.
+struct Fact {
+    present: Bool;
+    ids: Array<Int>;
+}
+
+struct Pair {
+    ids: Array<Int>;
+}
+
+func Keep(ref fact: Fact) -> Option<Pair> {
+    if !fact.present {
+        return None();
+    }
+    return Some(Pair(fact.ids));
+}
+
+func Make() -> Option<Pair> {
+    let fact: Fact = Fact(true, [1, 2]);
+    let kept: Option<Pair> = Keep(fact);
+    return kept;
+}
+
+func Main() -> Int {
+    let made: Option<Pair> = Make();
+    if IsSome(made) {
+        Log(UnwrapOption(made).ids[1]);
+    }
+    return 0;
+}

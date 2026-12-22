@@ -1,0 +1,484 @@
+// What each name of one routine holds at the current point, and what writes
+// and growths do to it. A growth moves a backing: every other name of it is
+// stale until it is written again. Tokens: 0 an empty literal, which has no
+// backing; 1 a backing grown under another name; 2 a backing given to a call
+// that grew it; 3 at the elements of an Array, a text one of them lent; then
+// the routine's formals; then two per birth site, for its newest pass and its
+// earlier ones.
+import "direct_mir_storage_value_owner.pgy";
+import "direct_mir_storage_shape_owner.pgy";
+
+func DirectMirStorageTokenEmpty() -> Int { return 0; }
+func DirectMirStorageTokenGrown() -> Int { return 1; }
+func DirectMirStorageTokenMoved() -> Int { return 2; }
+func DirectMirStorageTokenLent() -> Int { return 3; }
+func DirectMirStorageTokenFormals() -> Int { return 4; }
+
+// Per routine what its callers need: rows of (place, token, part), linked
+// from the routine's result and from each of its formals.
+struct DirectMirStorageFlowSummaries {
+    var row_ats: Array<Int>;
+    var row_tokens: Array<Int>;
+    var row_inners: Array<Int>;
+    var row_nexts: Array<Int>;
+    var results: Array<Int>;
+    // What an inout formal holds at exit; empty while it is unchanged.
+    var exits: Array<Int>;
+    var grown: Array<Int>;
+    // The parts a routine reaches; the token is 1 when all below is too.
+    var reached: Array<Int>;
+    // The elements a routine lends for longer than a statement, and those it
+    // releases in place.
+    var lent: Array<Int>;
+    var retired: Array<Int>;
+    var changed: Bool;
+}
+
+struct DirectMirStorageFlowRun {
+    var routine: Int;
+    var position: Int;
+    var first_parameter: Int;
+    // A binding's name row, or -1. Bindings are local rows, then formals.
+    var names: Array<Int>;
+    var name_bindings: Array<Int>;
+    var name_shapes: Array<Int>;
+    var name_elements: Array<Bool>;
+    var name_count: Int;
+    var now: Array<Int>;
+    var node_values: Array<Int>;
+    // Birth sites: expression nodes, then operations.
+    var site_tokens: Array<Int>;
+    var token_sites: Array<Int>;
+    var token_subs: Array<Int>;
+    var token_nexts: Array<Int>;
+    var token_count: Int;
+    var first_born: Int;
+    var covered_tokens: Array<Int>;
+    var covered_inners: Array<Int>;
+    var covered_count: Int;
+    var piece_paths: Array<Int>;
+    var piece_values: Array<Int>;
+    var piece_count: Int;
+    // The name of the place last resolved, or -1.
+    var place_name: Int;
+    var result: Int;
+    // Per name: what an inout formal holds when the routine returns.
+    var exits: Array<Int>;
+    // Per block of the routine: whether control reached it, whether it is to
+    // be walked again, and the values its names hold on entry.
+    var block_reached: Array<Bool>;
+    var block_pending: Array<Bool>;
+    var block_values: Array<Int>;
+    // The first position that reaches a stale backing, or -1, and the first
+    // that writes a place no name leads to.
+    var stale_position: Int;
+    var unplaced_position: Int;
+    // Per operation whether it releases an element in place, and the first
+    // position that does so to an Array with an element lent, or -1.
+    var retiring: Array<Bool>;
+    var lent_position: Int;
+}
+
+func DirectMirStorageSummaryNoted(inout summaries: DirectMirStorageFlowSummaries, head: Int,
+    at: Int, token: Int, inner: Int) -> Int {
+    var row: Int = head;
+    while row >= 0 {
+        if summaries.row_ats[row] == at && summaries.row_tokens[row] == token && summaries.row_inners[row] == inner { return head; }
+        row = summaries.row_nexts[row];
+    }
+    ArrayPush(summaries.row_ats, at); ArrayPush(summaries.row_tokens, token);
+    ArrayPush(summaries.row_inners, inner); ArrayPush(summaries.row_nexts, head);
+    summaries.changed = true;
+    return ArrayLength(summaries.row_ats) - 1;
+}
+
+// The token of a birth: its newest pass. The next row is its earlier passes.
+func DirectMirStorageFlowToken(inout run: DirectMirStorageFlowRun, site: Int, sub: Int) -> Int {
+    var born: Int = run.site_tokens[site];
+    while born >= 0 {
+        if run.token_subs[born] == sub { return run.first_born + 2 * born; }
+        born = run.token_nexts[born];
+    }
+    born = run.token_count;
+    let next: Int = run.site_tokens[site];
+    if born < ArrayLength(run.token_sites) {
+        ArraySet(run.token_sites, born, site); ArraySet(run.token_subs, born, sub); ArraySet(run.token_nexts, born, next);
+    } else {
+        ArrayPush(run.token_sites, site); ArrayPush(run.token_subs, sub); ArrayPush(run.token_nexts, next);
+    }
+    ArraySet(run.site_tokens, site, born);
+    run.token_count = born + 1;
+    return run.first_born + 2 * born;
+}
+
+// A birth site runs again: what names hold from it is from an earlier pass.
+func DirectMirStorageFlowAge(inout values: DirectMirStorageValues, inout run: DirectMirStorageFlowRun, site: Int) -> Void {
+    if run.site_tokens[site] < 0 { return; }
+    var name: Int = 0;
+    while name < run.name_count {
+        let value: Int = run.now[name];
+        var item: Int = values.value_starts[value];
+        let end: Int = item + values.value_counts[value];
+        var aged: Bool = false;
+        while item < end && !aged {
+            let born: Int = values.entry_tokens[values.items[item]] - run.first_born;
+            aged = born >= 0 && born % 2 == 0 && run.token_sites[born / 2] == site;
+            item = item + 1;
+        }
+        if aged {
+            DirectMirStorageValueOpen(values);
+            item = values.value_starts[value];
+            while item < end {
+                let entry: Int = values.items[item];
+                var token: Int = values.entry_tokens[entry];
+                let born: Int = token - run.first_born;
+                if born >= 0 && born % 2 == 0 && run.token_sites[born / 2] == site { token = token + 1; }
+                let at: Int = values.entry_ats[entry];
+                let inner: Int = values.entry_inners[entry];
+                DirectMirStorageValueAdd(values, DirectMirStorageEntry(values, at, token, inner));
+                item = item + 1;
+            }
+            ArraySet(run.now, name, DirectMirStorageValueClose(values));
+        }
+        name = name + 1;
+    }
+}
+
+func DirectMirStorageFlowBorn(inout values: DirectMirStorageValues, inout run: DirectMirStorageFlowRun, site: Int) -> Int {
+    return DirectMirStorageValueSingle(values, DirectMirStorageFlowToken(run, site, 0));
+}
+
+// A read reaches the backing of `value`, and with `deep` all below it. The
+// parts of formals it reaches go to the routine's summary.
+func DirectMirStorageFlowReach(ref values: DirectMirStorageValues, inout run: DirectMirStorageFlowRun,
+    inout summaries: DirectMirStorageFlowSummaries, value: Int, deep: Bool) -> Void {
+    var all: Int = 0;
+    if deep { all = 1; }
+    var item: Int = values.value_starts[value];
+    let end: Int = item + values.value_counts[value];
+    while item < end {
+        let entry: Int = values.items[item];
+        let token: Int = values.entry_tokens[entry];
+        item = item + 1;
+        if !deep && values.entry_ats[entry] != 0 { continue; }
+        if token == DirectMirStorageTokenGrown() || token == DirectMirStorageTokenMoved() {
+            if run.stale_position < 0 { run.stale_position = run.position; }
+        } else if token >= DirectMirStorageTokenFormals() && token < run.first_born {
+            let formal: Int = run.first_parameter + token - DirectMirStorageTokenFormals();
+            ArraySet(summaries.reached, formal, DirectMirStorageSummaryNoted(
+                summaries, summaries.reached[formal], values.entry_inners[entry], all, 0));
+        }
+    }
+}
+
+// The length of a stale header is the length its name had. Only a name whose
+// value was given to a growing call has none to answer with.
+func DirectMirStorageFlowReachLength(ref values: DirectMirStorageValues, inout run: DirectMirStorageFlowRun,
+    value: Int) -> Void {
+    var item: Int = values.value_starts[value];
+    let end: Int = item + values.value_counts[value];
+    while item < end {
+        let entry: Int = values.items[item];
+        if values.entry_ats[entry] == 0 && values.entry_tokens[entry] == DirectMirStorageTokenMoved() &&
+            run.stale_position < 0 { run.stale_position = run.position; }
+        item = item + 1;
+    }
+}
+
+func DirectMirStorageFlowCoverRow(inout run: DirectMirStorageFlowRun, token: Int, inner: Int) -> Void {
+    if run.covered_count < ArrayLength(run.covered_tokens) {
+        ArraySet(run.covered_tokens, run.covered_count, token); ArraySet(run.covered_inners, run.covered_count, inner);
+    } else {
+        ArrayPush(run.covered_tokens, token); ArrayPush(run.covered_inners, inner);
+    }
+    run.covered_count = run.covered_count + 1;
+}
+
+// Every backing a value names at any place.
+func DirectMirStorageFlowCoverAll(ref values: DirectMirStorageValues, inout run: DirectMirStorageFlowRun, value: Int) -> Void {
+    run.covered_count = 0;
+    var item: Int = values.value_starts[value];
+    let end: Int = item + values.value_counts[value];
+    while item < end {
+        let entry: Int = values.items[item];
+        if values.entry_tokens[entry] >= DirectMirStorageTokenFormals() {
+            DirectMirStorageFlowCoverRow(run, values.entry_tokens[entry], values.entry_inners[entry]);
+        }
+        item = item + 1;
+    }
+}
+
+// The backings the place `path` of a value names.
+func DirectMirStorageFlowCover(inout values: DirectMirStorageValues, inout run: DirectMirStorageFlowRun,
+    value: Int, path: Int) -> Void {
+    run.covered_count = 0;
+    var item: Int = values.value_starts[value];
+    let end: Int = item + values.value_counts[value];
+    while item < end {
+        let entry: Int = values.items[item];
+        let token: Int = values.entry_tokens[entry];
+        let at: Int = values.entry_ats[entry];
+        item = item + 1;
+        if token < DirectMirStorageTokenFormals() || !DirectMirStoragePathUnder(values, at, path) { continue; }
+        let rest: Int = DirectMirStoragePathRest(values, at, path);
+        let inner: Int = DirectMirStoragePathJoin(values, values.entry_inners[entry], rest);
+        DirectMirStorageFlowCoverRow(run, token, inner);
+    }
+}
+
+// The covered row an entry leads to, from row `start` on, or -1.
+func DirectMirStorageFlowCovered(ref values: DirectMirStorageValues, ref run: DirectMirStorageFlowRun,
+    entry: Int, start: Int) -> Int {
+    var row: Int = start;
+    while row < run.covered_count {
+        if run.covered_tokens[row] == values.entry_tokens[entry] &&
+            DirectMirStoragePathUnder(values, values.entry_inners[entry], run.covered_inners[row]) { return row; }
+        row = row + 1;
+    }
+    return -1;
+}
+
+// Where a name's entry holds the covered backing.
+func DirectMirStorageFlowCoveredAt(inout values: DirectMirStorageValues, ref run: DirectMirStorageFlowRun,
+    entry: Int, row: Int) -> Int {
+    let at: Int = values.entry_ats[entry];
+    let inner: Int = values.entry_inners[entry];
+    let rest: Int = DirectMirStoragePathRest(values, inner, run.covered_inners[row]);
+    return DirectMirStoragePathJoin(values, at, rest);
+}
+
+// The covered backings move. Every place that names one, except `path` of
+// `kept`, is stale; growths of a formal's storage go to the summary.
+func DirectMirStorageFlowStale(inout values: DirectMirStorageValues, inout run: DirectMirStorageFlowRun,
+    inout summaries: DirectMirStorageFlowSummaries, kept: Int, path: Int, stale: Int) -> Void {
+    var row: Int = 0;
+    while row < run.covered_count {
+        let token: Int = run.covered_tokens[row];
+        if token < run.first_born {
+            let formal: Int = run.first_parameter + token - DirectMirStorageTokenFormals();
+            ArraySet(summaries.grown, formal, DirectMirStorageSummaryNoted(
+                summaries, summaries.grown[formal], run.covered_inners[row], 0, 0));
+        }
+        row = row + 1;
+    }
+    if run.covered_count == 0 { return; }
+    var name: Int = 0;
+    while name < run.name_count {
+        let value: Int = run.now[name];
+        var item: Int = values.value_starts[value];
+        let end: Int = item + values.value_counts[value];
+        var opened: Bool = false;
+        while item < end {
+            let entry: Int = values.items[item];
+            row = DirectMirStorageFlowCovered(values, run, entry, 0);
+            while row >= 0 {
+                let at: Int = DirectMirStorageFlowCoveredAt(values, run, entry, row);
+                if name != kept || at != path {
+                    if !opened { DirectMirStorageValueOpen(values); DirectMirStorageValueAddAll(values, value); opened = true; }
+                    DirectMirStorageValueAdd(values, DirectMirStorageEntry(values, at, stale, 0));
+                }
+                row = DirectMirStorageFlowCovered(values, run, entry, row + 1);
+            }
+            item = item + 1;
+        }
+        if opened { ArraySet(run.now, name, DirectMirStorageValueClose(values)); }
+        name = name + 1;
+    }
+}
+
+// An element of the Array `value` is lent for longer than the statement.
+// Every name of the Array remembers it; no one follows where the text goes.
+func DirectMirStorageFlowLend(inout values: DirectMirStorageValues, inout run: DirectMirStorageFlowRun,
+    inout summaries: DirectMirStorageFlowSummaries, value: Int, element: Int) -> Void {
+    let lent: Int = DirectMirStorageValueSingle(values, DirectMirStorageTokenLent());
+    DirectMirStorageFlowCover(values, run, value, element);
+    var row: Int = 0;
+    while row < run.covered_count {
+        if run.covered_tokens[row] < run.first_born {
+            let formal: Int = run.first_parameter + run.covered_tokens[row] - DirectMirStorageTokenFormals();
+            ArraySet(summaries.lent, formal, DirectMirStorageSummaryNoted(
+                summaries, summaries.lent[formal], run.covered_inners[row], 0, 0));
+        }
+        row = row + 1;
+    }
+    var name: Int = 0;
+    while name < run.name_count {
+        var held: Int = run.now[name];
+        var item: Int = values.value_starts[held];
+        let end: Int = item + values.value_counts[held];
+        while item < end {
+            let entry: Int = values.items[item];
+            row = DirectMirStorageFlowCovered(values, run, entry, 0);
+            while row >= 0 {
+                let at: Int = DirectMirStorageFlowCoveredAt(values, run, entry, row);
+                held = DirectMirStorageValueWith(values, held, at, lent);
+                row = DirectMirStorageFlowCovered(values, run, entry, row + 1);
+            }
+            item = item + 1;
+        }
+        ArraySet(run.now, name, held);
+        name = name + 1;
+    }
+}
+
+// An element of the Array `value` is released in place. The MIR has no copy
+// of a text that was lent before, so no name of the Array may remember one.
+func DirectMirStorageFlowRetire(inout values: DirectMirStorageValues, inout run: DirectMirStorageFlowRun,
+    inout summaries: DirectMirStorageFlowSummaries, value: Int, element: Int) -> Void {
+    DirectMirStorageFlowCover(values, run, value, element);
+    var row: Int = 0;
+    while row < run.covered_count {
+        if run.covered_tokens[row] < run.first_born {
+            let formal: Int = run.first_parameter + run.covered_tokens[row] - DirectMirStorageTokenFormals();
+            ArraySet(summaries.retired, formal, DirectMirStorageSummaryNoted(
+                summaries, summaries.retired[formal], run.covered_inners[row], 0, 0));
+        }
+        row = row + 1;
+    }
+    var name: Int = 0;
+    while name < run.name_count && run.lent_position < 0 {
+        let held: Int = run.now[name];
+        var item: Int = values.value_starts[held];
+        let end: Int = item + values.value_counts[held];
+        while item < end {
+            let entry: Int = values.items[item];
+            row = DirectMirStorageFlowCovered(values, run, entry, 0);
+            while row >= 0 {
+                if DirectMirStorageFlowLentAt(values, held, DirectMirStorageFlowCoveredAt(values, run, entry, row)) {
+                    run.lent_position = run.position;
+                }
+                row = DirectMirStorageFlowCovered(values, run, entry, row + 1);
+            }
+            item = item + 1;
+        }
+        name = name + 1;
+    }
+}
+
+func DirectMirStorageFlowLentAt(ref values: DirectMirStorageValues, value: Int, at: Int) -> Bool {
+    var item: Int = values.value_starts[value];
+    let end: Int = item + values.value_counts[value];
+    while item < end {
+        let entry: Int = values.items[item];
+        if values.entry_tokens[entry] == DirectMirStorageTokenLent() && values.entry_ats[entry] == at { return true; }
+        item = item + 1;
+    }
+    return false;
+}
+
+// The shape reached from `shape` by the field steps of `path`, or -1.
+func DirectMirStorageFlowShapeAt(ref values: DirectMirStorageValues, ref shapes: DirectMirStorageShapes,
+    shape: Int, path: Int) -> Int {
+    if path == 0 { return shape; }
+    let above: Int = DirectMirStorageFlowShapeAt(values, shapes, shape, values.path_parents[path]);
+    let part: Int = DirectMirStorageShapePart(shapes, above, values.path_labels[path]);
+    if part < 0 { return -1; }
+    return shapes.part_shapes[part];
+}
+
+func DirectMirStorageFlowElementsCarry(ref values: DirectMirStorageValues, ref shapes: DirectMirStorageShapes,
+    ref run: DirectMirStorageFlowRun, name: Int, path: Int) -> Bool {
+    if path == 0 { return run.name_elements[name]; }
+    let above: Int = DirectMirStorageFlowShapeAt(values, shapes, run.name_shapes[name], values.path_parents[path]);
+    let part: Int = DirectMirStorageShapePart(shapes, above, values.path_labels[path]);
+    return part < 0 || shapes.part_elements[part];
+}
+
+// The entry `entry` of a value of `shape`, less its part `path`: each step
+// down to `path` leaves the fields beside it.
+func DirectMirStorageFlowAddBeside(inout values: DirectMirStorageValues, ref shapes: DirectMirStorageShapes,
+    shape: Int, entry: Int, path: Int) -> Void {
+    var at: Int = values.entry_ats[entry];
+    let token: Int = values.entry_tokens[entry];
+    var inner: Int = values.entry_inners[entry];
+    var here: Int = DirectMirStorageFlowShapeAt(values, shapes, shape, at);
+    while at != path {
+        let label: Int = values.path_labels[DirectMirStoragePathNext(values, at, path)];
+        if DirectMirStorageShapePart(shapes, here, label) < 0 {
+            DirectMirStorageValueAdd(values, DirectMirStorageEntry(values, at, token, inner));
+            return;
+        }
+        var field: Int = 0;
+        while field < shapes.counts[here] {
+            if field != label && shapes.part_carries[shapes.starts[here] + field] {
+                let beside: Int = DirectMirStoragePathStep(values, at, field);
+                let part: Int = DirectMirStoragePathStep(values, inner, field);
+                DirectMirStorageValueAdd(values, DirectMirStorageEntry(values, beside, token, part));
+            }
+            field = field + 1;
+        }
+        at = DirectMirStoragePathStep(values, at, label);
+        inner = DirectMirStoragePathStep(values, inner, label);
+        here = shapes.part_shapes[DirectMirStorageShapePart(shapes, here, label)];
+    }
+}
+
+// Writes `held` to the place `path` of a name. A place reached through an
+// element or a payload may be any of them, so it keeps what it had.
+func DirectMirStorageFlowStore(inout values: DirectMirStorageValues, ref shapes: DirectMirStorageShapes,
+    inout run: DirectMirStorageFlowRun, name: Int, path: Int, held: Int) -> Void {
+    let value: Int = run.now[name];
+    if path == 0 { ArraySet(run.now, name, held); return; }
+    if DirectMirStoragePathFields(values, path) != path {
+        ArraySet(run.now, name, DirectMirStorageValueWith(values, value, path, held));
+        return;
+    }
+    DirectMirStorageValueOpen(values);
+    var item: Int = values.value_starts[value];
+    let end: Int = item + values.value_counts[value];
+    while item < end {
+        let entry: Int = values.items[item];
+        let at: Int = values.entry_ats[entry];
+        item = item + 1;
+        if DirectMirStoragePathUnder(values, path, at) { continue; }
+        if DirectMirStoragePathUnder(values, at, path) {
+            DirectMirStorageFlowAddBeside(values, shapes, run.name_shapes[name], entry, path);
+        } else { DirectMirStorageValueAdd(values, entry); }
+    }
+    DirectMirStorageValueAddHeld(values, path, held);
+    ArraySet(run.now, name, DirectMirStorageValueClose(values));
+}
+
+// Writes `held` below the backing the place `path` of a name leads to. Every
+// name of that backing sees it.
+func DirectMirStorageFlowStoreBelow(inout values: DirectMirStorageValues, inout run: DirectMirStorageFlowRun,
+    name: Int, path: Int, label: Int, held: Int) -> Void {
+    if held == 0 { return; }
+    DirectMirStorageFlowCover(values, run, run.now[name], path);
+    var other: Int = 0;
+    while other < run.name_count {
+        var value: Int = run.now[other];
+        if other == name { value = DirectMirStorageValueWith(values, value, DirectMirStoragePathStep(values, path, label), held); }
+        var item: Int = values.value_starts[run.now[other]];
+        let end: Int = item + values.value_counts[run.now[other]];
+        while item < end {
+            let entry: Int = values.items[item];
+            var row: Int = DirectMirStorageFlowCovered(values, run, entry, 0);
+            while row >= 0 {
+                let at: Int = DirectMirStorageFlowCoveredAt(values, run, entry, row);
+                value = DirectMirStorageValueWith(values, value, DirectMirStoragePathStep(values, at, label), held);
+                row = DirectMirStorageFlowCovered(values, run, entry, row + 1);
+            }
+            item = item + 1;
+        }
+        ArraySet(run.now, other, value);
+        other = other + 1;
+    }
+}
+
+// The backing the place `path` of a name leads to grows under that name. The
+// place gets a new backing that holds the old elements.
+func DirectMirStorageFlowGrow(inout values: DirectMirStorageValues, ref shapes: DirectMirStorageShapes,
+    inout run: DirectMirStorageFlowRun, inout summaries: DirectMirStorageFlowSummaries,
+    name: Int, path: Int, site: Int) -> Void {
+    DirectMirStorageFlowReach(values, run, summaries, DirectMirStorageValuePart(values, run.now[name], path), false);
+    DirectMirStorageFlowCover(values, run, run.now[name], path);
+    DirectMirStorageFlowStale(values, run, summaries, name, path, DirectMirStorageTokenGrown());
+    let element: Int = DirectMirStoragePathStep(values, 0, DirectMirStorageShareElement());
+    var kept: Int = 0;
+    if DirectMirStorageFlowElementsCarry(values, shapes, run, name, path) {
+        kept = DirectMirStorageValuePart(values, run.now[name], DirectMirStoragePathJoin(values, path, element));
+    }
+    let born: Int = DirectMirStorageFlowBorn(values, run, site);
+    DirectMirStorageFlowStore(values, shapes, run, name, path, DirectMirStorageValueWith(values, born, element, kept));
+}

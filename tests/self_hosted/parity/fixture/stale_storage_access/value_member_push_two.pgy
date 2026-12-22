@@ -1,0 +1,16 @@
+// prints 9
+// leaves 16/1
+struct Rows { var ids: Array<Int>; let count: Int; }
+func One(rows: Rows, id: Int) -> Rows { ArrayPush(rows.ids, id); return rows; }
+func Two(rows: Rows, id: Int) -> Rows {
+    ArrayPush(rows.ids, id);
+    let more: Rows = One(rows, id + 1);
+    return more;
+}
+func Main() -> Void {
+    let ids: Array<Int> = [];
+    var rows: Rows = Rows(ids, 0);
+    rows = Two(rows, 6);
+    rows = Two(rows, 8);
+    Log(rows.ids[3]);
+}

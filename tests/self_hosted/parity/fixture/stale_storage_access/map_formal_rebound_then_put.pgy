@@ -1,0 +1,10 @@
+// refused direct MIR storage is reached through a name after its backing was grown or released under another
+func Take(inout to: HashMap<String, Int>, from: HashMap<String, Int>) -> Void { to = from; }
+func Main() -> Void {
+    var a: HashMap<String, Int> = MapNew();
+    var b: HashMap<String, Int> = MapNew();
+    MapSet(b, "a", 1);
+    Take(a, b);
+    MapSet(a, "b", 4);
+    Log(MapGet(b, "a"));
+}

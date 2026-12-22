@@ -64,7 +64,8 @@ func DirectMirScalarProgramCLogicalRecordPreamble(
     ref target: CompilerTargetProjectionFact
 ) -> String {
     if !DirectMirScalarProgramLogicalRecordFactReady(fact) { Die("direct MIR logical record C fact is invalid"); }
-    var output: String = "";
+    let output_allocator: Allocator = AllocatorResult();
+    let output: TextBuilder = TextBuilderNew(4096);
     var row: Int = 0;
     while row < ArrayLength(fact.names) {
         let projection: DirectMirScalarProgramLogicalRecordTarget =
@@ -74,7 +75,7 @@ func DirectMirScalarProgramCLogicalRecordPreamble(
                 projection, CompilerTargetCpuCProjection()) {
             Die("direct MIR logical record C target is invalid");
         }
-        output = Concat(output, "#include <stdint.h>\ntypedef struct ${projection.c_type_name} {");
+        TextBuilderAppend(output, "#include <stdint.h>\ntypedef struct ${projection.c_type_name} {");
         var ordinal: Int = 0;
         while ordinal < fact.field_counts[row] {
             var field_type: String =
@@ -87,16 +88,15 @@ func DirectMirScalarProgramCLogicalRecordPreamble(
             if field_type == "" {
                 Die("direct MIR logical record C field type is invalid");
             }
-            output = Concat(output, " ${field_type} field_${ordinal};");
+            TextBuilderAppend(output, " ${field_type} field_${ordinal};");
             ordinal = ordinal + 1;
         }
-        output = Concat(output, Concat(
-            " } ", Concat(projection.c_type_name, ";\n")));
-        output = Concat(output, DirectMirScalarProgramCLogicalRecordReceiptAssertions(fact, row));
-        output = Concat(output,
-            DirectMirScalarProgramCLogicalRecordOptionDeclaration(
-                fact, row, projection.c_type_name));
+        TextBuilderAppend(output, " } ${projection.c_type_name};\n");
+        TextBuilderAppend(output, DirectMirScalarProgramCLogicalRecordReceiptAssertions(fact, row));
+        TextBuilderAppend(output, DirectMirScalarProgramCLogicalRecordOptionDeclaration(fact, row, projection.c_type_name));
         row = row + 1;
     }
-    return output;
+    let text: String = TextBuilderFinish(output, output_allocator);
+    AllocatorDestroy(output_allocator);
+    return text;
 }

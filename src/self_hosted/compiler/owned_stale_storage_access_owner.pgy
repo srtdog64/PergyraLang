@@ -1,0 +1,138 @@
+// Whether a routine reaches a backing after another name grew it. Growing an
+// Array or a map can move its backing, and the MIR copies storage only where
+// the front end asked for it, so every other name of the backing is stale
+// until it is written again. A text a Slice lent is not copied either, so its
+// Array may not release an element in place afterwards. Routines are taken callee first; a group that
+// calls itself repeats until its summaries settle.
+import "direct_mir/direct_mir_storage_flow_routine_owner.pgy";
+
+func DirectMirStorageFlowRunFor(ref plan: DirectMirScalarCfgGraphPlan) -> DirectMirStorageFlowRun {
+    var run: DirectMirStorageFlowRun = DirectMirStorageFlowRun(-1, -1, 0, [], [], [], [], 0, [], [], [], [], [], [], 0, 0,
+        [], [], 0, [], [], 0, -1, 0, [], [], [], [], -1, -1, [], -1);
+    var row: Int = 0;
+    while row < ArrayLength(plan.program.expressions.node_kinds) {
+        ArrayPush(run.node_values, 0); ArrayPush(run.site_tokens, -1);
+        row = row + 1;
+    }
+    row = 0;
+    while row < ArrayLength(plan.operation_kinds) { ArrayPush(run.site_tokens, -1); ArrayPush(run.retiring, false); row = row + 1; }
+    row = 0;
+    while row < ArrayLength(plan.program.collection_ownership.operation_ordinals) {
+        // An owned set (4) or an owned pop (5).
+        let operation: Int = plan.program.collection_ownership.operation_ordinals[row];
+        let effect: Int = plan.program.collection_ownership.operation_effect_kinds[row];
+        if effect == 4 || effect == 5 { ArraySet(run.retiring, operation, true); }
+        row = row + 1;
+    }
+    row = ArrayLength(plan.local_types) + ArrayLength(plan.routines.parameter_types);
+    while row > 0 { ArrayPush(run.names, -1); row = row - 1; }
+    return run;
+}
+
+func DirectMirStorageFlowSummariesFor(ref plan: DirectMirScalarCfgGraphPlan) -> DirectMirStorageFlowSummaries {
+    var summaries: DirectMirStorageFlowSummaries = DirectMirStorageFlowSummaries([], [], [], [], [], [], [], [], [], [], false);
+    var row: Int = 0;
+    while row < ArrayLength(plan.routines.parameter_counts) { ArrayPush(summaries.results, -1); row = row + 1; }
+    row = 0;
+    while row < ArrayLength(plan.routines.parameter_types) {
+        ArrayPush(summaries.exits, -1); ArrayPush(summaries.grown, -1); ArrayPush(summaries.reached, -1);
+        ArrayPush(summaries.lent, -1); ArrayPush(summaries.retired, -1);
+        row = row + 1;
+    }
+    return summaries;
+}
+
+func DirectMirStorageFlowRequire(ref plan: DirectMirScalarCfgGraphPlan, ref values: DirectMirStorageValues,
+    ref run: DirectMirStorageFlowRun) -> Void {
+    let routine: String = Concat(" in routine ", plan.routines.names[run.routine]);
+    if run.stale_position >= 0 {
+        Die(Concat(Concat("direct MIR storage is reached through a name after its backing was grown or released under another: operation=",
+            ToString(run.stale_position)), routine));
+    }
+    if run.unplaced_position >= 0 {
+        Die(Concat(Concat("direct MIR storage is written to a place no name leads to: operation=",
+            ToString(run.unplaced_position)), routine));
+    }
+    if run.lent_position >= 0 {
+        Die(Concat(Concat("direct MIR Array<String> element is released in place after a Slice lent it: operation=",
+            ToString(run.lent_position)), routine));
+    }
+    if values.cut { Die(Concat("direct MIR storage lies deeper than its flow is followed", routine)); }
+}
+
+// A `ref` formal lends its storage for the call, so an Array result may not
+// be that storage. A record result can name it: no exit of the caller then
+// releases the record's fields.
+func DirectMirStorageFlowResultLent(ref plan: DirectMirScalarCfgGraphPlan, ref values: DirectMirStorageValues,
+    ref run: DirectMirStorageFlowRun) -> Bool {
+    let type_name: String = plan.routines.return_types[run.routine];
+    if type_name != CompilerAbiLayoutArrayIntTypeName() && type_name != CompilerAbiLayoutArrayBoolTypeName() &&
+        type_name != CompilerAbiLayoutArrayStringTypeName() { return false; }
+    var item: Int = values.value_starts[run.result];
+    let end: Int = item + values.value_counts[run.result];
+    while item < end {
+        let token: Int = values.entry_tokens[values.items[item]];
+        item = item + 1;
+        if token >= DirectMirStorageTokenFormals() && token < run.first_born &&
+            plan.routines.parameter_carriages[run.first_parameter + token - DirectMirStorageTokenFormals()] == "readonly-ref" {
+            return true;
+        }
+    }
+    return false;
+}
+
+func DirectMirOwnedStaleStorageAccessRequire(ref plan: DirectMirScalarCfgGraphPlan) -> Void {
+    var program: DirectMirStorageShareProgram = DirectMirStorageShareProgramEmpty();
+    if !DirectMirStorageShareProgramFill(plan, program) { Die("direct MIR storage flow has no call order"); }
+    var shapes: DirectMirStorageShapes = DirectMirStorageShapes([], [], [], [], []);
+    var rows: HashMap<String, Int> = MapNew();
+    var carries: HashMap<String, Int> = MapNew();
+    var elements: HashMap<String, Int> = MapNew();
+    DirectMirStorageShapesFill(plan, shapes, rows, carries, elements);
+    var binding_shapes: Array<Int> = [];
+    var binding_elements: Array<Bool> = [];
+    var row: Int = 0;
+    while row < ArrayLength(plan.local_types) {
+        ArrayPush(binding_shapes, DirectMirStorageShapeOf(plan, plan.local_types[row], rows));
+        ArrayPush(binding_elements, DirectMirStorageElementsCarry(plan, plan.local_types[row], carries, elements));
+        row = row + 1;
+    }
+    row = 0;
+    while row < ArrayLength(plan.routines.parameter_types) {
+        ArrayPush(binding_shapes, DirectMirStorageShapeOf(plan, plan.routines.parameter_types[row], rows));
+        ArrayPush(binding_elements, DirectMirStorageElementsCarry(plan, plan.routines.parameter_types[row], carries, elements));
+        row = row + 1;
+    }
+    var values: DirectMirStorageValues = DirectMirStorageValuesEmpty();
+    var run: DirectMirStorageFlowRun = DirectMirStorageFlowRunFor(plan);
+    var summaries: DirectMirStorageFlowSummaries = DirectMirStorageFlowSummariesFor(plan);
+    var first: Int = 0;
+    while first < ArrayLength(program.order) {
+        var last: Int = first + 1;
+        while last < ArrayLength(program.order) &&
+            program.groups[program.order[last]] == program.groups[program.order[first]] { last = last + 1; }
+        var pass: Int = 0;
+        var again: Bool = true;
+        while again {
+            summaries.changed = false;
+            var member: Int = first;
+            while member < last {
+                DirectMirStorageFlowEnter(plan, program, values, run, program.order[member], binding_shapes, binding_elements);
+                if run.name_count > 0 || program.result_carries[run.routine] {
+                    DirectMirStorageFlowRoutine(plan, program, shapes, values, run, summaries);
+                    DirectMirStorageFlowSummarise(plan, values, run, summaries);
+                    DirectMirStorageFlowRequire(plan, values, run);
+                    if DirectMirStorageFlowResultLent(plan, values, run) {
+                        Die(Concat("owned array result has no fresh or transferred storage owner: a ref formal lends it in routine ",
+                            plan.routines.names[run.routine]));
+                    }
+                }
+                member = member + 1;
+            }
+            again = summaries.changed && program.recursive[program.order[first]];
+            pass = pass + 1;
+            if pass > 64 { Die(Concat("direct MIR storage flow does not settle in routine ", plan.routines.names[run.routine])); }
+        }
+        first = last;
+    }
+}

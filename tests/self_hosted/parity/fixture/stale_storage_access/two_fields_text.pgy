@@ -1,0 +1,12 @@
+// prints ab|ab
+struct Pair { first: Array<String>; second: Array<String>; }
+func Make() -> Pair {
+    var rows: Array<String> = [];
+    ArrayPushOwnedString(rows, Concat("a", "b"));
+    return Pair(rows, rows);
+}
+func Main() -> Void {
+    let pair: Pair = Make();
+    Log(pair.first[0]);
+    Log(pair.second[0]);
+}

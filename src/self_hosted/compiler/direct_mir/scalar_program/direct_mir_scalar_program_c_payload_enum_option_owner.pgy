@@ -70,13 +70,15 @@ func DirectMirScalarProgramCPayloadEnumOptionPreamble(
     return output;
 }
 
-func DirectMirScalarProgramCPayloadEnumOptionClone(
+// `signature` names the copy and its `input`; `copy_open` and `copy_close`
+// surround each text leaf with the call that gives it new storage.
+func DirectMirScalarProgramCPayloadEnumOptionCopy(
     ref enums: DirectMirScalarProgramReferencedEnumFact,
-    ref plan: DirectMirScalarProgramOptionEnumClonePlan, row: Int
+    ref plan: DirectMirScalarProgramOptionEnumClonePlan, row: Int,
+    signature: String, copy_open: String, copy_close: String
 ) -> String {
     let t: String = DirectMirScalarProgramCPayloadEnumOptionTypeNameAt(row);
-    var text: String = "static inline " + t + " " + t + "_clone(" + t +
-        " input, " + CompilerAbiLayoutRegionCValueType() + " *region) {\n";
+    var text: String = "static inline " + t + " " + signature + " {\n";
     text = text + "    if (!input.is_some) return " + t + "_none();\n";
     text = text + "    " + t + " out = {0};\n";
     text = text + "    out.is_some = true;\n    out.value.tag = input.value.tag;\n";
@@ -102,8 +104,7 @@ func DirectMirScalarProgramCPayloadEnumOptionClone(
                 index = parent;
             }
             field = member + field;
-            text = text + "        out" + field + " = pgy_region_string_concat(region, input" +
-                field + ", \"\");\n";
+            text = text + "        out" + field + " = " + copy_open + "input" + field + copy_close + ";\n";
             leaf = leaf + 1;
         }
         text = text + "        return out;\n";
@@ -125,7 +126,10 @@ func DirectMirScalarProgramCPayloadEnumOptionClonePreamble(
         let plan: DirectMirScalarProgramOptionEnumClonePlan =
             DirectMirScalarProgramOptionEnumClonePlanFromOwners(records, enums, row);
         if !plan.valid { Die("direct MIR Option Clone lacks an independent payload copy"); }
-        text = text + DirectMirScalarProgramCPayloadEnumOptionClone(enums, plan, row);
+        let t: String = DirectMirScalarProgramCPayloadEnumOptionTypeNameAt(row);
+        text = text + DirectMirScalarProgramCPayloadEnumOptionCopy(enums, plan, row,
+            t + "_clone(" + t + " input, " + CompilerAbiLayoutRegionCValueType() + " *region)",
+            "pgy_region_string_concat(region, ", ", \"\")");
         index = index + 1;
     }
     return text;

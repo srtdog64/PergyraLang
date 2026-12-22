@@ -1,0 +1,14 @@
+// prints 1|4
+// leaves 16/2
+func Pick(fallback: Array<Int>, fresh: Bool) -> Array<Int> {
+    if !fresh { return fallback; }
+    let made: Array<Int> = [7, 8, 9];
+    return made;
+}
+func Main() -> Void {
+    let base: Array<Int> = [1];
+    let kept: Array<Int> = Pick(base, false);
+    Log(ArrayLength(kept));
+    let made: Array<Int> = Pick(base, true);
+    Log(ArrayLength(made) + ArrayLength(base));
+}

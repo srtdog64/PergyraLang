@@ -1,0 +1,14 @@
+// prints a1|other
+// leaves 102/5
+func Pick(on: Bool) -> Array<String> {
+    var rows: Array<String> = [];
+    ArrayPushOwnedString(rows, Concat("a", "1"));
+    if on { return rows; }
+    let other: Array<String> = ["other"];
+    return other;
+}
+func Main() -> Void {
+    let a: Array<String> = Pick(true);
+    let b: Array<String> = Pick(false);
+    Log(a[0]); Log(b[0]);
+}

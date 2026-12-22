@@ -1,0 +1,10 @@
+// prints 2|4
+struct Rows { values: Array<Int>; }
+func Total(rows: Rows) -> Int { return ArrayLength(rows.values); }
+func Main() -> Void {
+    let values: Array<Int> = [1, 2];
+    let first: Rows = Rows(values);
+    Log(Total(first));
+    let second: Rows = Rows(values);
+    Log(Total(second) + ArrayLength(values));
+}

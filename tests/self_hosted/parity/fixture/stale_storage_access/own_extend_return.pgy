@@ -1,0 +1,17 @@
+// prints 11
+// leaves 16/1
+struct Seed { let label: String; let values: Array<Int>; }
+func Carry(own seed: Seed) -> Seed { return seed; }
+
+func Extended(own seed: Seed, value: Int) -> Seed {
+    var values: Array<Int> = seed.values;
+    ArrayPush(values, value); ArrayPush(values, value); ArrayPush(values, value);
+    return Seed(seed.label, values);
+}
+func Made() -> Seed {
+    let numbers: Array<Int> = [7];
+    let seed: Seed = Seed("made", numbers);
+    let first: Seed = Carry(seed);
+    return Extended(first, 4);
+}
+func Main() -> Void { let s: Seed = Made(); Log(s.values[0] + ArrayLength(s.values)); }

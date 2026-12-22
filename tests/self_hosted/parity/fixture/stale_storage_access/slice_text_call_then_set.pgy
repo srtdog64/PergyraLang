@@ -1,0 +1,17 @@
+// refused direct MIR Array<String> element is released in place after a Slice lent it
+// The callee returns a record that keeps the text its Slice formal lent.
+struct Row { name: String }
+func Pick(view: Slice<String>) -> Row { return Row { name: view[0] }; }
+func Hold(seed: Int) -> Int {
+    var names: Array<String> = [];
+    ArrayPush(names, ToString(seed));
+    ArrayPush(names, ToString(seed + 1));
+    let view: Slice<String> = names[0..2];
+    let row = Pick(view);
+    ArraySet(names, 0, ToString(99));
+    let filler = ToString(77);
+    Log(row.name);
+    Log(filler);
+    return 1;
+}
+func Main() -> Void { Log(Hold(5)); }

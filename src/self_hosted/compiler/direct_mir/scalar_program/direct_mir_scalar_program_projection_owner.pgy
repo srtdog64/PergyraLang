@@ -16,9 +16,7 @@ func CompileAdmittedDirectMirScalarProgramForTarget(
     own route: DirectMirScalarProgramRouteFact,
     target_projection: CompilerTargetProjectionFact
 ) -> CodegenRoutePayload {
-    return CompileAdmittedDirectMirScalarProgramForTargetObserved(
-        admitted, route, target_projection, false
-    );
+    return CompileAdmittedDirectMirScalarProgramForTargetObserved(admitted, route, target_projection, false);
 }
 
 func CompileAdmittedDirectMirScalarProgramForTargetObserved(
@@ -44,7 +42,10 @@ func CompileAdmittedDirectMirScalarProgramForTargetObserved(
         return CodegenRoutePayloadRefused(CodegenRouteRefusal(
             "scalar-program-route", "routine-admission", refusal));
     }
-    if !DirectMirScalarCfgGraphPlanReady(plan) {
+    // Admission verified the plan it sealed. The digest says this is still
+    // that plan; --verify-reuse replays the whole check.
+    if !DirectMirScalarCfgGraphPlanDigestMatches(plan, plan.digest) ||
+        (plan.program.logical_record.validation.verify_reuse && !DirectMirScalarCfgGraphPlanReady(plan)) {
         Die("direct MIR scalar program plan is invalid before projection");
     }
     DirectMirPressureStage(observe_pressure, "graph-plan:done");

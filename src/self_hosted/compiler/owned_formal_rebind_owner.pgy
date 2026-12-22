@@ -1,0 +1,149 @@
+// A whole new value stored into an `own` formal. The routine owns what the
+// formal held before the store, so the old value must have left it: the call
+// that builds the new value took the old one over. A callee that only reads
+// its formal takes nothing, and then the old storage would have no owner.
+import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy";
+import "direct_mir/direct_mir_array_storage_call_preservation_owner.pgy";
+import "owned_member_replacement_owner.pgy";
+import "../mir/local_ref_identity_owner.pgy";
+
+// The `own` formal a local row is the current value of, or -1.
+func DirectMirOwnedFormalRebindOrdinal(ref plan: DirectMirScalarCfgGraphPlan, local_row: Int) -> Int {
+    let local_ref: String = plan.local_ref_value_ids[local_row];
+    let routine: Int = DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, local_row);
+    if !StartsWith(local_ref, "parameter:") || routine < 0 { return -1; }
+    let ordinal: Int = SelfMirLocalRefParameterOrdinalForOwner(local_ref, plan.routines.source_syntax_ids[routine]);
+    if ordinal < 0 || ordinal >= plan.routines.parameter_counts[routine] ||
+        plan.routines.parameter_carriages[plan.routines.parameter_starts[routine] + ordinal] != "owner-handle" { return -1; }
+    return ordinal;
+}
+
+// The argument position at which the call at the root of `graph` is given
+// `local_row` whole, its only use there, or -1.
+func DirectMirOwnedFormalRebindArgument(ref plan: DirectMirScalarCfgGraphPlan, graph: Int, local_row: Int) -> Int {
+    if graph < 0 { return -1; }
+    let root: Int = plan.program.expressions.graph_roots[graph];
+    if plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprDirectCall() ||
+        DirectMirScalarProgramExpressionGraphLocalUseCount(plan.program.expressions, graph, local_row) != 1 { return -1; }
+    let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, root);
+    var ordinal: Int = 0;
+    while args.valid && ordinal < args.count {
+        let child: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, ordinal);
+        if plan.program.expressions.node_kinds[child] == DirectMirScalarProgramExprLocal() &&
+            plan.program.expressions.node_local_rows[child] == local_row { return ordinal; }
+        ordinal = ordinal + 1;
+    }
+    return -1;
+}
+
+func DirectMirOwnedFormalRebindReady(
+    ref plan: DirectMirScalarCfgGraphPlan, ref result_parameters: Array<Int>,
+    ref preserving: HashMap<String, Int>, operation: Int, local_row: Int
+) -> Bool {
+    if plan.operation_kinds[operation] != DirectMirScalarCfgOpExpressionDefinition() ||
+        DirectMirOwnedFormalRebindOrdinal(plan, local_row) < 0 ||
+        DirectMirArrayStoragePlainType(plan, plan.local_types[local_row], 0) { return true; }
+    let graph: Int = plan.program.operation_expression_rows[operation];
+    let argument: Int = DirectMirOwnedFormalRebindArgument(plan, graph, local_row);
+    if argument < 0 { return false; }
+    let callee: Int = plan.program.expressions.node_callable_rows[plan.program.expressions.graph_roots[graph]];
+    if callee < 0 || callee >= ArrayLength(result_parameters) || argument >= plan.routines.parameter_counts[callee] { return false; }
+    let formal: Int = plan.routines.parameter_starts[callee] + argument;
+    let carriage: String = plan.routines.parameter_carriages[formal];
+    return (carriage == "value" || carriage == "owner-handle") &&
+        (result_parameters[callee] == argument || !MapHas(preserving, ToString(formal)));
+}
+
+// Whether a call gives its own routine's formal on whole and binds the result
+// to it again. The formal is `own`, or taken by value and not left with the
+// caller, so no other owner releases it: what is not handed on only leaks.
+func DirectMirOwnedFormalRebindTaken(
+    ref plan: DirectMirScalarCfgGraphPlan, ref preserving: HashMap<String, Int>, graph: Int, target: Int, parameter: Int
+) -> Bool {
+    if target < 0 || DirectMirOwnedResultRebindSource(plan, graph, parameter) != target { return false; }
+    let routine: Int = DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, target);
+    if routine < 0 { return false; }
+    let ordinal: Int = SelfMirLocalRefParameterOrdinalForOwner(
+        plan.local_ref_value_ids[target], plan.routines.source_syntax_ids[routine]);
+    if ordinal < 0 || ordinal >= plan.routines.parameter_counts[routine] { return false; }
+    let formal: Int = plan.routines.parameter_starts[routine] + ordinal;
+    return plan.routines.parameter_carriages[formal] == "owner-handle" ||
+        (plan.routines.parameter_carriages[formal] == "value" && !MapHas(preserving, ToString(formal)));
+}
+
+func DirectMirOwnedFormalRebindRequire(
+    ref plan: DirectMirScalarCfgGraphPlan, ref result_parameters: Array<Int>,
+    ref preserving: HashMap<String, Int>, operation: Int, local_row: Int
+) -> Void {
+    if !DirectMirOwnedFormalRebindReady(plan, result_parameters, preserving, operation, local_row) {
+        Die("owned parameter replacement has no retirement proof: " + plan.local_types[local_row]);
+    }
+}
+
+// A routine that returns its `own` formal at every exit still hands it back
+// when each store into the formal came from a call that did the same.
+func DirectMirOwnedFormalRebindResults(ref plan: DirectMirScalarCfgGraphPlan, inout result_parameters: Array<Int>) -> Void {
+    var candidates: Array<Int> = [];
+    var ordinals: Array<Int> = [];
+    var locals: Array<Int> = [];
+    var routine: Int = 0;
+    while routine < ArrayLength(result_parameters) {
+        var local_row: Int = -1;
+        var same: Bool = result_parameters[routine] < 0;
+        var block: Int = plan.routines.block_starts[routine];
+        let end: Int = block + plan.routines.block_counts[routine];
+        while same && block < end {
+            let graph: Int = plan.program.block_return_expression_rows[block];
+            if graph >= 0 {
+                let root: Int = plan.program.expressions.graph_roots[graph];
+                let returned: Int = plan.program.expressions.node_local_rows[root];
+                same = plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprLocal() &&
+                    (local_row < 0 || returned == local_row);
+                local_row = returned;
+            }
+            block = block + 1;
+        }
+        if same && local_row >= 0 {
+            let ordinal: Int = DirectMirOwnedFormalRebindOrdinal(plan, local_row);
+            if ordinal >= 0 && plan.local_types[local_row] == plan.routines.return_types[routine] {
+                ArrayPush(candidates, routine); ArrayPush(ordinals, ordinal); ArrayPush(locals, local_row);
+            }
+        }
+        routine = routine + 1;
+    }
+    var changed: Bool = ArrayLength(candidates) > 0;
+    while changed {
+        changed = false;
+        var row: Int = 0;
+        while row < ArrayLength(candidates) {
+            routine = candidates[row];
+            if result_parameters[routine] < 0 && DirectMirOwnedFormalRebindsHandBack(
+                    plan, result_parameters, routine, locals[row]) {
+                ArraySet(result_parameters, routine, ordinals[row]);
+                changed = true;
+            }
+            row = row + 1;
+        }
+    }
+}
+
+func DirectMirOwnedFormalRebindsHandBack(
+    ref plan: DirectMirScalarCfgGraphPlan, ref result_parameters: Array<Int>, routine: Int, local_row: Int
+) -> Bool {
+    var operation: Int = plan.routines.operation_starts[routine];
+    let end: Int = operation + plan.routines.operation_counts[routine];
+    while operation < end {
+        let value: Int = plan.operation_result_values[operation];
+        let kind: Int = plan.operation_kinds[operation];
+        if value >= 0 && plan.value_local_rows[value] == local_row && kind != DirectMirScalarCfgOpPhiValue() {
+            let graph: Int = plan.program.operation_expression_rows[operation];
+            let argument: Int = DirectMirOwnedFormalRebindArgument(plan, graph, local_row);
+            if kind != DirectMirScalarCfgOpExpressionDefinition() || argument < 0 { return false; }
+            let callee: Int = plan.program.expressions.node_callable_rows[plan.program.expressions.graph_roots[graph]];
+            if callee < 0 || callee >= ArrayLength(result_parameters) || result_parameters[callee] != argument { return false; }
+        }
+        operation = operation + 1;
+    }
+    return true;
+}

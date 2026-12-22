@@ -1,0 +1,12 @@
+// prints 5|77
+// leaves 80/3
+// The record leaves with the text, and the Array's elements stay unreleased.
+struct Row { name: String }
+func Pick(view: Slice<String>) -> Row { return Row { name: view[0] }; }
+func Hold(seed: Int) -> Row {
+    var names: Array<String> = [];
+    ArrayPush(names, ToString(seed));
+    ArrayPush(names, ToString(seed + 1));
+    return Pick(names[0..2]);
+}
+func Main() -> Void { let row = Hold(5); let filler = ToString(77); Log(row.name); Log(filler); }

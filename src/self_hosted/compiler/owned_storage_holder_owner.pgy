@@ -91,8 +91,9 @@ func DirectMirOwnedHolderPlain(ref plan: DirectMirScalarCfgGraphPlan, type_name:
     return MapGet(plain_types, type_name) == 1;
 }
 
-// How the callee takes one argument: "value-observed" and "readonly-ref"
-// leave nothing behind, "value-result" is a place the callee may write.
+// How the callee takes one argument: "value-observed" leaves nothing behind,
+// "readonly-ref" at most in the result, "value-result" is a place the callee
+// may write.
 func DirectMirOwnedHolderCarriage(ref plan: DirectMirScalarCfgGraphPlan, node: Int, child: Int, ordinal: Int,
     routine: Int, graph: Int, ref preserving: HashMap<String, Int>) -> String {
     let callee: Int = plan.program.expressions.node_callable_rows[node];
@@ -151,6 +152,10 @@ func DirectMirOwnedHolderLeaves(ref plan: DirectMirScalarCfgGraphPlan, ref holde
                 hands_on = carriage == "value" || carriage == "owner-handle";
                 // A returned formal is the argument itself, fresh or not.
                 if callee < 0 || result_parameters[callee] != ordinal { via = callee; }
+                if carriage == "readonly-ref" {
+                    hands_on = !MapHas(preserving, ToString(plan.routines.parameter_starts[callee] + ordinal));
+                    via = callee;
+                }
             }
             if hands_on { ArrayPush(pending, child); ArrayPush(through, via); }
             ordinal = ordinal + 1;

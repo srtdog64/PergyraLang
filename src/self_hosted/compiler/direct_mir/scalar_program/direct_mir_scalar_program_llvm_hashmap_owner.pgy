@@ -4,7 +4,6 @@ import "../../owned_expression_temporary_owner.pgy";
 import "direct_mir_scalar_program_llvm_logical_record_readonly_ref_member_argument_owner.pgy";
 import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_llvm_type_owner.pgy";
-import "direct_mir_scalar_program_llvm_hashmap_cleanup_owner.pgy";
 
 func DirectMirScalarProgramLlvmHashMapExpressionAt(
     ref facts: DirectMirScalarProgramExpressionSet, ref routines: DirectMirScalarCfgRoutinePartitionFact,

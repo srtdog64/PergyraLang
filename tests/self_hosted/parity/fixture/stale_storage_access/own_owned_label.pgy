@@ -1,0 +1,8 @@
+// prints made
+struct Seed { let label: String; let values: Array<Int>; }
+func Carry(own seed: Seed) -> Seed { return seed; }
+func Main() -> Void {
+    let seed: Seed = Seed(Concat("ma", "de"), [7]);
+    let first: Seed = Carry(seed);
+    Log(first.label);
+}

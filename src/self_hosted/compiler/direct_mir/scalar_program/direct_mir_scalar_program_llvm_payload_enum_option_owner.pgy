@@ -103,7 +103,7 @@ func DirectMirScalarProgramLlvmPayloadEnumOptionPreamble(
 func DirectMirScalarProgramLlvmPayloadEnumOptionCloneVariant(
     ref enums: DirectMirScalarProgramReferencedEnumFact,
     ref plan: DirectMirScalarProgramOptionEnumClonePlan,
-    option_type: String, row: Int, ordinal: Int, concat_symbol: String
+    option_type: String, row: Int, ordinal: Int, copy_open: String, copy_close: String
 ) -> String {
     let variant: Int = enums.variant_starts[row] + ordinal;
     let key: String = ToString(ordinal);
@@ -132,8 +132,7 @@ func DirectMirScalarProgramLlvmPayloadEnumOptionCloneVariant(
         let copied: String = "%leaf.copy." + ToString(leaf);
         let written: String = "%updated." + ToString(leaf);
         text = text + "  " + read + " = extractvalue " + option_type + " %input, " + path + "\n";
-        text = text + "  " + copied + " = call ptr @" + concat_symbol +
-            "(ptr %region, ptr " + read + ", ptr @pgy.scalar.option.clone.empty)\n";
+        text = text + "  " + copied + " = call ptr " + copy_open + read + copy_close + "\n";
         text = text + "  " + written + " = insertvalue " + option_type + " " +
             value + ", ptr " + copied + ", " + path + "\n";
         value = written;
@@ -142,14 +141,15 @@ func DirectMirScalarProgramLlvmPayloadEnumOptionCloneVariant(
     return text + "  ret " + option_type + " " + value + "\n";
 }
 
-func DirectMirScalarProgramLlvmPayloadEnumOptionClone(
+// `signature` names the copy and its `%input`; `copy_open` and `copy_close`
+// surround each text leaf with the call that gives it new storage.
+func DirectMirScalarProgramLlvmPayloadEnumOptionCopy(
     ref enums: DirectMirScalarProgramReferencedEnumFact,
     ref plan: DirectMirScalarProgramOptionEnumClonePlan, row: Int,
-    concat_symbol: String
+    signature: String, copy_open: String, copy_close: String
 ) -> String {
     let t: String = DirectMirScalarProgramLlvmPayloadEnumOptionTypeNameAt(row);
-    let stem: String = "@" + Substring(t, 1, StringLength(t) - 1);
-    var text: String = "define internal " + t + " " + stem + ".clone(" + t + " %input, ptr %region) {\n";
+    var text: String = "define internal " + t + " " + signature + " {\n";
     text = text + "entry:\n  %present = extractvalue " + t + " %input, 0\n";
     text = text + "  br i1 %present, label %some, label %none\n";
     text = text + "none:\n  ret " + t + " zeroinitializer\n";
@@ -166,7 +166,7 @@ func DirectMirScalarProgramLlvmPayloadEnumOptionClone(
     ordinal = 0;
     while ordinal < enums.variant_counts[row] {
         text = text + DirectMirScalarProgramLlvmPayloadEnumOptionCloneVariant(
-            enums, plan, t, row, ordinal, concat_symbol);
+            enums, plan, t, row, ordinal, copy_open, copy_close);
         ordinal = ordinal + 1;
     }
     return text + "}\n";
@@ -188,7 +188,10 @@ func DirectMirScalarProgramLlvmPayloadEnumOptionClonePreamble(
         let plan: DirectMirScalarProgramOptionEnumClonePlan =
             DirectMirScalarProgramOptionEnumClonePlanFromOwners(records, enums, row);
         if !plan.valid { Die("direct MIR Option Clone lacks an independent payload copy"); }
-        text = text + DirectMirScalarProgramLlvmPayloadEnumOptionClone(enums, plan, row, concat_symbol);
+        let t: String = DirectMirScalarProgramLlvmPayloadEnumOptionTypeNameAt(row);
+        text = text + DirectMirScalarProgramLlvmPayloadEnumOptionCopy(enums, plan, row,
+            "@" + Substring(t, 1, StringLength(t) - 1) + ".clone(" + t + " %input, ptr %region)",
+            "@" + concat_symbol + "(ptr %region, ptr ", ", ptr @pgy.scalar.option.clone.empty)");
         index = index + 1;
     }
     return text;

@@ -1,0 +1,16 @@
+// prints 6|3
+// leaves 32/2
+struct Rows { ids: Array<Int>; starts: Array<Int>; }
+struct Cfg { rows: Rows; count: Int; }
+func Add(cfg: Cfg, id: Int) -> Cfg {
+    ArrayPush(cfg.rows.ids, id);
+    ArrayPush(cfg.rows.starts, ArrayLength(cfg.rows.ids));
+    cfg.count = ArrayLength(cfg.rows.ids) + cfg.count;
+    return cfg;
+}
+func Main() -> Void {
+    let a: Array<Int> = []; let b: Array<Int> = [];
+    var cfg: Cfg = Cfg(Rows(a, b), 0);
+    cfg = Add(cfg, 5); cfg = Add(cfg, 6); cfg = Add(cfg, 7);
+    Log(cfg.count); Log(cfg.rows.starts[2]);
+}

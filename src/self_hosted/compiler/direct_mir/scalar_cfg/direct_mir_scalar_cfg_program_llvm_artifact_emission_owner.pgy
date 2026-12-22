@@ -14,9 +14,6 @@ func DirectMirScalarCfgEmitProgramLlvm(
     int_line_format: String, string_line_format: String,
     target: CompilerTargetProjectionFact
 ) -> String {
-    if !DirectMirScalarCfgProgramExtensionReadyForPlan(plan) {
-        Die("direct MIR scalar CFG program LLVM projection is invalid");
-    }
     let int_size: Int = DirectMirScalarLlvmFormatByteCount(int_line_format);
     let string_size: Int =
         DirectMirScalarLlvmFormatByteCount(string_line_format);
@@ -113,6 +110,7 @@ func DirectMirScalarCfgEmitProgramLlvm(
     TextBuilderAppend(output,
         DirectMirScalarCfgStringLlvmConcatBlock(
             plan, runtime.string_concat, return_clone_required));
+    TextBuilderAppend(output, DirectMirScalarCfgReturnCopyLlvmPreamble(plan, lifetime.return_clones, runtime.string_concat));
     TextBuilderAppend(output,
         DirectMirScalarProgramLlvmBuiltinMaterialization(
             plan, runtime, formatted_print));

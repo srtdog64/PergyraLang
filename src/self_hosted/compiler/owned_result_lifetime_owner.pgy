@@ -195,7 +195,8 @@ func DirectMirOwnedResultLifetimesFromPlan(
     }
     routine = 0;
     while cloned_string_recipe >= 0 && routine < ArrayLength(fresh_returns) {
-        if !fresh_returns[routine] {
+        // Only a String result has a recipe; a copied enum has no caller release.
+        if !fresh_returns[routine] && plan.routines.return_types[routine] == CompilerAbiLayoutStringTypeName() {
             var block: Int = plan.routines.block_starts[routine];
             let end: Int = block + plan.routines.block_counts[routine];
             while block < end {

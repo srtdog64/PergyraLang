@@ -1,0 +1,28 @@
+// refused direct MIR storage is reached through a name after its backing was grown or released under another
+struct Rows {
+    var label: String;
+    var held: Array<Int>;
+}
+
+func Numbers(value: Int) -> Array<Int> {
+    var made: Array<Int> = [];
+    ArrayPush(made, value); ArrayPush(made, value + 1);
+    return made;
+}
+
+func Seed(value: Int) -> Rows {
+    let numbers: Array<Int> = Numbers(value);
+    return Rows(Concat("n", ToString(value)), numbers);
+}
+
+func Store(inout all: Array<Rows>, rows: Rows) -> Void {
+    ArrayPush(all, rows);
+}
+
+func Main() -> Void {
+    var all: Array<Rows> = [];
+    var rows: Rows = Seed(1);
+    Store(all, rows);
+    ArrayPush(rows.held, 5); ArrayPush(rows.held, 6); ArrayPush(rows.held, 7);
+    Log("${all[0].held[0]} ${rows.held[0]}");
+}

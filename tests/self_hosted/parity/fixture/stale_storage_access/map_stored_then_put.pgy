@@ -1,0 +1,12 @@
+// refused direct MIR storage is reached through a name after its backing was grown or released under another
+struct Index { rows: HashMap<String, Int>; }
+func Keep(inout to: Index, rows: HashMap<String, Int>) -> Void { to.rows = rows; }
+func Main() -> Void {
+    var values: HashMap<String, Int> = MapNew();
+    MapSet(values, "a", 1);
+    let empty: HashMap<String, Int> = MapNew();
+    var index: Index = Index(empty);
+    Keep(index, values);
+    MapSet(values, "b", 4);
+    Log(MapGet(index.rows, "a"));
+}

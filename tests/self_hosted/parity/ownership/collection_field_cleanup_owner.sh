@@ -19,8 +19,10 @@ flags=(-g -O0 -fwrapv -fno-strict-aliasing -fsanitize=address,undefined -fno-omi
 "$CLANG" "${PGY_SELFHOST_RUNTIME_C_COMPILE_FLAGS[@]}" "${flags[@]}" -c src/runtime/pgy_runtime_lib.c \
     -o "$work/runtime.o" >"$work/runtime.log" 2>&1 || { cat "$work/runtime.log" >&2; exit 1; }
 
+# check_output NAME OUTPUT [LEAK]: LEAK is LeakSanitizer's exact summary.
 check_output() {
-    local name="$1" base="$work/$1" backend
+    local name="$1" base="$work/$1" backend listed="${3:-}" leak lsan=use_stacks=0:use_registers=0
+    [[ -z "$listed" ]] || lsan="$lsan:exitcode=0"
     printf '%b\n' "$2" >"$base.expected"
     if [[ $name != loop_generation ]]; then
         "$PGY" --native-pipeline --backend=c "$cases/$name.pgy" -o "$base.native" \
@@ -40,10 +42,12 @@ check_output() {
         fi
         "$CLANG" "${flags[@]}" "${inputs[@]}" -lm -o "$base.$backend.exe" \
             >"$base.$backend.build" 2>&1 || { cat "$base.$backend.build" >&2; exit 1; }
-        ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 LSAN_OPTIONS=use_stacks=0:use_registers=0 \
+        ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 LSAN_OPTIONS="$lsan" \
             UBSAN_OPTIONS=halt_on_error=1 "$base.$backend.exe" 2>"$base.$backend.err" |
             tr -d '\r' >"$base.$backend.run" || { cat "$base.$backend.err" >&2; exit 1; }
         diff -u "$base.expected" "$base.$backend.run"
+        leak="$(sed -n -E 's/^SUMMARY: AddressSanitizer: ([0-9]+ byte.*)$/\1/p' "$base.$backend.err")"
+        [[ "$leak" == "$listed" ]] || { echo "$name $backend leak '$leak' differs from the listed '$listed'" >&2; exit 1; }
     done
     echo "[collection-field-cleanup] $name C and LLVM passed"
 }
@@ -151,6 +155,9 @@ refuse_source readonly 'Code: immutable_field_write'
 refuse_source shared_map 'Code: borrow_boundary_escape'
 refuse_source temporary 'Code: ast_artifact_invalid'
 refuse_source loop_carried 'Code: borrow_boundary_escape'
-refuse_projection discarded_owner 'collection field growth does not return its by-value owner'
-refuse_projection live_source 'collection field lacks an exclusive returned owner'
+# Nobody returns the grown field, so no exit releases it. The caller may not
+# read the field its callee may have moved.
+check_output discarded_owner 'put' '144 byte(s) leaked in 4 allocation(s).'
+refuse_projection discarded_owner_read 'storage is reached through a name after its backing was grown'
+refuse_projection live_source 'storage is reached through a name after its backing was grown'
 echo '[collection-field-cleanup] refusals preserved prior outputs'

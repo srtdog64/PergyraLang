@@ -11,7 +11,7 @@ import "direct_mir_scalar_cfg_local_emission_owner.pgy";
 import "direct_mir_scalar_cfg_string_c_materialization_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_builtin_materialization_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_string_collection_materialization_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_c_hashmap_cleanup_owner.pgy";
+import "../../owned_local_lifetime_owner.pgy";
 import "direct_mir_scalar_cfg_program_c_signature_owner.pgy";
 import "../../runtime_value_representation_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_option_result_preamble_owner.pgy";

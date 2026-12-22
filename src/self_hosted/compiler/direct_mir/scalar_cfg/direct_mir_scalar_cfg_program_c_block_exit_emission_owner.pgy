@@ -10,7 +10,7 @@ import "direct_mir_scalar_cfg_local_emission_owner.pgy";
 import "direct_mir_scalar_cfg_string_c_materialization_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_builtin_materialization_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_string_collection_materialization_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_c_hashmap_cleanup_owner.pgy";
+import "../../owned_local_lifetime_owner.pgy";
 import "direct_mir_scalar_cfg_program_c_signature_owner.pgy";
 import "../../runtime_value_representation_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_option_result_preamble_owner.pgy";
@@ -31,6 +31,7 @@ import "../../../mir/runtime_call_abi_fact_owner.pgy";
 import "../../../codegen/runtime_abi/host_io_runtime_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_scalar_value_result_owner.pgy";
 import "direct_mir_scalar_cfg_range_block_effect_owner.pgy";
+import "direct_mir_scalar_cfg_return_copy_projection_owner.pgy";
 
 func DirectMirScalarCfgProgramCBlockExit(
     ref plan: DirectMirScalarCfgGraphPlan,
@@ -75,22 +76,15 @@ func DirectMirScalarCfgProgramCBlockExit(
             plan.program.referenced_enum, plan.program.array_string_abi, array_string_projection);
         if return_type == "" { Die("direct MIR scalar C return has no admitted type"); }
         TextBuilderAppend(output, "    ${return_type} pgy_return_${block} = ");
-        let clone_return: Bool = lifetime.return_clones[return_row];
-        if clone_return {
-            if plan.routines.return_types[routine] !=
-                    CompilerAbiLayoutStringTypeName() ||
-                !CompilerRuntimeCallAbiStringConcatFactReady(
-                    runtime.string_concat) {
-                Die("owned String return normalization has no C ABI");
-            }
-            TextBuilderAppend(output, runtime.string_concat.symbol);
-            TextBuilderAppend(output, "(\"\", ");
-        }
-        TextBuilderAppend(output, DirectMirScalarProgramCExpressionAt(
+        var returned: String = DirectMirScalarProgramCExpressionAt(
             plan, plan.program.expressions, return_row, runtime,
             plan.program.logical_record, plan.program.referenced_enum,
-            plan.routines, routine, target, plan.program.array_string_abi, array_string_projection));
-        if clone_return { TextBuilderAppend(output, ")"); }
+            plan.routines, routine, target, plan.program.array_string_abi, array_string_projection);
+        if lifetime.return_clones[return_row] {
+            returned = DirectMirScalarCfgReturnCopyC(
+                plan, runtime.string_concat, plan.routines.return_types[routine], returned);
+        }
+        TextBuilderAppend(output, returned);
         TextBuilderAppend(output, ";\n");
         // The return value is computed before the deferred bodies run.
         TextBuilderAppend(output, deferred_text);

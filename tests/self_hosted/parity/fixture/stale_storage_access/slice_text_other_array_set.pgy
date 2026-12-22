@@ -1,0 +1,20 @@
+// prints 5|77|99|1
+// leaves 104/4
+// The set releases an element of another Array.
+struct Row { name: String }
+func Hold(seed: Int) -> Int {
+    var names: Array<String> = [];
+    ArrayPush(names, ToString(seed));
+    ArrayPush(names, ToString(seed + 1));
+    var others: Array<String> = [];
+    ArrayPush(others, ToString(8));
+    let view: Slice<String> = names[0..2];
+    let row = Row { name: view[0] };
+    ArraySet(others, 0, ToString(99));
+    let filler = ToString(77);
+    Log(row.name);
+    Log(filler);
+    Log(others[0]);
+    return 1;
+}
+func Main() -> Void { Log(Hold(5)); }

@@ -644,18 +644,12 @@ site = next(row for routine in document["routines"] for block in routine["blocks
 site["expr0_clone_sites"] = [site["expr0_graph"]["root"]]
 open(out, "w", encoding="utf-8").write(json.dumps(document, separators=(",", ":")))
 PY
-# The nested map write now reaches the field lifetime owner, which finds an
-# unproved competing use of the field; a record call result is not a place
-# the record Clone may read again. A record whose member path grows holds the
-# storage of a local the routine would release: an inout callee stored a
-# by-value argument into it, and the self-host lands no copy of the argument
-# yet (native copies it). Both direct backends ran it freeing that storage
-# twice before the release refused it.
+# The nested map write reads a map after another name grew it; a record call
+# result is not a place the record Clone may read again.
 for stem in local_copy_map_held_at_field_changed_landed_valid \
-    default_aggregate_move_cloned_growth_landed_valid inout_owned_param_input_return_moves_landed_valid; do
+    default_aggregate_move_cloned_growth_landed_valid; do
     case "$stem" in
-        local_copy_map_held_at_field_changed_landed_valid) expect='collection field has an unproved competing use' ;;
-        inout_owned_param_input_return_moves_landed_valid) expect='a member path of a record holding it may have grown it' ;;
+        local_copy_map_held_at_field_changed_landed_valid) expect='storage is reached through a name after its backing was grown' ;;
         *) expect='stage=record-clone-source' ;;
     esac
     cp "$ROOT_DIR/$FIXTURES/$stem.pgy" "$WORK_DIR/$stem.pgy"

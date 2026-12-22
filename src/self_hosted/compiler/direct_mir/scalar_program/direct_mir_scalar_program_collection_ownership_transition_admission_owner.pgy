@@ -5,7 +5,7 @@ import "direct_mir_scalar_program_collection_ownership_cfg_flow_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_program_graph_storage_owner.pgy";
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_collection_ownership_receipt_source_owner.pgy";
-import "direct_mir_scalar_program_collection_ownership_binding_local_owner.pgy";
+import "direct_mir_scalar_program_collection_ownership_unowned_local_owner.pgy";
 import "direct_mir_scalar_program_owned_collection_flow_owner.pgy";
 import "direct_mir_scalar_program_collection_ownership_final_claim_owner.pgy";
 import "direct_mir_scalar_program_collection_ownership_binding_move_owner.pgy";
@@ -123,7 +123,8 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
     var handoffs: Array<DirectMirCollectionOwnershipHandoff> = fact.handoffs;
     var receipt_operations: Array<Int> = fact.operation_ordinals;
     var receipt_effects: Array<Int> = fact.operation_effect_kinds; var receipt_sources: Array<Int> = fact.operation_receipt_sources;
-    var return_sources: Array<DirectMirCollectionOwnershipReturnSource> = fact.return_sources;
+    var return_sources: Array<DirectMirCollectionOwnershipReturnSource> = fact.return_sources; var unowned: Array<Int> = fact.unowned_locals;
+    DirectMirCollectionOwnershipUnownedLocalsAppend(index, storage, local_offset, local_offset + storage.routines.local_counts[routine], unowned);
     var cfg_rows: Array<Int> = [];
     // 1 where the row's owned flow issued the replacement of its definition.
     var flow_releases: Array<Int> = [];
@@ -498,6 +499,6 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
     }
     return DirectMirScalarProgramCollectionOwnershipTransitionFact(
         true, 0, routines, locals, bindings, states, exit_states, replacements, handed_off,
-        handoffs, return_sources, receipt_operations, receipt_effects, receipt_sources, ""
+        handoffs, return_sources, receipt_operations, receipt_effects, receipt_sources, unowned, ""
     );
 }

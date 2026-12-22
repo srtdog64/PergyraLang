@@ -1,34 +1,7 @@
-// LLVM release calls and declarations from the same fresh-local proof as C.
-import "direct_mir_scalar_program_hashmap_lifetime_owner.pgy";
+// One LLVM declaration for each collection release the lifetime plan makes.
+import "../../owned_local_lifetime_owner.pgy";
 import "../../../codegen/runtime_abi/hashmap_llvm_runtime_owner.pgy";
 import "../../owned_element_collection_release_owner.pgy";
-
-func DirectMirScalarProgramLlvmHashMapCleanup(
-    ref plan: DirectMirScalarCfgGraphPlan, routine: Int
-) -> String {
-    if !DirectMirScalarProgramHashMapLifetimeReadyForPlan(plan) {
-        Die("direct MIR LLVM HashMap lifetime is unproved");
-    }
-    var output: String = "";
-    let rows: Array<Int> = DirectMirScalarProgramHashMapLocalRows(plan);
-    var index: Int = 0;
-    while index < ArrayLength(rows) {
-        let local_row: Int = rows[index];
-        if DirectMirScalarCfgRoutinePartitionLocalOwner(
-                plan.routines, local_row) == routine &&
-            DirectMirScalarProgramHashMapLocalRequiresCleanup(
-                plan, local_row) {
-            let runtime: CollectionHashMapLlvmFact =
-                CollectionHashMapLlvmFactFromTypeName(plan.local_types[local_row]);
-            if !runtime.ok { Die("direct MIR LLVM HashMap cleanup ABI is missing"); }
-            output = output + "  call void @" +
-                CollectionHashMapLlvmDropFunction(runtime) +
-                "(ptr %pgy.local." + ToString(local_row) + ")\n";
-        }
-        index = index + 1;
-    }
-    return output;
-}
 
 func DirectMirScalarProgramLlvmCollectionCleanupDeclarations(
     ref release: DirectMirOwnedStorageReleasePlan

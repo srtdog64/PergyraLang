@@ -1,0 +1,11 @@
+// prints 5
+// leaves 32/1
+func Total(words: Slice<String>) -> Int {
+    var i: Int = 0; var n: Int = 0;
+    while i < ArrayLength(words) { n = n + StringLength(words[i]); i = i + 1; }
+    return n;
+}
+func Main() -> Void {
+    let words: Array<String> = ["a", "bcd", "ef"];
+    Log(Total(words.Slice(1, 2)));
+}

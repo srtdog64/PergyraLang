@@ -40,7 +40,8 @@ func DirectMirScalarProgramCLogicalRecordOptionPreamble(
             target, CompilerTargetCpuCProjection()) {
         Die("direct MIR logical-record Option C fact is invalid");
     }
-    var output: String = "";
+    let output_allocator: Allocator = AllocatorResult();
+    let output: TextBuilder = TextBuilderNew(4096);
     var row: Int = 0;
     while row < ArrayLength(fact.names) {
         let option_type: String = Concat(
@@ -49,23 +50,25 @@ func DirectMirScalarProgramCLogicalRecordOptionPreamble(
             fact, option_type);
         let payload: String = DirectMirScalarProgramCLogicalRecordTypeName(
             fact, fact.names[row]);
-        output = Concat(output, "static inline "); output = Concat(output, t);
-        output = Concat(output, Concat(" ", Concat(t, "_some(")));
-        output = Concat(output, Concat(payload, Concat(" value) { ", t)));
-        output = Concat(output,
+        TextBuilderAppend(output, "static inline "); TextBuilderAppend(output, t);
+        TextBuilderAppend(output, Concat(" ", Concat(t, "_some(")));
+        TextBuilderAppend(output, Concat(payload, Concat(" value) { ", t)));
+        TextBuilderAppend(output,
             " out = {true, value}; return out; }\n");
-        output = Concat(output, "static inline "); output = Concat(output, t);
-        output = Concat(output, Concat(" ", Concat(t, "_none(void) { ")));
-        output = Concat(output, Concat(t,
+        TextBuilderAppend(output, "static inline "); TextBuilderAppend(output, t);
+        TextBuilderAppend(output, Concat(" ", Concat(t, "_none(void) { ")));
+        TextBuilderAppend(output, Concat(t,
             " out = {0}; return out; }\n"));
-        output = Concat(output, Concat("static inline bool ", t));
-        output = Concat(output, Concat("_is_some(", Concat(t,
+        TextBuilderAppend(output, Concat("static inline bool ", t));
+        TextBuilderAppend(output, Concat("_is_some(", Concat(t,
             " value) { return value.is_some; }\n")));
-        output = Concat(output, Concat("static inline ", payload));
-        output = Concat(output, Concat(" ", Concat(t, "_unwrap(")));
-        output = Concat(output, Concat(t,
+        TextBuilderAppend(output, Concat("static inline ", payload));
+        TextBuilderAppend(output, Concat(" ", Concat(t, "_unwrap(")));
+        TextBuilderAppend(output, Concat(t,
             " value) { if (!value.is_some) abort(); return value.value; }\n"));
         row = row + 1;
     }
-    return output;
+    let text: String = TextBuilderFinish(output, output_allocator);
+    AllocatorDestroy(output_allocator);
+    return text;
 }

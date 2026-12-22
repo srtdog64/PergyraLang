@@ -19,6 +19,7 @@ import "../direct_mir_identity_cell_projection_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_callable_parameter_policy_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_payload_free_enum_result_projection_owner.pgy";
 import "../../../codegen/runtime_abi/host_io_runtime_owner.pgy";
+import "../../../codegen/runtime_abi/slice_runtime_owner.pgy";
 
 func DirectMirScalarCfgProgramCType(type_name: String, int_c_type: String,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
@@ -40,10 +41,10 @@ func DirectMirScalarCfgProgramCType(type_name: String, int_c_type: String,
     if type_name == CompilerAbiLayoutBoolTypeName() { return "bool"; }
     if type_name == CompilerAbiLayoutStringTypeName() { return CompilerAbiLayoutStringCValueType(); }
     if type_name == CompilerAbiLayoutSliceIntTypeName() {
-        return CompilerAbiLayoutSliceIntCValueType();
+        return SliceRuntimeCTypeName("Int");
     }
     if type_name == CompilerAbiLayoutSliceStringTypeName() {
-        return CompilerAbiLayoutSliceStringCValueType();
+        return SliceRuntimeCTypeName("String");
     }
     if type_name == CompilerAbiLayoutArrayIntTypeName() {
         return CompilerAbiLayoutArrayIntCValueType();

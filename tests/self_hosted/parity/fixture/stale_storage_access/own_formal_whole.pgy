@@ -1,0 +1,9 @@
+// prints 7
+func Keep(own rows: Array<Int>) -> Array<Int> { return rows; }
+struct Seed { let values: Array<Int>; }
+func Made() -> Seed {
+    let numbers: Array<Int> = [7];
+    let kept: Array<Int> = Keep(numbers);
+    return Seed(kept);
+}
+func Main() -> Void { let s: Seed = Made(); Log(s.values[0]); }

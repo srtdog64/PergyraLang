@@ -44,6 +44,27 @@ func DirectMirArrayStringElementRead(
         expressions.node_local_rows[source] == row;
 }
 
+// Whether operand `ordinal` of `node` is a text the node only observes or
+// copies, so that a loan of it ends there.
+func DirectMirStringLoanEndsAt(ref expressions: DirectMirScalarProgramExpressionSet, node: Int, ordinal: Int) -> Bool {
+    let kind: Int = expressions.node_kinds[node];
+    if kind == DirectMirScalarProgramExprStringLength() ||
+        kind == DirectMirScalarProgramExprStringContains() ||
+        kind == DirectMirScalarProgramExprStringIndexOf() ||
+        kind == DirectMirScalarProgramExprEqualString() ||
+        kind == DirectMirScalarProgramExprNotEqualString() ||
+        kind == DirectMirScalarProgramExprLessString() ||
+        kind == DirectMirScalarProgramExprLessEqualString() ||
+        kind == DirectMirScalarProgramExprGreaterString() ||
+        kind == DirectMirScalarProgramExprGreaterEqualString() ||
+        kind == DirectMirScalarProgramExprToStringString() ||
+        kind == DirectMirScalarProgramExprRegionConcatString() ||
+        DirectMirScalarProgramFreshStringExpressionKind(kind) { return true; }
+    return ordinal == 1 && (kind == DirectMirScalarProgramExprArrayStringPushOwned() ||
+        (kind == DirectMirScalarProgramExprRuntimeValueCall() &&
+         CompilerRuntimeValueCallCopiesStringArgument(expressions.node_runtime_call_abi_ids[node], 1)));
+}
+
 // An element read is a loan of the local's text. Inside one expression it
 // may only be observed or copied (a length, a comparison, a search, a fresh
 // String built from it, an owned push that copies it) or written by a Log.
@@ -62,19 +83,7 @@ func DirectMirArrayStringElementLoanLeavesStatement(
     if node >= end { return false; }
     node = start;
     while node < end {
-        let kind: Int = expressions.node_kinds[node];
-        let observer: Bool = kind == DirectMirScalarProgramExprStringLength() ||
-            kind == DirectMirScalarProgramExprStringContains() ||
-            kind == DirectMirScalarProgramExprStringIndexOf() ||
-            kind == DirectMirScalarProgramExprEqualString() ||
-            kind == DirectMirScalarProgramExprNotEqualString() ||
-            kind == DirectMirScalarProgramExprLessString() ||
-            kind == DirectMirScalarProgramExprLessEqualString() ||
-            kind == DirectMirScalarProgramExprGreaterString() ||
-            kind == DirectMirScalarProgramExprGreaterEqualString() ||
-            kind == DirectMirScalarProgramExprToStringString() ||
-            kind == DirectMirScalarProgramExprRegionConcatString() ||
-            DirectMirScalarProgramFreshStringExpressionKind(kind);
+        let observer: Bool = DirectMirStringLoanEndsAt(expressions, node, 0);
         let arguments: DirectMirScalarProgramArgumentView =
             DirectMirScalarProgramArgumentViewFromNode(expressions, node);
         if !arguments.valid { return true; }
@@ -84,13 +93,10 @@ func DirectMirArrayStringElementLoanLeavesStatement(
                     DirectMirScalarProgramArgumentViewAt(expressions, arguments, ordinal), row, formal) { return true; }
             ordinal = ordinal + 1;
         }
-        let copied_right: Bool = kind == DirectMirScalarProgramExprArrayStringPushOwned() ||
-            (kind == DirectMirScalarProgramExprRuntimeValueCall() &&
-             CompilerRuntimeValueCallCopiesStringArgument(expressions.node_runtime_call_abi_ids[node], 1));
         if !observer && DirectMirArrayStringElementRead(expressions, expressions.node_lefts[node], row, formal) {
             return true;
         }
-        if !observer && !copied_right &&
+        if !DirectMirStringLoanEndsAt(expressions, node, 1) &&
             DirectMirArrayStringElementRead(expressions, expressions.node_rights[node], row, formal) { return true; }
         node = node + 1;
     }

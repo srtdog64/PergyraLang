@@ -218,6 +218,16 @@ func DirectMirOwnedPayloadEnumCallSourcesReady(
     return true;
 }
 
+// Whether a formal of this enum type can take its payload over. The
+// self-hosted front end writes no flow summary; such a formal only borrows,
+// and what the argument holds stays with whoever built it.
+func DirectMirOwnedPayloadEnumFormalTakes(ref plan: DirectMirScalarCfgGraphPlan, parameter: Int) -> Bool {
+    let mask: Int = plan.routines.parameter_flow_masks[parameter];
+    return plan.routines.parameter_carriages[parameter] == "owner-handle" ||
+        (plan.routines.parameter_carriages[parameter] == "value" && mask >= 0 &&
+            (mask > 1 || plan.routines.parameter_array_preserved[parameter] == 0));
+}
+
 func DirectMirOwnedPayloadEnumParameterRecipesFromPlan(
     ref plan: DirectMirScalarCfgGraphPlan,
     inout release: DirectMirOwnedStorageReleasePlan
@@ -229,7 +239,8 @@ func DirectMirOwnedPayloadEnumParameterRecipesFromPlan(
     var parameter: Int = 0;
     while parameter < ArrayLength(plan.routines.parameter_types) {
         ArrayPush(recipes, -1);
-        if DirectMirScalarProgramPayloadEnumTypeReady(
+        if DirectMirOwnedPayloadEnumFormalTakes(plan, parameter) &&
+            DirectMirScalarProgramPayloadEnumTypeReady(
                 plan.program.referenced_enum,
                 plan.routines.parameter_types[parameter]) {
             let type_name: String =
@@ -266,30 +277,14 @@ func DirectMirOwnedPayloadEnumConsumingFromPlan(
     var consuming: Array<Bool> = [];
     var parameter: Int = 0;
     while parameter < ArrayLength(plan.routines.parameter_types) {
-        var consumes: Bool = false;
-        if recipes[parameter] >= 0 {
-            let carriage: String =
-                plan.routines.parameter_carriages[parameter];
-            if carriage == "owner-handle" {
-                consumes = true;
-            } else if carriage == "value" {
-                let mask: Int = plan.routines.parameter_flow_masks[parameter];
-                let preserved: Int =
-                    plan.routines.parameter_array_preserved[parameter];
-                if mask < 0 || preserved < 0 {
-                    return DirectMirOwnedPayloadEnumConsumingFact(
-                        "a by-value payload-enum formal has no parameter flow summary: parameter_row=${parameter} type=" +
-                        plan.routines.parameter_types[parameter], consuming);
-                }
-                consumes = mask > 1 || preserved == 0;
-            } else if carriage != "readonly-ref" &&
-                    carriage != "value-result" {
-                return DirectMirOwnedPayloadEnumConsumingFact(
-                    "a payload-enum formal has an unsupported carriage: parameter_row=${parameter} carriage=" + carriage,
-                    consuming);
-            }
+        let carriage: String = plan.routines.parameter_carriages[parameter];
+        if carriage != "owner-handle" && carriage != "value" && carriage != "readonly-ref" && carriage != "value-result" &&
+            DirectMirScalarProgramPayloadEnumTypeReady(plan.program.referenced_enum, plan.routines.parameter_types[parameter]) {
+            return DirectMirOwnedPayloadEnumConsumingFact(
+                "a payload-enum formal has an unsupported carriage: parameter_row=${parameter} carriage=" + carriage,
+                consuming);
         }
-        ArrayPush(consuming, consumes);
+        ArrayPush(consuming, recipes[parameter] >= 0);
         parameter = parameter + 1;
     }
     if !DirectMirOwnedPayloadEnumCallSourcesReady(plan, consuming) {
@@ -408,7 +403,7 @@ func DirectMirOwnedPayloadEnumCleanupFromPlan(
 }
 
 func DirectMirOwnedPayloadEnumParameterLifetimeFromPlan(
-    ref plan: DirectMirScalarCfgGraphPlan,
+    ref plan: DirectMirScalarCfgGraphPlan, ref lent_formals: Array<Int>,
     inout release: DirectMirOwnedStorageReleasePlan
 ) -> DirectMirOwnedPayloadEnumParameterLifetimeFact {
     let recipes: DirectMirOwnedPayloadEnumParameterRecipeFact =
@@ -421,6 +416,13 @@ func DirectMirOwnedPayloadEnumParameterLifetimeFromPlan(
         DirectMirOwnedPayloadEnumConsumingFromPlan(plan, recipes.recipes);
     if consuming.refusal != "" {
         return DirectMirOwnedPayloadEnumParameterLifetimeInvalid(consuming.refusal);
+    }
+    // The cell keeps what it lends; a formal that takes it would free it.
+    for lent in lent_formals {
+        if consuming.consuming[lent] {
+            return DirectMirOwnedPayloadEnumParameterLifetimeInvalid(
+                "a payload-enum formal takes the payload a cell only lends: parameter_row=" + ToString(lent));
+        }
     }
     return DirectMirOwnedPayloadEnumCleanupFromPlan(
         plan, consuming.consuming, recipes.recipes);

@@ -1,0 +1,18 @@
+// prints 1|5!|77|1
+// leaves 83/4
+// Every use of the lent text copies or measures it, so nothing keeps it.
+struct Row { name: String }
+func Hold(seed: Int) -> Int {
+    var names: Array<String> = [];
+    ArrayPush(names, ToString(seed));
+    ArrayPush(names, ToString(seed + 1));
+    let view: Slice<String> = names[0..2];
+    let row = Row { name: Concat(view[0], "!") };
+    if view[1] == "6" { Log(StringLength(view[0])); }
+    ArraySet(names, 0, ToString(99));
+    let filler = ToString(77);
+    Log(row.name);
+    Log(filler);
+    return 1;
+}
+func Main() -> Void { Log(Hold(5)); }

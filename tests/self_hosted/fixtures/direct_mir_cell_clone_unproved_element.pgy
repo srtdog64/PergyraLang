@@ -1,0 +1,38 @@
+// A returned Array would carry an element that still names the frame's copy.
+struct Receipt {
+    let path: String;
+    let line: Int;
+}
+
+enum Outcome {
+    Done(Receipt),
+    Skipped,
+}
+
+subject Worker {
+    var outcome: Option<Outcome>;
+    action Run(self, path: String) -> Bool {
+        self.outcome = Some(Done(Receipt(Concat(path, ".c"), 7)));
+        return true;
+    }
+}
+
+func Collect(path: String) -> Array<Receipt> {
+    let worker = Worker(None);
+    let completed: Bool = worker.Run(path);
+    let copied = Clone(worker);
+    var receipts: Array<Receipt> = [];
+    if completed && IsSome(copied.outcome) {
+        let outcome: Outcome = UnwrapOption(copied.outcome);
+        match outcome {
+            case Done(receipt): ArrayPush(receipts, receipt);
+            case Skipped: ArrayPush(receipts, Receipt("skipped", 0));
+        }
+    }
+    return receipts;
+}
+
+func Main() -> Void {
+    let receipts: Array<Receipt> = Collect("a");
+    Log(receipts[0].path);
+}

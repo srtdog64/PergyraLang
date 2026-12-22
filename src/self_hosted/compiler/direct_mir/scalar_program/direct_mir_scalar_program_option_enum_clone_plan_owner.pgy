@@ -90,6 +90,18 @@ func DirectMirScalarProgramOptionEnumClonePlanFromOwners(
     return DirectMirScalarProgramOptionEnumClonePlan(true, starts, counts, leaves, parents, ordinals);
 }
 
+// The enum row of a payload enum, or of an Option of one, whose only storage
+// is text, or -1. Its deep copy is known, so a loan of it can be copied whole.
+func DirectMirScalarProgramTextEnumRow(
+    ref records: DirectMirScalarProgramLogicalRecordFact,
+    ref enums: DirectMirScalarProgramReferencedEnumFact, type_name: String
+) -> Int {
+    var row: Int = DirectMirScalarProgramPayloadEnumOptionRow(enums, type_name);
+    if row < 0 { row = DirectMirScalarProgramReferencedEnumRow(enums, type_name); }
+    if row < 0 || !DirectMirScalarProgramOptionEnumClonePlanFromOwners(records, enums, row).valid { return -1; }
+    return row;
+}
+
 func DirectMirScalarProgramOptionEnumCloneRows(
     ref expressions: DirectMirScalarProgramExpressionSet,
     ref enums: DirectMirScalarProgramReferencedEnumFact

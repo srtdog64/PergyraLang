@@ -31,6 +31,8 @@ struct DirectMirScalarProgramCollectionOwnershipTransitionFact {
     // The source binding a producer receipt names for the operation's value,
     // 0 when it names none: then the producer asked for a backend copy.
     let operation_receipt_sources: Array<Int>;
+    // Locals whose producer row names no owner of their elements.
+    let unowned_locals: Array<Int>;
     // Why an invalid fact was refused; empty on a valid fact.
     let refusal: String;
 }
@@ -45,7 +47,7 @@ func DirectMirCollectionOwnershipTransitionUnsealed(
     let operations: Array<Int> = []; let effects: Array<Int> = [];
     return DirectMirScalarProgramCollectionOwnershipTransitionFact(
         valid, 0, routines, locals, bindings, states, [], states, states,
-        [], [], operations, effects, effects, refusal
+        [], [], operations, effects, effects, [], refusal
     );
 }
 
@@ -76,7 +78,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionFactDigest(
     hash = DirectMirCollectionOwnershipReturnSourceDigest(hash, fact.return_sources);
     hash = DirectMirScalarCfgHashInts(hash, fact.operation_ordinals);
     hash = DirectMirScalarCfgHashInts(hash, fact.operation_effect_kinds);
-    hash = DirectMirScalarCfgHashInts(hash, fact.operation_receipt_sources);
+    hash = DirectMirScalarCfgHashInts(DirectMirScalarCfgHashInts(hash, fact.operation_receipt_sources), fact.unowned_locals);
     return DirectMirCfgBoundedDigest(
         DirectMirCollectionOwnershipExitDigest(hash, fact.exit_states));
 }
@@ -90,7 +92,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionFactWithDigest(
         fact.routine_ordinals, fact.local_rows,
         fact.binding_syntax_ids, fact.terminal_states, fact.exit_states, fact.replacement_modes,
         fact.handed_off, fact.handoffs, fact.return_sources, fact.operation_ordinals, fact.operation_effect_kinds,
-        fact.operation_receipt_sources, fact.refusal
+        fact.operation_receipt_sources, fact.unowned_locals, fact.refusal
     );
 }
 

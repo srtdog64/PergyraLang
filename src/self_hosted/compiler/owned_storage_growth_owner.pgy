@@ -1,17 +1,22 @@
-// Growing an Array may move its backing. The place that grew it names the new
+// Growing an Array or a map may move its backing. The place that grew it names the new
 // one; every other place that shared the old one is stale, and its release
 // would end storage the growth already ended.
 import "owned_storage_holder_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_array_mutation_kind_owner.pgy";
+import "direct_mir/direct_mir_storage_flow_expression_owner.pgy";
 
 struct DirectMirOwnedGrowths {
-    // Growths to follow: the place that grew and the type of what it grew.
+    // Growths to follow: the place that names the new backing or -1, a place
+    // that named the old one, and the type of what grew.
     var nodes: Array<Int>;
+    var olds: Array<Int>;
     var types: Array<String>;
     var seen: HashMap<String, Int>;
-    // Per node: the callers' places a formal's growth is a growth of.
+    // Per formal: the callers' places it was handed, each with the place that
+    // takes the call's result, -1 when none does, or -2 for an inout formal.
     var firsts: Array<Int>;
     var places: Array<Int>;
+    var heirs: Array<Int>;
     var nexts: Array<Int>;
     // Per node: the last growth whose new backing it names, and the last one
     // whose walk back reached it.
@@ -19,16 +24,30 @@ struct DirectMirOwnedGrowths {
     var walked: Array<Int>;
 }
 
-func DirectMirOwnedGrowthAdd(inout growths: DirectMirOwnedGrowths, node: Int, type_name: String) -> Void {
-    let key: String = Concat(ToString(node), Concat(":", type_name));
+func DirectMirOwnedGrowthAdd(inout growths: DirectMirOwnedGrowths, node: Int, old: Int, type_name: String) -> Void {
+    let key: String = Concat(ToString(node), Concat(":", Concat(ToString(old), Concat(":", type_name))));
     if MapHas(growths.seen, key) { return; }
     MapSet(growths.seen, key, 1);
-    ArrayPush(growths.nodes, node); ArrayPush(growths.types, type_name);
+    ArrayPush(growths.nodes, node); ArrayPush(growths.olds, old); ArrayPush(growths.types, type_name);
 }
 
-func DirectMirOwnedGrowthPlace(inout growths: DirectMirOwnedGrowths, formal: Int, place: Int) -> Void {
-    ArrayPush(growths.places, place); ArrayPush(growths.nexts, growths.firsts[formal]);
+func DirectMirOwnedGrowthPlace(inout growths: DirectMirOwnedGrowths, formal: Int, place: Int, heir: Int) -> Void {
+    ArrayPush(growths.places, place); ArrayPush(growths.heirs, heir); ArrayPush(growths.nexts, growths.firsts[formal]);
     ArraySet(growths.firsts, formal, ArrayLength(growths.places) - 1);
+}
+
+// A formal's growth is one of every place its callers handed it. An inout
+// place names what the formal names: the new backing, or the old one when
+// the formal went `stale`. A place handed by value names the old one.
+func DirectMirOwnedGrowthHandBack(inout growths: DirectMirOwnedGrowths, formal: Int, type_name: String, stale: Bool) -> Void {
+    var row: Int = growths.firsts[formal];
+    while row >= 0 {
+        let place: Int = growths.places[row];
+        var heir: Int = growths.heirs[row];
+        if heir == 0 - 2 { heir = place; if stale { heir = 0 - 1; } }
+        DirectMirOwnedGrowthAdd(growths, heir, place, type_name);
+        row = growths.nexts[row];
+    }
 }
 
 // Whether a value of `type_name` may hold a `grown` Array. A type this walk
@@ -62,12 +81,13 @@ func DirectMirOwnedGrowthHeldBy(ref plan: DirectMirScalarCfgGraphPlan, type_name
 }
 
 // The growths the program writes itself, and which caller places each
-// formal's growth reaches: an inout argument, or the local bound to the
-// result of a callee that returns the formal.
+// formal's growth reaches. The result of a call that is the whole value of
+// an operation, or that a chain of formals hands on to it, is the
+// operation's target.
 func DirectMirOwnedGrowthsFromPlan(ref plan: DirectMirScalarCfgGraphPlan, ref holders: DirectMirOwnedHolders,
     ref result_parameters: Array<Int>, ref preserving: HashMap<String, Int>) -> DirectMirOwnedGrowths {
     let seen: HashMap<String, Int> = MapNew();
-    var growths: DirectMirOwnedGrowths = DirectMirOwnedGrowths([], [], seen, [], [], [], [], []);
+    var growths: DirectMirOwnedGrowths = DirectMirOwnedGrowths([], [], [], seen, [], [], [], [], [], []);
     var plain_types: HashMap<String, Int> = MapNew();
     var routines: Array<Int> = [];
     DirectMirExpressionGraphRoutineOwnersFill(plan, routines);
@@ -76,6 +96,8 @@ func DirectMirOwnedGrowthsFromPlan(ref plan: DirectMirScalarCfgGraphPlan, ref ho
         ArrayPush(growths.firsts, -1); ArrayPush(growths.current, -1); ArrayPush(growths.walked, -1);
         node = node + 1;
     }
+    var heirs: Array<Int> = [];
+    while ArrayLength(heirs) < ArrayLength(plan.program.expressions.node_kinds) { ArrayPush(heirs, -1); }
     var operation: Int = 0;
     while operation < ArrayLength(plan.operation_kinds) {
         let kind: Int = plan.operation_kinds[operation];
@@ -84,12 +106,12 @@ func DirectMirOwnedGrowthsFromPlan(ref plan: DirectMirScalarCfgGraphPlan, ref ho
             var value: Int = plan.program.expressions.graph_roots[graph];
             let target: Int = DirectMirOwnedHolderOperationTarget(plan, holders, routines[graph], operation);
             if DirectMirScalarProgramArrayPushKind(kind) || kind == DirectMirScalarCfgOpArrayStringValueResultPush() {
-                DirectMirOwnedGrowthAdd(growths, target, Concat("Array<", Concat(plan.program.expressions.node_types[value], ">")));
+                DirectMirOwnedGrowthAdd(growths, target, target, Concat("Array<", Concat(plan.program.expressions.node_types[value], ">")));
             } else if target >= 0 && target != DirectMirOwnedHolderOutside(plan) {
                 while value >= 0 && plan.program.expressions.node_kinds[value] == DirectMirScalarProgramExprDirectCall() {
+                    ArraySet(heirs, value, target);
                     let callee: Int = plan.program.expressions.node_callable_rows[value];
                     if callee < 0 || result_parameters[callee] < 0 { break; }
-                    DirectMirOwnedGrowthPlace(growths, DirectMirOwnedHolderFormal(plan, callee, result_parameters[callee]), target);
                     let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, value);
                     value = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, result_parameters[callee]);
                 }
@@ -103,15 +125,25 @@ func DirectMirOwnedGrowthsFromPlan(ref plan: DirectMirScalarCfgGraphPlan, ref ho
         let end: Int = node + plan.program.expressions.graph_counts[graph];
         while node < end && routines[graph] >= 0 {
             let callee: Int = plan.program.expressions.node_callable_rows[node];
+            if DirectMirStorageFlowGrowingKind(plan.program.expressions.node_kinds[node]) {
+                let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+                let grown: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, 0);
+                var places: Array<Int> = []; var givers: Array<Int> = [];
+                DirectMirOwnedHolderLeaves(plan, holders, result_parameters, preserving, plain_types, routines[graph], graph, grown, places, givers);
+                for place in places { DirectMirOwnedGrowthAdd(growths, place, place, plan.program.expressions.node_types[grown]); }
+            }
             if plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprDirectCall() && callee >= 0 {
                 let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
                 var ordinal: Int = 0;
                 while ordinal < operands.count {
-                    if plan.routines.parameter_carriages[plan.routines.parameter_starts[callee] + ordinal] == "value-result" {
+                    let carriage: String = plan.routines.parameter_carriages[plan.routines.parameter_starts[callee] + ordinal];
+                    if carriage != "readonly-ref" {
+                        var heir: Int = heirs[node];
+                        if carriage == "value-result" { heir = 0 - 2; }
                         var leaves: Array<Int> = []; var callees: Array<Int> = [];
                         DirectMirOwnedHolderLeaves(plan, holders, result_parameters, preserving, plain_types, routines[graph], graph,
                             DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, ordinal), leaves, callees);
-                        for leaf in leaves { DirectMirOwnedGrowthPlace(growths, DirectMirOwnedHolderFormal(plan, callee, ordinal), leaf); }
+                        for leaf in leaves { DirectMirOwnedGrowthPlace(growths, DirectMirOwnedHolderFormal(plan, callee, ordinal), leaf, heir); }
                     }
                     ordinal = ordinal + 1;
                 }
@@ -129,14 +161,18 @@ func DirectMirOwnedGrowthsFromPlan(ref plan: DirectMirScalarCfgGraphPlan, ref ho
 func DirectMirOwnedGrowthStale(ref plan: DirectMirScalarCfgGraphPlan, ref holders: DirectMirOwnedHolders, ref cuts: Array<Bool>,
     inout growths: DirectMirOwnedGrowths, growth: Int, inout memo: HashMap<String, Int>, inout stale: Array<Bool>) -> Void {
     let grown: Int = growths.nodes[growth];
+    let old: Int = growths.olds[growth];
     let type_name: String = Concat("", growths.types[growth]);
-    var pending: Array<Int> = [grown];
-    ArraySet(growths.current, grown, growth);
+    var pending: Array<Int> = [];
+    if grown >= 0 {
+        ArrayPush(pending, grown);
+        ArraySet(growths.current, grown, growth); ArraySet(growths.walked, grown, growth);
+    }
     var row: Int = 0;
     while row < ArrayLength(pending) {
         let node: Int = pending[row];
         row = row + 1;
-        if node != grown && node >= ArrayLength(plan.local_types) { DirectMirOwnedGrowthAdd(growths, node, type_name); }
+        if node != grown && node >= ArrayLength(plan.local_types) { DirectMirOwnedGrowthAdd(growths, node, node, type_name); }
         var edge: Int = holders.firsts_out[node];
         while edge >= 0 {
             let target: Int = holders.targets[edge];
@@ -147,8 +183,12 @@ func DirectMirOwnedGrowthStale(ref plan: DirectMirScalarCfgGraphPlan, ref holder
             edge = holders.nexts_out[edge];
         }
     }
-    pending = [grown];
-    ArraySet(growths.walked, grown, growth);
+    pending = [old];
+    if growths.current[old] != growth {
+        ArraySet(stale, old, true);
+        if old >= ArrayLength(plan.local_types) { DirectMirOwnedGrowthHandBack(growths, old, type_name, true); }
+    }
+    ArraySet(growths.walked, old, growth);
     row = 0;
     while row < ArrayLength(pending) {
         let node: Int = pending[row];
@@ -165,7 +205,10 @@ func DirectMirOwnedGrowthStale(ref plan: DirectMirScalarCfgGraphPlan, ref holder
                     DirectMirOwnedHeldEdgeOpen(holders, cuts, edge) &&
                     DirectMirOwnedGrowthHeldBy(plan, DirectMirOwnedHolderNodeType(plan, next), type_name, memo, 0) {
                     ArraySet(growths.walked, next, growth); ArrayPush(pending, next);
-                    if growths.current[next] != growth { ArraySet(stale, next, true); }
+                    if growths.current[next] != growth {
+                        ArraySet(stale, next, true);
+                        if next >= ArrayLength(plan.local_types) { DirectMirOwnedGrowthHandBack(growths, next, type_name, true); }
+                    }
                 }
                 if lane == 1 { edge = holders.nexts_out[edge]; } else { edge = holders.nexts_in[edge]; }
             }
@@ -183,11 +226,10 @@ func DirectMirOwnedGrownStale(ref plan: DirectMirScalarCfgGraphPlan, ref holders
     var row: Int = 0;
     while row < ArrayLength(growths.nodes) {
         DirectMirOwnedGrowthStale(plan, holders, cuts, growths, row, memo, stale);
+        let node: Int = growths.nodes[row];
         let type_name: String = Concat("", growths.types[row]);
-        var place: Int = growths.firsts[growths.nodes[row]];
-        while place >= 0 {
-            DirectMirOwnedGrowthAdd(growths, growths.places[place], type_name);
-            place = growths.nexts[place];
+        if node >= ArrayLength(plan.local_types) && node < DirectMirOwnedHolderReturn(plan) {
+            DirectMirOwnedGrowthHandBack(growths, node, type_name, false);
         }
         row = row + 1;
     }

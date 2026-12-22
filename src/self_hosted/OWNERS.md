@@ -4621,12 +4621,20 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_hashmap_owner.pgy`
   -- MIR-blind C projection of normalized HashMap calls plus the exact runtime
   value specialization and key-snapshot bridge reached by those calls.
-- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_hashmap_lifetime_owner.pgy`,
-  `direct_mir_scalar_program_hashmap_expression_location_owner.pgy`,
-  `direct_mir_scalar_program_c_hashmap_cleanup_owner.pgy`, and
-  `direct_mir_scalar_program_llvm_hashmap_cleanup_owner.pgy` -- prove one fresh
-  entrypoint-local MapNew owner with no parameter, return, alias, or opaque
-  escape, then select exactly one target release on every normal exit.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_hashmap_expression_location_owner.pgy`
+  -- the operation or block exit that evaluates one expression row.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_hashmap_write_owner.pgy`
+  and `direct_mir_scalar_program_llvm_hashmap_cleanup_owner.pgy` -- the place
+  a map operation may write, and the LLVM declarations of the collection
+  releases. Whether an exit releases a map local is
+  `owned_local_lifetime_owner.pgy`'s answer.
+- `src/self_hosted/compiler/owned_stale_storage_access_owner.pgy` with
+  `direct_mir/direct_mir_storage_value_owner.pgy`,
+  `direct_mir_storage_shape_owner.pgy`, `direct_mir_storage_flow_state_owner.pgy`,
+  `direct_mir_storage_flow_expression_owner.pgy`, and
+  `direct_mir_storage_flow_routine_owner.pgy` -- what each name of a routine
+  holds at each point, one summary per routine for its callers, and the
+  refusal of a program that reaches a backing after another name grew it.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_c_emission_owner.pgy`
   -- MIR-blind range-driven C program rendering. One routine renderer serves
   entrypoint and callable; it never reopens admitted MIR.

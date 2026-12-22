@@ -268,5 +268,5 @@ func DirectMirOwnedHeldReleasesWithdraw(ref plan: DirectMirScalarCfgGraphPlan, r
         block = block + 1;
     }
     ArrayPush(starts, ArrayLength(bindings));
-    return DirectMirLocalArrayExitPlan(starts, bindings, kept_recipes);
+    return DirectMirLocalArrayExitPlan(starts, bindings, kept_recipes, Clone(array_exits.held_replacements));
 }

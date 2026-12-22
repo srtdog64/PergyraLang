@@ -139,7 +139,9 @@ func DirectMirOwnedStorageRecipe(ref plan: DirectMirScalarCfgGraphPlan,
     if kind == DirectMirScalarProgramExprDirectCall() {
         let callee: Int = plan.program.expressions.node_callable_rows[node];
         if callee < 0 || callee >= ArrayLength(result_recipes) { return -1; }
-        if result_recipes[callee] >= 0 {
+        // A callee that hands back its formal owns what the argument owned,
+        // which a formal's type does not tell: the argument is read below.
+        if result_recipes[callee] >= 0 && result_parameter_ordinals[callee] < 0 {
             if !DirectMirOwnedLocalFreshOrigin(origins, node) {
                 return DirectMirOwnedStorageRecipeAliasCovered();
             }

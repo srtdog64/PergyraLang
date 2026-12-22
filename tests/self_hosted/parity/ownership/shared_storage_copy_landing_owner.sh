@@ -7,8 +7,7 @@
 #   argument the callee grows that the caller uses again is copied where the
 #   call takes it (decision 2026-10-22); the round-trip C route emits the
 #   copy, and the self-host MIR carries it, so the direct MIR LLVM route
-#   copies an Array argument as well. Direct MIR has no record copy: a record
-#   argument is refused there (today before its site is read).
+#   copies an Array or a record argument as well.
 # - A member initializer copied before growth carries the Clone at its
 #   exact MIR expression. Default C applies it and runs under ASan, and
 #   direct LLVM copies the record and runs it.
@@ -245,10 +244,9 @@ run() {
         fail "$name output drifted on $backend: $(cat "$WORK_DIR/$name-$backend.run")"
 }
 
-# The copies land on the round-trip C route. The direct MIR LLVM route copies
-# the Array argument the MIR copies and refuses the record argument.
+# The copies land on the round-trip C route and on the direct MIR LLVM route.
 run formal_member_grown c
-refuse formal_member_grown --emit-llvm ll "$DIRECT"
+run formal_member_grown llvm
 run inout_hand_off c
 run inout_hand_off llvm
 (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$WORK_REL/member_copy_grown.pgy" \
@@ -311,4 +309,4 @@ refuse array_member_store_grown --emit-llvm ll "$DIRECT"
 refuse field_store_ref_return --emit-llvm ll "$DIRECT"
 refuse copy_other_side_changed --emit-llvm ll "$DIRECT"
 
-echo "[$LABEL] PASS landed=3+2 refused=9+3 admitted=2x2+1 evidence=$WORK_REL"
+echo "[$LABEL] PASS landed=3+3 refused=9+2 admitted=2x2+1 evidence=$WORK_REL"

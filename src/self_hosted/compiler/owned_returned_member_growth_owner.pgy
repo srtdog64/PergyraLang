@@ -281,7 +281,10 @@ func DirectMirOwnedGrownArgumentReleased(ref plan: DirectMirScalarCfgGraphPlan, 
     ref local_recipes: Array<Int>) -> Bool {
     let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, call);
     if !args.valid || ordinal < 0 || ordinal >= args.count { return true; }
-    let argument: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, ordinal);
+    var argument: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, ordinal);
+    while argument >= 0 && plan.program.expressions.node_kinds[argument] == DirectMirScalarProgramExprLogicalRecordMember() {
+        argument = plan.program.expressions.node_lefts[argument];
+    }
     if argument < 0 || plan.program.expressions.node_kinds[argument] != DirectMirScalarProgramExprLocal() { return true; }
     let row: Int = plan.program.expressions.node_local_rows[argument];
     return row < 0 || row >= ArrayLength(local_recipes) || local_recipes[row] >= 0;

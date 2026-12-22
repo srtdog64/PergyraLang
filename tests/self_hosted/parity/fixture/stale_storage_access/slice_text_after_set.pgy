@@ -1,0 +1,19 @@
+// prints 99|77|1
+// leaves 83/4
+// The set comes before the Slice reads the text.
+func Hold(seed: Int) -> Int {
+    var names: Array<String> = [];
+    ArrayPush(names, ToString(seed));
+    ArrayPush(names, ToString(seed + 1));
+    ArraySet(names, 0, ToString(99));
+    var kept: Array<String> = [];
+    if seed > 0 {
+        let view: Slice<String> = names[0..2];
+        ArrayPush(kept, view[0]);
+    }
+    let filler = ToString(77);
+    Log(kept[0]);
+    Log(filler);
+    return 1;
+}
+func Main() -> Void { Log(Hold(5)); }

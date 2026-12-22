@@ -45,8 +45,13 @@ func DirectMirRecordVariantArraySiblingMode(
     // element declaration is not enough to admit another caller drop recipe.
     if state != DirectMirCollectionOwnershipStateOwned() &&
         state != DirectMirCollectionOwnershipStateEmpty() { return 0; }
-    if DirectMirScalarProgramLocalArrayStorageShared(plan, routine, local_row, -1, block,
-        state == DirectMirCollectionOwnershipStateOwned()) { return 0; }
+    let owned: Bool = state == DirectMirCollectionOwnershipStateOwned();
+    var preserving: HashMap<String, Int> = MapNew();
+    if DirectMirScalarProgramLocalArrayStorageShared(plan, routine, local_row, preserving, -1, block, owned) {
+        // Only a call argument needs the whole-program proof.
+        preserving = DirectMirArrayStoragePreservingParameters(plan, true, false, true);
+        if DirectMirScalarProgramLocalArrayStorageShared(plan, routine, local_row, preserving, -1, block, owned) { return 0; }
+    }
     return DirectMirArrayStringExitRecipeMode(state);
 }
 

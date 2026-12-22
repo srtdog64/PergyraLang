@@ -1,0 +1,9 @@
+// prints 2
+struct Index { rows: HashMap<String, Int>; }
+func Main() -> Void {
+    var rows: HashMap<String, Int> = MapNew();
+    MapSet(rows, "a", 1);
+    let first: Index = Index(rows);
+    let second: Index = Index(rows);
+    Log(MapSize(first.rows) + MapSize(second.rows));
+}

@@ -1,0 +1,95 @@
+// A payload enum read from a copied subject lives as long as the frame that
+// made the copy. Callees may read it or hand it back, a later write to the
+// original leaves it alone, and a returned one is copied out of the frame.
+struct Receipt {
+    let schema: String;
+    let path: String;
+    let line: Int;
+}
+
+struct Failure {
+    let path: String;
+    let reason: String;
+}
+
+enum Outcome {
+    Done(Receipt),
+    Failed(Failure),
+    Skipped,
+}
+
+subject Worker {
+    var outcome: Option<Outcome>;
+    action Run(self, path: String, accepted: Bool) -> Bool {
+        if accepted {
+            self.outcome = Some(Done(Receipt("v1", Concat(path, ".c"), 7)));
+        } else {
+            self.outcome = Some(Failed(Failure(path, Concat("no ", path))));
+        }
+        return accepted;
+    }
+}
+
+func Rejected(path: String, reason: String) -> Outcome {
+    return Failed(Failure(path, reason));
+}
+
+func TextOf(outcome: Outcome) -> String {
+    match outcome {
+        case Done(receipt): return receipt.path;
+        case Failed(failure): return failure.reason;
+        case Skipped: return "skipped";
+    }
+}
+
+func Ready(outcome: Outcome, path: String) -> Bool {
+    match outcome {
+        case Done(receipt):
+            return receipt.schema == "v1" && receipt.path == Concat(path, ".c") && receipt.line == 7;
+        case Failed(failure): return false;
+        case Skipped: return false;
+    }
+}
+
+func Same(outcome: Outcome) -> Outcome {
+    return outcome;
+}
+
+func Compile(path: String, accepted: Bool) -> Outcome {
+    let worker = Worker(None);
+    let completed: Bool = worker.Run(path, accepted);
+    let copied = Clone(worker);
+    if !IsSome(copied.outcome) { return Rejected(path, "no outcome"); }
+    let outcome: Outcome = UnwrapOption(copied.outcome);
+    let replaced: Bool = worker.Run(Concat(path, path), !accepted);
+    if completed != Ready(outcome, path) || replaced == completed {
+        return Rejected(path, "disagrees");
+    }
+    Log(TextOf(outcome));
+    if accepted {
+        let again: Outcome = Same(outcome);
+        Log(TextOf(again));
+        return again;
+    }
+    return outcome;
+}
+
+func Last(path: String) -> Option<Outcome> {
+    let worker = Worker(None);
+    let completed: Bool = worker.Run(path, true);
+    if !completed { return None; }
+    let copied = Clone(worker);
+    return copied.outcome;
+}
+
+func Main() -> Void {
+    let kept: Outcome = Compile("a", true);
+    let other: Outcome = Compile("b", false);
+    Log(TextOf(kept));
+    Log(TextOf(other));
+    let last: Option<Outcome> = Last("z");
+    if IsSome(last) {
+        let found: Outcome = UnwrapOption(last);
+        Log(TextOf(found));
+    }
+}

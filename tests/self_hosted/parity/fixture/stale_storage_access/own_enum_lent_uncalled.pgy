@@ -1,0 +1,15 @@
+// prints 7
+// No caller can hand an `own` enum formal its value yet, so `Consume` is
+// only compiled here.
+enum Request { Named(String), Paired(String, Int) }
+func Weigh(ref request: Request) -> Int {
+    match request { case Named(t): return StringLength(t); case Paired(t, n): return StringLength(t) + n; }
+}
+func Consume(own request: Request) -> Int {
+    let first: Int = Weigh(request);
+    return first + Weigh(request);
+}
+func Main() -> Void {
+    let request: Request = Paired("abc", 4);
+    Log(Weigh(request));
+}

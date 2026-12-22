@@ -8,6 +8,7 @@ import "direct_mir_scalar_program_collection_clone_expression_kind_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_op_code_owner.pgy";
 import "../../../codegen/runtime_abi/collection_runtime_owner.pgy";
 import "direct_mir_scalar_program_array_string_storage_sharing_owner.pgy";
+import "direct_mir_scalar_program_collection_ownership_unowned_local_owner.pgy";
 import "direct_mir_scalar_program_owned_array_string_move_flow_owner.pgy";
 import "../../owned_member_replacement_owner.pgy";
 
@@ -110,6 +111,9 @@ struct DirectMirLocalArrayExitPlan {
     let starts: Array<Int>;
     let bindings: Array<Int>;
     let recipes: Array<Int>;
+    // Definitions that run again while another place still names what the
+    // previous run stored: that value stays unreleased.
+    let held_replacements: Array<Int>;
 }
 
 func DirectMirLocalArrayConstructorReturnBlock(
@@ -151,7 +155,7 @@ func DirectMirLocalArrayConstructorReturnBlock(
 // Decide lifetime once, before either target renders this routine's exits.
 func DirectMirScalarProgramArrayStringExitRule(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int, local_row: Int,
-    transferred: Bool, transfer_operation: Int
+    ref preserving: HashMap<String, Int>, transferred: Bool, transfer_operation: Int
 ) -> DirectMirLocalArrayExitRule {
     let transition: Int = DirectMirScalarProgramCollectionOwnershipTransitionRow(
         plan.program.collection_ownership, routine, local_row);
@@ -171,19 +175,20 @@ func DirectMirScalarProgramArrayStringExitRule(
         return_block = DirectMirLocalArrayConstructorReturnBlock(
             plan, routine, local_row, CompilerAbiLayoutArrayStringTypeName(), false);
         if return_block >= 0 {
+            // Without one owner at this exit, no exit releases the storage.
+            if state == DirectMirCollectionOwnershipStateUnknown() { return skip; }
             if !handed_off { Die("direct MIR Array<String> returned storage is missing its handoff"); }
             if !transferred || transfer_operation >= 0 || by_exit ||
-                state == DirectMirCollectionOwnershipStateUnknown() ||
                 DirectMirScalarProgramOwnedArrayStringMoveRetiresLocal(
                     plan.program.owned_array_string_move, routine, local_row) ||
                 DirectMirScalarProgramArrayStringHandedFormalStorage(plan, routine, local_row) ||
-                DirectMirScalarProgramLocalArrayStorageShared(plan, routine, local_row, -1, return_block,
+                DirectMirScalarProgramLocalArrayStorageShared(plan, routine, local_row, preserving, -1, return_block,
                     state == DirectMirCollectionOwnershipStateOwned()) {
-                Die("direct MIR Array<String> return handoff has no exclusive exit recipe");
+                return skip;
             }
             return DirectMirLocalArrayExitRule(local_row, DirectMirArrayStringExitRecipeMode(state), -1, return_block);
         }
-        if handed_off && return_block < -1 { Die("direct MIR Array<String> return handoff is ambiguous"); }
+        if handed_off && return_block < -1 { return skip; }
     }
     if by_exit && DirectMirScalarProgramOwnedArrayStringMoveRetiresLocal(
             plan.program.owned_array_string_move, routine, local_row) {
@@ -211,17 +216,21 @@ func DirectMirScalarProgramArrayStringExitRule(
     var mode: Int = DirectMirArrayStringExitRecipeMode(state);
     if transition < 0 {
         mode = DirectMirScalarProgramUnrowedArrayStringLocalMode(plan, routine, local_row);
+        // The producer names no owner of the elements: the storage stays.
         if mode == 0 {
-            Die("direct MIR Array<String> cleanup requires an admitted ownership row: routine=${routine} local=${local_row}");
+            if !DirectMirScalarProgramArrayStringLocalUnowned(plan.program.collection_ownership, local_row) {
+                Die(Concat("direct MIR Array<String> cleanup requires an admitted ownership row: routine=",
+                    Concat(ToString(routine), Concat(" local=", ToString(local_row)))));
+            }
+            return skip;
         }
     }
     if (mode > 0 || by_exit) && DirectMirScalarProgramArrayStringConstructorInput(plan, routine, local_row) {
         Die(Concat("direct MIR Array<String> constructor input has no hand-off fact: routine=",
             Concat(ToString(routine), Concat(" local=", ToString(local_row)))));
     }
-    if (mode > 0 || by_exit) && DirectMirScalarProgramLocalArrayStorageShared(plan, routine, local_row, transfer_operation, -1, false) {
-        Die(Concat("direct MIR Array<String> cleanup refuses storage another holder still has: routine=",
-            Concat(ToString(routine), Concat(" local=", ToString(local_row)))));
+    if (mode > 0 || by_exit) && DirectMirScalarProgramLocalArrayStorageShared(plan, routine, local_row, preserving, transfer_operation, -1, false) {
+        return skip;
     }
     if by_exit { return DirectMirLocalArrayExitRule(local_row, 0, transition, -1); }
     return DirectMirLocalArrayExitRule(local_row, mode, -1, -1);
@@ -235,7 +244,7 @@ func DirectMirArrayStringExitRecipeMode(state: Int) -> Int {
 }
 
 func DirectMirPlainLocalArrayExitRule(
-    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, local_row: Int, birth: Int
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, local_row: Int, ref preserving: HashMap<String, Int>, birth: Int
 ) -> DirectMirLocalArrayExitRule {
     let skip: DirectMirLocalArrayExitRule = DirectMirLocalArrayExitRule(local_row, 0, -1, -1);
     let graph: Int = plan.program.operation_expression_rows[birth];
@@ -250,21 +259,22 @@ func DirectMirPlainLocalArrayExitRule(
         plan, routine, local_row, plan.local_types[local_row], true);
     if returned == -1 { return skip; }
     if returned < 0 || DirectMirScalarProgramOperationInCycle(plan, birth, -1) ||
-        DirectMirScalarProgramLocalArrayStorageShared(plan, routine, local_row, -1, returned, false) {
-        Die("direct MIR plain Array return handoff has no exclusive exit recipe");
+        DirectMirScalarProgramLocalArrayStorageShared(plan, routine, local_row, preserving, -1, returned, false) {
+        return skip;
     }
     return DirectMirLocalArrayExitRule(local_row, mode, -1, returned);
 }
 
 func DirectMirLocalArrayExitPlanFromLifetime(
     ref plan: DirectMirScalarCfgGraphPlan, ref transferred: Array<Bool>,
-    ref definitions: Array<Int>, ref blocked: Array<Bool>, ref members: Array<DirectMirOwnedMemberReplacement>,
-    inout release: DirectMirOwnedStorageReleasePlan
+    ref definitions: Array<Int>, ref blocked: Array<Bool>, ref preserving: HashMap<String, Int>,
+    ref members: Array<DirectMirOwnedMemberReplacement>, inout release: DirectMirOwnedStorageReleasePlan
 ) -> DirectMirLocalArrayExitPlan {
     var starts: Array<Int> = [];
     var bindings: Array<Int> = [];
     var recipes: Array<Int> = [];
     let no_children: Array<Int> = [];
+    var held_replacements: Array<Int> = [];
     var recipes_by_mode: Array<Int> = [-1, -1, -1, -1, -1, -1, -1];
     var routine: Int = 0;
     while routine < ArrayLength(plan.routines.block_starts) {
@@ -279,14 +289,23 @@ func DirectMirLocalArrayExitPlanFromLifetime(
                 }
                 let operation: Int = DirectMirOwnedMemberReplacementTransfer(members, local_row);
                 let rule: DirectMirLocalArrayExitRule = DirectMirScalarProgramArrayStringExitRule(
-                    plan, routine, local_row, transferred[local_row], operation);
+                    plan, routine, local_row, preserving, transferred[local_row], operation);
                 if rule.mode > 0 || rule.by_exit >= 0 { ArrayPush(rules, rule); }
             } else if transferred[local_row] && !blocked[local_row] && definitions[local_row] >= 0 {
                 let rule: DirectMirLocalArrayExitRule = DirectMirPlainLocalArrayExitRule(
-                    plan, routine, local_row, definitions[local_row]);
+                    plan, routine, local_row, preserving, definitions[local_row]);
                 if rule.mode > 0 { ArrayPush(rules, rule); }
             }
             local_row = local_row + 1;
+        }
+        var operation: Int = plan.routines.operation_starts[routine];
+        let operation_end: Int = operation + plan.routines.operation_counts[routine];
+        while operation < operation_end {
+            let redefined: Int = DirectMirArrayStringRepeatedDefinition(plan, routine, operation);
+            if redefined >= 0 && DirectMirScalarProgramLocalArrayStorageShared(plan, routine, redefined, preserving, -1, -1, false) {
+                ArrayPush(held_replacements, operation);
+            }
+            operation = operation + 1;
         }
         var block: Int = plan.routines.block_starts[routine];
         let block_end: Int = block + plan.routines.block_counts[routine];
@@ -321,7 +340,7 @@ func DirectMirLocalArrayExitPlanFromLifetime(
         routine = routine + 1;
     }
     ArrayPush(starts, ArrayLength(bindings));
-    return DirectMirLocalArrayExitPlan(starts, bindings, recipes);
+    return DirectMirLocalArrayExitPlan(starts, bindings, recipes, held_replacements);
 }
 
 func DirectMirScalarProgramArrayStringLocalCleanupRequired(
@@ -341,6 +360,21 @@ func DirectMirScalarProgramArrayStringLocalCleanupRequired(
     }
     return !DirectMirScalarProgramOwnedArrayStringMoveRetiresLocal(
         plan.program.owned_array_string_move, routine, local_row);
+}
+
+// The Array<String> local whose previous value this operation would release
+// because it runs again, or -1.
+func DirectMirArrayStringRepeatedDefinition(ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int) -> Int {
+    if plan.operation_kinds[operation] != DirectMirScalarCfgOpExpressionDefinition() { return -1; }
+    let value: Int = plan.operation_result_values[operation];
+    if value < 0 || plan.value_types[value] != CompilerAbiLayoutArrayStringTypeName() { return -1; }
+    let local_row: Int = plan.value_local_rows[value];
+    if local_row < 0 { return -1; }
+    let transition: Int = DirectMirScalarProgramCollectionOwnershipTransitionRow(plan.program.collection_ownership, routine, local_row);
+    if transition < 0 { return -1; }
+    let mode: Int = plan.program.collection_ownership.replacement_modes[transition];
+    if (mode != 1 && mode != 2) || !DirectMirScalarProgramOperationInCycle(plan, operation, -1) { return -1; }
+    return local_row;
 }
 
 // A declaration may execute repeatedly. Its fresh RHS is evaluated before
@@ -363,19 +397,20 @@ func DirectMirScalarProgramArrayStringReplacementDropSymbol(
             DirectMirScalarCfgLocalRefValue() {
         return "";
     }
-    let graph: Int = plan.program.operation_expression_rows[operation];
-    let root: Int = plan.program.expressions.graph_roots[graph];
-    let literal: Bool = plan.program.expressions.node_kinds[root] ==
-        DirectMirScalarProgramExprArrayStringLiteral();
     let transition: Int = DirectMirScalarProgramCollectionOwnershipTransitionRow(
         plan.program.collection_ownership, routine, local_row);
-    // Any other definition is released only by the replacement its row's
-    // owned flow issued. With no row, the exit plan releases a local whose
-    // definitions are all fresh runtime results (unrowed mode 6); it owns
-    // every run's storage, so a definition that can overwrite an earlier
-    // run (it runs again, or the local has another definition) releases it.
-    if transition < 0 && !literal {
-        if DirectMirScalarProgramUnrowedArrayStringLocalMode(plan, routine, local_row) != 6 { return ""; }
+    // With a row, only the replacement its owned flow issued releases. With
+    // none, the exit plan releases a local whose one definition is a borrowed
+    // literal (unrowed mode 5) or whose definitions are all fresh runtime
+    // results (mode 6); it owns every run's storage, so a definition that can
+    // overwrite an earlier run (it runs again, or the local has another
+    // definition) releases it. What the exit plan leaves stays here as well.
+    if transition < 0 {
+        let unrowed: Int = DirectMirScalarProgramUnrowedArrayStringLocalMode(plan, routine, local_row);
+        if unrowed == 0 { return ""; }
+        if unrowed == 5 && !DirectMirScalarProgramArrayStringLocalUnowned(plan.program.collection_ownership, local_row) {
+            Die("direct MIR Array<String> replacement requires its admitted ownership row");
+        }
         var released: Bool = false;
         var binding: Int = 0;
         while binding < ArrayLength(exits.bindings) {
@@ -396,10 +431,8 @@ func DirectMirScalarProgramArrayStringReplacementDropSymbol(
         if !released || (definitions < 2 && !DirectMirScalarProgramOperationInCycle(plan, operation, -1)) {
             return "";
         }
+        if unrowed == 5 { return CollectionRuntimeCDropStorageFn(2); }
         return CollectionRuntimeCOwnedStringDropFn();
-    }
-    if transition < 0 {
-        Die("direct MIR Array<String> replacement requires its admitted ownership row");
     }
     if !DirectMirScalarProgramArrayStringLocalCleanupRequired(
             plan, routine, local_row, transition) {
@@ -408,10 +441,10 @@ func DirectMirScalarProgramArrayStringReplacementDropSymbol(
     let mode: Int = plan.program.collection_ownership.replacement_modes[transition];
     // A definition that runs again releases the storage of the previous run;
     // one that runs once releases the zero descriptor.
-    if (mode == 1 || mode == 2) &&
-        DirectMirScalarProgramOperationInCycle(plan, operation, -1) &&
-        DirectMirScalarProgramLocalArrayStorageShared(plan, routine, local_row, -1, -1, false) {
-        Die("direct MIR Array<String> replacement refuses storage another holder still has");
+    var held: Int = 0;
+    while held < ArrayLength(exits.held_replacements) {
+        if exits.held_replacements[held] == operation { return ""; }
+        held = held + 1;
     }
     if mode == 1 {
         return CollectionRuntimeCDropStorageFn(2);

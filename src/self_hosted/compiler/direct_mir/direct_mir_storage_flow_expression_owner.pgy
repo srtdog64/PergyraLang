@@ -1,0 +1,425 @@
+// What one expression's value holds, and what evaluating it does to the
+// names: reads reach backings, a growing builtin or call moves them, and a
+// callee's summary is applied at each call.
+import "direct_mir_storage_flow_state_owner.pgy";
+import "direct_mir_storage_share_routine_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_array_string_replacement_owner.pgy";
+
+func DirectMirStorageFlowSite(ref plan: DirectMirScalarCfgGraphPlan, operation: Int) -> Int {
+    return ArrayLength(plan.program.expressions.node_kinds) + operation;
+}
+
+// Builtins that may move or shorten the backing of their first operand.
+func DirectMirStorageFlowGrowingKind(kind: Int) -> Bool {
+    return kind == DirectMirScalarProgramExprArrayStringPushOwned() || kind == DirectMirScalarProgramExprMapSet() ||
+        kind == DirectMirScalarProgramExprMapRemove() || kind == DirectMirScalarProgramExprSetAdd() ||
+        kind == DirectMirScalarProgramExprSetRemove() || kind == DirectMirScalarProgramExprListPush() ||
+        kind == DirectMirScalarProgramExprListRemove() || kind == DirectMirScalarProgramExprQueuePush() ||
+        kind == DirectMirScalarProgramExprQueuePop() || kind == DirectMirScalarProgramExprQueuePopString();
+}
+
+// Reads of a header: its length, or whether a payload is present.
+func DirectMirStorageFlowHeaderKind(kind: Int) -> Bool {
+    return kind == DirectMirScalarProgramExprArrayStringLength() || kind == DirectMirScalarProgramExprIsSomeLogicalRecord() ||
+        kind == DirectMirScalarProgramExprIsSomePayloadEnum();
+}
+
+// The place an expression names: its path, with the name in `place_name`,
+// which is -1 for a value no name leads to.
+func DirectMirStorageFlowPlace(ref plan: DirectMirScalarCfgGraphPlan, ref program: DirectMirStorageShareProgram,
+    inout values: DirectMirStorageValues, inout run: DirectMirStorageFlowRun, node: Int) -> Int {
+    let kind: Int = plan.program.expressions.node_kinds[node];
+    if kind == DirectMirScalarProgramExprLocal() {
+        run.place_name = run.names[DirectMirStorageLocalBinding(plan, program, run.routine, plan.program.expressions.node_local_rows[node])];
+        return 0;
+    }
+    if kind == DirectMirScalarProgramExprParameter() {
+        run.place_name = run.names[DirectMirStorageFormalBinding(plan, run.routine, plan.program.expressions.node_parameter_ordinals[node])];
+        return 0;
+    }
+    var label: Int = DirectMirStorageShareLendingLabel(kind);
+    if DirectMirStorageMemberKind(kind) { label = plan.program.expressions.node_member_ordinals[node]; }
+    if label == -3 { run.place_name = -1; return 0; }
+    let whole: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions,
+        DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node), 0);
+    let above: Int = DirectMirStorageFlowPlace(plan, program, values, run, whole);
+    return DirectMirStoragePathStep(values, above, label);
+}
+
+// Whether a routine given a text can keep it: in its result, or in a place
+// of the caller it may write.
+func DirectMirStorageFlowCalleeKeepsText(ref plan: DirectMirScalarCfgGraphPlan, callee: Int) -> Bool {
+    if callee < 0 || (plan.routines.return_types[callee] != "Void" &&
+        !DirectMirArrayStoragePlainType(plan, plan.routines.return_types[callee], 0)) { return true; }
+    var formal: Int = plan.routines.parameter_starts[callee];
+    let end: Int = formal + plan.routines.parameter_counts[callee];
+    while formal < end {
+        let carriage: String = plan.routines.parameter_carriages[formal];
+        let text: Bool = plan.routines.parameter_types[formal] == CompilerAbiLayoutStringTypeName() && carriage == "value";
+        if carriage != "readonly-ref" && !text &&
+            !DirectMirArrayStoragePlainType(plan, plan.routines.parameter_types[formal], 0) { return true; }
+        formal = formal + 1;
+    }
+    return false;
+}
+
+// Whether the text `node` lends is used after its statement. Its reader may
+// observe or copy it; anything else keeps it. The front end copies such a
+// text when it was read through the Array itself, not through a Slice.
+func DirectMirStorageFlowTextKept(ref plan: DirectMirScalarCfgGraphPlan, ref run: DirectMirStorageFlowRun,
+    expression: Int, node: Int) -> Bool {
+    if node == plan.program.expressions.graph_roots[expression] {
+        if run.position >= ArrayLength(plan.operation_kinds) { return true; }
+        let kind: Int = plan.operation_kinds[run.position];
+        return kind != DirectMirScalarCfgOpExpressionLog() && kind != DirectMirScalarCfgOpExpressionStatement() &&
+            !DirectMirScalarProgramCollectionOwnershipOperationRequiresValueCopy(plan, run.position);
+    }
+    let end: Int = plan.program.expressions.graph_starts[expression] + plan.program.expressions.graph_counts[expression];
+    var reader: Int = node + 1;
+    while reader < end {
+        let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, reader);
+        var ordinal: Int = 0;
+        while ordinal < operands.count {
+            if DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, ordinal) == node {
+                // ToString of a String is its operand.
+                if plan.program.expressions.node_kinds[reader] == DirectMirScalarProgramExprToStringString() {
+                    return DirectMirStorageFlowTextKept(plan, run, expression, reader);
+                }
+                if plan.program.expressions.node_kinds[reader] == DirectMirScalarProgramExprDirectCall() {
+                    return DirectMirStorageFlowCalleeKeepsText(plan, plan.program.expressions.node_callable_rows[reader]);
+                }
+                return !DirectMirStringLoanEndsAt(plan.program.expressions, reader, ordinal);
+            }
+            ordinal = ordinal + 1;
+        }
+        reader = reader + 1;
+    }
+    return true;
+}
+
+func DirectMirStorageFlowPiece(inout run: DirectMirStorageFlowRun, path: Int, value: Int) -> Void {
+    if run.piece_count < ArrayLength(run.piece_paths) {
+        ArraySet(run.piece_paths, run.piece_count, path); ArraySet(run.piece_values, run.piece_count, value);
+    } else {
+        ArrayPush(run.piece_paths, path); ArrayPush(run.piece_values, value);
+    }
+    run.piece_count = run.piece_count + 1;
+}
+
+// `value` and the collected pieces, each at its place.
+func DirectMirStorageFlowPieced(inout values: DirectMirStorageValues, ref run: DirectMirStorageFlowRun, value: Int) -> Int {
+    if run.piece_count == 0 { return value; }
+    DirectMirStorageValueOpen(values);
+    DirectMirStorageValueAddAll(values, value);
+    var row: Int = 0;
+    while row < run.piece_count {
+        DirectMirStorageValueAddHeld(values, run.piece_paths[row], run.piece_values[row]);
+        row = row + 1;
+    }
+    return DirectMirStorageValueClose(values);
+}
+
+// Summary rows in the caller's terms: a formal is its argument, a birth of
+// the callee is a birth of this call.
+func DirectMirStorageFlowReturned(ref plan: DirectMirScalarCfgGraphPlan, inout values: DirectMirStorageValues,
+    inout run: DirectMirStorageFlowRun, ref summaries: DirectMirStorageFlowSummaries, node: Int, head: Int) -> Int {
+    let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+    let formals: Int = plan.routines.parameter_counts[plan.program.expressions.node_callable_rows[node]];
+    run.piece_count = 0;
+    var row: Int = head;
+    while row >= 0 {
+        let token: Int = summaries.row_tokens[row];
+        var held: Int = 0;
+        if token < DirectMirStorageTokenFormals() {
+            held = DirectMirStorageValueSingle(values, token);
+        } else if token - DirectMirStorageTokenFormals() < formals {
+            let operand: Int = DirectMirScalarProgramArgumentViewAt(
+                plan.program.expressions, operands, token - DirectMirStorageTokenFormals());
+            held = DirectMirStorageValuePart(values, run.node_values[operand], summaries.row_inners[row]);
+        } else {
+            let born: Int = DirectMirStorageFlowToken(run, node, token);
+            DirectMirStorageValueOpen(values);
+            DirectMirStorageValueAdd(values, DirectMirStorageEntry(values, 0, born, summaries.row_inners[row]));
+            held = DirectMirStorageValueClose(values);
+        }
+        if held > 0 { DirectMirStorageFlowPiece(run, summaries.row_ats[row], held); }
+        row = summaries.row_nexts[row];
+    }
+    return DirectMirStorageFlowPieced(values, run, 0);
+}
+
+// The callee reaches a part of another argument that shares what it grows.
+func DirectMirStorageFlowSiblingsReached(ref plan: DirectMirScalarCfgGraphPlan, inout values: DirectMirStorageValues,
+    inout run: DirectMirStorageFlowRun, ref summaries: DirectMirStorageFlowSummaries, node: Int, grown: Int) -> Void {
+    let first: Int = plan.routines.parameter_starts[plan.program.expressions.node_callable_rows[node]];
+    let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+    var ordinal: Int = 0;
+    while ordinal < operands.count && run.stale_position < 0 {
+        let head: Int = summaries.reached[first + ordinal];
+        let value: Int = run.node_values[DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, ordinal)];
+        var item: Int = values.value_starts[value];
+        let end: Int = item + values.value_counts[value];
+        if ordinal == grown || head < 0 { item = end; }
+        while item < end {
+            let entry: Int = values.items[item];
+            var covered: Int = DirectMirStorageFlowCovered(values, run, entry, 0);
+            while covered >= 0 {
+                let at: Int = DirectMirStorageFlowCoveredAt(values, run, entry, covered);
+                var row: Int = head;
+                while row >= 0 {
+                    if DirectMirStoragePathUnder(values, at, summaries.row_ats[row]) || (summaries.row_tokens[row] == 1 &&
+                            DirectMirStoragePathUnder(values, summaries.row_ats[row], at)) { run.stale_position = run.position; }
+                    row = summaries.row_nexts[row];
+                }
+                covered = DirectMirStorageFlowCovered(values, run, entry, covered + 1);
+            }
+            item = item + 1;
+        }
+        ordinal = ordinal + 1;
+    }
+}
+
+func DirectMirStorageFlowWrittenCarriage(carriage: String) -> Bool {
+    return carriage == "value-result" || carriage == "mutable-identity";
+}
+
+func DirectMirStorageFlowCall(ref plan: DirectMirScalarCfgGraphPlan, ref program: DirectMirStorageShareProgram,
+    ref shapes: DirectMirStorageShapes, inout values: DirectMirStorageValues, inout run: DirectMirStorageFlowRun,
+    inout summaries: DirectMirStorageFlowSummaries, node: Int) -> Int {
+    let callee: Int = plan.program.expressions.node_callable_rows[node];
+    let first: Int = plan.routines.parameter_starts[callee];
+    let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+    var ordinal: Int = 0;
+    while ordinal < operands.count {
+        let value: Int = run.node_values[DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, ordinal)];
+        var row: Int = summaries.reached[first + ordinal];
+        while row >= 0 && value > 0 {
+            DirectMirStorageFlowReach(values, run, summaries,
+                DirectMirStorageValuePart(values, value, summaries.row_ats[row]), summaries.row_tokens[row] == 1);
+            row = summaries.row_nexts[row];
+        }
+        ordinal = ordinal + 1;
+    }
+    ordinal = 0;
+    while ordinal < operands.count {
+        let operand: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, ordinal);
+        let value: Int = run.node_values[operand];
+        var row: Int = summaries.grown[first + ordinal];
+        while row >= 0 && value > 0 {
+            DirectMirStorageFlowCover(values, run, value, summaries.row_ats[row]);
+            DirectMirStorageFlowSiblingsReached(plan, values, run, summaries, node, ordinal);
+            var kept: Int = -1;
+            var path: Int = 0;
+            var stale: Int = DirectMirStorageTokenMoved();
+            if DirectMirStorageFlowWrittenCarriage(plan.routines.parameter_carriages[first + ordinal]) {
+                path = DirectMirStorageFlowPlace(plan, program, values, run, operand);
+                path = DirectMirStoragePathJoin(values, path, summaries.row_ats[row]);
+                kept = run.place_name;
+                if kept >= 0 { stale = DirectMirStorageTokenGrown(); }
+            }
+            DirectMirStorageFlowStale(values, run, summaries, kept, path, stale);
+            row = summaries.row_nexts[row];
+        }
+        ordinal = ordinal + 1;
+    }
+    ordinal = 0;
+    while ordinal < operands.count {
+        let value: Int = run.node_values[DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, ordinal)];
+        var row: Int = summaries.lent[first + ordinal];
+        while row >= 0 && value > 0 {
+            DirectMirStorageFlowLend(values, run, summaries, value, summaries.row_ats[row]);
+            row = summaries.row_nexts[row];
+        }
+        ordinal = ordinal + 1;
+    }
+    ordinal = 0;
+    while ordinal < operands.count {
+        let value: Int = run.node_values[DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, ordinal)];
+        var row: Int = summaries.retired[first + ordinal];
+        while row >= 0 && value > 0 {
+            DirectMirStorageFlowRetire(values, run, summaries, value, summaries.row_ats[row]);
+            row = summaries.row_nexts[row];
+        }
+        ordinal = ordinal + 1;
+    }
+    var result: Int = 0;
+    if program.node_carries[node] {
+        result = DirectMirStorageFlowReturned(plan, values, run, summaries, node, summaries.results[callee]);
+    }
+    ordinal = 0;
+    while ordinal < operands.count {
+        if summaries.exits[first + ordinal] >= 0 {
+            let left: Int = DirectMirStorageFlowReturned(plan, values, run, summaries, node, summaries.exits[first + ordinal]);
+            let path: Int = DirectMirStorageFlowPlace(plan, program, values, run,
+                DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, ordinal));
+            if run.place_name >= 0 { DirectMirStorageFlowStore(values, shapes, run, run.place_name, path, left); }
+        }
+        ordinal = ordinal + 1;
+    }
+    return result;
+}
+
+// Storage given to a release, or with `deep` to a callee no summary
+// describes: no name may reach it again.
+func DirectMirStorageFlowSurrender(inout values: DirectMirStorageValues, inout run: DirectMirStorageFlowRun,
+    inout summaries: DirectMirStorageFlowSummaries, value: Int, deep: Bool) -> Void {
+    DirectMirStorageFlowReach(values, run, summaries, value, deep);
+    if deep { DirectMirStorageFlowCoverAll(values, run, value); }
+    else { DirectMirStorageFlowCover(values, run, value, 0); }
+    DirectMirStorageFlowStale(values, run, summaries, -1, 0, DirectMirStorageTokenMoved());
+}
+
+// A builtin that writes the collection its first operand names.
+func DirectMirStorageFlowWritingBuiltin(ref plan: DirectMirScalarCfgGraphPlan, ref program: DirectMirStorageShareProgram,
+    ref shapes: DirectMirStorageShapes, inout values: DirectMirStorageValues, inout run: DirectMirStorageFlowRun,
+    inout summaries: DirectMirStorageFlowSummaries, node: Int) -> Int {
+    let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+    let receiver: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, 0);
+    let element: Int = DirectMirStoragePathStep(values, 0, DirectMirStorageShareElement());
+    var taken: Int = 0;
+    if program.node_carries[node] { taken = DirectMirStorageValuePart(values, run.node_values[receiver], element); }
+    let path: Int = DirectMirStorageFlowPlace(plan, program, values, run, receiver);
+    let name: Int = run.place_name;
+    if name < 0 {
+        DirectMirStorageFlowReach(values, run, summaries, run.node_values[receiver], false);
+        return taken;
+    }
+    if DirectMirStorageFlowGrowingKind(plan.program.expressions.node_kinds[node]) {
+        DirectMirStorageFlowGrow(values, shapes, run, summaries, name, path, node);
+    } else { DirectMirStorageFlowReach(values, run, summaries, run.node_values[receiver], false); }
+    var ordinal: Int = 1;
+    while ordinal < operands.count {
+        let operand: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, ordinal);
+        DirectMirStorageFlowStoreBelow(values, run, name, path, DirectMirStorageShareElement(), run.node_values[operand]);
+        ordinal = ordinal + 1;
+    }
+    return taken;
+}
+
+// The value of a node that is neither a path nor a direct call. A kind no
+// rule names reads all it is given, and its result may hold all of it.
+func DirectMirStorageFlowOtherValue(ref plan: DirectMirScalarCfgGraphPlan, ref program: DirectMirStorageShareProgram,
+    ref shapes: DirectMirStorageShapes, inout values: DirectMirStorageValues, inout run: DirectMirStorageFlowRun,
+    inout summaries: DirectMirStorageFlowSummaries, expression: Int, node: Int) -> Int {
+    let kind: Int = plan.program.expressions.node_kinds[node];
+    let carries: Bool = program.node_carries[node];
+    if DirectMirStorageEmptyLiteral(plan.program.expressions, node) {
+        return DirectMirStorageValueSingle(values, DirectMirStorageTokenEmpty());
+    }
+    if kind == DirectMirScalarProgramExprDeclaredCallable() || kind == DirectMirScalarProgramExprNoneLogicalRecord() ||
+        kind == DirectMirScalarProgramExprNonePayloadEnum() || kind == DirectMirScalarProgramExprPayloadFreeEnumVariant() { return 0; }
+    let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+    var first: Int = 0;
+    if operands.count > 0 {
+        first = run.node_values[DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, 0)];
+    }
+    var ordinal: Int = 0;
+    if carries && DirectMirStorageShareHoldingLabel(kind, 0) != -3 {
+        var whole: Int = 0;
+        if DirectMirStorageShareHoldingLabel(kind, 0) == DirectMirStorageShareElement() ||
+            kind == DirectMirScalarProgramExprIdentityCellConstructor() { whole = DirectMirStorageFlowBorn(values, run, node); }
+        run.piece_count = 0;
+        while ordinal < operands.count {
+            let held: Int = run.node_values[DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, ordinal)];
+            let place: Int = DirectMirStoragePathStep(values, 0, DirectMirStorageShareHoldingLabel(kind, ordinal));
+            if held > 0 { DirectMirStorageFlowPiece(run, place, held); }
+            ordinal = ordinal + 1;
+        }
+        return DirectMirStorageFlowPieced(values, run, whole);
+    }
+    if DirectMirStorageFlowGrowingKind(kind) || kind == DirectMirScalarProgramExprListSet() {
+        return DirectMirStorageFlowWritingBuiltin(plan, program, shapes, values, run, summaries, node);
+    }
+    let lent: Int = DirectMirStorageShareLendingLabel(kind);
+    if lent != -3 {
+        if lent == DirectMirStorageShareElement() { DirectMirStorageFlowReach(values, run, summaries, first, false); }
+        if !carries { return 0; }
+        return DirectMirStorageValuePart(values, first, DirectMirStoragePathStep(values, 0, lent));
+    }
+    if DirectMirStorageFlowHeaderKind(kind) { DirectMirStorageFlowReachLength(values, run, first); return 0; }
+    if kind == DirectMirScalarProgramExprPayloadEnumMatch() {
+        let bound: Int = DirectMirScalarCfgPayloadMatchBindingCount(plan, plan.program.expressions, node, run.routine,
+            plan.program.expressions.graph_starts[expression]);
+        let payload: Int = DirectMirStorageValuePart(values, first, DirectMirStoragePathStep(values, 0, DirectMirStorageSharePayload()));
+        while ordinal < bound {
+            let name: Int = run.names[plan.program.expressions.node_local_rows[node] + ordinal];
+            if name >= 0 { ArraySet(run.now, name, payload); }
+            ordinal = ordinal + 1;
+        }
+        return 0;
+    }
+    if kind == DirectMirScalarProgramExprArrayDropStorage() || kind == DirectMirScalarProgramExprArrayStringDropOwned() ||
+        kind == DirectMirScalarProgramExprCallableParameterCall() {
+        while ordinal < operands.count {
+            let operand: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, ordinal);
+            if kind == DirectMirScalarProgramExprArrayStringDropOwned() {
+                DirectMirStorageFlowRetire(values, run, summaries, run.node_values[operand],
+                    DirectMirStoragePathStep(values, 0, DirectMirStorageShareElement()));
+            }
+            DirectMirStorageFlowSurrender(values, run, summaries, run.node_values[operand], kind == DirectMirScalarProgramExprCallableParameterCall());
+            if kind != DirectMirScalarProgramExprCallableParameterCall() {
+                // A release leaves the place it names with an empty header.
+                let path: Int = DirectMirStorageFlowPlace(plan, program, values, run, operand);
+                let emptied: Int = DirectMirStorageValueSingle(values, DirectMirStorageTokenEmpty());
+                if run.place_name >= 0 { DirectMirStorageFlowStore(values, shapes, run, run.place_name, path, emptied); }
+            }
+            ordinal = ordinal + 1;
+        }
+        if carries { return DirectMirStorageFlowBorn(values, run, node); }
+        return 0;
+    }
+    var held: Int = 0;
+    while ordinal < operands.count {
+        let operand: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, ordinal);
+        DirectMirStorageFlowReach(values, run, summaries, run.node_values[operand], true);
+        if carries { held = DirectMirStorageValueJoin(values, held, run.node_values[operand]); }
+        ordinal = ordinal + 1;
+    }
+    if kind == DirectMirScalarProgramExprSliceStringIndex() && DirectMirStorageFlowTextKept(plan, run, expression, node) {
+        DirectMirStorageFlowLend(values, run, summaries, first, DirectMirStoragePathStep(values, 0, DirectMirStorageShareElement()));
+    }
+    if !carries { return 0; }
+    if DirectMirStorageShareBirthKind(kind) || kind == DirectMirScalarProgramExprClonePayloadEnumOption() {
+        return DirectMirStorageFlowBorn(values, run, node);
+    }
+    if DirectMirStorageShareCopyKind(kind) {
+        let element: Int = DirectMirStoragePathStep(values, 0, DirectMirStorageShareElement());
+        let born: Int = DirectMirStorageFlowBorn(values, run, node);
+        return DirectMirStorageValueWith(values, born, element, DirectMirStorageValuePart(values, held, element));
+    }
+    if kind == DirectMirScalarProgramExprArraySlice() || kind == DirectMirScalarProgramExprArrayIntSort() ||
+        kind == DirectMirScalarProgramExprArrayReverse() { return held; }
+    let fresh: Int = DirectMirStorageFlowBorn(values, run, node);
+    return DirectMirStorageValueJoin(values, held, fresh);
+}
+
+func DirectMirStorageFlowExpression(ref plan: DirectMirScalarCfgGraphPlan, ref program: DirectMirStorageShareProgram,
+    ref shapes: DirectMirStorageShapes, inout values: DirectMirStorageValues, inout run: DirectMirStorageFlowRun,
+    inout summaries: DirectMirStorageFlowSummaries, expression: Int) -> Int {
+    if expression < 0 { return 0; }
+    let start: Int = plan.program.expressions.graph_starts[expression];
+    let end: Int = start + plan.program.expressions.graph_counts[expression];
+    var node: Int = start;
+    while node < end { DirectMirStorageFlowAge(values, run, node); node = node + 1; }
+    node = start;
+    while node < end {
+        let kind: Int = plan.program.expressions.node_kinds[node];
+        var value: Int = 0;
+        if kind == DirectMirScalarProgramExprLocal() || kind == DirectMirScalarProgramExprParameter() {
+            if program.node_carries[node] {
+                DirectMirStorageFlowPlace(plan, program, values, run, node);
+                if run.place_name >= 0 { value = run.now[run.place_name]; }
+            }
+        } else if DirectMirStorageMemberKind(kind) {
+            if program.node_carries[node] {
+                value = DirectMirStorageValuePart(values, run.node_values[plan.program.expressions.node_lefts[node]],
+                    DirectMirStoragePathStep(values, 0, plan.program.expressions.node_member_ordinals[node]));
+            }
+        } else if kind == DirectMirScalarProgramExprDirectCall() {
+            value = DirectMirStorageFlowCall(plan, program, shapes, values, run, summaries, node);
+        } else { value = DirectMirStorageFlowOtherValue(plan, program, shapes, values, run, summaries, expression, node); }
+        ArraySet(run.node_values, node, value);
+        node = node + 1;
+    }
+    return run.node_values[plan.program.expressions.graph_roots[expression]];
+}

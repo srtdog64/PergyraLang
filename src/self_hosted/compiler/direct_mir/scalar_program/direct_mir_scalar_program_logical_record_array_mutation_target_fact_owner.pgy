@@ -69,7 +69,9 @@ func DirectMirScalarProgramLogicalRecordArrayMutationTargetFactAt(
     }
     if member_count > 0 && parameter >= 0 &&
         plan.routines.parameter_carriages[
-            plan.routines.parameter_starts[routine] + parameter] != "value-result" {
+            plan.routines.parameter_starts[routine] + parameter] != "value-result" &&
+        !DirectMirScalarProgramRecordFrameParameterAt(
+            plan.routines, plan.program.logical_record, routine, parameter) {
         return invalid;
     }
     let array_type: String = DirectMirScalarProgramArrayMutationTargetFinalType(

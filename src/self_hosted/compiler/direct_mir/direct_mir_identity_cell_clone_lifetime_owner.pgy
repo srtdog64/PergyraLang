@@ -53,9 +53,23 @@ func DirectMirIdentityCellCloneBorrowingProjection(kind: Int) -> Bool {
         kind == DirectMirScalarProgramExprUnwrapOptionPayloadEnum();
 }
 
+func DirectMirIdentityCellCloneCopiedType(
+    ref plan: DirectMirScalarCfgGraphPlan, type_name: String
+) -> Bool {
+    return type_name == CompilerAbiLayoutStringTypeName() ||
+        DirectMirScalarProgramTextEnumRow(
+            plan.program.logical_record, plan.program.referenced_enum, type_name) >= 0;
+}
+
+// A value built around a loan holds the loan; no owner frees its parts.
+func DirectMirIdentityCellCloneBorrowingConstructor(kind: Int) -> Bool {
+    return kind == DirectMirScalarProgramExprPayloadEnumConstructor() ||
+        kind == DirectMirScalarProgramExprSomePayloadEnum();
+}
+
 func DirectMirIdentityCellCloneLoanClosureReady(
     ref plan: DirectMirScalarCfgGraphPlan, inout return_clones: Array<Bool>,
-    inout preserving: HashMap<String, Int>
+    inout preserving: HashMap<String, Int>, inout lent_formals: Array<Int>
 ) -> Bool {
     let regional: Array<Bool> = DirectMirIdentityCellCloneRegionalRows(
         plan.program.logical_record.identity_cells, plan.program.expressions);
@@ -126,17 +140,19 @@ func DirectMirIdentityCellCloneLoanClosureReady(
                     if child < 0 || child >= node { return false; }
                     if nodes[child] {
                         if kind == DirectMirScalarProgramExprDirectCall() {
-                            // Follow a String loan through the exact internal formal.
+                            // Follow a loan of text through the exact internal formal.
                             // Captures, consuming calls and unresolved calls still refuse.
                             let callee: Int = plan.program.expressions.node_callable_rows[node];
                             if callee <= 0 || callee >= ArrayLength(plan.routines.roles) ||
                                 index >= plan.routines.parameter_counts[callee] { return false; }
                             let parameter: Int = plan.routines.parameter_starts[callee] + index;
                             let carriage: String = plan.routines.parameter_carriages[parameter];
-                            if plan.routines.parameter_types[parameter] != CompilerAbiLayoutStringTypeName() ||
+                            if !DirectMirIdentityCellCloneCopiedType(plan, plan.routines.parameter_types[parameter]) ||
                                 (carriage != "value" && carriage != "readonly-ref") { return false; }
                             loan_routines[callee] = true;
                             if !formals[parameter] { formals[parameter] = true; changed = true; }
+                        } else if DirectMirIdentityCellCloneBorrowingConstructor(kind) {
+                            loan = true;
                         } else if DirectMirIdentityCellCloneBorrowingProjection(kind) {
                             loan = loan || !DirectMirArrayStoragePlainType(
                                 plan, plan.program.expressions.node_types[node], 0);
@@ -228,7 +244,7 @@ func DirectMirIdentityCellCloneLoanClosureReady(
                 let return_graph: Int = plan.program.block_return_expression_rows[block];
                 if DirectMirIdentityCellCloneGraphCarriesLoan(
                         plan.program.expressions, nodes, return_graph) {
-                    if plan.routines.return_types[routine] != CompilerAbiLayoutStringTypeName() {
+                    if !DirectMirIdentityCellCloneCopiedType(plan, plan.routines.return_types[routine]) {
                         return false;
                     }
                     return_clones[return_graph] = true;
@@ -256,12 +272,13 @@ func DirectMirIdentityCellCloneLoanClosureReady(
         }
     }
     // Publish only after every use has been admitted and each returned loan
-    // has an independent String result. The caller still owns its input.
+    // has an independent result. The caller still owns its input.
     row = 0;
     while row < ArrayLength(formals) {
         if formals[row] && plan.routines.parameter_carriages[row] == "value" {
             MapSet(preserving, ToString(row), 1);
         }
+        if formals[row] { ArrayPush(lent_formals, row); }
         row = row + 1;
     }
     return true;

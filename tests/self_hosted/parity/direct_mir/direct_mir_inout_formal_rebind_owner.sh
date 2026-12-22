@@ -7,8 +7,9 @@
 # the installed driver compiles these routines on default C and LLVM and
 # both print native C's stdout. The general route's C and LLVM also run
 # under ASan with no memory error. A rebind of an inout Array<String> to
-# another formal's storage still shares that storage with the caller, so the
-# cleanup owner keeps refusing it on both legs.
+# another formal's storage shares that storage between two names of the
+# caller, so no exit releases it. Growing it under one name and reading it
+# under the other is refused by the general route's C and LLVM.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -69,6 +70,22 @@ func Main() -> Int {
 }
 PGY
 
+cat >"$WORK_DIR/shared_grown.pgy" <<'PGY'
+func Take(inout xs: Array<Int>, ys: Array<Int>) -> Int {
+    xs = ys;
+    return ArrayLength(xs);
+}
+func Main() -> Int {
+    var a: Array<Int> = [1];
+    let b: Array<Int> = [2, 3];
+    Log(Take(a, b));
+    ArrayPush(a, 5);
+    Log(ArrayLength(a));
+    Log(b[0]);
+    return 0;
+}
+PGY
+
 cat >"$WORK_DIR/shared_words.pgy" <<'PGY'
 func Take(inout xs: Array<String>, ys: Array<String>) -> Int {
     xs = ys;
@@ -97,7 +114,7 @@ compile() {
     -c "$ROOT_DIR/src/runtime/pgy_runtime_lib.c" -o "$WORK_DIR/runtime.o" 2>/dev/null ||
     fail "runtime object did not compile"
 
-name=rebind
+for name in rebind shared_words; do
 compile "$name" native c "$name-native-c.exe" || fail "native C did not compile $name"
 "$WORK_DIR/$name-native-c.exe" </dev/null | tr -d '\r' >"$WORK_DIR/$name-native-c.out" || fail "native C $name failed"
 for leg in c llvm; do
@@ -131,12 +148,17 @@ for run in c-asan llvm-asan; do
         { cat "$WORK_DIR/$name-$run.err" >&2; fail "$name failed under $run"; }
     cmp -s "$WORK_DIR/$name-native-c.out" "$WORK_DIR/$name-$run.out" || fail "$run $name runs unlike native C"
 done
-
-for leg in c llvm; do
-    if compile shared_words default "$leg" "shared_words-default-$leg.exe"; then
-        fail "default $leg admitted shared_words"
-    fi
-    grep -Fq 'cleanup refuses storage another holder still has' "$WORK_DIR/shared_words-default-$leg.exe.log" ||
-        { cat "$WORK_DIR/shared_words-default-$leg.exe.log" >&2; fail "default $leg refused shared_words for another reason"; }
 done
-echo "[$LABEL] whole rebinds of inout Array formals run like native C on default C and LLVM and under ASan on the general route; a shared Array<String> rebind stays refused: PASS"
+
+(cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$WORK_REL/shared_grown.pgy" -o "$WORK_REL/shared_grown.mir.json") \
+    >"$WORK_DIR/shared_grown.log" 2>&1 || fail "the MIR producer refused shared_grown"
+for leg in c llvm; do
+    if (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$leg" "$WORK_REL/shared_grown.mir.json" \
+        -o "$WORK_REL/shared_grown.$leg") >"$WORK_DIR/shared_grown.$leg.log" 2>&1; then
+        fail "general $leg admitted shared_grown"
+    fi
+    [[ ! -e "$WORK_DIR/shared_grown.$leg" ]] || fail "general $leg published shared_grown"
+    grep -Fq 'storage is reached through a name after its backing was grown' "$WORK_DIR/shared_grown.$leg.log" ||
+        { cat "$WORK_DIR/shared_grown.$leg.log" >&2; fail "general $leg refused shared_grown for another reason"; }
+done
+echo "[$LABEL] whole rebinds of inout Array formals run like native C on default C and LLVM and under ASan on the general route; a shared rebind grown under one name stays refused: PASS"

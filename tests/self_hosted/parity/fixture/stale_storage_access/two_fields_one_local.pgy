@@ -1,0 +1,12 @@
+// prints 6|3
+struct Pair { first: Array<Int>; second: Array<Int>; }
+func Make() -> Pair {
+    var rows: Array<Int> = [1];
+    ArrayPush(rows, 2); ArrayPush(rows, 3);
+    return Pair(rows, rows);
+}
+func Main() -> Void {
+    let pair: Pair = Make();
+    Log(ArrayLength(pair.first) + ArrayLength(pair.second));
+    Log(pair.second[2]);
+}

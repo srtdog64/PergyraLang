@@ -1,0 +1,13 @@
+// prints 2|2|4
+// leaves 32/2
+struct Rows { ids: Array<Int>; ends: Array<Int>; tag: Int; }
+func Add(rows: Rows, id: Int) -> Rows {
+    rows.tag = rows.tag + 1; ArrayPush(rows.ids, id); ArrayPush(rows.ends, 0);
+    ArraySet(rows.ends, ArrayLength(rows.ends) - 1, ArrayLength(rows.ids) + rows.tag);
+    return rows;
+}
+func Main() -> Void {
+    let a: Array<Int> = []; let b: Array<Int> = []; var rows: Rows = Rows(a, b, 0);
+    rows = Add(rows, 5); rows = Add(rows, 6);
+    Log(rows.tag); Log(ArrayLength(rows.ids)); Log(rows.ends[1]);
+}

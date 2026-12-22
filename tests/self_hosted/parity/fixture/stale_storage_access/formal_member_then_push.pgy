@@ -1,0 +1,14 @@
+// prints 8|2
+// leaves 16/1
+struct Rows { ids: Array<Int>; tag: Int; }
+func Grow(rows: Rows, id: Int) -> Rows {
+    rows.tag = rows.tag + 1;
+    ArrayPush(rows.ids, id);
+    if ArrayLength(rows.ids) > 1 { rows.tag = rows.tag + rows.ids[ArrayLength(rows.ids) - 1]; }
+    return rows;
+}
+func Main() -> Void {
+    let a: Array<Int> = []; var rows: Rows = Rows(a, 0);
+    rows = Grow(rows, 5); rows = Grow(rows, 6);
+    Log(rows.tag); Log(ArrayLength(rows.ids));
+}

@@ -1,0 +1,17 @@
+// prints same|99|77|1
+// leaves 83/4
+// The call reads the text and returns a Bool, so the text does not outlive it.
+func Same(a: String, b: String) -> Bool { return a == b; }
+func Hold(seed: Int) -> Int {
+    var names: Array<String> = [];
+    ArrayPush(names, ToString(seed));
+    ArrayPush(names, ToString(seed + 1));
+    let view: Slice<String> = names[0..2];
+    if Same(view[0], "5") { Log("same"); }
+    ArraySet(names, 0, ToString(99));
+    let filler = ToString(77);
+    Log(names[0]);
+    Log(filler);
+    return 1;
+}
+func Main() -> Void { Log(Hold(5)); }

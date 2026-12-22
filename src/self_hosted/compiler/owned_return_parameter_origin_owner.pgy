@@ -4,6 +4,7 @@ import "owned_storage_result_recipe_owner.pgy";
 import "owned_returned_member_growth_owner.pgy";
 import "owned_constructor_handoff_lifetime_owner.pgy";
 import "owned_member_replacement_owner.pgy";
+import "owned_formal_rebind_owner.pgy";
 import "owned_collection_field_lifetime_owner.pgy";
 import "direct_mir/direct_mir_array_storage_aggregate_argument_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_transition_fact_owner.pgy";
@@ -538,7 +539,9 @@ func DirectMirOwnedAttachedResultRetirementReady(
     for growth in growths {
         let routine: Int = growth.routine;
         if growth.kind == 0 && routine >= 0 { ArraySet(callee_grown, routine, false); }
-        if growth.kind == 0 || (routine >= 0 && result_parameters[routine] >= 0) {
+        // A result built anew holds the grown copy, and no caller releases an
+        // argument its callee stores.
+        if (growth.kind == 0 && routine < 0) || (routine >= 0 && result_parameters[routine] >= 0) {
             if routine < 0 || result_parameters[routine] < 0 || growth.transition < 0 ||
                 plan.program.collection_ownership.terminal_states[growth.transition] != DirectMirCollectionOwnershipStateRetired() ||
                 !DirectMirOwnedResultCapturedHolderReady(plan, preserving,
@@ -550,11 +553,10 @@ func DirectMirOwnedAttachedResultRetirementReady(
         }
     }
     for write in field_writes {
-        if write.by_value {
+        // A formal whose field a routine writes is not a borrow, so its caller
+        // releases it only when the routine returns it.
+        if write.by_value && result_parameters[write.binding.routine] == write.binding.formal {
             let owner: Int = write.binding.routine;
-            if result_parameters[owner] != write.binding.formal {
-                Die("direct MIR collection field growth does not return its by-value owner in routine " + ToString(owner));
-            }
             while ArrayLength(producers) < ArrayLength(result_parameters) { ArrayPush(producers, false); }
             ArraySet(producers, owner, true);
             ArraySet(callee_grown, owner, false);
@@ -591,8 +593,21 @@ func DirectMirOwnedAttachedResultRetirementReady(
             if callee >= 0 && callee < ArrayLength(producers) && producers[callee] &&
                 (kind == DirectMirScalarProgramExprDirectCall() || kind == DirectMirScalarProgramExprDeclaredCallable()) {
                 let target: Int = graph_definitions[graph];
-                if kind != DirectMirScalarProgramExprDirectCall() || node != root || target < 0 { return false; }
+                if kind != DirectMirScalarProgramExprDirectCall() { return false; }
                 let parameter: Int = result_parameters[callee];
+                if node != root || target < 0 {
+                    // Part of a larger value: nothing here releases what the
+                    // callee grew.
+                    if (ArrayLength(discarded_entry_recipes) > 0 && discarded_entry_recipes[callee] != -2) ||
+                        DirectMirOwnedGrownArgumentReleased(plan, node, parameter, local_recipes) { return false; }
+                    node = node + 1;
+                    continue;
+                }
+                if DirectMirOwnedFormalRebindTaken(plan, preserving, graph, target, parameter) &&
+                    (ArrayLength(discarded_entry_recipes) == 0 || discarded_entry_recipes[callee] == -2) {
+                    node = node + 1;
+                    continue;
+                }
                 var rebound: Int = -1;
                 if DirectMirOwnedResultRebindSource(plan, graph, parameter) == target {
                     if transferred[target] { return false; }

@@ -1,0 +1,40 @@
+// The record a match binds still holds the frame's copy. A callee that
+// returns it would let the text outlive the frame that owns it.
+struct Receipt {
+    let path: String;
+    let line: Int;
+}
+
+enum Outcome {
+    Done(Receipt),
+    Skipped,
+}
+
+subject Worker {
+    var outcome: Option<Outcome>;
+    action Run(self, path: String) -> Bool {
+        self.outcome = Some(Done(Receipt(Concat(path, ".c"), 7)));
+        return true;
+    }
+}
+
+func Body(outcome: Outcome) -> Receipt {
+    match outcome {
+        case Done(receipt): return receipt;
+        case Skipped: return Receipt("", 0);
+    }
+}
+
+func Compile(path: String) -> Receipt {
+    let worker = Worker(None);
+    let completed: Bool = worker.Run(path);
+    let copied = Clone(worker);
+    if !completed || !IsSome(copied.outcome) { return Receipt("", 0); }
+    let outcome: Outcome = UnwrapOption(copied.outcome);
+    return Body(outcome);
+}
+
+func Main() -> Void {
+    let receipt: Receipt = Compile("a");
+    Log(receipt.path);
+}

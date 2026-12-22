@@ -1,0 +1,8 @@
+// prints 4|662
+func Seven() -> Int { return 7; }
+func Digit(value: Long) -> Int { return (value % 10L) as Int; }
+func Mix(hash: Long) -> Long {
+    let next: Long = hash * 131L + (Seven() as Long);
+    return next % 1000003L;
+}
+func Main() -> Void { Log(Digit(1234L)); Log(Mix(5L)); }

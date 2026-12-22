@@ -1,0 +1,9 @@
+// prints y|2|2
+// leaves 96/3
+func Codes() -> Array<String> { return ["x", "y"]; }
+func Main() -> Void {
+    let codes: Array<String> = Codes();
+    Log(codes[1]);
+    var i: Int = 0;
+    while i < 2 { let again: Array<String> = Codes(); Log(ArrayLength(again)); i = i + 1; }
+}

@@ -1,0 +1,128 @@
+// A return that leaves with a loan of its frame's text copies the value
+// whole. A String goes through the runtime concat. A payload enum, or an
+// Option of one, goes through a copy function of its own type, which gives
+// each text leaf of the active variant new storage.
+import "direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_c_payload_enum_option_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_llvm_payload_enum_option_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_option_enum_clone_plan_owner.pgy";
+import "../../../mir/runtime_call_abi_fact_owner.pgy";
+
+struct DirectMirScalarCfgReturnCopyLlvm {
+    let instructions: String;
+    let value: String;
+}
+
+func DirectMirScalarCfgReturnCopyEnumRow(ref plan: DirectMirScalarCfgGraphPlan, type_name: String) -> Int {
+    let row: Int = DirectMirScalarProgramTextEnumRow(
+        plan.program.logical_record, plan.program.referenced_enum, type_name);
+    if row < 0 { Die("owned return normalization has no copy for its type: " + type_name); }
+    return row;
+}
+
+func DirectMirScalarCfgReturnCopyEnumRows(
+    ref plan: DirectMirScalarCfgGraphPlan, ref return_clones: Array<Bool>
+) -> Array<Int> {
+    var rows: Array<Int> = [];
+    var graph: Int = 0;
+    while graph < ArrayLength(return_clones) {
+        if return_clones[graph] {
+            let type_name: String = plan.program.expressions.node_types[plan.program.expressions.graph_roots[graph]];
+            if type_name != CompilerAbiLayoutStringTypeName() {
+                let row: Int = DirectMirScalarCfgReturnCopyEnumRow(plan, type_name);
+                var prior: Int = 0;
+                while prior < ArrayLength(rows) && rows[prior] != row { prior = prior + 1; }
+                if prior == ArrayLength(rows) { ArrayPush(rows, row); }
+            }
+        }
+        graph = graph + 1;
+    }
+    return rows;
+}
+
+func DirectMirScalarCfgReturnCopyCSymbol(row: Int) -> String {
+    return "pgy_scalar_return_copy_${row}";
+}
+
+func DirectMirScalarCfgReturnCopyLlvmSymbol(row: Int) -> String {
+    return "@pgy.scalar.return.copy.${row}";
+}
+
+func DirectMirScalarCfgReturnCopyCPreamble(
+    ref plan: DirectMirScalarCfgGraphPlan, ref return_clones: Array<Bool>, concat: CompilerRuntimeCallAbiFact
+) -> String {
+    let rows: Array<Int> = DirectMirScalarCfgReturnCopyEnumRows(plan, return_clones);
+    var output: String = "";
+    var index: Int = 0;
+    while index < ArrayLength(rows) {
+        let row: Int = rows[index];
+        let t: String = DirectMirScalarProgramCPayloadEnumOptionTypeNameAt(row);
+        let copy: DirectMirScalarProgramOptionEnumClonePlan =
+            DirectMirScalarProgramOptionEnumClonePlanFromOwners(
+                plan.program.logical_record, plan.program.referenced_enum, row);
+        output = output + DirectMirScalarProgramCPayloadEnumOptionCopy(
+            plan.program.referenced_enum, copy, row,
+            DirectMirScalarCfgReturnCopyCSymbol(row) + "(" + t + " input)",
+            concat.symbol + "(\"\", ", ")");
+        index = index + 1;
+    }
+    return output;
+}
+
+func DirectMirScalarCfgReturnCopyLlvmPreamble(
+    ref plan: DirectMirScalarCfgGraphPlan, ref return_clones: Array<Bool>, concat: CompilerRuntimeCallAbiFact
+) -> String {
+    let rows: Array<Int> = DirectMirScalarCfgReturnCopyEnumRows(plan, return_clones);
+    var output: String = "";
+    var index: Int = 0;
+    while index < ArrayLength(rows) {
+        let row: Int = rows[index];
+        let t: String = DirectMirScalarProgramLlvmPayloadEnumOptionTypeNameAt(row);
+        let copy: DirectMirScalarProgramOptionEnumClonePlan =
+            DirectMirScalarProgramOptionEnumClonePlanFromOwners(
+                plan.program.logical_record, plan.program.referenced_enum, row);
+        output = output + DirectMirScalarProgramLlvmPayloadEnumOptionCopy(
+            plan.program.referenced_enum, copy, row,
+            DirectMirScalarCfgReturnCopyLlvmSymbol(row) + "(" + t + " %input)",
+            "@" + concat.symbol + "(ptr @pgy.scalar.owned.return.empty, ptr ", ")");
+        index = index + 1;
+    }
+    return output;
+}
+
+func DirectMirScalarCfgReturnCopyC(
+    ref plan: DirectMirScalarCfgGraphPlan, concat: CompilerRuntimeCallAbiFact, type_name: String, value: String
+) -> String {
+    if !CompilerRuntimeCallAbiStringConcatFactReady(concat) { Die("owned String return normalization has no C ABI"); }
+    if type_name == CompilerAbiLayoutStringTypeName() { return concat.symbol + "(\"\", " + value + ")"; }
+    let row: Int = DirectMirScalarCfgReturnCopyEnumRow(plan, type_name);
+    let copy: String = DirectMirScalarCfgReturnCopyCSymbol(row);
+    if DirectMirScalarProgramPayloadEnumOptionRow(plan.program.referenced_enum, type_name) == row {
+        return copy + "(" + value + ")";
+    }
+    return copy + "(" + DirectMirScalarProgramCPayloadEnumOptionTypeNameAt(row) + "_some(" + value + ")).value";
+}
+
+func DirectMirScalarCfgReturnCopyLlvmAt(
+    ref plan: DirectMirScalarCfgGraphPlan, concat: CompilerRuntimeCallAbiFact,
+    type_name: String, value: String, block: Int
+) -> DirectMirScalarCfgReturnCopyLlvm {
+    if !CompilerRuntimeCallAbiStringConcatFactReady(concat) { Die("owned String return normalization has no LLVM ABI"); }
+    let result: String = "%pgy.return.clone.${block}";
+    if type_name == CompilerAbiLayoutStringTypeName() {
+        return DirectMirScalarCfgReturnCopyLlvm("  " + result + " = call ptr @" + concat.symbol +
+            "(ptr @pgy.scalar.owned.return.empty, ptr " + value + ")\n", result);
+    }
+    let row: Int = DirectMirScalarCfgReturnCopyEnumRow(plan, type_name);
+    let t: String = DirectMirScalarProgramLlvmPayloadEnumOptionTypeNameAt(row);
+    let copy: String = DirectMirScalarCfgReturnCopyLlvmSymbol(row);
+    if DirectMirScalarProgramPayloadEnumOptionRow(plan.program.referenced_enum, type_name) == row {
+        return DirectMirScalarCfgReturnCopyLlvm(
+            "  " + result + " = call " + t + " " + copy + "(" + t + " " + value + ")\n", result);
+    }
+    let payload: String = DirectMirScalarProgramLlvmPayloadEnumTypeNameAt(row);
+    return DirectMirScalarCfgReturnCopyLlvm(
+        "  " + result + ".lent = insertvalue " + t + " { i1 true, " + payload + " poison }, " + payload + " " + value + ", 1\n" +
+        "  " + result + ".some = call " + t + " " + copy + "(" + t + " " + result + ".lent)\n" +
+        "  " + result + " = extractvalue " + t + " " + result + ".some, 1\n", result);
+}

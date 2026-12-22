@@ -3,12 +3,11 @@
 # 2026-10-23): each compiles on native and the default C route and prints its
 # declared output and status with no ASan or UBSan error. LeakSanitizer is
 # on: each program's leak is listed with its exact size and any other leak
-# fails. Default LLVM runs eleven of them the same way; the other four are
-# refused by the direct MIR sharing guard because the self-host front end
-# lands no Clone for them (the record hand-off gap), and this gate fails if
-# one of them is admitted so that it moves to the runtime rows. The
-# original-index variants read the element the landed Clone kept out of
-# range, so every route stops at the index check.
+# fails. Default LLVM runs them the same way. The self-host front end lands
+# no Clone for four of them (the record hand-off gap): their storage has two
+# holders, so no exit releases it. The original-index variants read the
+# element the landed Clone kept out of range, so every route stops at the
+# index check.
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 source "$ROOT_DIR/tests/pgy_binary_path_helpers.sh"
@@ -37,14 +36,14 @@ runtime_object="$WORK_DIR/pgy-runtime-lib.o"
     -c "$ROOT_DIR/src/runtime/pgy_runtime_lib.c" -o "$runtime_object" >"$WORK_DIR/runtime.log" 2>&1 ||
     { cat "$WORK_DIR/runtime.log" >&2; fail "runtime object did not compile"; }
 
-# name|status|stdout lines joined by '/'|default C leak|default LLVM leak, or
-# refused:<reason>. A leak is LeakSanitizer's summary; '-' is none.
+# name|status|stdout lines joined by '/'|default C leak|default LLVM leak.
+# A leak is LeakSanitizer's summary; '-' is none.
 CASES=(
     "exclusive_branch_loop_return_landed_positive|1||106 byte(s) leaked in 7 allocation(s).|32 byte(s) leaked in 1 allocation(s)."
-    "exclusive_copy_landing_call_crossed_landed_positive|0|4|94 byte(s) leaked in 6 allocation(s).|refused:cleanup refuses storage another holder still has"
-    "exclusive_copy_landing_same_field_landed_positive|0|5|127 byte(s) leaked in 7 allocation(s).|refused:cleanup refuses storage another holder still has"
-    "exclusive_copy_landing_whole_result_landed_positive|0|3|92 byte(s) leaked in 5 allocation(s).|refused:cleanup refuses storage another holder still has"
-    "exclusive_inout_repeat_shared_alias_landed_positive|5|x|106 byte(s) leaked in 7 allocation(s).|refused:return handoff has no exclusive exit recipe"
+    "exclusive_copy_landing_call_crossed_landed_positive|0|4|94 byte(s) leaked in 6 allocation(s).|70 byte(s) leaked in 5 allocation(s)."
+    "exclusive_copy_landing_same_field_landed_positive|0|5|127 byte(s) leaked in 7 allocation(s).|103 byte(s) leaked in 6 allocation(s)."
+    "exclusive_copy_landing_whole_result_landed_positive|0|3|92 byte(s) leaked in 5 allocation(s).|68 byte(s) leaked in 4 allocation(s)."
+    "exclusive_inout_repeat_shared_alias_landed_positive|5|x|106 byte(s) leaked in 7 allocation(s).|106 byte(s) leaked in 7 allocation(s)."
     "exclusive_nested_copy_grown_read_landed_positive|0|5|88 byte(s) leaked in 4 allocation(s).|-"
     "exclusive_nested_copy_prefix_read_landed_positive|0|5|88 byte(s) leaked in 4 allocation(s).|-"
     "exclusive_return_after_growth_landed_positive|1||106 byte(s) leaked in 7 allocation(s).|32 byte(s) leaked in 1 allocation(s)."
@@ -113,12 +112,6 @@ for row in "${CASES[@]}"; do
     (cd "$ROOT_DIR" && env -u PGY_NATIVE_PIPELINE PGY_SELF_DRIVER_BIN="$DRIVER" "$PGY" "$source" \
         --backend=llvm --emit-llvm -o "$WORK_REL/$name-default.ll") >"$WORK_DIR/$name-default-llvm.log" 2>&1 ||
         llvm_status=$?
-    if [[ "$llvm_leak" == refused:* ]]; then
-        [[ "$llvm_status" != 0 ]] || fail "default LLVM admitted $name: move it to the runtime rows"
-        grep -Fq "${llvm_leak#refused:}" "$WORK_DIR/$name-default-llvm.log" ||
-            { tail -3 "$WORK_DIR/$name-default-llvm.log" >&2; fail "default LLVM refused $name for another reason"; }
-        continue
-    fi
     [[ "$llvm_status" == 0 ]] || { tail -3 "$WORK_DIR/$name-default-llvm.log" >&2; fail "default LLVM refused $name"; }
     sed -E 's/^(define [^{]*\))([^{]*)\{[[:space:]]*$/\1\2 sanitize_address {/' \
         "$WORK_DIR/$name-default.ll" >"$WORK_DIR/$name-default.asan.ll"
@@ -130,4 +123,4 @@ for row in "${CASES[@]}"; do
     llvm_runs=$((llvm_runs + 1))
 done
 
-echo "[$LABEL] PASS: ${#CASES[@]} programs equal to native on default C and $llvm_runs on default LLVM under ASan, leaks listed; 4 LLVM sharing-guard refusals"
+echo "[$LABEL] PASS: ${#CASES[@]} programs equal to native on default C and $llvm_runs on default LLVM under ASan, leaks listed"

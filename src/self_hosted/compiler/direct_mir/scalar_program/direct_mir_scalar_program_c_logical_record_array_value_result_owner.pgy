@@ -12,7 +12,8 @@ func DirectMirScalarProgramCLogicalRecordArrayDescriptors(
     ref fact: DirectMirScalarProgramLogicalRecordFact, ref used: Array<Bool>,
     ref target: CompilerTargetProjectionFact
 ) -> String {
-    var output: String = "";
+    let output_allocator: Allocator = AllocatorResult();
+    let output: TextBuilder = TextBuilderNew(4096);
     var record: Int = 0;
     while record < ArrayLength(used) {
         if used[record] {
@@ -23,20 +24,23 @@ func DirectMirScalarProgramCLogicalRecordArrayDescriptors(
             let record_tag: String =
                 DirectMirScalarProgramCLogicalRecordTypeName(fact, projected.element_type);
             // Fields may contain the descriptor before its element is defined.
-            output = Concat(output, "typedef struct ${record_tag} ${projected.c_element_type};\n");
-            output = Concat(output, "typedef struct { ${projected.c_element_type} *data; ");
-            output = Concat(output, "${projected.c_length_type} len; ${projected.c_length_type} cap; } ${projected.c_array_type};\n");
+            TextBuilderAppend(output, "typedef struct ${record_tag} ${projected.c_element_type};\n");
+            TextBuilderAppend(output, "typedef struct { ${projected.c_element_type} *data; ");
+            TextBuilderAppend(output, "${projected.c_length_type} len; ${projected.c_length_type} cap; } ${projected.c_array_type};\n");
         }
         record = record + 1;
     }
-    return output;
+    let text: String = TextBuilderFinish(output, output_allocator);
+    AllocatorDestroy(output_allocator);
+    return text;
 }
 
 func DirectMirScalarProgramCLogicalRecordArrayPreamble(
     ref plan: DirectMirScalarCfgGraphPlan, ref used: Array<Bool>,
     ref target: CompilerTargetProjectionFact
 ) -> String {
-    var output: String = "";
+    let output_allocator: Allocator = AllocatorResult();
+    let output: TextBuilder = TextBuilderNew(4096);
     var record: Int = 0;
     while record < ArrayLength(used) {
         if used[record] {
@@ -45,24 +49,24 @@ func DirectMirScalarProgramCLogicalRecordArrayPreamble(
             let projected: DirectMirScalarProgramLogicalRecordArrayTarget =
                 DirectMirScalarProgramLogicalRecordArrayTargetFromType(
                     plan.program.logical_record, array_type, target);
-            output = Concat(output, "static void pgy_scalar_logical_record_array_push_");
-            output = Concat(output, ToString(projected.record_row));
-            output = Concat(output, "(");
-            output = Concat(output, projected.c_array_type);
-            output = Concat(output, " *a, ");
-            output = Concat(output, projected.c_element_type);
-            output = Concat(output, " v) {\n");
-            output = Concat(output, "    if (a->len == a->cap) { long long n = a->cap ? a->cap * 2 : 4; ");
-            output = Concat(output, projected.c_element_type);
-            output = Concat(output, " *p = (");
-            output = Concat(output, projected.c_element_type);
-            output = Concat(output, " *)realloc(a->data, (size_t)n * sizeof(");
-            output = Concat(output, projected.c_element_type);
-            output = Concat(output, ")); if (p == NULL) abort(); a->data = p; a->cap = n; }\n");
-            output = Concat(output, "    a->data[a->len++] = v;\n}\n");
+            TextBuilderAppend(output, "static void pgy_scalar_logical_record_array_push_");
+            TextBuilderAppend(output, ToString(projected.record_row));
+            TextBuilderAppend(output, "(");
+            TextBuilderAppend(output, projected.c_array_type);
+            TextBuilderAppend(output, " *a, ");
+            TextBuilderAppend(output, projected.c_element_type);
+            TextBuilderAppend(output, " v) {\n");
+            TextBuilderAppend(output, "    if (a->len == a->cap) { long long n = a->cap ? a->cap * 2 : 4; ");
+            TextBuilderAppend(output, projected.c_element_type);
+            TextBuilderAppend(output, " *p = (");
+            TextBuilderAppend(output, projected.c_element_type);
+            TextBuilderAppend(output, " *)realloc(a->data, (size_t)n * sizeof(");
+            TextBuilderAppend(output, projected.c_element_type);
+            TextBuilderAppend(output, ")); if (p == NULL) abort(); a->data = p; a->cap = n; }\n");
+            TextBuilderAppend(output, "    a->data[a->len++] = v;\n}\n");
             if DirectMirScalarProgramLogicalRecordArraySetRequired(
                     plan.operation_kinds) {
-                output = Concat(output, CollectionRuntimeCGuardedSet(
+                TextBuilderAppend(output, CollectionRuntimeCGuardedSet(
                     Concat("pgy_scalar_logical_record_array_set_",
                         ToString(projected.record_row)), projected.c_array_type,
                     projected.c_element_type));
@@ -70,8 +74,10 @@ func DirectMirScalarProgramCLogicalRecordArrayPreamble(
         }
         record = record + 1;
     }
-    if output == "" { return ""; }
-    return Concat("#include \"pgy_runtime_panic_contract.h\"\n", output);
+    let text: String = TextBuilderFinish(output, output_allocator);
+    AllocatorDestroy(output_allocator);
+    if text == "" { return ""; }
+    return Concat("#include \"pgy_runtime_panic_contract.h\"\n", text);
 }
 
 func DirectMirScalarProgramCLogicalRecordArrayValueResultCopyIn(

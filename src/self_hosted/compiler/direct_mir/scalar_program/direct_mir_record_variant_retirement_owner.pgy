@@ -36,7 +36,7 @@ func DirectMirStaticSelectedRecordAppendRetirements(
         block = block + 1;
     }
     ArrayPush(starts, ArrayLength(bindings));
-    return DirectMirLocalArrayExitPlan(starts, bindings, recipes);
+    return DirectMirLocalArrayExitPlan(starts, bindings, recipes, Clone(existing.held_replacements));
 }
 
 func DirectMirStaticSelectedRecordScheduleRoutine(
@@ -93,12 +93,12 @@ func DirectMirStaticSelectedRecordScheduleExit(
 // Each recipe retains its original authority and is emitted once.
 func DirectMirRecordVariantComposeExitPlan(
     ref plan: DirectMirScalarCfgGraphPlan, ref transferred: Array<Bool>,
-    ref definitions: Array<Int>, ref blocked: Array<Bool>,
+    ref definitions: Array<Int>, ref blocked: Array<Bool>, ref preserving: HashMap<String, Int>,
     ref members: Array<DirectMirOwnedMemberReplacement>, ref modes: Array<Int>,
     inout release: DirectMirOwnedStorageReleasePlan
 ) -> DirectMirLocalArrayExitPlan {
     let array_exits: DirectMirLocalArrayExitPlan = DirectMirLocalArrayExitPlanFromLifetime(
-        plan, transferred, definitions, blocked, members, release);
+        plan, transferred, definitions, blocked, preserving, members, release);
     return DirectMirStaticSelectedRecordAppendRetirements(plan, array_exits, modes, release);
 }
 

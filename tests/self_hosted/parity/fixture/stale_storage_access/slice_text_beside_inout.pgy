@@ -1,0 +1,20 @@
+// refused direct MIR Array<String> element is released in place after a Slice lent it
+// One call takes the Slice and the Array, and sets the element it lent.
+struct Row { name: String }
+func Edit(view: Slice<String>, inout names: Array<String>) -> Void {
+    let row = Row { name: view[0] };
+    ArraySet(names, 0, ToString(99));
+    let filler = ToString(77);
+    Log(row.name);
+    Log(filler);
+}
+func Hold(seed: Int) -> Int {
+    var names: Array<String> = [];
+    ArrayPush(names, ToString(seed));
+    ArrayPush(names, ToString(seed + 1));
+    let view: Slice<String> = names[0..2];
+    Edit(view, names);
+    Log(names[0]);
+    return 1;
+}
+func Main() -> Void { Log(Hold(5)); }

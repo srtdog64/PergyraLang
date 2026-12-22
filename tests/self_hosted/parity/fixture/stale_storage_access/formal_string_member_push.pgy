@@ -1,0 +1,12 @@
+// prints 2|x
+struct Rows { names: Array<String>; ends: Array<Int>; }
+func Add(rows: Rows, name: String) -> Rows {
+    ArrayPushOwnedString(rows.names, name);
+    ArrayPush(rows.ends, ArrayLength(rows.names));
+    return rows;
+}
+func Main() -> Void {
+    let a: Array<String> = []; let b: Array<Int> = []; var rows: Rows = Rows(a, b);
+    rows = Add(rows, "x"); rows = Add(rows, "yy");
+    Log(rows.ends[1]); Log(rows.names[0]);
+}

@@ -1,0 +1,44 @@
+// The place a map operation may write. Who releases a map local is the owned
+// local lifetime's answer, and which name may read a map after it grew is the
+// storage flow's; both run once, on the plan the emitters project.
+import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "direct_mir_scalar_program_hashmap_owner.pgy";
+import "../direct_mir_expression_graph_routine_owner.pgy";
+import "../../../mir/local_ref_identity_owner.pgy";
+
+// The formal a map operand names, or -1 for a local and any other value.
+func DirectMirScalarProgramHashMapOperandFormal(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, node: Int
+) -> Int {
+    let kind: Int = plan.program.expressions.node_kinds[node];
+    if kind == DirectMirScalarProgramExprParameter() { return plan.program.expressions.node_parameter_ordinals[node]; }
+    if kind != DirectMirScalarProgramExprLocal() { return -1; }
+    return SelfMirLocalRefParameterOrdinalForOwner(
+        plan.local_ref_value_ids[plan.program.expressions.node_local_rows[node]], plan.routines.source_syntax_ids[routine]);
+}
+
+// A `ref` map formal is only read: the caller keeps the descriptor.
+func DirectMirScalarProgramHashMapWritesReady(ref plan: DirectMirScalarCfgGraphPlan) -> Bool {
+    var routines: Array<Int> = [];
+    DirectMirExpressionGraphRoutineOwnersFill(plan, routines);
+    var graph: Int = 0;
+    while graph < ArrayLength(plan.program.expressions.graph_roots) {
+        let routine: Int = routines[graph];
+        var node: Int = plan.program.expressions.graph_starts[graph];
+        let end: Int = node + plan.program.expressions.graph_counts[graph];
+        while node < end {
+            let kind: Int = plan.program.expressions.node_kinds[node];
+            if kind == DirectMirScalarProgramExprMapSet() || kind == DirectMirScalarProgramExprMapRemove() {
+                let arguments: Array<Int> = DirectMirScalarProgramHashMapArgumentRows(plan.program.expressions, node);
+                if routine < 0 || ArrayLength(arguments) == 0 { return false; }
+                let formal: Int = DirectMirScalarProgramHashMapOperandFormal(plan, routine, arguments[0]);
+                if formal >= plan.routines.parameter_counts[routine] { return false; }
+                if formal >= 0 && plan.routines.parameter_carriages[plan.routines.parameter_starts[routine] + formal] ==
+                    "readonly-ref" { return false; }
+            }
+            node = node + 1;
+        }
+        graph = graph + 1;
+    }
+    return true;
+}

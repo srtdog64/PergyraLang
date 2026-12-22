@@ -1,0 +1,50 @@
+// `x = F(x)` on an `own` formal: F takes the old value whole, so the store
+// drops nothing. F may hand it back, extend it or build a new one from it.
+struct BufferedSeed {
+    let label: String;
+    let values: Array<Int>;
+}
+
+func Carry(own seed: BufferedSeed) -> BufferedSeed {
+    return seed;
+}
+
+func Extended(own seed: BufferedSeed, value: Int) -> BufferedSeed {
+    var values: Array<Int> = seed.values;
+    ArrayPush(values, value);
+    return BufferedSeed(seed.label, values);
+}
+
+func Forward(own seed: BufferedSeed, limit: Int) -> BufferedSeed {
+    var index: Int = 0;
+    while index < limit {
+        seed = Carry(seed);
+        index = index + 1;
+    }
+    return seed;
+}
+
+func Filled(own seed: BufferedSeed, limit: Int) -> BufferedSeed {
+    var index: Int = 0;
+    while index < limit {
+        seed = Extended(seed, index * 2);
+        if index == 5 { return seed; }
+        index = index + 1;
+    }
+    seed = Carry(seed);
+    return seed;
+}
+
+func Made(limit: Int) -> BufferedSeed {
+    let numbers: Array<Int> = [7];
+    let seed: BufferedSeed = BufferedSeed("made", numbers);
+    let first: BufferedSeed = Forward(seed, 2);
+    return Filled(first, limit);
+}
+
+func Main() -> Void {
+    let short: BufferedSeed = Made(3);
+    let long: BufferedSeed = Made(9);
+    Log("${short.label} ${ArrayLength(short.values)} ${short.values[3]}");
+    Log("${long.label} ${ArrayLength(long.values)} ${long.values[6]}");
+}

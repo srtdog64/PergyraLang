@@ -40,6 +40,14 @@ func SliceRuntimeCLengthFn(element_type: String) -> String {
     return Concat("pgy_slice_len_", element_type);
 }
 
+// The runtime header owns the PgySlice_* names, so emitted C declares its own.
+func SliceRuntimeCTypeName(element_type: String) -> String {
+    if element_type != "Int" && element_type != "String" {
+        Die("slice runtime type requires an admitted element type");
+    }
+    return Concat("pgy_self_slice_", element_type);
+}
+
 func SliceRuntimeFactFromElementType(
     element_type: String,
     ref env: CodegenTypeEnv
@@ -55,11 +63,10 @@ func SliceRuntimeFactFromElementType(
     );
     let array: CollectionRuntimeFact =
         CollectionRuntimeFactFromTypeName(array_type, env);
-    var c_slice_type: String = "pgy_self_slice_Int";
+    let c_slice_type: String = SliceRuntimeCTypeName(element_type);
     var c_element_type: String = "int32_t";
     var push_fn: String = array.c_push_fn;
     if element_type == "String" {
-        c_slice_type = "pgy_self_slice_String";
         c_element_type = "const char *";
         // Native SliceCopy<String> owns copies of the pointed-to strings.
         push_fn = CollectionRuntimeCOwnedStringPushFn();

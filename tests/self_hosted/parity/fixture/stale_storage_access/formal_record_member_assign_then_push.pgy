@@ -1,0 +1,16 @@
+// prints 4|2
+// leaves 32/2
+struct Rows { ids: Array<Int>; }
+struct Two { a: Rows; b: Rows; n: Int; }
+func Put(rows: Rows, v: Int) -> Rows { ArrayPush(rows.ids, v); return rows; }
+func Step(two: Two, v: Int) -> Two {
+    two.a = Put(two.a, v);
+    ArrayPush(two.b.ids, ArrayLength(two.a.ids));
+    two.n = ArrayLength(two.b.ids) + two.b.ids[ArrayLength(two.b.ids) - 1];
+    return two;
+}
+func Main() -> Void {
+    let x: Array<Int> = []; let y: Array<Int> = []; var two: Two = Two(Rows(x), Rows(y), 0);
+    two = Step(two, 9); two = Step(two, 8);
+    Log(two.n); Log(ArrayLength(two.a.ids));
+}

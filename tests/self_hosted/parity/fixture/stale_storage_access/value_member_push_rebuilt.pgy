@@ -1,0 +1,16 @@
+// prints 2|2|2
+// leaves 48/2
+struct Rows { var names: Array<String>; var ids: Array<Int>; let count: Int; }
+func Append(rows: Rows, name: String, id: Int) -> Rows {
+    ArrayPush(rows.names, name);
+    ArrayPush(rows.ids, id);
+    return Rows(rows.names, rows.ids, rows.count + 1);
+}
+func Main() -> Void {
+    let names: Array<String> = [];
+    let ids: Array<Int> = [];
+    var rows: Rows = Rows(names, ids, 0);
+    rows = Append(rows, "a", 1);
+    rows = Append(rows, "b", 2);
+    Log(ArrayLength(rows.names)); Log(rows.ids[1]); Log(rows.count);
+}

@@ -64,7 +64,8 @@ native_run() {
 
 project_and_run() {
     local name="$1" backend="$2" artifact_rel="$WORK_REL/$1.$2" bin="$WORK_DIR/$1-$2.exe"
-    local detect_leaks="${3:-0}"
+    local detect_leaks="${3:-0}" listed="${4:-}" leak lsan=use_stacks=0:use_registers=0
+    [[ -z "$listed" ]] || lsan="$lsan:exitcode=0"
     (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" \
         "$WORK_REL/$name.mir.json" -o "$artifact_rel") >"$WORK_DIR/$name.$backend.out" \
         2>"$WORK_DIR/$name.$backend.err" || {
@@ -91,12 +92,14 @@ project_and_run() {
     fi
     # Enable leak detection for the append case with an explicit exit recipe.
     ASAN_OPTIONS=detect_leaks=$detect_leaks:halt_on_error=1 \
-        LSAN_OPTIONS=use_stacks=0:use_registers=0 "$bin" 2>"$WORK_DIR/$name.$backend.run.err" |
+        LSAN_OPTIONS="$lsan" "$bin" 2>"$WORK_DIR/$name.$backend.run.err" |
         tr -d '\r' >"$WORK_DIR/$name.$backend.run" ||
         { cat "$WORK_DIR/$name.$backend.run.err" >&2; fail "$name: $backend run failed"; }
     cmp -s "$WORK_DIR/$name.expected" "$WORK_DIR/$name.$backend.run" || {
         diff "$WORK_DIR/$name.expected" "$WORK_DIR/$name.$backend.run" >&2 || true
         fail "$name: $backend output differs from native"; }
+    leak="$(sed -n -E 's/^SUMMARY: AddressSanitizer: ([0-9]+ byte.*)$/\1/p' "$WORK_DIR/$name.$backend.run.err")"
+    [[ "$leak" == "$listed" ]] || fail "$name: $backend leak '$leak' differs from the listed '$listed'"
 }
 
 for name in direct_mir_record_field_array_int direct_mir_record_field_array_bool \
@@ -192,7 +195,15 @@ sed 's/return Envelope(value);/Log("packing"); return Envelope(value);/' \
 sed -e 's/^func Main() -> Void {/func DiscardThroughFormal(value: Rows) -> Rows { let lost: Rows = Append(value, false); return lost; }\n\nfunc Main() -> Void {/' \
     -e 's/let empty: Rows = Append(abandoned, false);/let empty: Rows = DiscardThroughFormal(abandoned);/' \
     "$fixture" > "$WORK_DIR/$name.unproved-entry.pgy"
-for invalid in unproved-builder unproved-entry; do
+# A builder that logs before it wraps its argument proves no hand-off, so no
+# exit releases what its result keeps. The run is right and the leak listed.
+produce_mir "$name.unproved-builder" "$WORK_REL/$name.unproved-builder.pgy"
+printf 'packing\npacking\nborrowed\ncopied\n9\n0\nother\n0\npacking\npacking\n9\n9\n' \
+    > "$WORK_DIR/$name.unproved-builder.expected"
+for backend in c llvm; do
+    project_and_run "$name.unproved-builder" "$backend" 1 '2528 byte(s) leaked in 88 allocation(s).'
+done
+for invalid in unproved-entry; do
     produce_mir "$name.$invalid" "$WORK_REL/$name.$invalid.pgy"
     for backend in c llvm; do
         output="$WORK_REL/$name.$invalid.$backend"

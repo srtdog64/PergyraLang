@@ -1,0 +1,10 @@
+// prints 2|0
+func Count(on: Bool) -> Int {
+    if on {
+        var rows: HashMap<String, Int> = MapNew();
+        MapSet(rows, "x", 1); MapSet(rows, "y", 2);
+        return MapSize(rows);
+    }
+    return 0;
+}
+func Main() -> Void { Log(Count(true)); Log(Count(false)); }

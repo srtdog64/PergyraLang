@@ -17,7 +17,7 @@ import "../scalar_program/direct_mir_scalar_program_owned_array_string_move_plan
 import "../scalar_program/direct_mir_scalar_program_collection_ownership_transition_plan_readiness_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_payload_enum_member_plan_readiness_owner.pgy";
 import "../direct_mir_identity_cell_lifetime_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_hashmap_lifetime_owner.pgy";
+import "../../owned_local_lifetime_owner.pgy";
 import "../direct_mir_array_storage_release_lifetime_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_index_static_bounds_owner.pgy";
 

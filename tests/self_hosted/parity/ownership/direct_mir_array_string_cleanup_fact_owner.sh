@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # A direct-MIR Array<String> local is cleaned up only from its admitted
 # collection ownership row or a runtime producer, and only while no other
-# holder has its storage. A local whose storage and elements the semantic fact
-# leaves unknown (a call result; an alias of a `ref` formal is refused earlier,
-# in semantic, as native does), a local handed to a
-# callee that grows it without a hand-off fact (through an alias whose formal
-# is read after it grew, or with an element the self-host cannot classify), a
-# local given to a record in a loop that does not declare it, and an alias of an inout
-# member that grows in place, and a record lent to a ref formal beside an
-# inout output that may keep its Strings are refused with no artifact; none is
-# released from its operation shape. A local the semantic verdict hands to a record
+# holder has its storage. A local whose row names no owner of its elements (a
+# call result), a local handed to a callee that grows it without a hand-off
+# fact (through an alias whose formal is read after it grew, or with an
+# element the self-host cannot classify), and a local that a returned value
+# or a second record also holds stay unreleased, and their programs run. The
+# same call result with its row removed is refused with no artifact, as are a
+# local given to a record in a loop that does not declare it, a read of an
+# inout member whose alias grew in place, and a record lent to a ref formal
+# beside an inout output that may keep its Strings; none is released from its
+# operation shape. A local the semantic verdict hands to a record
 # (decision 2026-11-15) is released once, by that record, and runs. The native
 # semantic issues the same hand-off, so native MIR of that program runs on the
 # --mir-json route too; with the hand-off removed, or forged onto a member move,
@@ -26,10 +27,11 @@
 # the caller releases nothing and the program runs. The closure is per
 # formal: a sibling formal that is only read keeps its caller's release.
 # A record or call result is the only owner of the locals it takes, of any
-# collection type: a local it takes that is also returned or taken by another
-# record, or taken again on each pass of a loop that defines it outside, is
-# refused (the old driver released that storage twice). Admitted programs run
-# under glibc heap checks, so a second release aborts them.
+# collection type: no exit releases a local it takes that is also returned or
+# taken by another record. A local taken again on each pass of a loop that
+# defines it outside is refused (the old driver released that storage twice).
+# Admitted programs run under glibc heap checks, so a second release aborts
+# them.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -40,15 +42,13 @@ LABEL="self-host-direct-mir-array-string-cleanup"
 PGY="$(pgy_select_optional_exe_binary "${PGY_BIN:-$ROOT_DIR/bin/pgy}")"
 DRIVER="$(pgy_select_optional_exe_binary "${PGY_SELF_DRIVER_BIN:-$ROOT_DIR/bin/pgy-self-driver}")"
 NO_ROW="direct MIR Array<String> cleanup requires an admitted ownership row"
-SHARED="direct MIR Array<String> cleanup refuses storage another holder still has"
-MEMBER_ALIAS="direct MIR Array<String> alias of a parameter member grows storage the member still names"
+GROWN="storage is reached through a name after its backing was grown"
 NO_HANDOFF="direct MIR Array<String> constructor input has no hand-off fact"
 LENT_INOUT="owned local lent to a ref formal is released while an inout argument of the same call may hold its Strings"
 # The general route refuses the routine whose member move claims a hand-off:
 # its value-result ABI no longer seals (the same MIR without the forged
 # hand-off runs above).
 FORGED_HANDOFF="scalar program route rejected: owner=scalar-program-route stage=array-int-value-result-abi"
-TAKEN="owned local taken by a record or call result is already held by another owner"
 TAKEN_AGAIN="owned local taken by a record or call result is taken again on each pass of a loop"
 
 fail() { echo "[$LABEL] $*" >&2; exit 1; }
@@ -173,9 +173,9 @@ func Main() -> Void {
     while i < 2 { Log(GrowCount(names)); i = i + 1; }
 }
 EOF
-# Neighbours of the alias closure that stay refused: the formal is read after
-# its alias grew (the alias needs a copy, decision 2026-11-12), the alias is
-# rebound on every pass of a loop, and the alias receives an element the
+# Neighbours of the alias closure: the length of the formal is read after its
+# alias grew, which keeps the header the formal had, the alias is rebound on
+# every pass of a loop (refused), and the alias receives an element the
 # self-host does not classify (an owned String into borrowed elements).
 cat >"$WORK_DIR/alias_read_after.pgy" <<'EOF'
 func GrowCount(values: Array<String>) -> Int {
@@ -336,8 +336,8 @@ printf '1\n' >"$WORK_DIR/formal_member_read.expected"
 printf '1\n' >"$WORK_DIR/constructor_handoff.expected"
 printf '2\n' >"$WORK_DIR/constructor_twice.expected"
 : >"$WORK_DIR/grown_record.expected"
-# The Pair takes `first` and the function also returns it: the Pair's release
-# and the caller's would free one Array<Int> storage twice.
+# The Pair takes `first` and the function also returns it: only the caller
+# releases that Array<Int>.
 cat >"$WORK_DIR/record_then_return.pgy" <<'EOF'
 struct Pair { first: Array<Int>; second: Array<Int>; }
 func Make() -> Array<Int> {
@@ -349,7 +349,7 @@ func Make() -> Array<Int> {
 }
 func Main() -> Void { let rows: Array<Int> = Make(); Log(ArrayLength(rows)); }
 EOF
-# Two records take one Array<Int> local; each would release it.
+# Two records take one Array<Int> local; one of them releases it.
 cat >"$WORK_DIR/record_twice.pgy" <<'EOF'
 struct Rows { values: Array<Int>; }
 func Main() -> Void {
@@ -394,6 +394,11 @@ func Main() -> Void {
 }
 EOF
 printf '4\n3\n3\n' >"$WORK_DIR/record_single_owner.expected"
+printf '3\n' >"$WORK_DIR/call_result.expected"
+printf '6\n' >"$WORK_DIR/alias_read_after.expected"
+: >"$WORK_DIR/alias_owned_element.expected"
+printf '1\n1\n' >"$WORK_DIR/record_then_return.expected"
+printf '2\n' >"$WORK_DIR/record_twice.expected"
 
 refuse() {
     local name="$1" flag="$2" extension="$3" message="$4" rc
@@ -410,22 +415,14 @@ refuse() {
         fail "$name $flag was refused for another reason: $(head -3 "$WORK_DIR/$name.$extension.out" "$WORK_DIR/$name.$extension.err")"
 }
 
-refuse call_result --emit-c c "$NO_ROW"
-refuse call_result --emit-llvm ll "$NO_ROW"
 refuse formal_alias --emit-c c "boundary: new_binding"
 refuse formal_alias --emit-llvm ll "boundary: new_binding"
-refuse alias_read_after --emit-c c "$SHARED"
-refuse alias_read_after --emit-llvm ll "$SHARED"
 refuse alias_loop_rebind --emit-c c "boundary: unproved_exclusive_member_mutation"
 refuse alias_loop_rebind --emit-llvm ll "boundary: unproved_exclusive_member_mutation"
-refuse alias_owned_element --emit-c c "$SHARED"
-refuse alias_owned_element --emit-llvm ll "$SHARED"
 # A program with a struct takes the round-trip C route, which copies instead;
 # only the LLVM leg reaches the direct MIR cleanup.
 refuse constructor_loop --emit-llvm ll "$NO_HANDOFF"
 refuse lent_beside_inout --emit-llvm ll "$LENT_INOUT"
-refuse record_then_return --emit-llvm ll "$TAKEN"
-refuse record_twice --emit-llvm ll "$TAKEN"
 refuse record_loop --emit-llvm ll "$TAKEN_AGAIN"
 
 # Each admitted program runs on both legs with its stdout and exit status. The
@@ -461,6 +458,38 @@ for backend in c llvm; do
     run_admitted alias_other_formal "$backend" 0
     run_admitted grown_loop "$backend" 0
     run_admitted constructor_twice "$backend" 0
+    run_admitted call_result "$backend" 0
+    run_admitted alias_read_after "$backend" 0
+    run_admitted alias_owned_element "$backend" 0
+    run_admitted record_then_return "$backend" 0
+    run_admitted record_twice "$backend" 0
+done
+
+# A row that names no owner is an answer; no row is a missing fact.
+(cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$WORK_REL/call_result.pgy" \
+    -o "$WORK_REL/call_result.mir.json") >"$WORK_DIR/call_result.mir.log" 2>&1 ||
+    fail "self-host MIR producer rejected call_result"
+python3 - "$WORK_DIR/call_result.mir.json" "$WORK_DIR/call_result.rowless.mir.json" <<'PY' ||
+import json
+import sys
+
+document = json.load(open(sys.argv[1], encoding="utf-8"))
+main = next(row for row in document["routines"] if row["name"] == "Main")
+uses = next(row["binding_syntax_id"] for row in main["source_locals"] if row["name"] == "uses")
+kept = [row for row in main["collection_ownership_facts"] if row["binding_syntax_id"] != uses]
+assert len(kept) + 1 == len(main["collection_ownership_facts"])
+main["collection_ownership_facts"] = kept
+main["collection_ownership_fact_count"] = len(kept)
+json.dump(document, open(sys.argv[2], "w", encoding="utf-8"))
+PY
+    fail "call_result MIR has no single row for its call result"
+for backend in c llvm; do
+    rc=0
+    (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" "$WORK_REL/call_result.rowless.mir.json" \
+        -o "$WORK_REL/call_result.rowless.$backend") >"$WORK_DIR/call_result.rowless.$backend.log" 2>&1 || rc=$?
+    [[ "$rc" -ne 0 && ! -e "$WORK_DIR/call_result.rowless.$backend" ]] || fail "$backend admitted a call result with no row"
+    grep -Fq "$NO_ROW" "$WORK_DIR/call_result.rowless.$backend.log" ||
+        fail "$backend refused the rowless call result for another reason: $(tail -1 "$WORK_DIR/call_result.rowless.$backend.log")"
 done
 
 # Native MIR into the installed backend (--mir-json): the native semantic
@@ -538,7 +567,7 @@ done
 (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$WORK_REL/member_alias.pgy" \
     -o "$WORK_REL/member_alias.mir.json") >"$WORK_DIR/member_alias.mir.log" 2>&1 ||
     fail "self-host MIR producer rejected member_alias"
-# Keep the earlier alias guard exercised with a coherent member move and
+# Keep the read of a grown member exercised with a coherent member move and
 # shallow pushes. The landed program above owns a different allocation.
 python3 - "$WORK_DIR/member_alias.mir.json" "$WORK_DIR/member_alias.uncopied.mir.json" <<'PY' ||
 import json
@@ -590,8 +619,8 @@ for backend in c llvm; do
     (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" "$WORK_REL/member_alias.uncopied.mir.json" \
         -o "$WORK_REL/member_alias.uncopied.$backend") >"$WORK_DIR/member_alias.uncopied.$backend.log" 2>&1 || rc=$?
     [[ "$rc" -ne 0 && ! -e "$WORK_DIR/member_alias.uncopied.$backend" ]] || fail "$backend admitted an uncopied member alias"
-    grep -Fq "$MEMBER_ALIAS" "$WORK_DIR/member_alias.uncopied.$backend.log" ||
-        fail "$backend refused the member alias before the alias guard"
+    grep -Fq "$GROWN" "$WORK_DIR/member_alias.uncopied.$backend.log" ||
+        fail "$backend refused the uncopied member alias for another reason"
 done
 
 # The source spelling is deliberately reused in disjoint scopes. The wire

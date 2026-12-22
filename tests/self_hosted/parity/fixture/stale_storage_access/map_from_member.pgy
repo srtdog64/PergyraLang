@@ -1,0 +1,14 @@
+// prints 1|1
+// leaves 210/4
+struct Index { rows: HashMap<String, Int>; }
+func Build() -> Index {
+    var rows: HashMap<String, Int> = MapNew();
+    MapSet(rows, "a", 1);
+    return Index(rows);
+}
+func Main() -> Void {
+    let index: Index = Build();
+    let rows: HashMap<String, Int> = index.rows;
+    Log(MapSize(rows));
+    Log(MapGet(index.rows, "a"));
+}

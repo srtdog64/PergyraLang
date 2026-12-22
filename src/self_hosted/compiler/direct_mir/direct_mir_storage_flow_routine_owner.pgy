@@ -1,0 +1,313 @@
+// One routine's storage flow. Each block is walked from what its names hold
+// on entry until no entry changes, and what the routine leaves its callers
+// goes to its summary.
+import "direct_mir_storage_flow_expression_owner.pgy";
+
+func DirectMirStorageFlowUnplaced(inout run: DirectMirStorageFlowRun) -> Void {
+    if run.unplaced_position < 0 { run.unplaced_position = run.position; }
+}
+
+func DirectMirStorageFlowArrayWrite(ref plan: DirectMirScalarCfgGraphPlan, ref program: DirectMirStorageShareProgram,
+    ref shapes: DirectMirStorageShapes, inout values: DirectMirStorageValues, inout run: DirectMirStorageFlowRun,
+    inout summaries: DirectMirStorageFlowSummaries, operation: Int, value: Int, second: Int) -> Void {
+    let left: Int = plan.operation_left_locals[operation];
+    let right: Int = plan.operation_right_locals[operation];
+    var name: Int = -1;
+    if left >= 0 { name = run.names[DirectMirStorageLocalBinding(plan, program, run.routine, left)]; }
+    else if right >= 0 { name = run.names[DirectMirStorageFormalBinding(plan, run.routine, right)]; }
+    if name < 0 { DirectMirStorageFlowUnplaced(run); return; }
+    var path: Int = 0;
+    var member: Int = plan.program.operation_target_paths.starts[operation];
+    let members: Int = member + plan.program.operation_target_paths.counts[operation];
+    while member < members {
+        path = DirectMirStoragePathStep(values, path, plan.program.operation_target_paths.member_ordinals[member]);
+        member = member + 1;
+    }
+    let array: Int = DirectMirStorageValuePart(values, run.now[name], path);
+    if run.retiring[operation] {
+        DirectMirStorageFlowRetire(values, run, summaries, array, DirectMirStoragePathStep(values, 0, DirectMirStorageShareElement()));
+    }
+    if DirectMirScalarProgramArraySetKind(plan.operation_kinds[operation]) {
+        DirectMirStorageFlowReach(values, run, summaries, array, false);
+    } else {
+        DirectMirStorageFlowGrow(values, shapes, run, summaries, name, path, DirectMirStorageFlowSite(plan, operation));
+    }
+    DirectMirStorageFlowStoreBelow(values, run, name, path, DirectMirStorageShareElement(), value);
+    DirectMirStorageFlowStoreBelow(values, run, name, path, DirectMirStorageShareElement(), second);
+    let result: Int = plan.operation_result_values[operation];
+    if result >= 0 && program.local_carries[plan.value_local_rows[result]] && plan.value_local_rows[result] != left {
+        let element: Int = DirectMirStoragePathStep(values, 0, DirectMirStorageShareElement());
+        ArraySet(run.now, run.names[DirectMirStorageLocalBinding(plan, program, run.routine, plan.value_local_rows[result])],
+            DirectMirStorageValuePart(values, array, element));
+    }
+}
+
+// An assignment to a field, an element's field or a cell.
+func DirectMirStorageFlowPlaceWrite(ref plan: DirectMirScalarCfgGraphPlan, ref program: DirectMirStorageShareProgram,
+    ref shapes: DirectMirStorageShapes, inout values: DirectMirStorageValues, inout run: DirectMirStorageFlowRun,
+    operation: Int, value: Int) -> Void {
+    let target: Int = plan.program.operation_secondary_expression_rows[operation];
+    if target < 0 {
+        if value > 0 { DirectMirStorageFlowUnplaced(run); }
+        return;
+    }
+    let path: Int = DirectMirStorageFlowPlace(plan, program, values, run, plan.program.expressions.graph_roots[target]);
+    let name: Int = run.place_name;
+    if name < 0 {
+        if value > 0 { DirectMirStorageFlowUnplaced(run); }
+        return;
+    }
+    let fields: Int = DirectMirStoragePathFields(values, path);
+    if fields != path {
+        let next: Int = DirectMirStoragePathNext(values, fields, path);
+        let rest: Int = DirectMirStoragePathRest(values, next, path);
+        DirectMirStorageFlowStoreBelow(values, run, name, fields, values.path_labels[next],
+            DirectMirStorageValueWith(values, 0, rest, value));
+        return;
+    }
+    // Another name of the same cell sees its field change.
+    if path > 0 && plan.operation_kinds[operation] == DirectMirScalarCfgOpIdentityCellStore() {
+        DirectMirStorageFlowStoreBelow(values, run, name, values.path_parents[path], values.path_labels[path], value);
+    }
+    DirectMirStorageFlowStore(values, shapes, run, name, path, value);
+}
+
+func DirectMirStorageFlowOperation(ref plan: DirectMirScalarCfgGraphPlan, ref program: DirectMirStorageShareProgram,
+    ref shapes: DirectMirStorageShapes, inout values: DirectMirStorageValues, inout run: DirectMirStorageFlowRun,
+    inout summaries: DirectMirStorageFlowSummaries, operation: Int) -> Void {
+    let kind: Int = plan.operation_kinds[operation];
+    if kind == DirectMirScalarCfgOpPhiValue() { return; }
+    run.position = operation;
+    DirectMirStorageFlowAge(values, run, DirectMirStorageFlowSite(plan, operation));
+    let value: Int = DirectMirStorageFlowExpression(plan, program, shapes, values, run, summaries,
+        plan.program.operation_expression_rows[operation]);
+    let second: Int = DirectMirStorageFlowExpression(plan, program, shapes, values, run, summaries,
+        plan.program.operation_secondary_expression_rows[operation]);
+    if kind == DirectMirScalarCfgOpLogicalRecordMemberRebind() ||
+        kind == DirectMirScalarCfgOpLogicalRecordArrayIndexedAssignment() || kind == DirectMirScalarCfgOpIdentityCellStore() {
+        DirectMirStorageFlowPlaceWrite(plan, program, shapes, values, run, operation, value);
+        return;
+    }
+    if DirectMirScalarProgramArrayMutationKind(kind) {
+        DirectMirStorageFlowArrayWrite(plan, program, shapes, values, run, summaries, operation, value, second);
+        return;
+    }
+    let result: Int = plan.operation_result_values[operation];
+    if result < 0 || !program.local_carries[plan.value_local_rows[result]] { return; }
+    if kind != DirectMirScalarCfgOpExpressionDefinition() { DirectMirStorageFlowUnplaced(run); return; }
+    ArraySet(run.now, run.names[DirectMirStorageLocalBinding(plan, program, run.routine, plan.value_local_rows[result])], value);
+}
+
+func DirectMirStorageFlowNameAdd(ref plan: DirectMirScalarCfgGraphPlan, ref program: DirectMirStorageShareProgram,
+    inout run: DirectMirStorageFlowRun, binding: Int, shape: Int, elements: Bool) -> Void {
+    let name: Int = run.name_count;
+    if name < ArrayLength(run.name_bindings) {
+        ArraySet(run.name_bindings, name, binding); ArraySet(run.name_shapes, name, shape);
+        ArraySet(run.name_elements, name, elements); ArraySet(run.now, name, 0); ArraySet(run.exits, name, 0);
+    } else {
+        ArrayPush(run.name_bindings, binding); ArrayPush(run.name_shapes, shape); ArrayPush(run.name_elements, elements);
+        ArrayPush(run.now, 0); ArrayPush(run.exits, 0);
+    }
+    ArraySet(run.names, binding, name);
+    run.name_count = name + 1;
+}
+
+// Forgets the last routine and names the storage of this one.
+func DirectMirStorageFlowEnter(ref plan: DirectMirScalarCfgGraphPlan, ref program: DirectMirStorageShareProgram,
+    inout values: DirectMirStorageValues, inout run: DirectMirStorageFlowRun, routine: Int,
+    ref binding_shapes: Array<Int>, ref binding_elements: Array<Bool>) -> Void {
+    DirectMirStorageValuesReset(values);
+    var row: Int = 0;
+    while row < run.token_count { ArraySet(run.site_tokens, run.token_sites[row], -1); row = row + 1; }
+    row = 0;
+    while row < run.name_count { ArraySet(run.names, run.name_bindings[row], -1); row = row + 1; }
+    run.token_count = 0; run.name_count = 0; run.result = 0;
+    run.routine = routine;
+    run.first_parameter = plan.routines.parameter_starts[routine];
+    run.first_born = DirectMirStorageTokenFormals() + plan.routines.parameter_counts[routine];
+    let locals: Int = ArrayLength(plan.local_types);
+    row = run.first_parameter;
+    var end: Int = row + plan.routines.parameter_counts[routine];
+    while row < end {
+        if program.formal_carries[row] {
+            DirectMirStorageFlowNameAdd(plan, program, run, locals + row, binding_shapes[locals + row], binding_elements[locals + row]);
+        }
+        row = row + 1;
+    }
+    row = plan.routines.local_starts[routine];
+    end = row + plan.routines.local_counts[routine];
+    while row < end {
+        if program.local_carries[row] && program.local_formals[row] < 0 {
+            DirectMirStorageFlowNameAdd(plan, program, run, row, binding_shapes[row], binding_elements[row]);
+        }
+        row = row + 1;
+    }
+}
+
+func DirectMirStorageFlowBlock(ref plan: DirectMirScalarCfgGraphPlan, ref program: DirectMirStorageShareProgram,
+    ref shapes: DirectMirStorageShapes, inout values: DirectMirStorageValues, inout run: DirectMirStorageFlowRun,
+    inout summaries: DirectMirStorageFlowSummaries, block: Int) -> Void {
+    let deferred: Int = ArrayLength(plan.deferred_operations.operations);
+    var operation: Int = plan.block_operation_starts[block];
+    let end: Int = operation + plan.block_operation_counts[block];
+    while operation < end {
+        if deferred == 0 || !DirectMirScalarCfgDeferredOperation(plan.deferred_operations, operation) {
+            DirectMirStorageFlowOperation(plan, program, shapes, values, run, summaries, operation);
+        }
+        operation = operation + 1;
+    }
+    run.position = DirectMirStorageBoundaryPosition(plan, block);
+    DirectMirStorageFlowExpression(plan, program, shapes, values, run, summaries, plan.program.block_condition_expression_rows[block]);
+    let returned: Int = DirectMirStorageFlowExpression(plan, program, shapes, values, run, summaries,
+        plan.program.block_return_expression_rows[block]);
+    if deferred > 0 {
+        let rows: Array<Int> = DirectMirScalarCfgDeferredOperationsAt(plan.deferred_operations, block);
+        for row in rows { DirectMirStorageFlowOperation(plan, program, shapes, values, run, summaries, row); }
+    }
+    if plan.program.block_return_expression_rows[block] < 0 &&
+        (plan.block_succ_true[block] >= 0 || plan.block_succ_false[block] >= 0) { return; }
+    if program.result_carries[run.routine] { run.result = DirectMirStorageValueJoin(values, run.result, returned); }
+    var name: Int = 0;
+    while name < run.name_count {
+        let formal: Int = run.name_bindings[name] - ArrayLength(plan.local_types);
+        if formal >= 0 && DirectMirStorageFlowWrittenCarriage(plan.routines.parameter_carriages[formal]) {
+            ArraySet(run.exits, name, DirectMirStorageValueJoin(values, run.exits[name], run.now[name]));
+        }
+        name = name + 1;
+    }
+}
+
+// Joins the current values into a block's entry. True when that changed it.
+func DirectMirStorageFlowInto(inout values: DirectMirStorageValues, inout run: DirectMirStorageFlowRun, block: Int) -> Bool {
+    let base: Int = block * run.name_count;
+    let entered: Bool = run.block_reached[block];
+    var changed: Bool = !entered;
+    var name: Int = 0;
+    while name < run.name_count {
+        var joined: Int = run.now[name];
+        if entered {
+            let before: Int = run.block_values[base + name];
+            joined = DirectMirStorageValueJoin(values, before, joined);
+            if joined != before { changed = true; }
+        }
+        ArraySet(run.block_values, base + name, joined);
+        name = name + 1;
+    }
+    ArraySet(run.block_reached, block, true);
+    return changed;
+}
+
+func DirectMirStorageFlowRoutine(ref plan: DirectMirScalarCfgGraphPlan, ref program: DirectMirStorageShareProgram,
+    ref shapes: DirectMirStorageShapes, inout values: DirectMirStorageValues, inout run: DirectMirStorageFlowRun,
+    inout summaries: DirectMirStorageFlowSummaries) -> Void {
+    let first: Int = plan.routines.block_starts[run.routine];
+    let blocks: Int = plan.routines.block_counts[run.routine];
+    while ArrayLength(run.block_reached) < blocks { ArrayPush(run.block_reached, false); ArrayPush(run.block_pending, false); }
+    while ArrayLength(run.block_values) < blocks * run.name_count { ArrayPush(run.block_values, 0); }
+    var block: Int = 0;
+    while block < blocks {
+        ArraySet(run.block_reached, block, false); ArraySet(run.block_pending, block, false);
+        block = block + 1;
+    }
+    var name: Int = 0;
+    while name < run.name_count {
+        let formal: Int = run.name_bindings[name] - ArrayLength(plan.local_types);
+        if formal >= 0 {
+            ArraySet(run.now, name, DirectMirStorageValueSingle(values, DirectMirStorageTokenFormals() + formal - run.first_parameter));
+        }
+        name = name + 1;
+    }
+    if blocks == 0 { return; }
+    DirectMirStorageFlowInto(values, run, 0);
+    ArraySet(run.block_pending, 0, true);
+    var again: Bool = true;
+    while again {
+        again = false;
+        block = 0;
+        while block < blocks {
+            if run.block_pending[block] {
+                ArraySet(run.block_pending, block, false);
+                name = 0;
+                while name < run.name_count {
+                    let entry: Int = run.block_values[block * run.name_count + name];
+                    ArraySet(run.now, name, entry);
+                    name = name + 1;
+                }
+                DirectMirStorageFlowBlock(plan, program, shapes, values, run, summaries, first + block);
+                var edge: Int = 0;
+                while edge < 2 {
+                    var next: Int = plan.block_succ_true[first + block];
+                    if edge == 1 { next = plan.block_succ_false[first + block]; }
+                    if next >= 0 && DirectMirStorageFlowInto(values, run, next - first) {
+                        ArraySet(run.block_pending, next - first, true);
+                        if next - first <= block { again = true; }
+                    }
+                    edge = edge + 1;
+                }
+            }
+            block = block + 1;
+        }
+    }
+}
+
+// The shortest place that names each birth, among what the routine leaves:
+// its callers know the birth by that place.
+func DirectMirStorageFlowLead(ref values: DirectMirStorageValues, ref run: DirectMirStorageFlowRun,
+    value: Int, place: Int, inout leads: Array<Int>) -> Void {
+    var item: Int = values.value_starts[value];
+    let end: Int = item + values.value_counts[value];
+    while item < end {
+        let entry: Int = values.items[item];
+        let born: Int = values.entry_tokens[entry] - run.first_born;
+        if born >= 0 {
+            let lead: Int = place * 1048576 + values.entry_ats[entry];
+            let before: Int = leads[born / 2];
+            if before < 0 || values.path_depths[values.entry_ats[entry]] < values.path_depths[before % 1048576] ||
+                (values.path_depths[values.entry_ats[entry]] == values.path_depths[before % 1048576] && lead < before) {
+                ArraySet(leads, born / 2, lead);
+            }
+        }
+        item = item + 1;
+    }
+}
+
+func DirectMirStorageFlowLeft(ref values: DirectMirStorageValues, ref run: DirectMirStorageFlowRun,
+    inout summaries: DirectMirStorageFlowSummaries, value: Int, first: Int, ref leads: Array<Int>) -> Int {
+    var head: Int = first;
+    var item: Int = values.value_starts[value];
+    let end: Int = item + values.value_counts[value];
+    while item < end {
+        let entry: Int = values.items[item];
+        var token: Int = values.entry_tokens[entry];
+        if token >= run.first_born { token = leads[(token - run.first_born) / 2]; }
+        head = DirectMirStorageSummaryNoted(summaries, head, values.entry_ats[entry], token, values.entry_inners[entry]);
+        item = item + 1;
+    }
+    return head;
+}
+
+func DirectMirStorageFlowSummarise(ref plan: DirectMirScalarCfgGraphPlan, inout values: DirectMirStorageValues,
+    inout run: DirectMirStorageFlowRun, inout summaries: DirectMirStorageFlowSummaries) -> Void {
+    var leads: Array<Int> = [];
+    while ArrayLength(leads) < run.token_count { ArrayPush(leads, -1); }
+    DirectMirStorageFlowLead(values, run, run.result, 1, leads);
+    var name: Int = 0;
+    while name < run.name_count {
+        if run.exits[name] > 0 { DirectMirStorageFlowLead(values, run, run.exits[name], 2 + name, leads); }
+        name = name + 1;
+    }
+    ArraySet(summaries.results, run.routine,
+        DirectMirStorageFlowLeft(values, run, summaries, run.result, summaries.results[run.routine], leads));
+    name = 0;
+    while name < run.name_count {
+        if run.exits[name] > 0 {
+            let formal: Int = run.name_bindings[name] - ArrayLength(plan.local_types);
+            let given: Int = DirectMirStorageValueSingle(values, DirectMirStorageTokenFormals() + formal - run.first_parameter);
+            if run.exits[name] != given {
+                ArraySet(summaries.exits, formal,
+                    DirectMirStorageFlowLeft(values, run, summaries, run.exits[name], summaries.exits[formal], leads));
+            }
+        }
+        name = name + 1;
+    }
+}

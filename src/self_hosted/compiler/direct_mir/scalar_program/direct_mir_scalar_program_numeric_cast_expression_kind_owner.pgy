@@ -2,11 +2,18 @@
 
 import "../scalar_cfg/direct_mir_scalar_cfg_expression_base_owner.pgy";
 import "direct_mir_scalar_program_expression_kind_fact_owner.pgy";
+import "direct_mir_scalar_program_floating_expression_kind_owner.pgy";
 
 func DirectMirScalarProgramExprTypeNameLong() -> Int { return 83; }
 func DirectMirScalarProgramExprCastIntToLong() -> Int { return 84; }
 func DirectMirScalarProgramExprTypeNameInt() -> Int { return 86; }
 func DirectMirScalarProgramExprCastLongToInt() -> Int { return 87; }
+
+// A cast has one operand; its right row is the name of the type.
+func DirectMirScalarProgramNumericCastKind(kind: Int) -> Bool {
+    return kind == DirectMirScalarProgramExprCastIntToLong() || kind == DirectMirScalarProgramExprCastLongToInt() ||
+        kind == DirectMirScalarProgramExprCastIntegerToFloat() || kind == DirectMirScalarProgramExprCastFloatToInteger();
+}
 
 func DirectMirScalarProgramNumericCastExpressionKindFact(
     source_kind: Int, text: String,

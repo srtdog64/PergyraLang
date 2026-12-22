@@ -1,0 +1,97 @@
+// The parts of a record or identity cell a storage walk follows: per field
+// the shape of its type, whether it carries storage, and whether a growth
+// has to keep what its elements hold.
+import "direct_mir_storage_share_program_owner.pgy";
+
+struct DirectMirStorageShapes {
+    // Records first, then identity cells.
+    var starts: Array<Int>;
+    var counts: Array<Int>;
+    var part_shapes: Array<Int>;
+    var part_carries: Array<Bool>;
+    var part_elements: Array<Bool>;
+}
+
+// The shape of a type, or -1 for one whose parts have no field ordinals.
+func DirectMirStorageShapeOf(ref plan: DirectMirScalarCfgGraphPlan, type_name: String,
+    inout memo: HashMap<String, Int>) -> Int {
+    if MapHas(memo, type_name) { return MapGet(memo, type_name); }
+    var shape: Int = DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, type_name);
+    if shape < 0 {
+        let cell: Int = DirectMirIdentityCellRow(plan.program.logical_record.identity_cells, type_name);
+        if cell >= 0 { shape = ArrayLength(plan.program.logical_record.names) + cell; }
+    }
+    MapSet(memo, type_name, shape);
+    return shape;
+}
+
+// Whether a growth has to keep what the elements of a collection type hold:
+// storage, or the note that a text was lent. The last type argument decides.
+// A type this does not read has to.
+func DirectMirStorageElementsCarry(ref plan: DirectMirScalarCfgGraphPlan, type_name: String,
+    inout carries: HashMap<String, Int>, inout elements: HashMap<String, Int>) -> Bool {
+    if MapHas(elements, type_name) { return MapGet(elements, type_name) == 1; }
+    let argument: String = DirectMirStorageLastTypeArgument(type_name);
+    var carry: Int = 1;
+    if argument != "" && argument != CompilerAbiLayoutStringTypeName() && !DirectMirStorageCarries(plan, argument, carries, 0) { carry = 0; }
+    MapSet(elements, type_name, carry);
+    return carry == 1;
+}
+
+// The last type argument of a generic type, or "".
+func DirectMirStorageLastTypeArgument(type_name: String) -> String {
+    let length: Int = StringLength(type_name);
+    if length < 3 || CharCode(type_name, length, length - 1) != 62 { return ""; }
+    var depth: Int = 0;
+    var start: Int = -1;
+    var index: Int = 0;
+    while index < length - 1 {
+        let code: Int = CharCode(type_name, length, index);
+        if code == 60 {
+            depth = depth + 1;
+            if depth == 1 { start = index + 1; }
+        }
+        if code == 62 { depth = depth - 1; }
+        if code == 44 && depth == 1 { start = index + 1; }
+        index = index + 1;
+    }
+    if start < 0 { return ""; }
+    return StringTrim(Substring(type_name, start, length - 1 - start));
+}
+
+func DirectMirStorageShapesFill(ref plan: DirectMirScalarCfgGraphPlan, inout shapes: DirectMirStorageShapes,
+    inout memo: HashMap<String, Int>, inout carries: HashMap<String, Int>, inout elements: HashMap<String, Int>) -> Void {
+    let records: Int = ArrayLength(plan.program.logical_record.names);
+    let cells: Int = ArrayLength(plan.program.logical_record.identity_cells.names);
+    var shape: Int = 0;
+    while shape < records + cells {
+        ArrayPush(shapes.starts, ArrayLength(shapes.part_shapes));
+        var field: Int = 0;
+        var count: Int = 0;
+        if shape < records {
+            field = plan.program.logical_record.field_starts[shape];
+            count = plan.program.logical_record.field_counts[shape];
+        } else {
+            field = plan.program.logical_record.identity_cells.field_starts[shape - records];
+            count = plan.program.logical_record.identity_cells.field_counts[shape - records];
+        }
+        ArrayPush(shapes.counts, count);
+        let end: Int = field + count;
+        while field < end {
+            var type_name: String = "";
+            if shape < records { type_name = plan.program.logical_record.field_types[field]; }
+            else { type_name = plan.program.logical_record.identity_cells.field_types[field]; }
+            ArrayPush(shapes.part_shapes, DirectMirStorageShapeOf(plan, type_name, memo));
+            ArrayPush(shapes.part_carries, DirectMirStorageCarries(plan, type_name, carries, 0));
+            ArrayPush(shapes.part_elements, DirectMirStorageElementsCarry(plan, type_name, carries, elements));
+            field = field + 1;
+        }
+        shape = shape + 1;
+    }
+}
+
+// The row of field `label` of a shape, or -1.
+func DirectMirStorageShapePart(ref shapes: DirectMirStorageShapes, shape: Int, label: Int) -> Int {
+    if shape < 0 || label < 0 || label >= shapes.counts[shape] { return -1; }
+    return shapes.starts[shape] + label;
+}

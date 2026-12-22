@@ -16,7 +16,8 @@ func DirectMirScalarProgramCArrayIntPopulatedLiteralMaterialization(
             abi, CompilerTargetCpuCProjection()) {
         Die("direct MIR scalar C populated Array<Int> literal ABI is invalid");
     }
-    var output: String = "";
+    let output_allocator: Allocator = AllocatorResult();
+    let output: TextBuilder = TextBuilderNew(4096);
     var node: Int = 0;
     while node < ArrayLength(plan.program.expressions.node_kinds) {
         if plan.program.expressions.node_kinds[node] !=
@@ -26,38 +27,40 @@ func DirectMirScalarProgramCArrayIntPopulatedLiteralMaterialization(
         let operands: Array<Int> =
             DirectMirScalarProgramArrayIntPopulatedLiteralOperandRows(
                 plan.program.expressions, node);
-        output = Concat(output, "static ");
-        output = Concat(output, abi.c_array_type);
-        output = Concat(output, " pgy_array_int_populated_literal_");
-        output = Concat(output, ToString(node));
-        output = Concat(output, "(const int64_t *pgy_values) {\n    ");
-        output = Concat(output, abi.c_array_type);
-        output = Concat(output, " out = {NULL, 0, 0, NULL};\n");
-        output = Concat(output, "    out.data = (");
-        output = Concat(output, abi.c_element_type);
-        output = Concat(output, " *)malloc(");
-        output = Concat(output, ToString(ArrayLength(operands)));
-        output = Concat(output, " * sizeof(");
-        output = Concat(output, abi.c_element_type);
-        output = Concat(output, "));\n    if (out.data == NULL) abort();\n");
-        output = Concat(output, "    out.length = ");
-        output = Concat(output, ToString(ArrayLength(operands)));
-        output = Concat(output, "; out.capacity = out.length;\n");
+        TextBuilderAppend(output, "static ");
+        TextBuilderAppend(output, abi.c_array_type);
+        TextBuilderAppend(output, " pgy_array_int_populated_literal_");
+        TextBuilderAppend(output, ToString(node));
+        TextBuilderAppend(output, "(const int64_t *pgy_values) {\n    ");
+        TextBuilderAppend(output, abi.c_array_type);
+        TextBuilderAppend(output, " out = {NULL, 0, 0, NULL};\n");
+        TextBuilderAppend(output, "    out.data = (");
+        TextBuilderAppend(output, abi.c_element_type);
+        TextBuilderAppend(output, " *)malloc(");
+        TextBuilderAppend(output, ToString(ArrayLength(operands)));
+        TextBuilderAppend(output, " * sizeof(");
+        TextBuilderAppend(output, abi.c_element_type);
+        TextBuilderAppend(output, "));\n    if (out.data == NULL) abort();\n");
+        TextBuilderAppend(output, "    out.length = ");
+        TextBuilderAppend(output, ToString(ArrayLength(operands)));
+        TextBuilderAppend(output, "; out.capacity = out.length;\n");
         var item: Int = 0;
         while item < ArrayLength(operands) {
-            output = Concat(output, "    out.data[");
-            output = Concat(output, ToString(item));
-            output = Concat(output, "] = (");
-            output = Concat(output, abi.c_element_type);
-            output = Concat(output, ")");
-            output = Concat(output, "pgy_values[");
-            output = Concat(output, ToString(item));
-            output = Concat(output, "]");
-            output = Concat(output, ";\n");
+            TextBuilderAppend(output, "    out.data[");
+            TextBuilderAppend(output, ToString(item));
+            TextBuilderAppend(output, "] = (");
+            TextBuilderAppend(output, abi.c_element_type);
+            TextBuilderAppend(output, ")");
+            TextBuilderAppend(output, "pgy_values[");
+            TextBuilderAppend(output, ToString(item));
+            TextBuilderAppend(output, "]");
+            TextBuilderAppend(output, ";\n");
             item = item + 1;
         }
-        output = Concat(output, "    return out;\n}\n\n");
+        TextBuilderAppend(output, "    return out;\n}\n\n");
         node = node + 1;
     }
-    return output;
+    let program: String = TextBuilderFinish(output, output_allocator);
+    AllocatorDestroy(output_allocator);
+    return program;
 }

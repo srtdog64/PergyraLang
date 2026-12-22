@@ -1,0 +1,18 @@
+// refused direct MIR Array<String> element is released in place after a Slice lent it
+// The text a branch pushed out of a Slice is released by the pop after it.
+func Hold(seed: Int) -> Int {
+    var names: Array<String> = [];
+    ArrayPush(names, ToString(seed));
+    ArrayPush(names, ToString(seed + 1));
+    var kept: Array<String> = [];
+    if seed > 0 {
+        let view: Slice<String> = names[0..2];
+        ArrayPush(kept, view[0]);
+    }
+    ArrayPop(names); ArrayPop(names);
+    let filler = ToString(77);
+    Log(kept[0]);
+    Log(filler);
+    return 1;
+}
+func Main() -> Void { Log(Hold(5)); }

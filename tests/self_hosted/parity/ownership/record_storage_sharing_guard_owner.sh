@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # The direct MIR sharing guard for record-held storage. Neither front end
 # publishes a hand-off class for a record formal yet (decision 2026-11-16), so
-# the direct MIR routes refuse a release that another holder can still reach:
-# a constructor input after a callee grew the record's storage through its
-# by-value formal, a formal member's returned backing stored at another path,
-# and a released local lent to a call whose record result carries the loan
-# out of the routine. Each is refused on the default LLVM route and on both
-# direct MIR backends without publishing an artifact. Neighbouring programs
-# with the exact restore, a local loan and record Array fields still run as
-# native does under ASan and LeakSanitizer.
+# the direct MIR routes release no storage another holder can still reach and
+# refuse a read through a name whose backing a callee may have moved. A read
+# after a callee grew the record's storage through its by-value formal, and a
+# formal member's returned backing stored at another path, are refused on the
+# default LLVM route and on both direct MIR backends without publishing an
+# artifact. A local lent to a call whose result carries the loan out of the
+# routine stays unreleased: the caller may read the loan. Those programs and
+# the neighbours with the exact restore, a local loan and record Array fields
+# run as native does under ASan, their leaks listed.
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 source "$ROOT_DIR/tests/pgy_binary_path_helpers.sh"
@@ -94,19 +95,20 @@ admitted() {
 }
 
 refused default_aggregate_move_branch_use_invalid \
-    "record storage input is released after a callee may have grown it"
+    "storage is reached through a name after its backing was grown"
 refused inout_member_lent_result_wrong_restore_invalid \
     "member rebind stores a formal member's returned backing at another path"
-refused array_push_loan_past_owner_landed_valid \
-    "owned local lent to a ref formal is released while the call result that may hold its storage leaves the routine"
+admitted "$CASES/array_push_loan_past_owner_landed_valid.pgy" '68 byte(s) leaked in 3 allocation(s).'
+admitted "$CASES/inout_owned_param_input_return_moves_landed_valid.pgy" '8 byte(s) leaked in 1 allocation(s).'
+admitted "$CASES/option_ref_loan_returned_read_valid.pgy" '8 byte(s) leaked in 1 allocation(s).'
 admitted "$CASES/inout_member_lent_result_exact_restore_valid.pgy" ''
 admitted "$CASES/array_push_loan_local_view_valid.pgy" '32 byte(s) leaked in 1 allocation(s).'
 admitted "$CASES/default_struct_field_move_sibling_use_valid.pgy" '136 byte(s) leaked in 2 allocation(s).'
-admitted "$CASES/option_none_ref_loan_returned_landed_valid.pgy" ''
+admitted "$CASES/option_none_ref_loan_returned_landed_valid.pgy" '8 byte(s) leaked in 1 allocation(s).'
 admitted tests/cases/backend_compare/class_with_array_param/main.pgy ''
 admitted tests/cases/backend_compare/array_insertion_sort/main.pgy ''
 admitted tests/cases/backend_compare/enum_match_array_loop/main.pgy ''
 
 bash "$ROOT_DIR/tests/self_hosted/parity/ownership/collection_field_cleanup_owner.sh"
 
-echo "[$LABEL] PASS: 3 record-held releases refused on default LLVM and direct C/LLVM; 7 neighbours equal to native under ASan, leaks listed"
+echo "[$LABEL] PASS: 2 record-held reads refused on default LLVM and direct C/LLVM; 10 neighbours equal to native under ASan, leaks listed"

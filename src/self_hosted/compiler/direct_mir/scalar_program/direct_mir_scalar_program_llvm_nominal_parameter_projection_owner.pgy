@@ -69,7 +69,8 @@ func DirectMirScalarProgramLlvmEnumCallArgument(
         return DirectMirScalarProgramLlvmStringExpression(
             true, true, "", Concat("%pgy.param.", ToString(source)));
     }
-    if routines.parameter_carriages[source_row] != "value" {
+    if routines.parameter_carriages[source_row] != "value" &&
+        routines.parameter_carriages[source_row] != "owner-handle" {
         return DirectMirScalarProgramLlvmStringExpression(
             true, false, "", "");
     }

@@ -39,74 +39,69 @@ func DirectMirScalarProgramArrayStringLocalNode(
         expressions.node_local_rows[source] == target_local;
 }
 
-// 1 when this graph shares the local, 2 when only a call argument whose
-// callee parameter still needs the preservation proof (`proved` false), else 0.
+// Whether this graph gives the local's storage to another holder.
 func DirectMirScalarProgramArrayStringGraphShares(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int, graph: Int, target_local: Int,
-    root_shares: Bool, ref preserving: HashMap<String, Int>, proved: Bool,
-    exclusive_exit: Bool
-) -> Int {
-    if graph < 0 || graph >= ArrayLength(plan.program.expressions.graph_roots) { return 0; }
+    root_shares: Bool, ref preserving: HashMap<String, Int>, exclusive_exit: Bool
+) -> Bool {
+    if graph < 0 || graph >= ArrayLength(plan.program.expressions.graph_roots) { return false; }
     if root_shares && DirectMirScalarProgramArrayStringLocalNode(
             plan.program.expressions, plan.program.expressions.graph_roots[graph], target_local) {
-        return 1;
+        return true;
     }
-    var code: Int = 0;
     var node: Int = plan.program.expressions.graph_starts[graph];
     let end: Int = node + plan.program.expressions.graph_counts[graph];
     while node < end {
         let kind: Int = plan.program.expressions.node_kinds[node];
         let arguments: DirectMirScalarProgramArgumentView =
             DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
-        if !arguments.valid { return 1; }
+        if !arguments.valid { return true; }
         var ordinal: Int = 0;
         while (kind == DirectMirScalarProgramExprDirectCall() || arguments.nary) &&
                 ordinal < arguments.count {
             if DirectMirScalarProgramArrayStringLocalNode(plan.program.expressions,
                     DirectMirScalarProgramArgumentViewAt(plan.program.expressions, arguments, ordinal), target_local) {
                 // A call can keep the backing or return a loan of an element.
-                if exclusive_exit { return 1; }
+                if exclusive_exit { return true; }
                 let target: Int = plan.program.expressions.node_callable_rows[node];
                 if kind != DirectMirScalarProgramExprDirectCall() || target < 0 ||
                     target >= ArrayLength(plan.routines.parameter_counts) ||
-                    ordinal >= plan.routines.parameter_counts[target] { return 1; }
+                    ordinal >= plan.routines.parameter_counts[target] { return true; }
                 // An inout parameter copies the descriptor back and a ref
                 // parameter cannot change it: the caller keeps the storage.
                 let by_address: Bool = DirectMirScalarProgramParameterValueResultAt(plan, target, ordinal) ||
                     plan.routines.parameter_carriages[plan.routines.parameter_starts[target] + ordinal] ==
                         "readonly-ref";
-                if !by_address && !proved { code = 2; }
-                else if !by_address &&
-                    !MapHas(preserving, ToString(plan.routines.parameter_starts[target] + ordinal)) {
-                    return 1;
-                }
+                if !by_address &&
+                    !MapHas(preserving, ToString(plan.routines.parameter_starts[target] + ordinal)) { return true; }
             }
             ordinal = ordinal + 1;
         }
         if kind != DirectMirScalarProgramExprDirectCall() {
             if DirectMirScalarProgramArrayStringLocalNode(plan.program.expressions,
-                    plan.program.expressions.node_rights[node], target_local) { return 1; }
+                    plan.program.expressions.node_rights[node], target_local) { return true; }
             if DirectMirScalarProgramArrayStringLocalNode(plan.program.expressions,
                     plan.program.expressions.node_lefts[node], target_local) &&
                 !DirectMirArrayStorageReceiverObserves(kind, true) &&
                 !DirectMirScalarProgramArrayTransformNodeReady(plan.program.expressions, node) &&
                 kind != DirectMirScalarProgramExprArrayStringPushOwned() &&
-                kind != DirectMirScalarProgramExprArrayStringDropOwned() { return 1; }
+                kind != DirectMirScalarProgramExprArrayStringDropOwned() { return true; }
         }
         node = node + 1;
     }
-    return code;
+    return false;
 }
 
-// The strongest code over every graph of the routine. A definition of another
-// local, a member store or an identity store takes the whole local at its root;
-// a return root is the lifetime owner's transfer.
-func DirectMirScalarProgramArrayStringRoutineShares(
+// Whether any graph of the routine does. A definition of another local, a
+// member store or an identity store takes the whole local at its root; a
+// return root is the lifetime owner's transfer.
+func DirectMirScalarProgramLocalArrayStorageShared(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int, target_local: Int,
-    ref preserving: HashMap<String, Int>, proved: Bool, transfer_operation: Int,
+    ref preserving: HashMap<String, Int>, transfer_operation: Int,
     return_transfer: Int, retires_elements: Bool
-) -> Int {
-    var code: Int = 0;
+) -> Bool {
+    if routine < 0 || routine >= ArrayLength(plan.routines.operation_starts) ||
+        routine >= ArrayLength(plan.routines.block_starts) { return true; }
     var operation: Int = plan.routines.operation_starts[routine];
     let operation_end: Int = operation + plan.routines.operation_counts[routine];
     while operation < operation_end {
@@ -124,18 +119,17 @@ func DirectMirScalarProgramArrayStringRoutineShares(
         while lane < 2 {
             var graph: Int = plan.program.operation_expression_rows[operation];
             if lane == 1 { graph = plan.program.operation_secondary_expression_rows[operation]; }
-            let found: Int = DirectMirScalarProgramArrayStringGraphShares(
+            let found: Bool = DirectMirScalarProgramArrayStringGraphShares(
                 plan, routine, graph, target_local,
                 root_shares && lane == 0 && operation != transfer_operation,
-                preserving, proved, return_transfer >= 0);
+                preserving, return_transfer >= 0);
             let observed_root: Bool = lane == 0 &&
                 (kind == DirectMirScalarCfgOpExpressionLog() || kind == DirectMirScalarCfgOpExpressionStatement());
             // An owned push that copies its value ends the element loan there.
             if retires_elements && !(lane == 0 && DirectMirScalarProgramCollectionOwnershipOperationRequiresValueCopy(plan, operation)) &&
                     DirectMirArrayStringElementLoanLeavesStatement(
-                    plan.program.expressions, graph, target_local, false, observed_root) { return 1; }
-            if found == 1 { return 1; }
-            if found == 2 { code = 2; }
+                    plan.program.expressions, graph, target_local, false, observed_root) { return true; }
+            if found { return true; }
             lane = lane + 1;
         }
         operation = operation + 1;
@@ -150,37 +144,20 @@ func DirectMirScalarProgramArrayStringRoutineShares(
                 graph = -1;
                 if block != return_transfer { graph = plan.program.block_return_expression_rows[block]; }
             }
-            let found: Int = DirectMirScalarProgramArrayStringGraphShares(
+            let found: Bool = DirectMirScalarProgramArrayStringGraphShares(
                 plan, routine, graph, target_local,
                 lane == 1 && graph >= 0 &&
                     DirectMirScalarProgramArrayTransformKind(plan.program.expressions.node_kinds[
                         plan.program.expressions.graph_roots[graph]]),
-                preserving, proved, return_transfer >= 0);
+                preserving, return_transfer >= 0);
             if retires_elements && DirectMirArrayStringElementLoanLeavesStatement(
-                    plan.program.expressions, graph, target_local, false, lane == 0) { return 1; }
-            if found == 1 { return 1; }
-            if found == 2 { code = 2; }
+                    plan.program.expressions, graph, target_local, false, lane == 0) { return true; }
+            if found { return true; }
             lane = lane + 1;
         }
         block = block + 1;
     }
-    return code;
-}
-
-func DirectMirScalarProgramLocalArrayStorageShared(
-    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, target_local: Int,
-    transfer_operation: Int, return_transfer: Int, retires_elements: Bool
-) -> Bool {
-    if routine < 0 || routine >= ArrayLength(plan.routines.operation_starts) ||
-        routine >= ArrayLength(plan.routines.block_starts) { return true; }
-    var preserving: HashMap<String, Int> = MapNew();
-    let unproved: Int = DirectMirScalarProgramArrayStringRoutineShares(
-        plan, routine, target_local, preserving, false, transfer_operation, return_transfer, retires_elements);
-    if unproved != 2 { return unproved == 1; }
-    // Only a call argument needs the whole-program proof; build it once here.
-    preserving = DirectMirArrayStoragePreservingParameters(plan, true, false, true);
-    return DirectMirScalarProgramArrayStringRoutineShares(
-        plan, routine, target_local, preserving, true, transfer_operation, return_transfer, retires_elements) == 1;
+    return false;
 }
 
 // Whether a constructor in this routine takes the local whole, in either

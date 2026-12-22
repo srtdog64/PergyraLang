@@ -1,0 +1,10 @@
+// prints 1|1|1
+func Main() -> Void {
+    var i: Int = 0;
+    while i < 3 {
+        var rows: HashMap<String, Int> = MapNew();
+        MapSet(rows, ToString(i), i);
+        Log(MapSize(rows));
+        i = i + 1;
+    }
+}

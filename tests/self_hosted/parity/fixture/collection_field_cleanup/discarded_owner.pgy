@@ -5,4 +5,5 @@ func Put(book: Book) -> Void {
 func Main() -> Void {
     let book = Book(["before"]);
     Put(book);
+    Log("put");
 }

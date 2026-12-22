@@ -1,0 +1,11 @@
+// prints 7
+struct Seed { let label: String; let values: Array<Int>; }
+func Carry(own seed: Seed) -> Seed { return seed; }
+
+func Made() -> Seed {
+    let numbers: Array<Int> = [7];
+    let seed: Seed = Seed("made", numbers);
+    let first: Seed = Carry(seed);
+    return first;
+}
+func Main() -> Void { let s: Seed = Made(); Log(s.values[0]); }

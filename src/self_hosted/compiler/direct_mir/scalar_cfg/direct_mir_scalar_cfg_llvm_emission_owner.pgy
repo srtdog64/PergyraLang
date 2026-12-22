@@ -13,7 +13,7 @@ func DirectMirScalarCfgEmitLlvm(
     string_line_format: String,
     target: CompilerTargetProjectionFact
 ) -> String {
-    if !DirectMirScalarCfgGraphPlanReady(plan) || !plan.program.valid ||
+    if !DirectMirScalarCfgGraphPlanDigestMatches(plan, plan.digest) || !plan.program.valid ||
         !formatted_print.ok ||
         formatted_print.call_shape !=
             CompilerRuntimeCallAbiStringCallShape("formatted-print") ||

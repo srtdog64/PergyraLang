@@ -1,27 +1,26 @@
+// The callee only reads the old value, so nothing keeps the storage the
+// store drops.
 struct BufferedSeed {
     let values: Array<Int>;
 }
 
-func Carry(own seed: BufferedSeed) -> BufferedSeed {
-    return seed;
+func Doubled(ref seed: BufferedSeed) -> BufferedSeed {
+    let next: Array<Int> = [seed.values[0] * 2];
+    return BufferedSeed(next);
 }
 
 func Forward(own seed: BufferedSeed, limit: Int) -> BufferedSeed {
     var index: Int = 0;
     while index < limit {
-        seed = Carry(seed);
+        seed = Doubled(seed);
         index = index + 1;
     }
     return seed;
 }
 
-func MakeForwarded() -> BufferedSeed {
+func Main() -> Void {
     let numbers: Array<Int> = [7];
     let seed: BufferedSeed = BufferedSeed(numbers);
-    return Forward(seed, 2);
-}
-
-func Main() -> Void {
-    let result: BufferedSeed = MakeForwarded();
+    let result: BufferedSeed = Forward(seed, 2);
     Log(ToString(result.values[0]));
 }

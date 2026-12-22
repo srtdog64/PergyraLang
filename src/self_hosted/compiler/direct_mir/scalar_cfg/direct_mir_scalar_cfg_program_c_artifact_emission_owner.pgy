@@ -10,7 +10,7 @@ import "direct_mir_scalar_cfg_local_emission_owner.pgy";
 import "direct_mir_scalar_cfg_string_c_materialization_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_builtin_materialization_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_string_collection_materialization_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_c_hashmap_cleanup_owner.pgy";
+import "../../owned_local_lifetime_owner.pgy";
 import "direct_mir_scalar_cfg_program_c_signature_owner.pgy";
 import "../../runtime_value_representation_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_option_result_preamble_owner.pgy";
@@ -42,9 +42,6 @@ func DirectMirScalarCfgEmitProgramC(
     ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
     int_line_format: String, string_line_format: String, int_c_type: String,
     target: CompilerTargetProjectionFact) -> String {
-    if !DirectMirScalarCfgProgramExtensionReadyForPlan(plan) {
-        Die("direct MIR scalar CFG program C projection is invalid");
-    }
     let output_allocator: Allocator = AllocatorResult();
     let output: TextBuilder = TextBuilderNew(4096);
     TextBuilderAppend(output,
@@ -138,6 +135,7 @@ func DirectMirScalarCfgEmitProgramC(
     TextBuilderAppend(output, DirectMirIdentityCellCTargetPreamble(plan, target));
     TextBuilderAppend(output, DirectMirScalarCfgStringCPreamble(
         plan, runtime.string_concat, DirectMirOwnedStorageResultCloneReached(lifetime.return_clones)));
+    TextBuilderAppend(output, DirectMirScalarCfgReturnCopyCPreamble(plan, lifetime.return_clones, runtime.string_concat));
     let runtime_header_owns_print: Bool = runtime_value_header || element_collection_header ||
         compiler_artifact_header || checked_division_header || hashmap_runtime_header ||
         random_runtime_header || DirectMirScalarCfgIntentRuntimeReached(plan) || plan.program.runtime_abi.dir_walk_id != 0 ||

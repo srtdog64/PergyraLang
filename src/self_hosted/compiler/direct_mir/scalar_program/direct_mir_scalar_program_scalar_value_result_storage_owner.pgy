@@ -10,8 +10,8 @@ func DirectMirScalarProgramParameterCurrentStorageLocalRow(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int, ordinal: Int
 ) -> Int {
     if !DirectMirScalarProgramParameterValueResultAt(plan, routine, ordinal) &&
-        !DirectMirScalarProgramOwnedFrameParameterAt(
-            plan.routines, plan.program.logical_record, routine, ordinal) &&
+        !DirectMirScalarProgramOwnedFrameParameterAt(plan.routines, plan.program.logical_record, routine, ordinal) &&
+        !DirectMirScalarProgramRecordFrameParameterAt(plan.routines, plan.program.logical_record, routine, ordinal) &&
         !DirectMirScalarProgramOwnedArrayStringMutationParameterAt(plan.routines, routine, ordinal) {
         Die("direct MIR current storage requires an admitted mutable formal");
     }

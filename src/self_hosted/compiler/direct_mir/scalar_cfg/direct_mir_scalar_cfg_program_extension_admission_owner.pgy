@@ -17,7 +17,7 @@ import "../scalar_program/direct_mir_scalar_program_owned_array_string_move_plan
 import "../scalar_program/direct_mir_scalar_program_collection_ownership_transition_plan_readiness_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_payload_enum_member_plan_readiness_owner.pgy";
 import "../direct_mir_identity_cell_lifetime_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_hashmap_lifetime_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_hashmap_write_owner.pgy";
 import "../direct_mir_array_storage_release_lifetime_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_index_static_bounds_owner.pgy";
 import "direct_mir_scalar_cfg_program_extension_graph_owner.pgy";
@@ -204,21 +204,9 @@ func DirectMirScalarCfgProgramExtensionReadinessCode(
     if !DirectMirScalarProgramPayloadEnumMembersReadyForPlan(plan) { return 24; }
     if !DirectMirScalarProgramRuntimeValueLifecycleReady(plan) { return 22; }
     if !DirectMirIdentityCellLifetimeReady(plan) { return 25; }
-    // The HashMap check builds the owned local lifetime, which requires the
-    // storage release fact; check that fact first so its refusal is the one
-    // reported.
     var transferred_storage: Array<Int> = [];
     if !DirectMirArrayStorageReleaseLifetimeReady(plan, transferred_storage) { return 28; }
-    if !DirectMirScalarProgramHashMapLifetimeReadyForPlan(plan) { return 27; }
+    if !DirectMirScalarProgramHashMapWritesReady(plan) { return 27; }
     if !DirectMirScalarProgramArrayIndexStaticBoundsReady(plan) { return 29; }
     return 0;
 }
-
-func DirectMirScalarCfgProgramExtensionReadyForPlan(
-    ref plan: DirectMirScalarCfgGraphPlan
-) -> Bool {
-    var failed_block: Int = -1;
-    var exhaustive_code: Int = -1;
-    return DirectMirScalarCfgProgramExtensionReadinessCode(plan, failed_block, exhaustive_code) == 0;
-}
-

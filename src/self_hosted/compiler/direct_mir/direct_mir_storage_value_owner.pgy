@@ -1,0 +1,254 @@
+// What a name holds, as a set of storage parts. A place inside a value is a
+// path: a row of a trie whose steps are field ordinals or the element and
+// payload labels of the sharing graph. An entry says that the place `at`
+// holds the part `inner` of one storage token. Equal sets have one row, so
+// two values are the same exactly when their rows are.
+import "direct_mir_storage_share_graph_owner.pgy";
+
+struct DirectMirStorageValues {
+    var path_parents: Array<Int>;
+    var path_labels: Array<Int>;
+    var path_depths: Array<Int>;
+    var path_firsts: Array<Int>;
+    var path_nexts: Array<Int>;
+    // Some place lies deeper than a path follows.
+    var cut: Bool;
+    var entry_ats: Array<Int>;
+    var entry_tokens: Array<Int>;
+    var entry_inners: Array<Int>;
+    var entry_nexts: Array<Int>;
+    var entry_marks: Array<Int>;
+    var entry_heads: Array<Int>;
+    var entry_count: Int;
+    var value_starts: Array<Int>;
+    var value_counts: Array<Int>;
+    var value_hashes: Array<Int>;
+    var value_nexts: Array<Int>;
+    var value_heads: Array<Int>;
+    var value_count: Int;
+    var items: Array<Int>;
+    var item_count: Int;
+    // The set being built.
+    var mark: Int;
+    var open: Array<Int>;
+    var open_count: Int;
+    var open_hash: Int;
+}
+
+func DirectMirStorageValuesEmpty() -> DirectMirStorageValues {
+    var values: DirectMirStorageValues = DirectMirStorageValues([-1], [0], [0], [-1], [-1], false,
+        [], [], [], [], [], [], 0, [0], [0], [0], [-1], [], 1, [], 0, 0, [], 0, 0);
+    var row: Int = 0;
+    while row < 4096 { ArrayPush(values.entry_heads, -1); ArrayPush(values.value_heads, -1); row = row + 1; }
+    return values;
+}
+
+// Forgets every set but the empty one. Paths stay: summaries name them.
+func DirectMirStorageValuesReset(inout values: DirectMirStorageValues) -> Void {
+    if values.entry_count == 0 { return; }
+    var row: Int = 0;
+    while row < 4096 { ArraySet(values.entry_heads, row, -1); ArraySet(values.value_heads, row, -1); row = row + 1; }
+    values.entry_count = 0;
+    values.value_count = 1;
+    values.item_count = 0;
+}
+
+func DirectMirStoragePathStep(inout values: DirectMirStorageValues, path: Int, label: Int) -> Int {
+    var child: Int = values.path_firsts[path];
+    while child >= 0 {
+        if values.path_labels[child] == label { return child; }
+        child = values.path_nexts[child];
+    }
+    if values.path_depths[path] >= 16 { values.cut = true; return path; }
+    let first: Int = values.path_firsts[path];
+    let depth: Int = values.path_depths[path] + 1;
+    child = ArrayLength(values.path_parents);
+    ArrayPush(values.path_parents, path); ArrayPush(values.path_labels, label); ArrayPush(values.path_depths, depth);
+    ArrayPush(values.path_firsts, -1); ArrayPush(values.path_nexts, first);
+    ArraySet(values.path_firsts, path, child);
+    return child;
+}
+
+func DirectMirStoragePathUnder(ref values: DirectMirStorageValues, above: Int, below: Int) -> Bool {
+    if above == 0 { return true; }
+    var path: Int = below;
+    while values.path_depths[path] > values.path_depths[above] { path = values.path_parents[path]; }
+    return path == above;
+}
+
+func DirectMirStoragePathJoin(inout values: DirectMirStorageValues, above: Int, below: Int) -> Int {
+    if below == 0 { return above; }
+    if above == 0 { return below; }
+    let upper: Int = DirectMirStoragePathJoin(values, above, values.path_parents[below]);
+    return DirectMirStoragePathStep(values, upper, values.path_labels[below]);
+}
+
+// The steps from `above` down to `below`.
+func DirectMirStoragePathRest(inout values: DirectMirStorageValues, above: Int, below: Int) -> Int {
+    if above == below { return 0; }
+    if above == 0 { return below; }
+    let upper: Int = DirectMirStoragePathRest(values, above, values.path_parents[below]);
+    return DirectMirStoragePathStep(values, upper, values.path_labels[below]);
+}
+
+// The last place above the first element or payload step of `path`, or the
+// path itself when it has only field steps.
+func DirectMirStoragePathFields(ref values: DirectMirStorageValues, path: Int) -> Int {
+    var fields: Int = path;
+    var place: Int = path;
+    while place > 0 {
+        if values.path_labels[place] < 0 { fields = values.path_parents[place]; }
+        place = values.path_parents[place];
+    }
+    return fields;
+}
+
+// The step of `path` that leaves `above`.
+func DirectMirStoragePathNext(ref values: DirectMirStorageValues, above: Int, path: Int) -> Int {
+    var place: Int = path;
+    while values.path_depths[place] > values.path_depths[above] + 1 { place = values.path_parents[place]; }
+    return place;
+}
+
+func DirectMirStorageEntry(inout values: DirectMirStorageValues, at: Int, token: Int, inner: Int) -> Int {
+    let head: Int = (at * 31 + token * 17 + inner * 7) % 4096;
+    var entry: Int = values.entry_heads[head];
+    while entry >= 0 {
+        if values.entry_ats[entry] == at && values.entry_tokens[entry] == token && values.entry_inners[entry] == inner {
+            return entry;
+        }
+        entry = values.entry_nexts[entry];
+    }
+    entry = values.entry_count;
+    let next: Int = values.entry_heads[head];
+    if entry < ArrayLength(values.entry_ats) {
+        ArraySet(values.entry_ats, entry, at); ArraySet(values.entry_tokens, entry, token);
+        ArraySet(values.entry_inners, entry, inner); ArraySet(values.entry_nexts, entry, next);
+        ArraySet(values.entry_marks, entry, 0);
+    } else {
+        ArrayPush(values.entry_ats, at); ArrayPush(values.entry_tokens, token); ArrayPush(values.entry_inners, inner);
+        ArrayPush(values.entry_nexts, next); ArrayPush(values.entry_marks, 0);
+    }
+    ArraySet(values.entry_heads, head, entry);
+    values.entry_count = entry + 1;
+    return entry;
+}
+
+func DirectMirStorageValueOpen(inout values: DirectMirStorageValues) -> Void {
+    values.mark = values.mark + 1;
+    values.open_count = 0;
+    values.open_hash = 0;
+}
+
+func DirectMirStorageValueAdd(inout values: DirectMirStorageValues, entry: Int) -> Void {
+    if values.entry_marks[entry] == values.mark { return; }
+    ArraySet(values.entry_marks, entry, values.mark);
+    if values.open_count < ArrayLength(values.open) { ArraySet(values.open, values.open_count, entry); }
+    else { ArrayPush(values.open, entry); }
+    values.open_count = values.open_count + 1;
+    values.open_hash = (values.open_hash + (entry * 37 + 11) % 65521) % 65521;
+}
+
+func DirectMirStorageValueAddAll(inout values: DirectMirStorageValues, value: Int) -> Void {
+    var item: Int = values.value_starts[value];
+    let end: Int = item + values.value_counts[value];
+    while item < end { DirectMirStorageValueAdd(values, values.items[item]); item = item + 1; }
+}
+
+// Adds `value` as the part `path` of the set being built.
+func DirectMirStorageValueAddHeld(inout values: DirectMirStorageValues, path: Int, value: Int) -> Void {
+    var item: Int = values.value_starts[value];
+    let end: Int = item + values.value_counts[value];
+    while item < end {
+        let entry: Int = values.items[item];
+        let at: Int = DirectMirStoragePathJoin(values, path, values.entry_ats[entry]);
+        DirectMirStorageValueAdd(values, DirectMirStorageEntry(values, at, values.entry_tokens[entry], values.entry_inners[entry]));
+        item = item + 1;
+    }
+}
+
+func DirectMirStorageValueClose(inout values: DirectMirStorageValues) -> Int {
+    if values.open_count == 0 { return 0; }
+    let head: Int = values.open_hash % 4096;
+    var value: Int = values.value_heads[head];
+    while value >= 0 {
+        if values.value_counts[value] == values.open_count && values.value_hashes[value] == values.open_hash {
+            var item: Int = values.value_starts[value];
+            let end: Int = item + values.open_count;
+            while item < end && values.entry_marks[values.items[item]] == values.mark { item = item + 1; }
+            if item == end { return value; }
+        }
+        value = values.value_nexts[value];
+    }
+    value = values.value_count;
+    let next: Int = values.value_heads[head];
+    if value < ArrayLength(values.value_starts) {
+        ArraySet(values.value_starts, value, values.item_count); ArraySet(values.value_counts, value, values.open_count);
+        ArraySet(values.value_hashes, value, values.open_hash); ArraySet(values.value_nexts, value, next);
+    } else {
+        ArrayPush(values.value_starts, values.item_count); ArrayPush(values.value_counts, values.open_count);
+        ArrayPush(values.value_hashes, values.open_hash); ArrayPush(values.value_nexts, next);
+    }
+    ArraySet(values.value_heads, head, value);
+    values.value_count = value + 1;
+    var row: Int = 0;
+    while row < values.open_count {
+        let entry: Int = values.open[row];
+        if values.item_count < ArrayLength(values.items) { ArraySet(values.items, values.item_count, entry); }
+        else { ArrayPush(values.items, entry); }
+        values.item_count = values.item_count + 1;
+        row = row + 1;
+    }
+    return value;
+}
+
+func DirectMirStorageValueSingle(inout values: DirectMirStorageValues, token: Int) -> Int {
+    DirectMirStorageValueOpen(values);
+    DirectMirStorageValueAdd(values, DirectMirStorageEntry(values, 0, token, 0));
+    return DirectMirStorageValueClose(values);
+}
+
+// Everything either value holds. The first is returned when it has it all.
+func DirectMirStorageValueJoin(inout values: DirectMirStorageValues, first: Int, second: Int) -> Int {
+    if first == second || second == 0 { return first; }
+    if first == 0 { return second; }
+    DirectMirStorageValueOpen(values);
+    DirectMirStorageValueAddAll(values, first);
+    let before: Int = values.open_count;
+    DirectMirStorageValueAddAll(values, second);
+    if values.open_count == before { return first; }
+    return DirectMirStorageValueClose(values);
+}
+
+// What the part `path` of a value holds.
+func DirectMirStorageValuePart(inout values: DirectMirStorageValues, value: Int, path: Int) -> Int {
+    if path == 0 || value == 0 { return value; }
+    DirectMirStorageValueOpen(values);
+    var item: Int = values.value_starts[value];
+    let end: Int = item + values.value_counts[value];
+    while item < end {
+        let entry: Int = values.items[item];
+        let at: Int = values.entry_ats[entry];
+        let token: Int = values.entry_tokens[entry];
+        let inner: Int = values.entry_inners[entry];
+        item = item + 1;
+        if DirectMirStoragePathUnder(values, at, path) {
+            let rest: Int = DirectMirStoragePathRest(values, at, path);
+            DirectMirStorageValueAdd(values, DirectMirStorageEntry(values, 0, token, DirectMirStoragePathJoin(values, inner, rest)));
+        } else if DirectMirStoragePathUnder(values, path, at) {
+            DirectMirStorageValueAdd(values, DirectMirStorageEntry(values, DirectMirStoragePathRest(values, path, at), token, inner));
+        }
+    }
+    return DirectMirStorageValueClose(values);
+}
+
+// `value` with `held` as its part `path` beside what was there.
+func DirectMirStorageValueWith(inout values: DirectMirStorageValues, value: Int, path: Int, held: Int) -> Int {
+    if held == 0 { return value; }
+    DirectMirStorageValueOpen(values);
+    DirectMirStorageValueAddAll(values, value);
+    let before: Int = values.open_count;
+    DirectMirStorageValueAddHeld(values, path, held);
+    if values.open_count == before { return value; }
+    return DirectMirStorageValueClose(values);
+}

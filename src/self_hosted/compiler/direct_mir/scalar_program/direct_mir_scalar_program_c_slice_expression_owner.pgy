@@ -14,7 +14,6 @@ func DirectMirScalarProgramCSliceRuntimeFact(
     }
     var element: String = "Int";
     var array_type: String = CompilerAbiLayoutArrayIntTypeName();
-    var c_slice_type: String = CompilerAbiLayoutSliceIntCValueType();
     var c_array_type: String = CompilerAbiLayoutArrayIntCValueType();
     var c_element_type: String = "int32_t";
     var kind_code: Int = CollectionRuntimeKindCode("ArrayInt");
@@ -22,7 +21,6 @@ func DirectMirScalarProgramCSliceRuntimeFact(
     if is_string {
         element = "String";
         array_type = CompilerAbiLayoutArrayStringTypeName();
-        c_slice_type = CompilerAbiLayoutSliceStringCValueType();
         c_array_type = CompilerAbiLayoutArrayStringCValueType();
         c_element_type = "const char *";
         kind_code = CollectionRuntimeKindCode("ArrayString");
@@ -30,13 +28,13 @@ func DirectMirScalarProgramCSliceRuntimeFact(
     }
     return SliceRuntimeFact(
         true, slice_type, array_type, element,
-        c_slice_type,
+        SliceRuntimeCTypeName(element),
         c_array_type, c_element_type,
-        Concat("pgy_array_slice_", element),
-        Concat("pgy_slice_copy_", element),
-        Concat("pgy_slice_get_", element),
+        Concat("pgy_self_array_slice_", element),
+        Concat("pgy_self_slice_copy_", element),
+        Concat("pgy_self_slice_get_", element),
         SliceRuntimeCLengthFn(element),
-        Concat("pgy_slice_set_", element),
+        Concat("pgy_self_slice_set_", element),
         CollectionRuntimeCNewFn(kind_code), push
     );
 }

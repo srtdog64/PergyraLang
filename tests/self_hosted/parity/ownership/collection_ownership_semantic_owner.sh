@@ -826,29 +826,40 @@ MAP_KEYS_MOVE_LLVM="$ROOT_DIR/$MAP_KEYS_MOVE_LLVM_REL"
 [[ "$(tr -d '\r\n' <"$WORK_DIR/map-keys-direct-llvm.run")" == 1 ]] ||
     fail "generated MapKeys LLVM output drifted"
 
+# Two names of one map have no exclusive owner, so no exit releases it.
 HASHMAP_ALIAS_SOURCE="tests/self_hosted/parity/fixture/direct_mir_hashmap_alias_lifetime_unproved.pgy"
 HASHMAP_ALIAS_MIR_REL="$WORK_REL/hashmap-alias-lifetime-unproved.mir.json"
 (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified \
     "$HASHMAP_ALIAS_SOURCE" -o "$HASHMAP_ALIAS_MIR_REL") \
     >"$WORK_DIR/hashmap-alias-self.out" \
     2>"$WORK_DIR/hashmap-alias-self.err" ||
-    fail "installed self-host did not produce the HashMap alias falsifier"
+    fail "installed self-host did not produce the HashMap alias program"
 for backend in c llvm; do
     output_rel="$WORK_REL/hashmap-alias-lifetime-unproved.$backend"
-    marker="preserved:hashmap-alias:$backend"
-    printf '%s\n' "$marker" >"$ROOT_DIR/$output_rel"
-    if (cd "$ROOT_DIR" && "$WORK_DIR/binding-move-direct-backend-probe.exe" \
+    executable="$WORK_DIR/hashmap-alias-$backend.exe"
+    (cd "$ROOT_DIR" && "$WORK_DIR/binding-move-direct-backend-probe.exe" \
         "$HASHMAP_ALIAS_MIR_REL" "$backend" "$output_rel") \
         >"$WORK_DIR/hashmap-alias-$backend.out" \
-        2>"$WORK_DIR/hashmap-alias-$backend.err"; then
-        fail "direct $backend silently admitted unproved HashMap alias lifetime"
+        2>"$WORK_DIR/hashmap-alias-$backend.err" ||
+        fail "direct $backend refused a map with two names"
+    if [[ "$backend" == c ]]; then
+        "$CC" -std=c11 -D_POSIX_C_SOURCE=200809L -fsanitize=address -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" \
+            "$ROOT_DIR/$output_rel" -o "$executable" || fail "generated HashMap alias C did not compile"
+    else
+        sed -E 's/^(define [^{]*\))([^{]*)\{[[:space:]]*$/\1\2 sanitize_address {/' \
+            "$ROOT_DIR/$output_rel" >"$WORK_DIR/hashmap-alias.asan.ll"
+        "$CLANG" -fsanitize=address -x ir "$WORK_DIR/hashmap-alias.asan.ll" -x none \
+            "$WORK_DIR/collection-runtime.o" -pthread -lm -o "$executable" ||
+            fail "generated HashMap alias LLVM did not link"
     fi
-    [[ "$(cat "$ROOT_DIR/$output_rel")" == "$marker" ]] ||
-        fail "HashMap alias refusal replaced the prior $backend artifact"
-    grep -Fq 'program_readiness=27' \
-        "$WORK_DIR/hashmap-alias-$backend.out" \
-        "$WORK_DIR/hashmap-alias-$backend.err" ||
-        fail "direct $backend lost the HashMap lifetime refusal identity"
+    ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 LSAN_OPTIONS=use_stacks=0:use_registers=0:exitcode=0 \
+        "$executable" >"$WORK_DIR/hashmap-alias-$backend.run" 2>"$WORK_DIR/hashmap-alias-$backend.run.err" ||
+        { cat "$WORK_DIR/hashmap-alias-$backend.run.err" >&2; fail "generated HashMap alias $backend did not run"; }
+    [[ "$(tr -d '\r\n' <"$WORK_DIR/hashmap-alias-$backend.run")" == 0 ]] ||
+        fail "generated HashMap alias $backend output drifted"
+    grep -Fxq 'SUMMARY: AddressSanitizer: 208 byte(s) leaked in 3 allocation(s).' \
+        "$WORK_DIR/hashmap-alias-$backend.run.err" ||
+        { tail -1 "$WORK_DIR/hashmap-alias-$backend.run.err" >&2; fail "HashMap alias $backend leak drifted"; }
 done
 
 # The first fixture executes only the early return. The second actually reaches
