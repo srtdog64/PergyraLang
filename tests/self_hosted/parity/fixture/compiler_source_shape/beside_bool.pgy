@@ -1,0 +1,21 @@
+// prints true|true|2
+struct Graph {
+    var marks: Array<Int>;
+    var visit: Bool;
+}
+
+func Forget(inout g: Graph, kept: Bool) -> Void {
+    ArrayPush(g.marks, 1);
+    Log(ToString(kept));
+}
+
+func Run(inout g: Graph) -> Void {
+    Forget(g, g.visit);
+}
+
+func Main() -> Void {
+    var g: Graph = Graph([], true);
+    Run(g);
+    Forget(g, g.visit);
+    Log(ToString(ArrayLength(g.marks)));
+}

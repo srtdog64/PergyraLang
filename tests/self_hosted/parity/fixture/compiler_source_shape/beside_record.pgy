@@ -1,0 +1,27 @@
+// prints 5|5|2
+// leaves 16/1
+struct Pos {
+    let row: Int;
+    let col: Int;
+}
+
+struct Graph {
+    var marks: Array<Int>;
+    var visit: Pos;
+}
+
+func Forget(inout g: Graph, kept: Pos) -> Void {
+    ArrayPush(g.marks, 1);
+    Log(ToString(kept.row + kept.col));
+}
+
+func Run(inout g: Graph) -> Void {
+    Forget(g, g.visit);
+}
+
+func Main() -> Void {
+    var g: Graph = Graph([], Pos(2, 3));
+    Run(g);
+    Forget(g, g.visit);
+    Log(ToString(ArrayLength(g.marks)));
+}

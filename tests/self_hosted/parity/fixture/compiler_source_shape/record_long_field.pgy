@@ -1,0 +1,24 @@
+// prints a|8000000014 8000000019
+// leaves 96/1
+struct Clock {
+    var ticks: Long;
+    let name: String;
+    let on: Bool;
+}
+
+func Later(clock: Clock, by: Long) -> Clock {
+    return Clock(clock.ticks + by, clock.name, clock.on);
+}
+
+func Main() -> Void {
+    var clock: Clock = Clock(4000000000L, "a", true);
+    clock = Later(clock, 7 as Long);
+    clock.ticks = clock.ticks * (2 as Long);
+    let clocks: Array<Clock> = [clock, Clock(5 as Long, "b", false)];
+    var total: Long = 0 as Long;
+    for one in clocks {
+        total = total + one.ticks;
+        if one.ticks > (10 as Long) { Log(one.name); }
+    }
+    Log(ToString(clock.ticks) + " " + ToString(total));
+}

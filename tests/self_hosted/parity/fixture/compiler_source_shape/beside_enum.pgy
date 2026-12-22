@@ -1,0 +1,29 @@
+// prints blue|blue|2
+// leaves 16/1
+enum Kind { Red, Blue }
+
+func Name(kind: Kind) -> String {
+    if kind == Kind.Red { return "red"; }
+    return "blue";
+}
+
+struct Graph {
+    var marks: Array<Int>;
+    var visit: Kind;
+}
+
+func Forget(inout g: Graph, kept: Kind) -> Void {
+    ArrayPush(g.marks, 1);
+    Log(Name(kept));
+}
+
+func Run(inout g: Graph) -> Void {
+    Forget(g, g.visit);
+}
+
+func Main() -> Void {
+    var g: Graph = Graph([], Kind.Blue);
+    Run(g);
+    Forget(g, g.visit);
+    Log(ToString(ArrayLength(g.marks)));
+}

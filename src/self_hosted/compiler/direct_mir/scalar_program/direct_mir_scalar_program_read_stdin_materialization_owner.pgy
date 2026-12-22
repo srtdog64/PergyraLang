@@ -1,0 +1,29 @@
+// C and LLVM adapters from the sealed read-stdin receipt to the native
+// runtime. Both narrow the byte limit the way a native Int argument is.
+import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "direct_mir_scalar_program_runtime_abi_projection_owner.pgy";
+
+func DirectMirScalarProgramCReadStdinBlock(
+    ref plan: DirectMirScalarCfgGraphPlan,
+    ref runtime: DirectMirScalarProgramRuntimeAbiProjection
+) -> String {
+    if plan.program.runtime_abi.read_stdin_id == 0 { return ""; }
+    if !DirectMirScalarProgramReadStdinRuntimeFactReady(runtime.read_stdin) {
+        Die("direct MIR scalar C read-stdin ABI is invalid");
+    }
+    return "#include \"pgy_runtime.h\"\nstatic char *" + runtime.read_stdin.symbol +
+        "(long long max_bytes) { return pgy_read_stdin((int32_t)max_bytes); }\n\n";
+}
+
+func DirectMirScalarProgramLlvmReadStdinBlock(
+    ref plan: DirectMirScalarCfgGraphPlan,
+    ref runtime: DirectMirScalarProgramRuntimeAbiProjection
+) -> String {
+    if plan.program.runtime_abi.read_stdin_id == 0 { return ""; }
+    if !DirectMirScalarProgramReadStdinRuntimeFactReady(runtime.read_stdin) {
+        Die("direct MIR scalar LLVM read-stdin ABI is invalid");
+    }
+    return "declare ptr @pgy_read_stdin(i32)\ndefine internal ptr @" +
+        runtime.read_stdin.symbol +
+        "(i64 %max_bytes) {\nentry:\n  %limit = trunc i64 %max_bytes to i32\n  %result = call ptr @pgy_read_stdin(i32 %limit)\n  ret ptr %result\n}\n\n";
+}

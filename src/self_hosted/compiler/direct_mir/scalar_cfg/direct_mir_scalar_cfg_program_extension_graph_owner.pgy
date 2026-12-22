@@ -21,27 +21,24 @@ import "../../owned_local_lifetime_owner.pgy";
 import "../direct_mir_array_storage_release_lifetime_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_index_static_bounds_owner.pgy";
 
-func DirectMirScalarCfgProgramExpressionUseCount(
-    ref plan: DirectMirScalarCfgGraphPlan, expression_row: Int
-) -> Int {
-    var count: Int = 0;
-    var row: Int = 0;
-    while row < ArrayLength(plan.program.block_condition_expression_rows) {
-        if plan.program.block_condition_expression_rows[row] ==
-                expression_row { count = count + 1; }
-        if plan.program.block_return_expression_rows[row] ==
-                expression_row { count = count + 1; }
-        row = row + 1;
+func DirectMirScalarCfgProgramCountExpressionUses(ref rows: Array<Int>, inout uses: Array<Int>) -> Void {
+    for row in rows {
+        if row >= 0 && row < ArrayLength(uses) { ArraySet(uses, row, uses[row] + 1); }
     }
-    row = 0;
-    while row < ArrayLength(plan.program.operation_expression_rows) {
-        if plan.program.operation_expression_rows[row] ==
-                expression_row { count = count + 1; }
-        if plan.program.operation_secondary_expression_rows[row] ==
-                expression_row { count = count + 1; }
-        row = row + 1;
+}
+
+// Every expression graph belongs to one operation or one block boundary.
+func DirectMirScalarCfgProgramExpressionsUsedOnce(ref plan: DirectMirScalarCfgGraphPlan) -> Bool {
+    var uses: Array<Int> = [];
+    while ArrayLength(uses) < ArrayLength(plan.program.expressions.graph_starts) { ArrayPush(uses, 0); }
+    DirectMirScalarCfgProgramCountExpressionUses(plan.program.block_condition_expression_rows, uses);
+    DirectMirScalarCfgProgramCountExpressionUses(plan.program.block_return_expression_rows, uses);
+    DirectMirScalarCfgProgramCountExpressionUses(plan.program.operation_expression_rows, uses);
+    DirectMirScalarCfgProgramCountExpressionUses(plan.program.operation_secondary_expression_rows, uses);
+    for count in uses {
+        if count != 1 { return false; }
     }
-    return count;
+    return true;
 }
 
 func DirectMirScalarCfgProgramRoutineEdgesReady(

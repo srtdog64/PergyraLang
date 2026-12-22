@@ -60,8 +60,8 @@ import "../ast_body_flow_verdict_owner.pgy";
 import "ast_collection_list_element_release_fact_owner.pgy";
 
 func SemanticAstCollectionOwnershipVerdictFromResolvedFactsWithFormalEffects(
-    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
-    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts, ref constructors: SemanticAstNominalConstructorFacts,
+    ref enums: SemanticAstEnumFacts, ref locals: SemanticAstLocalBindingFacts,
     ref initializer_types: SemanticAstInitializerTypeFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref function_scopes: SemanticAstFunctionScopeFacts,
     ref resolved_leaf_types: Array<String>,
@@ -491,7 +491,7 @@ func SemanticAstCollectionOwnershipVerdictFromResolvedFactsWithFormalEffects(
     var call_handoff: SemanticAstCollectionCallHandoffLedger =
         SemanticAstCollectionCallHandoffLedgerEmpty();
     SemanticAstCollectionOwnershipScanIntoVerdict(
-        artifact, signatures, constructors, locals, initializer_types, surfaces,
+        artifact, signatures, constructors, enums, locals, initializer_types, surfaces,
         resolved_leaf_types, numeric_string_allocations, owned_string_results,
         statements, assignments, formal_effects,
         compiler_clone_nodes, owned_string_store_nodes,
@@ -544,7 +544,7 @@ func SemanticAstCollectionOwnershipVerdictFromResolvedFactsWithFormalEffects(
 
 func SemanticAstCollectionOwnershipVerdictFromResolvedFacts(
     artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
-    ref constructors: SemanticAstNominalConstructorFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref enums: SemanticAstEnumFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref initializer_types: SemanticAstInitializerTypeFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
@@ -610,7 +610,7 @@ func SemanticAstCollectionOwnershipVerdictFromResolvedFacts(
     let body_termination: SemanticAstBodyTerminationFacts =
         SemanticAstBodyTerminationFactsEmpty();
     return SemanticAstCollectionOwnershipVerdictFromResolvedFactsWithFormalEffects(
-        artifact, signatures, constructors, locals, initializer_types,
+        artifact, signatures, constructors, enums, locals, initializer_types,
         surfaces, function_scopes, resolved_leaf_types,
         numeric_string_allocations, call_roots, owned_string_results,
         statements, assignments, assignment_types, formal_effects,

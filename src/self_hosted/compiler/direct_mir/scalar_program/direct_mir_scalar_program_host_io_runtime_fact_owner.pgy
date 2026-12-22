@@ -1,0 +1,39 @@
+// The canonical host-I/O runtime rows a scalar program calls: how a row is
+// projected from its operation, and when a projected row is the exact one.
+import "../../runtime_call_abi_structured_fact_owner.pgy";
+import "../../../codegen/runtime_abi/host_io_runtime_owner.pgy";
+
+func DirectMirScalarProgramHostIoRuntimeFact(
+    operation: String, symbol: String
+) -> CompilerRuntimeCallAbiFact {
+    return CompilerRuntimeCallAbiFactFromRowInput(
+        CompilerRuntimeCallAbiRowInput(
+            "host-io", operation, symbol,
+            CompilerRuntimeCallAbiMaterialGeneratedHelper()));
+}
+
+func DirectMirScalarProgramHostIoRuntimeFactReady(
+    fact: CompilerRuntimeCallAbiFact,
+    operation: String, symbol: String, call_shape: String
+) -> Bool {
+    return fact.ok && fact.domain == "host-io" &&
+        fact.operation == operation && fact.symbol == symbol &&
+        fact.symbol_kind == "function" &&
+        fact.materialization == CompilerRuntimeCallAbiMaterialGeneratedHelper() &&
+        fact.call_shape == call_shape &&
+        fact.runtime_call_abi_id == CompilerRuntimeCallAbiRowId(
+            "host-io", "", operation);
+}
+
+func DirectMirScalarProgramReadStdinRuntimeFact(
+) -> CompilerRuntimeCallAbiFact {
+    return DirectMirScalarProgramHostIoRuntimeFact(
+        "read-stdin", HostIORuntimeCReadStdinFn());
+}
+
+func DirectMirScalarProgramReadStdinRuntimeFactReady(
+    fact: CompilerRuntimeCallAbiFact
+) -> Bool {
+    return DirectMirScalarProgramHostIoRuntimeFactReady(
+        fact, "read-stdin", HostIORuntimeCReadStdinFn(), "returns_string");
+}

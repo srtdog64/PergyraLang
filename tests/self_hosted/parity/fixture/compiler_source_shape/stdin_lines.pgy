@@ -1,0 +1,27 @@
+// reads one|two words||last
+// prints 1: one|2: two words|3: |4: last|end
+// leaves 77/16
+func NextLine(limit: Int) -> Option<String> {
+    var line: String = "";
+    while true {
+        let chunk: String = ReadStdin(limit);
+        if StringLength(chunk) == 0 {
+            if StringLength(line) == 0 { return None; }
+            return Some(line);
+        }
+        if chunk == "\n" { return Some(line); }
+        line = Concat(line, chunk);
+    }
+    return None;
+}
+
+func Main() -> Void with caps io_read {
+    var count: Int = 0;
+    while true {
+        let line: Option<String> = NextLine(1);
+        if !IsSome(line) { break; }
+        count = count + 1;
+        Log(Concat(ToString(count), Concat(": ", UnwrapOption(line))));
+    }
+    Log(ReadStdin(8) + "end");
+}

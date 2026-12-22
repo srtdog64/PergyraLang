@@ -33,7 +33,7 @@ import "ast_collection_ownership_projection_owner.pgy";
 
 func SemanticAstCollectionOwnershipScanIntoVerdict(
     artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
-    ref constructors: SemanticAstNominalConstructorFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref enums: SemanticAstEnumFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref initializer_types: SemanticAstInitializerTypeFacts,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
@@ -242,7 +242,7 @@ func SemanticAstCollectionOwnershipScanIntoVerdict(
                             numeric_string_allocations, formal_effects.effects,
                             root_slot / 3, root_slot % 3, edge);
                     let exclusive_boundary: String = SemanticAstCollectionExclusiveArgumentBoundary(
-                        artifact, signatures, constructors, locals, initializer_types.inferred_type_names, surfaces,
+                        artifact, signatures, constructors, enums, locals, initializer_types.inferred_type_names, surfaces,
                         assignments, exclusive_values, mutating_formals, sink_consumed,
                         surfaces.function_node_ids[root_slot / 3], surfaces.node_ids[root_slot / 3], edge, focus_recovery,
                         formal_effects, surfaces.expression_graph.roots[root_slot], compiler_clone_expression_node_ids);

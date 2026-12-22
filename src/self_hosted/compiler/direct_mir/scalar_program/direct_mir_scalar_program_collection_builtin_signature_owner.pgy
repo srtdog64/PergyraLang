@@ -48,6 +48,7 @@ func DirectMirScalarProgramCollectionBuiltinSignatureExpected(name: String) -> A
         return ["String", "String", ToString(
             DirectMirScalarProgramExprReadFile())];
     }
+    if name == "ReadStdin" { return ["String", "Int", ToString(DirectMirScalarProgramExprReadStdin())]; }
     if name == "WriteFile" {
         return ["Void", "String|String", ToString(
             DirectMirScalarProgramExprWriteFile())];

@@ -10,4 +10,4 @@ import "direct_mir_scalar_program_payload_enum_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_array_int_combinator_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_element_collection_expression_kind_owner.pgy";
 func DirectMirScalarProgramExprTaskIsCancelled() -> Int { return 143; }
-func DirectMirScalarProgramExpressionKindLast() -> Int { return DirectMirScalarProgramExprGreaterEqualString(); }
+func DirectMirScalarProgramExpressionKindLast() -> Int { return DirectMirScalarProgramExprReadStdin(); }

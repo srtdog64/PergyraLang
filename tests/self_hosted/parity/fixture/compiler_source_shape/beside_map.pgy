@@ -1,0 +1,18 @@
+// unproduced borrow_boundary_escape
+struct Graph {
+    var marks: Array<Int>;
+    var seen: HashMap<String, Int>;
+}
+
+func Forget(inout g: Graph, kept: HashMap<String, Int>) -> Void {
+    MapSet(g.seen, "b", 2);
+    Log(ToString(MapSize(kept)));
+}
+
+func Main() -> Void {
+    var seen: HashMap<String, Int> = MapNew();
+    MapSet(seen, "a", 1);
+    var g: Graph = Graph([], seen);
+    Forget(g, g.seen);
+    Log(ToString(MapSize(g.seen)));
+}

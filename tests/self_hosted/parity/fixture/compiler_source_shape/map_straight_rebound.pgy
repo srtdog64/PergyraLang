@@ -1,0 +1,18 @@
+// prints 4|20
+// leaves 706/30
+func Make(limit: Int) -> HashMap<String, Int> {
+    var made: HashMap<String, Int> = MapNew();
+    var row: Int = 0;
+    while row < limit {
+        MapSet(made, Concat("k", ToString(row)), row);
+        row = row + 1;
+    }
+    return made;
+}
+
+func Main() -> Void {
+    var seen: HashMap<String, Int> = Make(4);
+    Log(ToString(MapSize(seen)));
+    seen = Make(20);
+    Log(ToString(MapSize(seen)));
+}

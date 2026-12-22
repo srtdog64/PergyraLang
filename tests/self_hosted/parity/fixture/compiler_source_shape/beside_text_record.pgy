@@ -1,0 +1,27 @@
+// prints ab|ab|2
+// leaves 8/4
+struct Name {
+    let first: String;
+    let last: String;
+}
+
+struct Graph {
+    var marks: Array<Int>;
+    var visit: Name;
+}
+
+func Forget(inout g: Graph, kept: Name) -> Void {
+    ArrayPush(g.marks, 1);
+    Log(kept.first + kept.last);
+}
+
+func Run(inout g: Graph) -> Void {
+    Forget(g, g.visit);
+}
+
+func Main() -> Void {
+    var g: Graph = Graph([], Name("a", "b"));
+    Run(g);
+    Forget(g, g.visit);
+    Log(ToString(ArrayLength(g.marks)));
+}

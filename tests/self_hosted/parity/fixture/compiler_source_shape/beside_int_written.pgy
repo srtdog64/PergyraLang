@@ -1,0 +1,18 @@
+// prints 2 12|12 22|14
+struct Graph {
+    var marks: Array<Int>;
+    var visit: Int;
+}
+
+func Step(inout g: Graph, kept: Int) -> Void {
+    g.visit = g.visit + 10;
+    ArrayPush(g.marks, kept);
+    Log(ToString(kept) + " " + ToString(g.visit));
+}
+
+func Main() -> Void {
+    var g: Graph = Graph([], 2);
+    Step(g, g.visit);
+    Step(g, g.visit);
+    Log(ToString(g.marks[0] + g.marks[1]));
+}

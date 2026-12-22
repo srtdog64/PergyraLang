@@ -1,0 +1,25 @@
+// prints 7 0 9 15
+// leaves 1553/47
+func Make(limit: Int) -> HashMap<String, Int> {
+    var made: HashMap<String, Int> = MapNew();
+    var row: Int = 0;
+    while row < limit {
+        MapSet(made, Concat("k", ToString(row)), row);
+        row = row + 1;
+    }
+    return made;
+}
+
+func Count(limit: Int) -> Int {
+    var seen: HashMap<String, Int> = MapNew();
+    if limit == 1 { return 7; }
+    if limit > 3 {
+        seen = Make(limit);
+        if MapSize(seen) > 15 { return MapGet(seen, "k15"); }
+    }
+    return MapSize(seen);
+}
+
+func Main() -> Void {
+    Log(ToString(Count(1)) + " " + ToString(Count(2)) + " " + ToString(Count(9)) + " " + ToString(Count(20)));
+}

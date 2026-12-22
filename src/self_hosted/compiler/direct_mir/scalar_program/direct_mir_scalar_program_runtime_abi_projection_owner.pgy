@@ -5,6 +5,7 @@ import "../../../codegen/runtime_abi/collection_runtime_owner.pgy";
 import "../../../codegen/runtime_abi/host_io_runtime_owner.pgy";
 import "direct_mir_scalar_program_case_math_runtime_projection_owner.pgy";
 import "direct_mir_scalar_program_write_file_runtime_owner.pgy";
+import "direct_mir_scalar_program_host_io_runtime_fact_owner.pgy";
 struct DirectMirScalarProgramRuntimeAbiProjection {
     let valid: Bool;
     let string_print: CompilerRuntimeCallAbiFact;
@@ -36,6 +37,7 @@ struct DirectMirScalarProgramRuntimeAbiProjection {
     let file_exists: CompilerRuntimeCallAbiFact;
     let read_file: CompilerRuntimeCallAbiFact;
     let write_file: CompilerRuntimeCallAbiFact;
+    let read_stdin: CompilerRuntimeCallAbiFact;
     let compiler_artifact_write: CompilerRuntimeCallAbiFact;
     let compiler_artifact_begin: CompilerRuntimeCallAbiFact;
     let compiler_artifact_commit: CompilerRuntimeCallAbiFact;
@@ -91,19 +93,12 @@ func DirectMirScalarProgramRuntimeAbiProjectionFromFact(
             CompilerRuntimeCallAbiRowInput(
                 "collection", "array-string.get", CollectionRuntimeCGetFn(2),
                 CompilerRuntimeCallAbiMaterialGeneratedHelper())),
-        CompilerRuntimeCallAbiFactFromRowInput(
-            CompilerRuntimeCallAbiRowInput(
-                "host-io", "args", HostIORuntimeCArgsFn(),
-                CompilerRuntimeCallAbiMaterialGeneratedHelper())),
-        CompilerRuntimeCallAbiFactFromRowInput(
-            CompilerRuntimeCallAbiRowInput(
-                "host-io", "dir-walk", HostIORuntimeCDirWalkFn(),
-                CompilerRuntimeCallAbiMaterialGeneratedHelper())),
-        CompilerRuntimeCallAbiFactFromRowInput(CompilerRuntimeCallAbiRowInput(
-            "host-io", "file-exists", HostIORuntimeCFileExistsFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())),
-        CompilerRuntimeCallAbiFactFromRowInput(CompilerRuntimeCallAbiRowInput(
-            "host-io", "read-file", HostIORuntimeCReadFileFn(), CompilerRuntimeCallAbiMaterialGeneratedHelper())),
+        DirectMirScalarProgramHostIoRuntimeFact("args", HostIORuntimeCArgsFn()),
+        DirectMirScalarProgramHostIoRuntimeFact("dir-walk", HostIORuntimeCDirWalkFn()),
+        DirectMirScalarProgramHostIoRuntimeFact("file-exists", HostIORuntimeCFileExistsFn()),
+        DirectMirScalarProgramHostIoRuntimeFact("read-file", HostIORuntimeCReadFileFn()),
         DirectMirScalarProgramWriteFileRuntimeFact(),
+        DirectMirScalarProgramReadStdinRuntimeFact(),
         CompilerRuntimeCallAbiCompilerArtifactWriteFact(),
         CompilerRuntimeCallAbiCompilerArtifactBeginFact(),
         CompilerRuntimeCallAbiCompilerArtifactCommitFact(),

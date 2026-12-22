@@ -35,6 +35,7 @@ struct DirectMirScalarProgramRuntimeAbiFact {
     let file_exists_id: Int;
     let read_file_id: Int;
     let write_file_id: Int;
+    let read_stdin_id: Int;
     let compiler_artifact_write_id: Int;
     let compiler_artifact_begin_id: Int;
     let compiler_artifact_commit_id: Int;
@@ -48,7 +49,7 @@ func DirectMirScalarProgramRuntimeAbiFactEmpty(
         false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
         DirectMirScalarProgramStringIndexRuntimeFactEmpty(),
         DirectMirScalarProgramStringTrimRuntimeFactEmpty(), 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
         DirectMirScalarProgramCaseMathRuntimeIdsEmpty(), DirectMirScalarProgramFloatingRuntimeIdsEmpty()
     );
 }
@@ -73,11 +74,10 @@ func DirectMirScalarProgramRuntimeAbiFactCanonicalEmpty(
         DirectMirScalarProgramStringTrimRuntimeFactCanonicalEmpty(
             fact.string_trim) &&
         fact.string_contains_id == 0 && fact.string_split_id == 0 &&
-        fact.string_join_id == 0 &&
-        fact.string_to_int_id == 0 && fact.array_string_length_id == 0 &&
+        fact.string_join_id == 0 && fact.string_to_int_id == 0 && fact.array_string_length_id == 0 &&
         fact.array_string_get_id == 0 && fact.process_args_id == 0 &&
         fact.dir_walk_id == 0 && fact.file_exists_id == 0 &&
-        fact.read_file_id == 0 && fact.write_file_id == 0 &&
+        fact.read_file_id == 0 && fact.write_file_id == 0 && fact.read_stdin_id == 0 &&
         fact.compiler_artifact_write_id == 0 &&
         fact.compiler_artifact_begin_id == 0 &&
         fact.compiler_artifact_commit_id == 0 &&

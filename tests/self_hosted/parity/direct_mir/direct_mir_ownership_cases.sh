@@ -3,8 +3,10 @@
 # Runs every program of DIRECTORY on the general C and LLVM routes.
 # Each fixture says what it does in its first lines:
 #   // prints A|B       its stdout, one line per part, as native prints it
+#   // reads A|B        its stdin, one line per part (empty if absent)
 #   // leaves N/M       bytes and allocations it does not free (none if absent)
 #   // refused TEXT     both routes refuse it with TEXT and write no artifact
+#   // unproduced TEXT  the source checks refuse it with TEXT and write no MIR
 # Admitted programs run under ASan and LSan on both routes, and --verify-reuse,
 # which replays the plan verification the compile reuses, writes the same
 # artifact.
@@ -52,6 +54,7 @@ refused() { # refused NAME TEXT
 runs() { # runs NAME PRINTS LEAVES
     local name="$1" backend status left want="$3"
     printf '%s\n' "$2" | tr '|' '\n' >"$WORK_DIR/$name.expected"
+    says "$name" reads | tr '|' '\n' >"$WORK_DIR/$name.stdin"
     for backend in c llvm; do
         project "$name" "$backend" "$name.$backend" ||
             { tail -3 "$WORK_DIR/$name.$backend.log" >&2; fail "$backend refused $name"; }
@@ -71,7 +74,7 @@ runs() { # runs NAME PRINTS LEAVES
         fi
         status=0
         ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 LSAN_OPTIONS=use_stacks=0:use_registers=0:exitcode=0 \
-            "$WORK_DIR/$name-$backend.exe" </dev/null >"$WORK_DIR/$name.$backend.raw" 2>"$WORK_DIR/$name.$backend.err" || status=$?
+            "$WORK_DIR/$name-$backend.exe" <"$WORK_DIR/$name.stdin" >"$WORK_DIR/$name.$backend.raw" 2>"$WORK_DIR/$name.$backend.err" || status=$?
         [[ "$status" == 0 ]] && ! grep -Eq 'ERROR: AddressSanitizer|runtime error:' "$WORK_DIR/$name.$backend.err" ||
             { cat "$WORK_DIR/$name.$backend.err" >&2; fail "$name: $backend run failed with status $status"; }
         tr -d '\r' <"$WORK_DIR/$name.$backend.raw" | cmp -s "$WORK_DIR/$name.expected" - ||
@@ -83,12 +86,20 @@ runs() { # runs NAME PRINTS LEAVES
 }
 
 one() {
-    local name="$1" text prints
-    text="$(says "$name" refused)"; prints="$(says "$name" prints)"
-    [[ -n "$text$prints" ]] || fail "$name says neither what it prints nor why it is refused"
-    (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$CASES_REL/$name.pgy" -o "$WORK_REL/$name.mir.json") \
-        >"$WORK_DIR/$name.producer.log" 2>&1 ||
-        { tail -3 "$WORK_DIR/$name.producer.log" >&2; fail "$name: MIR production failed"; }
+    local name="$1" text prints stop
+    text="$(says "$name" refused)"; prints="$(says "$name" prints)"; stop="$(says "$name" unproduced)"
+    [[ -n "$text$prints$stop" ]] || fail "$name says neither what it prints nor why it is refused"
+    if (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$CASES_REL/$name.pgy" -o "$WORK_REL/$name.mir.json") \
+        >"$WORK_DIR/$name.producer.log" 2>&1; then
+        [[ -z "$stop" ]] || fail "$name: the source checks admitted it"
+    elif [[ -z "$stop" ]]; then
+        tail -3 "$WORK_DIR/$name.producer.log" >&2; fail "$name: MIR production failed"
+    else
+        [[ ! -e "$WORK_DIR/$name.mir.json" ]] || fail "$name was refused but its MIR was written"
+        grep -Fq "$stop" "$WORK_DIR/$name.producer.log" ||
+            { tail -3 "$WORK_DIR/$name.producer.log" >&2; fail "$name was refused for another reason"; }
+        return 0
+    fi
     if [[ -n "$text" ]]; then refused "$name" "$text"; else runs "$name" "$prints" "$(says "$name" leaves)"; fi
 }
 
@@ -105,5 +116,5 @@ for lane in "${lanes[@]}"; do wait "$lane" || bad=1; done
 [[ "$bad" == 0 ]] || fail "a case failed"
 
 admitted="$(grep -l '^// prints ' "$ROOT_DIR/$CASES_REL"/*.pgy | wc -l | tr -d ' ')"
-clean="$(grep -L -E '^// (leaves|refused) ' "$ROOT_DIR/$CASES_REL"/*.pgy | wc -l | tr -d ' ')"
-echo "[$LABEL] $admitted programs run under ASan on C and LLVM, $clean of them without a leak; $((${#names[@]} - admitted)) refused on both: PASS"
+clean="$(grep -L -E '^// (leaves|refused|unproduced) ' "$ROOT_DIR/$CASES_REL"/*.pgy | wc -l | tr -d ' ')"
+echo "[$LABEL] $admitted programs run under ASan on C and LLVM, $clean of them without a leak; $((${#names[@]} - admitted)) refused: PASS"

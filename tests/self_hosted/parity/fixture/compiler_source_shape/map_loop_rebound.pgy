@@ -1,0 +1,27 @@
+// prints 101 19019
+// leaves 7066/263
+func Make(limit: Int) -> HashMap<String, Int> {
+    var made: HashMap<String, Int> = MapNew();
+    var row: Int = 0;
+    while row < limit {
+        MapSet(made, Concat("k", ToString(row)), row);
+        row = row + 1;
+    }
+    return made;
+}
+
+func Count(limit: Int) -> Int {
+    var seen: HashMap<String, Int> = MapNew();
+    var row: Int = 0;
+    var total: Int = 0;
+    while row < limit {
+        seen = Make(row);
+        total = total + MapSize(seen);
+        row = row + 1;
+    }
+    return total * 100 + MapSize(seen);
+}
+
+func Main() -> Void {
+    Log(ToString(Count(2)) + " " + ToString(Count(20)));
+}

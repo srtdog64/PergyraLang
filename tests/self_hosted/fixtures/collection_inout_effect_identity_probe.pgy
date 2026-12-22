@@ -1123,7 +1123,7 @@ func InspectFormalStorageAuthority(
         bundle.initializer_types, analysis.expression_surfaces, bundle.numeric_string_allocations, call_roots,
         analysis.statements, analysis.assignments, bundle.assignment_types);
     let verdict: SemanticAstCollectionOwnershipVerdict = SemanticAstCollectionOwnershipVerdictFromResolvedFacts(
-        artifact, analysis.signatures, analysis.constructors, analysis.local_bindings,
+        artifact, analysis.signatures, analysis.constructors, analysis.enums, analysis.local_bindings,
         bundle.initializer_types, analysis.expression_surfaces,
         analysis.function_scopes, leaf_types,
         bundle.numeric_string_allocations, call_roots,

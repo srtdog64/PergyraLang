@@ -17,7 +17,7 @@ func DirectMirScalarProgramCLogicalRecordFieldType(
     let hashmap: CollectionHashMapRuntimeFact = CollectionHashMapRuntimeFactFromTypeName(type_name);
     if hashmap.ok { return hashmap.c_value_type; }
     if type_name == CompilerAbiLayoutBoolTypeName() { return "bool"; }
-    if type_name == CompilerAbiLayoutIntTypeName() { return "int64_t"; }
+    if type_name == CompilerAbiLayoutIntTypeName() || type_name == CompilerAbiLayoutLongTypeName() { return "int64_t"; }
     if type_name == CompilerAbiLayoutFloatTypeName() { return CompilerAbiLayoutFloatCValueType(); }
     if type_name == CompilerAbiLayoutDoubleTypeName() { return CompilerAbiLayoutDoubleCValueType(); }
     if type_name == CompilerAbiLayoutStringTypeName() { return CompilerAbiLayoutStringCValueType(); }

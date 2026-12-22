@@ -44,11 +44,8 @@ func DirectMirScalarProgramOptionIntAbiReadyForExpressions(
 ) -> Bool {
     var required: Bool = false;
     var row: Int = 0;
-    while row < ArrayLength(expressions.node_types) {
-        if expressions.node_types[row] ==
-                CompilerAbiLayoutOptionIntTypeName() {
-            required = true;
-        }
+    while !required && row < ArrayLength(expressions.node_types) {
+        required = expressions.node_types[row] == CompilerAbiLayoutOptionIntTypeName();
         row = row + 1;
     }
     if required || fact.valid { return DirectMirOptionMatchAbiFactReady(fact); }

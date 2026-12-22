@@ -339,7 +339,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                     let explicit_owned_effect: Bool = !receipt_present &&
                         ((expected_effect == 3 && states[tracked] == DirectMirCollectionOwnershipStateRetired()) ||
                          (expected_effect == 1 && storage.operations.kinds[operation] == DirectMirScalarCfgOpExpressionStatement() &&
-                          DirectMirCollectionOwnershipStringTransferBinding(index, bindings[tracked])));
+                          DirectMirCollectionOwnershipOwnsElementsBinding(index, bindings[tracked])));
                     if explicit_owned_effect {
                         // The typed builtin and singleton birth prove this push.
                         // Call-result pushes still carry their operation receipt.

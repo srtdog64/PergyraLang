@@ -17,6 +17,7 @@ func DirectMirScalarProgramLlvmStringCollectionExpressionAt(
     } else if kind == DirectMirScalarProgramExprDirWalk() { call = "call %pgy.array.string @" + runtime.dir_walk.symbol + "(ptr " + left + ")";
     } else if kind == DirectMirScalarProgramExprFileExists() { call = "call i1 @" + runtime.file_exists.symbol + "(ptr " + left + ")";
     } else if kind == DirectMirScalarProgramExprReadFile() { call = "call ptr @" + runtime.read_file.symbol + "(ptr " + left + ")";
+    } else if kind == DirectMirScalarProgramExprReadStdin() { call = "call ptr @" + runtime.read_stdin.symbol + "(i64 " + left + ")";
     } else if kind == DirectMirScalarProgramExprWriteFile() {
         if !DirectMirScalarProgramWriteFileRuntimeFactReady(runtime.write_file) { return DirectMirScalarProgramLlvmStringExpression(true, false, "", ""); }
         let output: String = "  call i1 @" + runtime.write_file.symbol + "(ptr " + left + ", ptr " + right + ")\n";

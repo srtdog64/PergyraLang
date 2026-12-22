@@ -4148,12 +4148,18 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_host_io_runtime_requirement_owner.pgy`
   -- the single GraphPlan join from normalized host-I/O expression kinds to
   existing runtime-call ABI rows. It currently seals process Args, directory
-  walk, file-existence, file-read, and file-write IDs; String runtime admission
+  walk, file-existence, file-read, file-write, and stdin-read IDs; String runtime admission
   only carries these IDs and cannot recreate host-I/O symbols or call shapes.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_write_file_runtime_owner.pgy`
   -- the exact projection and readiness predicate for the existing
   `host-io/write-file` runtime row. It does not own filesystem policy or the
   source builtin signature.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_host_io_runtime_fact_owner.pgy`
+  -- the one projection and readiness shape of the canonical host-I/O runtime
+  rows: args, directory walk, file existence, file read, and stdin read.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_read_stdin_materialization_owner.pgy`
+  -- C and LLVM adapters for that row. Native `pgy_read_stdin` remains the
+  capability, bounded-I/O, failure, and owned String authority.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_file_exists_materialization_owner.pgy`
   and
   `direct_mir_scalar_program_llvm_file_exists_materialization_owner.pgy`

@@ -25,7 +25,7 @@ func DirectMirScalarProgramCExpressionKindEffectful(kind: Int) -> Bool {
     return kind == DirectMirScalarProgramExprDirectCall() || kind == DirectMirScalarProgramExprRuntimeValueCall() ||
         kind == DirectMirScalarProgramExprCallableParameterCall() || kind == DirectMirScalarProgramExprResourceSlotCall() ||
         kind == DirectMirScalarProgramExprIntentObservabilityCall() || kind == DirectMirScalarProgramExprPrintString() ||
-        kind == DirectMirScalarProgramExprReadFile() || kind == DirectMirScalarProgramExprWriteFile() ||
+        kind == DirectMirScalarProgramExprReadFile() || kind == DirectMirScalarProgramExprReadStdin() || kind == DirectMirScalarProgramExprWriteFile() ||
         kind == DirectMirScalarProgramExprCompilerArtifactWrite() || kind == DirectMirScalarProgramExprCompilerArtifactAbort() ||
         kind == DirectMirScalarProgramExprRandomInt() || kind == DirectMirScalarProgramExprSeedRandom() ||
         kind == DirectMirScalarProgramExprListPush() || kind == DirectMirScalarProgramExprListSet() ||

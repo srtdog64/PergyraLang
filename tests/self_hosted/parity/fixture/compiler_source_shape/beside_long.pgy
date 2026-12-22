@@ -1,0 +1,21 @@
+// prints 5|5|2
+struct Graph {
+    var marks: Array<Int>;
+    var visit: Long;
+}
+
+func Forget(inout g: Graph, kept: Long) -> Void {
+    ArrayPush(g.marks, 1);
+    Log(ToString(kept));
+}
+
+func Run(inout g: Graph) -> Void {
+    Forget(g, g.visit);
+}
+
+func Main() -> Void {
+    var g: Graph = Graph([], 5L);
+    Run(g);
+    Forget(g, g.visit);
+    Log(ToString(ArrayLength(g.marks)));
+}

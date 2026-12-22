@@ -1,0 +1,16 @@
+// prints 9 4
+struct Graph {
+    var marks: Array<Int>;
+    var visit: Int;
+}
+
+func Step(inout marks: Array<Int>, kept: Int) -> Void {
+    ArraySet(marks, 0, 9);
+    ArrayPush(marks, kept);
+}
+
+func Main() -> Void {
+    var marks: Array<Int> = [4];
+    Step(marks, marks[0]);
+    Log(ToString(marks[0]) + " " + ToString(marks[1]));
+}

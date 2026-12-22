@@ -1,0 +1,16 @@
+// unproduced borrow_boundary_escape
+struct Graph {
+    var marks: Array<Int>;
+    var visit: Int;
+}
+
+func Step(inout g: Graph, ref kept: Int) -> Void {
+    g.visit = 9;
+    ArrayPush(g.marks, kept);
+}
+
+func Main() -> Void {
+    var g: Graph = Graph([], 2);
+    Step(g, g.visit);
+    Log(ToString(g.marks[0]));
+}

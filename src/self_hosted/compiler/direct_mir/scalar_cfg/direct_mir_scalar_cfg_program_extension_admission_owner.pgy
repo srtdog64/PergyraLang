@@ -186,12 +186,7 @@ func DirectMirScalarCfgProgramExtensionReadinessCode(
         } else if expression_row != -1 { return 10; }
         operation = operation + 1;
     }
-    var expression_row: Int = 0;
-    while expression_row < ArrayLength(plan.program.expressions.graph_starts) {
-        if DirectMirScalarCfgProgramExpressionUseCount(
-                plan, expression_row) != 1 { return 11; }
-        expression_row = expression_row + 1;
-    }
+    if !DirectMirScalarCfgProgramExpressionsUsedOnce(plan) { return 11; }
     if !DirectMirScalarProgramArrayStringBoundaryReadyForPlan(plan) {
         return 14;
     }

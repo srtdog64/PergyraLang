@@ -1,0 +1,33 @@
+// prints 3|bb|bb
+// leaves 80/8
+struct State {
+    var epochs: Array<String>;
+    var text: String;
+}
+
+func Adopt(inout state: State, ref next: State) -> Void {
+    var epochs: Array<String> = state.epochs;
+    ArrayPushOwnedString(epochs, next.text);
+    state.epochs = epochs;
+}
+
+func Fresh(text: String) -> State {
+    var epochs: Array<String> = [];
+    ArrayPushOwnedString(epochs, text);
+    return State(epochs, Concat("", text));
+}
+
+func Last(ref state: State) -> String {
+    return Concat("", state.epochs[ArrayLength(state.epochs) - 1]);
+}
+
+func Main() -> Void {
+    var state: State = Fresh("a");
+    let next: State = Fresh("bb");
+    Adopt(state, next);
+    Adopt(state, next);
+    Log(ToString(ArrayLength(state.epochs)));
+    let last: String = Last(state);
+    Log(last);
+    Log(next.text);
+}

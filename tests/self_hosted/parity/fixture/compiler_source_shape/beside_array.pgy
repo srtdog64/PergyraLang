@@ -1,0 +1,23 @@
+// prints 2|2|2
+// leaves 16/2
+
+struct Graph {
+    var marks: Array<Int>;
+    var visit: Array<Int>;
+}
+
+func Forget(inout g: Graph, kept: Array<Int>) -> Void {
+    ArrayPush(g.marks, 1);
+    Log(ToString(ArrayLength(kept)));
+}
+
+func Run(inout g: Graph) -> Void {
+    Forget(g, g.visit);
+}
+
+func Main() -> Void {
+    var g: Graph = Graph([], [1, 2]);
+    Run(g);
+    Forget(g, g.visit);
+    Log(ToString(ArrayLength(g.marks)));
+}

@@ -3,6 +3,7 @@
 // (decisions 2026-10-22 and 2026-11-12), or is refused, and why.
 import "ast_collection_exclusive_value_mutation_owner.pgy";
 import "../call_handoff_rule_projection_owner.pgy";
+import "../array_storage_element_lifetime_owner.pgy";
 
 // A root that grows in this routine may not be handed, while it stays live, to
 // a formal whose storage flows into a result or to a constructor: the result
@@ -280,7 +281,7 @@ func SemanticAstCollectionExclusiveSiblingInoutGrows(
 // a carrying formal must be consumed there.
 func SemanticAstCollectionExclusiveArgumentBoundary(
     ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
-    ref constructors: SemanticAstNominalConstructorFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref enums: SemanticAstEnumFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,
     inout values: SemanticAstCollectionExclusiveValueFacts, mutating: HashMap<String, Int>,
@@ -306,6 +307,7 @@ func SemanticAstCollectionExclusiveArgumentBoundary(
             surfaces, assignments, function_id, locals.node_ids[binding_row]) { return ""; }
     // A by-value argument beside an inout argument the callee grows or writes
     // over the same storage takes a copy where the call takes it, or is refused.
+    // A value whose type names no storage is already its own copy.
     let argument_formal: SemanticAstCollectionArgumentFormalTarget = SemanticAstCollectionArgumentFormalTargetForArgument(
         signatures, surfaces.expression_graph, edge.call_node, edge.ordinal);
     var argument_mode: Int = -1;
@@ -316,8 +318,10 @@ func SemanticAstCollectionExclusiveArgumentBoundary(
     }
     if argument_mode != 1 && SemanticAstCollectionExclusiveSiblingInoutGrows(artifact, signatures, locals,
             inferred_types, surfaces, mutating, function_id, syntax_id, edge, end_node) {
-        if argument_mode == 0 && SemanticAstCollectionExclusiveLandArgumentCopy(signatures, constructors,
-                argument_formal, edge, compiler_clone_expression_node_ids) {
+        if argument_mode == 0 && (SemanticArrayStoragePlainElement(signatures.param_types[signatures.param_starts[
+                    argument_formal.signature_row] + argument_formal.ordinal], constructors, enums, 0) ||
+                SemanticAstCollectionExclusiveLandArgumentCopy(signatures, constructors,
+                    argument_formal, edge, compiler_clone_expression_node_ids)) {
             return "";
         }
         return "inout_sibling_grown";

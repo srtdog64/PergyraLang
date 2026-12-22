@@ -1,0 +1,26 @@
+// prints 3|4 21
+// leaves 932/37
+func Make(limit: Int) -> HashMap<String, Int> {
+    var made: HashMap<String, Int> = MapNew();
+    var row: Int = 0;
+    while row < limit {
+        MapSet(made, Concat("k", ToString(row)), row);
+        row = row + 1;
+    }
+    return made;
+}
+
+func Count(limit: Int) -> Int {
+    var seen: HashMap<String, Int> = Make(2);
+    MapSet(seen, "own", 9);
+    if limit > 3 {
+        Log(ToString(MapSize(seen)));
+        seen = Make(limit);
+    }
+    MapSet(seen, "last", 1);
+    return MapSize(seen);
+}
+
+func Main() -> Void {
+    Log(ToString(Count(2)) + " " + ToString(Count(20)));
+}
