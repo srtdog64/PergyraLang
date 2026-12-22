@@ -1,7 +1,8 @@
 # Releases of storage another place still holds, 2026-12-22
 
-Status: in progress. Base revision: `70db392a2`. One lane (this session); no
-parallel tracks.
+Status: landed on 2026-12-22 as `1057e8640`
+([record](../truth/evidence/2026-12-22_held_storage_release.md)). Base revision:
+`70db392a2`. One lane (this session); no parallel tracks.
 
 ## Objective card
 
@@ -65,7 +66,9 @@ be the last use also leak now; the record lists them.
 
 - Handing the release to the new holder. The result of a call has no recipe
   when its use is unproved, so nothing can take the release over yet.
-- Reads of a stale name. Two of 1,000 random programs still read an Array
+- A routine that returns its own `own` record formal. Its caller frees the
+  Strings of the result, and a static one was never allocated.
+- Reads of a stale name. Three of 1,600 random programs still read an Array
   after a growth moved it: a record pushed into an `inout` Array and then
   grown, and an `inout` record wrapped in a local record and then grown.
   The native compiler copies the record at the hand-over; the MIR from the

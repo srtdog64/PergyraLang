@@ -14,9 +14,10 @@ Every remaining item is in the [V1 work list](../../agent_work_directives/v1_rem
   A mixed result is copied where its receipt asks and leaks its
   allocation; the [directive](../../agent_work_directives/drv2_string_result_ownership_2026-12-13.md)
   moves that copy to the producer (work list O4).
-- A record handed to a releasing routine leaves its caller's cleanup whole,
-  so the Arrays the callee does not free leak once per call
-  ([cost](../evidence/2026-12-22_readiness28_storage_sharing.md#cost)).
+- Storage another place still names is not released and leaks
+  ([cost](../evidence/2026-12-22_held_storage_release.md#cost)), like the Arrays a
+  releasing callee does not free ([cost](../evidence/2026-12-22_readiness28_storage_sharing.md#cost)). A routine that returns its
+  `own` record formal frees a static String in it ([open](../evidence/2026-12-22_held_storage_release.md#still-open)).
 - Publishing an owned Option payload through a subsequent return remains
   open; nested clauses and `on` writeback run on both general targets.
 - Return provenance has two owners: native's parameter-flow summary in the
