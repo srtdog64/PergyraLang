@@ -5,12 +5,15 @@ import "direct_mir/scalar_program/direct_mir_scalar_program_hashmap_parameter_po
 import "owned_element_collection_release_owner.pgy";
 
 struct DirectMirOwnedStorageReleasePlan {
-    var modes: Array<Int>; var types: Array<String>; var empty_string_arrays: Array<Bool>;
+    // `built_modes` is the mode the value was built with, `modes` what its place releases.
+    var modes: Array<Int>; var built_modes: Array<Int>; var types: Array<String>; var empty_string_arrays: Array<Bool>;
     var child_starts: Array<Int>; var child_counts: Array<Int>; var children: Array<Int>; var allocator_ordinals: Array<Int>;
+    // Per place: its last withheld member, and each member's path.
+    var withheld_firsts: Array<Int>; var withheld_nexts: Array<Int>; var withheld_starts: Array<Int>; var withheld_counts: Array<Int>; var withheld_ordinals: Array<Int>; var withheld_shallow: Array<Bool>;
 }
 
 func DirectMirOwnedStorageReleasePlanEmpty() -> DirectMirOwnedStorageReleasePlan {
-    return DirectMirOwnedStorageReleasePlan([], [], [], [], [], [], []);
+    return DirectMirOwnedStorageReleasePlan([], [], [], [], [], [], [], [], [], [], [], [], [], []);
 }
 
 // Text that an Allocator formal holds goes back to that allocator. The row
@@ -25,7 +28,7 @@ func DirectMirOwnedStorageReleaseAppendAllocatorText(inout release: DirectMirOwn
 func DirectMirOwnedStorageReleaseAppend(inout release: DirectMirOwnedStorageReleasePlan,
     mode: Int, type_name: String, ref children: Array<Int>) -> Int {
     let row: Int = ArrayLength(release.modes);
-    ArrayPush(release.modes, mode); ArrayPush(release.types, type_name); ArrayPush(release.empty_string_arrays, false); ArrayPush(release.allocator_ordinals, -1);
+    ArrayPush(release.modes, mode); ArrayPush(release.built_modes, mode); ArrayPush(release.types, type_name); ArrayPush(release.empty_string_arrays, false); ArrayPush(release.allocator_ordinals, -1);
     ArrayPush(release.child_starts, ArrayLength(release.children)); ArrayPush(release.child_counts, ArrayLength(children));
     var child: Int = 0;
     while child < ArrayLength(children) { ArrayPush(release.children, children[child]); child = child + 1; }

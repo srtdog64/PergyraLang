@@ -1,0 +1,21 @@
+// prints a4a4
+func Seed(inout names: Array<String>, source: String) -> Void {
+    ArrayPushOwnedString(names, source);
+}
+
+struct Rows {
+    let names: Array<String>;
+    let size: Int;
+}
+
+func Keep() -> Rows {
+    var names: Array<String> = [];
+    Seed(names, Concat("a", ToString(4)));
+    return Rows(names, ArrayLength(names));
+}
+
+func Main() -> Void {
+    let first: Rows = Keep();
+    let second: Rows = Keep();
+    Log(Concat(first.names[0], second.names[0]));
+}

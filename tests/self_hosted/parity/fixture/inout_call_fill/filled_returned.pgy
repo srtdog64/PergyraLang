@@ -1,0 +1,11 @@
+// prints a4
+func Fill(inout names: Array<String>) -> Void { ArrayPush(names, Concat("a", ToString(4))); }
+func Build() -> Array<String> {
+    var names: Array<String> = [];
+    Fill(names);
+    return names;
+}
+func Main() -> Void {
+    let rows: Array<String> = Build();
+    Log(rows[0]);
+}

@@ -1,0 +1,15 @@
+// prints new
+struct Tag { var label: String; let size: Int; }
+struct Pair { var tag: Tag; let size: Int; }
+struct Rows { var names: Array<String>; let size: Int; }
+
+func Work(inout names: Array<String>) -> Void {
+    ArraySet(names, 0, "new");
+}
+
+func Main() -> Void {
+    var names: Array<String> = [];
+    ArrayPush(names, "static");
+    Work(names);
+    Log(names[0]);
+}

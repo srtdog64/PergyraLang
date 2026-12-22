@@ -1,0 +1,92 @@
+// The elements of an Array<String> local its callees fill.
+// A push or a set through an inout formal stores a text the Array then owns.
+// The routine flow records only the pushes of the local's own routine, so a
+// local only its callees fill ends it Empty, and an Empty exit releases the
+// buffer without the texts. This owner reads the calls once every routine is
+// admitted. A local whose elements the routine lends out of a statement keeps
+// its Empty state: a replacement would free a text the loan still names.
+import "../scalar_cfg/direct_mir_scalar_cfg_program_graph_storage_owner.pgy";
+import "direct_mir_scalar_program_array_string_replacement_owner.pgy";
+import "direct_mir_scalar_program_callable_inventory_owner.pgy";
+import "direct_mir_scalar_program_collection_ownership_transition_fact_owner.pgy";
+import "direct_mir_scalar_program_direct_call_readiness_owner.pgy";
+import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
+
+// The locals some call takes at an inout Array<String> formal.
+func DirectMirArrayStringCallFilledLocals(
+    ref expressions: DirectMirScalarProgramExpressionSet, ref callables: DirectMirScalarCfgProgramCallableInventory
+) -> HashMap<String, Int> {
+    var filled: HashMap<String, Int> = MapNew();
+    var node: Int = 0;
+    while node < ArrayLength(expressions.node_kinds) {
+        let callee: Int = expressions.node_callable_rows[node];
+        if expressions.node_kinds[node] == DirectMirScalarProgramExprDirectCall() &&
+            DirectMirScalarCfgProgramCallableInventoryOrdinalReady(callables, callee) {
+            // The inventory has no row for the entrypoint, which is ordinal 0.
+            let callable: Int = callee - 1;
+            let arguments: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(expressions, node);
+            var ordinal: Int = 0;
+            while arguments.valid && ordinal < arguments.count && ordinal < callables.parameter_counts[callable] {
+                let parameter: Int = callables.parameter_starts[callable] + ordinal;
+                let argument: Int = DirectMirScalarProgramArgumentViewAt(expressions, arguments, ordinal);
+                if callables.parameter_carriages[parameter] == "value-result" &&
+                    callables.parameter_types[parameter] == CompilerAbiLayoutArrayStringTypeName() &&
+                    argument >= 0 && expressions.node_kinds[argument] == DirectMirScalarProgramExprLocal() {
+                    MapSet(filled, ToString(expressions.node_local_rows[argument]), 1);
+                }
+                ordinal = ordinal + 1;
+            }
+        }
+        node = node + 1;
+    }
+    return filled;
+}
+
+func DirectMirArrayStringCallFillsAdmitted(
+    fact: DirectMirScalarProgramCollectionOwnershipTransitionFact, ref storage: DirectMirScalarCfgProgramGraphStorage,
+    ref expressions: DirectMirScalarProgramExpressionSet, ref callables: DirectMirScalarCfgProgramCallableInventory
+) -> DirectMirScalarProgramCollectionOwnershipTransitionFact {
+    if !fact.valid { return fact; }
+    let filled: HashMap<String, Int> = DirectMirArrayStringCallFilledLocals(expressions, callables);
+    let empty: Int = DirectMirCollectionOwnershipStateEmpty();
+    let owned: Int = DirectMirCollectionOwnershipStateOwned();
+    var states: Array<Int> = [];
+    var modes: Array<Int> = [];
+    var handoffs: Array<DirectMirCollectionOwnershipHandoff> = [];
+    var fills: Array<Bool> = [];
+    var row: Int = 0;
+    while row < ArrayLength(fact.local_rows) {
+        let handoff: DirectMirCollectionOwnershipHandoff = fact.handoffs[row];
+        var state: Int = fact.terminal_states[row];
+        var mode: Int = fact.replacement_modes[row];
+        var element_state: Int = handoff.element_state;
+        let fill: Bool = MapHas(filled, ToString(fact.local_rows[row])) &&
+            (state == empty || element_state == empty || state == DirectMirCollectionOwnershipStateByExit()) &&
+            !DirectMirArrayStringElementLoanLeavesRoutine(storage, expressions, fact.routine_ordinals[row], fact.local_rows[row]);
+        if fill && state == empty {
+            state = owned;
+            if mode == 1 { mode = 2; }
+        }
+        if fill && handoff.constructor_operation >= 0 && element_state == empty { element_state = owned; }
+        ArrayPush(states, state);
+        ArrayPush(modes, mode);
+        ArrayPush(handoffs, DirectMirCollectionOwnershipHandoff(
+            handoff.constructor_operation, handoff.move_operation, element_state));
+        ArrayPush(fills, fill);
+        row = row + 1;
+    }
+    var exits: Array<DirectMirCollectionOwnershipExitState> = [];
+    var exit_row: Int = 0;
+    while exit_row < ArrayLength(fact.exit_states) {
+        let exit: DirectMirCollectionOwnershipExitState = fact.exit_states[exit_row];
+        var state: Int = exit.state;
+        if state == empty && fills[exit.transition_row] { state = owned; }
+        ArrayPush(exits, DirectMirCollectionOwnershipExitState(exit.transition_row, exit.block, state));
+        exit_row = exit_row + 1;
+    }
+    return DirectMirScalarProgramCollectionOwnershipTransitionFact(
+        true, 0, fact.routine_ordinals, fact.local_rows, fact.binding_syntax_ids, states, exits, modes,
+        fact.handed_off, handoffs, fact.return_sources, fact.operation_ordinals, fact.operation_effect_kinds,
+        fact.operation_receipt_sources, fact.unowned_locals, fact.refusal
+    );
+}

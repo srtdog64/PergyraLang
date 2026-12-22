@@ -1,0 +1,18 @@
+// prints static|n4
+// leaves 6/2
+struct Tag { var label: String; var note: String; }
+struct Rows { var names: Array<String>; var ids: Array<Int>; let size: Int; }
+struct Pair { var tag: Tag; var rows: Rows; }
+
+func Work(inout tag: Tag, flag: Bool) -> Void {
+    var text: String = Concat("w", ToString(6));
+    if flag { text = "static"; }
+    tag.label = text;
+}
+
+func Main() -> Void {
+    var tag: Tag = Tag(Concat("a", ToString(4)), Concat("n", ToString(4)));
+    Work(tag, true);
+    Log(tag.label);
+    Log(tag.note);
+}

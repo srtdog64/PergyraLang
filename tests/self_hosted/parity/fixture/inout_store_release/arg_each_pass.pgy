@@ -1,0 +1,19 @@
+// prints b5|b5|b5
+// leaves 12/4
+struct Tag { var label: String; var note: String; }
+struct Rows { var names: Array<String>; var ids: Array<Int>; let size: Int; }
+
+func Work(inout tag: Tag, from: String) -> Void {
+    tag.label = from;
+}
+
+func Main() -> Void {
+    let other: String = Concat("b", ToString(5));
+    var i: Int = 0;
+    while i < 3 {
+        var tag: Tag = Tag(Concat("a", ToString(i)), Concat("n", ToString(i)));
+        Work(tag, other);
+        Log(tag.label);
+        i = i + 1;
+    }
+}

@@ -1,0 +1,15 @@
+// prints freshstatic
+// leaves 3/1
+struct Tag { var label: String; var note: String; }
+struct Rows { var names: Array<String>; let size: Int; }
+func Leave(inout names: Array<String>, from: Array<String>) -> Void { names = from; }
+func LeaveText(inout text: String) -> Void { text = "static"; }
+func LeaveTag(inout tag: Tag) -> Void { tag.label = "static"; }
+func SetFirst(inout names: Array<String>) -> Void { ArraySet(names, 0, "new"); }
+func Build(more: Bool) -> String {
+    var text: String = Concat("a", ToString(4));
+    LeaveText(text);
+    if more { return Concat("fresh", text); }
+    return Concat("other", text);
+}
+func Main() -> Void { let text: String = Build(true); Log(text); }

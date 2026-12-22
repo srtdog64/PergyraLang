@@ -1,0 +1,13 @@
+// prints 5
+func Retire(own ids: Array<Int>, own names: Array<String>) -> Int {
+    return ArrayLength(ids) + ArrayLength(names);
+}
+
+func Main() -> Void {
+    var ids: Array<Int> = [1, 2, 3];
+    var names: Array<String> = [];
+    ArrayPush(names, Concat("a", ToString(4)));
+    ArrayPush(ids, 9);
+    let size: Int = Retire(ids, names);
+    Log(ToString(size));
+}

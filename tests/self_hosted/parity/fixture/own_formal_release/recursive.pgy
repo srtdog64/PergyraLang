@@ -1,0 +1,34 @@
+// prints 3
+struct Bundle {
+    var ids: Array<Int>;
+    var flags: Array<Bool>;
+    var names: Array<String>;
+}
+
+func Fill(count: Int) -> Bundle {
+    var ids: Array<Int> = [];
+    var flags: Array<Bool> = [];
+    var names: Array<String> = [];
+    var i: Int = 0;
+    while i < count {
+        ArrayPush(ids, i * 3);
+        ArrayPush(flags, i > 2);
+        ArrayPush(names, Concat("name ", ToString(i)));
+        i = i + 1;
+    }
+    return Bundle(ids, flags, names);
+}
+
+func Total(own bundle: Bundle) -> Int {
+    return ArrayLength(bundle.ids) + ArrayLength(bundle.names);
+}
+
+func Down(own bundle: Bundle, left: Int) -> Int {
+    if left == 0 { return ArrayLength(bundle.ids); }
+    return Down(bundle, left - 1);
+}
+
+func Main() -> Void {
+    var bundle: Bundle = Fill(3);
+    Log(ToString(Down(bundle, 4)));
+}

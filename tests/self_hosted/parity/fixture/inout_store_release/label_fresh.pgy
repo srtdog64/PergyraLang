@@ -1,0 +1,15 @@
+// prints c6
+// leaves 3/1
+struct Tag { var label: String; let size: Int; }
+struct Pair { var tag: Tag; let size: Int; }
+struct Rows { var names: Array<String>; let size: Int; }
+
+func Work(inout tag: Tag) -> Void {
+    tag.label = Concat("c", ToString(6));
+}
+
+func Main() -> Void {
+    var tag: Tag = Tag(Concat("a", ToString(4)), 1);
+    Work(tag);
+    Log(tag.label);
+}

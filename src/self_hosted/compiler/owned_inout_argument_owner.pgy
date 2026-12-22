@@ -1,0 +1,108 @@
+// The places callers hand to each inout formal, and the members that spread
+// along them. A place is a local row, or a formal's parameter row after every
+// local.
+import "owned_withheld_release_owner.pgy";
+import "direct_mir/direct_mir_expression_graph_routine_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy";
+import "../mir/local_ref_identity_owner.pgy";
+
+// Per formal, the row of the last place handed to it.
+struct DirectMirOwnedInoutArguments {
+    var firsts: Array<Int>;
+    var places: Array<Int>;
+    var nexts: Array<Int>;
+}
+
+// The formal of `routine` a local row is the current value of, or -1.
+func DirectMirOwnedInoutFormalOrdinal(ref plan: DirectMirScalarCfgGraphPlan, routine: Int, local_row: Int) -> Int {
+    let local_ref: String = plan.local_ref_value_ids[local_row];
+    if !StartsWith(local_ref, "parameter:") { return -1; }
+    return SelfMirLocalRefParameterOrdinalForOwner(local_ref, plan.routines.source_syntax_ids[routine]);
+}
+
+// The place a Local or Parameter node names, or -1.
+func DirectMirOwnedInoutPlaceOf(ref plan: DirectMirScalarCfgGraphPlan, routine: Int, node: Int) -> Int {
+    if node < 0 { return -1; }
+    var formal: Int = -1;
+    var place: Int = -1;
+    if plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprParameter() {
+        formal = plan.program.expressions.node_parameter_ordinals[node];
+    } else if plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprLocal() {
+        place = plan.program.expressions.node_local_rows[node];
+        formal = DirectMirOwnedInoutFormalOrdinal(plan, routine, place);
+    }
+    if formal >= 0 { return ArrayLength(plan.local_types) + plan.routines.parameter_starts[routine] + formal; }
+    return place;
+}
+
+func DirectMirOwnedInoutArgumentsOf(ref plan: DirectMirScalarCfgGraphPlan) -> DirectMirOwnedInoutArguments {
+    var handed: DirectMirOwnedInoutArguments = DirectMirOwnedInoutArguments([], [], []);
+    while ArrayLength(handed.firsts) < ArrayLength(plan.routines.parameter_types) { ArrayPush(handed.firsts, -1); }
+    var routines: Array<Int> = [];
+    DirectMirExpressionGraphRoutineOwnersFill(plan, routines);
+    var graph: Int = 0;
+    while graph < ArrayLength(plan.program.expressions.graph_roots) {
+        let caller: Int = routines[graph];
+        var node: Int = plan.program.expressions.graph_starts[graph];
+        let end: Int = node + plan.program.expressions.graph_counts[graph];
+        while node < end && caller >= 0 {
+            let callee: Int = plan.program.expressions.node_callable_rows[node];
+            if plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprDirectCall() && callee >= 0 {
+                let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+                var ordinal: Int = 0;
+                while args.valid && ordinal < args.count && ordinal < plan.routines.parameter_counts[callee] {
+                    let row: Int = plan.routines.parameter_starts[callee] + ordinal;
+                    var place: Int = -1;
+                    if plan.routines.parameter_carriages[row] == "value-result" {
+                        place = DirectMirOwnedInoutPlaceOf(plan, caller,
+                            DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, ordinal));
+                    }
+                    if place >= 0 {
+                        ArrayPush(handed.places, place); ArrayPush(handed.nexts, handed.firsts[row]);
+                        ArraySet(handed.firsts, row, ArrayLength(handed.places) - 1);
+                    }
+                    ordinal = ordinal + 1;
+                }
+            }
+            node = node + 1;
+        }
+        graph = graph + 1;
+    }
+    return handed;
+}
+
+// What `kept` names in a formal, every place handed to it names too. `reached`
+// receives each local that gained a member.
+func DirectMirOwnedInoutMembersSpread(ref plan: DirectMirScalarCfgGraphPlan, ref handed: DirectMirOwnedInoutArguments,
+    inout kept: DirectMirOwnedStorageReleasePlan, inout reached: Array<Int>) -> Void {
+    let locals: Int = ArrayLength(plan.local_types);
+    let formals: Int = ArrayLength(plan.routines.parameter_types);
+    var pending: Array<Int> = [];
+    var formal: Int = 0;
+    while formal < formals {
+        if DirectMirOwnedWithheldFirst(kept, locals + formal) >= 0 { ArrayPush(pending, formal); }
+        formal = formal + 1;
+    }
+    var cursor: Int = 0;
+    while cursor < ArrayLength(pending) {
+        formal = pending[cursor];
+        cursor = cursor + 1;
+        var row: Int = DirectMirOwnedWithheldFirst(kept, locals + formal);
+        while row >= 0 {
+            var path: Array<Int> = [];
+            var member: Int = kept.withheld_starts[row];
+            let end: Int = member + kept.withheld_counts[row];
+            while member < end { ArrayPush(path, kept.withheld_ordinals[member]); member = member + 1; }
+            let shallow: Bool = kept.withheld_shallow[row];
+            var argument: Int = handed.firsts[formal];
+            while argument >= 0 {
+                let place: Int = handed.places[argument];
+                if DirectMirOwnedWithheldAdd(kept, locals + formals, place, path, shallow) {
+                    if place >= locals { ArrayPush(pending, place - locals); } else { ArrayPush(reached, place); }
+                }
+                argument = handed.nexts[argument];
+            }
+            row = kept.withheld_nexts[row];
+        }
+    }
+}

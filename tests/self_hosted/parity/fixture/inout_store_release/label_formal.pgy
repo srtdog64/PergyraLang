@@ -1,0 +1,17 @@
+// prints b5|b5
+// leaves 6/2
+struct Tag { var label: String; let size: Int; }
+struct Pair { var tag: Tag; let size: Int; }
+struct Rows { var names: Array<String>; let size: Int; }
+
+func Work(inout tag: Tag, from: String) -> Void {
+    tag.label = from;
+}
+
+func Main() -> Void {
+    var tag: Tag = Tag(Concat("a", ToString(4)), 1);
+    let other: String = Concat("b", ToString(5));
+    Work(tag, other);
+    Log(tag.label);
+    Log(other);
+}

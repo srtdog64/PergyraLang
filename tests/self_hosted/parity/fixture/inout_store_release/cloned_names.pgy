@@ -1,0 +1,20 @@
+// prints static|two
+// leaves 35/2
+struct Tag { var label: String; var note: String; }
+struct Rows { var names: Array<String>; var ids: Array<Int>; let size: Int; }
+struct Pair { var tag: Tag; var rows: Rows; }
+
+func Work(inout rows: Rows, ref from: Array<String>) -> Void {
+    rows.names = Clone(from);
+}
+
+func Main() -> Void {
+    var names: Array<String> = [];
+    ArrayPush(names, Concat("a", ToString(4)));
+    var ids: Array<Int> = [1, 2];
+    var rows: Rows = Rows(names, ids, 1);
+    let other: Array<String> = ["static", "two"];
+    Work(rows, other);
+    Log(rows.names[0]);
+    Log(other[1]);
+}

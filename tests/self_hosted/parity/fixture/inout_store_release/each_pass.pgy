@@ -1,0 +1,19 @@
+// prints static|static|static
+// leaves 9/3
+struct Tag { var label: String; var note: String; }
+struct Rows { var names: Array<String>; var ids: Array<Int>; let size: Int; }
+struct Pair { var tag: Tag; var rows: Rows; }
+
+func Work(inout tag: Tag) -> Void {
+    tag.label = "static";
+}
+
+func Main() -> Void {
+    var i: Int = 0;
+    while i < 3 {
+        var tag: Tag = Tag(Concat("a", ToString(i)), Concat("n", ToString(i)));
+        Work(tag);
+        Log(tag.label);
+        i = i + 1;
+    }
+}

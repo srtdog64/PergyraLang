@@ -1,0 +1,17 @@
+// prints static
+// leaves 67/3
+struct Rows { var names: Array<String>; let size: Int; }
+
+func Outer(inout rows: Rows, from: Array<String>) -> Void {
+    rows.names = from;
+}
+
+func Main() -> Void {
+    var names: Array<String> = [];
+    ArrayPush(names, Concat("a", ToString(4)));
+    var other: Array<String> = [];
+    ArrayPush(other, "static");
+    var rows: Rows = Rows(names, 1);
+    Outer(rows, other);
+    Log(rows.names[0]);
+}

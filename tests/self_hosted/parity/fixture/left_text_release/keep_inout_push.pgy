@@ -1,5 +1,4 @@
 // prints text-1|text-2
-// leaves 14/2
 func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
 func Put(inout xs: Array<String>, t: String) -> Void { ArrayPush(xs, t); }
 func Main() -> Void {

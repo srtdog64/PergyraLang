@@ -1,0 +1,15 @@
+// prints n4|n4
+// leaves 3/1
+struct Tag { var label: String; var note: String; }
+struct Rows { var names: Array<String>; var ids: Array<Int>; let size: Int; }
+
+func Work(inout tag: Tag) -> Void {
+    tag.label = tag.note;
+}
+
+func Main() -> Void {
+    var tag: Tag = Tag(Concat("a", ToString(4)), Concat("n", ToString(4)));
+    Work(tag);
+    Log(tag.label);
+    Log(tag.note);
+}

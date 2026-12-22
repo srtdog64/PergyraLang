@@ -1,0 +1,13 @@
+// prints new
+func SetFirst(inout names: Array<String>) -> Void { ArraySet(names, 0, "new"); }
+func PopLast(inout names: Array<String>) -> Void { ArrayPop(names); }
+func From(inout names: Array<String>, ref from: Array<String>) -> Void { names = from; }
+struct Rows { var names: Array<String>; let size: Int; }
+
+func Main() -> Void {
+    var names: Array<String> = [];
+    ArrayPush(names, "static");
+    ArrayPush(names, "second");
+    SetFirst(names);
+    Log(names[0]);
+}

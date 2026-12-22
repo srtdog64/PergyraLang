@@ -1,0 +1,23 @@
+// prints new|b5
+// leaves 7/2
+struct Tag { var label: String; var note: String; }
+struct Rows { var names: Array<String>; let size: Int; }
+func Leave(inout names: Array<String>, from: Array<String>) -> Void { names = from; }
+func LeaveText(inout text: String) -> Void { text = "static"; }
+func LeaveTag(inout tag: Tag) -> Void { tag.label = "static"; }
+func SetFirst(inout names: Array<String>) -> Void { ArraySet(names, 0, "new"); }
+func Grow(inout rows: Rows) -> Void {
+    var names: Array<String> = rows.names;
+    ArraySet(names, 0, "new");
+    ArrayPush(names, Concat("b", ToString(5)));
+    rows.names = names;
+}
+func Main() -> Void {
+    var names: Array<String> = [];
+    ArrayPush(names, Concat("a", ToString(4)));
+    var rows: Rows = Rows(names, 1);
+    Grow(rows);
+    Grow(rows);
+    Log(rows.names[0]);
+    Log(rows.names[2]);
+}

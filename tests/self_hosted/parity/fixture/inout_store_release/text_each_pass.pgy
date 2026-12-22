@@ -1,0 +1,18 @@
+// prints static
+// leaves 9/3
+struct Tag { var label: String; var note: String; }
+struct Rows { var names: Array<String>; let size: Int; }
+func Leave(inout names: Array<String>, from: Array<String>) -> Void { names = from; }
+func LeaveText(inout text: String) -> Void { text = "static"; }
+func LeaveTag(inout tag: Tag) -> Void { tag.label = "static"; }
+func SetFirst(inout names: Array<String>) -> Void { ArraySet(names, 0, "new"); }
+func Main() -> Void {
+    var text: String = "";
+    var row: Int = 0;
+    while row < 3 {
+        text = Concat("b", ToString(row));
+        LeaveText(text);
+        row = row + 1;
+    }
+    Log(text);
+}

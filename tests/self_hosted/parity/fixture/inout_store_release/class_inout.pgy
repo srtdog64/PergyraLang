@@ -1,0 +1,15 @@
+// prints static
+// leaves 3/1
+class Tag {
+    var name: String;
+}
+
+func Label(inout tag: Tag) -> Void {
+    tag.name = "static";
+}
+
+func Main() -> Void {
+    var tag: Tag = Tag(Concat("n", ToString(4)));
+    Label(tag);
+    Log(tag.name);
+}

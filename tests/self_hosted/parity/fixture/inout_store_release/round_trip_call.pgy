@@ -1,0 +1,24 @@
+// prints 9|a4
+struct Tag { var label: String; var note: String; }
+struct Rows { var names: Array<String>; var ids: Array<Int>; let size: Int; }
+struct Pair { var tag: Tag; var rows: Rows; }
+
+func Add(rows: Rows, value: Int) -> Rows {
+    var ids: Array<Int> = rows.ids;
+    ArrayPush(ids, value);
+    return Rows(rows.names, ids, rows.size + 1);
+}
+
+func Work(inout rows: Rows) -> Void {
+    rows = Add(rows, 9);
+}
+
+func Main() -> Void {
+    var names: Array<String> = [];
+    ArrayPush(names, Concat("a", ToString(4)));
+    var ids: Array<Int> = [1, 2];
+    var rows: Rows = Rows(names, ids, 1);
+    Work(rows);
+    Log(rows.ids[2]);
+    Log(rows.names[0]);
+}

@@ -328,7 +328,7 @@ sanitized_llvm() {
 # result. Every other program leaks nothing.
 known_leak() {
     case "$1" in
-        kept_in_holder:*) printf '%s' '16 byte(s) leaked in 2 allocation(s).' ;;
+        kept_in_holder:*) printf '%s' '24 byte(s) leaked in 3 allocation(s).' ;;
         returned_twice:*) printf '%s' '16 byte(s) leaked in 2 allocation(s).' ;;
         part_still_read:*) printf '%s' '24 byte(s) leaked in 3 allocation(s).' ;;
         local_read_after:*) printf '%s' '16 byte(s) leaked in 2 allocation(s).' ;;

@@ -72,8 +72,9 @@ func DirectMirScalarProgramArrayStringGraphShares(
                 let by_address: Bool = DirectMirScalarProgramParameterValueResultAt(plan, target, ordinal) ||
                     plan.routines.parameter_carriages[plan.routines.parameter_starts[target] + ordinal] ==
                         "readonly-ref";
-                if !by_address &&
-                    !MapHas(preserving, ToString(plan.routines.parameter_starts[target] + ordinal)) { return true; }
+                let formal: Int = plan.routines.parameter_starts[target] + ordinal;
+                if !by_address && !MapHas(preserving, ToString(formal)) &&
+                    !MapHas(preserving, DirectMirArrayStorageOwnReadKey(formal)) { return true; }
             }
             ordinal = ordinal + 1;
         }

@@ -1,0 +1,16 @@
+// prints static
+// leaves 70/4
+func Work(inout names: Array<String>, from: Array<String>, size: Int) -> Void {
+    if size > 1 { names = from; }
+}
+
+func Main() -> Void {
+    var names: Array<String> = [];
+    ArrayPush(names, Concat("x", ToString(1)));
+    ArrayPush(names, Concat("y", ToString(2)));
+    var other: Array<String> = [];
+    ArrayPush(other, "static");
+    Work(names, other, 2);
+    var row: Int = 0;
+    while row < ArrayLength(names) { Log(names[row]); row = row + 1; }
+}

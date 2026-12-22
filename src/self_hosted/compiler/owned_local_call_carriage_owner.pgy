@@ -1,6 +1,7 @@
 // How an owned local enters a direct call (its parameter carriage), and
 // whether a released local lent to a `ref` formal leaves through the result
 // or through an inout argument of the same call.
+import "direct_mir/direct_mir_array_storage_read_proof_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_hashmap_owner_handle_move_admission_owner.pgy";
 import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy";
@@ -89,6 +90,10 @@ func DirectMirOwnedLocalDirectCallCarriage(
         if graph >= 0 && DirectMirMapTransferReturnBlock(plan, routine, graph) == -1 {
             return "value-observed";
         }
+    }
+    // A callee that only reads its own formal leaves the storage in this frame.
+    if carriage == "owner-handle" && MapHas(preserving, DirectMirArrayStorageOwnReadKey(parameter_row)) {
+        return "value-observed";
     }
     if carriage == "readonly-ref" || carriage == "value-result" ||
         carriage == "owner-handle" { return carriage; }

@@ -22,6 +22,7 @@ import "owned_local_call_carriage_owner.pgy";
 import "direct_mir/direct_mir_array_storage_call_preservation_owner.pgy";
 import "owned_member_replacement_owner.pgy";
 import "owned_formal_rebind_owner.pgy";
+import "owned_formal_store_owner.pgy";
 import "owned_constructor_handoff_lifetime_owner.pgy";
 import "owned_moved_record_formal_owner.pgy";
 import "owned_record_array_append_owner.pgy";
@@ -86,9 +87,13 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     if !DirectMirIdentityCellCloneLoanClosureReady(plan, return_clones, preserving, lent_formals) {
         Die("direct MIR cell Clone backing has an unproved use outside its frame");
     }
+    let text_storage: HashMap<String, Int> = DirectMirArrayStoragePreservingParameters(plan, true, false, true);
     var left_row: Int = 0;
     while left_row < ArrayLength(plan.string_results.left_formals) {
         if plan.string_results.left_formals[left_row] { MapSet(preserving, ToString(left_row), 1); }
+        // An own Array<String> formal its callee only reads stays the caller's.
+        let own_read: String = DirectMirArrayStorageOwnReadKey(left_row);
+        if MapHas(text_storage, own_read) { MapSet(preserving, own_read, 1); }
         left_row = left_row + 1;
     }
     var empty_exits: Array<Int> = [];
@@ -316,7 +321,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     let holders: DirectMirOwnedHolders = DirectMirOwnedHoldersFromPlan(
         plan, graph_observations, returned_strings, result_parameter_ordinals, preserving);
     let held_outside: Array<Bool> = DirectMirOwnedHeldOutside(plan, holders, blocked);
-    let results: DirectMirOwnedResultLifetimes = DirectMirOwnedResultLifetimesFromPlan(
+    let results: DirectMirOwnedResultLifetimes = DirectMirOwnedResultLifetimesWithheld(
         plan, definitions, held_outside, result_parameter_ordinals, moved_formals, return_clones, release);
     let fresh_returns: Array<Bool> = results.fresh;
     let result_recipes: Array<Int> = results.recipes;
@@ -412,6 +417,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
                     let held: Int = DirectMirScalarProgramStringFormalAllocatorOrdinal(plan, plan.program.expressions.graph_roots[graph], routine);
                     if held >= 0 { recipe = DirectMirOwnedStorageReleaseAppendAllocatorText(release, held); }
                 }
+                recipe = DirectMirOwnedWithheldRecipe(release, recipe, local_row);
                 if recipe >= 0 { modes[local_row] = release.modes[recipe]; local_recipes[local_row] = recipe; }
             }
         }
@@ -448,7 +454,6 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     DirectMirOwnedAppendFormalExitRetirements(
         payload_enum_parameters.cleanup_blocks, payload_enum_parameters.cleanup_parameters,
         payload_enum_parameters.recipes, formal_exit_retirements);
-    let text_storage: HashMap<String, Int> = DirectMirArrayStoragePreservingParameters(plan, true, false, true);
     let members: DirectMirOwnedMemberReplacements = DirectMirOwnedMemberReplacementsFromPlan(plan, definitions, text_storage, local_recipes, release);
     let result_modes: Array<Int> = DirectMirOwnedArrayStringResultModes(plan, result_recipes, result_parameter_ordinals, release);
     let contextual_exits: DirectMirLocalArrayExitPlan = DirectMirRecordVariantComposeExitPlan(

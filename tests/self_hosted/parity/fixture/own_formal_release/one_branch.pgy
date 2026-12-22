@@ -1,0 +1,35 @@
+// prints 10|2
+struct Bundle {
+    var ids: Array<Int>;
+    var flags: Array<Bool>;
+    var names: Array<String>;
+}
+
+func Fill(count: Int) -> Bundle {
+    var ids: Array<Int> = [];
+    var flags: Array<Bool> = [];
+    var names: Array<String> = [];
+    var i: Int = 0;
+    while i < count {
+        ArrayPush(ids, i * 3);
+        ArrayPush(flags, i > 2);
+        ArrayPush(names, Concat("name ", ToString(i)));
+        i = i + 1;
+    }
+    return Bundle(ids, flags, names);
+}
+
+func Total(own bundle: Bundle) -> Int {
+    return ArrayLength(bundle.ids) + ArrayLength(bundle.names);
+}
+
+func Pick2(count: Int) -> Int {
+    var bundle: Bundle = Fill(count);
+    if count > 3 { return Total(bundle); }
+    return ArrayLength(bundle.flags);
+}
+
+func Main() -> Void {
+    Log(ToString(Pick2(5)));
+    Log(ToString(Pick2(2)));
+}

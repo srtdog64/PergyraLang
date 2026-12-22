@@ -1,0 +1,14 @@
+// prints a4|a4
+// leaves 35/2
+struct Tag { var label: String; }
+func Fill(inout names: Array<String>, inout tag: Tag) -> Void { ArrayPush(names, Concat("a", ToString(4))); tag.label = names[0]; }
+func Build(inout tag: Tag) -> Void {
+    var names: Array<String> = [];
+    Fill(names, tag);
+    Log(names[0]);
+}
+func Main() -> Void {
+    var tag: Tag = Tag("x");
+    Build(tag);
+    Log(tag.label);
+}

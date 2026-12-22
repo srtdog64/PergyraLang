@@ -750,8 +750,8 @@ known_leak() {
     case "$1" in
         record_grown_by_callee) printf '%s' '48 byte(s) leaked in 2 allocation(s).' ;;
         record_stored_by_callee) printf '%s' '8 byte(s) leaked in 1 allocation(s).' ;;
-        record_string_name_returned | record_string_name_stored) printf '%s' '57 byte(s) leaked in 5 allocation(s).' ;;
-        record_string_name_pushed | record_walk_name_returned | record_tag_returned) printf '%s' '60 byte(s) leaked in 6 allocation(s).' ;;
+        record_string_name_returned | record_string_name_stored | record_string_name_pushed) printf '%s' '57 byte(s) leaked in 5 allocation(s).' ;;
+        record_walk_name_returned | record_tag_returned) printf '%s' '60 byte(s) leaked in 6 allocation(s).' ;;
         record_tag_bound_returned | record_walk_name_stored | record_rows_bound_stored) printf '%s' '60 byte(s) leaked in 6 allocation(s).' ;;
     esac
 }

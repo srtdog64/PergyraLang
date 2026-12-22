@@ -1,0 +1,20 @@
+// prints b5
+// leaves 78/5
+struct Tag { var label: String; var note: String; }
+struct Rows { var names: Array<String>; var ids: Array<Int>; let size: Int; }
+struct Pair { var tag: Tag; var rows: Rows; }
+
+func Work(inout rows: Rows, own from: Array<String>) -> Void {
+    rows.names = from;
+}
+
+func Main() -> Void {
+    var names: Array<String> = [];
+    ArrayPush(names, Concat("a", ToString(4)));
+    var ids: Array<Int> = [1, 2];
+    var rows: Rows = Rows(names, ids, 1);
+    var other: Array<String> = [];
+    ArrayPush(other, Concat("b", ToString(5)));
+    Work(rows, other);
+    Log(rows.names[0]);
+}

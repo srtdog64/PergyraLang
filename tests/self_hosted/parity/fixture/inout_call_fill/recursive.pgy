@@ -1,0 +1,12 @@
+// prints 4,3,2,1
+func Walk(inout names: Array<String>, depth: Int) -> Void {
+    if depth == 0 { return; }
+    ArrayPushOwnedString(names, ToString(depth));
+    Walk(names, depth - 1);
+}
+
+func Main() -> Void {
+    var names: Array<String> = [];
+    Walk(names, 4);
+    Log(Join(names, ","));
+}

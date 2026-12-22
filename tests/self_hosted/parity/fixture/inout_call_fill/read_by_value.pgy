@@ -1,0 +1,15 @@
+// prints 3
+func Seed(inout names: Array<String>, source: String) -> Void {
+    ArrayPushOwnedString(names, source);
+}
+
+func Count(names: Array<String>) -> Int {
+    return ArrayLength(names) + StringLength(names[0]);
+}
+
+func Main() -> Void {
+    var names: Array<String> = [];
+    Seed(names, Concat("a", ToString(4)));
+    let size: Int = Count(names);
+    Log(ToString(size));
+}

@@ -1,0 +1,17 @@
+// prints 13
+func Seed(inout names: Array<String>, source: String) -> Void {
+    ArrayPushOwnedString(names, source);
+}
+
+func Work(size: Int) -> Int {
+    var names: Array<String> = [];
+    if size == 0 { return 0; }
+    Seed(names, Concat("a", ToString(size)));
+    if size == 1 { return ArrayLength(names); }
+    Seed(names, Concat("b", ToString(size)));
+    return ArrayLength(names) + 10;
+}
+
+func Main() -> Void {
+    Log(ToString(Work(0) + Work(1) + Work(2)));
+}

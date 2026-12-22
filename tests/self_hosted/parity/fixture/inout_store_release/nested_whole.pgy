@@ -1,0 +1,21 @@
+// prints static|x1
+// leaves 6/2
+struct Tag { var label: String; var note: String; }
+struct Rows { var names: Array<String>; var ids: Array<Int>; let size: Int; }
+struct Pair { var tag: Tag; var rows: Rows; }
+
+func Work(inout pair: Pair) -> Void {
+    pair.tag = Tag("static", Concat("x", ToString(1)));
+}
+
+func Main() -> Void {
+    var names: Array<String> = [];
+    ArrayPush(names, Concat("a", ToString(4)));
+    var ids: Array<Int> = [1, 2];
+    var rows: Rows = Rows(names, ids, 1);
+    var tag: Tag = Tag(Concat("a", ToString(4)), Concat("n", ToString(4)));
+    var pair: Pair = Pair(tag, rows);
+    Work(pair);
+    Log(pair.tag.label);
+    Log(pair.tag.note);
+}

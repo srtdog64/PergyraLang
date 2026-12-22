@@ -1,0 +1,19 @@
+// prints 7|a4
+// leaves 16/2
+struct Tag { var label: String; var note: String; }
+struct Rows { var names: Array<String>; var ids: Array<Int>; let size: Int; }
+
+func Work(inout rows: Rows, from: Array<Int>) -> Void {
+    rows.ids = from;
+}
+
+func Main() -> Void {
+    var names: Array<String> = [];
+    ArrayPush(names, Concat("a", ToString(4)));
+    var ids: Array<Int> = [1, 2];
+    var rows: Rows = Rows(names, ids, 1);
+    let other: Array<Int> = [7, 8];
+    Work(rows, other);
+    Log(rows.ids[0]);
+    Log(rows.names[0]);
+}

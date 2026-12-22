@@ -1,0 +1,29 @@
+// prints 1|1|a4
+// leaves 43/3
+struct Tag { var label: String; var note: String; }
+struct Rows { var names: Array<String>; var ids: Array<Int>; let size: Int; }
+struct Pair { var tag: Tag; var rows: Rows; }
+
+func Work(inout rows: Rows, from: Rows) -> Void {
+    rows.ids = from.ids;
+}
+
+func Build(from: Rows) -> Rows {
+    var names: Array<String> = [];
+    ArrayPush(names, Concat("a", ToString(4)));
+    var ids: Array<Int> = [1, 2];
+    var rows: Rows = Rows(names, ids, 1);
+    Work(rows, from);
+    return rows;
+}
+
+func Main() -> Void {
+    var names: Array<String> = [];
+    ArrayPush(names, Concat("a", ToString(4)));
+    var ids: Array<Int> = [1, 2];
+    let seed: Rows = Rows(names, ids, 1);
+    let rows: Rows = Build(seed);
+    Log(rows.ids[0]);
+    Log(seed.ids[0]);
+    Log(rows.names[0]);
+}

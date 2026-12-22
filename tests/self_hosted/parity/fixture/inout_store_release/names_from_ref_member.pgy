@@ -1,0 +1,17 @@
+// prints staticstatic
+// leaves 35/2
+struct Rows { var names: Array<String>; let size: Int; }
+
+func Work(inout names: Array<String>, ref rows: Rows) -> Void {
+    names = rows.names;
+}
+
+func Main() -> Void {
+    var names: Array<String> = [];
+    ArrayPush(names, Concat("a", ToString(4)));
+    var other: Array<String> = [];
+    ArrayPush(other, "static");
+    let rows: Rows = Rows(other, 1);
+    Work(names, rows);
+    Log(Concat(names[0], rows.names[0]));
+}

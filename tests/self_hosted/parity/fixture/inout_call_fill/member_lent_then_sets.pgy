@@ -1,0 +1,21 @@
+// prints new
+// leaves 36/2
+func SetFirst(inout names: Array<String>) -> Void { ArraySet(names, 0, "new"); }
+func PopLast(inout names: Array<String>) -> Void { ArrayPop(names); }
+func From(inout names: Array<String>, ref from: Array<String>) -> Void { names = from; }
+struct Rows { var names: Array<String>; let size: Int; }
+
+func Take(inout rows: Rows, ref from: Array<String>) -> Void { rows.names = from; }
+func SetIn(inout rows: Rows) -> Void { ArraySet(rows.names, 0, "new"); }
+func Main() -> Void {
+    var names: Array<String> = [];
+    ArrayPush(names, "static");
+    ArrayPush(names, "second");
+    var other: Array<String> = [];
+    ArrayPush(other, "static");
+    ArrayPush(other, "second");
+    var rows: Rows = Rows(names, 2);
+    Take(rows, other);
+    SetIn(rows);
+    Log(rows.names[0]);
+}

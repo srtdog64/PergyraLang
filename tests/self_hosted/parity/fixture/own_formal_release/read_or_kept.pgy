@@ -1,0 +1,44 @@
+// prints 11
+// leaves 70/4
+func Count(own names: Array<String>) -> Int {
+    return ArrayLength(names);
+}
+
+func Total(own names: Array<String>) -> Int {
+    var total: Int = 0;
+    for name in names { total = total + StringLength(name); }
+    return total;
+}
+
+func Keep(own names: Array<String>) -> Array<String> {
+    return names;
+}
+
+func First(own names: Array<String>) -> String {
+    return names[0];
+}
+
+func Fill(count: Int) -> Array<String> {
+    var names: Array<String> = [];
+    var row: Int = 0;
+    while row < count {
+        ArrayPush(names, Concat("name ", ToString(row)));
+        row = row + 1;
+    }
+    return names;
+}
+
+func Pick1(count: Int) -> Int {
+    var names: Array<String> = [];
+    ArrayPush(names, Concat("a", ToString(count)));
+    if count > 2 {
+        let size: Int = Count(names);
+        return size;
+    }
+    let kept: Array<String> = Keep(names);
+    return ArrayLength(kept);
+}
+
+func Main() -> Void {
+    Log(ToString(Pick1(1) * 10 + Pick1(5)));
+}

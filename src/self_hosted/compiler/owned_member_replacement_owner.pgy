@@ -387,7 +387,7 @@ func DirectMirOwnedMemberReplacementTrace(
             let recipe: Int = DirectMirOwnedMemberReplacementFieldRecipe(release, aggregate, path);
             if recipe < 0 || initial_modes[current.local_row] != 0 ||
                 release.types[recipe] != CompilerAbiLayoutArrayStringTypeName() { return false; }
-            let mode: Int = release.modes[recipe];
+            let mode: Int = release.built_modes[recipe];
             if mode != 5 && mode != 6 { return false; }
             for owner in owners { if owner == current.local_row { return false; } }
             ArrayPush(owners, current.local_row); ArrayPush(owner_modes, mode);

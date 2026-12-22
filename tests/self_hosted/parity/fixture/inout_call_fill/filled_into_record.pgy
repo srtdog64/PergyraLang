@@ -1,0 +1,12 @@
+// prints a4
+struct Rows { var names: Array<String>; let size: Int; }
+func Fill(inout names: Array<String>) -> Void { ArrayPush(names, Concat("a", ToString(4))); }
+func Build() -> Rows {
+    var names: Array<String> = [];
+    Fill(names);
+    return Rows(names, 1);
+}
+func Main() -> Void {
+    let rows: Rows = Build();
+    Log(rows.names[0]);
+}

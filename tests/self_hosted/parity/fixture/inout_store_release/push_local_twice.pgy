@@ -1,0 +1,13 @@
+// prints b5b5
+func Work(inout names: Array<String>) -> Void {
+    let text: String = Concat("b", ToString(5));
+    ArrayPush(names, text);
+    ArrayPush(names, text);
+}
+
+func Main() -> Void {
+    var names: Array<String> = [];
+    ArrayPush(names, Concat("a", ToString(4)));
+    Work(names);
+    Log(Concat(names[1], names[2]));
+}

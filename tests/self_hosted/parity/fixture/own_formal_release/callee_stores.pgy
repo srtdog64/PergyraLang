@@ -1,0 +1,45 @@
+// unproduced borrow_boundary_escape
+func Count(own names: Array<String>) -> Int {
+    return ArrayLength(names);
+}
+
+func Total(own names: Array<String>) -> Int {
+    var total: Int = 0;
+    for name in names { total = total + StringLength(name); }
+    return total;
+}
+
+func Keep(own names: Array<String>) -> Array<String> {
+    return names;
+}
+
+func First(own names: Array<String>) -> String {
+    return names[0];
+}
+
+func Fill(count: Int) -> Array<String> {
+    var names: Array<String> = [];
+    var row: Int = 0;
+    while row < count {
+        ArrayPush(names, Concat("name ", ToString(row)));
+        row = row + 1;
+    }
+    return names;
+}
+
+func Put(own names: Array<String>, inout out: Array<String>) -> Int {
+    ArrayPush(out, names[1]);
+    return ArrayLength(names);
+}
+
+func Head(inout out: Array<String>) -> Int {
+    let names: Array<String> = Fill(3);
+    let size: Int = Put(names, out);
+    return size;
+}
+
+func Main() -> Void {
+    var out: Array<String> = [];
+    let size: Int = Head(out) + Head(out);
+    Log(Concat(out[0], ToString(size)));
+}

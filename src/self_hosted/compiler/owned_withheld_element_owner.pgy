@@ -1,0 +1,57 @@
+// An owned set, an owned pop and a drop end the Strings they take out of an
+// Array<String>. A place that may hold another owner's Strings cannot run one:
+// the flow does not say which store came first, so the program is refused.
+import "owned_inout_argument_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_array_mutation_kind_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_transition_fact_owner.pgy";
+
+func DirectMirOwnedElementsRetiredAt(ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int,
+    inout retired: DirectMirOwnedStorageReleasePlan) -> Void {
+    let places: Int = ArrayLength(plan.local_types) + ArrayLength(plan.routines.parameter_types);
+    var place: Int = -1;
+    var path: Array<Int> = [];
+    let effect: Int = DirectMirScalarProgramCollectionOwnershipOperationEffect(plan.program.collection_ownership, operation);
+    if effect == 4 || effect == 5 {
+        let local_row: Int = plan.operation_left_locals[operation];
+        var formal: Int = -1;
+        if local_row >= 0 { place = local_row; formal = DirectMirOwnedInoutFormalOrdinal(plan, routine, local_row); }
+        else { formal = plan.operation_right_locals[operation]; }
+        if formal >= 0 { place = ArrayLength(plan.local_types) + plan.routines.parameter_starts[routine] + formal; }
+        var member: Int = plan.program.operation_target_paths.starts[operation];
+        let end: Int = member + plan.program.operation_target_paths.counts[operation];
+        while member < end { ArrayPush(path, plan.program.operation_target_paths.member_ordinals[member]); member = member + 1; }
+    } else {
+        let graph: Int = plan.program.operation_expression_rows[operation];
+        if graph < 0 { return; }
+        let root: Int = plan.program.expressions.graph_roots[graph];
+        if plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprArrayStringDropOwned() { return; }
+        place = DirectMirOwnedInoutPlaceOf(plan, routine, plan.program.expressions.node_lefts[root]);
+    }
+    if place >= 0 && DirectMirOwnedWithheldAdd(retired, places, place, path, true) { return; }
+}
+
+func DirectMirOwnedWithheldElementsRequireUnretired(ref plan: DirectMirScalarCfgGraphPlan,
+    ref handed: DirectMirOwnedInoutArguments, ref release: DirectMirOwnedStorageReleasePlan) -> Void {
+    if ArrayLength(release.withheld_firsts) == 0 { return; }
+    var retired: DirectMirOwnedStorageReleasePlan = DirectMirOwnedStorageReleasePlanEmpty();
+    var routine: Int = 0;
+    while routine < ArrayLength(plan.routines.operation_starts) {
+        var operation: Int = plan.routines.operation_starts[routine];
+        let end: Int = operation + plan.routines.operation_counts[routine];
+        while operation < end { DirectMirOwnedElementsRetiredAt(plan, routine, operation, retired); operation = operation + 1; }
+        routine = routine + 1;
+    }
+    var reached: Array<Int> = [];
+    DirectMirOwnedInoutMembersSpread(plan, handed, retired, reached);
+    var place: Int = 0;
+    while place < ArrayLength(retired.withheld_firsts) {
+        var row: Int = DirectMirOwnedWithheldFirst(release, place);
+        while row >= 0 {
+            if DirectMirOwnedWithheldNames(retired, place, release, row) {
+                Die(Concat("direct MIR Array<String> element retirement reaches Strings another place owns: place=", ToString(place)));
+            }
+            row = release.withheld_nexts[row];
+        }
+        place = place + 1;
+    }
+}

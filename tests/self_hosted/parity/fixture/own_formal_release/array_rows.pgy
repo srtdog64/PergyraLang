@@ -1,0 +1,23 @@
+// prints 17
+func Sum(own ids: Array<Int>) -> Int {
+    var sum: Int = 0;
+    for id in ids { sum = sum + id; }
+    return sum;
+}
+
+func Count(own names: Array<String>) -> Int {
+    var size: Int = 0;
+    var i: Int = 0;
+    while i < ArrayLength(names) { size = size + StringLength(names[i]); i = i + 1; }
+    return size;
+}
+
+func Main() -> Void {
+    var ids: Array<Int> = [1, 2, 3];
+    ArrayPush(ids, 9);
+    var names: Array<String> = [];
+    ArrayPush(names, Concat("a", ToString(4)));
+    let sum: Int = Sum(ids);
+    let size: Int = Count(names);
+    Log(ToString(sum + size));
+}

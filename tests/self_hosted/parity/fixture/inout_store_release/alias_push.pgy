@@ -1,0 +1,13 @@
+// prints a4
+func Work(inout names: Array<String>) -> Void {
+    var other: Array<String> = names;
+    ArrayPush(other, "static");
+    names = other;
+}
+
+func Main() -> Void {
+    var names: Array<String> = [];
+    ArrayPush(names, Concat("a", ToString(4)));
+    Work(names);
+    Log(names[0]);
+}

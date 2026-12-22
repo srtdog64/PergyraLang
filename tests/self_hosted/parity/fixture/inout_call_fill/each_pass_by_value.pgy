@@ -1,0 +1,21 @@
+// prints 9
+func Seed(inout names: Array<String>, source: String) -> Void {
+    ArrayPushOwnedString(names, source);
+}
+
+func Count(names: Array<String>) -> Int {
+    return ArrayLength(names) + StringLength(names[0]);
+}
+
+func Main() -> Void {
+    var total: Int = 0;
+    var row: Int = 0;
+    while row < 3 {
+        var names: Array<String> = [];
+        Seed(names, Concat("a", ToString(row)));
+        let size: Int = Count(names);
+        total = total + size;
+        row = row + 1;
+    }
+    Log(ToString(total));
+}

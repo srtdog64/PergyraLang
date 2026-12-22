@@ -11,6 +11,7 @@ import "direct_mir_scalar_program_array_string_storage_sharing_owner.pgy";
 import "direct_mir_scalar_program_collection_ownership_unowned_local_owner.pgy";
 import "direct_mir_scalar_program_owned_array_string_move_flow_owner.pgy";
 import "../../owned_member_replacement_owner.pgy";
+import "../../owned_withheld_release_owner.pgy";
 
 // With no transition row, the definitions of a local that is never pushed,
 // set or popped decide what it owns. A literal of borrowed elements owns only
@@ -200,6 +201,18 @@ func DirectMirScalarProgramArrayStringExitRule(
         }
         if handed_off && return_block < -1 { return skip; }
     }
+    // A callee that only reads its own formal leaves the generation here. The
+    // move admits an Array of owned Strings, so every exit releases both.
+    if !transferred && DirectMirScalarProgramOwnedArrayStringMoveRetiresLocal(
+            plan.program.owned_array_string_move, routine, local_row) {
+        if DirectMirScalarProgramArrayStringHandedFormalStorage(plan, routine, local_row) ||
+            DirectMirScalarProgramArrayStringConstructorInput(plan, routine, local_row) ||
+            DirectMirScalarProgramLocalArrayStorageShared(plan, routine, local_row, preserving, -1, -1, false) {
+            return skip;
+        }
+        return DirectMirLocalArrayExitRule(local_row,
+            DirectMirArrayStringExitRecipeMode(DirectMirCollectionOwnershipStateOwned()), -1, -1);
+    }
     if by_exit && DirectMirScalarProgramOwnedArrayStringMoveRetiresLocal(
             plan.program.owned_array_string_move, routine, local_row) {
         // The local lifetime marks every owner-handle argument transferred.
@@ -307,7 +320,8 @@ func DirectMirLocalArrayExitPlanFromLifetime(
         let operation_end: Int = operation + plan.routines.operation_counts[routine];
         while operation < operation_end {
             let redefined: Int = DirectMirArrayStringRepeatedDefinition(plan, routine, operation);
-            if redefined >= 0 && DirectMirScalarProgramLocalArrayStorageShared(plan, routine, redefined, preserving, -1, -1, false) {
+            if redefined >= 0 && (DirectMirOwnedWithheldFirst(release, redefined) >= 0 ||
+                    DirectMirScalarProgramLocalArrayStorageShared(plan, routine, redefined, preserving, -1, -1, false)) {
                 ArrayPush(held_replacements, operation);
             }
             operation = operation + 1;
@@ -328,6 +342,8 @@ func DirectMirLocalArrayExitPlanFromLifetime(
                                 plan.program.collection_ownership.exit_states, rule.by_exit, block);
                             mode = DirectMirArrayStringExitRecipeMode(state);
                         }
+                        if DirectMirOwnedWithheldWhole(release, rule.local_row, false) { mode = 0; }
+                        if mode == 6 && DirectMirOwnedWithheldWhole(release, rule.local_row, true) { mode = 5; }
                         if mode > 0 {
                             var recipe: Int = recipes_by_mode[mode];
                             if recipe < 0 {

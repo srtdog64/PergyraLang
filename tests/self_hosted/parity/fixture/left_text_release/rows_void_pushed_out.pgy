@@ -1,5 +1,4 @@
 // prints text-0|text-1
-// leaves 14/2
 func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
 func Rows(n: Int) -> Array<String> { var xs: Array<String> = []; var i: Int = 0; while i < n { ArrayPush(xs, Fresh(i)); i = i + 1; } return xs; }
 func Drain(inout out: Array<String>, n: Int) -> Void { let xs = Rows(n); for x in xs { ArrayPush(out, x); } }

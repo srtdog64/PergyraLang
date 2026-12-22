@@ -1,5 +1,5 @@
 // A loop-local handoff must have a retirement consumer at its exact field.
-import "owned_storage_release_plan_owner.pgy";
+import "owned_withheld_release_owner.pgy";
 import "owned_local_call_carriage_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_owned_array_string_move_use_owner.pgy";
 import "../semantic/ast_collection/ast_collection_aggregate_carrier_identity_owner.pgy";
@@ -229,7 +229,8 @@ func DirectMirConstructorHandoffFieldRecipe(
     if state == DirectMirCollectionOwnershipStateOwned() { mode = 6; }
     ArrayPush(sources, local_row);
     let no_children: Array<Int> = [];
-    return DirectMirOwnedStorageReleaseAppend(release, mode, type_name, no_children);
+    let handed: Int = DirectMirOwnedStorageReleaseAppend(release, mode, type_name, no_children);
+    return DirectMirOwnedWithheldRecipe(release, handed, local_row);
 }
 
 func DirectMirOwnedConstructorHandoffs(

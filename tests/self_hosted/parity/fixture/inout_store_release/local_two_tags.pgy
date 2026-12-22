@@ -1,0 +1,20 @@
+// prints w6|n4|w6
+// leaves 9/3
+struct Tag { var label: String; var note: String; }
+struct Rows { var names: Array<String>; var ids: Array<Int>; let size: Int; }
+struct Pair { var tag: Tag; var rows: Rows; }
+
+func Work(inout tag: Tag, inout second: Tag) -> Void {
+    let text: String = Concat("w", ToString(6));
+    tag.label = text;
+    second.label = text;
+}
+
+func Main() -> Void {
+    var tag: Tag = Tag(Concat("a", ToString(4)), Concat("n", ToString(4)));
+    var second: Tag = Tag(Concat("c", ToString(4)), "z");
+    Work(tag, second);
+    Log(tag.label);
+    Log(tag.note);
+    Log(second.label);
+}

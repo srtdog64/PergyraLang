@@ -1,0 +1,19 @@
+// prints static
+// leaves 67/3
+func Build() -> Array<String> {
+    var names: Array<String> = [];
+    ArrayPush(names, Concat("a", ToString(4)));
+    return names;
+}
+
+func Work(inout names: Array<String>, from: Array<String>) -> Void {
+    names = from;
+}
+
+func Main() -> Void {
+    var other: Array<String> = [];
+    ArrayPush(other, "static");
+    var names: Array<String> = Build();
+    Work(names, other);
+    Log(names[0]);
+}

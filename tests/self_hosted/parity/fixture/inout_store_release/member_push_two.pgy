@@ -1,0 +1,22 @@
+// prints b5|b5
+struct Tag { var label: String; var note: String; }
+struct Rows { var names: Array<String>; var ids: Array<Int>; let size: Int; }
+
+func Work(inout rows: Rows, inout second: Rows, from: String) -> Void {
+    ArrayPush(rows.names, from);
+    ArrayPush(second.names, from);
+}
+
+func Main() -> Void {
+    var names: Array<String> = [];
+    ArrayPush(names, Concat("a", ToString(4)));
+    var ids: Array<Int> = [1, 2];
+    var rows: Rows = Rows(names, ids, 1);
+    var more: Array<String> = [];
+    ArrayPush(more, Concat("m", ToString(4)));
+    var second: Rows = Rows(more, [3], 2);
+    let other: String = Concat("b", ToString(5));
+    Work(rows, second, other);
+    Log(rows.names[1]);
+    Log(second.names[1]);
+}

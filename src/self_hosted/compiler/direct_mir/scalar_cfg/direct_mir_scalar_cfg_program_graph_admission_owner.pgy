@@ -4,6 +4,7 @@ import "direct_mir_scalar_cfg_program_routine_partition_owner.pgy";
 import "direct_mir_scalar_cfg_graph_plan_seal_owner.pgy";
 import "direct_mir_scalar_cfg_program_admission_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_callable_inventory_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_array_string_call_fill_owner.pgy";
 import "../direct_mir_option_match_abi_fact_owner.pgy";
 import "../direct_mir_routine_instance_input_owner.pgy";
 import "direct_mir_scalar_cfg_program_routine_admission_schema_owner.pgy";
@@ -118,7 +119,8 @@ func DirectMirScalarCfgProgramGraphPlanAdmission(ref admitted: MirMachineLayerAd
             route.referenced_enum, route.opaque_readonly_zones
         );
     let ownership: DirectMirScalarProgramCollectionOwnershipTransitionFact =
-        DirectMirScalarProgramCollectionOwnershipTransitionFactSealOrDie(routine_state.collection_ownership);
+        DirectMirScalarProgramCollectionOwnershipTransitionFactSealOrDie(DirectMirArrayStringCallFillsAdmitted(
+            routine_state.collection_ownership, routine_state.storage, routine_state.expressions, callables));
     let preparation: DirectMirScalarCfgProgramExtensionPreparation = DirectMirScalarCfgProgramExtensionPreparationFromOwners(
             admitted, route, callables, routine_state.storage, ownership,
             routine_state.expressions, routine_state.option_int_abi,

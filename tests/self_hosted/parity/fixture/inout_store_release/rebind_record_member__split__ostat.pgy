@@ -1,0 +1,16 @@
+// prints static
+// leaves 36/3
+struct Rows { let names: Array<String>; let size: Int; }
+
+func Work(inout names: Array<String>, rows: Rows) -> Void {
+    names = rows.names;
+}
+
+func Main() -> Void {
+    var names: Array<String> = Split("x,y", ",");
+    var other: Array<String> = [];
+    ArrayPush(other, "static");
+    let rows: Rows = Rows(other, 1); Work(names, rows);
+    var row: Int = 0;
+    while row < ArrayLength(names) { Log(names[row]); row = row + 1; }
+}

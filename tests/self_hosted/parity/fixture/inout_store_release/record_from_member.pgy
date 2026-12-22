@@ -1,0 +1,17 @@
+// prints 7
+// leaves 4/1
+struct Rows { let ids: Array<Int>; let size: Int; }
+struct Pair { let rows: Rows; let size: Int; }
+
+func Work(inout rows: Rows, pair: Pair) -> Void {
+    rows = pair.rows;
+}
+
+func Main() -> Void {
+    var ids: Array<Int> = [1];
+    var other: Array<Int> = [7];
+    var rows: Rows = Rows(ids, 1);
+    let pair: Pair = Pair(Rows(other, 1), 1);
+    Work(rows, pair);
+    Log(ToString(rows.ids[0]));
+}

@@ -1,0 +1,16 @@
+// prints static
+struct Tag { var label: String; let size: Int; }
+struct Pair { var tag: Tag; let size: Int; }
+struct Rows { var names: Array<String>; let size: Int; }
+
+func Work(inout names: Array<String>) -> Void {
+    ArrayPop(names);
+}
+
+func Main() -> Void {
+    var names: Array<String> = [];
+    ArrayPush(names, "static");
+    ArrayPush(names, "second");
+    Work(names);
+    Log(names[0]);
+}

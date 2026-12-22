@@ -1,0 +1,15 @@
+// refused direct MIR Array<String> element retirement reaches Strings another place owns
+func Work(inout names: Array<String>, from: Array<String>) -> Void {
+    names = from;
+    ArrayPop(names);
+}
+
+func Main() -> Void {
+    var names: Array<String> = [];
+    ArrayPush(names, Concat("a", ToString(4)));
+    var other: Array<String> = [];
+    ArrayPush(other, "static");
+    ArrayPush(other, "second");
+    Work(names, other);
+    Log(names[0]);
+}

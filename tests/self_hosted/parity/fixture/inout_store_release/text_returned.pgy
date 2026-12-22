@@ -1,0 +1,19 @@
+// refused direct MIR String result is text its routine may not own
+struct Tag { var label: String; var note: String; }
+struct Rows { var names: Array<String>; var ids: Array<Int>; let size: Int; }
+struct Pair { var tag: Tag; var rows: Rows; }
+
+func Work(inout text: String) -> Void {
+    text = "static";
+}
+
+func Build() -> String {
+    var text: String = Concat("a", ToString(4));
+    Work(text);
+    return text;
+}
+
+func Main() -> Void {
+    let text: String = Build();
+    Log(text);
+}

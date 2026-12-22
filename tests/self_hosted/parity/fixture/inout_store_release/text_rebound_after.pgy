@@ -1,0 +1,14 @@
+// prints b5
+// leaves 6/2
+struct Tag { var label: String; var note: String; }
+struct Rows { var names: Array<String>; let size: Int; }
+func Leave(inout names: Array<String>, from: Array<String>) -> Void { names = from; }
+func LeaveText(inout text: String) -> Void { text = "static"; }
+func LeaveTag(inout tag: Tag) -> Void { tag.label = "static"; }
+func SetFirst(inout names: Array<String>) -> Void { ArraySet(names, 0, "new"); }
+func Main() -> Void {
+    var text: String = Concat("a", ToString(4));
+    LeaveText(text);
+    text = Concat("b", ToString(5));
+    Log(text);
+}

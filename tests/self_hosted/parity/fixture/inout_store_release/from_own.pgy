@@ -1,0 +1,14 @@
+// prints static
+// leaves 67/3
+func Work(inout names: Array<String>, own from: Array<String>) -> Void {
+    names = from;
+}
+
+func Main() -> Void {
+    var names: Array<String> = [];
+    ArrayPush(names, Concat("a", ToString(4)));
+    var other: Array<String> = [];
+    ArrayPush(other, "static");
+    Work(names, other);
+    Log(names[0]);
+}

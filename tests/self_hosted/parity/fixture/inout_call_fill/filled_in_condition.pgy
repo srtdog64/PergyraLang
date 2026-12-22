@@ -1,0 +1,7 @@
+// prints a4
+func Fill(inout names: Array<String>, more: Bool) -> Bool { if more { ArrayPushOwnedString(names, Concat("a", ToString(4))); } return more; }
+func Main() -> Void {
+    var names: Array<String> = [];
+    if Fill(names, true) && Fill(names, false) { Log("both"); }
+    Log(names[0]);
+}

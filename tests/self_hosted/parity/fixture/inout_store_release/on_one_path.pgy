@@ -1,0 +1,15 @@
+// prints a4|n4
+// leaves 3/1
+struct Tag { var label: String; var note: String; }
+struct Rows { var names: Array<String>; var ids: Array<Int>; let size: Int; }
+
+func Work(inout tag: Tag, flag: Bool) -> Void {
+    if flag { tag.label = "static"; }
+}
+
+func Main() -> Void {
+    var tag: Tag = Tag(Concat("a", ToString(4)), Concat("n", ToString(4)));
+    Work(tag, false);
+    Log(tag.label);
+    Log(tag.note);
+}

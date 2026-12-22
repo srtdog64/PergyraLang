@@ -1,0 +1,595 @@
+// What a routine leaves in an inout formal stays with its caller, whose
+// release knows only how its own value was built. A store may leave new
+// storage that nobody else takes, or put back what the formal held; after any
+// other store the caller's release withholds that member.
+import "owned_withheld_element_owner.pgy";
+import "owned_result_lifetime_owner.pgy";
+import "owned_returned_member_growth_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_logical_record_member_rebind_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_array_string_literal_readiness_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
+
+// The storage a store leaves at one member: the formal's own, new storage,
+// a new Array<String> whose Strings are not its own, or another owner's.
+func DirectMirOwnedStoreNew() -> Int { return 1; }
+func DirectMirOwnedStoreShallow() -> Int { return 2; }
+func DirectMirOwnedStoreForeign() -> Int { return 3; }
+
+// The reads that lead from a stored value to the storage it names.
+struct DirectMirOwnedStoreWalk {
+    var routines: Array<Int>;
+    var nodes: Array<Int>;
+    var members: Array<Int>;
+    var calls: Array<Int>;
+    // A member list is a row: its first ordinal, the row of the rest, and the
+    // whole list as text. A call chain is a row in the same way.
+    var ordinals: Array<Int>;
+    var ordinal_rests: Array<Int>;
+    var ordinal_texts: Array<String>;
+    var call_nodes: Array<Int>;
+    var call_routines: Array<Int>;
+    var call_rests: Array<Int>;
+    var call_texts: Array<String>;
+    var seen: HashMap<String, Int>;
+    // The new storage found, named by its node and members, and the call
+    // chain it was made in.
+    var news: Array<String>;
+    var chains: Array<String>;
+    var verdict: Int;
+    // Whether the walk read a member its place withholds.
+    var kept: Bool;
+}
+
+// Which formal's member took each new storage; -1 is the routine's result.
+struct DirectMirOwnedStoreTakers {
+    var parameters: Array<Int>;
+    var starts: Array<Int>;
+    var counts: Array<Int>;
+    var ordinals: Array<Int>;
+    var texts: Array<String>;
+    var news: Array<String>;
+    var chains: Array<String>;
+    var firsts: HashMap<String, Int>;
+    // Per callee that returns a formal: whether it adds a String the result
+    // does not own.
+    var growths: HashMap<String, Int>;
+}
+
+func DirectMirOwnedStoreMemberRow(inout walk: DirectMirOwnedStoreWalk, ordinal: Int, rest: Int) -> Int {
+    var text: String = Concat(ToString(ordinal), ".");
+    if rest >= 0 { text = Concat(text, walk.ordinal_texts[rest]); }
+    ArrayPush(walk.ordinals, ordinal); ArrayPush(walk.ordinal_rests, rest); ArrayPush(walk.ordinal_texts, text);
+    return ArrayLength(walk.ordinals) - 1;
+}
+
+func DirectMirOwnedStoreMemberText(ref walk: DirectMirOwnedStoreWalk, members: Int) -> String {
+    if members < 0 { return ""; }
+    return Concat("", walk.ordinal_texts[members]);
+}
+
+func DirectMirOwnedStoreCallText(ref walk: DirectMirOwnedStoreWalk, calls: Int) -> String {
+    if calls < 0 { return ""; }
+    return Concat("", walk.call_texts[calls]);
+}
+
+func DirectMirOwnedStoreRead(inout walk: DirectMirOwnedStoreWalk, routine: Int, node: Int, members: Int, calls: Int) -> Void {
+    ArrayPush(walk.routines, routine); ArrayPush(walk.nodes, node); ArrayPush(walk.members, members); ArrayPush(walk.calls, calls);
+}
+
+func DirectMirOwnedStoreFound(inout walk: DirectMirOwnedStoreWalk, verdict: Int, named: String, members: Int, calls: Int) -> Void {
+    if verdict > walk.verdict { walk.verdict = verdict; }
+    if verdict == DirectMirOwnedStoreForeign() { return; }
+    ArrayPush(walk.news, Concat(named, Concat(":", DirectMirOwnedStoreMemberText(walk, members))));
+    ArrayPush(walk.chains, Concat("", DirectMirOwnedStoreCallText(walk, calls)));
+}
+
+// Every store the routine makes into the local that can reach `members`.
+func DirectMirOwnedStoreReadDefinitions(ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>,
+    routine: Int, local_row: Int, members: Int, calls: Int, inout walk: DirectMirOwnedStoreWalk) -> Void {
+    if definitions[local_row] >= 0 {
+        let defined: Int = plan.program.operation_expression_rows[definitions[local_row]];
+        if defined < 0 { walk.verdict = DirectMirOwnedStoreForeign(); return; }
+        DirectMirOwnedStoreRead(walk, routine, plan.program.expressions.graph_roots[defined], members, calls);
+        return;
+    }
+    var operation: Int = plan.routines.operation_starts[routine];
+    let end: Int = operation + plan.routines.operation_counts[routine];
+    while operation < end {
+        let value: Int = plan.operation_result_values[operation];
+        let kind: Int = plan.operation_kinds[operation];
+        let graph: Int = plan.program.operation_expression_rows[operation];
+        if value >= 0 && plan.value_local_rows[value] == local_row && kind != DirectMirScalarCfgOpPhiValue() {
+            if graph < 0 || (kind != DirectMirScalarCfgOpExpressionDefinition() &&
+                    kind != DirectMirScalarCfgOpLogicalRecordMemberRebind()) {
+                walk.verdict = DirectMirOwnedStoreForeign();
+                return;
+            }
+            var rest: Int = members;
+            var reaches: Bool = true;
+            if kind == DirectMirScalarCfgOpLogicalRecordMemberRebind() {
+                let target: DirectMirScalarProgramLogicalRecordMemberRebindTarget =
+                    DirectMirScalarProgramLogicalRecordMemberRebindTargetAt(plan, operation, routine);
+                var member: Int = 0;
+                while reaches && member < ArrayLength(target.member_ordinals) {
+                    reaches = rest >= 0 && walk.ordinals[rest] == target.member_ordinals[member];
+                    if reaches { rest = walk.ordinal_rests[rest]; }
+                    member = member + 1;
+                }
+            }
+            if reaches { DirectMirOwnedStoreRead(walk, routine, plan.program.expressions.graph_roots[graph], rest, calls); }
+        }
+        operation = operation + 1;
+    }
+}
+
+// Whether the routine may leave the local a String the local does not own.
+// Its flow row answers for an Array the routine built; the storage an alias
+// started with is judged where the walk finds it, so only its stores count.
+func DirectMirOwnedStoreStringsForeign(ref plan: DirectMirScalarCfgGraphPlan, routine: Int, local_row: Int) -> Bool {
+    let row: Int = DirectMirScalarProgramCollectionOwnershipTransitionRow(plan.program.collection_ownership, routine, local_row);
+    if row >= 0 {
+        var state: Int = plan.program.collection_ownership.terminal_states[row];
+        if state == DirectMirCollectionOwnershipStateRetired() { state = plan.program.collection_ownership.handoffs[row].element_state; }
+        if state == DirectMirCollectionOwnershipStateOwned() || state == DirectMirCollectionOwnershipStateEmpty() { return false; }
+    }
+    var operation: Int = plan.routines.operation_starts[routine];
+    let end: Int = operation + plan.routines.operation_counts[routine];
+    while operation < end {
+        let kind: Int = plan.operation_kinds[operation];
+        if plan.operation_left_locals[operation] == local_row &&
+            (kind == DirectMirScalarCfgOpLocalArrayStringPush() || kind == DirectMirScalarCfgOpArrayStringSet()) {
+            let effect: Int = DirectMirScalarProgramCollectionOwnershipOperationEffect(plan.program.collection_ownership, operation);
+            let graph: Int = plan.program.operation_expression_rows[operation];
+            if graph < 0 { return true; }
+            let root: Int = plan.program.expressions.graph_roots[graph];
+            if effect != 1 && effect != 4 && !DirectMirScalarProgramCollectionOwnershipOperationRequiresValueCopy(plan, operation) &&
+                !DirectMirScalarProgramDirectCallReturnsOwnedString(plan, root) &&
+                DirectMirOwnedStoreValueVerdict(plan, routine, root, -1) != DirectMirOwnedStoreNew() { return true; }
+        }
+        operation = operation + 1;
+    }
+    return false;
+}
+
+func DirectMirOwnedStoreReadLocal(ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>,
+    ref release: DirectMirOwnedStorageReleasePlan, routine: Int, local_row: Int, members: Int, calls: Int,
+    inout walk: DirectMirOwnedStoreWalk) -> Void {
+    if local_row < 0 || plan.local_ref_kinds[local_row] != DirectMirScalarCfgLocalRefValue() || definitions[local_row] == -1 {
+        walk.verdict = DirectMirOwnedStoreForeign();
+        return;
+    }
+    var row: Int = DirectMirOwnedWithheldFirst(release, local_row);
+    while row >= 0 {
+        var rest: Int = members;
+        var member: Int = release.withheld_starts[row];
+        let end: Int = member + release.withheld_counts[row];
+        while member < end && rest >= 0 && walk.ordinals[rest] == release.withheld_ordinals[member] {
+            rest = walk.ordinal_rests[rest]; member = member + 1;
+        }
+        if member == end {
+            var kept: Int = DirectMirOwnedStoreForeign();
+            if release.withheld_shallow[row] { kept = DirectMirOwnedStoreShallow(); }
+            if kept > walk.verdict { walk.verdict = kept; }
+            walk.kept = true;
+        }
+        row = release.withheld_nexts[row];
+    }
+    if members < 0 && plan.local_types[local_row] == CompilerAbiLayoutArrayStringTypeName() {
+        if DirectMirOwnedStoreStringsForeign(plan, routine, local_row) && walk.verdict < DirectMirOwnedStoreShallow() {
+            walk.verdict = DirectMirOwnedStoreShallow();
+        }
+    }
+    DirectMirOwnedStoreReadDefinitions(plan, definitions, routine, local_row, members, calls, walk);
+}
+
+// A formal read inside a callee is the caller's argument. In the storing
+// routine only the stored formal's own member is known to be the caller's.
+func DirectMirOwnedStoreReadFormal(ref plan: DirectMirScalarCfgGraphPlan, routine: Int, ordinal: Int,
+    members: Int, calls: Int, parameter: Int, target: String, inout walk: DirectMirOwnedStoreWalk) -> Void {
+    let row: Int = plan.routines.parameter_starts[routine] + ordinal;
+    if calls >= 0 {
+        let call: Int = walk.call_nodes[calls];
+        let caller: Int = walk.call_routines[calls];
+        let outer: Int = walk.call_rests[calls];
+        let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, call);
+        if !args.valid || ordinal >= args.count { walk.verdict = DirectMirOwnedStoreForeign(); return; }
+        DirectMirOwnedStoreRead(walk, caller,
+            DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, ordinal), members, outer);
+        return;
+    }
+    if row == parameter && DirectMirOwnedStoreMemberText(walk, members) == target { return; }
+    if row != parameter && members < 0 && plan.routines.parameter_carriages[row] == "owner-handle" &&
+        DirectMirOwnedLocalStorageMode(plan, plan.routines.parameter_types[row], 0) != 4 {
+        DirectMirOwnedStoreFound(walk, DirectMirOwnedStoreNew(), Concat("formal ", ToString(row)), members, calls);
+        return;
+    }
+    walk.verdict = DirectMirOwnedStoreForeign();
+}
+
+// 1 when each growth of the returned formal adds Strings the result owns.
+func DirectMirOwnedStoreReturnedGrowth(ref plan: DirectMirScalarCfgGraphPlan, callee: Int, inout takers: DirectMirOwnedStoreTakers) -> Int {
+    let key: String = ToString(callee);
+    if !MapHas(takers.growths, key) {
+        var owned: Int = DirectMirOwnedStoreNew();
+        if DirectMirOwnedRoutineReturnsTransitionRow(plan, callee) {
+            var growths: Array<DirectMirOwnedReturnedMemberGrowth> = [];
+            DirectMirOwnedRoutineCallGrowths(plan, callee, growths);
+            for growth in growths { if growth.kind != 1 { owned = DirectMirOwnedStoreShallow(); } }
+        }
+        MapSet(takers.growths, key, owned);
+    }
+    return MapGet(takers.growths, key);
+}
+
+func DirectMirOwnedStoreReadCall(ref plan: DirectMirScalarCfgGraphPlan, ref result_parameters: Array<Int>,
+    ref results: DirectMirOwnedResultLifetimes, ref release: DirectMirOwnedStorageReleasePlan,
+    routine: Int, node: Int, members: Int, calls: Int,
+    inout takers: DirectMirOwnedStoreTakers, inout walk: DirectMirOwnedStoreWalk) -> Void {
+    let callee: Int = plan.program.expressions.node_callable_rows[node];
+    if callee < 0 || callee >= ArrayLength(result_parameters) { walk.verdict = DirectMirOwnedStoreForeign(); return; }
+    let named: String = ToString(node);
+    if result_parameters[callee] >= 0 {
+        let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+        let grown: Int = DirectMirOwnedStoreReturnedGrowth(plan, callee, takers);
+        if grown == DirectMirOwnedStoreShallow() && grown > walk.verdict { walk.verdict = grown; }
+        DirectMirOwnedStoreRead(walk, routine,
+            DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, result_parameters[callee]), members, calls);
+        return;
+    }
+    if results.recipes[callee] >= 0 {
+        var recipe: Int = results.recipes[callee];
+        var member: Int = members;
+        while recipe >= 0 && member >= 0 {
+            if release.modes[recipe] != 4 { recipe = -1; }
+            else { recipe = release.children[release.child_starts[recipe] + walk.ordinals[member]]; }
+            member = walk.ordinal_rests[member];
+        }
+        var verdict: Int = DirectMirOwnedStoreNew();
+        if recipe < 0 { verdict = DirectMirOwnedStoreForeign(); }
+        else if release.modes[recipe] == 5 && !release.empty_string_arrays[recipe] { verdict = DirectMirOwnedStoreShallow(); }
+        DirectMirOwnedStoreFound(walk, verdict, named, members, calls);
+        return;
+    }
+    if plan.program.expressions.node_types[node] == CompilerAbiLayoutStringTypeName() {
+        var verdict: Int = DirectMirOwnedStoreForeign();
+        if DirectMirScalarProgramDirectCallReturnsOwnedString(plan, node) { verdict = DirectMirOwnedStoreNew(); }
+        DirectMirOwnedStoreFound(walk, verdict, named, members, calls);
+        return;
+    }
+    // The callee builds its result around storage it was given: read each of
+    // its returns with this call's arguments in place of its formals.
+    var chain: Int = calls;
+    var depth: Int = 0;
+    while chain >= 0 {
+        if plan.program.expressions.node_callable_rows[walk.call_nodes[chain]] == callee || depth == 8 {
+            walk.verdict = DirectMirOwnedStoreForeign();
+            return;
+        }
+        chain = walk.call_rests[chain]; depth = depth + 1;
+    }
+    let inside: Int = ArrayLength(walk.call_nodes);
+    ArrayPush(walk.call_nodes, node); ArrayPush(walk.call_routines, routine); ArrayPush(walk.call_rests, calls);
+    ArrayPush(walk.call_texts, Concat(DirectMirOwnedStoreCallText(walk, calls), Concat("/", named)));
+    var returns: Int = 0;
+    var block: Int = plan.routines.block_starts[callee];
+    let end: Int = block + plan.routines.block_counts[callee];
+    while block < end {
+        let graph: Int = plan.program.block_return_expression_rows[block];
+        if graph >= 0 {
+            DirectMirOwnedStoreRead(walk, callee, plan.program.expressions.graph_roots[graph], members, inside);
+            returns = returns + 1;
+        }
+        block = block + 1;
+    }
+    if returns == 0 { walk.verdict = DirectMirOwnedStoreForeign(); }
+}
+
+func DirectMirOwnedStoreValueVerdict(ref plan: DirectMirScalarCfgGraphPlan, routine: Int, node: Int, members: Int) -> Int {
+    let kind: Int = plan.program.expressions.node_kinds[node];
+    let type_name: String = plan.program.expressions.node_types[node];
+    if kind == DirectMirScalarProgramExprLogicalRecordCloneLowering() { return DirectMirOwnedStoreNew(); }
+    if members >= 0 { return DirectMirOwnedStoreForeign(); }
+    if kind == DirectMirScalarProgramExprArrayStringLiteral() {
+        if DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node).count == 0 ||
+            DirectMirScalarProgramArrayStringLiteralOwnsElements(plan.program.expressions, node, plan.routines, routine) {
+            return DirectMirOwnedStoreNew();
+        }
+        return DirectMirOwnedStoreShallow();
+    }
+    if kind == DirectMirScalarProgramExprArrayClone() || kind == DirectMirScalarProgramExprStringClone() ||
+        DirectMirScalarProgramExprFreshArrayStringResult(kind) ||
+        DirectMirOwnedStorageImmediateRecipeMode(kind, type_name) > 0 { return DirectMirOwnedStoreNew(); }
+    if kind == DirectMirScalarProgramExprRuntimeValueCall() && type_name == CompilerAbiLayoutStringTypeName() &&
+        DirectMirScalarProgramOwnedStringAllocatingExpressionReady(plan, node, routine) { return DirectMirOwnedStoreNew(); }
+    return DirectMirOwnedStoreForeign();
+}
+
+// Follow the stored value to the storage at `path`.
+func DirectMirOwnedStoreWalkFrom(ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>,
+    ref result_parameters: Array<Int>, ref results: DirectMirOwnedResultLifetimes, ref release: DirectMirOwnedStorageReleasePlan,
+    routine: Int, parameter: Int, root: Int, ref path: Array<Int>, base: Int, target: String,
+    inout takers: DirectMirOwnedStoreTakers) -> DirectMirOwnedStoreWalk {
+    let seen: HashMap<String, Int> = MapNew();
+    var walk: DirectMirOwnedStoreWalk = DirectMirOwnedStoreWalk([], [], [], [], [], [], [], [], [], [], [], seen, [], [], 0, false);
+    var members: Int = -1;
+    var ordinal: Int = ArrayLength(path) - 1;
+    while ordinal >= base { members = DirectMirOwnedStoreMemberRow(walk, path[ordinal], members); ordinal = ordinal - 1; }
+    DirectMirOwnedStoreRead(walk, routine, root, members, -1);
+    var row: Int = 0;
+    while row < ArrayLength(walk.nodes) && walk.verdict != DirectMirOwnedStoreForeign() {
+        let node: Int = walk.nodes[row];
+        let owner: Int = walk.routines[row];
+        let calls: Int = walk.calls[row];
+        members = walk.members[row];
+        row = row + 1;
+        if node < 0 { walk.verdict = DirectMirOwnedStoreForeign(); break; }
+        let kind: Int = plan.program.expressions.node_kinds[node];
+        if kind == DirectMirScalarProgramExprLogicalRecordMember() {
+            let inner: Int = DirectMirOwnedStoreMemberRow(walk, plan.program.expressions.node_member_ordinals[node], members);
+            DirectMirOwnedStoreRead(walk, owner, plan.program.expressions.node_lefts[node], inner, calls);
+        } else if kind == DirectMirScalarProgramExprLogicalRecordConstructor() {
+            let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+            if members < 0 || !args.valid { walk.verdict = DirectMirOwnedStoreForeign(); break; }
+            let field: Int = walk.ordinals[members];
+            let rest: Int = walk.ordinal_rests[members];
+            DirectMirOwnedStoreRead(walk, owner, DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, field), rest, calls);
+        } else if kind == DirectMirScalarProgramExprParameter() {
+            DirectMirOwnedStoreReadFormal(plan, owner, plan.program.expressions.node_parameter_ordinals[node],
+                members, calls, parameter, target, walk);
+        } else if kind == DirectMirScalarProgramExprLocal() || kind == DirectMirScalarProgramExprDirectCall() {
+            let key: String = Concat(ToString(node), Concat(":", Concat(DirectMirOwnedStoreMemberText(walk, members),
+                DirectMirOwnedStoreCallText(walk, calls))));
+            if MapHas(walk.seen, key) { continue; }
+            MapSet(walk.seen, key, 1);
+            if kind == DirectMirScalarProgramExprDirectCall() {
+                DirectMirOwnedStoreReadCall(plan, result_parameters, results, release, owner, node, members, calls, takers, walk);
+                continue;
+            }
+            let local_row: Int = plan.program.expressions.node_local_rows[node];
+            let formal: Int = DirectMirOwnedInoutFormalOrdinal(plan, owner, local_row);
+            if formal < 0 { DirectMirOwnedStoreReadLocal(plan, definitions, release, owner, local_row, members, calls, walk); continue; }
+            DirectMirOwnedStoreReadFormal(plan, owner, formal, members, calls, parameter, target, walk);
+            // The storing routine's own stores are each judged where they are.
+            if calls >= 0 { DirectMirOwnedStoreReadDefinitions(plan, definitions, owner, local_row, members, calls, walk); }
+        } else {
+            DirectMirOwnedStoreFound(walk, DirectMirOwnedStoreValueVerdict(plan, owner, node, members), ToString(node), members, calls);
+        }
+    }
+    return walk;
+}
+
+func DirectMirOwnedStoreWithholdTaker(ref plan: DirectMirScalarCfgGraphPlan, ref takers: DirectMirOwnedStoreTakers, taker: Int,
+    inout release: DirectMirOwnedStorageReleasePlan) -> Bool {
+    if takers.parameters[taker] < 0 { return false; }
+    var path: Array<Int> = [];
+    var member: Int = takers.starts[taker];
+    let end: Int = member + takers.counts[taker];
+    while member < end { ArrayPush(path, takers.ordinals[member]); member = member + 1; }
+    let locals: Int = ArrayLength(plan.local_types);
+    return DirectMirOwnedWithheldAdd(release, locals + ArrayLength(plan.routines.parameter_types),
+        locals + takers.parameters[taker], path, false);
+}
+
+// New storage two members take has two owners: neither caller releases it.
+func DirectMirOwnedStoreTake(ref plan: DirectMirScalarCfgGraphPlan, ref walk: DirectMirOwnedStoreWalk, parameter: Int,
+    ref path: Array<Int>, target: String, inout takers: DirectMirOwnedStoreTakers, inout release: DirectMirOwnedStorageReleasePlan) -> Bool {
+    var changed: Bool = false;
+    var found: Int = 0;
+    while found < ArrayLength(walk.news) {
+        let taker: Int = ArrayLength(takers.parameters);
+        let named: String = Concat("", walk.news[found]);
+        let chain: String = Concat("", walk.chains[found]);
+        ArrayPush(takers.parameters, parameter); ArrayPush(takers.starts, ArrayLength(takers.ordinals));
+        ArrayPush(takers.counts, ArrayLength(path)); ArrayPush(takers.texts, target);
+        ArrayPush(takers.news, named); ArrayPush(takers.chains, chain);
+        for ordinal in path { ArrayPush(takers.ordinals, ordinal); }
+        let key: String = Concat(named, chain);
+        if !MapHas(takers.firsts, key) { MapSet(takers.firsts, key, taker); }
+        else if DirectMirOwnedStoreTakersDiffer(takers, MapGet(takers.firsts, key), taker) {
+            if DirectMirOwnedStoreWithholdTaker(plan, takers, MapGet(takers.firsts, key), release) { changed = true; }
+            if DirectMirOwnedStoreWithholdTaker(plan, takers, taker, release) { changed = true; }
+        }
+        found = found + 1;
+    }
+    return changed;
+}
+
+func DirectMirOwnedStoreTakersDiffer(ref takers: DirectMirOwnedStoreTakers, left: Int, right: Int) -> Bool {
+    return takers.parameters[left] != takers.parameters[right] || takers.texts[left] != takers.texts[right];
+}
+
+// Storage a callee returns after it left the same storage in a formal of its
+// own is taken by that formal's caller as well.
+func DirectMirOwnedStoreTakenInside(ref plan: DirectMirScalarCfgGraphPlan, ref takers: DirectMirOwnedStoreTakers,
+    inout release: DirectMirOwnedStorageReleasePlan) -> Bool {
+    var changed: Bool = false;
+    var taker: Int = 0;
+    while taker < ArrayLength(takers.parameters) {
+        if takers.chains[taker] != "" && MapHas(takers.firsts, takers.news[taker]) {
+            if DirectMirOwnedStoreWithholdTaker(plan, takers, MapGet(takers.firsts, takers.news[taker]), release) { changed = true; }
+            if DirectMirOwnedStoreWithholdTaker(plan, takers, taker, release) { changed = true; }
+        }
+        taker = taker + 1;
+    }
+    return changed;
+}
+
+// Judge the storage a store leaves at one member a caller may release.
+func DirectMirOwnedStoreJudgeMember(ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>,
+    ref result_parameters: Array<Int>, ref results: DirectMirOwnedResultLifetimes,
+    routine: Int, parameter: Int, root: Int, ref path: Array<Int>, base: Int,
+    inout takers: DirectMirOwnedStoreTakers, inout release: DirectMirOwnedStorageReleasePlan) -> Bool {
+    var target: String = "";
+    for member in path { target = Concat(target, Concat(ToString(member), ".")); }
+    let walk: DirectMirOwnedStoreWalk = DirectMirOwnedStoreWalkFrom(plan, definitions, result_parameters, results,
+        release, routine, parameter, root, path, base, target, takers);
+    let place: Int = ArrayLength(plan.local_types) + parameter;
+    let places: Int = ArrayLength(plan.local_types) + ArrayLength(plan.routines.parameter_types);
+    if walk.verdict == DirectMirOwnedStoreForeign() { return DirectMirOwnedWithheldAdd(release, places, place, path, false); }
+    var changed: Bool = false;
+    if walk.verdict == DirectMirOwnedStoreShallow() { changed = DirectMirOwnedWithheldAdd(release, places, place, path, true); }
+    if DirectMirOwnedStoreTake(plan, walk, parameter, path, target, takers, release) { changed = true; }
+    return changed;
+}
+
+// Every member below `path` that a caller may release, judged in turn.
+func DirectMirOwnedStoreJudge(ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>,
+    ref result_parameters: Array<Int>, ref results: DirectMirOwnedResultLifetimes,
+    routine: Int, parameter: Int, root: Int, ref stored: Array<Int>,
+    inout takers: DirectMirOwnedStoreTakers, inout release: DirectMirOwnedStorageReleasePlan) -> Bool {
+    var types: Array<String> = [];
+    ArrayPush(types, Concat("", plan.program.expressions.node_types[root]));
+    var ordinals: Array<Int> = [-1];
+    var holders: Array<Int> = [-1];
+    var changed: Bool = false;
+    var row: Int = 0;
+    while row < ArrayLength(types) {
+        let type_name: String = Concat("", types[row]);
+        let mode: Int = DirectMirOwnedLocalStorageMode(plan, type_name, 0);
+        if mode == 4 {
+            let record: Int = DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, type_name);
+            var field: Int = 0;
+            while field < plan.program.logical_record.field_counts[record] {
+                let field_type: String = Concat("", plan.program.logical_record.field_types[plan.program.logical_record.field_starts[record] + field]);
+                ArrayPush(types, field_type); ArrayPush(ordinals, field); ArrayPush(holders, row);
+                field = field + 1;
+            }
+        } else if mode > 0 {
+            var reversed: Array<Int> = [];
+            var member: Int = row;
+            while holders[member] >= 0 { ArrayPush(reversed, ordinals[member]); member = holders[member]; }
+            var path: Array<Int> = [];
+            for ordinal in stored { ArrayPush(path, ordinal); }
+            var left: Int = ArrayLength(reversed);
+            while left > 0 { left = left - 1; ArrayPush(path, reversed[left]); }
+            if DirectMirOwnedStoreJudgeMember(plan, definitions, result_parameters, results, routine, parameter, root,
+                    path, ArrayLength(stored), takers, release) { changed = true; }
+        }
+        row = row + 1;
+    }
+    return changed;
+}
+
+// A String result its caller owns takes the storage it names, as a store does.
+func DirectMirOwnedStoreJudgeReturns(ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>,
+    ref result_parameters: Array<Int>, ref results: DirectMirOwnedResultLifetimes, routine: Int,
+    inout takers: DirectMirOwnedStoreTakers, inout release: DirectMirOwnedStorageReleasePlan) -> Bool {
+    if plan.routines.return_types[routine] != CompilerAbiLayoutStringTypeName() ||
+        DirectMirScalarProgramStringResultKind(plan.string_results, routine) != DirectMirScalarProgramStringResultOwned() { return false; }
+    let path: Array<Int> = [];
+    var changed: Bool = false;
+    var block: Int = plan.routines.block_starts[routine];
+    let end: Int = block + plan.routines.block_counts[routine];
+    while block < end {
+        let graph: Int = plan.program.block_return_expression_rows[block];
+        if graph >= 0 {
+            let walk: DirectMirOwnedStoreWalk = DirectMirOwnedStoreWalkFrom(plan, definitions, result_parameters, results,
+                release, routine, -1, plan.program.expressions.graph_roots[graph], path, 0, "return", takers);
+            if walk.kept { Die(Concat("direct MIR String result is text its routine may not own: routine=", ToString(routine))); }
+            if DirectMirOwnedStoreTake(plan, walk, -1, path, "return", takers, release) { changed = true; }
+        }
+        block = block + 1;
+    }
+    return changed;
+}
+
+// Whether a callee may have left the routine a String it does not own.
+func DirectMirOwnedStoreKeepsText(ref plan: DirectMirScalarCfgGraphPlan, ref release: DirectMirOwnedStorageReleasePlan, routine: Int) -> Bool {
+    if ArrayLength(release.withheld_firsts) == 0 { return false; }
+    var local_row: Int = plan.routines.local_starts[routine];
+    let end: Int = local_row + plan.routines.local_counts[routine];
+    while local_row < end {
+        if release.withheld_firsts[local_row] >= 0 && plan.local_types[local_row] == CompilerAbiLayoutStringTypeName() { return true; }
+        local_row = local_row + 1;
+    }
+    return false;
+}
+
+// One reading of every store into an inout formal.
+func DirectMirOwnedStoresJudge(ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>,
+    ref result_parameters: Array<Int>, ref results: DirectMirOwnedResultLifetimes, inout release: DirectMirOwnedStorageReleasePlan) -> Bool {
+    let firsts: HashMap<String, Int> = MapNew();
+    let growths: HashMap<String, Int> = MapNew();
+    var takers: DirectMirOwnedStoreTakers = DirectMirOwnedStoreTakers([], [], [], [], [], [], [], firsts, growths);
+    var changed: Bool = false;
+    var routine: Int = 0;
+    while routine < ArrayLength(plan.routines.operation_starts) {
+        var operation: Int = plan.routines.operation_starts[routine];
+        let end: Int = operation + plan.routines.operation_counts[routine];
+        var stores: Bool = DirectMirOwnedStoreKeepsText(plan, release, routine);
+        while operation < end {
+            let value: Int = plan.operation_result_values[operation];
+            let kind: Int = plan.operation_kinds[operation];
+            let graph: Int = plan.program.operation_expression_rows[operation];
+            var formal: Int = -1;
+            if value >= 0 && plan.value_local_rows[value] >= 0 && graph >= 0 &&
+                (kind == DirectMirScalarCfgOpExpressionDefinition() || kind == DirectMirScalarCfgOpLogicalRecordMemberRebind()) {
+                formal = DirectMirOwnedInoutFormalOrdinal(plan, routine, plan.value_local_rows[value]);
+            }
+            if formal >= 0 && plan.routines.parameter_carriages[plan.routines.parameter_starts[routine] + formal] == "value-result" &&
+                DirectMirOwnedLocalStorageMode(plan, plan.local_types[plan.value_local_rows[value]], 0) > 0 {
+                var path: Array<Int> = [];
+                if kind == DirectMirScalarCfgOpLogicalRecordMemberRebind() {
+                    let target: DirectMirScalarProgramLogicalRecordMemberRebindTarget =
+                        DirectMirScalarProgramLogicalRecordMemberRebindTargetAt(plan, operation, routine);
+                    while ArrayLength(path) < ArrayLength(target.member_ordinals) { ArrayPush(path, target.member_ordinals[ArrayLength(path)]); }
+                }
+                let root: Int = plan.program.expressions.graph_roots[graph];
+                if DirectMirOwnedStoreJudge(plan, definitions, result_parameters, results, routine,
+                        plan.routines.parameter_starts[routine] + formal, root, path, takers, release) { changed = true; }
+                stores = true;
+            }
+            operation = operation + 1;
+        }
+        if stores && DirectMirOwnedStoreJudgeReturns(
+                plan, definitions, result_parameters, results, routine, takers, release) { changed = true; }
+        routine = routine + 1;
+    }
+    if DirectMirOwnedStoreTakenInside(plan, takers, release) { changed = true; }
+    return changed;
+}
+
+// Hand what the formals withhold on to their callers. The answer tells
+// whether a routine whose result counts as new storage now withholds part of
+// a local.
+func DirectMirOwnedStoresReachCallers(ref plan: DirectMirScalarCfgGraphPlan, ref handed: DirectMirOwnedInoutArguments,
+    ref results: DirectMirOwnedResultLifetimes, inout release: DirectMirOwnedStorageReleasePlan) -> Bool {
+    var reached: Array<Int> = [];
+    DirectMirOwnedInoutMembersSpread(plan, handed, release, reached);
+    for local_row in reached {
+        if results.fresh[DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, local_row)] { return true; }
+    }
+    return false;
+}
+
+// The results every routine returns, and what each place withholds. A
+// withheld member can take a result's freshness away, which can withhold more.
+func DirectMirOwnedResultLifetimesWithheld(
+    ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>, ref held_outside: Array<Bool>,
+    ref result_parameters: Array<Int>, ref moved_formals: Array<Bool>,
+    inout return_clones: Array<Bool>, inout release: DirectMirOwnedStorageReleasePlan
+) -> DirectMirOwnedResultLifetimes {
+    let asked: Array<Bool> = Clone(return_clones);
+    var results: DirectMirOwnedResultLifetimes = DirectMirOwnedResultLifetimesFromPlan(
+        plan, definitions, held_outside, result_parameters, moved_formals, return_clones, release);
+    let handed: DirectMirOwnedInoutArguments = DirectMirOwnedInoutArgumentsOf(plan);
+    var stale: Bool = true;
+    while stale {
+        stale = false;
+        while DirectMirOwnedStoresJudge(plan, definitions, result_parameters, results, release) {
+            if DirectMirOwnedStoresReachCallers(plan, handed, results, release) { stale = true; }
+        }
+        if !stale { break; }
+        while ArrayLength(release.modes) > 0 {
+            ArrayPop(release.modes); ArrayPop(release.types); ArrayPop(release.empty_string_arrays); ArrayPop(release.allocator_ordinals);
+            ArrayPop(release.built_modes); ArrayPop(release.child_starts); ArrayPop(release.child_counts);
+        }
+        while ArrayLength(release.children) > 0 { ArrayPop(release.children); }
+        var graph: Int = 0;
+        while graph < ArrayLength(asked) { ArraySet(return_clones, graph, asked[graph]); graph = graph + 1; }
+        results = DirectMirOwnedResultLifetimesFromPlan(
+            plan, definitions, held_outside, result_parameters, moved_formals, return_clones, release);
+    }
+    DirectMirOwnedWithheldElementsRequireUnretired(plan, handed, release);
+    return results;
+}

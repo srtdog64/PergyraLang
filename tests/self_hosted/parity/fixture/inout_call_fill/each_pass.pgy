@@ -1,0 +1,16 @@
+// prints 3
+func Seed(inout names: Array<String>, source: String) -> Void {
+    ArrayPushOwnedString(names, source);
+}
+
+func Main() -> Void {
+    var total: Int = 0;
+    var row: Int = 0;
+    while row < 3 {
+        var names: Array<String> = [];
+        Seed(names, Concat("a", ToString(row)));
+        total = total + ArrayLength(names);
+        row = row + 1;
+    }
+    Log(ToString(total));
+}

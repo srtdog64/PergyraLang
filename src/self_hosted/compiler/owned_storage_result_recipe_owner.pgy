@@ -1,5 +1,5 @@
 // Grounded result/storage proofs consume sealed use and collection facts.
-import "owned_storage_release_plan_owner.pgy";
+import "owned_withheld_release_owner.pgy";
 import "owned_storage_parameter_recipe_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_array_string_cleanup_policy_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_owned_direct_parameter_type_policy_owner.pgy";
@@ -113,7 +113,7 @@ func DirectMirOwnedStorageRecipe(ref plan: DirectMirScalarCfgGraphPlan,
             result_recipes, result_parameter_ordinals, moved_formals,
             routine, plan.program.expressions.graph_roots[graph], true,
             depth + 1, frames, origins, release);
-        if recipe < 0 || mode != 5 { return recipe; }
+        if recipe < 0 || mode != 5 { return DirectMirOwnedWithheldRecipe(release, recipe, local_row); }
         // Mutation can change element ownership after allocation. Only the
         // admitted terminal transition can select the corresponding drop.
         let transition: Int = DirectMirScalarProgramCollectionOwnershipTransitionRow(
@@ -134,7 +134,7 @@ func DirectMirOwnedStorageRecipe(ref plan: DirectMirScalarCfgGraphPlan,
         if mode == 5 && state == DirectMirCollectionOwnershipStateEmpty() {
             ArraySet(release.empty_string_arrays, row, true);
         }
-        return row;
+        return DirectMirOwnedWithheldRecipe(release, row, local_row);
     }
     if kind == DirectMirScalarProgramExprDirectCall() {
         let callee: Int = plan.program.expressions.node_callable_rows[node];

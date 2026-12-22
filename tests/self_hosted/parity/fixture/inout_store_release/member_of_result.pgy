@@ -1,0 +1,30 @@
+// prints r7|z|q7
+// leaves 49/5
+struct Tag { var label: String; var note: String; }
+struct Rows { var names: Array<String>; var ids: Array<Int>; let size: Int; }
+struct Pair { var tag: Tag; var rows: Rows; }
+
+func Build(k: Int) -> Pair {
+    var names: Array<String> = [];
+    ArrayPush(names, Concat("q", ToString(k)));
+    let ids: Array<Int> = [k];
+    return Pair(Tag(Concat("r", ToString(k)), "z"), Rows(names, ids, k));
+}
+
+func Work(inout tag: Tag, inout rows: Rows) -> Void {
+    let built: Pair = Build(7);
+    tag = built.tag;
+    rows = built.rows;
+}
+
+func Main() -> Void {
+    var names: Array<String> = [];
+    ArrayPush(names, Concat("a", ToString(4)));
+    var ids: Array<Int> = [1, 2];
+    var rows: Rows = Rows(names, ids, 1);
+    var tag: Tag = Tag(Concat("a", ToString(4)), Concat("n", ToString(4)));
+    Work(tag, rows);
+    Log(tag.label);
+    Log(tag.note);
+    Log(rows.names[0]);
+}

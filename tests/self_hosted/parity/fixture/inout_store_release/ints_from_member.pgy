@@ -1,0 +1,15 @@
+// prints 7
+// leaves 4/1
+struct Rows { let ids: Array<Int>; let size: Int; }
+
+func Work(inout ids: Array<Int>, rows: Rows) -> Void {
+    ids = rows.ids;
+}
+
+func Main() -> Void {
+    var ids: Array<Int> = [1];
+    var other: Array<Int> = [7];
+    let rows: Rows = Rows(other, 1);
+    Work(ids, rows);
+    Log(ToString(ids[0]));
+}

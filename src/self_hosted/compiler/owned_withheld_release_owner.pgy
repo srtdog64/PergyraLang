@@ -1,0 +1,112 @@
+// Storage a place keeps without owning it. A callee may leave static text or
+// another owner's storage in an inout formal, and the release its caller's
+// value was built with would end that storage too. A withheld member is left
+// out of that release. A place is a local row, or a formal's parameter row
+// after every local.
+import "owned_storage_release_plan_owner.pgy";
+
+// Whether the member at `path` became withheld. `shallow` withholds only the
+// Strings an Array<String> holds: the Array itself is the place's own.
+func DirectMirOwnedWithheldAdd(inout release: DirectMirOwnedStorageReleasePlan, places: Int, place: Int,
+    ref path: Array<Int>, shallow: Bool) -> Bool {
+    while ArrayLength(release.withheld_firsts) < places { ArrayPush(release.withheld_firsts, -1); }
+    var row: Int = release.withheld_firsts[place];
+    while row >= 0 {
+        if release.withheld_counts[row] == ArrayLength(path) && (shallow || !release.withheld_shallow[row]) {
+            var same: Bool = true;
+            var member: Int = 0;
+            while same && member < ArrayLength(path) {
+                same = release.withheld_ordinals[release.withheld_starts[row] + member] == path[member];
+                member = member + 1;
+            }
+            if same { return false; }
+        }
+        row = release.withheld_nexts[row];
+    }
+    ArrayPush(release.withheld_nexts, release.withheld_firsts[place]);
+    ArraySet(release.withheld_firsts, place, ArrayLength(release.withheld_nexts) - 1);
+    ArrayPush(release.withheld_starts, ArrayLength(release.withheld_ordinals));
+    ArrayPush(release.withheld_counts, ArrayLength(path)); ArrayPush(release.withheld_shallow, shallow);
+    for ordinal in path { ArrayPush(release.withheld_ordinals, ordinal); }
+    return true;
+}
+
+func DirectMirOwnedWithheldFirst(ref release: DirectMirOwnedStorageReleasePlan, place: Int) -> Int {
+    if place < 0 || place >= ArrayLength(release.withheld_firsts) { return -1; }
+    return release.withheld_firsts[place];
+}
+
+// Whether an Array<String> place keeps an Array, or Strings, it does not own.
+func DirectMirOwnedWithheldWhole(ref release: DirectMirOwnedStorageReleasePlan, place: Int, strings_only: Bool) -> Bool {
+    var row: Int = DirectMirOwnedWithheldFirst(release, place);
+    while row >= 0 {
+        if release.withheld_counts[row] == 0 && release.withheld_shallow[row] == strings_only { return true; }
+        row = release.withheld_nexts[row];
+    }
+    return false;
+}
+
+// Whether `place` of `kept` names the member that `row` of `other` names.
+func DirectMirOwnedWithheldNames(ref kept: DirectMirOwnedStorageReleasePlan, place: Int,
+    ref other: DirectMirOwnedStorageReleasePlan, row: Int) -> Bool {
+    var named: Int = DirectMirOwnedWithheldFirst(kept, place);
+    while named >= 0 {
+        var same: Bool = kept.withheld_counts[named] == other.withheld_counts[row];
+        var member: Int = 0;
+        while same && member < other.withheld_counts[row] {
+            same = kept.withheld_ordinals[kept.withheld_starts[named] + member] == other.withheld_ordinals[other.withheld_starts[row] + member];
+            member = member + 1;
+        }
+        if same { return true; }
+        named = kept.withheld_nexts[named];
+    }
+    return false;
+}
+
+// `recipe` without what `place` keeps but does not own, or -1 when that is
+// all of it. Other locals may share the recipe, so its rows stay as they are.
+func DirectMirOwnedWithheldRecipe(inout release: DirectMirOwnedStorageReleasePlan, recipe: Int, place: Int) -> Int {
+    var left: Int = recipe;
+    var row: Int = DirectMirOwnedWithheldFirst(release, place);
+    while row >= 0 {
+        let start: Int = release.withheld_starts[row];
+        let end: Int = start + release.withheld_counts[row];
+        let shallow: Bool = release.withheld_shallow[row];
+        row = release.withheld_nexts[row];
+        left = DirectMirOwnedWithheldRecipeAt(release, left, start, end, shallow);
+    }
+    return left;
+}
+
+func DirectMirOwnedWithheldRecipeAt(inout release: DirectMirOwnedStorageReleasePlan,
+    recipe: Int, member: Int, end: Int, shallow: Bool) -> Int {
+    if recipe < 0 { return recipe; }
+    let mode: Int = release.modes[recipe];
+    let type_name: String = Concat("", release.types[recipe]);
+    var children: Array<Int> = [];
+    if member == end {
+        if !shallow { return -1; }
+        if mode != 6 { return recipe; }
+        let row: Int = DirectMirOwnedStorageReleaseAppend(release, 5, type_name, children);
+        ArraySet(release.built_modes, row, 6);
+        return row;
+    }
+    if mode != 4 { return -1; }
+    let start: Int = release.child_starts[recipe];
+    let count: Int = release.child_counts[recipe];
+    let withheld: Int = release.withheld_ordinals[member];
+    var changed: Bool = false;
+    var ordinal: Int = 0;
+    while ordinal < count {
+        var child: Int = release.children[start + ordinal];
+        if ordinal == withheld {
+            let kept: Int = DirectMirOwnedWithheldRecipeAt(release, child, member + 1, end, shallow);
+            changed = kept != child;
+            child = kept;
+        }
+        ArrayPush(children, child);
+        ordinal = ordinal + 1;
+    }
+    if !changed { return recipe; }
+    return DirectMirOwnedStorageReleaseAppend(release, 4, type_name, children);
+}

@@ -4154,6 +4154,9 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   -- the exact projection and readiness predicate for the existing
   `host-io/write-file` runtime row. It does not own filesystem policy or the
   source builtin signature.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_array_string_call_fill_owner.pgy`
+  -- the Array<String> locals whose texts come from callees that take them
+  inout.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_host_io_runtime_fact_owner.pgy`
   -- the one projection and readiness shape of the canonical host-I/O runtime
   rows: args, directory walk, file existence, file read, and stdin read.
@@ -4646,6 +4649,15 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   sealed with the plan.
 - `src/self_hosted/compiler/owned_call_operand_retirement_owner.pgy` -- which
   fresh String arguments a call site frees, and that release on C and LLVM.
+- `src/self_hosted/compiler/owned_withheld_release_owner.pgy` -- the members a
+  place keeps without owning, as paths, and a recipe without them.
+- `src/self_hosted/compiler/owned_inout_argument_owner.pgy` -- the places each
+  inout formal is handed, and how withheld members spread along them.
+- `src/self_hosted/compiler/owned_formal_store_owner.pgy` -- what each store
+  into an inout formal leaves there: new storage, new storage with Strings of
+  another owner, or another owner's storage.
+- `src/self_hosted/compiler/owned_withheld_element_owner.pgy` -- the refusal of
+  an owned set, pop or drop that would reach a withheld String.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_c_emission_owner.pgy`
   -- MIR-blind range-driven C program rendering. One routine renderer serves
   entrypoint and callable; it never reopens admitted MIR.

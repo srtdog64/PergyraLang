@@ -57,9 +57,11 @@ func DirectMirTextRetentionMarkOperands(ref plan: DirectMirScalarCfgGraphPlan, i
     }
 }
 
-// A node that answers about its operand and keeps nothing of it.
+// A node that answers about its operand and keeps nothing of it. The owned
+// push stores a copy of the text it is given.
 func DirectMirTextRetentionObserver(kind: Int) -> Bool {
-    return DirectMirOwnedHolderFreshNode(kind) || kind == DirectMirScalarProgramExprLogicalRecordMember() ||
+    return DirectMirOwnedHolderFreshNode(kind) || kind == DirectMirScalarProgramExprArrayStringPushOwned() ||
+        kind == DirectMirScalarProgramExprLogicalRecordMember() ||
         kind == DirectMirScalarProgramExprPayloadEnumMember() || kind == DirectMirScalarProgramExprIdentityCellMember() ||
         kind == DirectMirScalarProgramExprPayloadEnumMatch() || kind == DirectMirScalarProgramExprIsSomeString() ||
         kind == DirectMirScalarProgramExprIsSomeLogicalRecord() || kind == DirectMirScalarProgramExprIsSomePayloadEnum();

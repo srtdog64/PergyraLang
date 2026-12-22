@@ -1,0 +1,14 @@
+// prints 12
+func Fill(inout names: Array<String>, size: Int) -> Void { ArrayPush(names, Concat("a", ToString(size))); }
+func Main() -> Void {
+    var row: Int = 0;
+    var total: Int = 0;
+    while row < 3 {
+        var names: Array<String> = [];
+        Fill(names, row);
+        Fill(names, row + 1);
+        total = total + ArrayLength(names) + StringLength(names[1]);
+        row = row + 1;
+    }
+    Log(total);
+}
