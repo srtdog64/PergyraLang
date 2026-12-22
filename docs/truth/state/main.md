@@ -6,7 +6,7 @@ Checked 2026-12-22 KST against `origin/main` and GitHub Actions.
 
 | Item | Observed value |
 |---|---|
-| Last fully green published revision | `628217db1`: the [child-block Clone](../evidence/2026-12-21_rebound_string_array.md) on the default routes and its run record. All 34 push jobs passed with none skipped. [CI 50703475839](https://github.com/srtdog64/PergyraLang/actions/runs/50703475839) |
+| Last fully green published revision | `0ccae4179`: [String results of kept records](../evidence/2026-12-22_kept_record_string_results.md) at readiness 26. All 34 push jobs passed with none skipped. [CI 50914989464](https://github.com/srtdog64/PergyraLang/actions/runs/50914989464) |
 | Runs since | none |
 | Scheduled platform matrix | The `Platform full` schedule on `8abd6e5f1` passed all 18 jobs ([run 50666251470](https://github.com/srtdog64/PergyraLang/actions/runs/50666251470)) |
 | Working checkout | `D:/PergyraLang`, branch `main` |

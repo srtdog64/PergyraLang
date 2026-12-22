@@ -1,8 +1,9 @@
 # Fixed DRV-2 Array storage release (readiness 28), 2026-12-19
 
-Status: slice 1 landed ([record](../truth/evidence/2026-12-19_readiness28_release_paths.md));
-slices 2 and 3 are one rule, in
-progress. Base revision: `0ccae4179`. One lane (this session); no parallel tracks.
+Status: landed. Slice 1 ([record](../truth/evidence/2026-12-19_readiness28_release_paths.md)),
+then slices 2 and 3 as one rule
+([record](../truth/evidence/2026-12-22_readiness28_storage_sharing.md)).
+Base revision: `0ccae4179`. One lane (this session); no parallel tracks.
 
 ## Objective card
 

@@ -6,18 +6,17 @@ Every remaining item is in the [V1 work list](../../agent_work_directives/v1_rem
 
 ## Ownership automation
 
-- The fixed MIR passes readiness 26 and stops at readiness 28 (Array
-  storage release) on both general targets
-  ([record](../evidence/2026-12-22_kept_record_string_results.md)). A
-  String read in place from a kept record local is lent and the record is
+- The fixed MIR passes readiness 28 (Array storage release) and stops in
+  the owned-local lifetime at a cell Clone loan, on both general targets.
+  The [record](../evidence/2026-12-22_readiness28_storage_sharing.md#next-refusals)
+  lists the refusals behind it. A String read in place from a kept record local is lent and the record is
   never released ([cost](../evidence/2026-12-22_kept_record_string_results.md#cost)).
   A mixed result is copied where its receipt asks and leaks its
   allocation; the [directive](../../agent_work_directives/drv2_string_result_ownership_2026-12-13.md)
   moves that copy to the producer (work list O4).
-- Readiness 28 logged 33 sites in a scratch census of the fixed input, 72
-  before the [release paths](../evidence/2026-12-19_readiness28_release_paths.md):
-  29 record arguments to retiring formals and 4 `inout` field moves
-  ([directive](../../agent_work_directives/drv2_array_storage_release_2026-12-19.md)).
+- A record handed to a releasing routine leaves its caller's cleanup whole,
+  so the Arrays the callee does not free leak once per call
+  ([cost](../evidence/2026-12-22_readiness28_storage_sharing.md#cost)).
 - Publishing an owned Option payload through a subsequent return remains
   open; nested clauses and `on` writeback run on both general targets.
 - Return provenance has two owners: native's parameter-flow summary in the
