@@ -1,0 +1,8 @@
+// prints text-1text-1|text-2text-2text-2text-2
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Twice(t: String) -> String { return Concat(t, t); }
+func Main() -> Void {
+    let c = Twice(Fresh(1));
+    Log(c);
+    Log(Twice(Twice(Fresh(2))));
+}

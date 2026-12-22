@@ -1,0 +1,12 @@
+// prints start|text-1|text-1|text-2|text-1
+// leaves 14/2
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Swap(inout out: String, t: String) -> String { let old = out; out = t; return old; }
+func Main() -> Void {
+    var cur = "start";
+    let a = Fresh(1);
+    let old = Swap(cur, a);
+    Log(old); Log(cur);
+    let next = Swap(cur, Fresh(2));
+    Log(next); Log(cur); Log(a);
+}

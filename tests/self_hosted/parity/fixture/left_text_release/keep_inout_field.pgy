@@ -1,0 +1,13 @@
+// prints text-1|text-2
+// leaves 14/2
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+struct Named { var name: String; var size: Int; }
+func Rename(inout r: Named, t: String) -> Void { r.name = t; }
+func Main() -> Void {
+    var r = Named { name: "start", size: 0 };
+    let a = Fresh(1);
+    Rename(r, a);
+    Log(r.name);
+    Rename(r, Fresh(2));
+    Log(r.name);
+}

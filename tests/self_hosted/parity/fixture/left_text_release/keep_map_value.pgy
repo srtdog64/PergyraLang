@@ -1,0 +1,8 @@
+// prints text-2
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Put(inout m: HashMap<String, String>, k: String, t: String) -> Void { MapSet(m, k, t); }
+func Main() -> Void {
+    var m: HashMap<String, String> = MapNew();
+    Put(m, Fresh(1), Fresh(2));
+    Log(MapGet(m, "text-1"));
+}

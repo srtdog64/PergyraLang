@@ -1,0 +1,10 @@
+// prints text-1+
+// leaves 15/2
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+struct Named { var name: String; var size: Int; }
+func Set(inout r: Named, t: String) -> Void { var u: String = t; if StringLength(t) > 3 { u = Concat(t, "+"); } r.name = u; }
+func Main() -> Void {
+    var r = Named { name: "start", size: 0 };
+    Set(r, Fresh(1));
+    Log(r.name);
+}

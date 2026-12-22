@@ -1,0 +1,14 @@
+// prints 2|one|two|no three
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Mark(inout m: Set<String>, t: String) -> Void { SetAdd(m, t); }
+func Main() -> Void {
+    var m: Set<String> = SetNew();
+    let a = Fresh(1);
+    Mark(m, a);
+    Mark(m, Fresh(2));
+    let other = Fresh(3);
+    Log(ToString(SetSize(m)));
+    if SetHas(m, "text-1") { Log("one"); }
+    if SetHas(m, "text-2") { Log("two"); }
+    if !SetHas(m, other) { Log("no three"); }
+}

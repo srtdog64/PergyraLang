@@ -1,0 +1,11 @@
+// prints 36|16
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Score(t: String) -> Int { return StringLength(t) * 2; }
+func Main() -> Void {
+    var xs: Array<Int> = [];
+    var i: Int = 0;
+    while i < 3 { ArrayPush(xs, Score(Fresh(i))); i = i + 1; }
+    Log(ToString(xs[0] + xs[1] + xs[2]));
+    let ys = [Score(Fresh(4)), Score("ab")];
+    Log(ToString(ys[0] + ys[1]));
+}

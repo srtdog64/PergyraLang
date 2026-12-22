@@ -1,0 +1,10 @@
+// prints same|different|ends|text-1
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Same(a: String, b: String) -> Bool { return a == b; }
+func Main() -> Void {
+    let a = Fresh(1);
+    if Same(a, Fresh(1)) { Log("same"); }
+    if Same(Fresh(2), a) { Log("bad"); } else { Log("different"); }
+    if !Same(Concat(a, "x"), Concat(a, "y")) { Log("ends"); }
+    Log(a);
+}

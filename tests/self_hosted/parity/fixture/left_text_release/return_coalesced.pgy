@@ -1,0 +1,13 @@
+// prints stored|text-1|text-1|text-2
+// leaves 14/2
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Find(m: HashMap<String, String>, key: String, other: String) -> String { if MapHas(m, key) { return MapGet(m, key); } return other; }
+func Main() -> Void {
+    var m: HashMap<String, String> = MapNew();
+    MapSet(m, "k", "stored");
+    let a = Fresh(1);
+    Log(Find(m, "k", a));
+    let miss = Find(m, "x", a);
+    Log(miss); Log(a);
+    Log(Find(m, "y", Fresh(2)));
+}

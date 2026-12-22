@@ -403,7 +403,8 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
             }
         }
         var retired_edges: Int = retire[node - start];
-        if DirectMirOwnedStringCollectionWriteRetiresInline(kind) { retired_edges = 0; }
+        if DirectMirOwnedStringOperandsRetireInline(kind) { retired_edges = 0; }
+        node_instructions = Concat(node_instructions, DirectMirOwnedCallRetiringLlvm(kind, retire[node - start], argument_rows, values, start));
         if DirectMirOwnedExpressionLeftEdgeRetires(retired_edges) { node_instructions = node_instructions + "  call void @free(ptr " + left + ")\n"; }
         if DirectMirOwnedExpressionRightEdgeRetires(retired_edges) { node_instructions = node_instructions + "  call void @free(ptr " + right + ")\n"; }
         ArrayPush(chunks, node_instructions);

@@ -1,0 +1,10 @@
+// prints text-1|text-1|text-2
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Id(t: String) -> String { return t; }
+func Main() -> Void {
+    let a = Fresh(1);
+    let b = Id(a);
+    Log(b); Log(a);
+    let c = Id(Fresh(2));
+    Log(c);
+}

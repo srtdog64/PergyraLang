@@ -1,0 +1,8 @@
+// prints text-1|odd
+// leaves 14/2
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Even(t: String, n: Int) -> String { if n == 0 { return t; } return Odd(t, n - 1); }
+func Odd(t: String, n: Int) -> String { if n == 0 { return "odd"; } return Even(t, n - 1); }
+func Main() -> Void {
+    Log(Even(Fresh(1), 4)); Log(Odd(Fresh(2), 4));
+}

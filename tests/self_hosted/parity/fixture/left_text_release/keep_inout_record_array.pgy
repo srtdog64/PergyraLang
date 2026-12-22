@@ -1,0 +1,12 @@
+// prints text-1|text-2
+// leaves 78/3
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+struct Named { var name: String; var size: Int; }
+func Add(inout rows: Array<Named>, t: String) -> Void { ArrayPush(rows, Named { name: t, size: 1 }); }
+func Main() -> Void {
+    var rows: Array<Named> = [];
+    Add(rows, Fresh(1));
+    let a = Fresh(2);
+    Add(rows, a);
+    Log(rows[0].name); Log(rows[1].name);
+}

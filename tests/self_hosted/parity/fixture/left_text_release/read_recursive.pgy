@@ -1,0 +1,6 @@
+// prints 10
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Depth(t: String, n: Int) -> Int { if n == 0 { return StringLength(t); } return Depth(t, n - 1) + 1; }
+func Main() -> Void {
+    Log(ToString(Depth(Fresh(1), 4)));
+}

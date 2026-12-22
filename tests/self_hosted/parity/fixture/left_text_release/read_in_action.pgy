@@ -1,0 +1,17 @@
+// prints 13|text-1
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+subject Counter {
+    var total: Int;
+    action Add(self, t: String) -> Bool authorized by self {
+        self.total = self.total + StringLength(t);
+        return true;
+    }
+}
+func Main() -> Void {
+    var k = Counter { total: 0 };
+    let a = Fresh(1);
+    let first = k.Add(a);
+    let second = k.Add(Fresh(22));
+    Log(ToString(k.total));
+    Log(a);
+}

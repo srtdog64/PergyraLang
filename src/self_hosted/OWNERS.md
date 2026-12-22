@@ -4635,6 +4635,11 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   `direct_mir_storage_flow_routine_owner.pgy` -- what each name of a routine
   holds at each point, one summary per routine for its callers, and the
   refusal of a program that reaches a backing after another name grew it.
+- `src/self_hosted/compiler/owned_text_formal_retention_owner.pgy` -- which
+  String formals a callee neither keeps nor returns, one answer per formal
+  sealed with the plan.
+- `src/self_hosted/compiler/owned_call_operand_retirement_owner.pgy` -- which
+  fresh String arguments a call site frees, and that release on C and LLVM.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_c_emission_owner.pgy`
   -- MIR-blind range-driven C program rendering. One routine renderer serves
   entrypoint and callable; it never reopens admitted MIR.

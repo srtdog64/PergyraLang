@@ -86,6 +86,11 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     if !DirectMirIdentityCellCloneLoanClosureReady(plan, return_clones, preserving, lent_formals) {
         Die("direct MIR cell Clone backing has an unproved use outside its frame");
     }
+    var left_row: Int = 0;
+    while left_row < ArrayLength(plan.string_results.left_formals) {
+        if plan.string_results.left_formals[left_row] { MapSet(preserving, ToString(left_row), 1); }
+        left_row = left_row + 1;
+    }
     var empty_exits: Array<Int> = [];
     var result_parameter_ordinals: Array<Int> = DirectMirOwnedResultParameterOrdinals(plan, empty_exits);
     DirectMirOwnedFormalRebindResults(plan, result_parameter_ordinals);
@@ -445,8 +450,9 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         payload_enum_parameters.recipes, formal_exit_retirements);
     let text_storage: HashMap<String, Int> = DirectMirArrayStoragePreservingParameters(plan, true, false, true);
     let members: DirectMirOwnedMemberReplacements = DirectMirOwnedMemberReplacementsFromPlan(plan, definitions, text_storage, local_recipes, release);
+    let result_modes: Array<Int> = DirectMirOwnedArrayStringResultModes(plan, result_recipes, result_parameter_ordinals, release);
     let contextual_exits: DirectMirLocalArrayExitPlan = DirectMirRecordVariantComposeExitPlan(
-        plan, transferred, definitions, blocked, text_storage, members.operations, modes, release);
+        plan, transferred, definitions, blocked, text_storage, members.operations, modes, result_modes, release);
     let array_exits: DirectMirLocalArrayExitPlan = DirectMirOwnedHeldReleasesWithdraw(
         plan, holders, fresh_returns, members.operations, result_parameter_ordinals, preserving, contextual_exits,
         modes, local_recipes, transferred);

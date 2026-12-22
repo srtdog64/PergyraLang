@@ -1,0 +1,8 @@
+// prints text-2
+// leaves 7/1
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Row(t: String) -> Array<String> { var xs: Array<String> = []; ArrayPush(xs, t); return xs; }
+func Main() -> Void {
+    let c = Row(Fresh(2));
+    Log(c[0]);
+}

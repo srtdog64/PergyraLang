@@ -1,0 +1,56 @@
+// A fresh String handed to a formal that leaves the text with its caller has
+// no owner once the call returns: the call site frees it. A formal the callee
+// keeps, returns or takes by another carriage grants no permission.
+import "direct_mir/scalar_program/direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_c_argument_order_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_expression_consumer_owner.pgy";
+
+// Bit 2^n retires argument n. An argument past the last bit stays unreleased.
+func DirectMirOwnedCallRetiredOperands(ref plan: DirectMirScalarCfgGraphPlan,
+    ref expressions: DirectMirScalarProgramExpressionSet, node: Int, start: Int, ref users: Array<Int>) -> Int {
+    let callee: Int = expressions.node_callable_rows[node];
+    if expressions.node_kinds[node] != DirectMirScalarProgramExprDirectCall() || callee < 0 { return 0; }
+    let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(expressions, node);
+    var retired: Int = 0;
+    var bit: Int = 1;
+    var ordinal: Int = 0;
+    while ordinal < operands.count && ordinal < 60 {
+        let child: Int = DirectMirScalarProgramArgumentViewAt(expressions, operands, ordinal);
+        let source: Int = expressions.node_kinds[child];
+        if users[child - start] == 1 && expressions.node_types[child] == CompilerAbiLayoutStringTypeName() &&
+            plan.string_results.left_formals[plan.routines.parameter_starts[callee] + ordinal] &&
+            (DirectMirScalarProgramFreshStringExpressionKind(source) || DirectMirScalarProgramDirectCallReturnsOwnedString(plan, child)) {
+            retired = retired + bit;
+        }
+        bit = bit * 2; ordinal = ordinal + 1;
+    }
+    return retired;
+}
+
+// The call's value after its retired arguments are freed. Every argument is
+// already bound to its sequenced name.
+func DirectMirOwnedCallRetiringCValue(kind: Int, node: Int, type_name: String, retired: Int, value: String) -> String {
+    if kind != DirectMirScalarProgramExprDirectCall() || retired == 0 { return value; }
+    var frees: String = "";
+    var rest: Int = retired;
+    var ordinal: Int = 0;
+    while rest > 0 {
+        if rest % 2 == 1 { frees = frees + "; free((void *)" + DirectMirScalarProgramCSequencedArgumentName(node, ordinal) + ")"; }
+        rest = rest / 2; ordinal = ordinal + 1;
+    }
+    if type_name == "Void" { return value + frees; }
+    let result: String = "pgy_called_" + ToString(node);
+    return "__auto_type " + result + " = (" + value + ")" + frees + "; " + result;
+}
+
+func DirectMirOwnedCallRetiringLlvm(kind: Int, retired: Int, ref argument_rows: Array<Int>, ref values: Array<String>, start: Int) -> String {
+    var output: String = "";
+    if kind != DirectMirScalarProgramExprDirectCall() { return output; }
+    var rest: Int = retired;
+    var ordinal: Int = 0;
+    while rest > 0 {
+        if rest % 2 == 1 { output = output + "  call void @free(ptr " + values[argument_rows[ordinal] - start] + ")\n"; }
+        rest = rest / 2; ordinal = ordinal + 1;
+    }
+    return output;
+}

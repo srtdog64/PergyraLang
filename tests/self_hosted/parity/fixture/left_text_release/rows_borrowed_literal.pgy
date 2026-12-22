@@ -1,0 +1,7 @@
+// prints true|false
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Codes() -> Array<String> { return ["A", "B", "C"]; }
+func Known(t: String) -> Bool { let codes = Codes(); for c in codes { if c == t { return true; } } return false; }
+func Main() -> Void {
+    Log(ToString(Known("B"))); Log(ToString(Known(Concat("Z", "Z"))));
+}

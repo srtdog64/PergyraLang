@@ -1,0 +1,8 @@
+// prints true|true
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Lead(t: String) -> Bool { return StringContains(t, "te") && CharCode(t, StringLength(t), 0) > 0; }
+func Main() -> Void {
+    Log(ToString(Lead(Fresh(1))));
+    let a = Fresh(2);
+    Log(ToString(Lead(a)));
+}

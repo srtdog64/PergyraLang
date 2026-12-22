@@ -1,0 +1,9 @@
+// prints text-2
+// leaves 7/1
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+struct Named { var name: String; var size: Int; }
+func Name(t: String) -> String { let r = Named { name: t, size: 1 }; return r.name; }
+func Main() -> Void {
+    let c = Name(Fresh(2));
+    Log(c);
+}

@@ -1,0 +1,8 @@
+// prints 1|2|3|3
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Next(inout n: Int) -> Int { n = n + 1; return n; }
+func Join(a: String, b: String, c: Int) -> Int { Log(a); Log(b); return c; }
+func Main() -> Void {
+    var n: Int = 0;
+    Log(ToString(Join(ToString(Next(n)), ToString(Next(n)), Next(n)))); Log(ToString(n));
+}

@@ -1,0 +1,265 @@
+// Which String formals leave the text with the caller: no result, no store
+// and no further call may name it once the callee has returned. The proof
+// walks back once from every place that outlives a routine and from every
+// returned value. A use this walk does not know keeps the text.
+import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_op_code_owner.pgy";
+import "direct_mir/direct_mir_expression_graph_routine_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_transition_plan_readiness_owner.pgy";
+import "../mir/local_ref_identity_owner.pgy";
+import "owned_storage_holder_owner.pgy";
+
+struct DirectMirTextRetention {
+    // Per expression node, then per local, then per formal: a place that
+    // outlives the routine may name the text; the routine's result may.
+    var kept: Array<Bool>;
+    var returned: Array<Bool>;
+    // Marks to follow: twice the vertex, plus one for a returned one.
+    var pending: Array<Int>;
+    // Per local the values it takes, per formal the calls that hand it one
+    // and the operand they hand.
+    var firsts: Array<Int>;
+    var nexts: Array<Int>;
+    var values: Array<Int>;
+    var operands: Array<Int>;
+    // Per expression node: whether its value may hold a text, and the first
+    // formal of the routine it belongs to.
+    var carries: Array<Bool>;
+    var formals: Array<Int>;
+    var nodes: Int;
+    var locals: Int;
+}
+
+func DirectMirTextRetentionLink(inout flow: DirectMirTextRetention, vertex: Int, value: Int, operand: Int) -> Void {
+    let slot: Int = vertex - flow.nodes;
+    ArrayPush(flow.values, value); ArrayPush(flow.operands, operand); ArrayPush(flow.nexts, flow.firsts[slot]);
+    ArraySet(flow.firsts, slot, ArrayLength(flow.values) - 1);
+}
+
+func DirectMirTextRetentionMark(inout flow: DirectMirTextRetention, vertex: Int, returned: Bool) -> Void {
+    if vertex < 0 || (vertex < flow.nodes && !flow.carries[vertex]) { return; }
+    if returned {
+        if flow.returned[vertex] { return; }
+        ArraySet(flow.returned, vertex, true); ArrayPush(flow.pending, vertex * 2 + 1);
+    } else {
+        if flow.kept[vertex] { return; }
+        ArraySet(flow.kept, vertex, true); ArrayPush(flow.pending, vertex * 2);
+    }
+}
+
+func DirectMirTextRetentionMarkOperands(ref plan: DirectMirScalarCfgGraphPlan, inout flow: DirectMirTextRetention, node: Int, returned: Bool) -> Void {
+    let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+    if !operands.valid { Die("text retention operand identity is invalid"); }
+    var ordinal: Int = 0;
+    while ordinal < operands.count {
+        DirectMirTextRetentionMark(flow, DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, ordinal), returned);
+        ordinal = ordinal + 1;
+    }
+}
+
+// A node that answers about its operand and keeps nothing of it.
+func DirectMirTextRetentionObserver(kind: Int) -> Bool {
+    return DirectMirOwnedHolderFreshNode(kind) || kind == DirectMirScalarProgramExprLogicalRecordMember() ||
+        kind == DirectMirScalarProgramExprPayloadEnumMember() || kind == DirectMirScalarProgramExprIdentityCellMember() ||
+        kind == DirectMirScalarProgramExprPayloadEnumMatch() || kind == DirectMirScalarProgramExprIsSomeString() ||
+        kind == DirectMirScalarProgramExprIsSomeLogicalRecord() || kind == DirectMirScalarProgramExprIsSomePayloadEnum();
+}
+
+func DirectMirTextRetentionFlowFor(ref plan: DirectMirScalarCfgGraphPlan) -> DirectMirTextRetention {
+    var flow: DirectMirTextRetention = DirectMirTextRetention([], [], [], [], [], [], [], [], [],
+        ArrayLength(plan.program.expressions.node_kinds), ArrayLength(plan.local_types));
+    var plain_types: HashMap<String, Int> = MapNew();
+    var routines: Array<Int> = [];
+    DirectMirExpressionGraphRoutineOwnersFill(plan, routines);
+    var graph: Int = 0;
+    while graph < ArrayLength(routines) {
+        var node: Int = plan.program.expressions.graph_starts[graph];
+        let end: Int = node + plan.program.expressions.graph_counts[graph];
+        if node != ArrayLength(flow.carries) || routines[graph] == 0 - 2 { Die("text retention needs one routine per expression graph"); }
+        var first: Int = -1;
+        if routines[graph] >= 0 { first = plan.routines.parameter_starts[routines[graph]]; }
+        while node < end {
+            ArrayPush(flow.carries, !DirectMirOwnedHolderPlain(plan, plan.program.expressions.node_types[node], plain_types));
+            ArrayPush(flow.formals, first);
+            node = node + 1;
+        }
+        graph = graph + 1;
+    }
+    var vertex: Int = 0;
+    let vertices: Int = flow.nodes + flow.locals + ArrayLength(plan.routines.parameter_types);
+    while vertex < vertices {
+        ArrayPush(flow.kept, false); ArrayPush(flow.returned, false);
+        if vertex >= flow.nodes { ArrayPush(flow.firsts, -1); }
+        vertex = vertex + 1;
+    }
+    return flow;
+}
+
+// What each expression node hands to a call, a store or a match arm.
+func DirectMirTextRetentionReadNodes(ref plan: DirectMirScalarCfgGraphPlan, inout flow: DirectMirTextRetention) -> Void {
+    var node: Int = 0;
+    while node < flow.nodes {
+        let kind: Int = plan.program.expressions.node_kinds[node];
+        if kind == DirectMirScalarProgramExprDirectCall() && plan.program.expressions.node_callable_rows[node] >= 0 {
+            let callee: Int = plan.program.expressions.node_callable_rows[node];
+            let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+            if !operands.valid || operands.count > plan.routines.parameter_counts[callee] { Die("text retention call identity is invalid"); }
+            var ordinal: Int = 0;
+            while ordinal < operands.count {
+                let operand: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, ordinal);
+                let formal: Int = plan.routines.parameter_starts[callee] + ordinal;
+                let carriage: String = plan.routines.parameter_carriages[formal];
+                if carriage == "value" || carriage == "readonly-ref" {
+                    DirectMirTextRetentionLink(flow, flow.nodes + flow.locals + formal, node, operand);
+                } else { DirectMirTextRetentionMark(flow, operand, false); }
+                ordinal = ordinal + 1;
+            }
+        } else if kind == DirectMirScalarProgramExprPayloadEnumMatch() && plan.program.expressions.node_local_rows[node] >= 0 {
+            let receiver: Int = plan.program.expressions.node_lefts[node];
+            let enum_row: Int = DirectMirScalarProgramReferencedEnumRow(plan.program.referenced_enum, plan.program.expressions.node_types[receiver]);
+            if enum_row < 0 { Die("text retention match names no enum"); }
+            var binding: Int = plan.program.expressions.node_local_rows[node];
+            let end: Int = binding + plan.program.referenced_enum.variant_param_counts[
+                plan.program.referenced_enum.variant_starts[enum_row] + plan.program.expressions.node_member_ordinals[node]];
+            while binding < end { DirectMirTextRetentionLink(flow, flow.nodes + binding, receiver, -1); binding = binding + 1; }
+        } else if kind == DirectMirScalarProgramExprDirectCall() || kind == DirectMirScalarProgramExprCallableParameterCall() ||
+            kind == DirectMirScalarProgramExprResourceSlotCall() ||
+            (kind == DirectMirScalarProgramExprRuntimeValueCall() &&
+                !CompilerRuntimeValueCallCopiesStringOperand(plan.program.expressions.node_runtime_call_abi_ids[node])) ||
+            (!flow.carries[node] && kind != DirectMirScalarProgramExprRuntimeValueCall() && !DirectMirTextRetentionObserver(kind)) {
+            DirectMirTextRetentionMarkOperands(plan, flow, node, false);
+        }
+        node = node + 1;
+    }
+}
+
+// Where each operation puts its value: a local of the routine, no place, or
+// one the walk treats as outliving the routine.
+func DirectMirTextRetentionReadOperations(ref plan: DirectMirScalarCfgGraphPlan, inout flow: DirectMirTextRetention) -> Void {
+    var routine: Int = 0;
+    while routine < ArrayLength(plan.routines.roles) {
+        var operation: Int = plan.routines.operation_starts[routine];
+        let end: Int = operation + plan.routines.operation_counts[routine];
+        while operation < end {
+            let kind: Int = plan.operation_kinds[operation];
+            let graph: Int = plan.program.operation_expression_rows[operation];
+            let secondary: Int = plan.program.operation_secondary_expression_rows[operation];
+            let result: Int = plan.operation_result_values[operation];
+            var root: Int = -1;
+            if graph >= 0 { root = plan.program.expressions.graph_roots[graph]; }
+            var target: Int = -1;
+            if result >= 0 { target = plan.value_local_rows[result]; }
+            let phi: Bool = kind == DirectMirScalarCfgOpPhiValue() || kind == DirectMirScalarCfgOpPhiString();
+            if kind == DirectMirScalarCfgOpExpressionLog() || kind == DirectMirScalarCfgOpExpressionStatement() ||
+                kind == DirectMirScalarCfgOpProcessExit() || kind == DirectMirScalarCfgOpLogStringValue() ||
+                DirectMirScalarProgramCollectionOwnershipOperationRequiresValueCopy(plan, operation) {
+                // The value is read here and no place takes it.
+            } else if target >= 0 && (kind == DirectMirScalarCfgOpExpressionDefinition() || kind == DirectMirScalarCfgOpCopyString() || phi) {
+                let formal: Int = SelfMirLocalRefParameterOrdinalForOwner(plan.local_ref_value_ids[target], plan.routines.source_syntax_ids[routine]);
+                var keeps: Bool = false;
+                if formal >= 0 {
+                    let carriage: String = plan.routines.parameter_carriages[plan.routines.parameter_starts[routine] + formal];
+                    keeps = carriage != "value" && carriage != "readonly-ref";
+                }
+                if keeps { DirectMirTextRetentionMark(flow, root, false); DirectMirTextRetentionMark(flow, flow.nodes + target, false); }
+                if root >= 0 { DirectMirTextRetentionLink(flow, flow.nodes + target, root, -1); }
+                if !phi && plan.operation_left_locals[operation] >= 0 {
+                    DirectMirTextRetentionLink(flow, flow.nodes + target, flow.nodes + plan.operation_left_locals[operation], -1);
+                }
+                var incoming: Int = plan.operation_phi_starts[operation];
+                let incoming_end: Int = incoming + plan.operation_phi_counts[operation];
+                while phi && incoming < incoming_end {
+                    let value: Int = plan.phi_incoming_values[incoming];
+                    if value >= 0 && plan.value_local_rows[value] >= 0 && plan.value_local_rows[value] != target {
+                        DirectMirTextRetentionLink(flow, flow.nodes + target, flow.nodes + plan.value_local_rows[value], -1);
+                    }
+                    incoming = incoming + 1;
+                }
+            } else { DirectMirTextRetentionMark(flow, root, false); }
+            if secondary >= 0 { DirectMirTextRetentionMark(flow, plan.program.expressions.graph_roots[secondary], false); }
+            operation = operation + 1;
+        }
+        // A local that names a formal starts with the caller's text.
+        var local_row: Int = plan.routines.local_starts[routine];
+        let local_end: Int = local_row + plan.routines.local_counts[routine];
+        while local_row < local_end {
+            if StartsWith(plan.local_ref_value_ids[local_row], "parameter:") {
+                let formal: Int = SelfMirLocalRefParameterOrdinalForOwner(plan.local_ref_value_ids[local_row], plan.routines.source_syntax_ids[routine]);
+                if formal >= 0 {
+                    DirectMirTextRetentionLink(flow, flow.nodes + local_row,
+                        flow.nodes + flow.locals + plan.routines.parameter_starts[routine] + formal, -1);
+                }
+            }
+            local_row = local_row + 1;
+        }
+        routine = routine + 1;
+    }
+}
+
+func DirectMirTextRetentionFollow(ref plan: DirectMirScalarCfgGraphPlan, inout flow: DirectMirTextRetention, vertex: Int, returned: Bool) -> Void {
+    if vertex < flow.nodes {
+        let kind: Int = plan.program.expressions.node_kinds[vertex];
+        if kind == DirectMirScalarProgramExprLocal() {
+            DirectMirTextRetentionMark(flow, flow.nodes + plan.program.expressions.node_local_rows[vertex], returned);
+        } else if kind == DirectMirScalarProgramExprParameter() {
+            DirectMirTextRetentionMark(flow, flow.nodes + flow.locals + flow.formals[vertex] +
+                plan.program.expressions.node_parameter_ordinals[vertex], returned);
+        } else if kind == DirectMirScalarProgramExprDirectCall() && plan.program.expressions.node_callable_rows[vertex] >= 0 {
+            // The result names what the callee returns of its formals.
+            let callee: Int = plan.program.expressions.node_callable_rows[vertex];
+            let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, vertex);
+            var ordinal: Int = 0;
+            while ordinal < operands.count {
+                if flow.returned[flow.nodes + flow.locals + plan.routines.parameter_starts[callee] + ordinal] {
+                    DirectMirTextRetentionMark(flow, DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, ordinal), returned);
+                }
+                ordinal = ordinal + 1;
+            }
+        } else if !DirectMirOwnedHolderFreshNode(kind) { DirectMirTextRetentionMarkOperands(plan, flow, vertex, returned); }
+        return;
+    }
+    var row: Int = flow.firsts[vertex - flow.nodes];
+    while row >= 0 {
+        let value: Int = flow.values[row];
+        let operand: Int = flow.operands[row];
+        if operand < 0 { DirectMirTextRetentionMark(flow, value, returned); }
+        else if !returned { DirectMirTextRetentionMark(flow, operand, false); }
+        else {
+            if flow.kept[value] { DirectMirTextRetentionMark(flow, operand, false); }
+            if flow.returned[value] { DirectMirTextRetentionMark(flow, operand, true); }
+        }
+        row = flow.nexts[row];
+    }
+}
+
+// The verified plan with the String formals whose text stays with the caller.
+func DirectMirOwnedTextFormalsSealed(own plan: DirectMirScalarCfgGraphPlan) -> DirectMirScalarCfgGraphPlan {
+    var flow: DirectMirTextRetention = DirectMirTextRetentionFlowFor(plan);
+    DirectMirTextRetentionReadNodes(plan, flow);
+    DirectMirTextRetentionReadOperations(plan, flow);
+    var block: Int = 0;
+    while block < ArrayLength(plan.program.block_return_expression_rows) {
+        let graph: Int = plan.program.block_return_expression_rows[block];
+        if graph >= 0 { DirectMirTextRetentionMark(flow, plan.program.expressions.graph_roots[graph], true); }
+        block = block + 1;
+    }
+    var row: Int = 0;
+    while row < ArrayLength(flow.pending) {
+        let mark: Int = flow.pending[row];
+        DirectMirTextRetentionFollow(plan, flow, mark / 2, mark % 2 == 1);
+        row = row + 1;
+    }
+    var left: Array<Bool> = [];
+    var formal: Int = 0;
+    while formal < ArrayLength(plan.routines.parameter_types) {
+        let vertex: Int = flow.nodes + flow.locals + formal;
+        ArrayPush(left, plan.routines.parameter_types[formal] == CompilerAbiLayoutStringTypeName() &&
+            plan.routines.parameter_carriages[formal] == "value" && !flow.kept[vertex] && !flow.returned[vertex]);
+        formal = formal + 1;
+    }
+    var sealed: DirectMirScalarCfgGraphPlan = plan;
+    var results: DirectMirScalarProgramStringResultProvenance = sealed.string_results;
+    results.left_formals = left;
+    sealed.string_results = results;
+    return sealed;
+}

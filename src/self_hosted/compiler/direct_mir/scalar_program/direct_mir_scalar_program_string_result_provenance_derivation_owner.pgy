@@ -196,5 +196,5 @@ func DirectMirScalarProgramStringResultProvenanceFromPlan(
     DirectMirScalarProgramOwnedStringProofStorageRetire(path_routines);
     DirectMirScalarProgramOwnedStringProofStorageRetire(path_fields);
     return DirectMirScalarProgramStringResultProvenance(true, kinds, routines, ordinals,
-        DirectMirScalarProgramKeptRecordRows(kept));
+        DirectMirScalarProgramKeptRecordRows(kept), []);
 }

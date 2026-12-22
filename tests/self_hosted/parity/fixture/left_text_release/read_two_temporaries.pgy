@@ -1,0 +1,7 @@
+// prints true|other
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Same(a: String, b: String) -> Bool { return a == b; }
+func Main() -> Void {
+    Log(ToString(Same(Fresh(1), Fresh(1))));
+    if Same(Fresh(1), Fresh(2)) { Log("same"); } else { Log("other"); }
+}

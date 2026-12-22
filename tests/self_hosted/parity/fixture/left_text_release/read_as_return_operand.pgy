@@ -1,0 +1,5 @@
+// prints 26
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Score(t: String) -> Int { return StringLength(t) * 2; }
+func Total(n: Int) -> Int { return Score(Fresh(n)) + Score(Concat(Fresh(n), "!")); }
+func Main() -> Void { Log(ToString(Total(1))); }

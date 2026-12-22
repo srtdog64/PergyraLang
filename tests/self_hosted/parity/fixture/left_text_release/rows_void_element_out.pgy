@@ -1,0 +1,10 @@
+// prints text-0
+// leaves 7/1
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Rows(n: Int) -> Array<String> { var xs: Array<String> = []; var i: Int = 0; while i < n { ArrayPush(xs, Fresh(i)); i = i + 1; } return xs; }
+func Take(inout s: String, n: Int) -> Void { let xs = Rows(n); s = xs[0]; }
+func Main() -> Void {
+    var s: String = "start";
+    Take(s, 2);
+    Log(s);
+}

@@ -1,0 +1,10 @@
+// prints 12|text-1|12
+// leaves 14/2
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Id(t: String) -> String { return t; }
+func Both(a: String, b: String) -> Int { return StringLength(a) + StringLength(b); }
+func Main() -> Void {
+    let a = Fresh(1);
+    Log(ToString(Both(Id(a), a))); Log(a);
+    Log(ToString(Both(Id(Fresh(2)), Fresh(3))));
+}

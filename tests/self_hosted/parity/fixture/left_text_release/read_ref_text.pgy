@@ -1,0 +1,8 @@
+// prints 6|text-1
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Size(ref t: String) -> Int { return StringLength(t); }
+func Main() -> Void {
+    let a = Fresh(1);
+    Log(ToString(Size(a)));
+    Log(a);
+}

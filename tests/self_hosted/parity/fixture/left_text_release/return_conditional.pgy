@@ -1,0 +1,12 @@
+// prints text-1|text-2|text-1|text-2|text-4
+// leaves 28/4
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Choose(a: String, b: String, first: Bool) -> String { if first { return a; } return b; }
+func Main() -> Void {
+    let a = Fresh(1);
+    let b = Fresh(2);
+    let x = Choose(a, b, true);
+    let y = Choose(a, b, false);
+    Log(x); Log(y); Log(a); Log(b);
+    Log(Choose(Fresh(3), Fresh(4), false));
+}

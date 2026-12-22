@@ -1,0 +1,11 @@
+// prints text-1|6
+// leaves 7/1
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+struct Named { var name: String; var size: Int; }
+func Rename(inout r: Named, t: String) -> Void { r.name = t; }
+func Outer(inout r: Named, t: String) -> Int { Rename(r, t); return StringLength(t); }
+func Main() -> Void {
+    var r = Named { name: "start", size: 0 };
+    let n = Outer(r, Fresh(1));
+    Log(r.name); Log(ToString(n));
+}

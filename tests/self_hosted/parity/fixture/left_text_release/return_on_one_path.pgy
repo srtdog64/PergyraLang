@@ -1,0 +1,9 @@
+// prints text-2|text-3!
+// leaves 14/2
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Pick(t: String, keep: Bool) -> String { if keep { return t; } return Concat(t, "!"); }
+func Main() -> Void {
+    let c = Pick(Fresh(2), true);
+    let d = Pick(Fresh(3), false);
+    Log(c); Log(d);
+}

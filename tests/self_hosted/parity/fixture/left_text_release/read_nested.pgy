@@ -1,0 +1,8 @@
+// prints 13|2
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Size(t: String) -> Int { return StringLength(t); }
+func Outer(t: String) -> Int { return Size(t) + Size(Concat(t, "x")); }
+func Main() -> Void {
+    Log(ToString(Outer(Fresh(1))));
+    Log(ToString(Size(ToString(Outer(Fresh(2))))));
+}

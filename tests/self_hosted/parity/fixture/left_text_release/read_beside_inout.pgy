@@ -1,0 +1,11 @@
+// prints text-1+|7|text-1++|7
+// leaves 15/2
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Take(inout out: String, t: String) -> Int { out = Concat(out, "+"); return StringLength(t); }
+func Main() -> Void {
+    var cur = Fresh(1);
+    let n = Take(cur, Concat(cur, "!"));
+    Log(cur); Log(ToString(n));
+    let m = Take(cur, cur);
+    Log(cur); Log(ToString(m));
+}

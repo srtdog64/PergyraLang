@@ -1,0 +1,11 @@
+// prints 6|11|text-1-more
+// leaves 19/2
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Size(t: String) -> Int { return StringLength(t); }
+
+func Main() -> Void {
+    var a: String = Fresh(1);
+    Log(ToString(Size(a)));
+    a = Concat(a, "-more");
+    Log(ToString(Size(a))); Log(a);
+}

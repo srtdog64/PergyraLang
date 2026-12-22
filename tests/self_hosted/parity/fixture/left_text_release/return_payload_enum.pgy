@@ -1,0 +1,14 @@
+// prints text-1|text-2|nothing
+// leaves 21/3
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+enum Note { Named(String), Nothing }
+func Wrap(t: String, keep: Bool) -> Note { if keep { return Named(t); } return Nothing; }
+func Main() -> Void {
+    let a = Fresh(1);
+    let n = Wrap(a, true);
+    match n { case Named(v): Log(v); case Nothing: Log("nothing"); }
+    let m = Wrap(Fresh(2), true);
+    match m { case Named(v): Log(v); case Nothing: Log("nothing"); }
+    let k = Wrap(Fresh(3), false);
+    match k { case Named(v): Log(v); case Nothing: Log("nothing"); }
+}

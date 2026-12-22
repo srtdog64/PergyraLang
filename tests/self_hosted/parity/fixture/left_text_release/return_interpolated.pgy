@@ -1,0 +1,8 @@
+// prints text-2
+// leaves 7/1
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Text(t: String) -> String { return "${t}"; }
+func Main() -> Void {
+    let c = Text(Fresh(2));
+    Log(c);
+}

@@ -1,5 +1,4 @@
 // prints y|2|2
-// leaves 96/3
 func Codes() -> Array<String> { return ["x", "y"]; }
 func Main() -> Void {
     let codes: Array<String> = Codes();

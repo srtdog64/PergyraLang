@@ -1,0 +1,12 @@
+// prints text-1|text-2
+// leaves 14/2
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Assign(inout s: String, t: String) -> Void { s = t; }
+func Main() -> Void {
+    var s: String = "start";
+    let a = Fresh(1);
+    Assign(s, a);
+    Log(s);
+    Assign(s, Fresh(2));
+    Log(s);
+}

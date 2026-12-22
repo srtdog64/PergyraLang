@@ -1,0 +1,10 @@
+// prints text-1.|text-2|text-1  .
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Trimmed(t: String) -> String { return StringTrim(t); }
+func Main() -> Void {
+    let a = Concat(Fresh(1), "  ");
+    let b = Trimmed(a);
+    Log(Concat(b, "."));
+    Log(Trimmed(Concat(" ", Fresh(2))));
+    Log(Concat(a, "."));
+}

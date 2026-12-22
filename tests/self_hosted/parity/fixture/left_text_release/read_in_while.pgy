@@ -1,0 +1,8 @@
+// prints 10
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Under(t: String, n: Int) -> Bool { return StringLength(t) < n; }
+func Main() -> Void {
+    var i: Int = 0;
+    while Under(ToString(i), 2) { i = i + 5; }
+    Log(ToString(i));
+}

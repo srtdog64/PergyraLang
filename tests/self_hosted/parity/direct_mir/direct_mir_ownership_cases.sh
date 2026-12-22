@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# direct_mir_ownership_cases.sh LABEL DIRECTORY
+# Runs every program of DIRECTORY on the general C and LLVM routes.
+# Each fixture says what it does in its first lines:
+#   // prints A|B       its stdout, one line per part, as native prints it
+#   // leaves N/M       bytes and allocations it does not free (none if absent)
+#   // refused TEXT     both routes refuse it with TEXT and write no artifact
+# Admitted programs run under ASan and LSan on both routes, and --verify-reuse,
+# which replays the plan verification the compile reuses, writes the same
+# artifact.
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
+source "$ROOT_DIR/tests/pgy_binary_path_helpers.sh"
+pgy_prepend_windows_runtime_paths
+
+LABEL="${1:?label}"
+DRIVER="$(pgy_select_optional_exe_binary "${PGY_SELF_DRIVER_BIN:-$ROOT_DIR/bin/pgy-self-driver}")"
+CASES_REL="${2:?case directory}"
+WORK_REL=".tmp/self_hosted/${LABEL//-/_}"
+WORK_DIR="$ROOT_DIR/$WORK_REL"
+CC="${PGY_SELFHOST_CC:-gcc}"; CLANG="${PGY_SELFHOST_CLANG:-clang}"
+
+fail() { echo "[$LABEL] $*" >&2; exit 1; }
+pgy_require_runnable_binary_here "$LABEL" "$DRIVER" || exit 1
+mkdir -p "$WORK_DIR"
+rm -rf "${WORK_DIR:?}"/*
+
+"$CLANG" -g -O0 -fsanitize=address -DPGY_LLVM_ENABLED -D_POSIX_C_SOURCE=200809L -D_XOPEN_SOURCE=700 -D_DEFAULT_SOURCE \
+    -std=c11 -pthread -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" \
+    -c "$ROOT_DIR/src/runtime/pgy_runtime_lib.c" -o "$WORK_DIR/runtime.o" 2>"$WORK_DIR/runtime.log" ||
+    { cat "$WORK_DIR/runtime.log" >&2; fail "runtime object did not compile"; }
+
+says() { sed -n "s,^// $2 ,,p" "$ROOT_DIR/$CASES_REL/$1.pgy" | tr -d '\r'; }
+
+# project NAME BACKEND OUTPUT [flag]
+project() {
+    (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$2" "$WORK_REL/$1.mir.json" ${4:+"$4"} -o "$WORK_REL/$3") \
+        >"$WORK_DIR/$3.log" 2>&1
+}
+
+refused() { # refused NAME TEXT
+    local backend
+    for backend in c llvm; do
+        if project "$1" "$backend" "$1.$backend"; then fail "$backend admitted $1"; fi
+        [[ ! -e "$WORK_DIR/$1.$backend" ]] || fail "$backend refused $1 but wrote an artifact"
+        grep -Fq "$2" "$WORK_DIR/$1.$backend.log" ||
+            { tail -3 "$WORK_DIR/$1.$backend.log" >&2; fail "$backend refused $1 for another reason"; }
+    done
+}
+
+runs() { # runs NAME PRINTS LEAVES
+    local name="$1" backend status left want="$3"
+    printf '%s\n' "$2" | tr '|' '\n' >"$WORK_DIR/$name.expected"
+    for backend in c llvm; do
+        project "$name" "$backend" "$name.$backend" ||
+            { tail -3 "$WORK_DIR/$name.$backend.log" >&2; fail "$backend refused $name"; }
+        project "$name" "$backend" "$name.replayed.$backend" --verify-reuse ||
+            { tail -3 "$WORK_DIR/$name.replayed.$backend.log" >&2; fail "$backend refused $name under --verify-reuse"; }
+        cmp -s "$WORK_DIR/$name.$backend" "$WORK_DIR/$name.replayed.$backend" ||
+            fail "$backend wrote another artifact for $name under --verify-reuse"
+        if [[ "$backend" == c ]]; then
+            "$CC" -x c -std=c11 -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -D_POSIX_C_SOURCE=200809L \
+                -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" -pthread "$WORK_DIR/$name.c" -o "$WORK_DIR/$name-c.exe" -lm \
+                >"$WORK_DIR/$name.c.build" 2>&1 || { cat "$WORK_DIR/$name.c.build" >&2; fail "C of $name did not compile"; }
+        else
+            sed -E 's/^(define [^{]*\))([^{]*)\{[[:space:]]*$/\1\2 sanitize_address {/' "$WORK_DIR/$name.llvm" >"$WORK_DIR/$name.ll"
+            "$CLANG" -g -O0 -fsanitize=address -x ir "$WORK_DIR/$name.ll" -x none "$WORK_DIR/runtime.o" -pthread -lm \
+                -o "$WORK_DIR/$name-llvm.exe" >"$WORK_DIR/$name.llvm.build" 2>&1 ||
+                { cat "$WORK_DIR/$name.llvm.build" >&2; fail "LLVM of $name did not compile"; }
+        fi
+        status=0
+        ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 LSAN_OPTIONS=use_stacks=0:use_registers=0:exitcode=0 \
+            "$WORK_DIR/$name-$backend.exe" </dev/null >"$WORK_DIR/$name.$backend.raw" 2>"$WORK_DIR/$name.$backend.err" || status=$?
+        [[ "$status" == 0 ]] && ! grep -Eq 'ERROR: AddressSanitizer|runtime error:' "$WORK_DIR/$name.$backend.err" ||
+            { cat "$WORK_DIR/$name.$backend.err" >&2; fail "$name: $backend run failed with status $status"; }
+        tr -d '\r' <"$WORK_DIR/$name.$backend.raw" | cmp -s "$WORK_DIR/$name.expected" - ||
+            { cat "$WORK_DIR/$name.$backend.raw" >&2; fail "$name: $backend printed other output"; }
+        left="$(sed -n -E 's,^SUMMARY: AddressSanitizer: ([0-9]+) byte\(s\) leaked in ([0-9]+) allocation\(s\)\.$,\1/\2,p' \
+            "$WORK_DIR/$name.$backend.err")"
+        [[ "$left" == "$want" ]] || fail "$name: $backend leaves '${left:-nothing}', expected '${want:-nothing}'"
+    done
+}
+
+one() {
+    local name="$1" text prints
+    text="$(says "$name" refused)"; prints="$(says "$name" prints)"
+    [[ -n "$text$prints" ]] || fail "$name says neither what it prints nor why it is refused"
+    (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$CASES_REL/$name.pgy" -o "$WORK_REL/$name.mir.json") \
+        >"$WORK_DIR/$name.producer.log" 2>&1 ||
+        { tail -3 "$WORK_DIR/$name.producer.log" >&2; fail "$name: MIR production failed"; }
+    if [[ -n "$text" ]]; then refused "$name" "$text"; else runs "$name" "$prints" "$(says "$name" leaves)"; fi
+}
+
+names=()
+for path in "$ROOT_DIR/$CASES_REL"/*.pgy; do name="${path##*/}"; names+=("${name%.pgy}"); done
+# Four lanes; a lane stops at its first failure.
+lanes=()
+for lane in 0 1 2 3; do
+    ( row="$lane"; while (( row < ${#names[@]} )); do one "${names[row]}"; row=$((row + 4)); done ) &
+    lanes+=("$!")
+done
+bad=0
+for lane in "${lanes[@]}"; do wait "$lane" || bad=1; done
+[[ "$bad" == 0 ]] || fail "a case failed"
+
+admitted="$(grep -l '^// prints ' "$ROOT_DIR/$CASES_REL"/*.pgy | wc -l | tr -d ' ')"
+clean="$(grep -L -E '^// (leaves|refused) ' "$ROOT_DIR/$CASES_REL"/*.pgy | wc -l | tr -d ' ')"
+echo "[$LABEL] $admitted programs run under ASan on C and LLVM, $clean of them without a leak; $((${#names[@]} - admitted)) refused on both: PASS"

@@ -1,0 +1,7 @@
+// prints text-1|1|text-2.|2
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Show(t: String, n: Int) -> Void { Log(t); Log(ToString(n)); }
+func Main() -> Void {
+    Show(Fresh(1), 1);
+    Show(Concat(Fresh(2), "."), 2);
+}

@@ -3,6 +3,7 @@ import "direct_mir_scalar_cfg_graph_plan_verification_owner.pgy";
 import "direct_mir_scalar_cfg_local_ref_plan_owner.pgy";
 import "direct_mir_scalar_cfg_string_expression_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_string_result_provenance_derivation_owner.pgy";
+import "../../owned_text_formal_retention_owner.pgy";
 func DirectMirScalarCfgSealGraphPlan(
     ref admitted: MirMachineLayerAdmittedJsonInput,
     own routine_partition: DirectMirScalarCfgRoutinePartitionFact,
@@ -67,5 +68,6 @@ func DirectMirScalarCfgSealGraphPlan(
     );
     // Readiness and every String result consumer read this one table.
     plan.string_results = DirectMirScalarProgramStringResultProvenanceFromPlan(plan);
-    return DirectMirScalarCfgGraphPlanVerified(plan);
+    let verified: DirectMirScalarCfgGraphPlan = DirectMirScalarCfgGraphPlanVerified(plan);
+    return DirectMirOwnedTextFormalsSealed(verified);
 }

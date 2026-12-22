@@ -1,0 +1,9 @@
+// prints text-2
+// leaves 7/1
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+enum Kind { Plain(String), Number(Int) }
+func Wrap(t: String) -> Kind { return Plain(t); }
+func Main() -> Void {
+    let k = Wrap(Fresh(2));
+    match k { case Plain(x): Log(x); case Number(n): Log(ToString(n)); }
+}

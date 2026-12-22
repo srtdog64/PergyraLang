@@ -1,0 +1,13 @@
+// prints text-1|text-2|text-3
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Mark(inout m: List<String>, t: String) -> Void { ListPush(m, t); }
+func Main() -> Void {
+    var m: List<String> = ListNew();
+    let a = Fresh(1);
+    Mark(m, a);
+    Mark(m, Fresh(2));
+    let other = Fresh(3);
+    Log(ListGet(m, 0));
+    Log(ListGet(m, 1));
+    Log(other);
+}

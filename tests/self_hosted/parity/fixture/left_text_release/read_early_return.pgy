@@ -1,0 +1,11 @@
+// prints early text-1|early text-2
+// leaves 14/2
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Bad(t: String) -> Bool { if StringLength(t) == 0 { return true; } if CharCode(t, StringLength(t), 0) == 120 { return true; } return false; }
+func Check(n: Int) -> String {
+    let a = Fresh(n);
+    if Bad(a) { return "bad"; }
+    if Bad(Concat("x", a)) { return Concat("early ", a); }
+    return a;
+}
+func Main() -> Void { Log(Check(1)); Log(Check(2)); }

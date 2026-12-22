@@ -1,0 +1,8 @@
+// prints fixed|6
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+struct Named { var name: String; var size: Int; }
+func SizeOf(t: String) -> Named { return Named { name: "fixed", size: StringLength(t) }; }
+func Main() -> Void {
+    let r = SizeOf(Fresh(1));
+    Log(r.name); Log(ToString(r.size));
+}

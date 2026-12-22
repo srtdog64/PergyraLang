@@ -1,0 +1,14 @@
+// prints text-1|text-2
+// leaves 14/2
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+struct Inner { var name: String; var n: Int; }
+struct Outer { var inner: Inner; var n: Int; }
+func Put(inout o: Outer, t: String) -> Void { o.inner = Inner { name: t, n: StringLength(t) }; }
+func Main() -> Void {
+    var o = Outer { inner: Inner { name: "x", n: 1 }, n: 0 };
+    let a = Fresh(1);
+    Put(o, a);
+    Log(o.inner.name);
+    Put(o, Fresh(2));
+    Log(o.inner.name);
+}

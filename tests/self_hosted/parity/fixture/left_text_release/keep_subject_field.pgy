@@ -1,0 +1,21 @@
+// prints text-1|text-2|2
+// leaves 14/2
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+subject Keeper {
+    var name: String;
+    var hits: Int;
+    action Rename(self, t: String) -> Bool authorized by self {
+        self.name = t;
+        self.hits = self.hits + 1;
+        return true;
+    }
+}
+func Main() -> Void {
+    var k = Keeper { name: "start", hits: 0 };
+    let a = Fresh(1);
+    let first = k.Rename(a);
+    Log(k.name);
+    let second = k.Rename(Fresh(2));
+    Log(k.name);
+    Log(ToString(k.hits));
+}

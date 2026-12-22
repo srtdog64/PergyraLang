@@ -1,0 +1,9 @@
+// prints 12|ok
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+struct Row { var n: Int; var ok: Bool; }
+func Score(t: String) -> Int { return StringLength(t) * 2; }
+func Main() -> Void {
+    let r = Row { n: Score(Fresh(1)), ok: Score(Fresh(22)) > 3 };
+    Log(ToString(r.n));
+    if r.ok { Log("ok"); }
+}

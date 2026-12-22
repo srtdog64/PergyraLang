@@ -1,0 +1,8 @@
+// prints text-2
+// leaves 39/2
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func First(t: String) -> String { let xs: Array<String> = [t, "b"]; return xs[0]; }
+func Main() -> Void {
+    let c = First(Fresh(2));
+    Log(c);
+}

@@ -66,6 +66,23 @@ func DirectMirOwnedClonedResultRetireAlias(
     }
 }
 
+// Per routine, how its caller releases the Array<String> it returns: 5 frees
+// the storage, 6 the elements as well, 0 has no proof. A routine that hands
+// back a formal returns what its argument owned.
+func DirectMirOwnedArrayStringResultModes(ref plan: DirectMirScalarCfgGraphPlan, ref result_recipes: Array<Int>,
+    ref result_parameter_ordinals: Array<Int>, ref release: DirectMirOwnedStorageReleasePlan) -> Array<Int> {
+    var modes: Array<Int> = [];
+    var routine: Int = 0;
+    while routine < ArrayLength(result_recipes) {
+        var mode: Int = 0;
+        if plan.routines.return_types[routine] == CompilerAbiLayoutArrayStringTypeName() &&
+            result_recipes[routine] >= 0 && result_parameter_ordinals[routine] < 0 { mode = release.modes[result_recipes[routine]]; }
+        ArrayPush(modes, mode);
+        routine = routine + 1;
+    }
+    return modes;
+}
+
 func DirectMirOwnedResultLifetimesFromPlan(
     ref plan: DirectMirScalarCfgGraphPlan,
     ref definitions: Array<Int>, ref blocked: Array<Bool>,

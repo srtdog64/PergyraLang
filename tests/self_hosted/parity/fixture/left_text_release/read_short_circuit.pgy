@@ -1,0 +1,7 @@
+// prints or|hit|or
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Is(t: String) -> Bool { return t == "text-1"; }
+func Main() -> Void {
+    var i: Int = 0;
+    while i < 3 { if i > 0 && Is(Fresh(i)) { Log("hit"); } if i == 0 || Is(Fresh(i)) { Log("or"); } i = i + 1; }
+}

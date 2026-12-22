@@ -1,0 +1,7 @@
+// prints 21|text-9
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Sum(a: String, b: Int, c: String, d: Int, e: String) -> Int { return StringLength(a) + b + StringLength(c) + d + StringLength(e); }
+func Main() -> Void {
+    let k = Fresh(9);
+    Log(ToString(Sum(Fresh(1), 1, k, 2, Fresh(3)))); Log(k);
+}

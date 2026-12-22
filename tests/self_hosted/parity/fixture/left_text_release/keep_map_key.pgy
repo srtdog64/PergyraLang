@@ -1,0 +1,14 @@
+// prints 2|one|two|no three
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Mark(inout m: HashMap<String, Int>, t: String, n: Int) -> Void { MapSet(m, t, n); }
+func Main() -> Void {
+    var m: HashMap<String, Int> = MapNew();
+    let a = Fresh(1);
+    Mark(m, a, 5);
+    Mark(m, Fresh(2), 6);
+    let other = Fresh(3);
+    Log(ToString(MapSize(m)));
+    if MapHas(m, "text-1") { Log("one"); }
+    if MapHas(m, "text-2") { Log("two"); }
+    if !MapHas(m, other) { Log("no three"); }
+}

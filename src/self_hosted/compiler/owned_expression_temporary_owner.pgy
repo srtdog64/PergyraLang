@@ -1,7 +1,7 @@
 // Retirement of fresh String operands after a nonretaining expression use.
 // Local/parameter storage and calls with unknown retention grant no permission.
 import "direct_mir/scalar_program/direct_mir_scalar_program_expression_consumer_owner.pgy";
-import "direct_mir/scalar_program/direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
+import "owned_call_operand_retirement_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_element_collection_owner.pgy";
 
 func DirectMirOwnedStringObserverResultType(kind: Int) -> String {
@@ -14,10 +14,10 @@ func DirectMirOwnedStringObserverResultType(kind: Int) -> String {
     if kind == DirectMirScalarProgramExprFloatingParse() { return "Float"; } return "";
 }
 
-// A copying collection write or literal frees its own retired operands after
-// its call; the generic observer retirement skips it.
-func DirectMirOwnedStringCollectionWriteRetiresInline(kind: Int) -> Bool {
-    return kind == DirectMirScalarProgramExprMapSet() || DirectMirScalarProgramElementCollectionOperation(kind) != "" ||
+// A direct call, a copying collection write or a literal frees its own retired
+// operands after its call; the generic observer retirement skips it.
+func DirectMirOwnedStringOperandsRetireInline(kind: Int) -> Bool {
+    return kind == DirectMirScalarProgramExprDirectCall() || kind == DirectMirScalarProgramExprMapSet() || DirectMirScalarProgramElementCollectionOperation(kind) != "" ||
         kind == DirectMirScalarProgramExprElementCollectionLiteral();
 }
 
@@ -33,7 +33,8 @@ func DirectMirOwnedExpressionRightEdgeRetires(retire: Int) -> Bool { return reti
 // left and right. ListPush and QueuePush copy their String value, the right
 // operand; SetAdd copies its String key and SetHas/SetRemove only read it, the
 // right operand. A builder append copies its text, the right operand. A
-// collection literal copies every String element; element n takes bit 2^n.
+// collection literal copies every String element; element n takes bit 2^n, as
+// argument n of a direct call does.
 func DirectMirOwnedExpressionRetiringEdges(
     ref plan: DirectMirScalarCfgGraphPlan, ref expressions: DirectMirScalarProgramExpressionSet, graph: Int,
     ref users: Array<Int>
@@ -42,7 +43,7 @@ func DirectMirOwnedExpressionRetiringEdges(
     let end: Int = start + expressions.graph_counts[graph];
     var retire: Array<Int> = []; var node: Int = start;
     while node < end {
-        ArrayPush(retire, 0);
+        ArrayPush(retire, DirectMirOwnedCallRetiredOperands(plan, expressions, node, start, users));
         let kind: Int = expressions.node_kinds[node];
         let keyed_write: Bool = kind == DirectMirScalarProgramExprMapSet() || kind == DirectMirScalarProgramExprListSet();
         let copying: Bool = keyed_write || kind == DirectMirScalarProgramExprArrayStringPushOwned() ||

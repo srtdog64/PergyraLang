@@ -1,0 +1,11 @@
+// prints text-1|text-2
+// leaves 14/2
+func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
+func Put(inout xs: Array<String>, t: String) -> Void { ArrayPush(xs, t); }
+func Main() -> Void {
+    var xs: Array<String> = [];
+    let a = Fresh(1);
+    Put(xs, a);
+    Put(xs, Fresh(2));
+    Log(xs[0]); Log(xs[1]);
+}
