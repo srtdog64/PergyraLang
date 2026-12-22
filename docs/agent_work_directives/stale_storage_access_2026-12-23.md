@@ -1,6 +1,7 @@
 # Access to storage another name has grown, 2026-12-23
 
-Status: active. Base revision: `2e5a40c4e`. One lane (this session); no
+Status: landed on 2026-12-23 as `cc53de587`; the run record is in
+[the evidence](../truth/evidence/2026-12-23_stale_storage_access.md). Base revision: `2e5a40c4e`. One lane (this session); no
 parallel tracks.
 
 ## Objective card

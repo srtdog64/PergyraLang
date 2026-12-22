@@ -6,7 +6,7 @@ Checked 2026-12-23 KST against `origin/main` and GitHub Actions.
 
 | Item | Observed value |
 |---|---|
-| Last fully green published revision | `21e1ce4a3`: [Releases withdrawn from held storage](../evidence/2026-12-22_held_storage_release.md). All 34 push jobs passed with none skipped. [CI 51068994056](https://github.com/srtdog64/PergyraLang/actions/runs/51068994056) |
+| Last fully green published revision | `2e5a40c4e`: [Written by-value formals read their current value](../evidence/2026-12-22_written_formal_current_value.md). All 34 push jobs passed with none skipped. [CI 51135022445](https://github.com/srtdog64/PergyraLang/actions/runs/51135022445) |
 | Runs since | none |
 | Scheduled platform matrix | The `Platform full` schedule on `8abd6e5f1` passed all 18 jobs ([run 50666251470](https://github.com/srtdog64/PergyraLang/actions/runs/50666251470)) |
 | Working checkout | `D:/PergyraLang`, branch `main` |

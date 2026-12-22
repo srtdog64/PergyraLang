@@ -1,23 +1,23 @@
 # Current blocker
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-22 KST. Published revision and CI are in [main](main.md).
+Checked 2026-12-23 KST. Published revision and CI are in [main](main.md).
 Every remaining item is in the [V1 work list](../../agent_work_directives/v1_remaining_work_2026-12-05.md).
 
 ## Ownership automation
 
-- The fixed MIR passes readiness 28 (Array storage release) and stops in
-  the owned-local lifetime at a cell Clone loan, on both general targets.
-  The [record](../evidence/2026-12-22_readiness28_storage_sharing.md#next-refusals)
-  lists the refusals behind it. A String read in place from a kept record local is lent and the record is
-  never released ([cost](../evidence/2026-12-22_kept_record_string_results.md#cost)).
-  A mixed result is copied where its receipt asks and leaks its
-  allocation; the [directive](../../agent_work_directives/drv2_string_result_ownership_2026-12-13.md)
-  moves that copy to the producer (work list O4).
-- Storage another place still names is not released and leaks
-  ([cost](../evidence/2026-12-22_held_storage_release.md#cost)), like the Arrays a
-  releasing callee does not free ([cost](../evidence/2026-12-22_readiness28_storage_sharing.md#cost)). A routine that returns its
-  `own` record formal frees a static String in it ([open](../evidence/2026-12-22_held_storage_release.md#still-open)).
+- The fixed MIR reaches the end of both general targets
+  ([replay](../evidence/2026-12-23_stale_storage_access.md#fixed-drv-2)). The compiler it emits
+  matches the default build and leaks
+  ([causes](../evidence/2026-12-23_stale_storage_access.md#fixed-drv-2)).
+- The canonical source at `cc53de587` is not admitted yet. General C stops at
+  a copying push into an Array moved out of an `inout` member, a shape the
+  fixed input predates ([open](../evidence/2026-12-23_stale_storage_access.md#still-open)).
+- Storage without a proof of one owner is kept and leaks. A mixed String
+  result is copied where its receipt asks and leaks its allocation; the
+  [directive](../../agent_work_directives/drv2_string_result_ownership_2026-12-13.md)
+  moves that copy to the producer (work list O4), with the seven copies the
+  self-host front end misses.
 - Publishing an owned Option payload through a subsequent return remains
   open; nested clauses and `on` writeback run on both general targets.
 - Return provenance has two owners: native's parameter-flow summary in the
