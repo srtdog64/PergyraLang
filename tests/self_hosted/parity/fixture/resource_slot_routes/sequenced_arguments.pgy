@@ -1,0 +1,22 @@
+// prints 44|506|14
+// A slot argument beside a call that writes the slot: the callee must see
+// the caller's container, not a copy taken before the write.
+func Bump(ref s: Slot<Int>) -> Int {
+    Write(s, Read(s) + 1);
+    return Read(s);
+}
+func Both(ref s: Slot<Int>, x: Int) -> Int {
+    return Read(s) * 10 + x;
+}
+func Pair(a: Int, b: Int) -> Int {
+    return a * 100 + b;
+}
+func Main() -> Void {
+    let s: Slot<Int> = ClaimSlot();
+    Write(s, 3);
+    Log(Both(s, Bump(s)));
+    Log(Pair(Bump(s), Bump(s)));
+    Write(s, Bump(s) * 2);
+    Log(Read(s));
+    Release(s);
+}

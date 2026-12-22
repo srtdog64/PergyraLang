@@ -2,6 +2,7 @@
 
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_c_runtime_value_expression_owner.pgy";
+import "direct_mir_scalar_program_c_resource_slot_owner.pgy";
 import "direct_mir_scalar_program_c_external_runtime_declaration_owner.pgy";
 import "direct_mir_scalar_program_task_builtin_owner.pgy";
 import "../../../lib/intent_observability_abi_projection_owner.pgy";
@@ -50,6 +51,8 @@ func DirectMirScalarProgramCExternalRuntimeExpressionAt(
         DirectMirScalarProgramCIntentObservabilityExpressionAt(
             expressions, node, left, right);
     if IsSome(observability) { return observability; }
+    let slot: Option<String> = DirectMirScalarProgramCResourceSlotExpressionAt(expressions, node, left, right);
+    if IsSome(slot) { return slot; }
     return DirectMirScalarProgramCRuntimeValueExpressionAt(
         expressions, node, left, right);
 }

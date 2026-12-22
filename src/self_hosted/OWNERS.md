@@ -3783,7 +3783,10 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   slot in an expression is its address; ClaimSlot() builds the claimed
   container in place of the runtime's struct-returning claim, as native LLVM
   does; Read/Write/Release call the registry symbols at the row's C width.
-  The direct C projection has no slot plan and refuses such a program.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_resource_slot_owner.pgy`
+  -- C projection: a slot local is the runtime's container struct, a slot in
+  an expression is its address, and the four operations call the registry
+  symbols. A slot type without its plan row is refused.
 - `src/self_hosted/compiler/direct_mir/direct_mir_receiver_field_binding_owner.pgy`
   -- bare receiver-field names inside a method of a mutable-identity receiver
   (`value = value + 1` without `self.`). MIR carries them as owner-field SSA

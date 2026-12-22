@@ -1,0 +1,23 @@
+// prints -7|5000000000|1.500000|true|false
+// One slot of each payload the route stores without owned storage.
+func Main() -> Void {
+    let i: Slot<Int> = ClaimSlot();
+    let l: Slot<Long> = ClaimSlot();
+    let f: Slot<Float> = ClaimSlot();
+    let b: Slot<Bool> = ClaimSlot();
+    Write(i, 0 - 7);
+    Write(l, 5000000000L);
+    Write(f, 1.5);
+    Write(b, true);
+    Log(Read(i));
+    Log(Read(l));
+    Log(Read(f));
+    Log(Read(b));
+    let positive: Bool = Read(i) > 0;
+    Write(b, positive);
+    Log(Read(b));
+    Release(i);
+    Release(l);
+    Release(f);
+    Release(b);
+}

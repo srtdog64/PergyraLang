@@ -19,6 +19,7 @@ import "../../runtime_value_representation_owner.pgy";
 import "../../../codegen/runtime_abi/hashmap_runtime_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_element_collection_owner.pgy";
 import "../../../mir/local_ref_identity_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_c_resource_slot_owner.pgy";
 func DirectMirScalarCfgCLocalDeclarationsInRange(
     ref plan: DirectMirScalarCfgGraphPlan, int_c_type: String, start: Int, count: Int, routine: Int
 ) -> String {
@@ -40,8 +41,10 @@ func DirectMirScalarCfgCLocalDeclarationsInRange(
             DirectMirScalarProgramCReferencedEnumTargetType(
                 result_type, plan.program.logical_record,
                 plan.program.referenced_enum);
+        let slot_storage: String = DirectMirScalarProgramCResourceSlotStorageType(plan.program.resource_slot, plan.local_types[row]);
         output = Concat(output, "    ");
-        if hashmap.ok { output = Concat(output, hashmap.c_value_type);
+        if slot_storage != "" { output = Concat(output, slot_storage);
+        } else if hashmap.ok { output = Concat(output, hashmap.c_value_type);
         } else if element_collection != "" { output = Concat(output, element_collection);
         } else if runtime_value.valid {
             output = Concat(output, runtime_value.c_type);
@@ -94,7 +97,7 @@ func DirectMirScalarCfgCLocalDeclarationsInRange(
         } else { Die("direct MIR C local has no admitted type representation"); }
         output = Concat(output, " pgy_local_${row}");
         let zero_aggregate: Bool =
-            hashmap.ok || element_collection != "" || runtime_value.valid ||
+            slot_storage != "" || hashmap.ok || element_collection != "" || runtime_value.valid ||
             plan.local_types[row] == CompilerAbiLayoutArrayStringTypeName() ||
             plan.local_types[row] == CompilerAbiLayoutArrayIntTypeName() ||
             plan.local_types[row] == CompilerAbiLayoutArrayBoolTypeName() ||

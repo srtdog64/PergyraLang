@@ -1,0 +1,53 @@
+// C projection of resource-slot storage and runtime calls on the general MIR
+// route.
+//
+// A slot local's storage is the runtime's container struct
+// (`PgySlot_<suffix>`); the plan holds the MIR ABI row of every slot type it
+// stores. In an expression a slot is the address of that storage, as on the
+// LLVM leg: a local's address or a `ref` parameter's pointer. A call argument
+// bound to a temporary to keep C's evaluation order therefore still names the
+// caller's container, never a copy of it.
+import "direct_mir_scalar_program_resource_slot_abi_owner.pgy";
+import "direct_mir_scalar_program_resource_slot_expression_owner.pgy";
+
+// The container struct of a slot type, "" when the program has no row for it.
+func DirectMirScalarProgramCResourceSlotStorageType(
+    ref fact: DirectMirScalarProgramResourceSlotAbiFact, type_name: String
+) -> String {
+    if DirectMirScalarProgramResourceSlotAbiRow(fact, type_name) < 0 { return ""; }
+    let container: Option<String> = CompilerRuntimeCallAbiConstructedCValueType(type_name);
+    if !IsSome(container) { Die("direct MIR C resource-slot container type is missing"); }
+    return UnwrapOption(container);
+}
+
+// The value of a local in an expression: its storage's address for a slot.
+func DirectMirScalarProgramCResourceSlotLocalValue(
+    ref fact: DirectMirScalarProgramResourceSlotAbiFact, type_name: String, storage: String
+) -> String {
+    if DirectMirScalarProgramResourceSlotAbiRow(fact, type_name) < 0 { return storage; }
+    return Concat("(&", Concat(storage, ")"));
+}
+
+// The pointer type of a slot parameter, "" for a type that is no slot.
+func DirectMirScalarProgramCResourceSlotParameterType(type_name: String) -> String {
+    if !DirectMirScalarProgramResourceSlotTypeReady(type_name) { return ""; }
+    let container: Option<String> = CompilerRuntimeCallAbiConstructedCValueType(type_name);
+    if !IsSome(container) { Die("direct MIR C resource-slot container type is missing"); }
+    return Concat(UnwrapOption(container), " *");
+}
+
+func DirectMirScalarProgramCResourceSlotExpressionAt(
+    ref expressions: DirectMirScalarProgramExpressionSet, node: Int, left: String, right: String
+) -> Option<String> {
+    if expressions.node_kinds[node] != DirectMirScalarProgramExprResourceSlotCall() { return None; }
+    let operation: Int = DirectMirScalarProgramResourceSlotNodeOperation(expressions, node);
+    let slot_type: String = DirectMirScalarProgramResourceSlotNodeType(expressions, node);
+    let runtime: CompilerRuntimeCallAbiFact = DirectMirScalarProgramResourceSlotRuntimeFact(slot_type, operation);
+    if operation < 0 || !runtime.ok || (operation != 0 && left == "") || (operation == 2 && right == "") {
+        Die("direct MIR C resource-slot call is invalid");
+    }
+    // The prototype converts a written value to the container's width.
+    if operation == 0 { return Some("${runtime.symbol}()"); }
+    if operation == 2 { return Some("${runtime.symbol}(${left}, ${right})"); }
+    return Some("${runtime.symbol}(${left})");
+}

@@ -1,0 +1,10 @@
+// unproduced anchored_handle_parameter_mode
+// A slot passed by value: the route has no by-value slot carriage.
+func Take(s: Slot<Int>) -> Int {
+    return Read(s);
+}
+func Main() -> Void {
+    let s: Slot<Int> = ClaimSlot();
+    Write(s, 4);
+    Log(Take(s));
+}

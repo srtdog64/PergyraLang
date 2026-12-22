@@ -1,0 +1,27 @@
+// prints 2|1|5
+// Two slots of one type swap their values through a callee.
+func Swap(ref a: Slot<Int>, ref b: Slot<Int>) -> Void {
+    let held: Int = Read(a);
+    Write(a, Read(b));
+    Write(b, held);
+}
+func Main() -> Void {
+    let a: Slot<Int> = ClaimSlot();
+    let b: Slot<Int> = ClaimSlot();
+    Write(a, 1);
+    Write(b, 2);
+    Swap(a, b);
+    Log(Read(a));
+    Log(Read(b));
+    var round: Int = 0;
+    while round < 3 {
+        let step: Slot<Int> = ClaimSlot();
+        Write(step, Read(a) + round);
+        Write(a, Read(step));
+        Release(step);
+        round = round + 1;
+    }
+    Log(Read(a));
+    Release(a);
+    Release(b);
+}

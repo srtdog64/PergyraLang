@@ -9,7 +9,7 @@
 #   native LLVM prints;
 # - projected MIR whose slot definition lost its ABI-layout row, carries a
 #   mutated layout ID, or lost the Read row of a nested call is refused by
-#   --mir-json-backend=llvm and publishes nothing.
+#   --mir-json-backend=c and =llvm and publishes nothing.
 set -euo pipefail
 
 unset PGY_NATIVE_PIPELINE
@@ -70,17 +70,19 @@ for program in "${PROGRAMS[@]}"; do
 done
 
 project() {
-    local mir_rel="$1" output_rel="$2"
-    (cd "$ROOT_DIR" && "$DRIVER" --mir-json-backend=llvm "$mir_rel" -o "$output_rel") \
+    local mir_rel="$1" output_rel="$2" backend="$3"
+    (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" "$mir_rel" -o "$output_rel") \
         >"$ROOT_DIR/$output_rel.log" 2>&1
 }
 
 mir_rel="$WORK_REL/program.mir.json"
 (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$FIXTURE" -o "$mir_rel") \
     >"$WORK_DIR/mir.log" 2>&1 || { cat "$WORK_DIR/mir.log" >&2; fail "MIR production failed"; }
-project "$mir_rel" "$WORK_REL/program.ll" ||
-    { tail -20 "$ROOT_DIR/$WORK_REL/program.ll.log" >&2; fail "unmutated slot MIR was refused"; }
-[[ -s "$ROOT_DIR/$WORK_REL/program.ll" ]] || fail "unmutated slot MIR published no LLVM"
+for backend in c llvm; do
+    project "$mir_rel" "$WORK_REL/program.$backend" "$backend" ||
+        { tail -20 "$ROOT_DIR/$WORK_REL/program.$backend.log" >&2; fail "$backend refused unmutated slot MIR"; }
+    [[ -s "$ROOT_DIR/$WORK_REL/program.$backend" ]] || fail "unmutated slot MIR published no $backend"
+done
 
 for mutation in layout-removed layout-id read-row-removed; do
     mutated_rel="$WORK_REL/$mutation.mir.json"
@@ -111,11 +113,13 @@ else:
         del nested[0]["runtime_call_abi_aux"]
 json.dump(document, open(sys.argv[3], "w", encoding="utf-8"), separators=(",", ":"))
 PY
-    output_rel="$WORK_REL/$mutation.ll"
-    if project "$mutated_rel" "$output_rel"; then
-        fail "--mir-json-backend=llvm accepted the $mutation mutation"
-    fi
-    [[ ! -e "$ROOT_DIR/$output_rel" ]] || fail "--mir-json-backend=llvm published LLVM for $mutation"
+    for backend in c llvm; do
+        output_rel="$WORK_REL/$mutation.$backend"
+        if project "$mutated_rel" "$output_rel" "$backend"; then
+            fail "--mir-json-backend=$backend accepted the $mutation mutation"
+        fi
+        [[ ! -e "$ROOT_DIR/$output_rel" ]] || fail "--mir-json-backend=$backend published $mutation"
+    done
 done
 
-echo "[$LABEL] PASS: ${#PROGRAMS[@]} slot programs equal to native LLVM on the default LLVM leg; 3 MIR mutations refused"
+echo "[$LABEL] PASS: ${#PROGRAMS[@]} slot programs equal to native LLVM on the default LLVM leg; 3 MIR mutations refused on C and LLVM"

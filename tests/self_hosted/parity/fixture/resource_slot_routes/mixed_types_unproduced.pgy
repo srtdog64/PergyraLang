@@ -1,0 +1,12 @@
+// unproduced MIR instruction mixes Slot runtime ABI types
+// One statement that calls slots of two types: the MIR producer seals one
+// slot type per instruction.
+func Main() -> Void {
+    let i: Slot<Int> = ClaimSlot();
+    let b: Slot<Bool> = ClaimSlot();
+    Write(i, 1);
+    Write(b, Read(i) > 0);
+    Log(Read(b));
+    Release(i);
+    Release(b);
+}

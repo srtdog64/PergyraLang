@@ -1,0 +1,15 @@
+// prints 42|41
+// A `ref` slot parameter handed on to another `ref` slot parameter.
+func Store(ref s: Slot<Int>, v: Int) -> Void {
+    Write(s, v);
+}
+func Through(ref s: Slot<Int>, v: Int) -> Int {
+    Store(s, v);
+    return Read(s) + 1;
+}
+func Main() -> Void {
+    let s: Slot<Int> = ClaimSlot();
+    Log(Through(s, 41));
+    Log(Read(s));
+    Release(s);
+}
