@@ -12,11 +12,10 @@
 # - mir_lower reconstructs a user-enum `Ok(p)` case as a payload read, never
 #   as Unwrap(subject);
 # - a qualified payload constructor (`Shape.Circle(2)`) runs on native C/LLVM
-#   and the default C route (docs/205 L3d); the default LLVM route refuses it;
-# - the builtin-named variant programs run on the default C route too:
-#   self-host MIR carries match_subject_family like native MIR, so mir_lower
-#   reads `case Ok(p)` of a Verdict as a payload read; the default LLVM route
-#   refuses their qualified constructors with no binary.
+#   and the default C and LLVM routes (docs/205 L3d);
+# - the builtin-named variant programs run on the default C and LLVM routes
+#   too: self-host MIR carries match_subject_family like native MIR, so
+#   `case Ok(p)` of a Verdict is a payload read.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -59,27 +58,17 @@ run_expect() {
         fail "$name printed '$actual', expected '$expected'"
 }
 
-# name:fixture:expected stdout joined by '|':default llvm (run or refuse)
+# name:fixture:expected stdout joined by '|'
 USER_ENUM_CASES=(
-    "verdict-ok:$FIXTURES/match_subject_family_verdict_ok.pgy:7|-3:refuse"
-    "maybe-some-none:$FIXTURES/match_subject_family_maybe_some_none.pgy:4|-1:run"
+    "verdict-ok:$FIXTURES/match_subject_family_verdict_ok.pgy:7|-3"
+    "maybe-some-none:$FIXTURES/match_subject_family_maybe_some_none.pgy:4|-1"
 )
 for entry in "${USER_ENUM_CASES[@]}"; do
-    IFS=: read -r name fixture expected default_llvm <<<"$entry"
+    IFS=: read -r name fixture expected <<<"$entry"
     run_expect "$name-native-c" "$fixture" "$expected" --native-pipeline --backend=c
     run_expect "$name-native-llvm" "$fixture" "$expected" --native-pipeline --backend=llvm
     run_expect "$name-default-c" "$fixture" "$expected" --backend=c
-    if [[ "$default_llvm" == run ]]; then
-        run_expect "$name-default-llvm" "$fixture" "$expected" --backend=llvm
-        continue
-    fi
-    out_rel="$WORK_REL/$name-default-llvm.exe"
-    if compile "$fixture" "$out_rel" "$WORK_DIR/$name-default-llvm.log" \
-        --backend=llvm; then
-        fail "default llvm route accepted $name; turn this into an execution check"
-    fi
-    [[ ! -e "$ROOT_DIR/$out_rel" ]] ||
-        fail "default llvm route left a binary for refused $name"
+    run_expect "$name-default-llvm" "$fixture" "$expected" --backend=llvm
 done
 
 QUALIFIED="$FIXTURES/enum_qualified_payload_constructor.pgy"
@@ -145,4 +134,4 @@ MIR_LOWER="$WORK_DIR/mir_lower.exe"
 grep -Fq 'v.Ok._0' "$WORK_DIR/verdict-ok.reast" ||
     fail "mir_lower lost the user-enum payload read"
 
-echo "[$LABEL] family-decided user-enum, Option and Result cases on native C/LLVM, MIR JSON and mir_lower; user enums and a qualified constructor on the default C route: PASS"
+echo "[$LABEL] family-decided user-enum, Option and Result cases on native C/LLVM, MIR JSON and mir_lower; user enums and a qualified constructor on the default C and LLVM routes: PASS"

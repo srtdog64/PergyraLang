@@ -1,0 +1,21 @@
+// prints 39|41
+struct Table {
+    counts: HashMap<String, Int>;
+}
+
+func Fill(table: Table, key: String) -> Table {
+    var row: Int = 0;
+    while row < 40 {
+        MapSet(table.counts, Concat(key, ToString(row)), row);
+        row = row + 1;
+    }
+    return table;
+}
+
+func Main() -> Void {
+    var counts: HashMap<String, Int> = MapNew();
+    MapSet(counts, "a", 4);
+    let table: Table = Fill(Table(counts), "c");
+    Log(ToString(MapGet(table.counts, "c39")));
+    Log(ToString(MapSize(table.counts)));
+}

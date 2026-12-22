@@ -3,18 +3,20 @@
 # sources (track DM1 of docs/truth/evidence/2026-11-16_direct_mir_drv2_refusal_census.md):
 # - a HashMap read (MapHas/MapGet/MapSize/MapKeys) whose receiver is a record
 #   member reads through the member's storage;
+# - a HashMap write through a member of a by-value formal that is then
+#   returned reaches the storage the caller handed over, also when it grows;
 # - a non-Void routine may end by calling a routine that never returns;
 # - a program with HashMap locals may have an Int Main and Exit sites: each
 #   map is released on every return, and Exit leaves the live maps to the
-#   operating system as native Exit does.
+#   operating system as native Exit does; two names may read one map.
 # Each positive runs on native C/LLVM, the default C/LLVM routes and the
 # general emitter's C backend with the same stdout and exit status; the
 # default LLVM route and the C backend refused all of them before. Each
 # negative neighbour stays refused by the default LLVM route while native
 # admits it:
-# - a HashMap write through a member of a by-value formal (the read path's
-#   header copy would lose the write);
-# - a map alias in an Int Main with Exit (the alias proof still holds);
+# - the same member write when the caller reads the map it handed over again
+#   (native copies it; the growth would free the caller's storage);
+# - a map read through its other name after the first one grew it;
 # and one MIR mutation: a Never callee that returns normally.
 set -euo pipefail
 
@@ -104,6 +106,55 @@ func Main() -> Int {
     MapSet(counts, "a", 4);
     let table: Table = Bump(Table(counts), "c");
     Log(MapGet(table.counts, "c"));
+    return 0;
+}
+PGY
+
+cat >"$WORK_DIR/map_member_growth.pgy" <<'PGY'
+struct Table {
+    counts: HashMap<String, Int>;
+}
+
+func Fill(table: Table, key: String) -> Table {
+    var row: Int = 0;
+    while row < 40 {
+        MapSet(table.counts, Concat(key, ToString(row)), row);
+        row = row + 1;
+    }
+    return table;
+}
+
+func Main() -> Int {
+    var counts: HashMap<String, Int> = MapNew();
+    MapSet(counts, "a", 4);
+    let table: Table = Fill(Table(counts), "c");
+    Log(MapGet(table.counts, "c39"));
+    Log(MapSize(table.counts));
+    return 0;
+}
+PGY
+
+cat >"$WORK_DIR/map_member_shared_growth.pgy" <<'PGY'
+struct Table {
+    counts: HashMap<String, Int>;
+}
+
+func Fill(table: Table, key: String) -> Table {
+    var row: Int = 0;
+    while row < 40 {
+        MapSet(table.counts, Concat(key, ToString(row)), row);
+        row = row + 1;
+    }
+    return table;
+}
+
+func Main() -> Int {
+    var counts: HashMap<String, Int> = MapNew();
+    MapSet(counts, "a", 4);
+    let table: Table = Table(counts);
+    let next: Table = Fill(table, "c");
+    Log(MapSize(table.counts));
+    Log(MapSize(next.counts));
     return 0;
 }
 PGY
@@ -202,6 +253,17 @@ func Main() -> Int {
 }
 PGY
 
+cat >"$WORK_DIR/map_alias_growth_exit.pgy" <<'PGY'
+func Main() -> Int {
+    var values: HashMap<String, Int> = MapNew();
+    let alias: HashMap<String, Int> = values;
+    MapSet(values, "a", 1);
+    Log(MapSize(alias));
+    if MapSize(alias) > 3 { Exit(4); }
+    return 0;
+}
+PGY
+
 leg_flags() {
     case "$1" in
         native-c) echo "--native-pipeline --backend=c" ;;
@@ -254,10 +316,11 @@ expect_run() {
     done
 }
 
-# expect_direct_refusal NAME NATIVE_STDOUT: native LLVM runs NAME, and the
-# default LLVM route refuses it with a CODEGEN ERROR and writes no program.
+# expect_direct_refusal NAME NATIVE_STDOUT [REASON]: native LLVM runs NAME,
+# and the default LLVM route refuses it with REASON (a CODEGEN ERROR when
+# absent) and writes no program.
 expect_direct_refusal() {
-    local name="$1" native_out="$2"
+    local name="$1" native_out="$2" reason="${3:-CODEGEN ERROR}"
     compile "$name" native-llvm ||
         { cat "$WORK_DIR/$name-native-llvm.compile.log" >&2; fail "native LLVM refused $name"; }
     "$WORK_DIR/$name-native-llvm.exe" </dev/null | tr -d '\r' >"$WORK_DIR/$name-native-llvm.out" ||
@@ -269,9 +332,9 @@ expect_direct_refusal() {
     fi
     [[ ! -e "$WORK_DIR/$name-default-llvm.exe" ]] ||
         fail "default LLVM wrote a program for refused $name"
-    grep -Fq "CODEGEN ERROR" "$WORK_DIR/$name-default-llvm.compile.log" ||
+    grep -Fq "$reason" "$WORK_DIR/$name-default-llvm.compile.log" ||
         { cat "$WORK_DIR/$name-default-llvm.compile.log" >&2
-          fail "default LLVM refused $name without a direct MIR refusal"; }
+          fail "default LLVM refused $name without $reason"; }
 }
 
 # expect_mutation_refused NAME MUTATION REASON: the direct MIR LLVM route
@@ -296,14 +359,17 @@ expect_mutation_refused() {
 }
 
 expect_run map_member_read $'4\n2\ntrue\nfalse\n11\n203\ntrue' 0
+expect_run map_member_write '7' 0
+expect_run map_member_growth $'39\n41' 0
 expect_run never_tail $'start\none\ntwo\n8\nunknown code' 3
 expect_run never_wrapper $'5\nbad:0' 4
 expect_run map_exit $'4\n2\nmissing' 2
 expect_run map_int_main '5' 2
+expect_run map_alias_exit '0' 0
 
-expect_direct_refusal map_member_write '7'
-expect_direct_refusal map_alias_exit '0'
+expect_direct_refusal map_member_shared_growth $'1\n41' borrow_boundary_escape
+expect_direct_refusal map_alias_growth_exit '0' borrow_boundary_escape
 
 expect_mutation_refused never_tail never-callee-returns "terminal return is invalid"
 
-echo "[$LABEL] 5 programs equal on five legs; 2 neighbours and 1 MIR mutation refused: PASS"
+echo "[$LABEL] 8 programs equal on five legs; 2 neighbours and 1 MIR mutation refused: PASS"

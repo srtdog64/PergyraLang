@@ -1,0 +1,20 @@
+// prints 41
+// leaves 984/44
+struct Table {
+    counts: HashMap<String, Int>;
+}
+
+func Fill(table: Table, key: String) -> Int {
+    var row: Int = 0;
+    while row < 40 {
+        MapSet(table.counts, Concat(key, ToString(row)), row);
+        row = row + 1;
+    }
+    return MapSize(table.counts);
+}
+
+func Main() -> Void {
+    var counts: HashMap<String, Int> = MapNew();
+    MapSet(counts, "a", 4);
+    Log(ToString(Fill(Table(counts), "c")));
+}
