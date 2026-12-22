@@ -13,6 +13,7 @@
 // holder of a loan frees it.
 import "direct_mir_array_storage_element_lifetime_owner.pgy";
 import "direct_mir_record_formal_loan_owner.pgy";
+import "direct_mir_array_storage_read_proof_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_hashmap_expression_location_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_array_string_expression_kind_owner.pgy";
@@ -59,8 +60,7 @@ func DirectMirArrayStoragePreservingParameters(ref plan: DirectMirScalarCfgGraph
             plan.program.logical_record, plan.routines.parameter_types[flat]) >= 0;
         blocked[flat] = blocked[flat] || (!record && (!IsSome(element) ||
             !(DirectMirArrayStoragePlainType(plan, UnwrapOption(element), 0) ||
-              (string_elements && UnwrapOption(element) == "String")))) ||
-            plan.routines.parameter_carriages[flat] == "owner-handle";
+              (string_elements && UnwrapOption(element) == "String"))));
         flat = flat + 1;
     }
     var ok: Bool = true; var graph: Int = 0;
@@ -96,7 +96,8 @@ func DirectMirArrayStoragePreservingParameters(ref plan: DirectMirScalarCfgGraph
                     } else {
                         let target_row: Int = plan.routines.parameter_starts[target] + arg;
                         if value_result_changes && plan.routines.parameter_carriages[target_row] == "value-result" &&
-                            plan.routines.parameter_carriages[source] == "value" { blocked[source] = true; }
+                            plan.routines.parameter_carriages[source] != "value-result" &&
+                            plan.routines.parameter_carriages[source] != "readonly-ref" { blocked[source] = true; }
                         ArrayPush(sources, source); ArrayPush(targets, target_row);
                     }
                 }
@@ -152,6 +153,13 @@ func DirectMirArrayStoragePreservingParameters(ref plan: DirectMirScalarCfgGraph
                 DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, plan.value_types[result]) >= 0 {
                 unknown_record_definition = true;
             }
+            // An own formal any operation targets is retired by its callee.
+            if plan.operation_left_locals[operation] == -1 && plan.operation_right_locals[operation] >= 0 &&
+                plan.operation_right_locals[operation] < plan.routines.parameter_counts[routine] &&
+                plan.routines.parameter_carriages[plan.routines.parameter_starts[routine] +
+                    plan.operation_right_locals[operation]] == "owner-handle" {
+                blocked[plan.routines.parameter_starts[routine] + plan.operation_right_locals[operation]] = true;
+            }
             // A push, set or pop on a by-value parameter changes the caller's
             // descriptor in place; a value-result parameter copies it back.
             let target_parameter: Int = plan.operation_right_locals[operation];
@@ -174,23 +182,7 @@ func DirectMirArrayStoragePreservingParameters(ref plan: DirectMirScalarCfgGraph
         }
         routine = routine + 1;
     }
-    var remaining: Int = ArrayLength(blocked) + 1; var changed: Bool = true;
-    while ok && changed && remaining > 0 {
-        changed = false; var edge: Int = 0;
-        while edge < ArrayLength(sources) {
-            if blocked[targets[edge]] && !blocked[sources[edge]] {
-                blocked[sources[edge]] = true; changed = true;
-            }
-            edge = edge + 1;
-        }
-        remaining = remaining - 1;
-    }
-    if changed { ok = false; }
-    flat = 0;
-    while ok && flat < ArrayLength(blocked) {
-        if !blocked[flat] { MapSet(proved, ToString(flat), 1); }
-        flat = flat + 1;
-    }
+    if ok { DirectMirArrayStorageReadProofsFill(plan, sources, targets, blocked, proved); }
     ArrayDrop(owners); ArrayDrop(blocked); ArrayDrop(walked); ArrayDrop(node_parameters); ArrayDrop(sources); ArrayDrop(targets);
     return proved;
 }

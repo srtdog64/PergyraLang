@@ -4,6 +4,7 @@
 // its buffers, so a String read out of it is never retired separately.
 import "direct_mir/scalar_program/direct_mir_scalar_program_element_collection_owner.pgy";
 import "../semantic/ast_collection/ast_collection_aggregate_carrier_identity_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_array_string_storage_sharing_owner.pgy";
 import "../codegen/runtime_abi/list_runtime_owner.pgy";
 import "../codegen/runtime_abi/list_llvm_runtime_owner.pgy";
 import "../codegen/runtime_abi/set_runtime_owner.pgy";
@@ -62,4 +63,19 @@ func DirectMirOwnedElementCollectionLlvmDrop(type_name: String, declaration: Boo
     let queue: CollectionQueueLlvmFact = CollectionQueueLlvmFactFromTypeName(type_name);
     if declaration { return CollectionQueueLlvmDeclaration(queue, "QueueDrop"); }
     return CollectionQueueLlvmFunction(queue, "QueueDrop");
+}
+
+// A List lending to a local stays alive when that local leaves the
+// routine or is held elsewhere, and is not released when its definition
+// can run again (a later pass would free a String the local still holds).
+func DirectMirOwnedElementLoansSettle(ref plan: DirectMirScalarCfgGraphPlan, ref borrowers: Array<Int>,
+    ref lenders: Array<Int>, ref definitions: Array<Int>, inout blocked: Array<Bool>, inout transferred: Array<Bool>) -> Void {
+    var loan: Int = 0;
+    while loan < ArrayLength(borrowers) {
+        let lender: Int = lenders[loan];
+        if transferred[borrowers[loan]] { ArraySet(transferred, lender, true); }
+        else if blocked[borrowers[loan]] || definitions[lender] < 0 ||
+            DirectMirScalarProgramOperationInCycle(plan, definitions[lender], -1) { ArraySet(blocked, lender, true); }
+        loan = loan + 1;
+    }
 }

@@ -1,0 +1,41 @@
+// The formals a routine and its callees only read, from the uses that refuse
+// one formal and the calls that hand one formal to another.
+import "scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+
+// A formal whose reads are proved only when an own formal may be read too:
+// its storage stays with the caller, but the hand-over still names it moved.
+func DirectMirArrayStorageOwnReadKey(formal: Int) -> String { return Concat("own:", ToString(formal)); }
+
+func DirectMirArrayStorageRefusalsSpread(ref sources: Array<Int>, ref targets: Array<Int>, inout refused: Array<Bool>) -> Void {
+    var changed: Bool = true;
+    while changed {
+        changed = false;
+        var edge: Int = 0;
+        while edge < ArrayLength(sources) {
+            if refused[targets[edge]] && !refused[sources[edge]] {
+                ArraySet(refused, sources[edge], true); changed = true;
+            }
+            edge = edge + 1;
+        }
+    }
+}
+
+func DirectMirArrayStorageReadProofsFill(ref plan: DirectMirScalarCfgGraphPlan, ref sources: Array<Int>, ref targets: Array<Int>,
+    ref kept: Array<Bool>, inout proved: HashMap<String, Int>) -> Void {
+    var read: Array<Bool> = [];
+    var lent: Array<Bool> = [];
+    var flat: Int = 0;
+    while flat < ArrayLength(kept) {
+        ArrayPush(read, kept[flat]);
+        ArrayPush(lent, kept[flat] || plan.routines.parameter_carriages[flat] == "owner-handle");
+        flat = flat + 1;
+    }
+    DirectMirArrayStorageRefusalsSpread(sources, targets, read);
+    DirectMirArrayStorageRefusalsSpread(sources, targets, lent);
+    flat = 0;
+    while flat < ArrayLength(lent) {
+        if !lent[flat] { MapSet(proved, ToString(flat), 1); }
+        else if !read[flat] { MapSet(proved, DirectMirArrayStorageOwnReadKey(flat), 1); }
+        flat = flat + 1;
+    }
+}

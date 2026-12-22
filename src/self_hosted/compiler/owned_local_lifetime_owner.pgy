@@ -12,6 +12,7 @@ import "owned_result_lifetime_owner.pgy";
 import "direct_mir/direct_mir_identity_cell_clone_lifetime_owner.pgy";
 import "owned_return_parameter_origin_owner.pgy";
 import "owned_storage_exclusive_take_owner.pgy";
+import "owned_held_release_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_array_mutation_target_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_hashmap_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_hashmap_parameter_policy_owner.pgy";
@@ -307,8 +308,11 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         }
         graph = graph + 1;
     }
+    let holders: DirectMirOwnedHolders = DirectMirOwnedHoldersFromPlan(
+        plan, graph_observations, returned_strings, result_parameter_ordinals, preserving);
+    let held_outside: Array<Bool> = DirectMirOwnedHeldOutside(plan, holders, blocked);
     let results: DirectMirOwnedResultLifetimes = DirectMirOwnedResultLifetimesFromPlan(
-        plan, definitions, blocked, result_parameter_ordinals, moved_formals, return_clones, release);
+        plan, definitions, held_outside, result_parameter_ordinals, moved_formals, return_clones, release);
     let fresh_returns: Array<Bool> = results.fresh;
     let result_recipes: Array<Int> = results.recipes;
     var call_rebind: Int = 0;
@@ -374,17 +378,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         }
         graph = graph + 1;
     }
-    // A List lending to a local stays alive when that local leaves the
-    // routine or is held elsewhere, and is not released when its definition
-    // can run again (a later pass would free a String the local still holds).
-    var loan: Int = 0;
-    while loan < ArrayLength(loan_holders) {
-        let lender: Int = loan_lenders[loan];
-        if transferred[loan_holders[loan]] { transferred[lender] = true; }
-        else if blocked[loan_holders[loan]] || definitions[lender] < 0 ||
-            DirectMirScalarProgramOperationInCycle(plan, definitions[lender], -1) { blocked[lender] = true; }
-        loan = loan + 1;
-    }
+    DirectMirOwnedElementLoansSettle(plan, loan_holders, loan_lenders, definitions, blocked, transferred);
     local_row = 0;
     while local_row < ArrayLength(modes) {
         operation = definitions[local_row];
@@ -465,8 +459,11 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     let members: DirectMirOwnedMemberReplacements = DirectMirOwnedMemberReplacementsFromPlan(plan, definitions, local_recipes, release);
     let contextual_exits: DirectMirLocalArrayExitPlan = DirectMirRecordVariantComposeExitPlan(
         plan, transferred, definitions, blocked, members.operations, modes, release);
+    let array_exits: DirectMirLocalArrayExitPlan = DirectMirOwnedHeldReleasesWithdraw(
+        plan, holders, fresh_returns, members.operations, result_parameter_ordinals, preserving, contextual_exits,
+        modes, local_recipes, transferred);
     return DirectMirOwnedLocalLifetimeFact(refusal, plan.digest, modes, fresh_returns,
         transferred, local_recipes, return_clones, payload_enum_parameters.consuming,
         payload_enum_parameters.recipes, formal_exit_retirements, returning_rebinds,
-        members, contextual_exits, release, exit_kept);
+        members, array_exits, release, exit_kept);
 }

@@ -20,10 +20,15 @@ func DirectMirArrayStringElementRead(
 ) -> Bool {
     if node < 0 || node >= ArrayLength(expressions.node_kinds) { return false; }
     let kind: Int = expressions.node_kinds[node];
-    let text: Bool = expressions.node_types[node] == "String";
-    if !formal && text && kind == DirectMirScalarProgramExprLocal() { return expressions.node_local_rows[node] == row; }
+    // ToString of a String is its operand.
+    if kind == DirectMirScalarProgramExprToStringString() {
+        return DirectMirArrayStringElementRead(expressions, expressions.node_lefts[node], row, formal);
+    }
+    if kind == DirectMirScalarProgramExprLocal() {
+        return !formal && expressions.node_local_rows[node] == row && expressions.node_types[node] == "String";
+    }
     if kind != DirectMirScalarProgramExprArrayStringIndex() && kind != DirectMirScalarProgramExprSliceStringIndex() &&
-        !(formal && text && kind == DirectMirScalarProgramExprLogicalRecordMember()) { return false; }
+        !(formal && kind == DirectMirScalarProgramExprLogicalRecordMember() && expressions.node_types[node] == "String") { return false; }
     var source: Int = expressions.node_lefts[node];
     while source >= 0 && source < ArrayLength(expressions.node_kinds) &&
             (DirectMirScalarProgramArrayTransformNodeReady(expressions, source) || (formal &&
@@ -53,6 +58,9 @@ func DirectMirArrayStringElementLoanLeavesStatement(
     let root: Int = expressions.graph_roots[graph];
     if !observed_root && DirectMirArrayStringElementRead(expressions, root, row, formal) { return true; }
     var node: Int = start;
+    while node < end && !DirectMirArrayStringElementRead(expressions, node, row, formal) { node = node + 1; }
+    if node >= end { return false; }
+    node = start;
     while node < end {
         let kind: Int = expressions.node_kinds[node];
         let observer: Bool = kind == DirectMirScalarProgramExprStringLength() ||
@@ -64,6 +72,8 @@ func DirectMirArrayStringElementLoanLeavesStatement(
             kind == DirectMirScalarProgramExprLessEqualString() ||
             kind == DirectMirScalarProgramExprGreaterString() ||
             kind == DirectMirScalarProgramExprGreaterEqualString() ||
+            kind == DirectMirScalarProgramExprToStringString() ||
+            kind == DirectMirScalarProgramExprRegionConcatString() ||
             DirectMirScalarProgramFreshStringExpressionKind(kind);
         let arguments: DirectMirScalarProgramArgumentView =
             DirectMirScalarProgramArgumentViewFromNode(expressions, node);

@@ -1,0 +1,272 @@
+// A release is withdrawn when another place still names the storage: the
+// value left the routine, or a place that survives a loop pass holds what
+// the next pass replaces. The withdrawn storage is not released at all.
+import "owned_storage_holder_owner.pgy";
+import "owned_storage_growth_owner.pgy";
+import "owned_member_replacement_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_array_string_cleanup_policy_owner.pgy";
+
+// Block walks of one judgement, reused between locals.
+struct DirectMirOwnedHeldWalks {
+    var operation_blocks: Array<Int>;
+    // Per block: whether a path leads back to it, or -1 before it is asked.
+    var cyclic: Array<Int>;
+    var seen_blocks: Array<Int>;
+    var seen_nodes: Array<Int>;
+    var walk: Int;
+}
+
+func DirectMirOwnedHeldWalksFor(ref plan: DirectMirScalarCfgGraphPlan) -> DirectMirOwnedHeldWalks {
+    var walks: DirectMirOwnedHeldWalks = DirectMirOwnedHeldWalks([], [], [], [], 0);
+    var row: Int = 0;
+    while row < ArrayLength(plan.operation_kinds) { ArrayPush(walks.operation_blocks, -1); row = row + 1; }
+    row = 0;
+    while row <= DirectMirOwnedHolderOutside(plan) { ArrayPush(walks.seen_nodes, 0); row = row + 1; }
+    var block: Int = 0;
+    while block < ArrayLength(plan.block_operation_starts) {
+        ArrayPush(walks.cyclic, -1); ArrayPush(walks.seen_blocks, 0);
+        row = plan.block_operation_starts[block];
+        let end: Int = row + plan.block_operation_counts[block];
+        while row < end { ArraySet(walks.operation_blocks, row, block); row = row + 1; }
+        block = block + 1;
+    }
+    return walks;
+}
+
+// Whether a path from `home` returns to it without entering `avoided`.
+func DirectMirOwnedHeldPassRepeats(ref plan: DirectMirScalarCfgGraphPlan, inout walks: DirectMirOwnedHeldWalks,
+    home: Int, avoided: Int) -> Bool {
+    if home == avoided || walks.cyclic[home] == 0 { return false; }
+    if avoided < 0 && walks.cyclic[home] == 1 { return true; }
+    walks.walk = walks.walk + 1;
+    var pending: Array<Int> = [plan.block_succ_true[home], plan.block_succ_false[home]];
+    var row: Int = 0;
+    while row < ArrayLength(pending) {
+        let block: Int = pending[row];
+        row = row + 1;
+        if block == home {
+            if avoided < 0 { ArraySet(walks.cyclic, home, 1); }
+            return true;
+        }
+        if block < 0 || block == avoided || walks.seen_blocks[block] == walks.walk { continue; }
+        ArraySet(walks.seen_blocks, block, walks.walk);
+        ArrayPush(pending, plan.block_succ_true[block]); ArrayPush(pending, plan.block_succ_false[block]);
+    }
+    if avoided < 0 { ArraySet(walks.cyclic, home, 0); }
+    return false;
+}
+
+// Every node whose storage a sink may name.
+func DirectMirOwnedHeldReach(ref holders: DirectMirOwnedHolders, ref cuts: Array<Bool>, sink: Int, inout held: Array<Bool>) -> Void {
+    var pending: Array<Int> = [sink];
+    var row: Int = 0;
+    while row < ArrayLength(pending) {
+        var edge: Int = holders.firsts_in[pending[row]];
+        while edge >= 0 {
+            if !held[holders.sources[edge]] && DirectMirOwnedHeldEdgeOpen(holders, cuts, edge) {
+                ArraySet(held, holders.sources[edge], true); ArrayPush(pending, holders.sources[edge]);
+            }
+            edge = holders.nexts_in[edge];
+        }
+        edge = holders.firsts_out[pending[row]];
+        while edge >= 0 {
+            if !held[holders.targets[edge]] &&
+                DirectMirOwnedHolderShares(holders, edge) && DirectMirOwnedHeldEdgeOpen(holders, cuts, edge) {
+                ArraySet(held, holders.targets[edge], true); ArrayPush(pending, holders.targets[edge]);
+            }
+            edge = holders.nexts_out[edge];
+        }
+        row = row + 1;
+    }
+}
+
+// The locals no result may take, because a place outside the routine other
+// than its return may name their storage.
+func DirectMirOwnedHeldOutside(ref plan: DirectMirScalarCfgGraphPlan, ref holders: DirectMirOwnedHolders,
+    ref blocked: Array<Bool>) -> Array<Bool> {
+    let unknown: Array<Bool> = [];
+    let cuts: Array<Bool> = DirectMirOwnedHeldCuts(plan, unknown);
+    var held: Array<Bool> = [];
+    var node: Int = 0;
+    while node < ArrayLength(holders.firsts_in) { ArrayPush(held, false); node = node + 1; }
+    DirectMirOwnedHeldReach(holders, cuts, DirectMirOwnedHolderOutside(plan), held);
+    var withheld: Array<Bool> = [];
+    var local_row: Int = 0;
+    while local_row < ArrayLength(blocked) {
+        ArrayPush(withheld, blocked[local_row] || held[holders.local_nodes[local_row]]);
+        local_row = local_row + 1;
+    }
+    return withheld;
+}
+
+// Whether a place that keeps this local's storage survives the pass that
+// defines the local again. Such a place is declared outside the loop, so
+// some path around the loop does not declare it anew.
+func DirectMirOwnedHeldAcrossPass(ref plan: DirectMirScalarCfgGraphPlan, ref holders: DirectMirOwnedHolders,
+    ref cuts: Array<Bool>, inout walks: DirectMirOwnedHeldWalks, local_row: Int) -> Bool {
+    if holders.births[local_row] < 0 || holders.firsts_out[local_row] < 0 { return false; }
+    let home: Int = walks.operation_blocks[holders.births[local_row]];
+    if !DirectMirOwnedHeldPassRepeats(plan, walks, home, -1) { return false; }
+    let mark: Int = walks.walk + 1;
+    walks.walk = mark;
+    var pending: Array<Int> = [local_row];
+    ArraySet(walks.seen_nodes, local_row, mark);
+    var row: Int = 0;
+    while row < ArrayLength(pending) {
+        let node: Int = pending[row];
+        row = row + 1;
+        if node >= DirectMirOwnedHolderReturn(plan) { continue; }
+        if node != local_row {
+            if node >= ArrayLength(plan.local_types) { return true; }
+            // A match arm binds its payload anew each time it is entered.
+            if holders.births[node] >= 0 && DirectMirOwnedHeldPassRepeats(
+                    plan, walks, home, walks.operation_blocks[holders.births[node]]) { return true; }
+        }
+        var edge: Int = holders.firsts_out[node];
+        while edge >= 0 {
+            let target: Int = holders.targets[edge];
+            if walks.seen_nodes[target] != mark && DirectMirOwnedHeldEdgeOpen(holders, cuts, edge) {
+                ArraySet(walks.seen_nodes, target, mark); ArrayPush(pending, target);
+            }
+            edge = holders.nexts_out[edge];
+        }
+        edge = holders.firsts_in[node];
+        while edge >= 0 {
+            let source: Int = holders.sources[edge];
+            if walks.seen_nodes[source] != mark && DirectMirOwnedHolderShares(holders, edge) &&
+                DirectMirOwnedHeldEdgeOpen(holders, cuts, edge) {
+                ArraySet(walks.seen_nodes, source, mark); ArrayPush(pending, source);
+            }
+            edge = holders.nexts_in[edge];
+        }
+    }
+    return false;
+}
+
+// Whether a place other than the local itself lets its storage leave. The
+// lifetime already knows on which paths the local is handed over whole.
+func DirectMirOwnedHeldByAnother(ref plan: DirectMirScalarCfgGraphPlan, ref holders: DirectMirOwnedHolders,
+    ref cuts: Array<Bool>, ref outside: Array<Bool>, local_row: Int) -> Bool {
+    let sink: Int = DirectMirOwnedHolderOutside(plan);
+    var edge: Int = holders.firsts_out[local_row];
+    while edge >= 0 {
+        let target: Int = holders.targets[edge];
+        if DirectMirOwnedHeldEdgeOpen(holders, cuts, edge) && holders.exits[edge] != 0 - 2 &&
+            (target == sink || outside[target]) { return true; }
+        edge = holders.nexts_out[edge];
+    }
+    edge = holders.firsts_in[local_row];
+    while edge >= 0 {
+        if outside[holders.sources[edge]] && DirectMirOwnedHolderShares(holders, edge) &&
+            DirectMirOwnedHeldEdgeOpen(holders, cuts, edge) { return true; }
+        edge = holders.nexts_in[edge];
+    }
+    return false;
+}
+
+// Whether the value this exit returns names the local's storage. An Array
+// release stays at the exits whose value does not.
+func DirectMirOwnedHeldByExit(ref plan: DirectMirScalarCfgGraphPlan, ref holders: DirectMirOwnedHolders,
+    ref cuts: Array<Bool>, inout walks: DirectMirOwnedHeldWalks, local_row: Int, block: Int) -> Bool {
+    walks.walk = walks.walk + 1;
+    var pending: Array<Int> = [local_row];
+    ArraySet(walks.seen_nodes, local_row, walks.walk);
+    var row: Int = 0;
+    while row < ArrayLength(pending) {
+        var edge: Int = holders.firsts_out[pending[row]];
+        while edge >= 0 {
+            let target: Int = holders.targets[edge];
+            if DirectMirOwnedHeldEdgeOpen(holders, cuts, edge) {
+                if target == DirectMirOwnedHolderReturn(plan) && holders.exits[edge] == block { return true; }
+                if walks.seen_nodes[target] != walks.walk {
+                    ArraySet(walks.seen_nodes, target, walks.walk); ArrayPush(pending, target);
+                }
+            }
+            edge = holders.nexts_out[edge];
+        }
+        row = row + 1;
+    }
+    return false;
+}
+
+func DirectMirOwnedHeldWithdraw(inout modes: Array<Int>, inout recipes: Array<Int>, inout transferred: Array<Bool>, local_row: Int) -> Void {
+    if modes[local_row] <= 0 && recipes[local_row] < 0 { return; }
+    ArraySet(modes, local_row, 0); ArraySet(recipes, local_row, -1); ArraySet(transferred, local_row, true);
+}
+
+// Withdraws the releases of stale storage, of held storage, and of every
+// record or call result whose own release would end held storage. Returns the
+// Array exits that stay.
+func DirectMirOwnedHeldReleasesWithdraw(ref plan: DirectMirScalarCfgGraphPlan, ref holders: DirectMirOwnedHolders,
+    ref fresh_returns: Array<Bool>, ref replacements: Array<DirectMirOwnedMemberReplacement>,
+    ref result_parameters: Array<Int>, ref preserving: HashMap<String, Int>,
+    ref array_exits: DirectMirLocalArrayExitPlan, inout modes: Array<Int>, inout recipes: Array<Int>,
+    inout transferred: Array<Bool>) -> DirectMirLocalArrayExitPlan {
+    let cuts: Array<Bool> = DirectMirOwnedHeldCuts(plan, fresh_returns);
+    var walks: DirectMirOwnedHeldWalks = DirectMirOwnedHeldWalksFor(plan);
+    var outside: Array<Bool> = [];
+    var held: Array<Bool> = [];
+    var node: Int = 0;
+    while node < ArrayLength(holders.firsts_in) { ArrayPush(outside, false); ArrayPush(held, false); node = node + 1; }
+    DirectMirOwnedHeldReach(holders, cuts, DirectMirOwnedHolderOutside(plan), outside);
+    DirectMirOwnedHeldReach(holders, cuts, DirectMirOwnedHolderReturn(plan), held);
+    var pending: Array<Int> = [];
+    // Locals whose storage no exit of the routine may end.
+    var ended: Array<Bool> = [];
+    var local_row: Int = 0;
+    while local_row < ArrayLength(modes) {
+        if holders.local_nodes[local_row] == local_row {
+            ArrayPush(ended, DirectMirOwnedHeldAcrossPass(plan, holders, cuts, walks, local_row));
+            if outside[local_row] || ended[local_row] { ArraySet(held, local_row, true); }
+            if held[local_row] { ArrayPush(pending, local_row); }
+        } else { ArrayPush(ended, false); }
+        local_row = local_row + 1;
+    }
+    // The place that grew stale storage releases the new backing, so what
+    // took the stale value is not withheld with it.
+    let stale: Array<Bool> = DirectMirOwnedGrownStale(plan, holders, cuts, result_parameters, preserving);
+    local_row = 0;
+    while local_row < ArrayLength(modes) {
+        if stale[local_row] {
+            ArraySet(ended, local_row, true);
+            if !held[local_row] { DirectMirOwnedHeldWithdraw(modes, recipes, transferred, local_row); }
+        }
+        local_row = local_row + 1;
+    }
+    var row: Int = 0;
+    while row < ArrayLength(pending) {
+        var edge: Int = holders.firsts_out[pending[row]];
+        while edge >= 0 {
+            let taker: Int = holders.targets[edge];
+            if taker < ArrayLength(modes) && !held[taker] && recipes[taker] >= 0 && !holders.stored[edge] &&
+                DirectMirOwnedHeldEdgeOpen(holders, cuts, edge) {
+                ArraySet(held, taker, true); ArrayPush(pending, taker);
+            }
+            edge = holders.nexts_out[edge];
+        }
+        local_row = pending[row];
+        DirectMirOwnedHeldWithdraw(modes, recipes, transferred, local_row);
+        row = row + 1;
+    }
+    var starts: Array<Int> = [];
+    var bindings: Array<Int> = [];
+    var kept_recipes: Array<Int> = [];
+    var block: Int = 0;
+    while block + 1 < ArrayLength(array_exits.starts) {
+        ArrayPush(starts, ArrayLength(bindings));
+        var exit: Int = array_exits.starts[block];
+        while exit < array_exits.starts[block + 1] {
+            let binding: Int = array_exits.bindings[exit];
+            // A replaced field leaves its old value in the local it came from.
+            if DirectMirOwnedMemberReplacementTransfer(replacements, binding) >= 0 || (!ended[binding] &&
+                !DirectMirOwnedHeldByAnother(plan, holders, cuts, outside, binding) &&
+                (!held[binding] || !DirectMirOwnedHeldByExit(plan, holders, cuts, walks, binding, block))) {
+                ArrayPush(bindings, binding); ArrayPush(kept_recipes, array_exits.recipes[exit]);
+            }
+            exit = exit + 1;
+        }
+        block = block + 1;
+    }
+    ArrayPush(starts, ArrayLength(bindings));
+    return DirectMirLocalArrayExitPlan(starts, bindings, kept_recipes);
+}
