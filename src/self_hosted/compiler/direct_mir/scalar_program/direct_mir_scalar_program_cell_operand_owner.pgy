@@ -26,9 +26,43 @@ func DirectMirScalarProgramCellDefaultLiteral(
     return literal;
 }
 
-// The row holding the value a constructor or a binding takes from `source_row`:
-// a fresh copy when that row names a vessel, else the row itself. -1 when the
-// vessel has no copy.
+// The declared default of the shared field at `field`; not valid when it has none.
+func DirectMirScalarProgramCellDefaultPlan(
+    ref fact: DirectMirScalarProgramLogicalRecordFact, field: Int
+) -> DirectMirScalarProgramLogicalRecordClonePlan {
+    let literal: DirectMirScalarProgramExpressionKindFact = DirectMirScalarProgramCellDefaultLiteral(
+        fact, fact.identity_cells.field_types[field], fact.identity_cells.field_defaults[field]);
+    return DirectMirScalarProgramLogicalRecordLiteralPlan(
+        literal.valid && fact.identity_cells.field_kinds[field] == NominalFieldKindSharedField(),
+        literal.kind, field, literal.literal);
+}
+
+// The explicit Clone of a `type_name` value; not valid when it has no copy.
+func DirectMirScalarProgramExplicitClonePlan(
+    ref signatures: SemanticBuiltinSignatureTable,
+    ref fact: DirectMirScalarProgramLogicalRecordFact,
+    ref referenced_enum: DirectMirScalarProgramReferencedEnumFact, type_name: String
+) -> DirectMirScalarProgramLogicalRecordClonePlan {
+    let named: DirectMirScalarProgramBuiltinSignatureFact =
+        DirectMirScalarProgramBuiltinSignatureFactFromName(signatures, "Clone");
+    if !named.valid || !DirectMirScalarProgramLogicalRecordCloneReady(named, fact, referenced_enum, type_name, 0) {
+        return DirectMirScalarProgramLogicalRecordLiteralPlan(false, -1, -1, "");
+    }
+    return DirectMirScalarProgramLogicalRecordClonePlanFor(named, fact, referenced_enum, type_name);
+}
+
+// True when a constructor or a binding takes a copy of the value at `row`:
+// the row names a vessel.
+func DirectMirScalarProgramVesselNamed(
+    ref fact: DirectMirScalarProgramLogicalRecordFact, kind: Int, type_name: String
+) -> Bool {
+    return kind != DirectMirScalarProgramExprIdentityCellConstructor() &&
+        DirectMirIdentityCellVessel(fact.identity_cells, type_name);
+}
+
+// The row holding the value a binding takes from `source_row`: a fresh copy
+// when that row names a vessel, else the row itself. -1 when the vessel has
+// no copy.
 func DirectMirScalarProgramVesselTaken(
     inout kinds: Array<Int>, inout types: Array<String>,
     inout lefts: Array<Int>, inout rights: Array<Int>,
@@ -40,16 +74,15 @@ func DirectMirScalarProgramVesselTaken(
     ref fact: DirectMirScalarProgramLogicalRecordFact,
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact, source_row: Int
 ) -> Int {
-    if source_row < 0 || kinds[source_row] == DirectMirScalarProgramExprIdentityCellConstructor() ||
-        !DirectMirIdentityCellVessel(fact.identity_cells, types[source_row]) { return source_row; }
-    let named: DirectMirScalarProgramBuiltinSignatureFact =
-        DirectMirScalarProgramBuiltinSignatureFactFromName(signatures, "Clone");
+    if source_row < 0 { return source_row; }
     let taken_type: String = Concat("", types[source_row]);
-    if !DirectMirScalarProgramLogicalRecordClonePlace(kinds, lefts, rights, source_row) ||
-        !DirectMirScalarProgramLogicalRecordCloneReady(named, fact, referenced_enum, taken_type, 0) ||
-        !DirectMirScalarProgramLogicalRecordCloneAppendTo(kinds, types, lefts, rights, local_rows, params,
-            member_ordinals, literals, callable_rows, runtime_call_abi_ids, nary_operands, named, fact,
-            referenced_enum, taken_type, source_row) { return -1; }
+    if !DirectMirScalarProgramVesselNamed(fact, kinds[source_row], taken_type) { return source_row; }
+    if !DirectMirScalarProgramLogicalRecordClonePlace(kinds, lefts, rights, source_row) { return -1; }
+    let plan: DirectMirScalarProgramLogicalRecordClonePlan =
+        DirectMirScalarProgramExplicitClonePlan(signatures, fact, referenced_enum, taken_type);
+    if !DirectMirScalarProgramLogicalRecordCloneAppendTo(kinds, types, lefts, rights, local_rows, params,
+            member_ordinals, literals, callable_rows, runtime_call_abi_ids, nary_operands, fact, plan,
+            taken_type, source_row) { return -1; }
     return ArrayLength(kinds) - 1;
 }
 
@@ -72,22 +105,27 @@ func DirectMirScalarProgramCellOperandsTaken(
     var next: Int = 0;
     var ordinal: Int = 0;
     while ordinal < fact.identity_cells.field_counts[cell] {
+        let field: Int = fact.identity_cells.field_starts[cell] + ordinal;
+        var source: Int = -1;
         if next < ArrayLength(arguments) &&
             DirectMirIdentityCellConstructorFieldIsArgument(fact.identity_cells, cell, ordinal) {
-            let taken: Int = DirectMirScalarProgramVesselTaken(kinds, types, lefts, rights, local_rows, params,
-                member_ordinals, literals, callable_rows, runtime_call_abi_ids, nary_operands,
-                signatures, fact, referenced_enum, arguments[next]);
-            if taken < 0 { return refused; }
-            ArrayPush(operands, taken);
+            source = arguments[next];
             next = next + 1;
-        } else if DirectMirIdentityCellConstructorFieldIsOperand(fact.identity_cells, cell, ordinal) {
-            let field: Int = fact.identity_cells.field_starts[cell] + ordinal;
-            let literal: DirectMirScalarProgramExpressionKindFact = DirectMirScalarProgramCellDefaultLiteral(
-                fact, fact.identity_cells.field_types[field], fact.identity_cells.field_defaults[field]);
-            if fact.identity_cells.field_kinds[field] != NominalFieldKindSharedField() || !literal.valid { return refused; }
-            DirectMirScalarProgramAppendExpressionNode(kinds, types, lefts, rights, local_rows, params,
-                member_ordinals, literals, callable_rows, runtime_call_abi_ids, literal.kind,
-                Concat("", literal.type_name), -1, -1, -1, -1, -1, Concat("", literal.literal), -1, -1);
+            if source < 0 { return refused; }
+        }
+        if source >= 0 && !DirectMirScalarProgramVesselNamed(fact, kinds[source], Concat("", types[source])) {
+            ArrayPush(operands, source);
+        } else if source >= 0 || DirectMirIdentityCellConstructorFieldIsOperand(fact.identity_cells, cell, ordinal) {
+            var plan: DirectMirScalarProgramLogicalRecordClonePlan = DirectMirScalarProgramCellDefaultPlan(fact, field);
+            var taken_type: String = "";
+            if source >= 0 {
+                if !DirectMirScalarProgramLogicalRecordClonePlace(kinds, lefts, rights, source) { return refused; }
+                taken_type = Concat("", types[source]);
+                plan = DirectMirScalarProgramExplicitClonePlan(signatures, fact, referenced_enum, taken_type);
+            }
+            if !DirectMirScalarProgramLogicalRecordCloneAppendTo(kinds, types, lefts, rights, local_rows, params,
+                    member_ordinals, literals, callable_rows, runtime_call_abi_ids, nary_operands, fact, plan,
+                    taken_type, source) { return refused; }
             ArrayPush(operands, ArrayLength(kinds) - 1);
         }
         ordinal = ordinal + 1;
