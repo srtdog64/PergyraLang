@@ -5,6 +5,7 @@ import "direct_mir_identity_cell_projection_owner.pgy";
 import "direct_mir_identity_cell_state_emission_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_c_payload_enum_option_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_llvm_payload_enum_option_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_unwrap_panic_owner.pgy";
 
 func DirectMirIdentityCellCTargetPreamble(
     ref plan: DirectMirScalarCfgGraphPlan,
@@ -12,7 +13,7 @@ func DirectMirIdentityCellCTargetPreamble(
 ) -> String {
     let option_rows: Array<Int> = DirectMirIdentityCellOptionSnapshotRows(plan);
     return DirectMirScalarProgramCPayloadEnumOptionPreamble(
-            plan.program.referenced_enum, target) +
+            plan.program.referenced_enum, target, DirectMirScalarProgramUnwrapReached(plan.program.expressions)) +
         DirectMirIdentityCellPreamble(
             plan.program.logical_record,
             plan.program.referenced_enum, false) +

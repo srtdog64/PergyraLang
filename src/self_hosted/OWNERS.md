@@ -3873,6 +3873,9 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_wrapper_parameter_abi_owner.pgy`
   -- layout rows of the `Option<Bool>`, `Result<Int>` and `Result<Bool>`
   values a routine takes.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_unwrap_panic_owner.pgy`
+  -- which expressions can fail an unwrap, and the runtime panic the C
+  projection reports there.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_tagged_wrapper_type_owner.pgy`,
   `direct_mir_scalar_program_tagged_wrapper_builtin_signature_owner.pgy`,
   `direct_mir_scalar_program_tagged_wrapper_read_owner.pgy`, and

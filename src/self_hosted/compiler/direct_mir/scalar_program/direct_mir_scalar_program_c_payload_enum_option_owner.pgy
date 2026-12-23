@@ -1,5 +1,6 @@
 // C representation and expressions for Option<payload-enum> values.
 
+import "direct_mir_scalar_program_unwrap_panic_owner.pgy";
 import "direct_mir_scalar_program_payload_enum_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_payload_enum_option_type_owner.pgy";
 import "direct_mir_scalar_program_option_enum_clone_plan_owner.pgy";
@@ -37,7 +38,7 @@ func DirectMirScalarProgramCPayloadEnumOptionExpression(
 
 func DirectMirScalarProgramCPayloadEnumOptionPreamble(
     ref fact: DirectMirScalarProgramReferencedEnumFact,
-    ref target: CompilerTargetProjectionFact
+    ref target: CompilerTargetProjectionFact, unwraps: Bool
 ) -> String {
     if !DirectMirScalarProgramReferencedEnumFactReady(fact) ||
         !CompilerTargetProjectionFactReadyFor(
@@ -63,7 +64,7 @@ func DirectMirScalarProgramCPayloadEnumOptionPreamble(
                 " value) { return value.is_some; }\n";
             output = output + "static inline " + payload + " " + t +
                 "_unwrap(" + t +
-                " value) { if (!value.is_some) abort(); return value.value; }\n";
+                " value) { if (!value.is_some) { " + DirectMirScalarProgramCUnwrapStop(unwraps, "OPTION_UNWRAP_NONE") + " } return value.value; }\n";
         }
         row = row + 1;
     }

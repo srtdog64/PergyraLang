@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
-# A failed unwrap on the default LLVM route reports the runtime panic.
-# The direct-MIR LLVM helpers for UnwrapOption, Unwrap and UnwrapErr called
-# @abort directly, so the program died with no panic line where native C
-# prints `[PGY PANIC] ... class=internal-invariant reason=...` (red-team audit
-# M10). Each failed path now calls the registered runtime panic export.
-# - Every helper family the route lowers from source is exercised:
-#   Option<Int>, Option<Bool>, Option<String>, Option<record> and Unwrap on a
-#   Result<Int> Err. UnwrapErr is reached only through match lowering, after
-#   the tag test, so no source program can fail it.
-# - Native C is the oracle: the same exit status, class and reason.
-# - A failing unwrap helper is emitted only for a program that calls it.
+# A failed unwrap on the general LLVM and C routes reports the runtime panic.
+# The direct-MIR helpers for UnwrapOption, Unwrap and UnwrapErr called abort
+# directly, so the program died with no panic line, and on C without the
+# output printed before it, where native C prints
+# `[PGY PANIC] ... class=internal-invariant reason=...` (red-team audit M10).
+# Each failed path now reports through the runtime panic contract.
+# - Every helper family the routes lower from source is exercised: Option<Int>,
+#   Option<Bool>, Option<String>, Option<record>, Option<Float>, Unwrap on a
+#   Result<Int> and on a Result<Int, E>, and UnwrapErr on a Result<Int, E>.
+# - Native C is the oracle: the same exit status, output, class and reason.
+# - A program that never unwraps needs neither the panic export nor the
+#   runtime header.
 set -euo pipefail
 
 # The default legs are the self-hosted front end; an exported
@@ -51,7 +52,10 @@ EOF
 write_case option-int "Option<Int>" "Some(5)" "None" "Log(UnwrapOption(picked));"
 write_case option-bool "Option<Bool>" "Some(true)" "None" "Log(UnwrapOption(picked));"
 write_case option-string "Option<String>" 'Some("five")' "None" "Log(UnwrapOption(picked));"
+write_case option-float "Option<Float>" "Some(5.5)" "None" "Log(UnwrapOption(picked));"
 write_case result-err "Result<Int>" "Ok(5)" 'Err("bad")' "Log(Unwrap(picked));"
+write_case result-named-err "Result<Int, String>" "Ok(5)" 'Err("bad")' "Log(Unwrap(picked));"
+write_case result-named-ok "Result<Int, String>" 'Err("bad")' "Ok(5)" "Log(UnwrapErr(picked));"
 cat >"$WORK_DIR/option-record.pgy" <<'EOF'
 struct Point {
     x: Int;
@@ -71,16 +75,23 @@ EOF
 
 # run_leg CASE LEG: compile, run, and record the panic line without its
 # file:line position, which names each leg's own runtime source.
-run_leg() {
-    local name="$1" leg="$2" flags=()
+build_leg() {
+    local name="$1" leg="$2" rel="$WORK_REL/$1-$2"
     case "$leg" in
-        native-c) flags=(--native-pipeline --backend=c) ;;
-        default-llvm) flags=(--backend=llvm) ;;
+        native-c) "$PGY" "$WORK_REL/$name.pgy" --native-pipeline --backend=c -o "$rel.exe" ;;
+        default-llvm) "$PGY" "$WORK_REL/$name.pgy" --backend=llvm -o "$rel.exe" ;;
+        general-c)
+            "$DRIVER" --emit-mir-json-verified "$WORK_REL/$name.pgy" -o "$rel.json" &&
+                "$DRIVER" --mir-json-backend=c "$rel.json" -o "$rel.c" &&
+                "${CC:-gcc}" -std=gnu11 -Isrc -Isrc/runtime "$rel.c" -o "$rel.exe" -lm ;;
         *) fail "unknown leg $leg" ;;
     esac
+}
+
+run_leg() {
+    local name="$1" leg="$2"
     local base="$WORK_DIR/$name-$leg"
-    (cd "$ROOT_DIR" && PGY_SELF_DRIVER_BIN="$DRIVER" \
-        "$PGY" "$WORK_REL/$name.pgy" "${flags[@]}" -o "$WORK_REL/$name-$leg.exe") \
+    (cd "$ROOT_DIR" && export PGY_SELF_DRIVER_BIN="$DRIVER" && build_leg "$name" "$leg") \
         >"$base.log" 2>&1 ||
         { cat "$base.log" >&2; fail "$leg did not compile $name"; }
     set +e
@@ -95,29 +106,35 @@ run_leg() {
 
 check_case() {
     local name="$1" reason="$2"
+    local oracle="$WORK_DIR/$name-native-c" route leg
     run_leg "$name" native-c
-    run_leg "$name" default-llvm
-    local oracle="$WORK_DIR/$name-native-c" leg="$WORK_DIR/$name-default-llvm"
     [[ "$(cat "$oracle.rc")" != 0 ]] || fail "native C did not stop on $name"
     grep -Fqx "[PGY PANIC] class=internal-invariant reason=$reason" "$oracle.panic" ||
         { cat "$oracle.err" >&2; fail "native C oracle reports another panic for $name"; }
-    cmp -s "$oracle.rc" "$leg.rc" ||
-        fail "default LLVM exit status $(cat "$leg.rc") differs from native C $(cat "$oracle.rc") on $name"
-    cmp -s "$oracle.panic" "$leg.panic" ||
-        { cat "$leg.err" >&2; fail "default LLVM does not report the runtime panic for $name"; }
-    cmp -s <(tr -d '\r' <"$oracle.out") <(tr -d '\r' <"$leg.out") ||
-        fail "default LLVM printed other output than native C before the panic on $name"
+    for route in default-llvm general-c; do
+        run_leg "$name" "$route"
+        leg="$WORK_DIR/$name-$route"
+        cmp -s "$oracle.rc" "$leg.rc" ||
+            fail "$route exit status $(cat "$leg.rc") differs from native C $(cat "$oracle.rc") on $name"
+        cmp -s "$oracle.panic" "$leg.panic" ||
+            { cat "$leg.err" >&2; fail "$route does not report the runtime panic for $name"; }
+        cmp -s <(tr -d '\r' <"$oracle.out") <(tr -d '\r' <"$leg.out") ||
+            fail "$route printed other output than native C before the panic on $name"
+    done
 }
 
 check_case option-int "Option unwrap on None value"
 check_case option-bool "Option unwrap on None value"
 check_case option-string "Option unwrap on None value"
 check_case option-record "Option unwrap on None value"
+check_case option-float "Option unwrap on None value"
 check_case result-err "Result unwrap on Err value"
+check_case result-named-err "Result unwrap on Err value"
+check_case result-named-ok "Result unwrap_err on Ok value"
 
-# A program that has Options, a Result and a record but never unwraps gets no
-# failing unwrap helper, so its IR does not reference the runtime panic export
-# and still links without the runtime object.
+# A program that has Options and a record but never unwraps gets no failing
+# unwrap helper in its IR, which still links without the runtime object, and
+# its C compiles without the runtime headers.
 cat >"$WORK_DIR/no-unwrap.pgy" <<'EOF'
 struct Point {
     x: Int;
@@ -146,4 +163,13 @@ if grep -Fq "pgy_runtime_panic_internal_invariant_export" "$WORK_DIR/no-unwrap.l
     fail "unwrap-free program references the runtime panic export"
 fi
 
-echo "[$LABEL] five failed unwraps report native C's runtime panic class and reason on the default LLVM route, and an unwrap-free program carries no panic reference: PASS"
+(cd "$ROOT_DIR" &&
+    "$DRIVER" --emit-mir-json-verified "$WORK_REL/no-unwrap.pgy" -o "$WORK_REL/no-unwrap.json" &&
+    "$DRIVER" --mir-json-backend=c "$WORK_REL/no-unwrap.json" -o "$WORK_REL/no-unwrap.c" &&
+    "${CC:-gcc}" -std=gnu11 "$WORK_REL/no-unwrap.c" -o "$WORK_REL/no-unwrap.exe") \
+    >"$WORK_DIR/no-unwrap-c.log" 2>&1 ||
+    { cat "$WORK_DIR/no-unwrap-c.log" >&2; fail "the unwrap-free program's C needs a runtime header"; }
+[[ "$("$WORK_DIR/no-unwrap.exe" | tr -d '\r' | tr '\n' ' ')" == "true false " ]] ||
+    fail "the unwrap-free program's C printed other output"
+
+echo "[$LABEL] eight failed unwraps report native C's output, runtime panic class and reason on the general LLVM and C routes, and an unwrap-free program needs no runtime: PASS"

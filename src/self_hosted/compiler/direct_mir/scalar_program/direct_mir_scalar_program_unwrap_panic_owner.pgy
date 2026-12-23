@@ -1,0 +1,41 @@
+// Which expressions can fail an unwrap, and how the C projection stops there.
+//
+// UnwrapOption on None, Unwrap on Err and UnwrapErr on Ok report the reason
+// the runtime panic contract names (pgy_runtime_panic_contract.h) and keep
+// the output printed so far, on both routes. A program that never unwraps
+// needs no runtime header: its helpers are not called.
+
+import "direct_mir_scalar_program_expression_kind_query_owner.pgy";
+import "direct_mir_scalar_program_option_int_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_option_bool_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_option_string_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_logical_record_option_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_payload_enum_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_result_int_expression_kind_owner.pgy";
+
+// Whether the program holds an expression whose helper carries a failing
+// unwrap path.
+func DirectMirScalarProgramUnwrapReached(ref expressions: DirectMirScalarProgramExpressionSet) -> Bool {
+    let kinds: Array<Int> = [DirectMirScalarProgramExprUnwrapOptionInt(), DirectMirScalarProgramExprUnwrapOptionBool(),
+        DirectMirScalarProgramExprUnwrapOptionString(), DirectMirScalarProgramExprUnwrapOptionLogicalRecord(),
+        DirectMirScalarProgramExprUnwrapOptionPayloadEnum(), DirectMirScalarProgramExprTaggedVariantPayload(),
+        DirectMirScalarProgramExprUnwrapResultInt(), DirectMirScalarProgramExprUnwrapErrInt()];
+    var row: Int = 0;
+    while row < ArrayLength(kinds) {
+        if DirectMirScalarProgramExpressionContainsKind(expressions, kinds[row]) { return true; }
+        row = row + 1;
+    }
+    return false;
+}
+
+func DirectMirScalarProgramCUnwrapPanicHeader(unwraps: Bool) -> String {
+    if unwraps { return "#include \"pgy_runtime_panic_contract.h\"\n"; }
+    return "";
+}
+
+// The statement a failed unwrap runs. `reason` is the last part of the
+// contract's PGY_RUNTIME_PANIC_REASON_ name.
+func DirectMirScalarProgramCUnwrapStop(unwraps: Bool, reason: String) -> String {
+    if !unwraps { return "abort();"; }
+    return "PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_INTERNAL_INVARIANT, PGY_RUNTIME_PANIC_REASON_" + reason + ");";
+}

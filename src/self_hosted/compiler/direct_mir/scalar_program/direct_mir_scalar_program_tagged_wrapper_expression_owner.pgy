@@ -13,7 +13,7 @@ func DirectMirScalarProgramCTaggedReadName(row: Int, ordinal: Int, or_else: Bool
 }
 
 // The two reads of each variant with a payload of wrapper `row`.
-func DirectMirScalarProgramCTaggedReads(ref enums: DirectMirScalarProgramReferencedEnumFact, row: Int, ref payload_types: Array<String>) -> String {
+func DirectMirScalarProgramCTaggedReads(ref enums: DirectMirScalarProgramReferencedEnumFact, row: Int, ref payload_types: Array<String>, unwraps: Bool) -> String {
     if enums.declaration_rows[row] >= 0 { return ""; }
     let t: String = DirectMirScalarProgramCPayloadEnumTypeNameAt(row);
     var output: String = "";
@@ -23,8 +23,11 @@ func DirectMirScalarProgramCTaggedReads(ref enums: DirectMirScalarProgramReferen
             let payload: String = payload_types[ordinal];
             let field: String = "value." + DirectMirScalarProgramCPayloadEnumVariantFieldName(ordinal) + "._0";
             let held: String = "value.tag == (" + DirectMirScalarProgramCPayloadEnumTagTypeNameAt(row) + ") " + ToString(ordinal);
+            var reason: String = "RESULT_UNWRAP_ERR";
+            if IsOptionType(enums.names[row]) { reason = "OPTION_UNWRAP_NONE"; }
+            else if ordinal == 1 { reason = "RESULT_UNWRAP_ERR_ON_OK"; }
             output = output + "static inline " + payload + " " + DirectMirScalarProgramCTaggedReadName(row, ordinal, false) +
-                "(" + t + " value) { if (!(" + held + ")) abort(); return " + field + "; }\n";
+                "(" + t + " value) { if (!(" + held + ")) { " + DirectMirScalarProgramCUnwrapStop(unwraps, reason) + " } return " + field + "; }\n";
             output = output + "static inline " + payload + " " + DirectMirScalarProgramCTaggedReadName(row, ordinal, true) +
                 "(" + t + " value, " + payload + " fallback) { return " + held + " ? " + field + " : fallback; }\n";
         }

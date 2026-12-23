@@ -113,7 +113,8 @@ func DirectMirScalarCfgEmitProgramC(
         plan.program.array_string_abi, target, array_string_projection));
     TextBuilderAppend(output, DirectMirScalarProgramCSlicePreamble(
         plan.program.expressions, plan.program.array_string_abi, array_string_projection));
-    TextBuilderAppend(output, DirectMirScalarProgramCOptionResultPreamble(plan, target));
+    let unwraps: Bool = DirectMirScalarProgramUnwrapReached(plan.program.expressions);
+    TextBuilderAppend(output, DirectMirScalarProgramCUnwrapPanicHeader(unwraps) + DirectMirScalarProgramCOptionResultPreamble(plan, target));
     let array_uses: Array<Bool> = DirectMirScalarProgramLogicalRecordArrayUses(
         plan.program.logical_record, plan.routines.parameter_types, plan.routines.return_types,
         plan.local_types, plan.program.expressions.node_types);
@@ -122,12 +123,12 @@ func DirectMirScalarCfgEmitProgramC(
         plan.program.logical_record, target));
     TextBuilderAppend(output,
         DirectMirScalarProgramCLogicalRecordOptionPreamble(
-            plan.program.logical_record, target));
+            plan.program.logical_record, target, unwraps));
     TextBuilderAppend(output, DirectMirScalarProgramCLogicalRecordArrayPreamble(plan, array_uses, target));
     TextBuilderAppend(output, DirectMirScalarProgramCPayloadEnumPreamble(
         plan.program.referenced_enum,
         plan.program.logical_record, plan.program.payload_free_enum,
-        plan.program.array_string_abi, array_string_projection, int_c_type));
+        plan.program.array_string_abi, array_string_projection, int_c_type, unwraps));
     TextBuilderAppend(output,
         DirectMirScalarCfgProgramCOpaqueReadonlyZonePreamble(
             plan.program.opaque_readonly_zones));

@@ -1,5 +1,6 @@
 // C projection for the sealed builtin scalar Result ABI family.
 
+import "direct_mir_scalar_program_unwrap_panic_owner.pgy";
 import "direct_mir_scalar_program_result_int_expression_kind_owner.pgy";
 import "../direct_mir_scalar_result_abi_owner.pgy";
 
@@ -47,7 +48,7 @@ func DirectMirScalarProgramCScalarResultExpression(
 
 func DirectMirScalarProgramCScalarResultPreambleForFact(
     ref fact: DirectMirScalarResultAbiFact,
-    ref target: CompilerTargetProjectionFact
+    ref target: CompilerTargetProjectionFact, unwraps: Bool
 ) -> String {
     if DirectMirScalarResultAbiFactCanonicalEmpty(fact) { return ""; }
     let projection: DirectMirScalarResultAbiProjection =
@@ -114,7 +115,7 @@ func DirectMirScalarProgramCScalarResultPreambleForFact(
     output = Concat(output, fact.tag_name);
     output = Concat(output, " != ");
     output = Concat(output, fact.ok_tag);
-    output = Concat(output, ") { abort(); } return value.");
+    output = output + ") { " + DirectMirScalarProgramCUnwrapStop(unwraps, "RESULT_UNWRAP_ERR") + " } return value.";
     output = Concat(output, fact.ok_name);
     output = Concat(output, "; }\nstatic char *");
     output = Concat(output, prefix);
@@ -124,7 +125,7 @@ func DirectMirScalarProgramCScalarResultPreambleForFact(
     output = Concat(output, fact.tag_name);
     output = Concat(output, " != ");
     output = Concat(output, fact.error_tag);
-    output = Concat(output, ") { abort(); } return value.");
+    output = output + ") { " + DirectMirScalarProgramCUnwrapStop(unwraps, "RESULT_UNWRAP_ERR_ON_OK") + " } return value.";
     output = Concat(output, fact.error_name);
     output = Concat(output, "; }\nstatic ");
     output = Concat(output, fact.inner_c_type);
@@ -146,12 +147,12 @@ func DirectMirScalarProgramCScalarResultPreambleForFact(
 
 func DirectMirScalarProgramCScalarResultPreamble(
     ref set: DirectMirScalarResultAbiSet,
-    ref target: CompilerTargetProjectionFact
+    ref target: CompilerTargetProjectionFact, unwraps: Bool
 ) -> String {
     var output: String = DirectMirScalarProgramCScalarResultPreambleForFact(
-        set.result_int, target);
+        set.result_int, target, unwraps);
     output = Concat(output,
         DirectMirScalarProgramCScalarResultPreambleForFact(
-            set.result_bool, target));
+            set.result_bool, target, unwraps));
     return output;
 }

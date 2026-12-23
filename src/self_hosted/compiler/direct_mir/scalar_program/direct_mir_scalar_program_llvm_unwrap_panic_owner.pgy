@@ -12,41 +12,23 @@
 
 import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir_scalar_program_llvm_slice_expression_owner.pgy";
-import "direct_mir_scalar_program_option_int_expression_kind_owner.pgy";
-import "direct_mir_scalar_program_option_bool_expression_kind_owner.pgy";
-import "direct_mir_scalar_program_option_string_expression_kind_owner.pgy";
-import "direct_mir_scalar_program_logical_record_option_expression_kind_owner.pgy";
-import "direct_mir_scalar_program_payload_enum_expression_kind_owner.pgy";
-import "direct_mir_scalar_program_result_int_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_unwrap_panic_owner.pgy";
 import "direct_mir_scalar_program_task_call_owner.pgy";
 
 func DirectMirScalarProgramLlvmInternalInvariantPanicFn() -> String {
     return "pgy_runtime_panic_internal_invariant_export";
 }
 
-// The expression kinds whose helpers carry a failing unwrap path. A preamble
-// emits such a helper only when the program has its kind, so an Option, a
-// Result or a record that is never unwrapped keeps its IR free of the export
-// and links without the runtime object.
-func DirectMirScalarProgramLlvmUnwrapPanicKinds() -> Array<Int> {
-    return [DirectMirScalarProgramExprUnwrapOptionInt(), DirectMirScalarProgramExprUnwrapOptionBool(),
-        DirectMirScalarProgramExprUnwrapOptionString(), DirectMirScalarProgramExprUnwrapOptionLogicalRecord(),
-        DirectMirScalarProgramExprUnwrapOptionPayloadEnum(), DirectMirScalarProgramExprTaggedVariantPayload(),
-        DirectMirScalarProgramExprUnwrapResultInt(), DirectMirScalarProgramExprUnwrapErrInt()];
-}
-
 // The one declaration of the export in the module, for the unwrap helpers and
 // for SliceCopy's missing-storage path and for a task that cannot start or
-// has no result, plus the unwrap reason globals.
+// has no result, plus the unwrap reason globals. A preamble emits an unwrap
+// helper only when the program has its kind, so an Option, a Result or a
+// record that is never unwrapped keeps its IR free of the export and links
+// without the runtime object.
 func DirectMirScalarProgramLlvmInternalInvariantPanicDeclarations(
     ref plan: DirectMirScalarCfgGraphPlan
 ) -> String {
-    let kinds: Array<Int> = DirectMirScalarProgramLlvmUnwrapPanicKinds();
-    var unwrap: Bool = false; var row: Int = 0;
-    while row < ArrayLength(kinds) {
-        if DirectMirScalarProgramExpressionContainsKind(plan.program.expressions, kinds[row]) { unwrap = true; }
-        row = row + 1;
-    }
+    let unwrap: Bool = DirectMirScalarProgramUnwrapReached(plan.program.expressions);
     if !unwrap && !DirectMirScalarProgramSliceCopyReached(plan.program.expressions) &&
         !DirectMirScalarProgramTaskCallReached(plan.program.expressions) { return ""; }
     let output: String = "declare void @" + DirectMirScalarProgramLlvmInternalInvariantPanicFn() + "(ptr)\n";

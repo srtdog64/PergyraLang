@@ -1,5 +1,6 @@
 // C representation and expressions for ABI-free Option<logical-record> values.
 
+import "direct_mir_scalar_program_unwrap_panic_owner.pgy";
 import "direct_mir_scalar_program_logical_record_option_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_c_logical_record_owner.pgy";
 import "../../target_projection_fact_owner.pgy";
@@ -33,7 +34,7 @@ func DirectMirScalarProgramCLogicalRecordOptionExpression(
 
 func DirectMirScalarProgramCLogicalRecordOptionPreamble(
     ref fact: DirectMirScalarProgramLogicalRecordFact,
-    ref target: CompilerTargetProjectionFact
+    ref target: CompilerTargetProjectionFact, unwraps: Bool
 ) -> String {
     if !DirectMirScalarProgramLogicalRecordFactReady(fact) ||
         !CompilerTargetProjectionFactReadyFor(
@@ -65,7 +66,7 @@ func DirectMirScalarProgramCLogicalRecordOptionPreamble(
         TextBuilderAppend(output, Concat("static inline ", payload));
         TextBuilderAppend(output, Concat(" ", Concat(t, "_unwrap(")));
         TextBuilderAppend(output, Concat(t,
-            " value) { if (!value.is_some) abort(); return value.value; }\n"));
+            " value) { if (!value.is_some) { " + DirectMirScalarProgramCUnwrapStop(unwraps, "OPTION_UNWRAP_NONE") + " } return value.value; }\n"));
         row = row + 1;
     }
     let text: String = TextBuilderFinish(output, output_allocator);

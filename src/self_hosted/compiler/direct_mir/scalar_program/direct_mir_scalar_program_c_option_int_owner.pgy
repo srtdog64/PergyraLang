@@ -31,7 +31,7 @@ func DirectMirScalarProgramCOptionIntExpression(
 
 func DirectMirScalarProgramCOptionIntPreamble(
     ref fact: DirectMirOptionMatchAbiFact,
-    ref target: CompilerTargetProjectionFact
+    ref target: CompilerTargetProjectionFact, unwraps: Bool
 ) -> String {
     if DirectMirScalarProgramOptionIntAbiCanonicalEmpty(fact) { return ""; }
     let abi: DirectMirOptionMatchAbiProjection =
@@ -63,6 +63,6 @@ func DirectMirScalarProgramCOptionIntPreamble(
         ", 0};\n    return result;\n}\n"));
     output = Concat(output,
         DirectMirScalarProgramCOptionIntAccessorPreamble(
-            fact, abi, type_name));
+            fact, abi, type_name, unwraps));
     return output;
 }

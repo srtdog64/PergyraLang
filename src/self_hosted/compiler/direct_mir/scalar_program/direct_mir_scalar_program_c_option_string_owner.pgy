@@ -1,5 +1,6 @@
 // C representation and expression projection from the admitted Option<String> ABI.
 
+import "direct_mir_scalar_program_unwrap_panic_owner.pgy";
 import "direct_mir_scalar_program_option_string_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_option_string_abi_owner.pgy";
 import "../../target_projection_fact_owner.pgy";
@@ -31,7 +32,7 @@ func DirectMirScalarProgramCOptionStringExpression(
 
 func DirectMirScalarProgramCOptionStringPreamble(
     ref fact: DirectMirOptionMatchAbiFact,
-    ref target: CompilerTargetProjectionFact
+    ref target: CompilerTargetProjectionFact, unwraps: Bool
 ) -> String {
     if DirectMirScalarProgramOptionStringAbiCanonicalEmpty(fact) { return ""; }
     if !DirectMirOptionStringAbiFactReady(fact) ||
@@ -97,8 +98,7 @@ func DirectMirScalarProgramCOptionStringPreamble(
     output = Concat(output, fact.tag_name);
     output = Concat(output, " != ");
     output = Concat(output, fact.some_tag);
-    output = Concat(output,
-        ") { abort(); }\n    return value.");
+    output = output + ") { " + DirectMirScalarProgramCUnwrapStop(unwraps, "OPTION_UNWRAP_NONE") + " }\n    return value.";
     output = Concat(output, fact.value_name);
     output = Concat(output, ";\n}\n");
     // `??`: the option is evaluated once, as an argument; the fallback is pure.

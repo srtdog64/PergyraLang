@@ -13,7 +13,7 @@ func DirectMirScalarProgramCPayloadEnumPreamble(
     ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
     ref array_string_abi: DirectMirScalarProgramArrayStringAbiFact,
     array_string_projection: Option<DirectMirArrayStringAbiProjection>,
-    int_c_type: String
+    int_c_type: String, unwraps: Bool
 ) -> String {
     if !DirectMirScalarProgramReferencedEnumFactReady(fact) ||
         int_c_type == "" {
@@ -85,7 +85,7 @@ func DirectMirScalarProgramCPayloadEnumPreamble(
             output = Concat(output, "    };\n} ");
             output = Concat(output, enum_type);
             output = Concat(output, ";\n");
-            output = Concat(output, DirectMirScalarProgramCTaggedReads(fact, row, payload_types));
+            output = Concat(output, DirectMirScalarProgramCTaggedReads(fact, row, payload_types, unwraps));
         }
         row = row + 1;
     }
