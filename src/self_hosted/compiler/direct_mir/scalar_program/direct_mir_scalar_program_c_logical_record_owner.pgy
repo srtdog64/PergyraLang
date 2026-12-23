@@ -91,12 +91,13 @@ func DirectMirScalarProgramCLogicalRecordPreamble(
             TextBuilderAppend(output, " ${field_type} field_${ordinal};");
             ordinal = ordinal + 1;
         }
+        // C has no struct without members.
+        if ordinal == 0 { TextBuilderAppend(output, " char pgy_empty;"); }
         TextBuilderAppend(output, " } ${projection.c_type_name};\n");
         TextBuilderAppend(output, DirectMirScalarProgramCLogicalRecordReceiptAssertions(fact, row));
         TextBuilderAppend(output, DirectMirScalarProgramCLogicalRecordOptionDeclaration(fact, row, projection.c_type_name));
         row = row + 1;
     }
-    let text: String = TextBuilderFinish(output, output_allocator);
-    AllocatorDestroy(output_allocator);
+    let text: String = TextBuilderFinish(output, output_allocator); AllocatorDestroy(output_allocator);
     return text;
 }

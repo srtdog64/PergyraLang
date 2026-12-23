@@ -96,7 +96,7 @@ func DirectMirScalarProgramLogicalRecordCandidateReady(
         ArrayLength(fact.field_counts) != 1 ||
         fact.declaration_rows[0] < 0 || fact.names[0] == "" ||
         fact.source_syntax_ids[0] <= 0 || fact.field_starts[0] != 0 ||
-        fact.field_counts[0] <= 0 || fact.field_counts[0] !=
+        fact.field_counts[0] < 0 || fact.field_counts[0] !=
             ArrayLength(fact.field_names) || fact.field_counts[0] !=
             ArrayLength(fact.field_types) || fact.field_counts[0] !=
             ArrayLength(fact.field_dependency_types) || fact.field_counts[0] !=
@@ -190,7 +190,7 @@ func DirectMirScalarProgramLogicalRecordFactReplayReady(ref fact: DirectMirScala
     while row < count {
         if fact.declaration_rows[row] < 0 || fact.names[row] == "" ||
             fact.source_syntax_ids[row] <= 0 || fact.field_starts[row] != expected_field ||
-            fact.field_counts[row] <= 0 || expected_field + fact.field_counts[row] >
+            fact.field_counts[row] < 0 || expected_field + fact.field_counts[row] >
                 ArrayLength(fact.field_names) {
             return false;
         }

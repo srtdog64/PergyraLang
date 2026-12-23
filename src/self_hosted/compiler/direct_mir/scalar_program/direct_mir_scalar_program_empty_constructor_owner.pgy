@@ -1,0 +1,33 @@
+// A call without arguments that builds a value: a record or an identity cell
+// whose constructor takes nothing.
+import "direct_mir_scalar_program_logical_record_fact_owner.pgy";
+import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
+import "../direct_mir_identity_cell_fact_owner.pgy";
+import "../../../mir_lower/expression_graph_sequence_owner.pgy";
+import "../../../semantic/ast_expression/ast_expression_graph_core_fact_owner.pgy";
+
+// The record or cell a call without arguments builds, or "" when NODE is no
+// such call.
+func DirectMirScalarProgramEmptyConstructorType(
+    ref sequence: MirExpressionGraphSequence, node: Int, ref record: DirectMirScalarProgramLogicalRecordFact
+) -> String {
+    if sequence.arena.call_target_kinds[node] != SemanticCallTargetDirect() { return ""; }
+    let row: Int = DirectMirScalarProgramLogicalRecordRow(record, sequence.arena.call_target_names[node]);
+    if row >= 0 {
+        if record.field_counts[row] != 0 ||
+            sequence.arena.identities.call_target_syntax_ids[node] != record.source_syntax_ids[row] { return ""; }
+        return Concat("", record.names[row]);
+    }
+    let cell: Int = DirectMirIdentityCellRow(record.identity_cells, sequence.arena.call_target_names[node]);
+    if cell < 0 || DirectMirIdentityCellConstructorArgumentCount(record.identity_cells, cell) != 0 ||
+        !DirectMirIdentityCellConstructible(record.identity_cells, cell) ||
+        sequence.arena.identities.call_target_syntax_ids[node] != record.identity_cells.source_syntax_ids[cell] {
+        return "";
+    }
+    return Concat("", record.identity_cells.names[cell]);
+}
+
+func DirectMirScalarProgramEmptyConstructorKind(ref record: DirectMirScalarProgramLogicalRecordFact, type_name: String) -> Int {
+    if DirectMirScalarProgramLogicalRecordRow(record, type_name) >= 0 { return DirectMirScalarProgramExprLogicalRecordConstructor(); }
+    return DirectMirScalarProgramExprIdentityCellConstructor();
+}

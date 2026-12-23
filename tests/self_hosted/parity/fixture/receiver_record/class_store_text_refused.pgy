@@ -1,0 +1,3 @@
+// refused direct MIR scalar CFG program routine admission stage is invalid: stage=identity_cell_store_target ordinal=1 block=0
+class Tag { var name: String; func Rename(self, to: String) -> String { name = to + "!"; return name + name; } }
+func Main() -> Void { let t: Tag = Tag("a"); Log(t.Rename("b")); Log(t.name); }

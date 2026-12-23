@@ -75,6 +75,7 @@ func DirectMirScalarProgramLlvmLogicalRecordExpressionAt(ref fact: DirectMirScal
             ArrayLength(argument_types) != fact.field_counts[row] || member_ordinal != -1 {
             return DirectMirScalarProgramLlvmStringExpression(true, false, "", "");
         }
+        if ArrayLength(arguments) == 0 { return DirectMirScalarProgramLlvmStringExpression(true, true, "", "zeroinitializer"); }
         var output: String = "";
         var prior: String = "poison";
         var ordinal: Int = 0;

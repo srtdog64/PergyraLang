@@ -1,0 +1,4 @@
+// prints 6008|3
+class Point { var x: Int; var y: Int; func Shift(self, by: Int) -> Int { x = x + by; return SumOf(self) + self.Own(); } func Own(self) -> Int { return x * 1000; } }
+func SumOf(p: Point) -> Int { return p.x + p.y; }
+func Main() -> Void { let p: Point = Point(1, 2); Log(p.Shift(5)); Log(SumOf(p)); }

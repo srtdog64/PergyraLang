@@ -1,0 +1,3 @@
+// prints 1804|1|302
+class Counter { var n: Int; func Sum(self, times: Int) -> Int { var i: Int = 0; var total: Int = 0; while i < times { n = n + i; total = total + n; if n > 5 { n = 0; } i = i + 1; } return total * 100 + n; } }
+func Main() -> Void { let c: Counter = Counter(1); Log(c.Sum(5)); Log(c.n); Log(c.Sum(2)); }

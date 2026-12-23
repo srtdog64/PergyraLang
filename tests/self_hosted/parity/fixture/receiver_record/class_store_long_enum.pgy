@@ -1,0 +1,4 @@
+// prints on12|kept
+enum Mode { Off, On }
+class Dial { var at: Long; var mode: Mode; func Turn(self, by: Long) -> String { at = at + by; mode = On; match mode { case On: return "on" + ToString(at); case Off: return "off"; } } }
+func Main() -> Void { let d: Dial = Dial(5L, Off); Log(d.Turn(7L)); match d.mode { case On: Log("changed"); case Off: Log("kept"); } }

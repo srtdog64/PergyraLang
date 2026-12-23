@@ -26,7 +26,8 @@ func DirectMirScalarProgramLogicalRecordExpressionNodeReady(
         kind == DirectMirScalarProgramExprLogicalRecordArrayPopulatedLiteral() {
         let arguments: Array<Int> = DirectMirScalarProgramLogicalRecordArgumentRows(facts, node);
         let nary: Bool = DirectMirScalarProgramNaryOperandEntry(facts.nary_operands, node) >= 0;
-        if ArrayLength(arguments) == 0 && kind != DirectMirScalarProgramExprIdentityCellConstructor() { return false; }
+        if ArrayLength(arguments) == 0 && kind != DirectMirScalarProgramExprIdentityCellConstructor() &&
+            kind != DirectMirScalarProgramExprLogicalRecordConstructor() { return false; }
         if facts.node_types[node] == "" ||
             (nary && (facts.node_lefts[node] != -1 || facts.node_rights[node] != -1)) ||
             facts.node_local_rows[node] != -1 || facts.node_parameter_ordinals[node] != -1 ||

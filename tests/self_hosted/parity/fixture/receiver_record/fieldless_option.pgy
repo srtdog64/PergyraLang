@@ -1,0 +1,4 @@
+// unproduced builtin_arg_type_mismatch
+class Calc { func Two(self) -> Int { return 2; } }
+func Find(on: Bool) -> Option<Calc> { if on { return Some(Calc()); } return None; }
+func Main() -> Void { let c: Option<Calc> = Find(true); Log(IsSome(c)); Log(IsSome(Find(false))); let d: Calc = Unwrap(c); Log(d.Two()); }

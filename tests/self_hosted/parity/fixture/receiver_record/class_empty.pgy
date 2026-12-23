@@ -1,0 +1,4 @@
+// prints 7|calc|3
+class Calc { func Add(self, a: Int, b: Int) -> Int { return a + b; } func Name(self) -> String { return "calc"; } }
+func Use(c: Calc) -> Int { return c.Add(1, 2); }
+func Main() -> Void { let c: Calc = Calc(); Log(c.Add(3, 4)); Log(c.Name()); Log(Use(c)); }

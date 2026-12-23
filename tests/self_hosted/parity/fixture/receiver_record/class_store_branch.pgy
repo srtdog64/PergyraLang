@@ -1,0 +1,3 @@
+// prints 13|11|10
+class Gauge { var level: Int; func Clamp3(self, by: Int) -> Int { if by > 3 { level = level + 3; } else { level = level + by; } return level; } }
+func Main() -> Void { let g: Gauge = Gauge(10); Log(g.Clamp3(9)); Log(g.Clamp3(1)); Log(g.level); }

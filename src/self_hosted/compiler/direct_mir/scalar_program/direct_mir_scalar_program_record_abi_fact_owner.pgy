@@ -118,12 +118,12 @@ func DirectMirScalarProgramRecordAbiCarriageRowReady(
     row: Int, start: Int, count: Int
 ) -> Bool {
     if row < 0 || row >= ArrayLength(fact.layout_ids) || start < 0 ||
-        count <= 0 || start + count > ArrayLength(fact.field_offsets) {
+        count < 0 || start + count > ArrayLength(fact.field_offsets) {
         return false;
     }
     let required: Bool = fact.layout_ids[row] > 0;
     if required {
-        if count > 8 || fact.row_keys[row] == "" || fact.sizes[row] <= 0 ||
+        if count == 0 || count > 8 || fact.row_keys[row] == "" || fact.sizes[row] <= 0 ||
             fact.aligns[row] <= 0 { return false; }
     } else if fact.layout_ids[row] != 0 || fact.row_keys[row] != "" ||
         fact.sizes[row] != 0 || fact.aligns[row] != 0 { return false; }

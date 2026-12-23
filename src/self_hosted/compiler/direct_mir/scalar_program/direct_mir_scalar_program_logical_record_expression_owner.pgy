@@ -4,6 +4,7 @@ import "direct_mir_scalar_program_logical_record_fact_owner.pgy";
 import "direct_mir_scalar_program_builtin_argument_chain_owner.pgy";
 import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
 import "../direct_mir_identity_cell_type_join_owner.pgy";
+import "direct_mir_scalar_program_empty_constructor_owner.pgy";
 
 struct DirectMirScalarProgramLogicalRecordExpressionFact {
     let recognized: Bool;
@@ -82,20 +83,6 @@ func DirectMirScalarProgramLogicalRecordConstructorFromGraph(
     return DirectMirScalarProgramLogicalRecordExpressionFact(
         true, true, count == field_count, expression_kind, record_type,
         chain.argument_rows, chain.call_node, -1, -1);
-}
-
-// The cell a call without arguments builds, or "" when NODE is no such call.
-func DirectMirScalarProgramEmptyCellConstructorType(
-    ref sequence: MirExpressionGraphSequence, node: Int, ref record: DirectMirScalarProgramLogicalRecordFact
-) -> String {
-    if sequence.arena.call_target_kinds[node] != SemanticCallTargetDirect() { return ""; }
-    let cell: Int = DirectMirIdentityCellRow(record.identity_cells, sequence.arena.call_target_names[node]);
-    if cell < 0 || DirectMirIdentityCellConstructorArgumentCount(record.identity_cells, cell) != 0 ||
-        !DirectMirIdentityCellConstructible(record.identity_cells, cell) ||
-        sequence.arena.identities.call_target_syntax_ids[node] != record.identity_cells.source_syntax_ids[cell] {
-        return "";
-    }
-    return Concat("", record.identity_cells.names[cell]);
 }
 
 func DirectMirScalarProgramLogicalRecordMemberMarkerReady(

@@ -1,0 +1,4 @@
+// prints 53|43|43|2
+class Cup { var fill: Int; func Pour(self, other: Cup) -> Int { fill = fill + other.fill; return fill * 10 + other.fill; } }
+subject Table { var cups: Int; func Take(self, c: Cup) -> Int { cups = cups + c.Pour(c); return cups; } }
+func Main() -> Void { let a: Cup = Cup(2); let b: Cup = Cup(3); Log(a.Pour(b)); let t: Table = Table(1); Log(t.Take(a)); Log(t.cups); Log(a.fill); }

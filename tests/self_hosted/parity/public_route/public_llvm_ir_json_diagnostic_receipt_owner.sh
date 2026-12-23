@@ -228,10 +228,10 @@ llvm_route_refusal_receipt array-string-pop \
     'CODEGEN ERROR: direct MIR scalar CFG program routine admission stage is invalid: stage=collection_ownership_transition ordinal=0 block=-1 row=-1 source=receipt operation=1 expected=2 receipt=0' \
     'func Main() -> Void {' '    var rows: Array<String> = ["borrowed"];' '    ArrayPop(rows);' \
     '    Log(ArrayLength(rows));' '}'
-# Program route: a class receiver passed by value to its method.
-llvm_route_refusal_receipt class-receiver \
-    'CODEGEN ERROR: direct MIR scalar program route rejected: owner=callable-route-envelope stage=parameter-type-or-carriage routine=1 name=Calc_Add parameter=0 type=Calc carriage=value' \
-    'class Calc {' '    func Add(self, a: Int) -> Int { return a + 1; }' '}' \
-    'func Main() -> Void {' '    let c: Calc = Calc();' '    Log(c.Add(3));' '}'
+# Program route: a method that takes an Array<Double>.
+llvm_route_refusal_receipt double-array-argument \
+    'CODEGEN ERROR: direct MIR scalar program route rejected: owner=callable-route-envelope stage=parameter-type-or-carriage routine=1 name=Calc_Count parameter=1 type=Array<Double> carriage=value' \
+    'class Calc {' '    func Count(self, xs: Array<Double>) -> Int { return ArrayLength(xs); }' '}' \
+    'func Main() -> Void {' '    let c: Calc = Calc();' '    let x: Double = 1.5;' '    Log(c.Count([x]));' '}'
 
 echo "[self-host-public-llvm-ir-json-diagnostic] stdout/file bytes, exact Pergyra receipt, and opaque C relay; 3 typed direct-MIR route refusals: PASS"

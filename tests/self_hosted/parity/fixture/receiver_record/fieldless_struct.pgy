@@ -1,0 +1,4 @@
+// prints 3
+struct Unit { }
+func Take(u: Unit) -> Int { return 3; }
+func Main() -> Void { let u: Unit = Unit(); Log(Take(u)); }

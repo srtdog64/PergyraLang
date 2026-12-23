@@ -190,14 +190,14 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                     sequence, node, expected_type, callables, signature,
                     logical_record);
             if call_expected_type == "" { call_expected_type = expected_type; }
-            let empty_cell: String = DirectMirScalarProgramEmptyCellConstructorType(sequence, node, logical_record);
+            let empty: String = DirectMirScalarProgramEmptyConstructorType(sequence, node, logical_record);
             let builtin: DirectMirScalarProgramBuiltinCallFact =
                 DirectMirScalarProgramZeroArgumentBuiltinCallFactFromGraph(
                     callables.builtin_signatures, sequence, node, call_expected_type, logical_record,
                     referenced_enum);
-            if empty_cell != "" {
+            if empty != "" {
                 consumed_calls[node] = true;
-                kind = DirectMirScalarProgramExprIdentityCellConstructor(); type_name = empty_cell;
+                kind = DirectMirScalarProgramEmptyConstructorKind(logical_record, empty); type_name = empty;
             } else if builtin.recognized {
                 if !builtin.valid || !builtin.complete || builtin.call_node < 0 || builtin.call_node >= total_count {
                     failed_stage = "runtime-value-call"; failed_node = node; break;

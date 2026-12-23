@@ -1,0 +1,3 @@
+// prints 75|60|101:50true
+class Account { let id: Int; var balance: Int; var open: Bool; func Deposit(self, amount: Int) -> Int { balance = balance + amount; open = false; if open { return 0; } return balance; } func Show(self) -> String { return ToString(id) + ":" + ToString(balance) + ToString(open); } }
+func Main() -> Void { let acc: Account = Account(101, 50, true); Log(acc.Deposit(25)); Log(acc.Deposit(10)); Log(acc.Show()); }
