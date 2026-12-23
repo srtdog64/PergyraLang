@@ -6,7 +6,7 @@ Checked 2026-12-23 KST against `origin/main` and GitHub Actions.
 
 | Item | Observed value |
 |---|---|
-| Last fully green published revision | `b45c96e65`: [The compiler without manual releases](../evidence/2026-12-23_compiler_without_manual_releases.md). All 34 push jobs passed with none skipped. [CI 51258294815](https://github.com/srtdog64/PergyraLang/actions/runs/51258294815) |
+| Last fully green published revision | `9c22f1767`: [Tagged Option and Result values](../evidence/2026-12-23_tagged_option_result.md). All 34 push jobs passed with none skipped. [CI 51297060126](https://github.com/srtdog64/PergyraLang/actions/runs/51297060126) |
 | Runs since | none |
 | Scheduled platform matrix | The `Platform full` schedule on `8abd6e5f1` passed all 18 jobs ([run 50666251470](https://github.com/srtdog64/PergyraLang/actions/runs/50666251470)) |
 | Working checkout | `D:/PergyraLang`, branch `main` |
