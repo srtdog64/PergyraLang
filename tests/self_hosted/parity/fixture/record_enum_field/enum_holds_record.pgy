@@ -1,0 +1,27 @@
+// prints 12|6|1
+enum Shape { Dot, Circle(Int), Label(String), Box(Int, Int) }
+func Show(shape: Shape) -> Void {
+    match shape {
+        case Dot: Log("dot");
+        case Circle(r): Log(r);
+        case Label(text): Log(text);
+        case Box(a, b): Log(a * b);
+    }
+}
+struct Size { let w: Int; let h: Int; }
+enum Part { Empty, Sized(Size), Named(String, Size) }
+struct Item { let id: Int; let part: Part; }
+struct Crate { let item: Item; let extra: Part; }
+func Area(part: Part) -> Int {
+    match part {
+        case Empty: return 0;
+        case Sized(size): return size.w * size.h;
+        case Named(name, size): return size.w + size.h + StringLength(name);
+    }
+}
+func Main() -> Void {
+    let crate: Crate = Crate(Item(1, Sized(Size(3, 4))), Named("abc", Size(1, 2)));
+    Log(Area(crate.item.part));
+    Log(Area(crate.extra));
+    Log(crate.item.id);
+}

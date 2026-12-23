@@ -19,7 +19,7 @@ func LogicalRecordLookupWithReceipt(
         source.valid, digest, source.present, source.declaration_rows, source.names,
         source.source_syntax_ids, source.field_starts, source.field_counts, source.field_names,
         source.field_types, source.field_dependency_types, source.field_source_syntax_ids,
-        source.field_payload_free_enums, physical, source.identity_cells, source.validation
+        source.field_enums, physical, source.identity_cells, source.validation
     );
 }
 
@@ -64,7 +64,7 @@ func LogicalRecordLookupChangedVerification(
         source.names, source.source_syntax_ids, source.field_starts,
         source.field_counts, source.field_names, field_types,
         source.field_dependency_types, source.field_source_syntax_ids,
-        source.field_payload_free_enums, source.physical,
+        source.field_enums, source.physical,
         source.identity_cells, receipt);
 }
 

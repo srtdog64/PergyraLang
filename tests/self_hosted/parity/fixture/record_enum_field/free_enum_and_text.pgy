@@ -1,0 +1,9 @@
+// prints green|p1|2
+// leaves 11/2
+enum Color { Red, Green }
+struct Pen { let color: Color; let name: String; let marks: Array<Int>; }
+func Main() -> Void {
+    let pen: Pen = Pen(Green, "p" + ToString(1), [1, 2]);
+    match pen.color { case Red: Log("red"); case Green: Log("green"); }
+    Log(pen.name); Log(ArrayLength(pen.marks));
+}

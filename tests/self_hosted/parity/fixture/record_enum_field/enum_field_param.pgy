@@ -1,0 +1,18 @@
+// prints 20|3|20|13
+enum Shape { Dot, Circle(Int), Label(String), Box(Int, Int) }
+func Show(shape: Shape) -> Void {
+    match shape {
+        case Dot: Log("dot");
+        case Circle(r): Log(r);
+        case Label(text): Log(text);
+        case Box(a, b): Log(a * b);
+    }
+}
+struct Item { let id: Int; let shape: Shape; }
+func Draw(item: Item) -> Int { Show(item.shape); return item.id; }
+func Look(ref item: Item) -> Int { Show(item.shape); return item.id + 10; }
+func Main() -> Void {
+    let item: Item = Item(3, Box(4, 5));
+    Log(Draw(item));
+    Log(Look(item));
+}

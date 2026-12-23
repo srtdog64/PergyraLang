@@ -1,0 +1,19 @@
+// prints 7|hi1|2
+// leaves 4/1
+enum Shape { Dot, Circle(Int), Label(String), Box(Int, Int) }
+func Show(shape: Shape) -> Void {
+    match shape {
+        case Dot: Log("dot");
+        case Circle(r): Log(r);
+        case Label(text): Log(text);
+        case Box(a, b): Log(a * b);
+    }
+}
+struct Item { let id: Int; let shape: Shape; }
+func Main() -> Void {
+    let item: Item = Item(1, Circle(7));
+    Show(item.shape);
+    let other: Item = Item(2, Label("hi" + ToString(item.id)));
+    Show(other.shape);
+    Log(other.id);
+}

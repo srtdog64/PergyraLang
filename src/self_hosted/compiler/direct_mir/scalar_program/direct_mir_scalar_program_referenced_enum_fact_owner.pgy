@@ -13,6 +13,7 @@ import "../../../semantic/callable_resolution_owner.pgy";
 import "../direct_mir_routine_instance_inventory_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_hash_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_routine_partition_fact_owner.pgy";
+import "../../../semantic/array_type_shape_owner.pgy";
 import "../../../semantic/wrapper_type_owner.pgy";
 import "../../../mir_lower/program_declaration_index_owner.pgy";
 import "direct_mir_scalar_program_enum_validation_receipt_schema_owner.pgy";
@@ -215,12 +216,13 @@ func DirectMirScalarProgramReferencedEnumFactCanonicalEmpty(
 }
 
 // Adds the enums and stored wrappers `type_name` reaches, each after the
-// types its payloads hold. `seen` marks a name 1 while its payloads are
-// walked and 2 when it is done; a type that holds itself by value has no
-// layout and is refused.
+// types its payloads hold. `seen` marks a name 1 while its parts are walked
+// and 2 when it is done; a type that holds itself by value has no layout and
+// is refused. An Array holds its elements behind a pointer, so an element
+// type goes to `elements` and is walked on its own.
 func DirectMirScalarProgramReferencedEnumReferenceAdd(
     ref declarations: MirProgramDeclarationIndex, type_name: String,
-    inout seen: HashMap<String, Int>, inout types: Array<String>
+    inout seen: HashMap<String, Int>, inout types: Array<String>, inout elements: Array<String>
 ) -> Bool {
     if MapHas(seen, type_name) { return MapGet(seen, type_name) == 2; }
     MapSet(seen, type_name, 1);
@@ -228,7 +230,18 @@ func DirectMirScalarProgramReferencedEnumReferenceAdd(
         MirProgramDeclarationFieldIdentityDeclarationIndex(
             declarations.field_identities, type_name);
     var selected: Bool = false;
-    if declaration >= 0 {
+    let element: Option<String> = SemanticArrayElementType(type_name);
+    if IsSome(element) {
+        ArrayPush(elements, Concat("", UnwrapOption(element)));
+    } else if declaration >= 0 {
+        let record: Bool = declarations.kinds[declaration] == "struct" || declarations.nominal_kinds[declaration] == "class";
+        var field: Int = 0;
+        while record && field < ArrayLength(declarations.field_identities.field_names) {
+            if declarations.field_identities.field_owner_indices[field] == declaration &&
+                !DirectMirScalarProgramReferencedEnumReferenceAdd(declarations,
+                    declarations.field_identities.field_type_names[field], seen, types, elements) { return false; }
+            field = field + 1;
+        }
         selected = declarations.kinds[declaration] == "enum" &&
             (declarations.nominal_kinds[declaration] == "" ||
              declarations.nominal_kinds[declaration] == "enum");
@@ -239,7 +252,7 @@ func DirectMirScalarProgramReferencedEnumReferenceAdd(
                 let end: Int = payload + declarations.enum_variants.param_counts[variant];
                 while payload < end {
                     if !DirectMirScalarProgramReferencedEnumReferenceAdd(
-                            declarations, declarations.enum_variants.param_types[payload], seen, types) {
+                            declarations, declarations.enum_variants.param_types[payload], seen, types, elements) {
                         return false;
                     }
                     payload = payload + 1;
@@ -252,7 +265,7 @@ func DirectMirScalarProgramReferencedEnumReferenceAdd(
         var argument: Int = 0;
         while argument < ArrayLength(arguments) {
             if !DirectMirScalarProgramReferencedEnumReferenceAdd(
-                    declarations, arguments[argument], seen, types) { return false; }
+                    declarations, arguments[argument], seen, types, elements) { return false; }
             argument = argument + 1;
         }
         selected = DirectMirScalarProgramTaggedWrapperSelected(declarations, type_name, 0);
@@ -276,6 +289,7 @@ func DirectMirScalarProgramReferencedEnumFactFromAdmitted(
     }
     var seen: HashMap<String, Int> = MapNew();
     var referenced: Array<String> = [];
+    var elements: Array<String> = [];
     var routine: Int = 0;
     while routine < ArrayLength(routine_instances.source_rows) {
         let signature: DirectMirRoutineSignatureFact =
@@ -283,14 +297,14 @@ func DirectMirScalarProgramReferencedEnumFactFromAdmitted(
         if !DirectMirRoutineSignatureFactReady(signature) ||
             !DirectMirScalarProgramReferencedEnumReferenceAdd(
                 admitted.domain_runtime_admission.declarations,
-                signature.return_type, seen, referenced) {
+                signature.return_type, seen, referenced, elements) {
             return invalid;
         }
         var parameter: Int = 0;
         while parameter < signature.param_count {
             if !DirectMirScalarProgramReferencedEnumReferenceAdd(
                     admitted.domain_runtime_admission.declarations,
-                    signature.parameters.type_names[parameter], seen, referenced) {
+                    signature.parameters.type_names[parameter], seen, referenced, elements) {
                 return invalid;
             }
             parameter = parameter + 1;
@@ -303,7 +317,7 @@ func DirectMirScalarProgramReferencedEnumFactFromAdmitted(
         if !DirectMirScalarProgramReferencedEnumReferenceAdd(
                 admitted.domain_runtime_admission.declarations,
                 admitted.routines.instruction_abi_type_names[instruction],
-                seen, referenced) {
+                seen, referenced, elements) {
             return invalid;
         }
         instruction = instruction + 1;
@@ -316,8 +330,15 @@ func DirectMirScalarProgramReferencedEnumFactFromAdmitted(
                 admitted.domain_runtime_admission.declarations.names[declared], 0) == 3 &&
             !DirectMirScalarProgramReferencedEnumReferenceAdd(
                 admitted.domain_runtime_admission.declarations,
-                admitted.domain_runtime_admission.declarations.names[declared], seen, referenced) { return invalid; }
+                admitted.domain_runtime_admission.declarations.names[declared], seen, referenced, elements) { return invalid; }
         declared = declared + 1;
+    }
+    var walked: Int = 0;
+    while walked < ArrayLength(elements) {
+        let element: String = Concat("", elements[walked]);
+        if !DirectMirScalarProgramReferencedEnumReferenceAdd(
+                admitted.domain_runtime_admission.declarations, element, seen, referenced, elements) { return invalid; }
+        walked = walked + 1;
     }
     var rows: Array<Int> = [];
     var names: Array<String> = [];
@@ -472,6 +493,16 @@ func DirectMirScalarProgramReferencedEnumRow(
         row = row + 1;
     }
     return found;
+}
+
+// How a record field stores a value of `type_name`: 0 without an enum, 1 as
+// an enum without payloads, 2 + row as the tagged value of that row.
+func DirectMirScalarProgramReferencedEnumFieldCode(
+    ref fact: DirectMirScalarProgramReferencedEnumFact, type_name: String
+) -> Int {
+    let row: Int = DirectMirScalarProgramReferencedEnumRow(fact, type_name);
+    if row < 0 { return 0; }
+    return 1 + fact.payload_flags[row] * (row + 1);
 }
 
 func DirectMirScalarProgramPayloadEnumTypeReady(

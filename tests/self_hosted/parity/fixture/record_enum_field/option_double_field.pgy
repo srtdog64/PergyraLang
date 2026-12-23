@@ -1,0 +1,11 @@
+// prints true|false|2.500000|0.250000
+struct Reading { let id: Int; let value: Option<Double>; }
+func Main() -> Void {
+    let v: Double = 2.5;
+    let a: Reading = Reading(1, Some(v));
+    let b: Reading = Reading(2, None);
+    let zero: Double = 0.25;
+    Log(IsSome(a.value)); Log(IsSome(b.value));
+    Log(UnwrapOption(a.value));
+    Log(b.value ?? zero);
+}

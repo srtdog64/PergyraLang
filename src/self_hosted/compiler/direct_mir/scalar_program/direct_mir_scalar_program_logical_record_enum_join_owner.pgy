@@ -1,0 +1,27 @@
+// The enum rows a record's fields name, joined with the enum fact.
+import "direct_mir_scalar_program_logical_record_fact_owner.pgy";
+
+func DirectMirScalarProgramLogicalRecordEnumJoinReady(
+    ref record: DirectMirScalarProgramLogicalRecordFact,
+    ref referenced_enum: DirectMirScalarProgramReferencedEnumFact
+) -> Bool {
+    var field: Int = 0;
+    while field < ArrayLength(record.field_types) {
+        if record.field_enums[field] != DirectMirScalarProgramReferencedEnumFieldCode(
+                referenced_enum, record.field_types[field]) { return false; }
+        field = field + 1;
+    }
+    return true;
+}
+
+// The code a record's fields of `type_name` carry; 0 when no field has it.
+func DirectMirScalarProgramLogicalRecordEnumFieldCode(
+    ref record: DirectMirScalarProgramLogicalRecordFact, type_name: String
+) -> Int {
+    var field: Int = 0;
+    while field < ArrayLength(record.field_types) {
+        if record.field_types[field] == type_name { return record.field_enums[field]; }
+        field = field + 1;
+    }
+    return 0;
+}

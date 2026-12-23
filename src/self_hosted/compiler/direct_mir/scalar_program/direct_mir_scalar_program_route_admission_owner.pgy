@@ -180,11 +180,11 @@ func DirectMirScalarProgramRouteAdmissionFromAdmitted(
     }
     let logical_record: DirectMirScalarProgramLogicalRecordFact =
         DirectMirScalarProgramLogicalRecordFactForRouteDemand(
-            admitted, routine_instances, payload_free_enum, referenced_enum,
+            admitted, routine_instances, referenced_enum,
             identity_cells, admitted.routines.verify_sealed_reads);
     if !DirectMirScalarProgramLogicalRecordFactReady(logical_record) ||
-        !DirectMirScalarProgramLogicalRecordPayloadFreeEnumJoinReady(
-            logical_record, payload_free_enum) {
+        !DirectMirScalarProgramLogicalRecordEnumJoinReady(
+            logical_record, referenced_enum) {
         return DirectMirScalarProgramRouteAdmissionRejected(
             "scalar-program-route", "logical-record", -1, "", -1, "", "");
     }

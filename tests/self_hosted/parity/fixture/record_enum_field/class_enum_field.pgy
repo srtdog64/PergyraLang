@@ -1,0 +1,23 @@
+// prints tile|5|4
+enum Shape { Dot, Circle(Int), Label(String), Box(Int, Int) }
+func Show(shape: Shape) -> Void {
+    match shape {
+        case Dot: Log("dot");
+        case Circle(r): Log(r);
+        case Label(text): Log(text);
+        case Box(a, b): Log(a * b);
+    }
+}
+class Tile {
+    let id: Int;
+    let shape: Shape;
+    func Print(self) -> Void { Show(self.shape); Log(self.id); }
+    func Kind(self) -> Int {
+        match self.shape { case Dot: return 0; case Circle(r): return r; case Label(t): return StringLength(t); case Box(a, b): return a; }
+    }
+}
+func Main() -> Void {
+    let tile: Tile = Tile(5, Label("tile"));
+    tile.Print();
+    Log(tile.Kind());
+}

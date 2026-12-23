@@ -1,0 +1,12 @@
+// prints true|false|3|7
+class Cell {
+    let value: Result<Int, String>;
+    func Good(self) -> Bool { return IsOk(self.value); }
+    func Or(self, other: Int) -> Int { return UnwrapOr(self.value, other); }
+}
+func Main() -> Void {
+    let a: Cell = Cell(Ok(3));
+    let b: Cell = Cell(Err("no"));
+    Log(a.Good()); Log(b.Good());
+    Log(a.Or(7)); Log(b.Or(7));
+}

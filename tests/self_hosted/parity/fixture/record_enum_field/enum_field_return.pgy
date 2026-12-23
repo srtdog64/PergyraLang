@@ -1,0 +1,21 @@
+// prints 1|many|6
+enum Shape { Dot, Circle(Int), Label(String), Box(Int, Int) }
+func Show(shape: Shape) -> Void {
+    match shape {
+        case Dot: Log("dot");
+        case Circle(r): Log(r);
+        case Label(text): Log(text);
+        case Box(a, b): Log(a * b);
+    }
+}
+struct Item { let id: Int; let shape: Shape; }
+func Make(id: Int) -> Item {
+    if id > 2 { return Item(id, Label("many")); }
+    return Item(id, Circle(id));
+}
+func Main() -> Void {
+    let one: Item = Make(1);
+    let two: Item = Make(5);
+    Show(one.shape); Show(two.shape);
+    Log(one.id + two.id);
+}

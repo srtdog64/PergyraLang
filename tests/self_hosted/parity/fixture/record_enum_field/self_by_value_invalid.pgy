@@ -1,0 +1,7 @@
+// refused direct MIR scalar program route rejected: owner=scalar-program-route stage=referenced-enum
+enum Link { End, More(Node) }
+struct Node { let id: Int; let link: Link; }
+func Main() -> Void {
+    let node: Node = Node(1, End);
+    Log(node.id);
+}

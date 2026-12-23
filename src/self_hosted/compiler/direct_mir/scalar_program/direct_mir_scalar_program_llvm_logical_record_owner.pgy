@@ -1,8 +1,9 @@
 // LLVM representation and expression projection for logical record identities.
 import "direct_mir_scalar_program_logical_record_target_owner.pgy";
-import "direct_mir_scalar_program_logical_record_payload_free_enum_join_owner.pgy";
+import "direct_mir_scalar_program_logical_record_enum_join_owner.pgy";
 import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_llvm_option_int_owner.pgy";
+import "direct_mir_scalar_program_payload_enum_type_name_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_target_owner.pgy";
 import "../../../codegen/runtime_abi/hashmap_llvm_runtime_owner.pgy";
 func DirectMirScalarProgramLlvmLogicalRecordTypeName(
@@ -25,9 +26,11 @@ func DirectMirScalarProgramLlvmLogicalRecordFieldType(
     if type_name == CompilerAbiLayoutArrayIntTypeName() { return "%pgy.array.int"; }
     if type_name == CompilerAbiLayoutArrayBoolTypeName() { return "%pgy.array.bool"; }
     if type_name == CompilerAbiLayoutArrayStringTypeName() { return "%pgy.array.string"; }
-    if DirectMirScalarProgramLogicalRecordPayloadFreeEnumFieldTypeReady(fact, type_name) { return "i64"; }
     let array_type: String = DirectMirScalarProgramLlvmLogicalRecordArrayTypeName(fact, type_name);
     if array_type != "" { return array_type; }
+    let enum_code: Int = DirectMirScalarProgramLogicalRecordEnumFieldCode(fact, type_name);
+    if enum_code == 1 { return "i64"; }
+    if enum_code > 1 { return DirectMirScalarProgramLlvmPayloadEnumTypeNameAt(enum_code - 2); }
     return DirectMirScalarProgramLlvmLogicalRecordTypeName(fact, type_name);
 }
 func DirectMirScalarProgramLlvmLogicalRecordStorageFieldType(ref fact: DirectMirScalarProgramLogicalRecordFact,
@@ -90,14 +93,9 @@ func DirectMirScalarProgramLlvmLogicalRecordExpressionAt(ref fact: DirectMirScal
                 output = Concat(output, Concat("  ", Concat(value, " = trunc i64 ")));
                 output = Concat(output, Concat(arguments[ordinal], " to i32\n"));
             }
-            output = Concat(output, Concat("  ", name));
-            output = Concat(output, Concat(" = insertvalue ", type_name));
-            output = Concat(output, Concat(" ", prior));
-            output = Concat(output, Concat(", ", DirectMirScalarProgramLlvmLogicalRecordStorageFieldType(
-                    fact, record_type, ordinal)));
-            output = Concat(output, Concat(" ", value));
-            output = Concat(output, Concat(", ", ToString(ordinal)));
-            output = Concat(output, "\n");
+            output = output + "  " + name + " = insertvalue " + type_name + " " + prior + ", " +
+                DirectMirScalarProgramLlvmLogicalRecordStorageFieldType(fact, record_type, ordinal) +
+                " " + value + ", " + ToString(ordinal) + "\n";
             prior = name;
             ordinal = ordinal + 1;
         }

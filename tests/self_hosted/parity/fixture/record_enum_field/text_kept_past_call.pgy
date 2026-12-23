@@ -1,0 +1,20 @@
+// prints k8|k8
+// leaves 3/1
+enum Shape { Dot, Circle(Int), Label(String), Box(Int, Int) }
+func Show(shape: Shape) -> Void {
+    match shape {
+        case Dot: Log("dot");
+        case Circle(r): Log(r);
+        case Label(text): Log(text);
+        case Box(a, b): Log(a * b);
+    }
+}
+struct Item { let id: Int; let shape: Shape; }
+func Text(item: Item) -> String {
+    match item.shape { case Label(t): return t; default: return "-"; }
+}
+func Main() -> Void {
+    let item: Item = Item(1, Label("k" + ToString(8)));
+    let text: String = Text(item);
+    Log(text); Show(item.shape);
+}

@@ -12,7 +12,7 @@ import "../../../mir_lower/machine_layer_fact_owner.pgy";
 import "../direct_mir_nominal_abi_row_identity_owner.pgy";
 import "../../../semantic/array_type_shape_owner.pgy";
 import "../../../semantic/wrapper_type_owner.pgy";
-import "direct_mir_scalar_program_payload_free_enum_fact_owner.pgy";
+import "direct_mir_scalar_program_referenced_enum_fact_owner.pgy";
 import "direct_mir_scalar_program_logical_record_declaration_envelope_owner.pgy";
 import "direct_mir_scalar_program_record_abi_fact_owner.pgy";
 import "direct_mir_scalar_program_logical_record_dependency_owner.pgy";
@@ -32,7 +32,8 @@ struct DirectMirScalarProgramLogicalRecordFact {
     let field_types: Array<String>;
     let field_dependency_types: Array<String>;
     let field_source_syntax_ids: Array<Int>;
-    let field_payload_free_enums: Array<Int>;
+    // DirectMirScalarProgramReferencedEnumFieldCode of each field type.
+    let field_enums: Array<Int>;
     let physical: DirectMirScalarProgramRecordAbiCarriage;
     // Sibling carriage only: passive row/type lookup never claims these cells.
     var identity_cells: DirectMirIdentityCellFacts;
@@ -60,7 +61,7 @@ func DirectMirScalarProgramLogicalRecordFactDigest(ref fact: DirectMirScalarProg
     hash = DirectMirScalarCfgHashStrings(hash, fact.field_types);
     hash = DirectMirScalarCfgHashStrings(hash, fact.field_dependency_types);
     hash = DirectMirScalarCfgHashInts(hash, fact.field_source_syntax_ids);
-    hash = DirectMirScalarCfgHashInts(hash, fact.field_payload_free_enums);
+    hash = DirectMirScalarCfgHashInts(hash, fact.field_enums);
     if fact.present { hash = DirectMirCfgHashInt(hash, 1); }
     else { hash = DirectMirCfgHashInt(hash, 0); }
     hash = DirectMirScalarProgramRecordAbiCarriageHash(hash, fact.physical);
@@ -101,7 +102,7 @@ func DirectMirScalarProgramLogicalRecordCandidateReady(
             ArrayLength(fact.field_types) || fact.field_counts[0] !=
             ArrayLength(fact.field_dependency_types) || fact.field_counts[0] !=
             ArrayLength(fact.field_source_syntax_ids) || fact.field_counts[0] !=
-            ArrayLength(fact.field_payload_free_enums) {
+            ArrayLength(fact.field_enums) {
         return false;
     }
     if !DirectMirScalarProgramRecordAbiCarriageRowReady(
@@ -111,8 +112,7 @@ func DirectMirScalarProgramLogicalRecordCandidateReady(
         if fact.field_names[field] == "" || fact.field_types[field] == "" ||
             fact.field_source_syntax_ids[field] <= 0 ||
             fact.field_source_syntax_ids[field] == fact.source_syntax_ids[0] ||
-            (fact.field_payload_free_enums[field] != 0 &&
-             fact.field_payload_free_enums[field] != 1) {
+            fact.field_enums[field] < 0 {
             return false;
         }
         var prior: Int = 0;
@@ -176,7 +176,7 @@ func DirectMirScalarProgramLogicalRecordFactReplayReady(ref fact: DirectMirScala
         count != ArrayLength(fact.field_starts) || count != ArrayLength(fact.field_counts) ||
         ArrayLength(fact.field_names) != ArrayLength(fact.field_types) ||
         ArrayLength(fact.field_names) != ArrayLength(fact.field_dependency_types) ||
-        ArrayLength(fact.field_names) != ArrayLength(fact.field_payload_free_enums) {
+        ArrayLength(fact.field_names) != ArrayLength(fact.field_enums) {
         return false;
     }
     let indexed_replay: Bool = fact.validation.admitted && fact.validation.verify_reuse;
@@ -212,12 +212,11 @@ func DirectMirScalarProgramLogicalRecordFactReplayReady(ref fact: DirectMirScala
         while field < expected_field + fact.field_counts[row] {
             if fact.field_names[field] == "" || fact.field_types[field] == "" ||
                 fact.field_source_syntax_ids[field] <= 0 || fact.field_source_syntax_ids[field] ==
-                    fact.source_syntax_ids[row] || (fact.field_payload_free_enums[field] != 0 &&
-                 fact.field_payload_free_enums[field] != 1) {
+                    fact.source_syntax_ids[row] || fact.field_enums[field] < 0 {
                 return false;
             }
             let dependency_type: String = fact.field_dependency_types[field];
-            if fact.field_payload_free_enums[field] == 0 &&
+            if fact.field_enums[field] == 0 &&
                 dependency_type != "" {
                 var dependency: Int = -1;
                 if indexed_replay {
@@ -278,14 +277,14 @@ func DirectMirScalarProgramLogicalRecordFactReady(
 
 func DirectMirScalarProgramLogicalRecordCandidateAt(
     json: String, json_extent: Int, ref declarations: MirProgramDeclarationIndex, declaration_row: Int,
-    ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact
+    ref referenced_enum: DirectMirScalarProgramReferencedEnumFact
 ) -> DirectMirScalarProgramLogicalRecordFact {
     let invalid: DirectMirScalarProgramLogicalRecordFact =
         DirectMirScalarProgramLogicalRecordFactInvalid();
     let envelope: DirectMirScalarProgramLogicalRecordDeclarationEnvelope =
         DirectMirScalarProgramLogicalRecordDeclarationEnvelopeFromOwner(
             json, json_extent, declarations, declaration_row);
-    if !DirectMirScalarProgramPayloadFreeEnumFactReady(payload_free_enum) ||
+    if !DirectMirScalarProgramReferencedEnumFactReady(referenced_enum) ||
         !envelope.valid { return invalid; }
     if MirProgramDeclarationFieldIdentityDeclarationIndex(
             declarations.field_identities, envelope.name) != declaration_row {
@@ -320,10 +319,7 @@ func DirectMirScalarProgramLogicalRecordCandidateAt(
                 DirectMirScalarProgramLogicalRecordFieldDependencyType(field_type)));
             ArrayPush(field_ids, ToInt(declarations.field_identities.field_source_syntax_ids[
                     field]));
-            if DirectMirScalarProgramPayloadFreeEnumTypeReady(payload_free_enum,
-                    declarations.field_identities.field_type_names[field]) {
-                ArrayPush(field_enums, 1);
-            } else { ArrayPush(field_enums, 0); }
+            ArrayPush(field_enums, DirectMirScalarProgramReferencedEnumFieldCode(referenced_enum, field_type));
         }
         field = field + 1;
     }
@@ -360,7 +356,7 @@ func DirectMirScalarProgramLogicalRecordCandidateDependenciesSelected(
     var field: Int = 0;
     while field < candidate.field_counts[0] {
         let dependency_type: String = candidate.field_dependency_types[field];
-        if candidate.field_payload_free_enums[field] == 0 &&
+        if candidate.field_enums[field] == 0 &&
             dependency_type != "" {
             var found: Bool = false;
             var row: Int = 0;
@@ -378,12 +374,10 @@ func DirectMirScalarProgramLogicalRecordCandidateDependenciesSelected(
 func DirectMirScalarProgramLogicalRecordFactFromAdmitted(
     ref admitted: MirMachineLayerAdmittedJsonInput,
     ref routine_instances: DirectMirRoutineInstanceInventory,
-    ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
     cells: DirectMirIdentityCellFacts
 ) -> DirectMirScalarProgramLogicalRecordFact {
     if !admitted.domain_runtime_admission.declarations.valid ||
-        !DirectMirScalarProgramPayloadFreeEnumFactReady(payload_free_enum) ||
         !DirectMirScalarProgramReferencedEnumFactReady(referenced_enum) {
         return DirectMirScalarProgramLogicalRecordFactInvalid();
     }
@@ -428,7 +422,7 @@ func DirectMirScalarProgramLogicalRecordFactFromAdmitted(
             DirectMirScalarProgramLogicalRecordCandidateAt(
                 admitted.document.root.json, admitted.document.root.json_extent,
                 admitted.domain_runtime_admission.declarations,
-                referenced_rows[reference], payload_free_enum);
+                referenced_rows[reference], referenced_enum);
         if candidate.valid {
             var field: Int = 0;
             while field < candidate.field_counts[0] {
@@ -463,7 +457,7 @@ func DirectMirScalarProgramLogicalRecordFactFromAdmitted(
                 DirectMirScalarProgramLogicalRecordCandidateAt(
                     admitted.document.root.json, admitted.document.root.json_extent,
                     admitted.domain_runtime_admission.declarations,
-                    referenced_rows[reference], payload_free_enum);
+                    referenced_rows[reference], referenced_enum);
             var already_selected: Bool = false;
             if candidate.valid {
                 var selected_row: Int = 0;
@@ -488,7 +482,7 @@ func DirectMirScalarProgramLogicalRecordFactFromAdmitted(
                     ArrayPush(field_types, candidate.field_types[field]);
                     ArrayPush(field_dependencies, Clone(candidate.field_dependency_types[field]));
                     ArrayPush(field_ids, candidate.field_source_syntax_ids[field]);
-                    ArrayPush(field_enums, candidate.field_payload_free_enums[field]);
+                    ArrayPush(field_enums, candidate.field_enums[field]);
                     ArrayPush(offsets, candidate.physical.field_offsets[field]);
                     ArrayPush(field_sizes, candidate.physical.field_sizes[field]);
                     ArrayPush(field_aligns, candidate.physical.field_aligns[field]);
@@ -510,7 +504,7 @@ func DirectMirScalarProgramLogicalRecordFactFromAdmitted(
         combined.declaration_rows, combined.names, combined.source_syntax_ids,
         combined.field_starts, combined.field_counts, combined.field_names, combined.field_types,
         combined.field_dependency_types, combined.field_source_syntax_ids,
-        combined.field_payload_free_enums, combined.physical, cells,
+        combined.field_enums, combined.physical, cells,
         DirectMirScalarProgramLogicalRecordValidationReceiptEmpty());
 }
 
@@ -569,13 +563,6 @@ func DirectMirScalarProgramLogicalRecordOptionTypeReady(
 ) -> Bool {
     return DirectMirScalarProgramLogicalRecordOptionPayloadType(
         fact, option_type) != "";
-}
-
-func DirectMirScalarProgramLogicalRecordFieldTypeReady(
-    ref fact: DirectMirScalarProgramLogicalRecordFact, type_name: String
-) -> Bool {
-    return DirectMirScalarProgramLogicalRecordTerminalFieldTypeReady(type_name) ||
-        DirectMirScalarProgramLogicalRecordTypeReady(fact, type_name);
 }
 
 func DirectMirScalarProgramLogicalRecordFieldOrdinal(

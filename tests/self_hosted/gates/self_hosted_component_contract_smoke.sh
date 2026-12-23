@@ -1257,7 +1257,7 @@ require_max_lines \
 require_max_lines \
     "tests/self_hosted/parity/direct_mir/direct_mir_multi_routine_mutations.py" 792
 require_max_lines \
-    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_logical_record_payload_free_enum_join_owner.pgy" 80
+    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_logical_record_enum_join_owner.pgy" 80
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_logical_record_option_expression_kind_owner.pgy" 10
 require_max_lines \

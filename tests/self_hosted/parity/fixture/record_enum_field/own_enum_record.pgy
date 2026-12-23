@@ -1,0 +1,19 @@
+// prints own|1
+// leaves 32/1
+enum Shape { Dot, Circle(Int), Label(String), Box(Int, Int) }
+func Show(shape: Shape) -> Void {
+    match shape {
+        case Dot: Log("dot");
+        case Circle(r): Log(r);
+        case Label(text): Log(text);
+        case Box(a, b): Log(a * b);
+    }
+}
+struct Item { let id: Int; let shape: Shape; let tags: Array<String>; }
+func Take(own item: Item) -> Int { Show(item.shape); return ArrayLength(item.tags); }
+func Main() -> Void {
+    var tags: Array<String> = [];
+    ArrayPush(tags, "a");
+    let item: Item = Item(1, Label("own"), tags);
+    Log(Take(item));
+}

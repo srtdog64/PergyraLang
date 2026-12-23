@@ -1,0 +1,16 @@
+// prints ok|missing
+enum Shape { Dot, Circle(Int), Label(String), Box(Int, Int) }
+func Show(shape: Shape) -> Void {
+    match shape {
+        case Dot: Log("dot");
+        case Circle(r): Log(r);
+        case Label(text): Log(text);
+        case Box(a, b): Log(a * b);
+    }
+}
+struct Item { let id: Int; let shape: Shape; }
+func Load(id: Int) -> Result<Item, String> { if id == 1 { return Ok(Item(1, Label("ok"))); } return Err("missing"); }
+func Main() -> Void {
+    match Load(1) { case Ok(item): Show(item.shape); case Err(e): Log(e); }
+    match Load(2) { case Ok(item): Show(item.shape); case Err(e): Log(e); }
+}

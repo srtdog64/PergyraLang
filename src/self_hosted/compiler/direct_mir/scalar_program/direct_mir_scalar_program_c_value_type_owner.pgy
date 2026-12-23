@@ -1,0 +1,95 @@
+// C accepts a member by value only after its type is complete. The records and
+// the tagged values of a program are declared here in one order, each after
+// the types it holds. An Array holds its elements behind a pointer.
+import "direct_mir_scalar_program_c_logical_record_owner.pgy";
+import "direct_mir_scalar_program_c_payload_enum_owner.pgy";
+
+// Adds `type_name` after what it holds: a record by its row, a tagged value
+// by its row after the records. `seen` is 1 while a type's parts are walked.
+func DirectMirScalarProgramCValueTypeOrderAdd(
+    ref records: DirectMirScalarProgramLogicalRecordFact,
+    ref enums: DirectMirScalarProgramReferencedEnumFact, type_name: String,
+    inout seen: HashMap<String, Int>, inout order: Array<Int>
+) -> Void {
+    // An Option of a record is declared with its record.
+    let held: String = DirectMirScalarProgramLogicalRecordOptionPayloadType(records, type_name);
+    if held != "" {
+        DirectMirScalarProgramCValueTypeOrderAdd(records, enums, held, seen, order);
+        return;
+    }
+    let record: Int = DirectMirScalarProgramLogicalRecordRow(records, type_name);
+    var enum_row: Int = -1;
+    if record < 0 { enum_row = DirectMirScalarProgramReferencedEnumRow(enums, type_name); }
+    if record < 0 && (enum_row < 0 || enums.payload_flags[enum_row] != 1) { return; }
+    if MapHas(seen, type_name) {
+        if MapGet(seen, type_name) == 1 { Die("direct MIR scalar C type holds itself by value"); }
+        return;
+    }
+    MapSet(seen, type_name, 1);
+    if record >= 0 {
+        var field: Int = records.field_starts[record];
+        let end: Int = field + records.field_counts[record];
+        while field < end {
+            DirectMirScalarProgramCValueTypeOrderAdd(records, enums, records.field_types[field], seen, order);
+            field = field + 1;
+        }
+        ArrayPush(order, record);
+    } else {
+        var variant: Int = enums.variant_starts[enum_row];
+        let variants: Int = variant + enums.variant_counts[enum_row];
+        while variant < variants {
+            var payload: Int = enums.variant_param_type_starts[variant];
+            let payloads: Int = payload + enums.variant_param_counts[variant];
+            while payload < payloads {
+                DirectMirScalarProgramCValueTypeOrderAdd(records, enums, enums.variant_param_types[payload], seen, order);
+                payload = payload + 1;
+            }
+            variant = variant + 1;
+        }
+        ArrayPush(order, ArrayLength(records.names) + enum_row);
+    }
+    MapSet(seen, type_name, 2);
+}
+
+func DirectMirScalarProgramCValueTypePreamble(
+    ref records: DirectMirScalarProgramLogicalRecordFact,
+    ref enums: DirectMirScalarProgramReferencedEnumFact,
+    ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
+    ref array_string_abi: DirectMirScalarProgramArrayStringAbiFact,
+    array_string_projection: Option<DirectMirArrayStringAbiProjection>,
+    int_c_type: String, unwraps: Bool, ref target: CompilerTargetProjectionFact
+) -> String {
+    if !DirectMirScalarProgramLogicalRecordFactReady(records) ||
+        !DirectMirScalarProgramReferencedEnumFactReady(enums) || int_c_type == "" {
+        Die("direct MIR scalar C value type facts are invalid");
+    }
+    var seen: HashMap<String, Int> = MapNew();
+    var order: Array<Int> = [];
+    let record_count: Int = ArrayLength(records.names);
+    var row: Int = 0;
+    while row < record_count {
+        DirectMirScalarProgramCValueTypeOrderAdd(records, enums, records.names[row], seen, order);
+        row = row + 1;
+    }
+    row = 0;
+    while row < ArrayLength(enums.names) {
+        DirectMirScalarProgramCValueTypeOrderAdd(records, enums, enums.names[row], seen, order);
+        row = row + 1;
+    }
+    let output_allocator: Allocator = AllocatorResult();
+    let output: TextBuilder = TextBuilderNew(4096);
+    var position: Int = 0;
+    while position < ArrayLength(order) {
+        let next: Int = order[position];
+        if next < record_count {
+            TextBuilderAppend(output, DirectMirScalarProgramCLogicalRecordDeclaration(records, next, target));
+        } else {
+            TextBuilderAppend(output, DirectMirScalarProgramCPayloadEnumDeclaration(enums, next - record_count, records,
+                payload_free_enum, array_string_abi, array_string_projection, int_c_type, unwraps));
+        }
+        position = position + 1;
+    }
+    let text: String = TextBuilderFinish(output, output_allocator);
+    AllocatorDestroy(output_allocator);
+    return text;
+}

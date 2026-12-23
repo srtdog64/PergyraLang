@@ -1,0 +1,20 @@
+// prints dot|new3|9
+// leaves 5/1
+enum Shape { Dot, Circle(Int), Label(String), Box(Int, Int) }
+func Show(shape: Shape) -> Void {
+    match shape {
+        case Dot: Log("dot");
+        case Circle(r): Log(r);
+        case Label(text): Log(text);
+        case Box(a, b): Log(a * b);
+    }
+}
+struct Item { var id: Int; var shape: Shape; }
+func Main() -> Void {
+    var item: Item = Item(3, Dot);
+    Show(item.shape);
+    item.shape = Label("new" + ToString(item.id));
+    Show(item.shape);
+    item.id = 9;
+    Log(item.id);
+}

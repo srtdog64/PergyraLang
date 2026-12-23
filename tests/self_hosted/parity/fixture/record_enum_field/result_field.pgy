@@ -1,0 +1,12 @@
+// prints true|25|zero
+struct Job { let id: Int; let outcome: Result<Int, String>; }
+func Run(id: Int) -> Result<Int, String> {
+    if id == 0 { return Err("zero"); }
+    return Ok(100 / id);
+}
+func Main() -> Void {
+    let good: Job = Job(4, Run(4));
+    let bad: Job = Job(0, Run(0));
+    Log(IsOk(good.outcome)); Log(Unwrap(good.outcome));
+    match bad.outcome { case Ok(v): Log(v); case Err(why): Log(why); }
+}

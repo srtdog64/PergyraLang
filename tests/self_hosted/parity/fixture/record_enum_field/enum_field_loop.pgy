@@ -1,0 +1,21 @@
+// prints 0|one|20|2
+enum Shape { Dot, Circle(Int), Label(String), Box(Int, Int) }
+func Show(shape: Shape) -> Void {
+    match shape {
+        case Dot: Log("dot");
+        case Circle(r): Log(r);
+        case Label(text): Log(text);
+        case Box(a, b): Log(a * b);
+    }
+}
+struct Item { var id: Int; var shape: Shape; }
+func Main() -> Void {
+    var item: Item = Item(0, Dot);
+    var i: Int = 0;
+    while i < 3 {
+        if i == 1 { item = Item(i, Label("one")); } else { item = Item(i, Circle(i * 10)); }
+        Show(item.shape);
+        i = i + 1;
+    }
+    Log(item.id);
+}

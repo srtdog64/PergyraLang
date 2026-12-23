@@ -5,7 +5,7 @@ import "direct_mir_scalar_program_array_bool_abi_owner.pgy";
 import "direct_mir_scalar_program_array_string_abi_owner.pgy";
 import "direct_mir_scalar_program_logical_record_fact_owner.pgy";
 import "direct_mir_scalar_program_payload_free_enum_fact_owner.pgy";
-import "direct_mir_scalar_program_logical_record_payload_free_enum_join_owner.pgy";
+import "direct_mir_scalar_program_logical_record_enum_join_owner.pgy";
 import "direct_mir_scalar_program_logical_record_collection_abi_owner.pgy";
 import "../direct_mir_routine_instance_inventory_owner.pgy";
 import "direct_mir_scalar_program_opaque_readonly_zone_fact_owner.pgy";
@@ -86,8 +86,8 @@ func DirectMirScalarProgramRouteFactSealFailure(ref fact: DirectMirScalarProgram
     if !DirectMirScalarProgramPayloadFreeEnumFactReady(fact.payload_free_enum) ||
         !DirectMirScalarProgramReferencedEnumPayloadFreeProjectionReady(
             fact.referenced_enum, fact.payload_free_enum) ||
-        !DirectMirScalarProgramLogicalRecordPayloadFreeEnumJoinReady(
-            fact.logical_record, fact.payload_free_enum) { return "seal-payload-free-enum"; }
+        !DirectMirScalarProgramLogicalRecordEnumJoinReady(
+            fact.logical_record, fact.referenced_enum) { return "seal-payload-free-enum"; }
     if !DirectMirScalarProgramArrayIntValueResultFactReady(fact.array_int_value_result) {
         return "seal-array-int-value-result"; }
     if !DirectMirScalarProgramArrayBoolAbiFactReady(fact.array_bool_abi) { return "seal-array-bool-abi"; }

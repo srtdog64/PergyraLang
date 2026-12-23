@@ -1,7 +1,8 @@
 // C representation and expression projection for logical record identities.
 import "direct_mir_scalar_program_logical_record_target_owner.pgy";
-import "direct_mir_scalar_program_logical_record_payload_free_enum_join_owner.pgy";
+import "direct_mir_scalar_program_logical_record_enum_join_owner.pgy";
 import "direct_mir_scalar_program_c_option_int_owner.pgy";
+import "direct_mir_scalar_program_payload_enum_type_name_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_target_owner.pgy";
 import "../../../codegen/runtime_abi/hashmap_runtime_owner.pgy";
 func DirectMirScalarProgramCLogicalRecordTypeName(
@@ -26,9 +27,11 @@ func DirectMirScalarProgramCLogicalRecordFieldType(
     if type_name == CompilerAbiLayoutArrayIntTypeName() { return CompilerAbiLayoutArrayIntCValueType(); }
     if type_name == CompilerAbiLayoutArrayBoolTypeName() { return CompilerAbiLayoutArrayBoolCValueType(); }
     if type_name == CompilerAbiLayoutArrayStringTypeName() { return CompilerAbiLayoutArrayStringCValueType(); }
-    if DirectMirScalarProgramLogicalRecordPayloadFreeEnumFieldTypeReady(fact, type_name) { return CompilerAbiLayoutPayloadFreeEnumCValueType(); }
     let array_type: String = DirectMirScalarProgramCLogicalRecordArrayTypeName(fact, type_name);
     if array_type != "" { return array_type; }
+    let enum_code: Int = DirectMirScalarProgramLogicalRecordEnumFieldCode(fact, type_name);
+    if enum_code == 1 { return CompilerAbiLayoutPayloadFreeEnumCValueType(); }
+    if enum_code > 1 { return DirectMirScalarProgramCPayloadEnumTypeNameAt(enum_code - 2); }
     return DirectMirScalarProgramCLogicalRecordTypeName(fact, type_name);
 }
 // Assert the admitted receipt against this C toolchain; never infer a missing row.
@@ -59,45 +62,28 @@ func DirectMirScalarProgramCLogicalRecordReceiptAssertions(
     return output;
 }
 
-func DirectMirScalarProgramCLogicalRecordPreamble(
-    ref fact: DirectMirScalarProgramLogicalRecordFact,
+// The struct of record `row`, its layout checks and its Option.
+func DirectMirScalarProgramCLogicalRecordDeclaration(
+    ref fact: DirectMirScalarProgramLogicalRecordFact, row: Int,
     ref target: CompilerTargetProjectionFact
 ) -> String {
-    if !DirectMirScalarProgramLogicalRecordFactReady(fact) { Die("direct MIR logical record C fact is invalid"); }
-    let output_allocator: Allocator = AllocatorResult();
-    let output: TextBuilder = TextBuilderNew(4096);
-    var row: Int = 0;
-    while row < ArrayLength(fact.names) {
-        let projection: DirectMirScalarProgramLogicalRecordTarget =
-            DirectMirScalarProgramLogicalRecordTargetFromFact(
-                fact, fact.names[row], target);
-        if !DirectMirScalarProgramLogicalRecordTargetReadyFor(
-                projection, CompilerTargetCpuCProjection()) {
-            Die("direct MIR logical record C target is invalid");
-        }
-        TextBuilderAppend(output, "#include <stdint.h>\ntypedef struct ${projection.c_type_name} {");
-        var ordinal: Int = 0;
-        while ordinal < fact.field_counts[row] {
-            var field_type: String =
-                DirectMirScalarProgramCLogicalRecordFieldType(
-                    fact,
-                    DirectMirScalarProgramLogicalRecordFieldType(
-                        fact, fact.names[row], ordinal));
-            if DirectMirScalarProgramLogicalRecordPhysicalIntField(
-                    fact, fact.names[row], ordinal) { field_type = "int32_t"; }
-            if field_type == "" {
-                Die("direct MIR logical record C field type is invalid");
-            }
-            TextBuilderAppend(output, " ${field_type} field_${ordinal};");
-            ordinal = ordinal + 1;
-        }
-        // C has no struct without members.
-        if ordinal == 0 { TextBuilderAppend(output, " char pgy_empty;"); }
-        TextBuilderAppend(output, " } ${projection.c_type_name};\n");
-        TextBuilderAppend(output, DirectMirScalarProgramCLogicalRecordReceiptAssertions(fact, row));
-        TextBuilderAppend(output, DirectMirScalarProgramCLogicalRecordOptionDeclaration(fact, row, projection.c_type_name));
-        row = row + 1;
+    let projection: DirectMirScalarProgramLogicalRecordTarget =
+        DirectMirScalarProgramLogicalRecordTargetFromFact(fact, fact.names[row], target);
+    if !DirectMirScalarProgramLogicalRecordTargetReadyFor(projection, CompilerTargetCpuCProjection()) {
+        Die("direct MIR logical record C target is invalid");
     }
-    let text: String = TextBuilderFinish(output, output_allocator); AllocatorDestroy(output_allocator);
-    return text;
+    var output: String = "#include <stdint.h>\ntypedef struct ${projection.c_type_name} {";
+    var ordinal: Int = 0;
+    while ordinal < fact.field_counts[row] {
+        var field_type: String = DirectMirScalarProgramCLogicalRecordFieldType(
+            fact, fact.field_types[fact.field_starts[row] + ordinal]);
+        if DirectMirScalarProgramLogicalRecordPhysicalIntField(fact, fact.names[row], ordinal) { field_type = "int32_t"; }
+        if field_type == "" { Die("direct MIR logical record C field type is invalid"); }
+        output = output + " ${field_type} field_${ordinal};";
+        ordinal = ordinal + 1;
+    }
+    // C has no struct without members.
+    if ordinal == 0 { output = output + " char pgy_empty;"; }
+    return output + " } ${projection.c_type_name};\n" + DirectMirScalarProgramCLogicalRecordReceiptAssertions(fact, row) +
+        DirectMirScalarProgramCLogicalRecordOptionDeclaration(fact, row, projection.c_type_name);
 }

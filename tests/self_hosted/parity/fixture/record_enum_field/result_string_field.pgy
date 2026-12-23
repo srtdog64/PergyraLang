@@ -1,0 +1,8 @@
+// prints fine|broken
+struct Job { let id: Int; let outcome: Result<String>; }
+func Main() -> Void {
+    let good: Job = Job(4, Ok("fine"));
+    let bad: Job = Job(0, Err("broken"));
+    match good.outcome { case Ok(v): Log(v); case Err(why): Log(why); }
+    match bad.outcome { case Ok(v): Log(v); case Err(why): Log(why); }
+}

@@ -3711,7 +3711,7 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_logical_record_fact_owner.pgy`,
   `direct_mir_scalar_program_logical_record_expression_owner.pgy`, and
   `direct_mir_scalar_program_logical_record_expression_readiness_owner.pgy`, and
-  `direct_mir_scalar_program_logical_record_payload_free_enum_join_owner.pgy`
+  `direct_mir_scalar_program_logical_record_enum_join_owner.pgy`
   -- the program inventory of callable-referenced ordered logical-record
   identities and their constructor/member graph rows. Each candidate consumes
   the declaration index's canonical
@@ -3960,6 +3960,10 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   target representation for that logical value carrier. Field ordinals come
   only from the ordered declaration fact, while offsets remain intentionally
   absent because the MIR owns no interoperability layout receipt.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_value_type_owner.pgy`
+  -- the one C declaration order of records and tagged values. Each type
+  follows every type it holds by value; a type that holds itself by value is
+  refused. Neither declaration owner chooses its own place.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_nominal_parameter_projection_owner.pgy`,
   `direct_mir_scalar_program_llvm_logical_record_readonly_ref_owner.pgy`, and
   `direct_mir_scalar_program_llvm_nominal_parameter_projection_owner.pgy` --

@@ -1,0 +1,14 @@
+// prints green|none
+enum Color { Red, Green }
+struct Pen { let id: Int; let color: Option<Color>; }
+func Name(color: Option<Color>) -> String {
+    match color {
+        case Some(c): match c { case Red: return "red"; case Green: return "green"; }
+        case None: return "none";
+    }
+}
+func Main() -> Void {
+    let pen: Pen = Pen(1, Some(Green));
+    let bare: Pen = Pen(2, None);
+    Log(Name(pen.color)); Log(Name(bare.color));
+}
