@@ -345,6 +345,12 @@ infer_expression_type_name(TranspilerCtx *ctx, ASTNode *expr)
             || op == TOKEN_SLASH || op == TOKEN_PERCENT) {
             return transpiler_promote_numeric_type_name(left_type, right_type);
         }
+        /* `option ?? fallback` has the type of the Option's payload. */
+        if (op == TOKEN_COALESCE && transpiler_type_name_is_option(left_type)) {
+            char payload[128];
+            if (slot_inner_type_name_copy(left_type, payload, sizeof(payload)))
+                return transpiler_infer_arena_copy_type_name(ctx, payload);
+        }
         return "Unknown";
     }
     case AST_CALL:

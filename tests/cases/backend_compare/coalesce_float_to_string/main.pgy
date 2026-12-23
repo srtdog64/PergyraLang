@@ -1,0 +1,22 @@
+func Rate(index: Int) -> Option<Double> {
+    if index == 0 { return None; }
+    let rate: Double = 2.25;
+    return Some(rate);
+}
+func Share(index: Int) -> Option<Float> {
+    if index == 0 { return None; }
+    let share: Float = 0.5;
+    return Some(share);
+}
+func Total(index: Int) -> Option<Long> {
+    if index == 0 { return None; }
+    return Some(7000000000L);
+}
+func Main() -> Void {
+    Log(ToString(Rate(0) ?? 1.5));
+    Log(ToString(Rate(1) ?? 1.5));
+    Log("share " + ToString(Share(0) ?? 0.75));
+    Log("share " + ToString(Share(1) ?? 0.75));
+    Log(ToString(Total(0) ?? 5000000000L));
+    Log(ToString(Total(1) ?? 5000000000L));
+}

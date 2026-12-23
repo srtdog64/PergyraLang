@@ -1081,6 +1081,7 @@ main() {
         "tests/cases/backend_compare/option_pair_method_chain"
         "tests/cases/backend_compare/option_swap_pattern"
         "tests/cases/backend_compare/coalesce_string_concat"
+        "tests/cases/backend_compare/coalesce_float_to_string"
         "tests/cases/backend_compare/intent_header_interleaved"
         "tests/cases/backend_compare/map_keys"
         "tests/cases/backend_compare/map_key_variants"
