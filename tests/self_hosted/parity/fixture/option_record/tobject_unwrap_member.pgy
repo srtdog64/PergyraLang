@@ -1,0 +1,16 @@
+// prints 7
+// leaves 24/1
+tobject Rec {
+    schema: String;
+    mode: String;
+}
+func F(n: Int) -> Option<Rec> {
+    if n > 0 {
+        return Some(Rec("s", ToString(n)));
+    }
+    return None;
+}
+func Main() -> Void {
+    let a: Option<Rec> = F(7);
+    Log(UnwrapOption(a).mode);
+}

@@ -1,0 +1,22 @@
+// prints 2|false
+// leaves 24/1
+tobject Rec {
+    schema: String;
+    mode: String;
+}
+struct Box { held: Option<Rec>; n: Int; }
+func F(n: Int) -> Box {
+    if n > 0 {
+        return Box(Some(Rec("s", ToString(n))), n);
+    }
+    return Box(None, n);
+}
+func Main() -> Void {
+    let b: Box = F(2);
+    if IsSome(b.held) {
+        let r: Rec = UnwrapOption(b.held);
+        Log(r.mode);
+    }
+    let c: Box = F(0);
+    Log(IsSome(c.held));
+}

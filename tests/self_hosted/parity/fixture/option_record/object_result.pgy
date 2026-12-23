@@ -1,0 +1,24 @@
+// prints 3|bad
+// leaves 24/1
+object Rec {
+    schema: String;
+    mode: String;
+}
+func F(n: Int) -> Result<Rec, String> {
+    if n > 0 {
+        return Ok(Rec("s", ToString(n)));
+    }
+    return Err("bad");
+}
+func Main() -> Void {
+    let a: Result<Rec, String> = F(3);
+    match a {
+        case Ok(r): Log(r.mode);
+        case Err(e): Log(e);
+    }
+    let b: Result<Rec, String> = F(0);
+    match b {
+        case Ok(r): Log(r.mode);
+        case Err(e): Log(e);
+    }
+}

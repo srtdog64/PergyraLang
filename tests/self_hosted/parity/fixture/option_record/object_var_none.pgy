@@ -1,0 +1,22 @@
+// prints 2|none
+// leaves 24/1
+object Rec {
+    schema: String;
+    mode: String;
+}
+func F(n: Int) -> Rec {
+    var a: Option<Rec> = None;
+    if n > 0 {
+        a = Some(Rec("s", ToString(n)));
+    }
+    if !IsSome(a) {
+        return Rec("none", "x");
+    }
+    return UnwrapOption(a);
+}
+func Main() -> Void {
+    let r: Rec = F(2);
+    Log(r.mode);
+    let q: Rec = F(0);
+    Log(q.schema);
+}

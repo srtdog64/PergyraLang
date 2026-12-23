@@ -6,6 +6,7 @@
 // own ABI rows give them
 // (direct_mir_scalar_program_tagged_wrapper_layout_owner.pgy).
 import "../../../mir_lower/program_declaration_index_owner.pgy";
+import "../../../semantic/callable_receiver_carriage_policy_owner.pgy";
 import "../../../semantic/wrapper_type_owner.pgy";
 import "../../abi_layout_row_owner.pgy";
 
@@ -88,8 +89,10 @@ func DirectMirScalarProgramTaggedPayloadClass(
         type_name == CompilerAbiLayoutFloatTypeName() || type_name == CompilerAbiLayoutDoubleTypeName() { return 1; }
     let declaration: Int = MirProgramDeclarationFieldIdentityDeclarationIndex(declarations.field_identities, type_name);
     if declaration >= 0 {
-        if declarations.kinds[declaration] == "struct" || declarations.nominal_kinds[declaration] == "class" { return 5; }
-        if declarations.kinds[declaration] != "enum" { return 0; }
+        if declarations.kinds[declaration] != "enum" {
+            if CallableReceiverNominalKindUsesValue(declarations.nominal_kinds[declaration]) { return 5; }
+            return 0;
+        }
         var variant: Int = 0;
         while variant < ArrayLength(declarations.enum_variants.names) {
             if declarations.enum_variants.owners[variant] == type_name &&

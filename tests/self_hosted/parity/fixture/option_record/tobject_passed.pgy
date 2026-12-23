@@ -1,0 +1,18 @@
+// prints 2
+// leaves 24/1
+tobject Rec {
+    schema: String;
+    mode: String;
+}
+func Show1(r: Rec) -> Int {
+    return StringLength(r.mode);
+}
+func F(n: Int) -> Option<Rec> {
+    return Some(Rec("s", ToString(n)));
+}
+func Main() -> Void {
+    let a: Option<Rec> = F(77);
+    if IsSome(a) {
+        Log(Show1(UnwrapOption(a)));
+    }
+}

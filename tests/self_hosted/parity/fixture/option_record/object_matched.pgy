@@ -1,0 +1,22 @@
+// prints 4s|none
+// leaves 24/1
+object Rec {
+    schema: String;
+    mode: String;
+}
+func F(n: Int) -> Option<Rec> {
+    if n > 0 {
+        return Some(Rec("s", ToString(n)));
+    }
+    return None;
+}
+func G(n: Int) -> String {
+    match F(n) {
+        case Some(r): return Concat(r.mode, r.schema);
+        case None: return "none";
+    }
+}
+func Main() -> Void {
+    Log(G(4));
+    Log(G(0));
+}
