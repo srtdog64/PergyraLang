@@ -137,6 +137,27 @@ grep -Fq 'absent domain topology graph plan residual arrays rejected' \
     "$BUILD_DIR/digest-probe.out" \
     || fail "absent-plan residual-array rejection marker is missing"
 
+grep -Fq 'nonempty topology direct prefix bytes retained' "$BUILD_DIR/digest-probe.out" \
+    || fail "nonempty direct topology bytes changed"
+EMPTY_MIR="$BUILD_DIR/empty-topology.mir.json"
+(cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified \
+    src/self_hosted/semantic/fixture/valid_call_int.pgy -o "${EMPTY_MIR#"$ROOT_DIR/"}") \
+    || fail "empty topology MIR production failed"
+(cd "$ROOT_DIR" && "$DIGEST_PROBE" "${EMPTY_MIR#"$ROOT_DIR/"}" --attach-only) \
+    >"$BUILD_DIR/empty-attach.out" || fail "empty topology direct attachment failed"
+grep -Fq 'empty topology direct payload identity bytes retained' "$BUILD_DIR/empty-attach.out" \
+    || fail "empty direct topology bytes changed"
+for target in c llvm; do
+    if (cd "$ROOT_DIR" && "$DIGEST_PROBE" "${EMPTY_MIR#"$ROOT_DIR/"}" "--reject-empty-$target") \
+        >"$BUILD_DIR/empty-forged.$target.out" 2>"$BUILD_DIR/empty-forged.$target.err"; then
+        fail "empty $target attachment bypassed receipt validation"
+    fi
+    label="$target"; [[ "$target" != c ]] || label=C; [[ "$target" != llvm ]] || label=LLVM
+    grep -Fq "production $label consumer rejected the domain topology graph plan" \
+        "$BUILD_DIR/empty-forged.$target.out" "$BUILD_DIR/empty-forged.$target.err" \
+        || fail "empty $target receipt refusal lost its exact diagnostic"
+done
+
 "$CC" -x c -std=c11 -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" \
     -pthread "$C_OUT" -o "$BUILD_DIR/zone-plan.c.exe" \
     >"$BUILD_DIR/c.compile.log" 2>&1 || {

@@ -79,7 +79,6 @@ IsCollapsed|experimental qubit surface; the default route has no qubit runtime
 LogBanner|the default route has no banner log runtime; it reported an undefined function
 LogBlock|the default route has no block log runtime; it reported an undefined function
 LogRaw|the default route has no raw log runtime; it reported an undefined function
-IsNone|the self-host types Option builtins by name before resolution (TYPED_PROTOCOL, docs/205 R7); IsNone is shadowable, so it waits for the declared-callable fact
 Measure|experimental qubit surface; the default route has no qubit runtime
 QubitState|experimental qubit surface; the default route has no qubit runtime
 ReadLine|the default route has no line-read runtime (ReadStdin reads a byte count); it reported an undefined function
@@ -87,7 +86,7 @@ SendTimeout|the default route has no channel runtime (a <- send or receive is re
 TimerNew|untyped state tool (native types it Unknown); no default-route runtime
 TrySend|the default route has no channel runtime (a <- send or receive is refused)
 '
-NATIVE_ONLY_PINNED=31
+NATIVE_ONLY_PINNED=30
 
 fail() { echo "[$LABEL] $*" >&2; exit 1; }
 pgy_require_runnable_binary_here "$LABEL" "$PGY" || exit 1

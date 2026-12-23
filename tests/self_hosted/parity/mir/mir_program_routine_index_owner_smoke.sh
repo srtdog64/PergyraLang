@@ -23,6 +23,7 @@ DECLARATION_OWNER="$ROOT_DIR/src/self_hosted/mir_lower/program_declaration_index
 ROUTINE_OWNER="$ROOT_DIR/src/self_hosted/mir_lower/program_routine_index_owner.pgy"
 BLOCK_OWNER="$ROOT_DIR/src/self_hosted/mir_lower/program_routine_block_fact_owner.pgy"
 ROUTINE_FACT_OWNER="$ROOT_DIR/src/self_hosted/mir_lower/routine_fact_index_owner.pgy"
+PARAM_FLOW_WIRE_OWNER="$ROOT_DIR/src/self_hosted/mir_lower/routine_function_param_flow_wire_owner.pgy"
 MACHINE_OWNER="$ROOT_DIR/src/self_hosted/mir_lower/machine_layer_fact_owner.pgy"
 
 fail() {
@@ -42,6 +43,7 @@ lines_at_most "$DECLARATION_OWNER" 120
 lines_at_most "$ROUTINE_OWNER" 530
 lines_at_most "$BLOCK_OWNER" 180
 lines_at_most "$ROUTINE_FACT_OWNER" 600
+lines_at_most "$PARAM_FLOW_WIRE_OWNER" 120
 lines_at_most "$MACHINE_OWNER" 440
 
 run_backend() {

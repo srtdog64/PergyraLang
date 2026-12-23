@@ -568,6 +568,7 @@ require_max_lines "src/self_hosted/semantic/ast_body_type_bundle_assembly_owner.
 require_max_lines "src/self_hosted/semantic/ast_body_type_stage_observer_owner.pgy" 5
 require_max_lines "src/self_hosted/semantic/ast_body_base_verdict_owner.pgy" 120
 require_max_lines "src/self_hosted/semantic/ast_body_post_ownership_verdict_owner.pgy" 140
+require_max_lines "src/self_hosted/semantic/ast_body_capability_verdict_owner.pgy" 55
 require_max_lines "src/self_hosted/semantic/ast_body_type_bundle_contract_owner.pgy" 180
 require_max_lines "src/self_hosted/semantic/ast_initializer_iteration_refinement_owner.pgy" 200
 require_max_lines "src/self_hosted/semantic/ast_generic_specialization_fact_owner.pgy" 615
@@ -635,6 +636,8 @@ require_max_lines "tests/self_hosted/fixtures/expression_graph_identity_prefix_o
 require_max_lines "tests/self_hosted/parity/mir/expression_graph_identity_prefix_owner_smoke.sh" 80
 require_max_lines \
     "src/self_hosted/semantic/ast_body_type_bundle_admission_receipt_owner.pgy" 95
+require_max_lines \
+    "src/self_hosted/semantic/ast_body_type_bundle_owned_collection_receipt_owner.pgy" 40
 require_max_lines \
     "src/self_hosted/semantic/ast_body_type_bundle_admission_receipt_schema_owner.pgy" 40
 require_max_lines "src/self_hosted/semantic/ast_collection/ast_collection_execution_context_fact_owner.pgy" 150
@@ -1912,6 +1915,7 @@ require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_array_c_materialization_owner.pgy" 65
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_llvm_emission_owner.pgy" 260
+require_max_lines "src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_local_parameter_carriage_owner.pgy" 35
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_llvm_collection_operation_fact_owner.pgy" 10
 require_max_lines \

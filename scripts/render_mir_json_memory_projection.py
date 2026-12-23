@@ -114,11 +114,23 @@ def render() -> dict[str, str]:
             if 'SelfMirProgramJsonRowsWriteFile' not in rows:
                 raise ValueError('missing authoritative program row writer')
             text += '''
-func SelfMirProgramJson(facts: SelfMirProgramFacts) -> String {
+func SelfMirProgramJsonWithBacking(facts: SelfMirProgramFacts,
+    ref backing: SelfMirRequiredMapBackingProjection) -> String {
     if !SelfMirProgramFactsReady(facts) { return ""; }
     var fragments: Array<String> = [];
     var json: String = "";
-    if SelfMirProgramJsonRowsWriteMemory(facts, fragments) {
+    if SelfMirProgramJsonRowsWithBackingWriteMemory(facts, backing, fragments) {
+        json = StringJoin(fragments, "");
+    }
+    return json;
+}
+
+func SelfMirProgramJson(facts: SelfMirProgramFacts) -> String {
+    if !SelfMirProgramFactsReady(facts) { return ""; }
+    let backing: SelfMirRequiredMapBackingProjection = SelfMirRequiredMapBackingProjectionEmpty();
+    var fragments: Array<String> = [];
+    var json: String = "";
+    if SelfMirProgramJsonRowsWithBackingWriteMemory(facts, backing, fragments) {
         json = StringJoin(fragments, "");
     }
     return json;

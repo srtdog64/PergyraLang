@@ -67,4 +67,35 @@ if (cd "$ROOT_DIR" && "$LOWER_BIN" "$BAD_REL" >"$BAD_OUT" 2>&1); then
 fi
 grep -Eq -- "routine function parameter flow summary facts are incomplete|routine MIR fact index is incomplete" "$BAD_OUT"
 
+# The native writer always has count+array together. Test each incomplete
+# schema separately: row uniqueness, missing member and trailing non-object.
+flow_refuse()
+{
+    local label="$1" needle="$2" replacement="$3"
+    pgy_replace_first_literal "$MIR_JSON" "$BAD_JSON" "$needle" "$replacement"
+    if (cd "$ROOT_DIR" && "$LOWER_BIN" "$BAD_REL" >"$BAD_OUT" 2>&1); then
+        echo "[self-host-mir-function-param-flow] malformed summary accepted: $label" >&2
+        exit 1
+    fi
+    grep -Eq -- "routine function parameter flow summary facts are incomplete|routine MIR fact index is incomplete" "$BAD_OUT"
+}
+flow_refuse missing_count '"function_param_flow_summary_count":1,' ''
+flow_refuse missing_array '"function_param_flow_summaries":[{"parameter_index":0,"mask":2,"array_preserved":0}],' ''
+flow_refuse duplicate_array '"function_param_flow_summaries":[{"parameter_index":0,"mask":2,"array_preserved":0}]' '"function_param_flow_summaries":[{"parameter_index":0,"mask":2,"array_preserved":0}],"function_param_flow_summaries":[]'
+flow_refuse wrong_count_type '"function_param_flow_summary_count":1' '"function_param_flow_summary_count":"1"'
+flow_refuse duplicate_count '"function_param_flow_summary_count":1' '"function_param_flow_summary_count":1,"function_param_flow_summary_count":1'
+flow_refuse duplicate_parameter '"parameter_index":0,"mask":2' '"parameter_index":0,"parameter_index":0,"mask":2'
+flow_refuse trailing_item '"function_param_flow_summaries":[{"parameter_index":0,"mask":2,"array_preserved":0}]' '"function_param_flow_summaries":[{"parameter_index":0,"mask":2,"array_preserved":0},null]'
+
+# Historical missing both members is accepted as absent/unknown, not a
+# complete summary. This lower tool only checks structure and identity.
+pgy_replace_first_literal "$MIR_JSON" "$BAD_JSON" \
+    '"function_param_flow_summary_count":1,"function_param_flow_summaries":[{"parameter_index":0,"mask":2,"array_preserved":0}],' ''
+if ! (cd "$ROOT_DIR" && "$LOWER_BIN" "$BAD_REL" >"$BAD_OUT" 2>&1); then
+    echo "[self-host-mir-function-param-flow] legacy paired absence was rejected" >&2
+    cat "$BAD_OUT" >&2
+    exit 1
+fi
+grep -Fq -- "Function: Recur" "$BAD_OUT"
+
 echo "[self-host-mir-function-param-flow] live MIR JSON summary rows reach routine identity and malformed rows fail closed"
