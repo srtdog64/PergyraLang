@@ -36,14 +36,21 @@ func SlotSurfaceNodeText(value: Option<String>) -> String {
     return UnwrapOption(value);
 }
 
+// Whether the program declares a slot. One that also names a type with a slot
+// inside, as `Option<Slot<Int>>` has, stays as written: no value may hold a
+// slot, and `let x: Slot<Int> = UnwrapOption(held)` copies that handle. The
+// tree labels a type argument, so that type reads `Option<Slot: Slot<...>>`.
 func SlotSurfaceUsed(ref artifact: AstTreeArtifact) -> Bool {
     if StringIndexOf(artifact.tree_text, ": Slot<") < 0 { return false; }
+    var used: Bool = false;
     var atom: Int = 0;
     while atom < ArrayLength(artifact.arena.atom_table) {
-        if StartsWith(artifact.arena.atom_table[atom], "Slot<") { return true; }
+        if StartsWith(artifact.arena.atom_table[atom], "Slot<") { used = true; }
+        if StringIndexOf(artifact.arena.atom_table[atom], "<Slot: Slot<") >= 0 ||
+            StringIndexOf(artifact.arena.atom_table[atom], ", Slot: Slot<") >= 0 { return false; }
         atom = atom + 1;
     }
-    return false;
+    return used;
 }
 
 // The lanes of `node`, which start at graph root `next_root`.
