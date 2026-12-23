@@ -1,0 +1,9 @@
+// unproduced ast_artifact_invalid
+struct Row { let kind: Int; let size: Int; }
+enum Mark { Text(String), Blank }
+func Main() -> Void {
+    let rows: Array<Row> = [Row(1, 10)];
+    for row in rows {
+        match row.kind { case Text(word): Log(word); case Blank: Log("blank"); }
+    }
+}

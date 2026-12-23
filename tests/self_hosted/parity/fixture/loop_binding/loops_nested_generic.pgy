@@ -1,0 +1,9 @@
+// prints a1|b1|a2|b2
+func Same<T>(value: T) -> T { return value; }
+func Main() -> Void {
+    let left: Array<Int> = [1, 2];
+    let right: Array<String> = ["a", "b"];
+    for one in left {
+        for two in right { Log(Concat(Same(two), ToString(Same(one)))); }
+    }
+}

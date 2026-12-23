@@ -1,0 +1,11 @@
+// prints 10|1|20|2
+func Same<T>(value: T) -> T { return value; }
+struct Row { let kind: Int; let size: Int; }
+func Main() -> Void {
+    let rows: Array<Row> = [Row(1, 10), Row(2, 20)];
+    for row in rows {
+        Log(ToString(Same(row.size)));
+        let kept: Row = Same(row);
+        Log(ToString(kept.kind));
+    }
+}

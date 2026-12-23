@@ -1,0 +1,12 @@
+// prints m1|m2
+func Same<T>(value: T) -> T { return value; }
+enum Mark { Text(String), Blank }
+func Main() -> Void {
+    let mark: Mark = Text("m");
+    match mark {
+        case Text(word):
+            for each in [1, 2] { Log(Concat(Same(word), ToString(Same(each)))); }
+        case Blank:
+            Log("blank");
+    }
+}

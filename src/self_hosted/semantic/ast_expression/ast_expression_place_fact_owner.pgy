@@ -97,25 +97,11 @@ func SemanticAstAnalysisResolveExpressionPlacesFromAdmittedBody(
     ) {
         return false;
     }
-    var iteration_function_node_ids: Array<Int> = [];
-    var iteration_binding_names: Array<String> = [];
-    var iteration_index: Int = 0;
-    while iteration_index < SemanticAstIterationTypeCount(iteration_types) {
-        let statement_index: Option<Int> =
-            SemanticAstStatementIndexForNode(
-                analysis.statements, iteration_types.node_ids[iteration_index]
-            );
-        if !IsSome(statement_index) { return false; }
-        let row: Int = UnwrapOption(statement_index);
-        ArrayPush(
-            iteration_function_node_ids,
-            analysis.statements.function_node_ids[row]
+    let iterations: SemanticAstIterationScopeRows =
+        SemanticAstIterationScopeRowsFromStatements(
+            iteration_types, analysis.statements
         );
-        ArrayPush(
-            iteration_binding_names, analysis.statements.payload_texts[row]
-        );
-        iteration_index = iteration_index + 1;
-    }
+    if !iterations.ok { return false; }
 
     var last_root: Int = -1;
     var root_slot: Int = 0;
@@ -164,8 +150,8 @@ func SemanticAstAnalysisResolveExpressionPlacesFromAdmittedBody(
                             names, types, modes
                         ) && SemanticAstExpressionSeedVisibleIterationRows(
                             artifact, iteration_types.node_ids,
-                            iteration_function_node_ids,
-                            iteration_binding_names,
+                            iterations.function_node_ids,
+                            iterations.binding_names,
                             iteration_types.binding_type_names,
                             iteration_types.verified,
                             UnwrapOption(function_node_id), use_node_id,

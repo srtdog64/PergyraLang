@@ -34,6 +34,38 @@ struct SemanticAstIterationTypeFacts {
     diagnostic_messages: Array<String>;
 }
 
+// The function and the binding name of each iteration row, read once for the
+// environments that seed them at every expression.
+struct SemanticAstIterationScopeRows {
+    ok: Bool;
+    function_node_ids: Array<Int>;
+    binding_names: Array<String>;
+}
+
+func SemanticAstIterationScopeRowsFromStatements(
+    ref iteration_types: SemanticAstIterationTypeFacts,
+    ref statements: SemanticAstStatementFacts
+) -> SemanticAstIterationScopeRows {
+    var function_node_ids: Array<Int> = [];
+    var binding_names: Array<String> = [];
+    var ok: Bool = iteration_types.ok;
+    var i: Int = 0;
+    while ok && i < ArrayLength(iteration_types.node_ids) {
+        let statement: Option<Int> = SemanticAstStatementIndexForNode(
+            statements, iteration_types.node_ids[i]
+        );
+        if IsSome(statement) {
+            let row: Int = UnwrapOption(statement);
+            ArrayPush(function_node_ids, statements.function_node_ids[row]);
+            ArrayPushOwnedString(binding_names, statements.payload_texts[row]);
+        } else {
+            ok = false;
+        }
+        i = i + 1;
+    }
+    return SemanticAstIterationScopeRows(ok, function_node_ids, binding_names);
+}
+
 func SemanticAstIterationTypeStructuralError(
     ref artifact: AstTreeArtifact
 ) -> SemanticAstIterationTypeFacts {

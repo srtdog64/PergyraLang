@@ -102,6 +102,7 @@ if [[ "$PGY_CI_PUSH_LINUX_RUN_CORE" == "1" ]]; then
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_try_operator_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_general_route_defer_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_returning_loop_owner.sh'
+    run 'bash tests/self_hosted/parity/direct_mir/direct_mir_loop_binding_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_general_route_log_stderr_order_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_general_route_observed_record_release_owner.sh'
     run 'bash tests/self_hosted/parity/ownership/ownership_cleanup_stress_owner.sh'

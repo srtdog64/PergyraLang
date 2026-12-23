@@ -1,0 +1,6 @@
+// unproduced call_arg_type_mismatch
+func Same<T>(value: T) -> T { return value; }
+func Main() -> Void {
+    for row in [4, 5] { Log(ToString(row)); }
+    Log(ToString(Same(row)));
+}

@@ -5,6 +5,7 @@ import "ast_expression/ast_expression_graph_view_owner.pgy";
 import "ast_expression/ast_expression_graph_generic_call_owner.pgy";
 import "ast_expression/ast_expression_call_target_fact_owner.pgy";
 import "ast_initializer_type_fact_owner.pgy";
+import "ast_iteration_type_fact_owner.pgy";
 import "ast_type_name_canonical_owner.pgy";
 import "ast_match_binding_environment_owner.pgy";
 import "ast_expression/ast_expression_call_identity_owner.pgy";
@@ -55,7 +56,8 @@ func SemanticAstGenericSpecializationFactsFromAdmittedBody(
     ref enum_facts: SemanticAstEnumFacts,
     ref intent_signatures: SemanticAstIntentSignatureFacts,
     intent_transitions: SemanticAstIntentTransitionFacts,
-    function_scopes: SemanticAstFunctionScopeFacts
+    function_scopes: SemanticAstFunctionScopeFacts,
+    ref iteration_types: SemanticAstIterationTypeFacts
 ) -> SemanticAstGenericSpecializationFacts {
     var call_node_ids: Array<Int> = [];
     var signature_indexes: Array<Int> = [];
@@ -222,6 +224,18 @@ func SemanticAstGenericSpecializationFactsFromAdmittedBody(
             actual_type_names
         );
     }
+    let iterations: SemanticAstIterationScopeRows =
+        SemanticAstIterationScopeRowsFromStatements(iteration_types, statements);
+    if !iterations.ok {
+        return SemanticAstGenericSpecializationError(
+            "ast_artifact_invalid",
+            SemanticError1(
+                "ast_artifact_invalid", "owner", "generic_iteration_environment"
+            ),
+            call_node_ids, signature_indexes, actual_starts, actual_counts,
+            actual_type_names
+        );
+    }
     var surface_index: Int = 0;
     while surface_index < SemanticAstExpressionSurfaceCount(
         expression_surfaces
@@ -272,6 +286,11 @@ func SemanticAstGenericSpecializationFactsFromAdmittedBody(
             ) && SemanticAstExpressionSeedVisibleLocals(
                 artifact, locals, initializer_types.inferred_type_names,
                 UnwrapOption(function_node), use_node_id, names, types, modes
+            ) && SemanticAstExpressionSeedVisibleIterationRows(
+                artifact, iteration_types.node_ids, iterations.function_node_ids,
+                iterations.binding_names, iteration_types.binding_type_names,
+                iteration_types.verified, UnwrapOption(function_node), use_node_id,
+                names, types, modes
             ) && SemanticAstExpressionSeedVisibleMatchBindingsFromAdmittedFacts(
                 artifact, statements, expression_surfaces, constructors,
                 enum_facts,
@@ -478,51 +497,5 @@ func SemanticAstGenericSpecializationFactsFromAdmittedBody(
         true, "", "", call_node_ids, source_owner_node_ids,
         source_lanes, source_call_ordinals, signature_indexes,
         actual_starts, actual_counts, actual_type_names
-    );
-}
-func SemanticAstGenericSpecializationFactsFromBody(
-    artifact: AstTreeArtifact,
-    signatures: SemanticAstFunctionSignatureFacts,
-    ref constructors: SemanticAstNominalConstructorFacts,
-    ref locals: SemanticAstLocalBindingFacts,
-    ref initializer_types: SemanticAstInitializerTypeFacts,
-    ref expression_surfaces: SemanticAstExpressionSurfaceFacts,
-    function_tables: SemanticAstExpressionFunctionTableFacts
-) -> SemanticAstGenericSpecializationFacts {
-    let enum_facts: SemanticAstEnumFacts =
-        SemanticAstEnumFactsFromArtifact(artifact);
-    let intent_signatures: SemanticAstIntentSignatureFacts =
-        SemanticAstIntentSignatureFactsFromArtifact(artifact);
-    let intent_transitions: SemanticAstIntentTransitionFacts =
-        SemanticAstIntentTransitionFactsFromArtifact(
-            artifact, signatures, intent_signatures
-        );
-    let function_scopes: SemanticAstFunctionScopeFacts =
-        SemanticAstFunctionScopeFactsFromArtifact(artifact);
-    let statements: SemanticAstStatementFacts =
-        SemanticAstStatementFactsFromArtifact(artifact, signatures);
-    if !SemanticAstNominalConstructorRowsReady(constructors) ||
-        constructors.artifact_node_count != artifact.count ||
-        !SemanticAstExpressionSurfaceBorrowReady(
-        artifact, expression_surfaces
-    ) || !SemanticAstIntentSignatureFactsReady(
-        artifact, intent_signatures
-    ) || !SemanticAstIntentTransitionFactsReady(
-        artifact, intent_transitions
-    ) || !function_scopes.ok || !statements.ok {
-        let empty_ints: Array<Int> = [];
-        let empty_strings: Array<String> = [];
-        return SemanticAstGenericSpecializationError(
-            "ast_artifact_invalid",
-            SemanticError1(
-                "ast_artifact_invalid", "owner", "generic_specialization"
-            ),
-            empty_ints, empty_ints, empty_ints, empty_ints, empty_strings
-        );
-    }
-    return SemanticAstGenericSpecializationFactsFromAdmittedBody(
-        artifact, signatures, constructors, locals, initializer_types,
-        statements, expression_surfaces, function_tables, enum_facts,
-        intent_signatures, intent_transitions, function_scopes
     );
 }

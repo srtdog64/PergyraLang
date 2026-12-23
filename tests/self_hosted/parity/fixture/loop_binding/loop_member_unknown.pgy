@@ -1,0 +1,7 @@
+// unproduced call_arg_type_mismatch
+func Same<T>(value: T) -> T { return value; }
+struct Row { let kind: Int; let size: Int; }
+func Main() -> Void {
+    let rows: Array<Row> = [Row(1, 10)];
+    for row in rows { Log(ToString(Same(row.width))); }
+}

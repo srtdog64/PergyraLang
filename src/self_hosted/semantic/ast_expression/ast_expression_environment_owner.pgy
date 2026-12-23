@@ -502,11 +502,11 @@ func SemanticAstExpressionSeedVisibleLocals(
 
 func SemanticAstExpressionSeedVisibleIterationRows(
     ref artifact: AstTreeArtifact,
-    iteration_node_ids: Array<Int>,
-    iteration_function_node_ids: Array<Int>,
-    iteration_binding_names: Array<String>,
-    iteration_binding_types: Array<String>,
-    iteration_verified: Array<Int>,
+    ref iteration_node_ids: Array<Int>,
+    ref iteration_function_node_ids: Array<Int>,
+    ref iteration_binding_names: Array<String>,
+    ref iteration_binding_types: Array<String>,
+    ref iteration_verified: Array<Int>,
     function_node_id: Int,
     use_node_id: Int,
     inout names: Array<String>,

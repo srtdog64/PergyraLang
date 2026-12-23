@@ -1,0 +1,12 @@
+// prints one|two|30
+struct Row { let kind: Int; let size: Int; }
+func Main() -> Void {
+    let rows: Array<Row> = [Row(1, 10), Row(2, 20), Row(7, 30)];
+    for row in rows {
+        match row.kind {
+            case 1: Log("one");
+            case 2: Log("two");
+            default: Log(ToString(row.size));
+        }
+    }
+}
