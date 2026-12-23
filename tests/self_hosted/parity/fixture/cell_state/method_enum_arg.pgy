@@ -1,0 +1,5 @@
+// prints 5|true|false|false
+enum Tone { Red, Green }
+struct Pair { a: Tone; n: Int; }
+subject Box { var t: Tone; func Set(self, o: Tone, n: Int) -> Int { t = o; return n + 1; } func Same(self, p: Option<Tone>) -> Bool { match p { case Some(v): return v == t; case None: return false; } } }
+func Main() -> Void { let b: Box = Box(Red); Log(ToString(b.Set(Green, 4))); Log(b.Same(Some(Green))); Log(b.Same(None)); Log(b.Same(Some(Red))); }

@@ -1,0 +1,4 @@
+// prints 3
+class Item { let n: Int; }
+subject Box { var it: Item; func Put(self, k: Int) -> Void { it = Item(k); } }
+func Main() -> Void { let b: Box = Box(Item(1)); b.Put(3); Log(ToString(b.it.n)); }

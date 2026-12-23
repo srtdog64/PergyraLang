@@ -1,0 +1,4 @@
+// prints 3|7
+struct At { x: Int; y: Int; }
+world Town { shared at: At; shared t: Long; func Go(self) -> Void { at = At(at.x + 1, at.y); t = t + 1L; } }
+func Main() -> Void { let w: Town = Town(At(1, 2), 5L); w.Go(); w.Go(); Log(ToString(w.at.x)); Log(ToString(w.t)); }

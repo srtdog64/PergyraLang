@@ -3697,6 +3697,12 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   Nonempty Zone method/authority/topology obligations
   are not erased into this storage-only representation. C forward declarations
   and LLVM named types preserve declaration order and the same field ordinals.
+  `direct_mir_identity_cell_type_join_owner.pgy` answers which types a cell
+  field may have: a scalar, a text, an enum, an Option or Result, a held cell,
+  or a record of such values. A record that refers to a text is refused in a
+  subject a zone slot can take, and an Array or a map field in every cell. A
+  record named only by a cell field still gets its record row, from
+  `direct_mir_scalar_program_logical_record_dependency_owner.pgy`.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_coalesce_expression_kind_owner.pgy`
   -- `option ?? fallback` over an Option with a pure fallback (literals,
   locals, parameters, negation, `+`, `-`, `*`). Both backends evaluate the

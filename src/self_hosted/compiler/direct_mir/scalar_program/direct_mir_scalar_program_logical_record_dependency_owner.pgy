@@ -183,17 +183,12 @@ func DirectMirScalarProgramLogicalRecordTypeReferencesAdd(
     return true;
 }
 
-// The cell embeds its projection records even when no instruction reads them.
-func DirectMirScalarProgramLogicalRecordProjectionReferencesAdd(
+// A cell embeds the records its fields hold, projections among them, even
+// when no instruction or signature names their type.
+func DirectMirScalarProgramLogicalRecordCellReferencesAdd(
     ref declarations: MirProgramDeclarationIndex, ref cells: DirectMirIdentityCellFacts,
     inout referenced_rows: Array<Int>
 ) -> Bool {
-    var row: Int = 0;
-    while row < ArrayLength(cells.field_types) {
-        if DirectMirIdentityCellProjectionSlot(cells.field_kinds[row]) &&
-            !DirectMirScalarProgramLogicalRecordReferenceAdd(
-                declarations, cells.field_types[row], referenced_rows) { return false; }
-        row = row + 1;
-    }
-    return true;
+    return DirectMirScalarProgramLogicalRecordTypeReferencesAdd(
+        declarations, cells.field_types, referenced_rows);
 }

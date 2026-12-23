@@ -1,0 +1,4 @@
+// prints 4|2|4 5
+struct At { x: Int; y: Int; }
+subject Box { var at: At; func Shift(self, n: Int) -> Void { at = At(at.x + n, at.y); } }
+func Main() -> Void { let b: Box = Box(At(1, 2)); b.Shift(3); Log(ToString(b.at.x)); Log(ToString(b.at.y)); let keep: At = b.at; b.Shift(1); Log(ToString(keep.x) + " " + ToString(b.at.x)); }

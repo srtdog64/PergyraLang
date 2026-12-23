@@ -3,18 +3,69 @@
 import "direct_mir_identity_cell_fact_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_referenced_enum_fact_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_logical_record_fact_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_tagged_copy_plan_owner.pgy";
 
-func DirectMirIdentityCellValueFieldTypeReady(
-    ref cells: DirectMirIdentityCellFacts,
-    ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
-    type_name: String
+func DirectMirIdentityCellCanOccupyZone(
+    ref cells: DirectMirIdentityCellFacts, cell: Int
 ) -> Bool {
-    return type_name == CompilerAbiLayoutIntTypeName() ||
+    if cell < 0 || cell >= ArrayLength(cells.nominal_kinds) ||
+        cells.nominal_kinds[cell] != "subject" { return false; }
+    let name: String = cells.names[cell];
+    var field: Int = 0;
+    while field < ArrayLength(cells.field_types) {
+        if cells.field_kinds[field] == "subject_slot" && cells.field_types[field] == name {
+            return true;
+        }
+        field = field + 1;
+    }
+    return false;
+}
+
+// A value the field holds in place: storing it copies every scalar, enum and
+// record member. TEXTS says whether a member may refer to a text; the cell
+// then keeps the address and the text stays where it is.
+func DirectMirIdentityCellStoredValueReady(
+    ref records: DirectMirScalarProgramLogicalRecordFact,
+    ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
+    type_name: String, texts: Bool, depth: Int
+) -> Bool {
+    if type_name == CompilerAbiLayoutIntTypeName() ||
         type_name == CompilerAbiLayoutBoolTypeName() ||
-        type_name == CompilerAbiLayoutStringTypeName() ||
-        DirectMirIdentityCellRow(cells, type_name) >= 0 ||
+        type_name == CompilerAbiLayoutLongTypeName() ||
+        type_name == CompilerAbiLayoutFloatTypeName() ||
+        type_name == CompilerAbiLayoutDoubleTypeName() { return true; }
+    if type_name == CompilerAbiLayoutStringTypeName() { return texts; }
+    let enum_code: Int = DirectMirScalarProgramReferencedEnumFieldCode(referenced_enum, type_name);
+    if enum_code == 1 { return true; }
+    if enum_code > 1 {
+        return DirectMirScalarProgramTaggedCopyRow(records, referenced_enum, type_name) >= 0 &&
+            (texts || DirectMirScalarProgramTaggedTextRow(records, referenced_enum, type_name) < 0);
+    }
+    let record: Int = DirectMirScalarProgramLogicalRecordRow(records, type_name);
+    if record < 0 || depth >= ArrayLength(records.names) { return false; }
+    var member: Int = records.field_starts[record];
+    let end: Int = member + records.field_counts[record];
+    while member < end {
+        if !DirectMirIdentityCellStoredValueReady(
+                records, referenced_enum, records.field_types[member], texts, depth + 1) { return false; }
+        member = member + 1;
+    }
+    return true;
+}
+
+// A subject that enters a zone hands each field over by value. A text inside
+// a record has no backing of its own there, so such a field is refused.
+func DirectMirIdentityCellValueFieldTypeReady(
+    ref records: DirectMirScalarProgramLogicalRecordFact,
+    ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
+    cell: Int, type_name: String
+) -> Bool {
+    return type_name == CompilerAbiLayoutStringTypeName() ||
+        DirectMirIdentityCellRow(records.identity_cells, type_name) >= 0 ||
         DirectMirScalarProgramPayloadEnumTypeReady(
-            referenced_enum, type_name);
+            referenced_enum, type_name) ||
+        DirectMirIdentityCellStoredValueReady(records, referenced_enum, type_name,
+            !DirectMirIdentityCellCanOccupyZone(records.identity_cells, cell), 0);
 }
 
 func DirectMirIdentityCellFieldTypesReady(
@@ -25,16 +76,21 @@ func DirectMirIdentityCellFieldTypesReady(
         !DirectMirScalarProgramReferencedEnumFactReady(referenced_enum) {
         return false;
     }
-    var row: Int = 0;
-    while row < ArrayLength(records.identity_cells.field_types) {
-        let field_type: String = records.identity_cells.field_types[row];
-        if DirectMirIdentityCellProjectionSlot(records.identity_cells.field_kinds[row]) {
-            if DirectMirScalarProgramLogicalRecordRow(records, field_type) < 0 { return false; }
-        } else if !DirectMirIdentityCellValueFieldTypeReady(
-                records.identity_cells, referenced_enum, field_type) {
-            return false;
+    var cell: Int = 0;
+    while cell < ArrayLength(records.identity_cells.names) {
+        var field: Int = records.identity_cells.field_starts[cell];
+        let end: Int = field + records.identity_cells.field_counts[cell];
+        while field < end {
+            let field_type: String = records.identity_cells.field_types[field];
+            if DirectMirIdentityCellProjectionSlot(records.identity_cells.field_kinds[field]) {
+                if DirectMirScalarProgramLogicalRecordRow(records, field_type) < 0 { return false; }
+            } else if !DirectMirIdentityCellValueFieldTypeReady(
+                    records, referenced_enum, cell, field_type) {
+                return false;
+            }
+            field = field + 1;
         }
-        row = row + 1;
+        cell = cell + 1;
     }
     return true;
 }

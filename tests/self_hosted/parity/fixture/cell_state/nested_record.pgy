@@ -1,0 +1,6 @@
+// prints s!!|5
+// leaves 7/2
+struct At { x: Int; y: Int; }
+struct Span { a: At; b: At; name: String; }
+subject Box { var s: Span; func Grow(self) -> Void { s = Span(s.a, At(s.b.x + 1, s.b.y), s.name + "!"); } }
+func Main() -> Void { let b: Box = Box(Span(At(1, 2), At(3, 4), "s")); b.Grow(); b.Grow(); Log(b.s.name); Log(ToString(b.s.b.x)); }

@@ -1,0 +1,5 @@
+// prints redgreen
+enum Tone { Red, Green }
+subject Box { var t: Tone; }
+func Name(t: Tone) -> String { match t { case Red: return "red"; case Green: return "green"; } }
+func Main() -> Void { let b: Box = Box(Red); let c: Box = Clone(b); c.t = Green; Log(Name(b.t) + Name(c.t)); }

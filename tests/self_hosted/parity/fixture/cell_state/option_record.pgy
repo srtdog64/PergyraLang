@@ -1,0 +1,4 @@
+// prints false|3
+struct At { x: Int; y: Int; }
+subject Box { var at: Option<At>; func Put(self, n: Int) -> Void { at = Some(At(n, n)); } }
+func Main() -> Void { let b: Box = Box(None); Log(ToString(IsSome(b.at))); b.Put(3); Log(ToString(UnwrapOption(b.at).x)); }

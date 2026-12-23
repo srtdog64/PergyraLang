@@ -1,0 +1,3 @@
+// prints 9|1.75
+subject Box { var n: Long; var f: Float; func Add(self, by: Long, g: Float) -> Long { n = n + by; f = f + g; return n; } }
+func Main() -> Void { let b: Box = Box(4L, 1.5); Log(ToString(b.Add(5L, 0.25))); Log(ToString(b.f)); }

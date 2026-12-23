@@ -1,23 +1,8 @@
 // Values stored in an Intent participant can be replaced while the cell stays
 // alive. The layout identifies exactly the fields that need private backing.
+import "direct_mir_identity_cell_type_join_owner.pgy";
 import "scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_tagged_copy_plan_owner.pgy";
-
-func DirectMirIdentityCellCanOccupyZone(
-    ref cells: DirectMirIdentityCellFacts, cell: Int
-) -> Bool {
-    if cell < 0 || cell >= ArrayLength(cells.nominal_kinds) ||
-        cells.nominal_kinds[cell] != "subject" { return false; }
-    let name: String = cells.names[cell];
-    var field: Int = 0;
-    while field < ArrayLength(cells.field_types) {
-        if cells.field_kinds[field] == "subject_slot" && cells.field_types[field] == name {
-            return true;
-        }
-        field = field + 1;
-    }
-    return false;
-}
 
 func DirectMirIdentityCellSnapshotField(
     ref records: DirectMirScalarProgramLogicalRecordFact,
@@ -70,7 +55,7 @@ func DirectMirIdentityCellStateReady(
     var ordinal: Int = 0;
     while ordinal < records.identity_cells.field_counts[cell] {
         let type_name: String = records.identity_cells.field_types[start + ordinal];
-        if !DirectMirScalarProgramLogicalRecordCloneByValue(records, type_name) &&
+        if !DirectMirIdentityCellStoredValueReady(records, enums, type_name, false, 0) &&
             type_name != CompilerAbiLayoutStringTypeName() &&
             DirectMirScalarProgramTaggedCopyRow(records, enums, type_name) < 0 { return false; }
         ordinal = ordinal + 1;

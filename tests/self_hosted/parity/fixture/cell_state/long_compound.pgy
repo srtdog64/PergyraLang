@@ -1,0 +1,3 @@
+// prints 50|1.5|47
+subject Box { var n: Long; var d: Double; func Add(self, k: Long, x: Double) -> Void { n += k; d += x; n = n * 2L; } }
+func Main() -> Void { let half: Double = 0.5; let b: Box = Box(5L, half); b.Add(7L, half); b.Add(1L, half); Log(ToString(b.n)); Log(ToString(b.d)); b.n -= 3L; Log(ToString(b.n)); }

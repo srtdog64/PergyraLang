@@ -1,0 +1,4 @@
+// prints 1 5 9 1
+struct At { x: Int; y: Int; }
+subject Box { var at: At; var n: Long; }
+func Main() -> Void { let b: Box = Box(At(1, 2), 9L); let c: Box = Clone(b); c.at = At(5, 6); c.n = 1L; Log(ToString(b.at.x) + " " + ToString(c.at.x) + " " + ToString(b.n) + " " + ToString(c.n)); }

@@ -1,0 +1,5 @@
+// prints r2|r33
+// leaves 12/4
+struct Row { name: String; n: Int; }
+subject Box { var r: Row; }
+func Main() -> Void { let b: Box = Box(Row("a", 0)); for i in 0..4 { b.r = Row("r" + ToString(i), i); if i == 2 { Log(b.r.name); } } Log(b.r.name + ToString(b.r.n)); }

@@ -5,8 +5,8 @@ The forged rows disagree with the declaration or the state they name: a store
 through a member the cell does not have, a store that lists no version of the
 local or formal it writes through (a method's own field is read from the cell
 and needs none), a cell parameter carried by value, a field or slot of an
-undeclared type, and a shared field whose default is missing or is no literal
-of its type.
+undeclared type or of another one, and a shared field whose default is missing
+or is no literal of its type.
 """
 from direct_mir_forged_rows import refuse_all, variant as forged_copy
 
@@ -62,6 +62,9 @@ def forged(document):
         for field, row in enumerate(declaration["fields"]):
             yield variant(f"{declaration['name']}-{row['name']}-type", ["decls", at, "fields", field],
                           lambda r: r.update({"type": "MissingType"}))
+            if row["type"] != "Int":
+                yield variant(f"{declaration['name']}-{row['name']}-int", ["decls", at, "fields", field],
+                              lambda r: r.update({"type": "Int"}))
             if row["field_kind"] == "shared_field" and declaration["nominal_kind"] == "zone" and "default" in row:
                 here = ["decls", at, "fields", field]
                 label = f"{declaration['name']}-{row['name']}-default"

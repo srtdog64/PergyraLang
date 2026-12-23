@@ -1,0 +1,5 @@
+// prints a1z
+// leaves 3/1
+struct Row { name: String; n: Int; }
+subject Box { var r: Row; func Take(self) -> Row { return r; } func Name(self) -> String { return r.name; } }
+func Main() -> Void { let b: Box = Box(Row("a" + ToString(1), 0)); let got: Row = b.Take(); b.r = Row("z", 2); Log(got.name + b.Name()); }

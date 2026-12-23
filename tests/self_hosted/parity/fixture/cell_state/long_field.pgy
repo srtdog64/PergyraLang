@@ -1,0 +1,3 @@
+// prints 12|12
+subject Box { var n: Long; func Add(self, k: Long) -> Void { n = n + k; } func Get(self) -> Long { return n; } }
+func Main() -> Void { let b: Box = Box(5L); b.Add(7L); Log(ToString(b.Get())); Log(ToString(b.n)); }

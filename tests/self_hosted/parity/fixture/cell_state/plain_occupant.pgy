@@ -1,0 +1,6 @@
+// prints 4|true|0.5
+struct At { x: Int; y: Int; }
+enum Tone { Red, Green }
+subject Lamp { var at: At; var t: Tone; var d: Double; }
+zone Room { subject slot lamp: Lamp; }
+func Main() -> Void { let h: Double = 0.5; let r: Room = Room(Lamp(At(1, 2), Red, h)); r.lamp.at = At(3, 4); r.lamp.t = Green; Log(ToString(r.lamp.at.y)); Log(r.lamp.t == Green); Log(ToString(r.lamp.d)); }

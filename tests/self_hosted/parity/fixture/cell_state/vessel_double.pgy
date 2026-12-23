@@ -1,0 +1,4 @@
+// prints 2.5
+vessel Gas { level: Double; }
+subject Car { var gas: Gas; func Fill(self, n: Double) -> Void { gas.level = n; } }
+func Main() -> Void { let a: Double = 0.5; let c: Car = Car(Gas(a)); let more: Double = 2.5; c.Fill(more); Log(ToString(c.gas.level)); }

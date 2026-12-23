@@ -1,0 +1,5 @@
+// prints red|green|red
+enum Tone { Red, Green }
+subject Box { var t: Tone; func Flip(self) -> Void { match t { case Red: t = Green; case Green: t = Red; } } }
+func Name(t: Tone) -> String { match t { case Red: return "red"; case Green: return "green"; } }
+func Main() -> Void { let b: Box = Box(Red); Log(Name(b.t)); b.Flip(); Log(Name(b.t)); b.t = Red; Log(Name(b.t)); }

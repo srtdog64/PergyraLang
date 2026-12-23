@@ -1,0 +1,4 @@
+// prints false|true
+enum Tone { Red, Green }
+subject Box { var t: Tone; }
+func Main() -> Void { let b: Box = Box(Red); Log(b.t == Green); b.t = Green; Log(b.t == Green); }

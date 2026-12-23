@@ -55,28 +55,26 @@ func DirectMirIdentityCellCFieldType(
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
     type_name: String
 ) -> String {
-    if type_name == "Int" { return "int64_t"; }
-    if type_name == "Bool" { return "bool"; }
-    if type_name == "String" { return CompilerAbiLayoutStringCValueType(); }
     if DirectMirIdentityCellRow(records.identity_cells, type_name) >= 0 {
         return Concat(DirectMirIdentityCellCType(records.identity_cells, type_name), " *");
     }
     let payload: String = DirectMirScalarProgramCPayloadEnumTypeName(referenced_enum, type_name);
     if payload != "" { return payload; }
-    return DirectMirScalarProgramCLogicalRecordTypeName(records, type_name);
+    if DirectMirScalarProgramReferencedEnumFieldCode(referenced_enum, type_name) == 1 {
+        return CompilerAbiLayoutPayloadFreeEnumCValueType();
+    }
+    return DirectMirScalarProgramCLogicalRecordFieldType(records, type_name);
 }
 func DirectMirIdentityCellLlvmFieldType(
     ref records: DirectMirScalarProgramLogicalRecordFact,
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
     type_name: String
 ) -> String {
-    if type_name == "Int" { return "i64"; }
-    if type_name == "Bool" { return "i1"; }
-    if type_name == "String" { return "ptr"; }
     if DirectMirIdentityCellRow(records.identity_cells, type_name) >= 0 { return "ptr"; }
     let payload: String = DirectMirScalarProgramLlvmPayloadEnumTypeName(referenced_enum, type_name);
     if payload != "" { return payload; }
-    return DirectMirScalarProgramLlvmLogicalRecordTypeName(records, type_name);
+    if DirectMirScalarProgramReferencedEnumFieldCode(referenced_enum, type_name) == 1 { return "i64"; }
+    return DirectMirScalarProgramLlvmLogicalRecordFieldType(records, type_name);
 }
 func DirectMirIdentityCellPreamble(
     ref records: DirectMirScalarProgramLogicalRecordFact,

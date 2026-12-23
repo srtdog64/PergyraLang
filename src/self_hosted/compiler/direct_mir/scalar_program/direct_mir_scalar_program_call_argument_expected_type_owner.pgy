@@ -22,6 +22,11 @@ func DirectMirScalarProgramDirectCallArgumentExpectedType(ref sequence:
         if left < 0 || left >= cursor { return ""; }
         let left_kind: Int = sequence.arena.topology.node_kinds[left];
         if left_kind == AstExpressionNodeCall() {
+            // A method's first parameter is its receiver.
+            if DirectMirScalarProgramMemberCallMarkerReady(sequence, left) {
+                return DirectMirScalarCfgProgramCallableParameterTypeAtOrdinal(callables,
+                    DirectMirScalarProgramCallableOrdinalAtCall(callables, sequence, left), argument_ordinal + 1);
+            }
             if sequence.arena.call_target_kinds[left] != SemanticCallTargetDirect() &&
                 sequence.arena.call_target_kinds[left] != SemanticCallTargetNamespace() { return ""; }
             let target_syntax_id: Int = sequence.arena.identities.call_target_syntax_ids[left];
@@ -36,26 +41,12 @@ func DirectMirScalarProgramDirectCallArgumentExpectedType(ref sequence:
                 if sequence.arena.call_target_kinds[left] !=
                         SemanticCallTargetDirect() ||
                     (record_row >= 0 && cell_row >= 0) { return ""; }
-                var declaration_id: Int = 0;
-                var field_start: Int = 0;
-                var field_count: Int = 0;
                 if record_row >= 0 {
-                    declaration_id = logical_record.source_syntax_ids[record_row];
-                    field_start = logical_record.field_starts[record_row];
-                    field_count = logical_record.field_counts[record_row];
-                } else {
-                    declaration_id = logical_record.identity_cells.source_syntax_ids[cell_row];
-                    field_start = logical_record.identity_cells.field_starts[cell_row];
-                    field_count = logical_record.identity_cells.field_counts[cell_row];
+                    if target_syntax_id != logical_record.source_syntax_ids[record_row] { return ""; }
+                    return DirectMirScalarProgramLogicalRecordFieldType(logical_record, target_name, argument_ordinal);
                 }
-                if target_syntax_id != declaration_id || argument_ordinal < 0 ||
-                    argument_ordinal >= field_count { return ""; }
-                if record_row >= 0 {
-                    return logical_record.field_types[
-                        field_start + argument_ordinal];
-                }
-                return logical_record.identity_cells.field_types[
-                    field_start + argument_ordinal];
+                if target_syntax_id != logical_record.identity_cells.source_syntax_ids[cell_row] { return ""; }
+                return DirectMirIdentityCellFieldType(logical_record.identity_cells, target_name, argument_ordinal);
             }
             let callee_is_leaf: Bool =
                 sequence.arena.topology.node_kinds[callee] == AstExpressionNodeLeaf();

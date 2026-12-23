@@ -1,0 +1,5 @@
+// prints a1z|3
+// leaves 6/2
+struct Tag2 { name: String; n: Int; }
+subject Box { var t: Tag2; }
+func Main() -> Void { let b: Box = Box(Tag2("a" + ToString(1), 1)); let c: Box = Clone(b); c.t = Tag2("z", 2); Log(b.t.name + c.t.name); Log(ToString(b.t.n + c.t.n)); }

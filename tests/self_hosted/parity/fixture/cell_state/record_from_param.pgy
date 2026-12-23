@@ -1,0 +1,6 @@
+// prints k4|k5
+// leaves 6/2
+struct Row { name: String; n: Int; }
+subject Box { var r: Row; func Put(self, row: Row) -> Void { r = row; } }
+func Fill(b: Box, k: Int) -> Void { let row: Row = Row("k" + ToString(k), k); b.Put(row); }
+func Main() -> Void { let b: Box = Box(Row("a", 0)); Fill(b, 4); Log(b.r.name); Fill(b, 5); Log(b.r.name); }

@@ -1,0 +1,3 @@
+// prints 1.5|2.25
+subject Box { var d: Float; func Put(self, k: Float) -> Void { d = k; } }
+func Main() -> Void { let b: Box = Box(1.5); Log(ToString(b.d)); b.Put(2.25); Log(ToString(b.d)); }

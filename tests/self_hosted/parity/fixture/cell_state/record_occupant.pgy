@@ -1,0 +1,5 @@
+// refused direct MIR identity cell declaration inventory is invalid
+struct Row { name: String; n: Int; }
+subject Lamp { var r: Row; }
+zone Room { subject slot lamp: Lamp; }
+func Main() -> Void { let r: Room = Room(Lamp(Row("a", 1))); r.lamp.r = Row("b", 2); Log(r.lamp.r.name); }

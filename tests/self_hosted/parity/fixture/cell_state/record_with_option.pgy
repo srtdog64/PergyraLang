@@ -1,0 +1,4 @@
+// prints a|false
+struct Row { name: Option<String>; n: Int; }
+subject Box { var r: Row; }
+func Main() -> Void { let b: Box = Box(Row(Some("a"), 0)); Log(UnwrapOption(b.r.name)); b.r = Row(None, 3); Log(ToString(IsSome(b.r.name))); }

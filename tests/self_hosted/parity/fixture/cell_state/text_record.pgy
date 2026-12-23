@@ -1,0 +1,5 @@
+// prints a|t3|t44
+// leaves 6/2
+struct Tag2 { name: String; n: Int; }
+subject Box { var t: Tag2; func Put(self, k: Int) -> Void { t = Tag2("t" + ToString(k), k); } }
+func Main() -> Void { let b: Box = Box(Tag2("a", 1)); Log(b.t.name); b.Put(3); Log(b.t.name); b.Put(4); Log(b.t.name + ToString(b.t.n)); }
