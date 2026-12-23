@@ -6,8 +6,8 @@ Every remaining item is in the [V1 work list](../../agent_work_directives/v1_rem
 
 ## Ownership automation
 
-- The fixed MIR and the source at `00375f52d`, installed entry included, reach
-  the end of both general targets ([replay](../evidence/2026-12-23_compiler_without_manual_releases.md#fixed-drv-2)). The
+- The fixed MIR and the source at `87b9d67b1`, installed entry included, reach
+  the end of both general targets ([replay](../evidence/2026-12-23_tagged_option_result.md#fixed-drv-2)). The
   source frees nothing by hand, and the bootstrap builds its second and third
   driver on general C. The first driver of a checkout still comes from the
   default C route.
@@ -41,8 +41,8 @@ Every remaining item is in the [V1 work list](../../agent_work_directives/v1_rem
 - Distance: [2026-12-05 census](../evidence/2026-12-05_v1_distance_census.md);
   totals in [measurements](measurements.md).
 - The [12-09 sweep](../evidence/2026-12-09_general_route_record_walks_and_binding_local_refs.md) leaves 3 wrong default C outputs, none on LLVM.
-- Of the programs native compiles and runs, general C refuses 254 and LLVM
-  252 ([before](../evidence/2026-12-23_general_route_slots_builtins_and_operand_order.md#two-drivers-over-the-sweep-list)).
+- Of the programs native compiles and runs, general C refuses 212 and LLVM
+  210 (254 and 252 at `00375f52d`).
 - Default C keeps programs with declarations on the round trip; the general
   emitter refuses 35 of them, in eleven missing facts, and admits the same
   15 stress positives ([record](../evidence/2026-12-17_general_route_stress_admission.md#sweep)).
