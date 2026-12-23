@@ -8,16 +8,6 @@
 # disagrees with the cell it names is refused on both routes.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../../../.."
-CASES=tests/self_hosted/parity/fixture/cell_state
-bash tests/self_hosted/parity/direct_mir/direct_mir_ownership_cases.sh \
-    direct-mir-cell-state "$CASES"
-source tests/pgy_binary_path_helpers.sh
-pgy_prepend_windows_runtime_paths
-DRIVER="$(pgy_select_optional_exe_binary "${PGY_SELF_DRIVER_BIN:-$PWD/bin/pgy-self-driver}")"
-names=()
-for path in "$CASES"/*.pgy; do
-    grep -q '^// prints ' "$path" || continue
-    name="${path##*/}"; names+=("${name%.pgy}")
-done
-PYTHONDONTWRITEBYTECODE=1 python3 -B tests/self_hosted/parity/direct_mir/direct_mir_cell_state_forged.py \
-    "$DRIVER" .tmp/self_hosted/direct_mir_cell_state "${names[@]}"
+exec bash tests/self_hosted/parity/direct_mir/direct_mir_forged_cases.sh \
+    direct-mir-cell-state tests/self_hosted/parity/fixture/cell_state \
+    tests/self_hosted/parity/direct_mir/direct_mir_cell_state_forged.py

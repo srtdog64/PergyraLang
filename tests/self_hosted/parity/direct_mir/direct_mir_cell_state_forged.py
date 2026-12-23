@@ -8,15 +8,8 @@ and needs none), a cell parameter carried by value, a field or slot of an
 undeclared type, and a shared field whose default is missing or is no literal
 of its type.
 """
-import concurrent.futures
-import copy
-import json
-import os
-import subprocess
-import sys
+from direct_mir_forged_rows import refuse_all, variant as forged_copy
 
-DRIVER, WORK = sys.argv[1:3]
-NAMES = sys.argv[3:]
 CELLS = {"subject", "zone", "world", "vessel"}
 MODULUS = 268435456
 NO_LITERAL = {"Int": '"text"', "Bool": "1", "String": "7"}
@@ -60,12 +53,7 @@ def rename(graph, leaf):
 
 def forged(document):
     def variant(kind, path, change):
-        other = copy.deepcopy(document)
-        row = other
-        for step in path:
-            row = row[step]
-        change(row)
-        return kind, other
+        return kind, forged_copy(document, path, change)
     cells = {}
     for at, declaration in enumerate(document["decls"]):
         if declaration.get("nominal_kind") not in CELLS:
@@ -103,41 +91,4 @@ def forged(document):
                     yield variant(f"{label}-uses", path, lambda s: s.update({"uses": []}))
 
 
-def run(case):
-    name, expected, text = case
-    source = f"{WORK}/{name}.forged.json"
-    with open(source, "w", encoding="utf-8", newline="\n") as stream:
-        stream.write(text)
-    for backend in ("c", "llvm"):
-        output = f"{WORK}/{name}.forged.{backend}"
-        done = subprocess.run([DRIVER, f"--mir-json-backend={backend}", source, "-o", output],
-                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        if expected == "admitted":
-            if done.returncode != 0 or not os.path.exists(output):
-                return f"{backend} refused the unchanged {name}: {done.stdout.strip()[-200:]}"
-        elif done.returncode == 0:
-            return f"{backend} admitted {name}"
-        elif os.path.exists(output):
-            return f"{backend} refused {name} but wrote an artifact"
-        elif "ERROR" not in done.stdout:
-            return f"{backend} stopped on {name} without a diagnostic: {done.stdout.strip()[-200:]}"
-    os.remove(source)
-    return ""
-
-
-def cases():
-    for name in NAMES:
-        with open(f"{WORK}/{name}.mir.json", encoding="utf-8") as stream:
-            document = json.load(stream)
-        yield name, "admitted", json.dumps(document, separators=(",", ":"))
-        for kind, other in forged(document):
-            yield f"{name}-{kind}", "refused", json.dumps(other, separators=(",", ":"))
-
-
-with concurrent.futures.ThreadPoolExecutor(4) as pool:
-    results = list(pool.map(run, cases()))
-failures = [text for text in results if text]
-for text in failures:
-    print(text, file=sys.stderr)
-print(f"{len(results) - len(NAMES)} forged cell rows refused on C and LLVM" if not failures else f"{len(failures)} forged rows failed")
-sys.exit(1 if failures else 0)
+refuse_all("cell", forged)

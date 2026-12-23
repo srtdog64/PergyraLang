@@ -5,15 +5,8 @@ The forged rows disagree with the wrapper they name: a result type with an
 undeclared payload or with its payloads exchanged, a match on a variant the
 wrapper does not have, a binding of another type, and a missing binding.
 """
-import concurrent.futures
-import copy
-import json
-import os
-import subprocess
-import sys
+from direct_mir_forged_rows import refuse_all, variant as forged_copy
 
-DRIVER, WORK = sys.argv[1:3]
-NAMES = sys.argv[3:]
 # Layouts the compiler ABI rows fix; other gates forge those.
 FIXED = {"Option<Int>", "Option<String>", "Option<Bool>", "Result<Int>", "Result<Bool>"}
 
@@ -42,12 +35,7 @@ def other_types(text):
 
 def forged(document):
     def variant(kind, path, change):
-        other = copy.deepcopy(document)
-        row = other
-        for step in path:
-            row = row[step]
-        change(row)
-        return kind, other
+        return kind, forged_copy(document, path, change)
     for at, routine in enumerate(document["routines"]):
         name, here = routine["name"], ["routines", at]
         for kind, text in other_types(routine["return"] or ""):
@@ -72,41 +60,4 @@ def forged(document):
                     yield variant(f"{label}-unbound", path, lambda s: s.update({"match_binding_types": []}))
 
 
-def run(case):
-    name, expected, text = case
-    source = f"{WORK}/{name}.forged.json"
-    with open(source, "w", encoding="utf-8", newline="\n") as stream:
-        stream.write(text)
-    for backend in ("c", "llvm"):
-        output = f"{WORK}/{name}.forged.{backend}"
-        done = subprocess.run([DRIVER, f"--mir-json-backend={backend}", source, "-o", output],
-                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        if expected == "admitted":
-            if done.returncode != 0 or not os.path.exists(output):
-                return f"{backend} refused the unchanged {name}: {done.stdout.strip()[-200:]}"
-        elif done.returncode == 0:
-            return f"{backend} admitted {name}"
-        elif os.path.exists(output):
-            return f"{backend} refused {name} but wrote an artifact"
-        elif "ERROR" not in done.stdout:
-            return f"{backend} stopped on {name} without a diagnostic: {done.stdout.strip()[-200:]}"
-    os.remove(source)
-    return ""
-
-
-def cases():
-    for name in NAMES:
-        with open(f"{WORK}/{name}.mir.json", encoding="utf-8") as stream:
-            document = json.load(stream)
-        yield name, "admitted", json.dumps(document, separators=(",", ":"))
-        for kind, other in forged(document):
-            yield f"{name}-{kind}", "refused", json.dumps(other, separators=(",", ":"))
-
-
-with concurrent.futures.ThreadPoolExecutor(4) as pool:
-    results = list(pool.map(run, cases()))
-failures = [text for text in results if text]
-for text in failures:
-    print(text, file=sys.stderr)
-print(f"{len(results) - len(NAMES)} forged wrapper rows refused on C and LLVM" if not failures else f"{len(failures)} forged rows failed")
-sys.exit(1 if failures else 0)
+refuse_all("wrapper", forged)
