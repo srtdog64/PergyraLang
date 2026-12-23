@@ -1,0 +1,5 @@
+// prints x4|x4
+// leaves 3/1
+func Id(s: String) -> String { return s; }
+func Use(f: func(String) -> String, s: String) -> String { return f(s); }
+func Main() -> Void { let base: String = "x" + ToString(4); let made: String = Use(Id, base); Log(made); Log(base); }

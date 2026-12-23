@@ -1,0 +1,4 @@
+// refused direct MIR scalar program route rejected: owner=callable-route-envelope stage=parameter-type-or-carriage
+func Find(a: Int) -> Option<Int> { if a > 1 { return Some(a); } return None; }
+func Use(f: func(Int) -> Option<Int>) -> Int { return UnwrapOption(f(3)); }
+func Main() -> Void { Log(ToString(Use(Find))); }

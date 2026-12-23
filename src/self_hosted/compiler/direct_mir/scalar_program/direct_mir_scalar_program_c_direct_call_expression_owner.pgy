@@ -74,14 +74,19 @@ func DirectMirScalarProgramCDirectCallArgumentValue(
         argument_node, value);
 }
 
+// A call names a routine of the program or a function value this routine
+// received.
 func DirectMirScalarProgramCDirectCallExpression(
-    kind: Int, left: String, right: String,
-    arguments: Array<String>, callable_ordinal: Int
+    kind: Int, left: String, right: String, arguments: Array<String>,
+    callable_ordinal: Int, callable_parameter_ordinal: Int
 ) -> Option<String> {
-    if kind != DirectMirScalarProgramExprDirectCall() { return None; }
-    if callable_ordinal < 0 { return None; }
-    var output: String = Concat("pgy_scalar_routine_",
-        Concat(ToString(callable_ordinal), "("));
+    var output: String = "";
+    if kind == DirectMirScalarProgramExprDirectCall() && callable_ordinal >= 0 {
+        output = Concat("pgy_scalar_routine_", Concat(ToString(callable_ordinal), "("));
+    } else if kind == DirectMirScalarProgramExprCallableParameterCall() &&
+            callable_ordinal == -1 && callable_parameter_ordinal >= 0 {
+        output = Concat("pgy_param_", Concat(ToString(callable_parameter_ordinal), "("));
+    } else { return None; }
     // A call without argument rows takes its operands from `left` and
     // `right`; the borrowed rows are never grown here.
     if ArrayLength(arguments) == 0 {

@@ -9,7 +9,8 @@ func DirectMirScalarProgramFirstOrderCallableTypeSupported(
 ) -> Bool {
     let shape: SemanticAstCallableTypeShape =
         SemanticAstCallableTypeShapeFromName(type_name);
-    if !shape.ok || !DirectMirScalarCfgScalarTypeSupported(shape.return_type) {
+    if !shape.ok || (shape.return_type != "Void" &&
+            !DirectMirScalarCfgScalarTypeSupported(shape.return_type)) {
         return false;
     }
     var ordinal: Int = 0;

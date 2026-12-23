@@ -1,0 +1,5 @@
+// prints a!!|a!!!!
+// leaves 18/4
+func Mark(s: String) -> String { return s + "!"; }
+func Use(f: func(String) -> String, s: String) -> String { return f(f(s)); }
+func Main() -> Void { let made: String = Use(Mark, "a"); Log(made); Log(Use(Mark, made)); }

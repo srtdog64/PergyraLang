@@ -1,0 +1,4 @@
+// prints 10
+func Five() -> Int { return 5; }
+func Use(f: func() -> Int) -> Int { return f() + f(); }
+func Main() -> Void { Log(ToString(Use(Five))); }

@@ -6,7 +6,8 @@ import "direct_mir_scalar_program_c_array_int_empty_literal_expression_owner.pgy
 import "direct_mir_scalar_program_c_populated_scalar_array_expression_owner.pgy";
 func DirectMirScalarProgramCExtendedExpression(
     kind: Int, left: String, right: String, arguments: Array<String>,
-    owns_array_string_elements: Bool, expression_row: Int, callable_ordinal: Int,
+    owns_array_string_elements: Bool, expression_row: Int,
+    callable_ordinal: Int, callable_parameter_ordinal: Int,
     ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
     ref array_string_abi: DirectMirScalarProgramArrayStringAbiFact,
     array_string_projection: Option<DirectMirArrayStringAbiProjection>
@@ -23,7 +24,7 @@ func DirectMirScalarProgramCExtendedExpression(
     if IsSome(int_literal) { return int_literal; }
     let direct: Option<String> =
         DirectMirScalarProgramCDirectCallExpression(
-            kind, left, right, arguments, callable_ordinal);
+            kind, left, right, arguments, callable_ordinal, callable_parameter_ordinal);
     if IsSome(direct) { return direct; }
     return DirectMirScalarProgramCCaseMathExpression(
         kind, left, right, arguments, runtime);

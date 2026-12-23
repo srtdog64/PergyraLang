@@ -97,6 +97,8 @@ if [[ "$PGY_CI_PUSH_LINUX_RUN_CORE" == "1" ]]; then
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_inout_call_fill_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_compiler_source_shape_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_tagged_value_owner.sh'
+    run 'bash tests/self_hosted/parity/direct_mir/direct_mir_match_pattern_owner.sh'
+    run 'bash tests/self_hosted/parity/direct_mir/direct_mir_function_value_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_record_enum_field_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_rowed_wrapper_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_try_operator_owner.sh'

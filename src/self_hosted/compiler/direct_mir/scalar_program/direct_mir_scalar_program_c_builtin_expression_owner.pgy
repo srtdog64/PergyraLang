@@ -8,7 +8,8 @@ import "direct_mir_scalar_program_c_compiler_artifact_expression_owner.pgy";
 func DirectMirScalarProgramCBuiltinExpression(
     kind: Int, result_type: String, left_type: String,
     left: String, right: String, arguments: Array<String>,
-    owns_array_string_elements: Bool, expression_row: Int, callable_ordinal: Int,
+    owns_array_string_elements: Bool, expression_row: Int,
+    callable_ordinal: Int, callable_parameter_ordinal: Int,
     retired_edges: Int, attached_copy: Bool,
     ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
@@ -25,8 +26,8 @@ func DirectMirScalarProgramCBuiltinExpression(
     }
     let extended: Option<String> = DirectMirScalarProgramCExtendedExpression(
         kind, left, right, arguments, owns_array_string_elements,
-        expression_row, callable_ordinal, runtime, array_string_abi,
-        array_string_projection);
+        expression_row, callable_ordinal, callable_parameter_ordinal, runtime,
+        array_string_abi, array_string_projection);
     if IsSome(extended) { return extended; }
     let collection: Option<String> =
         DirectMirScalarProgramCStringCollectionExpression(

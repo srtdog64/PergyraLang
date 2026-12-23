@@ -1,0 +1,5 @@
+// prints a!|b!
+// leaves 6/2
+func Mark(s: String) -> String { return s + "!"; }
+func Fill(f: func(String) -> String) -> Array<String> { var out: Array<String> = []; ArrayPush(out, f("a")); ArrayPush(out, f("b")); return out; }
+func Main() -> Void { let rows: Array<String> = Fill(Mark); Log(rows[0]); Log(rows[1]); }

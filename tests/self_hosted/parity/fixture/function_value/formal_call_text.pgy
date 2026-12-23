@@ -1,0 +1,7 @@
+// prints w1!|w2
+// leaves 6/2
+func Add(a: Int) -> Int { return a + 1; }
+func Word(a: Int) -> String { return "w" + ToString(a); }
+func Big(a: Int) -> Bool { return a > 3; }
+func Use(f: func(Int) -> String) -> Void { Log(f(1) + "!"); let s: String = f(2); Log(s); }
+func Main() -> Void { Use(Word); }

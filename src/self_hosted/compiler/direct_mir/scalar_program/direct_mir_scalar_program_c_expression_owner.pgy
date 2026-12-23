@@ -166,7 +166,7 @@ func DirectMirScalarProgramCExpressionValues(
                     left, right, arguments,
                     DirectMirScalarProgramArrayStringLiteralOwnsElements(
                         expressions, node, routines, routine),
-                    node, expressions.node_callable_rows[node],
+                    node, expressions.node_callable_rows[node], expressions.node_parameter_ordinals[node],
                     retire[node - start], DirectMirArrayStringBackingCopyAt(plan, kind, expression_row, node),
                     runtime, logical_record, referenced_enum,
                     array_string_abi, array_string_projection);

@@ -1,0 +1,6 @@
+// prints 1
+func Add(a: Int) -> Int { return a + 1; }
+func Word(a: Int) -> String { return "w" + ToString(a); }
+func Big(a: Int) -> Bool { return a > 3; }
+func Use(f: func(Int) -> Bool) -> Int { if f(4) { return 1; } var n: Int = 0; while !f(n) { n = n + 1; } return n; }
+func Main() -> Void { Log(ToString(Use(Big))); }

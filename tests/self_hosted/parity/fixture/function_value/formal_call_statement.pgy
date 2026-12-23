@@ -1,0 +1,7 @@
+// prints 1|2
+func Add(a: Int) -> Int { return a + 1; }
+func Word(a: Int) -> String { return "w" + ToString(a); }
+func Big(a: Int) -> Bool { return a > 3; }
+func Say(a: Int) -> Void { Log(ToString(a)); }
+func Use(f: func(Int) -> Void) -> Void { f(1); f(2); }
+func Main() -> Void { Use(Say); }

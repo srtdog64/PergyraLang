@@ -1,0 +1,4 @@
+// prints 15
+func Add(a: Int) -> Int { return a + 1; }
+func Times(f: func(Int) -> Int, n: Int, v: Int) -> Int { if n == 0 { return v; } return Times(f, n - 1, f(v)); }
+func Main() -> Void { Log(ToString(Times(Add, 5, 10))); }

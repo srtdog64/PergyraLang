@@ -1,0 +1,6 @@
+// prints 3
+func Add(a: Int) -> Int { return a + 1; }
+func Word(a: Int) -> String { return "w" + ToString(a); }
+func Big(a: Int) -> Bool { return a > 3; }
+func Map(ref rows: Array<Int>, f: func(Int) -> Int) -> Array<Int> { var out: Array<Int> = []; for r in rows { ArrayPush(out, f(r)); } return out; }
+func Main() -> Void { let rows: Array<Int> = [1, 2]; let up: Array<Int> = Map(rows, Add); Log(ToString(up[1])); }

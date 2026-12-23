@@ -1,0 +1,5 @@
+// refused direct MIR scalar program route rejected: owner=callable-route-envelope stage=parameter-type-or-carriage
+struct Point { let x: Int; }
+func Read1(p: Point) -> Int { return p.x; }
+func Use(f: func(Point) -> Int) -> Int { return f(Point(4)); }
+func Main() -> Void { Log(ToString(Use(Read1))); }

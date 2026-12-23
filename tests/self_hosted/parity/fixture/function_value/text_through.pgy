@@ -1,0 +1,5 @@
+// prints a3|b
+// leaves 3/1
+func Id(s: String) -> String { return s; }
+func Use(f: func(String) -> String, k: Int) -> Void { let r: String = f("a" + ToString(k)); Log(r); Log(f("b")); }
+func Main() -> Void { Use(Id, 3); }

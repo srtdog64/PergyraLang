@@ -75,6 +75,10 @@ func DirectMirScalarCfgProgramCSignature(ref plan: DirectMirScalarCfgGraphPlan,
             ordinal = ordinal + 1;
             continue;
         }
+        let callable: String = DirectMirScalarCfgProgramCCallableDeclaration(
+            plan.routines.parameter_types[start + ordinal], Concat("pgy_param_", ToString(ordinal)),
+            int_c_type, plan.program.logical_record, plan.program.payload_free_enum);
+        if callable != "" { output = Concat(output, callable); ordinal = ordinal + 1; continue; }
         let value_result: Bool = DirectMirScalarProgramParameterValueResultAt(
             plan, routine, ordinal);
         let parameter_row: Int = start + ordinal;

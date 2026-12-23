@@ -1,0 +1,5 @@
+// prints 1|2|4
+func Add(a: Int) -> Int { return a + 1; }
+func Say(a: Int) -> Int { Log(ToString(a)); return a; }
+func Use(a: Int, f: func(Int) -> Int, b: Int) -> Int { return f(a) + b; }
+func Main() -> Void { Log(ToString(Use(Say(1), Add, Say(2)))); }

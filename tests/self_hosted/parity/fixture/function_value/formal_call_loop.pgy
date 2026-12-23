@@ -1,0 +1,7 @@
+// prints 5
+// leaves 8/1
+func Add(a: Int) -> Int { return a + 1; }
+func Word(a: Int) -> String { return "w" + ToString(a); }
+func Big(a: Int) -> Bool { return a > 3; }
+func Use(f: func(Int) -> Int, rows: Array<Int>) -> Int { var t: Int = 0; for r in rows { t = t + f(r); } return t; }
+func Main() -> Void { Log(ToString(Use(Add, [1, 2]))); }

@@ -64,6 +64,28 @@ func DirectMirScalarCfgProgramCType(type_name: String, int_c_type: String,
     }
     return DirectMirScalarProgramCResourceSlotParameterType(type_name);
 }
+// The declaration of a function value, whose name stands inside its type; ""
+// for any other type.
+func DirectMirScalarCfgProgramCCallableDeclaration(
+    type_name: String, name: String, int_c_type: String,
+    ref logical_record: DirectMirScalarProgramLogicalRecordFact,
+    ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact
+) -> String {
+    if !DirectMirScalarProgramFirstOrderCallableTypeSupported(type_name) { return ""; }
+    let shape: SemanticAstCallableTypeShape = SemanticAstCallableTypeShapeFromName(type_name);
+    let result: String = DirectMirScalarCfgProgramCType(
+        shape.return_type, int_c_type, logical_record, payload_free_enum);
+    var formals: String = "";
+    var ordinal: Int = 0;
+    while ordinal < ArrayLength(shape.parameter_types) {
+        if ordinal > 0 { formals = Concat(formals, ", "); }
+        formals = Concat(formals, DirectMirScalarCfgProgramCType(
+            shape.parameter_types[ordinal], int_c_type, logical_record, payload_free_enum));
+        ordinal = ordinal + 1;
+    }
+    if formals == "" { formals = "void"; }
+    return Concat(result, Concat(" (*", Concat(name, Concat(")(", Concat(formals, ")")))));
+}
 func DirectMirScalarCfgProgramCRoutineName(routine: Int) -> String {
     return Concat("pgy_scalar_routine_", ToString(routine));
 }
