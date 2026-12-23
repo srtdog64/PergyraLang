@@ -1,0 +1,10 @@
+// prints 3|3
+func Take(own rows: Array<String>) -> Int { var n: Int = 0; for r in rows { n = n + StringLength(r); } return n; }
+func Work(k: Int, tag: String) -> Int {
+    var names: Array<String> = [];
+    var i: Int = 0;
+    while i < 3 { ArrayPush(names, "x"); i = i + 1; }
+    let n: Int = Take(names);
+    return n;
+}
+func Main() -> Void { Log(Work(1, "tag")); Log(Work(2, "two")); }

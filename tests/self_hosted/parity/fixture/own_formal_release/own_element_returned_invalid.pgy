@@ -1,0 +1,9 @@
+// unproduced borrow_boundary_escape
+func First(own rows: Array<String>) -> String { return rows[0]; }
+func Work(k: Int) -> String {
+    var names: Array<String> = [];
+    ArrayPushOwnedString(names, "n" + ToString(k)); ArrayPushOwnedString(names, "m" + ToString(k));
+    let kept: String = First(names);
+    return kept;
+}
+func Main() -> Void { Log(Work(4)); }

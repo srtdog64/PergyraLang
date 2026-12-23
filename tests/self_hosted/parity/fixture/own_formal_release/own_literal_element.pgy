@@ -1,0 +1,8 @@
+// prints 1|1
+func Take(own rows: Array<String>) -> Int { return StringLength(rows[0]); }
+func Work(k: Int, tag: String) -> Int {
+    let names: Array<String> = ["a", "b"];
+    let n: Int = Take(names);
+    return n;
+}
+func Main() -> Void { Log(Work(1, "tag")); Log(Work(2, "two")); }

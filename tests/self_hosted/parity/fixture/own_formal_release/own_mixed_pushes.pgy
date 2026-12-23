@@ -1,0 +1,10 @@
+// prints 2|2
+// leaves 6/2
+func Take(own rows: Array<String>) -> Int { return StringLength(rows[0]); }
+func Work(k: Int, tag: String) -> Int {
+    var names: Array<String> = [];
+    ArrayPush(names, "n" + ToString(k)); ArrayPush(names, "b");
+    let n: Int = Take(names);
+    return n;
+}
+func Main() -> Void { Log(Work(1, "tag")); Log(Work(2, "two")); }

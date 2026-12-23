@@ -1,0 +1,7 @@
+// prints 2
+func Take(own rows: Array<String>) -> Int { return ArrayLength(rows); }
+func Main() -> Void {
+    let first: Array<String> = ["a", "b"];
+    let second: Array<String> = first;
+    Log(Take(second));
+}
