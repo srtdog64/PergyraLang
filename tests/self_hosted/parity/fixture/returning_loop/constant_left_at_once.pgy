@@ -1,0 +1,3 @@
+// prints 4
+func F(x: Int) -> Int { while true { break; } return x; }
+func Main() -> Void { Log(F(4)); }

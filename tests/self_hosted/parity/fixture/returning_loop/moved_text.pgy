@@ -1,0 +1,10 @@
+// prints 1|2
+// leaves 72/5
+func Keep(n: Int) -> Array<String> {
+    var rows: Array<String> = [];
+    ArrayPushOwnedString(rows, Concat("a", ToString(n)));
+    while n > 1 { return rows; }
+    ArrayPushOwnedString(rows, "b");
+    return rows;
+}
+func Main() -> Void { Log(ArrayLength(Keep(3))); Log(ArrayLength(Keep(0))); }

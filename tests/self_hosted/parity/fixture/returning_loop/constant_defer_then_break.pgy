@@ -1,0 +1,10 @@
+// prints 2|1
+func Main() -> Void {
+    while true {
+        defer {
+            Log(1);
+        };
+        break;
+    }
+    Log(2);
+}

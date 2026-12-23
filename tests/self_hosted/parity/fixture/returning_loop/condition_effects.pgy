@@ -1,0 +1,4 @@
+// prints 2|5|1|6
+func Ask(x: Int) -> Bool { Log(x); return x > 1; }
+func Q(x: Int) -> Int { while Ask(x) { return 5; } return 6; }
+func Main() -> Void { Log(Q(2)); Log(Q(1)); }

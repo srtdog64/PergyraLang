@@ -1,0 +1,17 @@
+// prints 3|-1|9|9|4
+func F(x: Int) -> Int {
+    var i: Int = 0;
+    while true { i = i + 1; if i > x { break; } if i > 5 { return 0 - 1; } }
+    return i;
+}
+func G(x: Int) -> Int {
+    var largest: Int = x;
+    while true {
+        if largest < 3 { largest = 9; }
+        if largest == x { break; }
+        Log(largest);
+        break;
+    }
+    return largest;
+}
+func Main() -> Void { Log(F(2)); Log(F(9)); Log(G(1)); Log(G(4)); }

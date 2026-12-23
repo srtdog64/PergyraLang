@@ -1,0 +1,7 @@
+// prints true|13|false|12
+func Step(inout total: Int, x: Int) -> Bool {
+    while x > 1 { total = total + x; return true; }
+    total = total - 1;
+    return false;
+}
+func Main() -> Void { var total: Int = 10; Log(Step(total, 3)); Log(total); Log(Step(total, 0)); Log(total); }

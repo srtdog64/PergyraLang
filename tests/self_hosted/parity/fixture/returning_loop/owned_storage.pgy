@@ -1,0 +1,10 @@
+// prints row 5|none 2
+func Pick(n: Int) -> String {
+    let rows: Array<Int> = [n, n + 1];
+    while rows[0] > 1 {
+        let text: String = Concat("row ", ToString(rows[1]));
+        return text;
+    }
+    return Concat("none ", ToString(ArrayLength(rows)));
+}
+func Main() -> Void { Log(Pick(4)); Log(Pick(0)); }

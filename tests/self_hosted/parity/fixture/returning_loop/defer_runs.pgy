@@ -1,0 +1,9 @@
+// prints done|3|done|0
+func Q(x: Int) -> Int {
+    defer {
+        Log("done");
+    }
+    while x > 1 { return x; }
+    return 0;
+}
+func Main() -> Void { Log(Q(3)); Log(Q(0)); }

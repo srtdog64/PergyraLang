@@ -1,5 +1,6 @@
-// Loops the carried flags say never fall through (FALLTHROUGH, 1, clear).
-// Such a loop never leaves through its header test: the routine admission
+// Loops that never leave through their header test: the carried flags say
+// they never fall through (FALLTHROUGH, 1, clear), or a `while` leaves only by
+// `break` and its header has no edge to the exit. The routine admission
 // folds that header into a jump to the body, so the block after the loop keeps
 // only its break edges. With none live, it has no edge in and needs no return.
 // The fold relies only on the header test never failing. Native gives these
@@ -20,8 +21,9 @@ func DirectMirScalarCfgLoopExitClaimRefused(loop_id: Int, check: String) -> Neve
 }
 
 // For each routine block, whether it is the header of such a loop. Checks:
-// - the row names its header block, which ends in a branch to the body and
-//   the exit (the admission then skips that branch's condition);
+// - the row names its header block, which ends in a branch to the body and,
+//   when the loop never falls through, the exit (the admission then skips
+//   that branch's condition);
 // - a while header branches on the literal `true`; a range header is the
 //   range fact's, folded only when the range admission built it without a
 //   backedge (it then checked a literal start below a literal bound).
@@ -38,9 +40,12 @@ func DirectMirScalarCfgLoopExitClaims(
     while row < ArrayLength(index.loop_flow_summary_loop_ids) {
         let loop_id: Int = index.loop_flow_summary_loop_ids[row];
         let header: Int = index.loop_flow_summary_header_blocks[row];
-        if index.loop_flow_summary_flags[row] % 2 == 1 { row = row + 1; continue; }
+        let falls_through: Bool = index.loop_flow_summary_flags[row] % 2 == 1;
+        if falls_through && (index.loop_flow_summary_kinds[row] == 1 || header < 0 ||
+            header >= block_count || index.block_succ_false[header] >= 0) { row = row + 1; continue; }
         if header < 0 || header >= block_count || index.block_succ_true[header] < 0 ||
-            index.block_succ_false[header] < 0 ||
+            (index.block_succ_false[header] < 0 && !falls_through) ||
+            index.block_instruction_counts[header] <= 0 ||
             index.instruction_facts.block_branch_global_rows[header] !=
                 index.instruction_facts.global_start + index.block_instruction_starts[header] +
                     index.block_instruction_counts[header] - 1 {

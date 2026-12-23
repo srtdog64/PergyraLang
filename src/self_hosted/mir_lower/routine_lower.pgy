@@ -186,7 +186,8 @@ func LoopFlowSummaryProjectionReady(ref index: MirRoutineFactIndex,
         block_count != ArrayLength(index.block_ends) || block_count != ArrayLength(index.block_instruction_starts) ||
         block_count != ArrayLength(index.block_instruction_counts) || !MirRoutineInstructionFactBundleReady(index.instruction_facts, block_count) ||
         block_count != ArrayLength(index.backedge_headers) || block_count != ArrayLength(index.instruction_facts.block_branch_global_rows) ||
-        summary_count != ArrayLength(index.loop_flow_summary_kinds) { return false; }
+        summary_count != ArrayLength(index.loop_flow_summary_kinds) ||
+        summary_count != ArrayLength(index.loop_flow_summary_header_blocks) { return false; }
     var summary_row: Int = 0;
     var block_row: Int = 0;
     var has_backedge: Bool = false;
@@ -232,14 +233,18 @@ func LoopFlowSummaryProjectionReady(ref index: MirRoutineFactIndex,
         // Backedge analysis can mark an inner merge target in the same cycle
         // as the real loop header.  Only a backedge target carrying a branch
         // condition is a renderable loop header; the merge remains ordinary
-        // body CFG.
-        let is_loop: Bool = is_for || (block_is_backedge && has_branch_condition);
+        // body CFG.  A while whose body always leaves has no backedge: its
+        // summary names the header.
+        var named_header: Int = -1;
+        if summary_row < summary_count { named_header = index.loop_flow_summary_header_blocks[summary_row]; }
+        let is_loop: Bool = is_for || (has_branch_condition && (block_is_backedge ||
+            (named_header == block_row && index.loop_flow_summary_kinds[summary_row] == 0)));
         if block_is_backedge { has_backedge = true; }
         if MirRoutineBlockPrunedLoopExitEdge(index.block_succ_true, index.block_succ_false, index.backedge_headers, block_row) { has_loop_transfer = true; }
         if is_loop {
             if summary_row >= summary_count { return false; }
             let expected_kind: Int = index.loop_flow_summary_kinds[summary_row];
-            if (expected_kind == 1) != is_for { return false; }
+            if (expected_kind == 1) != is_for || (named_header >= 0 && named_header != block_row) { return false; }
             summary_row = summary_row + 1;
         }
         block_row = block_row + 1;

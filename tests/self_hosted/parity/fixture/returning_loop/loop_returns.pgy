@@ -1,0 +1,3 @@
+// prints 3|0|0
+func Q(x: Int) -> Int { if x > 0 { while x > 1 { let y: Int = x + 1; return y; } } return 0; }
+func Main() -> Void { Log(Q(2)); Log(Q(1)); Log(Q(0)); }

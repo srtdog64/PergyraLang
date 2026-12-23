@@ -1,0 +1,13 @@
+// prints row 2|none
+// leaves 6/1
+func Made(n: Int) -> String {
+    var text: String = "none";
+    while true {
+        let rows: Array<Int> = [n, n + 1];
+        if rows[0] > 2 { break; }
+        text = Concat("row ", ToString(rows[1]));
+        break;
+    }
+    return text;
+}
+func Main() -> Void { Log(Made(1)); Log(Made(5)); }

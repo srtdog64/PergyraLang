@@ -1,0 +1,14 @@
+// prints 4|-1|6|-4
+func Before(x: Int) -> Int {
+    var i: Int = 0;
+    while i < x { i = i + 1; }
+    while i > 2 { return i; }
+    return 0 - i;
+}
+func After(x: Int) -> Int {
+    while x > 5 { return x; }
+    var i: Int = 0;
+    while i < x { i = i + 2; }
+    return 0 - i;
+}
+func Main() -> Void { Log(Before(4)); Log(Before(1)); Log(After(6)); Log(After(3)); }
