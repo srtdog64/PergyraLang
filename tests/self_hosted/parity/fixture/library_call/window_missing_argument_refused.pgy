@@ -1,0 +1,4 @@
+// unproduced call_arity_mismatch
+func Main() -> Void {
+    Log(SubContains("abc", 0, "a"));
+}

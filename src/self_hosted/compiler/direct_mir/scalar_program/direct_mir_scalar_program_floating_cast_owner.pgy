@@ -1,7 +1,8 @@
 // `as` casts between Float and Int or Long, as both natives lower them: an
 // integer becomes the nearest Float, and a Float becomes an integer through the
 // checked runtime conversion, which panics on NaN and on a value outside the
-// target's range. Double has no `as` cast natively, so none is admitted here.
+// target's range. A cast to the operand's own type is the value. Double has no
+// `as` cast natively, so none is admitted here.
 import "../scalar_cfg/direct_mir_scalar_cfg_expression_base_owner.pgy";
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_expression_kind_fact_owner.pgy";
@@ -22,6 +23,10 @@ func DirectMirScalarProgramFloatingCastKindFact(
             CompilerAbiLayoutFloatTypeName(), CompilerAbiLayoutFloatTypeName());
     }
     if source_kind != AstExpressionNodeCast() || arity != 2 { return DirectMirScalarProgramExpressionKindFactInvalid(); }
+    if left_type == right_type && (DirectMirScalarProgramIntegerTypeName(left_type) || left_type == CompilerAbiLayoutFloatTypeName()) {
+        return DirectMirScalarProgramExpressionKindFact(true, DirectMirScalarProgramExprCastToSameType(),
+            Concat("", left_type), "");
+    }
     if DirectMirScalarProgramIntegerTypeName(left_type) && right_type == CompilerAbiLayoutFloatTypeName() {
         return DirectMirScalarProgramExpressionKindFact(true, DirectMirScalarProgramExprCastIntegerToFloat(),
             CompilerAbiLayoutFloatTypeName(), "");
@@ -50,7 +55,7 @@ func DirectMirScalarProgramFloatingCastNodeReady(
 ) -> Option<Bool> {
     let kind: Int = facts.node_kinds[node];
     if kind != DirectMirScalarProgramExprTypeNameFloat() && kind != DirectMirScalarProgramExprCastIntegerToFloat() &&
-        kind != DirectMirScalarProgramExprCastFloatToInteger() { return None; }
+        kind != DirectMirScalarProgramExprCastFloatToInteger() && kind != DirectMirScalarProgramExprCastToSameType() { return None; }
     let left: Int = facts.node_lefts[node]; let right: Int = facts.node_rights[node];
     if facts.node_local_rows[node] != -1 || facts.node_parameter_ordinals[node] != -1 ||
         facts.node_member_ordinals[node] != -1 || facts.node_callable_rows[node] != -1 { return Some(false); }
@@ -59,6 +64,12 @@ func DirectMirScalarProgramFloatingCastNodeReady(
             facts.node_literals[node] == CompilerAbiLayoutFloatTypeName() && left == -1 && right == -1);
     }
     if left < 0 || right < 0 || left >= node || right >= node || facts.node_literals[node] != "" { return Some(false); }
+    if kind == DirectMirScalarProgramExprCastToSameType() {
+        return Some((DirectMirScalarProgramIntegerTypeName(facts.node_types[node]) ||
+            facts.node_types[node] == CompilerAbiLayoutFloatTypeName()) &&
+            facts.node_types[left] == facts.node_types[node] &&
+            facts.node_types[right] == facts.node_types[node] && facts.node_literals[right] == facts.node_types[node]);
+    }
     if kind == DirectMirScalarProgramExprCastIntegerToFloat() {
         return Some(facts.node_types[node] == CompilerAbiLayoutFloatTypeName() &&
             DirectMirScalarProgramIntegerTypeName(facts.node_types[left]) &&
@@ -72,6 +83,7 @@ func DirectMirScalarProgramFloatingCastNodeReady(
 
 func DirectMirScalarProgramCFloatingCastValue(kind: Int, type_name: String, left: String) -> Option<String> {
     if kind == DirectMirScalarProgramExprTypeNameFloat() { return Some(""); }
+    if kind == DirectMirScalarProgramExprCastToSameType() { return Some("(" + left + ")"); }
     if kind == DirectMirScalarProgramExprCastIntegerToFloat() { return Some("((float)(" + left + "))"); }
     if kind != DirectMirScalarProgramExprCastFloatToInteger() { return None; }
     let abi: CompilerRuntimeCallAbiFact = DirectMirScalarProgramFloatToIntegerRuntimeFact(type_name);
@@ -87,6 +99,7 @@ func DirectMirScalarProgramLlvmFloatingCastAt(
     kind: Int, type_name: String, result: String, left: String
 ) -> DirectMirScalarProgramLlvmStringExpression {
     if kind == DirectMirScalarProgramExprTypeNameFloat() { return DirectMirScalarProgramLlvmStringExpression(true, true, "", ""); }
+    if kind == DirectMirScalarProgramExprCastToSameType() { return DirectMirScalarProgramLlvmStringExpression(true, left != "", "", left); }
     if kind == DirectMirScalarProgramExprCastIntegerToFloat() {
         return DirectMirScalarProgramLlvmStringExpression(true, left != "", "  " + result + " = sitofp i64 " + left + " to float\n", result);
     }

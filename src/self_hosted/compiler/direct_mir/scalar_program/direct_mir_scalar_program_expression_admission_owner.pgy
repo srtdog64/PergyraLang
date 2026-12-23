@@ -211,6 +211,7 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                 call_arguments = builtin.argument_rows;
                 type_name = builtin.return_type;
                 runtime_call_abi_id = builtin.runtime_call_abi_id;
+                if kind == DirectMirScalarProgramExprFloatLiteral() { literal = Concat("", DirectMirScalarProgramFloatingConstantText(sequence.arena.call_target_names[builtin.call_node])); }
             } else {
                 var direct: DirectMirScalarProgramDirectCallFact = DirectMirScalarProgramDirectCallFactInvalid(false);
                 if DirectMirScalarProgramMemberCallMarkerReady(sequence, node) {

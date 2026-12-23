@@ -16,7 +16,7 @@ func DirectMirScalarProgramComparisonExpressionNodeReady(
         kind == DirectMirScalarProgramExprGreaterLong() ||
         kind == DirectMirScalarProgramExprEqualLong() ||
         kind == DirectMirScalarProgramExprNotEqualLong() ||
-        kind == DirectMirScalarProgramExprLessLong();
+        kind == DirectMirScalarProgramExprLessLong() || kind == DirectMirScalarProgramExprGreaterEqualLong() || kind == DirectMirScalarProgramExprLessEqualLong();
     let bool_comparison: Bool =
         kind == DirectMirScalarProgramExprEqualBool() ||
         kind == DirectMirScalarProgramExprNotEqualBool();

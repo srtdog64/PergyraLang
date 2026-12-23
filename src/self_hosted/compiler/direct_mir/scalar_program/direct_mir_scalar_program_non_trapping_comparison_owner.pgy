@@ -12,7 +12,7 @@ func DirectMirScalarProgramNonTrappingComparisonKind(kind: Int) -> Bool {
         kind == DirectMirScalarProgramExprGreaterLong() ||
         kind == DirectMirScalarProgramExprEqualLong() ||
         kind == DirectMirScalarProgramExprNotEqualLong() ||
-        kind == DirectMirScalarProgramExprLessLong() ||
+        kind == DirectMirScalarProgramExprLessLong() || kind == DirectMirScalarProgramExprGreaterEqualLong() || kind == DirectMirScalarProgramExprLessEqualLong() ||
         kind == DirectMirScalarProgramExprEqualString() ||
         kind == DirectMirScalarProgramExprNotEqualString() ||
         kind == DirectMirScalarProgramExprLessString() ||
@@ -56,7 +56,7 @@ func DirectMirScalarProgramNonTrappingComparisonNode(
     if kind == DirectMirScalarProgramExprGreaterLong() ||
         kind == DirectMirScalarProgramExprEqualLong() ||
         kind == DirectMirScalarProgramExprNotEqualLong() ||
-        kind == DirectMirScalarProgramExprLessLong() {
+        kind == DirectMirScalarProgramExprLessLong() || kind == DirectMirScalarProgramExprGreaterEqualLong() || kind == DirectMirScalarProgramExprLessEqualLong() {
         return DirectMirScalarProgramNonTrappingIntegerNode(
             facts, facts.node_lefts[node], CompilerAbiLayoutLongTypeName()) &&
             DirectMirScalarProgramNonTrappingIntegerNode(

@@ -12,7 +12,8 @@ func DirectMirScalarProgramExprCastLongToInt() -> Int { return 87; }
 // A cast has one operand; its right row is the name of the type.
 func DirectMirScalarProgramNumericCastKind(kind: Int) -> Bool {
     return kind == DirectMirScalarProgramExprCastIntToLong() || kind == DirectMirScalarProgramExprCastLongToInt() ||
-        kind == DirectMirScalarProgramExprCastIntegerToFloat() || kind == DirectMirScalarProgramExprCastFloatToInteger();
+        kind == DirectMirScalarProgramExprCastIntegerToFloat() || kind == DirectMirScalarProgramExprCastFloatToInteger() ||
+        kind == DirectMirScalarProgramExprCastToSameType();
 }
 
 func DirectMirScalarProgramNumericCastExpressionKindFact(

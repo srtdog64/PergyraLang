@@ -1,0 +1,15 @@
+// prints 7000000000|-7000000000|7000000000|7000000000|12|1|5|9|7.5
+func Main() -> Void {
+    let big: Long = 7000000000L;
+    let low: Long = 0L - big;
+    Log(Abs(low));
+    Log(Min(big, low));
+    Log(Max(low, big));
+    Log(Clamp(big, low, 9000000000L));
+    Log(Clamp(big, 1L, 12L));
+    Log(Clamp(0 - 5, 1, 9));
+    Log(Clamp(5, 1, 9));
+    Log(Clamp(50, 1, 9));
+    let half: Float = 7.5;
+    Log(ToString(Clamp(half, 1.0, 9.0)));
+}

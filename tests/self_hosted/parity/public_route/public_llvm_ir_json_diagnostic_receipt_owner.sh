@@ -218,11 +218,11 @@ llvm_route_refusal_receipt() {
 # Three route owners decline a program native admits; each refusal travels as
 # the same typed receipt. Each program is one the general route does not cover
 # yet. When it covers one, take another refusal of the same owner from the
-# sweep (Float arithmetic, once the examples here, is now covered).
+# sweep (Float arithmetic and Clamp, once the examples here, are now covered).
 # Expression admission: a builtin call the general route has no emitter for.
-llvm_route_refusal_receipt clamp-builtin \
-    'CODEGEN ERROR: direct MIR scalar CFG program expression admission is invalid: stage=builtin-call node=3 row=0 source=AST_CALL' \
-    'func Main() -> Void {' '    Log(Clamp(12, 0, 10));' '}'
+llvm_route_refusal_receipt io-result-builtin \
+    'CODEGEN ERROR: direct MIR scalar CFG program expression admission is invalid: stage=builtin-call node=5 row=0 source=AST_CALL' \
+    'func Main() -> Void {' '    Log(IsErr(TryReadFile("pgy_missing_input.txt")));' '}'
 # Routine admission: a String popped from an owning Array and dropped.
 llvm_route_refusal_receipt array-string-pop \
     'CODEGEN ERROR: direct MIR scalar CFG program routine admission stage is invalid: stage=collection_ownership_transition ordinal=0 block=-1 row=-1 source=receipt operation=1 expected=2 receipt=0' \

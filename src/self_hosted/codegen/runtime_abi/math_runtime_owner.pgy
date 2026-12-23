@@ -99,3 +99,15 @@ func MathRuntimeCIntUtilityBlock() -> String {
     block = Concat(block, Concat("#define ", Concat(MathRuntimeCMaxFn(), "(a, b) (({ __auto_type pgy_max_a_ = (a); __auto_type pgy_max_b_ = (b); pgy_max_a_ > pgy_max_b_ ? pgy_max_a_ : pgy_max_b_; }))\n\n")));
     return block;
 }
+
+// Float math and ToFloat: both native backends call the runtime function named
+// by the source builtin, an f32 function in the runtime library and C header.
+// Every builtin call's signature lookup reads these names, so the lookup
+// allocates nothing.
+func MathRuntimeFloatSourceAt(index: Int) -> String {
+    if index == 0 { return "Sqrt"; } if index == 1 { return "Pow"; } if index == 2 { return "Floor"; } if index == 3 { return "Ceil"; }
+    if index == 4 { return "Round"; } if index == 5 { return "Sin"; } if index == 6 { return "Cos"; } if index == 7 { return "Tan"; }
+    if index == 8 { return "Asin"; } if index == 9 { return "Acos"; } if index == 10 { return "Atan"; } if index == 11 { return "Atan2"; }
+    if index == 12 { return "Exp"; } if index == 13 { return "MathLog"; } if index == 14 { return "Log10"; } if index == 15 { return "Log2"; } if index == 16 { return "ToFloat"; }
+    return "";
+}

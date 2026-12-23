@@ -7,7 +7,7 @@ func DirectMirScalarProgramCaseMathBuiltinSignatureExpected(
 ) -> Array<String> {
     if name == "CheckedAdd" { return ["Int", "Int|Int", ToString(DirectMirScalarProgramExprCheckedAddInt())]; }
     if name == "CheckedMul" { return ["Int", "Int|Int", ToString(DirectMirScalarProgramExprCheckedMulInt())]; }
-    if name == "StringReplace" {
+    if name == "StringReplace" || name == "Replace" {
         return ["String", "String|String|String", ToString(
             DirectMirScalarProgramExprStringReplace())];
     }

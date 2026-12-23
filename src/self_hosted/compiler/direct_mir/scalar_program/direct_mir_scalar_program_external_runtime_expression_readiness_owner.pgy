@@ -2,6 +2,7 @@
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_intent_observability_readiness_owner.pgy";
 import "direct_mir_scalar_program_task_builtin_owner.pgy";
+import "direct_mir_scalar_program_library_call_owner.pgy";
 
 func DirectMirScalarProgramExternalRuntimeExpressionNodeReady(
     ref facts: DirectMirScalarProgramExpressionSet, node: Int
@@ -14,5 +15,6 @@ func DirectMirScalarProgramExternalRuntimeExpressionNodeReady(
     if DirectMirScalarProgramTaskExpressionKind(kind) {
         return Some(DirectMirScalarProgramTaskExpressionNodeReady(facts, node));
     }
+    if DirectMirScalarProgramLibraryCallKind(kind) { return Some(DirectMirScalarProgramLibraryCallNodeReady(facts, node)); }
     return None;
 }

@@ -20,13 +20,15 @@ func DirectMirScalarProgramExprToStringDouble() -> Int { return 197; }
 func DirectMirScalarProgramExprTypeNameFloat() -> Int { return 198; }
 func DirectMirScalarProgramExprCastIntegerToFloat() -> Int { return 199; }
 func DirectMirScalarProgramExprCastFloatToInteger() -> Int { return 200; }
+// `as` to the operand's own numeric type: the value itself.
+func DirectMirScalarProgramExprCastToSameType() -> Int { return 214; }
 // A call of a Float math runtime function; its runtime row names the function.
 func DirectMirScalarProgramExprFloatingMathCall() -> Int { return 201; }
-// Abs, Min, Max and Clamp of Float or Double values: compare and select.
-func DirectMirScalarProgramExprFloatingAbs() -> Int { return 202; }
-func DirectMirScalarProgramExprFloatingMin() -> Int { return 203; }
-func DirectMirScalarProgramExprFloatingMax() -> Int { return 204; }
-func DirectMirScalarProgramExprFloatingClamp() -> Int { return 205; }
+// Abs, Min, Max and Clamp of one numeric row: compare and select.
+func DirectMirScalarProgramExprSelectAbs() -> Int { return 202; }
+func DirectMirScalarProgramExprSelectMin() -> Int { return 203; }
+func DirectMirScalarProgramExprSelectMax() -> Int { return 204; }
+func DirectMirScalarProgramExprSelectClamp() -> Int { return 205; }
 // ToFloat(String): a runtime call that reads, and may retire, a String.
 func DirectMirScalarProgramExprFloatingParse() -> Int { return 206; }
 

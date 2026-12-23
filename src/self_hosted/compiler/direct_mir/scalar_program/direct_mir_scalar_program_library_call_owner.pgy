@@ -1,0 +1,126 @@
+// Builtins that are one call of a runtime library function over scalar
+// values: the String window searches that measure their source themselves,
+// the clock, Sleep and the file handle calls. A node keeps the runtime call
+// ABI row of its function. The row's call shape gives the types the call
+// takes and returns, and each backend calls the row's symbol: C through the
+// runtime header, LLVM through a declaration. The library reads its String
+// arguments and keeps none; a String it returns is fresh. CharFromCode's
+// function returns NULL for a code that is no character, which is None.
+import "direct_mir_scalar_program_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_library_call_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_direct_call_readiness_owner.pgy";
+import "../../runtime_call_abi_row_owner.pgy";
+import "../../runtime_call_abi_structured_fact_owner.pgy";
+import "../../../codegen/runtime_abi/library_call_runtime_owner.pgy";
+
+struct DirectMirScalarProgramLibraryCall {
+    let valid: Bool;
+    let symbol: String;
+    let return_type: String;
+    let parameter_types: Array<String>;
+    let runtime_call_abi_id: Int;
+}
+
+func DirectMirScalarProgramLibraryCallShapeType(word: String) -> String {
+    if word == "string" { return CompilerAbiLayoutStringTypeName(); }
+    if word == "int" { return CompilerAbiLayoutIntTypeName(); }
+    if word == "long" { return CompilerAbiLayoutLongTypeName(); }
+    if word == "bool" { return CompilerAbiLayoutBoolTypeName(); }
+    if word == "void" { return CompilerAbiLayoutVoidTypeName(); }
+    return "";
+}
+
+// The admitted registry row at `index`; a shape word no type answers, or a
+// row the registry does not hold, is refused.
+func DirectMirScalarProgramLibraryCallAt(index: Int) -> DirectMirScalarProgramLibraryCall {
+    let fact: CompilerRuntimeCallAbiFact = CompilerRuntimeCallAbiFactFromRowInput(CompilerRuntimeCallAbiLibraryRowInputAt(index));
+    if !fact.ok { return DirectMirScalarProgramLibraryCall(false, "", "", [], 0); }
+    let words: Array<String> = Split(fact.call_shape, "_");
+    var parameters: Array<String> = [];
+    var result: String = "";
+    var optional: Bool = false;
+    var word: Int = 0;
+    if words[0] == "returns" { word = 1; }
+    while word < ArrayLength(words) {
+        let last: Bool = word + 1 == ArrayLength(words);
+        if words[word] == "optional" { optional = true; }
+        else if words[word] != "to" {
+            let type_name: String = DirectMirScalarProgramLibraryCallShapeType(words[word]);
+            if type_name == "" { return DirectMirScalarProgramLibraryCall(false, "", "", [], 0); }
+            if last { result = type_name; } else { ArrayPush(parameters, Concat("", type_name)); }
+        }
+        word = word + 1;
+    }
+    if optional {
+        if result != CompilerAbiLayoutStringTypeName() { return DirectMirScalarProgramLibraryCall(false, "", "", [], 0); }
+        result = CompilerAbiLayoutOptionStringTypeName();
+    }
+    return DirectMirScalarProgramLibraryCall(result != "", Concat("", fact.symbol), result, parameters, fact.runtime_call_abi_id);
+}
+
+func DirectMirScalarProgramLibraryCallForId(runtime_call_abi_id: Int) -> DirectMirScalarProgramLibraryCall {
+    var index: Int = 0;
+    while index < LibraryCallRuntimeCount() {
+        if CompilerRuntimeCallAbiRowId(LibraryCallRuntimeDomain(), "", LibraryCallRuntimeOperationAt(index)) == runtime_call_abi_id {
+            return DirectMirScalarProgramLibraryCallAt(index);
+        }
+        index = index + 1;
+    }
+    return DirectMirScalarProgramLibraryCall(false, "", "", [], 0);
+}
+
+func DirectMirScalarProgramLibraryCallKindFor(ref call: DirectMirScalarProgramLibraryCall) -> Int {
+    if call.return_type == CompilerAbiLayoutStringTypeName() { return DirectMirScalarProgramExprLibraryTextCall(); }
+    return DirectMirScalarProgramExprLibraryCall();
+}
+
+func DirectMirScalarProgramLibraryCallIndexForSource(name: String) -> Int {
+    var index: Int = 0;
+    while index < LibraryCallRuntimeCount() {
+        if LibraryCallRuntimeSourceAt(index) == name { return index; }
+        index = index + 1;
+    }
+    return -1;
+}
+
+func DirectMirScalarProgramLibraryCallSignatureExpected(name: String) -> Array<String> {
+    let index: Int = DirectMirScalarProgramLibraryCallIndexForSource(name);
+    if index < 0 { return []; }
+    let call: DirectMirScalarProgramLibraryCall = DirectMirScalarProgramLibraryCallAt(index);
+    if !call.valid { return []; }
+    let parameter_types: Array<String> = Clone(call.parameter_types);
+    return [Concat("", call.return_type), StringJoin(parameter_types, "|"), ToString(DirectMirScalarProgramLibraryCallKindFor(call))];
+}
+
+func DirectMirScalarProgramLibraryCallRuntimeId(name: String) -> Int {
+    let index: Int = DirectMirScalarProgramLibraryCallIndexForSource(name);
+    if index < 0 { return -1; }
+    return DirectMirScalarProgramLibraryCallAt(index).runtime_call_abi_id;
+}
+
+func DirectMirScalarProgramLibraryCallNodeReady(ref facts: DirectMirScalarProgramExpressionSet, node: Int) -> Bool {
+    let call: DirectMirScalarProgramLibraryCall = DirectMirScalarProgramLibraryCallForId(facts.node_runtime_call_abi_ids[node]);
+    let arguments: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(facts, node);
+    if !call.valid || facts.node_kinds[node] != DirectMirScalarProgramLibraryCallKindFor(call) ||
+        facts.node_types[node] != call.return_type || facts.node_local_rows[node] != -1 ||
+        facts.node_parameter_ordinals[node] != -1 || facts.node_member_ordinals[node] != -1 ||
+        facts.node_callable_rows[node] != -1 || facts.node_literals[node] != "" ||
+        !arguments.valid || arguments.count != ArrayLength(call.parameter_types) ||
+        (arguments.nary && (facts.node_lefts[node] != -1 || facts.node_rights[node] != -1)) { return false; }
+    var ordinal: Int = 0;
+    while ordinal < arguments.count {
+        let argument: Int = DirectMirScalarProgramArgumentViewAt(facts, arguments, ordinal);
+        if argument < 0 || argument >= node || facts.node_types[argument] != call.parameter_types[ordinal] { return false; }
+        ordinal = ordinal + 1;
+    }
+    return true;
+}
+
+func DirectMirScalarProgramLibraryCallReached(ref facts: DirectMirScalarProgramExpressionSet) -> Bool {
+    var node: Int = 0;
+    while node < ArrayLength(facts.node_kinds) {
+        if DirectMirScalarProgramLibraryCallKind(facts.node_kinds[node]) { return true; }
+        node = node + 1;
+    }
+    return false;
+}

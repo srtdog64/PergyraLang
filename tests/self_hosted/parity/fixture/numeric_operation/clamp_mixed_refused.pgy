@@ -1,0 +1,5 @@
+// refused direct MIR scalar CFG program expression admission is invalid: stage=builtin-call node=5
+func Main() -> Void {
+    let big: Long = 7000000000L;
+    Log(Clamp(big, 1, 9));
+}

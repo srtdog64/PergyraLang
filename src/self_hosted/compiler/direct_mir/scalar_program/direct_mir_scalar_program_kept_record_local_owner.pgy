@@ -95,7 +95,7 @@ func DirectMirScalarProgramKeptStringObserved(kind: Int) -> Bool {
         kind == DirectMirScalarProgramExprStringIndexOf() || kind == DirectMirScalarProgramExprCharCode() ||
         kind == DirectMirScalarProgramExprSubIndexOfWithLen() || kind == DirectMirScalarProgramExprSubEqualsWithLen() ||
         kind == DirectMirScalarProgramExprSubContainsWithLen() || kind == DirectMirScalarProgramExprSubStartsWithLen() ||
-        kind == DirectMirScalarProgramExprPrintString() || kind == DirectMirScalarProgramExprToIntString() ||
+        kind == DirectMirScalarProgramExprPrintString() || kind == DirectMirScalarProgramExprToIntString() || DirectMirScalarProgramLibraryCallKind(kind) ||
         DirectMirScalarProgramFreshStringExpressionKind(kind);
 }
 

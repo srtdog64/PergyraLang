@@ -1,0 +1,8 @@
+// Stable expression identities of a call of a runtime library function that
+// its runtime call ABI row names, and of one whose result is a fresh String.
+import "direct_mir_scalar_program_external_runtime_expression_kind_owner.pgy";
+func DirectMirScalarProgramExprLibraryCall() -> Int { return 215; }
+func DirectMirScalarProgramExprLibraryTextCall() -> Int { return 216; }
+func DirectMirScalarProgramLibraryCallKind(kind: Int) -> Bool {
+    return kind == DirectMirScalarProgramExprLibraryCall() || kind == DirectMirScalarProgramExprLibraryTextCall();
+}

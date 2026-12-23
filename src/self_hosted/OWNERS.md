@@ -2564,6 +2564,9 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   task-observation operation, shared target-library symbol, and C/LLVM
   declaration blocks. The semantic signature owner keeps the source name, and
   the effect registry independently owns effect admission.
+- `src/self_hosted/codegen/runtime_abi/library_call_runtime_owner.pgy` --
+  names, symbols and call shapes of the runtime library functions that one
+  source builtin calls over scalar values.
 - `src/self_hosted/codegen/runtime_abi/box_array_runtime_owner.pgy` -- self-host C allocator-backed Box<Array<T>> type and constructor ABI facts.
 - `src/self_hosted/codegen/runtime_abi/zone_runtime_owner.pgy` -- isolated C include projection for the canonical native/self-host zone lock and generation ABI.
 - `src/self_hosted/codegen/emission/expr_rewrite.pgy` -- expression rewrite/lowering.
@@ -3787,6 +3790,15 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   -- C projection: a slot local is the runtime's container struct, a slot in
   an expression is its address, and the four operations call the registry
   symbols. A slot type without its plan row is refused.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_library_call_expression_kind_owner.pgy`
+  -- expression identities of runtime library calls.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_library_call_owner.pgy`
+  -- signature and admission of a call of one runtime library function. A row
+  the registry does not hold is refused.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_library_call_projection_owner.pgy`
+  -- C and LLVM text of an admitted library call, and its LLVM declaration.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_numeric_select_owner.pgy`
+  -- Abs, Min, Max and Clamp of one numeric row as a comparison and a select.
 - `src/self_hosted/compiler/direct_mir/direct_mir_receiver_field_binding_owner.pgy`
   -- bare receiver-field names inside a method of a mutable-identity receiver
   (`value = value + 1` without `self.`). MIR carries them as owner-field SSA

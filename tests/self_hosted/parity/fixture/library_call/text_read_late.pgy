@@ -1,0 +1,21 @@
+// prints alpha|beta|alpha
+// The file text is released once, after its last read.
+func Load(path: String) -> String {
+    let file: Int = FileOpen(path, "r");
+    let text: String = FileRead(file);
+    FileClose(file);
+    return text;
+}
+func Main() -> Void {
+    let path: String = ".tmp/library_call_late.txt";
+    let out: Int = FileOpen(path, "w");
+    FileWrite(out, "alpha,beta");
+    FileClose(out);
+    var count: Int = 0;
+    while count < 3 {
+        let text: String = Load(path);
+        let parts: Array<String> = Split(text, ",");
+        Log(parts[count % 2]);
+        count = count + 1;
+    }
+}

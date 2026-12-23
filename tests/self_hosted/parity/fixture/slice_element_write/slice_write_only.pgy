@@ -1,0 +1,8 @@
+// prints 9
+// leaves 12/1
+func Main() -> Void {
+    var values: Array<Int> = [1, 2, 3];
+    var view: Slice<Int> = values.Slice(0, 2);
+    view[1] = 9;
+    Log(values[1]);
+}

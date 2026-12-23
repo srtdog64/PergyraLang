@@ -1,0 +1,10 @@
+// prints 5|-1|left:right
+// A record keeps the text; the windows only read it.
+struct Row { let name: String; let mark: Int; }
+func Find(row: Row, wanted: String) -> Int { return SubIndexOf(row.name, 0, StringLength(row.name), wanted); }
+func Main() -> Void {
+    let row: Row = Row(Concat("left:", "right"), 3);
+    Log(Find(row, "right"));
+    Log(Find(row, Concat("no", "pe")));
+    Log(row.name);
+}

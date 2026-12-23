@@ -40,12 +40,12 @@ func DirectMirScalarProgramLlvmFloatingInstructions(
         return DirectMirScalarProgramLlvmFloatingMathInstruction(expressions.node_runtime_call_abi_ids[node], result, left, right);
     }
     let row: String = DirectMirScalarProgramLlvmType(expressions.node_types[node]);
-    if kind == DirectMirScalarProgramExprFloatingClamp() {
-        return DirectMirScalarProgramLlvmFloatingSelectInstructions(kind, row, result, arguments);
+    if kind == DirectMirScalarProgramExprSelectClamp() {
+        return DirectMirScalarProgramLlvmNumericSelectInstructions(kind, row, result, arguments);
     }
-    if kind >= DirectMirScalarProgramExprFloatingAbs() && kind <= DirectMirScalarProgramExprFloatingMax() {
+    if kind >= DirectMirScalarProgramExprSelectAbs() && kind <= DirectMirScalarProgramExprSelectMax() {
         let operands: Array<String> = [Concat("", left), Concat("", right)];
-        return DirectMirScalarProgramLlvmFloatingSelectInstructions(kind, row, result, operands);
+        return DirectMirScalarProgramLlvmNumericSelectInstructions(kind, row, result, operands);
     }
     let left_node: Int = expressions.node_lefts[node];
     if !DirectMirScalarProgramFloatingExpressionKind(kind) || left_node < 0 || left_node >= node || left == "" {

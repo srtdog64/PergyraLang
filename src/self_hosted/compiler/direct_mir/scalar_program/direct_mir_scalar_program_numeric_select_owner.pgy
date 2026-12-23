@@ -1,0 +1,77 @@
+// Abs, Min, Max and Clamp as a comparison and a select, the form native LLVM
+// gives them: for Float, Double and Long values, and Clamp for Int values
+// too. Abs, Min and Max of Int values are checked runtime calls and keep
+// their own kinds.
+import "../scalar_cfg/direct_mir_scalar_cfg_expression_base_owner.pgy";
+import "direct_mir_scalar_program_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_floating_expression_kind_owner.pgy";
+
+func DirectMirScalarProgramNumericSelectRow(kind: Int, row: String) -> Bool {
+    return row == CompilerAbiLayoutFloatTypeName() || row == CompilerAbiLayoutDoubleTypeName() ||
+        row == CompilerAbiLayoutLongTypeName() ||
+        (kind == DirectMirScalarProgramExprSelectClamp() && row == CompilerAbiLayoutIntTypeName());
+}
+
+func DirectMirScalarProgramNumericSelectNodeReady(
+    ref facts: DirectMirScalarProgramExpressionSet, node: Int, kind: Int
+) -> Bool {
+    let row: String = facts.node_types[node];
+    let left: Int = facts.node_lefts[node]; let right: Int = facts.node_rights[node];
+    if !DirectMirScalarProgramNumericSelectRow(kind, row) ||
+        facts.node_runtime_call_abi_ids[node] != -1 || facts.node_local_rows[node] != -1 ||
+        facts.node_parameter_ordinals[node] != -1 || facts.node_member_ordinals[node] != -1 ||
+        facts.node_callable_rows[node] != -1 || facts.node_literals[node] != "" { return false; }
+    var operands: Array<Int> = [left];
+    if kind == DirectMirScalarProgramExprSelectClamp() {
+        if left != -1 || right != -1 { return false; }
+        operands = DirectMirScalarProgramNaryOperandRows(facts.nary_operands, node);
+        if ArrayLength(operands) != 3 { return false; }
+    } else if kind == DirectMirScalarProgramExprSelectAbs() {
+        if right != -1 { return false; }
+    } else { ArrayPush(operands, right); }
+    var index: Int = 0;
+    while index < ArrayLength(operands) {
+        if operands[index] < 0 || operands[index] >= node || facts.node_types[operands[index]] != row { return false; }
+        index = index + 1;
+    }
+    return true;
+}
+
+// Native C's statement expressions: each operand is evaluated once.
+func DirectMirScalarProgramCNumericSelectValue(kind: Int, ref operands: Array<String>) -> String {
+    if kind == DirectMirScalarProgramExprSelectAbs() {
+        return "(({ __auto_type _pgy_abs_value = (" + operands[0] + "); _pgy_abs_value < 0 ? -_pgy_abs_value : _pgy_abs_value; }))";
+    }
+    if kind == DirectMirScalarProgramExprSelectClamp() {
+        return "(({ __auto_type _pgy_clamp_value = (" + operands[0] + "); __auto_type _pgy_clamp_low = (" + operands[1] +
+            "); __auto_type _pgy_clamp_high = (" + operands[2] + "); _pgy_clamp_value < _pgy_clamp_low ? _pgy_clamp_low : " +
+            "(_pgy_clamp_value > _pgy_clamp_high ? _pgy_clamp_high : _pgy_clamp_value); }))";
+    }
+    var compare: String = " < ";
+    if kind == DirectMirScalarProgramExprSelectMax() { compare = " > "; }
+    return "(({ __auto_type _pgy_pick_left = (" + operands[0] + "); __auto_type _pgy_pick_right = (" + operands[1] +
+        "); _pgy_pick_left" + compare + "_pgy_pick_right ? _pgy_pick_left : _pgy_pick_right; }))";
+}
+
+func DirectMirScalarProgramLlvmNumericSelectInstructions(
+    kind: Int, row: String, result: String, ref operands: Array<String>
+) -> String {
+    let t: String = " " + row + " ";
+    let integer: Bool = row == "i64";
+    var below: String = "fcmp olt"; var above: String = "fcmp ogt"; var zero: String = "0.0"; var negated: String = "fneg" + t;
+    if integer { below = "icmp slt"; above = "icmp sgt"; zero = "0"; negated = "sub" + t + "0, "; }
+    if kind == DirectMirScalarProgramExprSelectAbs() {
+        return "  " + result + ".neg = " + negated + operands[0] + "\n  " + result + ".below = " + below + t + operands[0] +
+            ", " + zero + "\n  " + result + " = select i1 " + result + ".below," + t + result + ".neg," + t + operands[0] + "\n";
+    }
+    if kind == DirectMirScalarProgramExprSelectClamp() {
+        return "  " + result + ".below = " + below + t + operands[0] + ", " + operands[1] + "\n  " + result +
+            ".above = " + above + t + operands[0] + ", " + operands[2] + "\n  " + result + ".high = select i1 " + result +
+            ".above," + t + operands[2] + "," + t + operands[0] + "\n  " + result + " = select i1 " + result + ".below," +
+            t + operands[1] + "," + t + result + ".high\n";
+    }
+    var predicate: String = below;
+    if kind == DirectMirScalarProgramExprSelectMax() { predicate = above; }
+    return "  " + result + ".pick = " + predicate + t + operands[0] + ", " + operands[1] + "\n  " + result +
+        " = select i1 " + result + ".pick," + t + operands[0] + "," + t + operands[1] + "\n";
+}

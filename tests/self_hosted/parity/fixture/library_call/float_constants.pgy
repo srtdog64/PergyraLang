@@ -1,0 +1,9 @@
+// prints 3.14159|2.71828|12.5664|true
+func Area(radius: Float) -> Float { return PI() * radius * radius; }
+func Main() -> Void {
+    Log(ToString(PI()));
+    Log(ToString(E()));
+    Log(ToString(Area(2.0)));
+    let turn: Float = PI() * 2.0;
+    Log(turn > E());
+}

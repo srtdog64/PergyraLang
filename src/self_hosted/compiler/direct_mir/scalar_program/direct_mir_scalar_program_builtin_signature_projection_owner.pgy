@@ -14,6 +14,7 @@ import "direct_mir_scalar_program_collection_builtin_signature_owner.pgy";
 import "direct_mir_scalar_program_array_value_signature_owner.pgy";
 import "direct_mir_scalar_program_case_math_builtin_signature_owner.pgy";
 import "direct_mir_scalar_program_floating_math_owner.pgy";
+import "direct_mir_scalar_program_library_call_owner.pgy";
 import "direct_mir_scalar_program_string_window_builtin_signature_owner.pgy";
 import "direct_mir_scalar_program_string_transform_builtin_signature_owner.pgy";
 import "direct_mir_scalar_program_option_int_builtin_signature_owner.pgy";
@@ -45,12 +46,6 @@ func DirectMirScalarProgramBuiltinSignatureExpected(
     if name == "ToString" {
         return ["String", "Unknown", ToString(DirectMirScalarProgramExprToStringSignedInteger())];
     }
-    if name == "ToUpper" {
-        return ["String", "Unknown", ToString(DirectMirScalarProgramExprToUpperString())];
-    }
-    if name == "ToLower" {
-        return ["String", "Unknown", ToString(DirectMirScalarProgramExprToLowerString())];
-    }
     if name == "Print" {
         return ["Void", "Unknown", ToString(DirectMirScalarProgramExprPrintString())];
     }
@@ -69,6 +64,7 @@ func DirectMirScalarProgramBuiltinSignatureExpected(
     if ArrayLength(case_math) != 0 { return case_math; }
     let floating_math: Array<String> = DirectMirScalarProgramFloatingMathBuiltinSignatureExpected(name);
     if ArrayLength(floating_math) != 0 { return floating_math; }
+    let library: Array<String> = DirectMirScalarProgramLibraryCallSignatureExpected(name); if ArrayLength(library) != 0 { return library; }
     let option_int: Array<String> = DirectMirScalarProgramOptionIntBuiltinSignatureExpected(name);
     if ArrayLength(option_int) != 0 { return option_int; }
     let result_int: Array<String> = DirectMirScalarProgramResultIntBuiltinSignatureExpected(name);
@@ -94,6 +90,7 @@ func DirectMirScalarProgramBuiltinSignatureFactFromName(
     var runtime_call_abi_id: Int = -1;
     let normalized_kind: Int = ToInt(expected[2]);
     if DirectMirScalarProgramFloatingRuntimeCallKind(normalized_kind) { runtime_call_abi_id = DirectMirScalarProgramFloatingMathRuntimeFact(name).runtime_call_abi_id; }
+    if DirectMirScalarProgramLibraryCallKind(normalized_kind) { runtime_call_abi_id = DirectMirScalarProgramLibraryCallRuntimeId(name); }
     if DirectMirScalarProgramCheckedIntKind(normalized_kind) {
         let abi: CompilerRuntimeCallAbiFact = DirectMirScalarProgramCheckedIntRuntimeFact(normalized_kind);
         if !abi.ok { return invalid; } runtime_call_abi_id = abi.runtime_call_abi_id;

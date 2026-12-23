@@ -1,0 +1,14 @@
+// prints true|first second|12
+func Main() -> Void {
+    let path: String = Concat(".tmp/library_call_", "handles.txt");
+    let out: Int = FileOpen(path, "w");
+    Log(out >= 0);
+    FileWrite(out, "first ");
+    FileWrite(out, Concat("sec", "ond"));
+    FileClose(out);
+    let back: Int = FileOpen(path, "r");
+    let text: String = FileRead(back);
+    FileClose(back);
+    Log(text);
+    Log(StringLength(FileRead(FileOpen(path, "r"))));
+}

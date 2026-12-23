@@ -17,7 +17,7 @@ import "direct_mir_scalar_program_payload_enum_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_resource_slot_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_result_int_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_nary_operand_owner.pgy";
-import "direct_mir_scalar_program_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_direct_call_readiness_owner.pgy";
 
 // An expression kind whose evaluation can change state, read changing input
 // or stop the program.
@@ -39,7 +39,7 @@ func DirectMirScalarProgramCExpressionKindEffectful(kind: Int) -> Bool {
         kind == DirectMirScalarProgramExprUnwrapResultInt() || kind == DirectMirScalarProgramExprUnwrapErrInt() ||
         kind == DirectMirScalarProgramExprDivideInt() || kind == DirectMirScalarProgramExprDivideLong() ||
         kind == DirectMirScalarProgramExprModuloInt() || kind == DirectMirScalarProgramExprModuloLong() ||
-        kind == DirectMirScalarProgramExprCheckedAddInt() || kind == DirectMirScalarProgramExprCheckedMulInt();
+        kind == DirectMirScalarProgramExprCheckedAddInt() || kind == DirectMirScalarProgramExprCheckedMulInt() || DirectMirScalarProgramLibraryCallKind(kind);
 }
 
 // Whether each node of the graph rows [start, end) or one of its operands is
@@ -72,7 +72,7 @@ func DirectMirScalarProgramCExpressionEffects(
 func DirectMirScalarProgramCArgumentsSequenced(
     ref effects: Array<Bool>, start: Int, kind: Int, ref argument_rows: Array<Int>
 ) -> Bool {
-    if kind != DirectMirScalarProgramExprDirectCall() || ArrayLength(argument_rows) < 2 { return false; }
+    if !DirectMirScalarProgramCallArgumentsBindInOrder(kind) || ArrayLength(argument_rows) < 2 { return false; }
     for row in argument_rows {
         if row >= start && effects[row - start] { return true; }
     }

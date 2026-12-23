@@ -1,0 +1,10 @@
+// prints false|true|true|true|at least
+func Main() -> Void {
+    let a: Long = 5L;
+    let b: Long = 7000000000L;
+    Log(a >= b);
+    Log(b >= a);
+    Log(a <= b);
+    Log(b <= b);
+    if b >= 7000000000L { Log("at least"); }
+}

@@ -57,7 +57,7 @@ func DirectMirStringLoanEndsAt(ref expressions: DirectMirScalarProgramExpression
         kind == DirectMirScalarProgramExprLessEqualString() ||
         kind == DirectMirScalarProgramExprGreaterString() ||
         kind == DirectMirScalarProgramExprGreaterEqualString() ||
-        kind == DirectMirScalarProgramExprToStringString() ||
+        kind == DirectMirScalarProgramExprToStringString() || DirectMirScalarProgramLibraryCallKind(kind) ||
         kind == DirectMirScalarProgramExprRegionConcatString() ||
         DirectMirScalarProgramFreshStringExpressionKind(kind) { return true; }
     return ordinal == 1 && (kind == DirectMirScalarProgramExprArrayStringPushOwned() ||

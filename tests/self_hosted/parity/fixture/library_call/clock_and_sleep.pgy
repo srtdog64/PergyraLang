@@ -1,0 +1,9 @@
+// prints true|true|true
+func Main() -> Void {
+    let before: Long = Now();
+    Sleep(20);
+    let after: Long = Now();
+    Log(before > 0L);
+    Log(after - before >= 15L);
+    Log(after - before < 60000L);
+}

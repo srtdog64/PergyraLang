@@ -1,0 +1,14 @@
+// prints abc|< ABC |xyz|true|true|< a--c |ABC
+// leaves 38/8
+// The short spellings share the long ones' calls.
+func Pick(text: String) -> String { return Upper(Trim(text)); }
+func Main() -> Void {
+    let padded: String = Concat(" ab", "c ");
+    Log(Trim(padded));
+    Log(Concat("<", Upper(padded)));
+    Log(Lower(Concat("X", "Yz")));
+    Log(Contains(padded, "bc"));
+    Log(Contains(Concat("q", "r"), Concat("r", "")));
+    Log(Concat("<", Replace(padded, "b", Concat("-", "-"))));
+    Log(Pick(padded));
+}

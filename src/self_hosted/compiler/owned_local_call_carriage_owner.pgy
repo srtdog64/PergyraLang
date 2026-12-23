@@ -33,7 +33,7 @@ func DirectMirOwnedLocalBorrowingNode(kind: Int) -> Bool {
         kind == DirectMirScalarProgramExprSubContainsWithLen() ||
         kind == DirectMirScalarProgramExprSubIndexOfWithLen() ||
         kind == DirectMirScalarProgramExprSubStartsWithLen() ||
-        kind == DirectMirScalarProgramExprToIntString() ||
+        kind == DirectMirScalarProgramExprToIntString() || DirectMirScalarProgramLibraryCallKind(kind) ||
         kind == DirectMirScalarProgramExprFileExists() ||
         kind == DirectMirScalarProgramExprCompilerArtifactBegin() ||
         kind == DirectMirScalarProgramExprCompilerArtifactWrite() ||

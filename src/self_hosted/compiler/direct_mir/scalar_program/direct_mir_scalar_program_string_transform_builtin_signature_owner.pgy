@@ -5,16 +5,20 @@ import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
 func DirectMirScalarProgramStringTransformBuiltinSignatureExpected(
     name: String
 ) -> Array<String> {
-    if name == "StringTrim" {
+    // Trim, Lower and Upper are the source's short spellings.
+    if name == "StringTrim" || name == "Trim" {
         return ["String", "String", ToString(
             DirectMirScalarProgramExprStringTrim())];
     }
+    if name == "Lower" { return ["String", "String", ToString(DirectMirScalarProgramExprToLowerString())]; }
+    if name == "ToLower" { return ["String", "Unknown", ToString(DirectMirScalarProgramExprToLowerString())]; }
+    if name == "ToUpper" || name == "Upper" { return ["String", "Unknown", ToString(DirectMirScalarProgramExprToUpperString())]; }
     return [];
 }
 
 func DirectMirScalarProgramStringTransformBuiltinArgumentType(
     name: String, expected: String
 ) -> String {
-    if name == "StringTrim" { return "String"; }
+    if name == "StringTrim" || name == "Upper" { return "String"; }
     return expected;
 }

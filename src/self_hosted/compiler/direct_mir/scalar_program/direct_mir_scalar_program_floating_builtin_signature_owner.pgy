@@ -1,15 +1,16 @@
-// Exact specializations of the generic builtins for Float and Double
-// arguments: ToString of one value, and Abs, Min, Max and Clamp of values of
-// one floating row. Clamp has no other admitted row, so a Clamp of any other
+// Exact specializations of the generic builtins: ToString of one Float or
+// Double value, and Abs, Min, Max and Clamp of values of one numeric row that
+// compare and select. Clamp has no other form, so a Clamp of any other
 // arguments is refused here.
 import "direct_mir_scalar_program_builtin_signature_fact_owner.pgy";
 import "direct_mir_scalar_program_floating_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_numeric_select_owner.pgy";
 
-func DirectMirScalarProgramFloatingSelectKind(name: String) -> Int {
-    if name == "Abs" { return DirectMirScalarProgramExprFloatingAbs(); }
-    if name == "Min" { return DirectMirScalarProgramExprFloatingMin(); }
-    if name == "Max" { return DirectMirScalarProgramExprFloatingMax(); }
-    if name == "Clamp" { return DirectMirScalarProgramExprFloatingClamp(); }
+func DirectMirScalarProgramNumericSelectKind(name: String) -> Int {
+    if name == "Abs" { return DirectMirScalarProgramExprSelectAbs(); }
+    if name == "Min" { return DirectMirScalarProgramExprSelectMin(); }
+    if name == "Max" { return DirectMirScalarProgramExprSelectMax(); }
+    if name == "Clamp" { return DirectMirScalarProgramExprSelectClamp(); }
     return 0;
 }
 
@@ -18,23 +19,23 @@ func DirectMirScalarProgramFloatingBuiltinSignature(
     name: String, actual_types: Array<String>
 ) -> DirectMirScalarProgramBuiltinSignatureFact {
     let invalid: DirectMirScalarProgramBuiltinSignatureFact = DirectMirScalarProgramBuiltinSignatureFactInvalid();
-    if ArrayLength(actual_types) == 0 || (actual_types[0] != CompilerAbiLayoutFloatTypeName() &&
-        actual_types[0] != CompilerAbiLayoutDoubleTypeName()) { return invalid; }
+    if ArrayLength(actual_types) == 0 { return invalid; }
     // The fact keeps its own copy of the borrowed type name.
     let row: String = Concat("", actual_types[0]);
-    if name == "ToString" && ArrayLength(actual_types) == 1 {
+    if name == "ToString" && ArrayLength(actual_types) == 1 &&
+        (row == CompilerAbiLayoutFloatTypeName() || row == CompilerAbiLayoutDoubleTypeName()) {
         var kind: Int = DirectMirScalarProgramExprToStringFloat();
         if row == CompilerAbiLayoutDoubleTypeName() { kind = DirectMirScalarProgramExprToStringDouble(); }
         return DirectMirScalarProgramBuiltinSignatureFact(true, fact.registry_row, fact.name,
             CompilerAbiLayoutStringTypeName(), [row], kind, fact.runtime_call_abi_id);
     }
-    let kind: Int = DirectMirScalarProgramFloatingSelectKind(name);
+    let kind: Int = DirectMirScalarProgramNumericSelectKind(name);
     var arity: Int = 3;
-    if kind == DirectMirScalarProgramExprFloatingAbs() { arity = 1; }
-    if kind == DirectMirScalarProgramExprFloatingMin() || kind == DirectMirScalarProgramExprFloatingMax() { arity = 2; }
+    if kind == DirectMirScalarProgramExprSelectAbs() { arity = 1; }
+    if kind == DirectMirScalarProgramExprSelectMin() || kind == DirectMirScalarProgramExprSelectMax() { arity = 2; }
     // The call is admitted argument by argument, so a prefix of one row
     // selects the signature; the caller sees it complete at full arity.
-    if kind == 0 || ArrayLength(actual_types) > arity { return invalid; }
+    if kind == 0 || !DirectMirScalarProgramNumericSelectRow(kind, row) || ArrayLength(actual_types) > arity { return invalid; }
     var parameter_types: Array<String> = [];
     var index: Int = 0;
     while index < arity {

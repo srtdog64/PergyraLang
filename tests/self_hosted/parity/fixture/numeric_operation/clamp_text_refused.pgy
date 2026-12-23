@@ -1,0 +1,5 @@
+// unproduced initializer_type_unresolved
+func Main() -> Void {
+    let t: String = Clamp("b", "a", "c");
+    Log(t);
+}

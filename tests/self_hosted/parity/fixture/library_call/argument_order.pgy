@@ -1,0 +1,13 @@
+// prints 2|7|8
+// Arguments run left to right when one of them can change state.
+func Next(inout seen: Array<Int>, value: Int) -> Int {
+    ArrayPush(seen, value);
+    return ArrayLength(seen);
+}
+func Main() -> Void {
+    var seen: Array<Int> = [];
+    let text: String = Concat("abc", "abc");
+    Log(SubIndexOf(text, Next(seen, 7), Next(seen, 8) + 4, "a"));
+    Log(seen[0]);
+    Log(seen[1]);
+}

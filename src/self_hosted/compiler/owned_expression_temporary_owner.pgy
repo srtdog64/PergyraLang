@@ -14,10 +14,10 @@ func DirectMirOwnedStringObserverResultType(kind: Int) -> String {
     if kind == DirectMirScalarProgramExprFloatingParse() { return "Float"; } return "";
 }
 
-// A direct call, a copying collection write or a literal frees its own retired
+// A direct or library call, a copying collection write or a literal frees its own retired
 // operands after its call; the generic observer retirement skips it.
 func DirectMirOwnedStringOperandsRetireInline(kind: Int) -> Bool {
-    return kind == DirectMirScalarProgramExprDirectCall() || kind == DirectMirScalarProgramExprMapSet() || DirectMirScalarProgramElementCollectionOperation(kind) != "" ||
+    return DirectMirScalarProgramCallArgumentsBindInOrder(kind) || kind == DirectMirScalarProgramExprMapSet() || DirectMirScalarProgramElementCollectionOperation(kind) != "" ||
         kind == DirectMirScalarProgramExprElementCollectionLiteral();
 }
 

@@ -1,0 +1,66 @@
+// Functions of the runtime library that both native backends call by name for
+// one source builtin over scalar values. A row holds the builtin's source
+// name, the operation that identifies it, the library's symbol and the call's
+// shape: its parameter types, then "_to_" and its result ("returns_long"
+// takes none; an "optional" result is absent when the library returns NULL).
+// A new function of this kind is one more row.
+
+func LibraryCallRuntimeDomain() -> String { return "runtime-library"; }
+func LibraryCallRuntimeCount() -> Int { return 11; }
+
+// Every builtin call's signature lookup reads these names, so the lookup
+// allocates nothing.
+func LibraryCallRuntimeSourceAt(index: Int) -> String {
+    if index == 0 { return "SubContains"; }
+    if index == 1 { return "SubEquals"; }
+    if index == 2 { return "SubIndexOf"; }
+    if index == 3 { return "SubStartsWith"; }
+    if index == 4 { return "Now"; }
+    if index == 5 { return "Sleep"; }
+    if index == 6 { return "FileOpen"; }
+    if index == 7 { return "FileRead"; }
+    if index == 8 { return "FileWrite"; }
+    if index == 9 { return "FileClose"; }
+    if index == 10 { return "CharFromCode"; }
+    return "";
+}
+
+func LibraryCallRuntimeOperationAt(index: Int) -> String {
+    if index == 0 { return "sub-contains"; }
+    if index == 1 { return "sub-equals"; }
+    if index == 2 { return "sub-index-of"; }
+    if index == 3 { return "sub-starts-with"; }
+    if index == 4 { return "now-ms"; }
+    if index == 5 { return "sleep-ms"; }
+    if index == 6 { return "file-open"; }
+    if index == 7 { return "file-read"; }
+    if index == 8 { return "file-write"; }
+    if index == 9 { return "file-close"; }
+    if index == 10 { return "char-from-code"; }
+    return "";
+}
+
+func LibraryCallRuntimeSymbolAt(index: Int) -> String {
+    if index >= 0 && index < 4 { return LibraryCallRuntimeSourceAt(index); }
+    if index == 4 { return "pgy_now_ms"; }
+    if index == 5 { return "pgy_sleep_ms"; }
+    if index == 6 { return "pgy_file_open"; }
+    if index == 7 { return "pgy_file_read"; }
+    if index == 8 { return "pgy_file_write"; }
+    if index == 9 { return "pgy_file_close"; }
+    if index == 10 { return "pgy_char_from_code"; }
+    return "";
+}
+
+func LibraryCallRuntimeShape(operation: String) -> String {
+    if operation == "sub-contains" || operation == "sub-equals" { return "string_int_int_string_to_bool"; }
+    if operation == "sub-index-of" { return "string_int_int_string_to_int"; }
+    if operation == "sub-starts-with" { return "string_int_string_to_bool"; }
+    if operation == "now-ms" { return "returns_long"; }
+    if operation == "sleep-ms" || operation == "file-close" { return "int_to_void"; }
+    if operation == "file-open" { return "string_string_to_int"; }
+    if operation == "file-read" { return "int_to_string"; }
+    if operation == "char-from-code" { return "int_to_optional_string"; }
+    if operation == "file-write" { return "int_string_to_void"; }
+    return "";
+}

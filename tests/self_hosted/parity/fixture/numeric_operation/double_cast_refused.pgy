@@ -1,0 +1,5 @@
+// unproduced initializer_type_unresolved
+func Main() -> Void {
+    let wide: Double = 2.5 as Double;
+    Log(ToString(wide));
+}

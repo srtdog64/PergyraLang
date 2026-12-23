@@ -1,20 +1,20 @@
 // Float math builtins on the general route. Both native backends call the f32
 // runtime function Sqrt, Pow, Floor ... Log2 and ToFloat name, so such a node keeps that
 // function's runtime call ABI row and each backend calls the row's symbol: C
-// through the runtime header, LLVM through a declaration. Abs, Min, Max and
-// Clamp of Float or Double values compare and select as native LLVM does;
-// native C writes Clamp as its Int runtime function, which truncates a
-// fraction, so a Clamp here follows native LLVM.
+// through the runtime header, LLVM through a declaration. PI and E are Float
+// literals: the decimals of the runtime header's PGY_PI and PGY_E.
 import "../scalar_cfg/direct_mir_scalar_cfg_expression_base_owner.pgy";
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_floating_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_numeric_select_owner.pgy";
 import "../../runtime_call_abi_row_owner.pgy";
+import "../../../codegen/runtime_abi/math_runtime_owner.pgy";
 import "../../runtime_call_abi_structured_fact_owner.pgy";
 
 func DirectMirScalarProgramFloatingMathRuntimeFact(name: String) -> CompilerRuntimeCallAbiFact {
     var index: Int = 0;
-    while CompilerRuntimeCallAbiFloatMathSourceAt(index) != "" {
-        if CompilerRuntimeCallAbiFloatMathSourceAt(index) == name {
+    while MathRuntimeFloatSourceAt(index) != "" {
+        if MathRuntimeFloatSourceAt(index) == name {
             let fact: CompilerRuntimeCallAbiFact = CompilerRuntimeCallAbiFactFromRowInput(
                 CompilerRuntimeCallAbiFloatMathRowInputAt(index));
             if !fact.ok || (fact.call_shape != "float_to_float" && fact.call_shape != "float_float_to_float" &&
@@ -38,8 +38,15 @@ func DirectMirScalarProgramFloatingMathOperandType(ref fact: CompilerRuntimeCall
     return CompilerAbiLayoutFloatTypeName();
 }
 
+func DirectMirScalarProgramFloatingConstantText(name: String) -> String {
+    if name == "PI" { return "3.14159265358979323846"; }
+    if name == "E" { return "2.71828182845904523536"; }
+    return "";
+}
+
 func DirectMirScalarProgramFloatingMathBuiltinSignatureExpected(name: String) -> Array<String> {
-    if name == "Clamp" { return ["Unknown", "Unknown|Unknown|Unknown", ToString(DirectMirScalarProgramExprFloatingClamp())]; }
+    if DirectMirScalarProgramFloatingConstantText(name) != "" { return [CompilerAbiLayoutFloatTypeName(), "", ToString(DirectMirScalarProgramExprFloatLiteral())]; }
+    if name == "Clamp" { return ["Unknown", "Unknown|Unknown|Unknown", ToString(DirectMirScalarProgramExprSelectClamp())]; }
     let fact: CompilerRuntimeCallAbiFact = DirectMirScalarProgramFloatingMathRuntimeFact(name);
     if !fact.ok { return []; }
     var parameters: String = DirectMirScalarProgramFloatingMathOperandType(fact);
@@ -52,46 +59,21 @@ func DirectMirScalarProgramFloatingMathBuiltinSignatureExpected(name: String) ->
 // The row a node keeps names one function; an id no row has is refused.
 func DirectMirScalarProgramFloatingMathFactForId(runtime_call_abi_id: Int) -> CompilerRuntimeCallAbiFact {
     var index: Int = 0;
-    while CompilerRuntimeCallAbiFloatMathSourceAt(index) != "" {
+    while MathRuntimeFloatSourceAt(index) != "" {
         let fact: CompilerRuntimeCallAbiFact =
-            DirectMirScalarProgramFloatingMathRuntimeFact(CompilerRuntimeCallAbiFloatMathSourceAt(index));
+            DirectMirScalarProgramFloatingMathRuntimeFact(MathRuntimeFloatSourceAt(index));
         if fact.ok && fact.runtime_call_abi_id == runtime_call_abi_id { return fact; }
         index = index + 1;
     }
     return CompilerRuntimeCallAbiFactMissing();
 }
 
-func DirectMirScalarProgramFloatingSelectNodeReady(
-    ref facts: DirectMirScalarProgramExpressionSet, node: Int, kind: Int
-) -> Bool {
-    let row: String = facts.node_types[node];
-    let left: Int = facts.node_lefts[node]; let right: Int = facts.node_rights[node];
-    if (row != CompilerAbiLayoutFloatTypeName() && row != CompilerAbiLayoutDoubleTypeName()) ||
-        facts.node_runtime_call_abi_ids[node] != -1 || facts.node_local_rows[node] != -1 ||
-        facts.node_parameter_ordinals[node] != -1 || facts.node_member_ordinals[node] != -1 ||
-        facts.node_callable_rows[node] != -1 || facts.node_literals[node] != "" { return false; }
-    var operands: Array<Int> = [left];
-    if kind == DirectMirScalarProgramExprFloatingClamp() {
-        if left != -1 || right != -1 { return false; }
-        operands = DirectMirScalarProgramNaryOperandRows(facts.nary_operands, node);
-        if ArrayLength(operands) != 3 { return false; }
-    } else if kind == DirectMirScalarProgramExprFloatingAbs() {
-        if right != -1 { return false; }
-    } else { ArrayPush(operands, right); }
-    var index: Int = 0;
-    while index < ArrayLength(operands) {
-        if operands[index] < 0 || operands[index] >= node || facts.node_types[operands[index]] != row { return false; }
-        index = index + 1;
-    }
-    return true;
-}
-
 func DirectMirScalarProgramFloatingMathNodeReady(
     ref facts: DirectMirScalarProgramExpressionSet, node: Int
 ) -> Option<Bool> {
     let kind: Int = facts.node_kinds[node];
-    if kind >= DirectMirScalarProgramExprFloatingAbs() && kind <= DirectMirScalarProgramExprFloatingClamp() {
-        return Some(DirectMirScalarProgramFloatingSelectNodeReady(facts, node, kind));
+    if kind >= DirectMirScalarProgramExprSelectAbs() && kind <= DirectMirScalarProgramExprSelectClamp() {
+        return Some(DirectMirScalarProgramNumericSelectNodeReady(facts, node, kind));
     }
     if !DirectMirScalarProgramFloatingRuntimeCallKind(kind) { return None; }
     let fact: CompilerRuntimeCallAbiFact = DirectMirScalarProgramFloatingMathFactForId(facts.node_runtime_call_abi_ids[node]);
@@ -116,42 +98,6 @@ func DirectMirScalarProgramCFloatingParseValue(left: String) -> String {
     return DirectMirScalarProgramCFloatingMathValue(DirectMirScalarProgramFloatingMathRuntimeFact("ToFloat").runtime_call_abi_id, left, "");
 }
 
-// Native C's statement expressions: each operand is evaluated once.
-func DirectMirScalarProgramCFloatingSelectValue(kind: Int, ref operands: Array<String>) -> String {
-    if kind == DirectMirScalarProgramExprFloatingAbs() {
-        return "(({ __auto_type _pgy_abs_value = (" + operands[0] + "); _pgy_abs_value < 0 ? -_pgy_abs_value : _pgy_abs_value; }))";
-    }
-    if kind == DirectMirScalarProgramExprFloatingClamp() {
-        return "(({ __auto_type _pgy_clamp_value = (" + operands[0] + "); __auto_type _pgy_clamp_low = (" + operands[1] +
-            "); __auto_type _pgy_clamp_high = (" + operands[2] + "); _pgy_clamp_value < _pgy_clamp_low ? _pgy_clamp_low : " +
-            "(_pgy_clamp_value > _pgy_clamp_high ? _pgy_clamp_high : _pgy_clamp_value); }))";
-    }
-    var compare: String = " < ";
-    if kind == DirectMirScalarProgramExprFloatingMax() { compare = " > "; }
-    return "(({ __auto_type _pgy_pick_left = (" + operands[0] + "); __auto_type _pgy_pick_right = (" + operands[1] +
-        "); _pgy_pick_left" + compare + "_pgy_pick_right ? _pgy_pick_left : _pgy_pick_right; }))";
-}
-
-func DirectMirScalarProgramLlvmFloatingSelectInstructions(
-    kind: Int, row: String, result: String, ref operands: Array<String>
-) -> String {
-    let t: String = " " + row + " ";
-    if kind == DirectMirScalarProgramExprFloatingAbs() {
-        return "  " + result + ".neg = fneg" + t + operands[0] + "\n  " + result + ".below = fcmp olt" + t + operands[0] +
-            ", 0.0\n  " + result + " = select i1 " + result + ".below," + t + result + ".neg," + t + operands[0] + "\n";
-    }
-    if kind == DirectMirScalarProgramExprFloatingClamp() {
-        return "  " + result + ".below = fcmp olt" + t + operands[0] + ", " + operands[1] + "\n  " + result +
-            ".above = fcmp ogt" + t + operands[0] + ", " + operands[2] + "\n  " + result + ".high = select i1 " + result +
-            ".above," + t + operands[2] + "," + t + operands[0] + "\n  " + result + " = select i1 " + result + ".below," +
-            t + operands[1] + "," + t + result + ".high\n";
-    }
-    var predicate: String = "olt";
-    if kind == DirectMirScalarProgramExprFloatingMax() { predicate = "ogt"; }
-    return "  " + result + ".pick = fcmp " + predicate + t + operands[0] + ", " + operands[1] + "\n  " + result +
-        " = select i1 " + result + ".pick," + t + operands[0] + "," + t + operands[1] + "\n";
-}
-
 func DirectMirScalarProgramLlvmFloatingMathInstruction(
     runtime_call_abi_id: Int, result: String, left: String, right: String
 ) -> String {
@@ -170,9 +116,9 @@ func DirectMirScalarProgramLlvmFloatingMathInstruction(
 func DirectMirScalarProgramLlvmFloatingMathDeclarations(ref facts: DirectMirScalarProgramExpressionSet) -> String {
     var output: String = "";
     var index: Int = 0;
-    while CompilerRuntimeCallAbiFloatMathSourceAt(index) != "" {
+    while MathRuntimeFloatSourceAt(index) != "" {
         let fact: CompilerRuntimeCallAbiFact =
-            DirectMirScalarProgramFloatingMathRuntimeFact(CompilerRuntimeCallAbiFloatMathSourceAt(index));
+            DirectMirScalarProgramFloatingMathRuntimeFact(MathRuntimeFloatSourceAt(index));
         var node: Int = 0;
         while node < ArrayLength(facts.node_kinds) && !(DirectMirScalarProgramFloatingRuntimeCallKind(facts.node_kinds[node]) &&
                 facts.node_runtime_call_abi_ids[node] == fact.runtime_call_abi_id) { node = node + 1; }

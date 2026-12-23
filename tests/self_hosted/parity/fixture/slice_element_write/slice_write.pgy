@@ -1,0 +1,15 @@
+// prints 55|69
+// leaves 48/2
+func Work(early: Bool) -> Int {
+    var values: Array<Int> = [10, 20, 30, 40, 50, 60];
+    var view: Slice<Int> = values.Slice(1, 3);
+    view[0] = view[0] + 5;
+    view[2] = view[0] + view[1];
+    if early { return view[2]; }
+    view[1] = 7;
+    return view[1] + values[2] + values[3];
+}
+func Main() -> Void {
+    Log(Work(true));
+    Log(Work(false));
+}

@@ -1,0 +1,8 @@
+// prints 1|2
+// leaves 12/1
+func Main() -> Void {
+    let row: Array<Int> = [3, 1, 2];
+    let view: Slice<Int> = row.Slice(1, 2);
+    Log(view[0]);
+    Log(view[1]);
+}

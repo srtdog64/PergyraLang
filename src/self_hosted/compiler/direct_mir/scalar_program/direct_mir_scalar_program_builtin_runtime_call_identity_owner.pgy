@@ -10,6 +10,7 @@ func DirectMirScalarProgramBuiltinRuntimeCallIdentityReady(
     if DirectMirScalarProgramTaskExpressionKind(signature.expression_kind) { return DirectMirScalarProgramTaskRuntimeCallIdentityReady(signature, carried); }
     let kind: Int = signature.expression_kind;
     if DirectMirScalarProgramFloatingRuntimeCallKind(kind) { return DirectMirScalarProgramFloatingMathFactForId(signature.runtime_call_abi_id).ok && carried == 0; }
+    if DirectMirScalarProgramLibraryCallKind(kind) { return DirectMirScalarProgramLibraryCallForId(signature.runtime_call_abi_id).valid && carried == 0; }
     if DirectMirScalarProgramCheckedIntKind(kind) || DirectMirScalarProgramArrayTransformKind(kind) ||
             DirectMirScalarProgramArrayIntCombinatorKind(kind) {
         var abi: CompilerRuntimeCallAbiFact = DirectMirScalarProgramCheckedIntRuntimeFact(kind);

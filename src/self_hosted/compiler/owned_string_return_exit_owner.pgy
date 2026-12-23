@@ -64,7 +64,7 @@ func DirectMirOwnedStringReturnExitGraphs(ref plan: DirectMirScalarCfgGraphPlan,
             let kind: Int = plan.program.expressions.node_kinds[node];
             let reads: Bool = kind == DirectMirScalarProgramExprStringLength() || kind == DirectMirScalarProgramExprStringContains() || kind == DirectMirScalarProgramExprEqualString() || kind == DirectMirScalarProgramExprNotEqualString() ||
                 kind == DirectMirScalarProgramExprStringIndexOf() || kind == DirectMirScalarProgramExprLessString() || kind == DirectMirScalarProgramExprLessEqualString() || kind == DirectMirScalarProgramExprGreaterString() ||
-                kind == DirectMirScalarProgramExprGreaterEqualString() || kind == DirectMirScalarProgramExprPrintString() ||
+                kind == DirectMirScalarProgramExprGreaterEqualString() || kind == DirectMirScalarProgramExprPrintString() || DirectMirScalarProgramLibraryCallKind(kind) ||
                 DirectMirScalarProgramFreshStringExpressionKind(kind);
             var operands: Array<Int> = [plan.program.expressions.node_lefts[node], plan.program.expressions.node_rights[node]];
             let view: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);

@@ -1,0 +1,13 @@
+// prints true|false|false|false|5|-1|true|true
+// The windows that measure their source themselves, over owned text.
+func Main() -> Void {
+    let line: String = Concat("alpha beta", " gamma");
+    Log(SubContains(line, 6, 10, "eta"));
+    Log(SubContains(line, 0, 5, "beta"));
+    Log(SubEquals(line, 6, 10, "beta"));
+    Log(SubEquals(line, 6, 10, Concat("al", "pha")));
+    Log(SubIndexOf(line, 6, 16, "gam"));
+    Log(SubIndexOf(line, 0, 5, "gam"));
+    Log(SubStartsWith(line, 11, "gamma"));
+    Log(SubStartsWith(Concat(line, "!"), 11, Concat("gamma", "!")));
+}

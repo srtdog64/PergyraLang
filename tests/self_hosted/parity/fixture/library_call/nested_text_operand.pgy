@@ -1,0 +1,5 @@
+// prints xyz
+// leaves 8/2
+func Main() -> Void {
+    Log(ToLower(Concat("X", "Yz")));
+}

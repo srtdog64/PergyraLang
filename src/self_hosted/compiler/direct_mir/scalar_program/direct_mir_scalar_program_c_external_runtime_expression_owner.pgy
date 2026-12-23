@@ -5,6 +5,7 @@ import "direct_mir_scalar_program_c_runtime_value_expression_owner.pgy";
 import "direct_mir_scalar_program_c_resource_slot_owner.pgy";
 import "direct_mir_scalar_program_c_external_runtime_declaration_owner.pgy";
 import "direct_mir_scalar_program_task_builtin_owner.pgy";
+import "direct_mir_scalar_program_library_call_projection_owner.pgy";
 import "../../../lib/intent_observability_abi_projection_owner.pgy";
 
 func DirectMirScalarProgramCTaskObservationExpressionAt(
@@ -42,8 +43,9 @@ func DirectMirScalarProgramCIntentObservabilityExpressionAt(
 
 func DirectMirScalarProgramCExternalRuntimeExpressionAt(
     ref expressions: DirectMirScalarProgramExpressionSet, node: Int,
-    left: String, right: String
+    left: String, right: String, arguments: Array<String>
 ) -> Option<String> {
+    if DirectMirScalarProgramLibraryCallKind(expressions.node_kinds[node]) { return Some(DirectMirScalarProgramCLibraryCallValue(expressions.node_runtime_call_abi_ids[node], arguments)); }
     let task: Option<String> =
         DirectMirScalarProgramCTaskObservationExpressionAt(expressions, node);
     if IsSome(task) { return task; }

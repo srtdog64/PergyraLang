@@ -113,7 +113,7 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
         var argument_carriages: Array<String> = [];
         var argument_rows: Array<Int> = DirectMirScalarProgramNaryOperandRows(
                 expressions.nary_operands, node);
-        if kind == DirectMirScalarProgramExprDirectCall() || kind == DirectMirScalarProgramExprCallableParameterCall() {
+        if kind == DirectMirScalarProgramExprDirectCall() || kind == DirectMirScalarProgramExprCallableParameterCall() || DirectMirScalarProgramLibraryCallKind(kind) {
             argument_rows = DirectMirScalarProgramDirectCallArgumentRows(expressions, node);
         } else if kind == DirectMirScalarProgramExprLogicalRecordConstructor() ||
                 kind == DirectMirScalarProgramExprIdentityCellConstructor() ||
@@ -305,7 +305,7 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
             } else {
             let runtime_value: DirectMirScalarProgramLlvmStringExpression =
                 DirectMirScalarProgramLlvmExternalRuntimeExpressionAt(
-                    expressions, node, result, left, right);
+                    expressions, node, result, left, right, arguments);
             if runtime_value.matched {
                 if !runtime_value.valid {
                     return DirectMirScalarProgramLlvmExpression(false, "", "", "");
@@ -366,9 +366,9 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
                 } else if kind == DirectMirScalarProgramExprEqualBool() { node_instructions = Concat(node_instructions, " = icmp eq i1 ");
                 } else if kind == DirectMirScalarProgramExprNotEqualInt() || kind == DirectMirScalarProgramExprNotEqualLong() || kind == DirectMirScalarProgramExprNotEqualPayloadFreeEnum() { node_instructions = Concat(node_instructions, " = icmp ne i64 ");
                 } else if kind == DirectMirScalarProgramExprNotEqualBool() { node_instructions = Concat(node_instructions, " = icmp ne i1 ");
-                } else if kind == DirectMirScalarProgramExprGreaterEqualInt() { node_instructions = Concat(node_instructions, " = icmp sge i64 ");
+                } else if kind == DirectMirScalarProgramExprGreaterEqualInt() || kind == DirectMirScalarProgramExprGreaterEqualLong() { node_instructions = Concat(node_instructions, " = icmp sge i64 ");
                 } else if kind == DirectMirScalarProgramExprGreaterInt() || kind == DirectMirScalarProgramExprGreaterLong() { node_instructions = Concat(node_instructions, " = icmp sgt i64 ");
-                } else if kind == DirectMirScalarProgramExprLessEqualInt() { node_instructions = Concat(node_instructions, " = icmp sle i64 ");
+                } else if kind == DirectMirScalarProgramExprLessEqualInt() || kind == DirectMirScalarProgramExprLessEqualLong() { node_instructions = Concat(node_instructions, " = icmp sle i64 ");
                 } else if kind == DirectMirScalarProgramExprLogicalNot() {
                     node_instructions = Concat(node_instructions, " = xor i1 ");
                 } else if kind == DirectMirScalarProgramExprLogicalAnd() {

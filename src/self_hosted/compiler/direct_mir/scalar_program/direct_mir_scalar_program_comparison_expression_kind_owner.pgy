@@ -11,6 +11,8 @@ func DirectMirScalarProgramExprGreaterLong() -> Int { return 76; }
 func DirectMirScalarProgramExprEqualLong() -> Int { return 77; }
 func DirectMirScalarProgramExprNotEqualLong() -> Int { return 80; }
 func DirectMirScalarProgramExprLessLong() -> Int { return 85; }
+func DirectMirScalarProgramExprGreaterEqualLong() -> Int { return 212; }
+func DirectMirScalarProgramExprLessEqualLong() -> Int { return 213; }
 func DirectMirScalarProgramComparisonExpressionKindFact(
     source_kind: Int, left_type: String, right_type: String, arity: Int
 ) -> DirectMirScalarProgramExpressionKindFact {
@@ -44,6 +46,10 @@ func DirectMirScalarProgramComparisonExpressionKindFact(
         kind = DirectMirScalarProgramExprNotEqualLong();
     } else if longs && source_kind == AstExpressionNodeLess() {
         kind = DirectMirScalarProgramExprLessLong();
+    } else if longs && source_kind == AstExpressionNodeGreaterEqual() {
+        kind = DirectMirScalarProgramExprGreaterEqualLong();
+    } else if longs && source_kind == AstExpressionNodeLessEqual() {
+        kind = DirectMirScalarProgramExprLessEqualLong();
     } else if bools && source_kind == AstExpressionNodeEquality() {
         kind = DirectMirScalarProgramExprEqualBool();
     } else if bools && source_kind == AstExpressionNodeInequality() {

@@ -13,6 +13,7 @@ import "direct_mir_scalar_program_backend_value_result_storage_owner.pgy";
 import "direct_mir_scalar_program_collection_ownership_receipt_source_owner.pgy";
 import "direct_mir_scalar_program_collection_ownership_transition_plan_readiness_owner.pgy";
 import "direct_mir_scalar_program_runtime_abi_projection_owner.pgy";
+import "direct_mir_scalar_program_c_slice_expression_owner.pgy";
 import "../../../codegen/runtime_abi/collection_bounds_owner.pgy";
 import "../../../codegen/runtime_abi/collection_runtime_owner.pgy";
 func DirectMirScalarProgramCArrayPushMaterialization(
@@ -165,8 +166,8 @@ func DirectMirScalarProgramCArrayMutation(
         symbol = CollectionRuntimeCSetFn(1);
     }
     if kind == DirectMirScalarCfgOpArrayBoolSet() { symbol = CollectionRuntimeCSetFn(4); value_type = "bool"; }
-    // The runtime Slice write takes the descriptor and stores through it.
-    if kind == DirectMirScalarCfgOpLocalSliceIntSet() { symbol = "pgy_slice_set_Int"; }
+    // The Slice write the preamble holds takes the descriptor and stores through it.
+    if kind == DirectMirScalarCfgOpLocalSliceIntSet() { symbol = DirectMirScalarProgramCSliceRuntimeFact(CompilerAbiLayoutSliceIntTypeName()).c_slice_set_fn; }
     let stem: String = Concat("pgy_set_", ToString(operation));
     var output: String = Concat("    long long ", stem);
     output = Concat(output, "_index = (long long)(");

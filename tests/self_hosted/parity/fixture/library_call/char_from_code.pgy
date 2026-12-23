@@ -1,0 +1,13 @@
+// prints A|?|true
+// leaves 4/2
+// A code that is no character gives None.
+func Letter(code: Int) -> String {
+    let made: Option<String> = CharFromCode(code);
+    if IsSome(made) { return Concat("", UnwrapOption(made)); }
+    return "?";
+}
+func Main() -> Void {
+    Log(Letter(65));
+    Log(Letter(0 - 1));
+    Log(IsSome(CharFromCode(97)));
+}

@@ -1,5 +1,5 @@
 schema=pgy.selfhost.runtime-call-abi-row.v2
-count=300
+count=311
 0|collection|array-int.new|pgy_ai_new|function|generated_runtime_helper|returns_collection
 1|collection|array-int.push|pgy_ai_push|function|generated_runtime_helper|collection_value_to_void
 2|collection|array-int.set|pgy_ai_set|function|generated_runtime_helper|collection_index_value_to_void
@@ -300,6 +300,17 @@ count=300
 297|math|float-log2|Log2|function|target_library|float_to_float
 298|math|float-tofloat|ToFloat|function|target_library|string_to_float
 299|collection|array-string.sort-data|pgy_array_sort_String|function|target_library|data_count_to_void
+300|runtime-library|sub-contains|SubContains|function|target_library|string_int_int_string_to_bool
+301|runtime-library|sub-equals|SubEquals|function|target_library|string_int_int_string_to_bool
+302|runtime-library|sub-index-of|SubIndexOf|function|target_library|string_int_int_string_to_int
+303|runtime-library|sub-starts-with|SubStartsWith|function|target_library|string_int_string_to_bool
+304|runtime-library|now-ms|pgy_now_ms|function|target_library|returns_long
+305|runtime-library|sleep-ms|pgy_sleep_ms|function|target_library|int_to_void
+306|runtime-library|file-open|pgy_file_open|function|target_library|string_string_to_int
+307|runtime-library|file-read|pgy_file_read|function|target_library|int_to_string
+308|runtime-library|file-write|pgy_file_write|function|target_library|int_string_to_void
+309|runtime-library|file-close|pgy_file_close|function|target_library|int_to_void
+310|runtime-library|char-from-code|pgy_char_from_code|function|target_library|int_to_optional_string
 constructed_probe=Vec2
 constructed_probe=Array<Int>
 constructed_probe=HashMap<String, Int>

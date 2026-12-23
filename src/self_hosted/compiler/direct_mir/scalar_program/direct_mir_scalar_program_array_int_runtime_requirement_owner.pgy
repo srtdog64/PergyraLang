@@ -29,10 +29,13 @@ func DirectMirScalarProgramArrayIntRuntimeRequirementFromPlan(
     }
     var node: Int = 0;
     while node < ArrayLength(plan.program.expressions.node_kinds) {
-        if plan.program.expressions.node_kinds[node] ==
-                DirectMirScalarProgramExprSliceCopy() &&
-            plan.program.expressions.node_types[node] ==
-                CompilerAbiLayoutArrayIntTypeName() { push = true; }
+        // C writes a Slice<Int> body whole, its copy function included, for
+        // a slice or an index as well; the copy function pushes.
+        let kind: Int = plan.program.expressions.node_kinds[node];
+        if (kind == DirectMirScalarProgramExprSliceCopy() && plan.program.expressions.node_types[node] ==
+                CompilerAbiLayoutArrayIntTypeName()) || kind == DirectMirScalarProgramExprSliceIntIndex() ||
+            (kind == DirectMirScalarProgramExprArraySlice() && plan.program.expressions.node_types[node] ==
+                CompilerAbiLayoutSliceIntTypeName()) { push = true; }
         node = node + 1;
     }
     let get: Bool = DirectMirScalarProgramExpressionContainsKind(

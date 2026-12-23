@@ -1,0 +1,13 @@
+// prints 42|7000000000|false|2.5|21
+// A cast to the value's own type is the value.
+func Double(n: Int) -> Int { return n * 2; }
+func Main() -> Void {
+    let small: Int = 21;
+    let wide: Long = 7000000000L;
+    let half: Float = 2.5;
+    Log(Double(small as Int) as Int);
+    Log(wide as Long);
+    Log((wide - 1L) as Long >= wide);
+    Log(ToString(half as Float));
+    Log(((small as Long) as Long) as Int);
+}

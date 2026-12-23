@@ -13,10 +13,10 @@ func DirectMirScalarProgramCFloatingExpression(kind: Int, left: String, right: S
     if DirectMirScalarProgramFloatingRuntimeCallKind(kind) {
         return Some(DirectMirScalarProgramCFloatingMathValue(runtime_call_abi_id, left, right));
     }
-    if kind == DirectMirScalarProgramExprFloatingClamp() { return Some(DirectMirScalarProgramCFloatingSelectValue(kind, arguments)); }
-    if kind >= DirectMirScalarProgramExprFloatingAbs() && kind <= DirectMirScalarProgramExprFloatingMax() {
+    if kind == DirectMirScalarProgramExprSelectClamp() { return Some(DirectMirScalarProgramCNumericSelectValue(kind, arguments)); }
+    if kind >= DirectMirScalarProgramExprSelectAbs() && kind <= DirectMirScalarProgramExprSelectMax() {
         let operands: Array<String> = [Concat("", left), Concat("", right)];
-        return Some(DirectMirScalarProgramCFloatingSelectValue(kind, operands));
+        return Some(DirectMirScalarProgramCNumericSelectValue(kind, operands));
     }
     if !DirectMirScalarProgramFloatingExpressionKind(kind) { return None; }
     if kind == DirectMirScalarProgramExprFloatingNegate() { return Some("(-" + left + ")"); }

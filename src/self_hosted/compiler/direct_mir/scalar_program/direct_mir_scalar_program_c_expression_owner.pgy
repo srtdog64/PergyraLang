@@ -40,7 +40,7 @@ func DirectMirScalarProgramCExpressionValues(
         if expressions.node_rights[node] >= start { right = values[expressions.node_rights[node] - start]; }
         var arguments: Array<String> = [];
         var argument_rows: Array<Int> = DirectMirScalarProgramCCollectionProtocolArgumentRows(expressions, node, DirectMirScalarProgramNaryOperandRows(expressions.nary_operands, node));
-        if kind == DirectMirScalarProgramExprDirectCall() {
+        if DirectMirScalarProgramCallArgumentsBindInOrder(kind) {
             argument_rows = DirectMirScalarProgramDirectCallArgumentRows(expressions, node);
         } else if kind == DirectMirScalarProgramExprLogicalRecordConstructor() ||
                 kind == DirectMirScalarProgramExprIdentityCellConstructor() ||
@@ -51,7 +51,7 @@ func DirectMirScalarProgramCExpressionValues(
             argument_rows = DirectMirScalarProgramArrayIntPopulatedLiteralOperandRows(expressions, node);
         } else if kind == DirectMirScalarProgramExprArrayBoolPopulatedLiteral() {
             argument_rows = DirectMirScalarProgramArrayBoolPopulatedLiteralOperandRows(expressions, node); }
-        let sequenced: Bool = (kind == DirectMirScalarProgramExprDirectCall() && retire[node - start] > 0) || DirectMirScalarProgramCArgumentsSequenced(effects, start, kind, argument_rows); var prelude: String = "";
+        let sequenced: Bool = (DirectMirScalarProgramCallArgumentsBindInOrder(kind) && retire[node - start] > 0) || DirectMirScalarProgramCArgumentsSequenced(effects, start, kind, argument_rows); var prelude: String = "";
         var argument: Int = 0;
         while argument < ArrayLength(argument_rows) {
             if argument_rows[argument] < start || argument_rows[argument] >= node { Die("direct MIR scalar C n-ary operand is invalid"); }
@@ -133,9 +133,9 @@ func DirectMirScalarProgramCExpressionValues(
             value = UnwrapOption(empty_record_array);
         } else if kind == DirectMirScalarProgramExprEqualInt() || kind == DirectMirScalarProgramExprEqualLong() || kind == DirectMirScalarProgramExprEqualBool() || kind == DirectMirScalarProgramExprEqualPayloadFreeEnum() { value = Concat("(", Concat(left, Concat(" == ", Concat(right, ")"))));
         } else if kind == DirectMirScalarProgramExprNotEqualInt() || kind == DirectMirScalarProgramExprNotEqualLong() || kind == DirectMirScalarProgramExprNotEqualBool() || kind == DirectMirScalarProgramExprNotEqualPayloadFreeEnum() { value = Concat("(", Concat(left, Concat(" != ", Concat(right, ")"))));
-        } else if kind == DirectMirScalarProgramExprGreaterEqualInt() { value = Concat("(", Concat(left, Concat(" >= ", Concat(right, ")"))));
+        } else if kind == DirectMirScalarProgramExprGreaterEqualInt() || kind == DirectMirScalarProgramExprGreaterEqualLong() { value = Concat("(", Concat(left, Concat(" >= ", Concat(right, ")"))));
         } else if kind == DirectMirScalarProgramExprGreaterInt() || kind == DirectMirScalarProgramExprGreaterLong() { value = Concat("(", Concat(left, Concat(" > ", Concat(right, ")"))));
-        } else if kind == DirectMirScalarProgramExprLessEqualInt() { value = Concat("(", Concat(left, Concat(" <= ", Concat(right, ")"))));
+        } else if kind == DirectMirScalarProgramExprLessEqualInt() || kind == DirectMirScalarProgramExprLessEqualLong() { value = Concat("(", Concat(left, Concat(" <= ", Concat(right, ")"))));
         } else if DirectMirScalarProgramSafeLiteralDivisionNode(expressions, node) { value = DirectMirScalarProgramCSafeLiteralDivision(kind == DirectMirScalarProgramExprDivideInt(), left, right);
         } else {
             let match_value: Option<String> =
@@ -146,7 +146,7 @@ func DirectMirScalarProgramCExpressionValues(
                 value = UnwrapOption(match_value);
                 if value == "" { Die("direct MIR scalar C match expression is invalid"); }
             } else {
-            let runtime_value: Option<String> = DirectMirScalarProgramCExternalRuntimeExpressionAt(expressions, node, left, right);
+            let runtime_value: Option<String> = DirectMirScalarProgramCExternalRuntimeExpressionAt(expressions, node, left, right, arguments);
             if IsSome(runtime_value) { value = UnwrapOption(runtime_value);
             } else {
             var record_type: String = expressions.node_types[node];
@@ -204,7 +204,7 @@ func DirectMirScalarProgramCExpressionValues(
         }
         if retire[node - start] == 2 && kind == DirectMirScalarProgramExprRuntimeValueCall() {
             // The append copies its text; the fresh text is freed after the call returns.
-            value = "({ const char *pgy_appended_text = " + right + "; " + UnwrapOption(DirectMirScalarProgramCExternalRuntimeExpressionAt(expressions, node, left, "pgy_appended_text")) + "; free((void *)pgy_appended_text); })";
+            value = "({ const char *pgy_appended_text = " + right + "; " + UnwrapOption(DirectMirScalarProgramCExternalRuntimeExpressionAt(expressions, node, left, "pgy_appended_text", arguments)) + "; free((void *)pgy_appended_text); })";
         } else if retire[node - start] > 0 &&
             kind != DirectMirScalarProgramExprArrayStringPushOwned() && !DirectMirOwnedStringOperandsRetireInline(kind) {
             var right_value: String = right; if right_value == "" { right_value = "NULL"; }
