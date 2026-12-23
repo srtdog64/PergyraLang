@@ -1,0 +1,3 @@
+// prints 5|ab
+func Second<T, U>(left: T, right: U) -> U { return right; }
+func Main() -> Void { Log(ToString(Second("a", 4) + 1)); Log(Second(4, "a") + "b"); }

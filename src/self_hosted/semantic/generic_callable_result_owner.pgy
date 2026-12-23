@@ -1,0 +1,166 @@
+// The result type of a call to a generic callable: the declared result with
+// each formal replaced by the type its arguments give it.
+
+import "callable_resolution_owner.pgy";
+import "ast_signature_type_binding_owner.pgy";
+import "ast_type_name_canonical_owner.pgy";
+import "delimited_range_fact_owner.pgy";
+
+func SemanticGenericFormalIndex(
+    ref formals: Array<String>,
+    name: String
+) -> Int {
+    var i: Int = 0;
+    while i < ArrayLength(formals) {
+        if formals[i] == name { return i; }
+        i = i + 1;
+    }
+    return 0 - 1;
+}
+
+func SemanticGenericFormalBoundType(
+    formal: Int,
+    ref bound_formals: Array<Int>,
+    ref bound_types: Array<String>
+) -> String {
+    var i: Int = 0;
+    while i < ArrayLength(bound_formals) {
+        if bound_formals[i] == formal { return Concat("", bound_types[i]); }
+        i = i + 1;
+    }
+    return "";
+}
+
+// Reads `actual` against a declared type. A formal met twice must get one
+// type; an argument whose type is unknown binds nothing.
+func SemanticGenericFormalsBind(
+    declared: String,
+    actual: String,
+    ref formals: Array<String>,
+    inout bound_formals: Array<Int>,
+    inout bound_types: Array<String>
+) -> Bool {
+    if actual == "" || actual == "Unknown" { return true; }
+    let formal: Int = SemanticGenericFormalIndex(formals, declared);
+    if formal >= 0 {
+        let canonical: String = SemanticCanonicalTypeName(actual);
+        let bound: String =
+            SemanticGenericFormalBoundType(formal, bound_formals, bound_types);
+        if bound != "" { return bound == canonical; }
+        ArrayPush(bound_formals, formal);
+        ArrayPushOwnedString(bound_types, canonical);
+        return true;
+    }
+    let expected: Array<String> = SemanticAstSignatureTypeTextShape(declared);
+    let given: Array<String> = SemanticAstSignatureTypeTextShape(actual);
+    if ArrayLength(expected) < 3 { return true; }
+    if ArrayLength(expected) != ArrayLength(given) || expected[1] != given[1] {
+        return false;
+    }
+    var child: Int = 2;
+    while child < ArrayLength(expected) {
+        if !SemanticGenericFormalsBind(
+            Concat("", expected[child]), Concat("", given[child]), formals,
+            bound_formals, bound_types
+        ) {
+            return false;
+        }
+        child = child + 1;
+    }
+    return true;
+}
+
+// The declared type with its formals replaced, or "" when one has no type.
+func SemanticGenericTypeSubstituted(
+    declared: String,
+    ref formals: Array<String>,
+    ref bound_formals: Array<Int>,
+    ref bound_types: Array<String>
+) -> String {
+    let formal: Int = SemanticGenericFormalIndex(formals, declared);
+    if formal >= 0 {
+        return SemanticGenericFormalBoundType(formal, bound_formals, bound_types);
+    }
+    let shape: Array<String> = SemanticAstSignatureTypeTextShape(declared);
+    let count: Int = ArrayLength(shape);
+    if count < 2 { return ""; }
+    if count == 2 { return Concat("", declared); }
+    let callable: Bool = shape[1] == "func";
+    var last: Int = count;
+    var result: String = Concat(shape[1], "<");
+    if callable {
+        last = count - 1;
+        result = "func(";
+    }
+    var child: Int = 2;
+    while child < last {
+        let part: String = SemanticGenericTypeSubstituted(
+            Concat("", shape[child]), formals, bound_formals, bound_types);
+        if part == "" { return ""; }
+        if child > 2 { result = Concat(result, ", "); }
+        result = Concat(result, part);
+        child = child + 1;
+    }
+    if !callable { return Concat(result, ">"); }
+    let returned: String = SemanticGenericTypeSubstituted(
+        Concat("", shape[last]), formals, bound_formals, bound_types);
+    if returned == "" { return ""; }
+    return Concat(result, Concat(") -> ", returned));
+}
+
+func SemanticCallableRowIsGeneric(
+    ref callables: SemanticCallableNameTable,
+    row: Int
+) -> Bool {
+    return row >= 0 && row < ArrayLength(callables.formal_rows) &&
+        callables.formal_rows[row] != "";
+}
+
+// `explicit` are the type arguments the call writes, `actuals` the types of
+// its arguments. A formal left without one type keeps the declared result,
+// which names the formal and so matches no concrete type.
+func SemanticGenericCallableResultType(
+    ref callables: SemanticCallableNameTable,
+    row: Int,
+    declared_result: String,
+    ref explicit: Array<String>,
+    ref actuals: Array<String>
+) -> String {
+    let declared: String = Concat("", declared_result);
+    if !SemanticCallableRowIsGeneric(callables, row) { return declared; }
+    let formal_row: String = Concat("", callables.formal_rows[row]);
+    let formals: Array<String> = Split(formal_row, "|");
+    var bound_formals: Array<Int> = [];
+    var bound_types: Array<String> = [];
+    var formal: Int = 0;
+    while formal < ArrayLength(explicit) &&
+        ArrayLength(explicit) == ArrayLength(formals) {
+        let given: String = Concat("", explicit[formal]);
+        ArrayPush(bound_formals, formal);
+        ArrayPushOwnedString(bound_types, SemanticCanonicalTypeName(given));
+        formal = formal + 1;
+    }
+    let parameter_row: String = Concat("", callables.parameter_rows[row]);
+    let parameters: SemanticDelimitedRangeFacts =
+        SemanticSignatureRangeFactsFromSource(parameter_row);
+    let parameter_count: Int = SemanticDelimitedRangeCount(parameters);
+    if ArrayLength(actuals) > parameter_count { return declared; }
+    // A method's receiver is a declared parameter the call does not pass.
+    let offset: Int = parameter_count - ArrayLength(actuals);
+    var argument: Int = 0;
+    while argument < ArrayLength(actuals) {
+        let expected: String = SemanticDelimitedRangeText(
+            parameters, parameter_row, offset + argument);
+        let actual: String = Concat("", actuals[argument]);
+        if !SemanticGenericFormalsBind(
+            expected, actual, formals, bound_formals, bound_types
+        ) {
+            return declared;
+        }
+        argument = argument + 1;
+    }
+    let result: String = SemanticGenericTypeSubstituted(
+        declared, formals, bound_formals, bound_types);
+    if result == "" { return declared; }
+    return result;
+}

@@ -1,0 +1,4 @@
+// prints 4|r!
+func Same<T>(value: T) -> T { return value; }
+struct Row { let name: String; let size: Int; }
+func Main() -> Void { let row: Row = Row("r", 3); Log(ToString(Same(row).size + 1)); Log(Same(row).name + "!"); }

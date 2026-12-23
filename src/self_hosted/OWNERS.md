@@ -1346,6 +1346,8 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/semantic/call_check_owner.pgy` -- call arity and argument checks.
 - `src/self_hosted/semantic/callable_resolution_owner.pgy` -- exact-first,
   unique namespace-local callable resolution.
+- `src/self_hosted/semantic/generic_callable_result_owner.pgy` -- the result
+  type of a call to a generic callable, from its declaration and arguments.
 - `src/self_hosted/semantic/delimited_range_fact_owner.pgy` -- trimmed nested
   comma and flat signature ranges shared by call and type facts.
 - `src/self_hosted/semantic/array_type_shape_owner.pgy` -- dependency-light

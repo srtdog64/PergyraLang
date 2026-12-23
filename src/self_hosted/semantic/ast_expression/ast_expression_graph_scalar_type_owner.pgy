@@ -197,6 +197,32 @@ func SemanticExpressionGraphScalarTypeName(
                 return "Unknown";
             }
         }
+        // An argument of a generic callee may be any expression; its type is
+        // read here, by the reader that types every expression.
+        let generic_row: Option<Int> = SemanticCallableIndexInTable(
+            function_names, callee
+        );
+        if IsSome(generic_row) &&
+            SemanticCallableRowIsGeneric(function_names, UnwrapOption(generic_row)) &&
+            EnvValueLookup(names, types, enum_values, callee) == "" {
+            let generic_call: SemanticCallSpineView =
+                SemanticCallSpineViewFromGraph(graph, root_id);
+            if !generic_call.ok { return "Unknown"; }
+            var actuals: Array<String> = [];
+            var actual: Int = 0;
+            while actual < ArrayLength(generic_call.argument_nodes) {
+                ArrayPush(actuals, SemanticExpressionGraphScalarTypeName(
+                    graph, generic_call.argument_nodes[actual], constructors,
+                    names, types, function_names, function_returns, enum_values
+                ));
+                actual = actual + 1;
+            }
+            return SemanticGenericCallableResultType(
+                function_names, UnwrapOption(generic_row),
+                function_returns[UnwrapOption(generic_row)],
+                generic_call.generic_actual_type_names, actuals
+            );
+        }
         let resolved: Option<String> =
             SemanticExpressionGraphResolvedCallReturnTypeNameFromResolvedTarget(
                 graph, root_id, target_fact, constructors, names, types,

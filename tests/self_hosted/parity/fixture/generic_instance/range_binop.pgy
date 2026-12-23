@@ -1,0 +1,3 @@
+// prints 7
+func Same<T>(value: T) -> T { return value; }
+func Main() -> Void { var sum: Int = 1; for y in 0..4 { sum = sum + Same(y); } Log(ToString(sum)); }

@@ -1,0 +1,3 @@
+// unproduced call_arg_type_mismatch
+func Pair<T>(a: T, b: T) -> T { return a; }
+func Main() -> Void { Log(ToString(Pair(1, "b") + 1)); }

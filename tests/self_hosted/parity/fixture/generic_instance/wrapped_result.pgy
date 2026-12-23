@@ -1,0 +1,3 @@
+// prints 3
+func Wrap<T>(value: T) -> Option<T> { return Some(value); }
+func Main() -> Void { let y: Int = 2; Log(ToString(UnwrapOption(Wrap(y)) + 1)); }

@@ -164,6 +164,10 @@ struct SemanticCallableNameTable {
     exact_row_counts: HashMap<String, Int>;
     suffix_first_rows: HashMap<String, Int>;
     suffix_row_counts: HashMap<String, Int>;
+    // For a generic callable, its formals and parameter types joined by "|";
+    // "" for any other row. Both are empty when no callable is generic.
+    formal_rows: Array<String>;
+    parameter_rows: Array<String>;
 }
 
 func SemanticCallableNameTableCount(
@@ -221,6 +225,16 @@ func SemanticCallableNameTableFill(
 func SemanticCallableNameTableFromNames(
     ref names: Array<String>
 ) -> SemanticCallableNameTable {
+    let formal_rows: Array<String> = [];
+    let parameter_rows: Array<String> = [];
+    return SemanticCallableNameTableFromRows(names, formal_rows, parameter_rows);
+}
+
+func SemanticCallableNameTableFromRows(
+    ref names: Array<String>,
+    formal_rows: Array<String>,
+    parameter_rows: Array<String>
+) -> SemanticCallableNameTable {
     var table_names: Array<String> = [];
     var row: Int = 0;
     while row < ArrayLength(names) {
@@ -234,7 +248,8 @@ func SemanticCallableNameTableFromNames(
     SemanticCallableNameTableFill(table_names, exact_first_rows, exact_row_counts,
         suffix_first_rows, suffix_row_counts);
     return SemanticCallableNameTable(table_names, exact_first_rows,
-        exact_row_counts, suffix_first_rows, suffix_row_counts);
+        exact_row_counts, suffix_first_rows, suffix_row_counts,
+        formal_rows, parameter_rows);
 }
 
 // The stored value for a key, or -1 when no row has it.

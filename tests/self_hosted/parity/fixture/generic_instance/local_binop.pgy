@@ -1,0 +1,3 @@
+// prints 3
+func Same<T>(value: T) -> T { return value; }
+func Main() -> Void { let y: Int = 2; var sum: Int = 1; sum = sum + Same(y); Log(ToString(sum)); }

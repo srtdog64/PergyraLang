@@ -1,0 +1,3 @@
+// prints 2|yes
+func Same<T>(value: T) -> T { return value; }
+func Main() -> Void { let y: Int = 2; var n: Int = 0; while n < Same(y) { n = n + 1; } Log(ToString(n)); if Same(true) && Same(y) == 2 { Log("yes"); } }

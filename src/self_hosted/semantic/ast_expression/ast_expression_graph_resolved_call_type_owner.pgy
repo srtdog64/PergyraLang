@@ -416,8 +416,9 @@ func SemanticExpressionGraphResolvedCallReturnTypeNameFromResolvedTarget(
         SemanticAstDomainQueryProtocolFromName(target.name);
     if domain_query.applies { return Some("Bool"); }
     if !IsSome(target_index) { return None; }
-    let type_name: String = Concat(
-        "", function_returns[UnwrapOption(target_index)]
+    let type_name: String = SemanticExpressionGraphDeclaredCallResultTypeName(
+        graph, root_id, UnwrapOption(target_index), constructors, names, types,
+        function_names, function_returns, enum_values
     );
     if type_name == "" || type_name == "Unknown" { return None; }
     return Some(type_name);

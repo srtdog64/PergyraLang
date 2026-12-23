@@ -1,0 +1,3 @@
+// unproduced array_index_type_mismatch
+func Same<T>(value: T) -> T { return value; }
+func Main() -> Void { let rows: Array<String> = ["a"]; Log(rows[Same("b")]); }

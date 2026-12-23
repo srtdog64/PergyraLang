@@ -1,0 +1,3 @@
+// prints 6
+func First<T>(ref rows: Array<T>, other: T) -> T { return other; }
+func Main() -> Void { let rows: Array<Int> = [1]; Log(ToString(First(rows, 5) + 1)); }

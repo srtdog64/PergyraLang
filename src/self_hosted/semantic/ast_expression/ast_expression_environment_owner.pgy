@@ -303,7 +303,7 @@ func SemanticAstExpressionFunctionTableFactsFromArtifact(
         ok = false;
     }
     let callables: SemanticCallableNameTable =
-        SemanticCallableNameTableFromNames(names);
+        SemanticAstExpressionCallableTable(signatures, names, params);
     return SemanticAstExpressionFunctionTableFacts(
         ok, names, returns, params, callables
     );

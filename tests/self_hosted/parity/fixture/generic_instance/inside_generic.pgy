@@ -1,0 +1,4 @@
+// prints 5
+func Same<T>(value: T) -> T { return value; }
+func Twice<T>(value: T) -> T { let once: T = Same(value); return Same(once); }
+func Main() -> Void { Log(ToString(Twice(4) + 1)); }
