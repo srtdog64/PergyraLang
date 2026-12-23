@@ -1,0 +1,27 @@
+// prints <abcdf|<abcd!|2
+// leaves 44/3
+struct State {
+    rows: String;
+    owned: Array<String>;
+}
+func Fill(inout rows: Array<String>, text: String) -> Void { ArrayPush(rows, Concat(text, "f")); }
+func FillLit(inout rows: Array<String>) -> Void { ArrayPush(rows, "lit"); }
+func Grow(inout state: State, text: String) -> Void {
+    var epochs: Array<String> = state.owned;
+    let grown: String = Concat(text, "!");
+    ArrayPushOwnedString(epochs, grown);
+    state.owned = epochs;
+}
+func Show(ref state: State) -> Void {
+    var row: Int = 0;
+    while row < ArrayLength(state.owned) { Log(Concat("<", state.owned[row])); row = row + 1; }
+    Log(ToString(ArrayLength(state.owned)));
+}
+func Main() -> Void {
+    let text: String = Concat("ab", "cd");
+    var epochs: Array<String> = [];
+    Fill(epochs, text);
+    var made: State = State("", epochs);
+    Grow(made, text);
+    Show(made);
+}

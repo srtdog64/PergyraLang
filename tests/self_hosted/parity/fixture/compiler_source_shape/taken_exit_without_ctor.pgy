@@ -1,0 +1,38 @@
+// prints 0|none|<q|<q2|2
+// leaves 43/3
+struct State {
+    rows: String;
+    owned: Array<String>;
+}
+func Fill(inout rows: Array<String>, text: String) -> Void { ArrayPush(rows, Concat(text, "f")); }
+func FillLit(inout rows: Array<String>) -> Void { ArrayPush(rows, "lit"); }
+func Grow(inout state: State, text: String) -> Void {
+    var epochs: Array<String> = state.owned;
+    let grown: String = Concat(text, "!");
+    ArrayPushOwnedString(epochs, grown);
+    state.owned = epochs;
+}
+func Show(ref state: State) -> Void {
+    var row: Int = 0;
+    while row < ArrayLength(state.owned) { Log(Concat("<", state.owned[row])); row = row + 1; }
+    Log(ToString(ArrayLength(state.owned)));
+}
+func Make(text: String) -> State {
+    var epochs: Array<String> = [];
+    ArrayPushOwnedString(epochs, text);
+    ArrayPushOwnedString(epochs, Concat(text, "2"));
+    if StringLength(text) > 2 {
+        let none: Array<String> = [];
+        return State("none", none);
+    }
+    let state: State = State("", epochs);
+    return state;
+}
+func Main() -> Void {
+    let text: String = Concat("ab", "cd");
+    var made: State = Make(text);
+    Show(made);
+    Log(made.rows);
+    var other: State = Make("q");
+    Show(other);
+}

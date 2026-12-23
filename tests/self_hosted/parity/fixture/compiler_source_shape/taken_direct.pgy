@@ -1,0 +1,16 @@
+// prints abcd|1
+struct State {
+    rows: String;
+    owned: Array<String>;
+}
+func Make(text: String) -> State {
+    var epochs: Array<String> = [];
+    ArrayPushOwnedString(epochs, text);
+    return State("", epochs);
+}
+func Main() -> Void {
+    let text: String = Concat("ab", "cd");
+    let made: State = Make(text);
+    Log(made.owned[0]);
+    Log(ToString(ArrayLength(made.owned)));
+}

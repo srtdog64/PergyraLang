@@ -1,0 +1,45 @@
+// prints 4|<abcd!|1
+// leaves 93/7
+struct State {
+    rows: String;
+    owned: Array<String>;
+}
+struct Two {
+    names: Array<String>;
+    kinds: Array<String>;
+}
+func GrowTwo(inout two: Two, text: String) -> Void {
+    var names: Array<String> = two.names;
+    ArrayPushOwnedString(names, Concat(text, "n"));
+    two.names = names;
+    var kinds: Array<String> = two.kinds;
+    ArrayPushOwnedString(kinds, Concat(text, "k"));
+    two.kinds = kinds;
+}
+func Grow(inout state: State, text: String) -> Void {
+    var epochs: Array<String> = state.owned;
+    let grown: String = Concat(text, "!");
+    ArrayPushOwnedString(epochs, grown);
+    state.owned = epochs;
+}
+func Show(ref state: State) -> Void {
+    var row: Int = 0;
+    while row < ArrayLength(state.owned) {
+        Log(Concat("<", state.owned[row]));
+        row = row + 1;
+    }
+    Log(ToString(ArrayLength(state.owned)));
+}
+func Main() -> Void {
+    let text: String = Concat("ab", "cd");
+    var names: Array<String> = [];
+    ArrayPushOwnedString(names, text);
+    var kinds: Array<String> = [];
+    ArrayPushOwnedString(kinds, Concat(text, "0"));
+    var two: Two = Two(names, kinds);
+    GrowTwo(two, text);
+    Log(ToString(ArrayLength(two.names) + ArrayLength(two.kinds)));
+    var other: State = State("", []);
+    Grow(other, text);
+    Show(other);
+}

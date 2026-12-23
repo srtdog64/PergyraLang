@@ -1,0 +1,31 @@
+// prints <abcd|<abcd!|2
+struct State {
+    rows: String;
+    owned: Array<String>;
+}
+func Make(text: String) -> State {
+    var epochs: Array<String> = [];
+    ArrayPushOwnedString(epochs, text);
+    let state: State = State("", epochs);
+    return state;
+}
+func Grow(inout state: State, text: String) -> Void {
+    var epochs: Array<String> = state.owned;
+    let grown: String = Concat(text, "!");
+    ArrayPushOwnedString(epochs, grown);
+    state.owned = epochs;
+}
+func Show(ref state: State) -> Void {
+    var row: Int = 0;
+    while row < ArrayLength(state.owned) {
+        Log(Concat("<", state.owned[row]));
+        row = row + 1;
+    }
+    Log(ToString(ArrayLength(state.owned)));
+}
+func Main() -> Void {
+    let text: String = Concat("ab", "cd");
+    var made: State = Make(text);
+    Grow(made, text);
+    Show(made);
+}

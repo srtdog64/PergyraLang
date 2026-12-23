@@ -257,13 +257,12 @@ func DirectMirOwnedConstructorHandoffs(
                 plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprLogicalRecordConstructor() {
                 Die("direct MIR constructor handoff does not have one confined record owner");
             }
-            if plan.program.collection_ownership.handed_off[row] == 0 {
-                // The CFG consumed this clone at the constructor. The return
-                // recipe must carry its retirement into the caller's frame.
-                if !transferred[target] || !transferred[source] || !fresh_returns[routine] ||
-                    !DirectMirConstructorHandoffSourceConfined(plan, routine, source, operation) {
-                    Die("direct MIR returned clone has no retirement recipe");
-                }
+            // The CFG consumed a taken source at the constructor: from there on
+            // only the record holds it. A record that leaves carries it into the
+            // caller's frame; one whose release has no proof keeps it unreleased.
+            let taken: Bool = plan.program.collection_ownership.handed_off[row] == 0;
+            if taken && transferred[target] {
+                ArraySet(transferred, source, true);
                 row = row + 1;
                 continue;
             }
@@ -283,20 +282,22 @@ func DirectMirOwnedConstructorHandoffs(
             var borrowed: Array<Int> = [];
             var children: Array<Int> = [];
             var owns_elements: Bool = false;
+            var proved: Bool = true;
             var field: Int = 0;
             while field < args.count {
                 let child: Int = DirectMirConstructorHandoffFieldRecipe(plan, routine, operation,
                     DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, field),
                     definitions, blocked, transferred, sources, borrowed, release);
-                if child == -2 { Die("direct MIR constructor handoff cannot prove a field's retirement owner"); }
+                if child == -2 && !taken { Die("direct MIR constructor handoff cannot prove a field's retirement owner"); }
+                if child == -2 { proved = false; }
                 if child >= 0 && release.modes[child] == 6 { owns_elements = true; }
                 ArrayPush(children, child);
                 field = field + 1;
             }
-            if !DirectMirConstructorHandoffRecordConfined(plan, routine, target, operation,
-                    owns_elements, borrowed, preserving, -1) {
-                Die("direct MIR constructor handoff can leave the record's lifetime");
-            }
+            proved = proved && DirectMirConstructorHandoffRecordConfined(plan, routine, target, operation,
+                owns_elements, borrowed, preserving, -1);
+            if !proved && !taken { Die("direct MIR constructor handoff can leave the record's lifetime"); }
+            if !proved { ArraySet(transferred, source, true); row = row + 1; continue; }
             field = 0;
             while field < ArrayLength(sources) {
                 ArraySet(transferred, sources[field], true);

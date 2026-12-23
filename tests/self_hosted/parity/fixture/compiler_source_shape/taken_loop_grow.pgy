@@ -1,0 +1,29 @@
+// prints <abcd|<abcd0!|<abcd1!|<abcd2!|<abcd3!|5
+// leaves 97/6
+struct State {
+    rows: String;
+    owned: Array<String>;
+}
+func Grow(inout state: State, text: String) -> Void {
+    var epochs: Array<String> = state.owned;
+    let grown: String = Concat(text, "!");
+    ArrayPushOwnedString(epochs, grown);
+    state.owned = epochs;
+}
+func Show(ref state: State) -> Void {
+    var row: Int = 0;
+    while row < ArrayLength(state.owned) {
+        Log(Concat("<", state.owned[row]));
+        row = row + 1;
+    }
+    Log(ToString(ArrayLength(state.owned)));
+}
+func Main() -> Void {
+    let text: String = Concat("ab", "cd");
+    var epochs: Array<String> = [];
+    ArrayPushOwnedString(epochs, text);
+    var made: State = State("", epochs);
+    var i: Int = 0;
+    while i < 4 { Grow(made, Concat(text, ToString(i))); i = i + 1; }
+    Show(made);
+}
