@@ -1,0 +1,8 @@
+// prints 4|4
+struct Taking { var takes: Array<Int>; var rows: Array<Int>; }
+func Taken(ref taking: Taking) -> Array<Int> { return Clone(taking.takes); }
+func Main() -> Void {
+    let taking: Taking = Taking([4, 5, 6], [1, 2]);
+    let taken: Array<Int> = Taken(taking);
+    Log(ToString(taken[0])); Log(ToString(taking.takes[0]));
+}

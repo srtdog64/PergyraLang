@@ -1,0 +1,7 @@
+// prints true|true
+func Taken(ref takes: Array<Bool>) -> Array<Bool> { return Clone(takes); }
+func Main() -> Void {
+    let takes: Array<Bool> = [true, false, true];
+    let taken: Array<Bool> = Taken(takes);
+    Log(ToString(taken[0])); Log(ToString(takes[0]));
+}

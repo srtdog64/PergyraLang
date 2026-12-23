@@ -61,8 +61,8 @@ func DirectMirStorageFlowRequire(ref plan: DirectMirScalarCfgGraphPlan, ref valu
 }
 
 // A `ref` formal lends its storage for the call, so an Array result may not
-// be that storage. A record result can name it: no exit of the caller then
-// releases the record's fields.
+// be that storage; a copy of it has its own. A record result can name it: no
+// exit of the caller then releases the record's fields.
 func DirectMirStorageFlowResultLent(ref plan: DirectMirScalarCfgGraphPlan, ref values: DirectMirStorageValues,
     ref run: DirectMirStorageFlowRun) -> Bool {
     let type_name: String = plan.routines.return_types[run.routine];
@@ -72,8 +72,9 @@ func DirectMirStorageFlowResultLent(ref plan: DirectMirScalarCfgGraphPlan, ref v
     let end: Int = item + values.value_counts[run.result];
     while item < end {
         let token: Int = values.entry_tokens[values.items[item]];
+        let backing: Bool = values.entry_ats[values.items[item]] == 0;
         item = item + 1;
-        if token >= DirectMirStorageTokenFormals() && token < run.first_born &&
+        if backing && token >= DirectMirStorageTokenFormals() && token < run.first_born &&
             plan.routines.parameter_carriages[run.first_parameter + token - DirectMirStorageTokenFormals()] == "readonly-ref" {
             return true;
         }

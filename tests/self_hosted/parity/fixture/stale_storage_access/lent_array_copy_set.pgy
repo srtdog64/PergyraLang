@@ -1,0 +1,7 @@
+// prints 7|4
+func Taken(ref takes: Array<Int>) -> Array<Int> { var taken: Array<Int> = Clone(takes); ArraySet(taken, 0, 7); return taken; }
+func Main() -> Void {
+    let takes: Array<Int> = [4, 5, 6];
+    let taken: Array<Int> = Taken(takes);
+    Log(ToString(taken[0])); Log(ToString(takes[0]));
+}
