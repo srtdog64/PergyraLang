@@ -4,6 +4,7 @@
 import "direct_mir_identity_cell_store_readiness_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_c_expression_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_llvm_expression_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_llvm_logical_record_owner.pgy";
 
 // The address of the cell NODE names: a formal, a local or a held cell.
 func DirectMirIdentityCellCPlace(ref expressions: DirectMirScalarProgramExpressionSet, node: Int) -> String {
@@ -63,6 +64,9 @@ func DirectMirIdentityCellCStore(
         plan, plan.program.expressions, plan.program.operation_expression_rows[operation], runtime,
         plan.program.logical_record, plan.program.referenced_enum, plan.routines, routine,
         target, plan.program.array_string_abi, array_string_projection);
+    if DirectMirReceiverRecordStorePlace(plan, operation) >= 0 {
+        return "    pgy_param_0.field_" + ToString(member) + " = " + value + ";\n";
+    }
     let cell: Int = DirectMirIdentityCellStoreHolder(plan, operation);
     let place: Int = DirectMirIdentityCellStorePlace(plan, operation);
     let holder: String = DirectMirIdentityCellCPlace(
@@ -87,6 +91,38 @@ func DirectMirIdentityCellCStore(
     return output;
 }
 
+// A value receiver lives in the entry frame every read of it loads from.
+func DirectMirReceiverRecordLlvmStore(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int,
+    ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
+    array_string_projection: Option<DirectMirArrayStringAbiProjection>,
+    array_int_projection: Option<DirectMirArrayIntAbiProjection>, target: CompilerTargetProjectionFact
+) -> String {
+    let holder: String = plan.routines.parameter_types[plan.routines.parameter_starts[routine]];
+    let member: Int = plan.operation_right_locals[operation];
+    let value: DirectMirScalarProgramLlvmExpression = DirectMirScalarProgramLlvmExpressionAt(
+        plan, plan.program.expressions, plan.program.operation_expression_rows[operation], runtime,
+        plan.program.logical_record, plan.program.payload_free_enum, plan.program.referenced_enum,
+        plan.routines, routine, plan.program.array_string_abi, array_string_projection,
+        plan.program.array_int_value_result, array_int_projection, target);
+    if !value.valid || value.type_name !=
+        DirectMirScalarProgramLogicalRecordFieldType(plan.program.logical_record, holder, member) {
+        Die("direct MIR LLVM receiver store value is invalid");
+    }
+    let address: String = "%pgy.receiver.store." + ToString(operation);
+    var output: String = value.instructions;
+    var stored: String = value.value;
+    if DirectMirScalarProgramLogicalRecordPhysicalIntField(plan.program.logical_record, holder, member) {
+        stored = address + ".physical";
+        output = output + "  " + stored + " = trunc i64 " + value.value + " to i32\n";
+    }
+    return output + "  " + address + " = getelementptr inbounds " +
+        DirectMirScalarProgramLlvmLogicalRecordTypeName(plan.program.logical_record, holder) +
+        ", ptr %pgy.param.0.local, i32 0, i32 " + ToString(member) + "\n  store " +
+        DirectMirScalarProgramLlvmLogicalRecordStorageFieldType(plan.program.logical_record, holder, member) +
+        " " + stored + ", ptr " + address + "\n";
+}
+
 func DirectMirIdentityCellLlvmStore(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int,
     ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
@@ -94,6 +130,10 @@ func DirectMirIdentityCellLlvmStore(
     array_int_projection: Option<DirectMirArrayIntAbiProjection>, target: CompilerTargetProjectionFact
 ) -> String {
     if !DirectMirIdentityCellStoreReady(plan, operation, routine) { Die("direct MIR LLVM identity cell store receipt is invalid"); }
+    if DirectMirReceiverRecordStorePlace(plan, operation) >= 0 {
+        return DirectMirReceiverRecordLlvmStore(plan, routine, operation, runtime,
+            array_string_projection, array_int_projection, target);
+    }
     let result: Int = plan.operation_result_values[operation];
     let cell: Int = DirectMirIdentityCellStoreHolder(plan, operation);
     let type_name: String = plan.program.logical_record.identity_cells.names[cell];

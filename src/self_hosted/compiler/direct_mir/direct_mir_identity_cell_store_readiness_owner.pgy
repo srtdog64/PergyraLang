@@ -3,6 +3,7 @@
 import "scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "scalar_cfg/direct_mir_scalar_cfg_program_expression_row_readiness_owner.pgy";
 import "../../mir/local_ref_identity_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_option_enum_clone_plan_owner.pgy";
 import "direct_mir_identity_cell_call_owner.pgy";
 
 // The member node a store writes, or -1.
@@ -22,6 +23,37 @@ func DirectMirIdentityCellStoreHolder(ref plan: DirectMirScalarCfgGraphPlan, ope
     if place < 0 { return -1; }
     return DirectMirIdentityCellRow(plan.program.logical_record.identity_cells,
         plan.program.expressions.node_types[plan.program.expressions.node_lefts[place]]);
+}
+
+// The member of its own copy a value receiver's method writes, or -1.
+func DirectMirReceiverRecordStorePlace(ref plan: DirectMirScalarCfgGraphPlan, operation: Int) -> Int {
+    let target: Int = plan.program.operation_secondary_expression_rows[operation];
+    if target < 0 || target >= ArrayLength(plan.program.expressions.graph_roots) { return -1; }
+    let place: Int = plan.program.expressions.graph_roots[target];
+    if place < 0 || place >= ArrayLength(plan.program.expressions.node_kinds) ||
+        plan.program.expressions.node_kinds[place] != DirectMirScalarProgramExprLogicalRecordMember() { return -1; }
+    let root: Int = plan.program.expressions.node_lefts[place];
+    if root < 0 || root >= place || plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprParameter() ||
+        plan.program.expressions.node_parameter_ordinals[root] != 0 { return -1; }
+    return place;
+}
+
+func DirectMirReceiverRecordStoreReady(
+    ref plan: DirectMirScalarCfgGraphPlan, operation: Int, routine: Int
+) -> Bool {
+    let place: Int = DirectMirReceiverRecordStorePlace(plan, operation);
+    if place < 0 || plan.operation_result_values[operation] != -1 ||
+        plan.routines.receiver_carriages[routine] != "value" || plan.routines.parameter_counts[routine] < 1 { return false; }
+    let holder: String = plan.routines.parameter_types[plan.routines.parameter_starts[routine]];
+    let member: Int = plan.operation_right_locals[operation];
+    let field_type: String = DirectMirScalarProgramLogicalRecordFieldType(plan.program.logical_record, holder, member);
+    return plan.program.expressions.node_types[plan.program.expressions.node_lefts[place]] == holder &&
+        plan.program.expressions.node_member_ordinals[place] == member &&
+        DirectMirScalarProgramLogicalRecordCloneByValue(plan.program.logical_record, field_type) &&
+        DirectMirScalarCfgProgramExpressionRowReady(
+            plan, plan.program.operation_secondary_expression_rows[operation], field_type, routine) &&
+        DirectMirScalarCfgProgramExpressionRowReady(
+            plan, plan.program.operation_expression_rows[operation], field_type, routine);
 }
 
 // The routine may write through this root, and a published version belongs
@@ -52,6 +84,9 @@ func DirectMirIdentityCellStoreReady(
     if operation < 0 || operation >= ArrayLength(plan.operation_kinds) ||
         plan.operation_kinds[operation] != DirectMirScalarCfgOpIdentityCellStore() ||
         routine < 0 || routine >= ArrayLength(plan.routines.parameter_counts) { return false; }
+    if DirectMirReceiverRecordStorePlace(plan, operation) >= 0 {
+        return DirectMirReceiverRecordStoreReady(plan, operation, routine);
+    }
     let result: Int = plan.operation_result_values[operation];
     let place: Int = DirectMirIdentityCellStorePlace(plan, operation);
     let cell: Int = DirectMirIdentityCellStoreHolder(plan, operation);

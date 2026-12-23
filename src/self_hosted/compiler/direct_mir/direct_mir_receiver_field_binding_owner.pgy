@@ -8,7 +8,8 @@
 // routine binds as a local or parameter resolves to that binding first.
 // A method of a value receiver (a class or struct method) gets its own copy
 // of the receiver record: a bare field read is that record's member, as
-// `self.field` is; its bare field writes are refused (no store owns them).
+// `self.field` is, and a bare write changes that copy, which the caller
+// never sees.
 import "direct_mir_identity_cell_fact_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_logical_record_fact_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_expression_kind_id_owner.pgy";
@@ -64,6 +65,16 @@ func DirectMirReceiverFieldOrdinal(
     return DirectMirIdentityCellFieldOrdinal(cells, signature.receiver_type, name);
 }
 
+// The field's ordinal in the record a value receiver is, or -1.
+func DirectMirReceiverRecordFieldOrdinal(
+    ref signature: DirectMirRoutineSignatureFact,
+    ref record: DirectMirScalarProgramLogicalRecordFact, name: String
+) -> Int {
+    if !signature.valid || signature.kind != "method" || signature.receiver_carriage != "value" ||
+        name == "" || DirectMirScalarProgramLogicalRecordRow(record, signature.receiver_type) < 0 { return -1; }
+    return DirectMirScalarProgramLogicalRecordFieldOrdinal(record, signature.receiver_type, name);
+}
+
 struct DirectMirReceiverFieldLeaf {
     let valid: Bool;
     let kind: Int;
@@ -95,10 +106,9 @@ func DirectMirReceiverFieldLeafFromOwners(
     var kind: Int = DirectMirScalarProgramExprIdentityCellMember();
     var member: Int = DirectMirReceiverFieldOrdinal(signature, record.identity_cells, name);
     var field_type: String = DirectMirIdentityCellFieldType(record.identity_cells, signature.receiver_type, member);
-    if signature.valid && signature.kind == "method" && signature.receiver_carriage == "value" &&
-        DirectMirScalarProgramLogicalRecordRow(record, signature.receiver_type) >= 0 {
+    if signature.receiver_carriage == "value" {
         kind = DirectMirScalarProgramExprLogicalRecordMember();
-        member = DirectMirScalarProgramLogicalRecordFieldOrdinal(record, signature.receiver_type, name);
+        member = DirectMirReceiverRecordFieldOrdinal(signature, record, name);
         field_type = DirectMirScalarProgramLogicalRecordFieldType(record, signature.receiver_type, member);
     }
     if member < 0 || field_type == "" { return invalid; }
@@ -116,18 +126,19 @@ func DirectMirReceiverFieldLeafFromOwners(
 }
 
 // A phi joining an owner-field variable joins nothing: every definition
-// already stored into the receiver cell. Its result and incoming values are
+// already stored into the receiver. Its result and incoming values are
 // all versions of one receiver field and none of them has a value row.
 func DirectMirReceiverFieldPhiReady(
     ref signature: DirectMirRoutineSignatureFact,
-    ref cells: DirectMirIdentityCellFacts, ref index: MirRoutineFactIndex,
+    ref record: DirectMirScalarProgramLogicalRecordFact, ref index: MirRoutineFactIndex,
     ref uses: MirRoutineInstructionUseFacts, global_row: Int, local_instruction: Int,
     ref value_names: Array<String>
 ) -> Bool {
     let name: String = index.instruction_facts.names[local_instruction];
     let result: String = index.instruction_facts.results[local_instruction];
     let total: Int = MirRoutineInstructionUseCountAtGlobal(uses, global_row);
-    if DirectMirReceiverFieldOrdinal(signature, cells, name) < 0 ||
+    if (DirectMirReceiverFieldOrdinal(signature, record.identity_cells, name) < 0 &&
+         DirectMirReceiverRecordFieldOrdinal(signature, record, name) < 0) ||
         !MirSsaNameMatches(result, name, false) || total == 0 ||
         DirectMirScalarCfgGraphValueRow(value_names, result) >= 0 {
         return false;

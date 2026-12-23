@@ -75,7 +75,7 @@ func DirectMirScalarCfgProgramRouteDefinition(operations: DirectMirScalarCfgProg
             DirectMirIdentityCellRow(logical_record.identity_cells, types.value_types[result]) >= 0) {
         let store: DirectMirIdentityCellStoreFact = DirectMirIdentityCellStoreFromOwners(
             instruction, capture, index, uses, locals, types, signature,
-            logical_record.identity_cells, global_row, result, wire_kind);
+            logical_record, global_row, result, wire_kind);
         if !store.valid {
             return DirectMirScalarCfgProgramDefinitionRouteInvalid("identity_cell_store_target", operations, expressions);
         }
