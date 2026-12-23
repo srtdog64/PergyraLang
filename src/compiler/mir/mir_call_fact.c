@@ -203,6 +203,8 @@ bool mir_instruction_executable_roots(const MIRRoutine *routine,
         roots[0] = inst->expr0;
         roots[1] = inst->expr1;
     }
+    if (inst->kind == MIR_INST_BRANCH && inst->branch_shape == MIR_BRANCH_MATCH_CASE)
+        roots[1] = inst->match_case_guard;
     if (roots[1] == roots[0]) roots[1] = NULL;
     return true;
 }
@@ -214,8 +216,6 @@ bool mir_instruction_evaluation_roots(const MIRRoutine *routine,
     if (inst->kind == MIR_INST_LOOP_INIT) roots[1] = NULL;
     if (inst->kind == MIR_INST_BRANCH && inst->branch_shape == MIR_BRANCH_FOR_IN)
         roots[0] = roots[1] = NULL;
-    if (inst->kind == MIR_INST_BRANCH && inst->branch_shape == MIR_BRANCH_MATCH_CASE)
-        roots[1] = inst->match_case_guard;
     if (mir_instruction_source_is_defer_stmt(inst)) {
         if (inst->kind != MIR_INST_STMT || inst->ast == NULL || inst->ast->type != AST_DEFER_STMT ||
             inst->expr0 != ast_defer_body(inst->ast) || inst->expr0 == NULL ||
