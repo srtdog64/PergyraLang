@@ -153,18 +153,18 @@ func DirectMirScalarCfgRangeIterationFactsFromOwners(
                 branch_object, AstExpressionNodeIntegerLiteral()
             );
         }
-        // A header comes back along a backedge. Only a range whose carried
-        // flags say it never falls through (FALLTHROUGH, 1, clear) may have
-        // none; native gives those flags only to a literal range with
-        // iterations, so its one header test, start below the bound, holds.
-        // A backedge the flow calculus finds unreachable (a dead `continue`)
-        // keeps the header a loop header.
+        // A header comes back along a backedge, unless the body leaves on
+        // every path. Only a range whose carried flags say it never falls
+        // through (FALLTHROUGH, 1, clear) loses its header test as well;
+        // native gives those flags only to a literal range with iterations,
+        // so that one test, start below the bound, holds. A backedge the flow
+        // calculus finds unreachable (a dead `continue`) keeps the header a
+        // loop header.
         let falls_through: Bool =
             index.loop_flow_summary_flags[matched_flow] % 2 == 1;
         let literal_iterations: Bool = !collection && stop != "" &&
             ToInt(start) < ToInt(stop);
-        let never_exits: Bool = !falls_through && literal_iterations &&
-            index.backedge_headers[header] == 0;
+        let without_backedge: Bool = index.backedge_headers[header] == 0;
         if !init.valid || !branch.valid || init.arg0 == "" ||
             init.arg0 != branch.arg0 ||
             MirRoutineInstructionUseCountAtGlobal(
@@ -173,7 +173,7 @@ func DirectMirScalarCfgRangeIterationFactsFromOwners(
             index.block_succ_false[init_block] >= 0 ||
             index.block_succ_true[header] < 0 ||
             index.block_succ_false[header] < 0 ||
-            (index.backedge_headers[header] != 1 && !never_exits) ||
+            (index.backedge_headers[header] != 1 && !without_backedge) ||
             (!falls_through && !literal_iterations) {
             Die("direct MIR scalar CFG range instruction/CFG join is invalid");
         }
@@ -187,7 +187,7 @@ func DirectMirScalarCfgRangeIterationFactsFromOwners(
             }
             block = block + 1;
         }
-        if (ArrayLength(backedges) == 0) != never_exits {
+        if (ArrayLength(backedges) == 0) != without_backedge {
             Die("direct MIR scalar CFG range instruction/CFG join is invalid");
         }
         let fact: DirectMirScalarCfgRangeIterationFact =

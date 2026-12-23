@@ -1,11 +1,12 @@
 // The declared prefix of a routine's source locals as the no-wire
-// declaration lookup reads it. A loop binding is a declared source local with
-// binding id 0 (its LocalRef is the iteration ref); any other id-0 row in the
-// prefix stays invalid.
+// declaration lookup reads it. A loop binding, and the local the front end
+// gives the storage a loop iterates, are declared source locals with binding
+// id 0 (their LocalRefs name the loop); any other id-0 row in the prefix stays
+// invalid.
 import "../../../mir_lower/collection_ownership_binding_move_fact_owner.pgy";
 import "../../../mir_lower/routine_fact_index_owner.pgy";
 
-// The binding names of this routine's loops (`loop-init` rows).
+// The names this routine's loops bind and iterate (`loop-init` rows).
 func DirectMirScalarCfgLoopBindingNames(
     ref routines: MirProgramRoutineIndex, ref index: MirRoutineFactIndex
 ) -> Array<String> {
@@ -14,6 +15,7 @@ func DirectMirScalarCfgLoopBindingNames(
     while row < ArrayLength(index.instruction_facts.arg0s) {
         if routines.instruction_kinds[index.instruction_facts.global_start + row] == "loop-init" {
             ArrayPushOwnedString(names, Concat("", index.instruction_facts.arg0s[row]));
+            ArrayPushOwnedString(names, Concat("", index.instruction_facts.expr0s[row]));
         }
         row = row + 1;
     }

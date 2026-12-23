@@ -1,0 +1,3 @@
+// unproduced missing_return
+func First(ns: Array<Int>) -> Int { for n in ns { return n; } }
+func Main() -> Void { Log(ToString(First([3]))); }

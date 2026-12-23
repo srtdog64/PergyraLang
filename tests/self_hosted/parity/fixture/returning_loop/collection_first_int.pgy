@@ -1,0 +1,4 @@
+// prints 3|-1|9
+// leaves 16/2
+func First(ns: Array<Int>) -> Int { for n in ns { if n > 2 { return n; } return 0 - n; } return 9; }
+func Main() -> Void { Log(ToString(First([3, 4]))); Log(ToString(First([1, 4]))); let none: Array<Int> = []; Log(ToString(First(none))); }

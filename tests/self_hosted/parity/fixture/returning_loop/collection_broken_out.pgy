@@ -1,0 +1,2 @@
+// prints a|5|end
+func Main() -> Void { let names: Array<String> = ["a", "b"]; for name in names { Log(name); break; } for n in [5, 6] { Log(ToString(n)); break; } Log("end"); }

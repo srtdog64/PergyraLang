@@ -139,9 +139,7 @@ func DirectMirScalarCfgRangeIterationFactShapeReady(
             (!require_bound_local && fact.cursor_local_row != -1) ||
             (fact.cursor_local_row == fact.local_row && fact.cursor_local_row >= 0))) ||
         (fact.stop_local_ref != "" &&
-            !SelfMirLocalRefValid(fact.stop_local_ref)) ||
-        (ArrayLength(fact.backedge_blocks) == 0 &&
-            DirectMirScalarCfgRangeWalksCollection(fact)) {
+            !SelfMirLocalRefValid(fact.stop_local_ref)) {
         return false;
     }
     var row: Int = 0;

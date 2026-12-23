@@ -1,0 +1,2 @@
+// unproduced binop_type_mismatch
+func Main() -> Void { let names: Array<String> = ["a"]; let ns: Array<Int> = [3]; for x in names { Log(ToString(x + 1)); } for x in ns { Log(ToString(x + 1)); } }

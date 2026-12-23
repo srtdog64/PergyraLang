@@ -1,0 +1,2 @@
+// prints sa|sb|4|5|on|off|0|10
+func Main() -> Void { let names: Array<String> = ["a", "b"]; let ns: Array<Int> = [3, 4]; let flags: Array<Bool> = [true, false]; for x in names { Log("s" + x); } for x in ns { Log(ToString(x + 1)); } for x in flags { if x { Log("on"); } else { Log("off"); } } for x in 0..2 { Log(ToString(x * 10)); } }

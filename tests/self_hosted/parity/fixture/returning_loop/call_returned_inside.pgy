@@ -1,0 +1,6 @@
+// prints x
+// leaves 38/4
+func Names() -> Array<String> { return ["n1", "n2"]; }
+func Fresh(k: Int) -> Array<String> { return Split("x-y-z", "-"); }
+func One() -> String { for text in Fresh(1) { return text; } return "none"; }
+func Main() -> Void { Log(One()); }

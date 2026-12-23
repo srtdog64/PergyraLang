@@ -108,7 +108,7 @@ func BlockCondWithExpressionOrder(ref index: MirRoutineFactIndex,
             let iter_type: String = MirIterationIterableSourceType(
                 index, routines, routine_row, instruction.global_row, start);
             let binding_type: String =
-                MirRoutineFactIndexSourceLocalType(index, binding);
+                MirIterationBindingSourceType(index, binding, iter_type);
             let header: String = MirIterationHeaderTextFromFacts(
                 index.iteration_type_facts, binding, start, stop,
                 binding_type, iter_type

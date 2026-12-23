@@ -1,0 +1,4 @@
+// prints a
+// leaves 32/1
+func First() -> String { for text in ["a", "b"] { return text; } return "none"; }
+func Main() -> Void { Log(First()); }

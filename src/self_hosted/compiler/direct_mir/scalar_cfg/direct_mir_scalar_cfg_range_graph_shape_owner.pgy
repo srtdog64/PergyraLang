@@ -20,12 +20,13 @@ func DirectMirScalarCfgRangeGraphShapeReady(
         plan.block_condition_right_locals[header] == -1 &&
         plan.block_condition_left_literals[header] == "" &&
         plan.block_condition_right_literals[header] == "";
-    // A range without a backedge never falls through: the routine admission
-    // folds its one header test into a jump to the body, with no exit edge.
+    // The routine admission folds the header test of a range that never falls
+    // through into a jump to the body, with no exit edge. Such a range has no
+    // backedge.
     var exit_edge: Int = range.exit_block;
-    if ArrayLength(range.backedge_blocks) == 0 {
+    if ArrayLength(range.backedge_blocks) == 0 && plan.block_condition_kinds[header] == DirectMirScalarCfgConditionNone() {
         exit_edge = -1;
-        condition_ready = plan.block_condition_kinds[header] == DirectMirScalarCfgConditionNone();
+        condition_ready = true;
     } else if DirectMirScalarCfgRangeWalksCollection(range) {
         condition_ready = expression_condition && DirectMirScalarCfgCollectionRangeShapeReady(plan, range);
     } else if range.stop_local_ref != "" || range.iterable_type == "Int" {

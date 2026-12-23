@@ -7,6 +7,26 @@ import "collection_ownership_fact_owner.pgy";
 import "routine_fact_index_owner.pgy";
 import "../semantic/ast_expression/ast_expression_identity_fact_owner.pgy";
 
+// The element type of `iterable_type` when a source local named `name` has it.
+// Two loops of one routine may give the same name different types, so the name
+// alone does not say which.
+func MirIterationBindingSourceType(
+    ref index: MirRoutineFactIndex, name: String, iterable_type: String
+) -> String {
+    let shape: SemanticConstructedTypeNameFact =
+        SemanticConstructedTypeNameFactFrom(iterable_type);
+    if name == "" || !shape.ok || ArrayLength(shape.actual_type_names) != 1 { return ""; }
+    let element: String = Concat("", shape.actual_type_names[0]);
+    var row: Int = 0;
+    while row < ArrayLength(index.source_local_names) &&
+        row < ArrayLength(index.source_local_types) {
+        if index.source_local_names[row] == name &&
+            index.source_local_types[row] == element { return element; }
+        row = row + 1;
+    }
+    return "";
+}
+
 func MirIterationIterableSourceType(ref index: MirRoutineFactIndex,
     ref routines: MirProgramRoutineIndex, routine_row: Int, global_row: Int, name: String
 ) -> String {

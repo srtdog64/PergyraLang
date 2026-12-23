@@ -375,7 +375,8 @@ func DirectMirScalarCfgProgramAppendRangeHeader(
 // producer's LocalRef declares an Array of Int, Bool or Long owns no released
 // storage; any other receiver, or one with no LocalRef, counts. The body is
 // the natural loop: blocks reached from the body block and reaching a
-// backedge, neither path through the header.
+// backedge, neither path through the header. Without a backedge the body runs
+// once, and every block it reaches counts.
 func DirectMirScalarCfgCollectionBodyReleasesElements(
     ref index: MirRoutineFactIndex, ref range: DirectMirScalarCfgRangeIterationFact,
     ref wire: DirectMirScalarCfgWireLocalRefs, ref locals: DirectMirScalarCfgLocalRefPlan,
@@ -387,6 +388,7 @@ func DirectMirScalarCfgCollectionBodyReleasesElements(
     var block: Int = 0;
     while block < blocks { ArrayPush(forward, false); ArrayPush(backward, false); block = block + 1; }
     forward[range.body_block] = true;
+    let once: Bool = ArrayLength(range.backedge_blocks) == 0;
     var edge: Int = 0;
     while edge < ArrayLength(range.backedge_blocks) { backward[range.backedge_blocks[edge]] = true; edge = edge + 1; }
     var changed: Bool = true;
@@ -412,7 +414,7 @@ func DirectMirScalarCfgCollectionBodyReleasesElements(
     block = 0;
     while block < blocks {
         var row: Int = 0;
-        while forward[block] && backward[block] && row < index.block_instruction_counts[block] {
+        while forward[block] && (once || backward[block]) && row < index.block_instruction_counts[block] {
             let instruction: Int = index.block_instruction_starts[block] + row;
             let arg0: String = index.instruction_facts.arg0s[instruction];
             let result: String = index.instruction_facts.results[instruction];

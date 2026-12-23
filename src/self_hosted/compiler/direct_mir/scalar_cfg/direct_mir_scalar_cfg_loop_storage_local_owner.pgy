@@ -1,0 +1,33 @@
+// The local the front end gives the storage a collection loop iterates. The
+// program declares no such name: every source local of the name has binding
+// id 0, and a `loop-init` row reads it.
+import "../../../mir_lower/routine_fact_index_owner.pgy";
+
+// Whether every source local of this name is the compiler's own.
+func DirectMirScalarCfgSourceLocalUnbound(ref index: MirRoutineFactIndex, name: String) -> Bool {
+    var found: Bool = false;
+    var source: Int = 0;
+    while source < index.declared_source_local_count &&
+        source < ArrayLength(index.source_local_binding_syntax_ids) {
+        if index.source_local_names[source] == name {
+            if index.source_local_binding_syntax_ids[source] != 0 { return false; }
+            found = true;
+        }
+        source = source + 1;
+    }
+    return found;
+}
+
+// Whether `name` is the local the front end gave the storage a loop iterates.
+func DirectMirScalarCfgLoopStorageLocal(
+    ref routines: MirProgramRoutineIndex, ref index: MirRoutineFactIndex, name: String
+) -> Bool {
+    if !DirectMirScalarCfgSourceLocalUnbound(index, name) { return false; }
+    var row: Int = 0;
+    while row < ArrayLength(index.instruction_facts.expr0s) {
+        if index.instruction_facts.expr0s[row] == name &&
+            routines.instruction_kinds[index.instruction_facts.global_start + row] == "loop-init" { return true; }
+        row = row + 1;
+    }
+    return false;
+}

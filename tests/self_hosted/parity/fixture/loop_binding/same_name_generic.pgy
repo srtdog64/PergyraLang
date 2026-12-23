@@ -1,0 +1,3 @@
+// prints a|3
+func Same<T>(v: T) -> T { return v; }
+func Main() -> Void { let names: Array<String> = ["a"]; let ns: Array<Int> = [3]; for x in names { Log(Same(x)); } for x in ns { Log(ToString(Same(x))); } }

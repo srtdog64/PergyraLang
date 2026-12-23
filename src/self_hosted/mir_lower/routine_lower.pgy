@@ -222,7 +222,7 @@ func LoopFlowSummaryProjectionReady(ref index: MirRoutineFactIndex,
                     let iterable_type: String = MirIterationIterableSourceType(
                         index, routines, routine_row, branch_global_row, scalar.expr0);
                     if MirIterationTypeIsSupportedCollection(iterable_type) {
-                        let binding_type: String = MirRoutineFactIndexSourceLocalType(index, scalar.arg0);
+                        let binding_type: String = MirIterationBindingSourceType(index, scalar.arg0, iterable_type);
                         if !MirIterationTypeFactsAdmitForEach(index.iteration_type_facts, binding_type, iterable_type) { return false; }
                     }
                 }

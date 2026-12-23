@@ -1,0 +1,5 @@
+// prints x1|y2
+// leaves 128/2
+struct A { n: Int; t: String; }
+struct B { t: String; n: Int; }
+func Main() -> Void { let first: Array<A> = [A(1, "x")]; let second: Array<B> = [B("y", 2)]; for row in first { Log(row.t + ToString(row.n)); } for row in second { Log(row.t + ToString(row.n)); } }

@@ -3498,6 +3498,8 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   -- canonical range LocalRef projection through `SelfMirLocalRef` plus exact
   receipt-set lookup; it neither rebuilds nor reparses the wire grammar.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_iteration_local_owner.pgy` --
+- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_loop_storage_local_owner.pgy`
+  -- the compiler's own local that holds the collection a loop iterates.
   canonical range-receipt-to-local-slot bijection and bound receipt publication.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_phi_operation_admission_owner.pgy`
   -- shared predecessor-order, local identity, type, and operation-row admission

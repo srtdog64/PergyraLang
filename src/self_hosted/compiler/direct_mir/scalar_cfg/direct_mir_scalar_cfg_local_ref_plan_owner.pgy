@@ -1,5 +1,6 @@
 // Target-neutral local storage identities for the scalar CFG plan.
 
+import "direct_mir_scalar_cfg_loop_storage_local_owner.pgy";
 import "direct_mir_scalar_cfg_iteration_local_owner.pgy";
 import "direct_mir_scalar_cfg_local_inventory_owner.pgy";
 import "direct_mir_scalar_cfg_routine_partition_fact_owner.pgy";
@@ -148,7 +149,8 @@ func DirectMirScalarCfgLocalRefPlanFromOwners(ref admitted: MirMachineLayerAdmit
                 // Ownership consumers use declaration identity even when the
                 // noncolliding wire form omits explicit LocalRefs.
                 if !wire.required && parameter_ordinal < 0 &&
-                    ArrayLength(index.collection_ownership_facts.binding_syntax_ids) > 0 {
+                    ArrayLength(index.collection_ownership_facts.binding_syntax_ids) > 0 &&
+                    !DirectMirScalarCfgLoopStorageLocal(admitted.routines, index, local_name) {
                     var loop_bindings: Array<String> = DirectMirScalarCfgLoopBindingNames(admitted.routines, index);
                     local_identity = DirectMirScalarCfgDeclarationIdentity(index.source_local_names,
                         index.source_local_binding_syntax_ids, index.declared_source_local_count, local_name, loop_bindings);
