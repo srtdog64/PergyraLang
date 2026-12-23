@@ -519,6 +519,13 @@ func SemanticAstFunctionReturnTypeAt(
     return Some(facts.return_types[signature_index]);
 }
 
+// "" for a node that is no function.
+func SemanticAstFunctionReturnTypeForNode(ref facts: SemanticAstFunctionSignatureFacts, function_node_id: Int) -> String {
+    let row: Option<Int> = SemanticAstFunctionSignatureIndexForNode(facts, function_node_id);
+    if !IsSome(row) { return ""; }
+    return Concat("", facts.return_types[UnwrapOption(row)]);
+}
+
 func SemanticAstFunctionGenericCountAt(
     ref facts: SemanticAstFunctionSignatureFacts,
     signature_index: Int

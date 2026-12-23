@@ -318,6 +318,7 @@ PARSER_SOURCES   = $(PARSER_DIR)/ast.c \
                    $(PARSER_DIR)/ast_identity.c \
                    $(PARSER_DIR)/ast_identity_node.c \
                    $(PARSER_DIR)/ast_identity_api.c \
+                   $(PARSER_DIR)/ast_try_let_lowering.c \
                    $(PARSER_DIR)/ast_thread_pool_analysis.c \
                    $(PARSER_DIR)/ast_async_constructors.c \
                    $(PARSER_DIR)/ast_destroy.c \
@@ -3753,10 +3754,6 @@ self-host-direct-mir-scalar-option-int-test-smoke: self-host-compiler
 	PGY_SELF_DRIVER_BIN="$(abspath $(SELF_HOST_DRIVER))" \
 		"$(BASH)" tests/self_hosted/parity/direct_mir/direct_mir_scalar_option_int_owner.sh
 
-self-host-direct-mir-scalar-option-int-try-let-test-smoke: self-host-compiler
-	PGY_SELF_DRIVER_BIN="$(abspath $(SELF_HOST_DRIVER))" \
-		"$(BASH)" tests/self_hosted/parity/direct_mir/direct_mir_scalar_option_int_try_let_owner.sh
-
 self-host-direct-mir-scalar-bool-sub-equals-short-circuit-test-smoke: self-host-compiler
 	PGY_SELF_DRIVER_BIN="$(abspath $(SELF_HOST_DRIVER))" \
 		"$(BASH)" tests/self_hosted/parity/direct_mir/direct_mir_scalar_bool_sub_equals_short_circuit_owner.sh
@@ -4197,7 +4194,6 @@ self-host-direct-mir-scalar-graph-plan-test-smoke: self-host-direct-mir-scalar-v
 self-host-direct-mir-scalar-graph-plan-test-smoke: self-host-direct-mir-scalar-local-array-int-indexed-direct-call-test-smoke
 self-host-direct-mir-scalar-graph-plan-test-smoke: self-host-direct-mir-scalar-collection-phi-value-test-smoke
 self-host-direct-mir-scalar-graph-plan-test-smoke: self-host-direct-mir-scalar-program-control-transfer-test-smoke
-self-host-direct-mir-scalar-graph-plan-test-smoke: self-host-direct-mir-scalar-option-int-try-let-test-smoke
 self-host-direct-mir-scalar-graph-plan-test-smoke: self-host-direct-mir-scalar-bool-sub-equals-short-circuit-test-smoke
 self-host-direct-mir-scalar-graph-plan-test-smoke: self-host-direct-mir-scalar-option-bool-equality-short-circuit-test-smoke
 self-host-direct-mir-scalar-graph-plan-test-smoke: self-host-direct-mir-scalar-process-args-direct-call-test-smoke
@@ -4247,7 +4243,6 @@ self-host-direct-mir-scalar-graph-plan-test-smoke: self-host-direct-mir-scalar-p
 .PHONY: self-host-direct-mir-scalar-entrypoint-early-return-test-smoke
 .PHONY: self-host-direct-mir-scalar-namespace-internal-call-test-smoke
 .PHONY: self-host-direct-mir-scalar-program-control-transfer-test-smoke
-.PHONY: self-host-direct-mir-scalar-option-int-try-let-test-smoke
 .PHONY: self-host-direct-mir-scalar-bool-sub-equals-short-circuit-test-smoke
 .PHONY: self-host-direct-mir-scalar-option-bool-equality-short-circuit-test-smoke
 .PHONY: self-host-direct-mir-scalar-process-args-direct-call-test-smoke

@@ -1,0 +1,12 @@
+// prints a1|true|false
+func F(n: Int) -> Option<Int> { if n > 2 { return None; } return Some(n); }
+func G(n: Int) -> Option<Int> {
+    var names: Array<String> = [];
+    ArrayPushOwnedString(names, Concat("a", ToString(n)));
+    var nums: Array<Int> = [n, n];
+    let x: Int = F(n)?;
+    ArrayPush(nums, x);
+    Log(names[0]);
+    return Some(ArrayLength(nums));
+}
+func Main() -> Void { Log(IsSome(G(1))); Log(IsSome(G(5))); }

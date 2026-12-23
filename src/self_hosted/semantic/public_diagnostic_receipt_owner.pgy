@@ -227,6 +227,13 @@ func SemanticPublicDiagnosticIdentityForOwnedCode(
             "annotate-or-convert"
         );
     }
+    if code == "try_error_type_mismatch" {
+        return SemanticPublicDiagnosticIdentity(
+            true, "semantic:assignability_check", "align-result-error-type");
+    }
+    if code == "try_placement_invalid" {
+        return SemanticPublicDiagnosticIdentity(true, "semantic:try_placement", "bind-try-in-let");
+    }
     if code == "let_type_mismatch" {
         return SemanticPublicDiagnosticIdentity(
             true,

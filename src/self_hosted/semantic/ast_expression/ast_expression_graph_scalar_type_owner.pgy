@@ -154,7 +154,7 @@ func SemanticExpressionGraphScalarTypeName(
                         names, types, function_names, function_returns, enum_values
                     );
                 let result_error: Option<String> =
-                    ResultErrorTypeOpt(wrapped_error);
+                    ResultMatchErrorTypeOpt(wrapped_error);
                 if IsSome(result_error) { return UnwrapOption(result_error); }
                 return "Unknown";
             }

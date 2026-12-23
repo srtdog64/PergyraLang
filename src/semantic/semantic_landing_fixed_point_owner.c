@@ -2,6 +2,7 @@
 
 #include "../common/string_compat.h"
 #include "../parser/ast_api.h"
+#include "../parser/ast_try_let_lowering.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -18,6 +19,15 @@ typedef struct {
     PgyStringStoreLandingKind *kinds;
     size_t count;
 } SemanticStoreLandingPlan;
+
+/* The program as each round reads it: its source, with the `?` rows an
+ * earlier analysis decided already lowered. */
+typedef struct {
+    SemanticLandingReload reload;
+    void *context;
+    const AstTryRow *try_rows;
+    size_t try_row_count;
+} SemanticLandingSource;
 
 static void
 semantic_landing_error(char **error_message, const char *message)
@@ -147,27 +157,43 @@ semantic_store_landing_plan_merge(SemanticStoreLandingPlan *plan,
     return true;
 }
 
-SemanticResult *
-semantic_analyze_landing_fixed_point(ASTNode **ast,
-                                     SemanticLandingReload reload,
-                                     void *reload_context,
-                                     char **error_message)
+/* Replaces *ast by a fresh copy of the source. */
+static bool
+semantic_landing_source_load(const SemanticLandingSource *source,
+                             ASTNode **ast, char **error_message)
 {
-    if (ast == NULL || *ast == NULL || reload == NULL) {
-        semantic_landing_error(error_message,
-            "semantic landing requires one reloadable source program");
-        return NULL;
-    }
-    uint32_t stable_id_ceiling = ast_stable_id_ceiling(*ast);
+    ast_destroy(*ast);
+    *ast = source->reload(source->context, error_message);
+    if (*ast == NULL)
+        return false;
+    if (source->try_row_count == 0)
+        return true;
+    /* An analysis numbers its program in walk order before it reads it, and
+     * the rows name their `?` by those numbers. */
+    if (ast_assign_stable_ids(*ast)
+        && ast_lower_try_lets(*ast, source->try_rows, source->try_row_count)
+        && ast_complete_stable_ids(*ast))
+        return true;
+    semantic_landing_error(error_message,
+        "semantic landing could not lower a '?' into its exit");
+    return false;
+}
+
+/* `semantic` is the first analysis of *ast, and is consumed. */
+static SemanticResult *
+semantic_landing_rounds(ASTNode **ast, const SemanticLandingSource *source,
+                        uint32_t stable_id_ceiling, SemanticResult *semantic,
+                        char **error_message)
+{
     if (stable_id_ceiling == 0) {
         semantic_landing_error(error_message,
             "semantic landing source identity namespace is invalid");
+        semantic_result_destroy(semantic);
         return NULL;
     }
 
     SemanticStoreLandingPlan stores = {0};
     SemanticLandingPlan copies = {0};
-    SemanticResult *semantic = semantic_analyze(*ast);
     size_t round = 0;
     while (semantic != NULL) {
         bool round_trace = getenv("PGY_DEBUG_LANDING_ROUNDS") != NULL;
@@ -222,9 +248,7 @@ semantic_analyze_landing_fixed_point(ASTNode **ast,
         round++;
         semantic_result_destroy(semantic);
         semantic = NULL;
-        ast_destroy(*ast);
-        *ast = reload(reload_context, error_message);
-        if (*ast == NULL)
+        if (!semantic_landing_source_load(source, ast, error_message))
             break;
         if (ast_stable_id_ceiling(*ast) != stable_id_ceiling) {
             semantic_landing_error(error_message,
@@ -239,4 +263,78 @@ semantic_analyze_landing_fixed_point(ASTNode **ast,
     free(stores.kinds);
     free(copies.ids);
     return semantic;
+}
+
+/* The landing rounds of the source as `source` loads it. */
+static SemanticResult *
+semantic_landing_load_rounds(ASTNode **ast,
+                             const SemanticLandingSource *source,
+                             char **error_message)
+{
+    if (!semantic_landing_source_load(source, ast, error_message))
+        return NULL;
+    uint32_t stable_id_ceiling = ast_stable_id_ceiling(*ast);
+    return semantic_landing_rounds(ast, source, stable_id_ceiling,
+        semantic_analyze(*ast), error_message);
+}
+
+/* The rounds of the program with the `?` of `first` lowered. What the
+ * backends read is the program with those exits spelled out, so it is the
+ * one the last analysis covers. */
+static SemanticResult *
+semantic_landing_lowered_rounds(ASTNode **ast, SemanticLandingSource *source,
+                                SemanticResult *first, char **error_message)
+{
+    AstTryRow *rows = first->try_rows;
+
+    source->try_rows = rows;
+    source->try_row_count = first->try_row_count;
+    first->try_rows = NULL;
+    semantic_result_destroy(first);
+    SemanticResult *semantic =
+        semantic_landing_load_rounds(ast, source, error_message);
+    source->try_rows = NULL;
+    source->try_row_count = 0;
+    free(rows);
+    return semantic;
+}
+
+SemanticResult *
+semantic_analyze_landing_fixed_point(ASTNode **ast,
+                                     SemanticLandingReload reload,
+                                     void *reload_context,
+                                     char **error_message)
+{
+    if (ast == NULL || *ast == NULL || reload == NULL) {
+        semantic_landing_error(error_message,
+            "semantic landing requires one reloadable source program");
+        return NULL;
+    }
+    SemanticLandingSource source = {
+        .reload = reload, .context = reload_context,
+    };
+    uint32_t stable_id_ceiling = ast_stable_id_ceiling(*ast);
+    SemanticResult *semantic = semantic_analyze(*ast);
+
+    /* The operand types decide how each `?` leaves, and the first analysis
+     * has them all, so the landing rounds run once, on the lowered program.
+     * One that is refused is analyzed again as it is written: its
+     * diagnostics speak about the source. */
+    if (semantic != NULL && semantic->try_row_count != 0
+        && ast_try_rows_cover(*ast, semantic->try_rows,
+            semantic->try_row_count)) {
+        semantic = semantic_landing_lowered_rounds(ast, &source, semantic,
+            error_message);
+        if (semantic == NULL || semantic->success)
+            return semantic;
+        semantic_result_destroy(semantic);
+        semantic = semantic_landing_load_rounds(ast, &source, error_message);
+    } else if (semantic != NULL) {
+        semantic = semantic_landing_rounds(ast, &source, stable_id_ceiling,
+            semantic, error_message);
+    }
+    if (semantic == NULL || !semantic->success || semantic->try_row_count == 0)
+        return semantic;
+    return semantic_landing_lowered_rounds(ast, &source, semantic,
+        error_message);
 }

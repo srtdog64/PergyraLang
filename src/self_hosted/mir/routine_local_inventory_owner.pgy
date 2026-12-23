@@ -206,6 +206,15 @@ func SelfMirRoutineLocalInventoryFromInput(
                     names, types, binding_syntax_ids
                 );
             }
+            let try_row: Int = SelfMirTryRowForNodeFromReadyRows(input.tries, local_node);
+            if try_row >= 0 && !SelfMirRoutineLocalInventoryAppend(
+                names, types, binding_syntax_ids, input.tries.synthetic_names[try_row],
+                input.tries.type_names[try_row], 0) {
+                return SelfMirRoutineLocalInventoryError(
+                    "MIR try operand local fact is invalid",
+                    names, types, binding_syntax_ids
+                );
+            }
             var offset: Int = 0;
             while binding_range.start + offset < binding_range.end {
                 let binding_row: Int = binding_range.start + offset;

@@ -13,6 +13,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include "../parser/ast.h"
+#include "../parser/ast_try_let_lowering.h"
 #include "diagnostic_types.h"
 #include "boundary_witness.h"
 #include "lifecycle_state.h"
@@ -122,6 +123,10 @@ typedef struct SemanticResult
      * analysis takes each as `Clone(call)` (default_aggregate_move_owner.h). */
     uint32_t     *loan_copy_landings;
     size_t       loan_copy_landing_count;
+    /* Every checked `?` with the exit its operand and function decide; the
+     * landing owner rewrites the lets that hold one. */
+    AstTryRow    *try_rows;
+    size_t       try_row_count;
 } SemanticResult;
 
 /* -----------------------------------------------------------------

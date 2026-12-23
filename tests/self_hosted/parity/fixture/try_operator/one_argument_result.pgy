@@ -1,0 +1,5 @@
+// prints 3|true
+// leaves 24/1
+func F(n: Int) -> Result<Int> { if n < 0 { return Err("neg"); } return Ok(n); }
+func G(n: Int) -> Result<String> { let x: Int = F(n)?; return Ok(ToString(x)); }
+func Main() -> Void { Log(Unwrap(G(3))); Log(IsErr(G(-1))); }

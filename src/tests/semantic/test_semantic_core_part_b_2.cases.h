@@ -592,4 +592,47 @@ test_stdlib_and_io(void)
         parser_destroy(parser);
         lexer_destroy(lexer);
     }
+
+    /* A `?` statement ran on neither backend, and an operand of a larger
+     * expression ran on native LLVM only. */
+    TEST("try operator is the whole initializer of a let outside a defer");
+    {
+        static const struct {
+            const char *body;
+            const char *message;
+        } cases[] = {
+            { "    Find(x)?;\n    return Some(1);\n",
+              "'?' must be the whole initializer of a let" },
+            { "    return Some(Find(x)? + 1);\n",
+              "'?' must be the whole initializer of a let" },
+            { "    let v: Int = Find(x)? + 1;\n    return Some(v);\n",
+              "'?' must be the whole initializer of a let" },
+            { "    var v: Int = 0;\n    v = Find(x)?;\n    return Some(v);\n",
+              "'?' must be the whole initializer of a let" },
+            { "    defer { let v: Int = Find(x)?; Log(v); }\n    return Some(1);\n",
+              "'?' cannot leave a function from its defer" },
+        };
+        for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+            char source[512];
+            snprintf(source, sizeof(source),
+                "func Find(x: Int) -> Option<Int> { return Some(x); }\n"
+                "func Use(x: Int) -> Option<Int> {\n%s}\n", cases[i].body);
+            Lexer *lexer = lexer_create(source);
+            Parser *parser = parser_create(lexer);
+            ASTNode *program = parser_parse_program(parser);
+            SemanticResult *result = semantic_analyze(program);
+
+            EXPECT(!parser_has_error(parser));
+            EXPECT(result != NULL && result->error_count == 1
+                && ctx_has_diagnostic_code_from_result(result,
+                    PGY_CODE_SEM_TRY_PLACEMENT_INVALID)
+                && ctx_has_diagnostic_substring_from_result(result,
+                    cases[i].message));
+
+            semantic_result_destroy(result);
+            ast_destroy(program);
+            parser_destroy(parser);
+            lexer_destroy(lexer);
+        }
+    }
 }

@@ -42,7 +42,10 @@ func Doubled(x: Int) -> Option<Int> {
 }
 ```
 
-- **let-초기화 한정** (기존 Result 계약과 동일; 중첩 식 위치는 parse-level 거절 유지).
+- **let-초기화 한정** (기존 Result 계약과 동일). 식 중간, 대입, `return`,
+  문장 위치와 `defer` 안의 `?`는 `PGY_SEM_TRY_PLACEMENT_INVALID`로 거절한다.
+- **실패 출구는 보통의 `return`이다**: `defer`가 실행되고 `inout` 값이
+  되돌아가며, 함수가 가진 저장소가 해제된다.
 - **None 전파는 cross-type 허용**: `Option<Int>` operand가 `Option<String>` 반환
   함수 안에서도 전파된다 — None은 payload가 없어 반환형의 fresh None을 재구성
   (Err는 payload 타입이 맞아야 하는 Result와 대비되는 Option만의 이점).
@@ -51,13 +54,16 @@ func Doubled(x: Int) -> Option<Int> {
 - **혼합 kind 전파 금지** (Option operand in Result-fn, 역방향): 양 백엔드 동일
   panic — LLVM 구조 분기(2-field vs 3-field)를 operand field 수로 게이트해 parity 고정.
 
-구현 좌석: `type_checker_expr_ops.c`(수용), `transpiler_let_emit.c` +
-`transpiler_mir_preserved_let_emit.c`(C 트윈 2좌석), `llvm_expr_unary_core.c`
-(2-field None 재구성 분기 + 3-field 가드). `llvm_stmt_type_infer.c`는 구조적이라
-무변경 호환.
+구현 좌석: `type_checker_expr_ops.c`가 위치와 출구를 정하고,
+`ast_try_let_lowering.c`가 `let x = F()?;`를 감싼 값의 지역, 실패 검사,
+`return`, 값 읽기로 풀어 쓴다. 두 백엔드는 풀린 프로그램만 본다. self-host는
+같은 모양을 `src/self_hosted/mir/try_materialization_owner.pgy`에서 만들어
+두 컴파일러의 MIR이 같다.
 
 게이트: backend-compare fixture `try_operator_option`(값/전파/cross-type/
-문자열 payload 4-leg, C==LLVM), semantic 케이스 2종(수용 + `5?` 거절
+문자열 payload 4-leg, C==LLVM), `try_exits_run_cleanup`(`defer`, `inout`,
+`match` 갈래, 반복문 안의 출구), `direct_mir_try_operator_owner.sh`(일반 경로
+실행과 거절), semantic 케이스 2종(수용 + `5?` 거절
 메시지), 기존 Result fixture 무회귀, self-hosted parser/semantic/codegen
 subset fixtures. 이 문서는 docs/148/150/151처럼 별도 표-lock smoke를
 갖는 wiring-doc이 아니다; `landed` 주장은 위 fixture와 TODO WO-U1 닫힘

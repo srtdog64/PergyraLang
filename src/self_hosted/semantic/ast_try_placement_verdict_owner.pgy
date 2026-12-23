@@ -1,0 +1,34 @@
+// `F()?` may leave its function. The exit is a return in front of the let
+// that binds the value; in the middle of an expression the values computed
+// before it would be lost, and a defer runs after the function has chosen its
+// result. So a `?` is the whole initializer of a let outside a defer.
+import "ast_body_verdict_owner.pgy";
+import "ast_artifact_verdict_owner.pgy";
+import "ast_collection/ast_collection_deferred_statement_owner.pgy";
+
+func SemanticAstTryPlacementVerdict(
+    ref artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis
+) -> SemanticAstBodyVerdict {
+    var node: Int = 0;
+    var slot: Int = 0;
+    while slot < ArrayLength(analysis.expression_surfaces.expression_graph.roots) {
+        if !analysis.expression_surfaces.expression_graph.has_roots[slot] { slot = slot + 1; continue; }
+        let root: Int = analysis.expression_surfaces.expression_graph.roots[slot];
+        while node <= root {
+            if analysis.expression_surfaces.expression_graph.arena.topology.node_kinds[node] == AstExpressionNodeTry() {
+                let statement: Int = analysis.expression_surfaces.node_ids[slot / 3];
+                let deferred: Bool = SemanticAstDeferredStatementAround(artifact, statement) >= 0;
+                if deferred || node != root ||
+                    !TypedAstArenaNodeKindIs(artifact.arena, statement, TypedAstKindLetStmtTag()) {
+                    var place: String = "expression";
+                    if deferred { place = "defer"; }
+                    return SemanticAstBodyVerdictError("try_placement_invalid",
+                        SemanticError1("try_placement_invalid", "place", place), statement);
+                }
+            }
+            node = node + 1;
+        }
+        slot = slot + 1;
+    }
+    return SemanticAstBodyVerdictOk();
+}

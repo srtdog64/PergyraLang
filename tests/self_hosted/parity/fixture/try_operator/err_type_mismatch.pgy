@@ -1,0 +1,6 @@
+// unproduced try_error_type_mismatch
+enum A { A1, A2 }
+enum B { B1, B2 }
+func F(n: Int) -> Result<Int, A> { if n < 0 { return Err(A1); } return Ok(n); }
+func G(n: Int) -> Result<Int, B> { let x: Int = F(n)?; return Ok(x); }
+func Main() -> Void { Log(IsOk(G(1))); }

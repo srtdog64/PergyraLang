@@ -1,0 +1,9 @@
+// prints 3|empty|t-2|12
+// leaves 28/2
+enum Why { Empty, Text(String), Code(Int) }
+func F(n: Int) -> Result<Int, Why> { if n == 0 { return Err(Empty); } if n < 0 { return Err(Text(Concat("t", ToString(n)))); } if n > 9 { return Err(Code(n)); } return Ok(n); }
+func G(n: Int) -> Result<String, Why> { let x: Int = F(n)?; return Ok(ToString(x)); }
+func Show(r: Result<String, Why>) -> Void {
+    match r { case Ok(v): Log(v); case Err(e): match e { case Empty: Log("empty"); case Text(s): Log(s); case Code(c): Log(c); } }
+}
+func Main() -> Void { Show(G(3)); Show(G(0)); Show(G(-2)); Show(G(12)); }

@@ -1,0 +1,8 @@
+// prints v1!|neg-1
+// leaves 13/3
+func F(n: Int) -> Result<String, String> { if n < 0 { return Err(Concat("neg", ToString(n))); } return Ok(Concat("v", ToString(n))); }
+func G(n: Int) -> Result<String, String> { let x: String = F(n)?; return Ok(Concat(x, "!")); }
+func Main() -> Void {
+    let a: Result<String, String> = G(1); Log(Unwrap(a));
+    let b: Result<String, String> = G(-1); Log(UnwrapErr(b));
+}

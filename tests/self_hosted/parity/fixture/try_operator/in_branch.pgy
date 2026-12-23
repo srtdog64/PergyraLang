@@ -1,0 +1,16 @@
+// prints none|10|none|7
+func F(n: Int) -> Option<Int> { if n == 0 { return None; } return Some(n + 1); }
+func G(n: Int) -> Option<Int> {
+    var out: Int = 0;
+    if n > 3 {
+        let a: Int = F(n - 4)?;
+        out = a;
+    } else {
+        let b: Int = F(n)?;
+        let c: Int = F(b - 1)?;
+        out = b * c;
+    }
+    return Some(out + 1);
+}
+func Show(o: Option<Int>) -> Void { if IsSome(o) { Log(UnwrapOption(o)); } else { Log("none"); } }
+func Main() -> Void { Show(G(0)); Show(G(2)); Show(G(4)); Show(G(9)); }

@@ -1,0 +1,4 @@
+// unproduced statement_kind_unsupported
+func F(x: Int) -> Option<Int> { Log(x); if x > 3 { return None(); } return Some(x); }
+func Q(x: Int) -> Option<Int> { F(x)?; return Some(1); }
+func Main() -> Void { Log(IsSome(Q(2))); Log(IsSome(Q(5))); }

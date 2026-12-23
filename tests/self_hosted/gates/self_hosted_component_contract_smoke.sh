@@ -715,7 +715,6 @@ require_max_lines \
 require_max_lines \
     "tests/self_hosted/parity/driver/driver_rung2_wrapper_match_loop_phi_parity_owner.sh" 100
 require_max_lines "tests/self_hosted/parity/driver/driver_rung2_owner_field_parity_owner.sh" 80
-require_max_lines "tests/self_hosted/parity/driver/driver_rung2_try_parity_owner.sh" 60
 require_max_lines "tests/self_hosted/parity/driver/driver_rung2_option_struct_value_parity_owner.sh" 100
 require_max_lines "src/self_hosted/semantic/ast_expression/ast_expression_graph_type_owner.pgy" 160
 require_max_lines "src/self_hosted/semantic/ast_expression/ast_expression_graph_scalar_type_owner.pgy" 599
@@ -1112,10 +1111,6 @@ require_max_lines \
     "tests/self_hosted/parity/one_mir/one_mir_bool_logic_mutations.py" 160
 require_max_lines \
     "tests/self_hosted/parity/direct_mir/direct_mir_scalar_option_int_owner.sh" 210
-require_max_lines \
-    "tests/self_hosted/parity/direct_mir/direct_mir_scalar_option_int_try_let_owner.sh" 140
-require_max_lines \
-    "tests/self_hosted/parity/direct_mir/direct_mir_scalar_option_int_try_let_mutations.py" 70
 require_max_lines \
     "tests/self_hosted/parity/direct_mir/direct_mir_scalar_bool_sub_equals_short_circuit_owner.sh" 130
 require_max_lines \

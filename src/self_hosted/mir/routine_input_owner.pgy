@@ -5,6 +5,7 @@ import "../semantic/ast_iteration_graph_root_owner.pgy";
 import "../semantic/ast_assignment_type_fact_owner.pgy";
 import "../semantic/ast_statement_type_query_owner.pgy";
 import "../semantic/ast_match_materialization_fact_owner.pgy";
+import "try_materialization_owner.pgy";
 import "../compiler/machine_layer_declaration_consumer.pgy";
 
 struct SelfMirInitializerRows {
@@ -45,6 +46,7 @@ struct SelfMirRoutineInput {
     iterations: SelfMirIterationRows;
     assignments: SelfMirAssignmentRows;
     match_materializations: SelfMirMatchMaterializationRows;
+    tries: SelfMirTryRows;
     statement_types: SemanticAstStatementTypeFacts;
     machine_declaration: SelfHostMachineLayerDeclaration;
     // Whether the artifact's arena ids are pre-order; lowering requires it.
@@ -308,7 +310,15 @@ func SelfMirRoutineInputRowsReady(ref input: SelfMirRoutineInput) -> Bool {
         SelfMirInitializerRowsReady(input.initializers) &&
         SelfMirIterationRowsReady(input.iterations) &&
         SelfMirAssignmentRowsReady(input.assignments) &&
-        SelfMirMatchMaterializationRowsReady(input.match_materializations);
+        SelfMirMatchMaterializationRowsReady(input.match_materializations) &&
+        SelfMirTryRowsReady(input.tries);
+}
+
+// The row of a `let` whose initializer is `F()?`, or -1.
+func SelfMirTryRowForNodeFromReadyRows(rows: SelfMirTryRows, node_id: Int) -> Int {
+    let row: Int = SelfMirSortedNodeRowLowerBound(rows.node_ids, node_id);
+    if row < ArrayLength(rows.node_ids) && rows.node_ids[row] == node_id { return row; }
+    return -1;
 }
 
 func SelfMirControlBodyBlock(ref arena: AstArena, node_id: Int) -> Option<Int> {

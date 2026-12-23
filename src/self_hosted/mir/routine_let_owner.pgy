@@ -5,6 +5,7 @@ import "routine_local_inventory_owner.pgy";
 import "routine_build_owner.pgy";
 import "routine_local_ref_attachment_owner.pgy";
 import "routine_expression_use_owner.pgy";
+import "routine_try_owner.pgy";
 import "../hir/assignment_operation_owner.pgy";
 
 func SelfMirLowerLetFromArtifact(
@@ -47,7 +48,7 @@ func SelfMirLowerLetFromArtifact(
             build, "MIR let initializer type fact is unresolved"
         );
     }
-    let initializer_graph: SemanticExpressionGraphView =
+    var initializer_graph: SemanticExpressionGraphView =
         SemanticAstExpressionGraphForNode(
             input.analysis.expression_surfaces,
             node_id, AstExpressionLaneValue()
@@ -57,9 +58,16 @@ func SelfMirLowerLetFromArtifact(
             build, "MIR let initializer expression graph is missing"
         );
     }
-    let expression: String = input.analysis.local_bindings.initializer_texts[
+    var expression: String = input.analysis.local_bindings.initializer_texts[
         local_row
     ];
+    let try_row: Int = SelfMirTryRowForNodeFromReadyRows(input.tries, node_id);
+    if try_row >= 0 {
+        build = SelfMirLowerTryOperand(input, build, node_id, try_row, initializer_graph);
+        if !build.ok { return build; }
+        initializer_graph = SelfMirTryGraphView(input.analysis.expression_surfaces.expression_graph, input.tries.value_graph_root_ids[try_row]);
+        expression = SelfMirTryGraphText(initializer_graph);
+    }
     let binding_ordinal: Option<Int> = SemanticAstLocalBindingOrdinalAt(
         input.analysis.local_bindings, local_row
     );

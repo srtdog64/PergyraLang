@@ -417,6 +417,7 @@ test_match_stmt(void)
         question->data.unary.op.type = TOKEN_QUESTION;
         question->data.unary.operand = ast_create_identifier("result");
 
+        ctx->try_let_initializer = question;
         Type *t = type_check_expression(question, ctx);
         EXPECT(!ctx->has_error);
         EXPECT(type_equals(t, TYPE_INT));

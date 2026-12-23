@@ -1,0 +1,8 @@
+// prints 5|false
+struct Box { value: Option<Int>; }
+func Get(o: Option<Int>) -> Option<Int> { let x: Int = o?; return Some(x + 1); }
+func Main() -> Void {
+    let some: Option<Int> = Some(4);
+    let none: Option<Int> = None;
+    Log(UnwrapOption(Get(some))); Log(IsSome(Get(none)));
+}

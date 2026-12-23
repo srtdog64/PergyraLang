@@ -19,14 +19,13 @@ emit_unary(ASTNode *expr, TranspilerCtx *ctx)
     const char *op;
     char *result;
 
-    /* Postfix ? try/propagate is only valid when statement lowering can
-     * synthesize the early-return branch. */
+    /* The analysis lowers every `?` to a branch and a return first. */
     if (ast_unary_operator(expr).type == TOKEN_QUESTION) {
         transpiler_set_backend_error_with_hints(ctx,
             PGY_CODE_C_TYPE_UNSUPPORTED,
             PGY_CAUSE_C_TYPE_UNSUPPORTED,
-            PGY_FIX_ANNOTATE_BINDING_TYPE,
-            "C backend: '?' is only supported in let-initializer statement context; use 'let value: T = result?;' before using the value");
+            PGY_FIX_INSPECT_MIR_INVENTORY,
+            "C backend: a '?' reached code generation without its exit");
         return NULL;
     }
 

@@ -1,0 +1,67 @@
+// Lowers the operand of `let x: T = F()?;` and the exit its failure takes. The
+// `let` that called it then binds x to the read of the held wrapper.
+import "routine_input_owner.pgy";
+import "routine_build_owner.pgy";
+import "routine_local_ref_attachment_owner.pgy";
+import "routine_expression_use_owner.pgy";
+
+func SelfMirTryGraphView(
+    graph: SemanticExpressionGraphFacts, root: Int
+) -> SemanticExpressionGraphView {
+    return SemanticExpressionGraphView(
+        root >= 0 && root < SemanticExpressionGraphArenaNodeCount(graph.arena), root, graph);
+}
+
+func SelfMirTryGraphText(view: SemanticExpressionGraphView) -> String {
+    let text: Option<String> = SemanticExpressionGraphNodeText(view.graph, view.root_id);
+    if !IsSome(text) { return ""; }
+    return Concat("", UnwrapOption(text));
+}
+
+func SelfMirLowerTryOperand(ref input: SelfMirRoutineInput, build: SelfMirRoutineBuild,
+    node_id: Int, row: Int, initializer: SemanticExpressionGraphView) -> SelfMirRoutineBuild {
+    let operand: Option<Int> = SemanticExpressionGraphLeftChild(initializer.graph, initializer.root_id);
+    if !IsSome(operand) { return SelfMirRoutineBuildError(build, "MIR try operand graph is missing"); }
+    let operand_graph: SemanticExpressionGraphView = SelfMirTryGraphView(input.analysis.expression_surfaces.expression_graph, UnwrapOption(operand));
+    let name: String = Concat("", input.tries.synthetic_names[row]);
+    let type_name: String = Concat("", input.tries.type_names[row]);
+    let operand_uses: Array<String> = SelfMirExpressionGraphUses(build, operand_graph);
+    build = SelfMirRoutineAddLocal(build, name, type_name, 1, SelfMirLocalRef("match-synthetic", node_id, 0));
+    let held: Option<Int> = SelfMirRoutineLocalIndex(build, name);
+    if !IsSome(held) { return SelfMirRoutineBuildError(build, "MIR try operand local is missing"); }
+    build = SelfMirRoutineAddMachineContactRows(build, operand_graph, input.machine_declaration, "");
+    if !build.ok { return build; }
+    build = SelfMirRoutineAddInstruction(build, "def", "ssa-def", SelfMirSsaName(name, 1), name, "",
+        SelfMirTryGraphText(operand_graph), type_name, "AST_LET_DECL", operand_uses);
+    build = SelfMirRoutineAttachLastPrimaryLocalRef(build, UnwrapOption(held));
+    build = SelfMirRoutineAttachLastAbiTypeName(build, type_name);
+    build = SelfMirRoutineAttachLastExpressionGraph(build, operand_graph, input.machine_declaration);
+    if !build.ok || input.tries.test_graph_root_ids[row] < 0 { return build; }
+
+    let failed: SemanticExpressionGraphView = SelfMirTryGraphView(input.analysis.expression_surfaces.expression_graph, input.tries.test_graph_root_ids[row]);
+    let failed_uses: Array<String> = SelfMirExpressionGraphUses(build, failed);
+    var condition: String = SelfMirTryGraphText(failed);
+    if IsOptionType(type_name) { condition = Concat("(", Concat(condition, ")")); }
+    build = SelfMirRoutineAddInstruction(build, "branch", "branch", "", "", "", condition, "", "AST_CALL", failed_uses);
+    build = SelfMirRoutineAttachLastExpressionGraph(build, failed, input.machine_declaration);
+    let entry: Int = build.current_block;
+    build = SelfMirRoutineAddBlock(build);
+    let exit_block: Int = SelfMirCfgBlockCount(build.cfg) - 1;
+    build = SelfMirRoutineAtBlock(build, exit_block);
+
+    let returned: SemanticExpressionGraphView = SelfMirTryGraphView(input.analysis.expression_surfaces.expression_graph, input.tries.exit_graph_root_ids[row]);
+    let returned_uses: Array<String> = SelfMirExpressionGraphUses(build, returned);
+    let returned_text: String = SelfMirTryGraphText(returned);
+    var returned_source: String = "AST_IDENTIFIER";
+    if StringContains(returned_text, "(") { returned_source = "AST_CALL"; }
+    build = SelfMirRoutineAddInstruction(build, "return", "return", "", "", "", returned_text, "",
+        returned_source, returned_uses);
+    build = SelfMirRoutineAttachLastAbiTypeName(build, input.tries.exit_type_names[row]);
+    build = SelfMirRoutineAttachLastExpressionGraph(build, returned, input.machine_declaration);
+    build = SelfMirRoutineTerminate(build);
+
+    build = SelfMirRoutineAddBlock(build);
+    let continuation: Int = SelfMirCfgBlockCount(build.cfg) - 1;
+    build = SelfMirRoutineSetSuccessors(build, entry, exit_block, continuation);
+    return SelfMirRoutineAtBlock(build, continuation);
+}

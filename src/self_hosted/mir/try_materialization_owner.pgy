@@ -1,0 +1,183 @@
+// `let x: T = F()?;` reads x out of the wrapper F yields, or leaves the
+// function with what F failed with. MIR says it with what it already has: a
+// local that holds the wrapper, a branch on its failure, a return, and the
+// read on the path that goes on. The three expressions no source graph
+// carries are appended here to the graph the routines name by node id.
+
+import "../semantic/ast_initializer_type_fact_owner.pgy";
+import "../semantic/ast_artifact_verdict_owner.pgy";
+import "../semantic/ast_expression/ast_expression_surface_query_owner.pgy";
+import "../semantic/wrapper_type_owner.pgy";
+
+struct SelfMirTryRows {
+    // The `let` each row stands for, in ascending order.
+    node_ids: Array<Int>;
+    type_names: Array<String>;
+    synthetic_names: Array<String>;
+    // -1 when the function returns no wrapper that can carry the failure: the
+    // read then stops the program.
+    test_graph_root_ids: Array<Int>;
+    exit_graph_root_ids: Array<Int>;
+    exit_type_names: Array<String>;
+    value_graph_root_ids: Array<Int>;
+}
+
+struct SelfMirTryGraphNodes {
+    first: Int;
+    kinds: Array<Int>;
+    texts: Array<String>;
+    lefts: Array<Int>;
+    rights: Array<Int>;
+    callees: Array<String>;
+}
+
+func SelfMirTryGraphNodeAdd(inout nodes: SelfMirTryGraphNodes, kind: Int, text: String,
+    left: Int, right: Int, callee: String) -> Int {
+    ArrayPush(nodes.kinds, kind);
+    ArrayPushOwnedString(nodes.texts, Concat("", text));
+    ArrayPush(nodes.lefts, left);
+    ArrayPush(nodes.rights, right);
+    ArrayPushOwnedString(nodes.callees, Concat("", callee));
+    return nodes.first + ArrayLength(nodes.kinds) - 1;
+}
+
+// `callee(name)`, or `outer(callee(name))`, in the parser's node order.
+func SelfMirTryGraphCall(inout nodes: SelfMirTryGraphNodes, outer: String, callee: String, name: String) -> Int {
+    var outer_call: Int = -1;
+    if outer != "" {
+        let outer_leaf: Int = SelfMirTryGraphNodeAdd(nodes, AstExpressionNodeLeaf(), outer, 0, 0, "");
+        outer_call = SelfMirTryGraphNodeAdd(nodes, AstExpressionNodeCall(), Concat(outer, "()"), outer_leaf, 0, outer);
+    }
+    let leaf: Int = SelfMirTryGraphNodeAdd(nodes, AstExpressionNodeLeaf(), callee, 0, 0, "");
+    let call: Int = SelfMirTryGraphNodeAdd(nodes, AstExpressionNodeCall(), Concat(callee, "()"), leaf, 0, callee);
+    let value: Int = SelfMirTryGraphNodeAdd(nodes, AstExpressionNodeLeaf(), name, 0, 0, "");
+    let text: String = Concat(callee, Concat("(", Concat(name, ")")));
+    let applied: Int = SelfMirTryGraphNodeAdd(nodes, AstExpressionNodeCallArgument(), text, call, value, "");
+    if outer == "" { return applied; }
+    return SelfMirTryGraphNodeAdd(nodes, AstExpressionNodeCallArgument(),
+        Concat(outer, Concat("(", Concat(text, ")"))), outer_call, applied, "");
+}
+
+func SelfMirTryRowsFromSemantic(ref analysis: SemanticAstArtifactAnalysis,
+    ref initializers: SemanticAstInitializerTypeFacts, inout nodes: SelfMirTryGraphNodes) -> SelfMirTryRows {
+    var node_ids: Array<Int> = [];
+    var type_names: Array<String> = [];
+    var synthetic_names: Array<String> = [];
+    var tests: Array<Int> = [];
+    var exits: Array<Int> = [];
+    var exit_types: Array<String> = [];
+    var values: Array<Int> = [];
+    var row: Int = 0;
+    while row < ArrayLength(initializers.node_ids) {
+        if initializers.try_operand_types[row] == "" { row = row + 1; continue; }
+        let operand: String = Concat("", initializers.try_operand_types[row]);
+        let returned: String = SemanticAstFunctionReturnTypeForNode(
+            analysis.signatures, analysis.local_bindings.function_node_ids[row]);
+        let name: String = Concat("__pgy_try_", ToString(ArrayLength(node_ids)));
+        var branch_root: Int = -1;
+        var exit_root: Int = -1;
+        var exit_type: String = "";
+        var read: String = "Unwrap";
+        if IsOptionType(operand) {
+            read = "UnwrapOption";
+            if IsOptionType(returned) {
+                let some: Int = SelfMirTryGraphCall(nodes, "", "IsSome", name);
+                branch_root = SelfMirTryGraphNodeAdd(nodes, AstExpressionNodeLogicalNot(),
+                    Concat("!IsSome(", Concat(name, ")")), some, 0, "");
+                exit_root = SelfMirTryGraphNodeAdd(nodes, AstExpressionNodeLeaf(), "None", 0, 0, "");
+                exit_type = "Option<Unknown>";
+            }
+        } else if IsResultType(returned) {
+            branch_root = SelfMirTryGraphCall(nodes, "", "IsErr", name);
+            if SemanticCanonicalTypeName(returned) == SemanticCanonicalTypeName(operand) {
+                exit_root = SelfMirTryGraphNodeAdd(nodes, AstExpressionNodeLeaf(), name, 0, 0, "");
+                exit_type = Concat("", operand);
+            } else {
+                exit_root = SelfMirTryGraphCall(nodes, "Err", "UnwrapErr", name);
+                let error: Option<String> = ResultMatchErrorTypeOpt(operand);
+                if IsSome(error) { exit_type = Concat("Result<Unknown, ", Concat(UnwrapOption(error), ">")); }
+            }
+        }
+        ArrayPush(node_ids, initializers.node_ids[row]);
+        ArrayPushOwnedString(type_names, operand);
+        ArrayPush(tests, branch_root);
+        ArrayPush(exits, exit_root);
+        ArrayPushOwnedString(exit_types, exit_type);
+        ArrayPush(values, SelfMirTryGraphCall(nodes, "", read, name));
+        ArrayPushOwnedString(synthetic_names, name);
+        row = row + 1;
+    }
+    return SelfMirTryRows(node_ids, type_names, synthetic_names, tests, exits, exit_types, values);
+}
+
+func SelfMirTryRowsReady(ref rows: SelfMirTryRows) -> Bool {
+    let count: Int = ArrayLength(rows.node_ids);
+    if ArrayLength(rows.type_names) != count || ArrayLength(rows.synthetic_names) != count ||
+        ArrayLength(rows.test_graph_root_ids) != count || ArrayLength(rows.exit_graph_root_ids) != count ||
+        ArrayLength(rows.exit_type_names) != count || ArrayLength(rows.value_graph_root_ids) != count { return false; }
+    var row: Int = 0;
+    while row < count {
+        let leaves: Bool = rows.test_graph_root_ids[row] >= 0;
+        if !IsSome(TryPayloadTypeOpt(rows.type_names[row])) || rows.synthetic_names[row] == "" ||
+            rows.value_graph_root_ids[row] < 0 || leaves != (rows.exit_graph_root_ids[row] >= 0) ||
+            leaves == (rows.exit_type_names[row] == "") ||
+            (row > 0 && rows.node_ids[row] <= rows.node_ids[row - 1]) { return false; }
+        row = row + 1;
+    }
+    return true;
+}
+
+// The surfaces with the appended nodes. The admitted graph keeps its own
+// storage: a program without `?` appends nothing and copies nothing.
+func SelfMirTrySurfaces(ref artifact: AstTreeArtifact, surfaces: SemanticAstExpressionSurfaceFacts,
+    ref nodes: SelfMirTryGraphNodes) -> SemanticAstExpressionSurfaceFacts {
+    var kinds: Array<Int> = Clone(surfaces.expression_graph.arena.topology.node_kinds);
+    var topology_texts: Array<String> = Clone(surfaces.expression_graph.arena.topology.node_texts);
+    var lefts: Array<Int> = Clone(surfaces.expression_graph.arena.topology.left_children);
+    var rights: Array<Int> = Clone(surfaces.expression_graph.arena.topology.right_children);
+    var texts: Array<String> = Clone(surfaces.expression_graph.arena.node_texts);
+    var target_kinds: Array<Int> = Clone(surfaces.expression_graph.arena.call_target_kinds);
+    var target_names: Array<String> = Clone(surfaces.expression_graph.arena.call_target_names);
+    var return_types: Array<String> = Clone(surfaces.expression_graph.arena.call_return_type_names);
+    var target_ids: Array<Int> = Clone(surfaces.expression_graph.arena.identities.call_target_syntax_ids);
+    var runtime_ids: Array<Int> = Clone(surfaces.expression_graph.arena.identities.runtime_call_abi_ids);
+    var binding_ids: Array<Int> = Clone(surfaces.expression_graph.arena.identities.binding_syntax_ids);
+    var binding_kinds: Array<Int> = Clone(surfaces.expression_graph.arena.identities.binding_kinds);
+    var binding_ordinals: Array<Int> = Clone(surfaces.expression_graph.arena.identities.binding_ordinals);
+    var places: Array<Int> = Clone(surfaces.expression_graph.arena.place_kinds);
+    var clone_kinds: Array<Int> = Clone(surfaces.expression_graph.arena.compiler_clone_kinds);
+    let clones_published: Bool = ArrayLength(clone_kinds) > 0;
+    var row: Int = 0;
+    while row < ArrayLength(nodes.kinds) {
+        ArrayPush(kinds, nodes.kinds[row]);
+        ArrayPushOwnedString(topology_texts, nodes.texts[row]);
+        ArrayPush(lefts, nodes.lefts[row]);
+        ArrayPush(rights, nodes.rights[row]);
+        ArrayPushOwnedString(texts, nodes.texts[row]);
+        if nodes.callees[row] == "" { ArrayPush(target_kinds, SemanticCallTargetNone()); }
+        else { ArrayPush(target_kinds, SemanticCallTargetDirect()); }
+        ArrayPushOwnedString(target_names, nodes.callees[row]);
+        ArrayPushOwnedString(return_types, "");
+        ArrayPush(target_ids, 0);
+        ArrayPush(runtime_ids, 0);
+        ArrayPush(binding_ids, 0);
+        ArrayPush(binding_kinds, SemanticExpressionBindingNone());
+        ArrayPush(binding_ordinals, SemanticExpressionBindingOrdinalAbsent());
+        ArrayPush(places, SemanticExpressionPlaceValue());
+        if clones_published { ArrayPush(clone_kinds, 0); }
+        row = row + 1;
+    }
+    let identities: SemanticExpressionIdentityRows = SemanticExpressionIdentityRows(
+        target_ids, runtime_ids, binding_ids, binding_kinds, binding_ordinals,
+        surfaces.expression_graph.arena.identities.builtin_argument_retention_calls,
+        surfaces.expression_graph.arena.identities.builtin_argument_retention_calls_sealed,
+        surfaces.expression_graph.arena.identities.builtin_argument_retention_call_sealed_count);
+    var arena: SemanticExpressionGraphArena = SemanticExpressionGraphArenaFromTopologyWithIdentities(
+        AstExpressionArena(kinds, topology_texts, lefts, rights), texts, target_kinds, target_names,
+        return_types, identities, places);
+    arena.compiler_clone_kinds = clone_kinds;
+    let graph: SemanticExpressionGraphFacts = SemanticExpressionGraphFacts(
+        SemanticExpressionGraphArenaReady(arena), surfaces.expression_graph.roots,
+        surfaces.expression_graph.has_roots, arena);
+    return SemanticAstExpressionSurfaceFactsWithGraph(artifact, surfaces, graph);
+}

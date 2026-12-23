@@ -1,0 +1,4 @@
+// prints got 4|9|none
+func Pick(x: Int) -> Option<Int> { if x == 3 { return None; } return Some(x); }
+func Both(x: Int, y: Int) -> Option<Int> { let a: Int = Pick(x)?; let text = Concat("got ", ToString(a)); let b: Int = Pick(y)?; Log(text); return Some(a + b); }
+func Main() -> Void { let a: Option<Int> = Both(4, 5); if IsSome(a) { Log(UnwrapOption(a)); } let b: Option<Int> = Both(4, 3); if !IsSome(b) { Log("none"); } }

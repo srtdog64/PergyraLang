@@ -77,6 +77,8 @@ func SemanticDiagnosticCodes() -> Array<String> {
         "generic_argument_type_invalid",
         "generic_constraint_unsatisfied",
         "let_type_mismatch",
+        "try_error_type_mismatch",
+        "try_placement_invalid",
         "return_type_mismatch",
         "never_function_fallthrough",
         "missing_return",
@@ -278,9 +280,10 @@ func SemanticDiagnosticOracleCode(code: String) -> String {
         code == "generic_argument_type_invalid" {
         return "PGY_SEM_INFER_GENERIC";
     }
-    if code == "let_type_mismatch" {
+    if code == "let_type_mismatch" || code == "try_error_type_mismatch" {
         return "PGY_SEM_TYPE_MISMATCH";
     }
+    if code == "try_placement_invalid" { return "PGY_SEM_TRY_PLACEMENT_INVALID"; }
     if code == "return_type_mismatch" {
         return "PGY_SEM_TYPE_MISMATCH";
     }

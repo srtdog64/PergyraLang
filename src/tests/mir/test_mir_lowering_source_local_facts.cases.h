@@ -24,7 +24,7 @@
         HIRProgram *hir = NULL;
         RIRProgram *rir = NULL;
         MIRProgram *mir = NULL;
-        bool ok = lower_mir_from_source(src, &hir, &rir, &mir);
+        bool ok = lower_mir_from_landed_source(src, &hir, &rir, &mir);
         EXPECT(ok && mir_validate(mir, NULL));
         for (size_t i = 0; ok && i < sizeof(names) / sizeof(names[0]); ++i) {
             const MIRRoutine *routine = find_mir_routine(
@@ -38,7 +38,7 @@
                 mir, "Nested", MIR_SCOPE_FUNCTION);
             const char *inner = nested != NULL
                 ? mir_routine_source_local_type_name(nested, "inner") : NULL;
-            EXPECT(inner != NULL && strcmp(inner, "Result<Int,Problem>") == 0);
+            EXPECT(inner != NULL && strcmp(inner, "Result<Int, Problem>") == 0);
         }
         mir_destroy(mir);
         rir_destroy(rir);

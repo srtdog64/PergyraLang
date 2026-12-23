@@ -74,6 +74,7 @@ PGY_RESULT_DEFINE(String, char*, PgyError)
 #define IsOk_Int(r)         ((r).tag == PgyResultOk)
 #define IsErr_Int(r)        ((r).tag == PgyResultErr)
 #define Unwrap_Int(r)       pgy_result_unwrap_Int(&(PgyResult_Int[1]){ (r) }[0])
+#define UnwrapErr_Int(r)      ((char*)pgy_result_unwrap_err_Int(&(PgyResult_Int[1]){ (r) }[0]))
 /* A function, so the result and the fallback are each evaluated once,
  * left to right, as for any call. */
 static inline int32_t UnwrapOr_Int(PgyResult_Int pgy_r, int32_t pgy_fallback)
@@ -86,6 +87,7 @@ static inline int32_t UnwrapOr_Int(PgyResult_Int pgy_r, int32_t pgy_fallback)
 #define IsOk_Bool(r)        ((r).tag == PgyResultOk)
 #define IsErr_Bool(r)       ((r).tag == PgyResultErr)
 #define Unwrap_Bool(r)      pgy_result_unwrap_Bool(&(PgyResult_Bool[1]){ (r) }[0])
+#define UnwrapErr_Bool(r)     ((char*)pgy_result_unwrap_err_Bool(&(PgyResult_Bool[1]){ (r) }[0]))
 static inline bool UnwrapOr_Bool(PgyResult_Bool pgy_r, bool pgy_fallback)
 {
     return pgy_r.tag == PgyResultOk ? pgy_r.ok : pgy_fallback;
@@ -96,6 +98,7 @@ static inline bool UnwrapOr_Bool(PgyResult_Bool pgy_r, bool pgy_fallback)
 #define IsOk_String(r)        ((r).tag == PgyResultOk)
 #define IsErr_String(r)       ((r).tag == PgyResultErr)
 #define Unwrap_String(r)      pgy_result_unwrap_String(&(PgyResult_String[1]){ (r) }[0])
+#define UnwrapErr_String(r)   ((char*)pgy_result_unwrap_err_String(&(PgyResult_String[1]){ (r) }[0]))
 static inline char* UnwrapOr_String(PgyResult_String pgy_r, char* pgy_fallback)
 {
     return pgy_r.tag == PgyResultOk ? pgy_r.ok : pgy_fallback;

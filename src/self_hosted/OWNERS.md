@@ -281,6 +281,9 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   callable binding contracts joined to explicit zone authority slots.
 - `src/self_hosted/semantic/ast_cancel_admission_owner.pgy` --
   cancellation admission from primitive/nominal payload ownership facts.
+- `src/self_hosted/semantic/ast_try_placement_verdict_owner.pgy` --
+  refusal of a `?` that is not the whole initializer of a let, or that
+  stands in a defer.
 - `src/self_hosted/semantic/ast_future_lifecycle_admission_owner.pgy` --
   structured source-flow completion obligations for affine future handles.
 - `src/self_hosted/semantic/ast_future_lifecycle_binding_owner.pgy` --
@@ -436,6 +439,9 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   owners; downstream consumers must not rescan function bodies.
 - `src/self_hosted/semantic/try_expression_fact_owner.pgy` -- canonical prefix,
   wrapped, and postfix try-expression shape and operand bounds.
+- `src/self_hosted/semantic/ast_expression/ast_expression_try_operand_type_owner.pgy`
+  -- the wrapper type under an initializer that is `F()?`, and the refusal of
+  an error type its function does not return.
 - `src/self_hosted/semantic/ast_initializer_type_fact_owner.pgy` -- artifact-
   native initializer expression type verdicts joined from signature, scope,
   local-binding, and parser expression-graph facts without source re-scanning
@@ -1711,6 +1717,12 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/mir/routine_statement_owner.pgy` -- graph-owned
   Log/bare-call/Exit lowering plus the explicitly bounded collection-mutation
   bridge pending complete target/value/auxiliary owner lanes.
+- `src/self_hosted/mir/try_materialization_owner.pgy`
+  -- the rows and the expression nodes of every `let x: T = F()?;`: the local
+  that holds the wrapper, the test of its failure, the value the exit returns
+  and the read on the path that goes on.
+- `src/self_hosted/mir/routine_try_owner.pgy`
+  -- lowers that operand and its failure exit in front of the `let`.
 - `src/self_hosted/mir/routine_let_owner.pgy` -- semantic initializer row to
   MIR local declaration and SSA definition lowering.
 - `src/self_hosted/mir/routine_destructure_owner.pgy` -- aligned semantic

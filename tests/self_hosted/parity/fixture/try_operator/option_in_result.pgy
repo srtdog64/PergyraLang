@@ -1,0 +1,5 @@
+// prints true
+// stops Option unwrap on None value
+func F(n: Int) -> Option<Int> { if n < 0 { return None; } return Some(n); }
+func G(n: Int) -> Result<Int, String> { let x: Int = F(n)?; return Ok(x); }
+func Main() -> Void { Log(IsOk(G(1))); Log(IsOk(G(-1))); }

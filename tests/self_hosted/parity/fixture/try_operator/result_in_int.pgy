@@ -1,0 +1,5 @@
+// prints 2
+// stops Result unwrap on Err value
+func F(n: Int) -> Result<Int, String> { if n < 0 { return Err("neg"); } return Ok(n); }
+func G(n: Int) -> Int { let x: Int = F(n)?; return x + 1; }
+func Main() -> Void { Log(G(1)); Log(G(-1)); }

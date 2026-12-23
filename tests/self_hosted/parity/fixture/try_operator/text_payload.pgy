@@ -1,0 +1,15 @@
+// prints h12v12|3|neg-3
+// leaves 10/2
+func F(n: Int) -> Result<String, String> { if n < 0 { return Err(Concat("neg", ToString(n))); } return Ok(Concat("v", ToString(n))); }
+func G(n: Int) -> Result<Int, String> {
+    let head: String = Concat("h", ToString(n));
+    let x: String = F(n)?;
+    Log(Concat(head, x));
+    return Ok(StringLength(x));
+}
+func Main() -> Void {
+    let a: Result<Int, String> = G(12);
+    Log(Unwrap(a));
+    let b: Result<Int, String> = G(-3);
+    Log(UnwrapErr(b));
+}

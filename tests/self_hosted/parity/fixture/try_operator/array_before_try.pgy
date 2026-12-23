@@ -1,0 +1,4 @@
+// prints 11|none
+func Pick(x: Int) -> Option<Int> { if x == 3 { return None; } return Some(x); }
+func Doubled(x: Int) -> Option<Int> { var rows: Array<Int> = [x, x + 1]; ArrayPush(rows, 9); let found: Int = Pick(x)?; return Some(found * 2 + ArrayLength(rows)); }
+func Main() -> Void { let a: Option<Int> = Doubled(4); if IsSome(a) { Log(UnwrapOption(a)); } let b: Option<Int> = Doubled(3); if !IsSome(b) { Log("none"); } }

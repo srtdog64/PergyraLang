@@ -167,8 +167,6 @@ mir_json_unary_graph_kind(PgyTokenType type)
         return "logical_not";
     if (type == TOKEN_MINUS)
         return "negate";
-    if (type == TOKEN_QUESTION)
-        return "try";
     return NULL;
 }
 

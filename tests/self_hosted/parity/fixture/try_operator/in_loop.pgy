@@ -1,0 +1,15 @@
+// prints i0|i1|i2|30|i0|i1|i2|big
+func F(n: Int) -> Result<Int, String> { if n > 2 { return Err("big"); } return Ok(n * 10); }
+func Sum(limit: Int) -> Result<Int, String> {
+    var total: Int = 0;
+    var i: Int = 0;
+    while i < limit {
+        let label: String = Concat("i", ToString(i));
+        let v: Int = F(i)?;
+        total = total + v;
+        Log(label);
+        i = i + 1;
+    }
+    return Ok(total);
+}
+func Main() -> Void { Log(Unwrap(Sum(3))); Log(UnwrapErr(Sum(5))); }

@@ -28,6 +28,9 @@ typedef struct {
     size_t collect_count;
     ASTNode **collected;
     size_t collected_count, collected_capacity;
+    /* Called on each node before its children, which it may replace. */
+    void (*visit)(ASTNode *node, void *context);
+    void *visit_context;
 } AstIdentityState;
 
 void

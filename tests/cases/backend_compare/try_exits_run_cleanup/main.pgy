@@ -1,0 +1,87 @@
+// The exit of a `?` is a return of its function: deferred statements run and
+// `inout` values are written back, as at a return the program spells out.
+enum Fault { Missing, TooBig(limit: Int) }
+
+func Check(n: Int) -> Result<Int, Fault> {
+    if n < 0 { return Err(Missing); }
+    if n > 9 { return Err(TooBig(9)); }
+    return Ok(n);
+}
+
+func Pick(n: Int) -> Option<Int> {
+    if n < 0 { return None(); }
+    return Some(n);
+}
+
+func Parse(n: Int) -> Result<Int> {
+    if n < 0 { return Err("negative"); }
+    return Ok(n);
+}
+
+func WithDefer(n: Int) -> Result<Int, Fault> {
+    defer {
+        Log("deferred");
+    }
+    let value: Int = Check(n)?;
+    Log(value);
+    return Ok(value + 1);
+}
+
+func CountCalls(inout calls: Int, n: Int) -> Option<Int> {
+    calls = calls + 1;
+    let value: Int = Pick(n)?;
+    calls = calls + 10;
+    return Some(value);
+}
+
+func InMatchArm(n: Int) -> Option<Int> {
+    match Pick(n) {
+        case Some(first):
+            let second: Int = Pick(first - 5)?;
+            return Some(second);
+        case None:
+            return Some(100);
+    }
+}
+
+func InLoop(limit: Int) -> Option<Int> {
+    var total: Int = 0;
+    var i: Int = 0;
+    while i < limit {
+        let step: Int = Pick(3 - i)?;
+        total = total + step;
+        i = i + 1;
+    }
+    return Some(total);
+}
+
+func ShowOption(value: Option<Int>) -> Void {
+    if IsSome(value) { Log(UnwrapOption(value)); } else { Log("none"); }
+}
+
+func ShowResult(value: Result<Int, Fault>) -> Void {
+    match value {
+        case Ok(n): Log(n);
+        case Err(fault):
+            match fault {
+                case Missing: Log("missing");
+                case TooBig(limit): Log(limit);
+            }
+    }
+}
+
+func Main() -> Void {
+    ShowResult(WithDefer(4));
+    ShowResult(WithDefer(-1));
+    ShowResult(WithDefer(12));
+    var calls: Int = 0;
+    ShowOption(CountCalls(calls, 5));
+    ShowOption(CountCalls(calls, -5));
+    Log(calls);
+    ShowOption(InMatchArm(7));
+    ShowOption(InMatchArm(2));
+    ShowOption(InMatchArm(-2));
+    ShowOption(InLoop(3));
+    ShowOption(InLoop(6));
+    Log(UnwrapErr(Parse(-3)));
+}

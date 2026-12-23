@@ -1,0 +1,4 @@
+// unproduced try_placement_invalid
+func F(x: Int) -> Option<Int> { Log(x); if x > 3 { return None(); } return Some(x); }
+func Q(x: Int) -> Option<Int> { var y: Int = 0; y = F(x)?; return Some(y); }
+func Main() -> Void { Log(IsSome(Q(2))); Log(IsSome(Q(5))); }

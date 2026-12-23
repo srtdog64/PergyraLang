@@ -12,6 +12,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "../parser/ast.h"
+#include "../parser/ast_try_let_lowering.h"
 #include "../common/arena.h"
 #include "diagnostic_types.h"
 #include "type_system.h"
@@ -144,6 +145,9 @@ struct SemanticContext
     size_t       owned_string_array_push_candidate_capacity;
     uint32_t    *loan_copy_landing_selected; /* getter calls whose result a next analysis clones */
     size_t       loan_copy_landing_selected_count, loan_copy_landing_selected_capacity;
+    AstTryRow   *try_rows; /* each checked `?` and its exit */
+    size_t       try_row_count, try_row_capacity;
+    const ASTNode *try_let_initializer; /* the `?` a let is binding */
     bool         loan_copy_landing_has_deferred_error;
     bool         loan_copy_landing_emitting_deferred;
     size_t       loan_copy_landing_tail_diagnostic_revision;

@@ -96,6 +96,7 @@ if [[ "$PGY_CI_PUSH_LINUX_RUN_CORE" == "1" ]]; then
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_inout_call_fill_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_compiler_source_shape_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_tagged_value_owner.sh'
+    run 'bash tests/self_hosted/parity/direct_mir/direct_mir_try_operator_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_general_route_defer_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_general_route_log_stderr_order_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_general_route_observed_record_release_owner.sh'

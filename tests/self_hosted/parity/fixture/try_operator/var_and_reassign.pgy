@@ -1,0 +1,4 @@
+// prints 6|false
+func F(n: Int) -> Option<Int> { if n > 2 { return None; } return Some(n); }
+func G(n: Int) -> Option<Int> { var x: Int = F(n)?; x = x + 5; return Some(x); }
+func Main() -> Void { Log(UnwrapOption(G(1))); Log(IsSome(G(5))); }

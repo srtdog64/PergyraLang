@@ -4,6 +4,7 @@
 # Each fixture says what it does in its first lines:
 #   // prints A|B       its stdout, one line per part, as native prints it
 #   // reads A|B        its stdin, one line per part (empty if absent)
+#   // stops TEXT       after printing, it aborts with TEXT on stderr
 #   // leaves N/M       bytes and allocations it does not free (none if absent)
 #   // refused TEXT     both routes refuse it with TEXT and write no artifact
 #   // unproduced TEXT  the source checks refuse it with TEXT and write no MIR
@@ -52,7 +53,8 @@ refused() { # refused NAME TEXT
 }
 
 runs() { # runs NAME PRINTS LEAVES
-    local name="$1" backend status left want="$3"
+    local name="$1" backend status left want="$3" stops ends=0
+    stops="$(says "$name" stops)"; [[ -z "$stops" ]] || ends=134
     printf '%s\n' "$2" | tr '|' '\n' >"$WORK_DIR/$name.expected"
     says "$name" reads | tr '|' '\n' >"$WORK_DIR/$name.stdin"
     for backend in c llvm; do
@@ -75,8 +77,10 @@ runs() { # runs NAME PRINTS LEAVES
         status=0
         ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 LSAN_OPTIONS=use_stacks=0:use_registers=0:exitcode=0 \
             "$WORK_DIR/$name-$backend.exe" <"$WORK_DIR/$name.stdin" >"$WORK_DIR/$name.$backend.raw" 2>"$WORK_DIR/$name.$backend.err" || status=$?
-        [[ "$status" == 0 ]] && ! grep -Eq 'ERROR: AddressSanitizer|runtime error:' "$WORK_DIR/$name.$backend.err" ||
-            { cat "$WORK_DIR/$name.$backend.err" >&2; fail "$name: $backend run failed with status $status"; }
+        [[ "$status" == "$ends" ]] && ! grep -Eq 'ERROR: AddressSanitizer|runtime error:' "$WORK_DIR/$name.$backend.err" ||
+            { cat "$WORK_DIR/$name.$backend.err" >&2; fail "$name: $backend run ended with status $status, not $ends"; }
+        [[ -z "$stops" ]] || grep -Fq "$stops" "$WORK_DIR/$name.$backend.err" ||
+            { cat "$WORK_DIR/$name.$backend.err" >&2; fail "$name: $backend stopped for another reason"; }
         tr -d '\r' <"$WORK_DIR/$name.$backend.raw" | cmp -s "$WORK_DIR/$name.expected" - ||
             { cat "$WORK_DIR/$name.$backend.raw" >&2; fail "$name: $backend printed other output"; }
         left="$(sed -n -E 's,^SUMMARY: AddressSanitizer: ([0-9]+) byte\(s\) leaked in ([0-9]+) allocation\(s\)\.$,\1/\2,p' \

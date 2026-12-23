@@ -203,7 +203,7 @@ for leg in native-c native-llvm default-c; do
     [[ ! -e "$ROOT_DIR/$out_rel" ]] ||
         fail "$leg left a binary for the mismatched try error type"
 done
-grep -Fq "try expression error type does not match the function's Result error type" \
+grep -Fq "Code: try_error_type_mismatch" \
     "$ROOT_DIR/$WORK_REL/try-error-mismatch-default-c.exe.log" ||
     { cat "$ROOT_DIR/$WORK_REL/try-error-mismatch-default-c.exe.log" >&2
       fail "default-c mismatched try error type lost its refusal"; }

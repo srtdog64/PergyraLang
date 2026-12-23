@@ -80,6 +80,7 @@ type_check_let_decl(ASTNode *node, SemanticContext *ctx)
      * by the spawn checker before it descends into the spawned call. */
     if (init != NULL && init->type == AST_SPAWN_EXPR)
         ctx->spawn_handle_use = SEMANTIC_SPAWN_HANDLE_BINDING;
+    ctx->try_let_initializer = init;
 
     /* Normal variable declaration with type inference */
     if (init != NULL && init->type == AST_LAMBDA_EXPR && ann != NULL) {

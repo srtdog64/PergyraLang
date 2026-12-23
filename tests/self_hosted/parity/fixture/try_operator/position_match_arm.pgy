@@ -1,0 +1,12 @@
+// prints 2|3|true|5|true
+func F(x: Int) -> Option<Int> { Log(x); if x > 3 { return None(); } return Some(x); }
+func Q(x: Int) -> Option<Int> {
+    match F(x) {
+        case Some(v):
+            let w: Int = F(v + 1)?;
+            return Some(w);
+        case None:
+            return Some(9);
+    }
+}
+func Main() -> Void { Log(IsSome(Q(2))); Log(IsSome(Q(5))); }

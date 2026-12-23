@@ -1,0 +1,7 @@
+// prints 12|false|3
+func Next(inout at: Int, limit: Int) -> Option<Int> { if at >= limit { return None; } at = at + 1; return Some(at); }
+func Pair(inout at: Int, limit: Int) -> Option<Int> { let a: Int = Next(at, limit)?; let b: Int = Next(at, limit)?; return Some(a * 10 + b); }
+func Main() -> Void {
+    var at: Int = 0;
+    Log(UnwrapOption(Pair(at, 3))); Log(IsSome(Pair(at, 3))); Log(at);
+}

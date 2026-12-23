@@ -562,6 +562,13 @@ shape no longer compiles and the advisory had nothing left to report.
 - **Reason**: loop control needs an enclosing loop for scope; unknown labels cannot be resolved.
 - **Fix**: move the statement inside a loop, or fix the label to match an enclosing labeled loop.
 
+#### `PGY_SEM_TRY_PLACEMENT_INVALID`
+
+`?` written somewhere other than the whole initializer of a `let`, or inside a `defer`.
+
+- **Reason**: `?` may leave its function. In the middle of an expression, values computed before it would be lost, and a `defer` runs after the function has already chosen its result.
+- **Fix**: bind it first, `let value: T = result?;`, and use the name. In a `defer`, test the wrapper with `IsOk`, `IsSome` or `match`.
+
 #### `PGY_SEM_TRANSACTION_CONTROL_INVALID`
 
 `fail` used outside a `transaction { ... }` block. A `fail` statement is the

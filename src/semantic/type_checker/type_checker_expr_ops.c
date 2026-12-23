@@ -360,6 +360,82 @@ type_check_try_error_type(ASTNode *expr, Type *operand, SemanticContext *ctx)
         type_name_or_unknown(operand_error));
 }
 
+/* The exit is a return in front of the let. Anywhere else the values an
+ * expression had already computed would be lost, and a defer runs after the
+ * function has chosen its result. */
+static bool
+type_check_try_placement(ASTNode *expr, SemanticContext *ctx)
+{
+    ASTNode *site = ast_unary_operand(expr) != NULL
+        ? ast_unary_operand(expr) : expr;
+
+    if (ctx->inferring_return
+        || (expr == ctx->try_let_initializer && !ctx->in_defer_cleanup))
+        return true;
+    semantic_error_with_hints(ctx, PGY_CODE_SEM_TRY_PLACEMENT_INVALID,
+        PGY_CAUSE_TRY_PLACEMENT, PGY_FIX_BIND_TRY_IN_LET, site,
+        ctx->in_defer_cleanup
+            ? "'?' cannot leave a function from its defer; test the value there"
+            : "'?' must be the whole initializer of a let; write 'let value = result?;' and use the name");
+    return false;
+}
+
+static AstTryExit
+try_exit_for(Type *operand, Type *returned)
+{
+    if (returned == NULL)
+        return AST_TRY_EXIT_PANIC;
+    if (type_is_constructed_named(operand, "Option"))
+        return type_is_constructed_named(returned, "Option")
+            ? AST_TRY_EXIT_NONE : AST_TRY_EXIT_PANIC;
+    if (!type_is_constructed_named(returned, "Result"))
+        return AST_TRY_EXIT_PANIC;
+    return type_equals(operand, returned)
+        ? AST_TRY_EXIT_SAME_RESULT : AST_TRY_EXIT_REBUILT_ERROR;
+}
+
+/* Keeps one row per `?`. A generic body is checked once per instance: where
+ * only some return the operand's own type, rebuilding the error fits all. */
+static void
+type_check_try_record(ASTNode *expr, Type *operand, SemanticContext *ctx)
+{
+    uint32_t node_id = ast_node_stable_id(expr);
+    bool is_option = type_is_constructed_named(operand, "Option");
+    AstTryExit exit = try_exit_for(operand,
+        expr_ops_normalize_type(ctx->current_return));
+
+    if (ctx->inferring_return || node_id == 0)
+        return;
+    for (size_t i = 0; i < ctx->try_row_count; i++) {
+        AstTryRow *row = &ctx->try_rows[i];
+        if (row->node_id != node_id)
+            continue;
+        if (row->is_option == is_option && row->exit == exit)
+            return;
+        if (row->is_option || is_option || row->exit == AST_TRY_EXIT_PANIC
+            || exit == AST_TRY_EXIT_PANIC) {
+            semantic_error(ctx, expr,
+                "'?' leaves its function in more than one way");
+            return;
+        }
+        row->exit = AST_TRY_EXIT_REBUILT_ERROR;
+        return;
+    }
+    if (ctx->try_row_count == ctx->try_row_capacity) {
+        size_t capacity = ctx->try_row_capacity == 0
+            ? 8 : ctx->try_row_capacity * 2;
+        AstTryRow *grown = realloc(ctx->try_rows, capacity * sizeof(*grown));
+        if (grown == NULL) {
+            semantic_error(ctx, expr, "Out of memory while recording a '?'");
+            return;
+        }
+        ctx->try_rows = grown;
+        ctx->try_row_capacity = capacity;
+    }
+    ctx->try_rows[ctx->try_row_count++] = (AstTryRow){
+        .node_id = node_id, .is_option = is_option, .exit = exit };
+}
+
 Type *
 type_check_unary(ASTNode *expr, SemanticContext *ctx)
 {
@@ -424,7 +500,10 @@ type_check_unary(ASTNode *expr, SemanticContext *ctx)
                 type_name_or_unknown(operand));
             return TYPE_UNKNOWN;
         }
-        type_check_try_error_type(expr, operand, ctx);
+        if (type_check_try_placement(expr, ctx)) {
+            type_check_try_error_type(expr, operand, ctx);
+            type_check_try_record(expr, operand, ctx);
+        }
         return expr_ops_normalize_type(type_get_constructed_arg(operand, 0));
     }
 

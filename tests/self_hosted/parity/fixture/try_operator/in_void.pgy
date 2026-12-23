@@ -1,0 +1,4 @@
+// prints 1
+// stops Option unwrap on None value
+func F(n: Int) -> Option<Int> { if n < 0 { return None; } return Some(n); }
+func Main() -> Void { let x: Int = F(1)?; Log(x); let y: Int = F(-1)?; Log(y); }

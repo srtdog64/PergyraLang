@@ -66,7 +66,7 @@ static bool stdlib_variant_relation_type_ready(const Type *type)
     return true;
 }
 
-/* Records the checker's type for the call's value (Some, UnwrapOption) so
+/* Records the checker's type for the call's value (Some and the unwraps) so
  * backends and MIR read it instead of re-deriving it. */
 static void
 stdlib_variant_seal_value_type(ASTNode *expr, const Type *type,
@@ -77,6 +77,17 @@ stdlib_variant_seal_value_type(ASTNode *expr, const Type *type,
     if (!ast_call_set_semantic_value_type_name_copy(expr, type->name))
         semantic_error(ctx, expr,
             "Out of memory while recording the call's value type");
+}
+
+/* The type a Result unwrap yields: the operand's payload or its error. */
+static Type *
+stdlib_variant_result_side(ASTNode *expr, Type *side, SemanticContext *ctx)
+{
+    Type *value = stdlib_variant_normalize_type(side);
+
+    if (value != TYPE_UNKNOWN)
+        stdlib_variant_seal_value_type(expr, value, ctx);
+    return value;
 }
 
 static StdlibVariantBuiltinKind
@@ -210,11 +221,12 @@ type_check_stdlib_variant_builtin_call(ASTNode *expr, const char *name,
         rt = stdlib_variant_normalize_type(
             type_check_expression(ast_call_argument(expr, 0), ctx));
         if (type_is_constructed_named(rt, "Result"))
-            return stdlib_variant_normalize_type(type_get_constructed_arg(rt, 0));
+            return stdlib_variant_result_side(expr,
+                type_get_constructed_arg(rt, 0), ctx);
         return TYPE_UNKNOWN;
     }
     case STDLIB_VARIANT_UNWRAP_ERR: {
-        /* The error payload needs a declared E; Result<T> names none. */
+        /* Result<T> names no error type: its Err carries a message. */
         Type *rt;
         if (!check_call_arity(expr, 1, name, ctx))
             return TYPE_UNKNOWN;
@@ -222,11 +234,15 @@ type_check_stdlib_variant_builtin_call(ASTNode *expr, const char *name,
             type_check_expression(ast_call_argument(expr, 0), ctx));
         if (type_is_constructed_named(rt, "Result")
             && type_constructed_arg_count(rt) == 2)
-            return stdlib_variant_normalize_type(type_get_constructed_arg(rt, 1));
+            return stdlib_variant_result_side(expr,
+                type_get_constructed_arg(rt, 1), ctx);
+        if (type_is_constructed_named(rt, "Result")
+            && type_constructed_arg_count(rt) == 1)
+            return stdlib_variant_result_side(expr, TYPE_STRING, ctx);
         semantic_error_with_hints(ctx, PGY_CODE_SEM_BUILTIN_ARGS_INVALID,
             PGY_CAUSE_BUILTIN_SIGNATURE_MISMATCH,
             PGY_FIX_MATCH_BUILTIN_SIGNATURE, ast_call_argument(expr, 0),
-            "UnwrapErr requires Result<T, E>, got '%s'",
+            "UnwrapErr requires a Result, got '%s'",
             type_name_or_unknown(rt));
         return TYPE_UNKNOWN;
     }
@@ -238,7 +254,8 @@ type_check_stdlib_variant_builtin_call(ASTNode *expr, const char *name,
             type_check_expression(ast_call_argument(expr, 0), ctx));
         type_check_expression(ast_call_argument(expr, 1), ctx);
         if (type_is_constructed_named(rt, "Result"))
-            return stdlib_variant_normalize_type(type_get_constructed_arg(rt, 0));
+            return stdlib_variant_result_side(expr,
+                type_get_constructed_arg(rt, 0), ctx);
         return TYPE_UNKNOWN;
     }
     default:

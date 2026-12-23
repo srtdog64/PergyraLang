@@ -1,0 +1,16 @@
+// prints r4|5|true
+// leaves 35/2
+struct Rows { names: Array<String>; n: Int; }
+enum Fault { Low, High }
+func Make(n: Int) -> Result<Rows, Fault> {
+    if n < 0 { return Err(Low); }
+    var names: Array<String> = [];
+    ArrayPushOwnedString(names, Concat("r", ToString(n)));
+    return Ok(Rows(names, n));
+}
+func Use(n: Int) -> Result<Int, Fault> {
+    let rows: Rows = Make(n)?;
+    Log(rows.names[0]);
+    return Ok(rows.n + ArrayLength(rows.names));
+}
+func Main() -> Void { Log(Unwrap(Use(4))); Log(IsErr(Use(-1))); }

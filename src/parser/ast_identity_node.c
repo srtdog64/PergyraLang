@@ -11,6 +11,8 @@ ast_assign_node(ASTNode *node, AstIdentityState *next_id)
         return;
     if (next_id->collect_ids != NULL)
         ast_collect_listed(next_id, node);
+    if (next_id->visit != NULL)
+        next_id->visit(node, next_id->visit_context);
 
     switch (node->type) {
     case AST_PROGRAM:

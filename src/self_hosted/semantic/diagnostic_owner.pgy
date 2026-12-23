@@ -100,6 +100,8 @@ func SemanticReason(code: String) -> String {
     if code == "generic_argument_count_mismatch" { return "explicit generic argument count does not match the callable generic parameters"; }
     if code == "generic_argument_type_invalid" { return "explicit generic argument is missing or malformed"; }
     if code == "let_type_mismatch" { return "let initializer type does not match the declared local type"; }
+    if code == "try_error_type_mismatch" { return "'?' cannot return the operand's error from a function with another error type"; }
+    if code == "try_placement_invalid" { return "'?' must be the whole initializer of a let outside a defer"; }
     if code == "return_type_mismatch" { return "return expression type does not match the function return type"; }
     if code == "condition_not_bool" { return "branch condition must be Bool"; }
     if code == "assign_type_mismatch" { return "assigned expression type does not match the local type"; }
@@ -160,9 +162,7 @@ func SemanticReason(code: String) -> String {
         return "destructure initializer does not provide the required array element";
     }
     if code == "intent_signature_invalid" { return "intent signature facts are incomplete or ambiguous"; }
-    if code == "parse_syntax" {
-        return "source syntax is incomplete or malformed";
-    }
+    if code == "parse_syntax" { return "source syntax is incomplete or malformed"; }
     if code == "unregistered_diagnostic_code" {
         return "semantic diagnostic code is not registered in the code owner";
     }
@@ -246,6 +246,8 @@ func SemanticFix(code: String) -> String {
     if code == "generic_argument_count_mismatch" { return "pass one explicit type argument for each generic parameter"; }
     if code == "generic_argument_type_invalid" { return "replace the malformed generic argument with a concrete type"; }
     if code == "let_type_mismatch" { return "change the initializer or the declared local type"; }
+    if code == "try_error_type_mismatch" { return "declare the function's Result with the operand's error type, or match the operand"; }
+    if code == "try_placement_invalid" { return "write 'let value = result?;' first and use the name"; }
     if code == "return_type_mismatch" { return "return the declared function result type"; }
     if code == "condition_not_bool" {
         return "use a Bool expression for the condition";

@@ -68,7 +68,7 @@ func CodegenExpressionCallTypeFromGraph(
             graph, call.argument_nodes[0], env
         );
         if !IsSome(wrapped_error) { return None; }
-        return ResultErrorTypeOpt(UnwrapOption(wrapped_error));
+        return ResultMatchErrorTypeOpt(UnwrapOption(wrapped_error));
     }
     if SemanticBuiltinReturnDependsOnArguments(source_name) {
         var argument_types: Array<String> = [];

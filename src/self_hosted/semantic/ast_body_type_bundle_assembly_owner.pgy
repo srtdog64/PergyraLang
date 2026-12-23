@@ -37,6 +37,7 @@ import "ast_action_contract_admission_owner.pgy";
 import "ast_slot_release_admission_owner.pgy";
 import "ast_borrowed_handle_escape_owner.pgy";
 import "ast_cancel_admission_owner.pgy";
+import "ast_try_placement_verdict_owner.pgy";
 import "ast_unsafe_block_admission_owner.pgy";
 import "ast_enum_payload_variant_provenance_verdict_owner.pgy";
 import "ast_capability_fact_owner.pgy";
@@ -300,9 +301,8 @@ func SemanticAstBodyTypeBundleFromAdmittedAnalysisObservedWithIdentityPolicy(
         statement_types, resolved_leaf_types, generic_specializations,
         call_roots, exhaustive_match_nodes, occurrence_order,
         require_source_body_flow);
-    if verdict.ok {
-        verdict = SemanticAstCancelAdmissionFromFacts(artifact, analysis, initializer_types, iteration_types, function_tables);
-    }
+    if verdict.ok { verdict = SemanticAstTryPlacementVerdict(artifact, analysis); }
+    if verdict.ok { verdict = SemanticAstCancelAdmissionFromFacts(artifact, analysis, initializer_types, iteration_types, function_tables); }
     if verdict.ok { verdict = SemanticAstUnsafeBlockAdmissionFromStatements(artifact, analysis.statements); }
     if verdict.ok {
         verdict = SemanticAstFutureLifecycleAdmissionFromFacts(artifact, analysis.signatures, analysis.constructors,

@@ -1,0 +1,11 @@
+// prints negative|no name|name
+func Parse(n: Int) -> Result<Int> { if n < 0 { return Err("negative"); } return Ok(n); }
+func Name(n: Int) -> Result<String> { if n < 0 { return Err("no name"); } return Ok("name"); }
+func Main() -> Void {
+    let r: Result<Int> = Parse(0 - 1);
+    if IsErr(r) { Log(UnwrapErr(r)); }
+    let s: Result<String> = Name(0 - 1);
+    let text: String = UnwrapErr(s);
+    Log(text);
+    Log(Unwrap(Name(1)));
+}

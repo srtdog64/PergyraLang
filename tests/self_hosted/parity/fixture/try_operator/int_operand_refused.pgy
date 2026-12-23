@@ -1,0 +1,3 @@
+// unproduced builtin_arg_type_mismatch
+func G(n: Int) -> Option<Int> { let x: Int = n?; return Some(x); }
+func Main() -> Void { Log(IsSome(G(1))); }

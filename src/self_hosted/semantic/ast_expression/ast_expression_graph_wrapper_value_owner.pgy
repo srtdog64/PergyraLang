@@ -251,7 +251,7 @@ func SemanticExpressionGraphWrapperValueFactFromGraph(
         return SemanticExpressionGraphWrapperOk(UnwrapOption(result_payload));
     }
     if name == "UnwrapErr" {
-        let result_error: Option<String> = ResultErrorTypeOpt(wrapped);
+        let result_error: Option<String> = ResultMatchErrorTypeOpt(wrapped);
         if !IsSome(result_error) {
             return SemanticWrapperBuiltinTypeMismatch(
                 name, "Result<T, E>", wrapped

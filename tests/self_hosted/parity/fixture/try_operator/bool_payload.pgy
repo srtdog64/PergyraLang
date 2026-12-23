@@ -1,0 +1,4 @@
+// prints true|none
+func Find(x: Int) -> Option<Bool> { if x == 3 { return None; } return Some(x > 4); }
+func Name(x: Int) -> Option<Bool> { let found: Bool = Find(x)?; return Some(!found); }
+func Main() -> Void { let a: Option<Bool> = Name(4); if IsSome(a) { Log(ToString(UnwrapOption(a))); } let b: Option<Bool> = Name(3); if !IsSome(b) { Log("none"); } }

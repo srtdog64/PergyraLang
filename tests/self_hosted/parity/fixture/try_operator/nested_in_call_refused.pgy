@@ -1,0 +1,4 @@
+// unproduced try_placement_invalid
+func F(n: Int) -> Option<Int> { if n > 2 { return None; } return Some(n); }
+func G(n: Int) -> Option<Int> { return Some(F(n)? + 1); }
+func Main() -> Void { Log(IsSome(G(1))); }

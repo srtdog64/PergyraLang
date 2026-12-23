@@ -1,0 +1,39 @@
+// The operand of an initializer that is `F()?`: the wrapper it yields and
+// whether its error may leave the function the `?` stands in.
+import "ast_expression_graph_enum_scalar_type_owner.pgy";
+import "../wrapper_type_owner.pgy";
+
+// "" when the initializer is no `?`.
+func SemanticExpressionGraphTryOperandTypeName(
+    ref graph: SemanticExpressionGraphFacts,
+    root_id: Int,
+    ref constructors: SemanticAstNominalConstructorFacts,
+    ref enum_facts: SemanticAstEnumFacts,
+    names: Array<String>,
+    types: Array<String>,
+    ref function_names: SemanticCallableNameTable,
+    ref function_returns: Array<String>
+) -> String {
+    let kind: Option<Int> = SemanticExpressionGraphNodeKind(graph, root_id);
+    if !IsSome(kind) || UnwrapOption(kind) != AstExpressionNodeTry() { return ""; }
+    let operand: Option<Int> = SemanticExpressionGraphLeftChild(graph, root_id);
+    if !IsSome(operand) { return "Unknown"; }
+    let payload: Option<String> = SemanticExpressionGraphEnumPayloadScalarTypeName(
+        graph, UnwrapOption(operand), constructors, enum_facts, names, types,
+        function_names, function_returns);
+    if IsSome(payload) { return Concat("", UnwrapOption(payload)); }
+    return SemanticExpressionGraphScalarTypeName(
+        graph, UnwrapOption(operand), constructors, names, types,
+        function_names, function_returns, enum_facts.value_scope);
+}
+
+// `?` returns the operand's error unchanged, so a function that returns a
+// Result must name the same error type.
+func SemanticTryErrorTypeMismatch(operand_type: String, return_type: String) -> Bool {
+    let operand: Option<String> = ResultMatchErrorTypeOpt(operand_type);
+    let returned: Option<String> = ResultMatchErrorTypeOpt(return_type);
+    if !IsSome(operand) || !IsSome(returned) { return false; }
+    let operand_error: String = SemanticCanonicalTypeName(UnwrapOption(operand));
+    let returned_error: String = SemanticCanonicalTypeName(UnwrapOption(returned));
+    return operand_error != "Unknown" && returned_error != "Unknown" && operand_error != returned_error;
+}

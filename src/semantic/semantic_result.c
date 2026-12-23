@@ -162,6 +162,9 @@ semantic_analyze_landed(ASTNode *ast, bool emit_advisories,
     result->loan_copy_landings = ctx->loan_copy_landing_selected;
     result->loan_copy_landing_count = ctx->loan_copy_landing_selected_count;
     ctx->loan_copy_landing_selected = NULL;
+    result->try_rows = ctx->try_rows;
+    result->try_row_count = ctx->try_row_count;
+    ctx->try_rows = NULL;
     result->annotated_ast    = ast;
     result->diagnostic_count = ctx->diagnostic_count;
     result->diagnostics      = ctx->diagnostics;
@@ -291,6 +294,7 @@ semantic_result_destroy(SemanticResult *result)
     free(result->string_store_landings);
     free(result->string_store_landing_kinds);
     free(result->loan_copy_landings);
+    free(result->try_rows);
     free(result->lifecycle_state_spaces);
     pgy_call_handoff_ledger_clear(&result->call_handoff_ledger);
     semantic_parallel_capture_facts_clear(

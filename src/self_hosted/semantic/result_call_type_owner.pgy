@@ -46,7 +46,7 @@ func ResultCallReturnType(
         let result_type2: String = ExprType(
             CallArgAt(args_src, 0), names, types, func_names, func_rets
         );
-        let error_type2: Option<String> = ResultErrorTypeOpt(result_type2);
+        let error_type2: Option<String> = ResultMatchErrorTypeOpt(result_type2);
         if IsSome(error_type2) { return UnwrapOption(error_type2); }
         return "Unknown";
     }

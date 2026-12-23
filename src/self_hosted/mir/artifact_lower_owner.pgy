@@ -356,11 +356,18 @@ func SelfMirProgramFactsBeforeCanonicalIdsObserved(
     let iteration_rows: SelfMirIterationRows =
         SelfMirIterationRowsFromSemantic(iteration_types);
     let assignment_rows: SelfMirAssignmentRows = SelfMirAssignmentRowsFromSemantic(assignment_types);
+    var try_nodes: SelfMirTryGraphNodes = SelfMirTryGraphNodes(
+        SemanticExpressionGraphArenaNodeCount(analysis.expression_surfaces.expression_graph.arena),
+        [], [], [], [], []);
+    let tries: SelfMirTryRows = SelfMirTryRowsFromSemantic(analysis, initializer_types, try_nodes);
+    if ArrayLength(tries.node_ids) > 0 {
+        analysis.expression_surfaces = SelfMirTrySurfaces(artifact, analysis.expression_surfaces, try_nodes);
+    }
     let input: SelfMirRoutineInput = SelfMirRoutineInput(
         artifact, analysis,
         initializer_rows, iteration_rows, assignment_rows,
         SelfMirMatchMaterializationRowsFromSemantic(match_materializations),
-        statement_types, machine_declaration,
+        tries, statement_types, machine_declaration,
         SelfMirArenaIdsPreOrder(artifact.arena), verify_reuse
     );
     if !SelfMirRoutineInputRowsReady(input) {
