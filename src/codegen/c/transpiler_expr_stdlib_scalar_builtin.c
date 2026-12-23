@@ -338,7 +338,16 @@ emit_call_stdlib_scalar_builtin(const char *fn, ASTNode *call, TranspilerCtx *ct
             free(hi);
             return NULL;
         }
-        char *result = strdup_fmt("Clamp(%s, %s, %s)", val, lo, hi);
+        /* One row for Int, Long, Float and Double, as LLVM selects it: the
+         * runtime's Clamp takes int32_t and would cut a fraction or a Long. */
+        char *result = strdup_fmt(
+            "(({ __auto_type _pgy_clamp_value = (%s); "
+            "__auto_type _pgy_clamp_low = (%s); "
+            "__auto_type _pgy_clamp_high = (%s); "
+            "_pgy_clamp_value < _pgy_clamp_low ? _pgy_clamp_low : "
+            "(_pgy_clamp_value > _pgy_clamp_high "
+            "? _pgy_clamp_high : _pgy_clamp_value); }))",
+            val, lo, hi);
         free(val); free(lo); free(hi);
         return result;
     }

@@ -884,6 +884,7 @@ main() {
         "tests/cases/backend_compare/trapezoid_area"
         "tests/cases/backend_compare/caesar_shift_decode"
         "tests/cases/backend_compare/float_min_max_clamp"
+        "tests/cases/backend_compare/clamp_every_width"
         "tests/cases/backend_compare/bool_short_circuit_calls"
         "tests/cases/backend_compare/nested_short_circuit_loop"
         "tests/cases/backend_compare/short_circuit_guard_chain"

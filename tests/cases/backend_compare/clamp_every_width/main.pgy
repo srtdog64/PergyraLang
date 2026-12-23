@@ -1,0 +1,23 @@
+// Clamp keeps the width of its operands: a fraction stays a fraction, and a
+// Long bound or value past 32 bits stays whole. Each argument runs once.
+func Next(inout seen: Array<Int>, value: Int) -> Int {
+    ArrayPush(seen, value);
+    return value;
+}
+
+func Main() -> Void {
+    let half: Float = 7.5;
+    Log(ToString(Clamp(half, 1.25, 9.0)));
+    Log(ToString(Clamp(half, 8.25, 9.0)));
+    Log(ToString(Clamp(half, 0.5, 6.75)));
+
+    let wide: Long = 7000000000L;
+    Log(Clamp(wide, 1L, 9000000000L));
+    Log(Clamp(wide, 8000000000L, 9000000000L));
+    Log(Clamp(wide, 0L - wide, 6000000000L));
+
+    var seen: Array<Int> = [];
+    Log(Clamp(Next(seen, 12), Next(seen, 1), Next(seen, 10)));
+    Log(ArrayLength(seen));
+    Log(seen[0] - seen[1] - seen[2]);
+}
