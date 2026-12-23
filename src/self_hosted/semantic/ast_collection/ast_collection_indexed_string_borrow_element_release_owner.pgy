@@ -107,6 +107,7 @@ func SemanticAstIndexedStringBorrowReleaseElements(
                 state.invalidated[row], state.release_paths[row], surfaces.node_ids[surface]);
             state.release_sites[row] = surfaces.node_ids[surface];
             state.invalidated[row] = true;
+            state.ended_at[row] = surfaces.node_ids[surface];
             if SemanticAstIndexedStringBorrowLoopReadsAfterRelease(
                     artifact, locals, inferred_types, surfaces, assignments, row, surface) {
                 return SemanticAstCollectionOwnershipVerdictError("borrow_boundary_escape",

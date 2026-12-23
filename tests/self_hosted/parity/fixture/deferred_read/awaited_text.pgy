@@ -1,0 +1,7 @@
+// prints body|n4
+async func Name(n: Int) -> String { return Concat("n", ToString(n)); }
+async func Main() -> Void {
+    let t: String = await spawn Name(4);
+    defer { Log(t); };
+    Log("body");
+}

@@ -1,0 +1,7 @@
+// unproduced boundary: indexed_string_use_after_release
+func Main() -> Void {
+    var rows: Array<String> = [];
+    ArrayPushOwnedString(rows, Concat("a", "b"));
+    let t: String = rows[0];
+    defer { Log(t); }; ArrayDropOwnedStrings(rows);
+}

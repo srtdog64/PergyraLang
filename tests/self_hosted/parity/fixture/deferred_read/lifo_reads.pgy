@@ -1,0 +1,9 @@
+// prints body|t1|9
+func Main() -> Void {
+    var n: Int = 1;
+    let t: String = Concat("t", "1");
+    defer { Log(n); };
+    defer { Log(t); };
+    n = 9;
+    Log("body");
+}

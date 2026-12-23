@@ -1,0 +1,2 @@
+// refused direct MIR scalar CFG program routine admission stage is invalid: stage=defer_body ordinal=0 block=0
+func Main() -> Void { var m: HashMap<String, Int> = MapNew(); MapSet(m, "a", 1); defer { Log(MapSize(m)); }; MapSet(m, "b", 1); }

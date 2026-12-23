@@ -1,0 +1,4 @@
+// prints work|ab2
+// leaves 4/1
+func Close(label: String) -> Void { var now: String = label; defer { Log(now); }; now = Concat(label, "2"); Log("work"); }
+func Main() -> Void { Close(Concat("a", "b")); }

@@ -1,0 +1,7 @@
+// prints body|ab4|6
+func Main() -> Void {
+    let label: String = Concat("a", "b");
+    let count: Int = 4;
+    defer { Log(Concat(label, ToString(count))); Log(StringLength(label) + count); };
+    Log("body");
+}

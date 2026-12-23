@@ -22,12 +22,14 @@ struct DirectMirScalarCfgLocalRefPlan {
     let value_names: Array<String>;
     let value_local_rows: Array<Int>;
     let value_definition_blocks: Array<Int>;
+    // The routine's instruction rows that hold a statement of a defer body.
+    let deferred_rows: Array<Int>;
 }
 
 func DirectMirScalarCfgLocalRefPlanEmpty() -> DirectMirScalarCfgLocalRefPlan {
     let strings: Array<String> = [];
     let ints: Array<Int> = [];
-    return DirectMirScalarCfgLocalRefPlan(false, strings, ints, strings, ints, strings, ints, ints);
+    return DirectMirScalarCfgLocalRefPlan(false, strings, ints, strings, ints, strings, ints, ints, ints);
 }
 
 func DirectMirScalarCfgValueLocalRow(names: Array<String>, wanted: String) -> Int {
@@ -58,6 +60,7 @@ func DirectMirScalarCfgLocalRefPlanFromOwners(ref admitted: MirMachineLayerAdmit
     var value_names: Array<String> = [];
     var value_local_rows: Array<Int> = [];
     var value_definition_blocks: Array<Int> = [];
+    var deferred_rows: Array<Int> = [];
     // A receiver field has no local (direct_mir_receiver_field_binding_owner.pgy).
     let receiver_fields: Array<String> = DirectMirReceiverFieldVariableNames(index);
     var instruction: Int = 0;
@@ -67,6 +70,7 @@ func DirectMirScalarCfgLocalRefPlanFromOwners(ref admitted: MirMachineLayerAdmit
         let kind: String = admitted.routines.instruction_kinds[global];
         let source: String =
             admitted.routines.instruction_source_types[global];
+        if source == "AST_DEFER_STMT" { ArrayPush(deferred_rows, instruction); }
         let wire_ref: String = wire.primary_refs[instruction];
         let arg0: String = index.instruction_facts.arg0s[instruction];
         let collection_mutation_receiver: Bool = kind == "stmt" &&
@@ -196,7 +200,7 @@ func DirectMirScalarCfgLocalRefPlanFromOwners(ref admitted: MirMachineLayerAdmit
     return DirectMirScalarCfgLocalRefPlan(
         true, local_names, local_ref_kinds, local_ref_value_ids,
         local_ref_syntax_ids, value_names, value_local_rows,
-        value_definition_blocks
+        value_definition_blocks, deferred_rows
     );
 }
 

@@ -1,0 +1,3 @@
+// unproduced boundary: owned_argument_use_after_move
+func Take(own rows: Array<String>) -> Int { let n: Int = ArrayLength(rows); ArrayDropOwnedStrings(rows); return n; }
+func Main() -> Void { var rows: Array<String> = []; ArrayPushOwnedString(rows, Concat("a", "b")); defer { Log(rows[0]); }; Log(Take(rows));  }

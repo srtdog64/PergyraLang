@@ -1,0 +1,3 @@
+// refused direct MIR scalar CFG program routine admission stage is invalid: stage=defer_body ordinal=0 block=0
+struct Row { name: String; }
+func Main() -> Void { let row: Row = Row(Concat("a", "b")); defer { Log(row.name); }; Log("body"); }

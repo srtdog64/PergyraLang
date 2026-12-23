@@ -3,8 +3,7 @@
 import "direct_mir_scalar_cfg_program_statement_admission_owner.pgy";
 import "direct_mir_scalar_cfg_program_expression_diagnostic_owner.pgy";
 import "direct_mir_scalar_cfg_deferred_operation_set_owner.pgy";
-import "direct_mir_scalar_cfg_scalar_type_family_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_expression_kind_id_owner.pgy";
+import "direct_mir_scalar_cfg_deferred_body_owner.pgy";
 import "../../../mir_lower/routine_definition_dominance_fact_owner.pgy";
 
 func DirectMirScalarCfgProgramAppendStatementRow(
@@ -46,7 +45,7 @@ func DirectMirScalarCfgProgramAppendStatementRow(
     }
     if !deferred_body { return ""; }
     let operation: Int = ArrayLength(operations.kinds) - 1;
-    let stage: String = DirectMirScalarCfgDeferredStatementRegister(deferred, index, expressions, callables,
+    let stage: String = DirectMirScalarCfgDeferredStatementRegister(deferred, index, expressions, callables, locals, local_offset,
         operation, operations.expression_rows[operation], block, block_offset, capture.arg1);
     if stage == "" { return ""; }
     return DirectMirScalarCfgProgramRoutineAdmissionRefusal(stage, routine_ordinal, block, global_row, source);
@@ -56,9 +55,10 @@ func DirectMirScalarCfgDeferredStatementRegister(
     inout deferred: DirectMirScalarCfgDeferredOperationSet, ref index: MirRoutineFactIndex,
     ref expressions: DirectMirScalarProgramExpressionSet,
     ref callables: DirectMirScalarCfgProgramCallableInventory,
-    operation: Int, expression_row: Int, block: Int, block_offset: Int, part: String
+    ref locals: DirectMirScalarCfgLocalRefPlan, local_offset: Int, operation: Int, expression_row: Int, block: Int, block_offset: Int, part: String
 ) -> String {
-    if !DirectMirScalarCfgDeferredBodyReady(expressions, callables, expression_row) { return "defer_body"; }
+    if !DirectMirScalarCfgDeferredBodyReady(expressions, callables, expression_row) ||
+        !DirectMirScalarCfgDeferredReadsDefined(index, locals, local_offset, expressions, expression_row, block) { return "defer_body"; }
     let count: Int = ArrayLength(deferred.operations);
     // A part after the first ("2/3") continues the defer registered last.
     if part != "" && StringIndexOf(part, "1/") != 0 {
@@ -76,35 +76,6 @@ func DirectMirScalarCfgDeferredStatementRegister(
     ArrayPush(deferred.groups, group);
     ArrayPush(deferred.exit_blocks, exit_block + block_offset);
     return "";
-}
-
-// A deferred body reads nothing the routine can still release or move:
-// the locals and parameters it reads hold a number or a Bool, and each call
-// it makes takes its arguments by value.
-func DirectMirScalarCfgDeferredBodyReady(ref expressions: DirectMirScalarProgramExpressionSet,
-    ref callables: DirectMirScalarCfgProgramCallableInventory, expression_row: Int) -> Bool {
-    if expression_row < 0 || expression_row >= ArrayLength(expressions.graph_starts) { return false; }
-    var node: Int = expressions.graph_starts[expression_row];
-    let end: Int = node + expressions.graph_counts[expression_row];
-    while node < end {
-        let kind: Int = expressions.node_kinds[node];
-        let type_name: String = expressions.node_types[node];
-        if type_name != "Void" && !DirectMirScalarCfgScalarTypeSupported(type_name) { return false; }
-        if (kind == DirectMirScalarProgramExprLocal() || kind == DirectMirScalarProgramExprParameter()) &&
-            type_name == CompilerAbiLayoutStringTypeName() { return false; }
-        if kind == DirectMirScalarProgramExprDirectCall() {
-            let callee: Int = expressions.node_callable_rows[node];
-            if callee <= 0 || callee > ArrayLength(callables.parameter_starts) { return false; }
-            var parameter: Int = callables.parameter_starts[callee - 1];
-            let parameter_end: Int = parameter + callables.parameter_counts[callee - 1];
-            while parameter < parameter_end {
-                if callables.parameter_carriages[parameter] != "value" { return false; }
-                parameter = parameter + 1;
-            }
-        }
-        node = node + 1;
-    }
-    return true;
 }
 
 // The one exit block the registration reaches, or -1. The registration must

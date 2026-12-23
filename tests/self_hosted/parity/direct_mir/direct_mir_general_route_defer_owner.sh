@@ -2,13 +2,12 @@
 # A `defer` body on the general route runs at the one exit its registration
 # reaches: after the return value is computed, before copy-out and cleanup,
 # the last registered defer first and the parts of one defer in order. It
-# reads parameters as they are at that exit.
+# reads parameters and locals as they are at that exit.
 # Each positive program prints native's stdout on the general emitter's C and
-# LLVM under ASan with leak detection. A defer inside a loop and one that
-# reaches two exits are refused on both legs with no program written, and so
-# is one that reads a local: its MIR rows carry no use, since the read
-# happens at the exit, so the body has no fact naming the local it reads.
-# Native runs each of them.
+# LLVM under ASan with leak detection. A defer inside a loop, one that
+# reaches two exits and one that assigns a local are refused on both legs
+# with no program written. Native runs each of them. What a body may read is
+# the subject of direct_mir_deferred_read_owner.sh.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -90,6 +89,15 @@ func Main() -> Void {
 }
 PGY
 
+# The body writes the local it then reads.
+cat >"$WORK_DIR/assigns.pgy" <<'PGY'
+func Main() -> Void {
+    var n: Int = 1;
+    defer { n = n + 1; Log(n); };
+    n = 6;
+}
+PGY
+
 "$CLANG" -DPGY_LLVM_ENABLED -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" \
     -c "$ROOT_DIR/src/runtime/pgy_runtime_lib.c" -o "$WORK_DIR/runtime.o" 2>/dev/null ||
     fail "runtime object did not compile"
@@ -167,9 +175,10 @@ expect_same branch_scope "2 1"
 expect_same example "entering working exiting"
 expect_same return_first "50 4 5"
 expect_same lifo_parts "0 2 3 1"
+expect_same multipart "2 3 7"
+expect_same string_formal "work done"
 expect_refused loop defer_exit
 expect_refused two_exits defer_exit
-expect_refused multipart leaf-operand
-expect_refused string_formal defer_body
+expect_refused assigns defer_body
 
-echo "[$LABEL] PASS: 6 programs run their defers at the routine exit on general C and LLVM as native does; a defer in a loop, one reaching two exits, one reading a local and one reading a String formal are refused"
+echo "[$LABEL] PASS: 8 programs run their defers at the routine exit on general C and LLVM as native does; a defer in a loop, one reaching two exits and one assigning a local are refused"

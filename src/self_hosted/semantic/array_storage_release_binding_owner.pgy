@@ -1,0 +1,16 @@
+// The declaration an Array argument or read names: a local or a formal.
+import "ast_collection/ast_collection_ownership_identity_owner.pgy";
+
+func SemanticArrayStorageBinding(ref artifact: AstTreeArtifact,
+    analysis: SemanticAstArtifactAnalysis, ref inferred: Array<String>,
+    surface: Int, node: Int) -> Int {
+    let binding_fact: SemanticAstLocalBindingIdentity = SemanticAstCollectionOwnershipLocalForArgument(
+        artifact, analysis.local_bindings, inferred, analysis.expression_surfaces, surface, node);
+    if binding_fact.ok { return binding_fact.declaration_node_id; }
+    let graph: SemanticExpressionGraphFacts = analysis.expression_surfaces.expression_graph;
+    let formal: SemanticExpressionBindingIdentityFact = SemanticExpressionGraphBindingIdentity(graph, node);
+    if formal.ok && formal.kind == SemanticExpressionBindingFormalParameter() {
+        return formal.syntax_id;
+    }
+    return 0;
+}

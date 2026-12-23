@@ -1,0 +1,8 @@
+// prints t15
+func Show(text: String, n: Int) -> Void { Log(Concat(text, ToString(n))); }
+func Main() -> Void {
+    let t: String = Concat("t", "1");
+    var n: Int = 1;
+    defer { Show(t, n); };
+    n = 5;
+}

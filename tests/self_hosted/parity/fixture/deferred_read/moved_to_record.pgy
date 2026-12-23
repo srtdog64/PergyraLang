@@ -1,0 +1,8 @@
+// prints ab|ab
+struct Row { name: String; }
+func Main() -> Void {
+    let t: String = Concat("a", "b");
+    defer { Log(t); };
+    let row: Row = Row(t);
+    Log(row.name);
+}

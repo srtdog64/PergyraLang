@@ -1,0 +1,6 @@
+// prints 0
+func Main() -> Void {
+    var rows: Array<String> = [];
+    ArrayPushOwnedString(rows, Concat("a", "b"));
+    defer { Log(ArrayLength(rows)); }; ArrayDropOwnedStrings(rows);
+}

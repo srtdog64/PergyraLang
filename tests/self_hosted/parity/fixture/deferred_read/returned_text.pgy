@@ -1,0 +1,7 @@
+// prints ab|ab
+func Make() -> String {
+    let text: String = Concat("a", "b");
+    defer { Log(text); };
+    return text;
+}
+func Main() -> Void { Log(Make()); }

@@ -35,7 +35,7 @@ func DirectMirScalarCfgIntentAppendBoolLocal(
     let zero_rows: Array<Int> = [0];
     let kinds: Array<Int> = [DirectMirScalarCfgLocalRefValue()];
     let locals: DirectMirScalarCfgLocalRefPlan = DirectMirScalarCfgLocalRefPlan(
-        true, names, kinds, identities, placeholders, identifiers, zero_rows, zero_rows);
+        true, names, kinds, identities, placeholders, identifiers, zero_rows, zero_rows, []);
     let type_plan: DirectMirScalarCfgValueTypePlan =
         DirectMirScalarCfgValueTypePlan(true, types, types);
     return DirectMirScalarCfgProgramValuesAppendRoutine(storage, locals, type_plan, block);

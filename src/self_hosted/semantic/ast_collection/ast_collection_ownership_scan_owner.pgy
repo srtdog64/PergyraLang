@@ -1,6 +1,7 @@
 // One ordered ownership scan over admitted facts. The caller owns scratch
 // retirement; every normal exit fills the same typed verdict before returning.
 // Void execution keeps scratch mutation separate from resource-result carriage.
+import "ast_collection_deferred_use_owner.pgy";
 import "ast_collection_ownership_statement_transition_owner.pgy";
 import "ast_collection_lifetime_event_order_owner.pgy";
 import "ast_collection_indexed_string_borrow_owner.pgy";
@@ -391,6 +392,10 @@ func SemanticAstCollectionOwnershipScanIntoVerdict(
         if !slot_completed.ok { verdict = slot_completed; return; }
         root_slot = root_slot + 1;
     }
+    let deferred_use: SemanticAstCollectionOwnershipVerdict = SemanticAstCollectionDeferredUseVerdict(
+        artifact, signatures, locals, initializer_types.inferred_type_names, surfaces, definitions,
+        indexed_string_borrows, retired_arguments);
+    if !deferred_use.ok { verdict = deferred_use; return; }
     let finalized: SemanticAstCollectionOwnershipVerdict =
         SemanticAstCollectionOwnershipFinalize(
             artifact, signatures, constructors, locals,

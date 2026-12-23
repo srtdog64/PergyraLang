@@ -1,0 +1,9 @@
+// prints branch|after|inner
+func Main() -> Void {
+    if true {
+        let t: String = Concat("in", "ner");
+        defer { Log(t); };
+        Log("branch");
+    }
+    Log("after");
+}

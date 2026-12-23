@@ -1,0 +1,6 @@
+// refused direct MIR scalar CFG program routine admission stage is invalid: stage=defer_body ordinal=0 block=0
+func Main() -> Void {
+    var total: Int = 1;
+    defer { total = total + 5; Log(total); };
+    total = 2;
+}

@@ -250,6 +250,8 @@ func SemanticAstIndexedStringBorrowRecordDeepDrop(
     if !binding.ok || binding.row >= ArrayLength(current_definitions) {
         return true;
     }
-    SemanticAstIndexedStringBorrowRetireSource(definitions, storage, current_definitions, state, binding.row);
+    SemanticAstIndexedStringBorrowRetireSource(definitions, storage, current_definitions, state, binding.row,
+        surfaces.node_ids[surface_row]);
+    state.ended_at[binding.row] = surfaces.node_ids[surface_row];
     return true;
 }

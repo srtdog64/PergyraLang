@@ -1,0 +1,2 @@
+// unproduced ArrayDrop: a deferred body reads a binding that was moved or released
+func Main() -> Void { let rows: Array<Int> = [1, 2]; defer { Log(rows[0]); }; ArrayDrop(rows);  }

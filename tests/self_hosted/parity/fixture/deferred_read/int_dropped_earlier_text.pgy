@@ -1,0 +1,2 @@
+// prints 5
+func Main() -> Void { let rows: Array<Int> = [1, 2]; let more: Array<Int> = [5]; defer { Log(more[0]); }; ArrayDrop(rows); }

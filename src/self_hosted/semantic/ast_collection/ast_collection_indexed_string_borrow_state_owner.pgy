@@ -10,6 +10,10 @@ struct SemanticAstIndexedStringBorrowState {
     // The release the read-path owner follows for a row's loan: its site
     // while one release ended it, -1 once a second release or a drop did.
     release_paths: Array<Int>;
+    // The syntax id of the last event of any kind that ended a row's loan, or
+    // of the last deep drop of an Array<String> row; 0 when there was none.
+    // The deferred use owner orders it against a defer.
+    ended_at: Array<Int>;
     map_payload_sources: HashMap<String, Int>;
     map_payload_syntax_ids: HashMap<String, Int>;
     map_payload_invalidations: HashMap<String, Int>;
@@ -40,12 +44,14 @@ func SemanticAstIndexedStringBorrowStateForLocals(
     var invalidated: Array<Bool> = [];
     var release_sites: Array<Int> = [];
     var release_paths: Array<Int> = [];
+    var ended_at: Array<Int> = [];
     var row: Int = 0;
     while row < ArrayLength(locals.node_ids) {
         ArrayPush(sources, 0);
         ArrayPush(invalidated, false);
         ArrayPush(release_sites, 0);
         ArrayPush(release_paths, 0);
+        ArrayPush(ended_at, 0);
         row = row + 1;
     }
     let map_sources: HashMap<String, Int> = MapNew();
@@ -57,7 +63,7 @@ func SemanticAstIndexedStringBorrowStateForLocals(
     let released_loops: HashMap<String, Int> = MapNew();
     let array_released_loops: HashMap<String, Int> = MapNew();
     return SemanticAstIndexedStringBorrowState(
-        locals.ok, sources, invalidated, release_sites, release_paths, map_sources, map_syntax_ids, map_invalidations, map_functions,
+        locals.ok, sources, invalidated, release_sites, release_paths, ended_at, map_sources, map_syntax_ids, map_invalidations, map_functions,
         loan_functions, none, released_loops, array_released_loops
     );
 }

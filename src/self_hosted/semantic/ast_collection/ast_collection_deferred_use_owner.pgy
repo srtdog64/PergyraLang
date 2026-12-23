@@ -1,0 +1,165 @@
+// Uses in a deferred body, judged where the body runs. The ordered scan reads
+// a body at the place it is written, before the events that follow it; this
+// owner reads the scan's final state and refuses a use of storage that a
+// later statement of the routine released, replaced or gave away.
+import "ast_collection_deferred_statement_owner.pgy";
+import "ast_collection_definition_fact_owner.pgy";
+import "ast_collection_exclusive_value_exit_flow_owner.pgy";
+import "ast_collection_indexed_string_borrow_release_scope_owner.pgy";
+import "ast_collection_indexed_string_borrow_state_owner.pgy";
+import "ast_collection_map_payload_loan_state_owner.pgy";
+import "ast_collection_owned_parameter_identity_owner.pgy";
+import "ast_collection_ownership_identity_owner.pgy";
+import "ast_collection_ownership_verdict_carrier_owner.pgy";
+
+// A change of the map a payload loan came from follows the defer. A loan
+// joined from several maps (-2) ends with any map loan of its routine.
+func SemanticAstDeferredMapPayloadEnded(ref artifact: AstTreeArtifact,
+    ref state: SemanticAstIndexedStringBorrowState, source: Int, function_id: Int, deferred: Int) -> Bool {
+    if source >= -1 { return false; }
+    if source < -2 {
+        let key: String = ToString(SemanticAstMapStringPayloadLoanNode(source));
+        return MapHas(state.map_payload_invalidations, key) &&
+            SemanticAstDeferredStatementFollows(artifact, deferred, MapGet(state.map_payload_invalidations, key));
+    }
+    let keys: Array<String> = MapKeys(state.map_payload_invalidations);
+    var index: Int = 0;
+    while index < ArrayLength(keys) {
+        if MapHas(state.map_payload_functions, keys[index]) &&
+            MapGet(state.map_payload_functions, keys[index]) == function_id &&
+            SemanticAstDeferredStatementFollows(artifact, deferred,
+                MapGet(state.map_payload_invalidations, keys[index])) { return true; }
+        index = index + 1;
+    }
+    return false;
+}
+
+// A definition of the local was handed to an own parameter after the defer.
+// `rows = Append(rows)` hands over and defines in one statement, so the
+// local holds storage again at the exit.
+func SemanticAstDeferredLocalGivenAway(ref artifact: AstTreeArtifact,
+    ref definitions: SemanticAstCollectionDefinitionFacts, ref retired: HashMap<String, Int>,
+    row: Int, deferred: Int) -> Bool {
+    var definition: Int = 0;
+    while definition < ArrayLength(definitions.syntax_ids) && definition < ArrayLength(definitions.binding_rows) {
+        let key: String = ToString(definitions.syntax_ids[definition]);
+        if definitions.binding_rows[definition] == row && MapHas(retired, key) {
+            let site: Int = MapGet(retired, key);
+            var defined_again: Bool = false;
+            var next: Int = 0;
+            while site > 0 && !defined_again && next < ArrayLength(definitions.syntax_ids) {
+                defined_again = definitions.syntax_ids[next] == site && definitions.binding_rows[next] == row;
+                next = next + 1;
+            }
+            if !defined_again && SemanticAstDeferredStatementFollows(artifact, deferred, site) { return true; }
+        }
+        definition = definition + 1;
+    }
+    return false;
+}
+
+// The element read at an index of a local Array<String> whose storage a deep
+// drop after the defer released, with no later definition of the local.
+func SemanticAstDeferredIndexDropped(ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref definitions: SemanticAstCollectionDefinitionFacts, ref state: SemanticAstIndexedStringBorrowState,
+    surface: Int, index: Int, deferred: Int) -> Bool {
+    let base: Option<Int> = SemanticExpressionGraphLeftChild(surfaces.expression_graph, index);
+    if !IsSome(base) { return false; }
+    let binding: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
+        artifact, locals, inferred_types, surfaces.function_node_ids[surface], surfaces.node_ids[surface],
+        surfaces.expression_graph, UnwrapOption(base));
+    if !binding.ok || binding.type_name != "Array<String>" { return false; }
+    let dropped: Int = state.ended_at[binding.row];
+    if dropped == 0 || !SemanticAstDeferredStatementFollows(artifact, deferred, dropped) { return false; }
+    var definition: Int = 0;
+    while definition < ArrayLength(definitions.syntax_ids) {
+        if definitions.binding_rows[definition] == binding.row && definitions.syntax_ids[definition] > dropped {
+            return false;
+        }
+        definition = definition + 1;
+    }
+    return true;
+}
+
+// The boundary a deferred read of the leaf crosses, or "".
+func SemanticAstDeferredLeafBoundary(ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref definitions: SemanticAstCollectionDefinitionFacts,
+    ref state: SemanticAstIndexedStringBorrowState, ref retired: HashMap<String, Int>,
+    surface: Int, leaf: Int, deferred: Int) -> String {
+    let function_id: Int = surfaces.function_node_ids[surface];
+    let binding: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
+        artifact, locals, inferred_types, function_id, surfaces.node_ids[surface], surfaces.expression_graph, leaf);
+    if !binding.ok {
+        let formal: String = ToString(SemanticAstCollectionOwnStringArrayFormalNode(
+            signatures, function_id, surfaces.expression_graph, leaf));
+        if formal != "0" && MapHas(retired, formal) &&
+            SemanticAstDeferredStatementFollows(artifact, deferred, MapGet(retired, formal)) {
+            return "owned_argument_use_after_move";
+        }
+        let loop: String = ToString(SemanticAstIterationBindingFor(artifact, surfaces, surface, leaf));
+        if MapHas(state.array_released_loops, loop) || MapHas(state.list_released_loops, loop) {
+            return "indexed_string_use_after_element_release";
+        }
+        return "";
+    }
+    if binding.row >= ArrayLength(state.ended_at) { return "deferred_use_identity"; }
+    let source: Int = state.source_storage_ids[binding.row];
+    if source != 0 && (binding.type_name == "String" || source >= -1) && state.invalidated[binding.row] &&
+        SemanticAstDeferredStatementFollows(artifact, deferred, state.ended_at[binding.row]) {
+        return "indexed_string_use_after_release";
+    }
+    if SemanticAstDeferredMapPayloadEnded(artifact, state, source, function_id, deferred) {
+        return "map_string_use_after_mutation";
+    }
+    if binding.type_name == "Array<String>" &&
+        SemanticAstDeferredLocalGivenAway(artifact, definitions, retired, binding.row, deferred) {
+        return "owned_argument_use_after_move";
+    }
+    return "";
+}
+
+func SemanticAstCollectionDeferredUseVerdict(ref artifact: AstTreeArtifact,
+    ref signatures: SemanticAstFunctionSignatureFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref definitions: SemanticAstCollectionDefinitionFacts, ref state: SemanticAstIndexedStringBorrowState,
+    ref retired: HashMap<String, Int>) -> SemanticAstCollectionOwnershipVerdict {
+    if !SemanticAstArtifactHasDeferredStatement(artifact) { return SemanticAstCollectionOwnershipVerdictOk(); }
+    var slot: Int = 0;
+    while slot < ArrayLength(surfaces.expression_graph.roots) {
+        let surface: Int = slot / 3;
+        var deferred: Int = -1;
+        if surfaces.expression_graph.has_roots[slot] {
+            deferred = SemanticAstDeferredStatementAround(artifact, surfaces.node_ids[surface]);
+        }
+        if deferred >= 0 {
+            let root: Int = surfaces.expression_graph.roots[slot];
+            let start: Option<Int> = SemanticExpressionGraphSubtreeStart(surfaces.expression_graph, root);
+            var leaf: Int = root;
+            if IsSome(start) { leaf = UnwrapOption(start); }
+            while leaf <= root {
+                let kind: Option<Int> = SemanticExpressionGraphNodeKind(surfaces.expression_graph, leaf);
+                var boundary: String = "";
+                if IsSome(kind) && UnwrapOption(kind) == AstExpressionNodeLeaf() &&
+                    !SemanticAstCollectionDefinitionWriteTarget(definitions, slot, leaf) &&
+                    !SemanticAstCollectionExclusiveMemberName(surfaces, leaf, root) {
+                    boundary = SemanticAstDeferredLeafBoundary(artifact, signatures, locals,
+                        inferred_types, surfaces, definitions, state, retired, surface, leaf, deferred);
+                }
+                if IsSome(kind) && UnwrapOption(kind) == AstExpressionNodeIndex() && SemanticAstDeferredIndexDropped(
+                    artifact, locals, inferred_types, surfaces, definitions, state, surface, leaf, deferred) {
+                    boundary = "indexed_string_read_after_deep_drop";
+                }
+                if boundary != "" {
+                    return SemanticAstCollectionOwnershipVerdictError("borrow_boundary_escape",
+                        SemanticError2("borrow_boundary_escape", "boundary", boundary, "use", "deferred body"),
+                        surfaces.node_ids[surface], leaf);
+                }
+                leaf = leaf + 1;
+            }
+        }
+        slot = slot + 1;
+    }
+    return SemanticAstCollectionOwnershipVerdictOk();
+}

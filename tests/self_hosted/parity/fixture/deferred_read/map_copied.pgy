@@ -1,0 +1,8 @@
+// prints ab
+func Main() -> Void {
+    var m: HashMap<String, String> = MapNew();
+    MapSet(m, "k", Concat("a", "b"));
+    let t: String = Concat("", MapGet(m, "k"));
+    defer { Log(t); };
+    MapSet(m, "k", Concat("c", "d"));
+}

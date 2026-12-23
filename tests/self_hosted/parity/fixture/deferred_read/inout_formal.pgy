@@ -1,0 +1,3 @@
+// prints 2|4
+func Grow(inout rows: Array<Int>) -> Void { defer { Log(ArrayLength(rows)); }; ArrayPush(rows, 4); }
+func Main() -> Void { var rows: Array<Int> = [1]; Grow(rows); Log(rows[1]); }

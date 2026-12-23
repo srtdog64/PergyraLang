@@ -1,0 +1,9 @@
+// prints km
+func Main() -> Void {
+    var rows: Array<String> = [];
+    ArrayPushOwnedString(rows, Concat("a", "b"));
+    ArrayPushOwnedString(rows, Concat("c", "d"));
+    let t: String = Concat("k", "m");
+    defer { Log(t); };
+    ArrayDropOwnedStrings(rows);
+}

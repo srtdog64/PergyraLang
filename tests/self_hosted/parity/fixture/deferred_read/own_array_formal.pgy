@@ -1,0 +1,3 @@
+// prints work|6
+func Last(own rows: Array<Int>) -> Void { defer { Log(rows[0]); }; Log("work"); }
+func Main() -> Void { let r: Array<Int> = [6]; Last(r); }

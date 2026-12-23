@@ -1,0 +1,9 @@
+// prints 1|ab
+// leaves 70/4
+func Rows() -> Array<String> { var out: Array<String> = []; ArrayPushOwnedString(out, Concat("a", "b")); return out; }
+func Main() -> Void {
+    var rows: Array<String> = Rows();
+    defer { Log(rows[0]); };
+    rows = Rows();
+    Log(ArrayLength(rows));
+}

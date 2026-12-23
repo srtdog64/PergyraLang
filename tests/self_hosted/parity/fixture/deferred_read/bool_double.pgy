@@ -1,0 +1,10 @@
+// prints true|2.500000|7000000000
+func Main() -> Void {
+    var ok: Bool = false;
+    var d: Double = 1.5;
+    var l: Long = 5L;
+    defer { Log(ok); Log(d); Log(l); };
+    ok = true;
+    d = 2.5;
+    l = 7000000000L;
+}

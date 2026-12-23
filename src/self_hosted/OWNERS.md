@@ -47,6 +47,8 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/semantic/ast_collection/ast_collection_member_read_call_target_owner.pgy` -- Exact physical readonly call-target identity and declared boundary only; no mode-only lifetime grant.
 - `src/self_hosted/semantic/array_storage_release_parameter_requirement_owner.pgy` -- Exact own-formal storage-release obligations and borrowed-call escape policy.
 - `src/self_hosted/semantic/array_storage_release_verdict_owner.pgy` -- Exclusive named storage provenance and source use-after-release refusal.
+- `src/self_hosted/semantic/array_storage_release_binding_owner.pgy` -- The declaration an Array argument or read names.
+- `src/self_hosted/semantic/array_storage_deferred_read_owner.pgy` -- Refuses a deferred body that reads an Array a later statement drops or gives to an own parameter.
 - `src/self_hosted/semantic/string_window_extent_proof_owner.pgy` -- String-window extent proof forms P1-P5, P7 and P8 over carried binding identities: one (source, extent) pair is proven, a routine requirement, a record field pair, or unproven.
 - `src/self_hosted/semantic/string_window_extent_owner.pgy` -- String-window extent admission: collects window calls, routine calls, constructions, assignment targets and inout arguments, closes requirements and field pairs as a least fixed point, and refuses the first unproven pair before MIR.
 - `src/self_hosted/compiler/direct_mir/direct_mir_array_storage_release_lifetime_owner.pgy` -- Re-admit release authority and CFG lifetime at the untrusted MIR boundary.
@@ -626,6 +628,13 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   It fills the existing typed verdict on every normal exit and returns Void;
   the caller retains scratch cleanup authority. It owns no admission fallback,
   new error protocol, private user-array release or deferred-execution grant.
+- `src/self_hosted/semantic/ast_collection/ast_collection_deferred_statement_owner.pgy` --
+  the place of a defer in its routine's order: which written events happen
+  before its body runs.
+- `src/self_hosted/semantic/ast_collection/ast_collection_deferred_use_owner.pgy` --
+  uses in a deferred body judged at the exit where the body runs, from the
+  final state of the ordered scan. It refuses a read of text, a map value or
+  an Array<String> that a later statement released, replaced or gave away.
 - `src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_borrow_owner.pgy` --
   exact storage-source liveness for a `String` borrowed through an
   `Array<String>` index. Deep release invalidates aliases joined to that source;
@@ -3798,6 +3807,11 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_task_block_owner.pgy`
   -- the start and run function of each spawned routine, the copies a task
   owns, and where the worker pool starts and stops.
+- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_deferred_local_read_owner.pgy`
+  -- the local a leaf of a deferred body names; its MIR row records no use.
+- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_deferred_body_owner.pgy`
+  -- what a deferred body may hold, and that a definition of each local it
+  reads dominates its registration.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_operand_order_owner.pgy`
   -- which operands of a C operation are bound to temporaries, left to right,
   because C may take them in another order.

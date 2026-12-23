@@ -1,0 +1,5 @@
+// refused direct MIR scalar CFG program routine admission stage is invalid: stage=defer_exit ordinal=0 block=2
+func Main() -> Void {
+    var i: Int = 0;
+    while i < 2 { let t: Int = i; defer { Log(t); }; i = i + 1; }
+}

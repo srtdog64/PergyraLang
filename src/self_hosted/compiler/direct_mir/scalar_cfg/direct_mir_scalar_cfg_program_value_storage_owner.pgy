@@ -69,7 +69,7 @@ func DirectMirScalarCfgProgramValuePlansFromStorage(
             storage.valid, storage.local_names, storage.local_ref_kinds,
             storage.local_ref_value_ids, storage.local_ref_syntax_ids,
             storage.value_names, storage.value_local_rows,
-            storage.value_definition_blocks);
+            storage.value_definition_blocks, []);
     let types: DirectMirScalarCfgValueTypePlan =
         DirectMirScalarCfgValueTypePlan(
             storage.valid, storage.local_types, storage.value_types);

@@ -1,0 +1,33 @@
+// The local a leaf of a deferred body names. The body runs at the routine's
+// exit, so its MIR row records no use: the read takes the value the local
+// has there. One local alone may carry the spelling. A LocalRef on the row
+// names the binding of a loop or a match, whose scope ends before the body
+// runs, so such a read has no local.
+import "direct_mir_scalar_cfg_local_ref_plan_owner.pgy";
+
+func DirectMirScalarCfgDeferredRow(ref locals: DirectMirScalarCfgLocalRefPlan, instruction_row: Int) -> Bool {
+    var row: Int = 0;
+    while row < ArrayLength(locals.deferred_rows) {
+        if locals.deferred_rows[row] == instruction_row { return true; }
+        row = row + 1;
+    }
+    return false;
+}
+
+func DirectMirScalarCfgDeferredReadLocal(
+    ref locals: DirectMirScalarCfgLocalRefPlan, ref wire: DirectMirScalarCfgWireLocalRefs,
+    instruction_row: Int, node: Int, node_text: String, lane: Int
+) -> Int {
+    if wire.required && DirectMirScalarCfgWireExprRefAt(wire, instruction_row, node, lane) != "" { return -1; }
+    var found: Int = -1;
+    var row: Int = 0;
+    while row < ArrayLength(locals.local_names) {
+        if locals.local_names[row] == node_text {
+            if found >= 0 { return -1; }
+            found = row;
+        }
+        row = row + 1;
+    }
+    if found < 0 || locals.local_ref_kinds[found] != DirectMirScalarCfgLocalRefValue() { return -1; }
+    return found;
+}

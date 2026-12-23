@@ -1,0 +1,72 @@
+// What a deferred body may hold. Every value in it is a number, a Bool or a
+// String, except an Array that one of its nodes only observes, and each call
+// it makes takes its arguments by value, so the body keeps nothing it reads.
+// The storage flow judges a read of text or of an Array at the exit where the
+// body runs: storage the routine released or gave away before it is refused
+// there.
+import "direct_mir_scalar_cfg_local_ref_plan_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_callable_inventory_owner.pgy";
+import "direct_mir_scalar_cfg_scalar_type_family_owner.pgy";
+import "../direct_mir_array_storage_call_preservation_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_expression_kind_id_owner.pgy";
+import "../../../mir_lower/routine_definition_dominance_fact_owner.pgy";
+
+func DirectMirScalarCfgDeferredArrayType(type_name: String) -> Bool {
+    return type_name == "Array<String>" || type_name == "Array<Int>" || type_name == "Array<Bool>";
+}
+
+func DirectMirScalarCfgDeferredBodyReady(ref expressions: DirectMirScalarProgramExpressionSet,
+    ref callables: DirectMirScalarCfgProgramCallableInventory, expression_row: Int) -> Bool {
+    if expression_row < 0 || expression_row >= ArrayLength(expressions.graph_starts) { return false; }
+    var node: Int = expressions.graph_starts[expression_row];
+    let end: Int = node + expressions.graph_counts[expression_row];
+    while node < end {
+        let kind: Int = expressions.node_kinds[node];
+        let type_name: String = expressions.node_types[node];
+        let place: Bool = kind == DirectMirScalarProgramExprLocal() || kind == DirectMirScalarProgramExprParameter();
+        if type_name != "Void" && !DirectMirScalarCfgScalarTypeSupported(type_name) &&
+            (!place || !DirectMirScalarCfgDeferredArrayType(type_name)) { return false; }
+        let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(expressions, node);
+        if !operands.valid { return false; }
+        var operand: Int = 0;
+        while operand < operands.count {
+            let child: Int = DirectMirScalarProgramArgumentViewAt(expressions, operands, operand);
+            let child_type: String = expressions.node_types[child];
+            if DirectMirScalarCfgDeferredArrayType(child_type) && (operand != 0 ||
+                !DirectMirArrayStorageReceiverObserves(kind, child_type == "Array<String>")) { return false; }
+            operand = operand + 1;
+        }
+        if kind == DirectMirScalarProgramExprDirectCall() {
+            let callee: Int = expressions.node_callable_rows[node];
+            if callee <= 0 || callee > ArrayLength(callables.parameter_starts) { return false; }
+            var parameter: Int = callables.parameter_starts[callee - 1];
+            let parameter_end: Int = parameter + callables.parameter_counts[callee - 1];
+            while parameter < parameter_end {
+                if callables.parameter_carriages[parameter] != "value" { return false; }
+                parameter = parameter + 1;
+            }
+        }
+        node = node + 1;
+    }
+    return !DirectMirScalarCfgDeferredArrayType(expressions.node_types[expressions.graph_roots[expression_row]]);
+}
+
+// Every local the body reads has a definition that dominates the block
+// where the body is registered.
+func DirectMirScalarCfgDeferredReadsDefined(ref index: MirRoutineFactIndex, ref locals: DirectMirScalarCfgLocalRefPlan,
+    local_offset: Int, ref expressions: DirectMirScalarProgramExpressionSet, expression_row: Int, block: Int) -> Bool {
+    var node: Int = expressions.graph_starts[expression_row];
+    let end: Int = node + expressions.graph_counts[expression_row];
+    while node < end {
+        var defined: Bool = expressions.node_kinds[node] != DirectMirScalarProgramExprLocal();
+        var value: Int = 0;
+        while !defined && value < ArrayLength(locals.value_local_rows) {
+            defined = locals.value_local_rows[value] == expressions.node_local_rows[node] - local_offset &&
+                MirRoutineBlockDominates(index, locals.value_definition_blocks[value], block);
+            value = value + 1;
+        }
+        if !defined { return false; }
+        node = node + 1;
+    }
+    return true;
+}

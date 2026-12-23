@@ -13,7 +13,7 @@ func SemanticAstIndexedStringBorrowRetireSource(
     ref definitions: SemanticAstCollectionDefinitionFacts,
     ref storage: SemanticAstCollectionStorageAuthorityFacts,
     ref current_definitions: Array<Int>,
-    inout state: SemanticAstIndexedStringBorrowState, binding_row: Int
+    inout state: SemanticAstIndexedStringBorrowState, binding_row: Int, site: Int
 ) -> Void {
     var source_id: Int = SemanticAstCollectionDefinitionStorageSource(
         storage, definitions, binding_row,
@@ -27,6 +27,7 @@ func SemanticAstIndexedStringBorrowRetireSource(
         if SemanticAstIndexedStringBorrowInvalidatedByDrop(
                 state.source_storage_ids[row], source_id) {
             state.invalidated[row] = true;
+            state.ended_at[row] = site;
             // A drop is followed along no path: it reaches every read.
             state.release_paths[row] = -1;
         }
@@ -64,6 +65,7 @@ func SemanticAstIndexedStringBorrowRetireReassigned(
     while loan < ArrayLength(state.source_storage_ids) {
         if state.source_storage_ids[loan] == released {
             state.invalidated[loan] = true;
+            state.ended_at[loan] = definitions.syntax_ids[assigned];
             state.release_paths[loan] = -1;
         }
         loan = loan + 1;

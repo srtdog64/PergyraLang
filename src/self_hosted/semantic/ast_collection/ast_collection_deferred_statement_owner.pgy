@@ -1,0 +1,31 @@
+// The place of a deferred statement in its routine's order. Its body runs
+// when the routine exits, after every statement written below the defer.
+import "ast_collection_call_retirement_owner.pgy";
+
+func SemanticAstArtifactHasDeferredStatement(ref artifact: AstTreeArtifact) -> Bool {
+    var row: Int = 0;
+    while row < artifact.count && row < ArrayLength(artifact.arena.kinds) {
+        if artifact.arena.kinds[row] == TypedAstKindDeferStmtTag() { return true; }
+        row = row + 1;
+    }
+    return false;
+}
+
+// The innermost defer around `node`, or -1.
+func SemanticAstDeferredStatementAround(ref artifact: AstTreeArtifact, node: Int) -> Int {
+    var ancestor: Int = node;
+    var remaining: Int = artifact.count;
+    while ancestor >= 0 && ancestor < artifact.count && remaining > 0 {
+        if artifact.arena.kinds[ancestor] == TypedAstKindDeferStmtTag() { return ancestor; }
+        ancestor = artifact.arena.parents[ancestor];
+        remaining = remaining - 1;
+    }
+    return -1;
+}
+
+// The event at `site` is written after the defer, so it happens before the
+// deferred body runs. An event inside the same body keeps its written order,
+// which the scan has judged; one without a site may happen anywhere.
+func SemanticAstDeferredStatementFollows(ref artifact: AstTreeArtifact, deferred: Int, site: Int) -> Bool {
+    return site <= 0 || (site > deferred && !SemanticAstCollectionNodeEnclosedBy(artifact, site, deferred));
+}

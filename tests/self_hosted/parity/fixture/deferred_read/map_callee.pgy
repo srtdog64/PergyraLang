@@ -1,0 +1,9 @@
+// unproduced boundary: map_string_use_after_mutation
+func Put(inout m: HashMap<String, String>) -> Void { MapSet(m, "k", Concat("c", "d")); }
+func Main() -> Void {
+    var m: HashMap<String, String> = MapNew();
+    MapSet(m, "k", Concat("a", "b"));
+    let t: String = MapGet(m, "k");
+    defer { Log(t); };
+    Put(m);
+}

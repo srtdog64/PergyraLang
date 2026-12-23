@@ -1,0 +1,8 @@
+// prints body|cd
+// leaves 6/2
+func Main() -> Void {
+    var t: String = Concat("a", "b");
+    defer { Log(t); };
+    if StringLength(t) > 1 { t = Concat("c", "d"); }
+    Log("body");
+}

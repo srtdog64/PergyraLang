@@ -1,0 +1,9 @@
+// prints a2|a1
+// leaves 6/2
+func Main() -> Void {
+    var a: String = Concat("a", "1");
+    let b: String = a;
+    defer { Log(b); };
+    a = Concat("a", "2");
+    Log(a);
+}

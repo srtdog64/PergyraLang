@@ -1,25 +1,13 @@
 // Public release over resolved local/formal identities, never a raw-free alias.
 import "array_storage_element_lifetime_owner.pgy";
+import "array_storage_deferred_read_owner.pgy";
+import "array_storage_release_binding_owner.pgy";
 import "ast_collection/ast_collection_ownership_identity_owner.pgy";
 import "ast_body_flow_verdict_owner.pgy";
 import "ast_assignment_type_fact_owner.pgy";
 import "ast_signature_fact_owner.pgy";
 import "ast_expression/ast_expression_graph_array_literal_owner.pgy";
 import "array_storage_release_parameter_requirement_owner.pgy";
-
-func SemanticArrayStorageBinding(ref artifact: AstTreeArtifact,
-    analysis: SemanticAstArtifactAnalysis, ref inferred: Array<String>,
-    surface: Int, node: Int) -> Int {
-    let binding_fact: SemanticAstLocalBindingIdentity = SemanticAstCollectionOwnershipLocalForArgument(
-        artifact, analysis.local_bindings, inferred, analysis.expression_surfaces, surface, node);
-    if binding_fact.ok { return binding_fact.declaration_node_id; }
-    let graph: SemanticExpressionGraphFacts = analysis.expression_surfaces.expression_graph;
-    let formal: SemanticExpressionBindingIdentityFact = SemanticExpressionGraphBindingIdentity(graph, node);
-    if formal.ok && formal.kind == SemanticExpressionBindingFormalParameter() {
-        return formal.syntax_id;
-    }
-    return 0;
-}
 
 func SemanticArrayStorageOwnFormal(ref signatures: SemanticAstFunctionSignatureFacts,
     binding: Int, function_id: Int) -> Bool {
@@ -248,5 +236,5 @@ func SemanticArrayStorageReleaseVerdict(artifact: AstTreeArtifact,
         }
         slot = slot + 1;
     }
-    return SemanticAstBodyVerdictOk();
+    return SemanticArrayStorageDeferredReadVerdict(artifact, analysis, initializers.inferred_type_names, leaf_types, release_sites);
 }

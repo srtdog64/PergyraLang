@@ -1,0 +1,4 @@
+// prints work|6
+// leaves 4/1
+func Last(rows: Array<Int>) -> Void { defer { Log(rows[0]); }; Log("work"); }
+func Main() -> Void { Last([6]); }

@@ -1,0 +1,10 @@
+// prints cd|ab
+// leaves 6/2
+struct Row { name: String; }
+func Main() -> Void {
+    var r: Row = Row(Concat("a", "b"));
+    let t: String = r.name;
+    defer { Log(t); };
+    r = Row(Concat("c", "d"));
+    Log(r.name);
+}

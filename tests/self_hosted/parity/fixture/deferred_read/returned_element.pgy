@@ -1,0 +1,7 @@
+// prints ab|ab!
+func Make() -> String {
+    let rows: Array<String> = [Concat("a", "b")];
+    defer { Log(rows[0]); };
+    return Concat(rows[0], "!");
+}
+func Main() -> Void { Log(Make()); }

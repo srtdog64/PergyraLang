@@ -1,0 +1,40 @@
+// A deferred body that reads an Array which a later statement drops or gives
+// to an own parameter reads released storage: the body runs at the exit.
+import "array_storage_release_binding_owner.pgy";
+import "ast_artifact_verdict_owner.pgy";
+import "ast_body_flow_verdict_owner.pgy";
+import "ast_collection/ast_collection_deferred_statement_owner.pgy";
+
+func SemanticArrayStorageDeferredReadVerdict(ref artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
+    ref inferred: Array<String>, ref leaf_types: Array<String>,
+    ref release_sites: HashMap<String, Int>) -> SemanticAstBodyVerdict {
+    if !SemanticAstArtifactHasDeferredStatement(artifact) { return SemanticAstBodyVerdictOk(); }
+    var slot: Int = 0;
+    while slot < ArrayLength(analysis.expression_surfaces.expression_graph.roots) {
+        let surface: Int = slot / 3;
+        var deferred: Int = -1;
+        if analysis.expression_surfaces.expression_graph.has_roots[slot] {
+            deferred = SemanticAstDeferredStatementAround(artifact, analysis.expression_surfaces.node_ids[surface]);
+        }
+        if deferred >= 0 {
+            let root: Int = analysis.expression_surfaces.expression_graph.roots[slot];
+            let start: Option<Int> = SemanticExpressionGraphSubtreeStart(analysis.expression_surfaces.expression_graph, root);
+            var node: Int = root;
+            if IsSome(start) { node = UnwrapOption(start); }
+            while node <= root {
+                if SemanticArrayTypeNameAt(leaf_types, node) {
+                    let key: String = ToString(SemanticArrayStorageBinding(artifact, analysis, inferred, surface, node));
+                    if key != "0" && MapHas(release_sites, key) &&
+                        SemanticAstDeferredStatementFollows(artifact, deferred, MapGet(release_sites, key)) {
+                        return SemanticAstBodyVerdictError("move_from_released",
+                            "ArrayDrop: a deferred body reads a binding that was moved or released",
+                            analysis.expression_surfaces.node_ids[surface]);
+                    }
+                }
+                node = node + 1;
+            }
+        }
+        slot = slot + 1;
+    }
+    return SemanticAstBodyVerdictOk();
+}
