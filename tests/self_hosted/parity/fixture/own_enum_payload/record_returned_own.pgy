@@ -1,0 +1,11 @@
+// prints t3|2
+// leaves 19/2
+func Fresh(n: Int) -> String { return Concat("t", ToString(n)); }
+struct Bag { var nums: Array<Int>; var name: String; }
+struct Rows { var names: Array<String>; }
+enum Req { Pack(Bag), Many(Rows), Nothing }
+func BagOf(n: Int) -> Bag { var ys: Array<Int> = []; var i: Int = 0; while i < n { ArrayPush(ys, i * 2); i = i + 1; } return Bag(ys, Fresh(n)); }
+func Same(own b: Bag) -> Bag { return b; }
+func Give(own r: Req) -> Bag { match r { case Pack(b): return Same(b); case Many(m): return BagOf(1); case Nothing: return BagOf(2); } }
+func Pass(r: Req) -> Bag { return Give(r); }
+func Main() -> Void { let a = Pass(Pack(BagOf(3))); Log(a.name); Log(ToString(a.nums[1])); }

@@ -1,0 +1,328 @@
+// Which payload-enum formals take their payload over. A routine may end what
+// a formal holds only when every call hands it storage of its own, when no
+// place outside the routine names that storage, and when each exit is known
+// to hold it or to have handed it on. Every other formal borrows, and what
+// its argument holds is not released.
+import "owned_payload_enum_parameter_lifetime_owner.pgy";
+import "owned_storage_holder_owner.pgy";
+import "owned_storage_result_recipe_owner.pgy";
+import "owned_withheld_release_owner.pgy";
+import "direct_mir/direct_mir_expression_graph_routine_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
+
+struct DirectMirOwnedPayloadEnumTaking {
+    // Per formal: whether it is an enum whose payload holds storage, and
+    // whether its routine would take that storage over.
+    var formals: Array<Bool>;
+    var takes: Array<Bool>;
+    // One row per argument a direct call gives such a formal.
+    var callers: Array<Int>;
+    var targets: Array<Int>;
+    var sources: Array<Int>;
+}
+
+// Every enum formal whose payload holds storage. One whose type no release
+// recipe covers can only borrow.
+func DirectMirOwnedPayloadEnumFormalsFill(ref plan: DirectMirScalarCfgGraphPlan, inout taking: DirectMirOwnedPayloadEnumTaking) -> Void {
+    var classes: HashMap<String, Int> = MapNew();
+    var unused: DirectMirOwnedStorageReleasePlan = DirectMirOwnedStorageReleasePlanEmpty();
+    var formal: Int = 0;
+    while formal < ArrayLength(plan.routines.parameter_types) {
+        let type_name: String = plan.routines.parameter_types[formal];
+        if !MapHas(classes, type_name) {
+            var held: Int = 0;
+            if DirectMirScalarProgramPayloadEnumTypeReady(plan.program.referenced_enum, type_name) &&
+                !DirectMirArrayStoragePlainType(plan, type_name, 0) {
+                held = 1;
+                if DirectMirOwnedParameterStorageRecipeFactFromType(plan, type_name, 0, unused).valid { held = 2; }
+            }
+            MapSet(classes, type_name, held);
+        }
+        ArrayPush(taking.formals, MapGet(classes, type_name) >= 1);
+        ArrayPush(taking.takes, MapGet(classes, type_name) == 2 && DirectMirOwnedPayloadEnumFormalTakes(plan, formal));
+        formal = formal + 1;
+    }
+}
+
+// The arguments direct calls give the enum formals. A routine named by any
+// other node has callers this list does not hold, so its formals borrow.
+func DirectMirOwnedPayloadEnumArgumentsFill(ref plan: DirectMirScalarCfgGraphPlan, inout taking: DirectMirOwnedPayloadEnumTaking,
+    inout unlisted: Array<Bool>) -> Void {
+    var asks: Array<Bool> = [];
+    var routine: Int = 0;
+    while routine < ArrayLength(plan.routines.roles) {
+        var asked: Bool = false;
+        var formal: Int = plan.routines.parameter_starts[routine];
+        let end: Int = formal + plan.routines.parameter_counts[routine];
+        while formal < end { asked = asked || taking.formals[formal]; formal = formal + 1; }
+        ArrayPush(asks, asked);
+        routine = routine + 1;
+    }
+    var routines: Array<Int> = [];
+    DirectMirExpressionGraphRoutineOwnersFill(plan, routines);
+    var graph: Int = 0;
+    while graph < ArrayLength(plan.program.expressions.graph_roots) {
+        var node: Int = plan.program.expressions.graph_starts[graph];
+        let end: Int = node + plan.program.expressions.graph_counts[graph];
+        while node < end {
+            let callee: Int = plan.program.expressions.node_callable_rows[node];
+            if callee >= 0 && callee < ArrayLength(asks) && asks[callee] {
+                let start: Int = plan.routines.parameter_starts[callee];
+                let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+                let listed: Bool = plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprDirectCall() &&
+                    routines[graph] >= 0 && args.valid && args.count == plan.routines.parameter_counts[callee];
+                var ordinal: Int = 0;
+                while ordinal < plan.routines.parameter_counts[callee] {
+                    if !listed { ArraySet(unlisted, start + ordinal, true); }
+                    else if taking.formals[start + ordinal] {
+                        ArrayPush(taking.callers, routines[graph]); ArrayPush(taking.targets, start + ordinal);
+                        ArrayPush(taking.sources, DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, ordinal));
+                    }
+                    ordinal = ordinal + 1;
+                }
+            }
+            node = node + 1;
+        }
+        graph = graph + 1;
+    }
+}
+
+// The formal of the calling routine an argument row names, or -1.
+func DirectMirOwnedPayloadEnumArgumentFormal(ref plan: DirectMirScalarCfgGraphPlan, ref taking: DirectMirOwnedPayloadEnumTaking, row: Int) -> Int {
+    let source: Int = taking.sources[row];
+    if plan.program.expressions.node_kinds[source] != DirectMirScalarProgramExprParameter() { return -1; }
+    return plan.routines.parameter_starts[taking.callers[row]] + plan.program.expressions.node_parameter_ordinals[source];
+}
+
+// A by-value formal without a flow summary would take its payload when its
+// routine hands it whole to a formal that does. A formal the routine writes,
+// or one that a cell lends to, never takes.
+func DirectMirOwnedPayloadEnumTakingFromPlan(ref plan: DirectMirScalarCfgGraphPlan, ref holders: DirectMirOwnedHolders,
+    ref lent_formals: Array<Int>) -> DirectMirOwnedPayloadEnumTaking {
+    var taking: DirectMirOwnedPayloadEnumTaking = DirectMirOwnedPayloadEnumTaking([], [], [], [], []);
+    DirectMirOwnedPayloadEnumFormalsFill(plan, taking);
+    var never: Array<Bool> = [];
+    var any: Bool = false;
+    var formal: Int = 0;
+    while formal < ArrayLength(taking.takes) {
+        any = any || taking.takes[formal];
+        ArrayPush(never, false);
+        formal = formal + 1;
+    }
+    if !any { return taking; }
+    DirectMirOwnedPayloadEnumArgumentsFill(plan, taking, never);
+    for lent in lent_formals { ArraySet(never, lent, true); }
+    var local_row: Int = 0;
+    while local_row < ArrayLength(holders.local_nodes) {
+        formal = holders.local_nodes[local_row] - ArrayLength(plan.local_types);
+        if formal >= 0 { ArraySet(never, formal, true); }
+        local_row = local_row + 1;
+    }
+    var changed: Bool = true;
+    while changed {
+        changed = false;
+        var row: Int = 0;
+        while row < ArrayLength(taking.targets) {
+            formal = DirectMirOwnedPayloadEnumArgumentFormal(plan, taking, row);
+            if formal >= 0 && taking.takes[taking.targets[row]] && taking.formals[formal] && !taking.takes[formal] &&
+                plan.routines.parameter_carriages[formal] == "value" {
+                ArraySet(taking.takes, formal, true); changed = true;
+            }
+            row = row + 1;
+        }
+    }
+    formal = 0;
+    while formal < ArrayLength(never) {
+        if never[formal] { ArraySet(taking.takes, formal, false); }
+        formal = formal + 1;
+    }
+    return taking;
+}
+
+// Whether a call result's recipe ends each piece of storage its type has.
+func DirectMirOwnedPayloadEnumRecipeWhole(ref plan: DirectMirScalarCfgGraphPlan, ref release: DirectMirOwnedStorageReleasePlan, recipe: Int) -> Bool {
+    if recipe < 0 { return false; }
+    if release.modes[recipe] != 4 { return true; }
+    let record: Int = DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, release.types[recipe]);
+    if record < 0 { return false; }
+    var field: Int = 0;
+    while field < release.child_counts[recipe] {
+        let child: Int = release.children[release.child_starts[recipe] + field];
+        if !DirectMirArrayStoragePlainType(plan, plan.program.logical_record.field_types[
+                plan.program.logical_record.field_starts[record] + field], 0) &&
+            !DirectMirOwnedPayloadEnumRecipeWhole(plan, release, child) { return false; }
+        field = field + 1;
+    }
+    return true;
+}
+
+// Whether a payload is new storage that nothing else names. Text a literal,
+// a formal or a local gives is not.
+func DirectMirOwnedPayloadEnumPayloadNew(ref plan: DirectMirScalarCfgGraphPlan, ref result_parameters: Array<Int>,
+    ref result_recipes: Array<Int>, ref release: DirectMirOwnedStorageReleasePlan, routine: Int, node: Int) -> Bool {
+    if node < 0 { return false; }
+    let type_name: String = plan.program.expressions.node_types[node];
+    if DirectMirArrayStoragePlainType(plan, type_name, 0) { return true; }
+    let kind: Int = plan.program.expressions.node_kinds[node];
+    if kind == DirectMirScalarProgramExprLogicalRecordCloneLowering() { return true; }
+    if kind == DirectMirScalarProgramExprDirectCall() {
+        if DirectMirScalarProgramDirectCallReturnsOwnedString(plan, node) { return true; }
+        let callee: Int = plan.program.expressions.node_callable_rows[node];
+        return callee >= 0 && callee < ArrayLength(result_recipes) && result_parameters[callee] < 0 &&
+            DirectMirOwnedPayloadEnumRecipeWhole(plan, release, result_recipes[callee]);
+    }
+    if kind == DirectMirScalarProgramExprLogicalRecordConstructor() || kind == DirectMirScalarProgramExprPayloadEnumConstructor() {
+        let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+        var ordinal: Int = 0;
+        while args.valid && ordinal < args.count {
+            if !DirectMirOwnedPayloadEnumPayloadNew(plan, result_parameters, result_recipes, release, routine,
+                    DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, ordinal)) { return false; }
+            ordinal = ordinal + 1;
+        }
+        return args.valid;
+    }
+    let mode: Int = DirectMirOwnedLocalStorageMode(plan, type_name, 0);
+    // The formal ends an Array<String> without its Strings.
+    if mode == 5 { return kind == DirectMirScalarProgramExprArrayClone() || kind == DirectMirScalarProgramExprArrayStringLiteral(); }
+    if mode == 1 && kind == DirectMirScalarProgramExprRuntimeValueCall() {
+        return DirectMirScalarProgramOwnedStringAllocatingExpressionReady(plan, node, routine);
+    }
+    return mode > 0 && DirectMirOwnedStorageImmediateRecipeMode(kind, type_name) == mode;
+}
+
+func DirectMirOwnedPayloadEnumPlaceAdd(inout places: Array<Int>, place: Int) -> Void {
+    for known in places { if known == place { return; } }
+    ArrayPush(places, place);
+}
+
+// Whether the value `block` returns may name the formal's storage or, for
+// block -1, whether a place outside the routine may. Handing the formal whole
+// to an `own` formal is no such place: the flow knows on which paths it is.
+func DirectMirOwnedPayloadEnumNamed(ref plan: DirectMirScalarCfgGraphPlan, ref holders: DirectMirOwnedHolders,
+    ref cuts: Array<Bool>, ref returned_strings: Array<Int>, formal: Int, block: Int) -> Bool {
+    let home: Int = ArrayLength(plan.local_types) + formal;
+    var sink: Int = DirectMirOwnedHolderOutside(plan);
+    var returned: Int = -1;
+    if block >= 0 {
+        sink = DirectMirOwnedHolderReturn(plan);
+        let graph: Int = plan.program.block_return_expression_rows[block];
+        if graph >= 0 { returned = returned_strings[graph]; }
+    }
+    var places: Array<Int> = [home];
+    var row: Int = 0;
+    while row < ArrayLength(places) {
+        let place: Int = places[row];
+        row = row + 1;
+        if place == returned { return true; }
+        var edge: Int = holders.firsts_out[place];
+        while edge >= 0 {
+            let target: Int = holders.targets[edge];
+            if DirectMirOwnedHeldEdgeOpen(holders, cuts, edge) && (place != home || holders.exits[edge] != 0 - 2) {
+                if target == sink && (block < 0 || holders.exits[edge] == block) { return true; }
+                if target < DirectMirOwnedHolderReturn(plan) { DirectMirOwnedPayloadEnumPlaceAdd(places, target); }
+            }
+            edge = holders.nexts_out[edge];
+        }
+        edge = holders.firsts_in[place];
+        while edge >= 0 {
+            if DirectMirOwnedHolderShares(holders, edge) && DirectMirOwnedHeldEdgeOpen(holders, cuts, edge) {
+                DirectMirOwnedPayloadEnumPlaceAdd(places, holders.sources[edge]);
+            }
+            edge = holders.nexts_in[edge];
+        }
+    }
+    return false;
+}
+
+// The formals that take their payload over. One that borrows after all can
+// take the proof from the formals it is handed to and those handed to it.
+func DirectMirOwnedPayloadEnumFormalsTaken(ref plan: DirectMirScalarCfgGraphPlan, ref holders: DirectMirOwnedHolders,
+    ref returned_strings: Array<Int>, ref result_parameters: Array<Int>, ref fresh_returns: Array<Bool>, ref result_recipes: Array<Int>,
+    ref taking: DirectMirOwnedPayloadEnumTaking, ref release: DirectMirOwnedStorageReleasePlan) -> Array<Bool> {
+    var taken: Array<Bool> = Clone(taking.takes);
+    let cuts: Array<Bool> = DirectMirOwnedHeldCuts(plan, fresh_returns);
+    var formal: Int = 0;
+    while formal < ArrayLength(taken) {
+        if taken[formal] && DirectMirOwnedPayloadEnumNamed(plan, holders, cuts, returned_strings, formal, -1) { ArraySet(taken, formal, false); }
+        formal = formal + 1;
+    }
+    var row: Int = 0;
+    while row < ArrayLength(taking.targets) {
+        if taken[taking.targets[row]] && DirectMirOwnedPayloadEnumArgumentFormal(plan, taking, row) < 0 &&
+            (plan.program.expressions.node_kinds[taking.sources[row]] != DirectMirScalarProgramExprPayloadEnumConstructor() ||
+             !DirectMirOwnedPayloadEnumPayloadNew(plan, result_parameters, result_recipes, release, taking.callers[row], taking.sources[row])) {
+            ArraySet(taken, taking.targets[row], false);
+        }
+        row = row + 1;
+    }
+    var changed: Bool = true;
+    while changed {
+        changed = false;
+        row = 0;
+        while row < ArrayLength(taking.targets) {
+            let target: Int = taking.targets[row];
+            formal = DirectMirOwnedPayloadEnumArgumentFormal(plan, taking, row);
+            if formal >= 0 && taken[target] != taken[formal] &&
+                (taken[target] || plan.routines.parameter_carriages[target] == "owner-handle") {
+                ArraySet(taken, target, false); ArraySet(taken, formal, false); changed = true;
+            }
+            row = row + 1;
+        }
+        var routine: Int = 0;
+        while routine < ArrayLength(plan.routines.roles) {
+            formal = plan.routines.parameter_starts[routine];
+            let end: Int = formal + plan.routines.parameter_counts[routine];
+            while formal < end {
+                var exits: Array<Int> = [];
+                if taken[formal] && !DirectMirOwnedPayloadEnumFormalExits(plan, taken, routine, formal, exits) {
+                    ArraySet(taken, formal, false); changed = true;
+                }
+                formal = formal + 1;
+            }
+            routine = routine + 1;
+        }
+    }
+    return taken;
+}
+
+// What a borrowing formal lends, its routine's result does not own. No result
+// has a recipe yet, so a formal given a call's result counts as borrowing.
+func DirectMirOwnedPayloadEnumBorrowsWithhold(ref plan: DirectMirScalarCfgGraphPlan, ref holders: DirectMirOwnedHolders,
+    ref returned_strings: Array<Int>, ref result_parameters: Array<Int>, ref taking: DirectMirOwnedPayloadEnumTaking,
+    inout release: DirectMirOwnedStorageReleasePlan) -> Void {
+    let fresh_returns: Array<Bool> = [];
+    let result_recipes: Array<Int> = [];
+    let taken: Array<Bool> = DirectMirOwnedPayloadEnumFormalsTaken(
+        plan, holders, returned_strings, result_parameters, fresh_returns, result_recipes, taking, release);
+    let locals: Int = ArrayLength(plan.local_types);
+    let whole: Array<Int> = [];
+    var formal: Int = 0;
+    while formal < ArrayLength(taken) {
+        if taking.formals[formal] && !taken[formal] {
+            DirectMirOwnedWithheldAdd(release, locals + ArrayLength(taken), locals + formal, whole, false);
+        }
+        formal = formal + 1;
+    }
+}
+
+// The formals that take their payload over and the exits that end it. An
+// exit whose value names the payload leaves it to the caller.
+func DirectMirOwnedPayloadEnumLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan, ref holders: DirectMirOwnedHolders,
+    ref returned_strings: Array<Int>, ref result_parameters: Array<Int>, ref fresh_returns: Array<Bool>, ref result_recipes: Array<Int>,
+    ref taking: DirectMirOwnedPayloadEnumTaking, inout release: DirectMirOwnedStorageReleasePlan
+) -> DirectMirOwnedPayloadEnumParameterLifetimeFact {
+    let taken: Array<Bool> = DirectMirOwnedPayloadEnumFormalsTaken(
+        plan, holders, returned_strings, result_parameters, fresh_returns, result_recipes, taking, release);
+    let fact: DirectMirOwnedPayloadEnumParameterLifetimeFact = DirectMirOwnedPayloadEnumParameterLifetimeFromPlan(plan, taken, release);
+    let cuts: Array<Bool> = DirectMirOwnedHeldCuts(plan, fresh_returns);
+    var blocks: Array<Int> = [];
+    var formals: Array<Int> = [];
+    var row: Int = 0;
+    while row < ArrayLength(fact.cleanup_blocks) {
+        if !DirectMirOwnedPayloadEnumNamed(plan, holders, cuts, returned_strings, fact.cleanup_parameters[row], fact.cleanup_blocks[row]) {
+            ArrayPush(blocks, fact.cleanup_blocks[row]); ArrayPush(formals, fact.cleanup_parameters[row]);
+        }
+        row = row + 1;
+    }
+    return DirectMirOwnedPayloadEnumParameterLifetimeFact(Concat("", fact.refusal), Clone(fact.consuming), Clone(fact.recipes), blocks, formals);
+}

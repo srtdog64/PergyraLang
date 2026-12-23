@@ -25,11 +25,6 @@ struct DirectMirOwnedPayloadEnumParameterRecipeFact {
     let recipes: Array<Int>;
 }
 
-struct DirectMirOwnedPayloadEnumConsumingFact {
-    let refusal: String;
-    let consuming: Array<Bool>;
-}
-
 func DirectMirOwnedPayloadEnumParameterLifetimeInvalid(refusal: String
 ) -> DirectMirOwnedPayloadEnumParameterLifetimeFact {
     let bools: Array<Bool> = [];
@@ -182,45 +177,8 @@ func DirectMirOwnedPayloadEnumBlockFlow(
         true, state);
 }
 
-func DirectMirOwnedPayloadEnumCallSourcesReady(
-    ref plan: DirectMirScalarCfgGraphPlan, ref consuming: Array<Bool>
-) -> Bool {
-    var node: Int = 0;
-    while node < ArrayLength(plan.program.expressions.node_kinds) {
-        if plan.program.expressions.node_kinds[node] ==
-                DirectMirScalarProgramExprDirectCall() {
-            let target: Int = plan.program.expressions.node_callable_rows[node];
-            let arguments: DirectMirScalarProgramArgumentView =
-                DirectMirScalarProgramArgumentViewFromNode(
-                    plan.program.expressions, node);
-            if target < 0 || target >= ArrayLength(plan.routines.roles) ||
-                !arguments.valid || arguments.count !=
-                    plan.routines.parameter_counts[target] { return false; }
-            var ordinal: Int = 0;
-            while ordinal < arguments.count {
-                let target_parameter: Int =
-                    plan.routines.parameter_starts[target] + ordinal;
-                if consuming[target_parameter] {
-                    let source: Int = DirectMirScalarProgramArgumentViewAt(
-                        plan.program.expressions, arguments, ordinal);
-                    let kind: Int =
-                        plan.program.expressions.node_kinds[source];
-                    if kind != DirectMirScalarProgramExprParameter() &&
-                        kind != DirectMirScalarProgramExprPayloadEnumConstructor() {
-                        return false;
-                    }
-                }
-                ordinal = ordinal + 1;
-            }
-        }
-        node = node + 1;
-    }
-    return true;
-}
-
-// Whether a formal of this enum type can take its payload over. The
-// self-hosted front end writes no flow summary; such a formal only borrows,
-// and what the argument holds stays with whoever built it.
+// Whether the MIR says a formal of this enum type takes its payload over.
+// The self-hosted front end writes no flow summary for a by-value formal.
 func DirectMirOwnedPayloadEnumFormalTakes(ref plan: DirectMirScalarCfgGraphPlan, parameter: Int) -> Bool {
     let mask: Int = plan.routines.parameter_flow_masks[parameter];
     return plan.routines.parameter_carriages[parameter] == "owner-handle" ||
@@ -229,7 +187,7 @@ func DirectMirOwnedPayloadEnumFormalTakes(ref plan: DirectMirScalarCfgGraphPlan,
 }
 
 func DirectMirOwnedPayloadEnumParameterRecipesFromPlan(
-    ref plan: DirectMirScalarCfgGraphPlan,
+    ref plan: DirectMirScalarCfgGraphPlan, ref consuming: Array<Bool>,
     inout release: DirectMirOwnedStorageReleasePlan
 ) -> DirectMirOwnedPayloadEnumParameterRecipeFact {
     var recipes: Array<Int> = [];
@@ -239,10 +197,7 @@ func DirectMirOwnedPayloadEnumParameterRecipesFromPlan(
     var parameter: Int = 0;
     while parameter < ArrayLength(plan.routines.parameter_types) {
         ArrayPush(recipes, -1);
-        if DirectMirOwnedPayloadEnumFormalTakes(plan, parameter) &&
-            DirectMirScalarProgramPayloadEnumTypeReady(
-                plan.program.referenced_enum,
-                plan.routines.parameter_types[parameter]) {
+        if consuming[parameter] {
             let type_name: String =
                 plan.routines.parameter_types[parameter];
             var recipe_type: Int =
@@ -271,159 +226,108 @@ func DirectMirOwnedPayloadEnumParameterRecipesFromPlan(
     return DirectMirOwnedPayloadEnumParameterRecipeFact(true, recipes);
 }
 
-func DirectMirOwnedPayloadEnumConsumingFromPlan(
-    ref plan: DirectMirScalarCfgGraphPlan, ref recipes: Array<Int>
-) -> DirectMirOwnedPayloadEnumConsumingFact {
-    var consuming: Array<Bool> = [];
+// The exits at which the formal still holds its payload. False when an exit
+// may or may not have handed it on, or when a use follows the hand-over.
+func DirectMirOwnedPayloadEnumFormalExits(
+    ref plan: DirectMirScalarCfgGraphPlan, ref consuming: Array<Bool>,
+    routine: Int, parameter: Int, inout exits: Array<Int>
+) -> Bool {
+    let block_start: Int = plan.routines.block_starts[routine];
+    let block_count: Int = plan.routines.block_counts[routine];
+    if block_count <= 0 { return false; }
+    var live_in: Array<Bool> = [];
+    var moved_in: Array<Bool> = [];
+    var index: Int = 0;
+    while index < block_count {
+        ArrayPush(live_in, index == 0); ArrayPush(moved_in, false);
+        index = index + 1;
+    }
+    var pending: Array<Int> = [0];
+    var row: Int = 0;
+    while row < ArrayLength(pending) {
+        index = pending[row];
+        row = row + 1;
+        let block: Int = block_start + index;
+        let state: DirectMirOwnedPayloadEnumFlowState = DirectMirOwnedPayloadEnumBlockFlow(
+            plan, consuming, routine, block, parameter, live_in[index], moved_in[index]);
+        if !state.valid { return false; }
+        if DirectMirOwnedPayloadEnumBlockLeaves(plan, block) { continue; }
+        var edge: Int = 0;
+        while edge < 2 {
+            var successor: Int = plan.block_succ_true[block];
+            if edge == 1 { successor = plan.block_succ_false[block]; }
+            edge = edge + 1;
+            if successor < 0 { continue; }
+            if successor < block_start || successor >= block_start + block_count { return false; }
+            let next: Int = successor - block_start;
+            if (state.live && !live_in[next]) || (state.moved && !moved_in[next]) {
+                ArraySet(live_in, next, live_in[next] || state.live);
+                ArraySet(moved_in, next, moved_in[next] || state.moved);
+                ArrayPush(pending, next);
+            }
+        }
+    }
+    index = 0;
+    while index < block_count {
+        let block: Int = block_start + index;
+        let return_row: Int = plan.program.block_return_expression_rows[block];
+        if (live_in[index] || moved_in[index]) &&
+            (return_row == DirectMirScalarCfgVoidReturnExpressionRow() || return_row >= 0) {
+            let state: DirectMirOwnedPayloadEnumFlowState = DirectMirOwnedPayloadEnumBlockFlow(
+                plan, consuming, routine, block, parameter, live_in[index], moved_in[index]);
+            if !state.valid || state.live == state.moved { return false; }
+            if state.live { ArrayPush(exits, block); }
+        }
+        index = index + 1;
+    }
+    return true;
+}
+
+func DirectMirOwnedPayloadEnumBlockLeaves(ref plan: DirectMirScalarCfgGraphPlan, block: Int) -> Bool {
+    let return_row: Int = plan.program.block_return_expression_rows[block];
+    return return_row == DirectMirScalarCfgVoidReturnExpressionRow() || return_row >= 0 ||
+        DirectMirScalarProgramBlockEndsWithProcessExit(plan.operation_kinds,
+            plan.block_operation_starts[block], plan.block_operation_counts[block]);
+}
+
+// The releases of the formals that take their payload over.
+func DirectMirOwnedPayloadEnumParameterLifetimeFromPlan(
+    ref plan: DirectMirScalarCfgGraphPlan, ref consuming: Array<Bool>,
+    inout release: DirectMirOwnedStorageReleasePlan
+) -> DirectMirOwnedPayloadEnumParameterLifetimeFact {
     var parameter: Int = 0;
     while parameter < ArrayLength(plan.routines.parameter_types) {
         let carriage: String = plan.routines.parameter_carriages[parameter];
         if carriage != "owner-handle" && carriage != "value" && carriage != "readonly-ref" && carriage != "value-result" &&
             DirectMirScalarProgramPayloadEnumTypeReady(plan.program.referenced_enum, plan.routines.parameter_types[parameter]) {
-            return DirectMirOwnedPayloadEnumConsumingFact(
-                "a payload-enum formal has an unsupported carriage: parameter_row=${parameter} carriage=" + carriage,
-                consuming);
+            return DirectMirOwnedPayloadEnumParameterLifetimeInvalid(
+                "a payload-enum formal has an unsupported carriage: parameter_row=${parameter} carriage=" + carriage);
         }
-        ArrayPush(consuming, recipes[parameter] >= 0);
         parameter = parameter + 1;
     }
-    if !DirectMirOwnedPayloadEnumCallSourcesReady(plan, consuming) {
-        return DirectMirOwnedPayloadEnumConsumingFact(
-            "a consumed payload-enum argument has no proved source", consuming);
+    let recipes: DirectMirOwnedPayloadEnumParameterRecipeFact =
+        DirectMirOwnedPayloadEnumParameterRecipesFromPlan(plan, consuming, release);
+    if !recipes.valid {
+        return DirectMirOwnedPayloadEnumParameterLifetimeInvalid(
+            "a payload-enum formal type has no storage recipe");
     }
-    return DirectMirOwnedPayloadEnumConsumingFact("", consuming);
-}
-
-func DirectMirOwnedPayloadEnumCleanupFromPlan(
-    ref plan: DirectMirScalarCfgGraphPlan,
-    ref consuming: Array<Bool>, ref recipes: Array<Int>
-) -> DirectMirOwnedPayloadEnumParameterLifetimeFact {
-    let invalid: DirectMirOwnedPayloadEnumParameterLifetimeFact =
-        DirectMirOwnedPayloadEnumParameterLifetimeInvalid(
-            "a consumed payload-enum formal has no proved flow to each exit");
     var cleanup_blocks: Array<Int> = [];
     var cleanup_parameters: Array<Int> = [];
-    var changed: Bool = false;
     var routine: Int = 0;
-    var parameter: Int = 0;
     while routine < ArrayLength(plan.routines.roles) {
         parameter = plan.routines.parameter_starts[routine];
-        let parameter_end: Int = parameter +
-            plan.routines.parameter_counts[routine];
-        while parameter < parameter_end {
-            if consuming[parameter] {
-                let block_start: Int = plan.routines.block_starts[routine];
-                let block_count: Int = plan.routines.block_counts[routine];
-                if block_count <= 0 { return invalid; }
-                var live_in: Array<Bool> = [];
-                var moved_in: Array<Bool> = [];
-                var index: Int = 0;
-                while index < block_count {
-                    ArrayPush(live_in, false); ArrayPush(moved_in, false);
-                    index = index + 1;
-                }
-                live_in[0] = true;
-                changed = true;
-                while changed {
-                    changed = false; index = 0;
-                    while index < block_count {
-                        if live_in[index] || moved_in[index] {
-                            let block: Int = block_start + index;
-                            let state: DirectMirOwnedPayloadEnumFlowState =
-                                DirectMirOwnedPayloadEnumBlockFlow(
-                                    plan, consuming, routine, block, parameter,
-                                    live_in[index], moved_in[index]);
-                            if !state.valid { return invalid; }
-                            let return_row: Int = plan.program.
-                                block_return_expression_rows[block];
-                            let terminal: Bool = return_row ==
-                                    DirectMirScalarCfgVoidReturnExpressionRow() ||
-                                return_row >= 0 ||
-                                DirectMirScalarProgramBlockEndsWithProcessExit(
-                                    plan.operation_kinds,
-                                    plan.block_operation_starts[block],
-                                    plan.block_operation_counts[block]);
-                            if !terminal {
-                                var edge: Int = 0;
-                                while edge < 2 {
-                                    var successor: Int =
-                                        plan.block_succ_true[block];
-                                    if edge == 1 {
-                                        successor = plan.block_succ_false[block];
-                                    }
-                                    if successor >= 0 {
-                                        if successor < block_start ||
-                                            successor >= block_start +
-                                                block_count { return invalid; }
-                                        let next: Int = successor - block_start;
-                                        if state.live && !live_in[next] {
-                                            live_in[next] = true; changed = true;
-                                        }
-                                        if state.moved && !moved_in[next] {
-                                            moved_in[next] = true; changed = true;
-                                        }
-                                    }
-                                    edge = edge + 1;
-                                }
-                            }
-                        }
-                        index = index + 1;
-                    }
-                }
-                index = 0;
-                while index < block_count {
-                    if live_in[index] || moved_in[index] {
-                        let block: Int = block_start + index;
-                        let state: DirectMirOwnedPayloadEnumFlowState =
-                            DirectMirOwnedPayloadEnumBlockFlow(
-                                plan, consuming, routine, block, parameter,
-                                live_in[index], moved_in[index]);
-                        if !state.valid { return invalid; }
-                        let return_row: Int = plan.program.
-                            block_return_expression_rows[block];
-                        if return_row ==
-                                DirectMirScalarCfgVoidReturnExpressionRow() ||
-                            return_row >= 0 {
-                            if state.live == state.moved { return invalid; }
-                            if state.live {
-                                ArrayPush(cleanup_blocks, block);
-                                ArrayPush(cleanup_parameters, parameter);
-                            }
-                        }
-                    }
-                    index = index + 1;
-                }
+        let end: Int = parameter + plan.routines.parameter_counts[routine];
+        while parameter < end {
+            var exits: Array<Int> = [];
+            if consuming[parameter] && !DirectMirOwnedPayloadEnumFormalExits(plan, consuming, routine, parameter, exits) {
+                return DirectMirOwnedPayloadEnumParameterLifetimeInvalid(
+                    "a consumed payload-enum formal has no proved flow to each exit");
             }
+            for exit in exits { ArrayPush(cleanup_blocks, exit); ArrayPush(cleanup_parameters, parameter); }
             parameter = parameter + 1;
         }
         routine = routine + 1;
     }
     return DirectMirOwnedPayloadEnumParameterLifetimeFact(
-        "", consuming, recipes, cleanup_blocks, cleanup_parameters);
-}
-
-func DirectMirOwnedPayloadEnumParameterLifetimeFromPlan(
-    ref plan: DirectMirScalarCfgGraphPlan, ref lent_formals: Array<Int>,
-    inout release: DirectMirOwnedStorageReleasePlan
-) -> DirectMirOwnedPayloadEnumParameterLifetimeFact {
-    let recipes: DirectMirOwnedPayloadEnumParameterRecipeFact =
-        DirectMirOwnedPayloadEnumParameterRecipesFromPlan(plan, release);
-    if !recipes.valid {
-        return DirectMirOwnedPayloadEnumParameterLifetimeInvalid(
-            "a payload-enum formal type has no storage recipe");
-    }
-    let consuming: DirectMirOwnedPayloadEnumConsumingFact =
-        DirectMirOwnedPayloadEnumConsumingFromPlan(plan, recipes.recipes);
-    if consuming.refusal != "" {
-        return DirectMirOwnedPayloadEnumParameterLifetimeInvalid(consuming.refusal);
-    }
-    // The cell keeps what it lends; a formal that takes it would free it.
-    for lent in lent_formals {
-        if consuming.consuming[lent] {
-            return DirectMirOwnedPayloadEnumParameterLifetimeInvalid(
-                "a payload-enum formal takes the payload a cell only lends: parameter_row=" + ToString(lent));
-        }
-    }
-    return DirectMirOwnedPayloadEnumCleanupFromPlan(
-        plan, consuming.consuming, recipes.recipes);
+        "", Clone(consuming), Clone(recipes.recipes), cleanup_blocks, cleanup_parameters);
 }

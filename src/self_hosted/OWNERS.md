@@ -4691,6 +4691,9 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   another owner, or another owner's storage.
 - `src/self_hosted/compiler/owned_withheld_element_owner.pgy` -- the refusal of
   an owned set, pop or drop that would reach a withheld String.
+- `src/self_hosted/compiler/owned_payload_enum_taking_owner.pgy` -- which
+  payload-enum formals take their payload over: every call hands the formal new
+  storage and no place outside the routine names it. Any other formal borrows.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_c_emission_owner.pgy`
   -- MIR-blind range-driven C program rendering. One routine renderer serves
   entrypoint and callable; it never reopens admitted MIR.

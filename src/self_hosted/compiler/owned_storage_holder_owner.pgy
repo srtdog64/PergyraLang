@@ -193,7 +193,8 @@ func DirectMirOwnedHolderCall(ref plan: DirectMirScalarCfgGraphPlan, inout holde
             DirectMirOwnedHolderLeaves(plan, holders, result_parameters, preserving, plain_types, routine, graph, child, taken, taken_callees);
             if !direct || callee < 0 || result_parameters[callee] != ordinal {
                 var handed: Int = -1;
-                if direct && plan.program.expressions.node_kinds[child] == DirectMirScalarProgramExprLocal() { handed = -2; }
+                if direct && (plan.program.expressions.node_kinds[child] == DirectMirScalarProgramExprLocal() ||
+                    plan.program.expressions.node_kinds[child] == DirectMirScalarProgramExprParameter()) { handed = -2; }
                 DirectMirOwnedHolderLinkAll(holders, taken, taken_callees, DirectMirOwnedHolderOutside(plan), false, handed);
             }
         }

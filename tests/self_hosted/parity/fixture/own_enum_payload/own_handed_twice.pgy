@@ -1,0 +1,9 @@
+// prints 4
+// leaves 3/1
+func Fresh(n: Int) -> String { return Concat("t", ToString(n)); }
+enum Req { Text(String), Count(Int), Nothing }
+func Take(own r: Req) -> Int { match r { case Text(t): return StringLength(t); case Count(n): return n; case Nothing: return 0; } }
+func Look(r: Req) -> Int { match r { case Text(t): return StringLength(t); case Count(n): return n; case Nothing: return 0; } }
+func Pass(own r: Req) -> Int { let a = Take(r); let b = Take(r); return a + b; }
+func From(r: Req) -> Int { return Pass(r); }
+func Main() -> Void { let a = From(Text(Fresh(7))); Log(ToString(a)); }

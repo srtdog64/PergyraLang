@@ -96,7 +96,8 @@ func DirectMirOwnedStorageRecipe(ref plan: DirectMirScalarCfgGraphPlan,
         if local_routine < 0 || local_routine != routine { return -1; }
         if plan.local_ref_kinds[local_row] == DirectMirScalarCfgLocalRefMatchBinding() {
             let source: Int = DirectMirOwnedPayloadEnumMatchBindingSourceParameter(plan, routine, local_row);
-            if source < 0 || !DirectMirOwnedLocalFreshOrigin(origins, node) { return -1; }
+            if source < 0 || DirectMirOwnedWithheldWhole(release, ArrayLength(plan.local_types) + source, false) ||
+                !DirectMirOwnedLocalFreshOrigin(origins, node) { return -1; }
             return DirectMirOwnedParameterStorageRecipeFromType(
                 plan, type_name, depth + 1, release);
         }

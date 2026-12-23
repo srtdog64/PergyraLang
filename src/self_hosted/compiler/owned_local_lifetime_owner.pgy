@@ -17,7 +17,7 @@ import "direct_mir/scalar_program/direct_mir_scalar_program_array_mutation_targe
 import "direct_mir/scalar_program/direct_mir_scalar_program_hashmap_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_hashmap_parameter_policy_owner.pgy";
 import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_direct_call_carriage_owner.pgy";
-import "owned_payload_enum_parameter_lifetime_owner.pgy";
+import "owned_payload_enum_taking_owner.pgy";
 import "owned_local_call_carriage_owner.pgy";
 import "direct_mir/direct_mir_array_storage_call_preservation_owner.pgy";
 import "owned_member_replacement_owner.pgy";
@@ -321,6 +321,8 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     let holders: DirectMirOwnedHolders = DirectMirOwnedHoldersFromPlan(
         plan, graph_observations, returned_strings, result_parameter_ordinals, preserving);
     let held_outside: Array<Bool> = DirectMirOwnedHeldOutside(plan, holders, blocked);
+    let taking: DirectMirOwnedPayloadEnumTaking = DirectMirOwnedPayloadEnumTakingFromPlan(plan, holders, lent_formals);
+    DirectMirOwnedPayloadEnumBorrowsWithhold(plan, holders, returned_strings, result_parameter_ordinals, taking, release);
     let results: DirectMirOwnedResultLifetimes = DirectMirOwnedResultLifetimesWithheld(
         plan, definitions, held_outside, result_parameter_ordinals, moved_formals, return_clones, release);
     let fresh_returns: Array<Bool> = results.fresh;
@@ -450,7 +452,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         Die("direct MIR member rebind stores a formal member's returned backing at another path");
     }
     let payload_enum_parameters: DirectMirOwnedPayloadEnumParameterLifetimeFact =
-        DirectMirOwnedPayloadEnumParameterLifetimeFromPlan(plan, lent_formals, release);
+        DirectMirOwnedPayloadEnumLifetimeFromPlan(plan, holders, returned_strings, result_parameter_ordinals, fresh_returns, result_recipes, taking, release);
     DirectMirOwnedAppendFormalExitRetirements(
         payload_enum_parameters.cleanup_blocks, payload_enum_parameters.cleanup_parameters,
         payload_enum_parameters.recipes, formal_exit_retirements);

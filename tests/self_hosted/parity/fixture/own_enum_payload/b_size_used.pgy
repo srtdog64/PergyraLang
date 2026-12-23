@@ -1,0 +1,12 @@
+// prints 3|t1|4
+// leaves 57/5
+func Fresh(n: Int) -> String { return Concat("t", ToString(n)); }
+func Mixed(n: Int) -> String { if n > 5 { return Concat("m", ToString(n)); } return "none"; }
+struct Bag { let names: Array<String>; let nums: Array<Int>; }
+func BagOf(n: Int) -> Bag { var xs: Array<String> = []; var ys: Array<Int> = []; var i: Int = 0; while i < n { ArrayPush(xs, Fresh(i)); ArrayPush(ys, i * 2); i = i + 1; } return Bag(xs, ys); }
+enum Req { Pack(Bag), Nothing }
+func Size(own r: Req) -> Int { match r { case Pack(b): return ArrayLength(b.names) + b.nums[0]; case Nothing: return 0; } }
+func Give(own r: Req) -> Bag { match r { case Pack(b): return b; case Nothing: return BagOf(1); } }
+func Look(r: Req) -> Bag { match r { case Pack(b): return b; case Nothing: return BagOf(1); } }
+func Pass(r: Req) -> Int { return Size(r); }
+func Main() -> Void { let g = BagOf(3); let a = Pass(Pack(g)); Log(ToString(a)); Log(g.names[1]); Log(ToString(g.nums[2])); }

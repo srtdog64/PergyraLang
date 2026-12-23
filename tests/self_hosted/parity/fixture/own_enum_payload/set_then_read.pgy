@@ -1,0 +1,9 @@
+// unproduced borrow_boundary_escape
+func Fresh(n: Int) -> String { return Concat("t", ToString(n)); }
+struct Bag { var nums: Array<Int>; var name: String; }
+struct Rows { var names: Array<String>; }
+enum Req { Pack(Bag), Many(Rows), Nothing }
+func BagOf(n: Int) -> Bag { var ys: Array<Int> = []; var i: Int = 0; while i < n { ArrayPush(ys, i * 2); i = i + 1; } return Bag(ys, Fresh(n)); }
+func Set(own r: Req) -> Int { match r { case Pack(b): ArraySet(b.nums, 0, 7); return b.nums[0]; case Many(m): return 1; case Nothing: return 0; } }
+func Pass(r: Req) -> Int { return Set(r); }
+func Main() -> Void { let b = BagOf(3); let a = Pass(Pack(b)); Log(ToString(a)); Log(ToString(b.nums[0])); }

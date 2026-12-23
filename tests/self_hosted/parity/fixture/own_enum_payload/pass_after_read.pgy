@@ -1,0 +1,9 @@
+// prints 22
+func Fresh(n: Int) -> String { return Concat("t", ToString(n)); }
+enum Req { Text(String), Count(Int), Nothing }
+enum Pair { Two(String, String), One(String), Zero }
+enum Nums { Many(Array<Int>, Int), Words(Array<String>), None0 }
+enum Deep { Wrap(Req, Int), Bare }
+func Take(own r: Req) -> Int { match r { case Text(t): return StringLength(t); case Count(n): return n; case Nothing: return 0; } }
+func Pass(r: Req) -> Int { var n: Int = 0; match r { case Text(t): n = StringLength(t); case Count(k): n = k; case Nothing: n = 0; } return n * 10 + Take(r); }
+func Main() -> Void { let a = Pass(Text(Fresh(7))); Log(ToString(a)); }

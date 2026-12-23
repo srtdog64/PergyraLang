@@ -1,0 +1,10 @@
+// prints abc|t8
+// leaves 3/1
+func Fresh(n: Int) -> String { return Concat("t", ToString(n)); }
+func Mixed(n: Int) -> String { if n > 5 { return Concat("m", ToString(n)); } return "none"; }
+enum Req { Text(String), Count(Int), Nothing }
+func Len(own r: Req) -> Int { match r { case Text(t): return StringLength(t); case Count(n): return n; case Nothing: return 0; } }
+func Give(own r: Req) -> String { match r { case Text(t): return t; case Count(n): return "count"; case Nothing: return "none"; } }
+func GiveFresh(own r: Req) -> String { match r { case Text(t): return t; case Count(n): return ToString(n); case Nothing: return Concat("no", "ne"); } }
+func Look(r: Req) -> String { match r { case Text(t): return t; case Count(n): return "count"; case Nothing: return "none"; } }
+func Main() -> Void { let a = Look(Text("abc")); Log(a); let b = Look(Text(Fresh(8))); Log(b); }

@@ -1,0 +1,13 @@
+// prints t1
+// leaves 3/1
+func Fresh(n: Int) -> String { return Concat("t", ToString(n)); }
+struct Named { let name: String; let n: Int; }
+struct Box { var last: String; var rows: Array<String>; }
+enum Req { Text(String), Count(Int), Nothing }
+enum Pair { Two(String, String), One(String), Zero }
+struct Held { let name: String; let nums: Array<Int>; }
+func HeldOf(n: Int) -> Held { var ys: Array<Int> = [n, n + 1]; return Held(Concat("h", ToString(n)), ys); }
+enum Pack { Rec(Held, Int), Empty }
+func Take(own r: Pair) -> String { match r { case Two(a, b): return a; case One(a): return a; case Zero: return "zero"; } }
+func Pass(r: Pair) -> String { return Take(r); }
+func Main() -> Void { let a = Pass(Two(Fresh(1), Fresh(2))); Log(a); }
