@@ -12,9 +12,9 @@ It uses the source at `a1608bfb3`, with a 14 GiB address-space limit and
 | Driver | Target | Wall time | User time | Peak RSS (KiB) | Outcome |
 |---|---|---:|---:|---:|---|
 | `84c72ad9…` (`a68e7127f`), release | W1, producer | 36.72 s | 30.90 s | 3,692,072 | Published the regenerated input; the `d3442084f` driver published it byte-identical in 25.11 s |
-| `61a93fed…` (`4ff49282f`), release, both targets side by side in one idle session, one run each | C / LLVM | 1:59.45 / 1:59.54 | 114.78 / 114.94 s | 4,209,948 / 4,210,884 | Owned-local lifetime, cell Clone loan; [record](../evidence/2026-12-22_written_formal_current_value.md#fixed-drv-2) |
 | `65785414…` (`cc53de587`), release, both targets side by side in one idle session, one run each | C / LLVM | 4:03.37 / 4:10.08 | 225.46 / 228.55 s | 6,040,940 / 8,084,028 | Both emit the program; [record](../evidence/2026-12-23_stale_storage_access.md#fixed-drv-2) |
 | `a028ef75…` (`4be9fb6f0` before its last refusal change), release, both targets side by side in one idle session, one run each | C / LLVM | 2:04.89 / 2:06.87 | 119.22 / 119.44 s | 6,088,668 / 8,212,380 | Both emit the program; [record](../evidence/2026-12-23_compiler_source_general_route.md#fixed-drv-2) |
+| `47a5bbb3…` (`00375f52d`), release, both targets side by side in one idle session, one run each | C / LLVM | 2:04.30 / 2:06.01 | 119.60 / 119.26 s | 6,172,652 / 8,289,020 | Both emit the program; [record](../evidence/2026-12-23_compiler_without_manual_releases.md#fixed-drv-2) |
 
 Runs on the previous input `3233381a…` ([decision](../decisions/2026-12-12_fixed_drv2_intent_clause_mir.md)): the [12-12 replay](../evidence/2026-12-12_opaque_zone_call_carriage.md) (106.90 / 106.62 s, before the release profile), the test-profile runs for [`375695df…`](../evidence/2026-12-14_queue_and_literal_general_emitter.md#drv-2), the [match guard pairs](../evidence/2026-12-16_match_guard_general_route.md#drv-2), the [lent result pairs](../evidence/2026-12-16_lent_string_result_formals.md#fixed-drv-2), the [12-17 pairs](../evidence/2026-12-17_returned_views_vacant_copies_and_envelope_revert.md#results), the [String result pairs](../evidence/2026-12-16_string_result_provenance_and_allocator_text.md#drv-2) and the [path pairs](../evidence/2026-12-17_string_result_field_paths.md#fixed-drv-2-input-3233381a);
 its production is in the [earlier replay](../evidence/2026-12-12_intent_clause_fixed_drv2.md).
@@ -25,15 +25,15 @@ The input before it, `c5cfa16b…`, has separate records for
 
 ## Default-route parity
 
-2,746-program sweep on `4060f50bf` ([run](../evidence/2026-12-17_returned_views_vacant_copies_and_envelope_revert.md#results)). Against `f4ff972c8` ([run](../evidence/2026-12-17_general_route_stress_admission.md#sweep)), only `slice_view_ref_return_invalid` moved, from admitted to refused on C.
+2,746-program sweep on `00375f52d` ([run](../evidence/2026-12-23_compiler_without_manual_releases.md#integration)). The rows on `4060f50bf` were C 1,548 / 477 / 3 / 74 and LLVM 1,295 / 733 / 0 / 45 ([run](../evidence/2026-12-17_returned_views_vacant_copies_and_envelope_revert.md#results)).
 Columns cover the 2,028 programs the 2026-11-24 native rows admit.
 
 | Target | Runtime equal | Refused by self-host | Other output | Admitted though native refuses |
 |---|---:|---:|---:|---:|
-| Default C | 1,548 | 477 | 3 | 74 |
-| Default LLVM | 1,295 | 733 | 0 | 45 |
+| Default C | 1,561 | 464 | 3 | 77 |
+| Default LLVM | 1,399 | 628 | 1 | 51 |
 
-In the last column, `array_destructure.pgy` (LLVM) and `string_utils.pgy` are stale native rows, and two LLVM `_invalid` programs take a copy the self-host lands. `direct_mir_*` sources, general emitter owners included: 770 files, 68,976 lines at `4060f50bf` (`0a623641c`, reverted: 759, 67,791; `557061cb2`: 784, 73,945).
+In the last column, `array_destructure.pgy` (LLVM) and `string_utils.pgy` are stale native rows, and two LLVM `_invalid` programs take a copy the self-host lands. `direct_mir_*` sources, general emitter owners included: 815 files, 74,658 lines at `00375f52d` (799, 73,607 at `1df7b6274`; 770, 68,976 at `4060f50bf`).
 
 ## Self-host compile
 

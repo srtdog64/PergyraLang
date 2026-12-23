@@ -6,28 +6,26 @@ Every remaining item is in the [V1 work list](../../agent_work_directives/v1_rem
 
 ## Ownership automation
 
-- The fixed MIR and the source at `4be9fb6f0`, installed entry included, reach
-  the end of both general targets ([replay](../evidence/2026-12-23_compiler_source_general_route.md#fixed-drv-2),
-  [today's source](../evidence/2026-12-23_compiler_source_general_route.md#the-emitted-driver-against-the-default-build)).
-  The driver they emit matches the default build and leaks
-  ([causes](../evidence/2026-12-23_left_text_release.md#still-open)).
-- The compiler source still carries its manual releases, and the installed
-  driver is still built by the default route. [Both go next](../evidence/2026-12-23_compiler_source_general_route.md#still-open).
-- A callee can leave static or borrowed storage in an `inout` place that the
-  caller then frees ([open](../evidence/2026-12-23_compiler_source_general_route.md#still-open)). The next change closes it.
+- The fixed MIR and the source at `00375f52d`, installed entry included, reach
+  the end of both general targets ([replay](../evidence/2026-12-23_compiler_without_manual_releases.md#fixed-drv-2)). The
+  source frees nothing by hand, and the bootstrap builds its second and third
+  driver on general C. The first driver of a checkout still comes from the
+  default C route.
+- `CompilerRetireArrayStorage` and its caller registry stay until the fixed
+  input is replaced; that input still calls it.
+- An `own` enum or record whose callee only borrows it is never released
+  ([open](../evidence/2026-12-23_own_enum_payload_release.md#what-still-leaks)).
 - Storage without a proof of one owner is kept and leaks. A mixed String
   result is copied where its receipt asks and leaks its allocation; the
   [directive](../../agent_work_directives/drv2_string_result_ownership_2026-12-13.md)
   moves that copy to the producer (work list O4), with the seven copies the
   self-host front end misses.
-- Publishing an owned Option payload through a subsequent return remains
-  open; nested clauses and `on` writeback run on both general targets.
+- Publishing an owned Option payload through a later return remains open.
 - Return provenance has two owners: native's parameter-flow summary in the
   front end, and a backend MIR walk in the self-host
   (`owned_return_parameter_origin_owner.pgy`). The self-host MIR producer
-  writes no `function_param_flow_summaries`, so the general route refuses a
-  by-value payload-enum formal whose payload holds a String. Work list O4
-  moves both to the front end.
+  writes no `function_param_flow_summaries`, so a by-value payload-enum
+  formal borrows its payload there. Work list O4 moves both to the front end.
 - Default LLVM compiles 16 programs native refuses (the `9d52ba73f`
   `Array<record>` layout); they leak without a memory error. The sharing
   guard refuses three more that freed twice or read released storage (O3).
@@ -43,6 +41,8 @@ Every remaining item is in the [V1 work list](../../agent_work_directives/v1_rem
 - Distance: [2026-12-05 census](../evidence/2026-12-05_v1_distance_census.md);
   totals in [measurements](measurements.md).
 - The [12-09 sweep](../evidence/2026-12-09_general_route_record_walks_and_binding_local_refs.md) leaves 3 wrong default C outputs, none on LLVM.
+- Of the programs native compiles and runs, general C refuses 254 and LLVM
+  252 ([before](../evidence/2026-12-23_general_route_slots_builtins_and_operand_order.md#two-drivers-over-the-sweep-list)).
 - Default C keeps programs with declarations on the round trip; the general
   emitter refuses 35 of them, in eleven missing facts, and admits the same
   15 stress positives ([record](../evidence/2026-12-17_general_route_stress_admission.md#sweep)).
