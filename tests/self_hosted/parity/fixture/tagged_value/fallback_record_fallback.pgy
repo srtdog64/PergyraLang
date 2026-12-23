@@ -1,0 +1,8 @@
+// refused direct MIR scalar program extension ABI is invalid: stage=referenced-enum
+struct P { n: Int; }
+func Make() -> P { return P(3); }
+func Main() -> Void {
+    let o: Option<P> = None;
+    let p: P = o ?? Make();
+    Log(p.n);
+}

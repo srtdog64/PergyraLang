@@ -1,0 +1,14 @@
+// prints ask|1|ask|zero|4
+func Four(name: String) -> Int {
+    Log(name);
+    return 4;
+}
+func Ask(n: Int) -> Option<Int> {
+    Log("ask");
+    if n > 0 { return Some(n); }
+    return None;
+}
+func Main() -> Void {
+    Log(Ask(1) ?? Four("one"));
+    Log(Ask(0) ?? Four("zero"));
+}

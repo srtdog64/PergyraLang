@@ -1,0 +1,10 @@
+// refused direct MIR scalar CFG program routine admission stage is invalid: stage=defer_body ordinal=0 block=0
+func Four(name: String) -> Int {
+    Log(name);
+    return 4;
+}
+func Main() -> Void {
+    let o: Option<Int> = None;
+    defer { Log(o ?? Four("d")); };
+    Log(1);
+}

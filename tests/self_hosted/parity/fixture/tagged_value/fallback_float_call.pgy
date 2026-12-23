@@ -1,0 +1,6 @@
+// prints 1.500000
+func Half(d: Float) -> Float { return d / 2.0; }
+func Main() -> Void {
+    let o: Option<Float> = None;
+    Log(o ?? Half(3.0));
+}

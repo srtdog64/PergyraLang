@@ -72,8 +72,8 @@ func DirectMirScalarProgramTaggedVariantReadAt(
     return DirectMirScalarProgramTaggedVariantRead(true, row, ordinal, payload);
 }
 
-// A fallback is evaluated whether or not it is used, and the result may name
-// it or the payload, so neither may hold storage beyond one text.
+// The result may name the fallback or the payload, so neither may hold storage
+// beyond one text.
 func DirectMirScalarProgramTaggedFallbackTypeReady(type_name: String, ref enums: DirectMirScalarProgramReferencedEnumFact) -> Bool {
     if type_name == CompilerAbiLayoutIntTypeName() || type_name == CompilerAbiLayoutBoolTypeName() ||
         type_name == CompilerAbiLayoutLongTypeName() || type_name == CompilerAbiLayoutStringTypeName() ||
@@ -93,8 +93,7 @@ func DirectMirScalarProgramTaggedVariantNodeReady(ref facts: DirectMirScalarProg
         DirectMirScalarProgramNaryOperandEntry(facts.nary_operands, node) >= 0 { return Some(false); }
     if kind == DirectMirScalarProgramExprTaggedVariantPayloadOr() {
         return Some(facts.node_member_ordinals[node] == -1 && right >= 0 && right < node &&
-            facts.node_types[right] == facts.node_types[node] &&
-            (!IsOptionType(facts.node_types[left]) || DirectMirScalarProgramCoalesceFallbackPure(facts, right, 0)));
+            facts.node_types[right] == facts.node_types[node]);
     }
     return Some(right == -1 && facts.node_member_ordinals[node] >= 0 &&
         (kind != DirectMirScalarProgramExprTaggedVariantTest() || facts.node_types[node] == CompilerAbiLayoutBoolTypeName()));

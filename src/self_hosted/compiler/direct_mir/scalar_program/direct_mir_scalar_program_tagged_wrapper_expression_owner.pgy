@@ -5,6 +5,7 @@ import "direct_mir_scalar_program_llvm_type_owner.pgy";
 import "direct_mir_scalar_program_llvm_unwrap_panic_owner.pgy";
 import "direct_mir_scalar_program_payload_enum_type_name_owner.pgy";
 import "direct_mir_scalar_program_tagged_wrapper_read_owner.pgy";
+import "direct_mir_scalar_program_coalesce_expression_kind_owner.pgy";
 
 func DirectMirScalarProgramCTaggedReadName(row: Int, ordinal: Int, or_else: Bool) -> String {
     let stem: String = "pgy_scalar_tagged_" + ToString(row) + "_v" + ToString(ordinal);
@@ -52,6 +53,14 @@ func DirectMirScalarProgramCTaggedVariantAt(
         return Some(DirectMirScalarProgramCTaggedReadName(read.row, read.ordinal, false) + "(" + left + ")");
     }
     if right == "" { return Some(""); }
+    if DirectMirScalarProgramCoalesceBranches(facts, node) {
+        let option: String = "pgy_option_" + ToString(node);
+        let chosen: String = "pgy_chosen_" + ToString(node);
+        let held: String = option + "." + DirectMirScalarProgramCPayloadEnumVariantFieldName(read.ordinal) + "._0";
+        return Some("({ __auto_type " + option + " = (" + left + "); __typeof__(" + held + ") " + chosen + "; if (" + option +
+            ".tag == (" + DirectMirScalarProgramCPayloadEnumTagTypeNameAt(read.row) + ") " + ToString(read.ordinal) + ") { " + chosen +
+            " = " + held + "; } else { " + chosen + " = (" + right + "); } " + chosen + "; })");
+    }
     return Some(DirectMirScalarProgramCTaggedReadName(read.row, read.ordinal, true) + "(" + left + ", " + right + ")");
 }
 
@@ -112,10 +121,13 @@ func DirectMirScalarProgramLlvmTaggedVariantAt(
     }
     if right == "" { return refused; }
     let slot: Int = DirectMirScalarProgramLlvmPayloadEnumSlot(enums, read.row, read.ordinal);
-    return DirectMirScalarProgramLlvmStringExpression(true, true, test + "  " + result + ".variant = extractvalue " + t + " " + left + ", " +
+    let reads: String = test + "  " + result + ".variant = extractvalue " + t + " " + left + ", " +
         ToString(slot + 1) + "\n" + DirectMirScalarProgramLlvmPayloadRead(result + ".payload",
             DirectMirScalarProgramLlvmPayloadEnumVariantTypeName(read.row, slot), result + ".variant", 0,
-            DirectMirScalarProgramPayloadEnumNarrow(enums, read.row, read.payload)) +
+            DirectMirScalarProgramPayloadEnumNarrow(enums, read.row, read.payload));
+    // The short circuit joins the payload and the fallback at a phi.
+    if DirectMirScalarProgramCoalesceBranches(facts, node) { return DirectMirScalarProgramLlvmStringExpression(true, true, reads, payload); }
+    return DirectMirScalarProgramLlvmStringExpression(true, true, reads +
         "  " + result + " = select i1 " + held + ", " + payload + " " + result + ".payload, " + payload + " " + right + "\n", result);
 }
 

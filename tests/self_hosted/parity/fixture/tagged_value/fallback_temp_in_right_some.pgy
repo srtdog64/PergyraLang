@@ -1,0 +1,7 @@
+// prints 1|bc
+func Main() -> Void {
+    let s: String = Concat("b", "c");
+    let n: Option<Int> = Some(1);
+    Log(n ?? StringLength(Concat(s, "x")));
+    Log(s);
+}

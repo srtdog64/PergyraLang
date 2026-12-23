@@ -1,0 +1,8 @@
+// prints bcxz
+// leaves 4/1
+func Main() -> Void {
+    let s: String = Concat("b", "c");
+    let o: Option<String> = None;
+    Log(Concat(o ?? Concat(s, "x"), "z"));
+    if IsSome(o) { Log(UnwrapOption(o)); }
+}

@@ -1,0 +1,10 @@
+// prints 2|yes|3
+func Yes() -> Bool {
+    Log("yes");
+    return true;
+}
+func Main() -> Void {
+    let o: Option<Bool> = Some(false);
+    if (o ?? Yes()) && Yes() { Log(1); } else { Log(2); }
+    if (o ?? Yes()) || Yes() { Log(3); }
+}

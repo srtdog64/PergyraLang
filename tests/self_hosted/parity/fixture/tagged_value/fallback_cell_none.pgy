@@ -1,0 +1,14 @@
+// prints bcx
+// leaves 7/2
+subject C {
+    var t: String;
+    func Put(self, v: String) -> Void { self.t = v; }
+}
+func Main() -> Void {
+    let s: String = Concat("b", "c");
+    let o: Option<String> = None;
+    let c: C = C("i");
+    c.Put(o ?? Concat(s, "x"));
+    Log(c.t);
+    if IsSome(o) { Log(UnwrapOption(o)); }
+}

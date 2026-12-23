@@ -1,0 +1,11 @@
+// prints inner|4|right|5
+func Four(name: String) -> Int {
+    Log(name);
+    return 4;
+}
+func Main() -> Void {
+    let a: Option<Int> = None;
+    let b: Option<Int> = None;
+    Log(a ?? (b ?? Four("inner")));
+    Log((a ?? 1) + (b ?? Four("right")));
+}

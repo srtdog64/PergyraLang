@@ -1,0 +1,7 @@
+// prints next|true
+enum Kind { One, Two }
+func Next() -> Kind { Log("next"); return Kind.Two; }
+func Main() -> Void {
+    let o: Option<Kind> = None;
+    Log((o ?? Next()) == Kind.Two);
+}

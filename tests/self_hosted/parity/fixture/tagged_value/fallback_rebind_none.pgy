@@ -1,0 +1,12 @@
+// prints bcx|bcx!
+// leaves 12/3
+func Main() -> Void {
+    let s: String = Concat("b", "c");
+    let o: Option<String> = None;
+    var t: String = Concat("i", "n");
+    t = o ?? Concat(s, "x");
+    Log(t);
+    t = Concat(t, "!");
+    Log(t);
+    if IsSome(o) { Log(UnwrapOption(o)); }
+}

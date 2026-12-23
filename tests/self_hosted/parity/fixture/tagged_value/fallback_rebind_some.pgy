@@ -1,0 +1,12 @@
+// prints k1|k1!|k1
+// leaves 10/3
+func Main() -> Void {
+    let s: String = Concat("b", "c");
+    let o: Option<String> = Some(Concat("k", "1"));
+    var t: String = Concat("i", "n");
+    t = o ?? Concat(s, "x");
+    Log(t);
+    t = Concat(t, "!");
+    Log(t);
+    if IsSome(o) { Log(UnwrapOption(o)); }
+}

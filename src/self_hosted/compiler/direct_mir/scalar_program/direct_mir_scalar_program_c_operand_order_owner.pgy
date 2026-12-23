@@ -5,6 +5,7 @@
 // literal. Operands are then bound left to right.
 import "direct_mir_scalar_program_c_argument_order_owner.pgy";
 import "direct_mir_scalar_program_floating_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_coalesce_expression_kind_owner.pgy";
 
 func DirectMirScalarProgramCOperandLiteral(kind: Int) -> Bool {
     return kind == DirectMirScalarProgramExprIntLiteral() || kind == DirectMirScalarProgramExprLongLiteral() ||
@@ -59,8 +60,8 @@ struct DirectMirScalarProgramCOrderedOperands {
     let right: String;
 }
 
-// `&&` and `||` already take their left operand first and may skip the right
-// one, so they keep their form, and a cast has one operand. A node with an
+// `&&`, `||` and a branching `??` already take their left operand first and may
+// skip the right one, so they keep their form, and a cast has one operand. A node with an
 // operand list renders from that list, not from its left and right text.
 func DirectMirScalarProgramCSequencedOperands(
     ref expressions: DirectMirScalarProgramExpressionSet, ref effects: Array<Bool>, start: Int, node: Int,
@@ -70,7 +71,7 @@ func DirectMirScalarProgramCSequencedOperands(
     let left_row: Int = expressions.node_lefts[node];
     let right_row: Int = expressions.node_rights[node];
     if kind == DirectMirScalarProgramExprLogicalAnd() || kind == DirectMirScalarProgramExprLogicalOr() ||
-        kind == DirectMirScalarProgramExprDirectCall() || DirectMirScalarProgramNumericCastKind(kind) ||
+        DirectMirScalarProgramCoalesceBranches(expressions, node) || kind == DirectMirScalarProgramExprDirectCall() || DirectMirScalarProgramNumericCastKind(kind) ||
         operand_list_count > 0 || left_row < start || right_row < start ||
         left_row >= node || right_row >= node || !(effects[left_row - start] || effects[right_row - start]) ||
         DirectMirScalarProgramCOperandLiteral(expressions.node_kinds[left_row]) ||

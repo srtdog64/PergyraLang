@@ -1,0 +1,10 @@
+// prints l|r|44
+func Four(name: String) -> Int {
+    Log(name);
+    return 4;
+}
+func Add(a: Int, b: Int) -> Int { return a * 10 + b; }
+func Main() -> Void {
+    let o: Option<Int> = None;
+    Log(Add(o ?? Four("l"), o ?? Four("r")));
+}

@@ -1,0 +1,11 @@
+// prints 3|3
+func Grow(inout a: Array<Int>) -> Int {
+    ArrayPush(a, 1);
+    return ArrayLength(a);
+}
+func Main() -> Void {
+    let o: Option<Int> = None;
+    var a: Array<Int> = [4, 7];
+    Log(o ?? Grow(a));
+    Log(ArrayLength(a));
+}

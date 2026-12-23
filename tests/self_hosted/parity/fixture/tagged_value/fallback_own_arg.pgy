@@ -1,0 +1,12 @@
+// prints 1
+// leaves 8/1
+func Take(own a: Array<Int>) -> Int {
+    let n: Int = ArrayLength(a);
+    ArrayDrop(a);
+    return n;
+}
+func Main() -> Void {
+    let o: Option<Int> = Some(1);
+    let a: Array<Int> = [4, 7];
+    Log(o ?? Take(a));
+}

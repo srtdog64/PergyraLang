@@ -1,9 +1,8 @@
 // `option ?? fallback`: the payload when the option holds one, else
-// the fallback. Native evaluates the option once and the fallback only when
-// the option is absent. Both backends evaluate the option once (a C helper's
-// argument, an LLVM value) and the fallback eagerly, so the fallback must be
-// pure (literals, plain enum variants, locals, parameters, negation, `+`,
-// `-`, `*`): then its eager evaluation is not observable.
+// the fallback. The option is evaluated once and the fallback only when the
+// option is absent, as native does. A pure fallback (literals, plain enum
+// variants, locals, parameters, negation, `+`, `-`, `*`) is evaluated with the
+// option: nothing can tell. Any other one runs in its own branch.
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_expression_kind_fact_owner.pgy";
 import "direct_mir_scalar_program_case_math_expression_kind_owner.pgy";
@@ -46,4 +45,12 @@ func DirectMirScalarProgramCoalesceFallbackPure(
             DirectMirScalarProgramCoalesceFallbackPure(facts, facts.node_rights[node], depth + 1);
     }
     return false;
+}
+
+// Whether node is a `??` whose fallback runs only when the option is absent.
+// UnwrapOr reads a Result and takes its fallback as an argument.
+func DirectMirScalarProgramCoalesceBranches(ref facts: DirectMirScalarProgramExpressionSet, node: Int) -> Bool {
+    let left: Int = facts.node_lefts[node];
+    return facts.node_kinds[node] == DirectMirScalarProgramExprTaggedVariantPayloadOr() && left >= 0 &&
+        IsOptionType(facts.node_types[left]) && !DirectMirScalarProgramCoalesceFallbackPure(facts, facts.node_rights[node], 0);
 }

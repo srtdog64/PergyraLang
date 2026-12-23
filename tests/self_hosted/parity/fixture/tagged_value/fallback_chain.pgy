@@ -1,0 +1,10 @@
+// prints 5
+func Four(name: String) -> Int {
+    Log(name);
+    return 4;
+}
+func Main() -> Void {
+    let a: Option<Int> = None;
+    let b: Option<Int> = Some(5);
+    Log(a ?? (b ?? Four("inner")));
+}

@@ -1,0 +1,17 @@
+// prints 1|3|9
+func Four(name: String) -> Int {
+    Log(name);
+    return 4;
+}
+func Half(i: Int) -> Option<Int> {
+    if i % 2 == 0 { return Some(i / 2); }
+    return None;
+}
+func Main() -> Void {
+    var seen: Int = 0;
+    for i in 0..4 {
+        let o: Option<Int> = Half(i);
+        seen = seen + (o ?? Four(ToString(i)));
+    }
+    Log(seen);
+}

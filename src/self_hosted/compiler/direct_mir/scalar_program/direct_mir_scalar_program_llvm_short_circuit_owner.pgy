@@ -1,6 +1,8 @@
-// LLVM control-flow projection for logical operands that may not be evaluated.
+// LLVM control-flow projection for the right operand of `&&`, `||` and `??`,
+// which may not be evaluated.
 
 import "direct_mir_scalar_program_expression_readiness_owner.pgy";
+import "direct_mir_scalar_program_coalesce_expression_kind_owner.pgy";
 
 struct DirectMirScalarProgramLlvmShortCircuit {
     let matched: Bool;
@@ -65,6 +67,7 @@ func DirectMirScalarProgramLlvmNeedsShortCircuit(
     let kind: Int = expressions.node_kinds[node];
     let left: Int = expressions.node_lefts[node];
     let right: Int = expressions.node_rights[node];
+    if DirectMirScalarProgramCoalesceBranches(expressions, node) { return right >= graph_start; }
     // A failed payload test leaves its binding locals empty, so the guard
     // that joins it runs only on a match.
     let binds: Bool = left >= graph_start && expressions.node_local_rows[left] >= 0 &&
@@ -88,10 +91,24 @@ func DirectMirScalarProgramLlvmShortCircuitAt(
     expression_row: Int, node: Int, graph_start: Int,
     inout chunks: Array<String>, left: String, right: String, result: String
 ) -> DirectMirScalarProgramLlvmShortCircuit {
-    if !DirectMirScalarProgramLlvmNeedsShortCircuit(
-            expressions, node, graph_start) {
+    if !DirectMirScalarProgramLlvmNeedsShortCircuit(expressions, node, graph_start) {
         return DirectMirScalarProgramLlvmShortCircuit(false, true, "");
     }
+    var skipped: String = "false";
+    let stops: Bool = expressions.node_kinds[node] == DirectMirScalarProgramExprLogicalOr();
+    if stops { skipped = "true"; }
+    return DirectMirScalarProgramLlvmRightWhenNeeded(
+        expressions, expression_row, node, graph_start, chunks, "", left, stops, "i1", skipped, right, result);
+}
+
+// Runs the right operand of node only when `held` differs from `stops`. The
+// result is `skipped`, which `head` or the left operand defines, or the right
+// operand's value.
+func DirectMirScalarProgramLlvmRightWhenNeeded(
+    ref expressions: DirectMirScalarProgramExpressionSet,
+    expression_row: Int, node: Int, graph_start: Int, inout chunks: Array<String>,
+    head: String, held: String, stops: Bool, value_type: String, skipped: String, right: String, result: String
+) -> DirectMirScalarProgramLlvmShortCircuit {
     let right_node: Int = expressions.node_rights[node];
     let right_start: Int = DirectMirScalarProgramExpressionSubtreeStart(
         expressions, right_node, graph_start);
@@ -102,50 +119,28 @@ func DirectMirScalarProgramLlvmShortCircuitAt(
         ArrayLength(chunks) != node - graph_start {
         return DirectMirScalarProgramLlvmShortCircuit(true, false, "");
     }
+    let entry_label: String = DirectMirScalarProgramLlvmShortLabel(expression_row, node, "entry");
+    let right_label: String = DirectMirScalarProgramLlvmShortLabel(expression_row, node, "right");
+    let merge_label: String = DirectMirScalarProgramLlvmShortLabel(expression_row, node, "merge");
     var right_instructions: String = "";
+    var right_exit_label: String = right_label;
     var row: Int = right_start;
     while row <= right_node {
-        right_instructions = Concat(
-            right_instructions, chunks[row - graph_start]);
+        right_instructions = Concat(right_instructions, chunks[row - graph_start]);
         ArraySet(chunks, row - graph_start, "");
+        if DirectMirScalarProgramLlvmNeedsShortCircuit(expressions, row, graph_start) {
+            right_exit_label = DirectMirScalarProgramLlvmShortLabel(expression_row, row, "merge");
+        }
         row = row + 1;
     }
-    let entry_label: String = DirectMirScalarProgramLlvmShortLabel(
-        expression_row, node, "entry");
-    let right_label: String = DirectMirScalarProgramLlvmShortLabel(
-        expression_row, node, "right");
-    let merge_label: String = DirectMirScalarProgramLlvmShortLabel(
-        expression_row, node, "merge");
-    var right_exit_label: String = right_label;
-    var exit_node: Int = right_start;
-    while exit_node <= right_node {
-        if DirectMirScalarProgramLlvmNeedsShortCircuit(
-                expressions, exit_node, graph_start) {
-            right_exit_label = DirectMirScalarProgramLlvmShortLabel(
-                expression_row, exit_node, "merge");
-        }
-        exit_node = exit_node + 1;
-    }
-    var short_value: String = "false";
     var true_label: String = right_label;
     var false_label: String = merge_label;
-    if expressions.node_kinds[node] == DirectMirScalarProgramExprLogicalOr() {
-        short_value = "true";
+    if stops {
         true_label = merge_label;
         false_label = right_label;
     }
-    var output: String = Concat("  br label %", Concat(entry_label, "\n"));
-    output = Concat(output, Concat(entry_label, ":\n"));
-    output = Concat(output, Concat("  br i1 ", Concat(left, Concat(
-        ", label %", Concat(true_label, Concat(", label %", Concat(
-            false_label, "\n")))))));
-    output = Concat(output, Concat(right_label, ":\n"));
-    output = Concat(output, right_instructions);
-    output = Concat(output, Concat("  br label %", Concat(merge_label, "\n")));
-    output = Concat(output, Concat(merge_label, ":\n"));
-    output = Concat(output, Concat("  ", Concat(result, Concat(
-        " = phi i1 [ ", Concat(short_value, Concat(", %", Concat(
-            entry_label, Concat(" ], [ ", Concat(right, Concat(", %", Concat(
-                right_exit_label, " ]\n")))))))))));
-    return DirectMirScalarProgramLlvmShortCircuit(true, true, output);
+    return DirectMirScalarProgramLlvmShortCircuit(true, true,
+        "  br label %${entry_label}\n${entry_label}:\n${head}  br i1 ${held}, label %${true_label}, label %${false_label}\n" +
+        "${right_label}:\n${right_instructions}  br label %${merge_label}\n${merge_label}:\n" +
+        "  ${result} = phi ${value_type} [ ${skipped}, %${entry_label} ], [ ${right}, %${right_exit_label} ]\n");
 }

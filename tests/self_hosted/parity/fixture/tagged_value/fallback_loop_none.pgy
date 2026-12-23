@@ -1,0 +1,12 @@
+// prints bc0|bc1|bc2
+// leaves 12/3
+func Main() -> Void {
+    let s: String = Concat("b", "c");
+    let o: Option<String> = None;
+    var t: String = "";
+    for i in 0..3 {
+        t = o ?? Concat(s, ToString(i));
+        Log(t);
+    }
+    if IsSome(o) { Log(UnwrapOption(o)); }
+}

@@ -297,19 +297,19 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
                     expressions, node, result, left, right, arguments, argument_types, logical_record,
                     payload_free_enum, referenced_enum);
             if match_value.matched {
-                if !match_value.valid {
-                    return DirectMirScalarProgramLlvmExpression(false, "", "", "");
-                }
                 node_instructions = match_value.instructions;
                 value = match_value.value;
+                var joined: Bool = match_value.valid;
+                if joined && DirectMirScalarProgramCoalesceBranches(expressions, node) {
+                    let either: DirectMirScalarProgramLlvmShortCircuit = DirectMirScalarProgramLlvmRightWhenNeeded(expressions, expression_row, node, start, chunks, node_instructions, result + ".held", true, value, result + ".payload", right, result);
+                    joined = either.valid; node_instructions = either.instructions; value = result; }
+                if !joined { return DirectMirScalarProgramLlvmExpression(false, "", "", ""); }
             } else {
             let runtime_value: DirectMirScalarProgramLlvmStringExpression =
                 DirectMirScalarProgramLlvmExternalRuntimeExpressionAt(
                     referenced_enum, expressions, node, result, left, right, arguments);
             if runtime_value.matched {
-                if !runtime_value.valid {
-                    return DirectMirScalarProgramLlvmExpression(false, "", "", "");
-                }
+                if !runtime_value.valid { return DirectMirScalarProgramLlvmExpression(false, "", "", ""); }
                 node_instructions = runtime_value.instructions;
                 value = runtime_value.value;
             } else {

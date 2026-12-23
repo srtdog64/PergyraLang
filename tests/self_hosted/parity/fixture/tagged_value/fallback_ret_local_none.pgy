@@ -1,0 +1,9 @@
+// prints q!
+// leaves 3/1
+func Pick(s: String) -> String {
+    let o: Option<String> = None;
+    return o ?? Concat(s, "!");
+}
+func Main() -> Void {
+    Log(Pick("q"));
+}

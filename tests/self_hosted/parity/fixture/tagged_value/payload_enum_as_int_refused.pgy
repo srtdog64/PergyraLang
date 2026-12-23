@@ -1,4 +1,4 @@
-// refused direct MIR scalar CFG program expression admission is invalid: stage=leaf-operand node=0
+// unproduced let_type_mismatch
 enum Cell { Empty, Number(Int) }
 func Main() -> Void {
     let d: Int = Cell.Empty;

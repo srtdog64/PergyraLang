@@ -1,4 +1,4 @@
-// refused direct MIR scalar program expression set is invalid: node=3 kind=223
+// prints green
 enum Color { Red, Green }
 func Find(n: Int) -> Option<Color> {
     if n == 1 { return Some(Green); }

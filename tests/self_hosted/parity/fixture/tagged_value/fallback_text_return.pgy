@@ -1,0 +1,9 @@
+// prints x!|y
+// leaves 3/1
+func Pick(o: Option<String>, s: String) -> String {
+    return o ?? Concat(s, "!");
+}
+func Main() -> Void {
+    Log(Pick(None, "x"));
+    Log(Pick(Some("y"), "x"));
+}

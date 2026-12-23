@@ -1,0 +1,10 @@
+// prints k1|k1
+// leaves 3/1
+func Main() -> Void {
+    let s: String = Concat("b", "c");
+    let o: Option<String> = Some(Concat("k", "1"));
+    var rows: Array<String> = [];
+    ArrayPush(rows, o ?? Concat(s, "x"));
+    Log(rows[0]);
+    if IsSome(o) { Log(UnwrapOption(o)); }
+}

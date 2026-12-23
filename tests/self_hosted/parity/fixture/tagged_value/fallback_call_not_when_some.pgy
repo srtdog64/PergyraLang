@@ -1,0 +1,9 @@
+// prints 2
+func Four(name: String) -> Int {
+    Log(name);
+    return 4;
+}
+func Main() -> Void {
+    let o: Option<Int> = Some(2);
+    Log(o ?? Four("asked"));
+}

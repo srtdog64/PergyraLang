@@ -1,0 +1,8 @@
+// prints k1z|k1
+// leaves 3/1
+func Main() -> Void {
+    let s: String = Concat("b", "c");
+    let o: Option<String> = Some(Concat("k", "1"));
+    Log(Concat(o ?? Concat(s, "x"), "z"));
+    if IsSome(o) { Log(UnwrapOption(o)); }
+}

@@ -1,0 +1,18 @@
+// prints w|w|3
+func Four(name: String) -> Int {
+    Log(name);
+    return 4;
+}
+func Lim(n: Int) -> Option<Int> {
+    if n > 1 {
+        return Some(3);
+    }
+    return None;
+}
+func Main() -> Void {
+    var n: Int = 0;
+    while n < (Lim(n) ?? Four("w")) {
+        n = n + 1;
+    }
+    Log(n);
+}

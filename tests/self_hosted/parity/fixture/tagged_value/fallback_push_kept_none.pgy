@@ -1,0 +1,10 @@
+// prints bcx
+// leaves 4/1
+func Main() -> Void {
+    let s: String = Concat("b", "c");
+    let o: Option<String> = None;
+    var rows: Array<String> = [];
+    ArrayPush(rows, o ?? Concat(s, "x"));
+    Log(rows[0]);
+    if IsSome(o) { Log(UnwrapOption(o)); }
+}

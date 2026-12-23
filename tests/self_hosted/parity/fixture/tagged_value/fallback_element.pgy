@@ -1,0 +1,6 @@
+// prints 7
+func Main() -> Void {
+    let o: Option<Int> = None;
+    let a: Array<Int> = [4, 7];
+    Log(o ?? a[1]);
+}

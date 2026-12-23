@@ -1,0 +1,6 @@
+// prints 5000000000
+func Big() -> Long { return 5000000000L; }
+func Main() -> Void {
+    let o: Option<Long> = None;
+    Log(o ?? Big());
+}

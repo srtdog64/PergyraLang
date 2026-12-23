@@ -1,0 +1,6 @@
+// prints 3
+func Main() -> Void {
+    let o: Option<Int> = Some(3);
+    var z: Int = 0;
+    Log(o ?? 10 / z);
+}

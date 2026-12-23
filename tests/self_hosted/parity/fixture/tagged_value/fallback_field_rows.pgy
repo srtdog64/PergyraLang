@@ -1,0 +1,6 @@
+// prints 1
+struct Row { size: Option<Int>; name: String; }
+func Main() -> Void {
+    let r: Row = Row(None, "n");
+    Log(r.size ?? StringLength(r.name));
+}
