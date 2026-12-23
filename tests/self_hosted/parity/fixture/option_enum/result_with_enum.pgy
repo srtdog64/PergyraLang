@@ -1,0 +1,28 @@
+// prints r1|r2r3|no r
+// leaves 19/5
+struct Tag { let name: String; let rank: Int; }
+enum Shape { Named(String), Tagged(Tag), Both(String, Tag), Blank }
+func Text(shape: Shape) -> String {
+    match shape {
+        case Named(name): return name;
+        case Tagged(tag): return tag.name;
+        case Both(left, tag): return left + tag.name;
+        case Blank: return "blank";
+    }
+}
+func Built(line: String, kind: Int) -> Shape {
+    if kind == 0 { return Named(line + "0"); }
+    if kind == 1 { return Tagged(Tag(line + "1", 1)); }
+    if kind == 2 { return Both(line + "2", Tag(line + "3", 2)); }
+    return Blank;
+}
+func Wrapped(line: String, kind: Int) -> Result<Shape, String> {
+    if kind > 2 { return Err("no " + line); }
+    return Ok(Built(line, kind));
+}
+func Main() -> Void {
+    for k in 1..4 {
+        let held: Result<Shape, String> = Wrapped("r", k);
+        match held { case Ok(shape): Log(Text(shape)); case Err(reason): Log(reason); }
+    }
+}

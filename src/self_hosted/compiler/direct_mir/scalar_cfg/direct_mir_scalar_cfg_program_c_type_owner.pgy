@@ -9,7 +9,6 @@ import "../scalar_program/direct_mir_scalar_program_logical_record_array_target_
 import "../scalar_program/direct_mir_scalar_program_array_readonly_ref_target_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_string_abi_projection_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_payload_enum_type_name_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_referenced_enum_target_type_owner.pgy";
 import "../../runtime_value_representation_owner.pgy";
 import "../direct_mir_identity_cell_projection_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_callable_parameter_policy_owner.pgy";
@@ -83,7 +82,6 @@ func DirectMirScalarCfgProgramCTypeWithReferencedEnum(
     let projected: String = DirectMirScalarCfgProgramCType(
         type_name, int_c_type, logical_record, payload_free_enum);
     if projected != "" { return projected; }
-    return DirectMirScalarProgramCReferencedEnumTargetType(
-        type_name, logical_record, referenced_enum);
+    return DirectMirScalarProgramCPayloadEnumTypeName(referenced_enum, type_name);
 }
 

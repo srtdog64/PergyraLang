@@ -7,4 +7,4 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../../../.."
 exec bash tests/self_hosted/parity/direct_mir/direct_mir_forged_cases.sh \
     direct-mir-option-record tests/self_hosted/parity/fixture/option_record \
-    tests/self_hosted/parity/direct_mir/direct_mir_option_record_forged.py
+    tests/self_hosted/parity/direct_mir/direct_mir_declared_option_forged.py

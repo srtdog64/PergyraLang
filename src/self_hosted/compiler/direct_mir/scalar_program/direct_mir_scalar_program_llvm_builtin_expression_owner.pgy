@@ -6,7 +6,8 @@ import "direct_mir_scalar_program_llvm_array_string_literal_expression_owner.pgy
 import "direct_mir_scalar_program_llvm_array_int_empty_literal_expression_owner.pgy";
 import "direct_mir_scalar_program_llvm_array_int_populated_literal_expression_owner.pgy";
 import "direct_mir_scalar_program_llvm_array_bool_populated_literal_owner.pgy";
-import "direct_mir_scalar_program_llvm_payload_enum_option_owner.pgy";
+import "direct_mir_scalar_program_payload_enum_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_llvm_tagged_copy_owner.pgy";
 import "direct_mir_scalar_program_llvm_compiler_artifact_expression_owner.pgy";
 func DirectMirScalarProgramLlvmBuiltinExpressionAt(
     kind: Int, result: String, result_type: String,
@@ -24,8 +25,10 @@ func DirectMirScalarProgramLlvmBuiltinExpressionAt(
 ) -> DirectMirScalarProgramLlvmStringExpression {
     let artifact: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmCompilerArtifactExpressionAt(kind, result, left, right, runtime);
     if artifact.matched { return artifact; }
-    let enum_option: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmPayloadEnumOptionExpressionAt(referenced_enum, kind, result, result_type, left_type, left);
-    if enum_option.matched { return enum_option; }
+    if kind == DirectMirScalarProgramExprTaggedRegionCopy() {
+        return DirectMirScalarProgramLlvmStringExpression(true, true,
+            DirectMirScalarProgramLlvmTaggedRegionCopyCall(referenced_enum, result_type, left, "%pgy.region", result), result);
+    }
     let literal: DirectMirScalarProgramLlvmStringExpression =
         DirectMirScalarProgramLlvmArrayStringLiteralExpressionAt(
             kind, result, left, right, arguments,

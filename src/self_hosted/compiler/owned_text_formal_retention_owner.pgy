@@ -64,7 +64,6 @@ func DirectMirTextRetentionObserver(kind: Int) -> Bool {
         kind == DirectMirScalarProgramExprLogicalRecordMember() ||
         kind == DirectMirScalarProgramExprPayloadEnumMember() || kind == DirectMirScalarProgramExprIdentityCellMember() ||
         kind == DirectMirScalarProgramExprPayloadEnumMatch() ||
-        kind == DirectMirScalarProgramExprIsSomePayloadEnum() ||
         kind == DirectMirScalarProgramExprTaggedVariantTest();
 }
 

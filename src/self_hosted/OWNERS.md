@@ -3808,6 +3808,14 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_wrapper_abi_receipt_owner.pgy`
   -- the layout row a wrapper value carries at a parameter or an instruction,
   compared with the row the MIR producer writes for its type.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_tagged_copy_plan_owner.pgy`,
+  `direct_mir_scalar_program_c_tagged_copy_owner.pgy`, and
+  `direct_mir_scalar_program_llvm_tagged_copy_owner.pgy` -- the copy of a
+  tagged value that shares no text with it. The plan lists the String leaves
+  and the nested tagged values of each variant from the enum and record
+  facts, and a payload with any other storage has no copy. The target owners
+  write one function per enum row, either into a region or through the
+  runtime concat of a return.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_unwrap_panic_owner.pgy`
   -- which expressions can fail an unwrap, and the runtime panic the C
   projection reports there.
@@ -3816,8 +3824,7 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   `direct_mir_scalar_program_tagged_wrapper_read_owner.pgy`, and
   `direct_mir_scalar_program_tagged_wrapper_expression_owner.pgy` -- an
   `Option<T>` or `Result<T, E>` as a tagged
-  value with two variants. An Option of an enum with payloads has a family
-  of its own. The type owner decides which wrappers these are
+  value with two variants. The type owner decides which wrappers these are
   from the payload declarations and spells the two variants; the
   referenced-enum fact carries each as a row with no declaration. The
   signature owner maps `Some`, `None`, `Ok`, `Err`, the questions and the

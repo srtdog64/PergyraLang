@@ -29,7 +29,7 @@ func DirectMirScalarProgramCExpressionKindEffectful(kind: Int) -> Bool {
         kind == DirectMirScalarProgramExprQueuePop() || kind == DirectMirScalarProgramExprQueuePopString() ||
         kind == DirectMirScalarProgramExprMapSet() || kind == DirectMirScalarProgramExprMapRemove() ||
         kind == DirectMirScalarProgramExprArrayStringPushOwned() ||
-        kind == DirectMirScalarProgramExprUnwrapOptionPayloadEnum() || kind == DirectMirScalarProgramExprTaggedVariantPayload() ||
+        kind == DirectMirScalarProgramExprTaggedVariantPayload() ||
         kind == DirectMirScalarProgramExprDivideInt() || kind == DirectMirScalarProgramExprDivideLong() ||
         kind == DirectMirScalarProgramExprModuloInt() || kind == DirectMirScalarProgramExprModuloLong() ||
         kind == DirectMirScalarProgramExprCheckedAddInt() || kind == DirectMirScalarProgramExprCheckedMulInt() || DirectMirScalarProgramLibraryCallKind(kind) ||

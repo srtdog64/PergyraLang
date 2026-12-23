@@ -127,7 +127,7 @@ func DirectMirScalarCfgEmitProgramC(
     TextBuilderAppend(output,
         DirectMirScalarCfgProgramCOpaqueReadonlyZonePreamble(
             plan.program.opaque_readonly_zones));
-    TextBuilderAppend(output, DirectMirIdentityCellCTargetPreamble(plan, target));
+    TextBuilderAppend(output, DirectMirIdentityCellCTargetPreamble(plan));
     TextBuilderAppend(output, DirectMirScalarCfgStringCPreamble(
         plan, runtime.string_concat, DirectMirOwnedStorageResultCloneReached(lifetime.return_clones)));
     TextBuilderAppend(output, DirectMirScalarCfgReturnCopyCPreamble(plan, lifetime.return_clones, runtime.string_concat));

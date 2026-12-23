@@ -1,0 +1,11 @@
+// prints p3|nothing
+// leaves 12/1
+struct Page { name: String; rows: Array<Int>; }
+enum Load { One(Page), Nothing }
+func Show(load: Load) -> Void {
+    match load {
+        case One(page): Log(page.name + ToString(ArrayLength(page.rows)));
+        case Nothing: Log("nothing");
+    }
+}
+func Main() -> Void { Show(One(Page("p", [1, 2, 3]))); Show(Nothing); }

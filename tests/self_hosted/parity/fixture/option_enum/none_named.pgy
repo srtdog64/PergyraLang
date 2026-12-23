@@ -1,0 +1,10 @@
+// prints nothing
+enum Load { Rows(Array<Int>), Words(Array<String>), Nothing }
+func Main() -> Void {
+    let load: Load = Nothing;
+    match load {
+        case Rows(rows): Log(ToString(ArrayLength(rows)));
+        case Words(words): Log(ToString(ArrayLength(words)));
+        case Nothing: Log("nothing");
+    }
+}

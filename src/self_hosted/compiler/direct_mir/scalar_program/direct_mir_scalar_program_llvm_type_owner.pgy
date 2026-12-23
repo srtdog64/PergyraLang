@@ -4,7 +4,7 @@ import "direct_mir_scalar_program_llvm_logical_record_owner.pgy";
 import "direct_mir_scalar_program_llvm_logical_record_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_target_owner.pgy";
 import "direct_mir_scalar_program_payload_enum_type_name_owner.pgy";
-import "direct_mir_scalar_program_referenced_enum_target_type_owner.pgy";
+import "direct_mir_scalar_program_payload_enum_type_name_owner.pgy";
 import "direct_mir_scalar_program_callable_parameter_policy_owner.pgy";
 import "direct_mir_scalar_program_referenced_enum_fact_owner.pgy";
 import "../../runtime_value_representation_owner.pgy";
@@ -81,6 +81,5 @@ func DirectMirScalarProgramLlvmTypeForProgramWithReferencedEnum(
     let projected: String = DirectMirScalarProgramLlvmTypeForProgram(
         type_name, logical_record, payload_free_enum);
     if projected != "" { return projected; }
-    return DirectMirScalarProgramLlvmReferencedEnumTargetType(
-        type_name, logical_record, referenced_enum);
+    return DirectMirScalarProgramLlvmPayloadEnumTypeName(referenced_enum, type_name);
 }

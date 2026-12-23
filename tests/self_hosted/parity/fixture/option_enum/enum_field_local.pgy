@@ -1,0 +1,36 @@
+// prints 36|6
+// leaves 80/2
+enum Load { Rows(Array<Int>), Words(Array<String>), Nothing }
+func Size(load: Load) -> Int {
+    match load {
+        case Rows(rows): return ArrayLength(rows);
+        case Words(words): return ArrayLength(words);
+        case Nothing: return 0;
+    }
+}
+func Sum(load: Load) -> Int {
+    match load {
+        case Rows(rows):
+            var total: Int = 0;
+            for row in rows { total = total + row; }
+            return total;
+        case Words(words): return StringLength(words[0]);
+        case Nothing: return 0;
+    }
+}
+subject Truck {
+    var cargo: Load;
+    action Fill(self, n: Int) -> Bool {
+        var rows: Array<Int> = [];
+        for k in 0..n { ArrayPush(rows, k); }
+        self.cargo = Rows(rows);
+        return true;
+    }
+}
+func Main() -> Void {
+    let truck = Truck(Nothing);
+    let filled: Bool = truck.Fill(9);
+    Log(ToString(Sum(truck.cargo)));
+    let again: Bool = truck.Fill(4);
+    Log(ToString(Sum(truck.cargo)));
+}

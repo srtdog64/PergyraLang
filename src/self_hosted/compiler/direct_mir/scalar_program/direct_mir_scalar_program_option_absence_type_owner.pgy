@@ -2,25 +2,16 @@
 
 import "direct_mir_scalar_program_expression_kind_fact_owner.pgy";
 import "direct_mir_scalar_program_payload_enum_expression_kind_owner.pgy";
-import "direct_mir_scalar_program_payload_enum_option_type_owner.pgy";
+import "direct_mir_scalar_program_referenced_enum_fact_owner.pgy";
 import "../../abi_layout_row_owner.pgy";
 
 func DirectMirScalarProgramOptionAbsenceExpressionKind(
     text: String, expected_type: String,
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact
 ) -> DirectMirScalarProgramExpressionKindFact {
-    if text != "None" {
-        return DirectMirScalarProgramExpressionKindFactInvalid();
-    }
-    if IsOptionType(expected_type) && DirectMirScalarProgramPayloadEnumTypeReady(referenced_enum, expected_type) {
+    if text == "None" && IsOptionType(expected_type) && DirectMirScalarProgramPayloadEnumTypeReady(referenced_enum, expected_type) {
         return DirectMirScalarProgramExpressionKindFact(
             true, DirectMirScalarProgramExprPayloadEnumConstructor(), expected_type, "");
-    }
-    if DirectMirScalarProgramPayloadEnumOptionTypeReady(
-            referenced_enum, expected_type) {
-        return DirectMirScalarProgramExpressionKindFact(
-            true, DirectMirScalarProgramExprNonePayloadEnum(),
-            expected_type, "");
     }
     return DirectMirScalarProgramExpressionKindFactInvalid();
 }

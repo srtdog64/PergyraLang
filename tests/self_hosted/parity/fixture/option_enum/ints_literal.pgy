@@ -1,0 +1,11 @@
+// prints 3|0
+// leaves 12/1
+enum Load { Rows(Array<Int>), Nothing }
+func Size(load: Load) -> Int {
+    match load {
+        case Rows(rows): return ArrayLength(rows);
+        case Nothing: return 0;
+    }
+    return 9;
+}
+func Main() -> Void { Log(ToString(Size(Rows([4, 5, 6])))); Log(ToString(Size(Nothing))); }

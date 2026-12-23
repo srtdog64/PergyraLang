@@ -70,7 +70,7 @@ func DirectMirScalarCfgEmitProgramLlvm(
         DirectMirScalarProgramExpressionContainsKind(plan.program.expressions, DirectMirScalarProgramExprTaggedVariantPayload())));
     // An element's size is known only after every type it holds is defined.
     TextBuilderAppend(output, DirectMirScalarProgramLlvmLogicalRecordArrayPreamble(plan, target));
-    TextBuilderAppend(output, DirectMirIdentityCellLlvmTargetPreamble(plan, target));
+    TextBuilderAppend(output, DirectMirIdentityCellLlvmTargetPreamble(plan));
     TextBuilderAppend(output, DirectMirScalarCfgIntentLlvmPreamble(plan));
     TextBuilderAppend(output, CompilerRuntimeValueLlvmLocalPreamble(plan.local_types, plan.routines.parameter_types));
     TextBuilderAppend(output,

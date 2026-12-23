@@ -1,0 +1,15 @@
+// prints r1|7|9
+// leaves 6/2
+enum Size { Exact(Int), Range(Int, Int), Any }
+struct Rule { let name: String; let size: Size; let limit: Option<Long>; }
+func Main() -> Void {
+    let rule: Rule = Rule("r" + "1", Range(2, 5), Some(9L));
+    let copied: Rule = Clone(rule);
+    Log(copied.name);
+    match copied.size {
+        case Exact(value): Log(ToString(value));
+        case Range(low, high): Log(ToString(low + high));
+        case Any: Log("any");
+    }
+    Log(ToString(UnwrapOption(copied.limit)));
+}

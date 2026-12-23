@@ -1,0 +1,10 @@
+// prints w1|w2|w3
+// leaves 114/9
+enum Load { Words(Array<String>), Nothing }
+struct Page { let words: Array<String>; let row: Int; }
+func Text(n: Int) -> String { return Concat("w", ToString(n)); }
+func Pair(n: Int) -> Array<String> { var rows: Array<String> = []; ArrayPush(rows, Text(n)); ArrayPush(rows, Text(n + 1)); return rows; }
+func Size(rows: Array<String>) -> Int { return ArrayLength(rows); }
+func Peek(ref rows: Array<String>) -> Int { return ArrayLength(rows); }
+func Eat(own rows: Array<String>) -> Int { return ArrayLength(rows); }
+func Main() -> Void { var step: Int = 0; while step < 3 { let load: Load = Words(Pair(step)); match load { case Words(words): Log(words[1]); case Nothing: Log("none"); } step = step + 1; } }

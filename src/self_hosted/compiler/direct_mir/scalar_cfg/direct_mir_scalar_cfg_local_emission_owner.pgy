@@ -8,7 +8,6 @@ import "../scalar_program/direct_mir_scalar_program_c_logical_record_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_logical_record_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_logical_record_array_target_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_payload_enum_type_name_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_referenced_enum_target_type_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_owned_direct_parameter_type_policy_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_referenced_enum_fact_owner.pgy";
 import "../../runtime_value_representation_owner.pgy";
@@ -33,9 +32,7 @@ func DirectMirScalarCfgCLocalDeclarationsInRange(
         let element_collection: String = DirectMirScalarProgramElementCollectionCValueType(plan.local_types[row]); let runtime_value: CompilerRuntimeValueRepresentation = CompilerRuntimeValueRepresentationFor(plan.local_types[row]);
         let result_type: String = Concat("", plan.local_types[row]);
         let enum_target_type: String =
-            DirectMirScalarProgramCReferencedEnumTargetType(
-                result_type, plan.program.logical_record,
-                plan.program.referenced_enum);
+            DirectMirScalarProgramCPayloadEnumTypeName(plan.program.referenced_enum, result_type);
         // A container or a task handle starts zeroed.
         var slot_storage: String = DirectMirScalarProgramCResourceSlotStorageType(plan.program.resource_slot, plan.local_types[row]);
         if slot_storage == "" { slot_storage = DirectMirScalarProgramTaskHandleCType(plan.local_types[row]); }

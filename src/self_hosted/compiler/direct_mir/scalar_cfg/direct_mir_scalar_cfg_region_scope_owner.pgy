@@ -47,7 +47,7 @@ func DirectMirScalarCfgExpressionRowUsesRegion(
     while node < end {
         let kind: Int = plan.program.expressions.node_kinds[node];
         if kind == DirectMirScalarProgramExprRegionConcatString() ||
-            kind == DirectMirScalarProgramExprClonePayloadEnumOption() ||
+            kind == DirectMirScalarProgramExprTaggedRegionCopy() ||
             DirectMirIdentityCellSnapshotRead(plan, node) {
             return true;
         }
@@ -111,7 +111,7 @@ func DirectMirScalarCfgRegionReached(ref plan: DirectMirScalarCfgGraphPlan) -> B
     return DirectMirScalarProgramExpressionContainsKind(
         plan.program.expressions, DirectMirScalarProgramExprRegionConcatString()) ||
         DirectMirScalarProgramExpressionContainsKind(
-            plan.program.expressions, DirectMirScalarProgramExprClonePayloadEnumOption()) ||
+            plan.program.expressions, DirectMirScalarProgramExprTaggedRegionCopy()) ||
         DirectMirIdentityCellStateUsesSnapshots(plan);
 }
 

@@ -381,6 +381,8 @@ func DirectMirScalarProgramArrayStringLocalCleanupRequired(
         plan.program.collection_ownership.handed_off[transition_row] == 1) {
         return false;
     }
+    // A match binding names storage the matched value still holds.
+    if plan.local_ref_kinds[local_row] == DirectMirScalarCfgLocalRefMatchBinding() { return false; }
     // Storage of a by-value, inout or ref formal (the formal, a member path,
     // or a local alias of either) is released by its caller, or by nobody
     // once handed off.

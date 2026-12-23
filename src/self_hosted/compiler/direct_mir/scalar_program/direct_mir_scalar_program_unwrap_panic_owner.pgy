@@ -11,8 +11,7 @@ import "direct_mir_scalar_program_payload_enum_expression_kind_owner.pgy";
 // Whether the program holds an expression whose helper carries a failing
 // unwrap path.
 func DirectMirScalarProgramUnwrapReached(ref expressions: DirectMirScalarProgramExpressionSet) -> Bool {
-    return DirectMirScalarProgramExpressionContainsKind(expressions, DirectMirScalarProgramExprUnwrapOptionPayloadEnum()) ||
-        DirectMirScalarProgramExpressionContainsKind(expressions, DirectMirScalarProgramExprTaggedVariantPayload());
+    return DirectMirScalarProgramExpressionContainsKind(expressions, DirectMirScalarProgramExprTaggedVariantPayload());
 }
 
 func DirectMirScalarProgramCUnwrapPanicHeader(unwraps: Bool) -> String {

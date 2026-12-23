@@ -1,7 +1,7 @@
 // Values stored in an Intent participant can be replaced while the cell stays
 // alive. The layout identifies exactly the fields that need private backing.
 import "scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
-import "scalar_program/direct_mir_scalar_program_option_enum_clone_plan_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_tagged_copy_plan_owner.pgy";
 
 func DirectMirIdentityCellCanOccupyZone(
     ref cells: DirectMirIdentityCellFacts, cell: Int
@@ -30,9 +30,7 @@ func DirectMirIdentityCellSnapshotField(
     let type_name: String = records.identity_cells.field_types[
         records.identity_cells.field_starts[cell] + ordinal];
     if type_name == CompilerAbiLayoutStringTypeName() { return true; }
-    let enum_row: Int = DirectMirScalarProgramPayloadEnumOptionRow(enums, type_name);
-    return enum_row >= 0 &&
-        DirectMirScalarProgramOptionEnumClonePlanFromOwners(records, enums, enum_row).valid;
+    return DirectMirScalarProgramTaggedTextRow(records, enums, type_name) >= 0;
 }
 
 func DirectMirIdentityCellSnapshotsRequired(
@@ -73,11 +71,8 @@ func DirectMirIdentityCellStateReady(
     while ordinal < records.identity_cells.field_counts[cell] {
         let type_name: String = records.identity_cells.field_types[start + ordinal];
         if !DirectMirScalarProgramLogicalRecordCloneByValue(records, type_name) &&
-            type_name != CompilerAbiLayoutStringTypeName() {
-            let enum_row: Int = DirectMirScalarProgramPayloadEnumOptionRow(enums, type_name);
-            if enum_row < 0 || !DirectMirScalarProgramOptionEnumClonePlanFromOwners(
-                    records, enums, enum_row).valid { return false; }
-        }
+            type_name != CompilerAbiLayoutStringTypeName() &&
+            DirectMirScalarProgramTaggedCopyRow(records, enums, type_name) < 0 { return false; }
         ordinal = ordinal + 1;
     }
     return true;
@@ -95,9 +90,17 @@ func DirectMirIdentityCellStateUsesSnapshots(
     return false;
 }
 
-func DirectMirIdentityCellOptionSnapshotRows(ref plan: DirectMirScalarCfgGraphPlan) -> Array<Int> {
-    var rows: Array<Int> = DirectMirScalarProgramOptionEnumCloneRows(
-        plan.program.expressions, plan.program.referenced_enum);
+// The enum rows whose region copy the program calls.
+func DirectMirIdentityCellRegionCopyRoots(ref plan: DirectMirScalarCfgGraphPlan) -> Array<Int> {
+    var rows: Array<Int> = [];
+    var node: Int = 0;
+    while node < ArrayLength(plan.program.expressions.node_kinds) {
+        if plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprTaggedRegionCopy() {
+            ArrayPush(rows, DirectMirScalarProgramReferencedEnumRow(
+                plan.program.referenced_enum, plan.program.expressions.node_types[node]));
+        }
+        node = node + 1;
+    }
     var cell: Int = 0;
     while cell < ArrayLength(plan.program.logical_record.identity_cells.names) {
         let start: Int = plan.program.logical_record.identity_cells.field_starts[cell];
@@ -105,13 +108,9 @@ func DirectMirIdentityCellOptionSnapshotRows(ref plan: DirectMirScalarCfgGraphPl
         while field < plan.program.logical_record.identity_cells.field_counts[cell] {
             if DirectMirIdentityCellSnapshotField(
                     plan.program.logical_record, plan.program.referenced_enum, cell, field) {
-                let row: Int = DirectMirScalarProgramPayloadEnumOptionRow(
+                let row: Int = DirectMirScalarProgramReferencedEnumRow(
                     plan.program.referenced_enum, plan.program.logical_record.identity_cells.field_types[start + field]);
-                if row >= 0 {
-                    var existing: Int = 0;
-                    while existing < ArrayLength(rows) && rows[existing] != row { existing = existing + 1; }
-                    if existing == ArrayLength(rows) { ArrayPush(rows, row); }
-                }
+                if row >= 0 { ArrayPush(rows, row); }
             }
             field = field + 1;
         }

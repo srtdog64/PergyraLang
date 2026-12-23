@@ -1,0 +1,69 @@
+// C functions that copy a tagged value with the texts it holds.
+import "direct_mir_scalar_program_payload_enum_type_name_owner.pgy";
+import "direct_mir_scalar_program_tagged_copy_plan_owner.pgy";
+
+// The member path of a copied leaf below its variant.
+func DirectMirScalarProgramCTaggedCopyPath(ref plan: DirectMirScalarProgramTaggedCopyPlan, leaf: Int) -> String {
+    var index: Int = plan.leaves[leaf];
+    var path: String = "";
+    while index >= 0 {
+        var prefix: String = ".field_";
+        if plan.segment_parents[index] < 0 { prefix = "._"; }
+        path = prefix + ToString(plan.segment_ordinals[index]) + path;
+        index = plan.segment_parents[index];
+    }
+    return path;
+}
+
+func DirectMirScalarProgramCTaggedCopies(
+    ref records: DirectMirScalarProgramLogicalRecordFact,
+    ref enums: DirectMirScalarProgramReferencedEnumFact,
+    ref roots: Array<Int>, ref family: DirectMirScalarProgramTaggedCopyFamily
+) -> String {
+    let rows: Array<Int> = DirectMirScalarProgramTaggedCopyRows(records, enums, roots);
+    var text: String = "";
+    var index: Int = 0;
+    while index < ArrayLength(rows) {
+        let row: Int = rows[index];
+        let plan: DirectMirScalarProgramTaggedCopyPlan =
+            DirectMirScalarProgramTaggedCopyPlanFromOwners(records, enums, row);
+        let t: String = DirectMirScalarProgramCPayloadEnumTypeNameAt(row);
+        text = text + "static inline " + t + " " + family.stem + ToString(row) + "(" + t + " input" + family.formal +
+            ") {\n    " + t + " out = input;\n    switch (input.tag) {\n";
+        var ordinal: Int = 0;
+        while ordinal < enums.variant_counts[row] {
+            var leaf: Int = plan.variant_leaf_starts[ordinal];
+            let end: Int = leaf + plan.variant_leaf_counts[ordinal];
+            if leaf < end { text = text + "    case " + ToString(ordinal) + ":\n"; }
+            while leaf < end {
+                let member: String = "." + DirectMirScalarProgramCPayloadEnumVariantFieldName(ordinal) +
+                    DirectMirScalarProgramCTaggedCopyPath(plan, leaf);
+                var copied: String = family.text_open + "input" + member + family.text_close;
+                if plan.leaf_rows[leaf] >= 0 {
+                    copied = family.stem + ToString(plan.leaf_rows[leaf]) + "(input" + member + family.actual + ")";
+                }
+                text = text + "        out" + member + " = " + copied + ";\n";
+                leaf = leaf + 1;
+                if leaf == end { text = text + "        break;\n"; }
+            }
+            ordinal = ordinal + 1;
+        }
+        text = text + "    default: break;\n    }\n    return out;\n}\n";
+        index = index + 1;
+    }
+    return text;
+}
+
+// The copies whose texts live in a region.
+func DirectMirScalarProgramCTaggedRegionFamily() -> DirectMirScalarProgramTaggedCopyFamily {
+    return DirectMirScalarProgramTaggedCopyFamily("pgy_scalar_region_copy_",
+        ", " + CompilerAbiLayoutRegionCValueType() + " *region", ", region", "pgy_region_string_concat(region, ", ", \"\")");
+}
+
+func DirectMirScalarProgramCTaggedRegionCopyCall(
+    ref enums: DirectMirScalarProgramReferencedEnumFact, type_name: String, value: String, region: String
+) -> String {
+    let row: Int = DirectMirScalarProgramReferencedEnumRow(enums, type_name);
+    if row < 0 { Die("direct MIR region copy has no tagged value: " + type_name); }
+    return DirectMirScalarProgramCTaggedRegionFamily().stem + ToString(row) + "(" + value + ", " + region + ")";
+}

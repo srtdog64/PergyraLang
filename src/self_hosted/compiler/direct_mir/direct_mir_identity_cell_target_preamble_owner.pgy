@@ -1,42 +1,27 @@
-// Target declaration order for payload-enum wrappers and identity cells.
+// Target declaration order for identity cells and the copies their fields use.
 
 import "scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir_identity_cell_projection_owner.pgy";
 import "direct_mir_identity_cell_state_emission_owner.pgy";
-import "scalar_program/direct_mir_scalar_program_c_payload_enum_option_owner.pgy";
-import "scalar_program/direct_mir_scalar_program_llvm_payload_enum_option_owner.pgy";
-import "scalar_program/direct_mir_scalar_program_unwrap_panic_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_c_tagged_copy_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_llvm_tagged_copy_owner.pgy";
 
-func DirectMirIdentityCellCTargetPreamble(
-    ref plan: DirectMirScalarCfgGraphPlan,
-    ref target: CompilerTargetProjectionFact
-) -> String {
-    let option_rows: Array<Int> = DirectMirIdentityCellOptionSnapshotRows(plan);
-    return DirectMirScalarProgramCPayloadEnumOptionPreamble(
-            plan.program.referenced_enum, target, DirectMirScalarProgramUnwrapReached(plan.program.expressions)) +
-        DirectMirIdentityCellPreamble(
-            plan.program.logical_record,
-            plan.program.referenced_enum, false) +
-        DirectMirScalarProgramCPayloadEnumOptionClonePreamble(
-            plan.program.referenced_enum, plan.program.logical_record, option_rows) +
+func DirectMirIdentityCellCTargetPreamble(ref plan: DirectMirScalarCfgGraphPlan) -> String {
+    let copied: Array<Int> = DirectMirIdentityCellRegionCopyRoots(plan);
+    let family: DirectMirScalarProgramTaggedCopyFamily = DirectMirScalarProgramCTaggedRegionFamily();
+    return DirectMirIdentityCellPreamble(
+            plan.program.logical_record, plan.program.referenced_enum, false) +
+        DirectMirScalarProgramCTaggedCopies(
+            plan.program.logical_record, plan.program.referenced_enum, copied, family) +
         DirectMirIdentityCellStatePreamble(plan, false);
 }
 
-func DirectMirIdentityCellLlvmTargetPreamble(
-    ref plan: DirectMirScalarCfgGraphPlan,
-    ref target: CompilerTargetProjectionFact
-) -> String {
-    let option_rows: Array<Int> = DirectMirIdentityCellOptionSnapshotRows(plan);
+func DirectMirIdentityCellLlvmTargetPreamble(ref plan: DirectMirScalarCfgGraphPlan) -> String {
+    let copied: Array<Int> = DirectMirIdentityCellRegionCopyRoots(plan);
     return DirectMirScalarCfgRegionLlvmDefinitions(plan) +
-        DirectMirScalarProgramLlvmPayloadEnumOptionPreamble(
-            plan.program.referenced_enum, target,
-            DirectMirScalarProgramExpressionContainsKind(
-                plan.program.expressions,
-                DirectMirScalarProgramExprUnwrapOptionPayloadEnum())) +
         DirectMirIdentityCellPreamble(
-            plan.program.logical_record,
-            plan.program.referenced_enum, true) +
-        DirectMirScalarProgramLlvmPayloadEnumOptionClonePreamble(
-            plan.program.referenced_enum, plan.program.logical_record, option_rows) +
+            plan.program.logical_record, plan.program.referenced_enum, true) +
+        DirectMirScalarProgramLlvmTaggedRegionCopies(
+            plan.program.logical_record, plan.program.referenced_enum, copied) +
         DirectMirIdentityCellStatePreamble(plan, true);
 }

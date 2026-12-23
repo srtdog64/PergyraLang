@@ -21,7 +21,7 @@ func DirectMirStorageFlowGrowingKind(kind: Int) -> Bool {
 // Reads of a header: its length, or whether a payload is present.
 func DirectMirStorageFlowHeaderKind(kind: Int) -> Bool {
     return kind == DirectMirScalarProgramExprArrayStringLength() ||
-        kind == DirectMirScalarProgramExprIsSomePayloadEnum() || kind == DirectMirScalarProgramExprTaggedVariantTest();
+        kind == DirectMirScalarProgramExprTaggedVariantTest();
 }
 
 // The place an expression names: its path, with the name in `place_name`,
@@ -306,7 +306,7 @@ func DirectMirStorageFlowOtherValue(ref plan: DirectMirScalarCfgGraphPlan, ref p
     if DirectMirStorageEmptyLiteral(plan.program.expressions, node) {
         return DirectMirStorageValueSingle(values, DirectMirStorageTokenEmpty());
     }
-    if kind == DirectMirScalarProgramExprDeclaredCallable() || kind == DirectMirScalarProgramExprNonePayloadEnum() || kind == DirectMirScalarProgramExprPayloadFreeEnumVariant() { return 0; }
+    if kind == DirectMirScalarProgramExprDeclaredCallable() || kind == DirectMirScalarProgramExprPayloadFreeEnumVariant() { return 0; }
     let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
     var first: Int = 0;
     if operands.count > 0 {
@@ -378,7 +378,7 @@ func DirectMirStorageFlowOtherValue(ref plan: DirectMirScalarCfgGraphPlan, ref p
         DirectMirStorageFlowLend(values, run, summaries, first, DirectMirStoragePathStep(values, 0, DirectMirStorageShareElement()));
     }
     if !carries { return 0; }
-    if DirectMirStorageShareBirthKind(kind) || kind == DirectMirScalarProgramExprClonePayloadEnumOption() {
+    if DirectMirStorageShareBirthKind(kind) || kind == DirectMirScalarProgramExprTaggedRegionCopy() {
         return DirectMirStorageFlowBorn(values, run, node);
     }
     if DirectMirStorageShareCopyKind(kind) {

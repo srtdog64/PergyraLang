@@ -253,9 +253,9 @@ func DirectMirScalarProgramRouteAdmissionFromAdmitted(
             routine_instances, routine_rows);
     let array_int_value_result:
         DirectMirScalarProgramArrayIntValueResultFact =
-            DirectMirScalarProgramArrayIntAbiForRecordFields(
+            DirectMirScalarProgramArrayIntAbiForHolders(
                 DirectMirScalarProgramArrayIntValueResultScanFact(array_pass.int_scan),
-                logical_record);
+                logical_record, referenced_enum);
     if !DirectMirScalarProgramArrayIntValueResultFactReady(
             array_int_value_result) {
         return DirectMirScalarProgramRouteAdmissionRejected(
@@ -263,16 +263,16 @@ func DirectMirScalarProgramRouteAdmissionFromAdmitted(
             -1, "", -1, "", "");
     }
     let array_bool_abi: DirectMirScalarProgramArrayBoolAbiFact =
-        DirectMirScalarProgramArrayBoolAbiForRecordFields(
-            DirectMirScalarProgramArrayBoolAbiScanFact(array_pass.bool_scan), logical_record);
+        DirectMirScalarProgramArrayBoolAbiForHolders(
+            DirectMirScalarProgramArrayBoolAbiScanFact(array_pass.bool_scan), logical_record, referenced_enum);
     if !DirectMirScalarProgramArrayBoolAbiFactReady(array_bool_abi) {
         return DirectMirScalarProgramRouteAdmissionRejected(
             "scalar-program-route", "array-bool-abi",
             -1, "", -1, "", "");
     }
     let array_string_abi: DirectMirScalarProgramArrayStringAbiFact =
-        DirectMirScalarProgramArrayStringAbiForRecordFields(
-            DirectMirScalarProgramArrayStringAbiScanFact(array_pass.string_scan), logical_record);
+        DirectMirScalarProgramArrayStringAbiForHolders(
+            DirectMirScalarProgramArrayStringAbiScanFact(array_pass.string_scan), logical_record, referenced_enum);
     if !DirectMirScalarProgramArrayStringAbiFactReady(array_string_abi) &&
         !DirectMirScalarProgramArrayStringAbiFactCanonicalEmpty(
             array_string_abi) {

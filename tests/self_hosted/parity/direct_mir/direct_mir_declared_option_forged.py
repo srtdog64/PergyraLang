@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Every forged type or layout of an Option of a record is refused on C and LLVM."""
+"""Every forged type or layout of an Option of a declared type is refused on C and LLVM."""
 from direct_mir_forged_rows import refuse_all, variant as forged_copy
 
 
 def options(document):
-    records = [row["name"] for row in document["decls"] if row["kind"] in ("struct", "class")]
-    return {f"Option<{name}>": name for name in records}
+    named = [row["name"] for row in document["decls"] if row["kind"] in ("struct", "class", "enum")]
+    return {f"Option<{name}>": name for name in named}
 
 
 def retyped(name):

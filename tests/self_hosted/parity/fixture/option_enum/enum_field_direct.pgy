@@ -1,0 +1,29 @@
+// prints a1/a2|b1/b2
+// leaves 24/8
+enum Step { Idle, Named(String), Pair(String, String) }
+subject Worker {
+    var step: Step;
+    action Next(self, line: String) -> Bool {
+        self.step = Pair(line + "1", line + "2");
+        return true;
+    }
+}
+func Seen(line: String) -> Step {
+    let worker = Worker(Idle);
+    let moved: Bool = worker.Next(line);
+    let copied = Clone(worker);
+    return copied.step;
+}
+func Show(step: Step) -> Void {
+    match step {
+        case Idle: Log("idle");
+        case Named(name): Log(name);
+        case Pair(left, right): Log(left + "/" + right);
+    }
+}
+func Main() -> Void {
+    let first: Step = Seen("a");
+    let second: Step = Seen("b");
+    Show(first);
+    Show(second);
+}

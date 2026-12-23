@@ -1,0 +1,22 @@
+// prints ann.|bob.
+// leaves 20/4
+struct Person { let name: String; let age: Int; }
+subject Desk {
+    var guest: Option<Person>;
+    action Seat(self, name: String, age: Int) -> Bool {
+        self.guest = Some(Person(name + ".", age));
+        return true;
+    }
+}
+func NameOf(line: String) -> Option<Person> {
+    let desk = Desk(None);
+    let seated: Bool = desk.Seat(line, 3);
+    let copied = Clone(desk);
+    return copied.guest;
+}
+func Main() -> Void {
+    let kept: Option<Person> = NameOf("ann");
+    let other: Option<Person> = NameOf("bob");
+    match kept { case Some(person): Log(person.name); case None: Log("none"); }
+    match other { case Some(person): Log(person.name); case None: Log("none"); }
+}

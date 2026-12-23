@@ -3,19 +3,23 @@
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_logical_record_expression_readiness_owner.pgy";
 import "direct_mir_scalar_program_referenced_enum_fact_owner.pgy";
-import "direct_mir_scalar_program_payload_enum_option_expression_readiness_owner.pgy";
 import "direct_mir_scalar_program_tagged_wrapper_read_owner.pgy";
 
 func DirectMirScalarProgramPayloadEnumExpressionNodeReady(
     ref expressions: DirectMirScalarProgramExpressionSet, node: Int
 ) -> Option<Bool> {
-    let option_ready: Option<Bool> =
-        DirectMirScalarProgramPayloadEnumOptionExpressionNodeReady(
-            expressions, node);
-    if IsSome(option_ready) { return option_ready; }
     let tagged_ready: Option<Bool> = DirectMirScalarProgramTaggedVariantNodeReady(expressions, node);
     if IsSome(tagged_ready) { return tagged_ready; }
     let kind: Int = expressions.node_kinds[node];
+    if kind == DirectMirScalarProgramExprTaggedRegionCopy() {
+        let source: Int = expressions.node_lefts[node];
+        return Some(source >= 0 && source < node && expressions.node_types[node] != "" &&
+            expressions.node_types[source] == expressions.node_types[node] &&
+            expressions.node_rights[node] == -1 && expressions.node_local_rows[node] == -1 &&
+            expressions.node_parameter_ordinals[node] == -1 && expressions.node_member_ordinals[node] == -1 &&
+            expressions.node_literals[node] == "" && expressions.node_callable_rows[node] == -1 &&
+            DirectMirScalarProgramNaryOperandEntry(expressions.nary_operands, node) < 0);
+    }
     if kind == DirectMirScalarProgramExprPayloadEnumConstructor() {
         let arguments: Array<Int> =
             DirectMirScalarProgramLogicalRecordArgumentRows(
@@ -134,6 +138,9 @@ func DirectMirScalarProgramReferencedEnumReadyForExpressions(
             }
         } else if DirectMirScalarProgramTaggedVariantKind(kind) &&
             !DirectMirScalarProgramTaggedVariantReadReady(expressions, node, fact) {
+            return false;
+        } else if kind == DirectMirScalarProgramExprTaggedRegionCopy() &&
+            !DirectMirScalarProgramPayloadEnumTypeReady(fact, expressions.node_types[node]) {
             return false;
         }
         node = node + 1;

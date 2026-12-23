@@ -1,14 +1,15 @@
-// Array ABI facts demanded by the Array fields of the program's records.
+// Array ABI facts demanded by the Arrays the program's records and enums hold.
 //
-// A record field of type Array<Int>, Array<Bool> or Array<String> needs that
-// Array's ABI to lay the record out. The program-wide facts are captured from
-// the MIR rows of routine parameters, results and definitions, and a program
-// whose only Array of that element type is a record field carries no such
-// row. Its fact is then built from the element's canonical row (the storage
-// layout contract and the element's runtime vocabulary), the row every
+// A record field or an enum payload of type Array<Int>, Array<Bool> or
+// Array<String> needs that Array's ABI to lay its holder out. The program-wide
+// facts are captured from the MIR rows of routine parameters, results and
+// definitions, and a program that names such an Array only in a holder carries
+// no such row. Its fact is then built from the element's canonical row (the
+// storage layout contract and the element's runtime vocabulary), the row every
 // captured MIR row must equal. A fact captured from rows, a refused one, and
-// a program whose records have no such field keep the producer's fact.
+// a program without such a holder keep the producer's fact.
 import "direct_mir_scalar_program_logical_record_fact_owner.pgy";
+import "direct_mir_scalar_program_referenced_enum_fact_owner.pgy";
 import "direct_mir_scalar_program_array_int_value_result_schema_owner.pgy";
 import "direct_mir_scalar_program_array_bool_abi_owner.pgy";
 import "direct_mir_scalar_program_array_string_abi_owner.pgy";
@@ -17,25 +18,32 @@ import "../direct_mir_array_bool_abi_fact_owner.pgy";
 import "../direct_mir_array_string_abi_fact_owner.pgy";
 import "../../../mir_lower/abi_layout_fact_owner.pgy";
 
-func DirectMirScalarProgramLogicalRecordHasFieldType(
-    ref record: DirectMirScalarProgramLogicalRecordFact, type_name: String
+func DirectMirScalarProgramHolderNamesType(
+    ref record: DirectMirScalarProgramLogicalRecordFact,
+    ref enums: DirectMirScalarProgramReferencedEnumFact, type_name: String
 ) -> Bool {
-    var field: Int = 0;
-    while field < ArrayLength(record.field_types) {
-        if record.field_types[field] == type_name { return true; }
-        field = field + 1;
+    if !DirectMirScalarProgramLogicalRecordFactReady(record) { return false; }
+    var row: Int = 0;
+    while row < ArrayLength(record.field_types) {
+        if record.field_types[row] == type_name { return true; }
+        row = row + 1;
+    }
+    row = 0;
+    while row < ArrayLength(enums.variant_param_types) {
+        if enums.variant_param_types[row] == type_name { return true; }
+        row = row + 1;
     }
     return false;
 }
 
-func DirectMirScalarProgramArrayIntAbiForRecordFields(
+func DirectMirScalarProgramArrayIntAbiForHolders(
     fact: DirectMirScalarProgramArrayIntValueResultFact,
-    ref record: DirectMirScalarProgramLogicalRecordFact
+    ref record: DirectMirScalarProgramLogicalRecordFact,
+    ref enums: DirectMirScalarProgramReferencedEnumFact
 ) -> DirectMirScalarProgramArrayIntValueResultFact {
     let row: MirAbiLayoutRowCapture = DirectMirArrayIntCanonicalAbi();
     if !DirectMirScalarProgramArrayIntValueResultFactReady(fact) || fact.present || !row.valid ||
-        !DirectMirScalarProgramLogicalRecordFactReady(record) ||
-        !DirectMirScalarProgramLogicalRecordHasFieldType(record, CompilerAbiLayoutArrayIntTypeName()) {
+        !DirectMirScalarProgramHolderNamesType(record, enums, CompilerAbiLayoutArrayIntTypeName()) {
         return fact;
     }
     let rows: Array<Int> = [];
@@ -49,14 +57,14 @@ func DirectMirScalarProgramArrayIntAbiForRecordFields(
         source.capacity_offset, source.allocator_offset, rows, rows, rows);
 }
 
-func DirectMirScalarProgramArrayBoolAbiForRecordFields(
+func DirectMirScalarProgramArrayBoolAbiForHolders(
     fact: DirectMirScalarProgramArrayBoolAbiFact,
-    ref record: DirectMirScalarProgramLogicalRecordFact
+    ref record: DirectMirScalarProgramLogicalRecordFact,
+    ref enums: DirectMirScalarProgramReferencedEnumFact
 ) -> DirectMirScalarProgramArrayBoolAbiFact {
     let row: MirAbiLayoutRowCapture = DirectMirArrayBoolCanonicalAbi();
     if !DirectMirScalarProgramArrayBoolAbiFactReady(fact) || fact.present || !row.valid ||
-        !DirectMirScalarProgramLogicalRecordFactReady(record) ||
-        !DirectMirScalarProgramLogicalRecordHasFieldType(record, CompilerAbiLayoutArrayBoolTypeName()) {
+        !DirectMirScalarProgramHolderNamesType(record, enums, CompilerAbiLayoutArrayBoolTypeName()) {
         return fact;
     }
     let rows: Array<Int> = [];
@@ -70,14 +78,14 @@ func DirectMirScalarProgramArrayBoolAbiForRecordFields(
         source.capacity_offset, source.allocator_offset, rows, rows, rows);
 }
 
-func DirectMirScalarProgramArrayStringAbiForRecordFields(
+func DirectMirScalarProgramArrayStringAbiForHolders(
     fact: DirectMirScalarProgramArrayStringAbiFact,
-    ref record: DirectMirScalarProgramLogicalRecordFact
+    ref record: DirectMirScalarProgramLogicalRecordFact,
+    ref enums: DirectMirScalarProgramReferencedEnumFact
 ) -> DirectMirScalarProgramArrayStringAbiFact {
     let row: MirAbiLayoutRowCapture = DirectMirArrayStringCanonicalAbi();
     if !DirectMirScalarProgramArrayStringAbiFactCanonicalEmpty(fact) || !row.valid ||
-        !DirectMirScalarProgramLogicalRecordFactReady(record) ||
-        !DirectMirScalarProgramLogicalRecordHasFieldType(record, CompilerAbiLayoutArrayStringTypeName()) {
+        !DirectMirScalarProgramHolderNamesType(record, enums, CompilerAbiLayoutArrayStringTypeName()) {
         return fact;
     }
     let rows: Array<Int> = [];

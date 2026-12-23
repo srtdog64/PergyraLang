@@ -235,7 +235,7 @@ func DirectMirScalarProgramReferencedEnumReferenceAdd(
     if IsSome(element) {
         ArrayPush(elements, Concat("", UnwrapOption(element)));
     } else if declaration >= 0 {
-        let record: Bool = declarations.kinds[declaration] == "struct" || declarations.nominal_kinds[declaration] == "class";
+        let record: Bool = declarations.kinds[declaration] == "struct" || declarations.kinds[declaration] == "class";
         var field: Int = 0;
         while record && field < ArrayLength(declarations.field_identities.field_names) {
             if declarations.field_identities.field_owner_indices[field] == declaration &&

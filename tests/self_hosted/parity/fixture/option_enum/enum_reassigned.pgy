@@ -1,0 +1,10 @@
+// prints -1|-1|8|8|-1
+enum Shape { Blank, Line(Int) }
+func Size(o: Option<Shape>) -> Int { if !IsSome(o) { return -1; } match UnwrapOption(o) { case Blank: return 0; case Line(k): return k; } }
+func Main() -> Void {
+    var o: Option<Shape> = None();
+    Log(Size(o));
+    var k: Int = 0;
+    while k < 3 { if k == 1 { o = Some(Line(k + 7)); } Log(Size(o)); k = k + 1; }
+    o = None(); Log(Size(o));
+}

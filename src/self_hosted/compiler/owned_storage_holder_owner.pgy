@@ -111,7 +111,7 @@ func DirectMirOwnedHolderFreshNode(kind: Int) -> Bool {
     if kind == DirectMirScalarProgramExprLogicalRecordArrayIndex() || kind == DirectMirScalarProgramExprListGet() { return false; }
     return DirectMirOwnedLocalBorrowingNode(kind) || kind == DirectMirScalarProgramExprStringClone() ||
         kind == DirectMirScalarProgramExprRegionConcatString() ||
-        kind == DirectMirScalarProgramExprClonePayloadEnumOption() ||
+        kind == DirectMirScalarProgramExprTaggedRegionCopy() ||
         kind == DirectMirScalarProgramExprLogicalRecordCloneLowering();
 }
 

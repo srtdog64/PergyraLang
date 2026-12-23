@@ -1,0 +1,29 @@
+// prints m0|m1|m2m3|blank|none
+// leaves 17/5
+struct Tag { let name: String; let rank: Int; }
+enum Shape { Named(String), Tagged(Tag), Both(String, Tag), Blank }
+func Text(shape: Shape) -> String {
+    match shape {
+        case Named(name): return name;
+        case Tagged(tag): return tag.name;
+        case Both(left, tag): return left + tag.name;
+        case Blank: return "blank";
+    }
+}
+func Built(line: String, kind: Int) -> Shape {
+    if kind == 0 { return Named(line + "0"); }
+    if kind == 1 { return Tagged(Tag(line + "1", 1)); }
+    if kind == 2 { return Both(line + "2", Tag(line + "3", 2)); }
+    return Blank;
+}
+func Wrapped(line: String, kind: Int) -> Option<Shape> {
+    if kind > 3 { return None; }
+    return Some(Built(line, kind));
+}
+func Seen(held: Option<Shape>) -> String {
+    match held {
+        case Some(shape): return Text(shape);
+        case None: return "none";
+    }
+}
+func Main() -> Void { for k in 0..5 { Log(Seen(Wrapped("m", k))); } }

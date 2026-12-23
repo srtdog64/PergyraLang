@@ -1,0 +1,24 @@
+// prints false|7|15
+struct Point { let x: Int; let y: Int; }
+subject Cursor {
+    var place: Option<Point>;
+    action Move(self, x: Int) -> Bool {
+        self.place = Some(Point(x, x + 1));
+        return true;
+    }
+}
+func Main() -> Void {
+    let cursor = Cursor(None);
+    Log(ToString(IsSome(cursor.place)));
+    let moved: Bool = cursor.Move(3);
+    let copied = Clone(cursor);
+    let again: Bool = cursor.Move(7);
+    match copied.place {
+        case Some(point): Log(ToString(point.x + point.y));
+        case None: Log("none");
+    }
+    match cursor.place {
+        case Some(point): Log(ToString(point.x + point.y));
+        case None: Log("none");
+    }
+}

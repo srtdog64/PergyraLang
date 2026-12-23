@@ -1,0 +1,26 @@
+// prints s2s3|s2s3|s2s3
+// leaves 21/5
+struct Tag { let name: String; let rank: Int; }
+enum Shape { Named(String), Tagged(Tag), Both(String, Tag), Blank }
+func Text(shape: Shape) -> String {
+    match shape {
+        case Named(name): return name;
+        case Tagged(tag): return tag.name;
+        case Both(left, tag): return left + tag.name;
+        case Blank: return "blank";
+    }
+}
+func Built(line: String, kind: Int) -> Shape {
+    if kind == 0 { return Named(line + "0"); }
+    if kind == 1 { return Tagged(Tag(line + "1", 1)); }
+    if kind == 2 { return Both(line + "2", Tag(line + "3", 2)); }
+    return Blank;
+}
+func Main() -> Void {
+    let shape: Shape = Built("s", 2);
+    let first: Option<Shape> = Some(shape);
+    let second: Option<Shape> = Some(shape);
+    Log(Text(UnwrapOption(first)));
+    Log(Text(UnwrapOption(second)));
+    Log(Text(shape));
+}

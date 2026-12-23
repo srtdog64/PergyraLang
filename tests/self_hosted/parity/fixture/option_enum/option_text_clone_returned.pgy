@@ -1,0 +1,21 @@
+// prints a!|b!
+// leaves 12/4
+subject Note {
+    var text: Option<String>;
+    action Write(self, line: String) -> Bool {
+        self.text = Some(line + "!");
+        return true;
+    }
+}
+func Taken(line: String) -> Option<String> {
+    let note = Note(None);
+    let wrote: Bool = note.Write(line);
+    let copied = Clone(note);
+    return copied.text;
+}
+func Main() -> Void {
+    let first: Option<String> = Taken("a");
+    let second: Option<String> = Taken("b");
+    Log(UnwrapOption(first));
+    Log(UnwrapOption(second));
+}

@@ -1,0 +1,12 @@
+// prints input|saved|false
+subject Recorder { let label: String; var note: Option<String>; }
+zone Desk { subject slot recorder: Recorder }
+func Main() -> Void {
+    let present = Desk(Recorder("input", Some("saved")));
+    let absent = Desk(Recorder("empty", None));
+    let copied = Clone(present);
+    let empty = Clone(absent);
+    Log(copied.recorder.label);
+    Log(UnwrapOption(copied.recorder.note));
+    Log(ToString(IsSome(empty.recorder.note)));
+}

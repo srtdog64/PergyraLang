@@ -1,7 +1,8 @@
 import "direct_mir_scalar_program_c_string_expression_owner.pgy";
 import "direct_mir_scalar_program_c_string_collection_expression_owner.pgy";
 import "direct_mir_scalar_program_c_extended_expression_owner.pgy";
-import "direct_mir_scalar_program_c_payload_enum_option_owner.pgy";
+import "direct_mir_scalar_program_payload_enum_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_c_tagged_copy_owner.pgy";
 import "direct_mir_scalar_program_c_compiler_artifact_expression_owner.pgy";
 
 func DirectMirScalarProgramCBuiltinExpression(
@@ -19,9 +20,9 @@ func DirectMirScalarProgramCBuiltinExpression(
         DirectMirScalarProgramCCompilerArtifactExpression(
             kind, left, right, runtime);
     if IsSome(artifact) { return artifact; }
-    let enum_option: Option<String> = DirectMirScalarProgramCPayloadEnumOptionExpression(
-        referenced_enum, kind, result_type, left_type, left);
-    if IsSome(enum_option) { return enum_option; }
+    if kind == DirectMirScalarProgramExprTaggedRegionCopy() {
+        return Some(DirectMirScalarProgramCTaggedRegionCopyCall(referenced_enum, result_type, left, "&__pgy_region"));
+    }
     let extended: Option<String> = DirectMirScalarProgramCExtendedExpression(
         kind, left, right, arguments, owns_array_string_elements,
         expression_row, callable_ordinal, runtime, array_string_abi,

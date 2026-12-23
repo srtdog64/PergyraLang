@@ -2,7 +2,7 @@
 // starts at a local or a formal of the routine, or at a bare receiver field,
 // and each step but the last enters a cell the previous one holds.
 import "scalar_program/direct_mir_scalar_program_logical_record_member_rebind_owner.pgy";
-import "scalar_program/direct_mir_scalar_program_option_enum_clone_plan_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_tagged_copy_plan_owner.pgy";
 import "direct_mir_receiver_field_binding_owner.pgy";
 import "../../mir/local_ref_identity_owner.pgy";
 import "../../mir_lower/ssa_identity_owner.pgy";

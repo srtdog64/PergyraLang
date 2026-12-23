@@ -16,7 +16,6 @@ import "direct_mir_scalar_program_callable_runtime_value_parameter_policy_owner.
 import "direct_mir_scalar_program_owned_string_parameter_policy_owner.pgy";
 import "direct_mir_scalar_program_callable_type_policy_owner.pgy";
 import "../direct_mir_identity_cell_parameter_carriage_owner.pgy";
-import "direct_mir_scalar_program_payload_enum_option_type_owner.pgy";
 import "direct_mir_scalar_program_collection_handle_parameter_policy_owner.pgy";
 import "direct_mir_scalar_program_tagged_wrapper_layout_owner.pgy";
 import "direct_mir_scalar_program_readonly_string_parameter_owner.pgy";
@@ -133,8 +132,6 @@ func DirectMirScalarProgramCallableParameterSupportedWithReferencedEnum(
             signature, ordinal, logical_record,
             payload_free_enum) ||
         DirectMirScalarProgramPayloadEnumParameterReady(
-            signature, ordinal, referenced_enum) ||
-        DirectMirScalarProgramPayloadEnumOptionParameterReady(
             signature, ordinal, referenced_enum) ||
         DirectMirScalarProgramOpaqueReadonlyZoneParameterReady(
             signature, ordinal, opaque_readonly_zones) || DirectMirScalarProgramResourceSlotParameterReady(signature, ordinal) ||

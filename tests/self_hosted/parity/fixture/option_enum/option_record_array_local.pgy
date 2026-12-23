@@ -1,0 +1,20 @@
+// prints true|36
+// leaves 64/1
+struct Row { let cells: Array<Int>; }
+subject Sheet {
+    var top: Option<Row>;
+    action Fill(self, n: Int) -> Bool {
+        var cells: Array<Int> = [];
+        for k in 0..n { ArrayPush(cells, k); }
+        self.top = Some(Row(cells));
+        return true;
+    }
+}
+func Known(held: Option<Row>) -> Bool { return IsSome(held); }
+func Total(row: Row) -> Int { var t: Int = 0; for c in row.cells { t = t + c; } return t; }
+func Main() -> Void {
+    let sheet = Sheet(None);
+    let filled: Bool = sheet.Fill(9);
+    Log(ToString(Known(sheet.top)));
+    Log(ToString(Total(UnwrapOption(sheet.top))));
+}

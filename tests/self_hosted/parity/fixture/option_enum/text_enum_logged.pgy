@@ -1,0 +1,6 @@
+// prints none|blank|w2
+// leaves 3/1
+enum Name { Blank, Word(String) }
+func Pick(k: Int) -> Option<Name> { if k > 1 { return Some(Word("w" + ToString(k))); } if k > 0 { return Some(Blank); } return None(); }
+func Show2(o: Option<Name>) -> String { if !IsSome(o) { return "none"; } match UnwrapOption(o) { case Blank: return "blank"; case Word(t): return Concat("", t); } }
+func Main() -> Void { Log(Show2(Pick(0))); Log(Show2(Pick(1))); Log(Show2(Pick(2))); }

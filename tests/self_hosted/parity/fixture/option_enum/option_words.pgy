@@ -1,0 +1,11 @@
+// prints w2|none
+// leaves 38/3
+enum Load { Words(Array<String>), Nothing }
+struct Page { let words: Array<String>; let row: Int; }
+func Text(n: Int) -> String { return Concat("w", ToString(n)); }
+func Pair(n: Int) -> Array<String> { var rows: Array<String> = []; ArrayPush(rows, Text(n)); ArrayPush(rows, Text(n + 1)); return rows; }
+func Size(rows: Array<String>) -> Int { return ArrayLength(rows); }
+func Peek(ref rows: Array<String>) -> Int { return ArrayLength(rows); }
+func Eat(own rows: Array<String>) -> Int { return ArrayLength(rows); }
+func Pick(n: Int) -> Option<Page> { if n < 0 { return None; } return Some(Page(Pair(n), n)); }
+func Main() -> Void { match Pick(2) { case Some(page): Log(page.words[0]); case None: Log("none"); } match Pick(0 - 1) { case Some(page): Log(page.words[0]); case None: Log("none"); } }

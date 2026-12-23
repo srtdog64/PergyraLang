@@ -1,0 +1,14 @@
+// prints true|true|false
+// leaves 16/2
+enum Load { Rows(Array<Int>), Nothing }
+subject Truck {
+    var cargo: Option<Load>;
+    action Fill(self, n: Int) -> Bool { self.cargo = Some(Rows([n, n])); return true; }
+    action Empty(self) -> Bool { self.cargo = None; return true; }
+}
+func Main() -> Void {
+    let truck = Truck(None);
+    let a: Bool = truck.Fill(3); Log(ToString(IsSome(truck.cargo)));
+    let b: Bool = truck.Fill(4); Log(ToString(IsSome(truck.cargo)));
+    let c: Bool = truck.Empty(); Log(ToString(IsSome(truck.cargo)));
+}

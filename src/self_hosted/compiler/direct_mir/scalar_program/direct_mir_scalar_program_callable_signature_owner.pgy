@@ -25,8 +25,6 @@ func DirectMirScalarProgramCallableReturnTypeReady(
         DirectMirScalarProgramPayloadFreeEnumTypeReady(
             payload_free_enum, type_name) ||
         DirectMirScalarProgramPayloadEnumTypeReady(
-            referenced_enum, type_name) ||
-        DirectMirScalarProgramPayloadEnumOptionTypeReady(
             referenced_enum, type_name);
 }
 

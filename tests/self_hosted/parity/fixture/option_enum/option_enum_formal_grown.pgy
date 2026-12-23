@@ -1,0 +1,32 @@
+// refused direct MIR storage is reached through a name after its backing was grown or released under another: operation=5 in routine Main
+enum Load { Rows(Array<Int>), Words(Array<String>), Nothing }
+func Size(load: Load) -> Int {
+    match load {
+        case Rows(rows): return ArrayLength(rows);
+        case Words(words): return ArrayLength(words);
+        case Nothing: return 0;
+    }
+}
+func Sum(load: Load) -> Int {
+    match load {
+        case Rows(rows):
+            var total: Int = 0;
+            for row in rows { total = total + row; }
+            return total;
+        case Words(words): return StringLength(words[0]);
+        case Nothing: return 0;
+    }
+}
+subject Truck {
+    var cargo: Option<Load>;
+    action Take(self, rows: Array<Int>) -> Bool { self.cargo = Some(Rows(rows)); return true; }
+}
+func Known(held: Option<Load>) -> Bool { return IsSome(held); }
+func Main() -> Void {
+    let truck = Truck(None);
+    var rows: Array<Int> = [1, 2];
+    let filled: Bool = truck.Take(rows);
+    for k in 0..20 { ArrayPush(rows, k); }
+    Log(ToString(Known(truck.cargo)));
+    Log(ToString(Sum(UnwrapOption(truck.cargo))));
+}

@@ -17,7 +17,7 @@ import "direct_mir_scalar_program_floating_math_owner.pgy";
 import "direct_mir_scalar_program_library_call_owner.pgy";
 import "direct_mir_scalar_program_string_window_builtin_signature_owner.pgy";
 import "direct_mir_scalar_program_string_transform_builtin_signature_owner.pgy";
-import "direct_mir_scalar_program_aggregate_option_builtin_projection_owner.pgy";
+import "direct_mir_scalar_program_tagged_wrapper_builtin_signature_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_value_result_policy_owner.pgy";
 import "direct_mir_scalar_program_compiler_artifact_builtin_signature_owner.pgy";
 import "direct_mir_scalar_program_task_builtin_owner.pgy";
@@ -193,10 +193,10 @@ func DirectMirScalarProgramBuiltinSignatureFactForCall(
             CompilerAbiLayoutVoidTypeName(), parameter_types,
             DirectMirScalarProgramExprPrintString(), fact.runtime_call_abi_id);
     }
-    let aggregate_option: DirectMirScalarProgramBuiltinSignatureFact =
-        DirectMirScalarProgramAggregateOptionBuiltinSignatureForCall(
+    let wrapper: DirectMirScalarProgramBuiltinSignatureFact =
+        DirectMirScalarProgramTaggedWrapperBuiltinSignature(
             fact, name, actual_types, expected_type, referenced_enum);
     // A wrapper builtin has no type of its own.
-    if aggregate_option.valid || DirectMirScalarProgramTaggedWrapperVariantName(name) != "" { return aggregate_option; }
+    if wrapper.valid || DirectMirScalarProgramTaggedWrapperVariantName(name) != "" { return wrapper; }
     return fact;
 }

@@ -1,0 +1,16 @@
+// prints x?|y?
+// leaves 6/2
+subject Deep {
+    var value: Option<Option<String>>;
+    action Put(self, line: String) -> Bool { self.value = Some(Some(line + "?")); return true; }
+}
+func Main() -> Void {
+    let deep = Deep(None);
+    let put: Bool = deep.Put("x");
+    let copied = Clone(deep);
+    let again: Bool = deep.Put("y");
+    let inner: Option<String> = UnwrapOption(copied.value);
+    Log(UnwrapOption(inner));
+    let now: Option<String> = UnwrapOption(deep.value);
+    Log(UnwrapOption(now));
+}

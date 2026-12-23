@@ -1,0 +1,5 @@
+// prints 13|20|0
+enum Shape { Blank, Line(Int) }
+struct Row { let shape: Option<Shape>; let count: Int; }
+func Size(r: Row) -> Int { if !IsSome(r.shape) { return r.count; } match UnwrapOption(r.shape) { case Blank: return 0; case Line(k): return k + r.count; } }
+func Main() -> Void { Log(Size(Row(Some(Line(3)), 10))); Log(Size(Row(None(), 20))); Log(Size(Row(Some(Blank), 30))); }

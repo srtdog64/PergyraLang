@@ -1,0 +1,6 @@
+// prints 4|-1
+enum Shape { Blank, Line(Int) }
+func Pick(k: Int) -> Option<Shape> { if k > 0 { return Some(Line(k)); } return None(); }
+func Next(k: Int) -> Option<Shape> { let s: Shape = Pick(k)?; match s { case Blank: return None(); case Line(n): return Some(Line(n + 1)); } }
+func Size(o: Option<Shape>) -> Int { if !IsSome(o) { return -1; } match UnwrapOption(o) { case Blank: return 0; case Line(k): return k; } }
+func Main() -> Void { Log(Size(Next(3))); Log(Size(Next(0))); }

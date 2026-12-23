@@ -1,0 +1,17 @@
+// prints first!|second!
+// leaves 15/2
+subject Note {
+    var text: Option<String>;
+    action Write(self, line: String) -> Bool {
+        self.text = Some(line + "!");
+        return true;
+    }
+}
+func Main() -> Void {
+    let note = Note(None);
+    let wrote: Bool = note.Write("first");
+    let copied = Clone(note);
+    let again: Bool = note.Write("second");
+    Log(UnwrapOption(copied.text));
+    Log(UnwrapOption(note.text));
+}

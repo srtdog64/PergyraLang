@@ -1,0 +1,15 @@
+// prints n0|none|n2|none|n4
+// leaves 9/3
+subject Slot2 {
+    var text: Option<String>;
+    action Put(self, k: Int) -> Bool {
+        if k % 2 == 0 { self.text = Some("n" + ToString(k)); } else { self.text = None; }
+        return IsSome(self.text);
+    }
+}
+func Main() -> Void {
+    let slot = Slot2(None);
+    for k in 0..5 {
+        if slot.Put(k) { Log(UnwrapOption(slot.text)); } else { Log("none"); }
+    }
+}

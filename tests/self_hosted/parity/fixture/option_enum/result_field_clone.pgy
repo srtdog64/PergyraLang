@@ -1,0 +1,21 @@
+// prints 5|bad 0
+// leaves 12/2
+subject Job {
+    var outcome: Result<Int, String>;
+    action Finish(self, value: Int) -> Bool {
+        if value > 0 { self.outcome = Ok(value); } else { self.outcome = Err("bad " + ToString(value)); }
+        return IsOk(self.outcome);
+    }
+}
+func Last(value: Int) -> Result<Int, String> {
+    let job = Job(Err("new"));
+    let done: Bool = job.Finish(value);
+    let copied = Clone(job);
+    return copied.outcome;
+}
+func Main() -> Void {
+    let good: Result<Int, String> = Last(5);
+    let bad: Result<Int, String> = Last(0);
+    Log(ToString(Unwrap(good)));
+    Log(UnwrapErr(bad));
+}

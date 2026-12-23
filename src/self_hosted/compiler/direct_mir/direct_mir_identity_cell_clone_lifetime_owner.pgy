@@ -13,7 +13,7 @@ import "direct_mir_expression_graph_routine_owner.pgy";
 
 func DirectMirIdentityCellCloneRegionalBacking(kind: Int) -> Bool {
     return kind == DirectMirScalarProgramExprRegionConcatString() ||
-        kind == DirectMirScalarProgramExprClonePayloadEnumOption();
+        kind == DirectMirScalarProgramExprTaggedRegionCopy();
 }
 
 func DirectMirIdentityCellCloneRegionalRows(
@@ -51,7 +51,6 @@ func DirectMirIdentityCellCloneGraphCarriesLoan(
 func DirectMirIdentityCellCloneBorrowingProjection(kind: Int) -> Bool {
     return kind == DirectMirScalarProgramExprLogicalRecordMember() ||
         kind == DirectMirScalarProgramExprPayloadEnumMember() ||
-        kind == DirectMirScalarProgramExprUnwrapOptionPayloadEnum() ||
         kind == DirectMirScalarProgramExprTaggedVariantPayload();
 }
 
@@ -59,14 +58,8 @@ func DirectMirIdentityCellCloneCopiedType(
     ref plan: DirectMirScalarCfgGraphPlan, type_name: String
 ) -> Bool {
     return type_name == CompilerAbiLayoutStringTypeName() ||
-        DirectMirScalarProgramTextEnumRow(
+        DirectMirScalarProgramTaggedCopyRow(
             plan.program.logical_record, plan.program.referenced_enum, type_name) >= 0;
-}
-
-// A value built around a loan holds the loan; no owner frees its parts.
-func DirectMirIdentityCellCloneBorrowingConstructor(kind: Int) -> Bool {
-    return kind == DirectMirScalarProgramExprPayloadEnumConstructor() ||
-        kind == DirectMirScalarProgramExprSomePayloadEnum();
 }
 
 func DirectMirIdentityCellCloneLoanClosureReady(
@@ -153,7 +146,8 @@ func DirectMirIdentityCellCloneLoanClosureReady(
                                 (carriage != "value" && carriage != "readonly-ref") { return false; }
                             loan_routines[callee] = true;
                             if !formals[parameter] { formals[parameter] = true; changed = true; }
-                        } else if DirectMirIdentityCellCloneBorrowingConstructor(kind) {
+                        } else if kind == DirectMirScalarProgramExprPayloadEnumConstructor() {
+                            // A value built around a loan holds the loan.
                             loan = true;
                         } else if DirectMirIdentityCellCloneBorrowingProjection(kind) {
                             loan = loan || !DirectMirArrayStoragePlainType(
@@ -176,9 +170,8 @@ func DirectMirIdentityCellCloneLoanClosureReady(
                             }
                         } else if DirectMirOwnedStringObserverResultType(kind) == "" &&
                             kind != DirectMirScalarProgramExprStringClone() &&
-                            kind != DirectMirScalarProgramExprIsSomePayloadEnum() &&
                             kind != DirectMirScalarProgramExprTaggedVariantTest() &&
-                            kind != DirectMirScalarProgramExprClonePayloadEnumOption() {
+                            kind != DirectMirScalarProgramExprTaggedRegionCopy() {
                             return false;
                         }
                     }

@@ -1,7 +1,7 @@
 // `Option<T>` and `Result<T, E>` as tagged values with two variants.
 //
-// Option of an enum with payloads has a family of its own. Every other
-// wrapper whose payloads the program can store by value is one row of the referenced-enum fact, laid out like a declared enum:
+// A wrapper whose payloads the program can store by value is one row of the
+// referenced-enum fact, laid out like a declared enum:
 // Option is Some then None and Result is Ok then Err, the tags the compiler's
 // own ABI rows give them
 // (direct_mir_scalar_program_tagged_wrapper_layout_owner.pgy).
@@ -110,8 +110,8 @@ func DirectMirScalarProgramTaggedWrapperSelected(
 ) -> Bool {
     let arguments: Array<String> = DirectMirScalarProgramTaggedWrapperArguments(type_name);
     if ArrayLength(arguments) == 0 || depth > 16 { return false; }
-    let payload: Int = DirectMirScalarProgramTaggedPayloadClass(declarations, arguments[0], depth + 1);
-    if payload == 0 { return false; }
-    if IsOptionType(type_name) { return payload != 4; }
-    return DirectMirScalarProgramTaggedPayloadClass(declarations, arguments[1], depth + 1) != 0;
+    for argument in arguments {
+        if DirectMirScalarProgramTaggedPayloadClass(declarations, argument, depth + 1) == 0 { return false; }
+    }
+    return true;
 }

@@ -1,0 +1,5 @@
+// prints 0|1|105
+enum Shape { Blank, Line(Int) }
+func Deep(k: Int) -> Option<Option<Shape>> { if k > 1 { return Some(Some(Line(k))); } if k > 0 { let n: Option<Shape> = None(); return Some(n); } return None(); }
+func Rank(k: Int) -> Int { let d: Option<Option<Shape>> = Deep(k); if !IsSome(d) { return 0; } if !IsSome(UnwrapOption(d)) { return 1; } match UnwrapOption(UnwrapOption(d)) { case Blank: return 2; case Line(n): return n + 100; } }
+func Main() -> Void { Log(Rank(0)); Log(Rank(1)); Log(Rank(5)); }

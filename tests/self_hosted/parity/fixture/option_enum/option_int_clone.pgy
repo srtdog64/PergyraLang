@@ -1,0 +1,12 @@
+// prints 5|1
+subject Counter {
+    var last: Option<Int>;
+    action Mark(self, value: Int) -> Void { self.last = Some(value); }
+}
+func Main() -> Void {
+    let counter = Counter(Some(1));
+    let copied = Clone(counter);
+    counter.Mark(5);
+    Log(ToString(UnwrapOption(counter.last)));
+    Log(ToString(UnwrapOption(copied.last)));
+}

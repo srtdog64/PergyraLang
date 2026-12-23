@@ -1,0 +1,7 @@
+// prints true|none
+enum Color { Red, Green }
+func Pick(k: Int) -> Option<Color> { if k == 0 { return Some(Green); } return None; }
+func Main() -> Void {
+    match Pick(0) { case Some(color): Log(ToString(color == Green)); case None: Log("none"); }
+    match Pick(1) { case Some(color): Log(ToString(color == Green)); case None: Log("none"); }
+}
