@@ -1,0 +1,30 @@
+// prints 11|-1|-2|7
+enum DivErr { DivByZero, Overflow }
+
+func SafeDiv(a: Int, b: Int) -> Result<Int, DivErr> {
+    if b == 0 { return Err(DivByZero); }
+    return Ok(a / b);
+}
+func Twice(a: Int) -> Int { return a * 2; }
+func Next(a: Int, b: Int) -> Result<Int, DivErr> {
+    match SafeDiv(a, b) {
+        case Ok(x): return Ok(Twice(x) + 1);
+        case Err(e): return Err(e);
+    }
+}
+func Tag(r: Result<Int, DivErr>) -> Int {
+    match r {
+        case Ok(v): return v;
+        case Err(e):
+            match e {
+                case DivByZero: return -1;
+                case Overflow: return -2;
+            }
+    }
+}
+func Main() -> Void {
+    Log(Tag(Next(10, 2)));
+    Log(Tag(Next(10, 0)));
+    Log(Tag(Err(Overflow)));
+    Log(Tag(Ok(7)));
+}

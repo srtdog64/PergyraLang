@@ -1,0 +1,14 @@
+// prints 11
+enum LoopMode { Run, Stop }
+func Main() -> Void {
+    var total: Int = 0;
+    match Run {
+        case Run: total = total + 1;
+        case Stop: total = total + 100;
+    }
+    match Stop {
+        case Run: total = total + 1000;
+        case Stop: total = total + 10;
+    }
+    Log(total);
+}

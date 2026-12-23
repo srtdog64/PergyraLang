@@ -1,0 +1,16 @@
+// prints ok 8|err negative -3
+// leaves 12/1
+func Check(n: Int) -> Result<Int, String> {
+    if n < 0 { return Err("negative " + ToString(n)); }
+    return Ok(n * 2);
+}
+func Show(result: Result<Int, String>) -> Void {
+    match result {
+        case Ok(value): Log("ok " + ToString(value));
+        case Err(reason): Log("err " + reason);
+    }
+}
+func Main() -> Void {
+    Show(Check(4));
+    Show(Check(-3));
+}

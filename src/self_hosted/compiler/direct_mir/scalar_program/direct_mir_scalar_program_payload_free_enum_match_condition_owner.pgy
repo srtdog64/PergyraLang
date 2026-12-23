@@ -23,7 +23,9 @@ func DirectMirScalarProgramPayloadFreeEnumMatchConditionFromInstruction(
         expression_row + 1 != ArrayLength(facts.graph_starts) ||
         !match_fact.valid || match_fact.pattern_count < 1 ||
         match_fact.pattern_count != ArrayLength(match_fact.patterns) ||
-        match_fact.pattern == "" || match_fact.variant != "" ||
+        match_fact.pattern == "" ||
+        // A variant spelled like one of Option's is still this enum's name.
+        (match_fact.variant != "" && (match_fact.pattern_count != 1 || match_fact.variant != match_fact.pattern)) ||
         match_fact.binding_count != 0 ||
         match_fact.binding_type_count != 0 {
         return invalid;

@@ -1,0 +1,12 @@
+// refused direct MIR scalar program route rejected: owner=callable-route-envelope stage=return-type
+func Find(n: Int) -> Option<Array<Int>> {
+    if n == 0 { return None; }
+    var rows: Array<Int> = [];
+    ArrayPush(rows, n);
+    return Some(rows);
+}
+func Main() -> Void {
+    let some: Option<Array<Int>> = Find(4);
+    Log(IsSome(some));
+    if IsSome(some) { let rows: Array<Int> = UnwrapOption(some); Log(rows[0]); }
+}

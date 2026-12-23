@@ -1,0 +1,17 @@
+// prints true|true|7000000000|false
+enum DivErr { DivByZero, Overflow }
+
+func Even(n: Int) -> Result<Bool, DivErr> {
+    if n < 0 { return Err(Overflow); }
+    return Ok(n % 2 == 0);
+}
+func Big(n: Int) -> Result<Long, DivErr> {
+    if n == 0 { return Err(DivByZero); }
+    return Ok(7000000000L);
+}
+func Main() -> Void {
+    Log(Unwrap(Even(4)));
+    Log(IsErr(Even(-1)));
+    Log(Unwrap(Big(1)));
+    Log(IsOk(Big(0)));
+}

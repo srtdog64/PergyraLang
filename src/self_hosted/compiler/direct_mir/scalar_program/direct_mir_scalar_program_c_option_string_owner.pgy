@@ -101,5 +101,8 @@ func DirectMirScalarProgramCOptionStringPreamble(
         ") { abort(); }\n    return value.");
     output = Concat(output, fact.value_name);
     output = Concat(output, ";\n}\n");
-    return output;
+    // `??`: the option is evaluated once, as an argument; the fallback is pure.
+    return output + "static inline const char *pgy_scalar_option_string_coalesce(" + t +
+        " value, const char *fallback) { return pgy_scalar_option_string_is_some(value) ? value." +
+        fact.value_name + " : fallback; }\n";
 }

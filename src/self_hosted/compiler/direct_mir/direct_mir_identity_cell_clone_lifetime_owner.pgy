@@ -50,7 +50,8 @@ func DirectMirIdentityCellCloneGraphCarriesLoan(
 func DirectMirIdentityCellCloneBorrowingProjection(kind: Int) -> Bool {
     return kind == DirectMirScalarProgramExprLogicalRecordMember() ||
         kind == DirectMirScalarProgramExprPayloadEnumMember() ||
-        kind == DirectMirScalarProgramExprUnwrapOptionPayloadEnum();
+        kind == DirectMirScalarProgramExprUnwrapOptionPayloadEnum() ||
+        kind == DirectMirScalarProgramExprTaggedVariantPayload();
 }
 
 func DirectMirIdentityCellCloneCopiedType(
@@ -175,6 +176,7 @@ func DirectMirIdentityCellCloneLoanClosureReady(
                         } else if DirectMirOwnedStringObserverResultType(kind) == "" &&
                             kind != DirectMirScalarProgramExprStringClone() &&
                             kind != DirectMirScalarProgramExprIsSomePayloadEnum() &&
+                            kind != DirectMirScalarProgramExprTaggedVariantTest() &&
                             kind != DirectMirScalarProgramExprClonePayloadEnumOption() {
                             return false;
                         }

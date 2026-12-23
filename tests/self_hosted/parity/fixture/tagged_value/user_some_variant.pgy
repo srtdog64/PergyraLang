@@ -1,0 +1,6 @@
+// prints 0
+enum Basket { Some(Int), Nothing }
+func Count(basket: Basket) -> Int {
+    match basket { case Some(n): return n; case Nothing: return 0; }
+}
+func Main() -> Void { Log(Count(Nothing)); }

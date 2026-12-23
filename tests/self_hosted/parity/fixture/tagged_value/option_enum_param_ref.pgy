@@ -1,0 +1,13 @@
+// prints true|false|1|0
+enum Color { Red, Green }
+func Known(ref found: Option<Color>) -> Bool { return IsSome(found); }
+func Give(own found: Option<Color>) -> Int {
+    if IsSome(found) { return 1; }
+    return 0;
+}
+func Main() -> Void {
+    let some: Option<Color> = Some(Green);
+    let none: Option<Color> = None;
+    Log(Known(some)); Log(Known(none));
+    Log(Give(some)); Log(Give(none));
+}

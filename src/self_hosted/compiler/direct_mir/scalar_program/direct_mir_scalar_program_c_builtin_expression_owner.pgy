@@ -27,8 +27,7 @@ func DirectMirScalarProgramCBuiltinExpression(
     if IsSome(aggregate_option) { return aggregate_option; }
     let option_result: Option<String> =
         DirectMirScalarProgramCOptionResultExpression(
-            kind, result_type, left_type, left, right, logical_record,
-            referenced_enum);
+            kind, result_type, left_type, left, right);
     if IsSome(option_result) { return option_result; }
     let extended: Option<String> = DirectMirScalarProgramCExtendedExpression(
         kind, left, right, arguments, owns_array_string_elements,

@@ -1,0 +1,22 @@
+// prints row 4|true|row 5|5
+// leaves 12/2
+enum DivErr { DivByZero, Overflow }
+
+struct Row { name: String, size: Int }
+func Load(n: Int) -> Result<Row, DivErr> {
+    if n == 0 { return Err(DivByZero); }
+    return Ok(Row("row " + ToString(n), n));
+}
+func Main() -> Void {
+    match Load(4) {
+        case Ok(row): Log(row.name);
+        case Err(e): Log("none");
+    }
+    match Load(0) {
+        case Ok(row): Log(row.name);
+        case Err(e): Log(e == DivByZero);
+    }
+    let kept: Result<Row, DivErr> = Load(5);
+    Log(Unwrap(kept).name);
+    Log(Unwrap(kept).size);
+}

@@ -1,0 +1,15 @@
+// prints true|false|25|1.5|25
+func Squared(n: Double) -> Option<Double> {
+    let zero: Double = 0.0;
+    if n < zero { return None; }
+    return Some(n * n);
+}
+func Main() -> Void {
+    let below: Double = -1.0;
+    let some: Option<Double> = Squared(5.0);
+    let none: Option<Double> = Squared(below);
+    Log(IsSome(some)); Log(IsSome(none));
+    Log(ToString(UnwrapOption(some)));
+    let other: Double = 1.5;
+    Log(ToString(none ?? other)); Log(ToString(some ?? other));
+}

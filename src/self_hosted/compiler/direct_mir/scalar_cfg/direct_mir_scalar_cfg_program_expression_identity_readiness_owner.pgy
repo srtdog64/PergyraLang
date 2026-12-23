@@ -9,15 +9,11 @@ import "direct_mir_scalar_cfg_program_resource_slot_identity_owner.pgy";
 import "direct_mir_scalar_cfg_program_task_spawn_identity_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_string_literal_parameter_carriage_owner.pgy";
 import "direct_mir_scalar_cfg_program_callable_expression_identity_readiness_owner.pgy";
-import "direct_mir_scalar_cfg_program_result_expression_identity_readiness_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_collection_handle_value_result_target_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_element_collection_owner.pgy";
 import "../../../semantic/collection_mutation_policy_owner.pgy";
 func DirectMirScalarCfgProgramExpressionIdentityReady(ref plan: DirectMirScalarCfgGraphPlan, ref facts: DirectMirScalarProgramExpressionSet, node: Int, routine: Int, graph_start: Int) -> Bool {
     let kind: Int = facts.node_kinds[node];
-    let result_ready: Option<Bool> = DirectMirScalarCfgProgramResultExpressionIdentityReady(
-            plan, facts, node, routine, graph_start);
-    if IsSome(result_ready) { return UnwrapOption(result_ready); }
     if kind == DirectMirScalarProgramExprArrayDropStorage() {
         let left: Int = facts.node_lefts[node]; if left < graph_start || left >= node { return false; }
         if facts.node_kinds[left] == DirectMirScalarProgramExprLocal() { return true; }

@@ -1,0 +1,10 @@
+// prints 2|1
+enum Level { Low, Mid, High }
+func Rank(high: Bool) -> Int {
+    if high { return Level.High; }
+    return Level.Mid;
+}
+func Main() -> Void {
+    Log(Rank(true));
+    Log(Rank(false));
+}

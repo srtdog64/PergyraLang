@@ -1,0 +1,12 @@
+// prints t1|e0
+// leaves 6/2
+func Join(n: Int) -> Result<String, String> {
+    if n == 0 { return Err("e" + ToString(n)); }
+    return Ok("t" + ToString(n));
+}
+func Main() -> Void {
+    var held: Result<String, String> = Join(1);
+    let first: String = Unwrap(held);
+    held = Join(0);
+    Log(first); Log(UnwrapErr(held));
+}

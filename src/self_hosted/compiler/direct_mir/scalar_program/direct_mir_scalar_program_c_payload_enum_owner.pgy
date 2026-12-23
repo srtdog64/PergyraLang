@@ -1,9 +1,11 @@
-// C tagged-union projection for declaration-owned payload enums.
+// C tagged-union projection for declaration-owned payload enums and for the
+// wrappers stored like one, each followed by its payload reads.
 // Variant field spellings are internal ordinals; declaration names and
 // payload order remain owned by the referenced-enum fact.
 
 import "../scalar_cfg/direct_mir_scalar_cfg_program_c_signature_owner.pgy";
 import "direct_mir_scalar_program_payload_enum_type_name_owner.pgy";
+import "direct_mir_scalar_program_tagged_wrapper_expression_owner.pgy";
 
 func DirectMirScalarProgramCPayloadEnumPreamble(
     ref fact: DirectMirScalarProgramReferencedEnumFact,
@@ -25,6 +27,7 @@ func DirectMirScalarProgramCPayloadEnumPreamble(
                 DirectMirScalarProgramCPayloadEnumTypeNameAt(row);
             let tag_type: String =
                 DirectMirScalarProgramCPayloadEnumTagTypeNameAt(row);
+            var payload_types: Array<String> = ["", ""];
             output = Concat(output, "typedef enum {\n");
             var ordinal: Int = 0;
             while ordinal < fact.variant_counts[row] {
@@ -64,6 +67,7 @@ func DirectMirScalarProgramCPayloadEnumPreamble(
                         if payload_type == "" {
                             Die("direct MIR scalar C enum payload type is unsupported");
                         }
+                        if ordinal < 2 { payload_types[ordinal] = payload_type; }
                         output = Concat(output, payload_type);
                         output = Concat(output, " _");
                         output = Concat(output, ToString(parameter));
@@ -81,6 +85,7 @@ func DirectMirScalarProgramCPayloadEnumPreamble(
             output = Concat(output, "    };\n} ");
             output = Concat(output, enum_type);
             output = Concat(output, ";\n");
+            output = Concat(output, DirectMirScalarProgramCTaggedReads(fact, row, payload_types));
         }
         row = row + 1;
     }

@@ -1,0 +1,18 @@
+// prints ok row 3|ok row 3|err negative -4
+// leaves 18/2
+func Text(value: Result<String>) -> String {
+    match value {
+        case Ok(text): return "ok " + text;
+        case Err(text): return "err " + text;
+    }
+}
+func Make(n: Int) -> Result<String> {
+    if n < 0 { return Err("negative " + ToString(n)); }
+    return Ok("row " + ToString(n));
+}
+func Main() -> Void {
+    let good: Result<String> = Make(3);
+    Log(Text(good));
+    Log(Text(good));
+    Log(Text(Make(-4)));
+}

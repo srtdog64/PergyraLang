@@ -1,0 +1,125 @@
+// `Option<T>` and `Result<T, E>` as tagged values with two variants.
+//
+// A wrapper whose layout the compiler ABI rows fix (Option<Int>,
+// Option<String>, Option<Bool>, Result<Int>, Result<Bool>) has a C type of its
+// own. Option of a record or of an enum with payloads still has a family of
+// its own. Every other wrapper whose payloads the program can
+// store by value is one row of the referenced-enum fact, laid out like a
+// declared enum: Option is None then Some, so a zeroed value is None, and
+// Result is Ok then Err.
+import "../../../mir_lower/program_declaration_index_owner.pgy";
+import "../../../semantic/wrapper_type_owner.pgy";
+import "../../abi_layout_row_owner.pgy";
+import "direct_mir_scalar_program_abi_wrapper_type_owner.pgy";
+
+// The payload types of a wrapper in source order; none for another type.
+func DirectMirScalarProgramTaggedWrapperArguments(type_name: String) -> Array<String> {
+    var arguments: Array<String> = [];
+    let option_payload: Option<String> = OptionPayloadTypeOpt(type_name);
+    if IsSome(option_payload) {
+        ArrayPush(arguments, UnwrapOption(option_payload));
+        return arguments;
+    }
+    let payload: Option<String> = ResultPayloadTypeOpt(type_name);
+    if !IsSome(payload) { return arguments; }
+    ArrayPush(arguments, UnwrapOption(payload));
+    ArrayPush(arguments, UnwrapOption(ResultMatchErrorTypeOpt(type_name)));
+    return arguments;
+}
+
+// The two variants, each followed by its payload type ("" for None).
+func DirectMirScalarProgramTaggedWrapperVariants(type_name: String) -> Array<String> {
+    var variants: Array<String> = [];
+    let arguments: Array<String> = DirectMirScalarProgramTaggedWrapperArguments(type_name);
+    if ArrayLength(arguments) == 1 && IsOptionType(type_name) {
+        ArrayPush(variants, "None"); ArrayPush(variants, "");
+        ArrayPush(variants, "Some"); ArrayPush(variants, arguments[0]);
+    } else if ArrayLength(arguments) == 2 {
+        ArrayPush(variants, "Ok"); ArrayPush(variants, arguments[0]);
+        ArrayPush(variants, "Err"); ArrayPush(variants, arguments[1]);
+    }
+    return variants;
+}
+
+func DirectMirScalarProgramTaggedWrapperVariantsAdd(
+    type_name: String, inout names: Array<String>, inout param_counts: Array<Int>,
+    inout param_starts: Array<Int>, inout param_types: Array<String>
+) -> Void {
+    let variants: Array<String> = DirectMirScalarProgramTaggedWrapperVariants(type_name);
+    var row: Int = 0;
+    while row + 1 < ArrayLength(variants) {
+        ArrayPush(names, variants[row]);
+        ArrayPush(param_starts, ArrayLength(param_types));
+        if variants[row + 1] == "" { ArrayPush(param_counts, 0); }
+        else {
+            ArrayPush(param_counts, 1);
+            ArrayPush(param_types, variants[row + 1]);
+        }
+        row = row + 2;
+    }
+}
+
+// Whether the two variants from `start` are the ones the type name spells.
+func DirectMirScalarProgramTaggedWrapperVariantsReady(
+    type_name: String, start: Int, ref names: Array<String>, ref param_counts: Array<Int>,
+    ref param_starts: Array<Int>, ref param_types: Array<String>
+) -> Bool {
+    let variants: Array<String> = DirectMirScalarProgramTaggedWrapperVariants(type_name);
+    if ArrayLength(variants) != 4 || start < 0 || start + 2 > ArrayLength(names) { return false; }
+    var ordinal: Int = 0;
+    while ordinal < 2 {
+        let payload: String = variants[ordinal * 2 + 1];
+        if names[start + ordinal] != variants[ordinal * 2] { return false; }
+        if payload == "" {
+            if param_counts[start + ordinal] != 0 { return false; }
+        } else if param_counts[start + ordinal] != 1 ||
+            param_types[param_starts[start + ordinal]] != payload { return false; }
+        ordinal = ordinal + 1;
+    }
+    return true;
+}
+
+// How a payload type is stored: 0 not by value here, 1 the scalar an Option
+// has an ABI row for, 2 another scalar, 3 a payload-free enum, 4 a value the
+// referenced-enum fact lays out, 5 a record, 6 a wrapper with a C type of its
+// own that is declared before the enums.
+func DirectMirScalarProgramTaggedPayloadClass(
+    ref declarations: MirProgramDeclarationIndex, type_name: String, depth: Int
+) -> Int {
+    if type_name == "" || type_name == "Unknown" || depth > 16 { return 0; }
+    if type_name == CompilerAbiLayoutIntTypeName() || type_name == CompilerAbiLayoutStringTypeName() ||
+        type_name == CompilerAbiLayoutBoolTypeName() { return 1; }
+    if type_name == CompilerAbiLayoutLongTypeName() || type_name == "Float" || type_name == "Double" { return 2; }
+    let declaration: Int = MirProgramDeclarationFieldIdentityDeclarationIndex(declarations.field_identities, type_name);
+    if declaration >= 0 {
+        if declarations.kinds[declaration] == "struct" || declarations.nominal_kinds[declaration] == "class" { return 5; }
+        if declarations.kinds[declaration] != "enum" { return 0; }
+        var variant: Int = 0;
+        while variant < ArrayLength(declarations.enum_variants.names) {
+            if declarations.enum_variants.owners[variant] == type_name &&
+                declarations.enum_variants.param_counts[variant] > 0 { return 4; }
+            variant = variant + 1;
+        }
+        return 3;
+    }
+    let arguments: Array<String> = DirectMirScalarProgramTaggedWrapperArguments(type_name);
+    if ArrayLength(arguments) == 0 { return 0; }
+    if DirectMirScalarProgramTaggedWrapperSelected(declarations, type_name, depth + 1) { return 4; }
+    let payload: Int = DirectMirScalarProgramTaggedPayloadClass(declarations, arguments[0], depth + 1);
+    // Option of an enum with payloads is declared after the enums.
+    if payload == 0 || payload == 4 { return 0; }
+    return 6;
+}
+
+// Whether the referenced-enum fact lays out this wrapper.
+func DirectMirScalarProgramTaggedWrapperSelected(
+    ref declarations: MirProgramDeclarationIndex, type_name: String, depth: Int
+) -> Bool {
+    let arguments: Array<String> = DirectMirScalarProgramTaggedWrapperArguments(type_name);
+    if ArrayLength(arguments) == 0 || depth > 16 ||
+        DirectMirScalarProgramAbiWrapperTypeReady(type_name) { return false; }
+    let payload: Int = DirectMirScalarProgramTaggedPayloadClass(declarations, arguments[0], depth + 1);
+    if payload == 0 { return false; }
+    if IsOptionType(type_name) { return payload == 2 || payload == 3 || payload == 6; }
+    return DirectMirScalarProgramTaggedPayloadClass(declarations, arguments[1], depth + 1) != 0;
+}

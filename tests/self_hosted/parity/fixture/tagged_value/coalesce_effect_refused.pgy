@@ -1,0 +1,11 @@
+// refused direct MIR scalar program expression set is invalid: node=3 kind=223
+enum Color { Red, Green }
+func Find(n: Int) -> Option<Color> {
+    if n == 1 { return Some(Green); }
+    return None;
+}
+func Pick() -> Color { Log("picked"); return Red; }
+func Main() -> Void {
+    let color: Color = Find(1) ?? Pick();
+    match color { case Red: Log("red"); case Green: Log("green"); }
+}

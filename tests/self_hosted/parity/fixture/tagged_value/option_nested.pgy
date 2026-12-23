@@ -1,0 +1,17 @@
+// prints 0|1|2
+enum Color { Red, Green }
+func Find(n: Int) -> Option<Option<Color>> {
+    if n == 0 { return None; }
+    var inner: Option<Color> = None;
+    if n == 1 { return Some(inner); }
+    inner = Some(Green);
+    return Some(inner);
+}
+func Rank(n: Int) -> Int {
+    let found: Option<Option<Color>> = Find(n);
+    if !IsSome(found) { return 0; }
+    let inner: Option<Color> = UnwrapOption(found);
+    if !IsSome(inner) { return 1; }
+    return 2;
+}
+func Main() -> Void { Log(Rank(0)); Log(Rank(1)); Log(Rank(2)); }

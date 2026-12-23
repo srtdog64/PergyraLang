@@ -62,29 +62,8 @@ func DirectMirScalarProgramDirectCallNodeReady(ref facts: DirectMirScalarProgram
     var ordinal: Int = 0;
     while ordinal < arguments.count {
         let argument: Int = DirectMirScalarProgramArgumentViewAt(facts, arguments, ordinal);
-        if argument < 0 || argument >= node ||
-            (!DirectMirScalarProgramCallableValueTypeSupported(
-                facts.node_types[argument]) &&
-             facts.node_kinds[argument] != DirectMirScalarProgramExprLocal() &&
-             facts.node_kinds[argument] !=
-                DirectMirScalarProgramExprParameter() &&
-             facts.node_kinds[argument] !=
-                DirectMirScalarProgramExprDirectCall() &&
-             facts.node_kinds[argument] !=
-                DirectMirScalarProgramExprCallableParameterCall() &&
-             facts.node_kinds[argument] !=
-                DirectMirScalarProgramExprDeclaredCallable() &&
-             facts.node_kinds[argument] != DirectMirScalarProgramExprLogicalRecordConstructor() &&
-             facts.node_kinds[argument] != DirectMirScalarProgramExprIdentityCellConstructor() &&
-             facts.node_kinds[argument] != DirectMirScalarProgramExprIdentityCellMember() &&
-             facts.node_kinds[argument] != DirectMirScalarProgramExprLogicalRecordArrayIndex() &&
-             facts.node_kinds[argument] !=
-                DirectMirScalarProgramExprLogicalRecordMember() &&
-             facts.node_kinds[argument] !=
-                DirectMirScalarProgramExprPayloadFreeEnumVariant() &&
-             facts.node_kinds[argument] != DirectMirScalarProgramExprOkInt() && facts.node_kinds[argument] != DirectMirScalarProgramExprErrInt() &&
-             facts.node_kinds[argument] !=
-                DirectMirScalarProgramExprPayloadEnumConstructor()) {
+        // The callable signature admits the type of each argument.
+        if argument < 0 || argument >= node || facts.node_types[argument] == "" {
             return false;
         }
         ordinal = ordinal + 1;

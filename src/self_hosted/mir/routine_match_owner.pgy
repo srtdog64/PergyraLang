@@ -175,7 +175,7 @@ func SelfMirMatchBindingTypeAt(
     } else if fact.variant == "Ok" {
         wrapper_type = ResultPayloadTypeOpt(UnwrapOption(subject_type));
     } else if fact.variant == "Err" {
-        wrapper_type = ResultErrorTypeOpt(UnwrapOption(subject_type));
+        wrapper_type = ResultMatchErrorTypeOpt(UnwrapOption(subject_type));
     }
     if IsSome(wrapper_type) {
         if ArrayLength(fact.bindings) != 1 ||

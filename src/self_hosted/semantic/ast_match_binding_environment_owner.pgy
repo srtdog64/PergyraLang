@@ -124,7 +124,7 @@ func SemanticAstExpressionSeedMatchCaseBindings(
     } else if pattern.variant == "Ok" {
         payload_type = ResultPayloadTypeOpt(subject_type);
     } else {
-        payload_type = ResultErrorTypeOpt(subject_type);
+        payload_type = ResultMatchErrorTypeOpt(subject_type);
     }
     if !IsSome(payload_type) || UnwrapOption(payload_type) == "" ||
         UnwrapOption(payload_type) == "Unknown" {

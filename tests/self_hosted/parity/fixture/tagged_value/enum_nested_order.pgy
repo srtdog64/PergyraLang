@@ -1,0 +1,17 @@
+// prints 4|9|0
+enum Outer { Wrap(Inner), Plain }
+enum Inner { Text(String), Count(Int) }
+func Look(outer: Outer) -> Int {
+    match outer {
+        case Wrap(inner): match inner {
+                case Text(text): return StringLength(text);
+                case Count(n): return n;
+            }
+        case Plain: return 0;
+    }
+}
+func Main() -> Void {
+    let text: Inner = Text("four");
+    let count: Inner = Count(9);
+    Log(Look(Wrap(text))); Log(Look(Wrap(count))); Log(Look(Plain));
+}

@@ -1,0 +1,19 @@
+// prints 3|row2|true
+// leaves 47/4
+struct Rows { let names: Array<String>; let total: Int; }
+func Build(n: Int) -> Result<Rows, String> {
+    if n == 0 { return Err("none"); }
+    var names: Array<String> = [];
+    var i: Int = 0;
+    while i < n { ArrayPush(names, "row" + ToString(i)); i = i + 1; }
+    return Ok(Rows(names, n));
+}
+func Main() -> Void {
+    let good: Result<Rows, String> = Build(3);
+    if IsOk(good) {
+        let rows: Rows = Unwrap(good);
+        Log(rows.total); Log(rows.names[2]);
+    }
+    let bad: Result<Rows, String> = Build(0);
+    Log(IsErr(bad));
+}

@@ -1,0 +1,22 @@
+// prints 3|2|0
+enum Suit { Hearts, Spades, Clubs }
+func Pick(n: Int) -> Option<Suit> {
+    if n > 2 { return None; }
+    if n == 1 { return Some(Spades); }
+    return Some(Clubs);
+}
+func Describe(found: Option<Suit>) -> Int {
+    match found {
+        case Some(suit): match suit {
+                case Hearts: return 1;
+                case Spades: return 2;
+                case Clubs: return 3;
+            }
+        case None: return 0;
+    }
+}
+func Main() -> Void {
+    Log(Describe(Pick(0)));
+    Log(Describe(Pick(1)));
+    Log(Describe(Pick(5)));
+}

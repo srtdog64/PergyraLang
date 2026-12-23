@@ -1,8 +1,10 @@
-// One contextual projection for aggregate Option builtins.
+// One contextual projection for the builtins of aggregate Options and of the
+// wrappers the referenced-enum fact lays out.
 
 import "direct_mir_scalar_program_builtin_signature_fact_owner.pgy";
 import "direct_mir_scalar_program_logical_record_option_builtin_signature_owner.pgy";
 import "direct_mir_scalar_program_payload_enum_option_builtin_signature_owner.pgy";
+import "direct_mir_scalar_program_tagged_wrapper_builtin_signature_owner.pgy";
 
 func DirectMirScalarProgramAggregateOptionBuiltinSignatureForCall(
     fact: DirectMirScalarProgramBuiltinSignatureFact,
@@ -27,7 +29,8 @@ func DirectMirScalarProgramAggregateOptionBuiltinSignatureForCall(
         DirectMirScalarProgramPayloadEnumOptionBuiltinType(
             referenced_enum, name, actual_types, expected_type);
     if enum_option == "" {
-        return DirectMirScalarProgramBuiltinSignatureFactInvalid();
+        return DirectMirScalarProgramTaggedWrapperBuiltinSignature(
+            fact, name, actual_types, expected_type, referenced_enum);
     }
     return DirectMirScalarProgramBuiltinSignatureFact(
         true, fact.registry_row, fact.name,

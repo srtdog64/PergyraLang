@@ -1,0 +1,43 @@
+// prints true|false|4|-1|true|false|true|1|9|true|false|true|false
+func A(value: Result<String>) -> Bool { return IsOk(value); }
+func B(value: Result<Int>) -> Int { return UnwrapOr(value, -1); }
+func C(value: Result<Bool>) -> Bool { return IsErr(value); }
+func D(value: Option<Bool>) -> Bool { return IsSome(value); }
+func E(value: Option<Int>) -> Int { return value ?? 9; }
+func F(value: Option<Long>) -> Bool { return IsSome(value); }
+func G(value: Result<Int, String>) -> Bool { return IsOk(value); }
+func MA(n: Int) -> Result<String> {
+    if n == 0 { return Err("e"); }
+    return Ok("v");
+}
+func MB(n: Int) -> Result<Int> {
+    if n == 0 { return Err("e"); }
+    return Ok(n);
+}
+func MC(n: Int) -> Result<Bool> {
+    if n == 0 { return Err("e"); }
+    return Ok(true);
+}
+func MF(n: Int) -> Option<Long> {
+    if n == 0 { return None; }
+    return Some(7000000000L);
+}
+func MG(n: Int) -> Result<Int, String> {
+    if n == 0 { return Err("g"); }
+    return Ok(n);
+}
+func Main() -> Void {
+    Log(A(MA(1)));
+    Log(A(MA(0)));
+    Log(B(MB(4)));
+    Log(B(MB(0)));
+    Log(C(MC(0)));
+    Log(C(MC(1)));
+    Log(D(Some(true)));
+    Log(E(Some(1)));
+    Log(E(None));
+    Log(F(MF(1)));
+    Log(F(MF(0)));
+    Log(G(MG(3)));
+    Log(G(MG(0)));
+}

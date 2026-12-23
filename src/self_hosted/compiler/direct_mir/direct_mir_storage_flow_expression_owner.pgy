@@ -21,7 +21,7 @@ func DirectMirStorageFlowGrowingKind(kind: Int) -> Bool {
 // Reads of a header: its length, or whether a payload is present.
 func DirectMirStorageFlowHeaderKind(kind: Int) -> Bool {
     return kind == DirectMirScalarProgramExprArrayStringLength() || kind == DirectMirScalarProgramExprIsSomeLogicalRecord() ||
-        kind == DirectMirScalarProgramExprIsSomePayloadEnum();
+        kind == DirectMirScalarProgramExprIsSomePayloadEnum() || kind == DirectMirScalarProgramExprTaggedVariantTest();
 }
 
 // The place an expression names: its path, with the name in `place_name`,

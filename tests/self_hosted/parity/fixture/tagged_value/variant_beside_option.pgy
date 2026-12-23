@@ -1,0 +1,12 @@
+// prints 20|30|true|true
+enum Kind { Earth, Fire, Water }
+func Made(n: Int) -> Kind { if n == 0 { return Earth; } if n == 1 { return Fire; } return Water; }
+
+func Find(n: Int) -> Option<Kind> { if n < 0 { return None; } return Some(Made(n)); }
+func Rank(kind: Kind) -> Int { if kind == Earth { return 10; } if kind == Fire { return 20; } return 30; }
+func Main() -> Void {
+    Log(Rank(Find(1) ?? Water)); Log(Rank(Find(-1) ?? Water));
+    Log((Find(-1) ?? Earth) == Earth);
+    let kept: Kind = Find(2) ?? Fire;
+    Log(kept == Water);
+}

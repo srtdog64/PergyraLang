@@ -1,0 +1,12 @@
+// prints one1|x9|<?>
+// leaves 8/2
+func NameFor(n: Int) -> Option<String> {
+    if n == 1 { return Some("one" + ToString(n)); }
+    return None;
+}
+func Main() -> Void {
+    let fallback: String = "x" + ToString(9);
+    let first: String = NameFor(1) ?? "?";
+    let second: String = NameFor(2) ?? fallback;
+    Log(first); Log(second); Log("<" + (NameFor(3) ?? "?") + ">");
+}

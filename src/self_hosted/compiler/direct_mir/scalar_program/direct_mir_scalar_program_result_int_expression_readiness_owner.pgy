@@ -9,24 +9,6 @@ func DirectMirScalarProgramResultIntExpressionNodeReady(
     ref facts: DirectMirScalarProgramExpressionSet, node: Int
 ) -> Option<Bool> {
     let kind: Int = facts.node_kinds[node];
-    if kind == DirectMirScalarProgramExprPayloadFreeEnumResultMatch() {
-        let left: Int = facts.node_lefts[node];
-        if left < 0 { return Some(false); }
-        let runtime: ResultRuntimeFact =
-            ResultRuntimeFactForType(facts.node_types[left]);
-        let variant: Int = facts.node_member_ordinals[node];
-        return Some(runtime.ok && runtime.type_name == facts.node_types[left] &&
-            facts.node_types[node] == CompilerAbiLayoutBoolTypeName() &&
-            facts.node_rights[node] == -1 &&
-            facts.node_local_rows[node] >= 0 &&
-            facts.node_parameter_ordinals[node] == -1 &&
-            facts.node_literals[node] == "" &&
-            facts.node_callable_rows[node] == -1 &&
-            (variant ==
-                DirectMirScalarProgramPayloadFreeEnumResultMatchOkVariant() ||
-             variant ==
-                DirectMirScalarProgramPayloadFreeEnumResultMatchErrVariant()));
-    }
     if kind < DirectMirScalarProgramExprOkInt() ||
         kind > DirectMirScalarProgramExprUnwrapOrInt() { return None; }
     let left: Int = facts.node_lefts[node];

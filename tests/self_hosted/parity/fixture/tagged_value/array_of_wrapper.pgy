@@ -1,0 +1,10 @@
+// refused direct MIR scalar CFG value type plan rejected: stage=definition-projection local=all type=Array<Option<Color>>
+enum Color { Red, Green }
+func Main() -> Void {
+    let first: Option<Color> = Some(Green);
+    var all: Array<Option<Color>> = [];
+    ArrayPush(all, first);
+    let none: Option<Color> = None;
+    ArrayPush(all, none);
+    Log(ArrayLength(all)); Log(IsSome(all[0])); Log(IsSome(all[1]));
+}

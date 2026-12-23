@@ -1,0 +1,6 @@
+// refused direct MIR scalar program route rejected: owner=scalar-program-route stage=referenced-enum
+enum Node { Leaf, Next(Option<Node>) }
+func Main() -> Void {
+    let leaf: Node = Leaf;
+    match leaf { case Leaf: Log("leaf"); case Next(rest): Log("next"); }
+}

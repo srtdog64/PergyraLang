@@ -1,0 +1,7 @@
+// prints false|true
+enum Kind { Earth, Fire }
+func Pick(kind: Kind) -> Bool {
+    let earth: Kind = Fire;
+    return kind == earth;
+}
+func Main() -> Void { Log(Pick(Earth)); Log(Pick(Fire)); }

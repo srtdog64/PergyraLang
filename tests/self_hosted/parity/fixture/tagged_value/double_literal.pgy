@@ -1,0 +1,7 @@
+// prints 1.5|2.25
+func Rate(index: Int) -> Option<Double> {
+    if index == 0 { return None; }
+    let rate: Double = 2.25;
+    return Some(rate);
+}
+func Main() -> Void { Log(ToString(Rate(0) ?? 1.5)); Log(ToString(Rate(1) ?? 1.5)); }

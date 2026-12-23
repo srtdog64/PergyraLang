@@ -3550,6 +3550,9 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   -- immutable first-failure receipt for expression normalization. It carries
   the exact rejecting admission stage and source-graph node to the terminal
   routine diagnostic without reopening the MIR graph or entering GraphPlan.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_literal_expected_type_owner.pgy`
+  -- the Double or Long a number literal becomes where its place asks for one:
+  an argument, a record field, a declared type or the fallback of `??`.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_call_expression_admission_owner.pgy`
   -- stable import seam for direct-call admission consumers. It owns no call
   policy; the responsibility-named owners below own the fact, identity lookup,
@@ -3865,8 +3868,27 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   routine-name branches, general Int relabeling, payload-bearing variants, and
   backend MIR rereads are forbidden. C and LLVM consume its canonical Int ABI
   type only after this fact is admitted.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_abi_wrapper_type_owner.pgy`
+  -- the Option and Result types a compiler ABI layout row fixes.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_wrapper_parameter_abi_owner.pgy`
+  -- layout rows of the `Option<Bool>`, `Result<Int>` and `Result<Bool>`
+  values a routine takes.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_tagged_wrapper_type_owner.pgy`,
+  `direct_mir_scalar_program_tagged_wrapper_builtin_signature_owner.pgy`,
+  `direct_mir_scalar_program_tagged_wrapper_read_owner.pgy`, and
+  `direct_mir_scalar_program_tagged_wrapper_expression_owner.pgy` -- an
+  `Option<T>` or `Result<T, E>` without a compiler ABI layout row as a tagged
+  value with two variants. The type owner decides which wrappers these are
+  from the payload declarations and spells the two variants; the
+  referenced-enum fact carries each as a row with no declaration. The
+  signature owner maps `Some`, `None`, `Ok`, `Err`, the questions and the
+  unwraps onto that row, the read owner admits a tag test, a payload read and
+  a payload read with a fallback, and the expression owner emits them for C
+  and LLVM. A payload read checks its variant and stops the program on the
+  other one, as the runtime wrappers do.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_payload_free_enum_expression_owner.pgy`,
   `direct_mir_scalar_program_payload_free_enum_expression_readiness_owner.pgy`,
+  `direct_mir_scalar_program_payload_free_enum_paired_type_owner.pgy`,
   `direct_mir_scalar_program_payload_free_enum_match_condition_owner.pgy`, and
   `direct_mir_scalar_program_payload_free_enum_exhaustive_match_owner.pgy`
   -- declaration-owned payload-free enum variant constants and the exact

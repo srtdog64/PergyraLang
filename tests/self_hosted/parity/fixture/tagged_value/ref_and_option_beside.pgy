@@ -1,0 +1,19 @@
+// prints true|true|true
+enum DivErr { DivByZero, Overflow }
+
+func Pick(n: Int) -> Option<DivErr> {
+    if n == 0 { return None; }
+    if n == 1 { return Some(DivByZero); }
+    return Some(Overflow);
+}
+func Check(n: Int) -> Result<Int, DivErr> {
+    match Pick(n) {
+        case Some(e): return Err(e);
+        case None: return Ok(n);
+    }
+}
+func Main() -> Void {
+    Log(IsOk(Check(0)));
+    Log(UnwrapErr(Check(2)) == Overflow);
+    Log((Pick(1) ?? Overflow) == DivByZero);
+}

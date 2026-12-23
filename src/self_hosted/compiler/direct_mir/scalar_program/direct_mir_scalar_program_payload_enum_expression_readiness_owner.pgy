@@ -4,6 +4,7 @@ import "direct_mir_scalar_program_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_logical_record_expression_readiness_owner.pgy";
 import "direct_mir_scalar_program_referenced_enum_fact_owner.pgy";
 import "direct_mir_scalar_program_payload_enum_option_expression_readiness_owner.pgy";
+import "direct_mir_scalar_program_tagged_wrapper_read_owner.pgy";
 
 func DirectMirScalarProgramPayloadEnumExpressionNodeReady(
     ref expressions: DirectMirScalarProgramExpressionSet, node: Int
@@ -12,6 +13,8 @@ func DirectMirScalarProgramPayloadEnumExpressionNodeReady(
         DirectMirScalarProgramPayloadEnumOptionExpressionNodeReady(
             expressions, node);
     if IsSome(option_ready) { return option_ready; }
+    let tagged_ready: Option<Bool> = DirectMirScalarProgramTaggedVariantNodeReady(expressions, node);
+    if IsSome(tagged_ready) { return tagged_ready; }
     let kind: Int = expressions.node_kinds[node];
     if kind == DirectMirScalarProgramExprPayloadEnumConstructor() {
         let arguments: Array<Int> =
@@ -129,6 +132,9 @@ func DirectMirScalarProgramReferencedEnumReadyForExpressions(
                     fact.variant_param_types[parameter_row] {
                 return false;
             }
+        } else if DirectMirScalarProgramTaggedVariantKind(kind) &&
+            !DirectMirScalarProgramTaggedVariantReadReady(expressions, node, fact) {
+            return false;
         }
         node = node + 1;
     }

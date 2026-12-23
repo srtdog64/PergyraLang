@@ -1,0 +1,14 @@
+// prints n3|other|true
+// leaves 3/1
+enum DivErr { DivByZero, Overflow }
+
+func Name(n: Int) -> Result<String, DivErr> {
+    if n == 0 { return Err(DivByZero); }
+    return Ok("n" + ToString(n));
+}
+func Main() -> Void {
+    Log(UnwrapOr(Name(3), "other"));
+    Log(UnwrapOr(Name(0), "other"));
+    let missing: Result<String, DivErr> = Name(0);
+    Log(UnwrapErr(missing) == DivByZero);
+}

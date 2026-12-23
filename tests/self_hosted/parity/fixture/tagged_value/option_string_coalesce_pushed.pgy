@@ -1,0 +1,14 @@
+// prints one|x9|x9
+// leaves 3/1
+func NameFor(n: Int) -> Option<String> {
+    if n == 1 { return Some("one"); }
+    return None;
+}
+func Main() -> Void {
+    var names: Array<String> = [];
+    let fallback: String = "x" + ToString(9);
+    ArrayPushOwnedString(names, NameFor(1) ?? fallback);
+    ArrayPushOwnedString(names, NameFor(2) ?? fallback);
+    Log(names[0]); Log(names[1]); Log(fallback);
+    ArrayDropOwnedStrings(names);
+}

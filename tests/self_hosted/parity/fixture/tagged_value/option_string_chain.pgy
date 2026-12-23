@@ -1,0 +1,13 @@
+// prints name0!|name1!|name2!|none!|none!|name1|name1
+// leaves 24/4
+func NameFor(n: Int) -> Option<String> { if n > 2 { return None; } return Some("name" + ToString(n)); }
+func Main() -> Void {
+    var n: Int = 0;
+    while n < 5 {
+        let text: String = NameFor(n) ?? "none";
+        Log(text + "!");
+        n = n + 1;
+    }
+    let base: Option<String> = NameFor(1);
+    Log(base ?? "x"); Log(base ?? "x");
+}

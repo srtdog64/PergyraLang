@@ -1,0 +1,9 @@
+// prints true|false|true|false|true|both
+enum Kind { Earth, Fire, Water }
+func Made(n: Int) -> Kind { if n == 0 { return Earth; } if n == 1 { return Fire; } return Water; }
+
+func Main() -> Void {
+    let kind: Kind = Made(1);
+    Log(Fire == kind); Log(Water == kind); Log(kind != Water); Log(Fire == Made(2)); Log(Made(2) == Water);
+    if Fire == Made(1) && Made(0) != Water { Log("both"); }
+}

@@ -2,9 +2,9 @@
 
 import "direct_mir_scalar_program_option_int_match_target_expression_owner.pgy";
 import "direct_mir_scalar_program_payload_enum_target_expression_owner.pgy";
-import "direct_mir_scalar_program_payload_free_enum_result_match_target_owner.pgy";
 import "direct_mir_scalar_program_option_logical_record_match_owner.pgy";
 import "direct_mir_scalar_program_coalesce_expression_owner.pgy";
+import "direct_mir_scalar_program_tagged_wrapper_expression_owner.pgy";
 
 struct DirectMirScalarProgramLlvmMatchExpression {
     let matched: Bool;
@@ -21,25 +21,15 @@ func DirectMirScalarProgramLlvmMatchExpressionAt(
     ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact
 ) -> DirectMirScalarProgramLlvmMatchExpression {
-    let result_match: DirectMirScalarProgramLlvmStringExpression =
-        DirectMirScalarProgramLlvmPayloadFreeEnumResultMatchAt(
-            expressions, node, result, left, logical_record,
-            payload_free_enum, referenced_enum);
-    if result_match.matched {
-        return DirectMirScalarProgramLlvmMatchExpression(
-            true, result_match.valid, result_match.instructions,
-            result_match.value);
-    }
     let option_match: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmOptionIntMatchExpressionAt(expressions, node, result, left);
-    if option_match.matched {
-        return DirectMirScalarProgramLlvmMatchExpression(
-            true, option_match.valid, option_match.instructions,
-            option_match.value);
-    }
+    if option_match.matched { return DirectMirScalarProgramLlvmMatchExpression(true, option_match.valid, option_match.instructions, option_match.value); }
     let record_match: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmOptionLogicalRecordMatchAt(expressions, logical_record, node, result, left);
     if record_match.matched { return DirectMirScalarProgramLlvmMatchExpression(true, record_match.valid, record_match.instructions, record_match.value); }
     let coalesce: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmCoalesceAt(expressions, node, result, left, right);
     if coalesce.matched { return DirectMirScalarProgramLlvmMatchExpression(true, coalesce.valid, coalesce.instructions, coalesce.value); }
+    let tagged: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmTaggedVariantAt(
+        expressions, node, result, left, right, logical_record, payload_free_enum, referenced_enum);
+    if tagged.matched { return DirectMirScalarProgramLlvmMatchExpression(true, tagged.valid, tagged.instructions, tagged.value); }
     let payload_match: DirectMirScalarProgramLlvmPayloadEnumExpression =
         DirectMirScalarProgramLlvmPayloadEnumExpressionAt(
             expressions, node, result, left, arguments, argument_types,

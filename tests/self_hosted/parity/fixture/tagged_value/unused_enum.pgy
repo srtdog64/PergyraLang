@@ -1,0 +1,6 @@
+// prints done
+enum Never { Alpha, Beta }
+enum Held { Nothing, Text(String) }
+func Main() -> Void {
+    Log("done");
+}

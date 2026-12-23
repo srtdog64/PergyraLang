@@ -1,0 +1,13 @@
+// prints 14|8|n1b|n4x4
+// leaves 6/2
+struct Point { let x: Int; let y: Int; }
+func Make(n: Int) -> Point { return Point(n, n + 1); }
+func Sum(point: Point) -> Int { return point.x + point.y; }
+func Twice(n: Int) -> Int { return n * 2; }
+func Join(a: String, b: String) -> String { return a + b; }
+func Name(n: Int) -> Option<String> { if n == 0 { return None; } return Some("n" + ToString(n)); }
+func Main() -> Void {
+    Log(Twice(Sum(Make(3)))); Log(Twice(Twice(Twice(1))));
+    Log(Join(Name(1) ?? "a", Name(0) ?? "b"));
+    Log(Join(UnwrapOption(Name(4)), Join("x", ToString(Twice(2)))));
+}

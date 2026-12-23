@@ -1,0 +1,13 @@
+// prints true|false|false|true|3|divide by zero|3|5
+func Divide(a: Int, b: Int) -> Result<Int, String> {
+    if b == 0 { return Err("divide by zero"); }
+    return Ok(a / b);
+}
+func Main() -> Void {
+    let good: Result<Int, String> = Divide(12, 4);
+    let bad: Result<Int, String> = Divide(1, 0);
+    Log(IsOk(good)); Log(IsErr(good)); Log(IsOk(bad)); Log(IsErr(bad));
+    Log(Unwrap(good));
+    Log(UnwrapErr(bad));
+    Log(UnwrapOr(good, 5)); Log(UnwrapOr(bad, 5));
+}

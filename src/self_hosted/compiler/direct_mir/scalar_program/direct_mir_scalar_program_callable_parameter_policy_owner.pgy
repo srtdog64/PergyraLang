@@ -11,7 +11,6 @@ import "direct_mir_scalar_program_owned_array_string_parameter_policy_owner.pgy"
 import "direct_mir_scalar_program_owned_array_value_parameter_policy_owner.pgy";
 import "direct_mir_scalar_program_payload_free_enum_fact_owner.pgy";
 import "direct_mir_scalar_program_referenced_enum_fact_owner.pgy";
-import "direct_mir_scalar_program_payload_free_enum_result_projection_owner.pgy";
 import "direct_mir_scalar_program_array_readonly_ref_policy_owner.pgy";
 import "direct_mir_scalar_program_callable_runtime_value_parameter_policy_owner.pgy";
 import "direct_mir_scalar_program_owned_string_parameter_policy_owner.pgy";
@@ -20,6 +19,7 @@ import "../direct_mir_identity_cell_parameter_carriage_owner.pgy";
 import "direct_mir_scalar_program_payload_enum_option_type_owner.pgy";
 import "direct_mir_scalar_program_collection_handle_parameter_policy_owner.pgy";
 import "../direct_mir_scalar_result_abi_owner.pgy";
+import "direct_mir_scalar_program_abi_wrapper_type_owner.pgy";
 import "direct_mir_scalar_program_readonly_string_parameter_owner.pgy";
 import "direct_mir_scalar_program_logical_record_option_parameter_policy_owner.pgy";
 import "direct_mir_scalar_program_opaque_readonly_zone_fact_owner.pgy";
@@ -31,8 +31,7 @@ func DirectMirScalarProgramCallableValueTypeSupported(type_name: String) -> Bool
         type_name == CompilerAbiLayoutArrayStringTypeName() ||
         type_name == CompilerAbiLayoutArrayIntTypeName() ||
         type_name == CompilerAbiLayoutArrayBoolTypeName() ||
-        type_name == CompilerAbiLayoutOptionIntTypeName() ||
-        type_name == CompilerAbiLayoutOptionStringTypeName() ||
+        DirectMirScalarProgramAbiWrapperTypeReady(type_name) ||
         DirectMirScalarProgramElementCollectionTypeReady(type_name);
 }
 func DirectMirScalarProgramCallableParameterSupported(
@@ -77,7 +76,7 @@ func DirectMirScalarProgramCallableParameterSupported(
             signature.parameters.abi_required[ordinal] &&
             signature.parameters.abi_layout_ids[ordinal] > 0;
     }
-    if type_name == CompilerAbiLayoutOptionIntTypeName() || type_name == CompilerAbiLayoutOptionStringTypeName() {
+    if DirectMirScalarProgramAbiWrapperTypeReady(type_name) {
         return signature.parameters.carriages[ordinal] == "value" &&
             signature.parameters.abi_required[ordinal] &&
             signature.parameters.abi_layout_ids[ordinal] > 0;
@@ -146,8 +145,6 @@ func DirectMirScalarProgramCallableParameterSupportedWithReferencedEnum(
             signature, ordinal, referenced_enum) ||
         DirectMirScalarProgramPayloadEnumOptionParameterReady(
             signature, ordinal, referenced_enum) ||
-        DirectMirScalarProgramPayloadFreeEnumResultParameterReady(
-            signature, ordinal, logical_record, referenced_enum) ||
         DirectMirScalarProgramOpaqueReadonlyZoneParameterReady(
             signature, ordinal, opaque_readonly_zones) || DirectMirScalarProgramResourceSlotParameterReady(signature, ordinal) ||
         DirectMirScalarProgramTaskHandleParameterReady(signature, ordinal);

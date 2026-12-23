@@ -40,7 +40,6 @@ import "../../../mir/runtime_call_abi_fact_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_scalar_value_result_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_slice_expression_owner.pgy";
 import "direct_mir_scalar_cfg_program_task_block_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_payload_free_enum_result_preamble_owner.pgy";
 import "direct_mir_scalar_cfg_range_block_effect_owner.pgy";
 import "../../../codegen/runtime_abi/string_runtime_symbol_owner.pgy";
 func DirectMirScalarCfgProgramLlvmRoutine(ref plan: DirectMirScalarCfgGraphPlan, ref lifetime: DirectMirOwnedLocalLifetimeFact, routine: Int,

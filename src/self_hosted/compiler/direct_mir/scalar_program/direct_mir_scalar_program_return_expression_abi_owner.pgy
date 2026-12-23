@@ -14,6 +14,11 @@ func DirectMirScalarProgramReturnExpressionAbiReady(
     if persisted_type == "" { return false; }
     let semantic_type: String = SemanticCanonicalTypeName(persisted_type);
     if semantic_type == "" { return false; }
+    if expected_type == "Int" {
+        // A variant returned as an Int is its ordinal; admission reads it so.
+        let row: Int = DirectMirScalarProgramReferencedEnumRow(referenced_enum, semantic_type);
+        if row >= 0 { return referenced_enum.payload_flags[row] == 0; }
+    }
     return DirectMirScalarProgramOptionAbsenceReturnAbiReady(
             text, semantic_type, expected_type, logical_record,
             referenced_enum) ||

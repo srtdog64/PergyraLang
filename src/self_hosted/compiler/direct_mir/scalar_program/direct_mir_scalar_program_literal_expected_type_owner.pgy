@@ -1,0 +1,36 @@
+// The number type the place of a literal asks for, "" when it asks for none.
+// Both natives round a decimal literal to Float and widen it where a Double
+// is expected, and an integer literal is a Long where a Long is expected. A
+// negation keeps its operand's type, and the fallback of `??` has the type of
+// the Option's payload.
+import "direct_mir_scalar_program_contextual_expected_type_owner.pgy";
+import "direct_mir_scalar_program_named_record_literal_owner.pgy";
+
+func DirectMirScalarProgramLiteralExpectedType(
+    ref sequence: MirExpressionGraphSequence, node: Int, source_root: Int, expected_type: String,
+    ref callables: DirectMirScalarCfgProgramCallableInventory,
+    ref signature: DirectMirRoutineSignatureFact,
+    ref logical_record: DirectMirScalarProgramLogicalRecordFact,
+    ref named_records: DirectMirScalarProgramNamedRecordLiterals,
+    ref source_rows: Array<Int>, ref types: Array<String>
+) -> String {
+    let count: Int = ArrayLength(sequence.arena.topology.node_kinds);
+    var at: Int = node;
+    while at + 1 < count && sequence.arena.topology.node_kinds[at + 1] == AstExpressionNodeNegate() &&
+        sequence.arena.topology.left_children[at + 1] == at { at = at + 1; }
+    let context: String = DirectMirScalarProgramContextualExpectedType(
+        sequence, at, expected_type, callables, signature, logical_record);
+    if context != "" { return context; }
+    let field: String = DirectMirScalarProgramNamedRecordValueExpectedType(named_records, at, logical_record);
+    if field != "" { return field; }
+    if at == source_root { return expected_type; }
+    if at + 1 < count && sequence.arena.topology.node_kinds[at + 1] == AstExpressionNodeCoalesce() &&
+        sequence.arena.topology.right_children[at + 1] == at {
+        let option: Int = sequence.arena.topology.left_children[at + 1];
+        if option < 0 || option >= node || source_rows[option] < 0 { return ""; }
+        let option_type: String = Concat("", types[source_rows[option]]);
+        let payload: Option<String> = OptionPayloadTypeOpt(option_type);
+        if IsSome(payload) { return UnwrapOption(payload); }
+    }
+    return "";
+}

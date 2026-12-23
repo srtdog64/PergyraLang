@@ -31,7 +31,7 @@ func DirectMirScalarProgramLlvmInternalInvariantPanicFn() -> String {
 func DirectMirScalarProgramLlvmUnwrapPanicKinds() -> Array<Int> {
     return [DirectMirScalarProgramExprUnwrapOptionInt(), DirectMirScalarProgramExprUnwrapOptionBool(),
         DirectMirScalarProgramExprUnwrapOptionString(), DirectMirScalarProgramExprUnwrapOptionLogicalRecord(),
-        DirectMirScalarProgramExprUnwrapOptionPayloadEnum(),
+        DirectMirScalarProgramExprUnwrapOptionPayloadEnum(), DirectMirScalarProgramExprTaggedVariantPayload(),
         DirectMirScalarProgramExprUnwrapResultInt(), DirectMirScalarProgramExprUnwrapErrInt()];
 }
 

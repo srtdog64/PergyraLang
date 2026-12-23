@@ -1,0 +1,51 @@
+// The type a bare variant takes from the operand beside it: the left operand
+// of `==` or `!=`, the payload of the option before `??`, or, for a variant
+// written first or alone, the one admitted enum that names it. The operator's
+// own rule refuses a wrong choice. Another leaf keeps `otherwise`.
+import "direct_mir_scalar_program_payload_free_enum_expression_owner.pgy";
+import "../../../semantic/wrapper_type_owner.pgy";
+
+func DirectMirScalarProgramPairedEnumType(
+    ref sequence: MirExpressionGraphSequence, node: Int,
+    ref source_rows: Array<Int>, ref types: Array<String>,
+    otherwise: String, ref fact: DirectMirScalarProgramPayloadFreeEnumFact
+) -> String {
+    let node_count: Int = ArrayLength(sequence.arena.topology.node_kinds);
+    if !fact.present || sequence.arena.identities.binding_kinds[node] != SemanticExpressionBindingNone() { return otherwise; }
+    var parent: Int = node + 1;
+    var parent_kind: Int = AstExpressionNodeLeaf();
+    while parent < node_count {
+        parent_kind = sequence.arena.topology.node_kinds[parent];
+        if (parent_kind == AstExpressionNodeEquality() || parent_kind == AstExpressionNodeInequality() ||
+                parent_kind == AstExpressionNodeCoalesce()) &&
+            (sequence.arena.topology.left_children[parent] == node ||
+             sequence.arena.topology.right_children[parent] == node) { break; }
+        parent = parent + 1;
+    }
+    if (parent >= node_count && node_count != 1) || DirectMirScalarProgramPayloadFreeEnumVariantOrdinal(
+            fact, otherwise, sequence.arena.node_texts[node]) >= 0 { return otherwise; }
+    var left: Int = node;
+    if parent < node_count { left = sequence.arena.topology.left_children[parent]; }
+    if left != node {
+        if left < 0 || left >= ArrayLength(source_rows) || source_rows[left] < 0 { return otherwise; }
+        var beside: String = Concat("", types[source_rows[left]]);
+        if parent_kind == AstExpressionNodeCoalesce() {
+            let payload: Option<String> = OptionPayloadTypeOpt(beside);
+            if !IsSome(payload) { return otherwise; }
+            beside = UnwrapOption(payload);
+        }
+        if !DirectMirScalarProgramPayloadFreeEnumTypeReady(fact, beside) { return otherwise; }
+        return beside;
+    }
+    var found: Int = -1;
+    var row: Int = 0;
+    while row < ArrayLength(fact.names) {
+        if DirectMirScalarProgramPayloadFreeEnumVariantOrdinal(fact, fact.names[row], sequence.arena.node_texts[node]) >= 0 {
+            if found >= 0 { return otherwise; }
+            found = row;
+        }
+        row = row + 1;
+    }
+    if found < 0 { return otherwise; }
+    return fact.names[found];
+}

@@ -1,0 +1,111 @@
+// C and LLVM text of the wrapper reads. A payload read of the wrong variant
+// stops the program, so it goes through one function per variant.
+import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_llvm_type_owner.pgy";
+import "direct_mir_scalar_program_llvm_unwrap_panic_owner.pgy";
+import "direct_mir_scalar_program_payload_enum_type_name_owner.pgy";
+import "direct_mir_scalar_program_tagged_wrapper_read_owner.pgy";
+
+func DirectMirScalarProgramCTaggedReadName(row: Int, ordinal: Int, or_else: Bool) -> String {
+    let stem: String = "pgy_scalar_tagged_" + ToString(row) + "_v" + ToString(ordinal);
+    if or_else { return stem + "_or"; }
+    return stem;
+}
+
+// The two reads of each variant with a payload of wrapper `row`.
+func DirectMirScalarProgramCTaggedReads(ref enums: DirectMirScalarProgramReferencedEnumFact, row: Int, ref payload_types: Array<String>) -> String {
+    if enums.declaration_rows[row] >= 0 { return ""; }
+    let t: String = DirectMirScalarProgramCPayloadEnumTypeNameAt(row);
+    var output: String = "";
+    var ordinal: Int = 0;
+    while ordinal < enums.variant_counts[row] {
+        if enums.variant_param_counts[enums.variant_starts[row] + ordinal] > 0 {
+            let payload: String = payload_types[ordinal];
+            let field: String = "value." + DirectMirScalarProgramCPayloadEnumVariantFieldName(ordinal) + "._0";
+            let held: String = "value.tag == (" + DirectMirScalarProgramCPayloadEnumTagTypeNameAt(row) + ") " + ToString(ordinal);
+            output = output + "static inline " + payload + " " + DirectMirScalarProgramCTaggedReadName(row, ordinal, false) +
+                "(" + t + " value) { if (!(" + held + ")) abort(); return " + field + "; }\n";
+            output = output + "static inline " + payload + " " + DirectMirScalarProgramCTaggedReadName(row, ordinal, true) +
+                "(" + t + " value, " + payload + " fallback) { return " + held + " ? " + field + " : fallback; }\n";
+        }
+        ordinal = ordinal + 1;
+    }
+    return output;
+}
+
+func DirectMirScalarProgramCTaggedVariantAt(
+    ref facts: DirectMirScalarProgramExpressionSet, node: Int, left: String, right: String,
+    ref enums: DirectMirScalarProgramReferencedEnumFact
+) -> Option<String> {
+    let kind: Int = facts.node_kinds[node];
+    if !DirectMirScalarProgramTaggedVariantKind(kind) { return None; }
+    let read: DirectMirScalarProgramTaggedVariantRead = DirectMirScalarProgramTaggedVariantReadAt(facts, node, enums);
+    // A missing operand is claimed and empty: the caller refuses it.
+    if !read.valid || left == "" { return Some(""); }
+    if kind == DirectMirScalarProgramExprTaggedVariantTest() {
+        return Some("((" + left + ").tag == (" + DirectMirScalarProgramCPayloadEnumTagTypeNameAt(read.row) + ") " + ToString(read.ordinal) + ")");
+    }
+    if kind == DirectMirScalarProgramExprTaggedVariantPayload() {
+        return Some(DirectMirScalarProgramCTaggedReadName(read.row, read.ordinal, false) + "(" + left + ")");
+    }
+    if right == "" { return Some(""); }
+    return Some(DirectMirScalarProgramCTaggedReadName(read.row, read.ordinal, true) + "(" + left + ", " + right + ")");
+}
+
+func DirectMirScalarProgramLlvmTaggedReadName(row: Int, ordinal: Int) -> String {
+    return "@pgy.scalar.tagged." + ToString(row) + ".v" + ToString(ordinal);
+}
+
+// The checked read of each variant with a payload, for a program that has one.
+func DirectMirScalarProgramLlvmTaggedReads(ref enums: DirectMirScalarProgramReferencedEnumFact, row: Int, ref payload_types: Array<String>) -> String {
+    if enums.declaration_rows[row] >= 0 { return ""; }
+    let t: String = DirectMirScalarProgramLlvmPayloadEnumTypeNameAt(row);
+    var output: String = "";
+    var ordinal: Int = 0;
+    while ordinal < enums.variant_counts[row] {
+        if enums.variant_param_counts[enums.variant_starts[row] + ordinal] > 0 {
+            let payload: String = payload_types[ordinal];
+            var stopped: String = DirectMirScalarProgramLlvmUnwrapErrPanic();
+            if IsOptionType(enums.names[row]) { stopped = DirectMirScalarProgramLlvmUnwrapNonePanic(); }
+            else if ordinal == 1 { stopped = DirectMirScalarProgramLlvmUnwrapOkPanic(); }
+            output = output + "define internal " + payload + " " + DirectMirScalarProgramLlvmTaggedReadName(row, ordinal) + "(" + t +
+                " %value) {\nentry:\n  %tag = extractvalue " + t + " %value, 0\n  %held = icmp eq i32 %tag, " + ToString(ordinal) +
+                "\n  br i1 %held, label %some, label %none\nnone:\n" + stopped + "some:\n  %variant = extractvalue " + t +
+                " %value, " + ToString(ordinal + 1) + "\n  %payload = extractvalue " +
+                DirectMirScalarProgramLlvmPayloadEnumVariantTypeName(row, ordinal) + " %variant, 0\n  ret " + payload + " %payload\n}\n";
+        }
+        ordinal = ordinal + 1;
+    }
+    return output;
+}
+
+func DirectMirScalarProgramLlvmTaggedVariantAt(
+    ref facts: DirectMirScalarProgramExpressionSet, node: Int, result: String, left: String, right: String,
+    ref logical_record: DirectMirScalarProgramLogicalRecordFact, ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
+    ref enums: DirectMirScalarProgramReferencedEnumFact
+) -> DirectMirScalarProgramLlvmStringExpression {
+    let kind: Int = facts.node_kinds[node];
+    if !DirectMirScalarProgramTaggedVariantKind(kind) { return DirectMirScalarProgramLlvmStringExpressionMissing(); }
+    let refused: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmStringExpression(true, false, "", "");
+    let read: DirectMirScalarProgramTaggedVariantRead = DirectMirScalarProgramTaggedVariantReadAt(facts, node, enums);
+    if !read.valid || left == "" { return refused; }
+    let t: String = DirectMirScalarProgramLlvmPayloadEnumTypeNameAt(read.row);
+    var held: String = result;
+    if kind == DirectMirScalarProgramExprTaggedVariantPayloadOr() { held = result + ".held"; }
+    let test: String = "  " + result + ".tag = extractvalue " + t + " " + left + ", 0\n  " + held + " = icmp eq i32 " + result +
+        ".tag, " + ToString(read.ordinal) + "\n";
+    if kind == DirectMirScalarProgramExprTaggedVariantTest() {
+        return DirectMirScalarProgramLlvmStringExpression(true, true, test, result);
+    }
+    let payload: String = DirectMirScalarProgramLlvmTypeForProgramWithReferencedEnum(read.payload, logical_record, payload_free_enum, enums);
+    if payload == "" { return refused; }
+    if kind == DirectMirScalarProgramExprTaggedVariantPayload() {
+        return DirectMirScalarProgramLlvmStringExpression(true, true, "  " + result + " = call " + payload + " " +
+            DirectMirScalarProgramLlvmTaggedReadName(read.row, read.ordinal) + "(" + t + " " + left + ")\n", result);
+    }
+    if right == "" { return refused; }
+    let variant: String = DirectMirScalarProgramLlvmPayloadEnumVariantTypeName(read.row, read.ordinal);
+    return DirectMirScalarProgramLlvmStringExpression(true, true, test + "  " + result + ".variant = extractvalue " + t + " " + left + ", " +
+        ToString(read.ordinal + 1) + "\n  " + result + ".payload = extractvalue " + variant + " " + result + ".variant, 0\n  " + result +
+        " = select i1 " + held + ", " + payload + " " + result + ".payload, " + payload + " " + right + "\n", result);
+}

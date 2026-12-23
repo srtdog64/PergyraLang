@@ -7,7 +7,7 @@ import "direct_mir_scalar_program_logical_record_array_target_owner.pgy";
 import "direct_mir_scalar_program_payload_enum_type_name_owner.pgy";
 import "direct_mir_scalar_program_referenced_enum_target_type_owner.pgy";
 import "direct_mir_scalar_program_callable_parameter_policy_owner.pgy";
-import "direct_mir_scalar_program_payload_free_enum_result_projection_owner.pgy";
+import "direct_mir_scalar_program_referenced_enum_fact_owner.pgy";
 import "../../runtime_value_representation_owner.pgy";
 import "../../../codegen/runtime_abi/hashmap_llvm_runtime_owner.pgy";
 import "direct_mir_scalar_program_element_collection_owner.pgy";

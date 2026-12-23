@@ -213,7 +213,7 @@ func DirectMirStorageShareLendingLabel(kind: Int) -> Int {
         return DirectMirStorageShareElement();
     }
     if kind == DirectMirScalarProgramExprUnwrapOptionLogicalRecord() ||
-        kind == DirectMirScalarProgramExprUnwrapOptionPayloadEnum() ||
+        kind == DirectMirScalarProgramExprUnwrapOptionPayloadEnum() || kind == DirectMirScalarProgramExprTaggedVariantPayload() ||
         kind == DirectMirScalarProgramExprPayloadEnumMember() { return DirectMirStorageSharePayload(); }
     return -3;
 }

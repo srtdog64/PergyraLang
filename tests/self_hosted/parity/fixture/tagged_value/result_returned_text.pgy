@@ -1,0 +1,16 @@
+// prints x!|no left|y!
+// leaves 6/2
+func Join(left: String, right: String) -> Result<String, String> {
+    if left == "" { return Err("no left"); }
+    return Ok(left + right);
+}
+func Take(left: String) -> String {
+    let made: Result<String, String> = Join(left, "!");
+    if IsErr(made) { return UnwrapErr(made); }
+    return Unwrap(made);
+}
+func Main() -> Void {
+    let first: String = Take("x");
+    let second: String = Take("");
+    Log(first); Log(second); Log(Take("y"));
+}

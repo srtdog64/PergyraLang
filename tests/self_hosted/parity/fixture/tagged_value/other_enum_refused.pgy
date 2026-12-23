@@ -1,0 +1,5 @@
+// unproduced compare_type_mismatch
+enum Kind { Earth, Fire }
+enum Mode { Fast, Slow }
+func Bad(kind: Kind) -> Bool { return kind == Fast; }
+func Main() -> Void { Log(Bad(Earth)); }

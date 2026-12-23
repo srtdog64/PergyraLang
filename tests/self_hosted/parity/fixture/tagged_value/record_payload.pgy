@@ -1,0 +1,23 @@
+// prints 304|-1|true|5
+enum DivErr { DivByZero, Overflow }
+
+struct Pair { left: Int, right: Int }
+func Split(n: Int) -> Result<Pair, DivErr> {
+    if n < 0 { return Err(Overflow); }
+    if n == 0 { return Err(DivByZero); }
+    return Ok(Pair(n / 2, n - n / 2));
+}
+func Sum(r: Result<Pair, DivErr>) -> Int {
+    match r {
+        case Ok(p): return p.left * 100 + p.right;
+        case Err(e): return -1;
+    }
+}
+func Main() -> Void {
+    Log(Sum(Split(7)));
+    Log(Sum(Split(0)));
+    let kept: Result<Pair, DivErr> = Split(9);
+    Log(IsOk(kept));
+    let pair: Pair = Unwrap(kept);
+    Log(pair.right);
+}

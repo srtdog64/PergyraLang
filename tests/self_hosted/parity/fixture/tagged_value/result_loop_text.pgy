@@ -1,0 +1,17 @@
+// prints even 0|1|even 2|3
+// leaves 14/2
+func Name(n: Int) -> Result<String, Int> {
+    if n % 2 == 0 { return Ok("even " + ToString(n)); }
+    return Err(n);
+}
+func Main() -> Void {
+    var i: Int = 0;
+    while i < 4 {
+        let named: Result<String, Int> = Name(i);
+        match named {
+            case Ok(text): Log(text);
+            case Err(code): Log(code);
+        }
+        i = i + 1;
+    }
+}

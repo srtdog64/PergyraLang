@@ -1,0 +1,7 @@
+// refused direct MIR scalar CFG value type plan rejected: stage=definition-projection local=pen type=Pen
+enum Color { Red, Green }
+struct Pen { let color: Option<Color>; let size: Int; }
+func Main() -> Void {
+    let pen: Pen = Pen(Some(Green), 3);
+    Log(IsSome(pen.color)); Log(pen.size);
+}

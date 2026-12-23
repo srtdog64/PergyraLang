@@ -35,6 +35,10 @@ func DirectMirScalarProgramOptionAbsenceExpressionKind(
             true, DirectMirScalarProgramExprNoneLogicalRecord(),
             expected_type, "");
     }
+    if IsOptionType(expected_type) && DirectMirScalarProgramPayloadEnumTypeReady(referenced_enum, expected_type) {
+        return DirectMirScalarProgramExpressionKindFact(
+            true, DirectMirScalarProgramExprPayloadEnumConstructor(), expected_type, "");
+    }
     if DirectMirScalarProgramPayloadEnumOptionTypeReady(
             referenced_enum, expected_type) {
         return DirectMirScalarProgramExpressionKindFact(

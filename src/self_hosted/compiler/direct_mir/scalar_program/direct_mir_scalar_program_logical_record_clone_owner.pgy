@@ -8,9 +8,9 @@
 // direct-MIR copy and refuses the copy. The lowering reads the source once
 // per field, and C emits each read as text, so the source must be a place: a
 // local, a parameter, a member of one, an element of a record array place at
-// a literal, local or parameter index, or the unwrapped Option of a place.
-// Each is a read with no effect but a bounds or None panic, which the first
-// read raises.
+// a literal, local or parameter index, or the unwrapped Option or Result of a
+// place. Each is a read with no effect but a bounds or wrong-variant panic,
+// which the first read raises.
 // A subject or vessel cell is copied the same way into a fresh cell of the
 // same fields. A zone cell is copied into a fresh zone cell whose subject
 // slots hold copies of the source's slot cells, so the copy shares no cell
@@ -158,7 +158,8 @@ func DirectMirScalarProgramLogicalRecordClonePlace(
             }
         } else if kind != DirectMirScalarProgramExprLogicalRecordMember() &&
             kind != DirectMirScalarProgramExprIdentityCellMember() &&
-            kind != DirectMirScalarProgramExprUnwrapOptionLogicalRecord() {
+            kind != DirectMirScalarProgramExprUnwrapOptionLogicalRecord() &&
+            kind != DirectMirScalarProgramExprTaggedVariantPayload() {
             return false;
         }
         if lefts[cursor] >= cursor { return false; }

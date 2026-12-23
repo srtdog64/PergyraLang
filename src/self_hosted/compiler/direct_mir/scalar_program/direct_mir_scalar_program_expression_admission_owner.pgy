@@ -13,9 +13,10 @@ import "direct_mir_scalar_program_nested_array_literal_operand_owner.pgy";
 import "direct_mir_scalar_program_option_absence_type_owner.pgy";
 import "direct_mir_scalar_program_logical_record_expression_owner.pgy";
 import "direct_mir_scalar_program_named_record_literal_owner.pgy";
+import "direct_mir_scalar_program_literal_expected_type_owner.pgy";
 import "direct_mir_scalar_program_logical_record_option_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_expression_admission_failure_owner.pgy";
-import "direct_mir_scalar_program_payload_free_enum_expression_owner.pgy";
+import "direct_mir_scalar_program_payload_free_enum_paired_type_owner.pgy";
 import "direct_mir_scalar_program_payload_enum_expression_owner.pgy";
 import "direct_mir_scalar_program_leaf_identity_fact_owner.pgy";
 import "direct_mir_scalar_program_declared_callable_value_admission_owner.pgy";
@@ -211,7 +212,7 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                 kind = builtin.expression_kind;
                 call_arguments = builtin.argument_rows;
                 type_name = builtin.return_type;
-                runtime_call_abi_id = builtin.runtime_call_abi_id;
+                runtime_call_abi_id = builtin.runtime_call_abi_id; member_ordinal = DirectMirScalarProgramTaggedWrapperOrdinal(kind, sequence.arena.call_target_names[builtin.call_node]);
                 if kind == DirectMirScalarProgramExprFloatLiteral() { literal = Concat("", DirectMirScalarProgramFloatingConstantText(sequence.arena.call_target_names[builtin.call_node])); }
             } else {
                 var direct: DirectMirScalarProgramDirectCallFact = DirectMirScalarProgramDirectCallFactInvalid(false);
@@ -305,7 +306,7 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                 kind = call.expression_kind;
                 call_arguments = call.argument_rows;
                 type_name = call.return_type;
-                runtime_call_abi_id = call.runtime_call_abi_id;
+                runtime_call_abi_id = call.runtime_call_abi_id; member_ordinal = DirectMirScalarProgramTaggedWrapperOrdinal(kind, sequence.arena.call_target_names[call.call_node]);
                 var call_slot_type: String = "";
                 if ArrayLength(call.argument_rows) > 0 { call_slot_type = Concat("", types[call.argument_rows[0]]); }
                 let sealed_failure: String = DirectMirScalarProgramSealedRuntimeCallFailure(instruction, call.expression_kind,
@@ -344,7 +345,7 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
             var absence_expected_type: String = DirectMirScalarProgramContextualExpectedType(
                 sequence, node, expected_type, callables, signature,
                 logical_record);
-            if absence_expected_type == "" { absence_expected_type = expected_type; }
+            if absence_expected_type == "" { absence_expected_type = Concat("", DirectMirScalarProgramPairedEnumType(sequence, node, source_rows, types, expected_type, payload_free_enum)); }
             let enum_leaf: DirectMirScalarProgramPayloadFreeEnumExpressionFact =
                 DirectMirScalarProgramPayloadFreeEnumLeafVariant(sequence, node, absence_expected_type,
                     payload_free_enum);
@@ -491,8 +492,8 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                 if !enum_variant.valid {
                     failed_stage = "payload-free-enum-variant"; failed_node = node; break;
                 }
-                kind = enum_variant.kind; type_name = enum_variant.type_name;
-                member_ordinal = enum_variant.variant_ordinal;
+                kind = enum_variant.kind; type_name = enum_variant.type_name; member_ordinal = enum_variant.variant_ordinal;
+                if node == source_root && expected_type == CompilerAbiLayoutIntTypeName() { kind = DirectMirScalarProgramExprIntLiteral(); type_name = expected_type; literal = ToString(member_ordinal); member_ordinal = -1; }
             } else {
                 let member: DirectMirScalarProgramLogicalRecordExpressionFact = DirectMirScalarProgramLogicalRecordMemberFromGraph(
                     sequence, node, source_rows, types, logical_record);
@@ -550,16 +551,8 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
             }
             kind = classified.kind; type_name = classified.type_name; literal = classified.literal;
             if kind == DirectMirScalarProgramExprFloatLiteral() || kind == DirectMirScalarProgramExprIntLiteral() {
-                // Both natives round a decimal literal to Float and widen it where a Double is expected, and
-                // an integer literal is a Long where a Long is expected; a negation keeps its operand's type.
-                var context_node: Int = node;
-                while context_node + 1 < ArrayLength(sequence.arena.topology.node_kinds) &&
-                    sequence.arena.topology.node_kinds[context_node + 1] == AstExpressionNodeNegate() &&
-                    sequence.arena.topology.left_children[context_node + 1] == context_node { context_node = context_node + 1; }
-                var literal_context: String = DirectMirScalarProgramContextualExpectedType(
-                    sequence, context_node, expected_type, callables, signature, logical_record);
-                if literal_context == "" { literal_context = DirectMirScalarProgramNamedRecordValueExpectedType(named_records, context_node, logical_record); }
-                if literal_context == "" && context_node == source_root { literal_context = expected_type; }
+                let literal_context: String = DirectMirScalarProgramLiteralExpectedType(sequence, node, source_root,
+                    expected_type, callables, signature, logical_record, named_records, source_rows, types);
                 if kind == DirectMirScalarProgramExprFloatLiteral() && literal_context == CompilerAbiLayoutDoubleTypeName() { type_name = CompilerAbiLayoutDoubleTypeName(); }
                 if kind == DirectMirScalarProgramExprIntLiteral() && literal_context == CompilerAbiLayoutLongTypeName() { kind = DirectMirScalarProgramExprLongLiteral(); type_name = CompilerAbiLayoutLongTypeName(); }
             }

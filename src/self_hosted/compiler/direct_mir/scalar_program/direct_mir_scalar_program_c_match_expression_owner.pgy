@@ -2,9 +2,9 @@
 
 import "direct_mir_scalar_program_option_int_match_target_expression_owner.pgy";
 import "direct_mir_scalar_program_payload_enum_target_expression_owner.pgy";
-import "direct_mir_scalar_program_payload_free_enum_result_match_target_owner.pgy";
 import "direct_mir_scalar_program_option_logical_record_match_owner.pgy";
 import "direct_mir_scalar_program_coalesce_expression_owner.pgy";
+import "direct_mir_scalar_program_tagged_wrapper_expression_owner.pgy";
 
 func DirectMirScalarProgramCMatchExpressionAt(
     ref expressions: DirectMirScalarProgramExpressionSet,
@@ -12,14 +12,12 @@ func DirectMirScalarProgramCMatchExpressionAt(
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact
 ) -> Option<String> {
-    let result_match: Option<String> = DirectMirScalarProgramCPayloadFreeEnumResultMatchAt(expressions, node, left, logical_record, referenced_enum);
-    if IsSome(result_match) { return result_match; }
-    let option_match: Option<String> =
-        DirectMirScalarProgramCOptionIntMatchExpressionAt(
-            expressions, node, left);
+    let option_match: Option<String> = DirectMirScalarProgramCOptionIntMatchExpressionAt(expressions, node, left);
     if IsSome(option_match) { return option_match; }
     let record_match: Option<String> = DirectMirScalarProgramCOptionLogicalRecordMatchAt(expressions, node, left); if IsSome(record_match) { return record_match; }
     let coalesce: Option<String> = DirectMirScalarProgramCCoalesceAt(expressions, node, left, right); if IsSome(coalesce) { return coalesce; }
+    let tagged: Option<String> = DirectMirScalarProgramCTaggedVariantAt(expressions, node, left, right, referenced_enum);
+    if IsSome(tagged) { return tagged; }
     return DirectMirScalarProgramCPayloadEnumExpressionAt(
         expressions, node, left, arguments, referenced_enum);
 }

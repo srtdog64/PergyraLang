@@ -1,0 +1,6 @@
+// prints 5000000000|7000000000
+func Total(index: Int) -> Option<Long> {
+    if index == 0 { return None; }
+    return Some(7000000000L);
+}
+func Main() -> Void { Log(ToString(Total(0) ?? 5000000000L)); Log(ToString(Total(1) ?? 5000000000L)); }

@@ -1,0 +1,16 @@
+// prints 4|status 4|empty
+// leaves 9/1
+struct Status { let code: Int; let name: String; }
+func Fetched(n: Int) -> Result<Status, String> {
+    if n == 0 { return Err("empty"); }
+    return Ok(Status(n, "status " + ToString(n)));
+}
+func Main() -> Void {
+    let good: Result<Status, String> = Fetched(4);
+    if IsOk(good) {
+        let status: Status = Unwrap(good);
+        Log(status.code); Log(status.name);
+    }
+    let bad: Result<Status, String> = Fetched(0);
+    if IsErr(bad) { Log(UnwrapErr(bad)); }
+}

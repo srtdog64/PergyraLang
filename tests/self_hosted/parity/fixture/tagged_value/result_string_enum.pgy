@@ -1,0 +1,21 @@
+// prints loaded 3|1|2|none
+// leaves 9/1
+enum Fault { Missing, Broken }
+func Load(n: Int) -> Result<String, Fault> {
+    if n == 0 { return Err(Missing); }
+    if n == 1 { return Err(Broken); }
+    return Ok("loaded " + ToString(n));
+}
+func Code(fault: Fault) -> Int {
+    match fault {
+        case Missing: return 1;
+        case Broken: return 2;
+    }
+}
+func Main() -> Void {
+    let good: Result<String, Fault> = Load(3);
+    Log(Unwrap(good));
+    Log(Code(UnwrapErr(Load(0))));
+    Log(Code(UnwrapErr(Load(1))));
+    Log(UnwrapOr(Load(0), "none"));
+}

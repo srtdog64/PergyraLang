@@ -1,0 +1,6 @@
+// refused direct MIR scalar CFG program expression admission is invalid: stage=leaf-operand node=0
+enum Cell { Empty, Number(Int) }
+func Main() -> Void {
+    let d: Int = Cell.Empty;
+    Log(d);
+}

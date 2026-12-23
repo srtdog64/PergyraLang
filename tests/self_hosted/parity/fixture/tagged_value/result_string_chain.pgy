@@ -1,0 +1,17 @@
+// prints text 3|other|text 3|err missing 0
+// leaves 17/2
+func Load(n: Int) -> Result<String> { if n == 0 { return Err("missing " + ToString(n)); } return Ok("text " + ToString(n)); }
+func Pass(value: Result<String>) -> Result<String> { return value; }
+func Main() -> Void {
+    let good: Result<String> = Pass(Load(3));
+    let bad: Result<String> = Pass(Load(0));
+    Log(UnwrapOr(good, "other")); Log(UnwrapOr(bad, "other"));
+    match good {
+        case Ok(text): Log(text);
+        case Err(text): Log("err " + text);
+    }
+    match bad {
+        case Ok(text): Log(text);
+        case Err(text): Log("err " + text);
+    }
+}

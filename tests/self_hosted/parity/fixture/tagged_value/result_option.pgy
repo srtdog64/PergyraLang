@@ -1,0 +1,15 @@
+// prints negative|none|6
+func Find(n: Int) -> Result<Option<Int>, String> {
+    if n < 0 { return Err("negative"); }
+    var inner: Option<Int> = None;
+    if n == 0 { return Ok(inner); }
+    inner = Some(n);
+    return Ok(inner);
+}
+func Show(n: Int) -> Void {
+    let found: Result<Option<Int>, String> = Find(n);
+    if IsErr(found) { Log(UnwrapErr(found)); return; }
+    let value: Option<Int> = Unwrap(found);
+    if IsSome(value) { Log(UnwrapOption(value)); } else { Log("none"); }
+}
+func Main() -> Void { Show(-1); Show(0); Show(6); }

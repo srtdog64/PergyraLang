@@ -29,8 +29,7 @@ func DirectMirScalarProgramLlvmBuiltinExpressionAt(
     if aggregate_option.matched { return aggregate_option; }
     let option_result: DirectMirScalarProgramLlvmStringExpression =
         DirectMirScalarProgramLlvmOptionResultExpressionAt(
-            kind, result, result_type, left, left_type, right,
-            logical_record, payload_free_enum, referenced_enum);
+            kind, result, result_type, left, left_type, right);
     if option_result.matched { return option_result; }
     let literal: DirectMirScalarProgramLlvmStringExpression =
         DirectMirScalarProgramLlvmArrayStringLiteralExpressionAt(

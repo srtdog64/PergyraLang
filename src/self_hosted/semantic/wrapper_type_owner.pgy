@@ -101,6 +101,13 @@ func ResultErrorTypeOpt(type_name: String) -> Option<String> {
     return ResultTypeArgumentOpt(type_name, 1);
 }
 
+// What an `Err` case binds: `Result<T>` names no error type and holds a String.
+func ResultMatchErrorTypeOpt(type_name: String) -> Option<String> {
+    let named: Option<String> = ResultErrorTypeOpt(type_name);
+    if IsSome(named) || !IsSome(ResultPayloadTypeOpt(type_name)) { return named; }
+    return Some("String");
+}
+
 func ResultTypeAssignableTo(expected: String, actual: String) -> Bool {
     let expected_payload: Option<String> = ResultPayloadTypeOpt(expected);
     let actual_payload: Option<String> = ResultPayloadTypeOpt(actual);

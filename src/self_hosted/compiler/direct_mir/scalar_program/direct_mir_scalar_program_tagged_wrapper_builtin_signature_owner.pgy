@@ -1,0 +1,75 @@
+// Projection of the generic Option and Result builtins onto a wrapper the
+// referenced-enum fact lays out: a constructor is that enum's constructor, a
+// question is a tag test, and an unwrap reads the payload of one variant.
+import "direct_mir_scalar_program_builtin_signature_fact_owner.pgy";
+import "direct_mir_scalar_program_payload_enum_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_referenced_enum_fact_owner.pgy";
+
+func DirectMirScalarProgramTaggedWrapperVariantName(name: String) -> String {
+    if name == "None" { return "None"; }
+    if name == "Some" || name == "IsSome" || name == "UnwrapOption" { return "Some"; }
+    if name == "Ok" || name == "IsOk" || name == "Unwrap" || name == "UnwrapOr" { return "Ok"; }
+    if name == "Err" || name == "IsErr" || name == "UnwrapErr" { return "Err"; }
+    return "";
+}
+
+func DirectMirScalarProgramTaggedWrapperExpressionKind(name: String) -> Int {
+    if name == "None" || name == "Some" || name == "Ok" || name == "Err" {
+        return DirectMirScalarProgramExprPayloadEnumConstructor();
+    }
+    if name == "IsSome" || name == "IsOk" || name == "IsErr" { return DirectMirScalarProgramExprTaggedVariantTest(); }
+    if name == "UnwrapOr" { return DirectMirScalarProgramExprTaggedVariantPayloadOr(); }
+    return DirectMirScalarProgramExprTaggedVariantPayload();
+}
+
+// The variant ordinal a normalized builtin call names, or -1 when its kind
+// carries none. The wrapper's own row checks it.
+func DirectMirScalarProgramTaggedWrapperOrdinal(kind: Int, name: String) -> Int {
+    if kind != DirectMirScalarProgramExprPayloadEnumConstructor() &&
+        kind != DirectMirScalarProgramExprTaggedVariantTest() &&
+        kind != DirectMirScalarProgramExprTaggedVariantPayload() { return -1; }
+    let variant: String = DirectMirScalarProgramTaggedWrapperVariantName(name);
+    if variant == "None" || variant == "Ok" { return 0; }
+    if variant == "Some" || variant == "Err" { return 1; }
+    return -1;
+}
+
+func DirectMirScalarProgramTaggedWrapperBuiltinSignature(
+    ref fact: DirectMirScalarProgramBuiltinSignatureFact,
+    name: String, ref actual_types: Array<String>, expected_type: String,
+    ref referenced_enum: DirectMirScalarProgramReferencedEnumFact
+) -> DirectMirScalarProgramBuiltinSignatureFact {
+    let invalid: DirectMirScalarProgramBuiltinSignatureFact = DirectMirScalarProgramBuiltinSignatureFactInvalid();
+    let variant_name: String = DirectMirScalarProgramTaggedWrapperVariantName(name);
+    if !fact.valid || variant_name == "" { return invalid; }
+    let kind: Int = DirectMirScalarProgramTaggedWrapperExpressionKind(name);
+    var type_name: String = expected_type;
+    if name == "Some" {
+        if ArrayLength(actual_types) != 1 { return invalid; }
+        type_name = Concat("Option<", Concat(actual_types[0], ">"));
+    } else if kind != DirectMirScalarProgramExprPayloadEnumConstructor() {
+        if ArrayLength(actual_types) == 0 { return invalid; }
+        // The projected signature keeps this name past the array read.
+        type_name = Concat("", actual_types[0]);
+    }
+    let row: Int = DirectMirScalarProgramReferencedEnumRow(referenced_enum, type_name);
+    if row < 0 || referenced_enum.declaration_rows[row] >= 0 { return invalid; }
+    let variant: Int = DirectMirScalarProgramReferencedEnumVariantRow(referenced_enum, type_name, variant_name);
+    if variant < 0 { return invalid; }
+    var payload: String = "";
+    if referenced_enum.variant_param_counts[variant] == 1 {
+        payload = Concat("", referenced_enum.variant_param_types[referenced_enum.variant_param_type_starts[variant]]);
+    }
+    var parameter_types: Array<String> = [];
+    var return_type: String = type_name;
+    if kind == DirectMirScalarProgramExprPayloadEnumConstructor() {
+        if payload != "" { ArrayPush(parameter_types, payload); }
+    } else {
+        ArrayPush(parameter_types, type_name);
+        if kind == DirectMirScalarProgramExprTaggedVariantPayloadOr() { ArrayPush(parameter_types, payload); }
+        return_type = payload;
+        if kind == DirectMirScalarProgramExprTaggedVariantTest() { return_type = CompilerAbiLayoutBoolTypeName(); }
+    }
+    return DirectMirScalarProgramBuiltinSignatureFact(
+        true, fact.registry_row, fact.name, return_type, parameter_types, kind, fact.runtime_call_abi_id);
+}

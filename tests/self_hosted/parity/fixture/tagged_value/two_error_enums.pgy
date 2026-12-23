@@ -1,0 +1,22 @@
+// prints 20|true|true
+enum DivErr { DivByZero, Overflow }
+
+enum ReadErr { Missing, Denied, Busy }
+func Fetch(n: Int) -> Result<Int, ReadErr> {
+    if n == 0 { return Err(Missing); }
+    if n == 1 { return Err(Busy); }
+    return Ok(n);
+}
+func Div(n: Int) -> Result<Int, DivErr> {
+    match Fetch(n) {
+        case Ok(v): return Ok(100 / v);
+        case Err(e):
+            if e == Missing { return Err(DivByZero); }
+            return Err(Overflow);
+    }
+}
+func Main() -> Void {
+    Log(UnwrapOr(Div(5), -1));
+    Log(UnwrapErr(Div(0)) == DivByZero);
+    Log(UnwrapErr(Div(1)) == Overflow);
+}

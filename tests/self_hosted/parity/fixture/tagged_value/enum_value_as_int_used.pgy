@@ -1,0 +1,13 @@
+// prints 3|2|true
+enum Level { Low, Mid, High }
+func Main() -> Void {
+    let first: Int = Level.Low;
+    let last: Int = Level.High;
+    var total: Int = 0;
+    for i in 0..2 {
+        total = total + i + 1;
+    }
+    Log(total);
+    Log(last - first);
+    Log(last == 2);
+}

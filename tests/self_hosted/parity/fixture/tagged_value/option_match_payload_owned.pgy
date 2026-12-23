@@ -1,0 +1,15 @@
+// prints t1e0
+// leaves 6/2
+func Join(n: Int) -> Result<String, String> {
+    if n == 0 { return Err("e" + ToString(n)); }
+    return Ok("t" + ToString(n));
+}
+func Pick(n: Int) -> String {
+    let made: Result<String, String> = Join(n);
+    match made { case Ok(text): return text; case Err(reason): return reason; }
+}
+func Main() -> Void {
+    let a: String = Pick(1);
+    let b: String = Pick(0);
+    Log(a + b);
+}

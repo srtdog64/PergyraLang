@@ -1,8 +1,9 @@
-// Callable return-type membership for scalar Option and Result ABI families.
+// The Option and Result types whose layout a compiler ABI row fixes. Every
+// other wrapper is a tagged value the program declares itself.
 import "../../abi_layout_row_owner.pgy";
 import "../direct_mir_scalar_result_abi_owner.pgy";
 
-func DirectMirScalarProgramOptionResultReturnTypeReady(
+func DirectMirScalarProgramAbiWrapperTypeReady(
     type_name: String
 ) -> Bool {
     return type_name == CompilerAbiLayoutOptionIntTypeName() ||

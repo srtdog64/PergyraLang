@@ -36,6 +36,7 @@ func DirectMirScalarProgramCExpressionKindEffectful(kind: Int) -> Bool {
         kind == DirectMirScalarProgramExprArrayStringPushOwned() || kind == DirectMirScalarProgramExprUnwrapOptionLogicalRecord() ||
         kind == DirectMirScalarProgramExprUnwrapOptionBool() || kind == DirectMirScalarProgramExprUnwrapOptionInt() ||
         kind == DirectMirScalarProgramExprUnwrapOptionString() || kind == DirectMirScalarProgramExprUnwrapOptionPayloadEnum() ||
+        kind == DirectMirScalarProgramExprTaggedVariantPayload() ||
         kind == DirectMirScalarProgramExprUnwrapResultInt() || kind == DirectMirScalarProgramExprUnwrapErrInt() ||
         kind == DirectMirScalarProgramExprDivideInt() || kind == DirectMirScalarProgramExprDivideLong() ||
         kind == DirectMirScalarProgramExprModuloInt() || kind == DirectMirScalarProgramExprModuloLong() ||

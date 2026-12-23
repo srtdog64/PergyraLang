@@ -16,6 +16,7 @@ import "../direct_mir_scalar_result_abi_owner.pgy";
 import "direct_mir_scalar_cfg_program_definition_route_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_option_string_abi_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_option_bool_abi_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_wrapper_parameter_abi_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_return_expression_abi_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_indexed_assignment_fact_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_logical_record_member_rebind_owner.pgy";
@@ -91,6 +92,8 @@ func DirectMirScalarCfgProgramAppendRoutine(
     }
     option_int_abi = DirectMirScalarProgramOptionIntAbiFromRoutineParameters(option_int_abi, admitted.routines, routine_row, signature.param_count);
     option_string_abi = DirectMirScalarProgramOptionStringAbiFromRoutineParameters(option_string_abi, admitted.routines, routine_row, signature.param_count);
+    option_bool_abi = DirectMirScalarProgramOptionBoolAbiFromRoutineParameters(option_bool_abi, admitted.routines, routine_row, signature.param_count);
+    result_abi = DirectMirScalarProgramResultAbiFromRoutineParameters(result_abi, admitted.routines, routine_row, signature.param_count);
     let locals: DirectMirScalarCfgLocalRefPlan =
         DirectMirScalarCfgLocalRefPlanFromOwners(
             admitted, input.index, input.use_facts, input.wire, input.ranges,
@@ -209,18 +212,14 @@ func DirectMirScalarCfgProgramAppendRoutine(
                 refusal = DirectMirScalarCfgProgramRoutineAdmissionRefusal(
                     "logical_record_abi", routine_ordinal, block, global_row, source); break;
             }
-            option_int_abi =
-                DirectMirScalarProgramOptionIntAbiFromInstruction(
-                    option_int_abi, admitted.routines.source_json, admitted.routines.source_json_extent, capture);
+            option_int_abi = DirectMirScalarProgramOptionIntAbiFromInstruction(
+                option_int_abi, admitted.routines.source_json, admitted.routines.source_json_extent, capture);
             result_abi = DirectMirScalarResultAbiSetFromInstruction(
-                result_abi, admitted.routines.source_json,
-                admitted.routines.source_json_extent, capture);
-            option_string_abi =
-                DirectMirScalarProgramOptionStringAbiFromInstruction(
-                    option_string_abi, admitted.routines.source_json, admitted.routines.source_json_extent, capture);
-            option_bool_abi =
-                DirectMirScalarProgramOptionBoolAbiFromInstruction(
-                    option_bool_abi, admitted.routines.source_json, admitted.routines.source_json_extent, capture);
+                result_abi, admitted.routines.source_json, admitted.routines.source_json_extent, capture);
+            option_string_abi = DirectMirScalarProgramOptionStringAbiFromInstruction(
+                option_string_abi, admitted.routines.source_json, admitted.routines.source_json_extent, capture);
+            option_bool_abi = DirectMirScalarProgramOptionBoolAbiFromInstruction(
+                option_bool_abi, admitted.routines.source_json, admitted.routines.source_json_extent, capture);
             if kind == "loop-init" {
                 let range: DirectMirScalarCfgRangeIterationFact =
                     DirectMirScalarCfgRangeFactAtInitGlobalRow(

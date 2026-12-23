@@ -1,0 +1,14 @@
+// prints 1|0|9
+enum Color { Red, Green }
+enum Shape { Dot(Option<Color>), Line(Int) }
+func Look(shape: Shape) -> Int {
+    match shape {
+        case Dot(color): if IsSome(color) { return 1; } return 0;
+        case Line(size): return size;
+    }
+}
+func Main() -> Void {
+    let some: Option<Color> = Some(Red);
+    let none: Option<Color> = None;
+    Log(Look(Dot(some))); Log(Look(Dot(none))); Log(Look(Line(9)));
+}

@@ -1,0 +1,10 @@
+// prints true|false|true|false|false|true|true|false|false
+enum Kind { Earth, Fire, Water }
+func Same(a: Kind, b: Kind) -> Bool { return a == b; }
+func IsWet(kind: Kind) -> Bool { return kind == Water; }
+func Dry(kind: Kind) -> Bool { return Water != kind; }
+func Made(n: Int) -> Kind { if n == 0 { return Earth; } if n == 1 { return Fire; } return Water; }
+func Main() -> Void {
+    Log(Same(Fire, Fire)); Log(Same(Fire, Water)); Log(IsWet(Water)); Log(IsWet(Earth));
+    Log(Dry(Water)); Log(Dry(Fire)); Log(Made(1) == Fire); Log(Fire == Made(2)); Log(Made(0) != Earth);
+}

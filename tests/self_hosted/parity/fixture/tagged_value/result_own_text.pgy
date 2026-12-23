@@ -1,0 +1,15 @@
+// prints 5|-4
+// leaves 11/2
+func Length(own result: Result<String, String>) -> Int {
+    if IsOk(result) { return StringLength(Unwrap(result)); }
+    return 0 - StringLength(UnwrapErr(result));
+}
+func Made(n: Int) -> Result<String, String> {
+    if n == 0 { return Err("bad" + ToString(n)); }
+    return Ok("good" + ToString(n));
+}
+func Main() -> Void {
+    let good: Result<String, String> = Made(1);
+    let bad: Result<String, String> = Made(0);
+    Log(Length(good)); Log(Length(bad));
+}

@@ -29,9 +29,9 @@
 # with the checked runtime's panic on native C/LLVM, default LLVM and the
 # general C, after the output before it; default C's round trip drops the
 # buffered output at the panic, so it is not a leg here.
-# Each refused neighbour runs on native LLVM and stays refused by the
+# The refused neighbour runs on native LLVM and stays refused by the
 # default LLVM route with a CODEGEN ERROR naming what it does not emit: an
-# Array<Float> (no ABI layout row) and an Option<Float>.
+# Array<Float>, which has no ABI layout row.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -514,10 +514,10 @@ expect_run float_parse $'6.500000\n3.000000\n1.000000\n2.750000\n0.000000\n3.500
 expect_run float_record $'3.000000\n1\n3.25\n2.250000'
 expect_run double_record $'150.000000\n-0.500000' native-c default-c default-llvm direct-c
 expect_run long_literal $'5\n14\n-3'
+expect_run float_option '1.500000'
 
 expect_panic float_cast_range '1' 'float-to-int conversion out of range' native-c native-llvm default-llvm direct-c
 
 expect_named_refusal float_array $'2.250000\n3' 'type=Array<Float>'
-expect_named_refusal float_option '1.500000' 'type=Option<Float>'
 
-echo "[$LABEL] 14 programs equal on their legs and leak-free under ASan on general C and LLVM; out-of-range Float as Int panics on 4 legs; 2 neighbours refused by name: PASS"
+echo "[$LABEL] 15 programs equal on their legs and leak-free under ASan on general C and LLVM; out-of-range Float as Int panics on 4 legs; 1 neighbour refused by name: PASS"

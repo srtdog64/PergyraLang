@@ -1,0 +1,18 @@
+// prints 30|20
+enum Color { Red, Green, Blue }
+func Find(n: Int) -> Option<Color> {
+    if n == 1 { return Some(Blue); }
+    return None;
+}
+func Code(color: Color) -> Int {
+    match color {
+        case Red: return 10;
+        case Green: return 20;
+        case Blue: return 30;
+    }
+}
+func Main() -> Void {
+    let found: Color = Find(1) ?? Red;
+    let missed: Color = Find(2) ?? Green;
+    Log(Code(found)); Log(Code(missed));
+}

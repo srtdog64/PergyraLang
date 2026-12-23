@@ -1,0 +1,16 @@
+// prints true|false|7000000000|9|7000000000
+func Big(n: Int) -> Option<Long> {
+    if n == 0 { return None; }
+    return Some(7000000000L);
+}
+func Main() -> Void {
+    let some: Option<Long> = Big(1);
+    let none: Option<Long> = Big(0);
+    Log(IsSome(some)); Log(IsSome(none));
+    let value: Long = UnwrapOption(some);
+    Log(ToString(value));
+    let other: Long = none ?? 9L;
+    Log(ToString(other));
+    let kept: Long = some ?? 9L;
+    Log(ToString(kept));
+}

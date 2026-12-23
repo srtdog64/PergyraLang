@@ -17,7 +17,7 @@ import "../scalar_program/direct_mir_scalar_program_referenced_enum_target_type_
 import "../../runtime_value_representation_owner.pgy";
 import "../direct_mir_identity_cell_projection_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_callable_parameter_policy_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_payload_free_enum_result_projection_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_referenced_enum_fact_owner.pgy";
 import "../../../codegen/runtime_abi/host_io_runtime_owner.pgy";
 import "../../../codegen/runtime_abi/slice_runtime_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_resource_slot_owner.pgy";

@@ -9,3 +9,9 @@ func DirectMirScalarProgramExprNonePayloadEnum() -> Int { return 153; }
 func DirectMirScalarProgramExprIsSomePayloadEnum() -> Int { return 154; }
 func DirectMirScalarProgramExprUnwrapOptionPayloadEnum() -> Int { return 155; }
 func DirectMirScalarProgramExprClonePayloadEnumOption() -> Int { return 169; }
+// Reads of a stored Option or Result: whether it is one variant, the payload
+// of that variant (another one stops the program), and that payload or a
+// fallback.
+func DirectMirScalarProgramExprTaggedVariantTest() -> Int { return 221; }
+func DirectMirScalarProgramExprTaggedVariantPayload() -> Int { return 222; }
+func DirectMirScalarProgramExprTaggedVariantPayloadOr() -> Int { return 223; }

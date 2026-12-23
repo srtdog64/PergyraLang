@@ -1,0 +1,19 @@
+// prints missing page|denied 7|busy|3
+enum Failure { NotFound(String), Denied(Int), Busy }
+func Fetch(n: Int) -> Result<Int, Failure> {
+    if n == 0 { return Err(NotFound("page")); }
+    if n == 1 { return Err(Denied(7)); }
+    if n == 2 { return Err(Busy); }
+    return Ok(n);
+}
+func Show(n: Int) -> Void {
+    match Fetch(n) {
+        case Ok(value): Log(value);
+        case Err(failure): match failure {
+                case NotFound(name): Log("missing " + name);
+                case Denied(code): Log("denied " + ToString(code));
+                case Busy: Log("busy");
+            }
+    }
+}
+func Main() -> Void { Show(0); Show(1); Show(2); Show(3); }

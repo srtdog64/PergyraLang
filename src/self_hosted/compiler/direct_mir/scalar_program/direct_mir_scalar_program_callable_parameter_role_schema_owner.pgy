@@ -99,7 +99,7 @@ func DirectMirScalarProgramAbiValueParameterReady(
              CompilerAbiLayoutArrayStringTypeName() ||
          signature.parameters.type_names[ordinal] ==
              CompilerAbiLayoutArrayBoolTypeName() ||
-         signature.parameters.type_names[ordinal] == CompilerAbiLayoutOptionIntTypeName() || signature.parameters.type_names[ordinal] == CompilerAbiLayoutOptionStringTypeName() ||
+         DirectMirScalarProgramAbiWrapperTypeReady(signature.parameters.type_names[ordinal]) ||
          DirectMirScalarProgramCallableRuntimeValueParameterReady(
              signature, ordinal)) &&
         (signature.parameters.carriages[ordinal] == "value" ||

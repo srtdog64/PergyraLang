@@ -141,6 +141,9 @@ func CompilerAbiLayoutArrayBoolTypeName() -> String {
 func CompilerAbiLayoutResultIntTypeName() -> String {
     return "Result<Int>";
 }
+func CompilerAbiLayoutResultBoolTypeName() -> String {
+    return "Result<Bool>";
+}
 func CompilerAbiLayoutOptionIntTypeName() -> String {
     return "Option<Int>";
 }

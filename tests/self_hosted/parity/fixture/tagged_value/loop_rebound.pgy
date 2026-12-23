@@ -1,0 +1,17 @@
+// prints 4|6|12|77|true
+enum DivErr { DivByZero, Overflow }
+
+func SafeDiv(a: Int, b: Int) -> Result<Int, DivErr> {
+    if b == 0 { return Err(DivByZero); }
+    return Ok(a / b);
+}
+func Main() -> Void {
+    var last: Result<Int, DivErr> = Ok(1);
+    var i: Int = 3;
+    while i >= 0 {
+        last = SafeDiv(12, i);
+        Log(UnwrapOr(last, 77));
+        i = i - 1;
+    }
+    Log(IsErr(last));
+}

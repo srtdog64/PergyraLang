@@ -26,6 +26,8 @@ func DirectMirCollectionOwnershipValueCopySourceReady(
         kind == DirectMirScalarProgramExprLocal() ||
         kind == DirectMirScalarProgramExprParameter() ||
         kind == DirectMirScalarProgramExprUnwrapOptionString() ||
+        kind == DirectMirScalarProgramExprTaggedVariantPayload() || kind == DirectMirScalarProgramExprTaggedVariantPayloadOr() ||
+        kind == DirectMirScalarProgramExprCoalesceOptionString() ||
         kind == DirectMirScalarProgramExprLogicalRecordMember() ||
         kind == DirectMirScalarProgramExprArrayStringIndex() || kind == DirectMirScalarProgramExprListGet() ||
         kind == DirectMirScalarProgramExprLogicalRecordArrayIndex();
@@ -97,8 +99,7 @@ func DirectMirCollectionOwnershipReceiptSourceReady(
     // A compiler-landed value copy is represented by the original graph plus
     // this exact owned-push receipt. Backends consume the same pair and copy
     // before storing; they must not infer the policy from expression type.
-    if DirectMirCollectionOwnershipValueCopySourceReady(
-            expressions, graph) {
+    if DirectMirCollectionOwnershipValueCopySourceReady(expressions, graph) {
         if (expressions.node_kinds[root] ==
                 DirectMirScalarProgramExprParameter()) {
             let parameter: Int = expressions.node_parameter_ordinals[root];

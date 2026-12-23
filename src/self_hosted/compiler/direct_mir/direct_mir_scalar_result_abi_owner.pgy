@@ -325,16 +325,9 @@ func DirectMirScalarResultAbiSetReadyForExpressions(
     var row: Int = 0;
     while row < ArrayLength(expressions.node_types) {
         let type_name: String = expressions.node_types[row];
-        if ResultRuntimeFactIsBuiltinScalar(type_name) {
-            let runtime: ResultRuntimeFact = ResultRuntimeFactForType(type_name);
-            if runtime.payload_type == CompilerAbiLayoutIntTypeName() {
-                require_int = true;
-            } else if runtime.payload_type == CompilerAbiLayoutBoolTypeName() {
-                require_bool = true;
-            } else {
-                return false;
-            }
-        }
+        // Another Result has no layout row: the program declares its type.
+        if type_name == CompilerAbiLayoutResultIntTypeName() { require_int = true; }
+        else if type_name == CompilerAbiLayoutResultBoolTypeName() { require_bool = true; }
         row = row + 1;
     }
     let int_ready: Bool =

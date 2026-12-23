@@ -1,0 +1,9 @@
+// prints earth slow|fire fast|other
+enum Kind { Earth, Fire }
+enum Mode { Fast, Slow }
+func Label(kind: Kind, mode: Mode) -> String {
+    if Earth == kind && Slow == mode { return "earth slow"; }
+    if kind == Fire && mode == Fast { return "fire fast"; }
+    return "other";
+}
+func Main() -> Void { Log(Label(Earth, Slow)); Log(Label(Fire, Fast)); Log(Label(Fire, Slow)); }

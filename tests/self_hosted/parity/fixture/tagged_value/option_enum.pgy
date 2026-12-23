@@ -1,0 +1,23 @@
+// prints true|hearts|spades|false
+enum Suit { Hearts, Spades, Clubs }
+func Pick(n: Int) -> Option<Suit> {
+    if n == 0 { return Some(Hearts); }
+    if n == 1 { return Some(Spades); }
+    return None;
+}
+func Name(suit: Suit) -> String {
+    match suit {
+        case Hearts: return "hearts";
+        case Spades: return "spades";
+        case Clubs: return "clubs";
+    }
+}
+func Main() -> Void {
+    let first: Option<Suit> = Pick(0);
+    Log(IsSome(first));
+    Log(Name(UnwrapOption(first)));
+    let second: Option<Suit> = Pick(1);
+    Log(Name(UnwrapOption(second)));
+    let none: Option<Suit> = Pick(2);
+    Log(IsSome(none));
+}

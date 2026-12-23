@@ -1,0 +1,18 @@
+// prints 21|row3|1|row3
+// leaves 428/24
+struct Rows { var names: Array<String>; let total: Int; }
+func Build(n: Int) -> Result<Rows, String> {
+    if n == 0 { return Err("none"); }
+    var names: Array<String> = [];
+    ArrayPush(names, "row" + ToString(n));
+    return Ok(Rows(names, n));
+}
+func Main() -> Void {
+    let good: Result<Rows, String> = Build(3);
+    var rows: Rows = Unwrap(good);
+    var i: Int = 0;
+    while i < 20 { ArrayPush(rows.names, "more" + ToString(i)); i = i + 1; }
+    Log(ArrayLength(rows.names)); Log(rows.names[0]);
+    let again: Rows = Unwrap(good);
+    Log(ArrayLength(again.names)); Log(again.names[0]);
+}
