@@ -1,0 +1,8 @@
+// prints 5
+func Main() -> Void {
+    let x: Slot<Int> = ClaimSlot();
+    let y: Slot<Int> = ClaimSlot();
+    Write(y, 4);
+    Write(x, Read(y) + 1);
+    Log(Read(x));
+}

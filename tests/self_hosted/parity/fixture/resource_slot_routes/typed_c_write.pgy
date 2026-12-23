@@ -1,0 +1,7 @@
+// prints 5
+func Main() -> Void {
+    let x: Slot<Long> = ClaimSlot();
+    let o: Option<Long> = None;
+    Write(x, o ?? 5L);
+    Log(Read(x));
+}

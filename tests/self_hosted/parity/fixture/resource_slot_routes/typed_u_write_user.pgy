@@ -1,0 +1,7 @@
+// prints 1|3
+func Write2(a: Int, b: String) -> Int { return a; }
+func Pick(n: Int) -> Int { return n; }
+func Main() -> Void {
+    Log(Write2(1, "a"));
+    Log(Pick(3));
+}

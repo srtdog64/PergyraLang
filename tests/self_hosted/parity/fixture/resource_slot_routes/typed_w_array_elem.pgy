@@ -1,0 +1,7 @@
+// unproduced call_arg_type_mismatch
+func Main() -> Void {
+    let a: Array<String> = ["q"];
+    let x: Slot<Int> = ClaimSlot();
+    Write(x, a[0]);
+    Log(Read(x));
+}

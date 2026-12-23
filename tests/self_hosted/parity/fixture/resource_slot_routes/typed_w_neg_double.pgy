@@ -1,0 +1,6 @@
+// prints -2.500000
+func Main() -> Void {
+    let x: Slot<Double> = ClaimSlot();
+    Write(x, -2.5);
+    Log(Read(x));
+}

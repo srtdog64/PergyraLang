@@ -1,0 +1,6 @@
+// unproduced call_arg_type_mismatch
+func Main() -> Void {
+    let x: Int = 1;
+    Release(x);
+    Log(x);
+}

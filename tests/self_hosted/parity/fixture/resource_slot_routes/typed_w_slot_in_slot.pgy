@@ -1,0 +1,8 @@
+// unproduced call_arg_type_mismatch
+func Main() -> Void {
+    let x: Slot<Int> = ClaimSlot();
+    let y: Slot<Int> = ClaimSlot();
+    Write(y, 4);
+    Write(x, y);
+    Log(Read(x));
+}

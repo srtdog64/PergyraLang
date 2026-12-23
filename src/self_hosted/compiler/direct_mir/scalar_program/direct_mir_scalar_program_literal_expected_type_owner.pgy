@@ -1,10 +1,12 @@
-// The number type the place of a literal asks for, "" when it asks for none.
+// The number type the place of a literal or of an enum variant asks for, ""
+// when it asks for none.
 // Both natives round a decimal literal to Float and widen it where a Double
 // is expected, and an integer literal is a Long where a Long is expected. A
-// negation keeps its operand's type, and the fallback of `??` has the type of
-// the Option's payload.
+// negation keeps its operand's type, the fallback of `??` has the type of the
+// Option's payload, and a value written to a slot has the slot's payload type.
 import "direct_mir_scalar_program_contextual_expected_type_owner.pgy";
 import "direct_mir_scalar_program_named_record_literal_owner.pgy";
+import "direct_mir_scalar_program_resource_slot_family_owner.pgy";
 
 func DirectMirScalarProgramLiteralExpectedType(
     ref sequence: MirExpressionGraphSequence, node: Int, source_root: Int, expected_type: String,
@@ -31,6 +33,20 @@ func DirectMirScalarProgramLiteralExpectedType(
         let option_type: String = Concat("", types[source_rows[option]]);
         let payload: Option<String> = OptionPayloadTypeOpt(option_type);
         if IsSome(payload) { return UnwrapOption(payload); }
+    }
+    if at + 1 < count && sequence.arena.topology.node_kinds[at + 1] == AstExpressionNodeCallArgument() &&
+        sequence.arena.topology.right_children[at + 1] == at {
+        let named: Int = sequence.arena.topology.left_children[at + 1];
+        if named < 0 || sequence.arena.topology.node_kinds[named] != AstExpressionNodeCallArgument() { return ""; }
+        let call: Int = sequence.arena.topology.left_children[named];
+        let slot: Int = sequence.arena.topology.right_children[named];
+        if sequence.arena.topology.node_kinds[call] != AstExpressionNodeCall() || slot >= node || source_rows[slot] < 0 ||
+            sequence.arena.call_target_names[call] != DirectMirScalarProgramResourceSlotBuiltinNameAt(2) ||
+            sequence.arena.identities.call_target_syntax_ids[call] != 0 { return ""; }
+        let slot_type: String = Concat("", types[source_rows[slot]]);
+        if DirectMirScalarProgramResourceSlotTypeReady(slot_type) {
+            return DirectMirScalarProgramResourceSlotValueType(slot_type);
+        }
     }
     return "";
 }

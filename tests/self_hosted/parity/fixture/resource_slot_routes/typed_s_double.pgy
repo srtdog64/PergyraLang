@@ -1,0 +1,6 @@
+// prints 3.500000
+func Main() -> Void {
+    let x: Slot<Double> = 2.5;
+    x = 3.5;
+    Log(x);
+}

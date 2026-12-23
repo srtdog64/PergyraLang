@@ -1,0 +1,6 @@
+// unproduced call_arity_mismatch
+func Main() -> Void {
+    let x: Slot<Int> = ClaimSlot();
+    Write(x);
+    Log(Read(x));
+}

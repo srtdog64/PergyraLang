@@ -1,0 +1,7 @@
+// prints 6
+func F(ref s: Slot<Long>) -> Void { Write(s, 6); }
+func Main() -> Void {
+    let x: Slot<Long> = ClaimSlot();
+    F(x);
+    Log(Read(x));
+}

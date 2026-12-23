@@ -1,0 +1,7 @@
+// unproduced call_arg_type_mismatch
+func F(ref s: Slot<Int>) -> Void { Write(s, "z"); }
+func Main() -> Void {
+    let x: Slot<Int> = ClaimSlot();
+    F(x);
+    Log(Read(x));
+}

@@ -1,0 +1,7 @@
+// refused direct MIR scalar CFG program expression admission is invalid: stage=builtin-call node=5
+func Main() -> Void {
+    let x: Slot<Long> = ClaimSlot();
+    let n: Int = 5;
+    Write(x, n);
+    Log(Read(x));
+}

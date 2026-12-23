@@ -139,6 +139,31 @@ func SemanticExpressionGraphListCallFactFromResolvedTarget(
     );
 }
 
+// The argument signature of Read, Write and Release on a plain resource slot:
+// a Write stores the payload type of the slot it names. None for a view, a
+// secure slot or a receiver of unknown type, whose own owners judge the call.
+func SemanticExpressionGraphSlotCallArgumentSignature(
+    ref graph: SemanticExpressionGraphFacts, root_id: Int, name: String,
+    names: Array<String>, types: Array<String>, ref enum_values: SemanticAstEnumValueScope
+) -> Option<String> {
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, root_id);
+    if !call.ok || ArrayLength(call.argument_nodes) == 0 { return None; }
+    let receiver: String = SemanticExpressionGraphCallArgumentScalarTypeName(
+        graph, call.argument_nodes[0], names, types, enum_values);
+    let shape: SemanticConstructedTypeNameFact = SemanticConstructedTypeNameFactFrom(receiver);
+    var payload: String = "";
+    if shape.ok && shape.nominal_base_name == "Slot" && ArrayLength(shape.actual_type_names) == 1 {
+        payload = shape.actual_type_names[0];
+    } else if SemanticResolvedCallConcreteScalarType(receiver) {
+        // A number or a text is no slot; the call is refused by its type.
+        payload = receiver;
+    }
+    if payload == "" || SemanticTypeNameContainsUnresolvedUnknown(payload) { return None; }
+    let slot: String = Concat("Slot<", Concat(payload, ">"));
+    if name == "Write" { return Some(Concat(slot, Concat("|", payload))); }
+    return Some(slot);
+}
+
 // The argument signature of an admitted List, Queue or Set call. Call
 // argument admission types each argument with the expression verdict and
 // checks it against this signature, so a call or constructor value meets the
@@ -152,6 +177,10 @@ func SemanticExpressionGraphCollectionCallArgumentSignature(
     types: Array<String>,
     ref enum_values: SemanticAstEnumValueScope
 ) -> Option<String> {
+    if target.name == "Write" || target.name == "Read" || target.name == "Release" {
+        return SemanticExpressionGraphSlotCallArgumentSignature(
+            graph, root_id, target.name, names, types, enum_values);
+    }
     let protocol: SemanticExpressionGraphCollectionCallProtocolFact =
         SemanticExpressionGraphCollectionCallProtocolFromName(target.name);
     if !protocol.applies { return None; }
