@@ -1,0 +1,6 @@
+// prints heap text|other one
+// leaves 10/1
+func Same(text: String) -> String { return text; }
+func Outer(ref text: String) -> String { return Same(text); }
+func Make() -> String { let text = Concat("heap", " text"); return Outer(text); }
+func Main() -> Void { let got = Make(); let other = Concat("other", " one"); Log(got); Log(other); }

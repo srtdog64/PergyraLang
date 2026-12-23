@@ -1,0 +1,11 @@
+// prints heap name|other text
+// leaves 10/1
+struct Named { let name: String; let at: Int; }
+func Wrap(ref text: String) -> Option<String> { return Some(text); }
+func Make() -> Option<String> { let named: Named = Named(Concat("heap", " name"), 2); return Wrap(named.name); }
+func Main() -> Void {
+    let held: Option<String> = Make();
+    let other = Concat("other", " text");
+    if IsSome(held) { Log(UnwrapOption(held)); }
+    Log(other);
+}

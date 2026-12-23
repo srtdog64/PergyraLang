@@ -1,0 +1,7 @@
+// prints heap text
+// leaves 10/1
+func Wrap(ref text: String) -> Option<String> { return Some(text); }
+func Main() -> Void {
+    let held: Option<String> = Wrap(Concat("heap", " text"));
+    if IsSome(held) { Log(UnwrapOption(held)); }
+}

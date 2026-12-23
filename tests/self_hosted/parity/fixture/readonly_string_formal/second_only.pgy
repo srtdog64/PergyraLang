@@ -1,0 +1,4 @@
+// prints ab|abcd|ab
+// leaves 5/1
+func Second(ref left: String, ref right: String) -> Option<String> { Log(left); return Some(right); }
+func Main() -> Void { let left = Concat("a", "b"); let got: Option<String> = Second(left, Concat("abc", "d")); if IsSome(got) { Log(UnwrapOption(got)); } Log(left); }

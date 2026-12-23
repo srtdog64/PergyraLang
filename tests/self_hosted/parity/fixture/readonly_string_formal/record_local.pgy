@@ -1,0 +1,9 @@
+// prints heap text|4|heap text
+// leaves 10/1
+struct Named { let name: String; let at: Int; }
+func Name(ref text: String, at: Int) -> Named { return Named(text, at); }
+func Main() -> Void {
+    let text = Concat("heap", " text");
+    let named: Named = Name(text, 4);
+    Log(named.name); Log(ToString(named.at)); Log(text);
+}

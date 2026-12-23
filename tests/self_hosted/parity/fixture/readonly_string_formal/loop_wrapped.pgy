@@ -1,0 +1,13 @@
+// prints 20
+// leaves 24/4
+func Wrap(ref text: String) -> Option<String> { return Some(text); }
+func Main() -> Void {
+    var at: Int = 0; var total: Int = 0;
+    while at < 4 {
+        let text = Concat("row ", ToString(at));
+        let held: Option<String> = Wrap(text);
+        if IsSome(held) { total = total + StringLength(UnwrapOption(held)); }
+        at = at + 1;
+    }
+    Log(ToString(total));
+}

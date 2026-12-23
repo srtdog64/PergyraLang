@@ -1,0 +1,12 @@
+// prints heap text|none|heap text
+func Pick(ref text: String, wanted: Bool) -> String {
+    if wanted { return text; }
+    return "none";
+}
+
+func Main() -> Void {
+    let text = Concat("heap", " text");
+    Log(Pick(text, true));
+    Log(Pick(text, false));
+    Log(text);
+}

@@ -1,0 +1,5 @@
+// prints abcd|other
+// leaves 8/2
+func Longer(ref left: String, ref right: String) -> Option<String> { if StringLength(left) > StringLength(right) { return Some(left); } return Some(right); }
+func Make() -> Option<String> { let left = Concat("a", "b"); let right = Concat("abc", "d"); return Longer(left, right); }
+func Main() -> Void { let got: Option<String> = Make(); let other = Concat("o", "ther"); if IsSome(got) { Log(UnwrapOption(got)); } Log(other); }

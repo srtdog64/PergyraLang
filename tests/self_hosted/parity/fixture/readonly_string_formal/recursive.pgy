@@ -1,0 +1,4 @@
+// prints heap text321|heap text
+// leaves 46/4
+func Down(ref text: String, at: Int) -> Option<String> { if at == 0 { return Some(text); } let next = text + ToString(at); return Down(next, at - 1); }
+func Main() -> Void { let text = Concat("heap", " text"); let got: Option<String> = Down(text, 3); if IsSome(got) { Log(UnwrapOption(got)); } Log(text); }

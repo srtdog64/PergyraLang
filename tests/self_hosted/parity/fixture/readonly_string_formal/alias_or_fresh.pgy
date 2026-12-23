@@ -1,0 +1,7 @@
+// prints heap text|fresh heap text|heap text
+// leaves 26/2
+func Keep(ref text: String, wanted: Bool) -> String { let alias = text; if wanted { return alias; } return Concat("fresh ", text); }
+func Main() -> Void {
+    let text = Concat("heap", " text");
+    Log(Keep(text, true)); Log(Keep(text, false)); Log(text);
+}

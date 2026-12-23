@@ -1,0 +1,10 @@
+// prints made 3|other text
+// leaves 7/1
+func Wrap(ref text: String) -> Option<String> { return Some(text); }
+func Make(at: Int) -> Option<String> { let text = Concat("made ", ToString(at)); return Wrap(text); }
+func Main() -> Void {
+    let held: Option<String> = Make(3);
+    let other = Concat("other", " text");
+    if IsSome(held) { Log(UnwrapOption(held)); }
+    Log(other);
+}

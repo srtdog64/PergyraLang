@@ -1,0 +1,8 @@
+// prints heap text|heap text
+func Inner(ref text: String) -> String { return text; }
+func Outer(ref text: String) -> String { return Inner(text); }
+func Main() -> Void {
+    let text = Concat("heap", " text");
+    let got = Outer(text);
+    Log(got); Log(text);
+}

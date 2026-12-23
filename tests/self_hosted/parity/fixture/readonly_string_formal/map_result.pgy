@@ -1,0 +1,7 @@
+// prints true|heap text
+func Index(ref text: String) -> HashMap<String, Int> { var rows: HashMap<String, Int> = MapNew(); MapSet(rows, text, 3); return rows; }
+func Main() -> Void {
+    let text = Concat("heap", " text");
+    let rows: HashMap<String, Int> = Index(text);
+    Log(ToString(MapHas(rows, text))); Log(text);
+}

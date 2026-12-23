@@ -1,0 +1,7 @@
+// prints heap text|fresh heap text|heap text
+func Pick(ref text: String, wanted: Bool) -> String { if wanted { return text; } return Concat("fresh ", text); }
+func Main() -> Void {
+    let text = Concat("heap", " text");
+    let first = Pick(text, true); let second = Pick(text, false);
+    Log(first); Log(second); Log(text);
+}

@@ -1,0 +1,7 @@
+// refused stage=collection_ownership_transition
+func Keep(ref text: String, inout rows: Array<String>) -> Int { ArrayPush(rows, text); return ArrayLength(rows); }
+func Main() -> Void {
+    var rows: Array<String> = [];
+    let text = Concat("heap", " text");
+    Log(ToString(Keep(text, rows))); Log(rows[0]); Log(text);
+}

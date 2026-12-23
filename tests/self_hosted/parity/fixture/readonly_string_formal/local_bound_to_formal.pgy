@@ -1,0 +1,11 @@
+// prints heap text
+// leaves 10/1
+func Keep(ref text: String) -> String {
+    let alias = text;
+    return alias;
+}
+
+func Main() -> Void {
+    let text = Concat("heap", " text");
+    Log(Keep(text));
+}

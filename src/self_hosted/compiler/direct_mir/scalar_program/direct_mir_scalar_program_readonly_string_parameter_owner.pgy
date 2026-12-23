@@ -1,21 +1,20 @@
-// Exact parameter-row contract for a direct borrowed String.
+// Exact parameter-row contract for a direct borrowed String. The callee may
+// keep or return the text; owned_text_formal_retention_owner.pgy says when it
+// stays with the caller.
 import "../direct_mir_routine_signature_fact_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_routine_partition_fact_owner.pgy";
 import "../../abi_layout_row_owner.pgy";
-import "direct_mir_scalar_program_borrow_independent_return_owner.pgy";
 func DirectMirScalarProgramReadonlyStringParameterReady(
     ref signature: DirectMirRoutineSignatureFact, ordinal: Int
 ) -> Bool {
     if !DirectMirRoutineSignatureFactReady(signature) || ordinal < 0 ||
         ordinal >= signature.param_count { return false; }
-    // The cheap row checks come first: the result rule may parse its type.
     return signature.parameters.carriages[ordinal] == "readonly-ref" &&
         CompilerAbiLayoutReadonlyRefPassesDirect(signature.parameters.type_names[ordinal]) &&
         signature.parameters.resources[ordinal] == "none" &&
         signature.parameters.pass_shapes[ordinal] == "direct" &&
         !signature.parameters.abi_required[ordinal] &&
-        signature.parameters.abi_layout_ids[ordinal] == 0 &&
-        DirectMirScalarProgramReadonlyStringResultAdmitted(signature.return_type);
+        signature.parameters.abi_layout_ids[ordinal] == 0;
 }
 func DirectMirScalarProgramReadonlyStringTargetAt(
     ref routines: DirectMirScalarCfgRoutinePartitionFact,
@@ -28,6 +27,5 @@ func DirectMirScalarProgramReadonlyStringTargetAt(
     // Asked for every direct-call argument: the carriage is checked first.
     return row >= 0 && row < ArrayLength(routines.parameter_types) &&
         routines.parameter_carriages[row] == "readonly-ref" &&
-        CompilerAbiLayoutReadonlyRefPassesDirect(routines.parameter_types[row]) &&
-        DirectMirScalarProgramReadonlyStringResultAdmitted(routines.return_types[routine]);
+        CompilerAbiLayoutReadonlyRefPassesDirect(routines.parameter_types[row]);
 }

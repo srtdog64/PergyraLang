@@ -1,0 +1,8 @@
+// prints heap text|heap text
+// leaves 10/1
+func List(ref text: String) -> Array<String> { var rows: Array<String> = []; ArrayPush(rows, text); return rows; }
+func Main() -> Void {
+    let text = Concat("heap", " text");
+    let rows: Array<String> = List(text);
+    Log(rows[0]); Log(text);
+}

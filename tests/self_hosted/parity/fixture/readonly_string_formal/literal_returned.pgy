@@ -1,0 +1,13 @@
+// prints independent result|true
+struct TextRecord { text: String; }
+func Produce(ref text: String) -> String {
+    return "independent result";
+}
+func Inspect(ref record: TextRecord) -> Bool {
+    Log(Produce(record.text));
+    return true;
+}
+func Main() -> Void {
+    let record = TextRecord(Concat("heap", " text"));
+    Log(Inspect(record));
+}

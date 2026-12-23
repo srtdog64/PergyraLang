@@ -234,16 +234,50 @@ func DirectMirTextRetentionFollow(ref plan: DirectMirScalarCfgGraphPlan, inout f
     }
 }
 
+// A String routine that returns its `ref String` formal by name returns a
+// copy: the caller owns the result and still releases its argument.
+func DirectMirReadonlyStringReturnCopied(ref plan: DirectMirScalarCfgGraphPlan, routine: Int, graph: Int) -> Bool {
+    if graph < 0 || plan.routines.return_types[routine] != CompilerAbiLayoutStringTypeName() { return false; }
+    let root: Int = plan.program.expressions.graph_roots[graph];
+    let ordinal: Int = plan.program.expressions.node_parameter_ordinals[root];
+    if plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprParameter() ||
+        ordinal < 0 || ordinal >= plan.routines.parameter_counts[routine] { return false; }
+    let row: Int = plan.routines.parameter_starts[routine] + ordinal;
+    return plan.routines.parameter_carriages[row] == "readonly-ref" &&
+        plan.routines.parameter_types[row] == CompilerAbiLayoutStringTypeName();
+}
+
+func DirectMirReadonlyStringReturnsCopy(ref plan: DirectMirScalarCfgGraphPlan, inout return_clones: Array<Bool>) -> Void {
+    var routine: Int = 0;
+    while routine < ArrayLength(plan.routines.block_starts) {
+        var block: Int = plan.routines.block_starts[routine];
+        let end: Int = block + plan.routines.block_counts[routine];
+        while block < end {
+            let graph: Int = plan.program.block_return_expression_rows[block];
+            if DirectMirReadonlyStringReturnCopied(plan, routine, graph) { ArraySet(return_clones, graph, true); }
+            block = block + 1;
+        }
+        routine = routine + 1;
+    }
+}
+
 // The verified plan with the String formals whose text stays with the caller.
 func DirectMirOwnedTextFormalsSealed(own plan: DirectMirScalarCfgGraphPlan) -> DirectMirScalarCfgGraphPlan {
     var flow: DirectMirTextRetention = DirectMirTextRetentionFlowFor(plan);
     DirectMirTextRetentionReadNodes(plan, flow);
     DirectMirTextRetentionReadOperations(plan, flow);
-    var block: Int = 0;
-    while block < ArrayLength(plan.program.block_return_expression_rows) {
-        let graph: Int = plan.program.block_return_expression_rows[block];
-        if graph >= 0 { DirectMirTextRetentionMark(flow, plan.program.expressions.graph_roots[graph], true); }
-        block = block + 1;
+    var routine: Int = 0;
+    while routine < ArrayLength(plan.routines.block_starts) {
+        var block: Int = plan.routines.block_starts[routine];
+        let end: Int = block + plan.routines.block_counts[routine];
+        while block < end {
+            let graph: Int = plan.program.block_return_expression_rows[block];
+            if graph >= 0 && !DirectMirReadonlyStringReturnCopied(plan, routine, graph) {
+                DirectMirTextRetentionMark(flow, plan.program.expressions.graph_roots[graph], true);
+            }
+            block = block + 1;
+        }
+        routine = routine + 1;
     }
     var row: Int = 0;
     while row < ArrayLength(flow.pending) {
@@ -256,7 +290,8 @@ func DirectMirOwnedTextFormalsSealed(own plan: DirectMirScalarCfgGraphPlan) -> D
     while formal < ArrayLength(plan.routines.parameter_types) {
         let vertex: Int = flow.nodes + flow.locals + formal;
         ArrayPush(left, plan.routines.parameter_types[formal] == CompilerAbiLayoutStringTypeName() &&
-            plan.routines.parameter_carriages[formal] == "value" && !flow.kept[vertex] && !flow.returned[vertex]);
+            (plan.routines.parameter_carriages[formal] == "value" || plan.routines.parameter_carriages[formal] == "readonly-ref") &&
+            !flow.kept[vertex] && !flow.returned[vertex]);
         formal = formal + 1;
     }
     var sealed: DirectMirScalarCfgGraphPlan = plan;

@@ -95,6 +95,9 @@ func DirectMirOwnedLocalDirectCallCarriage(
     if carriage == "owner-handle" && MapHas(preserving, DirectMirArrayStorageOwnReadKey(parameter_row)) {
         return "value-observed";
     }
+    // The callee keeps this text or returns it: the caller may not free it.
+    if carriage == "readonly-ref" && plan.routines.parameter_types[parameter_row] == CompilerAbiLayoutStringTypeName() &&
+        !plan.string_results.left_formals[parameter_row] { return ""; }
     if carriage == "readonly-ref" || carriage == "value-result" ||
         carriage == "owner-handle" { return carriage; }
     if carriage == "value" &&

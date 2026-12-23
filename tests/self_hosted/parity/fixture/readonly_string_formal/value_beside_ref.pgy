@@ -1,0 +1,5 @@
+// prints right 3|left 123456|other
+// leaves 40/4
+func Pair(ref left: String, right: String) -> Option<String> { if StringLength(left) > 9 { return Some(left); } return Some(right); }
+func Make(at: Int) -> Option<String> { let left = Concat("left ", ToString(at)); return Pair(left, Concat("right ", ToString(at))); }
+func Main() -> Void { let a: Option<String> = Make(3); let b: Option<String> = Make(123456); let other = Concat("o", "ther"); if IsSome(a) { Log(UnwrapOption(a)); } if IsSome(b) { Log(UnwrapOption(b)); } Log(other); }

@@ -1,0 +1,5 @@
+// prints made 5|5
+struct Named { let name: String; let at: Int; }
+func Name(ref text: String, at: Int) -> Named { return Named(Concat("", text), at); }
+func Make(at: Int) -> Named { let text = Concat("made ", ToString(at)); return Name(text, at); }
+func Main() -> Void { let named: Named = Make(5); Log(named.name); Log(ToString(named.at)); }

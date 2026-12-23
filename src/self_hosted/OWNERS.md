@@ -4456,11 +4456,10 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   Option-specific layout is recreated here. Exact signature policies may constrain their specialized
   routes but are not a prerequisite for the composable callable lane. Target
   emitters do not reclassify return type, copyout count, or parameter position.
-  The one call-duration readonly `String` extension requires an exact
-  single-parameter `Void` callable plus carried readonly-ref/resource/pass/ABI
-  facts. Its sealed routine-partition target is shared by direct-call carriage
-  and C/LLVM call emitters; escaping returns, generic `Void` widening,
-  carriage coercion, and fixture/routine-name routing remain forbidden.
+  A `readonly-ref` `String` parameter is admitted from its own
+  carriage/resource/pass/ABI row, whatever the routine returns;
+  `src/self_hosted/compiler/owned_text_formal_retention_owner.pgy` decides
+  whether the caller keeps the text.
   Final signature readiness remains with
   `direct_mir_scalar_program_callable_signature_owner.pgy`.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_callable_parameter_role_plan_owner.pgy`
