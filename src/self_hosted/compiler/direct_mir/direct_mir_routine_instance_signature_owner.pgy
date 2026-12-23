@@ -2,13 +2,12 @@
 // Source routine/parameter handles stay unchanged. The emitted symbol is a
 // projection of the exact tuple, never a substitute for declaration identity.
 import "direct_mir_routine_signature_fact_owner.pgy";
-import "scalar_cfg/direct_mir_scalar_cfg_type_family_owner.pgy";
 import "../../mir_lower/generic_instance_plan_owner.pgy";
 import "../symbol_table_owner.pgy";
 import "direct_mir_identity_cell_fact_owner.pgy";
-import "scalar_program/direct_mir_scalar_program_option_int_abi_owner.pgy";
-import "direct_mir_array_int_abi_fact_owner.pgy";
+import "direct_mir_canonical_abi_row_owner.pgy";
 import "direct_mir_nominal_declaration_abi_fact_owner.pgy";
+import "../../semantic/callable_receiver_carriage_policy_owner.pgy";
 
 struct DirectMirRoutineInstanceSignatureFact {
     valid: Bool;
@@ -24,33 +23,39 @@ func DirectMirRoutineInstanceSignatureError(message: String) -> DirectMirRoutine
         InvalidDirectMirRoutineSignatureFact());
 }
 
-// A declared value struct by name, or -1. A generic actual that names one is
-// carried with the declaration's own MIR ABI row, as a non-generic parameter
-// of that struct is; an Array of one carries no ABI row, as a non-generic
-// Array<struct> parameter does.
-func DirectMirRoutineInstanceStructRow(ref routines: MirProgramRoutineIndex, type_name: String) -> Int {
+// A declared struct or class by name, or -1.
+func DirectMirRoutineInstanceNominalRow(ref routines: MirProgramRoutineIndex, type_name: String) -> Int {
     var row: Int = 0;
     while row < ArrayLength(routines.declarations.names) {
-        if routines.declarations.names[row] == type_name && routines.declarations.kinds[row] == "struct" &&
-            routines.declarations.nominal_kinds[row] == "struct" { return row; }
+        if routines.declarations.names[row] == type_name &&
+            (routines.declarations.kinds[row] == "struct" || routines.declarations.kinds[row] == "class") { return row; }
         row = row + 1;
     }
     return -1;
 }
 
-func DirectMirRoutineInstanceStructArrayType(ref routines: MirProgramRoutineIndex, type_name: String) -> Bool {
-    let element: Option<String> = SemanticArrayElementType(type_name);
-    return IsSome(element) && DirectMirRoutineInstanceStructRow(routines, UnwrapOption(element)) >= 0;
+// The physical row of a parameter declared with this type: the type's own
+// row, a value struct's declared row, or none.
+func DirectMirRoutineInstanceTypeAbi(
+    ref routines: MirProgramRoutineIndex, type_name: String, declaration: Int
+) -> MirAbiLayoutRowCapture {
+    let own_row: MirAbiLayoutRowCapture = DirectMirCanonicalAbiRow(type_name);
+    if own_row.valid || declaration < 0 { return own_row; }
+    let declared: DirectMirNominalDeclarationAbiFact = DirectMirNominalDeclarationAbiFactFromDocument(
+        routines.source_json, routines.source_json_extent, routines.declarations, declaration);
+    if !DirectMirNominalDeclarationAbiFactReady(declared) { return InvalidMirAbiLayoutRowCapture(); }
+    let struct_row: MirAbiLayoutRowCapture = declared.abi;
+    return struct_row;
 }
 
+// A parameter whose type names a type parameter takes the transport and the
+// physical row the producer gives a parameter declared with the actual type
+// (CallableParameterAbiKind); every other parameter keeps its own.
 func DirectMirRoutineInstanceParameters(
     ref routines: MirProgramRoutineIndex,
     ref source: DirectMirRoutineParameterSetFact,
     types: SemanticAstSignatureTypeExpressionFacts,
-    formals: Array<String>, actuals: Array<String>,
-    ref identity_cells: DirectMirIdentityCellFacts,
-    ref option_int_abi: DirectMirOptionMatchAbiFact,
-    ref array_int_abi: MirAbiLayoutRowCapture
+    formals: Array<String>, actuals: Array<String>
 ) -> DirectMirRoutineParameterSetFact {
     var names: Array<String> = [];
     var source_syntax_ids: Array<Int> = [];
@@ -74,77 +79,30 @@ func DirectMirRoutineInstanceParameters(
             actuals.Slice(0, ArrayLength(actuals)));
         if !IsSome(resolved) { return DirectMirRoutineParameterSetFactInvalid(); }
         let type_name: String = UnwrapOption(resolved);
+        let substituted: Bool = type_name != source.type_names[row];
         var carriage: String = source.carriages[row];
         var pass_shape: String = source.pass_shapes[row];
         var abi_layout_id: Int = source.abi_layout_ids[row];
         var abi_required: Bool = source.abi_required[row];
         var abi_row_key: String = source.abi_row_keys[row];
-        var projected_abi: MirAbiLayoutRowCapture =
-            InvalidMirAbiLayoutRowCapture();
-        let option_int_projection: Bool = type_name !=
-                source.type_names[row] &&
-            type_name == CompilerAbiLayoutOptionIntTypeName() &&
-            DirectMirOptionMatchAbiFactReady(option_int_abi);
-        let array_int_projection: Bool = type_name !=
-                source.type_names[row] &&
-            type_name == CompilerAbiLayoutArrayIntTypeName() &&
-            DirectMirArrayIntCapturedAbiReady(array_int_abi);
-        let identity_projection: Bool = type_name != source.type_names[row] &&
-            DirectMirIdentityCellRow(identity_cells, type_name) >= 0;
-        let struct_row: Int = DirectMirRoutineInstanceStructRow(routines, type_name);
-        var struct_abi: DirectMirNominalDeclarationAbiFact = InvalidDirectMirNominalDeclarationAbiFact();
-        if type_name != source.type_names[row] && struct_row >= 0 {
-            struct_abi = DirectMirNominalDeclarationAbiFactFromDocument(
-                routines.source_json, routines.source_json_extent, routines.declarations, struct_row);
-        }
-        let struct_projection: Bool = DirectMirNominalDeclarationAbiFactReady(struct_abi);
-        let struct_array_projection: Bool = type_name != source.type_names[row] &&
-            DirectMirRoutineInstanceStructArrayType(routines, type_name);
-        if type_name != source.type_names[row] {
-            // Scalar and captured aggregate ABIs retain their source transport.
-            // A generic value resolved to an identity cell instead adopts the
-            // same canonical indirect carriage as a non-generic cell parameter.
-            if (!DirectMirScalarCfgScalarTypeSupported(type_name) &&
-                    DirectMirIdentityCellRow(identity_cells, type_name) < 0 &&
-                    !option_int_projection && !array_int_projection && !struct_projection &&
-                    !struct_array_projection) ||
-                source.abi_required[row] ||
-                source.abi_layout_ids[row] != 0 || source.abi_row_keys[row] != "" ||
-                source.resources[row] != "none" || source.pass_shapes[row] != "direct" ||
-                (source.carriages[row] != "value" && source.carriages[row] != "value-result") ||
-                (DirectMirIdentityCellRow(identity_cells, type_name) >= 0 && source.carriages[row] != "value") {
+        var abi: MirAbiLayoutRowCapture = InvalidMirAbiLayoutRowCapture();
+        if substituted {
+            if abi_required || abi_layout_id != 0 || abi_row_key != "" ||
+                source.resources[row] != "none" || pass_shape != "direct" {
                 return DirectMirRoutineParameterSetFactInvalid();
             }
-            if identity_projection {
+            let declaration: Int = DirectMirRoutineInstanceNominalRow(routines, type_name);
+            if declaration >= 0 && carriage == "value" && CallableReceiverNominalKindUsesMutableIdentity(
+                    routines.declarations.nominal_kinds[declaration]) {
                 carriage = "mutable-identity";
                 pass_shape = "indirect";
             }
-            if option_int_projection {
-                projected_abi = DirectMirOptionMatchAbiCapture(option_int_abi);
-                abi_layout_id = option_int_abi.layout_id;
+            if declaration >= 0 && carriage == "readonly-ref" { pass_shape = "indirect"; }
+            abi = DirectMirRoutineInstanceTypeAbi(routines, type_name, declaration);
+            if abi.valid {
                 abi_required = true;
-                abi_row_key = DirectMirAbiRowIdentityText(projected_abi);
-                if !projected_abi.valid || abi_row_key == "" {
-                    return DirectMirRoutineParameterSetFactInvalid();
-                }
-            }
-            if struct_projection {
-                projected_abi = struct_abi.abi;
-                abi_layout_id = struct_abi.abi_layout_id;
-                abi_required = true;
-                abi_row_key = DirectMirAbiRowIdentityText(projected_abi);
-                if abi_row_key == "" { return DirectMirRoutineParameterSetFactInvalid(); }
-            }
-            if array_int_projection {
-                abi_layout_id = MirAbiLayoutIdFromCapture(array_int_abi);
-                abi_required = true;
-                abi_row_key = DirectMirAbiRowIdentityText(array_int_abi);
-                // A projected first parameter would have to own a retained
-                // copy of this borrowed ABI row. The general route currently
-                // needs only method value parameters, whose receiver is row 0.
-                if row == 0 || abi_layout_id <= 0 || abi_row_key == "" {
-                    return DirectMirRoutineParameterSetFactInvalid();
-                }
+                abi_layout_id = MirAbiLayoutIdFromCapture(abi);
+                abi_row_key = DirectMirAbiRowIdentityText(abi);
             }
         }
         ArrayPush(names, source.names[row]);
@@ -162,11 +120,9 @@ func DirectMirRoutineInstanceParameters(
             pass_shape, type_name, abi_layout_id, abi_required);
         ArrayPush(param_digests, digest);
         if row == 0 {
-            // The retained first-parameter layout is reused only when its type
-            // is unchanged; a scalar substitution has canonical empty layout.
             let original: DirectMirRoutineParamFact = DirectMirRoutineParamFactWithDigest(source.first, source.first.digest);
             var first_abi: MirAbiLayoutRowCapture = original.abi;
-            if option_int_projection || struct_projection { first_abi = projected_abi; }
+            if substituted { first_abi = abi; }
             first = DirectMirRoutineParamFact(true, digest, original.name, original.source_syntax_id,
                 type_name, carriage, original.resource, pass_shape,
                 type_name, abi_layout_id, abi_required, first_abi);
@@ -185,38 +141,11 @@ func DirectMirRoutineInstanceParameters(
     return sealed;
 }
 
-func DirectMirRoutineInstanceOptionIntAbiFromProgram(
-    ref routines: MirProgramRoutineIndex
-) -> DirectMirOptionMatchAbiFact {
-    var fact: DirectMirOptionMatchAbiFact = DirectMirOptionMatchAbiFactEmpty();
-    var row: Int = 0;
-    while row < ArrayLength(routines.instruction_starts) {
-        if routines.instruction_abi_type_names[row] ==
-                CompilerAbiLayoutOptionIntTypeName() {
-            let capture: MirRoutineInstructionScalarCapture =
-                MirRoutineInstructionScalarCaptureWithin(
-                    routines.source_json, routines.source_json_extent,
-                    routines.instruction_starts[row],
-                    routines.instruction_ends[row]);
-            if !capture.valid {
-                return DirectMirOptionMatchAbiFactEmpty();
-            }
-            fact = DirectMirScalarProgramOptionIntAbiFromInstruction(
-                fact, routines.source_json, routines.source_json_extent,
-                capture);
-        }
-        row = row + 1;
-    }
-    return fact;
-}
-
 func DirectMirRoutineInstanceSignatureFromClosure(
     ref routines: MirProgramRoutineIndex,
     ref occurrences: MirGenericCallOccurrenceIndex,
     ref closure: GenericInstanceClosure, instance: Int,
-    ref identity_cells: DirectMirIdentityCellFacts,
-    ref option_int_abi: DirectMirOptionMatchAbiFact,
-    ref array_int_abi: MirAbiLayoutRowCapture
+    ref identity_cells: DirectMirIdentityCellFacts
 ) -> DirectMirRoutineInstanceSignatureFact {
     if !occurrences.valid || !closure.valid || !DirectMirIdentityCellFactsReady(identity_cells) || instance < 0 ||
         instance >= ArrayLength(closure.template_rows) {
@@ -252,23 +181,13 @@ func DirectMirRoutineInstanceSignatureFromClosure(
         types, 0, 0, ArrayLength(formals),
         formals.Slice(0, ArrayLength(formals)),
         actuals.Slice(0, ArrayLength(actuals)));
-    let concrete_return: Bool = IsSome(return_type) &&
-        (UnwrapOption(return_type) == source.return_type ||
-         DirectMirScalarCfgScalarTypeSupported(UnwrapOption(return_type)) ||
-         (UnwrapOption(return_type) == CompilerAbiLayoutOptionIntTypeName() &&
-          DirectMirOptionMatchAbiFactReady(option_int_abi)) ||
-         (UnwrapOption(return_type) == CompilerAbiLayoutArrayIntTypeName() &&
-          DirectMirArrayIntCapturedAbiReady(array_int_abi)) ||
-         DirectMirRoutineInstanceStructRow(routines, UnwrapOption(return_type)) >= 0 ||
-         DirectMirRoutineInstanceStructArrayType(routines, UnwrapOption(return_type)));
-    if !concrete_return {
-        return DirectMirRoutineInstanceSignatureError("generic routine instance return ABI requires a concrete non-scalar receipt");
+    if !IsSome(return_type) {
+        return DirectMirRoutineInstanceSignatureError("generic routine instance return type is unresolved");
     }
     let parameters: DirectMirRoutineParameterSetFact = DirectMirRoutineInstanceParameters(
-        routines, source.parameters, types, formals, actuals, identity_cells,
-        option_int_abi, array_int_abi);
+        routines, source.parameters, types, formals, actuals);
     if !DirectMirRoutineParameterSetFactReady(parameters) {
-        return DirectMirRoutineInstanceSignatureError("generic routine instance parameter ABI requires a concrete non-scalar receipt");
+        return DirectMirRoutineInstanceSignatureError("generic routine instance parameter has no transport for its type");
     }
     let name: String = CompilerSymbolCGenericSpecializationName(
         source.name, actuals);

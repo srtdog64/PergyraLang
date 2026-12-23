@@ -1,0 +1,7 @@
+// prints 9
+struct Card { name: String; value: Int; }
+func Hold<T>(x: T) -> Option<T> { return Some(x); }
+func Main() -> Void {
+    let h: Option<Card> = Hold(Card("ace", 9));
+    if IsSome(h) { Log(UnwrapOption(h).value); }
+}

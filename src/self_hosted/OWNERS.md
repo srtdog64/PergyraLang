@@ -69,6 +69,7 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_payload_enum_exhaustive_condition_owner.pgy` -- Payload enum guard identity and stable scrutinee equivalence for exhaustiveness.
 - `src/self_hosted/semantic/oracle_json_diagnostic_owner.pgy` -- Read oracle JSON diagnostics at the semantic CLI comparison boundary.
 - `src/self_hosted/compiler/direct_mir/direct_mir_nominal_abi_row_identity_owner.pgy` -- Exact length-prefixed ABI receipt identity for persisted parameter projections.
+- `src/self_hosted/compiler/direct_mir/direct_mir_canonical_abi_row_owner.pgy` -- The producer's ABI row of a type, of an admitted parameter and of an instruction; a generic instance takes it where the template names a type parameter.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_string_core_expression_kind_owner.pgy` -- Core String expression identity vocabulary.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_call_callee_syntax_owner.pgy` -- Callee selector/generic syntax classification after target identity admission.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_array_int_abi_projection_contract_owner.pgy` -- Exact Array<Int> ABI receipt/storage correspondence shared by target consumers.
@@ -1833,8 +1834,10 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   `pgy.mir.v1` row order; instruction-local unbounded rows are delegated to
   the sequential artifact writer, renderer-owned fragments are retired at the
   write boundary, and `SelfMirProgramFacts` remains the semantic owner.
-- `src/self_hosted/mir/abi_layout_json_projection_owner.pgy` -- self-host
-  producer ABI-layout tuple and explicit dynamic-row projection.
+- `src/self_hosted/mir/abi_layout_json_projection_owner.pgy` -- the ABI type
+  name of an instruction row in the self-host MIR JSON.
+- `src/self_hosted/mir/abi_layout_static_row_owner.pgy` -- the physical ABI
+  row of each type that has one of its own, as the producer writes it.
 - `src/self_hosted/mir/machine_layer_json_projection_owner.pgy` -- machine
   layer object projection nested in the pgy.mir.v1 instruction row.
 - `src/self_hosted/mir/runtime_call_abi_json_projection_owner.pgy` -- nested
@@ -3889,8 +3892,8 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_abi_wrapper_type_owner.pgy`
   -- the Option and Result types a compiler ABI layout row fixes.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_wrapper_parameter_abi_owner.pgy`
-  -- layout rows of the `Option<Bool>`, `Result<Int>` and `Result<Bool>`
-  values a routine takes.
+  -- layout rows of the `Option` and `Result` values a routine takes, where a
+  compiler ABI row fixes the layout.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_unwrap_panic_owner.pgy`
   -- which expressions can fail an unwrap, and the runtime panic the C
   projection reports there.
@@ -4057,10 +4060,6 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   target-bound representation plus C/LLVM copy-in/copy-out boundary. Actual
   calls remain fail-closed until a caller-side value-result owner is admitted;
   they may not reuse the existing by-value direct-call path.
-- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_parameter_fact_projection_owner.pgy`
-  -- the ordered parameter-row projection shared by typed scalar-program ABI
-  owners. It consumes admitted routine bounds and never guesses a nonzero
-  formal's ABI from the first-parameter shortcut.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_array_string_abi_owner.pgy`,
   `direct_mir_scalar_program_c_array_string_value_result_owner.pgy`, and
   `direct_mir_scalar_program_llvm_array_string_value_result_owner.pgy` -- the

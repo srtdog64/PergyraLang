@@ -1,0 +1,6 @@
+// prints 2
+func Take<T>(own rows: Array<T>) -> Int { return ArrayLength(rows); }
+func Main() -> Void {
+    let names: Array<String> = ["a", "b"];
+    Log(Take(names));
+}

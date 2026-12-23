@@ -1,0 +1,11 @@
+// prints 5|7|x
+func Or<T>(o: Option<T>, other: T) -> T {
+    if IsSome(o) { return UnwrapOption(o); }
+    return other;
+}
+func Main() -> Void {
+    let none: Option<Int> = None;
+    Log(Or(Some(5), 1)); Log(Or(none, 7));
+    let text: Option<String> = Some("x");
+    Log(Or(text, "y"));
+}

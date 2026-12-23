@@ -1,0 +1,8 @@
+// prints 2|two
+// leaves 64/1
+struct Card { name: String; value: Int; }
+func Count<T>(rows: Array<T>) -> Int { return ArrayLength(rows); }
+func Main() -> Void {
+    let cards: Array<Card> = [Card("ace", 9), Card("two", 2)];
+    Log(Count(cards)); Log(cards[1].name);
+}

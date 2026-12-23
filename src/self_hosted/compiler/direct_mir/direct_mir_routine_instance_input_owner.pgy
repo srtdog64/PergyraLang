@@ -3,15 +3,14 @@
 import "direct_mir_routine_instance_type_owner.pgy";
 import "scalar_cfg/direct_mir_scalar_cfg_graph_input_owner.pgy";
 
-func DirectMirRoutineInstanceGraphInput(
-    source: DirectMirScalarCfgGraphInput, json: String, json_extent: Int,
+func DirectMirRoutineInstanceFactIndex(
+    index: MirRoutineFactIndex, json: String, json_extent: Int,
     ref inventory: DirectMirRoutineInstanceInventory, ordinal: Int
-) -> DirectMirScalarCfgGraphInput {
+) -> MirRoutineFactIndex {
     if !inventory.valid || ordinal < 0 || ordinal >= ArrayLength(inventory.instance_rows) {
         Die("direct MIR routine instance input identity is invalid");
     }
-    if inventory.instance_rows[ordinal] < 0 { return source; }
-    let index: MirRoutineFactIndex = source.index;
+    if inventory.instance_rows[ordinal] < 0 { return index; }
     if !index.valid || ToInt(index.source_syntax_id) != inventory.signatures[ordinal].source_syntax_id {
         Die("direct MIR routine instance input source identity is crossed");
     }
@@ -19,13 +18,7 @@ func DirectMirRoutineInstanceGraphInput(
     var row: Int = 0;
     while row < ArrayLength(index.source_local_types) {
         let resolved: Option<String> = DirectMirRoutineInstanceTypeName(inventory, ordinal, index.source_local_types[row]);
-        if !IsSome(resolved) || (UnwrapOption(resolved) != index.source_local_types[row] &&
-            !DirectMirScalarCfgScalarTypeSupported(UnwrapOption(resolved)) &&
-            DirectMirIdentityCellRow(inventory.identity_cells, UnwrapOption(resolved)) < 0 &&
-            !(UnwrapOption(resolved) == CompilerAbiLayoutArrayIntTypeName() &&
-              DirectMirArrayIntCapturedAbiReady(inventory.array_int_abi))) {
-            Die("direct MIR routine instance local type requires a concrete ABI receipt");
-        }
+        if !IsSome(resolved) { Die("direct MIR routine instance local type is unresolved"); }
         ArrayPush(local_types, UnwrapOption(resolved));
         row = row + 1;
     }
@@ -47,7 +40,7 @@ func DirectMirRoutineInstanceGraphInput(
         original.arg1s, original.slot_anchors, abi_types,
         original.abi_type_values_ready, original.abi_layout_bounds, original.match_variants,
         original.runtime_abi_rows, original.runtime_abi_bounds, original.block_phi_prefix_counts, original.block_branch_global_rows, original.block_has_conditional_branch);
-    let typed: MirRoutineFactIndex = MirRoutineFactIndex(
+    return MirRoutineFactIndex(
         index.valid, index.validation_stage, index.loop_flow_facts_valid,
         index.routine_start, index.routine_end, index.block_starts,
         index.block_ends, index.block_reachable, index.backedge_headers,
@@ -72,6 +65,14 @@ func DirectMirRoutineInstanceGraphInput(
         index.loop_flow_state_stable_indices, index.loop_flow_state_consumed_flags, index.loop_flow_state_used_flags,
         index.loop_flow_state_access_masks, index.loop_flow_state_slot_states, index.loop_flow_state_semantic_states,
         index.loop_flow_state_pool_ids);
+}
+
+func DirectMirRoutineInstanceGraphInput(
+    source: DirectMirScalarCfgGraphInput, json: String, json_extent: Int,
+    ref inventory: DirectMirRoutineInstanceInventory, ordinal: Int
+) -> DirectMirScalarCfgGraphInput {
+    let typed: MirRoutineFactIndex = DirectMirRoutineInstanceFactIndex(
+        source.index, json, json_extent, inventory, ordinal);
     return DirectMirScalarCfgGraphInput(typed, source.use_facts, source.wire,
         source.ranges);
 }

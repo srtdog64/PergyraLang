@@ -7,6 +7,7 @@ import "../../air/mir_cfg_identity_owner.pgy";
 import "../../codegen/runtime_abi/result_runtime_owner.pgy";
 import "../../mir_lower/abi_layout_fact_owner.pgy";
 import "../../mir_lower/abi_layout_admission_fact_owner.pgy";
+import "direct_mir_canonical_abi_row_owner.pgy";
 import "../../mir_lower/routine_instruction_scalar_capture_owner.pgy";
 
 struct DirectMirScalarResultAbiFact {
@@ -289,15 +290,7 @@ func DirectMirScalarResultAbiSetFromInstruction(
         DirectMirScalarResultAbiRuntimeForType(capture.abi_type_name);
     if !runtime.ok { return current; }
     let admitted: Option<MirAbiLayoutRowCapture> =
-        MirCapturedRequiredAbiLayoutRowAdmission(
-            json, json_extent, capture.abi_type_name,
-            capture.abi_type_value_ready,
-            capture.abi_type_start, capture.abi_type_end,
-            capture.abi_layout_id_start, capture.abi_layout_id_end,
-            capture.abi_layout_required_start,
-            capture.abi_layout_required_end,
-            capture.abi_layout_start, capture.abi_layout_end
-        );
+        DirectMirInstructionAbiRow(json, json_extent, capture);
     if !IsSome(admitted) {
         Die("direct MIR scalar Result ABI receipt is missing");
     }

@@ -1,0 +1,350 @@
+// The physical ABI row of each type that has one of its own, as the MIR JSON
+// producer writes it. The native MIR owner remains authoritative; the row of a
+// declared struct comes from its declaration.
+
+import "../mir_lower/abi_layout_fact_owner.pgy";
+import "../compiler/abi_layout_target_policy_owner.pgy";
+import "../compiler/runtime_value_representation_owner.pgy";
+import "../lib/json_emit.pgy";
+import "option_abi_layout_contract_owner.pgy";
+
+// The row set mirrors the rows admitted by the current selfhost-c ABI target
+// policy. The pointer-bearing String rows are therefore not universal host
+// defaults: their fixed word layout is valid only after that policy is ready.
+// A type without a row here has the declared dynamic form.
+func SelfMirJsonAbiLayoutField(
+    name: String, offset: Int, size: Int, align: Int
+) -> String {
+    return JsonEmitObject([
+        JsonEmitFieldString("name", name),
+        JsonEmitFieldNumber("offset", ToString(offset)),
+        JsonEmitFieldNumber("size", ToString(size)),
+        JsonEmitFieldNumber("align", ToString(align))
+    ]);
+}
+
+func SelfMirJsonAbiLayoutRow(
+    type_name: String, size: Int, align: Int, fields: Array<String>,
+    runtime_fn: String, inner_c_type: String, representation: Int,
+    discriminant: String, primary_tag: Int, secondary_tag: Int
+) -> String {
+    var discriminant_field: String = "null";
+    var runtime_fn_field: String = "null";
+    if StringLength(discriminant) > 0 {
+        discriminant_field = JsonStringLiteral(discriminant);
+    }
+    if StringLength(runtime_fn) > 0 {
+        runtime_fn_field = JsonStringLiteral(runtime_fn);
+    }
+    return JsonEmitObject([
+        JsonEmitFieldString("type", type_name),
+        JsonEmitFieldNumber("size", ToString(size)),
+        JsonEmitFieldNumber("align", ToString(align)),
+        JsonEmitFieldRaw("fields", JsonEmitArray(fields)),
+        JsonEmitFieldRaw("runtime_fn", runtime_fn_field),
+        JsonEmitFieldString("inner_c_type", inner_c_type),
+        JsonEmitFieldNumber("representation", ToString(representation)),
+        JsonEmitFieldRaw("discriminant", discriminant_field),
+        JsonEmitFieldNumber("primary_tag", ToString(primary_tag)),
+        JsonEmitFieldNumber("secondary_tag", ToString(secondary_tag)),
+        JsonEmitFieldRaw("niche_none_pattern", "null")
+    ]);
+}
+
+func SelfMirJsonRuntimeValueAbiLayout(type_name: String) -> String {
+    let representation: CompilerRuntimeValueRepresentation =
+        CompilerRuntimeValueRepresentationFor(type_name);
+    if !representation.valid || representation.type_name != type_name {
+        return "";
+    }
+    var fields: Array<String> = [];
+    var row: Int = 0;
+    while row < ArrayLength(representation.field_names) {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField(
+            representation.field_names[row],
+            representation.field_offsets[row],
+            representation.field_sizes[row],
+            representation.field_aligns[row]
+        ));
+        row = row + 1;
+    }
+    return SelfMirJsonAbiLayoutRow(
+        representation.type_name, representation.size, representation.align,
+        fields, representation.runtime_fn, representation.inner_c_type,
+        representation.representation, "", 0, 0
+    );
+}
+
+func SelfMirJsonStaticAbiLayout(type_name: String) -> String {
+    if !CompilerAbiLayoutTargetPolicyReady() {
+        return "";
+    }
+    let runtime_value_layout: String =
+        SelfMirJsonRuntimeValueAbiLayout(type_name);
+    if runtime_value_layout != "" { return runtime_value_layout; }
+    var fields: Array<String> = [];
+    if type_name == "Slot<Int>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("value", 0, 4, 4));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("occupied", 4, 1, 1));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, 8, 4, fields, "pgy_claim_Int", "int32_t", 0, "", 0, 0
+        );
+    }
+    if type_name == "Slot<Long>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("value", 0, 8, 8));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("occupied", 8, 1, 1));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, 16, 8, fields, "pgy_claim_Long", "int64_t", 0, "", 0, 0
+        );
+    }
+    if type_name == "Slot<Float>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("value", 0, 4, 4));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("occupied", 4, 1, 1));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, 8, 4, fields, "pgy_claim_Float", "float", 0, "", 0, 0
+        );
+    }
+    if type_name == "Slot<Double>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("value", 0, 8, 8));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("occupied", 8, 1, 1));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, 16, 8, fields, "pgy_claim_Double", "double", 0, "", 0, 0
+        );
+    }
+    if type_name == "Slot<Bool>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("value", 0, 1, 1));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("occupied", 1, 1, 1));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, 2, 1, fields, "pgy_claim_Bool", "bool", 0, "", 0, 0
+        );
+    }
+    if type_name == "Slot<String>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("value", 0, 8, 8));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("occupied", 8, 1, 1));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, 16, 8, fields, "pgy_claim_String", "char*", 0, "", 0, 0
+        );
+    }
+    if type_name == "DeviceSlot<Int>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("value", 0, 4, 4));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("claimed", 4, 1, 1));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, 8, 4, fields, "pgy_claim_device_Int", "int32_t", 0, "", 0, 0
+        );
+    }
+    if type_name == "DeviceSlot<Long>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("value", 0, 8, 8));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("claimed", 8, 1, 1));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, 16, 8, fields, "pgy_claim_device_Long", "int64_t", 0, "", 0, 0
+        );
+    }
+    if type_name == "DeviceSlot<Float>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("value", 0, 4, 4));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("claimed", 4, 1, 1));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, 8, 4, fields, "pgy_claim_device_Float", "float", 0, "", 0, 0
+        );
+    }
+    if type_name == "DeviceSlot<Double>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("value", 0, 8, 8));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("claimed", 8, 1, 1));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, 16, 8, fields, "pgy_claim_device_Double", "double", 0, "", 0, 0
+        );
+    }
+    if type_name == "DeviceSlot<Bool>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("value", 0, 1, 1));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("claimed", 1, 1, 1));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, 2, 1, fields, "pgy_claim_device_Bool", "bool", 0, "", 0, 0
+        );
+    }
+    if type_name == "DeviceSlot<String>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("value", 0, 8, 8));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("claimed", 8, 1, 1));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, 16, 8, fields, "pgy_claim_device_String", "char*", 0, "", 0, 0
+        );
+    }
+    if type_name == "SecureSlot<Int>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("value", 0, 4, 4));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("occupied", 4, 1, 1));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("token", 8, 8, 8));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, 24, 8, fields, "pgy_claim_secure_Int", "int32_t", 0, "", 0, 0
+        );
+    }
+    if type_name == "SecureSlot<Long>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("value", 0, 8, 8));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("occupied", 8, 1, 1));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("token", 16, 8, 8));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, 24, 8, fields, "pgy_claim_secure_Long", "int64_t", 0, "", 0, 0
+        );
+    }
+    if type_name == "SecureSlot<Float>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("value", 0, 4, 4));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("occupied", 4, 1, 1));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("token", 8, 8, 8));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, 16, 8, fields, "pgy_claim_secure_Float", "float", 0, "", 0, 0
+        );
+    }
+    if type_name == "SecureSlot<Double>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("value", 0, 8, 8));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("occupied", 8, 1, 1));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("token", 16, 8, 8));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, 24, 8, fields, "pgy_claim_secure_Double", "double", 0, "", 0, 0
+        );
+    }
+    if type_name == "SecureSlot<Bool>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("value", 0, 1, 1));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("occupied", 1, 1, 1));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("token", 8, 8, 8));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, 16, 8, fields, "pgy_claim_secure_Bool", "bool", 0, "", 0, 0
+        );
+    }
+    if type_name == "SecureSlot<String>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("value", 0, 8, 8));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("occupied", 8, 1, 1));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("token", 16, 8, 8));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, 24, 8, fields, "pgy_claim_secure_String", "char*", 0, "", 0, 0
+        );
+    }
+    if type_name == "Option<Int>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField(SelfMirOptionAbiTagFieldName(), 0, SelfMirOptionAbiTagSize(), SelfMirOptionAbiTagAlign()));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField(SelfMirOptionAbiValueFieldName(), SelfMirOptionAbiValueOffset(SelfMirOptionIntAbiValueAlign()), SelfMirOptionIntAbiValueSize(), SelfMirOptionIntAbiValueAlign()));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, SelfMirOptionAbiSize(SelfMirOptionIntAbiValueSize(), SelfMirOptionIntAbiValueAlign()), SelfMirOptionAbiAlign(SelfMirOptionIntAbiValueAlign()), fields, SelfMirOptionIntAbiRuntimeFunction(), SelfMirOptionIntAbiInnerCType(), SelfMirOptionAbiRepresentation(), SelfMirOptionAbiDiscriminant(), SelfMirOptionAbiSomeTag(), SelfMirOptionAbiNoneTag()
+        );
+    }
+    if type_name == "Option<Long>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField(SelfMirOptionAbiTagFieldName(), 0, SelfMirOptionAbiTagSize(), SelfMirOptionAbiTagAlign()));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField(SelfMirOptionAbiValueFieldName(), SelfMirOptionAbiValueOffset(8), 8, 8));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, SelfMirOptionAbiSize(8, 8), SelfMirOptionAbiAlign(8), fields, "pgy_option_some_Long", "int64_t", SelfMirOptionAbiRepresentation(), SelfMirOptionAbiDiscriminant(), SelfMirOptionAbiSomeTag(), SelfMirOptionAbiNoneTag()
+        );
+    }
+    if type_name == "Option<Float>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField(SelfMirOptionAbiTagFieldName(), 0, SelfMirOptionAbiTagSize(), SelfMirOptionAbiTagAlign()));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField(SelfMirOptionAbiValueFieldName(), SelfMirOptionAbiValueOffset(4), 4, 4));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, SelfMirOptionAbiSize(4, 4), SelfMirOptionAbiAlign(4), fields, "pgy_option_some_Float", "float", SelfMirOptionAbiRepresentation(), SelfMirOptionAbiDiscriminant(), SelfMirOptionAbiSomeTag(), SelfMirOptionAbiNoneTag()
+        );
+    }
+    if type_name == "Option<Double>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField(SelfMirOptionAbiTagFieldName(), 0, SelfMirOptionAbiTagSize(), SelfMirOptionAbiTagAlign()));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField(SelfMirOptionAbiValueFieldName(), SelfMirOptionAbiValueOffset(8), 8, 8));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, SelfMirOptionAbiSize(8, 8), SelfMirOptionAbiAlign(8), fields, "pgy_option_some_Double", "double", SelfMirOptionAbiRepresentation(), SelfMirOptionAbiDiscriminant(), SelfMirOptionAbiSomeTag(), SelfMirOptionAbiNoneTag()
+        );
+    }
+    if type_name == "Option<Bool>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField(SelfMirOptionAbiTagFieldName(), 0, SelfMirOptionAbiTagSize(), SelfMirOptionAbiTagAlign()));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField(SelfMirOptionAbiValueFieldName(), SelfMirOptionAbiValueOffset(1), 1, 1));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, SelfMirOptionAbiSize(1, 1), SelfMirOptionAbiAlign(1), fields, "pgy_option_some_Bool", "bool", SelfMirOptionAbiRepresentation(), SelfMirOptionAbiDiscriminant(), SelfMirOptionAbiSomeTag(), SelfMirOptionAbiNoneTag()
+        );
+    }
+    if type_name == "Option<String>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField(SelfMirOptionAbiTagFieldName(), 0, SelfMirOptionAbiTagSize(), SelfMirOptionAbiTagAlign()));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField(SelfMirOptionAbiValueFieldName(), SelfMirOptionAbiValueOffset(8), 8, 8));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, SelfMirOptionAbiSize(8, 8), SelfMirOptionAbiAlign(8), fields, "pgy_option_some_String", "char*", SelfMirOptionAbiRepresentation(), SelfMirOptionAbiDiscriminant(), SelfMirOptionAbiSomeTag(), SelfMirOptionAbiNoneTag()
+        );
+    }
+    if type_name == "Result<Int>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("tag", 0, 4, 4));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("ok", 4, 4, 4));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("err", 8, 8, 8));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, 16, 8, fields, "pgy_result_ok_Int", "int32_t", 1, "tag", 0, 1
+        );
+    }
+    if type_name == "Result<Bool>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("tag", 0, 4, 4));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("ok", 4, 1, 1));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("err", 8, 8, 8));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, 16, 8, fields, "pgy_result_ok_Bool", "bool", 1, "tag", 0, 1
+        );
+    }
+    if type_name == "Result<String>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("tag", 0, 4, 4));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("ok", 8, 8, 8));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("err", 8, 8, 8));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, 16, 8, fields, "pgy_result_ok_String", "char*", 1, "tag", 0, 1
+        );
+    }
+    if type_name == "Array<Int>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("data", 0, 8, 8));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("length", 8, 8, 8));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("capacity", 16, 8, 8));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("allocator", 24, 8, 8));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, 32, 8, fields, "pgy_array_new_Int", "int32_t", 0, "", 0, 0
+        );
+    }
+    if type_name == "Array<String>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("data", 0, 8, 8));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("length", 8, 8, 8));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("capacity", 16, 8, 8));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("allocator", 24, 8, 8));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, 32, 8, fields, "pgy_array_new_String", "char*", 0, "", 0, 0
+        );
+    }
+    if type_name == "Array<Long>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("data", 0, 8, 8));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("length", 8, 8, 8));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("capacity", 16, 8, 8));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("allocator", 24, 8, 8));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, 32, 8, fields, "pgy_array_new_Long", "int64_t", 0, "", 0, 0
+        );
+    }
+    if type_name == "Array<Float>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("data", 0, 8, 8));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("length", 8, 8, 8));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("capacity", 16, 8, 8));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("allocator", 24, 8, 8));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, 32, 8, fields, "pgy_array_new_Float", "float", 0, "", 0, 0
+        );
+    }
+    if type_name == "Array<Double>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("data", 0, 8, 8));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("length", 8, 8, 8));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("capacity", 16, 8, 8));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("allocator", 24, 8, 8));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, 32, 8, fields, "pgy_array_new_Double", "double", 0, "", 0, 0
+        );
+    }
+    if type_name == "Array<Bool>" {
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("data", 0, 8, 8));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("length", 8, 8, 8));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("capacity", 16, 8, 8));
+        ArrayPush(fields, SelfMirJsonAbiLayoutField("allocator", 24, 8, 8));
+        return SelfMirJsonAbiLayoutRow(
+            type_name, 32, 8, fields, "pgy_array_new_Bool", "bool", 0, "", 0, 0
+        );
+    }
+    return "";
+}
+
+func SelfMirJsonAbiLayoutId(layout: String) -> String {
+    let layout_extent: Int = StringLength(layout);
+    if layout_extent == 0 {
+        return "0";
+    }
+    let row: JsonObjectFactTable = JsonObjectFactTableFromBounds(
+        layout, layout_extent, 0, layout_extent
+    );
+    return ToString(MirAbiLayoutIdFromRow(row));
+}

@@ -10,7 +10,7 @@
 // or parameter without its row, or two rows of one slot type that differ,
 // refuse the program: storage is never read from a type spelling.
 import "direct_mir_scalar_program_resource_slot_family_owner.pgy";
-import "direct_mir_scalar_program_parameter_fact_projection_owner.pgy";
+import "../direct_mir_canonical_abi_row_owner.pgy";
 import "../direct_mir_routine_instance_inventory_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_hash_owner.pgy";
 import "../../../mir_lower/abi_layout_admission_fact_owner.pgy";
@@ -172,14 +172,9 @@ func DirectMirScalarProgramResourceSlotAbiFactFromAdmitted(
         while parameter < signature.param_count && fact.valid {
             let type_name: String = signature.parameters.type_names[parameter];
             if DirectMirScalarProgramResourceSlotTypeReady(type_name) {
-                let param: DirectMirRoutineParamFact = DirectMirScalarProgramParamFactAtOrdinal(
-                    admitted.routines, routine_row, parameter);
-                if !DirectMirRoutineParamFactReady(param) || !param.abi_required ||
-                    param.abi_type_name != type_name ||
-                    param.abi_layout_id != MirAbiLayoutIdFromCapture(param.abi) {
-                    return DirectMirScalarProgramResourceSlotAbiFactInvalid();
-                }
-                fact = DirectMirScalarProgramResourceSlotAbiFactWithRow(fact, type_name, param.abi);
+                let formal: MirAbiLayoutRowCapture = DirectMirParameterAbiRow(signature.parameters, parameter);
+                if !formal.valid { return DirectMirScalarProgramResourceSlotAbiFactInvalid(); }
+                fact = DirectMirScalarProgramResourceSlotAbiFactWithRow(fact, type_name, formal);
             }
             parameter = parameter + 1;
         }

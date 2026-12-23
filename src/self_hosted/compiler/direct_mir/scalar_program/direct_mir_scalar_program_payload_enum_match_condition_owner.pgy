@@ -69,10 +69,10 @@ func DirectMirScalarProgramPayloadEnumMatchConditionFromInstruction(
             index.match_binding_origins, global_row, binding);
         if !IsSome(source_row_opt) { return invalid; }
         let source_row: Int = UnwrapOption(source_row_opt);
-        if match_fact.binding_types[binding] !=
+        // The local's type: a generic body's case names a type parameter.
+        if index.source_local_types[source_row] !=
                 enum_fact.variant_param_types[
-                    enum_fact.variant_param_type_starts[variant_row] + binding] ||
-            index.source_local_types[source_row] != match_fact.binding_types[binding] {
+                    enum_fact.variant_param_type_starts[variant_row] + binding] {
             return invalid;
         }
         let identity: String = DirectMirScalarCfgMatchBindingIdentity(instruction.json,

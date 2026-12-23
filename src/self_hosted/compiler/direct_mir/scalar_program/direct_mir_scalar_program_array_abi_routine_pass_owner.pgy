@@ -7,7 +7,7 @@
 import "direct_mir_scalar_program_array_int_value_result_projection_owner.pgy";
 import "direct_mir_scalar_program_array_bool_abi_capture_owner.pgy";
 import "direct_mir_scalar_program_array_string_abi_owner.pgy";
-import "../direct_mir_routine_instance_inventory_owner.pgy";
+import "../direct_mir_routine_instance_input_owner.pgy";
 import "../../../mir_lower/routine_fact_index_owner.pgy";
 import "../../../mir_lower/machine_layer_fact_owner.pgy";
 
@@ -31,21 +31,19 @@ func DirectMirScalarProgramArrayAbiRoutinePassFromAdmitted(
     while routine < ArrayLength(routine_rows) && (!pass.int_scan.refused ||
             !pass.bool_scan.refused || !pass.string_scan.refused) {
         let routine_row: Int = routine_rows[routine];
-        let index: MirRoutineFactIndex = BuildMirRoutineFactIndex(
-            admitted.routines, routine_row);
+        let source: MirRoutineFactIndex = BuildMirRoutineFactIndex(admitted.routines, routine_row);
+        let index: MirRoutineFactIndex = DirectMirRoutineInstanceFactIndex(source,
+            admitted.routines.source_json, admitted.routines.source_json_extent, routine_instances, routine);
         let signature: DirectMirRoutineSignatureFact =
             DirectMirRoutineInstanceSignatureAt(routine_instances, routine);
         let signature_ready: Bool =
             DirectMirRoutineSignatureFactReady(signature);
         pass.int_scan = DirectMirScalarProgramArrayIntValueResultScanRoutine(
-            pass.int_scan, admitted, routine_instances, routine, routine_row,
-            index, signature, signature_ready);
+            pass.int_scan, admitted, routine, index, signature, signature_ready);
         pass.bool_scan = DirectMirScalarProgramArrayBoolAbiScanRoutine(
-            pass.bool_scan, admitted, routine, routine_row, index, signature,
-            signature_ready);
+            pass.bool_scan, admitted, routine, index, signature, signature_ready);
         pass.string_scan = DirectMirScalarProgramArrayStringAbiScanRoutine(
-            pass.string_scan, admitted, routine, routine_row, index, signature,
-            signature_ready);
+            pass.string_scan, admitted, routine, index, signature, signature_ready);
         routine = routine + 1;
     }
     return pass;

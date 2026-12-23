@@ -1,0 +1,11 @@
+// prints one|9|true
+// leaves 32/1
+func Wrap<T>(value: T) -> Array<T> { return [value]; }
+func Main() -> Void {
+    let rows: Array<String> = Wrap("one");
+    Log(rows[0]);
+    let ids: Array<Int> = Wrap(9);
+    Log(ids[0]);
+    let flags: Array<Bool> = Wrap(true);
+    Log(flags[0]);
+}

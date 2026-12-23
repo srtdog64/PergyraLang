@@ -1,0 +1,14 @@
+// prints a=1|n=none|d=1.5
+func Show<T>(o: Option<T>, label: String) -> String {
+    match o {
+        case Some(v): return Concat(label, ToString(v));
+        case None: return Concat(label, "none");
+    }
+}
+func Main() -> Void {
+    let a: Option<Int> = Some(1);
+    let n: Option<Int> = None();
+    let half: Double = 1.5;
+    let d: Option<Double> = Some(half);
+    Log(Show(a, "a=")); Log(Show(n, "n=")); Log(Show(d, "d="));
+}

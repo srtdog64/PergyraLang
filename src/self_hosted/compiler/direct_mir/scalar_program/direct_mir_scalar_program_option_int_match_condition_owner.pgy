@@ -47,7 +47,6 @@ func DirectMirScalarProgramOptionIntMatchConditionFromInstruction(
     if match_fact.variant == "Some" {
         if match_fact.binding_count != 1 ||
             match_fact.binding_type_count != 1 ||
-            match_fact.binding_types[0] != CompilerAbiLayoutIntTypeName() ||
             match_fact.pattern != Concat(match_fact.variant, Concat(
                 "(", Concat(match_fact.bindings[0], ")"))) {
             return invalid;
@@ -63,6 +62,7 @@ func DirectMirScalarProgramOptionIntMatchConditionFromInstruction(
             locals.local_ref_value_ids, identity);
         if binding_local < 0 ||
             binding_local >= ArrayLength(locals.local_names) ||
+            index.source_local_types[source_row] != CompilerAbiLayoutIntTypeName() ||
             locals.local_names[binding_local] != match_fact.bindings[0] ||
             locals.local_ref_syntax_ids[binding_local] != source_row ||
             locals.local_ref_kinds[binding_local] !=

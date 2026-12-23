@@ -1,0 +1,8 @@
+// prints 1|x|1|2
+func Count<T>(item: T) -> Int { return 1; }
+func Main() -> Void {
+    let names: Array<String> = ["x"];
+    Log(Count(names)); Log(names[0]);
+    let ids: Array<Int> = [2];
+    Log(Count(ids)); Log(ids[0]);
+}

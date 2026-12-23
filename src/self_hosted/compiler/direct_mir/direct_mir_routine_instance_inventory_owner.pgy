@@ -2,9 +2,6 @@
 // repeated bodies have distinct closure instance rows, never invented source IDs.
 import "../../semantic/ast_entrypoint_selection_policy_owner.pgy";
 import "direct_mir_routine_instance_signature_owner.pgy";
-import "direct_mir_array_int_abi_fact_owner.pgy";
-import "direct_mir_nominal_abi_row_identity_owner.pgy";
-import "../../mir_lower/abi_layout_admission_fact_owner.pgy";
 import "../../mir_lower/error_owner.pgy";
 
 struct DirectMirRoutineInstanceInventory {
@@ -17,11 +14,6 @@ struct DirectMirRoutineInstanceInventory {
     let generic_calls: MirGenericCallOccurrenceIndex;
     let generic_instances: GenericInstanceClosure;
     let identity_cells: DirectMirIdentityCellFacts;
-    let option_int_abi: DirectMirOptionMatchAbiFact;
-    let array_int_abi: MirAbiLayoutRowCapture;
-    // The program's declared value structs: a generic actual naming one, or
-    // an Array of one, is a struct substitution.
-    let struct_names: Array<String>;
     // The ordinals from 1 grouped by source syntax id, built from the sealed
     // signatures: call_syntax_ids ascending, call_ordinals the ordinal at
     // each position, ascending within a group.
@@ -42,22 +34,14 @@ func DirectMirRoutineInstanceInventoryEmpty(message: String) -> DirectMirRoutine
     let signatures: Array<DirectMirRoutineSignatureFact> = [];
     return DirectMirRoutineInstanceInventory(false, message, 0, rows, rows, signatures,
         MirGenericCallOccurrenceIndexInvalid(), GenericInstanceClosureEmpty(),
-        DirectMirIdentityCellFactsEmpty(), DirectMirOptionMatchAbiFactEmpty(),
-        InvalidMirAbiLayoutRowCapture(), [], [], [], false, 0);
+        DirectMirIdentityCellFactsEmpty(), [], [], false, 0);
 }
 
 func DirectMirRoutineInstanceInventoryDigest(ref inventory: DirectMirRoutineInstanceInventory) -> Int {
     if !inventory.valid { return 0; }
     var hash: Long = DirectMirCfgHashInt(347L, ArrayLength(inventory.source_rows));
     hash = DirectMirCfgHashInt(hash, inventory.identity_cells.digest);
-    hash = DirectMirCfgHashInt(hash, inventory.option_int_abi.digest);
-    hash = DirectMirCfgHashString(hash,
-        DirectMirAbiRowIdentityText(inventory.array_int_abi));
     var row: Int = 0;
-    while row < ArrayLength(inventory.struct_names) {
-        hash = DirectMirCfgHashString(hash, inventory.struct_names[row]); row = row + 1;
-    }
-    row = 0;
     while row < ArrayLength(inventory.source_rows) {
         hash = DirectMirCfgHashInt(hash, inventory.source_rows[row]);
         hash = DirectMirCfgHashInt(hash, inventory.instance_rows[row]);
@@ -87,13 +71,7 @@ func DirectMirRoutineInstanceInventoryReplayReady(ref inventory: DirectMirRoutin
     if !inventory.valid || count < 1 || count != ArrayLength(inventory.instance_rows) ||
         count != ArrayLength(inventory.signatures) || !inventory.generic_calls.valid ||
         !inventory.generic_instances.valid || !DirectMirIdentityCellFactsReady(inventory.identity_cells) ||
-        (!DirectMirScalarProgramOptionIntAbiCanonicalEmpty(inventory.option_int_abi) &&
-         !DirectMirOptionMatchAbiFactReady(inventory.option_int_abi)) || inventory.digest == 0 ||
-        (inventory.array_int_abi.valid &&
-         !DirectMirArrayIntCapturedAbiReady(inventory.array_int_abi)) ||
-        (!inventory.array_int_abi.valid &&
-         DirectMirAbiRowIdentityText(inventory.array_int_abi) != "") ||
-        inventory.digest != DirectMirRoutineInstanceInventoryDigest(inventory) { return false; }
+        inventory.digest == 0 || inventory.digest != DirectMirRoutineInstanceInventoryDigest(inventory) { return false; }
     var row: Int = 0;
     while row < count {
         let signature: DirectMirRoutineSignatureFact = DirectMirRoutineSignatureFactWithDigest(
@@ -123,50 +101,6 @@ func DirectMirRoutineInstanceInventoryReplayReady(ref inventory: DirectMirRoutin
         row = row + 1;
     }
     return true;
-}
-
-func DirectMirRoutineInstanceArrayIntAbiFromProgram(
-    ref routines: MirProgramRoutineIndex
-) -> MirAbiLayoutRowCapture {
-    var current: MirAbiLayoutRowCapture = InvalidMirAbiLayoutRowCapture();
-    var row: Int = 0;
-    while row < ArrayLength(routines.instruction_starts) {
-        if routines.instruction_abi_type_names[row] ==
-                CompilerAbiLayoutArrayIntTypeName() {
-            let capture: MirRoutineInstructionScalarCapture =
-                MirRoutineInstructionScalarCaptureWithin(
-                    routines.source_json, routines.source_json_extent,
-                    routines.instruction_starts[row],
-                    routines.instruction_ends[row]);
-            if !capture.valid {
-                return InvalidMirAbiLayoutRowCapture();
-            }
-            let admitted: Option<MirAbiLayoutRowCapture> =
-                MirCapturedRequiredAbiLayoutRowAdmission(
-                    routines.source_json, routines.source_json_extent,
-                    capture.abi_type_name, capture.abi_type_value_ready,
-                    capture.abi_type_start, capture.abi_type_end,
-                    capture.abi_layout_id_start,
-                    capture.abi_layout_id_end,
-                    capture.abi_layout_required_start,
-                    capture.abi_layout_required_end,
-                    capture.abi_layout_start, capture.abi_layout_end);
-            if !IsSome(admitted) {
-                return InvalidMirAbiLayoutRowCapture();
-            }
-            let next: MirAbiLayoutRowCapture = UnwrapOption(admitted);
-            if !DirectMirArrayIntCapturedAbiReady(next) {
-                return InvalidMirAbiLayoutRowCapture();
-            }
-            if current.valid && DirectMirAbiRowIdentityText(current) !=
-                    DirectMirAbiRowIdentityText(next) {
-                return InvalidMirAbiLayoutRowCapture();
-            }
-            current = next;
-        }
-        row = row + 1;
-    }
-    return current;
 }
 
 func DirectMirRoutineInstanceInventoryFromOwners(
@@ -219,10 +153,6 @@ func DirectMirRoutineInstanceInventoryFromOwners(
     if generic_calls.templates.generic_counts[main] != 0 {
         return DirectMirRoutineInstanceInventoryEmpty("generic routine inventory entrypoint is not closed");
     }
-    let option_int_abi: DirectMirOptionMatchAbiFact =
-        DirectMirRoutineInstanceOptionIntAbiFromProgram(routines);
-    let array_int_abi: MirAbiLayoutRowCapture =
-        DirectMirRoutineInstanceArrayIntAbiFromProgram(routines);
     var sources: Array<Int> = [main];
     var instances: Array<Int> = [-1];
     var signatures: Array<DirectMirRoutineSignatureFact> = [];
@@ -241,21 +171,12 @@ func DirectMirRoutineInstanceInventoryFromOwners(
     var instance: Int = 0;
     while instance < ArrayLength(generic_instances.template_rows) {
         let bound: DirectMirRoutineInstanceSignatureFact = DirectMirRoutineInstanceSignatureFromClosure(
-            routines, generic_calls, generic_instances, instance,
-            identity_cells, option_int_abi, array_int_abi);
+            routines, generic_calls, generic_instances, instance, identity_cells);
         if !bound.valid { return DirectMirRoutineInstanceInventoryEmpty(bound.diagnostic); }
         ArrayPush(sources, bound.template_row);
         ArrayPush(instances, instance);
         ArrayPush(signatures, bound.signature);
         instance = instance + 1;
-    }
-    var struct_names: Array<String> = [];
-    var declaration: Int = 0;
-    while declaration < ArrayLength(routines.declarations.names) {
-        if DirectMirRoutineInstanceStructRow(routines, routines.declarations.names[declaration]) == declaration {
-            ArrayPushOwnedString(struct_names, routines.declarations.names[declaration]);
-        }
-        declaration = declaration + 1;
     }
     let call_syntax_ids: Array<Int> = DirectMirRoutineInstanceCallSyntaxIds(signatures);
     var call_ordinals: Array<Int> = [];
@@ -264,12 +185,11 @@ func DirectMirRoutineInstanceInventoryFromOwners(
     }
     let source: DirectMirRoutineInstanceInventory = DirectMirRoutineInstanceInventory(
         true, "", 0, sources, instances, signatures, generic_calls,
-        generic_instances, identity_cells, option_int_abi, array_int_abi, struct_names,
-        [], [], false, 0);
+        generic_instances, identity_cells, [], [], false, 0);
     let result: DirectMirRoutineInstanceInventory = DirectMirRoutineInstanceInventory(
         true, "", DirectMirRoutineInstanceInventoryDigest(source), sources, instances,
         signatures, generic_calls, generic_instances, identity_cells,
-        option_int_abi, array_int_abi, struct_names, call_syntax_ids, call_ordinals,
+        call_syntax_ids, call_ordinals,
         routines.verify_sealed_reads, 0);
     if !DirectMirRoutineInstanceInventoryReplayReady(result) {
         return DirectMirRoutineInstanceInventoryEmpty("generic routine inventory signature or identity did not seal");
@@ -277,8 +197,7 @@ func DirectMirRoutineInstanceInventoryFromOwners(
     return DirectMirRoutineInstanceInventory(
         true, "", result.digest, result.source_rows, result.instance_rows,
         result.signatures, result.generic_calls, result.generic_instances, result.identity_cells,
-        result.option_int_abi, result.array_int_abi, result.struct_names, result.call_syntax_ids,
-        result.call_ordinals, result.verify_reuse, result.digest);
+        result.call_syntax_ids, result.call_ordinals, result.verify_reuse, result.digest);
 }
 
 // The first position of the ascending `ids` holding at least `id`.

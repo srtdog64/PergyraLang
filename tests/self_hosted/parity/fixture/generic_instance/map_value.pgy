@@ -1,0 +1,6 @@
+// prints 1|0
+func Pass<T>(x: T) -> Int { return 1; }
+func Main() -> Void {
+    let m: HashMap<String, Int> = MapNew();
+    Log(Pass(m)); Log(MapSize(m));
+}

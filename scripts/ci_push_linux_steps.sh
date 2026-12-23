@@ -217,6 +217,7 @@ if [[ "$PGY_CI_PUSH_LINUX_RUN_SELF_HOST_GATES" == "1" ]]; then
     run 'bash tests/self_hosted/parity/ownership/direct_mir_held_storage_release_owner.sh'
     run 'bash tests/self_hosted/parity/ownership/collection_copy_landing_execution_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_generic_struct_instance_owner.sh'
+    run 'bash tests/self_hosted/parity/direct_mir/direct_mir_generic_instance_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_receiver_field_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_subject_clone_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_cell_state_owner.sh'

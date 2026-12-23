@@ -1,0 +1,7 @@
+// prints 4
+enum Shape { Dot, Line(Int) }
+func Same<T>(x: T) -> T { return x; }
+func Main() -> Void {
+    let s: Shape = Same(Line(4));
+    match s { case Dot: Log("dot"); case Line(n): Log(n); }
+}

@@ -1,61 +1,94 @@
-// Layout rows of the Option<Bool>, Result<Int> and Result<Bool> values a
-// routine takes. A program can name such a type at a parameter only.
+// Layout rows of the wrapper values a routine takes. A program can name such
+// a type at a parameter only.
+import "../direct_mir_canonical_abi_row_owner.pgy";
+import "../direct_mir_option_match_abi_capture_owner.pgy";
+import "../direct_mir_option_string_abi_capture_owner.pgy";
 import "../direct_mir_option_bool_abi_capture_owner.pgy";
-import "../direct_mir_routine_param_fact_owner.pgy";
 import "../direct_mir_scalar_result_abi_owner.pgy";
-import "direct_mir_scalar_program_parameter_fact_projection_owner.pgy";
 
-func DirectMirScalarProgramWrapperParameterReady(
-    ref parameter: DirectMirRoutineParamFact
-) -> Bool {
-    return DirectMirRoutineParamFactReady(parameter) &&
-        parameter.carriage == "value" && parameter.resource == "none" &&
-        parameter.pass_shape == "direct" && parameter.abi_required;
+func DirectMirScalarProgramWrapperParameterAbi(
+    ref parameters: DirectMirRoutineParameterSetFact, ordinal: Int
+) -> MirAbiLayoutRowCapture {
+    let row: MirAbiLayoutRowCapture = DirectMirParameterAbiRow(parameters, ordinal);
+    if !row.valid || parameters.carriages[ordinal] != "value" || parameters.resources[ordinal] != "none" ||
+        parameters.pass_shapes[ordinal] != "direct" {
+        Die("direct MIR scalar program " + parameters.type_names[ordinal] + " parameter ABI is invalid");
+    }
+    return row;
 }
 
-func DirectMirScalarProgramOptionBoolAbiFromRoutineParameters(
-    current: DirectMirOptionMatchAbiFact, ref routines: MirProgramRoutineIndex,
-    routine_row: Int, param_count: Int
+// Every row of one Option type in a program is the same row.
+func DirectMirScalarProgramOptionAbiJoined(
+    current: DirectMirOptionMatchAbiFact, next: DirectMirOptionMatchAbiFact
+) -> DirectMirOptionMatchAbiFact {
+    if current.valid && (current.layout_id != next.layout_id || current.digest != next.digest) {
+        Die("direct MIR scalar program " + next.type_name + " ABI owners disagree");
+    }
+    return next;
+}
+
+func DirectMirScalarProgramOptionIntAbiFromParameters(
+    current: DirectMirOptionMatchAbiFact, ref parameters: DirectMirRoutineParameterSetFact
 ) -> DirectMirOptionMatchAbiFact {
     var ordinal: Int = 0;
-    while ordinal < param_count {
-        let parameter: DirectMirRoutineParamFact = DirectMirScalarProgramParamFactAtOrdinal(routines, routine_row, ordinal);
+    while ordinal < ArrayLength(parameters.type_names) {
+        if parameters.type_names[ordinal] == CompilerAbiLayoutOptionIntTypeName() {
+            let row: MirAbiLayoutRowCapture = DirectMirScalarProgramWrapperParameterAbi(parameters, ordinal);
+            let next: DirectMirOptionMatchAbiFact = DirectMirOptionMatchAbiFactFromCapture(row);
+            current = DirectMirScalarProgramOptionAbiJoined(current, next);
+        }
         ordinal = ordinal + 1;
-        if parameter.type_name != CompilerAbiLayoutOptionBoolTypeName() { continue; }
-        if !DirectMirScalarProgramWrapperParameterReady(parameter) {
-            Die("direct MIR scalar program Option<Bool> parameter ABI is invalid");
-        }
-        let abi_capture: MirAbiLayoutRowCapture = parameter.abi;
-        let next: DirectMirOptionMatchAbiFact = DirectMirOptionBoolAbiFactFromCapture(abi_capture);
-        if current.valid && (current.layout_id != next.layout_id || current.digest != next.digest) {
-            Die("direct MIR scalar program Option<Bool> ABI owners disagree");
-        }
-        current = next;
     }
     return current;
 }
 
-func DirectMirScalarProgramResultAbiFromRoutineParameters(
-    current: DirectMirScalarResultAbiSet, ref routines: MirProgramRoutineIndex,
-    routine_row: Int, param_count: Int
+func DirectMirScalarProgramOptionStringAbiFromParameters(
+    current: DirectMirOptionMatchAbiFact, ref parameters: DirectMirRoutineParameterSetFact
+) -> DirectMirOptionMatchAbiFact {
+    var ordinal: Int = 0;
+    while ordinal < ArrayLength(parameters.type_names) {
+        if parameters.type_names[ordinal] == CompilerAbiLayoutOptionStringTypeName() {
+            let row: MirAbiLayoutRowCapture = DirectMirScalarProgramWrapperParameterAbi(parameters, ordinal);
+            let next: DirectMirOptionMatchAbiFact = DirectMirOptionStringAbiFactFromCapture(row);
+            current = DirectMirScalarProgramOptionAbiJoined(current, next);
+        }
+        ordinal = ordinal + 1;
+    }
+    return current;
+}
+
+func DirectMirScalarProgramOptionBoolAbiFromParameters(
+    current: DirectMirOptionMatchAbiFact, ref parameters: DirectMirRoutineParameterSetFact
+) -> DirectMirOptionMatchAbiFact {
+    var ordinal: Int = 0;
+    while ordinal < ArrayLength(parameters.type_names) {
+        if parameters.type_names[ordinal] == CompilerAbiLayoutOptionBoolTypeName() {
+            let row: MirAbiLayoutRowCapture = DirectMirScalarProgramWrapperParameterAbi(parameters, ordinal);
+            let next: DirectMirOptionMatchAbiFact = DirectMirOptionBoolAbiFactFromCapture(row);
+            current = DirectMirScalarProgramOptionAbiJoined(current, next);
+        }
+        ordinal = ordinal + 1;
+    }
+    return current;
+}
+
+func DirectMirScalarProgramResultAbiFromParameters(
+    current: DirectMirScalarResultAbiSet, ref parameters: DirectMirRoutineParameterSetFact
 ) -> DirectMirScalarResultAbiSet {
     var ordinal: Int = 0;
-    while ordinal < param_count {
-        let parameter: DirectMirRoutineParamFact = DirectMirScalarProgramParamFactAtOrdinal(routines, routine_row, ordinal);
+    while ordinal < ArrayLength(parameters.type_names) {
+        let runtime: ResultRuntimeFact = DirectMirScalarResultAbiRuntimeForType(parameters.type_names[ordinal]);
+        if runtime.ok {
+            let row: MirAbiLayoutRowCapture = DirectMirScalarProgramWrapperParameterAbi(parameters, ordinal);
+            let next: DirectMirScalarResultAbiFact = DirectMirScalarResultAbiFactFromCapture(row);
+            if !DirectMirScalarResultAbiFactsAgree(current, runtime, next) {
+                Die("direct MIR scalar Result parameter ABI owners disagree");
+            }
+            if runtime.payload_type == CompilerAbiLayoutIntTypeName() {
+                current = DirectMirScalarResultAbiSet(next, current.result_bool);
+            } else { current = DirectMirScalarResultAbiSet(current.result_int, next); }
+        }
         ordinal = ordinal + 1;
-        let runtime: ResultRuntimeFact = DirectMirScalarResultAbiRuntimeForType(parameter.type_name);
-        if !runtime.ok { continue; }
-        if !DirectMirScalarProgramWrapperParameterReady(parameter) {
-            Die("direct MIR scalar Result parameter ABI is invalid");
-        }
-        let abi_capture: MirAbiLayoutRowCapture = parameter.abi;
-        let next: DirectMirScalarResultAbiFact = DirectMirScalarResultAbiFactFromCapture(abi_capture);
-        if !DirectMirScalarResultAbiFactsAgree(current, runtime, next) {
-            Die("direct MIR scalar Result parameter ABI owners disagree");
-        }
-        if runtime.payload_type == CompilerAbiLayoutIntTypeName() {
-            current = DirectMirScalarResultAbiSet(next, current.result_bool);
-        } else { current = DirectMirScalarResultAbiSet(current.result_int, next); }
     }
     return current;
 }

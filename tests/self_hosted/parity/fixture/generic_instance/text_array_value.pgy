@@ -1,0 +1,10 @@
+// prints 2|b|1|true|3|3
+func Count<T>(rows: Array<T>) -> Int { return ArrayLength(rows); }
+func Main() -> Void {
+    let names: Array<String> = ["a", "b"];
+    Log(Count(names)); Log(names[1]);
+    let flags: Array<Bool> = [true];
+    Log(Count(flags)); Log(flags[0]);
+    let ids: Array<Int> = [1, 2, 3];
+    Log(Count(ids)); Log(ids[2]);
+}

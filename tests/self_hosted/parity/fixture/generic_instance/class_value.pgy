@@ -1,0 +1,7 @@
+// prints 6
+class Box { let value: Int; }
+func Same<T>(x: T) -> T { return x; }
+func Main() -> Void {
+    let b: Box = Same(Box(6));
+    Log(b.value);
+}

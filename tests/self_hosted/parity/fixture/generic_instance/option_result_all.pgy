@@ -1,0 +1,8 @@
+// prints 3|t|true
+func Hold<T>(x: T) -> Option<T> { return Some(x); }
+func Main() -> Void {
+    let a: Option<Int> = Hold(3);
+    let b: Option<String> = Hold("t");
+    let c: Option<Bool> = Hold(true);
+    Log(UnwrapOption(a)); Log(UnwrapOption(b)); Log(UnwrapOption(c));
+}

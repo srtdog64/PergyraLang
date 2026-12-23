@@ -1,0 +1,48 @@
+// The ABI row the MIR producer writes for a type. A generic template names its
+// type parameters, so its MIR has no row where an instance names a type that
+// has one; the instance takes the row from the producer's table.
+
+import "../../mir/abi_layout_static_row_owner.pgy";
+import "../../mir_lower/abi_layout_admission_fact_owner.pgy";
+import "direct_mir_instruction_abi_absence_owner.pgy";
+import "direct_mir_routine_parameter_set_fact_owner.pgy";
+
+func DirectMirCanonicalAbiRow(type_name: String) -> MirAbiLayoutRowCapture {
+    let row: String = SelfMirJsonStaticAbiLayout(type_name);
+    let extent: Int = StringLength(row);
+    if extent == 0 { return InvalidMirAbiLayoutRowCapture(); }
+    return MirAbiLayoutRowCaptureWithin(row, extent, 0, extent);
+}
+
+// The row of a formal parameter: the canonical row of its type when the
+// admitted parameter carries exactly that row, else an invalid row.
+func DirectMirParameterAbiRow(
+    ref parameters: DirectMirRoutineParameterSetFact, ordinal: Int
+) -> MirAbiLayoutRowCapture {
+    let row: MirAbiLayoutRowCapture = DirectMirCanonicalAbiRow(parameters.type_names[ordinal]);
+    if !row.valid || !parameters.abi_required[ordinal] ||
+        parameters.abi_row_keys[ordinal] != DirectMirAbiRowIdentityText(row) {
+        return InvalidMirAbiLayoutRowCapture();
+    }
+    return row;
+}
+
+// The row of an instruction's value. An instance's instruction that names a
+// type parameter takes the canonical row of the type it stands for; every
+// other instruction must carry its row.
+func DirectMirInstructionAbiRow(
+    json: String, json_extent: Int, ref capture: MirRoutineInstructionScalarCapture
+) -> Option<MirAbiLayoutRowCapture> {
+    if DirectMirInstructionHasProjectedNoPhysicalAbi(
+            json, json_extent, capture, capture.abi_type_name) {
+        let row: MirAbiLayoutRowCapture = DirectMirCanonicalAbiRow(capture.abi_type_name);
+        if !row.valid { return None; }
+        return Some(row);
+    }
+    return MirCapturedRequiredAbiLayoutRowAdmission(
+        json, json_extent, capture.abi_type_name, capture.abi_type_value_ready,
+        capture.abi_type_start, capture.abi_type_end,
+        capture.abi_layout_id_start, capture.abi_layout_id_end,
+        capture.abi_layout_required_start, capture.abi_layout_required_end,
+        capture.abi_layout_start, capture.abi_layout_end);
+}

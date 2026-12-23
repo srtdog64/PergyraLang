@@ -90,10 +90,10 @@ func DirectMirScalarCfgProgramAppendRoutine(
             option_string_abi, option_bool_abi, result_abi, logical_record,
             referenced_enum, refusal);
     }
-    option_int_abi = DirectMirScalarProgramOptionIntAbiFromRoutineParameters(option_int_abi, admitted.routines, routine_row, signature.param_count);
-    option_string_abi = DirectMirScalarProgramOptionStringAbiFromRoutineParameters(option_string_abi, admitted.routines, routine_row, signature.param_count);
-    option_bool_abi = DirectMirScalarProgramOptionBoolAbiFromRoutineParameters(option_bool_abi, admitted.routines, routine_row, signature.param_count);
-    result_abi = DirectMirScalarProgramResultAbiFromRoutineParameters(result_abi, admitted.routines, routine_row, signature.param_count);
+    option_int_abi = DirectMirScalarProgramOptionIntAbiFromParameters(option_int_abi, signature.parameters);
+    option_string_abi = DirectMirScalarProgramOptionStringAbiFromParameters(option_string_abi, signature.parameters);
+    option_bool_abi = DirectMirScalarProgramOptionBoolAbiFromParameters(option_bool_abi, signature.parameters);
+    result_abi = DirectMirScalarProgramResultAbiFromParameters(result_abi, signature.parameters);
     let locals: DirectMirScalarCfgLocalRefPlan =
         DirectMirScalarCfgLocalRefPlanFromOwners(
             admitted, input.index, input.use_facts, input.wire, input.ranges,

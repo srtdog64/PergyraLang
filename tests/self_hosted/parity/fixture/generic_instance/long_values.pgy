@@ -1,0 +1,9 @@
+// prints 5000000000|true
+func Same<T>(x: T) -> T { return x; }
+func Wrap<T>(x: T) -> Option<T> { return Some(x); }
+func Main() -> Void {
+    let big: Long = 5000000000L;
+    Log(Same(big));
+    let o: Option<Long> = Wrap(big);
+    Log(IsSome(o));
+}

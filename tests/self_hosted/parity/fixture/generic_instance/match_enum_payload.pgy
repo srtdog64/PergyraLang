@@ -1,0 +1,10 @@
+// prints 3|three|1|dot
+enum Shape { Dot, Line(Int, String) }
+func Second<T>(s: Shape, other: T) -> T {
+    match s {
+        case Dot: return other;
+        case Line(n, text): Log(n); Log(text);
+    }
+    return other;
+}
+func Main() -> Void { Log(Second(Line(3, "three"), 1)); Log(Second(Dot, "dot")); }

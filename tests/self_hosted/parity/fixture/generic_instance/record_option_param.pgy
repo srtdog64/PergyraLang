@@ -1,0 +1,7 @@
+// prints true
+struct Card { name: String; value: Int; }
+func Has<T>(o: Option<T>) -> Bool { return IsSome(o); }
+func Main() -> Void {
+    let h: Option<Card> = Some(Card("ace", 9));
+    Log(Has(h));
+}

@@ -31,7 +31,10 @@ func DirectMirScalarProgramRecordAbiInstructionMatches(
             capture.abi_layout_id_start, capture.abi_layout_id_end,
             capture.abi_layout_required_start, capture.abi_layout_required_end,
             capture.abi_layout_start, capture.abi_layout_end);
-    if !IsSome(physical) { return false; }
+    if !IsSome(physical) {
+        return DirectMirInstructionHasProjectedNoPhysicalAbi(
+            json, json_extent, capture, capture.abi_type_name);
+    }
     let captured: MirAbiLayoutRowCapture = UnwrapOption(physical);
     return MirAbiLayoutIdFromCapture(captured) == fact.layout_ids[row] &&
         DirectMirAbiRowIdentityText(captured) == fact.row_keys[row];

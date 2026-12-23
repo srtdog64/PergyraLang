@@ -1,7 +1,6 @@
 // One canonical Option<String> layout receipt for expressions and parameters.
 import "../direct_mir_option_string_abi_capture_owner.pgy";
-import "../direct_mir_routine_param_fact_owner.pgy";
-import "direct_mir_scalar_program_parameter_fact_projection_owner.pgy";
+import "../direct_mir_canonical_abi_row_owner.pgy";
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
 import "../../../mir_lower/abi_layout_admission_fact_owner.pgy";
 import "../../../mir_lower/routine_instruction_scalar_capture_owner.pgy";
@@ -26,13 +25,7 @@ func DirectMirScalarProgramOptionStringAbiFromInstruction(
 ) -> DirectMirOptionMatchAbiFact {
     if capture.abi_type_name != CompilerAbiLayoutOptionStringTypeName() { return current; }
     let admitted: Option<MirAbiLayoutRowCapture> =
-        MirCapturedRequiredAbiLayoutRowAdmission(
-            json, json_extent, capture.abi_type_name, capture.abi_type_value_ready,
-            capture.abi_type_start, capture.abi_type_end,
-            capture.abi_layout_id_start, capture.abi_layout_id_end,
-            capture.abi_layout_required_start,
-            capture.abi_layout_required_end,
-            capture.abi_layout_start, capture.abi_layout_end);
+        DirectMirInstructionAbiRow(json, json_extent, capture);
     if !IsSome(admitted) {
         Die("direct MIR scalar program Option<String> ABI receipt is missing");
     }
@@ -42,34 +35,6 @@ func DirectMirScalarProgramOptionStringAbiFromInstruction(
         Die("direct MIR scalar program Option<String> ABI owners disagree");
     }
     return next;
-}
-func DirectMirScalarProgramOptionStringAbiFromParameter(
-    current: DirectMirOptionMatchAbiFact, own parameter: DirectMirRoutineParamFact) -> DirectMirOptionMatchAbiFact {
-    if parameter.type_name != CompilerAbiLayoutOptionStringTypeName() { return current; }
-    if !DirectMirRoutineParamFactReady(parameter) ||
-        parameter.carriage != "value" || parameter.resource != "none" ||
-        parameter.pass_shape != "direct" || !parameter.abi_required {
-        Die("direct MIR scalar program Option<String> parameter ABI is invalid");
-    }
-    let abi_capture: MirAbiLayoutRowCapture = parameter.abi;
-    let next: DirectMirOptionMatchAbiFact = DirectMirOptionStringAbiFactFromCapture(abi_capture);
-    if current.valid && (current.layout_id != next.layout_id || current.digest != next.digest) {
-        Die("direct MIR scalar program Option<String> ABI owners disagree");
-    }
-    return next;
-}
-func DirectMirScalarProgramOptionStringAbiFromRoutineParameters(
-    current: DirectMirOptionMatchAbiFact, ref routines: MirProgramRoutineIndex,
-    routine_row: Int, param_count: Int
-) -> DirectMirOptionMatchAbiFact {
-    var ordinal: Int = 0;
-    while ordinal < param_count {
-        let parameter: DirectMirRoutineParamFact =
-            DirectMirScalarProgramParamFactAtOrdinal(routines, routine_row, ordinal);
-        current = DirectMirScalarProgramOptionStringAbiFromParameter(current, parameter);
-        ordinal = ordinal + 1;
-    }
-    return current;
 }
 func DirectMirScalarProgramOptionStringAbiCanonicalEmpty(ref fact: DirectMirOptionMatchAbiFact) -> Bool {
     return !fact.valid && fact.digest == 0 && fact.layout_id == 0;

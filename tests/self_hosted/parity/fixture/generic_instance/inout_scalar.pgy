@@ -1,0 +1,6 @@
+// refused MIR generic call occurrences are missing or invalid
+func Put<T>(inout place: T, value: T) -> Void { place = value; }
+func Main() -> Void {
+    var n: Int = 1; Put(n, 5); Log(n);
+    var b: Bool = false; Put(b, true); Log(b);
+}

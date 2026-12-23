@@ -1,0 +1,8 @@
+// prints 2|r
+struct Rows { ids: Array<Int>; name: String; }
+func Same<T>(x: T) -> T { return x; }
+func Main() -> Void {
+    let made: Rows = Rows([1, 2], "r");
+    let back: Rows = Same(made);
+    Log(back.ids[1]); Log(back.name);
+}

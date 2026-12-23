@@ -285,7 +285,7 @@ func SealedProbeCallIndexEmptied(own inventory: DirectMirRoutineInstanceInventor
     return DirectMirRoutineInstanceInventory(inventory.valid, inventory.diagnostic,
         inventory.digest, inventory.source_rows, inventory.instance_rows, inventory.signatures,
         inventory.generic_calls, inventory.generic_instances, inventory.identity_cells,
-        inventory.option_int_abi, inventory.array_int_abi, inventory.struct_names, [], [], verify,
+        [], [], verify,
         inventory.admitted_digest);
 }
 
@@ -340,17 +340,16 @@ func SealedProbeChangedCells(own inventory: DirectMirRoutineInstanceInventory,
         inventory.identity_cells.field_kinds, inventory.identity_cells.field_defaults, seal, verify);
 }
 
-// The inventory with a struct name its digest does not cover.
+// The inventory with a changed instance row its digest does not cover.
 func SealedProbeChangedInventory(own inventory: DirectMirRoutineInstanceInventory,
     sealed: Bool, verify: Bool) -> DirectMirRoutineInstanceInventory {
-    var struct_names: Array<String> = Clone(inventory.struct_names);
-    ArrayPush(struct_names, "SealedProbeStruct");
+    var instance_rows: Array<Int> = Clone(inventory.instance_rows);
+    ArraySet(instance_rows, 0, instance_rows[0] + 1);
     var seal: Int = 0;
     if sealed { seal = inventory.admitted_digest; }
     return DirectMirRoutineInstanceInventory(inventory.valid, inventory.diagnostic,
-        inventory.digest, inventory.source_rows, inventory.instance_rows, inventory.signatures,
+        inventory.digest, inventory.source_rows, instance_rows, inventory.signatures,
         inventory.generic_calls, inventory.generic_instances, inventory.identity_cells,
-        inventory.option_int_abi, inventory.array_int_abi, struct_names,
         inventory.call_syntax_ids, inventory.call_ordinals, verify, seal);
 }
 

@@ -1,0 +1,8 @@
+// prints deep
+// leaves 32/1
+func Wrap<T>(value: T) -> Array<T> { return [value]; }
+func Echo<T>(value: T) -> T { return value; }
+func Main() -> Void {
+    let rows: Array<String> = Echo(Wrap("deep"));
+    Log(rows[0]);
+}

@@ -1,0 +1,7 @@
+// prints high
+enum Level { Low, High }
+func Same<T>(x: T) -> T { return x; }
+func Main() -> Void {
+    let l: Level = Same(High);
+    match l { case Low: Log("low"); case High: Log("high"); }
+}
