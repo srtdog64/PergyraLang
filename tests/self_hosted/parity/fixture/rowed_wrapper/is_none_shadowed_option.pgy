@@ -1,0 +1,3 @@
+// prints some|empty
+func IsNone(o: Option<Int>) -> String { if IsSome(o) { return "some"; } return "empty"; }
+func Main() -> Void { Log(IsNone(Some(2))); let n: Option<Int> = None; Log(IsNone(n)); }

@@ -43,7 +43,7 @@ func CodegenUsageBuiltinGroupCalleeCount(group: Int) -> Int {
     if group == CodegenUsageBuiltinGroupArrayMap() { return 1; }
     if group == CodegenUsageBuiltinGroupArrayFilter() { return 1; }
     if group == CodegenUsageBuiltinGroupResult() { return 7; }
-    if group == CodegenUsageBuiltinGroupOption() { return 4; }
+    if group == CodegenUsageBuiltinGroupOption() { return 5; }
     if group == CodegenUsageBuiltinGroupExit() { return 1; }
     if group == CodegenUsageBuiltinGroupArrayCore() { return 9; }
     if group == CodegenUsageBuiltinGroupIo() { return 4; }
@@ -120,6 +120,7 @@ func CodegenUsageBuiltinGroupCalleeAt(group: Int, index: Int) -> String {
     if group == CodegenUsageBuiltinGroupOption() && index == 1 { return "IsSome"; }
     if group == CodegenUsageBuiltinGroupOption() && index == 2 { return "UnwrapOption"; }
     if group == CodegenUsageBuiltinGroupOption() && index == 3 { return "CharFromCode"; }
+    if group == CodegenUsageBuiltinGroupOption() && index == 4 { return "IsNone"; }
     if group == CodegenUsageBuiltinGroupExit() && index == 0 { return "Exit"; }
     if group == CodegenUsageBuiltinGroupArrayCore() {
         if index == 0 { return "ArrayPush"; }

@@ -1,0 +1,2 @@
+// unproduced builtin_arg_type_mismatch
+func Main() -> Void { Log(ToString(IsNone(3))); }

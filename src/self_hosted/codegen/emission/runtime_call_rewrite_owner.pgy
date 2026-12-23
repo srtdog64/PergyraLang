@@ -117,6 +117,8 @@ func RuntimeCallCName(source_name: String) -> Option<String> {
         return Some(CollectionRuntimeCOwnedStringDropFn());
     }
     if source_name == "IsSome" { return Some(OptionResultRuntimeCOptionIsSomeFn()); }
+    // `!` binds tighter than every operator the call can stand beside.
+    if source_name == "IsNone" { return Some(Concat("!", OptionResultRuntimeCOptionIsSomeFn())); }
     if source_name == "CharFromCode" {
         return Some(OptionResultRuntimeCCharFromCodeFn());
     }

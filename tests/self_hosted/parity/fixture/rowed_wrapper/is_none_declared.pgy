@@ -1,0 +1,8 @@
+// prints true|false|true|false|true|false
+struct Page { title: String; n: Int; }
+enum Tone { Red, Green }
+enum Shape { Blank, Line(Int) }
+func Find(n: Int) -> Option<Page> { if n > 1 { return Some(Page("p", n)); } return None; }
+func Paint(n: Int) -> Option<Tone> { if n > 1 { return Some(Green); } return None; }
+func Draw(n: Int) -> Option<Shape> { if n > 1 { return Some(Line(n)); } return None; }
+func Main() -> Void { Log(ToString(IsNone(Find(1)))); Log(ToString(IsNone(Find(2)))); Log(ToString(IsNone(Paint(1)))); Log(ToString(IsNone(Paint(2)))); Log(ToString(IsNone(Draw(1)))); Log(ToString(IsNone(Draw(2)))); }

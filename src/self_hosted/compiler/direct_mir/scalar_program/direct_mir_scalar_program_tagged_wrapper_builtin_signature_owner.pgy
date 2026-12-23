@@ -6,18 +6,23 @@ import "direct_mir_scalar_program_payload_enum_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_referenced_enum_fact_owner.pgy";
 
 func DirectMirScalarProgramTaggedWrapperVariantName(name: String) -> String {
-    if name == "None" { return "None"; }
+    if name == "None" || name == "IsNone" { return "None"; }
     if name == "Some" || name == "IsSome" || name == "UnwrapOption" { return "Some"; }
     if name == "Ok" || name == "IsOk" || name == "Unwrap" || name == "UnwrapOr" { return "Ok"; }
     if name == "Err" || name == "IsErr" || name == "UnwrapErr" { return "Err"; }
     return "";
 }
 
+// The builtins that ask whether a wrapper holds one variant.
+func DirectMirScalarProgramTaggedWrapperQuestion(name: String) -> Bool {
+    return name == "IsSome" || name == "IsNone" || name == "IsOk" || name == "IsErr";
+}
+
 func DirectMirScalarProgramTaggedWrapperExpressionKind(name: String) -> Int {
     if name == "None" || name == "Some" || name == "Ok" || name == "Err" {
         return DirectMirScalarProgramExprPayloadEnumConstructor();
     }
-    if name == "IsSome" || name == "IsOk" || name == "IsErr" { return DirectMirScalarProgramExprTaggedVariantTest(); }
+    if DirectMirScalarProgramTaggedWrapperQuestion(name) { return DirectMirScalarProgramExprTaggedVariantTest(); }
     if name == "UnwrapOr" { return DirectMirScalarProgramExprTaggedVariantPayloadOr(); }
     return DirectMirScalarProgramExprTaggedVariantPayload();
 }
@@ -28,7 +33,7 @@ func DirectMirScalarProgramTaggedWrapperSignatureExpected(name: String) -> Array
     if DirectMirScalarProgramTaggedWrapperVariantName(name) == "" { return []; }
     let kind: String = ToString(DirectMirScalarProgramTaggedWrapperExpressionKind(name));
     if name == "None" { return ["Option<Unknown>", "none", kind]; }
-    if name == "IsSome" || name == "IsOk" || name == "IsErr" { return ["Bool", "Unknown", kind]; }
+    if DirectMirScalarProgramTaggedWrapperQuestion(name) { return ["Bool", "Unknown", kind]; }
     if name == "UnwrapOr" { return ["Unknown", "Unknown|Unknown", kind]; }
     return ["Unknown", "Unknown", kind];
 }

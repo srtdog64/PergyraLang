@@ -1,0 +1,3 @@
+// prints true|false
+subject Box { last: Option<Int>; action Put(n: Int) -> Void { last = Some(n); } action Empty() -> Bool { return IsNone(last); } }
+func Main() -> Void { let b: Box = Box(None); Log(ToString(b.Empty())); b.Put(3); Log(ToString(b.Empty())); }

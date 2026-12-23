@@ -1,0 +1,3 @@
+// prints false|true
+func Missing<T>(o: Option<T>) -> Bool { return IsNone(o); }
+func Main() -> Void { let a: Option<Int> = Some(1); let b: Option<String> = None; Log(ToString(Missing(a))); Log(ToString(Missing(b))); }

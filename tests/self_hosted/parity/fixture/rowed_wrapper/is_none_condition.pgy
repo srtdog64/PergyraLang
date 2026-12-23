@@ -1,0 +1,3 @@
+// prints 6|short|two|true
+func Half(n: Int) -> Option<Int> { if n % 2 != 0 { return None; } return Some(n / 2); }
+func Main() -> Void { var n: Int = 0; while !IsNone(Half(n)) && n < 6 { n = n + 2; } Log(ToString(n)); if IsNone(Half(3)) || UnwrapOption(Half(3)) > 1 { Log("short"); } if !IsNone(Half(4)) && UnwrapOption(Half(4)) == 2 { Log("two"); } let both: Bool = IsNone(Half(1)) == IsSome(Half(2)); Log(ToString(both)); }

@@ -1,0 +1,4 @@
+// prints odd|4
+func Half(n: Int) -> Option<Int> { if n % 2 != 0 { return None; } return Some(n / 2); }
+func Show2(n: Int) -> String { let h: Option<Int> = Half(n); if IsNone(h) { return "odd"; } return ToString(UnwrapOption(h)); }
+func Main() -> Void { Log(Show2(3)); Log(Show2(8)); }

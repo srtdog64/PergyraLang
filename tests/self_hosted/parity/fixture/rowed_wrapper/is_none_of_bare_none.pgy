@@ -1,0 +1,2 @@
+// unproduced option_concrete_type_required
+func Main() -> Void { Log(ToString(IsNone(None))); }

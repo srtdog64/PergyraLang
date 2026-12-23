@@ -1,0 +1,4 @@
+// prints t2|none
+// leaves 3/1
+func Find(n: Int) -> Option<String> { if n > 1 { return Some("t" + ToString(n)); } return None; }
+func Main() -> Void { let t: Option<String> = Find(2); if IsNone(t) { Log("none"); } else { Log(UnwrapOption(t)); } let u: Option<String> = Find(1); if IsNone(u) { Log("none"); } else { Log(UnwrapOption(u)); } }

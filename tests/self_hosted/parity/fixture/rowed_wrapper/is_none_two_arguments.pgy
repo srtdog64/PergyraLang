@@ -1,0 +1,2 @@
+// unproduced call_arity_mismatch
+func Main() -> Void { let a: Option<Int> = Some(1); Log(ToString(IsNone(a, a))); }

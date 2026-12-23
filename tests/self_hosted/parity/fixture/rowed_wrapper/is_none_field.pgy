@@ -1,0 +1,3 @@
+// prints true|false
+struct Row { note: Option<String>; n: Option<Int>; }
+func Main() -> Void { let r: Row = Row(None, Some(3)); Log(ToString(IsNone(r.note))); Log(ToString(IsNone(r.n))); }

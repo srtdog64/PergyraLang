@@ -1,0 +1,3 @@
+// prints 42|86
+func IsNone(n: Int) -> Int { return n + 40; }
+func Main() -> Void { Log(ToString(IsNone(2))); IsNone(1); let k: Int = IsNone(3) * 2; Log(ToString(k)); }

@@ -1,0 +1,3 @@
+// prints false|true
+func Empty(ref o: Option<String>) -> Bool { return IsNone(o); }
+func Main() -> Void { let a: Option<String> = Some("x"); let b: Option<String> = None; Log(ToString(Empty(a))); Log(ToString(Empty(b))); }

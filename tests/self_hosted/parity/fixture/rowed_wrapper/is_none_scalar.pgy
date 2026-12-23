@@ -1,0 +1,2 @@
+// prints false|true|false|true|false|true
+func Main() -> Void { let half: Double = 1.5; let a: Option<Int> = Some(1); let b: Option<Int> = None; let c: Option<String> = Some("x"); let d: Option<Bool> = None; let e: Option<Double> = Some(half); let f: Option<Long> = None; Log(ToString(IsNone(a))); Log(ToString(IsNone(b))); Log(ToString(IsNone(c))); Log(ToString(IsNone(d))); Log(ToString(IsNone(e))); Log(ToString(IsNone(f))); }

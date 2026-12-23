@@ -31,7 +31,6 @@ func SemanticNativePipelineOnlyBuiltinNames() -> Array<String> {
         "HasZoneState",
         "Input",
         "IntoClassical",
-        "IsNone",
         "LogBanner",
         "LogBlock",
         "LogRaw",

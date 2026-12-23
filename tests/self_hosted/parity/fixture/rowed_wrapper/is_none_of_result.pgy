@@ -1,0 +1,3 @@
+// unproduced builtin_arg_type_mismatch
+func F() -> Result<Int> { return Ok(1); }
+func Main() -> Void { Log(ToString(IsNone(F()))); }
