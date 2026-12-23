@@ -1,0 +1,8 @@
+// prints ab|ab|2
+// leaves 8/1
+struct Row { name: String; items: Array<Int>; }
+func Main() -> Void {
+    let t: String = Concat("a", "b");
+    let r: Row = Clone(Row(t, [1, 2]));
+    Log(r.name); Log(t); Log(r.items[1]);
+}

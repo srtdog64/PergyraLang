@@ -1,0 +1,5 @@
+// prints find|r2|2
+// leaves 3/1
+struct Row { name: String; n: Int; }
+func Find(n: Int) -> Option<Row> { Log("find"); if n > 0 { return Some(Row(Concat("r", ToString(n)), n)); } return None; }
+func Main() -> Void { let r: Row = Clone(UnwrapOption(Find(2))); Log(r.name); Log(r.n); }

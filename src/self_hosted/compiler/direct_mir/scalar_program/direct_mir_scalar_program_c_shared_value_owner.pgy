@@ -1,0 +1,87 @@
+// A C value several nodes read. C emits each read as text, so a record value
+// that is not a place is bound to one temporary: the node that holds all of
+// its reads declares the temporary before it evaluates them. Only the copy of
+// a record reads one value more than once.
+import "direct_mir_scalar_program_logical_record_clone_owner.pgy";
+import "direct_mir_scalar_program_expression_consumer_owner.pgy";
+
+func DirectMirScalarProgramCSharedValueName(node: Int) -> String {
+    return Concat("pgy_shared_", ToString(node));
+}
+
+// The last node in [start, end) that reads each node, -1 for none.
+func DirectMirScalarProgramCLastReaders(
+    ref expressions: DirectMirScalarProgramExpressionSet, start: Int, end: Int
+) -> Array<Int> {
+    var readers: Array<Int> = [];
+    var node: Int = start;
+    while node < end {
+        let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(expressions, node);
+        var edge: Int = 0;
+        while edge < operands.count {
+            ArraySet(readers, DirectMirScalarProgramArgumentViewAt(expressions, operands, edge) - start, node);
+            edge = edge + 1;
+        }
+        ArrayPush(readers, -1);
+        node = node + 1;
+    }
+    return readers;
+}
+
+// The first node that holds every read of `node`: no node between the two is
+// read by a later one, so all of them are operands inside it.
+func DirectMirScalarProgramCSharedValueCloser(ref readers: Array<Int>, row: Int) -> Int {
+    var closer: Int = readers[row];
+    var next: Int = row + 1;
+    while next < ArrayLength(readers) && next < closer {
+        if readers[next] > closer { closer = readers[next]; }
+        next = next + 1;
+    }
+    return closer;
+}
+
+// The declaring node of each node in [start, end), -1 for a node that is not
+// bound; no rows when the graph binds none.
+func DirectMirScalarProgramCSharedValueClosers(
+    ref fact: DirectMirScalarProgramLogicalRecordFact,
+    ref expressions: DirectMirScalarProgramExpressionSet, start: Int, end: Int, ref users: Array<Int>
+) -> Array<Int> {
+    var closers: Array<Int> = [];
+    var readers: Array<Int> = [];
+    var node: Int = start;
+    while node < end {
+        var closer: Int = -1;
+        if users[node - start] > 1 && DirectMirScalarProgramLogicalRecordRow(fact, expressions.node_types[node]) >= 0 &&
+            !DirectMirScalarProgramLogicalRecordClonePlace(
+                expressions.node_kinds, expressions.node_lefts, expressions.node_rights, node) {
+            if ArrayLength(readers) == 0 { readers = DirectMirScalarProgramCLastReaders(expressions, start, end); }
+            closer = DirectMirScalarProgramCSharedValueCloser(readers, node - start);
+            if closer <= node { Die("a shared C value has no node that holds its reads"); }
+        }
+        ArrayPush(closers, closer);
+        node = node + 1;
+    }
+    if ArrayLength(readers) == 0 { let none: Array<Int> = []; return none; }
+    return closers;
+}
+
+// What the readers of `node` render: its temporary's name when it is bound,
+// else its text with the temporaries it declares. An earlier temporary may be
+// read by a later one, so the earliest is declared first.
+func DirectMirScalarProgramCSharedValueTake(
+    inout texts: Array<String>, ref closers: Array<Int>, start: Int, node: Int, value: String
+) -> String {
+    if ArrayLength(closers) == 0 { return value; }
+    var text: String = Concat("", value);
+    var row: Int = node - start - 1;
+    while row >= 0 {
+        if closers[row] == node {
+            text = Concat("({ __auto_type ", Concat(DirectMirScalarProgramCSharedValueName(start + row),
+                Concat(" = (", Concat(texts[row], Concat("); ", Concat(text, "; })"))))));
+        }
+        row = row - 1;
+    }
+    ArrayPush(texts, Concat("", text));
+    if closers[node - start] >= 0 { return DirectMirScalarProgramCSharedValueName(node); }
+    return text;
+}

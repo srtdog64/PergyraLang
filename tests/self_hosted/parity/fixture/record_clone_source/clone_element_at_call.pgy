@@ -1,0 +1,9 @@
+// prints at|b1|1|b1
+// leaves 70/3
+struct Row { name: String; n: Int; }
+func At() -> Int { Log("at"); return 1; }
+func Main() -> Void {
+    let rows: Array<Row> = [Row(Concat("a", "0"), 0), Row(Concat("b", "1"), 1)];
+    let r: Row = Clone(rows[At()]);
+    Log(r.name); Log(r.n); Log(rows[1].name);
+}

@@ -1,0 +1,6 @@
+// prints 1|2|r1r23
+// leaves 28/8
+struct Row { name: String; items: Array<Int>; }
+func Make(n: Int) -> Row { Log(n); return Row(Concat("r", ToString(n)), [n]); }
+func Join(a: Row, b: Row) -> String { return a.name + b.name + ToString(ArrayLength(a.items) + b.items[0]); }
+func Main() -> Void { Log(Join(Clone(Make(1)), Clone(Make(2)))); }

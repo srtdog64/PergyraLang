@@ -1,0 +1,6 @@
+// prints make|a4|3|7|4
+// leaves 42/7
+struct Inner { a: String; b: Array<Int>; }
+struct Outer { inner: Inner; k: Int; other: Inner; }
+func Make(n: Int) -> Outer { Log("make"); return Outer(Inner(Concat("a", ToString(n)), [n, 2]), n, Inner("lit", [7])); }
+func Main() -> Void { var o: Outer = Clone(Make(4)); ArrayPush(o.inner.b, 9); Log(o.inner.a); Log(ArrayLength(o.inner.b)); Log(o.other.b[0]); Log(o.k); }

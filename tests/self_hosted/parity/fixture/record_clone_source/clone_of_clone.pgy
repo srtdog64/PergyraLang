@@ -1,0 +1,5 @@
+// prints make|r5|5
+// leaves 14/4
+struct Row { name: String; items: Array<Int>; }
+func Make(n: Int) -> Row { Log("make"); return Row(Concat("r", ToString(n)), [n]); }
+func Main() -> Void { let a: Row = Clone(Clone(Make(5))); Log(a.name); Log(a.items[0]); }

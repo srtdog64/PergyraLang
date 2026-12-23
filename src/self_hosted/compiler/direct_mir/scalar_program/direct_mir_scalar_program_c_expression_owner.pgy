@@ -19,6 +19,7 @@ import "direct_mir_scalar_program_backend_value_result_storage_owner.pgy";
 import "../../../lib/json_emit.pgy";
 import "../direct_mir_identity_cell_projection_owner.pgy";
 import "direct_mir_scalar_program_c_operand_order_owner.pgy";
+import "direct_mir_scalar_program_c_shared_value_owner.pgy";
 func DirectMirScalarProgramCLocalName(row: Int) -> String { return Concat("pgy_local_", ToString(row)); }
 func DirectMirScalarProgramCExpressionValues(
     ref plan: DirectMirScalarCfgGraphPlan, ref expressions: DirectMirScalarProgramExpressionSet, expression_row: Int,
@@ -31,7 +32,8 @@ func DirectMirScalarProgramCExpressionValues(
     let users: Array<Int> = DirectMirExpressionUseCounts(expressions, start, start + count);
     let retire: Array<Int> = DirectMirOwnedExpressionRetiringEdges(plan, expressions, expression_row, users);
     let effects: Array<Bool> = DirectMirScalarProgramCExpressionEffects(expressions, start, start + count);
-    var values: Array<String> = [];
+    let shared_rows: Array<Int> = DirectMirScalarProgramCSharedValueClosers(logical_record, expressions, start, start + count, users);
+    var values: Array<String> = []; var shared_texts: Array<String> = [];
     var node: Int = start;
     while node < start + count {
         let kind: Int = expressions.node_kinds[node];
@@ -67,8 +69,7 @@ func DirectMirScalarProgramCExpressionValues(
             ArrayPush(arguments, argument_value);
             argument = argument + 1;
         }
-        let ordered: DirectMirScalarProgramCOrderedOperands =
-            DirectMirScalarProgramCSequencedOperands(expressions, effects, start, node, ArrayLength(argument_rows), left, right);
+        let ordered: DirectMirScalarProgramCOrderedOperands = DirectMirScalarProgramCSequencedOperands(expressions, effects, start, node, ArrayLength(argument_rows), left, right);
         left = ordered.left; right = ordered.right;
         prelude = Concat(prelude, ordered.prelude);
         var value: String = "";
@@ -153,8 +154,7 @@ func DirectMirScalarProgramCExpressionValues(
             if kind == DirectMirScalarProgramExprLogicalRecordMember() && expressions.node_lefts[node] >= start {
                 record_type = expressions.node_types[expressions.node_lefts[node]];
             }
-            let record_value: Option<String> =
-                DirectMirScalarProgramCLogicalValueExpression(
+            let record_value: Option<String> = DirectMirScalarProgramCLogicalValueExpression(
                     logical_record, target, kind, record_type, left_type,
                     expressions.node_types[node], left, right, arguments,
                     argument_rows, node,
@@ -213,7 +213,7 @@ func DirectMirScalarProgramCExpressionValues(
                 right_value + ", " + ToString(retire[node - start]) + ")";
         }
         if prelude != "" { value = Concat("({ ", Concat(prelude, Concat(DirectMirOwnedCallRetiringCValue(kind, node, expressions.node_types[node], retire[node - start], value), "; })"))); }
-        ArrayPush(values, value);
+        ArrayPush(values, DirectMirScalarProgramCSharedValueTake(shared_texts, shared_rows, start, node, value));
         node = node + 1;
     }
     return values;

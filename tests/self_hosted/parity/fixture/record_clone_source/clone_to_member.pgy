@@ -1,0 +1,15 @@
+// prints e1|2|e1
+// leaves 6/2
+struct Verdict { ok: Bool; code: String; }
+struct Flow { verdict: Verdict; count: Int; }
+func Fail(code: String) -> Verdict { return Verdict(false, code); }
+func Join(inout target: Flow, ref branch: Flow) -> Void {
+    if !branch.verdict.ok { target.verdict = Clone(Fail(branch.verdict.code)); }
+    target.count = target.count + branch.count;
+}
+func Main() -> Void {
+    var f: Flow = Flow(Verdict(true, ""), 0);
+    let g: Flow = Flow(Verdict(false, Concat("e", "1")), 2);
+    Join(f, g);
+    Log(f.verdict.code); Log(f.count); Log(g.verdict.code);
+}

@@ -584,7 +584,7 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
         // its field-by-field copy.
         if kind == DirectMirScalarProgramExprLogicalRecordCloneLowering() {
             if ArrayLength(call_arguments) != 1 ||
-                !DirectMirScalarProgramLogicalRecordClonePlace(kinds, lefts, rights, call_arguments[0]) {
+                !DirectMirScalarProgramLogicalRecordCloneSourceReady(logical_record, kinds, types, lefts, rights, call_arguments[0]) {
                 failed_stage = "record-clone-source"; failed_node = node; break;
             }
             let named: DirectMirScalarProgramBuiltinSignatureFact =

@@ -1,0 +1,6 @@
+// prints r8|9
+// leaves 11/2
+struct Row { name: String; items: Array<Int>; }
+func Make(n: Int) -> Row { return Row(Concat("r", ToString(n)), [n, n + 1]); }
+func Twice(n: Int) -> Row { return Clone(Make(n * 2)); }
+func Main() -> Void { let r: Row = Twice(4); Log(r.name); Log(r.items[1]); }

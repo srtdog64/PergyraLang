@@ -1,0 +1,6 @@
+// prints m|i6|6
+// leaves 3/1
+struct Inner { name: String; n: Int; }
+struct Outer { inner: Inner; k: Int; }
+func Make(n: Int) -> Outer { Log("m"); return Outer(Inner(Concat("i", ToString(n)), n), 2); }
+func Main() -> Void { let i: Inner = Clone(Make(6).inner); Log(i.name); Log(i.n); }

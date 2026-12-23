@@ -1,0 +1,10 @@
+// prints r2|2
+// leaves 226/13
+struct Row { name: String; items: Array<Int>; }
+func Make(n: Int) -> Row { return Row(Concat("r", ToString(n)), [n, n + 1]); }
+func Main() -> Void {
+    var rows: Array<Row> = [];
+    var i: Int = 0;
+    while i < 3 { ArrayPush(rows, Clone(Make(i))); i = i + 1; }
+    Log(rows[2].name); Log(rows[1].items[1]);
+}

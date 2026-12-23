@@ -3571,6 +3571,8 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_call_with_arguments_admission_owner.pgy`
   -- typed ordered-argument direct-call admission. Declared routines and
   callable parameters join their exact ID-owned signature and carriage rows.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_shared_value_owner.pgy`
+  -- the temporary that holds a C value several nodes read.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_cell_operand_owner.pgy`
   -- the operands of an identity cell constructor, shared defaults included.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_empty_constructor_owner.pgy`

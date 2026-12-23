@@ -45,6 +45,7 @@ RECORD_STEMS="default_aggregate_move_reuse_landed_valid default_aggregate_move_l
 # (below) two record elements of a literal and a member path written before
 # it joins a constructor.
 RECORD_STEMS="$RECORD_STEMS one_storage_through_alias_in_two_parts_landed_valid one_storage_in_two_constructor_parts_returned_landed_valid"
+RECORD_STEMS="$RECORD_STEMS default_aggregate_move_cloned_growth_landed_valid"
 for stem in $STEMS $RECORD_STEMS; do cp "$ROOT_DIR/$FIXTURES/$stem.pgy" "$WORK_DIR/$stem.pgy"; done
 # A nested record (a record, an Int, an Array<Int>, a String and an
 # Array<String> inside) landed at a growing callee's argument.
@@ -644,14 +645,9 @@ site = next(row for routine in document["routines"] for block in routine["blocks
 site["expr0_clone_sites"] = [site["expr0_graph"]["root"]]
 open(out, "w", encoding="utf-8").write(json.dumps(document, separators=(",", ":")))
 PY
-# The nested map write reads a map after another name grew it; a record call
-# result is not a place the record Clone may read again.
-for stem in local_copy_map_held_at_field_changed_landed_valid \
-    default_aggregate_move_cloned_growth_landed_valid; do
-    case "$stem" in
-        local_copy_map_held_at_field_changed_landed_valid) expect='storage is reached through a name after its backing was grown' ;;
-        *) expect='stage=record-clone-source' ;;
-    esac
+# The nested map write reads a map after another name grew it.
+for stem in local_copy_map_held_at_field_changed_landed_valid; do
+    expect='storage is reached through a name after its backing was grown'
     cp "$ROOT_DIR/$FIXTURES/$stem.pgy" "$WORK_DIR/$stem.pgy"
     (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$WORK_REL/$stem.pgy" \
         -o "$WORK_REL/$stem.mir.json") >/dev/null 2>"$WORK_DIR/$stem.mir.err" ||

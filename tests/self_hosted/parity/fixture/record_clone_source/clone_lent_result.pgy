@@ -1,0 +1,11 @@
+// prints 3|2|t|t
+// leaves 26/3
+struct Inner { items: Array<Int>; tag: String; }
+struct Outer { inner: Inner; n: Int; }
+func Part(outer: Outer) -> Inner { return outer.inner; }
+func Main() -> Void {
+    let o: Outer = Outer(Inner([1, 2], "t"), 3);
+    var p: Inner = Clone(Part(o));
+    ArrayPush(p.items, 5);
+    Log(ArrayLength(p.items)); Log(ArrayLength(o.inner.items)); Log(p.tag); Log(o.inner.tag);
+}

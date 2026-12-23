@@ -1,0 +1,5 @@
+// prints make|r3|3
+// leaves 3/1
+struct Row { name: String; n: Int; }
+func Make(n: Int) -> Row { Log("make"); return Row(Concat("r", ToString(n)), n); }
+func Main() -> Void { let a: Row = Clone(Make(3)); Log(a.name); Log(a.n); }
