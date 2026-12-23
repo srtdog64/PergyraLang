@@ -10,6 +10,7 @@ import "../ast_enum_fact_owner.pgy";
 import "../ast_local_binding_fact_owner.pgy";
 import "../builtin_shadow_owner.pgy";
 import "../callable_resolution_owner.pgy";
+import "ast_expression_callable_table_owner.pgy";
 import "ast_expression_function_table_fact_owner.pgy";
 import "../nominal_constructor_argument_policy_owner.pgy";
 import "../ast_intent_signature_fact_owner.pgy";

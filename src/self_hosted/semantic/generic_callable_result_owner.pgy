@@ -112,8 +112,8 @@ func SemanticCallableRowIsGeneric(
     ref callables: SemanticCallableNameTable,
     row: Int
 ) -> Bool {
-    return row >= 0 && row < ArrayLength(callables.formal_rows) &&
-        callables.formal_rows[row] != "";
+    return row >= 0 && row < ArrayLength(callables.names) &&
+        MapHas(callables.generic_rows, callables.names[row]);
 }
 
 // `explicit` are the type arguments the call writes, `actuals` the types of
@@ -128,7 +128,8 @@ func SemanticGenericCallableResultType(
 ) -> String {
     let declared: String = Concat("", declared_result);
     if !SemanticCallableRowIsGeneric(callables, row) { return declared; }
-    let formal_row: String = Concat("", callables.formal_rows[row]);
+    let generic: Int = MapGet(callables.generic_rows, callables.names[row]);
+    let formal_row: String = Concat("", callables.generic_formals[generic]);
     let formals: Array<String> = Split(formal_row, "|");
     var bound_formals: Array<Int> = [];
     var bound_types: Array<String> = [];
@@ -140,7 +141,7 @@ func SemanticGenericCallableResultType(
         ArrayPushOwnedString(bound_types, SemanticCanonicalTypeName(given));
         formal = formal + 1;
     }
-    let parameter_row: String = Concat("", callables.parameter_rows[row]);
+    let parameter_row: String = Concat("", callables.generic_parameters[generic]);
     let parameters: SemanticDelimitedRangeFacts =
         SemanticSignatureRangeFactsFromSource(parameter_row);
     let parameter_count: Int = SemanticDelimitedRangeCount(parameters);

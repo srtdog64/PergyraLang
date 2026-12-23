@@ -1,0 +1,48 @@
+// The callable names of a program as one lookup table. A generic callable
+// carries its formals and parameter types, so a call of it can be typed by
+// its arguments.
+import "../ast_signature_fact_owner.pgy";
+import "../callable_resolution_owner.pgy";
+
+// Records the formals and the parameter types of every generic callable the
+// table names. `params` holds one row of parameter types per table row.
+func SemanticAstExpressionGenericCallablesFill(
+    ref signatures: SemanticAstFunctionSignatureFacts,
+    ref params: Array<String>,
+    inout table: SemanticCallableNameTable
+) -> Void {
+    var signature: Int = 0;
+    while signature < SemanticAstFunctionSignatureCount(signatures) {
+        if signatures.generic_counts[signature] > 0 {
+            let declared: String = SemanticCallableCanonicalDeclaredName(
+                signatures.owner_names[signature], signatures.names[signature]);
+            if MapHas(table.exact_first_rows, declared) &&
+                !MapHas(table.generic_rows, declared) {
+                let row: Int = MapGet(table.exact_first_rows, declared);
+                var formals: String = "";
+                var formal: Int = 0;
+                while formal < signatures.generic_counts[signature] {
+                    if formal > 0 { formals = Concat(formals, "|"); }
+                    formals = Concat(formals, signatures.generic_names[
+                        signatures.generic_starts[signature] + formal]);
+                    formal = formal + 1;
+                }
+                MapSet(table.generic_rows, declared, ArrayLength(table.generic_formals));
+                ArrayPushOwnedString(table.generic_formals, formals);
+                ArrayPushOwnedString(table.generic_parameters, params[row]);
+            }
+        }
+        signature = signature + 1;
+    }
+}
+
+// The table of `names`, with what a call of each generic callable needs.
+func SemanticAstExpressionCallableTable(
+    ref signatures: SemanticAstFunctionSignatureFacts,
+    ref names: Array<String>,
+    ref params: Array<String>
+) -> SemanticCallableNameTable {
+    var table: SemanticCallableNameTable = SemanticCallableNameTableFromNames(names);
+    SemanticAstExpressionGenericCallablesFill(signatures, params, table);
+    return table;
+}

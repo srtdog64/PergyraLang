@@ -4,7 +4,6 @@
 // they must not rebuild the same callable universe for each body pass.
 
 import "../callable_resolution_owner.pgy";
-import "../ast_signature_fact_owner.pgy";
 
 struct SemanticAstExpressionFunctionTableFacts {
     ok: Bool;
@@ -31,51 +30,6 @@ func SemanticAstExpressionFunctionTableCallableIndex(
         return None;
     }
     return SemanticCallableIndexInTable(facts.callables, source_name);
-}
-
-// The table of `names`, with the formals and parameter types of each generic
-// callable beside its row.
-func SemanticAstExpressionCallableTable(
-    ref signatures: SemanticAstFunctionSignatureFacts,
-    ref names: Array<String>,
-    ref params: Array<String>
-) -> SemanticCallableNameTable {
-    var formal_rows: Array<String> = [];
-    var parameter_rows: Array<String> = [];
-    var generic_signatures: HashMap<String, Int> = MapNew();
-    var found: Bool = false;
-    var signature: Int = 0;
-    while signature < SemanticAstFunctionSignatureCount(signatures) {
-        if signatures.generic_counts[signature] > 0 {
-            let declared: String = SemanticCallableCanonicalDeclaredName(
-                signatures.owner_names[signature], signatures.names[signature]);
-            if !MapHas(generic_signatures, declared) {
-                MapSet(generic_signatures, declared, signature);
-            }
-            found = true;
-        }
-        signature = signature + 1;
-    }
-    var row: Int = 0;
-    while found && row < ArrayLength(names) {
-        var formals: String = "";
-        var parameters: String = "";
-        if MapHas(generic_signatures, names[row]) {
-            let owner: Int = MapGet(generic_signatures, names[row]);
-            var formal: Int = 0;
-            while formal < signatures.generic_counts[owner] {
-                if formal > 0 { formals = Concat(formals, "|"); }
-                formals = Concat(formals, signatures.generic_names[
-                    signatures.generic_starts[owner] + formal]);
-                formal = formal + 1;
-            }
-            parameters = Concat("", params[row]);
-        }
-        ArrayPushOwnedString(formal_rows, formals);
-        ArrayPushOwnedString(parameter_rows, parameters);
-        row = row + 1;
-    }
-    return SemanticCallableNameTableFromRows(names, formal_rows, parameter_rows);
 }
 
 // Builtins and earlier declarations keep their unqualified callable identity.

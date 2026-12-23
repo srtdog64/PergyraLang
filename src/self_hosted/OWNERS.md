@@ -468,6 +468,8 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   rows a top-level program function takes over in the callable table, and
   the admission refusal for the spellings it may not take; the rows mirror
   `src/semantic/builtin_name_reservation.def` (docs/205 R7).
+- `src/self_hosted/semantic/ast_expression/ast_expression_callable_table_owner.pgy` --
+  builds the callable name table, with the formals of each generic callable.
 - `src/self_hosted/semantic/ast_expression/ast_expression_function_table_fact_owner.pgy` --
   shared immutable callable-table fact for body-analysis consumers; per-pass
   table rebuilding is forbidden.
