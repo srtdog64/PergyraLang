@@ -81,6 +81,7 @@ func SelfMirDeclarationRowsReady(ref rows: SelfMirDeclarationRows) -> Bool {
         !SelfMirDeclarationParallelCount(count, rows.role_impl_counts) ||
         ArrayLength(rows.field_names) != ArrayLength(rows.field_kinds) ||
         ArrayLength(rows.field_names) != ArrayLength(rows.field_types) ||
+        ArrayLength(rows.field_names) != ArrayLength(rows.field_defaults) ||
         ArrayLength(rows.field_names) !=
             ArrayLength(rows.field_source_syntax_ids) ||
         ArrayLength(rows.method_names) != ArrayLength(rows.method_returns) ||

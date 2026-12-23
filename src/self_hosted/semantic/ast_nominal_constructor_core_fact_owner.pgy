@@ -24,6 +24,7 @@ struct SemanticAstNominalConstructorFacts {
     field_names: Array<String>;
     field_kinds: Array<String>;
     field_write_modes: Array<Int>;
+    field_defaults: Array<String>;
     param_type_names: Array<String>;
     role_slot_starts: Array<Int>;
     role_slot_counts: Array<Int>;
@@ -47,6 +48,7 @@ func SemanticAstNominalConstructorFactsFromArtifact(
     var field_names: Array<String> = [];
     var field_kinds: Array<String> = [];
     var field_write_modes: Array<Int> = [];
+    var field_defaults: Array<String> = [];
     var param_types: Array<String> = [];
     var role_slot_starts: Array<Int> = [];
     var role_slot_counts: Array<Int> = [];
@@ -206,6 +208,8 @@ func SemanticAstNominalConstructorFactsFromArtifact(
                         continue;
                     }
                     ArrayPush(field_write_modes, UnwrapOption(field_mode));
+                    let fdef1: Option<String> = TypedAstArenaValueText(artifact.arena, field_id);
+                    if IsSome(fdef1) { ArrayPush(field_defaults, UnwrapOption(fdef1)); } else { ArrayPush(field_defaults, ""); }
                     ArrayPush(field_names, UnwrapOption(field_name_opt));
                     ArrayPush(field_kinds, UnwrapOption(field_kind_opt));
                     var field_type: String = SemanticCanonicalTypeName(
@@ -288,6 +292,8 @@ func SemanticAstNominalConstructorFactsFromArtifact(
                     continue;
                 }
                 ArrayPush(field_write_modes, UnwrapOption(field_mode));
+                let fdef2: Option<String> = TypedAstArenaValueText(artifact.arena, child_id);
+                if IsSome(fdef2) { ArrayPush(field_defaults, UnwrapOption(fdef2)); } else { ArrayPush(field_defaults, ""); }
                 ArrayPush(field_names, UnwrapOption(field_name_opt));
                 ArrayPush(field_kinds, UnwrapOption(field_kind_opt));
                 ArrayPush(
@@ -377,7 +383,7 @@ func SemanticAstNominalConstructorFactsFromArtifact(
         artifact.count,
         node_ids, nominal_kinds, names, return_types, param_starts,
         param_counts, field_source_syntax_ids, field_names, field_kinds, field_write_modes,
-        param_types, role_slot_starts, role_slot_counts, role_slot_names, role_slot_type_names,
+        field_defaults, param_types, role_slot_starts, role_slot_counts, role_slot_names, role_slot_type_names,
         role_slot_dynamic, name_first_rows, name_row_counts
     );
 }

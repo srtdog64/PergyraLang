@@ -6,6 +6,17 @@ import "../direct_mir_identity_cell_fact_owner.pgy";
 import "../../../mir_lower/expression_graph_sequence_owner.pgy";
 import "../../../semantic/ast_expression/ast_expression_graph_core_fact_owner.pgy";
 
+// Whether no later argument extends the call or argument at NODE.
+func DirectMirScalarProgramCallArgumentsEndAt(ref sequence: MirExpressionGraphSequence, node: Int) -> Bool {
+    var next: Int = node + 1;
+    while next < ArrayLength(sequence.arena.topology.left_children) {
+        if sequence.arena.topology.left_children[next] == node &&
+            sequence.arena.topology.node_kinds[next] == AstExpressionNodeCallArgument() { return false; }
+        next = next + 1;
+    }
+    return true;
+}
+
 // The record or cell a call without arguments builds, or "" when NODE is no
 // such call.
 func DirectMirScalarProgramEmptyConstructorType(
@@ -19,8 +30,8 @@ func DirectMirScalarProgramEmptyConstructorType(
         return Concat("", record.names[row]);
     }
     let cell: Int = DirectMirIdentityCellRow(record.identity_cells, sequence.arena.call_target_names[node]);
-    if cell < 0 || DirectMirIdentityCellConstructorArgumentCount(record.identity_cells, cell) != 0 ||
-        !DirectMirIdentityCellConstructible(record.identity_cells, cell) ||
+    if cell < 0 || DirectMirIdentityCellConstructorRequiredCount(record.identity_cells, cell) != 0 ||
+        !DirectMirScalarProgramCallArgumentsEndAt(sequence, node) ||
         sequence.arena.identities.call_target_syntax_ids[node] != record.identity_cells.source_syntax_ids[cell] {
         return "";
     }

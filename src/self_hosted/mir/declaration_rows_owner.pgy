@@ -19,6 +19,7 @@ func SelfMirDeclarationsFromAnalysis(
     var field_names: Array<String> = [];
     var field_kinds: Array<String> = [];
     var field_types: Array<String> = [];
+    var field_defaults: Array<String> = [];
     var field_source_syntax_ids: Array<Int> = [];
     var method_starts: Array<Int> = [];
     var method_counts: Array<Int> = [];
@@ -131,6 +132,8 @@ func SelfMirDeclarationsFromAnalysis(
             } else {
                 ArrayPush(field_types, UnwrapOption(field_type));
             }
+            let field_default_opt: Option<String> = SemanticAstNominalConstructorFieldDefaultAt(analysis.constructors, i, field_i);
+            if IsSome(field_default_opt) { ArrayPush(field_defaults, UnwrapOption(field_default_opt)); } else { ArrayPush(field_defaults, ""); }
             ArrayPush(field_source_syntax_ids, UnwrapOption(field_source_id));
             field_i = field_i + 1;
         }
@@ -575,7 +578,7 @@ func SelfMirDeclarationsFromAnalysis(
         kinds, nominal_kinds, names, source_syntax_ids, source_module_paths,
         target_types, uses_pointer_self,
         field_starts, field_counts,
-        field_names, field_kinds, field_types, field_source_syntax_ids,
+        field_names, field_kinds, field_types, field_defaults, field_source_syntax_ids,
         method_starts, method_counts, method_names, method_source_syntax_ids,
         method_returns, method_is_actions,
         method_requires_starts, method_requires_counts, method_requires_names,

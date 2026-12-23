@@ -250,14 +250,14 @@ func DirectMirIdentityCellCExpression(
         return Some(value);
     }
     if kind != DirectMirScalarProgramExprIdentityCellConstructor() ||
-        ArrayLength(arguments) != DirectMirIdentityCellConstructorArgumentCount(records.identity_cells, row) || member != -1 { return None; }
+        ArrayLength(arguments) != DirectMirIdentityCellConstructorOperandCount(records.identity_cells, row) || member != -1 { return None; }
     let storage: String = Concat("pgy_identity_storage_", ToString(node));
     let start: Int = records.identity_cells.field_starts[row];
     var output: String = "("; var field: Int = 0; var argument: Int = 0;
     while field < count {
         var value: String = "";
         var retire: Bool = false;
-        if DirectMirIdentityCellConstructorFieldIsArgument(records.identity_cells, row, field) {
+        if DirectMirIdentityCellConstructorFieldIsOperand(records.identity_cells, row, field) {
             value = arguments[argument];
             let source: Int = argument_rows[argument];
             retire = users[source - graph_start] == 1 &&
@@ -322,7 +322,7 @@ func DirectMirIdentityCellLlvmExpression(
         }
         return DirectMirScalarProgramLlvmStringExpression(true, true, output, result);
     }
-    if ArrayLength(arguments) != DirectMirIdentityCellConstructorArgumentCount(records.identity_cells, row) || member != -1 {
+    if ArrayLength(arguments) != DirectMirIdentityCellConstructorOperandCount(records.identity_cells, row) || member != -1 {
         return DirectMirScalarProgramLlvmStringExpression(true, false, "", "");
     }
     let storage: String = Concat("%pgy.identity.storage.", ToString(node));
@@ -330,7 +330,7 @@ func DirectMirIdentityCellLlvmExpression(
     while field < count {
         var value: String = "zeroinitializer";
         var retire: Bool = false;
-        if DirectMirIdentityCellConstructorFieldIsArgument(records.identity_cells, row, field) {
+        if DirectMirIdentityCellConstructorFieldIsOperand(records.identity_cells, row, field) {
             value = arguments[argument];
             let source: Int = argument_rows[argument];
             retire = users[source - graph_start] == 1 &&

@@ -254,14 +254,18 @@ func SelfMirJsonDeclaration(
     var field_i: Int = 0;
     while field_i < rows.field_counts[declaration_index] {
         let row: Int = rows.field_starts[declaration_index] + field_i;
-        ArrayPush(fields_rows, JsonEmitObject([
+        var field_obj: Array<String> = [
             JsonEmitFieldString("name", rows.field_names[row]),
             JsonEmitFieldString("type", rows.field_types[row]),
             JsonEmitFieldString("field_kind", rows.field_kinds[row]),
             JsonEmitFieldNumber(
                 "source_syntax_id", ToString(rows.field_source_syntax_ids[row])
             )
-        ]));
+        ];
+        if rows.field_defaults[row] != "" {
+            ArrayPush(field_obj, JsonEmitFieldString("default", rows.field_defaults[row]));
+        }
+        ArrayPush(fields_rows, JsonEmitObject(field_obj));
         field_i = field_i + 1;
     }
     var methods: Array<String> = [];

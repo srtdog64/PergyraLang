@@ -18,6 +18,7 @@ struct SelfMirDeclarationRows {
     field_names: Array<String>;
     field_kinds: Array<String>;
     field_types: Array<String>;
+    field_defaults: Array<String>;
     field_source_syntax_ids: Array<Int>;
     method_starts: Array<Int>;
     method_counts: Array<Int>;
@@ -76,7 +77,7 @@ func SelfMirDeclarationRowsEmpty() -> SelfMirDeclarationRows {
     return SelfMirDeclarationRows(
         strings, strings, strings, ints, strings, strings, ints, ints, ints,
         strings, strings,
-        strings, ints,
+        strings, strings, ints,
         ints, ints, strings, ints, strings,
         ints, ints, ints, strings, strings, strings,
         ints, ints, strings, ints, ints, ints, strings,

@@ -35,7 +35,7 @@ mir_json_emit_str_or_null(FILE *out, const char *s)
         mir_json_emit_str(out, s);
 }
 
-static void
+void
 mir_json_emit_expr_or_null(FILE *out, ASTNode *expr)
 {
     char *text;

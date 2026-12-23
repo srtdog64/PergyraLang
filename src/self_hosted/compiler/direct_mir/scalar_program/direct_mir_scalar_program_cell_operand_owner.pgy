@@ -1,0 +1,97 @@
+// The operands of an identity cell constructor, one per stored field in
+// declaration order: the values the source names, a vessel among them as its
+// own copy, and the declared default of each shared field it leaves out.
+import "direct_mir_scalar_program_logical_record_clone_owner.pgy";
+import "direct_mir_scalar_program_builtin_signature_projection_owner.pgy";
+import "direct_mir_scalar_program_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_expression_mutation_owner.pgy";
+import "../direct_mir_identity_cell_fact_owner.pgy";
+
+// A default is one literal of the field's type; any other text is refused.
+func DirectMirScalarProgramCellDefaultLiteral(
+    ref fact: DirectMirScalarProgramLogicalRecordFact, field_type: String, text: String
+) -> DirectMirScalarProgramExpressionKindFact {
+    var source_kind: Int = AstExpressionNodeIntegerLiteral();
+    if field_type == CompilerAbiLayoutBoolTypeName() { source_kind = AstExpressionNodeBoolLiteral(); }
+    if field_type == CompilerAbiLayoutStringTypeName() { source_kind = AstExpressionNodeStringLiteral(); }
+    // The declaration writes a negative Int as `(-3)`.
+    var value: String = text;
+    let extent: Int = StringLength(text);
+    if field_type == CompilerAbiLayoutIntTypeName() && extent > 3 && StringIndexOf(text, "(-") == 0 {
+        value = Substring(text, 1, extent - 2);
+    }
+    let literal: DirectMirScalarProgramExpressionKindFact =
+        DirectMirScalarProgramExpressionKindFactFromSource(source_kind, value, "", "", 0, fact);
+    if !literal.valid || literal.type_name != field_type { return DirectMirScalarProgramExpressionKindFactInvalid(); }
+    return literal;
+}
+
+// The row holding the value a constructor or a binding takes from `source_row`:
+// a fresh copy when that row names a vessel, else the row itself. -1 when the
+// vessel has no copy.
+func DirectMirScalarProgramVesselTaken(
+    inout kinds: Array<Int>, inout types: Array<String>,
+    inout lefts: Array<Int>, inout rights: Array<Int>,
+    inout local_rows: Array<Int>, inout params: Array<Int>,
+    inout member_ordinals: Array<Int>, inout literals: Array<String>,
+    inout callable_rows: Array<Int>, inout runtime_call_abi_ids: Array<Int>,
+    inout nary_operands: DirectMirScalarProgramNaryOperands,
+    ref signatures: SemanticBuiltinSignatureTable,
+    ref fact: DirectMirScalarProgramLogicalRecordFact,
+    ref referenced_enum: DirectMirScalarProgramReferencedEnumFact, source_row: Int
+) -> Int {
+    if source_row < 0 || kinds[source_row] == DirectMirScalarProgramExprIdentityCellConstructor() ||
+        !DirectMirIdentityCellVessel(fact.identity_cells, types[source_row]) { return source_row; }
+    let named: DirectMirScalarProgramBuiltinSignatureFact =
+        DirectMirScalarProgramBuiltinSignatureFactFromName(signatures, "Clone");
+    let taken_type: String = Concat("", types[source_row]);
+    if !DirectMirScalarProgramLogicalRecordClonePlace(kinds, lefts, rights, source_row) ||
+        !DirectMirScalarProgramLogicalRecordCloneReady(named, fact, referenced_enum, taken_type, 0) ||
+        !DirectMirScalarProgramLogicalRecordCloneAppendTo(kinds, types, lefts, rights, local_rows, params,
+            member_ordinals, literals, callable_rows, runtime_call_abi_ids, nary_operands, named, fact,
+            referenced_enum, taken_type, source_row) { return -1; }
+    return ArrayLength(kinds) - 1;
+}
+
+// The operand rows, or one row of -1 when a field has no value.
+func DirectMirScalarProgramCellOperandsTaken(
+    inout kinds: Array<Int>, inout types: Array<String>,
+    inout lefts: Array<Int>, inout rights: Array<Int>,
+    inout local_rows: Array<Int>, inout params: Array<Int>,
+    inout member_ordinals: Array<Int>, inout literals: Array<String>,
+    inout callable_rows: Array<Int>, inout runtime_call_abi_ids: Array<Int>,
+    inout nary_operands: DirectMirScalarProgramNaryOperands,
+    ref signatures: SemanticBuiltinSignatureTable,
+    ref fact: DirectMirScalarProgramLogicalRecordFact,
+    ref referenced_enum: DirectMirScalarProgramReferencedEnumFact, type_name: String, arguments: Array<Int>
+) -> Array<Int> {
+    let refused: Array<Int> = [0 - 1];
+    var operands: Array<Int> = [];
+    let cell: Int = DirectMirIdentityCellRow(fact.identity_cells, type_name);
+    if cell < 0 { return refused; }
+    var next: Int = 0;
+    var ordinal: Int = 0;
+    while ordinal < fact.identity_cells.field_counts[cell] {
+        if next < ArrayLength(arguments) &&
+            DirectMirIdentityCellConstructorFieldIsArgument(fact.identity_cells, cell, ordinal) {
+            let taken: Int = DirectMirScalarProgramVesselTaken(kinds, types, lefts, rights, local_rows, params,
+                member_ordinals, literals, callable_rows, runtime_call_abi_ids, nary_operands,
+                signatures, fact, referenced_enum, arguments[next]);
+            if taken < 0 { return refused; }
+            ArrayPush(operands, taken);
+            next = next + 1;
+        } else if DirectMirIdentityCellConstructorFieldIsOperand(fact.identity_cells, cell, ordinal) {
+            let field: Int = fact.identity_cells.field_starts[cell] + ordinal;
+            let literal: DirectMirScalarProgramExpressionKindFact = DirectMirScalarProgramCellDefaultLiteral(
+                fact, fact.identity_cells.field_types[field], fact.identity_cells.field_defaults[field]);
+            if fact.identity_cells.field_kinds[field] != NominalFieldKindSharedField() || !literal.valid { return refused; }
+            DirectMirScalarProgramAppendExpressionNode(kinds, types, lefts, rights, local_rows, params,
+                member_ordinals, literals, callable_rows, runtime_call_abi_ids, literal.kind,
+                Concat("", literal.type_name), -1, -1, -1, -1, -1, Concat("", literal.literal), -1, -1);
+            ArrayPush(operands, ArrayLength(kinds) - 1);
+        }
+        ordinal = ordinal + 1;
+    }
+    if next != ArrayLength(arguments) { return refused; }
+    return operands;
+}

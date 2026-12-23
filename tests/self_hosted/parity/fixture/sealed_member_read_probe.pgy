@@ -337,7 +337,7 @@ func SealedProbeChangedCells(own inventory: DirectMirRoutineInstanceInventory,
         inventory.identity_cells.nominal_kinds, inventory.identity_cells.field_starts,
         inventory.identity_cells.field_counts, inventory.identity_cells.field_names,
         inventory.identity_cells.field_types, inventory.identity_cells.field_source_syntax_ids,
-        inventory.identity_cells.field_kinds, seal, verify);
+        inventory.identity_cells.field_kinds, inventory.identity_cells.field_defaults, seal, verify);
 }
 
 // The inventory with a struct name its digest does not cover.

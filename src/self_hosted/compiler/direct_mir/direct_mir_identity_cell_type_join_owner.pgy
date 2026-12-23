@@ -64,19 +64,19 @@ func DirectMirIdentityCellReadableFieldType(
     return type_name;
 }
 
-// The expression builder sees successive prefixes of a constructor call.
-// The sealed graph also requires the prefix to contain every input field.
+// The expression builder sees successive prefixes of a constructor call's
+// source arguments. A sealed node holds operands, one per stored field.
 func DirectMirIdentityCellConstructorPrefixReady(
     ref cells: DirectMirIdentityCellFacts, cell: Int,
-    ref node_types: Array<String>, ref arguments: Array<Int>
+    ref node_types: Array<String>, ref arguments: Array<Int>, sealed: Bool
 ) -> Bool {
-    if !DirectMirIdentityCellConstructible(cells, cell) { return false; }
     let start: Int = cells.field_starts[cell];
     let count: Int = ArrayLength(arguments);
     var ordinal: Int = 0;
     var argument: Int = 0;
     while ordinal < cells.field_counts[cell] && argument < count {
-        if DirectMirIdentityCellConstructorFieldIsArgument(cells, cell, ordinal) {
+        if (sealed && DirectMirIdentityCellConstructorFieldIsOperand(cells, cell, ordinal)) ||
+            (!sealed && DirectMirIdentityCellConstructorFieldIsArgument(cells, cell, ordinal)) {
             let node: Int = arguments[argument];
             if node < 0 || node >= ArrayLength(node_types) ||
                 node_types[node] != cells.field_types[start + ordinal] { return false; }

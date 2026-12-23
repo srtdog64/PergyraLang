@@ -67,9 +67,9 @@ func DirectMirScalarProgramLogicalRecordReadyForExpressions(
             let cell: Int = DirectMirIdentityCellRow(fact.identity_cells, expressions.node_types[node]);
             let arguments: Array<Int> = DirectMirScalarProgramLogicalRecordArgumentRows(expressions, node);
             if cell < 0 || ArrayLength(arguments) !=
-                DirectMirIdentityCellConstructorArgumentCount(fact.identity_cells, cell) ||
+                DirectMirIdentityCellConstructorOperandCount(fact.identity_cells, cell) ||
                 !DirectMirIdentityCellConstructorPrefixReady(
-                    fact.identity_cells, cell, expressions.node_types, arguments) { return false; }
+                    fact.identity_cells, cell, expressions.node_types, arguments, true) { return false; }
         } else if kind == DirectMirScalarProgramExprIdentityCellMember() {
             let left: Int = expressions.node_lefts[node];
             if left < 0 || expressions.node_types[node] != DirectMirIdentityCellReadableFieldType(

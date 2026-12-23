@@ -13,8 +13,8 @@
 // which the first read raises.
 // A subject or vessel cell is copied the same way into a fresh cell of the
 // same fields. A zone cell is copied into a fresh zone cell whose subject
-// slots hold copies of the source's slot cells, so the copy shares no cell
-// with its source. A subject outcome uses the active variant's copy recipe.
+// slots hold copies of the source's slot cells and whose shared fields hold
+// the source's current values, so the copy shares no cell with its source. A subject outcome uses the active variant's copy recipe.
 // A world cell has no copy here.
 import "direct_mir_scalar_program_logical_record_fact_owner.pgy";
 import "../direct_mir_identity_cell_fact_owner.pgy";
@@ -85,7 +85,7 @@ func DirectMirScalarProgramLogicalRecordCloneReady(
         return false;
     }
     let cell: Int = DirectMirIdentityCellRow(fact.identity_cells, record_type);
-    if cell >= 0 && DirectMirIdentityCellConstructorArgumentCount(fact.identity_cells, cell) != count {
+    if cell >= 0 && DirectMirIdentityCellConstructorOperandCount(fact.identity_cells, cell) != count {
         // A copy must preserve projection state, not construct its default.
         return false;
     }
@@ -355,33 +355,6 @@ func DirectMirScalarProgramLogicalRecordClonePlanOperandRows(
         i = i + 1;
     }
     return rows;
-}
-
-// The row holding the value a constructor or a binding takes from `source_row`:
-// a fresh copy when that row names a vessel, else the row itself. -1 when the
-// vessel has no copy.
-func DirectMirScalarProgramVesselTaken(
-    inout kinds: Array<Int>, inout types: Array<String>,
-    inout lefts: Array<Int>, inout rights: Array<Int>,
-    inout local_rows: Array<Int>, inout params: Array<Int>,
-    inout member_ordinals: Array<Int>, inout literals: Array<String>,
-    inout callable_rows: Array<Int>, inout runtime_call_abi_ids: Array<Int>,
-    inout nary_operands: DirectMirScalarProgramNaryOperands,
-    ref signatures: SemanticBuiltinSignatureTable,
-    ref fact: DirectMirScalarProgramLogicalRecordFact,
-    ref referenced_enum: DirectMirScalarProgramReferencedEnumFact, source_row: Int
-) -> Int {
-    if source_row < 0 || kinds[source_row] == DirectMirScalarProgramExprIdentityCellConstructor() ||
-        !DirectMirIdentityCellVessel(fact.identity_cells, types[source_row]) { return source_row; }
-    let named: DirectMirScalarProgramBuiltinSignatureFact =
-        DirectMirScalarProgramBuiltinSignatureFactFromName(signatures, "Clone");
-    let taken_type: String = Concat("", types[source_row]);
-    if !DirectMirScalarProgramLogicalRecordClonePlace(kinds, lefts, rights, source_row) ||
-        !DirectMirScalarProgramLogicalRecordCloneReady(named, fact, referenced_enum, taken_type, 0) ||
-        !DirectMirScalarProgramLogicalRecordCloneAppendTo(kinds, types, lefts, rights, local_rows, params,
-            member_ordinals, literals, callable_rows, runtime_call_abi_ids, nary_operands, named, fact,
-            referenced_enum, taken_type, source_row) { return -1; }
-    return ArrayLength(kinds) - 1;
 }
 
 // Appends the copy of the `record_type` place at `source_row` to an expression

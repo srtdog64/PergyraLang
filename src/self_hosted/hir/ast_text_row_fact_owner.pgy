@@ -305,6 +305,17 @@ func CodegenAstTextValueFactFor(input: CodegenAstTextRowFactInput) -> String {
         }
         return "";
     }
+    if kind == TypedAstKindFieldTag() {
+        let colon: Int = StringIndexOf(payload, ": ");
+        if colon >= 0 {
+            let eq: Option<Int> = FindTextFrom(payload, " = ", colon + 2);
+            if IsSome(eq) {
+                let start: Int = UnwrapOption(eq) + 3;
+                return StringTrim(Substring(payload, start, StringLength(payload) - start));
+            }
+        }
+        return "";
+    }
     if kind == TypedAstKindDomainLinkTag() {
         let between_pos: Int = StringIndexOf(payload, " between ");
         let comma_pos: Int = StringIndexOf(payload, ", ");

@@ -38,6 +38,16 @@ func SemanticAstNominalConstructorFieldKindAt(
     }
     return Some(facts.field_kinds[facts.param_starts[constructor_index] + field_index]);
 }
+func SemanticAstNominalConstructorFieldDefaultAt(
+    ref facts: SemanticAstNominalConstructorFacts, constructor_index: Int,
+    field_index: Int
+) -> Option<String> {
+    if constructor_index < 0 || constructor_index >= SemanticAstNominalConstructorCount(facts) ||
+        field_index < 0 || field_index >= facts.param_counts[constructor_index] {
+        return None;
+    }
+    return Some(facts.field_defaults[facts.param_starts[constructor_index] + field_index]);
+}
 func SemanticAstNominalConstructorFieldSourceSyntaxIdAt(
     ref facts: SemanticAstNominalConstructorFacts, constructor_index: Int,
     field_index: Int

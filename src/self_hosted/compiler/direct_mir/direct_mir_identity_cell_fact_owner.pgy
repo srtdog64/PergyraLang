@@ -26,6 +26,8 @@ struct DirectMirIdentityCellFacts {
     let field_types: Array<String>;
     let field_source_syntax_ids: Array<Int>;
     var field_kinds: Array<String>;
+    // The source text of a declared default, or "" for none.
+    let field_defaults: Array<String>;
     // The digest the full check proved when the declarations produced these
     // cells, or 0. A read compares it instead of repeating the check; under
     // the admitted input's verification switch every read repeats the check
@@ -47,6 +49,7 @@ func DirectMirIdentityCellFactsDigest(ref fact: DirectMirIdentityCellFacts) -> I
     hash = DirectMirScalarCfgHashStrings(hash, fact.field_types);
     hash = DirectMirScalarCfgHashInts(hash, fact.field_source_syntax_ids);
     hash = DirectMirScalarCfgHashStrings(hash, fact.field_kinds);
+    hash = DirectMirScalarCfgHashStrings(hash, fact.field_defaults);
     return DirectMirCfgBoundedDigest(hash);
 }
 
@@ -54,13 +57,13 @@ func DirectMirIdentityCellFactsSeal(fact: DirectMirIdentityCellFacts) -> DirectM
     return DirectMirIdentityCellFacts(fact.valid, DirectMirIdentityCellFactsDigest(fact),
         fact.names, fact.declaration_rows, fact.source_syntax_ids, fact.nominal_kinds,
         fact.field_starts, fact.field_counts, fact.field_names, fact.field_types,
-        fact.field_source_syntax_ids, fact.field_kinds, 0, false);
+        fact.field_source_syntax_ids, fact.field_kinds, fact.field_defaults, 0, false);
 }
 
 func DirectMirIdentityCellFactsEmpty() -> DirectMirIdentityCellFacts {
     let strings: Array<String> = []; let ints: Array<Int> = [];
     return DirectMirIdentityCellFactsSeal(DirectMirIdentityCellFacts(true, 0,
-        strings, ints, ints, strings, ints, ints, strings, strings, ints, strings, 0, false));
+        strings, ints, ints, strings, ints, ints, strings, strings, ints, strings, strings, 0, false));
 }
 
 func DirectMirIdentityCellNominalKindReady(nominal_kind: String) -> Bool {
@@ -82,17 +85,13 @@ func DirectMirIdentityCellConstructorFieldIsArgument(
         fact.field_kinds[fact.field_starts[row] + ordinal]);
 }
 
-// A Zone's shared fields start from their declared defaults, which the
-// declaration rows do not carry, so such a Zone cannot be built here.
-func DirectMirIdentityCellConstructible(ref fact: DirectMirIdentityCellFacts, row: Int) -> Bool {
-    if row < 0 || row >= ArrayLength(fact.field_counts) { return false; }
-    var field: Int = 0;
-    while field < fact.field_counts[row] {
-        if fact.field_kinds[fact.field_starts[row] + field] == NominalFieldKindSharedField() &&
-            !DirectMirIdentityCellConstructorFieldIsArgument(fact, row, field) { return false; }
-        field = field + 1;
-    }
-    return true;
+// An admitted constructor holds one operand per stored field. A shared field
+// the source does not name is given its declared default there; a projection
+// slot starts from zeroed storage and has no operand.
+func DirectMirIdentityCellConstructorFieldIsOperand(
+    ref fact: DirectMirIdentityCellFacts, row: Int, ordinal: Int
+) -> Bool {
+    return !DirectMirIdentityCellProjectionSlot(fact.field_kinds[fact.field_starts[row] + ordinal]);
 }
 
 // The cells a cell may hold: each is built inside its holder's constructor
@@ -127,14 +126,37 @@ func DirectMirIdentityCellReplaceable(ref fact: DirectMirIdentityCellFacts, type
 func DirectMirIdentityCellConstructorArgumentCount(
     ref fact: DirectMirIdentityCellFacts, row: Int
 ) -> Int {
-    if fact.nominal_kinds[row] != "zone" { return fact.field_counts[row]; }
     var count: Int = 0;
     var ordinal: Int = 0;
     while ordinal < fact.field_counts[row] {
-        if DirectMirIdentityCellConstructorFieldIsArgument(fact, row, ordinal) {
-            count = count + 1;
-        }
+        if DirectMirIdentityCellConstructorFieldIsArgument(fact, row, ordinal) { count = count + 1; }
         ordinal = ordinal + 1;
+    }
+    return count;
+}
+
+func DirectMirIdentityCellConstructorOperandCount(
+    ref fact: DirectMirIdentityCellFacts, row: Int
+) -> Int {
+    var count: Int = 0;
+    var ordinal: Int = 0;
+    while ordinal < fact.field_counts[row] {
+        if DirectMirIdentityCellConstructorFieldIsOperand(fact, row, ordinal) { count = count + 1; }
+        ordinal = ordinal + 1;
+    }
+    return count;
+}
+
+// The arguments a constructor call has to name: a World may leave out its
+// last shared fields when each of them declares a default.
+func DirectMirIdentityCellConstructorRequiredCount(
+    ref fact: DirectMirIdentityCellFacts, row: Int
+) -> Int {
+    var count: Int = DirectMirIdentityCellConstructorArgumentCount(fact, row);
+    while fact.nominal_kinds[row] == "world" && count > 0 {
+        let field: Int = fact.field_starts[row] + count - 1;
+        if fact.field_kinds[field] != NominalFieldKindSharedField() || fact.field_defaults[field] == "" { return count; }
+        count = count - 1;
     }
     return count;
 }
@@ -206,7 +228,7 @@ func DirectMirIdentityCellFactsReplayReady(ref fact: DirectMirIdentityCellFacts)
         count != ArrayLength(fact.nominal_kinds) || count != ArrayLength(fact.field_starts) ||
         count != ArrayLength(fact.field_counts) || fields != ArrayLength(fact.field_types) ||
         fields != ArrayLength(fact.field_source_syntax_ids) ||
-        fields != ArrayLength(fact.field_kinds) { return false; }
+        fields != ArrayLength(fact.field_kinds) || fields != ArrayLength(fact.field_defaults) { return false; }
     var row: Int = 0; var next_field: Int = 0;
     while row < count {
         if fact.names[row] == "" || fact.source_syntax_ids[row] <= 0 || fact.declaration_rows[row] < 0 ||
@@ -364,6 +386,7 @@ func DirectMirIdentityCellFactsFromDeclarations(
     var field_types: Array<String> = [];
     var field_source_syntax_ids: Array<Int> = [];
     var field_kinds: Array<String> = [];
+    var field_defaults: Array<String> = [];
     if !declarations.valid || !declarations.field_identities.valid {
         Die("direct MIR identity cell declaration owner is invalid");
     }
@@ -430,6 +453,7 @@ func DirectMirIdentityCellFactsFromDeclarations(
                 ArrayPush(field_source_syntax_ids,
                     ToInt(declarations.field_identities.field_source_syntax_ids[field]));
                 ArrayPush(field_kinds, declarations.field_identities.field_kinds[field]);
+                ArrayPush(field_defaults, declarations.field_identities.field_defaults[field]);
                 field = field + 1;
             }
         }
@@ -437,14 +461,14 @@ func DirectMirIdentityCellFactsFromDeclarations(
     }
     let sealed: DirectMirIdentityCellFacts = DirectMirIdentityCellFactsSeal(DirectMirIdentityCellFacts(true, 0,
         names, declaration_rows, source_syntax_ids, nominal_kinds, field_starts, field_counts, field_names, field_types,
-        field_source_syntax_ids, field_kinds, 0, false));
+        field_source_syntax_ids, field_kinds, field_defaults, 0, false));
     if !DirectMirIdentityCellFactsReplayReady(sealed) {
         return DirectMirIdentityCellFactsInventoryRefused();
     }
     return DirectMirIdentityCellFacts(true, sealed.digest, sealed.names, sealed.declaration_rows,
         sealed.source_syntax_ids, sealed.nominal_kinds, sealed.field_starts, sealed.field_counts,
         sealed.field_names, sealed.field_types, sealed.field_source_syntax_ids, sealed.field_kinds,
-        sealed.digest, verify_reuse);
+        sealed.field_defaults, sealed.digest, verify_reuse);
 }
 
 // The declarations do not form a cell inventory direct MIR admits. The
@@ -452,5 +476,5 @@ func DirectMirIdentityCellFactsFromDeclarations(
 func DirectMirIdentityCellFactsInventoryRefused() -> DirectMirIdentityCellFacts {
     let strings: Array<String> = []; let ints: Array<Int> = [];
     return DirectMirIdentityCellFacts(false, 0, strings, ints, ints, strings,
-        ints, ints, strings, strings, ints, strings, 0, false);
+        ints, ints, strings, strings, ints, strings, strings, 0, false);
 }

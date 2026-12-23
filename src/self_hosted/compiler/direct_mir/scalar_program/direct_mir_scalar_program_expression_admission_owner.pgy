@@ -26,6 +26,7 @@ import "direct_mir_scalar_program_logical_record_clone_owner.pgy";
 import "../direct_mir_receiver_field_binding_owner.pgy";
 import "direct_mir_scalar_program_array_int_combinator_owner.pgy";
 import "direct_mir_scalar_program_task_call_owner.pgy";
+import "direct_mir_scalar_program_cell_operand_owner.pgy";
 // `graph_sequence` is the expression graph of one lane of the row, and
 // `lane` names that lane: 0 reads the expr0 carriage (the wire, the first
 // literal), 1 the expr1 one. A destructure occurrence is lane 0 of its row.
@@ -569,16 +570,13 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
         if DirectMirScalarProgramTaskSpawned(sequence, node, kind, type_name) {
             kind = DirectMirScalarProgramExprTaskSpawn(); type_name = DirectMirScalarProgramTaskHandleTypeFor(type_name); }
         if DirectMirScalarProgramTaskCallKind(kind) { runtime_call_abi_id = DirectMirScalarProgramTaskRuntimeId(DirectMirScalarProgramTaskCallOperation(kind)); }
-        // A cell is built from its own copy of each vessel it is given.
-        var taken: Int = 0;
-        while kind == DirectMirScalarProgramExprIdentityCellConstructor() && taken < ArrayLength(call_arguments) {
-            call_arguments[taken] = DirectMirScalarProgramVesselTaken(kinds, types, lefts, rights, local_rows, params,
+        if kind == DirectMirScalarProgramExprIdentityCellConstructor() {
+            call_arguments = DirectMirScalarProgramCellOperandsTaken(kinds, types, lefts, rights, local_rows, params,
                 member_ordinals, literals, callable_rows, runtime_call_abi_ids, nary_operands,
-                callables.builtin_signatures, logical_record, referenced_enum, call_arguments[taken]);
-            if call_arguments[taken] < 0 { failed_stage = "vessel-copy"; failed_node = node; }
-            taken = taken + 1;
+                callables.builtin_signatures, logical_record, referenced_enum, type_name, call_arguments);
+            if ArrayLength(call_arguments) > 0 && call_arguments[ArrayLength(call_arguments) - 1] < 0 {
+                failed_stage = "cell-operand"; failed_node = node; break; }
         }
-        if failed_stage != "" { break; }
         // One or two operands are the node's own lanes; more go to the n-ary rows.
         if ArrayLength(call_arguments) == 1 || ArrayLength(call_arguments) == 2 { left = call_arguments[0]; }
         if ArrayLength(call_arguments) == 2 { right = call_arguments[1]; }

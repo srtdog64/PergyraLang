@@ -67,7 +67,9 @@ func DirectMirScalarProgramLogicalRecordConstructorFromGraph(
     var fields_ready: Bool = count <= field_count;
     if cell_row >= 0 {
         fields_ready = fields_ready && DirectMirIdentityCellConstructorPrefixReady(
-            record.identity_cells, cell_row, normalized_types, chain.argument_rows);
+            record.identity_cells, cell_row, normalized_types, chain.argument_rows, false);
+        if count < field_count && count >= DirectMirIdentityCellConstructorRequiredCount(record.identity_cells, cell_row) &&
+            DirectMirScalarProgramCallArgumentsEndAt(sequence, node) { field_count = count; }
     } else {
         var argument: Int = 0;
         while fields_ready && argument < count {

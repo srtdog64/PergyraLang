@@ -97,6 +97,13 @@ mir_json_emit_decl_fields(FILE *out, const MIRDeclHeader *header)
         /* pgy.mir.v1 declaration-field identity key: "source_syntax_id". */
         fprintf(out, ",\"source_syntax_id\":%u",
                 mir_decl_field_source_syntax_id(field));
+        {
+            ASTNode *initializer = mir_decl_field_initializer(field);
+            if (initializer != NULL) {
+                fputs(",\"default\":", out);
+                mir_json_emit_expr_or_null(out, initializer);
+            }
+        }
         fputc('}', out);
         emitted++;
     }
