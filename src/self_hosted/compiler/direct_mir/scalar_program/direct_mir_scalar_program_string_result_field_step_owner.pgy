@@ -7,7 +7,9 @@
 // its static selection, or, when the local is kept
 // (direct_mir_scalar_program_kept_record_local_owner.pgy), to the field of
 // the record its definitions produced (option 0). The String stays in that
-// record, so the lent bit is set: the caller copies it and never frees it.
+// record, so the lent bit is set: the caller copies it and never frees it. A
+// return that hands the field over
+// (direct_mir_scalar_program_moved_record_field_owner.pgy) leaves it clear.
 // At option 0 a call returning the record is the leaf under the lent bit,
 // or when it is what a plain record routine returns; any other member is
 // the unresolved leaf.
@@ -38,12 +40,13 @@ func DirectMirScalarProgramStringFieldStep(
             let leaf: Int = DirectMirScalarProgramPlainRecordMemberLeafOrSelf(plan, input, current, at);
             let routine: Int = DirectMirScalarCfgRoutinePartitionBlockOwner(plan.routines, at);
             if leaf != current || plan.program.expressions.node_kinds[input] != DirectMirScalarProgramExprLocal() ||
-                IsSome(DirectMirStaticSelectedRecordAt(plan, routine, current)) ||
-                !DirectMirScalarProgramKeptRecordLocal(plan, routine, plan.program.expressions.node_local_rows[input], kept) {
-                return leaf;
-            }
+                IsSome(DirectMirStaticSelectedRecordAt(plan, routine, current)) { return leaf; }
+            var lent: Int = 1;
+            if plan.program.expressions.node_local_rows[input] == kept.moving { lent = 0; }
+            else if !DirectMirScalarProgramKeptRecordLocal(
+                    plan, routine, plan.program.expressions.node_local_rows[input], kept) { return leaf; }
             return DirectMirScalarProgramStringFieldQueue(work, input, current, at, before, DirectMirScalarProgramStringFieldMark(
-                plan.program.expressions.node_member_ordinals[current], 0, 1));
+                plan.program.expressions.node_member_ordinals[current], 0, lent));
         }
         return DirectMirScalarProgramStringFieldQueue(work, input, current, at, before, DirectMirScalarProgramStringFieldMark(
             plan.program.expressions.node_member_ordinals[current], 0, mark % 2));
@@ -60,7 +63,7 @@ func DirectMirScalarProgramStringFieldStep(
     if kind == DirectMirScalarProgramExprDirectCall() &&
         DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, plan.program.expressions.node_types[current]) >= 0 {
         let returned: Int = plan.program.block_return_expression_rows[at];
-        if DirectMirScalarProgramStringFieldLent(mark) != 0 || (returned >= 0 &&
+        if DirectMirScalarProgramStringFieldLent(mark) != 0 || kept.moving >= 0 || (returned >= 0 &&
             returned < ArrayLength(plan.program.expressions.graph_roots) &&
             plan.program.expressions.graph_roots[returned] == current) { return current; }
         return -1;
@@ -71,4 +74,14 @@ func DirectMirScalarProgramStringFieldStep(
         current, DirectMirScalarProgramStringFieldOf(mark));
     return DirectMirScalarProgramStringFieldQueue(work, operand, current, at, before,
         DirectMirScalarProgramStringFieldLent(mark));
+}
+
+// Whether the walk follows a record local's definitions for a field of it: a
+// local whose field this return hands over, or a kept one.
+func DirectMirScalarProgramFieldLocalFollowed(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, local_row: Int, mark: Int,
+    inout kept: DirectMirScalarProgramKeptRecordScope
+) -> Bool {
+    if kept.moving >= 0 && DirectMirScalarProgramStringFieldLent(mark) == 0 { return local_row == kept.moving; }
+    return DirectMirScalarProgramKeptRecordLocal(plan, routine, local_row, kept);
 }

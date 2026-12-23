@@ -1,0 +1,24 @@
+// prints a1|a2
+// leaves 41/12
+struct Rec { name: String; other: String; count: Int; rows: Array<Int>; }
+func Make(n: Int) -> Rec {
+    let rows: Array<Int> = [n, n + 1];
+    return Rec(Concat("n", ToString(n)), Concat("o", ToString(n)), n, rows);
+}
+func F(n: Int) -> String {
+    let t: String = Concat("a", ToString(n));
+    var i: Int = 0;
+    while i < 3 {
+        let r: Rec = Rec(t, Concat("b", ToString(i)), i, [i]);
+        if r.count == n {
+            return r.name;
+        }
+        i = i + 1;
+    }
+    return "none";
+}
+func Main() -> Void {
+    Log(F(1));
+    let t: String = F(2);
+    Log(t);
+}

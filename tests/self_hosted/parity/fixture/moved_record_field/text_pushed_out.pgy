@@ -1,0 +1,20 @@
+// prints a1|a2|a1|a2
+struct Rec { name: String; other: String; count: Int; rows: Array<Int>; }
+func Make(n: Int) -> Rec {
+    let rows: Array<Int> = [n, n + 1];
+    return Rec(Concat("n", ToString(n)), Concat("o", ToString(n)), n, rows);
+}
+func F(n: Int, inout out: Array<String>) -> String {
+    let t: String = Concat("a", ToString(n));
+    ArrayPush(out, t);
+    let r: Rec = Rec(t, Concat("b", t), n, [n]);
+    return r.name;
+}
+func Main() -> Void {
+    var out: Array<String> = [];
+    Log(F(1, out));
+    let t: String = F(2, out);
+    Log(t);
+    Log(out[0]);
+    Log(out[1]);
+}

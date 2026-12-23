@@ -16,6 +16,7 @@ import "direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
 import "direct_mir_scalar_program_string_return_leaf_owner.pgy";
 import "direct_mir_scalar_program_string_result_lending_owner.pgy";
 import "direct_mir_scalar_program_string_result_leaf_kind_owner.pgy";
+import "direct_mir_scalar_program_moved_record_field_owner.pgy";
 
 // First visit: trace every terminal return of the routine once, stack the
 // traced leaves with their count on top, and queue the traced callees those
@@ -133,7 +134,8 @@ func DirectMirScalarProgramStringResultProvenanceFromPlan(
     var pending: Array<Int> = [];
     var work: Array<Int> = []; var expanded: Array<Int> = []; var definitions: Array<Int> = [];
     var path_routines: Array<Int> = []; var path_fields: Array<Int> = [];
-    var kept: DirectMirScalarProgramKeptRecordScope = DirectMirScalarProgramKeptRecordScopeFor(plan);
+    let moved: Array<Int> = DirectMirScalarProgramMovedFieldReturns(plan);
+    var kept: DirectMirScalarProgramKeptRecordScope = DirectMirScalarProgramKeptRecordScopeFor(plan, moved);
     let concat_ready: Bool = DirectMirScalarProgramOwnedStringConcatReady(plan);
     var root: Int = plan.routines.entrypoint_ordinal + 1;
     while root < routine_count {
@@ -185,5 +187,5 @@ func DirectMirScalarProgramStringResultProvenanceFromPlan(
         row = row + 1;
     }
     return DirectMirScalarProgramStringResultProvenance(true, kinds, routines, ordinals,
-        DirectMirScalarProgramKeptRecordRows(kept), []);
+        DirectMirScalarProgramKeptRecordRows(kept), Clone(kept.moved), []);
 }

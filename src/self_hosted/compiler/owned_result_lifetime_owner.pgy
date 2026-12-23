@@ -84,6 +84,31 @@ func DirectMirOwnedArrayStringResultModes(ref plan: DirectMirScalarCfgGraphPlan,
     return modes;
 }
 
+// The sealed provenance already proves these Strings new on every return. A
+// result that needs a caller's allocator stays with the call that names it.
+func DirectMirOwnedStringResultsFresh(ref plan: DirectMirScalarCfgGraphPlan, inout fresh: Array<Bool>,
+    inout recipes: Array<Int>, inout release: DirectMirOwnedStorageReleasePlan) -> Void {
+    var recipe: Int = -1;
+    var routine: Int = 0;
+    while routine < ArrayLength(fresh) {
+        var owned: Bool = plan.routines.return_types[routine] == CompilerAbiLayoutStringTypeName() &&
+            DirectMirScalarProgramStringResultKind(plan.string_results, routine) == DirectMirScalarProgramStringResultOwned();
+        var row: Int = 0;
+        while owned && row < ArrayLength(plan.string_results.requirement_routines) {
+            owned = plan.string_results.requirement_routines[row] != routine;
+            row = row + 1;
+        }
+        if owned {
+            if recipe < 0 {
+                let children: Array<Int> = [];
+                recipe = DirectMirOwnedStorageReleaseAppend(release, 1, CompilerAbiLayoutStringTypeName(), children);
+            }
+            ArraySet(fresh, routine, true); ArraySet(recipes, routine, recipe);
+        }
+        routine = routine + 1;
+    }
+}
+
 func DirectMirOwnedResultLifetimesFromPlan(
     ref plan: DirectMirScalarCfgGraphPlan,
     ref definitions: Array<Int>, ref blocked: Array<Bool>,
@@ -99,6 +124,7 @@ func DirectMirOwnedResultLifetimesFromPlan(
     while routine < ArrayLength(plan.routines.return_types) {
         ArrayPush(fresh_returns, false); ArrayPush(result_recipes, -1); routine = routine + 1;
     }
+    DirectMirOwnedStringResultsFresh(plan, fresh_returns, result_recipes, release);
     var cloned_string_recipe: Int = -1;
     if DirectMirOwnedStorageResultCloneReached(return_clones) {
         let children: Array<Int> = [];

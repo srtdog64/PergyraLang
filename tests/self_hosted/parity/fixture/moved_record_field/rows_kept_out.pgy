@@ -1,0 +1,19 @@
+// prints n1|n2|3
+// leaves 20/5
+struct Rec { name: String; other: String; count: Int; rows: Array<Int>; }
+func Make(n: Int) -> Rec {
+    let rows: Array<Int> = [n, n + 1];
+    return Rec(Concat("n", ToString(n)), Concat("o", ToString(n)), n, rows);
+}
+func F(n: Int, inout keep: Array<Int>) -> String {
+    let r: Rec = Make(n);
+    keep = r.rows;
+    return r.name;
+}
+func Main() -> Void {
+    var keep: Array<Int> = [];
+    Log(F(1, keep));
+    let t: String = F(2, keep);
+    Log(t);
+    Log(keep[1]);
+}

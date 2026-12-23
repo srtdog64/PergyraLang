@@ -1,5 +1,4 @@
 // prints row3|row4|row3
-// leaves 5/1
 struct Row { let name: String; let size: Int; }
 func Find(k: Int) -> Option<Row> { if k > 0 { return Some(Row("row" + ToString(k), k)); } return None(); }
 func Name(k: Int) -> String { return UnwrapOption(Find(k)).name; }

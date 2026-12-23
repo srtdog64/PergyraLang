@@ -1,0 +1,137 @@
+// The exits that return one String field of a record local
+// (direct_mir/scalar_program/direct_mir_scalar_program_moved_record_field_owner.pgy).
+// The text leaves with the result, so the exit releases the record without
+// that field. This needs a release recipe that owns the field as a String of
+// its own. A field that is static text has nothing to leave: its record is
+// released whole. Without that proof the record, and every local it was
+// built from, stays unreleased on all exits.
+import "owned_string_return_exit_owner.pgy";
+import "owned_storage_exclusive_take_owner.pgy";
+import "owned_storage_holder_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_plain_record_string_origin_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_array_string_cleanup_policy_owner.pgy";
+
+// Per expression graph: the record local whose field that return moves, or
+// -1. `returned` gets the same rows: the return holds only the text. A
+// record built again on each pass from storage of an earlier one stays out.
+func DirectMirOwnedMovedFieldGraphs(ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>,
+    ref result_parameter_ordinals: Array<Int>, ref return_clones: Array<Bool>, inout returned: Array<Int>) -> Array<Int> {
+    var moved: Array<Int> = [];
+    var recipes: Array<Int> = []; var transferred: Array<Bool> = [];
+    var graph: Int = 0;
+    while graph < ArrayLength(plan.program.expressions.graph_roots) {
+        var local_row: Int = plan.string_results.moved_returns[graph];
+        if local_row >= 0 && ArrayLength(recipes) == 0 {
+            while ArrayLength(recipes) < ArrayLength(definitions) { ArrayPush(recipes, -1); ArrayPush(transferred, false); }
+        }
+        if local_row >= 0 && (return_clones[graph] || definitions[local_row] < 0 || DirectMirOwnedLocalStorageTakenTwice(
+                plan, definitions, result_parameter_ordinals, recipes, transferred,
+                plan.program.expressions.graph_roots[plan.program.operation_expression_rows[definitions[local_row]]],
+                definitions[local_row], 0) != 0) { local_row = -1; }
+        if local_row >= 0 { returned[graph] = local_row; }
+        ArrayPush(moved, local_row);
+        graph = graph + 1;
+    }
+    return moved;
+}
+
+func DirectMirOwnedMovedFieldStatic(ref plan: DirectMirScalarCfgGraphPlan, operation: Int, field: Int) -> Bool {
+    let source: Int = plan.program.expressions.graph_roots[plan.program.operation_expression_rows[operation]];
+    let text: Int = DirectMirScalarProgramRecordStringConstructorOperand(
+        plan.program.logical_record, plan.program.expressions, source, field);
+    return text >= 0 && plan.program.expressions.node_kinds[text] == DirectMirScalarProgramExprStringLiteral();
+}
+
+// Whether `recipe`, which releases the record `operation` defines, owns the
+// field `root` reads as a String of its own, or that field is static text no
+// recipe names.
+func DirectMirOwnedMovedFieldProved(ref plan: DirectMirScalarCfgGraphPlan, ref release: DirectMirOwnedStorageReleasePlan,
+    recipe: Int, root: Int, operation: Int) -> Bool {
+    let field: Int = plan.program.expressions.node_member_ordinals[root];
+    if recipe < 0 || release.modes[recipe] != 4 || field < 0 || field >= release.child_counts[recipe] { return false; }
+    let child: Int = release.children[release.child_starts[recipe] + field];
+    if child < 0 { return DirectMirOwnedMovedFieldStatic(plan, operation, field); }
+    return release.modes[child] == 1 && release.allocator_ordinals[child] < 0;
+}
+
+// `recipe` without `field`, or -1 when nothing else is left to release.
+func DirectMirOwnedMovedFieldRest(inout release: DirectMirOwnedStorageReleasePlan, recipe: Int, field: Int) -> Int {
+    var children: Array<Int> = [];
+    var owned: Bool = false;
+    var row: Int = 0;
+    while row < release.child_counts[recipe] {
+        var child: Int = release.children[release.child_starts[recipe] + row];
+        if row == field { child = -1; }
+        if child >= 0 { owned = true; }
+        ArrayPush(children, child);
+        row = row + 1;
+    }
+    if !owned { return -1; }
+    let type_name: String = Concat("", release.types[recipe]);
+    return DirectMirOwnedStorageReleaseAppend(release, 4, type_name, children);
+}
+
+// Decides each moved exit once the local releases are known. Returns, per
+// block, the recipe of what stays behind, or -1.
+func DirectMirOwnedMovedFieldExitsSettle(ref plan: DirectMirScalarCfgGraphPlan, ref moved: Array<Int>,
+    ref definitions: Array<Int>, ref result_parameter_ordinals: Array<Int>, inout modes: Array<Int>, inout recipes: Array<Int>,
+    inout transferred: Array<Bool>, inout holders: DirectMirOwnedHolders, inout release: DirectMirOwnedStorageReleasePlan
+) -> Array<Int> {
+    var unproved: Array<Bool> = [];
+    var block: Int = 0;
+    while block < ArrayLength(plan.program.block_return_expression_rows) {
+        let graph: Int = plan.program.block_return_expression_rows[block];
+        if graph >= 0 && moved[graph] >= 0 && (modes[moved[graph]] == 0 || !DirectMirOwnedMovedFieldProved(
+                plan, release, recipes[moved[graph]], plan.program.expressions.graph_roots[graph], definitions[moved[graph]])) {
+            while ArrayLength(unproved) < ArrayLength(definitions) { ArrayPush(unproved, false); }
+            DirectMirOwnedStorageReturnClosure(plan, definitions, result_parameter_ordinals,
+                plan.program.expressions.graph_roots[graph], unproved, 0);
+            // Another holder of this storage must not release it either.
+            DirectMirOwnedHolderLink(holders, moved[graph], DirectMirOwnedHolderReturn(plan), -1, false, block);
+        }
+        block = block + 1;
+    }
+    var local_row: Int = 0;
+    while local_row < ArrayLength(unproved) {
+        if unproved[local_row] {
+            transferred[local_row] = true; modes[local_row] = 0; recipes[local_row] = -1;
+        }
+        local_row = local_row + 1;
+    }
+    var rests: Array<Int> = [];
+    block = 0;
+    while block < ArrayLength(plan.program.block_return_expression_rows) {
+        let graph: Int = plan.program.block_return_expression_rows[block];
+        var rest: Int = -1;
+        if graph >= 0 && moved[graph] >= 0 && modes[moved[graph]] > 0 {
+            rest = DirectMirOwnedMovedFieldRest(release, recipes[moved[graph]],
+                plan.program.expressions.node_member_ordinals[plan.program.expressions.graph_roots[graph]]);
+        }
+        ArrayPush(rests, rest);
+        block = block + 1;
+    }
+    return rests;
+}
+
+// The scheduled exits with what each moved exit leaves behind. A record whose
+// release was withdrawn meanwhile leaves nothing to release here either.
+func DirectMirOwnedMovedFieldExitsAdd(ref plan: DirectMirScalarCfgGraphPlan, ref moved: Array<Int>, ref rests: Array<Int>,
+    ref modes: Array<Int>, own exits: DirectMirLocalArrayExitPlan) -> DirectMirLocalArrayExitPlan {
+    var starts: Array<Int> = []; var bindings: Array<Int> = []; var recipes: Array<Int> = [];
+    var block: Int = 0;
+    while block < ArrayLength(rests) {
+        ArrayPush(starts, ArrayLength(bindings));
+        var row: Int = exits.starts[block];
+        while row < exits.starts[block + 1] {
+            ArrayPush(bindings, exits.bindings[row]); ArrayPush(recipes, exits.recipes[row]);
+            row = row + 1;
+        }
+        if rests[block] >= 0 {
+            let local_row: Int = moved[plan.program.block_return_expression_rows[block]];
+            if modes[local_row] > 0 { ArrayPush(bindings, local_row); ArrayPush(recipes, rests[block]); }
+        }
+        block = block + 1;
+    }
+    ArrayPush(starts, ArrayLength(bindings));
+    return DirectMirLocalArrayExitPlan(starts, bindings, recipes, Clone(exits.held_replacements), Clone(exits.result_modes));
+}

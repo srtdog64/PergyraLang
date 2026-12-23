@@ -1,0 +1,15 @@
+// prints t1|t2
+struct Rec { name: String; other: String; count: Int; rows: Array<Int>; }
+func Make(n: Int) -> Rec {
+    let rows: Array<Int> = [n, n + 1];
+    return Rec(Concat("n", ToString(n)), Concat("o", ToString(n)), n, rows);
+}
+struct Out { inner: Rec; tag: String; }
+func F(n: Int) -> String {
+    let o: Out = Out(Make(n), Concat("t", ToString(n)));
+    return o.tag;
+}
+func Main() -> Void {
+    Log(F(1));
+    Log(F(2));
+}

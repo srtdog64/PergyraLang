@@ -1,0 +1,20 @@
+// prints 2|n1n2|yes
+struct Rec { name: String; other: String; count: Int; rows: Array<Int>; }
+func Make(n: Int) -> Rec {
+    let rows: Array<Int> = [n, n + 1];
+    return Rec(Concat("n", ToString(n)), Concat("o", ToString(n)), n, rows);
+}
+func F(n: Int) -> String {
+    let r: Rec = Make(n);
+    return r.name;
+}
+func Size(a: String) -> Int {
+    return StringLength(a);
+}
+func Main() -> Void {
+    Log(Size(F(1)));
+    Log(Concat(F(1), F(2)));
+    if F(3) == "n3" {
+        Log("yes");
+    }
+}

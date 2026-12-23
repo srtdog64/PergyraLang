@@ -1,0 +1,22 @@
+// prints m1|lit
+// leaves 14/4
+struct Rec { name: String; other: String; count: Int; rows: Array<Int>; }
+func Make(n: Int) -> Rec {
+    let rows: Array<Int> = [n, n + 1];
+    return Rec(Concat("n", ToString(n)), Concat("o", ToString(n)), n, rows);
+}
+func G(n: Int) -> Rec {
+    let rows: Array<Int> = [n];
+    if n > 1 {
+        return Rec("lit", Concat("b", ToString(n)), n, rows);
+    }
+    return Rec(Concat("m", ToString(n)), "x", n, rows);
+}
+func F(n: Int) -> String {
+    let r: Rec = G(n);
+    return r.name;
+}
+func Main() -> Void {
+    Log(F(1));
+    Log(F(2));
+}

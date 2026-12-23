@@ -1,0 +1,22 @@
+// prints o1|o2
+struct Rec { name: String; other: String; count: Int; rows: Array<Int>; }
+func Make(n: Int) -> Rec {
+    let rows: Array<Int> = [n, n + 1];
+    return Rec(Concat("n", ToString(n)), Concat("o", ToString(n)), n, rows);
+}
+func F(n: Int) -> String {
+    let r: Rec = Make(n);
+    var i: Int = 0;
+    while i < 5 {
+        if i == n {
+            return r.other;
+        }
+        i = i + 1;
+    }
+    return r.name;
+}
+func Main() -> Void {
+    Log(F(1));
+    let t: String = F(2);
+    Log(t);
+}

@@ -1,0 +1,21 @@
+// prints n1|n1|n2|n2
+// leaves 36/8
+struct Rec { name: String; other: String; count: Int; rows: Array<Int>; }
+func Make(n: Int) -> Rec {
+    let rows: Array<Int> = [n, n + 1];
+    return Rec(Concat("n", ToString(n)), Concat("o", ToString(n)), n, rows);
+}
+func Wrap(a: String, n: Int) -> Rec {
+    return Rec(a, "w", n, [n]);
+}
+func F(n: Int) -> String {
+    let r: Rec = Make(n);
+    let q: Rec = Wrap(r.name, n);
+    Log(q.name);
+    return r.name;
+}
+func Main() -> Void {
+    Log(F(1));
+    let t: String = F(2);
+    Log(t);
+}

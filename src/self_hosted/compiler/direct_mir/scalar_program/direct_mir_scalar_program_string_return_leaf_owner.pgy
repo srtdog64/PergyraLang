@@ -139,7 +139,7 @@ func DirectMirScalarProgramStringReturnLeaves(
                     follow = true;
                 }
             } else if kind == DirectMirScalarProgramExprLocal() && (!field || DirectMirScalarProgramStringFieldOption(mark) == 1 ||
-                DirectMirScalarProgramKeptRecordLocal(plan, routine, plan.program.expressions.node_local_rows[current], kept)) {
+                DirectMirScalarProgramFieldLocalFollowed(plan, routine, plan.program.expressions.node_local_rows[current], mark, kept)) {
                 leaf = -1;
                 let local_row: Int = plan.program.expressions.node_local_rows[current];
                 var seen: Bool = false;
@@ -219,6 +219,7 @@ func DirectMirScalarProgramStringRoutineReturnLeaves(
             !DirectMirScalarProgramBlockHasProcessExit(plan, block) {
             let expression: Int = plan.program.block_return_expression_rows[block];
             if expression >= 0 && expression < ArrayLength(plan.program.expressions.graph_roots) {
+                kept.moving = kept.moved[expression];
                 count = count + DirectMirScalarProgramStringReturnLeaves(plan,
                     plan.program.expressions.graph_roots[expression], routine, block,
                     plan.block_operation_starts[block] + plan.block_operation_counts[block], payload_mark,

@@ -1,0 +1,14 @@
+// prints b1|b2
+struct Two { a: String; b: String; }
+func MakeTwo(n: Int) -> Two {
+    return Two(Concat("a", ToString(n)), Concat("b", ToString(n)));
+}
+func F(n: Int) -> String {
+    let r: Two = MakeTwo(n);
+    return r.b;
+}
+func Main() -> Void {
+    Log(F(1));
+    let t: String = F(2);
+    Log(t);
+}

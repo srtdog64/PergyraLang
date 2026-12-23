@@ -1,0 +1,15 @@
+// prints n3|n3
+// leaves 14/3
+struct Rec { name: String; other: String; count: Int; rows: Array<Int>; }
+func Make(n: Int) -> Rec {
+    let rows: Array<Int> = [n, n + 1];
+    return Rec(Concat("n", ToString(n)), Concat("o", ToString(n)), n, rows);
+}
+func F(r: Rec) -> String {
+    return r.name;
+}
+func Main() -> Void {
+    let r: Rec = Make(3);
+    Log(F(r));
+    Log(r.name);
+}

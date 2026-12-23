@@ -32,7 +32,7 @@ import "owned_record_storage_sharing_owner.pgy";
 import "owned_record_member_growth_owner.pgy";
 import "owned_collection_field_lifetime_owner.pgy";
 import "owned_stale_storage_access_owner.pgy";
-import "owned_string_return_exit_owner.pgy";
+import "owned_moved_field_exit_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_transition_plan_readiness_owner.pgy";
 
 struct DirectMirOwnedLocalLifetimeFact {
@@ -100,13 +100,12 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     var empty_exits: Array<Int> = [];
     var result_parameter_ordinals: Array<Int> = DirectMirOwnedResultParameterOrdinals(plan, empty_exits);
     DirectMirOwnedFormalRebindResults(plan, result_parameter_ordinals);
-    let returned_strings: Array<Int> = DirectMirOwnedStringReturnExitGraphs(plan, result_parameter_ordinals);
+    var returned_strings: Array<Int> = DirectMirOwnedStringReturnExitGraphs(plan, result_parameter_ordinals);
     DirectMirOwnedClonedResultRetireAlias(plan, return_clones, result_parameter_ordinals);
     let moved_formals: Array<Bool> = DirectMirOwnedMovedRecordFormals(plan);
     var field_writes: Array<DirectMirOwnedCollectionFieldWrite> = [];
     var returning_rebinds: Array<Bool> = [];
-    var routine: Int = 0;
-    var operation: Int = 0;
+    var routine: Int = 0; var operation: Int = 0;
     while operation < ArrayLength(plan.operation_kinds) {
         ArrayPush(returning_rebinds, false);
         let operation_kind: Int = plan.operation_kinds[operation];
@@ -192,6 +191,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         }
         operation = operation + 1;
     }
+    let moved_fields: Array<Int> = DirectMirOwnedMovedFieldGraphs(plan, definitions, result_parameter_ordinals, return_clones, returned_strings);
     var block_row: Int = 0;
     while block_row < ArrayLength(plan.program.block_return_expression_rows) {
         graph = plan.program.block_return_expression_rows[block_row];
@@ -205,8 +205,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     // A single DAG pass records every use. Member reads carry the same loan
     // only while their result can retain storage; scalar observations end it.
     var origins: Array<Int> = [];
-    var loan_holders: Array<Int> = [];
-    var loan_lenders: Array<Int> = [];
+    var loan_holders: Array<Int> = []; var loan_lenders: Array<Int> = [];
     graph = 0;
     while graph < ArrayLength(plan.program.expressions.graph_roots) {
         var return_carrier: Bool = graph_returns[graph];
@@ -319,7 +318,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         }
         graph = graph + 1;
     }
-    let holders: DirectMirOwnedHolders = DirectMirOwnedHoldersFromPlan(
+    var holders: DirectMirOwnedHolders = DirectMirOwnedHoldersFromPlan(
         plan, graph_observations, returned_strings, result_parameter_ordinals, preserving);
     let held_outside: Array<Bool> = DirectMirOwnedHeldOutside(plan, holders, blocked);
     let taking: DirectMirOwnedPayloadEnumTaking = DirectMirOwnedPayloadEnumTakingFromPlan(plan, holders, lent_formals);
@@ -341,9 +340,8 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     var retired_storage: Array<Int> = [];
     if !DirectMirArrayStorageReleaseLifetimeReady(plan, retired_storage) { Die("direct MIR caller storage transfer is unproved"); }
     for retired_row in retired_storage { ArraySet(transferred, retired_row, true); }
-    var owned_rebinds: Array<Int> = [];
-    // Locals more than one record or call result holds.
-    var shared_parts: Array<Bool> = [];
+    // `shared_parts`: locals more than one record or call result holds.
+    var owned_rebinds: Array<Int> = []; var shared_parts: Array<Bool> = [];
     while ArrayLength(shared_parts) < ArrayLength(definitions) { ArrayPush(shared_parts, false); }
     // Transfer field retirement to a named aggregate only after its complete
     // recipe is known. If proof fails, the original local remains the owner.
@@ -430,6 +428,8 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         }
         local_row = local_row + 1;
     }
+    let moved_exits: Array<Int> = DirectMirOwnedMovedFieldExitsSettle(plan, moved_fields, definitions, result_parameter_ordinals,
+        modes, local_recipes, transferred, holders, release);
     let exit_kept: Array<Int> = DirectMirOwnedStringReturnExitsKept(plan, returned_strings, modes, transferred);
     DirectMirOwnedRecordArrayAppendsRequire(plan, definitions, result_recipes, preserving, transferred, modes, local_recipes, release);
     var formal_exit_retirements: Array<DirectMirOwnedFormalExitRetirement> = [];
@@ -462,9 +462,10 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     let result_modes: Array<Int> = DirectMirOwnedArrayStringResultModes(plan, result_recipes, result_parameter_ordinals, release);
     let contextual_exits: DirectMirLocalArrayExitPlan = DirectMirRecordVariantComposeExitPlan(
         plan, transferred, definitions, blocked, text_storage, members.operations, modes, result_modes, release);
-    let array_exits: DirectMirLocalArrayExitPlan = DirectMirOwnedHeldReleasesWithdraw(
+    let held_exits: DirectMirLocalArrayExitPlan = DirectMirOwnedHeldReleasesWithdraw(
         plan, holders, fresh_returns, members.operations, result_parameter_ordinals, preserving, contextual_exits,
         modes, local_recipes, transferred);
+    let array_exits: DirectMirLocalArrayExitPlan = DirectMirOwnedMovedFieldExitsAdd(plan, moved_fields, moved_exits, modes, held_exits);
     return DirectMirOwnedLocalLifetimeFact(payload_enum_parameters.refusal, plan.digest, modes, fresh_returns,
         transferred, local_recipes, return_clones, payload_enum_parameters.consuming,
         payload_enum_parameters.recipes, formal_exit_retirements, returning_rebinds,

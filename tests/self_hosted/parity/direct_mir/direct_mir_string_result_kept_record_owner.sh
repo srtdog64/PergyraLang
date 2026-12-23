@@ -11,7 +11,9 @@
 # record is never freed and no holder of a loan frees it. Each positive
 # prints its stdout on the general C and LLVM routes under ASan. The kept
 # record is not released, so LSan reports it; leaks are allowed here until
-# the routine copies the result and releases the record. Four neighbours
+# the routine copies the result and releases the record. A routine that
+# returns the field itself hands it over instead
+# (direct_mir_moved_record_field_owner.sh). Four neighbours
 # fall outside the rule and are refused at readiness 26 on both routes: a
 # callee grows the record's Array and returns it, the text is stored in
 # another record, the record comes from a call that forwards a local

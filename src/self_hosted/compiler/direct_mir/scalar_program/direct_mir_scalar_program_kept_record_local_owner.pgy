@@ -19,6 +19,11 @@ import "../direct_mir_array_storage_call_preservation_owner.pgy";
 struct DirectMirScalarProgramKeptRecordScope {
     marks: Array<Int>;
     preserving: HashMap<String, Int>;
+    // Per expression graph the record local whose field that return hands to
+    // the caller, or -1, and the one behind the return being walked
+    // (direct_mir_scalar_program_moved_record_field_owner.pgy).
+    moved: Array<Int>;
+    moving: Int;
 }
 
 // Where `graph` sits in `routine`: the operation whose expression it is, -2
@@ -65,24 +70,32 @@ func DirectMirScalarProgramKeptUseEdges(ref facts: DirectMirScalarProgramExpress
 func DirectMirScalarProgramKeptCallArgumentBorrowed(
     ref plan: DirectMirScalarCfgGraphPlan, call: Int, child: Int, ref kept: DirectMirScalarProgramKeptRecordScope
 ) -> Bool {
+    let row: Int = DirectMirScalarProgramReadArgumentFormal(plan, call, child);
+    return row >= 0 && (plan.routines.parameter_types[row] == CompilerAbiLayoutStringTypeName() ||
+        MapHas(kept.preserving, ToString(row)));
+}
+
+// The formal row of a user routine that takes `child` as exactly one
+// argument, by value or as a readonly ref, with the formal's type; else -1.
+func DirectMirScalarProgramReadArgumentFormal(ref plan: DirectMirScalarCfgGraphPlan, call: Int, child: Int) -> Int {
     let target: Int = plan.program.expressions.node_callable_rows[call];
-    if target <= plan.routines.entrypoint_ordinal || target >= ArrayLength(plan.routines.parameter_counts) { return false; }
+    if target <= plan.routines.entrypoint_ordinal || target >= ArrayLength(plan.routines.parameter_counts) { return -1; }
     let view: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, call);
     var found: Int = -1;
     var ordinal: Int = 0;
     while view.valid && ordinal < view.count {
         if DirectMirScalarProgramArgumentViewAt(plan.program.expressions, view, ordinal) == child {
-            if found >= 0 { return false; }
+            if found >= 0 { return -1; }
             found = ordinal;
         }
         ordinal = ordinal + 1;
     }
-    if found < 0 || found >= plan.routines.parameter_counts[target] { return false; }
+    if found < 0 || found >= plan.routines.parameter_counts[target] { return -1; }
     let row: Int = plan.routines.parameter_starts[target] + found;
     let carriage: String = plan.routines.parameter_carriages[row];
     if plan.routines.parameter_types[row] != plan.program.expressions.node_types[child] ||
-        (carriage != "readonly-ref" && carriage != "value") { return false; }
-    return plan.routines.parameter_types[row] == CompilerAbiLayoutStringTypeName() || MapHas(kept.preserving, ToString(row));
+        (carriage != "readonly-ref" && carriage != "value") { return -1; }
+    return row;
 }
 
 // Uses that read a String and keep nothing of it: comparisons, searches,
@@ -252,7 +265,9 @@ func DirectMirScalarProgramKeptRecordLocal(
 
 // The scope of one derivation: every mark unknown (0). Only a plain record
 // local is ever kept, so a plan without one needs no preserving formals.
-func DirectMirScalarProgramKeptRecordScopeFor(ref plan: DirectMirScalarCfgGraphPlan) -> DirectMirScalarProgramKeptRecordScope {
+func DirectMirScalarProgramKeptRecordScopeFor(
+    ref plan: DirectMirScalarCfgGraphPlan, own moved: Array<Int>
+) -> DirectMirScalarProgramKeptRecordScope {
     var marks: Array<Int> = [];
     var records: Bool = false;
     var row: Int = 0;
@@ -263,10 +278,10 @@ func DirectMirScalarProgramKeptRecordScopeFor(ref plan: DirectMirScalarCfgGraphP
     }
     if records {
         let preserving: HashMap<String, Int> = DirectMirArrayStoragePreservingParameters(plan, false, true, false);
-        return DirectMirScalarProgramKeptRecordScope(marks, preserving);
+        return DirectMirScalarProgramKeptRecordScope(marks, preserving, moved, -1);
     }
     let none: HashMap<String, Int> = MapNew();
-    return DirectMirScalarProgramKeptRecordScope(marks, none);
+    return DirectMirScalarProgramKeptRecordScope(marks, none, moved, -1);
 }
 
 // The rows the owned local lifetime must not release: each kept record (1)

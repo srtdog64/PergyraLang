@@ -1,0 +1,18 @@
+// prints 3|n1|3|n2
+// leaves 44/6
+struct Rec { name: String; other: String; count: Int; rows: Array<Int>; }
+func Make(n: Int) -> Rec {
+    let rows: Array<Int> = [n, n + 1];
+    return Rec(Concat("n", ToString(n)), Concat("o", ToString(n)), n, rows);
+}
+func F(n: Int) -> String {
+    var r: Rec = Make(n);
+    ArrayPush(r.rows, 9);
+    Log(ArrayLength(r.rows));
+    return r.name;
+}
+func Main() -> Void {
+    Log(F(1));
+    let t: String = F(2);
+    Log(t);
+}

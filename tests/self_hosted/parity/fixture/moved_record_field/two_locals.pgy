@@ -1,0 +1,18 @@
+// prints n2|n2
+struct Rec { name: String; other: String; count: Int; rows: Array<Int>; }
+func Make(n: Int) -> Rec {
+    let rows: Array<Int> = [n, n + 1];
+    return Rec(Concat("n", ToString(n)), Concat("o", ToString(n)), n, rows);
+}
+func F(n: Int) -> String {
+    let a: Rec = Make(n);
+    let b: Rec = Make(n + 1);
+    if a.count > 1 {
+        return a.name;
+    }
+    return b.name;
+}
+func Main() -> Void {
+    Log(F(1));
+    Log(F(2));
+}

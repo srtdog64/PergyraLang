@@ -1,0 +1,17 @@
+// prints x1|t1|x2|t2
+struct Bag { names: Array<String>; tag: String; }
+func MakeBag(n: Int) -> Bag {
+    var names: Array<String> = [];
+    ArrayPush(names, Concat("x", ToString(n)));
+    return Bag(names, Concat("t", ToString(n)));
+}
+func F(n: Int) -> String {
+    let b: Bag = MakeBag(n);
+    Log(b.names[0]);
+    return b.tag;
+}
+func Main() -> Void {
+    Log(F(1));
+    let t: String = F(2);
+    Log(t);
+}

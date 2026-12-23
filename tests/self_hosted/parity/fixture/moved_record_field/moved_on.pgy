@@ -1,0 +1,21 @@
+// prints n1|2
+// leaves 52/7
+struct Rec { name: String; other: String; count: Int; rows: Array<Int>; }
+func Make(n: Int) -> Rec {
+    let rows: Array<Int> = [n, n + 1];
+    return Rec(Concat("n", ToString(n)), Concat("o", ToString(n)), n, rows);
+}
+func Eat(own r: Rec) -> Int {
+    return ArrayLength(r.rows);
+}
+func F(n: Int) -> String {
+    let r: Rec = Make(n);
+    if n > 1 {
+        return ToString(Eat(r));
+    }
+    return r.name;
+}
+func Main() -> Void {
+    Log(F(1));
+    Log(F(2));
+}
