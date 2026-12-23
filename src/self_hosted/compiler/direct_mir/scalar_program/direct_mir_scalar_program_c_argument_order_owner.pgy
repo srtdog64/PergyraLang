@@ -1,9 +1,9 @@
 // C evaluation order of routine call arguments. Pergyra evaluates arguments
 // left to right, as the LLVM emitter does by emitting each node once in post
-// order; C leaves the order of function arguments unspecified. When a call
-// has two or more arguments and one of them can change state or stop the
-// program, every argument is bound to a temporary in order inside a GNU
-// statement expression before the call.
+// order; C leaves the order of function arguments unspecified. The expression
+// kinds that can change state or stop the program, and the temporaries that
+// hold arguments in order inside a GNU statement expression
+// (direct_mir_scalar_program_c_operand_order_owner.pgy says which are bound).
 import "direct_mir_scalar_program_numeric_cast_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
 import "direct_mir_scalar_program_case_math_expression_kind_owner.pgy";
@@ -65,20 +65,6 @@ func DirectMirScalarProgramCExpressionEffects(
     return effects;
 }
 
-// Whether a routine call's arguments are bound to temporaries in order: C
-// may take them in any order, and the call has two or more of them with one
-// that is effectful. The caller binds each argument as it is rendered, so no
-// callee writes the caller's argument list.
-func DirectMirScalarProgramCArgumentsSequenced(
-    ref effects: Array<Bool>, start: Int, kind: Int, ref argument_rows: Array<Int>
-) -> Bool {
-    if !DirectMirScalarProgramCallArgumentsBindInOrder(kind) || ArrayLength(argument_rows) < 2 { return false; }
-    for row in argument_rows {
-        if row >= start && effects[row - start] { return true; }
-    }
-    return false;
-}
-
 // The temporary that holds argument `argument` of call node `node`.
 func DirectMirScalarProgramCSequencedArgumentName(node: Int, argument: Int) -> String {
     return Concat("pgy_call_", Concat(ToString(node), Concat("_", ToString(argument))));
@@ -86,44 +72,4 @@ func DirectMirScalarProgramCSequencedArgumentName(node: Int, argument: Int) -> S
 
 func DirectMirScalarProgramCSequencedArgumentBinding(node: Int, argument: Int, value: String) -> String {
     return Concat("__auto_type ", Concat(DirectMirScalarProgramCSequencedArgumentName(node, argument), Concat(" = (", Concat(value, "); "))));
-}
-
-// A binary operator's operand texts and the bindings that order them: the
-// prelude is "" and the operands are unchanged when C may take them in any
-// order. The operands are passed by value and returned here, not inout:
-// native copy landing can wrap the caller's operand in a Clone, and an inout
-// argument must stay a variable.
-struct DirectMirScalarProgramCOrderedOperands {
-    let prelude: String;
-    let left: String;
-    let right: String;
-}
-
-// The ordered bindings of a binary operator's two scalar operands. `&&` and
-// `||` already take their left operand first and may skip the right one, so
-// they keep their form, and a cast has one operand; an operand of another
-// type may name storage the operator writes, so it is not copied. A node with
-// an operand list (an Array literal) renders from that list, which its own
-// emitter already orders, not from its left and right text.
-func DirectMirScalarProgramCSequencedOperands(
-    ref expressions: DirectMirScalarProgramExpressionSet, ref effects: Array<Bool>, start: Int, node: Int,
-    operand_list_count: Int, left: String, right: String
-) -> DirectMirScalarProgramCOrderedOperands {
-    let kind: Int = expressions.node_kinds[node];
-    let left_row: Int = expressions.node_lefts[node];
-    let right_row: Int = expressions.node_rights[node];
-    if kind == DirectMirScalarProgramExprLogicalAnd() || kind == DirectMirScalarProgramExprLogicalOr() ||
-        kind == DirectMirScalarProgramExprDirectCall() || DirectMirScalarProgramNumericCastKind(kind) ||
-        operand_list_count > 0 || left_row < start || right_row < start ||
-        left_row >= node || right_row >= node || !(effects[left_row - start] || effects[right_row - start]) ||
-        !DirectMirScalarProgramCScalarOperandType(expressions.node_types[left_row]) ||
-        !DirectMirScalarProgramCScalarOperandType(expressions.node_types[right_row]) { return DirectMirScalarProgramCOrderedOperands("", left, right); }
-    let left_name: String = Concat("pgy_left_", ToString(node));
-    let right_name: String = Concat("pgy_right_", ToString(node));
-    let prelude: String = "__auto_type ${left_name} = (${left}); __auto_type ${right_name} = (${right}); ";
-    return DirectMirScalarProgramCOrderedOperands(prelude, left_name, right_name);
-}
-
-func DirectMirScalarProgramCScalarOperandType(type_name: String) -> Bool {
-    return type_name == "Int" || type_name == "Long" || type_name == "Bool" || type_name == "Float" || type_name == "Double";
 }

@@ -18,7 +18,7 @@ import "direct_mir_scalar_program_c_match_expression_owner.pgy";
 import "direct_mir_scalar_program_backend_value_result_storage_owner.pgy";
 import "../../../lib/json_emit.pgy";
 import "../direct_mir_identity_cell_projection_owner.pgy";
-import "direct_mir_scalar_program_c_argument_order_owner.pgy";
+import "direct_mir_scalar_program_c_operand_order_owner.pgy";
 func DirectMirScalarProgramCLocalName(row: Int) -> String { return Concat("pgy_local_", ToString(row)); }
 func DirectMirScalarProgramCExpressionValues(
     ref plan: DirectMirScalarCfgGraphPlan, ref expressions: DirectMirScalarProgramExpressionSet, expression_row: Int,
@@ -51,7 +51,7 @@ func DirectMirScalarProgramCExpressionValues(
             argument_rows = DirectMirScalarProgramArrayIntPopulatedLiteralOperandRows(expressions, node);
         } else if kind == DirectMirScalarProgramExprArrayBoolPopulatedLiteral() {
             argument_rows = DirectMirScalarProgramArrayBoolPopulatedLiteralOperandRows(expressions, node); }
-        let sequenced: Bool = (DirectMirScalarProgramCallArgumentsBindInOrder(kind) && retire[node - start] > 0) || DirectMirScalarProgramCArgumentsSequenced(effects, start, kind, argument_rows); var prelude: String = "";
+        let sequenced: Bool = (DirectMirScalarProgramCallArgumentsBindInOrder(kind) && retire[node - start] > 0) || DirectMirScalarProgramCArgumentsSequenced(expressions, effects, start, node, argument_rows); var prelude: String = "";
         var argument: Int = 0;
         while argument < ArrayLength(argument_rows) {
             if argument_rows[argument] < start || argument_rows[argument] >= node { Die("direct MIR scalar C n-ary operand is invalid"); }
@@ -63,7 +63,7 @@ func DirectMirScalarProgramCExpressionValues(
                     expressions.node_callable_rows[node], argument,
                     argument_rows[argument], argument_value);
             }
-            if sequenced { prelude = Concat(prelude, DirectMirScalarProgramCSequencedArgumentBinding(node, argument, argument_value)); argument_value = DirectMirScalarProgramCSequencedArgumentName(node, argument); }
+            if sequenced && DirectMirScalarProgramCArgumentBinds(expressions, effects, start, node, argument_rows[argument]) { prelude = Concat(prelude, DirectMirScalarProgramCSequencedArgumentBinding(node, argument, argument_value)); argument_value = DirectMirScalarProgramCSequencedArgumentName(node, argument); }
             ArrayPush(arguments, argument_value);
             argument = argument + 1;
         }

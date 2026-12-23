@@ -1,0 +1,18 @@
+// prints a1|1|2
+// leaves 35/2
+func N(inout seen: Array<Int>, v: Int) -> Int { ArrayPush(seen, v); return ArrayLength(seen); }
+func T(inout seen: Array<Int>, v: Int) -> String { ArrayPush(seen, v); return Concat("t", ToString(ArrayLength(seen))); }
+func B(inout seen: Array<Int>, v: Int) -> Bool { ArrayPush(seen, v); return ArrayLength(seen) % 2 == 1; }
+func L(inout seen: Array<Int>, v: Int) -> Long { ArrayPush(seen, v); return ArrayLength(seen) as Long; }
+func F(inout seen: Array<Int>, v: Int) -> Float { ArrayPush(seen, v); return ArrayLength(seen) as Float; }
+func A(inout seen: Array<Int>, v: Int) -> Array<Int> { ArrayPush(seen, v); return [ArrayLength(seen), 7, 8, 9]; }
+func S(inout seen: Array<Int>, v: Int) -> Array<String> { ArrayPush(seen, v); return [Concat("a", ToString(ArrayLength(seen))), "b"]; }
+struct P { let a: Int; let b: Int; }
+struct Q { let a: String; let b: String; }
+struct R { let a: Int; let b: String; let c: Bool; }
+func G(p: P) -> Int { return p.a * 10 + p.b; }
+func Main() -> Void {
+    var seen: Array<Int> = [];
+    Log(S(seen, 1)[N(seen, 2) - 2]);
+    for v in seen { Log(v); }
+}

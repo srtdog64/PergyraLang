@@ -1,0 +1,12 @@
+// prints a1|a|x4-z6
+// leaves 30/8
+func Next(inout seen: Array<String>, value: String) -> String {
+    ArrayPush(seen, Concat("", value));
+    return Concat(value, ToString(ArrayLength(seen)));
+}
+func Main() -> Void {
+    var seen: Array<String> = [];
+    Log(StringReplace(Next(seen, "a"), Next(seen, "a"), Next(seen, "c")));
+    Log(seen[0]);
+    Log(StringReplace(Concat(Next(seen, "x"), "-x5"), Next(seen, "x"), Next(seen, "z")));
+}

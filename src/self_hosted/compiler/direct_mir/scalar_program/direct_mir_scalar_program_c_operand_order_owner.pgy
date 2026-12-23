@@ -1,0 +1,84 @@
+// Which operands of a C operation are bound to temporaries before it. C may
+// evaluate the arguments of a call and the operands of a binary operator in
+// any order, and a runtime operation is one or the other. The order shows when
+// one operand can change state or stop the program and another is more than a
+// literal. Operands are then bound left to right.
+import "direct_mir_scalar_program_c_argument_order_owner.pgy";
+import "direct_mir_scalar_program_floating_expression_kind_owner.pgy";
+
+func DirectMirScalarProgramCOperandLiteral(kind: Int) -> Bool {
+    return kind == DirectMirScalarProgramExprIntLiteral() || kind == DirectMirScalarProgramExprLongLiteral() ||
+        kind == DirectMirScalarProgramExprBoolLiteral() || kind == DirectMirScalarProgramExprStringLiteral() ||
+        kind == DirectMirScalarProgramExprFloatLiteral() || kind == DirectMirScalarProgramExprPayloadFreeEnumVariant();
+}
+
+// A scalar or a String is its value, so a temporary holds it. An operand of
+// another type may be the place the operation writes, and is bound only when
+// it is itself the result of an effectful operation, which is no place.
+func DirectMirScalarProgramCOperandBinds(
+    ref expressions: DirectMirScalarProgramExpressionSet, ref effects: Array<Bool>, start: Int, row: Int
+) -> Bool {
+    let type_name: String = expressions.node_types[row];
+    return effects[row - start] || type_name == "String" || type_name == "Int" || type_name == "Long" ||
+        type_name == "Bool" || type_name == "Float" || type_name == "Double";
+}
+
+// A call binds every argument when it binds one: its by-reference arguments
+// are addresses, and its frees after the call name the temporaries.
+func DirectMirScalarProgramCArgumentBinds(
+    ref expressions: DirectMirScalarProgramExpressionSet, ref effects: Array<Bool>, start: Int, node: Int, row: Int
+) -> Bool {
+    return DirectMirScalarProgramCallArgumentsBindInOrder(expressions.node_kinds[node]) ||
+        DirectMirScalarProgramCOperandBinds(expressions, effects, start, row);
+}
+
+// Whether the listed operands are bound. A record constructor already stores
+// its fields one statement at a time.
+func DirectMirScalarProgramCArgumentsSequenced(
+    ref expressions: DirectMirScalarProgramExpressionSet, ref effects: Array<Bool>, start: Int, node: Int, ref argument_rows: Array<Int>
+) -> Bool {
+    if expressions.node_kinds[node] == DirectMirScalarProgramExprLogicalRecordConstructor() { return false; }
+    var effectful: Bool = false;
+    var ordered: Int = 0;
+    for row in argument_rows {
+        if row >= start && effects[row - start] { effectful = true; }
+        if row >= start && !DirectMirScalarProgramCOperandLiteral(expressions.node_kinds[row]) &&
+            DirectMirScalarProgramCArgumentBinds(expressions, effects, start, node, row) { ordered = ordered + 1; }
+    }
+    return effectful && ordered > 1;
+}
+
+// A binary operator's operand texts and the bindings that order them: the
+// prelude is "" and the operands are unchanged when C may take them in any
+// order. The operands are passed by value and returned here, not inout:
+// native copy landing can wrap the caller's operand in a Clone, and an inout
+// argument must stay a variable.
+struct DirectMirScalarProgramCOrderedOperands {
+    let prelude: String;
+    let left: String;
+    let right: String;
+}
+
+// `&&` and `||` already take their left operand first and may skip the right
+// one, so they keep their form, and a cast has one operand. A node with an
+// operand list renders from that list, not from its left and right text.
+func DirectMirScalarProgramCSequencedOperands(
+    ref expressions: DirectMirScalarProgramExpressionSet, ref effects: Array<Bool>, start: Int, node: Int,
+    operand_list_count: Int, left: String, right: String
+) -> DirectMirScalarProgramCOrderedOperands {
+    let kind: Int = expressions.node_kinds[node];
+    let left_row: Int = expressions.node_lefts[node];
+    let right_row: Int = expressions.node_rights[node];
+    if kind == DirectMirScalarProgramExprLogicalAnd() || kind == DirectMirScalarProgramExprLogicalOr() ||
+        kind == DirectMirScalarProgramExprDirectCall() || DirectMirScalarProgramNumericCastKind(kind) ||
+        operand_list_count > 0 || left_row < start || right_row < start ||
+        left_row >= node || right_row >= node || !(effects[left_row - start] || effects[right_row - start]) ||
+        DirectMirScalarProgramCOperandLiteral(expressions.node_kinds[left_row]) ||
+        DirectMirScalarProgramCOperandLiteral(expressions.node_kinds[right_row]) ||
+        !DirectMirScalarProgramCOperandBinds(expressions, effects, start, left_row) ||
+        !DirectMirScalarProgramCOperandBinds(expressions, effects, start, right_row) { return DirectMirScalarProgramCOrderedOperands("", left, right); }
+    let left_name: String = Concat("pgy_left_", ToString(node));
+    let right_name: String = Concat("pgy_right_", ToString(node));
+    let prelude: String = "__auto_type ${left_name} = (${left}); __auto_type ${right_name} = (${right}); ";
+    return DirectMirScalarProgramCOrderedOperands(prelude, left_name, right_name);
+}

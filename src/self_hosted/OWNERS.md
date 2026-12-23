@@ -3797,6 +3797,9 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   the registry does not hold is refused.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_library_call_projection_owner.pgy`
   -- C and LLVM text of an admitted library call, and its LLVM declaration.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_operand_order_owner.pgy`
+  -- which operands of a C operation are bound to temporaries, left to right,
+  because C may take them in another order.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_numeric_select_owner.pgy`
   -- Abs, Min, Max and Clamp of one numeric row as a comparison and a select.
 - `src/self_hosted/compiler/direct_mir/direct_mir_receiver_field_binding_owner.pgy`
