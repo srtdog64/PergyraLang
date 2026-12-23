@@ -1,0 +1,2 @@
+// prints b
+func Main() -> Void { var rows: Array<String> = []; for text in ["a", "b"] { ArrayPushOwnedString(rows, text); } Log(rows[1]); }

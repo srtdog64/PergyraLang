@@ -1,0 +1,2 @@
+// prints b
+func Main() -> Void { var kept: String = ""; for text in ["a", "b"] { kept = text; } Log(kept); }

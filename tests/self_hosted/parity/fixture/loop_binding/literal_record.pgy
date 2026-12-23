@@ -1,0 +1,4 @@
+// prints a
+// leaves 32/1
+struct Row { let name: String; }
+func Main() -> Void { var rows: Array<Row> = []; for text in ["a", "b"] { ArrayPush(rows, Row(text)); } Log(rows[0].name); }

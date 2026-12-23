@@ -4,7 +4,8 @@ import "direct_mir_scalar_program_collection_ownership_binding_local_owner.pgy";
 import "direct_mir_scalar_program_collection_ownership_transition_fact_owner.pgy";
 
 // A user call result, a member read or a join of such values gets a row that
-// says so. A local with no row at all is a different case: its MIR lacks a
+// says so, and the storage a loop iterates has no binding a row could name.
+// A declared local with no row at all is a different case: its MIR lacks a
 // fact, and the cleanup refuses it.
 func DirectMirCollectionOwnershipUnownedLocalsAppend(
     ref index: MirRoutineFactIndex, ref storage: DirectMirScalarCfgProgramGraphStorage,
@@ -20,6 +21,30 @@ func DirectMirCollectionOwnershipUnownedLocalsAppend(
         }
         row = row + 1;
     }
+    row = local_start;
+    while row < local_end {
+        if storage.values.local_types[row] == CompilerAbiLayoutArrayStringTypeName() &&
+            storage.values.local_ref_kinds[row] == DirectMirScalarCfgLocalRefValue() &&
+            DirectMirCollectionOwnershipLocalUnbound(index, storage.values.local_names[row]) {
+            ArrayPush(unowned, row);
+        }
+        row = row + 1;
+    }
+}
+
+// Whether every source local of this name is the compiler's own.
+func DirectMirCollectionOwnershipLocalUnbound(ref index: MirRoutineFactIndex, name: String) -> Bool {
+    var found: Bool = false;
+    var source: Int = 0;
+    while source < index.declared_source_local_count &&
+        source < ArrayLength(index.source_local_binding_syntax_ids) {
+        if index.source_local_names[source] == name {
+            if index.source_local_binding_syntax_ids[source] != 0 { return false; }
+            found = true;
+        }
+        source = source + 1;
+    }
+    return found;
 }
 
 func DirectMirScalarProgramArrayStringLocalUnowned(

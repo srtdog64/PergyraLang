@@ -1,0 +1,4 @@
+// prints a|b|c|b
+// leaves 192/3
+struct Row { let names: Array<String>; }
+func Main() -> Void { let rows: Array<Row> = [Row(["a", "b"]), Row(["c"])]; for row in rows { for text in row.names { Log(text); } } Log(rows[0].names[1]); }

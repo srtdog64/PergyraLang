@@ -1,0 +1,2 @@
+// prints p|q
+func Main() -> Void { for text in Split("p,q", ",") { Log(text); } }

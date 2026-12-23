@@ -1,0 +1,3 @@
+// prints a|b
+func Pick(flag: Bool) -> Void { if flag { for text in ["a"] { Log(text); } return; } for text in ["b"] { Log(text); } }
+func Main() -> Void { Pick(true); Pick(false); }

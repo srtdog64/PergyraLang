@@ -1,0 +1,2 @@
+// prints a|end
+func Main() -> Void { for text in ["a", "b", "c"] { if text == "b" { break; } Log(text); } Log("end"); }

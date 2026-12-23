@@ -1,0 +1,2 @@
+// prints q
+func Main() -> Void { var kept: String = ""; for text in Split("p,q", ",") { kept = text; } Log(kept); }

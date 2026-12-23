@@ -1,0 +1,2 @@
+// prints 2
+func Main() -> Void { var seen: HashMap<String, Int> = MapNew(); for text in ["a", "b", "a"] { MapSet(seen, text, 1); } Log(ToString(MapSize(seen))); }
