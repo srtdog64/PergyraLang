@@ -1,4 +1,4 @@
-// Scalar-program callable signature support and canonical empty-state checks.
+// Which routine signatures the scalar program supports.
 import "../direct_mir_routine_signature_fact_owner.pgy";
 import "../../abi_layout_row_owner.pgy";
 import "direct_mir_scalar_program_callable_parameter_policy_owner.pgy";
@@ -58,28 +58,4 @@ func DirectMirScalarProgramCallableSignatureSupportedWithReferencedEnum(
             opaque_readonly_zones);
     return DirectMirScalarProgramCallableParameterRolePlanReady(
         plan, signature.param_count);
-}
-func DirectMirScalarProgramCallableSignatureSupportedWithFacts(
-    ref signature: DirectMirRoutineSignatureFact,
-    ref logical_record: DirectMirScalarProgramLogicalRecordFact,
-    ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact
-) -> Bool {
-    let referenced_enum: DirectMirScalarProgramReferencedEnumFact =
-        DirectMirScalarProgramReferencedEnumFactCanonicalEmpty();
-    let opaque_readonly_zones:
-        DirectMirScalarProgramOpaqueReadonlyZoneFact =
-            DirectMirScalarProgramOpaqueReadonlyZoneFactEmpty();
-    return DirectMirScalarProgramCallableSignatureSupportedWithReferencedEnum(
-        signature, logical_record, payload_free_enum,
-        referenced_enum, opaque_readonly_zones);
-}
-func DirectMirScalarProgramCallableSignatureSupported(
-    ref signature: DirectMirRoutineSignatureFact
-) -> Bool {
-    let logical_record: DirectMirScalarProgramLogicalRecordFact =
-        DirectMirScalarProgramLogicalRecordFactCanonicalEmpty();
-    let payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact =
-        DirectMirScalarProgramPayloadFreeEnumFactCanonicalEmpty();
-    return DirectMirScalarProgramCallableSignatureSupportedWithFacts(
-        signature, logical_record, payload_free_enum);
 }

@@ -248,14 +248,13 @@ func OwnedResultProbePlan(layers: Int, mode: String) -> DirectMirScalarCfgGraphP
             localStarts, localCounts, zeros, zeros, blockStarts, blockCounts,
             operationStarts, operationCounts, zeros, zeros);
     let program: DirectMirScalarCfgProgramExtensionFact =
-        DirectMirScalarCfgProgramExtensionFact(true, 1, empty.callable,
-            expressions, ints, operationExpressions, ints,
-            empty.operation_target_paths, blockReturns, empty.closed_call_abi,
+        DirectMirScalarCfgProgramExtensionFact(true, 1, expressions, ints, operationExpressions, ints,
+            empty.operation_target_paths, blockReturns,
             empty.runtime_abi,
             empty.logical_record, empty.referenced_enum, empty.payload_free_enum,
             empty.opaque_readonly_zones, empty.array_int_value_result,
             empty.array_bool_abi,
-            empty.array_string_abi, empty.array_string_boundary,
+            empty.array_string_abi,
             empty.collection_ownership, empty.owned_array_string_move, empty.resource_slot);
     let concat: CompilerRuntimeCallAbiFact = CompilerRuntimeCallAbiStringConcatFact();
     return DirectMirScalarCfgGraphPlan(true, "owner-probe", 1, 1, 1, 1,

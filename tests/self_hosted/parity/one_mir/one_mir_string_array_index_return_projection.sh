@@ -45,11 +45,10 @@ project() {
         "$WORK_DIR/$stem.$target.err"
 }
 
-goods=(program display-only routine-order semantic)
+goods=(program display-only routine-order semantic past-end)
 bads=(bad-param-type bad-param-carriage bad-param-pass bad-param-abi-required \
     bad-param-layout bad-local-layout bad-call-target bad-call-argument \
-    bad-return-type bad-index-negative bad-index-upper bad-index-topology \
-    bad-literal-spine)
+    bad-return-type bad-index-negative bad-index-topology bad-literal-spine)
 for target in c llvm; do
     suffix=c; [[ "$target" == llvm ]] && suffix=ll
     for good in "${goods[@]}"; do
@@ -70,8 +69,8 @@ for target in c llvm; do
     done
 done
 
-compile_run() {
-    local stem="$1" expected="$2"
+build() {
+    local stem="$1"
     local command=("$CC" -std=c11 "$WORK_DIR/$stem.c")
     if pgy_selfhost_emitted_c_uses_runtime_headers "$WORK_DIR/$stem.c"; then
         command+=("-I$ROOT_DIR/src" "-I$ROOT_DIR/src/runtime" -pthread)
@@ -91,6 +90,11 @@ compile_run() {
     "$CLANG" -x ir "$WORK_DIR/$stem.ll" -x none "$WORK_DIR/runtime.o" -pthread -lm \
         -o "$WORK_DIR/$stem-llvm.exe" \
         >"$WORK_DIR/$stem-llvm.compile" 2>&1 || fail "$stem LLVM did not compile"
+}
+
+compile_run() {
+    local stem="$1" expected="$2"
+    build "$stem"
     "$WORK_DIR/$stem-c.exe" | tr -d '\r' >"$WORK_DIR/$stem-c.run"
     "$WORK_DIR/$stem-llvm.exe" | tr -d '\r' >"$WORK_DIR/$stem-llvm.run"
     cmp -s "$WORK_DIR/$stem-c.run" "$WORK_DIR/$stem-llvm.run" || \
@@ -102,6 +106,15 @@ compile_run() {
 
 compile_run base 'one\n'
 compile_run semantic 'blue\n'
+# No rule compares the callee's index with the length of one caller's literal:
+# the element read stops the program, as native does on the same source.
+build past-end
+for leg in c llvm; do
+    code=0
+    "$WORK_DIR/past-end-$leg.exe" >"$WORK_DIR/past-end-$leg.run" 2>"$WORK_DIR/past-end-$leg.err" || code=$?
+    [[ "$code" -ne 0 && ! -s "$WORK_DIR/past-end-$leg.run" ]] || fail "past-end $leg did not stop"
+    grep -Fq 'class=out-of-bounds' "$WORK_DIR/past-end-$leg.err" || fail "past-end $leg stopped for another reason"
+done
 ! grep -Fq 'pgy_as_drop_owned(&pgy_local_' "$WORK_DIR/base.c" || \
     fail "C deep-dropped borrowed literal elements"
 ! grep -Fq 'call void @pgy_as_drop_owned(ptr %pgy.local.' "$WORK_DIR/base.ll" || \

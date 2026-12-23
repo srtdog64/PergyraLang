@@ -110,9 +110,9 @@ bad_negative = copy.deepcopy(base)
 return_nodes(bad_negative)[1]["text"] = "-1"
 write("bad-index-negative", bad_negative)
 
-bad_upper = copy.deepcopy(base)
-return_nodes(bad_upper)[1]["text"] = "3"
-write("bad-index-upper", bad_upper)
+past_end = copy.deepcopy(base)
+return_nodes(past_end)[1]["text"] = "3"
+write("past-end", past_end)
 
 bad_topology = copy.deepcopy(base)
 root = return_nodes(bad_topology)[2]

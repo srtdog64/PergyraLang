@@ -13,17 +13,17 @@ func DirectMirScalarCfgProgramExtensionFromPreparation(
 ) -> DirectMirScalarCfgProgramExtensionFact {
     let source: DirectMirScalarCfgProgramExtensionFact =
         DirectMirScalarCfgProgramExtensionFact(
-            true, 0, preparation.callable, preparation.expressions,
+            true, 0, preparation.expressions,
             block_condition_expression_rows, operation_expression_rows,
             operation_secondary_expression_rows, operation_target_paths,
             block_return_expression_rows,
-            preparation.closed_call_abi, preparation.abi.runtime,
+            preparation.abi.runtime,
             preparation.abi.logical_record, preparation.abi.referenced_enum,
             preparation.abi.payload_free_enum,
             preparation.abi.opaque_readonly_zones,
             preparation.abi.array_int_value_result,
             preparation.abi.array_bool,
-            preparation.abi.array_string, preparation.abi.boundary,
+            preparation.abi.array_string,
             collection_ownership, preparation.owned_array_string_move,
             preparation.abi.resource_slot
         );

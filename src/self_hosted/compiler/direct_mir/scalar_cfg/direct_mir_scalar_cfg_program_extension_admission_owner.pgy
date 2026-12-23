@@ -2,7 +2,6 @@
 
 import "direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir_scalar_cfg_program_expression_row_readiness_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_array_string_boundary_plan_readiness_owner.pgy";
 import "direct_mir_scalar_cfg_program_extension_fact_readiness_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_mutation_readiness_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_option_int_try_admission_owner.pgy";
@@ -31,30 +30,12 @@ func DirectMirScalarCfgProgramExtensionReadinessCode(
     let block_count: Int = ArrayLength(plan.block_succ_true);
     let operation_count: Int = ArrayLength(plan.operation_kinds);
     let routine_count: Int = ArrayLength(plan.routines.roles);
-    let callable: Int = plan.program.callable.routine_ordinal;
     if routine_count < 1 ||
         ArrayLength(plan.program.block_condition_expression_rows) != block_count ||
         ArrayLength(plan.program.block_return_expression_rows) != block_count ||
         ArrayLength(plan.program.operation_expression_rows) != operation_count ||
         ArrayLength(plan.program.operation_secondary_expression_rows) != operation_count ||
         !DirectMirScalarCfgProgramRoutineEdgesReady(plan) { return 2; }
-    if routine_count == 1 {
-        if !DirectMirScalarCfgProgramCallableFactCanonicalEmpty(
-                plan.program.callable) ||
-            !DirectMirClosedModuleCallAbiFactCanonicalEmpty(
-                plan.program.closed_call_abi) { return 12; }
-    } else if routine_count == 2 && (callable != 1 ||
-        plan.program.callable.signature.digest !=
-            plan.routines.signature_digests[callable] ||
-        plan.program.callable.signature.source_syntax_id !=
-            plan.routines.source_syntax_ids[callable]) {
-        return 13;
-    } else if routine_count > 2 &&
-        (!DirectMirScalarCfgProgramCallableFactCanonicalEmpty(
-            plan.program.callable) ||
-         !DirectMirClosedModuleCallAbiFactCanonicalEmpty(
-            plan.program.closed_call_abi)) { return 13;
-    }
     var block: Int = 0;
     var unreachable_routine: Int = -1;
     var unreachable: Array<Int> = [];
@@ -187,9 +168,6 @@ func DirectMirScalarCfgProgramExtensionReadinessCode(
         operation = operation + 1;
     }
     if !DirectMirScalarCfgProgramExpressionsUsedOnce(plan) { return 11; }
-    if !DirectMirScalarProgramArrayStringBoundaryReadyForPlan(plan) {
-        return 14;
-    }
     if !DirectMirScalarProgramCollectionOwnershipTransitionReadyForPlan(plan) {
         return 26;
     }

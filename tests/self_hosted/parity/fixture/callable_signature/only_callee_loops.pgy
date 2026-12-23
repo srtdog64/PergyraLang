@@ -1,0 +1,3 @@
+// prints a!|none
+func First(names: Array<String>) -> String { for name in names { return name + "!"; } return "none"; }
+func Main() -> Void { let some: Array<String> = ["a", "b"]; let none: Array<String> = []; Log(First(some)); Log(First(none)); }

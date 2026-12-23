@@ -1,6 +1,5 @@
 // Seals every extension fact that still reads the complete graph storage.
 // The caller may move storage row arrays only after this preparation returns.
-import "../scalar_program/direct_mir_scalar_program_callable_admission_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_route_fact_owner.pgy";
 import "direct_mir_scalar_cfg_program_graph_storage_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_extension_abi_seal_owner.pgy";
@@ -8,8 +7,6 @@ import "../scalar_program/direct_mir_scalar_program_callable_inventory_owner.pgy
 import "../scalar_program/direct_mir_scalar_program_owned_array_string_move_admission_owner.pgy";
 
 struct DirectMirScalarCfgProgramExtensionPreparation {
-    let callable: DirectMirScalarCfgProgramCallableFact;
-    let closed_call_abi: DirectMirClosedModuleCallAbiFact;
     let expressions: DirectMirScalarProgramExpressionSet;
     let abi: DirectMirScalarProgramExtensionAbiSeal;
     let owned_array_string_move: DirectMirScalarProgramOwnedArrayStringMoveFact;
@@ -23,23 +20,12 @@ func DirectMirScalarCfgProgramExtensionPreparationFromOwners(
     ref ownership: DirectMirScalarProgramCollectionOwnershipTransitionFact,
     expressions: DirectMirScalarProgramExpressionSet
 ) -> DirectMirScalarCfgProgramExtensionPreparation {
-    var callable: DirectMirScalarCfgProgramCallableFact =
-        DirectMirScalarCfgProgramCallableFactInvalid();
-    var closed_call_abi: DirectMirClosedModuleCallAbiFact =
-        DirectMirClosedModuleCallAbiFactEmpty();
-    if ArrayLength(route.routine_rows) == 2 {
-        callable = DirectMirScalarProgramCallableFactFromInstance(
-            route.routine_instances, 1, route.logical_record,
-            route.payload_free_enum, route.referenced_enum,
-            route.opaque_readonly_zones);
-        closed_call_abi = DirectMirClosedModuleCallAbiFactFromOwner();
-    }
     let sealed_expressions: DirectMirScalarProgramExpressionSet =
         DirectMirScalarProgramExpressionSetWithDigest(
             expressions, DirectMirScalarProgramExpressionSetDigest(expressions));
     let abi: DirectMirScalarProgramExtensionAbiSeal =
         DirectMirScalarProgramExtensionAbiSealFromOwners(
-            admitted, route, storage, sealed_expressions, callable);
+            admitted, route, sealed_expressions);
     if !abi.valid {
         Die(Concat("direct MIR scalar program extension ABI is invalid: stage=", abi.stage));
     }
@@ -47,6 +33,5 @@ func DirectMirScalarCfgProgramExtensionPreparationFromOwners(
         DirectMirScalarProgramOwnedArrayStringMoveFactFromProgram(
             callables, storage, sealed_expressions, ownership, abi.array_string);
     return DirectMirScalarCfgProgramExtensionPreparation(
-        callable, closed_call_abi, sealed_expressions, abi,
-        owned_array_string_move);
+        sealed_expressions, abi, owned_array_string_move);
 }

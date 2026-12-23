@@ -42,16 +42,16 @@ func RewriteProbeMoveReceipts(
     let prior_program: DirectMirScalarCfgProgramExtensionFact = plan.program;
     var program_fact: DirectMirScalarCfgProgramExtensionFact =
         DirectMirScalarCfgProgramExtensionFact(
-            prior_program.valid, 0, prior_program.callable, prior_program.expressions,
+            prior_program.valid, 0, prior_program.expressions,
             prior_program.block_condition_expression_rows, prior_program.operation_expression_rows,
             prior_program.operation_secondary_expression_rows, prior_program.operation_target_paths,
             returns,
-            prior_program.closed_call_abi, prior_program.runtime_abi,
+            prior_program.runtime_abi,
             prior_program.logical_record, prior_program.referenced_enum,
             prior_program.payload_free_enum, prior_program.opaque_readonly_zones,
             prior_program.array_int_value_result,
             prior_program.array_bool_abi, prior_program.array_string_abi,
-            prior_program.array_string_boundary, prior_program.collection_ownership,
+            prior_program.collection_ownership,
             move_fact, prior_program.resource_slot);
     program_fact = DirectMirScalarCfgProgramExtensionFactWithDigest(
         program_fact, DirectMirScalarCfgProgramExtensionFactDigest(program_fact));

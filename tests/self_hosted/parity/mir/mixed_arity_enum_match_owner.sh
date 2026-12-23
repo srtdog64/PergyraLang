@@ -16,12 +16,6 @@ pgy_require_runnable_binary_here "$LABEL" "$DRIVER" || exit 1
 pgy_require_runnable_binary_here "$LABEL:public" "$PGY" || exit 1
 command -v "$CC" >/dev/null 2>&1 || fail "missing C compiler: $CC"
 command -v "$CLANG" >/dev/null 2>&1 || fail "missing LLVM compiler: $CLANG"
-! grep -Fq 'DirectMirScalarCfgProgramCallableFactReadyWithFacts(' \
-    "$ROOT_DIR/src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_callable_fact_owner.pgy" ||
-    fail "obsolete payload-free callable validator remains"
-grep -Fq 'DirectMirScalarCfgProgramCallableFactReadyWithReferencedEnum(' \
-    "$ROOT_DIR/src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_extension_fact_readiness_owner.pgy" ||
-    fail "final callable consumer omits the referenced enum fact"
 ! grep -Fq 'MirRoutineFactIndexSourceLocalType(' \
     "$ROOT_DIR/src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_value_type_owner.pgy" ||
     fail "match local types fall back to a routine-wide name lookup"
@@ -136,15 +130,14 @@ done
 for mutation in enum-local-unknown-type enum-local-erased-type enum-local-other-enum enum-local-missing-declaration; do
     case "$mutation" in
         enum-local-unknown-type)
-            admission_diagnostic='routine admission stage is invalid: stage=local_inventory ordinal=1' ;;
+            admission_diagnostic='value type plan rejected: stage=definition-projection local=__pgy_match_subject_0' ;;
         enum-local-erased-type|enum-local-other-enum)
             admission_diagnostic='program expression admission is invalid: stage=admitted-type'
             ;;
         enum-local-missing-declaration)
-            # Declaration removal declines the scalar route before local
-            # admission. This proves only pre-output refusal, not the local
-            # identity owner; the terminal currently hides that route receipt.
-            admission_diagnostic='direct MIR three-routine structural shape is unsupported' ;;
+            # Without its declaration the callee's parameter has no type the
+            # route can carry, so the refusal comes before local admission.
+            admission_diagnostic='owner=callable-route-envelope stage=parameter-type-or-carriage' ;;
     esac
     mutated_rel="$WORK_REL/$mutation.mir.json"
     python -B tests/self_hosted/parity/semantic/enum_member_match_local_mutations.py \
@@ -175,10 +168,13 @@ for mutation in missing-binding-type missing-type-field wrong-binding-type swapp
     case "$mutation" in
         duplicate-binding)
             general_diagnostic='[match_binding_duplicate]'
-            direct_diagnostic='direct MIR two-routine classification is invalid' ;;
-        missing-binding-type|missing-type-field|zero-variant-invalid-arrays)
+            direct_diagnostic='owner=scalar-program-route stage=array-int-value-result-abi' ;;
+        zero-variant-invalid-arrays)
+            general_diagnostic='MIR string array fact is malformed: match_bindings'
+            direct_diagnostic="$general_diagnostic" ;;
+        missing-binding-type|missing-type-field)
             general_diagnostic='[match_binding_type_count]'
-            direct_diagnostic='direct MIR two-routine classification is invalid' ;;
+            direct_diagnostic='owner=scalar-program-route stage=array-int-value-result-abi' ;;
         wrong-scrutinee-identity)
             general_diagnostic='semantic carried expression identity mismatch'
             direct_diagnostic='stage=leaf-alias' ;;

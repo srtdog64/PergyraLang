@@ -1609,7 +1609,6 @@ done
 require_max_lines \
     "src/self_hosted/mir/routine_tracked_statement_owner.pgy" 220
 for constructed_record_array_member_owner in \
-    direct_mir/direct_mir_closed_module_call_abi_owner.pgy \
     direct_mir/direct_mir_array_storage_layout_contract_owner.pgy \
     direct_mir/direct_mir_array_storage_abi_projection_owner.pgy \
     direct_mir/direct_mir_array_storage_c_assertion_owner.pgy; do

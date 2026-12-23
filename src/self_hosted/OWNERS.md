@@ -4104,13 +4104,6 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_string_transform_builtin_signature_owner.pgy`
   -- canonical bounded unary String-transform signature and actual-argument
   projection from the same semantic builtin registry.
-- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_callable_admission_owner.pgy`
-  -- admission of the strict supported callable signature. The optional
-  callable receipt and canonical-empty invariant live in
-  `direct_mir_scalar_program_callable_fact_owner.pgy`, while the one
-  signature rule lives in `direct_mir_scalar_program_callable_signature_owner.pgy`;
-  block and return admission remain owned by the shared per-routine GraphPlan
-  builder.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_callable_inventory_owner.pgy`
   -- the one typed callable catalog for every non-Main row in the admitted
   program representation. Direct-call nodes join its unique persisted syntax ID
@@ -4319,13 +4312,11 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   empty-literal fallback, or backend MIR reread is permitted.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_callable_parameter_policy_owner.pgy`,
   `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_callable_route_envelope_owner.pgy`,
-  `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_readonly_string_parameter_owner.pgy`,
   and
-  `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_callable_signature_empty_owner.pgy`
+  `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_readonly_string_parameter_owner.pgy`
   -- one
   callable value/carriage/ABI policy, exact direct borrowed-String parameter
-  row, broad typed claimant envelope with its exact failure assessment, and
-  the canonical empty signature projection.
+  row, and broad typed claimant envelope with its exact failure assessment.
   Zero-parameter non-entrypoint callables are admitted only for bounded returns
   and C emits an exact `(void)` prototype. Standalone zero-argument call
   expressions stay closed; the populated ArrayInt literal owner admits only
@@ -4387,19 +4378,11 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   admission and both block emitters. The canonical symbol and
   `int_to_noreturn` call shape remain owned by
   `runtime_call_abi_structured_fact_owner.pgy` and its runtime registry row.
-- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_array_string_callable_abi_owner.pgy`,
-  `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_array_string_boundary_fact_owner.pgy`,
-  `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_array_string_boundary_admission_owner.pgy`,
-  and
-  `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_array_string_boundary_plan_readiness_owner.pgy`
-  -- exact join between canonical Array<String> ABI, caller-frame literal,
-  by-value parameter, bounded callee index, borrowed result, and the sealed
-  GraphPlan columns.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_extension_abi_seal_owner.pgy`
   and
   `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_extension_fact_readiness_owner.pgy`
   -- small
-  extension ABI/boundary sealing and final extension-fact verification owners;
+  extension ABI sealing and final extension-fact verification owners;
   they keep construction separate from mutation/readiness policy.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_control_transfer_admission_owner.pgy`
   -- the exact break/continue edge owner shared by the single-routine and

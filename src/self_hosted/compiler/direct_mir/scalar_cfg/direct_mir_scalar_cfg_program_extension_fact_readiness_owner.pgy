@@ -1,7 +1,6 @@
 // Canonical empty and sealed readiness for the optional program extension.
 import "direct_mir_scalar_cfg_program_extension_fact_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_logical_record_collection_abi_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_array_string_boundary_admission_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_payload_free_enum_expression_readiness_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_logical_record_enum_join_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_owned_array_string_move_query_owner.pgy";
@@ -35,7 +34,7 @@ func DirectMirScalarCfgProgramOperationTargetPathsReady(
 
 func DirectMirScalarCfgProgramExtensionFactReadinessCode(ref fact: DirectMirScalarCfgProgramExtensionFact) -> Int {
     if !fact.valid {
-        if fact.digest == 0 && !fact.callable.valid &&
+        if fact.digest == 0 &&
             DirectMirScalarProgramExpressionSetCanonicalEmpty(
                 fact.expressions) &&
             ArrayLength(fact.block_condition_expression_rows) == 0 &&
@@ -44,8 +43,6 @@ func DirectMirScalarCfgProgramExtensionFactReadinessCode(ref fact: DirectMirScal
             DirectMirScalarCfgProgramOperationTargetPathsReady(
                 fact.operation_target_paths, 0) &&
             ArrayLength(fact.block_return_expression_rows) == 0 &&
-            DirectMirClosedModuleCallAbiFactCanonicalEmpty(
-                fact.closed_call_abi) &&
             DirectMirScalarProgramRuntimeAbiFactCanonicalEmpty(
                 fact.runtime_abi) &&
             DirectMirScalarProgramLogicalRecordReadyForExpressions(
@@ -70,8 +67,6 @@ func DirectMirScalarCfgProgramExtensionFactReadinessCode(ref fact: DirectMirScal
                 fact.array_string_abi) &&
             DirectMirScalarProgramArrayStringAbiReadyForExpressions(
                 fact.array_string_abi, fact.expressions) &&
-            DirectMirScalarProgramArrayStringBoundaryFactCanonicalEmpty(
-                fact.array_string_boundary) &&
             DirectMirScalarProgramCollectionOwnershipTransitionFactReady(
                 fact.collection_ownership) &&
             ArrayLength(fact.collection_ownership.routine_ordinals) == 0 &&
@@ -80,28 +75,8 @@ func DirectMirScalarCfgProgramExtensionFactReadinessCode(ref fact: DirectMirScal
             !fact.owned_array_string_move.present { return 0; }
         return 1;
     }
-    let callable_ready: Bool =
-        (DirectMirScalarCfgProgramCallableFactReadyWithReferencedEnum(
-             fact.callable, fact.logical_record,
-             fact.payload_free_enum, fact.referenced_enum,
-             fact.opaque_readonly_zones) &&
-         DirectMirClosedModuleCallAbiFactReady(fact.closed_call_abi)) ||
-        (DirectMirScalarCfgProgramCallableFactCanonicalEmpty(fact.callable) &&
-         DirectMirClosedModuleCallAbiFactCanonicalEmpty(fact.closed_call_abi));
-    var array_boundary_ready: Bool =
-        DirectMirScalarProgramArrayStringBoundaryFactCanonicalEmpty(fact.array_string_boundary);
-    if fact.callable.valid &&
-        DirectMirScalarProgramArrayStringBoundarySignatureReady(
-            fact.callable.signature) {
-        array_boundary_ready = DirectMirScalarProgramArrayStringBoundaryFactReady(
-            fact.array_string_boundary);
-    }
     if fact.digest == 0 || fact.digest !=
             DirectMirScalarCfgProgramExtensionFactDigest(fact) { return 2; }
-    if !callable_ready { return 3; }
-    if fact.callable.valid &&
-        !DirectMirScalarProgramArrayStringAbiMatchesCallable(
-            fact.array_string_abi, fact.callable.signature) { return 4; }
     if !DirectMirScalarProgramExpressionSetSemanticallyReady(
             fact.expressions) { return 5; }
     if !DirectMirScalarCfgProgramOperationTargetPathsReady(
@@ -128,7 +103,6 @@ func DirectMirScalarCfgProgramExtensionFactReadinessCode(ref fact: DirectMirScal
             fact.array_bool_abi, fact.array_string_abi) { return 16; }
     if !DirectMirScalarProgramArrayStringAbiReadyForExpressions(
             fact.array_string_abi, fact.expressions) { return 17; }
-    if !array_boundary_ready { return 18; }
     if !DirectMirScalarProgramCollectionOwnershipTransitionFactReady(
             fact.collection_ownership) { return 21; }
     if !DirectMirScalarProgramOwnedArrayStringMoveReadyForAbi(

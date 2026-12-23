@@ -1,0 +1,4 @@
+// prints before
+// stops class=out-of-bounds reason=array index out of bounds
+func At(names: Array<String>) -> String { return names[6]; }
+func Main() -> Void { let some: Array<String> = ["a", "b"]; Log("before"); Log(At(some)); }

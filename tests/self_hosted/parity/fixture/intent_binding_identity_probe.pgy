@@ -190,7 +190,11 @@ func Main() -> Void with caps env, io_read {
             if !DirectMirRoutineSignatureFactReady(indexed) || indexed.digest != signature.digest {
                 Die("MIR Intent signature entrypoints disagree");
             }
-            if DirectMirScalarProgramCallableSignatureSupported(signature) {
+            let no_records: DirectMirScalarProgramLogicalRecordFact = DirectMirScalarProgramLogicalRecordFactCanonicalEmpty();
+            let no_plain_enums: DirectMirScalarProgramPayloadFreeEnumFact = DirectMirScalarProgramPayloadFreeEnumFactCanonicalEmpty();
+            let no_enums: DirectMirScalarProgramReferencedEnumFact = DirectMirScalarProgramReferencedEnumFactCanonicalEmpty();
+            let no_zones: DirectMirScalarProgramOpaqueReadonlyZoneFact = DirectMirScalarProgramOpaqueReadonlyZoneFactEmpty();
+            if DirectMirScalarProgramCallableSignatureSupportedWithReferencedEnum(signature, no_records, no_plain_enums, no_enums, no_zones) {
                 Die("ordinary GraphPlan admitted Intent without its execution protocol");
             }
             let foreign: MirIntentBindingProjection = MirIntentBindingProjection(

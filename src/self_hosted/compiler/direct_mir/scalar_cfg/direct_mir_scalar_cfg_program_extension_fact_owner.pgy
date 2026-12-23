@@ -1,12 +1,9 @@
 // Optional typed-expression/call seam carried by the scalar CFG graph plan.
 // CFG, SSA, phi, locals, and operations remain owned only by GraphPlan.
 import "../scalar_program/direct_mir_scalar_program_expression_readiness_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_callable_fact_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_runtime_abi_owner.pgy";
-import "../direct_mir_closed_module_call_abi_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_string_abi_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_array_string_callable_abi_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_array_string_boundary_fact_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_array_string_abi_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_owned_array_string_move_fact_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_collection_ownership_transition_fact_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_int_value_result_fact_owner.pgy";
@@ -27,14 +24,12 @@ struct DirectMirScalarCfgProgramOperationTargetPaths {
 struct DirectMirScalarCfgProgramExtensionFact {
     let valid: Bool;
     let digest: Int;
-    let callable: DirectMirScalarCfgProgramCallableFact;
     var expressions: DirectMirScalarProgramExpressionSet;
     let block_condition_expression_rows: Array<Int>;
     let operation_expression_rows: Array<Int>;
     let operation_secondary_expression_rows: Array<Int>;
     let operation_target_paths: DirectMirScalarCfgProgramOperationTargetPaths;
     let block_return_expression_rows: Array<Int>;
-    let closed_call_abi: DirectMirClosedModuleCallAbiFact;
     let runtime_abi: DirectMirScalarProgramRuntimeAbiFact;
     var logical_record: DirectMirScalarProgramLogicalRecordFact;
     let referenced_enum: DirectMirScalarProgramReferencedEnumFact;
@@ -43,7 +38,6 @@ struct DirectMirScalarCfgProgramExtensionFact {
     let array_int_value_result: DirectMirScalarProgramArrayIntValueResultFact;
     let array_bool_abi: DirectMirScalarProgramArrayBoolAbiFact;
     let array_string_abi: DirectMirScalarProgramArrayStringAbiFact;
-    let array_string_boundary: DirectMirScalarProgramArrayStringBoundaryFact;
     let collection_ownership: DirectMirScalarProgramCollectionOwnershipTransitionFact;
     let owned_array_string_move: DirectMirScalarProgramOwnedArrayStringMoveFact;
     let resource_slot: DirectMirScalarProgramResourceSlotAbiFact;
@@ -52,10 +46,9 @@ struct DirectMirScalarCfgProgramExtensionFact {
 func DirectMirScalarCfgProgramExtensionFactEmpty() -> DirectMirScalarCfgProgramExtensionFact {
     let rows: Array<Int> = [];
     return DirectMirScalarCfgProgramExtensionFact(
-        false, 0, DirectMirScalarCfgProgramCallableFactInvalid(),
+        false, 0,
         DirectMirScalarProgramExpressionSetEmpty(), rows, rows, rows,
         DirectMirScalarCfgProgramOperationTargetPaths(rows, rows, rows), rows,
-        DirectMirClosedModuleCallAbiFactEmpty(),
         DirectMirScalarProgramRuntimeAbiFactEmpty(),
         DirectMirScalarProgramLogicalRecordFactCanonicalEmpty(),
         DirectMirScalarProgramReferencedEnumFactCanonicalEmpty(),
@@ -64,7 +57,6 @@ func DirectMirScalarCfgProgramExtensionFactEmpty() -> DirectMirScalarCfgProgramE
         DirectMirScalarProgramArrayIntValueResultFactCanonicalEmpty(),
         DirectMirScalarProgramArrayBoolAbiFactCanonicalEmpty(),
         DirectMirScalarProgramArrayStringAbiFactEmpty(),
-        DirectMirScalarProgramArrayStringBoundaryFactEmpty(),
         DirectMirScalarProgramCollectionOwnershipTransitionFactWithDigest(
             DirectMirScalarProgramCollectionOwnershipTransitionFactEmpty()),
         DirectMirScalarProgramOwnedArrayStringMoveFactCanonicalEmpty(), DirectMirScalarProgramResourceSlotAbiFactEmpty()
@@ -75,8 +67,7 @@ func DirectMirScalarCfgProgramExtensionFactDigest(
     ref fact: DirectMirScalarCfgProgramExtensionFact
 ) -> Int {
     if !fact.valid { return 0; }
-    var hash: Long = DirectMirCfgHashInt(241L, fact.callable.digest);
-    hash = DirectMirCfgHashInt(hash, fact.expressions.digest);
+    var hash: Long = DirectMirCfgHashInt(241L, fact.expressions.digest);
     hash = DirectMirScalarCfgHashInts(hash, fact.block_condition_expression_rows);
     hash = DirectMirScalarCfgHashInts(hash, fact.operation_expression_rows);
     hash = DirectMirScalarCfgHashInts(hash, fact.operation_secondary_expression_rows);
@@ -87,9 +78,6 @@ func DirectMirScalarCfgProgramExtensionFactDigest(
     hash = DirectMirScalarCfgHashInts(
         hash, fact.operation_target_paths.member_ordinals);
     hash = DirectMirScalarCfgHashInts(hash, fact.block_return_expression_rows);
-    hash = DirectMirCfgHashInt(
-        hash, fact.closed_call_abi.target_capability_fingerprint
-    );
     hash = DirectMirCfgHashInt(hash, fact.runtime_abi.digest);
     hash = DirectMirCfgHashInt(hash, fact.logical_record.digest);
     hash = DirectMirCfgHashInt(hash, fact.referenced_enum.digest);
@@ -98,7 +86,6 @@ func DirectMirScalarCfgProgramExtensionFactDigest(
     hash = DirectMirCfgHashInt(hash, fact.array_int_value_result.digest);
     hash = DirectMirCfgHashInt(hash, fact.array_bool_abi.digest);
     hash = DirectMirCfgHashInt(hash, fact.array_string_abi.digest);
-    hash = DirectMirCfgHashInt(hash, fact.array_string_boundary.digest);
     hash = DirectMirCfgHashInt(hash, fact.collection_ownership.digest);
     hash = DirectMirCfgHashInt(hash, fact.owned_array_string_move.digest);
     hash = DirectMirCfgHashInt(hash, fact.resource_slot.digest);
@@ -109,13 +96,13 @@ func DirectMirScalarCfgProgramExtensionFactWithDigest(
     fact: DirectMirScalarCfgProgramExtensionFact, digest: Int
 ) -> DirectMirScalarCfgProgramExtensionFact {
     return DirectMirScalarCfgProgramExtensionFact(
-        fact.valid, digest, fact.callable, fact.expressions,
+        fact.valid, digest, fact.expressions,
         fact.block_condition_expression_rows,
         fact.operation_expression_rows,
         fact.operation_secondary_expression_rows,
         fact.operation_target_paths,
         fact.block_return_expression_rows,
-        fact.closed_call_abi, fact.runtime_abi,
+        fact.runtime_abi,
         fact.logical_record,
         fact.referenced_enum,
         fact.payload_free_enum,
@@ -123,7 +110,6 @@ func DirectMirScalarCfgProgramExtensionFactWithDigest(
         fact.array_int_value_result,
         fact.array_bool_abi,
         fact.array_string_abi,
-        fact.array_string_boundary,
         fact.collection_ownership,
         fact.owned_array_string_move, fact.resource_slot
     );

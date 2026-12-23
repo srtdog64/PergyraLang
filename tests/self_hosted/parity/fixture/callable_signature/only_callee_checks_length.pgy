@@ -1,0 +1,3 @@
+// prints a!
+func First(names: Array<String>) -> String { if ArrayLength(names) > 0 { return names[0] + "!"; } return "none"; }
+func Main() -> Void { let some: Array<String> = ["a", "b"]; Log(First(some)); }

@@ -1,0 +1,4 @@
+// prints a6|a6
+// leaves 3/1
+func First(names: Array<String>) -> String { return names[0]; }
+func Main() -> Void { let k: Int = (6); let some: Array<String> = ["a" + ToString(k), "b"]; Log(First(some)); let kept: String = First(some); Log(kept); }
