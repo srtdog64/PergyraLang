@@ -1,0 +1,7 @@
+// prints 1|13
+func Show2(n: Int) -> Void { Log(n + 10); }
+func Main() -> Void {
+    let x: Slot<Int> = 3;
+    defer { Show2(Read(x)); };
+    Log(1);
+}

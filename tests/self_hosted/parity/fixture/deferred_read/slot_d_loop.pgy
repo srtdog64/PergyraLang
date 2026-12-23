@@ -1,0 +1,9 @@
+// refused direct MIR scalar CFG program routine admission stage is invalid: stage=defer_exit ordinal=0 block=2
+func Main() -> Void {
+    for i in 0..2 {
+        let x: Slot<Int> = ClaimSlot();
+        Write(x, i);
+        defer { Log(Read(x)); };
+    }
+    Log(9);
+}

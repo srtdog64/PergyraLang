@@ -1,0 +1,6 @@
+// prints 1
+func Main() -> Void {
+    let x: Slot<Int> = ClaimSlot();
+    defer { Write(x, 3); };
+    Log(1);
+}

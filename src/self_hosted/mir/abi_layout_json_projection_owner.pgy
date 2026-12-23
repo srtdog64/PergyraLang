@@ -10,7 +10,9 @@ func SelfMirJsonAbiTypeName(
         return rows.abi_type_names[instruction_index];
     }
     if rows.runtime_call_abi.present[instruction_index] == 1 {
-        if rows.source_types[instruction_index] == "AST_CALL" {
+        // A statement that calls a slot operation holds no slot itself.
+        if rows.source_types[instruction_index] == "AST_CALL" ||
+            rows.source_types[instruction_index] == "AST_DEFER_STMT" {
             return "";
         }
         return rows.runtime_call_abi.type_names[instruction_index];

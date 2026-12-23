@@ -1,0 +1,11 @@
+// unproduced slot_release_not_owner
+func F(own s: Slot<Int>) -> Void {
+    defer { Release(s); };
+    Log(Read(s));
+}
+func Main() -> Void {
+    let x: Slot<Int> = ClaimSlot();
+    Write(x, 3);
+    F(x);
+    Log(1);
+}

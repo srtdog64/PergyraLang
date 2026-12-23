@@ -1,0 +1,8 @@
+// prints 1|ab!
+// leaves 3/1
+func Main() -> Void {
+    let x: Slot<String> = ClaimSlot();
+    Write(x, Concat("a", "b"));
+    defer { Log(Concat(Read(x), "!")); };
+    Log(1);
+}

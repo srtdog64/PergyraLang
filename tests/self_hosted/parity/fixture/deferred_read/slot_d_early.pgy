@@ -1,0 +1,12 @@
+// prints 3|1|5|2
+func F(b: Bool) -> Int {
+    let x: Slot<Int> = ClaimSlot();
+    Write(x, 3);
+    defer { Log(Read(x)); };
+    if b { return 1; }
+    Write(x, 5);
+    return 2;
+}
+func Main() -> Void {
+    Log(F(true)); Log(F(false));
+}

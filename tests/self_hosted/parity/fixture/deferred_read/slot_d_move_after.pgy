@@ -1,0 +1,8 @@
+// unproduced undefined_function
+func Main() -> Void {
+    let x: Slot<Int> = ClaimSlot();
+    Write(x, 3);
+    defer { Log(Read(x)); };
+    let y: Slot<Int> = Move(x);
+    Log(Read(y));
+}

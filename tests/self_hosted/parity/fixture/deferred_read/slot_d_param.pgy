@@ -1,0 +1,11 @@
+// prints 1|3|3
+func F(ref s: Slot<Int>) -> Void {
+    defer { Log(Read(s)); };
+    Log(1);
+}
+func Main() -> Void {
+    let x: Slot<Int> = ClaimSlot();
+    Write(x, 3);
+    F(x);
+    Log(Read(x));
+}

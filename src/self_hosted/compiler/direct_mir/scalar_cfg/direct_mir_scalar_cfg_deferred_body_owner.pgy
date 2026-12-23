@@ -1,12 +1,14 @@
 // What a deferred body may hold. Every value in it is a number, a Bool or a
-// String, except an Array that one of its nodes only observes, and each call
-// it makes takes its arguments by value, so the body keeps nothing it reads.
+// String, except an Array that one of its nodes only observes and a slot that
+// a slot operation names, and each call it makes takes its arguments by value,
+// so the body keeps nothing it reads.
 // The storage flow judges a read of text or of an Array at the exit where the
 // body runs: storage the routine released or gave away before it is refused
 // there.
 import "direct_mir_scalar_cfg_local_ref_plan_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_callable_inventory_owner.pgy";
 import "direct_mir_scalar_cfg_scalar_type_family_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_resource_slot_family_owner.pgy";
 import "../direct_mir_array_storage_call_preservation_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_expression_kind_id_owner.pgy";
 import "../../../mir_lower/routine_definition_dominance_fact_owner.pgy";
@@ -25,7 +27,8 @@ func DirectMirScalarCfgDeferredBodyReady(ref expressions: DirectMirScalarProgram
         let type_name: String = expressions.node_types[node];
         let place: Bool = kind == DirectMirScalarProgramExprLocal() || kind == DirectMirScalarProgramExprParameter();
         if type_name != "Void" && !DirectMirScalarCfgScalarTypeSupported(type_name) &&
-            (!place || !DirectMirScalarCfgDeferredArrayType(type_name)) { return false; }
+            (!place || (!DirectMirScalarCfgDeferredArrayType(type_name) &&
+                !DirectMirScalarProgramResourceSlotTypeReady(type_name))) { return false; }
         let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(expressions, node);
         if !operands.valid { return false; }
         var operand: Int = 0;

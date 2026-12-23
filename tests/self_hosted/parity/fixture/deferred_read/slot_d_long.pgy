@@ -1,0 +1,7 @@
+// prints 3|7
+func Main() -> Void {
+    let x: Slot<Long> = ClaimSlot();
+    Write(x, 3);
+    defer { Write(x, 7); Log(Read(x)); };
+    Log(Read(x));
+}

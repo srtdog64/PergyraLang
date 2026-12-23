@@ -1,0 +1,7 @@
+// prints 3|1|3
+func Main() -> Void {
+    let x: Slot<Int> = 3;
+    defer { Log(x); };
+    pin x as v: ReadView<Int> { Log(Read(v)); }
+    Log(1);
+}

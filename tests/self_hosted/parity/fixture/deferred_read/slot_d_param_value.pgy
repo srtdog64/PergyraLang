@@ -1,0 +1,11 @@
+// unproduced anchored_handle_parameter_mode
+func F(s: Slot<Int>, n: Int) -> Void {
+    defer { Write(s, n); };
+    Log(Read(s));
+}
+func Main() -> Void {
+    let x: Slot<Int> = ClaimSlot();
+    Write(x, 3);
+    F(x, 8);
+    Log(Read(x));
+}

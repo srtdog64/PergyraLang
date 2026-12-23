@@ -1,0 +1,8 @@
+// prints 1|13
+func Main() -> Void {
+    let x: Slot<Int> = 3;
+    let y: Slot<Int> = 4;
+    defer { Log(x + y * 2); };
+    y = 5;
+    Log(1);
+}
