@@ -6,6 +6,8 @@ import "../scalar_program/direct_mir_scalar_program_array_string_boundary_plan_r
 import "direct_mir_scalar_cfg_program_extension_fact_readiness_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_mutation_readiness_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_option_int_try_admission_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_static_result_int_try_policy_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_option_int_cross_try_policy_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_runtime_value_lifecycle_owner.pgy";
 import "direct_mir_scalar_cfg_program_discarded_call_readiness_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_diverging_call_owner.pgy";
@@ -137,13 +139,16 @@ func DirectMirScalarCfgProgramExtensionReadinessCode(
             if !DirectMirScalarCfgIntentOperationReady(plan, routine, operation) { return 30; }
         } else if kind == DirectMirScalarCfgOpOptionIntTryDefinition() {
             let result: Int = plan.operation_result_values[operation];
+            let cross: Bool = DirectMirOptionIntCrossTryRoutineReady(plan, routine, operation);
+            let static_result: Bool = DirectMirStaticResultIntTryRoutineReady(plan, routine, operation);
+            var expected: String = CompilerAbiLayoutOptionIntTypeName();
+            if static_result { expected = CompilerAbiLayoutResultIntTypeName(); }
             if result < 0 || result >= ArrayLength(plan.value_types) ||
                 plan.value_types[result] != CompilerAbiLayoutIntTypeName() ||
-                !DirectMirScalarProgramOptionIntTryRoutineReady(
-                    plan.routines, routine) ||
+                (!cross && !static_result && !DirectMirScalarProgramOptionIntTryRoutineReady(
+                    plan.routines, routine)) ||
                 !DirectMirScalarCfgProgramExpressionRowReady(
-                    plan, expression_row,
-                    CompilerAbiLayoutOptionIntTypeName(), routine) {
+                    plan, expression_row, expected, routine) {
                 return 15;
             }
         } else if MirCompoundAssignmentPlanOperation(kind) > 0 {

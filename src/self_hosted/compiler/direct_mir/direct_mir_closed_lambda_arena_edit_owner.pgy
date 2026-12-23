@@ -1,0 +1,134 @@
+// The arena edit is private. Existing rows are copied, never reparsed.
+import "../../hir/ast_text_arena_projection_owner.pgy";
+import "../../codegen/text/text_owner.pgy";
+
+struct DirectMirClosedLambdaDisplayEdits {
+    let owners: Array<Int>;
+    let lanes: Array<Int>;
+    let texts: Array<String>;
+}
+
+struct DirectMirClosedLambdaArenaEdit {
+    let arena: AstArena;
+    let old_to_new: Array<Int>;
+    let tree: String;
+}
+
+func DirectMirClosedLambdaArenaEditEmpty() -> AstArena {
+    return AstArena([], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []);
+}
+
+func DirectMirClosedLambdaArenaRow(
+    inout out: AstArena, ref source: AstArena, from: Int, parent: Int, atom_offset: Int
+) -> Void {
+    ArrayPush(out.kinds, source.kinds[from]);
+    ArrayPush(out.nominal_subkinds, source.nominal_subkinds[from]);
+    var atom: Int = 0; var type_name: Int = 0; var value: Int = 0; var aux: Int = 0;
+    if source.has_atoms[from] != 0 { atom = source.atoms[from] + atom_offset; }
+    if source.has_type_names[from] != 0 { type_name = source.type_names[from] + atom_offset; }
+    if source.has_values[from] != 0 { value = source.values[from] + atom_offset; }
+    if source.has_aux_values[from] != 0 { aux = source.aux_values[from] + atom_offset; }
+    ArrayPush(out.atoms, atom); ArrayPush(out.has_atoms, source.has_atoms[from]);
+    ArrayPush(out.type_names, type_name); ArrayPush(out.has_type_names, source.has_type_names[from]);
+    ArrayPush(out.values, value); ArrayPush(out.has_values, source.has_values[from]);
+    ArrayPush(out.aux_values, aux); ArrayPush(out.has_aux_values, source.has_aux_values[from]);
+    ArrayPush(out.modes, source.modes[from]); ArrayPush(out.parents, parent);
+    ArrayPush(out.indents, source.indents[from]); ArrayPushOwnedString(out.provenance_texts, source.provenance_texts[from]);
+}
+
+func DirectMirClosedLambdaDisplayEdit(
+    inout out: AstArena, row: Int, lane: Int, text: String
+) -> Bool {
+    let kind: Int = out.kinds[row];
+    let intern: Int = ArrayLength(out.atom_table);
+    if text == "" { return false; }
+    var shown: String = "";
+    if lane == AstExpressionLaneAtom() {
+        if out.has_atoms[row] == 0 { return false; }
+        if kind == TypedAstKindLogStmtTag() { shown = "Log(" + text + ")"; }
+        else if kind == TypedAstKindBareCallStmtTag() { shown = Concat("", text); }
+        else if kind == TypedAstKindValueReturnStmtTag() { shown = "Return: " + text; }
+        else { return false; }
+        ArraySet(out.atoms, row, intern);
+    } else if lane == AstExpressionLaneValue() && kind == TypedAstKindLetStmtTag() &&
+        out.has_atoms[row] != 0 && out.has_values[row] != 0 {
+        shown = "Let: ";
+        if out.modes[row] == 1 { shown = Concat(shown, "mut "); }
+        if out.modes[row] < 0 || out.modes[row] > 1 { return false; }
+        shown = Concat(shown, out.atom_table[out.atoms[row]]);
+        if out.has_type_names[row] != 0 { shown = shown + " : " + out.atom_table[out.type_names[row]]; }
+        shown = shown + " = " + text;
+        ArraySet(out.values, row, intern);
+    } else { return false; }
+    ArrayPushOwnedString(out.atom_table, text);
+    ArraySet(out.provenance_texts, row, shown);
+    return true;
+}
+
+func DirectMirClosedLambdaArenaEraseAppend(
+    ref original: AstArena, ref fragment: AstArena, erased: Int, ref display: DirectMirClosedLambdaDisplayEdits
+) -> Option<DirectMirClosedLambdaArenaEdit> {
+    let count: Int = TypedAstArenaNodeCount(original);
+    if !TypedAstArenaParallelRowsReady(original) || !TypedAstArenaParallelRowsReady(fragment) ||
+        TypedAstArenaNodeCount(fragment) != 8 || erased < -1 || erased == 0 || erased >= count ||
+        (erased > 0 && (original.kinds[erased] != TypedAstKindLetStmtTag() ||
+            original.modes[erased] != 0 || original.child_counts[erased] != 0)) ||
+        ArrayLength(display.owners) != ArrayLength(display.lanes) ||
+        ArrayLength(display.owners) != ArrayLength(display.texts) { return None; }
+    var map: Array<Int> = [];
+    var out: AstArena = DirectMirClosedLambdaArenaEditEmpty();
+    var at: Int = 0;
+    while at < ArrayLength(original.atom_table) {
+        ArrayPushOwnedString(out.atom_table, original.atom_table[at]); at = at + 1;
+    }
+    let offset: Int = at;
+    at = 0;
+    while at < ArrayLength(fragment.atom_table) {
+        ArrayPushOwnedString(out.atom_table, fragment.atom_table[at]); at = at + 1;
+    }
+    at = 0;
+    while at < count {
+        if at == erased { ArrayPush(map, -1); at = at + 1; continue; }
+        let parent: Int = original.parents[at];
+        var new_parent: Int = -1;
+        if at > 0 {
+            if parent < 0 || parent >= at || map[parent] < 0 { return None; }
+            new_parent = map[parent];
+        } else if parent != -1 { return None; }
+        ArrayPush(map, ArrayLength(out.kinds));
+        DirectMirClosedLambdaArenaRow(out, original, at, new_parent, 0);
+        at = at + 1;
+    }
+    let synthetic_base: Int = ArrayLength(out.kinds);
+    at = 1;
+    while at < 8 {
+        let prior: Int = fragment.parents[at];
+        if prior < 0 || prior >= at { return None; }
+        var new_parent: Int = 0;
+        if prior > 0 { new_parent = synthetic_base + prior - 1; }
+        DirectMirClosedLambdaArenaRow(out, fragment, at, new_parent, offset);
+        at = at + 1;
+    }
+    at = 0;
+    var previous: Int = 0;
+    while at < ArrayLength(display.owners) {
+        let owner: Int = display.owners[at];
+        if owner <= previous || owner >= count || map[owner] < 0 ||
+            !DirectMirClosedLambdaDisplayEdit(out, map[owner], display.lanes[at], display.texts[at]) { return None; }
+        previous = owner;
+        at = at + 1;
+    }
+    let parents: Array<Int> = out.parents;
+    out.child_counts = CodegenAstTextChildCounts(parents, ArrayLength(out.kinds));
+    out.first_children = CodegenAstTextFirstChildren(out.child_counts);
+    out.children = CodegenAstTextChildren(parents, out.first_children, out.child_counts);
+    var tree: String = "";
+    at = 0;
+    while at < ArrayLength(out.kinds) {
+        var indent: Int = 0;
+        while indent < out.indents[at] { tree = Concat(tree, " "); indent = indent + 1; }
+        tree = tree + out.provenance_texts[at] + "\n";
+        at = at + 1;
+    }
+    return Some(DirectMirClosedLambdaArenaEdit(out, map, tree));
+}

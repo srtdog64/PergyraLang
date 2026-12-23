@@ -252,7 +252,7 @@ func OwnedResultProbePlan(layers: Int, mode: String) -> DirectMirScalarCfgGraphP
             expressions, ints, operationExpressions, ints,
             empty.operation_target_paths, blockReturns, empty.closed_call_abi,
             empty.runtime_abi, empty.option_int_abi, empty.result_abi,
-            empty.option_string_abi, empty.option_bool_abi,
+            empty.option_string_abi, empty.option_bool_abi, empty.option_long_abi,
             empty.logical_record, empty.referenced_enum, empty.payload_free_enum,
             empty.opaque_readonly_zones, empty.array_int_value_result,
             empty.array_bool_abi,

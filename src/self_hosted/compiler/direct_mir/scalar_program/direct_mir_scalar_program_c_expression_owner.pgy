@@ -1,5 +1,7 @@
 import "direct_mir_scalar_program_expression_consumer_owner.pgy";
-import "../../owned_expression_temporary_c_owner.pgy";
+import "direct_mir_scalar_program_mapkeys_length_retirement_owner.pgy";
+import "../../owned_expression_temporary_owner.pgy";
+import "direct_mir_scalar_program_c_expression_postlude_owner.pgy";
 import "direct_mir_scalar_program_expression_readiness_owner.pgy";
 import "direct_mir_scalar_program_runtime_abi_projection_owner.pgy";
 import "direct_mir_scalar_program_c_builtin_expression_owner.pgy";
@@ -10,6 +12,7 @@ import "direct_mir_scalar_program_c_array_readonly_ref_owner.pgy";
 import "direct_mir_scalar_program_c_array_bool_empty_literal_expression_owner.pgy";
 import "direct_mir_scalar_program_c_array_bool_populated_literal_owner.pgy";
 import "direct_mir_scalar_program_c_numeric_cast_expression_owner.pgy";
+import "direct_mir_scalar_program_c_int_wrap_expression_owner.pgy";
 import "direct_mir_scalar_program_c_slice_expression_owner.pgy";
 import "direct_mir_scalar_program_c_list_owner.pgy";
 import "direct_mir_scalar_program_c_logical_record_array_literal_expression_owner.pgy";
@@ -19,6 +22,7 @@ import "direct_mir_scalar_program_backend_value_result_storage_owner.pgy";
 import "../../../lib/json_emit.pgy";
 import "../direct_mir_identity_cell_projection_owner.pgy";
 import "direct_mir_scalar_program_c_operand_order_owner.pgy";
+import "direct_mir_scalar_program_c_callable_parameter_expression_owner.pgy";
 func DirectMirScalarProgramCLocalName(row: Int) -> String { return Concat("pgy_local_", ToString(row)); }
 func DirectMirScalarProgramCExpressionValues(
     ref plan: DirectMirScalarCfgGraphPlan, ref expressions: DirectMirScalarProgramExpressionSet, expression_row: Int,
@@ -29,15 +33,16 @@ func DirectMirScalarProgramCExpressionValues(
     array_string_projection: Option<DirectMirArrayStringAbiProjection>) -> Array<String> {
     let start: Int = expressions.graph_starts[expression_row]; let count: Int = expressions.graph_counts[expression_row];
     let users: Array<Int> = DirectMirExpressionUseCounts(expressions, start, start + count);
+    let snapshot: Int = DirectMirScalarProgramMapKeysLengthRetirementAt(expressions, expression_row);
     let retire: Array<Int> = DirectMirOwnedExpressionRetiringEdges(plan, expressions, expression_row, users);
     let effects: Array<Bool> = DirectMirScalarProgramCExpressionEffects(expressions, start, start + count);
     var values: Array<String> = [];
     var node: Int = start;
     while node < start + count {
         let kind: Int = expressions.node_kinds[node];
-        var left: String = ""; var right: String = ""; var left_type: String = "";
+        var left: String = ""; var right: String = ""; var left_type: String = ""; var right_type: String = "";
         if expressions.node_lefts[node] >= start { left = values[expressions.node_lefts[node] - start]; left_type = expressions.node_types[expressions.node_lefts[node]]; }
-        if expressions.node_rights[node] >= start { right = values[expressions.node_rights[node] - start]; }
+        if expressions.node_rights[node] >= start { right = values[expressions.node_rights[node] - start]; right_type = expressions.node_types[expressions.node_rights[node]]; }
         var arguments: Array<String> = [];
         var argument_rows: Array<Int> = DirectMirScalarProgramCCollectionProtocolArgumentRows(expressions, node, DirectMirScalarProgramNaryOperandRows(expressions.nary_operands, node));
         if DirectMirScalarProgramCallArgumentsBindInOrder(kind) {
@@ -73,10 +78,12 @@ func DirectMirScalarProgramCExpressionValues(
         prelude = Concat(prelude, ordered.prelude);
         var value: String = "";
         let slice_value: Option<String> = DirectMirScalarProgramCSliceExpression(kind, expressions.node_types[node], left_type, left, right, arguments);
-        let cast_value: Option<String> = DirectMirScalarProgramCNumericCastExpressionValue(kind, expressions.node_types[node], left);
+        let cast_value: Option<String> = DirectMirScalarProgramCNumericCastExpressionValue(kind, expressions.node_types[node], left, left_type, right_type);
         let floating_value: Option<String> = DirectMirScalarProgramCFloatingExpression(kind, left, right, expressions.node_literals[node], expressions.node_runtime_call_abi_ids[node], arguments);
-        let hashmap_value: Option<String> = DirectMirScalarProgramCCollectionProtocolExpressionAt(expressions, node, arguments, retire[node - start]);
-        if IsSome(hashmap_value) { value = UnwrapOption(hashmap_value);
+        let hashmap_value: Option<String> = DirectMirScalarProgramCCollectionProtocolExpressionAt(expressions, node, arguments, retire[node - start], node == snapshot);
+        if snapshot >= 0 && node == expressions.graph_roots[expression_row] {
+            value = DirectMirScalarProgramCMapKeysLengthRetirementValue(expressions.node_types[snapshot], left);
+        } else if IsSome(hashmap_value) { value = UnwrapOption(hashmap_value);
         } else if IsSome(slice_value) { value = UnwrapOption(slice_value);
         } else if IsSome(cast_value) { value = UnwrapOption(cast_value);
         } else if IsSome(floating_value) { value = UnwrapOption(floating_value);
@@ -97,6 +104,8 @@ func DirectMirScalarProgramCExpressionValues(
             value = DirectMirScalarProgramCResourceSlotLocalValue(plan.program.resource_slot, expressions.node_types[node], DirectMirScalarProgramCLocalName(expressions.node_local_rows[node]));
         } else if kind == DirectMirScalarProgramExprDeclaredCallable() {
             value = Concat("pgy_scalar_routine_", ToString(expressions.node_callable_rows[node]));
+        } else if kind == DirectMirScalarProgramExprCallableParameterCall() {
+            let callable_prefix: String = DirectMirScalarProgramCCallableParameterPrefix(plan, expressions, node, routine, start, retire); value = Concat(callable_prefix, Concat(StringJoin(arguments, ", "), ")"));
         } else if kind == DirectMirScalarProgramExprParameter() {
             let ordinal: Int = expressions.node_parameter_ordinals[node];
             value = Concat("pgy_param_", ToString(ordinal));
@@ -181,19 +190,15 @@ func DirectMirScalarProgramCExpressionValues(
             value = Concat("(", Concat(left, Concat(" || ", Concat(right, ")"))));
             } else if kind == DirectMirScalarProgramExprLessInt() || kind == DirectMirScalarProgramExprLessLong() { value =
             Concat("(", Concat(left, Concat(" < ", Concat(right, ")"))));
-            } else if kind == DirectMirScalarProgramExprAddInt() ||
-                    kind == DirectMirScalarProgramExprAddLong() {
-            value = Concat("(", Concat(left, Concat(" + ", Concat(right, ")"))));
-            } else if kind == DirectMirScalarProgramExprSubtractInt() ||
-                    kind == DirectMirScalarProgramExprSubtractLong() {
+            } else if DirectMirScalarProgramCIntWrapKind(kind) {
+            value = UnwrapOption(DirectMirScalarProgramCIntWrapExpression(kind, left, right));
+            } else if kind == DirectMirScalarProgramExprAddLong() { value = DirectMirScalarProgramCI64AddExpression(expressions.node_types[node], node, left, right);
+            } else if kind == DirectMirScalarProgramExprSubtractLong() {
             value = Concat("(", Concat(left, Concat(" - ", Concat(right, ")"))));
-            } else if kind == DirectMirScalarProgramExprMultiplyInt() ||
-                    kind == DirectMirScalarProgramExprMultiplyLong() {
+            } else if kind == DirectMirScalarProgramExprMultiplyLong() {
             value = Concat("(", Concat(left, Concat(" * ", Concat(right, ")"))));
             } else if kind == DirectMirScalarProgramExprNegateLong() {
                 value = "((int64_t)(0ULL - (uint64_t)(" + left + ")))";
-            } else if kind == DirectMirScalarProgramExprNegateInt() {
-            value = Concat("(-", Concat(left, ")"));
             } else {
                 Die("direct MIR scalar program C expression kind is unsupported");
             }
@@ -202,17 +207,10 @@ func DirectMirScalarProgramCExpressionValues(
             }
             }
         }
-        if retire[node - start] == 2 && kind == DirectMirScalarProgramExprRuntimeValueCall() {
-            // The append copies its text; the fresh text is freed after the call returns.
-            value = "({ const char *pgy_appended_text = " + right + "; " + UnwrapOption(DirectMirScalarProgramCExternalRuntimeExpressionAt(expressions, node, left, "pgy_appended_text", arguments)) + "; free((void *)pgy_appended_text); })";
-        } else if retire[node - start] > 0 &&
-            kind != DirectMirScalarProgramExprArrayStringPushOwned() && !DirectMirOwnedStringOperandsRetireInline(kind) {
-            var right_value: String = right; if right_value == "" { right_value = "NULL"; }
-            var region_argument: String = ""; if kind == DirectMirScalarProgramExprRegionConcatString() { region_argument = "&__pgy_region, "; }
-            value =DirectMirOwnedStringObserverCName(kind) + "(" + region_argument + left + ", " +
-                right_value + ", " + ToString(retire[node - start]) + ")";
+        if retire[node - start] == 2 && kind == DirectMirScalarProgramExprRuntimeValueCall() { value = DirectMirScalarProgramCExpressionRuntimeAppendValue(right, UnwrapOption(DirectMirScalarProgramCExternalRuntimeExpressionAt(expressions, node, left, "pgy_appended_text", arguments))); }
+        if retire[node - start] != 0 || prelude != "" {
+            value = DirectMirScalarProgramCExpressionPostlude(expressions, node, start, kind, retire, left, right, prelude, value);
         }
-        if prelude != "" { value = Concat("({ ", Concat(prelude, Concat(DirectMirOwnedCallRetiringCValue(kind, node, expressions.node_types[node], retire[node - start], value), "; })"))); }
         ArrayPush(values, value);
         node = node + 1;
     }

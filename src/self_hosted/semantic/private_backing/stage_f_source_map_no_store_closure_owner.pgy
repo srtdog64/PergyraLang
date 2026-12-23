@@ -1,0 +1,227 @@
+// Private extraction only; no production import.
+// Dormant private source no-store closure. First exact acyclic map slice.
+// Local evidence is stricter than absence of rebind or a known effect row.
+// No source publication gate and no parameter-flow backing completion.
+import "stage_f_source_map_effect_receipt_owner.pgy";
+import "../ast_body_flow_calculus_owner.pgy";
+
+struct StageFSourceMapNoStoreLocalRow {
+    let routine_id: Int;
+    let role: Int;
+    let checked: Bool;
+    let dependency: Int;
+    let first_call: Int;
+    let second_call: Int;
+    let local_id: Int;
+    let return_id: Int;
+    let open_effect: Int;
+    let open_call: Int;
+}
+
+struct StageFSourceMapNoStoreClosureReceipt {
+    let premises: StageFSourceMapEffectReceipt;
+    let members: Array<StageFSourceMapNoStoreLocalRow>;
+    let closed: Array<Bool>;
+    let root_closed: Bool;
+    let first_open_routine: Int;
+    let root_required: Bool;
+    let root_demand_known: Bool;
+}
+
+func StageFSourceMapNoStoreChild(ref artifact: AstTreeArtifact, block: Int, ordinal: Int, kind: Int) -> Int {
+    let result: Option<Int> = TypedAstArenaChildAt(artifact.arena, block, ordinal);
+    if !IsSome(result) || !TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(result), kind) { return -1; }
+    return UnwrapOption(result);
+}
+
+func StageFSourceMapNoStoreCallAt(ref premises: StageFSourceMapEffectReceipt,
+    routine: Int, site: Int, effect: Int) -> Int {
+    var row: Int = 0; var found: Int = -1;
+    while row < ArrayLength(premises.closure.calls) {
+        if premises.closure.calls[row].routine_id == routine && premises.closure.calls[row].source_id == site {
+            if found >= 0 || premises.effects[row].call_index != row || premises.effects[row].effect_kind != effect { return -1; }
+            found = row;
+        }
+        row = row + 1;
+    }
+    return found;
+}
+
+func StageFSourceMapNoStoreWholeCall(ref verified: StageFSourceClosureVerifiedFacts,
+    ref premises: StageFSourceMapEffectReceipt, row: Int, lane: Int) -> Bool {
+    if row < 0 || row >= ArrayLength(premises.closure.calls) || premises.closure.calls[row].lane != lane { return false; }
+    let graph: Option<Int> = SemanticAstExpressionGraphRootForNode(verified.analysis.expression_surfaces,
+        premises.closure.calls[row].source_id, lane);
+    if !IsSome(graph) || UnwrapOption(graph) != premises.closure.calls[row].root_end { return false; }
+    let spine: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
+        verified.analysis.expression_surfaces.expression_graph, UnwrapOption(graph));
+    return spine.ok && spine.call_node == premises.closure.calls[row].call_node &&
+        ArrayLength(spine.argument_nodes) == premises.closure.calls[row].argument_count;
+}
+
+func StageFSourceMapNoStoreRole(ref artifact: AstTreeArtifact,
+    ref verified: StageFSourceClosureVerifiedFacts, ref premises: StageFSourceMapEffectReceipt,
+    routine: Int) -> StageFSourceMapNoStoreLocalRow {
+    let unknown: StageFSourceMapNoStoreLocalRow = StageFSourceMapNoStoreLocalRow(routine, 0, false, 0, -1, -1, 0, 0, 0, -1);
+    var row: Int = 0; var count: Int = 0;
+    // An open source effect is not repaired by a later contained effect.
+    while row < ArrayLength(premises.closure.calls) {
+        if premises.closure.calls[row].routine_id == routine {
+            count = count + 1;
+            let effect: Int = premises.effects[row].effect_kind;
+            if effect == 0 || effect == 3 || effect == 6 ||
+                (effect == 1 && premises.effects[row].first_rebind > 0) {
+                var cause: Int = effect; if effect == 1 { cause = 3; }
+                return StageFSourceMapNoStoreLocalRow(routine, 0, false, 0, -1, -1, 0, 0, cause, row);
+            }
+        }
+        row = row + 1;
+    }
+    row = 0;
+    while row < ArrayLength(premises.closure.assignments) {
+        if premises.closure.assignments[row].routine_id == routine { return unknown; }
+        row = row + 1;
+    }
+    let signature: Option<Int> = SemanticAstFunctionSignatureIndexForNode(verified.analysis.signatures, routine);
+    if !IsSome(signature) { return unknown; }
+    let at: Int = UnwrapOption(signature);
+    let body: Option<Int> = SemanticAstBodyFlowBlockChild(artifact, verified.analysis.signatures.action_contracts.body_node_ids[at]);
+    if !IsSome(body) { return unknown; }
+    let block: Int = UnwrapOption(body);
+    let children: Int = artifact.arena.child_counts[block];
+    let first: Int = StageFSourceMapNoStoreChild(artifact, block, 0, TypedAstKindLetStmtTag());
+    let returned: Int = StageFSourceMapNoStoreChild(artifact, block, children - 1, TypedAstKindValueReturnStmtTag());
+    if first <= 0 || returned <= 0 || !StageFSourceMapCheckedStatement(artifact, verified, returned, TypedAstKindValueReturnStmtTag()) { return unknown; }
+    let root: Option<Int> = SemanticAstExpressionGraphRootForNode(verified.analysis.expression_surfaces, returned, AstExpressionLaneAtom());
+    if !IsSome(root) { return unknown; }
+    let ret: String = verified.analysis.signatures.return_types[at];
+    let param_count: Int = verified.analysis.signatures.param_counts[at];
+    if param_count == 0 && ret == "HashMap<String, Int>" && children == 3 && count == 2 {
+        let change: Int = StageFSourceMapNoStoreChild(artifact, block, 1, TypedAstKindBareCallStmtTag());
+        let birth: Int = StageFSourceMapNoStoreCallAt(premises, routine, first, 1);
+        let mutation: Int = StageFSourceMapNoStoreCallAt(premises, routine, change, 2);
+        if change <= 0 || birth < 0 || mutation < 0 ||
+            !StageFSourceMapNoStoreWholeCall(verified, premises, birth, AstExpressionLaneValue()) ||
+            !StageFSourceMapNoStoreWholeCall(verified, premises, mutation, AstExpressionLaneAtom()) ||
+            premises.effects[birth].receiver_declaration != first || premises.effects[birth].first_rebind > 0 ||
+            premises.effects[mutation].receiver_declaration != first || premises.effects[mutation].key_source != 0 ||
+            StageFSourceMapActualIdentity(artifact, verified, routine, returned, UnwrapOption(root), "HashMap<String, Int>") != first { return unknown; }
+        return StageFSourceMapNoStoreLocalRow(routine, 1, true, 0, birth, mutation, first, returned, 0, -1);
+    }
+    if param_count != 1 || children != 2 ||
+        verified.analysis.signatures.param_types[verified.analysis.signatures.param_starts[at]] != "Array<String>" ||
+        verified.analysis.signatures.param_modes[verified.analysis.signatures.param_starts[at]] != 0 { return unknown; }
+    let formal: Option<Int> = SemanticAstFunctionParamNodeAt(verified.analysis.signatures, at, 0);
+    if !IsSome(formal) { return unknown; }
+    let call_row: Int = StageFSourceMapNoStoreCallAt(premises, routine, first, 7);
+    if call_row < 0 || !StageFSourceMapNoStoreWholeCall(verified, premises, call_row, AstExpressionLaneValue()) ||
+        premises.closure.calls[call_row].edge_kind != 1 { return unknown; }
+    let next: Int = premises.closure.calls[call_row].target_id;
+    let target: Option<Int> = SemanticAstFunctionSignatureIndexForNode(verified.analysis.signatures, next);
+    if !IsSome(target) || !StageFSourceClosureContains(premises.closure.routine_ids, next) { return unknown; }
+    let target_at: Int = UnwrapOption(target);
+    let target_ret: String = verified.analysis.signatures.return_types[target_at];
+    let target_count: Int = verified.analysis.signatures.param_counts[target_at];
+    if ret == "Bool" && target_count == 0 && target_ret == "HashMap<String, Int>" && count == 2 &&
+        premises.closure.calls[call_row].argument_count == 0 {
+        let query: Int = StageFSourceMapNoStoreCallAt(premises, routine, returned, 4);
+        if query < 0 || !StageFSourceMapNoStoreWholeCall(verified, premises, query, AstExpressionLaneAtom()) ||
+            premises.effects[query].receiver_declaration != first ||
+            premises.effects[query].key_source != UnwrapOption(formal) { return unknown; }
+        return StageFSourceMapNoStoreLocalRow(routine, 2, true, next, call_row, query, first, returned, 0, -1);
+    }
+    if count != 1 || target_count != 1 || target_ret != "Bool" ||
+        (ret != "Bool" && ret != "String") ||
+        verified.analysis.signatures.param_types[verified.analysis.signatures.param_starts[target_at]] != "Array<String>" ||
+        verified.analysis.signatures.param_modes[verified.analysis.signatures.param_starts[target_at]] != 0 ||
+        premises.closure.calls[call_row].argument_count != 1 { return unknown; }
+    let arg: Int = premises.closure.calls[call_row].argument_start;
+    let carried: SemanticAstCollectionFormalStorageIdentity = SemanticAstCollectionStringArrayFormalIdentity(
+        verified.analysis.signatures, routine, verified.analysis.expression_surfaces.expression_graph, premises.closure.argument_nodes[arg]);
+    let target_formal: Option<Int> = SemanticAstFunctionParamNodeAt(verified.analysis.signatures, target_at, 0);
+    if !carried.ok || carried.syntax_id != UnwrapOption(formal) ||
+        carried.mode != 0 || !IsSome(target_formal) ||
+        premises.closure.argument_modes[arg] != 0 || premises.closure.argument_formals[arg] != UnwrapOption(target_formal) { return unknown; }
+    let result_id: Int = StageFSourceMapActualIdentity(artifact, verified, routine, returned, UnwrapOption(root), ret);
+    if (ret == "String" && result_id != 0) || (ret == "Bool" && result_id != first) { return unknown; }
+    return StageFSourceMapNoStoreLocalRow(routine, 3, true, next, call_row, -1, first, returned, 0, -1);
+}
+
+func StageFSourceMapNoStoreClosureIssue(ref artifact: AstTreeArtifact,
+    ref verified: StageFSourceClosureVerifiedFacts, root: Int) -> Option<StageFSourceMapNoStoreClosureReceipt> {
+    let effect_result: Option<StageFSourceMapEffectReceipt> = StageFSourceMapEffectReceiptIssue(artifact, verified, root);
+    if !IsSome(effect_result) { return None; }
+    let premises: StageFSourceMapEffectReceipt = UnwrapOption(effect_result);
+    var members: Array<StageFSourceMapNoStoreLocalRow> = [];
+    var closed: Array<Bool> = [];
+    var row: Int = 0;
+    while row < ArrayLength(premises.closure.routine_ids) {
+        let routine: Int = premises.closure.routine_ids[row];
+        ArrayPush(members, StageFSourceMapNoStoreRole(artifact, verified, premises, routine));
+        ArrayPush(closed, false);
+        row = row + 1;
+    }
+    if ArrayLength(members) == 0 || members[0].routine_id != root { return None; }
+    // Bounded monotone settlement on this root, never reuse a success union.
+    // Initial proof handles acyclic witnesses only. Cycles remain open.
+    var rounds: Int = 0;
+    while rounds < ArrayLength(members) {
+        row = 0;
+        while row < ArrayLength(members) {
+            if members[row].checked && !closed[row] {
+                if members[row].dependency == 0 { closed[row] = true; }
+                else {
+                    var target_row: Int = 0;
+                    while target_row < ArrayLength(members) {
+                        if members[target_row].routine_id == members[row].dependency && closed[target_row] { closed[row] = true; }
+                        target_row = target_row + 1;
+                    }
+                }
+            }
+            row = row + 1;
+        }
+        rounds = rounds + 1;
+    }
+    var first_open: Int = 0;
+    row = 0;
+    while row < ArrayLength(members) {
+        if first_open == 0 && !members[row].checked { first_open = members[row].routine_id; }
+        row = row + 1;
+    }
+    if closed[0] && first_open != 0 { return None; }
+    if !closed[0] && first_open == 0 { first_open = root; }
+    var demand_known: Bool = false; var required: Bool = false;
+    row = 0;
+    while row < ArrayLength(premises.ordinary_demands) {
+        if premises.ordinary_demands[row].routine_id == root {
+            if demand_known { return None; }
+            demand_known = true; required = premises.ordinary_demands[row].required;
+        }
+        row = row + 1;
+    }
+    return Some(StageFSourceMapNoStoreClosureReceipt(premises, members, closed, closed[0],
+        first_open, required, demand_known));
+}
+
+func StageFSourceMapNoStoreClosureReplays(ref artifact: AstTreeArtifact,
+    ref verified: StageFSourceClosureVerifiedFacts, root: Int, ref receipt: StageFSourceMapNoStoreClosureReceipt) -> Bool {
+    if !StageFSourceMapEffectReceiptReplays(artifact, verified, root, receipt.premises) { return false; }
+    let result: Option<StageFSourceMapNoStoreClosureReceipt> = StageFSourceMapNoStoreClosureIssue(artifact, verified, root);
+    if !IsSome(result) { return false; }
+    let actual: StageFSourceMapNoStoreClosureReceipt = UnwrapOption(result);
+    if actual.root_closed != receipt.root_closed || actual.first_open_routine != receipt.first_open_routine ||
+        actual.root_required != receipt.root_required || actual.root_demand_known != receipt.root_demand_known ||
+        ArrayLength(actual.members) != ArrayLength(receipt.members) || ArrayLength(actual.closed) != ArrayLength(receipt.closed) { return false; }
+    var row: Int = 0;
+    while row < ArrayLength(actual.members) {
+        if actual.closed[row] != receipt.closed[row] ||
+            actual.members[row].routine_id != receipt.members[row].routine_id ||
+            actual.members[row].role != receipt.members[row].role || actual.members[row].checked != receipt.members[row].checked ||
+            actual.members[row].dependency != receipt.members[row].dependency ||
+            actual.members[row].first_call != receipt.members[row].first_call || actual.members[row].second_call != receipt.members[row].second_call ||
+            actual.members[row].local_id != receipt.members[row].local_id || actual.members[row].return_id != receipt.members[row].return_id ||
+            actual.members[row].open_effect != receipt.members[row].open_effect || actual.members[row].open_call != receipt.members[row].open_call { return false; }
+        row = row + 1;
+    }
+    return true;
+}

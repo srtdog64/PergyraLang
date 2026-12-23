@@ -1,0 +1,106 @@
+// This route propagates only the existing scalar Result<Int> carrier. Its
+// error pointer is proved static at every exit from the exact direct producer.
+import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "../direct_mir_routine_signature_fact_owner.pgy";
+import "../direct_mir_scalar_result_abi_owner.pgy";
+import "direct_mir_scalar_program_result_int_expression_kind_owner.pgy";
+
+func DirectMirStaticResultIntTrySignatureReady(ref signature: DirectMirRoutineSignatureFact) -> Bool {
+    if !DirectMirRoutineSignatureFactReady(signature) ||
+        signature.return_type != CompilerAbiLayoutResultIntTypeName() ||
+        signature.source_parameter_offset != 0 || signature.receiver_erased { return false; }
+    var p: Int = 0;
+    while p < signature.param_count {
+        if signature.parameters.type_names[p] != CompilerAbiLayoutIntTypeName() ||
+            signature.parameters.carriages[p] != "value" ||
+            signature.parameters.resources[p] != "none" { return false; }
+        p = p + 1;
+    }
+    return true;
+}
+
+func DirectMirStaticResultIntTryIntFrame(ref plan: DirectMirScalarCfgGraphPlan, routine: Int) -> Bool {
+    if routine <= plan.routines.entrypoint_ordinal || routine >= ArrayLength(plan.routines.roles) ||
+        plan.routines.roles[routine] != DirectMirScalarCfgRoutineRoleCallable() ||
+        plan.routines.return_types[routine] != CompilerAbiLayoutResultIntTypeName() { return false; }
+    var p: Int = plan.routines.parameter_starts[routine];
+    let p_end: Int = p + plan.routines.parameter_counts[routine];
+    while p < p_end {
+        if plan.routines.parameter_types[p] != CompilerAbiLayoutIntTypeName() ||
+            plan.routines.parameter_carriages[p] != "value" { return false; }
+        p = p + 1;
+    }
+    var local_row: Int = plan.routines.local_starts[routine];
+    let local_end: Int = local_row + plan.routines.local_counts[routine];
+    while local_row < local_end {
+        if plan.local_types[local_row] != CompilerAbiLayoutIntTypeName() { return false; }
+        local_row = local_row + 1;
+    }
+    let first: Int = plan.routines.operation_starts[routine];
+    let end: Int = first + plan.routines.operation_counts[routine];
+    var d: Int = 0;
+    while d < ArrayLength(plan.deferred_operations.operations) {
+        let pending: Int = plan.deferred_operations.operations[d];
+        if pending >= first && pending < end { return false; }
+        d = d + 1;
+    }
+    return true;
+}
+
+func DirectMirStaticResultIntTryGraphRoot(ref facts: DirectMirScalarProgramExpressionSet, row: Int) -> Int {
+    if row < 0 || row >= ArrayLength(facts.graph_roots) { return -1; }
+    let root: Int = facts.graph_roots[row];
+    if root < 0 || root >= ArrayLength(facts.node_kinds) { return -1; }
+    return root;
+}
+
+func DirectMirStaticResultIntTryProducerReady(ref plan: DirectMirScalarCfgGraphPlan,
+    ref facts: DirectMirScalarProgramExpressionSet, producer: Int) -> Bool {
+    if !DirectMirStaticResultIntTryIntFrame(plan, producer) { return false; }
+    // A producer try would add another implicit error return not represented
+    // by the ordinary block exits below. This slice does not audit it.
+    var op: Int = plan.routines.operation_starts[producer];
+    let end: Int = op + plan.routines.operation_counts[producer];
+    while op < end {
+        if plan.operation_kinds[op] == DirectMirScalarCfgOpOptionIntTryDefinition() { return false; }
+        op = op + 1;
+    }
+    var block: Int = plan.routines.block_starts[producer];
+    let block_end: Int = block + plan.routines.block_counts[producer];
+    var returns: Int = 0;
+    while block < block_end {
+        let row: Int = plan.program.block_return_expression_rows[block];
+        if row != -1 {
+            let root: Int = DirectMirStaticResultIntTryGraphRoot(facts, row);
+            if root < 0 || facts.node_types[root] != CompilerAbiLayoutResultIntTypeName() { return false; }
+            let child: Int = facts.node_lefts[root];
+            if child < facts.graph_starts[row] || child >= root || facts.node_rights[root] != -1 { return false; }
+            if facts.node_kinds[root] == DirectMirScalarProgramExprErrInt() {
+                if facts.node_kinds[child] != DirectMirScalarProgramExprStringLiteral() ||
+                    facts.node_types[child] != CompilerAbiLayoutStringTypeName() ||
+                    facts.node_lefts[child] != -1 || facts.node_rights[child] != -1 { return false; }
+            } else if facts.node_kinds[root] != DirectMirScalarProgramExprOkInt() ||
+                facts.node_types[child] != CompilerAbiLayoutIntTypeName() { return false; }
+            returns = returns + 1;
+        }
+        block = block + 1;
+    }
+    return returns > 0;
+}
+
+func DirectMirStaticResultIntTryRoutineReady(ref plan: DirectMirScalarCfgGraphPlan,
+    routine: Int, operation: Int) -> Bool {
+    if !DirectMirStaticResultIntTryIntFrame(plan, routine) ||
+        plan.routines.block_counts[routine] != 1 || operation < 0 ||
+        operation < plan.routines.operation_starts[routine] ||
+        operation - plan.routines.operation_starts[routine] >= plan.routines.operation_counts[routine] ||
+        operation >= ArrayLength(plan.program.operation_expression_rows) ||
+        !DirectMirScalarResultAbiFactReady(plan.program.result_abi.result_int) ||
+        plan.program.result_abi.result_int.type_name != CompilerAbiLayoutResultIntTypeName() { return false; }
+    let row: Int = plan.program.operation_expression_rows[operation];
+    let root: Int = DirectMirStaticResultIntTryGraphRoot(plan.program.expressions, row);
+    if root < 0 || plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprDirectCall() ||
+        plan.program.expressions.node_types[root] != CompilerAbiLayoutResultIntTypeName() { return false; }
+    let target: Int = plan.program.expressions.node_callable_rows[root];
+    return target != routine && DirectMirStaticResultIntTryProducerReady(plan, plan.program.expressions, target);
+}

@@ -322,6 +322,15 @@ func TypedAstTextKindOf(text: String) -> Int {
 }
 
 func CodegenAstTextPayloadFor(text: String, kind: Int) -> String {
+    if kind == TypedAstKindEventDeclTag() {
+        // The declaration parser already qualified the event's name. Carry
+        // that atom into typed AST; semantic consumers never recover it from
+        // expression text or invent an unqualified callable identity.
+        if StartsWith(text, "Event: ") {
+            return StringTrim(Substring(text, 7, StringLength(text) - 7));
+        }
+        return "";
+    }
     if kind == TypedAstKindFuncDeclTag() {
         return Substring(text, 10, StringLength(text) - 10);
     }

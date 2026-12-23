@@ -235,3 +235,21 @@ func MirDomainTopologyGraphPlanAttachAdmittedToLlvm(
         receipt, admitted.domain_topology_plan, payload
     );
 }
+
+// Direct-backend orchestration already owns its emitted text. Validate the
+// same topology receipt/target projection as the public fresh-copy helpers,
+// but leave that owned String untouched when the validated prefix is empty.
+// Never return a borrowed parameter as a new owned result.
+func MirDomainTopologyGraphPlanPrependDirectBackend(
+    ref receipt: MirDomainTopologyGraphPlanConsumptionReceipt,
+    ref plan: MirDomainTopologyGraphPlan,
+    inout payload: String, is_llvm: Bool
+) -> Void {
+    var prefix: String = "";
+    if is_llvm {
+        prefix = MirDomainTopologyGraphPlanLlvmProjection(receipt, plan);
+    } else {
+        prefix = MirDomainTopologyGraphPlanCProjection(receipt, plan);
+    }
+    if prefix != "" { payload = Concat(prefix, payload); }
+}

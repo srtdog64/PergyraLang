@@ -8,6 +8,7 @@ import "ast_signature_type_expression_fact_owner.pgy";
 import "ast_action_contract_fact_owner.pgy";
 import "ast_entrypoint_selection_policy_owner.pgy";
 import "ast_signature_canonical_name_index_owner.pgy";
+import "ast_signature_callable_owner_fact_owner.pgy";
 struct SemanticAstFunctionSignatureFacts {
     ok: Bool;
     diagnostic_code: String;
@@ -35,64 +36,6 @@ struct SemanticAstFunctionSignatureFacts {
     param_types: Array<String>;
     param_modes: Array<Int>;
     canonical_name_first_rows: HashMap<String, Int>; canonical_name_row_counts: HashMap<String, Int>;
-}
-struct SemanticAstFunctionOwnerFact {
-    name: String;
-    receiver_type: String;
-    runtime_callable: Bool;
-}
-func SemanticAstFunctionAbilityDefaultRows(ref arena: AstArena, function_node_id: Int,
-    inout names: Array<String>, inout default_type_names: Array<String>) -> Bool {
-    let parent: Option<Int> = TypedAstArenaParentId(arena, function_node_id);
-    if !IsSome(parent) || !TypedAstArenaNodeKindIs(
-        arena, UnwrapOption(parent), TypedAstKindAbilityDeclTag()) {
-        return true;
-    }
-    let parsed: Bool = SemanticAstAbilityGenericParameterDefaultRowsFromNode(
-        arena, UnwrapOption(parent), names, default_type_names);
-    return parsed;
-}
-func SemanticAstFunctionOwnerFactFromArena(ref arena: AstArena, function_node_id: Int
-) -> Option<SemanticAstFunctionOwnerFact> {
-    var parent: Option<Int> = TypedAstArenaParentId(arena, function_node_id);
-    var remaining: Int = TypedAstArenaNodeCount(arena);
-    while IsSome(parent) && remaining > 0 {
-        let parent_id: Int = UnwrapOption(parent);
-        if TypedAstArenaNodeKindIs(arena, parent_id, TypedAstKindNominalDeclTag()
-        ) || TypedAstArenaNodeKindIs(arena, parent_id, TypedAstKindRoleDeclTag()) {
-            let name: Option<String> = TypedAstArenaAtomText(arena, parent_id);
-            // A role body's self is the role's `for` target (docs/206 section 1).
-            var receiver: Option<String> = name;
-            if TypedAstArenaNodeKindIs(arena, parent_id, TypedAstKindRoleDeclTag()) {
-                receiver = TypedAstArenaTypeName(arena, parent_id);
-            }
-            if !IsSome(name) || !IsSome(receiver) { return None; }
-            return Some(SemanticAstFunctionOwnerFact(UnwrapOption(name), UnwrapOption(receiver), true));
-        }
-        if TypedAstArenaNodeKindIs(
-            arena, parent_id, TypedAstKindAbilityDeclTag()
-        ) {
-            let ability_name: Option<String> = TypedAstArenaAtomText(
-                arena, parent_id
-            );
-            if !IsSome(ability_name) { return None; }
-            return Some(SemanticAstFunctionOwnerFact(
-                UnwrapOption(ability_name), UnwrapOption(ability_name), false
-            ));
-        }
-        if TypedAstArenaNodeKindIs(
-            arena, parent_id, TypedAstKindExternBlockTag()
-        ) {
-            // Host-ABI members: callable under their bare name like a free
-            // function (owner ""), but signature-only like an ability member
-            // -- the body lives on the host side of the ABI.
-            return Some(SemanticAstFunctionOwnerFact("", "", false));
-        }
-        parent = TypedAstArenaParentId(arena, parent_id);
-        remaining = remaining - 1;
-    }
-    if IsSome(parent) { return None; }
-    return Some(SemanticAstFunctionOwnerFact("", "", true));
 }
 func SemanticAstFunctionSignatureFactsFromArtifact(
     artifact: AstTreeArtifact

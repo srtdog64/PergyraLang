@@ -12,6 +12,7 @@ import "../scalar_cfg/direct_mir_scalar_cfg_routine_partition_fact_owner.pgy";
 import "../../../semantic/wrapper_type_owner.pgy";
 import "../../../mir_lower/program_declaration_index_owner.pgy";
 import "direct_mir_scalar_program_enum_validation_receipt_schema_owner.pgy";
+import "direct_mir_scalar_program_referenced_class_ordinal_fields_owner.pgy";
 
 struct DirectMirScalarProgramReferencedEnumFact {
     let valid: Bool;
@@ -259,7 +260,7 @@ func DirectMirScalarProgramReferencedEnumFactFromAdmitted(
             admitted.domain_runtime_admission.declarations.enum_variants) {
         return invalid;
     }
-    var referenced: Array<Int> = [];
+    var referenced: Array<Int> = []; var class_fields: Array<Int> = [];
     var routine: Int = 0;
     while routine < ArrayLength(routine_instances.source_rows) {
         let signature: DirectMirRoutineSignatureFact =
@@ -267,7 +268,9 @@ func DirectMirScalarProgramReferencedEnumFactFromAdmitted(
         if !DirectMirRoutineSignatureFactReady(signature) ||
             !DirectMirScalarProgramReferencedEnumReferenceAdd(
                 admitted.domain_runtime_admission.declarations,
-                signature.return_type, referenced) {
+                signature.return_type, referenced) ||
+            !DirectMirScalarProgramReferencedValueClassOrdinalFieldsAdd(
+                admitted.domain_runtime_admission.declarations, signature, class_fields) {
             return invalid;
         }
         var parameter: Int = 0;
@@ -292,6 +295,7 @@ func DirectMirScalarProgramReferencedEnumFactFromAdmitted(
         }
         instruction = instruction + 1;
     }
+    DirectMirScalarProgramMergeClassOrdinalFieldReferences(class_fields, referenced);
     var rows: Array<Int> = [];
     var names: Array<String> = [];
     var syntax_ids: Array<Int> = [];

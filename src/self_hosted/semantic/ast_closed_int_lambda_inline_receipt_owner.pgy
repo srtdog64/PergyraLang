@@ -1,0 +1,61 @@
+// A source-only inline callback proof. No synthetic ID or public AST change.
+import "ast_closed_int_lambda_callback_use_owner.pgy";
+
+struct SemanticClosedIntLambdaInlineReceipt {
+    let artifact_digest: Int;
+    let caller_node_id: Int;
+    let owner_ast_node: Int;
+    let lambda_root: Int;
+    let formal_node: Int;
+    let body_root: Int;
+    let callback: SemanticClosedIntLambdaCallbackUse;
+    let enclosing_root: Int;
+}
+
+func SemanticClosedIntLambdaInlineReceiptFromArtifact(artifact: AstTreeArtifact, lambda_root: Int)
+    -> Option<SemanticClosedIntLambdaInlineReceipt> {
+    if !AstTreeArtifactReady(artifact) ||
+        !AstExpressionClosedLambdaIntReady(artifact.expression_graphs.arena, lambda_root) { return None; }
+    let signatures: SemanticAstFunctionSignatureFacts = SemanticAstFunctionSignatureFactsFromArtifact(artifact);
+    let intents: SemanticAstIntentSignatureFacts = SemanticAstIntentSignatureFactsFromArtifact(artifact);
+    let locals: SemanticAstLocalBindingFacts = SemanticAstLocalBindingFactsFromArtifact(artifact, signatures);
+    let surfaces: SemanticAstExpressionSurfaceFacts = SemanticAstExpressionSurfaceFactsFromTypedArtifact(artifact);
+    let slots: SemanticAstExpressionRootSlots = SemanticAstExpressionRootSlotsFromArtifact(artifact, surfaces);
+    let empty: Array<Int> = [];
+    let order: SemanticExpressionGraphSurfaceOrder = SemanticExpressionGraphSurfaceOrderFromFacts(surfaces, empty, empty);
+    if !signatures.ok || !intents.ok || !locals.ok || !surfaces.ok || !slots.ok || !order.ok { return None; }
+    let consumers: SemanticExpressionGraphConsumers =
+        SemanticExpressionGraphConsumersFromTopology(surfaces.expression_graph.arena.topology);
+    var row: Int = 0;
+    while row < ArrayLength(artifact.expression_graphs.roots) &&
+        artifact.expression_graphs.roots[row] < lambda_root { row = row + 1; }
+    if row >= ArrayLength(artifact.expression_graphs.roots) { return None; }
+    let root: Int = artifact.expression_graphs.roots[row];
+    let slot: Int = slots.slots[row];
+    let lane: Int = slot % 3;
+    if lambda_root == root || slot < 0 { return None; }
+    let owner: Int = surfaces.node_ids[slot / 3];
+    let kind: Int = artifact.arena.kinds[owner];
+    if !(kind == TypedAstKindLetStmtTag() && lane == AstExpressionLaneValue()) &&
+        !(kind == TypedAstKindValueReturnStmtTag() && lane == AstExpressionLaneAtom()) &&
+        !(kind == TypedAstKindLogStmtTag() && lane == AstExpressionLaneAtom()) { return None; }
+    let caller: Int = SemanticClosedIntLambdaOwningFunction(artifact.arena, owner);
+    if caller <= 0 || surfaces.function_node_ids[slot / 3] != caller ||
+        !SemanticClosedIntLambdaFlatBodyReady(artifact, caller, artifact.arena.parents[owner]) { return None; }
+    let formal: Int = artifact.expression_graphs.arena.left_children[lambda_root];
+    if row > 0 && formal <= artifact.expression_graphs.roots[row - 1] { return None; }
+    var node: Int = formal;
+    while node < lambda_root {
+        if consumers.multiplicities[node] != 1 || consumers.first_rows[node] > lambda_root { return None; }
+        node = node + 1;
+    }
+    let argument: Option<SemanticClosedIntLambdaCallbackUse> =
+        SemanticClosedIntLambdaCallbackArgumentUse(artifact, signatures, intents, locals,
+            surfaces, order, consumers, caller, owner, lane, lambda_root);
+    if !IsSome(argument) { return None; }
+    let callback: SemanticClosedIntLambdaCallbackUse = UnwrapOption(argument);
+    if callback.call_node > root || callback.argument_edge > root { return None; }
+    return Some(SemanticClosedIntLambdaInlineReceipt(
+        artifact.identity_digest, caller, owner, lambda_root, formal,
+            artifact.expression_graphs.arena.right_children[lambda_root], callback, root));
+}

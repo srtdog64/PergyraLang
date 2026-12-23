@@ -7,6 +7,7 @@
 // right after a number is not consumed, so the grammar reports it.
 
 import "cursor_owner.pgy";
+import "expression_scalar_fact_owner.pgy";
 
 struct ParserDurationUnitRead {
     present: Bool;
@@ -86,4 +87,11 @@ func ParserDurationNanosOpt(
         }
     }
     return Some(digits);
+}
+
+func ParserExpressionDurationLiteral(nanos: String) -> ParserExpressionFact {
+    let source_text: String = Concat(nanos, "L");
+    if !AstExpressionDurationLiteralPayloadReady(source_text) { return ParserExpressionInvalid(); }
+    return ParserExpressionFact(true, source_text, 0,
+        AstExpressionArena([AstExpressionNodeDurationLiteral()], [source_text], [0], [0]), -1, "");
 }

@@ -1,0 +1,41 @@
+// Actual source bundle gate, compile/run this checker only. Never run the
+// embedded positive or native-refused programs.
+import "../../../src/self_hosted/parser/program_parse_owner.pgy";
+import "../../../src/self_hosted/semantic/ast_body_type_bundle_owner.pgy";
+import "../../../src/self_hosted/semantic/ast_body_type_bundle_admission_receipt_owner.pgy";
+
+func CheckSource(source: String, reject: Bool, cause_name: String) -> Bool {
+    let parsed: ParserProgramBuild = ParseProgramBuildContentWithImportPolicy("required-backing.pgy", source, false);
+    let artifact: AstTreeArtifact = ParserProgramArtifactFromBuild(parsed);
+    var analysis: SemanticAstArtifactAnalysis = SemanticAstArtifactAnalyzeTyped(artifact, true);
+    if !analysis.verdict.ok { return false; }
+    let body: SemanticAstBodyTypeBundle = SemanticAstBodyTypeBundleFromAdmittedAnalysisObservedWithIdentityPolicy(
+        artifact, analysis, false, false, true, true);
+    if !reject {
+        let receipt: SemanticAstBodyTypeBundleAdmissionReceipt = SemanticAstBodyTypeBundleAdmissionReceiptFromFacts(artifact, analysis, body);
+        return body.verdict.ok && SemanticAstBodyTypeBundleAdmissionReceiptReadyFor(receipt, artifact, analysis, body);
+    }
+    if body.verdict.ok || body.verdict.diagnostic_code != "collection_ownership_unresolved" ||
+        StringIndexOf(body.verdict.diagnostic_message, "required return backing relation is incomplete or stale") < 0 ||
+        StringIndexOf(body.verdict.diagnostic_message, Concat("first incomplete backing frame: parameter '", cause_name)) < 0 { return false; }
+    let receipt: SemanticAstBodyTypeBundleAdmissionReceipt = SemanticAstBodyTypeBundleAdmissionReceiptFromFacts(artifact, analysis, body);
+    return !receipt.admitted;
+}
+func Main() -> Int {
+    let lookup: String = "func Lookup(facts: Array<String>) -> Bool { let table: HashMap<String, Int> = TableBuild(); return MapHas(table, facts[0]); }\n";
+    let render_string: String = "func Render(facts: Array<String>) -> String { let found: Bool = Lookup(facts); return \"x\"; }\nfunc Main() -> Int { var facts: Array<String> = []; ArrayPush(facts, \"k\"); Print(Render(facts)); return 0; }\n";
+    let render_bool: String = "func Render(facts: Array<String>) -> Bool { let found: Bool = Lookup(facts); return found; }\nfunc Main() -> Int { var facts: Array<String> = []; ArrayPush(facts, \"k\"); let result: Bool = Render(facts); return 0; }\n";
+    let fresh: String = "func TableBuild() -> HashMap<String, Int> { var first: HashMap<String, Int> = MapNew(); MapSet(first, \"k\", 1); return first; }\n";
+    let rebind: String = "func Other() -> HashMap<String, Int> { var other: HashMap<String, Int> = MapNew(); return other; }\nfunc TableBuild() -> HashMap<String, Int> { var first: HashMap<String, Int> = MapNew(); first = Other(); MapSet(first, \"k\", 1); return first; }\n";
+    let keep: String = "extern \"C\" { func KeepText(text: String) -> Void; }\nfunc TableBuild() -> HashMap<String, Int> { var first: HashMap<String, Int> = MapNew(); let key: String = Concat(\"k\", \"\"); KeepText(key); MapSet(first, key, 1); return first; }\n";
+    if !CheckSource(Concat(fresh, Concat(lookup, render_string)), false, "") { return 1; }
+    if !CheckSource(Concat(rebind, Concat(lookup, render_string)), true, "facts' of 'Lookup'") { return 2; }
+    if !CheckSource(Concat(keep, Concat(lookup, render_string)), true, "facts' of 'Lookup'") { return 3; }
+    if !CheckSource(Concat(rebind, Concat(lookup, render_bool)), false, "") { return 4; }
+    if !CheckSource(Concat(fresh, Concat(lookup, render_bool)), false, "") { return 5; }
+    let renamed: String = "func NewMap() -> HashMap<String, Int> { var m: HashMap<String, Int> = MapNew(); return m; }\nfunc Build() -> HashMap<String, Int> { var m: HashMap<String, Int> = MapNew(); m = NewMap(); MapSet(m, \"k\", 1); return m; }\nfunc Search(items: Array<String>) -> Bool { let m: HashMap<String, Int> = Build(); return MapHas(m, items[0]); }\nfunc Display(items: Array<String>) -> String { let hit: Bool = Search(items); return \"x\"; }\nfunc Main() -> Int { var values: Array<String> = []; ArrayPush(values, \"k\"); Print(Display(values)); return 0; }\n";
+    if !CheckSource(renamed, true, "items' of 'Search'") { return 6; }
+    let unused: String = "func Render(facts: Array<String>) -> String { let found: Bool = Lookup(facts); return \"x\"; }\nfunc Main() -> Int { return 0; }\n";
+    if !CheckSource(Concat(rebind, Concat(lookup, unused)), false, "") { return 7; }
+    return 0;
+}

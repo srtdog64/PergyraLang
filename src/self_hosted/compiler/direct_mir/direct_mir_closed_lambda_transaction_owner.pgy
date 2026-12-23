@@ -1,0 +1,106 @@
+// Private typed edit epoch. Not wired to the source driver or execution.
+import "direct_mir_closed_lambda_graph_edit_owner.pgy";
+import "direct_mir_closed_lambda_epoch_owner.pgy";
+
+struct DirectMirClosedLambdaEditTransaction {
+    let artifact: AstTreeArtifact;
+    let syntax_old_to_new: Array<Int>;
+    let graph_old_to_new: Array<Int>;
+    let synthetic_declaration: Int;
+}
+
+func DirectMirClosedLambdaEditSourceModules(
+    ref before: AstTreeArtifact, ref fragment: AstTreeArtifact, ref arena: AstArena, erased: Int
+) -> AstSourceModuleFacts {
+    if !before.source_modules.known || !fragment.source_modules.known ||
+        !before.source_modules.locations.known || !fragment.source_modules.locations.known ||
+        ArrayLength(fragment.source_modules.module_paths) != 1 { return AstSourceModuleFactsInvalid(); }
+    var module_paths: Array<String> = [];
+    var at: Int = 0;
+    while at < ArrayLength(before.source_modules.module_paths) {
+        ArrayPushOwnedString(module_paths, before.source_modules.module_paths[at]); at = at + 1;
+    }
+    ArrayPushOwnedString(module_paths, fragment.source_modules.module_paths[0]);
+    let modules: AstSourceModuleFacts = AstSourceModuleFactsFromTopLevelPaths(arena, module_paths);
+    var paths: Array<String> = []; var lines: Array<Int> = []; var columns: Array<Int> = [];
+    at = 0;
+    while at < before.count {
+        if at != erased {
+            ArrayPushOwnedString(paths, before.source_modules.locations.node_paths[at]);
+            ArrayPush(lines, before.source_modules.locations.node_lines[at]);
+            ArrayPush(columns, before.source_modules.locations.node_columns[at]);
+        }
+        at = at + 1;
+    }
+    at = 1;
+    while at < fragment.count {
+        ArrayPushOwnedString(paths, fragment.source_modules.locations.node_paths[at]);
+        ArrayPush(lines, fragment.source_modules.locations.node_lines[at]);
+        ArrayPush(columns, fragment.source_modules.locations.node_columns[at]);
+        at = at + 1;
+    }
+    let loc: AstSourceLocationFacts = AstSourceLocationFacts(true, true,
+        Concat("", before.source_modules.locations.display_root), paths, lines, columns);
+    return AstSourceModuleFacts(modules.ok, modules.known, modules.declaration_node_ids, modules.module_paths, loc);
+}
+
+func DirectMirClosedLambdaEditLocationsReady(ref before: AstTreeArtifact,
+    ref after: AstTreeArtifact, ref map: Array<Int>, statement: Int, synthetic: Int) -> Bool {
+    if before.source_modules.locations.display_root != after.source_modules.locations.display_root { return false; }
+    var at: Int = 0;
+    while at < before.count {
+        let new_row: Int = map[at];
+        if at != statement {
+            if new_row < 0 || before.source_modules.locations.node_paths[at] != after.source_modules.locations.node_paths[new_row] ||
+                before.source_modules.locations.node_lines[at] != after.source_modules.locations.node_lines[new_row] ||
+                before.source_modules.locations.node_columns[at] != after.source_modules.locations.node_columns[new_row] { return false; }
+        } else if new_row != -1 { return false; }
+        at = at + 1;
+    }
+    return before.source_modules.locations.node_paths[statement] == after.source_modules.locations.node_paths[synthetic] &&
+        before.source_modules.locations.node_lines[statement] == after.source_modules.locations.node_lines[synthetic] &&
+        before.source_modules.locations.node_columns[statement] == after.source_modules.locations.node_columns[synthetic];
+}
+
+func DirectMirClosedLambdaPrivateEdit(artifact: AstTreeArtifact,
+    statement: Int) -> Option<DirectMirClosedLambdaEditTransaction> {
+    let use_fact: Option<SemanticClosedIntLambdaUseProof> = SemanticClosedIntLambdaUsesFromArtifact(artifact, statement);
+    if !IsSome(use_fact) { return None; }
+    let proof: SemanticClosedIntLambdaUseProof = UnwrapOption(use_fact);
+    let empty: Array<SemanticClosedIntLambdaCallbackUse> = [];
+    return DirectMirClosedLambdaPrivateEditWithUses(artifact, proof, empty, DirectMirClosedLambdaProofName());
+}
+
+func DirectMirClosedLambdaPrivateEditWithUses(artifact: AstTreeArtifact,
+    ref proof: SemanticClosedIntLambdaUseProof, ref callbacks: Array<SemanticClosedIntLambdaCallbackUse>,
+    name: String) -> Option<DirectMirClosedLambdaEditTransaction> {
+    let statement: Int = proof.initializer.statement_node_id;
+    let detached: Option<AstTreeArtifact> = DirectMirClosedLambdaNamedDeclarationProof(artifact, statement, name);
+    if !IsSome(detached) { return None; }
+    let fragment: AstTreeArtifact = UnwrapOption(detached);
+    let graph_edits: Option<DirectMirClosedLambdaGraphEdit> =
+        DirectMirClosedLambdaGraphEraseRewrite(artifact, proof, callbacks, fragment.expression_graphs, name);
+    if !IsSome(graph_edits) { return None; }
+    let graph: DirectMirClosedLambdaGraphEdit = UnwrapOption(graph_edits);
+    let arena_edit: Option<DirectMirClosedLambdaArenaEdit> =
+        DirectMirClosedLambdaArenaEraseAppend(artifact.arena, fragment.arena, statement, graph.display);
+    if !IsSome(arena_edit) { return None; }
+    let written: DirectMirClosedLambdaArenaEdit = UnwrapOption(arena_edit);
+    let modules: AstSourceModuleFacts = DirectMirClosedLambdaEditSourceModules(artifact, fragment, written.arena, statement);
+    let count: Int = TypedAstArenaNodeCount(written.arena);
+    let digest: Int = AstTreeArtifactIdentityDigest(written.tree, count, graph.rows, modules);
+    let rewritten: AstTreeArtifact = AstTreeArtifact(written.tree, written.arena, count, graph.rows, modules, digest);
+    let geometry: Option<DirectMirClosedLambdaEpochRows> = DirectMirClosedLambdaEpochRowsFromArtifacts(artifact, rewritten, statement);
+    if !IsSome(geometry) { return None; }
+    let epoch: DirectMirClosedLambdaEpochRows = UnwrapOption(geometry);
+    let surfaces: SemanticAstExpressionSurfaceFacts = SemanticAstExpressionSurfaceFactsFromTypedArtifact(rewritten);
+    if !surfaces.ok || !DirectMirClosedLambdaEditLocationsReady(artifact, rewritten,
+        epoch.old_to_new, statement, epoch.synthetic_declaration) { return None; }
+    var at: Int = 0;
+    while at < artifact.count {
+        if written.old_to_new[at] != epoch.old_to_new[at] { return None; }
+        at = at + 1;
+    }
+    return Some(DirectMirClosedLambdaEditTransaction(
+        rewritten, written.old_to_new, graph.old_to_new, epoch.synthetic_declaration));
+}

@@ -1,0 +1,89 @@
+// No public AST rewrite: preserve syntax identity until the ordinary edit
+// compacts a real local lambda binder. Never publish a partial cohort.
+import "direct_mir_closed_lambda_multi_owner.pgy";
+import "../../semantic/ast_closed_int_lambda_inline_receipt_owner.pgy";
+
+func DirectMirClosedLambdaInlineReplace(
+    artifact: AstTreeArtifact, lambda_root: Int, name: String
+) -> Option<AstTreeArtifact> {
+    let evidence: Option<SemanticClosedIntLambdaInlineReceipt> =
+        SemanticClosedIntLambdaInlineReceiptFromArtifact(artifact, lambda_root);
+    if !IsSome(evidence) || !DirectMirClosedLambdaMultiNameFresh(artifact, name) { return None; }
+    let receipt: SemanticClosedIntLambdaInlineReceipt = UnwrapOption(evidence);
+    let detached: Option<AstTreeArtifact> = DirectMirClosedLambdaDeclarationFromClosedGraph(
+        artifact, receipt.owner_ast_node, receipt.caller_node_id, receipt.lambda_root, name);
+    if !IsSome(detached) { return None; }
+    let fragment: AstTreeArtifact = UnwrapOption(detached);
+    let no_uses: Array<SemanticClosedIntLambdaUse> = [];
+    let no_callbacks: Array<SemanticClosedIntLambdaCallbackUse> = [];
+    let constraint: SemanticClosedIntLambdaUseProof = SemanticClosedIntLambdaUseProof(
+        SemanticClosedIntLambdaInitializerReceipt(receipt.artifact_digest, receipt.caller_node_id,
+            -1, receipt.lambda_root, receipt.formal_node, receipt.body_root), no_uses);
+    let graph_edit: Option<DirectMirClosedLambdaGraphEdit> = DirectMirClosedLambdaGraphRewrite(
+        artifact, constraint, no_callbacks, fragment.expression_graphs, name, receipt.formal_node, lambda_root);
+    if !IsSome(graph_edit) { return None; }
+    let graph: DirectMirClosedLambdaGraphEdit = UnwrapOption(graph_edit);
+    let arena_edit: Option<DirectMirClosedLambdaArenaEdit> =
+        DirectMirClosedLambdaArenaEraseAppend(artifact.arena, fragment.arena, -1, graph.display);
+    if !IsSome(arena_edit) { return None; }
+    let written: DirectMirClosedLambdaArenaEdit = UnwrapOption(arena_edit);
+    let modules: AstSourceModuleFacts = DirectMirClosedLambdaEditSourceModules(artifact, fragment, written.arena, -1);
+    let count: Int = TypedAstArenaNodeCount(written.arena);
+    let digest: Int = AstTreeArtifactIdentityDigest(written.tree, count, graph.rows, modules);
+    let rewritten: AstTreeArtifact = AstTreeArtifact(written.tree, written.arena, count, graph.rows, modules, digest);
+    if count != artifact.count + 7 || !AstTreeArtifactReady(rewritten) { return None; }
+    var row: Int = 0;
+    while row < artifact.count {
+        if written.old_to_new[row] != row { return None; }
+        row = row + 1;
+    }
+    let leaf: Int = graph.old_to_new[lambda_root];
+    let owner_root: Int = graph.old_to_new[receipt.enclosing_root];
+    if leaf < 0 || owner_root <= leaf || rewritten.expression_graphs.arena.node_texts[leaf] != name { return None; }
+    let signatures: SemanticAstFunctionSignatureFacts = SemanticAstFunctionSignatureFactsFromArtifact(rewritten);
+    let intents: SemanticAstIntentSignatureFacts = SemanticAstIntentSignatureFactsFromArtifact(rewritten);
+    let locals: SemanticAstLocalBindingFacts = SemanticAstLocalBindingFactsFromArtifact(rewritten, signatures);
+    let surfaces: SemanticAstExpressionSurfaceFacts = SemanticAstExpressionSurfaceFactsFromTypedArtifact(rewritten);
+    let empty: Array<Int> = [];
+    let order: SemanticExpressionGraphSurfaceOrder = SemanticExpressionGraphSurfaceOrderFromFacts(surfaces, empty, empty);
+    if !signatures.ok || !intents.ok || !locals.ok || !surfaces.ok || !order.ok ||
+        !IsSome(SemanticAstFunctionSignatureIndexForNode(signatures, artifact.count)) { return None; }
+    let consumers: SemanticExpressionGraphConsumers =
+        SemanticExpressionGraphConsumersFromTopology(surfaces.expression_graph.arena.topology);
+    let again: Option<SemanticClosedIntLambdaCallbackUse> = SemanticClosedIntLambdaCallbackArgumentUse(
+        rewritten, signatures, intents, locals, surfaces, order, consumers, receipt.caller_node_id,
+        receipt.owner_ast_node, receipt.callback.lane, leaf);
+    if !IsSome(again) { return None; }
+    let rebound: SemanticClosedIntLambdaCallbackUse = UnwrapOption(again);
+    if rebound.target_declaration != receipt.callback.target_declaration ||
+        rebound.target_formal != receipt.callback.target_formal ||
+        rebound.target_ordinal != receipt.callback.target_ordinal ||
+        rebound.argument_edge != graph.old_to_new[receipt.callback.argument_edge] ||
+        rebound.call_node != graph.old_to_new[receipt.callback.call_node] { return None; }
+    return Some(rewritten);
+}
+
+func DirectMirClosedLambdaInlinePrivateEdit(artifact: AstTreeArtifact) -> Option<AstTreeArtifact> {
+    let locals: Array<Int> = DirectMirClosedLambdaMultiSites(artifact);
+    var row: Int = 0; var inline_root: Int = -1; var seen: Int = 0;
+    while row < AstExpressionArenaNodeCount(artifact.expression_graphs.arena) {
+        if artifact.expression_graphs.arena.node_kinds[row] == AstExpressionNodeClosedLambdaInt() {
+            seen = seen + 1;
+            var r: Int = 0;
+            while r < ArrayLength(artifact.expression_graphs.roots) &&
+                artifact.expression_graphs.roots[r] != row { r = r + 1; }
+            if r == ArrayLength(artifact.expression_graphs.roots) {
+                if inline_root >= 0 { return None; }
+                inline_root = row;
+            }
+        }
+        row = row + 1;
+    }
+    if inline_root < 0 || seen != ArrayLength(locals) + 1 || ArrayLength(locals) > 1 { return None; }
+    let name: String = DirectMirClosedLambdaMultiGeneratedName(artifact.identity_digest, artifact.count + inline_root);
+    let edited: Option<AstTreeArtifact> = DirectMirClosedLambdaInlineReplace(artifact, inline_root, name);
+    if !IsSome(edited) { return None; }
+    let first: AstTreeArtifact = UnwrapOption(edited);
+    if ArrayLength(locals) == 0 { return Some(first); }
+    return DirectMirClosedLambdaMultiPrivateEdit(first);
+}

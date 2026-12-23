@@ -1,0 +1,47 @@
+// A bounded closed unary Int lambda. The only permitted binding is ordinal 0.
+import "ast_expression_graph_owner.pgy";
+
+func AstExpressionClosedLambdaIntArithmetic(kind: Int) -> Bool {
+    return kind == AstExpressionNodeAdd() || kind == AstExpressionNodeSubtract() ||
+        kind == AstExpressionNodeMultiply() || kind == AstExpressionNodeNegate();
+}
+
+func AstExpressionClosedLambdaIntReady(ref arena: AstExpressionArena, root: Int) -> Bool {
+    let count: Int = AstExpressionArenaNodeCount(arena);
+    if !ProgramExpressionGraphStorageRowsAligned(arena) || root < 0 || root >= count ||
+        arena.node_kinds[root] != AstExpressionNodeClosedLambdaInt() { return false; }
+    let formal: Int = arena.left_children[root];
+    let body: Int = arena.right_children[root];
+    if formal < 0 || body <= formal || body != root - 1 || root - formal > 33 ||
+        arena.node_kinds[formal] != AstExpressionNodeLambdaIntFormal() ||
+        arena.node_texts[formal] == "" { return false; }
+    var work: Array<Int> = [body];
+    var seen: Array<Bool> = [];
+    var row: Int = formal + 1;
+    while row < root { ArrayPush(seen, false); row = row + 1; }
+    var visited: Int = 0;
+    while ArrayLength(work) > 0 {
+        let last: Int = ArrayLength(work) - 1;
+        let node: Int = work[last];
+        ArrayPop(work);
+        if node <= formal || node >= root || seen[node - formal - 1] { return false; }
+        ArraySet(seen, node - formal - 1, true);
+        visited = visited + 1;
+        let kind: Int = arena.node_kinds[node];
+        if kind == AstExpressionNodeLambdaIntFormalUse() {
+            if arena.node_texts[node] != "0" { return false; }
+        } else if kind == AstExpressionNodeIntegerLiteral() {
+            if !AstExpressionIntegerLiteralPayloadReady(arena.node_texts[node]) { return false; }
+        } else if AstExpressionClosedLambdaIntArithmetic(kind) {
+            let lhs: Int = arena.left_children[node];
+            if lhs >= node { return false; }
+            ArrayPush(work, lhs);
+            if kind != AstExpressionNodeNegate() {
+                let rhs: Int = arena.right_children[node];
+                if rhs >= node { return false; }
+                ArrayPush(work, rhs);
+            }
+        } else { return false; }
+    }
+    return visited == root - formal - 1;
+}

@@ -1,0 +1,93 @@
+// Refusal-only source boundary for an uncopyable by-value getter result
+// whose source formal is written while the returned part stays in use.
+// Use exact declared callable/formal/field/statement identities. Neither
+// the getter nor the entire source can land an independent Clone here.
+import "../ast_declared_runtime_call_identity_owner.pgy";
+import "ast_collection_exclusive_compiler_clone_owner.pgy";
+import "ast_collection_exclusive_growth_record_owner.pgy";
+import "../ast_expression/ast_expression_graph_member_view_owner.pgy";
+
+func SemanticAstCollectionUncopyableGetterWriteAfterCall(ref artifact: AstTreeArtifact,
+    ref signatures: SemanticAstFunctionSignatureFacts, ref constructors: SemanticAstNominalConstructorFacts,
+    ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    function_id: Int, syntax_id: Int, edge: SemanticCallArgumentEdgeView, end_node: Int) -> Bool {
+    if !edge.ok || edge.ordinal != 0 || !TypedAstArenaNodeKindIs(artifact.arena, syntax_id, TypedAstKindLetStmtTag()) { return false; }
+    let actual: SemanticAstCollectionFormalStorageIdentity = SemanticAstCollectionSourceFormalIdentity(
+        signatures, function_id, surfaces.expression_graph, edge.argument_node);
+    if !actual.ok || actual.mode != 0 || SemanticAstCollectionExclusiveCloneCopiesWhole(constructors, actual.declared_type_name, 0) { return false; }
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, end_node);
+    let initializer: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, syntax_id, AstExpressionLaneValue());
+    if !call.ok || call.call_node != edge.call_node || ArrayLength(call.argument_nodes) != 1 ||
+        call.argument_nodes[0] != edge.argument_node || ArrayLength(call.generic_actual_type_names) != 0 ||
+        !IsSome(initializer) || UnwrapOption(initializer) != end_node { return false; }
+    let target: Option<Int> = SemanticAstDeclaredRuntimeCallSignature(signatures, surfaces.expression_graph, edge.call_node);
+    if !IsSome(target) { return false; }
+    let row: Int = UnwrapOption(target);
+    let formal: SemanticAstCollectionArgumentFormalTarget = SemanticAstCollectionArgumentFormalTargetForArgument(signatures,
+        surfaces.expression_graph, edge.call_node, edge.ordinal);
+    if !formal.ok || formal.signature_row != row || signatures.param_counts[row] != 1 || signatures.generic_counts[row] != 0 ||
+        signatures.param_modes[signatures.param_starts[row]] != 0 || signatures.param_types[signatures.param_starts[row]] != actual.declared_type_name ||
+        row >= ArrayLength(signatures.action_contracts.body_node_ids) { return false; }
+    let return_type: String = signatures.return_types[row];
+    if SemanticAstCollectionExclusiveCloneCopiesWhole(constructors, return_type, 0) { return false; }
+    let source_ctor: Option<Int> = SemanticAstNominalConstructorIndexForName(constructors, actual.declared_type_name);
+    let result_ctor: Option<Int> = SemanticAstNominalConstructorIndexForName(constructors, return_type);
+    if !IsSome(source_ctor) || !IsSome(result_ctor) || constructors.nominal_kinds[UnwrapOption(source_ctor)] != "struct" ||
+        constructors.nominal_kinds[UnwrapOption(result_ctor)] != "struct" { return false; }
+    // Confirm the callee is precisely a direct member getter of its by-value
+    // formal, not an unrelated routine sharing the same name or return type.
+    let body: Int = signatures.action_contracts.body_node_ids[row];
+    if !TypedAstArenaNodeKindIs(artifact.arena, body, TypedAstKindBodyTag()) || artifact.arena.child_counts[body] != 1 { return false; }
+    let getter_block: Option<Int> = TypedAstArenaChildAt(artifact.arena, body, 0);
+    if !IsSome(getter_block) || !TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(getter_block), TypedAstKindBlockTag()) ||
+        artifact.arena.child_counts[UnwrapOption(getter_block)] != 1 { return false; }
+    let returned: Option<Int> = TypedAstArenaChildAt(artifact.arena, UnwrapOption(getter_block), 0);
+    if !IsSome(returned) || !TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(returned), TypedAstKindValueReturnStmtTag()) { return false; }
+    let result_root: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, UnwrapOption(returned), AstExpressionLaneAtom());
+    if !IsSome(result_root) { return false; }
+    let member: SemanticMemberAccessView = SemanticMemberAccessViewFromGraph(surfaces.expression_graph, UnwrapOption(result_root));
+    if !member.ok { return false; }
+    let source: SemanticAstCollectionFormalStorageIdentity = SemanticAstCollectionSourceFormalIdentity(signatures,
+        signatures.function_node_ids[row], surfaces.expression_graph, member.receiver_node);
+    let field_name: Option<String> = SemanticExpressionGraphNodeText(surfaces.expression_graph, member.member_node);
+    if !source.ok || source.syntax_id != formal.syntax_id || !IsSome(field_name) { return false; }
+    let field: Option<Int> = SemanticAstNominalConstructorFieldRowForName(constructors, UnwrapOption(source_ctor), UnwrapOption(field_name));
+    if !IsSome(field) || constructors.field_source_syntax_ids[UnwrapOption(field)] <= 0 || constructors.param_type_names[UnwrapOption(field)] != return_type { return false; }
+    // Only straight-line source order, one exact subsequent ArraySet through
+    // this same caller formal, and a following result read are claimed here.
+    let holder: Option<Int> = SemanticAstLocalBindingIndexForNode(locals, syntax_id);
+    let block: Option<Int> = TypedAstArenaParentId(artifact.arena, syntax_id);
+    if !IsSome(holder) || UnwrapOption(holder) >= ArrayLength(inferred_types) || inferred_types[UnwrapOption(holder)] != return_type ||
+        !IsSome(block) || !TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(block), TypedAstKindBlockTag()) { return false; }
+    var at: Int = 0;
+    while at < artifact.arena.child_counts[UnwrapOption(block)] {
+        let child: Option<Int> = TypedAstArenaChildAt(artifact.arena, UnwrapOption(block), at);
+        if IsSome(child) && UnwrapOption(child) == syntax_id { break; }
+        at = at + 1;
+    }
+    let write: Option<Int> = TypedAstArenaChildAt(artifact.arena, UnwrapOption(block), at + 1);
+    let read: Option<Int> = TypedAstArenaChildAt(artifact.arena, UnwrapOption(block), at + 2);
+    if !IsSome(write) || !IsSome(read) || !TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(write), TypedAstKindArraySetStmtTag()) ||
+        !TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(read), TypedAstKindValueReturnStmtTag()) { return false; }
+    let place: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionExclusiveStatementTargetPlace(artifact, signatures,
+        locals, inferred_types, surfaces, function_id, UnwrapOption(write));
+    if !place.ok || place.temporary || place.key != 0 - actual.syntax_id || place.formal_mode != 0 || ArrayLength(place.chain) != 1 { return false; }
+    let written_name: Option<String> = SemanticExpressionGraphNodeText(surfaces.expression_graph, place.chain[0]);
+    if !IsSome(written_name) { return false; }
+    let written_field: Option<Int> = SemanticAstNominalConstructorFieldRowForName(constructors, UnwrapOption(source_ctor), UnwrapOption(written_name));
+    if !IsSome(written_field) || UnwrapOption(written_field) == UnwrapOption(field) ||
+        constructors.field_source_syntax_ids[UnwrapOption(written_field)] <= 0 ||
+        constructors.param_type_names[UnwrapOption(written_field)] != "Array<String>" { return false; }
+    let read_root: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, UnwrapOption(read), AstExpressionLaneAtom());
+    if !IsSome(read_root) { return false; }
+    let start: Option<Int> = SemanticExpressionGraphSubtreeStart(surfaces.expression_graph, UnwrapOption(read_root));
+    if !IsSome(start) { return false; }
+    var node: Int = UnwrapOption(start);
+    while node <= UnwrapOption(read_root) {
+        let read_binding: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(artifact,
+            locals, inferred_types, function_id, UnwrapOption(read), surfaces.expression_graph, node);
+        if read_binding.ok && read_binding.row == UnwrapOption(holder) && read_binding.declaration_node_id == syntax_id { return true; }
+        node = node + 1;
+    }
+    return false;
+}

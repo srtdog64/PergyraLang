@@ -1,0 +1,30 @@
+// Direct MIR's sealed zero-declaration builtin predicate. The argument is
+// read once by value; neither the carrier nor any payload is transferred.
+import "direct_mir_scalar_program_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_builtin_signature_fact_owner.pgy";
+import "direct_mir_scalar_program_nary_operand_owner.pgy";
+
+func DirectMirScalarProgramExprIsNone() -> Int { return 229; }
+
+func DirectMirScalarProgramIsNoneCarrier(type_name: String) -> Bool {
+    return type_name == "Option<Int>" || type_name == "Option<Bool>" ||
+        type_name == "Option<String>" || type_name == "Option<Long>";
+}
+
+func DirectMirScalarProgramIsNoneSignature(ref fact: DirectMirScalarProgramBuiltinSignatureFact,
+    ref actual: Array<String>) -> DirectMirScalarProgramBuiltinSignatureFact {
+    if !fact.valid || fact.name != "IsNone" || ArrayLength(actual) != 1 ||
+        !DirectMirScalarProgramIsNoneCarrier(actual[0]) { return DirectMirScalarProgramBuiltinSignatureFactInvalid(); }
+    return DirectMirScalarProgramBuiltinSignatureFact(true, fact.registry_row, "IsNone", "Bool",
+        [Concat("", actual[0])], DirectMirScalarProgramExprIsNone(), -1);
+}
+
+func DirectMirScalarProgramIsNoneNodeReady(ref facts: DirectMirScalarProgramExpressionSet, node: Int) -> Bool {
+    let left: Int = facts.node_lefts[node];
+    return left >= 0 && left < node && DirectMirScalarProgramIsNoneCarrier(facts.node_types[left]) &&
+        facts.node_types[node] == "Bool" && facts.node_rights[node] == -1 &&
+        facts.node_parameter_ordinals[node] == -1 && facts.node_local_rows[node] == -1 &&
+        facts.node_literals[node] == "" && facts.node_callable_rows[node] == -1 &&
+        facts.node_member_ordinals[node] == -1 && facts.node_runtime_call_abi_ids[node] == -1 &&
+        ArrayLength(DirectMirScalarProgramNaryOperandRows(facts.nary_operands, node)) == 0;
+}

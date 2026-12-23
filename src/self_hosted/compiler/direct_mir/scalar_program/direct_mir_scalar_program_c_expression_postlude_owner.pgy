@@ -1,0 +1,24 @@
+import "direct_mir_scalar_program_expression_fact_owner.pgy";
+import "../../owned_expression_temporary_c_owner.pgy";
+import "direct_mir_scalar_program_c_external_runtime_expression_owner.pgy";
+func DirectMirScalarProgramCExpressionPostlude(
+    ref expressions: DirectMirScalarProgramExpressionSet, node: Int, start: Int,
+    kind: Int, ref retire: Array<Int>, left: String, right: String,
+    prelude: String, rendered: String
+) -> String {
+    var value: String = rendered;
+    if !(retire[node - start] == 2 && kind == DirectMirScalarProgramExprRuntimeValueCall()) && retire[node - start] > 0 &&
+        kind != DirectMirScalarProgramExprArrayStringPushOwned() && !DirectMirOwnedStringOperandsRetireInline(kind) {
+        var right_value: String = right; if right_value == "" { right_value = "NULL"; }
+        var region_argument: String = ""; if kind == DirectMirScalarProgramExprRegionConcatString() { region_argument = "&__pgy_region, "; }
+        value =DirectMirOwnedStringObserverCName(kind) + "(" + region_argument + left + ", " +
+            right_value + ", " + ToString(retire[node - start]) + ")";
+    }
+    if prelude != "" { value = Concat("({ ", Concat(prelude, Concat(DirectMirOwnedCallRetiringCValue(kind, node, expressions.node_types[node], retire[node - start], value), "; })"))); }
+    return value;
+}
+
+// The runtime call keeps its original array-read boundary in the caller.
+func DirectMirScalarProgramCExpressionRuntimeAppendValue(right: String, rendered: String) -> String {
+    return "({ const char *pgy_appended_text = " + right + "; " + rendered + "; free((void *)pgy_appended_text); })";
+}

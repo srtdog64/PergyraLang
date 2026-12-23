@@ -190,3 +190,43 @@ func DirectMirScalarProgramNamedRecordValueExpectedType(
     }
     return "";
 }
+
+// Only this already-normalized unary indexed String Clone may take its
+// enclosing named String field as context when the ordinary context is
+// absent. The existing named-plan owner validated field identity/ordinal
+// and exact value source; builtin signature and lifetime owners still
+// validate argument ABI, Clone kind and retirement independently.
+func DirectMirScalarProgramNamedRecordIndexedStringCloneExpectedType(
+    ref plan: DirectMirScalarProgramNamedRecordLiterals, ref sequence: MirExpressionGraphSequence,
+    node: Int, ref records: DirectMirScalarProgramLogicalRecordFact,
+    ref source_rows: Array<Int>, ref normalized_types: Array<String>
+) -> String {
+    if node < 0 || node >= sequence.ready_node_count ||
+        sequence.arena.topology.node_kinds[node] != AstExpressionNodeCallArgument() ||
+        DirectMirScalarProgramNamedRecordValueExpectedType(plan, node, records) != CompilerAbiLayoutStringTypeName() { return ""; }
+    let call: Int = sequence.arena.topology.left_children[node];
+    let value: Int = sequence.arena.topology.right_children[node];
+    if call < 0 || call >= node || value < 0 || value >= node ||
+        !DirectMirScalarProgramBuiltinCallMarkerReady(sequence, call) ||
+        sequence.arena.call_target_kinds[call] != SemanticCallTargetDirect() ||
+        sequence.arena.call_target_names[call] != "Clone" ||
+        sequence.arena.identities.runtime_call_abi_ids[call] != 0 ||
+        sequence.arena.topology.node_kinds[value] != AstExpressionNodeIndex() { return ""; }
+    let callee: Int = DirectMirScalarProgramCallCalleeBase(sequence, call);
+    if callee < 0 || sequence.arena.topology.left_children[call] != callee ||
+        sequence.arena.identities.binding_kinds[callee] != SemanticExpressionBindingNone() ||
+        sequence.arena.identities.binding_syntax_ids[callee] != 0 ||
+        sequence.arena.identities.binding_ordinals[callee] != -1 { return ""; }
+    let base: Int = sequence.arena.topology.left_children[value];
+    let index: Int = sequence.arena.topology.right_children[value];
+    if base < 0 || base >= value || index < 0 || index >= value || value >= ArrayLength(source_rows) ||
+        base >= ArrayLength(source_rows) || index >= ArrayLength(source_rows) { return ""; }
+    let value_row: Int = source_rows[value]; let base_row: Int = source_rows[base]; let index_row: Int = source_rows[index];
+    if value_row < 0 || value_row >= ArrayLength(normalized_types) ||
+        base_row < 0 || base_row >= ArrayLength(normalized_types) ||
+        index_row < 0 || index_row >= ArrayLength(normalized_types) ||
+        normalized_types[value_row] != CompilerAbiLayoutStringTypeName() ||
+        normalized_types[base_row] != CompilerAbiLayoutArrayStringTypeName() ||
+        normalized_types[index_row] != CompilerAbiLayoutIntTypeName() { return ""; }
+    return CompilerAbiLayoutStringTypeName();
+}

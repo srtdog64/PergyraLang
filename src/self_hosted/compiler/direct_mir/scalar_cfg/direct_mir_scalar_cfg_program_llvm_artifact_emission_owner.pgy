@@ -1,5 +1,6 @@
 // Whole-program LLVM materialization around the per-routine emitter.
 import "direct_mir_scalar_cfg_program_llvm_emission_owner.pgy";
+import "direct_mir_scalar_cfg_program_llvm_chunk_placement_owner.pgy";
 import "direct_mir_scalar_cfg_program_task_block_owner.pgy";
 import "direct_mir_scalar_cfg_intent_operation_projection_owner.pgy";
 import "direct_mir_scalar_cfg_program_llvm_log_string_owner.pgy";
@@ -139,15 +140,14 @@ func DirectMirScalarCfgEmitProgramLlvm(
         TextBuilderAppend(output, "(ptr, ptr)\n");
     }
     TextBuilderAppend(output, "\n" + DirectMirScalarCfgProgramLlvmTaskBlock(plan, lifetime.fresh_returns));
-    var routine: Int = 0;
-    while routine < ArrayLength(plan.routines.roles) {
-        TextBuilderAppend(output, DirectMirScalarCfgProgramLlvmRoutine(
-            plan, lifetime, routine, formatted_print, process_exit, runtime,
-            int_line_format, string_line_format, array_string_projection, array_int_projection,
-            target));
-        routine = routine + 1;
-    }
-    let program: String = TextBuilderFinish(output, output_allocator);
+    // The preamble contains only complete definitions and module-level lines.
+    // A routine emitter contributes one complete newline-ended definition.
+    // Place storage while collecting these chunks, not after allocating the
+    // whole module: the final builder is the only complete program payload.
+    let preamble: String = TextBuilderFinish(output, output_allocator);
     AllocatorDestroy(output_allocator);
-    return program;
+    return DirectMirScalarCfgProgramLlvmPlaceChunks(
+        preamble, plan, lifetime, formatted_print, process_exit, runtime,
+        int_line_format, string_line_format, array_string_projection,
+        array_int_projection, target);
 }

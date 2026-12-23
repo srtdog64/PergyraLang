@@ -1,0 +1,29 @@
+// No type-name-only ABI authority: replay non-owning scalar storage receipts
+// from indexed reached instructions before the extension seals its graph.
+import "direct_mir_scalar_program_option_long_abi_owner.pgy";
+import "direct_mir_scalar_program_option_long_owner.pgy";
+import "../../../mir_lower/routine_fact_index_owner.pgy";
+import "../../../mir_lower/machine_layer_fact_owner.pgy";
+
+func DirectMirScalarProgramOptionLongAbiFromAdmitted(
+    ref admitted: MirMachineLayerAdmittedJsonInput,
+    ref routine_rows: Array<Int>, ref expressions: DirectMirScalarProgramExpressionSet
+) -> DirectMirOptionMatchAbiFact {
+    var fact: DirectMirOptionMatchAbiFact = DirectMirOptionMatchAbiFactEmpty();
+    if !DirectMirOptionLongExpressionsPresent(expressions) { return fact; }
+    for routine_row in routine_rows {
+        let index: MirRoutineFactIndex = BuildMirRoutineFactIndex(admitted.routines, routine_row);
+        if !index.valid { Die("direct MIR Option<Long> routine fact index is invalid"); }
+        var instruction: Int = 0;
+        while instruction < ArrayLength(index.instruction_facts.starts) {
+            let capture: MirRoutineInstructionScalarCapture =
+                MirRoutineInstructionFactBundleAtGlobal(index.instruction_facts,
+                    index.instruction_facts.global_start + instruction);
+            if !capture.valid { Die("direct MIR Option<Long> instruction capture is invalid"); }
+            fact = DirectMirScalarProgramOptionLongAbiFromInstruction(
+                fact, admitted.routines.source_json, admitted.routines.source_json_extent, capture);
+            instruction = instruction + 1;
+        }
+    }
+    return fact;
+}

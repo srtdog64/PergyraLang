@@ -1,0 +1,39 @@
+// Project the exact explicit ClaimSlot actual from the admitted graph.
+import "direct_mir_scalar_program_call_callee_identity_owner.pgy";
+import "../../../semantic/contextual_constructor_built_type_owner.pgy";
+
+func DirectMirScalarProgramSlotClaimActualReady(
+    ref sequence: MirExpressionGraphSequence, call: Int, slot_type: String
+) -> Bool {
+    if !DirectMirScalarProgramBuiltinCallMarkerReady(sequence, call) ||
+        sequence.arena.call_target_names[call] != "ClaimSlot" { return false; }
+    let callee: Int = sequence.arena.topology.left_children[call];
+    if sequence.arena.topology.node_kinds[callee] == AstExpressionNodeLeaf() { return true; }
+    if callee < 2 || sequence.arena.topology.node_kinds[callee] != AstExpressionNodeGenericCallee() ||
+        sequence.arena.topology.left_children[callee] != callee - 2 ||
+        sequence.arena.topology.right_children[callee] != callee - 1 ||
+        sequence.arena.topology.node_kinds[callee - 2] != AstExpressionNodeLeaf() ||
+        sequence.arena.node_texts[callee - 2] != "ClaimSlot" ||
+        sequence.arena.topology.node_kinds[callee - 1] != AstExpressionNodeGenericTypeActual() {
+        return false;
+    }
+    var row: Int = callee - 2;
+    while row <= callee {
+        if sequence.arena.call_target_kinds[row] != SemanticCallTargetNone() ||
+            sequence.arena.call_target_names[row] != "" ||
+            sequence.arena.identities.call_target_syntax_ids[row] != 0 ||
+            sequence.arena.identities.runtime_call_abi_ids[row] != 0 ||
+            sequence.arena.identities.binding_syntax_ids[row] != 0 ||
+            sequence.arena.identities.binding_kinds[row] != SemanticExpressionBindingNone() ||
+            sequence.arena.identities.binding_ordinals[row] != -1 {
+            return false;
+        }
+        row = row + 1;
+    }
+    let actual: String = sequence.arena.node_texts[callee - 1];
+    let spelling: String = Concat("ClaimSlot<", Concat(actual, ">"));
+    if sequence.arena.node_texts[callee] != spelling ||
+        sequence.arena.node_texts[call] != Concat(spelling, "()") { return false; }
+    let explicit: Option<String> = SemanticClaimSlotExplicitTypeName(actual);
+    return IsSome(explicit) && UnwrapOption(explicit) == slot_type;
+}

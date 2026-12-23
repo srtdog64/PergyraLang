@@ -6,7 +6,7 @@ import "../../../../src/self_hosted/compiler/machine_layer_declaration_consumer.
 
 func Main() -> Void with caps env, io_read {
     let args: Array<String> = Args();
-    if ArrayLength(args) != 1 {
+    if ArrayLength(args) < 1 || ArrayLength(args) > 2 {
         Die("domain topology graph plan digest probe requires one MIR path");
     }
     let admitted: MirMachineLayerAdmittedJsonInput =
@@ -15,6 +15,39 @@ func Main() -> Void with caps env, io_read {
         );
     let receipt: MirDomainTopologyGraphPlanConsumptionReceipt =
         MirDomainTopologyGraphPlanConsumptionFromAdmitted(admitted);
+    // Exercise the same production inout helper against the historical
+    // fresh-copy projections on real empty and nonempty admitted graphs.
+    let expected_text: String = "payload:한글\n";
+    var c: String = Concat("", expected_text);
+    var llvm: String = Concat("", expected_text);
+    if ArrayLength(args) == 2 {
+        if receipt.node_count != 0 { Die("empty topology probe requires zero nodes"); }
+        if args[1] == "--reject-empty-c" || args[1] == "--reject-empty-llvm" {
+            let forged: MirDomainTopologyGraphPlanConsumptionReceipt =
+                MirDomainTopologyGraphPlanConsumptionWithDigest(receipt, receipt.plan_digest + 1);
+            MirDomainTopologyGraphPlanPrependDirectBackend(
+                forged, admitted.domain_topology_plan, c, args[1] == "--reject-empty-llvm");
+            Log("unexpected empty topology receipt admission");
+            return;
+        }
+        if args[1] != "--attach-only" { Die("unknown topology probe mode"); }
+    }
+    MirDomainTopologyGraphPlanPrependDirectBackend(
+        receipt, admitted.domain_topology_plan, c, false);
+    MirDomainTopologyGraphPlanPrependDirectBackend(
+        receipt, admitted.domain_topology_plan, llvm, true);
+    if c != MirDomainTopologyGraphPlanAttachToC(receipt, admitted.domain_topology_plan, expected_text) ||
+        llvm != MirDomainTopologyGraphPlanAttachToLlvm(receipt, admitted.domain_topology_plan, expected_text) {
+        Die("direct backend topology projection changed bytes");
+    }
+    if receipt.node_count == 0 {
+        if c != expected_text || llvm != expected_text { Die("empty topology changed payload"); }
+        Log("empty topology direct payload identity bytes retained");
+    } else {
+        if c == expected_text || llvm == expected_text { Die("nonempty topology lost prefix"); }
+        Log("nonempty topology direct prefix bytes retained");
+    }
+    if ArrayLength(args) == 2 { return; }
     if !MirDomainTopologyGraphPlanConsumptionReady(
         receipt, admitted.domain_topology_plan
     ) || !MirDomainTopologyGraphPlanConsumptionMutationRejected(

@@ -1,0 +1,149 @@
+// Private extraction only; no production import.
+// Private Stage E: exact nonphysical Array<String> formal backing relation.
+// Complete requires both a typed independent return and the current reached
+// no-store closure. No mask, general backing fact or publication permission.
+import "stage_f_source_map_no_store_closure_owner.pgy";
+
+struct StageFSourceMapBackingFrameRow {
+    let routine_id: Int;
+    let formal_id: Int;
+    let formal_ordinal: Int;
+    let result_kind: Int;
+    let required: Bool;
+    let return_id: Int;
+    let return_graph: Int;
+    let origin_kind: Int;
+    let dependency_routine: Int;
+    let dependency_formal: Int;
+    let dependency_call: Int;
+    let complete: Bool;
+}
+
+struct StageFSourceMapRequiredBackingReceipt {
+    let closure: StageFSourceMapNoStoreClosureReceipt;
+    let frames: Array<StageFSourceMapBackingFrameRow>;
+    let required: Bool;
+    let required_complete: Bool;
+    let first_incomplete_routine: Int;
+    let first_incomplete_formal: Int;
+}
+
+func StageFSourceMapBackingDemandAt(ref facts: StageFSourceMapNoStoreClosureReceipt,
+    routine: Int) -> Int {
+    var row: Int = 0; var found: Int = -1;
+    while row < ArrayLength(facts.premises.ordinary_demands) {
+        if facts.premises.ordinary_demands[row].routine_id == routine {
+            if found >= 0 { return -1; }
+            found = row;
+        }
+        row = row + 1;
+    }
+    return found;
+}
+
+func StageFSourceMapBackingFrame(ref artifact: AstTreeArtifact,
+    ref verified: StageFSourceClosureVerifiedFacts, ref facts: StageFSourceMapNoStoreClosureReceipt,
+    member_at: Int, dependency_formal: Int, dependency_complete: Bool) -> Option<StageFSourceMapBackingFrameRow> {
+    if !facts.members[member_at].checked || (facts.members[member_at].role != 2 && facts.members[member_at].role != 3) { return None; }
+    let at: Int = StageFSourceMapBackingDemandAt(facts, facts.members[member_at].routine_id);
+    if at < 0 { return None; }
+    let signature: Option<Int> = SemanticAstFunctionSignatureIndexForNode(verified.analysis.signatures, facts.members[member_at].routine_id);
+    if !IsSome(signature) { return None; }
+    let sig: Int = UnwrapOption(signature);
+    if verified.analysis.signatures.param_counts[sig] != 1 || facts.premises.ordinary_demands[at].formal_ordinal != 0 ||
+        verified.analysis.signatures.param_types[verified.analysis.signatures.param_starts[sig]] != "Array<String>" ||
+        verified.analysis.signatures.param_modes[verified.analysis.signatures.param_starts[sig]] != 0 { return None; }
+    let formal: Option<Int> = SemanticAstFunctionParamNodeAt(verified.analysis.signatures, sig, 0);
+    if !IsSome(formal) || UnwrapOption(formal) != facts.premises.ordinary_demands[at].formal_id || facts.premises.ordinary_demands[at].required != (facts.premises.ordinary_demands[at].return_kind == 1) { return None; }
+    let ret: String = verified.analysis.signatures.return_types[sig];
+    if (facts.premises.ordinary_demands[at].return_kind != 1 || ret != "String") && (facts.premises.ordinary_demands[at].return_kind != 2 || ret != "Bool") { return None; }
+    let graph: Option<Int> = SemanticAstExpressionGraphRootForNode(verified.analysis.expression_surfaces,
+        facts.members[member_at].return_id, AstExpressionLaneAtom());
+    if !IsSome(graph) { return None; }
+    let graph_id: Int = UnwrapOption(graph);
+    let call_row: Int = facts.members[member_at].first_call;
+    if call_row < 0 || call_row >= ArrayLength(facts.premises.closure.calls) { return None; }
+    if facts.premises.closure.calls[call_row].routine_id != facts.members[member_at].routine_id || facts.premises.closure.calls[call_row].target_id != facts.members[member_at].dependency || facts.premises.closure.calls[call_row].edge_kind != 1 { return None; }
+    var origin_kind: Int = 0;
+    if facts.members[member_at].role == 2 {
+        // MapHas physical result has no retained formal origin, but still
+        // requires the zero-arg builder's effect closure.
+        if ret != "Bool" || dependency_formal != 0 || facts.premises.closure.calls[call_row].argument_count != 0 ||
+            facts.members[member_at].second_call < 0 || facts.members[member_at].second_call >= ArrayLength(facts.premises.effects) ||
+            facts.premises.effects[facts.members[member_at].second_call].effect_kind != 4 ||
+            facts.premises.effects[facts.members[member_at].second_call].key_source != facts.premises.ordinary_demands[at].formal_id { return None; }
+        origin_kind = 1;
+    } else {
+        // Root forwards this exact formal into the canonical Lookup formal.
+        // A literal String or physical Bool does not retain its backing.
+        let arg: Int = facts.premises.closure.calls[call_row].argument_start;
+        if facts.premises.closure.calls[call_row].argument_count != 1 || dependency_formal <= 0 || arg < 0 ||
+            arg >= ArrayLength(facts.premises.closure.argument_formals) ||
+            facts.premises.closure.argument_formals[arg] != dependency_formal ||
+            facts.premises.closure.argument_modes[arg] != 0 { return None; }
+        if ret == "String" && StageFSourceMapActualIdentity(artifact, verified, facts.members[member_at].routine_id,
+            facts.members[member_at].return_id, graph_id, ret) == 0 { origin_kind = 2; }
+        if ret == "Bool" && StageFSourceMapActualIdentity(artifact, verified, facts.members[member_at].routine_id,
+            facts.members[member_at].return_id, graph_id, ret) == facts.members[member_at].local_id { origin_kind = 3; }
+        if origin_kind == 0 { return None; }
+    }
+    let complete: Bool = facts.closed[member_at] && dependency_complete;
+    return Some(StageFSourceMapBackingFrameRow(facts.members[member_at].routine_id, facts.premises.ordinary_demands[at].formal_id, 0,
+        facts.premises.ordinary_demands[at].return_kind, facts.premises.ordinary_demands[at].required, facts.members[member_at].return_id, graph_id, origin_kind,
+        facts.members[member_at].dependency, dependency_formal, call_row, complete));
+}
+
+func StageFSourceMapRequiredBackingIssue(ref artifact: AstTreeArtifact,
+    ref verified: StageFSourceClosureVerifiedFacts, root: Int) -> Option<StageFSourceMapRequiredBackingReceipt> {
+    let result: Option<StageFSourceMapNoStoreClosureReceipt> = StageFSourceMapNoStoreClosureIssue(artifact, verified, root);
+    if !IsSome(result) { return None; }
+    let facts: StageFSourceMapNoStoreClosureReceipt = UnwrapOption(result);
+    if !facts.root_demand_known || ArrayLength(facts.members) < 3 ||
+        !facts.members[0].checked || facts.members[0].role != 3 ||
+        facts.members[0].routine_id != root ||
+        !facts.members[1].checked || facts.members[1].role != 2 ||
+        facts.members[0].dependency != facts.members[1].routine_id ||
+        facts.members[1].dependency != facts.members[2].routine_id ||
+        ArrayLength(facts.premises.ordinary_demands) != 2 { return None; }
+    // Lookup frame is first in dependency order, even when its result is
+    // nondemanded. Its zeroarg dependency is an effect witness, not a formal.
+    let lookup_result: Option<StageFSourceMapBackingFrameRow> =
+        StageFSourceMapBackingFrame(artifact, verified, facts, 1, 0, facts.closed[2]);
+    if !IsSome(lookup_result) { return None; }
+    let lookup: StageFSourceMapBackingFrameRow = UnwrapOption(lookup_result);
+    let root_result: Option<StageFSourceMapBackingFrameRow> =
+        StageFSourceMapBackingFrame(artifact, verified, facts, 0, lookup.formal_id, lookup.complete);
+    if !IsSome(root_result) { return None; }
+    let root_frame: StageFSourceMapBackingFrameRow = UnwrapOption(root_result);
+    if root_frame.required != facts.root_required || lookup.required { return None; }
+    var incomplete_routine: Int = 0; var incomplete_formal: Int = 0;
+    if !lookup.complete { incomplete_routine = lookup.routine_id; incomplete_formal = lookup.formal_id; }
+    else if !root_frame.complete { incomplete_routine = root_frame.routine_id; incomplete_formal = root_frame.formal_id; }
+    var frames: Array<StageFSourceMapBackingFrameRow> = [];
+    ArrayPush(frames, lookup); ArrayPush(frames, root_frame);
+    return Some(StageFSourceMapRequiredBackingReceipt(facts, frames, root_frame.required,
+        !root_frame.required || root_frame.complete, incomplete_routine, incomplete_formal));
+}
+
+func StageFSourceMapRequiredBackingReplays(ref artifact: AstTreeArtifact,
+    ref verified: StageFSourceClosureVerifiedFacts, root: Int, ref receipt: StageFSourceMapRequiredBackingReceipt) -> Bool {
+    if !StageFSourceMapNoStoreClosureReplays(artifact, verified, root, receipt.closure) { return false; }
+    let result: Option<StageFSourceMapRequiredBackingReceipt> = StageFSourceMapRequiredBackingIssue(artifact, verified, root);
+    if !IsSome(result) { return false; }
+    let actual: StageFSourceMapRequiredBackingReceipt = UnwrapOption(result);
+    if actual.required != receipt.required || actual.required_complete != receipt.required_complete ||
+        actual.first_incomplete_routine != receipt.first_incomplete_routine ||
+        actual.first_incomplete_formal != receipt.first_incomplete_formal ||
+        ArrayLength(actual.frames) != ArrayLength(receipt.frames) { return false; }
+    var row: Int = 0;
+    while row < ArrayLength(actual.frames) {
+        let a: StageFSourceMapBackingFrameRow = actual.frames[row];
+        if a.routine_id != receipt.frames[row].routine_id || a.formal_id != receipt.frames[row].formal_id || a.formal_ordinal != receipt.frames[row].formal_ordinal ||
+            a.result_kind != receipt.frames[row].result_kind || a.required != receipt.frames[row].required || a.return_id != receipt.frames[row].return_id ||
+            a.return_graph != receipt.frames[row].return_graph || a.origin_kind != receipt.frames[row].origin_kind ||
+            a.dependency_routine != receipt.frames[row].dependency_routine || a.dependency_formal != receipt.frames[row].dependency_formal ||
+            a.dependency_call != receipt.frames[row].dependency_call || a.complete != receipt.frames[row].complete { return false; }
+        row = row + 1;
+    }
+    return true;
+}

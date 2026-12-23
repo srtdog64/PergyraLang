@@ -1,0 +1,47 @@
+// Resolve a single String sink through either canonical constructor identity
+// or the admitted named record type and its typed field binding.
+import "ast_constructor_call_identity_owner.pgy";
+import "ast_expression/ast_expression_graph_struct_view_owner.pgy";
+
+struct SemanticAstIndexedNominalCopySink {
+    let ok: Bool;
+    let constructor_row: Int;
+    let field_row: Int;
+    let value_node: Int;
+    let constructor_call: Int;
+    let named_field_binding: Int;
+}
+
+func SemanticAstIndexedNominalCopySinkAt(ref constructors: SemanticAstNominalConstructorFacts,
+    ref graph: SemanticExpressionGraphFacts, root: Int, expected_type: String) -> SemanticAstIndexedNominalCopySink {
+    let bad: SemanticAstIndexedNominalCopySink = SemanticAstIndexedNominalCopySink(false, -1, -1, -1, -1, -1);
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, root);
+    var ctor: Int = -1; var value: Int = -1; var named: Int = -1; var call_node: Int = -1;
+    if call.ok {
+        if ArrayLength(call.argument_nodes) != 1 || ArrayLength(call.generic_actual_type_names) != 0 { return bad; }
+        let found: Option<Int> = SemanticExpressionGraphNominalConstructorRow(constructors, graph, call.call_node);
+        if !IsSome(found) { return bad; }
+        ctor = UnwrapOption(found); value = call.argument_nodes[0]; call_node = call.call_node;
+    } else {
+        let view: SemanticStructLiteralView = SemanticStructLiteralViewFromGraph(graph, root);
+        if !view.ok || view.field_count != 1 { return bad; }
+        let type_name: Option<String> = SemanticExpressionGraphNodeText(graph, view.type_node);
+        let binding: Option<Int> = SemanticExpressionGraphRightChild(graph, root);
+        if !IsSome(type_name) || UnwrapOption(type_name) != expected_type || !IsSome(binding) { return bad; }
+        let found: Result<Int> = SemanticAstNominalConstructorUniqueIndexForName(constructors, expected_type);
+        if IsErr(found) || Unwrap(found) < 0 { return bad; }
+        let landed: SemanticStructLiteralFieldView = SemanticStructLiteralFieldAt(graph, view, 0);
+        if !landed.ok { return bad; }
+        let field_name: Option<String> = SemanticExpressionGraphNodeText(graph, landed.name_node);
+        ctor = Unwrap(found);
+        if constructors.param_counts[ctor] != 1 || !IsSome(field_name) ||
+            UnwrapOption(field_name) != constructors.field_names[constructors.param_starts[ctor]] { return bad; }
+        named = UnwrapOption(binding); value = landed.value_node;
+    }
+    let field: Option<Int> = SemanticAstNominalConstructorArgumentFieldIndexAt(constructors, ctor, 0);
+    if !IsSome(field) || constructors.nominal_kinds[ctor] != "struct" || constructors.param_counts[ctor] != 1 ||
+        constructors.return_type_names[ctor] != expected_type { return bad; }
+    let flat: Int = constructors.param_starts[ctor] + UnwrapOption(field);
+    if constructors.field_source_syntax_ids[flat] <= 0 || constructors.param_type_names[flat] != "String" { return bad; }
+    return SemanticAstIndexedNominalCopySink(true, ctor, flat, value, call_node, named);
+}

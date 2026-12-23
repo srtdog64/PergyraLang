@@ -5,3 +5,10 @@ func DirectMirPressureStage(enabled: Bool, stage: String) -> Void {
         Log(Concat("[driver-pressure-stage] direct-mir:", stage));
     }
 }
+
+// Observe only a byte count, never render or copy a complete payload.
+func DirectMirPressurePayloadBytes(enabled: Bool, stage: String, payload: String) -> Void {
+    if enabled {
+        DirectMirPressureStage(true, Concat(stage, ToString(StringLength(payload))));
+    }
+}

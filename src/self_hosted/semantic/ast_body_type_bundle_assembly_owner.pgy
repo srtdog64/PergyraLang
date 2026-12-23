@@ -21,6 +21,7 @@ import "ast_returned_view_loan_verdict_owner.pgy";
 import "ast_collection/ast_collection_ownership_verdict_owner.pgy";
 import "ast_collection/ast_collection_formal_effect_admission_owner.pgy";
 import "ast_owned_string_result_fact_owner.pgy";
+import "ast_owned_string_indexed_nominal_copy_receipt_owner.pgy";
 import "array_storage_release_verdict_owner.pgy";
 import "string_window_extent_owner.pgy";
 import "ast_zone_value_carriage_verdict_owner.pgy";
@@ -37,6 +38,7 @@ import "ast_action_contract_admission_owner.pgy";
 import "ast_slot_release_admission_owner.pgy";
 import "ast_borrowed_handle_escape_owner.pgy";
 import "ast_cancel_admission_owner.pgy";
+import "ast_event_builtin_call_admission_owner.pgy";
 import "ast_unsafe_block_admission_owner.pgy";
 import "ast_enum_payload_variant_provenance_verdict_owner.pgy";
 import "ast_capability_fact_owner.pgy";
@@ -48,6 +50,7 @@ import "ast_owned_string_store_landing_plan_owner.pgy";
 import "ast_body_type_stage_observer_owner.pgy";
 import "ast_body_base_verdict_owner.pgy";
 import "ast_body_post_ownership_verdict_owner.pgy";
+import "ast_required_map_backing_admission_owner.pgy";
 func SemanticAstBodyTypeBundleFromAdmittedAnalysisObservedWithIdentityPolicy(
     artifact: AstTreeArtifact, inout analysis: SemanticAstArtifactAnalysis, observe_pressure: Bool,
     require_carried_expression_identities: Bool, require_enum_payload_variant_proof: Bool,
@@ -172,6 +175,13 @@ func SemanticAstBodyTypeBundleFromAdmittedAnalysisObservedWithIdentityPolicy(
         role_operators_resolved, expression_places_resolved,
         iteration_graph_roots_attached, expression_identities_resolved,
         require_source_body_flow);
+    // A provisional callable-name lookup cannot decide source event ownership.
+    // The body identity owner now distinguishes lexical/declared call targets
+    // from zero-syntax runtime builtins. Refuse the unresolved event collision
+    // before any successful body receipt or MIR can publish it.
+    if verdict.ok {
+        verdict = SemanticAstEventBuiltinCallAdmissionFromResolvedFacts(artifact, analysis);
+    }
     var exhaustive_match_nodes: Array<Int> = [];
     if verdict.ok {
         verdict = SemanticAstNamedEnumMatchCoverageFromFacts(
@@ -231,9 +241,11 @@ func SemanticAstBodyTypeBundleFromAdmittedAnalysisObservedWithIdentityPolicy(
             SemanticError1("ast_artifact_invalid", "owner",
                 "owned_string_store_landing_plan"), -1);
     }
-    // Formal effects are a body-owned projection. Collection admission and
-    // downstream identity checks consume this same result; neither rescans the
-    // whole expression graph to reconstruct it.
+    // One exact nominal copy receipt belongs to this source epoch. It is not an
+    // array-store receipt; the ordinary compiler clone selection owns landing.
+    let nominal_copies: Array<SemanticAstIndexedNominalCopyReceipt> =
+        SemanticAstIndexedNominalCopyPrepass(artifact, analysis, initializer_types,
+            resolved_leaf_types, verdict.ok, owned_string_store_clone_nodes);
     var collection_formal_effects: SemanticAstCollectionFormalEffects =
         SemanticAstCollectionFormalEffectsEmpty();
     let occurrence_order: SemanticExpressionGraphSurfaceOrder = SemanticExpressionGraphSurfaceOrderFromFacts(
@@ -241,12 +253,12 @@ func SemanticAstBodyTypeBundleFromAdmittedAnalysisObservedWithIdentityPolicy(
     SemanticAstBodyTypeStage(observe_pressure, "collection-formal-effects:start");
     if verdict.ok {
         collection_formal_effects =
-            SemanticAstCollectionFormalEffectsWithSurfaceOrderAndOwnedStoreLandings(
+            SemanticAstCollectionFormalEffectsWithNominalCopies(
                 artifact, analysis.signatures, analysis.function_scopes,
                 analysis.local_bindings, initializer_types,
                 analysis.expression_surfaces, analysis.statements,
                 owned_string_result_domains,
-                owned_string_store_nodes, occurrence_order);
+                owned_string_store_nodes, nominal_copies, occurrence_order);
     }
     if verdict.ok && !SemanticAstOwnedStringStoreLandingPlanSelect(
             artifact, analysis.signatures, analysis.constructors, analysis.local_bindings,
@@ -318,29 +330,20 @@ func SemanticAstBodyTypeBundleFromAdmittedAnalysisObservedWithIdentityPolicy(
         analysis.statements, statement_types, body_termination, require_source_body_flow); }
     if verdict.ok && require_source_body_flow { verdict = SemanticAstBorrowedHandleEscapeVerdict(artifact,
         analysis, statement_types, exhaustive_match_nodes, call_roots, body_termination); }
-    if verdict.ok && require_source_body_flow {
-        verdict = SemanticAstBorrowedNewBindingVerdict(analysis, initializer_types);
-    }
-    if verdict.ok && require_source_body_flow {
-        verdict = SemanticAstReturnedViewLoanVerdict(artifact, analysis, initializer_types);
-    }
-    verdict = SemanticAstBodySourceBoundaryVerdictFromFacts(
-        artifact, analysis, verdict, initializer_types, statement_types,
-        resolved_leaf_types, exhaustive_match_nodes,
-        require_source_body_flow, require_enum_payload_variant_proof,
-        observe_pressure);
-    let capability_verdict: SemanticAstBodyCapabilityVerdict =
-        SemanticAstBodyCapabilityVerdictFromFacts(
-            artifact, analysis, verdict, iteration_types,
-            match_materializations, observe_pressure);
+    var backing_rows: Array<SemanticRequiredMapNativeFacetRow> = [];
+    let capability_verdict: SemanticAstBodyCapabilityVerdict = SemanticRequiredMapFinalCapabilityVerdict(
+        artifact, analysis, verdict, iteration_types, match_materializations, initializer_types,
+        assignment_types, statement_types, resolved_leaf_types, exhaustive_match_nodes,
+        require_source_body_flow, require_enum_payload_variant_proof, observe_pressure, collection_formal_effects, backing_rows);
     verdict = capability_verdict.verdict;
-    let capabilities: SemanticAstCapabilityFacts =
-        capability_verdict.capabilities;
+    let backing_facts: SemanticRequiredMapBackingFacts = SemanticRequiredMapBackingFactsFromRows(
+        artifact, analysis, collection_formal_effects, backing_rows);
+    let capabilities: SemanticAstCapabilityFacts = capability_verdict.capabilities;
     SemanticAstBodyTypeStage(observe_pressure, "verdict:done");
     return SemanticAstBodyTypeBundle(verdict,
         initializer_types, iteration_types, assignment_types, statement_types, match_materializations,
         collection_formal_effects,
         collection_ownership, collection_focus_recovery,
         zone_carriage, generic_specializations, capabilities, numeric_string_allocations, owned_string_result_domains,
-        loop_flow_flags);
+        loop_flow_flags, backing_facts);
 }

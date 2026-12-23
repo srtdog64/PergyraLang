@@ -1,0 +1,63 @@
+// Prove the existing scoped enum value before creating a typed match local.
+import "ast_artifact_verdict_owner.pgy";
+import "ast_expression/ast_expression_graph_node_view_owner.pgy";
+import "ast_expression/ast_expression_call_target_fact_owner.pgy";
+import "env_value_owner.pgy";
+
+func SemanticAstBareEnumMatchName(match_node: Int) -> String {
+    return Concat("__pgy_match_enum_subject_", ToString(match_node));
+}
+
+func SemanticAstBareEnumMatchGraphValue(ref graph: SemanticExpressionGraphFacts, root: Int) -> Option<String> {
+    let kind: Option<Int> = SemanticExpressionGraphNodeKind(graph, root);
+    let identity: SemanticExpressionBindingIdentityFact = SemanticExpressionGraphBindingIdentity(graph, root);
+    let target: Option<Int> = SemanticExpressionGraphCallTargetKind(graph, root);
+    let runtime: Option<Int> = SemanticExpressionGraphRuntimeCallAbiId(graph, root);
+    if !IsSome(kind) || UnwrapOption(kind) != AstExpressionNodeLeaf() ||
+        !identity.ok || identity.kind != SemanticExpressionBindingNone() || identity.syntax_id != 0 ||
+        !IsSome(target) || UnwrapOption(target) != SemanticCallTargetNone() || !IsSome(runtime) ||
+        UnwrapOption(runtime) != 0 || IsSome(SemanticExpressionGraphLeftChild(graph, root)) ||
+        IsSome(SemanticExpressionGraphRightChild(graph, root)) { return None; }
+    return SemanticExpressionGraphNodeText(graph, root);
+}
+
+func SemanticAstBareEnumMatchSubjectReady(ref analysis: SemanticAstArtifactAnalysis,
+    function_id: Int, match_node: Int, root: Int, type_name: String) -> Bool {
+    if !IsSome(SemanticAstEnumIndexForName(analysis.enums, type_name)) { return false; }
+    let token: Option<String> = SemanticAstBareEnumMatchGraphValue(analysis.expression_surfaces.expression_graph, root);
+    if !IsSome(token) { return false; }
+    let name: String = UnwrapOption(token);
+    let scoped: Int = EnvValueRow(analysis.enums.value_scope, name);
+    if scoped < 0 || analysis.enums.value_scope.types[scoped] != type_name { return false; }
+    var i: Int = 0;
+    var hits: Int = 0;
+    while i < ArrayLength(analysis.enums.variant_names) {
+        if analysis.enums.variant_enum_names[i] == type_name && analysis.enums.variant_param_counts[i] != 0 { return false; }
+        if analysis.enums.variant_names[i] == name {
+            if analysis.enums.variant_enum_names[i] != type_name || analysis.enums.variant_param_counts[i] != 0 { return false; }
+            hits = hits + 1;
+        }
+        i = i + 1;
+    }
+    if hits != 1 { return false; }
+    let fn: Option<Int> = SemanticAstFunctionSignatureIndexForNode(analysis.signatures, function_id);
+    if !IsSome(fn) { return false; }
+    let f: Int = UnwrapOption(fn);
+    let owner: Option<String> = SemanticAstFunctionOwnerNameAt(analysis.signatures, f);
+    if !IsSome(owner) || UnwrapOption(owner) != "" || analysis.signatures.generic_counts[f] != 0 ||
+        analysis.signatures.receiver_source_param_offsets[f] != 0 { return false; }
+    let temporary: String = SemanticAstBareEnumMatchName(match_node);
+    i = analysis.signatures.param_starts[f];
+    while i < analysis.signatures.param_starts[f] + analysis.signatures.param_counts[f] {
+        if analysis.signatures.param_names[i] == name || analysis.signatures.param_names[i] == temporary { return false; }
+        i = i + 1;
+    }
+    let locals: SemanticAstLocalBindingFunctionRange = SemanticAstLocalBindingRangeForFunction(analysis.local_bindings, function_id);
+    if !locals.ok { return false; }
+    i = locals.start;
+    while i < locals.end {
+        if analysis.local_bindings.names[i] == name || analysis.local_bindings.names[i] == temporary { return false; }
+        i = i + 1;
+    }
+    return true;
+}

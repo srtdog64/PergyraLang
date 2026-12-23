@@ -14,6 +14,7 @@ import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir_scalar_program_llvm_slice_expression_owner.pgy";
 import "direct_mir_scalar_program_option_int_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_option_bool_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_option_long_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_option_string_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_logical_record_option_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_payload_enum_expression_kind_owner.pgy";
@@ -30,7 +31,7 @@ func DirectMirScalarProgramLlvmInternalInvariantPanicFn() -> String {
 // and links without the runtime object.
 func DirectMirScalarProgramLlvmUnwrapPanicKinds() -> Array<Int> {
     return [DirectMirScalarProgramExprUnwrapOptionInt(), DirectMirScalarProgramExprUnwrapOptionBool(),
-        DirectMirScalarProgramExprUnwrapOptionString(), DirectMirScalarProgramExprUnwrapOptionLogicalRecord(),
+        DirectMirScalarProgramExprUnwrapOptionString(), DirectMirScalarProgramExprUnwrapOptionLong(), DirectMirScalarProgramExprUnwrapOptionLogicalRecord(),
         DirectMirScalarProgramExprUnwrapOptionPayloadEnum(),
         DirectMirScalarProgramExprUnwrapResultInt(), DirectMirScalarProgramExprUnwrapErrInt()];
 }

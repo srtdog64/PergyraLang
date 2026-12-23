@@ -1,0 +1,48 @@
+// Exact declared-call Float result, widened to Double only in admitted scalar definition/return.
+import "direct_mir_scalar_program_expression_mutation_owner.pgy";
+import "direct_mir_scalar_program_floating_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
+
+func DirectMirScalarProgramAppendImplicitFloatDouble(facts: DirectMirScalarProgramExpressionSet,
+    graph_row: Int, target: String) -> DirectMirScalarProgramExpressionSet {
+    if target != CompilerAbiLayoutDoubleTypeName() || !facts.valid || facts.digest != 0 ||
+        graph_row < 0 || graph_row + 1 != ArrayLength(facts.graph_starts) ||
+        graph_row >= ArrayLength(facts.graph_roots) || graph_row >= ArrayLength(facts.graph_counts) { return facts; }
+    let root: Int = facts.graph_roots[graph_row];
+    let node: Int = ArrayLength(facts.node_kinds);
+    if root < facts.graph_starts[graph_row] || root >= node || root >= ArrayLength(facts.node_types) ||
+        facts.graph_starts[graph_row] + facts.graph_counts[graph_row] != node ||
+        facts.node_types[root] != CompilerAbiLayoutFloatTypeName() ||
+        facts.node_kinds[root] != DirectMirScalarProgramExprDirectCall() { return facts; }
+    var kinds: Array<Int> = facts.node_kinds;
+    var types: Array<String> = facts.node_types;
+    var lefts: Array<Int> = facts.node_lefts;
+    var rights: Array<Int> = facts.node_rights;
+    var local_rows: Array<Int> = facts.node_local_rows;
+    var params: Array<Int> = facts.node_parameter_ordinals;
+    var members: Array<Int> = facts.node_member_ordinals;
+    var literals: Array<String> = facts.node_literals;
+    var callables: Array<Int> = facts.node_callable_rows;
+    var runtime_ids: Array<Int> = facts.node_runtime_call_abi_ids;
+    let cast_node: Int = ArrayLength(kinds);
+    DirectMirScalarProgramAppendExpressionNode(kinds, types, lefts, rights,
+        local_rows, params, members, literals, callables, runtime_ids,
+        DirectMirScalarProgramExprImplicitFloatDouble(), CompilerAbiLayoutDoubleTypeName(),
+        root, -1, -1, -1, -1, "", -1, -1);
+    var roots: Array<Int> = facts.graph_roots;
+    var counts: Array<Int> = facts.graph_counts;
+    ArraySet(roots, graph_row, cast_node);
+    ArraySet(counts, graph_row, cast_node + 1 - facts.graph_starts[graph_row]);
+    return DirectMirScalarProgramExpressionSet(true, 0,
+        facts.graph_global_rows, facts.graph_starts, counts, roots, kinds, types,
+        lefts, rights, local_rows, params, members, literals, callables, runtime_ids,
+        facts.nary_operands);
+}
+
+// Preserve a raw inferred source ABI before destination typing; no conversion
+// occurs here. The only exact-return source overrides are old Int and Float.
+func DirectMirScalarProgramWideningSourceExpectedType(mode: Int, expected: String) -> String {
+    if mode == 2 { return CompilerAbiLayoutIntTypeName(); }
+    if mode == 3 { return CompilerAbiLayoutFloatTypeName(); }
+    return expected;
+}

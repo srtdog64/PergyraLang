@@ -1,0 +1,52 @@
+// Refusal-only call-entry proof for one default Array<String> formal whose
+// sole local alias takes its descriptor, then pushes independently allocated
+// Concat text. Do not broaden the shallow-alias closure or grant ownership.
+import "../ast_declared_runtime_call_identity_owner.pgy";
+import "../ast_owned_string_fresh_expression_owner.pgy";
+import "ast_collection_formal_effect_identity_owner.pgy";
+import "ast_collection_exclusive_compiler_clone_owner.pgy";
+
+func SemanticAstCollectionDefaultOwnedAliasPushAtCall(ref artifact: AstTreeArtifact,
+    ref signatures: SemanticAstFunctionSignatureFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    edge: SemanticCallArgumentEdgeView, ref compiler_clone_nodes: Array<Int>) -> Bool {
+    if !edge.ok || SemanticAstCollectionExclusiveCompilerCloneNodeSelected(compiler_clone_nodes, edge.argument_node) { return false; }
+    let signature: Option<Int> = SemanticAstDeclaredRuntimeCallSignature(signatures, surfaces.expression_graph, edge.call_node);
+    let target: SemanticAstCollectionArgumentFormalTarget = SemanticAstCollectionArgumentFormalTargetForArgument(
+        signatures, surfaces.expression_graph, edge.call_node, edge.ordinal);
+    if !IsSome(signature) || !target.ok || target.signature_row != UnwrapOption(signature) { return false; }
+    let row: Int = UnwrapOption(signature);
+    let mode: Option<Int> = SemanticAstFunctionParamModeAt(signatures, row, target.ordinal);
+    let type_name: Option<String> = SemanticAstFunctionParamTypeAt(signatures, row, target.ordinal);
+    if !IsSome(mode) || UnwrapOption(mode) != 0 || !IsSome(type_name) ||
+        !SemanticAstCollectionOwnershipIsStringArray(UnwrapOption(type_name)) ||
+        row >= ArrayLength(signatures.action_contracts.body_node_ids) { return false; }
+    let function_id: Int = signatures.function_node_ids[row];
+    let body: Int = signatures.action_contracts.body_node_ids[row];
+    if !TypedAstArenaNodeKindIs(artifact.arena, body, TypedAstKindBodyTag()) || artifact.arena.child_counts[body] != 1 { return false; }
+    let block: Option<Int> = TypedAstArenaChildAt(artifact.arena, body, 0);
+    if !IsSome(block) || !TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(block), TypedAstKindBlockTag()) ||
+        artifact.arena.child_counts[UnwrapOption(block)] != 2 { return false; }
+    let alias: Option<Int> = TypedAstArenaChildAt(artifact.arena, UnwrapOption(block), 0);
+    let push: Option<Int> = TypedAstArenaChildAt(artifact.arena, UnwrapOption(block), 1);
+    if !IsSome(alias) || !IsSome(push) || !TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(alias), TypedAstKindLetStmtTag()) ||
+        !TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(push), TypedAstKindArrayPushStmtTag()) { return false; }
+    let seed: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, UnwrapOption(alias), AstExpressionLaneValue());
+    let receiver: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, UnwrapOption(push), AstExpressionLaneAtom());
+    let value: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, UnwrapOption(push), AstExpressionLaneValue());
+    if !IsSome(seed) || !IsSome(receiver) || !IsSome(value) ||
+        SemanticAstCollectionExclusiveCompilerCloneNodeSelected(compiler_clone_nodes, UnwrapOption(seed)) { return false; }
+    let formal: SemanticAstCollectionFormalStorageIdentity = SemanticAstCollectionStringArrayFormalIdentity(
+        signatures, function_id, surfaces.expression_graph, UnwrapOption(seed));
+    if !formal.ok || formal.mode != 0 || formal.syntax_id != target.syntax_id || formal.ordinal != target.ordinal { return false; }
+    let local_identity: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(artifact,
+        locals, inferred_types, function_id, UnwrapOption(push), surfaces.expression_graph, UnwrapOption(receiver));
+    if !local_identity.ok || local_identity.declaration_node_id != UnwrapOption(alias) || local_identity.binding_index != 0 ||
+        !SemanticAstCollectionOwnershipIsStringArray(local_identity.type_name) ||
+        locals.binding_kinds[local_identity.row] != SemanticAstLocalBindingKindNormal() { return false; }
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, UnwrapOption(value));
+    let start: Int = SemanticAstOwnedStringExpressionSourceStart(surfaces, function_id, UnwrapOption(push),
+        AstExpressionLaneValue(), UnwrapOption(value));
+    return SemanticAstOwnedStringFreshConcatCallReady(surfaces, call, start, UnwrapOption(push),
+        AstExpressionLaneValue(), UnwrapOption(value));
+}

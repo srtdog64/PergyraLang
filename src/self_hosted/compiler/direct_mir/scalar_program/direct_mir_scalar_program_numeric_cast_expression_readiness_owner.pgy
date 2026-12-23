@@ -1,10 +1,13 @@
 // Exact normalized shape and type proof for admitted Int/Long numeric casts.
 
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_type_test_owner.pgy";
 
 func DirectMirScalarProgramNumericCastExpressionNodeReady(
     ref facts: DirectMirScalarProgramExpressionSet, node: Int
 ) -> Option<Bool> {
+    let type_test: Option<Bool> = DirectMirScalarProgramTypeTestNodeReady(facts, node);
+    if IsSome(type_test) { return type_test; }
     let kind: Int = facts.node_kinds[node];
     if kind != DirectMirScalarProgramExprTypeNameLong() &&
             kind != DirectMirScalarProgramExprCastIntToLong() &&

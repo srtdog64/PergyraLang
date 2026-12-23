@@ -15,8 +15,12 @@ import "ast_collection_formal_use_entry_owner.pgy";
 import "ast_collection_owned_push_leaf_resolution_owner.pgy";
 import "ast_collection_formal_alias_closure_owner.pgy";
 import "ast_collection_iteration_string_loan_owner.pgy";
+import "ast_collection_formal_sync_log_observer_owner.pgy";
+import "ast_collection_formal_indexed_clone_read_owner.pgy";
+import "../ast_owned_string_indexed_push_landing_owner.pgy";
+import "../ast_owned_string_indexed_nominal_copy_receipt_owner.pgy";
 
-func SemanticAstCollectionFormalEffectsWithSurfaceOrderAndOwnedStoreLandings(
+func SemanticAstCollectionFormalEffectsWithNominalCopies(
     artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref scopes: SemanticAstFunctionScopeFacts,
@@ -26,6 +30,7 @@ func SemanticAstCollectionFormalEffectsWithSurfaceOrderAndOwnedStoreLandings(
     ref statements: SemanticAstStatementFacts,
     ref owned_string_results: SemanticAstOwnedStringResultFacts,
     ref owned_store_expression_node_ids: Array<Int>,
+    ref nominal_copies: Array<SemanticAstIndexedNominalCopyReceipt>,
     ref order: SemanticExpressionGraphSurfaceOrder
 ) -> SemanticAstCollectionFormalEffects {
     let inventory: SemanticAstCollectionFormalEffectInventory =
@@ -308,9 +313,16 @@ func SemanticAstCollectionFormalEffectsWithSurfaceOrderAndOwnedStoreLandings(
                                 ((IsSome(identity) &&
                                 SemanticBuiltinArgumentBorrowedForIdentity(
                                     UnwrapOption(identity), argument.ordinal)) ||
+                                SemanticAstOwnedStringIndexedCloneReadsOnly(
+                                    surfaces, argument, node, last + 1, root) ||
+                                SemanticAstIndexedNominalFormalReadCovered(
+                                    nominal_copies, artifact, inventory, surfaces, slot, borrowed_row, argument) ||
                                 SemanticAstStringFormalBorrowedArgument(signatures,
                                     surfaces.expression_graph, borrowed_text,
                                     argument.call_node, argument.ordinal)));
+                        } else if borrowed_row >= 0 && edge == 1 && kind == AstExpressionNodeStructFieldBinding() {
+                            observed_element = SemanticAstIndexedNamedFieldReadCovered(
+                                nominal_copies, artifact, inventory, surfaces, slot, borrowed_row, node, child_node);
                         }
                         if borrowed_row >= 0 && !observed_element &&
                             (!escape_free[borrowed_row] || owning_consumer) &&
@@ -487,7 +499,11 @@ func SemanticAstCollectionFormalEffectsWithSurfaceOrderAndOwnedStoreLandings(
                 // remains fail-closed until the language has an owned transfer.
                 // A text escape-free body is that relation: its storage dies
                 // before the element's owner can release it.
-                if source_row != statement_mutation_row && !escape_free[source_row] {
+                if source_row != statement_mutation_row && !escape_free[source_row] &&
+                    !SemanticAstFormalIndexedLogObserver(artifact, signatures, statements, surfaces, slot, root) &&
+                    !(SemanticAstCollectionExclusiveCompilerCloneNodeSelected(owned_store_expression_node_ids, root) &&
+                      SemanticAstIndexedPushLandingReady(artifact, signatures, locals, initializer_types.inferred_type_names,
+                          surfaces, surfaces.function_node_ids[slot / 3], surfaces.node_ids[slot / 3], root)) {
                     text_escapes[source_row] = true;
                 }
             }
@@ -534,4 +550,24 @@ func SemanticAstCollectionFormalEffectsWithSurfaceOrderAndOwnedStoreLandings(
             sources, targets, ok);
     return SemanticAstCollectionFormalEffects(
         ok, inventory, effects, descriptor_effects, owned_push_leaf_formals, contexts, borrowed_text);
+}
+
+
+// Compatibility entry: callers without an actual produced nominal receipt remain fail closed.
+func SemanticAstCollectionFormalEffectsWithSurfaceOrderAndOwnedStoreLandings(
+    artifact: AstTreeArtifact,
+    ref signatures: SemanticAstFunctionSignatureFacts,
+    ref scopes: SemanticAstFunctionScopeFacts,
+    ref locals: SemanticAstLocalBindingFacts,
+    ref initializer_types: SemanticAstInitializerTypeFacts,
+    ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref statements: SemanticAstStatementFacts,
+    ref owned_string_results: SemanticAstOwnedStringResultFacts,
+    ref owned_store_expression_node_ids: Array<Int>,
+    ref order: SemanticExpressionGraphSurfaceOrder
+) -> SemanticAstCollectionFormalEffects {
+    let no_nominal_copies: Array<SemanticAstIndexedNominalCopyReceipt> = [];
+    return SemanticAstCollectionFormalEffectsWithNominalCopies(
+        artifact, signatures, scopes, locals, initializer_types, surfaces, statements,
+        owned_string_results, owned_store_expression_node_ids, no_nominal_copies, order);
 }

@@ -65,10 +65,10 @@ func CompileAdmittedDirectMirScalarProgramForTargetObserved(
     plan.member_modes = lifetime.members.modes;
     var payload: String = "";
     if is_llvm {
-        payload = DirectMirScalarCfgEmitLlvm(
+        payload = DirectMirScalarCfgEmitLlvmObserved(
             plan, lifetime, formatted_print, process_exit,
             int_line_format,
-            string_line_format, target_projection
+            string_line_format, target_projection, observe_pressure
         );
     } else {
         payload = DirectMirScalarCfgEmitC(
@@ -78,5 +78,6 @@ func CompileAdmittedDirectMirScalarProgramForTargetObserved(
         );
     }
     DirectMirPressureStage(observe_pressure, "emission:done");
+    DirectMirPressurePayloadBytes(observe_pressure, "emission:payload-bytes=", payload);
     return CodegenRoutePayloadEmitted(payload);
 }

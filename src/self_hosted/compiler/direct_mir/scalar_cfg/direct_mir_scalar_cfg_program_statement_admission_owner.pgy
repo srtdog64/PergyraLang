@@ -110,7 +110,7 @@ func DirectMirScalarCfgProgramAppendStatement(operations: DirectMirScalarCfgProg
             callables, routine_instances, routine_ordinal, logical_record,
             payload_free_enum, referenced_enum,
             use_offset, expected_type,
-            operation_kind == DirectMirScalarCfgOpProcessExit());
+            operation_kind == DirectMirScalarCfgOpProcessExit(), 0);
     if !IsSome(expression_row_opt) {
         return DirectMirScalarCfgProgramStatementAdmission(false, operations, expressions);
     }

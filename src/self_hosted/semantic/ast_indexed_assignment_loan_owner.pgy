@@ -124,7 +124,7 @@ func SemanticAstIndexedAssignmentLoanVerdict(
                                 !(argument == 0 && SemanticCollectionMutatorName(name)));
                         } else if IsSome(signature) {
                             let sig: Int = UnwrapOption(signature);
-                            let offset: Option<Int> = SemanticAstFunctionReceiverSourceParameterOffsetAt(analysis.signatures, sig);
+                            let offset: Option<Int> = SemanticAstFunctionResolvedCallParameterOffsetAt(analysis.signatures, sig, graph.arena.call_target_kinds[node], target_id);
                             if !IsSome(offset) || argument + UnwrapOption(offset) >= analysis.signatures.param_counts[sig] {
                                 return SemanticAstBodyVerdictError("ast_artifact_invalid", "Assignment loan formal mapping is missing", syntax);
                             }

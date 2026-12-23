@@ -14,7 +14,8 @@ import "../../owned_local_lifetime_owner.pgy";
 func DirectMirScalarCfgProgramLlvmLogStringPreamble(
     ref plan: DirectMirScalarCfgGraphPlan, formatted_print_symbol: String
 ) -> String {
-    var output: String = "";
+    let result_allocator: Allocator = AllocatorResult();
+    let output: TextBuilder = TextBuilderNew(256);
     var logs_string: Bool = false;
     var emitted: HashMap<String, Int> = MapNew();
     var operation: Int = 0;
@@ -28,14 +29,16 @@ func DirectMirScalarCfgProgramLlvmLogStringPreamble(
                 let text: String = LogLineLiteralText(plan.program.expressions.node_literals[root]);
                 let size: String = ToString(StringLength(text) + 1);
                 let payload: String = DirectMirScalarProgramLlvmStringLiteralPayload(text);
-                output = Concat(output, Concat("@pgy.log.literal.", Concat(ToString(root), Concat(
+                TextBuilderAppend(output, Concat("@pgy.log.literal.", Concat(ToString(root), Concat(
                     " = private unnamed_addr constant [", Concat(size, Concat(" x i8] c\"", Concat(payload, "\\00\"\n")))))));
             }
         }
         operation = operation + 1;
     }
-    if logs_string { output = Concat(output, DirectMirLlvmLogLineDefinition(formatted_print_symbol)); }
-    return output;
+    if logs_string { TextBuilderAppend(output, DirectMirLlvmLogLineDefinition(formatted_print_symbol)); }
+    let result: String = TextBuilderFinish(output, result_allocator);
+    AllocatorDestroy(result_allocator);
+    return result;
 }
 
 func DirectMirScalarCfgProgramLlvmLogLineOperation(

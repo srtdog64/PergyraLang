@@ -5,6 +5,7 @@ import "driver_rung2_execution_protocol_owner.pgy";
 import "driver_mir_c_payload_execution_owner.pgy";
 import "driver_rung2_owner.pgy";
 import "../direct_mir/direct_mir_backend_projection_owner.pgy";
+import "../direct_mir/direct_mir_pressure_observation_owner.pgy";
 import "../../mir/artifact_transaction_owner.pgy";
 
 func DriverRung2CommitArtifactForTarget(
@@ -12,6 +13,17 @@ func DriverRung2CommitArtifactForTarget(
     target_projection: CompilerTargetProjectionFact,
     output_path: String
 ) -> DriverRung2ExecutionOutcome with caps io_write {
+    return DriverRung2CommitArtifactForTargetObserved(artifact, target_projection, output_path, false);
+}
+
+func DriverRung2CommitArtifactForTargetObserved(
+    artifact: CompilerEmissionArtifact,
+    target_projection: CompilerTargetProjectionFact,
+    output_path: String, observe_pressure: Bool
+) -> DriverRung2ExecutionOutcome with caps io_write {
+    if observe_pressure {
+        DirectMirPressureStage(true, Concat("publication:artifact-received bytes=", ToString(StringLength(artifact.payload))));
+    }
     if output_path == "" {
         return DriverRung2RejectedOutcome(
             target_projection.projection,
@@ -26,8 +38,11 @@ func DriverRung2CommitArtifactForTarget(
             "MIR execution artifact does not match the admitted target"
         );
     }
+    DirectMirPressureStage(observe_pressure, "publication:artifact-validated");
+    DirectMirPressureStage(observe_pressure, "publication:write:start");
     let committed: SelfMirArtifactCommitOutcome =
         SelfMirArtifactCommitPayload(output_path, artifact.payload);
+    DirectMirPressureStage(observe_pressure, "publication:write:returned");
     match committed {
         case SelfMirArtifactCommitted(receipt):
             if !SelfMirArtifactReceiptReadyFor(receipt, output_path) {
@@ -94,8 +109,8 @@ subject DriverRung2Execution {
         // A direct MIR request has no JSON diagnostic selection.
         match emission {
             case CompilerEmissionProduced(artifact):
-                return DriverRung2CommitArtifactForTarget(
-                    artifact, target_projection, output_path
+                return DriverRung2CommitArtifactForTargetObserved(
+                    artifact, target_projection, output_path, observe_pressure
                 );
             case CompilerEmissionRouteRefused(refusal):
                 return DriverRung2RejectedOutcome(

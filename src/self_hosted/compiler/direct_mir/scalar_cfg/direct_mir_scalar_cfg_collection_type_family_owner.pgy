@@ -25,7 +25,7 @@ func DirectMirScalarCfgSourceLocalTypeSupported(type_name: String) -> Bool {
         DirectMirScalarCfgSliceTypeSupported(type_name) ||
         type_name == CompilerAbiLayoutOptionIntTypeName() ||
         type_name == CompilerAbiLayoutOptionStringTypeName() ||
-        type_name == CompilerAbiLayoutOptionBoolTypeName() ||
+        type_name == CompilerAbiLayoutOptionBoolTypeName() || type_name == "Option<Long>" ||
         DirectMirScalarResultAbiRuntimeForType(type_name).ok;
 }
 
@@ -38,7 +38,7 @@ func DirectMirScalarCfgSourceLocalTypeMatchesResolved(source_type: String, resol
         (source_type == "Option<Unknown>" &&
          (resolved_type == CompilerAbiLayoutOptionIntTypeName() ||
           resolved_type == CompilerAbiLayoutOptionStringTypeName() ||
-          resolved_type == CompilerAbiLayoutOptionBoolTypeName())) ||
+          resolved_type == CompilerAbiLayoutOptionBoolTypeName() || resolved_type == "Option<Long>")) ||
         (source_type == "Result<Unknown, String>" &&
          DirectMirScalarResultAbiRuntimeForType(resolved_type).ok) ||
         DirectMirScalarProgramResourceSlotSourceTypeMatches(source_type, resolved_type);

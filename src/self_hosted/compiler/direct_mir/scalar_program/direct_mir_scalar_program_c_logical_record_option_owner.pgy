@@ -2,12 +2,17 @@
 
 import "direct_mir_scalar_program_logical_record_option_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_c_logical_record_owner.pgy";
+import "direct_mir_scalar_program_physical_record_option_predicate_owner.pgy";
 import "../../target_projection_fact_owner.pgy";
 
 func DirectMirScalarProgramCLogicalRecordOptionExpression(
     ref fact: DirectMirScalarProgramLogicalRecordFact,
     kind: Int, result_type: String, left_type: String, left: String
 ) -> Option<String> {
+    if kind == DirectMirScalarProgramExprIsNonePhysicalRecord() {
+        if !DirectMirPhysicalIntRecordOptionPredicateReady(fact, left_type) { return None; }
+        return Some("(!(" + left + ").is_some)");
+    }
     var option_type: String = result_type;
     if kind == DirectMirScalarProgramExprIsSomeLogicalRecord() ||
         kind == DirectMirScalarProgramExprUnwrapOptionLogicalRecord() {

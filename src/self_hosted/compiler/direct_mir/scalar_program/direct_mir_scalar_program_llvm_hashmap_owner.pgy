@@ -1,4 +1,5 @@
 // LLVM raw-runtime calls from normalized HashMap facts; no source reconstruction.
+import "direct_mir_scalar_program_mapkeys_length_retirement_owner.pgy";
 import "direct_mir_scalar_program_hashmap_owner.pgy";
 import "../../owned_expression_temporary_owner.pgy";
 import "direct_mir_scalar_program_llvm_logical_record_readonly_ref_member_argument_owner.pgy";
@@ -148,6 +149,15 @@ func DirectMirScalarProgramLlvmHashMapDeclarations(ref facts: DirectMirScalarPro
                 index = index + 1;
             }
             if !known { ArrayPush(seen, declaration); output = output + declaration; }
+            if operation == "MapKeys" && DirectMirScalarProgramMapKeysLengthRetirementProducer(facts, node) {
+                let drop: String = "declare void @" + DirectMirScalarProgramMapKeysLengthDropName(facts.node_types[node]) + "(ptr)\n";
+                var known_drop: Bool = false; index = 0;
+                while index < ArrayLength(seen) {
+                    if seen[index] == drop { known_drop = true; }
+                    index = index + 1;
+                }
+                if !known_drop { ArrayPush(seen, drop); output = output + drop; }
+            }
         }
         node = node + 1;
     }

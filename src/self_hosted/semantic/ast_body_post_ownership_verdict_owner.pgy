@@ -6,17 +6,14 @@ import "ast_single_owner_handle_verdict_owner.pgy";
 import "ast_allocator_lane_loan_verdict_owner.pgy";
 import "ast_expression/ast_expression_call_return_type_owner.pgy";
 import "ast_capability_fact_owner.pgy";
+import "ast_body_capability_verdict_owner.pgy";
 import "ast_body_type_stage_observer_owner.pgy";
 import "ast_containment_boundary_verdict_owner.pgy";
 import "ast_enum_payload_variant_provenance_verdict_owner.pgy";
 import "ast_body_flow_verdict_owner.pgy";
 import "ast_slice_write_permission_owner.pgy";
 import "ast_indexed_assignment_loan_owner.pgy";
-
-struct SemanticAstBodyCapabilityVerdict {
-    verdict: SemanticAstBodyVerdict,
-    capabilities: SemanticAstCapabilityFacts
-}
+import "ast_unclosed_array_result_cycle_owner.pgy";
 
 func SemanticAstBodyPostOwnershipPreVerdictFromFacts(
     artifact: AstTreeArtifact, inout analysis: SemanticAstArtifactAnalysis,
@@ -46,6 +43,11 @@ func SemanticAstBodyPostOwnershipPreVerdictFromFacts(
             occurrence_order);
     }
     if verdict.ok && require_source_body_flow {
+        verdict = SemanticAstUnclosedArrayResultBirthVerdict(artifact, analysis.signatures,
+            analysis.local_bindings, initializer_types, analysis.expression_surfaces,
+            analysis.statements, statement_types);
+    }
+    if verdict.ok && require_source_body_flow {
         verdict = SemanticStringWindowExtentVerdict(
             artifact, analysis, initializer_types, call_roots);
     }
@@ -65,39 +67,6 @@ func SemanticAstBodyPostOwnershipPreVerdictFromFacts(
             "semantic call return type rows are incomplete", -1);
     }
     return verdict;
-}
-
-func SemanticAstBodyCapabilityVerdictFromFacts(
-    ref artifact: AstTreeArtifact, inout analysis: SemanticAstArtifactAnalysis,
-    verdict: SemanticAstBodyVerdict,
-    ref iteration_types: SemanticAstIterationTypeFacts,
-    ref match_materializations: SemanticAstMatchMaterializationFacts,
-    observe_pressure: Bool
-) -> SemanticAstBodyCapabilityVerdict {
-    var capabilities: SemanticAstCapabilityFacts =
-        SemanticAstCapabilityFactsError(
-            artifact, "body admission did not reach capability inference");
-    if verdict.ok {
-        SemanticAstBodyTypeStage(observe_pressure, "capability:start");
-        capabilities = SemanticAstCapabilityFactsFromAdmittedBody(
-            artifact, analysis, verdict, iteration_types,
-            match_materializations);
-        if !SemanticAstCapabilityFactsReady(
-                artifact, analysis, capabilities) {
-            verdict = SemanticAstBodyVerdictError(
-                "capability_fact_invalid",
-                SemanticError1("capability_fact_invalid", "detail",
-                    capabilities.diagnostic_message), -1);
-        } else if !capabilities.contract_ok {
-            verdict = SemanticAstBodyVerdictError(
-                capabilities.diagnostic_code,
-                SemanticError1(capabilities.diagnostic_code, "detail",
-                    capabilities.diagnostic_message),
-                capabilities.first_node_id);
-        }
-        SemanticAstBodyTypeStage(observe_pressure, "capability:done");
-    }
-    return SemanticAstBodyCapabilityVerdict(verdict, capabilities);
 }
 
 func SemanticAstBodySourceBoundaryVerdictFromFacts(

@@ -1,0 +1,113 @@
+// Strict per-routine function-parameter flow summary wire reader.
+// It uses the already sealed routine member walk and keeps missing legacy
+// members distinct from a present zero-row pair, without inferring effects.
+import "program_sealed_member_read_owner.pgy";
+import "json_fact_read.pgy";
+
+struct MirRoutineFunctionParamFlowWireFacts {
+    let present: Bool;
+    let valid: Bool;
+    let parameter_indices: Array<Int>;
+    let masks: Array<Int>;
+    let array_preserved: Array<Int>;
+}
+
+func BuildMirRoutineFunctionParamFlowWireFacts(
+    ref routines: MirProgramRoutineIndex,
+    ref routine_members: MirProgramSealedMembers,
+    ref routine_fields: Array<String>,
+    function_param_flow_summary_count: String
+) -> MirRoutineFunctionParamFlowWireFacts {
+    var valid: Bool = true;
+    var function_param_flow_parameter_indices: Array<Int> = [];
+    var function_param_flow_masks: Array<Int> = [];
+    var function_param_flow_array_preserved: Array<Int> = [];
+    // Missing both legacy members is Unknown, never a proved zero mask.
+    // Once either is present, a complete, unique count+array pair is required.
+    let flow_count_members: Int = MirProgramSealedMemberCount(
+        routine_members, routine_fields, "function_param_flow_summary_count");
+    let flow_array_members: Int = MirProgramSealedMemberCount(
+        routine_members, routine_fields, "function_param_flow_summaries");
+    var flow_bounds: Array<Int> = [0, 0];
+    let present: Bool = flow_count_members != 0 || flow_array_members != 0;
+    if present {
+        if !routine_members.complete || flow_count_members != 1 || flow_array_members != 1 ||
+            function_param_flow_summary_count == "" ||
+            ToString(ToInt(function_param_flow_summary_count)) != function_param_flow_summary_count ||
+            ToInt(function_param_flow_summary_count) < 0 ||
+            !MirProgramSealedMemberArrayBounds(routines, routine_members, routine_fields,
+                "function_param_flow_summaries", flow_bounds) {
+            valid = false;
+        } else {
+            // Walk every item, including the delimiter and array close. The
+            // generic object iterator alone stops at a non-object, which is
+            // not evidence that the remainder of the array was empty.
+            var flow_cursor: Int = JsonSkipWhitespaceWithin(routines.source_json,
+                routines.source_json_extent, flow_bounds[0] + 1, flow_bounds[1]);
+            var flow_row_bounds: Array<Int> = [0, 0];
+            var flow_walking: Bool = true;
+            while flow_walking {
+                if flow_cursor == flow_bounds[1] - 1 &&
+                    JsonCharCodeAt(routines.source_json, routines.source_json_extent, flow_bounds[1],
+                        flow_cursor) == JsonAsciiCode("]") {
+                    flow_walking = false;
+                } else if flow_cursor >= flow_bounds[1] - 1 ||
+                    JsonCharCodeAt(routines.source_json, routines.source_json_extent, flow_bounds[1],
+                        flow_cursor) != JsonAsciiCode("{") ||
+                    !JsonArrayNextObjectBounds(routines.source_json, routines.source_json_extent,
+                        flow_cursor, flow_bounds[1], flow_row_bounds) {
+                    valid = false;
+                    flow_walking = false;
+                } else {
+                    let parameter_index: Option<String> = MirObjectUniqueNumberFactAtBounds(
+                        routines.source_json, routines.source_json_extent, flow_row_bounds[0], flow_row_bounds[1], "parameter_index");
+                    let mask: Option<String> = MirObjectUniqueNumberFactAtBounds(
+                        routines.source_json, routines.source_json_extent, flow_row_bounds[0], flow_row_bounds[1], "mask");
+                    let array_preserved: Option<String> = MirObjectUniqueNumberFactAtBounds(
+                        routines.source_json, routines.source_json_extent,
+                        flow_row_bounds[0], flow_row_bounds[1], "array_preserved");
+                    if !IsSome(parameter_index) || !IsSome(mask) || !IsSome(array_preserved) {
+                        valid = false;
+                    } else {
+                        let parameter_value: Int = ToInt(UnwrapOption(parameter_index));
+                        let mask_value: Int = ToInt(UnwrapOption(mask));
+                        let preserved_value: Int = ToInt(UnwrapOption(array_preserved));
+                        if ToString(parameter_value) != UnwrapOption(parameter_index) ||
+                            ToString(mask_value) != UnwrapOption(mask) ||
+                            ToString(preserved_value) != UnwrapOption(array_preserved) {
+                            valid = false;
+                        } else {
+                            ArrayPush(function_param_flow_parameter_indices, parameter_value);
+                            ArrayPush(function_param_flow_masks, mask_value);
+                            ArrayPush(function_param_flow_array_preserved, preserved_value);
+                        }
+                    }
+                    flow_cursor = JsonSkipWhitespaceWithin(routines.source_json,
+                        routines.source_json_extent, flow_row_bounds[1], flow_bounds[1]);
+                    if flow_cursor < flow_bounds[1] - 1 &&
+                        JsonCharCodeAt(routines.source_json, routines.source_json_extent, flow_bounds[1],
+                            flow_cursor) == JsonAsciiCode(",") {
+                        flow_cursor = JsonSkipWhitespaceWithin(routines.source_json, routines.source_json_extent,
+                            flow_cursor + 1, flow_bounds[1]);
+                        if flow_cursor >= flow_bounds[1] - 1 ||
+                            JsonCharCodeAt(routines.source_json, routines.source_json_extent, flow_bounds[1],
+                            flow_cursor) != JsonAsciiCode("{") {
+                            valid = false;
+                            flow_walking = false;
+                        }
+                    } else if flow_cursor != flow_bounds[1] - 1 {
+                        valid = false;
+                        flow_walking = false;
+                    }
+                }
+            }
+        }
+        if function_param_flow_summary_count == "" ||
+            ToInt(function_param_flow_summary_count) != ArrayLength(function_param_flow_parameter_indices) {
+            valid = false;
+        }
+    }
+    return MirRoutineFunctionParamFlowWireFacts(present, valid,
+        function_param_flow_parameter_indices, function_param_flow_masks,
+        function_param_flow_array_preserved);
+}

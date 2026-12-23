@@ -165,7 +165,10 @@ func SemanticAstExpressionCallErrorFromGraph(
         // One assignability rule for every call argument, native's
         // type_is_assignable: an Int value fills a Long parameter and a
         // Float value a Double one, whatever expression produced it.
-        if !ExpressionAssignableTo(expected, actual, "") {
+        let option_absence: Bool = callee_name == "IsNone" && expected == "Option<Unknown>" &&
+            facts.target.kind == SemanticCallTargetDirect() && graph.arena.identities.call_target_syntax_ids[facts.call.call_node] == 0 &&
+            !SemanticProgramFunctionClaimsName(signatures, callee_name) && !SemanticAstCallableTypeShapeFromName(EnvValueLookup(names, types, enum_facts.value_scope, callee_name)).ok;
+        if (option_absence && (!IsOptionType(actual) || actual == "Option<Unknown>")) || (!option_absence && !ExpressionAssignableTo(expected, actual, "")) {
             var code: String = "call_arg_type_mismatch";
             if facts.target.kind == SemanticCallTargetMember() {
                 code = "member_call_arg_type_mismatch";
@@ -462,7 +465,7 @@ func SemanticAstExpressionVerdictFromGraphCore(
         concrete_scalar_value_owned && IsSome(root_kind) &&
         SemanticExpressionGraphScalarOperatorKind(UnwrapOption(root_kind));
     var call_error: String = "";
-    if concrete_scalar_operator_owned {
+    if concrete_scalar_operator_owned || (IsSome(root_kind) && UnwrapOption(root_kind) == AstExpressionNodeTypeTest()) {
         call_error = SemanticExpressionGraphConcreteScalarValueError(
             graph, root_id, constructors, signatures, names, types,
             function_names, function_returns, function_params, enum_facts.value_scope);
@@ -508,7 +511,7 @@ func SemanticAstExpressionVerdictFromGraphCore(
         AstExpressionNodeIsScalarLeaf(UnwrapOption(root_kind));
     let scalar_cast_owned: Bool = concrete_scalar_value_owned &&
         IsSome(root_kind) &&
-        UnwrapOption(root_kind) == AstExpressionNodeCast();
+        (UnwrapOption(root_kind) == AstExpressionNodeCast() || UnwrapOption(root_kind) == AstExpressionNodeTypeTest());
     let member_value_owned: Bool = IsSome(root_kind) &&
         UnwrapOption(root_kind) == AstExpressionNodeMemberAccess();
     let index_value_owned: Bool = IsSome(root_kind) &&

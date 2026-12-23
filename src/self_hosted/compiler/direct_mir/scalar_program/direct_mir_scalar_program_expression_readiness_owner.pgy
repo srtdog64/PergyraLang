@@ -128,8 +128,8 @@ func DirectMirScalarProgramExpressionNodeReady(
             right == -1 && local_binding == -1 && param == -1 && callable == -1;
     }
     if kind == DirectMirScalarProgramExprLongLiteral() {
-        return type_name == CompilerAbiLayoutLongTypeName() &&
-            AstExpressionLongLiteralPayloadReady(Concat(literal, "L")) &&
+        return ((type_name == CompilerAbiLayoutLongTypeName() && AstExpressionLongLiteralPayloadReady(Concat(literal, "L"))) ||
+            (type_name == CompilerAbiLayoutDurationTypeName() && AstExpressionDurationLiteralPayloadReady(Concat(literal, "L")))) &&
             left == -1 && right == -1 && local_binding == -1 && param == -1 && callable == -1;
     }
     if kind == DirectMirScalarProgramExprFloatLiteral() { return DirectMirScalarProgramFloatLiteralNodeReady(facts, node); }
@@ -216,9 +216,9 @@ func DirectMirScalarProgramExpressionNodeReady(
             facts.node_types[right] == CompilerAbiLayoutStringTypeName();
     }
     if long_binary {
-        return type_name == CompilerAbiLayoutLongTypeName() &&
-            facts.node_types[left] == CompilerAbiLayoutLongTypeName() &&
-            facts.node_types[right] == CompilerAbiLayoutLongTypeName();
+        return (type_name == CompilerAbiLayoutLongTypeName() ||
+            (kind == DirectMirScalarProgramExprAddLong() && type_name == CompilerAbiLayoutDurationTypeName())) &&
+            facts.node_types[left] == type_name && facts.node_types[right] == type_name;
     }
     if int_binary {
         if facts.node_types[left] != CompilerAbiLayoutIntTypeName() ||

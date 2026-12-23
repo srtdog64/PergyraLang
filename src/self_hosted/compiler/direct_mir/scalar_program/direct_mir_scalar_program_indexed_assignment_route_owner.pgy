@@ -233,7 +233,7 @@ func DirectMirScalarProgramIndexedAssignmentRouteFromOwners(
             local_instruction, locals, types, wire, local_offset,
             parameter_types, signature, callables, routine_instances,
             caller_ordinal, logical_record, payload_free_enum, referenced_enum, use_offset,
-            element_type, false);
+            element_type, false, 0);
     if !IsSome(value_expression) || !IsSome(index_expression) {
         return DirectMirScalarProgramIndexedAssignmentRoute(true, false, "indexed_assignment_expression", operations, expressions);
     }

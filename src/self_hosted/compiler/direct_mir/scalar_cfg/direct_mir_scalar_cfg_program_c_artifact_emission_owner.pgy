@@ -3,6 +3,7 @@ import "../../owned_local_lifetime_emission_owner.pgy";
 import "direct_mir_scalar_cfg_program_extension_readiness_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_process_exit_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_expression_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_c_int_wrap_expression_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_slice_expression_owner.pgy";
 import "direct_mir_scalar_cfg_program_c_operation_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_array_mutation_owner.pgy";
@@ -51,6 +52,7 @@ func DirectMirScalarCfgEmitProgramC(
         plan.program.expressions, DirectMirScalarProgramExprArrayDropStorage()) {
         TextBuilderAppend(output, "#include <string.h>\n");
     }
+    TextBuilderAppend(output, DirectMirScalarProgramCIntWrapPreamble(plan.program.expressions));
     TextBuilderAppend(output, DirectMirScalarCfgRegionCIncludes(plan));
     TextBuilderAppend(output, DirectMirScalarProgramCExternalRuntimePreamble(plan.program.expressions));
     if DirectMirScalarProgramExpressionContainsKind(plan.program.expressions, DirectMirScalarProgramExprCheckedAddInt()) ||

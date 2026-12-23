@@ -1,0 +1,42 @@
+import "declaration_callable_rows_owner.pgy";
+
+// Append the already verified callable row without picking its owner.
+func SelfMirDeclarationAppendSignatureMethod(ref artifact: AstTreeArtifact,
+    ref signatures: SemanticAstFunctionSignatureFacts, row: Int,
+    inout method_names: Array<String>, inout method_source_syntax_ids: Array<Int>, inout method_returns: Array<String>,
+    inout method_param_starts: Array<Int>, inout method_param_counts: Array<Int>, inout method_param_names: Array<String>,
+    inout method_param_types: Array<String>, inout method_is_actions: Array<Int>, inout method_requires_starts: Array<Int>,
+    inout method_requires_counts: Array<Int>, inout method_requires_names: Array<String>, inout method_within_zone_names: Array<String>,
+    inout method_causes_names: Array<String>, inout method_authorized_by_starts: Array<Int>, inout method_authorized_by_counts: Array<Int>,
+    inout method_authorized_by_names: Array<String>, inout method_caps_present: Array<Int>, inout method_cap_starts: Array<Int>,
+    inout method_cap_counts: Array<Int>, inout method_cap_names: Array<String>, inout method_effects_present: Array<Int>,
+    inout method_effect_starts: Array<Int>, inout method_effect_counts: Array<Int>, inout method_effect_names: Array<String>
+) -> Bool {
+    ArrayPush(method_names, signatures.names[row]);
+    ArrayPush(method_source_syntax_ids, signatures.function_node_ids[row]);
+    ArrayPush(
+        method_returns,
+        signatures.return_types[row]
+    );
+    if !SelfMirDeclarationAppendMethodParams(
+        artifact, signatures,
+        signatures.function_node_ids[row],
+        method_param_starts, method_param_counts,
+        method_param_names, method_param_types
+    ) {
+        return false;
+    }
+    if !SelfMirDeclarationAppendMethodContract(
+        signatures.action_contracts, row,
+        method_is_actions,
+        method_requires_starts, method_requires_counts,
+        method_requires_names, method_within_zone_names,
+        method_causes_names, method_authorized_by_starts,
+        method_authorized_by_counts, method_authorized_by_names,
+        method_caps_present, method_cap_starts,
+        method_cap_counts, method_cap_names,
+        method_effects_present, method_effect_starts,
+        method_effect_counts, method_effect_names
+    ) { return false; }
+    return true;
+}

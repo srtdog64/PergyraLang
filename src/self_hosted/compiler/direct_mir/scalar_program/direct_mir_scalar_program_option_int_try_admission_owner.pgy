@@ -1,23 +1,9 @@
 // Option<Int> try-let admission from semantic graph and callable facts.
 import "direct_mir_scalar_program_expression_admission_owner.pgy";
 import "direct_mir_scalar_program_option_int_abi_owner.pgy";
-func DirectMirScalarProgramInstructionExpressionRootKind(
-    ref instruction: JsonObjectFactTable
-) -> Int {
-    let sequence: MirExpressionGraphSequence =
-        DirectMirScalarCfgExpressionSequence(instruction);
-    if !sequence.ok || ArrayLength(sequence.roots) != 1 { return -1; }
-    let root: Int = sequence.roots[0];
-    if root < 0 || root >= ArrayLength(
-            sequence.arena.topology.node_kinds) { return -1; }
-    return sequence.arena.topology.node_kinds[root];
-}
-func DirectMirScalarProgramInstructionHasTryRoot(
-    ref instruction: JsonObjectFactTable
-) -> Bool {
-    return DirectMirScalarProgramInstructionExpressionRootKind(instruction) ==
-        AstExpressionNodeTry();
-}
+import "direct_mir_scalar_program_option_int_cross_try_policy_owner.pgy";
+import "direct_mir_scalar_program_static_result_int_try_policy_owner.pgy";
+import "direct_mir_scalar_program_instruction_try_root_owner.pgy";
 func DirectMirScalarProgramOptionIntTrySignatureReady(
     ref signature: DirectMirRoutineSignatureFact
 ) -> Bool {
@@ -73,18 +59,22 @@ func DirectMirScalarProgramAppendOptionIntTryOperand(
     ref signature: DirectMirRoutineSignatureFact,
     result_type: String
 ) -> Option<Int> {
+    let cross: Bool = DirectMirOptionIntCrossTrySignatureReady(signature);
+    let static_result: Bool = DirectMirStaticResultIntTrySignatureReady(signature);
     if result_type != CompilerAbiLayoutIntTypeName() ||
-        !DirectMirScalarProgramOptionIntTrySignatureReady(signature) {
+        (!cross && !static_result && !DirectMirScalarProgramOptionIntTrySignatureReady(signature)) {
         return None;
     }
     let expression_row: Int = ArrayLength(expressions.graph_starts); var use_offset: Int = 0;
+    var expected: String = CompilerAbiLayoutOptionIntTypeName();
+    if static_result { expected = CompilerAbiLayoutResultIntTypeName(); }
     let admission: DirectMirScalarProgramExpressionAdmission =
         DirectMirScalarProgramAppendExpression(
             expressions, DirectMirScalarCfgExpressionSequenceForField(instruction, "expr0_graph"), 0,
             instruction, uses, index, global_row, local_instruction,
             locals, types, wire, local_offset, parameter_types, signature,
             callables, routine_instances, caller_ordinal, logical_record, payload_free_enum,
-            referenced_enum, use_offset, true, CompilerAbiLayoutOptionIntTypeName(), true, -1, false);
+            referenced_enum, use_offset, true, expected, true, -1, false);
     // The admission may have grown the set before it failed: every exit
     // hands the caller the set it returned, never the stale one.
     if !admission.valid {
@@ -99,7 +89,7 @@ func DirectMirScalarProgramAppendOptionIntTryOperand(
         return None;
     }
     if appended.node_types[appended.graph_roots[expression_row]] !=
-            CompilerAbiLayoutOptionIntTypeName() {
+            expected {
         if !failure.present { failure = DirectMirScalarProgramExpressionAdmissionFailureAt("try-type", appended.graph_roots[expression_row]); }
         expressions = appended;
         return None;

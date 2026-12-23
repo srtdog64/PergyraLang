@@ -1,0 +1,19 @@
+// Canonical instruction expression-root shape for try routing.
+import "direct_mir_scalar_program_expression_admission_owner.pgy";
+func DirectMirScalarProgramInstructionExpressionRootKind(
+    ref instruction: JsonObjectFactTable
+) -> Int {
+    let sequence: MirExpressionGraphSequence =
+        DirectMirScalarCfgExpressionSequence(instruction);
+    if !sequence.ok || ArrayLength(sequence.roots) != 1 { return -1; }
+    let root: Int = sequence.roots[0];
+    if root < 0 || root >= ArrayLength(
+            sequence.arena.topology.node_kinds) { return -1; }
+    return sequence.arena.topology.node_kinds[root];
+}
+func DirectMirScalarProgramInstructionHasTryRoot(
+    ref instruction: JsonObjectFactTable
+) -> Bool {
+    return DirectMirScalarProgramInstructionExpressionRootKind(instruction) ==
+        AstExpressionNodeTry();
+}

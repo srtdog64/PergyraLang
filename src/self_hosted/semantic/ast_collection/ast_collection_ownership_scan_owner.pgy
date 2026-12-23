@@ -14,6 +14,7 @@ import "../ast_owned_string_literal_transfer_owner.pgy";
 import "ast_collection_read_literal_argument_owner.pgy";
 import "ast_collection_call_argument_verdict_owner.pgy";
 import "ast_collection_element_escape_entry_owner.pgy";
+import "ast_collection_mixed_result_option_guard_owner.pgy";
 import "ast_collection_exclusive_value_mutation_owner.pgy";
 import "ast_collection_exclusive_argument_boundary_owner.pgy";
 import "ast_collection_exclusive_refusal_site_owner.pgy";
@@ -210,6 +211,13 @@ func SemanticAstCollectionOwnershipScanIntoVerdict(
                 }
                 if IsSome(kind) && UnwrapOption(kind) == AstExpressionNodeCallArgument() {
                     let edge: SemanticCallArgumentEdgeView = SemanticCallArgumentEdgeFromGraph(surfaces.expression_graph, node);
+                    if SemanticAstCollectionRetainedMixedOptionElement(artifact, signatures, locals,
+                            initializer_types.inferred_type_names, surfaces, definitions, current_definitions,
+                            compiler_clone_expression_node_ids, body_termination, root_slot, node, edge) {
+                        verdict = SemanticAstCollectionOwnershipVerdictError("borrow_boundary_escape",
+                            SemanticError2("borrow_boundary_escape", "boundary", "retained_option_element_mixed_result", "type", "String"),
+                            surfaces.node_ids[root_slot / 3], edge.argument_node); return;
+                    }
                     let scalar_transfer_verdict: SemanticAstCollectionOwnershipVerdict =
                         SemanticAstOwnedStringLiteralTransferCallArgumentVerdict(
                             artifact, signatures, constructors, locals, initializer_types,

@@ -4,6 +4,7 @@ import "../direct_mir_nominal_declaration_abi_fact_owner.pgy";
 import "../direct_mir_nominal_abi_row_identity_owner.pgy";
 import "../direct_mir_instruction_abi_absence_owner.pgy";
 import "../../../mir_lower/abi_layout_admission_fact_owner.pgy";
+import "../../../mir/option_abi_layout_contract_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_hash_owner.pgy";
 
 struct DirectMirScalarProgramRecordAbiCarriage {
@@ -35,6 +36,39 @@ func DirectMirScalarProgramRecordAbiInstructionMatches(
     let captured: MirAbiLayoutRowCapture = UnwrapOption(physical);
     return MirAbiLayoutIdFromCapture(captured) == fact.layout_ids[row] &&
         DirectMirAbiRowIdentityText(captured) == fact.row_keys[row];
+}
+
+// The required Option ABI of a physically admitted record must match the
+// exact canonical tag/value carrier, not only its self-declared layout ID.
+func DirectMirScalarProgramRecordOptionAbiInstructionMatches(
+    ref fact: DirectMirScalarProgramRecordAbiCarriage, row: Int,
+    json: String, json_extent: Int, ref capture: MirRoutineInstructionScalarCapture
+) -> Bool {
+    if row < 0 || fact.layout_ids[row] <= 0 { return true; }
+    let option: Option<MirAbiLayoutRowCapture> = MirCapturedRequiredAbiLayoutRowAdmission(
+        json, json_extent, capture.abi_type_name, capture.abi_type_value_ready,
+        capture.abi_type_start, capture.abi_type_end,
+        capture.abi_layout_id_start, capture.abi_layout_id_end,
+        capture.abi_layout_required_start, capture.abi_layout_required_end,
+        capture.abi_layout_start, capture.abi_layout_end);
+    if !IsSome(option) { return false; }
+    let layout: MirAbiLayoutRowCapture = UnwrapOption(option);
+    let size: Int = fact.sizes[row]; let align: Int = fact.aligns[row];
+    return layout.size_text == ToString(SelfMirOptionAbiSize(size, align)) &&
+        layout.align_text == ToString(SelfMirOptionAbiAlign(align)) &&
+        ArrayLength(layout.field_names) == 2 && ArrayLength(layout.field_offsets) == 2 &&
+        ArrayLength(layout.field_sizes) == 2 && ArrayLength(layout.field_aligns) == 2 &&
+        layout.field_names[0] == SelfMirOptionAbiTagFieldName() && layout.field_offsets[0] == "0" &&
+        layout.field_sizes[0] == ToString(SelfMirOptionAbiTagSize()) &&
+        layout.field_aligns[0] == ToString(SelfMirOptionAbiTagAlign()) &&
+        layout.field_names[1] == SelfMirOptionAbiValueFieldName() &&
+        layout.field_offsets[1] == ToString(SelfMirOptionAbiValueOffset(align)) &&
+        layout.field_sizes[1] == ToString(size) && layout.field_aligns[1] == ToString(align) &&
+        layout.runtime_fn == "" && layout.inner_c_type == "" &&
+        layout.representation_text == ToString(SelfMirOptionAbiRepresentation()) &&
+        layout.discriminant == SelfMirOptionAbiDiscriminant() &&
+        layout.primary_tag_text == ToString(SelfMirOptionAbiSomeTag()) &&
+        layout.secondary_tag_text == ToString(SelfMirOptionAbiNoneTag()) && layout.niche_none_pattern == "";
 }
 
 func DirectMirScalarProgramRecordAbiCarriageEmpty(

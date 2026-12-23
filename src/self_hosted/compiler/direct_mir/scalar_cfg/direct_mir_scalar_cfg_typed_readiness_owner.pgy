@@ -146,7 +146,7 @@ func DirectMirScalarCfgTypedPlanFailure(
                 (type_name == CompilerAbiLayoutOptionIntTypeName() && DirectMirScalarProgramOptionIntAbiReadyForExpressions(plan.program.option_int_abi, plan.program.expressions)) ||
                 (DirectMirScalarResultAbiRuntimeForType(type_name).ok && DirectMirScalarResultAbiSetReadyForExpressions(plan.program.result_abi, plan.program.expressions)) ||
                 program_option_string_ready ||
-                program_option_bool_ready ||
+                program_option_bool_ready || (type_name == "Option<Long>" && DirectMirOptionLongAbiFactReady(plan.program.option_long_abi)) ||
                 CompilerRuntimeValueTypeReady(type_name) ||
                 DirectMirIdentityCellRow(plan.program.logical_record.identity_cells, type_name) >= 0 ||
                 DirectMirScalarProgramLogicalRecordTypeReady(

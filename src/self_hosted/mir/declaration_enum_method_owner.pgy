@@ -1,0 +1,70 @@
+// Enum declaration methods that already match the sealed scalar receiver ABI.
+import "../semantic/ast_enum_fact_owner.pgy";
+import "../semantic/ast_signature_fact_owner.pgy";
+
+func SelfMirPayloadFreeEnumMethodSignature(ref artifact: AstTreeArtifact,
+    ref signatures: SemanticAstFunctionSignatureFacts, enum_id: Int, enum_name: String, method_id: Int
+) -> Option<Int> {
+    let exact_owner: Option<Int> = SemanticAstEnumMethodOwnerId(artifact.arena, method_id, enum_id);
+    let signature: Option<Int> = SemanticAstFunctionSignatureIndexForNode(signatures, method_id);
+    if !IsSome(exact_owner) || !IsSome(signature) { return None; }
+    let row: Int = UnwrapOption(signature);
+    let param: Int = signatures.param_starts[row];
+    if signatures.owner_names[row] != enum_name || signatures.names[row] == "" ||
+        !signatures.runtime_callables[row] || signatures.return_types[row] != "Int" ||
+        signatures.receiver_source_param_offsets[row] != 1 || signatures.param_counts[row] != 1 ||
+        signatures.generic_counts[row] != 0 || signatures.param_names[param] != "self" ||
+        signatures.param_types[param] != enum_name || signatures.param_modes[param] != 0 ||
+        signatures.action_contracts.callable_node_ids[row] != method_id ||
+        signatures.action_contracts.is_actions[row] ||
+        signatures.action_contracts.within_zone_names[row] != "" ||
+        signatures.action_contracts.requires_counts[row] != 0 ||
+        signatures.action_contracts.authorized_by_counts[row] != 0 ||
+        signatures.action_contracts.causes_names[row] != "" ||
+        signatures.action_contracts.caps_node_ids[row] >= 0 ||
+        signatures.action_contracts.effects_node_ids[row] >= 0 {
+        return None;
+    }
+    return signature;
+}
+
+func SelfMirEnumDeclarationSignatureMethods(ref artifact: AstTreeArtifact,
+    ref signatures: SemanticAstFunctionSignatureFacts, ref enum_facts: SemanticAstEnumFacts, enum_row: Int,
+    inout methods: Array<Int>
+) -> Bool {
+    if ArrayLength(methods) != 0 { return false; }
+    if !enum_facts.ok || !signatures.ok || enum_row < 0 ||
+        enum_row >= ArrayLength(enum_facts.enum_names) || enum_row >= ArrayLength(enum_facts.node_ids) { return false; }
+    let enum_id: Int = enum_facts.node_ids[enum_row];
+    let enum_name: String = enum_facts.enum_names[enum_row];
+    let declared_name: Option<String> = TypedAstArenaAtomText(artifact.arena, enum_id);
+    if enum_id <= 0 || enum_name == "" || !IsSome(declared_name) || UnwrapOption(declared_name) != enum_name ||
+        !TypedAstArenaNodeKindIs(artifact.arena, enum_id, TypedAstKindEnumDeclTag()) { return false; }
+    var child_index: Int = 0;
+    var child: Option<Int> = TypedAstArenaChildAt(artifact.arena, enum_id, child_index);
+    while IsSome(child) {
+        let child_id: Int = UnwrapOption(child);
+        if TypedAstArenaNodeKindIsCallable(artifact.arena, child_id) {
+            let method: Option<Int> = SelfMirPayloadFreeEnumMethodSignature(
+                artifact, signatures, enum_id, enum_name, child_id);
+            if !IsSome(method) { return false; }
+            ArrayPush(methods, UnwrapOption(method));
+        }
+        child_index = child_index + 1;
+        child = TypedAstArenaChildAt(artifact.arena, enum_id, child_index);
+    }
+    if ArrayLength(methods) == 0 { return true; }
+    let variant_count: Int = ArrayLength(enum_facts.variant_enum_names);
+    if variant_count != ArrayLength(enum_facts.variant_param_counts) { return false; }
+    var variants: Int = 0;
+    var i: Int = 0;
+    while i < variant_count {
+        if enum_facts.variant_enum_names[i] == enum_name {
+            if enum_facts.variant_param_counts[i] != 0 { return false; }
+            variants = variants + 1;
+        }
+        i = i + 1;
+    }
+    if variants == 0 { return false; }
+    return true;
+}

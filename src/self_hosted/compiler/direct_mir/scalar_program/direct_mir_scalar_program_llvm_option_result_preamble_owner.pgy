@@ -3,6 +3,7 @@
 import "direct_mir_scalar_program_llvm_option_int_owner.pgy";
 import "direct_mir_scalar_program_llvm_option_string_owner.pgy";
 import "direct_mir_scalar_program_llvm_option_bool_owner.pgy";
+import "direct_mir_scalar_program_option_long_target_owner.pgy";
 import "direct_mir_scalar_program_llvm_result_owner.pgy";
 import "direct_mir_scalar_program_expression_kind_query_owner.pgy";
 
@@ -16,6 +17,7 @@ func DirectMirScalarProgramLlvmOptionResultPreamble(
         DirectMirScalarProgramExpressionContainsKind(plan.program.expressions, DirectMirScalarProgramExprUnwrapOptionString())));
     output = Concat(output, DirectMirScalarProgramLlvmOptionIntPreamble(plan.program.option_int_abi, target,
         DirectMirScalarProgramExpressionContainsKind(plan.program.expressions, DirectMirScalarProgramExprUnwrapOptionInt())));
+    output = Concat(output, DirectMirLlvmOptionLongPreamble(plan.program.expressions));
     return Concat(output, DirectMirScalarProgramLlvmScalarResultPreamble(
         plan.program.result_abi, target,
         DirectMirScalarProgramExpressionContainsKind(plan.program.expressions, DirectMirScalarProgramExprUnwrapResultInt()),

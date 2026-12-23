@@ -1,8 +1,9 @@
 // MIR declaration rows projected from the semantic declaration owners.
 import "program_fact_owner.pgy";
 import "../semantic/ast_artifact_verdict_owner.pgy";
-import "declaration_callable_rows_owner.pgy";
+import "declaration_signature_method_owner.pgy";
 import "declaration_generic_rows_owner.pgy";
+import "declaration_enum_method_owner.pgy";
 func SelfMirDeclarationsFromAnalysis(
     artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
     enum_facts: SemanticAstEnumFacts, verify_reuse: Bool) -> SelfMirDeclarationRows {
@@ -142,31 +143,12 @@ func SelfMirDeclarationsFromAnalysis(
         ) {
             if analysis.signatures.owner_names[signature_i] ==
                 analysis.constructors.names[i] {
-                ArrayPush(method_names, analysis.signatures.names[signature_i]);
-                ArrayPush(method_source_syntax_ids, analysis.signatures.function_node_ids[signature_i]);
-                ArrayPush(
-                    method_returns,
-                    analysis.signatures.return_types[signature_i]
-                );
-                if !SelfMirDeclarationAppendMethodParams(
-                    artifact, analysis.signatures,
-                    analysis.signatures.function_node_ids[signature_i],
-                    method_param_starts, method_param_counts,
-                    method_param_names, method_param_types
-                ) {
-                    return SelfMirDeclarationRowsEmpty();
-                }
-                if !SelfMirDeclarationAppendMethodContract(
-                    analysis.signatures.action_contracts, signature_i,
-                    method_is_actions,
-                    method_requires_starts, method_requires_counts,
-                    method_requires_names, method_within_zone_names,
-                    method_causes_names, method_authorized_by_starts,
-                    method_authorized_by_counts, method_authorized_by_names,
-                    method_caps_present, method_cap_starts,
-                    method_cap_counts, method_cap_names,
-                    method_effects_present, method_effect_starts,
-                    method_effect_counts, method_effect_names
+                if !SelfMirDeclarationAppendSignatureMethod(artifact, analysis.signatures, signature_i,
+                    method_names, method_source_syntax_ids, method_returns, method_param_starts, method_param_counts,
+                    method_param_names, method_param_types, method_is_actions, method_requires_starts, method_requires_counts,
+                    method_requires_names, method_within_zone_names, method_causes_names, method_authorized_by_starts, method_authorized_by_counts,
+                    method_authorized_by_names, method_caps_present, method_cap_starts, method_cap_counts, method_cap_names,
+                    method_effects_present, method_effect_starts, method_effect_counts, method_effect_names
                 ) { return SelfMirDeclarationRowsEmpty(); }
                 method_count = method_count + 1;
             }
@@ -429,7 +411,22 @@ func SelfMirDeclarationsFromAnalysis(
         ArrayPush(role_slot_starts, ArrayLength(role_slot_names));
         ArrayPush(role_slot_counts, 0);
         ArrayPush(method_starts, ArrayLength(method_names));
-        ArrayPush(method_counts, 0);
+        var method_signatures: Array<Int> = [];
+        if !SelfMirEnumDeclarationSignatureMethods(
+            artifact, analysis.signatures, enum_facts, enum_i, method_signatures
+        ) { return SelfMirDeclarationRowsEmpty(); }
+        var enum_method: Int = 0;
+        while enum_method < ArrayLength(method_signatures) {
+            if !SelfMirDeclarationAppendSignatureMethod(artifact, analysis.signatures, method_signatures[enum_method],
+                    method_names, method_source_syntax_ids, method_returns, method_param_starts, method_param_counts,
+                    method_param_names, method_param_types, method_is_actions, method_requires_starts, method_requires_counts,
+                    method_requires_names, method_within_zone_names, method_causes_names, method_authorized_by_starts, method_authorized_by_counts,
+                    method_authorized_by_names, method_caps_present, method_cap_starts, method_cap_counts, method_cap_names,
+                    method_effects_present, method_effect_starts, method_effect_counts, method_effect_names
+                ) { return SelfMirDeclarationRowsEmpty(); }
+            enum_method = enum_method + 1;
+        }
+        ArrayPush(method_counts, enum_method);
         ArrayPush(role_impl_starts, ArrayLength(role_impl_ability_names));
         ArrayPush(role_impl_counts, 0);
         ArrayPush(variant_starts, ArrayLength(variant_names));

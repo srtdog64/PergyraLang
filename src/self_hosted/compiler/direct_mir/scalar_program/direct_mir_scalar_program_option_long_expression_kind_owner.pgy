@@ -1,0 +1,4 @@
+func DirectMirScalarProgramExprSomeLong() -> Int { return 225; }
+func DirectMirScalarProgramExprNoneLong() -> Int { return 226; }
+func DirectMirScalarProgramExprIsSomeLong() -> Int { return 227; }
+func DirectMirScalarProgramExprUnwrapOptionLong() -> Int { return 228; }

@@ -1,4 +1,6 @@
 import "direct_mir_scalar_cfg_payload_match_binding_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_physical_record_option_predicate_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_logical_record_option_expression_kind_owner.pgy";
 // Cross-link local, formal-parameter, and direct-call identities to partitions.
 import "../scalar_program/direct_mir_scalar_program_collection_field_target_owner.pgy";
 import "direct_mir_scalar_cfg_program_direct_call_carriage_owner.pgy";
@@ -15,6 +17,11 @@ import "../scalar_program/direct_mir_scalar_program_element_collection_owner.pgy
 import "../../../semantic/collection_mutation_policy_owner.pgy";
 func DirectMirScalarCfgProgramExpressionIdentityReady(ref plan: DirectMirScalarCfgGraphPlan, ref facts: DirectMirScalarProgramExpressionSet, node: Int, routine: Int, graph_start: Int) -> Bool {
     let kind: Int = facts.node_kinds[node];
+    if kind == DirectMirScalarProgramExprIsNonePhysicalRecord() {
+        let left: Int = facts.node_lefts[node];
+        return left >= graph_start && left < node &&
+            DirectMirPhysicalIntRecordOptionPredicateReady(plan.program.logical_record, facts.node_types[left]);
+    }
     let result_ready: Option<Bool> = DirectMirScalarCfgProgramResultExpressionIdentityReady(
             plan, facts, node, routine, graph_start);
     if IsSome(result_ready) { return UnwrapOption(result_ready); }

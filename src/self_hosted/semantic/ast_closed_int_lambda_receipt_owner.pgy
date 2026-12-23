@@ -1,0 +1,60 @@
+// Retain a typed source-site claim, not a backend callable identity.
+import "../hir/ast_expression_closed_lambda_owner.pgy";
+import "ast_expression/ast_expression_typed_binding_owner.pgy";
+import "ast_expression/ast_expression_graph_view_owner.pgy";
+import "ast_callable_type_shape_owner.pgy";
+
+struct SemanticClosedIntLambdaInitializerReceipt {
+    let artifact_digest: Int;
+    let caller_node_id: Int;
+    let statement_node_id: Int;
+    let lambda_root: Int;
+    let formal_node: Int;
+    let body_root: Int;
+}
+
+func SemanticClosedIntLambdaCallableTypeReady(type_name: String) -> Bool {
+    let shape: SemanticAstCallableTypeShape = SemanticAstCallableTypeShapeFromName(type_name);
+    return shape.ok && ArrayLength(shape.parameter_types) == 1 &&
+        shape.parameter_types[0] == "Int" && shape.return_type == "Int";
+}
+
+func SemanticClosedIntLambdaOwningFunction(ref arena: AstArena, statement: Int) -> Int {
+    var node: Int = arena.parents[statement];
+    var child: Int = statement;
+    while node > 0 && node < child {
+        let kind: Int = arena.kinds[node];
+        if kind == TypedAstKindFuncDeclTag() {
+            if arena.parents[node] == 0 { return node; }
+            return -1;
+        }
+        if TypedAstKindIsCallableDecl(kind) { return -1; }
+        child = node;
+        node = arena.parents[node];
+    }
+    return -1;
+}
+
+func SemanticClosedIntLambdaInitializerReceiptFromArtifact(
+    artifact: AstTreeArtifact, statement: Int
+) -> Option<SemanticClosedIntLambdaInitializerReceipt> {
+    if !AstTreeArtifactReady(artifact) || statement <= 0 || statement >= artifact.count ||
+        artifact.arena.kinds[statement] != TypedAstKindLetStmtTag() ||
+        artifact.arena.modes[statement] != 0 { return None; }
+    let declared: Option<String> = TypedAstArenaTypeName(artifact.arena, statement);
+    if !IsSome(declared) || !SemanticClosedIntLambdaCallableTypeReady(UnwrapOption(declared)) {
+        return None;
+    }
+    let caller: Int = SemanticClosedIntLambdaOwningFunction(artifact.arena, statement);
+    if caller <= 0 { return None; }
+    // Rebind from this exact parser artifact. Do not accept free-standing
+    // text bodies or caller-provided graph pointers as provenance.
+    let surfaces: SemanticAstExpressionSurfaceFacts = SemanticAstExpressionSurfaceFactsFromTypedArtifact(artifact);
+    let root: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, statement, AstExpressionLaneValue());
+    if !IsSome(root) { return None; }
+    let row: Int = UnwrapOption(root);
+    if !AstExpressionClosedLambdaIntReady(surfaces.expression_graph.arena.topology, row) { return None; }
+    return Some(SemanticClosedIntLambdaInitializerReceipt(artifact.identity_digest, caller, statement, row,
+        surfaces.expression_graph.arena.topology.left_children[row],
+        surfaces.expression_graph.arena.topology.right_children[row]));
+}

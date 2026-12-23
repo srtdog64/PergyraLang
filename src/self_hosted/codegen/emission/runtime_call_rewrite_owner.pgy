@@ -188,3 +188,10 @@ func RewriteRuntimeCallsOutsideStrings(source: String) -> String {
     AllocatorDestroy(result_allocator);
     return rewritten;
 }
+
+// Other legacy rows retain their existing dispatch; IsNone is shadowable
+// and enters this mapping only after exact builtin target resolution.
+func RuntimeCallCNameForResolvedTarget(source_name: String, declaration_id: Int, unbound: Bool) -> Option<String> {
+    if source_name == "IsNone" && declaration_id == 0 && unbound { return Some("pgy_option_is_none"); }
+    return RuntimeCallCName(source_name);
+}

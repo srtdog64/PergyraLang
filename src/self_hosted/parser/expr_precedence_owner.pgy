@@ -94,9 +94,7 @@ func ParseCastFact(
     while true {
         let before_ws: Int = i;
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-        // Native reads `expr is Type` as a type test at the cast level and
-        // prints it as `expr is Type`. The expression graph has no type-test
-        // node kind yet, so the test is one leaf spelled as native prints it.
+        // The tested value and type-name slot remain distinct graph operands.
         if MatchLanguageWordWithin(content, content_extent, i, LanguageWordId.WordIs) {
             i = LanguageWordEnd(i, LanguageWordId.WordIs);
             ArraySet(cursor_out, 0, i);
@@ -105,7 +103,8 @@ func ParseCastFact(
             if tested_type == "" {
                 return ParserExpressionInvalidAt(i, "type_name_invalid");
             }
-            left = ParserExpressionLeaf(Concat(left.text, Concat(" is ", tested_type)));
+            left = ParserExpressionBinary(AstExpressionNodeTypeTest(),
+                Concat(left.text, Concat(" is ", tested_type)), left, ParserExpressionTypeName(tested_type));
             continue;
         }
         if !MatchLanguageWordWithin(content, content_extent, i, LanguageWordId.WordAs) {

@@ -2,9 +2,11 @@
 import "direct_mir_scalar_program_llvm_option_int_owner.pgy";
 import "direct_mir_scalar_program_llvm_option_string_owner.pgy";
 import "direct_mir_scalar_program_llvm_option_bool_owner.pgy";
+import "direct_mir_scalar_program_option_long_target_owner.pgy";
 import "../direct_mir_scalar_result_abi_owner.pgy";
 
 func DirectMirScalarProgramLlvmOptionResultType(type_name: String) -> String {
+    if type_name == "Option<Long>" { return DirectMirLlvmOptionLongType(); }
     if type_name == CompilerAbiLayoutOptionIntTypeName() {
         return DirectMirScalarProgramLlvmOptionIntTypeName();
     }

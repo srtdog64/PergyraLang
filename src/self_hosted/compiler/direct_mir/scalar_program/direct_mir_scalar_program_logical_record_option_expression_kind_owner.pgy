@@ -6,3 +6,5 @@ func DirectMirScalarProgramExprIsSomeLogicalRecord() -> Int { return 58; }
 func DirectMirScalarProgramExprUnwrapOptionLogicalRecord() -> Int {
     return 59;
 }
+
+func DirectMirScalarProgramExprIsNonePhysicalRecord() -> Int { return 230; }

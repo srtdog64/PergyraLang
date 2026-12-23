@@ -1,0 +1,12 @@
+struct DirectMirScalarProgramLlvmExpression {
+    let valid: Bool;
+    let instructions: String;
+    let value: String;
+    let type_name: String;
+}
+func DirectMirScalarProgramLlvmNodeName(expression_row: Int, node: Int) -> String {
+    return Concat("%pgy.expr.", Concat(ToString(expression_row), Concat(".", ToString(node))));
+}
+func DirectMirScalarProgramLlvmLocalName(row: Int) -> String {
+    return Concat("%pgy.local.", ToString(row));
+}

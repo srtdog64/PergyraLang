@@ -1,5 +1,5 @@
 // Routes one definition through its exact mutation or value-definition owner.
-import "direct_mir_scalar_cfg_program_definition_admission_owner.pgy";
+import "direct_mir_scalar_cfg_program_definition_route_schema_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_indexed_assignment_fact_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_indexed_assignment_route_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_logical_record_member_rebind_owner.pgy";
@@ -7,19 +7,6 @@ import "../scalar_program/direct_mir_scalar_program_logical_record_array_indexed
 import "../direct_mir_routine_instance_type_owner.pgy";
 import "../direct_mir_identity_cell_store_admission_owner.pgy";
 import "../../mir_compound_assignment_admission_owner.pgy";
-
-struct DirectMirScalarCfgProgramDefinitionRoute {
-    let valid: Bool;
-    let failure_stage: String;
-    let operations: DirectMirScalarCfgProgramOperationStorage;
-    let expressions: DirectMirScalarProgramExpressionSet;
-}
-
-func DirectMirScalarCfgProgramDefinitionRouteInvalid(stage: String,
-    operations: DirectMirScalarCfgProgramOperationStorage, expressions: DirectMirScalarProgramExpressionSet
-) -> DirectMirScalarCfgProgramDefinitionRoute {
-    return DirectMirScalarCfgProgramDefinitionRoute(false, stage, operations, expressions);
-}
 
 func DirectMirScalarCfgProgramRouteDefinition(operations: DirectMirScalarCfgProgramOperationStorage,
     expressions: DirectMirScalarProgramExpressionSet, inout failure: DirectMirScalarProgramExpressionAdmissionFailure,
@@ -36,7 +23,8 @@ func DirectMirScalarCfgProgramRouteDefinition(operations: DirectMirScalarCfgProg
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact, ref signature: DirectMirRoutineSignatureFact,
     member_rebind: DirectMirScalarProgramLogicalRecordMemberRebindFact, nested_indexed:
         DirectMirScalarProgramLogicalRecordArrayIndexedAssignmentFact,
-    indexed_assignment: DirectMirScalarProgramIndexedAssignmentFact) -> DirectMirScalarCfgProgramDefinitionRoute {
+    indexed_assignment: DirectMirScalarProgramIndexedAssignmentFact,
+    ref declarations: MirProgramDeclarationIndex) -> DirectMirScalarCfgProgramDefinitionRoute {
     let result: Int = DirectMirScalarCfgGraphValueRow(locals.value_names, capture.result);
     if (wire_kind != "def" && wire_kind != "assign") || (wire_kind == "assign" && source != "AST_ASSIGNMENT") ||
         (result < 0 && wire_kind != "assign" && capture.arg1 != "owner_field") ||
@@ -116,7 +104,7 @@ func DirectMirScalarCfgProgramRouteDefinition(operations: DirectMirScalarCfgProg
                 parameter_types, signature, callables, routine_instances,
                 caller_ordinal,
                 logical_record, payload_free_enum, referenced_enum, use_offset,
-                member_rebind.member_type, false);
+                member_rebind.member_type, false, 0);
         if !IsSome(target_expression) || !IsSome(value_expression) {
             return DirectMirScalarCfgProgramDefinitionRouteInvalid("member_rebind_expression", operations, expressions);
         }
@@ -142,7 +130,7 @@ func DirectMirScalarCfgProgramRouteDefinition(operations: DirectMirScalarCfgProg
                 parameter_types, signature, callables, routine_instances,
                 caller_ordinal,
                 logical_record, payload_free_enum, referenced_enum, use_offset,
-                nested_indexed.element_type, false);
+                nested_indexed.element_type, false, 0);
         if !IsSome(target_expression) || !IsSome(value_expression) {
             return DirectMirScalarCfgProgramDefinitionRouteInvalid("logical_record_array_indexed_expression",
                 operations, expressions);
@@ -188,7 +176,7 @@ func DirectMirScalarCfgProgramRouteDefinition(operations: DirectMirScalarCfgProg
             value_offset, parameter_types, callables, routine_instances,
             caller_ordinal,
             logical_record,
-            payload_free_enum, referenced_enum, signature);
+            payload_free_enum, referenced_enum, signature, declarations, capture, wire_kind, source);
     if !definition.valid {
         return DirectMirScalarCfgProgramDefinitionRouteInvalid(
             "definition", definition.operations, definition.expressions);

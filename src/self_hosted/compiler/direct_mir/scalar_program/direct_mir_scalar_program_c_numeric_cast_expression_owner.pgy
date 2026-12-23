@@ -2,12 +2,14 @@
 
 import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
 import "../../abi_layout_row_owner.pgy";
-import "direct_mir_scalar_program_c_floating_expression_owner.pgy";
 import "direct_mir_scalar_program_floating_cast_owner.pgy";
+import "direct_mir_scalar_program_type_test_owner.pgy";
+import "direct_mir_scalar_program_c_floating_expression_owner.pgy";
 
 func DirectMirScalarProgramCNumericCastExpressionValue(
-    kind: Int, type_name: String, left: String
+    kind: Int, type_name: String, left: String, left_type: String, right_type: String
 ) -> Option<String> {
+    if DirectMirScalarProgramTypeTestRenderKind(kind) { return DirectMirScalarProgramCTypeTestValue(kind, left, left_type, right_type); }
     if kind == DirectMirScalarProgramExprTypeNameLong() { return Some(""); }
     if kind == DirectMirScalarProgramExprTypeNameInt() { return Some(""); }
     if kind == DirectMirScalarProgramExprCastIntToLong() { return Some("((" + CompilerAbiLayoutLongCValueType() + ")(" + left + "))"); }

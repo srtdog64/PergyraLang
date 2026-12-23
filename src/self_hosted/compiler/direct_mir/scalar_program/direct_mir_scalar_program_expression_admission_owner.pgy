@@ -9,6 +9,7 @@ import "../scalar_cfg/direct_mir_scalar_cfg_local_ref_plan_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_value_type_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_scoped_match_binding_operand_owner.pgy";
 import "direct_mir_scalar_program_literal_expression_admission_owner.pgy";
+import "direct_mir_scalar_program_member_argument_expected_type_owner.pgy";
 import "direct_mir_scalar_program_nested_array_literal_operand_owner.pgy";
 import "direct_mir_scalar_program_option_absence_type_owner.pgy";
 import "direct_mir_scalar_program_logical_record_expression_owner.pgy";
@@ -156,10 +157,8 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
             if ArrayLength(call_arguments) == 1 { left = call_arguments[0]; }
             else if ArrayLength(call_arguments) == 2 { left = call_arguments[0]; right = call_arguments[1]; }
         } else if empty_set || DirectMirArrayLiteralNodeEmptyReady(sequence, node) {
-            var literal_expected_type: String =
-                DirectMirScalarProgramContextualExpectedType(
-                    sequence, node, expected_type, callables, signature,
-                    logical_record);
+            var literal_expected_type: String = DirectMirScalarProgramLiteralExpectedTypeWithMember(
+                sequence, node, expected_type, callables, signature, logical_record, routine_instances);
             if literal_expected_type == "" { literal_expected_type = DirectMirScalarProgramNamedRecordValueExpectedType(named_records, node, logical_record); }
             if literal_expected_type == "" && node == source_root {
                 literal_expected_type = expected_type;
@@ -219,7 +218,7 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                     let arguments: Array<Int> = [];
                     direct = DirectMirMemberCallFromGraph(
                         sequence, node, source_rows, types, arguments,
-                        callables, logical_record, routine_instances);
+                        callables, logical_record, payload_free_enum, routine_instances);
                 } else {
                     direct = DirectMirScalarProgramZeroArgumentDirectCallFactFromGraph(sequence, node, callables, signature);
                 }
@@ -287,6 +286,7 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                 DirectMirScalarProgramContextualExpectedType(
                     sequence, node, expected_type, callables, signature,
                     logical_record);
+            if call_expected_type == "" { call_expected_type = DirectMirScalarProgramNamedRecordIndexedStringCloneExpectedType(named_records, sequence, node, logical_record, source_rows, types); }
             if call_expected_type == "" { call_expected_type = expected_type; }
             let call: DirectMirScalarProgramBuiltinCallFact = DirectMirScalarProgramBuiltinCallFactFromGraph(
                     callables.builtin_signatures, sequence, node, source_rows, types, call_expected_type, signature,
@@ -314,7 +314,7 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
             } else {
                 let direct: DirectMirScalarProgramDirectCallFact = DirectMirScalarProgramDirectCallFactFromGraph(
                     sequence, node, source_rows, types, callables,
-                    logical_record, routine_instances, signature);
+                    logical_record, payload_free_enum, routine_instances, signature);
                 if !direct.recognized || !direct.valid {
                     failed_stage = "direct-call"; failed_node = node; break;
                 }

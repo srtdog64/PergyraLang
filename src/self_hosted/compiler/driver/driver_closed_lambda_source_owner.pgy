@@ -1,0 +1,60 @@
+// Source lowering only. Public AST/token/format callers keep the parser epoch.
+import "driver_pipeline_owner.pgy";
+import "../direct_mir/direct_mir_closed_lambda_inline_transaction_owner.pgy";
+
+// -1 absent/unproved; -2 multiple; -3 exact nested graph candidate.
+func DriverClosedLambdaInitializerSite(ref artifact: AstTreeArtifact) -> Int {
+    let arena_size: Int = AstExpressionArenaNodeCount(artifact.expression_graphs.arena);
+    var found: Int = -1;
+    var row: Int = 0;
+    while row < arena_size {
+        if artifact.expression_graphs.arena.node_kinds[row] == AstExpressionNodeClosedLambdaInt() {
+            if found >= 0 { return -2; }
+            found = row;
+        }
+        row = row + 1;
+    }
+    if found < 0 { return -1; }
+    let surfaces: SemanticAstExpressionSurfaceFacts = SemanticAstExpressionSurfaceFactsFromTypedArtifact(artifact);
+    let slots: SemanticAstExpressionRootSlots = SemanticAstExpressionRootSlotsFromArtifact(artifact, surfaces);
+    if !slots.ok { return -1; }
+    row = 0;
+    while row < ArrayLength(artifact.expression_graphs.roots) {
+        let slot: Int = slots.slots[row];
+        if artifact.expression_graphs.roots[row] == found && slot % 3 == AstExpressionLaneValue() {
+            let owner: Int = surfaces.node_ids[slot / 3];
+            if artifact.arena.kinds[owner] == TypedAstKindLetStmtTag() { return owner; }
+        }
+        row = row + 1;
+    }
+    return -3;
+}
+
+func DriverClosedLambdaSelectLoweringArtifact(own artifact: AstTreeArtifact) -> AstTreeArtifact {
+    let candidate: Int = DriverClosedLambdaInitializerSite(artifact);
+    if candidate == -1 { return artifact; }
+    if candidate <= -2 {
+        let inline_edit: Option<AstTreeArtifact> = DirectMirClosedLambdaInlinePrivateEdit(artifact);
+        if IsSome(inline_edit) { return UnwrapOption(inline_edit); }
+        if candidate == -3 { return artifact; }
+    }
+    if candidate >= 0 {
+        let selected: Option<DirectMirClosedLambdaEditTransaction> = DirectMirClosedLambdaPrivateEdit(artifact, candidate);
+        if IsSome(selected) {
+            let proved_edit: DirectMirClosedLambdaEditTransaction = UnwrapOption(selected);
+            return proved_edit.artifact;
+        }
+    }
+    // Preserve the existing single-direct identity. A one-site fallback
+    // must prove an actual callback argument; never rename around a refusal.
+    let edited: Option<AstTreeArtifact> = DirectMirClosedLambdaMultiPrivateEdit(artifact);
+    if IsSome(edited) { return UnwrapOption(edited); }
+    return artifact;
+}
+
+func CompileSourceToPrivateLoweringAstArtifact(
+    source_path: String, emit_json: Bool
+) -> AstTreeArtifact with caps io_read {
+    let parsed: AstTreeArtifact = CompileSourceToAstArtifactForPublicDiagnosticRequest(source_path, emit_json);
+    return DriverClosedLambdaSelectLoweringArtifact(parsed);
+}

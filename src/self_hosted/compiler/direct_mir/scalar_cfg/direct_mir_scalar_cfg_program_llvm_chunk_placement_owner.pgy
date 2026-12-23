@@ -1,0 +1,54 @@
+// Whole-program output collects complete prefix/routine chunks in one final
+// TextBuilder, using the validated entry-block byte-span plan for each.
+import "direct_mir_scalar_cfg_program_llvm_emission_owner.pgy";
+import "../direct_mir_llvm_entry_block_storage_owner.pgy";
+
+func DirectMirScalarCfgProgramLlvmPlaceChunks(
+    preamble: String,
+    ref plan: DirectMirScalarCfgGraphPlan, ref lifetime: DirectMirOwnedLocalLifetimeFact,
+    formatted_print: CompilerRuntimeCallAbiFact,
+    process_exit: CompilerRuntimeCallAbiFact,
+    ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
+    int_line_format: String, string_line_format: String,
+    array_string_projection: Option<DirectMirArrayStringAbiProjection>,
+    array_int_projection: Option<DirectMirArrayIntAbiProjection>,
+    target: CompilerTargetProjectionFact
+) -> String {
+    let program_allocator: Allocator = AllocatorResult();
+    let program_output: TextBuilder = TextBuilderNew(4096);
+    let preamble_size: Int = StringLength(preamble);
+    let preamble_spans: Array<Int> = DirectMirLlvmEntryBlockChunkSpans(preamble);
+    if ArrayLength(preamble_spans) == 0 {
+        TextBuilderAppend(program_output, preamble);
+    } else {
+        var span: Int = 0;
+        while span < ArrayLength(preamble_spans) {
+            TextBuilderAppend(program_output, SubstringWithLen(preamble, preamble_size,
+                preamble_spans[span], preamble_spans[span + 1] - preamble_spans[span]));
+            span = span + 2;
+        }
+    }
+    var routine: Int = 0;
+    while routine < ArrayLength(plan.routines.roles) {
+        let routine_text: String = DirectMirScalarCfgProgramLlvmRoutine(
+            plan, lifetime, routine, formatted_print, process_exit, runtime,
+            int_line_format, string_line_format, array_string_projection, array_int_projection,
+            target);
+        let routine_size: Int = StringLength(routine_text);
+        let routine_spans: Array<Int> = DirectMirLlvmEntryBlockChunkSpans(routine_text);
+        if ArrayLength(routine_spans) == 0 {
+            TextBuilderAppend(program_output, routine_text);
+        } else {
+            var span: Int = 0;
+            while span < ArrayLength(routine_spans) {
+                TextBuilderAppend(program_output, SubstringWithLen(routine_text, routine_size,
+                    routine_spans[span], routine_spans[span + 1] - routine_spans[span]));
+                span = span + 2;
+            }
+        }
+        routine = routine + 1;
+    }
+    let program: String = TextBuilderFinish(program_output, program_allocator);
+    AllocatorDestroy(program_allocator);
+    return program;
+}

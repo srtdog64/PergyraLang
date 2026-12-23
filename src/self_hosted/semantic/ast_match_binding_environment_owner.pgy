@@ -76,6 +76,12 @@ func SemanticAstExpressionSeedMatchCaseBindings(
         if variant_name == "" {
             variant_name = pattern.pattern;
         }
+        let is_qualified: Bool = StringIndexOf(variant_name, ".") >= 0;
+        if is_qualified {
+            let tag: Option<String> = AstMatchCaseQualifiedVariantForSubject(variant_name, subject_type);
+            if !IsSome(tag) { return false; }
+            variant_name = UnwrapOption(tag);
+        }
         var enum_variant_index: Int = -1;
         let variant_count: Option<Int> =
             SemanticAstEnumVariantCountForName(enums, subject_type);
@@ -108,6 +114,9 @@ func SemanticAstExpressionSeedMatchCaseBindings(
                 UnwrapOption(payload_type) == "Unknown" {
                 return false;
             }
+            let checked: String = UnwrapOption(payload_type);
+            if is_qualified && checked != "Int" && checked != "Bool" && checked != "Long" &&
+                checked != "Float" && checked != "Double" { return false; }
             ArrayPushOwnedString(names, pattern.bindings[binding_index]);
             ArrayPushOwnedString(types, UnwrapOption(payload_type));
             ArrayPushOwnedString(modes, "match_binding");
@@ -115,7 +124,8 @@ func SemanticAstExpressionSeedMatchCaseBindings(
         }
         return true;
     }
-    if ArrayLength(pattern.bindings) != 1 || pattern.variant == "None" {
+    if ArrayLength(pattern.bindings) != 1 || pattern.variant == "None" ||
+        StringIndexOf(pattern.variant, ".") >= 0 {
         return false;
     }
     var payload_type: Option<String> = None;

@@ -53,6 +53,7 @@ func SemanticExpressionGraphScalarTypeName(
     }
     if kind == AstExpressionNodeIntegerLiteral() { return "Int"; }
     if kind == AstExpressionNodeLongLiteral() { return "Long"; }
+    if kind == AstExpressionNodeDurationLiteral() { return "Duration"; }
     if kind == AstExpressionNodeFloatLiteral() { return "Float"; }
     if kind == AstExpressionNodeBoolLiteral() { return "Bool"; }
     if kind == AstExpressionNodeStringLiteral() { return "String"; }
@@ -203,6 +204,14 @@ func SemanticExpressionGraphScalarTypeName(
                 function_names, function_returns, enum_values
             );
         if IsSome(resolved) { return UnwrapOption(resolved); }
+        return "Unknown";
+    }
+    if kind == AstExpressionNodeTypeTest() {
+        let operand: Option<Int> = SemanticExpressionGraphLeftChild(graph, root_id);
+        if !IsSome(operand) || !IsSome(SemanticExpressionGraphTypeTestTargetTypeName(graph, root_id)) { return "Unknown"; }
+        let source: String = SemanticExpressionGraphScalarTypeName(graph, UnwrapOption(operand),
+            constructors, names, types, function_names, function_returns, enum_values);
+        if AstExpressionTypeTestCategory(source) != "" { return "Bool"; }
         return "Unknown";
     }
     if kind == AstExpressionNodeCast() {

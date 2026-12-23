@@ -1,0 +1,110 @@
+// Speculative, bounded series of private AST epochs. All source evidence is
+// re-issued after compaction; the source digest/binder naming key never shifts.
+import "direct_mir_closed_lambda_transaction_owner.pgy";
+
+func DirectMirClosedLambdaMultiGeneratedName(digest: Int, original: Int) -> String {
+    return "pgy_closed_int_lambda_" + ToString(digest) + "_" + ToString(original);
+}
+
+func DirectMirClosedLambdaMultiNameFresh(ref artifact: AstTreeArtifact, name: String) -> Bool {
+    if !SemanticClosedIntLambdaUseIdentifier(name) || StringIndexOf(artifact.tree_text, name) >= 0 { return false; }
+    var n: Int = 0;
+    while n < ArrayLength(artifact.arena.atom_table) {
+        if artifact.arena.atom_table[n] == name { return false; }
+        n = n + 1;
+    }
+    n = 0;
+    while n < ArrayLength(artifact.expression_graphs.arena.node_texts) {
+        if artifact.expression_graphs.arena.node_texts[n] == name { return false; }
+        n = n + 1;
+    }
+    return true;
+}
+
+func DirectMirClosedLambdaMultiSites(artifact: AstTreeArtifact) -> Array<Int> {
+    let surfaces: SemanticAstExpressionSurfaceFacts = SemanticAstExpressionSurfaceFactsFromTypedArtifact(artifact);
+    let slots: SemanticAstExpressionRootSlots = SemanticAstExpressionRootSlotsFromArtifact(artifact, surfaces);
+    if !surfaces.ok || !slots.ok { return []; }
+    var sites: Array<Int> = [];
+    var r: Int = 0;
+    while r < ArrayLength(artifact.expression_graphs.roots) {
+        let node: Int = artifact.expression_graphs.roots[r];
+        if artifact.expression_graphs.arena.node_kinds[node] == AstExpressionNodeClosedLambdaInt() {
+            let slot: Int = slots.slots[r];
+            let owner: Int = surfaces.node_ids[slot / 3];
+            if slot % 3 != AstExpressionLaneValue() || artifact.arena.kinds[owner] != TypedAstKindLetStmtTag() {
+                return [];
+            }
+            ArrayPush(sites, owner);
+        }
+        r = r + 1;
+    }
+    return sites;
+}
+
+func DirectMirClosedLambdaMultiStepForRoute(artifact: AstTreeArtifact, statement: Int, name: String, require_callback: Bool)
+    -> Option<DirectMirClosedLambdaEditTransaction> {
+    if !DirectMirClosedLambdaMultiNameFresh(artifact, name) { return None; }
+    let uses: Option<SemanticClosedIntLambdaCallbackUses> =
+        SemanticClosedIntLambdaUsesIncludingCallbacksFromArtifact(artifact, statement);
+    if !IsSome(uses) { return None; }
+    let chosen: SemanticClosedIntLambdaCallbackUses = UnwrapOption(uses);
+    let initializer: Option<SemanticClosedIntLambdaInitializerReceipt> =
+        SemanticClosedIntLambdaInitializerReceiptFromArtifact(artifact, statement);
+    if chosen.artifact_digest != artifact.identity_digest || chosen.lambda_binder != statement ||
+        !IsSome(initializer) || (require_callback && ArrayLength(chosen.arguments) == 0) { return None; }
+    let proof: SemanticClosedIntLambdaUseProof =
+        SemanticClosedIntLambdaUseProof(UnwrapOption(initializer), chosen.direct_invocations);
+    let edit: Option<DirectMirClosedLambdaEditTransaction> =
+        DirectMirClosedLambdaPrivateEditWithUses(artifact, proof, chosen.arguments, name);
+    if !IsSome(edit) { return None; }
+    let next: DirectMirClosedLambdaEditTransaction = UnwrapOption(edit);
+    let signatures: SemanticAstFunctionSignatureFacts = SemanticAstFunctionSignatureFactsFromArtifact(next.artifact);
+    let synthetic: Option<Int> = SemanticAstFunctionSignatureIndexForNode(signatures, next.synthetic_declaration);
+    if !signatures.ok || !IsSome(synthetic) { return None; }
+    let row: Int = UnwrapOption(synthetic);
+    let parameter: Int = signatures.param_starts[row];
+    if signatures.names[row] != name || signatures.return_types[row] != "Int" ||
+        signatures.param_counts[row] != 1 || signatures.param_types[parameter] != "Int" ||
+        signatures.param_modes[parameter] != 0 || signatures.generic_counts[row] != 0 ||
+        signatures.receiver_source_param_offsets[row] != 0 || !signatures.runtime_callables[row] { return None; }
+    return Some(next);
+}
+
+func DirectMirClosedLambdaMultiStep(artifact: AstTreeArtifact, statement: Int, name: String)
+    -> Option<DirectMirClosedLambdaEditTransaction> {
+    return DirectMirClosedLambdaMultiStepForRoute(artifact, statement, name, false);
+}
+
+func DirectMirClosedLambdaMultiPrivateEdit(artifact: AstTreeArtifact) -> Option<AstTreeArtifact> {
+    let originals: Array<Int> = DirectMirClosedLambdaMultiSites(artifact);
+    if ArrayLength(originals) < 1 || ArrayLength(originals) > 4 { return None; }
+    var remaining: Array<Int> = [];
+    var i: Int = 0;
+    while i < ArrayLength(originals) { ArrayPush(remaining, originals[i]); i = i + 1; }
+    let origin_digest: Int = artifact.identity_digest;
+    var current: AstTreeArtifact = artifact;
+    i = 0;
+    while i < ArrayLength(remaining) {
+        let name: String = DirectMirClosedLambdaMultiGeneratedName(origin_digest, originals[i]);
+        let edited: Option<DirectMirClosedLambdaEditTransaction> =
+            DirectMirClosedLambdaMultiStepForRoute(current, remaining[i], name, ArrayLength(originals) == 1);
+        if !IsSome(edited) { return None; }
+        let step: DirectMirClosedLambdaEditTransaction = UnwrapOption(edited);
+        var j: Int = i + 1;
+        while j < ArrayLength(remaining) {
+            let prior: Int = remaining[j];
+            if prior < 0 || prior >= ArrayLength(step.syntax_old_to_new) || step.syntax_old_to_new[prior] < 0 { return None; }
+            ArraySet(remaining, j, step.syntax_old_to_new[prior]);
+            j = j + 1;
+        }
+        current = step.artifact;
+        i = i + 1;
+    }
+    var graph: Int = 0;
+    while graph < AstExpressionArenaNodeCount(current.expression_graphs.arena) {
+        if current.expression_graphs.arena.node_kinds[graph] == AstExpressionNodeClosedLambdaInt() { return None; }
+        graph = graph + 1;
+    }
+    return Some(current);
+}

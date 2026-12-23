@@ -1,0 +1,92 @@
+// Parser-only projection. No scalar emitter is authorized by these nodes.
+import "cursor_owner.pgy";
+import "expression_graph_owner.pgy";
+import "../hir/ast_expression_closed_lambda_owner.pgy";
+
+func ParserClosedLambdaIntGraph(text: String, formal: String,
+    body: ParserExpressionFact) -> ParserExpressionFact {
+    if formal == "" || !body.ok { return ParserExpressionInvalid(); }
+    let count: Int = AstExpressionArenaNodeCount(body.arena);
+    if count == 0 || count > 32 || body.root != count - 1 { return ParserExpressionInvalid(); }
+    var kinds: Array<Int> = body.arena.node_kinds;
+    var texts: Array<String> = body.arena.node_texts;
+    var row: Int = 0;
+    while row < count {
+        let kind: Int = kinds[row];
+        if kind == AstExpressionNodeLeaf() {
+            if texts[row] != formal { return ParserExpressionInvalid(); }
+            ArraySet(kinds, row, AstExpressionNodeLambdaIntFormalUse());
+            ArraySet(texts, row, "0");
+        } else if kind != AstExpressionNodeIntegerLiteral() &&
+            !AstExpressionClosedLambdaIntArithmetic(kind) { return ParserExpressionInvalid(); }
+        row = row + 1;
+    }
+    let formal_graph: ParserExpressionFact = ParserExpressionFact(true, Concat("", formal), 0,
+        AstExpressionArena([AstExpressionNodeLambdaIntFormal()], [Concat("", formal)], [0], [0]), -1, "");
+    let body_graph: ParserExpressionFact = ParserExpressionFact(true, body.text, body.root,
+        AstExpressionArena(kinds, texts, body.arena.left_children, body.arena.right_children), -1, "");
+    let graph: ParserExpressionFact = ParserExpressionBinary(AstExpressionNodeClosedLambdaInt(), text, formal_graph, body_graph);
+    if !graph.ok || !AstExpressionClosedLambdaIntReady(graph.arena, graph.root) { return ParserExpressionInvalid(); }
+    return graph;
+}
+
+func ParserClosedLambdaIntReturnAt(content: String, extent: Int,
+    brace: Int, inout cursor_out: Array<Int>) -> ParserExpressionFact {
+    let head: Int = SkipWhitespaceAndCommentsWithin(content, extent, extent, brace + 1);
+    if !MatchLanguageWordWithin(content, extent, head, LanguageWordId.WordReturn) {
+        return ParserExpressionInvalid();
+    }
+    let start: Int = LanguageWordEnd(head, LanguageWordId.WordReturn);
+    var probe: Array<Int> = [start];
+    let body: ParserExpressionFact = ParseExprFact(content, extent, start, probe);
+    if !body.ok { return body; }
+    let semi: Int = SkipWhitespaceAndCommentsWithin(content, extent, extent, probe[0]);
+    if !ParserByteIsWithin(content, extent, semi, ";") { return ParserExpressionInvalid(); }
+    let close: Int = SkipWhitespaceAndCommentsWithin(content, extent, extent, semi + 1);
+    if !ParserByteIsWithin(content, extent, close, "}") { return ParserExpressionInvalid(); }
+    ArraySet(cursor_out, 0, close + 1);
+    return body;
+}
+
+// Preserve the original fallback cursor behavior for unsupported bodies.
+func ParserParenthesizedLambdaBodyFact(content: String, content_extent: Int,
+    start: Int, display: String, sole_int_formal: String, return_display: String,
+    inout cursor_out: Array<Int>) -> ParserExpressionFact {
+    var i: Int = start;
+    let eligible: Bool = sole_int_formal != "" &&
+        (return_display == "" || return_display == " -> Int");
+    if ParserByteIsWithin(content, content_extent, i, "{") {
+        if eligible {
+            let returned: ParserExpressionFact = ParserClosedLambdaIntReturnAt(content, content_extent, i, cursor_out);
+            let expression: ParserExpressionFact = ParserClosedLambdaIntGraph(Concat("", display), sole_int_formal, returned);
+            if expression.ok { return expression; }
+        }
+        let n_in: Int = StringLength(content);
+        var depth: Int = 1;
+        i = i + 1;
+        while i < n_in && depth > 0 {
+            let ch: Int = CharCode(content, content_extent, i);
+            if ch == SourceByteOf("{") {
+                depth = depth + 1;
+            } else if ch == SourceByteOf("}") {
+                depth = depth - 1;
+                if depth == 0 {
+                    i = i + 1;
+                    break;
+                }
+            }
+            i = i + 1;
+        }
+    } else {
+        ArraySet(cursor_out, 0, i);
+        let body_expr: ParserExpressionFact = ParseExprFact(content, content_extent, i, cursor_out);
+        if !body_expr.ok { return body_expr; }
+        i = cursor_out[0];
+        if eligible {
+            let expression: ParserExpressionFact = ParserClosedLambdaIntGraph(Concat("", display), sole_int_formal, body_expr);
+            if expression.ok { return expression; }
+        }
+    }
+    ArraySet(cursor_out, 0, i);
+    return ParserExpressionLeaf(display);
+}

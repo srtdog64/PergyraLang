@@ -1,0 +1,7 @@
+// Shared definition admission result; no expression mutation or routing.
+import "direct_mir_scalar_cfg_program_graph_storage_owner.pgy";
+struct DirectMirScalarCfgProgramDefinitionAdmission {
+    let valid: Bool;
+    let operations: DirectMirScalarCfgProgramOperationStorage;
+    let expressions: DirectMirScalarProgramExpressionSet;
+}

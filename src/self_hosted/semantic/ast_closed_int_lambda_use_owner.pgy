@@ -1,0 +1,174 @@
+// Read-only use proof for a closed scalar lambda's immutable let. No rewrite.
+import "ast_closed_int_lambda_receipt_owner.pgy";
+import "ast_local_binding_identity_owner.pgy";
+import "ast_expression/ast_expression_graph_surface_order_owner.pgy";
+import "ast_expression/ast_expression_graph_consumer_owner.pgy";
+
+struct SemanticClosedIntLambdaUse {
+    let owner_ast_node: Int;
+    let lane: Int;
+    let leaf_node: Int;
+    let call_node: Int;
+    let argument_node: Int;
+}
+
+struct SemanticClosedIntLambdaUseProof {
+    let initializer: SemanticClosedIntLambdaInitializerReceipt;
+    let uses: Array<SemanticClosedIntLambdaUse>;
+}
+
+// No omitted graph or unmodeled statement can hide a use in this first slice.
+func SemanticClosedIntLambdaFlatBodyReady(
+    ref artifact: AstTreeArtifact, caller: Int, block: Int
+) -> Bool {
+    let body: Int = artifact.arena.parents[block];
+    if artifact.arena.kinds[block] != TypedAstKindBlockTag() || body <= caller ||
+        artifact.arena.kinds[body] != TypedAstKindBodyTag() ||
+        artifact.arena.parents[body] != caller { return false; }
+    var at: Int = caller + 1;
+    while at < artifact.count && artifact.arena.parents[at] >= caller {
+        let parent: Int = artifact.arena.parents[at];
+        let kind: Int = artifact.arena.kinds[at];
+        if parent == block {
+            if kind != TypedAstKindLetStmtTag() && kind != TypedAstKindLogStmtTag() &&
+                kind != TypedAstKindValueReturnStmtTag() &&
+                kind != TypedAstKindBareReturnStmtTag() &&
+                kind != TypedAstKindBareCallStmtTag() { return false; }
+        } else if parent == body {
+            if at != block { return false; }
+        } else if parent == caller {
+            if at != body && kind != TypedAstKindParametersTag() &&
+                kind != TypedAstKindReturnsTag() { return false; }
+        } else if kind != TypedAstKindParamTag() ||
+            artifact.arena.parents[parent] != caller ||
+            artifact.arena.kinds[parent] != TypedAstKindParametersTag() { return false; }
+        at = at + 1;
+    }
+    return true;
+}
+
+func SemanticClosedIntLambdaUseGraphKindReady(kind: Int) -> Bool {
+    return AstExpressionNodeIsScalarLeaf(kind) ||
+        (kind >= AstExpressionNodeLogicalOr() && kind <= AstExpressionNodeModulo()) ||
+        kind == AstExpressionNodeLogicalNot() || kind == AstExpressionNodeNegate() ||
+        kind == AstExpressionNodeCall() || kind == AstExpressionNodeCallArgument();
+}
+
+// A Leaf is a lexical identifier, not an opaque composite/text fallback.
+func SemanticClosedIntLambdaUseIdentifier(name: String) -> Bool {
+    let bytes: Int = StringLength(name);
+    if bytes == 0 { return false; }
+    var at: Int = 0;
+    while at < bytes {
+        let c: Int = SourceByteAt(name, bytes, bytes, at);
+        if !(c >= 65 && c <= 90) && !(c >= 97 && c <= 122) && c != 95 &&
+            !(at > 0 && c >= 48 && c <= 57) { return false; }
+        at = at + 1;
+    }
+    return true;
+}
+
+func SemanticClosedIntLambdaImmediateCallFromGraph(
+    ref topology: AstExpressionArena, ref consumers: SemanticExpressionGraphConsumers,
+    leaf: Int
+) -> Option<Int> {
+    let call: Int = consumers.first_rows[leaf];
+    if consumers.multiplicities[leaf] != 1 || call <= leaf ||
+        topology.node_kinds[call] != AstExpressionNodeCall() ||
+        topology.left_children[call] != leaf || consumers.multiplicities[call] != 1 { return None; }
+    let edge: Int = consumers.first_rows[call];
+    if edge <= call || topology.node_kinds[edge] != AstExpressionNodeCallArgument() ||
+        topology.left_children[edge] != call { return None; }
+    let next: Int = consumers.first_rows[edge];
+    if next >= 0 && topology.node_kinds[next] == AstExpressionNodeCallArgument() &&
+        topology.left_children[next] == edge { return None; }
+    return Some(edge);
+}
+
+func SemanticClosedIntLambdaCollectUses(
+    ref artifact: AstTreeArtifact, ref receipt: SemanticClosedIntLambdaInitializerReceipt,
+    ref locals: SemanticAstLocalBindingFacts, ref surfaces: SemanticAstExpressionSurfaceFacts
+) -> Option<SemanticClosedIntLambdaUseProof> {
+    let no_iteration_roots: Array<Int> = [];
+    let no_match_roots: Array<Int> = [];
+    let order: SemanticExpressionGraphSurfaceOrder =
+        SemanticExpressionGraphSurfaceOrderFromFacts(surfaces, no_iteration_roots, no_match_roots);
+    if !locals.ok || !order.ok { return None; }
+    // This pre-body pass uses only declared binding types. Do not fabricate an
+    // inferred type for a later same-spelling local; that case refuses below.
+    var inferred: Array<String> = [];
+    let statement: Int = receipt.statement_node_id;
+    let caller: Int = receipt.caller_node_id;
+    let name: Option<String> = TypedAstArenaAtomText(artifact.arena, statement);
+    if !IsSome(name) || !SemanticClosedIntLambdaUseIdentifier(UnwrapOption(name)) { return None; }
+    var binding_row: Int = -1;
+    var row: Int = 0;
+    while row < SemanticAstLocalBindingCount(locals) {
+        ArrayPush(inferred, "");
+        if locals.function_node_ids[row] == caller && locals.names[row] == UnwrapOption(name) {
+            if binding_row >= 0 || locals.node_ids[row] != statement ||
+                locals.binding_indices[row] != 0 || locals.binding_arities[row] != 1 ||
+                locals.has_declared_types[row] == 0 ||
+                !SemanticClosedIntLambdaCallableTypeReady(locals.declared_type_names[row]) { return None; }
+            binding_row = row;
+        }
+        row = row + 1;
+    }
+    if binding_row < 0 { return None; }
+    let consumers: SemanticExpressionGraphConsumers =
+        SemanticExpressionGraphConsumersFromTopology(surfaces.expression_graph.arena.topology);
+    var uses: Array<SemanticClosedIntLambdaUse> = [];
+    var start: Int = 0;
+    var root: Int = 0;
+    while root < ArrayLength(order.slots_by_root) {
+        let slot: Int = order.slots_by_root[root];
+        if slot >= 0 {
+            let owner: Int = surfaces.node_ids[slot / 3];
+            if surfaces.function_node_ids[slot / 3] == caller && owner > statement {
+                var leaf: Int = start;
+                while leaf <= root {
+                    let kind: Int = surfaces.expression_graph.arena.topology.node_kinds[leaf];
+                    if !SemanticClosedIntLambdaUseGraphKindReady(kind) ||
+                        (leaf < root && consumers.multiplicities[leaf] != 1) { return None; }
+                    if kind == AstExpressionNodeLeaf() {
+                        let leaf_name: String = surfaces.expression_graph.arena.node_texts[leaf];
+                        if !SemanticClosedIntLambdaUseIdentifier(leaf_name) { return None; }
+                        if leaf_name == UnwrapOption(name) {
+                            let resolved: Int = SemanticAstScopedLocalBindingRowForGraphLeaf(
+                                artifact, locals, inferred, caller, owner, surfaces.expression_graph, leaf);
+                            let edge: Option<Int> = SemanticClosedIntLambdaImmediateCallFromGraph(
+                                surfaces.expression_graph.arena.topology, consumers, leaf);
+                            if resolved != binding_row || !IsSome(edge) { return None; }
+                            let e: Int = UnwrapOption(edge);
+                            ArrayPush(uses, SemanticClosedIntLambdaUse(owner, slot % 3, leaf,
+                                consumers.first_rows[leaf], surfaces.expression_graph.arena.topology.right_children[e]));
+                        }
+                    }
+                    leaf = leaf + 1;
+                }
+            }
+            start = root + 1;
+        }
+        root = root + 1;
+    }
+    if ArrayLength(uses) == 0 { return None; }
+    return Some(SemanticClosedIntLambdaUseProof(SemanticClosedIntLambdaInitializerReceipt(
+        receipt.artifact_digest, caller, statement, receipt.lambda_root, receipt.formal_node, receipt.body_root), uses));
+}
+
+func SemanticClosedIntLambdaUsesFromArtifact(
+    artifact: AstTreeArtifact, statement: Int
+) -> Option<SemanticClosedIntLambdaUseProof> {
+    let claim: Option<SemanticClosedIntLambdaInitializerReceipt> =
+        SemanticClosedIntLambdaInitializerReceiptFromArtifact(artifact, statement);
+    if !IsSome(claim) { return None; }
+    let receipt: SemanticClosedIntLambdaInitializerReceipt = UnwrapOption(claim);
+    let block: Int = artifact.arena.parents[statement];
+    if block <= 0 || !SemanticClosedIntLambdaFlatBodyReady(artifact, receipt.caller_node_id, block) {
+        return None;
+    }
+    let signatures: SemanticAstFunctionSignatureFacts = SemanticAstFunctionSignatureFactsFromArtifact(artifact);
+    let locals: SemanticAstLocalBindingFacts = SemanticAstLocalBindingFactsFromArtifact(artifact, signatures);
+    let surfaces: SemanticAstExpressionSurfaceFacts = SemanticAstExpressionSurfaceFactsFromTypedArtifact(artifact);
+    return SemanticClosedIntLambdaCollectUses(artifact, receipt, locals, surfaces);
+}

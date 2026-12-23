@@ -1,0 +1,10 @@
+import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
+import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
+func DirectMirScalarProgramLlvmIntegerCastExpressionAt(
+    kind: Int, result: String, left: String
+) -> DirectMirScalarProgramLlvmStringExpression {
+    if kind == DirectMirScalarProgramExprTypeNameLong() || kind == DirectMirScalarProgramExprTypeNameInt() { return DirectMirScalarProgramLlvmStringExpression(true, true, "", ""); }
+    if kind == DirectMirScalarProgramExprCastIntToLong() { return DirectMirScalarProgramLlvmStringExpression(true, true, "", left); }
+    if kind != DirectMirScalarProgramExprCastLongToInt() { return DirectMirScalarProgramLlvmStringExpressionMissing(); }
+    return DirectMirScalarProgramLlvmStringExpression(true, left != "", "  " + result + ".narrow = trunc i64 " + left + " to i32\n  " + result + " = sext i32 " + result + ".narrow to i64\n", result);
+}

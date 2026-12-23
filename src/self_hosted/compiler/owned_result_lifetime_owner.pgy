@@ -1,5 +1,7 @@
 // One release recipe for each call result across all of its return edges.
 import "owned_storage_result_recipe_owner.pgy";
+import "owned_readonly_string_alias_return_owner.pgy";
+import "owned_readonly_string_alias_consumer_owner.pgy";
 
 struct DirectMirOwnedResultLifetimes {
     let fresh: Array<Bool>;
@@ -93,10 +95,12 @@ func DirectMirOwnedResultLifetimesFromPlan(
     // allocation remain unknown; no recursion budget grants ownership.
     var fresh_returns: Array<Bool> = [];
     var result_recipes: Array<Int> = [];
+    var local_alias_cloned: Array<Bool> = [];
     var routine: Int = 0;
     var graph: Int = -1;
     while routine < ArrayLength(plan.routines.return_types) {
-        ArrayPush(fresh_returns, false); ArrayPush(result_recipes, -1); routine = routine + 1;
+        ArrayPush(fresh_returns, false); ArrayPush(result_recipes, -1);
+        ArrayPush(local_alias_cloned, false); routine = routine + 1;
     }
     var cloned_string_recipe: Int = -1;
     if DirectMirOwnedStorageResultCloneReached(return_clones) {
@@ -145,6 +149,7 @@ func DirectMirOwnedResultLifetimesFromPlan(
                 var has_owned: Bool = false;
                 var has_borrowed: Bool = false;
                 var lends_formal: Bool = false;
+                var local_alias_lends: Bool = false;
                 var normalized_recipe: Int = -1;
                 var borrowed_graphs: Array<Int> = [];
                 var block: Int = plan.routines.block_starts[routine];
@@ -161,6 +166,10 @@ func DirectMirOwnedResultLifetimesFromPlan(
                                 result_parameter_ordinals, moved_formals, routine, root, true, 0,
                                 frames, return_origins, release);
                         }
+                        var alias_origin: Int = 0;
+                        if candidate < 0 {
+                            alias_origin = DirectMirOwnedReadonlyStringAliasReturnOrigin(plan, routine, block, graph);
+                        }
                         if candidate >= 0 {
                             if has_owned && !DirectMirOwnedStorageReleaseEqual(
                                     release, normalized_recipe, candidate) {
@@ -171,12 +180,14 @@ func DirectMirOwnedResultLifetimesFromPlan(
                             }
                         } else if plan.program.expressions.node_types[root] == CompilerAbiLayoutStringTypeName() &&
                             (plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprParameter() ||
-                             plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprStringLiteral()) {
+                             plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprStringLiteral() ||
+                             alias_origin > 0) {
                             has_borrowed = true;
+                            if alias_origin == 2 { local_alias_lends = true; }
                             ArrayPush(borrowed_graphs, graph);
-                            if plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprParameter() &&
-                                DirectMirOwnedReadonlyStringFormal(plan, routine,
-                                    plan.program.expressions.node_parameter_ordinals[root]) { lends_formal = true; }
+                            if alias_origin == 2 || (plan.program.expressions.node_kinds[root] ==
+                                DirectMirScalarProgramExprParameter() && DirectMirOwnedReadonlyStringFormal(plan, routine,
+                                    plan.program.expressions.node_parameter_ordinals[root])) { lends_formal = true; }
                         } else {
                             eligible = false;
                         }
@@ -199,6 +210,7 @@ func DirectMirOwnedResultLifetimesFromPlan(
                 if eligible && has_owned && has_borrowed {
                     fresh_returns[routine] = true;
                     result_recipes[routine] = normalized_recipe;
+                    local_alias_cloned[routine] = local_alias_lends;
                     var row: Int = 0;
                     while row < ArrayLength(borrowed_graphs) {
                         return_clones[borrowed_graphs[row]] = true;
@@ -225,6 +237,9 @@ func DirectMirOwnedResultLifetimesFromPlan(
             }
         }
         routine = routine + 1;
+    }
+    if !DirectMirOwnedReadonlyAliasMutableContextReady(plan, local_alias_cloned) {
+        Die("direct MIR readonly String alias may escape through mutable String call");
     }
     let lending: Int = DirectMirOwnedReadonlyStringLoanReturn(plan, fresh_returns);
     if lending >= 0 {
@@ -267,7 +282,8 @@ func DirectMirOwnedReadonlyStringLoanReturn(
         while lends && block < end {
             let graph: Int = plan.program.block_return_expression_rows[block];
             if graph >= 0 && plan.program.expressions.node_kinds[plan.program.expressions.graph_roots[graph]] !=
-                    DirectMirScalarProgramExprStringLiteral() { return routine; }
+                    DirectMirScalarProgramExprStringLiteral() &&
+                    DirectMirOwnedReadonlyStringAliasReturnOrigin(plan, routine, block, graph) != 1 { return routine; }
             block = block + 1;
         }
         routine = routine + 1;

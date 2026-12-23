@@ -58,7 +58,7 @@ func SelfMirAppendRoutine(facts: SelfMirProgramFacts, analysis: SemanticAstArtif
         facts.routines.names, analysis.signatures.names[signature_index]
     );
     let receiver: SelfMirRoutineReceiverFact = SelfMirRoutineReceiverForOwner(
-        facts.declarations, analysis.signatures.owner_names[signature_index]
+        facts.declarations, analysis.signatures.owner_names[signature_index], analysis.signatures.names[signature_index], function_node_id
     );
     if !receiver.ok {
         return SelfMirProgramFactsError(

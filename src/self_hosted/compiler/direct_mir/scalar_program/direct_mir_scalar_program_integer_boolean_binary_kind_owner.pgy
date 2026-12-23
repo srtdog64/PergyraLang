@@ -1,0 +1,64 @@
+// Final integer/Long and Bool operator projection after other source kinds.
+import "direct_mir_scalar_program_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_expression_kind_fact_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_expression_base_owner.pgy";
+
+func DirectMirScalarProgramIntegerBooleanBinaryKindFact(
+    source_kind: Int, left_type: String, right_type: String, arity: Int
+) -> DirectMirScalarProgramExpressionKindFact {
+    let invalid: DirectMirScalarProgramExpressionKindFact = DirectMirScalarProgramExpressionKindFactInvalid();
+    if arity != 2 { return invalid; }
+    let ints: Bool = left_type == CompilerAbiLayoutIntTypeName() &&
+        right_type == CompilerAbiLayoutIntTypeName();
+    let longs: Bool = left_type == CompilerAbiLayoutLongTypeName() &&
+        right_type == CompilerAbiLayoutLongTypeName();
+    let bools: Bool = left_type == CompilerAbiLayoutBoolTypeName() &&
+        right_type == CompilerAbiLayoutBoolTypeName();
+    if source_kind == AstExpressionNodeModulo() && ints {
+        return DirectMirScalarProgramExpressionKindFact(
+            true, DirectMirScalarProgramExprModuloInt(),
+            CompilerAbiLayoutIntTypeName(), "");
+    }
+    if source_kind == AstExpressionNodeModulo() && longs {
+        return DirectMirScalarProgramExpressionKindFact(
+            true, DirectMirScalarProgramExprModuloLong(),
+            CompilerAbiLayoutLongTypeName(), "");
+    }
+    if source_kind == AstExpressionNodeAdd() && ints {
+        return DirectMirScalarProgramExpressionKindFact(
+            true, DirectMirScalarProgramExprAddInt(),
+            CompilerAbiLayoutIntTypeName(), "");
+    }
+    if source_kind == AstExpressionNodeAdd() && left_type == CompilerAbiLayoutDurationTypeName() && right_type == left_type {
+        return DirectMirScalarProgramExpressionKindFact(true, DirectMirScalarProgramExprAddLong(), CompilerAbiLayoutDurationTypeName(), "");
+    }
+    if source_kind == AstExpressionNodeAdd() && longs {
+        return DirectMirScalarProgramExpressionKindFact(
+            true, DirectMirScalarProgramExprAddLong(),
+            CompilerAbiLayoutLongTypeName(), "");
+    }
+    if source_kind == AstExpressionNodeDivide() && longs {
+        return DirectMirScalarProgramExpressionKindFact(
+            true, DirectMirScalarProgramExprDivideLong(),
+            CompilerAbiLayoutLongTypeName(), "");
+    }
+    if source_kind == AstExpressionNodeSubtract() && ints { return DirectMirScalarProgramExpressionKindFact(true, DirectMirScalarProgramExprSubtractInt(), CompilerAbiLayoutIntTypeName(), ""); }
+    if source_kind == AstExpressionNodeSubtract() && longs {
+        return DirectMirScalarProgramExpressionKindFact(
+            true, DirectMirScalarProgramExprSubtractLong(), CompilerAbiLayoutLongTypeName(), "");
+    }
+    if source_kind == AstExpressionNodeMultiply() && ints { return DirectMirScalarProgramExpressionKindFact(true, DirectMirScalarProgramExprMultiplyInt(), CompilerAbiLayoutIntTypeName(), ""); }
+    if source_kind == AstExpressionNodeMultiply() && longs { return DirectMirScalarProgramExpressionKindFact(true, DirectMirScalarProgramExprMultiplyLong(), CompilerAbiLayoutLongTypeName(), ""); }
+    if source_kind == AstExpressionNodeDivide() && ints { return DirectMirScalarProgramExpressionKindFact(true, DirectMirScalarProgramExprDivideInt(), CompilerAbiLayoutIntTypeName(), ""); }
+    if source_kind == AstExpressionNodeLogicalAnd() && bools {
+        return DirectMirScalarProgramExpressionKindFact(
+            true, DirectMirScalarProgramExprLogicalAnd(),
+            CompilerAbiLayoutBoolTypeName(), "");
+    }
+    if source_kind == AstExpressionNodeLogicalOr() && bools {
+        return DirectMirScalarProgramExpressionKindFact(
+            true, DirectMirScalarProgramExprLogicalOr(),
+            CompilerAbiLayoutBoolTypeName(), "");
+    }
+    return invalid;
+}

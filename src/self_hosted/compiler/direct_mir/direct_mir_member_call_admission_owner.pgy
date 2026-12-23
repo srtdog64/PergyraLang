@@ -1,11 +1,12 @@
 // Resolve one carried method SyntaxNodeId, then prepend its typed receiver.
-// Value receivers join the passive-record declaration row; mutable receivers
-// join the identity-cell row. Selector spelling confirms an owned target but
+// Value receivers join the passive-record or payload-free enum declaration
+// row; mutable receivers join the identity-cell row. Selector spelling confirms an owned target but
 // never selects the routine.
 import "scalar_program/direct_mir_scalar_program_callable_inventory_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_builtin_argument_chain_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_direct_call_fact_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_logical_record_fact_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_payload_free_enum_fact_owner.pgy";
 
 func DirectMirMemberCallFromGraph(
     ref sequence: MirExpressionGraphSequence, call: Int,
@@ -13,6 +14,7 @@ func DirectMirMemberCallFromGraph(
     arguments: Array<Int>,
     ref callables: DirectMirScalarCfgProgramCallableInventory,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
+    ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
     ref routine_instances: DirectMirRoutineInstanceInventory
 ) -> DirectMirScalarProgramDirectCallFact {
     let invalid: DirectMirScalarProgramDirectCallFact =
@@ -56,9 +58,19 @@ func DirectMirMemberCallFromGraph(
     if signature.receiver_carriage == CallableReceiverCarriageValue() {
         let record: Int = DirectMirScalarProgramLogicalRecordRow(
             logical_record, signature.receiver_type);
-        if record < 0 || logical_record.declaration_rows[record] !=
-                signature.receiver_owner_row {
-            return invalid;
+        if record >= 0 {
+            if logical_record.declaration_rows[record] != signature.receiver_owner_row { return invalid; }
+        } else {
+            // Only the producer's bounded scalar enum method shape is covered.
+            // Match the declaration index, not merely its textual receiver.
+            let enum_row: Int = DirectMirScalarProgramPayloadFreeEnumRow(payload_free_enum, signature.receiver_type);
+            if enum_row < 0 || payload_free_enum.declaration_rows[enum_row] != signature.receiver_owner_row ||
+                signature.param_count != 1 || signature.source_parameter_offset != 0 ||
+                signature.return_type != CompilerAbiLayoutIntTypeName() ||
+                !DirectMirScalarProgramPayloadFreeEnumParameterReady(signature, 0, payload_free_enum) ||
+                signature.parameters.carriages[0] != "value" {
+                return invalid;
+            }
         }
     } else if signature.receiver_carriage ==
             CallableReceiverCarriageMutableIdentity() {

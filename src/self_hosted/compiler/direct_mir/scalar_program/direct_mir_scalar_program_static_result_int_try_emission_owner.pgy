@@ -1,0 +1,43 @@
+// Existing Result<Int> ABI; the Err leaf is static and the exact aggregate
+// crosses the early exit unchanged. No error copy, drop, or conversion.
+import "direct_mir_scalar_program_static_result_int_try_policy_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_region_scope_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_local_emission_owner.pgy";
+import "direct_mir_scalar_program_c_result_owner.pgy";
+import "direct_mir_scalar_program_llvm_expression_owner.pgy";
+
+func DirectMirStaticResultIntTryCRender(ref plan: DirectMirScalarCfgGraphPlan,
+    routine: Int, result: Int, operand: String, temporary: String) -> String {
+    let ty: String = CompilerAbiLayoutResultIntTypeName();
+    let present: Option<String> = DirectMirScalarProgramCScalarResultExpression(
+        DirectMirScalarProgramExprIsOkInt(), CompilerAbiLayoutBoolTypeName(), ty, temporary, "");
+    let value: Option<String> = DirectMirScalarProgramCScalarResultExpression(
+        DirectMirScalarProgramExprUnwrapResultInt(), CompilerAbiLayoutIntTypeName(), ty, temporary, "");
+    if !IsSome(present) || !IsSome(value) { Die("direct MIR scalar C Result<Int> try ABI is invalid"); }
+    return "    " + DirectMirScalarResultAbiCTypeName(ty) + " " + temporary + " = " + operand + ";\n" +
+        "    if (!" + UnwrapOption(present) + ") {\n" +
+        DirectMirScalarCfgRegionExitCleanup(plan, routine, false) + "        return " + temporary + ";\n    }\n" +
+        "    " + DirectMirScalarCfgCLocal(plan, result) + " = " + UnwrapOption(value) + ";\n";
+}
+
+func DirectMirStaticResultIntTryLlvmRender(ref plan: DirectMirScalarCfgGraphPlan,
+    routine: Int, result: Int, ref operand: DirectMirScalarProgramLlvmExpression,
+    suffix: String, present_name: String, ref target: CompilerTargetProjectionFact) -> String {
+    let projection: DirectMirScalarResultAbiProjection =
+        DirectMirScalarResultAbiProjectionFromFact(plan.program.result_abi.result_int, target);
+    if !DirectMirScalarResultAbiProjectionReadyFor(projection, CompilerTargetCpuLlvmProjection()) {
+        Die("direct MIR scalar LLVM Result<Int> try ABI is invalid");
+    }
+    let t: String = DirectMirScalarResultAbiLlvmTypeName(CompilerAbiLayoutResultIntTypeName());
+    let tag: String = "%pgy.try.tag." + suffix;
+    let raw: String = "%pgy.try.raw." + suffix;
+    let wide: String = "%pgy.try.payload." + suffix;
+    return operand.instructions + "  " + tag + " = extractvalue " + t + " " + operand.value + ", " +
+        ToString(projection.tag_index) + "\n  " + present_name + " = icmp eq i32 " + tag + ", " + plan.program.result_abi.result_int.ok_tag + "\n" +
+        "  br i1 " + present_name + ", label %pgy.try.ok." + suffix + ", label %pgy.try.err." + suffix + "\n" +
+        "pgy.try.err." + suffix + ":\n" + DirectMirScalarCfgRegionExitCleanup(plan, routine, true) +
+        "  ret " + t + " " + operand.value + "\npgy.try.ok." + suffix + ":\n" +
+        "  " + raw + " = extractvalue " + t + " " + operand.value + ", " + ToString(projection.ok_index) +
+        "\n  " + wide + " = sext i32 " + raw + " to i64\n" +
+        "  store i64 " + wide + ", ptr %pgy.local." + ToString(plan.value_local_rows[result]) + ", align 8\n";
+}

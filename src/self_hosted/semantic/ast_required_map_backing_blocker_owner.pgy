@@ -1,0 +1,130 @@
+// Narrow source-only backing refusal. The earlier semantic owner carries
+// exact typed identity; no MIR projection, masks, names, or unknown refusal.
+import "private_backing/stage_f_source_map_required_backing_owner.pgy";
+
+func SemanticRequiredMapBlock(ref artifact: AstTreeArtifact,
+    ref facts: StageFSourceClosureVerifiedFacts, routine: Int, children: Int) -> Int {
+    if !StageFSourceClosureRuntimeRoutineReady(artifact, facts.analysis.signatures, routine) { return -1; }
+    let signature: Option<Int> = SemanticAstFunctionSignatureIndexForNode(facts.analysis.signatures, routine);
+    if !IsSome(signature) { return -1; }
+    let body: Option<Int> = SemanticAstBodyFlowBlockChild(artifact,
+        facts.analysis.signatures.action_contracts.body_node_ids[UnwrapOption(signature)]);
+    if !IsSome(body) || artifact.arena.child_counts[UnwrapOption(body)] != children { return -1; }
+    return UnwrapOption(body);
+}
+func SemanticRequiredMapCallCount(ref closure: StageFSourceCallClosureReceipt, routine: Int) -> Int {
+    var count: Int = 0; var row: Int = 0;
+    while row < ArrayLength(closure.calls) {
+        if closure.calls[row].routine_id == routine { count = count + 1; }
+        row = row + 1;
+    }
+    return count;
+}
+func SemanticRequiredMapReturnSame(ref artifact: AstTreeArtifact, ref facts: StageFSourceClosureVerifiedFacts,
+    routine: Int, statement: Int, declaration: Int) -> Bool {
+    let root: Option<Int> = SemanticAstExpressionGraphRootForNode(facts.analysis.expression_surfaces, statement, AstExpressionLaneAtom());
+    return statement > 0 && StageFSourceMapCheckedStatement(artifact, facts, statement, TypedAstKindValueReturnStmtTag()) &&
+        IsSome(root) && StageFSourceMapActualIdentity(artifact, facts, routine, statement,
+            UnwrapOption(root), "HashMap<String, Int>") == declaration;
+}
+func SemanticRequiredMapZeroHelper(ref artifact: AstTreeArtifact, ref facts: StageFSourceClosureVerifiedFacts,
+    ref effects: StageFSourceMapEffectReceipt, helper: Int) -> Bool {
+    let signature: Option<Int> = SemanticAstFunctionSignatureIndexForNode(facts.analysis.signatures, helper);
+    if !IsSome(signature) { return false; }
+    let at: Int = UnwrapOption(signature);
+    if facts.analysis.signatures.param_counts[at] != 0 || facts.analysis.signatures.return_types[at] != "HashMap<String, Int>" ||
+        SemanticRequiredMapCallCount(effects.closure, helper) != 1 { return false; }
+    let block: Int = SemanticRequiredMapBlock(artifact, facts, helper, 2);
+    if block < 0 { return false; }
+    let first: Int = StageFSourceMapNoStoreChild(artifact, block, 0, TypedAstKindLetStmtTag());
+    let returned: Int = StageFSourceMapNoStoreChild(artifact, block, 1, TypedAstKindValueReturnStmtTag());
+    let birth: Int = StageFSourceMapNoStoreCallAt(effects, helper, first, 1);
+    if first <= 0 || birth < 0 || !StageFSourceMapNoStoreWholeCall(facts, effects, birth, AstExpressionLaneValue()) ||
+        effects.effects[birth].receiver_declaration != first || effects.effects[birth].first_rebind > 0 ||
+        !SemanticRequiredMapReturnSame(artifact, facts, helper, returned, first) { return false; }
+    let rebind: Option<StageFPrivateMapRebindReceipt> = StageFPrivateMapRebindReceiptIssue(artifact, facts, first);
+    if !IsSome(rebind) { return false; }
+    let witness: StageFPrivateMapRebindReceipt = UnwrapOption(rebind);
+    return witness.assignment_count == 0 && witness.rebind_count == 0;
+}
+
+// Native contained-map mutation requires the original fresh receiver
+// generation. This is the exact one rebind / whole zero-arg helper slice,
+// not all map assignments or even all open-effect class 3.
+func SemanticRequiredMapRebindBlocker(ref artifact: AstTreeArtifact, ref facts: StageFSourceClosureVerifiedFacts,
+    ref effects: StageFSourceMapEffectReceipt, builder: Int) -> Bool {
+    if ArrayLength(effects.closure.routine_ids) != 4 || SemanticRequiredMapCallCount(effects.closure, builder) != 3 { return false; }
+    let block: Int = SemanticRequiredMapBlock(artifact, facts, builder, 4);
+    if block < 0 { return false; }
+    let first: Int = StageFSourceMapNoStoreChild(artifact, block, 0, TypedAstKindLetStmtTag());
+    let assignment: Int = StageFSourceMapNoStoreChild(artifact, block, 1, TypedAstKindAssignStmtTag());
+    let mutation: Int = StageFSourceMapNoStoreChild(artifact, block, 2, TypedAstKindBareCallStmtTag());
+    let returned: Int = StageFSourceMapNoStoreChild(artifact, block, 3, TypedAstKindValueReturnStmtTag());
+    if first <= 0 || assignment <= 0 || mutation <= 0 || returned <= 0 { return false; }
+    let birth: Int = StageFSourceMapNoStoreCallAt(effects, builder, first, 1);
+    let change: Int = StageFSourceMapNoStoreCallAt(effects, builder, assignment, 7);
+    let store: Int = StageFSourceMapNoStoreCallAt(effects, builder, mutation, 3);
+    if birth < 0 || change < 0 || store < 0 ||
+        !StageFSourceMapNoStoreWholeCall(facts, effects, birth, AstExpressionLaneValue()) ||
+        !StageFSourceMapNoStoreWholeCall(facts, effects, change, AstExpressionLaneValue()) ||
+        !StageFSourceMapNoStoreWholeCall(facts, effects, store, AstExpressionLaneAtom()) ||
+        effects.effects[birth].receiver_declaration != first || effects.effects[birth].first_rebind != assignment ||
+        effects.effects[store].receiver_declaration != first || effects.effects[store].first_rebind != assignment ||
+        effects.effects[store].key_source != 0 || effects.closure.calls[change].argument_count != 0 ||
+        effects.closure.calls[change].edge_kind != 1 ||
+        !SemanticRequiredMapReturnSame(artifact, facts, builder, returned, first) { return false; }
+    let rebind: Option<StageFPrivateMapRebindReceipt> = StageFPrivateMapRebindReceiptIssue(artifact, facts, first);
+    if !IsSome(rebind) { return false; }
+    let witness: StageFPrivateMapRebindReceipt = UnwrapOption(rebind);
+    if witness.assignment_count != 1 || witness.rebind_count != 1 || witness.first_rebind_id != assignment { return false; }
+    var matches: Int = 0; var row: Int = 0;
+    while row < ArrayLength(effects.closure.assignments) {
+        if effects.closure.assignments[row].routine_id == builder {
+            if effects.closure.assignments[row].source_id != assignment ||
+                effects.closure.assignments[row].target_root != witness.first_rebind_target ||
+                effects.closure.assignments[row].value_root != effects.closure.calls[change].root_end { return false; }
+            matches = matches + 1;
+        }
+        row = row + 1;
+    }
+    let helper: Int = effects.closure.calls[change].target_id;
+    return matches == 1 && helper == effects.closure.routine_ids[3] &&
+        SemanticRequiredMapZeroHelper(artifact, facts, effects, helper);
+}
+
+// A declared foreign call is an OPEN premise, not actual retention evidence.
+// The exact same String-local occurrence must feed the later MapSet.
+func SemanticRequiredMapForeignBlocker(ref artifact: AstTreeArtifact, ref facts: StageFSourceClosureVerifiedFacts,
+    ref effects: StageFSourceMapEffectReceipt, builder: Int) -> Bool {
+    if ArrayLength(effects.closure.routine_ids) != 3 || SemanticRequiredMapCallCount(effects.closure, builder) != 4 { return false; }
+    let block: Int = SemanticRequiredMapBlock(artifact, facts, builder, 5);
+    if block < 0 { return false; }
+    let first: Int = StageFSourceMapNoStoreChild(artifact, block, 0, TypedAstKindLetStmtTag());
+    let key_local: Int = StageFSourceMapNoStoreChild(artifact, block, 1, TypedAstKindLetStmtTag());
+    let external: Int = StageFSourceMapNoStoreChild(artifact, block, 2, TypedAstKindBareCallStmtTag());
+    let mutation: Int = StageFSourceMapNoStoreChild(artifact, block, 3, TypedAstKindBareCallStmtTag());
+    let returned: Int = StageFSourceMapNoStoreChild(artifact, block, 4, TypedAstKindValueReturnStmtTag());
+    if first <= 0 || key_local <= 0 || external <= 0 || mutation <= 0 || returned <= 0 { return false; }
+    let birth: Int = StageFSourceMapNoStoreCallAt(effects, builder, first, 1);
+    let copy: Int = StageFSourceMapNoStoreCallAt(effects, builder, key_local, 5);
+    let foreign_call: Int = StageFSourceMapNoStoreCallAt(effects, builder, external, 6);
+    let store: Int = StageFSourceMapNoStoreCallAt(effects, builder, mutation, 2);
+    if birth < 0 || copy < 0 || foreign_call < 0 || store < 0 ||
+        !StageFSourceMapNoStoreWholeCall(facts, effects, birth, AstExpressionLaneValue()) ||
+        !StageFSourceMapNoStoreWholeCall(facts, effects, copy, AstExpressionLaneValue()) ||
+        !StageFSourceMapNoStoreWholeCall(facts, effects, foreign_call, AstExpressionLaneAtom()) ||
+        !StageFSourceMapNoStoreWholeCall(facts, effects, store, AstExpressionLaneAtom()) ||
+        effects.effects[birth].receiver_declaration != first || effects.effects[birth].first_rebind > 0 ||
+        effects.effects[foreign_call].key_source != key_local ||
+        effects.effects[store].receiver_declaration != first || effects.effects[store].key_source != key_local ||
+        !SemanticRequiredMapReturnSame(artifact, facts, builder, returned, first) { return false; }
+    let rebind: Option<StageFPrivateMapRebindReceipt> = StageFPrivateMapRebindReceiptIssue(artifact, facts, first);
+    let foreign: Option<StageFForeignStringCallReceipt> = StageFForeignStringCallReceiptIssue(artifact, facts, external);
+    if !IsSome(rebind) || !IsSome(foreign) { return false; }
+    let rebind_fact: StageFPrivateMapRebindReceipt = UnwrapOption(rebind);
+    let external_fact: StageFForeignStringCallReceipt = UnwrapOption(foreign);
+    return rebind_fact.assignment_count == 0 && rebind_fact.rebind_count == 0 &&
+        external_fact.routine_id == builder && external_fact.local_id == key_local &&
+        external_fact.parameter_mode == 0 && external_fact.callable_id == effects.closure.calls[foreign_call].target_id &&
+        external_fact.call == effects.closure.calls[foreign_call].call_node;
+}

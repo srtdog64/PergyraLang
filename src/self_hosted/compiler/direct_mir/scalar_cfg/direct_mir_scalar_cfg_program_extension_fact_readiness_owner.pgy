@@ -57,6 +57,7 @@ func DirectMirScalarCfgProgramExtensionFactReadinessCode(ref fact: DirectMirScal
                 fact.option_string_abi, fact.expressions) &&
             DirectMirScalarProgramOptionBoolAbiReadyForExpressions(
                 fact.option_bool_abi, fact.expressions) &&
+            DirectMirScalarProgramOptionLongAbiReadyForExpressions(fact.option_long_abi, fact.expressions) &&
             DirectMirScalarProgramLogicalRecordReadyForExpressions(
                 fact.logical_record, fact.expressions) &&
             DirectMirScalarProgramLogicalRecordOptionIntAbiReady(
@@ -128,6 +129,7 @@ func DirectMirScalarCfgProgramExtensionFactReadinessCode(ref fact: DirectMirScal
             fact.option_string_abi, fact.expressions) { return 9; }
     if !DirectMirScalarProgramOptionBoolAbiReadyForExpressions(
             fact.option_bool_abi, fact.expressions) { return 10; }
+    if !DirectMirScalarProgramOptionLongAbiReadyForExpressions(fact.option_long_abi, fact.expressions) { return 10; }
     if !DirectMirScalarProgramLogicalRecordReadyForExpressions(
             fact.logical_record, fact.expressions) { return 12; }
     if !DirectMirScalarProgramLogicalRecordOptionIntAbiReady(

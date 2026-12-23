@@ -8,6 +8,7 @@ import "../compiler/runtime_call_abi_structured_fact_owner.pgy";
 import "../compiler/runtime_value_call_abi_owner.pgy";
 import "../semantic/ast_expression/ast_expression_graph_node_view_owner.pgy";
 import "routine_build_fact_owner.pgy";
+import "../semantic/slot_claim_explicit_type_owner.pgy";
 
 struct SelfMirExpressionRuntimeAbiProjection {
     ok: Bool;
@@ -162,6 +163,13 @@ func SelfMirExpressionRuntimeAbiProjectionFromGraph(
                     expected_kind = 2;
                 }
                 var type_name: String = expected_type;
+                if target_name == "ClaimSlot" {
+                    let claim: SemanticCallSpineView = SemanticCallSpineViewFromGraph(view.graph, node);
+                    if !SemanticSlotClaimExplicitTypeReady(claim, type_name) {
+                        return SelfMirExpressionRuntimeAbiProjection(false,
+                            "MIR Slot explicit claim type is inconsistent", type_names, operations);
+                    }
+                }
                 if operation != "Claim" {
                     let receiver_opt: Option<Int> =
                         SelfMirExpressionRuntimeAbiReceiverNode(

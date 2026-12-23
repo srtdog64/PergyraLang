@@ -1,0 +1,23 @@
+// Shared admission of local parameter storage carriage. Callers already prove
+// the exact routine/local span and nonnegative ordinal before using this fact;
+// target-specific diagnostics and emitted storage remain with each backend.
+import "direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "../direct_mir_identity_cell_call_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_owned_direct_parameter_type_policy_owner.pgy";
+
+func DirectMirScalarCfgLocalParameterCarriageReady(
+    ref plan: DirectMirScalarCfgGraphPlan, row: Int, routine: Int,
+    parameter_ordinal: Int, carriage: String, hashmap_ready: Bool
+) -> Bool {
+    let owned_parameter: Bool = carriage == "owner-handle" &&
+        DirectMirScalarProgramOwnedDirectParameterTypeReadyWithReferencedEnum(
+            plan.program.logical_record, plan.program.referenced_enum,
+            plan.local_types[row]);
+    let readonly_hashmap: Bool = carriage == "readonly-ref" && hashmap_ready;
+    let identity_parameter: Bool = carriage == "mutable-identity" &&
+        DirectMirIdentityCellCallParameterReady(plan, routine, parameter_ordinal) &&
+        plan.local_types[row] == plan.routines.parameter_types[
+            plan.routines.parameter_starts[routine] + parameter_ordinal];
+    return !(carriage != "value" && carriage != "value-result" &&
+        !owned_parameter && !readonly_hashmap && !identity_parameter);
+}

@@ -1,0 +1,111 @@
+// Refusal-only retained payload proof: a literal and an independently
+// allocated String in one returned Array do not have the all-permanent
+// element proof required by a direct Some(index) return. No clone or
+// lifetime permission is derived from this narrow negative relation.
+import "../ast_declared_runtime_call_identity_owner.pgy";
+import "../ast_body_flow_calculus_owner.pgy";
+import "../ast_owned_string_fresh_expression_owner.pgy";
+import "../ast_expression/ast_expression_graph_array_literal_owner.pgy";
+import "ast_collection_definition_fact_owner.pgy";
+import "ast_collection_exclusive_compiler_clone_owner.pgy";
+
+func SemanticAstCollectionMixedReturnedLiteralAt(ref artifact: AstTreeArtifact,
+    ref signatures: SemanticAstFunctionSignatureFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    root: Int, ref compiler_clone_nodes: Array<Int>) -> Bool {
+    if root < 0 || SemanticAstCollectionExclusiveCompilerCloneNodeSelected(compiler_clone_nodes, root) { return false; }
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, root);
+    if !call.ok || call.call_node != root || ArrayLength(call.argument_nodes) != 0 ||
+        ArrayLength(call.generic_actual_type_names) != 0 { return false; }
+    let target: Option<Int> = SemanticAstDeclaredRuntimeCallSignature(signatures, surfaces.expression_graph, call.call_node);
+    if !IsSome(target) { return false; }
+    let row: Int = UnwrapOption(target);
+    if signatures.return_types[row] != "Array<String>" || signatures.param_counts[row] != 0 ||
+        signatures.generic_counts[row] != 0 || row >= ArrayLength(signatures.action_contracts.body_node_ids) { return false; }
+    let function_id: Int = signatures.function_node_ids[row];
+    let body: Int = signatures.action_contracts.body_node_ids[row];
+    if !TypedAstArenaNodeKindIs(artifact.arena, body, TypedAstKindBodyTag()) || artifact.arena.child_counts[body] != 1 { return false; }
+    let block: Option<Int> = TypedAstArenaChildAt(artifact.arena, body, 0);
+    if !IsSome(block) || !TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(block), TypedAstKindBlockTag()) ||
+        artifact.arena.child_counts[UnwrapOption(block)] != 2 { return false; }
+    let declared: Option<Int> = TypedAstArenaChildAt(artifact.arena, UnwrapOption(block), 0);
+    let returned: Option<Int> = TypedAstArenaChildAt(artifact.arena, UnwrapOption(block), 1);
+    if !IsSome(declared) || !IsSome(returned) || !TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(declared), TypedAstKindLetStmtTag()) ||
+        !TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(returned), TypedAstKindValueReturnStmtTag()) { return false; }
+    let returned_root: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, UnwrapOption(returned), AstExpressionLaneAtom());
+    let literal_root: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, UnwrapOption(declared), AstExpressionLaneValue());
+    if !IsSome(returned_root) || !IsSome(literal_root) ||
+        SemanticAstCollectionExclusiveCompilerCloneNodeSelected(compiler_clone_nodes, UnwrapOption(returned_root)) ||
+        SemanticAstCollectionExclusiveCompilerCloneNodeSelected(compiler_clone_nodes, UnwrapOption(literal_root)) { return false; }
+    let returned_local: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(artifact,
+        locals, inferred_types, function_id, UnwrapOption(returned), surfaces.expression_graph, UnwrapOption(returned_root));
+    if !returned_local.ok || returned_local.declaration_node_id != UnwrapOption(declared) ||
+        returned_local.binding_index != 0 || returned_local.type_name != "Array<String>" ||
+        locals.binding_kinds[returned_local.row] != SemanticAstLocalBindingKindNormal() { return false; }
+    let literal: SemanticArrayLiteralView = SemanticArrayLiteralViewFromGraph(surfaces.expression_graph, UnwrapOption(literal_root));
+    if !literal.ok || ArrayLength(literal.element_nodes) < 2 { return false; }
+    var literal_string: Bool = false; var allocated_string: Bool = false; var at: Int = 0;
+    while at < ArrayLength(literal.element_nodes) {
+        let element: Int = literal.element_nodes[at];
+        let kind: Option<Int> = SemanticExpressionGraphNodeKind(surfaces.expression_graph, element);
+        if !IsSome(kind) || SemanticAstCollectionExclusiveCompilerCloneNodeSelected(compiler_clone_nodes, element) { return false; }
+        if UnwrapOption(kind) == AstExpressionNodeStringLiteral() {
+            literal_string = true;
+        } else {
+            let allocation: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, element);
+            let start: Int = SemanticAstOwnedStringExpressionSourceStart(surfaces, function_id, UnwrapOption(declared), AstExpressionLaneValue(), element);
+            if !SemanticAstOwnedStringFreshConcatCallReady(surfaces, allocation, start, UnwrapOption(declared), AstExpressionLaneValue(), element) { return false; }
+            allocated_string = true;
+        }
+        at = at + 1;
+    }
+    return literal_string && allocated_string;
+}
+
+func SemanticAstCollectionRetainedMixedOptionElement(ref artifact: AstTreeArtifact,
+    ref signatures: SemanticAstFunctionSignatureFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref definitions: SemanticAstCollectionDefinitionFacts, ref current_definitions: Array<Int>,
+    ref compiler_clone_nodes: Array<Int>, ref body_termination: SemanticAstBodyTerminationFacts,
+    root_slot: Int, node: Int,
+    edge: SemanticCallArgumentEdgeView) -> Bool {
+    if !edge.ok || edge.ordinal != 0 || root_slot % 3 != AstExpressionLaneAtom() ||
+        surfaces.expression_graph.roots[root_slot] != node ||
+        !SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, edge.call_node, "Some") ||
+        SemanticAstCollectionExclusiveCompilerCloneNodeSelected(compiler_clone_nodes, edge.argument_node) { return false; }
+    let surface: Int = root_slot / 3;
+    let syntax: Int = surfaces.node_ids[surface];
+    let function_id: Int = surfaces.function_node_ids[surface];
+    if !TypedAstArenaNodeKindIs(artifact.arena, syntax, TypedAstKindValueReturnStmtTag()) ||
+        !SemanticAstBodyStatementReachable(artifact, signatures, body_termination, function_id, syntax) { return false; }
+    // Native's permanent-element candidate is one implicit-generic Some
+    // carrying the exact indexed expression, not an arbitrary overload.
+    let some: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, node);
+    if !some.ok || some.call_node != edge.call_node || ArrayLength(some.argument_nodes) != 1 ||
+        some.argument_nodes[0] != edge.argument_node || ArrayLength(some.generic_actual_type_names) != 0 { return false; }
+    let signature: Option<Int> = SemanticAstFunctionSignatureIndexForNode(signatures, function_id);
+    if !IsSome(signature) || signatures.return_types[UnwrapOption(signature)] != "Option<String>" { return false; }
+    let kind: Option<Int> = SemanticExpressionGraphNodeKind(surfaces.expression_graph, edge.argument_node);
+    if !IsSome(kind) || UnwrapOption(kind) != AstExpressionNodeIndex() { return false; }
+    let base: Option<Int> = SemanticExpressionGraphLeftChild(surfaces.expression_graph, edge.argument_node);
+    if !IsSome(base) { return false; }
+    let binding: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(artifact,
+        locals, inferred_types, function_id, syntax, surfaces.expression_graph, UnwrapOption(base));
+    if !binding.ok || binding.type_name != "Array<String>" || binding.row < 0 ||
+        binding.row >= ArrayLength(current_definitions) ||
+        binding.row >= ArrayLength(locals.binding_kinds) ||
+        locals.binding_kinds[binding.row] != SemanticAstLocalBindingKindNormal() ||
+        binding.binding_index != 0 { return false; }
+    // Native's permanent-element owner only records immutable local births.
+    // A mutable receiver instead follows the indexed-copy landing owner;
+    // refusing that use would reject even an otherwise unmodified var.
+    let write_mode: Option<Int> = TypedAstArenaLocalWriteMode(artifact.arena, binding.declaration_node_id);
+    if !IsSome(write_mode) || UnwrapOption(write_mode) != 0 { return false; }
+    let definition: Int = current_definitions[binding.row];
+    if definition < 0 || definition >= definitions.local_count || definition >= ArrayLength(definitions.binding_rows) ||
+        definition >= ArrayLength(definitions.syntax_ids) || definition >= ArrayLength(definitions.value_nodes) ||
+        definition >= ArrayLength(definitions.owned_result_function_syntax_ids) || definitions.binding_rows[definition] != binding.row ||
+        definitions.syntax_ids[definition] != binding.declaration_node_id || definitions.owned_result_function_syntax_ids[definition] != 0 { return false; }
+    return SemanticAstCollectionMixedReturnedLiteralAt(artifact, signatures, locals, inferred_types,
+        surfaces, definitions.value_nodes[definition], compiler_clone_nodes);
+}

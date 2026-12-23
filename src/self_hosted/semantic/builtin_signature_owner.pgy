@@ -189,6 +189,8 @@ func SemanticBuiltinSignatureRows() -> Array<String> {
         ArrayPush(rows, observability_rows[observability_index]);
         observability_index = observability_index + 1;
     }
+    // Append a new row without renumbering existing protocol/observability rows.
+    ArrayPush(rows, "IsNone^Bool^Option<Unknown>");
     return rows;
 }
 
@@ -416,7 +418,7 @@ func SemanticContextualBuiltinReturnTypeOpt(
     declared_type: Option<String>
 ) -> Option<String> {
     let built: SemanticContextualBuiltinType = SemanticContextualBuiltinTypeFor(name);
-    if !IsSome(declared_type) || built.arity == 0 || argument_count != 0 {
+    if !IsSome(declared_type) || built.arity == 0 || argument_count != 0 || (name == "ClaimSlot" && ArrayLength(explicit_type_names) == 0) {
         return None;
     }
     let shape: SemanticConstructedTypeNameFact =

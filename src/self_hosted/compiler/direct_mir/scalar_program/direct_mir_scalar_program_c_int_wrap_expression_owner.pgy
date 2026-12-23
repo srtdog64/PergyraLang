@@ -1,0 +1,45 @@
+// Signed Int operations wrap at 32 bits, independent of widened C carriers.
+// Preserve operand evaluation once and avoid signed overflow / unsigned-to-signed
+// out-of-range conversions in the generated C.
+import "direct_mir_scalar_program_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_expression_fact_owner.pgy";
+
+func DirectMirScalarProgramCIntWrapKind(kind: Int) -> Bool {
+    return kind == DirectMirScalarProgramExprAddInt() ||
+        kind == DirectMirScalarProgramExprSubtractInt() ||
+        kind == DirectMirScalarProgramExprMultiplyInt() ||
+        kind == DirectMirScalarProgramExprNegateInt();
+}
+
+func DirectMirScalarProgramCIntWrapPreamble(ref expressions: DirectMirScalarProgramExpressionSet) -> String {
+    var node: Int = 0;
+    while node < ArrayLength(expressions.node_kinds) {
+        if DirectMirScalarProgramCIntWrapKind(expressions.node_kinds[node]) {
+            return "static inline int32_t pgy_direct_i32_from_bits(uint32_t bits) { int64_t wide = (int64_t)bits; return (int32_t)(wide <= INT32_MAX ? wide : wide - INT64_C(4294967296)); }\n";
+        }
+        node = node + 1;
+    }
+    return "";
+}
+
+func DirectMirScalarProgramCIntWrapExpression(kind: Int, left: String, right: String) -> Option<String> {
+    var opcode: String = "";
+    if kind == DirectMirScalarProgramExprAddInt() { opcode = " + ";
+    } else if kind == DirectMirScalarProgramExprSubtractInt() { opcode = " - ";
+    } else if kind == DirectMirScalarProgramExprMultiplyInt() { opcode = " * ";
+    } else if kind == DirectMirScalarProgramExprNegateInt() {
+        if left == "" { Die("direct MIR scalar C Int negate operand is missing"); }
+        return Some("pgy_direct_i32_from_bits((uint32_t)(0ULL - (uint64_t)(uint32_t)(" + left + ")))");
+    } else { return None; }
+    if left == "" || right == "" { Die("direct MIR scalar C Int binary operand is missing"); }
+    return Some("pgy_direct_i32_from_bits((uint32_t)((uint64_t)(uint32_t)(" + left + ")" + opcode + "(uint64_t)(uint32_t)(" + right + ")))");
+}
+
+// Duration addition is physical i64 wrapping, preserving its distinct source
+// type. The Long rendering is deliberately unchanged by this narrow slice.
+func DirectMirScalarProgramCI64AddExpression(type_name: String, node: Int, left: String, right: String) -> String {
+    if type_name != CompilerAbiLayoutDurationTypeName() { return Concat("(", Concat(left, Concat(" + ", Concat(right, ")")))); }
+    let sum: String = "__pgy_duration_sum_" + ToString(node);
+    return "({ uint64_t " + sum + " = (uint64_t)(" + left + ") + (uint64_t)(" + right +
+        "); " + sum + " <= INT64_MAX ? (int64_t)" + sum + " : -1 - (int64_t)(UINT64_MAX - " + sum + "); })";
+}

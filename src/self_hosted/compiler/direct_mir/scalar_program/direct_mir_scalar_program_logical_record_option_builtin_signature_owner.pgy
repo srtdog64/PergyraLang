@@ -2,12 +2,18 @@
 
 import "direct_mir_scalar_program_logical_record_option_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_logical_record_fact_owner.pgy";
+import "direct_mir_scalar_program_physical_record_option_predicate_owner.pgy";
 
 func DirectMirScalarProgramLogicalRecordOptionBuiltinType(
     ref fact: DirectMirScalarProgramLogicalRecordFact,
     name: String, actual_types: Array<String>, expected_type: String
 ) -> String {
     var option_type: String = expected_type;
+    if name == "IsNone" {
+        if ArrayLength(actual_types) != 1 ||
+            !DirectMirPhysicalIntRecordOptionPredicateReady(fact, actual_types[0]) { return ""; }
+        return Concat("", actual_types[0]);
+    }
     if name == "Some" {
         if ArrayLength(actual_types) < 1 ||
             !DirectMirScalarProgramLogicalRecordTypeReady(
@@ -28,7 +34,7 @@ func DirectMirScalarProgramLogicalRecordOptionBuiltinReturnType(
     name: String, option_type: String
 ) -> String {
     if name == "Some" || name == "None" { return option_type; }
-    if name == "IsSome" { return CompilerAbiLayoutBoolTypeName(); }
+    if name == "IsSome" || name == "IsNone" { return CompilerAbiLayoutBoolTypeName(); }
     return DirectMirScalarProgramLogicalRecordOptionPayloadType(
         fact, option_type);
 }
@@ -47,6 +53,7 @@ func DirectMirScalarProgramLogicalRecordOptionBuiltinParameterTypes(
 func DirectMirScalarProgramLogicalRecordOptionBuiltinExpressionKind(
     name: String
 ) -> Int {
+    if name == "IsNone" { return DirectMirScalarProgramExprIsNonePhysicalRecord(); }
     if name == "Some" { return DirectMirScalarProgramExprSomeLogicalRecord(); }
     if name == "None" { return DirectMirScalarProgramExprNoneLogicalRecord(); }
     if name == "IsSome" {

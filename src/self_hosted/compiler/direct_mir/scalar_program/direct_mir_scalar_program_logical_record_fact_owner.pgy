@@ -619,6 +619,9 @@ func DirectMirScalarProgramLogicalRecordInstructionReady(
         if DirectMirIdentityCellRow(fact.identity_cells, capture.abi_type_name) >= 0 {
             return DirectMirInstructionHasNoPhysicalAbi(json, json_extent, capture, capture.abi_type_name);
         }
+        if IsOptionType(capture.abi_type_name) {
+            return DirectMirScalarProgramRecordOptionAbiInstructionMatches(fact.physical, DirectMirScalarProgramLogicalRecordRow(fact, DirectMirScalarProgramLogicalRecordOptionPayloadType(fact, capture.abi_type_name)), json, json_extent, capture);
+        }
         return true;
     }
     return DirectMirScalarProgramRecordAbiInstructionMatches(

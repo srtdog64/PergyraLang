@@ -251,7 +251,7 @@ func DirectMirScalarCfgProgramAppendRoutine(
                         logical_record, payload_free_enum, referenced_enum,
                         signature,
                         member_rebind, nested_indexed,
-                        indexed_assignment);
+                        indexed_assignment, admitted.domain_runtime_admission.declarations);
                 if !definition.valid {
                     if expression_failure.present {
                         refusal = DirectMirScalarCfgProgramExpressionAdmissionRefusal(
@@ -354,10 +354,9 @@ func DirectMirScalarCfgProgramAppendRoutine(
                     instruction_row = instruction_row + 1;
                     continue;
                 }
-                if !DirectMirScalarProgramReturnExpressionAbiReady(
-                        capture.expr0, capture.abi_type_name,
-                        signature.return_type, logical_record,
-                        referenced_enum) {
+                let scalar_widening_mode: Int = DirectMirScalarProgramReturnExpressionAdmissionMode(
+                    capture, signature, logical_record, referenced_enum);
+                if scalar_widening_mode < 0 {
                     refusal = DirectMirScalarCfgProgramRoutineAdmissionRefusal("return_abi", routine_ordinal, block, global_row, source); break;
                 }
                 let return_row_opt: Option<Int> =
@@ -368,7 +367,7 @@ func DirectMirScalarCfgProgramAppendRoutine(
                         local_offset, parameter_types, signature, callables,
                         routine_instances, routine_ordinal,
                         logical_record, payload_free_enum, referenced_enum, 0,
-                    signature.return_type, false);
+                    signature.return_type, false, scalar_widening_mode);
                 if !IsSome(return_row_opt) { refusal = DirectMirScalarCfgProgramExpressionAdmissionRefusal(global_row, source, expression_failure); break; }
                 return_row = UnwrapOption(return_row_opt);
             } else { refusal = DirectMirScalarCfgProgramRoutineAdmissionRefusal("instruction_kind", routine_ordinal, block, global_row, source); break; }

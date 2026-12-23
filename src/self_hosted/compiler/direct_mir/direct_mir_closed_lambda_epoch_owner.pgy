@@ -1,0 +1,138 @@
+// Geometry receipt for a private, single-lambda artifact edit. Not a splice,
+// graph rewrite, or source-semantic admission. Numeric node IDs are local to
+// their epoch; only this map may join old syntax identities to surviving rows.
+import "../../hir/ast_text_arena_projection_owner.pgy";
+
+struct DirectMirClosedLambdaEpochRows {
+    let source_digest: Int;
+    let projected_digest: Int;
+    let erased_statement: Int;
+    let synthetic_declaration: Int;
+    let old_to_new: Array<Int>;
+}
+
+func DirectMirClosedLambdaRemapAstRow(old_row: Int, erased: Int) -> Int {
+    if old_row == erased { return -1; }
+    if old_row > erased { return old_row - 1; }
+    return old_row;
+}
+
+func DirectMirClosedLambdaSiblingGeometryReady(
+    ref before: AstArena, ref after: AstArena, node: Int, mapped: Int,
+    erased: Int, synthetic: Int
+) -> Bool {
+    let children: Int = before.child_counts[node];
+    var expected: Int = children;
+    if before.parents[erased] == node { expected = children - 1; }
+    if node == 0 { expected = children + 1; }
+    if expected != after.child_counts[mapped] { return false; }
+    var ordinal: Int = 0;
+    var new_ordinal: Int = 0;
+    while ordinal < children {
+        let child: Option<Int> = TypedAstArenaChildAt(before, node, ordinal);
+        if !IsSome(child) { return false; }
+        let child_id: Int = UnwrapOption(child);
+        if child_id != erased {
+            let projected: Option<Int> = TypedAstArenaChildAt(after, mapped, new_ordinal);
+            if !IsSome(projected) || UnwrapOption(projected) != DirectMirClosedLambdaRemapAstRow(child_id, erased) {
+                return false;
+            }
+            new_ordinal = new_ordinal + 1;
+        }
+        ordinal = ordinal + 1;
+    }
+    if node == 0 {
+        let tail: Option<Int> = TypedAstArenaChildAt(after, mapped, new_ordinal);
+        return IsSome(tail) && UnwrapOption(tail) == synthetic;
+    }
+    return new_ordinal == expected;
+}
+
+// Existing declaration ordinals and module/name provenance must survive
+// compaction. The fresh synthetic declaration has the lambda caller's module.
+func DirectMirClosedLambdaDeclarationOriginsReady(
+    ref before: AstTreeArtifact, ref after: AstTreeArtifact, erased: Int, synthetic: Int
+) -> Bool {
+    let count: Int = ArrayLength(before.source_modules.declaration_node_ids);
+    if !before.source_modules.known || !after.source_modules.known ||
+        ArrayLength(after.source_modules.declaration_node_ids) != count + 1 ||
+        after.source_modules.declaration_node_ids[count] != synthetic { return false; }
+    var ordinal: Int = 0;
+    while ordinal < count {
+        let old: Int = before.source_modules.declaration_node_ids[ordinal];
+        let next: Int = after.source_modules.declaration_node_ids[ordinal];
+        let old_name: Option<String> = TypedAstArenaAtomText(before.arena, old);
+        let next_name: Option<String> = TypedAstArenaAtomText(after.arena, next);
+        if DirectMirClosedLambdaRemapAstRow(old, erased) != next ||
+            before.source_modules.module_paths[ordinal] != after.source_modules.module_paths[ordinal] ||
+            IsSome(old_name) != IsSome(next_name) { return false; }
+        if IsSome(old_name) && UnwrapOption(old_name) != UnwrapOption(next_name) { return false; }
+        ordinal = ordinal + 1;
+    }
+    let source_module: Option<String> = AstSourceModulePathForNode(before.source_modules, before.arena, erased);
+    return IsSome(source_module) && UnwrapOption(source_module) == after.source_modules.module_paths[count];
+}
+
+func DirectMirClosedLambdaFreshDigest(ref artifact: AstTreeArtifact) -> Bool {
+    return AstTreeArtifactReady(artifact) && artifact.identity_digest ==
+        AstTreeArtifactIdentityDigest(artifact.tree_text, artifact.count,
+            artifact.expression_graphs, artifact.source_modules);
+}
+
+func DirectMirClosedLambdaEpochRowsFromArtifacts(
+    ref before: AstTreeArtifact, ref after: AstTreeArtifact, erased: Int
+) -> Option<DirectMirClosedLambdaEpochRows> {
+    if !DirectMirClosedLambdaFreshDigest(before) || !DirectMirClosedLambdaFreshDigest(after) ||
+        before.identity_digest == after.identity_digest || erased <= 0 || erased >= before.count ||
+        before.arena.kinds[erased] != TypedAstKindLetStmtTag() ||
+        before.arena.modes[erased] != 0 || before.arena.child_counts[erased] != 0 ||
+        before.arena.parents[erased] <= 0 || after.count != before.count + 6 {
+        return None;
+    }
+    let synthetic: Int = before.count - 1;
+    if after.arena.kinds[synthetic] != TypedAstKindFuncDeclTag() ||
+        after.arena.parents[synthetic] != 0 ||
+        !DirectMirClosedLambdaDeclarationOriginsReady(before, after, erased, synthetic) { return None; }
+    let shape: Array<Int> = [TypedAstKindParametersTag(), TypedAstKindParamTag(),
+        TypedAstKindReturnsTag(), TypedAstKindBodyTag(),
+        TypedAstKindBlockTag(), TypedAstKindValueReturnStmtTag()];
+    let relative_parents: Array<Int> = [0, 1, 0, 0, 4, 5];
+    let child_counts: Array<Int> = [1, 0, 0, 1, 1, 0];
+    if after.arena.child_counts[synthetic] != 3 { return None; }
+    let synthetic_children: Array<Int> = [1, 3, 4];
+    var child_ordinal: Int = 0;
+    while child_ordinal < 3 {
+        let child: Option<Int> = TypedAstArenaChildAt(after.arena, synthetic, child_ordinal);
+        if !IsSome(child) || UnwrapOption(child) != synthetic + synthetic_children[child_ordinal] { return None; }
+        child_ordinal = child_ordinal + 1;
+    }
+    var tail: Int = 0;
+    while tail < 6 {
+        let row: Int = synthetic + tail + 1;
+        if after.arena.kinds[row] != shape[tail] ||
+            after.arena.parents[row] != synthetic + relative_parents[tail] ||
+            after.arena.child_counts[row] != child_counts[tail] { return None; }
+        if child_counts[tail] == 1 {
+            let child: Option<Int> = TypedAstArenaChildAt(after.arena, row, 0);
+            if !IsSome(child) || UnwrapOption(child) != row + 1 { return None; }
+        }
+        tail = tail + 1;
+    }
+    var mapping: Array<Int> = [];
+    var node: Int = 0;
+    while node < before.count {
+        let next: Int = DirectMirClosedLambdaRemapAstRow(node, erased);
+        ArrayPush(mapping, next);
+        if node != erased &&
+            (before.arena.kinds[node] != after.arena.kinds[next] ||
+             before.arena.modes[node] != after.arena.modes[next] ||
+             before.arena.nominal_subkinds[node] != after.arena.nominal_subkinds[next] ||
+             DirectMirClosedLambdaRemapAstRow(before.arena.parents[node], erased) != after.arena.parents[next] ||
+             !DirectMirClosedLambdaSiblingGeometryReady(before.arena, after.arena, node, next, erased, synthetic)) {
+            return None;
+        }
+        node = node + 1;
+    }
+    return Some(DirectMirClosedLambdaEpochRows(
+        before.identity_digest, after.identity_digest, erased, synthetic, mapping));
+}

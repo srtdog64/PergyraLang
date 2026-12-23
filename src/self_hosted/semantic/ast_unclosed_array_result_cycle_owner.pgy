@@ -1,0 +1,87 @@
+// A zero-argument direct Array<Int> forwarding cycle has no storage origin.
+// The source guard is deliberately narrower than the native result-summary
+// owner: only exact one-return bodies and consumed ordinary local births.
+// Unknown/non-forwarding bodies receive no authority from this query.
+import "ast_declared_runtime_call_identity_owner.pgy";
+import "ast_statement_type_query_owner.pgy";
+import "ast_body_verdict_owner.pgy";
+
+func SemanticAstUnclosedArrayResultExactCallRow(ref signatures: SemanticAstFunctionSignatureFacts,
+    ref graph: SemanticExpressionGraphFacts, root: Int) -> Int {
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, root);
+    if !call.ok || call.call_node != root || ArrayLength(call.argument_nodes) != 0 ||
+        ArrayLength(call.generic_actual_type_names) != 0 { return -1; }
+    let row: Option<Int> = SemanticAstDeclaredRuntimeCallSignature(signatures, graph, call.call_node);
+    if !IsSome(row) { return -1; }
+    let at: Int = UnwrapOption(row);
+    if signatures.return_types[at] != "Array<Int>" || signatures.param_counts[at] != 0 ||
+        signatures.generic_counts[at] != 0 { return -1; }
+    return at;
+}
+
+func SemanticAstUnclosedArrayResultForwarder(ref artifact: AstTreeArtifact,
+    ref signatures: SemanticAstFunctionSignatureFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref statements: SemanticAstStatementFacts, ref statement_types: SemanticAstStatementTypeFacts,
+    row: Int) -> Int {
+    if !SemanticAstRuntimeCallableSignatureRowReady(signatures, row) ||
+        !signatures.runtime_callables[row] || signatures.return_types[row] != "Array<Int>" ||
+        signatures.param_counts[row] != 0 || signatures.generic_counts[row] != 0 { return -1; }
+    let function_id: Int = signatures.function_node_ids[row];
+    let range: SemanticAstLocalBindingFunctionRange = SemanticAstStatementRangeForFunction(statements, function_id);
+    if !range.ok || range.end != range.start + 1 ||
+        statements.kind_tags[range.start] != TypedAstKindValueReturnStmtTag() { return -1; }
+    let syntax: Int = statements.node_ids[range.start];
+    let block: Option<Int> = TypedAstArenaParentId(artifact.arena, syntax);
+    if !IsSome(block) || !TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(block), TypedAstKindBlockTag()) ||
+        artifact.arena.child_counts[UnwrapOption(block)] != 1 { return -1; }
+    let body: Option<Int> = TypedAstArenaParentId(artifact.arena, UnwrapOption(block));
+    if !IsSome(body) || !TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(body), TypedAstKindBodyTag()) ||
+        artifact.arena.child_counts[UnwrapOption(body)] != 1 ||
+        row >= ArrayLength(signatures.action_contracts.body_node_ids) ||
+        signatures.action_contracts.body_node_ids[row] != UnwrapOption(body) { return -1; }
+    let owner: Option<Int> = TypedAstArenaParentId(artifact.arena, UnwrapOption(body));
+    if !IsSome(owner) || UnwrapOption(owner) != function_id { return -1; }
+    let return_type: Option<String> = SemanticAstStatementTypeForNode(statement_types,
+        syntax, TypedAstKindValueReturnStmtTag(), false);
+    let root: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, syntax, AstExpressionLaneAtom());
+    if !IsSome(return_type) || UnwrapOption(return_type) != "Array<Int>" || !IsSome(root) { return -1; }
+    return SemanticAstUnclosedArrayResultExactCallRow(signatures, surfaces.expression_graph, UnwrapOption(root));
+}
+
+func SemanticAstUnclosedArrayResultBirthVerdict(ref artifact: AstTreeArtifact,
+    ref signatures: SemanticAstFunctionSignatureFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref initializers: SemanticAstInitializerTypeFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref statements: SemanticAstStatementFacts, ref statement_types: SemanticAstStatementTypeFacts) -> SemanticAstBodyVerdict {
+    let count: Int = ArrayLength(signatures.function_node_ids);
+    var local_index: Int = 0;
+    while local_index < ArrayLength(locals.node_ids) {
+        if local_index < ArrayLength(initializers.node_ids) && local_index < ArrayLength(initializers.inferred_type_names) &&
+            local_index < ArrayLength(initializers.verified) && initializers.node_ids[local_index] == locals.node_ids[local_index] &&
+            initializers.verified[local_index] == 1 && initializers.inferred_type_names[local_index] == "Array<Int>" &&
+            locals.binding_kinds[local_index] == SemanticAstLocalBindingKindNormal() && locals.binding_indices[local_index] == 0 &&
+            TypedAstArenaNodeKindIs(artifact.arena, locals.node_ids[local_index], TypedAstKindLetStmtTag()) {
+            let root: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, locals.node_ids[local_index], AstExpressionLaneValue());
+            if IsSome(root) {
+                var row: Int = SemanticAstUnclosedArrayResultExactCallRow(signatures, surfaces.expression_graph, UnwrapOption(root));
+                // A repeated exact signature row after only proved forwarding
+                // edges means every traversed return depends on that cycle.
+                var seen: Array<Int> = [];
+                while row >= 0 && row < count {
+                    var at: Int = 0;
+                    while at < ArrayLength(seen) {
+                        if seen[at] == row {
+                            return SemanticAstBodyVerdictError("borrow_boundary_escape",
+                                SemanticError2("borrow_boundary_escape", "boundary", "array_result_unclosed_recursive_return", "type", "Array<Int>"),
+                                locals.node_ids[local_index]);
+                        }
+                        at = at + 1;
+                    }
+                    ArrayPush(seen, row);
+                    row = SemanticAstUnclosedArrayResultForwarder(artifact, signatures, surfaces, statements, statement_types, row);
+                }
+            }
+        }
+        local_index = local_index + 1;
+    }
+    return SemanticAstBodyVerdictOk();
+}

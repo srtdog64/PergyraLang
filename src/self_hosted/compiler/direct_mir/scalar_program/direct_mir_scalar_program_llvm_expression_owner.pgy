@@ -1,4 +1,5 @@
 import "direct_mir_scalar_program_expression_consumer_owner.pgy";
+import "direct_mir_scalar_program_mapkeys_length_retirement_owner.pgy";
 import "direct_mir_scalar_program_owned_frame_parameter_owner.pgy";
 import "../../owned_expression_temporary_owner.pgy";
 // LLVM expression projection from the sealed scalar-program expression arena.
@@ -25,18 +26,7 @@ import "direct_mir_scalar_program_array_string_abi_projection_owner.pgy";
 import "direct_mir_scalar_program_backend_value_result_storage_owner.pgy";
 import "direct_mir_scalar_program_llvm_parameter_read_storage_owner.pgy";
 import "direct_mir_scalar_program_llvm_resource_slot_owner.pgy";
-struct DirectMirScalarProgramLlvmExpression {
-    let valid: Bool;
-    let instructions: String;
-    let value: String;
-    let type_name: String;
-}
-func DirectMirScalarProgramLlvmNodeName(expression_row: Int, node: Int) -> String {
-    return Concat("%pgy.expr.", Concat(ToString(expression_row), Concat(".", ToString(node))));
-}
-func DirectMirScalarProgramLlvmLocalName(row: Int) -> String {
-    return Concat("%pgy.local.", ToString(row));
-}
+import "direct_mir_scalar_program_llvm_expression_result_fact_owner.pgy";
 func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPlan, ref expressions: DirectMirScalarProgramExpressionSet,
     expression_row: Int, ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
@@ -50,6 +40,7 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
     let start: Int = expressions.graph_starts[expression_row];
     let count: Int = expressions.graph_counts[expression_row];
     let users: Array<Int> = DirectMirExpressionUseCounts(expressions, start, start + count);
+    let snapshot: Int = DirectMirScalarProgramMapKeysLengthRetirementAt(expressions, expression_row);
     let retire: Array<Int> = DirectMirOwnedExpressionRetiringEdges(plan, expressions, expression_row, users);
     var chunks: Array<String> = [];
     var values: Array<String> = [];
@@ -155,13 +146,18 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
             }
         }
         var value: String = "";
-        let cast: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmNumericCastExpressionAt(kind, expressions.node_types[node], result, left);
+        let cast: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmNumericCastExpressionAt(kind, expressions.node_types[node], result, left, left_type, right_type);
         let slot_call: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmResourceSlotExpressionAt(plan, expressions, node, result, left, right);
         let hashmap: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmCollectionProtocolExpressionAt(expressions, routines, logical_record, routine, node, result, values, retire[node - start], start);
         let slice: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmSliceExpressionAt(
             kind, result, expressions.node_types[node], left, left_type,
             right, right_type, arguments, argument_types, array_string_projection, target);
-        if slice.matched {
+        if snapshot >= 0 && node == root_node {
+            let retired: DirectMirScalarProgramLlvmStringExpression =
+                DirectMirScalarProgramLlvmMapKeysLengthRetirementValue(expressions.node_types[snapshot], left, result);
+            if !retired.valid { return DirectMirScalarProgramLlvmExpression(false, "", "", ""); }
+            value = retired.value; node_instructions = retired.instructions;
+        } else if slice.matched {
             if !slice.valid { return DirectMirScalarProgramLlvmExpression(false, "", "", ""); }
             value = slice.value; node_instructions = slice.instructions;
         } else if hashmap.matched {

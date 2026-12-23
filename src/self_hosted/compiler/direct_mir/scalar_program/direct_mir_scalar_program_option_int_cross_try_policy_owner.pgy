@@ -1,0 +1,51 @@
+// Only the absence tag crosses the return ABI. The implicit edge is safe
+// only before any local/cleanup obligation exists, in a scalar routine.
+import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "direct_mir_scalar_program_option_string_abi_owner.pgy";
+
+func DirectMirOptionIntCrossTrySignatureReady(ref signature: DirectMirRoutineSignatureFact) -> Bool {
+    if !DirectMirRoutineSignatureFactReady(signature) ||
+        signature.return_type != CompilerAbiLayoutOptionStringTypeName() ||
+        signature.source_parameter_offset != 0 || signature.receiver_erased { return false; }
+    var p: Int = 0;
+    while p < signature.param_count {
+        if signature.parameters.type_names[p] != CompilerAbiLayoutIntTypeName() ||
+            signature.parameters.carriages[p] != "value" ||
+            signature.parameters.resources[p] != "none" { return false; }
+        p = p + 1;
+    }
+    return true;
+}
+
+func DirectMirOptionIntCrossTryRoutineReady(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int
+) -> Bool {
+    if routine < 0 || routine >= ArrayLength(plan.routines.return_types) ||
+        routine == plan.routines.entrypoint_ordinal || plan.routines.block_counts[routine] != 1 ||
+        plan.routines.return_types[routine] != CompilerAbiLayoutOptionStringTypeName() ||
+        operation != plan.routines.operation_starts[routine] ||
+        !DirectMirOptionStringAbiFactReady(plan.program.option_string_abi) { return false; }
+    let block: Int = plan.routines.block_starts[routine];
+    if plan.block_operation_starts[block] != operation || plan.block_operation_counts[block] < 1 { return false; }
+    var p: Int = plan.routines.parameter_starts[routine];
+    let param_end: Int = p + plan.routines.parameter_counts[routine];
+    while p < param_end {
+        if plan.routines.parameter_types[p] != CompilerAbiLayoutIntTypeName() ||
+            plan.routines.parameter_carriages[p] != "value" { return false; }
+        p = p + 1;
+    }
+    var local_index: Int = plan.routines.local_starts[routine];
+    let local_end: Int = local_index + plan.routines.local_counts[routine];
+    while local_index < local_end {
+        if plan.local_types[local_index] != CompilerAbiLayoutIntTypeName() { return false; }
+        local_index = local_index + 1;
+    }
+    let end: Int = operation + plan.routines.operation_counts[routine];
+    var d: Int = 0;
+    while d < ArrayLength(plan.deferred_operations.operations) {
+        let pending: Int = plan.deferred_operations.operations[d];
+        if pending >= operation && pending < end { return false; }
+        d = d + 1;
+    }
+    return true;
+}

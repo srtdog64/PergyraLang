@@ -1,0 +1,78 @@
+// A precise source-order witness for a single mutation before any possible
+// defer registration. Does not order the rest of a defer-containing routine.
+import "ast_collection_ownership_identity_owner.pgy";
+import "ast_collection_execution_context_fact_owner.pgy";
+
+func SemanticAstCollectionEntryOptionIs(value: Option<Int>, expected: Int) -> Bool {
+    return IsSome(value) && UnwrapOption(value) == expected;
+}
+
+func SemanticAstCollectionExclusiveEntryFreshIntPushReady(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref target: SemanticAstLocalBindingIdentity,
+    function_id: Int, syntax_id: Int, ref current_definitions: Array<Int>,
+    ref shared_locals: HashMap<String, Int>, ref copies: HashMap<String, Int>
+) -> Bool {
+    if !TypedAstArenaParallelRowsReady(artifact.arena) || !signatures.ok ||
+        !target.ok || !locals.ok || !surfaces.ok || locals.artifact_node_count != artifact.count ||
+        surfaces.artifact_node_count != artifact.count || target.function_node_id != function_id ||
+        target.type_name != "Array<Int>" || target.binding_index != 0 || target.row < 0 ||
+        target.row >= ArrayLength(locals.node_ids) || target.row >= ArrayLength(locals.binding_kinds) ||
+        target.row >= ArrayLength(locals.names) || target.row >= ArrayLength(locals.function_node_ids) ||
+        target.row >= ArrayLength(locals.has_declared_types) || target.row >= ArrayLength(locals.declared_type_names) ||
+        target.row >= ArrayLength(current_definitions) || current_definitions[target.row] != target.row ||
+        locals.node_ids[target.row] != target.declaration_node_id || locals.function_node_ids[target.row] != function_id ||
+        locals.binding_kinds[target.row] != SemanticAstLocalBindingKindNormal() ||
+        locals.has_declared_types[target.row] != 1 || locals.declared_type_names[target.row] != "Array<Int>" {
+        return false;
+    }
+    let birth: Int = target.declaration_node_id;
+    let key: String = ToString(birth);
+    if MapHas(shared_locals, key) || MapHas(copies, Concat("d:", key)) ||
+        !TypedAstArenaNodeKindIs(artifact.arena, function_id, TypedAstKindFuncDeclTag()) ||
+        artifact.arena.modes[function_id] != 0 ||
+        !TypedAstArenaNodeKindIs(artifact.arena, birth, TypedAstKindLetStmtTag()) ||
+        !TypedAstArenaNodeKindIs(artifact.arena, syntax_id, TypedAstKindArrayPushStmtTag()) ||
+        birth >= syntax_id || SemanticAstCollectionFormalEffectSyntaxIsDeferred(artifact, syntax_id) {
+        return false;
+    }
+    let signature: Option<Int> = SemanticAstFunctionSignatureIndexForNode(signatures, function_id);
+    if !IsSome(signature) || signatures.param_counts[UnwrapOption(signature)] != 0 ||
+        signatures.generic_counts[UnwrapOption(signature)] != 0 || signatures.owner_names[UnwrapOption(signature)] != "" { return false; }
+    let mode: Option<Int> = TypedAstArenaLocalWriteMode(artifact.arena, birth);
+    if !IsSome(mode) || UnwrapOption(mode) != 1 { return false; }
+    let owner: Option<Int> = TypedAstArenaParentId(artifact.arena, function_id);
+    let block: Option<Int> = TypedAstArenaParentId(artifact.arena, syntax_id);
+    if !IsSome(owner) || UnwrapOption(owner) != 0 || !IsSome(block) ||
+        !TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(block), TypedAstKindBlockTag()) ||
+        !SemanticAstCollectionEntryOptionIs(TypedAstArenaParentId(artifact.arena, birth), UnwrapOption(block)) { return false; }
+    let block_id: Int = UnwrapOption(block);
+    let body: Option<Int> = TypedAstArenaParentId(artifact.arena, block_id);
+    if !IsSome(body) || !TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(body), TypedAstKindBodyTag()) ||
+        !SemanticAstCollectionEntryOptionIs(TypedAstArenaParentId(artifact.arena, UnwrapOption(body)), function_id) ||
+        artifact.arena.child_counts[UnwrapOption(body)] != 1 ||
+        !SemanticAstCollectionEntryOptionIs(TypedAstArenaChildAt(artifact.arena, UnwrapOption(body), 0), block_id) ||
+        artifact.arena.child_counts[block_id] < 2 ||
+        !SemanticAstCollectionEntryOptionIs(TypedAstArenaChildAt(artifact.arena, block_id, 0), birth) ||
+        !SemanticAstCollectionEntryOptionIs(TypedAstArenaChildAt(artifact.arena, block_id, 1), syntax_id) { return false; }
+    let initial: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, birth, AstExpressionLaneValue());
+    let receiver: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, syntax_id, AstExpressionLaneAtom());
+    let payload: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, syntax_id, AstExpressionLaneValue());
+    if !IsSome(initial) || !IsSome(receiver) || !IsSome(payload) ||
+        !SemanticAstCollectionOwnershipLiteralIsEmpty(surfaces.expression_graph, UnwrapOption(initial)) ||
+        !SemanticAstCollectionEntryOptionIs(SemanticExpressionGraphSubtreeStart(surfaces.expression_graph, UnwrapOption(initial)), UnwrapOption(initial)) ||
+        !SemanticAstCollectionEntryOptionIs(SemanticExpressionGraphSubtreeStart(surfaces.expression_graph, UnwrapOption(receiver)), UnwrapOption(receiver)) ||
+        !SemanticAstCollectionEntryOptionIs(SemanticExpressionGraphSubtreeStart(surfaces.expression_graph, UnwrapOption(payload)), UnwrapOption(payload)) ||
+        !SemanticAstCollectionEntryOptionIs(SemanticExpressionGraphNodeKind(surfaces.expression_graph, UnwrapOption(receiver)), AstExpressionNodeLeaf()) ||
+        !SemanticAstCollectionEntryOptionIs(SemanticExpressionGraphNodeKind(surfaces.expression_graph, UnwrapOption(payload)), AstExpressionNodeIntegerLiteral()) {
+        return false;
+    }
+    let identity: SemanticExpressionBindingIdentityFact = SemanticExpressionGraphBindingIdentity(surfaces.expression_graph, UnwrapOption(receiver));
+    let receiver_text: Option<String> = SemanticExpressionGraphNodeText(surfaces.expression_graph, UnwrapOption(receiver));
+    let literal: Option<String> = SemanticExpressionGraphNodeText(surfaces.expression_graph, UnwrapOption(payload));
+    // The already admitted lexical identity in target owns the local row.
+    // Local leaves carry no formal/callable syntax ID; reject either kind.
+    return identity.ok && identity.kind == SemanticExpressionBindingNone() && identity.syntax_id == 0 &&
+        IsSome(receiver_text) && UnwrapOption(receiver_text) == locals.names[target.row] &&
+        IsSome(literal) && AstExpressionIntegerLiteralPayloadReady(UnwrapOption(literal));
+}

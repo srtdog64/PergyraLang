@@ -1,4 +1,5 @@
 // C calls and specialization blocks from normalized HashMap expression facts.
+import "direct_mir_scalar_program_mapkeys_length_retirement_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir_scalar_program_hashmap_owner.pgy";
 import "../../owned_expression_temporary_owner.pgy";
@@ -6,7 +7,7 @@ import "../../../codegen/runtime_abi/hashmap_runtime_owner.pgy";
 
 func DirectMirScalarProgramCHashMapExpressionAt(
     ref facts: DirectMirScalarProgramExpressionSet,
-    node: Int, arguments: Array<String>, retire: Int
+    node: Int, arguments: Array<String>, retire: Int, snapshot_length: Bool
 ) -> Option<String> {
     let operation: String = DirectMirScalarProgramHashMapOperation(
         facts.node_kinds[node]);
@@ -50,6 +51,9 @@ func DirectMirScalarProgramCHashMapExpressionAt(
         return Some(function_name + "(" + receiver + ")");
     }
     if operation == "MapKeys" {
+        if snapshot_length {
+            return Some(function_name + "(" + receiver + ")");
+        }
         return Some(
             CollectionHashMapRuntimeCKeysBridgeName(runtime) +
             "(" + receiver + ")");
@@ -101,7 +105,8 @@ func DirectMirScalarProgramCHashMapTypeUsesKeys(
             let rows: Array<Int> =
                 DirectMirScalarProgramHashMapArgumentRows(facts, node);
             if ArrayLength(rows) == 1 &&
-                facts.node_types[rows[0]] == type_name { return true; }
+                facts.node_types[rows[0]] == type_name &&
+                !DirectMirScalarProgramMapKeysLengthRetirementProducer(facts, node) { return true; }
         }
         node = node + 1;
     }

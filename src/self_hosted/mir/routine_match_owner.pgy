@@ -16,7 +16,7 @@ import "../semantic/wrapper_type_owner.pgy";
 
 func SelfMirMatchCaseFactForNode(
     ref input: SelfMirRoutineInput,
-    case_node_id: Int
+    match_node_id: Int, case_node_id: Int
 ) -> SelfMirMatchCaseFact {
     let fact: AstMatchCasePatternFact =
         SemanticAstMatchCasePatternFactForNode(
@@ -24,6 +24,26 @@ func SelfMirMatchCaseFactForNode(
         );
     if !fact.ok { return SelfMirMatchCaseFactInvalid(); }
     let binding_types: Array<String> = [];
+    if StringIndexOf(fact.pattern, ".") >= 0 {
+        let subject_type: Option<String> = SelfMirMatchSubjectType(input, match_node_id);
+        if !IsSome(subject_type) || SelfMirMatchSubjectFamily(input, match_node_id) != "enum" {
+            return SelfMirMatchCaseFactInvalid();
+        }
+        var qualified: String = fact.pattern;
+        if fact.variant != "" { qualified = fact.variant; }
+        let variant: Option<String> =
+            AstMatchCaseQualifiedVariantForSubject(qualified, UnwrapOption(subject_type));
+        if !IsSome(variant) { return SelfMirMatchCaseFactInvalid(); }
+        let plain: String = UnwrapOption(variant);
+        if ArrayLength(fact.bindings) != 0 {
+            let dot: Int = StringIndexOf(fact.pattern, ".");
+            let executable_pattern: String = Substring(fact.pattern, dot + 1, StringLength(fact.pattern) - dot - 1);
+            let patterns: Array<String> = [Clone(executable_pattern)];
+            return SelfMirMatchCaseFact(true, executable_pattern, plain, fact.bindings, binding_types, "", patterns);
+        }
+        let patterns: Array<String> = [Clone(plain)];
+        return SelfMirMatchCaseFact(true, plain, "", fact.bindings, binding_types, "", patterns);
+    }
     return SelfMirMatchCaseFact(
         true, fact.pattern, fact.variant, fact.bindings, binding_types, "",
         AstMatchCasePatternAlternatives(fact)
@@ -387,7 +407,7 @@ func SelfMirLowerMatchFromArtifact(
         );
         if kind == TypedAstKindMatchCaseStmtTag() {
             let case_fact: SelfMirMatchCaseFact = SelfMirMatchCaseFactForNode(
-                input, child_id
+                input, node_id, child_id
             );
             if !case_fact.ok {
                 return SelfMirRoutineBuildError(

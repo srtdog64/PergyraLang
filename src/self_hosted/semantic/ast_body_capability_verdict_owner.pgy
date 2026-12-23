@@ -1,0 +1,43 @@
+// Capability inference is a distinct body-admission stage. The post-ownership
+// consumer imports this unchanged verdict interface; it does not recompute facts.
+import "ast_capability_fact_owner.pgy";
+import "ast_body_type_stage_observer_owner.pgy";
+import "ast_body_verdict_owner.pgy";
+
+struct SemanticAstBodyCapabilityVerdict {
+    verdict: SemanticAstBodyVerdict,
+    capabilities: SemanticAstCapabilityFacts
+}
+
+func SemanticAstBodyCapabilityVerdictFromFacts(
+    ref artifact: AstTreeArtifact, inout analysis: SemanticAstArtifactAnalysis,
+    verdict: SemanticAstBodyVerdict,
+    ref iteration_types: SemanticAstIterationTypeFacts,
+    ref match_materializations: SemanticAstMatchMaterializationFacts,
+    observe_pressure: Bool
+) -> SemanticAstBodyCapabilityVerdict {
+    var capabilities: SemanticAstCapabilityFacts =
+        SemanticAstCapabilityFactsError(
+            artifact, "body admission did not reach capability inference");
+    if verdict.ok {
+        SemanticAstBodyTypeStage(observe_pressure, "capability:start");
+        capabilities = SemanticAstCapabilityFactsFromAdmittedBody(
+            artifact, analysis, verdict, iteration_types,
+            match_materializations);
+        if !SemanticAstCapabilityFactsReady(
+                artifact, analysis, capabilities) {
+            verdict = SemanticAstBodyVerdictError(
+                "capability_fact_invalid",
+                SemanticError1("capability_fact_invalid", "detail",
+                    capabilities.diagnostic_message), -1);
+        } else if !capabilities.contract_ok {
+            verdict = SemanticAstBodyVerdictError(
+                capabilities.diagnostic_code,
+                SemanticError1(capabilities.diagnostic_code, "detail",
+                    capabilities.diagnostic_message),
+                capabilities.first_node_id);
+        }
+        SemanticAstBodyTypeStage(observe_pressure, "capability:done");
+    }
+    return SemanticAstBodyCapabilityVerdict(verdict, capabilities);
+}

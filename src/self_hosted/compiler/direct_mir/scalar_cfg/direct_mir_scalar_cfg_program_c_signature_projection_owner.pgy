@@ -18,6 +18,7 @@ import "../direct_mir_identity_cell_projection_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_callable_parameter_policy_owner.pgy";
 import "../../../codegen/runtime_abi/host_io_runtime_owner.pgy";
 import "direct_mir_scalar_cfg_program_c_type_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_callable_type_policy_owner.pgy";
 
 func DirectMirScalarCfgProgramCOpaqueReadonlyZoneType(
     ref fact: DirectMirScalarProgramOpaqueReadonlyZoneFact,
@@ -82,6 +83,36 @@ func DirectMirScalarCfgProgramCSignature(ref plan: DirectMirScalarCfgGraphPlan,
         let value_result: Bool = DirectMirScalarProgramParameterValueResultAt(
             plan, routine, ordinal);
         let parameter_row: Int = start + ordinal;
+        let parameter_type: String = plan.routines.parameter_types[parameter_row];
+        if DirectMirScalarProgramFirstOrderCallableTypeSupported(parameter_type) {
+            let shape: SemanticAstCallableTypeShape = SemanticAstCallableTypeShapeFromName(parameter_type);
+            // The first C slice is plain scalar values only. Indirect
+            // String result/argument ownership has no C-specific proof yet.
+            if !shape.ok || plan.routines.parameter_carriages[parameter_row] != "value" ||
+                shape.return_type == CompilerAbiLayoutStringTypeName() {
+                Die("direct MIR C callable parameter ABI or ownership is unsupported");
+            }
+            let result_type: String = DirectMirScalarCfgProgramCType(
+                shape.return_type, int_c_type, plan.program.logical_record, plan.program.payload_free_enum);
+            if result_type == "" { Die("direct MIR C callable result type is missing"); }
+            output = output + result_type + " (*pgy_param_" + ToString(ordinal) + ")(";
+            if ArrayLength(shape.parameter_types) == 0 { output = output + "void"; }
+            var argument: Int = 0;
+            while argument < ArrayLength(shape.parameter_types) {
+                if shape.parameter_types[argument] == CompilerAbiLayoutStringTypeName() {
+                    Die("direct MIR C callable String argument ownership is unsupported");
+                }
+                let argument_type: String = DirectMirScalarCfgProgramCType(
+                    shape.parameter_types[argument], int_c_type, plan.program.logical_record, plan.program.payload_free_enum);
+                if argument_type == "" { Die("direct MIR C callable argument type is missing"); }
+                if argument > 0 { output = output + ", "; }
+                output = output + argument_type;
+                argument = argument + 1;
+            }
+            output = output + ")";
+            ordinal = ordinal + 1;
+            continue;
+        }
         let readonly_record: Bool = plan.routines.parameter_carriages[
                 parameter_row] == "readonly-ref" &&
             DirectMirScalarProgramLogicalRecordTypeReady(

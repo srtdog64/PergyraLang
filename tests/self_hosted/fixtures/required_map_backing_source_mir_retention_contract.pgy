@@ -1,0 +1,114 @@
+// Stage F5 prerequisite: ordinary production semantic bundle retains only
+// source-owned demanded facet rows; actual canonical MIR still has no wire
+// schema for this receipt. This gate verifies the join without activating it.
+import "../../../src/self_hosted/parser/program_parse_owner.pgy";
+import "../../../src/self_hosted/compiler/driver/driver_rung2_owner.pgy";
+import "../../../src/self_hosted/semantic/ast_required_map_backing_facet_owner.pgy";
+import "../../../src/self_hosted/mir/expression_graph_digest_owner.pgy";
+
+func CheckCanonicalUseGraph(ref rows: SelfMirExpressionGraphRows,
+    ref facts: SelfMirProgramFacts, ref facet: SemanticRequiredMapNativeFacetRow,
+    instruction: Int) -> Option<Int> {
+    if rows.has_roots[instruction] != 1 { return Some(0); }
+    var node: Int = rows.node_starts[instruction];
+    let graph_end: Int = node + rows.node_counts[instruction];
+    let graph_count: Int = SelfMirExpressionGraphNodeCount(facts.expression_graph);
+    if node < 0 || graph_end > graph_count || graph_end <= node { return None; }
+    var found: Int = 0;
+    while node < graph_end {
+        let binding: SemanticExpressionBindingIdentityFact =
+            SemanticExpressionGraphBindingIdentity(facts.expression_graph, node);
+        if !binding.ok { return None; }
+        if binding.kind == SemanticExpressionBindingFormalParameter() {
+            if binding.syntax_id != facet.formal_id || !binding.has_ordinal || binding.ordinal != 0 ||
+                SelfMirLandedNodeOrigin(facts.landed_node_origins, graph_count, node) != facet.formal_leaf ||
+                SelfMirExpressionGraphDigest(rows, facts.expression_graph, instruction) <= 0 { return None; }
+            found = found + 1;
+        }
+        node = node + 1;
+    }
+    return Some(found);
+}
+func CheckCanonicalUse(ref facts: SelfMirProgramFacts,
+    ref facet: SemanticRequiredMapNativeFacetRow) -> Bool {
+    var routine: Int = -1; var i: Int = 0;
+    while i < ArrayLength(facts.routines.node_ids) {
+        if facts.routines.node_ids[i] == facet.routine_id {
+            if routine >= 0 { return false; }
+            routine = i;
+        }
+        i = i + 1;
+    }
+    if routine < 0 || facts.routines.param_counts[routine] != 1 { return false; }
+    let param: Int = facts.routines.param_starts[routine];
+    if facts.routines.param_node_ids[param] != facet.formal_id ||
+        facts.routines.param_types[param] != "Array<String>" ||
+        SelfMirParamCarriageName(facts.routines.param_abi_kinds[param]) != "value" { return false; }
+    var found: Int = 0;
+    var block: Int = facts.routines.block_starts[routine];
+    let stop: Int = block + facts.routines.block_counts[routine];
+    while block < stop {
+        var instruction: Int = facts.cfg.blocks.instruction_starts[block];
+        let end: Int = instruction + facts.cfg.blocks.instruction_counts[block];
+        while instruction < end {
+            let first: Option<Int> = CheckCanonicalUseGraph(
+                facts.cfg.instructions.expr0_graphs, facts, facet, instruction);
+            let second: Option<Int> = CheckCanonicalUseGraph(
+                facts.cfg.instructions.expr1_graphs, facts, facet, instruction);
+            if !IsSome(first) || !IsSome(second) { return false; }
+            found = found + UnwrapOption(first) + UnwrapOption(second);
+            instruction = instruction + 1;
+        }
+        block = block + 1;
+    }
+    return found == 1;
+}
+func CheckSource(source: String, admitted: Bool, expected_count: Int) -> Bool {
+    let parsed: ParserProgramBuild = ParseProgramBuildContentWithImportPolicy("map-effect.pgy", source, false);
+    let artifact: AstTreeArtifact = ParserProgramArtifactFromBuild(parsed);
+    var analysis: SemanticAstArtifactAnalysis = SemanticAstArtifactAnalyzeTyped(artifact, true);
+    let bundle: SemanticAstBodyTypeBundle = SemanticAstBodyTypeBundleFromAdmittedAnalysisObservedWithIdentityPolicy(
+        artifact, analysis, false, false, true, true);
+    if bundle.verdict.ok != admitted { return false; }
+    if !admitted {
+        return bundle.verdict.diagnostic_code == "collection_ownership_unresolved" &&
+            ArrayLength(bundle.required_map_backing.rows) == 0;
+    }
+    let receipt: SemanticAstBodyTypeBundleAdmissionReceipt =
+        SemanticAstBodyTypeBundleAdmissionReceiptFromFacts(artifact, analysis, bundle);
+    if !SemanticAstBodyTypeBundleAdmissionReceiptReadyFor(receipt, artifact, analysis, bundle) ||
+        receipt.required_map_backing_count != expected_count ||
+        ArrayLength(bundle.required_map_backing.rows) != expected_count { return false; }
+    if expected_count == 0 {
+        return receipt.required_map_backing_digest == 0;
+    }
+    if receipt.required_map_backing_digest <= 0 || expected_count != 2 { return false; }
+    let first: SemanticRequiredMapNativeFacetRow = bundle.required_map_backing.rows[0];
+    let second: SemanticRequiredMapNativeFacetRow = bundle.required_map_backing.rows[1];
+    if first.parameter_required || !second.parameter_required ||
+        second.dependency_formal != first.formal_id || first.native_mask != 0 ||
+        second.native_mask != 0 || first.native_array_preserved != 3 || second.native_array_preserved != 3 { return false; }
+    // Removing the proof cannot reuse the old admitted receipt.
+    var missing: SemanticAstBodyTypeBundle = bundle;
+    missing.required_map_backing = SemanticRequiredMapBackingFactsEmpty();
+    if SemanticAstBodyTypeBundleAdmissionReceiptReadyFor(receipt, artifact, analysis, missing) { return false; }
+    let facts: SelfMirProgramFacts = SelfMirProgramFactsFromReadyArtifact(
+        artifact, analysis, bundle.initializer_types, bundle.iteration_types,
+        bundle.assignment_types, bundle.match_materializations, bundle.statement_types,
+        bundle.collection_ownership, bundle.generic_specializations, bundle.loop_flow_flags,
+        SelfHostMachineLayerDeclarationEmpty());
+    return SelfMirProgramFactsReady(facts) && CheckCanonicalUse(facts, first) &&
+        CheckCanonicalUse(facts, second) && SelfMirProgramJson(facts) != "";
+}
+func Main() -> Int {
+    let lookup: String = "func Lookup(facts: Array<String>) -> Bool { let table: HashMap<String, Int> = TableBuild(); return MapHas(table, facts[0]); }\n";
+    let render_string: String = "func Render(facts: Array<String>) -> String { let found: Bool = Lookup(facts); return \"x\"; }\nfunc Main() -> Int { var facts: Array<String> = []; ArrayPush(facts, \"k\"); Print(Render(facts)); return 0; }\n";
+    let render_bool: String = "func Render(facts: Array<String>) -> Bool { let found: Bool = Lookup(facts); return found; }\nfunc Main() -> Int { var facts: Array<String> = []; ArrayPush(facts, \"k\"); let result: Bool = Render(facts); return 0; }\n";
+    let fresh: String = "func TableBuild() -> HashMap<String, Int> { var first: HashMap<String, Int> = MapNew(); MapSet(first, \"k\", 1); return first; }\n";
+    let rebind: String = "func Other() -> HashMap<String, Int> { var other: HashMap<String, Int> = MapNew(); return other; }\nfunc TableBuild() -> HashMap<String, Int> { var first: HashMap<String, Int> = MapNew(); first = Other(); MapSet(first, \"k\", 1); return first; }\n";
+    if !CheckSource(Concat(fresh, Concat(lookup, render_string)), true, 2) { return 1; }
+    if !CheckSource(Concat(fresh, Concat(lookup, render_bool)), true, 0) { return 2; }
+    if !CheckSource(Concat(rebind, Concat(lookup, render_bool)), true, 0) { return 3; }
+    if !CheckSource(Concat(rebind, Concat(lookup, render_string)), false, 0) { return 4; }
+    return 0;
+}

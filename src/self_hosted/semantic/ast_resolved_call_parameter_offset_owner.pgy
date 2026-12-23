@@ -1,0 +1,23 @@
+import "ast_callable_receiver_source_parameter_owner.pgy";
+import "ast_expression/ast_expression_graph_core_fact_owner.pgy";
+
+// A verified declaration row is not itself a call's argument map. The
+// member graph's receiver is separate from its explicit arguments, while a
+// direct canonical alias carries the source receiver among those arguments.
+// Use the resolved target kind and the exact declaration SyntaxNodeId.
+func SemanticAstFunctionResolvedCallParameterOffsetAt(
+    ref signatures: SemanticAstFunctionSignatureFacts, signature_index: Int,
+    target_kind: Int, target_syntax_id: Int
+) -> Option<Int> {
+    let source_offset: Option<Int> = SemanticAstFunctionReceiverSourceParameterOffsetAt(
+        signatures, signature_index);
+    if !IsSome(source_offset) || target_syntax_id <= 0 ||
+        signatures.function_node_ids[signature_index] != target_syntax_id {
+        return None;
+    }
+    if target_kind == SemanticCallTargetMember() { return source_offset; }
+    if target_kind == SemanticCallTargetDirect() || target_kind == SemanticCallTargetNamespace() {
+        return Some(0);
+    }
+    return None;
+}

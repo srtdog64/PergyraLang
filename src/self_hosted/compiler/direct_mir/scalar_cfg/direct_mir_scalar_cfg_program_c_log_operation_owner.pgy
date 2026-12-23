@@ -16,7 +16,7 @@ func DirectMirScalarCfgProgramCLogOperation(
     var line_format: String = string_line_format;
     let root: Int = plan.program.expressions.graph_roots[expression_row];
     if plan.program.expressions.node_types[root] == CompilerAbiLayoutIntTypeName() { line_format = int_line_format; }
-    if plan.program.expressions.node_types[root] == CompilerAbiLayoutLongTypeName() {
+    if CompilerAbiLayoutSignedI64TypeName(plan.program.expressions.node_types[root]) {
         line_format = StringRuntimeCIntLineFormat();
     }
     // Native prints Float and Double alike: printf's %f of the double value.
@@ -39,7 +39,7 @@ func DirectMirScalarCfgProgramCLogOperation(
         // vararg contract still requires the target's promoted Int value.
         log_value = "(" + CompilerAbiLayoutIntCValueType() + ")(" + log_value + ")";
     }
-    if plan.program.expressions.node_types[root] == CompilerAbiLayoutLongTypeName() {
+    if CompilerAbiLayoutSignedI64TypeName(plan.program.expressions.node_types[root]) {
         log_value = "(" + StringRuntimeCLongPrintArgumentType() + ")(" + log_value + ")";
     }
     return "    " + formatted_print.symbol + "(\"" + line_format + "\", " + log_value + ");\n";

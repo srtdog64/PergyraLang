@@ -72,15 +72,10 @@ func CompileAdmittedDirectMirForTargetObserved(
     } else {
         Die("direct MIR backend projection rejected missing routines");
     }
-    if is_llvm {
-        payload = MirDomainTopologyGraphPlanAttachAdmittedToLlvm(
-            admitted, payload
-        );
-    } else {
-        payload = MirDomainTopologyGraphPlanAttachAdmittedToC(
-            admitted, payload
-        );
-    }
+    let topology_receipt: MirDomainTopologyGraphPlanConsumptionReceipt =
+        MirDomainTopologyGraphPlanConsumptionFromAdmitted(admitted);
+    MirDomainTopologyGraphPlanPrependDirectBackend(
+        topology_receipt, admitted.domain_topology_plan, payload, is_llvm);
     let artifact: CompilerEmissionArtifact = CompilerEmissionArtifact(
         kind,
         payload,

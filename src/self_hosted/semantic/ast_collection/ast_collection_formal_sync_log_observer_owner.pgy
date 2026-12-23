@@ -1,0 +1,58 @@
+// Only the language-owned synchronous Log statement observes a formal element.
+import "ast_collection_ownership_identity_owner.pgy";
+import "../ast_statement_fact_owner.pgy";
+import "../ast_signature_artifact_match_owner.pgy";
+import "../ast_expression/ast_expression_graph_node_view_owner.pgy";
+
+func SemanticAstFormalIndexedLogObserver(ref artifact: AstTreeArtifact,
+    ref signatures: SemanticAstFunctionSignatureFacts, ref statements: SemanticAstStatementFacts,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, slot: Int, root: Int) -> Bool {
+    if slot < 0 || slot >= ArrayLength(surfaces.expression_graph.roots) ||
+        slot % 3 != AstExpressionLaneAtom() || slot / 3 >= ArrayLength(surfaces.node_ids) ||
+        !surfaces.expression_graph.has_roots[slot] || surfaces.expression_graph.roots[slot] != root {
+        return false;
+    }
+    let syntax_id: Int = surfaces.node_ids[slot / 3];
+    if !TypedAstArenaNodeKindIs(artifact.arena, syntax_id, TypedAstKindLogStmtTag()) { return false; }
+    let row: Option<Int> = SemanticAstStatementIndexForNode(statements, syntax_id);
+    if !IsSome(row) || statements.kind_tags[UnwrapOption(row)] != TypedAstKindLogStmtTag() ||
+        statements.function_node_ids[UnwrapOption(row)] != surfaces.function_node_ids[slot / 3] {
+        return false;
+    }
+    let kind: Option<Int> = SemanticExpressionGraphNodeKind(surfaces.expression_graph, root);
+    if !IsSome(kind) || UnwrapOption(kind) != AstExpressionNodeIndex() { return false; }
+    // A declared spelling collision is not proof of the canonical observer.
+    var signature: Int = 0;
+    while signature < ArrayLength(signatures.names) {
+        if signatures.names[signature] == "Log" { return false; }
+        signature = signature + 1;
+    }
+    return SemanticAstFormalIndexedLogLengthTail(artifact, surfaces, syntax_id, root);
+}
+
+func SemanticAstFormalIndexedLogLengthTail(ref artifact: AstTreeArtifact,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, logging: Int, index_root: Int) -> Bool {
+    let parent: Option<Int> = TypedAstArenaParentId(artifact.arena, logging);
+    if !IsSome(parent) { return false; }
+    let block: Int = UnwrapOption(parent);
+    if !TypedAstArenaNodeKindIs(artifact.arena, block, TypedAstKindBlockTag()) ||
+        artifact.arena.child_counts[block] != 2 { return false; }
+    let first: Option<Int> = TypedAstArenaChildAt(artifact.arena, block, 0);
+    let tail: Option<Int> = TypedAstArenaChildAt(artifact.arena, block, 1);
+    let enclosing: Option<Int> = TypedAstArenaParentId(artifact.arena, block);
+    if !IsSome(first) || UnwrapOption(first) != logging || !IsSome(tail) || !IsSome(enclosing) ||
+        !TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(enclosing), TypedAstKindBodyTag()) ||
+        artifact.arena.child_counts[UnwrapOption(enclosing)] != 1 ||
+        !TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(tail), TypedAstKindValueReturnStmtTag()) { return false; }
+    let root: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, UnwrapOption(tail), AstExpressionLaneAtom());
+    let base: Option<Int> = SemanticExpressionGraphLeftChild(surfaces.expression_graph, index_root);
+    if !IsSome(root) || !IsSome(base) { return false; }
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, UnwrapOption(root));
+    if !call.ok || ArrayLength(call.argument_nodes) != 1 || ArrayLength(call.generic_actual_type_names) != 0 ||
+        !SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, call.call_node, "ArrayLength") { return false; }
+    let owner: SemanticExpressionBindingIdentityFact = SemanticExpressionGraphBindingIdentity(surfaces.expression_graph, UnwrapOption(base));
+    let argument: SemanticExpressionBindingIdentityFact = SemanticExpressionGraphBindingIdentity(surfaces.expression_graph, call.argument_nodes[0]);
+    return owner.ok && argument.ok && owner.kind == SemanticExpressionBindingFormalParameter() &&
+        argument.kind == owner.kind && owner.syntax_id > 0 && argument.syntax_id == owner.syntax_id &&
+        owner.has_ordinal && argument.has_ordinal && argument.ordinal == owner.ordinal;
+}

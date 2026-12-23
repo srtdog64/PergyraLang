@@ -47,7 +47,7 @@ func DirectMirScalarProgramCListExpressionAt(
 // The collection-protocol families select their C emitter by operation.
 func DirectMirScalarProgramCCollectionProtocolExpressionAt(
     ref facts: DirectMirScalarProgramExpressionSet,
-    node: Int, arguments: Array<String>, retire: Int
+    node: Int, arguments: Array<String>, retire: Int, snapshot_length: Bool
 ) -> Option<String> {
     let literal: Option<String> = DirectMirScalarProgramCElementCollectionLiteralAt(facts, node, arguments, retire);
     if IsSome(literal) { return literal; }
@@ -57,7 +57,7 @@ func DirectMirScalarProgramCCollectionProtocolExpressionAt(
     if IsSome(set) { return set; }
     let queue: Option<String> = DirectMirScalarProgramCQueueExpressionAt(facts, node, arguments, retire);
     if IsSome(queue) { return queue; }
-    return DirectMirScalarProgramCHashMapExpressionAt(facts, node, arguments, retire);
+    return DirectMirScalarProgramCHashMapExpressionAt(facts, node, arguments, retire, snapshot_length);
 }
 
 func DirectMirScalarProgramCCollectionProtocolArgumentRows(

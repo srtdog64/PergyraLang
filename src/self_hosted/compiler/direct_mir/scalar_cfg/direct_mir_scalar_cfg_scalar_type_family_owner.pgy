@@ -8,7 +8,7 @@ import "../../../mir_lower/routine_fact_index_owner.pgy";
 func DirectMirScalarCfgSliceTypeSupported(type_name: String) -> Bool { return type_name == CompilerAbiLayoutSliceIntTypeName() || type_name == CompilerAbiLayoutSliceStringTypeName(); }
 func DirectMirScalarCfgScalarTypeSupported(type_name: String) -> Bool {
     return type_name == CompilerAbiLayoutIntTypeName() ||
-        type_name == CompilerAbiLayoutLongTypeName() ||
+        CompilerAbiLayoutSignedI64TypeName(type_name) ||
         type_name == CompilerAbiLayoutFloatTypeName() || type_name == CompilerAbiLayoutDoubleTypeName() ||
         type_name == CompilerAbiLayoutBoolTypeName() ||
         type_name == CompilerAbiLayoutStringTypeName();

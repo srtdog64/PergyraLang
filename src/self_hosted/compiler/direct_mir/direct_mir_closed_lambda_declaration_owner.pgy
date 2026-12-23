@@ -1,0 +1,146 @@
+// Detached synthetic declaration proof; never substitutes a source lambda.
+import "../../semantic/ast_closed_int_lambda_receipt_owner.pgy";
+
+func DirectMirClosedLambdaProofName() -> String { return "pgy_closed_int_lambda_proof"; }
+func DirectMirClosedLambdaOwnedFormal() -> String { return "pgy_int_arg"; }
+
+func DirectMirClosedLambdaUnoccupied(ref arena: AstArena, name: String) -> Bool {
+    // A local/parameter in the caller could shadow a fresh top-level name.
+    // Check typed atoms across the original epoch, not expression spelling.
+    var row: Int = 1;
+    while row < TypedAstArenaNodeCount(arena) {
+        let atom: Option<String> = TypedAstArenaAtomText(arena, row);
+        if IsSome(atom) && UnwrapOption(atom) == name { return false; }
+        row = row + 1;
+    }
+    return true;
+}
+
+func DirectMirClosedLambdaOperator(kind: Int) -> String {
+    if kind == AstExpressionNodeMultiply() { return "*"; }
+    if kind == AstExpressionNodeAdd() { return "+"; }
+    return "-";
+}
+
+// Copy only verified typed edges. Render text afterwards for the transitional
+// diagnostic field; it is never parsed back into this graph or declaration.
+func DirectMirClosedLambdaReturnGraph(ref source: AstExpressionArena, root: Int) -> AstExpressionGraphRows {
+    let invalid: AstExpressionGraphRows = AstExpressionGraphRowsEmpty();
+    if !AstExpressionClosedLambdaIntReady(source, root) { return invalid; }
+    let start: Int = source.left_children[root] + 1;
+    var kinds: Array<Int> = [];
+    var texts: Array<String> = [];
+    var lefts: Array<Int> = [];
+    var rights: Array<Int> = [];
+    var at: Int = start;
+    while at < root {
+        var kind: Int = source.node_kinds[at];
+        var text: String = "";
+        var lhs: Int = 0;
+        var rhs: Int = 0;
+        if kind == AstExpressionNodeLambdaIntFormalUse() {
+            kind = AstExpressionNodeLeaf();
+            text = DirectMirClosedLambdaOwnedFormal();
+        } else if kind == AstExpressionNodeIntegerLiteral() {
+            text = Concat("", source.node_texts[at]);
+        } else {
+            lhs = source.left_children[at] - start;
+            if kind == AstExpressionNodeNegate() {
+                text = "(-" + texts[lhs] + ")";
+            } else {
+                rhs = source.right_children[at] - start;
+                text = "(" + texts[lhs] + " " + DirectMirClosedLambdaOperator(kind) + " " + texts[rhs] + ")";
+            }
+        }
+        ArrayPush(kinds, kind); ArrayPush(texts, text);
+        ArrayPush(lefts, lhs); ArrayPush(rights, rhs);
+        at = at + 1;
+    }
+    return AstExpressionGraphRows(true, [TypedAstKindValueReturnStmtTag()],
+        [AstExpressionLaneAtom()], [root - start - 1],
+        AstExpressionArena(kinds, texts, lefts, rights));
+}
+
+func DirectMirClosedLambdaDeclarationArena(result_display: String, name: String) -> AstArena {
+    let formal: String = DirectMirClosedLambdaOwnedFormal();
+    let atom_table: Array<String> = ["", name, formal, "Int", Concat("", result_display)];
+    let display: Array<String> = ["Program:", "Function: " + name, "Parameters:",
+        formal + ": Int", "Returns: Int", "Body:", "Block:", "Return: " + result_display];
+    return AstArena(
+        [TypedAstKindProgramTag(), TypedAstKindFuncDeclTag(), TypedAstKindParametersTag(),
+            TypedAstKindParamTag(), TypedAstKindReturnsTag(), TypedAstKindBodyTag(),
+            TypedAstKindBlockTag(), TypedAstKindValueReturnStmtTag()],
+        [0,0,0,0,0,0,0,0], [0,1,0,2,0,0,0,4], [0,1,0,1,0,0,0,1],
+        [0,0,0,3,3,0,0,0], [0,0,0,1,1,0,0,0],
+        [0,0,0,0,0,0,0,0], [0,0,0,0,0,0,0,0],
+        [0,0,0,0,0,0,0,0], [0,0,0,0,0,0,0,0], [0,0,0,0,0,0,0,0],
+        [0,1,4,5,5,5,6,7], [1,3,1,0,0,1,1,0],
+        [-1,0,1,2,1,1,5,6], [0,2,4,6,4,4,6,8],
+        display, [1,2,4,5,3,6,7], atom_table);
+}
+
+// The synthetic declaration has its own two observed arena rows; avoid the
+// parser-row matcher, whose collection entry requires independently proved
+// live Array<String> descriptors. Every location string is owned here.
+func DirectMirClosedLambdaSyntheticLocations(
+    ref arena: AstArena, ref location: AstSourceSpan, display_root: String, name: String
+) -> AstSourceLocationFacts {
+    if TypedAstArenaNodeCount(arena) != 8 || !location.known || location.path == "" ||
+        location.line <= 0 || location.column <= 0 ||
+        !AstSourceLocationRowMatches(arena, 1, TypedAstKindFuncDeclTag(), name) ||
+        !AstSourceLocationRowMatches(arena, 7, TypedAstKindValueReturnStmtTag(), "") {
+        return AstSourceLocationFactsInvalid();
+    }
+    var paths: Array<String> = [];
+    var index: Int = 0;
+    while index < 8 {
+        if index == 1 || index == 7 { ArrayPushOwnedString(paths, location.path); }
+        else { ArrayPushOwnedString(paths, ""); }
+        index = index + 1;
+    }
+    return AstSourceLocationFacts(true, true, Concat("", display_root), paths,
+        [0, location.line, 0, 0, 0, 0, 0, location.line],
+        [0, location.column, 0, 0, 0, 0, 0, location.column]);
+}
+
+func DirectMirClosedLambdaDeclarationProof(
+    artifact: AstTreeArtifact, statement: Int
+) -> Option<AstTreeArtifact> { return DirectMirClosedLambdaNamedDeclarationProof(artifact, statement, DirectMirClosedLambdaProofName()); }
+
+func DirectMirClosedLambdaNamedDeclarationProof(
+    artifact: AstTreeArtifact, statement: Int, name: String
+) -> Option<AstTreeArtifact> {
+    let evidence: Option<SemanticClosedIntLambdaInitializerReceipt> =
+        SemanticClosedIntLambdaInitializerReceiptFromArtifact(artifact, statement);
+    if !IsSome(evidence) || !DirectMirClosedLambdaUnoccupied(artifact.arena, name) { return None; }
+    let receipt: SemanticClosedIntLambdaInitializerReceipt = UnwrapOption(evidence);
+    return DirectMirClosedLambdaDeclarationFromClosedGraph(artifact, statement, receipt.caller_node_id, receipt.lambda_root, name);
+}
+
+func DirectMirClosedLambdaDeclarationFromClosedGraph(
+    ref artifact: AstTreeArtifact, statement: Int, caller: Int, lambda_root: Int, name: String
+) -> Option<AstTreeArtifact> {
+    if !DirectMirClosedLambdaUnoccupied(artifact.arena, name) ||
+        !AstExpressionClosedLambdaIntReady(artifact.expression_graphs.arena, lambda_root) { return None; }
+    let path: Option<String> = AstSourceModulePathForNode(artifact.source_modules, artifact.arena, caller);
+    let location: AstSourceSpan = AstSourceSpanForNode(artifact.source_modules.locations, artifact.arena, statement);
+    if !IsSome(path) || !location.known || location.path == "" ||
+        location.line <= 0 || location.column <= 0 { return None; }
+    let graphs: AstExpressionGraphRows = DirectMirClosedLambdaReturnGraph(artifact.expression_graphs.arena, lambda_root);
+    if !AstExpressionGraphRowsReady(graphs) || ArrayLength(graphs.roots) != 1 { return None; }
+    let body_display: String = Concat("", graphs.arena.node_texts[graphs.roots[0]]);
+    let arena: AstArena = DirectMirClosedLambdaDeclarationArena(body_display, name);
+    let paths: Array<String> = [Concat("", UnwrapOption(path))];
+    let modules: AstSourceModuleFacts = AstSourceModuleFactsFromTopLevelPaths(arena, paths);
+    let locations: AstSourceLocationFacts = DirectMirClosedLambdaSyntheticLocations(
+        arena, location, artifact.source_modules.locations.display_root, name);
+    let provenance: AstSourceModuleFacts = AstSourceModuleFacts(
+        modules.ok, modules.known, modules.declaration_node_ids, modules.module_paths, locations);
+    let tree: String = "Program:\n  Function: " + name +
+        "\n    Parameters:\n      " + DirectMirClosedLambdaOwnedFormal() + ": Int\n" +
+        "    Returns: Int\n    Body:\n      Block:\n        Return: " + body_display + "\n";
+    let digest: Int = AstTreeArtifactIdentityDigest(tree, 8, graphs, provenance);
+    let result: AstTreeArtifact = AstTreeArtifact(tree, arena, 8, graphs, provenance, digest);
+    if !AstTreeArtifactReady(result) { return None; }
+    return Some(result);
+}

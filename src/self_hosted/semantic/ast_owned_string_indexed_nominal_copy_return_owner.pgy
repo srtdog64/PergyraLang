@@ -1,0 +1,119 @@
+// Prove a sole move from the fresh named-record local to one caller-local
+// generation. Backend ownership plans still own dispositions and free sites.
+import "ast_owned_string_indexed_push_landing_owner.pgy";
+import "ast_collection/ast_collection_element_escape_readiness_owner.pgy";
+
+func SemanticAstIndexedNominalReturnUniqueTarget(ref graph: SemanticExpressionGraphFacts,
+    function_id: Int, call_node: Int, callee_leaf: Int) -> Bool {
+    if function_id <= 0 || call_node < 0 || callee_leaf < 0 { return false; }
+    let call_kind: Option<Int> = SemanticExpressionGraphCallTargetKind(graph, call_node);
+    let abi: Option<Int> = SemanticExpressionGraphRuntimeCallAbiId(graph, call_node);
+    let binding: SemanticExpressionBindingIdentityFact = SemanticExpressionGraphBindingIdentity(graph, callee_leaf);
+    if !IsSome(call_kind) || UnwrapOption(call_kind) != SemanticCallTargetDirect() ||
+        !IsSome(abi) || UnwrapOption(abi) != 0 || !binding.ok ||
+        binding.kind != SemanticExpressionBindingDeclaredCallable() || binding.syntax_id != function_id { return false; }
+    let count: Int = ArrayLength(graph.arena.node_texts);
+    if count != ArrayLength(graph.arena.identities.call_target_syntax_ids) ||
+        count != ArrayLength(graph.arena.identities.binding_syntax_ids) { return false; }
+    var i: Int = 0;
+    while i < count {
+        if (graph.arena.identities.call_target_syntax_ids[i] == function_id) != (i == call_node) ||
+            (graph.arena.identities.binding_syntax_ids[i] == function_id) != (i == callee_leaf) { return false; }
+        i = i + 1;
+    }
+    return true;
+}
+
+func SemanticAstIndexedNominalReturnEntryBlock(ref artifact: AstTreeArtifact, entry: Int) -> Int {
+    let n: Int = artifact.count;
+    if entry < 0 || entry >= n { return -1; }
+    var found: Int = -1;
+    var i: Int = 0;
+    while i < artifact.arena.child_counts[entry] {
+        let candidate: Int = SemanticAstIndexedPushLandingChild(artifact, entry, i);
+        if TypedAstArenaNodeKindIs(artifact.arena, candidate, TypedAstKindBodyTag()) {
+            if found >= 0 || artifact.arena.child_counts[candidate] != 1 { return -1; }
+            found = SemanticAstIndexedPushLandingChild(artifact, candidate, 0);
+        }
+        i = i + 1;
+    }
+    return found;
+}
+
+func SemanticAstIndexedNominalReturnMoveReady(ref artifact: AstTreeArtifact,
+    ref signatures: SemanticAstFunctionSignatureFacts, ref constructors: SemanticAstNominalConstructorFacts,
+    ref locals: SemanticAstLocalBindingFacts, ref inferred: Array<String>, ref resolved_leaf_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, function_id: Int, birth: Int, returned: Int,
+    field_id: Int) -> Bool {
+    let declared: Option<Int> = SemanticAstFunctionSignatureIndexForNode(signatures, function_id);
+    let moved: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
+        artifact, locals, inferred, function_id, returned, surfaces.expression_graph,
+        SemanticAstIndexedPushLandingRoot(surfaces, returned, AstExpressionLaneAtom()));
+    if !IsSome(declared) || !moved.ok || locals.node_ids[moved.row] != birth ||
+        inferred[moved.row] != signatures.return_types[UnwrapOption(declared)] { return false; }
+    let decl_row: Int = UnwrapOption(declared);
+    let entry_row: Int = signatures.entrypoint_selection.signature_index;
+    if decl_row == entry_row || entry_row < 0 || entry_row >= ArrayLength(signatures.function_node_ids) ||
+        signatures.generic_counts[decl_row] != 0 || signatures.param_counts[decl_row] != 1 ||
+        signatures.receiver_source_param_offsets[decl_row] != 0 { return false; }
+    let entry: Int = signatures.function_node_ids[entry_row];
+    let block: Int = SemanticAstIndexedNominalReturnEntryBlock(artifact, entry);
+    if !TypedAstArenaNodeKindIs(artifact.arena, block, TypedAstKindBlockTag()) ||
+        artifact.arena.child_counts[block] != 6 { return false; }
+    let array_birth: Int = SemanticAstIndexedPushLandingChild(artifact, block, 0);
+    let push_site: Int = SemanticAstIndexedPushLandingChild(artifact, block, 1);
+    let result_site: Int = SemanticAstIndexedPushLandingChild(artifact, block, 2);
+    if !TypedAstArenaNodeKindIs(artifact.arena, array_birth, TypedAstKindLetStmtTag()) ||
+        !TypedAstArenaNodeKindIs(artifact.arena, push_site, TypedAstKindArrayPushStmtTag()) ||
+        !TypedAstArenaNodeKindIs(artifact.arena, result_site, TypedAstKindLetStmtTag()) ||
+        artifact.arena.modes[result_site] != 0 ||
+        !SemanticAstCollectionOwnershipLiteralIsEmpty(surfaces.expression_graph,
+            SemanticAstIndexedPushLandingRoot(surfaces, array_birth, AstExpressionLaneValue())) ||
+        !SemanticAstIndexedPushLandingLiteralCall(surfaces.expression_graph,
+            SemanticAstIndexedPushLandingRoot(surfaces, push_site, AstExpressionLaneValue()),
+            "Concat", 2, AstExpressionNodeStringLiteral()) { return false; }
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph,
+        SemanticAstIndexedPushLandingRoot(surfaces, result_site, AstExpressionLaneValue()));
+    if !call.ok || ArrayLength(call.argument_nodes) != 1 || ArrayLength(call.generic_actual_type_names) != 0 { return false; }
+    let callee: Option<Int> = SemanticCallBaseCalleeFromGraph(surfaces.expression_graph, call.call_node);
+    if !IsSome(callee) ||
+        !SemanticAstIndexedNominalReturnUniqueTarget(surfaces.expression_graph, function_id, call.call_node, UnwrapOption(callee)) {
+        return false;
+    }
+    let formal_array: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
+        artifact, locals, inferred, entry, result_site, surfaces.expression_graph, call.argument_nodes[0]);
+    let pushed: SemanticAstLocalBindingIdentity = SemanticAstCollectionOwnershipLocalForStatementTarget(
+        artifact, locals, inferred, surfaces, entry, push_site);
+    if !formal_array.ok || !pushed.ok || formal_array.row != pushed.row ||
+        locals.node_ids[formal_array.row] != array_birth || inferred[formal_array.row] != "Array<String>" { return false; }
+    return SemanticAstIndexedNominalReturnCallerTail(artifact, signatures, constructors, locals, inferred,
+        resolved_leaf_types, surfaces, entry, block, result_site, moved.row, field_id);
+}
+
+func SemanticAstIndexedNominalReturnCallerTail(ref artifact: AstTreeArtifact,
+    ref signatures: SemanticAstFunctionSignatureFacts, ref constructors: SemanticAstNominalConstructorFacts,
+    ref locals: SemanticAstLocalBindingFacts, ref inferred: Array<String>, ref resolved_leaf_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, entry: Int, block: Int, result_site: Int,
+    moved_row: Int, field_id: Int) -> Bool {
+    let filler: Int = SemanticAstIndexedPushLandingChild(artifact, block, 3);
+    let observed: Int = SemanticAstIndexedPushLandingChild(artifact, block, 4);
+    let scalar: Int = SemanticAstIndexedPushLandingChild(artifact, block, 5);
+    if !TypedAstArenaNodeKindIs(artifact.arena, filler, TypedAstKindLetStmtTag()) ||
+        !TypedAstArenaNodeKindIs(artifact.arena, observed, TypedAstKindLogStmtTag()) ||
+        !TypedAstArenaNodeKindIs(artifact.arena, scalar, TypedAstKindLogStmtTag()) ||
+        !SemanticAstIndexedPushLandingLiteralCall(surfaces.expression_graph,
+            SemanticAstIndexedPushLandingRoot(surfaces, filler, AstExpressionLaneValue()),
+            "ToString", 1, AstExpressionNodeIntegerLiteral()) { return false; }
+    let log_root: Int = SemanticAstIndexedPushLandingRoot(surfaces, observed, AstExpressionLaneAtom());
+    let member: SemanticMemberAccessView = SemanticMemberAccessViewFromGraph(surfaces.expression_graph, log_root);
+    if !member.ok { return false; }
+    let record: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
+        artifact, locals, inferred, entry, observed, surfaces.expression_graph, member.receiver_node);
+    let scalar_use: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
+        artifact, locals, inferred, entry, scalar, surfaces.expression_graph,
+        SemanticAstIndexedPushLandingRoot(surfaces, scalar, AstExpressionLaneAtom()));
+    return record.ok && locals.node_ids[record.row] == result_site && inferred[record.row] == inferred[moved_row] &&
+        scalar_use.ok && locals.node_ids[scalar_use.row] == filler &&
+        SemanticAstCollectionMemberPathFieldId(artifact, signatures, constructors, locals, inferred,
+            resolved_leaf_types, entry, observed, surfaces.expression_graph, log_root) == field_id;
+}

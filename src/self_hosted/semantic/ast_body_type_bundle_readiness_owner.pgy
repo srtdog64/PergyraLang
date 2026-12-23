@@ -73,6 +73,8 @@ func SemanticAstBodyTypeBundleReadinessError(
             bundle.collection_formal_effects, analysis.signatures) {
         return "collection_formal_effects";
     }
+    if !SemanticRequiredMapBackingFactsReady(artifact, analysis, bundle.collection_formal_effects,
+        bundle.required_map_backing) { return "required_map_backing"; }
     if !SemanticAstFreshOwnedStringArrayResultRowsReady(
             bundle.collection_ownership.fresh_owned_result_function_syntax_ids,
             analysis.signatures) {

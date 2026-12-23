@@ -1,0 +1,94 @@
+// No lifetime inference from a root local alone: prove the tiny alias frame
+// and every reached return leaf. A result that lends is cloned by the existing
+// result lifetime owner, never exposed as a new caller-owned loan.
+import "direct_mir/scalar_program/direct_mir_scalar_program_string_return_leaf_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_expression_consumer_owner.pgy";
+
+func DirectMirOwnedReadonlyStringAliasGraphReady(
+    ref plan: DirectMirScalarCfgGraphPlan, graph: Int
+) -> Bool {
+    if graph < 0 { return true; }
+    let start: Int = plan.program.expressions.graph_starts[graph];
+    let count: Int = plan.program.expressions.graph_counts[graph];
+    let root: Int = plan.program.expressions.graph_roots[graph];
+    if count <= 0 || count > 16 || root < start || root >= start + count { return false; }
+    var node: Int = start;
+    while node < start + count {
+        let kind: Int = plan.program.expressions.node_kinds[node];
+        if kind == DirectMirScalarProgramExprDirectCall() ||
+            kind == DirectMirScalarProgramExprCallableParameterCall() { return false; }
+        if plan.program.expressions.node_types[node] == CompilerAbiLayoutStringTypeName() {
+            if kind != DirectMirScalarProgramExprLocal() &&
+                kind != DirectMirScalarProgramExprParameter() &&
+                kind != DirectMirScalarProgramExprStringLiteral() { return false; }
+            if node != root {
+                var ordinal: Int = -1;
+                let consumer: Int = DirectMirExpressionSingleConsumer(plan.program.expressions, graph, node, ordinal);
+                if consumer < 0 || ordinal != 0 || plan.program.expressions.node_kinds[consumer] !=
+                    DirectMirScalarProgramExprStringLength() { return false; }
+            }
+        }
+        node = node + 1;
+    }
+    return true;
+}
+
+func DirectMirOwnedReadonlyStringAliasFrameReady(ref plan: DirectMirScalarCfgGraphPlan, routine: Int) -> Bool {
+    if plan.routines.return_types[routine] != CompilerAbiLayoutStringTypeName() ||
+        plan.routines.parameter_counts[routine] != 1 ||
+        plan.routines.local_counts[routine] > 8 || plan.routines.block_counts[routine] > 8 ||
+        plan.routines.operation_counts[routine] > 24 { return false; }
+    let parameter: Int = plan.routines.parameter_starts[routine];
+    if plan.routines.parameter_types[parameter] != CompilerAbiLayoutStringTypeName() ||
+        plan.routines.parameter_carriages[parameter] != "readonly-ref" { return false; }
+    var block: Int = plan.routines.block_starts[routine];
+    let last: Int = block + plan.routines.block_counts[routine];
+    while block < last {
+        if !DirectMirOwnedReadonlyStringAliasGraphReady(plan, plan.program.block_condition_expression_rows[block]) ||
+            !DirectMirOwnedReadonlyStringAliasGraphReady(plan, plan.program.block_return_expression_rows[block]) {
+            return false;
+        }
+        var operation: Int = plan.block_operation_starts[block];
+        let end: Int = operation + plan.block_operation_counts[block];
+        while operation < end {
+            let kind: Int = plan.operation_kinds[operation];
+            if (kind != DirectMirScalarCfgOpExpressionDefinition() && kind != DirectMirScalarCfgOpPhiString() &&
+                kind != DirectMirScalarCfgOpPhiValue() && kind != DirectMirScalarCfgOpPhiInt()) ||
+                !DirectMirOwnedReadonlyStringAliasGraphReady(plan, plan.program.operation_expression_rows[operation]) {
+                return false;
+            }
+            operation = operation + 1;
+        }
+        block = block + 1;
+    }
+    return true;
+}
+
+// 0 unknown, 1 all literal storage, 2 literal/formal join which must be copied.
+func DirectMirOwnedReadonlyStringAliasReturnOrigin(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, block: Int, graph: Int
+) -> Int {
+    let node: Int = plan.program.expressions.graph_roots[graph];
+    if plan.program.expressions.node_kinds[node] != DirectMirScalarProgramExprLocal() ||
+        !DirectMirOwnedReadonlyStringAliasFrameReady(plan, routine) { return 0; }
+    var work: Array<Int> = []; var expanded: Array<Int> = []; var definitions: Array<Int> = [];
+    var leaves: Array<Int> = []; var lent: Array<Int> = [];
+    let marks: Array<Int> = [];
+    let preserving: HashMap<String, Int> = MapNew();
+    var scope: DirectMirScalarProgramKeptRecordScope = DirectMirScalarProgramKeptRecordScope(marks, preserving);
+    let count: Int = DirectMirScalarProgramStringReturnLeaves(plan, node, routine, block,
+        plan.block_operation_starts[block] + plan.block_operation_counts[block],
+        0, work, expanded, definitions, leaves, lent, scope);
+    if count <= 0 { return 0; }
+    var row: Int = 0; var origin: Int = 1;
+    while row < count {
+        let leaf: Int = leaves[row];
+        if leaf < 0 || lent[row] != 0 { return 0; }
+        let kind: Int = plan.program.expressions.node_kinds[leaf];
+        if kind == DirectMirScalarProgramExprParameter() && plan.program.expressions.node_parameter_ordinals[leaf] == 0 {
+            origin = 2;
+        } else if kind != DirectMirScalarProgramExprStringLiteral() { return 0; }
+        row = row + 1;
+    }
+    return origin;
+}

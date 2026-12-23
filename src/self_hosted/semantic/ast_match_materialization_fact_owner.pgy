@@ -6,6 +6,7 @@
 
 import "ast_artifact_verdict_owner.pgy";
 import "ast_statement_type_query_owner.pgy";
+import "ast_match_bare_enum_subject_owner.pgy";
 import "ast_expression/ast_expression_graph_node_view_owner.pgy";
 import "ast_expression/ast_expression_surface_query_owner.pgy";
 
@@ -43,6 +44,36 @@ func SemanticAstMatchScrutineeNeedsMaterialization(
     let kind: Option<Int> = SemanticExpressionGraphNodeKind(graph, root);
     return IsSome(kind) &&
         !AstExpressionNodeIsScalarLeaf(UnwrapOption(kind));
+}
+
+// Keep native-compatible synthetic ordinals for all existing non-leaf matches.
+func SemanticAstMatchLegacyMaterializationOrdinals(ref artifact: AstTreeArtifact,
+    ref analysis: SemanticAstArtifactAnalysis, ref matches: Array<Int>) -> Array<Int> {
+    var legacy: Array<Int> = []; var map: Array<Int> = []; var i: Int = 0;
+    while i < ArrayLength(matches) {
+        let root: Option<Int> = SemanticAstExpressionGraphRootForNode(
+            analysis.expression_surfaces, matches[i], AstExpressionLaneAtom());
+        if IsSome(root) && SemanticAstMatchScrutineeNeedsMaterialization(
+            analysis.expression_surfaces.expression_graph, UnwrapOption(root)) {
+            ArrayPush(map, ArrayLength(legacy)); ArrayPush(legacy, matches[i]);
+        } else { ArrayPush(map, -1); }
+        i = i + 1;
+    }
+    let ranks: Array<Int> = TypedAstArenaPostOrderRanks(artifact.arena, legacy);
+    var result: Array<Int> = [];
+    if ArrayLength(ranks) != ArrayLength(legacy) { return result; }
+    i = 0;
+    while i < ArrayLength(map) {
+        var rank: Int = -1;
+        if map[i] >= 0 { rank = ranks[map[i]]; }
+        ArrayPush(result, rank); i = i + 1;
+    }
+    return result;
+}
+
+func SemanticAstMatchBoundSubjectName(ordinal: Int, match_node: Int) -> String {
+    if ordinal < 0 { return SemanticAstBareEnumMatchName(match_node); }
+    return SemanticAstMatchMaterializationName(ordinal);
 }
 
 func SemanticAstMatchMaterializationFactsAttach(
@@ -85,7 +116,8 @@ func SemanticAstMatchMaterializationFactsAttach(
             if SemanticAstMatchScrutineeNeedsMaterialization(
                 analysis.expression_surfaces.expression_graph,
                 UnwrapOption(source_root)
-            ) {
+            ) || SemanticAstBareEnumMatchSubjectReady(analysis, analysis.statements.function_node_ids[row],
+                statement_types.node_ids[row], UnwrapOption(source_root), statement_types.inferred_type_names[row]) {
                 ArrayPush(node_ids, statement_types.node_ids[row]);
                 ArrayPush(
                     function_node_ids,
@@ -99,7 +131,7 @@ func SemanticAstMatchMaterializationFactsAttach(
         row = row + 1;
     }
     let ordinals: Array<Int> =
-        TypedAstArenaPostOrderRanks(artifact.arena, node_ids);
+        SemanticAstMatchLegacyMaterializationOrdinals(artifact, analysis, node_ids);
     if ArrayLength(ordinals) != ArrayLength(node_ids) {
         return SemanticAstMatchMaterializationError(artifact);
     }
@@ -134,7 +166,7 @@ func SemanticAstMatchMaterializationFactsAttach(
     var appended_all: Bool = true;
     var index: Int = 0;
     while index < ArrayLength(node_ids) && appended_all {
-        let name: String = SemanticAstMatchMaterializationName(ordinals[index]);
+        let name: String = SemanticAstMatchBoundSubjectName(ordinals[index], node_ids[index]);
         let appended: ProgramExpressionGraphAppend =
             ProgramExpressionGraphAppendIsolatedNode(
                 topology, AstExpressionNodeLeaf(), name
@@ -215,7 +247,7 @@ func SemanticAstMatchMaterializationFactsReady(
         return false;
     }
     let ordinals: Array<Int> =
-        TypedAstArenaPostOrderRanks(artifact.arena, facts.node_ids);
+        SemanticAstMatchLegacyMaterializationOrdinals(artifact, analysis, facts.node_ids);
     if ArrayLength(ordinals) != count { return false; }
     var row: Int = 0;
     while row < count {
@@ -243,7 +275,7 @@ func SemanticAstMatchMaterializationFactsReady(
                     UnwrapOption(statement_type_row)
                 ] ||
             facts.synthetic_names[row] !=
-                SemanticAstMatchMaterializationName(ordinals[row]) ||
+                SemanticAstMatchBoundSubjectName(ordinals[row], facts.node_ids[row]) ||
             !IsSome(kind) || UnwrapOption(kind) != AstExpressionNodeLeaf() ||
             !IsSome(text) || UnwrapOption(text) !=
                 facts.synthetic_names[row] ||
@@ -271,7 +303,11 @@ func SemanticAstMatchMaterializationFactsReady(
             if !source.ok { return false; }
             if SemanticAstMatchScrutineeNeedsMaterialization(
                 source.graph, source.root_id
-            ) {
+            ) || SemanticAstBareEnumMatchSubjectReady(analysis, analysis.statements.function_node_ids[scan_row],
+                statement_types.node_ids[scan_row], source.root_id, statement_types.inferred_type_names[scan_row]) {
+                if expected_count >= count || facts.node_ids[expected_count] != statement_types.node_ids[scan_row] {
+                    return false;
+                }
                 expected_count = expected_count + 1;
             }
         }

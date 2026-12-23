@@ -1,0 +1,194 @@
+// Graph identities are carried through old->new edges. Text is write-only
+// rendering of changed nodes, never used to locate a binding or operation.
+import "direct_mir_closed_lambda_arena_edit_owner.pgy";
+import "direct_mir_closed_lambda_declaration_owner.pgy";
+import "../../semantic/ast_closed_int_lambda_use_owner.pgy";
+import "../../semantic/ast_closed_int_lambda_callback_use_owner.pgy";
+
+struct DirectMirClosedLambdaGraphEdit {
+    let rows: AstExpressionGraphRows;
+    let old_to_new: Array<Int>;
+    let display: DirectMirClosedLambdaDisplayEdits;
+}
+
+func DirectMirClosedLambdaEditBinarySymbol(kind: Int) -> String {
+    if kind == AstExpressionNodeLogicalOr() { return "||"; }
+    if kind == AstExpressionNodeLogicalAnd() { return "&&"; }
+    if kind == AstExpressionNodeEquality() { return "=="; }
+    if kind == AstExpressionNodeInequality() { return "!="; }
+    if kind == AstExpressionNodeLess() { return "<"; }
+    if kind == AstExpressionNodeLessEqual() { return "<="; }
+    if kind == AstExpressionNodeGreater() { return ">"; }
+    if kind == AstExpressionNodeGreaterEqual() { return ">="; }
+    if kind == AstExpressionNodeAdd() { return "+"; }
+    if kind == AstExpressionNodeSubtract() { return "-"; }
+    if kind == AstExpressionNodeMultiply() { return "*"; }
+    if kind == AstExpressionNodeDivide() { return "/"; }
+    if kind == AstExpressionNodeModulo() { return "%"; }
+    return "";
+}
+
+func DirectMirClosedLambdaEditCallDisplay(ref arena: AstExpressionArena, spine: Int, new_argument: Int) -> String {
+    var pending: Array<Int> = [new_argument];
+    var head: Int = spine;
+    while head >= 0 && arena.node_kinds[head] == AstExpressionNodeCallArgument() {
+        ArrayPush(pending, arena.right_children[head]);
+        head = arena.left_children[head];
+    }
+    if head < 0 || arena.node_kinds[head] != AstExpressionNodeCall() { return ""; }
+    var text: String = arena.node_texts[arena.left_children[head]] + "(";
+    var count: Int = ArrayLength(pending);
+    while count > 0 {
+        if count < ArrayLength(pending) { text = Concat(text, ", "); }
+        text = Concat(text, arena.node_texts[pending[count - 1]]);
+        count = count - 1;
+    }
+    return Concat(text, ")");
+}
+
+func DirectMirClosedLambdaEditDisplay(ref arena: AstExpressionArena, kind: Int, lhs: Int, rhs: Int) -> String {
+    if kind == AstExpressionNodeCall() { return arena.node_texts[lhs] + "()"; }
+    if kind == AstExpressionNodeCallArgument() { return DirectMirClosedLambdaEditCallDisplay(arena, lhs, rhs); }
+    if kind == AstExpressionNodeNegate() { return "-" + arena.node_texts[lhs]; }
+    if kind == AstExpressionNodeLogicalNot() { return "!" + arena.node_texts[lhs]; }
+    let op: String = DirectMirClosedLambdaEditBinarySymbol(kind);
+    if op == "" { return ""; }
+    return "(" + arena.node_texts[lhs] + " " + op + " " + arena.node_texts[rhs] + ")";
+}
+
+func DirectMirClosedLambdaEditAppendNode(inout dst: AstExpressionGraphRows, kind: Int, text: String, lhs: Int, rhs: Int) -> Void {
+    ArrayPush(dst.arena.node_kinds, kind);
+    ArrayPushOwnedString(dst.arena.node_texts, text);
+    ArrayPush(dst.arena.left_children, lhs); ArrayPush(dst.arena.right_children, rhs);
+}
+
+func DirectMirClosedLambdaEditAppendReturn(inout dst: AstExpressionGraphRows, ref fragment: AstExpressionGraphRows) -> Bool {
+    if !AstExpressionGraphRowsReady(fragment) || ArrayLength(fragment.roots) != 1 ||
+        fragment.root_owner_kinds[0] != TypedAstKindValueReturnStmtTag() ||
+        fragment.root_lanes[0] != AstExpressionLaneAtom() { return false; }
+    let offset: Int = AstExpressionArenaNodeCount(dst.arena);
+    var row: Int = 0;
+    while row < AstExpressionArenaNodeCount(fragment.arena) {
+        let kind: Int = fragment.arena.node_kinds[row];
+        let arity: Int = AstExpressionNodeArity(kind);
+        var lhs: Int = 0; var rhs: Int = 0;
+        if arity > 0 { lhs = fragment.arena.left_children[row] + offset; }
+        if arity == 2 { rhs = fragment.arena.right_children[row] + offset; }
+        DirectMirClosedLambdaEditAppendNode(dst, kind, fragment.arena.node_texts[row], lhs, rhs);
+        row = row + 1;
+    }
+    ArrayPush(dst.root_owner_kinds, TypedAstKindValueReturnStmtTag());
+    ArrayPush(dst.root_lanes, AstExpressionLaneAtom());
+    ArrayPush(dst.roots, fragment.roots[0] + offset);
+    return AstExpressionGraphRowsReady(dst);
+}
+
+func DirectMirClosedLambdaGraphEraseRewrite(
+    artifact: AstTreeArtifact, ref proof: SemanticClosedIntLambdaUseProof, ref callbacks: Array<SemanticClosedIntLambdaCallbackUse>,
+    ref fragment: AstExpressionGraphRows, name: String
+) -> Option<DirectMirClosedLambdaGraphEdit> {
+    return DirectMirClosedLambdaGraphRewrite(artifact, proof, callbacks, fragment, name, -1, -1);
+}
+
+func DirectMirClosedLambdaGraphRewrite(
+    artifact: AstTreeArtifact, ref proof: SemanticClosedIntLambdaUseProof, ref callbacks: Array<SemanticClosedIntLambdaCallbackUse>,
+    ref fragment: AstExpressionGraphRows, name: String, inline_start: Int, inline_root: Int
+) -> Option<DirectMirClosedLambdaGraphEdit> {
+    let old: AstExpressionGraphRows = artifact.expression_graphs;
+    let surfaces: SemanticAstExpressionSurfaceFacts = SemanticAstExpressionSurfaceFactsFromTypedArtifact(artifact);
+    let slots: SemanticAstExpressionRootSlots = SemanticAstExpressionRootSlotsFromArtifact(artifact, surfaces);
+    let none: Array<Int> = [];
+    let order: SemanticExpressionGraphSurfaceOrder = SemanticExpressionGraphSurfaceOrderFromFacts(surfaces, none, none);
+    if !slots.ok || !order.ok || proof.initializer.artifact_digest != artifact.identity_digest ||
+        ArrayLength(slots.slots) != ArrayLength(old.roots) { return None; }
+    let node_count: Int = AstExpressionArenaNodeCount(old.arena);
+    let inline: Bool = inline_start >= 0;
+    if inline && (proof.initializer.statement_node_id != -1 || inline_root <= inline_start ||
+        inline_root >= node_count || old.arena.left_children[inline_root] != inline_start ||
+        !AstExpressionClosedLambdaIntReady(old.arena, inline_root)) { return None; }
+    var target_leaves: Array<Bool> = [];
+    var map: Array<Int> = [];
+    var changed: Array<Bool> = [];
+    var row: Int = 0;
+    while row < node_count {
+        ArrayPush(target_leaves, false); ArrayPush(map, -1); ArrayPush(changed, false);
+        row = row + 1;
+    }
+    row = 0;
+    while row < ArrayLength(proof.uses) {
+        let leaf: Int = proof.uses[row].leaf_node;
+        let call_node: Int = proof.uses[row].call_node;
+        if leaf < 0 || leaf >= node_count || target_leaves[leaf] || call_node <= leaf || call_node >= node_count ||
+            old.arena.node_kinds[leaf] != AstExpressionNodeLeaf() ||
+            old.arena.node_kinds[call_node] != AstExpressionNodeCall() ||
+            old.arena.left_children[call_node] != leaf { return None; }
+        ArraySet(target_leaves, leaf, true);
+        row = row + 1;
+    }
+    if !DirectMirClosedLambdaMarkArgumentTargets(surfaces.expression_graph, callbacks, target_leaves) { return None; }
+    var out: AstExpressionGraphRows = AstExpressionGraphRowsEmpty();
+    var display_owners: Array<Int> = []; var display_lanes: Array<Int> = []; var display_texts: Array<String> = [];
+    var start: Int = 0; var slot_row: Int = 0;
+    var erased_count: Int = 0; var changed_leaves: Int = 0;
+    while slot_row < ArrayLength(old.roots) {
+        let root: Int = old.roots[slot_row];
+        let owner: Int = surfaces.node_ids[slots.slots[slot_row] / 3];
+        let lane: Int = slots.slots[slot_row] % 3;
+        if owner == proof.initializer.statement_node_id {
+            if lane != AstExpressionLaneValue() || root != proof.initializer.lambda_root { return None; }
+            erased_count = erased_count + 1;
+        } else {
+            row = start;
+            while row <= root {
+                if inline && row == inline_start {
+                    if inline_root >= root { return None; }
+                    ArraySet(map, inline_root, AstExpressionArenaNodeCount(out.arena));
+                    ArraySet(changed, inline_root, true);
+                    DirectMirClosedLambdaEditAppendNode(out, AstExpressionNodeLeaf(), name, 0, 0);
+                    changed_leaves = changed_leaves + 1;
+                    row = inline_root + 1;
+                    continue;
+                }
+                let kind: Int = old.arena.node_kinds[row];
+                let arity: Int = AstExpressionNodeArity(kind);
+                var lhs: Int = 0; var rhs: Int = 0;
+                var touched: Bool = target_leaves[row];
+                var text: String = Concat("", old.arena.node_texts[row]);
+                if arity > 0 {
+                    let former: Int = old.arena.left_children[row];
+                    if former < start || former >= row || map[former] < 0 { return None; }
+                    lhs = map[former]; touched = touched || changed[former];
+                }
+                if arity == 2 {
+                    let former: Int = old.arena.right_children[row];
+                    if former < start || former >= row || map[former] < 0 { return None; }
+                    rhs = map[former]; touched = touched || changed[former];
+                }
+                if target_leaves[row] {
+                    text = Concat("", name);
+                    changed_leaves = changed_leaves + 1;
+                } else if touched {
+                    text = DirectMirClosedLambdaEditDisplay(out.arena, kind, lhs, rhs);
+                    if text == "" { return None; }
+                }
+                ArraySet(map, row, AstExpressionArenaNodeCount(out.arena));
+                ArraySet(changed, row, touched);
+                DirectMirClosedLambdaEditAppendNode(out, kind, text, lhs, rhs);
+                row = row + 1;
+            }
+            ArrayPush(out.roots, map[root]); ArrayPush(out.root_owner_kinds, old.root_owner_kinds[slot_row]);
+            ArrayPush(out.root_lanes, lane);
+            if changed[root] {
+                ArrayPush(display_owners, owner); ArrayPush(display_lanes, lane);
+                ArrayPushOwnedString(display_texts, out.arena.node_texts[map[root]]);
+            }
+        }
+        start = root + 1; slot_row = slot_row + 1;
+    }
+    var expected_erased: Int = 1; var expected_touched: Int = ArrayLength(proof.uses) + ArrayLength(callbacks);
+    if inline { expected_erased = 0; expected_touched = 1; }
+    if erased_count != expected_erased || changed_leaves != expected_touched || start != node_count ||
+        !DirectMirClosedLambdaEditAppendReturn(out, fragment) { return None; }
+    return Some(DirectMirClosedLambdaGraphEdit(out, map,
+        DirectMirClosedLambdaDisplayEdits(display_owners, display_lanes, display_texts)));
+}

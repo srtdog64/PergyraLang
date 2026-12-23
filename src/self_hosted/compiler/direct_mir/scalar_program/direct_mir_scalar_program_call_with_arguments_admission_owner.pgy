@@ -11,11 +11,11 @@ func DirectMirScalarProgramDirectCallFactFromGraph(
     source_rows: Array<Int>, normalized_types: Array<String>,
     ref callables: DirectMirScalarCfgProgramCallableInventory,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
+    ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
     ref routine_instances: DirectMirRoutineInstanceInventory,
     ref signature: DirectMirRoutineSignatureFact) -> DirectMirScalarProgramDirectCallFact {
     let missing: DirectMirScalarProgramDirectCallFact = DirectMirScalarProgramDirectCallFactInvalid(false);
-    if node < 0 || node >= ArrayLength(sequence.arena.topology.node_kinds) ||
-        sequence.arena.topology.node_kinds[node] != AstExpressionNodeCallArgument() { return missing; }
+    if node < 0 || node >= ArrayLength(sequence.arena.topology.node_kinds) || sequence.arena.topology.node_kinds[node] != AstExpressionNodeCallArgument() { return missing; }
     let chain: DirectMirScalarProgramBuiltinArgumentChain =
         DirectMirScalarProgramBuiltinArgumentChainFromGraph(
             sequence, node, source_rows, ArrayLength(normalized_types));
@@ -24,15 +24,13 @@ func DirectMirScalarProgramDirectCallFactFromGraph(
         return DirectMirMemberCallFromGraph(
             sequence, chain.call_node, source_rows, normalized_types,
             chain.argument_rows, callables, logical_record,
-            routine_instances);
+            payload_free_enum, routine_instances);
     }
-    let target_syntax_id: Int = sequence.arena.identities.call_target_syntax_ids[chain.call_node];
-    let callee: Int = DirectMirScalarProgramCallCalleeBase(sequence, chain.call_node);
+    let target_syntax_id: Int = sequence.arena.identities.call_target_syntax_ids[chain.call_node]; let callee: Int = DirectMirScalarProgramCallCalleeBase(sequence, chain.call_node);
     if callee < 0 || callee >= chain.call_node {
         return DirectMirScalarProgramDirectCallFactInvalid(true);
     }
-    let callee_is_leaf: Bool =
-        sequence.arena.topology.node_kinds[callee] == AstExpressionNodeLeaf();
+    let callee_is_leaf: Bool = sequence.arena.topology.node_kinds[callee] == AstExpressionNodeLeaf();
     var binding_kind: Int = SemanticExpressionBindingNone();
     if callee_is_leaf {
         binding_kind = sequence.arena.identities.binding_kinds[callee];
@@ -53,19 +51,34 @@ func DirectMirScalarProgramDirectCallFactFromGraph(
     if !DirectMirScalarProgramDeclaredCallCalleeIdentityReady(sequence, chain.call_node) {
         return DirectMirScalarProgramDirectCallFactInvalid(true);
     }
-    let callable_ordinal: Int =
-        DirectMirScalarProgramCallableOrdinalAtCall(callables, sequence, chain.call_node);
-    if !DirectMirScalarCfgProgramCallableInventoryOrdinalReady(callables, callable_ordinal) {
-        return DirectMirScalarProgramDirectCallFactInvalid(true);
-    }
-    // A role body is not a free function. Its binding authority cannot be
-    // manufactured by passing a concrete receiver as argument zero.
+    let callable_ordinal: Int = DirectMirScalarProgramCallableOrdinalAtCall(callables, sequence, chain.call_node);
+    if !DirectMirScalarCfgProgramCallableInventoryOrdinalReady(callables, callable_ordinal) { return DirectMirScalarProgramDirectCallFactInvalid(true); }
+    // A role body is not a free function: a concrete receiver cannot supply its binding authority.
     if routine_instances.signatures[callable_ordinal].receiver_erased {
         return DirectMirScalarProgramDirectCallFactInvalid(true);
     }
     let callable_row: Int = callable_ordinal - 1;
-    if sequence.arena.call_target_names[chain.call_node] !=
-            callables.source_names[callable_row] ||
+    var canonical_alias: Bool = false;
+    // Only a non-local spelling needs the additional sealed method join.
+    if sequence.arena.call_target_names[chain.call_node] != callables.source_names[callable_row] {
+        let target: DirectMirRoutineSignatureFact = DirectMirRoutineInstanceSignatureAt(routine_instances, callable_ordinal);
+        canonical_alias = target.kind == "method" && DirectMirRoutineSignatureFactReady(target) &&
+            routine_instances.instance_rows[callable_ordinal] == -1 && !target.receiver_erased &&
+            target.receiver_carriage == "value" && target.receiver_owner_row >= 0 && target.source_parameter_offset == 0 &&
+            target.param_count > 0 && target.parameters.names[0] == "self" &&
+            target.parameters.carriages[0] == "value" && target.parameters.type_names[0] == target.receiver_type &&
+            sequence.arena.call_target_kinds[chain.call_node] == SemanticCallTargetDirect() &&
+            sequence.arena.node_texts[callee] == target.name && sequence.arena.call_target_names[chain.call_node] == target.name;
+        if canonical_alias {
+            let record_row: Int = DirectMirScalarProgramLogicalRecordRow(logical_record, target.receiver_type);
+            let enum_row: Int = DirectMirScalarProgramPayloadFreeEnumRow(payload_free_enum, target.receiver_type);
+            canonical_alias = (record_row >= 0 && logical_record.declaration_rows[record_row] == target.receiver_owner_row) ||
+                (record_row < 0 && enum_row >= 0 && payload_free_enum.declaration_rows[enum_row] == target.receiver_owner_row &&
+                 target.param_count == 1 && target.return_type == "Int" && DirectMirScalarProgramPayloadFreeEnumParameterReady(target, 0, payload_free_enum));
+        }
+    }
+    if (!canonical_alias && sequence.arena.call_target_names[chain.call_node] !=
+            callables.source_names[callable_row]) ||
         count > callables.parameter_counts[callable_row] {
         return DirectMirScalarProgramDirectCallFactInvalid(true);
     }

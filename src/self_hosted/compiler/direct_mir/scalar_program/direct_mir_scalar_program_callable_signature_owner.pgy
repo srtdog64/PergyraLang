@@ -30,7 +30,7 @@ func DirectMirScalarProgramComposableCallableSignatureReadyWithReferencedEnum(
             logical_record, signature.return_type) ||
         DirectMirScalarProgramLogicalRecordArrayTypeReady(
             logical_record, signature.return_type) ||
-        (signature.param_count > 0 && option_return);
+        ((signature.param_count > 0 || (signature.kind == "function" && signature.param_count == 0 && signature.return_type == CompilerAbiLayoutOptionIntTypeName())) && option_return);
     let plan: DirectMirScalarProgramCallableParameterRolePlan = DirectMirScalarProgramCallableParameterRolePlanFromSignatureWithReferencedEnum(
             signature, logical_record, payload_free_enum, referenced_enum,
             opaque_readonly_zones);

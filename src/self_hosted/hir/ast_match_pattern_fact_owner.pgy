@@ -38,6 +38,18 @@ func AstMatchCasePatternFactDigest(
     return digest;
 }
 
+// Keep the qualified tag intact until the subject type is
+// known. Consumers cannot erase or guess a qualifier before validating it.
+func AstMatchCaseQualifiedVariantForSubject(pattern: String, subject_type: String) -> Option<String> {
+    let dot: Int = StringIndexOf(pattern, ".");
+    if dot <= 0 || Substring(pattern, 0, dot) != subject_type || !IsIdentifier(subject_type) {
+        return None;
+    }
+    let variant: String = Substring(pattern, dot + 1, StringLength(pattern) - dot - 1);
+    if !IsIdentifier(variant) { return None; }
+    return Some(variant);
+}
+
 // An or-pattern atom is `A | B`, the parser's canonical spelling. Each
 // alternative is an Int literal or a payload-free name; the parser refuses
 // a destructuring alternative.
@@ -59,6 +71,11 @@ func AstMatchCasePatternFactFromText(pattern: String) -> AstMatchCasePatternFact
     }
     let open: Int = StringIndexOf(text, "(");
     if open < 0 {
+        let dot: Int = StringIndexOf(text, ".");
+        if dot > 0 && IsSome(AstMatchCaseQualifiedVariantForSubject(text, Substring(text, 0, dot))) {
+            let no_bindings: Array<String> = [];
+            return AstMatchCasePatternFact(true, text, "", no_bindings);
+        }
         if !IsIdentifier(text) && ToString(ToInt(text)) != text {
             return AstMatchCasePatternFactInvalid();
         }
@@ -76,7 +93,10 @@ func AstMatchCasePatternFactFromText(pattern: String) -> AstMatchCasePatternFact
     let payload: String = StringTrim(Substring(
         text, open + 1, close - open - 1
     ));
-    if !IsIdentifier(variant) || payload == "" {
+    let dot: Int = StringIndexOf(variant, ".");
+    let qualified: Bool = dot > 0 &&
+        IsSome(AstMatchCaseQualifiedVariantForSubject(variant, Substring(variant, 0, dot)));
+    if (!IsIdentifier(variant) && !qualified) || payload == "" {
         return AstMatchCasePatternFactInvalid();
     }
     let parts: Array<String> = Split(payload, ",");

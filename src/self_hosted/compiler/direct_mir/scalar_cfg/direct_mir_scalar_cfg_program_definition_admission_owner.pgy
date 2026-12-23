@@ -1,15 +1,10 @@
 // One definition operation joins its target local and expression owner.
 
-import "direct_mir_scalar_cfg_program_graph_storage_owner.pgy";
+import "direct_mir_scalar_cfg_program_definition_admission_schema_owner.pgy";
 import "direct_mir_scalar_cfg_program_graph_storage_mutation_owner.pgy";
 import "direct_mir_scalar_cfg_program_instruction_expression_owner.pgy";
+import "direct_mir_scalar_cfg_legacy_enum_ordinal_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_option_int_try_admission_owner.pgy";
-
-struct DirectMirScalarCfgProgramDefinitionAdmission {
-    let valid: Bool;
-    let operations: DirectMirScalarCfgProgramOperationStorage;
-    let expressions: DirectMirScalarProgramExpressionSet;
-}
 
 func DirectMirScalarCfgProgramAppendDefinition(
     operations: DirectMirScalarCfgProgramOperationStorage,
@@ -29,7 +24,8 @@ func DirectMirScalarCfgProgramAppendDefinition(
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
-    ref signature: DirectMirRoutineSignatureFact
+    ref signature: DirectMirRoutineSignatureFact, ref declarations: MirProgramDeclarationIndex,
+    ref capture: MirRoutineInstructionScalarCapture, wire_kind: String, source: String
 ) -> DirectMirScalarCfgProgramDefinitionAdmission {
     let root_kind: Int =
         DirectMirScalarProgramInstructionExpressionRootKind(instruction);
@@ -39,7 +35,10 @@ func DirectMirScalarCfgProgramAppendDefinition(
     }
     var operation_kind: Int = DirectMirScalarCfgOpExpressionDefinition();
     var expression_row_opt: Option<Int> = None;
-    if root_kind == AstExpressionNodeTry() {
+    let ordinal: Option<Int> = DirectMirLegacyEnumOrdinalFromIntDefinition(capture, instruction, declarations,
+        types.value_types[result], MirRoutineInstructionUseCountAtGlobal(uses, global_row), root_kind, wire_kind, source);
+    if IsSome(ordinal) { expression_row_opt = DirectMirScalarCfgProgramAppendIntLiteralExpression(expressions, global_row, ToString(UnwrapOption(ordinal))); }
+    else if root_kind == AstExpressionNodeTry() {
         operation_kind = DirectMirScalarCfgOpOptionIntTryDefinition();
         expression_row_opt = DirectMirScalarProgramAppendOptionIntTryOperand(
             expressions, failure, instruction, uses, index, global_row, local_instruction,
@@ -53,7 +52,7 @@ func DirectMirScalarCfgProgramAppendDefinition(
             locals, types, wire, local_offset, parameter_types, signature,
             callables, routine_instances, caller_ordinal, logical_record,
             payload_free_enum, referenced_enum, 0,
-            types.value_types[result], false);
+            types.value_types[result], false, 1);
     }
     if !IsSome(expression_row_opt) {
         return DirectMirScalarCfgProgramDefinitionAdmission(

@@ -1,0 +1,71 @@
+// Exact Option<Long> scalar value facts. Callable, match and coalesce ABI
+// families remain outside this bounded definition/observer slice.
+import "direct_mir_scalar_program_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_builtin_signature_fact_owner.pgy";
+import "direct_mir_scalar_program_option_bool_builtin_signature_owner.pgy";
+import "direct_mir_scalar_program_option_is_none_owner.pgy";
+
+import "direct_mir_scalar_program_option_long_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_nary_operand_owner.pgy";
+
+func DirectMirOptionLongBuiltin(ref fact: DirectMirScalarProgramBuiltinSignatureFact, name: String,
+    ref actual: Array<String>, expected: String) -> Option<DirectMirScalarProgramBuiltinSignatureFact> {
+    var kind: Int = -1; var output: String = "Option<Long>"; var types: Array<String> = [];
+    if name == "Some" && ArrayLength(actual) == 1 && actual[0] == "Long" {
+        kind = DirectMirScalarProgramExprSomeLong(); types = ["Long"];
+    } else if name == "None" && ArrayLength(actual) == 0 && expected == "Option<Long>" {
+        kind = DirectMirScalarProgramExprNoneLong();
+    } else if ArrayLength(actual) == 1 && actual[0] == "Option<Long>" {
+        types = ["Option<Long>"];
+        if name == "IsSome" { kind = DirectMirScalarProgramExprIsSomeLong(); output = "Bool"; }
+        if name == "UnwrapOption" { kind = DirectMirScalarProgramExprUnwrapOptionLong(); output = "Long"; }
+    }
+    if kind < 0 { return None; }
+    return Some(DirectMirScalarProgramBuiltinSignatureFact(
+        true, fact.registry_row, Concat("", fact.name), output, types, kind, fact.runtime_call_abi_id));
+}
+
+func DirectMirOptionLongNodeReady(ref facts: DirectMirScalarProgramExpressionSet, node: Int) -> Option<Bool> {
+    let kind: Int = facts.node_kinds[node];
+    if kind == DirectMirScalarProgramExprIsNone() { return Some(DirectMirScalarProgramIsNoneNodeReady(facts, node)); }
+    if kind < DirectMirScalarProgramExprSomeLong() || kind > DirectMirScalarProgramExprUnwrapOptionLong() { return None; }
+    let left: Int = facts.node_lefts[node];
+    if facts.node_rights[node] != -1 || facts.node_local_rows[node] != -1 ||
+        facts.node_parameter_ordinals[node] != -1 || facts.node_literals[node] != "" ||
+        facts.node_callable_rows[node] != -1 || facts.node_member_ordinals[node] != -1 || facts.node_runtime_call_abi_ids[node] != -1 ||
+        ArrayLength(DirectMirScalarProgramNaryOperandRows(facts.nary_operands, node)) != 0 { return Some(false); }
+    let output: String = facts.node_types[node];
+    if kind == DirectMirScalarProgramExprNoneLong() { return Some(left == -1 && output == "Option<Long>"); }
+    if left < 0 || left >= node { return Some(false); }
+    let input: String = facts.node_types[left];
+    if kind == DirectMirScalarProgramExprSomeLong() { return Some(input == "Long" && output == "Option<Long>"); }
+    if kind == DirectMirScalarProgramExprIsSomeLong() { return Some(input == "Option<Long>" && output == "Bool"); }
+    return Some(input == "Option<Long>" && output == "Long");
+}
+
+func DirectMirOptionLongExpressionsPresent(ref facts: DirectMirScalarProgramExpressionSet) -> Bool {
+    var node: Int = 0;
+    while node < ArrayLength(facts.node_types) {
+        if facts.node_types[node] == "Option<Long>" { return true; }
+        node = node + 1;
+    }
+    return false;
+}
+
+func DirectMirScalarProgramScalarLeafOptionBuiltin(
+    fact: DirectMirScalarProgramBuiltinSignatureFact, name: String,
+    actual_types: Array<String>, expected_type: String
+) -> DirectMirScalarProgramBuiltinSignatureFact {
+    if name == "IsNone" { return DirectMirScalarProgramIsNoneSignature(fact, actual_types); }
+    let wide: Option<DirectMirScalarProgramBuiltinSignatureFact> = DirectMirOptionLongBuiltin(fact, name, actual_types, expected_type);
+    if IsSome(wide) { return UnwrapOption(wide); }
+    if DirectMirScalarProgramOptionBoolBuiltinSelected(
+            name, actual_types, expected_type) {
+        return DirectMirScalarProgramBuiltinSignatureFact(
+            true, fact.registry_row, fact.name,
+            DirectMirScalarProgramOptionBoolBuiltinReturnType(name),
+            DirectMirScalarProgramOptionBoolBuiltinParameterTypes(name),
+            DirectMirScalarProgramOptionBoolBuiltinExpressionKind(name), fact.runtime_call_abi_id);
+    }
+    return fact;
+}

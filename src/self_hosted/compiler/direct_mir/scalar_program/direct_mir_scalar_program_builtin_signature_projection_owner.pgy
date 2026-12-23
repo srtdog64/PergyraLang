@@ -20,6 +20,7 @@ import "direct_mir_scalar_program_string_transform_builtin_signature_owner.pgy";
 import "direct_mir_scalar_program_option_int_builtin_signature_owner.pgy";
 import "direct_mir_scalar_program_option_string_builtin_signature_owner.pgy";
 import "direct_mir_scalar_program_option_bool_builtin_signature_owner.pgy";
+import "direct_mir_scalar_program_option_long_owner.pgy";
 import "direct_mir_scalar_program_result_int_builtin_signature_owner.pgy";
 import "direct_mir_scalar_program_aggregate_option_builtin_projection_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_value_result_policy_owner.pgy";
@@ -188,7 +189,7 @@ func DirectMirScalarProgramBuiltinSignatureFactForCall(
     }
     if name == "ToString" && ArrayLength(actual_types) == 1 &&
             (actual_types[0] == CompilerAbiLayoutIntTypeName() ||
-             actual_types[0] == CompilerAbiLayoutLongTypeName() ||
+             CompilerAbiLayoutSignedI64TypeName(actual_types[0]) ||
              actual_types[0] == CompilerAbiLayoutStringTypeName()) {
         var kind: Int = DirectMirScalarProgramExprToStringSignedInteger();
         if actual_types[0] == CompilerAbiLayoutStringTypeName() {
@@ -225,13 +226,5 @@ func DirectMirScalarProgramBuiltinSignatureFactForCall(
             DirectMirScalarProgramOptionStringBuiltinParameterTypes(name),
             DirectMirScalarProgramOptionStringBuiltinExpressionKind(name), fact.runtime_call_abi_id);
     }
-    if DirectMirScalarProgramOptionBoolBuiltinSelected(
-            name, actual_types, expected_type) {
-        return DirectMirScalarProgramBuiltinSignatureFact(
-            true, fact.registry_row, fact.name,
-            DirectMirScalarProgramOptionBoolBuiltinReturnType(name),
-            DirectMirScalarProgramOptionBoolBuiltinParameterTypes(name),
-            DirectMirScalarProgramOptionBoolBuiltinExpressionKind(name), fact.runtime_call_abi_id);
-    }
-    return fact;
+    return DirectMirScalarProgramScalarLeafOptionBuiltin(fact, name, actual_types, expected_type);
 }

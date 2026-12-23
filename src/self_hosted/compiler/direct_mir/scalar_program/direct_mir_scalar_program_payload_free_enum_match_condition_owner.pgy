@@ -23,11 +23,17 @@ func DirectMirScalarProgramPayloadFreeEnumMatchConditionFromInstruction(
         expression_row + 1 != ArrayLength(facts.graph_starts) ||
         !match_fact.valid || match_fact.pattern_count < 1 ||
         match_fact.pattern_count != ArrayLength(match_fact.patterns) ||
-        match_fact.pattern == "" || match_fact.variant != "" ||
+        match_fact.pattern == "" ||
         match_fact.binding_count != 0 ||
         match_fact.binding_type_count != 0 {
         return invalid;
     }
+    // A builtin-spelled variant may be marked in MIR even for a declared
+    // enum. Require the enum receipt and the exact single unbound spelling
+    // before resolving its ordinal in the typed subject's declaration below.
+    if match_fact.variant != "" && (match_fact.pattern_count != 1 ||
+        match_fact.variant != match_fact.pattern ||
+        !JsonObjectFactStringFieldEquals(instruction, "match_subject_family", "enum")) { return invalid; }
     let start: Int = facts.graph_starts[expression_row];
     let count: Int = facts.graph_counts[expression_row];
     let value_node: Int = facts.graph_roots[expression_row];

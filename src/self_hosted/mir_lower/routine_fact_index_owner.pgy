@@ -6,6 +6,7 @@
 import "json_fact_read.pgy";
 import "program_routine_index_owner.pgy";
 import "program_sealed_member_read_owner.pgy";
+import "routine_function_param_flow_wire_owner.pgy";
 import "loop_flow_fact_owner.pgy";
 import "iteration_type_fact_owner.pgy";
 import "match_binding_local_fact_owner.pgy";
@@ -51,9 +52,6 @@ func BuildMirRoutineFactIndex(ref routines: MirProgramRoutineIndex, routine_row:
         routines.source_json, routines.source_json_extent, routine_start, routine_end, source_syntax_id);
     let function_param_flow_summary_count: String = MirProgramSealedMemberNumber(
         routines, routine_members, routine_fields, "function_param_flow_summary_count");
-    var function_param_flow_parameter_indices: Array<Int> = [];
-    var function_param_flow_masks: Array<Int> = [];
-    var function_param_flow_array_preserved: Array<Int> = [];
     let resource_flow_symbol_declared_count: String = MirProgramSealedMemberNumber(
         routines, routine_members, routine_fields, "resource_flow_symbol_count");
     var valid: Bool = routine_row_ready;
@@ -121,38 +119,14 @@ func BuildMirRoutineFactIndex(ref routines: MirProgramRoutineIndex, routine_row:
         loop_facts.state_semantic_states;
     let loop_flow_state_pool_ids: Array<Int> = loop_facts.state_pool_ids;
     let loop_flow_facts_valid: Bool = loop_facts.valid;
-    var flow_bounds: Array<Int> = [0, 0];
-    if MirProgramSealedMemberArrayBounds(routines, routine_members, routine_fields,
-        "function_param_flow_summaries", flow_bounds) {
-        var flow_cursor: Int = flow_bounds[0] + 1;
-        var flow_row_bounds: Array<Int> = [0, 0];
-        while JsonArrayNextObjectBounds(
-            routines.source_json, routines.source_json_extent, flow_cursor, flow_bounds[1], flow_row_bounds) {
-            let parameter_index: String = MirObjectNumberFactAtBounds(
-                routines.source_json, routines.source_json_extent, flow_row_bounds[0], flow_row_bounds[1], "parameter_index");
-            let mask: String = MirObjectNumberFactAtBounds(
-                routines.source_json, routines.source_json_extent, flow_row_bounds[0], flow_row_bounds[1], "mask");
-            let array_preserved: String = MirObjectNumberFactAtBounds(
-                routines.source_json, routines.source_json_extent,
-                flow_row_bounds[0], flow_row_bounds[1], "array_preserved");
-            if StringLength(parameter_index) == 0 || StringLength(mask) == 0 ||
-                StringLength(array_preserved) == 0 {
-                valid = false;
-            } else {
-                ArrayPush(function_param_flow_parameter_indices, ToInt(parameter_index));
-                ArrayPush(function_param_flow_masks, ToInt(mask));
-                ArrayPush(function_param_flow_array_preserved,
-                    ToInt(array_preserved));
-            }
-            flow_cursor = flow_row_bounds[1];
-        }
-    }
-    if StringLength(function_param_flow_summary_count) > 0 &&
-        ToInt(function_param_flow_summary_count) !=
-            ArrayLength(function_param_flow_parameter_indices) {
-        valid = false;
-        validation_stage = "function_param_count";
-    }
+    let function_param_flow_wire: MirRoutineFunctionParamFlowWireFacts =
+        BuildMirRoutineFunctionParamFlowWireFacts(routines, routine_members,
+            routine_fields, function_param_flow_summary_count);
+    let function_param_flow_parameter_indices: Array<Int> = function_param_flow_wire.parameter_indices;
+    let function_param_flow_masks: Array<Int> = function_param_flow_wire.masks;
+    let function_param_flow_array_preserved: Array<Int> = function_param_flow_wire.array_preserved;
+    if !function_param_flow_wire.valid { valid = false; }
+    if function_param_flow_wire.present && !valid { validation_stage = "function_param_count"; }
     var global_block_start: Int = 0;
     var routine_block_count: Int = 0;
     if routine_row_ready { global_block_start = routines.routine_block_starts[routine_row]; routine_block_count = routines.routine_block_counts[routine_row]; }

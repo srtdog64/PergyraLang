@@ -1,0 +1,48 @@
+import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_region_scope_owner.pgy";
+import "direct_mir_scalar_program_llvm_expression_result_fact_owner.pgy";
+import "direct_mir_scalar_program_llvm_option_int_owner.pgy";
+import "direct_mir_scalar_program_llvm_option_string_owner.pgy";
+func DirectMirScalarProgramLlvmOptionIntTryRender(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, result: Int,
+    ref operand: DirectMirScalarProgramLlvmExpression, suffix: String,
+    present_name: String, cross: Bool
+) -> String {
+    let none_name: String = Concat("%pgy.try.none.value.", suffix);
+    let payload_name: String = Concat("%pgy.try.payload.", suffix);
+    let present: DirectMirScalarProgramLlvmStringExpression =
+        DirectMirScalarProgramLlvmOptionIntExpressionAt(
+            DirectMirScalarProgramExprIsSomeInt(), present_name, operand.value);
+    var absent: DirectMirScalarProgramLlvmStringExpression =
+        DirectMirScalarProgramLlvmOptionIntExpressionAt(
+            DirectMirScalarProgramExprNoneInt(), none_name, "");
+    if cross { absent = DirectMirScalarProgramLlvmOptionStringExpressionAt(DirectMirScalarProgramExprNoneString(), none_name, ""); }
+    let payload: DirectMirScalarProgramLlvmStringExpression =
+        DirectMirScalarProgramLlvmOptionIntGuardedPayloadAt(payload_name, operand.value);
+    if !present.matched || !absent.matched || !payload.matched {
+        Die("direct MIR scalar LLVM Option<Int> try ABI projection is missing");
+    }
+    var output: String = Concat(operand.instructions, present.instructions);
+    output = Concat(output, "  br i1 ");
+    output = Concat(output, present.value);
+    output = Concat(output, ", label %pgy.try.some.");
+    output = Concat(output, suffix);
+    output = Concat(output, ", label %pgy.try.none.");
+    output = Concat(output, Concat(suffix, "\n"));
+    output = Concat(output, Concat("pgy.try.none.", Concat(suffix, ":\n")));
+    output = Concat(output, absent.instructions);
+    // The early return is a routine exit: it frees the routine region.
+    output = Concat(output, Concat(DirectMirScalarCfgRegionExitCleanup(plan, routine, true), "  ret "));
+    var return_type: String = DirectMirScalarProgramLlvmOptionIntTypeName();
+    if cross { return_type = DirectMirScalarProgramLlvmOptionStringTypeName(); }
+    output = Concat(output, return_type);
+    output = Concat(output, Concat(" ", Concat(absent.value, "\n")));
+    output = Concat(output, Concat("pgy.try.some.", Concat(suffix, ":\n")));
+    output = Concat(output, payload.instructions);
+    output = Concat(output, "  store i64 ");
+    output = Concat(output, payload.value);
+    output = Concat(output, ", ptr %pgy.local.");
+    output = Concat(output, ToString(plan.value_local_rows[result]));
+    output = Concat(output, ", align 8\n");
+    return output;
+}

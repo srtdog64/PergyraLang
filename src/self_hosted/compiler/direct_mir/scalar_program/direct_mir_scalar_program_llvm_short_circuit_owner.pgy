@@ -11,13 +11,17 @@ struct DirectMirScalarProgramLlvmShortCircuit {
 func DirectMirScalarProgramLlvmExpressionChunksJoin(
     chunks: Array<String>
 ) -> String {
-    var output: String = "";
+    if ArrayLength(chunks) == 0 { return ""; }
+    let output_allocator: Allocator = AllocatorResult();
+    let output: TextBuilder = TextBuilderNew(1);
     var row: Int = 0;
     while row < ArrayLength(chunks) {
-        output = Concat(output, chunks[row]);
+        TextBuilderAppend(output, chunks[row]);
         row = row + 1;
     }
-    return output;
+    let result: String = TextBuilderFinish(output, output_allocator);
+    AllocatorDestroy(output_allocator);
+    return result;
 }
 
 func DirectMirScalarProgramExpressionSubtreeStart(

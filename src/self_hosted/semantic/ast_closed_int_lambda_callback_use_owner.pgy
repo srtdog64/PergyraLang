@@ -1,0 +1,262 @@
+// Dormant proof for a lambda passed to an ordinary callback formal. The
+// existing direct-invocation-only transaction does not consume these rows.
+import "ast_closed_int_lambda_use_owner.pgy";
+import "ast_expression/ast_expression_carried_callable_identity_owner.pgy";
+import "ast_expression/ast_expression_graph_call_argument_edge_owner.pgy";
+import "builtin_shadow_owner.pgy";
+
+struct SemanticClosedIntLambdaCallbackUse {
+    let owner_ast_node: Int;
+    let lane: Int;
+    let leaf_node: Int;
+    let call_node: Int;
+    let argument_edge: Int;
+    let target_declaration: Int;
+    let target_formal: Int;
+    let target_ordinal: Int;
+}
+
+struct SemanticClosedIntLambdaCallbackUses {
+    let artifact_digest: Int;
+    let lambda_binder: Int;
+    let arguments: Array<SemanticClosedIntLambdaCallbackUse>;
+    let direct_invocations: Array<SemanticClosedIntLambdaUse>;
+}
+
+func SemanticClosedIntLambdaNameLocal(
+    ref locals: SemanticAstLocalBindingFacts, caller: Int, name: String
+) -> Bool {
+    var row: Int = 0;
+    while row < SemanticAstLocalBindingCount(locals) {
+        if locals.function_node_ids[row] == caller && locals.names[row] == name { return true; }
+        row = row + 1;
+    }
+    return false;
+}
+
+func SemanticClosedIntLambdaCallbackTargetSignature(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref intents: SemanticAstIntentSignatureFacts, ref locals: SemanticAstLocalBindingFacts,
+    caller: Int, callee_name: String
+) -> Int {
+    if SemanticBuiltinNameReservationFor(callee_name).reserved ||
+        SemanticClosedIntLambdaNameLocal(locals, caller, callee_name) { return -1; }
+    let caller_row: Option<Int> = SemanticAstFunctionSignatureIndexForNode(signatures, caller);
+    if !IsSome(caller_row) { return -1; }
+    let first: Int = signatures.param_starts[UnwrapOption(caller_row)];
+    let end: Int = first + signatures.param_counts[UnwrapOption(caller_row)];
+    var p: Int = first;
+    while p < end {
+        if signatures.param_names[p] == callee_name { return -1; }
+        p = p + 1;
+    }
+    let resolved: Result<Int> = SemanticExpressionDeclaredCallableSyntaxId(signatures, intents, callee_name);
+    if IsErr(resolved) || Unwrap(resolved) <= 0 { return -1; }
+    let target: Int = Unwrap(resolved);
+    if target >= artifact.count || target == caller ||
+        artifact.arena.kinds[target] != TypedAstKindFuncDeclTag() ||
+        artifact.arena.parents[target] != 0 { return -1; }
+    // Constructors or another top-level source declaration with the same
+    // spelling would require the normal ambiguity verdict, not this receipt.
+    var row: Int = 1;
+    while row < artifact.count {
+        if row != target && artifact.arena.parents[row] == 0 {
+            let other: Option<String> = TypedAstArenaAtomText(artifact.arena, row);
+            if IsSome(other) && UnwrapOption(other) == callee_name { return -1; }
+        }
+        row = row + 1;
+    }
+    let signature: Option<Int> = SemanticAstFunctionSignatureIndexForNode(signatures, target);
+    if !IsSome(signature) { return -1; }
+    let i: Int = UnwrapOption(signature);
+    if !signatures.runtime_callables[i] || signatures.generic_counts[i] != 0 ||
+        signatures.receiver_source_param_offsets[i] != 0 || signatures.return_types[i] != "Int" { return -1; }
+    return i;
+}
+
+func SemanticClosedIntLambdaCallbackFormalNonretained(
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref order: SemanticExpressionGraphSurfaceOrder,
+    ref consumers: SemanticExpressionGraphConsumers,
+    callee: Int, name: String
+) -> Bool {
+    if SemanticClosedIntLambdaNameLocal(locals, callee, name) { return false; }
+    var block: Int = callee + 1;
+    while block < artifact.count && artifact.arena.parents[block] >= callee {
+        let parent: Int = artifact.arena.parents[block];
+        if artifact.arena.kinds[block] == TypedAstKindBlockTag() &&
+            artifact.arena.parents[parent] == callee &&
+            artifact.arena.kinds[parent] == TypedAstKindBodyTag() { break; }
+        block = block + 1;
+    }
+    if block >= artifact.count || !SemanticClosedIntLambdaFlatBodyReady(artifact, callee, block) { return false; }
+    var start: Int = 0;
+    var root: Int = 0;
+    var consumed: Bool = false;
+    while root < ArrayLength(order.slots_by_root) {
+        let slot: Int = order.slots_by_root[root];
+        if slot >= 0 {
+            if surfaces.function_node_ids[slot / 3] == callee {
+                var leaf: Int = start;
+                while leaf <= root {
+                    let kind: Int = surfaces.expression_graph.arena.topology.node_kinds[leaf];
+                    if !SemanticClosedIntLambdaUseGraphKindReady(kind) ||
+                        (leaf < root && consumers.multiplicities[leaf] != 1) { return false; }
+                    if kind == AstExpressionNodeLeaf() {
+                        let spelling: String = surfaces.expression_graph.arena.node_texts[leaf];
+                        if !SemanticClosedIntLambdaUseIdentifier(spelling) { return false; }
+                        if spelling == name {
+                            if !IsSome(SemanticClosedIntLambdaImmediateCallFromGraph(
+                                surfaces.expression_graph.arena.topology, consumers, leaf)) { return false; }
+                            consumed = true;
+                        }
+                    }
+                    leaf = leaf + 1;
+                }
+            }
+            start = root + 1;
+        }
+        root = root + 1;
+    }
+    return consumed;
+}
+
+func SemanticClosedIntLambdaCallbackArgumentUse(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref intents: SemanticAstIntentSignatureFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref order: SemanticExpressionGraphSurfaceOrder,
+    ref consumers: SemanticExpressionGraphConsumers,
+    caller: Int, owner: Int, lane: Int, leaf: Int
+) -> Option<SemanticClosedIntLambdaCallbackUse> {
+    let edge: Int = consumers.first_rows[leaf];
+    if consumers.multiplicities[leaf] != 1 || edge <= leaf { return None; }
+    let view: SemanticCallArgumentEdgeView = SemanticCallArgumentEdgeFromGraph(surfaces.expression_graph, edge);
+    if !view.ok || view.argument_node != leaf { return None; }
+    let callee: Int = surfaces.expression_graph.arena.topology.left_children[view.call_node];
+    if surfaces.expression_graph.arena.topology.node_kinds[callee] != AstExpressionNodeLeaf() { return None; }
+    let name: String = surfaces.expression_graph.arena.node_texts[callee];
+    let r: Int = SemanticClosedIntLambdaCallbackTargetSignature(artifact, signatures, intents, locals, caller, name);
+    if r < 0 || view.ordinal < 0 || view.ordinal >= signatures.param_counts[r] { return None; }
+    var tail: Int = edge;
+    var arity: Int = view.ordinal + 1;
+    var next: Int = consumers.first_rows[tail];
+    while next > tail && consumers.multiplicities[tail] == 1 &&
+        surfaces.expression_graph.arena.topology.node_kinds[next] == AstExpressionNodeCallArgument() &&
+        surfaces.expression_graph.arena.topology.left_children[next] == tail {
+        arity = arity + 1; tail = next; next = consumers.first_rows[tail];
+    }
+    if arity != signatures.param_counts[r] { return None; }
+    let p: Int = signatures.param_starts[r] + view.ordinal;
+    if signatures.param_modes[p] != 0 ||
+        !SemanticClosedIntLambdaCallableTypeReady(signatures.param_types[p]) ||
+        !SemanticClosedIntLambdaCallbackFormalNonretained(artifact, locals, surfaces, order, consumers,
+            signatures.function_node_ids[r], signatures.param_names[p]) { return None; }
+    return Some(SemanticClosedIntLambdaCallbackUse(owner, lane, leaf, view.call_node, edge,
+        signatures.function_node_ids[r], signatures.param_node_ids[p], view.ordinal));
+}
+
+func SemanticClosedIntLambdaUsesIncludingCallbacksFromArtifact(
+    artifact: AstTreeArtifact, statement: Int
+) -> Option<SemanticClosedIntLambdaCallbackUses> {
+    let claim: Option<SemanticClosedIntLambdaInitializerReceipt> =
+        SemanticClosedIntLambdaInitializerReceiptFromArtifact(artifact, statement);
+    if !IsSome(claim) { return None; }
+    let receipt: SemanticClosedIntLambdaInitializerReceipt = UnwrapOption(claim);
+    let caller: Int = receipt.caller_node_id;
+    let block: Int = artifact.arena.parents[statement];
+    if block <= 0 || !SemanticClosedIntLambdaFlatBodyReady(artifact, caller, block) { return None; }
+    let name: Option<String> = TypedAstArenaAtomText(artifact.arena, statement);
+    if !IsSome(name) || !SemanticClosedIntLambdaUseIdentifier(UnwrapOption(name)) { return None; }
+    let signatures: SemanticAstFunctionSignatureFacts = SemanticAstFunctionSignatureFactsFromArtifact(artifact);
+    let intents: SemanticAstIntentSignatureFacts = SemanticAstIntentSignatureFactsFromArtifact(artifact);
+    let locals: SemanticAstLocalBindingFacts = SemanticAstLocalBindingFactsFromArtifact(artifact, signatures);
+    let surfaces: SemanticAstExpressionSurfaceFacts = SemanticAstExpressionSurfaceFactsFromTypedArtifact(artifact);
+    let empty_iteration: Array<Int> = []; let empty_match: Array<Int> = [];
+    let order: SemanticExpressionGraphSurfaceOrder =
+        SemanticExpressionGraphSurfaceOrderFromFacts(surfaces, empty_iteration, empty_match);
+    if !signatures.ok || !intents.ok || !locals.ok || !order.ok { return None; }
+    let consumers: SemanticExpressionGraphConsumers =
+        SemanticExpressionGraphConsumersFromTopology(surfaces.expression_graph.arena.topology);
+    var inferred: Array<String> = [];
+    var binding: Int = -1;
+    var i: Int = 0;
+    while i < SemanticAstLocalBindingCount(locals) {
+        ArrayPush(inferred, "");
+        if locals.function_node_ids[i] == caller && locals.names[i] == UnwrapOption(name) {
+            if binding >= 0 || locals.node_ids[i] != statement || locals.binding_indices[i] != 0 ||
+                locals.binding_arities[i] != 1 || locals.has_declared_types[i] == 0 { return None; }
+            binding = i;
+        }
+        i = i + 1;
+    }
+    if binding < 0 { return None; }
+    var arguments: Array<SemanticClosedIntLambdaCallbackUse> = [];
+    var direct: Array<SemanticClosedIntLambdaUse> = [];
+    var start: Int = 0; var root: Int = 0;
+    while root < ArrayLength(order.slots_by_root) {
+        let slot: Int = order.slots_by_root[root];
+        if slot >= 0 {
+            let owner: Int = surfaces.node_ids[slot / 3];
+            if surfaces.function_node_ids[slot / 3] == caller && owner > statement {
+                if surfaces.expression_graph.arena.topology.node_kinds[root] == AstExpressionNodeClosedLambdaInt() {
+                    let sibling: Option<SemanticClosedIntLambdaInitializerReceipt> =
+                        SemanticClosedIntLambdaInitializerReceiptFromArtifact(artifact, owner);
+                    if !IsSome(sibling) || UnwrapOption(sibling).lambda_root != root { return None; }
+                } else {
+                    var leaf: Int = start;
+                    while leaf <= root {
+                        let kind: Int = surfaces.expression_graph.arena.topology.node_kinds[leaf];
+                        if !SemanticClosedIntLambdaUseGraphKindReady(kind) ||
+                            (leaf < root && consumers.multiplicities[leaf] != 1) { return None; }
+                        if kind == AstExpressionNodeLeaf() {
+                            let spelling: String = surfaces.expression_graph.arena.node_texts[leaf];
+                            if !SemanticClosedIntLambdaUseIdentifier(spelling) { return None; }
+                            if spelling == UnwrapOption(name) {
+                                if SemanticAstScopedLocalBindingRowForGraphLeaf(artifact, locals, inferred,
+                                    caller, owner, surfaces.expression_graph, leaf) != binding { return None; }
+                                let direct_edge: Option<Int> = SemanticClosedIntLambdaImmediateCallFromGraph(
+                                    surfaces.expression_graph.arena.topology, consumers, leaf);
+                                if IsSome(direct_edge) {
+                                    ArrayPush(direct, SemanticClosedIntLambdaUse(owner, slot % 3, leaf,
+                                        consumers.first_rows[leaf],
+                                        surfaces.expression_graph.arena.topology.right_children[UnwrapOption(direct_edge)]));
+                                } else {
+                                    let callback: Option<SemanticClosedIntLambdaCallbackUse> =
+                                        SemanticClosedIntLambdaCallbackArgumentUse(artifact, signatures, intents, locals,
+                                            surfaces, order, consumers, caller, owner, slot % 3, leaf);
+                                    if !IsSome(callback) { return None; }
+                                    ArrayPush(arguments, UnwrapOption(callback));
+                                }
+                            }
+                        }
+                        leaf = leaf + 1;
+                    }
+                }
+            }
+            start = root + 1;
+        }
+        root = root + 1;
+    }
+    if ArrayLength(arguments) == 0 { return None; }
+    return Some(SemanticClosedIntLambdaCallbackUses(artifact.identity_digest, statement, arguments, direct));
+}
+
+// Consume exact physical edges revalidated in the same epoch. This helper
+// cannot admit an arbitrary leaf, or confuse a callee with an argument.
+func DirectMirClosedLambdaMarkArgumentTargets(
+    ref graph: SemanticExpressionGraphFacts, ref callbacks: Array<SemanticClosedIntLambdaCallbackUse>,
+    inout leaves: Array<Bool>
+) -> Bool {
+    var i: Int = 0;
+    while i < ArrayLength(callbacks) {
+        let leaf: Int = callbacks[i].leaf_node;
+        let view: SemanticCallArgumentEdgeView = SemanticCallArgumentEdgeFromGraph(graph, callbacks[i].argument_edge);
+        if leaf < 0 || leaf >= ArrayLength(leaves) || leaves[leaf] || !view.ok ||
+            view.argument_node != leaf || view.call_node != callbacks[i].call_node ||
+            view.ordinal != callbacks[i].target_ordinal ||
+            graph.arena.topology.node_kinds[leaf] != AstExpressionNodeLeaf() { return false; }
+        ArraySet(leaves, leaf, true);
+        i = i + 1;
+    }
+    return true;
+}

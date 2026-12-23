@@ -1,0 +1,27 @@
+import "../ast_owned_string_fresh_expression_owner.pgy";
+import "../ast_expression/ast_expression_graph_call_argument_edge_owner.pgy";
+
+// String specialization is exact here: the formal-use walker already owns
+// the element identity, and this helper requires the direct indexed argument.
+// The read ends at the intrinsic. No element loan is attached to its result.
+func SemanticAstOwnedStringIndexedCloneReadsOnly(
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref edge: SemanticCallArgumentEdgeView,
+    application: Int, start: Int, root: Int) -> Bool {
+    if !edge.ok || edge.ordinal != 0 || application < start || application > root { return false; }
+    let kind: Option<Int> = SemanticExpressionGraphNodeKind(surfaces.expression_graph, edge.argument_node);
+    if !IsSome(kind) || UnwrapOption(kind) != AstExpressionNodeIndex() { return false; }
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, application);
+    if !call.ok || call.call_node != edge.call_node { return false; }
+    // An outer argument row would extend this prefix, not supply a unary Clone.
+    var later: Int = application + 1;
+    while later <= root {
+        let later_kind: Option<Int> = SemanticExpressionGraphNodeKind(surfaces.expression_graph, later);
+        if IsSome(later_kind) && UnwrapOption(later_kind) == AstExpressionNodeCallArgument() {
+            let prefix: Option<Int> = SemanticExpressionGraphLeftChild(surfaces.expression_graph, later);
+            if IsSome(prefix) && UnwrapOption(prefix) == application { return false; }
+        }
+        later = later + 1;
+    }
+    return SemanticAstOwnedStringFreshCloneCallReady(surfaces, call, start, root) &&
+        call.argument_nodes[0] == edge.argument_node;
+}

@@ -1,0 +1,84 @@
+// A reached value-method receiver can be the only type root for an enum
+// stored in a passive class. Select only its exact declaration field rows.
+// First slice: Int fields plus payload-free enum fields, no wrappers, owners,
+// or identity receivers. Existing enum fact owner seals ordinals afterwards.
+import "../direct_mir_routine_signature_fact_owner.pgy";
+import "../../abi_layout_row_owner.pgy";
+import "../../../mir_lower/program_declaration_index_owner.pgy";
+
+func DirectMirScalarProgramClassFieldOrdinalEnumRow(
+    ref declarations: MirProgramDeclarationIndex, type_name: String
+) -> Int {
+    let row: Int = MirProgramDeclarationFieldIdentityDeclarationIndex(
+        declarations.field_identities, type_name);
+    if row < 0 || row >= ArrayLength(declarations.names) || declarations.names[row] != type_name ||
+        declarations.kinds[row] != "enum" || declarations.nominal_kinds[row] != "enum" { return -1; }
+    var variant: Int = 0;
+    var expected: Int = 0;
+    while variant < ArrayLength(declarations.enum_variants.names) {
+        if declarations.enum_variants.owners[variant] == type_name {
+            if declarations.enum_variants.ordinals[variant] != expected ||
+                declarations.enum_variants.param_counts[variant] != 0 { return -1; }
+            expected = expected + 1;
+        }
+        variant = variant + 1;
+    }
+    if expected == 0 { return -1; }
+    return row;
+}
+
+func DirectMirScalarProgramReferencedValueClassOrdinalFieldsAdd(
+    ref declarations: MirProgramDeclarationIndex,
+    ref signature: DirectMirRoutineSignatureFact, inout rows: Array<Int>
+) -> Bool {
+    if !declarations.valid || !declarations.field_identities.valid { return false; }
+    if signature.kind != "method" || signature.receiver_erased ||
+        signature.receiver_carriage != "value" || signature.param_count < 1 { return true; }
+    let owner: Int = signature.receiver_owner_row;
+    if owner < 0 || owner >= ArrayLength(declarations.names) ||
+        declarations.names[owner] != signature.receiver_type ||
+        declarations.kinds[owner] != "class" || declarations.nominal_kinds[owner] != "class" ||
+        signature.parameters.type_names[0] != signature.receiver_type ||
+        signature.parameters.carriages[0] != "value" { return true; }
+    var demanded: Array<Int> = [];
+    var field: Int = 0;
+    while field < ArrayLength(declarations.field_identities.field_names) {
+        if declarations.field_identities.field_owner_indices[field] == owner {
+            if declarations.field_identities.field_kinds[field] != "field" ||
+                !MirProgramDeclarationFieldIdentityPositiveDecimal(declarations.field_identities.field_source_syntax_ids[field]) { return false; }
+            let field_type: String = declarations.field_identities.field_type_names[field];
+            if field_type != CompilerAbiLayoutIntTypeName() {
+                let enum_row: Int = DirectMirScalarProgramClassFieldOrdinalEnumRow(declarations, field_type);
+                // Entire receiver must be ownership-independent in this slice.
+                if enum_row < 0 { return true; }
+                ArrayPush(demanded, enum_row);
+            }
+        }
+        field = field + 1;
+    }
+    field = 0;
+    while field < ArrayLength(demanded) {
+        let enum_row: Int = demanded[field];
+        var prior: Int = 0;
+        while prior < ArrayLength(rows) && rows[prior] != enum_row { prior = prior + 1; }
+        if prior == ArrayLength(rows) { ArrayPush(rows, enum_row); }
+        field = field + 1;
+    }
+    return true;
+}
+
+
+// Existing direct references keep their prior order. Append only missing
+// class field enum rows in the stable reached-method/field order.
+func DirectMirScalarProgramMergeClassOrdinalFieldReferences(
+    ref extra: Array<Int>, inout rows: Array<Int>
+) -> Void {
+    var at: Int = 0;
+    while at < ArrayLength(extra) {
+        let enum_row: Int = extra[at];
+        var prior: Int = 0;
+        while prior < ArrayLength(rows) && rows[prior] != enum_row { prior = prior + 1; }
+        if prior == ArrayLength(rows) { ArrayPush(rows, enum_row); }
+        at = at + 1;
+    }
+}

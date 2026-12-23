@@ -294,7 +294,7 @@ func SelfMirRoutineRowsReady(
     var i: Int = 0;
     while i < count {
         let receiver: SelfMirRoutineReceiverFact =
-            SelfMirRoutineReceiverForOwner(declarations, rows.owners[i]);
+            SelfMirRoutineReceiverForOwner(declarations, rows.owners[i], rows.names[i], rows.node_ids[i]);
         var receiver_ready: Bool = receiver.ok &&
             rows.kinds[i] == receiver.routine_kind &&
             rows.receiver_carriages[i] == receiver.carriage;

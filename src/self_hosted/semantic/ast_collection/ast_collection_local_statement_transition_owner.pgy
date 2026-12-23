@@ -7,6 +7,7 @@ import "../ast_owned_string_result_fact_owner.pgy";
 import "../ast_owned_string_call_result_admission_owner.pgy";
 import "ast_collection_statement_transition_result_owner.pgy";
 import "ast_collection_exclusive_compiler_clone_owner.pgy";
+import "ast_collection_borrowed_result_literal_owner.pgy";
 
 func SemanticAstCollectionLocalStatementTransition(
     ref artifact: AstTreeArtifact,
@@ -102,6 +103,15 @@ func SemanticAstCollectionLocalStatementTransition(
     let empty_literal: Bool = origins[binding.row] == SemanticAstCollectionOriginEmptyLiteral();
     let owns_elements: Bool = state == SemanticAstCollectionOwnershipOwnedElements() ||
         state == SemanticAstCollectionOwnershipMapKeysSnapshot();
+    // A fresh independently allocated String result cannot turn the existing
+    // borrowed elements of a returned literal into owned elements. The old
+    // unknown-result lane silently skipped this transition; prove the exact
+    // current definition before refusing, without changing other unknowns.
+    if array_push && source_domain.kind == 1 && source_syntax_id > 0 &&
+        !empty_literal && !owns_elements && SemanticAstCollectionCurrentBorrowedLiteralResult(
+            artifact, signatures, surfaces, definitions, binding, definition, compiler_clone_expression_node_ids) {
+        return SemanticAstCollectionStatementTransitionBoundaryError("owned_push_returned_borrowed_literal", syntax_id);
+    }
     if empty_literal || owns_elements {
         let transition: Int = transition_states[binding.row];
         let owned_pop: Bool = array_pop &&

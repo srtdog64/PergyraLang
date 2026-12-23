@@ -147,9 +147,9 @@ func DirectMirScalarProgramExplicitResultBuiltinSignatureForCall(
         else if name == "IsErr" { return_type = CompilerAbiLayoutBoolTypeName(); kind = DirectMirScalarProgramExprIsErrInt(); }
         else if name == "Unwrap" { return_type = payload_type; kind = DirectMirScalarProgramExprUnwrapResultInt(); }
         else { return_type = error_type; kind = DirectMirScalarProgramExprUnwrapErrInt(); }
-    } else if name == "UnwrapOr" && ArrayLength(actual_types) == 2 &&
-            first_actual == projected_type &&
-            second_actual == payload_type {
+    } else if name == "UnwrapOr" && first_actual == projected_type &&
+            (ArrayLength(actual_types) == 1 ||
+             (ArrayLength(actual_types) == 2 && second_actual == payload_type)) {
         return_type = payload_type;
         ArrayPush(parameter_types, projected_type);
         ArrayPush(parameter_types, payload_type);

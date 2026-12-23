@@ -1,0 +1,76 @@
+// A numeric MapKeys produces a fresh runtime-owned array snapshot. Only the
+// exact sole use by a graph-root ArrayLength has a nonescaping retirement here.
+// No local/field/parameter array ownership or shared bridge is inferred.
+import "direct_mir_scalar_program_hashmap_owner.pgy";
+import "direct_mir_scalar_program_expression_consumer_owner.pgy";
+import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
+
+func DirectMirScalarProgramMapKeysLengthRetirementAt(
+    ref facts: DirectMirScalarProgramExpressionSet, graph: Int
+) -> Int {
+    if graph < 0 || graph >= ArrayLength(facts.graph_roots) { return -1; }
+    let start: Int = facts.graph_starts[graph];
+    let end: Int = start + facts.graph_counts[graph];
+    let root: Int = facts.graph_roots[graph];
+    if root < start || root >= end || facts.node_kinds[root] !=
+        DirectMirScalarProgramExprArrayStringLength() ||
+        facts.node_types[root] != CompilerAbiLayoutIntTypeName() ||
+        facts.node_rights[root] != -1 { return -1; }
+    let snapshot: Int = facts.node_lefts[root];
+    let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(facts, root);
+    if !operands.valid || operands.count != 1 ||
+        DirectMirScalarProgramArgumentViewAt(facts, operands, 0) != snapshot { return -1; }
+    if snapshot < start || snapshot >= root || facts.node_kinds[snapshot] !=
+        DirectMirScalarProgramExprMapKeys() ||
+        (facts.node_types[snapshot] != CompilerAbiLayoutArrayLongTypeName() &&
+         facts.node_types[snapshot] != CompilerAbiLayoutArrayBoolTypeName()) ||
+        !DirectMirScalarProgramHashMapNodeReady(facts, snapshot) { return -1; }
+    let rows: Array<Int> = DirectMirScalarProgramHashMapArgumentRows(facts, snapshot);
+    if ArrayLength(rows) != 1 || rows[0] < start || rows[0] >= snapshot ||
+        facts.node_kinds[rows[0]] != DirectMirScalarProgramExprLocal() ||
+        facts.node_local_rows[rows[0]] < 0 { return -1; }
+    var ordinal: Int = -1;
+    if DirectMirExpressionSingleConsumer(facts, graph, snapshot, ordinal) != root ||
+        ordinal != 0 { return -1; }
+    return snapshot;
+}
+
+func DirectMirScalarProgramMapKeysLengthRetirementProducer(
+    ref facts: DirectMirScalarProgramExpressionSet, node: Int
+) -> Bool {
+    let graph: Int = DirectMirExpressionRowContainingNode(facts, node);
+    return graph >= 0 && DirectMirScalarProgramMapKeysLengthRetirementAt(facts, graph) == node;
+}
+
+func DirectMirScalarProgramMapKeysLengthDropName(type_name: String) -> String {
+    if type_name == CompilerAbiLayoutArrayLongTypeName() { return "pgy_array_drop_Long"; }
+    if type_name == CompilerAbiLayoutArrayBoolTypeName() { return "pgy_array_drop_Bool"; }
+    Die("direct MIR MapKeys length snapshot drop type is invalid");
+    return "";
+}
+
+func DirectMirScalarProgramCMapKeysLengthRetirementValue(
+    type_name: String, value: String
+) -> String {
+    var native_type: String = "PgyArray_Bool";
+    if type_name == CompilerAbiLayoutArrayLongTypeName() { native_type = "PgyArray_Long"; }
+    let drop: String = DirectMirScalarProgramMapKeysLengthDropName(type_name);
+    if value == "" { Die("direct MIR C MapKeys length snapshot is missing"); }
+    return "({ " + native_type + " pgy_keys_snapshot = " + value +
+        "; long long pgy_keys_length = (long long)pgy_keys_snapshot.length; " +
+        drop + "(&pgy_keys_snapshot); pgy_keys_length; })";
+}
+
+func DirectMirScalarProgramLlvmMapKeysLengthRetirementValue(
+    type_name: String, value: String, result: String
+) -> DirectMirScalarProgramLlvmStringExpression {
+    var llvm_type: String = "%pgy.array.bool";
+    if type_name == CompilerAbiLayoutArrayLongTypeName() { llvm_type = "%pgy.array.long"; }
+    let drop: String = DirectMirScalarProgramMapKeysLengthDropName(type_name);
+    if value == "" { return DirectMirScalarProgramLlvmStringExpression(true, false, "", ""); }
+    // The existing MapKeys emitter creates and fills this exact alloca. The
+    // loaded descriptor has no other use, so drop the original storage once.
+    return DirectMirScalarProgramLlvmStringExpression(true, true,
+        "  " + result + " = extractvalue " + llvm_type + " " + value + ", 1\n" +
+        "  call void @" + drop + "(ptr " + value + ".keys)\n", result);
+}

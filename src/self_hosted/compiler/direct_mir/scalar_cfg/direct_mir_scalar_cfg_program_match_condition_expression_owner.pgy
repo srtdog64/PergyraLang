@@ -31,5 +31,5 @@ func DirectMirScalarCfgProgramAppendMatchConditionExpression(
         logical_record,
         payload_free_enum, referenced_enum, option_int_abi,
         "expr0_graph", use_offset, true,
-        CompilerAbiLayoutBoolTypeName(), -1, false);
+        CompilerAbiLayoutBoolTypeName(), -1, false, 0);
 }

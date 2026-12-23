@@ -524,7 +524,7 @@ func RewriteSemanticDirectCall(
         }
         call_symbol = task.symbol;
     } else {
-        let runtime_symbol: Option<String> = RuntimeCallCName(source_name);
+        let runtime_symbol: Option<String> = RuntimeCallCNameForResolvedTarget(source_name, graph.arena.identities.call_target_syntax_ids[view.call_node], UnwrapOption(callee_binding_kind) == SemanticExpressionBindingNone());
         if IsSome(runtime_symbol) {
             call_symbol = UnwrapOption(runtime_symbol);
         }

@@ -1,0 +1,63 @@
+// Canonical native scalar Option<Long> ABI: 32-bit tag, 64-bit signed payload.
+import "direct_mir_scalar_program_option_long_owner.pgy";
+import "direct_mir_scalar_program_expression_kind_query_owner.pgy";
+import "direct_mir_scalar_program_llvm_unwrap_panic_owner.pgy";
+import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
+
+func DirectMirCOptionLongType() -> String { return "pgy_scalar_option_long"; }
+func DirectMirLlvmOptionLongType() -> String { return "%pgy.scalar.option.long"; }
+
+func DirectMirCOptionLongExpression(kind: Int, left: String) -> Option<String> {
+    if kind == DirectMirScalarProgramExprIsNone() { return Some("((" + left + ").tag != 0)"); }
+    if kind == DirectMirScalarProgramExprSomeLong() { return Some("pgy_scalar_option_long_some(" + left + ")"); }
+    if kind == DirectMirScalarProgramExprNoneLong() { return Some("pgy_scalar_option_long_none()"); }
+    if kind == DirectMirScalarProgramExprIsSomeLong() { return Some("((" + left + ").tag == 0)"); }
+    if kind == DirectMirScalarProgramExprUnwrapOptionLong() { return Some("pgy_scalar_option_long_unwrap(" + left + ")"); }
+    return None;
+}
+
+func DirectMirCOptionLongPreamble(ref facts: DirectMirScalarProgramExpressionSet) -> String {
+    if !DirectMirOptionLongExpressionsPresent(facts) { return ""; }
+    return "#include <stddef.h>\n#include <stdint.h>\n#include \"pgy_runtime_panic_contract.h\"\n" +
+        "typedef struct { int32_t tag; int64_t value; } pgy_scalar_option_long;\n" +
+        "_Static_assert(sizeof(pgy_scalar_option_long) == 16 && _Alignof(pgy_scalar_option_long) == 8 && offsetof(pgy_scalar_option_long, value) == 8, \"Option<Long> ABI mismatch\");\n" +
+        "static pgy_scalar_option_long pgy_scalar_option_long_some(int64_t value) { return (pgy_scalar_option_long){0, value}; }\n" +
+        "static pgy_scalar_option_long pgy_scalar_option_long_none(void) { return (pgy_scalar_option_long){1, 0}; }\n" +
+        "static int64_t pgy_scalar_option_long_unwrap(pgy_scalar_option_long value) { if (value.tag != 0) PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_INTERNAL_INVARIANT, PGY_RUNTIME_PANIC_REASON_OPTION_UNWRAP_NONE); return value.value; }\n";
+}
+
+func DirectMirLlvmOptionLongExpression(kind: Int, result: String, left: String, left_type: String) -> DirectMirScalarProgramLlvmStringExpression {
+    if kind == DirectMirScalarProgramExprIsNone() {
+        var typed: String = DirectMirLlvmOptionLongType();
+        if left_type == "Option<Int>" { typed = "%pgy.scalar.option.int"; }
+        else if left_type == "Option<Bool>" { typed = "%pgy.scalar.option.bool"; }
+        else if left_type == "Option<String>" { typed = "%pgy.scalar.option.string"; }
+        else if left_type != "Option<Long>" { return DirectMirScalarProgramLlvmStringExpression(true, false, "", ""); }
+        return DirectMirScalarProgramLlvmStringExpression(true, true, "  " + result + ".tag = extractvalue " +
+            typed + " " + left + ", 0\n  " + result + " = icmp ne i32 " + result + ".tag, 0\n", result);
+    }
+    let t: String = DirectMirLlvmOptionLongType();
+    var code: String = "";
+    if kind == DirectMirScalarProgramExprSomeLong() {
+        code = "insertvalue " + t + " zeroinitializer, i64 " + left + ", 1";
+    } else if kind == DirectMirScalarProgramExprNoneLong() {
+        code = "insertvalue " + t + " zeroinitializer, i32 1, 0";
+    } else if kind == DirectMirScalarProgramExprIsSomeLong() {
+        return DirectMirScalarProgramLlvmStringExpression(true, true,
+            "  " + result + ".tag = extractvalue " + t + " " + left + ", 0\n  " + result + " = icmp eq i32 " + result + ".tag, 0\n", result);
+    } else if kind == DirectMirScalarProgramExprUnwrapOptionLong() {
+        code = "call i64 @pgy.scalar.option.long.unwrap(" + t + " " + left + ")";
+    } else { return DirectMirScalarProgramLlvmStringExpressionMissing(); }
+    return DirectMirScalarProgramLlvmStringExpression(true, true, "  " + result + " = " + code + "\n", result);
+}
+
+func DirectMirLlvmOptionLongPreamble(ref facts: DirectMirScalarProgramExpressionSet) -> String {
+    if !DirectMirOptionLongExpressionsPresent(facts) { return ""; }
+    let t: String = DirectMirLlvmOptionLongType();
+    let output: String = t + " = type { i32, i64 }\n";
+    if !DirectMirScalarProgramExpressionContainsKind(facts, DirectMirScalarProgramExprUnwrapOptionLong()) { return output; }
+    return output + "define internal i64 @pgy.scalar.option.long.unwrap(" + t + " %value) {\nentry:\n" +
+        "  %tag = extractvalue " + t + " %value, 0\n  %ok = icmp eq i32 %tag, 0\n" +
+        "  br i1 %ok, label %some, label %none\nnone:\n" + DirectMirScalarProgramLlvmUnwrapNonePanic() +
+        "some:\n  %payload = extractvalue " + t + " %value, 1\n  ret i64 %payload\n}\n";
+}

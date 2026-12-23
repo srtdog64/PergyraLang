@@ -8,7 +8,7 @@ import "diagnostic_owner.pgy";
 
 // The type a contextual constructor builds: MapNew a HashMap of two type
 // arguments; ListNew, QueueNew, SetNew and ClaimDeviceSlot a List, Queue,
-// Set or DeviceSlot of one. Any other name builds none (arity 0).
+// Set, Slot or DeviceSlot of one. Any other name builds none (arity 0).
 struct SemanticContextualBuiltinType {
     base: String;
     arity: Int;
@@ -19,6 +19,7 @@ func SemanticContextualBuiltinTypeFor(name: String) -> SemanticContextualBuiltin
     if name == "ListNew" { return SemanticContextualBuiltinType("List", 1); }
     if name == "QueueNew" { return SemanticContextualBuiltinType("Queue", 1); }
     if name == "SetNew" { return SemanticContextualBuiltinType("Set", 1); }
+    if name == "ClaimSlot" { return SemanticContextualBuiltinType("Slot", 1); }
     if name == "ClaimDeviceSlot" {
         return SemanticContextualBuiltinType("DeviceSlot", 1);
     }
@@ -29,6 +30,12 @@ func SemanticContextualBuiltinTypeFor(name: String) -> SemanticContextualBuiltin
 // a declared type does: MapNew<String, Int>() builds HashMap<String, Int>.
 // None when the name builds no type, the count is not its arity or an
 // argument is empty.
+func SemanticClaimSlotExplicitTypeName(actual_name: String) -> Option<String> {
+    let actual: String = SemanticCanonicalTypeName(actual_name);
+    if actual == "" || SemanticTypeNameContainsUnresolvedUnknown(actual) { return None; }
+    return Some(SemanticCanonicalTypeName("Slot<" + actual + ">"));
+}
+
 func SemanticContextualBuiltinExplicitTypeName(
     name: String, ref explicit_type_names: Array<String>
 ) -> Option<String> {
@@ -36,6 +43,7 @@ func SemanticContextualBuiltinExplicitTypeName(
     if built.arity == 0 || ArrayLength(explicit_type_names) != built.arity {
         return None;
     }
+    if name == "ClaimSlot" { return SemanticClaimSlotExplicitTypeName(Concat("", explicit_type_names[0])); }
     var text: String = built.base + "<";
     var i: Int = 0;
     while i < built.arity {

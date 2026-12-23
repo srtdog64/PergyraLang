@@ -1,0 +1,22 @@
+// This predicate is limited to the existing physical scalar-record carrier;
+// logical-only classes and records with stored resources never enter it.
+import "direct_mir_scalar_program_logical_record_physical_target_owner.pgy";
+
+func DirectMirPhysicalIntRecordOptionPredicateReady(
+    ref fact: DirectMirScalarProgramLogicalRecordFact, option_type: String
+) -> Bool {
+    let payload: String = DirectMirScalarProgramLogicalRecordOptionPayloadType(fact, option_type);
+    if payload == "" { return false; }
+    let row: Int = DirectMirScalarProgramLogicalRecordRow(fact, payload);
+    if row < 0 || fact.physical.layout_ids[row] <= 0 ||
+        fact.field_counts[row] <= 0 || !DirectMirScalarProgramLogicalRecordPhysicalTargetReady(fact, row) {
+        return false;
+    }
+    var field: Int = fact.field_starts[row];
+    let end: Int = field + fact.field_counts[row];
+    while field < end {
+        if fact.field_types[field] != CompilerAbiLayoutIntTypeName() { return false; }
+        field = field + 1;
+    }
+    return true;
+}

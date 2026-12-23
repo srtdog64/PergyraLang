@@ -6,6 +6,7 @@ import "direct_mir_scalar_program_option_int_abi_owner.pgy";
 import "../direct_mir_scalar_result_abi_owner.pgy";
 import "direct_mir_scalar_program_option_string_abi_owner.pgy";
 import "direct_mir_scalar_program_option_bool_abi_owner.pgy";
+import "direct_mir_scalar_program_option_long_abi_admission_owner.pgy";
 import "direct_mir_scalar_program_array_int_value_result_fact_owner.pgy";
 import "direct_mir_scalar_program_logical_record_collection_abi_owner.pgy";
 import "direct_mir_scalar_program_logical_record_option_int_abi_owner.pgy";
@@ -20,6 +21,7 @@ struct DirectMirScalarProgramExtensionAbiSeal {
     let result: DirectMirScalarResultAbiSet;
     let option_string: DirectMirOptionMatchAbiFact;
     let option_bool: DirectMirOptionMatchAbiFact;
+    let option_long: DirectMirOptionMatchAbiFact;
     let logical_record: DirectMirScalarProgramLogicalRecordFact;
     let referenced_enum: DirectMirScalarProgramReferencedEnumFact;
     let payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact;
@@ -42,6 +44,7 @@ func DirectMirScalarProgramExtensionAbiSealFromOwners(
     option_bool: DirectMirOptionMatchAbiFact,
     ref callable: DirectMirScalarCfgProgramCallableFact
 ) -> DirectMirScalarProgramExtensionAbiSeal {
+    let option_long: DirectMirOptionMatchAbiFact = DirectMirScalarProgramOptionLongAbiFromAdmitted(admitted, route.routine_rows, expressions);
     let runtime: DirectMirScalarProgramRuntimeAbiFact =
         DirectMirScalarProgramRuntimeAbiFactFromExpressionKinds(expressions);
     let resource_slot: DirectMirScalarProgramResourceSlotAbiFact =
@@ -68,6 +71,8 @@ func DirectMirScalarProgramExtensionAbiSealFromOwners(
     } else if !DirectMirScalarProgramOptionBoolAbiReadyForExpressions(
             option_bool, expressions) {
         stage = "option-bool";
+    } else if !DirectMirScalarProgramOptionLongAbiReadyForExpressions(option_long, expressions) {
+        stage = "option-long";
     } else if !DirectMirScalarProgramLogicalRecordReadyForExpressions(
             route.logical_record, expressions) {
         stage = "logical-record";
@@ -99,7 +104,7 @@ func DirectMirScalarProgramExtensionAbiSealFromOwners(
     if stage != "ready" {
         return DirectMirScalarProgramExtensionAbiSeal(
             false, stage, runtime, option_int, result,
-            option_string, option_bool,
+            option_string, option_bool, option_long,
             route.logical_record,
             route.referenced_enum,
             route.payload_free_enum,
@@ -122,7 +127,7 @@ func DirectMirScalarProgramExtensionAbiSealFromOwners(
             return DirectMirScalarProgramExtensionAbiSeal(
                 false, "array-string-boundary", runtime, option_int,
                 result,
-                option_string, option_bool,
+                option_string, option_bool, option_long,
                 route.logical_record,
                 route.referenced_enum,
                 route.payload_free_enum,
@@ -134,7 +139,7 @@ func DirectMirScalarProgramExtensionAbiSealFromOwners(
     }
     return DirectMirScalarProgramExtensionAbiSeal(
         true, "ready", runtime, option_int, result,
-        option_string, option_bool,
+        option_string, option_bool, option_long,
         route.logical_record,
         route.referenced_enum,
         route.payload_free_enum,

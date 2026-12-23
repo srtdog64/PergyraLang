@@ -1,0 +1,12 @@
+// Explicit actuals on a resource claim must name its admitted Slot type.
+// The no-actual route retains its preexisting contextual claim behavior.
+import "ast_expression/ast_expression_graph_call_view_owner.pgy";
+import "contextual_constructor_built_type_owner.pgy";
+
+func SemanticSlotClaimExplicitTypeReady(ref call: SemanticCallSpineView, slot_type: String) -> Bool {
+    if !call.ok || ArrayLength(call.argument_nodes) != 0 { return false; }
+    if ArrayLength(call.generic_actual_type_names) == 0 { return true; }
+    let explicit: Option<String> = SemanticContextualBuiltinExplicitTypeName(
+        "ClaimSlot", call.generic_actual_type_names);
+    return IsSome(explicit) && UnwrapOption(explicit) == slot_type;
+}

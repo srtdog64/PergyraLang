@@ -65,6 +65,7 @@ func MirExpressionGraphKindCodeWithin(
         JsonStringValueEqualsWithin(json, json_extent, start, end, "integer_literal") { return Some(AstExpressionNodeIntegerLiteral()); }
     if (n < 0 || n == 12) &&
         JsonStringValueEqualsWithin(json, json_extent, start, end, "long_literal") { return Some(AstExpressionNodeLongLiteral()); }
+    if (n < 0 || n == 16) && JsonStringValueEqualsWithin(json, json_extent, start, end, "duration_literal") { return Some(AstExpressionNodeDurationLiteral()); }
     if (n < 0 || n == 12) &&
         JsonStringValueEqualsWithin(json, json_extent, start, end, "bool_literal") { return Some(AstExpressionNodeBoolLiteral()); }
     if (n < 0 || n == 14) &&
@@ -95,6 +96,7 @@ func MirExpressionGraphKindCodeWithin(
         JsonStringValueEqualsWithin(json, json_extent, start, end, "generic_callee") { return Some(AstExpressionNodeGenericCallee()); }
     if (n < 0 || n == 9) &&
         JsonStringValueEqualsWithin(json, json_extent, start, end, "type_name") { return Some(AstExpressionNodeTypeName()); }
+    if JsonStringValueEqualsWithin(json, json_extent, start, end, "type_test") { return Some(AstExpressionNodeTypeTest()); }
     if (n < 0 || n == 4) &&
         JsonStringValueEqualsWithin(json, json_extent, start, end, "cast") { return Some(AstExpressionNodeCast()); }
     if (n < 0 || n == 5) &&

@@ -1,0 +1,38 @@
+// Refusal-only provenance for one exact current ordinary local born from a
+// nonempty shallow literal returned by a zero-argument runtime callable.
+// No new result, release, clone or general Array<String> ownership grant.
+import "../ast_declared_runtime_call_identity_owner.pgy";
+import "ast_collection_definition_fact_owner.pgy";
+import "ast_collection_exclusive_compiler_clone_owner.pgy";
+
+func SemanticAstCollectionCurrentBorrowedLiteralResult(ref artifact: AstTreeArtifact,
+    ref signatures: SemanticAstFunctionSignatureFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref definitions: SemanticAstCollectionDefinitionFacts, ref binding: SemanticAstLocalBindingIdentity,
+    definition: Int, ref compiler_clone_nodes: Array<Int>) -> Bool {
+    if !binding.ok || !SemanticAstCollectionOwnershipIsStringArray(binding.type_name) || !definitions.ok ||
+        definition < 0 || definition >= definitions.local_count || definition >= ArrayLength(definitions.syntax_ids) ||
+        definition >= ArrayLength(definitions.binding_rows) || definition >= ArrayLength(definitions.value_nodes) ||
+        definition >= ArrayLength(definitions.owned_result_function_syntax_ids) ||
+        definitions.binding_rows[definition] != binding.row || definitions.syntax_ids[definition] != binding.declaration_node_id ||
+        definitions.owned_result_function_syntax_ids[definition] != 0 { return false; }
+    let root: Int = definitions.value_nodes[definition];
+    if root < 0 || SemanticAstCollectionExclusiveCompilerCloneNodeSelected(compiler_clone_nodes, root) { return false; }
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, root);
+    if !call.ok || call.call_node != root || ArrayLength(call.argument_nodes) != 0 ||
+        ArrayLength(call.generic_actual_type_names) != 0 { return false; }
+    let target: Option<Int> = SemanticAstDeclaredRuntimeCallSignature(signatures, surfaces.expression_graph, call.call_node);
+    if !IsSome(target) { return false; }
+    let row: Int = UnwrapOption(target);
+    if !SemanticAstCollectionOwnershipIsStringArray(signatures.return_types[row]) || signatures.param_counts[row] != 0 ||
+        signatures.generic_counts[row] != 0 || row >= ArrayLength(signatures.action_contracts.body_node_ids) { return false; }
+    let body: Int = signatures.action_contracts.body_node_ids[row];
+    if !TypedAstArenaNodeKindIs(artifact.arena, body, TypedAstKindBodyTag()) || artifact.arena.child_counts[body] != 1 { return false; }
+    let block: Option<Int> = TypedAstArenaChildAt(artifact.arena, body, 0);
+    if !IsSome(block) || !TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(block), TypedAstKindBlockTag()) ||
+        artifact.arena.child_counts[UnwrapOption(block)] != 1 { return false; }
+    let returned: Option<Int> = TypedAstArenaChildAt(artifact.arena, UnwrapOption(block), 0);
+    if !IsSome(returned) || !TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(returned), TypedAstKindValueReturnStmtTag()) { return false; }
+    let value: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, UnwrapOption(returned), AstExpressionLaneAtom());
+    return IsSome(value) && !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(compiler_clone_nodes, UnwrapOption(value)) &&
+        SemanticAstCollectionOwnershipLiteralIsBorrowed(surfaces.expression_graph, UnwrapOption(value));
+}

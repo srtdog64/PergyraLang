@@ -1,0 +1,14 @@
+import "../scalar_cfg/direct_mir_scalar_cfg_program_callable_expression_identity_readiness_owner.pgy";
+func DirectMirScalarProgramCCallableParameterPrefix(
+    ref plan: DirectMirScalarCfgGraphPlan, ref expressions: DirectMirScalarProgramExpressionSet,
+    node: Int, routine: Int, start: Int, ref retire: Array<Int>
+) -> String {
+    if !DirectMirScalarCfgProgramCallableExpressionIdentityReady(plan, expressions, node, routine, start) ||
+        retire[node - start] != 0 {
+        Die("direct MIR C callable parameter call identity is invalid");
+    }
+    // The typed argument rows above own source order and each
+    // argument's expression; the sealed formal ordinal owns callee.
+    return Concat("pgy_param_", Concat(ToString(expressions.node_parameter_ordinals[node]),
+        "("));
+}

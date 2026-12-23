@@ -8,6 +8,7 @@ import "ast_collection_descriptor_retention_entry_owner.pgy";
 import "ast_collection_call_storage_status_owner.pgy";
 import "ast_collection_formal_execution_entry_owner.pgy";
 import "ast_collection_call_handoff_owner.pgy";
+import "ast_collection_default_owned_alias_push_guard_owner.pgy";
 
 func SemanticAstCollectionCallArgumentVerdict(
     ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
@@ -46,6 +47,17 @@ func SemanticAstCollectionCallArgumentVerdict(
     if !execution_entry.ok { return execution_entry; }
     let binding: SemanticAstLocalBindingIdentity = SemanticAstCollectionOwnershipLocalForArgument(
         artifact, locals, inferred_types, surfaces, surface_row, edge.argument_node);
+    // The native default-move requirement is independent of the shallow
+    // formal-effect classification. Refuse this proved owned push when the
+    // actual is an ordinary local with no current owned-element proof. An
+    // explicit or already-landed Clone is not this source descriptor.
+    if binding.ok && formal > 0 && SemanticAstCollectionDefaultOwnedAliasPushAtCall(
+            artifact, signatures, locals, inferred_types, surfaces, edge, compiler_clone_expression_node_ids) &&
+        !SemanticAstCollectionOwnedArgumentSourceReady(binding.row, ownership, dispositions, origins, transition_states) {
+        return SemanticAstCollectionOwnershipVerdictError("borrow_boundary_escape",
+            SemanticError2("borrow_boundary_escape", "boundary", "moving_default_owned_element_entry_unproved", "type", "Array<String>"),
+            surfaces.node_ids[surface_row], edge.argument_node);
+    }
     if formal > 0 && MapHas(element_requirements, key) &&
         !SemanticAstCollectionRequiredOwnedArgumentReady(
             artifact, signatures, locals, inferred_types, surfaces,

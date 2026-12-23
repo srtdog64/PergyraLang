@@ -1,4 +1,5 @@
 // DRV-2 artifact-body semantic driver owner.
+import "driver_closed_lambda_source_owner.pgy";
 import "driver_pipeline_owner.pgy";
 import "../../semantic/ast_initializer_type_fact_owner.pgy";
 import "../../semantic/ast_assignment_type_fact_owner.pgy";
@@ -228,7 +229,7 @@ func CompileSourceToMirJsonVerified(source_path: String,
     machine_declaration: SelfHostMachineLayerDeclaration,
     emit_json_diagnostic: Bool
 ) -> String with caps io_read {
-    let artifact: AstTreeArtifact = CompileSourceToAstArtifactForPublicDiagnosticRequest(
+    let artifact: AstTreeArtifact = CompileSourceToPrivateLoweringAstArtifact(
         source_path, emit_json_diagnostic);
     return CompileArtifactToMirJsonVerified(
         artifact, machine_declaration, emit_json_diagnostic
@@ -465,7 +466,7 @@ func CompileSourceToCVerified(
     source_path: String,
     machine_declaration: SelfHostMachineLayerDeclaration, emit_json_diagnostic: Bool
 ) -> CompilerEmissionArtifact with caps io_read {
-    let artifact: AstTreeArtifact = CompileSourceToAstArtifactForPublicDiagnosticRequest(
+    let artifact: AstTreeArtifact = CompileSourceToPrivateLoweringAstArtifact(
         source_path, emit_json_diagnostic);
     let analysis: SemanticAstArtifactAnalysis =
         SemanticAstArtifactAnalyzeTyped(artifact, true);

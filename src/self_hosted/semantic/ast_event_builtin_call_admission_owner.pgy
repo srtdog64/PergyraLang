@@ -1,0 +1,102 @@
+// A source Event declaration has no self-host event callable/dispatch owner.
+// Its canonical scoped atom is carried by the typed declaration producer.
+// Do not let an actual unbound builtin call silently consume that name. This
+// is an admission boundary, not a declaration-name ban; unused declarations
+// and exact positive lexical/declared callable identities remain unaffected.
+import "ast_body_verdict_owner.pgy";
+import "ast_artifact_verdict_owner.pgy";
+import "builtin_signature_owner.pgy";
+import "ast_expression/ast_expression_graph_call_view_owner.pgy";
+
+func SemanticAstEventBuiltinCallAdmissionFromResolvedFacts(
+    ref artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis
+) -> SemanticAstBodyVerdict {
+    if !analysis.kind_surfaces.ok || ArrayLength(analysis.kind_surfaces.kind_tags) != ArrayLength(analysis.kind_surfaces.node_ids) {
+        return SemanticAstBodyVerdictError("ast_artifact_invalid", "event declaration kind rows are invalid", -1);
+    }
+    var candidate_names: Array<String> = [];
+    var builtin_names: Array<String> = [];
+    var registry_loaded: Bool = false;
+    var row: Int = 0;
+    while row < ArrayLength(analysis.kind_surfaces.node_ids) {
+        if analysis.kind_surfaces.kind_tags[row] == TypedAstKindEventDeclTag() {
+            let event_node: Int = analysis.kind_surfaces.node_ids[row];
+            let parent: Option<Int> = TypedAstArenaParentId(artifact.arena, event_node);
+            let atom: Option<String> = TypedAstArenaAtomText(artifact.arena, event_node);
+            if !IsSome(parent) || UnwrapOption(parent) != 0 ||
+                !IsSome(atom) || UnwrapOption(atom) == "" {
+                return SemanticAstBodyVerdictError("ast_artifact_invalid", "event declaration identity is missing", event_node);
+            }
+            if !registry_loaded {
+                let registry: SemanticBuiltinSignatureTable = SemanticBuiltinSignatureTableSeeded();
+                if !registry.valid {
+                    return SemanticAstBodyVerdictError("ast_artifact_invalid", "builtin signature registry is invalid", event_node);
+                }
+                builtin_names = registry.names;
+                registry_loaded = true;
+            }
+            let name: String = UnwrapOption(atom);
+            var builtin: Int = 0;
+            while builtin < ArrayLength(builtin_names) {
+                if name == builtin_names[builtin] {
+                    ArrayPushOwnedString(candidate_names, name);
+                }
+                builtin = builtin + 1;
+            }
+        }
+        row = row + 1;
+    }
+    if ArrayLength(candidate_names) == 0 { return SemanticAstBodyVerdictOk(); }
+
+    if !analysis.expression_surfaces.expression_graph.ok { return SemanticAstBodyVerdictError("ast_artifact_invalid", "event call identity graph is invalid", -1); }
+    // Only original source owner slots are considered; iteration/match
+    // synthetic roots cannot introduce a new source event call.
+    let source_slots: Int = ArrayLength(analysis.expression_surfaces.node_ids) * 3;
+    if ArrayLength(analysis.expression_surfaces.expression_graph.roots) < source_slots || ArrayLength(analysis.expression_surfaces.expression_graph.has_roots) < source_slots {
+        return SemanticAstBodyVerdictError("ast_artifact_invalid", "event source expression ownership is incomplete", -1);
+    }
+    var previous_root: Int = -1;
+    var slot: Int = 0;
+    while slot < source_slots {
+        if analysis.expression_surfaces.expression_graph.has_roots[slot] {
+            let end: Int = analysis.expression_surfaces.expression_graph.roots[slot];
+            let source_node: Int = analysis.expression_surfaces.node_ids[slot / 3];
+            if end <= previous_root || end >= SemanticExpressionGraphArenaNodeCount(analysis.expression_surfaces.expression_graph.arena) {
+                return SemanticAstBodyVerdictError("ast_artifact_invalid", "event source expression range is invalid", source_node);
+            }
+            var node: Int = previous_root + 1;
+            while node <= end {
+                if analysis.expression_surfaces.expression_graph.arena.topology.node_kinds[node] == AstExpressionNodeCall() &&
+                    (analysis.expression_surfaces.expression_graph.arena.call_target_kinds[node] == SemanticCallTargetDirect() ||
+                     analysis.expression_surfaces.expression_graph.arena.call_target_kinds[node] == SemanticCallTargetNamespace()) &&
+                    analysis.expression_surfaces.expression_graph.arena.identities.call_target_syntax_ids[node] == 0 {
+                    let target: String = analysis.expression_surfaces.expression_graph.arena.call_target_names[node];
+                    var event: Int = 0;
+                    while event < ArrayLength(candidate_names) {
+                        if candidate_names[event] == target {
+                            let call: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(analysis.expression_surfaces.expression_graph, node);
+                            if !call.ok || call.call_node != node {
+                                return SemanticAstBodyVerdictError("ast_artifact_invalid", "event call spine is invalid", source_node);
+                            }
+                            let binding: SemanticExpressionBindingIdentityFact =
+                                SemanticExpressionGraphBindingIdentity(analysis.expression_surfaces.expression_graph, call.callee_node);
+                            if !binding.ok {
+                                return SemanticAstBodyVerdictError("ast_artifact_invalid", "event call binding is invalid", source_node);
+                            }
+                            if binding.kind == SemanticExpressionBindingNone() && binding.syntax_id == 0 {
+                                let surface: String = Concat("event declaration shadows builtin callable: ", target);
+                                return SemanticAstBodyVerdictError("statement_native_pipeline_only",
+                                    SemanticError2("statement_native_pipeline_only", "node_id", ToString(source_node), "surface", surface), source_node);
+                            }
+                        }
+                        event = event + 1;
+                    }
+                }
+                node = node + 1;
+            }
+            previous_root = end;
+        }
+        slot = slot + 1;
+    }
+    return SemanticAstBodyVerdictOk();
+}

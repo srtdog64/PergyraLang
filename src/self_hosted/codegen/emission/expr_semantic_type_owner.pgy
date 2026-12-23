@@ -136,6 +136,7 @@ func CodegenExpressionTypeFromGraph(
     let kind: Int = UnwrapOption(kind_opt);
     if kind == AstExpressionNodeIntegerLiteral() { return Some("Int"); }
     if kind == AstExpressionNodeLongLiteral() { return Some("Long"); }
+    if kind == AstExpressionNodeDurationLiteral() { return Some("Duration"); }
     if kind == AstExpressionNodeFloatLiteral() { return Some("Float"); }
     if kind == AstExpressionNodeBoolLiteral() { return Some("Bool"); }
     if kind == AstExpressionNodeStringLiteral() { return Some("String"); }

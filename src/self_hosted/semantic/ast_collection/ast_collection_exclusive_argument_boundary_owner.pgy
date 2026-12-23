@@ -4,6 +4,7 @@
 import "ast_collection_exclusive_value_mutation_owner.pgy";
 import "../call_handoff_rule_projection_owner.pgy";
 import "../array_storage_element_lifetime_owner.pgy";
+import "ast_collection_uncopyable_getter_write_guard_owner.pgy";
 
 // A root that grows in this routine may not be handed, while it stays live, to
 // a formal whose storage flows into a result or to a constructor: the result
@@ -289,6 +290,10 @@ func SemanticAstCollectionExclusiveArgumentBoundary(
     ref focus: SemanticAstCollectionFocusRecoveryFacts, ref formal_effects: SemanticAstCollectionFormalEffects, end_node: Int,
     inout compiler_clone_expression_node_ids: Array<Int>
 ) -> String {
+    if SemanticAstCollectionUncopyableGetterWriteAfterCall(artifact, signatures, constructors,
+            locals, inferred_types, surfaces, function_id, syntax_id, edge, end_node) {
+        return "uncopyable_getter_source_written_while_result_live";
+    }
     let binding_row: Int = SemanticAstScopedLocalBindingRowForGraphLeaf(
         artifact, locals, inferred_types, function_id, syntax_id, surfaces.expression_graph, edge.argument_node);
     if binding_row >= 0 && SemanticAstCollectionFocusRecoveryLocalActive(artifact, focus, function_id, syntax_id,

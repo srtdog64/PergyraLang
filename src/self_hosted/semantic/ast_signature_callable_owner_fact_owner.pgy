@@ -1,0 +1,107 @@
+// Declaration-owned callable receiver and availability facts.
+import "../hir/ast_text_arena_projection_owner.pgy";
+import "ast_generic_parameter_fact_owner.pgy";
+
+struct SemanticAstFunctionOwnerFact {
+    name: String;
+    receiver_type: String;
+    runtime_callable: Bool;
+}
+func SemanticAstFunctionAbilityDefaultRows(ref arena: AstArena, function_node_id: Int,
+    inout names: Array<String>, inout default_type_names: Array<String>) -> Bool {
+    let parent: Option<Int> = TypedAstArenaParentId(arena, function_node_id);
+    if !IsSome(parent) || !TypedAstArenaNodeKindIs(
+        arena, UnwrapOption(parent), TypedAstKindAbilityDeclTag()) {
+        return true;
+    }
+    let parsed: Bool = SemanticAstAbilityGenericParameterDefaultRowsFromNode(
+        arena, UnwrapOption(parent), names, default_type_names);
+    return parsed;
+}
+// A method belongs to exactly its direct enum declaration, not an enclosing
+// nominal/zone or a same-spelling declaration elsewhere in the artifact.
+func SemanticAstEnumMethodOwnerId(ref arena: AstArena, function_id: Int, enum_id: Int) -> Option<Int> {
+    if !TypedAstArenaNodeKindIs(arena, function_id, TypedAstKindFuncDeclTag()) ||
+        !TypedAstArenaNodeKindIs(arena, enum_id, TypedAstKindEnumDeclTag()) { return None; }
+    let parent: Option<Int> = TypedAstArenaParentId(arena, function_id);
+    if !IsSome(parent) || UnwrapOption(parent) != enum_id { return None; }
+    var child_index: Int = 0;
+    var child: Option<Int> = TypedAstArenaChildAt(arena, enum_id, child_index);
+    var seen: Int = 0;
+    while IsSome(child) {
+        if UnwrapOption(child) == function_id { seen = seen + 1; }
+        child_index = child_index + 1;
+        child = TypedAstArenaChildAt(arena, enum_id, child_index);
+    }
+    if seen != 1 { return None; }
+    return Some(enum_id);
+}
+
+// The downstream signature stores canonical owner text. Refuse any
+// declaration collision that would make that text pick a different host.
+func SemanticAstEnumReceiverNameAt(ref arena: AstArena, enum_id: Int) -> Option<String> {
+    let name: Option<String> = TypedAstArenaAtomText(arena, enum_id);
+    if !IsSome(name) || UnwrapOption(name) == "" { return None; }
+    var candidate: Int = 0;
+    while candidate < TypedAstArenaNodeCount(arena) {
+        if candidate != enum_id && (TypedAstArenaNodeKindIs(arena, candidate, TypedAstKindEnumDeclTag()) ||
+            TypedAstArenaNodeKindIs(arena, candidate, TypedAstKindNominalDeclTag()) ||
+            TypedAstArenaNodeKindIs(arena, candidate, TypedAstKindRoleDeclTag()) ||
+            TypedAstArenaNodeKindIs(arena, candidate, TypedAstKindAbilityDeclTag())) {
+            let other: Option<String> = TypedAstArenaAtomText(arena, candidate);
+            if IsSome(other) && UnwrapOption(other) == UnwrapOption(name) { return None; }
+        }
+        candidate = candidate + 1;
+    }
+    return name;
+}
+
+func SemanticAstFunctionOwnerFactFromArena(ref arena: AstArena, function_node_id: Int
+) -> Option<SemanticAstFunctionOwnerFact> {
+    var parent: Option<Int> = TypedAstArenaParentId(arena, function_node_id);
+    var remaining: Int = TypedAstArenaNodeCount(arena);
+    while IsSome(parent) && remaining > 0 {
+        let parent_id: Int = UnwrapOption(parent);
+        if TypedAstArenaNodeKindIs(arena, parent_id, TypedAstKindEnumDeclTag()) {
+            let exact: Option<Int> = SemanticAstEnumMethodOwnerId(arena, function_node_id, parent_id);
+            if !IsSome(exact) { return None; }
+            let name: Option<String> = SemanticAstEnumReceiverNameAt(arena, UnwrapOption(exact));
+            if !IsSome(name) { return None; }
+            return Some(SemanticAstFunctionOwnerFact(UnwrapOption(name), UnwrapOption(name), true));
+        }
+        if TypedAstArenaNodeKindIs(arena, parent_id, TypedAstKindNominalDeclTag()
+        ) || TypedAstArenaNodeKindIs(arena, parent_id, TypedAstKindRoleDeclTag()) {
+            let name: Option<String> = TypedAstArenaAtomText(arena, parent_id);
+            // A role body's self is the role's `for` target (docs/206 section 1).
+            var receiver: Option<String> = name;
+            if TypedAstArenaNodeKindIs(arena, parent_id, TypedAstKindRoleDeclTag()) {
+                receiver = TypedAstArenaTypeName(arena, parent_id);
+            }
+            if !IsSome(name) || !IsSome(receiver) { return None; }
+            return Some(SemanticAstFunctionOwnerFact(UnwrapOption(name), UnwrapOption(receiver), true));
+        }
+        if TypedAstArenaNodeKindIs(
+            arena, parent_id, TypedAstKindAbilityDeclTag()
+        ) {
+            let ability_name: Option<String> = TypedAstArenaAtomText(
+                arena, parent_id
+            );
+            if !IsSome(ability_name) { return None; }
+            return Some(SemanticAstFunctionOwnerFact(
+                UnwrapOption(ability_name), UnwrapOption(ability_name), false
+            ));
+        }
+        if TypedAstArenaNodeKindIs(
+            arena, parent_id, TypedAstKindExternBlockTag()
+        ) {
+            // Host-ABI members: callable under their bare name like a free
+            // function (owner ""), but signature-only like an ability member
+            // -- the body lives on the host side of the ABI.
+            return Some(SemanticAstFunctionOwnerFact("", "", false));
+        }
+        parent = TypedAstArenaParentId(arena, parent_id);
+        remaining = remaining - 1;
+    }
+    if IsSome(parent) { return None; }
+    return Some(SemanticAstFunctionOwnerFact("", "", true));
+}

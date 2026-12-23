@@ -6,6 +6,8 @@ import "../scalar_program/direct_mir_scalar_program_int_literal_expression_row_o
 import "direct_mir_scalar_cfg_program_match_expression_admission_owner.pgy";
 import "direct_mir_scalar_cfg_match_guard_condition_owner.pgy";
 import "direct_mir_scalar_cfg_type_family_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_implicit_int_long_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_implicit_float_double_owner.pgy";
 func DirectMirScalarCfgProgramAppendTypedExpressionFieldWithOptionIntMatch(
     inout expressions: DirectMirScalarProgramExpressionSet,
     inout failure: DirectMirScalarProgramExpressionAdmissionFailure,
@@ -21,12 +23,16 @@ func DirectMirScalarCfgProgramAppendTypedExpressionFieldWithOptionIntMatch(
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
     ref option_int_abi: DirectMirOptionMatchAbiFact, graph_field: String, inout use_offset: Int,
     require_all_uses: Bool, expected_type: String, source_root: Int,
-    allow_process_exit_wrapper: Bool
+    allow_process_exit_wrapper: Bool, scalar_widening_mode: Int
 ) -> Option<Int> {
     let expression_row: Int = ArrayLength(expressions.graph_starts);
     var lane: Int = -1;
     if graph_field == "expr0_graph" { lane = 0; }
     if graph_field == "expr1_graph" { lane = 1; }
+    // A raw Int return has an exact inferred source ABI. Preserve that
+    // context while normalizing it (particularly an Int/negated literal);
+    // apply the declared Long destination only at the explicit cast boundary.
+    let source_expected_type: String = DirectMirScalarProgramWideningSourceExpectedType(scalar_widening_mode, expected_type);
     let admission: DirectMirScalarProgramExpressionAdmission = DirectMirScalarProgramAppendExpression(
             expressions, DirectMirScalarCfgExpressionSequenceForField(instruction, graph_field), lane,
             instruction, uses, index, global_row,
@@ -34,7 +40,7 @@ func DirectMirScalarCfgProgramAppendTypedExpressionFieldWithOptionIntMatch(
             parameter_types, signature, callables, routine_instances,
             caller_ordinal, logical_record,
             payload_free_enum, referenced_enum, use_offset,
-            require_all_uses, expected_type, false, source_root,
+            require_all_uses, source_expected_type, false, source_root,
             allow_process_exit_wrapper);
     // The admission may have grown the set before it failed: every exit
     // hands the caller the set it returned, never the stale one.
@@ -73,6 +79,26 @@ func DirectMirScalarCfgProgramAppendTypedExpressionFieldWithOptionIntMatch(
             payload_free_enum, referenced_enum, use_offset, require_all_uses, expression_row,
             match_case) {
         return None;
+    }
+    // Only the ordinary scalar definition and exact raw-Int return owners
+    // enable this conversion. Element/target/operation lanes never do.
+    if scalar_widening_mode == 2 && (expected_type != CompilerAbiLayoutLongTypeName() ||
+            expressions.node_types[expressions.graph_roots[expression_row]] != CompilerAbiLayoutIntTypeName()) {
+        if !failure.present {
+            failure = DirectMirScalarProgramExpressionAdmissionFailureAt("widened-return-source-type", expressions.graph_roots[expression_row]);
+        }
+        return None;
+    }
+    if scalar_widening_mode == 1 || scalar_widening_mode == 2 {
+        let widened: DirectMirScalarProgramExpressionSet = DirectMirScalarProgramAppendImplicitIntLong(expressions, expression_row, expected_type); expressions = widened;
+    }
+    if scalar_widening_mode == 3 && (expected_type != CompilerAbiLayoutDoubleTypeName() ||
+        expressions.node_types[expressions.graph_roots[expression_row]] != CompilerAbiLayoutFloatTypeName()) {
+        if !failure.present { failure = DirectMirScalarProgramExpressionAdmissionFailureAt("widened-return-source-type", expressions.graph_roots[expression_row]); }
+        return None;
+    }
+    if scalar_widening_mode == 1 || scalar_widening_mode == 3 {
+        let widened_float: DirectMirScalarProgramExpressionSet = DirectMirScalarProgramAppendImplicitFloatDouble(expressions, expression_row, expected_type); expressions = widened_float;
     }
     let root: Int = expressions.graph_roots[expression_row];
     if (expected_type != "" && !DirectMirScalarCfgSourceLocalTypeMatchesResolved(

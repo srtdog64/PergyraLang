@@ -1,6 +1,6 @@
 // Typed projection of the generic semantic Option builtins for Option<Int>.
-
 import "direct_mir_scalar_program_option_int_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_option_is_none_owner.pgy";
 import "../../abi_layout_row_owner.pgy";
 
 func DirectMirScalarProgramOptionIntBuiltinSignatureExpected(
@@ -14,6 +14,7 @@ func DirectMirScalarProgramOptionIntBuiltinSignatureExpected(
         return ["Option<Unknown>", "none", ToString(
             DirectMirScalarProgramExprNoneInt())];
     }
+    if name == "IsNone" { return ["Bool", "Option<Unknown>", ToString(DirectMirScalarProgramExprIsNone())]; }
     if name == "IsSome" {
         return ["Bool", "Unknown", ToString(
             DirectMirScalarProgramExprIsSomeInt())];

@@ -4,6 +4,7 @@ import "direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_option_int_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_option_string_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_option_bool_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_option_long_target_owner.pgy";
 import "../direct_mir_scalar_result_abi_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_logical_record_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_logical_record_option_owner.pgy";
@@ -39,7 +40,7 @@ func DirectMirScalarCfgProgramCType(type_name: String, int_c_type: String,
     if type_name == "Void" { return "void"; }
     if type_name == CompilerAbiLayoutIntTypeName() && int_c_type != CompilerAbiLayoutIntCValueType() { Die("direct MIR scalar C Int ABI spelling is stale"); }
     if type_name == CompilerAbiLayoutIntTypeName() { return int_c_type; }
-    if type_name == CompilerAbiLayoutLongTypeName() { return CompilerAbiLayoutLongCValueType(); }
+    if CompilerAbiLayoutSignedI64TypeName(type_name) { return CompilerAbiLayoutLongCValueType(); }
     if type_name == CompilerAbiLayoutFloatTypeName() { return CompilerAbiLayoutFloatCValueType(); }
     if type_name == CompilerAbiLayoutDoubleTypeName() { return CompilerAbiLayoutDoubleCValueType(); }
     if type_name == CompilerAbiLayoutBoolTypeName() { return "bool"; }
@@ -56,6 +57,7 @@ func DirectMirScalarCfgProgramCType(type_name: String, int_c_type: String,
     if type_name == CompilerAbiLayoutArrayBoolTypeName() {
         return CompilerAbiLayoutArrayBoolCValueType();
     }
+    if type_name == "Option<Long>" { return DirectMirCOptionLongType(); }
     if type_name == CompilerAbiLayoutOptionIntTypeName() {
         return DirectMirScalarProgramCOptionIntTypeName();
     }

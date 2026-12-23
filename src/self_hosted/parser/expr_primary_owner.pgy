@@ -6,6 +6,7 @@ import "parallel_join_header_owner.pgy";
 import "expression_graph_owner.pgy";
 import "expression_set_literal_graph_owner.pgy";
 import "expr_string_owner.pgy";
+import "expr_closed_lambda_owner.pgy";
 import "source_path_owner.pgy";
 
 // Forward-declared mutual recursion: ParsePrimary may recurse into
@@ -57,7 +58,7 @@ func ParsePrimaryFact(
     var preserves_interpolation_graph: Bool = false;
     var preserves_float_literal_fact: Bool = false;
     var preserves_integer_literal_fact: Bool = false;
-    var preserves_long_literal_fact: Bool = false;
+    var preserves_long_literal_fact: Bool = false; var preserves_duration_literal_fact: Bool = false;
     var preserves_bool_literal_fact: Bool = false;
     if c == SourceByteOf("|") {
         i = i + 1;
@@ -186,12 +187,10 @@ func ParsePrimaryFact(
             }
         }
         if is_lambda {
-            // `(p1, p2)` and `(p1: T1, p2: T2)` lambda params emit as
-            // `lambda(p1, p2)` / `lambda(let p1: T1, ...)` — the body is
-            // silently dropped by `pgy --ast`, so we skip it after
-            // parsing. Body can be `{ ... }` or a single expression.
+            // Keep display text separate from a narrow capture-free graph.
             i = i + 1;
             var lam_params: String = "";
+            var sole_int_formal: String = "";
             i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
             if !ParserByteIsWithin(content, content_extent, i, ")") {
                 while true {
@@ -207,6 +206,8 @@ func ParsePrimaryFact(
                         return ParserExpressionInvalidAt(lp_start, "binding_name_reserved");
                     }
                     var pair_text: String = lp_name;
+                    let first_formal: Bool = lam_params == "";
+                    if !first_formal { sole_int_formal = ""; }
                     let after_lp_name: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
                     if ParserByteIsWithin(content, content_extent, after_lp_name, ":") {
                         i = after_lp_name + 1;
@@ -217,6 +218,7 @@ func ParsePrimaryFact(
                             return ParserExpressionInvalidAt(i, "type_name_invalid");
                         }
                         pair_text = Concat("let ", Concat(lp_name, Concat(": ", lp_type)));
+                        if first_formal && lp_type == "Int" { sole_int_formal = Concat("", lp_name); }
                     } else {
                         i = after_lp_name;
                     }
@@ -247,35 +249,11 @@ func ParsePrimaryFact(
             }
             i = i + 2;
             i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-            // Skip body. `{ ... }` is matched by brace-depth counting
-            // (strings can contain braces, but lambda bodies in
-            // committed examples don't, so naive counting is fine).
-            // A non-brace body is parsed as a single expression and
-            // discarded.
-            if ParserByteIsWithin(content, content_extent, i, "{") {
-                let n_in: Int = StringLength(content);
-                var depth: Int = 1;
-                i = i + 1;
-                while i < n_in && depth > 0 {
-                    let ch: Int = CharCode(content, content_extent, i);
-                    if ch == SourceByteOf("{") {
-                        depth = depth + 1;
-                    } else if ch == SourceByteOf("}") {
-                        depth = depth - 1;
-                        if depth == 0 {
-                            i = i + 1;
-                            break;
-                        }
-                    }
-                    i = i + 1;
-                }
-            } else {
-                ArraySet(cursor_out, 0, i);
-                let body_expr: ParserExpressionFact = ParseExprFact(content, content_extent, i, cursor_out);
-                if !body_expr.ok { return body_expr; }
-                i = cursor_out[0];
-            }
-            base = Concat("lambda(", Concat(lam_params, Concat(")", paren_return.shown)));
+            let lambda_text: String = Concat("lambda(", Concat(lam_params, Concat(")", paren_return.shown)));
+            let parsed: ParserExpressionFact = ParserParenthesizedLambdaBodyFact(
+                content, content_extent, i, lambda_text, sole_int_formal, paren_return.shown, cursor_out);
+            if !parsed.ok { return parsed; }
+            return ApplyPostfixFact(content, content_extent, parsed, cursor_out[0], cursor_out);
         } else {
             if ParserByteIsWithin(content, content_extent, after_open, ")") {
                 i = after_open + 1;
@@ -381,7 +359,7 @@ func ParsePrimaryFact(
             }
             base = UnwrapOption(nanos);
             preserves_integer_literal_fact = false;
-            preserves_long_literal_fact = true;
+            preserves_duration_literal_fact = true;
             i = i + duration_unit.length;
         }
         // The literal must fit its type; the codes' reasons carry native's words.
@@ -580,6 +558,7 @@ func ParsePrimaryFact(
     if preserves_long_literal_fact {
         base_fact = ParserExpressionLongLiteral(base);
     }
+    if preserves_duration_literal_fact { base_fact = ParserExpressionDurationLiteral(base); }
     if preserves_float_literal_fact {
         base_fact = ParserExpressionFloatLiteral(base);
     }

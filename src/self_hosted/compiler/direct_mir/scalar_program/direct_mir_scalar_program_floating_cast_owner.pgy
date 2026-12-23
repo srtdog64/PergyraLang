@@ -7,6 +7,7 @@ import "../scalar_cfg/direct_mir_scalar_cfg_expression_base_owner.pgy";
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_expression_kind_fact_owner.pgy";
 import "direct_mir_scalar_program_floating_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
 import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
 import "../../runtime_call_abi_structured_fact_owner.pgy";
 import "../../../codegen/runtime_abi/checked_arithmetic_runtime_owner.pgy";
@@ -54,6 +55,17 @@ func DirectMirScalarProgramFloatingCastNodeReady(
     ref facts: DirectMirScalarProgramExpressionSet, node: Int
 ) -> Option<Bool> {
     let kind: Int = facts.node_kinds[node];
+    if kind == DirectMirScalarProgramExprImplicitFloatDouble() {
+        let child: Int = facts.node_lefts[node];
+        return Some(child >= 0 && child < node && facts.node_rights[node] == -1 &&
+            facts.node_types[child] == CompilerAbiLayoutFloatTypeName() &&
+            facts.node_kinds[child] == DirectMirScalarProgramExprDirectCall() &&
+            facts.node_types[node] == CompilerAbiLayoutDoubleTypeName() &&
+            facts.node_local_rows[node] == -1 && facts.node_parameter_ordinals[node] == -1 &&
+            facts.node_member_ordinals[node] == -1 && facts.node_callable_rows[node] == -1 &&
+            facts.node_runtime_call_abi_ids[node] == -1 && facts.node_literals[node] == "" &&
+            ArrayLength(DirectMirScalarProgramNaryOperandRows(facts.nary_operands, node)) == 0);
+    }
     if kind != DirectMirScalarProgramExprTypeNameFloat() && kind != DirectMirScalarProgramExprCastIntegerToFloat() &&
         kind != DirectMirScalarProgramExprCastFloatToInteger() && kind != DirectMirScalarProgramExprCastToSameType() { return None; }
     let left: Int = facts.node_lefts[node]; let right: Int = facts.node_rights[node];
@@ -82,6 +94,7 @@ func DirectMirScalarProgramFloatingCastNodeReady(
 }
 
 func DirectMirScalarProgramCFloatingCastValue(kind: Int, type_name: String, left: String) -> Option<String> {
+    if kind == DirectMirScalarProgramExprImplicitFloatDouble() { return Some("((double)(float)(" + left + "))"); }
     if kind == DirectMirScalarProgramExprTypeNameFloat() { return Some(""); }
     if kind == DirectMirScalarProgramExprCastToSameType() { return Some("(" + left + ")"); }
     if kind == DirectMirScalarProgramExprCastIntegerToFloat() { return Some("((float)(" + left + "))"); }
@@ -98,6 +111,7 @@ func DirectMirScalarProgramCFloatingCastValue(kind: Int, type_name: String, left
 func DirectMirScalarProgramLlvmFloatingCastAt(
     kind: Int, type_name: String, result: String, left: String
 ) -> DirectMirScalarProgramLlvmStringExpression {
+    if kind == DirectMirScalarProgramExprImplicitFloatDouble() { return DirectMirScalarProgramLlvmStringExpression(true, left != "", "  " + result + " = fpext float " + left + " to double\n", result); }
     if kind == DirectMirScalarProgramExprTypeNameFloat() { return DirectMirScalarProgramLlvmStringExpression(true, true, "", ""); }
     if kind == DirectMirScalarProgramExprCastToSameType() { return DirectMirScalarProgramLlvmStringExpression(true, left != "", "", left); }
     if kind == DirectMirScalarProgramExprCastIntegerToFloat() {

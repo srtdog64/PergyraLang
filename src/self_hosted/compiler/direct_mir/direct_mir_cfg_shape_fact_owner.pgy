@@ -16,6 +16,13 @@ func DirectMirCfgSingleNodeLiteral(
         MirExpressionGraphSequenceAppend(
             MirExpressionGraphSequenceEmpty(), graph
         );
+    return DirectMirCfgSingleNodeLiteralFromSequence(sequence, expected_kind);
+}
+
+func DirectMirCfgSingleNodeLiteralFromSequence(
+    ref sequence: MirExpressionGraphSequence,
+    expected_kind: Int
+) -> String {
     if !sequence.ok || sequence.ready_node_count != 1 ||
         ArrayLength(sequence.roots) != 1 || sequence.roots[0] != 0 ||
         ArrayLength(sequence.arena.topology.node_kinds) != 1 ||
@@ -37,4 +44,52 @@ func DirectMirCfgSingleNodeLiteral(
         Die("direct MIR CFG literal graph kind is unsupported");
     }
     return literal;
+}
+
+
+// The parser represents ordinary negative Int literals by a typed Negate
+// node over a positive Int magnitude. Keep this exact closed topology
+// distinct from arithmetic, a named operand, a call or nested negation.
+// The single-node route already handles the parser-folded minimum Int.
+func DirectMirCfgRangeIntLiteral(ref instruction: JsonObjectFactTable) -> String {
+    let graph: JsonObjectFactTable = JsonObjectFactObjectTable(
+        instruction, "expr0_graph");
+    let sequence: MirExpressionGraphSequence = MirExpressionGraphSequenceAppend(
+        MirExpressionGraphSequenceEmpty(), graph);
+    if !sequence.ok { return ""; }
+    if sequence.ready_node_count == 1 {
+        return DirectMirCfgSingleNodeLiteralFromSequence(
+            sequence, AstExpressionNodeIntegerLiteral());
+    }
+    if sequence.ready_node_count != 2 || ArrayLength(sequence.roots) != 1 ||
+        sequence.roots[0] != 1 ||
+        ArrayLength(sequence.arena.topology.node_kinds) != 2 ||
+        sequence.arena.topology.node_kinds[0] != AstExpressionNodeIntegerLiteral() ||
+        sequence.arena.topology.node_kinds[1] != AstExpressionNodeNegate() ||
+        sequence.arena.topology.left_children[1] != 0 ||
+        sequence.arena.topology.right_children[1] != 0 {
+        return "";
+    }
+    var row: Int = 0;
+    while row < 2 {
+        if sequence.arena.call_target_kinds[row] != SemanticCallTargetNone() ||
+            sequence.arena.call_target_names[row] != "" ||
+            sequence.arena.identities.call_target_syntax_ids[row] != 0 ||
+            sequence.arena.identities.runtime_call_abi_ids[row] != 0 ||
+            sequence.arena.identities.binding_syntax_ids[row] != 0 ||
+            sequence.arena.identities.binding_kinds[row] != SemanticExpressionBindingNone() ||
+            sequence.arena.identities.binding_ordinals[row] != -1 {
+            return "";
+        }
+        row = row + 1;
+    }
+    let magnitude: String = sequence.arena.node_texts[0];
+    if !AstExpressionIntegerLiteralPayloadReady(magnitude) ||
+        ToInt(magnitude) < 0 || ToString(ToInt(magnitude)) != magnitude ||
+        sequence.arena.node_texts[1] != Concat("-", magnitude) {
+        return "";
+    }
+    // Negating zero has the canonical Int value zero, not spelling "-0".
+    if magnitude == "0" { return "0"; }
+    return Concat("-", magnitude);
 }

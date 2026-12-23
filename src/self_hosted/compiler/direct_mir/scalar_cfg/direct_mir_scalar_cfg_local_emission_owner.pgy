@@ -1,12 +1,14 @@
 // Target spelling for scalar local storage already sealed by the graph plan.
 import "../../../codegen/runtime_abi/slice_runtime_owner.pgy";
 import "direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "direct_mir_scalar_cfg_local_parameter_carriage_owner.pgy";
 import "../direct_mir_identity_cell_projection_owner.pgy";
 import "../direct_mir_identity_cell_call_owner.pgy";
 import "direct_mir_scalar_cfg_llvm_local_emission_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_option_int_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_option_string_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_option_bool_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_option_long_target_owner.pgy";
 import "../direct_mir_scalar_result_abi_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_logical_record_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_logical_record_option_owner.pgy";
@@ -55,7 +57,7 @@ func DirectMirScalarCfgCLocalDeclarationsInRange(
             output = Concat(output, CompilerAbiLayoutStringCValueType());
         } else if plan.local_types[row] == CompilerAbiLayoutBoolTypeName() {
             output = Concat(output, "bool");
-        } else if plan.local_types[row] == CompilerAbiLayoutLongTypeName() {
+        } else if CompilerAbiLayoutSignedI64TypeName(plan.local_types[row]) {
             output = Concat(output, CompilerAbiLayoutLongCValueType());
         } else if plan.local_types[row] == CompilerAbiLayoutFloatTypeName() {
             output = Concat(output, CompilerAbiLayoutFloatCValueType());
@@ -65,6 +67,7 @@ func DirectMirScalarCfgCLocalDeclarationsInRange(
         } else if plan.local_types[row] == CompilerAbiLayoutArrayBoolTypeName() { output = Concat(output, CompilerAbiLayoutArrayBoolCValueType());
         } else if plan.local_types[row] == CompilerAbiLayoutSliceIntTypeName() { output = Concat(output, SliceRuntimeCTypeName("Int"));
         } else if plan.local_types[row] == CompilerAbiLayoutSliceStringTypeName() { output = Concat(output, SliceRuntimeCTypeName("String"));
+        } else if plan.local_types[row] == "Option<Long>" { output = Concat(output, DirectMirCOptionLongType());
         } else if plan.local_types[row] == CompilerAbiLayoutOptionIntTypeName() {
             output = Concat(output, DirectMirScalarProgramCOptionIntTypeName());
         } else if plan.local_types[row] == CompilerAbiLayoutOptionStringTypeName() {
@@ -107,7 +110,7 @@ func DirectMirScalarCfgCLocalDeclarationsInRange(
             plan.local_types[row] == CompilerAbiLayoutSliceIntTypeName() || plan.local_types[row] == CompilerAbiLayoutSliceStringTypeName() ||
             plan.local_types[row] == CompilerAbiLayoutOptionIntTypeName() ||
             plan.local_types[row] == CompilerAbiLayoutOptionStringTypeName() ||
-            plan.local_types[row] == CompilerAbiLayoutOptionBoolTypeName() ||
+            plan.local_types[row] == CompilerAbiLayoutOptionBoolTypeName() || plan.local_types[row] == "Option<Long>" ||
             scalar_result_type != "" ||
             enum_target_type != "" ||
             DirectMirScalarProgramLogicalRecordArrayTypeReady(
@@ -131,18 +134,8 @@ func DirectMirScalarCfgCLocalDeclarationsInRange(
             }
             let carriage: String = plan.routines.parameter_carriages[
                 plan.routines.parameter_starts[routine] + parameter_ordinal];
-            let owned_parameter: Bool = carriage == "owner-handle" &&
-                DirectMirScalarProgramOwnedDirectParameterTypeReadyWithReferencedEnum(
-                    plan.program.logical_record, plan.program.referenced_enum,
-                    plan.local_types[row]);
-            let readonly_hashmap: Bool = carriage == "readonly-ref" &&
-                hashmap.ok;
-            let identity_parameter: Bool = carriage == "mutable-identity" &&
-                DirectMirIdentityCellCallParameterReady(plan, routine, parameter_ordinal) &&
-                plan.local_types[row] == plan.routines.parameter_types[
-                    plan.routines.parameter_starts[routine] + parameter_ordinal];
-            if carriage != "value" && carriage != "value-result" &&
-                !owned_parameter && !readonly_hashmap && !identity_parameter {
+            if !DirectMirScalarCfgLocalParameterCarriageReady(
+                    plan, row, routine, parameter_ordinal, carriage, hashmap.ok) {
                 Die("direct MIR scalar CFG C parameter local is invalid");
             }
             output = Concat(output, "    pgy_local_");

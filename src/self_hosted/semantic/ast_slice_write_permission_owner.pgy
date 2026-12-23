@@ -4,7 +4,7 @@ import "ast_member_write_verdict_owner.pgy";
 import "ast_local_binding_identity_owner.pgy";
 import "ast_body_flow_calculus_owner.pgy";
 import "ast_expression/ast_expression_builtin_member_call_target_owner.pgy";
-import "ast_callable_receiver_source_parameter_owner.pgy";
+import "ast_resolved_call_parameter_offset_owner.pgy";
 
 func SemanticAstSliceDefinitionReachesUse(
     ref artifact: AstTreeArtifact, ref surfaces: SemanticAstExpressionSurfaceFacts,
@@ -258,7 +258,7 @@ func SemanticAstSliceWritePermissionVerdict(
                             let signature: Option<Int> = SemanticAstFunctionSignatureIndexForNode(analysis.signatures, target_id);
                             if IsSome(signature) {
                                 let row: Int = UnwrapOption(signature);
-                                let source_offset: Option<Int> = SemanticAstFunctionReceiverSourceParameterOffsetAt(analysis.signatures, row);
+                                let source_offset: Option<Int> = SemanticAstFunctionResolvedCallParameterOffsetAt(analysis.signatures, row, graph.arena.call_target_kinds[node], target_id);
                                 if !IsSome(source_offset) { return SemanticAstBodyVerdictError("ast_artifact_invalid", "Slice formal mapping is missing", syntax); }
                                 let offset: Int = UnwrapOption(source_offset);
                                 if analysis.signatures.param_counts[row] - offset != ArrayLength(call.argument_nodes) {

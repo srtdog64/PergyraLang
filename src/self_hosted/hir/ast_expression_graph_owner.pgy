@@ -57,17 +57,29 @@ func AstExpressionNodeCoalesce() -> Int { return 37; }
 func AstExpressionNodeSpawn() -> Int { return 38; }
 func AstExpressionNodeSetLiteral() -> Int { return 39; }
 func AstExpressionNodeSetElement() -> Int { return 40; }
+func AstExpressionNodeTypeTest() -> Int { return 41; }
+func AstExpressionNodeDurationLiteral() -> Int { return 42; }
+func AstExpressionNodeClosedLambdaInt() -> Int { return 43; }
+func AstExpressionNodeLambdaIntFormal() -> Int { return 44; }
+func AstExpressionNodeLambdaIntFormalUse() -> Int { return 45; }
+
+// Static scalar category, not a runtime layout conversion.
+func AstExpressionTypeTestCategory(name: String) -> String {
+    if name == "Double" { return "Float"; }
+    if name == "Int" || name == "Long" || name == "Float" || name == "Bool" { return Concat("", name); }
+    return "";
+}
 
 func AstExpressionNodeKindKnown(kind: Int) -> Bool {
-    return kind >= AstExpressionNodeLeaf() &&
-        kind <= AstExpressionNodeSetElement();
+    return (kind >= AstExpressionNodeLeaf() && kind <= AstExpressionNodeTypeTest()) || kind == AstExpressionNodeDurationLiteral() ||
+        (kind >= AstExpressionNodeClosedLambdaInt() && kind <= AstExpressionNodeLambdaIntFormalUse());
 }
 
 func AstExpressionNodeIsScalarLeaf(kind: Int) -> Bool {
     return kind == AstExpressionNodeLeaf() ||
         kind == AstExpressionNodeFloatLiteral() ||
         kind == AstExpressionNodeIntegerLiteral() ||
-        kind == AstExpressionNodeLongLiteral() ||
+        kind == AstExpressionNodeLongLiteral() || kind == AstExpressionNodeDurationLiteral() ||
         kind == AstExpressionNodeBoolLiteral() ||
         kind == AstExpressionNodeStringLiteral();
 }
@@ -127,6 +139,13 @@ func AstExpressionLongLiteralPayloadReady(text: String) -> Bool {
     return AstExpressionSignedDecimalWithin(
         text, n - 1, "9223372036854775807", "9223372036854775808"
     );
+}
+
+// The typed graph kind, not the compact L spelling, owns Duration.
+func AstExpressionDurationLiteralPayloadReady(text: String) -> Bool {
+    let n: Int = StringLength(text);
+    return n >= 2 && CodegenCharAt(text, n - 1) == "L" && CodegenCharAt(text, 0) != "-" &&
+        AstExpressionSignedDecimalWithin(text, n - 1, "9007199254740992", "0");
 }
 
 func AstExpressionSignedDecimalWithin(
@@ -212,6 +231,7 @@ func AstExpressionNodeArityOpt(kind: Int) -> Option<Int> {
         kind == AstExpressionNodeStructFieldName() ||
         kind == AstExpressionNodeGenericTypeActual() ||
         kind == AstExpressionNodeTypeName() ||
+        kind == AstExpressionNodeLambdaIntFormal() || kind == AstExpressionNodeLambdaIntFormalUse() ||
         kind == AstExpressionNodeArrayLiteral() ||
         kind == AstExpressionNodeSetLiteral() {
         return Some(0);
@@ -274,6 +294,7 @@ func AstExpressionArenaRowsReady(
             !AstExpressionIntegerLiteralPayloadReady(arena.node_texts[i]) {
             return false;
         }
+        if kind == AstExpressionNodeDurationLiteral() && !AstExpressionDurationLiteralPayloadReady(arena.node_texts[i]) { return false; }
         if kind == AstExpressionNodeLongLiteral() &&
             !AstExpressionLongLiteralPayloadReady(arena.node_texts[i]) {
             return false;
@@ -314,7 +335,7 @@ func AstExpressionArenaRowsReady(
                     AstExpressionNodeGenericTypeActual()) {
             return false;
         }
-        if kind == AstExpressionNodeCast() &&
+        if (kind == AstExpressionNodeCast() || kind == AstExpressionNodeTypeTest()) &&
             arena.node_kinds[right] != AstExpressionNodeTypeName() {
             return false;
         }

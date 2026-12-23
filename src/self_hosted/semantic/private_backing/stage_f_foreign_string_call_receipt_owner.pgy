@@ -1,0 +1,112 @@
+// Private extraction only; no production import.
+// Private canonical source occurrence of a declared foreign String actual.
+// A successful receipt records an open effect premise. It neither proves
+// retention nor no-store and grants no backing/ownership/admission authority.
+import "stage_f_source_call_closure_receipt_owner.pgy";
+import "../ast_owned_string_fresh_expression_owner.pgy";
+import "../ast_statement_type_query_owner.pgy";
+import "../ast_expression/ast_expression_carried_callable_identity_owner.pgy";
+
+struct StageFForeignStringCallReceipt {
+    let artifact_digest: Int;
+    let routine_id: Int;
+    let statement_id: Int;
+    let extern_block_id: Int;
+    let callable_id: Int;
+    let parameter_id: Int;
+    let parameter_mode: Int;
+    let source_start: Int;
+    let root: Int;
+    let call: Int;
+    let argument: Int;
+    let local_id: Int;
+    let local_binding_index: Int;
+}
+
+// Only a direct one-argument Void foreign declaration and its ordinary
+// String-local actual are represented. Other calls remain unclassified.
+func StageFForeignStringCallReceiptIssue(ref artifact: AstTreeArtifact,
+    ref verified: StageFSourceClosureVerifiedFacts, statement: Int) -> Option<StageFForeignStringCallReceipt> {
+    if !StageFSourcePremisesReady(artifact, verified) ||
+        !SemanticAstFunctionSignatureFactsMatchArtifact(artifact, verified.analysis.signatures) ||
+        !SemanticAstStatementFactsMatchArtifact(artifact, verified.analysis.signatures, verified.analysis.statements) ||
+        !SemanticAstLocalBindingFactsMatchArtifact(artifact, verified.analysis.signatures, verified.analysis.local_bindings) ||
+        !SemanticAstExpressionSurfaceFactsMatchArtifact(artifact, verified.analysis.expression_surfaces) ||
+        !TypedAstArenaNodeKindIs(artifact.arena, statement, TypedAstKindBareCallStmtTag()) { return None; }
+    let statement_row: Option<Int> = SemanticAstStatementIndexForNode(verified.analysis.statements, statement);
+    let typed: Option<Int> = SemanticAstStatementTypeIndexForNode(verified.statement_types, statement);
+    if !IsSome(statement_row) || !IsSome(typed) ||
+        verified.statement_types.verified[UnwrapOption(typed)] != 1 ||
+        verified.statement_types.kind_tags[UnwrapOption(typed)] != TypedAstKindBareCallStmtTag() { return None; }
+    let routine: Int = verified.analysis.statements.function_node_ids[UnwrapOption(statement_row)];
+    let root_opt: Option<Int> = SemanticAstExpressionGraphRootForNode(verified.analysis.expression_surfaces,
+        statement, AstExpressionLaneAtom());
+    if !IsSome(root_opt) { return None; }
+    let root: Int = UnwrapOption(root_opt);
+    let start: Int = SemanticAstOwnedStringExpressionSourceStart(verified.analysis.expression_surfaces,
+        routine, statement, AstExpressionLaneAtom(), root);
+    let spine: SemanticCallSpineView = SemanticCallSpineViewFromGraph(verified.analysis.expression_surfaces.expression_graph, root);
+    if !SemanticAstOwnedStringCallSourceReady(spine, start, root) ||
+        ArrayLength(spine.argument_nodes) != 1 || ArrayLength(spine.generic_actual_type_names) != 0 { return None; }
+    let edge: SemanticCallArgumentEdgeView = SemanticCallArgumentEdgeFromGraph(verified.analysis.expression_surfaces.expression_graph, root);
+    if !edge.ok || edge.call_node != spine.call_node || edge.ordinal != 0 ||
+        edge.argument_node != spine.argument_nodes[0] { return None; }
+    let target_kind: Option<Int> = SemanticExpressionGraphCallTargetKind(verified.analysis.expression_surfaces.expression_graph, spine.call_node);
+    let target_name: Option<String> = SemanticExpressionGraphCallTargetName(verified.analysis.expression_surfaces.expression_graph, spine.call_node);
+    let syntax: Option<Int> = SemanticExpressionGraphCallTargetSyntaxId(verified.analysis.expression_surfaces.expression_graph, spine.call_node);
+    let abi: Option<Int> = SemanticExpressionGraphRuntimeCallAbiId(verified.analysis.expression_surfaces.expression_graph, spine.call_node);
+    if !IsSome(target_kind) || UnwrapOption(target_kind) != SemanticCallTargetDirect() ||
+        !IsSome(target_name) || !IsSome(syntax) || UnwrapOption(syntax) <= 0 ||
+        !IsSome(abi) || UnwrapOption(abi) != 0 { return None; }
+    let target: Int = UnwrapOption(syntax);
+    let binding: SemanticExpressionBindingIdentityFact = SemanticExpressionGraphBindingIdentity(
+        verified.analysis.expression_surfaces.expression_graph, spine.callee_node);
+    if !binding.ok || binding.kind != SemanticExpressionBindingDeclaredCallable() ||
+        binding.syntax_id != target || binding.has_ordinal ||
+        !SemanticExpressionDeclaredCallableCarriedIdentityReady(verified.analysis.signatures,
+            verified.analysis.intent_signatures, UnwrapOption(target_name), target) { return None; }
+    let external_parent: Option<Int> = TypedAstArenaParentId(artifact.arena, target);
+    if !IsSome(external_parent) || !TypedAstArenaNodeKindIs(artifact.arena,
+            UnwrapOption(external_parent), TypedAstKindExternBlockTag()) { return None; }
+    let signature: Option<Int> = SemanticAstFunctionSignatureIndexForNode(verified.analysis.signatures, target);
+    if !IsSome(signature) { return None; }
+    let row: Int = UnwrapOption(signature);
+    if verified.analysis.signatures.runtime_callables[row] ||
+        verified.analysis.signatures.action_contracts.body_node_ids[row] > 0 ||
+        verified.analysis.signatures.generic_counts[row] != 0 ||
+        verified.analysis.signatures.param_counts[row] != 1 ||
+        verified.analysis.signatures.return_types[row] != "Void" { return None; }
+    let parameter_opt: Option<Int> = SemanticAstFunctionParamNodeAt(verified.analysis.signatures, row, 0);
+    if !IsSome(parameter_opt) { return None; }
+    let parameter: Int = verified.analysis.signatures.param_starts[row];
+    if verified.analysis.signatures.param_types[parameter] != "String" { return None; }
+    let argument: Int = edge.argument_node;
+    let actual_binding: SemanticExpressionBindingIdentityFact = SemanticExpressionGraphBindingIdentity(
+        verified.analysis.expression_surfaces.expression_graph, argument);
+    if !actual_binding.ok || actual_binding.kind != SemanticExpressionBindingNone() ||
+        actual_binding.syntax_id != 0 || actual_binding.has_ordinal { return None; }
+    let local_identity: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
+        artifact, verified.analysis.local_bindings, verified.initializer_types.inferred_type_names,
+        routine, statement, verified.analysis.expression_surfaces.expression_graph, argument);
+    if !local_identity.ok || local_identity.type_name != "String" ||
+        local_identity.row < 0 || local_identity.row >= ArrayLength(verified.initializer_types.node_ids) ||
+        local_identity.row >= ArrayLength(verified.initializer_types.verified) ||
+        verified.initializer_types.node_ids[local_identity.row] != local_identity.declaration_node_id ||
+        verified.initializer_types.verified[local_identity.row] != 1 { return None; }
+    return Some(StageFForeignStringCallReceipt(artifact.identity_digest, routine, statement,
+        UnwrapOption(external_parent), target, UnwrapOption(parameter_opt), verified.analysis.signatures.param_modes[parameter],
+        start, root, spine.call_node, argument, local_identity.declaration_node_id, local_identity.binding_index));
+}
+
+func StageFForeignStringCallReceiptReplays(ref artifact: AstTreeArtifact, ref verified: StageFSourceClosureVerifiedFacts,
+    statement: Int, ref receipt: StageFForeignStringCallReceipt) -> Bool {
+    let candidate: Option<StageFForeignStringCallReceipt> = StageFForeignStringCallReceiptIssue(artifact, verified, statement);
+    if !IsSome(candidate) { return false; }
+    let actual: StageFForeignStringCallReceipt = UnwrapOption(candidate);
+    return actual.artifact_digest == receipt.artifact_digest && actual.routine_id == receipt.routine_id &&
+        actual.statement_id == receipt.statement_id && actual.extern_block_id == receipt.extern_block_id &&
+        actual.callable_id == receipt.callable_id && actual.parameter_id == receipt.parameter_id &&
+        actual.parameter_mode == receipt.parameter_mode && actual.source_start == receipt.source_start &&
+        actual.root == receipt.root && actual.call == receipt.call && actual.argument == receipt.argument &&
+        actual.local_id == receipt.local_id && actual.local_binding_index == receipt.local_binding_index;
+}

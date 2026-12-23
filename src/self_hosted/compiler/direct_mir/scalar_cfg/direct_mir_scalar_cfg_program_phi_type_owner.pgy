@@ -15,7 +15,7 @@ func DirectMirScalarCfgProgramPhiValueTypeReady(
     type_name: String
 ) -> Bool {
     return type_name == CompilerAbiLayoutBoolTypeName() ||
-        type_name == CompilerAbiLayoutLongTypeName() ||
+        CompilerAbiLayoutSignedI64TypeName(type_name) ||
         type_name == CompilerAbiLayoutFloatTypeName() ||
         type_name == CompilerAbiLayoutDoubleTypeName() ||
         type_name == CompilerAbiLayoutOptionIntTypeName() ||

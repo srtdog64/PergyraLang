@@ -2,6 +2,7 @@
 import "direct_mir_scalar_program_c_option_int_owner.pgy";
 import "direct_mir_scalar_program_c_option_string_owner.pgy";
 import "direct_mir_scalar_program_c_option_bool_owner.pgy";
+import "direct_mir_scalar_program_option_long_target_owner.pgy";
 import "direct_mir_scalar_program_c_result_owner.pgy";
 
 func DirectMirScalarProgramCOptionResultPreamble(
@@ -14,6 +15,7 @@ func DirectMirScalarProgramCOptionResultPreamble(
         plan.program.result_abi, target));
     output = Concat(output, DirectMirScalarProgramCOptionStringPreamble(
         plan.program.option_string_abi, target));
+    output = Concat(output, DirectMirCOptionLongPreamble(plan.program.expressions));
     return Concat(output, DirectMirScalarProgramCOptionBoolPreamble(
         plan.program.option_bool_abi, target));
 }

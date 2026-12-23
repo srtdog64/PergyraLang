@@ -4,7 +4,7 @@
 // of its temporary. Inside a loop body that allocates a fresh stack slot on
 // every iteration, and a long loop overflows the stack: MapSet in a
 // two-million-round while loop crashed the default LLVM route only (red-team
-// audit R5). This owner makes the placement decision once per emitted module:
+// audit R5). This owner makes the placement decision independently for complete LLVM functions:
 // every fixed-size alloca of a function moves to the top of that function's
 // entry block, so its slot is allocated once per call, as the native backend
 // does through llvm_create_entry_alloca. An alloca with a runtime element
@@ -72,7 +72,10 @@ func DirectMirLlvmLineIsAlloca(text: String, text_extent: Int, n: Int, start: In
     return true;
 }
 
-func DirectMirLlvmEntryBlockStorage(module_text: String) -> String {
+// A flat array of (start, end) byte spans in final output order. Empty means
+// identity, not an empty payload. Callers concatenate complete, newline-ended
+// chunks, so a function and every alloca remain in the same chunk.
+func DirectMirLlvmEntryBlockStorageSpans(module_text: String) -> Array<Int> {
     let n: Int = StringLength(module_text);
     // One row per function that loses an alloca: where its entry block begins.
     var insert_points: Array<Int> = [];
@@ -116,28 +119,58 @@ func DirectMirLlvmEntryBlockStorage(module_text: String) -> String {
         start = end;
     }
     if in_function { Die("direct MIR LLVM function text has no closing brace"); }
-    if ArrayLength(moved_starts) == 0 { return module_text; }
-    let allocator: Allocator = AllocatorResult();
-    let output: TextBuilder = TextBuilderNew(n + 1);
+    if ArrayLength(moved_starts) == 0 { return []; }
+    var spans: Array<Int> = [];
     var cursor: Int = 0;
     var moved: Int = 0;
     var point: Int = 0;
     while point < ArrayLength(insert_points) {
-        TextBuilderAppend(output, SubstringWithLen(module_text, n, cursor, insert_points[point] - cursor));
+        ArrayPush(spans, cursor);
+        ArrayPush(spans, insert_points[point]);
         var row: Int = moved;
         while row < ArrayLength(moved_starts) && moved_targets[row] == point {
-            TextBuilderAppend(output, SubstringWithLen(module_text, n, moved_starts[row], moved_ends[row] - moved_starts[row]));
+            ArrayPush(spans, moved_starts[row]);
+            ArrayPush(spans, moved_ends[row]);
             row = row + 1;
         }
         cursor = insert_points[point];
         while moved < row {
-            TextBuilderAppend(output, SubstringWithLen(module_text, n, cursor, moved_starts[moved] - cursor));
+            ArrayPush(spans, cursor);
+            ArrayPush(spans, moved_starts[moved]);
             cursor = moved_ends[moved];
             moved = moved + 1;
         }
         point = point + 1;
     }
-    TextBuilderAppend(output, SubstringWithLen(module_text, n, cursor, n - cursor));
+    ArrayPush(spans, cursor);
+    ArrayPush(spans, n);
+    return spans;
+}
+
+// Enforce the partition invariant before using spans at a module boundary.
+// In particular, an unterminated function is refused by the unchanged scan,
+// and an unterminated line must never be joined to a different chunk.
+func DirectMirLlvmEntryBlockChunkSpans(chunk_text: String) -> Array<Int> {
+    let n: Int = StringLength(chunk_text);
+    if n > 0 && StringWindowCharCode(chunk_text, n, n, n - 1) != 10 {
+        Die("direct MIR LLVM emission chunk has no closing newline");
+    }
+    return DirectMirLlvmEntryBlockStorageSpans(chunk_text);
+}
+
+// Standalone placement materialization for the small equivalence contract.
+func DirectMirLlvmEntryBlockStorage(module_text: String) -> String {
+    let spans: Array<Int> = DirectMirLlvmEntryBlockStorageSpans(module_text);
+    if ArrayLength(spans) == 0 { return module_text; }
+    let n: Int = StringLength(module_text);
+    let allocator: Allocator = AllocatorResult();
+    let output: TextBuilder = TextBuilderNew(n + 1);
+    var row: Int = 0;
+    while row < ArrayLength(spans) {
+        TextBuilderAppend(output, SubstringWithLen(module_text, n,
+            spans[row], spans[row + 1] - spans[row]));
+        row = row + 2;
+    }
     let placed: String = TextBuilderFinish(output, allocator);
     AllocatorDestroy(allocator);
     return placed;

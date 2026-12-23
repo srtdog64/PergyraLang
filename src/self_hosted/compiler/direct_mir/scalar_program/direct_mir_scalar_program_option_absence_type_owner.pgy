@@ -4,6 +4,7 @@ import "direct_mir_scalar_program_expression_kind_fact_owner.pgy";
 import "direct_mir_scalar_program_option_int_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_option_string_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_option_bool_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_option_long_owner.pgy";
 import "direct_mir_scalar_program_payload_enum_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_payload_enum_option_type_owner.pgy";
 import "../../abi_layout_row_owner.pgy";
@@ -17,6 +18,7 @@ func DirectMirScalarProgramOptionAbsenceExpressionKind(
     if text != "None" {
         return DirectMirScalarProgramExpressionKindFactInvalid();
     }
+    if expected_type == "Option<Long>" { return DirectMirScalarProgramExpressionKindFact(true, DirectMirScalarProgramExprNoneLong(), expected_type, ""); }
     if expected_type == CompilerAbiLayoutOptionIntTypeName() {
         return DirectMirScalarProgramExpressionKindFact(
             true, DirectMirScalarProgramExprNoneInt(), expected_type, "");

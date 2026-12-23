@@ -48,7 +48,7 @@ func RewriteProbeMoveReceipts(
             returns,
             prior_program.closed_call_abi, prior_program.runtime_abi,
             prior_program.option_int_abi, prior_program.result_abi,
-            prior_program.option_string_abi, prior_program.option_bool_abi,
+            prior_program.option_string_abi, prior_program.option_bool_abi, prior_program.option_long_abi,
             prior_program.logical_record, prior_program.referenced_enum,
             prior_program.payload_free_enum, prior_program.opaque_readonly_zones,
             prior_program.array_int_value_result,

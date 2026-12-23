@@ -3,6 +3,7 @@
 import "direct_mir_scalar_cfg_graph_readiness_owner.pgy";
 import "direct_mir_scalar_cfg_program_llvm_artifact_emission_owner.pgy";
 import "../direct_mir_llvm_entry_block_storage_owner.pgy";
+import "../direct_mir_pressure_observation_owner.pgy";
 import "../../../mir/runtime_call_abi_fact_owner.pgy";
 
 func DirectMirScalarCfgEmitLlvm(
@@ -12,6 +13,18 @@ func DirectMirScalarCfgEmitLlvm(
     int_line_format: String,
     string_line_format: String,
     target: CompilerTargetProjectionFact
+) -> String {
+    return DirectMirScalarCfgEmitLlvmObserved(plan, lifetime, formatted_print,
+        process_exit, int_line_format, string_line_format, target, false);
+}
+
+func DirectMirScalarCfgEmitLlvmObserved(
+    ref plan: DirectMirScalarCfgGraphPlan, ref lifetime: DirectMirOwnedLocalLifetimeFact,
+    formatted_print: CompilerRuntimeCallAbiFact,
+    process_exit: CompilerRuntimeCallAbiFact,
+    int_line_format: String,
+    string_line_format: String,
+    target: CompilerTargetProjectionFact, observe_pressure: Bool
 ) -> String {
     if !DirectMirScalarCfgGraphPlanDigestMatches(plan, plan.digest) || !plan.program.valid ||
         !formatted_print.ok ||
@@ -27,8 +40,9 @@ func DirectMirScalarCfgEmitLlvm(
             runtime, plan.program.runtime_abi) {
         Die("direct MIR scalar CFG program LLVM runtime ABI is invalid");
     }
-    return DirectMirLlvmEntryBlockStorage(DirectMirScalarCfgEmitProgramLlvm(
-        plan, lifetime, formatted_print, process_exit, runtime, int_line_format,
-        string_line_format, target
-    ));
+    DirectMirPressureStage(observe_pressure, "llvm-chunk-entry-storage:start");
+    let placed: String = DirectMirScalarCfgEmitProgramLlvm(plan, lifetime,
+        formatted_print, process_exit, runtime, int_line_format, string_line_format, target);
+    DirectMirPressurePayloadBytes(observe_pressure, "llvm-chunk-entry-storage:done bytes=", placed);
+    return placed;
 }

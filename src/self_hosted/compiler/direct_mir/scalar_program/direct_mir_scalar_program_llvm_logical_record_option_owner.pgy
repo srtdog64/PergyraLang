@@ -2,6 +2,7 @@
 
 import "direct_mir_scalar_program_logical_record_option_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_llvm_logical_record_owner.pgy";
+import "direct_mir_scalar_program_physical_record_option_predicate_owner.pgy";
 import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_llvm_unwrap_panic_owner.pgy";
 import "../../target_projection_fact_owner.pgy";
@@ -11,6 +12,16 @@ func DirectMirScalarProgramLlvmLogicalRecordOptionExpressionAt(
     kind: Int, result: String, result_type: String,
     left_type: String, left: String
 ) -> DirectMirScalarProgramLlvmStringExpression {
+    if kind == DirectMirScalarProgramExprIsNonePhysicalRecord() {
+        if !DirectMirPhysicalIntRecordOptionPredicateReady(fact, left_type) {
+            return DirectMirScalarProgramLlvmStringExpression(true, false, "", "");
+        }
+        let ty: String = DirectMirScalarProgramLlvmLogicalRecordOptionTypeName(fact, left_type);
+        let tag: String = result + ".record.some";
+        return DirectMirScalarProgramLlvmStringExpression(true, true,
+            "  " + tag + " = extractvalue " + ty + " " + left + ", 0\n" +
+            "  " + result + " = xor i1 " + tag + ", true\n", result);
+    }
     var option_type: String = result_type;
     if kind == DirectMirScalarProgramExprIsSomeLogicalRecord() ||
         kind == DirectMirScalarProgramExprUnwrapOptionLogicalRecord() {

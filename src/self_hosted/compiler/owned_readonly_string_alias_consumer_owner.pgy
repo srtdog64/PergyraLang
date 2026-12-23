@@ -1,0 +1,88 @@
+// A codegen-created String copy is not a source ownership hand-off. Keep
+// a newly normalized readonly alias out of a mutable retaining call lane
+// when its source was a readonly formal and no no-retain receipt exists.
+import "owned_record_storage_sharing_owner.pgy";
+
+func DirectMirOwnedAliasInputIsReadonlyFormal(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, source: Int
+) -> Bool {
+    let base: Int = DirectMirOwnedMemberBase(plan.program.expressions, source);
+    if base < 0 || plan.program.expressions.node_kinds[base] != DirectMirScalarProgramExprParameter() {
+        return false;
+    }
+    let ordinal: Int = plan.program.expressions.node_parameter_ordinals[base];
+    if ordinal < 0 || ordinal >= plan.routines.parameter_counts[routine] { return false; }
+    let row: Int = plan.routines.parameter_starts[routine] + ordinal;
+    return plan.routines.parameter_carriages[row] == "readonly-ref" &&
+        plan.routines.parameter_types[row] == plan.program.expressions.node_types[base];
+}
+
+func DirectMirOwnedReadonlyAliasUsedByMutableStringCall(
+    ref plan: DirectMirScalarCfgGraphPlan, ref local_alias_cloned: Array<Bool>, routine: Int, graph: Int
+) -> Bool {
+    if graph < 0 { return false; }
+    let start: Int = plan.program.expressions.graph_starts[graph];
+    let end: Int = start + plan.program.expressions.graph_counts[graph];
+    var node: Int = start;
+    while node < end {
+        if plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprDirectCall() {
+            let target: Int = plan.program.expressions.node_callable_rows[node];
+            if target >= 0 && target < ArrayLength(plan.routines.parameter_counts) {
+                let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+                let first: Int = plan.routines.parameter_starts[target];
+                var writable: Bool = false; var borrowed: Bool = false; var ordinal: Int = 0;
+                while args.valid && args.count == plan.routines.parameter_counts[target] && ordinal < args.count {
+                    let row: Int = first + ordinal;
+                    let child: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, ordinal);
+                    if plan.routines.parameter_types[row] == CompilerAbiLayoutStringTypeName() {
+                        if plan.routines.parameter_carriages[row] == "value-result" { writable = true; }
+                        if plan.routines.parameter_carriages[row] == "value" && child >= start && child < node &&
+                            plan.program.expressions.node_kinds[child] == DirectMirScalarProgramExprDirectCall() {
+                            let alias: Int = plan.program.expressions.node_callable_rows[child];
+                            if alias >= 0 && alias < ArrayLength(local_alias_cloned) && local_alias_cloned[alias] {
+                                let input: DirectMirScalarProgramArgumentView =
+                                    DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, child);
+                                let source: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, input, 0);
+                                if input.valid && input.count == 1 && source >= start && source < child &&
+                                    DirectMirOwnedAliasInputIsReadonlyFormal(plan, routine, source) { borrowed = true; }
+                            }
+                        }
+                    }
+                    ordinal = ordinal + 1;
+                }
+                if writable && borrowed { return true; }
+            }
+        }
+        node = node + 1;
+    }
+    return false;
+}
+
+func DirectMirOwnedReadonlyAliasMutableContextReady(
+    ref plan: DirectMirScalarCfgGraphPlan, ref local_alias_cloned: Array<Bool>
+) -> Bool {
+    var reached: Int = 0;
+    while reached < ArrayLength(local_alias_cloned) && !local_alias_cloned[reached] { reached = reached + 1; }
+    if reached == ArrayLength(local_alias_cloned) { return true; }
+    var routine: Int = 0;
+    while routine < ArrayLength(plan.routines.block_starts) {
+        var block: Int = plan.routines.block_starts[routine];
+        let last: Int = block + plan.routines.block_counts[routine];
+        while block < last {
+            if DirectMirOwnedReadonlyAliasUsedByMutableStringCall(plan, local_alias_cloned, routine,
+                    plan.program.block_return_expression_rows[block]) ||
+                DirectMirOwnedReadonlyAliasUsedByMutableStringCall(plan, local_alias_cloned, routine,
+                    plan.program.block_condition_expression_rows[block]) { return false; }
+            var operation: Int = plan.block_operation_starts[block];
+            let finish: Int = operation + plan.block_operation_counts[block];
+            while operation < finish {
+                if DirectMirOwnedReadonlyAliasUsedByMutableStringCall(plan, local_alias_cloned, routine,
+                        plan.program.operation_expression_rows[operation]) { return false; }
+                operation = operation + 1;
+            }
+            block = block + 1;
+        }
+        routine = routine + 1;
+    }
+    return true;
+}

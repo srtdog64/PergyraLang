@@ -935,8 +935,15 @@ func SemanticAstEnumPayloadMatchArmEntryState(
         pattern.variant == "None" {
         return SemanticAstEnumPayloadVariantUnproven();
     }
+    var arm_variant: String = Concat("", pattern.variant);
+    if StringIndexOf(arm_variant, ".") >= 0 {
+        let qualified: Option<String> =
+            AstMatchCaseQualifiedVariantForSubject(arm_variant, key.type_name);
+        if !IsSome(qualified) { return SemanticAstEnumPayloadVariantUnproven(); }
+        arm_variant = UnwrapOption(qualified);
+    }
     let variant: Option<Int> = SemanticAstEnumPayloadVariantRowForName(
-        enums, key.type_name, pattern.variant
+        enums, key.type_name, arm_variant
     );
     if !IsSome(variant) {
         return SemanticAstEnumPayloadVariantUnproven();

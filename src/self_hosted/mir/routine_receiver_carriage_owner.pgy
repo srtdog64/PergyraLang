@@ -12,7 +12,7 @@ struct SelfMirRoutineReceiverFact {
 
 func SelfMirRoutineReceiverForOwner(
     declarations: SelfMirDeclarationRows,
-    owner_name: String
+    owner_name: String, method_name: String, method_syntax_id: Int
 ) -> SelfMirRoutineReceiverFact {
     if owner_name == "" {
         return SelfMirRoutineReceiverFact(
@@ -32,6 +32,10 @@ func SelfMirRoutineReceiverForOwner(
     if match_count != 1 || match_index < 0 {
         return SelfMirRoutineReceiverFact(false, owner_name, "", "");
     }
+    if declarations.nominal_kinds[match_index] == "enum" &&
+        !SelfMirEnumDeclaredMethodIdentityReady(declarations, match_index, method_name, method_syntax_id) {
+        return SelfMirRoutineReceiverFact(false, owner_name, "", "");
+    }
     if declarations.uses_pointer_self[match_index] == 1 {
         return SelfMirRoutineReceiverFact(
             true, owner_name, "method",
@@ -48,4 +52,29 @@ func SelfMirRoutineReceiverForOwner(
 
 func SelfMirReceiverCarriageNameKnown(name: String) -> Bool {
     return CallableReceiverCarriageKnown(name);
+}
+
+func SelfMirEnumDeclaredMethodIdentityReady(ref declarations: SelfMirDeclarationRows,
+    owner_row: Int, method_name: String, method_syntax_id: Int) -> Bool {
+    if owner_row < 0 || owner_row >= ArrayLength(declarations.source_syntax_ids) ||
+        owner_row >= ArrayLength(declarations.method_starts) ||
+        owner_row >= ArrayLength(declarations.method_counts) ||
+        declarations.source_syntax_ids[owner_row] <= 0 || method_syntax_id <= 0 || method_name == "" {
+        return false;
+    }
+    let start: Int = declarations.method_starts[owner_row];
+    let count: Int = declarations.method_counts[owner_row];
+    let total: Int = ArrayLength(declarations.method_names);
+    if start < 0 || count <= 0 || start > total || count > total - start ||
+        ArrayLength(declarations.method_source_syntax_ids) != total { return false; }
+    var hits: Int = 0;
+    var k: Int = start;
+    while k < start + count {
+        if declarations.method_names[k] == method_name {
+            if declarations.method_source_syntax_ids[k] != method_syntax_id { return false; }
+            hits = hits + 1;
+        } else if declarations.method_source_syntax_ids[k] == method_syntax_id { return false; }
+        k = k + 1;
+    }
+    return hits == 1;
 }

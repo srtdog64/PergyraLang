@@ -4,6 +4,7 @@
 
 import "driver_source_mir_protocol_owner.pgy";
 import "driver_rung2_owner.pgy";
+import "driver_closed_lambda_source_owner.pgy";
 import "../../mir/artifact_transaction_owner.pgy";
 
 func DriverSourceMirRequestDiagnostic(
@@ -39,7 +40,7 @@ func DriverSourceMirProjectionFromAdmittedRequest(
         DriverSourceMirRequestObservesPressure(request);
     DriverRung2PressureStage(observe_pressure, "ast:start");
     let artifact: AstTreeArtifact =
-        CompileSourceToAstArtifactForPublicDiagnosticRequest(
+        CompileSourceToPrivateLoweringAstArtifact(
             source_path,
             DriverSourceMirRequestEmitsJsonDiagnostic(request)
         );

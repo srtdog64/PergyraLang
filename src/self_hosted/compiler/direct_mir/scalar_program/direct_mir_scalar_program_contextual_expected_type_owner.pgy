@@ -38,7 +38,11 @@ func DirectMirScalarProgramContextualExpectedType(
         if result_type == "" { result_type = expected_type; }
         var part: Option<String> = ResultErrorTypeOpt(result_type);
         if name == "Ok" { part = ResultPayloadTypeOpt(result_type); } else if name == "Some" { part = OptionPayloadTypeOpt(result_type); }
-        if !IsSome(part) { return ""; }
+        // Native and semantic source Some infer their payload before checking
+        // the wrapper against its site. Option<Int> is not assignable to
+        // Option<Long>; only scalar Int -> Long is. Keep the raw argument's
+        // width here, so the ordinary checked constructor/root type decides.
+        if !IsSome(part) || (name == "Some" && UnwrapOption(part) == "Long") { return ""; }
         return UnwrapOption(part);
     }
     var cursor: Int = expression_root;

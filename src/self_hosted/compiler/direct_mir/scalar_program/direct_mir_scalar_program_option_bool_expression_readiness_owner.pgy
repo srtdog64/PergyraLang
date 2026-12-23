@@ -2,11 +2,14 @@
 
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_option_bool_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_option_long_owner.pgy";
 import "../../abi_layout_row_owner.pgy";
 
 func DirectMirScalarProgramOptionBoolExpressionNodeReady(
     ref facts: DirectMirScalarProgramExpressionSet, node: Int
 ) -> Option<Bool> {
+    let wide: Option<Bool> = DirectMirOptionLongNodeReady(facts, node);
+    if IsSome(wide) { return wide; }
     let kind: Int = facts.node_kinds[node];
     if kind < DirectMirScalarProgramExprSomeBool() ||
         kind > DirectMirScalarProgramExprUnwrapOptionBool() { return None; }

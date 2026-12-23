@@ -1,0 +1,7 @@
+import "direct_mir_scalar_program_option_long_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_logical_record_option_expression_kind_owner.pgy";
+// Exact normalized type-test identities; exercise no layout coercion.
+func DirectMirScalarProgramExprTypeNameBool() -> Int { return 221; }
+func DirectMirScalarProgramExprTypeNameDouble() -> Int { return 222; }
+func DirectMirScalarProgramExprTypeTest() -> Int { return 223; }
+func DirectMirScalarProgramExpressionKindLast() -> Int { return DirectMirScalarProgramExprIsNonePhysicalRecord(); }

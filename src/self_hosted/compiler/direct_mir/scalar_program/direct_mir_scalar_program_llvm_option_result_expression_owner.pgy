@@ -2,6 +2,7 @@
 import "direct_mir_scalar_program_llvm_option_int_owner.pgy";
 import "direct_mir_scalar_program_llvm_option_string_owner.pgy";
 import "direct_mir_scalar_program_llvm_option_bool_owner.pgy";
+import "direct_mir_scalar_program_option_long_target_owner.pgy";
 import "direct_mir_scalar_program_llvm_result_owner.pgy";
 import "direct_mir_scalar_program_payload_free_enum_result_builtin_target_owner.pgy";
 
@@ -20,12 +21,10 @@ func DirectMirScalarProgramLlvmOptionResultExpressionAt(
     var selected: DirectMirScalarProgramLlvmStringExpression =
         DirectMirScalarProgramLlvmOptionIntExpressionAt(kind, result, left);
     if selected.matched { return selected; }
-    selected = DirectMirScalarProgramLlvmOptionStringExpressionAt(
-        kind, result, left);
+    selected = DirectMirScalarProgramLlvmOptionStringExpressionAt(kind, result, left);
     if selected.matched { return selected; }
-    selected = DirectMirScalarProgramLlvmOptionBoolExpressionAt(
-        kind, result, left);
+    selected = DirectMirScalarProgramLlvmOptionBoolExpressionAt(kind, result, left);
     if selected.matched { return selected; }
-    return DirectMirScalarProgramLlvmScalarResultExpressionAt(
-        kind, result, result_type, left, left_type, right);
+    selected = DirectMirLlvmOptionLongExpression(kind, result, left, left_type); if selected.matched { return selected; }
+    return DirectMirScalarProgramLlvmScalarResultExpressionAt(kind, result, result_type, left, left_type, right);
 }

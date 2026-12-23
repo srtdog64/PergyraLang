@@ -130,6 +130,14 @@ func SemanticAstNamedEnumMatchCoverageFromFacts(
                     while alternative < ArrayLength(alternatives) {
                         var variant: String = pattern.variant;
                         if variant == "" { variant = alternatives[alternative]; }
+                        if StringIndexOf(variant, ".") >= 0 {
+                            let qualified: Option<String> =
+                                AstMatchCaseQualifiedVariantForSubject(variant, subject_type);
+                            if !IsSome(qualified) {
+                                return SemanticAstMatchCoverageInvalid(node, "qualified variant has the wrong subject enum");
+                            }
+                            variant = UnwrapOption(qualified);
+                        }
                         let key: String = Concat(subject_type, Concat(":", variant));
                         if !MapHas(arities, key) ||
                             MapGet(arities, key) != ArrayLength(pattern.bindings) {

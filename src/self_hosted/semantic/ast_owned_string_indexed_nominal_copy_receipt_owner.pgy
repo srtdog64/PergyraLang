@@ -1,0 +1,164 @@
+// Source-only candidate certificate. Owning a certificate does not change
+// formal effects or request an executable compiler Clone.
+import "ast_owned_string_indexed_push_landing_owner.pgy";
+import "ast_owned_string_indexed_named_field_sink_owner.pgy";
+import "ast_owned_string_indexed_nominal_copy_tail_owner.pgy";
+import "ast_owned_string_indexed_nominal_copy_return_owner.pgy";
+import "ast_artifact_verdict_owner.pgy";
+import "ast_collection/ast_collection_exclusive_compiler_clone_owner.pgy";
+import "ast_collection/ast_collection_formal_effect_fact_owner.pgy";
+import "ast_constructor_call_identity_owner.pgy";
+import "ast_collection/ast_collection_element_escape_readiness_owner.pgy";
+
+struct SemanticAstIndexedNominalCopyReceipt {
+    let artifact_digest: Int;
+    let function_syntax: Int;
+    let destination_birth: Int;
+    let constructor_syntax: Int;
+    let field_syntax: Int;
+    let source_formal_syntax: Int;
+    let source_formal_ordinal: Int;
+    let constructor_call: Int;
+    let named_field_binding: Int;
+    let source_index: Int;
+    let source_replacement: Int;
+    let destination_observer: Int;
+}
+
+func SemanticAstIndexedNominalCopyReceiptAt(ref artifact: AstTreeArtifact,
+    ref signatures: SemanticAstFunctionSignatureFacts, ref constructors: SemanticAstNominalConstructorFacts,
+    ref locals: SemanticAstLocalBindingFacts, ref inferred: Array<String>, ref resolved_leaf_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, function_id: Int, birth: Int
+) -> Option<SemanticAstIndexedNominalCopyReceipt> {
+    if artifact.identity_digest <= 0 || !constructors.ok || constructors.artifact_node_count != artifact.count ||
+        !surfaces.ok || surfaces.artifact_node_count != artifact.count ||
+        !TypedAstArenaNodeKindIs(artifact.arena, birth, TypedAstKindLetStmtTag()) ||
+        artifact.arena.modes[birth] != 0 { return None; }
+    let parent: Option<Int> = TypedAstArenaParentId(artifact.arena, birth);
+    if !IsSome(parent) { return None; }
+    let block: Int = UnwrapOption(parent);
+    let body: Option<Int> = TypedAstArenaParentId(artifact.arena, block);
+    if !IsSome(body) || !TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(body), TypedAstKindBodyTag()) ||
+        artifact.arena.parents[UnwrapOption(body)] != function_id || artifact.arena.child_counts[UnwrapOption(body)] != 1 ||
+        !TypedAstArenaNodeKindIs(artifact.arena, block, TypedAstKindBlockTag()) ||
+        SemanticAstIndexedPushLandingChild(artifact, block, 0) != birth { return None; }
+    let write: Int = SemanticAstIndexedPushLandingChild(artifact, block, 1);
+    let grows: Bool = TypedAstArenaNodeKindIs(artifact.arena, write, TypedAstKindArrayPushStmtTag());
+    var observed_ordinal: Int = 3;
+    if grows { observed_ordinal = 2; }
+    let returned: Int = SemanticAstIndexedPushLandingChild(artifact, block, 2);
+    let moves: Bool = artifact.arena.child_counts[block] == 3 &&
+        TypedAstArenaNodeKindIs(artifact.arena, returned, TypedAstKindValueReturnStmtTag());
+    if !moves && artifact.arena.child_counts[block] != observed_ordinal + 2 { return None; }
+    let observed: Int = SemanticAstIndexedPushLandingChild(artifact, block, observed_ordinal);
+    let scalar: Int = SemanticAstIndexedPushLandingChild(artifact, block, observed_ordinal + 1);
+
+    let definition: Option<Int> = SemanticAstLocalBindingIndexForNode(locals, birth);
+    if !IsSome(definition) || UnwrapOption(definition) >= ArrayLength(inferred) { return None; }
+    let sink: SemanticAstIndexedNominalCopySink = SemanticAstIndexedNominalCopySinkAt(constructors,
+        surfaces.expression_graph, SemanticAstIndexedPushLandingRoot(surfaces, birth, AstExpressionLaneValue()),
+        inferred[UnwrapOption(definition)]);
+    if !sink.ok { return None; }
+    let ctor_row: Int = sink.constructor_row;
+    let field_id: Int = constructors.field_source_syntax_ids[sink.field_row];
+    let element: Int = sink.value_node;
+    let source: SemanticAstCollectionFormalStorageIdentity = SemanticAstCollectionStringArrayFormalIdentity(
+        signatures, function_id, surfaces.expression_graph, SemanticAstIndexedPushLandingIndexZero(surfaces.expression_graph, element));
+    let target: SemanticAstCollectionFormalStorageIdentity = SemanticAstCollectionStringArrayFormalIdentity(
+        signatures, function_id, surfaces.expression_graph, SemanticAstIndexedPushLandingRoot(surfaces, write, AstExpressionLaneAtom()));
+    if !source.ok || !target.ok || source.mode != 1 || target.mode != 1 ||
+        source.syntax_id != target.syntax_id || source.ordinal != target.ordinal ||
+        (!TypedAstArenaNodeKindIs(artifact.arena, write, TypedAstKindArraySetStmtTag()) &&
+            sink.named_field_binding < 0) ||
+        !SemanticAstIndexedNominalCopyMutationReady(artifact, surfaces, write) { return None; }
+    if moves {
+        if sink.named_field_binding < 0 || !TypedAstArenaNodeKindIs(artifact.arena, write, TypedAstKindArraySetStmtTag()) ||
+            !SemanticAstIndexedNominalReturnMoveReady(artifact, signatures, constructors, locals, inferred,
+                resolved_leaf_types, surfaces, function_id, birth, returned, field_id) { return None; }
+        return Some(SemanticAstIndexedNominalCopyReceipt(artifact.identity_digest, function_id, birth,
+            constructors.node_ids[ctor_row], field_id, source.syntax_id, source.ordinal,
+            sink.constructor_call, sink.named_field_binding, element, write, -1));
+    }
+    if !TypedAstArenaNodeKindIs(artifact.arena, observed, TypedAstKindLogStmtTag()) ||
+        !TypedAstArenaNodeKindIs(artifact.arena, scalar, TypedAstKindLogStmtTag()) ||
+        !SemanticAstIndexedNominalCopyTailReady(artifact, signatures, locals, inferred,
+            surfaces, function_id, block, scalar, grows, source.syntax_id, source.ordinal) { return None; }
+    let log_root: Int = SemanticAstIndexedPushLandingRoot(surfaces, observed, AstExpressionLaneAtom());
+    let member: SemanticMemberAccessView = SemanticMemberAccessViewFromGraph(surfaces.expression_graph, log_root);
+    if !member.ok { return None; }
+    let local_row: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
+        artifact, locals, inferred, function_id, observed, surfaces.expression_graph, member.receiver_node);
+    if !local_row.ok || locals.node_ids[local_row.row] != birth ||
+        inferred[local_row.row] != constructors.return_type_names[ctor_row] ||
+        SemanticAstCollectionMemberPathFieldId(artifact, signatures, constructors, locals, inferred,
+            resolved_leaf_types, function_id, observed, surfaces.expression_graph, log_root) != field_id { return None; }
+    return Some(SemanticAstIndexedNominalCopyReceipt(artifact.identity_digest, function_id, birth,
+        constructors.node_ids[ctor_row], field_id, source.syntax_id, source.ordinal, sink.constructor_call, sink.named_field_binding, element, write, observed));
+}
+
+// Transactional: no copy overlay is changed until the exact single receipt
+// is selected, and checked again in the same source arena.
+func SemanticAstIndexedNominalCopyPrepass(ref artifact: AstTreeArtifact,
+    ref analysis: SemanticAstArtifactAnalysis, ref initializers: SemanticAstInitializerTypeFacts,
+    ref resolved_leaf_types: Array<String>, admitted: Bool, inout clone_nodes: Array<Int>
+) -> Array<SemanticAstIndexedNominalCopyReceipt> {
+    var rows: Array<SemanticAstIndexedNominalCopyReceipt> = [];
+    if !admitted { return rows; }
+    var at: Int = 0;
+    var selected: Int = -1;
+    while at < ArrayLength(analysis.local_bindings.node_ids) {
+        let found: Option<SemanticAstIndexedNominalCopyReceipt> = SemanticAstIndexedNominalCopyReceiptAt(
+            artifact, analysis.signatures, analysis.constructors, analysis.local_bindings,
+            initializers.inferred_type_names, resolved_leaf_types, analysis.expression_surfaces,
+            analysis.local_bindings.function_node_ids[at], analysis.local_bindings.node_ids[at]);
+        if IsSome(found) {
+            if selected >= 0 { return []; }
+            selected = at;
+        }
+        at = at + 1;
+    }
+    if selected < 0 { return rows; }
+    let checked: Option<SemanticAstIndexedNominalCopyReceipt> = SemanticAstIndexedNominalCopyReceiptAt(
+        artifact, analysis.signatures, analysis.constructors, analysis.local_bindings,
+        initializers.inferred_type_names, resolved_leaf_types, analysis.expression_surfaces,
+        analysis.local_bindings.function_node_ids[selected], analysis.local_bindings.node_ids[selected]);
+    if !IsSome(checked) { return rows; }
+    let receipt: SemanticAstIndexedNominalCopyReceipt = UnwrapOption(checked);
+    if !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(clone_nodes, receipt.source_index) &&
+        !SemanticAstCollectionExclusiveSelectCompilerCloneNode(clone_nodes, receipt.source_index) { return rows; }
+    ArrayPush(rows, receipt);
+    return rows;
+}
+
+func SemanticAstIndexedNominalFormalReadCovered(ref receipts: Array<SemanticAstIndexedNominalCopyReceipt>,
+    ref artifact: AstTreeArtifact, ref inventory: SemanticAstCollectionFormalEffectInventory,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, slot: Int, formal_row: Int,
+    ref edge: SemanticCallArgumentEdgeView) -> Bool {
+    if ArrayLength(receipts) != 1 || !edge.ok || edge.ordinal != 0 || slot < 0 ||
+        slot % 3 != AstExpressionLaneValue() || formal_row < 0 || formal_row >= ArrayLength(inventory.formal_nodes) {
+        return false;
+    }
+    return receipts[0].constructor_call == edge.call_node &&
+        SemanticAstIndexedNominalReadIdentityCovered(receipts, artifact, inventory, surfaces, slot, formal_row, edge.argument_node);
+}
+
+func SemanticAstIndexedNamedFieldReadCovered(ref receipts: Array<SemanticAstIndexedNominalCopyReceipt>,
+    ref artifact: AstTreeArtifact, ref inventory: SemanticAstCollectionFormalEffectInventory,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, slot: Int, formal_row: Int, binding: Int, value_node: Int) -> Bool {
+    return binding >= 0 && ArrayLength(receipts) == 1 && receipts[0].named_field_binding == binding &&
+        SemanticAstIndexedNominalReadIdentityCovered(receipts, artifact, inventory, surfaces, slot, formal_row, value_node);
+}
+
+func SemanticAstIndexedNominalReadIdentityCovered(ref receipts: Array<SemanticAstIndexedNominalCopyReceipt>,
+    ref artifact: AstTreeArtifact, ref inventory: SemanticAstCollectionFormalEffectInventory,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, slot: Int, formal_row: Int, value_node: Int) -> Bool {
+    if ArrayLength(receipts) != 1 || slot < 0 || slot / 3 >= ArrayLength(surfaces.node_ids) ||
+        slot % 3 != AstExpressionLaneValue() || formal_row < 0 || formal_row >= ArrayLength(inventory.formal_nodes) { return false; }
+    return receipts[0].artifact_digest == artifact.identity_digest &&
+        receipts[0].destination_birth == surfaces.node_ids[slot / 3] &&
+        receipts[0].function_syntax == surfaces.function_node_ids[slot / 3] &&
+        receipts[0].function_syntax == inventory.function_nodes[formal_row] &&
+        receipts[0].source_formal_syntax == inventory.formal_nodes[formal_row] &&
+        receipts[0].source_formal_ordinal == inventory.ordinals[formal_row] &&
+        receipts[0].source_index == value_node;
+}

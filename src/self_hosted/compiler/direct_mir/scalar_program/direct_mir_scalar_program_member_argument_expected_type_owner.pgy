@@ -1,0 +1,68 @@
+// Member expected-type hint, independent of direct-call identity.
+import "direct_mir_scalar_program_callable_inventory_owner.pgy";
+import "direct_mir_scalar_program_call_callee_identity_owner.pgy";
+import "../direct_mir_routine_instance_inventory_owner.pgy";
+import "../../../semantic/callable_receiver_carriage_policy_owner.pgy";
+import "../../../semantic/generic_instance_closure_owner.pgy";
+import "../../symbol_table_owner.pgy";
+import "direct_mir_scalar_program_contextual_expected_type_owner.pgy";
+
+// Member syntax omits the receiver, but the sealed method ABI has it in
+// parameter zero. This is only an expected-type hint; the existing member
+// call consumer still independently verifies the actual receiver, owner,
+// carriage, argument types, arity and selected routine before emitting.
+func DirectMirScalarProgramMemberCallArgumentExpectedType(ref sequence: MirExpressionGraphSequence,
+    argument_root: Int, ref callables: DirectMirScalarCfgProgramCallableInventory,
+    ref routine_instances: DirectMirRoutineInstanceInventory) -> String {
+    let count: Int = sequence.ready_node_count;
+    var edge: Int = argument_root + 1; var source_ordinal: Int = 0;
+    if argument_root < 0 || edge >= count ||
+        sequence.arena.topology.node_kinds[edge] != AstExpressionNodeCallArgument() ||
+        sequence.arena.topology.right_children[edge] != argument_root { return ""; }
+    while edge >= 0 && edge < count {
+        let prior: Int = sequence.arena.topology.left_children[edge];
+        if prior < 0 || prior >= edge { return ""; }
+        if sequence.arena.topology.node_kinds[prior] == AstExpressionNodeCall() {
+            if !DirectMirScalarProgramMemberCallMarkerReady(sequence, prior) { return ""; }
+            let ordinal: Int = DirectMirScalarProgramCallableOrdinalAtCall(callables, sequence, prior);
+            if !DirectMirScalarCfgProgramCallableInventoryOrdinalReady(callables, ordinal) { return ""; }
+            let target: DirectMirRoutineSignatureFact = DirectMirRoutineInstanceSignatureAt(routine_instances, ordinal);
+            if !DirectMirRoutineSignatureFactReady(target) || target.kind != "method" || target.receiver_erased ||
+                (target.receiver_carriage != CallableReceiverCarriageValue() &&
+                 target.receiver_carriage != CallableReceiverCarriageMutableIdentity()) { return ""; }
+            let callee: Int = DirectMirScalarProgramCallCalleeBase(sequence, prior);
+            let member: Int = sequence.arena.topology.right_children[callee];
+            // Match DirectMirMemberCallFromGraph's qualified generic-template
+            // spelling projection. The semantic call ordinal still selects it.
+            let instance: Int = routine_instances.instance_rows[ordinal];
+            let actuals: Array<String> = GenericInstanceActuals(routine_instances.generic_instances, instance);
+            var spelled: String = Concat("", sequence.arena.call_target_names[prior]);
+            if instance >= 0 { spelled = CompilerSymbolCGenericSpecializationName(spelled, actuals); }
+            if sequence.arena.node_texts[member] != callables.source_names[ordinal - 1] ||
+                (spelled != target.name &&
+                 sequence.arena.call_target_names[prior] != callables.source_names[ordinal - 1]) { return ""; }
+            let parameter: Int = source_ordinal + 1;
+            if parameter >= target.param_count || target.parameters.carriages[parameter] != "value" { return ""; }
+            let expected: String = DirectMirScalarCfgProgramCallableParameterTypeAtOrdinal(callables, ordinal, parameter);
+            if expected != target.parameters.type_names[parameter] { return ""; }
+            return expected;
+        }
+        if sequence.arena.topology.node_kinds[prior] != AstExpressionNodeCallArgument() { return ""; }
+        edge = prior; source_ordinal = source_ordinal + 1;
+    }
+    return "";
+}
+
+// Only the empty-literal route uses this extra hint, after ordinary context.
+func DirectMirScalarProgramLiteralExpectedTypeWithMember(
+    ref sequence: MirExpressionGraphSequence, node: Int, expected_type: String,
+    ref callables: DirectMirScalarCfgProgramCallableInventory,
+    ref signature: DirectMirRoutineSignatureFact,
+    ref logical_record: DirectMirScalarProgramLogicalRecordFact,
+    ref routine_instances: DirectMirRoutineInstanceInventory
+) -> String {
+    let contextual: String = DirectMirScalarProgramContextualExpectedType(
+        sequence, node, expected_type, callables, signature, logical_record);
+    if contextual != "" { return contextual; }
+    return DirectMirScalarProgramMemberCallArgumentExpectedType(sequence, node, callables, routine_instances);
+}

@@ -2,6 +2,7 @@
 import "direct_mir_scalar_program_c_option_int_owner.pgy";
 import "direct_mir_scalar_program_c_option_string_owner.pgy";
 import "direct_mir_scalar_program_c_option_bool_owner.pgy";
+import "direct_mir_scalar_program_option_long_target_owner.pgy";
 import "direct_mir_scalar_program_c_result_owner.pgy";
 import "direct_mir_scalar_program_payload_free_enum_result_builtin_target_owner.pgy";
 
@@ -23,6 +24,7 @@ func DirectMirScalarProgramCOptionResultExpression(
     if IsSome(selected) { return selected; }
     selected = DirectMirScalarProgramCOptionBoolExpression(kind, left);
     if IsSome(selected) { return selected; }
+    selected = DirectMirCOptionLongExpression(kind, left); if IsSome(selected) { return selected; }
     return DirectMirScalarProgramCScalarResultExpression(
         kind, result_type, left_type, left, right);
 }

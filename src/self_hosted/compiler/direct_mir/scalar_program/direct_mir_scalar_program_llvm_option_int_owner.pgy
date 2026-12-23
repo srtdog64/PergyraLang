@@ -46,6 +46,12 @@ func DirectMirScalarProgramLlvmOptionIntExpressionAt(
         true, true, output, result);
 }
 
+// Only on a proved Some edge; the panic helper is not required.
+func DirectMirScalarProgramLlvmOptionIntGuardedPayloadAt(result: String, value: String) -> DirectMirScalarProgramLlvmStringExpression {
+    let ir: String = "  " + result + " = call i64 @pgy.scalar.option.int.payload(" + DirectMirScalarProgramLlvmOptionIntTypeName() + " " + value + ")\n";
+    return DirectMirScalarProgramLlvmStringExpression(true, result != "" && value != "", ir, result);
+}
+
 func DirectMirScalarProgramLlvmOptionIntPreamble(
     ref fact: DirectMirOptionMatchAbiFact,
     ref target: CompilerTargetProjectionFact, unwrap_called: Bool

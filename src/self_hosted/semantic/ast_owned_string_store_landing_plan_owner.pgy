@@ -11,6 +11,7 @@ import "ast_assignment_fact_owner.pgy";
 import "ast_collection/ast_collection_formal_effect_fact_owner.pgy";
 import "ast_owned_string_literal_transfer_owner.pgy";
 import "diagnostic_span_owner.pgy";
+import "ast_owned_string_indexed_push_landing_owner.pgy";
 import "ast_collection/ast_collection_handed_storage_owner.pgy";
 
 func SemanticAstOwnedStringStoreLandingPlanSelect(
@@ -194,7 +195,8 @@ func SemanticAstOwnedStringStoreLandingPlanSelect(
                     binding.row < ArrayLength(locals.node_ids) &&
                     MapHas(fresh_empty_receivers,
                         ToString(locals.node_ids[binding.row])) {
-                    if domain.kind == 1 {
+                    if domain.kind == 1 || SemanticAstIndexedPushLandingReady(artifact, signatures, locals,
+                            initializer_types.inferred_type_names, surfaces, statements.function_node_ids[row], statements.node_ids[row], node) {
                         MapSet(owned_receivers,
                             ToString(locals.node_ids[binding.row]), 1);
                     }

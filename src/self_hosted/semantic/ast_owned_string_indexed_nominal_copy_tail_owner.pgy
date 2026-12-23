@@ -1,0 +1,50 @@
+import "ast_owned_string_indexed_push_landing_owner.pgy";
+
+// Eligibility for the copy does not issue mutation/cleanup authority. The
+// formal effect and concrete-caller requirement owners still classify each site.
+func SemanticAstIndexedNominalCopyMutationReady(ref artifact: AstTreeArtifact,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, write: Int) -> Bool {
+    if TypedAstArenaNodeKindIs(artifact.arena, write, TypedAstKindArrayPopStmtTag()) {
+        return SemanticAstIndexedPushLandingRoot(surfaces, write, AstExpressionLaneValue()) < 0 &&
+            SemanticAstIndexedPushLandingRoot(surfaces, write, AstExpressionLaneAuxiliary()) < 0;
+    }
+    if TypedAstArenaNodeKindIs(artifact.arena, write, TypedAstKindArrayPushStmtTag()) {
+        return SemanticAstIndexedPushLandingLiteralCall(surfaces.expression_graph,
+            SemanticAstIndexedPushLandingRoot(surfaces, write, AstExpressionLaneValue()),
+            "Concat", 2, AstExpressionNodeStringLiteral());
+    }
+    if !TypedAstArenaNodeKindIs(artifact.arena, write, TypedAstKindArraySetStmtTag()) { return false; }
+    let index: Int = SemanticAstIndexedPushLandingRoot(surfaces, write, AstExpressionLaneValue());
+    let index_kind: Option<Int> = SemanticExpressionGraphNodeKind(surfaces.expression_graph, index);
+    let index_text: Option<String> = SemanticExpressionGraphNodeText(surfaces.expression_graph, index);
+    return IsSome(index_kind) && UnwrapOption(index_kind) == AstExpressionNodeIntegerLiteral() &&
+        IsSome(index_text) && UnwrapOption(index_text) == "0" &&
+        SemanticAstIndexedPushLandingLiteralCall(surfaces.expression_graph,
+            SemanticAstIndexedPushLandingRoot(surfaces, write, AstExpressionLaneAuxiliary()),
+            "Concat", 2, AstExpressionNodeStringLiteral());
+}
+
+func SemanticAstIndexedNominalCopyTailReady(ref artifact: AstTreeArtifact,
+    ref signatures: SemanticAstFunctionSignatureFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts, function_id: Int,
+    block: Int, scalar: Int, grows: Bool, source_syntax: Int, source_ordinal: Int) -> Bool {
+    let root: Int = SemanticAstIndexedPushLandingRoot(surfaces, scalar, AstExpressionLaneAtom());
+    if grows {
+        let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, root);
+        if !call.ok || ArrayLength(call.argument_nodes) != 1 || ArrayLength(call.generic_actual_type_names) != 0 ||
+            !SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, call.call_node, "ArrayLength") {
+            return false;
+        }
+        let read: SemanticAstCollectionFormalStorageIdentity = SemanticAstCollectionStringArrayFormalIdentity(
+            signatures, function_id, surfaces.expression_graph, call.argument_nodes[0]);
+        return read.ok && read.mode == 1 && read.syntax_id == source_syntax && read.ordinal == source_ordinal;
+    }
+    let filler: Int = SemanticAstIndexedPushLandingChild(artifact, block, 2);
+    if !TypedAstArenaNodeKindIs(artifact.arena, filler, TypedAstKindLetStmtTag()) ||
+        !SemanticAstIndexedPushLandingLiteralCall(surfaces.expression_graph,
+            SemanticAstIndexedPushLandingRoot(surfaces, filler, AstExpressionLaneValue()),
+            "ToString", 1, AstExpressionNodeIntegerLiteral()) { return false; }
+    let filler_row: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
+        artifact, locals, inferred, function_id, scalar, surfaces.expression_graph, root);
+    return filler_row.ok && locals.node_ids[filler_row.row] == filler;
+}
