@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 # `None()` and `option ?? fallback` on the general direct-MIR route: a
 # zero-argument call to None is the absence of the expected Option, and
-# `??` over an Option<Int> or Option<Bool> takes a pure fallback. Direct C
-# (ASan) and LLVM print native's output. A fallback that calls a routine
-# (native runs it only when the option is absent) and a forged Bool
-# fallback of an Option<Int> are refused.
+# `??` over an Option<Int> or Option<Bool> takes its fallback, which runs
+# only when the option is absent. Direct C (ASan) and LLVM print native's
+# output. A forged Bool fallback of an Option<Int> is refused.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -45,7 +44,8 @@ project() {
         >"$WORK_DIR/$name.$backend.out" 2>"$WORK_DIR/$name.$backend.err"
 }
 
-for source in tests/self_hosted/fixtures/direct_mir_option_coalesce.pgy; do
+for source in tests/self_hosted/fixtures/direct_mir_option_coalesce.pgy \
+        tests/self_hosted/fixtures/direct_mir_option_coalesce_call.pgy; do
     name="$(basename "$source" .pgy)"
     (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$source" -o "$WORK_REL/$name.mir.json") \
         >"$WORK_DIR/$name.producer.out" 2>"$WORK_DIR/$name.producer.err" || {
@@ -79,22 +79,6 @@ for source in tests/self_hosted/fixtures/direct_mir_option_coalesce.pgy; do
             diff "$WORK_DIR/$name.expected" "$WORK_DIR/$name.$backend.run" >&2 || true
             fail "$name: $backend output differs from native"; }
     done
-done
-
-# A fallback with an effect: evaluating it eagerly would run it even when
-# the option is present, so the general route refuses it.
-source=tests/self_hosted/fixtures/direct_mir_option_coalesce_call_refused.pgy
-(cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$source" -o "$WORK_REL/call.mir.json") \
-    >"$WORK_DIR/call.producer.out" 2>"$WORK_DIR/call.producer.err" || {
-        cat "$WORK_DIR/call.producer.err" >&2; fail "call: MIR production failed"; }
-for backend in c llvm; do
-    if project call "$backend" "$WORK_REL/call.mir.json" "$WORK_REL/call.$backend"; then
-        fail "$backend admitted a coalesce with a calling fallback"
-    fi
-    [[ ! -e "$ROOT_DIR/$WORK_REL/call.$backend" ]] || fail "$backend published the calling-fallback program"
-    grep -aq 'direct MIR scalar' "$WORK_DIR/call.$backend.out" "$WORK_DIR/call.$backend.err" || {
-        cat "$WORK_DIR/call.$backend.out" "$WORK_DIR/call.$backend.err" >&2
-        fail "$backend refused the calling fallback before the general route"; }
 done
 
 # Forged MIR: the Int fallback of `MaybeIncr(9, 3) ?? 11` becomes a Bool
@@ -155,4 +139,4 @@ for backend in c llvm; do
         fail "$backend refused Option<Int> ?? Bool before the general route"; }
 done
 
-echo "[$LABEL] PASS: None() and ?? program equal to native on C (ASan) and LLVM; calling fallback and forged Bool fallback refused"
+echo "[$LABEL] PASS: None() and ?? programs equal to native on C (ASan) and LLVM; forged Bool fallback refused"

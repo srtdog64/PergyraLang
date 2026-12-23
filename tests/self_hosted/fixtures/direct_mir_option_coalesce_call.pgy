@@ -6,4 +6,6 @@ func Fallback() -> Int {
 func Main() -> Void {
     let none: Option<Int> = None();
     Log(none ?? Fallback());
+    let some: Option<Int> = Some(4);
+    Log(some ?? Fallback());
 }

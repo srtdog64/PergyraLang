@@ -157,8 +157,8 @@ EOF
     "$PGY" "$WORK_REL/no-unwrap.pgy" --backend=llvm --emit-llvm -o "$WORK_REL/no-unwrap.ll") \
     >"$WORK_DIR/no-unwrap.log" 2>&1 ||
     { cat "$WORK_DIR/no-unwrap.log" >&2; fail "default LLVM did not emit IR for the unwrap-free program"; }
-grep -Fq "@pgy.scalar.option.int.some" "$WORK_DIR/no-unwrap.ll" ||
-    fail "unwrap-free program lost the Option helpers this check is about"
+grep -Fq "%pgy.scalar.payload.enum." "$WORK_DIR/no-unwrap.ll" ||
+    fail "unwrap-free program lost the Option values this check is about"
 if grep -Fq "pgy_runtime_panic_internal_invariant_export" "$WORK_DIR/no-unwrap.ll"; then
     fail "unwrap-free program references the runtime panic export"
 fi

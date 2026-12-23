@@ -158,7 +158,7 @@ FORGED=(
     "header-absent:loop exit claim is not held: loop=[0-9]* check=header"
     "header-elsewhere:routine admission stage is invalid: stage=range_facts"
     "while-may-fall-through:terminal return is invalid"
-    "range-may-fall-through:range instruction/CFG join is invalid"
+    "range-may-fall-through:terminal return is invalid"
 )
 for entry in "${FORGED[@]}"; do
     name="${entry%%:*}" expected="${entry#*:}"
