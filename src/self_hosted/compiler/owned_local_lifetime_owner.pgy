@@ -397,6 +397,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         graph = graph + 1;
     }
     DirectMirOwnedElementLoansSettle(plan, loan_holders, loan_lenders, definitions, blocked, transferred);
+    let lent_beside_inout: Array<Bool> = DirectMirOwnedLocalsLentBesideInout(plan, preserving);
     local_row = 0;
     while local_row < ArrayLength(modes) {
         operation = definitions[local_row];
@@ -421,6 +422,9 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
                     if held >= 0 { recipe = DirectMirOwnedStorageReleaseAppendAllocatorText(release, held); }
                 }
                 recipe = DirectMirOwnedWithheldRecipe(release, recipe, local_row);
+                if lent_beside_inout[local_row] && DirectMirOwnedStorageRecipeReleasesStrings(release, recipe, 0) {
+                    recipe = -1; local_recipes[local_row] = -1;
+                }
                 if recipe >= 0 { modes[local_row] = release.modes[recipe]; local_recipes[local_row] = recipe; }
             }
         }
@@ -438,9 +442,6 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         Die("direct MIR returned record has no complete return retirement proof");
     }
     DirectMirOwnedStaleStorageAccessRequire(plan);
-    if DirectMirOwnedLocalLentBesideInout(plan, local_recipes, release) {
-        Die("owned local lent to a ref formal is released while an inout argument of the same call may hold its Strings");
-    }
     let member_mutation: DirectMirOwnedMemberMutationSharing = DirectMirOwnedRecordMemberSetShared(plan, transferred, shared_parts, fresh_returns);
     if member_mutation.holder >= 0 {
         let holding: Int = DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, member_mutation.holder);

@@ -1,0 +1,4 @@
+// prints true|ab|ab
+// leaves 3/1
+func Keep(ref name: String, inout out: String) -> Bool { out = name; return StringLength(name) > 1; }
+func Main() -> Void { let name: String = Concat("a", "b"); var out: String = "q"; Log(Keep(name, out)); Log(out); Log(name); }

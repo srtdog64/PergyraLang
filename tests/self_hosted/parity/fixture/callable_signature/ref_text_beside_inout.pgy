@@ -1,0 +1,3 @@
+// prints 2|ab!|ab
+func Put(ref name: String, inout out: Array<String>) -> Int { ArrayPush(out, Concat(name, "!")); return StringLength(name); }
+func Main() -> Void { let name: String = Concat("a", "b"); var out: Array<String> = []; Log(Put(name, out)); Log(out[0]); Log(name); }

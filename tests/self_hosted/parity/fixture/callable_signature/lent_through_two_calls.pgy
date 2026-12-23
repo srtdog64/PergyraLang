@@ -1,0 +1,7 @@
+// prints 3|ab7|ab7
+// leaves 4/1
+struct Facts { title: String; }
+struct Out { var title: String; }
+func Inner(ref facts: Facts, inout out: Out) -> Void { out.title = facts.title; }
+func Outer(ref facts: Facts, inout out: Out) -> Int { Inner(facts, out); return StringLength(out.title); }
+func Main() -> Void { var out: Out = Out("s"); let facts: Facts = Facts(Concat("ab", "7")); Log(Outer(facts, out)); Log(out.title); Log(facts.title); }

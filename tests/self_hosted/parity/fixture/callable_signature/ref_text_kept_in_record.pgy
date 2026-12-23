@@ -1,0 +1,5 @@
+// prints 2|ab|1|ab
+// leaves 3/1
+struct Out { var title: String; var n: Int; }
+func Put(ref name: String, inout out: Out) -> Int { out.title = name; out.n = out.n + 1; return StringLength(name); }
+func Main() -> Void { let name: String = Concat("a", "b"); var out: Out = Out("z", 0); Log(Put(name, out)); Log(out.title); Log(out.n); Log(name); }

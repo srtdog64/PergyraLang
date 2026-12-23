@@ -1,4 +1,4 @@
-// refused owned local lent to a ref formal is released
+// prints 3|bb|bb
 struct State {
     var epochs: Array<String>;
     var text: String;

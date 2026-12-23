@@ -1,0 +1,7 @@
+// prints 1|ab7
+// leaves 68/3
+struct Facts { names: Array<String>; }
+struct Label { text: String; }
+func First(ref names: Array<String>, inout out: Array<Label>) -> Int { ArrayPush(out, Label(names[0])); return ArrayLength(names); }
+func Fill(inout out: Array<Label>) -> Int { let facts: Facts = Facts([Concat("ab", "7")]); return First(facts.names, out); }
+func Main() -> Void { var labels: Array<Label> = []; Log(Fill(labels)); Log(labels[0].text); }

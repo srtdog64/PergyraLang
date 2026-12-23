@@ -1,0 +1,5 @@
+// prints 1|tu|tu
+// leaves 3/1
+struct Source { title: String; }
+func Label(ref source: Source, inout labels: HashMap<String, String>) -> Int { MapSet(labels, "k", source.title); return MapSize(labels); }
+func Main() -> Void { var labels: HashMap<String, String> = MapNew(); let source: Source = Source(Concat("t", "u")); Log(Label(source, labels)); Log(MapGet(labels, "k")); Log(source.title); }

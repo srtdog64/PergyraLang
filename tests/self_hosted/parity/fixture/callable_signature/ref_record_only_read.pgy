@@ -1,0 +1,4 @@
+// prints 6|ab7x|c8x|c8
+struct Facts { names: Array<String>; n: Int; }
+func Count(ref facts: Facts, inout out: Array<String>) -> Int { var i: Int = 0; while i < ArrayLength(facts.names) { ArrayPush(out, Concat(facts.names[i], "x")); i = i + 1; } return i + facts.n; }
+func Main() -> Void { var out: Array<String> = []; let facts: Facts = Facts([Concat("ab", "7"), Concat("c", "8")], 4); Log(Count(facts, out)); Log(out[0]); Log(out[1]); Log(facts.names[1]); }

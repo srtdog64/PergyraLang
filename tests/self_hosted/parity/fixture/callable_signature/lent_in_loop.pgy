@@ -1,0 +1,5 @@
+// prints ab0|ab3|4
+// leaves 16/4
+struct Facts { title: String; }
+func Add(ref facts: Facts, inout out: Array<String>) -> Void { ArrayPush(out, facts.title); }
+func Main() -> Void { var out: Array<String> = []; var i: Int = 0; while i < 4 { let facts: Facts = Facts(Concat("ab", ToString(i))); Add(facts, out); i = i + 1; } Log(out[0]); Log(out[3]); Log(ArrayLength(out)); }

@@ -1,0 +1,7 @@
+// prints ab7|ab7|2
+// leaves 104/5
+struct Facts { names: Array<String>; }
+struct Label { text: String; }
+func Collect(ref facts: Facts, inout out: Array<Label>) -> Void { ArrayPush(out, Label(facts.names[0])); }
+func Fill(inout out: Array<Label>) -> Void { let facts: Facts = Facts([Concat("ab", "7")]); Collect(facts, out); }
+func Main() -> Void { var labels: Array<Label> = []; Fill(labels); Fill(labels); Log(labels[0].text); Log(labels[1].text); Log(ArrayLength(labels)); }

@@ -1,4 +1,5 @@
-// refused owned local lent to a ref formal is released while an inout argument of the same call may hold its Strings
+// prints 4|2|name#|2|namee1|4|name
+// leaves 115/7
 struct Rows {
     var names: Array<String>;
     var total: Int;

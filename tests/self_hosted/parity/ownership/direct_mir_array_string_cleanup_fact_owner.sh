@@ -44,7 +44,6 @@ DRIVER="$(pgy_select_optional_exe_binary "${PGY_SELF_DRIVER_BIN:-$ROOT_DIR/bin/p
 NO_ROW="direct MIR Array<String> cleanup requires an admitted ownership row"
 GROWN="storage is reached through a name after its backing was grown"
 NO_HANDOFF="direct MIR Array<String> constructor input has no hand-off fact"
-LENT_INOUT="owned local lent to a ref formal is released while an inout argument of the same call may hold its Strings"
 # The general route refuses the routine whose member move claims a hand-off:
 # its value-result ABI no longer seals (the same MIR without the forged
 # hand-off runs above).
@@ -234,7 +233,7 @@ printf '5\n5\n' >"$WORK_DIR/grown_loop.expected"
 printf '6\na\n' >"$WORK_DIR/alias_other_formal.expected"
 # A record whose owned Strings are lent to a ref formal while the same call
 # writes an inout output: the callee stores borrowed Strings of the loan in
-# that output, and the record's release would leave them dangling.
+# that output, so the record keeps its Strings.
 cat >"$WORK_DIR/lent_beside_inout.pgy" <<'EOF'
 struct Index { labels: Array<String>; }
 struct Out { names: Array<String>; }
@@ -399,6 +398,7 @@ printf '6\n' >"$WORK_DIR/alias_read_after.expected"
 : >"$WORK_DIR/alias_owned_element.expected"
 printf '1\n1\n' >"$WORK_DIR/record_then_return.expected"
 printf '2\n' >"$WORK_DIR/record_twice.expected"
+printf 'a\n' >"$WORK_DIR/lent_beside_inout.expected"
 
 refuse() {
     local name="$1" flag="$2" extension="$3" message="$4" rc
@@ -422,7 +422,6 @@ refuse alias_loop_rebind --emit-llvm ll "boundary: unproved_exclusive_member_mut
 # A program with a struct takes the round-trip C route, which copies instead;
 # only the LLVM leg reaches the direct MIR cleanup.
 refuse constructor_loop --emit-llvm ll "$NO_HANDOFF"
-refuse lent_beside_inout --emit-llvm ll "$LENT_INOUT"
 refuse record_loop --emit-llvm ll "$TAKEN_AGAIN"
 
 # Each admitted program runs on both legs with its stdout and exit status. The
@@ -463,6 +462,7 @@ for backend in c llvm; do
     run_admitted alias_owned_element "$backend" 0
     run_admitted record_then_return "$backend" 0
     run_admitted record_twice "$backend" 0
+    run_admitted lent_beside_inout "$backend" 0
 done
 
 # A row that names no owner is an answer; no row is a missing fact.

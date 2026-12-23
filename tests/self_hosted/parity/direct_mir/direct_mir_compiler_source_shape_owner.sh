@@ -2,7 +2,7 @@
 # Shapes the compiler's own source uses that stopped it on its general route:
 # - moved_member_push_: a copying push into an Array<String> that was moved
 #   out of an `inout` member and is stored back. The Array owns its elements,
-#   so the push copies; one that borrows them stays refused.
+#   so the push copies the text, also one read from a `ref` record.
 # - beside_: a plain value read from the storage an `inout` argument of the
 #   same call changes. It is its own copy, so no Clone lands on it. A value
 #   with storage still takes one, and a `ref` or a map is refused.
