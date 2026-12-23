@@ -5,7 +5,7 @@ import "../direct_mir_identity_cell_projection_owner.pgy";
 import "../direct_mir_identity_cell_call_owner.pgy";
 import "direct_mir_scalar_cfg_llvm_local_emission_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_logical_record_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_c_logical_record_option_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_c_logical_record_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_logical_record_array_target_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_payload_enum_type_name_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_referenced_enum_target_type_owner.pgy";
@@ -73,11 +73,6 @@ func DirectMirScalarCfgCLocalDeclarationsInRange(
             output = Concat(output,
                 DirectMirScalarProgramCLogicalRecordTypeName(
                     plan.program.logical_record, plan.local_types[row]));
-        } else if DirectMirScalarProgramLogicalRecordOptionTypeReady(
-                plan.program.logical_record, plan.local_types[row]) {
-            output = Concat(output,
-                DirectMirScalarProgramCLogicalRecordOptionTypeName(
-                    plan.program.logical_record, plan.local_types[row]));
         } else if DirectMirScalarProgramPayloadFreeEnumTypeReady(
                 plan.program.payload_free_enum, plan.local_types[row]) {
             output = Concat(output, CompilerAbiLayoutPayloadFreeEnumCValueType());
@@ -95,8 +90,6 @@ func DirectMirScalarCfgCLocalDeclarationsInRange(
             DirectMirScalarProgramLogicalRecordArrayTypeReady(
                 plan.program.logical_record, plan.local_types[row]) ||
             DirectMirScalarProgramLogicalRecordTypeReady(
-                plan.program.logical_record, plan.local_types[row]) ||
-            DirectMirScalarProgramLogicalRecordOptionTypeReady(
                 plan.program.logical_record, plan.local_types[row]);
         if plan.local_types[row] == CompilerAbiLayoutStringTypeName() {
             output = Concat(output, " = \"\";\n");

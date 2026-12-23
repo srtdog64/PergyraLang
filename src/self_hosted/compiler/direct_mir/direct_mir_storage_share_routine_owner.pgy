@@ -200,8 +200,7 @@ func DirectMirStorageShareHoldingLabel(kind: Int, ordinal: Int) -> Int {
         kind == DirectMirScalarProgramExprArrayBoolPopulatedLiteral() ||
         kind == DirectMirScalarProgramExprLogicalRecordArrayPopulatedLiteral() ||
         kind == DirectMirScalarProgramExprElementCollectionLiteral() { return DirectMirStorageShareElement(); }
-    if kind == DirectMirScalarProgramExprSomeLogicalRecord() ||
-        kind == DirectMirScalarProgramExprSomePayloadEnum() ||
+    if kind == DirectMirScalarProgramExprSomePayloadEnum() ||
         kind == DirectMirScalarProgramExprPayloadEnumConstructor() { return DirectMirStorageSharePayload(); }
     return -3;
 }
@@ -212,8 +211,7 @@ func DirectMirStorageShareLendingLabel(kind: Int) -> Int {
         kind == DirectMirScalarProgramExprListGet() || kind == DirectMirScalarProgramExprQueuePop() {
         return DirectMirStorageShareElement();
     }
-    if kind == DirectMirScalarProgramExprUnwrapOptionLogicalRecord() ||
-        kind == DirectMirScalarProgramExprUnwrapOptionPayloadEnum() || kind == DirectMirScalarProgramExprTaggedVariantPayload() ||
+    if kind == DirectMirScalarProgramExprUnwrapOptionPayloadEnum() || kind == DirectMirScalarProgramExprTaggedVariantPayload() ||
         kind == DirectMirScalarProgramExprPayloadEnumMember() { return DirectMirStorageSharePayload(); }
     return -3;
 }
@@ -244,8 +242,8 @@ func DirectMirStorageShareOtherValue(ref plan: DirectMirScalarCfgGraphPlan, ref 
     inout trace: DirectMirStorageShareTrace, start: Int, node: Int, position: Int) -> Int {
     let kind: Int = plan.program.expressions.node_kinds[node];
     let carries: Bool = program.node_carries[node];
-    if kind == DirectMirScalarProgramExprDeclaredCallable() || kind == DirectMirScalarProgramExprNoneLogicalRecord() ||
-        kind == DirectMirScalarProgramExprNonePayloadEnum() || kind == DirectMirScalarProgramExprPayloadFreeEnumVariant() ||
+    if kind == DirectMirScalarProgramExprDeclaredCallable() || kind == DirectMirScalarProgramExprNonePayloadEnum() ||
+        DirectMirScalarProgramOptionBuilt(plan.program.expressions, node, 1) || kind == DirectMirScalarProgramExprPayloadFreeEnumVariant() ||
         DirectMirStorageEmptyLiteral(plan.program.expressions, node) { return -1; }
     let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
     var held: Array<Int> = [];

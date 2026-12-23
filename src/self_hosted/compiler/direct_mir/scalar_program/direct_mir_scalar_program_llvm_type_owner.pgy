@@ -1,7 +1,7 @@
 // LLVM scalar type spelling projected from canonical compiler type identities.
 import "../../abi_layout_row_owner.pgy";
 import "direct_mir_scalar_program_llvm_logical_record_owner.pgy";
-import "direct_mir_scalar_program_llvm_logical_record_option_owner.pgy";
+import "direct_mir_scalar_program_llvm_logical_record_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_target_owner.pgy";
 import "direct_mir_scalar_program_payload_enum_type_name_owner.pgy";
 import "direct_mir_scalar_program_referenced_enum_target_type_owner.pgy";
@@ -59,10 +59,6 @@ func DirectMirScalarProgramLlvmTypeForProgram(
     if DirectMirScalarProgramLogicalRecordTypeReady(
             logical_record, type_name) {
         return DirectMirScalarProgramLlvmLogicalRecordTypeName(
-            logical_record, type_name);
-    }
-    if DirectMirScalarProgramLogicalRecordOptionTypeReady(logical_record, type_name) {
-        return DirectMirScalarProgramLlvmLogicalRecordOptionTypeName(
             logical_record, type_name);
     }
     if DirectMirScalarProgramLogicalRecordArrayTypeReady(

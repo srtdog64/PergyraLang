@@ -19,7 +19,7 @@ import "../scalar_program/direct_mir_scalar_program_c_array_bool_materialization
 import "../scalar_program/direct_mir_scalar_program_c_array_bool_value_result_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_array_string_value_result_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_logical_record_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_c_logical_record_option_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_unwrap_panic_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_value_type_owner.pgy";
 import "../direct_mir_identity_cell_target_preamble_owner.pgy";
 import "direct_mir_scalar_cfg_intent_operation_projection_owner.pgy";
@@ -123,9 +123,6 @@ func DirectMirScalarCfgEmitProgramC(
     TextBuilderAppend(output, DirectMirScalarProgramCValueTypePreamble(
         plan.program.logical_record, plan.program.referenced_enum, plan.program.payload_free_enum,
         plan.program.array_string_abi, array_string_projection, int_c_type, reached, unwraps, target));
-    TextBuilderAppend(output,
-        DirectMirScalarProgramCLogicalRecordOptionPreamble(
-            plan.program.logical_record, target, unwraps));
     TextBuilderAppend(output, DirectMirScalarProgramCLogicalRecordArrayPreamble(plan, array_uses, target));
     TextBuilderAppend(output,
         DirectMirScalarCfgProgramCOpaqueReadonlyZonePreamble(

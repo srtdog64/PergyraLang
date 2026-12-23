@@ -141,8 +141,7 @@ func DirectMirScalarProgramCExpressionValues(
         } else {
             let match_value: Option<String> =
                 DirectMirScalarProgramCMatchExpressionAt(
-                    expressions, node, left, right, arguments, logical_record,
-                    referenced_enum);
+                    expressions, node, left, right, arguments, referenced_enum);
             if IsSome(match_value) {
                 value = UnwrapOption(match_value);
                 if value == "" { Die("direct MIR scalar C match expression is invalid"); }

@@ -14,7 +14,6 @@ import "direct_mir_scalar_program_option_absence_type_owner.pgy";
 import "direct_mir_scalar_program_logical_record_expression_owner.pgy";
 import "direct_mir_scalar_program_named_record_literal_owner.pgy";
 import "direct_mir_scalar_program_literal_expected_type_owner.pgy";
-import "direct_mir_scalar_program_logical_record_option_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_expression_admission_failure_owner.pgy";
 import "direct_mir_scalar_program_payload_free_enum_paired_type_owner.pgy";
 import "direct_mir_scalar_program_payload_enum_expression_owner.pgy";
@@ -348,7 +347,7 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                 DirectMirScalarProgramPayloadEnumZeroConstructorFromGraph(
                     sequence, node, absence_expected_type, referenced_enum);
             let absence: DirectMirScalarProgramExpressionKindFact = DirectMirScalarProgramOptionAbsenceExpressionKind(
-                sequence.arena.node_texts[node], absence_expected_type, logical_record, referenced_enum);
+                sequence.arena.node_texts[node], absence_expected_type, referenced_enum);
             // A callback argument of ArrayMap/ArrayFilter takes the type
             // the combinator derives from its admitted receiver.
             var callable_expected_type: String =

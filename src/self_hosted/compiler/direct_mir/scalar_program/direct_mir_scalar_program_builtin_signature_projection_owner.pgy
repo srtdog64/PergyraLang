@@ -195,8 +195,7 @@ func DirectMirScalarProgramBuiltinSignatureFactForCall(
     }
     let aggregate_option: DirectMirScalarProgramBuiltinSignatureFact =
         DirectMirScalarProgramAggregateOptionBuiltinSignatureForCall(
-            fact, name, actual_types, expected_type,
-            logical_record, referenced_enum);
+            fact, name, actual_types, expected_type, referenced_enum);
     // A wrapper builtin has no type of its own.
     if aggregate_option.valid || DirectMirScalarProgramTaggedWrapperVariantName(name) != "" { return aggregate_option; }
     return fact;

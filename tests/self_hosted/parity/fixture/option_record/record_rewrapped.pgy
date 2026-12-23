@@ -1,0 +1,12 @@
+// prints row2|made|true
+// leaves 5/1
+struct Row { let name: String; let size: Int; }
+func Find(k: Int) -> Option<Row> { if k > 0 { return Some(Row("row" + ToString(k), k)); } return None(); }
+func Again(o: Option<Row>) -> Option<Row> {
+    match o {
+        case Some(v): return Some(v);
+        case None: return Some(Row("made", 1));
+    }
+    return None();
+}
+func Main() -> Void { let a: Option<Row> = Again(Find(2)); Log(UnwrapOption(a).name); Log(UnwrapOption(Again(Find(0))).name); Log(IsSome(Again(a))); }

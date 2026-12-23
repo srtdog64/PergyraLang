@@ -340,8 +340,7 @@ func DirectMirScalarCfgProgramAppendRoutine(
                 }
                 if !DirectMirScalarProgramReturnExpressionAbiReady(
                         capture.expr0, capture.abi_type_name,
-                        signature.return_type, logical_record,
-                        referenced_enum) {
+                        signature.return_type, referenced_enum) {
                     refusal = DirectMirScalarCfgProgramRoutineAdmissionRefusal("return_abi", routine_ordinal, block, global_row, source); break;
                 }
                 let return_row_opt: Option<Int> =

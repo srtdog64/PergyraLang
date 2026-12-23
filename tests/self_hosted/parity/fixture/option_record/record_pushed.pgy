@@ -1,0 +1,17 @@
+// prints none|row1|row2|row3|4
+// leaves 79/4
+struct Row { let name: String; let size: Int; }
+func Find(k: Int) -> Option<Row> { if k > 0 { return Some(Row("row" + ToString(k), k)); } return None(); }
+func Main() -> Void {
+    var rows: Array<Row> = [];
+    var k: Int = 0;
+    while k < 4 {
+        match Find(k) {
+            case Some(v): ArrayPush(rows, v);
+            case None: ArrayPush(rows, Row("none", 0));
+        }
+        k = k + 1;
+    }
+    for row in rows { Log(row.name); }
+    Log(ArrayLength(rows));
+}

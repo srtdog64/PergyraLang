@@ -6,20 +6,13 @@
 // needs no runtime header: its helpers are not called.
 
 import "direct_mir_scalar_program_expression_kind_query_owner.pgy";
-import "direct_mir_scalar_program_logical_record_option_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_payload_enum_expression_kind_owner.pgy";
 
 // Whether the program holds an expression whose helper carries a failing
 // unwrap path.
 func DirectMirScalarProgramUnwrapReached(ref expressions: DirectMirScalarProgramExpressionSet) -> Bool {
-    let kinds: Array<Int> = [DirectMirScalarProgramExprUnwrapOptionLogicalRecord(),
-        DirectMirScalarProgramExprUnwrapOptionPayloadEnum(), DirectMirScalarProgramExprTaggedVariantPayload()];
-    var row: Int = 0;
-    while row < ArrayLength(kinds) {
-        if DirectMirScalarProgramExpressionContainsKind(expressions, kinds[row]) { return true; }
-        row = row + 1;
-    }
-    return false;
+    return DirectMirScalarProgramExpressionContainsKind(expressions, DirectMirScalarProgramExprUnwrapOptionPayloadEnum()) ||
+        DirectMirScalarProgramExpressionContainsKind(expressions, DirectMirScalarProgramExprTaggedVariantPayload());
 }
 
 func DirectMirScalarProgramCUnwrapPanicHeader(unwraps: Bool) -> String {

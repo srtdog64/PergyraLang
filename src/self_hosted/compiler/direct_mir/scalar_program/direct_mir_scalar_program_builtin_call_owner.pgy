@@ -98,7 +98,7 @@ func DirectMirScalarProgramZeroArgumentBuiltinCallFactFromGraph(
     // `None()` is the absence `None` spelled as a call: no declared callable
     // (call target syntax 0) and no argument; the expected Option type owns it.
     if sequence.arena.call_target_names[node] == "None" {
-        let absence: DirectMirScalarProgramExpressionKindFact = DirectMirScalarProgramOptionAbsenceExpressionKind("None", expected_type, logical_record, referenced_enum);
+        let absence: DirectMirScalarProgramExpressionKindFact = DirectMirScalarProgramOptionAbsenceExpressionKind("None", expected_type, referenced_enum);
         if !absence.valid { return DirectMirScalarProgramBuiltinCallFactInvalid(true); }
         let none_arguments: Array<Int> = [];
         return DirectMirScalarProgramBuiltinCallFact(true, true, true, absence.kind,

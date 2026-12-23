@@ -9,7 +9,6 @@ import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
 import "direct_mir_scalar_program_case_math_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_element_collection_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_external_runtime_expression_kind_owner.pgy";
-import "direct_mir_scalar_program_logical_record_option_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_payload_enum_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_resource_slot_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_nary_operand_owner.pgy";
@@ -29,7 +28,7 @@ func DirectMirScalarProgramCExpressionKindEffectful(kind: Int) -> Bool {
         kind == DirectMirScalarProgramExprSetRemove() || kind == DirectMirScalarProgramExprQueuePush() ||
         kind == DirectMirScalarProgramExprQueuePop() || kind == DirectMirScalarProgramExprQueuePopString() ||
         kind == DirectMirScalarProgramExprMapSet() || kind == DirectMirScalarProgramExprMapRemove() ||
-        kind == DirectMirScalarProgramExprArrayStringPushOwned() || kind == DirectMirScalarProgramExprUnwrapOptionLogicalRecord() ||
+        kind == DirectMirScalarProgramExprArrayStringPushOwned() ||
         kind == DirectMirScalarProgramExprUnwrapOptionPayloadEnum() || kind == DirectMirScalarProgramExprTaggedVariantPayload() ||
         kind == DirectMirScalarProgramExprDivideInt() || kind == DirectMirScalarProgramExprDivideLong() ||
         kind == DirectMirScalarProgramExprModuloInt() || kind == DirectMirScalarProgramExprModuloLong() ||

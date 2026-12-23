@@ -1,0 +1,11 @@
+// prints dog22|false
+// leaves 5/1
+class Dog { let name: String; let age: Int; }
+func Find(k: Int) -> Option<Dog> { if k > 0 { return Some(Dog("dog" + ToString(k), k)); } return None(); }
+func Main() -> Void {
+    match Find(2) {
+        case Some(v): Log(v.name + ToString(v.age));
+        case None: Log("none");
+    }
+    Log(IsSome(Find(0)));
+}

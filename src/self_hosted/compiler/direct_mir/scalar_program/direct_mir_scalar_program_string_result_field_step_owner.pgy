@@ -13,7 +13,7 @@
 // the unresolved leaf.
 import "direct_mir_scalar_program_string_result_field_path_owner.pgy";
 import "direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
-import "direct_mir_scalar_program_logical_record_option_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_tagged_wrapper_read_owner.pgy";
 import "direct_mir_scalar_program_plain_record_string_origin_owner.pgy";
 import "direct_mir_scalar_program_kept_record_local_owner.pgy";
 import "direct_mir_record_static_selection_owner.pgy";
@@ -34,7 +34,7 @@ func DirectMirScalarProgramStringFieldStep(
     if mark < 4 {
         if kind != DirectMirScalarProgramExprLogicalRecordMember() { return -1; }
         if input < 0 || input >= current { return current; }
-        if plan.program.expressions.node_kinds[input] != DirectMirScalarProgramExprUnwrapOptionLogicalRecord() {
+        if !DirectMirScalarProgramOptionTaken(plan.program.expressions, input) {
             let leaf: Int = DirectMirScalarProgramPlainRecordMemberLeafOrSelf(plan, input, current, at);
             let routine: Int = DirectMirScalarCfgRoutinePartitionBlockOwner(plan.routines, at);
             if leaf != current || plan.program.expressions.node_kinds[input] != DirectMirScalarProgramExprLocal() ||
@@ -50,11 +50,11 @@ func DirectMirScalarProgramStringFieldStep(
     }
     if DirectMirScalarProgramStringFieldOption(mark) == 1 {
         if kind == DirectMirScalarProgramExprDirectCall() { return current; }
-        if kind == DirectMirScalarProgramExprNoneLogicalRecord() { return -3; }
-        if kind != DirectMirScalarProgramExprSomeLogicalRecord() { return -1; }
+        if DirectMirScalarProgramOptionBuilt(plan.program.expressions, current, 1) { return -3; }
+        if !DirectMirScalarProgramOptionBuilt(plan.program.expressions, current, 0) { return -1; }
         return DirectMirScalarProgramStringFieldQueue(work, input, current, at, before, mark - 2);
     }
-    if kind == DirectMirScalarProgramExprUnwrapOptionLogicalRecord() {
+    if DirectMirScalarProgramOptionTaken(plan.program.expressions, current) {
         return DirectMirScalarProgramStringFieldQueue(work, input, current, at, before, mark + 2);
     }
     if kind == DirectMirScalarProgramExprDirectCall() &&

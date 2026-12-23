@@ -1,3 +1,4 @@
+// prints 12|0|300|36|-1
 class Pair {
     let a: Int;
     let b: Int;

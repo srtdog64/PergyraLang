@@ -20,7 +20,6 @@ func DirectMirScalarProgramLlvmLogicalRecordFieldType(
     if type_name == CompilerAbiLayoutFloatTypeName() { return "float"; }
     if type_name == CompilerAbiLayoutDoubleTypeName() { return "double"; }
     if type_name == CompilerAbiLayoutStringTypeName() { return "ptr"; }
-    if DirectMirScalarProgramLogicalRecordOptionTypeReady(fact, type_name) { return DirectMirScalarProgramLlvmLogicalRecordOptionTypeName(fact, type_name); }
     if type_name == CompilerAbiLayoutArrayIntTypeName() { return "%pgy.array.int"; }
     if type_name == CompilerAbiLayoutArrayBoolTypeName() { return "%pgy.array.bool"; }
     if type_name == CompilerAbiLayoutArrayStringTypeName() { return "%pgy.array.string"; }

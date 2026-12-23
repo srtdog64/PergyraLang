@@ -1,0 +1,20 @@
+// prints p0,p1|3
+// leaves 79/7
+struct Book { var pages: Array<String>; var count: Int; }
+func Find(k: Int) -> Option<Book> {
+    if k <= 0 { return None(); }
+    var pages: Array<String> = [];
+    var i: Int = 0;
+    while i < k { ArrayPush(pages, "p" + ToString(i)); i = i + 1; }
+    return Some(Book(pages, k));
+}
+func Main() -> Void {
+    var made: Option<Book> = Find(2);
+    match made {
+        case Some(v):
+            made = Find(3);
+            Log(StringJoin(v.pages, ","));
+        case None: Log("none");
+    }
+    Log(ArrayLength(UnwrapOption(made).pages));
+}

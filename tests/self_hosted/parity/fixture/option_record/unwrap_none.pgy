@@ -1,0 +1,5 @@
+// prints before
+// stops Option unwrap on None value
+struct Row { let name: String; let size: Int; }
+func Find(k: Int) -> Option<Row> { if k > 0 { return Some(Row("row" + ToString(k), k)); } return None(); }
+func Main() -> Void { Log("before"); let a: Row = UnwrapOption(Find(0)); Log(a.name); }

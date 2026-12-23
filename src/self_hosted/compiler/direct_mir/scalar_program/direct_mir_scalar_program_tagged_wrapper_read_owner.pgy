@@ -10,23 +10,35 @@ func DirectMirScalarProgramTaggedVariantKind(kind: Int) -> Bool {
         kind == DirectMirScalarProgramExprTaggedVariantPayloadOr();
 }
 
+// Whether `node` builds an Option: Some at ordinal 0, None at 1.
+func DirectMirScalarProgramOptionBuilt(ref facts: DirectMirScalarProgramExpressionSet, node: Int, ordinal: Int) -> Bool {
+    return facts.node_kinds[node] == DirectMirScalarProgramExprPayloadEnumConstructor() &&
+        IsOptionType(facts.node_types[node]) && facts.node_member_ordinals[node] == ordinal;
+}
+
+// Whether `node` takes the payload out of an Option.
+func DirectMirScalarProgramOptionTaken(ref facts: DirectMirScalarProgramExpressionSet, node: Int) -> Bool {
+    let left: Int = facts.node_lefts[node];
+    return facts.node_kinds[node] == DirectMirScalarProgramExprTaggedVariantPayload() && left >= 0 && left < node &&
+        IsOptionType(facts.node_types[left]);
+}
+
 // Whether `node` builds an Option<String> around the text of its operand.
 func DirectMirScalarProgramOptionTextBuilt(ref facts: DirectMirScalarProgramExpressionSet, node: Int) -> Bool {
-    return facts.node_kinds[node] == DirectMirScalarProgramExprPayloadEnumConstructor() &&
-        facts.node_types[node] == CompilerAbiLayoutOptionStringTypeName() && facts.node_member_ordinals[node] == 0;
+    return DirectMirScalarProgramOptionBuilt(facts, node, 0) &&
+        facts.node_types[node] == CompilerAbiLayoutOptionStringTypeName();
 }
 
 // Whether `node` is the absent Option<String>.
 func DirectMirScalarProgramOptionTextAbsent(ref facts: DirectMirScalarProgramExpressionSet, node: Int) -> Bool {
-    return facts.node_kinds[node] == DirectMirScalarProgramExprPayloadEnumConstructor() &&
-        facts.node_types[node] == CompilerAbiLayoutOptionStringTypeName() && facts.node_member_ordinals[node] == 1;
+    return DirectMirScalarProgramOptionBuilt(facts, node, 1) &&
+        facts.node_types[node] == CompilerAbiLayoutOptionStringTypeName();
 }
 
 // Whether `node` takes the text out of an Option<String>.
 func DirectMirScalarProgramOptionTextTaken(ref facts: DirectMirScalarProgramExpressionSet, node: Int) -> Bool {
-    let left: Int = facts.node_lefts[node];
-    return facts.node_kinds[node] == DirectMirScalarProgramExprTaggedVariantPayload() && left >= 0 && left < node &&
-        facts.node_types[left] == CompilerAbiLayoutOptionStringTypeName();
+    return DirectMirScalarProgramOptionTaken(facts, node) &&
+        facts.node_types[facts.node_lefts[node]] == CompilerAbiLayoutOptionStringTypeName();
 }
 
 // The enum row and the variant one admitted node reads. `payload` is "" for

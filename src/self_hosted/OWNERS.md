@@ -3697,14 +3697,6 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   other fallback is refused. `None()`, a zero-argument call
   to `None`, is admitted as the absence of the expected Option by
   `direct_mir_scalar_program_builtin_call_owner.pgy`.
-- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_option_logical_record_match_owner.pgy`
-  and its kind/readiness part `direct_mir_scalar_program_option_logical_record_match_kind_owner.pgy`
-  -- `match` over an `Option` of a storage-free logical record: `case Some(p)`
-  stores the payload record in the match-binding local and tests presence,
-  `case None` tests absence; one condition node projected to C and LLVM.
-  The enum exhaustive-match owner counts its Some/None guards over one local
-  or parameter, so a match with both arms ends the routine. A payload record
-  holding storage, or a binding typed otherwise, is refused.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_resource_slot_family_owner.pgy`
   -- the plain resource-slot type family of the general MIR route: a type
   whose Claim/Read/Write/Release runtime-call registry rows exist with the
@@ -3797,18 +3789,6 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   `direct_mir_subject_clone_owner.sh` checks slot choice and the complete
   writeback on C and LLVM. Extra phases and payload returns crossing the
   reader's frame require further admission evidence.
-- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_logical_record_option_expression_kind_owner.pgy`,
-  `direct_mir_scalar_program_logical_record_option_builtin_signature_owner.pgy`,
-  `direct_mir_scalar_program_logical_record_option_expression_readiness_owner.pgy`,
-  `direct_mir_scalar_program_c_logical_record_option_owner.pgy`, and
-  `direct_mir_scalar_program_llvm_logical_record_option_owner.pgy` -- the
-  ABI-free `Option<logical-record>` expression family. The wrapper shape comes
-  only from `OptionPayloadTypeOpt`, and the payload identity must resolve to the
-  declaration-keyed logical-record fact before target projection. C and LLVM
-  derive an internal tag-plus-record carrier for this GraphPlan slice; it is
-  not an interoperability ABI receipt. Record/routine spelling allowlists,
-  `Option<Unknown>` substitution outside `None`, physical record-layout
-  invention, and backend MIR rereads are forbidden.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_payload_free_enum_fact_owner.pgy`
   -- the declaration-keyed scalar-ordinal representation of callable-referenced
   payload-free enum value parameters. It consumes the admitted declaration and
@@ -3836,8 +3816,8 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   `direct_mir_scalar_program_tagged_wrapper_read_owner.pgy`, and
   `direct_mir_scalar_program_tagged_wrapper_expression_owner.pgy` -- an
   `Option<T>` or `Result<T, E>` as a tagged
-  value with two variants. Option of a record and Option of an enum with
-  payloads have a family of their own. The type owner decides which wrappers these are
+  value with two variants. An Option of an enum with payloads has a family
+  of its own. The type owner decides which wrappers these are
   from the payload declarations and spells the two variants; the
   referenced-enum fact carries each as a row with no declaration. The
   signature owner maps `Some`, `None`, `Ok`, `Err`, the questions and the

@@ -1,0 +1,13 @@
+// prints row1|false|false
+// leaves 5/1
+struct Row { let name: String; let size: Int; }
+func Find(k: Int) -> Option<Row> { if k > 0 { return Some(Row("row" + ToString(k), k)); } return None(); }
+func Twice(k: Int) -> Option<Option<Row>> { if k > 5 { return None(); } return Some(Find(k)); }
+func Main() -> Void {
+    match Twice(1) {
+        case Some(v): Log(UnwrapOption(v).name);
+        case None: Log("none");
+    }
+    Log(IsSome(UnwrapOption(Twice(0))));
+    Log(IsSome(Twice(9)));
+}

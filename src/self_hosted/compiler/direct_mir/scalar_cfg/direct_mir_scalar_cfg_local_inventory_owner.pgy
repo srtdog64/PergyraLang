@@ -37,7 +37,7 @@ func DirectMirScalarCfgLocalInventoryReadyWithReferencedEnum(
             if !consumed[source] && index.source_local_names[source] ==
                     local_names[row] &&
                 DirectMirScalarCfgSourceLocalTypeMatchesAdmitted(
-                    index.source_local_types[source], local_types[row], logical_record) &&
+                    index.source_local_types[source], local_types[row], referenced_enum) &&
                 DirectMirScalarCfgValueTypeProject(
                     local_types[row], logical_record, referenced_enum) ==
                     local_types[row] {

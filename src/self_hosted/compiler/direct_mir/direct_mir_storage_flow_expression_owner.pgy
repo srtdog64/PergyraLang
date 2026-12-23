@@ -20,7 +20,7 @@ func DirectMirStorageFlowGrowingKind(kind: Int) -> Bool {
 
 // Reads of a header: its length, or whether a payload is present.
 func DirectMirStorageFlowHeaderKind(kind: Int) -> Bool {
-    return kind == DirectMirScalarProgramExprArrayStringLength() || kind == DirectMirScalarProgramExprIsSomeLogicalRecord() ||
+    return kind == DirectMirScalarProgramExprArrayStringLength() ||
         kind == DirectMirScalarProgramExprIsSomePayloadEnum() || kind == DirectMirScalarProgramExprTaggedVariantTest();
 }
 
@@ -306,8 +306,7 @@ func DirectMirStorageFlowOtherValue(ref plan: DirectMirScalarCfgGraphPlan, ref p
     if DirectMirStorageEmptyLiteral(plan.program.expressions, node) {
         return DirectMirStorageValueSingle(values, DirectMirStorageTokenEmpty());
     }
-    if kind == DirectMirScalarProgramExprDeclaredCallable() || kind == DirectMirScalarProgramExprNoneLogicalRecord() ||
-        kind == DirectMirScalarProgramExprNonePayloadEnum() || kind == DirectMirScalarProgramExprPayloadFreeEnumVariant() { return 0; }
+    if kind == DirectMirScalarProgramExprDeclaredCallable() || kind == DirectMirScalarProgramExprNonePayloadEnum() || kind == DirectMirScalarProgramExprPayloadFreeEnumVariant() { return 0; }
     let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
     var first: Int = 0;
     if operands.count > 0 {

@@ -1251,20 +1251,6 @@ require_max_lines \
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_logical_record_enum_join_owner.pgy" 80
 require_max_lines \
-    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_logical_record_option_expression_kind_owner.pgy" 10
-require_max_lines \
-    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_logical_record_option_builtin_signature_owner.pgy" 65
-require_max_lines \
-    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_logical_record_option_expression_readiness_owner.pgy" 50
-require_max_lines \
-    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_logical_record_option_owner.pgy" 100
-require_max_lines \
-    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_llvm_logical_record_option_owner.pgy" 130
-require_max_lines \
-    "tests/self_hosted/parity/direct_mir/direct_mir_scalar_logical_record_option_return_owner.sh" 130
-require_max_lines \
-    "tests/self_hosted/parity/direct_mir/direct_mir_logical_record_option_return_mutations.py" 60
-require_max_lines \
     "tests/self_hosted/parity/direct_mir/direct_mir_scalar_zero_parameter_callable_owner.sh" 180
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_nominal_parameter_projection_owner.pgy" 90

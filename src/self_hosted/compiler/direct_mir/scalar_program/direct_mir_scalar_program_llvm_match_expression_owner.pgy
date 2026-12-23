@@ -1,7 +1,6 @@
 // LLVM projection dispatch for the admitted scalar-program match families.
 
 import "direct_mir_scalar_program_payload_enum_target_expression_owner.pgy";
-import "direct_mir_scalar_program_option_logical_record_match_owner.pgy";
 import "direct_mir_scalar_program_tagged_wrapper_expression_owner.pgy";
 
 struct DirectMirScalarProgramLlvmMatchExpression {
@@ -19,8 +18,6 @@ func DirectMirScalarProgramLlvmMatchExpressionAt(
     ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact
 ) -> DirectMirScalarProgramLlvmMatchExpression {
-    let record_match: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmOptionLogicalRecordMatchAt(expressions, logical_record, node, result, left);
-    if record_match.matched { return DirectMirScalarProgramLlvmMatchExpression(true, record_match.valid, record_match.instructions, record_match.value); }
     let tagged: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmTaggedVariantAt(
         expressions, node, result, left, right, logical_record, payload_free_enum, referenced_enum);
     if tagged.matched { return DirectMirScalarProgramLlvmMatchExpression(true, tagged.valid, tagged.instructions, tagged.value); }

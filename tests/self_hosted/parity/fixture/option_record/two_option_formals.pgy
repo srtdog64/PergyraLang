@@ -1,3 +1,4 @@
+// prints record-option|wrapped|true|false
 struct ProbeFact {
     let text: String;
     let label: String;

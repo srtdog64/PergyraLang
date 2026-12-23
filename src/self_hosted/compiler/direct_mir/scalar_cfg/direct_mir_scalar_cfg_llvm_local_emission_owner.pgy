@@ -1,7 +1,7 @@
 import "direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "../direct_mir_identity_cell_call_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_logical_record_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_llvm_logical_record_option_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_llvm_logical_record_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_logical_record_array_target_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_payload_enum_type_name_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_referenced_enum_target_type_owner.pgy";
@@ -124,17 +124,6 @@ func DirectMirScalarCfgLlvmLocalDeclarationsInRange(
             output = Concat(output,
                 DirectMirScalarProgramLlvmLogicalRecordTypeName(
                     plan.program.logical_record, plan.local_types[row]));
-            output = Concat(output,
-                " zeroinitializer, ptr %pgy.local.");
-        } else if DirectMirScalarProgramLogicalRecordOptionTypeReady(
-                plan.program.logical_record, plan.local_types[row]) {
-            let option_type: String =
-                DirectMirScalarProgramLlvmLogicalRecordOptionTypeName(
-                    plan.program.logical_record, plan.local_types[row]);
-            llvm_type = option_type;
-            output = Concat(output, Concat(" = alloca ", option_type));
-            output = Concat(output, Concat(", align 8\n  store ",
-                option_type));
             output = Concat(output,
                 " zeroinitializer, ptr %pgy.local.");
         } else if plan.local_types[row] == CompilerAbiLayoutIntTypeName() ||

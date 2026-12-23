@@ -1,0 +1,22 @@
+// prints 110
+// leaves 158/14
+struct Book { let pages: Array<String>; let count: Int; }
+func Find(k: Int) -> Option<Book> {
+    if k <= 0 { return None(); }
+    var pages: Array<String> = [];
+    var i: Int = 0;
+    while i < k { ArrayPush(pages, "p" + ToString(i)); i = i + 1; }
+    return Some(Book(pages, k));
+}
+func Main() -> Void {
+    var k: Int = 0;
+    var total: Int = 0;
+    while k < 5 {
+        match Find(k) {
+            case Some(v): total = total + ArrayLength(v.pages);
+            case None: total = total + 100;
+        }
+        k = k + 1;
+    }
+    Log(total);
+}

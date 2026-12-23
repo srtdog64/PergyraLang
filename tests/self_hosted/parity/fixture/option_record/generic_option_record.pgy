@@ -1,0 +1,5 @@
+// prints 4
+struct Pair { let left: Int; let right: Int; }
+func Find(k: Int) -> Option<Pair> { if k > 0 { return Some(Pair(k, k * 2)); } return None(); }
+func Same<T>(value: Option<T>) -> Option<T> { return value; }
+func Main() -> Void { Log(UnwrapOption(Same(Find(2))).right); }

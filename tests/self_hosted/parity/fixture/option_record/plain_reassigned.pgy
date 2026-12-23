@@ -1,0 +1,16 @@
+// prints 2|6
+struct Pair { let left: Int; let right: Int; }
+func Find(k: Int) -> Option<Pair> { if k > 0 { return Some(Pair(k, k * 2)); } return None(); }
+func Main() -> Void {
+    var o: Option<Pair> = None();
+    var k: Int = 0;
+    while k < 3 {
+        if IsSome(o) { Log(UnwrapOption(o).right); }
+        o = Find(k);
+        k = k + 1;
+    }
+    match o {
+        case Some(v): Log(v.left + v.right);
+        case None: Log("none");
+    }
+}

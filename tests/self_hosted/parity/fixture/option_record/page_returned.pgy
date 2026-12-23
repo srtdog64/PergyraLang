@@ -1,0 +1,18 @@
+// prints p0|none|p0
+// leaves 38/3
+struct Book { let pages: Array<String>; let count: Int; }
+func Find(k: Int) -> Option<Book> {
+    if k <= 0 { return None(); }
+    var pages: Array<String> = [];
+    var i: Int = 0;
+    while i < k { ArrayPush(pages, "p" + ToString(i)); i = i + 1; }
+    return Some(Book(pages, k));
+}
+func First(k: Int) -> String {
+    match Find(k) {
+        case Some(v): return v.pages[0];
+        case None: return "none";
+    }
+    return "end";
+}
+func Main() -> Void { let a: String = First(2); Log(a); Log(First(0)); Log(a); }

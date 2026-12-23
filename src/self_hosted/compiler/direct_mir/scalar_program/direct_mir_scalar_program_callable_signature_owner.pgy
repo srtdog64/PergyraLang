@@ -20,8 +20,6 @@ func DirectMirScalarProgramCallableReturnTypeReady(
     }
     return DirectMirScalarProgramLogicalRecordTypeReady(
             logical_record, type_name) ||
-        DirectMirScalarProgramLogicalRecordOptionTypeReady(
-            logical_record, type_name) ||
         DirectMirScalarProgramLogicalRecordArrayTypeReady(
             logical_record, type_name) ||
         DirectMirScalarProgramPayloadFreeEnumTypeReady(

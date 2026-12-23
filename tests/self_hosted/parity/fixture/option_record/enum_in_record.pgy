@@ -1,0 +1,21 @@
+// prints none|7|n2
+// leaves 3/1
+enum Shape { Blank, Line(Int), Named(String) }
+struct Item { let shape: Shape; let id: Int; }
+func Find(k: Int) -> Option<Item> {
+    if k == 0 { return None(); }
+    if k == 1 { return Some(Item(Line(7), 1)); }
+    return Some(Item(Named("n" + ToString(k)), k));
+}
+func Tell(k: Int) -> Void {
+    match Find(k) {
+        case Some(v):
+            match v.shape {
+                case Blank: Log("blank");
+                case Line(n): Log(n);
+                case Named(t): Log(t);
+            }
+        case None: Log("none");
+    }
+}
+func Main() -> Void { Tell(0); Tell(1); Tell(2); }

@@ -2009,10 +2009,10 @@ GraphPlan v70 keeps schema v43 and closes the reached ordinary
 objective: admit routine 1261 by joining the canonical Option payload shape to the declaration-keyed logical-record fact
 priority: exact type parsing -> declaration identity -> contextual builtin facts -> target-local representation -> callable/body consumers
 fact owner: OptionPayloadTypeOpt and DirectMirScalarProgramLogicalRecordFact
-last consumer: claimant/final signature, expression readiness, and existing C/LLVM record/Option emitters
+last consumer: claimant/final signature, expression readiness, and the C/LLVM emitters of tagged wrappers
 forbidden fallback: routine/record-name allowlist, Option<Unknown> widening, inferred physical layout, backend MIR reread
-gate: tests/self_hosted/parity/direct_mir/direct_mir_scalar_logical_record_option_return_owner.sh
-falsifier: C/LLVM execution plus return-carrier, local-carrier, and record-physical-ABI mutations
+gate: tests/self_hosted/parity/direct_mir/direct_mir_option_record_owner.sh
+falsifier: C/LLVM execution plus forged types, layouts and match bindings of every Option row
 ```
 
 The spelling `Option<OptionStructRuntimeFact>` is easy to misread as nested
@@ -2025,8 +2025,8 @@ structure.
 The logical-record reference owner now repeatedly removes canonical Array and
 Option wrappers before looking up a declaration row. The Option join succeeds
 only when `OptionPayloadTypeOpt` returns a payload that is already present in
-the logical-record fact. The contextual Some/None/IsSome/UnwrapOption owners
-then assign expression identities 56..59. A persisted `Option<Unknown>` row is
+the logical-record fact. Some, None, IsSome and UnwrapOption are then the
+variant expressions every tagged wrapper has. A persisted `Option<Unknown>` row is
 accepted only for None after the expected declaration-keyed Option type is
 known; it never authorizes a carrier or a record identity.
 
@@ -2313,8 +2313,8 @@ falsifier: Bool(readonly record, String, value-result Array<Int>) plus invalid
            carriage/pass and missing layout mutations
 ```
 
-`DirectMirScalarProgramCallableParameterRolePlanFromSignature` walks the
-signature once and requires each formal to be claimed by exactly one of three
+`DirectMirScalarProgramCallableParameterRolePlanFromSignatureWithReferencedEnum`
+walks the signature once and requires each formal to be claimed by exactly one of three
 roles: direct scalar value, declaration-keyed logical-record input, or
 `Array<Int>` value-result. The role predicates consume the existing common
 parameter policy instead of copying resource, pass-shape, or ABI rules. The

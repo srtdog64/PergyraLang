@@ -6,7 +6,6 @@ import "../../../semantic/ast_type_name_canonical_owner.pgy";
 
 func DirectMirScalarProgramReturnExpressionAbiReady(
     text: String, persisted_type: String, expected_type: String,
-    ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact
 ) -> Bool {
     // The capture's raw ABI receipt stays unchanged; this join consumes its
@@ -20,8 +19,7 @@ func DirectMirScalarProgramReturnExpressionAbiReady(
         if row >= 0 { return referenced_enum.payload_flags[row] == 0; }
     }
     return DirectMirScalarProgramOptionAbsenceReturnAbiReady(
-            text, semantic_type, expected_type, logical_record,
-            referenced_enum) ||
+            text, semantic_type, expected_type, referenced_enum) ||
         DirectMirScalarProgramResultReturnAbiReady(
             text, semantic_type, expected_type);
 }

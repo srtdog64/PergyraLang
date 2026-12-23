@@ -1,0 +1,11 @@
+// prints 12
+struct Pair { let left: Int; let right: Int; }
+func Find(k: Int) -> Option<Pair> { if k > 0 { return Some(Pair(k, k * 2)); } return None(); }
+func Sum(own o: Option<Pair>) -> Int {
+    match o {
+        case Some(v): return v.left + v.right;
+        case None: return 0;
+    }
+    return 0;
+}
+func Main() -> Void { let a: Option<Pair> = Find(4); Log(Sum(a)); }

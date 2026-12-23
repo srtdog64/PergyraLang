@@ -48,8 +48,8 @@ func DirectMirScalarCfgProgramAppendTypedExpressionCore(
     let appended: DirectMirScalarProgramExpressionSet =
         DirectMirScalarCfgProgramMatchExpressionFromInstruction(
             admission.facts, instruction, expression_row, global_row,
-            local_offset, index, locals, logical_record,
-            payload_free_enum, referenced_enum, match_case);
+            local_offset, index, locals, payload_free_enum,
+            referenced_enum, match_case);
     if !appended.valid {
         if !failure.present {
             failure = DirectMirScalarProgramExpressionAdmissionFailureAt(

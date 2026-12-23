@@ -1,0 +1,17 @@
+// prints row1|row2
+// leaves 10/2
+struct Row { let name: String; let size: Int; }
+func Find(k: Int) -> Option<Row> { if k > 0 { return Some(Row("row" + ToString(k), k)); } return None(); }
+func Main() -> Void {
+    var o: Option<Row> = None();
+    var k: Int = 0;
+    while k < 3 {
+        if IsSome(o) { Log(UnwrapOption(o).name); }
+        o = Find(k);
+        k = k + 1;
+    }
+    match o {
+        case Some(v): Log(v.name);
+        case None: Log("none");
+    }
+}

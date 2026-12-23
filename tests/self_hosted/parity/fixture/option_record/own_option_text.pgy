@@ -1,0 +1,12 @@
+// prints 4
+// leaves 5/1
+struct Row { let name: String; let size: Int; }
+func Find(k: Int) -> Option<Row> { if k > 0 { return Some(Row("row" + ToString(k), k)); } return None(); }
+func Size(own o: Option<Row>) -> Int {
+    match o {
+        case Some(v): return StringLength(v.name);
+        case None: return 0;
+    }
+    return 0;
+}
+func Main() -> Void { let a: Option<Row> = Find(4); Log(Size(a)); }

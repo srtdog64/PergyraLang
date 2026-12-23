@@ -1,3 +1,4 @@
+// prints 4|-1
 class Tag {
     let name: String;
     let rank: Int;

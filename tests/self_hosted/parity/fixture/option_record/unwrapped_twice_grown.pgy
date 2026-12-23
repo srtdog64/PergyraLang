@@ -1,0 +1,19 @@
+// prints p0+p1+p2|p0+p1+p2+x+y+z
+// leaves 155/12
+struct Book { var pages: Array<String>; var count: Int; }
+func Find(k: Int) -> Option<Book> {
+    if k <= 0 { return None(); }
+    var pages: Array<String> = [];
+    var i: Int = 0;
+    while i < k { ArrayPush(pages, "p" + ToString(i)); i = i + 1; }
+    return Some(Book(pages, k));
+}
+func Main() -> Void {
+    let made: Option<Book> = Find(3);
+    var a: Book = UnwrapOption(made);
+    var b: Book = UnwrapOption(made);
+    ArrayPush(a.pages, "x"); ArrayPush(a.pages, "y"); ArrayPush(a.pages, "z");
+    Log(StringJoin(b.pages, "+"));
+    ArrayPush(b.pages, "w");
+    Log(StringJoin(a.pages, "+"));
+}

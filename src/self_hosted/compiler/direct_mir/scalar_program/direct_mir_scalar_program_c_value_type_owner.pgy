@@ -11,12 +11,6 @@ func DirectMirScalarProgramCValueTypeOrderAdd(
     ref enums: DirectMirScalarProgramReferencedEnumFact, type_name: String,
     inout seen: HashMap<String, Int>, inout order: Array<Int>
 ) -> Void {
-    // An Option of a record is declared with its record.
-    let held: String = DirectMirScalarProgramLogicalRecordOptionPayloadType(records, type_name);
-    if held != "" {
-        DirectMirScalarProgramCValueTypeOrderAdd(records, enums, held, seen, order);
-        return;
-    }
     let record: Int = DirectMirScalarProgramLogicalRecordRow(records, type_name);
     var enum_row: Int = -1;
     if record < 0 { enum_row = DirectMirScalarProgramReferencedEnumRow(enums, type_name); }

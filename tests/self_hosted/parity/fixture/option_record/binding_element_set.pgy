@@ -1,0 +1,20 @@
+// refused direct MIR member path mutation changes storage another holder still names: holder=b other=v in routine Main
+struct Book { var pages: Array<String>; var count: Int; }
+func Find(k: Int) -> Option<Book> {
+    if k <= 0 { return None(); }
+    var pages: Array<String> = [];
+    var i: Int = 0;
+    while i < k { ArrayPush(pages, "p" + ToString(i)); i = i + 1; }
+    return Some(Book(pages, k));
+}
+func Main() -> Void {
+    let made: Option<Book> = Find(3);
+    match made {
+        case Some(v):
+            var b: Book = v;
+            ArraySet(b.pages, 0, "new");
+            Log(b.pages[0]);
+        case None: Log("none");
+    }
+    Log(StringJoin(UnwrapOption(made).pages, ","));
+}

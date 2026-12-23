@@ -1,0 +1,18 @@
+// prints 4|4|-1|p3
+// leaves 44/5
+struct Book { let pages: Array<String>; let count: Int; }
+func Find(k: Int) -> Option<Book> {
+    if k <= 0 { return None(); }
+    var pages: Array<String> = [];
+    var i: Int = 0;
+    while i < k { ArrayPush(pages, "p" + ToString(i)); i = i + 1; }
+    return Some(Book(pages, k));
+}
+func Count(o: Option<Book>) -> Int {
+    match o {
+        case Some(v): return ArrayLength(v.pages);
+        case None: return 0 - 1;
+    }
+    return 0;
+}
+func Main() -> Void { let a: Option<Book> = Find(4); Log(Count(a)); Log(Count(a)); Log(Count(Find(0))); Log(UnwrapOption(a).pages[3]); }

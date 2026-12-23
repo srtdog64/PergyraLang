@@ -1,16 +1,13 @@
 // C projection dispatch for the admitted scalar-program match families.
 
 import "direct_mir_scalar_program_payload_enum_target_expression_owner.pgy";
-import "direct_mir_scalar_program_option_logical_record_match_owner.pgy";
 import "direct_mir_scalar_program_tagged_wrapper_expression_owner.pgy";
 
 func DirectMirScalarProgramCMatchExpressionAt(
     ref expressions: DirectMirScalarProgramExpressionSet,
     node: Int, left: String, right: String, arguments: Array<String>,
-    ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact
 ) -> Option<String> {
-    let record_match: Option<String> = DirectMirScalarProgramCOptionLogicalRecordMatchAt(expressions, node, left); if IsSome(record_match) { return record_match; }
     let tagged: Option<String> = DirectMirScalarProgramCTaggedVariantAt(expressions, node, left, right, referenced_enum);
     if IsSome(tagged) { return tagged; }
     return DirectMirScalarProgramCPayloadEnumExpressionAt(

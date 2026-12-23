@@ -21,7 +21,6 @@ func DirectMirScalarProgramCLogicalRecordFieldType(
     if type_name == CompilerAbiLayoutFloatTypeName() { return CompilerAbiLayoutFloatCValueType(); }
     if type_name == CompilerAbiLayoutDoubleTypeName() { return CompilerAbiLayoutDoubleCValueType(); }
     if type_name == CompilerAbiLayoutStringTypeName() { return CompilerAbiLayoutStringCValueType(); }
-    if DirectMirScalarProgramLogicalRecordOptionTypeReady(fact, type_name) { return DirectMirScalarProgramCLogicalRecordOptionTypeName(fact, type_name); }
     if type_name == CompilerAbiLayoutArrayIntTypeName() { return CompilerAbiLayoutArrayIntCValueType(); }
     if type_name == CompilerAbiLayoutArrayBoolTypeName() { return CompilerAbiLayoutArrayBoolCValueType(); }
     if type_name == CompilerAbiLayoutArrayStringTypeName() { return CompilerAbiLayoutArrayStringCValueType(); }
@@ -60,7 +59,7 @@ func DirectMirScalarProgramCLogicalRecordReceiptAssertions(
     return output;
 }
 
-// The struct of record `row`, its layout checks and its Option.
+// The struct of record `row` and its layout checks.
 func DirectMirScalarProgramCLogicalRecordDeclaration(
     ref fact: DirectMirScalarProgramLogicalRecordFact, row: Int,
     ref target: CompilerTargetProjectionFact
@@ -82,6 +81,5 @@ func DirectMirScalarProgramCLogicalRecordDeclaration(
     }
     // C has no struct without members.
     if ordinal == 0 { output = output + " char pgy_empty;"; }
-    return output + " } ${projection.c_type_name};\n" + DirectMirScalarProgramCLogicalRecordReceiptAssertions(fact, row) +
-        DirectMirScalarProgramCLogicalRecordOptionDeclaration(fact, row, projection.c_type_name);
+    return output + " } ${projection.c_type_name};\n" + DirectMirScalarProgramCLogicalRecordReceiptAssertions(fact, row);
 }

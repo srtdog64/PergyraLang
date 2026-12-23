@@ -40,9 +40,7 @@ func DirectMirScalarProgramCallableParameterRolePlanFromSignatureWithReferencedE
                 signature, ordinal);
         let callable_function_value: Bool = DirectMirScalarProgramCallableFunctionParameterReady(signature, ordinal);
         let logical_record_input: Bool = DirectMirScalarProgramLogicalRecordParameterReady(
-                signature, ordinal, logical_record) ||
-            DirectMirScalarProgramLogicalRecordOptionParameterReady(
-                signature, ordinal, logical_record);
+            signature, ordinal, logical_record);
         let logical_record_value_result: Bool =
             DirectMirScalarProgramLogicalRecordValueResultParameterReady(
                 signature, ordinal, logical_record);
@@ -151,18 +149,3 @@ func DirectMirScalarProgramCallableParameterRolePlanFromSignatureWithReferencedE
     }
     return plan;
 }
-func DirectMirScalarProgramCallableParameterRolePlanFromSignature(
-    ref signature: DirectMirRoutineSignatureFact,
-    ref logical_record: DirectMirScalarProgramLogicalRecordFact,
-    ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact
-) -> DirectMirScalarProgramCallableParameterRolePlan {
-    let referenced_enum: DirectMirScalarProgramReferencedEnumFact =
-        DirectMirScalarProgramReferencedEnumFactCanonicalEmpty();
-    let opaque_readonly_zones:
-        DirectMirScalarProgramOpaqueReadonlyZoneFact =
-            DirectMirScalarProgramOpaqueReadonlyZoneFactEmpty();
-    return DirectMirScalarProgramCallableParameterRolePlanFromSignatureWithReferencedEnum(
-        signature, logical_record, payload_free_enum, referenced_enum,
-        opaque_readonly_zones);
-}
-

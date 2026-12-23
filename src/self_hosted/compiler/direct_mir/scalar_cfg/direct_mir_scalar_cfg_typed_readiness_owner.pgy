@@ -138,7 +138,6 @@ func DirectMirScalarCfgTypedPlanFailure(
                 DirectMirScalarProgramLogicalRecordTypeReady(
                     plan.program.logical_record, type_name) ||
                 DirectMirScalarProgramLogicalRecordArrayTypeReady(plan.program.logical_record, type_name) ||
-                DirectMirScalarProgramLogicalRecordOptionTypeReady(plan.program.logical_record, type_name) ||
                 DirectMirScalarProgramReferencedEnumValueTypeReady(
                     type_name, plan.program.logical_record,
                     plan.program.referenced_enum) ||

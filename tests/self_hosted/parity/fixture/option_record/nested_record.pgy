@@ -1,0 +1,18 @@
+// prints row2shelf|empty|row2
+// leaves 5/1
+struct Row { let name: String; let size: Int; }
+func Find(k: Int) -> Option<Row> { if k > 0 { return Some(Row("row" + ToString(k), k)); } return None(); }
+struct Shelf { let top: Option<Row>; let label: String; }
+func Main() -> Void {
+    let s: Shelf = Shelf(Find(2), "shelf");
+    match s.top {
+        case Some(v): Log(v.name + s.label);
+        case None: Log("none");
+    }
+    let e: Shelf = Shelf(None(), "empty");
+    match e.top {
+        case Some(v): Log(v.name);
+        case None: Log(e.label);
+    }
+    Log(UnwrapOption(s.top).name);
+}

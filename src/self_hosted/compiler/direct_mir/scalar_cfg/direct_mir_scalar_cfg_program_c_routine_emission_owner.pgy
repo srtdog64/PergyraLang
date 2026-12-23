@@ -20,7 +20,6 @@ import "../scalar_program/direct_mir_scalar_program_c_array_bool_materialization
 import "../scalar_program/direct_mir_scalar_program_c_array_bool_value_result_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_array_string_value_result_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_logical_record_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_c_logical_record_option_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_payload_enum_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_logical_record_value_result_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_logical_record_array_value_result_owner.pgy";

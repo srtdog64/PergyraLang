@@ -1,0 +1,16 @@
+// prints none,row1,row2,row3
+// leaves 15/3
+struct Row { let name: String; let size: Int; }
+func Find(k: Int) -> Option<Row> { if k > 0 { return Some(Row("row" + ToString(k), k)); } return None(); }
+func Main() -> Void {
+    var rows: Array<String> = [];
+    var k: Int = 0;
+    while k < 4 {
+        match Find(k) {
+            case Some(v): ArrayPush(rows, v.name);
+            case None: ArrayPush(rows, "none");
+        }
+        k = k + 1;
+    }
+    Log(StringJoin(rows, ","));
+}

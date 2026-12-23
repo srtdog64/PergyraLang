@@ -1,0 +1,5 @@
+// prints 6|false
+struct Pair { let left: Int; let right: Int; }
+func Find(k: Int) -> Option<Pair> { if k > 0 { return Some(Pair(k, k * 2)); } return None(); }
+func Next(k: Int) -> Option<Pair> { let a: Pair = Find(k)?; return Some(Pair(a.right, a.left)); }
+func Main() -> Void { Log(UnwrapOption(Next(3)).left); Log(IsSome(Next(0))); }

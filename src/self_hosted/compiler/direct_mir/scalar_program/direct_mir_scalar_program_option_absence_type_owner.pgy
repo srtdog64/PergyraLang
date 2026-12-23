@@ -4,21 +4,13 @@ import "direct_mir_scalar_program_expression_kind_fact_owner.pgy";
 import "direct_mir_scalar_program_payload_enum_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_payload_enum_option_type_owner.pgy";
 import "../../abi_layout_row_owner.pgy";
-import "direct_mir_scalar_program_logical_record_fact_owner.pgy";
 
 func DirectMirScalarProgramOptionAbsenceExpressionKind(
     text: String, expected_type: String,
-    ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact
 ) -> DirectMirScalarProgramExpressionKindFact {
     if text != "None" {
         return DirectMirScalarProgramExpressionKindFactInvalid();
-    }
-    if DirectMirScalarProgramLogicalRecordOptionTypeReady(
-            logical_record, expected_type) {
-        return DirectMirScalarProgramExpressionKindFact(
-            true, DirectMirScalarProgramExprNoneLogicalRecord(),
-            expected_type, "");
     }
     if IsOptionType(expected_type) && DirectMirScalarProgramPayloadEnumTypeReady(referenced_enum, expected_type) {
         return DirectMirScalarProgramExpressionKindFact(

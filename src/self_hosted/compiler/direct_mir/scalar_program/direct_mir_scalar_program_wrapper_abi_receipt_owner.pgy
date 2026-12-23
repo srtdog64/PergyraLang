@@ -1,8 +1,11 @@
 // A value of a wrapper type with a compiler ABI row carries that row wherever
 // it crosses a routine or an instruction. The program declares the type from
-// the same row, so any other row names a layout nothing here has.
+// the same row, so any other row names a layout nothing here has. A wrapper
+// without a compiler row carries either no layout field at all or a whole row
+// that names it.
 import "../direct_mir_canonical_abi_row_owner.pgy";
 import "direct_mir_scalar_program_tagged_wrapper_layout_owner.pgy";
+import "../../../semantic/wrapper_type_owner.pgy";
 
 func DirectMirScalarProgramWrapperParameterRowsReady(ref parameters: DirectMirRoutineParameterSetFact) -> Bool {
     var ordinal: Int = 0;
@@ -21,9 +24,11 @@ func DirectMirScalarProgramWrapperParameterRowsReady(ref parameters: DirectMirRo
 func DirectMirScalarProgramWrapperInstructionRowReady(
     json: String, json_extent: Int, ref capture: MirRoutineInstructionScalarCapture
 ) -> Bool {
-    if !DirectMirScalarProgramWrapperRowed(capture.abi_type_name) { return true; }
+    let rowed: Bool = DirectMirScalarProgramWrapperRowed(capture.abi_type_name);
+    if !rowed && !IsOptionType(capture.abi_type_name) && !IsResultType(capture.abi_type_name) { return true; }
+    if !rowed && DirectMirInstructionPhysicalAbiFieldsAbsent(json, json_extent, capture) { return true; }
     let admitted: Option<MirAbiLayoutRowCapture> = DirectMirInstructionAbiRow(json, json_extent, capture);
-    if !IsSome(admitted) { return false; }
+    if !rowed || !IsSome(admitted) { return IsSome(admitted); }
     let row: MirAbiLayoutRowCapture = UnwrapOption(admitted);
     let canonical: MirAbiLayoutRowCapture = DirectMirCanonicalAbiRow(capture.abi_type_name);
     return DirectMirAbiRowIdentityText(row) == DirectMirAbiRowIdentityText(canonical);

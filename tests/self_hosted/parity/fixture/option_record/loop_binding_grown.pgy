@@ -1,0 +1,24 @@
+// prints 3|3|3
+// leaves 152/12
+struct Book { var pages: Array<String>; var count: Int; }
+func Find(k: Int) -> Option<Book> {
+    if k <= 0 { return None(); }
+    var pages: Array<String> = [];
+    var i: Int = 0;
+    while i < k { ArrayPush(pages, "p" + ToString(i)); i = i + 1; }
+    return Some(Book(pages, k));
+}
+func Main() -> Void {
+    let made: Option<Book> = Find(2);
+    var k: Int = 0;
+    while k < 3 {
+        match made {
+            case Some(v):
+                var b: Book = v;
+                ArrayPush(b.pages, "x");
+                Log(ArrayLength(b.pages));
+            case None: Log("none");
+        }
+        k = k + 1;
+    }
+}

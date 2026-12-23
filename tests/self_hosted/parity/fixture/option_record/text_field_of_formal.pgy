@@ -1,0 +1,12 @@
+// prints row4|row4|none|row4
+// leaves 5/1
+struct Row { let name: String; let size: Int; }
+func Find(k: Int) -> Option<Row> { if k > 0 { return Some(Row("row" + ToString(k), k)); } return None(); }
+func Name(o: Option<Row>) -> String {
+    match o {
+        case Some(v): return v.name;
+        case None: return "none";
+    }
+    return "end";
+}
+func Main() -> Void { let a: Option<Row> = Find(4); Log(Name(a)); Log(Name(a)); Log(Name(Find(0))); Log(UnwrapOption(a).name); }

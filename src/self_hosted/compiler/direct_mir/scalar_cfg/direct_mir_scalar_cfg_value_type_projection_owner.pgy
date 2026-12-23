@@ -19,7 +19,6 @@ func DirectMirScalarCfgValueTypeFamilyReady(type_name: String,
         DirectMirIdentityCellRow(logical_record.identity_cells, type_name) >= 0 ||
         DirectMirScalarProgramLogicalRecordTypeReady(logical_record, type_name) ||
         DirectMirScalarProgramLogicalRecordArrayTypeReady(logical_record, type_name) ||
-        DirectMirScalarProgramLogicalRecordOptionTypeReady(logical_record, type_name) ||
         DirectMirScalarProgramReferencedEnumValueTypeReady(
             type_name, logical_record, referenced_enum) ||
         DirectMirScalarProgramResourceSlotTypeReady(type_name) || DirectMirScalarProgramTaskHandleTypeReady(type_name);
@@ -38,11 +37,11 @@ func DirectMirScalarCfgValueTypeProject(type_name: String,
 // The admitted SSA type supplies the concrete payload of that same local.
 func DirectMirScalarCfgSourceLocalTypeMatchesAdmitted(
     source_type: String, resolved_type: String,
-    ref logical_record: DirectMirScalarProgramLogicalRecordFact
+    ref referenced_enum: DirectMirScalarProgramReferencedEnumFact
 ) -> Bool {
     return DirectMirScalarCfgSourceLocalTypeMatchesResolved(source_type, resolved_type) ||
-        (source_type == "Option<Unknown>" &&
-         DirectMirScalarProgramLogicalRecordOptionTypeReady(logical_record, resolved_type));
+        (source_type == "Option<Unknown>" && IsOptionType(resolved_type) &&
+         DirectMirScalarProgramPayloadEnumTypeReady(referenced_enum, resolved_type));
 }
 
 func DirectMirScalarCfgDeclaredValueTypeProject(ref index: MirRoutineFactIndex,
@@ -62,7 +61,7 @@ func DirectMirScalarCfgDeclaredValueTypeProject(ref index: MirRoutineFactIndex,
         if binding > 0 && local_ref == Concat("declaration:", Concat(ToString(binding), ":0")) {
             if found != "" { return ""; }
             if !DirectMirScalarCfgSourceLocalTypeMatchesAdmitted(
-                    index.source_local_types[row], resolved, logical_record) { return ""; }
+                    index.source_local_types[row], resolved, referenced_enum) { return ""; }
             found = resolved;
         }
         row = row + 1;
