@@ -1,0 +1,13 @@
+// prints 30|10|a
+class Account {
+    var balance: Int;
+    let name: String;
+    func After(self, by: Int) -> Int { balance += by; balance *= 2; return balance; }
+    func Named(self) -> String { return name; }
+}
+func Main() -> Void {
+    let a: Account = Account(10, "a");
+    Log(a.After(5));
+    Log(a.balance);
+    Log(a.Named());
+}

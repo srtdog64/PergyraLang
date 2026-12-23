@@ -1,0 +1,7 @@
+// prints 408|510|5
+vessel Point { x: Int; y: Int; }
+subject Walker {
+    var at: Point;
+    func Step(self, by: Int) -> Int { at.x += by; self.at.y += by * 2; return at.x * 100 + at.y; }
+}
+func Main() -> Void { let w = Walker(Point(1, 2)); Log(w.Step(3)); Log(w.Step(1)); Log(w.at.x); }

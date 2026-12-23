@@ -1,0 +1,9 @@
+// prints 4|8|6
+subject Reader { var count: Int; }
+zone Page { subject slot reader: Reader }
+world Library {
+    zone page: Page
+    shared seen: Int = 0
+    func View(self, by: Int) -> Int { self.page.reader.count += by; seen += 1; return self.page.reader.count + seen; }
+}
+func Main() -> Void { let w = Library(Page(Reader(1))); Log(w.View(2)); Log(w.View(3)); Log(w.page.reader.count); }

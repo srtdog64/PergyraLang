@@ -1,0 +1,3 @@
+// prints marker|marker
+subject Marker { func Name(self) -> String { return "marker"; } }
+func Main() -> Void { let m: Marker = Marker(); Log(m.Name()); Log(Marker().Name()); }

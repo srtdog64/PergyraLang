@@ -1,0 +1,4 @@
+// prints 12|13
+subject Meter { var count: Int; }
+func Bump(m: Meter, by: Int) -> Void { m.count += by; }
+func Main() -> Void { let m = Meter(3); Bump(m, 4); Bump(m, 5); Log(m.count); m.count += 1; Log(m.count); }

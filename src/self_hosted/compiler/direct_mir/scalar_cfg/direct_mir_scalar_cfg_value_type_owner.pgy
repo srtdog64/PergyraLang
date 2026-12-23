@@ -59,10 +59,7 @@ func DirectMirScalarCfgValueTypePlanFromOwnersWithReferencedEnum(ref index: MirR
                 return DirectMirScalarCfgValueTypePlanRejected(
                     "parameter-projection", local_name, parameters.type_names[parameter_ordinal]);
             }
-            // Identity receivers do not have an SSA entry value.
-            if parameters.carriages[parameter_ordinal] != "mutable-identity" {
-                entry_value = Concat(local_name, ".0");
-            }
+            entry_value = Concat(local_name, ".0");
         }
         var type_name: String = "";
         // A destructure local's synthetic value has no MIR definition row.

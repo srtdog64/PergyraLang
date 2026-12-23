@@ -1,0 +1,3 @@
+// prints 8|13|3
+subject Book { var n: Int; func Sum(self, ref xs: Array<Int>) -> Int { var t: Int = n; for x in xs { t = t + x; } return t; } func Grow(self, inout xs: Array<Int>) -> Void { ArrayPush(xs, n); } }
+func Main() -> Void { let b: Book = Book(5); var xs: Array<Int> = [1, 2]; Log(b.Sum(xs)); b.Grow(xs); Log(b.Sum(xs)); Log(ArrayLength(xs)); }

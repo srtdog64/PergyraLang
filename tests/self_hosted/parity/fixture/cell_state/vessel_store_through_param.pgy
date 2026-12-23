@@ -1,0 +1,8 @@
+// prints 14|20
+vessel Hp { var now: Int; var top: Int; }
+subject Player { var name: String; var hp: Hp; }
+func Heal(p: Player, n: Int) -> Void { p.hp.now = p.hp.now + n; if p.hp.now > p.hp.top { p.hp.now = p.hp.top; } }
+func Main() -> Void {
+    let p: Player = Player("a", Hp(10, 20));
+    Heal(p, 4); Log(p.hp.now); Heal(p, 9); Log(p.hp.now);
+}

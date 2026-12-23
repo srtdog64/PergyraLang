@@ -1,0 +1,15 @@
+// prints 42|40|2
+subject Meter {
+    var count: Int;
+    var odd: Int;
+    func Run(self, n: Int) -> Int {
+        var i: Int = 0;
+        while i < n {
+            count += i;
+            if i % 2 == 1 { odd += 1; } else { count += 10; }
+            i += 1;
+        }
+        return count + odd;
+    }
+}
+func Main() -> Void { let m = Meter(0, 0); Log(m.Run(5)); Log(m.count); Log(m.odd); }

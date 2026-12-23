@@ -1,0 +1,8 @@
+// prints 42
+subject Worker {
+    action Go(self, n: Int) -> Int { return n * 2; }
+}
+func Main() -> Void {
+    let w: Worker = Worker();
+    Log(w.Go(21));
+}

@@ -1,0 +1,4 @@
+// prints 22|203|1
+subject Pair { var a: Int; var b: Int; }
+func Pick(p: Pair, up: Bool) -> Int { if up { p.a = p.a + 1; } else { p.b = p.b + 1; } p.a = p.a * 10; return p.a + p.b; }
+func Main() -> Void { let p: Pair = Pair(1, 2); Log(Pick(p, true)); Log(Pick(p, false)); if p.a > 5 { p.a = 1; } else { p.a = 2; } Log(p.a); }

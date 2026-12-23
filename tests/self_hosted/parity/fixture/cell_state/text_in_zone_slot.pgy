@@ -1,0 +1,5 @@
+// prints r5|r6|r6
+// leaves 6/2
+subject Tag { var text: String; }
+zone Room { subject slot tag: Tag; func Rename(self, n: Int) -> Void { let w: String = "r" + ToString(n); tag.text = w; } func Name(self) -> String { return tag.text; } }
+func Main() -> Void { let r: Room = Room(Tag("x")); r.Rename(5); Log(r.Name()); r.Rename(6); Log(r.tag.text); Log(r.Name()); }

@@ -1,0 +1,3 @@
+// prints 7|a15|a1
+subject Book { var n: Int; func Take(self, own xs: Array<Int>) -> Int { return ArrayLength(xs) + n; } func Text(self, ref s: String) -> String { return s + ToString(n); } }
+func Main() -> Void { let b: Book = Book(5); let xs: Array<Int> = [1, 2]; Log(b.Take(xs)); let s: String = "a" + ToString(1); Log(b.Text(s)); Log(s); }

@@ -1,0 +1,10 @@
+// prints 9|11
+vessel Hp { var current: Int; }
+subject Player { vessel health: Hp; func Set(self, n: Int) -> Void { self.health.current = n; } }
+func Main() -> Void {
+    let hero = Player(Hp(5));
+    hero.Set(9);
+    Log(hero.health.current);
+    hero.health.current = 11;
+    Log(hero.health.current);
+}

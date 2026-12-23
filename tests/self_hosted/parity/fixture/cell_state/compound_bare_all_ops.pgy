@@ -1,0 +1,14 @@
+// prints 6|6|4|a
+subject Meter {
+    var count: Int;
+    var label: String;
+    func Run(self, by: Int) -> Int {
+        count += by;
+        count *= 3;
+        count -= 1;
+        count /= 2;
+        count %= 7;
+        return count;
+    }
+}
+func Main() -> Void { let m = Meter(4, "a"); Log(m.Run(5)); Log(m.count); Log(m.Run(2)); Log(m.label); }

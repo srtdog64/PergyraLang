@@ -1,0 +1,17 @@
+// prints 9|m
+subject Meter { var count: Int; var name: String; }
+func Bump(m: Meter, by: Int) -> Void {
+    var turn: Int = 0;
+    while turn < by {
+        if turn % 2 == 0 { m.count += turn; } else { m.count -= 1; }
+        turn = turn + 1;
+    }
+}
+func Main() -> Void {
+    let m = Meter(3, "m");
+    Bump(m, 4);
+    m.count *= 3;
+    Bump(m, 1);
+    Log(m.count);
+    Log(m.name);
+}

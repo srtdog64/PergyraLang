@@ -1,0 +1,10 @@
+// prints 9|-3|sum!|false|5|sum
+// leaves 5/1
+zone Tally {
+    shared total: Int = 5
+    shared low: Int = -3
+    shared label: String = "sum"
+    shared on: Bool = true
+    func Add(self, n: Int) -> Void { total = total + n; on = !on; label = label + "!"; }
+}
+func Main() -> Void { let t: Tally = Tally(); t.Add(4); Log(t.total); Log(t.low); Log(t.label); Log(t.on); let u: Tally = Tally(); Log(u.total); Log(u.label); }

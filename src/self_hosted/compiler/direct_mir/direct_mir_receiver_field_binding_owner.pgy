@@ -125,6 +125,30 @@ func DirectMirReceiverFieldLeafFromOwners(
     return DirectMirReceiverFieldLeaf(true, kind, member, field_type, count);
 }
 
+// The uses a compound store lists for the receiver field it updates: the
+// field's entry value, then its latest version when an earlier store wrote
+// one. Its target lane reads none of them. 0 when the definition updates no
+// receiver field.
+func DirectMirReceiverFieldOwnUseCount(
+    ref signature: DirectMirRoutineSignatureFact,
+    ref record: DirectMirScalarProgramLogicalRecordFact, ref index: MirRoutineFactIndex,
+    ref uses: MirRoutineInstructionUseFacts, global_row: Int, local_instruction: Int,
+    ref value_names: Array<String>
+) -> Int {
+    let name: String = index.instruction_facts.arg0s[local_instruction];
+    if (DirectMirReceiverFieldOrdinal(signature, record.identity_cells, name) < 0 &&
+         DirectMirReceiverRecordFieldOrdinal(signature, record, name) < 0) ||
+        !MirSsaNameMatches(index.instruction_facts.results[local_instruction], name, false) { return 0; }
+    var count: Int = 0;
+    while count < 2 && count < MirRoutineInstructionUseCountAtGlobal(uses, global_row) {
+        let version: Option<String> = MirRoutineInstructionUseAtGlobal(uses, global_row, count);
+        if !IsSome(version) || !MirSsaNameMatches(UnwrapOption(version), name, count == 0) ||
+            DirectMirScalarCfgGraphValueRow(value_names, UnwrapOption(version)) >= 0 { break; }
+        count = count + 1;
+    }
+    return count;
+}
+
 // A phi joining an owner-field variable joins nothing: every definition
 // already stored into the receiver. Its result and incoming values are
 // all versions of one receiver field and none of them has a value row.

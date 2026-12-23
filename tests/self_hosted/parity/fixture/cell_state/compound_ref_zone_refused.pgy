@@ -1,0 +1,5 @@
+// unproduced immutable_field_write
+subject Reader { var count: Int; }
+zone Page { subject slot reader: Reader }
+func Bump(ref page: Page) -> Void { page.reader.count += 1; }
+func Main() -> Void { let page = Page(Reader(1)); Bump(page); Log(page.reader.count); }

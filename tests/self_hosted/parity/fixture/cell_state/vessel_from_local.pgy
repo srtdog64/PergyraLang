@@ -1,0 +1,10 @@
+// prints 100|7
+vessel HealthState { var current: Int; let max: Int; }
+subject Player { let name: String; vessel health: HealthState; }
+func Main() -> Void {
+    let hp = HealthState(100, 100);
+    let hero = Player("Hero", hp);
+    hp.current = 7;
+    Log(hero.health.current);
+    Log(hp.current);
+}

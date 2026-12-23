@@ -1,0 +1,12 @@
+// prints 105
+subject Meter { var count: Int; var name: String; }
+func Main() -> Void {
+    let m = Meter(3, "m");
+    var turn: Int = 0;
+    while turn < 4 {
+        if turn == 2 { m.count = 100; }
+        m.count += turn;
+        turn = turn + 1;
+    }
+    Log(m.count);
+}

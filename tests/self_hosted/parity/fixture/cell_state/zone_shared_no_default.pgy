@@ -1,0 +1,4 @@
+// refused direct MIR scalar CFG program expression admission is invalid: stage=cell-operand node=6
+subject Buyer { var hp: Int; }
+zone Shop { subject slot buyer: Buyer; shared total: Int; func Add(self, n: Int) -> Int { total = total + n; return total; } }
+func Main() -> Void { let s: Shop = Shop(Buyer(20)); Log(s.Add(2)); Log(s.Add(3)); }

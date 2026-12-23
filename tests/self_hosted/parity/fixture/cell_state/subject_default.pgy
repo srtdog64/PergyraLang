@@ -1,0 +1,3 @@
+// prints 6|q
+subject Player { var hp: Int = 4; var name: String = "p"; }
+func Main() -> Void { let p: Player = Player(6, "q"); Log(p.hp); Log(p.name); }

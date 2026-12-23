@@ -1,0 +1,4 @@
+// prints 3|7|d
+struct Point { x: Int = 4; y: Int = 5; }
+class Card { let n: Int = 3; let t: String = "c"; }
+func Main() -> Void { let p: Point = Point(1, 2); Log(p.x + p.y); let c: Card = Card(7, "d"); Log(c.n); Log(c.t); }

@@ -139,6 +139,11 @@ func DirectMirIdentityCellLifetimeReady(ref plan: DirectMirScalarCfgGraphPlan) -
                 continue;
             }
             if DirectMirIdentityCellPhiReady(plan, operation) { operation = operation + 1; continue; }
+            // It updates a scalar field in place; its own readiness checks the place.
+            if MirCompoundAssignmentPlanOperation(plan.operation_kinds[operation]) > 0 {
+                operation = operation + 1;
+                continue;
+            }
             if plan.operation_kinds[operation] != DirectMirScalarCfgOpExpressionDefinition() { return false; }
             let expression: Int = plan.program.operation_expression_rows[operation];
             if expression < 0 || expression >= ArrayLength(plan.program.expressions.graph_roots) { return false; }

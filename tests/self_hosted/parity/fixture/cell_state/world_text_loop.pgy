@@ -1,0 +1,20 @@
+// prints 012345678910111213141516171819|20
+// leaves 285/20
+world W {
+    shared text: String = ""
+    shared count: Int = 0
+    func Add(self, n: Int) -> Void {
+        text = text + ToString(n);
+        count = count + 1;
+    }
+}
+func Main() -> Void {
+    let w = W("", 0);
+    var i: Int = 0;
+    while i < 20 {
+        w.Add(i);
+        i = i + 1;
+    }
+    Log(w.text);
+    Log(w.count);
+}

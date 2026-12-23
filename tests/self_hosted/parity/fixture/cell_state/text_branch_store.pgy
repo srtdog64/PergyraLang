@@ -1,0 +1,5 @@
+// prints lit|w5
+// leaves 3/1
+subject Tag { var text: String; }
+func Fill(t: Tag, n: Int) -> Void { var w: String = "lit"; if n > 2 { w = "w" + ToString(n); } t.text = w; }
+func Main() -> Void { let t: Tag = Tag("b"); Fill(t, 1); Log(t.text); Fill(t, 5); Log(t.text); }

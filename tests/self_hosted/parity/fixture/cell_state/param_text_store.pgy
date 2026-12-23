@@ -1,0 +1,9 @@
+// prints ab1|ab1c|4|endb1
+// leaves 18/4
+subject Tag { var text: String; var n: Int; }
+func Mark(tag: Tag, by: String) -> Void { tag.text = tag.text + by; tag.n = StringLength(tag.text); }
+func Main() -> Void {
+    let t: Tag = Tag("a", 1);
+    let word: String = "b" + ToString(t.n);
+    Mark(t, word); Log(t.text); Mark(t, "c"); Log(t.text); Log(t.n); t.text = "end" + word; Log(t.text);
+}

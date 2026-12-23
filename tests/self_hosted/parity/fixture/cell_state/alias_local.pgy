@@ -1,0 +1,8 @@
+// unproduced subject_value_copy
+subject Fighter { var hp: Int; }
+func Main() -> Void {
+    let a = Fighter(100);
+    let b = a;
+    a.hp = 5;
+    Log(b.hp);
+}

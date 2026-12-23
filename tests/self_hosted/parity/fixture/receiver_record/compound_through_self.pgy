@@ -1,0 +1,10 @@
+// prints 11|10
+class Account {
+    var balance: Int;
+    func AfterSelf(self, by: Int) -> Int { self.balance += by; return self.balance; }
+}
+func Main() -> Void {
+    let a: Account = Account(10);
+    Log(a.AfterSelf(1));
+    Log(a.balance);
+}

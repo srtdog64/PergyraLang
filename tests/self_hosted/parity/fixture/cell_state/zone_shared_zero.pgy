@@ -1,0 +1,14 @@
+// prints total=7 heated=0
+zone Tally {
+    shared total: Int = 0
+    shared heated: Int = 0
+    func Add(self, n: Int) -> Void { self.total = self.total + n * 2; }
+    func Plain(self, n: Int) -> Void { total = total + n; }
+    func Report(self) -> String { return "total=" + ToString(total) + " heated=" + ToString(heated); }
+}
+func Main() -> Void {
+    let t = Tally();
+    t.Add(3);
+    t.Plain(1);
+    Log(t.Report());
+}

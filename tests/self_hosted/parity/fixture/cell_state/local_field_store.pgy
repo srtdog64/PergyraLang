@@ -1,0 +1,12 @@
+// prints 99|3|24
+subject Fighter { var hp: Int; }
+func Main() -> Void {
+    let a = Fighter(100);
+    a.hp = a.hp - 1;
+    Log(a.hp);
+    if a.hp > 10 { a.hp = 3; }
+    Log(a.hp);
+    var i: Int = 0;
+    while i < 3 { a.hp = a.hp * 2; i = i + 1; }
+    Log(a.hp);
+}

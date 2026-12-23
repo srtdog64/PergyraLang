@@ -1,0 +1,4 @@
+// prints h1|h2|h2
+// leaves 6/2
+world Hall { shared label: String; func Set(self, n: Int) -> Void { let w: String = "h" + ToString(n); label = w; } func Get(self) -> String { return label; } }
+func Main() -> Void { let h: Hall = Hall("s"); h.Set(1); let a: String = h.Get(); h.Set(2); Log(a); Log(h.Get()); Log(h.label); }

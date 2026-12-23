@@ -1,0 +1,8 @@
+// prints 8|6
+subject Pair { var a: Int; var b: Int; }
+func Main() -> Void {
+    let p: Pair = Pair(1, 2);
+    var i: Int = 0;
+    while i < 3 { p.a = p.b + i; if i == 1 { p.b = p.a * 2; } i = i + 1; }
+    Log(p.a); Log(p.b);
+}

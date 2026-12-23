@@ -1,0 +1,8 @@
+// prints s0|5|s1|6|s2|7
+// leaves 9/3
+zone Tally {
+    shared total: Int = 5
+    shared label: String = "s"
+    func Add(self, n: Int) -> Void { total = total + n; label = label + ToString(n); }
+}
+func Main() -> Void { var i: Int = 0; while i < 3 { let t: Tally = Tally(); t.Add(i); Log(t.label); Log(t.total); i = i + 1; } }

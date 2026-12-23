@@ -1,0 +1,11 @@
+// prints 1|2|3
+subject Fighter { var hp: Int; action Up(self) -> Void { hp = hp + 1; } }
+func Main() -> Void {
+    var i: Int = 0;
+    while i < 3 {
+        let a = Fighter(i);
+        a.Up();
+        Log(a.hp);
+        i = i + 1;
+    }
+}

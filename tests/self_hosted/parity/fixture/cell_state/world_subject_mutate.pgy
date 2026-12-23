@@ -1,0 +1,17 @@
+// prints 5|5|7|5|5
+subject Buyer { var hp: Int; action Promote(self) -> Void { hp = hp + 2; } }
+zone CartZone { subject slot buyer: Buyer }
+world TwoZoneWorld {
+    zone cart: CartZone
+    zone other: CartZone
+    func Poke(self) -> Void { cart.buyer.Promote(); }
+    func Report(self) -> Void { Log(cart.buyer.hp); Log(other.buyer.hp); }
+}
+func Main() -> Void {
+    let sb = Buyer(5);
+    let w = TwoZoneWorld(CartZone(Clone(sb)), CartZone(Clone(sb)));
+    w.Report();
+    w.Poke();
+    w.Report();
+    Log(sb.hp);
+}

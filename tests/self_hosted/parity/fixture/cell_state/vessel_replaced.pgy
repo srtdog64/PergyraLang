@@ -1,0 +1,7 @@
+// prints 99|7
+vessel Hp { var now: Int; }
+subject Player { var name: String; var hp: Hp; func Reset(self) -> Void { hp = Hp(99); } }
+func Main() -> Void {
+    let p: Player = Player("a", Hp(10));
+    p.Reset(); Log(p.hp.now); p.hp = Hp(7); Log(p.hp.now);
+}

@@ -1,0 +1,5 @@
+// prints 51|42
+subject Buyer { var hp: Int; func Hp(self) -> Int { return hp; } func Pay(self, n: Int) -> Void { hp = hp - n; } }
+zone Shop { subject slot buyer: Buyer; func Sell(self, n: Int) -> Int { buyer.Pay(n); return buyer.Hp() + buyer.hp; } }
+world Town { zone shop: Shop; func Trade(self) -> Int { return shop.Sell(3) + shop.buyer.Hp(); } }
+func Main() -> Void { let t: Town = Town(Shop(Buyer(20))); Log(t.Trade()); Log(t.Trade()); }

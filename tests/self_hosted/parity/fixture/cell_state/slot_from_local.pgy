@@ -1,0 +1,10 @@
+// unproduced zone_subject_embedding_copy
+subject Buyer { var hp: Int; action Promote(self) -> Void { hp = hp + 2; } }
+zone CartZone { subject slot buyer: Buyer }
+func Main() -> Void {
+    let sb = Buyer(5);
+    let cart = CartZone(sb);
+    sb.Promote();
+    Log(sb.hp);
+    Log(cart.buyer.hp);
+}

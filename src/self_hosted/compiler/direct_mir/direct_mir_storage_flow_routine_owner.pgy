@@ -94,6 +94,8 @@ func DirectMirStorageFlowOperation(ref plan: DirectMirScalarCfgGraphPlan, ref pr
     }
     let result: Int = plan.operation_result_values[operation];
     if result < 0 || !program.local_carries[plan.value_local_rows[result]] { return; }
+    // It updates a scalar in place: the local keeps the storage it holds.
+    if MirCompoundAssignmentPlanOperation(kind) > 0 { return; }
     if kind != DirectMirScalarCfgOpExpressionDefinition() { DirectMirStorageFlowUnplaced(run); return; }
     ArraySet(run.now, run.names[DirectMirStorageLocalBinding(plan, program, run.routine, plan.value_local_rows[result])], value);
 }

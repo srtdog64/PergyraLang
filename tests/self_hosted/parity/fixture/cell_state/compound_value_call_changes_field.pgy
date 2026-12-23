@@ -1,0 +1,8 @@
+// prints 4|5
+subject Meter {
+    var count: Int;
+    func Next(self) -> Int { count = count + 10; return 1; }
+    func Bare(self) -> Int { count += self.Next(); return count; }
+    func Own(self) -> Int { self.count += self.Next(); return self.count; }
+}
+func Main() -> Void { let m = Meter(3); Log(m.Bare()); Log(m.Own()); }

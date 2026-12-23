@@ -1,0 +1,5 @@
+// prints w3|w4
+// leaves 6/2
+subject Tag { var text: String; }
+func Fill(t: Tag, n: Int) -> Void { let w: String = "w" + ToString(n); t.text = w; }
+func Main() -> Void { let t: Tag = Tag("b"); Fill(t, 3); let kept: String = t.text; Fill(t, 4); Log(kept); Log(t.text); }

@@ -1,0 +1,7 @@
+// prints 7|5|5|39
+vessel Hp { var now: Int; func Hit(self, n: Int) -> Void { now = now - n; } func Left(self) -> Int { return now; } }
+subject Player { var name: String; var hp: Hp; func Hurt(self, n: Int) -> Int { hp.Hit(n); return hp.Left(); } }
+func Main() -> Void {
+    let p: Player = Player("a", Hp(10));
+    Log(p.Hurt(3)); p.hp.Hit(2); Log(p.hp.Left()); Log(p.hp.now); p.hp.now = 40; Log(p.Hurt(1));
+}

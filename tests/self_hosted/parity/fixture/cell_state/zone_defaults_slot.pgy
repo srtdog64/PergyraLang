@@ -1,0 +1,9 @@
+// prints 21|3|a"b\c|6
+subject Player { var hp: Int; }
+zone Arena {
+    subject slot player: Player
+    shared rounds: Int = 2
+    shared name: String = "a\"b\\c\n"
+    func Hit(self, by: Int) -> Int { player.hp = player.hp - by; rounds = rounds + 1; return player.hp * rounds; }
+}
+func Main() -> Void { let a: Arena = Arena(Player(9)); Log(a.Hit(2)); Log(a.rounds); Log(a.name); Log(StringLength(a.name)); }

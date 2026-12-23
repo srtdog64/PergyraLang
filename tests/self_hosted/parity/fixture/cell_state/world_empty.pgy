@@ -1,0 +1,10 @@
+// prints 5|2
+world MoveWorld {
+    func Pass(self, n: Int) -> Int { return n + 1; }
+}
+func Through(inout world: MoveWorld, n: Int) -> Int { return world.Pass(n); }
+func Main() -> Void {
+    var world: MoveWorld = MoveWorld();
+    Log(Through(world, 4));
+    Log(world.Pass(1));
+}

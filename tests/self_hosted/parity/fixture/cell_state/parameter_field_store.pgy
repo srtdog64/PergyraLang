@@ -1,0 +1,20 @@
+// prints 25|10|25|0|3
+subject Fighter { let name: String; var hp: Int; let defense: Int;
+    action Attack(self, target: Fighter) -> Int {
+        var dmg = 30 - target.defense;
+        target.hp = target.hp - dmg;
+        if target.hp < 0 { target.hp = 0; }
+        return dmg;
+    }
+}
+func Heal(f: Fighter, n: Int) -> Void { f.hp = f.hp + n; }
+func Main() -> Void {
+    let a = Fighter("A", 100, 10);
+    let b = Fighter("B", 35, 5);
+    Log(a.Attack(b));
+    Log(b.hp);
+    Log(a.Attack(b));
+    Log(b.hp);
+    Heal(b, 3);
+    Log(b.hp);
+}

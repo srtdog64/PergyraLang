@@ -1,0 +1,11 @@
+// prints 2|false|hall|7|true|hall!|9|x
+// leaves 6/1
+world Hall {
+    shared count: Int; shared open: Bool; shared title: String;
+    func Enter(self, n: Int) -> Int { count = count + n; open = count > 3; if open { title = title + "!"; } return count; }
+    func Title(self) -> String { return title; }
+}
+func Main() -> Void {
+    let hall: Hall = Hall(1, false, "hall");
+    Log(hall.Enter(1)); Log(hall.open); Log(hall.Title()); Log(hall.Enter(5)); Log(hall.open); Log(hall.Title()); hall.count = 9; Log(hall.count); hall.title = "x"; Log(hall.title);
+}

@@ -1,0 +1,4 @@
+// prints 1|12|23|31
+vessel Hp { var now: Int; }
+subject Player { var hp: Hp; }
+func Main() -> Void { let h: Hp = Hp(1); for i in 0..3 { let p: Player = Player(h); p.hp.now = p.hp.now + i; Log(p.hp.now); h.now = h.now + 10; } Log(h.now); }

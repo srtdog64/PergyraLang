@@ -1,0 +1,5 @@
+// prints x0|v7|v7|v8
+// leaves 9/3
+vessel Badge { var text: String; var n: Int; }
+subject Tag { var name: String; vessel badge: Badge; func Set(self, n: Int) -> Void { let w: String = "v" + ToString(n); badge.text = w; } }
+func Main() -> Void { let t: Tag = Tag("a", Badge("x" + ToString(0), 1)); Log(t.badge.text); t.Set(7); Log(t.badge.text); let b: Badge = t.badge; t.Set(8); Log(b.text); Log(t.badge.text); }

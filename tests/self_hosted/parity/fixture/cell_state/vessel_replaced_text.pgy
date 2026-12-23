@@ -1,0 +1,4 @@
+// refused direct MIR scalar CFG program routine admission stage is invalid: stage=identity_cell_store_target ordinal=1 block=0
+vessel Badge { var text: String; }
+subject Tag { var badge: Badge; func Set(self, n: Int) -> Void { badge = Badge("v" + ToString(n)); } }
+func Main() -> Void { let t: Tag = Tag(Badge("x")); t.Set(3); Log(t.badge.text); }

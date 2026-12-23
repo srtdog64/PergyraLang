@@ -1,0 +1,15 @@
+// prints 5 5|6 6|6
+world W {
+    shared cursor: Int = 0
+    func Step(self) -> Void {
+        let next = cursor + 1;
+        cursor = next;
+        Log(ToString(next) + " " + ToString(cursor));
+    }
+}
+func Main() -> Void {
+    let w = W(4);
+    w.Step();
+    w.Step();
+    Log(w.cursor);
+}

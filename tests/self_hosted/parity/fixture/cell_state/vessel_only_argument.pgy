@@ -1,0 +1,4 @@
+// prints 3|4
+vessel Hp { var now: Int; }
+subject Body { var hp: Hp; }
+func Main() -> Void { let h: Hp = Hp(3); let b: Body = Body(h); h.now = 4; Log(b.hp.now); Log(h.now); }

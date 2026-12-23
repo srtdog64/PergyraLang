@@ -1,0 +1,6 @@
+// prints w9|w9
+// leaves 3/1
+subject Tag { var text: String; }
+func Fill(t: Tag, ref s: String) -> Void { t.text = s; }
+func Run(t: Tag) -> Void { let w: String = "w" + ToString(9); Fill(t, w); Log(t.text); }
+func Main() -> Void { let t: Tag = Tag("b"); Run(t); Log(t.text); }

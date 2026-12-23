@@ -1,0 +1,8 @@
+// prints 3|6|1|4|1|6|3|10
+subject Pair { var a: Int; var b: Int; }
+func Swap(left: Pair, right: Pair) -> Void { let t: Int = left.a; left.a = right.a; right.a = t; left.b = right.b + left.b; }
+func Main() -> Void {
+    let p: Pair = Pair(1, 2); let q: Pair = Pair(3, 4);
+    Swap(p, q); Log(p.a); Log(p.b); Log(q.a); Log(q.b);
+    Swap(q, p); Log(p.a); Log(p.b); Log(q.a); Log(q.b);
+}

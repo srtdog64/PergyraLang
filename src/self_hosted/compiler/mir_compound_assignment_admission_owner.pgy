@@ -1,6 +1,8 @@
 // Typed MIR assignment admission. The existing expression owner resolves both
 // graphs; the target remains a place and is never duplicated into the RHS.
 import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_definition_admission_owner.pgy";
+import "direct_mir/direct_mir_receiver_field_binding_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_logical_record_member_rebind_owner.pgy";
 import "../hir/assignment_operation_owner.pgy";
 
 func MirCompoundAssignmentScalarType(type_name: String, operation: Int) -> Bool {
@@ -67,6 +69,24 @@ func MirCompoundAssignmentAppend(
     if !MirCompoundAssignmentScalarType(type_name, operation) ||
         MirCompoundAssignmentPlaceRoot(expressions, target_row) < 0 {
         return DirectMirScalarCfgProgramDefinitionAdmission(false, operations, expressions);
+    }
+    // The place's own version comes first: the latest one, or none for a
+    // formal this routine has not written yet.
+    if result >= 0 {
+        let written: Int = locals.value_local_rows[result];
+        let formal: Bool = SelfMirLocalRefParameterOrdinalForOwner(
+            locals.local_ref_value_ids[written], signature.source_syntax_id) >= 0;
+        if DirectMirScalarProgramLogicalRecordMemberRebindUsePrefix(index, uses, global_row,
+                locals.value_names[result], written, !formal, locals, types) < 0 {
+            return DirectMirScalarCfgProgramDefinitionAdmission(false, operations, expressions);
+        }
+    }
+    if index.instruction_facts.arg1s[local_instruction] == "owner_field" {
+        cursor = DirectMirReceiverFieldOwnUseCount(signature, logical_record, index, uses,
+            global_row, local_instruction, locals.value_names);
+        if cursor < 1 || result >= 0 {
+            return DirectMirScalarCfgProgramDefinitionAdmission(false, operations, expressions);
+        }
     }
     let value: Option<Int> = DirectMirScalarCfgProgramAppendTypedExpressionField(
         expressions, failure, instruction, uses, index, global_row, local_instruction,

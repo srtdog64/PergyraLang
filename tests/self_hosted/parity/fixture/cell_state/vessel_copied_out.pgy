@@ -1,0 +1,8 @@
+// prints 10|4
+vessel Hp { var now: Int; }
+subject Player { var name: String; var hp: Hp; }
+func Main() -> Void {
+    let p: Player = Player("a", Hp(10));
+    let old: Hp = p.hp;
+    p.hp.now = 4; Log(old.now); Log(p.hp.now);
+}

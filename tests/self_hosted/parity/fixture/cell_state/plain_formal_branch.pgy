@@ -1,0 +1,7 @@
+// prints 2
+subject Meter { var count: Int; var name: String; }
+func Bump(m: Meter, by: Int) -> Void {
+    if by > 2 { m.count = m.count + by; } else { m.count = 1; }
+    m.count = m.count + 1;
+}
+func Main() -> Void { let m = Meter(3, "m"); Bump(m, 4); Bump(m, 1); Log(m.count); }

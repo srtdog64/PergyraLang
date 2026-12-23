@@ -1,0 +1,4 @@
+// prints 1707|1404|4|14
+subject Fighter { var hp: Int; action Hit(self, o: Fighter) -> Int { o.hp = o.hp - 3; return o.hp; } }
+zone Ring { subject slot a: Fighter; subject slot b: Fighter; func Round(self) -> Int { let x: Int = a.Hit(b); let y: Int = b.Hit(a); return x * 100 + y; } }
+func Main() -> Void { let r: Ring = Ring(Fighter(10), Fighter(20)); Log(r.Round()); Log(r.Round()); Log(r.a.hp); Log(r.b.hp); }

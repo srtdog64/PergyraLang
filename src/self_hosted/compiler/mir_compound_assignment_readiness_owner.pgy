@@ -27,6 +27,11 @@ func MirCompoundAssignmentReady(ref plan: DirectMirScalarCfgGraphPlan,
     // A scalar value formal may update its local copy. Aggregate mutation and
     // writable views retain their existing admitted call-boundary authority.
     if carriage == "readonly-ref" { return false; }
+    // A field reached through a subject the routine shares with its caller.
+    if carriage == "mutable-identity" {
+        return root != target_root && DirectMirIdentityCellRow(
+            plan.program.logical_record.identity_cells, plan.program.expressions.node_types[root]) >= 0;
+    }
     return carriage == "value" || carriage == "value-result" || carriage == "owner-handle";
 }
 

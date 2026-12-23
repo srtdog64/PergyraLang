@@ -1,0 +1,5 @@
+// prints 7|7
+vessel Hp { var now: Int; }
+subject Player { var hp: Hp; }
+func Hit(h: Hp, n: Int) -> Int { h.now = h.now - n; return h.now; }
+func Main() -> Void { let p: Player = Player(Hp(10)); Log(Hit(p.hp, 3)); Log(p.hp.now); }

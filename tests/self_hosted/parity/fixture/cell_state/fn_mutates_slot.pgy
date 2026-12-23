@@ -1,0 +1,5 @@
+// prints 15|28
+subject Buyer { var hp: Int; func Pay(self, n: Int) -> Void { hp = hp - n; } }
+zone Shop { subject slot buyer: Buyer; }
+func Charge(shop: Shop) -> Int { shop.buyer.Pay(4); shop.buyer.hp = shop.buyer.hp - 1; return shop.buyer.hp; }
+func Main() -> Void { let s: Shop = Shop(Buyer(20)); Log(Charge(s)); s.buyer.Pay(1); s.buyer.hp = s.buyer.hp * 2; Log(s.buyer.hp); }

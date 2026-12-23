@@ -1,0 +1,8 @@
+// unproduced subject_value_return
+subject Fighter { var hp: Int; }
+func Make(n: Int) -> Fighter { return Fighter(n); }
+func Main() -> Void {
+    let a = Make(4);
+    a.hp = a.hp + 1;
+    Log(a.hp);
+}

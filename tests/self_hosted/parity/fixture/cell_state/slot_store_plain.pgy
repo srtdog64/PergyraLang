@@ -1,0 +1,12 @@
+// prints 14|7|25|13
+subject Adventurer { var name: String; var hp: Int; }
+zone CampZone {
+    subject slot camper: Adventurer;
+    subject slot guide: Adventurer;
+    func Set(self, n: Int) -> Void { camper.hp = 3; camper.hp = n + camper.hp; guide.hp = camper.hp; if n > 4 { guide.hp = guide.hp + 1; } camper.hp = guide.hp + camper.hp; }
+}
+func Main() -> Void {
+    let camp: CampZone = CampZone(Adventurer("Bob", 5), Adventurer("Guide", 7));
+    camp.Set(4); Log(camp.camper.hp); Log(camp.guide.hp);
+    camp.Set(9); Log(camp.camper.hp); Log(camp.guide.hp);
+}

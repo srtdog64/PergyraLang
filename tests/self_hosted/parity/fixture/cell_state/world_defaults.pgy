@@ -1,0 +1,11 @@
+// prints 9|14|5
+zone Tally {
+    shared total: Int = 5
+    func Add(self, n: Int) -> Void { total = total + n; }
+}
+world Book {
+    zone tally: Tally
+    shared pages: Int = 3
+    func Turn(self) -> Int { pages = pages + 1; tally.Add(pages); return tally.total; }
+}
+func Main() -> Void { let b: Book = Book(Tally()); Log(b.Turn()); Log(b.Turn()); Log(b.pages); }

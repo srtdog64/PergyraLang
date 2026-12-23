@@ -1,0 +1,5 @@
+// prints w3|w4|a
+// leaves 6/2
+subject Tag { var name: String; var text: String; action Mark(self, t: String) -> Void { text = t; } }
+func Fill(t: Tag, n: Int) -> Void { let w: String = "w" + ToString(n); t.Mark(w); }
+func Main() -> Void { let t: Tag = Tag("a", "b"); Fill(t, 3); Log(t.text); Fill(t, 4); Log(t.text); Log(t.name); }

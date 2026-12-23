@@ -1,0 +1,4 @@
+// prints b1|c2|c2!
+// leaves 10/3
+subject Tag { var text: String; }
+func Main() -> Void { let t: Tag = Tag("b" + ToString(1)); let old: String = t.text; t.text = "c" + ToString(2); Log(old); Log(t.text); t.text = t.text + "!"; Log(t.text); }

@@ -1,0 +1,20 @@
+// prints 107|9|218|13|1013
+subject Reader { var count: Int; var label: String; }
+zone Page {
+    subject slot reader: Reader
+    shared total: Int = 0
+    func Tick(self, by: Int) -> Int {
+        reader.count += by;
+        self.reader.count += 1;
+        total += reader.count;
+        self.total += 100;
+        reader.count += 2;
+        return total;
+    }
+}
+func Main() -> Void {
+    let page = Page(Reader(1, "r"));
+    Log(page.Tick(5)); Log(page.reader.count); Log(page.Tick(1)); Log(page.reader.count);
+    page.reader.count += 1000;
+    Log(page.reader.count);
+}

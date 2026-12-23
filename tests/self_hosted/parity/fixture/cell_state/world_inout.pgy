@@ -1,0 +1,4 @@
+// prints 16|14
+world Hall { shared count: Int; func Enter(self, n: Int) -> Int { count = count + n; return count; } }
+func Twice(inout hall: Hall) -> Int { let a: Int = hall.Enter(1); hall.count = hall.count + 10; return a + hall.Enter(2); }
+func Main() -> Void { var hall: Hall = Hall(1); Log(Twice(hall)); Log(hall.count); }

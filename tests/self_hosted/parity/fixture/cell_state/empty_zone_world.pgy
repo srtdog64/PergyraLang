@@ -1,0 +1,5 @@
+// prints 2
+zone Lobby { }
+zone Yard { }
+world Site { zone lobby: Lobby; zone yard: Yard; func Size(self) -> Int { return 2; } }
+func Main() -> Void { let s: Site = Site(Lobby(), Yard()); Log(s.Size()); }
