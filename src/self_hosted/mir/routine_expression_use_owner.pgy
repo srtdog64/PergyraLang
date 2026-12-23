@@ -21,7 +21,9 @@ func SelfMirExpressionGraphContainsLeafBinding(
         );
         if IsSome(kind) && IsSome(text) &&
             UnwrapOption(kind) == AstExpressionNodeLeaf() &&
-            UnwrapOption(text) == name {
+            UnwrapOption(text) == name &&
+            (node == view.root_id ||
+                !AstExpressionLeafIsMemberSelector(view.graph.arena.topology, node)) {
             return true;
         }
         node = node + 1;
