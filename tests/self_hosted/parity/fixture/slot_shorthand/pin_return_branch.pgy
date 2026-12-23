@@ -1,0 +1,15 @@
+// prints 1|2
+func F(ref s: Slot<Int>) -> Int {
+    pin s as v {
+        if Read(v) > 3 {
+            return 1;
+        }
+    }
+    return 2;
+}
+func Main() -> Void {
+    let x: Slot<Int> = 4;
+    Log(F(x));
+    x = 1;
+    Log(F(x));
+}

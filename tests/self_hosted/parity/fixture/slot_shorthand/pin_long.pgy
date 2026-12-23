@@ -1,0 +1,7 @@
+// prints 4
+func Main() -> Void {
+    let x: Slot<Long> = 4L;
+    pin x as v: ReadView<Long> {
+        Log(Read(v));
+    }
+}

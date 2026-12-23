@@ -1,0 +1,10 @@
+// prints 4
+func Main() -> Void {
+    let x: Slot<Int> = 4;
+    let y: Slot<Int> = 7;
+    var a: Array<Int> = [1];
+    pin x as v {
+        ArrayPush(a, Read(v));
+    }
+    Log(a[1]);
+}

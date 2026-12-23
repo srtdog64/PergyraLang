@@ -1,0 +1,9 @@
+// prints 6
+func Main() -> Void {
+    let x: Slot<Int> = 4;
+    let y: Slot<Int> = 7;
+    while x < 6 {
+        x = x + 1;
+    }
+    Log(x);
+}

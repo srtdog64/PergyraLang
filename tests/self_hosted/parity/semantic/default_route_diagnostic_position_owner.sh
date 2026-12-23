@@ -310,7 +310,6 @@ NATIVE_ONLY_STATEMENT_CASES=(
     "case:llvm_dynamic_scope_capture|264|- surface: parallel block"
     "case:channel_basic|3|- surface: channel send"
     "case:select_match_case|3|- surface: channel send"
-    "case:pin_inside_for_loop|5|- surface: pin block"
 )
 for row in "${NATIVE_ONLY_STATEMENT_CASES[@]}"; do
     IFS='|' read -r name line extra <<<"$row"

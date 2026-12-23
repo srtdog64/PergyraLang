@@ -31,10 +31,7 @@ func DriverRung2ExecuteReadRequest(
             Log(LexContentForPublicDiagnosticRequest(
                 source_path, LexerReadSource(source_path), emit_json));
         case DriverCliSourceAstStdout(source_path, emit_json):
-            let artifact: AstTreeArtifact =
-                CompileSourceToAstArtifactForPublicDiagnosticRequest(
-                    source_path, emit_json);
-            Log(artifact.tree_text);
+            Log(CompileSourceToAstTreeText(source_path, emit_json));
             Log("");
         case DriverCliSourceCapabilityManifestStdout(source_path):
             CompilerCapabilityManifestOutcomeEmitOrDie(

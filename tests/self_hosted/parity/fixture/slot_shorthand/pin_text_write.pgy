@@ -1,0 +1,9 @@
+// prints z4
+// leaves 3/1
+func Main() -> Void {
+    let t: Slot<String> = "ab";
+    pin t as w: WriteView<String> {
+        Write(w, "z" + ToString(4));
+    }
+    Log(t);
+}

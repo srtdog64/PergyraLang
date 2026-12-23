@@ -5,6 +5,7 @@
 // CLI policy stay in their own owners; neither may reimplement this pipeline.
 
 import "../../parser/program_parse_owner.pgy";
+import "../../hir/slot_surface_lowering_owner.pgy";
 import "../../semantic/ast_artifact_verdict_owner.pgy";
 import "../../semantic/ast_artifact_verdict_contract_owner.pgy";
 import "../../semantic/ast_signature_contract_owner.pgy";
@@ -52,33 +53,39 @@ func CompilerDriverPipelineReady() -> Bool {
         SemanticAstLocalBindingFactsContractReady();
 }
 
-func CompileSourceToAstArtifact(source_path: String) -> AstTreeArtifact with caps io_read {
+func CompileSourceTreeAdmitted(artifact: AstTreeArtifact) -> AstTreeArtifact {
     if !CompilerDriverPipelineReady() {
         Die("driver pipeline facts are not ready");
     }
-    let artifact: AstTreeArtifact = ParseRootProgramArtifact(source_path);
     if !AstTreeArtifactReady(artifact) {
         Die("parser produced an invalid typed AST artifact");
     }
     return artifact;
 }
 
+func CompileSourceToAstArtifact(source_path: String) -> AstTreeArtifact with caps io_read {
+    return AstTreeArtifactLowerSlotSurface(
+        CompileSourceTreeAdmitted(ParseRootProgramArtifact(source_path)));
+}
+
 func CompileSourceToAstArtifactForPublicDiagnosticRequest(
     source_path: String,
     emit_public_json: Bool
 ) -> AstTreeArtifact with caps io_read {
-    if !CompilerDriverPipelineReady() {
-        Die("driver pipeline facts are not ready");
-    }
-    let artifact: AstTreeArtifact =
-        ParseRootProgramArtifactWithDiagnosticProjection(
-            source_path,
-            ParseDiagnosticProjectionFromPublicJsonRequest(emit_public_json)
-        );
-    if !AstTreeArtifactReady(artifact) {
-        Die("parser produced an invalid typed AST artifact");
-    }
-    return artifact;
+    return AstTreeArtifactLowerSlotSurface(CompileSourceTreeAdmitted(
+        ParseRootProgramArtifactWithDiagnosticProjection(source_path,
+            ParseDiagnosticProjectionFromPublicJsonRequest(emit_public_json))));
+}
+
+// The tree of the source as written, for the requests that print it.
+func CompileSourceToAstTreeText(
+    source_path: String,
+    emit_public_json: Bool
+) -> String with caps io_read {
+    let artifact: AstTreeArtifact = CompileSourceTreeAdmitted(
+        ParseRootProgramArtifactWithDiagnosticProjection(source_path,
+            ParseDiagnosticProjectionFromPublicJsonRequest(emit_public_json)));
+    return Clone(artifact.tree_text);
 }
 
 func CompileAstArtifactToC(

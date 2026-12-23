@@ -1,0 +1,15 @@
+// prints 5|6
+// Two blocks reuse the name `z`, once for a slot and once for a number. The
+// native compiler prints 5 twice: it reads the first block's slot again.
+func Main() -> Void {
+    let x: Slot<Int> = 4;
+    let y: Slot<Int> = 7;
+    if x > 1 {
+        let z: Slot<Int> = 5;
+        Log(z);
+    }
+    if y > 1 {
+        let z: Int = 6;
+        Log(z);
+    }
+}

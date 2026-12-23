@@ -1,0 +1,8 @@
+// prints 5
+func Main() -> Void {
+    let x: Slot<Int> = 4;
+    let y: Slot<Int> = 7;
+    var a: Array<Int> = [1];
+    ArrayPush(a, x + 1);
+    Log(a[1]);
+}

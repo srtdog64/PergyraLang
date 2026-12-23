@@ -1,0 +1,7 @@
+// prints 42|7
+func Main() -> Void {
+    let x: Slot<Int> = 42;
+    Log(x);
+    x = 7;
+    Log(x);
+}

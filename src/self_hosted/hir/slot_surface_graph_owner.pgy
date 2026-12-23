@@ -1,0 +1,215 @@
+// The expression lanes of a program that uses a slot by its name.
+//
+// `let x: Slot<Int> = 4; x = x + 1; Log(x);` is written on `ClaimSlot`,
+// `Write` and `Read` before any semantic owner runs, and so is a view that a
+// `pin` block binds. This owner copies one lane window of the parser's graph:
+// a leaf that names a slot becomes `Read(slot)` where the language reads it, a
+// view leaf becomes the slot it views, and every parent text follows. Any
+// other place keeps the bare name, so the typed owners refuse a slot there as
+// they refuse one today.
+
+import "ast_expression_graph_owner.pgy";
+import "ast_expression_text_splice_owner.pgy";
+
+// The bindings in scope that reach a slot, in declaration order.
+struct SlotSurfaceNames {
+    names: Array<String>;
+    // The slot a name reaches: itself, or the slot its view pins.
+    slots: Array<String>;
+    // What follows `Slot<` in the declared type.
+    payloads: Array<String>;
+    views: Array<Int>;
+    // A binding ends with the first row printed left of this column.
+    indents: Array<Int>;
+}
+
+func SlotSurfaceNoView() -> Int { return 0; }
+func SlotSurfaceReadView() -> Int { return 1; }
+func SlotSurfaceWriteView() -> Int { return 2; }
+
+func SlotSurfaceNameRow(ref names: SlotSurfaceNames, name: String) -> Int {
+    var row: Int = ArrayLength(names.names) - 1;
+    while row >= 0 && names.names[row] != name { row = row - 1; }
+    return row;
+}
+
+// The strongest view of `slot` that is live here.
+func SlotSurfaceLiveView(ref names: SlotSurfaceNames, slot: String) -> Int {
+    var live: Int = SlotSurfaceNoView();
+    var row: Int = 0;
+    while row < ArrayLength(names.names) {
+        if names.slots[row] == slot && names.views[row] > live { live = names.views[row]; }
+        row = row + 1;
+    }
+    return live;
+}
+
+func SlotSurfaceLeafRefused() -> Int { return 0; }
+func SlotSurfaceLeafNamed() -> Int { return 1; }
+func SlotSurfaceLeafRead() -> Int { return 2; }
+
+// While a ReadView is live its slot is only read, and while a WriteView is
+// live its slot is not touched at all. A view is good for its own direction.
+func SlotSurfaceLeafUse(
+    ref names: SlotSurfaceNames, row: Int, reads: Bool, first_argument_of: String
+) -> Int {
+    let view: Int = names.views[row];
+    if view == SlotSurfaceWriteView() {
+        if first_argument_of == "Write" { return SlotSurfaceLeafNamed(); }
+        return SlotSurfaceLeafRefused();
+    }
+    let live: Int = SlotSurfaceLiveView(names, names.slots[row]);
+    if live == SlotSurfaceWriteView() { return SlotSurfaceLeafRefused(); }
+    if reads { return SlotSurfaceLeafRead(); }
+    if live == SlotSurfaceNoView() || first_argument_of == "Read" { return SlotSurfaceLeafNamed(); }
+    return SlotSurfaceLeafRefused();
+}
+
+// The builtins that take the value of a slot argument.
+func SlotSurfaceReadingBuiltin(name: String) -> Bool {
+    return name == "Log" || name == "ToString" || name == "Abs" || name == "Min" ||
+        name == "Max" || name == "Clamp";
+}
+
+func SlotSurfaceNodeAdd(
+    inout rows: AstExpressionGraphRows, kind: Int, text: String, left: Int, right: Int
+) -> Int {
+    ArrayPush(rows.arena.node_kinds, kind);
+    ArrayPushOwnedString(rows.arena.node_texts, Concat("", text));
+    ArrayPush(rows.arena.left_children, left);
+    ArrayPush(rows.arena.right_children, right);
+    return ArrayLength(rows.arena.node_kinds) - 1;
+}
+
+func SlotSurfaceRootAdd(inout rows: AstExpressionGraphRows, owner_kind: Int, lane: Int, root: Int) -> Void {
+    ArrayPush(rows.root_owner_kinds, owner_kind);
+    ArrayPush(rows.root_lanes, lane);
+    ArrayPush(rows.roots, root);
+}
+
+// `callee()`, or `callee(slot)` when a slot is named, in parser node order.
+func SlotSurfaceCallAdd(inout rows: AstExpressionGraphRows, callee: String, slot: String) -> Int {
+    let leaf: Int = SlotSurfaceNodeAdd(rows, AstExpressionNodeLeaf(), callee, 0, 0);
+    let call: Int = SlotSurfaceNodeAdd(rows, AstExpressionNodeCall(), Concat(callee, "()"), leaf, 0);
+    if slot == "" { return call; }
+    let argument: Int = SlotSurfaceNodeAdd(rows, AstExpressionNodeLeaf(), slot, 0, 0);
+    return SlotSurfaceNodeAdd(rows, AstExpressionNodeCallArgument(),
+        Concat(callee, Concat("(", Concat(slot, ")"))), call, argument);
+}
+
+// The name a call spine calls, or "" for a member or generic callee.
+func SlotSurfaceCalleeName(ref arena: AstExpressionArena, spine: Int) -> String {
+    var node: Int = spine;
+    while arena.node_kinds[node] == AstExpressionNodeCallArgument() { node = arena.left_children[node]; }
+    if arena.node_kinds[node] != AstExpressionNodeCall() { return ""; }
+    let callee: Int = arena.left_children[node];
+    if arena.node_kinds[callee] != AstExpressionNodeLeaf() { return ""; }
+    return Clone(arena.node_texts[callee]);
+}
+
+// A slot is read as an operand, on the right of `??` and as an argument of a
+// builtin that takes its value. `declared` holds the program's functions that
+// share the name of such a builtin.
+func SlotSurfaceOperandReads(
+    ref arena: AstExpressionArena, ref declared: Array<String>, parent: Int, is_right: Bool
+) -> Bool {
+    let kind: Int = arena.node_kinds[parent];
+    if kind >= AstExpressionNodeLogicalOr() && kind <= AstExpressionNodeModulo() { return true; }
+    if kind == AstExpressionNodeCoalesce() { return is_right; }
+    if kind != AstExpressionNodeCallArgument() || !is_right { return false; }
+    let callee: String = SlotSurfaceCalleeName(arena, parent);
+    var row: Int = 0;
+    while row < ArrayLength(declared) {
+        if declared[row] == callee { return false; }
+        row = row + 1;
+    }
+    return SlotSurfaceReadingBuiltin(callee);
+}
+
+// Copies the lane window [start, root], one post-order subtree, to the end of
+// `rows`. Returns the copy's root, or -1 when a name is used where its slot or
+// view does not admit it, or a parent text cannot be respelled.
+func SlotSurfaceLaneCopy(
+    ref source: AstExpressionArena, start: Int, root: Int,
+    ref names: SlotSurfaceNames, ref declared: Array<String>, root_reads: Bool,
+    inout rows: AstExpressionGraphRows
+) -> Int {
+    var parents: Array<Int> = [];
+    var rights: Array<Bool> = [];
+    var copies: Array<Int> = [];
+    var node: Int = start;
+    while node <= root {
+        ArrayPush(parents, -1);
+        ArrayPush(rights, false);
+        ArrayPush(copies, -1);
+        let arity: Int = AstExpressionNodeArity(source.node_kinds[node]);
+        if arity >= 1 {
+            if source.left_children[node] < start { return -1; }
+            ArraySet(parents, source.left_children[node] - start, node);
+        }
+        if arity == 2 {
+            if source.right_children[node] < start { return -1; }
+            ArraySet(parents, source.right_children[node] - start, node);
+            ArraySet(rights, source.right_children[node] - start, true);
+        }
+        node = node + 1;
+    }
+    node = start;
+    while node <= root {
+        let kind: Int = source.node_kinds[node];
+        let parent: Int = parents[node - start];
+        let is_right: Bool = rights[node - start];
+        var row: Int = -1;
+        // A callee and a member selector name no binding.
+        if kind == AstExpressionNodeLeaf() && (parent < 0 ||
+            (is_right && source.node_kinds[parent] != AstExpressionNodeMemberAccess()) ||
+            (!is_right && source.node_kinds[parent] != AstExpressionNodeCall() &&
+                source.node_kinds[parent] != AstExpressionNodeGenericCallee())) {
+            row = SlotSurfaceNameRow(names, source.node_texts[node]);
+        }
+        if row >= 0 {
+            var reads: Bool = root_reads;
+            var first_argument_of: String = "";
+            if parent >= 0 {
+                reads = SlotSurfaceOperandReads(source, declared, parent, is_right);
+                if is_right && source.node_kinds[parent] == AstExpressionNodeCallArgument() &&
+                    source.node_kinds[source.left_children[parent]] == AstExpressionNodeCall() {
+                    first_argument_of = SlotSurfaceCalleeName(source, parent);
+                }
+            }
+            let usage: Int = SlotSurfaceLeafUse(names, row, reads, first_argument_of);
+            if usage == SlotSurfaceLeafRefused() { return -1; }
+            let slot: String = Clone(names.slots[row]);
+            if usage == SlotSurfaceLeafRead() {
+                ArraySet(copies, node - start, SlotSurfaceCallAdd(rows, "Read", slot));
+            } else {
+                ArraySet(copies, node - start, SlotSurfaceNodeAdd(rows, kind, slot, 0, 0));
+            }
+            node = node + 1;
+            continue;
+        }
+        let arity: Int = AstExpressionNodeArity(kind);
+        var text: String = Clone(source.node_texts[node]);
+        var left: Int = 0;
+        var right: Int = 0;
+        if arity == 2 {
+            let child: Int = source.right_children[node];
+            right = copies[child - start];
+            if rows.arena.node_texts[right] != source.node_texts[child] {
+                text = AstExpressionTextSpliceRight(kind, text, source.node_texts[child], rows.arena.node_texts[right]);
+                if text == "" { return -1; }
+            }
+        }
+        if arity >= 1 {
+            let child: Int = source.left_children[node];
+            left = copies[child - start];
+            if rows.arena.node_texts[left] != source.node_texts[child] {
+                text = AstExpressionTextSpliceLeft(kind, text, source.node_texts[child], rows.arena.node_texts[left]);
+                if text == "" { return -1; }
+            }
+        }
+        ArraySet(copies, node - start, SlotSurfaceNodeAdd(rows, kind, text, left, right));
+        node = node + 1;
+    }
+    return copies[root - start];
+}

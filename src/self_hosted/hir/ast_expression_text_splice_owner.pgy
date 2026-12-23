@@ -1,0 +1,85 @@
+// Where the parser writes an operand inside its parent's text. An owner that
+// replaces an operand respells the parent with these functions instead of
+// parsing the text again.
+
+import "ast_expression_graph_owner.pgy";
+
+// Where the parser writes a node's left child text: its offset from the
+// start of the node text, -1 for a spine (call argument, array or set
+// element, struct field) whose left text minus its closer starts the node
+// text, -2 for a kind whose left text this owner does not splice.
+func AstExpressionTextLeftOffset(kind: Int) -> Int {
+    if kind >= AstExpressionNodeLogicalOr() && kind <= AstExpressionNodeModulo() { return 1; }
+    if kind == AstExpressionNodeCoalesce() || kind == AstExpressionNodeTry() { return 1; }
+    if kind == AstExpressionNodeIndex() || kind == AstExpressionNodeCall() ||
+        kind == AstExpressionNodeMemberAccess() || kind == AstExpressionNodeGenericCallee() ||
+        kind == AstExpressionNodeCast() { return 0; }
+    if kind == AstExpressionNodeLogicalNot() || kind == AstExpressionNodeNegate() { return 2; }
+    if kind == AstExpressionNodeAwait() || kind == AstExpressionNodeSpawn() { return 6; }
+    if kind == AstExpressionNodeCallArgument() || kind == AstExpressionNodeArrayElement() ||
+        kind == AstExpressionNodeSetElement() || kind == AstExpressionNodeStructField() { return -1; }
+    return -2;
+}
+
+// The closer a spine text ends with: ` }` for a struct literal, else one
+// character (`)`, `]` or `}`).
+func AstExpressionTextCloserLength(text: String) -> Int {
+    let length: Int = StringLength(text);
+    if length >= 2 && Substring(text, length - 2, 2) == " }" { return 2; }
+    return 1;
+}
+
+// Where the parser writes a node's right child text: its distance from the
+// end of the node text, or -1 for a kind whose right text this owner does
+// not splice.
+func AstExpressionTextRightSuffix(kind: Int, parent: String) -> Int {
+    if kind >= AstExpressionNodeLogicalOr() && kind <= AstExpressionNodeModulo() { return 1; }
+    if kind == AstExpressionNodeCoalesce() || kind == AstExpressionNodeIndex() { return 1; }
+    if kind == AstExpressionNodeStructFieldBinding() { return 0; }
+    if kind == AstExpressionNodeCallArgument() || kind == AstExpressionNodeArrayElement() ||
+        kind == AstExpressionNodeSetElement() || kind == AstExpressionNodeStructField() {
+        return AstExpressionTextCloserLength(parent);
+    }
+    return -1;
+}
+
+// `parent` with its left child text `old_child` replaced by `new_child`;
+// "" when the parent does not hold the old text where its kind writes it.
+func AstExpressionTextSpliceLeft(
+    kind: Int, parent: String, old_child: String, new_child: String
+) -> String {
+    let offset: Int = AstExpressionTextLeftOffset(kind);
+    let parent_length: Int = StringLength(parent);
+    let old_length: Int = StringLength(old_child);
+    if offset >= 0 {
+        if offset + old_length > parent_length ||
+            Substring(parent, offset, old_length) != old_child { return ""; }
+        return Concat(Substring(parent, 0, offset), Concat(new_child,
+            Substring(parent, offset + old_length, parent_length - offset - old_length)));
+    }
+    if offset != -1 { return ""; }
+    let closer: Int = AstExpressionTextCloserLength(old_child);
+    let new_length: Int = StringLength(new_child);
+    let kept: Int = old_length - closer;
+    if kept <= 0 || kept > parent_length || new_length < closer ||
+        Substring(parent, 0, kept) != Substring(old_child, 0, kept) ||
+        Substring(new_child, new_length - closer, closer) !=
+            Substring(old_child, kept, closer) { return ""; }
+    return Concat(Substring(new_child, 0, new_length - closer),
+        Substring(parent, kept, parent_length - kept));
+}
+
+// `parent` with its right child text `old_child` replaced by `new_child`;
+// "" when the parent does not hold the old text where its kind writes it.
+func AstExpressionTextSpliceRight(
+    kind: Int, parent: String, old_child: String, new_child: String
+) -> String {
+    let suffix: Int = AstExpressionTextRightSuffix(kind, parent);
+    let parent_length: Int = StringLength(parent);
+    let old_length: Int = StringLength(old_child);
+    if suffix < 0 || suffix + old_length > parent_length { return ""; }
+    let offset: Int = parent_length - suffix - old_length;
+    if Substring(parent, offset, old_length) != old_child { return ""; }
+    return Concat(Substring(parent, 0, offset), Concat(new_child,
+        Substring(parent, offset + old_length, suffix)));
+}

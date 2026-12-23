@@ -98,7 +98,7 @@ func RunDriverRung0FromArgs(args: Array<String>) -> Void with caps io_read {
     let source_path: String = ParserDefaultSourcePath(args);
     let mode: String = DriverRung0ArtifactMode(args);
     if mode == "--emit-ast" {
-        Log(CompileSourceToAstArtifact(source_path).tree_text);
+        Log(CompileSourceToAstTreeText(source_path, false));
         Log("");
         return;
     }

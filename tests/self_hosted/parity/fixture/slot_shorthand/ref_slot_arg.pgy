@@ -1,0 +1,10 @@
+// prints 6
+func Bump(ref s: Slot<Int>) -> Void {
+    s = s + 1;
+}
+func Main() -> Void {
+    let x: Slot<Int> = 4;
+    Bump(x);
+    Bump(x);
+    Log(x);
+}

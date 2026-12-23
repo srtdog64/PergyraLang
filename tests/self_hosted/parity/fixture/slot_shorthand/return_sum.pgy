@@ -1,0 +1,8 @@
+// prints 5
+func F(ref s: Slot<Int>) -> Int {
+    return s + 1;
+}
+func Main() -> Void {
+    let x: Slot<Int> = 4;
+    Log(F(x));
+}

@@ -1,0 +1,7 @@
+// unproduced immutable_binding_write
+func Main() -> Void {
+    let x: Slot<Int> = 3;
+    let rows: Array<Int> = [];
+    ArrayPush(rows, x);
+    Log(rows[0]);
+}

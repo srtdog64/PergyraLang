@@ -1,0 +1,8 @@
+// unproduced anchored_handle_copy
+func Main() -> Void {
+    let x: Slot<Int> = 1;
+    let y: Slot<Int> = x;
+    y = 4;
+    Log(x);
+    Log(y);
+}

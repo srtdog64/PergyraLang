@@ -1,0 +1,8 @@
+// unproduced return_type_mismatch
+func Get(ref s: Slot<Int>) -> Int {
+    return s;
+}
+func Main() -> Void {
+    let x: Slot<Int> = 4;
+    Log(Get(x));
+}

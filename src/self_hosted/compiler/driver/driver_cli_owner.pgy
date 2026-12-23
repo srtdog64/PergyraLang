@@ -77,7 +77,7 @@ func DriverCliOutputPath(args: Array<String>) -> String {
 
 func DriverCliArtifact(source_path: String, mode: String) -> String with caps io_read {
     if mode == "--emit-ast" {
-        return CompileSourceToAstArtifact(source_path).tree_text;
+        return CompileSourceToAstTreeText(source_path, false);
     }
     if mode == "--emit-c" {
         return CompileSourceToCArtifact(source_path).payload;

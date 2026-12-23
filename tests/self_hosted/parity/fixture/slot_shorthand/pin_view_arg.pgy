@@ -1,0 +1,10 @@
+// unproduced statement_native_pipeline_only
+func Show(ref v: ReadView<Int>) -> Void {
+    Log(Read(v));
+}
+func Main() -> Void {
+    let x: Slot<Int> = 4;
+    pin x as v {
+        Show(v);
+    }
+}

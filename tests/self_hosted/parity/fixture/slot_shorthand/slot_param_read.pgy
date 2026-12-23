@@ -1,0 +1,9 @@
+// prints 4|5
+func Show(ref s: Slot<Int>) -> Void {
+    Log(s);
+    Log(s + 1);
+}
+func Main() -> Void {
+    let x: Slot<Int> = 4;
+    Show(x);
+}

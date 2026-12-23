@@ -15,6 +15,7 @@ import "diagnostic_owner.pgy";
 // so a missing lowering does not stop it. Each request's execution owner
 // names its purpose; the lowering entry SemanticAstArtifactAnalyzeTyped
 // always lowers.
+// A pin block that slot_surface_lowering_owner.pgy wrote on its slot is lowered.
 enum SemanticArtifactAdmissionPurpose {
     SemanticAdmissionLowersBodies,
     SemanticAdmissionInspectsOnly,
@@ -47,7 +48,7 @@ func SemanticAstNativePipelineOnlyStatementRefusal(
     var row: Int = 0;
     while row < count {
         let surface: String = SemanticNativePipelineOnlyStatementSurface(kinds.kind_tags[row]);
-        if surface != "" {
+        if surface != "" && !TypedAstArenaPinLowered(artifact.arena, kinds.node_ids[row]) {
             return SemanticDiagnosticMessageFact2("statement_native_pipeline_only",
                 "node_id", ToString(kinds.node_ids[row]), "surface", surface);
         }

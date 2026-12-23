@@ -1,0 +1,10 @@
+// prints 1|2|5
+func Main() -> Void {
+    if true {
+        defer {
+            Log(5);
+        };
+        Log(1);
+    }
+    Log(2);
+}

@@ -1,0 +1,6 @@
+// unproduced let_type_mismatch
+func Main() -> Void {
+    let x: Slot<Int> = 8;
+    let p: Option<Int> = Some(x);
+    Log(UnwrapOption(p));
+}

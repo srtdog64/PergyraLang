@@ -1,0 +1,19 @@
+// prints 1
+func Take(ref s: Slot<Int>) -> Int {
+    return Read(s);
+}
+func Main() -> Void {
+    let x: Slot<Int> = 4;
+    for i in 0..4 {
+        pin x as w: WriteView<Int> {
+            if i == 2 {
+                continue;
+            }
+            if i == 3 {
+                break;
+            }
+            Write(w, i);
+        }
+    }
+    Log(x);
+}

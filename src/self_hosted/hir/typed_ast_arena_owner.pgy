@@ -141,6 +141,13 @@ func TypedAstArenaNodeKindIs(ref arena: AstArena, node_id: Int, expected_kind: I
     return IsSome(kind) && UnwrapOption(kind) == expected_kind;
 }
 
+// A `pin` row whose view slot_surface_lowering_owner.pgy admitted: its body is
+// one `Block:` child. The parser prints the body without that row.
+func TypedAstArenaPinLowered(ref arena: AstArena, node_id: Int) -> Bool {
+    return TypedAstArenaNodeKindIs(arena, node_id, TypedAstKindPinBlockTag()) &&
+        TypedAstArenaNodeKindIs(arena, node_id + 1, TypedAstKindBlockTag());
+}
+
 func TypedAstArenaNodeKindIsCallable(ref arena: AstArena, node_id: Int) -> Bool {
     let kind: Option<Int> = TypedAstArenaNodeKind(arena, node_id);
     return IsSome(kind) && TypedAstKindIsCallableDecl(UnwrapOption(kind));

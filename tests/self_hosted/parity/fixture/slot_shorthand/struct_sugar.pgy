@@ -1,0 +1,8 @@
+// refused direct MIR scalar CFG value type plan rejected: stage=definition-projection local=x type=Slot<P>
+struct P { n: Int; }
+func Main() -> Void {
+    let x: Slot<P> = P(4);
+    Log(x.n);
+    x = P(6);
+    Log(x.n);
+}

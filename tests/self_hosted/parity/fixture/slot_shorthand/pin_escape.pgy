@@ -1,0 +1,11 @@
+// unproduced statement_native_pipeline_only
+func Take(ref s: Slot<Int>) -> Int {
+    return Read(s);
+}
+func Main() -> Void {
+    let x: Slot<Int> = 4;
+    let y: Int = 0;
+    pin x as v {
+        let k = v;
+    }
+}

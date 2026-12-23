@@ -1,0 +1,11 @@
+// unproduced statement_native_pipeline_only
+func Main() -> Void {
+    let x: Slot<Int> = 4;
+    pin x as w: WriteView<Int> {
+        defer {
+            Write(w, 9);
+        };
+        Log(1);
+    }
+    Log(x);
+}

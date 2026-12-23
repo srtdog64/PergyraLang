@@ -1,0 +1,9 @@
+// unproduced immutable_binding_write
+func Up(inout s: Slot<Int>) -> Void {
+    s = 8;
+}
+func Main() -> Void {
+    let x: Slot<Int> = 3;
+    Up(x);
+    Log(x);
+}

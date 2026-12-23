@@ -1,0 +1,7 @@
+// unproduced immutable_binding_write
+func Main() -> Void {
+    let x: Slot<Int> = 4;
+    let y: Slot<Int> = 7;
+    x = y;
+    Log(x);
+}

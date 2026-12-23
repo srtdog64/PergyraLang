@@ -1,0 +1,10 @@
+// prints 0
+func Take(ref s: Slot<Int>) -> Int {
+    return Read(s);
+}
+func Main() -> Void {
+    let x: Slot<Int> = ClaimSlot();
+    pin x as v {
+        Log(Read(v));
+    }
+}

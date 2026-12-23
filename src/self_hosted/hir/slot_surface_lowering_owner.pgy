@@ -1,0 +1,488 @@
+// Slot shorthand and `pin` blocks, written on the slot builtins.
+//
+//   let x: Slot<Int> = 4;   ->  let x: Slot<Int> = ClaimSlot(); Write(x, 4);
+//   x = x + 1;              ->  Write(x, Read(x) + 1);
+//   pin x as v { ... v ... }->  the same block with `Read(x)` for the view
+//
+// The driver runs this between the parser and the semantic owners, so types,
+// release state, MIR and both backends see slots in one form only. The rows
+// of the artifact are its tree lines, and each new line keeps the position of
+// the statement it stands for. A `pin` row that got its `Block:` child here
+// has passed the view rules; one without it is refused later. When a rule
+// fails, or a line cannot be respelled, the artifact stays as it was and the
+// owners that refuse the shorthand today refuse it.
+
+import "slot_surface_graph_owner.pgy";
+import "ast_destructure_graph_owner.pgy";
+import "ast_expression_lane_policy_owner.pgy";
+import "ast_expression_owner_kind_binding.pgy";
+import "ast_text_scan_owner.pgy";
+
+// One statement row and the lanes it owns. A missing lane has root -1.
+struct SlotSurfaceStatement {
+    ok: Bool;
+    starts: Array<Int>;
+    roots: Array<Int>;
+    next_root: Int;
+}
+
+func SlotSurfaceTypePayload(type_name: String) -> String {
+    if !StartsWith(type_name, "Slot<") { return ""; }
+    return Substring(type_name, 5, StringLength(type_name) - 5);
+}
+
+func SlotSurfaceNodeText(value: Option<String>) -> String {
+    if !IsSome(value) { return ""; }
+    return UnwrapOption(value);
+}
+
+func SlotSurfaceUsed(ref artifact: AstTreeArtifact) -> Bool {
+    if StringIndexOf(artifact.tree_text, ": Slot<") < 0 { return false; }
+    var atom: Int = 0;
+    while atom < ArrayLength(artifact.arena.atom_table) {
+        if StartsWith(artifact.arena.atom_table[atom], "Slot<") { return true; }
+        atom = atom + 1;
+    }
+    return false;
+}
+
+// The lanes of `node`, which start at graph root `next_root`.
+func SlotSurfaceStatementAt(ref artifact: AstTreeArtifact, node: Int, next_root: Int) -> SlotSurfaceStatement {
+    let kind: Int = artifact.arena.kinds[node];
+    var starts: Array<Int> = [];
+    var roots: Array<Int> = [];
+    var cursor: Int = next_root;
+    var ok: Bool = true;
+    var lane: Int = AstExpressionLaneAtom();
+    while lane <= AstExpressionLaneAuxiliary() {
+        var present: Bool = false;
+        if lane == AstExpressionLaneAtom() {
+            present = AstExpressionGraphAtomLaneRequiredForKind(kind) ||
+                AstExpressionGraphAtomLaneProducerOnlyForKind(kind);
+        } else if lane == AstExpressionLaneValue() {
+            present = AstExpressionGraphValueLaneRequiredForRow(
+                kind, TypedAstArenaValueText(artifact.arena, node));
+        } else {
+            present = AstExpressionGraphAuxiliaryLaneRequiredForRow(
+                kind, TypedAstArenaAuxValueText(artifact.arena, node));
+        }
+        var start: Int = 0;
+        var root: Int = -1;
+        if present {
+            if cursor >= ArrayLength(artifact.expression_graphs.roots) ||
+                artifact.expression_graphs.root_owner_kinds[cursor] != kind ||
+                artifact.expression_graphs.root_lanes[cursor] != lane {
+                ok = false;
+            } else {
+                if cursor > 0 { start = artifact.expression_graphs.roots[cursor - 1] + 1; }
+                root = artifact.expression_graphs.roots[cursor];
+                cursor = cursor + 1;
+            }
+        }
+        ArrayPush(starts, start);
+        ArrayPush(roots, root);
+        lane = lane + 1;
+    }
+    return SlotSurfaceStatement(ok, starts, roots, cursor);
+}
+
+// `line` with the texts of its lanes replaced, "" when it does not end with
+// them. The parser prints the lanes in order, the last one at the end of the
+// line or before its `)`.
+func SlotSurfaceLineText(
+    line: String, kind: Int, ref old_texts: Array<String>, ref new_texts: Array<String>
+) -> String {
+    var head: String = line;
+    var tail: String = "";
+    if kind == TypedAstKindLogStmtTag() || kind == TypedAstKindExitStmtTag() ||
+        kind == TypedAstKindArrayPopStmtTag() || kind == TypedAstKindArrayPushStmtTag() ||
+        kind == TypedAstKindArraySetStmtTag() {
+        tail = ")";
+        head = Substring(line, 0, StringLength(line) - 1);
+    }
+    var index: Int = ArrayLength(old_texts) - 1;
+    while index >= 0 {
+        let old_length: Int = StringLength(old_texts[index]);
+        let kept: Int = StringLength(head) - old_length;
+        if kept < 0 || Substring(head, kept, old_length) != old_texts[index] { return ""; }
+        head = Substring(head, 0, kept);
+        tail = Concat(new_texts[index], tail);
+        if index > 0 {
+            var separator: Int = 2;
+            if kind == TypedAstKindAssignStmtTag() {
+                separator = 3;
+                if StringLength(head) >= 3 && Substring(head, StringLength(head) - 3, 3) != " = " { separator = 4; }
+            }
+            if StringLength(head) < separator { return ""; }
+            tail = Concat(Substring(head, StringLength(head) - separator, separator), tail);
+            head = Substring(head, 0, StringLength(head) - separator);
+        }
+        index = index - 1;
+    }
+    return Concat(head, tail);
+}
+
+// Copies every lane of one row. Returns its line text, or "" when a rule fails.
+func SlotSurfaceRowCopy(
+    ref artifact: AstTreeArtifact, node: Int, ref statement: SlotSurfaceStatement,
+    ref names: SlotSurfaceNames, ref declared: Array<String>, inout rows: AstExpressionGraphRows
+) -> String {
+    let kind: Int = artifact.arena.kinds[node];
+    let line: String = Clone(artifact.arena.provenance_texts[node]);
+    var old_texts: Array<String> = [];
+    var new_texts: Array<String> = [];
+    var changed: Bool = false;
+    var lane: Int = 0;
+    while lane < 3 {
+        let root: Int = statement.roots[lane];
+        if root >= 0 {
+            let copy: Int = SlotSurfaceLaneCopy(artifact.expression_graphs.arena, statement.starts[lane], root,
+                names, declared, kind == TypedAstKindLogStmtTag(), rows);
+            if copy < 0 { return ""; }
+            SlotSurfaceRootAdd(rows, kind, lane, copy);
+            if rows.arena.node_texts[copy] != artifact.expression_graphs.arena.node_texts[root] { changed = true; }
+            ArrayPushOwnedString(old_texts, Concat("", artifact.expression_graphs.arena.node_texts[root]));
+            ArrayPushOwnedString(new_texts, Concat("", rows.arena.node_texts[copy]));
+        }
+        lane = lane + 1;
+    }
+    if !changed { return line; }
+    return SlotSurfaceLineText(line, kind, old_texts, new_texts);
+}
+
+// Whether the value of `let x: Slot<T> = V` or `x = V` is a handle, which the
+// owners after this one judge, and not a payload.
+func SlotSurfaceValueIsHandle(
+    ref arena: AstExpressionArena, root: Int, ref names: SlotSurfaceNames, ref slot_functions: Array<String>
+) -> Bool {
+    if arena.node_kinds[root] == AstExpressionNodeLeaf() {
+        return SlotSurfaceNameRow(names, arena.node_texts[root]) >= 0;
+    }
+    if arena.node_kinds[root] != AstExpressionNodeCall() &&
+        arena.node_kinds[root] != AstExpressionNodeCallArgument() { return false; }
+    let callee: String = SlotSurfaceCalleeName(arena, root);
+    if callee == "ClaimSlot" || callee == "Move" { return true; }
+    var row: Int = 0;
+    while row < ArrayLength(slot_functions) {
+        if slot_functions[row] == callee { return true; }
+        row = row + 1;
+    }
+    return false;
+}
+
+// `ClaimSlot<T>()` for a slot declared `Slot<T>`.
+func SlotSurfaceTypedClaim(ref arena: AstExpressionArena, root: Int, payload: String) -> Bool {
+    if arena.node_kinds[root] != AstExpressionNodeCall() { return false; }
+    let callee: Int = arena.left_children[root];
+    if arena.node_kinds[callee] != AstExpressionNodeGenericCallee() ||
+        arena.node_texts[arena.left_children[callee]] != "ClaimSlot" { return false; }
+    let actual: String = Clone(arena.node_texts[arena.right_children[callee]]);
+    return StartsWith(payload, Concat(actual, ":")) || payload == Concat(actual, ">");
+}
+
+// Adds `Write(slot, V)` and returns its line text, or "" when V names a slot
+// where a rule refuses it.
+func SlotSurfaceWriteRow(
+    ref artifact: AstTreeArtifact, ref statement: SlotSurfaceStatement, slot: String,
+    ref names: SlotSurfaceNames, ref declared: Array<String>, inout rows: AstExpressionGraphRows
+) -> String {
+    let named: Int = SlotSurfaceCallAdd(rows, "Write", slot);
+    let value: Int = SlotSurfaceLaneCopy(artifact.expression_graphs.arena,
+        statement.starts[AstExpressionLaneValue()], statement.roots[AstExpressionLaneValue()],
+        names, declared, false, rows);
+    if value < 0 { return ""; }
+    let text: String = Concat("Write(", Concat(slot, Concat(", ", Concat(rows.arena.node_texts[value], ")"))));
+    let root: Int = SlotSurfaceNodeAdd(rows, AstExpressionNodeCallArgument(), text, named, value);
+    SlotSurfaceRootAdd(rows, TypedAstKindBareCallStmtTag(), AstExpressionLaneAtom(), root);
+    return text;
+}
+
+func SlotSurfaceNameAdd(
+    inout names: SlotSurfaceNames, name: String, slot: String, payload: String, view: Int, indent: Int
+) -> Void {
+    ArrayPushOwnedString(names.names, Concat("", name));
+    ArrayPushOwnedString(names.slots, Concat("", slot));
+    ArrayPushOwnedString(names.payloads, Concat("", payload));
+    ArrayPush(names.views, view);
+    ArrayPush(names.indents, indent);
+}
+
+func SlotSurfaceNamesLeave(names: SlotSurfaceNames, indent: Int) -> SlotSurfaceNames {
+    var kept: Int = ArrayLength(names.indents);
+    while kept > 0 && names.indents[kept - 1] > indent { kept = kept - 1; }
+    if kept == ArrayLength(names.indents) { return names; }
+    var left: SlotSurfaceNames = SlotSurfaceNamesEmpty();
+    var row: Int = 0;
+    while row < kept {
+        SlotSurfaceNameAdd(left, names.names[row], names.slots[row], names.payloads[row],
+            names.views[row], names.indents[row]);
+        row = row + 1;
+    }
+    return left;
+}
+
+func SlotSurfaceNamesEmpty() -> SlotSurfaceNames {
+    let names: Array<String> = [];
+    let slots: Array<String> = [];
+    let payloads: Array<String> = [];
+    let views: Array<Int> = [];
+    let indents: Array<Int> = [];
+    return SlotSurfaceNames(names, slots, payloads, views, indents);
+}
+
+// The rows a `pin` body may hold. Every name one of them introduces is
+// visible to `SlotSurfaceIntroducesView`, and none leaves the block's body
+// for a later point of the function as a `defer` does.
+func SlotSurfacePinBodyKind(kind: Int) -> Bool {
+    return kind == TypedAstKindLetStmtTag() || kind == TypedAstKindAssignStmtTag() ||
+        kind == TypedAstKindLogStmtTag() || kind == TypedAstKindBareCallStmtTag() ||
+        kind == TypedAstKindIfStmtTag() || kind == TypedAstKindThenTag() ||
+        kind == TypedAstKindElseStmtTag() || kind == TypedAstKindWhileStmtTag() ||
+        kind == TypedAstKindForStmtTag() || kind == TypedAstKindMatchStmtTag() ||
+        kind == TypedAstKindMatchCaseStmtTag() || kind == TypedAstKindMatchDefaultStmtTag() ||
+        kind == TypedAstKindBareReturnStmtTag() || kind == TypedAstKindValueReturnStmtTag() ||
+        kind == TypedAstKindBreakStmtTag() || kind == TypedAstKindContinueStmtTag() ||
+        kind == TypedAstKindExitStmtTag() || kind == TypedAstKindArrayPushStmtTag() ||
+        kind == TypedAstKindArraySetStmtTag() || kind == TypedAstKindArrayPopStmtTag() ||
+        kind == TypedAstKindBlockTag() || kind == TypedAstKindBodyTag() || kind == TypedAstKindPinBlockTag();
+}
+
+func SlotSurfaceNameByte(code: Int) -> Bool {
+    return (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || code == 95 || (code >= 97 && code <= 122);
+}
+
+// Whether `text` holds `name` as a whole word.
+func SlotSurfaceTextNames(text: String, name: String) -> Bool {
+    let length: Int = StringLength(text);
+    let name_length: Int = StringLength(name);
+    var at: Int = 0;
+    while at + name_length <= length {
+        if Substring(text, at, name_length) == name &&
+            (at == 0 || !SlotSurfaceNameByte(CharCode(text, length, at - 1))) &&
+            (at + name_length == length || !SlotSurfaceNameByte(CharCode(text, length, at + name_length))) {
+            return true;
+        }
+        at = at + 1;
+    }
+    return false;
+}
+
+// A `let`, a loop or a case that binds the name of a live view.
+func SlotSurfaceIntroducesView(ref artifact: AstTreeArtifact, node: Int, ref names: SlotSurfaceNames) -> Bool {
+    let kind: Int = artifact.arena.kinds[node];
+    if kind != TypedAstKindLetStmtTag() && kind != TypedAstKindForStmtTag() &&
+        kind != TypedAstKindMatchCaseStmtTag() { return false; }
+    let introduced: String = SlotSurfaceNodeText(TypedAstArenaAtomText(artifact.arena, node));
+    var row: Int = 0;
+    while row < ArrayLength(names.names) {
+        if names.views[row] != SlotSurfaceNoView() && SlotSurfaceTextNames(introduced, names.names[row]) { return true; }
+        row = row + 1;
+    }
+    return false;
+}
+
+// The view a `pin` row binds: its name, or "" when the pin is not admitted.
+// Its first child is `let VIEW: T = ViewRead(SLOT)`, whose graph the parser
+// wrote as the callee, the call, the slot and the applied call.
+func SlotSurfacePinSlotRow(
+    ref artifact: AstTreeArtifact, node: Int, ref view_let: SlotSurfaceStatement, ref names: SlotSurfaceNames
+) -> Int {
+    let root: Int = view_let.roots[AstExpressionLaneValue()];
+    if node + 1 >= artifact.count || artifact.arena.parents[node + 1] != node ||
+        artifact.arena.kinds[node + 1] != TypedAstKindLetStmtTag() || !view_let.ok || root < 3 { return -1; }
+    let callee: String = SlotSurfaceCalleeName(artifact.expression_graphs.arena, root);
+    let row: Int = SlotSurfaceNameRow(names, artifact.expression_graphs.arena.node_texts[root - 1]);
+    if row < 0 || (callee != "ViewRead" && callee != "ViewWrite") { return -1; }
+    let name: String = SlotSurfaceNodeText(TypedAstArenaAtomText(artifact.arena, node + 1));
+    if names.views[row] != SlotSurfaceNoView() || name == "" || SlotSurfaceNameRow(names, name) >= 0 { return -1; }
+    let live: Int = SlotSurfaceLiveView(names, names.names[row]);
+    var view_type: String = "ReadView<";
+    if callee == "ViewWrite" { view_type = "WriteView<"; }
+    if live == SlotSurfaceWriteView() || (live != SlotSurfaceNoView() && callee == "ViewWrite") { return -1; }
+    let declared_type: String = SlotSurfaceNodeText(TypedAstArenaTypeName(artifact.arena, node + 1));
+    if declared_type != "" && declared_type != Concat(view_type, names.payloads[row]) { return -1; }
+    return row;
+}
+
+// The slot a `Pin Block: SLOT as VIEW (ReadView)` row names.
+func SlotSurfacePinnedName(text: String) -> String {
+    let end: Int = StringIndexOf(text, " as ");
+    if !StartsWith(text, "Pin Block: ") || end < 11 { return ""; }
+    return Substring(text, 11, end - 11);
+}
+
+func SlotSurfaceIndent(width: Int) -> String {
+    var text: String = "";
+    var column: Int = 0;
+    while column < width { text = Concat(text, " "); column = column + 1; }
+    return text;
+}
+
+func SlotSurfaceLineAdd(
+    inout lines: Array<String>, inout source_nodes: Array<Int>, indent: Int, text: String, node: Int
+) -> Void {
+    ArrayPushOwnedString(lines, Concat(SlotSurfaceIndent(indent), text));
+    ArrayPush(source_nodes, node);
+}
+
+// The program's functions that return a slot, or that share the name of a
+// builtin which reads one.
+func SlotSurfaceFunctionNames(ref artifact: AstTreeArtifact, returning_slot: Bool) -> Array<String> {
+    var found: Array<String> = [];
+    var name: String = "";
+    var node: Int = 0;
+    while node < artifact.count {
+        if TypedAstKindIsCallableDecl(artifact.arena.kinds[node]) {
+            name = SlotSurfaceNodeText(TypedAstArenaAtomText(artifact.arena, node));
+            if !returning_slot && SlotSurfaceReadingBuiltin(name) { ArrayPushOwnedString(found, Concat("", name)); }
+        } else if returning_slot && StartsWith(artifact.arena.provenance_texts[node], "Returns: Slot<") {
+            ArrayPushOwnedString(found, Concat("", name));
+        }
+        node = node + 1;
+    }
+    return found;
+}
+
+// The artifact of the new lines and rows, with each node at the position of
+// the statement it came from.
+func SlotSurfaceArtifact(
+    ref source: AstTreeArtifact, ref lines: Array<String>, ref source_nodes: Array<Int>,
+    own rows: AstExpressionGraphRows
+) -> AstTreeArtifact {
+    let text: String = Concat(StringJoin(lines, "\n"), "\n");
+    let module_paths: Array<String> = Clone(source.source_modules.module_paths);
+    let typed: AstTreeArtifact = AstTreeArtifactFromTextWithModulePaths(text, rows, module_paths);
+    let bound: AstTreeArtifact = AstTreeArtifactBindDestructurePayloads(AstTreeArtifactBindExpressionOwnerKinds(typed));
+    var node_paths: Array<String> = [];
+    var node_lines: Array<Int> = [];
+    var node_columns: Array<Int> = [];
+    var row: Int = 0;
+    while row < ArrayLength(source_nodes) && source.source_modules.locations.known {
+        let node: Int = source_nodes[row];
+        if node < 0 {
+            ArrayPushOwnedString(node_paths, "");
+            ArrayPush(node_lines, 0);
+            ArrayPush(node_columns, 0);
+        } else {
+            ArrayPushOwnedString(node_paths, Concat("", source.source_modules.locations.node_paths[node]));
+            ArrayPush(node_lines, source.source_modules.locations.node_lines[node]);
+            ArrayPush(node_columns, source.source_modules.locations.node_columns[node]);
+        }
+        row = row + 1;
+    }
+    let locations: AstSourceLocationFacts = AstSourceLocationFacts(source.source_modules.locations.ok,
+        source.source_modules.locations.known, Clone(source.source_modules.locations.display_root),
+        node_paths, node_lines, node_columns);
+    let modules: AstSourceModuleFacts = bound.source_modules;
+    return AstTreeArtifact(bound.tree_text, bound.arena, bound.count, bound.expression_graphs,
+        AstSourceModuleFacts(modules.ok, modules.known, modules.declaration_node_ids, modules.module_paths, locations),
+        bound.identity_digest);
+}
+
+func AstTreeArtifactLowerSlotSurface(artifact: AstTreeArtifact) -> AstTreeArtifact {
+    if !SlotSurfaceUsed(artifact) || !artifact.source_modules.known { return artifact; }
+    let declared: Array<String> = SlotSurfaceFunctionNames(artifact, false);
+    let slot_functions: Array<String> = SlotSurfaceFunctionNames(artifact, true);
+    var lines: Array<String> = [];
+    var source_nodes: Array<Int> = [];
+    var rows: AstExpressionGraphRows = AstExpressionGraphRowsEmpty();
+    var names: SlotSurfaceNames = SlotSurfaceNamesEmpty();
+    // The columns of the `pin` rows around this one.
+    var pins: Array<Int> = [];
+    var changed: Bool = false;
+    var next_root: Int = 0;
+    var node: Int = 0;
+    while node < artifact.count {
+        let kind: Int = artifact.arena.kinds[node];
+        let column: Int = artifact.arena.indents[node];
+        names = SlotSurfaceNamesLeave(names, column);
+        while ArrayLength(pins) > 0 && pins[ArrayLength(pins) - 1] >= column { ArrayPop(pins); }
+        let indent: Int = column + 2 * ArrayLength(pins);
+        if ArrayLength(pins) > 0 &&
+            (!SlotSurfacePinBodyKind(kind) || SlotSurfaceIntroducesView(artifact, node, names)) { return artifact; }
+        let statement: SlotSurfaceStatement = SlotSurfaceStatementAt(artifact, node, next_root);
+        if !statement.ok { return artifact; }
+        next_root = statement.next_root;
+        let name: String = SlotSurfaceNodeText(TypedAstArenaAtomText(artifact.arena, node));
+        var payload: String = "";
+        if kind == TypedAstKindLetStmtTag() || kind == TypedAstKindParamTag() {
+            payload = SlotSurfaceTypePayload(SlotSurfaceNodeText(TypedAstArenaTypeName(artifact.arena, node)));
+        }
+        if kind == TypedAstKindPinBlockTag() {
+            let view_let: SlotSurfaceStatement = SlotSurfaceStatementAt(artifact, node + 1, next_root);
+            let row: Int = SlotSurfacePinSlotRow(artifact, node, view_let, names);
+            if row < 0 { return artifact; }
+            var view: Int = SlotSurfaceReadView();
+            if SlotSurfaceCalleeName(artifact.expression_graphs.arena,
+                view_let.roots[AstExpressionLaneValue()]) == "ViewWrite" { view = SlotSurfaceWriteView(); }
+            let slot: String = Clone(names.names[row]);
+            let slot_payload: String = Clone(names.payloads[row]);
+            SlotSurfaceNameAdd(names, SlotSurfaceNodeText(TypedAstArenaAtomText(artifact.arena, node + 1)),
+                slot, slot_payload, view, column + 2);
+            SlotSurfaceLineAdd(lines, source_nodes, indent, Clone(artifact.arena.provenance_texts[node]), node);
+            SlotSurfaceLineAdd(lines, source_nodes, indent + 2, "Block:", -1);
+            ArrayPush(pins, column);
+            next_root = view_let.next_root;
+            changed = true;
+            node = node + 2;
+            continue;
+        }
+        let value_root: Int = statement.roots[AstExpressionLaneValue()];
+        let target_root: Int = statement.roots[AstExpressionLaneAtom()];
+        var text: String = "";
+        if kind == TypedAstKindLetStmtTag() && payload != "" && value_root >= 0 {
+            let typed_claim: Bool = SlotSurfaceTypedClaim(artifact.expression_graphs.arena, value_root, payload);
+            if typed_claim || !SlotSurfaceValueIsHandle(
+                artifact.expression_graphs.arena, value_root, names, slot_functions) {
+                let line: String = Clone(artifact.arena.provenance_texts[node]);
+                let value_text: String = Clone(artifact.expression_graphs.arena.node_texts[value_root]);
+                let head: Int = StringLength(line) - StringLength(value_text);
+                if head < 0 || Substring(line, head, StringLength(value_text)) != value_text { return artifact; }
+                SlotSurfaceRootAdd(rows, kind, AstExpressionLaneValue(), SlotSurfaceCallAdd(rows, "ClaimSlot", ""));
+                SlotSurfaceLineAdd(lines, source_nodes, indent, Concat(Substring(line, 0, head), "ClaimSlot()"), node);
+                changed = true;
+                if !typed_claim {
+                    text = SlotSurfaceWriteRow(artifact, statement, name, names, declared, rows);
+                    if text == "" { return artifact; }
+                    SlotSurfaceLineAdd(lines, source_nodes, indent, text, node);
+                }
+                SlotSurfaceNameAdd(names, name, name, payload, SlotSurfaceNoView(), column);
+                node = node + 1;
+                continue;
+            }
+        }
+        if kind == TypedAstKindAssignStmtTag() && target_root >= 0 && value_root >= 0 &&
+            artifact.expression_graphs.arena.node_kinds[target_root] == AstExpressionNodeLeaf() {
+            let target: String = Clone(artifact.expression_graphs.arena.node_texts[target_root]);
+            let row: Int = SlotSurfaceNameRow(names, target);
+            // `x += 4` is no slot write in either compiler.
+            let assignment: String = Concat("Assign: ", Concat(target, " = "));
+            if row >= 0 && StartsWith(artifact.arena.provenance_texts[node], assignment) &&
+                !SlotSurfaceValueIsHandle(artifact.expression_graphs.arena, value_root, names, slot_functions) {
+                if names.views[row] != SlotSurfaceNoView() ||
+                    SlotSurfaceLiveView(names, target) != SlotSurfaceNoView() { return artifact; }
+                text = SlotSurfaceWriteRow(artifact, statement, target, names, declared, rows);
+                if text == "" { return artifact; }
+                SlotSurfaceLineAdd(lines, source_nodes, indent, text, node);
+                changed = true;
+                node = node + 1;
+                continue;
+            }
+        }
+        text = SlotSurfaceRowCopy(artifact, node, statement, names, declared, rows);
+        if text == "" { return artifact; }
+        if text != artifact.arena.provenance_texts[node] { changed = true; }
+        SlotSurfaceLineAdd(lines, source_nodes, indent, text, node);
+        if payload != "" {
+            // A parameter is printed one level below the rows of its body.
+            var scope: Int = column;
+            if kind == TypedAstKindParamTag() { scope = column - 2; }
+            SlotSurfaceNameAdd(names, name, name, payload, SlotSurfaceNoView(), scope);
+        }
+        node = node + 1;
+    }
+    if !changed || next_root != ArrayLength(artifact.expression_graphs.roots) { return artifact; }
+    let lowered: AstTreeArtifact = SlotSurfaceArtifact(artifact, lines, source_nodes, rows);
+    if lowered.count != ArrayLength(lines) || !AstTreeArtifactReady(lowered) { return artifact; }
+    return lowered;
+}

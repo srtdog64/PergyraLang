@@ -1,0 +1,5 @@
+// prints 0
+func Main() -> Void {
+    let x: Slot<Int> = ClaimSlot();
+    Log(x);
+}

@@ -1,0 +1,5 @@
+// prints 5
+func Main() -> Void {
+    let x: Slot<Int> = 4;
+    Log(ToString(x + 1));
+}

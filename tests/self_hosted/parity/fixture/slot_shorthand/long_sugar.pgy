@@ -1,0 +1,6 @@
+// prints 6
+func Main() -> Void {
+    let x: Slot<Long> = 5L;
+    x = x + 1L;
+    Log(x);
+}

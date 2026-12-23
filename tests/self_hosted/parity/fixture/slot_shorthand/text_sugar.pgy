@@ -1,0 +1,7 @@
+// prints a|b
+func Main() -> Void {
+    let x: Slot<String> = "a";
+    Log(x);
+    x = "b";
+    Log(x);
+}

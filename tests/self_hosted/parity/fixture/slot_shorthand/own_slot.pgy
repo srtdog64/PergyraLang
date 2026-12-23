@@ -1,0 +1,9 @@
+// unproduced slot_release_not_owner
+func Eat(own s: Slot<Int>) -> Void {
+    Log(s);
+    Release(s);
+}
+func Main() -> Void {
+    let x: Slot<Int> = 3;
+    Eat(x);
+}

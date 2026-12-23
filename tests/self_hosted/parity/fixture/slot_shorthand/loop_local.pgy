@@ -1,0 +1,8 @@
+// prints 0|2|4
+func Main() -> Void {
+    for i in 0..3 {
+        let x: Slot<Int> = i;
+        x = x * 2;
+        Log(x);
+    }
+}

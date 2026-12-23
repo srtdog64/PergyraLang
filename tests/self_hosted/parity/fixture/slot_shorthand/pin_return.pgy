@@ -1,0 +1,10 @@
+// prints 4
+func F(ref s: Slot<Int>) -> Int {
+    pin s as v {
+        return Read(v);
+    }
+}
+func Main() -> Void {
+    let x: Slot<Int> = 4;
+    Log(F(x));
+}

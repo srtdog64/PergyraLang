@@ -341,7 +341,7 @@ func EmitStmtList(count: Int, arena: AstArena,
             ));
             ArraySet(cur, 0, idx + 1); continue;
         }
-        if CodegenSemanticStatementIs(statements, idx, TypedAstKindUnsafeBlockTag()) {
+        if CodegenSemanticStatementIs(statements, idx, TypedAstKindUnsafeBlockTag()) || CodegenSemanticStatementIs(statements, idx, TypedAstKindPinBlockTag()) {
             ArraySet(cur, 0, idx + 1);
             let block_scope_id: Int = cur[0];
             CodegenAstArenaExpectBlock(arena, count, cur);

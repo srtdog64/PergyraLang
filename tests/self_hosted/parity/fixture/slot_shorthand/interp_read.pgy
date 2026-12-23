@@ -1,0 +1,5 @@
+// prints n=3
+func Main() -> Void {
+    let x: Slot<Int> = 3;
+    Log("n=${x}");
+}

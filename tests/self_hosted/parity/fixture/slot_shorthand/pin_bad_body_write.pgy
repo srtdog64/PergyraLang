@@ -1,0 +1,8 @@
+// unproduced statement_native_pipeline_only
+func Main() -> Void {
+    let x: Slot<Int> = 4;
+    let y: Slot<Int> = 7;
+    pin x as v {
+        x = x + 1;
+    }
+}

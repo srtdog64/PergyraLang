@@ -1,0 +1,7 @@
+// prints true|false
+func Main() -> Void {
+    let x: Slot<Bool> = true;
+    Log(x);
+    x = false;
+    Log(x);
+}

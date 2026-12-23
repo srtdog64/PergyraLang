@@ -1,0 +1,8 @@
+// unproduced defer body statement is outside the Log, direct-call and assignment rung
+func Main() -> Void {
+    defer {
+        let x: Slot<Int> = 4;
+        Log(x);
+    };
+    Log(1);
+}

@@ -1,0 +1,13 @@
+// prints 4|7
+func Main() -> Void {
+    let x: Slot<Int> = 4;
+    let y: Slot<Int> = 7;
+    pin x as v {
+        let k: Int = Read(v);
+        Log(k);
+    }
+    pin y as v {
+        let k: Int = Read(v);
+        Log(k);
+    }
+}

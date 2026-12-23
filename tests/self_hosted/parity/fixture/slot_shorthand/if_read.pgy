@@ -1,0 +1,11 @@
+// unproduced condition_not_bool
+func Main() -> Void {
+    let x: Slot<Bool> = true;
+    if x {
+        Log(1);
+    }
+    x = false;
+    if !x {
+        Log(2);
+    }
+}

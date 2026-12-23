@@ -1,0 +1,9 @@
+// unproduced undefined_function
+func Take(ref s: Slot<Int>) -> Int {
+    return Read(s);
+}
+func Main() -> Void {
+    let x: Slot<Int> = 4;
+    let v: ReadView<Int> = ViewRead(x);
+    Log(Read(v));
+}

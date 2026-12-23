@@ -37,7 +37,7 @@ mkdir -p "$WORK_DIR"
 # `refuse:CODE` refuses with CODE on both; `later` either runs equal or
 # refuses after the parser on both.
 ROWS=(
-    pin_block:refuse:statement_native_pipeline_only
+    pin_block:run
     parallel_arm_block:refuse:statement_native_pipeline_only
     select_statement:refuse:statement_native_pipeline_only
     match_guard:run-llvm

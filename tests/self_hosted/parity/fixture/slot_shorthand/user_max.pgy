@@ -1,0 +1,8 @@
+// unproduced builtin_name_reserved
+func Max(a: Int, b: Int) -> Int {
+    return a - b;
+}
+func Main() -> Void {
+    let x: Slot<Int> = 4;
+    Log(Max(x, 1));
+}

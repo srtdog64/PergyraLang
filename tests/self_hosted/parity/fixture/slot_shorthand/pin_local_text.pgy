@@ -1,0 +1,8 @@
+// prints abc
+func Main() -> Void {
+    let t: Slot<String> = "ab";
+    pin t as v {
+        let s: String = Read(v) + "c";
+        Log(s);
+    }
+}

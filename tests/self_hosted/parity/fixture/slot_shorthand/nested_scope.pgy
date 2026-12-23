@@ -1,0 +1,11 @@
+// prints 9|4
+func Main() -> Void {
+    let x: Slot<Int> = 4;
+    let y: Slot<Int> = 7;
+    if x > 1 {
+        let z: Slot<Int> = 5;
+        z = z + x;
+        Log(z);
+    }
+    Log(x);
+}

@@ -319,7 +319,7 @@ func SemanticAstBodyFlowOfStatementObserved(
             termination, reachable_statements, node,
             kind == TypedAstKindWhileStmtTag(), path_reachable);
     }
-    if kind == TypedAstKindWithStmtTag() || kind == TypedAstKindUnsafeBlockTag() {
+    if kind == TypedAstKindWithStmtTag() || kind == TypedAstKindUnsafeBlockTag() || TypedAstArenaPinLowered(artifact.arena, node) {
         let block: Option<Int> = SemanticAstBodyFlowBlockChild(artifact, node);
         if !IsSome(block) { return SemanticAstBodyFlowInvalid(); }
         return SemanticAstBodyFlowOfBlockObserved(

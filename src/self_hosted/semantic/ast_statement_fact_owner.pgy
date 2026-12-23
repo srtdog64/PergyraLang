@@ -40,7 +40,7 @@ func SemanticAstStatementKindTracked(kind: Int) -> Bool {
         kind == TypedAstKindWhileStmtTag() ||
         kind == TypedAstKindIfStmtTag() ||
         kind == TypedAstKindDeferStmtTag() ||
-        kind == TypedAstKindUnsafeBlockTag() ||
+        kind == TypedAstKindUnsafeBlockTag() || kind == TypedAstKindPinBlockTag() ||
         kind == TypedAstKindBreakStmtTag() ||
         kind == TypedAstKindContinueStmtTag() ||
         kind == TypedAstKindMatchStmtTag() ||
@@ -52,7 +52,7 @@ func SemanticAstStatementKindTracked(kind: Int) -> Bool {
 func SemanticAstStatementKindCarriesPayload(kind: Int) -> Bool {
     return kind != TypedAstKindBareReturnStmtTag() &&
         kind != TypedAstKindDeferStmtTag() &&
-        kind != TypedAstKindUnsafeBlockTag() &&
+        kind != TypedAstKindUnsafeBlockTag() && kind != TypedAstKindPinBlockTag() &&
         kind != TypedAstKindBreakStmtTag() &&
         kind != TypedAstKindContinueStmtTag() &&
         kind != TypedAstKindMatchDefaultStmtTag();
@@ -116,7 +116,7 @@ func SemanticAstStatementFactsFromArtifact(
             );
         }
         let kind: Int = UnwrapOption(kind_opt);
-        if !SemanticAstStatementKindTracked(kind) {
+        if !SemanticAstStatementKindTracked(kind) || (kind == TypedAstKindPinBlockTag() && !TypedAstArenaPinLowered(artifact.arena, node_id)) {
             node_id = node_id + 1;
             continue;
         }
@@ -193,7 +193,7 @@ func SemanticAstStatementFactsFromArtifact(
         let type_name_opt: Option<String> = TypedAstArenaTypeName(artifact.arena, node_id);
         if IsSome(type_name_opt) { type_name = UnwrapOption(type_name_opt); }
         var body_scope_node_id: Int = -1;
-        if kind == TypedAstKindForStmtTag() || kind == TypedAstKindUnsafeBlockTag() {
+        if kind == TypedAstKindForStmtTag() || kind == TypedAstKindUnsafeBlockTag() || kind == TypedAstKindPinBlockTag() {
             let candidate: Int = node_id + 1;
             let parent_opt: Option<Int> = TypedAstArenaParentId(
                 artifact.arena, candidate

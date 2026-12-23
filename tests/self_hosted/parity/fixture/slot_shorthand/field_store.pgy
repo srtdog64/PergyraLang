@@ -1,0 +1,10 @@
+// unproduced assign_type_mismatch
+subject B {
+    var n: Int;
+}
+func Main() -> Void {
+    let x: Slot<Int> = 3;
+    let b: B = B(0);
+    b.n = x;
+    Log(b.n);
+}

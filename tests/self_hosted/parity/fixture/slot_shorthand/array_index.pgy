@@ -1,0 +1,8 @@
+// prints 3
+func Main() -> Void {
+    let x: Slot<Int> = 4;
+    let y: Slot<Int> = 7;
+    let a: Array<Int> = [1, 2, 3];
+    let s: Slot<Int> = 1;
+    Log(a[s + 1]);
+}

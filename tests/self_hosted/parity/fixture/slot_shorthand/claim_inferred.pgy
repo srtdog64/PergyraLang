@@ -1,0 +1,7 @@
+// unproduced undefined_function
+func Main() -> Void {
+    let x = ClaimSlot<Int>();
+    Write(x, 3);
+    Log(Read(x));
+    Log(x);
+}

@@ -33,6 +33,7 @@ import "ast_future_lifecycle_admission_owner.pgy";
 import "ast_body_flow_calculus_owner.pgy";
 import "ast_single_owner_handle_verdict_owner.pgy";
 import "ast_borrowed_handle_escape_owner.pgy";
+import "../hir/slot_surface_lowering_owner.pgy";
 
 // State flags: 1 released, 2 moved. A branch owns its state storage. `moves`
 // selects the move pass.
@@ -414,6 +415,11 @@ func SemanticSlotNode(ref facts: SemanticFutureBindings, ref executed: Array<Boo
         SemanticSlotLoop(facts, executed, flow, node_id, kind == TypedAstKindWhileStmtTag()); return;
     }
     SemanticSlotStatementExpressions(facts, flow, node_id);
+    if kind == TypedAstKindPinBlockTag() {
+        let pinned: Option<Int> = SemanticFutureBindingAt(facts, node_id,
+            SlotSurfacePinnedName(facts.artifact.arena.provenance_texts[node_id]));
+        if IsSome(pinned) { SemanticSlotValueUse(facts, flow, node_id, UnwrapOption(pinned)); }
+    }
     if !flow.verdict.ok { return; }
     if kind == TypedAstKindBareReturnStmtTag() || kind == TypedAstKindValueReturnStmtTag() ||
         kind == TypedAstKindExitStmtTag() {

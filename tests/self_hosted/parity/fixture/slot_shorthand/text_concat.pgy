@@ -1,0 +1,8 @@
+// prints az|aq
+// leaves 3/1
+func Main() -> Void {
+    let x: Slot<String> = "a";
+    Log(x + "z");
+    x = x + "q";
+    Log(x);
+}

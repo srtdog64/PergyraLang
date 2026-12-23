@@ -1,0 +1,5 @@
+// prints true
+func Main() -> Void {
+    let t: Slot<String> = "abcd";
+    Log(t == "abcd");
+}

@@ -201,7 +201,7 @@ func SelfMirLowerTrackedStatementFromArtifact(
     if kind == TypedAstKindDeferStmtTag() {
         return SelfMirLowerDeferFromArtifact(input, build, node_id);
     }
-    if kind == TypedAstKindUnsafeBlockTag() {
+    if kind == TypedAstKindUnsafeBlockTag() || kind == TypedAstKindPinBlockTag() {
         let body_node: Int = input.analysis.statements.body_scope_node_ids[statement_index];
         if body_node < 0 {
             return SelfMirRoutineBuildError(build, "unsafe statement body fact is missing");

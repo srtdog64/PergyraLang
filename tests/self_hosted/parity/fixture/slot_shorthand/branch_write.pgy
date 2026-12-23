@@ -1,0 +1,10 @@
+// prints 5
+func Main() -> Void {
+    let x: Slot<Int> = 1;
+    if x == 1 {
+        x = 5;
+    } else {
+        x = 6;
+    }
+    Log(x);
+}

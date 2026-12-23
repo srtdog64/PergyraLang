@@ -1,0 +1,5 @@
+// prints 4
+func Main() -> Void {
+    let x: Slot<Int> = 4;
+    Log(Clamp(x, 0, 9));
+}

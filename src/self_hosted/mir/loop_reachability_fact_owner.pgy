@@ -30,7 +30,7 @@ func SelfMirLoopReachabilityForBlock(ref input: SelfMirRoutineInput, block_node_
         } else if kind == TypedAstKindBreakStmtTag() || kind == TypedAstKindBareReturnStmtTag() ||
             kind == TypedAstKindValueReturnStmtTag() {
             statement_falls = false;
-        } else if kind == TypedAstKindUnsafeBlockTag() {
+        } else if kind == TypedAstKindUnsafeBlockTag() || kind == TypedAstKindPinBlockTag() {
             let body_opt: Option<Int> = SelfMirControlBodyBlock(input.artifact.arena, node_id);
             if !IsSome(body_opt) {
                 return SelfMirLoopReachabilityFact(false, false, false);

@@ -1,0 +1,7 @@
+// prints 8
+func Main() -> Void {
+    let x: Slot<Int> = 4;
+    let y: Slot<Int> = 7;
+    Write(x, y + 1);
+    Log(x);
+}

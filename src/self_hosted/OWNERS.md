@@ -1532,6 +1532,9 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   node-kind tags consumed by inventory, semantic, and codegen views.
 - `src/self_hosted/hir/ast_expression_graph_owner.pgy` -- canonical expression
   graph arena, statement-lane root rows, and structural/reachability validation.
+- `src/self_hosted/hir/ast_expression_text_splice_owner.pgy` -- the text of an
+  expression node after one operand is wrapped in a call, shared by the Clone
+  landing and the slot surface
 - `src/self_hosted/hir/ast_expression_lane_policy_owner.pgy` -- artifact-level
   declaration of the node-kind/lane pairs that every parser must publish as
   expression graph roots.
@@ -1546,6 +1549,13 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   name/type/value/aux-value/mode row facts.
 - `src/self_hosted/hir/ast_match_case_text_owner.pgy` -- the pattern and the
   guard inside the text of one match-case row.
+- `src/self_hosted/hir/slot_surface_graph_owner.pgy` -- which operands of an
+  expression graph read a named slot, with the graph and text that spell the
+  read as a `Read` call
+- `src/self_hosted/hir/slot_surface_lowering_owner.pgy` -- slot declarations
+  with a value, slot assignments and pin blocks as claims, `Write` and `Read`
+  calls on the named slot; a program whose views break the pin rules stays as
+  written and is refused by its consumers
 - `src/self_hosted/hir/ast_text_inventory_owner.pgy` -- compact AST text line
   inventory and cursor expectation boundary.
 - `src/self_hosted/hir/ast_text_arena_projection_owner.pgy` -- single

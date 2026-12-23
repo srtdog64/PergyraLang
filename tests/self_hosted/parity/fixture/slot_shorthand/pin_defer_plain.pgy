@@ -1,0 +1,11 @@
+// unproduced statement_native_pipeline_only
+func Main() -> Void {
+    let x: Slot<Int> = 4;
+    pin x as v {
+        defer {
+            Log(5);
+        };
+        Log(Read(v));
+    }
+    Log(2);
+}
