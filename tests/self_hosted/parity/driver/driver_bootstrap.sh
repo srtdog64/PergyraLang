@@ -4,7 +4,9 @@
 # The codegen bootstrap is the seed producer and must run first. This runner
 # consumes its Pergyra-built gen2 codegen through the typed source-artifact
 # path, builds the shared driver pipeline, then proves the Pergyra producer
-# matches the C oracle and gen2/gen3 consume that one Pergyra-owned MIR fact.
+# matches the C oracle and gen2/gen3 consume that one Pergyra-owned MIR fact
+# on the general C route: the C the installed driver is built from comes from
+# the MIR alone.
 
 set -euo pipefail
 
@@ -345,7 +347,7 @@ if part_runs join; then
 fi
 if part_runs seed; then
     run_driver_mode_to_file \
-        "gen2_emit" "$BUILD_DIR/driver_seed.exe" "--mir-json" \
+        "gen2_emit" "$BUILD_DIR/driver_seed.exe" "--mir-json-backend=c" \
         "$BUILD_DIR/driver_source.mir.json" \
         "$BUILD_DIR/driver_gen2.c"
     compile_c "driver_gen2" "$BUILD_DIR/driver_gen2.c" "$BUILD_DIR/driver_gen2.exe"
@@ -360,7 +362,7 @@ if part_runs seed; then
     echo "[self-host-driver-bootstrap] generated driver bounded MIR preflight ok"
 
     run_driver_mode_to_file \
-        "gen3_emit" "$BUILD_DIR/driver_gen2.exe" "--mir-json" \
+        "gen3_emit" "$BUILD_DIR/driver_gen2.exe" "--mir-json-backend=c" \
         "$BUILD_DIR/driver_source.mir.json" \
         "$BUILD_DIR/driver_gen3.c"
     pgy_selfhost_compare_expected_text_artifact_file_with_owner \
