@@ -1,0 +1,6 @@
+// prints wanted|word b|pair b|pair|end|7|0|-1
+enum Token { End, Word(String), Pair(String, Int) }
+struct Page { name: String; n: Int; }
+func Kind(t: Token, want: String) -> String { match t { case Word(w) if w == want: return "wanted"; case Pair(w, n) if n > 1 && w != want: return "pair " + w; case Word(w): return "word " + w; case Pair(w, n): return "pair"; case End: return "end"; } }
+func Named(p: Option<Page>) -> Int { match p { case Some(x) if x.name == "a": return x.n; case Some(x): return 0; case None: return -1; } }
+func Main() -> Void { Log(Kind(Word("a"), "a")); Log(Kind(Word("b"), "a")); Log(Kind(Pair("b", 2), "a")); Log(Kind(Pair("a", 2), "a")); Log(Kind(End, "a")); Log(ToString(Named(Some(Page("a", 7))))); Log(ToString(Named(Some(Page("b", 7))))); Log(ToString(Named(None))); }

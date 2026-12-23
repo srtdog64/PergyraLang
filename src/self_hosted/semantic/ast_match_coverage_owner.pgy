@@ -10,6 +10,40 @@ func SemanticAstMatchCoverageInvalid(node: Int, detail: String) -> SemanticAstBo
         SemanticError1("match_pattern_invalid", "match", detail), node);
 }
 
+// A case that names an enum matches only a subject of that enum.
+func SemanticAstMatchCaseEnumNameVerdict(
+    ref artifact: AstTreeArtifact, ref statements: SemanticAstStatementFacts,
+    ref types: SemanticAstStatementTypeFacts
+) -> SemanticAstBodyVerdict {
+    var row: Int = 0;
+    while row < ArrayLength(statements.node_ids) {
+        let node: Int = statements.node_ids[row];
+        if statements.kind_tags[row] == TypedAstKindMatchCaseStmtTag() {
+            let named: String =
+                AstMatchCasePatternEnumNameFromReadyArtifact(artifact, node);
+            if named != "" {
+                let parent: Option<Int> = TypedAstArenaParentId(artifact.arena, node);
+                if !IsSome(parent) {
+                    return SemanticAstMatchCoverageInvalid(node, "missing match parent");
+                }
+                let owner: Option<Int> = SemanticAstStatementIndexForNode(
+                    statements, UnwrapOption(parent));
+                if !IsSome(owner) {
+                    return SemanticAstMatchCoverageInvalid(node, "invalid match parent");
+                }
+                let subject_type: String = types.inferred_type_names[UnwrapOption(owner)];
+                if named != subject_type {
+                    return SemanticAstMatchCoverageInvalid(node,
+                        Concat("the case names enum ", Concat(named,
+                            Concat(", the subject has type ", subject_type))));
+                }
+            }
+        }
+        row = row + 1;
+    }
+    return SemanticAstBodyVerdictOk();
+}
+
 func SemanticAstNamedEnumMatchCoverageFromFacts(
     ref artifact: AstTreeArtifact, ref enums: SemanticAstEnumFacts,
     ref statements: SemanticAstStatementFacts,
@@ -54,7 +88,9 @@ func SemanticAstNamedEnumMatchCoverageFromFacts(
         }
         subject_row = subject_row + 1;
     }
-    if ArrayLength(enums.enum_names) == 0 { return SemanticAstBodyVerdictOk(); }
+    let named: SemanticAstBodyVerdict =
+        SemanticAstMatchCaseEnumNameVerdict(artifact, statements, types);
+    if !named.ok || ArrayLength(enums.enum_names) == 0 { return named; }
     // Capture declaration ranges once. Variant rows are appended together by
     // the enum fact producer; every match visits only its own variant space.
     var starts: HashMap<String, Int> = MapNew();
@@ -138,8 +174,11 @@ func SemanticAstNamedEnumMatchCoverageFromFacts(
                         }
                         // Duplicate arms do not increase coverage. Native warns
                         // about redundancy; it does not reject an otherwise total match.
-                        MapSet(covered, Concat(ToString(UnwrapOption(parent)),
-                            Concat(":", variant)), 1);
+                        // A guarded arm may decline its variant and covers none.
+                        if !AstMatchCaseGuarded(artifact, node) {
+                            MapSet(covered, Concat(ToString(UnwrapOption(parent)),
+                                Concat(":", variant)), 1);
+                        }
                         alternative = alternative + 1;
                     }
                 }

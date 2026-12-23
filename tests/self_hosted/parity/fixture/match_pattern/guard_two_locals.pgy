@@ -1,0 +1,4 @@
+// prints 1|2|2|3|14|2
+enum Shape { Blank, Line(Int), Name(String) }
+func F(s: Shape, k: Int) -> Int { var low: Int = k; var high: Int = k; while high < 10 { high = high + 3; } match s { case Line(n) if n > low && n < high: return 1; case Line(n) if n == high: return 2; case Name(t) if StringLength(t) == low: return 3; case Name(t): return StringLength(t) + high; default: return low; } }
+func Main() -> Void { Log(ToString(F(Line(5), 2))); Log(ToString(F(Line(11), 2))); Log(ToString(F(Line(90), 2))); Log(ToString(F(Name("ab"), 2))); Log(ToString(F(Name("abc"), 2))); Log(ToString(F(Blank, 2))); }

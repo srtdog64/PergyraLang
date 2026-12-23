@@ -46,6 +46,17 @@ func AstExpressionGraphValueLaneRequiredForKind(kind: Int) -> Bool {
         kind == TypedAstKindBindStmtTag();
 }
 
+// A match case has a value lane only when `case PATTERN if COND:` guards it.
+func AstExpressionGraphValueLaneRequiredForRow(
+    kind: Int,
+    value_text: Option<String>
+) -> Bool {
+    if kind == TypedAstKindMatchCaseStmtTag() {
+        return IsSome(value_text);
+    }
+    return AstExpressionGraphValueLaneRequiredForKind(kind);
+}
+
 func AstExpressionGraphAuxiliaryLaneRequiredForKind(kind: Int) -> Bool {
     return kind == TypedAstKindArraySetStmtTag();
 }

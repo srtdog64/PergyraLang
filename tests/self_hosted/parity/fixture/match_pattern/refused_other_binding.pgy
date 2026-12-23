@@ -1,0 +1,3 @@
+// unproduced undefined_symbol
+func Take(o: Option<Int>) -> Int { match o { case Some(x): return x; case None if x > 1: return 1; case None: return 0; } }
+func Main() -> Void { Log(ToString(Take(None))); }

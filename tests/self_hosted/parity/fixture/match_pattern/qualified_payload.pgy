@@ -1,0 +1,5 @@
+// prints 4|3|0
+enum Op { Add, Sub, Mul }
+enum Token { Ident(Int), Word(String), End }
+func F(t: Token) -> Int { match t { case Token.Ident(n): return n; case Token.Word(w): return StringLength(w); case Token.End: return 0; } }
+func Main() -> Void { Log(ToString(F(Token.Ident(4)))); Log(ToString(F(Token.Word("abc")))); Log(ToString(F(Token.End))); }

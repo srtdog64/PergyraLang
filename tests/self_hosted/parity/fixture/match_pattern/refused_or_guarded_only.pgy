@@ -1,0 +1,4 @@
+// unproduced match_pattern_invalid
+enum Tone { Red, Green, Blue, Gray }
+func F(t: Tone, on: Bool) -> Int { match t { case Red | Green: return 1; case Blue | Gray if on: return 2; } }
+func Main() -> Void { Log(ToString(F(Green, true))); }

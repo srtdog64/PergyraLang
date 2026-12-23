@@ -1,0 +1,6 @@
+// unproduced enum_variant_redeclaration
+enum Op { Add, Sub, Mul }
+enum Token { Ident(Int), Word(String), End }
+enum Other { Add, No }
+func F(op: Op) -> Int { match op { case Other.Add: return 1; default: return 2; } }
+func Main() -> Void { Log(ToString(F(Op.Sub))); }

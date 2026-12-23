@@ -6,6 +6,7 @@ import "ast_expression/ast_expression_verdict_owner.pgy";
 import "ast_initializer_type_fact_owner.pgy";
 import "ast_iteration_type_fact_owner.pgy";
 import "ast_enum_fact_owner.pgy";
+import "ast_match_guard_type_owner.pgy";
 import "ast_expression/ast_expression_graph_view_owner.pgy";
 import "ast_expression/ast_expression_graph_array_literal_owner.pgy";
 import "ast_expression/ast_expression_graph_set_literal_owner.pgy";
@@ -247,6 +248,13 @@ func SemanticAstStatementTypeFactsFromAdmittedArtifact(
                 "node_id", ToString(statements.node_ids[i]),
                 "payload", statements.payload_texts[i]
             );
+        }
+        if kind == TypedAstKindMatchCaseStmtTag() && statements.value_texts[i] != "" {
+            let guard: SemanticAstExpressionVerdict = SemanticAstMatchGuardVerdict(
+                expression_surfaces, statements.node_ids[i], statements.value_texts[i],
+                constructors, enum_facts, signatures, names, types, modes,
+                function_tables, member_root_names, statements.function_node_ids[i]);
+            if !guard.ok { row_verified = 0; row_code = guard.diagnostic_code; row_message = guard.diagnostic_message; }
         }
         if row_verified == 1 &&
             (kind == TypedAstKindArrayPopStmtTag() ||

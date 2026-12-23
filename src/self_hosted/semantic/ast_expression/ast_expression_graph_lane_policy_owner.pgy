@@ -33,7 +33,9 @@ func SemanticAstExpressionGraphValueLaneRequired(
 ) -> Bool {
     let kind: Option<Int> = TypedAstArenaNodeKind(artifact.arena, node_id);
     return IsSome(kind) &&
-        AstExpressionGraphValueLaneRequiredForKind(UnwrapOption(kind));
+        AstExpressionGraphValueLaneRequiredForRow(
+            UnwrapOption(kind), TypedAstArenaValueText(artifact.arena, node_id)
+        );
 }
 
 func SemanticAstExpressionGraphAuxiliaryLaneRequired(

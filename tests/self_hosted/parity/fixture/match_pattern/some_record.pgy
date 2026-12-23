@@ -1,0 +1,3 @@
+// prints t
+struct Page { let n: Int; let t: String; }
+func Main() -> Void { match Some(Page(3, "t")) { case Some(p): Log(p.t); case None: Log("none"); } }

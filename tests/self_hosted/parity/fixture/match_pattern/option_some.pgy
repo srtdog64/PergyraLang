@@ -1,0 +1,3 @@
+// prints 11|-2|0
+func Take(o: Option<Int>) -> Int { match o { case Some(x) if x > 10: return x; case Some(x): return 0 - x; case None: return 0; } }
+func Main() -> Void { Log(ToString(Take(Some(11)))); Log(ToString(Take(Some(2)))); Log(ToString(Take(None))); }

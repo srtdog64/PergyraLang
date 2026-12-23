@@ -1,0 +1,2 @@
+// prints w
+func Main() -> Void { match Some("w") { case Some(v): Log(v); case None: Log("none"); } }

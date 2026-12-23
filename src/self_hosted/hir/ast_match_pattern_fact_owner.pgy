@@ -38,11 +38,61 @@ func AstMatchCasePatternFactDigest(
     return digest;
 }
 
+// `Enum` of an alternative spelled `Enum.Variant` or `Enum.Variant(x)`.
+func AstMatchCaseAlternativeEnumName(alternative: String) -> String {
+    let dot: Int = StringIndexOf(alternative, ".");
+    let open: Int = StringIndexOf(alternative, "(");
+    if dot <= 0 || (open >= 0 && open < dot) { return ""; }
+    let name: String = StringTrim(Substring(alternative, 0, dot));
+    if !IsIdentifier(name) { return ""; }
+    return name;
+}
+
+// The enum every alternative of the atom names, "" when none names one.
+// Alternatives that name different enums give "?", which no subject has.
+func AstMatchCasePatternEnumName(pattern: String) -> String {
+    let parts: Array<String> = Split(pattern, "|");
+    var found: String = "";
+    var part: Int = 0;
+    while part < ArrayLength(parts) {
+        let alternative: String = StringTrim(parts[part]);
+        let name: String = AstMatchCaseAlternativeEnumName(alternative);
+        if name != "" {
+            if found != "" && found != name { return "?"; }
+            found = name;
+        }
+        part = part + 1;
+    }
+    return found;
+}
+
+// The atom without the enum names: `Op.Add | Op.Sub` is `Add | Sub`.
+func AstMatchCasePatternUnqualified(pattern: String) -> String {
+    let text: String = StringTrim(pattern);
+    if AstMatchCasePatternEnumName(text) == "" { return text; }
+    let parts: Array<String> = Split(text, "|");
+    var result: String = "";
+    var part: Int = 0;
+    while part < ArrayLength(parts) {
+        var alternative: String = StringTrim(parts[part]);
+        if AstMatchCaseAlternativeEnumName(alternative) != "" {
+            let dot: Int = StringIndexOf(alternative, ".");
+            alternative = StringTrim(Substring(
+                alternative, dot + 1, StringLength(alternative) - dot - 1));
+        }
+        if part > 0 { result = Concat(result, " | "); }
+        result = Concat(result, alternative);
+        part = part + 1;
+    }
+    return result;
+}
+
 // An or-pattern atom is `A | B`, the parser's canonical spelling. Each
 // alternative is an Int literal or a payload-free name; the parser refuses
-// a destructuring alternative.
+// a destructuring alternative. The fact spells a variant without the enum
+// name its atom may give it; the coverage owner checks that name.
 func AstMatchCasePatternFactFromText(pattern: String) -> AstMatchCasePatternFact {
-    let text: String = StringTrim(pattern);
+    let text: String = AstMatchCasePatternUnqualified(pattern);
     if StringIndexOf(text, " | ") >= 0 {
         let parts: Array<String> = Split(text, "|");
         var part: Int = 0;
@@ -135,7 +185,15 @@ func AstMatchCasePatternFactContractReady() -> Bool {
         AstMatchCasePatternFactFromText("0 | Ready");
     let either_values: Array<String> = AstMatchCasePatternAlternatives(either);
     let single_values: Array<String> = AstMatchCasePatternAlternatives(payload);
-    return either.ok && either.variant == "" &&
+    let qualified: AstMatchCasePatternFact =
+        AstMatchCasePatternFactFromText("Shape.Pair(left, right)");
+    return qualified.ok && qualified.pattern == payload.pattern &&
+        qualified.variant == "Pair" &&
+        AstMatchCasePatternEnumName("Shape.Pair(left, right)") == "Shape" &&
+        AstMatchCasePatternEnumName("Shape.A | Tone.A") == "?" &&
+        AstMatchCasePatternUnqualified("Shape.A | B") == "A | B" &&
+        !AstMatchCasePatternFactFromText("Shape.").ok &&
+        either.ok && either.variant == "" &&
         ArrayLength(either.bindings) == 0 &&
         ArrayLength(either_values) == 2 && either_values[0] == "0" &&
         either_values[1] == "Ready" &&
@@ -179,6 +237,23 @@ func AstMatchCasePatternFactFromReadyArtifact(
         return AstMatchCasePatternFactInvalid();
     }
     return AstMatchCasePatternFactFromText(UnwrapOption(pattern));
+}
+
+// Whether `if COND` guards the case: its value lane holds the condition.
+func AstMatchCaseGuarded(ref artifact: AstTreeArtifact, case_node_id: Int) -> Bool {
+    return IsSome(TypedAstArenaValueText(artifact.arena, case_node_id));
+}
+
+// The enum the case atom names, or "".
+func AstMatchCasePatternEnumNameFromReadyArtifact(
+    ref artifact: AstTreeArtifact,
+    case_node_id: Int
+) -> String {
+    let pattern: Option<String> = TypedAstArenaAtomText(
+        artifact.arena, case_node_id
+    );
+    if !IsSome(pattern) { return ""; }
+    return AstMatchCasePatternEnumName(UnwrapOption(pattern));
 }
 
 func AstMatchCasePatternFactFromArtifact(

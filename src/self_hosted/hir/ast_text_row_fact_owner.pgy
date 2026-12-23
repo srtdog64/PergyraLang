@@ -244,6 +244,7 @@ func CodegenAstTextNameFactFor(input: CodegenAstTextRowFactInput) -> String {
 func CodegenAstTextValueFactFor(input: CodegenAstTextRowFactInput) -> String {
     let kind: Int = input.kind;
     let payload: String = input.payload;
+    if kind == TypedAstKindMatchCaseStmtTag() { return input.aux_payload; }
     if kind == TypedAstKindLetStmtTag() {
         let pos: Option<Int> = FindTextFrom(payload, " = ", 0);
         if IsSome(pos) {

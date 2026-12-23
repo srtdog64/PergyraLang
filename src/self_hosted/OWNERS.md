@@ -66,7 +66,7 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_logical_record_physical_target_owner.pgy` -- Validate carried physical record layout and project field storage policy.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_logical_record_expression_owner.pgy` -- Ordered C constructor operands and member reads over admitted record layout.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_scalar_value_result_storage_owner.pgy` -- Exact formal identity selects current value-result storage after copy-in.
-- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_payload_enum_exhaustive_condition_owner.pgy` -- Payload enum guard identity and stable scrutinee equivalence for exhaustiveness.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_enum_match_test_owner.pgy` -- The variants one match case's condition tests, whether a guard may decline them, and the subject they share.
 - `src/self_hosted/semantic/oracle_json_diagnostic_owner.pgy` -- Read oracle JSON diagnostics at the semantic CLI comparison boundary.
 - `src/self_hosted/compiler/direct_mir/direct_mir_nominal_abi_row_identity_owner.pgy` -- Exact length-prefixed ABI receipt identity for persisted parameter projections.
 - `src/self_hosted/compiler/direct_mir/direct_mir_canonical_abi_row_owner.pgy` -- The producer's ABI row of a type, of an admitted parameter and of an instruction; a generic instance takes it where the template names a type parameter.
@@ -310,6 +310,8 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   an inline constructor argument is the declared form.
 - `src/self_hosted/semantic/ast_match_coverage_owner.pgy` --
   named-enum exhaustiveness from typed scrutinees and admitted arm facts.
+- `src/self_hosted/semantic/ast_match_guard_type_owner.pgy` -- the Bool type of
+  a match case's guard, with the case's bindings in scope.
 - `src/self_hosted/semantic/native_primitive_type_projection_owner.pgy` --
   generated primitive kind identity projection from native type-system rows.
 - `src/self_hosted/semantic/generic_instance_closure_owner.pgy` --
@@ -1542,6 +1544,8 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   primitives shared by parser/HIR and codegen.
 - `src/self_hosted/hir/ast_text_row_fact_owner.pgy` -- compact AST text
   name/type/value/aux-value/mode row facts.
+- `src/self_hosted/hir/ast_match_case_text_owner.pgy` -- the pattern and the
+  guard inside the text of one match-case row.
 - `src/self_hosted/hir/ast_text_inventory_owner.pgy` -- compact AST text line
   inventory and cursor expectation boundary.
 - `src/self_hosted/hir/ast_text_arena_projection_owner.pgy` -- single
@@ -3494,12 +3498,12 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   is not a LocalRef or parameter-identity fallback.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_local_ref_identity_owner.pgy`
   -- scalar-CFG local-slot kinds and exact explicit-identity lookup.
+- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_loop_storage_local_owner.pgy`
+  -- the compiler's own local that holds the collection a loop iterates.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_range_local_ref_identity_owner.pgy`
   -- canonical range LocalRef projection through `SelfMirLocalRef` plus exact
   receipt-set lookup; it neither rebuilds nor reparses the wire grammar.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_iteration_local_owner.pgy` --
-- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_loop_storage_local_owner.pgy`
-  -- the compiler's own local that holds the collection a loop iterates.
   canonical range-receipt-to-local-slot bijection and bound receipt publication.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_phi_operation_admission_owner.pgy`
   -- shared predecessor-order, local identity, type, and operation-row admission
@@ -3840,7 +3844,7 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   `direct_mir_scalar_program_payload_free_enum_expression_readiness_owner.pgy`,
   `direct_mir_scalar_program_payload_free_enum_paired_type_owner.pgy`,
   `direct_mir_scalar_program_payload_free_enum_match_condition_owner.pgy`, and
-  `direct_mir_scalar_program_payload_free_enum_exhaustive_match_owner.pgy`
+  `direct_mir_scalar_program_enum_match_test_owner.pgy`
   -- declaration-owned payload-free enum variant constants and the exact
   value/variant equality join, including MIR match-pattern normalization and
   the exact proof for an empty fallthrough after a stable-scrutinee exhaustive

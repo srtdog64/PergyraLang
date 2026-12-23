@@ -1,0 +1,4 @@
+// prints b|first|none
+struct Page { let at: Int; let title: String; }
+func Tell(o: Option<Page>) -> String { match o { case Some(p) if p.at > 1: return p.title; case Some(p): return "first"; case None: return "none"; } }
+func Main() -> Void { Log(Tell(Some(Page(2, "b")))); Log(Tell(Some(Page(1, "a")))); Log(Tell(None)); }

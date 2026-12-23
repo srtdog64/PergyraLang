@@ -1,0 +1,5 @@
+// prints 5|none
+enum Op { Add, Sub, Mul }
+enum Token { Ident(Int), Word(String), End }
+class Buf { let cap: Int; func Take(self, n: Int) -> Option<Int> { if n > cap { return None; } return Some(cap - n); } func Kind(self) -> Op { if cap > 5 { return Op.Add; } return Op.Sub; } func Tok(self) -> Token { return Token.Ident(cap); } func Res(self) -> Result<Int, String> { if cap > 5 { return Ok(cap); } return Err("low"); } }
+func Main() -> Void { let b: Buf = Buf(7); match b.Take(2) { case Some(rem): Log(ToString(rem)); case None: Log("none"); } match b.Take(9) { case Some(rem): Log(ToString(rem)); case None: Log("none"); } }

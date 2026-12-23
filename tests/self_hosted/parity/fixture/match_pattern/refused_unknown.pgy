@@ -1,0 +1,2 @@
+// unproduced undefined_symbol
+func Main() -> Void { let n: Int = 4; match n { case 4 if m > 2: Log("a"); default: Log("b"); } }

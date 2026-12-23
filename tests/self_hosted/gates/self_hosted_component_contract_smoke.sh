@@ -1421,7 +1421,7 @@ require_max_lines \
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_payload_free_enum_match_condition_owner.pgy" 100
 require_max_lines \
-    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_payload_free_enum_exhaustive_match_owner.pgy" 240
+    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_enum_match_test_owner.pgy" 180
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_enum_exhaustive_match_owner.pgy" 220
 require_max_lines \
@@ -1855,7 +1855,6 @@ require_max_lines "src/self_hosted/compiler/direct_mir/direct_mir_intent_paramet
 require_max_lines "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_logical_record_physical_target_owner.pgy" 60
 require_max_lines "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_logical_record_expression_owner.pgy" 75
 require_max_lines "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_scalar_value_result_storage_owner.pgy" 39
-require_max_lines "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_payload_enum_exhaustive_condition_owner.pgy" 125
 require_max_lines "src/self_hosted/semantic/oracle_json_diagnostic_owner.pgy" 55
 require_max_lines "src/self_hosted/compiler/direct_mir/direct_mir_nominal_abi_row_identity_owner.pgy" 35
 require_max_lines "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_string_core_expression_kind_owner.pgy" 24

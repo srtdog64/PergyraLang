@@ -1,0 +1,4 @@
+// prints low|n3|other
+struct Box { low: Int; name: String; }
+enum Tone { Red, Green, Blue }
+func Main() -> Void { let b: Box = Box(2, "n" + ToString(3)); for t in [1, 2, 3] { match t { case 1 | 2 if t >= b.low: Log(b.name); case 1 | 2: Log("low"); default: Log("other"); } } }

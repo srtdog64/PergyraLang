@@ -1,0 +1,3 @@
+// unproduced local_name_rebound
+func F(o: Option<Int>) -> String { var n: Int = 1; n = n + 40; match o { case Some(v) if v > n: return "big"; case Some(n) if n > 5: return "mid"; case Some(v): return "low"; case None: return ToString(n); } }
+func Main() -> Void { Log(F(Some(50))); Log(F(Some(7))); Log(F(Some(1))); Log(F(None)); }

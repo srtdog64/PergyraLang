@@ -1,4 +1,6 @@
 // Declaration-arity enum match normalized into a tag test and exact local span.
+// An or-pattern names unit variants, which bind nothing: one tag test each on
+// the one subject node, joined with `||` from left to right.
 
 import "direct_mir_scalar_program_expression_mutation_owner.pgy";
 import "direct_mir_scalar_program_referenced_enum_fact_owner.pgy";
@@ -23,13 +25,15 @@ func DirectMirScalarProgramPayloadEnumMatchConditionFromInstruction(
         MirMatchInstructionCaptureFromTable(instruction);
     if !facts.valid || expression_row < 0 ||
         expression_row + 1 != ArrayLength(facts.graph_starts) ||
-        !match_fact.valid || match_fact.pattern_count != 1 ||
+        !match_fact.valid || match_fact.pattern_count < 1 ||
+        match_fact.pattern_count != ArrayLength(match_fact.patterns) ||
+        (match_fact.pattern_count > 1 && (match_fact.binding_count != 0 || match_fact.variant != "")) ||
         match_fact.binding_count != match_fact.binding_type_count {
         return invalid;
     }
     var variant_name: String = match_fact.variant;
     if match_fact.binding_count == 0 && variant_name == "" {
-        variant_name = match_fact.pattern;
+        variant_name = match_fact.patterns[0];
     }
     if variant_name == "" { return invalid; }
     var expected_pattern: String = variant_name;
@@ -43,7 +47,7 @@ func DirectMirScalarProgramPayloadEnumMatchConditionFromInstruction(
         }
         expected_pattern = Concat(expected_pattern, ")");
     }
-    if match_fact.pattern != expected_pattern { return invalid; }
+    if match_fact.patterns[0] != expected_pattern { return invalid; }
     let value_node: Int = facts.graph_roots[expression_row];
     if value_node < facts.graph_starts[expression_row] ||
         value_node >= facts.graph_starts[expression_row] +
@@ -51,7 +55,8 @@ func DirectMirScalarProgramPayloadEnumMatchConditionFromInstruction(
         value_node >= ArrayLength(facts.node_types) {
         return invalid;
     }
-    let type_name: String = facts.node_types[value_node];
+    // The rows below grow the table this text would point into.
+    let type_name: String = Clone(facts.node_types[value_node]);
     let enum_row: Int = DirectMirScalarProgramReferencedEnumRow(
         enum_fact, type_name);
     let variant_row: Int =
@@ -61,6 +66,15 @@ func DirectMirScalarProgramPayloadEnumMatchConditionFromInstruction(
         variant_row < 0 || enum_fact.variant_param_counts[variant_row] !=
             match_fact.binding_count {
         return invalid;
+    }
+    var ordinals: Array<Int> = [variant_row - enum_fact.variant_starts[enum_row]];
+    var alternative: Int = 1;
+    while alternative < match_fact.pattern_count {
+        let row: Int = DirectMirScalarProgramReferencedEnumVariantRow(
+            enum_fact, type_name, match_fact.patterns[alternative]);
+        if row < 0 || enum_fact.variant_param_counts[row] != 0 { return invalid; }
+        ArrayPush(ordinals, row - enum_fact.variant_starts[enum_row]);
+        alternative = alternative + 1;
     }
     var binding_local: Int = -1;
     var binding: Int = 0;
@@ -105,15 +119,32 @@ func DirectMirScalarProgramPayloadEnumMatchConditionFromInstruction(
     var literals: Array<String> = facts.node_literals;
     var callables: Array<Int> = facts.node_callable_rows;
     var runtime_ids: Array<Int> = facts.node_runtime_call_abi_ids;
-    let condition_node: Int = ArrayLength(kinds);
-    DirectMirScalarProgramAppendExpressionNode(
-        kinds, types, lefts, rights, local_rows, params, members,
-        literals, callables, runtime_ids,
-        DirectMirScalarProgramExprPayloadEnumMatch(),
-        CompilerAbiLayoutBoolTypeName(), value_node, -1,
-        stored_binding, -1,
-        variant_row - enum_fact.variant_starts[enum_row], "", -1, -1);
-    ArraySet(graph_counts, expression_row, graph_counts[expression_row] + 1);
+    let first_added: Int = ArrayLength(kinds);
+    var condition_node: Int = -1;
+    alternative = 0;
+    while alternative < ArrayLength(ordinals) {
+        let test_node: Int = ArrayLength(kinds);
+        DirectMirScalarProgramAppendExpressionNode(
+            kinds, types, lefts, rights, local_rows, params, members,
+            literals, callables, runtime_ids,
+            DirectMirScalarProgramExprPayloadEnumMatch(),
+            CompilerAbiLayoutBoolTypeName(), value_node, -1,
+            stored_binding, -1, ordinals[alternative], "", -1, -1);
+        if condition_node < 0 {
+            condition_node = test_node;
+        } else {
+            let joined: Int = ArrayLength(kinds);
+            DirectMirScalarProgramAppendExpressionNode(
+                kinds, types, lefts, rights, local_rows, params, members,
+                literals, callables, runtime_ids,
+                DirectMirScalarProgramExprLogicalOr(),
+                CompilerAbiLayoutBoolTypeName(), condition_node, test_node,
+                -1, -1, -1, "", -1, -1);
+            condition_node = joined;
+        }
+        alternative = alternative + 1;
+    }
+    ArraySet(graph_counts, expression_row, graph_counts[expression_row] + ArrayLength(kinds) - first_added);
     ArraySet(graph_roots, expression_row, condition_node);
     return DirectMirScalarProgramExpressionSet(
         true, 0, facts.graph_global_rows, facts.graph_starts,

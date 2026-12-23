@@ -1,0 +1,2 @@
+// prints 2|2|1
+func Main() -> Void { var seen: Array<Int> = []; var i: Int = 0; while i < 4 { match i { case 0: ArrayPush(seen, 7); case 1 | 2 if ArrayLength(seen) < 2: ArrayPush(seen, i); default: Log(ToString(ArrayLength(seen))); } i = i + 1; } Log(ToString(seen[1])); }

@@ -248,7 +248,8 @@ func SelfMirLowerMatchCaseBranch(
     match_node_id: Int,
     match_value: String,
     fact: SelfMirMatchCaseFact,
-    match_graph: SemanticExpressionGraphView
+    match_graph: SemanticExpressionGraphView,
+    guard_text: String
 ) -> SelfMirRoutineBuild {
     if !SelfMirMatchCaseSubjectReady(
         input, build, match_node_id, match_value, fact
@@ -276,7 +277,7 @@ func SelfMirLowerMatchCaseBranch(
     }
     let match_uses: Array<String> = SelfMirExpressionGraphUses(build, match_graph);
     build = SelfMirRoutineAddInstruction(
-        build, "branch", "branch", "", "", "", match_value, "",
+        build, "branch", "branch", "", "", "", match_value, guard_text,
         "AST_MATCH_CASE", match_uses
     );
     build = SelfMirRoutineAttachLastExpressionGraph(
@@ -284,6 +285,51 @@ func SelfMirLowerMatchCaseBranch(
     );
     if !build.ok { return build; }
     return SelfMirRoutineAttachLastMatchCase(build, carried_fact);
+}
+
+// The guard of the case branch just added: its second expression, read with
+// the case's payload bindings, which have the LocalRefs the arm body sees.
+func SelfMirLowerMatchCaseGuard(
+    ref input: SelfMirRoutineInput, build: SelfMirRoutineBuild,
+    match_node_id: Int, case_node_id: Int, fact: SelfMirMatchCaseFact
+) -> SelfMirRoutineBuild {
+    let outer_locals: Int = ArrayLength(build.local_names);
+    build = SelfMirRoutinePushMatchBindings(input, build, match_node_id, fact,
+        build.cfg.instructions.ids[ArrayLength(build.cfg.instructions.ids) - 1]);
+    if !build.ok { return build; }
+    let guard: SemanticExpressionGraphView = SemanticAstExpressionGraphForNode(
+        input.analysis.expression_surfaces, case_node_id, AstExpressionLaneValue());
+    build = SelfMirRoutineAttachLastSecondaryExpressionGraph(build, guard);
+    if !build.ok { return build; }
+    build = SelfMirRoutineAppendLastInstructionUses(build, guard);
+    if !build.ok { return build; }
+    return SelfMirRoutineAtLocalCount(build, outer_locals);
+}
+
+// Each payload binding is a local of its arm alone, with no SSA definition
+// (version 0): a leaf naming it carries its exact LocalRef, and the arm's end
+// retires it.
+func SelfMirRoutinePushMatchBindings(
+    ref input: SelfMirRoutineInput, build: SelfMirRoutineBuild,
+    match_node_id: Int, fact: SelfMirMatchCaseFact, case_instruction_id: Int
+) -> SelfMirRoutineBuild {
+    var binding: Int = 0;
+    while build.ok && binding < ArrayLength(fact.bindings) {
+        let binding_type: String = SelfMirMatchBindingTypeAt(
+            input, match_node_id, fact, binding
+        );
+        if binding_type == "" {
+            return SelfMirRoutineBuildError(
+                build, "MIR match binding type fact is missing"
+            );
+        }
+        build = SelfMirRoutinePushLocal(
+            build, fact.bindings[binding], binding_type,
+            0, SelfMirLocalRefMatch(case_instruction_id, binding)
+        );
+        binding = binding + 1;
+    }
+    return build;
 }
 
 func SelfMirLowerMatchFromArtifact(
@@ -395,9 +441,17 @@ func SelfMirLowerMatchFromArtifact(
                 );
             }
             let branch_block: Int = build.current_block;
-            build = SelfMirLowerMatchCaseBranch(
-                input, build, node_id, match_value, case_fact, match_graph
+            var guard_text: String = "";
+            let guard_value: Option<String> = TypedAstArenaValueText(
+                input.artifact.arena, child_id
             );
+            if IsSome(guard_value) { guard_text = UnwrapOption(guard_value); }
+            build = SelfMirLowerMatchCaseBranch(
+                input, build, node_id, match_value, case_fact, match_graph, guard_text
+            );
+            if build.ok && guard_text != "" {
+                build = SelfMirLowerMatchCaseGuard(input, build, node_id, child_id, case_fact);
+            }
             if !build.ok { return build; }
             // The case branch is the last instruction; its InstructionId owns
             // the identity of each payload binding of this arm (the canonical
@@ -418,26 +472,10 @@ func SelfMirLowerMatchFromArtifact(
             build = SelfMirRoutineAtLocalVersions(
                 build, entry_versions
             );
-            // Each payload binding is a local of this arm alone, with no SSA
-            // definition (version 0): a leaf naming it carries its exact
-            // LocalRef, and the arm's end retires it.
             let arm_local_count: Int = ArrayLength(build.local_names);
-            var binding: Int = 0;
-            while binding < ArrayLength(case_fact.bindings) {
-                let binding_type: String = SelfMirMatchBindingTypeAt(
-                    input, node_id, case_fact, binding
-                );
-                if binding_type == "" {
-                    return SelfMirRoutineBuildError(
-                        build, "MIR match binding type fact is missing"
-                    );
-                }
-                build = SelfMirRoutinePushLocal(
-                    build, case_fact.bindings[binding], binding_type,
-                    0, SelfMirLocalRefMatch(case_instruction_id, binding)
-                );
-                binding = binding + 1;
-            }
+            build = SelfMirRoutinePushMatchBindings(
+                input, build, node_id, case_fact, case_instruction_id
+            );
             if !build.ok { return build; }
             let body_local_count: Int = ArrayLength(build.local_names);
             build = SelfMirLowerBlockFromArtifact(

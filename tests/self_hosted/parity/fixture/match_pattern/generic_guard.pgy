@@ -1,0 +1,3 @@
+// prints four
+func Same<T>(v: T) -> T { return v; }
+func Main() -> Void { let o: Option<Int> = Some(4); match o { case Some(x) if Same(x) == 4: Log("four"); default: Log("no"); } }

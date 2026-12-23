@@ -1,0 +1,4 @@
+// prints 1|1|7|3
+enum Shape { Blank, End, Line(Int), Name(String) }
+func F(s: Shape) -> Int { match s { case Blank | End: return 1; case Line(n): return n; case Name(t): return StringLength(t); } }
+func Main() -> Void { Log(ToString(F(End))); Log(ToString(F(Blank))); Log(ToString(F(Line(7)))); Log(ToString(F(Name("abc")))); }

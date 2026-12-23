@@ -1,0 +1,4 @@
+// prints q1
+// leaves 3/1
+enum Shape { Blank, Line(Int), Box(Int, Int), Name(String) }
+func Main() -> Void { let s: Shape = Name("q" + ToString(1)); match s { case Name(t) if t + "x" == "q1x": Log(t); default: Log("no"); } }

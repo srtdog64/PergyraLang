@@ -1,0 +1,15 @@
+// The text of one match-case row: `case: PATTERN` or `case: PATTERN if COND`.
+// No pattern the parser admits holds " if ", so the first one starts the
+// guard.
+
+func AstMatchCaseTextPattern(text: String) -> String {
+    let guard_at: Int = StringIndexOf(text, " if ");
+    if guard_at > 0 { return Substring(text, 6, guard_at - 6); }
+    return Substring(text, 6, StringLength(text) - 6);
+}
+
+func AstMatchCaseTextGuard(text: String) -> String {
+    let guard_at: Int = StringIndexOf(text, " if ");
+    if guard_at <= 0 { return ""; }
+    return StringTrim(Substring(text, guard_at + 4, StringLength(text) - guard_at - 4));
+}

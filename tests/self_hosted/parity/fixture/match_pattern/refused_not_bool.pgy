@@ -1,0 +1,2 @@
+// unproduced condition_not_bool
+func Main() -> Void { let n: Int = 4; match n { case 4 if n: Log("a"); default: Log("b"); } }

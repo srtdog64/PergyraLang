@@ -134,6 +134,12 @@ func SemanticExpressionGraphValueReceiverSpineFromGraph(
                     SemanticExpressionGraphNodeKind(graph, call.callee_node);
                 let callee_name: Option<String> =
                     SemanticExpressionGraphNodeText(graph, call.callee_node);
+                if IsSome(callee_kind) && UnwrapOption(callee_kind) ==
+                        AstExpressionNodeMemberAccess() {
+                    return SemanticExpressionGraphValueReceiverSpine(
+                        true, -1, current, call.call_node, call.callee_node,
+                        false, depth);
+                }
                 if !IsSome(callee_kind) || UnwrapOption(callee_kind) !=
                         AstExpressionNodeLeaf() || !IsSome(callee_name) {
                     return missing;
@@ -250,6 +256,64 @@ func SemanticExpressionGraphValueReceiverSpineTargetName(
     return Some(Concat("", UnwrapOption(source_name)));
 }
 
+// The callable an unresolved `receiver.Name(...)` calls: the method of the
+// receiver's type, or the variant or module function its qualifier names.
+func SemanticExpressionGraphMemberCalleeName(
+    ref graph: SemanticExpressionGraphFacts,
+    callee_node: Int,
+    ref constructors: SemanticAstNominalConstructorFacts,
+    names: Array<String>,
+    types: Array<String>,
+    ref function_names: SemanticCallableNameTable,
+    ref function_returns: Array<String>,
+    ref enum_values: SemanticAstEnumValueScope
+) -> Option<String> {
+    let member: SemanticMemberAccessView =
+        SemanticMemberAccessViewFromGraph(graph, callee_node);
+    if !member.ok { return None; }
+    let name: Option<String> =
+        SemanticExpressionGraphNodeText(graph, member.member_node);
+    if !IsSome(name) { return None; }
+    let receiver: Option<String> =
+        SemanticExpressionGraphValueReceiverTypeName(
+            graph, member.receiver_node, constructors, names, types,
+            function_names, function_returns, enum_values);
+    var owner: String = "";
+    if IsSome(receiver) {
+        let receiver_type: String = UnwrapOption(receiver);
+        let receiver_fact: SemanticCanonicalTypeNameFact =
+            SemanticCanonicalTypeNameFactFrom(receiver_type);
+        owner = Concat("", receiver_fact.nominal_base_name);
+    } else {
+        let qualifier: Option<String> =
+            SemanticExpressionGraphNodeText(graph, member.receiver_node);
+        if IsSome(qualifier) { owner = UnwrapOption(qualifier); }
+    }
+    if owner == "" { return None; }
+    return Some(Concat(owner, Concat(".", UnwrapOption(name))));
+}
+
+func SemanticExpressionGraphCallArgumentTypeName(
+    ref graph: SemanticExpressionGraphFacts,
+    node: Int,
+    ref constructors: SemanticAstNominalConstructorFacts,
+    names: Array<String>,
+    types: Array<String>,
+    ref function_names: SemanticCallableNameTable,
+    ref function_returns: Array<String>,
+    ref enum_values: SemanticAstEnumValueScope
+) -> String {
+    let scalar: String = SemanticExpressionGraphCallArgumentScalarTypeName(
+        graph, node, names, types, enum_values);
+    if scalar != "Unknown" { return scalar; }
+    let value: Option<String> =
+        SemanticExpressionGraphValueReceiverTypeName(
+            graph, node, constructors, names, types,
+            function_names, function_returns, enum_values);
+    if !IsSome(value) { return scalar; }
+    return UnwrapOption(value);
+}
+
 // The declared result of the callable at `target`, with the formals of a
 // generic one replaced by the types this call's arguments give them.
 func SemanticExpressionGraphDeclaredCallResultTypeName(
@@ -272,21 +336,59 @@ func SemanticExpressionGraphDeclaredCallResultTypeName(
     var argument: Int = 0;
     while argument < ArrayLength(call.argument_nodes) {
         let node: Int = call.argument_nodes[argument];
-        var actual: String = SemanticExpressionGraphCallArgumentScalarTypeName(
-            graph, node, names, types, enum_values);
-        if actual == "Unknown" {
-            let value: Option<String> =
-                SemanticExpressionGraphValueReceiverTypeName(
-                    graph, node, constructors, names, types,
-                    function_names, function_returns, enum_values);
-            if IsSome(value) { actual = UnwrapOption(value); }
-        }
-        ArrayPushOwnedString(actuals, actual);
+        ArrayPushOwnedString(actuals,
+            SemanticExpressionGraphCallArgumentTypeName(
+                graph, node, constructors, names, types, function_names,
+                function_returns, enum_values));
         argument = argument + 1;
     }
     return SemanticGenericCallableResultType(
         function_names, target, declared, call.generic_actual_type_names,
         actuals);
+}
+
+func SemanticExpressionGraphValueReceiverCallTypeName(
+    ref graph: SemanticExpressionGraphFacts,
+    spine: SemanticExpressionGraphValueReceiverSpine,
+    ref constructors: SemanticAstNominalConstructorFacts,
+    names: Array<String>,
+    types: Array<String>,
+    ref function_names: SemanticCallableNameTable,
+    ref function_returns: Array<String>,
+    ref enum_values: SemanticAstEnumValueScope
+) -> Option<String> {
+    var target_name: Option<String> =
+        SemanticExpressionGraphValueReceiverSpineTargetName(graph, spine);
+    if !spine.call_target_carried &&
+        SemanticMemberAccessViewFromGraph(graph, spine.call_target_node).ok {
+        target_name = SemanticExpressionGraphMemberCalleeName(
+            graph, spine.call_target_node, constructors, names, types,
+            function_names, function_returns, enum_values);
+    }
+    if !IsSome(target_name) { return None; }
+    let name: String = UnwrapOption(target_name);
+    let target: Option<Int> =
+        SemanticCallableIndexInTable(function_names, name);
+    // The builtin's own row has no result type: the argument decides it.
+    if name == "Some" &&
+        (!IsSome(target) || function_returns[UnwrapOption(target)] == "Unknown") {
+        let call: SemanticCallSpineView =
+            SemanticCallSpineViewFromGraph(graph, spine.call_root);
+        if !call.ok || ArrayLength(call.argument_nodes) != 1 { return None; }
+        let payload: String = SemanticExpressionGraphCallArgumentTypeName(
+            graph, call.argument_nodes[0], constructors, names, types,
+            function_names, function_returns, enum_values);
+        if payload == "" || payload == "Unknown" { return None; }
+        return Some(Concat("Option<", Concat(payload, ">")));
+    }
+    if !IsSome(target) ||
+        function_returns[UnwrapOption(target)] == "" ||
+        function_returns[UnwrapOption(target)] == "Unknown" {
+        return None;
+    }
+    return Some(SemanticExpressionGraphDeclaredCallResultTypeName(
+        graph, spine.call_root, UnwrapOption(target), constructors, names,
+        types, function_names, function_returns, enum_values));
 }
 
 func SemanticExpressionGraphValueReceiverTypeName(
@@ -313,20 +415,12 @@ func SemanticExpressionGraphValueReceiverTypeName(
         if !IsSome(leaf_type) { return None; }
         value_type = Concat("", UnwrapOption(leaf_type));
     } else {
-        let target_name: Option<String> =
-            SemanticExpressionGraphValueReceiverSpineTargetName(
-                graph, spine);
-        if !IsSome(target_name) { return None; }
-        let target: Option<Int> =
-            SemanticCallableIndexInTable(function_names, UnwrapOption(target_name));
-        if !IsSome(target) ||
-            function_returns[UnwrapOption(target)] == "" ||
-            function_returns[UnwrapOption(target)] == "Unknown" {
-            return None;
-        }
-        value_type = SemanticExpressionGraphDeclaredCallResultTypeName(
-            graph, spine.call_root, UnwrapOption(target), constructors, names,
-            types, function_names, function_returns, enum_values);
+        let call_type: Option<String> =
+            SemanticExpressionGraphValueReceiverCallTypeName(
+                graph, spine, constructors, names, types, function_names,
+                function_returns, enum_values);
+        if !IsSome(call_type) { return None; }
+        value_type = UnwrapOption(call_type);
     }
     return SemanticExpressionGraphValueReceiverProjectedTypeName(
         graph, node_id, constructors, spine.depth, value_type);
@@ -348,32 +442,7 @@ func SemanticExpressionGraphValueReceiverTypeNameFromFunctionTables(
             ArrayLength(function_tables.params) {
         return None;
     }
-    let spine: SemanticExpressionGraphValueReceiverSpine =
-        SemanticExpressionGraphValueReceiverSpineFromGraph(graph, node_id);
-    if !spine.ok { return None; }
-    var value_type: String = "";
-    if spine.leaf_node >= 0 {
-        let leaf_type: Option<String> =
-            SemanticExpressionGraphReceiverTypeName(
-                graph, spine.leaf_node, constructors, names, types, enum_values);
-        if !IsSome(leaf_type) { return None; }
-        value_type = Concat("", UnwrapOption(leaf_type));
-    } else {
-        let target_name: Option<String> =
-            SemanticExpressionGraphValueReceiverSpineTargetName(
-                graph, spine);
-        if !IsSome(target_name) { return None; }
-        let target: Option<Int> =
-            SemanticAstExpressionFunctionTableCallableIndex(
-                function_tables, UnwrapOption(target_name));
-        if !IsSome(target) ||
-            function_tables.returns[UnwrapOption(target)] == "" ||
-            function_tables.returns[UnwrapOption(target)] == "Unknown" {
-            return None;
-        }
-        value_type = Concat(
-            "", function_tables.returns[UnwrapOption(target)]);
-    }
-    return SemanticExpressionGraphValueReceiverProjectedTypeName(
-        graph, node_id, constructors, spine.depth, value_type);
+    return SemanticExpressionGraphValueReceiverTypeName(
+        graph, node_id, constructors, names, types,
+        function_tables.callables, function_tables.returns, enum_values);
 }

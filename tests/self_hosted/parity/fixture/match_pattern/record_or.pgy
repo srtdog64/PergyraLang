@@ -1,0 +1,5 @@
+// prints 5|0
+enum Tone { Red, Green, Blue, Gray }
+struct Page { let t: Tone; let n: Int; }
+func F(p: Page) -> Int { match p.t { case Red | Green | Blue: return p.n; case Gray: return 0; } }
+func Main() -> Void { Log(ToString(F(Page(Blue, 5)))); Log(ToString(F(Page(Gray, 5)))); }

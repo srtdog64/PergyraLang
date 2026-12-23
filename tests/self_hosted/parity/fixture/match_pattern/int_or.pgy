@@ -1,0 +1,3 @@
+// prints small|loose|big
+func Size(n: Int, strict: Bool) -> String { match n { case 1 | 2 if strict: return "small"; case 1 | 2: return "loose"; default: return "big"; } }
+func Main() -> Void { Log(Size(1, true)); Log(Size(2, false)); Log(Size(9, true)); }

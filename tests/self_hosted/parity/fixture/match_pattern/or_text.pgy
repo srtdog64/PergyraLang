@@ -1,0 +1,4 @@
+// prints warm1|cold
+enum Tone { Red, Green, Blue, Gray }
+func Name(t: Tone) -> String { match t { case Red | Green: return "warm" + ToString(1); case Blue | Gray: return "cold"; } }
+func Main() -> Void { Log(Name(Red)); Log(Name(Gray)); }

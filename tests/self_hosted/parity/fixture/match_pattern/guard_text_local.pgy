@@ -1,0 +1,3 @@
+// prints same|other a2|none
+func F(o: Option<String>, k: Int) -> String { let want: String = "a" + ToString(k); match o { case Some(t) if t == want: return "same"; case Some(t): return Concat("other ", want); case None: return "none"; } }
+func Main() -> Void { Log(F(Some("a1"), 1)); Log(F(Some("a1"), 2)); Log(F(None, 2)); }

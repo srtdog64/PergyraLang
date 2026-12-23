@@ -6,6 +6,16 @@ import "../scalar_program/direct_mir_scalar_program_expression_admission_owner.p
 import "../scalar_program/direct_mir_scalar_program_expression_mutation_owner.pgy";
 import "direct_mir_scalar_cfg_expression_base_owner.pgy";
 
+// Whether the case row carries a guard lane. A row without one of the lane's
+// keys counts as guarded, as does one with only the text or only the graph,
+// and the join refuses it.
+func DirectMirScalarCfgMatchGuardPresent(ref instruction: JsonObjectFactTable) -> Bool {
+    let guard_kind: Option<String> = JsonObjectFactValueKind(instruction, "expr1_graph");
+    let text_kind: Option<String> = JsonObjectFactValueKind(instruction, "expr1");
+    return !IsSome(guard_kind) || UnwrapOption(guard_kind) != "null" ||
+        !IsSome(text_kind) || UnwrapOption(text_kind) != "null";
+}
+
 // Joins the guard to the admitted case condition at `expression_row`, the
 // last row of `expressions`. A case without a guard keeps its condition. A
 // guard that cannot be admitted or joined sets `failure` and returns false.
@@ -24,15 +34,13 @@ func DirectMirScalarCfgMatchGuardJoin(
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
     inout use_offset: Int, require_all_uses: Bool, expression_row: Int, match_case: Bool
 ) -> Bool {
-    if !match_case { return true; }
-    let guard_kind: Option<String> = JsonObjectFactValueKind(instruction, "expr1_graph");
-    if IsSome(guard_kind) && UnwrapOption(guard_kind) == "null" { return true; }
+    if !match_case || !DirectMirScalarCfgMatchGuardPresent(instruction) { return true; }
     // The join needs the condition root last in the final row, so the guard
     // graph lands right after it and the And node after the guard.
     let guard_start: Int = expressions.graph_starts[expression_row] +
         expressions.graph_counts[expression_row];
     let condition: Int = expressions.graph_roots[expression_row];
-    if !IsSome(guard_kind) || expression_row + 1 != ArrayLength(expressions.graph_starts) ||
+    if !IsSome(JsonObjectFactValueKind(instruction, "expr1_graph")) || expression_row + 1 != ArrayLength(expressions.graph_starts) ||
         condition != guard_start - 1 || guard_start != ArrayLength(expressions.node_kinds) {
         if !failure.present { failure = DirectMirScalarProgramExpressionAdmissionFailureAt("match-guard", condition); }
         return false;

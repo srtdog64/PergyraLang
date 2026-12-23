@@ -1,0 +1,4 @@
+// prints 1|5|0
+struct Page { let at: Int; let mark: Option<Int>; }
+func Tell(p: Page) -> Int { match p.mark { case Some(m) if m == p.at: return 1; case Some(m): return m; case None: return 0; } }
+func Main() -> Void { Log(ToString(Tell(Page(2, Some(2))))); Log(ToString(Tell(Page(2, Some(5))))); Log(ToString(Tell(Page(2, None)))); }

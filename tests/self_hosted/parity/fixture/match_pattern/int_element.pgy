@@ -1,0 +1,2 @@
+// prints odd|even|odd|even
+func Main() -> Void { let xs: Array<Int> = [1, 2, 3, 4]; var i: Int = 0; while i < 4 { match xs[i] { case 1 | 3: Log("odd"); case 2 | 4: Log("even"); default: Log("other"); } i = i + 1; } }

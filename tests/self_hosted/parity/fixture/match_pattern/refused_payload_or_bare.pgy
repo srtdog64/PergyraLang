@@ -1,0 +1,4 @@
+// unproduced match_pattern_invalid
+enum Shape { Blank, End, Line(Int), Name(String) }
+func F(s: Shape) -> Int { match s { case Blank | Line: return 1; case End: return 2; case Name(t): return 3; } }
+func Main() -> Void { Log(ToString(F(End))); }

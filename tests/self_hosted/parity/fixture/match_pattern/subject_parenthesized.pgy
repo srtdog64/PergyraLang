@@ -1,0 +1,2 @@
+// prints four|odd
+func Main() -> Void { let n: Int = 3; match (n + 1) { case 4: Log("four"); default: Log("d"); } match n % 2 { case 1: Log("odd"); default: Log("even"); } }

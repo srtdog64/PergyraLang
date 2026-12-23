@@ -1,0 +1,4 @@
+// unproduced match_pattern_invalid
+enum Tone { Red, Green, Blue }
+func Go(t: Tone, clear: Bool) -> Int { match t { case Green if clear: return 1; case Red: return 2; case Blue: return 3; } }
+func Main() -> Void { Log(ToString(Go(Green, true))); }

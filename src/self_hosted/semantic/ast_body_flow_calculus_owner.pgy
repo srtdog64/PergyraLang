@@ -428,7 +428,8 @@ func SemanticAstBodyFlowMatchCasesTotal(
     var index: Int = 0;
     var child: Option<Int> = TypedAstArenaChildAt(artifact.arena, node, index);
     while IsSome(child) {
-        if TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(child), TypedAstKindMatchCaseStmtTag()) {
+        if TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(child), TypedAstKindMatchCaseStmtTag()) &&
+            !AstMatchCaseGuarded(artifact, UnwrapOption(child)) {
             let pattern: AstMatchCasePatternFact =
                 SemanticAstMatchCasePatternFactForNode(statements, UnwrapOption(child));
             let arity: Int = ArrayLength(pattern.bindings);
@@ -485,6 +486,8 @@ func SemanticAstBodyFlowOfMatchObserved(
                 if one == 1 || (one == -1 && literal == 0) { literal = one; }
                 alternative = alternative + 1;
             }
+            // A guard may decline a pattern that matches.
+            if literal == 1 && AstMatchCaseGuarded(artifact, arm_node) { literal = -1; }
             let body: Option<Int> =
                 SemanticAstBodyFlowBlockChild(artifact, arm_node);
             if !IsSome(body) { return SemanticAstBodyFlowInvalid(); }

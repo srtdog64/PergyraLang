@@ -1,0 +1,4 @@
+// prints 1|3|2|4
+enum Tone { Red, Green, Blue, Gray }
+func F(t: Tone, on: Bool) -> Int { match t { case Red | Green if on: return 1; case Green | Gray: return 2; case Red: return 3; case Blue: return 4; } }
+func Main() -> Void { Log(ToString(F(Red, true))); Log(ToString(F(Red, false))); Log(ToString(F(Green, false))); Log(ToString(F(Blue, true))); }

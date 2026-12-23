@@ -1,0 +1,5 @@
+// prints 5|100|6
+enum Shape { Blank, End, Line(Int), Name(String) }
+struct Page { let s: Shape; let n: Int; }
+func F(p: Page) -> Int { match p.s { case Blank | End: return p.n; case Line(k) if k == p.n: return 100; case Line(k): return k; case Name(t): return 0; } }
+func Main() -> Void { Log(ToString(F(Page(End, 5)))); Log(ToString(F(Page(Line(5), 5)))); Log(ToString(F(Page(Line(6), 5)))); }

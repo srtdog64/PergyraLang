@@ -83,6 +83,40 @@ func SelfMirExpressionGraphUses(
     return uses;
 }
 
+// Adds what a second expression of the last instruction row reads to the
+// row's uses, which end the use table and so grow in place.
+func SelfMirRoutineAppendLastInstructionUses(
+    build: SelfMirRoutineBuild,
+    view: SemanticExpressionGraphView
+) -> SelfMirRoutineBuild {
+    let row: Int = ArrayLength(build.cfg.instructions.ids) - 1;
+    if !view.ok || row < 0 || build.cfg.instructions.use_starts[row] +
+            build.cfg.instructions.use_counts[row] !=
+            ArrayLength(build.cfg.instructions.uses) {
+        return SelfMirRoutineBuildError(
+            build, "MIR secondary expression uses are missing"
+        );
+    }
+    let start: Int = build.cfg.instructions.use_starts[row];
+    let read: Array<String> = SelfMirExpressionGraphUses(build, view);
+    var count: Int = build.cfg.instructions.use_counts[row];
+    var i: Int = 0;
+    while i < ArrayLength(read) {
+        var at: Int = 0;
+        while at < count &&
+            build.cfg.instructions.uses[start + at] != read[i] {
+            at = at + 1;
+        }
+        if at == count {
+            ArrayPush(build.cfg.instructions.uses, Concat("", read[i]));
+            count = count + 1;
+        }
+        i = i + 1;
+    }
+    ArraySet(build.cfg.instructions.use_counts, row, count);
+    return build;
+}
+
 func SelfMirExpressionGraphUsesAppend(
     build: SelfMirRoutineBuild,
     inout uses: Array<String>,

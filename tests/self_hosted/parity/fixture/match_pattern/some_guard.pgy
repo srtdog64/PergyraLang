@@ -1,0 +1,2 @@
+// prints 4
+func Main() -> Void { let k: Int = 4; match Some(k) { case Some(v) if v > 9: Log("big"); case Some(v): Log(ToString(v)); case None: Log("none"); } }

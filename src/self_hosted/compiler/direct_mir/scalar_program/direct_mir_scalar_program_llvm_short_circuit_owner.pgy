@@ -63,11 +63,16 @@ func DirectMirScalarProgramLlvmNeedsShortCircuit(
         return false;
     }
     let kind: Int = expressions.node_kinds[node];
+    let left: Int = expressions.node_lefts[node];
     let right: Int = expressions.node_rights[node];
+    // A failed payload test leaves its binding locals empty, so the guard
+    // that joins it runs only on a match.
+    let binds: Bool = left >= graph_start && expressions.node_local_rows[left] >= 0 &&
+        expressions.node_kinds[left] == DirectMirScalarProgramExprPayloadEnumMatch();
     return (kind == DirectMirScalarProgramExprLogicalAnd() ||
             kind == DirectMirScalarProgramExprLogicalOr()) &&
         right >= graph_start &&
-        !DirectMirScalarProgramNonTrappingBoolNode(expressions, right);
+        (binds || !DirectMirScalarProgramNonTrappingBoolNode(expressions, right));
 }
 
 func DirectMirScalarProgramLlvmShortLabel(
@@ -90,7 +95,10 @@ func DirectMirScalarProgramLlvmShortCircuitAt(
     let right_node: Int = expressions.node_rights[node];
     let right_start: Int = DirectMirScalarProgramExpressionSubtreeStart(
         expressions, right_node, graph_start);
+    // The right operand's instructions move into their own block, so no
+    // instruction the left one reads may be among them.
     if right_start < graph_start || right_start > right_node ||
+        right_start <= expressions.node_lefts[node] ||
         ArrayLength(chunks) != node - graph_start {
         return DirectMirScalarProgramLlvmShortCircuit(true, false, "");
     }

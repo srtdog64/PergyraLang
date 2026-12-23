@@ -311,8 +311,6 @@ NATIVE_ONLY_STATEMENT_CASES=(
     "case:channel_basic|3|- surface: channel send"
     "case:select_match_case|3|- surface: channel send"
     "case:pin_inside_for_loop|5|- surface: pin block"
-    "case:match_guard_or_pattern|2|- surface: match guard"
-    "case:match_guard_enum_payload|16|- surface: match guard"
 )
 for row in "${NATIVE_ONLY_STATEMENT_CASES[@]}"; do
     IFS='|' read -r name line extra <<<"$row"

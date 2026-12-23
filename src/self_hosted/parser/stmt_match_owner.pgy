@@ -96,8 +96,8 @@ func ParseMatchStmt(
                 i = cursor_out[0];
                 after_pattern = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
             }
-            // `case A if COND:` guards the arm; native prints the guard on
-            // the case atom as `A if COND`.
+            // `case A if COND:` guards the arm. The line reads `A if COND`,
+            // as native prints it; the guard is the case's value lane.
             if MatchLanguageWordWithin(content, content_extent, after_pattern, LanguageWordId.WordIf) {
                 let guard_at: Int = LanguageWordEnd(after_pattern, LanguageWordId.WordIf);
                 ArraySet(cursor_out, 0, guard_at);
@@ -105,6 +105,10 @@ func ParseMatchStmt(
                     content, content_extent, guard_at, cursor_out
                 );
                 if !guard.ok { ParseExpressionRefuse(location_context, guard, guard_at, "statement"); }
+                ParserExpressionGraphsAppendInto(
+                    expression_graphs, TypedAstKindMatchCaseStmtTag(),
+                    AstExpressionLaneValue(), guard
+                );
                 case_label = Concat(case_label, Concat(" if ", guard.text));
                 i = cursor_out[0];
             }

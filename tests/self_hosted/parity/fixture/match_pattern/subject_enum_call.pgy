@@ -1,0 +1,5 @@
+// prints a|s
+enum Op { Add, Sub, Mul }
+enum Token { Ident(Int), Word(String), End }
+func Pick(n: Int) -> Op { if n > 1 { return Op.Add; } return Op.Sub; }
+func Main() -> Void { match Pick(2) { case Add: Log("a"); case Sub: Log("s"); case Mul: Log("m"); } match Pick(1) { case Op.Add: Log("a"); case Op.Sub: Log("s"); case Op.Mul: Log("m"); } }

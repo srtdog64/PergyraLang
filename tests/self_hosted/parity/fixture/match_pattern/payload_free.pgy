@@ -1,0 +1,4 @@
+// prints go|wait|stop|odd
+enum Tone { Red, Green, Blue }
+func Go(t: Tone, clear: Bool) -> String { match t { case Green if clear: return "go"; case Green: return "wait"; case Red: return "stop"; case Blue: return "odd"; } }
+func Main() -> Void { Log(Go(Green, true)); Log(Go(Green, false)); Log(Go(Red, true)); Log(Go(Blue, true)); }

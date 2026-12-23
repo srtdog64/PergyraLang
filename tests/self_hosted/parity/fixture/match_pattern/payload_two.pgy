@@ -1,0 +1,4 @@
+// prints 2|3|7|0
+enum Shape { Blank, Line(Int), Box(Int, Int), Name(String) }
+func Tell(s: Shape) -> Int { match s { case Box(a, b) if a == b: return a; case Box(a, b) if a > b: return a - b; case Box(a, b): return b; default: return 0; } }
+func Main() -> Void { Log(ToString(Tell(Box(2, 2)))); Log(ToString(Tell(Box(5, 2)))); Log(ToString(Tell(Box(1, 7)))); Log(ToString(Tell(Blank))); }

@@ -1,0 +1,2 @@
+// unproduced match_string_pattern
+func Main() -> Void { let s: String = "b"; match s { case "a": Log("A"); case "b": Log("B"); default: Log("d"); } }

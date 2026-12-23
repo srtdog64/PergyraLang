@@ -5,6 +5,7 @@
 import "ast_text_scan_owner.pgy";
 import "ast_text_row_fact_owner.pgy";
 import "ast_node_kind_owner.pgy";
+import "ast_match_case_text_owner.pgy";
 import "../lib/nominal_field_kind_owner.pgy";
 
 struct CodegenAstTextNode {
@@ -551,9 +552,7 @@ func CodegenAstTextPayloadFor(text: String, kind: Int) -> String {
     if kind == TypedAstKindMatchStmtTag() {
         return Substring(text, 7, StringLength(text) - 7);
     }
-    if kind == TypedAstKindMatchCaseStmtTag() {
-        return Substring(text, 6, StringLength(text) - 6);
-    }
+    if kind == TypedAstKindMatchCaseStmtTag() { return AstMatchCaseTextPattern(text); }
     if kind == TypedAstKindBareCallStmtTag() {
         if StartsWith(text, "Call: ") {
             return Substring(text, 6, StringLength(text) - 6);
@@ -575,6 +574,7 @@ func CodegenAstTextAuxPayloadFor(text: String, kind: Int) -> String {
         }
         return "";
     }
+    if kind == TypedAstKindMatchCaseStmtTag() { return AstMatchCaseTextGuard(text); }
     if kind == TypedAstKindEnumDeclTag() {
         let brace: Int = StringIndexOf(text, " { ");
         let n: Int = StringLength(text);

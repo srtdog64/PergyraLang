@@ -1,0 +1,188 @@
+// The variants one match case's condition tests, read back from its graph:
+// the subject, one tag test per alternative joined with `||`, and a guard
+// joined last with `&&`. Exhaustiveness reads nothing else about a case.
+
+import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "direct_mir_scalar_program_referenced_enum_fact_owner.pgy";
+
+struct DirectMirScalarProgramEnumMatchTestFact {
+    // 0: no such condition, 1: payload-free enum, 2: tagged enum. Rows of the
+    // two inventories are not comparable.
+    let shape: Int;
+    let enum_row: Int;
+    let variant_count: Int;
+    // The node all alternatives join in, and whether a guard may decline them.
+    let tests: Int;
+    let guarded: Bool;
+    let source_start: Int;
+    let source_count: Int;
+    let subject_offset: Int;
+}
+
+func DirectMirScalarProgramEnumMatchTestNone() -> DirectMirScalarProgramEnumMatchTestFact {
+    return DirectMirScalarProgramEnumMatchTestFact(0, -1, 0, -1, false, -1, 0, -1);
+}
+
+// Reading the subject again gives the same value unless a store intervenes.
+func DirectMirScalarProgramEnumMatchSubjectNode(
+    ref expressions: DirectMirScalarProgramExpressionSet, node: Int
+) -> Bool {
+    let kind: Int = expressions.node_kinds[node];
+    return (kind == DirectMirScalarProgramExprLocal() ||
+            kind == DirectMirScalarProgramExprParameter() ||
+            kind == DirectMirScalarProgramExprLogicalRecordMember()) &&
+        expressions.node_callable_rows[node] == -1 &&
+        expressions.node_runtime_call_abi_ids[node] == -1;
+}
+
+// The variant a tag test at `node` compares `subject_node` with, or -1.
+func DirectMirScalarProgramEnumMatchTestVariant(
+    ref plan: DirectMirScalarCfgGraphPlan, node: Int, subject_node: Int, shape: Int, enum_row: Int
+) -> Int {
+    if plan.program.expressions.node_lefts[node] != subject_node ||
+        plan.program.expressions.node_types[node] != CompilerAbiLayoutBoolTypeName() { return -1; }
+    let kind: Int = plan.program.expressions.node_kinds[node];
+    let right: Int = plan.program.expressions.node_rights[node];
+    if shape == 1 {
+        if kind != DirectMirScalarProgramExprEqualPayloadFreeEnum() || right != node - 1 ||
+            plan.program.expressions.node_kinds[right] != DirectMirScalarProgramExprPayloadFreeEnumVariant() ||
+            plan.program.expressions.node_types[right] != plan.program.expressions.node_types[subject_node] { return -1; }
+        let ordinal: Int = plan.program.expressions.node_member_ordinals[right];
+        if ordinal < 0 || ordinal >= plan.program.payload_free_enum.variant_counts[enum_row] { return -1; }
+        return ordinal;
+    }
+    let tag: Int = plan.program.expressions.node_member_ordinals[node];
+    if kind != DirectMirScalarProgramExprPayloadEnumMatch() || right != -1 || tag < 0 ||
+        tag >= plan.program.referenced_enum.variant_counts[enum_row] { return -1; }
+    let arity: Int = plan.program.referenced_enum.variant_param_counts[
+        plan.program.referenced_enum.variant_starts[enum_row] + tag];
+    let binding: Int = plan.program.expressions.node_local_rows[node];
+    if (arity == 0 && binding != -1) || (arity > 0 && binding < 0) { return -1; }
+    return tag;
+}
+
+func DirectMirScalarProgramEnumMatchTestAt(
+    ref plan: DirectMirScalarCfgGraphPlan, block: Int
+) -> DirectMirScalarProgramEnumMatchTestFact {
+    let none: DirectMirScalarProgramEnumMatchTestFact = DirectMirScalarProgramEnumMatchTestNone();
+    if block < 0 || block >= ArrayLength(plan.block_condition_kinds) ||
+        plan.block_condition_kinds[block] != DirectMirScalarCfgConditionExpression() { return none; }
+    let row: Int = plan.program.block_condition_expression_rows[block];
+    if row < 0 || row >= ArrayLength(plan.program.expressions.graph_starts) { return none; }
+    let start: Int = plan.program.expressions.graph_starts[row];
+    let end: Int = start + plan.program.expressions.graph_counts[row];
+    let root: Int = plan.program.expressions.graph_roots[row];
+    if root != end - 1 || end > ArrayLength(plan.program.expressions.node_kinds) { return none; }
+    var node: Int = start;
+    while node < end && DirectMirScalarProgramEnumMatchSubjectNode(plan.program.expressions, node) { node = node + 1; }
+    let source_count: Int = node - start;
+    if source_count < 1 || node >= end { return none; }
+    // A payload-free test compares with a variant node placed before it.
+    var shape: Int = 2;
+    if plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprPayloadFreeEnumVariant() { shape = 1; }
+    let test_size: Int = 3 - shape;
+    var tests: Int = node + test_size - 1;
+    if tests >= end { return none; }
+    let subject_node: Int = plan.program.expressions.node_lefts[tests];
+    if subject_node < start || subject_node >= node { return none; }
+    var enum_row: Int = -1;
+    var variant_count: Int = 0;
+    if shape == 1 {
+        enum_row = DirectMirScalarProgramPayloadFreeEnumRow(
+            plan.program.payload_free_enum, plan.program.expressions.node_types[subject_node]);
+        if enum_row >= 0 { variant_count = plan.program.payload_free_enum.variant_counts[enum_row]; }
+    } else {
+        enum_row = DirectMirScalarProgramReferencedEnumRow(
+            plan.program.referenced_enum, plan.program.expressions.node_types[subject_node]);
+        if enum_row >= 0 && plan.program.referenced_enum.payload_flags[enum_row] == 1 {
+            variant_count = plan.program.referenced_enum.variant_counts[enum_row];
+        }
+    }
+    if variant_count < 1 || DirectMirScalarProgramEnumMatchTestVariant(plan, tests, subject_node, shape, enum_row) < 0 {
+        return none;
+    }
+    while tests + test_size + 1 < end {
+        let joined: Int = tests + test_size + 1;
+        if plan.program.expressions.node_kinds[joined] != DirectMirScalarProgramExprLogicalOr() ||
+            plan.program.expressions.node_lefts[joined] != tests ||
+            plan.program.expressions.node_rights[joined] != joined - 1 ||
+            DirectMirScalarProgramEnumMatchTestVariant(plan, joined - 1, subject_node, shape, enum_row) < 0 { break; }
+        tests = joined;
+    }
+    if tests != root {
+        // The guard runs before the next case reads the subject, so it may not
+        // call a function, which could store to the subject through `inout`.
+        if plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprLogicalAnd() ||
+            plan.program.expressions.node_lefts[root] != tests ||
+            plan.program.expressions.node_rights[root] != root - 1 { return none; }
+        node = tests + 1;
+        while node < root {
+            if plan.program.expressions.node_callable_rows[node] != -1 { return none; }
+            node = node + 1;
+        }
+    }
+    return DirectMirScalarProgramEnumMatchTestFact(
+        shape, enum_row, variant_count, tests, tests != root, start, source_count, subject_node - start);
+}
+
+// Adds each variant `fact` tests to `seen`; a guarded case covers none.
+func DirectMirScalarProgramEnumMatchTestCover(
+    ref plan: DirectMirScalarCfgGraphPlan, fact: DirectMirScalarProgramEnumMatchTestFact,
+    inout seen: HashMap<Int, Int>
+) -> Void {
+    if fact.shape == 0 || fact.guarded { return; }
+    var tests: Int = fact.tests;
+    while tests >= 0 {
+        var test: Int = tests;
+        var rest: Int = -1;
+        if plan.program.expressions.node_kinds[tests] == DirectMirScalarProgramExprLogicalOr() {
+            test = plan.program.expressions.node_rights[tests];
+            rest = plan.program.expressions.node_lefts[tests];
+        }
+        MapSet(seen, DirectMirScalarProgramEnumMatchTestVariant(plan, test,
+            fact.source_start + fact.subject_offset, fact.shape, fact.enum_row), 1);
+        tests = rest;
+    }
+}
+
+func DirectMirScalarProgramEnumMatchRelativeEdge(edge: Int, start: Int, count: Int) -> Int {
+    if edge == -1 { return -1; }
+    if edge < start || edge >= start + count { return -2; }
+    return edge - start;
+}
+
+func DirectMirScalarProgramEnumMatchSubjectSame(
+    ref expressions: DirectMirScalarProgramExpressionSet,
+    left: DirectMirScalarProgramEnumMatchTestFact, right: DirectMirScalarProgramEnumMatchTestFact
+) -> Bool {
+    if left.shape == 0 || left.shape != right.shape || left.enum_row != right.enum_row ||
+        left.source_count != right.source_count ||
+        left.subject_offset != right.subject_offset { return false; }
+    var offset: Int = 0;
+    while offset < left.source_count {
+        let a: Int = left.source_start + offset;
+        let b: Int = right.source_start + offset;
+        let a_left: Int = DirectMirScalarProgramEnumMatchRelativeEdge(
+            expressions.node_lefts[a], left.source_start, left.source_count);
+        let b_left: Int = DirectMirScalarProgramEnumMatchRelativeEdge(
+            expressions.node_lefts[b], right.source_start, right.source_count);
+        let a_right: Int = DirectMirScalarProgramEnumMatchRelativeEdge(
+            expressions.node_rights[a], left.source_start, left.source_count);
+        let b_right: Int = DirectMirScalarProgramEnumMatchRelativeEdge(
+            expressions.node_rights[b], right.source_start, right.source_count);
+        if expressions.node_kinds[a] != expressions.node_kinds[b] ||
+            expressions.node_types[a] != expressions.node_types[b] ||
+            expressions.node_local_rows[a] != expressions.node_local_rows[b] ||
+            expressions.node_parameter_ordinals[a] !=
+                expressions.node_parameter_ordinals[b] ||
+            expressions.node_member_ordinals[a] !=
+                expressions.node_member_ordinals[b] ||
+            expressions.node_literals[a] != expressions.node_literals[b] ||
+            a_left == -2 || b_left == -2 || a_right == -2 || b_right == -2 ||
+            a_left != b_left || a_right != b_right {
+            return false;
+        }
+        offset = offset + 1;
+    }
+    return true;
+}

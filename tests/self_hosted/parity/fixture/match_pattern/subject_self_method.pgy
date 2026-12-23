@@ -1,0 +1,5 @@
+// prints 3|-1
+enum Op { Add, Sub, Mul }
+enum Token { Ident(Int), Word(String), End }
+class Two { let cap: Int; func Take(self, n: Int) -> Option<Int> { if n > cap { return None; } return Some(cap - n); } func Both(self, n: Int) -> Int { match self.Take(n) { case Some(r): return r; case None: return 0 - 1; } } }
+func Main() -> Void { let t: Two = Two(5); Log(ToString(t.Both(2))); Log(ToString(t.Both(8))); }

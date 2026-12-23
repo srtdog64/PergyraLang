@@ -1,0 +1,2 @@
+// prints one then two|after one|after one
+func Main() -> Void { let xs: Array<Int> = [1, 2, 3]; var i: Int = 0; while i < 3 { match xs[i] { case 1 if xs[i + 1] == 2: Log("one then two"); case 2 | 3 if xs[0] == 1: Log("after one"); default: Log("other"); } i = i + 1; } }

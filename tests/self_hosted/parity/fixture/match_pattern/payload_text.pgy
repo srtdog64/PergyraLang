@@ -1,0 +1,5 @@
+// prints abc|ab!
+// leaves 4/1
+enum Shape { Blank, Line(Int), Box(Int, Int), Name(String) }
+func Tell(s: Shape) -> String { match s { case Name(t) if StringLength(t) > 2: return t; case Name(t): return t + "!"; default: return "none"; } }
+func Main() -> Void { Log(Tell(Name("abc"))); Log(Tell(Name("ab"))); }

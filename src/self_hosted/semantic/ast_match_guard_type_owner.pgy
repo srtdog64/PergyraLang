@@ -1,0 +1,30 @@
+// The type of a match case's guard, `case PATTERN if COND:`. The names the
+// caller passes include the case's own bindings.
+import "ast_expression/ast_expression_verdict_owner.pgy";
+import "ast_expression/ast_expression_graph_view_owner.pgy";
+import "ast_expression/ast_expression_function_table_fact_owner.pgy";
+import "ast_enum_fact_owner.pgy";
+
+func SemanticAstMatchGuardVerdict(
+    ref surfaces: SemanticAstExpressionSurfaceFacts, case_node: Int, text: String,
+    ref constructors: SemanticAstNominalConstructorFacts, ref enums: SemanticAstEnumFacts,
+    signatures: SemanticAstFunctionSignatureFacts,
+    names: Array<String>, types: Array<String>, modes: Array<String>,
+    ref tables: SemanticAstExpressionFunctionTableFacts,
+    member_root_names: Array<String>, function_node: Int
+) -> SemanticAstExpressionVerdict {
+    let root: Option<Int> = SemanticAstExpressionGraphRootForNode(
+        surfaces, case_node, AstExpressionLaneValue());
+    if !IsSome(root) {
+        return SemanticAstExpressionVerdictError(text,
+            SemanticError1("ast_artifact_invalid", "owner", "MatchGuard"));
+    }
+    let guard: SemanticAstExpressionVerdict = SemanticAstExpressionVerdictFromGraph(
+        text, surfaces.expression_graph, UnwrapOption(root), constructors, enums,
+        signatures, names, types, modes, tables.callables, tables.returns, tables.params,
+        member_root_names, function_node);
+    if !guard.ok || guard.inferred_type_name == "Bool" { return guard; }
+    return SemanticAstExpressionVerdictError(text,
+        SemanticError2("condition_not_bool", "expected", "Bool",
+            "actual", guard.inferred_type_name));
+}

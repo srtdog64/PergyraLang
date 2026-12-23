@@ -1,0 +1,4 @@
+// prints long|short|other
+enum Shape { Blank, Line(Int), Box(Int, Int), Name(String) }
+func Tell(s: Shape) -> String { match s { case Line(n) if n > 3: return "long"; case Line(n): return "short"; default: return "other"; } }
+func Main() -> Void { Log(Tell(Line(5))); Log(Tell(Line(1))); Log(Tell(Blank)); }

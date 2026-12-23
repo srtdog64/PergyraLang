@@ -1,0 +1,3 @@
+// prints same
+enum Tone { Red, Green, Blue }
+func Main() -> Void { let a: Option<Int> = Some(3); let b: Option<Int> = Some(3); match a { case Some(x) if x == 3: match b { case Some(y) if y == x: Log("same"); case Some(y): Log("diff"); case None: Log("none"); } default: Log("no"); } }

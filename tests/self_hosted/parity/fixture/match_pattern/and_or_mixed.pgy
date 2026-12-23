@@ -1,0 +1,2 @@
+// prints yes|else
+func Main() -> Void { let xs: Array<Int> = [1, 2, 3]; let i: Int = 1; if (i > 0 && xs[i] == 2) || (i > 5 && xs[i + 5] == 2) { Log("yes"); } if i > 3 && (xs[i + 3] == 1 || xs[i + 4] == 1) { Log("no"); } else { Log("else"); } }

@@ -1,0 +1,4 @@
+// prints ask 1|rest|ask 2|two|rest
+enum Tone { Red, Green, Blue }
+func Even(n: Int) -> Bool { Log("ask " + ToString(n)); return n % 2 == 0; }
+func Main() -> Void { for t in [1, 2, 3] { match t { case 1 if Even(t): Log("one"); case 2 if Even(t): Log("two"); default: Log("rest"); } } }

@@ -1,0 +1,5 @@
+// prints 1
+enum Op { Add, Sub, Mul }
+enum Token { Ident(Int), Word(String), End }
+func F(op: Op) -> Int { match op { case Op.Add: return 1; case Add: return 2; default: return 4; } }
+func Main() -> Void { Log(ToString(F(Op.Add))); }

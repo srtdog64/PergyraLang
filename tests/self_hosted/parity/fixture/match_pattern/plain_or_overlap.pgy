@@ -1,0 +1,4 @@
+// prints 1|2
+enum Tone { Red, Green, Blue, Gray }
+func F(t: Tone) -> Int { match t { case Red | Green: return 1; case Green | Blue: return 2; case Gray: return 3; } }
+func Main() -> Void { Log(ToString(F(Green))); Log(ToString(F(Blue))); }

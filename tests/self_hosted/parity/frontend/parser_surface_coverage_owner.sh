@@ -33,13 +33,14 @@ mkdir -p "$WORK_DIR"
 
 # construct:expectation. `run` runs equal to native on C and LLVM; `run-c`
 # runs equal on C, and LLVM either runs equal or refuses after the parser;
+# `run-llvm` is the same with the two targets exchanged;
 # `refuse:CODE` refuses with CODE on both; `later` either runs equal or
 # refuses after the parser on both.
 ROWS=(
     pin_block:refuse:statement_native_pipeline_only
     parallel_arm_block:refuse:statement_native_pipeline_only
     select_statement:refuse:statement_native_pipeline_only
-    match_guard:refuse:statement_native_pipeline_only
+    match_guard:run-llvm
     zone_bind_participant:run-c
     imported_export:run
     slice_range:run
@@ -144,6 +145,8 @@ for row in "${ROWS[@]}"; do
                 fail "$name default-$be: $outcome, expected to run equal to native" ;;
             run-c) [[ "$be" != c || "$outcome" == equal ]] ||
                 fail "$name default-c: $outcome, expected to run equal to native" ;;
+            run-llvm) [[ "$be" != llvm || "$outcome" == equal ]] ||
+                fail "$name default-llvm: $outcome, expected to run equal to native" ;;
             refuse:*) [[ "$outcome" == "refused:${expect#refuse:}" ]] ||
                 fail "$name default-$be: $outcome, expected refused:${expect#refuse:}" ;;
             later) ;;

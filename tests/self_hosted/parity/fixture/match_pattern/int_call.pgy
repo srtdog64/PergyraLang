@@ -1,0 +1,3 @@
+// prints pick|low|pick|high
+func Pick(n: Int) -> Int { Log("pick"); return n + 1; }
+func Main() -> Void { match Pick(1) { case 1 | 2 | 3: Log("low"); default: Log("high"); } match Pick(4) { case 1 | 2 | 3: Log("low"); default: Log("high"); } }

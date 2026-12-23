@@ -97,10 +97,14 @@ func ParserAstTreeArtifactFromText(tree_text: String) -> AstTreeArtifact {
                 TypedAstArenaAtomText(base.arena, node_id)
             );
         }
-        if rows.ok && AstExpressionGraphValueLaneRequiredForKind(kind) {
+        let value_text: Option<String> = TypedAstArenaValueText(
+            base.arena, node_id
+        );
+        if rows.ok && AstExpressionGraphValueLaneRequiredForRow(
+                kind, value_text
+            ) {
             rows = ParserAstTextArtifactAppendLane(
-                rows, kind, AstExpressionLaneValue(),
-                TypedAstArenaValueText(base.arena, node_id)
+                rows, kind, AstExpressionLaneValue(), value_text
             );
         }
         let auxiliary_text: Option<String> = TypedAstArenaAuxValueText(

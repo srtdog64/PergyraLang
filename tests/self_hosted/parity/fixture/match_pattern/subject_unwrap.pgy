@@ -1,0 +1,4 @@
+// prints m
+enum Op { Add, Sub, Mul }
+enum Token { Ident(Int), Word(String), End }
+func Main() -> Void { let o: Option<Op> = Some(Op.Mul); match UnwrapOption(o) { case Op.Mul: Log("m"); default: Log("d"); } }

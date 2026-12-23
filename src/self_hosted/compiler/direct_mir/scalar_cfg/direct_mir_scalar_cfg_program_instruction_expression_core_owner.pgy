@@ -27,6 +27,10 @@ func DirectMirScalarCfgProgramAppendTypedExpressionCore(
     var lane: Int = -1;
     if graph_field == "expr0_graph" { lane = 0; }
     if graph_field == "expr1_graph" { lane = 1; }
+    // One source-type read serves the match condition and its guard. The
+    // guard reads last, so it answers for the uses the condition leaves.
+    let match_case: Bool = JsonObjectFactStringFieldEquals(instruction, "source_type", "AST_MATCH_CASE");
+    let guarded: Bool = match_case && DirectMirScalarCfgMatchGuardPresent(instruction);
     let admission: DirectMirScalarProgramExpressionAdmission = DirectMirScalarProgramAppendExpression(
             expressions, DirectMirScalarCfgExpressionSequenceForField(instruction, graph_field), lane,
             instruction, uses, index, global_row,
@@ -34,7 +38,7 @@ func DirectMirScalarCfgProgramAppendTypedExpressionCore(
             parameter_types, signature, callables, routine_instances,
             caller_ordinal, logical_record,
             payload_free_enum, referenced_enum, use_offset,
-            require_all_uses, expected_type, false, source_root,
+            require_all_uses && !guarded, expected_type, false, source_root,
             allow_process_exit_wrapper);
     // The admission may have grown the set before it failed: every exit
     // hands the caller the set it returned, never the stale one.
@@ -43,8 +47,6 @@ func DirectMirScalarCfgProgramAppendTypedExpressionCore(
         expressions = admission.facts;
         return None;
     }
-    // One source-type read serves the match condition and its guard.
-    let match_case: Bool = JsonObjectFactStringFieldEquals(instruction, "source_type", "AST_MATCH_CASE");
     let appended: DirectMirScalarProgramExpressionSet =
         DirectMirScalarCfgProgramMatchExpressionFromInstruction(
             admission.facts, instruction, expression_row, global_row,
