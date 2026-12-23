@@ -1,0 +1,7 @@
+// unproduced call_arg_type_mismatch
+enum Kind { One, Two, Three }
+func F(n: Int) -> Int { return n; }
+func Main() -> Void {
+    let k: Kind = Kind.Two;
+    Log(F(k));
+}

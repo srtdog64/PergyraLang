@@ -1,0 +1,6 @@
+// unproduced inout_argument_not_variable
+enum Kind { One, Two, Three }
+func F(inout n: Int) -> Int { n = n + 1; return n; }
+func Main() -> Void {
+    Log(F(Kind.Two));
+}

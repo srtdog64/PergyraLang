@@ -1,0 +1,6 @@
+// unproduced call_arg_type_mismatch
+enum Kind { One, Two, Three }
+func F(n: Bool) -> Bool { return n; }
+func Main() -> Void {
+    Log(F(Kind.Two));
+}

@@ -233,7 +233,7 @@ func SemanticExpressionGraphConcreteScalarValueError(
         if IsSome(argument_text) {
             assignable = ExpressionAssignableTo(
                 expected, actual, UnwrapOption(argument_text)
-            );
+            ) || EnvValueAssignableToInt(enum_values, expected, actual, UnwrapOption(argument_text));
         }
         if expected != "Unknown" && actual != "Unknown" && !assignable {
             var diagnostic_code: String = "call_arg_type_mismatch";

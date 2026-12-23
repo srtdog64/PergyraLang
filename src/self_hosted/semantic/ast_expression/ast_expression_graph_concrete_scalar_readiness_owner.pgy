@@ -291,7 +291,8 @@ func SemanticExpressionGraphHashMapCallErrorFromResolvedTarget(ref graph: Semant
         if actual == "Unknown" || !IsSome(text) {
             return SemanticError1("ast_artifact_invalid", "owner", "hashmap_argument_type");
         }
-        if !ExpressionAssignableTo(signature.parameter_types[index], actual, UnwrapOption(text)) {
+        if !ExpressionAssignableTo(signature.parameter_types[index], actual, UnwrapOption(text)) &&
+            !EnvValueAssignableToInt(enum_values, signature.parameter_types[index], actual, UnwrapOption(text)) {
             return SemanticError3("call_arg_type_mismatch", "func", target.name,
                 "expected", signature.parameter_types[index], "actual", actual);
         }

@@ -10,10 +10,24 @@ import "../lib/source_scan_owner.pgy";
 // The payload-free value rows grouped by first byte for environment lookups:
 // a name's candidates are names[bucket_starts[b]] .. names[bucket_starts[b + 1]].
 // An empty scope (no bucket rows) brings no enum value into an environment.
+// `ordinals` says whether the value's enum has no variant with a payload, so
+// that the value is an Int in both backends.
 struct SemanticAstEnumValueScope {
     bucket_starts: Array<Int>;
     names: Array<String>;
     types: Array<String>;
+    ordinals: Array<Bool>;
+}
+
+func SemanticAstEnumCarriesPayload(
+    ref variant_enum_names: Array<String>, ref variant_param_counts: Array<Int>, enum_name: String
+) -> Bool {
+    var row: Int = 0;
+    while row < ArrayLength(variant_enum_names) {
+        if variant_param_counts[row] > 0 && variant_enum_names[row] == enum_name { return true; }
+        row = row + 1;
+    }
+    return false;
 }
 
 // CharCode's length proof holds for a ref row read through one unchanged index.
@@ -27,7 +41,8 @@ func SemanticAstEnumValueScopeEmpty() -> SemanticAstEnumValueScope {
     let bucket_starts: Array<Int> = [];
     let names: Array<String> = [];
     let types: Array<String> = [];
-    return SemanticAstEnumValueScope(bucket_starts, names, types);
+    let ordinals: Array<Bool> = [];
+    return SemanticAstEnumValueScope(bucket_starts, names, types, ordinals);
 }
 
 struct SemanticAstEnumFacts {
@@ -180,6 +195,7 @@ func SemanticAstEnumFactsFromArtifact(
     var bucket_starts: Array<Int> = [];
     var scope_names: Array<String> = [];
     var scope_types: Array<String> = [];
+    var scope_ordinals: Array<Bool> = [];
     var first_byte: Int = 0;
     while first_byte < 256 {
         ArrayPush(bucket_starts, ArrayLength(scope_names));
@@ -188,6 +204,7 @@ func SemanticAstEnumFactsFromArtifact(
             if SemanticAstEnumValueFirstByte(value_names, row) == first_byte {
                 ArrayPushOwnedString(scope_names, value_names[row]);
                 ArrayPushOwnedString(scope_types, value_types[row]);
+                ArrayPush(scope_ordinals, !SemanticAstEnumCarriesPayload(variant_enum_names, variant_param_counts, value_types[row]));
             }
             row = row + 1;
         }
@@ -195,7 +212,7 @@ func SemanticAstEnumFactsFromArtifact(
     }
     ArrayPush(bucket_starts, ArrayLength(scope_names));
     let value_scope: SemanticAstEnumValueScope =
-        SemanticAstEnumValueScope(bucket_starts, scope_names, scope_types);
+        SemanticAstEnumValueScope(bucket_starts, scope_names, scope_types, scope_ordinals);
     var facts: SemanticAstEnumFacts = SemanticAstEnumFacts(
         ok, artifact.count, node_ids, enum_names, variant_enum_names, variant_names,
         variant_qualified_names,
@@ -297,7 +314,7 @@ func SemanticAstEnumNestedPayloadContractReady() -> Bool {
         )) && UnwrapOption(SemanticAstEnumVariantPayloadTypeAt(
             facts, "Shape", "Rect", 1
         )) == "Int" &&
-        SemanticAstPayloadFreeEnumValueAssignableToInt(
+        !SemanticAstPayloadFreeEnumValueAssignableToInt(
             facts, "Int", "Shape", "Shape.None"
         ) &&
         !SemanticAstPayloadFreeEnumValueAssignableToInt(
@@ -354,8 +371,8 @@ func SemanticAstPayloadFreeEnumValueAssignableToInt(
         SemanticAstEnumExpressionRow(facts, expression);
     if !IsSome(row) { return false; }
     let index: Int = UnwrapOption(row);
-    return facts.variant_param_counts[index] == 0 &&
-        facts.variant_enum_names[index] == actual;
+    return facts.variant_enum_names[index] == actual &&
+        !SemanticAstEnumCarriesPayload(facts.variant_enum_names, facts.variant_param_counts, actual);
 }
 
 func SemanticAstEnumCount(ref facts: SemanticAstEnumFacts) -> Int {

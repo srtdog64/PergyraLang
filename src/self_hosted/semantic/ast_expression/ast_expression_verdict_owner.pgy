@@ -164,8 +164,10 @@ func SemanticAstExpressionCallErrorFromGraph(
         }
         // One assignability rule for every call argument, native's
         // type_is_assignable: an Int value fills a Long parameter and a
-        // Float value a Double one, whatever expression produced it.
-        if !ExpressionAssignableTo(expected, actual, "") {
+        // Float value a Double one, whatever expression produced it, and a
+        // variant named there fills an Int one.
+        if !ExpressionAssignableTo(expected, actual, "") &&
+            !SemanticAstPayloadFreeEnumValueAssignableToInt(enum_facts, expected, actual, UnwrapOption(argument_text)) {
             var code: String = "call_arg_type_mismatch";
             if facts.target.kind == SemanticCallTargetMember() {
                 code = "member_call_arg_type_mismatch";

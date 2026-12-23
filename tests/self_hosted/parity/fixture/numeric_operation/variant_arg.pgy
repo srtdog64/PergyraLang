@@ -1,0 +1,6 @@
+// prints 2
+enum Kind { One, Two, Three }
+func F(n: Int) -> Int { return n + 1; }
+func Main() -> Void {
+    Log(F(Kind.Two));
+}

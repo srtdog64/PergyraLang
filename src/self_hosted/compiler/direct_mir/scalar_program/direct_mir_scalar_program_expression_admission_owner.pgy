@@ -487,7 +487,7 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                     failed_stage = "payload-free-enum-variant"; failed_node = node; break;
                 }
                 kind = enum_variant.kind; type_name = enum_variant.type_name; member_ordinal = enum_variant.variant_ordinal;
-                if node == source_root && expected_type == CompilerAbiLayoutIntTypeName() { kind = DirectMirScalarProgramExprIntLiteral(); type_name = expected_type; literal = ToString(member_ordinal); member_ordinal = -1; }
+                if DirectMirScalarProgramLiteralExpectedType(sequence, node, source_root, expected_type, callables, signature, logical_record, named_records, source_rows, types) == CompilerAbiLayoutIntTypeName() { kind = DirectMirScalarProgramExprIntLiteral(); type_name = CompilerAbiLayoutIntTypeName(); literal = ToString(member_ordinal); member_ordinal = -1; }
             } else {
                 let member: DirectMirScalarProgramLogicalRecordExpressionFact = DirectMirScalarProgramLogicalRecordMemberFromGraph(
                     sequence, node, source_rows, types, logical_record);

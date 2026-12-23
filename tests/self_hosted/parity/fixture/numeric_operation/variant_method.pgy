@@ -1,0 +1,12 @@
+// prints 3
+enum Kind { One, Two, Three }
+class P {
+    let n: Int;
+    public func Add(self, k: Int) -> Int {
+        return self.n + k;
+    }
+}
+func Main() -> Void {
+    let p: P = P(1);
+    Log(p.Add(Kind.Three));
+}

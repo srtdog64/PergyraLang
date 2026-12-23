@@ -22,6 +22,16 @@ func EnvValueRow(ref scope: SemanticAstEnumValueScope, name: String) -> Int {
     return -1;
 }
 
+// A variant named at an Int place is its ordinal, as at a declaration, unless
+// its enum has a variant with a payload.
+func EnvValueAssignableToInt(
+    ref scope: SemanticAstEnumValueScope, expected: String, actual: String, expression: String
+) -> Bool {
+    if expected != "Int" { return false; }
+    let row: Int = EnvValueRow(scope, expression);
+    return row >= 0 && scope.ordinals[row] && scope.types[row] == actual;
+}
+
 func EnvValueLookup(
     ref names: Array<String>, ref types: Array<String>,
     ref scope: SemanticAstEnumValueScope, name: String

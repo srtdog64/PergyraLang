@@ -1,0 +1,6 @@
+// unproduced let_type_mismatch
+enum Kind { One, Two, Three }
+func Main() -> Void {
+    let o: Option<Int> = Some(Kind.Two);
+    Log(o ?? 9);
+}

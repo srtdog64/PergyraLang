@@ -1,0 +1,8 @@
+// prints 3
+enum Kind { One, Two, Three }
+func Main() -> Void {
+    let n: Int = Kind.Two;
+    var m: Int = 0;
+    m = Kind.Three;
+    Log(n + m);
+}

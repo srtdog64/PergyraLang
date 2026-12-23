@@ -1,0 +1,7 @@
+// prints 2
+enum Kind { One, Two, Three }
+func Main() -> Void {
+    var a: Array<Int> = [];
+    ArrayPush(a, Kind.Three);
+    Log(a[0]);
+}

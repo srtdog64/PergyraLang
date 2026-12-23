@@ -1,0 +1,6 @@
+// prints 2
+enum Kind { One, Two, Three }
+func Main() -> Void {
+    let x: Slot<Int> = Kind.Three;
+    Log(x);
+}

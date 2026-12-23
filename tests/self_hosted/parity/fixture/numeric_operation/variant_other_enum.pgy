@@ -1,0 +1,7 @@
+// unproduced call_arg_type_mismatch
+enum Kind { One, Two, Three }
+enum Other { A, B }
+func F(k: Kind) -> Int { if k == Kind.Two { return 1; } return 0; }
+func Main() -> Void {
+    Log(F(Other.B));
+}

@@ -1,0 +1,7 @@
+// prints 7
+enum Kind { One, Two, Three }
+func F(n: Int) -> Int { return n; }
+func Main() -> Void {
+    let One: Int = 7;
+    Log(F(One));
+}

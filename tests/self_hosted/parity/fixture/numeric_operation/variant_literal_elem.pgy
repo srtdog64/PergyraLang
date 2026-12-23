@@ -1,0 +1,6 @@
+// unproduced let_type_mismatch
+enum Kind { One, Two, Three }
+func Main() -> Void {
+    let a: Array<Int> = [Kind.Two, Kind.Three];
+    Log(a[1]);
+}

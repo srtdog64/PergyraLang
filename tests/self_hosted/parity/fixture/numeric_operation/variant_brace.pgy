@@ -1,0 +1,7 @@
+// prints 2|x
+enum Kind { One, Two, Three }
+struct P { n: Int; s: String; }
+func Main() -> Void {
+    let p: P = P { n: Kind.Three, s: "x" };
+    Log(p.n); Log(p.s);
+}

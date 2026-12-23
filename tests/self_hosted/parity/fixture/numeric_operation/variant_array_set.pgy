@@ -1,0 +1,7 @@
+// prints 2
+enum Kind { One, Two, Three }
+func Main() -> Void {
+    var a: Array<Int> = [5];
+    ArraySet(a, 0, Kind.Three);
+    Log(a[0]);
+}

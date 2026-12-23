@@ -9,6 +9,7 @@ import "ast_expression_graph_nominal_constructor_argument_owner.pgy";
 import "../ast_nominal_constructor_fact_owner.pgy";
 import "../diagnostic_owner.pgy";
 import "ast_expression_graph_node_view_owner.pgy";
+import "../env_value_owner.pgy";
 
 func SemanticExpressionGraphStructValueRoot(
     ref graph: SemanticExpressionGraphFacts,
@@ -162,15 +163,10 @@ func SemanticExpressionGraphStructValueTypeError(
                 graph, field.value_node, signatures, constructors,
                 names, types, function_names, function_returns, enum_values
             );
-        let generic_applies: Bool = generic_call.applies;
-        let generic_ok: Bool = generic_call.ok;
-        let generic_message: String = generic_call.diagnostic_message;
         let generic_return_type: String = generic_call.return_type_name;
-        if generic_applies && !generic_ok {
-            return generic_message;
-        }
+        if generic_call.applies && !generic_call.ok { return generic_call.diagnostic_message; }
         var actual_opt: Option<String> = None;
-        if generic_applies {
+        if generic_call.applies {
             actual_opt = Some(generic_return_type);
         } else {
             actual_opt = SemanticExpressionGraphNominalFieldValueTypeName(
@@ -181,8 +177,11 @@ func SemanticExpressionGraphStructValueTypeError(
         var actual: String = "Unknown";
         if IsSome(actual_opt) { actual = UnwrapOption(actual_opt); }
         let expected: String = constructors.param_type_names[field_row];
+        let value_text: Option<String> = SemanticExpressionGraphNodeText(graph, field.value_node);
+        let variant: Bool = IsSome(value_text) &&
+            EnvValueAssignableToInt(enum_values, expected, actual, UnwrapOption(value_text));
         if !IsSome(actual_opt) ||
-            !ExpressionAssignableTo(expected, actual, "") {
+            (!variant && !ExpressionAssignableTo(expected, actual, "")) {
             return SemanticError3(
                 "call_arg_type_mismatch",
                 "func", Concat(nominal, Concat(".", field_name)),

@@ -3,6 +3,8 @@
 import "../nominal_constructor_argument_policy_owner.pgy";
 import "ast_expression_graph_field_type_owner.pgy";
 import "../expr_type_owner.pgy";
+import "../env_value_owner.pgy";
+import "ast_expression_graph_node_view_owner.pgy";
 import "ast_expression_graph_array_literal_owner.pgy";
 import "ast_expression_graph_set_literal_owner.pgy";
 
@@ -75,7 +77,10 @@ func SemanticExpressionGraphNominalConstructorArgumentFactFromGraph(
         graph, argument_node_id, constructors, row, names, types,
         function_names, function_returns, enum_values);
     if !IsSome(actual) { return invalid; }
+    let value_text: Option<String> = SemanticExpressionGraphNodeText(graph, argument_node_id);
+    let assignable: Bool = ExpressionAssignableTo(expected, UnwrapOption(actual), "") ||
+        (IsSome(value_text) && EnvValueAssignableToInt(enum_values, expected, UnwrapOption(actual), UnwrapOption(value_text)));
     return SemanticExpressionGraphNominalConstructorArgumentFact(
-        true, ExpressionAssignableTo(expected, UnwrapOption(actual), ""),
+        true, assignable,
         constructors.field_source_syntax_ids[row], expected, UnwrapOption(actual));
 }

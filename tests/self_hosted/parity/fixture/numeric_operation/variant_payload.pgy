@@ -1,0 +1,7 @@
+// unproduced call_arg_type_mismatch
+enum Kind { One, Two, Three }
+enum Shape { Dot, Line(Int) }
+func F(n: Int) -> Int { return n; }
+func Main() -> Void {
+    Log(F(Shape.Dot));
+}
