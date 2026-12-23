@@ -1,0 +1,16 @@
+// prints 4|2
+struct Pair {
+    var left: Int;
+    var right: Int;
+}
+func Bump(inout pair: Pair) -> Pair {
+    pair.left = pair.left + 1;
+    return pair;
+}
+func Main() -> Void {
+    var pair: Pair = Pair(1, 2);
+    let next: Pair = Bump(pair);
+    Log(next.left + pair.left);
+    pair.left = 40;
+    Log(next.left);
+}

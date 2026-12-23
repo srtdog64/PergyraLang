@@ -1,0 +1,12 @@
+// prints 7|r1
+// leaves 35/2
+struct Rows {
+    var names: Array<String>;
+    var total: Int;
+}
+
+func Make() -> Option<Rows> { return Some(Rows([Concat("r", "1")], 7)); }
+func Main() -> Void {
+    let rows: Option<Rows> = Make();
+    if IsSome(rows) { let held: Rows = UnwrapOption(rows); Log(held.total); Log(held.names[0]); }
+}

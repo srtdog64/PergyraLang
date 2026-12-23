@@ -1,0 +1,19 @@
+// refused owned local lent to a ref formal is released while an inout argument of the same call may hold its Strings
+struct Rows {
+    var names: Array<String>;
+    var total: Int;
+}
+
+func Split(inout rows: Rows, ref text: String, at: Int) -> Array<Rows> {
+    var out: Array<Rows> = [];
+    ArrayPush(out, Rows([Concat(text, "1")], at));
+    ArrayPush(out, Rows([Concat(rows.names[0], "2")], at + 1));
+    rows.total = ArrayLength(out);
+    return out;
+}
+func Main() -> Void {
+    var rows: Rows = Rows([Concat("q", "")], 0);
+    let text: String = Concat("t", "");
+    let parts: Array<Rows> = Split(rows, text, 4);
+    Log(parts[0].names[0]); Log(parts[1].names[0]); Log(parts[1].total); Log(rows.total); Log(text);
+}

@@ -1,0 +1,21 @@
+// prints ab+|lit+|ab
+// leaves 35/2
+struct Rows {
+    var names: Array<String>;
+    var total: Int;
+}
+
+func Names(rows: Rows) -> Array<String> {
+    var out: Array<String> = [];
+    var row: Int = 0;
+    while row < ArrayLength(rows.names) {
+        ArrayPush(out, Concat(rows.names[row], "+"));
+        row = row + 1;
+    }
+    return out;
+}
+func Main() -> Void {
+    let rows: Rows = Rows([Concat("a", "b"), "lit"], 2);
+    let names: Array<String> = Names(rows);
+    Log(names[0]); Log(names[1]); Log(rows.names[0]);
+}

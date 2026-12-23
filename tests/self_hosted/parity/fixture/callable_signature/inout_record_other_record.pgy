@@ -1,0 +1,20 @@
+// prints head|1|head
+struct Rows {
+    var names: Array<String>;
+    var total: Int;
+}
+struct Head {
+    name: String;
+    count: Int;
+}
+func First(inout rows: Rows) -> Head {
+    rows.total = rows.total + 1;
+    return Head(Concat(rows.names[0], ""), rows.total);
+}
+func Main() -> Void {
+    var rows: Rows = Rows([Concat("he", "ad")], 0);
+    let head: Head = First(rows);
+    Log(head.name);
+    Log(head.count);
+    Log(rows.names[0]);
+}

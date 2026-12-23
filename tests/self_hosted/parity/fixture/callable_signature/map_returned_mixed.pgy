@@ -1,0 +1,19 @@
+// prints 2|2|k2
+// leaves 38/3
+struct Rows {
+    var names: Array<String>;
+    var total: Int;
+}
+
+func Index(rows: Rows, inout seen: Int) -> HashMap<String, Int> {
+    var map: HashMap<String, Int> = MapNew();
+    var row: Int = 0;
+    while row < ArrayLength(rows.names) { MapSet(map, rows.names[row], row); seen = seen + 1; row = row + 1; }
+    return map;
+}
+func Main() -> Void {
+    let rows: Rows = Rows([Concat("k", "1"), Concat("k", "2")], 0);
+    var seen: Int = 0;
+    let map: HashMap<String, Int> = Index(rows, seen);
+    Log(MapSize(map)); Log(seen); Log(rows.names[1]);
+}

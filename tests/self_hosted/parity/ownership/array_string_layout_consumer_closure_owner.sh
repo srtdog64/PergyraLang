@@ -49,7 +49,7 @@ for name in "${names[@]}"; do
         args) source_rel=tests/self_hosted/fixtures/direct_mir_process_args_direct_call.pgy; expected=$'first-value\n2\n'; run_args=(first-value second-value) ;;
         owned) source_rel=tests/self_hosted/fixtures/direct_mir_owned_array_string_parameter.pgy; expected=$'released\n' ;;
         owned-return) source_rel=tests/self_hosted/fixtures/direct_mir_owned_array_string_return.pgy; expected=$'1\n2\n0\n1\n2\n0\n1\n2\n' ;;
-        copyout) source_rel=tests/self_hosted/fixtures/direct_mir_bool_two_array_string_two_array_int_value_result.pgy; expected=$'mixed-four-copyouts-ready\nmixed-interleaved-ready\n1\n1\n1\n1\n' ;;
+        copyout) source_rel=tests/self_hosted/parity/fixture/callable_signature/bool_two_array_string_two_array_int_value_result.pgy; expected=$'mixed-four-copyouts-ready\nmixed-interleaved-ready\n1\n1\n1\n1\n' ;;
         readonly) source_rel=tests/self_hosted/fixtures/direct_mir_scalar_array_string_readonly_ref.pgy; expected=$'array-string-readonly-ref-ready\n' ;;
         slice) source_rel=tests/cases/backend_compare/slice_copy/main.pgy; expected=$'2\n20\n30\n2\nred\nblue\n0\n' ;;
         clone) source_rel=tests/concept_semantics/hashmap/string_array_clone_independence.pgy; expected=$'alpha\n' ;;

@@ -43,44 +43,12 @@ func DirectMirScalarProgramCallableRouteEnvelopeAssessWithReferencedEnum(
         return DirectMirScalarProgramCallableRouteEnvelopeAssessment(
             true, false, "signature", -1, "", "");
     }
-    if signature.param_count == 0 {
-        if DirectMirScalarProgramComposableCallableSignatureReadyWithReferencedEnum(
-                signature, logical_record, payload_free_enum,
-                referenced_enum, opaque_readonly_zones) ||
-            DirectMirScalarProgramZeroParameterReturnTypeSupportedWithReferencedEnum(
-                signature.return_type, logical_record, referenced_enum) ||
-            DirectMirScalarProgramOwnedArrayStringReturnSignatureReady(
-                signature) {
-            return DirectMirScalarProgramCallableRouteEnvelopeAssessment(
-                true, true, "ready", -1, "", "");
-        }
-        return DirectMirScalarProgramCallableRouteEnvelopeAssessment(
-            true, false, "return-type", -1, signature.return_type, "");
-    }
     if signature.param_count < 0 {
         return DirectMirScalarProgramCallableRouteEnvelopeAssessment(
             true, false, "parameter-count", -1, "", "");
     }
-    let array_string_value_result: Bool =
-        DirectMirScalarProgramArrayStringValueResultSignatureReady(
-            signature);
-    let owned_array_string_return: Bool =
-        DirectMirScalarProgramOwnedArrayStringReturnSignatureReady(signature);
-    let logical_record_array_value_result: Bool =
-        DirectMirScalarProgramLogicalRecordArrayValueResultSignatureReady(
-            signature, logical_record);
-    let void_logical_record_array_int: Bool =
-        DirectMirScalarProgramVoidLogicalRecordArrayIntValueResultSignatureReady(
-            signature, logical_record);
-    if !DirectMirScalarProgramComposableCallableSignatureReadyWithReferencedEnum(
-            signature, logical_record, payload_free_enum,
-            referenced_enum, opaque_readonly_zones) &&
-        !array_string_value_result && !owned_array_string_return &&
-        !logical_record_array_value_result &&
-        !void_logical_record_array_int &&
-        !DirectMirScalarProgramVoidLogicalRecordArrayStringValueResultSignatureReady(signature, logical_record) &&
-        !DirectMirScalarProgramCallableReturnTypeSupportedWithReferencedEnum(
-            signature.return_type, logical_record,
+    if !DirectMirScalarProgramCallableReturnTypeReady(
+            signature.return_type, logical_record, payload_free_enum,
             referenced_enum) {
         return DirectMirScalarProgramCallableRouteEnvelopeAssessment(
             true, false, "return-type", -1, signature.return_type, "");

@@ -20,9 +20,7 @@ struct DirectMirScalarProgramArrayAbiRoutinePass {
 func DirectMirScalarProgramArrayAbiRoutinePassFromAdmitted(
     ref admitted: MirMachineLayerAdmittedJsonInput,
     ref routine_instances: DirectMirRoutineInstanceInventory,
-    routine_rows: Array<Int>,
-    ref logical_record: DirectMirScalarProgramLogicalRecordFact,
-    ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact
+    routine_rows: Array<Int>
 ) -> DirectMirScalarProgramArrayAbiRoutinePass {
     var pass: DirectMirScalarProgramArrayAbiRoutinePass =
         DirectMirScalarProgramArrayAbiRoutinePass(
@@ -47,7 +45,7 @@ func DirectMirScalarProgramArrayAbiRoutinePassFromAdmitted(
             signature_ready);
         pass.string_scan = DirectMirScalarProgramArrayStringAbiScanRoutine(
             pass.string_scan, admitted, routine, routine_row, index, signature,
-            signature_ready, logical_record, payload_free_enum);
+            signature_ready);
         routine = routine + 1;
     }
     return pass;

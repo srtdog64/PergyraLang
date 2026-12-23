@@ -1,0 +1,16 @@
+// prints ab!|ab
+// leaves 4/1
+enum Shape { Named(String), Sized(Int) }
+func Shaped(ref text: String, size: Int) -> Shape {
+    if size > 3 { return Sized(size); }
+    return Named(Concat(text, "!"));
+}
+func Main() -> Void {
+    let text: String = Concat("ab", "");
+    let shape: Shape = Shaped(text, 1);
+    match shape {
+        case Named(name): Log(name);
+        case Sized(size): Log(size);
+    }
+    Log(text);
+}

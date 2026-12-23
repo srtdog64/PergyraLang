@@ -1,0 +1,20 @@
+// prints head|new
+// leaves 41/3
+struct Rows {
+    var names: Array<String>;
+    var total: Int;
+}
+struct Head {
+    name: String;
+    count: Int;
+}
+func First(inout rows: Rows) -> Head {
+    return Head(rows.names[0], 1);
+}
+func Main() -> Void {
+    var rows: Rows = Rows([Concat("he", "ad")], 0);
+    let head: Head = First(rows);
+    ArraySet(rows.names, 0, Concat("new", ""));
+    Log(head.name);
+    Log(rows.names[0]);
+}

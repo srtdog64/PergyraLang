@@ -1,0 +1,18 @@
+// prints false|true|c
+struct Rows {
+    var names: Array<String>;
+    var total: Int;
+}
+
+func Marks(rows: Rows, ref needle: String) -> Array<Bool> {
+    var out: Array<Bool> = [];
+    var row: Int = 0;
+    while row < ArrayLength(rows.names) { ArrayPush(out, rows.names[row] == needle); row = row + 1; }
+    return out;
+}
+func Main() -> Void {
+    let rows: Rows = Rows([Concat("a", "b"), Concat("c", "")], 2);
+    let needle: String = Concat("c", "");
+    let marks: Array<Bool> = Marks(rows, needle);
+    Log(marks[0]); Log(marks[1]); Log(needle);
+}

@@ -7,7 +7,6 @@ import "../scalar_cfg/direct_mir_scalar_cfg_hash_owner.pgy";
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_parameter_fact_projection_owner.pgy";
 import "direct_mir_scalar_program_callable_parameter_policy_owner.pgy";
-import "direct_mir_scalar_program_callable_signature_owner.pgy";
 import "../../../mir_lower/abi_layout_admission_fact_owner.pgy";
 import "../../../mir_lower/routine_fact_index_owner.pgy";
 import "../../../mir_lower/machine_layer_fact_owner.pgy";
@@ -176,16 +175,12 @@ func DirectMirScalarProgramArrayStringAbiScanRoutine(
     scan: DirectMirScalarProgramArrayStringAbiScan,
     ref admitted: MirMachineLayerAdmittedJsonInput,
     routine: Int, routine_row: Int, ref index: MirRoutineFactIndex,
-    ref signature: DirectMirRoutineSignatureFact, signature_ready: Bool,
-    ref logical_record: DirectMirScalarProgramLogicalRecordFact,
-    ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact
+    ref signature: DirectMirRoutineSignatureFact, signature_ready: Bool
 ) -> DirectMirScalarProgramArrayStringAbiScan {
     if scan.refused { return scan; }
-    let owned_return_signature: Bool =
-        DirectMirScalarProgramOwnedArrayStringReturnSignatureReady(signature) ||
-        (signature.return_type == CompilerAbiLayoutArrayStringTypeName() &&
-         DirectMirScalarProgramComposableCallableSignatureReady(signature, logical_record, payload_free_enum));
     if !index.valid || !signature_ready { scan.refused = true; return scan; }
+    let owned_return_signature: Bool =
+        signature.return_type == CompilerAbiLayoutArrayStringTypeName();
     var parameter: Int = 0;
     while parameter < signature.param_count {
         if signature.parameters.type_names[parameter] ==

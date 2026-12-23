@@ -1,0 +1,16 @@
+// prints xy|12
+struct Rows {
+    var names: Array<String>;
+    var total: Int;
+}
+
+func Take(inout rows: Rows) -> Rows {
+    rows.total = rows.total + 5;
+    return Rows([Concat("x", "y")], rows.total);
+}
+func Main() -> Void {
+    var rows: Rows = Rows([], 1);
+    let fresh: Rows = Take(rows);
+    Log(fresh.names[0]);
+    Log(fresh.total + rows.total);
+}

@@ -1502,79 +1502,17 @@ require_max_lines \
 require_max_lines \
     "tests/self_hosted/parity/direct_mir/direct_mir_scalar_logical_record_array_element_input_mutations.py" 60
 require_max_lines \
-    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_logical_record_mixed_collection_value_result_policy_owner.pgy" 80
-require_max_lines \
-    "tests/self_hosted/fixtures/direct_mir_logical_record_mixed_collection_value_result.pgy" 40
-require_max_lines \
-    "tests/self_hosted/parity/direct_mir/direct_mir_scalar_logical_record_mixed_collection_value_result_owner.sh" 140
-require_max_lines \
-    "tests/self_hosted/parity/direct_mir/direct_mir_scalar_logical_record_mixed_collection_value_result_mutations.py" 70
-require_max_lines \
-    "tests/self_hosted/fixtures/direct_mir_bool_mixed_collection_value_result.pgy" 30
-require_max_lines \
-    "tests/self_hosted/parity/direct_mir/direct_mir_scalar_bool_mixed_collection_value_result_owner.sh" 190
-require_max_lines \
-    "tests/self_hosted/parity/direct_mir/direct_mir_scalar_bool_mixed_collection_value_result_mutations.py" 110
-require_max_lines \
-    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_void_logical_record_array_int_value_result_policy_owner.pgy" 60
-require_max_lines \
-    "tests/self_hosted/fixtures/direct_mir_void_logical_record_array_int_value_result.pgy" 30
-require_max_lines \
-    "tests/self_hosted/parity/direct_mir/direct_mir_scalar_void_logical_record_array_int_value_result_owner.sh" 140
-require_max_lines \
-    "tests/self_hosted/parity/direct_mir/direct_mir_scalar_void_logical_record_array_int_value_result_mutations.py" 80
-require_max_lines \
-    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_logical_record_inputs_value_result_policy_owner.pgy" 60
-require_max_lines \
-    "tests/self_hosted/fixtures/direct_mir_logical_record_inputs_value_result.pgy" 40
-require_max_lines \
-    "tests/self_hosted/parity/direct_mir/direct_mir_scalar_logical_record_inputs_value_result_owner.sh" 140
-require_max_lines \
-    "tests/self_hosted/parity/direct_mir/direct_mir_scalar_logical_record_inputs_value_result_mutations.py" 80
-require_max_lines \
-    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_readonly_logical_record_array_string_value_result_policy_owner.pgy" 60
-require_max_lines \
-    "tests/self_hosted/fixtures/direct_mir_readonly_logical_record_two_array_string_value_result.pgy" 40
-require_max_lines \
-    "tests/self_hosted/parity/direct_mir/direct_mir_scalar_readonly_logical_record_two_array_string_value_result_owner.sh" 140
-require_max_lines \
-    "tests/self_hosted/parity/direct_mir/direct_mir_scalar_readonly_logical_record_two_array_string_value_result_mutations.py" 80
-require_max_lines \
     "tests/self_hosted/fixtures/direct_mir_int_two_array_string_value_result.pgy" 40
 require_max_lines \
     "tests/self_hosted/parity/direct_mir/direct_mir_scalar_int_two_array_string_value_result_owner.sh" 130
 require_max_lines \
     "tests/self_hosted/parity/direct_mir/direct_mir_scalar_int_two_array_string_value_result_mutations.py" 70
 require_max_lines \
-    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_bool_two_array_string_two_array_int_value_result_policy_owner.pgy" 60
-require_max_lines \
-    "tests/self_hosted/fixtures/direct_mir_bool_two_array_string_two_array_int_value_result.pgy" 40
-require_max_lines \
-    "tests/self_hosted/parity/direct_mir/direct_mir_scalar_bool_two_array_string_two_array_int_value_result_owner.sh" 130
-require_max_lines \
-    "tests/self_hosted/parity/direct_mir/direct_mir_scalar_bool_two_array_string_two_array_int_value_result_mutations.py" 80
-require_max_lines \
-    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_owned_array_bool_return_policy_owner.pgy" 20
-require_max_lines \
-    "tests/self_hosted/fixtures/direct_mir_readonly_logical_record_array_bool_return.pgy" 30
-require_max_lines \
-    "tests/self_hosted/parity/direct_mir/direct_mir_scalar_readonly_logical_record_array_bool_return_owner.sh" 130
-require_max_lines \
-    "tests/self_hosted/parity/direct_mir/direct_mir_scalar_readonly_logical_record_array_bool_return_mutations.py" 80
-require_max_lines \
-    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_owned_logical_record_return_policy_owner.pgy" 40
-require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_owned_direct_parameter_type_policy_owner.pgy" 28
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_llvm_logical_record_readonly_ref_member_argument_owner.pgy" 110
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_llvm_logical_record_readonly_ref_parameter_argument_owner.pgy" 60
-require_max_lines \
-    "tests/self_hosted/fixtures/direct_mir_owned_logical_record_return.pgy" 30
-require_max_lines \
-    "tests/self_hosted/parity/direct_mir/direct_mir_scalar_owned_logical_record_return_owner.sh" 110
-require_max_lines \
-    "tests/self_hosted/parity/direct_mir/direct_mir_scalar_owned_logical_record_return_mutations.py" 70
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_owned_array_string_parameter_policy_owner.pgy" 30
 require_max_lines \
@@ -1602,53 +1540,11 @@ require_max_lines "src/self_hosted/semantic/ast_owned_string_result_fact_owner.p
 require_max_lines "src/self_hosted/semantic/ast_owned_string_result_return_domain_owner.pgy" 95
 require_max_lines "tests/self_hosted/fixtures/owned_string_allocator_domain_unit.pgy" 175
 require_max_lines \
-    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_readonly_logical_record_string_array_string_value_result_policy_owner.pgy" 55
-require_max_lines \
-    "tests/self_hosted/fixtures/direct_mir_readonly_logical_record_string_array_string_value_result.pgy" 35
-require_max_lines \
-    "tests/self_hosted/parity/direct_mir/direct_mir_scalar_readonly_logical_record_string_array_string_value_result_owner.sh" 110
-require_max_lines \
-    "tests/self_hosted/parity/direct_mir/direct_mir_scalar_readonly_logical_record_string_array_string_value_result_mutations.py" 70
-require_max_lines \
-    "tests/self_hosted/fixtures/direct_mir_readonly_logical_record_two_logical_record_value_result.pgy" 45
-require_max_lines \
-    "tests/self_hosted/parity/direct_mir/direct_mir_scalar_readonly_logical_record_two_logical_record_value_result_owner.sh" 110
-require_max_lines \
-    "tests/self_hosted/parity/direct_mir/direct_mir_scalar_readonly_logical_record_two_logical_record_value_result_mutations.py" 70
-require_max_lines \
-    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_logical_record_return_array_string_value_result_policy_owner.pgy" 55
-require_max_lines \
-    "tests/self_hosted/fixtures/direct_mir_logical_record_return_array_string_value_result.pgy" 35
-require_max_lines \
-    "tests/self_hosted/parity/direct_mir/direct_mir_scalar_logical_record_return_array_string_value_result_owner.sh" 120
-require_max_lines \
-    "tests/self_hosted/parity/direct_mir/direct_mir_scalar_logical_record_return_array_string_value_result_mutations.py" 65
-require_max_lines \
     "tests/self_hosted/fixtures/direct_mir_composable_logical_record_return.pgy" 60
 require_max_lines \
     "tests/self_hosted/parity/direct_mir/direct_mir_composable_logical_record_return_owner.sh" 60
 require_max_lines \
     "tests/self_hosted/parity/direct_mir/direct_mir_composable_logical_record_return_mutations.py" 40
-require_max_lines \
-    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_void_logical_record_array_string_value_result_policy_owner.pgy" 60
-require_max_lines \
-    "tests/self_hosted/fixtures/direct_mir_void_logical_record_array_string_value_result.pgy" 30
-require_max_lines \
-    "tests/self_hosted/parity/direct_mir/direct_mir_scalar_void_logical_record_array_string_value_result_owner.sh" 90
-require_max_lines \
-    "tests/self_hosted/parity/direct_mir/direct_mir_scalar_void_logical_record_array_string_value_result_mutations.py" 65
-require_max_lines \
-    "tests/self_hosted/fixtures/direct_mir_void_logical_record_three_string_array_string_value_result.pgy" 35
-require_max_lines \
-    "tests/self_hosted/parity/direct_mir/direct_mir_scalar_void_logical_record_three_string_array_string_value_result_owner.sh" 90
-require_max_lines \
-    "tests/self_hosted/parity/direct_mir/direct_mir_scalar_void_logical_record_three_string_array_string_value_result_mutations.py" 70
-require_max_lines \
-    "tests/self_hosted/fixtures/direct_mir_void_logical_record_four_string_array_string_value_result.pgy" 35
-require_max_lines \
-    "tests/self_hosted/parity/direct_mir/direct_mir_scalar_void_logical_record_four_string_array_string_value_result_owner.sh" 90
-require_max_lines \
-    "tests/self_hosted/parity/direct_mir/direct_mir_scalar_void_logical_record_four_string_array_string_value_result_mutations.py" 70
 require_max_lines \
     "tests/self_hosted/fixtures/direct_mir_direct_scalar_string_return.pgy" 20
 require_max_lines \

@@ -4,7 +4,6 @@ import "direct_mir_scalar_program_owned_array_value_parameter_policy_owner.pgy";
 import "direct_mir_scalar_program_array_readonly_ref_policy_owner.pgy";
 import "../direct_mir_routine_instance_inventory_owner.pgy";
 import "direct_mir_scalar_program_parameter_fact_projection_owner.pgy";
-import "direct_mir_scalar_program_owned_array_bool_return_policy_owner.pgy";
 import "../../../mir_lower/routine_fact_index_owner.pgy";
 import "../../../mir_lower/machine_layer_fact_owner.pgy";
 // Route admission visits each routine once and hands its fact index to
@@ -57,7 +56,7 @@ func DirectMirScalarProgramArrayBoolAbiScanRoutine(
     if scan.refused { return scan; }
     if !index.valid || !signature_ready { scan.refused = true; return scan; }
     let owned_return_signature: Bool =
-        DirectMirScalarProgramOwnedArrayBoolReturnSignatureReady(signature);
+        signature.return_type == CompilerAbiLayoutArrayBoolTypeName();
     var parameter: Int = 0;
     while parameter < signature.param_count {
         if signature.parameters.type_names[parameter] ==

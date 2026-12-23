@@ -236,6 +236,7 @@ if [[ "$PGY_CI_PUSH_LINUX_RUN_SELF_HOST_GATES" == "1" ]]; then
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_task_call_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_deferred_read_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_own_enum_payload_owner.sh'
+    run 'bash tests/self_hosted/parity/direct_mir/direct_mir_callable_signature_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_array_int_combinator_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_match_guard_owner.sh'
     run 'bash tests/self_hosted/parity/mir/default_c_parameter_foreach_owner.sh'

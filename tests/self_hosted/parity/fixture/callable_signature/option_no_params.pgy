@@ -1,0 +1,11 @@
+// prints heap|false
+// leaves 5/1
+func Make() -> Option<String> {
+    return Some(Concat("he", "ap"));
+}
+func None0() -> Option<String> { return None; }
+func Main() -> Void {
+    let text: Option<String> = Make();
+    if IsSome(text) { Log(UnwrapOption(text)); }
+    Log(IsSome(None0()));
+}

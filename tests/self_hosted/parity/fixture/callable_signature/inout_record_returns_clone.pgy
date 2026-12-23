@@ -1,0 +1,19 @@
+// prints 1|2|n1
+// leaves 38/3
+struct Rows {
+    var names: Array<String>;
+    var total: Int;
+}
+
+func Copy(inout rows: Rows) -> Rows {
+    ArrayPush(rows.names, Concat("n", "1"));
+    return Clone(rows);
+}
+func Main() -> Void {
+    var rows: Rows = Rows([], 0);
+    let other: Rows = Copy(rows);
+    ArrayPush(rows.names, Concat("n", "2"));
+    Log(ArrayLength(other.names));
+    Log(ArrayLength(rows.names));
+    Log(other.names[0]);
+}

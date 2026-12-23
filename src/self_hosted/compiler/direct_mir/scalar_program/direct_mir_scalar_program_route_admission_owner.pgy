@@ -250,7 +250,7 @@ func DirectMirScalarProgramRouteAdmissionFromAdmitted(
     // order Int, Bool, String.
     let array_pass: DirectMirScalarProgramArrayAbiRoutinePass =
         DirectMirScalarProgramArrayAbiRoutinePassFromAdmitted(admitted,
-            routine_instances, routine_rows, logical_record, payload_free_enum);
+            routine_instances, routine_rows);
     let array_int_value_result:
         DirectMirScalarProgramArrayIntValueResultFact =
             DirectMirScalarProgramArrayIntAbiForRecordFields(

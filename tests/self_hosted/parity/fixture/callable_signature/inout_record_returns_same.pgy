@@ -1,0 +1,20 @@
+// prints 1|1|a!|a!
+// leaves 3/1
+struct Rows {
+    var names: Array<String>;
+    var total: Int;
+}
+
+func Grow(inout rows: Rows, text: String) -> Rows {
+    ArrayPush(rows.names, Concat(text, "!"));
+    rows.total = rows.total + 1;
+    return rows;
+}
+func Main() -> Void {
+    var rows: Rows = Rows([], 0);
+    let after: Rows = Grow(rows, "a");
+    Log(after.total);
+    Log(rows.total);
+    Log(after.names[0]);
+    Log(rows.names[0]);
+}
