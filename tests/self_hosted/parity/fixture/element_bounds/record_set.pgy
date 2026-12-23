@@ -1,0 +1,5 @@
+// prints in
+// stops class=out-of-bounds reason=array index out of bounds
+struct Row { n: Int; ok: Bool; name: String; }
+func At(k: Int) -> Int { return k + 2; }
+func Main() -> Void { var rows: Array<Row> = [Row(1, true, "a")]; Log("in"); ArraySet(rows, At(5), Row(3, true, "c")); Log("after"); }

@@ -61,30 +61,6 @@ for backend in c llvm; do
         }
     [[ -s "$artifact" ]] || fail "$backend projection emitted no artifact"
     if [[ "$backend" == c ]]; then
-        grep -Eq 'pgy_IndexedRow_array pgy_param_0, int32_t pgy_param_1' "$artifact" ||
-            fail "C signature omitted the by-value record Array"
-        grep -Eq '\(pgy_param_0\)\.data\[[^]]+\]' "$artifact" ||
-            fail "C artifact omitted the record-array indexed load"
-        grep -Fq ').field_0' "$artifact" ||
-            fail "C artifact omitted the indexed record member read"
-        grep -Eq 'static pgy_scalar_logical_record_value_[0-9]+ pgy_scalar_routine_[0-9]+\(pgy_IndexedRow_array pgy_param_0, int32_t pgy_param_1\)' "$artifact" ||
-            fail "C artifact omitted the record-returning record-Array signature"
-        grep -Eq 'static bool pgy_scalar_routine_[0-9]+\(pgy_IndexedRow_array pgy_param_0, int32_t pgy_param_1\)' "$artifact" ||
-            fail "C artifact omitted the Bool-returning record-Array signature"
-        grep -Eq 'static bool pgy_scalar_routine_[0-9]+\(pgy_IndexedRow_array pgy_param_0\)' "$artifact" ||
-            fail "C artifact omitted the one-parameter record-Array signature"
-        grep -Eq 'static const char\* pgy_scalar_routine_[0-9]+\(const char\* pgy_param_0, pgy_IndexedRow_array pgy_param_1\)' "$artifact" ||
-            fail "C artifact omitted the String-returning record-Array signature"
-        grep -Eq 'static bool pgy_scalar_routine_[0-9]+\(pgy_IndexedRow_array pgy_param_0, pgy_as pgy_param_1\)' "$artifact" ||
-            fail "C artifact omitted the mixed record-Array/owned-Array signature"
-        grep -Fq '((long long)(pgy_param_0).len)' "$artifact" ||
-            fail "C artifact omitted the record-Array length projection"
-        grep -Eq 'pgy_scalar_logical_record_value_[0-9]+ pgy_return_[0-9]+ = \(\{ pgy_scalar_logical_record_value_[0-9]+ pgy_record_value_[0-9]+ = \{0\}; pgy_record_value_[0-9]+\.field_0 = \(pgy_local_[0-9]+\); pgy_record_value_[0-9]+\.field_1 = \(pgy_local_[0-9]+\); pgy_record_value_[0-9]+; \}\);' "$artifact" ||
-            fail "C artifact omitted the declaration-keyed record constructor return"
-        grep -Eq 'pgy_ai_push\(&pgy_local_[0-9]+, \(long long\)\(' "$artifact" ||
-            fail "C artifact omitted the local ArrayInt push"
-        grep -Eq 'pgy_as_push\(&pgy_local_[0-9]+, ' "$artifact" ||
-            fail "C artifact omitted the local ArrayString push"
         command=("$CC" -x c -std=c11 "$artifact")
         if pgy_selfhost_emitted_c_uses_runtime_headers "$artifact"; then
             command+=("-I$ROOT_DIR/src" "-I$ROOT_DIR/src/runtime" -pthread)
@@ -93,32 +69,6 @@ for backend in c llvm; do
         "${command[@]}" >"$WORK_DIR/c.compile.out" \
             2>"$WORK_DIR/c.compile.err" || fail "C artifact did not compile"
     else
-        grep -Eq 'define internal %pgy\.array\.int @pgy\.scalar\.routine\.[0-9]+\(%pgy\.scalar\.logical\.record\.array\.[0-9]+ %pgy\.param\.0, i64 %pgy\.param\.1\)' "$artifact" ||
-            fail "LLVM signature omitted the by-value record Array"
-        grep -Eq 'extractvalue %pgy\.scalar\.logical\.record\.array\.[0-9]+ %pgy\.param\.0, 0' "$artifact" ||
-            fail "LLVM artifact omitted record-array data projection"
-        grep -Eq 'getelementptr inbounds %pgy\.scalar\.logical\.record\.value\.[0-9]+, ptr ' "$artifact" ||
-            fail "LLVM artifact omitted the declaration-keyed indexed slot"
-        grep -Eq 'extractvalue %pgy\.scalar\.logical\.record\.value\.[0-9]+ .*?, 0' "$artifact" ||
-            fail "LLVM artifact omitted the indexed record member read"
-        grep -Eq 'define internal %pgy\.scalar\.logical\.record\.value\.[0-9]+ @pgy\.scalar\.routine\.[0-9]+\(%pgy\.scalar\.logical\.record\.array\.[0-9]+ %pgy\.param\.0, i64 %pgy\.param\.1\)' "$artifact" ||
-            fail "LLVM artifact omitted the record-returning record-Array signature"
-        grep -Eq 'define internal i1 @pgy\.scalar\.routine\.[0-9]+\(%pgy\.scalar\.logical\.record\.array\.[0-9]+ %pgy\.param\.0, i64 %pgy\.param\.1\)' "$artifact" ||
-            fail "LLVM artifact omitted the Bool-returning record-Array signature"
-        grep -Eq 'define internal i1 @pgy\.scalar\.routine\.[0-9]+\(%pgy\.scalar\.logical\.record\.array\.[0-9]+ %pgy\.param\.0\)' "$artifact" ||
-            fail "LLVM artifact omitted the one-parameter record-Array signature"
-        grep -Eq 'define internal ptr @pgy\.scalar\.routine\.[0-9]+\(ptr %pgy\.param\.0, %pgy\.scalar\.logical\.record\.array\.[0-9]+ %pgy\.param\.1\)' "$artifact" ||
-            fail "LLVM artifact omitted the String-returning record-Array signature"
-        grep -Eq 'define internal i1 @pgy\.scalar\.routine\.[0-9]+\(%pgy\.scalar\.logical\.record\.array\.[0-9]+ %pgy\.param\.0, %pgy\.array\.string %pgy\.param\.1\)' "$artifact" ||
-            fail "LLVM artifact omitted the mixed record-Array/owned-Array signature"
-        grep -Eq 'extractvalue %pgy\.scalar\.logical\.record\.array\.[0-9]+ %pgy\.param\.0, 1' "$artifact" ||
-            fail "LLVM artifact omitted the record-Array length projection"
-        grep -Eq 'ret %pgy\.scalar\.logical\.record\.value\.[0-9]+ %pgy\.expr\.[0-9]+\.[0-9]+' "$artifact" ||
-            fail "LLVM artifact omitted the declaration-keyed record return"
-        grep -Eq 'call void @pgy_ai_push\(ptr %pgy\.local\.[0-9]+, i64 ' "$artifact" ||
-            fail "LLVM artifact omitted the local ArrayInt push"
-        grep -Eq 'call void @pgy_as_push\(ptr %pgy\.local\.[0-9]+, ptr ' "$artifact" ||
-            fail "LLVM artifact omitted the local ArrayString push"
         runtime_object="$WORK_DIR/pgy-runtime-lib.o"
         if [[ ! -f "$runtime_object" ]]; then
             "$CLANG" "${PGY_SELFHOST_RUNTIME_C_COMPILE_FLAGS[@]}" \

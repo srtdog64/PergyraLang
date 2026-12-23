@@ -460,8 +460,8 @@ func CollectionRuntimeCArrayBlock(uses_array_sort: Bool, uses_array_reverse: Boo
     block = Concat(block, "typedef struct { float *data; long long len; long long cap; } pgy_af;\n");
     block = Concat(block, "static pgy_af pgy_af_new(void) { pgy_af a; a.data = NULL; a.len = 0; a.cap = 0; return a; }\n");
     block = Concat(block, CollectionRuntimeCArrayPushBlock("pgy_af", "float", "pgy_af_push", "v"));
-    block = Concat(block, "static float pgy_af_get(pgy_af a, long long i) { return a.data[i]; }\n");
-    block = Concat(block, "static void pgy_af_set(pgy_af *a, long long i, float v) { a->data[i] = v; }\n");
+    block = Concat(block, CollectionRuntimeCGuardedGet("float", "pgy_af_get", "pgy_af"));
+    block = Concat(block, CollectionRuntimeCGuardedSet("pgy_af_set", "pgy_af", "float"));
     block = Concat(block, "static long long pgy_af_len(pgy_af a) { return a.len; }\n");
     block = Concat(block, "static float pgy_af_pop(pgy_af *a) { return a->len > 0 ? a->data[--a->len] : 0.0f; }\n\n");
     block = Concat(block, "static pgy_af pgy_af_clone(pgy_af *a) { pgy_af out = pgy_af_new(); if (a == NULL) { PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_INTERNAL_INVARIANT, \"array clone on null array\"); } for (long long i = 0; i < a->len; i++) { pgy_af_push(&out, a->data[i]); } return out; }\n");
@@ -471,8 +471,8 @@ func CollectionRuntimeCArrayBlock(uses_array_sort: Bool, uses_array_reverse: Boo
     block = Concat(block, "typedef struct { double *data; long long len; long long cap; } pgy_ad;\n");
     block = Concat(block, "static pgy_ad pgy_ad_new(void) { pgy_ad a; a.data = NULL; a.len = 0; a.cap = 0; return a; }\n");
     block = Concat(block, CollectionRuntimeCArrayPushBlock("pgy_ad", "double", "pgy_ad_push", "v"));
-    block = Concat(block, "static double pgy_ad_get(pgy_ad a, long long i) { return a.data[i]; }\n");
-    block = Concat(block, "static void pgy_ad_set(pgy_ad *a, long long i, double v) { a->data[i] = v; }\n");
+    block = Concat(block, CollectionRuntimeCGuardedGet("double", "pgy_ad_get", "pgy_ad"));
+    block = Concat(block, CollectionRuntimeCGuardedSet("pgy_ad_set", "pgy_ad", "double"));
     block = Concat(block, "static long long pgy_ad_len(pgy_ad a) { return a.len; }\n");
     block = Concat(block, "static double pgy_ad_pop(pgy_ad *a) { return a->len > 0 ? a->data[--a->len] : 0.0; }\n\n");
     block = Concat(block, "static pgy_ad pgy_ad_clone(pgy_ad *a) { pgy_ad out = pgy_ad_new(); if (a == NULL) { PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_INTERNAL_INVARIANT, \"array clone on null array\"); } for (long long i = 0; i < a->len; i++) { pgy_ad_push(&out, a->data[i]); } return out; }\n");
@@ -543,24 +543,8 @@ func CollectionRuntimeNominalRecordArrayBlock(
     ));
     block = Concat(block, CollectionRuntimeCArrayPushBlock(
         layout.c_value_type, layout.c_element_type, fact.c_push_fn, "v"));
-    block = Concat(block, Concat(
-        "static ", Concat(layout.c_element_type, Concat(
-            " ", Concat(fact.c_get_fn, Concat(
-                "(", Concat(layout.c_value_type,
-                    " a, long long i) { return a.data[i]; }\n")
-            ))
-        ))
-    ));
-    block = Concat(block, Concat(
-        "static void ", Concat(fact.c_set_fn, Concat(
-            "(", Concat(layout.c_value_type, Concat(
-                " *a, long long i, ", Concat(
-                    layout.c_element_type,
-                    " v) { a->data[i] = v; }\n"
-                )
-            ))
-        ))
-    ));
+    block = Concat(block, CollectionRuntimeCGuardedGet(layout.c_element_type, fact.c_get_fn, layout.c_value_type));
+    block = Concat(block, CollectionRuntimeCGuardedSet(fact.c_set_fn, layout.c_value_type, layout.c_element_type));
     block = Concat(block, Concat(
         "static long long ", Concat(fact.c_len_fn, Concat(
             "(", Concat(layout.c_value_type,

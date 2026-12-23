@@ -2,6 +2,7 @@
 
 import "direct_mir_scalar_program_llvm_logical_record_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_target_owner.pgy";
+import "direct_mir_scalar_program_logical_record_array_index_expression_owner.pgy";
 import "../../../codegen/runtime_abi/collection_runtime_owner.pgy";
 
 func DirectMirScalarProgramLlvmLogicalValueExpressionAt(
@@ -54,15 +55,9 @@ func DirectMirScalarProgramLlvmLogicalValueExpressionAt(
         return DirectMirScalarProgramLlvmStringExpression(
             true, false, "", "");
     }
-    let data: String = Concat(result, ".data");
     let slot: String = Concat(result, ".slot");
-    var output: String = Concat("  ", Concat(data, Concat(
-        " = extractvalue ", projected.llvm_type_name)));
-    output = Concat(output, Concat(" ", Concat(left, ", 0\n")));
-    output = Concat(output, Concat("  ", Concat(slot, Concat(
-        " = getelementptr inbounds ", element_type))));
-    output = Concat(output, Concat(", ptr ", Concat(data, Concat(
-        ", i64 ", Concat(right, "\n")))));
+    let address: String = DirectMirScalarProgramLlvmLogicalRecordArrayAddressFn(projected.record_row);
+    var output: String = "  ${slot} = call ptr ${address}(${projected.llvm_type_name} ${left}, i64 ${right})\n";
     output = Concat(output, Concat("  ", Concat(result, Concat(
         " = load ", element_type))));
     output = Concat(output, Concat(", ptr ", Concat(slot, ", align 8\n")));

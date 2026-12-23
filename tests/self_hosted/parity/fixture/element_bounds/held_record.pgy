@@ -1,0 +1,5 @@
+// prints 1
+// stops class=out-of-bounds reason=array index out of bounds
+struct Row { n: Int; ok: Bool; name: String; }
+struct Page { rows: Array<Row>; title: String; }
+func Main() -> Void { let page: Page = Page([Row(1, true, "a")], "t"); let k: Int = ArrayLength(page.rows); Log(ToString(page.rows[k - 1].n)); Log(ToString(page.rows[k].n)); }

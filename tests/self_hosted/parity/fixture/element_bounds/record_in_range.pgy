@@ -1,0 +1,16 @@
+// prints 1b|b|3c|d
+// leaves 192/2
+struct Row { n: Int; ok: Bool; name: String; }
+struct Page { rows: Array<Row>; title: String; }
+func Pick(ref rows: Array<Row>, k: Int) -> Int { return rows[k].n; }
+func Main() -> Void {
+    var rows: Array<Row> = [Row(1, true, "a"), Row(2, false, "b")];
+    Log(ToString(rows[0].n) + rows[1].name);
+    let whole: Row = rows[1];
+    Log(whole.name);
+    ArraySet(rows, 1, Row(3, true, "c"));
+    Log(ToString(Pick(rows, 1)) + rows[1].name);
+    let page: Page = Page([Row(4, true, "d")], "t");
+    var k: Int = 0;
+    while k < ArrayLength(page.rows) { Log(page.rows[k].name); k = k + 1; }
+}

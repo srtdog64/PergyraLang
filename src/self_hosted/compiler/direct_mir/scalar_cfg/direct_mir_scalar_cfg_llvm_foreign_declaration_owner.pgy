@@ -41,9 +41,10 @@ func DirectMirScalarCfgLlvmForeignDeclarations(ref plan: DirectMirScalarCfgGraph
     let owned_string_push: Bool = DirectMirScalarProgramExpressionContainsKind(plan.program.expressions, DirectMirScalarProgramExprArrayStringPushOwned());
     let ownership_value_copy: Bool =
         DirectMirScalarProgramCollectionOwnershipValueCopyReached(plan);
-    let scalar_array_index: Bool = DirectMirScalarProgramExpressionContainsKind(
+    let checked_array_index: Bool = DirectMirScalarProgramExpressionContainsKind(
         plan.program.expressions, DirectMirScalarProgramExprArrayIntIndex()) ||
-        DirectMirScalarProgramExpressionContainsKind(plan.program.expressions, DirectMirScalarProgramExprArrayBoolIndex());
+        DirectMirScalarProgramExpressionContainsKind(plan.program.expressions, DirectMirScalarProgramExprArrayBoolIndex()) ||
+        DirectMirScalarProgramExpressionContainsKind(plan.program.expressions, DirectMirScalarProgramExprLogicalRecordArrayIndex());
     var bounded_array_set: Bool = false;
     var operation: Int = 0;
     while operation < ArrayLength(plan.operation_kinds) {
@@ -149,7 +150,7 @@ func DirectMirScalarCfgLlvmForeignDeclarations(ref plan: DirectMirScalarCfgGraph
         slice_any { output = Concat(output, "declare void @abort()\n"); }
     output = Concat(output, DirectMirScalarProgramLlvmInternalInvariantPanicDeclarations(plan));
     // Storage materialization includes get even without a source-level read.
-    if scalar_array_index || string_array_storage || bounded_array_set || slice_any || DirectMirScalarProgramExpressionContainsKind(
+    if checked_array_index || string_array_storage || bounded_array_set || slice_any || DirectMirScalarProgramExpressionContainsKind(
             plan.program.expressions, DirectMirScalarProgramExprArrayLongIndex()) {
         output = Concat(output, Concat("declare void @", Concat(
             CollectionRuntimeLlvmBoundsPanicFn(), "(ptr)\n"))); }

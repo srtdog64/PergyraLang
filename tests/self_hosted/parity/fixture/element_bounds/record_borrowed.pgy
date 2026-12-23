@@ -1,0 +1,5 @@
+// prints b
+// stops class=out-of-bounds reason=array index out of bounds
+struct Row { n: Int; ok: Bool; name: String; }
+func Name(ref rows: Array<Row>, k: Int) -> String { return rows[k].name + ""; }
+func Main() -> Void { let rows: Array<Row> = [Row(1, true, "a"), Row(2, false, "b")]; Log(Name(rows, 1)); Log(Name(rows, 2)); }

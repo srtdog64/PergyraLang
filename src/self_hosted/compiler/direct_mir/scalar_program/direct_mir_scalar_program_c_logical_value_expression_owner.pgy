@@ -2,6 +2,7 @@
 
 import "direct_mir_scalar_program_c_logical_record_expression_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_target_owner.pgy";
+import "direct_mir_scalar_program_logical_record_array_index_expression_owner.pgy";
 import "../../../codegen/runtime_abi/collection_runtime_owner.pgy";
 
 func DirectMirScalarProgramCLogicalValueExpression(
@@ -42,6 +43,5 @@ func DirectMirScalarProgramCLogicalValueExpression(
         ArrayLength(arguments) != 0 || member_ordinal != -1 {
         return None;
     }
-    return Some(Concat("(", Concat(left, Concat(").data[", Concat(
-        right, "]")))));
+    return Some("(*${DirectMirScalarProgramCLogicalRecordArrayAddressFn(projected.record_row)}(${left}, ${right}))");
 }

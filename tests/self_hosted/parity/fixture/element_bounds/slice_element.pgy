@@ -1,0 +1,4 @@
+// prints 2
+// stops class=out-of-bounds reason=slice out of bounds
+func At(k: Int) -> Int { return k + 2; }
+func Main() -> Void { let rows: Array<Int> = [1, 2, 3]; let part: Slice<Int> = rows[0..2]; Log(ToString(part[1])); Log(ToString(part[At(0)])); }

@@ -1,0 +1,6 @@
+// prints say 1|say 0|2|say 2|say 5
+// stops class=out-of-bounds reason=array index out of bounds
+struct Row { n: Int; name: String; }
+func Say(k: Int) -> Int { Log("say " + ToString(k)); return k; }
+func Two(a: Int, b: Int) -> Int { return a + b; }
+func Main() -> Void { let rows: Array<Row> = [Row(1, "a")]; Log(ToString(Two(Say(1), rows[Say(0)].n))); Log(ToString(Two(Say(2), rows[Say(5)].n))); }

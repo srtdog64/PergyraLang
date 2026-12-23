@@ -1,0 +1,4 @@
+// prints false
+// stops class=out-of-bounds reason=array index out of bounds
+func At(k: Int) -> Int { return k + 2; }
+func Main() -> Void { let rows: Array<Bool> = [true, false]; Log(ToString(rows[1])); Log(ToString(rows[At(0)])); }

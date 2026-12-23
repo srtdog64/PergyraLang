@@ -90,6 +90,7 @@ if [[ "$PGY_CI_PUSH_LINUX_RUN_CORE" == "1" ]]; then
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_inout_formal_rebind_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_formal_current_value_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_stale_storage_access_owner.sh'
+    run 'bash tests/self_hosted/parity/direct_mir/direct_mir_element_bounds_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_left_text_release_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_own_formal_release_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_inout_store_release_owner.sh'

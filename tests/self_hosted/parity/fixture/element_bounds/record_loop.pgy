@@ -1,0 +1,4 @@
+// prints a|b
+// stops class=out-of-bounds reason=array index out of bounds
+struct Row { n: Int; ok: Bool; name: String; }
+func Main() -> Void { let rows: Array<Row> = [Row(1, true, "a"), Row(2, false, "b")]; var k: Int = 0; while k <= ArrayLength(rows) { Log(rows[k].name); k = k + 1; } Log("after"); }

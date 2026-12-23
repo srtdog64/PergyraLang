@@ -6,6 +6,8 @@ import "direct_mir_scalar_program_logical_record_array_target_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_value_result_target_owner.pgy";
 import "direct_mir_scalar_program_backend_value_result_storage_owner.pgy";
 import "direct_mir_scalar_program_c_logical_record_array_mutation_owner.pgy";
+import "direct_mir_scalar_program_expression_kind_query_owner.pgy";
+import "direct_mir_scalar_program_logical_record_array_index_expression_owner.pgy";
 import "../../../codegen/runtime_abi/collection_bounds_owner.pgy";
 
 func DirectMirScalarProgramCLogicalRecordArrayDescriptors(
@@ -39,6 +41,8 @@ func DirectMirScalarProgramCLogicalRecordArrayPreamble(
     ref plan: DirectMirScalarCfgGraphPlan, ref used: Array<Bool>,
     ref target: CompilerTargetProjectionFact
 ) -> String {
+    let indexed: Bool = DirectMirScalarProgramExpressionContainsKind(
+        plan.program.expressions, DirectMirScalarProgramExprLogicalRecordArrayIndex());
     let output_allocator: Allocator = AllocatorResult();
     let output: TextBuilder = TextBuilderNew(4096);
     var record: Int = 0;
@@ -70,6 +74,11 @@ func DirectMirScalarProgramCLogicalRecordArrayPreamble(
                     Concat("pgy_scalar_logical_record_array_set_",
                         ToString(projected.record_row)), projected.c_array_type,
                     projected.c_element_type));
+            }
+            if indexed {
+                TextBuilderAppend(output, CollectionRuntimeCGuardedAddress(projected.c_element_type,
+                    DirectMirScalarProgramCLogicalRecordArrayAddressFn(projected.record_row),
+                    projected.c_array_type));
             }
         }
         record = record + 1;

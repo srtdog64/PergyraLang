@@ -23,6 +23,15 @@ func DirectMirScalarProgramLogicalRecordArrayIndexKindFact(
         UnwrapOption(element), "");
 }
 
+// The checked element address each backend defines per record row.
+func DirectMirScalarProgramCLogicalRecordArrayAddressFn(record_row: Int) -> String {
+    return Concat("pgy_scalar_logical_record_array_at_", ToString(record_row));
+}
+
+func DirectMirScalarProgramLlvmLogicalRecordArrayAddressFn(record_row: Int) -> String {
+    return Concat("@pgy.scalar.logical.record.array.at.", ToString(record_row));
+}
+
 func DirectMirScalarProgramLogicalRecordArrayIndexNodeShapeReady(
     ref facts: DirectMirScalarProgramExpressionSet, node: Int
 ) -> Bool {

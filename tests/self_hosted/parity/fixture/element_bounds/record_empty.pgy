@@ -1,0 +1,4 @@
+// prints in
+// stops class=out-of-bounds reason=array index out of bounds
+struct Row { n: Int; ok: Bool; name: String; }
+func Main() -> Void { let rows: Array<Row> = []; Log("in"); Log(rows[0].name); }

@@ -1,0 +1,5 @@
+// prints a
+// stops class=out-of-bounds reason=array index out of bounds
+struct Page { names: Array<String>; ns: Array<Int>; }
+func At(k: Int) -> Int { return k + 2; }
+func Main() -> Void { let pages: Array<Page> = [Page(["a"], [1])]; Log(pages[0].names[0]); Log(pages[At(3)].names[0]); }
