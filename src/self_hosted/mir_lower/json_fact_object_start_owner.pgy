@@ -1,0 +1,24 @@
+// Bounded MIR object start normalization.
+import "../lib/json.pgy";
+
+func MirFactObjectStart(json: String, start: Int) -> Int {
+    if start < 0 {
+        return start;
+    }
+    let n: Int = StringLength(json);
+    if JsonCharCodeAt(json, n, n, start) == JsonAsciiCode("{") {
+        return start;
+    }
+    var i: Int = start - 1;
+    while i >= 0 {
+        let c: Int = JsonCharCodeAt(json, n, n, i);
+        if c == JsonAsciiCode("{") {
+            return i;
+        }
+        if c == JsonAsciiCode("}") || c == JsonAsciiCode("]") {
+            return start;
+        }
+        i = i - 1;
+    }
+    return start;
+}

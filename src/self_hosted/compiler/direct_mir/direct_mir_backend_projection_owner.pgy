@@ -10,6 +10,7 @@ import "../abi_layout_row_owner.pgy";
 import "../domain_topology_graph_plan_consumer_owner.pgy";
 import "direct_mir_pressure_observation_owner.pgy";
 import "../../mir_lower/mir_json_input_owner.pgy";
+import "../../mir_lower/machine_layer_current_backing_owner.pgy";
 import "../../mir_lower/generic_instance_plan_owner.pgy";
 
 func CompileAdmittedDirectMirForTargetObserved(
@@ -115,6 +116,31 @@ func CompileMirJsonTextToDirectBackendVerifiedObserved(
     DirectMirPressureStage(observe_pressure, "projection:start");
     let admitted: MirMachineLayerAdmittedJsonInput =
         UnwrapOption(admitted_opt);
+    let emission: CompilerEmissionOutcome =
+        CompileAdmittedDirectMirForTargetObserved(
+            admitted, target_projection, observe_pressure
+        );
+    DirectMirPressureStage(observe_pressure, "projection:done");
+    return emission;
+}
+
+func CompileMirJsonTextToDirectBackendVerifiedCurrentSourceObserved(
+    mir_json: String,
+    machine_declaration: SelfHostMachineLayerDeclaration,
+    target_projection: CompilerTargetProjectionFact,
+    observe_pressure: Bool, ref current_backing: SelfMirRequiredMapBackingProjection
+) -> CompilerEmissionOutcome {
+    DirectMirPressureStage(observe_pressure, "input:start");
+    let admitted_opt: Option<MirMachineLayerAdmittedJsonInput> =
+        MirMachineLayerAdmitJsonInput(mir_json, machine_declaration);
+    if !IsSome(admitted_opt) {
+        Die("direct MIR backend projection rejected invalid in-memory MIR facts");
+    }
+    DirectMirPressureStage(observe_pressure, "input:done");
+    DirectMirPressureStage(observe_pressure, "projection:start");
+    var admitted: MirMachineLayerAdmittedJsonInput =
+        UnwrapOption(admitted_opt);
+    if !MirMachineLayerAttachCurrentSourceBacking(admitted, current_backing) { Die("verified source backing receipt rejected"); }
     let emission: CompilerEmissionOutcome =
         CompileAdmittedDirectMirForTargetObserved(
             admitted, target_projection, observe_pressure

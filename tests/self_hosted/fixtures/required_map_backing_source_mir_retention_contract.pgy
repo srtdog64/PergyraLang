@@ -5,65 +5,98 @@ import "../../../src/self_hosted/parser/program_parse_owner.pgy";
 import "../../../src/self_hosted/compiler/driver/driver_rung2_owner.pgy";
 import "../../../src/self_hosted/semantic/ast_required_map_backing_facet_owner.pgy";
 import "../../../src/self_hosted/mir/expression_graph_digest_owner.pgy";
+import "../../../src/self_hosted/mir_lower/routine_fact_index_owner.pgy";
 
-func CheckCanonicalUseGraph(ref rows: SelfMirExpressionGraphRows,
-    ref facts: SelfMirProgramFacts, ref facet: SemanticRequiredMapNativeFacetRow,
-    instruction: Int) -> Option<Int> {
-    if rows.has_roots[instruction] != 1 { return Some(0); }
-    var node: Int = rows.node_starts[instruction];
-    let graph_end: Int = node + rows.node_counts[instruction];
-    let graph_count: Int = SelfMirExpressionGraphNodeCount(facts.expression_graph);
-    if node < 0 || graph_end > graph_count || graph_end <= node { return None; }
-    var found: Int = 0;
-    while node < graph_end {
-        let binding: SemanticExpressionBindingIdentityFact =
-            SemanticExpressionGraphBindingIdentity(facts.expression_graph, node);
-        if !binding.ok { return None; }
-        if binding.kind == SemanticExpressionBindingFormalParameter() {
-            if binding.syntax_id != facet.formal_id || !binding.has_ordinal || binding.ordinal != 0 ||
-                SelfMirLandedNodeOrigin(facts.landed_node_origins, graph_count, node) != facet.formal_leaf ||
-                SelfMirExpressionGraphDigest(rows, facts.expression_graph, instruction) <= 0 { return None; }
-            found = found + 1;
-        }
-        node = node + 1;
-    }
-    return Some(found);
-}
-func CheckCanonicalUse(ref facts: SelfMirProgramFacts,
-    ref facet: SemanticRequiredMapNativeFacetRow) -> Bool {
-    var routine: Int = -1; var i: Int = 0;
-    while i < ArrayLength(facts.routines.node_ids) {
-        if facts.routines.node_ids[i] == facet.routine_id {
-            if routine >= 0 { return false; }
-            routine = i;
+// The ordinary MIR artifact reader sees the public field only as a claim.
+// It cannot turn even a coherent-looking raw object into a flow summary.
+func CheckNoPromotedFlow(json: String, status: Int, routine_a: Int, routine_b: Int) -> Bool {
+    let document: MirDocumentFactIndex = BuildMirDocumentFactIndex(json);
+    if MirDocumentRequiredMapBackingClaimStatus(document) != status { return false; }
+    let routines: MirProgramRoutineIndex = BuildMirProgramRoutineIndex(json);
+    if !routines.valid { return false; }
+    var count: Int = 0; var i: Int = 0;
+    while i < MirProgramRoutineIndexCount(routines) {
+        if routines.source_syntax_ids[i] == ToString(routine_a) ||
+            routines.source_syntax_ids[i] == ToString(routine_b) {
+            let index: MirRoutineFactIndex = BuildMirRoutineFactIndex(routines, i);
+            if !MirRoutineFactIndexFunctionParamFlowFactsValid(index) ||
+                ArrayLength(index.function_param_flow_parameter_indices) != 0 { return false; }
+            count = count + 1;
         }
         i = i + 1;
     }
-    if routine < 0 || facts.routines.param_counts[routine] != 1 { return false; }
-    let param: Int = facts.routines.param_starts[routine];
-    if facts.routines.param_node_ids[param] != facet.formal_id ||
-        facts.routines.param_types[param] != "Array<String>" ||
-        SelfMirParamCarriageName(facts.routines.param_abi_kinds[param]) != "value" { return false; }
-    var found: Int = 0;
-    var block: Int = facts.routines.block_starts[routine];
-    let stop: Int = block + facts.routines.block_counts[routine];
-    while block < stop {
-        var instruction: Int = facts.cfg.blocks.instruction_starts[block];
-        let end: Int = instruction + facts.cfg.blocks.instruction_counts[block];
-        while instruction < end {
-            let first: Option<Int> = CheckCanonicalUseGraph(
-                facts.cfg.instructions.expr0_graphs, facts, facet, instruction);
-            let second: Option<Int> = CheckCanonicalUseGraph(
-                facts.cfg.instructions.expr1_graphs, facts, facet, instruction);
-            if !IsSome(first) || !IsSome(second) { return false; }
-            found = found + UnwrapOption(first) + UnwrapOption(second);
-            instruction = instruction + 1;
-        }
-        block = block + 1;
-    }
-    return found == 1;
+    return count == 2;
 }
-func CheckSource(source: String, admitted: Bool, expected_count: Int) -> Bool {
+func CheckPublishedWire(ref projection: DriverRung2MirProjection, path: String,
+    count: Int, first_routine: Int, second_routine: Int) -> Bool with caps io_read, io_write {
+    let payload: String = DriverRung2MirProjectionJson(projection, false);
+    let committed: SelfMirArtifactCommitOutcome = SelfMirProgramJsonWriteArtifactWithBackingVerified(
+        projection.facts, projection.required_map_backing, path);
+    if !SelfMirArtifactCommitOutcomeReady(committed) || ReadFile(path) != payload { return false; }
+    let legacy: String = SelfMirProgramJson(projection.facts);
+    let document: MirDocumentFactIndex = BuildMirDocumentFactIndex(payload);
+    if count == 0 {
+        return payload == legacy && MirDocumentRequiredMapBackingClaimStatus(document) == 0;
+    }
+    if payload == legacy || MirDocumentRequiredMapBackingClaimStatus(document) != 1 ||
+        !CheckNoPromotedFlow(payload, 1, first_routine, second_routine) ||
+        !CheckNoPromotedFlow(legacy, 0, first_routine, second_routine) { return false; }
+    let claim: JsonObjectFactTable = JsonObjectFactObjectTable(document.root, "required_map_backing_facets");
+    if !JsonObjectFactTableReady(claim) ||
+        !JsonObjectFactStringFieldEquals(claim, "schema", SelfMirRequiredMapBackingWireSchema()) { return false; }
+    let row_count: Option<String> = JsonObjectFactNumberFieldOpt(claim, "row_count");
+    let rows: JsonArrayObjectFactTable = JsonObjectFactArrayObjectTable(claim, "rows");
+    if !IsSome(row_count) || UnwrapOption(row_count) != "2" ||
+        !JsonArrayObjectFactTableReady(rows) || JsonArrayObjectFactCount(rows) != 2 { return false; }
+    let raw: String = Substring(payload, document.required_backing_claim_start,
+        document.required_backing_claim_end - document.required_backing_claim_start);
+    let source_value: String = ToString(projection.required_map_backing.source_digest);
+    let pair: String = Concat("\"source_digest\":", source_value);
+    let at: Int = StringIndexOf(raw, pair);
+    if at < 0 { return false; }
+    let forged_claim: String = Concat(Substring(raw, 0, at),
+        Concat("\"source_digest\":1", Substring(raw, at + StringLength(pair),
+            StringLength(raw) - at - StringLength(pair))));
+    let before: String = Substring(payload, 0, document.required_backing_claim_start);
+    let after: String = Substring(payload, document.required_backing_claim_end,
+        StringLength(payload) - document.required_backing_claim_end);
+    let forged: String = Concat(before, Concat(forged_claim, after));
+    let wrong_kind: String = Concat(before, Concat("0", after));
+    let duplicate: String = Concat("{\"required_map_backing_facets\":{},", Substring(payload, 1, StringLength(payload) - 1));
+    let wrong_document: MirDocumentFactIndex = BuildMirDocumentFactIndex(wrong_kind);
+    let duplicate_document: MirDocumentFactIndex = BuildMirDocumentFactIndex(duplicate);
+    if forged == payload || !CheckNoPromotedFlow(forged, 1, first_routine, second_routine) ||
+        MirDocumentRequiredMapBackingClaimStatus(wrong_document) != -1 ||
+        MirDocumentRequiredMapBackingClaimStatus(duplicate_document) != -1 { return false; }
+    // Invalid producer-side identity is refused by both generated memory and
+    // artifact writers; the already published file remains unchanged.
+    var bad_rows: Array<SelfMirRequiredMapBackingRow> = [];
+    var i: Int = 0;
+    while i < ArrayLength(projection.required_map_backing.rows) {
+        var digest: Int = projection.required_map_backing.rows[i].graph_digest;
+        if i == 1 { digest = digest + 1; }
+        ArrayPush(bad_rows, SelfMirRequiredMapBackingRow(
+            projection.required_map_backing.rows[i].routine_id,
+            projection.required_map_backing.rows[i].formal_id,
+            projection.required_map_backing.rows[i].parameter_index,
+            projection.required_map_backing.rows[i].required,
+            projection.required_map_backing.rows[i].mask,
+            projection.required_map_backing.rows[i].array_preserved,
+            projection.required_map_backing.rows[i].instruction_id,
+            projection.required_map_backing.rows[i].lane, digest,
+            projection.required_map_backing.rows[i].formal_leaf_offset,
+            projection.required_map_backing.rows[i].dependency_formal));
+        i = i + 1;
+    }
+    let bad: SelfMirRequiredMapBackingProjection = SelfMirRequiredMapBackingProjection(
+        projection.required_map_backing.source_digest, projection.required_map_backing.source_graph_count,
+        projection.required_map_backing.collection_digest, bad_rows);
+    if SelfMirProgramJsonWithBacking(projection.facts, bad) != "" { return false; }
+    let refused: SelfMirArtifactCommitOutcome = SelfMirProgramJsonWriteArtifactWithBackingVerified(projection.facts, bad, path);
+    return !SelfMirArtifactCommitOutcomeReady(refused) && ReadFile(path) == payload;
+}
+func CheckSource(source: String, path: String, admitted: Bool, expected_count: Int) -> Bool
+    with caps io_read, io_write {
     let parsed: ParserProgramBuild = ParseProgramBuildContentWithImportPolicy("map-effect.pgy", source, false);
     let artifact: AstTreeArtifact = ParserProgramArtifactFromBuild(parsed);
     var analysis: SemanticAstArtifactAnalysis = SemanticAstArtifactAnalyzeTyped(artifact, true);
@@ -80,35 +113,68 @@ func CheckSource(source: String, admitted: Bool, expected_count: Int) -> Bool {
         receipt.required_map_backing_count != expected_count ||
         ArrayLength(bundle.required_map_backing.rows) != expected_count { return false; }
     if expected_count == 0 {
-        return receipt.required_map_backing_digest == 0;
+        if receipt.required_map_backing_digest != 0 { return false; }
+        let verified_empty: DriverRung2VerifiedFacts = DriverRung2VerifiedFacts(analysis, bundle, receipt);
+        let projection_empty: DriverRung2MirProjection = DriverRung2MirProjectionFromVerifiedFactsObserved(
+            artifact, verified_empty, SelfHostMachineLayerDeclarationEmpty(), false, false);
+        return SelfMirProgramFactsReady(projection_empty.facts) &&
+            ArrayLength(projection_empty.required_map_backing.rows) == 0 &&
+            projection_empty.required_map_backing.source_digest == 0 &&
+            projection_empty.required_map_backing.collection_digest == 0 &&
+            CheckPublishedWire(projection_empty, path, 0, 0, 0);
     }
     if receipt.required_map_backing_digest <= 0 || expected_count != 2 { return false; }
-    let first: SemanticRequiredMapNativeFacetRow = bundle.required_map_backing.rows[0];
-    let second: SemanticRequiredMapNativeFacetRow = bundle.required_map_backing.rows[1];
-    if first.parameter_required || !second.parameter_required ||
-        second.dependency_formal != first.formal_id || first.native_mask != 0 ||
-        second.native_mask != 0 || first.native_array_preserved != 3 || second.native_array_preserved != 3 { return false; }
+    if bundle.required_map_backing.rows[0].parameter_required || !bundle.required_map_backing.rows[1].parameter_required ||
+        bundle.required_map_backing.rows[1].dependency_formal != bundle.required_map_backing.rows[0].formal_id ||
+        bundle.required_map_backing.rows[0].native_mask != 0 || bundle.required_map_backing.rows[1].native_mask != 0 ||
+        bundle.required_map_backing.rows[0].native_array_preserved != 3 ||
+        bundle.required_map_backing.rows[1].native_array_preserved != 3 { return false; }
+    let first_routine: Int = bundle.required_map_backing.rows[0].routine_id;
+    let first_formal: Int = bundle.required_map_backing.rows[0].formal_id;
+    let second_routine: Int = bundle.required_map_backing.rows[1].routine_id;
+    let second_formal: Int = bundle.required_map_backing.rows[1].formal_id;
     // Removing the proof cannot reuse the old admitted receipt.
     var missing: SemanticAstBodyTypeBundle = bundle;
     missing.required_map_backing = SemanticRequiredMapBackingFactsEmpty();
     if SemanticAstBodyTypeBundleAdmissionReceiptReadyFor(receipt, artifact, analysis, missing) { return false; }
-    let facts: SelfMirProgramFacts = SelfMirProgramFactsFromReadyArtifact(
-        artifact, analysis, bundle.initializer_types, bundle.iteration_types,
-        bundle.assignment_types, bundle.match_materializations, bundle.statement_types,
-        bundle.collection_ownership, bundle.generic_specializations, bundle.loop_flow_flags,
-        SelfHostMachineLayerDeclarationEmpty());
-    return SelfMirProgramFactsReady(facts) && CheckCanonicalUse(facts, first) &&
-        CheckCanonicalUse(facts, second) && SelfMirProgramJson(facts) != "";
+    let source_digest: Int = bundle.required_map_backing.source_digest;
+    let source_graph_count: Int = bundle.required_map_backing.graph_count;
+    let collection_digest: Int = bundle.required_map_backing.collection_digest;
+    let verified: DriverRung2VerifiedFacts = DriverRung2VerifiedFacts(analysis, bundle, receipt);
+    let projection: DriverRung2MirProjection = DriverRung2MirProjectionFromVerifiedFactsObserved(
+        artifact, verified, SelfHostMachineLayerDeclarationEmpty(), false, false);
+    if !SelfMirProgramFactsReady(projection.facts) || ArrayLength(projection.required_map_backing.rows) != 2 ||
+        projection.required_map_backing.source_digest != source_digest ||
+        projection.required_map_backing.source_graph_count != source_graph_count ||
+        projection.required_map_backing.collection_digest != collection_digest { return false; }
+    if projection.required_map_backing.rows[0].routine_id != first_routine || projection.required_map_backing.rows[0].formal_id != first_formal ||
+        projection.required_map_backing.rows[0].parameter_index != 0 || projection.required_map_backing.rows[0].required != 0 ||
+        projection.required_map_backing.rows[0].mask != 0 || projection.required_map_backing.rows[0].array_preserved != 3 ||
+        projection.required_map_backing.rows[0].graph_digest <= 0 || projection.required_map_backing.rows[0].formal_leaf_offset < 0 || projection.required_map_backing.rows[0].dependency_formal != 0 ||
+        projection.required_map_backing.rows[1].routine_id != second_routine || projection.required_map_backing.rows[1].formal_id != second_formal ||
+        projection.required_map_backing.rows[1].parameter_index != 0 || projection.required_map_backing.rows[1].required != 1 ||
+        projection.required_map_backing.rows[1].mask != 0 || projection.required_map_backing.rows[1].array_preserved != 3 ||
+        projection.required_map_backing.rows[1].graph_digest <= 0 || projection.required_map_backing.rows[1].formal_leaf_offset < 0 ||
+        projection.required_map_backing.rows[1].dependency_formal != first_formal { return false; }
+    // Exact source fixture matches the already independently verified F3
+    // occurrence identities. A later intentional fixture edit must renew them.
+    return projection.required_map_backing.rows[0].instruction_id == 1 && projection.required_map_backing.rows[0].lane == 0 &&
+        projection.required_map_backing.rows[0].graph_digest == 1332260414 && projection.required_map_backing.rows[0].formal_leaf_offset == 4 &&
+        projection.required_map_backing.rows[1].instruction_id == 0 && projection.required_map_backing.rows[1].lane == 0 &&
+        projection.required_map_backing.rows[1].graph_digest == 1184773314 && projection.required_map_backing.rows[1].formal_leaf_offset == 2 &&
+        CheckPublishedWire(projection, path, 2, first_routine, second_routine);
 }
-func Main() -> Int {
+func Main() -> Int with caps env, io_read, io_write {
+    let args: Array<String> = Args();
+    if ArrayLength(args) != 1 { return 99; }
     let lookup: String = "func Lookup(facts: Array<String>) -> Bool { let table: HashMap<String, Int> = TableBuild(); return MapHas(table, facts[0]); }\n";
     let render_string: String = "func Render(facts: Array<String>) -> String { let found: Bool = Lookup(facts); return \"x\"; }\nfunc Main() -> Int { var facts: Array<String> = []; ArrayPush(facts, \"k\"); Print(Render(facts)); return 0; }\n";
     let render_bool: String = "func Render(facts: Array<String>) -> Bool { let found: Bool = Lookup(facts); return found; }\nfunc Main() -> Int { var facts: Array<String> = []; ArrayPush(facts, \"k\"); let result: Bool = Render(facts); return 0; }\n";
     let fresh: String = "func TableBuild() -> HashMap<String, Int> { var first: HashMap<String, Int> = MapNew(); MapSet(first, \"k\", 1); return first; }\n";
     let rebind: String = "func Other() -> HashMap<String, Int> { var other: HashMap<String, Int> = MapNew(); return other; }\nfunc TableBuild() -> HashMap<String, Int> { var first: HashMap<String, Int> = MapNew(); first = Other(); MapSet(first, \"k\", 1); return first; }\n";
-    if !CheckSource(Concat(fresh, Concat(lookup, render_string)), true, 2) { return 1; }
-    if !CheckSource(Concat(fresh, Concat(lookup, render_bool)), true, 0) { return 2; }
-    if !CheckSource(Concat(rebind, Concat(lookup, render_bool)), true, 0) { return 3; }
-    if !CheckSource(Concat(rebind, Concat(lookup, render_string)), false, 0) { return 4; }
+    if !CheckSource(Concat(fresh, Concat(lookup, render_string)), Concat(args[0], ".string.json"), true, 2) { return 1; }
+    if !CheckSource(Concat(fresh, Concat(lookup, render_bool)), Concat(args[0], ".bool.json"), true, 0) { return 2; }
+    if !CheckSource(Concat(rebind, Concat(lookup, render_bool)), Concat(args[0], ".rebind-bool.json"), true, 0) { return 3; }
+    if !CheckSource(Concat(rebind, Concat(lookup, render_string)), Concat(args[0], ".rebind-string.json"), false, 0) { return 4; }
     return 0;
 }

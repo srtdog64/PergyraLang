@@ -1,0 +1,91 @@
+// Common current-source claim join. External raw metadata remains untrusted.
+import "json_fact_read.pgy";
+import "routine_fact_index_owner.pgy";
+import "../mir/required_map_backing_wire_schema_owner.pgy";
+import "../lib/string_window_within.pgy";
+
+func MirCurrentBackingWireNumber(ref table: JsonObjectFactTable, key: String, expected: Int) -> Bool {
+    let token: Option<String> = JsonObjectFactNumberFieldOpt(table, key);
+    return IsSome(token) && UnwrapOption(token) == ToString(expected);
+}
+
+func MirCurrentBackingWireOwnerMatches(ref routines: MirProgramRoutineIndex, ref row: SelfMirRequiredMapBackingRow) -> Bool {
+    var routine_row: Int = -1; var i: Int = 0;
+    while i < MirProgramRoutineIndexCount(routines) {
+        if routines.source_syntax_ids[i] == ToString(row.routine_id) {
+            if routine_row >= 0 { return false; }
+            routine_row = i;
+        }
+        i = i + 1;
+    }
+    if routine_row < 0 || !MirProgramRoutineIndexRowReady(routines, routine_row) { return false; }
+    let routine: JsonObjectFactTable = JsonObjectFactTableFromBounds(routines.source_json, routines.source_json_extent,
+        routines.starts[routine_row], routines.ends[routine_row]);
+    let params: JsonArrayObjectFactTable = JsonObjectFactArrayObjectTable(routine, "params");
+    if !JsonArrayObjectFactTableReady(params) || JsonArrayObjectFactCount(params) != 1 { return false; }
+    let formal: JsonObjectFactTable = JsonArrayObjectFactAt(params, row.parameter_index);
+    if !MirCurrentBackingWireNumber(formal, "source_syntax_id", row.formal_id) ||
+        !JsonObjectFactStringFieldEquals(formal, "type", "Array<String>") ||
+        !JsonObjectFactStringFieldEquals(formal, "carriage", "value") { return false; }
+    // Actual legacy routine index: no present summary is NOT a zero summary.
+    let index: MirRoutineFactIndex = BuildMirRoutineFactIndex(routines, routine_row);
+    if !MirRoutineFactIndexFunctionParamFlowFactsValid(index) ||
+        ArrayLength(index.function_param_flow_parameter_indices) != 0 ||
+        JsonObjectFactHasField(routine, "function_param_flow_summary_count") ||
+        JsonObjectFactHasField(routine, "function_param_flow_summaries") { return false; }
+    let blocks: JsonArrayObjectFactTable = JsonObjectFactArrayObjectTable(routine, "blocks");
+    if !JsonArrayObjectFactTableReady(blocks) { return false; }
+    var block: Int = 0; var found: Bool = false;
+    while block < JsonArrayObjectFactCount(blocks) {
+        let block_table: JsonObjectFactTable = JsonArrayObjectFactAt(blocks, block);
+        let instructions: JsonArrayObjectFactTable = JsonObjectFactArrayObjectTable(block_table, "instructions");
+        if !JsonArrayObjectFactTableReady(instructions) { return false; }
+        var instruction: Int = 0;
+        while instruction < JsonArrayObjectFactCount(instructions) {
+            let op: JsonObjectFactTable = JsonArrayObjectFactAt(instructions, instruction);
+            if MirCurrentBackingWireNumber(op, "id", row.instruction_id) {
+                if found { return false; }
+                var graph_field: String = "expr0_graph"; if row.lane == 1 { graph_field = "expr1_graph"; }
+                let graph: JsonObjectFactTable = JsonObjectFactObjectTable(op, graph_field);
+                if !MirCurrentBackingWireNumber(graph, "digest", row.graph_digest) { return false; }
+                let nodes: JsonArrayObjectFactTable = JsonObjectFactArrayObjectTable(graph, "nodes");
+                if !JsonArrayObjectFactTableReady(nodes) || row.formal_leaf_offset >= JsonArrayObjectFactCount(nodes) { return false; }
+                let leaf: JsonObjectFactTable = JsonArrayObjectFactAt(nodes, row.formal_leaf_offset);
+                if !JsonObjectFactStringFieldEquals(leaf, "kind", "leaf") ||
+                    !JsonObjectFactStringFieldEquals(leaf, "binding_kind", "formal_parameter") ||
+                    !MirCurrentBackingWireNumber(leaf, "binding_syntax_id", row.formal_id) ||
+                    !MirCurrentBackingWireNumber(leaf, "binding_ordinal", row.parameter_index) { return false; }
+                found = true;
+            }
+            instruction = instruction + 1;
+        }
+        block = block + 1;
+    }
+    return found;
+}
+
+// Only a caller holding an independently current source-owned typed
+// projection may use this gate. Plain external MIR admission must not call it
+// to issue ownership authority. The exact canonical object is compared in
+// place; no extra full-document copy or source re-analysis.
+func MirCurrentBackingClaimReady(ref document: MirDocumentFactIndex,
+    ref routines: MirProgramRoutineIndex, ref expected: SelfMirRequiredMapBackingProjection) -> Bool {
+    var unique: Array<Int> = [];
+    if !SelfMirRequiredMapBackingWireUniqueRows(expected, unique) || !routines.valid { return false; }
+    let status: Int = MirDocumentRequiredMapBackingClaimStatus(document);
+    if ArrayLength(expected.rows) == 0 { return status == 0; }
+    if status != 1 { return false; }
+    let value: String = SelfMirRequiredMapBackingWireObject(expected, unique);
+    let start: Int = document.required_backing_claim_start; let end: Int = document.required_backing_claim_end;
+    if StringLength(value) != end - start ||
+        !StringWindowSubEquals(document.root.json, document.root.json_extent, end, start, end - start, value) {
+        return false;
+    }
+    var row: Int = 0;
+    while row < ArrayLength(unique) {
+        let owned_row: SelfMirRequiredMapBackingRow = SelfMirRequiredMapBackingOwnedRowAt(expected, unique[row]);
+        if !MirCurrentBackingWireOwnerMatches(routines, owned_row) { return false; }
+        row = row + 1;
+    }
+    return true;
+}

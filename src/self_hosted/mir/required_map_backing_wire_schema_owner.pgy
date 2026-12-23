@@ -1,0 +1,92 @@
+// Shared canonical backing packet shape, never itself evidence of authority.
+import "required_map_backing_projection_schema_owner.pgy";
+import "../lib/json_emit.pgy";
+
+func SelfMirRequiredMapBackingWireSchema() -> String { return "pgy.mir.required-map-backing.v1"; }
+
+func SelfMirRequiredMapBackingRowEqual(ref a: SelfMirRequiredMapBackingRow,
+    ref b: SelfMirRequiredMapBackingRow) -> Bool {
+    return a.routine_id == b.routine_id && a.formal_id == b.formal_id &&
+        a.parameter_index == b.parameter_index && a.required == b.required &&
+        a.mask == b.mask && a.array_preserved == b.array_preserved &&
+        a.instruction_id == b.instruction_id && a.lane == b.lane &&
+        a.graph_digest == b.graph_digest && a.formal_leaf_offset == b.formal_leaf_offset &&
+        a.dependency_formal == b.dependency_formal;
+}
+
+func SelfMirRequiredMapBackingWireRow(ref row: SelfMirRequiredMapBackingRow) -> String {
+    return JsonEmitObject([
+        JsonEmitFieldNumber("routine_id", ToString(row.routine_id)),
+        JsonEmitFieldNumber("formal_id", ToString(row.formal_id)),
+        JsonEmitFieldNumber("parameter_index", ToString(row.parameter_index)),
+        JsonEmitFieldNumber("required", ToString(row.required)),
+        JsonEmitFieldNumber("mask", ToString(row.mask)),
+        JsonEmitFieldNumber("array_preserved", ToString(row.array_preserved)),
+        JsonEmitFieldNumber("instruction_id", ToString(row.instruction_id)),
+        JsonEmitFieldNumber("lane", ToString(row.lane)),
+        JsonEmitFieldNumber("graph_digest", ToString(row.graph_digest)),
+        JsonEmitFieldNumber("formal_leaf_offset", ToString(row.formal_leaf_offset)),
+        JsonEmitFieldNumber("dependency_formal", ToString(row.dependency_formal))]);
+}
+
+// Exact ordered pair/identity validation common to producer and trusted-current
+// consumer. Does not infer source ownership or trust a serialized claim.
+func SelfMirRequiredMapBackingWireUniqueRows(ref projection: SelfMirRequiredMapBackingProjection,
+    inout unique: Array<Int>) -> Bool {
+    if ArrayLength(unique) != 0 { return false; }
+    let count: Int = ArrayLength(projection.rows);
+    if count == 0 {
+        return projection.source_digest == 0 && projection.source_graph_count == 0 &&
+            projection.collection_digest == 0;
+    }
+    if count % 2 != 0 || projection.source_digest <= 0 || projection.source_graph_count <= 0 ||
+        projection.collection_digest < 0 { return false; }
+    var row: Int = 0;
+    while row < count {
+        if projection.rows[row].routine_id <= 0 || projection.rows[row].formal_id <= 0 ||
+            projection.rows[row].parameter_index != 0 || projection.rows[row].mask != 0 ||
+            projection.rows[row].array_preserved != 3 || projection.rows[row].instruction_id < 0 ||
+            (projection.rows[row].lane != 0 && projection.rows[row].lane != 1) ||
+            projection.rows[row].graph_digest <= 0 || projection.rows[row].formal_leaf_offset < 0 { return false; }
+        if row % 2 == 0 {
+            if projection.rows[row].required != 0 || projection.rows[row].dependency_formal != 0 { return false; }
+        } else {
+            if projection.rows[row].required != 1 ||
+                projection.rows[row].dependency_formal != projection.rows[row - 1].formal_id ||
+                projection.rows[row].formal_id == projection.rows[row - 1].formal_id ||
+                projection.rows[row].routine_id == projection.rows[row - 1].routine_id { return false; }
+        }
+        var found: Bool = false; var prior: Int = 0;
+        while prior < ArrayLength(unique) {
+            let other: Int = unique[prior];
+            if projection.rows[other].routine_id == projection.rows[row].routine_id ||
+                projection.rows[other].formal_id == projection.rows[row].formal_id {
+                let before: SelfMirRequiredMapBackingRow = SelfMirRequiredMapBackingOwnedRowAt(projection, other);
+                let current: SelfMirRequiredMapBackingRow = SelfMirRequiredMapBackingOwnedRowAt(projection, row);
+                if found || !SelfMirRequiredMapBackingRowEqual(before, current) { return false; }
+                found = true;
+            }
+            prior = prior + 1;
+        }
+        if !found { ArrayPush(unique, row); }
+        row = row + 1;
+    }
+    return true;
+}
+func SelfMirRequiredMapBackingWireObject(ref projection: SelfMirRequiredMapBackingProjection,
+    ref unique: Array<Int>) -> String {
+    var rendered: Array<String> = [];
+    var row: Int = 0;
+    while row < ArrayLength(unique) {
+        let owned_row: SelfMirRequiredMapBackingRow = SelfMirRequiredMapBackingOwnedRowAt(projection, unique[row]);
+        ArrayPush(rendered, SelfMirRequiredMapBackingWireRow(owned_row));
+        row = row + 1;
+    }
+    return JsonEmitObject([
+        JsonEmitFieldString("schema", SelfMirRequiredMapBackingWireSchema()),
+        JsonEmitFieldNumber("source_digest", ToString(projection.source_digest)),
+        JsonEmitFieldNumber("source_graph_count", ToString(projection.source_graph_count)),
+        JsonEmitFieldNumber("collection_digest", ToString(projection.collection_digest)),
+        JsonEmitFieldNumber("row_count", ToString(ArrayLength(unique))),
+        JsonEmitFieldRaw("rows", JsonEmitArray(rendered))]);
+}

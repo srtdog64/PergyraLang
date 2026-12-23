@@ -1,0 +1,83 @@
+// Source-owned canonical receipt serializer. Raw MIR input can carry only an
+// untrusted claim until supplied with independently current owner context.
+// Do not synthesize existing authoritative routine flow summary rows.
+import "required_map_backing_canonical_projection_owner.pgy";
+import "../lib/json_emit.pgy";
+
+import "required_map_backing_wire_schema_owner.pgy";
+
+func SelfMirRequiredMapBackingWireGraphMatches(ref rows: SelfMirExpressionGraphRows,
+    ref facts: SelfMirProgramFacts, ref row: SelfMirRequiredMapBackingRow,
+    instruction: Int, source_graph_count: Int) -> Bool {
+    if rows.has_roots[instruction] != 1 || row.formal_leaf_offset >= rows.node_counts[instruction] ||
+        SelfMirExpressionGraphDigest(rows, facts.expression_graph, instruction) != row.graph_digest { return false; }
+    let node: Int = rows.node_starts[instruction] + row.formal_leaf_offset;
+    let graph_count: Int = SelfMirExpressionGraphNodeCount(facts.expression_graph);
+    if node < 0 || node >= graph_count { return false; }
+    let binding: SemanticExpressionBindingIdentityFact = SemanticExpressionGraphBindingIdentity(facts.expression_graph, node);
+    let origin: Int = SelfMirLandedNodeOrigin(facts.landed_node_origins, graph_count, node);
+    return binding.ok && binding.kind == SemanticExpressionBindingFormalParameter() &&
+        binding.syntax_id == row.formal_id && binding.has_ordinal &&
+        binding.ordinal == row.parameter_index && origin >= 0 && origin < source_graph_count;
+}
+
+// Check canonical identity only. Never infer a mask, preservation or source
+// ownership decision during serialization.
+func SelfMirRequiredMapBackingWireRowMatchesFacts(ref facts: SelfMirProgramFacts,
+    ref row: SelfMirRequiredMapBackingRow, source_graph_count: Int) -> Bool {
+    if row.routine_id <= 0 || row.formal_id <= 0 || row.parameter_index != 0 ||
+        row.mask != 0 || row.array_preserved != 3 || row.instruction_id < 0 ||
+        (row.lane != 0 && row.lane != 1) || row.graph_digest <= 0 || row.formal_leaf_offset < 0 { return false; }
+    var routine: Int = -1; var i: Int = 0;
+    while i < ArrayLength(facts.routines.node_ids) {
+        if facts.routines.node_ids[i] == row.routine_id {
+            if routine >= 0 { return false; }
+            routine = i;
+        }
+        i = i + 1;
+    }
+    if routine < 0 || facts.routines.param_counts[routine] != 1 ||
+        facts.routines.generic_counts[routine] != 0 || facts.routines.owners[routine] != "" { return false; }
+    let param: Int = facts.routines.param_starts[routine];
+    if facts.routines.param_node_ids[param] != row.formal_id ||
+        facts.routines.param_types[param] != "Array<String>" ||
+        SelfMirParamCarriageName(facts.routines.param_abi_kinds[param]) != "value" { return false; }
+    var instruction: Int = -1;
+    var block: Int = facts.routines.block_starts[routine];
+    let stop: Int = block + facts.routines.block_counts[routine];
+    while block < stop {
+        var current: Int = facts.cfg.blocks.instruction_starts[block];
+        let end: Int = current + facts.cfg.blocks.instruction_counts[block];
+        while current < end {
+            if facts.cfg.instructions.ids[current] == row.instruction_id {
+                if instruction >= 0 { return false; }
+                instruction = current;
+            }
+            current = current + 1;
+        }
+        block = block + 1;
+    }
+    if instruction < 0 { return false; }
+    if row.lane == 0 {
+        return SelfMirRequiredMapBackingWireGraphMatches(facts.cfg.instructions.expr0_graphs,
+            facts, row, instruction, source_graph_count);
+    }
+    return SelfMirRequiredMapBackingWireGraphMatches(facts.cfg.instructions.expr1_graphs,
+        facts, row, instruction, source_graph_count);
+}
+// Writer retains the same canonical graph identity check for every row.
+func SelfMirRequiredMapBackingWirePrefix(ref facts: SelfMirProgramFacts,
+    ref projection: SelfMirRequiredMapBackingProjection) -> Option<String> {
+    var unique: Array<Int> = [];
+    if !SelfMirRequiredMapBackingWireUniqueRows(projection, unique) { return None; }
+    if ArrayLength(projection.rows) == 0 { return Some(""); }
+    if projection.source_graph_count > SelfMirExpressionGraphNodeCount(facts.expression_graph) { return None; }
+    var row: Int = 0;
+    while row < ArrayLength(projection.rows) {
+        let owned_row: SelfMirRequiredMapBackingRow = SelfMirRequiredMapBackingOwnedRowAt(projection, row);
+        if !SelfMirRequiredMapBackingWireRowMatchesFacts(facts, owned_row, projection.source_graph_count) { return None; }
+        row = row + 1;
+    }
+    return Some(Concat(",", JsonEmitFieldRaw("required_map_backing_facets",
+        SelfMirRequiredMapBackingWireObject(projection, unique))));
+}

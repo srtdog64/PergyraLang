@@ -1,0 +1,52 @@
+// Typed source-owned required backing carrier. Raw MIR text cannot issue it.
+
+struct SelfMirRequiredMapBackingRow {
+    let routine_id: Int; let formal_id: Int; let parameter_index: Int;
+    let required: Int; let mask: Int; let array_preserved: Int;
+    let instruction_id: Int; let lane: Int; let graph_digest: Int;
+    let formal_leaf_offset: Int; let dependency_formal: Int;
+}
+
+struct SelfMirRequiredMapBackingProjection {
+    let source_digest: Int;
+    let source_graph_count: Int;
+    let collection_digest: Int;
+    let rows: Array<SelfMirRequiredMapBackingRow>;
+}
+func SelfMirRequiredMapBackingProjectionEmpty() -> SelfMirRequiredMapBackingProjection {
+    let rows: Array<SelfMirRequiredMapBackingRow> = [];
+    return SelfMirRequiredMapBackingProjection(0, 0, 0, rows);
+}
+
+// Explicit owned scalar-row copy for internal same-source carriage.
+func SelfMirRequiredMapBackingProjectionOwnedCopy(
+    ref expected: SelfMirRequiredMapBackingProjection
+) -> SelfMirRequiredMapBackingProjection {
+    var rows: Array<SelfMirRequiredMapBackingRow> = [];
+    var i: Int = 0;
+    while i < ArrayLength(expected.rows) {
+        ArrayPush(rows, SelfMirRequiredMapBackingRow(
+            expected.rows[i].routine_id, expected.rows[i].formal_id,
+            expected.rows[i].parameter_index, expected.rows[i].required,
+            expected.rows[i].mask, expected.rows[i].array_preserved,
+            expected.rows[i].instruction_id, expected.rows[i].lane,
+            expected.rows[i].graph_digest, expected.rows[i].formal_leaf_offset,
+            expected.rows[i].dependency_formal));
+        i = i + 1;
+    }
+    return SelfMirRequiredMapBackingProjection(
+        expected.source_digest, expected.source_graph_count, expected.collection_digest, rows);
+}
+
+// An indexed nominal record is not an addressable ref expression in seed C.
+// All row fields are scalar; construct an owned value for the local ref.
+func SelfMirRequiredMapBackingOwnedRowAt(ref projection: SelfMirRequiredMapBackingProjection,
+    i: Int) -> SelfMirRequiredMapBackingRow {
+    return SelfMirRequiredMapBackingRow(
+        projection.rows[i].routine_id, projection.rows[i].formal_id,
+        projection.rows[i].parameter_index, projection.rows[i].required,
+        projection.rows[i].mask, projection.rows[i].array_preserved,
+        projection.rows[i].instruction_id, projection.rows[i].lane,
+        projection.rows[i].graph_digest, projection.rows[i].formal_leaf_offset,
+        projection.rows[i].dependency_formal);
+}

@@ -44,6 +44,13 @@ func MirJsonAdmitBorrowedTextObserved(
     ) {
         MirLowerFailClosed("input is not a pgy.mir.v1 MIR-JSON document");
     }
+    // Raw source-owner metadata is neither a known parameter flow summary
+    // nor permission to bypass the existing direct-MIR preservation proof.
+    // A future current-source caller must explicitly supply its separate
+    // typed receipt; the ordinary artifact reader can only retain a claim.
+    if MirDocumentRequiredMapBackingClaimStatus(document) < 0 {
+        MirLowerFailClosed("MIR required backing claim structure is invalid");
+    }
     MirJsonInputPressureStage(
         observe_pressure, "consumer:input:schema:done"
     );

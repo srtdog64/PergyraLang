@@ -9,6 +9,7 @@ import "../lib/json_bounded_fact_read.pgy";
 import "../lib/json_container_match.pgy";
 import "../lib/json_fact_table.pgy";
 import "error_owner.pgy";
+import "json_fact_object_start_owner.pgy";
 
 struct MirDocumentFactIndex {
     let valid: Bool;
@@ -19,6 +20,11 @@ struct MirDocumentFactIndex {
     let intent_execution: JsonObjectFactTable;
     let routines: JsonArrayObjectFactTable;
     let parallel_capture_boundaries: JsonArrayObjectFactTable;
+    // Presence and bounds only. The artifact cannot grant itself authority
+    // through a self-declared epoch digest. No extra full-document copy.
+    let required_backing_untrusted_present: Bool;
+    let required_backing_claim_start: Int;
+    let required_backing_claim_end: Int;
 }
 
 func BuildMirDocumentFactIndex(json: String) -> MirDocumentFactIndex {
@@ -33,11 +39,15 @@ func BuildMirDocumentFactIndex(json: String) -> MirDocumentFactIndex {
     var boundaries: JsonArrayObjectFactTable =
         EmptyJsonArrayObjectFactTable();
     var intent_execution_seen: Bool = false;
+    var required_backing_seen: Bool = false;
+    var required_backing_start: Int = -1;
+    var required_backing_end: Int = -1;
     let n: Int = StringLength(json);
     if n <= 0 || JsonCharCodeAt(json, n, n, 0) != JsonAsciiCode("{") {
         return MirDocumentFactIndex(
             false, root, declarations, domain_topology,
-            domain_runtime_assignments, intent_execution, routines, boundaries
+            domain_runtime_assignments, intent_execution, routines, boundaries,
+            required_backing_seen, required_backing_start, required_backing_end
         );
     }
     var cursor: Int = 1;
@@ -56,7 +66,8 @@ func BuildMirDocumentFactIndex(json: String) -> MirDocumentFactIndex {
             root = JsonObjectFactTable(true, json, n, 0, document_end);
             return MirDocumentFactIndex(
                 true, root, declarations, domain_topology,
-                domain_runtime_assignments, intent_execution, routines, boundaries
+                domain_runtime_assignments, intent_execution, routines, boundaries,
+            required_backing_seen, required_backing_start, required_backing_end
             );
         }
         if !expect_member {
@@ -91,6 +102,15 @@ func BuildMirDocumentFactIndex(json: String) -> MirDocumentFactIndex {
         );
         if is_intent_execution && intent_execution_seen {
             break;
+        }
+        let is_required_backing: Bool = JsonObjectKeyEqualsWithin(
+            json, n, key_start, key_end, "required_map_backing_facets");
+        if is_required_backing {
+            if required_backing_seen || value_start >= value_end ||
+                JsonCharCodeAt(json, n, value_end, value_start) != JsonAsciiCode("{") { break; }
+            required_backing_seen = true;
+            required_backing_start = value_start;
+            required_backing_end = value_end;
         }
         if value_start < value_end &&
             JsonCharCodeAt(json, n, value_end, value_start) ==
@@ -141,30 +161,23 @@ func BuildMirDocumentFactIndex(json: String) -> MirDocumentFactIndex {
     }
     return MirDocumentFactIndex(
         false, root, declarations, domain_topology,
-        domain_runtime_assignments, intent_execution, routines, boundaries
+        domain_runtime_assignments, intent_execution, routines, boundaries,
+            required_backing_seen, required_backing_start, required_backing_end
     );
 }
 
-func MirFactObjectStart(json: String, start: Int) -> Int {
-    if start < 0 {
-        return start;
+// 0: legacy absence/Unknown. 1: untrusted raw claim. -1: invalid document.
+// There is intentionally no Current/Trusted value produced from text.
+func MirDocumentRequiredMapBackingClaimStatus(ref document: MirDocumentFactIndex) -> Int {
+    if !document.valid { return -1; }
+    if !document.required_backing_untrusted_present {
+        if document.required_backing_claim_start != -1 || document.required_backing_claim_end != -1 { return -1; }
+        return 0;
     }
-    let n: Int = StringLength(json);
-    if JsonCharCodeAt(json, n, n, start) == JsonAsciiCode("{") {
-        return start;
-    }
-    var i: Int = start - 1;
-    while i >= 0 {
-        let c: Int = JsonCharCodeAt(json, n, n, i);
-        if c == JsonAsciiCode("{") {
-            return i;
-        }
-        if c == JsonAsciiCode("}") || c == JsonAsciiCode("]") {
-            return start;
-        }
-        i = i - 1;
-    }
-    return start;
+    if document.required_backing_claim_start < 0 ||
+        document.required_backing_claim_end <= document.required_backing_claim_start ||
+        document.required_backing_claim_end > document.root.end { return -1; }
+    return 1;
 }
 
 func MirObjectStringFactAtBounds(
