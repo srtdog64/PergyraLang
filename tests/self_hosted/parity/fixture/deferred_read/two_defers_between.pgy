@@ -1,0 +1,13 @@
+// prints first|1|second|first|2|second|first|3
+func Q(x: Int) -> Int {
+    defer {
+        Log("first");
+    }
+    if x > 5 { return 1; }
+    defer {
+        Log("second");
+    }
+    if x > 2 { return 2; }
+    return 3;
+}
+func Main() -> Void { Log(Q(9)); Log(Q(3)); Log(Q(0)); }

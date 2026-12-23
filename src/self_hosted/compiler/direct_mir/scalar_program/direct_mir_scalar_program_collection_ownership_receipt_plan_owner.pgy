@@ -4,6 +4,7 @@ import "direct_mir_scalar_program_collection_ownership_transition_policy_owner.p
 import "../../../mir_lower/routine_fact_index_schema_owner.pgy";
 import "../direct_mir_receiver_field_binding_owner.pgy";
 import "../../../mir_lower/destructure_expression_projection_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_deferred_operation_set_owner.pgy";
 
 struct DirectMirCollectionOwnershipInstructionReceipt {
     let valid: Bool;
@@ -69,12 +70,30 @@ func DirectMirCollectionOwnershipInstructionReceiptFromJson(
         ToInt(UnwrapOption(source)));
 }
 
+// The operations one part of a `defer` was admitted as, the first being
+// `operation`: one for each exit it runs at, in ascending order. The next
+// part starts again at the first exit. Zero for any other operation.
+func DirectMirCollectionOwnershipDeferredPartRows(
+    ref deferred: DirectMirScalarCfgDeferredOperationSet, operation: Int
+) -> Int {
+    let count: Int = ArrayLength(deferred.operations);
+    var first: Int = 0;
+    while first < count && deferred.operations[first] != operation { first = first + 1; }
+    if first == count { return 0; }
+    var end: Int = first + 1;
+    while end < count && deferred.groups[end] == deferred.groups[first] &&
+        deferred.exit_blocks[end] > deferred.exit_blocks[end - 1] { end = end + 1; }
+    return end - first;
+}
+
 // Operations follow the block order. `element_blocks` are the body blocks
 // whose first operation binds a collection iteration's element; it has no
-// MIR row and no receipt.
+// MIR row and no receipt. `deferred` lists the operations of the program's
+// `defer` bodies; this routine's operations start at `operation_offset`.
 func DirectMirCollectionOwnershipRoutineReceiptPlanFromJson(
     json: String, json_extent: Int, ref index: MirRoutineFactIndex,
-    element_blocks: Array<Int>, expected_operation_count: Int
+    element_blocks: Array<Int>, expected_operation_count: Int,
+    ref deferred: DirectMirScalarCfgDeferredOperationSet, operation_offset: Int
 ) -> DirectMirCollectionOwnershipRoutineReceiptPlan {
     var effects: Array<Int> = [];
     var receivers: Array<Int> = [];
@@ -118,6 +137,14 @@ func DirectMirCollectionOwnershipRoutineReceiptPlanFromJson(
                 !(UnwrapOption(kind) == "phi" && DirectMirReceiverFieldVariableInstruction(
                     index, receiver_fields, instruction, "phi")) {
                 produced = 1;
+                // A deferred body only observes, so it has no receipt.
+                let exits: Int = DirectMirCollectionOwnershipDeferredPartRows(
+                    deferred, operation_offset + ArrayLength(effects));
+                if exits > 1 && receipt.present {
+                    return DirectMirCollectionOwnershipRoutineReceiptPlan(
+                        false, effects, receivers, sources);
+                }
+                if exits > 1 { produced = exits; }
             }
             var row: Int = 0;
             while row < produced {

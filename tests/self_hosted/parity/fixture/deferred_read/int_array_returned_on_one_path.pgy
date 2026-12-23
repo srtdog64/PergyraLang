@@ -1,0 +1,12 @@
+// prints 9|7|1|1
+// leaves 8/1
+func Pick(n: Int) -> Array<Int> {
+    var xs: Array<Int> = [n, 7];
+    defer {
+        Log(xs[0]);
+    }
+    if n > 5 { return xs; }
+    let other: Array<Int> = [n];
+    return other;
+}
+func Main() -> Void { let a: Array<Int> = Pick(9); Log(a[1]); let b: Array<Int> = Pick(1); Log(b[0]); }

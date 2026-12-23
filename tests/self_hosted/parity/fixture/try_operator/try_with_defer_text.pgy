@@ -1,0 +1,14 @@
+// prints v3|t3|2|t-4|neg-4
+// leaves 9/2
+func Fetch(x: Int) -> Result<String, String> { if x < 0 { return Err("neg" + ToString(x)); } return Ok("v" + ToString(x)); }
+func Q(x: Int) -> Result<Int, String> {
+    let tag: String = "t" + ToString(x);
+    defer {
+        Log(tag);
+    }
+    let text: String = Fetch(x)?;
+    Log(text);
+    return Ok(StringLength(text));
+}
+func Show(r: Result<Int, String>) -> Void { match r { case Ok(n): Log(n); case Err(e): Log(e); } }
+func Main() -> Void { Show(Q(3)); Show(Q(-4)); }

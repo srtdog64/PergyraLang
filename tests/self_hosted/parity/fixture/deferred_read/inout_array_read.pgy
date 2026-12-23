@@ -1,0 +1,10 @@
+// prints 1|false|2|true|5
+func Add(inout xs: Array<Int>, n: Int) -> Bool {
+    defer {
+        Log(ArrayLength(xs));
+    }
+    if n < 0 { return false; }
+    ArrayPush(xs, n);
+    return true;
+}
+func Main() -> Void { var xs: Array<Int> = [1]; Log(Add(xs, 0 - 1)); Log(Add(xs, 5)); Log(xs[1]); }

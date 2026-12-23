@@ -1,0 +1,13 @@
+// prints read|5|read|0|4
+subject Meter {
+    var last: Int;
+    func Read(self, x: Int) -> Int {
+        defer {
+            Log("read");
+        }
+        if x < 0 { return 0; }
+        self.last = x;
+        return self.last + 1;
+    }
+}
+func Main() -> Void { let m = Meter(1); Log(m.Read(4)); Log(m.Read(-1)); Log(m.last); }

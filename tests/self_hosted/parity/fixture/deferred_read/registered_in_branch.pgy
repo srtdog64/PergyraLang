@@ -1,0 +1,11 @@
+// prints 0|12|12|2|1
+func Pick(n: Int) -> Int {
+    if n > 10 { return 0; }
+    let m: Int = n * 2;
+    defer {
+        Log(m);
+    }
+    if m > 10 { return m; }
+    return 1;
+}
+func Main() -> Void { Log(Pick(20)); Log(Pick(6)); Log(Pick(1)); }

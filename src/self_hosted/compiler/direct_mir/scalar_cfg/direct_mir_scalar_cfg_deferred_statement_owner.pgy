@@ -1,5 +1,6 @@
 // Admits one statement row: run where it stands, or a `defer` body
-// registered to run at the one exit its registration reaches.
+// registered to run at every exit its registration reaches. The body is
+// admitted once for each of them, so an operation still runs in one block.
 import "direct_mir_scalar_cfg_program_statement_admission_owner.pgy";
 import "direct_mir_scalar_cfg_program_expression_diagnostic_owner.pgy";
 import "direct_mir_scalar_cfg_deferred_operation_set_owner.pgy";
@@ -32,85 +33,87 @@ func DirectMirScalarCfgProgramAppendStatementRow(
     if deferred_body && capture.arg0 != "Log" && capture.arg0 != "Call" {
         return DirectMirScalarCfgProgramRoutineAdmissionRefusal("defer_body", routine_ordinal, block, global_row, source);
     }
-    let statement: DirectMirScalarCfgProgramStatementAdmission = DirectMirScalarCfgProgramAppendStatement(
-        operations, expressions, failure, source, capture, instruction, uses, index, global_row,
-        local_instruction, locals, types, wire, local_offset, parameter_types, callables, routine_instances,
-        logical_record, payload_free_enum, referenced_enum, signature, array_int_value_result,
-        array_bool_abi, array_string_abi, routine_ordinal);
-    operations = statement.operations;
-    expressions = statement.expressions;
-    if !statement.valid {
-        if failure.present { return DirectMirScalarCfgProgramExpressionAdmissionRefusal(global_row, source, failure); }
-        return DirectMirScalarCfgProgramRoutineAdmissionRefusal("statement", routine_ordinal, block, global_row, source);
-    }
-    if !deferred_body { return ""; }
-    let operation: Int = ArrayLength(operations.kinds) - 1;
-    let stage: String = DirectMirScalarCfgDeferredStatementRegister(deferred, index, expressions, callables, locals, local_offset,
-        operation, operations.expression_rows[operation], block, block_offset, capture.arg1);
-    if stage == "" { return ""; }
-    return DirectMirScalarCfgProgramRoutineAdmissionRefusal(stage, routine_ordinal, block, global_row, source);
-}
-
-func DirectMirScalarCfgDeferredStatementRegister(
-    inout deferred: DirectMirScalarCfgDeferredOperationSet, ref index: MirRoutineFactIndex,
-    ref expressions: DirectMirScalarProgramExpressionSet,
-    ref callables: DirectMirScalarCfgProgramCallableInventory,
-    ref locals: DirectMirScalarCfgLocalRefPlan, local_offset: Int, operation: Int, expression_row: Int, block: Int, block_offset: Int, part: String
-) -> String {
-    if !DirectMirScalarCfgDeferredBodyReady(expressions, callables, expression_row) ||
-        !DirectMirScalarCfgDeferredReadsDefined(index, locals, local_offset, expressions, expression_row, block) { return "defer_body"; }
-    let count: Int = ArrayLength(deferred.operations);
-    // A part after the first ("2/3") continues the defer registered last.
-    if part != "" && StringIndexOf(part, "1/") != 0 {
-        if count == 0 || deferred.operations[count - 1] != operation - 1 { return "defer_part"; }
-        ArrayPush(deferred.operations, operation);
-        ArrayPush(deferred.groups, deferred.groups[count - 1]);
-        ArrayPush(deferred.exit_blocks, deferred.exit_blocks[count - 1]);
-        return "";
-    }
-    let exit_block: Int = DirectMirScalarCfgDeferredExitBlock(index, block);
-    if exit_block < 0 { return "defer_exit"; }
+    var exits: Array<Int> = [-1];
     var group: Int = 0;
-    if count > 0 { group = deferred.groups[count - 1] + 1; }
-    ArrayPush(deferred.operations, operation);
-    ArrayPush(deferred.groups, group);
-    ArrayPush(deferred.exit_blocks, exit_block + block_offset);
+    if deferred_body {
+        exits = DirectMirScalarCfgDeferredExitBlocks(index, block);
+        if ArrayLength(exits) == 0 { return DirectMirScalarCfgProgramRoutineAdmissionRefusal("defer_exit", routine_ordinal, block, global_row, source); }
+        group = DirectMirScalarCfgDeferredGroup(deferred, ArrayLength(operations.kinds), capture.arg1);
+        if group < 0 { return DirectMirScalarCfgProgramRoutineAdmissionRefusal("defer_part", routine_ordinal, block, global_row, source); }
+    }
+    var exit_row: Int = 0;
+    while exit_row < ArrayLength(exits) {
+        let statement: DirectMirScalarCfgProgramStatementAdmission = DirectMirScalarCfgProgramAppendStatement(
+            operations, expressions, failure, source, capture, instruction, uses, index, global_row,
+            local_instruction, locals, types, wire, local_offset, parameter_types, callables, routine_instances,
+            logical_record, payload_free_enum, referenced_enum, signature, array_int_value_result,
+            array_bool_abi, array_string_abi, routine_ordinal);
+        operations = statement.operations;
+        expressions = statement.expressions;
+        if !statement.valid {
+            if failure.present { return DirectMirScalarCfgProgramExpressionAdmissionRefusal(global_row, source, failure); }
+            return DirectMirScalarCfgProgramRoutineAdmissionRefusal("statement", routine_ordinal, block, global_row, source);
+        }
+        if deferred_body {
+            let operation: Int = ArrayLength(operations.kinds) - 1;
+            let expression_row: Int = operations.expression_rows[operation];
+            if !DirectMirScalarCfgDeferredBodyReady(expressions, callables, expression_row) ||
+                !DirectMirScalarCfgDeferredReadsDefined(index, locals, local_offset, expressions, expression_row, block) {
+                return DirectMirScalarCfgProgramRoutineAdmissionRefusal("defer_body", routine_ordinal, block, global_row, source);
+            }
+            ArrayPush(deferred.operations, operation);
+            ArrayPush(deferred.groups, group);
+            ArrayPush(deferred.exit_blocks, exits[exit_row] + block_offset);
+        }
+        exit_row = exit_row + 1;
+    }
     return "";
 }
 
-// The one exit block the registration reaches, or -1. The registration must
-// dominate it, lie on no loop, and the exit must not end the process.
-func DirectMirScalarCfgDeferredExitBlock(ref index: MirRoutineFactIndex, block: Int) -> Int {
+// The ordinal of the defer a part belongs to, or -1. A part after the first
+// ("2/3") continues the defer registered last.
+func DirectMirScalarCfgDeferredGroup(ref deferred: DirectMirScalarCfgDeferredOperationSet, operation: Int, part: String) -> Int {
+    let last: Int = ArrayLength(deferred.operations) - 1;
+    let first_part: Bool = part == "" || StringIndexOf(part, "1/") == 0;
+    if last < 0 { if first_part { return 0; } return -1; }
+    if first_part { return deferred.groups[last] + 1; }
+    if deferred.operations[last] != operation - 1 { return -1; }
+    return deferred.groups[last];
+}
+
+// The exit blocks the registration reaches. None when it does not dominate
+// one of them, lies on a loop, or one of them ends the process.
+func DirectMirScalarCfgDeferredExitBlocks(ref index: MirRoutineFactIndex, block: Int) -> Array<Int> {
+    let none: Array<Int> = [];
     let block_count: Int = ArrayLength(index.block_starts);
-    if block < 0 || block >= block_count || !index.block_reachable[block] { return -1; }
+    if block < 0 || block >= block_count || !index.block_reachable[block] { return none; }
     let successors: Array<Int> = [index.block_succ_true[block], index.block_succ_false[block]];
     var edge: Int = 0;
     while edge < 2 {
         // A registration its own successor reaches again lies on a loop.
         if successors[edge] >= 0 {
             let again: Array<Int> = MirRoutineGraphDistances(index.block_succ_true, index.block_succ_false, successors[edge]);
-            if again[block] >= 0 { return -1; }
+            if again[block] >= 0 { return none; }
         }
         edge = edge + 1;
     }
     let reached: Array<Int> = MirRoutineGraphDistances(index.block_succ_true, index.block_succ_false, block);
-    var exit_block: Int = -1;
+    var exits: Array<Int> = [];
     var row: Int = 0;
     while row < block_count {
         if reached[row] >= 0 && index.block_succ_true[row] < 0 && index.block_succ_false[row] < 0 {
-            if exit_block >= 0 { return -1; }
-            exit_block = row;
+            if !MirRoutineBlockDominates(index, block, row) { return none; }
+            var instruction: Int = index.block_instruction_starts[row];
+            let instruction_end: Int = instruction + index.block_instruction_counts[row];
+            while instruction < instruction_end {
+                let capture: MirRoutineInstructionScalarCapture = MirRoutineInstructionFactBundleAtGlobal(
+                    index.instruction_facts, index.instruction_facts.global_start + instruction);
+                if !capture.valid || capture.arg0 == "Exit" { return none; }
+                instruction = instruction + 1;
+            }
+            ArrayPush(exits, row);
         }
         row = row + 1;
     }
-    if exit_block < 0 || !MirRoutineBlockDominates(index, block, exit_block) { return -1; }
-    var instruction: Int = index.block_instruction_starts[exit_block];
-    let instruction_end: Int = instruction + index.block_instruction_counts[exit_block];
-    while instruction < instruction_end {
-        let capture: MirRoutineInstructionScalarCapture = MirRoutineInstructionFactBundleAtGlobal(
-            index.instruction_facts, index.instruction_facts.global_start + instruction);
-        if !capture.valid || capture.arg0 == "Exit" { return -1; }
-        instruction = instruction + 1;
-    }
-    return exit_block;
+    return exits;
 }

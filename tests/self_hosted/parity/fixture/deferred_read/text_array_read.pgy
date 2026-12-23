@@ -1,0 +1,10 @@
+// prints b|1|b|2
+func Pick(n: Int) -> Int {
+    let xs: Array<String> = ["a", "b"];
+    defer {
+        Log(xs[1]);
+    }
+    if n > 5 { return 1; }
+    return ArrayLength(xs);
+}
+func Main() -> Void { Log(Pick(9)); Log(Pick(0)); }

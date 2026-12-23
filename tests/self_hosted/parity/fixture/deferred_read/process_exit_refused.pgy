@@ -1,0 +1,9 @@
+// refused direct MIR scalar CFG program routine admission stage is invalid: stage=defer_exit ordinal=1 block=0
+func Q(x: Int) -> Int {
+    defer {
+        Log("bye");
+    }
+    if x > 5 { Exit(3); }
+    return 2;
+}
+func Main() -> Void { Log(Q(1)); }

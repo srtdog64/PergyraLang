@@ -1,0 +1,11 @@
+// prints bye|false|1|bye|true|12
+func Q(inout n: Int, x: Int) -> Bool {
+    n = n + 1;
+    defer {
+        Log("bye");
+    }
+    if x > 5 { return false; }
+    n = n + 10;
+    return true;
+}
+func Main() -> Void { var n: Int = 0; Log(Q(n, 9)); Log(n); Log(Q(n, 1)); Log(n); }

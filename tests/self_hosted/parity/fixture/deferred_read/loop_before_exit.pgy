@@ -1,0 +1,15 @@
+// prints 3|3|15|-1
+func Sum(limit: Int) -> Int {
+    var total: Int = 0;
+    defer {
+        Log(total);
+    }
+    var i: Int = 0;
+    while i < limit {
+        total = total + i;
+        if total > 10 { return 0 - 1; }
+        i = i + 1;
+    }
+    return total;
+}
+func Main() -> Void { Log(Sum(3)); Log(Sum(50)); }

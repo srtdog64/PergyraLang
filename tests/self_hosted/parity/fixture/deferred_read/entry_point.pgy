@@ -1,0 +1,10 @@
+// prints 4|done
+func Main() -> Int {
+    let n: Int = 4;
+    defer {
+        Log("done");
+    }
+    if n > 5 { return 1; }
+    Log(n);
+    return 0;
+}

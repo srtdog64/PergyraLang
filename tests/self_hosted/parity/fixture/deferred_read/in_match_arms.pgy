@@ -1,0 +1,12 @@
+// prints bye|-1|bye|4
+func Pick(x: Int) -> Option<Int> { if x > 5 { return None(); } return Some(x); }
+func Q(x: Int) -> Int {
+    defer {
+        Log("bye");
+    }
+    match Pick(x) {
+        case Some(v): return v + 1;
+        case None: return -1;
+    }
+}
+func Main() -> Void { Log(Q(9)); Log(Q(3)); }

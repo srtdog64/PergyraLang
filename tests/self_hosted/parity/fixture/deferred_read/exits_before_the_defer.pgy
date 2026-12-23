@@ -1,0 +1,10 @@
+// prints 1|bye|2|bye|3
+func Q(x: Int) -> Int {
+    if x > 5 { return 1; }
+    defer {
+        Log("bye");
+    }
+    if x > 2 { return 2; }
+    return 3;
+}
+func Main() -> Void { Log(Q(9)); Log(Q(3)); Log(Q(1)); }

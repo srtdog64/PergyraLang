@@ -1,0 +1,12 @@
+// prints 95|a|85|b|75|c|65|d|5|e
+func Grade(n: Int) -> String {
+    defer {
+        Log(n);
+    }
+    if n > 90 { return "a"; }
+    if n > 80 { return "b"; }
+    if n > 70 { return "c"; }
+    if n > 60 { return "d"; }
+    return "e";
+}
+func Main() -> Void { Log(Grade(95)); Log(Grade(85)); Log(Grade(75)); Log(Grade(65)); Log(Grade(5)); }

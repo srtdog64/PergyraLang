@@ -1,0 +1,11 @@
+// unproduced ArrayDrop: a deferred body reads a binding that was moved or released
+func Take(own xs: Array<Int>) -> Int { let n: Int = ArrayLength(xs); ArrayDrop(xs); return n; }
+func Pick(n: Int) -> Int {
+    var xs: Array<Int> = [n, 7];
+    defer {
+        Log(xs[0]);
+    }
+    if n > 5 { return Take(xs); }
+    return 2;
+}
+func Main() -> Void { Log(Pick(1)); Log(Pick(9)); }

@@ -96,7 +96,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     routine: Int,
     local_offset: Int,
-    operation_offset: Int, expression_offset: Int, element_blocks: Array<Int>
+    operation_offset: Int, expression_offset: Int, element_blocks: Array<Int>, ref deferred: DirectMirScalarCfgDeferredOperationSet
 ) -> DirectMirScalarProgramCollectionOwnershipTransitionFact {
     if !fact.valid || fact.digest != 0 || !index.valid ||
         !index.collection_ownership_facts.valid ||
@@ -109,7 +109,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
         return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid("routine-input");
     }
     let receipt_plan: DirectMirCollectionOwnershipRoutineReceiptPlan = DirectMirCollectionOwnershipRoutineReceiptPlanFromJson(
-        json, json_extent, index, element_blocks, storage.routines.operation_counts[routine]);
+        json, json_extent, index, element_blocks, storage.routines.operation_counts[routine], deferred, operation_offset);
     if !receipt_plan.valid {
         return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid("receipt-plan");
     }

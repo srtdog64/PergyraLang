@@ -1,0 +1,12 @@
+// prints 1|1|40|40|2|2
+func Q(x: Int) -> Int {
+    var count: Int = 1;
+    defer {
+        Log(count);
+    }
+    if x > 5 { return count; }
+    count = count + x;
+    if x > 2 { count = count * 10; return count; }
+    return count;
+}
+func Main() -> Void { Log(Q(9)); Log(Q(3)); Log(Q(1)); }

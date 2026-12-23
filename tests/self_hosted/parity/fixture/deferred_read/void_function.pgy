@@ -1,0 +1,9 @@
+// prints bye|body|bye
+func Q(x: Int) -> Void {
+    defer {
+        Log("bye");
+    }
+    if x > 5 { return; }
+    Log("body");
+}
+func Main() -> Void { Q(9); Q(1); }

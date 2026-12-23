@@ -1,0 +1,13 @@
+// prints n9|n9!|n3-more|short|n1-more|n1-more
+// leaves 29/6
+func Q(x: Int) -> String {
+    var name: String = "n" + ToString(x);
+    defer {
+        Log(name);
+    }
+    if x > 5 { return name + "!"; }
+    name = name + "-more";
+    if x > 2 { return "short"; }
+    return name;
+}
+func Main() -> Void { Log(Q(9)); Log(Q(3)); Log(Q(1)); }

@@ -1,0 +1,14 @@
+// prints step 1|10|step 2|20|step 3|30
+func Note(text: String, n: Int) -> Void { Log(text + ToString(n)); }
+func Q(x: Int) -> Int {
+    var step: Int = 0;
+    defer {
+        Note("step ", step);
+    }
+    if x > 5 { step = 1; return 10; }
+    step = 2;
+    if x > 2 { return 20; }
+    step = 3;
+    return 30;
+}
+func Main() -> Void { Log(Q(9)); Log(Q(3)); Log(Q(1)); }

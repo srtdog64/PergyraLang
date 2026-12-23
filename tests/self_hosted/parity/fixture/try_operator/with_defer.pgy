@@ -1,0 +1,9 @@
+// prints 1|bye|true|bye|false
+func F(n: Int) -> Option<Int> { if n > 2 { return None; } return Some(n); }
+func G(n: Int) -> Option<Int> {
+    defer { Log("bye"); }
+    let x: Int = F(n)?;
+    Log(x);
+    return Some(x);
+}
+func Main() -> Void { Log(IsSome(G(1))); Log(IsSome(G(5))); }

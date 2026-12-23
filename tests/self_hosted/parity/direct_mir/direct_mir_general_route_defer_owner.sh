@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# A `defer` body on the general route runs at the one exit its registration
+# A `defer` body on the general route runs at every exit its registration
 # reaches: after the return value is computed, before copy-out and cleanup,
 # the last registered defer first and the parts of one defer in order. It
 # reads parameters and locals as they are at that exit.
 # Each positive program prints native's stdout on the general emitter's C and
 # LLVM under ASan with leak detection. A defer inside a loop, one that
-# reaches two exits and one that assigns a local are refused on both legs
-# with no program written. Native runs each of them. What a body may read is
-# the subject of direct_mir_deferred_read_owner.sh.
+# reaches a call that ends the process and one that assigns a local are
+# refused on both legs with no program written. Native runs each of them.
+# What a body may read is the subject of direct_mir_deferred_read_owner.sh.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -63,16 +63,36 @@ func Main() -> Void {
 }
 PGY
 
-# Two returns follow the registration.
+# Two returns follow the registration of the second defer, three that of the
+# first.
 cat >"$WORK_DIR/two_exits.pgy" <<'PGY'
 func Pick(n: Int) -> Int {
     defer { Log(9); };
-    if n > 0 { return 1; }
+    if n > 5 { return 1; }
+    defer {
+        Log(7);
+        Log(8);
+    };
+    if n > 0 { return 2; }
+    return 3;
+}
+
+func Main() -> Void {
+    Log(Pick(6));
+    Log(Pick(1));
+    Log(Pick(0));
+}
+PGY
+
+# One of the two exits ends the process.
+cat >"$WORK_DIR/process_exit.pgy" <<'PGY'
+func Pick(n: Int) -> Int {
+    defer { Log(9); };
+    if n > 0 { Exit(3); }
     return 2;
 }
 
 func Main() -> Void {
-    Log(Pick(1));
     Log(Pick(0));
 }
 PGY
@@ -177,8 +197,9 @@ expect_same return_first "50 4 5"
 expect_same lifo_parts "0 2 3 1"
 expect_same multipart "2 3 7"
 expect_same string_formal "work done"
+expect_same two_exits "9 1 7 8 9 2 7 8 9 3"
 expect_refused loop defer_exit
-expect_refused two_exits defer_exit
+expect_refused process_exit defer_exit
 expect_refused assigns defer_body
 
-echo "[$LABEL] PASS: 8 programs run their defers at the routine exit on general C and LLVM as native does; a defer in a loop, one reaching two exits and one assigning a local are refused"
+echo "[$LABEL] PASS: 9 programs run their defers at the routine exits on general C and LLVM as native does; a defer in a loop, one reaching a process exit and one assigning a local are refused"

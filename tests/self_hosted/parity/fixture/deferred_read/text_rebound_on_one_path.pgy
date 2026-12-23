@@ -1,0 +1,16 @@
+// prints n9!|1|n4|2|plain|3
+// leaves 13/4
+func Pick(n: Int) -> Int {
+    var name: String = Concat("n", ToString(n));
+    defer {
+        Log(name);
+    }
+    if n > 5 {
+        name = Concat(name, "!");
+        return 1;
+    }
+    if n > 2 { return 2; }
+    name = "plain";
+    return 3;
+}
+func Main() -> Void { Log(Pick(9)); Log(Pick(4)); Log(Pick(0)); }

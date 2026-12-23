@@ -1,0 +1,15 @@
+// prints 3|3|45|-1
+func Q(limit: Int) -> Int {
+    var total: Int = 0;
+    defer {
+        Log(total);
+    }
+    var i: Int = 0;
+    while i < 10 {
+        if i == limit { return i; }
+        total = total + i;
+        i = i + 1;
+    }
+    return -1;
+}
+func Main() -> Void { Log(Q(3)); Log(Q(50)); }

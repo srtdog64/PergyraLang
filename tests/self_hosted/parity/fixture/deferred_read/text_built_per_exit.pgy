@@ -1,0 +1,12 @@
+// prints L90-3|1|L9-2|2|L1-2|3
+// leaves 10/3
+func Q(x: Int) -> Int {
+    let label: String = "L" + ToString(x);
+    defer {
+        Log(label + "-" + ToString(StringLength(label)));
+    }
+    if x > 50 { return 1; }
+    if x > 5 { return 2; }
+    return 3;
+}
+func Main() -> Void { Log(Q(90)); Log(Q(9)); Log(Q(1)); }
