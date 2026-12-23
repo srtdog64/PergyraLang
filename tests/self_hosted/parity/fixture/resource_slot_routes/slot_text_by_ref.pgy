@@ -1,0 +1,6 @@
+// prints false|t1|true|t2
+// leaves 6/2
+struct Rec { text: String; }
+func Echo(ref text: String) -> String { return text; }
+func Publish(ref out: Slot<String>, n: Int) -> Bool { let rec: Rec = Rec(Concat("t", ToString(n))); Write(out, Echo(rec.text)); return n > 1; }
+func Main() -> Void { let s: Slot<String> = ClaimSlot(); Log(Publish(s, 1)); Log(Read(s)); Log(Publish(s, 2)); Log(Read(s)); Release(s); }

@@ -1,0 +1,8 @@
+// refused direct MIR scalar CFG value type plan rejected: stage=definition-projection local=s type=Slot<Array<Int>>
+func Main() -> Void {
+    let s: Slot<Array<Int>> = ClaimSlot();
+    Write(s, [1, 2]);
+    let xs: Array<Int> = Read(s);
+    Log(xs[1]);
+    Release(s);
+}

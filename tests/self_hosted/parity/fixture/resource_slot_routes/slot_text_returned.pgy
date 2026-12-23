@@ -1,0 +1,3 @@
+// prints <v
+func Take(ref out: Slot<String>) -> String { return Concat("<", Read(out)); }
+func Main() -> Void { let s: Slot<String> = ClaimSlot(); Write(s, "v"); let t: String = Take(s); Log(t); Release(s); }

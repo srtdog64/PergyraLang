@@ -1,0 +1,3 @@
+// prints heap|lit
+// leaves 5/1
+func Main() -> Void { let s: Slot<String> = ClaimSlot(); Write(s, Concat("he", "ap")); Log(Read(s)); Write(s, "lit"); Log(Read(s)); Release(s); }

@@ -3,7 +3,9 @@
 // A type is a plain resource slot when the runtime-call registry holds its
 // Claim, Read, Write and Release rows (native-resource domain) with the plain
 // container call shapes, and the semantic builtin owner gives Read a payload
-// type the route represents without owned storage (Int, Long, Float, Bool).
+// type the route represents (Int, Long, Float, Double, Bool, String). A slot
+// holds the text it is given and never frees it: a write keeps that text for
+// the holder graph, and a read lends it.
 // The registry and the semantic owner decide membership; this owner reads
 // no layout. Container storage comes from the MIR ABI-layout rows
 // (direct_mir_scalar_program_resource_slot_abi_owner.pgy).
@@ -68,7 +70,8 @@ func DirectMirScalarProgramResourceSlotValueType(type_name: String) -> String {
     if !IsSome(payload) { return ""; }
     let value_type: String = UnwrapOption(payload);
     if value_type != CompilerAbiLayoutIntTypeName() && value_type != CompilerAbiLayoutLongTypeName() &&
-        value_type != CompilerAbiLayoutFloatTypeName() && value_type != CompilerAbiLayoutBoolTypeName() {
+        value_type != CompilerAbiLayoutFloatTypeName() && value_type != CompilerAbiLayoutBoolTypeName() &&
+        value_type != CompilerAbiLayoutDoubleTypeName() && value_type != CompilerAbiLayoutStringTypeName() {
         return "";
     }
     var operation: Int = 0;

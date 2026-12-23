@@ -1,0 +1,7 @@
+// prints kept
+func Main() -> Void {
+    let s: Slot<String> = ClaimSlot();
+    Write(s, "kept");
+    Log(Read(s));
+    Release(s);
+}

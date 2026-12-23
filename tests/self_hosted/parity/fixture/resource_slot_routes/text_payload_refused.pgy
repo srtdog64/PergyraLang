@@ -1,8 +1,0 @@
-// refused direct MIR scalar CFG value type plan rejected: stage=definition-projection local=s type=Slot<String>
-// A slot of text: the payload owns storage this route does not track.
-func Main() -> Void {
-    let s: Slot<String> = ClaimSlot();
-    Write(s, "kept");
-    Log(Read(s));
-    Release(s);
-}

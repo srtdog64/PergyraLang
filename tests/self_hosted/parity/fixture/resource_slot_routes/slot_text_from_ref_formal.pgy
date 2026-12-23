@@ -1,0 +1,5 @@
+// prints xy|xy
+// leaves 3/1
+func Keep(ref out: Slot<String>, ref text: String) -> Void { Write(out, Concat(text, "")); }
+func Fill(ref out: Slot<String>) -> Void { let t: String = Concat("x", "y"); Keep(out, t); Log(t); }
+func Main() -> Void { let s: Slot<String> = ClaimSlot(); Fill(s); Log(Read(s)); Release(s); }

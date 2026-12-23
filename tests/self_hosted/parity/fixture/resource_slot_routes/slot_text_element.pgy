@@ -1,0 +1,4 @@
+// prints r1
+// leaves 3/1
+func Fill(ref out: Slot<String>) -> Void { let rows: Array<String> = [Concat("r", "0"), Concat("r", "1")]; Write(out, rows[1]); }
+func Main() -> Void { let s: Slot<String> = ClaimSlot(); Fill(s); Log(Read(s)); Release(s); }

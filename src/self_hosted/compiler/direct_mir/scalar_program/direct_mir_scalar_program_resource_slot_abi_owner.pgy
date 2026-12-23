@@ -92,6 +92,7 @@ func DirectMirScalarProgramResourceSlotValueLlvmType(c_type: String, size: Int) 
     if c_type == "float" && size == 4 { return "float"; }
     if c_type == "double" && size == 8 { return "double"; }
     if c_type == "bool" && size == 1 { return "i1"; }
+    if c_type == "char*" && size == 8 { return "ptr"; }
     return "";
 }
 

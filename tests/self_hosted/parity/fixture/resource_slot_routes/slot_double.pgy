@@ -1,0 +1,3 @@
+// prints 4.500000|4.500000
+func Half(ref out: Slot<Double>, x: Double) -> Double { Write(out, x / Read(out)); return Read(out); }
+func Main() -> Void { let two: Double = 2.0; let s: Slot<Double> = ClaimSlot(); Write(s, two); let nine: Double = 9.0; Log(Half(s, nine)); Log(Read(s)); Release(s); }

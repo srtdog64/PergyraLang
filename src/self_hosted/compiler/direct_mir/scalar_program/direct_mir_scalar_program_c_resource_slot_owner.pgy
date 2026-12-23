@@ -46,8 +46,12 @@ func DirectMirScalarProgramCResourceSlotExpressionAt(
     if operation < 0 || !runtime.ok || (operation != 0 && left == "") || (operation == 2 && right == "") {
         Die("direct MIR C resource-slot call is invalid");
     }
-    // The prototype converts a written value to the container's width.
+    // The prototype converts a written value to the container's width; the
+    // runtime names a held text without const.
     if operation == 0 { return Some("${runtime.symbol}()"); }
+    if operation == 2 && expressions.node_types[expressions.node_rights[node]] == CompilerAbiLayoutStringTypeName() {
+        return Some("${runtime.symbol}(${left}, (char *)(${right}))");
+    }
     if operation == 2 { return Some("${runtime.symbol}(${left}, ${right})"); }
     return Some("${runtime.symbol}(${left})");
 }
