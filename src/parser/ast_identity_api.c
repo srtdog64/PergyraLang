@@ -39,6 +39,59 @@ ast_complete_stable_ids(ASTNode *root)
     return true;
 }
 
+typedef struct {
+    ASTNode *node;
+    uint32_t id;
+} AstNumberedNode;
+
+typedef struct {
+    AstNumberedNode *rows;
+    size_t count, capacity;
+    bool failed;
+} AstNumberedNodes;
+
+static void
+ast_record_numbered(ASTNode *node, void *context)
+{
+    AstNumberedNodes *nodes = context;
+
+    if (nodes->count == nodes->capacity) {
+        size_t capacity = nodes->capacity == 0 ? 1024 : nodes->capacity * 2;
+        AstNumberedNode *grown = capacity > SIZE_MAX / sizeof(*grown)
+            ? NULL : realloc(nodes->rows, capacity * sizeof(*grown));
+        if (grown == NULL) {
+            nodes->failed = true;
+            return;
+        }
+        nodes->rows = grown;
+        nodes->capacity = capacity;
+    }
+    nodes->rows[nodes->count++] = (AstNumberedNode){ node, node->stable_id };
+}
+
+bool
+ast_renumber_stable_ids(ASTNode *root, uint32_t **before, size_t *count)
+{
+    if (root == NULL || before == NULL || count == NULL)
+        return false;
+    AstNumberedNodes nodes = {0};
+    AstIdentityState state = {
+        .next_id = 1, .preserve_existing = true, .inspect_only = true,
+        .visit = ast_record_numbered, .visit_context = &nodes,
+    };
+    ast_assign_node(root, &state);
+    free(state.params);
+    uint32_t ceiling = 0;
+    if (!state.exhausted && !nodes.failed && ast_assign_stable_ids(root))
+        ceiling = ast_stable_id_ceiling(root);
+    *count = ceiling;
+    *before = ceiling != 0 ? calloc(ceiling, sizeof(**before)) : NULL;
+    for (size_t i = 0; *before != NULL && i < nodes.count; i++)
+        (*before)[nodes.rows[i].node->stable_id] = nodes.rows[i].id;
+    free(nodes.rows);
+    return *before != NULL;
+}
+
 uint32_t
 ast_stable_id_ceiling(ASTNode *root)
 {

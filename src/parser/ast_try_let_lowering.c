@@ -227,45 +227,21 @@ try_visit(ASTNode *node, void *context)
             &node->data.async_block.statement_capacity);
 }
 
-static void
-try_cover_visit(ASTNode *node, void *context)
-{
-    TryLowering *lowering = context;
-
-    if (node->type == AST_UNARY
-        && ast_unary_operator(node).type == TOKEN_QUESTION
-        && try_row_for_node(lowering, node) == NULL)
-        lowering->failed = true;
-}
-
-/* The identity walk reaches every node of the program. It changes no
- * identity here. */
-static bool
-try_walk(ASTNode *root, const AstTryRow *rows, size_t count,
-         void (*visit)(ASTNode *node, void *context))
+bool
+ast_lower_try_lets(ASTNode *root, const AstTryRow *rows, size_t count)
 {
     if (count == 0)
         return true;
     if (root == NULL || rows == NULL)
         return false;
+    /* The identity walk reaches every node of the program. It changes no
+     * identity here. */
     TryLowering lowering = { .rows = rows, .count = count };
     AstIdentityState state = {
         .next_id = 1, .preserve_existing = true, .inspect_only = true,
-        .visit = visit, .visit_context = &lowering,
+        .visit = try_visit, .visit_context = &lowering,
     };
     ast_assign_node(root, &state);
     free(state.params);
     return !state.exhausted && !lowering.failed;
-}
-
-bool
-ast_lower_try_lets(ASTNode *root, const AstTryRow *rows, size_t count)
-{
-    return try_walk(root, rows, count, try_visit);
-}
-
-bool
-ast_try_rows_cover(ASTNode *root, const AstTryRow *rows, size_t count)
-{
-    return try_walk(root, rows, count, try_cover_visit);
 }

@@ -34,7 +34,4 @@ typedef struct {
  */
 bool ast_lower_try_lets(ASTNode *root, const AstTryRow *rows, size_t count);
 
-/* True when a row names every `?` of the program. */
-bool ast_try_rows_cover(ASTNode *root, const AstTryRow *rows, size_t count);
-
 #endif
