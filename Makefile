@@ -4606,10 +4606,10 @@ self-host-codegen-type-env-preseal-epoch-test-smoke: $(PGY) self-host-semantic-o
 self-host-expression-graph-identity-prefix-test-smoke: $(PGY)
 	PGY_BIN="$(abspath $(PGY))" "$(BASH)" tests/self_hosted/parity/mir/expression_graph_identity_prefix_owner_smoke.sh
 
-self-host-routine-build-storage-lifetime-test-smoke: $(PGY)
-	PGY_BIN="$(abspath $(PGY))" PGY_SELFHOST_CC="$(CC)" "$(BASH)" tests/self_hosted/parity/mir/routine_build_copy_retire_probe.sh
-	PGY_BIN="$(abspath $(PGY))" PGY_SELFHOST_CC="$(CC)" "$(BASH)" tests/self_hosted/parity/ownership/body_bundle_typed_retirement_probe.sh
-	PGY_BIN="$(abspath $(PGY))" "$(BASH)" tests/self_hosted/parity/mir/routine_build_storage_lifetime_owner.sh
+self-host-routine-append-copy-test-smoke: $(PGY)
+	PGY_BIN="$(abspath $(PGY))" PGY_SELFHOST_CC="$(CC)" "$(BASH)" tests/self_hosted/parity/mir/routine_append_copy_probe.sh
+	PGY_BIN="$(abspath $(PGY))" PGY_SELFHOST_CC="$(CC)" "$(BASH)" tests/self_hosted/parity/ownership/array_bool_storage_runtime_probe.sh
+	PGY_BIN="$(abspath $(PGY))" "$(BASH)" tests/self_hosted/parity/mir/routine_entry_exact_rebind_probe.sh
 
 self-host-compiler-internal-caller-provenance-test-smoke: $(PGY)
 	PGY_BIN="$(abspath $(PGY))" "$(BASH)" tests/self_hosted/parity/driver/compiler_internal_builtin_caller_provenance_owner.sh
@@ -4617,12 +4617,7 @@ self-host-compiler-internal-caller-provenance-test-smoke: $(PGY)
 self-host-mir-json-instruction-writer-parity-test-smoke: $(PGY)
 	PGY_BIN="$(abspath $(PGY))" "$(BASH)" tests/self_hosted/parity/mir/mir_json_instruction_writer_byte_parity.sh
 
-self-host-json-owned-fragment-empty-test-smoke: $(PGY)
-	PGY_BIN="$(abspath $(PGY))" "$(BASH)" tests/self_hosted/parity/mir/json_owned_fragment_empty_runtime.sh
-
-.PHONY: self-host-json-owned-fragment-empty-test-smoke
-
-.PHONY: self-host-domain-topology-admission-test-smoke self-host-dir-graph-inventory-test-smoke self-host-intent-execution-plan-admission-test-smoke self-host-domain-runtime-assignment-test-smoke self-host-domain-runtime-zone-sync-test-smoke self-host-mir-cfg-graph-query-test-smoke self-host-mir-program-routine-index-owner-test-smoke self-host-json-bounded-string-test-smoke self-host-codegen-type-env-preseal-epoch-test-smoke self-host-expression-graph-identity-prefix-test-smoke self-host-routine-build-storage-lifetime-test-smoke self-host-compiler-internal-caller-provenance-test-smoke self-host-mir-json-instruction-writer-parity-test-smoke
+.PHONY: self-host-domain-topology-admission-test-smoke self-host-dir-graph-inventory-test-smoke self-host-intent-execution-plan-admission-test-smoke self-host-domain-runtime-assignment-test-smoke self-host-domain-runtime-zone-sync-test-smoke self-host-mir-cfg-graph-query-test-smoke self-host-mir-program-routine-index-owner-test-smoke self-host-json-bounded-string-test-smoke self-host-codegen-type-env-preseal-epoch-test-smoke self-host-expression-graph-identity-prefix-test-smoke self-host-routine-append-copy-test-smoke self-host-compiler-internal-caller-provenance-test-smoke self-host-mir-json-instruction-writer-parity-test-smoke
 
 match-binding-type-fact-test-smoke: $(PGY)
 	PGY_BIN="$(abspath $(PGY))" "$(BASH)" tests/ir/match_binding_type_fact_smoke.sh

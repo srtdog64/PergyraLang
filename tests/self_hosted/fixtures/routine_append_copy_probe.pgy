@@ -1,11 +1,9 @@
-// The actual append owner copies evidence before the actual lifetime owner
-// retires the source routine's backings. No copy/drop policy is reproduced.
-import "../../../src/self_hosted/mir/routine_build_storage_lifetime_owner.pgy";
+// Appending a routine copies its rows: the target has its own backings.
 import "../../../src/self_hosted/mir/routine_cfg_append_owner.pgy";
 import "../../../src/self_hosted/mir/intent_instruction_append_owner.pgy";
 import "../../../src/self_hosted/mir/routine_source_statement_attachment_owner.pgy";
 
-func RoutineBuildCopyRetireProbeSource() -> SelfMirRoutineBuild
+func RoutineAppendCopyProbeSource() -> SelfMirRoutineBuild
 {
     var build: SelfMirRoutineBuild = SelfMirRoutineBuildEmpty();
     let uses: Array<String> = [];
@@ -20,9 +18,8 @@ func RoutineBuildCopyRetireProbeSource() -> SelfMirRoutineBuild
 
 func Main() -> Void
 {
-    let source: SelfMirRoutineBuild = RoutineBuildCopyRetireProbeSource();
+    let source: SelfMirRoutineBuild = RoutineAppendCopyProbeSource();
     let target: SelfMirCfgRows = SelfMirAppendCfg(SelfMirCfgRowsEmpty(), source.cfg);
-    SelfMirRoutineBuildStorageRetireAfterLastConsumer(source);
     if ArrayLength(target.blocks.intent_roles) != 1 ||
         target.blocks.intent_roles[0] != "entry" ||
         ArrayLength(target.instructions.binding_source_syntax_ids) != 1 ||
@@ -30,7 +27,7 @@ func Main() -> Void
         ArrayLength(target.local_refs.source_statement_syntax_ids) != 1 ||
         target.local_refs.source_statement_syntax_ids[0] != 809
     {
-        Die("copied routine evidence did not survive source retirement");
+        Die("appended routine evidence differs from its source");
     }
-    Log("routine-build-copy-retire-ready");
+    Log("routine-append-copy-ready");
 }

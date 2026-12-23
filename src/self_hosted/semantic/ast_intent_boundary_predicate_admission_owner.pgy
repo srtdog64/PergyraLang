@@ -53,7 +53,6 @@ func SemanticAstIntentBoundaryPredicateAdmission(
                 !SemanticAstIntentExpressionSeedEnvironment(artifact,
                     analysis.signatures, analysis.intent_signatures,
                     analysis.intent_transitions, intent_node, node_id, names, types, modes, no_enum_values) {
-                SemanticAstExpressionEnvironmentClear(names, types, modes);
                 return SemanticAstBodyVerdictError("ast_artifact_invalid",
                     SemanticError1("ast_artifact_invalid", "owner", "IntentPredicateEnvironment"), node_id);
             }
@@ -72,7 +71,6 @@ func SemanticAstIntentBoundaryPredicateAdmission(
                 let diagnostic_message: String = Concat(
                     "", expression.diagnostic_message
                 );
-                SemanticAstExpressionEnvironmentClear(names, types, modes);
                 return SemanticAstBodyVerdictError(
                     diagnostic_code, diagnostic_message, node_id
                 );
@@ -81,12 +79,10 @@ func SemanticAstIntentBoundaryPredicateAdmission(
                 let actual_type: String = Concat(
                     "", expression.inferred_type_name
                 );
-                SemanticAstExpressionEnvironmentClear(names, types, modes);
                 return SemanticAstBodyVerdictError("condition_not_bool",
                     SemanticError2("condition_not_bool", "expected", "Bool",
                         "actual", actual_type), node_id);
             }
-            SemanticAstExpressionEnvironmentClear(names, types, modes);
         }
         row = row + 1;
     }

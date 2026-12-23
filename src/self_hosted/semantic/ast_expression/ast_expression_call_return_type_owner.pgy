@@ -206,7 +206,6 @@ func SemanticAstAnalysisResolveCallReturnTypes(
         }
     }
     if !candidate_ready {
-        ArrayDropOwnedStrings(call_return_types);
         return false;
     }
     // Publish only the fact family this owner produces. Reconstructing the

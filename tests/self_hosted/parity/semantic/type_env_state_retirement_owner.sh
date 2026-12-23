@@ -19,7 +19,6 @@ POSITIVES=("$F/type_env_state_retirement_frontier_probe.pgy|TYPE ENV STATE RETIR
     "$C/owned_string_join_actual_positive.pgy|OWNED STRING JOIN PASS")
 NEGATIVES=("$F/type_env_state_repeated_retirement_negative.pgy"
     "$F/type_env_state_alias_retirement_negative.pgy"
-    "$F/type_env_state_borrowed_input_negative.pgy"
     "$C/owned_string_join_alias_negative.pgy"
     "$C/owned_string_join_retained_result_negative.pgy"
     "$C/owned_string_literal_transfer_aliased_result_negative.pgy"
@@ -71,4 +70,4 @@ done
 sha256sum --quiet -c "$B/input.sha256"
 sha256sum --quiet -c "$B/import.sha256"
 sha256sum "$B"/*.exe >"$B/binaries.sha256"
-echo "[$LABEL] C/LLVM scope/join values, identity mutations and thirteen lifetime refusals/backend PASS; evidence=$B"
+echo "[$LABEL] C/LLVM scope/join values, identity mutations and twelve lifetime refusals/backend PASS; evidence=$B"

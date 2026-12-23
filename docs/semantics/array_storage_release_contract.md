@@ -52,7 +52,10 @@ This distinction does not grant owned-string element cleanup or release rights
 to a borrowed formal.
 
 `CompilerRetireArrayStorage` remains private to its exact registered compiler
-lifetime owners. Public release does not weaken that caller registry.
+lifetime owners. Public release does not weaken that caller registry. Today's
+compiler source has no such owner. The registry keeps the seven rows because
+the fixed DRV-2 input was built from a source that has them; they go when that
+input is replaced.
 
 The semantic owner admits release; C/LLVM lowering only implements that admitted
 operation. Native, source-C, and direct-MIR evidence retain their actual

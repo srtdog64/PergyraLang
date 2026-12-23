@@ -54,13 +54,6 @@ func SemanticAstCollectionMemberMoveUsePublish(
             SemanticAstCollectionMemberNestedReadAdmit(nested_nodes, nested_roots, nested_lend_sources, nested_lend_targets,
                 unproved_read_roots, nested_blocked, readable_members);
     }
-    ArrayDrop(read_sources);
-    ArrayDrop(read_targets);
-    ArrayDrop(nested_nodes);
-    ArrayDrop(nested_roots);
-    ArrayDrop(nested_lend_sources);
-    ArrayDrop(nested_lend_targets);
-    ArrayDrop(readonly_origins);
     return SemanticAstCollectionMemberMoveUse(found, syntax_id, node, restored, restoration_sites,
         readable_members, unproved_read_roots, read_hazards,
         element_escape_roots, direct_escape_roots, direct_escape_sites,

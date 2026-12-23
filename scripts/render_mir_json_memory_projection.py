@@ -96,7 +96,6 @@ def render() -> dict[str, str]:
     names.update({
         'CompilerArtifactWrite': 'JsonProjectionAppend',
         'JsonStringLiteralWriteFile': 'JsonStringLiteralAppend',
-        'JsonOwnedFragmentWriteFile': 'JsonOwnedFragmentAppend',
     })
     generated = {}
     for owner, rows in functions.items():
@@ -122,8 +121,6 @@ func SelfMirProgramJson(facts: SelfMirProgramFacts) -> String {
     if SelfMirProgramJsonRowsWriteMemory(facts, fragments) {
         json = StringJoin(fragments, "");
     }
-    // One cleanup exit for success and rejection; StringJoin copies bytes.
-    ArrayDropOwnedStrings(fragments);
     return json;
 }
 '''

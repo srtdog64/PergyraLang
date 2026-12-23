@@ -599,8 +599,6 @@ func GenerateCUnitFromReadySemanticFacts(
     if observe_pressure { Log("[codegen-pressure-stage] output-prefix:done"); }
     TextBuilderAppend(output, definition_block);
     if lowercase_entrypoint { TextBuilderAppend(output, HostIORuntimeCLowercaseEntrypointWrapper(uses_args, machine_startup, CompilerSymbolCLowercaseEntrypointBodyName())); }
-    let owned_definition_block: Array<String> = [definition_block];
-    ArrayDropOwnedStrings(owned_definition_block);
     let generated_c: String = TextBuilderFinish(output, output_allocator);
     if observe_pressure { Log("[codegen-pressure-stage] output:finished"); }
     AllocatorDestroy(output_allocator);

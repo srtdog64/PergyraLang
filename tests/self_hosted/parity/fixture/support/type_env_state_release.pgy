@@ -1,0 +1,11 @@
+// A routine that frees the row snapshots of a type environment state.
+import "../../../../../src/self_hosted/codegen/type_facts/type_env_state_lifetime_owner.pgy";
+
+func CodegenTypeEnvStateReleaseLocal(
+    inout state: CodegenTypeEnvState
+) -> Void {
+    let epochs: Array<String> = state.owned_epochs;
+    ArrayDropOwnedStrings(epochs);
+    state.owned_epochs = epochs;
+    state.local_rows = "";
+}

@@ -81,7 +81,7 @@ func SelfMirJsonLocalRefsWriteFile(
         if use_entry > 0 { CompilerArtifactWrite(output, ","); }
         let index: Int = rows.expr0_starts[instruction_index] + use_entry;
         CompilerArtifactWrite(output, "{\"node\":");
-        JsonOwnedFragmentWriteFile(
+        CompilerArtifactWrite(
             output, ToString(rows.expr0_nodes[index])
         );
         CompilerArtifactWrite(output, ",\"ref\":");
@@ -101,7 +101,7 @@ func SelfMirJsonLocalRefsWriteFile(
             if use_entry > 0 { CompilerArtifactWrite(output, ","); }
             let index: Int = rows.expr1_starts[instruction_index] + use_entry;
             CompilerArtifactWrite(output, "{\"node\":");
-            JsonOwnedFragmentWriteFile(
+            CompilerArtifactWrite(
                 output, ToString(rows.expr1_nodes[index])
             );
             CompilerArtifactWrite(output, ",\"ref\":");

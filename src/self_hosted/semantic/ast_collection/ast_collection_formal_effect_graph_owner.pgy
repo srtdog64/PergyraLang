@@ -141,8 +141,4 @@ func SemanticAstCollectionFormalEffectResolveAcyclic(
         }
         cursor = cursor + 1;
     }
-    ArrayDrop(remaining);
-    ArrayDrop(values); ArrayDrop(known); ArrayDrop(aggregate_mutations);
-    ArrayDrop(aggregate_shallow); ArrayDrop(aggregate_reads);
-    ArrayDrop(aggregate_opaque); ArrayDrop(aggregate_unproved); ArrayDrop(queue);
 }

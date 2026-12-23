@@ -22,7 +22,6 @@ func SemanticAstMapPayloadBackingForNode(
         let source: Int = SemanticAstMapPayloadBackingForNode(artifact, signatures, constructors,
             locals, inferred_types, surfaces, assignments, function_id, syntax_id,
             member.receiver_node, extended, depth + 1);
-        ArrayDrop(extended);
         return source;
     }
     let binding: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
@@ -74,7 +73,6 @@ func SemanticAstMapPayloadBackingForNode(
             let source: Int = SemanticAstMapPayloadBackingForNode(artifact, signatures, constructors,
                 locals, inferred_types, surfaces, assignments, function_id, syntax_id,
                 call.argument_nodes[ordinal], remaining, depth + 1);
-            ArrayDrop(remaining);
             return source;
         }
         ordinal = ordinal + 1;

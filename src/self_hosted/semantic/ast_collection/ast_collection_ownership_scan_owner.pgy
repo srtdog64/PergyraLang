@@ -146,7 +146,6 @@ func SemanticAstCollectionOwnershipScanIntoVerdict(
                 let step: SemanticAstCollectionLifetimeEventStep = SemanticAstCollectionLifetimeEventStepFromGraph(
                     surfaces.expression_graph, entry, prefix);
                 if !step.ok {
-                    ArrayDrop(pending); ArrayDrop(prefixes);
                     verdict = SemanticAstCollectionOwnershipVerdictError("ast_artifact_invalid",
                         SemanticError1("ast_artifact_invalid", "owner", "collection_lifetime_event_order"),
                         surfaces.node_ids[root_slot / 3], root); return;
@@ -160,7 +159,6 @@ func SemanticAstCollectionOwnershipScanIntoVerdict(
                 let indexed_string_use: SemanticAstCollectionOwnershipVerdict = SemanticAstIndexedStringBorrowUseAtEvent(
                     artifact, locals, initializer_types.inferred_type_names, surfaces, assignments, indexed_string_borrows, root_slot, node);
                 if !indexed_string_use.ok {
-                    ArrayDrop(pending); ArrayDrop(prefixes);
                     verdict = indexed_string_use; return;
                 }
                 let owned_element_use: SemanticAstCollectionOwnershipVerdict =
@@ -174,7 +172,6 @@ func SemanticAstCollectionOwnershipScanIntoVerdict(
                         compiler_clone_expression_node_ids, list_releases, indexed_string_borrows.list_released_loops,
                         root_slot, node);
                 if !owned_element_use.ok {
-                    ArrayDrop(pending); ArrayDrop(prefixes);
                     verdict = owned_element_use; return;
                 }
                 let aggregate_source_use:
@@ -187,7 +184,6 @@ func SemanticAstCollectionOwnershipScanIntoVerdict(
                         constructor_inputs_readiness,
                         aggregate_release_plan);
                 if !aggregate_source_use.ok {
-                    ArrayDrop(pending); ArrayDrop(prefixes);
                     verdict = aggregate_source_use; return;
                 }
                 let kind: Option<Int> = SemanticExpressionGraphNodeKind(surfaces.expression_graph, node);
@@ -196,7 +192,6 @@ func SemanticAstCollectionOwnershipScanIntoVerdict(
                         artifact, signatures, locals, initializer_types.inferred_type_names, surfaces,
                         definitions, call_effects, current_definitions, retired_arguments, root_slot, node);
                     if exact_use.found {
-                        ArrayDrop(pending); ArrayDrop(prefixes);
                         verdict = SemanticAstCollectionOwnershipVerdictError(exact_use.diagnostic_code,
                             SemanticError2(exact_use.diagnostic_code, "boundary", exact_use.boundary, "type", "Array<String>"),
                             exact_use.syntax_node_id, exact_use.expression_node_id); return;
@@ -206,7 +201,6 @@ func SemanticAstCollectionOwnershipScanIntoVerdict(
                         AstExpressionNodeArrayElement() &&
                     !SemanticAstOwnedStringLiteralTransferObserveElement(
                         node, literal_transfers) {
-                    ArrayDrop(pending); ArrayDrop(prefixes);
                     verdict = SemanticAstCollectionOwnershipVerdictError(
                         "borrow_boundary_escape",
                         SemanticError2("borrow_boundary_escape", "boundary",
@@ -223,14 +217,12 @@ func SemanticAstCollectionOwnershipScanIntoVerdict(
                             literal_transfers,
                             root_slot / 3, root_slot % 3, edge);
                     if !scalar_transfer_verdict.ok {
-                        ArrayDrop(pending); ArrayDrop(prefixes);
                         verdict = scalar_transfer_verdict; return;
                     }
                     let exact_use: SemanticAstCollectionOwnedArgumentUse = SemanticAstCollectionOwnedArgumentUseAtEvent(
                         artifact, signatures, locals, initializer_types.inferred_type_names, surfaces,
                         definitions, call_effects, current_definitions, retired_arguments, root_slot, node);
                     if exact_use.found {
-                        ArrayDrop(pending); ArrayDrop(prefixes);
                         verdict = SemanticAstCollectionOwnershipVerdictError(exact_use.diagnostic_code,
                             SemanticError2(exact_use.diagnostic_code, "boundary", exact_use.boundary, "type", "Array<String>"),
                             exact_use.syntax_node_id, exact_use.expression_node_id); return;
@@ -247,7 +239,6 @@ func SemanticAstCollectionOwnershipScanIntoVerdict(
                         surfaces.function_node_ids[root_slot / 3], surfaces.node_ids[root_slot / 3], edge, focus_recovery,
                         formal_effects, surfaces.expression_graph.roots[root_slot], compiler_clone_expression_node_ids);
                     if exclusive_boundary != "" {
-                        ArrayDrop(pending); ArrayDrop(prefixes);
                         verdict = SemanticAstCollectionExclusiveArgumentRefusal(
                             surfaces, exclusive_boundary, surfaces.node_ids[root_slot / 3], edge); return;
                     }
@@ -274,7 +265,6 @@ func SemanticAstCollectionOwnershipScanIntoVerdict(
                         current_definitions, retained_definitions,
                         compiler_clone_expression_node_ids, call_handoff);
                     if !argument_verdict.ok {
-                        ArrayDrop(pending); ArrayDrop(prefixes);
                         verdict = argument_verdict; return;
                     }
                     if exact_use.retirement_source > 0 {
@@ -291,7 +281,6 @@ func SemanticAstCollectionOwnershipScanIntoVerdict(
                             formal_effects.borrowed_text_formals, mutating_formals,
                             indexed_string_borrows, root_slot, step.completed_call, node);
                     if !map_payload_event.ok {
-                        ArrayDrop(pending); ArrayDrop(prefixes);
                         verdict = map_payload_event; return;
                     }
                     let aggregate_reservation:
@@ -303,7 +292,6 @@ func SemanticAstCollectionOwnershipScanIntoVerdict(
                             dispositions, origins, transition_states,
                             aggregate_release_plan);
                     if !aggregate_reservation.ok {
-                        ArrayDrop(pending); ArrayDrop(prefixes);
                         verdict = aggregate_reservation; return;
                     }
                     let aggregate_owned_push_leaf:
@@ -318,7 +306,6 @@ func SemanticAstCollectionOwnershipScanIntoVerdict(
                             ownership, dispositions, origins,
                             transition_states);
                     if !aggregate_owned_push_leaf.ok {
-                        ArrayDrop(pending); ArrayDrop(prefixes);
                         verdict = aggregate_owned_push_leaf; return;
                     }
                     let completed: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, node);
@@ -336,31 +323,29 @@ func SemanticAstCollectionOwnershipScanIntoVerdict(
                         ownership, dispositions, origins, transition_states,
                         receipts);
                     if !builtin_transition.ok {
-                        ArrayDrop(pending); ArrayDrop(prefixes);
                         verdict = builtin_transition; return;
                     }
                     let released: SemanticAstCollectionOwnershipVerdict = SemanticAstIndexedStringBorrowReleaseAtCallCompletion(
                         artifact, signatures, locals, initializer_types.inferred_type_names, surfaces, assignments,
                         definitions, storage, current_definitions, element_requirements, list_releases.freeing_formals, compiler_clone_expression_node_ids,
                         indexed_string_borrows, root_slot, step.completed_call, node);
-                    if !released.ok { ArrayDrop(pending); ArrayDrop(prefixes); verdict = released; return; }
+                    if !released.ok { verdict = released; return; }
                     let list_released: SemanticAstCollectionOwnershipVerdict = SemanticAstIndexedStringBorrowReleaseListElement(
                         artifact, locals, initializer_types.inferred_type_names, surfaces, assignments,
                         indexed_string_borrows, root_slot, step.completed_call, node);
-                    if !list_released.ok { ArrayDrop(pending); ArrayDrop(prefixes); verdict = list_released; return; }
+                    if !list_released.ok { verdict = list_released; return; }
                     let loop_use: SemanticAstCollectionOwnershipVerdict = SemanticAstMapStringPayloadLoopUseAtMutation(
                         artifact, locals, initializer_types.inferred_type_names, surfaces,
                         indexed_string_borrows, root_slot, node);
-                    if !loop_use.ok { ArrayDrop(pending); ArrayDrop(prefixes); verdict = loop_use; return; }
+                    if !loop_use.ok { verdict = loop_use; return; }
                 }
                 if entry < 0 {
                     let completed_value: SemanticAstCollectionOwnershipVerdict = SemanticAstMapStringPayloadAtValueCompletion(
                         artifact, locals, initializer_types.inferred_type_names, surfaces, assignments, definitions, storage,
                         current_definitions, indexed_string_borrows, root_slot, 0 - entry - 1);
-                    if !completed_value.ok { ArrayDrop(pending); ArrayDrop(prefixes); verdict = completed_value; return; }
+                    if !completed_value.ok { verdict = completed_value; return; }
                 }
             }
-            ArrayDrop(pending); ArrayDrop(prefixes);
             let definition_use: SemanticAstCollectionOwnedArgumentUse = SemanticAstCollectionOwnedArgumentDefinitionAtSlot(
                 artifact, signatures, locals, surfaces, definitions, call_effects, statements, assignments, root_slot, root);
             if definition_use.found {

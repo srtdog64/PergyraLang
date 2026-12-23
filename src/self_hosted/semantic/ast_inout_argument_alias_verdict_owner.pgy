@@ -113,7 +113,6 @@ func SemanticAstInoutArgumentRefusalFor(
             graph, argument_node_id);
         if IsSome(mode) && UnwrapOption(mode) == 1 && IsSome(place) &&
             !SemanticExpressionPlaceKindDirectBinding(UnwrapOption(place)) {
-            ArrayDrop(binding_ids); ArrayDrop(binding_indices); ArrayDrop(binding_modes);
             return SemanticAstInoutArgumentRefusal(true,
                 "inout_argument_not_variable", SemanticError3(
                     "inout_argument_not_variable", "callee", callee,
@@ -122,7 +121,6 @@ func SemanticAstInoutArgumentRefusalFor(
                 ));
         }
         if !IsSome(mode) || !IsSome(place) {
-            ArrayDrop(binding_ids); ArrayDrop(binding_indices); ArrayDrop(binding_modes);
             return SemanticAstInoutArgumentRefusal(true, "ast_artifact_invalid",
                 SemanticError1("ast_artifact_invalid", "owner", "inout_argument_place"));
         }
@@ -150,7 +148,6 @@ func SemanticAstInoutArgumentRefusalFor(
                             artifact.arena, binding_id);
                         if !IsSome(write_mode) || (UnwrapOption(write_mode) == 0 &&
                             !SemanticAstNominalIdentityHostType(constructors, local_identity.type_name)) {
-                            ArrayDrop(binding_ids); ArrayDrop(binding_indices); ArrayDrop(binding_modes);
                             if !IsSome(write_mode) {
                                 return SemanticAstInoutArgumentRefusal(true, "ast_artifact_invalid",
                                     SemanticError1("ast_artifact_invalid", "owner", "LocalBindingWriteMode"));
@@ -165,7 +162,6 @@ func SemanticAstInoutArgumentRefusalFor(
             let display_binding: Option<String> = SemanticExpressionGraphNodeText(graph, argument_node_id);
             if binding_id < 0 || !IsSome(display_binding) ||
                 (UnwrapOption(mode) == 1 && (source_mode == 3 || UnwrapOption(place) == SemanticExpressionPlaceReadonlyRefBinding())) {
-                ArrayDrop(binding_ids); ArrayDrop(binding_indices); ArrayDrop(binding_modes);
                 return SemanticAstInoutArgumentRefusal(true, "inout_argument_not_variable",
                     SemanticError2("inout_argument_not_variable", "callee", callee, "reason", "readonly_or_missing_binding_identity"));
             }
@@ -173,7 +169,6 @@ func SemanticAstInoutArgumentRefusalFor(
             while seen < ArrayLength(binding_ids) {
                 if binding_ids[seen] == binding_id && binding_indices[seen] == binding_index &&
                     (UnwrapOption(mode) == 1 || binding_modes[seen] == 1) {
-                    ArrayDrop(binding_ids); ArrayDrop(binding_indices); ArrayDrop(binding_modes);
                     return SemanticAstInoutArgumentRefusal(true,
                         "inout_argument_alias", SemanticError3(
                             "inout_argument_alias", "callee", callee,
@@ -189,6 +184,5 @@ func SemanticAstInoutArgumentRefusalFor(
         }
         argument_index = argument_index + 1;
     }
-    ArrayDrop(binding_ids); ArrayDrop(binding_indices); ArrayDrop(binding_modes);
     return SemanticAstInoutArgumentRefusal(false, "", "");
 }

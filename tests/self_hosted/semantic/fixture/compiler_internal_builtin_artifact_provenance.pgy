@@ -22,7 +22,7 @@ func Main() -> Void with caps io_read {
         Exit(1);
     }
 
-    let owner_path: String = "src/self_hosted/mir/routine_build_storage_lifetime_owner.pgy";
+    let owner_path: String = "tests/self_hosted/semantic/fixture/retired_owner/src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_borrow_storage_lifetime_owner.pgy";
     let owner_artifact: AstTreeArtifact = ParseRootProgramArtifact(owner_path);
     let owner_analysis: SemanticAstArtifactAnalysis =
         SemanticAstArtifactAnalyzeTyped(owner_artifact, false);
@@ -37,7 +37,7 @@ func Main() -> Void with caps io_read {
             owner_analysis.signatures, index
         );
         if IsSome(name) && UnwrapOption(name) ==
-            "SelfMirRoutineBuildStorageRetireAfterLastConsumer" {
+            "SemanticAstIndexedStringBorrowSourceStorageRetire" {
             let module_path: Option<String> = SemanticAstFunctionModulePathAt(
                 owner_analysis.signatures, index
             );

@@ -16,7 +16,7 @@ import "../../mir_lower/expression_graph_fact_owner.pgy";
 import "../../mir_lower/assignment_binding_mode_fact_owner.pgy";
 import "../../mir_lower/generic_specialization_fact_owner.pgy";
 import "../../mir/artifact_lower_owner.pgy";
-import "../../mir/body_type_bundle_storage_lifetime_owner.pgy";
+import "../../semantic/ast_body_type_bundle_owner.pgy";
 import "../../mir/program_json_artifact_writer_owner.pgy";
 import "../../mir/program_json_memory_projection.pgy";
 import "../machine_layer_declaration_consumer.pgy";
@@ -138,10 +138,6 @@ func DriverRung2MirProjectionFromVerifiedFactsObserved(
         verified.body_types.loop_flow_flags,
         machine_declaration, observe_pressure, verify_reuse
     );
-    // MIR rows have consumed these carriers. Retire only their backing arrays;
-    // String payloads remain shared with the projected facts.
-    let terminal_body_types: SemanticAstBodyTypeBundle = verified.body_types;
-    SelfMirBodyTypeBundleStorageRetireAfterProgramFacts(terminal_body_types);
     SelfMirArtifactPressureStage(observe_pressure, "canonical-ids:start");
     mir_facts = SelfMirCanonicalInstructionIds(mir_facts);
     SelfMirArtifactPressureStage(observe_pressure, "canonical-ids:done");

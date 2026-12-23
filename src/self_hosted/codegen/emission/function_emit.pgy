@@ -1,5 +1,4 @@
 import "../text/text_owner.pgy";
-import "../text/owned_string_join_owner.pgy";
 import "../input/ast_arena_codegen_view_owner.pgy";
 import "../input/semantic_signature_codegen_view_owner.pgy";
 import "../input/generic_specialization_codegen_view_owner.pgy";
@@ -265,7 +264,7 @@ func EmitFunctionWithSpecialization(count: Int, arena: AstArena,
         Die("expected Returns: line after parameters");
     }
     var env_state: CodegenTypeEnvState = CodegenTypeEnvStateOwned(
-        CodegenJoinOwnedStringFragments(function_env_rows, "")
+        StringJoin(function_env_rows, "")
     );
     let ret_type: String = CodegenGenericResolvedReturnTypeOrDie(
         signatures, signature_index, generic_actuals
@@ -341,10 +340,6 @@ func EmitFunctionWithSpecialization(count: Int, arena: AstArena,
     TextBuilderAppend(output, tail);
     let definition: String = TextBuilderFinish(output, output_allocator);
     AllocatorDestroy(output_allocator);
-    CodegenTypeEnvStateReleaseLocal(env_state);
-    // The fragments copied into the builder are fields, array rows and
-    // literal-or-fresh locals; none is a proved owned String, so none is
-    // released through a deep drop that only a text comparison would guard.
     return definition;
 }
 

@@ -209,7 +209,6 @@ func SemanticAstStringFormalBorrowOnlyFacts(
         }
         remaining = remaining - 1;
     }
-    ArrayDrop(sources); ArrayDrop(targets);
     var borrow_only: HashMap<String, Int> = MapNew();
     if changed || !readable { return borrow_only; }
     var row: Int = 0;

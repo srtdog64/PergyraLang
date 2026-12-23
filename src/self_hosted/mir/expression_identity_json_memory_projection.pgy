@@ -10,15 +10,15 @@ func SelfMirJsonExpressionIdentityWriteMemory(
         SelfMirJsonExpressionIdentityProjectionForNode(graph, node);
     if !projection.ready { return false; }
     JsonProjectionAppend(fragments, ",\"call_target_syntax_id\":");
-    JsonOwnedFragmentAppend(
+    JsonProjectionAppend(
         fragments, ToString(projection.call_target_syntax_id)
     );
     JsonProjectionAppend(fragments, ",\"runtime_call_abi_id\":");
-    JsonOwnedFragmentAppend(
+    JsonProjectionAppend(
         fragments, ToString(projection.runtime_call_abi_id)
     );
     JsonProjectionAppend(fragments, ",\"binding_syntax_id\":");
-    JsonOwnedFragmentAppend(
+    JsonProjectionAppend(
         fragments, ToString(projection.binding_syntax_id)
     );
     JsonProjectionAppend(fragments, ",\"binding_kind\":");
@@ -29,7 +29,7 @@ func SelfMirJsonExpressionIdentityWriteMemory(
     if projection.binding_ordinal < 0 {
         JsonProjectionAppend(fragments, "null");
     } else {
-        JsonOwnedFragmentAppend(
+        JsonProjectionAppend(
             fragments, ToString(projection.binding_ordinal)
         );
     }

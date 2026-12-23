@@ -53,13 +53,13 @@ func SelfMirJsonExpressionGraphWriteFile(
     let start: Int = rows.node_starts[instruction_index];
     let count: Int = rows.node_counts[instruction_index];
     CompilerArtifactWrite(output, "{\"root\":");
-    JsonOwnedFragmentWriteFile(
+    CompilerArtifactWrite(
         output, ToString(rows.roots[instruction_index] - start)
     );
     let digest: Int = SelfMirExpressionGraphDigest(rows, graph, instruction_index);
     if digest <= 0 { return false; }
     CompilerArtifactWrite(output, ",\"digest\":");
-    JsonOwnedFragmentWriteFile(output, ToString(digest));
+    CompilerArtifactWrite(output, ToString(digest));
     CompilerArtifactWrite(output, ",\"nodes\":[");
     var i: Int = 0;
     while i < count {
@@ -124,11 +124,11 @@ func SelfMirJsonExpressionGraphWriteFile(
         if arity == 0 {
             CompilerArtifactWrite(output, "null");
         } else {
-            JsonOwnedFragmentWriteFile(output, ToString(left));
+            CompilerArtifactWrite(output, ToString(left));
         }
         CompilerArtifactWrite(output, ",\"right\":");
         if arity == 2 {
-            JsonOwnedFragmentWriteFile(output, ToString(right));
+            CompilerArtifactWrite(output, ToString(right));
         } else {
             CompilerArtifactWrite(output, "null");
         }
@@ -278,7 +278,7 @@ func SelfMirJsonLaneSitesWriteFile(
     var first: Bool = true;
     while at < ArrayLength(sites) && sites[at] < end {
         if !first { CompilerArtifactWrite(output, ","); }
-        JsonOwnedFragmentWriteFile(output, ToString(sites[at] - start));
+        CompilerArtifactWrite(output, ToString(sites[at] - start));
         first = false;
         at = at + 1;
     }
@@ -330,7 +330,7 @@ func SelfMirJsonInstructionWriteFile(
         );
 
     CompilerArtifactWrite(output, "{\"id\":");
-    JsonOwnedFragmentWriteFile(
+    CompilerArtifactWrite(
         output, ToString(rows.ids[instruction_index])
     );
     CompilerArtifactWrite(output, ",\"kind\":");
@@ -447,7 +447,7 @@ func SelfMirJsonInstructionWriteFile(
     CompilerArtifactWrite(output, "]");
     if rows.binding_source_syntax_ids[instruction_index] > 0 {
         CompilerArtifactWrite(output, ",\"binding_source_syntax_id\":");
-        JsonOwnedFragmentWriteFile(output, ToString(rows.binding_source_syntax_ids[instruction_index]));
+        CompilerArtifactWrite(output, ToString(rows.binding_source_syntax_ids[instruction_index]));
     }
     if !SelfMirJsonLaneSitesWriteFile(facts.region_sites, rows.expr0_graphs,
             instruction_index, "expr0_region_sites", output) ||

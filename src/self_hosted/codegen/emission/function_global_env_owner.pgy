@@ -61,9 +61,6 @@ func BuildFunctionEnv(
         TextBuilderAppend(output, "|");
         builtin_index = builtin_index + 1;
     }
-    ArrayDropOwnedStrings(builtin_names);
-    ArrayDropOwnedStrings(builtin_returns);
-    ArrayDropOwnedStrings(builtin_params);
     TextBuilderAppend(output, "AllocatorResult=call:");
     TextBuilderAppend(output, TextBuilderRuntimeCAllocatorResultFn());
     TextBuilderAppend(output, "|AllocatorDestroy=call:");
@@ -162,7 +159,6 @@ func BuildFunctionEnv(
         }
         i = i + 1;
     }
-    ArrayDropOwnedStrings(c_names);
     i = 0;
     while i < CodegenGenericSpecializationCount(specializations) {
         let signature_index: Int = specializations.signature_indexes[i];

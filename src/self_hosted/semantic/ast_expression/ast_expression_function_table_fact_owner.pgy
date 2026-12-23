@@ -41,20 +41,3 @@ func SemanticAstUnqualifiedEnumVariantMayOwnCallableRow(
     return existing_index < 0;
 }
 
-// Release after the actual initializer, MIR-JSON or source-C intent/codegen
-// consumer has materialized its facts. Body analysis alone is not the last
-// consumer; Ready proves row shape, not authority to release String elements.
-func SemanticAstExpressionFunctionTableFactsRelease(
-    inout facts: SemanticAstExpressionFunctionTableFacts
-) -> Void {
-    let names: Array<String> = facts.names;
-    let returns: Array<String> = facts.returns;
-    let params: Array<String> = facts.params;
-    ArrayDropOwnedStrings(names);
-    ArrayDropOwnedStrings(returns);
-    ArrayDropOwnedStrings(params);
-    facts.names = names;
-    facts.returns = returns;
-    facts.params = params;
-    facts.ok = false;
-}

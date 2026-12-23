@@ -74,6 +74,5 @@ func SemanticAstSignatureCanonicalNameIndexReady(
         row = row + 1;
     }
     valid = valid && unique == MapSize(first_rows);
-    ArrayDrop(seen);
     return valid;
 }

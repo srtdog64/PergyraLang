@@ -299,8 +299,6 @@ func SemanticExpressionGraphGenericCallFactCaptureFromResolvedTarget(
                 0, ArrayLength(binding_actual_type_names)),
             bindings.Slice(0, ArrayLength(bindings))
         );
-    ArrayDropOwnedStrings(bindings);
-    ArrayDropOwnedStrings(binding_actual_type_names);
     var output: SemanticExpressionGraphGenericCallFact =
         SemanticExpressionGraphGenericCallNotApplicable();
     if input_failure.applies {
@@ -377,7 +375,6 @@ func SemanticExpressionGraphGenericCallFactCaptureFromResolvedTarget(
             }
         }
     }
-    ArrayDropOwnedStrings(resolved_bindings);
     return output;
 }
 

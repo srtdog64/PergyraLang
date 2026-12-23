@@ -106,7 +106,6 @@ func SemanticAstFunctionSignatureFactsFromArtifact(
     var generic_starts: Array<Int> = [];
     var generic_counts: Array<Int> = [];
     var generic_names: Array<String> = [];
-    var generic_default_type_names: Array<String> = [];
     var generic_constraint_type_names: Array<String> = [];
     var param_starts: Array<Int> = [];
     var param_counts: Array<Int> = [];
@@ -377,17 +376,12 @@ func SemanticAstFunctionSignatureFactsFromArtifact(
                     generic_names, generic_rows.names[generic_row]
                 );
                 ArrayPushOwnedString(
-                    generic_default_type_names,
-                    generic_rows.default_type_names[generic_row]
-                );
-                ArrayPushOwnedString(
                     generic_constraint_type_names,
                     generic_rows.constraint_type_names[generic_row]
                 );
                 generic_row = generic_row + 1;
             }
         }
-        SemanticAstGenericParameterFactRowsDrop(generic_rows);
         if !generic_rows_ok { continue; }
         ArrayPush(function_node_ids, node_id);
         ArrayPush(module_paths, module_path);
@@ -436,7 +430,6 @@ func SemanticAstFunctionSignatureFactsFromArtifact(
     }
     let entrypoint: SemanticAstEntrypointSelectionFact =
         SemanticAstEntrypointSelectionFinish(entrypoint_accumulator);
-    ArrayDropOwnedStrings(generic_default_type_names);
     var canonical_first_rows: HashMap<String, Int> = MapNew(); var canonical_row_counts: HashMap<String, Int> = MapNew();
     SemanticAstSignatureCanonicalNameIndexFill(owner_names, names, canonical_first_rows, canonical_row_counts);
     return SemanticAstFunctionSignatureFacts(

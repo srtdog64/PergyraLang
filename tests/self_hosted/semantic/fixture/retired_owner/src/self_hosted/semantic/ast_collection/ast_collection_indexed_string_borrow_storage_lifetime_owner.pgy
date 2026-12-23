@@ -1,6 +1,6 @@
-// Exact last-consumer boundary for indexed-String borrow analysis scratch.
-// The caller first replaces the record fields, so these named arrays are the
-// only remaining descriptors when compiler-internal storage retirement runs.
+// The compiler source no longer retires storage by hand, but the fixed DRV-2
+// input does. This module keeps one registered owner for the tests: the
+// registry matches its path from src/self_hosted on.
 
 func SemanticAstIndexedStringBorrowInvalidationStorageRetire(
     own values: Array<Bool>

@@ -180,7 +180,6 @@ func SemanticAstStatementTypeFactsFromAdmittedArtifact(
             environment_fact = "environment_row_count";
         }
         if environment_fact != "" {
-            SemanticAstExpressionEnvironmentClear(names, types, modes);
             return SemanticAstStatementTypeStructuralError(
                 artifact, environment_fact
             );
@@ -202,7 +201,6 @@ func SemanticAstStatementTypeFactsFromAdmittedArtifact(
                     AstExpressionLaneAtom()
                 );
             if !IsSome(graph_root) {
-                SemanticAstExpressionEnvironmentClear(names, types, modes);
                 return SemanticAstStatementTypeStructuralError(
                     artifact, "expression_graph"
                 );
@@ -264,7 +262,6 @@ func SemanticAstStatementTypeFactsFromAdmittedArtifact(
             let target_root: Option<Int> = SemanticAstExpressionGraphRootForNode(
                 expression_surfaces, statements.node_ids[i], AstExpressionLaneAtom());
             if !IsSome(target_root) {
-                SemanticAstExpressionEnvironmentClear(names, types, modes);
                 return SemanticAstStatementTypeStructuralError(artifact, "array_target_graph");
             }
             var mutation: SemanticExpressionGraphCollectionMutationFact =
@@ -323,7 +320,6 @@ func SemanticAstStatementTypeFactsFromAdmittedArtifact(
                         AstExpressionLaneValue()
                     );
                 if !IsSome(index_root) {
-                    SemanticAstExpressionEnvironmentClear(names, types, modes);
                     return SemanticAstStatementTypeStructuralError(
                         artifact, "array_set_index_graph"
                     );
@@ -370,7 +366,6 @@ func SemanticAstStatementTypeFactsFromAdmittedArtifact(
                         value_lane
                     );
                 if !IsSome(value_root) {
-                    SemanticAstExpressionEnvironmentClear(names, types, modes);
                     return SemanticAstStatementTypeStructuralError(
                         artifact, "collection_value_graph"
                     );
@@ -423,7 +418,6 @@ func SemanticAstStatementTypeFactsFromAdmittedArtifact(
                         AstExpressionLaneAtom()
                     );
                 if !IsSome(return_root) {
-                    SemanticAstExpressionEnvironmentClear(names, types, modes);
                     return SemanticAstStatementTypeStructuralError(
                         artifact, "return_expression_graph"
                     );
@@ -522,7 +516,6 @@ func SemanticAstStatementTypeFactsFromAdmittedArtifact(
         ArrayPush(verified, row_verified);
         ArrayPush(diagnostic_codes, row_code);
         ArrayPush(diagnostic_messages, row_message);
-        SemanticAstExpressionEnvironmentClear(names, types, modes);
         i = i + 1;
     }
     let contract: SemanticAstDeclarationContractVerdict =

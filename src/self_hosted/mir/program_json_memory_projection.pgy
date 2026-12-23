@@ -13,11 +13,11 @@ func SelfMirJsonBlockWriteMemory(
 ) -> Bool {
     let blocks: SelfMirBlockRows = facts.cfg.blocks;
     JsonProjectionAppend(fragments, "{");
-    JsonOwnedFragmentAppend(fragments, JsonEmitFieldNumber(
+    JsonProjectionAppend(fragments, JsonEmitFieldNumber(
         "id", ToString(blocks.ids[block_index])
     ));
     JsonProjectionAppend(fragments, ",");
-    JsonOwnedFragmentAppend(fragments, JsonEmitFieldBool(
+    JsonProjectionAppend(fragments, JsonEmitFieldBool(
         "reachable", blocks.reachable[block_index] == 1
     ));
     JsonProjectionAppend(fragments, ",\"instructions\":[");
@@ -34,18 +34,18 @@ func SelfMirJsonBlockWriteMemory(
     JsonProjectionAppend(fragments, "]");
     if blocks.intent_roles[block_index] != "" {
         JsonProjectionAppend(fragments, ",");
-        JsonOwnedFragmentAppend(fragments, JsonEmitFieldString(
+        JsonProjectionAppend(fragments, JsonEmitFieldString(
             "intent_block_role", blocks.intent_roles[block_index]));
     }
     if blocks.has_succ_true[block_index] == 1 {
         JsonProjectionAppend(fragments, ",");
-        JsonOwnedFragmentAppend(fragments, JsonEmitFieldNumber(
+        JsonProjectionAppend(fragments, JsonEmitFieldNumber(
             "succ_true", ToString(blocks.succ_true[block_index])
         ));
     }
     if blocks.has_succ_false[block_index] == 1 {
         JsonProjectionAppend(fragments, ",");
-        JsonOwnedFragmentAppend(fragments, JsonEmitFieldNumber(
+        JsonProjectionAppend(fragments, JsonEmitFieldNumber(
             "succ_false", ToString(blocks.succ_false[block_index])
         ));
     }
@@ -63,28 +63,28 @@ func SelfMirJsonRoutineWriteMemory(
         facts, routine_index
     );
     JsonProjectionAppend(fragments, "{");
-    JsonOwnedFragmentAppend(fragments, JsonEmitFieldString(
+    JsonProjectionAppend(fragments, JsonEmitFieldString(
         "name", rows.names[routine_index]
     ));
     JsonProjectionAppend(fragments, ",");
-    JsonOwnedFragmentAppend(fragments, JsonEmitFieldString(
+    JsonProjectionAppend(fragments, JsonEmitFieldString(
         "kind", rows.kinds[routine_index]
     ));
     JsonProjectionAppend(fragments, ",");
-    JsonOwnedFragmentAppend(fragments, JsonEmitFieldNumber(
+    JsonProjectionAppend(fragments, JsonEmitFieldNumber(
         "source_syntax_id", ToString(rows.node_ids[routine_index])
     ));
     JsonProjectionAppend(fragments, ",");
-    JsonOwnedFragmentAppend(fragments, JsonEmitFieldString(
+    JsonProjectionAppend(fragments, JsonEmitFieldString(
         "source_module_path", rows.source_module_paths[routine_index]
     ));
     JsonProjectionAppend(fragments, ",");
-    JsonOwnedFragmentAppend(fragments, JsonEmitFieldString(
+    JsonProjectionAppend(fragments, JsonEmitFieldString(
         "receiver_carriage", rows.receiver_carriages[routine_index]
     ));
     if rows.owners[routine_index] != "" {
         JsonProjectionAppend(fragments, ",");
-        JsonOwnedFragmentAppend(fragments, JsonEmitFieldString(
+        JsonProjectionAppend(fragments, JsonEmitFieldString(
             "owner", rows.owners[routine_index]
         ));
     }
@@ -105,7 +105,7 @@ func SelfMirJsonRoutineWriteMemory(
         generic_i = 0;
         while generic_i < rows.generic_counts[routine_index] {
             if generic_i > 0 { JsonProjectionAppend(fragments, ","); }
-            JsonOwnedFragmentAppend(fragments, SelfMirJsonRoutineGenericConstraint(
+            JsonProjectionAppend(fragments, SelfMirJsonRoutineGenericConstraint(
                 rows, rows.generic_starts[routine_index] + generic_i));
             generic_i = generic_i + 1;
         }
@@ -116,13 +116,13 @@ func SelfMirJsonRoutineWriteMemory(
     while param_i < rows.param_counts[routine_index] {
         if param_i > 0 { JsonProjectionAppend(fragments, ","); }
         let param_row: Int = rows.param_starts[routine_index] + param_i;
-        JsonOwnedFragmentAppend(
+        JsonProjectionAppend(
             fragments, SelfMirJsonRoutineParam(facts.declarations, rows, param_row)
         );
         param_i = param_i + 1;
     }
     JsonProjectionAppend(fragments, "],");
-    JsonOwnedFragmentAppend(fragments, JsonEmitFieldString(
+    JsonProjectionAppend(fragments, JsonEmitFieldString(
         "return", rows.return_types[routine_index]
     ));
     JsonProjectionAppend(fragments, ",\"flow_state_carried\":false");
@@ -132,7 +132,7 @@ func SelfMirJsonRoutineWriteMemory(
     let loop_rows: SelfMirLoopFlowRows = rows.loop_flows;
     let summary_count: Int = loop_rows.routine_counts[routine_index];
     JsonProjectionAppend(fragments, ",\"loop_flow_summary_count\":");
-    JsonOwnedFragmentAppend(fragments, ToString(summary_count));
+    JsonProjectionAppend(fragments, ToString(summary_count));
     JsonProjectionAppend(fragments, ",\"loop_flow_summaries\":[");
     var summary_i: Int = 0;
     while summary_i < summary_count {
@@ -143,7 +143,7 @@ func SelfMirJsonRoutineWriteMemory(
         if loop_rows.summaries.kinds[summary_row] == 1 {
             summary_kind = "for";
         }
-        JsonOwnedFragmentAppend(fragments, JsonEmitObject([
+        JsonProjectionAppend(fragments, JsonEmitObject([
             JsonEmitFieldNumber("loop_syntax_id", ToString(
                 loop_rows.summaries.loop_node_ids[summary_row]
             )),
@@ -178,12 +178,12 @@ func SelfMirJsonRoutineWriteMemory(
 
     let state_count: Int = ArrayLength(loop_rows.states.stable_indices);
     JsonProjectionAppend(fragments, "],\"loop_flow_state_count\":");
-    JsonOwnedFragmentAppend(fragments, ToString(state_count));
+    JsonProjectionAppend(fragments, ToString(state_count));
     JsonProjectionAppend(fragments, ",\"loop_flow_states\":[");
     var state_i: Int = 0;
     while state_i < state_count {
         if state_i > 0 { JsonProjectionAppend(fragments, ","); }
-        JsonOwnedFragmentAppend(fragments, JsonEmitObject([
+        JsonProjectionAppend(fragments, JsonEmitObject([
             JsonEmitFieldNumber("stable_index", ToString(
                 loop_rows.states.stable_indices[state_i]
             )),
@@ -211,14 +211,14 @@ func SelfMirJsonRoutineWriteMemory(
 
     let iteration_count: Int = rows.iteration_counts[routine_index];
     JsonProjectionAppend(fragments, "],\"iteration_type_fact_count\":");
-    JsonOwnedFragmentAppend(fragments, ToString(iteration_count));
+    JsonProjectionAppend(fragments, ToString(iteration_count));
     JsonProjectionAppend(fragments, ",\"iteration_type_facts\":[");
     var iteration_i: Int = 0;
     while iteration_i < iteration_count {
         if iteration_i > 0 { JsonProjectionAppend(fragments, ","); }
         let iteration_row: Int =
             rows.iteration_starts[routine_index] + iteration_i;
-        JsonOwnedFragmentAppend(fragments, JsonEmitObject([
+        JsonProjectionAppend(fragments, JsonEmitObject([
             JsonEmitFieldNumber(
                 "function_syntax_id", ToString(rows.node_ids[routine_index])
             ),
@@ -238,11 +238,11 @@ func SelfMirJsonRoutineWriteMemory(
     }
 
     JsonProjectionAppend(fragments, "],\"destructure_type_fact_count\":");
-    JsonOwnedFragmentAppend(fragments, ToString(
+    JsonProjectionAppend(fragments, ToString(
         rows.destructure_type_facts.routine_counts[routine_index]
     ));
     JsonProjectionAppend(fragments, ",\"destructure_type_facts\":");
-    JsonOwnedFragmentAppend(
+    JsonProjectionAppend(
         fragments, SelfMirJsonDestructureTypeFacts(rows, routine_index)
     );
     let collection_start: Int =
@@ -250,13 +250,13 @@ func SelfMirJsonRoutineWriteMemory(
     let collection_count: Int =
         rows.collection_ownership_facts.routine_counts[routine_index];
     JsonProjectionAppend(fragments, ",\"collection_ownership_fact_count\":");
-    JsonOwnedFragmentAppend(fragments, ToString(collection_count));
+    JsonProjectionAppend(fragments, ToString(collection_count));
     JsonProjectionAppend(fragments, ",\"collection_ownership_facts\":[");
     var collection_i: Int = 0;
     while collection_i < collection_count {
         if collection_i > 0 { JsonProjectionAppend(fragments, ","); }
         let collection_row: Int = collection_start + collection_i;
-        JsonOwnedFragmentAppend(fragments, JsonEmitObject([
+        JsonProjectionAppend(fragments, JsonEmitObject([
             JsonEmitFieldNumber("function_syntax_id", ToString(
                 rows.collection_ownership_facts.function_syntax_ids[
                     collection_row])),
@@ -302,7 +302,7 @@ func SelfMirJsonRoutineWriteMemory(
     while local_i < rows.local_counts[routine_index] {
         if local_i > 0 { JsonProjectionAppend(fragments, ","); }
         let local_row: Int = rows.local_starts[routine_index] + local_i;
-        JsonOwnedFragmentAppend(fragments, JsonEmitObject([
+        JsonProjectionAppend(fragments, JsonEmitObject([
             JsonEmitFieldString("name", rows.local_names[local_row]),
             JsonEmitFieldString("type", rows.local_types[local_row]),
             JsonEmitFieldNumber("binding_syntax_id", ToString(
@@ -321,7 +321,7 @@ func SelfMirProgramJsonRowsWriteMemory(
     var declaration_i: Int = 0;
     while declaration_i < ArrayLength(facts.declarations.names) {
         if declaration_i > 0 { JsonProjectionAppend(fragments, ","); }
-        JsonOwnedFragmentAppend(
+        JsonProjectionAppend(
             fragments, SelfMirJsonDeclaration(facts, declaration_i)
         );
         declaration_i = declaration_i + 1;
@@ -332,7 +332,7 @@ func SelfMirProgramJsonRowsWriteMemory(
     while specialization_i <
         SelfMirGenericSpecializationCount(facts.generic_specializations) {
         if specialization_i > 0 { JsonProjectionAppend(fragments, ","); }
-        JsonOwnedFragmentAppend(fragments, SelfMirJsonGenericSpecialization(
+        JsonProjectionAppend(fragments, SelfMirJsonGenericSpecialization(
             facts.generic_specializations, facts.routines, facts.cfg, specialization_i
         ));
         specialization_i = specialization_i + 1;
@@ -343,7 +343,7 @@ func SelfMirProgramJsonRowsWriteMemory(
     while parallel_i <
         ArrayLength(facts.parallel_captures.source_stable_ids) {
         if parallel_i > 0 { JsonProjectionAppend(fragments, ","); }
-        JsonOwnedFragmentAppend(fragments, SelfMirJsonParallelCaptureBoundary(
+        JsonProjectionAppend(fragments, SelfMirJsonParallelCaptureBoundary(
             facts.parallel_captures, parallel_i
         ));
         parallel_i = parallel_i + 1;
@@ -385,7 +385,5 @@ func SelfMirProgramJson(facts: SelfMirProgramFacts) -> String {
     if SelfMirProgramJsonRowsWriteMemory(facts, fragments) {
         json = StringJoin(fragments, "");
     }
-    // One cleanup exit for success and rejection; StringJoin copies bytes.
-    ArrayDropOwnedStrings(fragments);
     return json;
 }

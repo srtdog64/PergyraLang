@@ -49,7 +49,7 @@ func DirectMirArrayStoragePreservingParameters(ref plan: DirectMirScalarCfgGraph
     DirectMirExpressionGraphRoutineOwnersFill(plan, owners);
     var owner_graph: Int = 0;
     while owner_graph < ArrayLength(owners) {
-        if owners[owner_graph] == -2 { ArrayDrop(owners); return proved; }
+        if owners[owner_graph] == -2 { return proved; }
         owner_graph = owner_graph + 1;
     }
     var blocked: Array<Bool> = []; var walked: Array<Bool> = []; var node_parameters: Array<Int> = [];
@@ -190,6 +190,5 @@ func DirectMirArrayStoragePreservingParameters(ref plan: DirectMirScalarCfgGraph
         routine = routine + 1;
     }
     if ok { DirectMirArrayStorageReadProofsFill(plan, sources, targets, blocked, proved); }
-    ArrayDrop(owners); ArrayDrop(blocked); ArrayDrop(walked); ArrayDrop(node_parameters); ArrayDrop(sources); ArrayDrop(targets);
     return proved;
 }

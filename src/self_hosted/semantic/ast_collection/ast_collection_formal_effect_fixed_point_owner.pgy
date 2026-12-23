@@ -44,5 +44,4 @@ func SemanticAstCollectionFormalEffectFixedPoint(
             incoming_heads, next_edges, inventory, blocked, mutations,
             shallow_mutations, element_reads, sources, effects, status);
     }
-    ArrayDrop(incoming_heads); ArrayDrop(next_edges);
 }

@@ -1,5 +1,5 @@
 // A sibling argument can release the storage a literal element reads.
-import "../../../../../src/self_hosted/semantic/ast_expression/ast_expression_function_table_fact_owner.pgy";
+import "support/function_table_release.pgy";
 
 struct TableHolder {
     tables: SemanticAstExpressionFunctionTableFacts;

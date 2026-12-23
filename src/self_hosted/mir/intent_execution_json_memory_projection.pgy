@@ -8,7 +8,7 @@ func SelfMirIntentExecutionJsonWriteMemory(ref plan: MirIntentExecutionPlan, ino
     JsonProjectionAppend(fragments, ",\"intent_execution\":{\"schema\":");
     if !JsonStringLiteralAppend(fragments, plan.schema) { return false; }
     JsonProjectionAppend(fragments, ",\"plan_digest\":");
-    JsonOwnedFragmentAppend(fragments, ToString(plan.plan_digest));
+    JsonProjectionAppend(fragments, ToString(plan.plan_digest));
     JsonProjectionAppend(fragments, ",\"steps\":[");
     var row: Int = 0;
     while row < ArrayLength(plan.steps.transition_ids) {
@@ -26,13 +26,13 @@ func SelfMirIntentExecutionJsonWriteMemory(ref plan: MirIntentExecutionPlan, ino
         let end: Int = c + plan.steps.compensation_counts[row];
         while c < end {
             if c > plan.steps.compensation_starts[row] { JsonProjectionAppend(fragments, ","); }
-            JsonOwnedFragmentAppend(fragments, SelfMirIntentCompensationJson(plan.steps.compensations, c));
+            JsonProjectionAppend(fragments, SelfMirIntentCompensationJson(plan.steps.compensations, c));
             c = c + 1;
         }
         JsonProjectionAppend(fragments, "],\"where_zone_name\":");
         if !JsonStringLiteralAppend(fragments, plan.steps.where_zone_names[row]) { return false; }
         JsonProjectionAppend(fragments, ",\"where_zone_syntax_id\":");
-        JsonOwnedFragmentAppend(fragments, ToString(plan.steps.where_zone_syntax_ids[row]));
+        JsonProjectionAppend(fragments, ToString(plan.steps.where_zone_syntax_ids[row]));
         JsonProjectionAppend(fragments, "}");
         row = row + 1;
     }
@@ -40,7 +40,7 @@ func SelfMirIntentExecutionJsonWriteMemory(ref plan: MirIntentExecutionPlan, ino
     row = 0;
     while row < ArrayLength(plan.terminals.terminal_transition_ids) {
         if row > 0 { JsonProjectionAppend(fragments, ","); }
-        JsonOwnedFragmentAppend(fragments, SelfMirIntentTerminalJson(plan.terminals, row));
+        JsonProjectionAppend(fragments, SelfMirIntentTerminalJson(plan.terminals, row));
         row = row + 1;
     }
     JsonProjectionAppend(fragments, "]}");

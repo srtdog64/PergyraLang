@@ -149,7 +149,7 @@ if [[ "$STAGE" != native ]]; then
         -o "$WORK_DIR/runtime.o" >"$WORK_DIR/runtime.compile.out" 2>"$WORK_DIR/runtime.compile.err" ||
         { cat "$WORK_DIR/runtime.compile.err" >&2; fail "runtime object compilation failed; evidence=$WORK_REL"; }
     cat >"$WORK_DIR/compiler-retirement.pgy" <<'PGY'
-import "../../../src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_borrow_storage_lifetime_owner.pgy";
+import "../../../tests/self_hosted/semantic/fixture/retired_owner/src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_borrow_storage_lifetime_owner.pgy";
 
 struct DropPair { first: Array<Int>; second: Array<Int>; }
 

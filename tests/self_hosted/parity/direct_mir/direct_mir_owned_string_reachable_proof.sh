@@ -54,39 +54,9 @@ sha256sum "$FIXTURE" "$RESTRICTED_FIXTURE" "$OWNER" "$DERIVATION" "$PGY" > "$WOR
 cmp -s "$WORK_DIR/source-before.sha256" "$WORK_DIR/source-after.sha256" ||
     fail "owner/probe/launcher changed during emission"
 
-# Route generated-runtime frees through an observer and register the backings
-# of the eleven build-local Array<Int> scratch rows immediately before their real
-# drop call; a row that never grew has none. This proves distinct storage
-# reaches free exactly once without copying the owner.
-python - "$WORK_DIR/probe.c" "$WORK_DIR/probe-watched.c" <<'PY'
-import pathlib
-import sys
-
-source = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
-include_marker = "#include <stdlib.h>\n"
-if source.count(include_marker) != 1:
-    raise SystemExit("generated C lost its unique stdlib include marker")
-source = source.replace(
-    include_marker,
-    include_marker
-    + "void pgy_test_observed_free(void *ptr);\n"
-    + "void pgy_test_watch_scratch(void *ptr);\n"
-    + "#define free pgy_test_observed_free\n",
-    1,
-)
-drop = "    pgy_array_drop_Int(&rows);\n"
-if source.count(drop) != 1:
-    raise SystemExit("scratch retirement no longer has one exact Int backing drop")
-source = source.replace(
-    drop,
-    "    pgy_test_watch_scratch(rows.data);\n" + drop,
-    1,
-)
 # Observe in the same translation unit, after the real typed definitions. Do
 # not redeclare owner functions with erased pointer/value parameter types.
-source += '\n#undef free\n#include "call_counts.c"\n'
-pathlib.Path(sys.argv[2]).write_text(source, encoding="utf-8")
-PY
+{ cat "$WORK_DIR/probe.c"; printf '\n#include "call_counts.c"\n'; } >"$WORK_DIR/probe-watched.c"
 
 # Instrument actual generated-owner function entry points, never a second
 # ownership implementation. BlockHasProcessExit is called for each inspected
@@ -106,7 +76,6 @@ logical_names = (
     "DirectMirScalarProgramStringResultProvenanceFromPlan",
     "DirectMirScalarProgramBlockHasProcessExit",
     "DirectMirScalarProgramOwnedStringDefinitionExpression",
-    "DirectMirScalarProgramOwnedStringProofStorageRetire",
 )
 rows = []
 for logical_name in logical_names:
@@ -125,50 +94,20 @@ pathlib.Path(sys.argv[1]).write_text(r'''
 #include <stdio.h>
 #include <stdlib.h>
 #include "call_symbols.h"
-static uint64_t queries, terminals, definitions, retirements;
-#define SCRATCH_ROWS 11
-static void *scratch_backings[SCRATCH_ROWS];
-static uint64_t scratch_registers, scratch_frees[SCRATCH_ROWS];
-static bool scratch_invalid;
-__attribute__((no_instrument_function))
-void pgy_test_watch_scratch(void *ptr) {
-    if (ptr == NULL) return;
-    if (scratch_registers >= SCRATCH_ROWS) {
-        scratch_invalid = true;
-        return;
-    }
-    for (uint64_t i = 0; i < scratch_registers; ++i) {
-        if (scratch_backings[i] == ptr) scratch_invalid = true;
-    }
-    scratch_backings[scratch_registers++] = ptr;
-}
-__attribute__((no_instrument_function))
-void pgy_test_observed_free(void *ptr) {
-    for (uint64_t i = 0; i < scratch_registers; ++i) {
-        if (scratch_backings[i] == ptr) ++scratch_frees[i];
-    }
-    free(ptr);
-}
+static uint64_t queries, terminals, definitions;
 __attribute__((no_instrument_function))
 void __cyg_profile_func_enter(void *callee, void *caller) {
     (void)caller;
     if (callee == (void *)DirectMirScalarProgramStringResultProvenanceFromPlan) ++queries;
     if (callee == (void *)DirectMirScalarProgramBlockHasProcessExit) ++terminals;
     if (callee == (void *)DirectMirScalarProgramOwnedStringDefinitionExpression) ++definitions;
-    if (callee == (void *)DirectMirScalarProgramOwnedStringProofStorageRetire) ++retirements;
 }
 __attribute__((no_instrument_function))
 void __cyg_profile_func_exit(void *callee, void *caller) { (void)callee; (void)caller; }
 __attribute__((destructor, no_instrument_function))
 static void report_calls(void) {
-    fprintf(stderr, "owned-result-query-entries=%llu terminal-inspections=%llu local-definition-queries=%llu scratch-retire-calls=%llu scratch-backing-registers=%llu scratch-backing-frees=",
-        (unsigned long long)queries, (unsigned long long)terminals,
-        (unsigned long long)definitions, (unsigned long long)retirements,
-        (unsigned long long)scratch_registers);
-    for (int i = 0; i < SCRATCH_ROWS; ++i) {
-        fprintf(stderr, i == 0 ? "%llu" : ",%llu", (unsigned long long)scratch_frees[i]);
-    }
-    fprintf(stderr, " scratch-backing-invalid=%u\n", scratch_invalid ? 1u : 0u);
+    fprintf(stderr, "owned-result-query-entries=%llu terminal-inspections=%llu local-definition-queries=%llu\n",
+        (unsigned long long)queries, (unsigned long long)terminals, (unsigned long long)definitions);
 }
 ''', encoding="utf-8")
 PY
@@ -199,22 +138,15 @@ check_case() {
 import pathlib
 import re
 import sys
-observed = re.search(r"owned-result-query-entries=(\d+) terminal-inspections=(\d+) local-definition-queries=(\d+) scratch-retire-calls=(\d+) scratch-backing-registers=(\d+) scratch-backing-frees=([\d,]+) scratch-backing-invalid=(\d+)",
+observed = re.search(r"owned-result-query-entries=(\d+) terminal-inspections=(\d+) local-definition-queries=(\d+)",
                      pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
 if not observed or int(observed[1]) != 1:
     raise SystemExit("missing instrumentation or more than one table build")
-if int(observed[4]) != 11:
-    raise SystemExit("build-local scratch did not reach all eleven retirement boundaries")
-registers = int(observed[5])
-frees = [int(value) for value in observed[6].split(",")]
-if registers < 4 or frees != [1] * registers + [0] * (11 - registers) or int(observed[7]) != 0:
-    raise SystemExit("build-local scratch did not free its distinct backings exactly once")
 expected = int(sys.argv[2])
 if expected >= 0 and int(observed[2]) != expected:
     raise SystemExit("same reachable terminal body was re-inspected")
 print("query_entries=" + observed[1] + " terminal_inspections=" + observed[2] +
-      " local_definition_queries=" + observed[3] + " scratch_retire_calls=" + observed[4] +
-      " scratch_backing_frees=" + observed[6])
+      " local_definition_queries=" + observed[3])
 PY
     echo "[$LABEL] $stem: $expected"
 }

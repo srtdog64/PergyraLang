@@ -780,10 +780,8 @@ func ProbeInitializerEnvironmentDestructureAtomic() -> Bool {
         types[0] != "Int" || types[1] != "Int" ||
         modes[0] != "local" || modes[1] != "local" {
         Log("completed destructure syntax node was not published atomically");
-        SemanticAstExpressionEnvironmentClear(names, types, modes);
         return false;
     }
-    SemanticAstExpressionEnvironmentClear(names, types, modes);
     Log("environment-destructure=atomic");
     return true;
 }

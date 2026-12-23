@@ -9,8 +9,7 @@ func ProjectionRetainedCopy() -> String {
         Log("literal projection failed"); Exit(1);
     }
     JsonProjectionAppend(fragments, ",");
-    let empty: String = Concat("\"", "\"");
-    JsonOwnedFragmentAppend(fragments, empty);
+    JsonProjectionAppend(fragments, "\"\"");
     JsonProjectionAppend(fragments, "]");
     let result: String = StringJoin(fragments, "");
     ArrayDropOwnedStrings(fragments);

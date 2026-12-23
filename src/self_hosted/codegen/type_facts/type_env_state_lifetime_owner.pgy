@@ -1,4 +1,4 @@
-// Function-local codegen type-row ownership and last-consumer retirement.
+// Function-local codegen type rows, one snapshot per appended binding.
 
 import "type_env.pgy";
 import "../text/text_owner.pgy";
@@ -9,11 +9,10 @@ struct CodegenTypeEnvState {
 }
 
 // Each scope owns its snapshots. Views borrow the current snapshot until the
-// scope's last consumer; a Bool or String field is never retirement authority.
-func CodegenTypeEnvStateOwned(own local_rows: String) -> CodegenTypeEnvState {
-    let retired: Array<String> = [local_rows];
-    let epochs: Array<String> = Clone(retired);
-    ArrayDropOwnedStrings(retired);
+// scope's last consumer.
+func CodegenTypeEnvStateOwned(local_rows: String) -> CodegenTypeEnvState {
+    var epochs: Array<String> = [];
+    ArrayPushOwnedString(epochs, local_rows);
     var state: CodegenTypeEnvState = CodegenTypeEnvState("", epochs);
     state.local_rows = state.owned_epochs[0];
     return state;
@@ -34,23 +33,6 @@ func CodegenTypeEnvStateBindView(
     // new aggregate here would make every statement clone the global index.
     let rows: String = state.local_rows;
     view.local_scope = CodegenTypeLocalRows(rows, StringLength(rows));
-}
-
-func CodegenTypeEnvStateAppendEpoch(
-    inout epochs: Array<String>, own rows: String
-) -> Void {
-    ArrayPushOwnedString(epochs, rows);
-    let retired: Array<String> = [rows];
-    ArrayDropOwnedStrings(retired);
-}
-
-func CodegenTypeEnvStateReleaseLocal(
-    inout state: CodegenTypeEnvState
-) -> Void {
-    let epochs: Array<String> = state.owned_epochs;
-    ArrayDropOwnedStrings(epochs);
-    state.owned_epochs = epochs;
-    state.local_rows = "";
 }
 
 func CodegenTypeEnvStateAdoptAfterLastConsumer(
@@ -82,26 +64,22 @@ func CodegenTypeEnvStateAppendValueBinding(
     let rows: String = TypeEnvValueBindingRows(source_name, value_kind, c_name);
     let combined: String = Concat(rows, view.local_scope.scope_rows);
     var epochs: Array<String> = state.owned_epochs;
-    CodegenTypeEnvStateAppendEpoch(epochs, combined);
+    ArrayPushOwnedString(epochs, combined);
     state.owned_epochs = epochs;
     state.local_rows = state.owned_epochs[ArrayLength(state.owned_epochs) - 1];
-    let retired: Array<String> = [rows];
-    ArrayDropOwnedStrings(retired);
 }
 
 func CodegenTypeEnvStateAppendOwnedLocalRows(
     inout state: CodegenTypeEnvState, env: CodegenTypeEnv,
-    own rows: String
+    rows: String
 ) -> Void {
     var view: CodegenTypeEnv = env;
     CodegenTypeEnvStateBindView(view, state);
     let combined: String = Concat(rows, view.local_scope.scope_rows);
     var epochs: Array<String> = state.owned_epochs;
-    CodegenTypeEnvStateAppendEpoch(epochs, combined);
+    ArrayPushOwnedString(epochs, combined);
     state.owned_epochs = epochs;
     state.local_rows = state.owned_epochs[ArrayLength(state.owned_epochs) - 1];
-    let retired: Array<String> = [rows];
-    ArrayDropOwnedStrings(retired);
 }
 
 func CodegenTypeEnvStateAppendTypedValueBinding(
@@ -113,9 +91,7 @@ func CodegenTypeEnvStateAppendTypedValueBinding(
     );
     let combined: String = Concat(rows, state.local_rows);
     var epochs: Array<String> = state.owned_epochs;
-    CodegenTypeEnvStateAppendEpoch(epochs, combined);
+    ArrayPushOwnedString(epochs, combined);
     state.owned_epochs = epochs;
     state.local_rows = state.owned_epochs[ArrayLength(state.owned_epochs) - 1];
-    let retired: Array<String> = [rows];
-    ArrayDropOwnedStrings(retired);
 }

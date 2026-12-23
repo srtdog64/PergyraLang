@@ -38,7 +38,7 @@ rm -rf "${WORK_DIR:?}"/*
 
 INTS=SemanticAstIndexedStringBorrowSourceStorageRetire
 BOOLS=SemanticAstIndexedStringBorrowInvalidationStorageRetire
-PRELUDE="import \"../../../src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_borrow_storage_lifetime_owner.pgy\";
+PRELUDE="import \"../../../tests/self_hosted/semantic/fixture/retired_owner/src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_borrow_storage_lifetime_owner.pgy\";
 
 struct Arena { kinds: Array<Int>; marks: Array<Bool>; names: Array<String>; }
 struct Artifact { text: String; arena: Arena; count: Int; }

@@ -1,4 +1,4 @@
-import "../../../src/self_hosted/codegen/text/owned_string_join_owner.pgy";
+import "support/owned_string_join.pgy";
 import "../../../src/self_hosted/codegen/emission/expression_c_text_materialization_owner.pgy";
 
 func JoinAtReturn() -> String {

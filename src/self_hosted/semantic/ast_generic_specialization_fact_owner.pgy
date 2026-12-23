@@ -290,7 +290,6 @@ func SemanticAstGenericSpecializationFactsFromAdmittedBody(
         }
         if !environment_ok || ArrayLength(names) != ArrayLength(types) ||
             ArrayLength(names) != ArrayLength(modes) {
-            SemanticAstExpressionEnvironmentClear(names, types, modes);
             return SemanticAstGenericSpecializationError(
                 "ast_artifact_invalid",
                 SemanticError1(
@@ -331,9 +330,6 @@ func SemanticAstGenericSpecializationFactsFromAdmittedBody(
                             // Return payload outlives the temporary environment.
                             let diagnostic_code: String = Concat("", generic.diagnostic_code);
                             let diagnostic_message: String = Concat("", generic.diagnostic_message);
-                            SemanticAstExpressionEnvironmentClear(
-                                names, types, modes
-                            );
                             return SemanticAstGenericSpecializationError(
                                 diagnostic_code,
                                 diagnostic_message, call_node_ids,
@@ -354,9 +350,6 @@ func SemanticAstGenericSpecializationFactsFromAdmittedBody(
                             );
                         }
                         if generic_applies && !generic_appended {
-                            SemanticAstExpressionEnvironmentClear(
-                                names, types, modes
-                            );
                             return SemanticAstGenericSpecializationError(
                                 "ast_artifact_invalid",
                                 SemanticError1(
@@ -372,9 +365,6 @@ func SemanticAstGenericSpecializationFactsFromAdmittedBody(
                         expression_surfaces.expression_graph, current
                     );
                     if !IsSome(kind) {
-                        SemanticAstExpressionEnvironmentClear(
-                            names, types, modes
-                        );
                         return SemanticAstGenericSpecializationError(
                             "ast_artifact_invalid",
                             SemanticError1(
@@ -404,7 +394,6 @@ func SemanticAstGenericSpecializationFactsFromAdmittedBody(
             }
             lane = lane + 1;
         }
-        SemanticAstExpressionEnvironmentClear(names, types, modes);
         surface_index = surface_index + 1;
     }
     node_id = 0;

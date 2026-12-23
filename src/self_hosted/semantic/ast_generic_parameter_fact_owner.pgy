@@ -15,22 +15,6 @@ struct SemanticAstGenericParameterFactRows {
     constraint_type_names: Array<String>;
 }
 
-// A comparison-only or rejected result transfers no elements. Consume both
-// the Array carriers and the owned String rows here.
-func SemanticAstGenericParameterFactRowsDrop(
-    inout rows: SemanticAstGenericParameterFactRows
-) -> Void {
-    let names: Array<String> = rows.names;
-    ArrayDropOwnedStrings(names);
-    rows.names = names;
-    let defaults: Array<String> = rows.default_type_names;
-    ArrayDropOwnedStrings(defaults);
-    rows.default_type_names = defaults;
-    let constraints: Array<String> = rows.constraint_type_names;
-    ArrayDropOwnedStrings(constraints);
-    rows.constraint_type_names = constraints;
-}
-
 func SemanticAstGenericParameterDefaultRowsFromText(
     row: String,
     inout names: Array<String>,
@@ -299,9 +283,6 @@ func SemanticAstGenericParameterFactRowsFromOwnerNode(
         ArrayPushOwnedString(row_constraints, bound);
         generic_i = generic_i + 1;
     }
-    ArrayDropOwnedStrings(constraint_names);
-    ArrayDropOwnedStrings(constraint_bounds);
-    ArrayDrop(constraint_node_ids);
     return SemanticAstGenericParameterFactRows(
         ok, row_names, row_defaults, row_constraints
     );

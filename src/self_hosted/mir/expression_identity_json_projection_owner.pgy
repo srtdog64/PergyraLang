@@ -86,15 +86,15 @@ func SelfMirJsonExpressionIdentityWriteFile(
         SelfMirJsonExpressionIdentityProjectionForNode(graph, node);
     if !projection.ready { return false; }
     CompilerArtifactWrite(output, ",\"call_target_syntax_id\":");
-    JsonOwnedFragmentWriteFile(
+    CompilerArtifactWrite(
         output, ToString(projection.call_target_syntax_id)
     );
     CompilerArtifactWrite(output, ",\"runtime_call_abi_id\":");
-    JsonOwnedFragmentWriteFile(
+    CompilerArtifactWrite(
         output, ToString(projection.runtime_call_abi_id)
     );
     CompilerArtifactWrite(output, ",\"binding_syntax_id\":");
-    JsonOwnedFragmentWriteFile(
+    CompilerArtifactWrite(
         output, ToString(projection.binding_syntax_id)
     );
     CompilerArtifactWrite(output, ",\"binding_kind\":");
@@ -105,7 +105,7 @@ func SelfMirJsonExpressionIdentityWriteFile(
     if projection.binding_ordinal < 0 {
         CompilerArtifactWrite(output, "null");
     } else {
-        JsonOwnedFragmentWriteFile(
+        CompilerArtifactWrite(
             output, ToString(projection.binding_ordinal)
         );
     }

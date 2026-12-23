@@ -35,13 +35,13 @@ func SelfMirJsonExpressionGraphWriteMemory(
     let start: Int = rows.node_starts[instruction_index];
     let count: Int = rows.node_counts[instruction_index];
     JsonProjectionAppend(fragments, "{\"root\":");
-    JsonOwnedFragmentAppend(
+    JsonProjectionAppend(
         fragments, ToString(rows.roots[instruction_index] - start)
     );
     let digest: Int = SelfMirExpressionGraphDigest(rows, graph, instruction_index);
     if digest <= 0 { return false; }
     JsonProjectionAppend(fragments, ",\"digest\":");
-    JsonOwnedFragmentAppend(fragments, ToString(digest));
+    JsonProjectionAppend(fragments, ToString(digest));
     JsonProjectionAppend(fragments, ",\"nodes\":[");
     var i: Int = 0;
     while i < count {
@@ -106,11 +106,11 @@ func SelfMirJsonExpressionGraphWriteMemory(
         if arity == 0 {
             JsonProjectionAppend(fragments, "null");
         } else {
-            JsonOwnedFragmentAppend(fragments, ToString(left));
+            JsonProjectionAppend(fragments, ToString(left));
         }
         JsonProjectionAppend(fragments, ",\"right\":");
         if arity == 2 {
-            JsonOwnedFragmentAppend(fragments, ToString(right));
+            JsonProjectionAppend(fragments, ToString(right));
         } else {
             JsonProjectionAppend(fragments, "null");
         }
@@ -247,7 +247,7 @@ func SelfMirJsonLaneSitesWriteMemory(
     var first: Bool = true;
     while at < ArrayLength(sites) && sites[at] < end {
         if !first { JsonProjectionAppend(fragments, ","); }
-        JsonOwnedFragmentAppend(fragments, ToString(sites[at] - start));
+        JsonProjectionAppend(fragments, ToString(sites[at] - start));
         first = false;
         at = at + 1;
     }
@@ -299,7 +299,7 @@ func SelfMirJsonInstructionWriteMemory(
         );
 
     JsonProjectionAppend(fragments, "{\"id\":");
-    JsonOwnedFragmentAppend(
+    JsonProjectionAppend(
         fragments, ToString(rows.ids[instruction_index])
     );
     JsonProjectionAppend(fragments, ",\"kind\":");
@@ -416,7 +416,7 @@ func SelfMirJsonInstructionWriteMemory(
     JsonProjectionAppend(fragments, "]");
     if rows.binding_source_syntax_ids[instruction_index] > 0 {
         JsonProjectionAppend(fragments, ",\"binding_source_syntax_id\":");
-        JsonOwnedFragmentAppend(fragments, ToString(rows.binding_source_syntax_ids[instruction_index]));
+        JsonProjectionAppend(fragments, ToString(rows.binding_source_syntax_ids[instruction_index]));
     }
     if !SelfMirJsonLaneSitesWriteMemory(facts.region_sites, rows.expr0_graphs,
             instruction_index, "expr0_region_sites", fragments) ||

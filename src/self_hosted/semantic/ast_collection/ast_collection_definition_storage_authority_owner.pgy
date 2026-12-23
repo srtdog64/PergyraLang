@@ -78,7 +78,6 @@ func SemanticAstCollectionStorageAuthorityFromDefinitions(
         }
         slot = slot + 1;
     }
-    ArrayDrop(current);
     facts.ok = true;
     return facts;
 }

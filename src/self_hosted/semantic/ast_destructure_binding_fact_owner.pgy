@@ -103,7 +103,6 @@ func SemanticAstDestructureBindingFactsFromArtifact(
                 i = i + 1;
             }
         }
-        AstDestructurePatternBindingNameRowsDrop(binding_rows);
         if !ok { continue; }
         ordinal = ordinal + 1;
         node_id = node_id + 1;

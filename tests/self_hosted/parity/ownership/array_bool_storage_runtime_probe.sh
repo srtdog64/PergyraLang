@@ -1,17 +1,15 @@
 #!/usr/bin/env bash
-# Actual body retirement and self-host Bool runtime/rewrite evidence; not
-# whole-body admission, public source publication or fixed-point bootstrap.
+# The Array<Bool> runtime text the self-host codegen emits, and its rewrite of
+# a drop: each backing is freed once and the Array is left empty.
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 source "$ROOT_DIR/tests/pgy_binary_path_helpers.sh"
 source "$ROOT_DIR/tests/self_hosted/parity/emitted_c_runtime_header_owner.sh"
 pgy_prepend_windows_runtime_paths
-LABEL="body-bundle-typed-retirement-probe"
+LABEL="array-bool-storage-runtime-probe"
 PGY="$(pgy_select_optional_exe_binary "${PGY_BIN:-$ROOT_DIR/bin/pgy}")"
 CC="${PGY_SELFHOST_CC:-gcc}"
-BODY_FIXTURE="tests/self_hosted/fixtures/body_bundle_typed_retirement_probe.pgy"
 RUNTIME_FIXTURE="tests/self_hosted/fixtures/array_bool_storage_runtime_probe.pgy"
-BODY_OWNER="src/self_hosted/mir/body_type_bundle_storage_lifetime_owner.pgy"
 RUNTIME_OWNER="src/self_hosted/codegen/runtime_abi/collection_runtime_owner.pgy"
 REWRITE_OWNER="src/self_hosted/codegen/emission/expr_semantic_call_emit_owner.pgy"
 RELEASE_REWRITE_OWNER="src/self_hosted/codegen/emission/expr_array_storage_release_emit_owner.pgy"
@@ -23,11 +21,11 @@ for tool in "$CC" timeout mktemp sha256sum python; do
     command -v "$tool" >/dev/null 2>&1 || fail "missing tool: $tool"
 done
 mkdir -p "$ROOT_DIR/.tmp/self_hosted"
-WORK_DIR="$(mktemp -d "$ROOT_DIR/.tmp/self_hosted/body_bundle_typed_retirement.XXXXXX")"
+WORK_DIR="$(mktemp -d "$ROOT_DIR/.tmp/self_hosted/array_bool_storage_runtime.XXXXXX")"
 WORK_REL="${WORK_DIR#"$ROOT_DIR"/}"
 echo "[$LABEL] evidence: $WORK_DIR"
 cd "$ROOT_DIR"
-sha256sum "$BODY_FIXTURE" "$RUNTIME_FIXTURE" "$BODY_OWNER" "$RUNTIME_OWNER" \
+sha256sum "$RUNTIME_FIXTURE" "$RUNTIME_OWNER" \
     "$REWRITE_OWNER" "$RELEASE_REWRITE_OWNER" "$PGY" > "$WORK_DIR/source-before.sha256"
 export PGY_SELFHOST_CC_PROFILE=test
 pgy_selfhost_select_emitted_c_compile_profile
@@ -51,98 +49,13 @@ run_checked() {
     fi
 }
 
-for stage in body runtime; do
-    fixture="$BODY_FIXTURE"
-    [[ "$stage" != runtime ]] || fixture="$RUNTIME_FIXTURE"
-    if ! timeout "$BUILD_TIMEOUT" "$PGY" "$fixture" --native-pipeline --emit-c \
-        -o "$WORK_REL/$stage.c" > "$WORK_DIR/$stage.emit.out" 2> "$WORK_DIR/$stage.emit.err"; then
-        cat "$WORK_DIR/$stage.emit.out" "$WORK_DIR/$stage.emit.err" >&2
-        fail "$stage native bootstrap emission failed"
-    fi
-    compile_c "$stage" "$WORK_DIR/$stage.c"
-    run_checked "$stage"
-done
-[[ "$(tr -d '\r\n' < "$WORK_DIR/body.run.out")" == body-bundle-typed-retirement-ready ]] ||
-    fail "typed body retirement did not preserve the shared payload"
-
-# Observe real frees from the real lifetime owner, not a second leaf/drop
-# solver. Watch exactly the twenty new columns and the shared zone String.
-# Native emission uses the transpiler's reserved pgy_u_ user-function symbols.
-python - "$WORK_DIR/body.c" "$WORK_DIR/body-watched.c" <<'PY'
-import pathlib
-import sys
-leaves = (
-    "collection_ownership.receipts.function_syntax_ids",
-    "collection_ownership.receipts.owner_node_ids",
-    "collection_ownership.receipts.lanes",
-    "collection_ownership.receipts.local_call_ordinals",
-    "collection_ownership.receipts.effect_kinds",
-    "collection_ownership.receipts.receiver_binding_syntax_ids",
-    "collection_ownership.receipts.source_binding_syntax_ids",
-    "zone_carriage.fresh_local_node_ids", "zone_carriage.resource_path_starts",
-    "zone_carriage.resource_path_counts", "zone_carriage.resource_field_paths",
-    "zone_carriage.mutable_borrow_parameter_node_ids",
-    "capabilities.callable_node_ids", "capabilities.declared_masks",
-    "capabilities.used_masks", "capabilities.exported_masks", "capabilities.deferred_uses",
-    "capabilities.declared_effects", "capabilities.known_call_effects",
-    "capabilities.unknown_call_effects",
-)
-prefix = r'''
-#include <stdlib.h>
-static void *probe_leaves[20], *probe_zone_payload;
-static int probe_frees[20], probe_payload_frees, probe_watch;
-static void BodyProbeObserveFree(void *pointer);
-#define free BodyProbeObserveFree
-#define main pgy_body_probe_original_main
-'''
-suffix = r'''
-#undef free
-#undef main
-_Static_assert(__builtin_types_compatible_p(__typeof__(((SemanticAstBodyTypeBundle *)0)->capabilities.deferred_uses.data), bool *), "deferred uses must retain Bool storage");
-_Static_assert(__builtin_types_compatible_p(__typeof__(((SemanticAstBodyTypeBundle *)0)->capabilities.unknown_call_effects.data), bool *), "unknown effects must retain Bool storage");
-static void BodyProbeObserveFree(void *pointer) {
-    if (probe_watch && pointer != NULL) {
-        for (int i = 0; i < 20; ++i) if (pointer == probe_leaves[i]) ++probe_frees[i];
-        if (pointer == probe_zone_payload) ++probe_payload_frees;
-    }
-    free(pointer);
-}
-int main(void) {
-    SemanticAstBodyTypeBundle source = pgy_u_BodyBundleTypedRetirementProbeSource();
-'''
-suffix += "\n".join("    probe_leaves[%d] = source.%s.data;" % (index, leaf)
-                    for index, leaf in enumerate(leaves))
-suffix += r'''
-    for (int i = 0; i < 20; ++i) {
-        if (probe_leaves[i] == NULL) { fprintf(stderr, "unpopulated leaf=%d\n", i); return 1; }
-        for (int prior = 0; prior < i; ++prior) {
-            if (probe_leaves[prior] == probe_leaves[i]) {
-                fprintf(stderr, "aliased leaf backings=%d,%d\n", prior, i); return 1;
-            }
-        }
-    }
-    probe_zone_payload = source.zone_carriage.resource_field_paths.data[0];
-    probe_watch = 1;
-    pgy_u_SelfMirBodyTypeBundleStorageRetireAfterProgramFacts(source);
-    probe_watch = 0;
-    for (int i = 0; i < 20; ++i) if (probe_frees[i] != 1) {
-        fprintf(stderr, "body leaf=%d free-count=%d\n", i, probe_frees[i]); return 1;
-    }
-    if (probe_payload_frees != 0 || strcmp(probe_zone_payload, "zone.entry") != 0) {
-        fputs("shared zone String was destroyed\n", stderr); return 1;
-    }
-    fprintf(stderr, "body-leaf-frees=20-once zone-payload-frees=0 bool-storage=concrete\n");
-    puts("body-bundle-typed-retirement-ready");
-    return 0;
-}
-'''
-pathlib.Path(sys.argv[2]).write_text(prefix + pathlib.Path(sys.argv[1]).read_text(encoding="utf-8") + suffix,
-                                    encoding="utf-8")
-PY
-compile_c body-watched "$WORK_DIR/body-watched.c"
-run_checked body-watched
-grep -Fq 'body-leaf-frees=20-once zone-payload-frees=0 bool-storage=concrete' \
-    "$WORK_DIR/body-watched.run.err" || fail "body free observation was missing"
+if ! timeout "$BUILD_TIMEOUT" "$PGY" "$RUNTIME_FIXTURE" --native-pipeline --emit-c \
+    -o "$WORK_REL/runtime.c" > "$WORK_DIR/runtime.emit.out" 2> "$WORK_DIR/runtime.emit.err"; then
+    cat "$WORK_DIR/runtime.emit.out" "$WORK_DIR/runtime.emit.err" >&2
+    fail "native emission failed"
+fi
+compile_c runtime "$WORK_DIR/runtime.c"
+run_checked runtime
 
 # Compile the exact runtime text emitted by the real Pergyra owner. Metadata
 # also carries the actual semantic builtin rewrite, used for populated drops.
@@ -222,12 +135,11 @@ compile_c bool-runtime-watched "$WORK_DIR/bool-runtime-watched.c"
 run_checked bool-runtime-watched
 grep -Fq 'bool-drop populated=once empty=no-free null=safe allocated-empty=once reset=complete rewrite=actual' \
     "$WORK_DIR/bool-runtime-watched.run.err" || fail "emitted Bool drop observation was missing"
-sha256sum "$BODY_FIXTURE" "$RUNTIME_FIXTURE" "$BODY_OWNER" "$RUNTIME_OWNER" \
+sha256sum "$RUNTIME_FIXTURE" "$RUNTIME_OWNER" \
     "$REWRITE_OWNER" "$RELEASE_REWRITE_OWNER" "$PGY" > "$WORK_DIR/source-after.sha256"
 cmp -s "$WORK_DIR/source-before.sha256" "$WORK_DIR/source-after.sha256" ||
     fail "probe/owners/launcher changed during the gate"
-sha256sum "$WORK_DIR/body.c" "$WORK_DIR/body.exe" "$WORK_DIR/body-watched.c" \
-    "$WORK_DIR/body-watched.exe" "$WORK_DIR/runtime.c" "$WORK_DIR/runtime.exe" \
+sha256sum "$WORK_DIR/runtime.c" "$WORK_DIR/runtime.exe" \
     "$WORK_DIR/bool-runtime-watched.c" "$WORK_DIR/bool-runtime-watched.exe" \
     > "$WORK_DIR/artifacts.sha256"
-echo "[$LABEL] actual body retirement and emitted Bool runtime/rewrite: PASS"
+echo "[$LABEL] emitted Bool runtime/rewrite: PASS"

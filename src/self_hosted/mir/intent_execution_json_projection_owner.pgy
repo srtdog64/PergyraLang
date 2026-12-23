@@ -124,7 +124,7 @@ func SelfMirIntentExecutionJsonWriteFile(ref plan: MirIntentExecutionPlan, outpu
     CompilerArtifactWrite(output, ",\"intent_execution\":{\"schema\":");
     if !JsonStringLiteralWriteFile(output, plan.schema) { return false; }
     CompilerArtifactWrite(output, ",\"plan_digest\":");
-    JsonOwnedFragmentWriteFile(output, ToString(plan.plan_digest));
+    CompilerArtifactWrite(output, ToString(plan.plan_digest));
     CompilerArtifactWrite(output, ",\"steps\":[");
     var row: Int = 0;
     while row < ArrayLength(plan.steps.transition_ids) {
@@ -142,13 +142,13 @@ func SelfMirIntentExecutionJsonWriteFile(ref plan: MirIntentExecutionPlan, outpu
         let end: Int = c + plan.steps.compensation_counts[row];
         while c < end {
             if c > plan.steps.compensation_starts[row] { CompilerArtifactWrite(output, ","); }
-            JsonOwnedFragmentWriteFile(output, SelfMirIntentCompensationJson(plan.steps.compensations, c));
+            CompilerArtifactWrite(output, SelfMirIntentCompensationJson(plan.steps.compensations, c));
             c = c + 1;
         }
         CompilerArtifactWrite(output, "],\"where_zone_name\":");
         if !JsonStringLiteralWriteFile(output, plan.steps.where_zone_names[row]) { return false; }
         CompilerArtifactWrite(output, ",\"where_zone_syntax_id\":");
-        JsonOwnedFragmentWriteFile(output, ToString(plan.steps.where_zone_syntax_ids[row]));
+        CompilerArtifactWrite(output, ToString(plan.steps.where_zone_syntax_ids[row]));
         CompilerArtifactWrite(output, "}");
         row = row + 1;
     }
@@ -156,7 +156,7 @@ func SelfMirIntentExecutionJsonWriteFile(ref plan: MirIntentExecutionPlan, outpu
     row = 0;
     while row < ArrayLength(plan.terminals.terminal_transition_ids) {
         if row > 0 { CompilerArtifactWrite(output, ","); }
-        JsonOwnedFragmentWriteFile(output, SelfMirIntentTerminalJson(plan.terminals, row));
+        CompilerArtifactWrite(output, SelfMirIntentTerminalJson(plan.terminals, row));
         row = row + 1;
     }
     CompilerArtifactWrite(output, "]}");

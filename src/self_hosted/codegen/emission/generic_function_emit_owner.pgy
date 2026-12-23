@@ -1,7 +1,6 @@
 // Emit concrete definitions for generic function specialization facts.
 
 import "../text/text_owner.pgy";
-import "../text/owned_string_join_owner.pgy";
 import "function_emit.pgy";
 
 func EmitFunctionSet(
@@ -90,10 +89,10 @@ func EmitFunctionSet(
             Log(Concat("[codegen-pressure-stage] definition:done:",
                 ToString(definition_ordinal)));
         }
-        return CodegenJoinOwnedStringFragments(definitions, "\n");
+        return StringJoin(definitions, "\n");
     }
     ArraySet(cur, 0, after_function);
-    let joined: String = CodegenJoinOwnedStringFragments(definitions, "\n");
+    let joined: String = StringJoin(definitions, "\n");
     if observe_definition {
         Log(Concat("[codegen-pressure-stage] definition:done:",
             ToString(definition_ordinal)));

@@ -89,14 +89,6 @@ struct AstDestructurePatternBindingNameRows {
     names: Array<String>;
 }
 
-func AstDestructurePatternBindingNameRowsDrop(
-    inout rows: AstDestructurePatternBindingNameRows
-) -> Void {
-    var names: Array<String> = rows.names;
-    ArrayDropOwnedStrings(names);
-    rows.names = names;
-}
-
 func AstDestructurePatternBindingNames(
     ref rows: AstExpressionGraphRows,
     pattern_root: Int
@@ -134,7 +126,6 @@ func AstDestructurePatternBindingNames(
         );
         i = i - 1;
     }
-    ArrayDrop(reversed);
     return AstDestructurePatternBindingNameRows(ok, names);
 }
 

@@ -532,11 +532,6 @@ func SemanticAstCollectionFormalEffectsWithSurfaceOrderAndOwnedStoreLandings(
             owned_mutation_site_counts, owned_mutation_site_nodes,
             forwarding_counts, owned_push_leaf_disqualified,
             sources, targets, ok);
-    ArrayDrop(node_rows); ArrayDrop(element_rows);
-    ArrayDrop(slice_member_rows); ArrayDrop(slice_value_rows);
-    ArrayDrop(blocked); ArrayDrop(escape_free); ArrayDrop(text_escapes); ArrayDrop(mutations); ArrayDrop(shallow_mutations);
-    ArrayDrop(element_reads); ArrayDrop(iterated);
-    ArrayDrop(scalar_maps);
     return SemanticAstCollectionFormalEffects(
         ok, inventory, effects, descriptor_effects, owned_push_leaf_formals, contexts, borrowed_text);
 }

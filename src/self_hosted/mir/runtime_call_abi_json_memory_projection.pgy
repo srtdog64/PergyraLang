@@ -48,7 +48,7 @@ func SelfMirJsonRuntimeCallAbiPrimaryWriteMemory(
         rows.runtime_call_abi.owners[instruction_index]
     ) { return false; }
     JsonProjectionAppend(fragments, ",\"id\":");
-    JsonOwnedFragmentAppend(fragments, ToString(
+    JsonProjectionAppend(fragments, ToString(
         rows.runtime_call_abi.runtime_call_abi_ids[instruction_index]));
     JsonProjectionAppend(fragments, ",\"domain\":");
     if !JsonStringLiteralAppend(fragments,
@@ -101,7 +101,7 @@ func SelfMirJsonRuntimeCallAbiAuxWriteMemory(
                 rows.runtime_call_abi.aux_owners[i]
             ) { return false; }
             JsonProjectionAppend(fragments, ",\"id\":");
-            JsonOwnedFragmentAppend(fragments, ToString(
+            JsonProjectionAppend(fragments, ToString(
                 rows.runtime_call_abi.aux_runtime_call_abi_ids[i]));
             JsonProjectionAppend(fragments, ",\"domain\":");
             if !JsonStringLiteralAppend(fragments,

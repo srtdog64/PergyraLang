@@ -235,7 +235,6 @@ func SemanticAstRoleFactsFromArtifact(
                         generic_row = generic_row + 1;
                     }
                 }
-                SemanticAstGenericParameterFactRowsDrop(generic_rows);
                 var child: Int = 0;
                 while child < artifact.count && ok {
                     let parent: Option<Int> = TypedAstArenaParentId(

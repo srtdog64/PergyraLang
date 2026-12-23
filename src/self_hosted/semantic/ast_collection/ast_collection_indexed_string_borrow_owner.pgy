@@ -4,7 +4,6 @@
 import "../ast_assignment_fact_owner.pgy";
 import "ast_collection_definition_storage_authority_owner.pgy";
 import "ast_collection_indexed_string_borrow_source_policy_owner.pgy";
-import "ast_collection_indexed_string_borrow_storage_lifetime_owner.pgy";
 import "ast_collection_ownership_verdict_carrier_owner.pgy";
 import "ast_collection_map_payload_event_owner.pgy";
 

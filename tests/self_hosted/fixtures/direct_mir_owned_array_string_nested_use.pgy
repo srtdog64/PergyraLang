@@ -1,4 +1,4 @@
-import "../../../src/self_hosted/codegen/text/owned_string_join_owner.pgy";
+import "support/owned_string_join.pgy";
 func Build() -> String {
     var fragments: Array<String> = [];
     ArrayPushOwnedString(fragments, Concat("allocated", "-owner"));

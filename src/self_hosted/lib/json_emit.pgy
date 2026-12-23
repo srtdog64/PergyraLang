@@ -115,19 +115,6 @@ func JsonStringLiteralWriteFile(
     return true;
 }
 
-// CompilerArtifactWrite is synchronous.  Retire a renderer-owned fragment
-// only after that last consumer returns; borrowed fact strings must use the
-// literal writer above instead of transferring their lifetime here.
-func JsonOwnedFragmentWriteFile(
-    output: Int,
-    own fragment: String
-) -> Void {
-    CompilerArtifactWrite(output, fragment);
-    // Empty content is not borrowed storage: AllocatorResult still owns it.
-    let owned_fragment: Array<String> = [fragment];
-    ArrayDropOwnedStrings(owned_fragment);
-}
-
 func JsonEmitCollection(
     items: Array<String>, open_token: String, close_token: String
 ) -> String {
@@ -208,10 +195,3 @@ func JsonStringLiteralAppend(inout fragments: Array<String>, value: String) -> B
     return true;
 }
 
-func JsonOwnedFragmentAppend(
-    inout fragments: Array<String>, own fragment: String
-) -> Void {
-    let owned_fragment: Array<String> = [fragment];
-    ArrayPushOwnedString(fragments, owned_fragment[0]);
-    ArrayDropOwnedStrings(owned_fragment);
-}

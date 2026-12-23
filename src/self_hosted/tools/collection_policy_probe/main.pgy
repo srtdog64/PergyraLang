@@ -87,10 +87,6 @@ func CollectionPolicyProbeGraphOwned() -> Bool {
     let ready: Bool = rejected.applies && !rejected.ok &&
         rejected.diagnostic_code == "value_param_collection_mutation" &&
         admitted.applies && admitted.ok;
-    ArrayDropOwnedStrings(names);
-    ArrayDropOwnedStrings(types);
-    ArrayDropOwnedStrings(default_modes);
-    ArrayDropOwnedStrings(inout_modes);
     return ready;
 }
 
@@ -124,9 +120,6 @@ func CollectionPolicyProbeRejectsTargetDrift() -> Bool {
         );
     let ready: Bool = fact.applies && !fact.ok &&
         fact.diagnostic_code == "ast_artifact_invalid";
-    ArrayDropOwnedStrings(names);
-    ArrayDropOwnedStrings(types);
-    ArrayDropOwnedStrings(modes);
     return ready;
 }
 

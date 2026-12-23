@@ -196,7 +196,6 @@ func SemanticAstFunctionSignatureRowMatchesArtifact(
         parameter_count == facts.param_counts[signature_index] &&
         receiver_source_param_offset ==
             facts.receiver_source_param_offsets[signature_index];
-    SemanticAstGenericParameterFactRowsDrop(parsed_rows);
     return matches;
 }
 

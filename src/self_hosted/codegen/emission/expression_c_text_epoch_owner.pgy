@@ -28,6 +28,5 @@ func CodegenCExpressionTextCommitRoot(
     // A Bool does not prove text cannot alias this epoch. Both result paths
     // copy before the one retirement; ArrayPop is not an ownership transfer.
     let root: String = Concat("", value.text);
-    ArrayDropOwnedStrings(fragments);
     return root;
 }

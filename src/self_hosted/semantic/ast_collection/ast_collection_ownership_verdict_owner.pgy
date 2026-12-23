@@ -469,7 +469,6 @@ func SemanticAstCollectionOwnershipVerdictFromResolvedFactsWithFormalEffects(
     var indexed_string_borrows: SemanticAstIndexedStringBorrowState =
         SemanticAstIndexedStringBorrowStateForLocals(locals);
     if !indexed_string_borrows.ok {
-        SemanticAstIndexedStringBorrowStateRetire(indexed_string_borrows);
         return SemanticAstCollectionOwnershipVerdictError(
             "ast_artifact_invalid",
             SemanticError1("ast_artifact_invalid", "owner",
@@ -505,8 +504,6 @@ func SemanticAstCollectionOwnershipVerdictFromResolvedFactsWithFormalEffects(
         call_effects, aggregate_release_plan, indexed_string_borrows,
         retained_definitions, exclusive_values, mutating_formals, focus,
         call_handoff, verdict);
-    SemanticAstIndexedStringBorrowStateRetire(indexed_string_borrows);
-    ArrayDrop(retained_definitions);
     if verdict.ok {
         SemanticAstCollectionConstructorHandOffApply(artifact, locals, definitions, call_effects,
             surfaces, call_handoff, verdict);

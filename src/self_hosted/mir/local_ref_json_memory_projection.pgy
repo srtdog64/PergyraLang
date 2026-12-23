@@ -20,7 +20,7 @@ func SelfMirJsonLocalRefsWriteMemory(
         if use_entry > 0 { JsonProjectionAppend(fragments, ","); }
         let index: Int = rows.expr0_starts[instruction_index] + use_entry;
         JsonProjectionAppend(fragments, "{\"node\":");
-        JsonOwnedFragmentAppend(
+        JsonProjectionAppend(
             fragments, ToString(rows.expr0_nodes[index])
         );
         JsonProjectionAppend(fragments, ",\"ref\":");
@@ -40,7 +40,7 @@ func SelfMirJsonLocalRefsWriteMemory(
             if use_entry > 0 { JsonProjectionAppend(fragments, ","); }
             let index: Int = rows.expr1_starts[instruction_index] + use_entry;
             JsonProjectionAppend(fragments, "{\"node\":");
-            JsonOwnedFragmentAppend(
+            JsonProjectionAppend(
                 fragments, ToString(rows.expr1_nodes[index])
             );
             JsonProjectionAppend(fragments, ",\"ref\":");

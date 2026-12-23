@@ -10,10 +10,6 @@ import "../../runtime_value_call_abi_owner.pgy";
 import "../../runtime_call_abi_structured_fact_owner.pgy";
 import "direct_mir_scalar_program_floating_runtime_owner.pgy";
 import "direct_mir_scalar_program_direct_call_readiness_owner.pgy";
-// Retire query-local integer scratch only; no GraphPlan storage is consumed.
-func DirectMirScalarProgramOwnedStringProofStorageRetire(own rows: Array<Int>) -> Void {
-    CompilerRetireArrayStorage(rows);
-}
 func DirectMirScalarProgramOwnedStringDefinitionOperation(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int, local_row: Int
 ) -> Int {

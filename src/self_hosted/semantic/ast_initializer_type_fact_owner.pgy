@@ -157,7 +157,6 @@ func SemanticAstInitializerTypeFactsFromAdmittedArtifactWithIterationRowsObserve
         );
         if !environment_ok || ArrayLength(names) != ArrayLength(types) ||
             ArrayLength(names) != ArrayLength(modes) {
-            SemanticAstExpressionEnvironmentClear(names, types, modes);
             return SemanticAstInitializerTypeStructuralError(artifact);
         }
         let persistent_environment_count: Int = ArrayLength(names);
@@ -167,7 +166,6 @@ func SemanticAstInitializerTypeFactsFromAdmittedArtifactWithIterationRowsObserve
             iteration_verified, locals.function_node_ids[i],
             locals.node_ids[i], names, types, modes
         ) {
-            SemanticAstExpressionEnvironmentClear(names, types, modes);
             return SemanticAstInitializerTypeStructuralError(artifact);
         }
         let iteration_environment_visible: Bool =
@@ -186,7 +184,6 @@ func SemanticAstInitializerTypeFactsFromAdmittedArtifactWithIterationRowsObserve
             );
             ArrayPush(binding_kinds, base_facts.binding_kinds[i]);
             ArrayPush(binding_indices, base_facts.binding_indices[i]);
-            SemanticAstExpressionEnvironmentClear(names, types, modes);
             i = i + 1;
             continue;
         }
@@ -196,7 +193,6 @@ func SemanticAstInitializerTypeFactsFromAdmittedArtifactWithIterationRowsObserve
             locals.function_node_ids[i],
             locals.node_ids[i], names, types, modes, function_tables
         ) || ArrayLength(names) != ArrayLength(modes) {
-            SemanticAstExpressionEnvironmentClear(names, types, modes);
             return SemanticAstInitializerTypeStructuralError(artifact);
         }
         SemanticAstInitializerTypePressureRow(
@@ -209,7 +205,6 @@ func SemanticAstInitializerTypeFactsFromAdmittedArtifactWithIterationRowsObserve
                 AstExpressionLaneValue()
             );
         if !IsSome(graph_root) {
-            SemanticAstExpressionEnvironmentClear(names, types, modes);
             return SemanticAstInitializerTypeStructuralError(artifact);
         }
         SemanticAstInitializerTypePressureRow(
@@ -249,7 +244,6 @@ func SemanticAstInitializerTypeFactsFromAdmittedArtifactWithIterationRowsObserve
             }
         } else if locals.binding_kinds[i] !=
             SemanticAstLocalBindingKindNormal() {
-            SemanticAstExpressionEnvironmentClear(names, types, modes);
             return SemanticAstInitializerTypeStructuralError(artifact);
         }
         let declared: Option<String> =
@@ -340,7 +334,6 @@ func SemanticAstInitializerTypeFactsFromAdmittedArtifactWithIterationRowsObserve
         ArrayPushOwnedString(diagnostic_messages, row_message);
         ArrayPush(binding_kinds, locals.binding_kinds[i]);
         ArrayPush(binding_indices, locals.binding_indices[i]);
-        SemanticAstExpressionEnvironmentClear(names, types, modes);
         SemanticAstInitializerTypePressureRow(
             observe_pressure, "row:done", i
         );
@@ -432,7 +425,6 @@ func SemanticAstInitializerTypeFactsFromArtifactWithIterationRowsObserved(
             iteration_verified, base_facts, reuse_unaffected,
             observe_pressure, function_tables
         );
-    SemanticAstExpressionFunctionTableFactsRelease(function_tables);
     return result;
 }
 func SemanticAstInitializerTypeFactsFromArtifactWithIterationRows(

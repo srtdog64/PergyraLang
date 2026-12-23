@@ -7,8 +7,7 @@ import "routine_entry_owner.pgy";
 import "routine_local_inventory_owner.pgy";
 import "routine_receiver_carriage_owner.pgy";
 import "routine_cfg_append_owner.pgy";
-import "routine_build_storage_lifetime_owner.pgy";
-import "ast_arena_storage_lifetime_owner.pgy";
+import "routine_build_owner.pgy";
 import "intent_routine_owner.pgy";
 import "intent_execution_source_plan_owner.pgy";
 import "canonical_instruction_id_owner.pgy";
@@ -340,13 +339,11 @@ func SelfMirProgramFactsBeforeCanonicalIdsObserved(
     let domain_facts: SelfMirProgramFacts = domain_projection.facts;
     if !domain_facts.ok { return domain_facts; }
     SelfMirArtifactPressureStage(observe_pressure, "domain-projection:done");
-    let traversal_artifact: AstTreeArtifact =
-        SelfMirAstArenaNonTraversalStorageRetireAfterDomainProjection(artifact);
     let declarations: SelfMirDeclarationRows = domain_facts.declarations;
     let domain_graph: SelfDirDomainGraphFacts =
         domain_projection.domain_graph;
     facts = SelfMirProgramFacts(
-        true, "", "", traversal_artifact.count, declarations,
+        true, "", "", artifact.count, declarations,
         domain_facts.domain_topology,
         domain_facts.domain_runtime_assignments, generic_rows,
         facts.parallel_captures, facts.routines, facts.cfg,
@@ -360,19 +357,16 @@ func SelfMirProgramFactsBeforeCanonicalIdsObserved(
         SelfMirIterationRowsFromSemantic(iteration_types);
     let assignment_rows: SelfMirAssignmentRows = SelfMirAssignmentRowsFromSemantic(assignment_types);
     let input: SelfMirRoutineInput = SelfMirRoutineInput(
-        traversal_artifact, analysis,
+        artifact, analysis,
         initializer_rows, iteration_rows, assignment_rows,
         SelfMirMatchMaterializationRowsFromSemantic(match_materializations),
         statement_types, machine_declaration,
-        SelfMirArenaIdsPreOrder(traversal_artifact.arena), verify_reuse
+        SelfMirArenaIdsPreOrder(artifact.arena), verify_reuse
     );
     if !SelfMirRoutineInputRowsReady(input) {
         let error: SelfMirProgramFacts = SelfMirProgramFactsError(
             facts, "mir_routine_input_invalid",
             "MIR routine input rows must be validated once before lowering"
-        );
-        SelfMirAstArenaTraversalStorageRetireAfterRoutineFacts(
-            traversal_artifact
         );
         return error;
     }
@@ -390,7 +384,7 @@ func SelfMirProgramFactsBeforeCanonicalIdsObserved(
         let function_node_id: Int =
             analysis.signatures.function_node_ids[i];
         if !IsSome(SelfMirFunctionBodyBlock(
-            traversal_artifact.arena, function_node_id
+            artifact.arena, function_node_id
         )) {
             i = i + 1;
             continue;
@@ -405,10 +399,6 @@ func SelfMirProgramFactsBeforeCanonicalIdsObserved(
             let error: SelfMirProgramFacts = SelfMirProgramFactsError(
                 facts, "mir_lower_unsupported", build.diagnostic_message
             );
-            SelfMirRoutineBuildStorageRetireAfterLastConsumer(build);
-            SelfMirAstArenaTraversalStorageRetireAfterRoutineFacts(
-                traversal_artifact
-            );
             return error;
         }
         SelfMirArtifactRoutinePressureStage(
@@ -418,11 +408,7 @@ func SelfMirProgramFactsBeforeCanonicalIdsObserved(
             facts, analysis, input, i, build, initializer_types,
             collection_ownership, receipt_readiness, loop_flow_flags
         );
-        SelfMirRoutineBuildStorageRetireAfterLastConsumer(build);
         if !facts.ok {
-            SelfMirAstArenaTraversalStorageRetireAfterRoutineFacts(
-                traversal_artifact
-            );
             return facts;
         }
         SelfMirArtifactRoutinePressureStage(
@@ -438,9 +424,6 @@ func SelfMirProgramFactsBeforeCanonicalIdsObserved(
             facts, "mir_collection_ownership_fact_unconsumed",
             "Every semantic collection ownership row must project to one routine"
         );
-        SelfMirAstArenaTraversalStorageRetireAfterRoutineFacts(
-            traversal_artifact
-        );
         return error;
     }
     SelfMirArtifactPressureStage(observe_pressure, "intent-lowering:start");
@@ -448,7 +431,7 @@ func SelfMirProgramFactsBeforeCanonicalIdsObserved(
     while intent_i < ArrayLength(domain_graph.intents.intent_node_ids) {
         var intent_source_module_path: String = "";
         let intent_source_module_path_opt: Option<String> = AstSourceModulePathForNode(
-            traversal_artifact.source_modules, traversal_artifact.arena,
+            artifact.source_modules, artifact.arena,
             domain_graph.intents.intent_node_ids[intent_i]
         );
         if IsSome(intent_source_module_path_opt) { intent_source_module_path = UnwrapOption(intent_source_module_path_opt); }
@@ -463,10 +446,6 @@ func SelfMirProgramFactsBeforeCanonicalIdsObserved(
                 facts, "mir_intent_lower_unsupported",
                 intent_build.diagnostic_message
             );
-            SelfMirRoutineBuildStorageRetireAfterLastConsumer(intent_build);
-            SelfMirAstArenaTraversalStorageRetireAfterRoutineFacts(
-                traversal_artifact
-            );
             return error;
         }
         facts = SelfMirAppendIntentRoutine(facts, domain_graph.intents, intent_i, intent_source_module_path, intent_build);
@@ -475,11 +454,7 @@ func SelfMirProgramFactsBeforeCanonicalIdsObserved(
         // it directly so their digest is not computed from the empty carrier.
         facts = SelfMirIntentExecutionPlanAppend(facts, domain_graph.intents,
             intent_i, analysis.expression_surfaces.expression_graph);
-        SelfMirRoutineBuildStorageRetireAfterLastConsumer(intent_build);
         if !facts.ok {
-            SelfMirAstArenaTraversalStorageRetireAfterRoutineFacts(
-                traversal_artifact
-            );
             return facts;
         }
         SelfMirArtifactRoutinePressureStage(
@@ -489,12 +464,9 @@ func SelfMirProgramFactsBeforeCanonicalIdsObserved(
     }
     SelfMirArtifactPressureStage(observe_pressure, "intent-lowering:done");
     let region_sites: SemanticRegionEscapeSites = SemanticRegionEscapeSitesCollect(
-        traversal_artifact.arena, analysis.signatures, analysis.expression_surfaces);
+        artifact.arena, analysis.signatures, analysis.expression_surfaces);
     facts.region_sites = SelfMirRegionSitesFromSemantic(region_sites,
         SemanticExpressionGraphArenaNodeCount(analysis.expression_surfaces.expression_graph.arena));
-    SelfMirAstArenaTraversalStorageRetireAfterRoutineFacts(
-        traversal_artifact
-    );
     facts.expression_graph = analysis.expression_surfaces.expression_graph;
     return SelfMirCompilerCloneLandingApply(facts);
 }

@@ -11,9 +11,7 @@ PGY="${PGY_BIN:-$ROOT_DIR/bin/pgy}"
 PYTHON="${PYTHON:-python3}"
 BUILD_DIR="${PGY_COMPILER_INTERNAL_CALLER_TEST_DIR:-$ROOT_DIR/.tmp/self_hosted/compiler_internal_caller}"
 SEMANTIC_SOURCE="$ROOT_DIR/src/self_hosted/semantic/main.pgy"
-OWNER_ROUTINE="src/self_hosted/mir/routine_build_storage_lifetime_owner.pgy"
-OWNER_ARENA="src/self_hosted/mir/ast_arena_storage_lifetime_owner.pgy"
-OWNER_INDEXED_BORROW="src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_borrow_storage_lifetime_owner.pgy"
+OWNER="tests/self_hosted/semantic/fixture/retired_owner/src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_borrow_storage_lifetime_owner.pgy"
 WRONG_PATH="tests/self_hosted/semantic/fixture/compiler_retire_array_storage_owner_impersonation_rejected.pgy"
 EXTERNAL="tests/self_hosted/semantic/fixture/compiler_retire_array_storage_external_rejected.pgy"
 ARTIFACT_FIXTURE="$ROOT_DIR/tests/self_hosted/semantic/fixture/compiler_internal_builtin_artifact_provenance.pgy"
@@ -75,13 +73,29 @@ run_semantic_case() {
     fi
 }
 
+# Native refuses the same two callers and admits the registered one.
+for case in "$EXTERNAL" "$WRONG_PATH"; do
+    if (cd "$ROOT_DIR" && "$PGY" "$case" --native-pipeline -o "$BUILD_DIR/native.exe") >"$BUILD_DIR/native.out" 2>&1; then
+        echo "[compiler-internal-caller] native admitted $case" >&2
+        exit 1
+    fi
+    grep -Fq 'restricted to self-host storage lifetime owners' "$BUILD_DIR/native.out" || {
+        cat "$BUILD_DIR/native.out" >&2
+        echo "[compiler-internal-caller] native refused $case for another reason" >&2
+        exit 1
+    }
+done
+(cd "$ROOT_DIR" && "$PGY" "$OWNER" --native-pipeline --emit-c -o "$BUILD_DIR/owner.c") >"$BUILD_DIR/owner.out" 2>&1 || {
+    cat "$BUILD_DIR/owner.out" >&2
+    echo "[compiler-internal-caller] native refused the registered owner" >&2
+    exit 1
+}
+
 for backend in c llvm; do
     checker="$BUILD_DIR/semantic_${backend}.exe"
     compile_self_host "$backend" "$SEMANTIC_SOURCE" "$checker" \
         "$BUILD_DIR/semantic_${backend}.compile.log"
-    run_semantic_case "$checker" "$OWNER_ROUTINE" ok "${backend}_owner_routine"
-    run_semantic_case "$checker" "$OWNER_ARENA" ok "${backend}_owner_arena"
-    run_semantic_case "$checker" "$OWNER_INDEXED_BORROW" ok "${backend}_owner_indexed_borrow"
+    run_semantic_case "$checker" "$OWNER" ok "${backend}_owner"
     run_semantic_case "$checker" "$WRONG_PATH" reject "${backend}_wrong_path"
     run_semantic_case "$checker" "$EXTERNAL" reject "${backend}_external"
 

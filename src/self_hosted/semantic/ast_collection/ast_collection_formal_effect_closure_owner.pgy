@@ -154,8 +154,4 @@ func SemanticAstCollectionFormalEffectResolveRecursive(
         }
         row = row + 1;
     }
-    ArrayDrop(grounded); ArrayDrop(blocked); ArrayDrop(mutations);
-    ArrayDrop(shallow); ArrayDrop(reads); ArrayDrop(opaque);
-    ArrayDrop(unproved); ArrayDrop(unresolved); ArrayDrop(pending);
-    ArrayDrop(queue); ArrayDrop(unresolved_queue);
 }

@@ -54,8 +54,5 @@ func SemanticAstCollectionOwnedPushLeafFormals(
         }
         remaining = remaining - 1;
     }
-    ArrayDrop(owned_mutation_site_counts); ArrayDrop(owned_mutation_site_nodes);
-    ArrayDrop(forwarding_counts); ArrayDrop(disqualified);
-    ArrayDrop(sources); ArrayDrop(targets);
     return leaves;
 }

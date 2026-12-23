@@ -108,9 +108,6 @@ func AstSourceLocationFactsFromParserRows(
     var row: Int = 0;
     while row < row_count {
         if paths[row] == "" || lines[row] < 1 || columns[row] < 1 {
-            ArrayDrop(node_rows);
-            ArrayDrop(node_lines);
-            ArrayDrop(node_columns);
             return AstSourceLocationFactsInvalid();
         }
         let callable_name: String = Concat("", callable_names[row]);
@@ -124,9 +121,6 @@ func AstSourceLocationFactsFromParserRows(
             search_node = search_node + 1;
         }
         if matched_node < 0 || node_lines[matched_node] != 0 {
-            ArrayDrop(node_rows);
-            ArrayDrop(node_lines);
-            ArrayDrop(node_columns);
             return AstSourceLocationFactsInvalid();
         }
         ArraySet(node_rows, matched_node, row);
@@ -145,7 +139,6 @@ func AstSourceLocationFactsFromParserRows(
         }
         node_id = node_id + 1;
     }
-    ArrayDrop(node_rows);
     return AstSourceLocationFacts(
         true, true, display_root, node_paths, node_lines, node_columns
     );

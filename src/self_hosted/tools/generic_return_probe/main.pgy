@@ -146,11 +146,8 @@ func GenericReturnProbeNestedMismatchRejected(
         actual_types.Slice(0, ArrayLength(actual_types)),
         bindings.Slice(0, ArrayLength(bindings))
     );
-    ArrayDropOwnedStrings(actual_types);
-    ArrayDropOwnedStrings(bindings);
     let accepted: Bool =
         ArrayLength(after_binding) == UnwrapOption(generic_count);
-    ArrayDropOwnedStrings(after_binding);
     if accepted {
         return false;
     }

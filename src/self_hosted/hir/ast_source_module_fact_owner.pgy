@@ -34,7 +34,6 @@ func AstSourceModuleFactsFromTopLevelPaths(
     var declaration_node_ids: Array<Int> = [];
     if !TypedAstArenaParallelRowsReady(arena) ||
         !TypedAstArenaNodeKindIs(arena, 0, TypedAstKindProgramTag()) {
-        ArrayDrop(declaration_node_ids);
         return AstSourceModuleFactsInvalid();
     }
     var child_index: Int = 0;
@@ -42,7 +41,6 @@ func AstSourceModuleFactsFromTopLevelPaths(
     while IsSome(child) {
         if child_index >= ArrayLength(module_paths) ||
             module_paths[child_index] == "" {
-            ArrayDrop(declaration_node_ids);
             return AstSourceModuleFactsInvalid();
         }
         ArrayPush(declaration_node_ids, UnwrapOption(child));
@@ -50,7 +48,6 @@ func AstSourceModuleFactsFromTopLevelPaths(
         child = TypedAstArenaChildAt(arena, 0, child_index);
     }
     if child_index != ArrayLength(module_paths) {
-        ArrayDrop(declaration_node_ids);
         return AstSourceModuleFactsInvalid();
     }
     var owned_module_paths: Array<String> = [];

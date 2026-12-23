@@ -1,0 +1,4 @@
+// One generated statement line: prefix, leader, fragment, suffix.
+func CodegenStatementLine(fragment: String, prefix: String, leader: String, suffix: String) -> String {
+    return Concat(prefix, Concat(leader, Concat(fragment, suffix)));
+}

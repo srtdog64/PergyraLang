@@ -1,5 +1,4 @@
-// Whole String borrow-state schema and storage lifecycle.
-import "ast_collection_indexed_string_borrow_storage_lifetime_owner.pgy";
+// Whole String borrow-state schema.
 
 struct SemanticAstIndexedStringBorrowState {
     ok: Bool;
@@ -63,21 +62,3 @@ func SemanticAstIndexedStringBorrowStateForLocals(
     );
 }
 
-func SemanticAstIndexedStringBorrowStateRetire(
-    inout state: SemanticAstIndexedStringBorrowState
-) -> Void {
-    // Replace field descriptors before retiring the exact last consumers.
-    let source_storage_ids: Array<Int> = state.source_storage_ids;
-    let invalidated: Array<Bool> = state.invalidated;
-    let release_sites: Array<Int> = state.release_sites;
-    let release_paths: Array<Int> = state.release_paths;
-    state.source_storage_ids = [];
-    state.invalidated = [];
-    state.release_sites = [];
-    state.release_paths = [];
-    SemanticAstIndexedStringBorrowSourceStorageRetire(source_storage_ids);
-    SemanticAstIndexedStringBorrowInvalidationStorageRetire(invalidated);
-    SemanticAstIndexedStringBorrowSourceStorageRetire(release_sites);
-    SemanticAstIndexedStringBorrowSourceStorageRetire(release_paths);
-    state.ok = false;
-}

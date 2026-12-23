@@ -176,13 +176,13 @@ source manifest; do not mix them with the cutover plan's later inventory.
   Landing the model replaces the storage model first: one owner per backing,
   and deep copy glue wherever a fact says copy (section 5.4). Only then are
   drops emitted.
-- **Manual release in the compiler.** The self-hosted compiler calls
+- **Manual release in the compiler.** The compiler source of 2026-10 called
   `CompilerRetireArrayStorage` 212 times, `ArrayDrop` 148 times, and
-  `ArrayDropOwnedStrings` 87 times. The release-proof analyzer that admits
-  those calls is 34 `ast_collection_aggregate_*` files, 5,808 lines. Its
-  refusals of the compiler's own releases are the current DRV-2 blockers. The
-  retirements exist to fit the 3 GiB build-pressure cap (recorded peak 2.974
-  GiB), not for correctness.
+  `ArrayDropOwnedStrings` 87 times, to fit a build-pressure cap. Today's
+  source calls none of them: the general C and LLVM routes release what they
+  can prove, and the rest stays allocated until the process ends. The
+  release-proof analyzer (34 `ast_collection_aggregate_*` files) still
+  serves user programs and the fixed DRV-2 input.
 - **Authoring cost.** The source has to detach a field, call, and restore it,
   because `inout` refuses a member path such as `Push(h.items)`. Results have
   to be threaded through `own` and rebound. Temporaries have to be bound to

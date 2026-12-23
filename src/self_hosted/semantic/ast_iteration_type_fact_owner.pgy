@@ -343,7 +343,6 @@ func SemanticAstIterationTypeFactsFromAdmittedArtifactWithFunctionTables(
         ArrayPush(verified, row_verified);
         ArrayPush(diagnostic_codes, row_code);
         ArrayPush(diagnostic_messages, row_message);
-        SemanticAstExpressionEnvironmentClear(names, types, modes);
         i = i + 1;
     }
     return SemanticAstIterationTypeFacts(

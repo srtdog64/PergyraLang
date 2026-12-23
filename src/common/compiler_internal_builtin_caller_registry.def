@@ -2,6 +2,8 @@
  *
  * Rows own the complete admitted caller identity. Consumers may normalize a
  * source path for comparison, but may not recreate function/signature tuples.
+ * The compiler source no longer has these callers. The fixed DRV-2 input does;
+ * delete the rows and the builtin when that input is replaced.
  * PGY_COMPILER_INTERNAL_BUILTIN_CALLER_ROWS_OWNER
  */
 PGY_COMPILER_INTERNAL_BUILTIN_CALLER("CompilerRetireArrayStorage", "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_owned_string_result_fact_owner.pgy", "DirectMirScalarProgramOwnedStringProofStorageRetire", PGY_COMPILER_INTERNAL_PARAM_OWN, "Array<Int>", "Void")

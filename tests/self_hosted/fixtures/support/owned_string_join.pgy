@@ -1,0 +1,9 @@
+// A join that frees the fragments it was given: the joined text is the sole
+// survivor. User programs may still write this.
+func CodegenJoinOwnedStringFragments(
+    own fragments: Array<String>, separator: String
+) -> String {
+    let output: String = StringJoin(fragments, separator);
+    ArrayDropOwnedStrings(fragments);
+    return output;
+}

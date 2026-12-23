@@ -14,11 +14,11 @@ func SelfMirJsonBlockWriteFile(
 ) -> Bool {
     let blocks: SelfMirBlockRows = facts.cfg.blocks;
     CompilerArtifactWrite(output, "{");
-    JsonOwnedFragmentWriteFile(output, JsonEmitFieldNumber(
+    CompilerArtifactWrite(output, JsonEmitFieldNumber(
         "id", ToString(blocks.ids[block_index])
     ));
     CompilerArtifactWrite(output, ",");
-    JsonOwnedFragmentWriteFile(output, JsonEmitFieldBool(
+    CompilerArtifactWrite(output, JsonEmitFieldBool(
         "reachable", blocks.reachable[block_index] == 1
     ));
     CompilerArtifactWrite(output, ",\"instructions\":[");
@@ -35,18 +35,18 @@ func SelfMirJsonBlockWriteFile(
     CompilerArtifactWrite(output, "]");
     if blocks.intent_roles[block_index] != "" {
         CompilerArtifactWrite(output, ",");
-        JsonOwnedFragmentWriteFile(output, JsonEmitFieldString(
+        CompilerArtifactWrite(output, JsonEmitFieldString(
             "intent_block_role", blocks.intent_roles[block_index]));
     }
     if blocks.has_succ_true[block_index] == 1 {
         CompilerArtifactWrite(output, ",");
-        JsonOwnedFragmentWriteFile(output, JsonEmitFieldNumber(
+        CompilerArtifactWrite(output, JsonEmitFieldNumber(
             "succ_true", ToString(blocks.succ_true[block_index])
         ));
     }
     if blocks.has_succ_false[block_index] == 1 {
         CompilerArtifactWrite(output, ",");
-        JsonOwnedFragmentWriteFile(output, JsonEmitFieldNumber(
+        CompilerArtifactWrite(output, JsonEmitFieldNumber(
             "succ_false", ToString(blocks.succ_false[block_index])
         ));
     }
@@ -64,28 +64,28 @@ func SelfMirJsonRoutineWriteFile(
         facts, routine_index
     );
     CompilerArtifactWrite(output, "{");
-    JsonOwnedFragmentWriteFile(output, JsonEmitFieldString(
+    CompilerArtifactWrite(output, JsonEmitFieldString(
         "name", rows.names[routine_index]
     ));
     CompilerArtifactWrite(output, ",");
-    JsonOwnedFragmentWriteFile(output, JsonEmitFieldString(
+    CompilerArtifactWrite(output, JsonEmitFieldString(
         "kind", rows.kinds[routine_index]
     ));
     CompilerArtifactWrite(output, ",");
-    JsonOwnedFragmentWriteFile(output, JsonEmitFieldNumber(
+    CompilerArtifactWrite(output, JsonEmitFieldNumber(
         "source_syntax_id", ToString(rows.node_ids[routine_index])
     ));
     CompilerArtifactWrite(output, ",");
-    JsonOwnedFragmentWriteFile(output, JsonEmitFieldString(
+    CompilerArtifactWrite(output, JsonEmitFieldString(
         "source_module_path", rows.source_module_paths[routine_index]
     ));
     CompilerArtifactWrite(output, ",");
-    JsonOwnedFragmentWriteFile(output, JsonEmitFieldString(
+    CompilerArtifactWrite(output, JsonEmitFieldString(
         "receiver_carriage", rows.receiver_carriages[routine_index]
     ));
     if rows.owners[routine_index] != "" {
         CompilerArtifactWrite(output, ",");
-        JsonOwnedFragmentWriteFile(output, JsonEmitFieldString(
+        CompilerArtifactWrite(output, JsonEmitFieldString(
             "owner", rows.owners[routine_index]
         ));
     }
@@ -106,7 +106,7 @@ func SelfMirJsonRoutineWriteFile(
         generic_i = 0;
         while generic_i < rows.generic_counts[routine_index] {
             if generic_i > 0 { CompilerArtifactWrite(output, ","); }
-            JsonOwnedFragmentWriteFile(output, SelfMirJsonRoutineGenericConstraint(
+            CompilerArtifactWrite(output, SelfMirJsonRoutineGenericConstraint(
                 rows, rows.generic_starts[routine_index] + generic_i));
             generic_i = generic_i + 1;
         }
@@ -117,13 +117,13 @@ func SelfMirJsonRoutineWriteFile(
     while param_i < rows.param_counts[routine_index] {
         if param_i > 0 { CompilerArtifactWrite(output, ","); }
         let param_row: Int = rows.param_starts[routine_index] + param_i;
-        JsonOwnedFragmentWriteFile(
+        CompilerArtifactWrite(
             output, SelfMirJsonRoutineParam(facts.declarations, rows, param_row)
         );
         param_i = param_i + 1;
     }
     CompilerArtifactWrite(output, "],");
-    JsonOwnedFragmentWriteFile(output, JsonEmitFieldString(
+    CompilerArtifactWrite(output, JsonEmitFieldString(
         "return", rows.return_types[routine_index]
     ));
     CompilerArtifactWrite(output, ",\"flow_state_carried\":false");
@@ -133,7 +133,7 @@ func SelfMirJsonRoutineWriteFile(
     let loop_rows: SelfMirLoopFlowRows = rows.loop_flows;
     let summary_count: Int = loop_rows.routine_counts[routine_index];
     CompilerArtifactWrite(output, ",\"loop_flow_summary_count\":");
-    JsonOwnedFragmentWriteFile(output, ToString(summary_count));
+    CompilerArtifactWrite(output, ToString(summary_count));
     CompilerArtifactWrite(output, ",\"loop_flow_summaries\":[");
     var summary_i: Int = 0;
     while summary_i < summary_count {
@@ -144,7 +144,7 @@ func SelfMirJsonRoutineWriteFile(
         if loop_rows.summaries.kinds[summary_row] == 1 {
             summary_kind = "for";
         }
-        JsonOwnedFragmentWriteFile(output, JsonEmitObject([
+        CompilerArtifactWrite(output, JsonEmitObject([
             JsonEmitFieldNumber("loop_syntax_id", ToString(
                 loop_rows.summaries.loop_node_ids[summary_row]
             )),
@@ -179,12 +179,12 @@ func SelfMirJsonRoutineWriteFile(
 
     let state_count: Int = ArrayLength(loop_rows.states.stable_indices);
     CompilerArtifactWrite(output, "],\"loop_flow_state_count\":");
-    JsonOwnedFragmentWriteFile(output, ToString(state_count));
+    CompilerArtifactWrite(output, ToString(state_count));
     CompilerArtifactWrite(output, ",\"loop_flow_states\":[");
     var state_i: Int = 0;
     while state_i < state_count {
         if state_i > 0 { CompilerArtifactWrite(output, ","); }
-        JsonOwnedFragmentWriteFile(output, JsonEmitObject([
+        CompilerArtifactWrite(output, JsonEmitObject([
             JsonEmitFieldNumber("stable_index", ToString(
                 loop_rows.states.stable_indices[state_i]
             )),
@@ -212,14 +212,14 @@ func SelfMirJsonRoutineWriteFile(
 
     let iteration_count: Int = rows.iteration_counts[routine_index];
     CompilerArtifactWrite(output, "],\"iteration_type_fact_count\":");
-    JsonOwnedFragmentWriteFile(output, ToString(iteration_count));
+    CompilerArtifactWrite(output, ToString(iteration_count));
     CompilerArtifactWrite(output, ",\"iteration_type_facts\":[");
     var iteration_i: Int = 0;
     while iteration_i < iteration_count {
         if iteration_i > 0 { CompilerArtifactWrite(output, ","); }
         let iteration_row: Int =
             rows.iteration_starts[routine_index] + iteration_i;
-        JsonOwnedFragmentWriteFile(output, JsonEmitObject([
+        CompilerArtifactWrite(output, JsonEmitObject([
             JsonEmitFieldNumber(
                 "function_syntax_id", ToString(rows.node_ids[routine_index])
             ),
@@ -239,11 +239,11 @@ func SelfMirJsonRoutineWriteFile(
     }
 
     CompilerArtifactWrite(output, "],\"destructure_type_fact_count\":");
-    JsonOwnedFragmentWriteFile(output, ToString(
+    CompilerArtifactWrite(output, ToString(
         rows.destructure_type_facts.routine_counts[routine_index]
     ));
     CompilerArtifactWrite(output, ",\"destructure_type_facts\":");
-    JsonOwnedFragmentWriteFile(
+    CompilerArtifactWrite(
         output, SelfMirJsonDestructureTypeFacts(rows, routine_index)
     );
     let collection_start: Int =
@@ -251,13 +251,13 @@ func SelfMirJsonRoutineWriteFile(
     let collection_count: Int =
         rows.collection_ownership_facts.routine_counts[routine_index];
     CompilerArtifactWrite(output, ",\"collection_ownership_fact_count\":");
-    JsonOwnedFragmentWriteFile(output, ToString(collection_count));
+    CompilerArtifactWrite(output, ToString(collection_count));
     CompilerArtifactWrite(output, ",\"collection_ownership_facts\":[");
     var collection_i: Int = 0;
     while collection_i < collection_count {
         if collection_i > 0 { CompilerArtifactWrite(output, ","); }
         let collection_row: Int = collection_start + collection_i;
-        JsonOwnedFragmentWriteFile(output, JsonEmitObject([
+        CompilerArtifactWrite(output, JsonEmitObject([
             JsonEmitFieldNumber("function_syntax_id", ToString(
                 rows.collection_ownership_facts.function_syntax_ids[
                     collection_row])),
@@ -303,7 +303,7 @@ func SelfMirJsonRoutineWriteFile(
     while local_i < rows.local_counts[routine_index] {
         if local_i > 0 { CompilerArtifactWrite(output, ","); }
         let local_row: Int = rows.local_starts[routine_index] + local_i;
-        JsonOwnedFragmentWriteFile(output, JsonEmitObject([
+        CompilerArtifactWrite(output, JsonEmitObject([
             JsonEmitFieldString("name", rows.local_names[local_row]),
             JsonEmitFieldString("type", rows.local_types[local_row]),
             JsonEmitFieldNumber("binding_syntax_id", ToString(
@@ -322,7 +322,7 @@ func SelfMirProgramJsonRowsWriteFile(
     var declaration_i: Int = 0;
     while declaration_i < ArrayLength(facts.declarations.names) {
         if declaration_i > 0 { CompilerArtifactWrite(output, ","); }
-        JsonOwnedFragmentWriteFile(
+        CompilerArtifactWrite(
             output, SelfMirJsonDeclaration(facts, declaration_i)
         );
         declaration_i = declaration_i + 1;
@@ -333,7 +333,7 @@ func SelfMirProgramJsonRowsWriteFile(
     while specialization_i <
         SelfMirGenericSpecializationCount(facts.generic_specializations) {
         if specialization_i > 0 { CompilerArtifactWrite(output, ","); }
-        JsonOwnedFragmentWriteFile(output, SelfMirJsonGenericSpecialization(
+        CompilerArtifactWrite(output, SelfMirJsonGenericSpecialization(
             facts.generic_specializations, facts.routines, facts.cfg, specialization_i
         ));
         specialization_i = specialization_i + 1;
@@ -344,7 +344,7 @@ func SelfMirProgramJsonRowsWriteFile(
     while parallel_i <
         ArrayLength(facts.parallel_captures.source_stable_ids) {
         if parallel_i > 0 { CompilerArtifactWrite(output, ","); }
-        JsonOwnedFragmentWriteFile(output, SelfMirJsonParallelCaptureBoundary(
+        CompilerArtifactWrite(output, SelfMirJsonParallelCaptureBoundary(
             facts.parallel_captures, parallel_i
         ));
         parallel_i = parallel_i + 1;

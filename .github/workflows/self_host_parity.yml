@@ -103,7 +103,7 @@ jobs:
           self-host-preparation-exhaustive-parity-test-smoke
           self-host-codegen-type-env-preseal-epoch-test-smoke
           self-host-compiler-internal-caller-provenance-test-smoke
-          self-host-routine-build-storage-lifetime-test-smoke
+          self-host-routine-append-copy-test-smoke
           self-host-direct-mir-scalar-graph-plan-test-smoke
           self-host-one-mir-array-return-projection-test-smoke
           self-host-one-mir-array-param-projection-test-smoke

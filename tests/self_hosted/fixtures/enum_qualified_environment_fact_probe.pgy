@@ -79,7 +79,6 @@ func Main() -> Void {
         names[3] != "East" {
         Log("enum shadow or payload exclusion failed"); Exit(1);
     }
-    SemanticAstExpressionEnvironmentClear(names, types, modes);
 
     // Retiring an environment must leave the admitted enum facts intact.
     var next_names: Array<String> = [];
@@ -97,6 +96,5 @@ func Main() -> Void {
         next_modes[2] != "enum_value" || next_modes[3] != "enum_value" {
         Log("enum facts did not survive environment retirement"); Exit(1);
     }
-    SemanticAstExpressionEnvironmentClear(next_names, next_types, next_modes);
     Log("enum-qualified-environment: PASS");
 }

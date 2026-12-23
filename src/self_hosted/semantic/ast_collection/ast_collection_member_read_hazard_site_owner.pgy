@@ -80,6 +80,5 @@ func SemanticAstCollectionMemberReadHazardSiteRowsAdmit(
         ready = ToString(root) == roots[row] && MapGet(blocked, roots[row]) == 1 && site.ok;
         row = row + 1;
     }
-    ArrayDropOwnedStrings(roots); ArrayDropOwnedStrings(projected);
     return ready;
 }

@@ -209,6 +209,5 @@ func SemanticArrayStoragePreservingFormals(
         if !blocked[row] { MapSet(proved, ToString(inventory.formal_nodes[row]), 1); }
         row = row + 1;
     }
-    ArrayDrop(node_rows); ArrayDrop(blocked); ArrayDrop(sources); ArrayDrop(targets);
     return proved;
 }

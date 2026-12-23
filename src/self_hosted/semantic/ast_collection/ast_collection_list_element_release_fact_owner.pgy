@@ -143,10 +143,5 @@ func SemanticAstCollectionListElementReleaseFactsFor(
         }
         pair = pair + 1;
     }
-    ArrayDrop(sources);
-    ArrayDrop(targets);
-    ArrayDrop(call_statements);
-    ArrayDrop(call_functions);
-    ArrayDrop(call_targets);
     return facts;
 }

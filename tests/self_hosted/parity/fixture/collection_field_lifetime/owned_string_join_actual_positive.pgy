@@ -1,4 +1,4 @@
-import "../../../../../src/self_hosted/codegen/text/owned_string_join_owner.pgy";
+import "../../../fixtures/support/owned_string_join.pgy";
 func RetireJoined(own value: String) -> Void {
     let retired: Array<String> = [value];
     ArrayDropOwnedStrings(retired);

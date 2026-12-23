@@ -185,12 +185,10 @@ func SemanticAstSignatureTypeTextValid(type_name: String) -> Bool {
                 child = child + 1;
             }
         }
-        ArrayDropOwnedStrings(shape);
         cursor = cursor + 1;
         remaining = remaining - 1;
     }
     let ready: Bool = ok && cursor == ArrayLength(pending);
-    ArrayDropOwnedStrings(pending);
     return ready;
 }
 
@@ -213,7 +211,6 @@ func SemanticAstSignatureParameterTypesBind(
         generic_count <= 0 || generic_start < 0 ||
         generic_start + generic_count > ArrayLength(generic_names) ||
         ArrayLength(bindings) != generic_count {
-        ArrayDrop(parameter_indices);
         return [];
     }
     var expected_nodes: Array<Int> = [];
@@ -317,7 +314,6 @@ func SemanticAstSignatureParameterTypesBind(
                         }
                     }
                 }
-                ArrayDropOwnedStrings(shape);
             }
         }
         cursor = cursor + 1;
@@ -359,11 +355,6 @@ func SemanticAstSignatureParameterTypesBind(
             binding_index = binding_index + 1;
         }
     }
-    ArrayDrop(expected_nodes);
-    ArrayDropOwnedStrings(actual_types);
-    ArrayDrop(update_indices);
-    ArrayDropOwnedStrings(update_type_names);
-    ArrayDrop(parameter_indices);
     return next_bindings;
 }
 
@@ -391,8 +382,6 @@ func SemanticAstSignatureTypeBindingContractReady() -> Bool {
         SemanticAstSignatureTypeExpressionFactsFromRows(
             returns, parameters
         );
-    ArrayDropOwnedStrings(returns);
-    ArrayDropOwnedStrings(parameters);
     var names: Array<String> = [];
     var bindings: Array<String> = [];
     ArrayPushOwnedString(names, "T");
@@ -406,8 +395,6 @@ func SemanticAstSignatureTypeBindingContractReady() -> Bool {
         first_actuals.Slice(0, ArrayLength(first_actuals)),
         bindings.Slice(0, ArrayLength(bindings))
     );
-    ArrayDropOwnedStrings(first_actuals);
-    ArrayDropOwnedStrings(bindings);
     var same_seed: Array<String> = [];
     ArrayPushOwnedString(same_seed, "Int");
     let same_parameters: Array<Int> = [0];
@@ -419,8 +406,6 @@ func SemanticAstSignatureTypeBindingContractReady() -> Bool {
         same_actuals.Slice(0, ArrayLength(same_actuals)),
         same_seed.Slice(0, ArrayLength(same_seed))
     );
-    ArrayDropOwnedStrings(same_actuals);
-    ArrayDropOwnedStrings(same_seed);
     let resolved: Option<String> = SemanticAstSignatureReturnTypeResolveAt(
         facts, 0, 0, 1,
         names.Slice(0, ArrayLength(names)),
@@ -437,8 +422,6 @@ func SemanticAstSignatureTypeBindingContractReady() -> Bool {
         conflict_actuals.Slice(0, ArrayLength(conflict_actuals)),
         conflict_seed.Slice(0, ArrayLength(conflict_seed))
     );
-    ArrayDropOwnedStrings(conflict_actuals);
-    ArrayDropOwnedStrings(conflict_seed);
     let ready: Bool = ArrayLength(first) == 1 && first[0] == "Int" &&
         ArrayLength(same) == 1 && same[0] == "Int" &&
         ArrayLength(conflict) == 0 &&
@@ -446,9 +429,5 @@ func SemanticAstSignatureTypeBindingContractReady() -> Bool {
         SemanticAstSignatureTypeTextValid(
             "func(Array<Int>, Option<String>) -> Result<Int, String>"
         ) && !SemanticAstSignatureTypeTextValid("Array<>");
-    ArrayDropOwnedStrings(names);
-    ArrayDropOwnedStrings(first);
-    ArrayDropOwnedStrings(same);
-    ArrayDropOwnedStrings(conflict);
     return ready;
 }

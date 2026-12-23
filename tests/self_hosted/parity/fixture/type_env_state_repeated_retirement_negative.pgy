@@ -1,4 +1,4 @@
-import "../../../../src/self_hosted/codegen/type_facts/type_env_state_lifetime_owner.pgy";
+import "support/type_env_state_release.pgy";
 func Main() -> Void {
     var state: CodegenTypeEnvState = CodegenTypeEnvStateOwned(Concat("", ""));
     CodegenTypeEnvStateReleaseLocal(state);

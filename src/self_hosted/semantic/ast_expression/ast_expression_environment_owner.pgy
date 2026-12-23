@@ -500,19 +500,6 @@ func SemanticAstExpressionSeedVisibleLocals(
     return true;
 }
 
-// Expression-environment rows own independent String copies. Callers create
-// one lexical environment per semantic execution unit and transfer it here at
-// the last consumer; an inout reset cannot prove element-release authority.
-func SemanticAstExpressionEnvironmentClear(
-    own names: Array<String>,
-    own types: Array<String>,
-    own modes: Array<String>
-) -> Void {
-    ArrayDropOwnedStrings(names);
-    ArrayDropOwnedStrings(types);
-    ArrayDropOwnedStrings(modes);
-}
-
 func SemanticAstExpressionSeedVisibleIterationRows(
     ref artifact: AstTreeArtifact,
     iteration_node_ids: Array<Int>,

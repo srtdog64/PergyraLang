@@ -389,9 +389,6 @@ func JsonScalarFieldValues(json: String, json_extent: Int, field: String) -> Arr
             ArrayPush(frame_cursors, cursor + 1);
         }
     }
-    ArrayDrop(frame_starts);
-    ArrayDrop(frame_ends);
-    ArrayDrop(frame_cursors);
     return values;
 }
 

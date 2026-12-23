@@ -127,7 +127,6 @@ func ProbeOptionAssignment(
         assignments, 0, expected_type, expected_type,
         env_state, env, graph.graph, graph.root_id, target_graph.root_id
     );
-    CodegenTypeEnvStateReleaseLocal(env_state);
     return output;
 }
 
@@ -158,7 +157,6 @@ func ProbeIndexedAssignment(
         env_state, env, value_graph.graph,
         value_graph.root_id, target_graph.root_id
     );
-    CodegenTypeEnvStateReleaseLocal(env_state);
     return output;
 }
 

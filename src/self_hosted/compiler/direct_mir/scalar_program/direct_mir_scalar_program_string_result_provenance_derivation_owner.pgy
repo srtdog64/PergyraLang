@@ -184,17 +184,6 @@ func DirectMirScalarProgramStringResultProvenanceFromPlan(
         if plan.routines.return_types[row] != CompilerAbiLayoutStringTypeName() { kinds[row] = 0; }
         row = row + 1;
     }
-    DirectMirScalarProgramOwnedStringProofStorageRetire(pending);
-    DirectMirScalarProgramOwnedStringProofStorageRetire(states);
-    DirectMirScalarProgramOwnedStringProofStorageRetire(leaves);
-    DirectMirScalarProgramOwnedStringProofStorageRetire(lent_only);
-    DirectMirScalarProgramOwnedStringProofStorageRetire(work);
-    DirectMirScalarProgramOwnedStringProofStorageRetire(expanded);
-    DirectMirScalarProgramOwnedStringProofStorageRetire(definitions);
-    DirectMirScalarProgramOwnedStringProofStorageRetire(lent_starts);
-    DirectMirScalarProgramOwnedStringProofStorageRetire(lent_rows);
-    DirectMirScalarProgramOwnedStringProofStorageRetire(path_routines);
-    DirectMirScalarProgramOwnedStringProofStorageRetire(path_fields);
     return DirectMirScalarProgramStringResultProvenance(true, kinds, routines, ordinals,
         DirectMirScalarProgramKeptRecordRows(kept), []);
 }

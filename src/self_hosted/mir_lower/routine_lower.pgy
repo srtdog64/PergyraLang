@@ -601,7 +601,6 @@ func EmitRoutineTreeWithContractAtRowWithExpressionOrder(
         ArrayPushOwnedString(chunks, region);
     }
     let rendered: String = StringJoin(chunks, "");
-    ArrayDropOwnedStrings(chunks);
     return rendered;
 }
 

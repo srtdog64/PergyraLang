@@ -436,9 +436,6 @@ func SemanticAstSignatureTypeExpressionRenderNode(
             }
         }
     }
-    ArrayDrop(operation_kinds);
-    ArrayDrop(operation_values);
-    ArrayDrop(operation_remaining);
     if !ok {
         return None;
     }
@@ -634,8 +631,6 @@ func SemanticAstSignatureTypeExpressionFactContractReady() -> Bool {
         SemanticAstSignatureTypeExpressionFactsFromRows(
             returns, parameters
         );
-    ArrayDropOwnedStrings(returns);
-    ArrayDropOwnedStrings(parameters);
     var function_returns: Array<String> = [];
     ArrayPushOwnedString(function_returns, "func(Int) -> Int");
     let no_parameters: Array<String> = [];
@@ -643,8 +638,6 @@ func SemanticAstSignatureTypeExpressionFactContractReady() -> Bool {
         SemanticAstSignatureTypeExpressionFactsFromRows(
             function_returns, no_parameters
         );
-    ArrayDropOwnedStrings(function_returns);
-    ArrayDropOwnedStrings(no_parameters);
     let no_names: Array<String> = [];
     let no_bindings: Array<String> = [];
     let resolved_function: Option<String> =
@@ -660,8 +653,6 @@ func SemanticAstSignatureTypeExpressionFactContractReady() -> Bool {
         SemanticAstSignatureTypeExpressionFactsFromRows(
             invalid_function_returns, invalid_parameters
         );
-    ArrayDropOwnedStrings(invalid_function_returns);
-    ArrayDropOwnedStrings(invalid_parameters);
     var expected_returns: Array<String> = [];
     var expected_parameters: Array<String> = [];
     ArrayPushOwnedString(expected_returns, "Option<T>");
@@ -672,7 +663,5 @@ func SemanticAstSignatureTypeExpressionFactContractReady() -> Bool {
     let ready: Bool = rows_match && function_facts.ok && IsSome(resolved_function) &&
         UnwrapOption(resolved_function) == "func(Int) -> Int" &&
         !invalid_function_facts.ok;
-    ArrayDropOwnedStrings(expected_returns);
-    ArrayDropOwnedStrings(expected_parameters);
     return ready;
 }

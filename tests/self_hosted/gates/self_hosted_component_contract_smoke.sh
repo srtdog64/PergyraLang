@@ -155,10 +155,6 @@ require_max_lines \
     "src/self_hosted/mir_lower/program_routine_receiver_identity_owner.pgy" 240
 require_max_lines "src/self_hosted/mir/routine_receiver_carriage_owner.pgy" 160
 require_max_lines "src/self_hosted/mir/routine_cfg_append_owner.pgy" 320
-require_max_lines "src/self_hosted/mir/routine_build_storage_lifetime_owner.pgy" 180
-require_max_lines "src/self_hosted/mir/ast_arena_storage_lifetime_owner.pgy" 100
-# Data-only lifetime inventory: 20 additional concrete Array leaves, no policy.
-require_max_lines "src/self_hosted/mir/body_type_bundle_storage_lifetime_owner.pgy" 165
 require_max_lines "src/self_hosted/codegen/input/callable_receiver_codegen_view_owner.pgy" 600
 require_max_lines "src/self_hosted/compiler/codegen_callable_receiver_bridge_owner.pgy" 600
 for domain_runtime_owner in \
@@ -215,8 +211,6 @@ for mir_producer_owner in \
     routine_iteration_owner.pgy \
     routine_statement_owner.pgy \
     routine_build_owner.pgy \
-    routine_build_storage_lifetime_owner.pgy \
-    body_type_bundle_storage_lifetime_owner.pgy \
     routine_assignment_owner.pgy \
     routine_local_predecessor_snapshot_owner.pgy \
     routine_control_transfer_owner.pgy \
@@ -255,8 +249,6 @@ for mir_producer_owner in \
     program_json_artifact_writer_owner.pgy; do
     require_max_lines "src/self_hosted/mir/$mir_producer_owner" 600
 done
-require_max_lines "tests/self_hosted/fixtures/json_owned_fragment_empty.pgy" 30
-require_max_lines "tests/self_hosted/parity/mir/json_owned_fragment_empty_runtime.sh" 95
 require_max_lines "tests/self_hosted/fixtures/mir_json_writer_roles_only.pgy" 15
 require_max_lines "src/self_hosted/compiler/canonical_mir_source_module_epoch_owner.pgy" 80
 require_max_lines "src/self_hosted/mir_lower/program_lower.pgy" 220
@@ -500,7 +492,7 @@ require_max_lines \
     "src/self_hosted/codegen/type_facts/type_env_local_row_materialization_owner.pgy" 140
 require_max_lines \
     "src/self_hosted/codegen/type_facts/type_env_state_lifetime_owner.pgy" 140
-require_max_lines "src/self_hosted/codegen/text/owned_string_join_owner.pgy" 20
+require_max_lines "src/self_hosted/codegen/text/statement_line_owner.pgy" 20
 require_max_lines "src/self_hosted/compiler/abi_layout_target_policy_owner.pgy" 600
 require_max_lines "src/self_hosted/compiler/backend_abi_layout_contract_owner.pgy" 600
 require_max_lines "src/self_hosted/compiler/abi_layout_row_manifest.pgy" 600
@@ -2022,7 +2014,6 @@ for collection_owner_cap in \
     src/self_hosted/semantic/ast_collection/ast_collection_static_string_return_clone_owner.pgy:165 \
     src/self_hosted/semantic/ast_collection/ast_collection_option_payload_loan_owner.pgy:140 \
     src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_borrow_source_policy_owner.pgy:125 \
-    src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_borrow_storage_lifetime_owner.pgy:20 \
     src/self_hosted/semantic/ast_collection/ast_collection_ownership_state_owner.pgy:80 \
     src/self_hosted/semantic/ast_collection/ast_collection_ownership_verdict_carrier_owner.pgy:90 \
     src/self_hosted/semantic/ast_collection/ast_collection_focus_recovery_schema_owner.pgy:180 \

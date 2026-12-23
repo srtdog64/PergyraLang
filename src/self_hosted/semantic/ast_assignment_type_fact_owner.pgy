@@ -126,7 +126,6 @@ func SemanticAstAssignmentTypeFactsFromAdmittedArtifact(
         else if !SemanticAstExpressionSeedVisibleMatchBindingsFromAdmittedFacts(artifact, statements, expression_surfaces, constructors, enum_facts, function_scopes, assignments.function_node_ids[i], assignments.node_ids[i], names, types, modes, function_tables) { environment_fact = "SeedMatchBindings"; }
         else if ArrayLength(names) != ArrayLength(modes) { environment_fact = "EnvironmentModeCount"; }
         if environment_fact != "" {
-            SemanticAstExpressionEnvironmentClear(names, types, modes);
             return SemanticAstAssignmentTypeStructuralError(
                 artifact, Concat(environment_fact, Concat("@", ToString(i)))
             );
@@ -137,7 +136,6 @@ func SemanticAstAssignmentTypeFactsFromAdmittedArtifact(
                 AstExpressionLaneAtom()
             );
         if !IsSome(target_graph_root) {
-            SemanticAstExpressionEnvironmentClear(names, types, modes);
             return SemanticAstAssignmentTypeStructuralError(artifact, "AssignmentTargetGraphRoot");
         }
         let target_base_root: Option<Int> =
@@ -151,7 +149,6 @@ func SemanticAstAssignmentTypeFactsFromAdmittedArtifact(
                 UnwrapOption(target_graph_root)
             );
         if !IsSome(target_base_root) || !IsSome(target_binding_name) {
-            SemanticAstExpressionEnvironmentClear(names, types, modes);
             return SemanticAstAssignmentTypeStructuralError(artifact, "AssignmentTargetBinding");
         }
         let target_root: String = UnwrapOption(target_binding_name);
@@ -192,13 +189,11 @@ func SemanticAstAssignmentTypeFactsFromAdmittedArtifact(
                 let signature: Option<Int> = SemanticAstFunctionSignatureIndexForNode(
                     signatures, assignments.function_node_ids[i]);
                 if !IsSome(signature) {
-                    SemanticAstExpressionEnvironmentClear(names, types, modes);
                     return SemanticAstAssignmentTypeStructuralError(artifact, "FieldOwnerSignature");
                 }
                 let owner: Option<String> = SemanticAstFunctionOwnerNameAt(
                     signatures, UnwrapOption(signature));
                 if !IsSome(owner) {
-                    SemanticAstExpressionEnvironmentClear(names, types, modes);
                     return SemanticAstAssignmentTypeStructuralError(artifact, "FieldOwnerName");
                 }
                 let write: SemanticDiagnosticMessageFact = SemanticAstNominalFieldWriteVerdict(
@@ -226,7 +221,6 @@ func SemanticAstAssignmentTypeFactsFromAdmittedArtifact(
                 let write_mode: Option<Int> = TypedAstArenaLocalWriteMode(
                     artifact.arena, identity.declaration_node_id);
                 if !identity.ok || !IsSome(write_mode) {
-                    SemanticAstExpressionEnvironmentClear(names, types, modes);
                     return SemanticAstAssignmentTypeStructuralError(artifact, "LocalBindingWriteMode");
                 }
                 if UnwrapOption(write_mode) == 0 {
@@ -263,7 +257,6 @@ func SemanticAstAssignmentTypeFactsFromAdmittedArtifact(
                     UnwrapOption(target_graph_root)
                 );
                 if !IsSome(index_root) {
-                    SemanticAstExpressionEnvironmentClear(names, types, modes);
                     return SemanticAstAssignmentTypeStructuralError(artifact, "AssignmentIndexGraphRoot");
                 }
                 let index_verdict: SemanticAstExpressionVerdict =
@@ -308,7 +301,6 @@ func SemanticAstAssignmentTypeFactsFromAdmittedArtifact(
                         AstExpressionLaneValue()
                     );
                 if !IsSome(value_root) {
-                    SemanticAstExpressionEnvironmentClear(names, types, modes);
                     return SemanticAstAssignmentTypeStructuralError(artifact, "AssignmentValueGraphRoot");
                 }
                 let value_verdict: SemanticAstExpressionVerdict =
@@ -393,7 +385,6 @@ func SemanticAstAssignmentTypeFactsFromAdmittedArtifact(
         ArrayPush(verified, row_verified);
         ArrayPush(diagnostic_codes, row_code);
         ArrayPush(diagnostic_messages, row_message);
-        SemanticAstExpressionEnvironmentClear(names, types, modes);
         i = i + 1;
     }
     return SemanticAstAssignmentTypeFacts(

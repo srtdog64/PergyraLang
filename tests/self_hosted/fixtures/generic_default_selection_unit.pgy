@@ -31,7 +31,6 @@ func GenericParameterFactRowsRollbackReady() -> Bool {
         ArrayLength(names) == 1 && ArrayLength(defaults) == 1 &&
         ArrayLength(constraints) == 1 && names[0] == "Seed" &&
         defaults[0] == "String" && constraints[0] == "SeedBound";
-    SemanticAstGenericParameterFactRowsDrop(rows);
     return ready;
 }
 

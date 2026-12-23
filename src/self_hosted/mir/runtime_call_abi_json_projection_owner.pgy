@@ -179,7 +179,7 @@ func SelfMirJsonRuntimeCallAbiPrimaryWriteFile(
         rows.runtime_call_abi.owners[instruction_index]
     ) { return false; }
     CompilerArtifactWrite(output, ",\"id\":");
-    JsonOwnedFragmentWriteFile(output, ToString(
+    CompilerArtifactWrite(output, ToString(
         rows.runtime_call_abi.runtime_call_abi_ids[instruction_index]));
     CompilerArtifactWrite(output, ",\"domain\":");
     if !JsonStringLiteralWriteFile(output,
@@ -232,7 +232,7 @@ func SelfMirJsonRuntimeCallAbiAuxWriteFile(
                 rows.runtime_call_abi.aux_owners[i]
             ) { return false; }
             CompilerArtifactWrite(output, ",\"id\":");
-            JsonOwnedFragmentWriteFile(output, ToString(
+            CompilerArtifactWrite(output, ToString(
                 rows.runtime_call_abi.aux_runtime_call_abi_ids[i]));
             CompilerArtifactWrite(output, ",\"domain\":");
             if !JsonStringLiteralWriteFile(output,

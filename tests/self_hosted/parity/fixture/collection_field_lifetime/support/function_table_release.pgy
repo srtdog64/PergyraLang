@@ -1,0 +1,18 @@
+// A routine that frees the three owned String Arrays of a facts record and
+// puts the emptied Arrays back. User programs may still release this way.
+import "../../../../../../src/self_hosted/semantic/ast_expression/ast_expression_function_table_fact_owner.pgy";
+
+func SemanticAstExpressionFunctionTableFactsRelease(
+    inout facts: SemanticAstExpressionFunctionTableFacts
+) -> Void {
+    let names: Array<String> = facts.names;
+    let returns: Array<String> = facts.returns;
+    let params: Array<String> = facts.params;
+    ArrayDropOwnedStrings(names);
+    ArrayDropOwnedStrings(returns);
+    ArrayDropOwnedStrings(params);
+    facts.names = names;
+    facts.returns = returns;
+    facts.params = params;
+    facts.ok = false;
+}

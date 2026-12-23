@@ -42,7 +42,6 @@ func SemanticAstMapStringPayloadInvalidated(
                 MapGet(invalidations, keys[index]), syntax_id)) { invalid = true; }
         index = index + 1;
     }
-    ArrayDropOwnedStrings(keys);
     return invalid;
 }
 
@@ -97,12 +96,11 @@ func SemanticAstMapPayloadLentBacking(
         if lending {
             let backing: Int = SemanticAstMapPayloadBackingForNode(artifact, signatures, constructors, locals,
                 inferred_types, surfaces, assignments, function_id, syntax_id, call.argument_nodes[ordinal], none, 0);
-            if backing != 0 && lent != 0 && backing != lent { ArrayDrop(none); return 1; }
+            if backing != 0 && lent != 0 && backing != lent { return 1; }
             if backing != 0 { lent = backing; }
         }
         ordinal = ordinal + 1;
     }
-    ArrayDrop(none);
     return lent;
 }
 
@@ -150,7 +148,6 @@ func SemanticAstMapStringPayloadAtCallCompletion(
             if signature.applies && signature.ok { result_type = Some(signature.return_type); }
         }
         if !IsSome(result_type) {
-            ArrayDrop(none); ArrayDrop(sources_to_invalidate);
             return SemanticAstMapStringPayloadBoundary(surfaces, surface, terminal, "map_string_receiver_type_unproved");
         }
     }
@@ -159,7 +156,6 @@ func SemanticAstMapStringPayloadAtCallCompletion(
         let source: Int = SemanticAstIndexedStringBorrowSourceForRoot(artifact, locals, inferred_types,
             surfaces, definitions, storage, current_definitions, loans.source_storage_ids, loans.map_payload_sources, surface, argument);
         if SemanticAstMapStringPayloadInvalidated(artifact, surfaces, loans, source, surfaces.node_ids[surface]) {
-            ArrayDrop(none); ArrayDrop(sources_to_invalidate);
             return SemanticAstMapStringPayloadBoundary(surfaces, surface, terminal, "map_string_use_after_mutation");
         }
         let formal: SemanticAstCollectionArgumentFormalTarget = SemanticAstCollectionArgumentFormalTargetForArgument(
@@ -177,7 +173,6 @@ func SemanticAstMapStringPayloadAtCallCompletion(
                 !SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, call_node, "Clone") &&
                 !(formal.ok && MapHas(borrowed_text_formals, ToString(formal.syntax_id))) &&
                 !(formal.ok && SemanticAstMapPayloadLoanLeavesOnlyThroughResult(signatures, formal.signature_row)) {
-                ArrayDrop(none); ArrayDrop(sources_to_invalidate);
                 return SemanticAstMapStringPayloadBoundary(surfaces, surface, terminal, "map_string_borrow_escape");
             }
         }
@@ -195,7 +190,6 @@ func SemanticAstMapStringPayloadAtCallCompletion(
     let lent_backing: Int = SemanticAstMapPayloadLentBacking(artifact, signatures, constructors, locals,
         inferred_types, surfaces, assignments, surfaces.function_node_ids[surface], surfaces.node_ids[surface], call);
     if lent_backing == 1 {
-        ArrayDrop(none); ArrayDrop(sources_to_invalidate);
         return SemanticAstMapStringPayloadBoundary(surfaces, surface, terminal, "map_string_borrow_source_unproved");
     }
     // Keep the state carrier intact through its last read above. From here to
@@ -215,7 +209,6 @@ func SemanticAstMapStringPayloadAtCallCompletion(
                 surfaces.node_ids[surface], call.argument_nodes[0], none, 0);
         }
         if backing == 0 {
-            ArrayDrop(none); ArrayDrop(sources_to_invalidate);
             return SemanticAstMapStringPayloadBoundary(surfaces, surface, terminal, "map_string_borrow_source_unproved");
         }
         MapSet(sources, ToString(terminal), backing);
@@ -257,7 +250,6 @@ func SemanticAstMapStringPayloadAtCallCompletion(
         }
         index = index + 1;
     }
-    ArrayDropOwnedStrings(keys); ArrayDrop(none); ArrayDrop(sources_to_invalidate);
     loans.map_payload_sources = sources; loans.map_payload_syntax_ids = syntax_ids; loans.map_payload_invalidations = invalidations;
     loans.map_payload_functions = functions;
     loans.map_payload_loan_functions = loan_functions;

@@ -635,9 +635,6 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   -- the may-alias lattice for indexed-String sources. It keeps exact storage
   SyntaxIds when proved, joins conflicting or unresolved sources to a
   fail-closed sentinel, and admits only named owned-copy builtins as independent.
-- `src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_borrow_storage_lifetime_owner.pgy`
-  -- compiler-internal last-consumer retirement for the indexed-String analysis
-  scalar scratch arrays after their aggregate fields have been replaced.
 - `src/self_hosted/semantic/ast_collection/ast_collection_builtin_transition_owner.pgy` --
   builtin element poststate, exact base-call diagnostics and receipts at the
   evaluated terminal spine, after physical argument admission. It does not
@@ -1716,20 +1713,6 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   owner join that projects the routine owner/kind/receiver-carriage tuple.
 - `src/self_hosted/mir/routine_cfg_append_owner.pgy` -- CFG row append and
   instruction/use offset rebinding across routine-local MIR graphs.
-- `src/self_hosted/mir/routine_build_storage_lifetime_owner.pgy` -- the
-  bounded final-carrier lifetime boundary that retires 88 copied CFG Array
-  backings plus 5 already-dead routine-state backings, without freeing shared
-  semantic/program-owned String elements. Earlier build scratch remains open.
-- `src/self_hosted/mir/ast_arena_storage_lifetime_owner.pgy` -- the typed-AST
-  arena carrier lifetime boundary. It retires 13 non-traversal backings after
-  domain projection, carries the five traversal lanes plus parser-owned source
-  module provenance through routine and intent materialization, then retires
-  those seven backings after their final consumers. String elements and
-  expression-graph facts remain borrowed and are never deep-freed here.
-- `src/self_hosted/mir/body_type_bundle_storage_lifetime_owner.pgy` -- the
-  post-MIR boundary for the 40 semantic body-type Array backings (20 Int and
-  20 String). MIR rows keep borrowed String elements, so this owner retires
-  carrier storage only after the final program-fact consumer.
 - `src/self_hosted/mir/artifact_lower_owner.pgy` -- program assembly and
   deterministic instruction-ID canonicalization.
 - `src/self_hosted/mir/program_domain_projection_owner.pgy` -- one typed-AST
@@ -2451,7 +2434,7 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   or reconstruct the decision from type-environment nominal-kind strings.
 - `src/self_hosted/codegen/run/codegen_run_owner.pgy` -- codegen CLI run boundary.
 - `src/self_hosted/codegen/text/text_owner.pgy` -- codegen expression scanning and unsupported-surface policy.
-- `src/self_hosted/codegen/text/owned_string_join_owner.pgy` -- consuming join and compiler-internal prefixed statement-line materialization for codegen-owned text fragments; exact emitter call sites are gated, borrowed fragments are forbidden, and only the final joined/materialized result survives.
+- `src/self_hosted/codegen/text/statement_line_owner.pgy` -- one emitted C statement line around its fragment.
 - `src/self_hosted/codegen/text/enum_literal_owner.pgy` -- payload-free enum literal projection facts.
 - `src/self_hosted/codegen/type_facts/type_env.pgy` -- type environment facts,
   including declaration/role preseal epochs that keep the original global
