@@ -6,13 +6,15 @@ Every remaining item is in the [V1 work list](../../agent_work_directives/v1_rem
 
 ## Ownership automation
 
-- The fixed MIR reaches the end of both general targets
-  ([replay](../evidence/2026-12-23_stale_storage_access.md#fixed-drv-2)). The compiler it emits
-  matches the default build and leaks
-  ([causes](../evidence/2026-12-23_stale_storage_access.md#fixed-drv-2)).
-- The canonical source at `cc53de587` is not admitted yet. General C stops at
-  a copying push into an Array moved out of an `inout` member, a shape the
-  fixed input predates ([open](../evidence/2026-12-23_stale_storage_access.md#still-open)).
+- The fixed MIR and the source at `4be9fb6f0`, installed entry included, reach
+  the end of both general targets ([replay](../evidence/2026-12-23_compiler_source_general_route.md#fixed-drv-2),
+  [today's source](../evidence/2026-12-23_compiler_source_general_route.md#the-emitted-driver-against-the-default-build)).
+  The driver they emit matches the default build and leaks
+  ([causes](../evidence/2026-12-23_left_text_release.md#still-open)).
+- The compiler source still carries its manual releases, and the installed
+  driver is still built by the default route. [Both go next](../evidence/2026-12-23_compiler_source_general_route.md#still-open).
+- A callee can leave static or borrowed storage in an `inout` place that the
+  caller then frees ([open](../evidence/2026-12-23_compiler_source_general_route.md#still-open)). The next change closes it.
 - Storage without a proof of one owner is kept and leaks. A mixed String
   result is copied where its receipt asks and leaks its allocation; the
   [directive](../../agent_work_directives/drv2_string_result_ownership_2026-12-13.md)
@@ -40,9 +42,7 @@ Every remaining item is in the [V1 work list](../../agent_work_directives/v1_rem
 
 - Distance: [2026-12-05 census](../evidence/2026-12-05_v1_distance_census.md);
   totals in [measurements](measurements.md).
-- At the census the same 399 programs stopped in the self-host front end
-  on both targets. The [12-09 sweep](../evidence/2026-12-09_general_route_record_walks_and_binding_local_refs.md)
-  leaves 3 default C wrong outputs and none on default LLVM.
+- The [12-09 sweep](../evidence/2026-12-09_general_route_record_walks_and_binding_local_refs.md) leaves 3 wrong default C outputs, none on LLVM.
 - Default C keeps programs with declarations on the round trip; the general
   emitter refuses 35 of them, in eleven missing facts, and admits the same
   15 stress positives ([record](../evidence/2026-12-17_general_route_stress_admission.md#sweep)).
