@@ -7,6 +7,16 @@ import "scalar_program/direct_mir_scalar_program_builtin_argument_chain_owner.pg
 import "scalar_program/direct_mir_scalar_program_direct_call_fact_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_logical_record_fact_owner.pgy";
 
+// How a call may hand an argument to a formal: by the four carriages of a
+// value, or as the cell a mutable-identity formal names.
+func DirectMirCallArgumentCarriageReady(
+    ref cells: DirectMirIdentityCellFacts, type_name: String, carriage: String
+) -> Bool {
+    return carriage == "value" || carriage == "readonly-ref" || carriage == "value-result" ||
+        carriage == "owner-handle" ||
+        DirectMirScalarProgramIdentityCellParameterCarriageReady(cells, type_name, carriage);
+}
+
 func DirectMirMemberCallFromGraph(
     ref sequence: MirExpressionGraphSequence, call: Int,
     ref source_rows: Array<Int>, ref types: Array<String>,
@@ -80,7 +90,8 @@ func DirectMirMemberCallFromGraph(
         if parameter >= signature.param_count || value < 0 ||
             value >= ArrayLength(types) ||
             types[value] != signature.parameters.type_names[parameter] ||
-            signature.parameters.carriages[parameter] != "value" {
+            !DirectMirCallArgumentCarriageReady(routine_instances.identity_cells,
+                signature.parameters.type_names[parameter], signature.parameters.carriages[parameter]) {
             return invalid;
         }
         ArrayPush(rows, value);

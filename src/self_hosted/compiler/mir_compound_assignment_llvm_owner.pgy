@@ -50,8 +50,9 @@ func MirCompoundAssignmentLlvm(ref plan: DirectMirScalarCfgGraphPlan,
         var record_type: String = DirectMirScalarProgramLlvmLogicalRecordTypeName(plan.program.logical_record, owner_type);
         if plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprIdentityCellMember() {
             record_type = DirectMirIdentityCellLlvmType(plan.program.logical_record.identity_cells, owner_type);
-            if parent == base && plan.program.expressions.node_kinds[base] == DirectMirScalarProgramExprLocal() {
-                address = DirectMirScalarProgramLlvmNodeName(target_row, base);
+            // A held cell is reached through the pointer its member holds.
+            if plan.program.expressions.node_kinds[parent] != DirectMirScalarProgramExprParameter() {
+                address = DirectMirScalarProgramLlvmNodeName(target_row, parent);
             }
         }
         if record_type == "" { Die("compound LLVM place layout is missing"); }

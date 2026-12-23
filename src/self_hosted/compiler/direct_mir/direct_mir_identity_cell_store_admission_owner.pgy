@@ -1,13 +1,64 @@
-// A subject method updates its admitted receiver cell, never a copied record.
-// This receipt closes the exact formal binding / field / SSA definition edge.
+// A store updates the cell a place names, never a copied record. The place
+// starts at a local or a formal of the routine, or at a bare receiver field,
+// and each step but the last enters a cell the previous one holds.
 import "scalar_program/direct_mir_scalar_program_logical_record_member_rebind_owner.pgy";
 import "direct_mir_receiver_field_binding_owner.pgy";
+import "../../mir/local_ref_identity_owner.pgy";
+import "../../mir_lower/ssa_identity_owner.pgy";
 
 struct DirectMirIdentityCellStoreFact {
     let valid: Bool;
     let member: Int;
     let type_name: String;
     let use_prefix: Int;
+}
+
+// The field PLACE ends in, for a graph that is one member path from the leaf
+// BASE_NAME of type BASE_TYPE; FORMAL is that leaf's parameter ordinal or -1.
+// A field that is itself a cell keeps the cell it was built with; only a
+// vessel's fields can be replaced.
+func DirectMirIdentityCellStorePathFromGraph(
+    ref place: MirExpressionGraphSequence, ref cells: DirectMirIdentityCellFacts,
+    base_name: String, base_type: String, formal: Int, use_prefix: Int
+) -> DirectMirIdentityCellStoreFact {
+    let invalid: DirectMirIdentityCellStoreFact = DirectMirIdentityCellStoreFact(false, -1, "", 0);
+    if !place.ok || use_prefix < 0 || ArrayLength(place.roots) != 1 { return invalid; }
+    var members: Array<Int> = [];
+    var base: Int = place.roots[0];
+    while base > 0 && place.arena.topology.node_kinds[base] == AstExpressionNodeMemberAccess() {
+        ArrayPush(members, base);
+        let left: Int = place.arena.topology.left_children[base];
+        if left < 0 || left >= base { return invalid; }
+        base = left;
+    }
+    let steps: Int = ArrayLength(members);
+    if base != 0 || steps == 0 || place.roots[0] != 2 * steps || place.ready_node_count != 2 * steps + 1 ||
+        place.arena.topology.node_kinds[0] != AstExpressionNodeLeaf() ||
+        place.arena.node_texts[0] != base_name { return invalid; }
+    var base_binding: Int = SemanticExpressionBindingNone();
+    if formal >= 0 { base_binding = SemanticExpressionBindingFormalParameter(); }
+    if place.arena.identities.binding_kinds[0] != base_binding ||
+        place.arena.identities.binding_ordinals[0] != formal { return invalid; }
+    var holder: String = Concat("", base_type);
+    var field_type: String = "";
+    var member: Int = -1;
+    var step: Int = steps;
+    while step > 0 {
+        step = step - 1;
+        let name: Int = place.arena.topology.right_children[members[step]];
+        if name <= 0 || name >= members[step] ||
+            place.arena.topology.node_kinds[name] != AstExpressionNodeLeaf() ||
+            place.arena.identities.binding_kinds[name] != SemanticExpressionBindingNone() ||
+            place.arena.identities.binding_ordinals[name] != -1 ||
+            place.arena.identities.binding_syntax_ids[name] != 0 { return invalid; }
+        member = DirectMirIdentityCellFieldOrdinal(cells, holder, place.arena.node_texts[name]);
+        field_type = DirectMirIdentityCellFieldType(cells, holder, member);
+        if field_type == "" { return invalid; }
+        holder = Concat("", field_type);
+    }
+    if DirectMirIdentityCellRow(cells, field_type) >= 0 &&
+        !DirectMirIdentityCellReplaceable(cells, field_type) { return invalid; }
+    return DirectMirIdentityCellStoreFact(true, member, field_type, use_prefix);
 }
 
 func DirectMirIdentityCellStoreFromOwners(
@@ -19,69 +70,80 @@ func DirectMirIdentityCellStoreFromOwners(
 ) -> DirectMirIdentityCellStoreFact {
     let invalid: DirectMirIdentityCellStoreFact = DirectMirIdentityCellStoreFact(false, -1, "", 0);
     if capture.arg1 == "owner_field" {
-        return DirectMirIdentityCellReceiverFieldStore(instruction, capture, signature, cells, result, wire_kind);
+        return DirectMirIdentityCellReceiverFieldStore(
+            instruction, capture, uses, signature, cells, global_row, result, wire_kind);
     }
-    if !DirectMirRoutineSignatureFactReady(signature) || signature.kind != "method" ||
-        signature.receiver_carriage != "mutable-identity" || capture.arg1 != "default_param" { return invalid; }
-    let cell: Int = DirectMirIdentityCellRow(cells, signature.receiver_type);
-    if cell < 0 || cells.declaration_rows[cell] != signature.receiver_owner_row { return invalid; }
-    var target_field: String = "expr0_graph";
-    var prefix: Int = 0;
-    if wire_kind == "def" {
-        if capture.name != "ssa-def" || capture.arg0 != "self" ||
-            capture.abi_type_name != signature.receiver_type ||
-            !MirSsaNameMatches(capture.result, capture.arg0, false) ||
-            result < 0 || result >= ArrayLength(types.value_types) ||
-            types.value_types[result] != signature.receiver_type { return invalid; }
-        let local_row: Int = locals.value_local_rows[result];
-        if local_row < 0 || local_row >= ArrayLength(locals.local_names) ||
-            locals.local_names[local_row] != capture.arg0 || types.local_types[local_row] != signature.receiver_type { return invalid; }
-        prefix = DirectMirScalarProgramLogicalRecordMemberRebindUsePrefix(
-            index, uses, global_row, capture.result, local_row, false, locals, types);
-        target_field = "expr1_graph";
-    } else if wire_kind != "assign" || capture.name != "assign" || capture.arg0 != "" ||
-        capture.result != "" || result != -1 ||
-        !DirectMirInstructionHasNoPhysicalAbi(instruction.json, instruction.json_extent, capture, "") {
-        return invalid;
+    if !DirectMirRoutineSignatureFactReady(signature) { return invalid; }
+    if wire_kind == "assign" {
+        // The receiver itself has no version here, so the wire names none.
+        let cell: Int = DirectMirIdentityCellRow(cells, signature.receiver_type);
+        if signature.kind != "method" || signature.receiver_carriage != "mutable-identity" ||
+            capture.arg1 != "default_param" || cell < 0 ||
+            cells.declaration_rows[cell] != signature.receiver_owner_row ||
+            capture.name != "assign" || capture.arg0 != "" || capture.result != "" || result != -1 ||
+            !DirectMirInstructionHasNoPhysicalAbi(instruction.json, instruction.json_extent, capture, "") {
+            return invalid;
+        }
+        let place: MirExpressionGraphSequence = DirectMirScalarCfgInstructionGraphAt(instruction, "expr0_graph");
+        if !place.ok || place.arena.identities.binding_syntax_ids[0] != signature.param.source_syntax_id { return invalid; }
+        return DirectMirIdentityCellStorePathFromGraph(place, cells, "self", signature.receiver_type, 0, 0);
     }
-    let graph: MirExpressionGraphSequence = DirectMirScalarCfgInstructionGraphAt(instruction, target_field);
-    if !graph.ok || graph.ready_node_count != 3 || ArrayLength(graph.roots) != 1 || graph.roots[0] != 2 ||
-        graph.arena.topology.node_kinds[2] != AstExpressionNodeMemberAccess() ||
-        graph.arena.topology.left_children[2] != 0 || graph.arena.topology.right_children[2] != 1 ||
-        graph.arena.topology.node_kinds[0] != AstExpressionNodeLeaf() || graph.arena.node_texts[0] != "self" ||
-        graph.arena.identities.binding_kinds[0] != SemanticExpressionBindingFormalParameter() ||
-        graph.arena.identities.binding_ordinals[0] != 0 ||
-        graph.arena.identities.binding_syntax_ids[0] != signature.param.source_syntax_id ||
-        graph.arena.topology.node_kinds[1] != AstExpressionNodeLeaf() ||
-        graph.arena.identities.binding_kinds[1] != SemanticExpressionBindingNone() ||
-        graph.arena.identities.binding_ordinals[1] != -1 || graph.arena.identities.binding_syntax_ids[1] != 0 {
-        return invalid;
-    }
-    let member: Int = DirectMirIdentityCellFieldOrdinal(cells, signature.receiver_type, graph.arena.node_texts[1]);
-    let field_type: String = DirectMirIdentityCellFieldType(cells, signature.receiver_type, member);
-    if field_type == "" || prefix < 0 { return invalid; }
-    return DirectMirIdentityCellStoreFact(true, member, field_type, prefix);
+    if wire_kind != "def" || capture.name != "ssa-def" || result < 0 || result >= ArrayLength(types.value_types) ||
+        !MirSsaNameMatches(capture.result, capture.arg0, false) { return invalid; }
+    let local_row: Int = locals.value_local_rows[result];
+    if local_row < 0 || local_row >= ArrayLength(locals.local_names) ||
+        locals.local_names[local_row] != capture.arg0 ||
+        types.local_types[local_row] != capture.abi_type_name ||
+        types.value_types[result] != capture.abi_type_name { return invalid; }
+    let formal: Int = SelfMirLocalRefParameterOrdinalForOwner(
+        locals.local_ref_value_ids[local_row], signature.source_syntax_id);
+    if formal >= 0 {
+        if formal >= signature.param_count || signature.parameters.names[formal] != capture.arg0 ||
+            signature.parameters.type_names[formal] != capture.abi_type_name { return invalid; }
+        let carriage: String = signature.parameters.carriages[formal];
+        if !(capture.arg1 == "default_param" && carriage == "mutable-identity") &&
+            !(capture.arg1 == "inout_param" && carriage == "value-result") { return invalid; }
+    } else if capture.arg1 != "local" && capture.arg1 != "immutable_local" { return invalid; }
+    let prefix: Int = DirectMirScalarProgramLogicalRecordMemberRebindUsePrefix(
+        index, uses, global_row, capture.result, local_row, formal < 0, locals, types);
+    let place: MirExpressionGraphSequence = DirectMirScalarCfgInstructionGraphAt(instruction, "expr1_graph");
+    return DirectMirIdentityCellStorePathFromGraph(place, cells, capture.arg0, capture.abi_type_name, formal, prefix);
 }
 
 // `value = ...` in a receiver method: an owner-field definition of one
-// receiver field, its target the bare field name. The local plan kept no
-// value row for it, so the store publishes no SSA result.
+// receiver field. Its target is the bare field name, or a path into the cell
+// that field holds; the wire then lists the field's entry value first, then
+// its latest version when an earlier store wrote one. The local plan kept no value row for it, so the store publishes no SSA result.
 func DirectMirIdentityCellReceiverFieldStore(
     ref instruction: JsonObjectFactTable, ref capture: MirRoutineInstructionScalarCapture,
+    ref uses: MirRoutineInstructionUseFacts,
     ref signature: DirectMirRoutineSignatureFact, ref cells: DirectMirIdentityCellFacts,
-    result: Int, wire_kind: String
+    global_row: Int, result: Int, wire_kind: String
 ) -> DirectMirIdentityCellStoreFact {
     let invalid: DirectMirIdentityCellStoreFact = DirectMirIdentityCellStoreFact(false, -1, "", 0);
     let member: Int = DirectMirReceiverFieldOrdinal(signature, cells, capture.arg0);
     let field_type: String = DirectMirIdentityCellFieldType(cells, signature.receiver_type, member);
     if member < 0 || field_type == "" || wire_kind != "def" || result != -1 ||
-        capture.name != "ssa-def" || capture.abi_type_name != field_type ||
-        !MirSsaNameMatches(capture.result, capture.arg0, false) { return invalid; }
-    let target: MirExpressionGraphSequence = DirectMirScalarCfgInstructionGraphAt(instruction, "expr1_graph");
-    if !target.ok || target.ready_node_count != 1 || ArrayLength(target.roots) != 1 || target.roots[0] != 0 ||
-        target.arena.topology.node_kinds[0] != AstExpressionNodeLeaf() ||
-        target.arena.node_texts[0] != capture.arg0 ||
-        target.arena.identities.binding_kinds[0] != SemanticExpressionBindingNone() { return invalid; }
+        capture.name != "ssa-def" || !MirSsaNameMatches(capture.result, capture.arg0, false) { return invalid; }
+    let place: MirExpressionGraphSequence = DirectMirScalarCfgInstructionGraphAt(instruction, "expr1_graph");
+    if DirectMirIdentityCellRow(cells, field_type) >= 0 && capture.abi_type_name != field_type {
+        let entry: Option<String> = MirRoutineInstructionUseAtGlobal(uses, global_row, 0);
+        if !IsSome(entry) || !MirSsaNameMatches(UnwrapOption(entry), capture.arg0, true) { return invalid; }
+        let latest: Option<String> = MirRoutineInstructionUseAtGlobal(uses, global_row, 1);
+        var prefix: Int = 1;
+        if IsSome(latest) && MirSsaNameMatches(UnwrapOption(latest), capture.arg0, false) { prefix = 2; }
+        let path: DirectMirIdentityCellStoreFact =
+            DirectMirIdentityCellStorePathFromGraph(place, cells, capture.arg0, field_type, -1, prefix);
+        if !path.valid || path.type_name != capture.abi_type_name { return invalid; }
+        return path;
+    }
+    if capture.abi_type_name != field_type || !place.ok || place.ready_node_count != 1 ||
+        ArrayLength(place.roots) != 1 || place.roots[0] != 0 ||
+        place.arena.topology.node_kinds[0] != AstExpressionNodeLeaf() ||
+        place.arena.node_texts[0] != capture.arg0 ||
+        place.arena.identities.binding_kinds[0] != SemanticExpressionBindingNone() ||
+        (DirectMirIdentityCellRow(cells, field_type) >= 0 &&
+         !DirectMirIdentityCellReplaceable(cells, field_type)) { return invalid; }
     return DirectMirIdentityCellStoreFact(true, member, field_type, 0);
 }
 

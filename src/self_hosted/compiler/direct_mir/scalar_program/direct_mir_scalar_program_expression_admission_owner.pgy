@@ -154,8 +154,6 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                 sequence, node, type_name, source_rows, types, kinds, start);
             if ArrayLength(call_arguments) == 0 { failed_stage = "collection-literal-element"; failed_node = node; break; }
             kind = DirectMirScalarProgramExprElementCollectionLiteral();
-            if ArrayLength(call_arguments) == 1 { left = call_arguments[0]; }
-            else if ArrayLength(call_arguments) == 2 { left = call_arguments[0]; right = call_arguments[1]; }
         } else if empty_set || DirectMirArrayLiteralNodeEmptyReady(sequence, node) {
             var literal_expected_type: String =
                 DirectMirScalarProgramContextualExpectedType(
@@ -186,19 +184,21 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
             }
             kind = constructor.kind; type_name = constructor.type_name;
             call_arguments = constructor.argument_rows;
-            if ArrayLength(call_arguments) == 1 { left = call_arguments[0]; }
-            else if ArrayLength(call_arguments) == 2 { left = call_arguments[0]; right = call_arguments[1]; }
         } else if DirectMirScalarProgramCallMarkerReady(sequence, node) {
             var call_expected_type: String =
                 DirectMirScalarProgramContextualExpectedType(
                     sequence, node, expected_type, callables, signature,
                     logical_record);
             if call_expected_type == "" { call_expected_type = expected_type; }
+            let empty_cell: String = DirectMirScalarProgramEmptyCellConstructorType(sequence, node, logical_record);
             let builtin: DirectMirScalarProgramBuiltinCallFact =
                 DirectMirScalarProgramZeroArgumentBuiltinCallFactFromGraph(
                     callables.builtin_signatures, sequence, node, call_expected_type, logical_record,
                     referenced_enum);
-            if builtin.recognized {
+            if empty_cell != "" {
+                consumed_calls[node] = true;
+                kind = DirectMirScalarProgramExprIdentityCellConstructor(); type_name = empty_cell;
+            } else if builtin.recognized {
                 if !builtin.valid || !builtin.complete || builtin.call_node < 0 || builtin.call_node >= total_count {
                     failed_stage = "runtime-value-call"; failed_node = node; break;
                 }
@@ -237,7 +237,6 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                 param = direct.callable_parameter_ordinal;
                 type_name = direct.return_type;
             }
-            if ArrayLength(call_arguments) == 1 { left = call_arguments[0]; }
         } else if source_kind == AstExpressionNodeCallArgument() {
             let exit_selected: Bool = allow_process_exit_wrapper && node == source_root;
             let exit: Option<Int> = DirectMirScalarProgramProcessExitArgumentRowFromGraph(sequence, node, source_root, allow_process_exit_wrapper, source_rows, types);
@@ -335,11 +334,6 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                 type_name = direct.return_type;
             }
             }
-            }
-            if ArrayLength(call_arguments) == 1 {
-                left = call_arguments[0];
-            } else if ArrayLength(call_arguments) == 2 {
-                left = call_arguments[0]; right = call_arguments[1];
             }
         } else if source_kind == AstExpressionNodeLeaf() {
             var absence_expected_type: String = DirectMirScalarProgramContextualExpectedType(
@@ -575,15 +569,33 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
         if DirectMirScalarProgramTaskSpawned(sequence, node, kind, type_name) {
             kind = DirectMirScalarProgramExprTaskSpawn(); type_name = DirectMirScalarProgramTaskHandleTypeFor(type_name); }
         if DirectMirScalarProgramTaskCallKind(kind) { runtime_call_abi_id = DirectMirScalarProgramTaskRuntimeId(DirectMirScalarProgramTaskCallOperation(kind)); }
+        // A cell is built from its own copy of each vessel it is given.
+        var taken: Int = 0;
+        while kind == DirectMirScalarProgramExprIdentityCellConstructor() && taken < ArrayLength(call_arguments) {
+            call_arguments[taken] = DirectMirScalarProgramVesselTaken(kinds, types, lefts, rights, local_rows, params,
+                member_ordinals, literals, callable_rows, runtime_call_abi_ids, nary_operands,
+                callables.builtin_signatures, logical_record, referenced_enum, call_arguments[taken]);
+            if call_arguments[taken] < 0 { failed_stage = "vessel-copy"; failed_node = node; }
+            taken = taken + 1;
+        }
+        if failed_stage != "" { break; }
+        // One or two operands are the node's own lanes; more go to the n-ary rows.
+        if ArrayLength(call_arguments) == 1 || ArrayLength(call_arguments) == 2 { left = call_arguments[0]; }
+        if ArrayLength(call_arguments) == 2 { right = call_arguments[1]; }
         // A record copy (an explicit Clone of a record) is appended once as
         // its field-by-field copy.
-        var record_source: Int = -1;
         if kind == DirectMirScalarProgramExprLogicalRecordCloneLowering() {
             if ArrayLength(call_arguments) != 1 ||
                 !DirectMirScalarProgramLogicalRecordClonePlace(kinds, lefts, rights, call_arguments[0]) {
                 failed_stage = "record-clone-source"; failed_node = node; break;
             }
-            record_source = call_arguments[0];
+            let named: DirectMirScalarProgramBuiltinSignatureFact =
+                DirectMirScalarProgramBuiltinSignatureFactFromName(callables.builtin_signatures, "Clone");
+            if !DirectMirScalarProgramLogicalRecordCloneAppendTo(kinds, types, lefts, rights, local_rows,
+                    params, member_ordinals, literals, callable_rows, runtime_call_abi_ids, nary_operands,
+                    named, logical_record, referenced_enum, type_name, call_arguments[0]) {
+                failed_stage = "record-clone-field"; failed_node = node; break;
+            }
         } else {
             DirectMirScalarProgramAppendExpressionNode(kinds, types, lefts, rights, local_rows, params,
                 member_ordinals, literals, callable_rows, runtime_call_abi_ids, kind, type_name, left, right,
@@ -593,15 +605,6 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                     call_arguments);
             }
         }
-        if record_source >= 0 {
-            let named: DirectMirScalarProgramBuiltinSignatureFact =
-                DirectMirScalarProgramBuiltinSignatureFactFromName(callables.builtin_signatures, "Clone");
-            if !DirectMirScalarProgramLogicalRecordCloneAppendTo(kinds, types, lefts, rights, local_rows,
-                    params, member_ordinals, literals, callable_rows, runtime_call_abi_ids, nary_operands,
-                    named, logical_record, referenced_enum, type_name, record_source) {
-                failed_stage = "record-clone-field"; failed_node = node; break;
-            }
-        }
         ArrayPush(source_rows, ArrayLength(kinds) - 1);
         node = node + 1;
     }
@@ -609,6 +612,10 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
     if failed_stage == "" {
         root = source_rows[source_root];
         failed_node = source_root;
+        if lane == 0 {
+            root = DirectMirScalarProgramVesselTaken(kinds, types, lefts, rights, local_rows, params, member_ordinals,
+                literals, callable_rows, runtime_call_abi_ids, nary_operands, callables.builtin_signatures, logical_record, referenced_enum, root);
+        }
         if root < start { failed_stage = "graph-root-mapping"; }
         else if require_all_uses && expected_uses != total_uses { failed_stage = "graph-use-completeness"; }
         else if !DirectMirScalarProgramCallsComplete(sequence, consumed_calls) { failed_stage = "graph-call-completeness"; }

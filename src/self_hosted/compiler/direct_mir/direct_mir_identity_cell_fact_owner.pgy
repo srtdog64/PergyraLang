@@ -82,6 +82,48 @@ func DirectMirIdentityCellConstructorFieldIsArgument(
         fact.field_kinds[fact.field_starts[row] + ordinal]);
 }
 
+// A Zone's shared fields start from their declared defaults, which the
+// declaration rows do not carry, so such a Zone cannot be built here.
+func DirectMirIdentityCellConstructible(ref fact: DirectMirIdentityCellFacts, row: Int) -> Bool {
+    if row < 0 || row >= ArrayLength(fact.field_counts) { return false; }
+    var field: Int = 0;
+    while field < fact.field_counts[row] {
+        if fact.field_kinds[fact.field_starts[row] + field] == NominalFieldKindSharedField() &&
+            !DirectMirIdentityCellConstructorFieldIsArgument(fact, row, field) { return false; }
+        field = field + 1;
+    }
+    return true;
+}
+
+// The cells a cell may hold: each is built inside its holder's constructor
+// and lives in the same frame.
+func DirectMirIdentityCellHolds(holder_kind: String, held_kind: String) -> Bool {
+    return (holder_kind == "zone" && held_kind == "subject") ||
+        (holder_kind == "world" && held_kind == "zone") ||
+        (holder_kind == "subject" && held_kind == "vessel");
+}
+
+// A vessel is a value: taking one copies its fields.
+func DirectMirIdentityCellVessel(ref fact: DirectMirIdentityCellFacts, type_name: String) -> Bool {
+    let row: Int = DirectMirIdentityCellRow(fact, type_name);
+    return row >= 0 && fact.nominal_kinds[row] == "vessel";
+}
+
+// A store may replace a held vessel by copying another one's fields over
+// it. A text field would keep bytes the storing frame owns, so only a
+// vessel of Int and Bool fields has such a store.
+func DirectMirIdentityCellReplaceable(ref fact: DirectMirIdentityCellFacts, type_name: String) -> Bool {
+    if !DirectMirIdentityCellVessel(fact, type_name) { return false; }
+    let row: Int = DirectMirIdentityCellRow(fact, type_name);
+    var field: Int = 0;
+    while field < fact.field_counts[row] {
+        let field_type: String = fact.field_types[fact.field_starts[row] + field];
+        if field_type != "Int" && field_type != "Bool" { return false; }
+        field = field + 1;
+    }
+    return field > 0;
+}
+
 func DirectMirIdentityCellConstructorArgumentCount(
     ref fact: DirectMirIdentityCellFacts, row: Int
 ) -> Int {
@@ -101,12 +143,13 @@ func DirectMirIdentityCellFieldCarriageReady(
     owner_kind: String, field_kind: String, field_type: String,
     target_kind: String
 ) -> Bool {
+    let shared_state: Bool = field_kind == NominalFieldKindSharedField() && field_type != "" && target_kind == "";
     if owner_kind == "zone" {
-        return (field_kind == NominalFieldKindSubjectSlot() && target_kind == "subject") ||
+        return shared_state || (field_kind == NominalFieldKindSubjectSlot() && target_kind == "subject") ||
             (DirectMirIdentityCellProjectionSlot(field_kind) && target_kind == "" && field_type != "");
     }
     if owner_kind == "world" {
-        return field_kind == "world_zone" && target_kind == "zone";
+        return shared_state || (field_kind == NominalFieldKindWorldZone() && target_kind == "zone");
     }
     return field_kind == "field" && field_type != "" &&
         target_kind != "subject" && target_kind != "zone" &&
@@ -168,7 +211,7 @@ func DirectMirIdentityCellFactsReplayReady(ref fact: DirectMirIdentityCellFacts)
     while row < count {
         if fact.names[row] == "" || fact.source_syntax_ids[row] <= 0 || fact.declaration_rows[row] < 0 ||
             !DirectMirIdentityCellNominalKindReady(fact.nominal_kinds[row]) ||
-            fact.field_starts[row] != next_field || fact.field_counts[row] <= 0 ||
+            fact.field_starts[row] != next_field || fact.field_counts[row] < 0 ||
             next_field + fact.field_counts[row] > fields { return false; }
         var prior: Int = 0;
         while prior < row {
@@ -250,8 +293,7 @@ func DirectMirIdentityCellEnvelopeSyntaxId(
     if !methods.valid { return 0; }
     if declarations.nominal_kinds[row] == "zone" {
         let authorities: JsonArrayObjectFactTable = JsonArrayObjectFactTableFromBounds(json, json_extent, starts[7], ends[7]);
-        if !DirectMirExactObjectArrayCount(methods, 0) ||
-            !DirectMirExactObjectArrayCount(
+        if !DirectMirExactObjectArrayCount(
                 authorities,
                 declarations.zone_authorities.declaration_counts[row]) {
             return 0;
@@ -281,6 +323,33 @@ func DirectMirIdentityCellFieldType(
     return fact.field_types[fact.field_starts[row] + ordinal];
 }
 
+// The nominal kind of a field type that is a cell, or "" for a plain value.
+func DirectMirIdentityCellDeclaredKind(ref declarations: MirProgramDeclarationIndex, row: Int) -> String {
+    if row < 0 || !DirectMirIdentityCellNominalKindReady(declarations.nominal_kinds[row]) { return ""; }
+    return Concat("", declarations.nominal_kinds[row]);
+}
+
+// A cell holds other cells by address, so it has a layout only when each of
+// them has one. Every change is true -> false.
+func DirectMirIdentityCellSupportClose(
+    ref declarations: MirProgramDeclarationIndex, inout supported: Array<Bool>
+) -> Void {
+    var changed: Bool = true;
+    while changed {
+        changed = false;
+        var field: Int = 0;
+        while field < ArrayLength(declarations.field_identities.field_owner_indices) {
+            let owner: Int = declarations.field_identities.field_owner_indices[field];
+            let target: Int = MirProgramDeclarationFieldIdentityDeclarationIndex(
+                declarations.field_identities, declarations.field_identities.field_type_names[field]);
+            if supported[owner] && DirectMirIdentityCellDeclaredKind(declarations, target) != "" && !supported[target] {
+                supported[owner] = false; changed = true;
+            }
+            field = field + 1;
+        }
+    }
+}
+
 func DirectMirIdentityCellFactsFromDeclarations(
     json: String, json_extent: Int, ref declarations: MirProgramDeclarationIndex,
     allow_static_projections: Bool, verify_reuse: Bool
@@ -300,14 +369,17 @@ func DirectMirIdentityCellFactsFromDeclarations(
     }
     var row: Int = 0; var cursor: Int = 0;
     let fields: Int = ArrayLength(declarations.field_identities.field_names);
+    var admitted: Array<Bool> = [];
+    var syntax_ids: Array<Int> = [];
     while row < MirProgramDeclarationIndexCount(declarations) {
         let start: Int = cursor;
         while cursor < fields && declarations.field_identities.field_owner_indices[cursor] == row {
             cursor = cursor + 1;
         }
         let syntax: Int = DirectMirIdentityCellEnvelopeSyntaxId(json, json_extent, declarations, row);
-        var supported: Bool = syntax > 0 && cursor > start;
+        var supported: Bool = syntax > 0;
         var subject_slot: Bool = false;
+        var projection: Bool = false;
         var field: Int = start;
         while field < cursor {
             if !MirProgramDeclarationFieldIdentityPositiveDecimal(
@@ -316,13 +388,11 @@ func DirectMirIdentityCellFactsFromDeclarations(
                 MirProgramDeclarationFieldIdentityDeclarationIndex(
                     declarations.field_identities,
                     declarations.field_identities.field_type_names[field]);
-            var target_kind: String = "";
-            if target_row >= 0 {
-                target_kind = declarations.nominal_kinds[target_row];
-            }
+            let target_kind: String = DirectMirIdentityCellDeclaredKind(declarations, target_row);
             let field_kind: String = declarations.field_identities.field_kinds[field];
             subject_slot = subject_slot || field_kind == NominalFieldKindSubjectSlot();
             if declarations.nominal_kinds[row] == "zone" && DirectMirIdentityCellProjectionSlot(field_kind) {
+                projection = true;
                 if !allow_static_projections ||
                     !DirectMirIdentityCellStaticProjectionReady(declarations.field_identities, target_row, field_kind) {
                     supported = false;
@@ -335,13 +405,25 @@ func DirectMirIdentityCellFactsFromDeclarations(
             }
             field = field + 1;
         }
-        if supported && (declarations.nominal_kinds[row] != "zone" || subject_slot) {
+        // A Zone of projection slots alone stays an opaque handle.
+        ArrayPush(admitted, supported && (subject_slot || !projection)); ArrayPush(syntax_ids, syntax);
+        row = row + 1;
+    }
+    DirectMirIdentityCellSupportClose(declarations, admitted);
+    if cursor != fields { return DirectMirIdentityCellFactsInventoryRefused(); }
+    row = 0; cursor = 0;
+    while row < ArrayLength(admitted) {
+        let start: Int = cursor;
+        while cursor < fields && declarations.field_identities.field_owner_indices[cursor] == row {
+            cursor = cursor + 1;
+        }
+        if admitted[row] {
             ArrayPush(names, declarations.names[row]);
-            ArrayPush(declaration_rows, row); ArrayPush(source_syntax_ids, syntax);
+            ArrayPush(declaration_rows, row); ArrayPush(source_syntax_ids, syntax_ids[row]);
             ArrayPush(nominal_kinds, declarations.nominal_kinds[row]);
             ArrayPush(field_starts, ArrayLength(field_names));
             ArrayPush(field_counts, cursor - start);
-            field = start;
+            var field: Int = start;
             while field < cursor {
                 ArrayPush(field_names, declarations.field_identities.field_names[field]);
                 ArrayPush(field_types, declarations.field_identities.field_type_names[field]);
@@ -356,7 +438,7 @@ func DirectMirIdentityCellFactsFromDeclarations(
     let sealed: DirectMirIdentityCellFacts = DirectMirIdentityCellFactsSeal(DirectMirIdentityCellFacts(true, 0,
         names, declaration_rows, source_syntax_ids, nominal_kinds, field_starts, field_counts, field_names, field_types,
         field_source_syntax_ids, field_kinds, 0, false));
-    if cursor != fields || !DirectMirIdentityCellFactsReplayReady(sealed) {
+    if !DirectMirIdentityCellFactsReplayReady(sealed) {
         return DirectMirIdentityCellFactsInventoryRefused();
     }
     return DirectMirIdentityCellFacts(true, sealed.digest, sealed.names, sealed.declaration_rows,

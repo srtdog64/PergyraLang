@@ -72,13 +72,8 @@ func DirectMirScalarProgramDirectCallFactFromGraph(
     var ordinal: Int = 0;
     while ordinal < count {
         let parameter_row: Int = callables.parameter_starts[callable_row] + ordinal;
-        let parameter_carriage: String = callables.parameter_carriages[parameter_row];
-        if (parameter_carriage != "value" && parameter_carriage != "readonly-ref" &&
-            parameter_carriage != "value-result" && parameter_carriage != "owner-handle" &&
-            !DirectMirScalarProgramIdentityCellParameterCarriageReady(
-                routine_instances.identity_cells,
-                callables.parameter_types[parameter_row],
-                parameter_carriage)) ||
+        if !DirectMirCallArgumentCarriageReady(routine_instances.identity_cells,
+                callables.parameter_types[parameter_row], callables.parameter_carriages[parameter_row]) ||
             normalized_types[chain.argument_rows[ordinal]] != callables.parameter_types[parameter_row] {
             return DirectMirScalarProgramDirectCallFactInvalid(true);
         }

@@ -66,9 +66,7 @@ func DirectMirScalarProgramIdentityCellReceiverParameterReady(
         return false;
     }
     let cell: Int = DirectMirIdentityCellRow(cells, signature.receiver_type);
-    return cell >= 0 &&
-        CallableReceiverNominalKindUsesMutableLiteralIdentity(
-            cells.nominal_kinds[cell]) &&
+    return cell >= 0 && DirectMirIdentityCellNominalKindReady(cells.nominal_kinds[cell]) &&
         cells.declaration_rows[cell] == signature.receiver_owner_row &&
         signature.parameters.names[ordinal] == "self" &&
         signature.parameters.type_names[ordinal] == signature.receiver_type &&

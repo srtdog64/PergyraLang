@@ -357,6 +357,33 @@ func DirectMirScalarProgramLogicalRecordClonePlanOperandRows(
     return rows;
 }
 
+// The row holding the value a constructor or a binding takes from `source_row`:
+// a fresh copy when that row names a vessel, else the row itself. -1 when the
+// vessel has no copy.
+func DirectMirScalarProgramVesselTaken(
+    inout kinds: Array<Int>, inout types: Array<String>,
+    inout lefts: Array<Int>, inout rights: Array<Int>,
+    inout local_rows: Array<Int>, inout params: Array<Int>,
+    inout member_ordinals: Array<Int>, inout literals: Array<String>,
+    inout callable_rows: Array<Int>, inout runtime_call_abi_ids: Array<Int>,
+    inout nary_operands: DirectMirScalarProgramNaryOperands,
+    ref signatures: SemanticBuiltinSignatureTable,
+    ref fact: DirectMirScalarProgramLogicalRecordFact,
+    ref referenced_enum: DirectMirScalarProgramReferencedEnumFact, source_row: Int
+) -> Int {
+    if source_row < 0 || kinds[source_row] == DirectMirScalarProgramExprIdentityCellConstructor() ||
+        !DirectMirIdentityCellVessel(fact.identity_cells, types[source_row]) { return source_row; }
+    let named: DirectMirScalarProgramBuiltinSignatureFact =
+        DirectMirScalarProgramBuiltinSignatureFactFromName(signatures, "Clone");
+    let taken_type: String = Concat("", types[source_row]);
+    if !DirectMirScalarProgramLogicalRecordClonePlace(kinds, lefts, rights, source_row) ||
+        !DirectMirScalarProgramLogicalRecordCloneReady(named, fact, referenced_enum, taken_type, 0) ||
+        !DirectMirScalarProgramLogicalRecordCloneAppendTo(kinds, types, lefts, rights, local_rows, params,
+            member_ordinals, literals, callable_rows, runtime_call_abi_ids, nary_operands, named, fact,
+            referenced_enum, taken_type, source_row) { return -1; }
+    return ArrayLength(kinds) - 1;
+}
+
 // Appends the copy of the `record_type` place at `source_row` to an expression
 // set. False, with nothing appended, when a field has no copy. Each type name appended is the caller's or a fact's own.
 func DirectMirScalarProgramLogicalRecordCloneAppendTo(

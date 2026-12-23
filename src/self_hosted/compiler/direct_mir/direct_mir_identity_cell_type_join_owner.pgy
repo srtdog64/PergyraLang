@@ -70,7 +70,7 @@ func DirectMirIdentityCellConstructorPrefixReady(
     ref cells: DirectMirIdentityCellFacts, cell: Int,
     ref node_types: Array<String>, ref arguments: Array<Int>
 ) -> Bool {
-    if cell < 0 || cell >= ArrayLength(cells.field_counts) { return false; }
+    if !DirectMirIdentityCellConstructible(cells, cell) { return false; }
     let start: Int = cells.field_starts[cell];
     let count: Int = ArrayLength(arguments);
     var ordinal: Int = 0;

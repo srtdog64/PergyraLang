@@ -128,8 +128,14 @@ func DirectMirIdentityCellPreamble(
             }
             field = field + 1;
         }
+        // A cell without fields still needs an address of its own.
+        if records.identity_cells.field_counts[row] == 0 && records.identity_cells.nominal_kinds[row] != "zone" {
+            if llvm { output = Concat(output, "i8"); }
+            else { output = Concat(output, "char pgy_empty; "); }
+        }
         if records.identity_cells.nominal_kinds[row] == "zone" {
-            if llvm { output = Concat(output, ", i32"); }
+            if llvm && field > 0 { output = Concat(output, ", "); }
+            if llvm { output = Concat(output, "i32"); }
             else { output = Concat(output, "uint32_t pgy_generation; "); }
         }
         if DirectMirIdentityCellSnapshotsRequired(records, referenced_enum, row) {

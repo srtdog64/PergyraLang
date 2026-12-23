@@ -25,7 +25,7 @@ func DirectMirIdentityCellReceiverParameterReady(
     let cell: Int = DirectMirIdentityCellRow(
         plan.program.logical_record.identity_cells, type_name);
     return cell >= 0 &&
-        CallableReceiverNominalKindUsesMutableLiteralIdentity(
+        DirectMirIdentityCellNominalKindReady(
             plan.program.logical_record.identity_cells.nominal_kinds[cell]) &&
         plan.program.logical_record.identity_cells.declaration_rows[cell] ==
             plan.routines.receiver_owner_rows[routine] &&
@@ -91,37 +91,46 @@ func DirectMirIdentityCellReceiverReadGraph(
     return true;
 }
 
-// An ordinary call can observe a contained Subject without acquiring the
-// Zone's mutation authority. A mutating call always needs its Intent step.
+// The local or formal a cell place starts from, or -1.
+func DirectMirIdentityCellPlaceRoot(ref expressions: DirectMirScalarProgramExpressionSet, node: Int) -> Int {
+    var root: Int = node;
+    while root >= 0 && expressions.node_kinds[root] == DirectMirScalarProgramExprIdentityCellMember() {
+        if expressions.node_lefts[root] >= root { return -1; }
+        root = expressions.node_lefts[root];
+    }
+    if root < 0 || (expressions.node_kinds[root] != DirectMirScalarProgramExprLocal() &&
+        expressions.node_kinds[root] != DirectMirScalarProgramExprParameter()) { return -1; }
+    return root;
+}
+
+// A call may be given a cell another cell holds: the address of that cell in
+// the frame that built it, which outlives the call. The placed call of an
+// Intent step has its own receipt, and a Zone or World lent read-only lends
+// its cells to methods that only read them.
 func DirectMirIdentityCellSlotCallReady(
-    ref plan: DirectMirScalarCfgGraphPlan, call: Int, argument: Int, ordinal: Int
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, call: Int, argument: Int, ordinal: Int
 ) -> Bool {
-    let zone_node: Int = plan.program.expressions.node_lefts[argument];
-    if zone_node < 0 || zone_node >= argument || argument >= call { return false; }
-    if plan.program.expressions.node_kinds[zone_node] == DirectMirScalarProgramExprParameter() {
-        return DirectMirScalarCfgIntentCallSlotReady(plan, call, argument);
-    }
-    if ordinal != 0 || plan.program.expressions.node_kinds[zone_node] != DirectMirScalarProgramExprIdentityCellMember() {
-        return false;
-    }
-    let world_node: Int = plan.program.expressions.node_lefts[zone_node];
-    if world_node < 0 || world_node >= zone_node ||
-        plan.program.expressions.node_kinds[world_node] != DirectMirScalarProgramExprParameter() { return false; }
+    let root: Int = DirectMirIdentityCellPlaceRoot(plan.program.expressions, argument);
+    if root < 0 || argument >= call { return false; }
     let target: Int = plan.program.expressions.node_callable_rows[call];
+    if plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprParameter() {
+        let parameter: Int = plan.program.expressions.node_parameter_ordinals[root];
+        if routine < 0 || routine >= ArrayLength(plan.routines.parameter_counts) || parameter < 0 || parameter >= plan.routines.parameter_counts[routine] { return false; }
+        let carriage: String = plan.routines.parameter_carriages[plan.routines.parameter_starts[routine] + parameter];
+        if carriage == "participant" { return DirectMirScalarCfgIntentCallSlotReady(plan, call, argument); }
+        if carriage == "readonly-ref" { return DirectMirIdentityCellObserverReady(plan, target, ordinal); }
+    }
+    return DirectMirIdentityCellCallParameterReady(plan, target, ordinal);
+}
+
+// A method that stores nothing, starts no Intent and hands its receiver to
+// no other call.
+func DirectMirIdentityCellObserverReady(
+    ref plan: DirectMirScalarCfgGraphPlan, target: Int, ordinal: Int
+) -> Bool {
     if !DirectMirIdentityCellReceiverParameterReady(plan, target, ordinal) { return false; }
-    let subject_row: Int = DirectMirIdentityCellRow(
-        plan.program.logical_record.identity_cells, plan.program.expressions.node_types[argument]);
-    let zone_row: Int = DirectMirIdentityCellRow(
-        plan.program.logical_record.identity_cells, plan.program.expressions.node_types[zone_node]);
-    let world_row: Int = DirectMirIdentityCellRow(
-        plan.program.logical_record.identity_cells, plan.program.expressions.node_types[world_node]);
-    // The sealed field types and kinds already prove both containment edges.
-    if world_row < 0 || zone_row < 0 || subject_row < 0 ||
-        plan.program.logical_record.identity_cells.nominal_kinds[world_row] != "world" ||
-        plan.program.logical_record.identity_cells.nominal_kinds[zone_row] != "zone" ||
-        plan.program.logical_record.identity_cells.nominal_kinds[subject_row] != "subject" ||
-        plan.routines.receiver_owner_rows[target] !=
-            plan.program.logical_record.identity_cells.declaration_rows[subject_row] { return false; }
+    let subject_row: Int = DirectMirIdentityCellRow(plan.program.logical_record.identity_cells,
+        plan.routines.parameter_types[plan.routines.parameter_starts[target]]);
     var other: Int = 1;
     while other < plan.routines.parameter_counts[target] {
         if DirectMirIdentityCellRow(plan.program.logical_record.identity_cells,

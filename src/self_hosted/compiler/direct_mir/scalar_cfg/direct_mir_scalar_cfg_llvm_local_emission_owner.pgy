@@ -209,7 +209,7 @@ func DirectMirScalarCfgLlvmLocalDeclarationsInRange(
             }
             var parameter_value: String = Concat(
                 "%pgy.param.", ToString(parameter_ordinal));
-            if carriage == "value-result" {
+            if carriage == "value-result" && DirectMirIdentityCellRow(plan.program.logical_record.identity_cells, plan.local_types[row]) < 0 {
                 let loaded: String = Concat(parameter_value,
                     Concat(".local.value.", ToString(row)));
                 output = Concat(output, Concat("  ", loaded));

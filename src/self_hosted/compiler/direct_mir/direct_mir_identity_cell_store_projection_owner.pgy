@@ -1,8 +1,55 @@
-// Materialize the same cell-store receipt for C and LLVM. The receiver is a
-// borrowed pointer; publishing the SSA result preserves, rather than copies, it.
+// Materialize one cell-store receipt for C and LLVM. The holder is reached
+// through the cells' own addresses; publishing the SSA result preserves,
+// rather than copies, the cell the binding names.
 import "direct_mir_identity_cell_store_readiness_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_c_expression_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_llvm_expression_owner.pgy";
+
+// The address of the cell NODE names: a formal, a local or a held cell.
+func DirectMirIdentityCellCPlace(ref expressions: DirectMirScalarProgramExpressionSet, node: Int) -> String {
+    var path: String = "";
+    var row: Int = node;
+    while expressions.node_kinds[row] == DirectMirScalarProgramExprIdentityCellMember() {
+        path = "->field_" + ToString(expressions.node_member_ordinals[row]) + path;
+        row = expressions.node_lefts[row];
+    }
+    if expressions.node_kinds[row] == DirectMirScalarProgramExprLocal() {
+        return DirectMirScalarProgramCLocalName(expressions.node_local_rows[row]) + path;
+    }
+    return "pgy_param_" + ToString(expressions.node_parameter_ordinals[row]) + path;
+}
+
+struct DirectMirIdentityCellLlvmPlace {
+    let instructions: String;
+    let value: String;
+}
+
+func DirectMirIdentityCellLlvmPlaceAt(
+    ref plan: DirectMirScalarCfgGraphPlan, operation: Int, node: Int
+) -> DirectMirIdentityCellLlvmPlace {
+    var members: Array<Int> = [];
+    var row: Int = node;
+    while plan.program.expressions.node_kinds[row] == DirectMirScalarProgramExprIdentityCellMember() {
+        ArrayPush(members, row); row = plan.program.expressions.node_lefts[row];
+    }
+    var output: String = "";
+    var value: String = "%pgy.param." + ToString(plan.program.expressions.node_parameter_ordinals[row]);
+    if plan.program.expressions.node_kinds[row] == DirectMirScalarProgramExprLocal() {
+        value = "%pgy.cell.place.${operation}";
+        output = "  ${value} = load ptr, ptr %pgy.local.${plan.program.expressions.node_local_rows[row]}, align 8\n";
+    }
+    var step: Int = ArrayLength(members);
+    while step > 0 {
+        step = step - 1;
+        let member: Int = members[step];
+        let holder: String = DirectMirIdentityCellLlvmType(plan.program.logical_record.identity_cells,
+            plan.program.expressions.node_types[plan.program.expressions.node_lefts[member]]);
+        let next: String = "%pgy.cell.place.${operation}.${step}";
+        output = output + "  ${next}.ptr = getelementptr ${holder}, ptr ${value}, i32 0, i32 ${plan.program.expressions.node_member_ordinals[member]}\n  ${next} = load ptr, ptr ${next}.ptr, align 8\n";
+        value = next;
+    }
+    return DirectMirIdentityCellLlvmPlace(output, value);
+}
 
 func DirectMirIdentityCellCStore(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int,
@@ -16,19 +63,27 @@ func DirectMirIdentityCellCStore(
         plan, plan.program.expressions, plan.program.operation_expression_rows[operation], runtime,
         plan.program.logical_record, plan.program.referenced_enum, plan.routines, routine,
         target, plan.program.array_string_abi, array_string_projection);
-    let type_name: String = plan.routines.parameter_types[plan.routines.parameter_starts[routine]];
-    let cell: Int = DirectMirIdentityCellRow(plan.program.logical_record.identity_cells, type_name);
+    let cell: Int = DirectMirIdentityCellStoreHolder(plan, operation);
+    let place: Int = DirectMirIdentityCellStorePlace(plan, operation);
+    let holder: String = DirectMirIdentityCellCPlace(
+        plan.program.expressions, plan.program.expressions.node_lefts[place]);
     var output: String = "";
     if DirectMirIdentityCellSnapshotField(plan.program.logical_record, plan.program.referenced_enum, cell, member) {
         let replace: String = DirectMirIdentityCellReplaceFieldSymbol(cell, member);
-        let root: Int = plan.program.expressions.graph_roots[plan.program.operation_expression_rows[operation]];
-        let retire: Bool = plan.program.expressions.node_types[root] == CompilerAbiLayoutStringTypeName() &&
-            DirectMirScalarProgramFreshStringExpressionKind(plan.program.expressions.node_kinds[root]);
-        output = "    ${replace}(pgy_param_0, ${value}, ${retire});\n";
+        let source: Int = plan.program.expressions.graph_roots[plan.program.operation_expression_rows[operation]];
+        let retire: Bool = plan.program.expressions.node_types[source] == CompilerAbiLayoutStringTypeName() &&
+            DirectMirScalarProgramFreshStringExpressionKind(plan.program.expressions.node_kinds[source]);
+        output = "    ${replace}(${holder}, ${value}, ${retire});\n";
+    } else if DirectMirIdentityCellReplaceable(plan.program.logical_record.identity_cells, plan.program.expressions.node_types[place]) {
+        output = "    *" + holder + "->field_" + ToString(member) + " = *" + value + ";\n";
     } else {
-        output = "    pgy_param_0->field_" + ToString(member) + " = " + value + ";\n";
+        output = "    " + holder + "->field_" + ToString(member) + " = " + value + ";\n";
     }
-    if result >= 0 { output = output + "    pgy_local_" + ToString(plan.value_local_rows[result]) + " = pgy_param_0;\n"; }
+    let root: Int = DirectMirIdentityCellPlaceRoot(plan.program.expressions, place);
+    if result >= 0 && plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprParameter() {
+        output = output + "    pgy_local_" + ToString(plan.value_local_rows[result]) + " = " +
+            DirectMirIdentityCellCPlace(plan.program.expressions, root) + ";\n";
+    }
     return output;
 }
 
@@ -40,7 +95,11 @@ func DirectMirIdentityCellLlvmStore(
 ) -> String {
     if !DirectMirIdentityCellStoreReady(plan, operation, routine) { Die("direct MIR LLVM identity cell store receipt is invalid"); }
     let result: Int = plan.operation_result_values[operation];
-    let type_name: String = plan.routines.parameter_types[plan.routines.parameter_starts[routine]];
+    let cell: Int = DirectMirIdentityCellStoreHolder(plan, operation);
+    let type_name: String = plan.program.logical_record.identity_cells.names[cell];
+    let place: Int = DirectMirIdentityCellStorePlace(plan, operation);
+    let holder: DirectMirIdentityCellLlvmPlace = DirectMirIdentityCellLlvmPlaceAt(
+        plan, operation, plan.program.expressions.node_lefts[place]);
     let member: Int = plan.operation_right_locals[operation];
     let field_type: String = DirectMirIdentityCellFieldType(plan.program.logical_record.identity_cells, type_name, member);
     let value: DirectMirScalarProgramLlvmExpression = DirectMirScalarProgramLlvmExpressionAt(
@@ -49,23 +108,33 @@ func DirectMirIdentityCellLlvmStore(
         plan.routines, routine, plan.program.array_string_abi, array_string_projection,
         plan.program.array_int_value_result, array_int_projection, target);
     if !value.valid || value.type_name != field_type { Die("direct MIR LLVM identity cell store value is invalid"); }
-    let cell: Int = DirectMirIdentityCellRow(plan.program.logical_record.identity_cells, type_name);
     let t: String = DirectMirIdentityCellLlvmFieldType(
         plan.program.logical_record, plan.program.referenced_enum, field_type);
-    var output: String = value.instructions;
+    var output: String = value.instructions + holder.instructions;
     if DirectMirIdentityCellSnapshotField(plan.program.logical_record, plan.program.referenced_enum, cell, member) {
         let replace: String = DirectMirIdentityCellReplaceFieldSymbol(cell, member);
-        let root: Int = plan.program.expressions.graph_roots[plan.program.operation_expression_rows[operation]];
+        let source: Int = plan.program.expressions.graph_roots[plan.program.operation_expression_rows[operation]];
         let retire: Bool = field_type == CompilerAbiLayoutStringTypeName() &&
-            DirectMirScalarProgramFreshStringExpressionKind(plan.program.expressions.node_kinds[root]);
-        output = output + "  call void @${replace}(ptr %pgy.param.0, ${t} " + value.value + ", i1 ${retire})\n";
+            DirectMirScalarProgramFreshStringExpressionKind(plan.program.expressions.node_kinds[source]);
+        output = output + "  call void @${replace}(ptr " + holder.value + ", ${t} " + value.value + ", i1 ${retire})\n";
+    } else if DirectMirIdentityCellReplaceable(plan.program.logical_record.identity_cells, field_type) {
+        let address: String = "%pgy.cell.store." + ToString(operation);
+        let layout: String = DirectMirIdentityCellLlvmType(plan.program.logical_record.identity_cells, field_type);
+        output = output + "  ${address}.new = load ${layout}, ptr " + value.value + "\n  ${address} = getelementptr " +
+            DirectMirIdentityCellLlvmType(plan.program.logical_record.identity_cells, type_name) +
+            ", ptr " + holder.value + ", i32 0, i32 " + ToString(member) + "\n  ${address}.old = load ptr, ptr ${address}\n" +
+            "  store ${layout} ${address}.new, ptr ${address}.old\n";
     } else {
         let address: String = "%pgy.cell.store." + ToString(operation);
         output = output + "  " + address + " = getelementptr " +
             DirectMirIdentityCellLlvmType(plan.program.logical_record.identity_cells, type_name) +
-            ", ptr %pgy.param.0, i32 0, i32 " + ToString(member) + "\n  store " +
+            ", ptr " + holder.value + ", i32 0, i32 " + ToString(member) + "\n  store " +
             t + " " + value.value + ", ptr " + address + "\n";
     }
-    if result >= 0 { output = output + "  store ptr %pgy.param.0, ptr %pgy.local." + ToString(plan.value_local_rows[result]) + ", align 8\n"; }
+    let root: Int = DirectMirIdentityCellPlaceRoot(plan.program.expressions, place);
+    if result >= 0 && plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprParameter() {
+        output = output + "  store ptr %pgy.param." + ToString(plan.program.expressions.node_parameter_ordinals[root]) +
+            ", ptr %pgy.local." + ToString(plan.value_local_rows[result]) + ", align 8\n";
+    }
     return output;
 }

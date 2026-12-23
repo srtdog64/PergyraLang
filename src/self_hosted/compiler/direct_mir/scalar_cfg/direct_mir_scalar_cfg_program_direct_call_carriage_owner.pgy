@@ -40,7 +40,7 @@ func DirectMirScalarCfgProgramDirectCallCarriageReady(ref plan: DirectMirScalarC
     let fresh_identity: Bool = carriage == "mutable-identity" &&
         argument_kind == DirectMirScalarProgramExprIdentityCellConstructor();
     let scoped_slot: Bool = argument_kind == DirectMirScalarProgramExprIdentityCellMember() &&
-        DirectMirIdentityCellSlotCallReady(plan, node, argument_node, ordinal);
+        DirectMirIdentityCellSlotCallReady(plan, routine, node, argument_node, ordinal);
     if carriage != "value" && argument_kind != DirectMirScalarProgramExprLocal() &&
         argument_kind != DirectMirScalarProgramExprParameter() &&
         !(carriage == "readonly-ref" && (readonly_string || argument_kind ==

@@ -7,7 +7,25 @@ import "scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir_identity_cell_call_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_logical_record_expression_readiness_owner.pgy";
 import "direct_mir_identity_cell_store_readiness_owner.pgy";
+import "direct_mir_expression_graph_routine_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_callable_parameter_policy_owner.pgy";
+
+// A join keeps the cell the binding already names: a cell is never bound to
+// a second name, so every incoming version is the same address.
+func DirectMirIdentityCellPhiReady(ref plan: DirectMirScalarCfgGraphPlan, operation: Int) -> Bool {
+    if plan.operation_kinds[operation] != DirectMirScalarCfgOpPhiValue() ||
+        plan.operation_phi_counts[operation] < 1 { return false; }
+    let local_row: Int = plan.value_local_rows[plan.operation_result_values[operation]];
+    var phi: Int = plan.operation_phi_starts[operation];
+    let end: Int = phi + plan.operation_phi_counts[operation];
+    while phi < end {
+        let incoming: Int = plan.phi_incoming_values[phi];
+        if incoming < 0 || incoming >= ArrayLength(plan.value_local_rows) ||
+            plan.value_local_rows[incoming] != local_row { return false; }
+        phi = phi + 1;
+    }
+    return local_row >= 0;
+}
 
 func DirectMirIdentityCellLifetimeReady(ref plan: DirectMirScalarCfgGraphPlan) -> Bool {
     if !DirectMirIdentityCellFactsReady(plan.program.logical_record.identity_cells) { return false; }
@@ -44,8 +62,14 @@ func DirectMirIdentityCellLifetimeReady(ref plan: DirectMirScalarCfgGraphPlan) -
     }
     var contained: Array<Int> = [];
     var uses: Array<Int> = [];
+    var graph_owners: Array<Int> = [];
+    DirectMirExpressionGraphRoutineOwnersFill(plan, graph_owners);
+    var graph: Int = 0;
     var node: Int = 0;
     while node < ArrayLength(plan.program.expressions.node_kinds) {
+        while graph < ArrayLength(graph_owners) && node >= plan.program.expressions.graph_starts[graph] +
+                plan.program.expressions.graph_counts[graph] { graph = graph + 1; }
+        if graph >= ArrayLength(graph_owners) { return false; }
         ArrayPush(contained, 0); ArrayPush(uses, 0);
         let kind: Int = plan.program.expressions.node_kinds[node];
         let result_cell: Int = DirectMirIdentityCellRow(plan.program.logical_record.identity_cells,
@@ -57,13 +81,9 @@ func DirectMirIdentityCellLifetimeReady(ref plan: DirectMirScalarCfgGraphPlan) -
             let owner_cell: Int = DirectMirIdentityCellRow(
                 plan.program.logical_record.identity_cells,
                 plan.program.expressions.node_types[source]);
-            if owner_cell >= 0 {
-                let owner_kind: String = plan.program.logical_record.identity_cells.nominal_kinds[owner_cell];
-                let result_kind: String = plan.program.logical_record.identity_cells.nominal_kinds[result_cell];
-                nested_identity_borrow =
-                    (owner_kind == "zone" && result_kind == "subject") ||
-                    (owner_kind == "world" && result_kind == "zone");
-            }
+            nested_identity_borrow = owner_cell >= 0 && DirectMirIdentityCellHolds(
+                plan.program.logical_record.identity_cells.nominal_kinds[owner_cell],
+                plan.program.logical_record.identity_cells.nominal_kinds[result_cell]);
         }
         if DirectMirIdentityCellRow(plan.program.logical_record.identity_cells,
                 plan.program.expressions.node_types[node]) >= 0 &&
@@ -84,18 +104,14 @@ func DirectMirIdentityCellLifetimeReady(ref plan: DirectMirScalarCfgGraphPlan) -
                 } else if kind ==
                         DirectMirScalarProgramExprIdentityCellConstructor() &&
                     result_cell >= 0 {
-                    let owner_kind: String = plan.program.logical_record.identity_cells.nominal_kinds[result_cell];
-                    let source_kind: String = plan.program.logical_record.identity_cells.nominal_kinds[source_cell];
-                    if !((owner_kind == "zone" &&
-                            source_kind == "subject") ||
-                          (owner_kind == "world" &&
-                            source_kind == "zone")) ||
+                    if !DirectMirIdentityCellHolds(plan.program.logical_record.identity_cells.nominal_kinds[result_cell],
+                            plan.program.logical_record.identity_cells.nominal_kinds[source_cell]) ||
                         plan.program.expressions.node_kinds[source] != DirectMirScalarProgramExprIdentityCellConstructor() ||
                         uses[source] != 0 { return false; }
                     contained[source] = 1;
                 } else if kind == DirectMirScalarProgramExprDirectCall() {
                     if plan.program.expressions.node_kinds[source] == DirectMirScalarProgramExprIdentityCellMember() &&
-                        !DirectMirIdentityCellSlotCallReady(plan, node, source, operand) { return false; }
+                        !DirectMirIdentityCellSlotCallReady(plan, graph_owners[graph], node, source, operand) { return false; }
                     let callee: Int = plan.program.expressions.node_callable_rows[node];
                     if callee < 1 || callee >= ArrayLength(plan.routines.parameter_counts) ||
                         operand >= plan.routines.parameter_counts[callee] { return false; }
@@ -122,6 +138,7 @@ func DirectMirIdentityCellLifetimeReady(ref plan: DirectMirScalarCfgGraphPlan) -
                 operation = operation + 1;
                 continue;
             }
+            if DirectMirIdentityCellPhiReady(plan, operation) { operation = operation + 1; continue; }
             if plan.operation_kinds[operation] != DirectMirScalarCfgOpExpressionDefinition() { return false; }
             let expression: Int = plan.program.operation_expression_rows[operation];
             if expression < 0 || expression >= ArrayLength(plan.program.expressions.graph_roots) { return false; }
