@@ -1,0 +1,10 @@
+// prints t|0
+func Make(x: Int) -> Option<String> { if x > 0 { return Some("t"); } return None(); }
+func Show(x: Int) -> Void {
+    let o: Option<String> = Make(x);
+    match o {
+        case Some(v): Log(v);
+        case None: Log(0);
+    }
+}
+func Main() -> Void { Show(1); Show(0); }

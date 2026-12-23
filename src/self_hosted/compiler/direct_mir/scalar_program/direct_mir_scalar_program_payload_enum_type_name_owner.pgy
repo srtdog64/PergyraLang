@@ -1,6 +1,7 @@
 // Stable target type identities for declaration-owned tagged payload enums.
 
 import "direct_mir_scalar_program_referenced_enum_fact_owner.pgy";
+import "direct_mir_scalar_program_tagged_wrapper_layout_owner.pgy";
 
 func DirectMirScalarProgramLlvmPayloadEnumTypeNameAt(row: Int) -> String {
     return Concat("%pgy.scalar.payload.enum.", ToString(row));
@@ -11,6 +12,31 @@ func DirectMirScalarProgramLlvmPayloadEnumVariantTypeName(
 ) -> String {
     return Concat(DirectMirScalarProgramLlvmPayloadEnumTypeNameAt(enum_row),
         Concat(".variant.", ToString(ordinal)));
+}
+
+// The place after the tag that holds the payload of variant `ordinal` of enum
+// row `row`: its own, or the first one where two payloads share theirs.
+func DirectMirScalarProgramLlvmPayloadEnumSlot(
+    ref fact: DirectMirScalarProgramReferencedEnumFact, row: Int, ordinal: Int
+) -> Int {
+    if fact.declaration_rows[row] < 0 && DirectMirScalarProgramWrapperPayloadShared(fact.names[row]) { return 0; }
+    return ordinal;
+}
+
+// Whether enum row `row` stores a payload of `payload_type` in 32 bits.
+func DirectMirScalarProgramPayloadEnumNarrow(
+    ref fact: DirectMirScalarProgramReferencedEnumFact, row: Int, payload_type: String
+) -> Bool {
+    return fact.declaration_rows[row] < 0 && DirectMirScalarProgramWrapperPayloadNarrow(fact.names[row], payload_type);
+}
+
+// Reads member `index` of `variant`, a value of `variant_type`, into `result`.
+func DirectMirScalarProgramLlvmPayloadRead(
+    result: String, variant_type: String, variant: String, index: Int, narrow: Bool
+) -> String {
+    let member: String = " = extractvalue " + variant_type + " " + variant + ", " + ToString(index) + "\n";
+    if !narrow { return "  " + result + member; }
+    return "  " + result + ".stored" + member + "  " + result + " = sext i32 " + result + ".stored to i64\n";
 }
 
 func DirectMirScalarProgramLlvmPayloadEnumTypeName(

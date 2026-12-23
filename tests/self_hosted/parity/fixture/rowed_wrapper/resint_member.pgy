@@ -1,0 +1,10 @@
+// prints 4|bad
+func Make(x: Int) -> Result<Int> { if x > 0 { return Ok(4); } return Err("bad"); }
+class Holder { let held: Result<Int>; }
+func Show(h: Holder) -> Void {
+    match h.held {
+        case Ok(v): Log(v);
+        case Err(e): Log(e);
+    }
+}
+func Main() -> Void { Show(Holder(Make(1))); Show(Holder(Make(0))); }

@@ -1056,12 +1056,6 @@ require_max_lines \
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/direct_mir_pressure_observation_owner.pgy" 20
 require_max_lines \
-    "src/self_hosted/compiler/direct_mir/direct_mir_option_match_abi_fact_owner.pgy" 140
-require_max_lines \
-    "src/self_hosted/compiler/direct_mir/direct_mir_option_match_abi_capture_owner.pgy" 60
-require_max_lines \
-    "src/self_hosted/compiler/direct_mir/direct_mir_option_match_abi_projection_owner.pgy" 120
-require_max_lines \
     "src/self_hosted/mir_lower/abi_layout_admission_fact_owner.pgy" 80
 require_max_lines "src/self_hosted/mir_lower/match_json_fact_owner.pgy" 180
 # Ordered binding spans and their validation remain in the same typed-row owner.
@@ -1203,8 +1197,6 @@ require_max_lines \
     "tests/self_hosted/parity/direct_mir/direct_mir_scalar_two_int_nominal_owner.sh" 180
 require_max_lines \
     "tests/self_hosted/parity/direct_mir/direct_mir_scalar_logical_record_option_int_field_owner.sh" 180
-require_max_lines \
-    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_logical_record_option_int_abi_owner.pgy" 90
 require_max_lines "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_record_abi_fact_owner.pgy" 180
 require_max_lines "tests/self_hosted/parity/direct_mir/direct_mir_physical_record_return_owner.sh" 100
 require_max_lines "tests/self_hosted/parity/direct_mir/direct_mir_physical_record_return_mutations.py" 160
@@ -2053,8 +2045,6 @@ for collection_owner_cap in \
     src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_extension_admission_owner.pgy:223 \
     src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_routine_identity_schema_owner.pgy:40 \
     src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_routine_identity_query_owner.pgy:100 \
-    src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_option_int_instruction_abi_owner.pgy:60 \
-    src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_option_int_parameter_abi_owner.pgy:60 \
     src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_c_type_owner.pgy:120 \
     src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_c_signature_projection_owner.pgy:160 \
     src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_scalar_type_family_owner.pgy:40 \

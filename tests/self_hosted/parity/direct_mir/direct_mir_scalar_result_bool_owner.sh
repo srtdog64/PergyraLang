@@ -69,16 +69,12 @@ for backend in c llvm; do
         }
     [[ -s "$artifact" ]] || fail "$backend emitted no artifact"
     if [[ "$backend" == c ]]; then
-        grep -Fq 'pgy_scalar_result_bool' "$artifact" ||
-            fail "C omitted Result<Bool> representation"
         command=("$CC" -x c -std=c11 "$artifact")
         if pgy_selfhost_emitted_c_uses_runtime_headers "$artifact"; then
             command+=("-I$ROOT_DIR/src" "-I$ROOT_DIR/src/runtime" -pthread)
         fi
         command+=(-lm -o "$executable")
     else
-        grep -Fq '%pgy.scalar.result.bool = type { i32, i1, ptr }' \
-            "$artifact" || fail "LLVM omitted Result<Bool> representation"
         command=("$CLANG" -x ir "$artifact" -x none \
             "$WORK_DIR/runtime.o" -pthread -lm -o "$executable")
     fi

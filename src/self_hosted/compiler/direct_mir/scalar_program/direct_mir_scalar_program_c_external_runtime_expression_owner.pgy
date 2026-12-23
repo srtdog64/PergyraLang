@@ -41,10 +41,10 @@ func DirectMirScalarProgramCIntentObservabilityExpressionAt(
 }
 
 func DirectMirScalarProgramCExternalRuntimeExpressionAt(
-    ref expressions: DirectMirScalarProgramExpressionSet, node: Int,
+    ref enums: DirectMirScalarProgramReferencedEnumFact, ref expressions: DirectMirScalarProgramExpressionSet, node: Int,
     left: String, right: String, arguments: Array<String>
 ) -> Option<String> {
-    if DirectMirScalarProgramLibraryCallKind(expressions.node_kinds[node]) { return Some(DirectMirScalarProgramCLibraryCallValue(expressions.node_runtime_call_abi_ids[node], arguments)); }
+    if DirectMirScalarProgramLibraryCallKind(expressions.node_kinds[node]) { return Some(DirectMirScalarProgramCLibraryCallValue(enums, expressions.node_runtime_call_abi_ids[node], arguments)); }
     let called: Option<String> = DirectMirScalarProgramCTaskCallValue(expressions, node, left, arguments);
     if IsSome(called) { return called; }
     let task: Option<String> = DirectMirScalarProgramCTaskObservationExpressionAt(expressions, node);

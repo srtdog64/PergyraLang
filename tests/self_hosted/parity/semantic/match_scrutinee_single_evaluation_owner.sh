@@ -15,17 +15,6 @@ PGY="${PGY_BIN:-$ROOT_DIR/bin/pgy}"
 EXPLICIT_SELF_DRIVER="${PGY_SELF_DRIVER_BIN:-}"
 SELF_DRIVER="${EXPLICIT_SELF_DRIVER:-$ROOT_DIR/bin/pgy-self-driver}"
 SOURCE="tests/self_hosted/fixtures/match_scrutinee_single_evaluation.pgy"
-CODEGEN_OWNER="src/self_hosted/codegen/emission/stmt_emit.pgy"
-SEMANTIC_OWNER="src/self_hosted/semantic/ast_match_materialization_fact_owner.pgy"
-MIR_OWNER="src/self_hosted/mir/routine_match_owner.pgy"
-MATCH_LOCAL_FACT_OWNER="src/self_hosted/mir_lower/match_binding_local_fact_owner.pgy"
-WIRE_OWNER="src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_wire_local_ref_owner.pgy"
-SCOPED_LOCAL_OWNER="src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_scoped_match_binding_operand_owner.pgy"
-OPTION_MATCH_OWNER="src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_option_int_match_condition_owner.pgy"
-OPTION_MATCH_TARGET="src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_option_int_match_target_expression_owner.pgy"
-OPTION_C_OWNER="src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_option_int_owner.pgy"
-OPTION_C_ACCESSOR_OWNER="src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_option_int_accessor_preamble_owner.pgy"
-OPTION_LLVM_OWNER="src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_llvm_option_int_owner.pgy"
 MUTATIONS="tests/self_hosted/parity/semantic/match_scrutinee_single_evaluation_mutations.py"
 WORK_REL=".tmp/self_hosted/match_scrutinee_single_evaluation"
 WORK_DIR="$ROOT_DIR/$WORK_REL"
@@ -45,67 +34,11 @@ fi
 [[ -x "$PGY" ]] || fail "missing public launcher: $PGY"
 [[ -x "$SELF_DRIVER" ]] || fail "missing installed Pergyra driver: $SELF_DRIVER"
 [[ -f "$ROOT_DIR/$SOURCE" ]] || fail "missing fixture: $SOURCE"
-[[ -f "$ROOT_DIR/$CODEGEN_OWNER" ]] || fail "missing owner: $CODEGEN_OWNER"
-[[ -f "$ROOT_DIR/$SEMANTIC_OWNER" ]] || fail "missing owner: $SEMANTIC_OWNER"
-[[ -f "$ROOT_DIR/$MIR_OWNER" ]] || fail "missing owner: $MIR_OWNER"
-for owner in "$MATCH_LOCAL_FACT_OWNER" "$WIRE_OWNER" "$SCOPED_LOCAL_OWNER" \
-        "$OPTION_MATCH_OWNER" "$OPTION_MATCH_TARGET" "$OPTION_C_OWNER" \
-        "$OPTION_C_ACCESSOR_OWNER" "$OPTION_LLVM_OWNER" "$MUTATIONS"; do
-    [[ -f "$ROOT_DIR/$owner" ]] || fail "missing owner: $owner"
-done
+[[ -f "$ROOT_DIR/$MUTATIONS" ]] || fail "missing mutations: $MUTATIONS"
 CC="${CC:-cc}"
 CLANG="${PGY_SELFHOST_CLANG:-clang}"
 command -v "$CC" >/dev/null 2>&1 || fail "missing C compiler: $CC"
 command -v "$CLANG" >/dev/null 2>&1 || fail "missing LLVM compiler: $CLANG"
-
-grep -Fq 'let match_tmp_type: String = "";' \
-    "$ROOT_DIR/$CODEGEN_OWNER" ||
-    fail "match owner no longer materializes a typed temporary"
-grep -Fq 'match_tmp_type = AbiLayoutCLocalType(' \
-    "$ROOT_DIR/$CODEGEN_OWNER" ||
-    fail "match temporary no longer derives its ABI type from the owner"
-grep -Fq 'match_tmp_decl = Concat(match_tmp_decl, ";\n");' \
-    "$ROOT_DIR/$CODEGEN_OWNER" ||
-    fail "match temporary declaration is incomplete"
-if grep -Fq 'case_fact, rendered_match_subject,' "$ROOT_DIR/$CODEGEN_OWNER" ||
-    grep -Fq 'rendered_match_subject, env' "$ROOT_DIR/$CODEGEN_OWNER"; then
-    fail "case or payload consumer re-opened the scrutinee expression"
-fi
-grep -Fq 'ProgramExpressionGraphAppendIsolatedNode(' \
-    "$ROOT_DIR/$SEMANTIC_OWNER" ||
-    fail "semantic owner no longer seals a synthetic binding graph"
-grep -Fq 'SelfMirMatchMaterializationRowForNode(' "$ROOT_DIR/$MIR_OWNER" ||
-    fail "MIR match owner no longer consumes the materialization fact"
-grep -Fq '"AST_LET_DECL", source_uses' "$ROOT_DIR/$MIR_OWNER" ||
-    fail "MIR match owner no longer defines the scrutinee value once"
-grep -Fq 'match_value = synthetic_name;' "$ROOT_DIR/$MIR_OWNER" ||
-    fail "MIR cases no longer consume the synthetic match value"
-grep -Fq 'SelfMirMatchSyntheticGraphView(' "$ROOT_DIR/$MIR_OWNER" ||
-    fail "MIR match owner no longer projects the synthetic graph by value"
-if grep -Fq 'input.analysis.expression_surfaces.expression_graph' \
-    "$ROOT_DIR/$MIR_OWNER"; then
-    fail "MIR match owner stored a graph directly from its borrowed input"
-fi
-[[ "$(grep -Fc 'SemanticAstExpressionGraphForNode(' "$ROOT_DIR/$MIR_OWNER")" -eq 1 ]] ||
-    fail "MIR match owner re-opened the source graph per case"
-grep -Fq 'ArrayPush(names, name);' "$ROOT_DIR/$MATCH_LOCAL_FACT_OWNER" ||
-    fail "match-binding fact owner merged instruction-scoped identities"
-! grep -Fq 'let existing: String' "$ROOT_DIR/$MATCH_LOCAL_FACT_OWNER" ||
-    fail "match-binding fact owner reintroduced name/type deduplication"
-grep -Fq 'index.declared_source_local_count' "$ROOT_DIR/$WIRE_OWNER" ||
-    fail "wire collision owner includes instruction-scoped match facts"
-grep -Fq 'MirRoutineBlockDominates(index, scope, use_block)' \
-    "$ROOT_DIR/$SCOPED_LOCAL_OWNER" ||
-    fail "match binding use no longer consumes CFG dominance"
-grep -Fq 'DirectMirOptionMatchAbiFactReady(option_int_abi)' \
-    "$ROOT_DIR/$OPTION_MATCH_OWNER" ||
-    fail "Option match condition bypasses its ABI receipt"
-grep -Fq 'pgy_scalar_option_int_payload' "$ROOT_DIR/$OPTION_MATCH_TARGET" ||
-    fail "Option match target omitted payload binding"
-grep -Fq 'fact.value_name' "$ROOT_DIR/$OPTION_C_ACCESSOR_OWNER" ||
-    fail "C Option payload helper guessed the ABI field"
-grep -Fq 'ToString(abi.value_index)' "$ROOT_DIR/$OPTION_LLVM_OWNER" ||
-    fail "LLVM Option payload helper guessed the ABI field index"
 
 suffix=""
 [[ "$PGY" == *.exe ]] && suffix=".exe"

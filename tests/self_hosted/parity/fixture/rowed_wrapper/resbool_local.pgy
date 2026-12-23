@@ -1,0 +1,10 @@
+// prints true|bad
+func Make(x: Int) -> Result<Bool> { if x > 0 { return Ok(true); } return Err("bad"); }
+func Show(x: Int) -> Void {
+    let o: Result<Bool> = Make(x);
+    match o {
+        case Ok(v): Log(v);
+        case Err(e): Log(e);
+    }
+}
+func Main() -> Void { Show(1); Show(0); }

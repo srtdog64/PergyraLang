@@ -12,6 +12,8 @@ func DirectMirScalarProgramPayloadEnumOptionPayloadType(
         !DirectMirScalarProgramPayloadEnumTypeReady(fact, UnwrapOption(payload)) {
         return "";
     }
+    // An Option of a wrapper is a tagged value of its own.
+    if fact.declaration_rows[DirectMirScalarProgramReferencedEnumRow(fact, UnwrapOption(payload))] < 0 { return ""; }
     return UnwrapOption(payload);
 }
 

@@ -18,8 +18,7 @@ import "direct_mir_scalar_program_callable_type_policy_owner.pgy";
 import "../direct_mir_identity_cell_parameter_carriage_owner.pgy";
 import "direct_mir_scalar_program_payload_enum_option_type_owner.pgy";
 import "direct_mir_scalar_program_collection_handle_parameter_policy_owner.pgy";
-import "../direct_mir_scalar_result_abi_owner.pgy";
-import "direct_mir_scalar_program_abi_wrapper_type_owner.pgy";
+import "direct_mir_scalar_program_tagged_wrapper_layout_owner.pgy";
 import "direct_mir_scalar_program_readonly_string_parameter_owner.pgy";
 import "direct_mir_scalar_program_logical_record_option_parameter_policy_owner.pgy";
 import "direct_mir_scalar_program_opaque_readonly_zone_fact_owner.pgy";
@@ -31,7 +30,7 @@ func DirectMirScalarProgramCallableValueTypeSupported(type_name: String) -> Bool
         type_name == CompilerAbiLayoutArrayStringTypeName() ||
         type_name == CompilerAbiLayoutArrayIntTypeName() ||
         type_name == CompilerAbiLayoutArrayBoolTypeName() ||
-        DirectMirScalarProgramAbiWrapperTypeReady(type_name) ||
+        DirectMirScalarProgramWrapperRowed(type_name) ||
         DirectMirScalarProgramElementCollectionTypeReady(type_name);
 }
 func DirectMirScalarProgramCallableParameterSupported(
@@ -73,11 +72,6 @@ func DirectMirScalarProgramCallableParameterSupported(
     if type_name == CompilerAbiLayoutArrayBoolTypeName() {
         return (signature.parameters.carriages[ordinal] == "value" ||
                 signature.parameters.carriages[ordinal] == "value-result") &&
-            signature.parameters.abi_required[ordinal] &&
-            signature.parameters.abi_layout_ids[ordinal] > 0;
-    }
-    if DirectMirScalarProgramAbiWrapperTypeReady(type_name) {
-        return signature.parameters.carriages[ordinal] == "value" &&
             signature.parameters.abi_required[ordinal] &&
             signature.parameters.abi_layout_ids[ordinal] > 0;
     }

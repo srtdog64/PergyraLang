@@ -57,7 +57,7 @@ func DirectMirScalarProgramCValueTypePreamble(
     ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
     ref array_string_abi: DirectMirScalarProgramArrayStringAbiFact,
     array_string_projection: Option<DirectMirArrayStringAbiProjection>,
-    int_c_type: String, unwraps: Bool, ref target: CompilerTargetProjectionFact
+    int_c_type: String, ref reached: Array<Bool>, unwraps: Bool, ref target: CompilerTargetProjectionFact
 ) -> String {
     if !DirectMirScalarProgramLogicalRecordFactReady(records) ||
         !DirectMirScalarProgramReferencedEnumFactReady(enums) || int_c_type == "" {
@@ -71,13 +71,19 @@ func DirectMirScalarProgramCValueTypePreamble(
         DirectMirScalarProgramCValueTypeOrderAdd(records, enums, records.names[row], seen, order);
         row = row + 1;
     }
+    var rowed: Bool = false;
     row = 0;
     while row < ArrayLength(enums.names) {
-        DirectMirScalarProgramCValueTypeOrderAdd(records, enums, enums.names[row], seen, order);
+        if reached[row] {
+            DirectMirScalarProgramCValueTypeOrderAdd(records, enums, enums.names[row], seen, order);
+            if DirectMirScalarProgramWrapperRowed(enums.names[row]) { rowed = true; }
+        }
         row = row + 1;
     }
     let output_allocator: Allocator = AllocatorResult();
     let output: TextBuilder = TextBuilderNew(4096);
+    // The assertions of a layout row use offsetof.
+    if rowed { TextBuilderAppend(output, "#include <stddef.h>\n"); }
     var position: Int = 0;
     while position < ArrayLength(order) {
         let next: Int = order[position];

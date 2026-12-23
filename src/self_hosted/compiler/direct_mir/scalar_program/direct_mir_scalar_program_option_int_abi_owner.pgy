@@ -1,4 +1,0 @@
-// One canonical Option<Int> layout receipt for expressions and parameters.
-
-import "direct_mir_scalar_program_option_int_instruction_abi_owner.pgy";
-import "direct_mir_scalar_program_option_int_parameter_abi_owner.pgy";

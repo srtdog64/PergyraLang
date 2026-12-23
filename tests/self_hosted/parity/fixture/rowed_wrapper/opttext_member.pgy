@@ -1,0 +1,10 @@
+// prints t|0
+func Make(x: Int) -> Option<String> { if x > 0 { return Some("t"); } return None(); }
+class Holder { let held: Option<String>; }
+func Show(h: Holder) -> Void {
+    match h.held {
+        case Some(v): Log(v);
+        case None: Log(0);
+    }
+}
+func Main() -> Void { Show(Holder(Make(1))); Show(Holder(Make(0))); }

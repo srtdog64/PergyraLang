@@ -1,0 +1,15 @@
+// prints t3|t3!|true
+// leaves 3/1
+func Make(k: Int) -> Option<String> { if k > 0 { return Some("t" + ToString(k)); } return None(); }
+func Main() -> Void {
+    let made: Option<String> = Make(3);
+    match made {
+        case Some(v): Log(v);
+        case None: Log("none");
+    }
+    match made {
+        case Some(v): Log(v + "!");
+        case None: Log("none");
+    }
+    Log(IsSome(made));
+}

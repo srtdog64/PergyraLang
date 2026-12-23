@@ -9,10 +9,6 @@ import "../scalar_program/direct_mir_scalar_program_array_string_callable_abi_ow
 import "../scalar_program/direct_mir_scalar_program_array_string_boundary_fact_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_owned_array_string_move_fact_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_collection_ownership_transition_fact_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_option_int_abi_owner.pgy";
-import "../direct_mir_scalar_result_abi_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_option_string_abi_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_option_bool_abi_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_int_value_result_fact_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_bool_abi_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_logical_record_expression_readiness_owner.pgy";
@@ -40,10 +36,6 @@ struct DirectMirScalarCfgProgramExtensionFact {
     let block_return_expression_rows: Array<Int>;
     let closed_call_abi: DirectMirClosedModuleCallAbiFact;
     let runtime_abi: DirectMirScalarProgramRuntimeAbiFact;
-    let option_int_abi: DirectMirOptionMatchAbiFact;
-    let result_abi: DirectMirScalarResultAbiSet;
-    let option_string_abi: DirectMirOptionMatchAbiFact;
-    let option_bool_abi: DirectMirOptionMatchAbiFact;
     var logical_record: DirectMirScalarProgramLogicalRecordFact;
     let referenced_enum: DirectMirScalarProgramReferencedEnumFact;
     let payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact;
@@ -65,10 +57,6 @@ func DirectMirScalarCfgProgramExtensionFactEmpty() -> DirectMirScalarCfgProgramE
         DirectMirScalarCfgProgramOperationTargetPaths(rows, rows, rows), rows,
         DirectMirClosedModuleCallAbiFactEmpty(),
         DirectMirScalarProgramRuntimeAbiFactEmpty(),
-        DirectMirOptionMatchAbiFactEmpty(),
-        DirectMirScalarResultAbiSetEmpty(),
-        DirectMirOptionMatchAbiFactEmpty(),
-        DirectMirOptionMatchAbiFactEmpty(),
         DirectMirScalarProgramLogicalRecordFactCanonicalEmpty(),
         DirectMirScalarProgramReferencedEnumFactCanonicalEmpty(),
         DirectMirScalarProgramPayloadFreeEnumFactCanonicalEmpty(),
@@ -103,11 +91,6 @@ func DirectMirScalarCfgProgramExtensionFactDigest(
         hash, fact.closed_call_abi.target_capability_fingerprint
     );
     hash = DirectMirCfgHashInt(hash, fact.runtime_abi.digest);
-    hash = DirectMirCfgHashInt(hash, fact.option_int_abi.digest);
-    hash = DirectMirCfgHashInt(hash, fact.result_abi.result_int.digest);
-    hash = DirectMirCfgHashInt(hash, fact.result_abi.result_bool.digest);
-    hash = DirectMirCfgHashInt(hash, fact.option_string_abi.digest);
-    hash = DirectMirCfgHashInt(hash, fact.option_bool_abi.digest);
     hash = DirectMirCfgHashInt(hash, fact.logical_record.digest);
     hash = DirectMirCfgHashInt(hash, fact.referenced_enum.digest);
     hash = DirectMirCfgHashInt(hash, fact.payload_free_enum.digest);
@@ -132,9 +115,7 @@ func DirectMirScalarCfgProgramExtensionFactWithDigest(
         fact.operation_secondary_expression_rows,
         fact.operation_target_paths,
         fact.block_return_expression_rows,
-        fact.closed_call_abi, fact.runtime_abi, fact.option_int_abi,
-        fact.result_abi,
-        fact.option_string_abi, fact.option_bool_abi,
+        fact.closed_call_abi, fact.runtime_abi,
         fact.logical_record,
         fact.referenced_enum,
         fact.payload_free_enum,

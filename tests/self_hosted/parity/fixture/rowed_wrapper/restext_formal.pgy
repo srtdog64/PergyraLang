@@ -1,0 +1,9 @@
+// prints t|bad
+func Make(x: Int) -> Result<String> { if x > 0 { return Ok("t"); } return Err("bad"); }
+func Show(o: Result<String>) -> Void {
+    match o {
+        case Ok(v): Log(v);
+        case Err(e): Log(e);
+    }
+}
+func Main() -> Void { Show(Make(1)); Show(Make(0)); }

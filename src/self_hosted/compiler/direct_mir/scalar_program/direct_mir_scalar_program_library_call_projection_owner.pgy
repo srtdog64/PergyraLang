@@ -1,10 +1,11 @@
 // C and LLVM text of an admitted runtime library call and the LLVM
 // declarations of the functions a program reaches.
 import "direct_mir_scalar_program_library_call_owner.pgy";
-import "direct_mir_scalar_program_c_option_string_owner.pgy";
-import "direct_mir_scalar_program_llvm_option_string_owner.pgy";
+import "direct_mir_scalar_program_tagged_wrapper_expression_owner.pgy";
 
-func DirectMirScalarProgramCLibraryCallValue(runtime_call_abi_id: Int, arguments: Array<String>) -> String {
+func DirectMirScalarProgramCLibraryCallValue(
+    ref enums: DirectMirScalarProgramReferencedEnumFact, runtime_call_abi_id: Int, arguments: Array<String>
+) -> String {
     let call: DirectMirScalarProgramLibraryCall = DirectMirScalarProgramLibraryCallForId(runtime_call_abi_id);
     if !call.valid || ArrayLength(arguments) != ArrayLength(call.parameter_types) { Die("direct MIR scalar C runtime library call is invalid"); }
     var invoked: String = call.symbol + "(";
@@ -16,10 +17,9 @@ func DirectMirScalarProgramCLibraryCallValue(runtime_call_abi_id: Int, arguments
     }
     invoked = invoked + ")";
     if call.return_type != CompilerAbiLayoutOptionStringTypeName() { return invoked; }
-    let some: Option<String> = DirectMirScalarProgramCOptionStringExpression(DirectMirScalarProgramExprSomeString(), "pgy_library_text");
-    let none: Option<String> = DirectMirScalarProgramCOptionStringExpression(DirectMirScalarProgramExprNoneString(), "");
-    if !IsSome(some) || !IsSome(none) { Die("direct MIR scalar C Option<String> library result is invalid"); }
-    return "({ char *pgy_library_text = " + invoked + "; pgy_library_text == NULL ? " + UnwrapOption(none) + " : " + UnwrapOption(some) + "; })";
+    return "({ char *pgy_library_text = " + invoked + "; pgy_library_text == NULL ? " +
+        DirectMirScalarProgramCTaggedWrapperValue(enums, call.return_type, 1, "") + " : " +
+        DirectMirScalarProgramCTaggedWrapperValue(enums, call.return_type, 0, "pgy_library_text") + "; })";
 }
 
 // An Int is an i64 in this emitter and an i32 in the library.
@@ -34,7 +34,7 @@ func DirectMirScalarProgramLlvmLibraryCallType(type_name: String) -> String {
 }
 
 func DirectMirScalarProgramLlvmLibraryCallInstructions(
-    runtime_call_abi_id: Int, result: String, ref arguments: Array<String>
+    ref enums: DirectMirScalarProgramReferencedEnumFact, runtime_call_abi_id: Int, result: String, ref arguments: Array<String>
 ) -> String {
     let call: DirectMirScalarProgramLibraryCall = DirectMirScalarProgramLibraryCallForId(runtime_call_abi_id);
     if !call.valid || ArrayLength(arguments) != ArrayLength(call.parameter_types) { Die("direct MIR scalar LLVM runtime library call is invalid"); }
@@ -53,12 +53,10 @@ func DirectMirScalarProgramLlvmLibraryCallInstructions(
     let invoked: String = "call " + DirectMirScalarProgramLlvmLibraryCallType(call.return_type) + " @" + call.symbol + "(" + StringJoin(operands, ", ") + ")\n";
     if call.return_type == CompilerAbiLayoutVoidTypeName() { return output + "  " + invoked; }
     if call.return_type == CompilerAbiLayoutOptionStringTypeName() {
-        let some: DirectMirScalarProgramLlvmStringExpression =
-            DirectMirScalarProgramLlvmOptionStringExpressionAt(DirectMirScalarProgramExprSomeString(), result + ".some", result + ".text");
-        let none: DirectMirScalarProgramLlvmStringExpression =
-            DirectMirScalarProgramLlvmOptionStringExpressionAt(DirectMirScalarProgramExprNoneString(), result + ".none", "");
-        let t: String = " " + DirectMirScalarProgramLlvmOptionStringTypeName() + " ";
-        return output + "  " + result + ".text = " + invoked + some.instructions + none.instructions + "  " + result +
+        let t: String = " " + DirectMirScalarProgramLlvmPayloadEnumTypeName(enums, call.return_type) + " ";
+        return output + "  " + result + ".text = " + invoked +
+            DirectMirScalarProgramLlvmTaggedWrapperValue(enums, call.return_type, 0, result + ".some", result + ".text") +
+            DirectMirScalarProgramLlvmTaggedWrapperValue(enums, call.return_type, 1, result + ".none", "") + "  " + result +
             ".absent = icmp eq ptr " + result + ".text, null\n  " + result + " = select i1 " + result + ".absent," + t + result +
             ".none," + t + result + ".some\n";
     }

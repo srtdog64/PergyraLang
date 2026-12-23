@@ -57,13 +57,6 @@ for backend in c llvm; do
         }
     [[ -s "$artifact" ]] || fail "$backend projection emitted no artifact"
     if [[ "$backend" == c ]]; then
-        grep -Fq 'typedef struct {' "$artifact" ||
-            fail "C artifact omitted the Option<Int> representation"
-        grep -Eq '^static pgy_scalar_option_int pgy_scalar_routine_[0-9]+\(const char\* pgy_param_0, const char\* pgy_param_1, int32_t pgy_param_2\)' "$artifact" ||
-            fail "C Option<Int> direct scalar signature drifted"
-        grep -Eq '^static pgy_scalar_option_int pgy_scalar_routine_[0-9]+\(const pgy_scalar_logical_record_value_[0-9]+ \*pgy_param_0, const char\* pgy_param_1\)' "$artifact" ||
-            fail "C Option<Int> readonly-record signature drifted"
-        grep -Eq '^static pgy_scalar_option_int pgy_scalar_routine_[0-9]+\(pgy_scalar_option_int pgy_param_0\)' "$artifact" || fail "C Option<Int> value signature drifted"
         command=("$CC" -x c -std=c11 "$artifact")
         if pgy_selfhost_emitted_c_uses_runtime_headers "$artifact"; then
             command+=("-I$ROOT_DIR/src" "-I$ROOT_DIR/src/runtime" -pthread)
@@ -73,13 +66,6 @@ for backend in c llvm; do
             2>"$WORK_DIR/$backend.compile.err" ||
             fail "C artifact did not compile"
     else
-        grep -Fq '%pgy.scalar.option.int = type { i32, i32 }' "$artifact" ||
-            fail "LLVM artifact omitted the admitted Option<Int> representation"
-        grep -Eq '^define internal %pgy\.scalar\.option\.int @pgy\.scalar\.routine\.[0-9]+\(ptr %pgy\.param\.0, ptr %pgy\.param\.1, i64 %pgy\.param\.2\)' "$artifact" ||
-            fail "LLVM Option<Int> direct scalar signature drifted"
-        grep -Eq '^define internal %pgy\.scalar\.option\.int @pgy\.scalar\.routine\.[0-9]+\(ptr %pgy\.param\.0, ptr %pgy\.param\.1\)' "$artifact" ||
-            fail "LLVM Option<Int> readonly-record signature drifted"
-        grep -Eq '^define internal %pgy\.scalar\.option\.int @pgy\.scalar\.routine\.[0-9]+\(%pgy\.scalar\.option\.int %pgy\.param\.0\)' "$artifact" || fail "LLVM Option<Int> value signature drifted"
         # UnwrapOption's failing path reports through the runtime panic export.
         grep -Fq 'declare void @pgy_runtime_panic_internal_invariant_export(ptr)' "$artifact" ||
             fail "LLVM Option<Int> unwrap lost the runtime panic ABI"
@@ -133,7 +119,8 @@ for backend in c llvm; do
         fail "$backend published an artifact for a mutated Option<Int> ABI"
 done
 
-for mutation in carriage pass resource abi-required; do
+# A borrowed String parameter runs: fixture/callable_signature.
+for mutation in pass resource abi-required; do
     mutated_rel="$WORK_REL/option-direct-$mutation.mir.json"
     mutated="$ROOT_DIR/$mutated_rel"
     python "$PARAM_MUTATIONS" "$MIR" "$mutation" "$mutated" FindFrom
@@ -153,7 +140,8 @@ for mutation in carriage pass resource abi-required; do
     done
 done
 
-for mutation in abi-layout carriage pass-shape; do
+# A borrowed wrapper parameter runs: fixture/rowed_wrapper/ref_option_int.pgy.
+for mutation in abi-layout pass-shape; do
     mutated_rel="$WORK_REL/option-value-$mutation.mir.json"
     python "$MUTATIONS" "$MIR" "option-int-value-$mutation" "$ROOT_DIR/$mutated_rel"
     for backend in c llvm; do

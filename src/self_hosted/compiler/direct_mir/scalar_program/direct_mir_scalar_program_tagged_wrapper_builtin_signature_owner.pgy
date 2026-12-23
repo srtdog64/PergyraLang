@@ -22,6 +22,17 @@ func DirectMirScalarProgramTaggedWrapperExpressionKind(name: String) -> Int {
     return DirectMirScalarProgramExprTaggedVariantPayload();
 }
 
+// The registry row of a wrapper builtin and the kind of its node; empty for
+// another name.
+func DirectMirScalarProgramTaggedWrapperSignatureExpected(name: String) -> Array<String> {
+    if DirectMirScalarProgramTaggedWrapperVariantName(name) == "" { return []; }
+    let kind: String = ToString(DirectMirScalarProgramTaggedWrapperExpressionKind(name));
+    if name == "None" { return ["Option<Unknown>", "none", kind]; }
+    if name == "IsSome" || name == "IsOk" || name == "IsErr" { return ["Bool", "Unknown", kind]; }
+    if name == "UnwrapOr" { return ["Unknown", "Unknown|Unknown", kind]; }
+    return ["Unknown", "Unknown", kind];
+}
+
 // The variant ordinal a normalized builtin call names, or -1 when its kind
 // carries none. The wrapper's own row checks it.
 func DirectMirScalarProgramTaggedWrapperOrdinal(kind: Int, name: String) -> Int {
@@ -29,8 +40,8 @@ func DirectMirScalarProgramTaggedWrapperOrdinal(kind: Int, name: String) -> Int 
         kind != DirectMirScalarProgramExprTaggedVariantTest() &&
         kind != DirectMirScalarProgramExprTaggedVariantPayload() { return -1; }
     let variant: String = DirectMirScalarProgramTaggedWrapperVariantName(name);
-    if variant == "None" || variant == "Ok" { return 0; }
-    if variant == "Some" || variant == "Err" { return 1; }
+    if variant == "Some" || variant == "Ok" { return 0; }
+    if variant == "None" || variant == "Err" { return 1; }
     return -1;
 }
 

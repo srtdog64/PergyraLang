@@ -1,0 +1,12 @@
+// prints t1|none|t5|t5
+// leaves 6/2
+func Make(k: Int) -> Option<String> { if k > 0 { return Some("t" + ToString(k)); } return None(); }
+func Name(k: Int) -> String {
+    let made: Option<String> = Make(k);
+    match made {
+        case Some(v): return v;
+        case None: return "none";
+    }
+    return "end";
+}
+func Main() -> Void { Log(Name(1)); Log(Name(0)); let kept: String = Name(5); Log(kept); Log(kept); }

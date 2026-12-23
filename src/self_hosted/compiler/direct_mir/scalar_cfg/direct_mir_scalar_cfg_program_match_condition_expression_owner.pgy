@@ -1,4 +1,4 @@
-// Match-condition admission carries the reached Option ABI into one CFG branch.
+// Match-condition admission of one CFG branch.
 
 import "direct_mir_scalar_cfg_program_instruction_expression_core_owner.pgy";
 
@@ -19,17 +19,16 @@ func DirectMirScalarCfgProgramAppendMatchConditionExpression(
     caller_ordinal: Int,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
-    ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
-    ref option_int_abi: DirectMirOptionMatchAbiFact
+    ref referenced_enum: DirectMirScalarProgramReferencedEnumFact
 ) -> Option<Int> {
     var use_offset: Int = 0;
-    return DirectMirScalarCfgProgramAppendTypedExpressionFieldWithOptionIntMatch(
+    return DirectMirScalarCfgProgramAppendTypedExpressionCore(
         expressions, failure, instruction, uses, index, global_row,
         local_instruction, locals, types, wire, local_offset,
         parameter_types, signature, callables, routine_instances,
         caller_ordinal,
         logical_record,
-        payload_free_enum, referenced_enum, option_int_abi,
+        payload_free_enum, referenced_enum,
         "expr0_graph", use_offset, true,
         CompilerAbiLayoutBoolTypeName(), -1, false);
 }

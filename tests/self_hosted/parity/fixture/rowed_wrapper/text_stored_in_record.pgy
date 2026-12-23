@@ -1,0 +1,13 @@
+// prints t8|8|none
+// leaves 3/1
+func Make(k: Int) -> Option<String> { if k > 0 { return Some("t" + ToString(k)); } return None(); }
+struct Row { name: String; id: Int; }
+func Build(k: Int) -> Row {
+    var row: Row = Row("empty", 0);
+    match Make(k) {
+        case Some(v): row = Row(v, k);
+        case None: row = Row("none", 0 - 1);
+    }
+    return row;
+}
+func Main() -> Void { let a: Row = Build(8); Log(a.name); Log(a.id); Log(Build(0).name); }

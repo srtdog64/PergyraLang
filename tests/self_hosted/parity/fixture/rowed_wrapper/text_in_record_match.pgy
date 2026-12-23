@@ -1,0 +1,15 @@
+// prints t71|t71|none2
+// leaves 3/1
+func Make(k: Int) -> Option<String> { if k > 0 { return Some("t" + ToString(k)); } return None(); }
+struct Row { name: Option<String>; id: Int; }
+func Show(row: Row) -> String {
+    match row.name {
+        case Some(v): return v + ToString(row.id);
+        case None: return "none" + ToString(row.id);
+    }
+    return "end";
+}
+func Main() -> Void {
+    let one: Row = Row(Make(7), 1);
+    Log(Show(one)); Log(Show(one)); Log(Show(Row(None(), 2)));
+}

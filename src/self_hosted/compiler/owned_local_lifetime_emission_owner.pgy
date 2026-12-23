@@ -183,9 +183,9 @@ func DirectMirOwnedLocalLlvmRelease(ref plan: DirectMirScalarCfgGraphPlan,
         while ordinal < plan.program.referenced_enum.variant_counts[enum_row] {
             let variant: Int =
                 plan.program.referenced_enum.variant_starts[enum_row] + ordinal;
+            let slot: Int = DirectMirScalarProgramLlvmPayloadEnumSlot(plan.program.referenced_enum, enum_row, ordinal);
             let variant_type: String =
-                DirectMirScalarProgramLlvmPayloadEnumVariantTypeName(
-                    enum_row, ordinal);
+                DirectMirScalarProgramLlvmPayloadEnumVariantTypeName(enum_row, slot);
             let variant_prefix: String =
                 prefix + ".variant." + ToString(ordinal);
             let variant_label: String = label_prefix +
@@ -205,7 +205,7 @@ func DirectMirOwnedLocalLlvmRelease(ref plan: DirectMirScalarCfgGraphPlan,
                     output = output + "  " + field_prefix +
                         ".variant.address = getelementptr inbounds " +
                         enum_type + ", ptr " + address + ", i32 0, i32 " +
-                        ToString(ordinal + 1) + "\n";
+                        ToString(slot + 1) + "\n";
                     output = output + "  " + field_prefix +
                         ".address = getelementptr inbounds " + variant_type +
                         ", ptr " + field_prefix +

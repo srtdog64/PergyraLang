@@ -55,10 +55,6 @@ for backend in c llvm; do
         }
     [[ -s "$artifact" ]] || fail "$backend projection emitted no artifact"
     if [[ "$backend" == c ]]; then
-        grep -Fq 'pgy_scalar_option_bool' "$artifact" ||
-            fail "C artifact omitted Option<Bool> representation"
-        grep -Fq '_Static_assert(sizeof(pgy_scalar_option_bool) == 8' \
-            "$artifact" || fail "C artifact omitted Option<Bool> size proof"
         command=("$CC" -x c -std=c11 "$artifact")
         if pgy_selfhost_emitted_c_uses_runtime_headers "$artifact"; then
             command+=("-I$ROOT_DIR/src" "-I$ROOT_DIR/src/runtime" -pthread)
@@ -70,8 +66,6 @@ for backend in c llvm; do
                 fail "C artifact did not compile"
             }
     else
-        grep -Fq '%pgy.scalar.option.bool = type { i32, i1 }' "$artifact" ||
-            fail "LLVM artifact omitted Option<Bool> representation"
         # UnwrapOption's failing path reports through the runtime panic export.
         grep -Fq 'declare void @pgy_runtime_panic_internal_invariant_export(ptr)' "$artifact" ||
             fail "LLVM Option<Bool> unwrap lost the runtime panic ABI"

@@ -48,8 +48,6 @@ func DirectMirScalarCfgIntentAppendRoutine(
     expressions: DirectMirScalarProgramExpressionSet, ranges: DirectMirScalarCfgRangeFactSet,
     deferred: DirectMirScalarCfgDeferredOperationSet,
     collection_ownership: DirectMirScalarProgramCollectionOwnershipTransitionFact,
-    option_int_abi: DirectMirOptionMatchAbiFact, option_string_abi: DirectMirOptionMatchAbiFact,
-    option_bool_abi: DirectMirOptionMatchAbiFact, result_abi: DirectMirScalarResultAbiSet,
     ref records: DirectMirScalarProgramLogicalRecordFact,
     ref enums: DirectMirScalarProgramReferencedEnumFact,
     inout refusal: String
@@ -164,8 +162,7 @@ func DirectMirScalarCfgIntentAppendRoutine(
     }
     if refusal != "" {
         return DirectMirScalarCfgProgramRoutineAdmission(
-            false, storage, expressions, option_int_abi, result_abi,
-            option_string_abi, option_bool_abi, ranges, deferred, collection_ownership);
+            false, storage, expressions, ranges, deferred, collection_ownership);
     }
 
     var values: DirectMirScalarCfgProgramValueStorage = storage.values;
@@ -296,8 +293,7 @@ func DirectMirScalarCfgIntentAppendRoutine(
     let expression_result: DirectMirScalarProgramExpressionSet =
         DirectMirScalarCfgIntentAppendGraphs(expressions, graphs);
     return DirectMirScalarCfgProgramRoutineAdmission(
-        true, appended, expression_result, option_int_abi, result_abi,
-        option_string_abi, option_bool_abi, ranges, deferred, collection_ownership);
+        true, appended, expression_result, ranges, deferred, collection_ownership);
 }
 
 func DirectMirScalarCfgIntentOperationReady(

@@ -9,7 +9,6 @@
 // so its unwrapped payload leaves the routine as the callee produced it.
 // Record fields: direct_mir_scalar_program_string_result_field_path_owner.pgy.
 import "direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
-import "direct_mir_scalar_program_option_string_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_string_result_field_step_owner.pgy";
 
 // A String result, or the payload of an Option<String> result: the walk
@@ -123,11 +122,11 @@ func DirectMirScalarProgramStringReturnLeaves(
             let input: Int = plan.program.expressions.node_lefts[current];
             var input_mark: Int = -1;
             if !payload && kind == DirectMirScalarProgramExprToStringString() { input_mark = 1; }
-            if !payload && kind == DirectMirScalarProgramExprUnwrapOptionString() { input_mark = mark + 2; }
-            if payload && kind == DirectMirScalarProgramExprSomeString() { input_mark = mark - 2; }
+            if !payload && DirectMirScalarProgramOptionTextTaken(plan.program.expressions, current) { input_mark = mark + 2; }
+            if payload && DirectMirScalarProgramOptionTextBuilt(plan.program.expressions, current) { input_mark = mark - 2; }
             leaf = current;
             if payload && kind != DirectMirScalarProgramExprDirectCall() { leaf = -1; }
-            if payload && kind == DirectMirScalarProgramExprNoneString() { follow = true; }
+            if payload && DirectMirScalarProgramOptionTextAbsent(plan.program.expressions, current) { follow = true; }
             if (field || (!payload && kind == DirectMirScalarProgramExprLogicalRecordMember())) &&
                 kind != DirectMirScalarProgramExprLocal() {
                 leaf = DirectMirScalarProgramStringFieldStep(plan, current, mark, at, before, work, kept);

@@ -1,0 +1,7 @@
+// prints 2.500000|none|true
+func Half(x: Float) -> Option<Float> { if x > 1.0 { return Some(x / 2.0); } return None(); }
+func Main() -> Void {
+    match Half(5.0) { case Some(v): Log(v); case None: Log("none"); }
+    match Half(0.5) { case Some(v): Log(v); case None: Log("none"); }
+    Log(IsSome(Half(3.0)));
+}

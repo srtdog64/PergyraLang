@@ -1,0 +1,3 @@
+// prints true|false
+func Has<T>(ref o: Option<T>) -> Bool { return IsSome(o); }
+func Main() -> Void { let a: Option<Int> = Some(1); let b: Option<String> = None(); Log(Has(a)); Log(Has(b)); }

@@ -1,0 +1,5 @@
+// prints t3|t3|bad0
+// leaves 8/2
+func Try(k: Int) -> Result<String> { if k > 0 { return Ok("t" + ToString(k)); } return Err("bad" + ToString(k)); }
+class Holder { let held: Result<String>; let id: Int; func Show(self) -> String { match self.held { case Ok(v): return v; case Err(e): return e; } return "end"; } }
+func Main() -> Void { let a: Holder = Holder(Try(3), 1); Log(a.Show()); Log(a.Show()); let b: Holder = Holder(Try(0), 2); Log(b.Show()); }

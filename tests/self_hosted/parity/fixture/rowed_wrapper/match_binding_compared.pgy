@@ -1,0 +1,12 @@
+// prints 11
+// leaves 9/3
+func Make(k: Int) -> Option<String> { if k > 0 { return Some("t" + ToString(k)); } return None(); }
+func Main() -> Void {
+    let want: String = "t" + ToString(2);
+    var k: Int = 0; var hits: Int = 0;
+    while k < 4 {
+        match Make(k) { case Some(v): if v == want { hits = hits + 1; } case None: hits = hits + 10; }
+        k = k + 1;
+    }
+    Log(hits);
+}

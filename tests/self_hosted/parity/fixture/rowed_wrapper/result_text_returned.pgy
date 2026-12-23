@@ -1,0 +1,12 @@
+// prints t1|bad0
+// leaves 8/2
+func Try(k: Int) -> Result<String> { if k > 0 { return Ok("t" + ToString(k)); } return Err("bad" + ToString(k)); }
+func Say(k: Int) -> String {
+    let made: Result<String> = Try(k);
+    match made {
+        case Ok(v): return v;
+        case Err(e): return e;
+    }
+    return "end";
+}
+func Main() -> Void { Log(Say(1)); Log(Say(0)); }

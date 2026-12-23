@@ -1185,16 +1185,15 @@ otherwise ready.
 
 `Option<Int>` is the first non-scalar return family admitted by the arbitrary
 routine inventory. Surface spelling is not a representation fact. The program
-path captures one required MIR ABI row into
-`DirectMirOptionMatchAbiFact`, verifies every reached instruction agrees with
-that layout identity, and carries the receipt inside the existing GraphPlan
-extension. The C and LLVM emitters consume target projections of the same tag,
-value, print-type, field-index, and discriminant facts.
+path verifies that every reached parameter and instruction carries the
+canonical MIR ABI row of its type. The referenced-enum fact owns one tagged row
+per wrapper, and the C and LLVM emitters declare it at the places of that ABI
+row.
 
 ```text
 objective: carry Option<Int> returns and nested calls through any admitted routine inventory
 priority: persisted ABI identity -> typed expression/call readiness -> C/LLVM parity
-fact owner: required MIR ABI row projected as DirectMirOptionMatchAbiFact
+fact owner: required MIR ABI row, checked by the wrapper ABI receipt owner
 last consumer: GraphPlan C/LLVM signatures, expression writers, and program preambles
 forbidden fallback: type-name-only {tag,value} invention, copied offsets/tags,
                     routine-count route, source rescan, native backend retry
@@ -2194,7 +2193,7 @@ factoring parameter roles, not by adding an Option-shaped hierarchy.
 ```text
 objective: compose the existing Option<Int> return ABI with direct scalar parameter roles
 priority: Option ABI identity -> value/none/direct/no-ABI parameters -> final signature -> C/LLVM parity
-fact owner: DirectMirRoutineSignatureFact; DirectMirOptionMatchAbiFact owns the return layout
+fact owner: DirectMirRoutineSignatureFact; the required MIR ABI row owns the return layout
 last consumer: final callable signature and the existing C/LLVM signature/Option emitters
 forbidden fallback: routine/name/arity branch, Option-as-scalar classification,
                     duplicated parameter loop, backend MIR reread
@@ -2257,7 +2256,7 @@ an aggregate lifecycle.
 objective: scalar or Option<Int> return over one-or-more logical-record inputs and direct scalars
 priority: declaration identity -> existing record/direct-scalar roles -> positive record cardinality -> Option ABI
 fact owner: DirectMirRoutineSignatureFact and DirectMirScalarProgramLogicalRecordFact;
-            DirectMirOptionMatchAbiFact remains the Option return layout owner
+            the required MIR ABI row remains the Option return layout owner
 last consumer: final callable signature and existing C/LLVM record/Option emitters
 forbidden fallback: routine/record name, exact arity/ordinal, duplicated carriage policy,
                     physical record ABI, Option-as-scalar, backend MIR reread

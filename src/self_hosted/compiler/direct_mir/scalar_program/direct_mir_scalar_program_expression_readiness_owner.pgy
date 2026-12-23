@@ -13,10 +13,6 @@ import "direct_mir_scalar_program_case_math_expression_readiness_owner.pgy";
 import "direct_mir_scalar_program_callable_parameter_call_readiness_owner.pgy";
 import "direct_mir_scalar_program_string_search_expression_readiness_owner.pgy";
 import "direct_mir_scalar_program_string_transform_expression_readiness_owner.pgy";
-import "direct_mir_scalar_program_option_int_expression_family_readiness_owner.pgy";
-import "direct_mir_scalar_program_option_string_expression_readiness_owner.pgy";
-import "direct_mir_scalar_program_option_bool_expression_readiness_owner.pgy";
-import "direct_mir_scalar_program_result_int_expression_readiness_owner.pgy";
 import "direct_mir_scalar_program_to_string_expression_readiness_owner.pgy";
 import "direct_mir_scalar_program_logical_record_option_expression_readiness_owner.pgy";
 import "direct_mir_scalar_program_logical_record_expression_readiness_owner.pgy";
@@ -34,7 +30,6 @@ import "direct_mir_scalar_program_slice_expression_readiness_owner.pgy";
 import "direct_mir_scalar_program_floating_expression_owner.pgy";
 import "direct_mir_scalar_program_lane_site_owner.pgy";
 import "direct_mir_scalar_program_option_logical_record_match_kind_owner.pgy";
-import "direct_mir_scalar_program_coalesce_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_resource_slot_expression_owner.pgy";
 import "direct_mir_scalar_program_floating_cast_owner.pgy";
 import "direct_mir_scalar_program_floating_math_owner.pgy";
@@ -83,13 +78,8 @@ func DirectMirScalarProgramExpressionNodeReady(
     if IsSome(enum_ready) { return UnwrapOption(enum_ready); }
     let payload_enum_ready: Option<Bool> = DirectMirScalarProgramPayloadEnumExpressionNodeReady(facts, node);
     if IsSome(payload_enum_ready) { return UnwrapOption(payload_enum_ready); }
-    let option_ready: Option<Bool> = DirectMirScalarProgramOptionIntExpressionFamilyNodeReady(facts, node);
-    if IsSome(option_ready) { return UnwrapOption(option_ready); }
-    let coalesce_ready: Option<Bool> = DirectMirScalarProgramCoalesceNodeReady(facts, node); if IsSome(coalesce_ready) { return UnwrapOption(coalesce_ready); }
     let record_match_ready: Option<Bool> = DirectMirScalarProgramOptionLogicalRecordMatchNodeReady(facts, node);
     if IsSome(record_match_ready) { return UnwrapOption(record_match_ready); }
-    let result_ready: Option<Bool> = DirectMirScalarProgramResultIntExpressionNodeReady(facts, node);
-    if IsSome(result_ready) { return UnwrapOption(result_ready); }
     if member != -1 { return false; }
     let cast_ready: Option<Bool> = DirectMirScalarProgramNumericCastExpressionNodeReady(facts, node); if IsSome(cast_ready) { return UnwrapOption(cast_ready); }
     let comparison_ready: Option<Bool> = DirectMirScalarProgramComparisonExpressionNodeReady(facts, node); if IsSome(comparison_ready) { return UnwrapOption(comparison_ready); }
@@ -107,11 +97,6 @@ func DirectMirScalarProgramExpressionNodeReady(
     let transform_ready: Option<Bool> =
         DirectMirScalarProgramStringTransformExpressionNodeReady(facts, node);
     if IsSome(transform_ready) { return UnwrapOption(transform_ready); }
-    let option_string_ready: Option<Bool> = DirectMirScalarProgramOptionStringExpressionNodeReady(facts, node);
-    if IsSome(option_string_ready) { return UnwrapOption(option_string_ready); }
-    let option_bool_ready: Option<Bool> =
-        DirectMirScalarProgramOptionBoolExpressionNodeReady(facts, node);
-    if IsSome(option_bool_ready) { return UnwrapOption(option_bool_ready); }
     let record_option_ready: Option<Bool> = DirectMirScalarProgramLogicalRecordOptionExpressionNodeReady(facts, node);
     if IsSome(record_option_ready) { return UnwrapOption(record_option_ready); }
     if kind == DirectMirScalarProgramExprLocal() {

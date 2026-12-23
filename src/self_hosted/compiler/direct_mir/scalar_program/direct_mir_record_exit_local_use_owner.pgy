@@ -27,7 +27,7 @@ func DirectMirRecordVariantExactSomeReturn(
     let root: Int = plan.program.expressions.graph_roots[graph];
     if first < 0 || root < 2 || root >= ArrayLength(plan.program.expressions.node_kinds) ||
         plan.program.expressions.graph_counts[graph] != 3 || root != first + 2 ||
-        plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprSomeString() { return false; }
+        !DirectMirScalarProgramOptionTextBuilt(plan.program.expressions, root) { return false; }
     let member: Int = plan.program.expressions.node_lefts[root];
     if member != first + 1 ||
         plan.program.expressions.node_kinds[member] != DirectMirScalarProgramExprLogicalRecordMember() ||

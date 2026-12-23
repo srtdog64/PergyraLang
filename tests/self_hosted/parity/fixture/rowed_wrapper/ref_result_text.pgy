@@ -1,0 +1,5 @@
+// prints 3|-4|3
+// leaves 9/2
+func Show(ref r: Result<String>) -> Int { match r { case Ok(v): return StringLength(v); case Err(e): return 0 - StringLength(e); } return 0; }
+func Check(k: Int) -> Result<String> { if k > 1 { return Ok("ok" + ToString(k)); } return Err("low" + ToString(k)); }
+func Main() -> Void { let a: Result<String> = Check(5); let b: Result<String> = Check(0); Log(Show(a)); Log(Show(b)); Log(Show(a)); }

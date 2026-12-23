@@ -1,0 +1,5 @@
+// prints t4|t4|none
+// leaves 3/1
+func Make(k: Int) -> Option<String> { if k > 0 { return Some("t" + ToString(k)); } return None(); }
+func Show(ref o: Option<String>) -> String { if IsSome(o) { return Concat("", UnwrapOption(o)); } return "none"; }
+func Main() -> Void { let a: Option<String> = Make(4); Log(Show(a)); Log(Show(a)); let b: Option<String> = Make(0); Log(Show(b)); }

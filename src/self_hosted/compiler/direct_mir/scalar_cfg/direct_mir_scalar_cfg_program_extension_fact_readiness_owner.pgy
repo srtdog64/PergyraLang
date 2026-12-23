@@ -5,7 +5,6 @@ import "../scalar_program/direct_mir_scalar_program_array_string_boundary_admiss
 import "../scalar_program/direct_mir_scalar_program_payload_free_enum_expression_readiness_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_logical_record_enum_join_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_owned_array_string_move_query_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_logical_record_option_int_abi_owner.pgy";
 
 func DirectMirScalarCfgProgramOperationTargetPathsReady(
     ref rows: DirectMirScalarCfgProgramOperationTargetPaths,
@@ -49,18 +48,8 @@ func DirectMirScalarCfgProgramExtensionFactReadinessCode(ref fact: DirectMirScal
                 fact.closed_call_abi) &&
             DirectMirScalarProgramRuntimeAbiFactCanonicalEmpty(
                 fact.runtime_abi) &&
-            DirectMirScalarProgramOptionIntAbiReadyForExpressions(
-                fact.option_int_abi, fact.expressions) &&
-            DirectMirScalarResultAbiSetReadyForExpressions(
-                fact.result_abi, fact.expressions) &&
-            DirectMirScalarProgramOptionStringAbiReadyForExpressions(
-                fact.option_string_abi, fact.expressions) &&
-            DirectMirScalarProgramOptionBoolAbiReadyForExpressions(
-                fact.option_bool_abi, fact.expressions) &&
             DirectMirScalarProgramLogicalRecordReadyForExpressions(
                 fact.logical_record, fact.expressions) &&
-            DirectMirScalarProgramLogicalRecordOptionIntAbiReady(
-                fact.logical_record, fact.option_int_abi) &&
             DirectMirScalarProgramReferencedEnumReadyForExpressions(
                 fact.referenced_enum, fact.expressions) &&
             DirectMirScalarProgramPayloadFreeEnumReadyForExpressions(
@@ -120,18 +109,8 @@ func DirectMirScalarCfgProgramExtensionFactReadinessCode(ref fact: DirectMirScal
             ArrayLength(fact.operation_expression_rows)) { return 22; }
     if !DirectMirScalarProgramRuntimeAbiFactReadyForExpressions(
             fact.runtime_abi, fact.expressions) { return 6; }
-    if !DirectMirScalarProgramOptionIntAbiReadyForExpressions(
-            fact.option_int_abi, fact.expressions) { return 7; }
-    if !DirectMirScalarResultAbiSetReadyForExpressions(
-            fact.result_abi, fact.expressions) { return 8; }
-    if !DirectMirScalarProgramOptionStringAbiReadyForExpressions(
-            fact.option_string_abi, fact.expressions) { return 9; }
-    if !DirectMirScalarProgramOptionBoolAbiReadyForExpressions(
-            fact.option_bool_abi, fact.expressions) { return 10; }
     if !DirectMirScalarProgramLogicalRecordReadyForExpressions(
             fact.logical_record, fact.expressions) { return 12; }
-    if !DirectMirScalarProgramLogicalRecordOptionIntAbiReady(
-            fact.logical_record, fact.option_int_abi) { return 20; }
     if !DirectMirScalarProgramReferencedEnumReadyForExpressions(
             fact.referenced_enum, fact.expressions) ||
         !DirectMirScalarProgramReferencedEnumPayloadFreeProjectionReady(

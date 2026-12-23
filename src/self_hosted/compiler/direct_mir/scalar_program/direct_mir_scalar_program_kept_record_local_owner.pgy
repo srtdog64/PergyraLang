@@ -115,7 +115,7 @@ func DirectMirScalarProgramKeptUseKeeps(
     }
     if child_type == CompilerAbiLayoutStringTypeName() {
         if DirectMirScalarProgramKeptStringObserved(kind) { return true; }
-        return returned && (kind == DirectMirScalarProgramExprSomeString() ||
+        return returned && (DirectMirScalarProgramOptionTextBuilt(plan.program.expressions, parent) ||
             kind == DirectMirScalarProgramExprLogicalRecordConstructor());
     }
     if child_type == CompilerAbiLayoutArrayStringTypeName() {

@@ -1,0 +1,13 @@
+// prints t2|t2
+// leaves 3/1
+func Make(k: Int) -> Option<String> { if k > 0 { return Some("t" + ToString(k)); } return None(); }
+func Main() -> Void {
+    var name: String = "start";
+    let made: Option<String> = Make(2);
+    match made {
+        case Some(v): name = v;
+        case None: name = "none";
+    }
+    Log(name);
+    Log(UnwrapOption(made));
+}

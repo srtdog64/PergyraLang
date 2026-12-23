@@ -71,16 +71,12 @@ for backend in c llvm; do
         2>"$WORK_DIR/$backend.err" || fail "$backend projection failed"
     [[ -s "$artifact" ]] || fail "$backend projection emitted no artifact"
     if [[ "$backend" == c ]]; then
-        grep -Eq 'typedef struct (pgy_scalar_logical_record_value_[0-9]+) \{ bool field_0; pgy_scalar_option_int field_1; \} \1;' "$artifact" ||
-            fail "C artifact omitted the owner-projected Option field"
         command=("$CC" -x c -std=c11 "$artifact")
         if pgy_selfhost_emitted_c_uses_runtime_headers "$artifact"; then
             command+=("-I$ROOT_DIR/src" "-I$ROOT_DIR/src/runtime" -pthread)
         fi
         command+=(-lm -o "$bin")
     else
-        grep -Eq '%pgy\.scalar\.logical\.record\.value\.[0-9]+ = type \{ i1, %pgy\.scalar\.option\.int \}' "$artifact" ||
-            fail "LLVM artifact omitted the owner-projected Option field"
         command=("$CLANG" -x ir "$artifact" -o "$bin")
     fi
     "${command[@]}" >"$WORK_DIR/$backend.compile.out" \
@@ -90,21 +86,17 @@ for backend in c llvm; do
         fail "$backend runtime output drifted"
 done
 
-sed 's/Option<Int>/Option<Long>/' "$ROOT_DIR/$SOURCE_REL" \
-    >"$WORK_DIR/option-long.pgy"
-negative_rel="$WORK_REL/option-long.mir.json"
-(cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified \
-    "$WORK_REL/option-long.pgy" -o "$negative_rel") \
-    >"$WORK_DIR/negative.producer.out" 2>"$WORK_DIR/negative.producer.err" ||
-    fail "Option<Long> negative MIR production failed"
+# A field whose payload type the MIR does not declare.
+negative_rel="$WORK_REL/option-missing.mir.json"
+sed 's/"Option<Int>"/"Option<MissingType>"/g' "$ROOT_DIR/$MIR_REL" >"$ROOT_DIR/$negative_rel"
 for backend in c llvm; do
-    output_rel="$WORK_REL/option-long.$backend"
+    output_rel="$WORK_REL/option-missing.$backend"
     output="$ROOT_DIR/$output_rel"
     rm -f "$output"
     if (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" \
         "$negative_rel" -o "$output_rel") >"$WORK_DIR/negative.$backend.out" \
         2>"$WORK_DIR/negative.$backend.err"; then
-        fail "$backend accepted an unowned Option<Long> record field"
+        fail "$backend accepted a record field of an undeclared payload"
     fi
     [[ ! -e "$output" ]] || fail "$backend published the negative artifact"
     grep -Fq 'owner=callable-route-envelope stage=return-type' \
@@ -112,4 +104,4 @@ for backend in c llvm; do
         fail "$backend discarded the exact rejection boundary"
 done
 
-echo "[$LABEL] source-C + direct C/LLVM exact 11; Option<Long> negative: PASS"
+echo "[$LABEL] source-C + direct C/LLVM exact 11; undeclared payload negative: PASS"

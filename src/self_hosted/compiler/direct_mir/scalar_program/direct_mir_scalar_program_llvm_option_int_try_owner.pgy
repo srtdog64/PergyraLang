@@ -3,7 +3,7 @@
 import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_region_scope_owner.pgy";
 import "direct_mir_scalar_program_llvm_expression_owner.pgy";
-import "direct_mir_scalar_program_llvm_option_int_owner.pgy";
+import "direct_mir_scalar_program_tagged_wrapper_expression_owner.pgy";
 import "direct_mir_scalar_program_option_int_try_admission_owner.pgy";
 
 func DirectMirScalarProgramLlvmOptionIntTryDefinition(
@@ -35,36 +35,30 @@ func DirectMirScalarProgramLlvmOptionIntTryDefinition(
     let present_name: String = Concat("%pgy.try.present.", suffix);
     let none_name: String = Concat("%pgy.try.none.value.", suffix);
     let payload_name: String = Concat("%pgy.try.payload.", suffix);
-    let present: DirectMirScalarProgramLlvmStringExpression =
-        DirectMirScalarProgramLlvmOptionIntExpressionAt(
-            DirectMirScalarProgramExprIsSomeInt(), present_name, operand.value);
-    let absent: DirectMirScalarProgramLlvmStringExpression =
-        DirectMirScalarProgramLlvmOptionIntExpressionAt(
-            DirectMirScalarProgramExprNoneInt(), none_name, "");
-    let payload: DirectMirScalarProgramLlvmStringExpression =
-        DirectMirScalarProgramLlvmOptionIntExpressionAt(
-            DirectMirScalarProgramExprUnwrapOptionInt(), payload_name,
-            operand.value);
-    if !present.matched || !absent.matched || !payload.matched {
-        Die("direct MIR scalar LLVM Option<Int> try ABI projection is missing");
-    }
-    var output: String = Concat(operand.instructions, present.instructions);
+    let wrapper: String = CompilerAbiLayoutOptionIntTypeName();
+    let row: Int = DirectMirScalarProgramReferencedEnumRow(plan.program.referenced_enum, wrapper);
+    if row < 0 { Die("direct MIR scalar LLVM Option<Int> try type is missing"); }
+    let wrapper_type: String = DirectMirScalarProgramLlvmPayloadEnumTypeNameAt(row);
+    var output: String = operand.instructions + "  " + present_name + ".tag = extractvalue " + wrapper_type + " " + operand.value +
+        ", 0\n  " + present_name + " = icmp eq i32 " + present_name + ".tag, 0\n";
     output = Concat(output, "  br i1 ");
-    output = Concat(output, present.value);
+    output = Concat(output, present_name);
     output = Concat(output, ", label %pgy.try.some.");
     output = Concat(output, suffix);
     output = Concat(output, ", label %pgy.try.none.");
     output = Concat(output, Concat(suffix, "\n"));
     output = Concat(output, Concat("pgy.try.none.", Concat(suffix, ":\n")));
-    output = Concat(output, absent.instructions);
+    output = output + DirectMirScalarProgramLlvmTaggedWrapperValue(plan.program.referenced_enum, wrapper, 1, none_name, "");
     // The early return is a routine exit: it frees the routine region.
     output = Concat(output, Concat(DirectMirScalarCfgRegionExitCleanup(plan, routine, true), "  ret "));
-    output = Concat(output, DirectMirScalarProgramLlvmOptionIntTypeName());
-    output = Concat(output, Concat(" ", Concat(absent.value, "\n")));
+    output = Concat(output, wrapper_type);
+    output = Concat(output, Concat(" ", Concat(none_name, "\n")));
     output = Concat(output, Concat("pgy.try.some.", Concat(suffix, ":\n")));
-    output = Concat(output, payload.instructions);
+    output = output + "  " + payload_name + ".variant = extractvalue " + wrapper_type + " " + operand.value + ", 1\n" +
+        DirectMirScalarProgramLlvmPayloadRead(payload_name, DirectMirScalarProgramLlvmPayloadEnumVariantTypeName(row, 0),
+            payload_name + ".variant", 0, true);
     output = Concat(output, "  store i64 ");
-    output = Concat(output, payload.value);
+    output = Concat(output, payload_name);
     output = Concat(output, ", ptr %pgy.local.");
     output = Concat(output, ToString(plan.value_local_rows[result]));
     output = Concat(output, ", align 8\n");

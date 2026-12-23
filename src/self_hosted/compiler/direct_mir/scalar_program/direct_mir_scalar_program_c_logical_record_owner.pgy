@@ -1,7 +1,6 @@
 // C representation and expression projection for logical record identities.
 import "direct_mir_scalar_program_logical_record_target_owner.pgy";
 import "direct_mir_scalar_program_logical_record_enum_join_owner.pgy";
-import "direct_mir_scalar_program_c_option_int_owner.pgy";
 import "direct_mir_scalar_program_payload_enum_type_name_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_target_owner.pgy";
 import "../../../codegen/runtime_abi/hashmap_runtime_owner.pgy";
@@ -22,7 +21,6 @@ func DirectMirScalarProgramCLogicalRecordFieldType(
     if type_name == CompilerAbiLayoutFloatTypeName() { return CompilerAbiLayoutFloatCValueType(); }
     if type_name == CompilerAbiLayoutDoubleTypeName() { return CompilerAbiLayoutDoubleCValueType(); }
     if type_name == CompilerAbiLayoutStringTypeName() { return CompilerAbiLayoutStringCValueType(); }
-    if type_name == CompilerAbiLayoutOptionIntTypeName() { return DirectMirScalarProgramCOptionIntTypeName(); }
     if DirectMirScalarProgramLogicalRecordOptionTypeReady(fact, type_name) { return DirectMirScalarProgramCLogicalRecordOptionTypeName(fact, type_name); }
     if type_name == CompilerAbiLayoutArrayIntTypeName() { return CompilerAbiLayoutArrayIntCValueType(); }
     if type_name == CompilerAbiLayoutArrayBoolTypeName() { return CompilerAbiLayoutArrayBoolCValueType(); }

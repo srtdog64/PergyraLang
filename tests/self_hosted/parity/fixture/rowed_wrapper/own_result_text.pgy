@@ -1,0 +1,5 @@
+// prints ok5!|low0?
+// leaves 9/2
+func Take(own r: Result<String>) -> String { match r { case Ok(v): return v + "!"; case Err(e): return e + "?"; } return "end"; }
+func Check(k: Int) -> Result<String> { if k > 1 { return Ok("ok" + ToString(k)); } return Err("low" + ToString(k)); }
+func Main() -> Void { let a: Result<String> = Check(5); Log(Take(a)); let b: Result<String> = Check(0); Log(Take(b)); }

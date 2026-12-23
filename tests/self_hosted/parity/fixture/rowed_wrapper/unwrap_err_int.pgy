@@ -1,0 +1,4 @@
+// prints 4
+// stops Result unwrap on Err value
+func Check(k: Int) -> Result<Int> { if k > 1 { return Ok(k); } return Err("low"); }
+func Main() -> Void { Log(Unwrap(Check(4))); Log(Unwrap(Check(0))); }

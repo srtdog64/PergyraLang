@@ -1,0 +1,5 @@
+// prints t12
+// leaves 4/1
+func Make(k: Int) -> Option<String> { if k > 0 { return Some("t" + ToString(k)); } return None(); }
+func Take(own o: Option<String>) -> String { return Concat("", UnwrapOption(o)); }
+func Main() -> Void { let a: Option<String> = Make(12); let kept: String = Take(a); Log(kept); }

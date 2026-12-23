@@ -2,7 +2,6 @@
 
 import "../scalar_program/direct_mir_scalar_program_payload_free_enum_match_condition_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_payload_enum_match_condition_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_option_int_match_condition_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_int_match_condition_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_option_logical_record_match_owner.pgy";
 
@@ -15,7 +14,7 @@ func DirectMirScalarCfgProgramMatchExpressionFromInstruction(
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
-    ref option_int_abi: DirectMirOptionMatchAbiFact, match_case: Bool
+    match_case: Bool
 ) -> DirectMirScalarProgramExpressionSet {
     if !match_case {
         return DirectMirScalarProgramPayloadFreeEnumMatchConditionFromInstruction(
@@ -30,11 +29,6 @@ func DirectMirScalarCfgProgramMatchExpressionFromInstruction(
         value_type = Concat("", facts.node_types[value_node]);
         enum_row = DirectMirScalarProgramReferencedEnumRow(
             referenced_enum, value_type);
-    }
-    if value_type == CompilerAbiLayoutOptionIntTypeName() {
-        return DirectMirScalarProgramOptionIntMatchConditionFromInstruction(
-            facts, instruction, expression_row, global_row, local_offset,
-            index, locals, option_int_abi);
     }
     if value_type != "" &&
         DirectMirScalarProgramLogicalRecordOptionPayloadType(logical_record, value_type) != "" {

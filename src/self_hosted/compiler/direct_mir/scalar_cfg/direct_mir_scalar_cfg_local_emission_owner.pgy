@@ -4,10 +4,6 @@ import "direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "../direct_mir_identity_cell_projection_owner.pgy";
 import "../direct_mir_identity_cell_call_owner.pgy";
 import "direct_mir_scalar_cfg_llvm_local_emission_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_c_option_int_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_c_option_string_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_c_option_bool_owner.pgy";
-import "../direct_mir_scalar_result_abi_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_logical_record_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_logical_record_option_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_logical_record_array_target_owner.pgy";
@@ -36,8 +32,6 @@ func DirectMirScalarCfgCLocalDeclarationsInRange(
         let hashmap: CollectionHashMapRuntimeFact = CollectionHashMapRuntimeFactFromTypeName(plan.local_types[row]);
         let element_collection: String = DirectMirScalarProgramElementCollectionCValueType(plan.local_types[row]); let runtime_value: CompilerRuntimeValueRepresentation = CompilerRuntimeValueRepresentationFor(plan.local_types[row]);
         let result_type: String = Concat("", plan.local_types[row]);
-        let scalar_result_type: String =
-            DirectMirScalarResultAbiCTypeName(result_type);
         let enum_target_type: String =
             DirectMirScalarProgramCReferencedEnumTargetType(
                 result_type, plan.program.logical_record,
@@ -65,14 +59,6 @@ func DirectMirScalarCfgCLocalDeclarationsInRange(
         } else if plan.local_types[row] == CompilerAbiLayoutArrayBoolTypeName() { output = Concat(output, CompilerAbiLayoutArrayBoolCValueType());
         } else if plan.local_types[row] == CompilerAbiLayoutSliceIntTypeName() { output = Concat(output, SliceRuntimeCTypeName("Int"));
         } else if plan.local_types[row] == CompilerAbiLayoutSliceStringTypeName() { output = Concat(output, SliceRuntimeCTypeName("String"));
-        } else if plan.local_types[row] == CompilerAbiLayoutOptionIntTypeName() {
-            output = Concat(output, DirectMirScalarProgramCOptionIntTypeName());
-        } else if plan.local_types[row] == CompilerAbiLayoutOptionStringTypeName() {
-            output = Concat(output, DirectMirScalarProgramCOptionStringTypeName());
-        } else if plan.local_types[row] == CompilerAbiLayoutOptionBoolTypeName() {
-            output = Concat(output, DirectMirScalarProgramCOptionBoolTypeName());
-        } else if scalar_result_type != "" {
-            output = Concat(output, scalar_result_type);
         } else if enum_target_type != "" {
             output = Concat(output, enum_target_type);
         } else if DirectMirScalarProgramLogicalRecordArrayTypeReady(
@@ -105,10 +91,6 @@ func DirectMirScalarCfgCLocalDeclarationsInRange(
             plan.local_types[row] == CompilerAbiLayoutArrayIntTypeName() ||
             plan.local_types[row] == CompilerAbiLayoutArrayBoolTypeName() ||
             plan.local_types[row] == CompilerAbiLayoutSliceIntTypeName() || plan.local_types[row] == CompilerAbiLayoutSliceStringTypeName() ||
-            plan.local_types[row] == CompilerAbiLayoutOptionIntTypeName() ||
-            plan.local_types[row] == CompilerAbiLayoutOptionStringTypeName() ||
-            plan.local_types[row] == CompilerAbiLayoutOptionBoolTypeName() ||
-            scalar_result_type != "" ||
             enum_target_type != "" ||
             DirectMirScalarProgramLogicalRecordArrayTypeReady(
                 plan.program.logical_record, plan.local_types[row]) ||

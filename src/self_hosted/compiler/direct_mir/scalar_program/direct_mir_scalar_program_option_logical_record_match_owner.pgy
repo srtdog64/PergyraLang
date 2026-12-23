@@ -7,7 +7,6 @@ import "direct_mir_scalar_program_expression_mutation_owner.pgy";
 import "direct_mir_scalar_program_logical_record_dependency_owner.pgy";
 import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_llvm_logical_record_option_owner.pgy";
-import "direct_mir_scalar_program_option_int_match_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_option_logical_record_match_kind_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_local_ref_plan_owner.pgy";
 import "../../../mir_lower/match_json_fact_owner.pgy";
@@ -65,13 +64,13 @@ func DirectMirScalarProgramOptionLogicalRecordMatchConditionFromInstruction(
             locals.local_ref_kinds[binding_local] != DirectMirScalarCfgLocalRefMatchBinding() {
             return invalid;
         }
-        variant = DirectMirScalarProgramOptionIntMatchSomeVariant();
+        variant = DirectMirScalarProgramOptionLogicalRecordMatchSome();
     } else if match_fact.variant == "None" {
         if match_fact.binding_count != 0 || match_fact.binding_type_count != 0 ||
             match_fact.pattern != match_fact.variant {
             return invalid;
         }
-        variant = DirectMirScalarProgramOptionIntMatchNoneVariant();
+        variant = DirectMirScalarProgramOptionLogicalRecordMatchNone();
     } else {
         return invalid;
     }
@@ -113,7 +112,7 @@ func DirectMirScalarProgramCOptionLogicalRecordMatchAt(
     }
     if left == "" { return Some(""); }
     let binding: Int = expressions.node_local_rows[node];
-    if expressions.node_member_ordinals[node] == DirectMirScalarProgramOptionIntMatchSomeVariant() &&
+    if expressions.node_member_ordinals[node] == DirectMirScalarProgramOptionLogicalRecordMatchSome() &&
         binding >= 0 {
         // The binding is stored before the test, also when absent (a zeroed
         // payload). That is unobservable only because the payload holds no
@@ -121,7 +120,7 @@ func DirectMirScalarProgramCOptionLogicalRecordMatchAt(
         // the binding's ownership decision (borrow, move or copy).
         return Some("(pgy_local_" + ToString(binding) + " = (" + left + ").value, (" + left + ").is_some)");
     }
-    if expressions.node_member_ordinals[node] == DirectMirScalarProgramOptionIntMatchNoneVariant() &&
+    if expressions.node_member_ordinals[node] == DirectMirScalarProgramOptionLogicalRecordMatchNone() &&
         binding == -1 {
         return Some("(!(" + left + ").is_some)");
     }
@@ -144,7 +143,7 @@ func DirectMirScalarProgramLlvmOptionLogicalRecordMatchAt(
     let binding: Int = expressions.node_local_rows[node];
     let variant: Int = expressions.node_member_ordinals[node];
     var output: String = "";
-    if variant == DirectMirScalarProgramOptionIntMatchSomeVariant() && binding >= 0 {
+    if variant == DirectMirScalarProgramOptionLogicalRecordMatchSome() && binding >= 0 {
         let payload_type: String = DirectMirScalarProgramLlvmLogicalRecordTypeName(
             logical_record, DirectMirScalarProgramLogicalRecordOptionPayloadType(
                 logical_record, expressions.node_types[expressions.node_lefts[node]]));
@@ -156,7 +155,7 @@ func DirectMirScalarProgramLlvmOptionLogicalRecordMatchAt(
         output = output + "  " + result + " = extractvalue " + option_type + " " + left + ", 0\n";
         return DirectMirScalarProgramLlvmStringExpression(true, true, output, result);
     }
-    if variant == DirectMirScalarProgramOptionIntMatchNoneVariant() && binding == -1 {
+    if variant == DirectMirScalarProgramOptionLogicalRecordMatchNone() && binding == -1 {
         output = output + "  " + result + ".present = extractvalue " + option_type + " " + left + ", 0\n";
         output = output + "  " + result + " = xor i1 " + result + ".present, true\n";
         return DirectMirScalarProgramLlvmStringExpression(true, true, output, result);

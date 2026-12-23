@@ -1,0 +1,30 @@
+// A value of a wrapper type with a compiler ABI row carries that row wherever
+// it crosses a routine or an instruction. The program declares the type from
+// the same row, so any other row names a layout nothing here has.
+import "../direct_mir_canonical_abi_row_owner.pgy";
+import "direct_mir_scalar_program_tagged_wrapper_layout_owner.pgy";
+
+func DirectMirScalarProgramWrapperParameterRowsReady(ref parameters: DirectMirRoutineParameterSetFact) -> Bool {
+    var ordinal: Int = 0;
+    while ordinal < ArrayLength(parameters.type_names) {
+        if DirectMirScalarProgramWrapperRowed(parameters.type_names[ordinal]) {
+            let row: MirAbiLayoutRowCapture = DirectMirParameterAbiRow(parameters, ordinal);
+            if !row.valid || parameters.resources[ordinal] != "none" || parameters.pass_shapes[ordinal] != "direct" {
+                return false;
+            }
+        }
+        ordinal = ordinal + 1;
+    }
+    return true;
+}
+
+func DirectMirScalarProgramWrapperInstructionRowReady(
+    json: String, json_extent: Int, ref capture: MirRoutineInstructionScalarCapture
+) -> Bool {
+    if !DirectMirScalarProgramWrapperRowed(capture.abi_type_name) { return true; }
+    let admitted: Option<MirAbiLayoutRowCapture> = DirectMirInstructionAbiRow(json, json_extent, capture);
+    if !IsSome(admitted) { return false; }
+    let row: MirAbiLayoutRowCapture = UnwrapOption(admitted);
+    let canonical: MirAbiLayoutRowCapture = DirectMirCanonicalAbiRow(capture.abi_type_name);
+    return DirectMirAbiRowIdentityText(row) == DirectMirAbiRowIdentityText(canonical);
+}

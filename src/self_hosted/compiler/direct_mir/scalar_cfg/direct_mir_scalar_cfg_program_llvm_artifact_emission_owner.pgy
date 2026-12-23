@@ -1,5 +1,6 @@
 // Whole-program LLVM materialization around the per-routine emitter.
 import "direct_mir_scalar_cfg_program_llvm_emission_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_tagged_wrapper_reach_owner.pgy";
 import "direct_mir_scalar_cfg_program_task_block_owner.pgy";
 import "direct_mir_scalar_cfg_intent_operation_projection_owner.pgy";
 import "direct_mir_scalar_cfg_program_llvm_log_string_owner.pgy";
@@ -39,8 +40,7 @@ func DirectMirScalarCfgEmitProgramLlvm(
     }
     TextBuilderAppend(output, DirectMirScalarProgramLlvmArrayLongPreamble(
         plan.local_types, plan.program.expressions, target));
-    TextBuilderAppend(output,
-        DirectMirScalarProgramLlvmOptionResultPreamble(plan, target));
+    let reached: Array<Bool> = DirectMirScalarProgramTaggedWrapperReach(plan);
     let array_string_projection: Option<DirectMirArrayStringAbiProjection> = DirectMirScalarProgramArrayStringAbiProjectionFromFact(plan.program.array_string_abi, target);
     let array_int_projection: Option<DirectMirArrayIntAbiProjection> =
         DirectMirScalarProgramArrayIntAbiProjectionFromFact(plan.program.array_int_value_result, target);
@@ -68,7 +68,7 @@ func DirectMirScalarCfgEmitProgramLlvm(
         DirectMirScalarProgramExpressionContainsKind(plan.program.expressions, DirectMirScalarProgramExprUnwrapOptionLogicalRecord())));
     TextBuilderAppend(output, DirectMirScalarProgramLlvmPayloadEnumPreamble(
         plan.program.referenced_enum,
-        plan.program.logical_record, plan.program.payload_free_enum,
+        plan.program.logical_record, plan.program.payload_free_enum, reached,
         DirectMirScalarProgramExpressionContainsKind(plan.program.expressions, DirectMirScalarProgramExprTaggedVariantPayload())));
     // An element's size is known only after every type it holds is defined.
     TextBuilderAppend(output, DirectMirScalarProgramLlvmLogicalRecordArrayPreamble(plan, target));

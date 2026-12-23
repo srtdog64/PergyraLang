@@ -1,10 +1,11 @@
 // Identity and node shape of an Option<record> match condition, kept apart
 // from its admission so the expression readiness owner can read it.
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
-import "direct_mir_scalar_program_option_int_match_expression_kind_owner.pgy";
 import "../../abi_layout_row_owner.pgy";
 
 func DirectMirScalarProgramExprOptionLogicalRecordMatch() -> Int { return 161; }
+func DirectMirScalarProgramOptionLogicalRecordMatchSome() -> Int { return 0; }
+func DirectMirScalarProgramOptionLogicalRecordMatchNone() -> Int { return 1; }
 
 func DirectMirScalarProgramOptionLogicalRecordMatchNodeReady(
     ref facts: DirectMirScalarProgramExpressionSet, node: Int
@@ -22,6 +23,6 @@ func DirectMirScalarProgramOptionLogicalRecordMatchNodeReady(
         !StartsWith(facts.node_types[left], "Option<") {
         return Some(false);
     }
-    return Some((variant == DirectMirScalarProgramOptionIntMatchSomeVariant() && binding >= 0) ||
-        (variant == DirectMirScalarProgramOptionIntMatchNoneVariant() && binding == -1));
+    return Some((variant == DirectMirScalarProgramOptionLogicalRecordMatchSome() && binding >= 0) ||
+        (variant == DirectMirScalarProgramOptionLogicalRecordMatchNone() && binding == -1));
 }

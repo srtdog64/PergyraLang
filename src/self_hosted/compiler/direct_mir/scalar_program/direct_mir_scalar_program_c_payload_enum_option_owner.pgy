@@ -47,7 +47,7 @@ func DirectMirScalarProgramCPayloadEnumOptionPreamble(
     }
     var output: String = ""; var row: Int = 0;
     while row < ArrayLength(fact.names) {
-        if fact.payload_flags[row] == 1 {
+        if fact.payload_flags[row] == 1 && fact.declaration_rows[row] >= 0 {
             let t: String =
                 DirectMirScalarProgramCPayloadEnumOptionTypeNameAt(row);
             let payload: String =

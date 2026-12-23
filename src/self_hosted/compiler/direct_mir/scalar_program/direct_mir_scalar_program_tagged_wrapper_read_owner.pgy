@@ -10,6 +10,25 @@ func DirectMirScalarProgramTaggedVariantKind(kind: Int) -> Bool {
         kind == DirectMirScalarProgramExprTaggedVariantPayloadOr();
 }
 
+// Whether `node` builds an Option<String> around the text of its operand.
+func DirectMirScalarProgramOptionTextBuilt(ref facts: DirectMirScalarProgramExpressionSet, node: Int) -> Bool {
+    return facts.node_kinds[node] == DirectMirScalarProgramExprPayloadEnumConstructor() &&
+        facts.node_types[node] == CompilerAbiLayoutOptionStringTypeName() && facts.node_member_ordinals[node] == 0;
+}
+
+// Whether `node` is the absent Option<String>.
+func DirectMirScalarProgramOptionTextAbsent(ref facts: DirectMirScalarProgramExpressionSet, node: Int) -> Bool {
+    return facts.node_kinds[node] == DirectMirScalarProgramExprPayloadEnumConstructor() &&
+        facts.node_types[node] == CompilerAbiLayoutOptionStringTypeName() && facts.node_member_ordinals[node] == 1;
+}
+
+// Whether `node` takes the text out of an Option<String>.
+func DirectMirScalarProgramOptionTextTaken(ref facts: DirectMirScalarProgramExpressionSet, node: Int) -> Bool {
+    let left: Int = facts.node_lefts[node];
+    return facts.node_kinds[node] == DirectMirScalarProgramExprTaggedVariantPayload() && left >= 0 && left < node &&
+        facts.node_types[left] == CompilerAbiLayoutOptionStringTypeName();
+}
+
 // The enum row and the variant one admitted node reads. `payload` is "" for
 // a variant without one.
 struct DirectMirScalarProgramTaggedVariantRead {
@@ -31,7 +50,6 @@ func DirectMirScalarProgramTaggedVariantReadAt(
     if facts.node_kinds[node] == DirectMirScalarProgramExprTaggedVariantPayloadOr() {
         // The fallback replaces the payload of Some or of Ok.
         ordinal = 0;
-        if IsOptionType(facts.node_types[left]) { ordinal = 1; }
     }
     if ordinal < 0 || ordinal >= enums.variant_counts[row] { return missing; }
     let variant: Int = enums.variant_starts[row] + ordinal;
@@ -47,7 +65,7 @@ func DirectMirScalarProgramTaggedVariantReadAt(
 func DirectMirScalarProgramTaggedFallbackTypeReady(type_name: String, ref enums: DirectMirScalarProgramReferencedEnumFact) -> Bool {
     if type_name == CompilerAbiLayoutIntTypeName() || type_name == CompilerAbiLayoutBoolTypeName() ||
         type_name == CompilerAbiLayoutLongTypeName() || type_name == CompilerAbiLayoutStringTypeName() ||
-        type_name == "Float" || type_name == "Double" { return true; }
+        type_name == CompilerAbiLayoutFloatTypeName() || type_name == CompilerAbiLayoutDoubleTypeName() { return true; }
     let row: Int = DirectMirScalarProgramReferencedEnumRow(enums, type_name);
     return row >= 0 && enums.payload_flags[row] == 0;
 }

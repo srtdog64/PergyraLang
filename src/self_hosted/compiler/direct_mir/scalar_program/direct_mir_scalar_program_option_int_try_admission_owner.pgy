@@ -1,6 +1,5 @@
 // Option<Int> try-let admission from semantic graph and callable facts.
 import "direct_mir_scalar_program_expression_admission_owner.pgy";
-import "direct_mir_scalar_program_option_int_abi_owner.pgy";
 func DirectMirScalarProgramInstructionExpressionRootKind(
     ref instruction: JsonObjectFactTable
 ) -> Int {

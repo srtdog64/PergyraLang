@@ -22,6 +22,9 @@ func DirectMirScalarProgramCPayloadEnumDeclaration(
     let tag_type: String =
         DirectMirScalarProgramCPayloadEnumTagTypeNameAt(row);
     var payload_types: Array<String> = ["", ""];
+    // A wrapper with an ABI row keeps two payloads of different types apart.
+    let rowed: Bool = fact.declaration_rows[row] < 0 && DirectMirScalarProgramWrapperRowed(fact.names[row]);
+    let overlaid: Bool = !rowed || DirectMirScalarProgramWrapperPayloadShared(fact.names[row]);
     output = Concat(output, "typedef enum {\n");
     var ordinal: Int = 0;
     while ordinal < fact.variant_counts[row] {
@@ -42,7 +45,8 @@ func DirectMirScalarProgramCPayloadEnumDeclaration(
     output = Concat(output, ";\n");
     output = Concat(output, "typedef struct {\n    ");
     output = Concat(output, tag_type);
-    output = Concat(output, " tag;\n    union {\n");
+    output = Concat(output, " tag;\n");
+    if overlaid { output = Concat(output, "    union {\n"); }
     ordinal = 0;
     while ordinal < fact.variant_counts[row] {
         let variant: Int = fact.variant_starts[row] + ordinal;
@@ -62,7 +66,10 @@ func DirectMirScalarProgramCPayloadEnumDeclaration(
                     Die("direct MIR scalar C enum payload type is unsupported");
                 }
                 if ordinal < 2 { payload_types[ordinal] = payload_type; }
-                output = Concat(output, payload_type);
+                if DirectMirScalarProgramPayloadEnumNarrow(fact, row,
+                        fact.variant_param_types[fact.variant_param_type_starts[variant] + parameter]) {
+                    output = Concat(output, "int32_t");
+                } else { output = Concat(output, payload_type); }
                 output = Concat(output, " _");
                 output = Concat(output, ToString(parameter));
                 output = Concat(output, "; ");
@@ -76,8 +83,10 @@ func DirectMirScalarProgramCPayloadEnumDeclaration(
         }
         ordinal = ordinal + 1;
     }
-    output = Concat(output, "    };\n} ");
+    if overlaid { output = Concat(output, "    };\n"); }
+    output = Concat(output, "} ");
     output = Concat(output, enum_type);
     output = Concat(output, ";\n");
+    if rowed { output = Concat(output, DirectMirScalarProgramCRowedWrapperAssertions(fact.names[row], enum_type)); }
     return Concat(output, DirectMirScalarProgramCTaggedReads(fact, row, payload_types, unwraps));
 }

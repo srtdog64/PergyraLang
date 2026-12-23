@@ -1,0 +1,15 @@
+// prints none,t1,t2
+// leaves 6/2
+func Make(k: Int) -> Option<String> { if k > 0 { return Some("t" + ToString(k)); } return None(); }
+func Main() -> Void {
+    var rows: Array<String> = [];
+    var k: Int = 0;
+    while k < 3 {
+        match Make(k) {
+            case Some(v): ArrayPush(rows, v);
+            case None: ArrayPush(rows, "none");
+        }
+        k = k + 1;
+    }
+    Log(StringJoin(rows, ","));
+}

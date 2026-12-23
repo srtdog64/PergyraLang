@@ -1,0 +1,6 @@
+// prints 6|none
+func Make(x: Int) -> Option<Int> { if x > 0 { return Some(x); } return None(); }
+func Main() -> Void {
+    match Make(6) { case None: Log("none"); case Some(v): Log(v); }
+    match Make(0) { case None: Log("none"); case Some(v): Log(v); }
+}

@@ -1,0 +1,13 @@
+// prints bad0?|t1|t2
+// leaves 11/3
+func Try(k: Int) -> Result<String> { if k > 0 { return Ok("t" + ToString(k)); } return Err("bad" + ToString(k)); }
+func Main() -> Void {
+    var k: Int = 0;
+    while k < 3 {
+        match Try(k) {
+            case Ok(v): Log(v);
+            case Err(e): Log(e + "?");
+        }
+        k = k + 1;
+    }
+}

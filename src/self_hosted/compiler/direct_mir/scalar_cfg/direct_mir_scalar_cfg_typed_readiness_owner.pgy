@@ -2,8 +2,6 @@ import "direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir_scalar_cfg_type_family_owner.pgy";
 import "../../runtime_call_abi_structured_fact_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_string_abi_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_option_int_abi_owner.pgy";
-import "../direct_mir_scalar_result_abi_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_mutation_target_owner.pgy";
 import "direct_mir_scalar_cfg_program_phi_type_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_referenced_enum_target_type_owner.pgy";
@@ -124,14 +122,6 @@ func DirectMirScalarCfgTypedPlanFailure(
             plan.program.array_bool_abi.present &&
             DirectMirScalarProgramArrayBoolAbiFactReady(
                 plan.program.array_bool_abi);
-        let program_option_string_ready: Bool =
-            type_name == CompilerAbiLayoutOptionStringTypeName() &&
-            DirectMirOptionStringAbiFactReady(
-                plan.program.option_string_abi);
-        let program_option_bool_ready: Bool =
-            type_name == CompilerAbiLayoutOptionBoolTypeName() &&
-            DirectMirOptionBoolAbiFactReady(
-                plan.program.option_bool_abi);
         var type_ready: Bool = DirectMirScalarCfgSourceLocalTypeSupported(
             type_name) || CompilerRuntimeValueTypeReady(
                 type_name);
@@ -143,10 +133,6 @@ func DirectMirScalarCfgTypedPlanFailure(
                 program_collection_ready || program_array_int_ready ||
                 program_array_bool_ready ||
                 DirectMirScalarCfgSliceTypeSupported(type_name) ||
-                (type_name == CompilerAbiLayoutOptionIntTypeName() && DirectMirScalarProgramOptionIntAbiReadyForExpressions(plan.program.option_int_abi, plan.program.expressions)) ||
-                (DirectMirScalarResultAbiRuntimeForType(type_name).ok && DirectMirScalarResultAbiSetReadyForExpressions(plan.program.result_abi, plan.program.expressions)) ||
-                program_option_string_ready ||
-                program_option_bool_ready ||
                 CompilerRuntimeValueTypeReady(type_name) ||
                 DirectMirIdentityCellRow(plan.program.logical_record.identity_cells, type_name) >= 0 ||
                 DirectMirScalarProgramLogicalRecordTypeReady(

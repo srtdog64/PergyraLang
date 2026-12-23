@@ -25,14 +25,12 @@ func DirectMirScalarCfgProgramAppendTypedExpression(
     allow_process_exit_wrapper: Bool
 ) -> Option<Int> {
     var cursor: Int = use_offset;
-    let no_option_match: DirectMirOptionMatchAbiFact =
-        DirectMirOptionMatchAbiFactEmpty();
-    return DirectMirScalarCfgProgramAppendTypedExpressionFieldWithOptionIntMatch(
+    return DirectMirScalarCfgProgramAppendTypedExpressionCore(
         expressions, failure, instruction, uses, index, global_row,
         local_instruction, locals, types, wire, local_offset,
         parameter_types, signature, callables, routine_instances,
         caller_ordinal, logical_record, payload_free_enum, referenced_enum,
-        no_option_match, "expr0_graph", cursor, true, expected_type, -1,
+        "expr0_graph", cursor, true, expected_type, -1,
         allow_process_exit_wrapper);
 }
 
@@ -57,15 +55,13 @@ func DirectMirScalarCfgProgramAppendTypedExpressionField(
     graph_field: String, inout use_offset: Int,
     require_all_uses: Bool, expected_type: String, source_root: Int
 ) -> Option<Int> {
-    let no_option_match: DirectMirOptionMatchAbiFact =
-        DirectMirOptionMatchAbiFactEmpty();
-    return DirectMirScalarCfgProgramAppendTypedExpressionFieldWithOptionIntMatch(
+    return DirectMirScalarCfgProgramAppendTypedExpressionCore(
         expressions, failure, instruction, uses, index, global_row,
         local_instruction, locals, types, wire, local_offset,
         parameter_types, signature, callables, routine_instances,
         caller_ordinal,
         logical_record,
-        payload_free_enum, referenced_enum, no_option_match,
+        payload_free_enum, referenced_enum,
         graph_field, use_offset, require_all_uses, expected_type, source_root,
         false);
 }

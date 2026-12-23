@@ -6,7 +6,7 @@ import "../../../codegen/runtime_abi/hashmap_llvm_runtime_owner.pgy";
 import "../../../mir_lower/routine_fact_index_owner.pgy";
 import "direct_mir_scalar_cfg_scalar_type_family_owner.pgy";
 import "../../../semantic/ast_type_name_canonical_owner.pgy";
-import "../direct_mir_scalar_result_abi_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_tagged_wrapper_layout_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_resource_slot_family_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_element_collection_owner.pgy";
 
@@ -23,10 +23,7 @@ func DirectMirScalarCfgSourceLocalTypeSupported(type_name: String) -> Bool {
         DirectMirScalarCfgCollectionTypeSupported(type_name) ||
         type_name == CompilerAbiLayoutArrayBoolTypeName() ||
         DirectMirScalarCfgSliceTypeSupported(type_name) ||
-        type_name == CompilerAbiLayoutOptionIntTypeName() ||
-        type_name == CompilerAbiLayoutOptionStringTypeName() ||
-        type_name == CompilerAbiLayoutOptionBoolTypeName() ||
-        DirectMirScalarResultAbiRuntimeForType(type_name).ok;
+        DirectMirScalarProgramWrapperRowed(type_name);
 }
 
 func DirectMirScalarCfgSourceLocalTypeMatchesResolved(source_type: String, resolved_type: String
@@ -35,11 +32,9 @@ func DirectMirScalarCfgSourceLocalTypeMatchesResolved(source_type: String, resol
         SemanticCanonicalTypeName(source_type) ==
             SemanticCanonicalTypeName(resolved_type) ||
         CollectionHashMapLlvmTypeNamesEqual(source_type, resolved_type) ||
-        (source_type == "Option<Unknown>" &&
-         (resolved_type == CompilerAbiLayoutOptionIntTypeName() ||
-          resolved_type == CompilerAbiLayoutOptionStringTypeName() ||
-          resolved_type == CompilerAbiLayoutOptionBoolTypeName())) ||
-        (source_type == "Result<Unknown, String>" &&
-         DirectMirScalarResultAbiRuntimeForType(resolved_type).ok) ||
+        (source_type == "Option<Unknown>" && IsOptionType(resolved_type) &&
+         DirectMirScalarProgramWrapperRowed(resolved_type)) ||
+        (source_type == "Result<Unknown, String>" && IsResultType(resolved_type) &&
+         DirectMirScalarProgramWrapperRowed(resolved_type)) ||
         DirectMirScalarProgramResourceSlotSourceTypeMatches(source_type, resolved_type);
 }

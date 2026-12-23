@@ -1,10 +1,6 @@
 // Scalar-CFG C type and routine-name projection.
 
 import "direct_mir_scalar_cfg_graph_fact_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_c_option_int_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_c_option_string_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_c_option_bool_owner.pgy";
-import "../direct_mir_scalar_result_abi_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_logical_record_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_logical_record_option_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_value_result_union_owner.pgy";
@@ -56,18 +52,6 @@ func DirectMirScalarCfgProgramCType(type_name: String, int_c_type: String,
     if type_name == CompilerAbiLayoutArrayBoolTypeName() {
         return CompilerAbiLayoutArrayBoolCValueType();
     }
-    if type_name == CompilerAbiLayoutOptionIntTypeName() {
-        return DirectMirScalarProgramCOptionIntTypeName();
-    }
-    if type_name == CompilerAbiLayoutOptionStringTypeName() {
-        return DirectMirScalarProgramCOptionStringTypeName();
-    }
-    if type_name == CompilerAbiLayoutOptionBoolTypeName() {
-        return DirectMirScalarProgramCOptionBoolTypeName();
-    }
-    let scalar_result_type: String =
-        DirectMirScalarResultAbiCTypeName(type_name);
-    if scalar_result_type != "" { return scalar_result_type; }
     if DirectMirScalarProgramLogicalRecordTypeReady(logical_record, type_name) {
         return DirectMirScalarProgramCLogicalRecordTypeName(logical_record, type_name);
     }

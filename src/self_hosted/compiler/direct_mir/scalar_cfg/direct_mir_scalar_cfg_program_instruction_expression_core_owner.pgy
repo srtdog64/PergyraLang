@@ -1,4 +1,4 @@
-// One typed expression admission core; public routes supply their ABI envelope.
+// One typed expression admission core behind the public routes.
 
 import "../scalar_program/direct_mir_scalar_program_expression_admission_owner.pgy";
 import "direct_mir_scalar_cfg_program_extension_fact_owner.pgy";
@@ -6,7 +6,7 @@ import "../scalar_program/direct_mir_scalar_program_int_literal_expression_row_o
 import "direct_mir_scalar_cfg_program_match_expression_admission_owner.pgy";
 import "direct_mir_scalar_cfg_match_guard_condition_owner.pgy";
 import "direct_mir_scalar_cfg_type_family_owner.pgy";
-func DirectMirScalarCfgProgramAppendTypedExpressionFieldWithOptionIntMatch(
+func DirectMirScalarCfgProgramAppendTypedExpressionCore(
     inout expressions: DirectMirScalarProgramExpressionSet,
     inout failure: DirectMirScalarProgramExpressionAdmissionFailure,
     ref instruction: JsonObjectFactTable, ref uses: MirRoutineInstructionUseFacts,
@@ -19,7 +19,7 @@ func DirectMirScalarCfgProgramAppendTypedExpressionFieldWithOptionIntMatch(
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
-    ref option_int_abi: DirectMirOptionMatchAbiFact, graph_field: String, inout use_offset: Int,
+    graph_field: String, inout use_offset: Int,
     require_all_uses: Bool, expected_type: String, source_root: Int,
     allow_process_exit_wrapper: Bool
 ) -> Option<Int> {
@@ -49,7 +49,7 @@ func DirectMirScalarCfgProgramAppendTypedExpressionFieldWithOptionIntMatch(
         DirectMirScalarCfgProgramMatchExpressionFromInstruction(
             admission.facts, instruction, expression_row, global_row,
             local_offset, index, locals, logical_record,
-            payload_free_enum, referenced_enum, option_int_abi, match_case);
+            payload_free_enum, referenced_enum, match_case);
     if !appended.valid {
         if !failure.present {
             failure = DirectMirScalarProgramExpressionAdmissionFailureAt(

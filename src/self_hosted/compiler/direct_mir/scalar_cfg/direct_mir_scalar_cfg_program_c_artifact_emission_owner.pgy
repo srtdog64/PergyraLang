@@ -13,7 +13,7 @@ import "../scalar_program/direct_mir_scalar_program_c_string_collection_material
 import "../../owned_local_lifetime_owner.pgy";
 import "direct_mir_scalar_cfg_program_c_signature_owner.pgy";
 import "../../runtime_value_representation_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_c_option_result_preamble_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_tagged_wrapper_reach_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_array_int_value_result_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_array_bool_materialization_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_array_bool_value_result_owner.pgy";
@@ -114,14 +114,15 @@ func DirectMirScalarCfgEmitProgramC(
     TextBuilderAppend(output, DirectMirScalarProgramCSlicePreamble(
         plan.program.expressions, plan.program.array_string_abi, array_string_projection));
     let unwraps: Bool = DirectMirScalarProgramUnwrapReached(plan.program.expressions);
-    TextBuilderAppend(output, DirectMirScalarProgramCUnwrapPanicHeader(unwraps) + DirectMirScalarProgramCOptionResultPreamble(plan, target));
+    TextBuilderAppend(output, DirectMirScalarProgramCUnwrapPanicHeader(unwraps));
+    let reached: Array<Bool> = DirectMirScalarProgramTaggedWrapperReach(plan);
     let array_uses: Array<Bool> = DirectMirScalarProgramLogicalRecordArrayUses(
         plan.program.logical_record, plan.routines.parameter_types, plan.routines.return_types,
         plan.local_types, plan.program.expressions.node_types);
     TextBuilderAppend(output, DirectMirScalarProgramCLogicalRecordArrayDescriptors(plan.program.logical_record, array_uses, target));
     TextBuilderAppend(output, DirectMirScalarProgramCValueTypePreamble(
         plan.program.logical_record, plan.program.referenced_enum, plan.program.payload_free_enum,
-        plan.program.array_string_abi, array_string_projection, int_c_type, unwraps, target));
+        plan.program.array_string_abi, array_string_projection, int_c_type, reached, unwraps, target));
     TextBuilderAppend(output,
         DirectMirScalarProgramCLogicalRecordOptionPreamble(
             plan.program.logical_record, target, unwraps));

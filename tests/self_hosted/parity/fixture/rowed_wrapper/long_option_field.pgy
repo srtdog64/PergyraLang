@@ -1,0 +1,4 @@
+// prints true|5000000000|false
+struct Row { flag: Bool; count: Option<Long>; }
+func Build(k: Int) -> Row { if k > 0 { return Row(true, Some(5000000000L)); } return Row(false, None()); }
+func Main() -> Void { let a: Row = Build(1); Log(a.flag); Log(UnwrapOption(a.count)); Log(IsSome(Build(0).count)); }

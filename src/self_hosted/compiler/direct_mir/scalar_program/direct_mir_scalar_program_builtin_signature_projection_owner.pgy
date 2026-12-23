@@ -17,10 +17,6 @@ import "direct_mir_scalar_program_floating_math_owner.pgy";
 import "direct_mir_scalar_program_library_call_owner.pgy";
 import "direct_mir_scalar_program_string_window_builtin_signature_owner.pgy";
 import "direct_mir_scalar_program_string_transform_builtin_signature_owner.pgy";
-import "direct_mir_scalar_program_option_int_builtin_signature_owner.pgy";
-import "direct_mir_scalar_program_option_string_builtin_signature_owner.pgy";
-import "direct_mir_scalar_program_option_bool_builtin_signature_owner.pgy";
-import "direct_mir_scalar_program_result_int_builtin_signature_owner.pgy";
 import "direct_mir_scalar_program_aggregate_option_builtin_projection_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_value_result_policy_owner.pgy";
 import "direct_mir_scalar_program_compiler_artifact_builtin_signature_owner.pgy";
@@ -66,10 +62,8 @@ func DirectMirScalarProgramBuiltinSignatureExpected(
     let floating_math: Array<String> = DirectMirScalarProgramFloatingMathBuiltinSignatureExpected(name);
     if ArrayLength(floating_math) != 0 { return floating_math; }
     let library: Array<String> = DirectMirScalarProgramLibraryCallSignatureExpected(name); if ArrayLength(library) != 0 { return library; }
-    let option_int: Array<String> = DirectMirScalarProgramOptionIntBuiltinSignatureExpected(name);
-    if ArrayLength(option_int) != 0 { return option_int; }
-    let result_int: Array<String> = DirectMirScalarProgramResultIntBuiltinSignatureExpected(name);
-    if ArrayLength(result_int) != 0 { return result_int; }
+    let wrapper: Array<String> = DirectMirScalarProgramTaggedWrapperSignatureExpected(name);
+    if ArrayLength(wrapper) != 0 { return wrapper; }
     let artifact: Array<String> =
         DirectMirScalarProgramCompilerArtifactBuiltinSignatureExpected(name);
     if ArrayLength(artifact) != 0 { return artifact; }
@@ -127,17 +121,12 @@ func DirectMirScalarProgramBuiltinSignatureFactFromName(
             true, registry_row, name, runtime_value.return_type, runtime_value.parameter_types,
             DirectMirScalarProgramExprRuntimeValueCall(), runtime_call_abi_id);
     }
-    var return_type: String = DirectMirScalarProgramCaseMathBuiltinResultType(
+    let return_type: String = DirectMirScalarProgramCaseMathBuiltinResultType(
         name, Concat("", registry.returns[registry_row]));
-    return_type = DirectMirScalarProgramOptionIntBuiltinReturnType(name, return_type);
-    return_type = DirectMirScalarProgramResultIntBuiltinReturnType(name, return_type);
-    var registry_parameter_types: Array<String> = [];
+    var parameter_types: Array<String> = [];
     if registry.params[registry_row] != "" {
-        registry_parameter_types = Split(registry.params[registry_row], "|");
+        parameter_types = Split(registry.params[registry_row], "|");
     }
-    var parameter_types: Array<String> = DirectMirScalarProgramOptionIntBuiltinParameterTypes(
-            name, registry_parameter_types);
-    parameter_types = DirectMirScalarProgramResultIntBuiltinParameterTypes(name, parameter_types);
     return DirectMirScalarProgramBuiltinSignatureFact(true, registry_row, name, return_type,
         parameter_types, ToInt(expected[2]), runtime_call_abi_id);
 }
@@ -177,13 +166,6 @@ func DirectMirScalarProgramBuiltinSignatureFactForCall(
         DirectMirScalarProgramLogicalRecordCloneSignature(
             fact, logical_record, referenced_enum, actual_types, expected_type);
     if record_clone.valid { return record_clone; }
-    let explicit_result_type: String =
-        DirectMirScalarProgramExplicitResultTypeForCall(
-            name, actual_types, expected_type);
-    if explicit_result_type != "" {
-        return DirectMirScalarProgramExplicitResultBuiltinSignatureForCall(
-            fact, name, actual_types, explicit_result_type);
-    }
     if name == "ToString" && ArrayLength(actual_types) == 1 &&
             (actual_types[0] == CompilerAbiLayoutIntTypeName() ||
              actual_types[0] == CompilerAbiLayoutLongTypeName() ||
@@ -215,21 +197,7 @@ func DirectMirScalarProgramBuiltinSignatureFactForCall(
         DirectMirScalarProgramAggregateOptionBuiltinSignatureForCall(
             fact, name, actual_types, expected_type,
             logical_record, referenced_enum);
-    if aggregate_option.valid { return aggregate_option; }
-    if DirectMirScalarProgramOptionStringBuiltinSelected(name, actual_types, expected_type) {
-        return DirectMirScalarProgramBuiltinSignatureFact(
-            true, fact.registry_row, fact.name,
-            DirectMirScalarProgramOptionStringBuiltinReturnType(name),
-            DirectMirScalarProgramOptionStringBuiltinParameterTypes(name),
-            DirectMirScalarProgramOptionStringBuiltinExpressionKind(name), fact.runtime_call_abi_id);
-    }
-    if DirectMirScalarProgramOptionBoolBuiltinSelected(
-            name, actual_types, expected_type) {
-        return DirectMirScalarProgramBuiltinSignatureFact(
-            true, fact.registry_row, fact.name,
-            DirectMirScalarProgramOptionBoolBuiltinReturnType(name),
-            DirectMirScalarProgramOptionBoolBuiltinParameterTypes(name),
-            DirectMirScalarProgramOptionBoolBuiltinExpressionKind(name), fact.runtime_call_abi_id);
-    }
+    // A wrapper builtin has no type of its own.
+    if aggregate_option.valid || DirectMirScalarProgramTaggedWrapperVariantName(name) != "" { return aggregate_option; }
     return fact;
 }

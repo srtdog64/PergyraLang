@@ -2,30 +2,21 @@
 import "direct_mir_scalar_cfg_program_graph_storage_owner.pgy";
 import "direct_mir_scalar_cfg_range_set_owner.pgy";
 import "direct_mir_scalar_cfg_deferred_operation_set_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_logical_record_option_int_abi_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_collection_ownership_transition_fact_owner.pgy";
 
 struct DirectMirScalarCfgProgramRoutineAdmission {
     let valid: Bool;
     let storage: DirectMirScalarCfgProgramGraphStorage;
     let expressions: DirectMirScalarProgramExpressionSet;
-    let option_int_abi: DirectMirOptionMatchAbiFact;
-    let result_abi: DirectMirScalarResultAbiSet;
-    let option_string_abi: DirectMirOptionMatchAbiFact;
-    let option_bool_abi: DirectMirOptionMatchAbiFact;
     let ranges: DirectMirScalarCfgRangeFactSet;
     let deferred: DirectMirScalarCfgDeferredOperationSet;
     let collection_ownership: DirectMirScalarProgramCollectionOwnershipTransitionFact;
 }
 
-func DirectMirScalarCfgProgramRoutineFoldStart(
-    ref records: DirectMirScalarProgramLogicalRecordFact
-) -> DirectMirScalarCfgProgramRoutineAdmission {
+func DirectMirScalarCfgProgramRoutineFoldStart() -> DirectMirScalarCfgProgramRoutineAdmission {
     return DirectMirScalarCfgProgramRoutineAdmission(
         true, DirectMirScalarCfgProgramGraphStorageEmpty(),
         DirectMirScalarProgramExpressionSetEmpty(),
-        DirectMirScalarProgramLogicalRecordOptionIntAbiFromFact(records),
-        DirectMirScalarResultAbiSetEmpty(),
-        DirectMirOptionMatchAbiFactEmpty(), DirectMirOptionMatchAbiFactEmpty(),
         DirectMirScalarCfgRangeFactSetEmpty(), DirectMirScalarCfgDeferredOperationSetEmpty(),
         DirectMirScalarProgramCollectionOwnershipTransitionFactEmpty());
 }

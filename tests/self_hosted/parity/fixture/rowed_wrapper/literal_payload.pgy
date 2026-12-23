@@ -1,0 +1,9 @@
+// prints lit|err|false
+func Main() -> Void {
+    let a: Option<String> = Some("lit");
+    match a { case Some(v): Log(v); case None: Log("none"); }
+    let b: Result<String> = Err("err");
+    match b { case Ok(v): Log(v); case Err(e): Log(e); }
+    let c: Option<Bool> = Some(false);
+    match c { case Some(v): Log(v); case None: Log("none"); }
+}

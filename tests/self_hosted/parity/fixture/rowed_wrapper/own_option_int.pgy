@@ -1,0 +1,3 @@
+// prints 5
+func Take(own o: Option<Int>) -> Int { return UnwrapOption(o) + 1; }
+func Main() -> Void { let a: Option<Int> = Some(4); Log(Take(a)); }

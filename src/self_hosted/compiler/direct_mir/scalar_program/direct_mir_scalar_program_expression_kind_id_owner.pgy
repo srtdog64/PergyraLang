@@ -5,10 +5,6 @@ import "direct_mir_scalar_program_case_math_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_string_index_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_string_trim_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_array_string_expression_kind_owner.pgy";
-import "direct_mir_scalar_program_option_int_expression_kind_owner.pgy";
-import "direct_mir_scalar_program_option_string_expression_kind_owner.pgy";
-import "direct_mir_scalar_program_option_bool_expression_kind_owner.pgy";
-import "direct_mir_scalar_program_result_int_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_logical_record_option_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_payload_enum_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_array_int_expression_kind_owner.pgy";
@@ -16,7 +12,6 @@ import "direct_mir_scalar_program_array_bool_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_comparison_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_numeric_cast_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_external_runtime_expression_kind_owner.pgy";
-import "direct_mir_scalar_program_option_int_match_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_slice_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_task_expression_kind_owner.pgy";
 func DirectMirScalarProgramExprLocal() -> Int { return 1; }

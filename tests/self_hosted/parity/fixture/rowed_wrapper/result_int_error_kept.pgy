@@ -1,0 +1,14 @@
+// prints 5000000|2|low1
+// leaves 10/2
+func Check(k: Int) -> Result<Int> { if k > 1 { return Ok(k * 1000000); } return Err("low" + ToString(k)); }
+func Main() -> Void {
+    var errors: Array<String> = [];
+    var total: Int = 0;
+    for k in 0..4 {
+        match Check(k) {
+            case Ok(v): total = total + v;
+            case Err(e): ArrayPush(errors, e);
+        }
+    }
+    Log(total); Log(ArrayLength(errors)); Log(errors[1]);
+}

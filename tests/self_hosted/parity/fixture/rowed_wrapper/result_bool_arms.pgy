@@ -1,0 +1,10 @@
+// prints zero|no|yes
+func Check(k: Int) -> Result<Bool> { if k == 0 { return Err("zero"); } return Ok(k > 1); }
+func Main() -> Void {
+    for k in 0..3 {
+        match Check(k) {
+            case Ok(v): if v { Log("yes"); } else { Log("no"); }
+            case Err(e): Log(e);
+        }
+    }
+}

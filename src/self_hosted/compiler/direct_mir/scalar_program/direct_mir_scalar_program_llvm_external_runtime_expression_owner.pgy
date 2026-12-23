@@ -62,12 +62,12 @@ func DirectMirScalarProgramLlvmIntentObservabilityExpressionAt(
 }
 
 func DirectMirScalarProgramLlvmExternalRuntimeExpressionAt(
-    ref expressions: DirectMirScalarProgramExpressionSet, node: Int,
+    ref enums: DirectMirScalarProgramReferencedEnumFact, ref expressions: DirectMirScalarProgramExpressionSet, node: Int,
     result: String, left: String, right: String, ref arguments: Array<String>
 ) -> DirectMirScalarProgramLlvmStringExpression {
     if DirectMirScalarProgramLibraryCallKind(expressions.node_kinds[node]) {
         var value: String = result; if expressions.node_types[node] == CompilerAbiLayoutVoidTypeName() { value = ""; }
-        return DirectMirScalarProgramLlvmStringExpression(true, true, DirectMirScalarProgramLlvmLibraryCallInstructions(expressions.node_runtime_call_abi_ids[node], result, arguments), value);
+        return DirectMirScalarProgramLlvmStringExpression(true, true, DirectMirScalarProgramLlvmLibraryCallInstructions(enums, expressions.node_runtime_call_abi_ids[node], result, arguments), value);
     }
     let called: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmTaskCallAt(expressions, node, result, left, arguments);
     if called.matched { return called; }

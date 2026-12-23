@@ -21,11 +21,7 @@ func DirectMirScalarCfgProgramExtensionPreparationFromOwners(
     ref callables: DirectMirScalarCfgProgramCallableInventory,
     ref storage: DirectMirScalarCfgProgramGraphStorage,
     ref ownership: DirectMirScalarProgramCollectionOwnershipTransitionFact,
-    expressions: DirectMirScalarProgramExpressionSet,
-    option_int_abi: DirectMirOptionMatchAbiFact,
-    result_abi: DirectMirScalarResultAbiSet,
-    option_string_abi: DirectMirOptionMatchAbiFact,
-    option_bool_abi: DirectMirOptionMatchAbiFact
+    expressions: DirectMirScalarProgramExpressionSet
 ) -> DirectMirScalarCfgProgramExtensionPreparation {
     var callable: DirectMirScalarCfgProgramCallableFact =
         DirectMirScalarCfgProgramCallableFactInvalid();
@@ -43,8 +39,7 @@ func DirectMirScalarCfgProgramExtensionPreparationFromOwners(
             expressions, DirectMirScalarProgramExpressionSetDigest(expressions));
     let abi: DirectMirScalarProgramExtensionAbiSeal =
         DirectMirScalarProgramExtensionAbiSealFromOwners(
-            admitted, route, storage, sealed_expressions, option_int_abi,
-            result_abi, option_string_abi, option_bool_abi, callable);
+            admitted, route, storage, sealed_expressions, callable);
     if !abi.valid {
         Die(Concat("direct MIR scalar program extension ABI is invalid: stage=", abi.stage));
     }

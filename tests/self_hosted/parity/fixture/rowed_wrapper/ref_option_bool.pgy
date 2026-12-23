@@ -1,0 +1,3 @@
+// prints false|true
+func Flag(ref o: Option<Bool>) -> Bool { return o ?? true; }
+func Main() -> Void { let a: Option<Bool> = Some(false); let b: Option<Bool> = None(); Log(Flag(a)); Log(Flag(b)); }

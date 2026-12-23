@@ -147,7 +147,7 @@ func DirectMirScalarProgramCExpressionValues(
                 value = UnwrapOption(match_value);
                 if value == "" { Die("direct MIR scalar C match expression is invalid"); }
             } else {
-            let runtime_value: Option<String> = DirectMirScalarProgramCExternalRuntimeExpressionAt(expressions, node, left, right, arguments);
+            let runtime_value: Option<String> = DirectMirScalarProgramCExternalRuntimeExpressionAt(referenced_enum, expressions, node, left, right, arguments);
             if IsSome(runtime_value) { value = UnwrapOption(runtime_value);
             } else {
             var record_type: String = expressions.node_types[node];
@@ -204,7 +204,7 @@ func DirectMirScalarProgramCExpressionValues(
         }
         if retire[node - start] == 2 && kind == DirectMirScalarProgramExprRuntimeValueCall() {
             // The append copies its text; the fresh text is freed after the call returns.
-            value = "({ const char *pgy_appended_text = " + right + "; " + UnwrapOption(DirectMirScalarProgramCExternalRuntimeExpressionAt(expressions, node, left, "pgy_appended_text", arguments)) + "; free((void *)pgy_appended_text); })";
+            value = "({ const char *pgy_appended_text = " + right + "; " + UnwrapOption(DirectMirScalarProgramCExternalRuntimeExpressionAt(referenced_enum, expressions, node, left, "pgy_appended_text", arguments)) + "; free((void *)pgy_appended_text); })";
         } else if retire[node - start] > 0 &&
             kind != DirectMirScalarProgramExprArrayStringPushOwned() && !DirectMirOwnedStringOperandsRetireInline(kind) {
             var right_value: String = right; if right_value == "" { right_value = "NULL"; }

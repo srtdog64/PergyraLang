@@ -1,5 +1,4 @@
-// `option ?? fallback` over an Option<Int>, Option<Bool>, Option<String> or an
-// Option the referenced-enum fact lays out: the payload when present, else
+// `option ?? fallback`: the payload when the option holds one, else
 // the fallback. Native evaluates the option once and the fallback only when
 // the option is absent. Both backends evaluate the option once (a C helper's
 // argument, an LLVM value) and the fallback eagerly, so the fallback must be
@@ -14,10 +13,6 @@ import "../../../hir/ast_expression_graph_owner.pgy";
 import "../../../semantic/wrapper_type_owner.pgy";
 import "../../abi_layout_row_owner.pgy";
 
-func DirectMirScalarProgramExprCoalesceOptionInt() -> Int { return 162; }
-func DirectMirScalarProgramExprCoalesceOptionBool() -> Int { return 163; }
-func DirectMirScalarProgramExprCoalesceOptionString() -> Int { return 224; }
-
 func DirectMirScalarProgramCoalesceExpressionKindFact(
     source_kind: Int, left_type: String, right_type: String, arity: Int
 ) -> DirectMirScalarProgramExpressionKindFact {
@@ -25,13 +20,9 @@ func DirectMirScalarProgramCoalesceExpressionKindFact(
         return DirectMirScalarProgramExpressionKindFactInvalid();
     }
     if !IsSome(OptionCoalescePayloadTypeOpt(left_type, right_type)) { return DirectMirScalarProgramExpressionKindFactInvalid(); }
-    // Which other Options are stored that way is the enum fact's answer; the
+    // Which Options are stored as tagged values is the enum fact's answer; the
     // read's own readiness asks it.
-    var kind: Int = DirectMirScalarProgramExprTaggedVariantPayloadOr();
-    if right_type == CompilerAbiLayoutIntTypeName() { kind = DirectMirScalarProgramExprCoalesceOptionInt(); }
-    else if right_type == CompilerAbiLayoutBoolTypeName() { kind = DirectMirScalarProgramExprCoalesceOptionBool(); }
-    else if right_type == CompilerAbiLayoutStringTypeName() { kind = DirectMirScalarProgramExprCoalesceOptionString(); }
-    return DirectMirScalarProgramExpressionKindFact(true, kind, right_type, "");
+    return DirectMirScalarProgramExpressionKindFact(true, DirectMirScalarProgramExprTaggedVariantPayloadOr(), right_type, "");
 }
 
 // True when the subtree at `node` has no effect and cannot fail.
@@ -55,26 +46,4 @@ func DirectMirScalarProgramCoalesceFallbackPure(
             DirectMirScalarProgramCoalesceFallbackPure(facts, facts.node_rights[node], depth + 1);
     }
     return false;
-}
-
-func DirectMirScalarProgramCoalesceNodeReady(
-    ref facts: DirectMirScalarProgramExpressionSet, node: Int
-) -> Option<Bool> {
-    let kind: Int = facts.node_kinds[node];
-    if kind != DirectMirScalarProgramExprCoalesceOptionInt() &&
-        kind != DirectMirScalarProgramExprCoalesceOptionBool() &&
-        kind != DirectMirScalarProgramExprCoalesceOptionString() {
-        return None;
-    }
-    let left: Int = facts.node_lefts[node];
-    let right: Int = facts.node_rights[node];
-    if left < 0 || left >= node || right < 0 || right >= node ||
-        facts.node_parameter_ordinals[node] != -1 || facts.node_literals[node] != "" ||
-        facts.node_callable_rows[node] != -1 {
-        return Some(false);
-    }
-    let expected: DirectMirScalarProgramExpressionKindFact = DirectMirScalarProgramCoalesceExpressionKindFact(
-        AstExpressionNodeCoalesce(), facts.node_types[left], facts.node_types[right], 2);
-    return Some(expected.valid && expected.kind == kind && expected.type_name == facts.node_types[node] &&
-        DirectMirScalarProgramCoalesceFallbackPure(facts, right, 0));
 }

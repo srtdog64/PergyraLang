@@ -1,0 +1,11 @@
+// prints none|small|20
+func Make(x: Int) -> Option<Int> { if x > 0 { return Some(x); } return None(); }
+func Try(x: Int) -> Result<Int> { if x > 1 { return Ok(x); } return Err("small"); }
+func Main() -> Void {
+    for k in 0..3 {
+        match Make(k) {
+            case Some(v): match Try(v) { case Ok(w): Log(w * 10); case Err(e): Log(e); }
+            case None: Log("none");
+        }
+    }
+}

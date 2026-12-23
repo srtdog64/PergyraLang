@@ -60,7 +60,7 @@ func DirectMirStaticSelectedRecordScheduleExit(
     let graph: Int = plan.program.block_return_expression_rows[block];
     if graph < 0 { return; }
     let head: Int = plan.program.expressions.graph_roots[graph];
-    if head < 2 || plan.program.expressions.node_kinds[head] != DirectMirScalarProgramExprSomeString() {
+    if head < 2 || !DirectMirScalarProgramOptionTextBuilt(plan.program.expressions, head) {
         return;
     }
     let proof: Option<DirectMirStaticSelectedRecordProof> = DirectMirStaticSelectedRecordAt(

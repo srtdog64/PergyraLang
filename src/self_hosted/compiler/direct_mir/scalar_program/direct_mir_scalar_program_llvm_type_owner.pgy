@@ -1,6 +1,5 @@
 // LLVM scalar type spelling projected from canonical compiler type identities.
 import "../../abi_layout_row_owner.pgy";
-import "direct_mir_scalar_program_llvm_option_result_type_owner.pgy";
 import "direct_mir_scalar_program_llvm_logical_record_owner.pgy";
 import "direct_mir_scalar_program_llvm_logical_record_option_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_target_owner.pgy";
@@ -47,9 +46,7 @@ func DirectMirScalarProgramLlvmType(type_name: String) -> String {
     }
     // A resource slot travels as the address of its container.
     if DirectMirScalarProgramResourceSlotTypeReady(type_name) { return "ptr"; }
-    let task: String = DirectMirScalarProgramTaskHandleLlvmType(type_name);
-    if task != "" { return task; }
-    return DirectMirScalarProgramLlvmOptionResultType(type_name);
+    return DirectMirScalarProgramTaskHandleLlvmType(type_name);
 }
 func DirectMirScalarProgramLlvmTypeForProgram(
     type_name: String,

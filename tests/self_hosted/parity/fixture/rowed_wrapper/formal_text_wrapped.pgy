@@ -1,0 +1,9 @@
+// prints ab4|none|ab4
+// leaves 4/1
+func Wrap(ref name: String) -> Option<String> { if StringLength(name) > 1 { return Some(Concat("", name)); } return None(); }
+func Main() -> Void {
+    let name: String = "ab" + ToString(4);
+    match Wrap(name) { case Some(v): Log(v); case None: Log("none"); }
+    match Wrap("x") { case Some(v): Log(v); case None: Log("none"); }
+    Log(name);
+}

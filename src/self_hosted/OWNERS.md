@@ -3345,17 +3345,6 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/compiler/direct_mir/direct_mir_literal_log_emission_owner.pgy` -- C and
   LLVM text emission from the verified literal-Log plan only. It cannot read
   MIR declarations or create runtime nominal storage.
-- `src/self_hosted/compiler/direct_mir/direct_mir_option_match_abi_fact_owner.pgy` --
-  compact verified Option<Int> ABI receipt carrying every physical field needed
-  to reconstruct and recheck the canonical layout identity; it owns no target
-  spelling.
-- `src/self_hosted/compiler/direct_mir/direct_mir_option_match_abi_capture_owner.pgy` --
-  one-way projection from the admitted canonical ABI row to the compact ABI
-  receipt. Unsupported physical shapes fail before plan issuance.
-- `src/self_hosted/compiler/direct_mir/direct_mir_option_match_abi_projection_owner.pgy`
-  -- target-bound C or LLVM storage, aggregate, extension, and field-index
-  projection from the verified ABI receipt. The unselected backend mapping is
-  absent and cannot consume the receipt.
 - `src/self_hosted/compiler/direct_mir/direct_mir_array_int_abi_projection_owner.pgy` --
   selected C or LLVM mapping for the verified array plan. The unselected
   backend spelling is absent, and physical field indices derive from the
@@ -3621,39 +3610,11 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   reads, or other operations may not be evaluated. It consumes the normalized
   expression topology and keeps ordinary non-trapping Bool trees on the linear
   `and`/`or` path; it never infers callable purity from spelling.
-- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_option_int_expression_kind_owner.pgy`,
-  `direct_mir_scalar_program_option_int_builtin_signature_owner.pgy`, and
-  `direct_mir_scalar_program_option_int_expression_readiness_owner.pgy`
-  -- the reached Some/None/IsSome/UnwrapOption identities, canonical builtin
-  registry projection, and exact typed node shapes for the first non-scalar
-  value family in the shared program expression arena.
-- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_option_int_match_expression_kind_owner.pgy`,
-  `direct_mir_scalar_program_option_int_match_condition_owner.pgy`,
-  `direct_mir_scalar_program_option_int_match_expression_readiness_owner.pgy`,
-  and `direct_mir_scalar_program_option_int_expression_family_readiness_owner.pgy`
-  -- the target-neutral Option<Int> match identity, exact Some/None source-fact
-  admission, match-node shape, and disjoint readiness dispatch. A Some binding
-  is identified by its instruction-scoped LocalRef; a missing ABI receipt or
-  malformed pattern fails before either target is selected.
-- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_option_int_abi_owner.pgy`
-  -- the one program-wide Option<Int> representation receipt captured from the
-  persisted required MIR ABI row. Expression and complete by-value parameter
-  rows consume the same receipt. It rejects missing or disagreeing layouts;
-  consumers cannot infer tag order, field offsets, or backend type spellings.
-- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_option_int_owner.pgy`
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_match_expression_owner.pgy`
   and
-  `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_llvm_option_int_owner.pgy`
-  -- target projections and expression materialization for that admitted ABI.
-  Both targets consume the shared tag/value/print mapping and do not recreate
-  an Option layout from the surface type name.
-- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_option_int_accessor_preamble_owner.pgy`,
-  `direct_mir_scalar_program_option_int_match_target_expression_owner.pgy`,
-  `direct_mir_scalar_program_c_match_expression_owner.pgy`, and
   `direct_mir_scalar_program_llvm_match_expression_owner.pgy`
-  -- receipt-derived Option accessors, C/LLVM Option match projection, and the
-  two target match-family dispatch seams. They consume the admitted field index,
-  field name, extension, and tags; payload access never guesses a physical
-  layout and does not re-evaluate the source scrutinee.
+  -- the two target dispatchers over the match families. A match evaluates its
+  source scrutinee once.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_option_int_try_admission_owner.pgy`
   -- the reached try-let control-flow admission. It strips only the persisted
   unary try root, normalizes its operand through the shared expression owner,
@@ -3665,32 +3626,6 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   -- target control-flow consumers of that admitted operation. Both propagate
   None by returning the existing OptionInt absence value and write the Some
   payload to the declared Int local; neither rereads MIR or invents tags.
-- `src/self_hosted/compiler/direct_mir/direct_mir_option_string_abi_capture_owner.pgy`,
-  `direct_mir_scalar_program_option_string_abi_owner.pgy`,
-  `direct_mir_scalar_program_option_string_expression_kind_owner.pgy`,
-  `direct_mir_scalar_program_option_string_builtin_signature_owner.pgy`, and
-  `direct_mir_scalar_program_option_string_expression_readiness_owner.pgy`
-  -- the persisted Option<String> physical receipt and its contextual
-  Some/None/IsSome/UnwrapOption expression family. The same receipt owner
-  consumes complete by-value callable parameter ABI rows and cross-seals them
-  with instruction-owned receipts; a parameter does not invent a second
-  Option layout. Generic builtin identity is joined once with actual/expected
-  types; Option<Int> is not a fallback.
-- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_option_string_owner.pgy`
-  and
-  `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_llvm_option_string_owner.pgy`
-  -- C and LLVM materialization of the admitted tag-plus-pointer layout. Both
-  targets consume the same layout identity and reject field-offset mutation.
-- `src/self_hosted/compiler/direct_mir/direct_mir_option_bool_abi_capture_owner.pgy`,
-  `direct_mir_scalar_program_option_bool_abi_owner.pgy`,
-  `direct_mir_scalar_program_option_bool_expression_kind_owner.pgy`,
-  `direct_mir_scalar_program_option_bool_builtin_signature_owner.pgy`, and
-  `direct_mir_scalar_program_option_bool_expression_readiness_owner.pgy`
-  -- the persisted eight-byte Option<Bool> physical receipt and its contextual
-  Some/IsSome/UnwrapOption expression family. The same owner family admits the
-  generic persisted `None` leaf through
-  `direct_mir_scalar_program_option_absence_expression_owner.pgy`; it does not
-  invent an Option<Bool> layout from `Option<Unknown>`.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_expression_kind_id_owner.pgy`,
   `direct_mir_scalar_program_slice_expression_kind_owner.pgy`,
   `direct_mir_scalar_program_expression_kind_owner.pgy`, and
@@ -3698,11 +3633,6 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   for Bool equality and its recursive non-trapping proof. An Option<Bool>
   unwrap beneath `logical_and` remains conditional unless both equality
   operands are independently proven non-trapping.
-- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_option_bool_owner.pgy`
-  and
-  `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_llvm_option_bool_owner.pgy`
-  -- C and LLVM projections of the admitted tag-plus-bool layout. Both targets
-  consume the same size, alignment, field offset, and discriminant receipt.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_record_abi_fact_owner.pgy`
   -- physical layout receipts indexed by the logical-record identity inventory.
   It consumes declaration-owned layout rows, carries exact field spans, and
@@ -3760,11 +3690,9 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   are not erased into this storage-only representation. C forward declarations
   and LLVM named types preserve declaration order and the same field ordinals.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_coalesce_expression_kind_owner.pgy`
-  (kinds, classification, node readiness) and `direct_mir_scalar_program_coalesce_expression_owner.pgy`
-  (C and LLVM) -- `option ?? fallback` over an `Option<Int>` or `Option<Bool>`
-  with a pure fallback (literals, locals, parameters, negation, `+`, `-`,
-  `*`): both backends evaluate the option once (a C helper's argument, an
-  LLVM value) and the fallback eagerly, which a pure fallback makes
+  -- `option ?? fallback` over an Option with a pure fallback (literals,
+  locals, parameters, negation, `+`, `-`, `*`). Both backends evaluate the
+  option once and the fallback eagerly, which a pure fallback makes
   unobservable; native evaluates it only when the option is absent. Any
   other fallback is refused. `None()`, a zero-argument call
   to `None`, is admitted as the absence of the expected Option by
@@ -3889,11 +3817,17 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   routine-name branches, general Int relabeling, payload-bearing variants, and
   backend MIR rereads are forbidden. C and LLVM consume its canonical Int ABI
   type only after this fact is admitted.
-- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_abi_wrapper_type_owner.pgy`
-  -- the Option and Result types a compiler ABI layout row fixes.
-- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_wrapper_parameter_abi_owner.pgy`
-  -- layout rows of the `Option` and `Result` values a routine takes, where a
-  compiler ABI row fixes the layout.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_tagged_wrapper_layout_owner.pgy`
+  -- where the tag and the payloads of an `Option` or `Result` with a compiler
+  ABI row lie: a 32-bit Int payload, two payloads of one type in one place,
+  and the C assertions of the row. A row the declaration does not produce
+  is refused.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_tagged_wrapper_reach_owner.pgy`
+  -- which enum rows a program uses, so that a target declares no wrapper
+  nothing names.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_wrapper_abi_receipt_owner.pgy`
+  -- the layout row a wrapper value carries at a parameter or an instruction,
+  compared with the row the MIR producer writes for its type.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_unwrap_panic_owner.pgy`
   -- which expressions can fail an unwrap, and the runtime panic the C
   projection reports there.
@@ -3901,8 +3835,9 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   `direct_mir_scalar_program_tagged_wrapper_builtin_signature_owner.pgy`,
   `direct_mir_scalar_program_tagged_wrapper_read_owner.pgy`, and
   `direct_mir_scalar_program_tagged_wrapper_expression_owner.pgy` -- an
-  `Option<T>` or `Result<T, E>` without a compiler ABI layout row as a tagged
-  value with two variants. The type owner decides which wrappers these are
+  `Option<T>` or `Result<T, E>` as a tagged
+  value with two variants. Option of a record and Option of an enum with
+  payloads have a family of their own. The type owner decides which wrappers these are
   from the payload declarations and spells the two variants; the
   referenced-enum fact carries each as a row with no declaration. The
   signature owner maps `Some`, `None`, `Ok`, `Err`, the questions and the

@@ -1,0 +1,11 @@
+// prints t4|t4|none|t4
+// leaves 3/1
+func Make(k: Int) -> Option<String> { if k > 0 { return Some("t" + ToString(k)); } return None(); }
+func Pick(o: Option<String>) -> String {
+    match o {
+        case Some(v): return v;
+        case None: return "none";
+    }
+    return "end";
+}
+func Main() -> Void { let a: Option<String> = Make(4); Log(Pick(a)); Log(Pick(a)); Log(Pick(Make(0))); Log(UnwrapOption(a)); }

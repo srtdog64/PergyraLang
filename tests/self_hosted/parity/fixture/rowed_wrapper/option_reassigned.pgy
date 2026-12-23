@@ -1,0 +1,11 @@
+// prints t1|t2|none
+// leaves 6/2
+func Make(k: Int) -> Option<String> { if k > 0 { return Some("t" + ToString(k)); } return None(); }
+func Main() -> Void {
+    var held: Option<String> = Make(1);
+    match held { case Some(v): Log(v); case None: Log("none"); }
+    held = Make(2);
+    match held { case Some(v): Log(v); case None: Log("none"); }
+    held = None();
+    match held { case Some(v): Log(v); case None: Log("none"); }
+}

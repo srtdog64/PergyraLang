@@ -1,0 +1,10 @@
+// prints true|0
+func Make(x: Int) -> Option<Bool> { if x > 0 { return Some(true); } return None(); }
+func Show(x: Int) -> Void {
+    let o: Option<Bool> = Make(x);
+    match o {
+        case Some(v): Log(v);
+        case None: Log(0);
+    }
+}
+func Main() -> Void { Show(1); Show(0); }

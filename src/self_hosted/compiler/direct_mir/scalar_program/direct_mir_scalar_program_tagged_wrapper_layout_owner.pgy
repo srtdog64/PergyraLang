@@ -1,0 +1,100 @@
+// Where the parts of a wrapper with a compiler ABI row lie.
+//
+// The MIR producer writes a layout row for these nine types wherever a value
+// of one crosses a routine or an instruction. The program declares the type
+// itself, like every other tagged value, and must place each part where the
+// row says: an Int payload takes 32 bits, and two payloads of one type share
+// their place. The C declaration asserts the row, and both targets refuse a
+// row their declaration does not produce.
+import "../direct_mir_canonical_abi_row_owner.pgy";
+import "../../abi_layout_row_owner.pgy";
+import "direct_mir_scalar_program_tagged_wrapper_type_owner.pgy";
+
+func DirectMirScalarProgramRowedWrapperNames() -> Array<String> {
+    return ["Option<Int>", "Option<Long>", "Option<Float>", "Option<Double>", "Option<Bool>", "Option<String>",
+        "Result<Int>", "Result<Bool>", "Result<String>"];
+}
+
+func DirectMirScalarProgramWrapperRowed(type_name: String) -> Bool {
+    if !IsOptionType(type_name) && !IsResultType(type_name) { return false; }
+    let names: Array<String> = DirectMirScalarProgramRowedWrapperNames();
+    for name in names { if name == type_name { return true; } }
+    return false;
+}
+
+// Whether wrapper `type_name` stores its `payload_type` in 32 bits. The
+// program's own Int is wider.
+func DirectMirScalarProgramWrapperPayloadNarrow(type_name: String, payload_type: String) -> Bool {
+    return payload_type == CompilerAbiLayoutIntTypeName() && DirectMirScalarProgramWrapperRowed(type_name);
+}
+
+// Whether the two payloads of wrapper `type_name` lie in one place.
+func DirectMirScalarProgramWrapperPayloadShared(type_name: String) -> Bool {
+    if !DirectMirScalarProgramWrapperRowed(type_name) { return false; }
+    let payloads: Array<String> = DirectMirScalarProgramTaggedWrapperArguments(type_name);
+    return ArrayLength(payloads) == 2 && payloads[0] == payloads[1];
+}
+
+// The size of a payload of a wrapper with a row. It is also its alignment.
+func DirectMirScalarProgramRowedPayloadSize(type_name: String) -> Int {
+    if type_name == CompilerAbiLayoutBoolTypeName() { return 1; }
+    if type_name == CompilerAbiLayoutIntTypeName() || type_name == CompilerAbiLayoutFloatTypeName() { return 4; }
+    return 8;
+}
+
+func DirectMirScalarProgramRowedPlace(after: Int, size: Int) -> Int {
+    return (after + size - 1) / size * size;
+}
+
+// The byte offset of each payload of wrapper `type_name`, then its size and
+// alignment, as the program's declaration places them behind a 32-bit tag.
+// Dies when the producer's row says otherwise.
+func DirectMirScalarProgramRowedWrapperLayout(type_name: String) -> Array<Int> {
+    let payloads: Array<String> = DirectMirScalarProgramTaggedWrapperArguments(type_name);
+    let joined: Bool = DirectMirScalarProgramWrapperPayloadShared(type_name);
+    var layout: Array<Int> = [];
+    var end: Int = 4;
+    var align: Int = 4;
+    var ordinal: Int = 0;
+    while ordinal < ArrayLength(payloads) {
+        let size: Int = DirectMirScalarProgramRowedPayloadSize(payloads[ordinal]);
+        if ordinal == 0 || !joined {
+            ArrayPush(layout, DirectMirScalarProgramRowedPlace(end, size));
+            end = layout[ordinal] + size;
+        } else {
+            let place: Int = layout[0];
+            ArrayPush(layout, place);
+        }
+        if size > align { align = size; }
+        ordinal = ordinal + 1;
+    }
+    ArrayPush(layout, DirectMirScalarProgramRowedPlace(end, align));
+    ArrayPush(layout, align);
+    let row: MirAbiLayoutRowCapture = DirectMirCanonicalAbiRow(type_name);
+    var ready: Bool = row.valid && row.size_text == ToString(layout[ArrayLength(payloads)]) &&
+        row.align_text == ToString(align) && row.primary_tag_text == "0" && row.secondary_tag_text == "1" &&
+        ArrayLength(row.field_offsets) == ArrayLength(payloads) + 1 && row.field_offsets[0] == "0" &&
+        row.field_sizes[0] == "4";
+    ordinal = 0;
+    while ready && ordinal < ArrayLength(payloads) {
+        ready = row.field_offsets[ordinal + 1] == ToString(layout[ordinal]) &&
+            row.field_sizes[ordinal + 1] == ToString(DirectMirScalarProgramRowedPayloadSize(payloads[ordinal]));
+        ordinal = ordinal + 1;
+    }
+    if !ready { Die("direct MIR scalar program stores " + type_name + " unlike its ABI row"); }
+    return layout;
+}
+
+// The C text that has the compiler check the row of wrapper `type_name`.
+func DirectMirScalarProgramCRowedWrapperAssertions(type_name: String, c_type: String) -> String {
+    let layout: Array<Int> = DirectMirScalarProgramRowedWrapperLayout(type_name);
+    let payloads: Int = ArrayLength(layout) - 2;
+    var held: String = "sizeof(" + c_type + ") == " + ToString(layout[payloads]) + " && _Alignof(" + c_type + ") == " +
+        ToString(layout[payloads + 1]);
+    var ordinal: Int = 0;
+    while ordinal < payloads {
+        held = held + " && offsetof(" + c_type + ", v" + ToString(ordinal) + "._0) == " + ToString(layout[ordinal]);
+        ordinal = ordinal + 1;
+    }
+    return "_Static_assert(" + held + ", \"" + type_name + " layout\");\n";
+}

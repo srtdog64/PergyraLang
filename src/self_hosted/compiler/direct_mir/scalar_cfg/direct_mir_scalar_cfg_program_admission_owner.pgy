@@ -18,8 +18,6 @@ func DirectMirScalarCfgProgramExtensionFromPreparation(
             operation_secondary_expression_rows, operation_target_paths,
             block_return_expression_rows,
             preparation.closed_call_abi, preparation.abi.runtime,
-            preparation.abi.option_int, preparation.abi.result,
-            preparation.abi.option_string, preparation.abi.option_bool,
             preparation.abi.logical_record, preparation.abi.referenced_enum,
             preparation.abi.payload_free_enum,
             preparation.abi.opaque_readonly_zones,

@@ -305,7 +305,7 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
             } else {
             let runtime_value: DirectMirScalarProgramLlvmStringExpression =
                 DirectMirScalarProgramLlvmExternalRuntimeExpressionAt(
-                    expressions, node, result, left, right, arguments);
+                    referenced_enum, expressions, node, result, left, right, arguments);
             if runtime_value.matched {
                 if !runtime_value.valid {
                     return DirectMirScalarProgramLlvmExpression(false, "", "", "");

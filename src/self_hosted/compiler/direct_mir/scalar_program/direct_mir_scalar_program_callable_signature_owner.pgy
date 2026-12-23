@@ -3,7 +3,6 @@ import "../direct_mir_routine_signature_fact_owner.pgy";
 import "../../abi_layout_row_owner.pgy";
 import "direct_mir_scalar_program_callable_parameter_policy_owner.pgy";
 import "direct_mir_scalar_program_callable_parameter_role_plan_owner.pgy";
-import "direct_mir_scalar_program_abi_wrapper_type_owner.pgy";
 import "direct_mir_scalar_program_opaque_readonly_zone_fact_owner.pgy";
 func DirectMirScalarProgramCallableReturnTypeReady(
     type_name: String,
@@ -16,8 +15,7 @@ func DirectMirScalarProgramCallableReturnTypeReady(
         type_name == CompilerAbiLayoutArrayIntTypeName() ||
         type_name == CompilerAbiLayoutArrayBoolTypeName() ||
         type_name == CompilerAbiLayoutArrayStringTypeName() ||
-        DirectMirScalarProgramCollectionHandleTypeReady(type_name) ||
-        DirectMirScalarProgramAbiWrapperTypeReady(type_name) {
+        DirectMirScalarProgramCollectionHandleTypeReady(type_name) {
         return true;
     }
     return DirectMirScalarProgramLogicalRecordTypeReady(

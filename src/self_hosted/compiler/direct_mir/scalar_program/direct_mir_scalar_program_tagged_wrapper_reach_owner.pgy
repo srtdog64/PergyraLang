@@ -1,0 +1,38 @@
+// Which rows of the referenced-enum fact a program uses. The wrappers with a
+// compiler ABI row are always rows of the fact, because an expression may name
+// one no value does; a target declares only those the program reaches.
+import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "direct_mir_scalar_program_tagged_wrapper_layout_owner.pgy";
+
+func DirectMirScalarProgramTaggedWrapperReachAdd(
+    ref rows: HashMap<String, Int>, ref type_names: Array<String>, inout reached: Array<Bool>
+) -> Void {
+    var next: Int = 0;
+    while next < ArrayLength(type_names) {
+        if MapHas(rows, type_names[next]) {
+            let row: Int = MapGet(rows, type_names[next]);
+            ArraySet(reached, row, true);
+        }
+        next = next + 1;
+    }
+}
+
+func DirectMirScalarProgramTaggedWrapperReach(ref plan: DirectMirScalarCfgGraphPlan) -> Array<Bool> {
+    var rows: HashMap<String, Int> = MapNew();
+    var reached: Array<Bool> = [];
+    var row: Int = 0;
+    while row < ArrayLength(plan.program.referenced_enum.names) {
+        let rowed: Bool = plan.program.referenced_enum.declaration_rows[row] < 0 &&
+            DirectMirScalarProgramWrapperRowed(plan.program.referenced_enum.names[row]);
+        if rowed { MapSet(rows, plan.program.referenced_enum.names[row], row); }
+        ArrayPush(reached, !rowed);
+        row = row + 1;
+    }
+    DirectMirScalarProgramTaggedWrapperReachAdd(rows, plan.local_types, reached);
+    DirectMirScalarProgramTaggedWrapperReachAdd(rows, plan.routines.parameter_types, reached);
+    DirectMirScalarProgramTaggedWrapperReachAdd(rows, plan.routines.return_types, reached);
+    DirectMirScalarProgramTaggedWrapperReachAdd(rows, plan.program.logical_record.field_types, reached);
+    DirectMirScalarProgramTaggedWrapperReachAdd(rows, plan.program.referenced_enum.variant_param_types, reached);
+    DirectMirScalarProgramTaggedWrapperReachAdd(rows, plan.program.expressions.node_types, reached);
+    return reached;
+}

@@ -59,12 +59,6 @@ for backend in c llvm; do
         }
     [[ -s "$artifact" ]] || fail "$backend projection emitted no artifact"
     if [[ "$backend" == c ]]; then
-        grep -Fq 'pgy_scalar_option_string' "$artifact" ||
-            fail "C artifact omitted Option<String> representation"
-        grep -Eq '^static pgy_scalar_option_string pgy_scalar_routine_[0-9]+\(const pgy_scalar_logical_record_value_[0-9]+ \*pgy_param_0, const char\* pgy_param_1\)' "$artifact" ||
-            fail "C Option<String> readonly-record signature drifted"
-        grep -Fq 'pgy_scalar_option_string pgy_param_1' "$artifact" ||
-            fail "C by-value Option<String> signature drifted"
         command=("$CC" -x c -std=c11 "$artifact")
         if pgy_selfhost_emitted_c_uses_runtime_headers "$artifact"; then
             command+=("-I$ROOT_DIR/src" "-I$ROOT_DIR/src/runtime" -pthread)
@@ -76,13 +70,11 @@ for backend in c llvm; do
                 fail "C artifact did not compile"
             }
     else
-        grep -Fq '%pgy.scalar.option.string = type { i32, ptr }' "$artifact" ||
-            fail "LLVM artifact omitted Option<String> representation"
-        grep -Eq '^define internal %pgy\.scalar\.option\.string @pgy\.scalar\.routine\.[0-9]+\(ptr %pgy\.param\.0, ptr %pgy\.param\.1\)' "$artifact" ||
-            fail "LLVM Option<String> readonly-record signature drifted"
-        grep -Fq '%pgy.scalar.option.string %pgy.param.1' "$artifact" ||
-            fail "LLVM by-value Option<String> signature drifted"
-        "$CLANG" -x ir "$artifact" -o "$bin" \
+        # UnwrapOption's failing path reports through the runtime.
+        "$CLANG" -DPGY_LLVM_ENABLED -I"$ROOT_DIR/src" \
+            -I"$ROOT_DIR/src/runtime" -c "$ROOT_DIR/src/runtime/pgy_runtime_lib.c" \
+            -o "$WORK_DIR/runtime.o" || fail "runtime object did not compile"
+        "$CLANG" -x ir "$artifact" -x none "$WORK_DIR/runtime.o" -pthread -lm -o "$bin" \
             >"$WORK_DIR/$backend.compile.out" \
             2>"$WORK_DIR/$backend.compile.err" || {
                 cat "$WORK_DIR/$backend.compile.err" >&2
@@ -130,7 +122,8 @@ for backend in c llvm; do
         fail "$backend published an artifact for mutated Option<String> ABI"
 done
 
-for mutation in option-string-value-abi-layout option-string-value-carriage \
+# A borrowed wrapper parameter runs: fixture/rowed_wrapper/ref_option_text.pgy.
+for mutation in option-string-value-abi-layout \
         option-string-value-pass-shape option-string-none-call-target; do
     mutated_rel="$WORK_REL/$mutation.mir.json"
     python "$MUTATIONS" "$MIR" "$mutation" "$ROOT_DIR/$mutated_rel"

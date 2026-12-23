@@ -1,0 +1,11 @@
+// prints -2147483647|2147483647|-2147483646|-2147483648|2147483647|-5|-10
+func Echo(x: Int) -> Option<Int> { return Some(x); }
+func Twice(x: Int) -> Result<Int> { return Ok(x); }
+func Main() -> Void {
+    let low: Int = 0 - 2147483647;
+    match Echo(low) { case Some(v): Log(v); case None: Log("none"); }
+    match Echo(2147483647) { case Some(v): Log(v); case None: Log("none"); }
+    match Twice(low) { case Ok(v): Log(v + 1); case Err(e): Log(e); }
+    Log(UnwrapOption(Echo(low)) - 1); Log(Unwrap(Twice(2147483647)));
+    Log(Echo(0 - 5) ?? 9); Log(UnwrapOption(Echo(0 - 5)) * 2);
+}

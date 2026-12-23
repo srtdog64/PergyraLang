@@ -25,9 +25,7 @@ func DirectMirCollectionOwnershipValueCopySourceReady(
     return kind == DirectMirScalarProgramExprStringLiteral() ||
         kind == DirectMirScalarProgramExprLocal() ||
         kind == DirectMirScalarProgramExprParameter() ||
-        kind == DirectMirScalarProgramExprUnwrapOptionString() ||
         kind == DirectMirScalarProgramExprTaggedVariantPayload() || kind == DirectMirScalarProgramExprTaggedVariantPayloadOr() ||
-        kind == DirectMirScalarProgramExprCoalesceOptionString() ||
         kind == DirectMirScalarProgramExprLogicalRecordMember() ||
         kind == DirectMirScalarProgramExprArrayStringIndex() || kind == DirectMirScalarProgramExprListGet() ||
         kind == DirectMirScalarProgramExprLogicalRecordArrayIndex();

@@ -1,0 +1,10 @@
+// refused direct MIR scalar program route rejected: owner=callable-route-envelope stage=parameter-type-or-carriage
+func Make(k: Int) -> Option<String> { if k > 0 { return Some("t" + ToString(k)); } return None(); }
+func Next(inout o: Option<String>, k: Int) -> Void { o = Make(k); }
+func Main() -> Void {
+    var a: Option<String> = Make(1);
+    Next(a, 2);
+    match a { case Some(v): Log(v); case None: Log("none"); }
+    Next(a, 0);
+    Log(IsSome(a));
+}
