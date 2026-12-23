@@ -9,9 +9,10 @@ import "direct_mir/scalar_program/direct_mir_scalar_program_expression_consumer_
 func DirectMirOwnedCallRetiredOperands(ref plan: DirectMirScalarCfgGraphPlan,
     ref expressions: DirectMirScalarProgramExpressionSet, node: Int, start: Int, ref users: Array<Int>) -> Int {
     let callee: Int = expressions.node_callable_rows[node];
-    // A library function reads its String arguments and keeps none.
-    let library: Bool = DirectMirScalarProgramLibraryCallKind(expressions.node_kinds[node]);
-    if !library && (expressions.node_kinds[node] != DirectMirScalarProgramExprDirectCall() || callee < 0) { return 0; }
+    // A library function reads its String arguments and keeps none, and a
+    // spawn gives the task copies of its own.
+    let reading: Bool = DirectMirScalarProgramReadingCallKind(expressions.node_kinds[node]);
+    if !reading && (expressions.node_kinds[node] != DirectMirScalarProgramExprDirectCall() || callee < 0) { return 0; }
     let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(expressions, node);
     var retired: Int = 0;
     var bit: Int = 1;
@@ -20,7 +21,7 @@ func DirectMirOwnedCallRetiredOperands(ref plan: DirectMirScalarCfgGraphPlan,
         let child: Int = DirectMirScalarProgramArgumentViewAt(expressions, operands, ordinal);
         let source: Int = expressions.node_kinds[child];
         if users[child - start] == 1 && expressions.node_types[child] == CompilerAbiLayoutStringTypeName() &&
-            (library || plan.string_results.left_formals[plan.routines.parameter_starts[callee] + ordinal]) &&
+            (reading || plan.string_results.left_formals[plan.routines.parameter_starts[callee] + ordinal]) &&
             (DirectMirScalarProgramFreshStringExpressionKind(source) || DirectMirScalarProgramDirectCallReturnsOwnedString(plan, child)) {
             retired = retired + bit;
         }

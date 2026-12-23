@@ -20,6 +20,7 @@ import "../../../codegen/runtime_abi/hashmap_runtime_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_element_collection_owner.pgy";
 import "../../../mir/local_ref_identity_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_resource_slot_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_task_handle_owner.pgy";
 func DirectMirScalarCfgCLocalDeclarationsInRange(
     ref plan: DirectMirScalarCfgGraphPlan, int_c_type: String, start: Int, count: Int, routine: Int
 ) -> String {
@@ -41,7 +42,9 @@ func DirectMirScalarCfgCLocalDeclarationsInRange(
             DirectMirScalarProgramCReferencedEnumTargetType(
                 result_type, plan.program.logical_record,
                 plan.program.referenced_enum);
-        let slot_storage: String = DirectMirScalarProgramCResourceSlotStorageType(plan.program.resource_slot, plan.local_types[row]);
+        // A container or a task handle starts zeroed.
+        var slot_storage: String = DirectMirScalarProgramCResourceSlotStorageType(plan.program.resource_slot, plan.local_types[row]);
+        if slot_storage == "" { slot_storage = DirectMirScalarProgramTaskHandleCType(plan.local_types[row]); }
         output = Concat(output, "    ");
         if slot_storage != "" { output = Concat(output, slot_storage);
         } else if hashmap.ok { output = Concat(output, hashmap.c_value_type);

@@ -21,12 +21,15 @@ import "../scalar_program/direct_mir_scalar_program_payload_free_enum_result_pro
 import "../../../codegen/runtime_abi/host_io_runtime_owner.pgy";
 import "../../../codegen/runtime_abi/slice_runtime_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_resource_slot_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_task_handle_owner.pgy";
 
 func DirectMirScalarCfgProgramCType(type_name: String, int_c_type: String,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact) -> String {
     let handle: String = DirectMirScalarProgramCollectionHandleCValueType(type_name);
     if handle != "" { return handle; }
+    let task: String = DirectMirScalarProgramTaskHandleCType(type_name);
+    if task != "" { return task; }
     let runtime_value: CompilerRuntimeValueRepresentation =
         CompilerRuntimeValueRepresentationFor(type_name);
     if runtime_value.valid { return runtime_value.c_type; }

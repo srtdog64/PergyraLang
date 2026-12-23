@@ -2,12 +2,13 @@
 import "scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_logical_record_array_target_owner.pgy";
 import "../../semantic/wrapper_type_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_task_handle_owner.pgy";
 
 func DirectMirArrayStoragePlainType(ref plan: DirectMirScalarCfgGraphPlan,
     type_name: String, depth: Int) -> Bool {
     if depth >= 32 { return false; }
     if type_name == "Int" || type_name == "Long" || type_name == "Float" ||
-        type_name == "Double" || type_name == "Bool" || type_name == "Duration" { return true; }
+        type_name == "Double" || type_name == "Bool" || type_name == "Duration" || DirectMirScalarProgramTaskHandleTypeReady(type_name) { return true; }
     let result_payload: Option<String> = ResultPayloadTypeOpt(type_name);
     let result_error: Option<String> = ResultErrorTypeOpt(type_name);
     if IsSome(result_payload) || IsSome(result_error) {

@@ -25,6 +25,7 @@ import "direct_mir_scalar_program_aggregate_option_builtin_projection_owner.pgy"
 import "direct_mir_scalar_program_logical_record_array_value_result_policy_owner.pgy";
 import "direct_mir_scalar_program_compiler_artifact_builtin_signature_owner.pgy";
 import "direct_mir_scalar_program_task_builtin_owner.pgy";
+import "direct_mir_scalar_program_task_call_owner.pgy";
 import "direct_mir_scalar_program_builtin_argument_prefix_owner.pgy";
 import "../../runtime_value_call_abi_owner.pgy";
 import "../../../lib/intent_observability_abi_projection_owner.pgy";
@@ -149,6 +150,8 @@ func DirectMirScalarProgramBuiltinSignatureFactForCall(
     let resource_slot: DirectMirScalarProgramBuiltinSignatureFact =
         DirectMirScalarProgramResourceSlotBuiltinSignatureForCall(name, actual_types, expected_type);
     if resource_slot.valid { return resource_slot; }
+    let cancel: DirectMirScalarProgramBuiltinSignatureFact = DirectMirScalarProgramTaskCancelSignatureForCall(name, actual_types);
+    if cancel.valid { return cancel; }
     let fact: DirectMirScalarProgramBuiltinSignatureFact = DirectMirScalarProgramBuiltinSignatureFactFromName(registry, name);
     if !fact.valid { return fact; }
     let retire_storage: Bool = fact.expression_kind == DirectMirScalarProgramExprArrayDropStorage();

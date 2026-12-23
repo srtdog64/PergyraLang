@@ -8,6 +8,7 @@ import "../scalar_program/direct_mir_scalar_program_c_slice_expression_owner.pgy
 import "direct_mir_scalar_cfg_program_c_operation_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_array_mutation_owner.pgy";
 import "direct_mir_scalar_cfg_local_emission_owner.pgy";
+import "direct_mir_scalar_cfg_program_task_block_owner.pgy";
 import "direct_mir_scalar_cfg_string_c_materialization_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_builtin_materialization_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_string_collection_materialization_owner.pgy";
@@ -62,6 +63,7 @@ func DirectMirScalarCfgProgramCRoutine(ref plan: DirectMirScalarCfgGraphPlan, re
         plan.program.runtime_abi.process_args_id != 0 {
         TextBuilderAppend(output, HostIORuntimeCArgsCapturePrefix());
     }
+    if routine == plan.routines.entrypoint_ordinal { TextBuilderAppend(output, DirectMirScalarCfgProgramCTaskPoolStart(plan)); }
     TextBuilderAppend(output, DirectMirScalarProgramCArrayIntValueResultCopyIn(plan, routine));
     TextBuilderAppend(output, DirectMirScalarProgramCArrayBoolValueResultCopyIn(plan, routine));
     TextBuilderAppend(output, DirectMirScalarProgramCArrayStringValueResultCopyIn(plan, routine, array_string_projection));

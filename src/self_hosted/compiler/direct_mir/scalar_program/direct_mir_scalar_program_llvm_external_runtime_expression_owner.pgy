@@ -7,6 +7,7 @@ import "direct_mir_scalar_program_llvm_type_owner.pgy";
 import "direct_mir_scalar_program_llvm_external_runtime_declaration_owner.pgy";
 import "direct_mir_scalar_program_task_builtin_owner.pgy";
 import "direct_mir_scalar_program_library_call_projection_owner.pgy";
+import "direct_mir_scalar_program_task_call_projection_owner.pgy";
 import "../../../lib/intent_observability_abi_projection_owner.pgy";
 
 func DirectMirScalarProgramLlvmTaskObservationExpressionAt(
@@ -68,6 +69,8 @@ func DirectMirScalarProgramLlvmExternalRuntimeExpressionAt(
         var value: String = result; if expressions.node_types[node] == CompilerAbiLayoutVoidTypeName() { value = ""; }
         return DirectMirScalarProgramLlvmStringExpression(true, true, DirectMirScalarProgramLlvmLibraryCallInstructions(expressions.node_runtime_call_abi_ids[node], result, arguments), value);
     }
+    let called: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmTaskCallAt(expressions, node, result, left, arguments);
+    if called.matched { return called; }
     let task: DirectMirScalarProgramLlvmStringExpression =
         DirectMirScalarProgramLlvmTaskObservationExpressionAt(
             expressions, node, result);

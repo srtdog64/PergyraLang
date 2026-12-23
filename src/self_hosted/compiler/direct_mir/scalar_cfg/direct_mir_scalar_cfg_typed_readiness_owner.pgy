@@ -156,7 +156,8 @@ func DirectMirScalarCfgTypedPlanFailure(
                 DirectMirScalarProgramReferencedEnumValueTypeReady(
                     type_name, plan.program.logical_record,
                     plan.program.referenced_enum) ||
-                DirectMirScalarProgramResourceSlotAbiRow(plan.program.resource_slot, type_name) >= 0;
+                DirectMirScalarProgramResourceSlotAbiRow(plan.program.resource_slot, type_name) >= 0 ||
+                DirectMirScalarProgramTaskHandleTypeReady(type_name);
         }
         if !type_ready { return "local-type local=" + plan.local_names[row] + " type=" + type_name; }
         row = row + 1;

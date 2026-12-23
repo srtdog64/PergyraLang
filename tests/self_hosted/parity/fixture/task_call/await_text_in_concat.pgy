@@ -1,0 +1,8 @@
+// prints n1n2|4|same
+async func Name(n: Int) -> String { return Concat("n", ToString(n)); }
+async func Main() -> Void {
+    let text: String = Concat(await spawn Name(1), await spawn Name(2));
+    Log(text);
+    Log(StringLength(await spawn Name(100)));
+    if (await spawn Name(1)) == "n1" { Log("same"); }
+}

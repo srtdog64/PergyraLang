@@ -9,6 +9,7 @@ import "../../../semantic/ast_type_name_canonical_owner.pgy";
 import "../../../mir_lower/routine_fact_index_schema_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_resource_slot_family_owner.pgy";
 
+import "../scalar_program/direct_mir_scalar_program_task_handle_owner.pgy";
 func DirectMirScalarCfgValueTypeFamilyReady(type_name: String,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact) -> Bool {
@@ -21,7 +22,7 @@ func DirectMirScalarCfgValueTypeFamilyReady(type_name: String,
         DirectMirScalarProgramLogicalRecordOptionTypeReady(logical_record, type_name) ||
         DirectMirScalarProgramReferencedEnumValueTypeReady(
             type_name, logical_record, referenced_enum) ||
-        DirectMirScalarProgramResourceSlotTypeReady(type_name);
+        DirectMirScalarProgramResourceSlotTypeReady(type_name) || DirectMirScalarProgramTaskHandleTypeReady(type_name);
 }
 
 func DirectMirScalarCfgValueTypeProject(type_name: String,

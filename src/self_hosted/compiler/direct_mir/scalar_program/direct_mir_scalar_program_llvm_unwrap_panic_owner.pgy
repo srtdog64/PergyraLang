@@ -18,6 +18,7 @@ import "direct_mir_scalar_program_option_string_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_logical_record_option_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_payload_enum_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_result_int_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_task_call_owner.pgy";
 
 func DirectMirScalarProgramLlvmInternalInvariantPanicFn() -> String {
     return "pgy_runtime_panic_internal_invariant_export";
@@ -35,7 +36,8 @@ func DirectMirScalarProgramLlvmUnwrapPanicKinds() -> Array<Int> {
 }
 
 // The one declaration of the export in the module, for the unwrap helpers and
-// for SliceCopy's missing-storage path, plus the unwrap reason globals.
+// for SliceCopy's missing-storage path and for a task that cannot start or
+// has no result, plus the unwrap reason globals.
 func DirectMirScalarProgramLlvmInternalInvariantPanicDeclarations(
     ref plan: DirectMirScalarCfgGraphPlan
 ) -> String {
@@ -45,7 +47,8 @@ func DirectMirScalarProgramLlvmInternalInvariantPanicDeclarations(
         if DirectMirScalarProgramExpressionContainsKind(plan.program.expressions, kinds[row]) { unwrap = true; }
         row = row + 1;
     }
-    if !unwrap && !DirectMirScalarProgramSliceCopyReached(plan.program.expressions) { return ""; }
+    if !unwrap && !DirectMirScalarProgramSliceCopyReached(plan.program.expressions) &&
+        !DirectMirScalarProgramTaskCallReached(plan.program.expressions) { return ""; }
     let output: String = "declare void @" + DirectMirScalarProgramLlvmInternalInvariantPanicFn() + "(ptr)\n";
     if !unwrap { return output; }
     return output +

@@ -1,0 +1,6 @@
+// refused direct MIR scalar operation expression is invalid: operation=1 kind=26
+async func Count(ref text: String) -> Int { return StringLength(text); }
+async func Main() -> Void {
+    let text: String = Concat("a", "b");
+    Log(await spawn Count(text));
+}

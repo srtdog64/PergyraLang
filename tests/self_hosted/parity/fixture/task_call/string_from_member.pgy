@@ -1,0 +1,7 @@
+// prints abc
+struct Row { name: String; }
+async func Echo(text: String) -> String { return text; }
+async func Main() -> Void {
+    let row: Row = Row(Concat("ab", "c"));
+    Log(await spawn Echo(row.name));
+}

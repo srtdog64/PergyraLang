@@ -1,0 +1,6 @@
+// prints task 1|task 2|-1|task 3|task 4|43
+async func Say(n: Int) -> Int { Log("task ${n}"); return n; }
+async func Main() -> Void {
+    Log(await spawn Say(1) - await spawn Say(2));
+    Log(await spawn Say(3) + 10 * await spawn Say(4));
+}

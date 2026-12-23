@@ -1,0 +1,57 @@
+// Names, symbols and call shapes of the runtime calls that start a task, wait
+// for it, ask it to stop and run the worker pool. An operation's symbol is the
+// runtime library's export. C reaches the inline function the export wraps:
+// the pool state belongs to the translation unit that includes the runtime.
+// The query a task makes about its own cancellation is task_runtime_owner.pgy's.
+import "task_runtime_owner.pgy";
+
+func TaskRuntimeDomain() -> String { return "task"; }
+func TaskRuntimeSpawnOperation() -> String { return "spawn"; }
+func TaskRuntimeAwaitOperation() -> String { return "await"; }
+func TaskRuntimeCancelOperation() -> String { return "cancel"; }
+func TaskRuntimePoolStartOperation() -> String { return "pool-start"; }
+func TaskRuntimePoolStopOperation() -> String { return "pool-stop"; }
+
+func TaskRuntimeCallCount() -> Int { return 5; }
+
+func TaskRuntimeCallOperationAt(index: Int) -> String {
+    if index == 0 { return TaskRuntimeSpawnOperation(); }
+    if index == 1 { return TaskRuntimeAwaitOperation(); }
+    if index == 2 { return TaskRuntimeCancelOperation(); }
+    if index == 3 { return TaskRuntimePoolStartOperation(); }
+    if index == 4 { return TaskRuntimePoolStopOperation(); }
+    return "";
+}
+
+func TaskRuntimeCallSymbolAt(index: Int) -> String {
+    if index == 0 { return "pgy_lane_spawn_dispatch_export"; }
+    if index == 1 { return "pgy_await_export"; }
+    if index == 2 { return "pgy_task_cancel_export"; }
+    if index == 3 { return "pgy_pool_init_export"; }
+    if index == 4 { return "pgy_pool_shutdown_export"; }
+    return "";
+}
+
+func TaskRuntimeCallShape(operation: String) -> String {
+    if operation == TaskRuntimeIsCancelledOperation() { return "returns_bool"; }
+    if operation == TaskRuntimeSpawnOperation() { return "lane_function_ptr_to_task_handle"; }
+    if operation == TaskRuntimeAwaitOperation() { return "task_handle_to_ptr"; }
+    if operation == TaskRuntimeCancelOperation() { return "task_handle_to_bool"; }
+    if operation == TaskRuntimePoolStartOperation() { return "size_to_void"; }
+    if operation == TaskRuntimePoolStopOperation() { return "returns_void"; }
+    return "";
+}
+
+// The inline runtime function an operation's export wraps.
+func TaskRuntimeCFunction(operation: String) -> String {
+    if operation == TaskRuntimeSpawnOperation() { return "pgy_lane_spawn_dispatch"; }
+    if operation == TaskRuntimeAwaitOperation() { return "pgy_await_take"; }
+    if operation == TaskRuntimeCancelOperation() { return "pgy_lane_cancel"; }
+    if operation == TaskRuntimePoolStartOperation() { return "pgy_pool_init"; }
+    if operation == TaskRuntimePoolStopOperation() { return "pgy_pool_shutdown"; }
+    return "";
+}
+
+// PGY_LANE_WORKER_POOL of src/common/execution_lane_kind.h.
+func TaskRuntimeWorkerLaneCName() -> String { return "PGY_LANE_WORKER_POOL"; }
+func TaskRuntimeWorkerLaneValue() -> String { return "5"; }

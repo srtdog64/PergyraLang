@@ -1,0 +1,196 @@
+// C and LLVM text of the functions that spawned routines share with the calls
+// that start and await them.
+//
+// Every spawned routine gets a start function and a run function. The start
+// function takes the routine's own arguments, copies each String into the
+// task's argument block and gives the block to the worker pool. The run
+// function calls the routine, frees the block with its copies and returns the
+// result in storage the await frees. A String result is the callee's to give
+// only when its every return path allocates or copies it; otherwise the task
+// copies it before it frees the arguments the result may name. An awaited String is
+// therefore always storage of the routine that awaits.
+import "direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_task_call_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_llvm_type_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_llvm_unwrap_panic_owner.pgy";
+import "direct_mir_scalar_cfg_program_c_type_owner.pgy";
+
+// The routines the program starts as tasks, each once.
+func DirectMirScalarCfgProgramTaskCallees(ref facts: DirectMirScalarProgramExpressionSet) -> Array<Int> {
+    var callees: Array<Int> = [];
+    var node: Int = 0;
+    while node < ArrayLength(facts.node_kinds) {
+        let callee: Int = facts.node_callable_rows[node];
+        var listed: Bool = facts.node_kinds[node] != DirectMirScalarProgramExprTaskSpawn();
+        for prior in callees { if prior == callee { listed = true; } }
+        if !listed { ArrayPush(callees, callee); }
+        node = node + 1;
+    }
+    return callees;
+}
+
+func DirectMirScalarCfgProgramTaskResultCopied(ref plan: DirectMirScalarCfgGraphPlan, ref fresh_returns: Array<Bool>, callee: Int) -> Bool {
+    return plan.routines.return_types[callee] == CompilerAbiLayoutStringTypeName() && !fresh_returns[callee] &&
+        DirectMirScalarProgramStringResultKind(plan.string_results, callee) != DirectMirScalarProgramStringResultOwned();
+}
+
+func DirectMirScalarCfgProgramCTaskType(ref plan: DirectMirScalarCfgGraphPlan, type_name: String, int_c_type: String) -> String {
+    let c_type: String = DirectMirScalarCfgProgramCType(type_name, int_c_type, plan.program.logical_record, plan.program.payload_free_enum);
+    if c_type == "" { Die("direct MIR scalar C task type is invalid"); }
+    return c_type;
+}
+
+func DirectMirScalarCfgProgramCTaskRoutine(ref plan: DirectMirScalarCfgGraphPlan, ref fresh_returns: Array<Bool>, callee: Int, int_c_type: String) -> String {
+    let start: Int = plan.routines.parameter_starts[callee];
+    let count: Int = plan.routines.parameter_counts[callee];
+    let result_type: String = DirectMirScalarCfgProgramCTaskType(plan, plan.routines.return_types[callee], int_c_type);
+    let block_type: String = "pgy_task_block_${callee}";
+    var fields: String = "";
+    var formals: String = "";
+    var actuals: String = "";
+    var stores: String = "";
+    var frees: String = "";
+    var ordinal: Int = 0;
+    while ordinal < count {
+        let c_type: String = DirectMirScalarCfgProgramCTaskType(plan, plan.routines.parameter_types[start + ordinal], int_c_type);
+        let text: Bool = plan.routines.parameter_types[start + ordinal] == CompilerAbiLayoutStringTypeName();
+        if ordinal > 0 { formals = formals + ", "; actuals = actuals + ", "; }
+        fields = fields + " " + c_type + " a${ordinal};";
+        formals = formals + c_type + " a${ordinal}";
+        actuals = actuals + "block->a${ordinal}";
+        if text {
+            stores = stores + "    block->a${ordinal} = pgy_task_text(a${ordinal});\n";
+            frees = frees + "    free((void *)block->a${ordinal});\n";
+        } else { stores = stores + "    block->a${ordinal} = a${ordinal};\n"; }
+        ordinal = ordinal + 1;
+    }
+    var output: String = "typedef struct {" + fields + " char started; } " + block_type + ";\nstatic void *pgy_task_run_${callee}(void *raw) {\n";
+    output = output + "    " + block_type + " *block = (" + block_type + " *)raw;\n";
+    output = output + "    " + result_type + " *result = (" + result_type + " *)pgy_task_storage(sizeof(" + result_type + "));\n";
+    output = output + "    *result = " + DirectMirScalarCfgProgramCRoutineName(callee) + "(" + actuals + ");\n";
+    if DirectMirScalarCfgProgramTaskResultCopied(plan, fresh_returns, callee) { output = output + "    *result = pgy_task_text(*result);\n"; }
+    output = output + frees + "    free(block);\n    return result;\n}\n";
+    if formals == "" { formals = "void"; }
+    output = output + "static PgyTaskHandle pgy_task_start_${callee}(" + formals + ") {\n";
+    output = output + "    " + block_type + " *block = (" + block_type + " *)pgy_task_storage(sizeof(" + block_type + "));\n    block->started = 1;\n" + stores;
+    output = output + "    PgyTaskHandle handle = " + TaskRuntimeCFunction(TaskRuntimeSpawnOperation()) + "(" + TaskRuntimeWorkerLaneCName() + ", pgy_task_run_${callee}, block);\n";
+    output = output + "    if (handle.task == NULL) { PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_INTERNAL_INVARIANT, \"spawn task creation failed\"); }\n";
+    return output + "    return handle;\n}\n";
+}
+
+func DirectMirScalarCfgProgramCTaskBlock(ref plan: DirectMirScalarCfgGraphPlan, ref fresh_returns: Array<Bool>, int_c_type: String) -> String {
+    let callees: Array<Int> = DirectMirScalarCfgProgramTaskCallees(plan.program.expressions);
+    if ArrayLength(callees) == 0 { return ""; }
+    var output: String = "#include \"pgy_parallel.h\"\n#include \"pgy_lane_scheduler.h\"\nstatic void *pgy_task_storage(size_t size) {\n    void *storage = malloc(size);\n    if (storage == NULL) { PGY_PANIC(\"spawn allocation failed\"); }\n    return storage;\n}\n";
+    output = output + "static inline char *pgy_task_text(const char *text) {\n    size_t size = strlen(text) + 1;\n    return (char *)memcpy(pgy_task_storage(size), text, size);\n}\n";
+    for callee in callees { output = output + DirectMirScalarCfgProgramCTaskRoutine(plan, fresh_returns, callee, int_c_type); }
+    return output;
+}
+
+// The pool runs from the entry routine's first statement to its return. A
+// program that ends in Exit does not wait for its running tasks.
+func DirectMirScalarCfgProgramCTaskPoolStart(ref plan: DirectMirScalarCfgGraphPlan) -> String {
+    if !DirectMirScalarProgramTaskCallReached(plan.program.expressions) { return ""; }
+    return "    " + TaskRuntimeCFunction(TaskRuntimePoolStartOperation()) + "(0);\n";
+}
+
+func DirectMirScalarCfgProgramTaskPoolStop(ref plan: DirectMirScalarCfgGraphPlan, routine: Int, llvm: Bool) -> String {
+    if routine != plan.routines.entrypoint_ordinal || !DirectMirScalarProgramTaskCallReached(plan.program.expressions) { return ""; }
+    if llvm { return "  call void @" + TaskRuntimeCallSymbolAt(4) + "()\n"; }
+    return "    " + TaskRuntimeCFunction(TaskRuntimePoolStopOperation()) + "();\n";
+}
+
+func DirectMirScalarCfgProgramLlvmTaskSize(type_name: String) -> String {
+    return "i64 ptrtoint (ptr getelementptr (" + type_name + ", ptr null, i64 1) to i64)";
+}
+
+func DirectMirScalarCfgProgramLlvmTaskRoutine(ref plan: DirectMirScalarCfgGraphPlan, ref fresh_returns: Array<Bool>, callee: Int) -> String {
+    let start: Int = plan.routines.parameter_starts[callee];
+    let count: Int = plan.routines.parameter_counts[callee];
+    let result_type: String = DirectMirScalarProgramLlvmType(plan.routines.return_types[callee]);
+    let block_type: String = "%pgy.task.block.${callee}";
+    var fields: String = "";
+    var formals: String = "";
+    var actuals: String = "";
+    var loads: String = "";
+    var stores: String = "";
+    var frees: String = "";
+    var ordinal: Int = 0;
+    while ordinal < count {
+        let llvm_type: String = DirectMirScalarProgramLlvmType(plan.routines.parameter_types[start + ordinal]);
+        let place: String = "  %place${ordinal} = getelementptr inbounds " + block_type + ", ptr %block, i32 0, i32 ${ordinal}\n";
+        var value: String = "%a${ordinal}";
+        if ordinal > 0 { formals = formals + ", "; actuals = actuals + ", "; }
+        fields = fields + llvm_type + ", ";
+        formals = formals + llvm_type + " %a${ordinal}";
+        actuals = actuals + llvm_type + " %a${ordinal}";
+        loads = loads + place + "  %a${ordinal} = load " + llvm_type + ", ptr %place${ordinal}\n";
+        stores = stores + place;
+        if plan.routines.parameter_types[start + ordinal] == CompilerAbiLayoutStringTypeName() {
+            value = "%text${ordinal}";
+            stores = stores + "  %text${ordinal} = call ptr @pgy.task.text(ptr %a${ordinal})\n";
+            frees = frees + "  call void @free(ptr %a${ordinal})\n";
+        }
+        stores = stores + "  store " + llvm_type + " " + value + ", ptr %place${ordinal}\n";
+        ordinal = ordinal + 1;
+    }
+    var output: String = block_type + " = type { " + fields + "i8 }\ndefine internal ptr @pgy.task.run.${callee}(ptr %block) {\nentry:\n" + loads;
+    var result: String = "%value";
+    output = output + "  %value = call " + result_type + " @pgy.scalar.routine.${callee}(" + actuals + ")\n";
+    if DirectMirScalarCfgProgramTaskResultCopied(plan, fresh_returns, callee) {
+        output = output + "  %copy = call ptr @pgy.task.text(ptr %value)\n"; result = "%copy";
+    }
+    output = output + frees + "  call void @free(ptr %block)\n  %result = call ptr @pgy.task.storage(" + DirectMirScalarCfgProgramLlvmTaskSize(result_type) + ")\n";
+    output = output + "  store " + result_type + " " + result + ", ptr %result\n  ret ptr %result\n}\n";
+    output = output + "define internal { ptr } @pgy.task.start.${callee}(" + formals + ") {\nentry:\n  %block = call ptr @pgy.task.storage(" + DirectMirScalarCfgProgramLlvmTaskSize(block_type) + ")\n" + stores;
+    output = output + "  %handle = call { ptr } @" + TaskRuntimeCallSymbolAt(0) + "(i32 " + TaskRuntimeWorkerLaneValue() + ", ptr @pgy.task.run.${callee}, ptr %block)\n";
+    output = output + "  %task = extractvalue { ptr } %handle, 0\n  %missing = icmp eq ptr %task, null\n  br i1 %missing, label %failed, label %started\nfailed:\n";
+    output = output + "  call void @" + DirectMirScalarProgramLlvmInternalInvariantPanicFn() + "(ptr @.pgy.task.spawn.reason)\n  unreachable\n";
+    return output + "started:\n  ret { ptr } %handle\n}\n";
+}
+
+// One function per awaited type: it takes the task's result storage.
+func DirectMirScalarCfgProgramLlvmTaskTakes(ref facts: DirectMirScalarProgramExpressionSet) -> String {
+    var output: String = "";
+    var types: Array<String> = [];
+    var node: Int = 0;
+    while node < ArrayLength(facts.node_kinds) {
+        var listed: Bool = facts.node_kinds[node] != DirectMirScalarProgramExprTaskAwait() && facts.node_kinds[node] != DirectMirScalarProgramExprTaskAwaitText();
+        let type_name: String = Concat("", facts.node_types[node]);
+        var row: Int = 0;
+        while row < ArrayLength(types) { if types[row] == type_name { listed = true; } row = row + 1; }
+        if !listed {
+            let llvm_type: String = DirectMirScalarProgramLlvmType(type_name);
+            output = output + "define internal " + llvm_type + " @pgy.task.take." + type_name + "({ ptr } %handle) {\nentry:\n  %result = call ptr @" + TaskRuntimeCallSymbolAt(1);
+            output = output + "({ ptr } %handle)\n  %missing = icmp eq ptr %result, null\n  br i1 %missing, label %failed, label %taken\nfailed:\n  call void @";
+            output = output + DirectMirScalarProgramLlvmInternalInvariantPanicFn() + "(ptr @.pgy.task.await.reason)\n  unreachable\ntaken:\n  %value = load " + llvm_type;
+            output = output + ", ptr %result\n  call void @free(ptr %result)\n  ret " + llvm_type + " %value\n}\n";
+            ArrayPush(types, Concat("", type_name));
+        }
+        node = node + 1;
+    }
+    return output;
+}
+
+func DirectMirScalarCfgProgramLlvmTaskBlock(ref plan: DirectMirScalarCfgGraphPlan, ref fresh_returns: Array<Bool>) -> String {
+    if !DirectMirScalarProgramTaskCallReached(plan.program.expressions) { return ""; }
+    let panic: String = DirectMirScalarProgramLlvmInternalInvariantPanicFn();
+    var output: String = "declare { ptr } @" + TaskRuntimeCallSymbolAt(0) + "(i32, ptr, ptr)\ndeclare ptr @" + TaskRuntimeCallSymbolAt(1) + "({ ptr })\n";
+    output = output + "declare zeroext i1 @" + TaskRuntimeCallSymbolAt(2) + "({ ptr })\ndeclare void @" + TaskRuntimeCallSymbolAt(3) + "(i64)\ndeclare void @" + TaskRuntimeCallSymbolAt(4) + "()\n";
+    output = output + "@.pgy.task.memory.reason = private unnamed_addr constant [24 x i8] c\"spawn allocation failed\\00\", align 1\n";
+    output = output + "@.pgy.task.spawn.reason = private unnamed_addr constant [27 x i8] c\"spawn task creation failed\\00\", align 1\n";
+    output = output + "@.pgy.task.await.reason = private unnamed_addr constant [34 x i8] c\"Future await returned null result\\00\", align 1\n";
+    output = output + "define internal ptr @pgy.task.storage(i64 %size) {\nentry:\n  %storage = call ptr @malloc(i64 %size)\n  %missing = icmp eq ptr %storage, null\n  br i1 %missing, label %failed, label %made\n";
+    output = output + "failed:\n  call void @" + panic + "(ptr @.pgy.task.memory.reason)\n  unreachable\nmade:\n  ret ptr %storage\n}\n";
+    output = output + "define internal ptr @pgy.task.text(ptr %text) {\nentry:\n  %length = call i64 @strlen(ptr %text)\n  %size = add i64 %length, 1\n  %storage = call ptr @pgy.task.storage(i64 %size)\n";
+    output = output + "  %copy = call ptr @memcpy(ptr %storage, ptr %text, i64 %size)\n  ret ptr %copy\n}\n";
+    let callees: Array<Int> = DirectMirScalarCfgProgramTaskCallees(plan.program.expressions);
+    for callee in callees { output = output + DirectMirScalarCfgProgramLlvmTaskRoutine(plan, fresh_returns, callee); }
+    return output + DirectMirScalarCfgProgramLlvmTaskTakes(plan.program.expressions);
+}
+
+func DirectMirScalarCfgProgramLlvmTaskPoolStart(ref plan: DirectMirScalarCfgGraphPlan) -> String {
+    if !DirectMirScalarProgramTaskCallReached(plan.program.expressions) { return ""; }
+    return "  call void @" + TaskRuntimeCallSymbolAt(3) + "(i64 0)\n";
+}
+

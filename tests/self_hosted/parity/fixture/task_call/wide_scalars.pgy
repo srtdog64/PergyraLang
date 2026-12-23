@@ -1,0 +1,18 @@
+// prints 7000000001|0.750000|0.187500|true
+async func Wide(a: Long, b: Double, c: Float, d: Bool) -> Long {
+    let least: Double = 1.0;
+    let half: Float = 0.5;
+    if d && b > least && c > half { return a + 1L; }
+    return a;
+}
+async func Half(a: Double) -> Double { let two: Double = 2.0; return a / two; }
+async func Quarter(a: Float) -> Float { let four: Float = 4.0; return a / four; }
+async func Not(a: Bool) -> Bool { return !a; }
+async func Main() -> Void {
+    let x: Float = 0.75;
+    let y: Double = 1.5;
+    Log(await spawn Wide(7000000000L, y, x, true));
+    Log(await spawn Half(y));
+    Log(await spawn Quarter(x));
+    Log(await spawn Not(false));
+}

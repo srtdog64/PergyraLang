@@ -1,0 +1,57 @@
+// C and LLVM text of one spawn, await or Cancel inside an expression. The
+// functions these calls name are emitted once per program
+// (../scalar_cfg/direct_mir_scalar_cfg_program_task_block_owner.pgy).
+import "direct_mir_scalar_program_task_call_owner.pgy";
+import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_llvm_type_owner.pgy";
+
+func DirectMirScalarProgramCTaskCallValue(
+    ref expressions: DirectMirScalarProgramExpressionSet, node: Int, left: String, arguments: Array<String>
+) -> Option<String> {
+    let kind: Int = expressions.node_kinds[node];
+    if !DirectMirScalarProgramTaskCallKind(kind) { return None; }
+    let function: String = TaskRuntimeCFunction(DirectMirScalarProgramTaskCallOperation(kind));
+    if kind == DirectMirScalarProgramExprTaskCancel() { return Some(function + "(" + left + ")"); }
+    if kind != DirectMirScalarProgramExprTaskSpawn() {
+        var c_type: String = CompilerAbiLayoutStringCValueType();
+        let type_name: String = expressions.node_types[node];
+        if type_name == CompilerAbiLayoutIntTypeName() { c_type = CompilerAbiLayoutIntCValueType(); }
+        else if type_name == CompilerAbiLayoutLongTypeName() { c_type = CompilerAbiLayoutLongCValueType(); }
+        else if type_name == CompilerAbiLayoutFloatTypeName() { c_type = CompilerAbiLayoutFloatCValueType(); }
+        else if type_name == CompilerAbiLayoutDoubleTypeName() { c_type = CompilerAbiLayoutDoubleCValueType(); }
+        else if type_name == CompilerAbiLayoutBoolTypeName() { c_type = "bool"; }
+        return Some(function + "(" + left + ", " + c_type + ")");
+    }
+    var output: String = "pgy_task_start_${ToString(expressions.node_callable_rows[node])}(";
+    var ordinal: Int = 0;
+    while ordinal < ArrayLength(arguments) {
+        if ordinal > 0 { output = output + ", "; }
+        output = output + arguments[ordinal];
+        ordinal = ordinal + 1;
+    }
+    return Some(output + ")");
+}
+
+func DirectMirScalarProgramLlvmTaskCallAt(
+    ref expressions: DirectMirScalarProgramExpressionSet, node: Int, result: String, left: String, ref arguments: Array<String>
+) -> DirectMirScalarProgramLlvmStringExpression {
+    let kind: Int = expressions.node_kinds[node];
+    if !DirectMirScalarProgramTaskCallKind(kind) { return DirectMirScalarProgramLlvmStringExpressionMissing(); }
+    if kind == DirectMirScalarProgramExprTaskCancel() {
+        return DirectMirScalarProgramLlvmStringExpression(true, true, "  " + result + " = call zeroext i1 @" + TaskRuntimeCallSymbolAt(2) + "({ ptr } " + left + ")\n", result);
+    }
+    if kind != DirectMirScalarProgramExprTaskSpawn() {
+        let taken: String = DirectMirScalarProgramLlvmType(expressions.node_types[node]) + " @pgy.task.take." + expressions.node_types[node];
+        return DirectMirScalarProgramLlvmStringExpression(true, true, "  " + result + " = call " + taken + "({ ptr } " + left + ")\n", result);
+    }
+    let view: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(expressions, node);
+    if !view.valid || view.count != ArrayLength(arguments) { return DirectMirScalarProgramLlvmStringExpression(true, false, "", ""); }
+    var output: String = "  " + result + " = call { ptr } @pgy.task.start.${ToString(expressions.node_callable_rows[node])}(";
+    var ordinal: Int = 0;
+    while ordinal < view.count {
+        if ordinal > 0 { output = output + ", "; }
+        output = output + DirectMirScalarProgramLlvmType(expressions.node_types[DirectMirScalarProgramArgumentViewAt(expressions, view, ordinal)]) + " " + arguments[ordinal];
+        ordinal = ordinal + 1;
+    }
+    return DirectMirScalarProgramLlvmStringExpression(true, true, output + ")\n", result);
+}

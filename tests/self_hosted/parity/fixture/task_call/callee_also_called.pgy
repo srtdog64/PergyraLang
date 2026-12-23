@@ -1,0 +1,10 @@
+// prints p1|p2|n3
+async func Work(n: Int) -> String { return Concat("n", ToString(n)); }
+func Plain(n: Int) -> String { return Concat("p", ToString(n)); }
+async func Main() -> Void {
+    let task: Future<String> = spawn Plain(1);
+    let direct: String = Plain(2);
+    Log(await task);
+    Log(direct);
+    Log(await spawn Work(3));
+}

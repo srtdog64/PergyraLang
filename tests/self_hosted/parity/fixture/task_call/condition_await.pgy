@@ -1,0 +1,8 @@
+// prints 2|ready
+async func Ready(n: Int) -> Bool { return n > 1; }
+async func Main() -> Void {
+    var n: Int = 0;
+    while !(await spawn Ready(n)) { n = n + 1; }
+    Log(n);
+    if await spawn Ready(5) { Log("ready"); }
+}

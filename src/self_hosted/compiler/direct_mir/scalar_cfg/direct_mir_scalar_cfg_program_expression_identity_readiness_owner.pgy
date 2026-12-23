@@ -6,6 +6,7 @@ import "../scalar_program/direct_mir_scalar_program_array_readonly_ref_target_ow
 import "../scalar_program/direct_mir_scalar_program_owned_array_string_parameter_target_owner.pgy";
 import "direct_mir_scalar_cfg_program_runtime_value_parameter_readiness_owner.pgy";
 import "direct_mir_scalar_cfg_program_resource_slot_identity_owner.pgy";
+import "direct_mir_scalar_cfg_program_task_spawn_identity_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_string_literal_parameter_carriage_owner.pgy";
 import "direct_mir_scalar_cfg_program_callable_expression_identity_readiness_owner.pgy";
 import "direct_mir_scalar_cfg_program_result_expression_identity_readiness_owner.pgy";
@@ -82,6 +83,7 @@ func DirectMirScalarCfgProgramExpressionIdentityReady(ref plan: DirectMirScalarC
     if kind == DirectMirScalarProgramExprRuntimeValueCall() { return DirectMirScalarCfgProgramRuntimeValueCallIdentityReady(plan, facts, node, routine, graph_start); }
     if kind == DirectMirScalarProgramExprResourceSlotCall() { return DirectMirScalarCfgProgramResourceSlotIdentityReady(plan, facts, node, routine, graph_start); }
     if kind == DirectMirScalarProgramExprDeclaredCallable() || kind == DirectMirScalarProgramExprCallableParameterCall() { return DirectMirScalarCfgProgramCallableExpressionIdentityReady(plan, facts, node, routine, graph_start); }
+    if kind == DirectMirScalarProgramExprTaskSpawn() { return DirectMirScalarCfgProgramTaskSpawnIdentityReady(plan, facts, node); }
     if kind != DirectMirScalarProgramExprDirectCall() { return true; }
     let target: Int = facts.node_callable_rows[node];
     let arguments: Array<Int> = DirectMirScalarProgramDirectCallArgumentRows(facts, node);

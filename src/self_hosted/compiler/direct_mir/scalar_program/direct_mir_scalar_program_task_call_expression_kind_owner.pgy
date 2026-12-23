@@ -1,0 +1,16 @@
+// Stable expression identities of the calls on a task: a spawned routine call,
+// an await of a scalar or of a String, and Cancel.
+import "direct_mir_scalar_program_library_call_expression_kind_owner.pgy";
+func DirectMirScalarProgramExprTaskSpawn() -> Int { return 217; }
+func DirectMirScalarProgramExprTaskAwait() -> Int { return 218; }
+func DirectMirScalarProgramExprTaskAwaitText() -> Int { return 219; }
+func DirectMirScalarProgramExprTaskCancel() -> Int { return 220; }
+func DirectMirScalarProgramTaskCallKind(kind: Int) -> Bool {
+    return kind == DirectMirScalarProgramExprTaskSpawn() || kind == DirectMirScalarProgramExprTaskAwait() ||
+        kind == DirectMirScalarProgramExprTaskAwaitText() || kind == DirectMirScalarProgramExprTaskCancel();
+}
+// A call that reads its String arguments and keeps none of them: the runtime
+// library's, and a spawn, which gives the task copies of its own.
+func DirectMirScalarProgramReadingCallKind(kind: Int) -> Bool {
+    return DirectMirScalarProgramLibraryCallKind(kind) || kind == DirectMirScalarProgramExprTaskSpawn();
+}

@@ -62,8 +62,8 @@ func DirectMirScalarCfgEmitProgramC(
         DirectMirScalarProgramElementCollectionTypeReached(plan.routines.parameter_types) ||
         DirectMirScalarProgramElementCollectionTypeReached(plan.routines.return_types);
     let runtime_value_header: Bool = CompilerRuntimeValueTypesPresent(plan.local_types, plan.routines.parameter_types);
-    // A HashMap, a resource slot or a library call needs the inline runtime too.
-    let container_runtime_header: Bool = DirectMirScalarProgramCHashMapReached(plan) || ArrayLength(plan.program.resource_slot.type_names) > 0 || DirectMirScalarProgramLibraryCallReached(plan.program.expressions);
+    // A HashMap, a resource slot, a library call or a task needs the inline runtime too.
+    let container_runtime_header: Bool = DirectMirScalarProgramCHashMapReached(plan) || ArrayLength(plan.program.resource_slot.type_names) > 0 || DirectMirScalarProgramLibraryCallReached(plan.program.expressions) || DirectMirScalarProgramTaskCallReached(plan.program.expressions);
     let checked_division_header: Bool = DirectMirScalarProgramCheckedCallReached(
         plan.program.expressions, DirectMirScalarProgramExprDivideInt()) ||
         DirectMirScalarProgramCheckedCallReached(plan.program.expressions, DirectMirScalarProgramExprCastFloatToInteger()) ||
@@ -163,7 +163,7 @@ func DirectMirScalarCfgEmitProgramC(
         }
         routine = routine + 1;
     }
-    TextBuilderAppend(output, "\n");
+    TextBuilderAppend(output, "\n" + DirectMirScalarCfgProgramCTaskBlock(plan, lifetime.fresh_returns, int_c_type));
     TextBuilderAppend(output,
         DirectMirScalarProgramCArrayIntPopulatedLiteralMaterialization(
             plan, target));

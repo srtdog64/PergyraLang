@@ -121,7 +121,7 @@ func DirectMirScalarProgramOwnedStringAllocatingExpressionReadyWith(
             return plan.program.runtime_abi.string_join_id != 0;
         }
         return (kind == DirectMirScalarProgramExprReadFile() && plan.program.runtime_abi.read_file_id != 0) ||
-            (kind == DirectMirScalarProgramExprReadStdin() && plan.program.runtime_abi.read_stdin_id != 0) || kind == DirectMirScalarProgramExprLibraryTextCall();
+            (kind == DirectMirScalarProgramExprReadStdin() && plan.program.runtime_abi.read_stdin_id != 0) || kind == DirectMirScalarProgramExprLibraryTextCall() || kind == DirectMirScalarProgramExprTaskAwaitText();
     }
     let allocator: Int = DirectMirScalarProgramTextBuilderFinishAllocator(plan, node);
     return allocator >= 0 && plan.program.expressions.node_kinds[allocator] ==

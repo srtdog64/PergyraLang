@@ -10,6 +10,7 @@ import "direct_mir_scalar_program_floating_cast_owner.pgy";
 import "direct_mir_scalar_program_float_literal_fact_owner.pgy";
 import "direct_mir_scalar_program_floating_expression_owner.pgy";
 import "direct_mir_scalar_program_coalesce_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_task_call_owner.pgy";
 func DirectMirScalarProgramExpressionKindFactFromSource(
     source_kind: Int, text: String, left_type: String, right_type: String, arity: Int,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact
@@ -19,6 +20,7 @@ func DirectMirScalarProgramExpressionKindFactFromSource(
     if numeric_cast.valid { return numeric_cast; }
     let floating_cast: DirectMirScalarProgramExpressionKindFact = DirectMirScalarProgramFloatingCastKindFact(source_kind, text, left_type, right_type, arity); if floating_cast.valid { return floating_cast; }
     let coalesce: DirectMirScalarProgramExpressionKindFact = DirectMirScalarProgramCoalesceExpressionKindFact(source_kind, left_type, right_type, arity); if coalesce.valid { return coalesce; }
+    let awaited: DirectMirScalarProgramExpressionKindFact = DirectMirScalarProgramTaskAwaitKindFact(source_kind, left_type, arity); if awaited.valid { return awaited; }
     if source_kind == AstExpressionNodeIntegerLiteral() && arity == 0 && DirectMirScalarCfgCanonicalInt(text) {
         return DirectMirScalarProgramExpressionKindFact(true, DirectMirScalarProgramExprIntLiteral(), CompilerAbiLayoutIntTypeName(), text);
     }
@@ -105,10 +107,7 @@ func DirectMirScalarProgramExpressionKindFactFromSource(
             true, DirectMirScalarProgramExprDivideLong(),
             CompilerAbiLayoutLongTypeName(), "");
     }
-    if source_kind == AstExpressionNodeSubtract() && ints {
-        return DirectMirScalarProgramExpressionKindFact(
-            true, DirectMirScalarProgramExprSubtractInt(), CompilerAbiLayoutIntTypeName(), "");
-    }
+    if source_kind == AstExpressionNodeSubtract() && ints { return DirectMirScalarProgramExpressionKindFact(true, DirectMirScalarProgramExprSubtractInt(), CompilerAbiLayoutIntTypeName(), ""); }
     if source_kind == AstExpressionNodeSubtract() && longs {
         return DirectMirScalarProgramExpressionKindFact(
             true, DirectMirScalarProgramExprSubtractLong(), CompilerAbiLayoutLongTypeName(), "");

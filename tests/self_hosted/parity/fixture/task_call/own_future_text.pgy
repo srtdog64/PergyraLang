@@ -1,0 +1,7 @@
+// prints abw
+async func Work(text: String) -> String { return Concat(text, "w"); }
+async func Take(own task: Future<String>) -> Void { Log(await task); }
+async func Main() -> Void {
+    let task: Future<String> = spawn Work(Concat("a", "b"));
+    Take(task);
+}

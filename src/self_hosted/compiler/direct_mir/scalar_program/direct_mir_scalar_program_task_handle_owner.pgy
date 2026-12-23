@@ -1,0 +1,31 @@
+// Future<T> on the general MIR route. A Future is a handle of one pointer: a
+// copy of it is the same task, and the handle owns no storage of the program.
+// The task allocates its result, which one await takes. T is a scalar or a
+// String; a task whose result holds other storage is refused.
+import "../../abi_layout_row_owner.pgy";
+import "../../../semantic/wrapper_type_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_scalar_type_family_owner.pgy";
+
+func DirectMirScalarProgramTaskPayloadType(type_name: String) -> String {
+    let payload: Option<String> = FuturePayloadTypeOpt(type_name);
+    if !IsSome(payload) { return ""; }
+    let result_type: String = UnwrapOption(payload);
+    if !DirectMirScalarCfgScalarTypeSupported(result_type) { return ""; }
+    return result_type;
+}
+
+func DirectMirScalarProgramTaskHandleTypeReady(type_name: String) -> Bool {
+    return DirectMirScalarProgramTaskPayloadType(type_name) != "";
+}
+
+func DirectMirScalarProgramTaskHandleTypeFor(payload_type: String) -> String { return "Future<" + payload_type + ">"; }
+
+func DirectMirScalarProgramTaskHandleCType(type_name: String) -> String {
+    if DirectMirScalarProgramTaskHandleTypeReady(type_name) { return "PgyTaskHandle"; }
+    return "";
+}
+
+func DirectMirScalarProgramTaskHandleLlvmType(type_name: String) -> String {
+    if DirectMirScalarProgramTaskHandleTypeReady(type_name) { return "{ ptr }"; }
+    return "";
+}

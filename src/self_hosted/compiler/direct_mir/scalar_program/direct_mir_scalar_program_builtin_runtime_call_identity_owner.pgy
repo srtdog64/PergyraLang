@@ -23,7 +23,7 @@ func DirectMirScalarProgramBuiltinRuntimeCallIdentityReady(
     // artifact rows belong to the registry. No resource identity is carried
     // by the source graph.
     if signature.expression_kind == DirectMirScalarProgramExprRuntimeValueCall() ||
-            signature.expression_kind == DirectMirScalarProgramExprResourceSlotCall() || signature.expression_kind ==
+            kind == DirectMirScalarProgramExprResourceSlotCall() || kind == DirectMirScalarProgramExprTaskCancel() || signature.expression_kind ==
             DirectMirScalarProgramExprCompilerArtifactWrite() || signature.expression_kind ==
             DirectMirScalarProgramExprCompilerArtifactBegin() || signature.expression_kind ==
             DirectMirScalarProgramExprCompilerArtifactCommit() || signature.expression_kind ==

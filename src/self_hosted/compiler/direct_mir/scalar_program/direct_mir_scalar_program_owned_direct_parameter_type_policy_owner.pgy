@@ -13,7 +13,7 @@ func DirectMirScalarProgramOwnedDirectParameterTypeReady(
     return type_name == CompilerAbiLayoutStringTypeName() ||
         type_name == CompilerAbiLayoutArrayStringTypeName() ||
         DirectMirScalarProgramOwnedArrayValueTypeReady(type_name) ||
-        DirectMirScalarProgramHashMapTypeReady(type_name) ||
+        DirectMirScalarProgramHashMapTypeReady(type_name) || DirectMirScalarProgramTaskHandleTypeReady(type_name) ||
         DirectMirScalarProgramLogicalRecordTypeReady(logical_record, type_name);
 }
 

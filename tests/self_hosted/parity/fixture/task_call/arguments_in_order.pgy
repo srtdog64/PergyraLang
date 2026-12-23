@@ -1,0 +1,8 @@
+// prints arg 1|text 2|arg 3|1v23
+func Next(n: Int) -> Int { Log("arg ${n}"); return n; }
+func Text(n: Int) -> String { Log("text ${n}"); return Concat("v", ToString(n)); }
+async func Join(a: Int, text: String, b: Int) -> String { return Concat(ToString(a), Concat(text, ToString(b))); }
+async func Main() -> Void {
+    let task: Future<String> = spawn Join(Next(1), Text(2), Next(3));
+    Log(await task);
+}

@@ -1,0 +1,11 @@
+// prints x1|x12|x1|x1
+async func Same(text: String) -> String { return text; }
+async func Pick(left: String, right: String, first: Bool) -> String { if first { return left; } return right; }
+async func Main() -> Void {
+    let a: String = Concat("x", "1");
+    let task: Future<String> = spawn Same(a);
+    Log(await task);
+    Log(await spawn Pick(a, Concat(a, "2"), false));
+    Log(await spawn Pick(a, "lit", true));
+    Log(a);
+}

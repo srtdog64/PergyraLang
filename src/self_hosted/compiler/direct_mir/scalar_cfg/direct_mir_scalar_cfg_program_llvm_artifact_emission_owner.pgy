@@ -1,5 +1,6 @@
 // Whole-program LLVM materialization around the per-routine emitter.
 import "direct_mir_scalar_cfg_program_llvm_emission_owner.pgy";
+import "direct_mir_scalar_cfg_program_task_block_owner.pgy";
 import "direct_mir_scalar_cfg_intent_operation_projection_owner.pgy";
 import "direct_mir_scalar_cfg_program_llvm_log_string_owner.pgy";
 import "../direct_mir_identity_cell_target_preamble_owner.pgy";
@@ -137,7 +138,7 @@ func DirectMirScalarCfgEmitProgramLlvm(
         TextBuilderAppend(output, runtime.string_compare.symbol);
         TextBuilderAppend(output, "(ptr, ptr)\n");
     }
-    TextBuilderAppend(output, "\n");
+    TextBuilderAppend(output, "\n" + DirectMirScalarCfgProgramLlvmTaskBlock(plan, lifetime.fresh_returns));
     var routine: Int = 0;
     while routine < ArrayLength(plan.routines.roles) {
         TextBuilderAppend(output, DirectMirScalarCfgProgramLlvmRoutine(

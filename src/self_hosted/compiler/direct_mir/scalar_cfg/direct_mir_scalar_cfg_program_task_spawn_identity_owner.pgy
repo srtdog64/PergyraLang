@@ -1,0 +1,23 @@
+// Cross-link a spawn to the routine it starts. The callee takes its formals by
+// value and each is a scalar or a String, so a task reaches no storage of the
+// routine that started it, and its result is a scalar or a String.
+import "direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_task_call_owner.pgy";
+
+func DirectMirScalarCfgProgramTaskSpawnIdentityReady(
+    ref plan: DirectMirScalarCfgGraphPlan, ref facts: DirectMirScalarProgramExpressionSet, node: Int
+) -> Bool {
+    let callee: Int = facts.node_callable_rows[node];
+    let arguments: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(facts, node);
+    if callee <= plan.routines.entrypoint_ordinal || callee >= ArrayLength(plan.routines.roles) || !arguments.valid ||
+        arguments.count != plan.routines.parameter_counts[callee] ||
+        facts.node_types[node] != DirectMirScalarProgramTaskHandleTypeFor(plan.routines.return_types[callee]) { return false; }
+    var ordinal: Int = 0;
+    while ordinal < arguments.count {
+        let formal: Int = plan.routines.parameter_starts[callee] + ordinal;
+        if plan.routines.parameter_carriages[formal] != "value" || !DirectMirScalarCfgScalarTypeSupported(plan.routines.parameter_types[formal]) ||
+            facts.node_types[DirectMirScalarProgramArgumentViewAt(facts, arguments, ordinal)] != plan.routines.parameter_types[formal] { return false; }
+        ordinal = ordinal + 1;
+    }
+    return true;
+}

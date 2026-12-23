@@ -93,4 +93,4 @@ func DirectMirScalarProgramDirectCallNodeReady(ref facts: DirectMirScalarProgram
 }
 
 // The calls whose arguments C binds to temporaries when their order matters.
-func DirectMirScalarProgramCallArgumentsBindInOrder(kind: Int) -> Bool { return kind == DirectMirScalarProgramExprDirectCall() || DirectMirScalarProgramLibraryCallKind(kind); }
+func DirectMirScalarProgramCallArgumentsBindInOrder(kind: Int) -> Bool { return kind == DirectMirScalarProgramExprDirectCall() || DirectMirScalarProgramReadingCallKind(kind); }

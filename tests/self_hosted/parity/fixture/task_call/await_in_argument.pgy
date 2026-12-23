@@ -1,0 +1,7 @@
+// prints 204|v8
+async func Work(n: Int) -> Int { return n * 2; }
+func Add(a: Int, b: Int) -> Int { return a * 100 + b; }
+async func Main() -> Void {
+    Log(Add(await spawn Work(1), await spawn Work(2)));
+    Log("v${await spawn Work(4)}");
+}

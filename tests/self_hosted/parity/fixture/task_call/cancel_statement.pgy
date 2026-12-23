@@ -1,0 +1,8 @@
+// prints joined
+async func Work(n: Int) -> Int { return n + 1; }
+async func Main() -> Void {
+    let task: Future<Int> = spawn Work(3);
+    Cancel(task);
+    let value: Int = await task;
+    Log("joined");
+}

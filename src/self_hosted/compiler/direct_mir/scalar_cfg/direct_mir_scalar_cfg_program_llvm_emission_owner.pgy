@@ -39,6 +39,7 @@ import "direct_mir_scalar_cfg_program_llvm_condition_diagnostic_owner.pgy";
 import "../../../mir/runtime_call_abi_fact_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_scalar_value_result_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_slice_expression_owner.pgy";
+import "direct_mir_scalar_cfg_program_task_block_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_payload_free_enum_result_preamble_owner.pgy";
 import "direct_mir_scalar_cfg_range_block_effect_owner.pgy";
 import "../../../codegen/runtime_abi/string_runtime_symbol_owner.pgy";
@@ -59,6 +60,7 @@ func DirectMirScalarCfgProgramLlvmRoutine(ref plan: DirectMirScalarCfgGraphPlan,
         TextBuilderAppend(output,
             "  call void @pgy_runtime_process_utf8_argv_export(i32 %argc, ptr %argv, ptr @pgy.selfhost.argc, ptr @pgy.selfhost.argv)\n");
     }
+    if routine == plan.routines.entrypoint_ordinal { TextBuilderAppend(output, DirectMirScalarCfgProgramLlvmTaskPoolStart(plan)); }
     TextBuilderAppend(output, DirectMirScalarProgramLlvmArrayValueParameterAddressableCopyIn(
         plan, routine, array_string_projection, array_int_projection));
     TextBuilderAppend(output,
@@ -121,6 +123,7 @@ func DirectMirScalarCfgProgramLlvmRoutine(ref plan: DirectMirScalarCfgGraphPlan,
         let return_row: Int =
             plan.program.block_return_expression_rows[block];
         let deferred: Array<Int> = DirectMirScalarCfgDeferredOperationsAt(plan.deferred_operations, block);
+        let pool_stop: String = DirectMirScalarCfgProgramTaskPoolStop(plan, routine, true);
         var deferred_text: String = "";
         var replay: Int = 0;
         while replay < ArrayLength(deferred) {
@@ -133,7 +136,7 @@ func DirectMirScalarCfgProgramLlvmRoutine(ref plan: DirectMirScalarCfgGraphPlan,
             TextBuilderAppend(output, deferred_text);
             if routine == plan.routines.entrypoint_ordinal {
                 TextBuilderAppend(output, DirectMirOwnedLocalExitCleanup(plan, lifetime, routine, block, true));
-                TextBuilderAppend(output, "  ret i32 0\n");
+                TextBuilderAppend(output, pool_stop + "  ret i32 0\n");
             } else {
                 TextBuilderAppend(output, DirectMirScalarProgramLlvmScalarValueResultCopyOut(plan, routine, block));
                 TextBuilderAppend(output,
@@ -204,10 +207,10 @@ func DirectMirScalarCfgProgramLlvmRoutine(ref plan: DirectMirScalarCfgGraphPlan,
                         plan.program.payload_free_enum,
                         plan.program.referenced_enum);
                 if status_type == "i32" {
-                    TextBuilderAppend(output, "  ret i32 ${return_value}\n");
+                    TextBuilderAppend(output, pool_stop + "  ret i32 ${return_value}\n");
                 } else {
                     TextBuilderAppend(output,
-                        "  %pgy.main.status.${block} = trunc ${status_type} ${return_value} to i32\n  ret i32 %pgy.main.status.${block}\n");
+                        pool_stop + "  %pgy.main.status.${block} = trunc ${status_type} ${return_value} to i32\n  ret i32 %pgy.main.status.${block}\n");
                 }
             } else {
                 TextBuilderAppend(output, "  ret ");
@@ -258,7 +261,7 @@ func DirectMirScalarCfgProgramLlvmRoutine(ref plan: DirectMirScalarCfgGraphPlan,
         } else if routine == plan.routines.entrypoint_ordinal {
             TextBuilderAppend(output, deferred_text);
             TextBuilderAppend(output, DirectMirOwnedLocalExitCleanup(plan, lifetime, routine, block, true));
-            TextBuilderAppend(output, "  ret i32 0\n");
+            TextBuilderAppend(output, pool_stop + "  ret i32 0\n");
         } else if DirectMirScalarProgramBlockEndsWithProcessExit(
                 plan.operation_kinds, plan.block_operation_starts[block],
                 plan.block_operation_counts[block]) {

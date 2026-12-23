@@ -1,0 +1,6 @@
+// unproduced reserved_word_not_a_value
+async func Say(n: Int) -> Void { Log(n); }
+async func Main() -> Void {
+    let task: Future<Void> = spawn Say(2);
+    await task;
+}

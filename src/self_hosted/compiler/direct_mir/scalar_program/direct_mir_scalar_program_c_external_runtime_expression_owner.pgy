@@ -6,15 +6,14 @@ import "direct_mir_scalar_program_c_resource_slot_owner.pgy";
 import "direct_mir_scalar_program_c_external_runtime_declaration_owner.pgy";
 import "direct_mir_scalar_program_task_builtin_owner.pgy";
 import "direct_mir_scalar_program_library_call_projection_owner.pgy";
+import "direct_mir_scalar_program_task_call_projection_owner.pgy";
 import "../../../lib/intent_observability_abi_projection_owner.pgy";
 
 func DirectMirScalarProgramCTaskObservationExpressionAt(
     ref expressions: DirectMirScalarProgramExpressionSet, node: Int
 ) -> Option<String> {
-    if expressions.node_kinds[node] !=
-            DirectMirScalarProgramExprTaskIsCancelled() { return None; }
-    let task: CompilerRuntimeCallAbiFact =
-        DirectMirScalarProgramTaskRuntimeFact();
+    if expressions.node_kinds[node] != DirectMirScalarProgramExprTaskIsCancelled() { return None; }
+    let task: CompilerRuntimeCallAbiFact = DirectMirScalarProgramTaskRuntimeFact();
     if !CompilerRuntimeCallAbiTaskIsCancelledFactReady(task) ||
         expressions.node_runtime_call_abi_ids[node] != task.runtime_call_abi_id {
         Die("direct MIR C task-observation ABI is invalid");
@@ -46,8 +45,9 @@ func DirectMirScalarProgramCExternalRuntimeExpressionAt(
     left: String, right: String, arguments: Array<String>
 ) -> Option<String> {
     if DirectMirScalarProgramLibraryCallKind(expressions.node_kinds[node]) { return Some(DirectMirScalarProgramCLibraryCallValue(expressions.node_runtime_call_abi_ids[node], arguments)); }
-    let task: Option<String> =
-        DirectMirScalarProgramCTaskObservationExpressionAt(expressions, node);
+    let called: Option<String> = DirectMirScalarProgramCTaskCallValue(expressions, node, left, arguments);
+    if IsSome(called) { return called; }
+    let task: Option<String> = DirectMirScalarProgramCTaskObservationExpressionAt(expressions, node);
     if IsSome(task) { return task; }
     let observability: Option<String> =
         DirectMirScalarProgramCIntentObservabilityExpressionAt(

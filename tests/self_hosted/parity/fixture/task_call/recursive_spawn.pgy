@@ -1,0 +1,3 @@
+// prints 6
+async func Sum(n: Int) -> Int { if n <= 0 { return 0; } let rest: Int = await spawn Sum(n - 1); return rest + n; }
+async func Main() -> Void { Log(await spawn Sum(3)); }

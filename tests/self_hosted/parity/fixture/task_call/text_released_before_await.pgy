@@ -1,0 +1,11 @@
+// prints n4!|n5!
+async func Tag(text: String) -> String { return Concat(text, "!"); }
+async func Start(n: Int) -> String {
+    let text: String = Concat("n", ToString(n));
+    let task: Future<String> = spawn Tag(text);
+    return await task;
+}
+async func Main() -> Void {
+    Log(await spawn Start(4));
+    Log(await spawn Start(5));
+}

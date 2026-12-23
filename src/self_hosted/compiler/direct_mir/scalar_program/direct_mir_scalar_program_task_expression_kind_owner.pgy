@@ -1,6 +1,6 @@
 // Stable normalized identity for task-observation expressions.
 import "direct_mir_scalar_program_collection_clone_expression_kind_owner.pgy";
-import "direct_mir_scalar_program_library_call_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_task_call_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_array_storage_release_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_result_int_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_floating_expression_kind_owner.pgy";
@@ -10,4 +10,4 @@ import "direct_mir_scalar_program_payload_enum_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_array_int_combinator_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_element_collection_expression_kind_owner.pgy";
 func DirectMirScalarProgramExprTaskIsCancelled() -> Int { return 143; }
-func DirectMirScalarProgramExpressionKindLast() -> Int { return DirectMirScalarProgramExprLibraryTextCall(); }
+func DirectMirScalarProgramExpressionKindLast() -> Int { return DirectMirScalarProgramExprTaskCancel(); }

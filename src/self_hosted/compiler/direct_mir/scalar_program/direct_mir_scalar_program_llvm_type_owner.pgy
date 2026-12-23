@@ -12,6 +12,7 @@ import "../../runtime_value_representation_owner.pgy";
 import "../../../codegen/runtime_abi/hashmap_llvm_runtime_owner.pgy";
 import "direct_mir_scalar_program_element_collection_owner.pgy";
 import "direct_mir_scalar_program_resource_slot_family_owner.pgy";
+import "direct_mir_scalar_program_task_handle_owner.pgy";
 func DirectMirScalarProgramLlvmType(type_name: String) -> String {
     let hashmap: CollectionHashMapLlvmFact = CollectionHashMapLlvmFactFromTypeName(type_name);
     if hashmap.ok { return CollectionHashMapLlvmStorageType(); }
@@ -46,6 +47,8 @@ func DirectMirScalarProgramLlvmType(type_name: String) -> String {
     }
     // A resource slot travels as the address of its container.
     if DirectMirScalarProgramResourceSlotTypeReady(type_name) { return "ptr"; }
+    let task: String = DirectMirScalarProgramTaskHandleLlvmType(type_name);
+    if task != "" { return task; }
     return DirectMirScalarProgramLlvmOptionResultType(type_name);
 }
 func DirectMirScalarProgramLlvmTypeForProgram(

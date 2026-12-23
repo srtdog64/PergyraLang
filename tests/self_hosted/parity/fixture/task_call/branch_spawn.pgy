@@ -1,0 +1,10 @@
+// prints abw|ab
+async func Work(text: String) -> String { return Concat(text, "w"); }
+async func Main() -> Void {
+    let text: String = Concat("a", "b");
+    if StringLength(text) > 1 {
+        let task: Future<String> = spawn Work(text);
+        Log(await task);
+    } else { Log("short"); }
+    Log(text);
+}

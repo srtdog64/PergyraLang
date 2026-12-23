@@ -77,7 +77,8 @@ func DirectMirScalarProgramCallableParameterRolePlanFromSignatureWithReferencedE
         let opaque_readonly_zone: Bool =
             DirectMirScalarProgramOpaqueReadonlyZoneParameterReady(
                 signature, ordinal, opaque_readonly_zones);
-        let resource_slot: Bool = DirectMirScalarProgramResourceSlotParameterReady(signature, ordinal);
+        // A task handle takes the same single claim as a slot.
+        let resource_slot: Bool = DirectMirScalarProgramResourceSlotParameterReady(signature, ordinal) || DirectMirScalarProgramTaskHandleParameterReady(signature, ordinal);
         if identity_cell { claim_count = claim_count + 1; }
         if resource_slot { claim_count = claim_count + 1; }
         if opaque_readonly_zone { claim_count = claim_count + 1; }

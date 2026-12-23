@@ -1,0 +1,7 @@
+// unproduced task_lifecycle_invalid
+struct Held { task: Future<Int>; n: Int; }
+async func Work(n: Int) -> Int { return n; }
+async func Main() -> Void {
+    let held: Held = Held(spawn Work(3), 1);
+    Log(await held.task);
+}

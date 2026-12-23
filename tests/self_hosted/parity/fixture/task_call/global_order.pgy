@@ -1,0 +1,10 @@
+// prints 3|1|2
+async func Work(n: Int) -> Int { return n; }
+async func Main() -> Void {
+    let a: Future<Int> = spawn Work(1);
+    let b: Future<Int> = spawn Work(2);
+    let c: Future<Int> = spawn Work(3);
+    Log(await c);
+    Log(await a);
+    Log(await b);
+}

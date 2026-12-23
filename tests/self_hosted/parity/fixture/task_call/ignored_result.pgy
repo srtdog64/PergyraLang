@@ -1,0 +1,7 @@
+// prints done
+async func Name(n: Int) -> String { return Concat("n", ToString(n)); }
+async func Main() -> Void {
+    let task: Future<String> = spawn Name(1);
+    let text: String = await task;
+    Log("done");
+}

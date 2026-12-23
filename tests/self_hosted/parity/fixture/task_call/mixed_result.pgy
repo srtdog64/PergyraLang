@@ -1,0 +1,10 @@
+// prints lit|t1|t2f
+async func Mixed(text: String, n: Int) -> String { if n > 1 { return Concat(text, "f"); } if n > 0 { return text; } return "lit"; }
+async func Main() -> Void {
+    var n: Int = 0;
+    while n < 3 {
+        let text: String = await spawn Mixed(Concat("t", ToString(n)), n);
+        Log(text);
+        n = n + 1;
+    }
+}

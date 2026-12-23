@@ -16,6 +16,7 @@ import "../../../mir/local_ref_identity_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_string_abi_projection_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_payload_free_enum_result_projection_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_resource_slot_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_task_handle_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_type_owner.pgy";
 func DirectMirScalarCfgLlvmLocalDeclarationsInRange(
     ref plan: DirectMirScalarCfgGraphPlan, start: Int, count: Int, routine: Int,
@@ -47,7 +48,8 @@ func DirectMirScalarCfgLlvmLocalDeclarationsInRange(
             DirectMirScalarProgramLlvmReferencedEnumTargetType(
                 result_type, plan.program.logical_record,
                 plan.program.referenced_enum);
-        let slot_storage: String = DirectMirScalarProgramLlvmResourceSlotStorageType(plan.program.resource_slot, plan.local_types[row]);
+        var slot_storage: String = DirectMirScalarProgramLlvmResourceSlotStorageType(plan.program.resource_slot, plan.local_types[row]);
+        if slot_storage == "" { slot_storage = DirectMirScalarProgramTaskHandleLlvmType(plan.local_types[row]); }
         output = Concat(output, "  %pgy.local.");
         output = Concat(output, ToString(row));
         if slot_storage != "" {

@@ -33,6 +33,7 @@ import "direct_mir_scalar_program_readonly_string_parameter_owner.pgy";
 import "direct_mir_scalar_program_logical_record_option_parameter_policy_owner.pgy";
 import "direct_mir_scalar_program_opaque_readonly_zone_fact_owner.pgy";
 import "direct_mir_scalar_program_resource_slot_parameter_policy_owner.pgy";
+import "direct_mir_scalar_program_task_handle_parameter_policy_owner.pgy";
 func DirectMirScalarProgramCallableValueTypeSupported(type_name: String) -> Bool {
     return DirectMirScalarCfgScalarTypeSupported(type_name) ||
         DirectMirScalarCfgSliceTypeSupported(type_name) ||
@@ -273,5 +274,6 @@ func DirectMirScalarProgramCallableParameterSupportedWithReferencedEnum(
         DirectMirScalarProgramPayloadFreeEnumResultParameterReady(
             signature, ordinal, logical_record, referenced_enum) ||
         DirectMirScalarProgramOpaqueReadonlyZoneParameterReady(
-            signature, ordinal, opaque_readonly_zones) || DirectMirScalarProgramResourceSlotParameterReady(signature, ordinal);
+            signature, ordinal, opaque_readonly_zones) || DirectMirScalarProgramResourceSlotParameterReady(signature, ordinal) ||
+        DirectMirScalarProgramTaskHandleParameterReady(signature, ordinal);
 }

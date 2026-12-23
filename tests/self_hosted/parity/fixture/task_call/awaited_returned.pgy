@@ -1,0 +1,8 @@
+// prints n7|n8
+async func Name(n: Int) -> String { return Concat("n", ToString(n)); }
+async func Get(n: Int) -> String { let text: String = await spawn Name(n); return text; }
+async func Main() -> Void {
+    let text: String = await spawn Get(7);
+    Log(text);
+    Log(await spawn Get(8));
+}

@@ -32,6 +32,7 @@ import "../../../codegen/runtime_abi/host_io_runtime_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_scalar_value_result_owner.pgy";
 import "direct_mir_scalar_cfg_range_block_effect_owner.pgy";
 import "direct_mir_scalar_cfg_return_copy_projection_owner.pgy";
+import "direct_mir_scalar_cfg_program_task_block_owner.pgy";
 
 func DirectMirScalarCfgProgramCBlockExit(
     ref plan: DirectMirScalarCfgGraphPlan,
@@ -45,6 +46,7 @@ func DirectMirScalarCfgProgramCBlockExit(
     let output_allocator: Allocator = AllocatorResult();
     let output: TextBuilder = TextBuilderNew(1024);
     let return_row: Int = plan.program.block_return_expression_rows[block];
+    let pool_stop: String = DirectMirScalarCfgProgramTaskPoolStop(plan, routine, false);
     if return_row == DirectMirScalarCfgVoidReturnExpressionRow() {
         TextBuilderAppend(output, deferred_text);
         if routine != plan.routines.entrypoint_ordinal {
@@ -64,7 +66,7 @@ func DirectMirScalarCfgProgramCBlockExit(
         }
         TextBuilderAppend(output, DirectMirOwnedLocalExitCleanup(plan, lifetime, routine, block, false));
         if routine == plan.routines.entrypoint_ordinal {
-            TextBuilderAppend(output, "    return 0;\n");
+            TextBuilderAppend(output, pool_stop + "    return 0;\n");
         } else {
             TextBuilderAppend(output, "    return;\n");
         }
@@ -111,7 +113,7 @@ func DirectMirScalarCfgProgramCBlockExit(
                 Die("direct MIR scalar C entrypoint result has no exit status");
             }
             TextBuilderAppend(output,
-                "    return (int)pgy_return_${block};\n");
+                pool_stop + "    return (int)pgy_return_${block};\n");
         } else {
             TextBuilderAppend(output, "    return pgy_return_${block};\n");
         }
@@ -141,7 +143,7 @@ func DirectMirScalarCfgProgramCBlockExit(
     } else if routine == plan.routines.entrypoint_ordinal {
         TextBuilderAppend(output, deferred_text);
         TextBuilderAppend(output, DirectMirOwnedLocalExitCleanup(plan, lifetime, routine, block, false));
-        TextBuilderAppend(output, "    return 0;\n");
+        TextBuilderAppend(output, pool_stop + "    return 0;\n");
     } else if DirectMirScalarProgramBlockEndsWithProcessExit(
             plan.operation_kinds, plan.block_operation_starts[block], plan.block_operation_counts[block]) {
         // The canonical C exit ABI does not return.

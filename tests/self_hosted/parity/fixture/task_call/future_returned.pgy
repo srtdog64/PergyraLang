@@ -1,0 +1,7 @@
+// unproduced task_lifecycle_invalid
+async func Work(n: Int) -> Int { return n; }
+func Start(n: Int) -> Future<Int> { return spawn Work(n); }
+async func Main() -> Void {
+    let task: Future<Int> = Start(5);
+    Log(await task);
+}

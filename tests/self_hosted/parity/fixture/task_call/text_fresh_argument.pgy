@@ -1,0 +1,9 @@
+// prints abc3|ab
+async func Tag(text: String, n: Int) -> String { return Concat(text, ToString(n)); }
+async func Main() -> Void {
+    let base: String = Concat("a", "b");
+    let task: Future<String> = spawn Tag(Concat(base, "c"), 3);
+    let value: String = await task;
+    Log(value);
+    Log(base);
+}

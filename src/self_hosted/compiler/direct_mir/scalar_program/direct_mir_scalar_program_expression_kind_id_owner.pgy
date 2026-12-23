@@ -1,4 +1,4 @@
-import "direct_mir_scalar_program_library_call_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_task_call_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_string_core_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_floating_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_case_math_expression_kind_owner.pgy";
@@ -84,6 +84,6 @@ func DirectMirScalarProgramFreshStringExpressionKind(kind: Int) -> Bool {
         kind == DirectMirScalarProgramExprStringTrim() ||
         kind == DirectMirScalarProgramExprCharAtN() ||
         kind == DirectMirScalarProgramExprStringJoin() ||
-        kind == DirectMirScalarProgramExprReadFile() || kind == DirectMirScalarProgramExprReadStdin() || kind == DirectMirScalarProgramExprLibraryTextCall() ||
+        kind == DirectMirScalarProgramExprReadFile() || kind == DirectMirScalarProgramExprReadStdin() || kind == DirectMirScalarProgramExprLibraryTextCall() || kind == DirectMirScalarProgramExprTaskAwaitText() ||
         kind == DirectMirScalarProgramExprQueuePopString();
 }

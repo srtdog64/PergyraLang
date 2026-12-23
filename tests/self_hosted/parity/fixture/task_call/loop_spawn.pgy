@@ -1,0 +1,12 @@
+// prints 2470
+async func Square(n: Int) -> Int { return n * n; }
+async func Main() -> Void {
+    var n: Int = 0;
+    var sum: Int = 0;
+    while n < 20 {
+        let task: Future<Int> = spawn Square(n);
+        sum = sum + await task;
+        n = n + 1;
+    }
+    Log(sum);
+}

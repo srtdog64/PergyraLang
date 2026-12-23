@@ -113,7 +113,7 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
         var argument_carriages: Array<String> = [];
         var argument_rows: Array<Int> = DirectMirScalarProgramNaryOperandRows(
                 expressions.nary_operands, node);
-        if kind == DirectMirScalarProgramExprDirectCall() || kind == DirectMirScalarProgramExprCallableParameterCall() || DirectMirScalarProgramLibraryCallKind(kind) {
+        if kind == DirectMirScalarProgramExprDirectCall() || kind == DirectMirScalarProgramExprCallableParameterCall() || DirectMirScalarProgramReadingCallKind(kind) {
             argument_rows = DirectMirScalarProgramDirectCallArgumentRows(expressions, node);
         } else if kind == DirectMirScalarProgramExprLogicalRecordConstructor() ||
                 kind == DirectMirScalarProgramExprIdentityCellConstructor() ||

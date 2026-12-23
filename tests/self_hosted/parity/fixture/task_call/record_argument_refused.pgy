@@ -1,0 +1,7 @@
+// refused direct MIR scalar program expression set is invalid: node=4 kind=217 type=Future<Int>
+struct Row { name: String; count: Int; }
+async func Count(row: Row) -> Int { return row.count; }
+async func Main() -> Void {
+    let row: Row = Row("a", 4);
+    Log(await spawn Count(row));
+}

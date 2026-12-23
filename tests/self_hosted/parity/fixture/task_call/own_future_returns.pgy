@@ -1,0 +1,8 @@
+// prints 9
+async func Work(n: Int) -> Int { return n * 2; }
+async func Take(own task: Future<Int>, extra: Int) -> Int { let got: Int = await task; return got + extra; }
+async func Main() -> Void {
+    let task: Future<Int> = spawn Work(4);
+    let sum: Int = Take(task, 1);
+    Log(sum);
+}

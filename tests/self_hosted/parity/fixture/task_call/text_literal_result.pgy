@@ -1,0 +1,10 @@
+// prints positive|other|otherother
+async func Name(n: Int) -> String { if n > 0 { return "positive"; } return "other"; }
+async func Main() -> Void {
+    let first: Future<String> = spawn Name(1);
+    let second: Future<String> = spawn Name(0);
+    Log(await first);
+    let text: String = await second;
+    Log(text);
+    Log(Concat(text, text));
+}

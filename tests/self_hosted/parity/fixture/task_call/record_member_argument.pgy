@@ -1,0 +1,10 @@
+// prints row22|row2
+struct Row { name: String; count: Int; }
+func Make(n: Int) -> Row { return Row(Concat("row", ToString(n)), n); }
+async func Show(name: String, count: Int) -> String { return Concat(name, ToString(count)); }
+async func Main() -> Void {
+    let row: Row = Make(2);
+    let task: Future<String> = spawn Show(row.name, row.count);
+    Log(await task);
+    Log(row.name);
+}

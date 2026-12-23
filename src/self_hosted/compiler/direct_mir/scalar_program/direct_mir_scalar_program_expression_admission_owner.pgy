@@ -24,6 +24,7 @@ import "direct_mir_scalar_program_expression_source_range_owner.pgy";
 import "direct_mir_scalar_program_logical_record_clone_owner.pgy";
 import "../direct_mir_receiver_field_binding_owner.pgy";
 import "direct_mir_scalar_program_array_int_combinator_owner.pgy";
+import "direct_mir_scalar_program_task_call_owner.pgy";
 // `graph_sequence` is the expression graph of one lane of the row, and
 // `lane` names that lane: 0 reads the expr0 carriage (the wire, the first
 // literal), 1 the expr1 one. A destructure occurrence is lane 0 of its row.
@@ -476,16 +477,12 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                 DirectMirScalarProgramPayloadEnumZeroConstructorFromGraph(sequence, node, "", referenced_enum);
             let payload_member: DirectMirScalarProgramPayloadEnumMemberFact = DirectMirScalarProgramPayloadEnumMemberFromGraph(sequence, node, source_rows, types, referenced_enum);
             if tagged_zero.recognized {
-                if !tagged_zero.valid || !tagged_zero.complete {
-                    failed_stage = "payload-enum-zero-constructor"; failed_node = node; break;
-                }
+                if !tagged_zero.valid || !tagged_zero.complete { failed_stage = "payload-enum-zero-constructor"; failed_node = node; break; }
                 kind = DirectMirScalarProgramExprPayloadEnumConstructor();
                 type_name = tagged_zero.type_name;
                 member_ordinal = tagged_zero.variant_ordinal;
             } else if payload_member.recognized {
-                if !payload_member.valid {
-                    failed_stage = "payload-enum-member"; failed_node = node; break;
-                }
+                if !payload_member.valid { failed_stage = "payload-enum-member"; failed_node = node; break; }
                 kind = DirectMirScalarProgramExprPayloadEnumMember(); type_name = payload_member.type_name;
                 left = payload_member.left_row; member_ordinal = payload_member.parameter_row;
             } else {
@@ -506,6 +503,11 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                 left = member.left_row; member_ordinal = member.member_ordinal;
             }
             }
+        } else if source_kind == AstExpressionNodeSpawn() {
+            // The call this node starts was appended as the spawn itself.
+            let spawned: Int = DirectMirScalarProgramTaskSpawnRow(sequence, node, source_rows, kinds);
+            if spawned < start { failed_stage = "task-spawn"; failed_node = node; break; }
+            ArrayPush(source_rows, spawned); node = node + 1; continue;
         } else {
             let nested: DirectMirScalarProgramNestedArrayLiteral = DirectMirScalarProgramNestedArrayLiteralFromGraph(
                 sequence, node, source_rows, types, logical_record);
@@ -546,8 +548,7 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
             if !classified.valid {
                 failed_stage = "expression-kind"; failed_node = node; break;
             }
-            kind = classified.kind; type_name = classified.type_name;
-            literal = classified.literal;
+            kind = classified.kind; type_name = classified.type_name; literal = classified.literal;
             if kind == DirectMirScalarProgramExprFloatLiteral() || kind == DirectMirScalarProgramExprIntLiteral() {
                 // Both natives round a decimal literal to Float and widen it where a Double is expected, and
                 // an integer literal is a Long where a Long is expected; a negation keeps its operand's type.
@@ -570,9 +571,7 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
             }
             if kind == DirectMirScalarProgramExprDivideInt() {
                 let abi: CompilerRuntimeCallAbiFact = DirectMirScalarProgramCheckedIntRuntimeFact(kind);
-                if !abi.ok {
-                    failed_stage = "checked-int-runtime"; failed_node = node; break;
-                }
+                if !abi.ok { failed_stage = "checked-int-runtime"; failed_node = node; break; }
                 runtime_call_abi_id = abi.runtime_call_abi_id;
             }
             if kind == DirectMirScalarProgramExprCastFloatToInteger() {
@@ -580,6 +579,9 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
             }
             }
         }
+        if DirectMirScalarProgramTaskSpawned(sequence, node, kind, type_name) {
+            kind = DirectMirScalarProgramExprTaskSpawn(); type_name = DirectMirScalarProgramTaskHandleTypeFor(type_name); }
+        if DirectMirScalarProgramTaskCallKind(kind) { runtime_call_abi_id = DirectMirScalarProgramTaskRuntimeId(DirectMirScalarProgramTaskCallOperation(kind)); }
         // A record copy (an explicit Clone of a record) is appended once as
         // its field-by-field copy.
         var record_source: Int = -1;

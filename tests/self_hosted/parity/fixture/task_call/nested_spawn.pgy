@@ -1,0 +1,7 @@
+// prints rmlrml
+async func Leaf(text: String) -> String { return Concat(text, "l"); }
+async func Middle(text: String) -> String { let part: String = await spawn Leaf(Concat(text, "m")); return Concat(part, part); }
+async func Main() -> Void {
+    let task: Future<String> = spawn Middle("r");
+    Log(await task);
+}

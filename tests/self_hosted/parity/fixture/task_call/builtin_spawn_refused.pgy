@@ -1,0 +1,5 @@
+// unproduced ast_artifact_invalid
+async func Main() -> Void {
+    let task = spawn StringLength("abc");
+    Log(await task);
+}

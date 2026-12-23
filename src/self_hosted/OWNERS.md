@@ -2547,6 +2547,9 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   task-observation operation, shared target-library symbol, and C/LLVM
   declaration blocks. The semantic signature owner keeps the source name, and
   the effect registry independently owns effect admission.
+- `src/self_hosted/codegen/runtime_abi/task_call_runtime_owner.pgy` -- names,
+  symbols and call shapes of the runtime calls that start, await and cancel a
+  task and run the worker pool.
 - `src/self_hosted/codegen/runtime_abi/library_call_runtime_owner.pgy` --
   names, symbols and call shapes of the runtime library functions that one
   source builtin calls over scalar values.
@@ -3780,6 +3783,21 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   the registry does not hold is refused.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_library_call_projection_owner.pgy`
   -- C and LLVM text of an admitted library call, and its LLVM declaration.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_task_handle_owner.pgy`
+  -- which types a task may take, give back and be held as.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_task_handle_parameter_policy_owner.pgy`
+  -- a formal that takes over a task handle.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_task_call_expression_kind_owner.pgy`
+  -- expression identities of spawn, await and cancel.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_task_call_owner.pgy`
+  -- signature, admission and readiness of spawn, await and cancel.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_task_call_projection_owner.pgy`
+  -- C and LLVM text of an admitted spawn, await or cancel.
+- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_task_spawn_identity_owner.pgy`
+  -- the routine an admitted spawn starts and the value formals it takes.
+- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_task_block_owner.pgy`
+  -- the start and run function of each spawned routine, the copies a task
+  owns, and where the worker pool starts and stops.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_operand_order_owner.pgy`
   -- which operands of a C operation are bound to temporaries, left to right,
   because C may take them in another order.

@@ -85,14 +85,16 @@ func DirectMirScalarCfgLlvmForeignDeclarations(ref plan: DirectMirScalarCfgGraph
         DirectMirScalarProgramHasArrayBoolPopulatedLiteral(
             plan.program.expressions) || owned_string_push ||
         ownership_value_copy;
-    if plan.program.runtime_abi.process_args_id != 0 { needs_malloc = true; }
+    let tasks: Bool = DirectMirScalarProgramTaskCallReached(plan.program.expressions);
+    if plan.program.runtime_abi.process_args_id != 0 || tasks { needs_malloc = true; }
     var needs_memcpy: Bool = concat ||
         plan.program.runtime_abi.string_substring_id != 0 ||
         plan.program.runtime_abi.string_substring_with_len_id != 0 ||
         plan.program.runtime_abi.string_trim.runtime_call_abi_id != 0 ||
         plan.program.runtime_abi.string_split_id != 0 || replace ||
         owned_string_push || slice_copy || ownership_value_copy;
-    if plan.program.runtime_abi.process_args_id != 0 || plan.program.runtime_abi.string_join_id != 0 { needs_memcpy = true; }
+    if plan.program.runtime_abi.process_args_id != 0 || plan.program.runtime_abi.string_join_id != 0 || tasks { needs_memcpy = true; }
+    if tasks { needs_strlen = true; }
     let needs_memcmp: Bool = plan.program.runtime_abi.string_sub_index_with_len_id != 0 ||
         plan.program.runtime_abi.string_sub_equals_with_len_id != 0 ||
         plan.program.runtime_abi.string_sub_contains_with_len_id != 0 ||

@@ -1,0 +1,6 @@
+// refused direct MIR scalar CFG program expression admission is invalid: stage=task-spawn node=4
+async func Rows(n: Int) -> Array<Int> { return [n, n + 1]; }
+async func Main() -> Void {
+    let rows: Array<Int> = await spawn Rows(2);
+    Log(ArrayLength(rows));
+}

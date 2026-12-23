@@ -1,0 +1,6 @@
+// refused direct MIR scalar CFG program expression admission is invalid: stage=task-spawn node=4
+async func Find(n: Int) -> Option<Int> { if n > 0 { return Some(n); } return None; }
+async func Main() -> Void {
+    let found: Option<Int> = await spawn Find(2);
+    Log(UnwrapOption(found));
+}

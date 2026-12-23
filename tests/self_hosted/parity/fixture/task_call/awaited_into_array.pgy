@@ -1,0 +1,12 @@
+// prints n0,n1,n2
+async func Name(n: Int) -> String { return Concat("n", ToString(n)); }
+async func Main() -> Void {
+    var names: Array<String> = [];
+    var n: Int = 0;
+    while n < 3 {
+        let text: String = await spawn Name(n);
+        ArrayPushOwnedString(names, text);
+        n = n + 1;
+    }
+    Log(StringJoin(names, ","));
+}

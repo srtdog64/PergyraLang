@@ -1,0 +1,13 @@
+// prints r0-r1|r0-r1-r2
+async func Join(n: Int) -> String {
+    var rows: Array<String> = [];
+    var i: Int = 0;
+    while i < n { ArrayPushOwnedString(rows, Concat("r", ToString(i))); i = i + 1; }
+    return StringJoin(rows, "-");
+}
+async func Main() -> Void {
+    let a: Future<String> = spawn Join(3);
+    let b: Future<String> = spawn Join(2);
+    Log(await b);
+    Log(await a);
+}
