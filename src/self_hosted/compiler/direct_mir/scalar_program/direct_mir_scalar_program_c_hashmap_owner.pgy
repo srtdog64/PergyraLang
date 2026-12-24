@@ -3,6 +3,7 @@ import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir_scalar_program_hashmap_owner.pgy";
 import "../../owned_expression_temporary_owner.pgy";
 import "../../../codegen/runtime_abi/hashmap_runtime_owner.pgy";
+import "direct_mir_scalar_program_static_text_owner.pgy";
 
 func DirectMirScalarProgramCHashMapExpressionAt(
     ref facts: DirectMirScalarProgramExpressionSet,
@@ -65,7 +66,7 @@ func DirectMirScalarProgramCHashMapExpressionAt(
     var cleanup: String = "";
     if DirectMirOwnedExpressionLeftEdgeRetires(retire) {
         prefix = "const char *pgy_owned_map_key = " + key + "; ";
-        cleanup = "free((void *)pgy_owned_map_key); ";
+        cleanup = DirectMirScalarProgramCTextRelease("pgy_owned_map_key") + "; ";
         key = "pgy_owned_map_key";
     }
     var call: String = function_name + "(" + receiver + ", (" + key_c_type + ")(" + key + ")";
@@ -74,7 +75,7 @@ func DirectMirScalarProgramCHashMapExpressionAt(
         var stored: String = arguments[2];
         if DirectMirOwnedExpressionRightEdgeRetires(retire) {
             prefix = prefix + "const char *pgy_owned_map_value = " + stored + "; ";
-            cleanup = cleanup + "free((void *)pgy_owned_map_value); ";
+            cleanup = cleanup + DirectMirScalarProgramCTextRelease("pgy_owned_map_value") + "; ";
             stored = "pgy_owned_map_value";
         }
         call = call + ", (" + runtime.value_c_type + ")(" + stored + ")";

@@ -246,7 +246,7 @@ func DirectMirOwnedStoreReadCall(ref plan: DirectMirScalarCfgGraphPlan, ref resu
         }
         var verdict: Int = DirectMirOwnedStoreNew();
         if recipe < 0 { verdict = DirectMirOwnedStoreForeign(); }
-        else if release.modes[recipe] == 5 && !release.empty_string_arrays[recipe] { verdict = DirectMirOwnedStoreShallow(); }
+        else if release.modes[recipe] == 5 && !release.holds_no_text[recipe] { verdict = DirectMirOwnedStoreShallow(); }
         DirectMirOwnedStoreFound(walk, verdict, named, members, calls);
         return;
     }
@@ -289,6 +289,8 @@ func DirectMirOwnedStoreValueVerdict(ref plan: DirectMirScalarCfgGraphPlan, rout
     let type_name: String = plan.program.expressions.node_types[node];
     if kind == DirectMirScalarProgramExprLogicalRecordCloneLowering() { return DirectMirOwnedStoreNew(); }
     if members >= 0 { return DirectMirOwnedStoreForeign(); }
+    // No holder owns static text, and each release skips it.
+    if DirectMirScalarProgramStaticText(plan.program.expressions, plan.string_results.static_results, node) { return DirectMirOwnedStoreNew(); }
     if kind == DirectMirScalarProgramExprArrayStringLiteral() {
         if DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node).count == 0 ||
             DirectMirScalarProgramArrayStringLiteralOwnsElements(plan.program.expressions, node, plan.routines, routine) {
@@ -581,7 +583,7 @@ func DirectMirOwnedResultLifetimesWithheld(
         }
         if !stale { break; }
         while ArrayLength(release.modes) > 0 {
-            ArrayPop(release.modes); ArrayPop(release.types); ArrayPop(release.empty_string_arrays); ArrayPop(release.allocator_ordinals);
+            ArrayPop(release.modes); ArrayPop(release.types); ArrayPop(release.holds_no_text); ArrayPop(release.allocator_ordinals);
             ArrayPop(release.built_modes); ArrayPop(release.child_starts); ArrayPop(release.child_counts);
         }
         while ArrayLength(release.children) > 0 { ArrayPop(release.children); }

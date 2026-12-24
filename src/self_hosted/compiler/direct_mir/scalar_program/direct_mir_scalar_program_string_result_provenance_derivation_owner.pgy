@@ -17,6 +17,7 @@ import "direct_mir_scalar_program_string_return_leaf_owner.pgy";
 import "direct_mir_scalar_program_string_result_lending_owner.pgy";
 import "direct_mir_scalar_program_string_result_leaf_kind_owner.pgy";
 import "direct_mir_scalar_program_moved_record_field_owner.pgy";
+import "direct_mir_scalar_program_static_text_owner.pgy";
 
 // First visit: trace every terminal return of the routine once, stack the
 // traced leaves with their count on top, and queue the traced callees those
@@ -29,7 +30,7 @@ func DirectMirScalarProgramStringResultVisit(
     inout lent_only: Array<Int>, inout states: Array<Int>, inout kinds: Array<Int>, inout lent_starts: Array<Int>,
     inout path_routines: Array<Int>, inout path_fields: Array<Int>, inout pending: Array<Int>,
     inout work: Array<Int>, inout expanded: Array<Int>, inout definitions: Array<Int>,
-    inout kept: DirectMirScalarProgramKeptRecordScope
+    inout kept: DirectMirScalarProgramKeptRecordScope, inout static_results: Array<Bool>
 ) -> Void {
     var row: Int = ArrayLength(leaves);
     let count: Int = DirectMirScalarProgramStringRoutineReturnLeaves(
@@ -41,7 +42,7 @@ func DirectMirScalarProgramStringResultVisit(
             if lent_only[row] >= 4 && target > plan.routines.entrypoint_ordinal {
                 target = DirectMirScalarProgramStringFieldPathAdd(path_routines, path_fields, ArrayLength(plan.routines.return_types),
                     target, DirectMirScalarProgramStringFieldOf(lent_only[row]));
-                if target >= ArrayLength(states) { ArrayPush(states, 0); ArrayPush(kinds, 0); ArrayPush(lent_starts, -1); }
+                if target >= ArrayLength(states) { ArrayPush(states, 0); ArrayPush(kinds, 0); ArrayPush(lent_starts, -1); ArrayPush(static_results, false); }
             }
             if target > plan.routines.entrypoint_ordinal && target < ArrayLength(states) && states[target] == 0 &&
                 (lent_only[row] >= 4 || DirectMirScalarProgramStringResultTraced(plan, target)) {
@@ -56,7 +57,11 @@ func DirectMirScalarProgramStringResultVisit(
 
 // Every terminal return except process exit needs a provenance of its own;
 // one return path cannot authorize another, and a routine with none proves
-// nothing. Paths that differ make the result mixed. A direct call of the
+// nothing. Paths that differ make the result mixed. Static text has no owner
+// and no release frees it, so its paths leave the other paths' answer as it
+// is; a result that is only static text is lent. When a callee may refill the
+// returned local, static text counts as lent text like any other: what the
+// callee leaves there may belong to someone else. A direct call of the
 // routine itself returns what its other paths return, so it is skipped; a
 // routine with only such paths, or with allocator requirements its own calls
 // would have to meet, stays unproved. Only an owned routine keeps requirement
@@ -67,7 +72,7 @@ func DirectMirScalarProgramStringResultClassify(
     inout lent_only: Array<Int>, inout kinds: Array<Int>,
     inout routines: Array<Int>, inout ordinals: Array<Int>, routine: Int, slot: Int, concat_ready: Bool,
     inout lent_starts: Array<Int>, inout lent_rows: Array<Int>, ref path_routines: Array<Int>, ref path_fields: Array<Int>,
-    inout kept: DirectMirScalarProgramKeptRecordScope
+    inout kept: DirectMirScalarProgramKeptRecordScope, inout static_results: Array<Bool>
 ) -> Void {
     let lent_segment: Int = ArrayLength(lent_rows);
     let count: Int = leaves[ArrayLength(leaves) - 1];
@@ -78,13 +83,15 @@ func DirectMirScalarProgramStringResultClassify(
     var kind: Int = DirectMirScalarProgramStringResultUnproved();
     var ok: Bool = count > 0;
     var proved: Int = 0;
-    var self_calls: Bool = false;
+    var self_calls: Bool = false; var static_text: Bool = false; var filled: Bool = false;
     var row: Int = first;
     while ok && row < first + count {
         let leaf: Int = leaves[row];
         if leaf >= 0 && lent_only[row] == 0 && plan.program.expressions.node_kinds[leaf] ==
                 DirectMirScalarProgramExprDirectCall() && plan.program.expressions.node_callable_rows[leaf] == routine {
             self_calls = true;
+        } else if lent_only[row] == 0 && DirectMirScalarProgramStaticText(plan.program.expressions, static_results, leaf) { static_text = true;
+        } else if leaf == -2 { filled = true;
         } else {
             let leaf_kind: Int = DirectMirScalarProgramStringLeafKind(plan, kinds, routines, ordinals,
                 segment, leaf, lent_only[row], routine, concat_ready, lent_starts, lent_rows, lent_segment, path_routines, path_fields,
@@ -94,6 +101,12 @@ func DirectMirScalarProgramStringResultClassify(
             proved = proved + 1;
         }
         row = row + 1;
+    }
+    static_results[slot] = ok && static_text && proved == 0 && !filled;
+    if ok && static_text && (proved == 0 || filled) {
+        if proved > 0 && kind != DirectMirScalarProgramStringResultLent() { kind = DirectMirScalarProgramStringResultMixed(); }
+        else { kind = DirectMirScalarProgramStringResultLent(); }
+        proved = proved + 1;
     }
     if ok && self_calls && !DirectMirScalarProgramStringSelfCallsLend(
             plan, routine, leaves, lent_only, first, count, lent_rows, lent_segment) { ok = false; }
@@ -124,10 +137,10 @@ func DirectMirScalarProgramStringResultProvenanceFromPlan(
     var routines: Array<Int> = [];
     var ordinals: Array<Int> = [];
     var states: Array<Int> = [];
-    var lent_starts: Array<Int> = []; var lent_rows: Array<Int> = [];
+    var lent_starts: Array<Int> = []; var lent_rows: Array<Int> = []; var static_results: Array<Bool> = [];
     var row: Int = 0;
     while row < routine_count {
-        ArrayPush(kinds, 0); ArrayPush(states, 0); ArrayPush(lent_starts, -1);
+        ArrayPush(kinds, 0); ArrayPush(states, 0); ArrayPush(lent_starts, -1); ArrayPush(static_results, false);
         row = row + 1;
     }
     var leaves: Array<Int> = []; var lent_only: Array<Int> = [];
@@ -157,13 +170,13 @@ func DirectMirScalarProgramStringResultProvenanceFromPlan(
             }
             if current < 0 {
                 DirectMirScalarProgramStringResultClassify(plan, leaves, lent_only,
-                    kinds, routines, ordinals, real, slot, concat_ready, lent_starts, lent_rows, path_routines, path_fields, kept);
+                    kinds, routines, ordinals, real, slot, concat_ready, lent_starts, lent_rows, path_routines, path_fields, kept, static_results);
                 states[slot] = 2;
             } else if states[current] == 0 {
                 states[current] = 1;
                 ArrayPush(pending, -current - 1);
                 DirectMirScalarProgramStringResultVisit(plan, real, start_mark, leaves, lent_only,
-                    states, kinds, lent_starts, path_routines, path_fields, pending, work, expanded, definitions, kept);
+                    states, kinds, lent_starts, path_routines, path_fields, pending, work, expanded, definitions, kept, static_results);
             }
         }
         root = root + 1;
@@ -180,12 +193,12 @@ func DirectMirScalarProgramStringResultProvenanceFromPlan(
         row = row + 1;
     }
     while ArrayLength(routines) > kept_count { ArrayPop(routines); ArrayPop(ordinals); }
-    while ArrayLength(kinds) > routine_count { ArrayPop(kinds); }
+    while ArrayLength(kinds) > routine_count { ArrayPop(kinds); ArrayPop(static_results); }
     row = 0;
     while row < routine_count {
-        if plan.routines.return_types[row] != CompilerAbiLayoutStringTypeName() { kinds[row] = 0; }
+        if plan.routines.return_types[row] != CompilerAbiLayoutStringTypeName() { kinds[row] = 0; static_results[row] = false; }
         row = row + 1;
     }
     return DirectMirScalarProgramStringResultProvenance(true, kinds, routines, ordinals,
-        DirectMirScalarProgramKeptRecordRows(kept), Clone(kept.moved), []);
+        DirectMirScalarProgramKeptRecordRows(kept), Clone(kept.moved), [], static_results);
 }

@@ -1,6 +1,7 @@
 // Retiring a value at a store requires the actual owner's recipe.
 // Trace the admitted call chain before either backend emits the store.
 import "owned_storage_release_plan_owner.pgy";
+import "owned_withheld_release_owner.pgy";
 import "owned_constructor_handoff_lifetime_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_logical_record_member_rebind_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_array_string_storage_sharing_owner.pgy";
@@ -120,10 +121,11 @@ func DirectMirOwnedResultRebindSeed(
 func DirectMirOwnedStorageMemberModeRecipe() -> Int { return 10; }
 
 // A String field that started as a literal can borrow its array sibling.
-// The complete constructor recipe must still prove that sibling's owner.
-func DirectMirOwnedMemberBorrowPreservesConstructor(
+// The complete constructor recipe must still prove that sibling's owner, and
+// the record releases no text through the field from then on.
+func DirectMirOwnedMemberBorrowWithheld(
     ref plan: DirectMirScalarCfgGraphPlan, operation: Int, local_row: Int,
-    definition: Int
+    definition: Int, inout release: DirectMirOwnedStorageReleasePlan
 ) -> Bool {
     if definition < 0 { return false; }
     let graph: Int = plan.program.operation_expression_rows[operation];
@@ -157,9 +159,12 @@ func DirectMirOwnedMemberBorrowPreservesConstructor(
     let old: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, target.member_ordinals[0]);
     let source: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args,
         plan.program.expressions.node_member_ordinals[member]);
-    return args.valid && old >= 0 && source >= 0 &&
-        plan.program.expressions.node_kinds[old] == DirectMirScalarProgramExprStringLiteral() &&
-        plan.program.expressions.node_types[source] == CompilerAbiLayoutArrayStringTypeName();
+    if !args.valid || old < 0 || source < 0 ||
+        plan.program.expressions.node_kinds[old] != DirectMirScalarProgramExprStringLiteral() ||
+        plan.program.expressions.node_types[source] != CompilerAbiLayoutArrayStringTypeName() { return false; }
+    DirectMirOwnedWithheldAdd(release, ArrayLength(plan.local_types) + ArrayLength(plan.routines.parameter_types),
+        local_row, target.member_ordinals, false);
+    return true;
 }
 
 struct DirectMirOwnedMemberReplacement {

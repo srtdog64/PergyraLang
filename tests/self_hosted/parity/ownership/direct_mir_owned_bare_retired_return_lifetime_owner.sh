@@ -240,7 +240,7 @@ from pathlib import Path
 import sys
 
 text = Path(sys.argv[1]).read_text()
-release = 'free((void *)pgy_owned_push_value);'
+release = 'pgy_text_release(pgy_owned_push_value);'
 if text.count(release) != 1:
     raise SystemExit("expected one fresh push source to retire")
 Path(sys.argv[2]).write_text(text.replace(release, '', 1))

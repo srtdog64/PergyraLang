@@ -198,7 +198,7 @@ func DirectMirOwnedRecipeWithOwnedLeaf(inout release: DirectMirOwnedStorageRelea
     if recipe < 0 { return -1; }
     if depth == ArrayLength(path) {
         if release.types[recipe] != CompilerAbiLayoutArrayStringTypeName() ||
-            (release.modes[recipe] != 6 && !(release.modes[recipe] == 5 && release.empty_string_arrays[recipe])) { return -1; }
+            (release.modes[recipe] != 6 && !(release.modes[recipe] == 5 && release.holds_no_text[recipe])) { return -1; }
         return DirectMirOwnedStorageReleaseAppend(release, 6, release.types[recipe], children);
     }
     if release.modes[recipe] != 4 || path[depth] < 0 || path[depth] >= release.child_counts[recipe] { return -1; }

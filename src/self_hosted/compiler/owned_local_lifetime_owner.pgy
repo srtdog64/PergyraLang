@@ -133,7 +133,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
                     !SemanticAstCollectionAggregateStorageFreeScalarField(
                         plan.program.expressions.node_types[plan.program.expressions.graph_roots[graph]]) {
                     sibling_borrow = operation_kind == DirectMirScalarCfgOpLogicalRecordMemberRebind() && graph >= 0 &&
-                        DirectMirOwnedMemberBorrowPreservesConstructor(plan, operation, local_row, definitions[local_row]);
+                        DirectMirOwnedMemberBorrowWithheld(plan, operation, local_row, definitions[local_row], release);
                     if !sibling_borrow { definitions[local_row] = -2; }
                 }
                 // Storage-free record arrays and List, Set and Queue values
@@ -420,8 +420,8 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
                     if held >= 0 { recipe = DirectMirOwnedStorageReleaseAppendAllocatorText(release, held); }
                 }
                 recipe = DirectMirOwnedWithheldRecipe(release, recipe, local_row);
-                if lent_beside_inout[local_row] && DirectMirOwnedStorageRecipeReleasesStrings(release, recipe, 0) {
-                    recipe = -1; local_recipes[local_row] = -1;
+                if lent_beside_inout[local_row] {
+                    recipe = DirectMirOwnedLentBesideInoutRecipe(release, recipe); local_recipes[local_row] = recipe;
                 }
                 if recipe >= 0 { modes[local_row] = release.modes[recipe]; local_recipes[local_row] = recipe; }
             }

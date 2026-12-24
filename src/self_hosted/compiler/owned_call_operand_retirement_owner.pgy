@@ -4,6 +4,7 @@
 import "direct_mir/scalar_program/direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_c_argument_order_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_expression_consumer_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_static_text_owner.pgy";
 
 // Bit 2^n retires argument n. An argument past the last bit stays unreleased.
 func DirectMirOwnedCallRetiredOperands(ref plan: DirectMirScalarCfgGraphPlan,
@@ -38,7 +39,7 @@ func DirectMirOwnedCallRetiringCValue(kind: Int, node: Int, type_name: String, r
     var rest: Int = retired;
     var ordinal: Int = 0;
     while rest > 0 {
-        if rest % 2 == 1 { frees = frees + "; free((void *)" + DirectMirScalarProgramCSequencedArgumentName(node, ordinal) + ")"; }
+        if rest % 2 == 1 { frees = frees + "; " + DirectMirScalarProgramCTextRelease(DirectMirScalarProgramCSequencedArgumentName(node, ordinal)); }
         rest = rest / 2; ordinal = ordinal + 1;
     }
     if type_name == "Void" { return value + frees; }
@@ -52,7 +53,7 @@ func DirectMirOwnedCallRetiringLlvm(kind: Int, retired: Int, ref argument_rows: 
     var rest: Int = retired;
     var ordinal: Int = 0;
     while rest > 0 {
-        if rest % 2 == 1 { output = output + "  call void @free(ptr " + values[argument_rows[ordinal] - start] + ")\n"; }
+        if rest % 2 == 1 { output = output + DirectMirScalarProgramLlvmTextRelease(values[argument_rows[ordinal] - start]); }
         rest = rest / 2; ordinal = ordinal + 1;
     }
     return output;

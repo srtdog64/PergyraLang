@@ -70,7 +70,7 @@ func DirectMirScalarProgramLlvmStringExpressionAt(
         }
         var tail: String = right;
         if kind == DirectMirScalarProgramExprStringClone() {
-            tail = "@pgy.scalar.clone.empty";
+            tail = "@pgy.texts";
         }
         let output: String = Concat("  ", Concat(result,
             Concat(" = call ptr @", Concat(

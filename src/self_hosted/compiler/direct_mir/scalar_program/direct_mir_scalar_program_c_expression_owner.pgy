@@ -20,6 +20,7 @@ import "../../../lib/json_emit.pgy";
 import "../direct_mir_identity_cell_projection_owner.pgy";
 import "direct_mir_scalar_program_c_operand_order_owner.pgy";
 import "direct_mir_scalar_program_c_shared_value_owner.pgy";
+import "direct_mir_scalar_program_static_text_owner.pgy";
 func DirectMirScalarProgramCLocalName(row: Int) -> String { return Concat("pgy_local_", ToString(row)); }
 func DirectMirScalarProgramCExpressionValues(
     ref plan: DirectMirScalarCfgGraphPlan, ref expressions: DirectMirScalarProgramExpressionSet, expression_row: Int,
@@ -118,7 +119,7 @@ func DirectMirScalarProgramCExpressionValues(
         } else if kind == DirectMirScalarProgramExprPayloadFreeEnumVariant() {
             value = Concat(ToString(expressions.node_member_ordinals[node]), "LL");
         } else if kind == DirectMirScalarProgramExprStringLiteral() {
-            value = JsonStringLiteral(expressions.node_literals[node]);
+            value = DirectMirScalarProgramCStringLiteral(node);
         } else if kind == DirectMirScalarProgramExprArrayBoolEmptyLiteral() {
             let empty_bool: Option<String> = DirectMirScalarProgramCArrayBoolEmptyLiteralExpression(kind);
             if !IsSome(empty_bool) {
@@ -203,7 +204,7 @@ func DirectMirScalarProgramCExpressionValues(
         }
         if retire[node - start] == 2 && kind == DirectMirScalarProgramExprRuntimeValueCall() {
             // The append copies its text; the fresh text is freed after the call returns.
-            value = "({ const char *pgy_appended_text = " + right + "; " + UnwrapOption(DirectMirScalarProgramCExternalRuntimeExpressionAt(referenced_enum, expressions, node, left, "pgy_appended_text", arguments)) + "; free((void *)pgy_appended_text); })";
+            value = "({ const char *pgy_appended_text = " + right + "; " + UnwrapOption(DirectMirScalarProgramCExternalRuntimeExpressionAt(referenced_enum, expressions, node, left, "pgy_appended_text", arguments)) + "; " + DirectMirScalarProgramCTextRelease("pgy_appended_text") + "; })";
         } else if retire[node - start] > 0 &&
             kind != DirectMirScalarProgramExprArrayStringPushOwned() && !DirectMirOwnedStringOperandsRetireInline(kind) {
             var right_value: String = right; if right_value == "" { right_value = "NULL"; }

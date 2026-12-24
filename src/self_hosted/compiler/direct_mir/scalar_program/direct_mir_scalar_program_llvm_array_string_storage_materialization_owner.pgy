@@ -6,6 +6,7 @@ import "direct_mir_scalar_program_runtime_abi_projection_owner.pgy";
 import "direct_mir_scalar_program_array_string_pop_abi_owner.pgy";
 import "../../../codegen/runtime_abi/collection_bounds_owner.pgy";
 import "../../../codegen/runtime_abi/collection_runtime_owner.pgy";
+import "direct_mir_scalar_program_static_text_owner.pgy";
 
 func DirectMirScalarProgramLlvmOwnedStringArrayPushBlock() -> String { return Concat("define internal void @", Concat(CollectionRuntimeCOwnedStringPushFn(), "(ptr %array, ptr %value) {\nentry:\n  %source.length = call i64 @strlen(ptr %value)\n  %owned.size = add i64 %source.length, 1\n  %owned = call ptr @malloc(i64 %owned.size)\n  %copied = call ptr @memcpy(ptr %owned, ptr %value, i64 %owned.size)\n  call void @pgy_as_push(ptr %array, ptr %owned)\n  ret void\n}\n\n")); }
 func DirectMirScalarProgramLlvmStringArrayPopBlock(
@@ -18,8 +19,8 @@ func DirectMirScalarProgramLlvmStringArrayPopBlock(
     var owned: String = Concat("define internal void @", Concat(DirectMirScalarProgramArrayStringOwnedPopSymbol(), Concat("(ptr %array) {\nentry:\n", fields)));
     owned = Concat(owned, Concat("  %length = load i64, ptr %length.ptr, align ", Concat(ToString(abi.storage.align), "\n  %empty = icmp eq i64 %length, 0\n  br i1 %empty, label %done, label %release\n\nrelease:\n  %next = sub i64 %length, 1\n  %data = load ptr, ptr %data.ptr, align ")));
     owned = Concat(owned, Concat(ToString(abi.storage.align), "\n  %slot = getelementptr inbounds ptr, ptr %data, i64 %next\n  %value = load ptr, ptr %slot, align "));
-    var retire: String = "  call void @free(ptr %value)\n";
-    if backing_copies { retire = "  call void @pgy_string_array_retire_element_export(ptr %array, ptr %value)\n"; }
+    var retire: String = DirectMirScalarProgramLlvmTextRelease("%value");
+    if backing_copies { retire = DirectMirScalarProgramLlvmHeapText("%heap", "%value") + "  call void @pgy_string_array_retire_element_export(ptr %array, ptr %heap)\n"; }
     owned = owned + ToString(abi.element_align) + "\n" + retire + "  store ptr null, ptr %slot, align ";
     owned = Concat(owned, Concat(ToString(abi.element_align), "\n  store i64 %next, ptr %length.ptr, align "));
     return Concat(shallow, Concat(owned, Concat(ToString(abi.storage.align), "\n  br label %done\n\ndone:\n  ret void\n}\n\n")));
@@ -120,7 +121,7 @@ func DirectMirScalarProgramLlvmStringArrayDropBlock(
     output = Concat(output, Concat(ToString(abi.element_align),
         "\n  br label %loop\n\nloop:\n  %index = phi i64 [ 0, %entry ], [ %next, %body ]\n  %more = icmp ult i64 %index, %length\n  br i1 %more, label %body, label %done\n\nbody:\n  %slot = getelementptr inbounds ptr, ptr %data, i64 %index\n  %value = load ptr, ptr %slot, align "));
     output = Concat(output, Concat(ToString(abi.element_align),
-        "\n  call void @free(ptr %value)\n  %next = add i64 %index, 1\n  br label %loop\n\ndone:\n  call void @free(ptr %data)\n  store ptr null, ptr %data.ptr, align "));
+        "\n" + DirectMirScalarProgramLlvmTextRelease("%value") + "  %next = add i64 %index, 1\n  br label %loop\n\ndone:\n  call void @free(ptr %data)\n  store ptr null, ptr %data.ptr, align "));
     output = Concat(output, Concat(ToString(abi.element_align),
         "\n  store i64 0, ptr %length.ptr, align "));
     output = Concat(output, Concat(ToString(abi.element_align),

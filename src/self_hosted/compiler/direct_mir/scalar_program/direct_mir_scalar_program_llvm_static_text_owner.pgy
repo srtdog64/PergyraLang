@@ -1,0 +1,44 @@
+// The static text object of an LLVM artifact, from the sealed expression
+// literal nodes alone. Each node names its part of the object.
+
+import "direct_mir_scalar_program_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_llvm_string_literal_owner.pgy";
+import "direct_mir_scalar_program_static_text_owner.pgy";
+
+func DirectMirScalarProgramLlvmStaticTexts(ref expressions: DirectMirScalarProgramExpressionSet) -> String {
+    let first: HashMap<String, Int> = DirectMirScalarProgramFirstLiteralNodes(expressions);
+    var offsets: HashMap<String, Int> = MapNew();
+    let allocator: Allocator = AllocatorResult();
+    let bytes: TextBuilder = TextBuilderNew(4096);
+    var length: Int = 1;
+    var node: Int = 0;
+    while node < ArrayLength(expressions.node_kinds) {
+        if expressions.node_kinds[node] == DirectMirScalarProgramExprStringLiteral() &&
+            MapGet(first, expressions.node_literals[node]) == node {
+            MapSet(offsets, expressions.node_literals[node], length);
+            TextBuilderAppend(bytes, DirectMirScalarProgramLlvmStringLiteralPayload(expressions.node_literals[node]));
+            TextBuilderAppend(bytes, "\\00");
+            length = length + StringLength(expressions.node_literals[node]) + 1;
+        }
+        node = node + 1;
+    }
+    let texts_bytes: String = TextBuilderFinish(bytes, allocator);
+    let output: TextBuilder = TextBuilderNew(4096);
+    TextBuilderAppend(output, "@pgy.texts = internal constant [" + ToString(length) + " x i8] c\"\\00");
+    TextBuilderAppend(output, texts_bytes);
+    TextBuilderAppend(output, "\"\n");
+    MapSet(offsets, "", 0);
+    node = 0;
+    while node < ArrayLength(expressions.node_kinds) {
+        if expressions.node_kinds[node] == DirectMirScalarProgramExprStringLiteral() {
+            TextBuilderAppend(output, DirectMirScalarProgramLlvmStringLiteral(node) +
+                " = internal alias i8, getelementptr inbounds (i8, ptr @pgy.texts, i64 " +
+                ToString(MapGet(offsets, expressions.node_literals[node])) + ")\n");
+        }
+        node = node + 1;
+    }
+    TextBuilderAppend(output, DirectMirScalarProgramLlvmTextFunctions(length));
+    let texts: String = TextBuilderFinish(output, allocator);
+    AllocatorDestroy(allocator);
+    return texts;
+}

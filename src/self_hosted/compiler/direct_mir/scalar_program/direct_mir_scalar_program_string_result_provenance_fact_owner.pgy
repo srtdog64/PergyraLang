@@ -22,13 +22,15 @@
 // (direct_mir_scalar_program_moved_record_field_owner.pgy).
 // `left_formals` says per formal row whether it is a value String the callee
 // leaves with its caller (owned_text_formal_retention_owner.pgy).
+// `static_results` marks the lent routines whose every return is a literal of
+// the artifact (direct_mir_scalar_program_static_text_owner.pgy).
 struct DirectMirScalarProgramStringResultProvenance {
     valid: Bool;
     kinds: Array<Int>;
     requirement_routines: Array<Int>;
     requirement_ordinals: Array<Int>;
     kept_rows: Array<Int>; moved_returns: Array<Int>;
-    left_formals: Array<Bool>;
+    left_formals: Array<Bool>; static_results: Array<Bool>;
 }
 
 func DirectMirScalarProgramStringResultUnproved() -> Int { return 0; }
@@ -38,7 +40,7 @@ func DirectMirScalarProgramStringResultMixed() -> Int { return 3; }
 // A plan that has not been sealed has no provenance; every query refuses.
 func DirectMirScalarProgramStringResultProvenanceEmpty() -> DirectMirScalarProgramStringResultProvenance {
     let rows: Array<Int> = [];
-    return DirectMirScalarProgramStringResultProvenance(false, rows, rows, rows, rows, rows, []);
+    return DirectMirScalarProgramStringResultProvenance(false, rows, rows, rows, rows, rows, [], []);
 }
 
 func DirectMirScalarProgramStringResultKind(ref provenance: DirectMirScalarProgramStringResultProvenance, routine: Int) -> Int {

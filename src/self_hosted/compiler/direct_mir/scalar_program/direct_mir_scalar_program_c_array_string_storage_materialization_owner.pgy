@@ -6,6 +6,7 @@ import "../scalar_cfg/direct_mir_scalar_cfg_array_c_materialization_owner.pgy";
 import "direct_mir_scalar_program_array_string_pop_abi_owner.pgy";
 import "../../../codegen/runtime_abi/collection_bounds_owner.pgy";
 import "../../../codegen/runtime_abi/collection_runtime_owner.pgy";
+import "direct_mir_scalar_program_static_text_owner.pgy";
 
 func DirectMirScalarProgramCStringArrayOwnedValuesFn() -> String {
     return "pgy_as_owned_values";
@@ -48,12 +49,12 @@ func DirectMirScalarProgramCStringArrayStorageBlock(
     output = Concat(output, Concat("static void ", Concat(
         DirectMirScalarProgramArrayStringShallowPopSymbol(),
         "(pgy_as *a) { if (a != NULL && a->length > 0) a->length--; }\n")));
-    var retire_element: String = "free((void *)a->data[a->length]);";
-    var retire_owned: String = "for (size_t i = 0; i < a->length; i++) free((void *)a->data[i]);";
+    var retire_element: String = DirectMirScalarProgramCTextRelease("a->data[a->length]") + ";";
+    var retire_owned: String = "for (size_t i = 0; i < a->length; i++) " + DirectMirScalarProgramCTextRelease("a->data[i]") + ";";
     var retire_attached: String = "";
     if backing_copies {
-        retire_element = "pgy_string_array_retire_element(a->allocator, a->data[a->length]);";
-        retire_owned = "pgy_string_array_retire_payloads(&a->allocator, a->data, a->length, true);";
+        retire_element = "pgy_string_array_retire_element(a->allocator, " + DirectMirScalarProgramCHeapText("a->data[a->length]") + ");";
+        retire_owned = "for (size_t i = 0; i < a->length; i++) a->data[i] = " + DirectMirScalarProgramCHeapText("a->data[i]") + "; pgy_string_array_retire_payloads(&a->allocator, a->data, a->length, true);";
         retire_attached = "pgy_string_array_retire_payloads(&a->allocator, a->data, a->length, false);";
     }
     let pop: String = DirectMirScalarProgramArrayStringOwnedPopSymbol();

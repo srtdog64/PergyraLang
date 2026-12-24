@@ -7,6 +7,7 @@ import "direct_mir_scalar_program_llvm_type_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_target_owner.pgy";
 import "../../../codegen/runtime_abi/collection_runtime_owner.pgy";
 import "../../owned_expression_temporary_c_owner.pgy";
+import "direct_mir_scalar_program_static_text_owner.pgy";
 
 func DirectMirCollectionOwnershipBackingCopiesReached(
     ref plan: DirectMirScalarCfgGraphPlan
@@ -108,12 +109,23 @@ func DirectMirArrayStringLlvmStorageOperation(
     return DirectMirScalarProgramLlvmStringExpressionMissing();
 }
 
-func DirectMirScalarProgramLlvmBackingStringPayloads() -> String {
+func DirectMirScalarProgramLlvmBackingStringPayloads(
+    ref abi: DirectMirArrayStringAbiProjection
+) -> String {
     let owned: String = CollectionRuntimeCOwnedStringDropFn();
     let storage: String = CollectionRuntimeCDropStorageFn(2);
     return "declare void @pgy_string_array_push_attached_export(ptr, ptr)\n" +
         "declare void @pgy_string_array_retire_element_export(ptr, ptr)\n" +
         "declare void @pgy_string_array_drop_attached_export(ptr, i32)\n\n" +
-        "define internal void @${owned}(ptr %array) {\n  call void @pgy_string_array_drop_attached_export(ptr %array, i32 1)\n  ret void\n}\n\n" +
+        "define internal void @${owned}(ptr %array) {\nentry:\n" +
+        "  %data.ptr = getelementptr inbounds %pgy.array.string, ptr %array, i32 0, i32 " + ToString(abi.data_index) + "\n" +
+        "  %length.ptr = getelementptr inbounds %pgy.array.string, ptr %array, i32 0, i32 " + ToString(abi.length_index) + "\n" +
+        "  %data = load ptr, ptr %data.ptr\n  %length = load i64, ptr %length.ptr\n  br label %loop\n\n" +
+        "loop:\n  %index = phi i64 [ 0, %entry ], [ %next, %body ]\n" +
+        "  %more = icmp ult i64 %index, %length\n  br i1 %more, label %body, label %done\n\n" +
+        "body:\n  %slot = getelementptr inbounds ptr, ptr %data, i64 %index\n  %value = load ptr, ptr %slot\n" +
+        DirectMirScalarProgramLlvmHeapText("%heap", "%value") +
+        "  store ptr %heap, ptr %slot\n  %next = add i64 %index, 1\n  br label %loop\n\n" +
+        "done:\n  call void @pgy_string_array_drop_attached_export(ptr %array, i32 1)\n  ret void\n}\n\n" +
         "define internal void @${storage}(ptr %array) {\n  call void @pgy_string_array_drop_attached_export(ptr %array, i32 0)\n  ret void\n}\n\n";
 }

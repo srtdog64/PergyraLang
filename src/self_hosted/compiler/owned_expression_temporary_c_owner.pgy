@@ -1,13 +1,14 @@
 // C materialization keeps the observer result before retiring fresh operands.
 import "owned_expression_temporary_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_c_string_expression_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_static_text_owner.pgy";
 
 func DirectMirOwnedStringCopyingPushCExpression(left: String, right: String, retired_edges: Int, push_symbol: String) -> String {
     if retired_edges == 0 { return push_symbol + "(&" + left + ", " + right + ")"; }
     if retired_edges != 2 { Die("owned String push temporary retirement is invalid"); }
     // Copying push leaves only the admitted fresh source to retire.
     return "({ const char *pgy_owned_push_value = " + right + "; " +
-        push_symbol + "(&" + left + ", pgy_owned_push_value); free((void *)pgy_owned_push_value); })";
+        push_symbol + "(&" + left + ", pgy_owned_push_value); " + DirectMirScalarProgramCTextRelease("pgy_owned_push_value") + "; })";
 }
 func DirectMirOwnedStringObserverCName(kind: Int) -> String {
     return "pgy_retiring_string_observer_" + ToString(kind);
@@ -41,10 +42,9 @@ func DirectMirOwnedStringObserverCPrelude(ref expressions: DirectMirScalarProgra
             if !IsSome(expression) { Die("retiring String observer has no C projection"); }
             var body: String = c_type + " result = " + UnwrapOption(expression) + ";\n"; var tail: String = "    return result;\n";
             if result_type == "Void" { body = UnwrapOption(expression) + ";\n"; tail = ""; }
-            output = output + "static __attribute__((unused)) " + c_type + " " + DirectMirOwnedStringObserverCName(kind) +
-                "(" + region_parameter + "const char *left, const char *right, int retire) {\n    " + body +
-                "    if (retire == 1 || retire == 3) free((void *)left);\n" +
-                "    if (retire == 2 || retire == 3) free((void *)right);\n" + tail + "}\n";
+            output = output + "static __attribute__((unused)) " + c_type + " " + DirectMirOwnedStringObserverCName(kind) + "(" + region_parameter + "const char *left, const char *right, int retire) {\n    " + body +
+                "    if (retire == 1 || retire == 3) " + DirectMirScalarProgramCTextRelease("left") + ";\n" +
+                "    if (retire == 2 || retire == 3) " + DirectMirScalarProgramCTextRelease("right") + ";\n" + tail + "}\n";
             ArrayPush(seen, kind);
         }
         node = node + 1;

@@ -4,6 +4,7 @@
 // which the caller owns as a fresh String.
 import "direct_mir_scalar_program_element_collection_owner.pgy";
 import "../../owned_expression_temporary_owner.pgy";
+import "direct_mir_scalar_program_static_text_owner.pgy";
 
 func DirectMirScalarProgramCQueueExpressionAt(
     ref facts: DirectMirScalarProgramExpressionSet,
@@ -30,5 +31,5 @@ func DirectMirScalarProgramCQueueExpressionAt(
     let call: String = runtime.c_push_fn + "(" + receiver;
     if !DirectMirOwnedExpressionRightEdgeRetires(retire) { return Some(call + ", (" + runtime.element_c_type + ")(" + arguments[1] + "))"); }
     return Some("({ const char *pgy_owned_queue_value = " + arguments[1] + "; " + call +
-        ", pgy_owned_queue_value); free((void *)pgy_owned_queue_value); })");
+        ", pgy_owned_queue_value); " + DirectMirScalarProgramCTextRelease("pgy_owned_queue_value") + "; })");
 }

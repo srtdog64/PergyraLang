@@ -463,8 +463,8 @@ func DirectMirOwnedEmptyResultEntryRecipe(
     if DirectMirStorageAggregateSingleUseDefinition(
             plan, caller, block, local_row, operation, graph) < 0 { return -1; }
     var origins: Array<Int> = []; var frames: Array<Int> = [];
-    return DirectMirOwnedStorageRecipe(plan, definitions, blocked, result_recipes,
-        result_parameters, moved_formals, caller, source, true, 0, frames, origins, release);
+    return DirectMirOwnedStorageRecipeWithoutStaticText(release, DirectMirOwnedStorageRecipe(plan, definitions, blocked, result_recipes,
+        result_parameters, moved_formals, caller, source, true, 0, frames, origins, release));
 }
 
 func DirectMirOwnedEmptyResultRecipeReady(
@@ -620,13 +620,15 @@ func DirectMirOwnedAttachedResultRetirementReady(
                         if seed < 0 { return false; }
                         let seed_graph: Int = plan.program.operation_expression_rows[seed];
                         var origins: Array<Int> = []; var frames: Array<Int> = [];
-                        let recipe: Int = DirectMirOwnedStorageRecipe(plan, definitions, blocked, result_recipes,
+                        let built: Int = DirectMirOwnedStorageRecipe(plan, definitions, blocked, result_recipes,
                             result_parameters, moved_formals, caller, plan.program.expressions.graph_roots[seed_graph], true,
                             0, frames, origins, release);
+                        // The formal's own exits release what the seed held, so its static texts stay out.
+                        let recipe: Int = DirectMirOwnedStorageRecipeWithoutStaticText(release, built);
+                        let held: Int = DirectMirOwnedStorageRecipeWithoutStaticText(release, local_recipes[target]);
                         if recipe < 0 || release.modes[recipe] != 4 ||
                             !DirectMirOwnedEmptyResultRecipeReady(release, recipe) ||
-                            (local_recipes[target] >= 0 && !DirectMirOwnedStorageReleaseEqual(
-                                release, recipe, local_recipes[target])) { return false; }
+                            (held >= 0 && !DirectMirOwnedStorageReleaseEqual(release, recipe, held)) { return false; }
                         ArraySet(local_recipes, target, recipe);
                         ArraySet(modes, target, release.modes[recipe]);
                         MapSet(rebind_recipes, key, recipe);

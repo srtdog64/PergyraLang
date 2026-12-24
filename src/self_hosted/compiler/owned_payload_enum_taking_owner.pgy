@@ -156,15 +156,16 @@ func DirectMirOwnedPayloadEnumRecipeWhole(ref plan: DirectMirScalarCfgGraphPlan,
     return true;
 }
 
-// Whether a payload is new storage that nothing else names. Text a literal,
-// a formal or a local gives is not.
+// Whether a payload is new storage that nothing else names, or static text.
+// Text a formal or a local gives is not.
 func DirectMirOwnedPayloadEnumPayloadNew(ref plan: DirectMirScalarCfgGraphPlan, ref result_parameters: Array<Int>,
     ref result_recipes: Array<Int>, ref release: DirectMirOwnedStorageReleasePlan, routine: Int, node: Int) -> Bool {
     if node < 0 { return false; }
     let type_name: String = plan.program.expressions.node_types[node];
     if DirectMirArrayStoragePlainType(plan, type_name, 0) { return true; }
     let kind: Int = plan.program.expressions.node_kinds[node];
-    if kind == DirectMirScalarProgramExprLogicalRecordCloneLowering() { return true; }
+    if kind == DirectMirScalarProgramExprLogicalRecordCloneLowering() ||
+        DirectMirScalarProgramStaticText(plan.program.expressions, plan.string_results.static_results, node) { return true; }
     if kind == DirectMirScalarProgramExprDirectCall() {
         if DirectMirScalarProgramDirectCallReturnsOwnedString(plan, node) { return true; }
         let callee: Int = plan.program.expressions.node_callable_rows[node];

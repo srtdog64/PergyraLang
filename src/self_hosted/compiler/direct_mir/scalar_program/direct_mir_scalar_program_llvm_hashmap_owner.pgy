@@ -4,6 +4,7 @@ import "../../owned_expression_temporary_owner.pgy";
 import "direct_mir_scalar_program_llvm_logical_record_readonly_ref_member_argument_owner.pgy";
 import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_llvm_type_owner.pgy";
+import "direct_mir_scalar_program_static_text_owner.pgy";
 
 func DirectMirScalarProgramLlvmHashMapExpressionAt(
     ref facts: DirectMirScalarProgramExpressionSet, ref routines: DirectMirScalarCfgRoutinePartitionFact,
@@ -100,10 +101,10 @@ func DirectMirScalarProgramLlvmHashMapExpressionAt(
     }
     var retire: String = "";
     if DirectMirOwnedExpressionLeftEdgeRetires(retired_edges) {
-        retire = "  call void @free(ptr " + operands[1] + ")\n";
+        retire = DirectMirScalarProgramLlvmTextRelease(operands[1]);
     }
     if DirectMirOwnedExpressionRightEdgeRetires(retired_edges) {
-        retire = retire + "  call void @free(ptr " + operands[2] + ")\n";
+        retire = retire + DirectMirScalarProgramLlvmTextRelease(operands[2]);
     }
     let value_storage: String = result + ".value";
     if operation == "MapSet" && runtime.value_type == "String" {

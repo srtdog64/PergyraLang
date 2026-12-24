@@ -15,6 +15,7 @@ import "../../../codegen/runtime_abi/log_line_text_owner.pgy";
 import "../../../lib/json_emit.pgy";
 import "../../owned_statement_result_retirement_owner.pgy";
 import "../../owned_local_lifetime_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_static_text_owner.pgy";
 
 func DirectMirScalarCfgProgramCLogStringFunctionName() -> String {
     return "pgy_log_line_string";
@@ -57,5 +58,5 @@ func DirectMirScalarCfgProgramCLogStringOperation(
         return call + text_value + ");\n";
     }
     let text: String = "pgy_log_text_" + ToString(operation);
-    return "    { const char *" + text + " = " + text_value + ";\n" + call + text + ");\n    free((void *)" + text + "); }\n";
+    return "    { const char *" + text + " = " + text_value + ";\n" + call + text + ");\n    " + DirectMirScalarProgramCTextRelease(text) + "; }\n";
 }

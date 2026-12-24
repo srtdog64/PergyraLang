@@ -1,0 +1,37 @@
+// The release of a text field a record is built with as static text. Nothing
+// owns that text, so the row frees nothing by itself. It stays in the recipe
+// because the same field may hold new text on another exit, or after a callee
+// filled it.
+import "owned_storage_release_plan_owner.pgy";
+
+func DirectMirOwnedStorageReleaseAppendStaticText(inout release: DirectMirOwnedStorageReleasePlan) -> Int {
+    let children: Array<Int> = [];
+    let row: Int = DirectMirOwnedStorageReleaseAppend(release, 1, CompilerAbiLayoutStringTypeName(), children);
+    ArraySet(release.holds_no_text, row, true);
+    return row;
+}
+
+// `recipe` without its static texts, for a place that must not release text
+// another holder may still read. Other locals may share the recipe, so its
+// rows stay as they are.
+func DirectMirOwnedStorageRecipeWithoutStaticText(inout release: DirectMirOwnedStorageReleasePlan, recipe: Int) -> Int {
+    if recipe < 0 { return recipe; }
+    let mode: Int = release.modes[recipe];
+    if mode == 1 && release.holds_no_text[recipe] { return -1; }
+    if mode != 4 { return recipe; }
+    let start: Int = release.child_starts[recipe];
+    let count: Int = release.child_counts[recipe];
+    let type_name: String = Concat("", release.types[recipe]);
+    var children: Array<Int> = [];
+    var changed: Bool = false;
+    var ordinal: Int = 0;
+    while ordinal < count {
+        let child: Int = release.children[start + ordinal];
+        let kept: Int = DirectMirOwnedStorageRecipeWithoutStaticText(release, child);
+        if kept != child { changed = true; }
+        ArrayPush(children, kept);
+        ordinal = ordinal + 1;
+    }
+    if !changed { return recipe; }
+    return DirectMirOwnedStorageReleaseAppend(release, mode, type_name, children);
+}

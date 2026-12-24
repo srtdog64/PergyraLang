@@ -1,0 +1,109 @@
+// The text literals of a general-route artifact are parts of one static
+// object. A literal node names its part, and each release of a text skips an
+// address inside that object. So a value may hold a literal on one path and
+// new text on another, and its owner releases both the same way.
+import "direct_mir_scalar_program_expression_fact_owner.pgy";
+import "../../../lib/json_emit.pgy";
+
+// Whether `node` gives text of that object: a literal, or a call to a routine
+// whose every return gives such text.
+func DirectMirScalarProgramStaticText(
+    ref expressions: DirectMirScalarProgramExpressionSet, ref static_results: Array<Bool>, node: Int
+) -> Bool {
+    if node < 0 || node >= ArrayLength(expressions.node_kinds) { return false; }
+    if expressions.node_kinds[node] == DirectMirScalarProgramExprStringLiteral() { return true; }
+    let callee: Int = expressions.node_callable_rows[node];
+    return expressions.node_kinds[node] == DirectMirScalarProgramExprDirectCall() &&
+        callee >= 0 && callee < ArrayLength(static_results) && static_results[callee];
+}
+
+func DirectMirScalarProgramCStringLiteral(node: Int) -> String {
+    return "pgy_texts.pgy_t" + ToString(node);
+}
+
+func DirectMirScalarProgramLlvmStringLiteral(node: Int) -> String {
+    return "@pgy.scalar.string." + ToString(node);
+}
+
+func DirectMirScalarProgramCTextRelease(text: String) -> String {
+    return "pgy_text_release(" + text + ")";
+}
+
+func DirectMirScalarProgramLlvmTextRelease(text: String) -> String {
+    return "  call void @pgy.text.release(ptr " + text + ")\n";
+}
+
+func DirectMirScalarProgramLlvmTextReleaseWhen(retires: Bool, text: String) -> String {
+    if !retires { return ""; }
+    return DirectMirScalarProgramLlvmTextRelease(text);
+}
+
+// The runtime frees the text it is given, so it receives a null pointer in
+// place of static text.
+func DirectMirScalarProgramCHeapText(text: String) -> String {
+    return "pgy_text_heap(" + text + ")";
+}
+
+func DirectMirScalarProgramLlvmHeapText(result: String, text: String) -> String {
+    return "  " + result + " = call ptr @pgy.text.heap(ptr " + text + ")\n";
+}
+
+// The first node of each distinct literal, by its text. The empty text comes
+// first in the object whether or not the program names it, and is no node.
+func DirectMirScalarProgramFirstLiteralNodes(ref expressions: DirectMirScalarProgramExpressionSet) -> HashMap<String, Int> {
+    var first: HashMap<String, Int> = MapNew();
+    MapSet(first, "", -1);
+    var node: Int = 0;
+    while node < ArrayLength(expressions.node_kinds) {
+        if expressions.node_kinds[node] == DirectMirScalarProgramExprStringLiteral() &&
+            !MapHas(first, expressions.node_literals[node]) { MapSet(first, expressions.node_literals[node], node); }
+        node = node + 1;
+    }
+    return first;
+}
+
+// A member per distinct literal; a repeated one is a second name for it.
+func DirectMirScalarProgramCStaticTextPreamble(ref expressions: DirectMirScalarProgramExpressionSet) -> String {
+    let first: HashMap<String, Int> = DirectMirScalarProgramFirstLiteralNodes(expressions);
+    let allocator: Allocator = AllocatorResult();
+    let output: TextBuilder = TextBuilderNew(4096);
+    TextBuilderAppend(output, "static const struct {\n    char pgy_empty[1];\n");
+    var part: Int = 0;
+    while part < 3 {
+        var node: Int = 0;
+        while node < ArrayLength(expressions.node_kinds) {
+            if expressions.node_kinds[node] == DirectMirScalarProgramExprStringLiteral() {
+                let named: Int = MapGet(first, expressions.node_literals[node]);
+                if part == 0 && named == node {
+                    TextBuilderAppend(output, "    char pgy_t" + ToString(node) + "[" +
+                        ToString(StringLength(expressions.node_literals[node]) + 1) + "];\n");
+                } else if part == 1 && named == node {
+                    TextBuilderAppend(output, "    " + JsonStringLiteral(expressions.node_literals[node]) + ",\n");
+                } else if part == 2 && named < 0 {
+                    TextBuilderAppend(output, "#define pgy_t" + ToString(node) + " pgy_empty\n");
+                } else if part == 2 && named != node {
+                    TextBuilderAppend(output, "#define pgy_t" + ToString(node) + " pgy_t" + ToString(named) + "\n");
+                }
+            }
+            node = node + 1;
+        }
+        if part == 0 { TextBuilderAppend(output, "} pgy_texts = {\n    \"\",\n"); }
+        if part == 1 { TextBuilderAppend(output, "};\n"); }
+        part = part + 1;
+    }
+    TextBuilderAppend(output, "static inline __attribute__((unused)) const char *pgy_text_heap(const char *text) {\n" +
+        "    return (uintptr_t)text - (uintptr_t)&pgy_texts < sizeof pgy_texts ? NULL : text;\n}\n" +
+        "static inline __attribute__((unused)) void pgy_text_release(const char *text) { free((void *)pgy_text_heap(text)); }\n");
+    let preamble: String = TextBuilderFinish(output, allocator);
+    AllocatorDestroy(allocator);
+    return preamble;
+}
+
+func DirectMirScalarProgramLlvmTextFunctions(bytes: Int) -> String {
+    return "define internal ptr @pgy.text.heap(ptr %text) {\n  %address = ptrtoint ptr %text to i64\n" +
+        "  %offset = sub i64 %address, ptrtoint (ptr @pgy.texts to i64)\n" +
+        "  %static = icmp ult i64 %offset, " + ToString(bytes) + "\n" +
+        "  %heap = select i1 %static, ptr null, ptr %text\n  ret ptr %heap\n}\n" +
+        "define internal void @pgy.text.release(ptr %text) {\n  %heap = call ptr @pgy.text.heap(ptr %text)\n" +
+        "  call void @free(ptr %heap)\n  ret void\n}\n\n";
+}

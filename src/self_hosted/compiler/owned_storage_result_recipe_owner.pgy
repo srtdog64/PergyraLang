@@ -1,5 +1,6 @@
 // Grounded result/storage proofs consume sealed use and collection facts.
 import "owned_withheld_release_owner.pgy";
+import "owned_static_text_recipe_owner.pgy";
 import "owned_storage_parameter_recipe_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_array_string_cleanup_policy_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_owned_direct_parameter_type_policy_owner.pgy";
@@ -133,7 +134,7 @@ func DirectMirOwnedStorageRecipe(ref plan: DirectMirScalarCfgGraphPlan,
             state != DirectMirCollectionOwnershipStateUnknown() { return -1; }
         let row: Int = DirectMirOwnedStorageReleaseAppend(release, mode, type_name, children);
         if mode == 5 && state == DirectMirCollectionOwnershipStateEmpty() {
-            ArraySet(release.empty_string_arrays, row, true);
+            ArraySet(release.holds_no_text, row, true);
         }
         return DirectMirOwnedWithheldRecipe(release, row, local_row);
     }
@@ -143,9 +144,7 @@ func DirectMirOwnedStorageRecipe(ref plan: DirectMirScalarCfgGraphPlan,
         // A callee that hands back its formal owns what the argument owned,
         // which a formal's type does not tell: the argument is read below.
         if result_recipes[callee] >= 0 && result_parameter_ordinals[callee] < 0 {
-            if !DirectMirOwnedLocalFreshOrigin(origins, node) {
-                return DirectMirOwnedStorageRecipeAliasCovered();
-            }
+            if !DirectMirOwnedLocalFreshOrigin(origins, node) { return DirectMirOwnedStorageRecipeAliasCovered(); }
             return result_recipes[callee];
         }
         // A String result the sealed provenance table proves owned at this
@@ -247,9 +246,10 @@ func DirectMirOwnedStorageRecipe(ref plan: DirectMirScalarCfgGraphPlan,
                     return -1;
                 }
             }
-            let static_text: Bool = field_type == CompilerAbiLayoutStringTypeName() && input >= 0 &&
-                plan.program.expressions.node_kinds[input] == DirectMirScalarProgramExprStringLiteral();
-            if !static_text && DirectMirOwnedLocalStorageMode(plan, field_type, 0) > 0 {
+            if field_type == CompilerAbiLayoutStringTypeName() &&
+                DirectMirScalarProgramStaticText(plan.program.expressions, plan.string_results.static_results, input) {
+                child = DirectMirOwnedStorageReleaseAppendStaticText(release);
+            } else if DirectMirOwnedLocalStorageMode(plan, field_type, 0) > 0 {
                 child = DirectMirOwnedStorageRecipe(plan, definitions, blocked, result_recipes,
                     result_parameter_ordinals, moved_formals, routine, input, true, depth + 1, frames, origins, release);
                 if child == DirectMirOwnedStorageRecipeAliasCovered() { child = -1; }
@@ -287,6 +287,6 @@ func DirectMirOwnedStorageRecipe(ref plan: DirectMirScalarCfgGraphPlan,
         return DirectMirOwnedStorageRecipeAliasCovered();
     }
     let row: Int = DirectMirOwnedStorageReleaseAppend(release, mode, type_name, children);
-    if empty_string_array { ArraySet(release.empty_string_arrays, row, true); }
+    if empty_string_array { ArraySet(release.holds_no_text, row, true); }
     return row;
 }

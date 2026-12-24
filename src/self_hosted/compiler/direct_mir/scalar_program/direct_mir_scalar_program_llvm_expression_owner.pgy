@@ -25,6 +25,7 @@ import "direct_mir_scalar_program_array_string_abi_projection_owner.pgy";
 import "direct_mir_scalar_program_backend_value_result_storage_owner.pgy";
 import "direct_mir_scalar_program_llvm_parameter_read_storage_owner.pgy";
 import "direct_mir_scalar_program_llvm_resource_slot_owner.pgy";
+import "direct_mir_scalar_program_static_text_owner.pgy";
 struct DirectMirScalarProgramLlvmExpression {
     let valid: Bool;
     let instructions: String;
@@ -275,7 +276,7 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
         } else if kind == DirectMirScalarProgramExprPayloadFreeEnumVariant() {
             value = ToString(expressions.node_member_ordinals[node]);
         } else if kind == DirectMirScalarProgramExprStringLiteral() {
-            value = Concat("@pgy.scalar.string.", ToString(node));
+            value = DirectMirScalarProgramLlvmStringLiteral(node);
         } else if kind == DirectMirScalarProgramExprArrayBoolEmptyLiteral() {
             let empty_bool: DirectMirScalarProgramLlvmStringExpression =
                 DirectMirScalarProgramLlvmArrayBoolEmptyLiteralExpressionAt(kind);
@@ -405,13 +406,12 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
         var retired_edges: Int = retire[node - start];
         if DirectMirOwnedStringOperandsRetireInline(kind) { retired_edges = 0; }
         node_instructions = Concat(node_instructions, DirectMirOwnedCallRetiringLlvm(kind, retire[node - start], argument_rows, values, start));
-        if DirectMirOwnedExpressionLeftEdgeRetires(retired_edges) { node_instructions = node_instructions + "  call void @free(ptr " + left + ")\n"; }
-        if DirectMirOwnedExpressionRightEdgeRetires(retired_edges) { node_instructions = node_instructions + "  call void @free(ptr " + right + ")\n"; }
+        node_instructions = node_instructions + DirectMirScalarProgramLlvmTextReleaseWhen(DirectMirOwnedExpressionLeftEdgeRetires(retired_edges), left) +
+            DirectMirScalarProgramLlvmTextReleaseWhen(DirectMirOwnedExpressionRightEdgeRetires(retired_edges), right);
         ArrayPush(chunks, node_instructions);
         ArrayPush(values, value); node = node + 1;
     }
-    let instructions: String =
-        DirectMirScalarProgramLlvmExpressionChunksJoin(chunks);
+    let instructions: String = DirectMirScalarProgramLlvmExpressionChunksJoin(chunks);
     let root: Int = expressions.graph_roots[expression_row] - start;
     return DirectMirScalarProgramLlvmExpression(
         true, instructions, values[root],

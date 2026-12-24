@@ -82,7 +82,8 @@ func DirectMirScalarProgramStringReachingDefinitions(
 // `block`, with their lent-only marks (behind ToString of a String only a
 // lent value keeps its meaning). Mark 1 is that lent-only bit; mark 2 traces
 // an Option<String> whose payload is the value: Some names it, None adds no
-// leaf, and only a call can say more. An unproved path pushes -1, and so does
+// leaf, and only a call can say more. A local that a callee may refill
+// through an inout formal adds -2. An unproved path pushes -1, and so does
 // a String with no leaf at all: every definition it reaches is an alias of
 // itself. Once every definition of a local is queued with a mark, a later use
 // of that local with the same mark adds nothing: its reaching definitions are
@@ -156,6 +157,7 @@ func DirectMirScalarProgramStringReturnLeaves(
                 }
                 if seen { follow = true; } else if reach > 0 && ArrayLength(definitions) > 0 {
                     if reach == 2 { ArrayPush(expanded, local_row); ArrayPush(expanded, mark); }
+                    if !field && kept.filled[local_row] { ArrayPush(leaves, -2); ArrayPush(lent_only, 0); count = count + 1; }
                     follow = true;
                     row = 0;
                     while follow && row < ArrayLength(definitions) {

@@ -3,6 +3,7 @@
 // element. Each runtime insert copies a String element, so a fresh element
 // whose operand bit the owned-temporary owner sets is freed after its insert.
 import "direct_mir_scalar_program_element_collection_literal_owner.pgy";
+import "direct_mir_scalar_program_static_text_owner.pgy";
 
 func DirectMirScalarProgramCElementCollectionLiteralAt(
     ref facts: DirectMirScalarProgramExpressionSet,
@@ -36,7 +37,7 @@ func DirectMirScalarProgramCElementCollectionLiteralAt(
     while index < ArrayLength(arguments) {
         if remaining % 2 == 1 {
             output = output + "{ const char *pgy_owned_literal_value = " + arguments[index] + "; " + insert_fn + "(&" + name +
-                ", pgy_owned_literal_value); free((void *)pgy_owned_literal_value); } ";
+                ", pgy_owned_literal_value); " + DirectMirScalarProgramCTextRelease("pgy_owned_literal_value") + "; } ";
         } else {
             output = output + insert_fn + "(&" + name + ", (" + element_c_type + ")(" + arguments[index] + ")); ";
         }

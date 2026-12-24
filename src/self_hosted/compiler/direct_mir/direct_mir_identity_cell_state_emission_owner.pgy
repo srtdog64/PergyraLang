@@ -1,6 +1,7 @@
 // Each stored snapshot has its own region. Allocation precedes retirement so
 // the replacement may read from the old value, including during writeback.
 import "direct_mir_identity_cell_projection_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_static_text_owner.pgy";
 
 func DirectMirIdentityCellCReplaceField(
     ref records: DirectMirScalarProgramLogicalRecordFact,
@@ -13,7 +14,7 @@ func DirectMirIdentityCellCReplaceField(
     let copied: String = DirectMirIdentityCellSnapshotC(enums, type_name, "input", "&next");
     var retire: String = "    (void)retire_input;\n";
     if type_name == CompilerAbiLayoutStringTypeName() {
-        retire = "    if (retire_input) free((void *)input);\n";
+        retire = "    if (retire_input) " + DirectMirScalarProgramCTextRelease("input") + ";\n";
     }
     return "static inline void ${symbol}(${storage_type} *cell, ${field_type} input, bool retire_input) {\n" +
         "    PgyRegion next = pgy_region_create(64);\n" +
@@ -41,7 +42,7 @@ func DirectMirIdentityCellLlvmReplaceField(
     var retire: String = "";
     if type_name == CompilerAbiLayoutStringTypeName() {
         retire = "  br i1 %retire_input, label %retire, label %install\n" +
-            "retire:\n  call void @free(ptr %input)\n  br label %install\ninstall:\n";
+            "retire:\n" + DirectMirScalarProgramLlvmTextRelease("%input") + "  br label %install\ninstall:\n";
     }
     return "define internal void @${symbol}(ptr %cell, ${field_type} %input, i1 %retire_input) {\nentry:\n" +
         "  %next = alloca ${region}, align ${alignment}\n" +

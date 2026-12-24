@@ -4570,6 +4570,8 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   another owner, or another owner's storage.
 - `src/self_hosted/compiler/owned_withheld_element_owner.pgy` -- the refusal of
   an owned set, pop or drop that would reach a withheld String.
+- `src/self_hosted/compiler/owned_static_text_recipe_owner.pgy` -- the recipe
+  of a part that holds static text: nothing to free, whatever its owner does.
 - `src/self_hosted/compiler/owned_payload_enum_taking_owner.pgy` -- which
   payload-enum formals take their payload over: every call hands the formal new
   storage and no place outside the routine names it. Any other formal borrows.
@@ -4629,8 +4631,13 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   declaration cardinality only; semantic bodies remain with their runtime
   owners. Bounds declarations follow the target-neutral helper requirement or
   an actual checked set/index operation, never ArrayInt ABI presence alone.
-- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_llvm_string_global_owner.pgy`
-  -- literal String global materialization, separated from expression policy.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_static_text_owner.pgy`
+  -- the one static object that holds the text of every literal, the name each
+  literal has in it on C and LLVM, and the release that skips its addresses.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_llvm_static_text_owner.pgy`
+  -- that object and its two text functions as LLVM definitions.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_inout_filled_local_owner.pgy`
+  -- the text locals a call may refill through an `inout` formal.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_llvm_string_literal_owner.pgy`
   -- LLVM byte escaping for decoded scalar-program String literals. Quotes,
   slashes, and control escapes are encoded here rather than concatenated into

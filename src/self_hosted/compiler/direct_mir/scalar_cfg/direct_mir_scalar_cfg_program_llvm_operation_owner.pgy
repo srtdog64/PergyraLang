@@ -14,6 +14,7 @@ import "../scalar_program/direct_mir_scalar_program_array_string_cleanup_policy_
 import "direct_mir_scalar_cfg_program_llvm_log_string_owner.pgy";
 import "../../mir_compound_assignment_llvm_owner.pgy";
 import "direct_mir_scalar_cfg_intent_operation_projection_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_static_text_owner.pgy";
 func DirectMirScalarCfgProgramLlvmOperation(
     ref plan: DirectMirScalarCfgGraphPlan, ref lifetime: DirectMirOwnedLocalLifetimeFact, routine: Int, operation: Int,
     formatted_print: CompilerRuntimeCallAbiFact, process_exit: CompilerRuntimeCallAbiFact,
@@ -120,7 +121,7 @@ func DirectMirScalarCfgProgramLlvmOperation(
     }
     if kind == DirectMirScalarCfgOpExpressionStatement() {
         if !DirectMirOwnedStatementRetiresFreshRoot(plan.program.expressions, lifetime.fresh_returns, kind, expression_row) { return output; }
-        return output + "  call void @free(ptr " + expression.value + ")\n";
+        return output + DirectMirScalarProgramLlvmTextRelease(expression.value);
     }
     if kind == DirectMirScalarCfgOpArrayStringValueResultPush() {
         return Concat(output, DirectMirScalarProgramLlvmArrayStringValueResultPush(

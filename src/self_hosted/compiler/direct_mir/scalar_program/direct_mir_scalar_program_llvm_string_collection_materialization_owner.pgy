@@ -83,7 +83,7 @@ func DirectMirScalarProgramLlvmStringCollectionMaterialization(
         output = Concat(output,
             DirectMirScalarProgramLlvmStringArrayAccessBlocks(runtime, abi));
         if backing_copies {
-            output = output + DirectMirScalarProgramLlvmBackingStringPayloads();
+            output = output + DirectMirScalarProgramLlvmBackingStringPayloads(abi);
         } else {
             output = output + DirectMirScalarProgramLlvmStringArrayDropBlock(abi);
         }

@@ -10,6 +10,7 @@
 import "direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
 import "direct_mir_scalar_program_logical_record_expression_readiness_owner.pgy";
 import "direct_mir_scalar_program_collection_ownership_receipt_source_owner.pgy";
+import "direct_mir_scalar_program_inout_filled_local_owner.pgy";
 import "../../../mir/local_ref_identity_owner.pgy";
 import "../direct_mir_array_storage_call_preservation_owner.pgy";
 
@@ -24,6 +25,9 @@ struct DirectMirScalarProgramKeptRecordScope {
     // (direct_mir_scalar_program_moved_record_field_owner.pgy).
     moved: Array<Int>;
     moving: Int;
+    // Per local row, whether a callee may refill it through an inout formal
+    // (direct_mir_scalar_program_inout_filled_local_owner.pgy).
+    filled: Array<Bool>;
 }
 
 // Where `graph` sits in `routine`: the operation whose expression it is, -2
@@ -109,7 +113,7 @@ func DirectMirScalarProgramKeptStringObserved(kind: Int) -> Bool {
         kind == DirectMirScalarProgramExprSubIndexOfWithLen() || kind == DirectMirScalarProgramExprSubEqualsWithLen() ||
         kind == DirectMirScalarProgramExprSubContainsWithLen() || kind == DirectMirScalarProgramExprSubStartsWithLen() ||
         kind == DirectMirScalarProgramExprPrintString() || kind == DirectMirScalarProgramExprToIntString() || DirectMirScalarProgramReadingCallKind(kind) ||
-        DirectMirScalarProgramFreshStringExpressionKind(kind);
+        DirectMirScalarProgramFreshStringExpressionKind(kind) || kind == DirectMirScalarProgramExprRegionConcatString();
 }
 
 // Whether one use of `child` by `parent` leaves kept storage alive.
@@ -270,6 +274,7 @@ func DirectMirScalarProgramKeptRecordScopeFor(
 ) -> DirectMirScalarProgramKeptRecordScope {
     var marks: Array<Int> = [];
     var records: Bool = false;
+    let filled: Array<Bool> = DirectMirScalarProgramInoutFilledLocals(plan);
     var row: Int = 0;
     while row < ArrayLength(plan.local_types) {
         ArrayPush(marks, 0);
@@ -278,10 +283,10 @@ func DirectMirScalarProgramKeptRecordScopeFor(
     }
     if records {
         let preserving: HashMap<String, Int> = DirectMirArrayStoragePreservingParameters(plan, false, true, false);
-        return DirectMirScalarProgramKeptRecordScope(marks, preserving, moved, -1);
+        return DirectMirScalarProgramKeptRecordScope(marks, preserving, moved, -1, filled);
     }
     let none: HashMap<String, Int> = MapNew();
-    return DirectMirScalarProgramKeptRecordScope(marks, none, moved, -1);
+    return DirectMirScalarProgramKeptRecordScope(marks, none, moved, -1, filled);
 }
 
 // The rows the owned local lifetime must not release: each kept record (1)

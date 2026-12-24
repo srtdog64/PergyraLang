@@ -4,6 +4,7 @@
 // operand bit the owned-temporary owner sets is freed after its insert.
 import "direct_mir_scalar_program_element_collection_literal_owner.pgy";
 import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_static_text_owner.pgy";
 
 struct DirectMirScalarProgramLlvmElementCollectionLiteralAbi {
     ok: Bool;
@@ -97,7 +98,7 @@ func DirectMirScalarProgramLlvmElementCollectionLiteralAt(
         let value: String = values[row];
         if abi.string_elements {
             output = output + "  call void @" + abi.insert_fn + "(ptr " + storage + ", ptr " + value + ")\n";
-            if remaining % 2 == 1 { output = output + "  call void @free(ptr " + value + ")\n"; }
+            if remaining % 2 == 1 { output = output + DirectMirScalarProgramLlvmTextRelease(value); }
         } else {
             if remaining % 2 == 1 { return invalid; }
             let slot: String = result + ".slot." + ToString(index);

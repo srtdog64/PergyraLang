@@ -8,6 +8,7 @@ import "direct_mir_scalar_program_llvm_set_owner.pgy";
 import "direct_mir_scalar_program_llvm_queue_owner.pgy";
 import "direct_mir_scalar_program_llvm_element_collection_literal_owner.pgy";
 import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_static_text_owner.pgy";
 
 func DirectMirScalarProgramLlvmListExpressionAt(
     ref facts: DirectMirScalarProgramExpressionSet, node: Int, result: String,
@@ -86,7 +87,7 @@ func DirectMirScalarProgramLlvmListExpressionAt(
         arguments = arguments + ", ptr " + slot + ", " + size;
     }
     output = output + "  call void @" + function_name + "(" + arguments + ")\n";
-    if DirectMirOwnedExpressionRightEdgeRetires(retired_edges) { output = output + "  call void @free(ptr " + value + ")\n"; }
+    if DirectMirOwnedExpressionRightEdgeRetires(retired_edges) { output = output + DirectMirScalarProgramLlvmTextRelease(value); }
     return DirectMirScalarProgramLlvmStringExpression(true, true, output, "");
 }
 

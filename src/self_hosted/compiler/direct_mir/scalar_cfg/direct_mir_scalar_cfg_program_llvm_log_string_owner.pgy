@@ -9,6 +9,7 @@ import "../direct_mir_llvm_log_line_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_string_literal_owner.pgy";
 import "../../owned_statement_result_retirement_owner.pgy";
 import "../../owned_local_lifetime_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_static_text_owner.pgy";
 
 // The line rule's function and one global per String literal a Log writes.
 func DirectMirScalarCfgProgramLlvmLogStringPreamble(
@@ -56,7 +57,7 @@ func DirectMirScalarCfgProgramLlvmLogLineOperation(
     }
     let written: String = Concat(instructions, DirectMirLlvmLogLineCall(value));
     if DirectMirOwnedStatementRetiresFreshRoot(plan.program.expressions, lifetime.fresh_returns, plan.operation_kinds[operation], expression_row) {
-        return written + "  call void @free(ptr " + value + ")\n";
+        return written + DirectMirScalarProgramLlvmTextRelease(value);
     }
     return written;
 }

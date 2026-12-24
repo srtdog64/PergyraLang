@@ -7,7 +7,9 @@ struct DirectMirOwnedResultLifetimes {
     let recipes: Array<Int>;
 }
 
-// Join two return recipes when an exit returns a proved-empty Array<String>.
+// Join two return recipes. An exit whose Array<String> has no elements, or
+// whose text is static, takes the other exit's release of it; a member one exit does not own
+// is released on neither.
 func DirectMirOwnedStorageReleaseMerge(inout release: DirectMirOwnedStorageReleasePlan,
     left: Int, right: Int) -> Int {
     if left == right { return left; }
@@ -15,13 +17,13 @@ func DirectMirOwnedStorageReleaseMerge(inout release: DirectMirOwnedStorageRelea
         release.child_counts[left] != release.child_counts[right] ||
         release.allocator_ordinals[left] != release.allocator_ordinals[right] { return -1; }
     if release.modes[left] != release.modes[right] {
-        if release.modes[left] == 5 && release.empty_string_arrays[left] && release.modes[right] == 6 { return right; }
-        if release.modes[right] == 5 && release.empty_string_arrays[right] && release.modes[left] == 6 { return left; }
+        if release.modes[left] == 5 && release.holds_no_text[left] && release.modes[right] == 6 { return right; }
+        if release.modes[right] == 5 && release.holds_no_text[right] && release.modes[left] == 6 { return left; }
         return -1;
     }
     let count: Int = release.child_counts[left];
     if count == 0 {
-        if release.empty_string_arrays[left] && !release.empty_string_arrays[right] { return right; }
+        if release.holds_no_text[left] && !release.holds_no_text[right] { return right; }
         return left;
     }
     var children: Array<Int> = [];
@@ -32,7 +34,7 @@ func DirectMirOwnedStorageReleaseMerge(inout release: DirectMirOwnedStorageRelea
         let left_child: Int = release.children[release.child_starts[left] + child];
         let right_child: Int = release.children[release.child_starts[right] + child];
         var merged: Int = -1;
-        if left_child >= 0 || right_child >= 0 {
+        if left_child >= 0 && right_child >= 0 {
             merged = DirectMirOwnedStorageReleaseMerge(release, left_child, right_child);
             if merged < 0 { return -1; }
         }
@@ -197,9 +199,9 @@ func DirectMirOwnedResultLifetimesFromPlan(
                             }
                         } else if plan.program.expressions.node_types[root] == CompilerAbiLayoutStringTypeName() &&
                             (plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprParameter() ||
-                             plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprStringLiteral()) {
+                             DirectMirScalarProgramStaticText(plan.program.expressions, plan.string_results.static_results, root)) {
                             has_borrowed = true;
-                            ArrayPush(borrowed_graphs, graph);
+                            if plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprParameter() { ArrayPush(borrowed_graphs, graph); }
                         } else {
                             eligible = false;
                         }

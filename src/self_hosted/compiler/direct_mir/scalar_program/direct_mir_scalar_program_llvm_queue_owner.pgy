@@ -5,6 +5,7 @@
 import "direct_mir_scalar_program_element_collection_owner.pgy";
 import "../../owned_expression_temporary_owner.pgy";
 import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_static_text_owner.pgy";
 
 func DirectMirScalarProgramLlvmQueueExpressionAt(
     ref facts: DirectMirScalarProgramExpressionSet, node: Int, result: String,
@@ -77,7 +78,7 @@ func DirectMirScalarProgramLlvmQueueExpressionAt(
             "  store i32 " + result + ".stored, ptr " + slot + ", align 4\n" +
             "  call void @" + function_name + "(ptr " + receiver + ", ptr " + slot + ", " + size + ")\n";
     }
-    if DirectMirOwnedExpressionRightEdgeRetires(retired_edges) { output = output + "  call void @free(ptr " + value + ")\n"; }
+    if DirectMirOwnedExpressionRightEdgeRetires(retired_edges) { output = output + DirectMirScalarProgramLlvmTextRelease(value); }
     return DirectMirScalarProgramLlvmStringExpression(true, true, output, "");
 }
 

@@ -4,7 +4,7 @@ import "direct_mir_scalar_cfg_program_extension_readiness_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_expression_owner.pgy";
 import "direct_mir_scalar_cfg_program_llvm_operation_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_array_long_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_llvm_string_global_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_llvm_static_text_owner.pgy";
 import "direct_mir_scalar_cfg_local_emission_owner.pgy";
 import "direct_mir_scalar_cfg_string_llvm_materialization_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_builtin_materialization_owner.pgy";

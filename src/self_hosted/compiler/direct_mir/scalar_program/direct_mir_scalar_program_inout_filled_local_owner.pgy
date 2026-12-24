@@ -1,0 +1,30 @@
+// The locals a routine hands to an inout formal. What the callee leaves there
+// is no definition of the local, so a walk over definitions does not see it.
+// Per local row: whether any call may refill it whole.
+import "direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
+
+func DirectMirScalarProgramInoutFilledLocals(ref plan: DirectMirScalarCfgGraphPlan) -> Array<Bool> {
+    var filled: Array<Bool> = [];
+    while ArrayLength(filled) < ArrayLength(plan.local_types) { ArrayPush(filled, false); }
+    var node: Int = 0;
+    while node < ArrayLength(plan.program.expressions.node_kinds) {
+        let callee: Int = plan.program.expressions.node_callable_rows[node];
+        if plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprDirectCall() &&
+            callee >= 0 && callee < ArrayLength(plan.routines.parameter_counts) {
+            let arguments: DirectMirScalarProgramArgumentView =
+                DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+            var ordinal: Int = 0;
+            while arguments.valid && ordinal < arguments.count && ordinal < plan.routines.parameter_counts[callee] {
+                let argument: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, arguments, ordinal);
+                if argument >= 0 && plan.program.expressions.node_kinds[argument] == DirectMirScalarProgramExprLocal() &&
+                    plan.routines.parameter_carriages[plan.routines.parameter_starts[callee] + ordinal] == "value-result" {
+                    let local_row: Int = plan.program.expressions.node_local_rows[argument];
+                    if local_row >= 0 && local_row < ArrayLength(filled) { ArraySet(filled, local_row, true); }
+                }
+                ordinal = ordinal + 1;
+            }
+        }
+        node = node + 1;
+    }
+    return filled;
+}

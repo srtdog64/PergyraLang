@@ -8,13 +8,15 @@ import "direct_mir/scalar_program/direct_mir_scalar_program_direct_call_readines
 import "direct_mir/scalar_program/direct_mir_scalar_program_collection_handle_parameter_policy_owner.pgy";
 import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_direct_call_carriage_owner.pgy";
 import "owned_storage_release_plan_owner.pgy";
+import "owned_static_text_recipe_owner.pgy";
 import "direct_mir/direct_mir_array_storage_element_lifetime_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_array_string_expression_kind_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_element_collection_owner.pgy";
 
 // A node that only reads its operands: its result keeps none of them. A
-// fresh String or Array<String> runtime result copies what it reads; a List
-// write or a collection literal copies its String element.
+// fresh String or Array<String> runtime result copies what it reads, as a
+// text the frame's region holds does; a List write or a collection literal
+// copies its String element.
 // An artifact begin resolves its path into a new buffer.
 func DirectMirOwnedLocalBorrowingNode(kind: Int) -> Bool {
     return kind == DirectMirScalarProgramExprStringLength() ||
@@ -25,7 +27,7 @@ func DirectMirOwnedLocalBorrowingNode(kind: Int) -> Bool {
         kind == DirectMirScalarProgramExprLessEqualString() ||
         kind == DirectMirScalarProgramExprGreaterString() ||
         kind == DirectMirScalarProgramExprGreaterEqualString() ||
-        DirectMirScalarProgramFreshStringExpressionKind(kind) ||
+        DirectMirScalarProgramFreshStringExpressionKind(kind) || kind == DirectMirScalarProgramExprRegionConcatString() ||
         DirectMirScalarProgramExprFreshArrayStringResult(kind) ||
         kind == DirectMirScalarProgramExprStringIndexOf() ||
         kind == DirectMirScalarProgramExprCharCode() ||
@@ -126,6 +128,15 @@ func DirectMirOwnedStorageRecipeReleasesStrings(
         child = child + 1;
     }
     return false;
+}
+
+// What a local lent beside such an inout argument still releases: nothing
+// when it holds Strings, else all but the static texts a callee may have
+// filled.
+func DirectMirOwnedLentBesideInoutRecipe(inout release: DirectMirOwnedStorageReleasePlan, recipe: Int) -> Int {
+    let left: Int = DirectMirOwnedStorageRecipeWithoutStaticText(release, recipe);
+    if DirectMirOwnedStorageRecipeReleasesStrings(release, left, 0) { return -1; }
+    return left;
 }
 
 // A released local whose release frees String elements, lent to a `ref`

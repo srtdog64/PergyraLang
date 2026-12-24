@@ -7,6 +7,7 @@ import "direct_mir_scalar_program_c_hashmap_owner.pgy";
 import "direct_mir_scalar_program_c_set_owner.pgy";
 import "direct_mir_scalar_program_c_queue_owner.pgy";
 import "direct_mir_scalar_program_c_element_collection_literal_owner.pgy";
+import "direct_mir_scalar_program_static_text_owner.pgy";
 
 func DirectMirScalarProgramCListExpressionAt(
     ref facts: DirectMirScalarProgramExpressionSet,
@@ -35,7 +36,7 @@ func DirectMirScalarProgramCListExpressionAt(
         let value: String = arguments[ArrayLength(arguments) - 1];
         if DirectMirOwnedExpressionRightEdgeRetires(retire) {
             return Some("({ const char *pgy_owned_list_value = " + value + "; " + call +
-                ", pgy_owned_list_value); free((void *)pgy_owned_list_value); })");
+                ", pgy_owned_list_value); " + DirectMirScalarProgramCTextRelease("pgy_owned_list_value") + "; })");
         }
         return Some(call + ", (" + runtime.element_c_type + ")(" + value + "))");
     }
