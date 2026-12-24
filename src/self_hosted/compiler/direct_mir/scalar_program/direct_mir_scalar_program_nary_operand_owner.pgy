@@ -1,4 +1,6 @@
 // Operand spans for normalized expressions whose semantic arity exceeds two.
+// A span is written with its node, so `node_rows` ascends and an entry is
+// found by bisection. A row out of order makes the table invalid.
 
 struct DirectMirScalarProgramNaryOperands {
     let valid: Bool;
@@ -30,6 +32,8 @@ func DirectMirScalarProgramNaryOperandsAppend(
     var starts: Array<Int> = fact.starts;
     var counts: Array<Int> = fact.counts;
     var rows: Array<Int> = fact.operand_rows;
+    let count: Int = ArrayLength(nodes);
+    let ordered: Bool = count == 0 || nodes[count - 1] < node_row;
     ArrayPush(nodes, node_row); ArrayPush(starts, ArrayLength(rows));
     ArrayPush(counts, ArrayLength(operands));
     var i: Int = 0;
@@ -37,17 +41,20 @@ func DirectMirScalarProgramNaryOperandsAppend(
         ArrayPush(rows, operands[i]); i = i + 1;
     }
     return DirectMirScalarProgramNaryOperands(
-        fact.valid, nodes, starts, counts, rows);
+        fact.valid && ordered, nodes, starts, counts, rows);
 }
 
 func DirectMirScalarProgramNaryOperandEntry(
     ref fact: DirectMirScalarProgramNaryOperands, node_row: Int
 ) -> Int {
-    var i: Int = 0;
-    while i < ArrayLength(fact.node_rows) {
-        if fact.node_rows[i] == node_row { return i; }
-        i = i + 1;
+    let count: Int = ArrayLength(fact.node_rows);
+    var low: Int = 0;
+    var high: Int = count;
+    while low < high {
+        let middle: Int = (low + high) / 2;
+        if fact.node_rows[middle] < node_row { low = middle + 1; } else { high = middle; }
     }
+    if low < count && fact.node_rows[low] == node_row { return low; }
     return -1;
 }
 

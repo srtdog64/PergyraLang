@@ -83,13 +83,10 @@ func DirectMirScalarProgramArrayIntValueResultFactReady(
         if fact.routine_ordinals[row] <= 0 ||
             fact.parameter_ordinals[row] < 0 ||
             fact.parameter_digests[row] == 0 { return false; }
-        var prior: Int = 0;
-        while prior < row {
-            if fact.routine_ordinals[prior] == fact.routine_ordinals[row] &&
-                fact.parameter_ordinals[prior] ==
-                    fact.parameter_ordinals[row] { return false; }
-            prior = prior + 1;
-        }
+        // Rows ascend by routine, then parameter, so no pair repeats.
+        if row > 0 && (fact.routine_ordinals[row - 1] > fact.routine_ordinals[row] ||
+            (fact.routine_ordinals[row - 1] == fact.routine_ordinals[row] &&
+                fact.parameter_ordinals[row - 1] >= fact.parameter_ordinals[row])) { return false; }
         row = row + 1;
     }
     return true;
