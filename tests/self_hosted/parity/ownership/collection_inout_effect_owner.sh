@@ -74,6 +74,7 @@ INPUTS=(
     numeric_string_result_positive.pgy
     numeric_string_bool_negative.pgy numeric_string_string_negative.pgy
     numeric_string_nested_negative.pgy numeric_string_mixed_negative.pgy
+    numeric_string_mixed_borrowed_negative.pgy
     numeric_string_reassigned_negative.pgy numeric_string_shadow_negative.pgy
     owned_string_literal_transfer_positive.pgy
     owned_string_literal_transfer_exclusive_result_positive.pgy
@@ -457,6 +458,7 @@ sha256sum "$SOURCE_PROBE" "$IDENTITY_PROBE" "$CONSTRUCTOR_PROBE" "$EVENT_PROBE" 
     src/self_hosted/semantic/ast_collection/ast_collection_formal_statement_effect_owner.pgy \
     src/self_hosted/semantic/ast_collection/ast_collection_formal_effect_admission_owner.pgy \
     src/self_hosted/semantic/ast_collection/ast_collection_formal_use_owner.pgy \
+    src/self_hosted/semantic/ast_collection/ast_collection_formal_clone_observation_owner.pgy \
     src/self_hosted/semantic/ast_collection/ast_collection_formal_effect_fixed_point_owner.pgy \
     src/self_hosted/semantic/ast_collection/ast_collection_formal_effect_graph_owner.pgy \
     src/self_hosted/semantic/ast_collection/ast_collection_formal_effect_closure_owner.pgy \
@@ -562,6 +564,13 @@ for backend in c llvm; do
         [[ ! -s "$WORK/$backend-numeric-$mode.err" ]]
         grep -Fxq 'numeric-string-allocation-unit:PASS' "$WORK/$backend-numeric-$mode.run"
     done
+    # The historical mixed input has one Bool and one Int conversion. Check
+    # the exact new allocation row and its stable call-identity joins.
+    timeout 30 "$WORK/$backend-source.exe" "$FIXTURES/numeric_string_mixed_negative.pgy" \
+        numeric-string-bool-int-current >"$WORK/$backend-numeric-bool-int.raw" 2>"$WORK/$backend-numeric-bool-int.err"
+    tr -d '\r' <"$WORK/$backend-numeric-bool-int.raw" >"$WORK/$backend-numeric-bool-int.run"
+    [[ ! -s "$WORK/$backend-numeric-bool-int.err" ]]
+    grep -Fxq 'numeric-string-allocation-unit:PASS' "$WORK/$backend-numeric-bool-int.run"
     for mode in current missing-domain missing-formal wrong-formal wrong-ordinal wrong-receiver foreign-owner \
         missing-return-column missing-mode-column producer-missing-return producer-missing-mode family-deleted \
         wrong-callee-binding foreign-allocator-binding cross-base cross-callee cross-actual foreign-finish; do
@@ -680,6 +689,13 @@ for backend in c llvm; do
                 # (docs/truth/state/blocker.md). Admitting one fails here so
                 # that it moves back to the positives.
                 printf 'body_ok=false\nbody_diagnostic=borrow_boundary_escape\n' >"$WORK/expected" ;;
+            numeric_string_bool_negative.pgy|numeric_string_mixed_negative.pgy)
+                # Exact former refusals: ToString(Bool/Int) produces an owned
+                # heap-or-null String on native and direct MIR C/LLVM. Both
+                # return paths of the mixed input have that same domain.
+                # ToString(String), shadowed/unknown and reassigned sources
+                # still use the strict negative branch below.
+                printf 'body_ok=true\nbody_diagnostic=\n' >"$WORK/expected" ;;
             *_negative.pgy) printf 'body_ok=false\nbody_diagnostic=borrow_boundary_escape\n' >"$WORK/expected" ;;
             *_positive.pgy|member_formal_identity_input.pgy|field_ctor_identity_input.pgy|main.pgy|intent_zone_authority_transition.pgy) printf 'body_ok=true\nbody_diagnostic=\n' >"$WORK/expected" ;;
             *) echo "unclassified inout fixture: $name" >&2; exit 1 ;;

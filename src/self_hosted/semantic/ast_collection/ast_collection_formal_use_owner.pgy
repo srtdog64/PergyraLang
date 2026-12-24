@@ -15,42 +15,7 @@ import "ast_collection_formal_use_entry_owner.pgy";
 import "ast_collection_owned_push_leaf_resolution_owner.pgy";
 import "ast_collection_formal_alias_closure_owner.pgy";
 import "ast_collection_iteration_string_loan_owner.pgy";
-import "../ast_owned_string_fresh_expression_owner.pgy";
-
-// A canonical String clone observes an indexed formal without lending its
-// result. The clone's fresh-result owner still proves the independent copy.
-func SemanticAstCollectionFormalCloneElementObservation(
-    ref signatures: SemanticAstFunctionSignatureFacts,
-    ref inventory: SemanticAstCollectionFormalEffectInventory,
-    ref surfaces: SemanticAstExpressionSurfaceFacts,
-    ref argument: SemanticCallArgumentEdgeView,
-    row: Int, child: Int, start: Int, root: Int
-) -> Bool {
-    if !argument.ok || argument.ordinal != 0 || argument.argument_node != child ||
-        child < start || child >= root || row < 0 ||
-        row >= ArrayLength(inventory.formal_nodes) ||
-        surfaces.expression_graph.arena.topology.node_kinds[child] != AstExpressionNodeIndex() { return false; }
-    let receiver: Option<Int> = SemanticExpressionGraphLeftChild(surfaces.expression_graph, child);
-    if !IsSome(receiver) || UnwrapOption(receiver) < start || UnwrapOption(receiver) >= child { return false; }
-    let binding: SemanticExpressionBindingIdentityFact = SemanticExpressionGraphBindingIdentity(
-        surfaces.expression_graph, UnwrapOption(receiver));
-    if !binding.ok || binding.kind != SemanticExpressionBindingFormalParameter() ||
-        binding.syntax_id != inventory.formal_nodes[row] || !binding.has_ordinal ||
-        binding.ordinal != inventory.ordinals[row] { return false; }
-    let signature: Option<Int> = SemanticAstFunctionSignatureIndexForNode(signatures, inventory.function_nodes[row]);
-    if !IsSome(signature) { return false; }
-    let sig: Int = UnwrapOption(signature);
-    let ordinal: Int = inventory.ordinals[row];
-    if ordinal < 0 || ordinal >= signatures.param_counts[sig] { return false; }
-    let flat: Int = signatures.param_starts[sig] + ordinal;
-    if flat < 0 || flat >= ArrayLength(signatures.param_types) ||
-        signatures.param_node_ids[flat] != inventory.formal_nodes[row] ||
-        !SemanticAstCollectionOwnershipIsStringArray(signatures.param_types[flat]) { return false; }
-    let spine: SemanticCallSpineView = SemanticCallSpineViewForCallNodeWithin(
-        surfaces.expression_graph, argument.call_node, root);
-    return SemanticAstOwnedStringFreshCloneCallReady(surfaces, spine, start, root) &&
-        spine.argument_nodes[0] == child;
-}
+import "ast_collection_formal_clone_observation_owner.pgy";
 
 func SemanticAstCollectionFormalEffectsWithSurfaceOrderAndOwnedStoreLandings(
     artifact: AstTreeArtifact,

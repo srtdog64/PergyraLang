@@ -36,6 +36,19 @@ func InspectNumericStringAllocation(
         Log(Concat("actual_indexed_delta=", ToString(indexed_delta_found)));
         return digest_found && indexed_delta_found;
     }
+    if mode == "numeric-string-bool-int-current" {
+        if ArrayLength(facts.call_nodes) != 2 { return false; }
+        var bool_count: Int = 0; var int_count: Int = 0; var row: Int = 0;
+        while row < ArrayLength(facts.call_nodes) {
+            if !SemanticAstNumericStringAllocationCallReady(facts, analysis.expression_surfaces,
+                    facts.owner_node_ids[row], facts.lanes[row], facts.terminal_nodes[row]) { return false; }
+            if facts.operand_types[row] == "Bool" { bool_count = bool_count + 1; }
+            else if facts.operand_types[row] == "Int" { int_count = int_count + 1; }
+            else { return false; }
+            row = row + 1;
+        }
+        return bool_count == 1 && int_count == 1 && bundle.verdict.ok;
+    }
     if ArrayLength(facts.call_nodes) < 2 { return false; }
     let root: Int = facts.terminal_nodes[0]; let base: Int = facts.call_nodes[0];
     let owner: Int = facts.owner_node_ids[0]; let lane: Int = facts.lanes[0];

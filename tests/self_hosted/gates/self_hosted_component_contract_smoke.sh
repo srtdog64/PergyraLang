@@ -1891,6 +1891,7 @@ for collection_owner_cap in \
     src/self_hosted/semantic/ast_collection/ast_collection_formal_effect_identity_owner.pgy:188 \
     src/self_hosted/semantic/ast_collection/ast_collection_formal_execution_context_owner.pgy:150 \
     src/self_hosted/semantic/ast_collection/ast_collection_formal_use_owner.pgy:512 \
+    src/self_hosted/semantic/ast_collection/ast_collection_formal_clone_observation_owner.pgy:48 \
     src/self_hosted/semantic/ast_string_formal_text_containment_owner.pgy:180 \
     src/self_hosted/semantic/ast_collection/ast_collection_formal_effect_fact_owner.pgy:40 \
     src/self_hosted/semantic/ast_collection/ast_collection_formal_statement_effect_owner.pgy:180 \
