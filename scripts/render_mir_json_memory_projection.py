@@ -115,10 +115,15 @@ def render() -> dict[str, str]:
                 raise ValueError('missing authoritative program row writer')
             text += '''
 func SelfMirProgramJson(facts: SelfMirProgramFacts) -> String {
+    let empty: SelfMirRequiredMapBackingProjection = SelfMirRequiredMapBackingProjectionEmpty();
+    return SelfMirProgramJsonWithBacking(facts,empty);
+}
+func SelfMirProgramJsonWithBacking(facts: SelfMirProgramFacts,
+    ref backing: SelfMirRequiredMapBackingProjection) -> String {
     if !SelfMirProgramFactsReady(facts) { return ""; }
     var fragments: Array<String> = [];
     var json: String = "";
-    if SelfMirProgramJsonRowsWriteMemory(facts, fragments) {
+    if SelfMirProgramJsonRowsWriteMemory(facts, backing, fragments) {
         json = StringJoin(fragments, "");
     }
     return json;
