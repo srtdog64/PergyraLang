@@ -10,6 +10,7 @@ import "ast_expression/ast_expression_graph_array_literal_owner.pgy";
 import "array_storage_release_parameter_requirement_owner.pgy";
 import "array_storage_returned_formal_caller_owner.pgy";
 import "array_storage_discarded_returned_formal_owner.pgy";
+import "array_storage_shallow_own_reader_owner.pgy";
 
 func SemanticArrayStorageOwnFormal(ref signatures: SemanticAstFunctionSignatureFacts,
     binding: Int, function_id: Int) -> Bool {
@@ -53,6 +54,8 @@ func SemanticArrayStorageReleaseVerdict(artifact: AstTreeArtifact,
     let discarded: SemanticAstBodyVerdict = SemanticArrayStorageDiscardedReturnedFormalVerdict(
         artifact, analysis, initializers, statement_types, collection_ownership, require_source_body_flow);
     if !discarded.ok { return discarded; }
+    let shallow: SemanticAstBodyVerdict = SemanticArrayStorageShallowOwnReaderVerdict(artifact, analysis, initializers, statement_types, collection_ownership, require_source_body_flow);
+    if !shallow.ok { return shallow; }
     let graph: SemanticExpressionGraphFacts = analysis.expression_surfaces.expression_graph;
     let roots: SemanticCallSpineRoots = SemanticCallSpineRootsFromGraph(graph);
     if !roots.ok { return SemanticAstBodyVerdictError("ast_artifact_invalid", "ArrayDrop call identity is missing", -1); }
