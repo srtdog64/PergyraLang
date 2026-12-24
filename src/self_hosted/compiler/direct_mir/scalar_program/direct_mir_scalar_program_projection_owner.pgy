@@ -10,6 +10,7 @@ import "../direct_mir_scalar_int_format_projection_owner.pgy";
 import "../../codegen_route_refusal_owner.pgy";
 import "../../owned_local_lifetime_owner.pgy";
 import "../../owned_kept_record_storage_owner.pgy";
+import "../../owned_fresh_enum_borrow_receipt_owner.pgy";
 
 func CompileAdmittedDirectMirScalarProgramForTarget(
     ref admitted: MirMachineLayerAdmittedJsonInput,
@@ -63,6 +64,8 @@ func CompileAdmittedDirectMirScalarProgramForTargetObserved(
     let lifetime: DirectMirOwnedLocalLifetimeFact = DirectMirOwnedLocalLifetimeFromPlan(plan);
     DirectMirOwnedKeptRecordStorageRequire(plan, lifetime);
     plan.member_modes = lifetime.members.modes;
+    plan.fresh_enum_borrows = DirectMirFreshEnumBorrowPlanFromLifetime(plan, lifetime);
+    if !DirectMirFreshEnumBorrowPlanReady(plan) { Die("fresh enum borrow retirement receipt is invalid"); }
     var payload: String = "";
     if is_llvm {
         payload = DirectMirScalarCfgEmitLlvm(

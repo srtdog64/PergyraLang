@@ -1,0 +1,6 @@
+// Not an owning O4 return. Preserve the pre-existing independent verdict.
+func Relay(ref rows: Array<Int>) -> Array<Int> { return rows; }
+func Main() -> Void {
+    let rows: Array<Int> = [3];
+    Relay(rows);
+}

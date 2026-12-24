@@ -1,0 +1,7 @@
+func Relay(rows: Array<Int>) -> Array<Int> { return rows; }
+func Main() -> Void {
+    let rows: Array<Int> = [3];
+    let selected: Array<Int> = Relay(rows);
+    ArrayDrop(selected);
+    ArrayDrop(selected);
+}

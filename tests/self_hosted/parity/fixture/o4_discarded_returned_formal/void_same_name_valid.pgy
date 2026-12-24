@@ -1,0 +1,6 @@
+func Relay(rows: Array<Int>) -> Void { Log(rows[0]); }
+func Main() -> Void {
+    let rows: Array<Int> = [3];
+    Relay(rows);
+    ArrayDrop(rows);
+}

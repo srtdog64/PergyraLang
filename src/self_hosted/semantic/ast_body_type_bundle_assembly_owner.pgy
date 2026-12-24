@@ -301,7 +301,7 @@ func SemanticAstBodyTypeBundleFromAdmittedAnalysisObservedWithIdentityPolicy(
         artifact, analysis, verdict, initializer_types, assignment_types,
         statement_types, resolved_leaf_types, generic_specializations,
         call_roots, exhaustive_match_nodes, occurrence_order,
-        require_source_body_flow);
+        collection_ownership, require_source_body_flow);
     if verdict.ok { verdict = SemanticAstTryPlacementVerdict(artifact, analysis); }
     if verdict.ok { verdict = SemanticAstCancelAdmissionFromFacts(artifact, analysis, initializer_types, iteration_types, function_tables); }
     if verdict.ok { verdict = SemanticAstUnsafeBlockAdmissionFromStatements(artifact, analysis.statements); }

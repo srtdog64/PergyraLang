@@ -1,0 +1,6 @@
+func Relay(rows: Array<Int>) -> Array<Int> { return rows; }
+func Consume(own rows: Array<Int>) -> Void { Relay(rows); }
+func Main() -> Void {
+    let rows: Array<Int> = [3];
+    Consume(rows);
+}
