@@ -1,7 +1,6 @@
 import "direct_mir_scalar_program_expression_consumer_owner.pgy";
 import "../../owned_expression_temporary_c_owner.pgy";
-import "../../owned_fresh_enum_borrow_receipt_owner.pgy";
-import "direct_mir_scalar_program_payload_enum_type_name_owner.pgy";
+import "direct_mir_scalar_program_c_retirement_sequence_owner.pgy";
 import "../../owned_map_keys_temporary_owner.pgy";
 import "direct_mir_scalar_program_expression_readiness_owner.pgy";
 import "direct_mir_scalar_program_runtime_abi_projection_owner.pgy";
@@ -208,26 +207,9 @@ func DirectMirScalarProgramCExpressionValues(
         if retire[node - start] == 2 && kind == DirectMirScalarProgramExprRuntimeValueCall() {
             // The append copies its text; the fresh text is freed after the call returns.
             value = "({ const char *pgy_appended_text = " + right + "; " + UnwrapOption(DirectMirScalarProgramCExternalRuntimeExpressionAt(referenced_enum, expressions, node, left, "pgy_appended_text", arguments)) + "; " + DirectMirScalarProgramCTextRelease("pgy_appended_text") + "; })";
-        } else if retire[node - start] > 0 &&
-            kind != DirectMirScalarProgramExprArrayStringPushOwned() && !DirectMirOwnedStringOperandsRetireInline(kind) {
-            var right_value: String = right; if right_value == "" { right_value = "NULL"; }
-            var region_argument: String = ""; if kind == DirectMirScalarProgramExprRegionConcatString() { region_argument = "&__pgy_region, "; }
-            value =DirectMirOwnedStringObserverCName(kind) + "(" + region_argument + left + ", " +
-                right_value + ", " + ToString(retire[node - start]) + ")";
         }
-        if kind == DirectMirScalarProgramExprArrayStringLength() { value = DirectMirOwnedMapKeysLengthCValue(DirectMirOwnedMapKeysLengthRetirementType(expressions, expression_row, node, users), left, value); }
-        if retires_enum {
-            let row: DirectMirFreshEnumBorrowReceipt = UnwrapOption(enum_receipt);
-            if prelude == "" || retire[node - start] != 0 || ArrayLength(argument_rows) != 1 ||
-                argument_rows[0] != row.constructor || arguments[0] != DirectMirScalarProgramCSequencedArgumentName(node, 0) {
-                Die("fresh enum borrow C sequencing is invalid");
-            }
-            let result: String = "pgy_fresh_enum_result_" + ToString(node);
-            let payload: String = arguments[0] + "." +
-                DirectMirScalarProgramCPayloadEnumVariantFieldName(row.variant_ordinal) + "._0";
-            value = "({ " + prelude + "__auto_type " + result + " = (" + value +
-                "); /* pgy.fresh.enum.borrow.retire */ " + DirectMirScalarProgramCTextRelease(payload) + "; " + result + "; })";
-        } else if prelude != "" { value = Concat("({ ", Concat(prelude, Concat(DirectMirOwnedCallRetiringCValue(kind, node, expressions.node_types[node], retire[node - start], value), "; })"))); }
+        value = DirectMirScalarProgramCSequenceRetireValue(expressions, expression_row, node, kind,
+            retire[node - start], users, argument_rows, arguments, left, right, prelude, value, retires_enum, enum_receipt);
         ArrayPush(values, DirectMirScalarProgramCSharedValueTake(shared_texts, shared_rows, start, node, value));
         node = node + 1;
     }

@@ -27,11 +27,9 @@ func CompileAdmittedDirectMirScalarProgramForTargetObserved(
     observe_pressure: Bool
 ) -> CodegenRoutePayload {
     let is_c: Bool = CompilerTargetProjectionFactReadyFor(
-        target_projection, CompilerTargetCpuCProjection()
-    );
+        target_projection, CompilerTargetCpuCProjection());
     let is_llvm: Bool = CompilerTargetProjectionFactReadyFor(
-        target_projection, CompilerTargetCpuLlvmProjection()
-    );
+        target_projection, CompilerTargetCpuLlvmProjection());
     if !is_c && !is_llvm {
         Die("direct MIR scalar program target projection is invalid");
     }

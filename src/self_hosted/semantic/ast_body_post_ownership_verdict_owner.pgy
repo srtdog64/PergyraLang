@@ -76,8 +76,7 @@ func SemanticAstBodyCapabilityVerdictFromFacts(
     observe_pressure: Bool
 ) -> SemanticAstBodyCapabilityVerdict {
     var capabilities: SemanticAstCapabilityFacts =
-        SemanticAstCapabilityFactsError(
-            artifact, "body admission did not reach capability inference");
+        SemanticAstCapabilityFactsError(artifact, "body admission did not reach capability inference");
     if verdict.ok {
         SemanticAstBodyTypeStage(observe_pressure, "capability:start");
         capabilities = SemanticAstCapabilityFactsFromAdmittedBody(
