@@ -6,8 +6,8 @@ Every remaining item is in the [V1 work list](../../agent_work_directives/v1_rem
 
 ## Ownership automation
 
-- The fixed MIR and the source at `57598a885`, installed entry included, reach
-  the end of both general targets ([replay](../evidence/2026-12-24_static_text_and_loans.md#fixed-drv-2)). The
+- The fixed MIR and the source at `dd8683aeb`, installed entry included, reach
+  the end of both general targets ([replay](../evidence/2026-12-24_channels_and_parallel.md#fixed-drv-2)). The
   first driver of a checkout still comes from the default C route.
 - `CompilerRetireArrayStorage`, its caller registry and the old `?` operation
   stay until the fixed input is replaced; that input still uses them.
@@ -42,7 +42,7 @@ Every remaining item is in the [V1 work list](../../agent_work_directives/v1_rem
   totals in [measurements](measurements.md).
 - The [12-09 sweep](../evidence/2026-12-09_general_route_record_walks_and_binding_local_refs.md) leaves 3 wrong default C outputs, none on LLVM.
 - Of the programs native compiles and runs, general C refuses 139 and LLVM
-  139 (151 and 149 at `1c7d88cfc`).
+  139 (139 and 139 at `57598a885`).
 - Default C keeps programs with declarations on the round trip; the general
   emitter refuses 35 of them, in eleven missing facts, and admits the same
   15 stress positives ([record](../evidence/2026-12-17_general_route_stress_admission.md#sweep)).
