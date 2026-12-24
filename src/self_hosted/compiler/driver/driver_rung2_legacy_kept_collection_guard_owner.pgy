@@ -1,0 +1,211 @@
+// Exact safety claims for the legacy AST C fallback, not a Clone producer.
+// Only retained Array<Int> / HashMap<String, Int> edges with known source
+// identity enter the existing direct MIR route; a direct refusal is terminal.
+import "../direct_mir/direct_mir_backend_projection_owner.pgy";
+import "driver_pipeline_owner.pgy";
+import "../../semantic/ast_artifact_verdict_owner.pgy";
+import "../../semantic/ast_body_type_bundle_schema_owner.pgy";
+import "../../semantic/ast_collection/ast_collection_constructor_storage_escape_owner.pgy";
+import "../../semantic/ast_collection/ast_collection_constructor_handoff_owner.pgy";
+import "../../semantic/ast_collection/ast_collection_unshared_local_owner.pgy";
+import "../../semantic/ast_type_name_canonical_owner.pgy";
+import "../../semantic/ast_expression/ast_expression_graph_view_owner.pgy";
+
+func DriverRung2LegacyKeptCollectionType(name: String) -> Bool {
+    return name == "Array<Int>" || name == "HashMap<String, Int>" || name == "HashMap<String,Int>";
+}
+
+func DriverRung2LegacyKeptSameType(left: String, right: String) -> Bool {
+    return DriverRung2LegacyKeptCollectionType(left) && DriverRung2LegacyKeptCollectionType(right) &&
+        SemanticCanonicalTypeName(left) == SemanticCanonicalTypeName(right);
+}
+
+// The constructor result must itself be returned, or be the exact element
+// retained by ArrayPush into an inout formal. A temporary record read is not
+// this boundary. The argument-spine join works regardless of source spelling.
+func DriverRung2LegacyKeptConstructorContext(
+    ref artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
+    slot: Int, root: Int, edge_node: Int
+) -> Bool {
+    let surface: Int = slot / 3;
+    let syntax: Int = analysis.expression_surfaces.node_ids[surface];
+    let function_id: Int = analysis.expression_surfaces.function_node_ids[surface];
+    let value: Int = SemanticAstCollectionCallValueNode(analysis.expression_surfaces.expression_graph, edge_node, root);
+    if value == root && slot % 3 == AstExpressionLaneAtom() &&
+        TypedAstArenaNodeKindIs(artifact.arena, syntax, TypedAstKindValueReturnStmtTag()) { return true; }
+    if value == root && slot % 3 == AstExpressionLaneValue() &&
+        TypedAstArenaNodeKindIs(artifact.arena, syntax, TypedAstKindArrayPushStmtTag()) {
+        let receiver: Option<Int> = SemanticAstExpressionGraphRootForNode(analysis.expression_surfaces, syntax, AstExpressionLaneAtom());
+        if !IsSome(receiver) { return false; }
+        let held: SemanticAstCollectionFormalStorageIdentity = SemanticAstCollectionSourceFormalIdentity(
+            analysis.signatures, function_id, analysis.expression_surfaces.expression_graph, UnwrapOption(receiver));
+        return held.ok && held.mode == 1 && StartsWith(held.declared_type_name, "Array<");
+    }
+    let consumer: Int = SemanticAstBorrowedTextConsumer(analysis.expression_surfaces.expression_graph, value, root);
+    if consumer < 0 { return false; }
+    let push: SemanticCallArgumentEdgeView = SemanticCallArgumentEdgeFromGraph(analysis.expression_surfaces.expression_graph, consumer);
+    if !push.ok || push.argument_node != value || push.ordinal != 1 ||
+        !SemanticAstCollectionOwnershipBuiltinCall(analysis.expression_surfaces.expression_graph, push.call_node, "ArrayPush") { return false; }
+    let spine: SemanticCallSpineView = SemanticCallSpineViewForCallNodeWithin(
+        analysis.expression_surfaces.expression_graph, push.call_node, root);
+    if !spine.ok || ArrayLength(spine.argument_nodes) != 2 { return false; }
+    let held: SemanticAstCollectionFormalStorageIdentity = SemanticAstCollectionSourceFormalIdentity(
+        analysis.signatures, function_id, analysis.expression_surfaces.expression_graph, spine.argument_nodes[0]);
+    return held.ok && held.mode == 1 && StartsWith(held.declared_type_name, "Array<");
+}
+
+// A named non-formal input to the retained constructor is a risk only if
+// another statement follows and changes/releases the SAME declaration's
+// backing, not just a same-spelling name or a sibling field. Reuse the
+// existing local-use and statement-order owners; no new alias inference.
+func DriverRung2LegacyKeptLocalLaterChanged(
+    ref artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
+    ref inferred_types: Array<String>, ref binding: SemanticAstLocalBindingIdentity,
+    earlier: Int
+) -> Bool {
+    var slot: Int = 0;
+    while slot < ArrayLength(analysis.expression_surfaces.expression_graph.has_roots) {
+        let surface: Int = slot / 3;
+        let syntax: Int = analysis.expression_surfaces.node_ids[surface];
+        if analysis.expression_surfaces.function_node_ids[surface] == binding.function_node_id &&
+            syntax != earlier && analysis.expression_surfaces.expression_graph.has_roots[slot] &&
+            SemanticAstCollectionStatementFollows(artifact, earlier, syntax, binding.function_node_id) {
+            let root: Int = analysis.expression_surfaces.expression_graph.roots[slot];
+            let start: Option<Int> = SemanticExpressionGraphSubtreeStart(analysis.expression_surfaces.expression_graph, root);
+            if IsSome(start) {
+                var node: Int = UnwrapOption(start);
+                while node <= root {
+                    if analysis.expression_surfaces.expression_graph.arena.topology.node_kinds[node] == AstExpressionNodeLeaf() {
+                        let candidate: SemanticAstLocalBindingIdentity = SemanticAstCollectionOwnershipLocalForArgument(
+                            artifact, analysis.local_bindings, inferred_types, analysis.expression_surfaces, surface, node);
+                        if candidate.ok && candidate.row == binding.row &&
+                            candidate.declaration_node_id == binding.declaration_node_id &&
+                            candidate.function_node_id == binding.function_node_id {
+                            let use_kind: Int = SemanticAstCollectionLocalUseAt(artifact, analysis.signatures,
+                                analysis.constructors, analysis.expression_surfaces, syntax, slot % 3, root, node, binding.type_name);
+                            if use_kind == SemanticAstCollectionLocalUseChanged() ||
+                                use_kind == SemanticAstCollectionLocalUseReleased() { return true; }
+                        }
+                    }
+                    node = node + 1;
+                }
+            }
+        }
+        slot = slot + 1;
+    }
+    return false;
+}
+
+func DriverRung2LegacyKeptConstructorClaim(
+    ref artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
+    ref inferred_types: Array<String>, slot: Int, root: Int, edge_node: Int
+) -> Bool {
+    let edge: SemanticCallArgumentEdgeView = SemanticCallArgumentEdgeFromGraph(analysis.expression_surfaces.expression_graph, edge_node);
+    if !edge.ok || edge.argument_node < 0 || edge.argument_node > root ||
+        analysis.expression_surfaces.expression_graph.arena.topology.node_kinds[edge.argument_node] != AstExpressionNodeLeaf() { return false; }
+    let surface: Int = slot / 3;
+    let binding: SemanticAstLocalBindingIdentity = SemanticAstCollectionOwnershipLocalForArgument(
+        artifact, analysis.local_bindings, inferred_types, analysis.expression_surfaces, surface, edge.argument_node);
+    let formal: SemanticAstCollectionFormalStorageIdentity = SemanticAstCollectionSourceFormalIdentity(
+        analysis.signatures, analysis.expression_surfaces.function_node_ids[surface],
+        analysis.expression_surfaces.expression_graph, edge.argument_node);
+    if !(formal.ok && formal.mode == 3 && DriverRung2LegacyKeptCollectionType(formal.declared_type_name)) &&
+        !(binding.ok && !formal.ok && binding.type_name == "Array<Int>") { return false; }
+    let field: SemanticAstCollectionConstructorFieldIdentity = SemanticAstCollectionConstructorStorageEscapeField(
+        artifact, analysis.constructors, analysis.local_bindings, inferred_types, analysis.expression_surfaces, surface, edge);
+    if !field.ok || field.field_syntax_id <= 0 || field.constructor_syntax_id <= 0 ||
+        !DriverRung2LegacyKeptConstructorContext(artifact, analysis, slot, root, edge_node) { return false; }
+    // An actual persisted Clone is a call spine, not a named leaf. An
+    // unlanded semantic overlay is not a raw-MIR authorization to fallback.
+    if formal.ok && formal.mode == 3 && DriverRung2LegacyKeptSameType(field.field_type_name, formal.declared_type_name) { return true; }
+    return binding.ok && !formal.ok && binding.type_name == "Array<Int>" &&
+        field.field_type_name == "Array<Int>" && DriverRung2LegacyKeptLocalLaterChanged(
+            artifact, analysis, inferred_types, binding, analysis.expression_surfaces.node_ids[surface]);
+}
+
+// Whole returned borrowed formal, or a borrowed formal stored into a verified
+// collection member of an inout formal. Exact Clone returns/stores are calls
+// and do not enter this leaf-only safety claim.
+func DriverRung2LegacyKeptReturnOrMemberClaim(
+    ref artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
+    ref body: SemanticAstBodyTypeBundle, slot: Int, root: Int
+) -> Bool {
+    let surface: Int = slot / 3;
+    let syntax: Int = analysis.expression_surfaces.node_ids[surface];
+    let function_id: Int = analysis.expression_surfaces.function_node_ids[surface];
+    let formal: SemanticAstCollectionFormalStorageIdentity = SemanticAstCollectionSourceFormalIdentity(
+        analysis.signatures, function_id, analysis.expression_surfaces.expression_graph, root);
+    if !formal.ok || formal.mode != 3 || !DriverRung2LegacyKeptCollectionType(formal.declared_type_name) { return false; }
+    if slot % 3 == AstExpressionLaneAtom() && TypedAstArenaNodeKindIs(artifact.arena, syntax, TypedAstKindValueReturnStmtTag()) {
+        return DriverRung2LegacyKeptSameType(formal.declared_type_name, analysis.signatures.return_types[formal.signature_row]);
+    }
+    if slot % 3 != AstExpressionLaneValue() || !TypedAstArenaNodeKindIs(artifact.arena, syntax, TypedAstKindAssignStmtTag()) { return false; }
+    let assignment: Option<Int> = SemanticAstAssignmentIndexForNode(analysis.assignments, syntax);
+    if !IsSome(assignment) { return false; }
+    let row: Int = UnwrapOption(assignment);
+    if row < 0 || row >= ArrayLength(body.assignment_types.node_ids) || row >= ArrayLength(body.assignment_types.verified) ||
+        row >= ArrayLength(body.assignment_types.target_type_names) || body.assignment_types.node_ids[row] != syntax ||
+        body.assignment_types.verified[row] != 1 || analysis.assignments.target_is_indexed[row] != 0 ||
+        !DriverRung2LegacyKeptSameType(formal.declared_type_name, body.assignment_types.target_type_names[row]) { return false; }
+    let target: Option<Int> = SemanticAstExpressionGraphRootForNode(analysis.expression_surfaces, syntax, AstExpressionLaneAtom());
+    if !IsSome(target) { return false; }
+    let member: SemanticMemberAccessView = SemanticMemberAccessViewFromGraph(analysis.expression_surfaces.expression_graph, UnwrapOption(target));
+    if !member.ok { return false; }
+    let held: SemanticAstCollectionFormalStorageIdentity = SemanticAstCollectionSourceFormalIdentity(
+        analysis.signatures, function_id, analysis.expression_surfaces.expression_graph, member.receiver_node);
+    return held.ok && held.mode == 1;
+}
+
+func DriverRung2LegacyKeptCollectionRouteRequired(
+    ref artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
+    ref body: SemanticAstBodyTypeBundle
+) -> Bool {
+    // Cheap typed prefilter, not source-text routing. Only the two observed
+    // collection families participate in this first safety slice.
+    var relevant: Bool = false;
+    var row: Int = 0;
+    while row < ArrayLength(analysis.signatures.param_types) {
+        if DriverRung2LegacyKeptCollectionType(analysis.signatures.param_types[row]) { relevant = true; break; }
+        row = row + 1;
+    }
+    row = 0;
+    while !relevant && row < ArrayLength(analysis.constructors.param_type_names) {
+        if DriverRung2LegacyKeptCollectionType(analysis.constructors.param_type_names[row]) { relevant = true; }
+        row = row + 1;
+    }
+    if !relevant { return false; }
+    // The caller has already verified this exact reconstructed body bundle.
+    var slot: Int = 0;
+    while slot < ArrayLength(analysis.expression_surfaces.expression_graph.has_roots) {
+        if analysis.expression_surfaces.expression_graph.has_roots[slot] {
+            let root: Int = analysis.expression_surfaces.expression_graph.roots[slot];
+            if DriverRung2LegacyKeptReturnOrMemberClaim(artifact, analysis, body, slot, root) { return true; }
+            let start: Option<Int> = SemanticExpressionGraphSubtreeStart(analysis.expression_surfaces.expression_graph, root);
+            if IsSome(start) {
+                var node: Int = UnwrapOption(start);
+                while node <= root {
+                    if analysis.expression_surfaces.expression_graph.arena.topology.node_kinds[node] == AstExpressionNodeCallArgument() &&
+                        DriverRung2LegacyKeptConstructorClaim(artifact, analysis, body.initializer_types.inferred_type_names, slot, root, node) { return true; }
+                    node = node + 1;
+                }
+            }
+        }
+        slot = slot + 1;
+    }
+    return false;
+}
+
+func DriverRung2LegacyKeptCollectionEmitIfRequired(
+    ref artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
+    ref body: SemanticAstBodyTypeBundle, ref admitted: MirMachineLayerAdmittedJsonInput,
+    target: CompilerTargetProjectionFact, observe_pressure: Bool
+) -> Option<CompilerEmissionArtifact> {
+    if !DriverRung2LegacyKeptCollectionRouteRequired(artifact, analysis, body) { return None; }
+    let guarded: CompilerEmissionOutcome = CompileAdmittedDirectMirForTargetObserved(admitted, target, observe_pressure);
+    var result: Option<CompilerEmissionArtifact> = None;
+    match guarded {
+        case CompilerEmissionProduced(produced): result = Some(produced);
+        case CompilerEmissionRouteRefused(refusal): Die(refusal.message);
+    }
+    return result;
+}

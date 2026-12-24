@@ -26,6 +26,7 @@ import "../domain_topology_graph_plan_consumer_owner.pgy";
 import "../codegen_callable_receiver_bridge_owner.pgy";
 import "driver_rung2_intent_consumer_owner.pgy";
 import "driver_rung2_scalar_c_substitution_owner.pgy";
+import "driver_rung2_legacy_kept_collection_guard_owner.pgy";
 import "driver_rung2_enum_payload_variant_admission_owner.pgy";
 struct DriverRung2VerifiedFacts {
     analysis: SemanticAstArtifactAnalysis;
@@ -316,6 +317,9 @@ func CompileMachineAdmittedMirJsonToCForTargetVerifiedObserved(
     DriverRung2PressureStage(
         observe_pressure, "consumer:assignment-binding:done"
     );
+    let protected_c: Option<CompilerEmissionArtifact> = DriverRung2LegacyKeptCollectionEmitIfRequired(
+        artifact, verified.analysis, verified.body_types, admitted, target_projection, observe_pressure);
+    if IsSome(protected_c) { return UnwrapOption(protected_c); }
     let semantic_body_types: SemanticAstBodyTypeBundle =
         verified.body_types;
     DriverRung2PressureStage(
