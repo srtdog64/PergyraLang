@@ -158,6 +158,28 @@ pgy_channel_destroy_String(PgyChannel_String *ch)
     ch->closed = true;
 }
 
+PGY_CH_STR_STORAGE PgyChannel_String *
+pgy_channel_new_String(int32_t capacity)
+{
+    PgyChannel_String *ch = (PgyChannel_String *)calloc(1, sizeof(*ch));
+    if (ch == NULL)
+        PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_OOM, PGY_RUNTIME_PANIC_REASON_ALLOCATION_FAILED);
+    pgy_channel_init_String(ch, (size_t)capacity);
+    return ch;
+}
+
+/* Frees the channel a constructor returned; its last owner calls it once no
+ * operation is running. */
+PGY_CH_STR_STORAGE void
+pgy_channel_drop_String(PgyChannel_String **slot)
+{
+    if (slot == NULL || *slot == NULL)
+        return;
+    pgy_channel_destroy_String(*slot);
+    free(*slot);
+    *slot = NULL;
+}
+
 PGY_CH_STR_STORAGE bool
 pgy_channel_send_String(PgyChannel_String *ch, char *value)
 {

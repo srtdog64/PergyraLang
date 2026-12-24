@@ -18,8 +18,8 @@ func DirectMirScalarProgramCLibraryCallValue(
     invoked = invoked + ")";
     if call.return_type != CompilerAbiLayoutOptionStringTypeName() { return invoked; }
     return "({ char *pgy_library_text = " + invoked + "; pgy_library_text == NULL ? " +
-        DirectMirScalarProgramCTaggedWrapperValue(enums, call.return_type, 1, "") + " : " +
-        DirectMirScalarProgramCTaggedWrapperValue(enums, call.return_type, 0, "pgy_library_text") + "; })";
+        DirectMirScalarProgramCTaggedWrapperValue(enums, call.return_type, 1, "", "") + " : " +
+        DirectMirScalarProgramCTaggedWrapperValue(enums, call.return_type, 0, "String", "pgy_library_text") + "; })";
 }
 
 // An Int is an i64 in this emitter and an i32 in the library.
@@ -55,8 +55,8 @@ func DirectMirScalarProgramLlvmLibraryCallInstructions(
     if call.return_type == CompilerAbiLayoutOptionStringTypeName() {
         let t: String = " " + DirectMirScalarProgramLlvmPayloadEnumTypeName(enums, call.return_type) + " ";
         return output + "  " + result + ".text = " + invoked +
-            DirectMirScalarProgramLlvmTaggedWrapperValue(enums, call.return_type, 0, result + ".some", result + ".text") +
-            DirectMirScalarProgramLlvmTaggedWrapperValue(enums, call.return_type, 1, result + ".none", "") + "  " + result +
+            DirectMirScalarProgramLlvmTaggedWrapperValue(enums, call.return_type, 0, result + ".some", "String", result + ".text") +
+            DirectMirScalarProgramLlvmTaggedWrapperValue(enums, call.return_type, 1, result + ".none", "", "") + "  " + result +
             ".absent = icmp eq ptr " + result + ".text, null\n  " + result + " = select i1 " + result + ".absent," + t + result +
             ".none," + t + result + ".some\n";
     }

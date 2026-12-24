@@ -8,6 +8,7 @@ import "scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy
 import "scalar_program/direct_mir_scalar_program_array_mutation_kind_owner.pgy";
 import "../../mir/local_ref_identity_owner.pgy";
 import "../../semantic/wrapper_type_owner.pgy";
+import "../../codegen/runtime_abi/channel_runtime_owner.pgy";
 
 // Local births: no definition seen, only empty Array literals, anything else.
 func DirectMirStorageBirthUnseen() -> Int { return 0; }
@@ -36,13 +37,13 @@ func DirectMirStorageShareProgramEmpty() -> DirectMirStorageShareProgram {
 }
 
 // Whether a value of `type_name` may lead to an Array backing. String text,
-// builders and allocators have their own owners and hold none; a type this
+// builders, allocators and channels have their own owners and hold none; a type this
 // walk does not know does.
 func DirectMirStorageCarries(ref plan: DirectMirScalarCfgGraphPlan, type_name: String,
     inout memo: HashMap<String, Int>, depth: Int) -> Bool {
     if type_name == "Int" || type_name == "Bool" || type_name == "String" || type_name == "Void" ||
         type_name == "Long" || type_name == "Float" || type_name == "Double" || type_name == "Duration" ||
-        type_name == "Never" || type_name == "TextBuilder" || type_name == "Allocator" { return false; }
+        type_name == "Never" || type_name == "TextBuilder" || type_name == "Allocator" || CollectionChannelRuntimeTypeReady(type_name) { return false; }
     if MapHas(memo, type_name) { return MapGet(memo, type_name) == 1; }
     if depth >= 32 { return true; }
     var carries: Bool = true;

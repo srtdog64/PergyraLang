@@ -7,14 +7,14 @@ import "direct_mir_scalar_program_hashmap_parameter_policy_owner.pgy";
 import "direct_mir_scalar_program_element_collection_owner.pgy";
 
 func DirectMirScalarProgramCollectionHandleTypeReady(type_name: String) -> Bool {
-    return DirectMirScalarProgramElementCollectionTypeReady(type_name) ||
+    return DirectMirScalarProgramElementCollectionIsValue(type_name) ||
         DirectMirScalarProgramHashMapTypeReady(type_name);
 }
 
 func DirectMirScalarProgramCollectionHandleParameterCarriageReady(
     type_name: String, carriage: String
 ) -> Bool {
-    if DirectMirScalarProgramElementCollectionTypeReady(type_name) {
+    if DirectMirScalarProgramElementCollectionIsValue(type_name) {
         return carriage == "value" || carriage == "readonly-ref" ||
             carriage == "value-result";
     }

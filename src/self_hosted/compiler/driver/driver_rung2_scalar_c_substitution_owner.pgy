@@ -5,7 +5,26 @@ import "../direct_mir/direct_mir_backend_projection_owner.pgy";
 import "../direct_mir/scalar_program/direct_mir_scalar_program_control_flow_route_owner.pgy";
 import "../direct_mir/scalar_cfg/direct_mir_scalar_cfg_wire_local_ref_owner.pgy";
 import "driver_pipeline_owner.pgy";
+import "../../codegen/runtime_abi/channel_runtime_owner.pgy";
 import "../../mir_lower/mir_json_input_owner.pgy";
+
+// Whether a routine declares a Channel<T> local. The round trip writes MIR
+// text back to an AST and has no channel operation there.
+func DriverRung2ChannelLocalDeclared(ref admitted: MirMachineLayerAdmittedJsonInput) -> Bool {
+    // The type's text comes first, so other programs build no routine facts.
+    if !StringContains(admitted.routines.source_json, "Channel<") { return false; }
+    var row: Int = 0;
+    while row < MirProgramRoutineIndexCount(admitted.routines) {
+        let index: MirRoutineFactIndex = BuildMirRoutineFactIndex(admitted.routines, row);
+        var at: Int = 0;
+        while at < ArrayLength(index.source_local_types) {
+            if CollectionChannelRuntimeTypeReady(index.source_local_types[at]) { return true; }
+            at = at + 1;
+        }
+        row = row + 1;
+    }
+    return false;
+}
 
 func DriverRung2ScalarCSubstitutionIfClaimed(
     ref admitted: MirMachineLayerAdmittedJsonInput,
@@ -17,10 +36,12 @@ func DriverRung2ScalarCSubstitutionIfClaimed(
     // the program route: neither alone is a reason to claim. Programs with
     // declarations keep the round-trip owner until the general route admits
     // the programs it still refuses among them; the round trip rebuilds their
-    // cleanup from the AST and drops the MIR ownership facts.
+    // cleanup from the AST and drops the MIR ownership facts. A program with a
+    // channel has this owner alone.
     if !CompilerTargetProjectionFactReadyFor(target, CompilerTargetCpuCProjection()) ||
-        !JsonArrayObjectFactTableReady(admitted.document.declarations) ||
-        JsonArrayObjectFactCount(admitted.document.declarations) != 0 { return None; }
+        !JsonArrayObjectFactTableReady(admitted.document.declarations) { return None; }
+    let channel_required: Bool = DriverRung2ChannelLocalDeclared(admitted);
+    if !channel_required && JsonArrayObjectFactCount(admitted.document.declarations) != 0 { return None; }
     var identity_required: Bool = false;
     var ownership_required: Bool = false;
     var every_routine_claimed: Bool = true;
@@ -52,7 +73,7 @@ func DriverRung2ScalarCSubstitutionIfClaimed(
     }
     // Primitive local types alone do not prove every expression is in scalar
     // GraphPlan (for example Log(1.5) has no source-local Float row).
-    if !ownership_required && (!(identity_required || destructure_temporary) || !every_routine_claimed) {
+    if !channel_required && !ownership_required && (!(identity_required || destructure_temporary) || !every_routine_claimed) {
         return None;
     }
     // The C substitution has no typed refusal consumer: a refusal ends it.

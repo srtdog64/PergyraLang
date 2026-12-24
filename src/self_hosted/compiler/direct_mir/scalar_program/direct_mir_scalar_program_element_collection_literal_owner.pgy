@@ -40,7 +40,7 @@ func DirectMirScalarProgramElementCollectionLiteralSpineFromRoot(
     // The kind is read before the type, so other roots build no type fact.
     if root_kind != AstExpressionNodeArrayElement() && root_kind != AstExpressionNodeSetElement() { return missing; }
     let collection: DirectMirScalarProgramElementCollectionType = DirectMirScalarProgramElementCollectionTypeFrom(expected_type);
-    if collection.family == "" { return missing; }
+    if collection.family == "" || collection.family == "Channel" { return missing; }
     var element_kind: Int = AstExpressionNodeArrayElement();
     var seed_kind: Int = AstExpressionNodeArrayLiteral();
     var seed_text: String = "[]";
@@ -173,7 +173,7 @@ func DirectMirScalarProgramElementCollectionEmptyLiteralKind(
 ) -> DirectMirScalarProgramExpressionKindFact {
     let collection: DirectMirScalarProgramElementCollectionType = DirectMirScalarProgramElementCollectionTypeFrom(expected_type);
     let set_family: Bool = collection.family == "Set";
-    if collection.family == "" || set_family != set_literal {
+    if collection.family == "" || collection.family == "Channel" || set_family != set_literal {
         return DirectMirScalarProgramExpressionKindFactInvalid();
     }
     return DirectMirScalarProgramExpressionKindFact(true,

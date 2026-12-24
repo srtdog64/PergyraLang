@@ -1,0 +1,85 @@
+// Stable normalized identities for Channel<T> operations. A receive from a
+// Channel<String> is its own identity: it returns the text the channel stored,
+// which the caller owns, where an Int receive returns a scalar.
+func DirectMirScalarProgramExprChannelNew() -> Int { return 37; }
+func DirectMirScalarProgramExprChannelSend() -> Int { return 38; }
+func DirectMirScalarProgramExprChannelTrySend() -> Int { return 39; }
+func DirectMirScalarProgramExprChannelTrySendStatus() -> Int { return 40; }
+func DirectMirScalarProgramExprChannelSendTimeout() -> Int { return 41; }
+func DirectMirScalarProgramExprChannelSendTimeoutStatus() -> Int { return 42; }
+func DirectMirScalarProgramExprChannelReceive() -> Int { return 43; }
+func DirectMirScalarProgramExprChannelReceiveString() -> Int { return 44; }
+func DirectMirScalarProgramExprChannelTryRecv() -> Int { return 45; }
+func DirectMirScalarProgramExprChannelRecvTimeout() -> Int { return 46; }
+func DirectMirScalarProgramExprChannelClose() -> Int { return 47; }
+func DirectMirScalarProgramExprChannelReady() -> Int { return 48; }
+func DirectMirScalarProgramExprChannelFull() -> Int { return 56; }
+func DirectMirScalarProgramExprChannelClosed() -> Int { return 57; }
+func DirectMirScalarProgramExprChannelLength() -> Int { return 58; }
+func DirectMirScalarProgramExprChannelCapacity() -> Int { return 59; }
+func DirectMirScalarProgramExprChannelSpace() -> Int { return 106; }
+
+func DirectMirScalarProgramChannelExpressionKind(kind: Int) -> Bool {
+    return (kind >= DirectMirScalarProgramExprChannelNew() && kind <= DirectMirScalarProgramExprChannelReady()) ||
+        (kind >= DirectMirScalarProgramExprChannelFull() && kind <= DirectMirScalarProgramExprChannelCapacity()) ||
+        kind == DirectMirScalarProgramExprChannelSpace();
+}
+
+// The protocol operation of a channel kind, or "".
+func DirectMirScalarProgramChannelOperation(kind: Int) -> String {
+    if kind == DirectMirScalarProgramExprChannelNew() { return "Channel"; }
+    if kind == DirectMirScalarProgramExprChannelSend() { return "Channel_Send"; }
+    if kind == DirectMirScalarProgramExprChannelTrySend() { return "Channel_TrySend"; }
+    if kind == DirectMirScalarProgramExprChannelTrySendStatus() { return "Channel_TrySendStatus"; }
+    if kind == DirectMirScalarProgramExprChannelSendTimeout() { return "Channel_SendTimeout"; }
+    if kind == DirectMirScalarProgramExprChannelSendTimeoutStatus() { return "Channel_SendTimeoutStatus"; }
+    if kind == DirectMirScalarProgramExprChannelReceive() ||
+        kind == DirectMirScalarProgramExprChannelReceiveString() { return "Channel_Receive"; }
+    if kind == DirectMirScalarProgramExprChannelTryRecv() { return "Channel_TryRecv"; }
+    if kind == DirectMirScalarProgramExprChannelRecvTimeout() { return "Channel_RecvTimeout"; }
+    if kind == DirectMirScalarProgramExprChannelClose() { return "Channel_Close"; }
+    if kind == DirectMirScalarProgramExprChannelReady() { return "Channel_Ready"; }
+    if kind == DirectMirScalarProgramExprChannelFull() { return "Channel_Full"; }
+    if kind == DirectMirScalarProgramExprChannelClosed() { return "Channel_Closed"; }
+    if kind == DirectMirScalarProgramExprChannelLength() { return "Channel_Length"; }
+    if kind == DirectMirScalarProgramExprChannelCapacity() { return "Channel_Capacity"; }
+    if kind == DirectMirScalarProgramExprChannelSpace() { return "Channel_Space"; }
+    return "";
+}
+
+func DirectMirScalarProgramChannelKind(name: String) -> Int {
+    if name == "Channel" { return DirectMirScalarProgramExprChannelNew(); }
+    if name == "Channel_Send" { return DirectMirScalarProgramExprChannelSend(); }
+    if name == "Channel_TrySend" { return DirectMirScalarProgramExprChannelTrySend(); }
+    if name == "Channel_TrySendStatus" { return DirectMirScalarProgramExprChannelTrySendStatus(); }
+    if name == "Channel_SendTimeout" { return DirectMirScalarProgramExprChannelSendTimeout(); }
+    if name == "Channel_SendTimeoutStatus" { return DirectMirScalarProgramExprChannelSendTimeoutStatus(); }
+    if name == "Channel_Receive" { return DirectMirScalarProgramExprChannelReceive(); }
+    if name == "Channel_TryRecv" { return DirectMirScalarProgramExprChannelTryRecv(); }
+    if name == "Channel_RecvTimeout" { return DirectMirScalarProgramExprChannelRecvTimeout(); }
+    if name == "Channel_Close" { return DirectMirScalarProgramExprChannelClose(); }
+    if name == "Channel_Ready" { return DirectMirScalarProgramExprChannelReady(); }
+    if name == "Channel_Full" { return DirectMirScalarProgramExprChannelFull(); }
+    if name == "Channel_Closed" { return DirectMirScalarProgramExprChannelClosed(); }
+    if name == "Channel_Length" { return DirectMirScalarProgramExprChannelLength(); }
+    if name == "Channel_Capacity" { return DirectMirScalarProgramExprChannelCapacity(); }
+    if name == "Channel_Space" { return DirectMirScalarProgramExprChannelSpace(); }
+    return -1;
+}
+
+// The operations whose three operands are n-ary operands.
+func DirectMirScalarProgramChannelNaryKind(kind: Int) -> Bool {
+    return kind == DirectMirScalarProgramExprChannelSendTimeout() ||
+        kind == DirectMirScalarProgramExprChannelSendTimeoutStatus();
+}
+
+// The operations that move a value or wait, so a statement may drop their answer.
+func DirectMirScalarProgramChannelEffectKind(kind: Int) -> Bool {
+    return kind >= DirectMirScalarProgramExprChannelSend() && kind <= DirectMirScalarProgramExprChannelClose();
+}
+
+// The operations that copy a String value, their second operand.
+func DirectMirScalarProgramChannelSendingKind(kind: Int) -> Bool {
+    return kind == DirectMirScalarProgramExprChannelSend() || kind == DirectMirScalarProgramExprChannelTrySend() ||
+        kind == DirectMirScalarProgramExprChannelTrySendStatus() || DirectMirScalarProgramChannelNaryKind(kind);
+}

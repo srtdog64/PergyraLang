@@ -1,6 +1,7 @@
 // Validates one typed expression row against its owning routine range.
 import "direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir_scalar_cfg_program_expression_identity_readiness_owner.pgy";
+import "direct_mir_scalar_cfg_program_channel_identity_owner.pgy";
 
 func DirectMirScalarCfgProgramExpressionRowReady(
     ref plan: DirectMirScalarCfgGraphPlan,
@@ -14,6 +15,7 @@ func DirectMirScalarCfgProgramExpressionRowReady(
     let root: Int = plan.program.expressions.graph_roots[expression_row];
     if plan.program.expressions.node_types[root] !=
             expected_type { return false; }
+    if !DirectMirScalarCfgProgramChannelIdentityReady(plan.program.expressions, start, start + count, root) { return false; }
     var node: Int = start;
     while node < start + count {
         if node != root && DirectMirCollectionFieldWriteReceiver(plan.program.expressions, node) >= 0 {

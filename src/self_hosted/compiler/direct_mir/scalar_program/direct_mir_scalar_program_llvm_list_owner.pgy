@@ -6,6 +6,7 @@ import "../../owned_expression_temporary_owner.pgy";
 import "direct_mir_scalar_program_llvm_hashmap_owner.pgy";
 import "direct_mir_scalar_program_llvm_set_owner.pgy";
 import "direct_mir_scalar_program_llvm_queue_owner.pgy";
+import "direct_mir_scalar_program_llvm_channel_owner.pgy";
 import "direct_mir_scalar_program_llvm_element_collection_literal_owner.pgy";
 import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_static_text_owner.pgy";
@@ -94,8 +95,8 @@ func DirectMirScalarProgramLlvmListExpressionAt(
 // The collection-protocol families select their emitter by operation.
 func DirectMirScalarProgramLlvmCollectionProtocolExpressionAt(
     ref facts: DirectMirScalarProgramExpressionSet, ref routines: DirectMirScalarCfgRoutinePartitionFact,
-    ref logical_record: DirectMirScalarProgramLogicalRecordFact, routine: Int, node: Int,
-    result: String, ref values: Array<String>, retired_edges: Int, graph_start: Int
+    ref logical_record: DirectMirScalarProgramLogicalRecordFact, ref enums: DirectMirScalarProgramReferencedEnumFact,
+    routine: Int, node: Int, result: String, ref values: Array<String>, retired_edges: Int, graph_start: Int
 ) -> DirectMirScalarProgramLlvmStringExpression {
     let literal: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmElementCollectionLiteralAt(
         facts, node, result, values, retired_edges, graph_start);
@@ -109,6 +110,9 @@ func DirectMirScalarProgramLlvmCollectionProtocolExpressionAt(
     let queue: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmQueueExpressionAt(
         facts, node, result, values, retired_edges, graph_start);
     if queue.matched { return queue; }
+    let channel: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmChannelExpressionAt(
+        facts, enums, node, result, values, retired_edges, graph_start);
+    if channel.matched { return channel; }
     return DirectMirScalarProgramLlvmHashMapExpressionAt(facts, routines, logical_record, routine,
         node, result, values, retired_edges, graph_start);
 }
@@ -134,8 +138,11 @@ func DirectMirScalarProgramLlvmListDeclarations(ref facts: DirectMirScalarProgra
     return output;
 }
 
-func DirectMirScalarProgramLlvmCollectionProtocolDeclarations(ref facts: DirectMirScalarProgramExpressionSet) -> String {
+func DirectMirScalarProgramLlvmCollectionProtocolDeclarations(
+    ref facts: DirectMirScalarProgramExpressionSet, ref enums: DirectMirScalarProgramReferencedEnumFact
+) -> String {
     let declarations: String = DirectMirScalarProgramLlvmHashMapDeclarations(facts) + DirectMirScalarProgramLlvmListDeclarations(facts) +
-        DirectMirScalarProgramLlvmSetDeclarations(facts) + DirectMirScalarProgramLlvmQueueDeclarations(facts);
+        DirectMirScalarProgramLlvmSetDeclarations(facts) + DirectMirScalarProgramLlvmQueueDeclarations(facts) +
+        DirectMirScalarProgramLlvmChannelDeclarations(facts, enums);
     return declarations + DirectMirScalarProgramLlvmElementCollectionLiteralDeclarations(facts, declarations);
 }

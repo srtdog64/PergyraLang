@@ -1,0 +1,133 @@
+// LLVM runtime calls from normalized Channel facts. A channel operand is the
+// pointer the constructor returned. A send copies a String value, so a fresh
+// value the owned-temporary owner retires is freed after the call. A receive
+// that returns an Option goes through one function per operation and payload,
+// so the slot the runtime writes to lives in that function's frame and a loop
+// allocates nothing in its own.
+import "direct_mir_scalar_program_element_collection_owner.pgy";
+import "../../owned_expression_temporary_owner.pgy";
+import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_static_text_owner.pgy";
+import "direct_mir_scalar_program_tagged_wrapper_expression_owner.pgy";
+
+func DirectMirScalarProgramLlvmChannelOptionName(ref runtime: CollectionChannelRuntimeFact, operation: String) -> String {
+    return "@pgy.scalar.channel." + CollectionChannelRuntimeWord(operation) + "." + runtime.element_type;
+}
+
+func DirectMirScalarProgramLlvmChannelReturnsOption(operation: String) -> Bool {
+    return operation == "Channel_TryRecv" || operation == "Channel_RecvTimeout" ||
+        operation == "Channel_TrySendStatus" || operation == "Channel_SendTimeoutStatus";
+}
+
+// The function that turns the runtime's result of `operation` into an Option.
+func DirectMirScalarProgramLlvmChannelOptionFunction(ref runtime: CollectionChannelRuntimeFact,
+    ref enums: DirectMirScalarProgramReferencedEnumFact, operation: String, result_type: String) -> String {
+    let t: String = DirectMirScalarProgramLlvmPayloadEnumTypeName(enums, result_type);
+    if t == "" { Die("Channel operation has no Option layout: " + operation); }
+    let element: String = runtime.element_llvm_type;
+    let receiving: Bool = operation == "Channel_TryRecv" || operation == "Channel_RecvTimeout";
+    var parameters: String = "ptr %channel";
+    var arguments: String = CollectionChannelRuntimeLlvmLane() + ", ptr %channel";
+    if receiving { arguments = arguments + ", ptr %slot"; }
+    else { parameters = parameters + ", " + element + " %value"; arguments = arguments + ", " + element + " %value"; }
+    if operation == "Channel_RecvTimeout" || operation == "Channel_SendTimeoutStatus" {
+        parameters = parameters + ", i64 %limit"; arguments = arguments + ", i64 %limit";
+    }
+    var output: String = "define internal " + t + " " + DirectMirScalarProgramLlvmChannelOptionName(runtime, operation) +
+        "(" + parameters + ") {\nentry:\n";
+    var payload: String = "%item";
+    var payload_type: String = Concat("", runtime.element_type);
+    if receiving {
+        output = output + "  %slot = alloca " + element + ", align 8\n  store " + element + " zeroinitializer, ptr %slot, align 8\n" +
+            "  %held = call zeroext i1 @" + CollectionChannelLlvmFunction(runtime, operation) + "(" + arguments + ")\n";
+    } else {
+        output = output + "  %code = call i32 @" + CollectionChannelLlvmFunction(runtime, operation) + "(" + arguments + ")\n" +
+            "  %held = icmp sge i32 %code, 0\n";
+        payload = "%sent"; payload_type = "Bool";
+    }
+    output = output + "  br i1 %held, label %some, label %none\nnone:\n" +
+        DirectMirScalarProgramLlvmTaggedWrapperValue(enums, result_type, 1, "%empty", "", "") + "  ret " + t + " %empty\nsome:\n";
+    if receiving { output = output + "  %item = load " + element + ", ptr %slot, align 8\n"; }
+    else { output = output + "  %sent = icmp ne i32 %code, 0\n"; }
+    return output + DirectMirScalarProgramLlvmTaggedWrapperValue(enums, result_type, 0, "%full", payload_type, payload) + "  ret " + t + " %full\n}\n";
+}
+
+func DirectMirScalarProgramLlvmChannelExpressionAt(
+    ref facts: DirectMirScalarProgramExpressionSet, ref enums: DirectMirScalarProgramReferencedEnumFact, node: Int, result: String,
+    ref values: Array<String>, retired_edges: Int, graph_start: Int
+) -> DirectMirScalarProgramLlvmStringExpression {
+    let kind: Int = facts.node_kinds[node];
+    let operation: String = DirectMirScalarProgramChannelOperation(kind);
+    if operation == "" { return DirectMirScalarProgramLlvmStringExpressionMissing(); }
+    let invalid: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmStringExpression(true, false, "", "");
+    let sending: Bool = DirectMirScalarProgramChannelSendingKind(kind);
+    if !DirectMirScalarProgramElementCollectionNodeReady(facts, node) || DirectMirOwnedExpressionLeftEdgeRetires(retired_edges) ||
+        (DirectMirOwnedExpressionRightEdgeRetires(retired_edges) && !sending) { return invalid; }
+    let rows: Array<Int> = DirectMirScalarProgramElementCollectionArgumentRows(facts, node);
+    var operands: Array<String> = []; var index: Int = 0;
+    while index < ArrayLength(rows) {
+        let row: Int = rows[index] - graph_start;
+        if row < 0 || row >= ArrayLength(values) { return invalid; }
+        ArrayPush(operands, values[row]); index = index + 1;
+    }
+    let runtime: CollectionChannelRuntimeFact = CollectionChannelRuntimeFactFromTypeName(
+        DirectMirScalarProgramElementCollectionNodeType(facts, node));
+    if !runtime.ok { return invalid; }
+    let function_name: String = "@" + CollectionChannelLlvmFunction(runtime, operation);
+    if operation == "Channel" {
+        return DirectMirScalarProgramLlvmStringExpression(true, true, "  " + result + ".capacity = trunc i64 " + operands[0] +
+            " to i32\n  " + result + " = call ptr " + function_name + "(i32 " + result + ".capacity)\n", result);
+    }
+    var output: String = "";
+    var arguments: String = "ptr " + operands[0];
+    if sending {
+        var value: String = Concat("", operands[1]);
+        if !runtime.string_elements {
+            output = "  " + result + ".stored = trunc i64 " + value + " to i32\n";
+            value = result + ".stored";
+        }
+        arguments = arguments + ", " + runtime.element_llvm_type + " " + value;
+    }
+    if DirectMirScalarProgramChannelNaryKind(kind) { arguments = arguments + ", i64 " + operands[2]; }
+    if operation == "Channel_RecvTimeout" { arguments = arguments + ", i64 " + operands[1]; }
+    if DirectMirScalarProgramLlvmChannelReturnsOption(operation) {
+        output = output + "  " + result + " = call " + DirectMirScalarProgramLlvmPayloadEnumTypeName(enums, facts.node_types[node]) +
+            " " + DirectMirScalarProgramLlvmChannelOptionName(runtime, operation) + "(" + arguments + ")\n";
+    } else {
+        if CollectionChannelRuntimeTakesLane(operation) { arguments = CollectionChannelRuntimeLlvmLane() + ", " + arguments; }
+        let call: String = " " + function_name + "(" + arguments + ")\n";
+        let integer: Bool = facts.node_types[node] == "Int";
+        if operation == "Channel_Close" { output = output + "  call void" + call; }
+        else if operation == "Channel_Send" { output = output + "  " + result + ".sent = call zeroext i1" + call; }
+        else if integer { output = output + "  " + result + ".raw = call i32" + call + "  " + result + " = sext i32 " + result + ".raw to i64\n"; }
+        else if operation == "Channel_Receive" { output = output + "  " + result + " = call ptr" + call; }
+        else { output = output + "  " + result + " = call zeroext i1" + call; }
+    }
+    if DirectMirOwnedExpressionRightEdgeRetires(retired_edges) { output = output + DirectMirScalarProgramLlvmTextRelease(operands[1]); }
+    if facts.node_types[node] == "Void" { return DirectMirScalarProgramLlvmStringExpression(true, true, output, ""); }
+    return DirectMirScalarProgramLlvmStringExpression(true, true, output, result);
+}
+
+func DirectMirScalarProgramLlvmChannelDeclarations(
+    ref facts: DirectMirScalarProgramExpressionSet, ref enums: DirectMirScalarProgramReferencedEnumFact
+) -> String {
+    var seen: HashMap<String, Int> = MapNew(); var output: String = ""; var node: Int = 0;
+    while node < ArrayLength(facts.node_kinds) {
+        let operation: String = DirectMirScalarProgramChannelOperation(facts.node_kinds[node]);
+        if operation != "" {
+            if !DirectMirScalarProgramElementCollectionNodeReady(facts, node) { Die("Channel declaration has invalid normalized call facts"); }
+            let runtime: CollectionChannelRuntimeFact = CollectionChannelRuntimeFactFromTypeName(
+                DirectMirScalarProgramElementCollectionNodeType(facts, node));
+            let name: String = CollectionChannelLlvmFunction(runtime, operation);
+            if !MapHas(seen, name) {
+                MapSet(seen, name, 1);
+                output = output + CollectionChannelLlvmDeclaration(runtime, operation);
+                if DirectMirScalarProgramLlvmChannelReturnsOption(operation) {
+                    output = output + DirectMirScalarProgramLlvmChannelOptionFunction(runtime, enums, operation, facts.node_types[node]);
+                }
+            }
+        }
+        node = node + 1;
+    }
+    return output;
+}

@@ -1,0 +1,32 @@
+// Where a channel value may stand in one expression row. A channel is one
+// runtime object with one owner: a constructor is the whole value of a
+// definition, and a local is named only as the channel of an operation. A row
+// that copies, passes, returns or stores a channel is refused.
+import "../scalar_program/direct_mir_scalar_program_element_collection_owner.pgy";
+
+func DirectMirScalarCfgProgramChannelIdentityReady(
+    ref facts: DirectMirScalarProgramExpressionSet, start: Int, end: Int, root: Int
+) -> Bool {
+    // Operands precede their users, so an operation is seen before its channel.
+    var channels: Array<Int> = [];
+    var node: Int = end - 1;
+    while node >= start {
+        let kind: Int = facts.node_kinds[node];
+        if CollectionChannelRuntimeTypeReady(facts.node_types[node]) {
+            if kind == DirectMirScalarProgramExprChannelNew() {
+                if node != root { return false; }
+            } else {
+                var named: Bool = false;
+                for channel in channels { if channel == node { named = true; } }
+                if kind != DirectMirScalarProgramExprLocal() || !named { return false; }
+            }
+        }
+        if DirectMirScalarProgramChannelExpressionKind(kind) && kind != DirectMirScalarProgramExprChannelNew() {
+            let rows: Array<Int> = DirectMirScalarProgramElementCollectionArgumentRows(facts, node);
+            if ArrayLength(rows) == 0 { return false; }
+            ArrayPush(channels, rows[0]);
+        }
+        node = node - 1;
+    }
+    return true;
+}

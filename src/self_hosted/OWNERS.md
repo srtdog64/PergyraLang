@@ -2604,6 +2604,8 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/codegen/runtime_abi/task_call_runtime_owner.pgy` -- names,
   symbols and call shapes of the runtime calls that start, await and cancel a
   task and run the worker pool.
+- `src/self_hosted/codegen/runtime_abi/channel_runtime_owner.pgy` -- symbols,
+  payloads and call shapes of the channel runtime.
 - `src/self_hosted/codegen/runtime_abi/library_call_runtime_owner.pgy` --
   names, symbols and call shapes of the runtime library functions that one
   source builtin calls over scalar values.
@@ -3780,6 +3782,15 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   -- a formal that takes over a task handle.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_task_call_expression_kind_owner.pgy`
   -- expression identities of spawn, await and cancel.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_channel_expression_kind_owner.pgy`
+  -- the expression kind of each channel operation.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_channel_owner.pgy`
+  -- C text of the channel operations.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_llvm_channel_owner.pgy`
+  -- LLVM text of the channel operations and of the module's helpers for the
+  ones that answer an Option.
+- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_channel_identity_owner.pgy`
+  -- a channel local has one definition, and only channel operations name it.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_task_call_owner.pgy`
   -- signature, admission and readiness of spawn, await and cancel.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_task_call_projection_owner.pgy`

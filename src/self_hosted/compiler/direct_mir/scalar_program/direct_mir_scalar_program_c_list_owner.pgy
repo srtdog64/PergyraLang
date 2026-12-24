@@ -6,6 +6,7 @@ import "../../owned_expression_temporary_owner.pgy";
 import "direct_mir_scalar_program_c_hashmap_owner.pgy";
 import "direct_mir_scalar_program_c_set_owner.pgy";
 import "direct_mir_scalar_program_c_queue_owner.pgy";
+import "direct_mir_scalar_program_c_channel_owner.pgy";
 import "direct_mir_scalar_program_c_element_collection_literal_owner.pgy";
 import "direct_mir_scalar_program_static_text_owner.pgy";
 
@@ -47,7 +48,7 @@ func DirectMirScalarProgramCListExpressionAt(
 
 // The collection-protocol families select their C emitter by operation.
 func DirectMirScalarProgramCCollectionProtocolExpressionAt(
-    ref facts: DirectMirScalarProgramExpressionSet,
+    ref facts: DirectMirScalarProgramExpressionSet, ref enums: DirectMirScalarProgramReferencedEnumFact,
     node: Int, arguments: Array<String>, retire: Int
 ) -> Option<String> {
     let literal: Option<String> = DirectMirScalarProgramCElementCollectionLiteralAt(facts, node, arguments, retire);
@@ -58,6 +59,8 @@ func DirectMirScalarProgramCCollectionProtocolExpressionAt(
     if IsSome(set) { return set; }
     let queue: Option<String> = DirectMirScalarProgramCQueueExpressionAt(facts, node, arguments, retire);
     if IsSome(queue) { return queue; }
+    let channel: Option<String> = DirectMirScalarProgramCChannelExpressionAt(facts, enums, node, arguments, retire);
+    if IsSome(channel) { return channel; }
     return DirectMirScalarProgramCHashMapExpressionAt(facts, node, arguments, retire);
 }
 

@@ -103,7 +103,7 @@ func DirectMirScalarCfgLlvmForeignDeclarations(ref plan: DirectMirScalarCfgGraph
     let needs_strstr: Bool = plan.program.runtime_abi.string_index.runtime_call_abi_id != 0 ||
         plan.program.runtime_abi.string_contains_id != 0 ||
         plan.program.runtime_abi.string_split_id != 0 || replace;
-    var output: String = DirectMirScalarProgramLlvmCollectionProtocolDeclarations(plan.program.expressions) +
+    var output: String = DirectMirScalarProgramLlvmCollectionProtocolDeclarations(plan.program.expressions, plan.program.referenced_enum) +
         DirectMirScalarProgramLlvmResourceSlotDeclarations(plan);
     output = Concat(output, DirectMirScalarProgramLlvmSliceForeignDeclarations(plan.program.expressions));
     output = Concat(output, DirectMirScalarProgramLlvmFloatingCastDeclarations(plan.program.expressions));

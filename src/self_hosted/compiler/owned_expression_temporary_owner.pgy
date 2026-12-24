@@ -30,7 +30,7 @@ func DirectMirOwnedExpressionRightEdgeRetires(retire: Int) -> Bool { return reti
 
 // MapSet copies its text key and String value, ListSet its String value. Their
 // n-ary operands 1 and 2 use the two retirement bits binary observers use for
-// left and right. ListPush and QueuePush copy their String value, the right
+// left and right. ListPush, QueuePush and a send copy their String value, the right
 // operand; SetAdd copies its String key and SetHas/SetRemove only read it, the
 // right operand. A builder append copies its text, the right operand. A
 // collection literal copies every String element; element n takes bit 2^n, as
@@ -49,7 +49,7 @@ func DirectMirOwnedExpressionRetiringEdges(
         let copying: Bool = keyed_write || kind == DirectMirScalarProgramExprArrayStringPushOwned() ||
             kind == DirectMirScalarProgramExprListPush() || kind == DirectMirScalarProgramExprSetAdd() ||
             kind == DirectMirScalarProgramExprSetHas() || kind == DirectMirScalarProgramExprSetRemove() ||
-            kind == DirectMirScalarProgramExprQueuePush() || (kind == DirectMirScalarProgramExprRuntimeValueCall() &&
+            kind == DirectMirScalarProgramExprQueuePush() || DirectMirScalarProgramChannelSendingKind(kind) || (kind == DirectMirScalarProgramExprRuntimeValueCall() &&
             CompilerRuntimeValueCallCopiesStringOperand(expressions.node_runtime_call_abi_ids[node]));
         let literal: Bool = kind == DirectMirScalarProgramExprElementCollectionLiteral();
         if copying || literal || DirectMirOwnedStringObserverResultType(kind) != "" {
@@ -62,7 +62,7 @@ func DirectMirOwnedExpressionRetiringEdges(
                     (DirectMirScalarProgramFreshStringExpressionKind(source) || (source == DirectMirScalarProgramExprDirectCall() &&
                       DirectMirScalarProgramDirectCallReturnsOwnedString(plan, child))) {
                     var bit: Int = 1;
-                    if (keyed_write && edge == 2) || (!keyed_write && expressions.node_rights[node] == child) { bit = 2; }
+                    if (keyed_write && edge == 2) || (edge == 1 && DirectMirScalarProgramChannelNaryKind(kind)) || (!keyed_write && expressions.node_rights[node] == child) { bit = 2; }
                     if literal && edge >= 60 { Die("collection literal element past its retirement bits"); }
                     if literal { bit = literal_bit; }
                     retire[node - start] = retire[node - start] + bit;

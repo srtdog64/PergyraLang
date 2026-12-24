@@ -33,7 +33,7 @@ func DirectMirScalarProgramCExpressionKindEffectful(kind: Int) -> Bool {
         kind == DirectMirScalarProgramExprDivideInt() || kind == DirectMirScalarProgramExprDivideLong() ||
         kind == DirectMirScalarProgramExprModuloInt() || kind == DirectMirScalarProgramExprModuloLong() ||
         kind == DirectMirScalarProgramExprCheckedAddInt() || kind == DirectMirScalarProgramExprCheckedMulInt() || DirectMirScalarProgramLibraryCallKind(kind) ||
-        DirectMirScalarProgramTaskCallKind(kind);
+        DirectMirScalarProgramTaskCallKind(kind) || DirectMirScalarProgramChannelExpressionKind(kind);
 }
 
 // Whether each node of the graph rows [start, end) or one of its operands is
