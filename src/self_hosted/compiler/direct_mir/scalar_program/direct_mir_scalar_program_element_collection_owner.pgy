@@ -125,7 +125,7 @@ func DirectMirScalarProgramElementCollectionTypeReady(type_name: String) -> Bool
     return DirectMirScalarProgramElementCollectionTypeFrom(type_name).family != "";
 }
 
-// A channel stays with the local that made it, so none is a parameter, a
+// A channel stays with the local that made it, so none is a value parameter, a
 // result or the value of a literal.
 func DirectMirScalarProgramElementCollectionIsValue(type_name: String) -> Bool {
     let family: String = DirectMirScalarProgramElementCollectionTypeFrom(type_name).family;
@@ -290,10 +290,11 @@ func DirectMirScalarProgramElementCollectionNodeReady(
         index = index + 1;
     }
     // The receiver is a routine local or a formal; identity readiness
-    // requires `value-result` for a write through a formal.
+    // requires `value-result` for a write through a formal, and that only an
+    // arm of a `parallel` block has a channel for one.
     if ArrayLength(rows) > 0 && protocol.return_kind != "constructor" &&
         facts.node_kinds[rows[0]] != DirectMirScalarProgramExprLocal() &&
-        (protocol.family == "Channel" || facts.node_kinds[rows[0]] != DirectMirScalarProgramExprParameter()) { return false; }
+        facts.node_kinds[rows[0]] != DirectMirScalarProgramExprParameter() { return false; }
     let collection: DirectMirScalarProgramElementCollectionType = DirectMirScalarProgramElementCollectionTypeFrom(
         DirectMirScalarProgramElementCollectionNodeType(facts, node));
     if collection.family != protocol.family { return false; }

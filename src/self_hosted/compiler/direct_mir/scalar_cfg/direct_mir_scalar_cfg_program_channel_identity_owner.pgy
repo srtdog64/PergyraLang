@@ -1,30 +1,38 @@
 // Where a channel value may stand in one expression row. A channel is one
 // runtime object with one owner: a constructor is the whole value of a
-// definition, and a local is named only as the channel of an operation. A row
-// that copies, passes, returns or stores a channel is refused.
+// definition, and a local is named only as the channel of an operation or as
+// the argument of an arm of a `parallel` block, whose parameter is named the
+// same way. A row that copies, passes, returns or stores a channel otherwise
+// is refused.
 import "../scalar_program/direct_mir_scalar_program_element_collection_owner.pgy";
+import "direct_mir_scalar_cfg_program_parallel_run_identity_owner.pgy";
 
 func DirectMirScalarCfgProgramChannelIdentityReady(
-    ref facts: DirectMirScalarProgramExpressionSet, start: Int, end: Int, root: Int
+    ref plan: DirectMirScalarCfgGraphPlan, start: Int, end: Int, root: Int
 ) -> Bool {
     // Operands precede their users, so an operation is seen before its channel.
     var channels: Array<Int> = [];
     var node: Int = end - 1;
     while node >= start {
-        let kind: Int = facts.node_kinds[node];
-        if CollectionChannelRuntimeTypeReady(facts.node_types[node]) {
+        let kind: Int = plan.program.expressions.node_kinds[node];
+        if CollectionChannelRuntimeTypeReady(plan.program.expressions.node_types[node]) {
             if kind == DirectMirScalarProgramExprChannelNew() {
                 if node != root { return false; }
             } else {
                 var named: Bool = false;
                 for channel in channels { if channel == node { named = true; } }
-                if kind != DirectMirScalarProgramExprLocal() || !named { return false; }
+                if (kind != DirectMirScalarProgramExprLocal() && kind != DirectMirScalarProgramExprParameter()) || !named { return false; }
             }
         }
         if DirectMirScalarProgramChannelExpressionKind(kind) && kind != DirectMirScalarProgramExprChannelNew() {
-            let rows: Array<Int> = DirectMirScalarProgramElementCollectionArgumentRows(facts, node);
+            let rows: Array<Int> = DirectMirScalarProgramElementCollectionArgumentRows(plan.program.expressions, node);
             if ArrayLength(rows) == 0 { return false; }
             ArrayPush(channels, rows[0]);
+        }
+        if kind == DirectMirScalarProgramExprDirectCall() &&
+            DirectMirScalarCfgParallelArmRoutine(plan, plan.program.expressions.node_callable_rows[node]) {
+            let passed: Array<Int> = DirectMirScalarCfgParallelOperands(plan.program.expressions, node);
+            for argument in passed { ArrayPush(channels, argument); }
         }
         node = node - 1;
     }

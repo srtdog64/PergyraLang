@@ -24,7 +24,7 @@ import "direct_mir_scalar_program_expression_source_range_owner.pgy";
 import "direct_mir_scalar_program_logical_record_clone_owner.pgy";
 import "../direct_mir_receiver_field_binding_owner.pgy";
 import "direct_mir_scalar_program_array_int_combinator_owner.pgy";
-import "direct_mir_scalar_program_task_call_owner.pgy";
+import "direct_mir_scalar_program_parallel_run_owner.pgy";
 import "direct_mir_scalar_program_cell_operand_owner.pgy";
 // `graph_sequence` is the expression graph of one lane of the row, and
 // `lane` names that lane: 0 reads the expr0 carriage (the wire, the first
@@ -498,11 +498,11 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                 left = member.left_row; member_ordinal = member.member_ordinal;
             }
             }
-        } else if source_kind == AstExpressionNodeSpawn() {
-            // The call this node starts was appended as the spawn itself.
-            let spawned: Int = DirectMirScalarProgramTaskSpawnRow(sequence, node, source_rows, kinds);
-            if spawned < start { failed_stage = "task-spawn"; failed_node = node; break; }
-            ArrayPush(source_rows, spawned); node = node + 1; continue;
+        } else if DirectMirScalarProgramTaskFolds(sequence, node) {
+            // The calls a task node starts were appended before it.
+            let started: Int = DirectMirScalarProgramTaskFoldRow(sequence, node, source_rows, kinds);
+            if started < start { failed_stage = "task-spawn"; failed_node = node; break; }
+            ArrayPush(source_rows, started); node = node + 1; continue;
         } else {
             let nested: DirectMirScalarProgramNestedArrayLiteral = DirectMirScalarProgramNestedArrayLiteralFromGraph(
                 sequence, node, source_rows, types, logical_record);
@@ -568,7 +568,8 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
         }
         if DirectMirScalarProgramTaskSpawned(sequence, node, kind, type_name) {
             kind = DirectMirScalarProgramExprTaskSpawn(); type_name = DirectMirScalarProgramTaskHandleTypeFor(type_name); }
-        if DirectMirScalarProgramTaskCallKind(kind) { runtime_call_abi_id = DirectMirScalarProgramTaskRuntimeId(DirectMirScalarProgramTaskCallOperation(kind)); }
+        if DirectMirScalarProgramTaskCallKind(kind) { runtime_call_abi_id = DirectMirScalarProgramTaskRuntimeId(DirectMirScalarProgramTaskCallOperation(kind));
+            if kind == DirectMirScalarProgramExprParallelRun() { call_arguments = DirectMirScalarProgramParallelRunArms(sequence, node, source_rows); } }
         if kind == DirectMirScalarProgramExprIdentityCellConstructor() {
             call_arguments = DirectMirScalarProgramCellOperandsTaken(kinds, types, lefts, rights, local_rows, params,
                 member_ordinals, literals, callable_rows, runtime_call_abi_ids, nary_operands,

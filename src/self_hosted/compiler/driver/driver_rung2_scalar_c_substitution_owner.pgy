@@ -26,6 +26,12 @@ func DriverRung2ChannelLocalDeclared(ref admitted: MirMachineLayerAdmittedJsonIn
     return false;
 }
 
+// Whether the program runs the arms of a `parallel` block, which has no form
+// in the round trip either.
+func DriverRung2ParallelRunCalled(ref admitted: MirMachineLayerAdmittedJsonInput) -> Bool {
+    return StringContains(admitted.routines.source_json, "\"call_target_name\":\"Parallel_Run\"");
+}
+
 func DriverRung2ScalarCSubstitutionIfClaimed(
     ref admitted: MirMachineLayerAdmittedJsonInput,
     target: CompilerTargetProjectionFact
@@ -37,11 +43,11 @@ func DriverRung2ScalarCSubstitutionIfClaimed(
     // declarations keep the round-trip owner until the general route admits
     // the programs it still refuses among them; the round trip rebuilds their
     // cleanup from the AST and drops the MIR ownership facts. A program with a
-    // channel has this owner alone.
+    // channel or a parallel run has this owner alone.
     if !CompilerTargetProjectionFactReadyFor(target, CompilerTargetCpuCProjection()) ||
         !JsonArrayObjectFactTableReady(admitted.document.declarations) { return None; }
-    let channel_required: Bool = DriverRung2ChannelLocalDeclared(admitted);
-    if !channel_required && JsonArrayObjectFactCount(admitted.document.declarations) != 0 { return None; }
+    let route_required: Bool = DriverRung2ChannelLocalDeclared(admitted) || DriverRung2ParallelRunCalled(admitted);
+    if !route_required && JsonArrayObjectFactCount(admitted.document.declarations) != 0 { return None; }
     var identity_required: Bool = false;
     var ownership_required: Bool = false;
     var every_routine_claimed: Bool = true;
@@ -73,7 +79,7 @@ func DriverRung2ScalarCSubstitutionIfClaimed(
     }
     // Primitive local types alone do not prove every expression is in scalar
     // GraphPlan (for example Log(1.5) has no source-local Float row).
-    if !channel_required && !ownership_required && (!(identity_required || destructure_temporary) || !every_routine_claimed) {
+    if !route_required && !ownership_required && (!(identity_required || destructure_temporary) || !every_routine_claimed) {
         return None;
     }
     // The C substitution has no typed refusal consumer: a refusal ends it.

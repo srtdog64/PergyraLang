@@ -3800,6 +3800,19 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   -- a channel local has one definition, and only channel operations name it.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_task_call_owner.pgy`
   -- signature, admission and readiness of spawn, await and cancel.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_parallel_run_owner.pgy`
+  -- the arms a parallel run lists, and their graph nodes folded into it.
+- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_parallel_run_identity_owner.pgy`
+  -- the routines a parallel run starts, and what its arms may take at once.
+- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_parallel_block_owner.pgy`
+  -- the start and run function of each arm, and the function that starts the
+  arms and waits for them.
+- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_routine_formals_owner.pgy`
+  -- the declaration and name of each formal of an emitted routine.
+- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_c_routine_formals_owner.pgy`
+  -- the C declaration of each formal, with its release modes.
+- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_llvm_routine_formals_owner.pgy`
+  -- the LLVM type and name of each formal, with its release modes.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_task_call_projection_owner.pgy`
   -- C and LLVM text of an admitted spawn, await or cancel.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_task_spawn_identity_owner.pgy`

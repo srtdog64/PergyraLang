@@ -56,7 +56,7 @@ func DirectMirScalarProgramLlvmCallArgumentValue(
         return DirectMirScalarProgramLlvmCallArgument(address != "", "", address, carriage);
     }
     if carriage == "readonly-ref" &&
-        DirectMirScalarProgramCollectionHandleTypeReady(
+        DirectMirScalarProgramReadonlyHandleTypeReady(
             routines.parameter_types[parameter_row]) {
         return DirectMirScalarProgramLlvmCallArgument(
             true, "", value, carriage);
@@ -141,7 +141,7 @@ func DirectMirScalarProgramLlvmDirectCallExpressionAt(
         var argument_type: String = "";
         let readonly_handle: Bool =
             argument_carriages[ordinal] == "readonly-ref" &&
-            DirectMirScalarProgramCollectionHandleTypeReady(
+            DirectMirScalarProgramReadonlyHandleTypeReady(
                 argument_types[ordinal]);
         let readonly_payload_free_enum: Bool =
             argument_carriages[ordinal] == "readonly-ref" &&

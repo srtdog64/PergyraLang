@@ -11,9 +11,16 @@ func DirectMirScalarProgramCollectionHandleTypeReady(type_name: String) -> Bool 
         DirectMirScalarProgramHashMapTypeReady(type_name);
 }
 
+// A handle a `ref` parameter carries as it is: one of the above, or a channel,
+// whose value is the address of its one runtime object.
+func DirectMirScalarProgramReadonlyHandleTypeReady(type_name: String) -> Bool {
+    return DirectMirScalarProgramCollectionHandleTypeReady(type_name) || CollectionChannelRuntimeTypeReady(type_name);
+}
+
 func DirectMirScalarProgramCollectionHandleParameterCarriageReady(
     type_name: String, carriage: String
 ) -> Bool {
+    if CollectionChannelRuntimeTypeReady(type_name) { return carriage == "readonly-ref"; }
     if DirectMirScalarProgramElementCollectionIsValue(type_name) {
         return carriage == "value" || carriage == "readonly-ref" ||
             carriage == "value-result";
