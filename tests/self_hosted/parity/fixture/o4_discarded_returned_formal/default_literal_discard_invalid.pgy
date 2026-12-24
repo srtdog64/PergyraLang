@@ -1,0 +1,2 @@
+func Relay(rows: Array<Int>) -> Array<Int> { return rows; }
+func Main() -> Void { Relay([3]); }
