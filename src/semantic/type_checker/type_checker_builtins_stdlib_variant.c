@@ -171,7 +171,12 @@ type_check_stdlib_variant_builtin_call(ASTNode *expr, const char *name,
     case STDLIB_VARIANT_NONE:
         if (!check_call_arity(expr, 0, name, ctx))
             return TYPE_UNKNOWN;
-        return wrap_constructed(TYPE_OPTION, TYPE_UNKNOWN);
+        {
+            Type *none = type_check_contextual_none_type(expr, ctx);
+            if (none == NULL) return wrap_constructed(TYPE_OPTION, TYPE_UNKNOWN);
+            stdlib_variant_seal_value_type(expr, none, ctx);
+            return none;
+        }
     case STDLIB_VARIANT_IS_SOME:
     case STDLIB_VARIANT_IS_NONE: {
         Type *ot;

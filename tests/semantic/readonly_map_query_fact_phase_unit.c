@@ -5915,6 +5915,102 @@ cleanup:
     semantic_context_destroy(ctx); ast_destroy(program); parser_destroy(parser); lexer_destroy(lexer);
 }
 
+/* A checked concrete Option site publishes absence without losing the
+ * enclosing nominal result mapping. Retained document fields stay dependent;
+ * only the absent actual has no payload. Test both reserved spellings. */
+static void checked_contextual_none_nominal_result(void)
+{
+    const char *sources[] = {
+        "struct Payload{let rows:Array<Int>;}struct Doc{let text:String;}"
+        "struct Holder{let doc:Doc;var extra:Option<Payload>;}"
+        "func Admit(doc:Doc)->Option<Holder>{return Some(Holder(doc,None));}"
+        "func Forward(doc:Doc)->Option<Holder>{return Admit(doc);}"
+        "func Main()->Void{let x=Forward(Doc(Concat(\"a\",\"b\")));if IsSome(x){Log(UnwrapOption(x).doc.text);}}",
+        "struct Payload{let rows:Array<Int>;}struct Doc{let text:String;}"
+        "struct Holder{let doc:Doc;var extra:Option<Payload>;}"
+        "func Admit(doc:Doc)->Option<Holder>{return Some(Holder(doc,None()));}"
+        "func Forward(doc:Doc)->Option<Holder>{return Admit(doc);}"
+        "func Main()->Void{let x=Forward(Doc(Concat(\"a\",\"b\")));if IsSome(x){Log(UnwrapOption(x).doc.text);}}"
+    };
+    for (size_t variant = 0; variant < sizeof(sources)/sizeof(sources[0]); variant++) {
+        Lexer *lexer = lexer_create(sources[variant]);
+        Parser *parser = parser_create(lexer);
+        ASTNode *program = parser_parse_program(parser);
+        SemanticContext *ctx = semantic_context_create();
+        bool parsed = program != NULL && !parser_has_error(parser);
+        CHECK(parsed);
+        bool typed = parsed && type_check_program(program, ctx);
+        CHECK(typed && !ctx->has_error);
+        if (typed) {
+            ASTNode *decl = ast_program_statement(program, 3);
+            ASTNode *ret = ast_block_statement(ast_func_body(decl), 0);
+            ASTNode *some = ast_return_value(ret);
+            ASTNode *holder = ast_call_argument(some, 0);
+            ASTNode *none = ast_call_argument(holder, 1);
+            PublishedNode *row = published_node_for(ctx, holder);
+            PublishedNode *actual = published_node_for(ctx, none);
+            SemanticPublishedValue value = semantic_param_publication_value(ctx, none);
+            CHECK(value.ok && value.type != NULL &&
+                type_constructed_constructor(value.type) == TYPE_OPTION &&
+                type_constructed_arg_count(value.type) == 1 &&
+                type_get_constructed_arg(value.type, 0) != TYPE_UNKNOWN);
+            CHECK(variant == 0 ? value.meta && ast_identifier_binding_syntax_id(none) == 0 :
+                semantic_param_publication_checked_none(ctx, none));
+            CHECK(row != NULL && row->nominal_result != NULL && actual != NULL);
+            CHECK(semantic_param_publication_nominal_result_complete(ctx, holder));
+            bool depends = false, retains = true;
+            CHECK(semantic_param_publication_checked_result_relation(ctx, holder, 0, &depends, &retains) && depends && !retains);
+            CHECK(semantic_param_publication_checked_result_relation(ctx, some, 0, &depends, &retains) && depends && !retains);
+            CHECK(function_param_flow_summary_for_param(ctx, decl, 0) != SLOT_PARAM_SUMMARY_ALL);
+            if (row != NULL && row->nominal_result != NULL && actual != NULL &&
+                row->nominal_result->field_count == 2) {
+                SemanticNominalResultField *field = &row->nominal_result->fields[1];
+                CHECK(field->field_index == 1 && field->field_id != 0 &&
+                    field->field_type_name != NULL && field->argument_type_name != NULL &&
+                    strcmp(field->field_type_name, field->argument_type_name) == 0);
+                const Type *saved_type = actual->value_type;
+                actual->value_type = TYPE_UNKNOWN;
+                CHECK(!semantic_param_publication_nominal_result_complete(ctx, holder));
+                actual->value_type = saved_type;
+                CHECK(semantic_param_publication_nominal_result_complete(ctx, holder));
+                uint32_t saved_field = field->field_id;
+                field->field_id++;
+                CHECK(!semantic_param_publication_nominal_result_complete(ctx, holder));
+                field->field_id = saved_field;
+                CHECK(semantic_param_publication_nominal_result_complete(ctx, holder));
+                ASTNode *target = variant == 0 ? none : ast_call_callee(none);
+                uint32_t saved_binding = ast_identifier_binding_syntax_id(target);
+                ast_identifier_set_binding_syntax_id(target, UINT32_MAX);
+                CHECK(!semantic_param_publication_nominal_result_complete(ctx, holder));
+                ast_identifier_set_binding_syntax_id(target, saved_binding);
+                CHECK(semantic_param_publication_nominal_result_complete(ctx, holder));
+                /* None() concrete Option type is a checked producer receipt.
+                   The enclosing exact snapshot consumer must reject a stale
+                   AST type projection, even though the value still has no
+                   payload. Existing setter copies strings; restore ownership. */
+                if (variant != 0) {
+                    const char *name = ast_call_semantic_value_type_name(none);
+                    CHECK(name != NULL && actual->value_type->name != NULL &&
+                        strcmp(name, actual->value_type->name) == 0);
+                    char *saved_name = name == NULL ? NULL : strdup(name);
+                    CHECK(saved_name != NULL);
+                    if (saved_name != NULL) {
+                        CHECK(ast_call_set_semantic_value_type_name_copy(none,
+                            "Option<Int>"));
+                        CHECK(!semantic_param_publication_nominal_result_complete(ctx, holder));
+                        CHECK(ast_call_set_semantic_value_type_name_copy(none,
+                            saved_name));
+                        CHECK(semantic_param_publication_nominal_result_complete(ctx, holder));
+                        free(saved_name);
+                    }
+                }
+            }
+        }
+        semantic_context_destroy(ctx); ast_destroy(program);
+        parser_destroy(parser); lexer_destroy(lexer);
+    }
+}
+
 static void checked_nominal_result_relations(void)
 {
     Lexer *lexer = lexer_create("struct Payload{text:String;count:Int;} func Inspect(ref text:String)->Int{let positional=Payload(text,3);let named=Payload(count:5,text:text);return StringLength(positional.text)+named.count;} struct Crate<T>{let item:T;}");
@@ -14936,6 +15032,7 @@ int main(void)
     checked_nested_call_currentness();
     checked_tuple_literal_type_receipt();
     checked_secure_view_call_tuple();
+    checked_contextual_none_nominal_result();
     checked_nominal_result_relations();
     checked_selected_string_field_constructor_currency();
     checked_indexed_string_field_recipe_currency();
