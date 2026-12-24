@@ -194,8 +194,9 @@ type_check_constructor_symbol_call(ASTNode *expr,
                         }
                         /* The field type is the argument's storage site. */
                         arg_type = constructor_call_normalize_type(
-                            type_check_expression_at_typed_site(
-                                arg, field_type, ctx));
+                            mapped_record
+                                ? type_check_constructor_field_at_typed_site(arg, field_type, ctx)
+                                : type_check_expression_at_typed_site(arg, field_type, ctx));
                         /* This producer captures the field's element receipt
                          * before the outer constructor expression returns to
                          * the generic value publisher. If only an earlier

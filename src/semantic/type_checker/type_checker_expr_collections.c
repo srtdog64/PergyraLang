@@ -6,6 +6,7 @@
  */
 
 #include "type_checker_internal.h"
+#include "type_checker_call_constructor_internal.h"
 #include "../callable_capability_inference.h"
 #include "../function_param_flow/function_param_publication_owner.h"
 #include "type_checker_ownership_consumers_internal.h"
@@ -142,6 +143,38 @@ expr_is_contextual_result_constructor(const ASTNode *expr,
     return pgy_match_variant_is_result(pgy_match_variant_lookup(name));
 }
 
+/* Option absence gets a concrete payload type only from this exact typed
+ * expression site. This changes type elaboration, never backing/ownership. */
+static bool expr_contextual_none_site_ready(const Type *site_type)
+{
+    return site_type != NULL && type_constructed_constructor(site_type) == TYPE_OPTION &&
+        type_constructed_arg_count(site_type) == 1 &&
+        constructor_payload_type_ready(type_get_constructed_arg(site_type, 0), false);
+}
+
+static bool expr_is_contextual_none_constructor(const ASTNode *expr,
+                                                const Type *site_type)
+{
+    if (expr == NULL || !expr_contextual_none_site_ready(site_type))
+        return false;
+    const ASTNode *target = expr;
+    if (expr->type == AST_CALL) {
+        if (ast_call_arg_count(expr) != 0) return false;
+        target = ast_call_callee(expr);
+    }
+    return target != NULL && target->type == AST_IDENTIFIER &&
+        ast_identifier_binding_syntax_id(target) == 0 &&
+        pgy_match_variant_lookup(ast_identifier_name(target)) == PGY_MATCH_VARIANT_NONE_CTOR;
+}
+
+Type *type_check_contextual_none_type(const ASTNode *expr, SemanticContext *ctx)
+{
+    if (ctx == NULL || ctx->expected_result_constructor != expr ||
+        !expr_is_contextual_none_constructor(expr, ctx->expected_result_type))
+        return NULL;
+    return ctx->expected_result_type;
+}
+
 bool
 semantic_type_mentions_generic_param(const Type *type)
 {
@@ -201,6 +234,25 @@ type_check_expression_at_typed_site(ASTNode *expr, Type *site_type,
     ctx->expected_collection_type = saved_expected_collection;
     ctx->expected_result_constructor = saved_expected_result_constructor;
     ctx->expected_result_type = saved_expected_result_type;
+    return result;
+}
+
+/* Only a checked nominal constructor's resolved field storage site may
+ * elaborate an absent Option to its concrete payload type. The generic
+ * expression-site path remains unchanged, including return None receipts. */
+Type *
+type_check_constructor_field_at_typed_site(ASTNode *expr, Type *site_type,
+                                           SemanticContext *ctx)
+{
+    if (ctx == NULL || !expr_is_contextual_none_constructor(expr, site_type))
+        return type_check_expression_at_typed_site(expr, site_type, ctx);
+    ASTNode *saved_constructor = ctx->expected_result_constructor;
+    Type *saved_type = ctx->expected_result_type;
+    ctx->expected_result_constructor = expr;
+    ctx->expected_result_type = site_type;
+    Type *result = type_check_expression(expr, ctx);
+    ctx->expected_result_constructor = saved_constructor;
+    ctx->expected_result_type = saved_type;
     return result;
 }
 
