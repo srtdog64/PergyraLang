@@ -29,6 +29,7 @@ func SemanticAstBodyPostOwnershipPreVerdictFromFacts(
     ref call_roots: SemanticCallSpineRoots,
     ref exhaustive_match_nodes: Array<Int>,
     ref occurrence_order: SemanticExpressionGraphSurfaceOrder,
+    ref collection_ownership: SemanticAstCollectionOwnershipVerdict,
     require_source_body_flow: Bool
 ) -> SemanticAstBodyVerdict {
     if verdict.ok {
@@ -43,7 +44,7 @@ func SemanticAstBodyPostOwnershipPreVerdictFromFacts(
         verdict = SemanticArrayStorageReleaseVerdict(
             artifact, analysis, initializer_types, resolved_leaf_types,
             assignment_types, statement_types, exhaustive_match_nodes,
-            occurrence_order);
+            occurrence_order, collection_ownership, require_source_body_flow);
     }
     if verdict.ok && require_source_body_flow {
         verdict = SemanticStringWindowExtentVerdict(
