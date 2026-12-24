@@ -1,0 +1,12 @@
+// prints 13|9|18
+func Fold<T>(seed: T, n: Int) -> Int {
+    var xs: Array<Int> = [];
+    for k in 0..n { ArrayPush(xs, k + 1); }
+    var t: Int = 0;
+    for x in xs { t = t + x; }
+    for a in 0..3 { for b in 0..2 { t = t + a * b; } }
+    return t;
+}
+func Main() -> Void {
+    Log(Fold<Int>(0, 4)); Log(Fold<Bool>(true, 3)); Log(Fold<String>("a", 5));
+}

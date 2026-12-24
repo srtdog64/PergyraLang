@@ -10,12 +10,24 @@ func DirectMirScalarCfgIterationElementValueName(loop_id: Int) -> String {
     return Concat("iteration:", Concat(ToString(loop_id), ":element"));
 }
 
+// The loop whose binding slot, or cursor slot, is local `row`. The instances
+// of a generic routine share a loop id, so the id alone names no receipt.
+func DirectMirScalarCfgRangeFactAtLocalRow(
+    ref facts: DirectMirScalarCfgRangeFactSet, row: Int, syntax_id: Int, cursor: Bool
+) -> DirectMirScalarCfgRangeIterationFact {
+    var found: Int = -1;
+    if cursor { found = DirectMirScalarCfgRangeFactUniqueRow(facts.cursor_local_rows, row); }
+    else { found = DirectMirScalarCfgRangeFactUniqueRow(facts.local_rows, row); }
+    if found < 0 || facts.loop_syntax_ids[found] != syntax_id { return DirectMirScalarCfgRangeIterationFactEmpty(); }
+    return DirectMirScalarCfgRangeFactAt(facts, found);
+}
+
 // A value on an iteration binding slot is the element value of that
 // loop, which walks a collection.
 func DirectMirScalarCfgIterationElementValueOf(
-    ref ranges: DirectMirScalarCfgRangeFactSet, value_name: String, kind: Int, syntax_id: Int
+    ref ranges: DirectMirScalarCfgRangeFactSet, value_name: String, kind: Int, syntax_id: Int, local_row: Int
 ) -> Bool {
-    let fact: DirectMirScalarCfgRangeIterationFact = DirectMirScalarCfgRangeFactAtLoopSyntaxId(ranges, syntax_id);
+    let fact: DirectMirScalarCfgRangeIterationFact = DirectMirScalarCfgRangeFactAtLocalRow(ranges, local_row, syntax_id, false);
     return kind == DirectMirScalarCfgLocalRefIteration() && DirectMirScalarCfgRangeWalksCollection(fact) &&
         value_name == DirectMirScalarCfgIterationElementValueName(syntax_id);
 }
