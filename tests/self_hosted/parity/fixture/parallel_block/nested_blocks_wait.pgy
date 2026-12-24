@@ -1,0 +1,31 @@
+// prints 10|20
+func Pair(n: Int) -> Int {
+    let ch: Channel<Int> = Channel(1);
+    let back: Channel<Int> = Channel(1);
+    var x: Int = 0;
+    parallel {
+        {
+            ch <- n;
+            x = <- back;
+        }
+        {
+            let v: Int = <- ch;
+            back <- v * 10;
+        }
+    }
+    return x;
+}
+func Main() -> Void {
+    var a: Int = 0;
+    var b: Int = 0;
+    parallel {
+        {
+            a = Pair(1);
+        }
+        {
+            b = Pair(2);
+        }
+    }
+    Log(a);
+    Log(b);
+}

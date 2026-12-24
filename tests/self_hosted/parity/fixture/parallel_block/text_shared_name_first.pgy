@@ -1,0 +1,20 @@
+// prints a1!|3
+// leaves 7/2
+func Main() -> Void {
+    var a: String = Concat("a", "1");
+    let t: String = a;
+    var n: Int = 0;
+    let go: Channel<Int> = Channel(1);
+    parallel {
+        {
+            let k: Int = <- go;
+            n = StringLength(t) + k;
+        }
+        {
+            a = Concat(a, "!");
+            go <- 1;
+        }
+    }
+    Log(a);
+    Log(n);
+}

@@ -1,0 +1,14 @@
+enum Lamp { Off, On }
+
+func Main() -> Void {
+    var lamp: Lamp = Lamp.Off;
+    var n: Int = 0;
+    parallel {
+        { lamp = Lamp.On; }
+        { n = 2; }
+    }
+    match lamp {
+        case Off: Log(n);
+        case On: Log(n + 1);
+    }
+}

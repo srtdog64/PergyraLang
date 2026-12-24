@@ -1,0 +1,4 @@
+// unproduced statement_native_pipeline_only
+func Main() -> Void {
+    parallel (i in 0..3) join with all { Log("a"); }
+}

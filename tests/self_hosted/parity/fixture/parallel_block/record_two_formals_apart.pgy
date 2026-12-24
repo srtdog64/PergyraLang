@@ -1,0 +1,20 @@
+// unproduced statement_native_pipeline_only
+struct Pt { a: Int; b: Int; }
+func Both(ref p: Pt, inout q: Pt) -> Void {
+    var a: Int = 0;
+    parallel {
+        {
+            a = p.a;
+        }
+        {
+            q.a = 5;
+        }
+    }
+    Log(a);
+}
+func Main() -> Void {
+    var p: Pt = Pt(1, 2);
+    var q: Pt = Pt(3, 4);
+    Both(p, q);
+    Log(q.a);
+}

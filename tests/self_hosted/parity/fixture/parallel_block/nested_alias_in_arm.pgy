@@ -1,0 +1,34 @@
+// unproduced statement_native_pipeline_only
+subject Counter {
+    var n: Int;
+    func Add(self, k: Int) -> Void {
+        self.n = self.n + k;
+    }
+    func Get(self) -> Int {
+        return self.n;
+    }
+    func Twice(self) -> Int {
+        return self.Get() * 2;
+    }
+}
+subject Holder {
+    var inner: Counter;
+    var label: String;
+    func Bump(self) -> Void {
+        self.inner.Add(1);
+    }
+}
+func Main() -> Void {
+    let h: Holder = Holder(Counter(1), "h");
+    var k: Int = 0;
+    parallel {
+        {
+            let d: Counter = h.inner;
+            d.Add(3);
+        }
+        {
+            k = h.inner.n;
+        }
+    }
+    Log(h.inner.n);
+}

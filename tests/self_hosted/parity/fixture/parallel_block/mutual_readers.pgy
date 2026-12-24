@@ -1,0 +1,31 @@
+// prints 4|0
+subject Counter {
+    var n: Int;
+    func Even(self, k: Int) -> Int {
+        if k == 0 {
+            return self.n;
+        }
+        return self.Odd(k - 1);
+    }
+    func Odd(self, k: Int) -> Int {
+        if k == 0 {
+            return 0;
+        }
+        return self.Even(k - 1);
+    }
+}
+func Main() -> Void {
+    let c: Counter = Counter(4);
+    var a: Int = 0;
+    var b: Int = 0;
+    parallel {
+        {
+            a = c.Even(4);
+        }
+        {
+            b = c.Odd(4);
+        }
+    }
+    Log(a);
+    Log(b);
+}

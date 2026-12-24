@@ -1,0 +1,7 @@
+// prints 5
+class C { let name: String; let n: Int; }
+func Main() -> Void {
+    let c: C = C("cc", 3); var a: Int = 0; var b: Int = 0;
+    parallel { { a = c.n; } { b = StringLength(c.name); } }
+    Log(a + b);
+}

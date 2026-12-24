@@ -1,0 +1,23 @@
+// prints 100|3
+func Main() -> Void {
+    var a: Int = 0;
+    var b: Int = 0;
+    parallel {
+        {
+            var xs: Array<Int> = [];
+            for i in 0..100 {
+                ArrayPush(xs, i);
+            }
+            a = ArrayLength(xs);
+        }
+        {
+            var ws: Array<String> = [];
+            for i in 0..50 {
+                ArrayPush(ws, Concat("w", ToString(i)));
+            }
+            b = StringLength(ws[49]);
+        }
+    }
+    Log(a);
+    Log(b);
+}

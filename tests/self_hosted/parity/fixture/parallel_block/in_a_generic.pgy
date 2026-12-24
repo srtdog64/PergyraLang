@@ -1,0 +1,18 @@
+// prints 3|3
+func Fan<T>(seed: T) -> Int {
+    var a: Int = 0;
+    var b: Int = 0;
+    parallel {
+        {
+            a = 1;
+        }
+        {
+            b = 2;
+        }
+    }
+    return a + b;
+}
+func Main() -> Void {
+    Log(Fan<Int>(0));
+    Log(Fan<String>("s"));
+}

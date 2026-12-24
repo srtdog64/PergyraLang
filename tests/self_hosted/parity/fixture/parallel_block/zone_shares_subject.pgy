@@ -1,0 +1,27 @@
+// unproduced zone_subject_embedding_copy
+subject Lamp {
+    var on: Bool;
+    var n: Int;
+    func Flip(self) -> Void {
+        self.on = !self.on;
+        self.n = self.n + 1;
+    }
+}
+zone Room {
+    subject slot lamp: Lamp authority lamp
+}
+func Main() -> Void {
+    let l: Lamp = Lamp(true, 3);
+    let r: Room = Room(l);
+    var k: Int = 0;
+    parallel {
+        {
+            l.Flip();
+        }
+        {
+            k = r.lamp.n;
+        }
+    }
+    Log(r.lamp.n);
+    Log(l.n);
+}

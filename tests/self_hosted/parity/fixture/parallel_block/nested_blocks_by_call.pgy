@@ -1,0 +1,31 @@
+// prints 8|16
+func Deep(n: Int) -> Int {
+    if n == 0 {
+        return 1;
+    }
+    var x: Int = 0;
+    var y: Int = 0;
+    parallel {
+        {
+            x = Deep(n - 1);
+        }
+        {
+            y = Deep(n - 1);
+        }
+    }
+    return x + y;
+}
+func Main() -> Void {
+    var a: Int = 0;
+    var b: Int = 0;
+    parallel {
+        {
+            a = Deep(3);
+        }
+        {
+            b = Deep(4);
+        }
+    }
+    Log(a);
+    Log(b);
+}

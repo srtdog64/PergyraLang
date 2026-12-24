@@ -1,0 +1,11 @@
+// prints 8
+func Main() -> Void {
+    let q: Channel<Int> = Channel(4); var a: Int = 0;
+    parallel {
+        q <- 1;
+        a = 5;
+        q <- 2;
+    }
+    let x: Int = <- q; let y: Int = <- q;
+    Log(x + y + a);
+}

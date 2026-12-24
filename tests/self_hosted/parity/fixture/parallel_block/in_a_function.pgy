@@ -1,0 +1,22 @@
+// prints 35|12
+func Work(n: Int, s: String, inout seen: Int) -> Int {
+    var a: Int = 0;
+    var b: Int = 0;
+    parallel {
+        {
+            a = n + 1;
+        }
+        {
+            b = StringLength(s) + n;
+        }
+        {
+            seen = n * 3;
+        }
+    }
+    return a * b;
+}
+func Main() -> Void {
+    var seen: Int = 0;
+    Log(Work(4, Concat("ab", "c"), seen));
+    Log(seen);
+}

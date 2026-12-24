@@ -1,0 +1,20 @@
+// unproduced statement_native_pipeline_only
+subject Box {
+    var n: Int;
+    func Run(self, k: Int) -> Int {
+        var a: Int = 0;
+        parallel {
+            {
+                self.n = k;
+            }
+            {
+                a = k * 2;
+            }
+        }
+        return self.n + a;
+    }
+}
+func Main() -> Void {
+    let b: Box = Box(1);
+    Log(b.Run(5));
+}

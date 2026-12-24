@@ -1,0 +1,6 @@
+// prints 14
+func Main() -> Void {
+    let five = 5; let s = "five"; var a: Int = 0; var b: Int = 0;
+    parallel { { a = five; } { b = StringLength(s) + five; } }
+    Log(a + b);
+}

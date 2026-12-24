@@ -1,0 +1,29 @@
+// prints 6|three
+func Main() -> Void {
+    var a: Int = 0;
+    var b: String = "";
+    let n: Int = 3;
+    parallel {
+        {
+            if n > 2 {
+                a = 1;
+            } else {
+                a = 2;
+            }
+            while true {
+                a = a + 1;
+                if a > 5 {
+                    break;
+                }
+            }
+        }
+        {
+            match n {
+                case 3: b = "three";
+                default: b = "other";
+            }
+        }
+    }
+    Log(a);
+    Log(b);
+}

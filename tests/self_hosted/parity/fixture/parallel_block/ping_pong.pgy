@@ -1,0 +1,29 @@
+// prints 39800|200
+func Main() -> Void {
+    let to: Channel<Int> = Channel(1);
+    let back: Channel<Int> = Channel(1);
+    var sum: Int = 0;
+    var seen: Int = 0;
+    parallel {
+        {
+            var i: Int = 0;
+            while i < 200 {
+                to <- i;
+                let r: Int = <- back;
+                sum = sum + r;
+                i = i + 1;
+            }
+        }
+        {
+            var j: Int = 0;
+            while j < 200 {
+                let v: Int = <- to;
+                seen = seen + 1;
+                back <- v * 2;
+                j = j + 1;
+            }
+        }
+    }
+    Log(sum);
+    Log(seen);
+}

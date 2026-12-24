@@ -1,0 +1,8 @@
+// prints ab++|7
+// leaves 7/2
+func Grow(inout s: String) -> Void { s = Concat(s, "+"); }
+func Main() -> Void {
+    var a: String = Concat("a", "b"); var n: Int = 0;
+    parallel { { Grow(a); Grow(a); } { n = 7; } }
+    Log(a); Log(n);
+}

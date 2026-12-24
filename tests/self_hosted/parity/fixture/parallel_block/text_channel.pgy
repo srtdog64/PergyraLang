@@ -1,0 +1,23 @@
+// prints 110|item0item1item2item3item4item5item6item7item8item9item10item11item12item13item14item15item16item17item18item19
+// leaves 1325/22
+func Main() -> Void {
+    let q: Channel<String> = Channel(2);
+    var total: Int = 0;
+    var all: String = "";
+    parallel {
+        {
+            for i in 0..20 {
+                q <- Concat("item", ToString(i));
+            }
+        }
+        {
+            for i in 0..20 {
+                let s: String = <- q;
+                total = total + StringLength(s);
+                all = Concat(all, s);
+            }
+        }
+    }
+    Log(total);
+    Log(all);
+}

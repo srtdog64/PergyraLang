@@ -1,0 +1,23 @@
+// prints 15|15
+subject Box {
+    var n: Int;
+    func Run(self, k: Int) -> Int {
+        var a: Int = 0;
+        var b: Int = 0;
+        parallel {
+            {
+                a = k;
+            }
+            {
+                b = k * 2;
+            }
+        }
+        self.n = a + b;
+        return self.n;
+    }
+}
+func Main() -> Void {
+    let b: Box = Box(1);
+    Log(b.Run(5));
+    Log(b.n);
+}

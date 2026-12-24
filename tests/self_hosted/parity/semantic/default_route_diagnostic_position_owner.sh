@@ -295,18 +295,15 @@ done
 # Statement forms native compiles and runs that the default route does not
 # lower yet (native_pipeline_only_statement_owner.pgy). Semantic admission
 # refuses the first one at its own position; before, the MIR producer failed
-# with `AST node is outside bounded MIR producer` and no code, and a let in a
-# parallel body was refused as local_binding_invalid with `Span: none`. A form
-# that the default route lowers leaves this list and joins the sweep.
+# with `AST node is outside bounded MIR producer` and no code. A form that the
+# default route lowers leaves this list and joins the sweep.
 # name|expected line|required text. A fixture row reads native_only_NAME.pgy;
 # a `case:NAME` row reads tests/cases/backend_compare/NAME/main.pgy.
 NATIVE_ONLY_STATEMENT_CODE="statement_native_pipeline_only"
 NATIVE_ONLY_STATEMENT_CASES=(
-    "parallel_block|3|- surface: parallel block"
-    "parallel_let|3|- surface: parallel block"
-    "nested_parallel|3|- surface: parallel block"
     "parallel_join_stmt|3|- surface: parallel block"
-    "case:llvm_dynamic_scope_capture|264|- surface: parallel block"
+    "parallel_enum_write|6|- surface: parallel block"
+    "parallel_inferred_let|3|- surface: parallel block"
 )
 for row in "${NATIVE_ONLY_STATEMENT_CASES[@]}"; do
     IFS='|' read -r name line extra <<<"$row"
@@ -329,7 +326,7 @@ done
 # manifest and DIR lower none, so for these programs the default route prints
 # what native prints (public_capability_manifest_installed_self_host_owner.sh
 # holds the manifest rows too).
-for name in parallel_block nested_parallel; do
+for name in parallel_inferred_let; do
     for mode in --capability-manifest --dir; do
         tag="inspect-$name${mode#--}"
         (cd "$ROOT_DIR" && env -u PGY_NATIVE_PIPELINE PGY_SELF_DRIVER_BIN="$DRIVER" \

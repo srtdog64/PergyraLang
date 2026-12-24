@@ -1,0 +1,7 @@
+// unproduced statement_native_pipeline_only
+enum K { One, Two }
+func Main() -> Void {
+    var k: K = K.One; var b: Int = 0;
+    parallel { { k = K.Two; } { b = 2; } }
+    match k { case One: Log(1); case Two: Log(2); } Log(b);
+}

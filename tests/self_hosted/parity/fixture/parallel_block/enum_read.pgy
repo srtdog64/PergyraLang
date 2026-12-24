@@ -1,0 +1,22 @@
+// prints 1|2
+enum K { One, Two }
+func Main() -> Void {
+    let k: K = K.Two;
+    var a: Int = 0;
+    var b: Int = 0;
+    parallel {
+        {
+            if k == K.Two {
+                a = 1;
+            }
+        }
+        {
+            match k {
+                case One: b = 1;
+                case Two: b = 2;
+            }
+        }
+    }
+    Log(a);
+    Log(b);
+}

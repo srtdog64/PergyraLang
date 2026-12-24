@@ -1,0 +1,11 @@
+// unproduced statement_native_pipeline_only
+subject Bag {
+    var rows: Array<Int>;
+    var n: Int;
+    func Size(self) -> Int { return ArrayLength(self.rows); }
+}
+func Main() -> Void {
+    let b: Bag = Bag([1, 2], 1); var j: Int = 0; var k: Int = 0;
+    parallel { { j = ArrayLength(b.rows); } { k = b.n; } }
+    Log(j); Log(k);
+}

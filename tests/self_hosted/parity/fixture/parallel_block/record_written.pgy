@@ -1,0 +1,7 @@
+// prints 10
+struct P { name: String; n: Int; }
+func Main() -> Void {
+    var p: P = P("a", 4); var b: Int = 0;
+    parallel { { p.n = 9; } { b = 1; } }
+    Log(p.n + b);
+}

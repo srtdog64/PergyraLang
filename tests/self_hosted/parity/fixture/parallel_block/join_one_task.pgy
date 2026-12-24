@@ -1,0 +1,13 @@
+// unproduced statement_native_pipeline_only
+func Main() -> Void {
+    var n: Int = 0;
+    parallel {
+        {
+            n = 2;
+        }
+    }
+    parallel (i in 0..2) join with all {
+        Log(7);
+    }
+    Log(n);
+}

@@ -1,0 +1,8 @@
+// prints pq!|2|pq
+// leaves 7/2
+struct P { name: String; n: Int; }
+func Main() -> Void {
+    var p: P = P(Concat("p", "q"), 4); var t: String = p.name; var b: Int = 0;
+    parallel { { t = Concat(t, "!"); } { b = StringLength(p.name); } }
+    Log(t); Log(b); Log(p.name);
+}

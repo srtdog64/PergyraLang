@@ -1,0 +1,30 @@
+// prints 654321
+func Main() -> Void {
+    var a: Int = 0;
+    var b: Int = 0;
+    var c: Int = 0;
+    var d: Int = 0;
+    var e: Int = 0;
+    var f: Int = 0;
+    parallel {
+        {
+            a = 1;
+        }
+        {
+            b = 2;
+        }
+        {
+            c = 3;
+        }
+        {
+            d = 4;
+        }
+        {
+            e = 5;
+        }
+        {
+            f = 6;
+        }
+    }
+    Log(a + b * 10 + c * 100 + d * 1000 + e * 10000 + f * 100000);
+}

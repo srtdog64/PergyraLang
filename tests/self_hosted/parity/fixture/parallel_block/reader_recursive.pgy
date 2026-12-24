@@ -1,0 +1,25 @@
+// prints 7|4
+subject Counter {
+    var n: Int;
+    func Down(self, k: Int) -> Int {
+        if k == 0 {
+            return self.n;
+        }
+        return self.Down(k - 1) + 1;
+    }
+}
+func Main() -> Void {
+    let c: Counter = Counter(4);
+    var a: Int = 0;
+    var b: Int = 0;
+    parallel {
+        {
+            a = c.Down(3);
+        }
+        {
+            b = c.n;
+        }
+    }
+    Log(a);
+    Log(b);
+}

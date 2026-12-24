@@ -1,0 +1,31 @@
+// prints 499500|1000
+subject Counter {
+    var n: Int;
+    func Add(self, k: Int) -> Void {
+        self.n = self.n + k;
+    }
+    func Get(self) -> Int {
+        return self.n;
+    }
+    func Twice(self) -> Int {
+        return self.Get() * 2;
+    }
+}
+func Main() -> Void {
+    let c: Counter = Counter(0);
+    let d: Counter = Counter(0);
+    parallel {
+        {
+            for i in 0..1000 {
+                c.Add(i);
+            }
+        }
+        {
+            for j in 0..1000 {
+                d.Add(1);
+            }
+        }
+    }
+    Log(c.n);
+    Log(d.n);
+}

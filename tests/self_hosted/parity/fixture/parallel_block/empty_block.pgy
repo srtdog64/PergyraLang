@@ -1,0 +1,6 @@
+// prints 1
+func Main() -> Void {
+    var a: Int = 1;
+    parallel { }
+    Log(a);
+}

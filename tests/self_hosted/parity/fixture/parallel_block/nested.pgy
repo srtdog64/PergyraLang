@@ -1,0 +1,6 @@
+// unproduced statement_native_pipeline_only
+func Main() -> Void {
+    var a: Int = 0; var b: Int = 0; var c: Int = 0;
+    parallel { { parallel { { a = 1; } { b = 2; } } } { c = 3; } }
+    Log(a + b + c);
+}

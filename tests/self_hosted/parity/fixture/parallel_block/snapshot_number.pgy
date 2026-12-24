@@ -1,0 +1,18 @@
+// prints 42|2
+func Main() -> Void {
+    let ch: Channel<Int> = Channel(1);
+    var x: Int = 1;
+    var seen: Int = 0;
+    parallel {
+        {
+            x = x + 41;
+            ch <- 1;
+        }
+        {
+            let go: Int = <- ch;
+            seen = x + go;
+        }
+    }
+    Log(x);
+    Log(seen);
+}

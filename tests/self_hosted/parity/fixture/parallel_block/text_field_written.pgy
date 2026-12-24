@@ -1,0 +1,26 @@
+// prints abcd|2|6
+// leaves 12/3
+subject Page {
+    var title: String;
+    var n: Int;
+    func Rename(self, t: String) -> Void {
+        self.title = Concat(self.title, t);
+    }
+}
+func Main() -> Void {
+    let p: Page = Page(Concat("a", "b"), 1);
+    var k: Int = 0;
+    parallel {
+        {
+            p.Rename("c");
+            p.Rename("d");
+            p.n = 2;
+        }
+        {
+            k = 6;
+        }
+    }
+    Log(p.title);
+    Log(p.n);
+    Log(k);
+}

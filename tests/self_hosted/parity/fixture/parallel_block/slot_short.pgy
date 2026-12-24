@@ -1,0 +1,6 @@
+// prints 30
+func Main() -> Void {
+    let a: Slot<Int> = 1; let b: Slot<Int> = 2;
+    parallel { { a = 10; } { b = 20; } }
+    Log(a + b);
+}

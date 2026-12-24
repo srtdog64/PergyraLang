@@ -1,0 +1,6 @@
+// unproduced statement_native_pipeline_only
+func Main() -> Void {
+    var xs: Array<Int> = [1, 2, 3]; var a: Int = 0;
+    parallel { { ArraySet(xs, 0, 9); } { a = 2; } }
+    Log(xs[0] + a);
+}

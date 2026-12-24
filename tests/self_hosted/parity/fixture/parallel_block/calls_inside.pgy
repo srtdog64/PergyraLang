@@ -1,0 +1,10 @@
+// prints 8|2|w3
+// leaves 3/1
+func Twice(n: Int) -> Int { return n * 2; }
+func Bump(inout n: Int) -> Void { n = n + 1; }
+func Word(n: Int) -> String { return Concat("w", ToString(n)); }
+func Main() -> Void {
+    var a: Int = 0; var b: Int = 1; var t: String = "";
+    parallel { { a = Twice(4); Bump(b); } { t = Word(3); } }
+    Log(a); Log(b); Log(t);
+}
