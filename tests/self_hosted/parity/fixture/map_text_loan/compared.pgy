@@ -1,0 +1,13 @@
+// prints yes
+func Word() -> String {
+    var m: HashMap<String, String> = MapNew();
+    MapSet(m, "k", Concat("o", "ne"));
+    if MapGet(m, "k") == "one" {
+        return "yes";
+    }
+    return "no";
+}
+
+func Main() -> Void {
+    Log(Word());
+}

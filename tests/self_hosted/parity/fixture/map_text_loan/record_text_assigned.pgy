@@ -1,0 +1,18 @@
+// unproduced borrow_boundary_escape
+struct Note {
+    text: String;
+    n: Int;
+}
+
+func Word() -> String {
+    var m: HashMap<String, String> = MapNew();
+    MapSet(m, "k", Concat("o", "ne"));
+    var r: Note = Note("a", 1);
+    r.text = MapGet(m, "k");
+    Log(r.text);
+    return "end";
+}
+
+func Main() -> Void {
+    Log(Word());
+}

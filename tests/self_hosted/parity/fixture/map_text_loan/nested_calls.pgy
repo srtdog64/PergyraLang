@@ -1,0 +1,15 @@
+// prints one
+// leaves 278/5
+func Id(text: String) -> String {
+    return text;
+}
+
+func Word() -> String {
+    var m: HashMap<String, String> = MapNew();
+    MapSet(m, "k", Concat("o", "ne"));
+    return Id(Id(MapGet(m, "k")));
+}
+
+func Main() -> Void {
+    Log(Word());
+}

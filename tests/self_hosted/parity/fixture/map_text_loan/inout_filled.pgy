@@ -1,0 +1,15 @@
+// prints one
+// leaves 278/5
+func Fill(inout m: HashMap<String, String>) -> Void {
+    MapSet(m, "k", Concat("o", "ne"));
+}
+
+func Word() -> String {
+    var m: HashMap<String, String> = MapNew();
+    Fill(m);
+    return MapGet(m, "k");
+}
+
+func Main() -> Void {
+    Log(Word());
+}

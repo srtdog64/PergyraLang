@@ -1,0 +1,16 @@
+// prints one|end
+func Look(ref l: HashMap<String, String>) -> String {
+    return MapGet(l, "k");
+}
+
+func Word() -> String {
+    var l: HashMap<String, String> = MapNew();
+    MapSet(l, "k", Concat("o", "ne"));
+    let t: String = Look(l);
+    Log(t);
+    return "end";
+}
+
+func Main() -> Void {
+    Log(Word());
+}

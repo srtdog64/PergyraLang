@@ -1,0 +1,13 @@
+// prints one
+func Word() -> Array<String> {
+    var m: HashMap<String, String> = MapNew();
+    MapSet(m, "k", Concat("o", "ne"));
+    var out: Array<String> = [];
+    ArrayPushOwnedString(out, MapGet(m, "k"));
+    return out;
+}
+
+func Main() -> Void {
+    let w: Array<String> = Word();
+    Log(w[0]);
+}

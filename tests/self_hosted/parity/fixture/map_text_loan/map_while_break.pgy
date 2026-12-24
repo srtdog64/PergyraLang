@@ -1,0 +1,19 @@
+// prints o3
+// leaves 1108/20
+func Word() -> String {
+    var i: Int = 0;
+    while true {
+        var m: HashMap<String, String> = MapNew();
+        MapSet(m, "k", Concat("o", ToString(i)));
+        if i > 2 {
+            let t: String = MapGet(m, "k");
+            return t;
+        }
+        i = i + 1;
+    }
+    return "none";
+}
+
+func Main() -> Void {
+    Log(Word());
+}

@@ -56,6 +56,27 @@ func DirectMirOwnedHeldPassRepeats(ref plan: DirectMirScalarCfgGraphPlan, inout 
     return false;
 }
 
+// Whether every path from the routine's entry to `block` enters `home`. A
+// place declared there is declared anew after each entry of `home`, before
+// anything reads it.
+func DirectMirOwnedHeldDeclaredBelow(ref plan: DirectMirScalarCfgGraphPlan, inout walks: DirectMirOwnedHeldWalks,
+    home: Int, block: Int) -> Bool {
+    var routine: Int = 0;
+    while home >= plan.routines.block_starts[routine] + plan.routines.block_counts[routine] { routine = routine + 1; }
+    walks.walk = walks.walk + 1;
+    var pending: Array<Int> = [plan.routines.block_starts[routine]];
+    var row: Int = 0;
+    while row < ArrayLength(pending) {
+        let next: Int = pending[row];
+        row = row + 1;
+        if next == block { return false; }
+        if next < 0 || next == home || walks.seen_blocks[next] == walks.walk { continue; }
+        ArraySet(walks.seen_blocks, next, walks.walk);
+        ArrayPush(pending, plan.block_succ_true[next]); ArrayPush(pending, plan.block_succ_false[next]);
+    }
+    return true;
+}
+
 // Every node whose storage a sink may name.
 func DirectMirOwnedHeldReach(ref holders: DirectMirOwnedHolders, ref cuts: Array<Bool>, sink: Int, inout held: Array<Bool>) -> Void {
     var pending: Array<Int> = [sink];
@@ -119,8 +140,11 @@ func DirectMirOwnedHeldAcrossPass(ref plan: DirectMirScalarCfgGraphPlan, ref hol
         if node != local_row {
             if node >= ArrayLength(plan.local_types) { return true; }
             // A match arm binds its payload anew each time it is entered.
-            if holders.births[node] >= 0 && DirectMirOwnedHeldPassRepeats(
-                    plan, walks, home, walks.operation_blocks[holders.births[node]]) { return true; }
+            if holders.births[node] >= 0 {
+                let born: Int = walks.operation_blocks[holders.births[node]];
+                if DirectMirOwnedHeldPassRepeats(plan, walks, home, born) &&
+                    !DirectMirOwnedHeldDeclaredBelow(plan, walks, home, born) { return true; }
+            }
         }
         var edge: Int = holders.firsts_out[node];
         while edge >= 0 {

@@ -1,0 +1,21 @@
+// prints ab|ab
+// leaves 7/2
+struct Note {
+    text: String;
+    ids: Array<Int>;
+}
+
+func First(ref a: Note) -> String {
+    return a.text;
+}
+
+func Word() -> String {
+    let a: Note = Note(Concat("a", "b"), [1]);
+    let t: String = First(a);
+    Log(t);
+    return t;
+}
+
+func Main() -> Void {
+    Log(Word());
+}

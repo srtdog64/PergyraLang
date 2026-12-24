@@ -1,0 +1,15 @@
+// prints ab
+// leaves 131/2
+func Word() -> String {
+    var a: List<String> = ListNew();
+    ListPush(a, Concat("a", "b"));
+    let t: String = ListGet(a, 0);
+    if t == "x" {
+        return "x";
+    }
+    return t;
+}
+
+func Main() -> Void {
+    Log(Word());
+}

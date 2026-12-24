@@ -1,0 +1,18 @@
+// prints one
+// leaves 278/5
+func Pick(text: String, n: Int) -> String {
+    if n > 0 {
+        return text;
+    }
+    return "none";
+}
+
+func Word() -> String {
+    var m: HashMap<String, String> = MapNew();
+    MapSet(m, "k", Concat("o", "ne"));
+    return Pick(MapGet(m, "k"), 1);
+}
+
+func Main() -> Void {
+    Log(Word());
+}

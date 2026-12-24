@@ -1,0 +1,18 @@
+// prints one
+// leaves 4/1
+func Pick(text: String, n: Int) -> String {
+    if n > 0 {
+        return text;
+    }
+    return "none";
+}
+
+func Word() -> String {
+    var l: List<String> = ListNew();
+    ListPush(l, Concat("o", "ne"));
+    return Pick(ListGet(l, 0), 1);
+}
+
+func Main() -> Void {
+    Log(Word());
+}

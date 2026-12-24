@@ -1,0 +1,12 @@
+// prints v1
+// leaves 279/5
+func Word() -> String {
+    let key: String = Concat("k", "ey");
+    var m: HashMap<String, String> = MapNew();
+    MapSet(m, key, Concat("v", "1"));
+    return MapGet(m, key);
+}
+
+func Main() -> Void {
+    Log(Word());
+}

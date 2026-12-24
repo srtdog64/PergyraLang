@@ -1,0 +1,16 @@
+// prints 8|end
+func Word() -> String {
+    var total: Int = 0;
+    for i in 0..4 {
+        var m: HashMap<String, String> = MapNew();
+        MapSet(m, "k", Concat("o", ToString(i)));
+        let t: String = MapGet(m, "k");
+        total = total + StringLength(t);
+    }
+    Log(total);
+    return "end";
+}
+
+func Main() -> Void {
+    Log(Word());
+}

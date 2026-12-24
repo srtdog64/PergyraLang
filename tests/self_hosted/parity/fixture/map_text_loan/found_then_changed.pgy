@@ -1,0 +1,12 @@
+// unproduced borrow_boundary_escape
+func Find(ref m: HashMap<String, String>, key: String) -> String {
+    return MapGet(m, key);
+}
+
+func Main() -> Void {
+    var m: HashMap<String, String> = MapNew();
+    MapSet(m, "k", Concat("o", "ne"));
+    let t: String = Find(m, "k");
+    MapSet(m, "k", "two");
+    Log(t);
+}

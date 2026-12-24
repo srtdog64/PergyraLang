@@ -1,0 +1,19 @@
+// prints one|end
+func Pick(text: String, n: Int) -> String {
+    if n > 0 {
+        return text;
+    }
+    return "none";
+}
+
+func Word() -> String {
+    var m: HashMap<String, String> = MapNew();
+    MapSet(m, "k", Concat("o", "ne"));
+    let t: String = Pick(MapGet(m, "k"), 1);
+    Log(t);
+    return "end";
+}
+
+func Main() -> Void {
+    Log(Word());
+}

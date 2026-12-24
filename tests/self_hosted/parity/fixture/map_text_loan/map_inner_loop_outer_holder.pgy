@@ -1,0 +1,20 @@
+// prints o1|o1|o1|o1|o1|end
+// leaves 2770/50
+func Word() -> String {
+    for i in 0..5 {
+        var held: String = "h";
+        for j in 0..2 {
+            var m: HashMap<String, String> = MapNew();
+            MapSet(m, "k", Concat("o", ToString(j)));
+            if j > 0 {
+                held = MapGet(m, "k");
+            }
+        }
+        Log(held);
+    }
+    return "end";
+}
+
+func Main() -> Void {
+    Log(Word());
+}

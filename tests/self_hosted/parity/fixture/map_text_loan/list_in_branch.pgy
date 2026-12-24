@@ -1,0 +1,17 @@
+// prints o2|o3|o4|end
+// leaves 655/10
+func Word() -> String {
+    for i in 0..5 {
+        var a: List<String> = ListNew();
+        ListPush(a, Concat("o", ToString(i)));
+        if i > 1 {
+            let t: String = ListGet(a, 0);
+            Log(t);
+        }
+    }
+    return "end";
+}
+
+func Main() -> Void {
+    Log(Word());
+}

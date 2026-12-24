@@ -1,0 +1,17 @@
+// prints one
+// leaves 278/5
+struct Tally {
+    words: HashMap<String, String>;
+    n: Int;
+}
+
+func Word() -> String {
+    var m: HashMap<String, String> = MapNew();
+    MapSet(m, "k", Concat("o", "ne"));
+    let t: Tally = Tally(m, 1);
+    return MapGet(t.words, "k");
+}
+
+func Main() -> Void {
+    Log(Word());
+}

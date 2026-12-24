@@ -1,0 +1,19 @@
+// prints o0!|o1!|o2!|o3|o4|end
+func Word() -> String {
+    for i in 0..5 {
+        var m: HashMap<String, String> = MapNew();
+        MapSet(m, "k", Concat("o", ToString(i)));
+        if i > 2 {
+            let t: String = MapGet(m, "k");
+            Log(t);
+        } else {
+            let u: String = MapGet(m, "k");
+            Log(Concat(u, "!"));
+        }
+    }
+    return "end";
+}
+
+func Main() -> Void {
+    Log(Word());
+}

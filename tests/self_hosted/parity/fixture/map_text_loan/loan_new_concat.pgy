@@ -1,0 +1,10 @@
+// prints onex
+func Word() -> String {
+    var m: HashMap<String, String> = MapNew();
+    MapSet(m, "k", Concat("o", "ne"));
+    return Concat(MapGet(m, "k"), "x");
+}
+
+func Main() -> Void {
+    Log(Word());
+}

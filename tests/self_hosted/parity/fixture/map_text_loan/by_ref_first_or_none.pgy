@@ -1,0 +1,16 @@
+// prints one||one
+func Find(ref m: HashMap<String, String>, key: String) -> String {
+    if !MapHas(m, key) {
+        return "";
+    }
+    return MapGet(m, key);
+}
+
+func Main() -> Void {
+    var m: HashMap<String, String> = MapNew();
+    MapSet(m, "k", Concat("o", "ne"));
+    Log(Find(m, "k"));
+    Log(Find(m, Concat("z", "z")));
+    let t: String = Find(m, "k");
+    Log(t);
+}

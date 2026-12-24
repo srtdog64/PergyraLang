@@ -1,0 +1,16 @@
+// prints o1
+// leaves 554/10
+func Word() -> String {
+    for i in 0..3 {
+        var m: HashMap<String, String> = MapNew();
+        MapSet(m, "k", Concat("o", ToString(i)));
+        if i == 1 {
+            return MapGet(m, "k");
+        }
+    }
+    return "end";
+}
+
+func Main() -> Void {
+    Log(Word());
+}

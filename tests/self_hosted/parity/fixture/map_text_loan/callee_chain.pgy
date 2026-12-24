@@ -1,0 +1,21 @@
+// prints one
+// leaves 278/5
+func Look(ref l: HashMap<String, String>) -> String {
+    return MapGet(l, "k");
+}
+
+func Id(text: String) -> String {
+    return text;
+}
+
+func Word() -> String {
+    var l: HashMap<String, String> = MapNew();
+    MapSet(l, "k", Concat("o", "ne"));
+    let t: String = Look(l);
+    let u: String = Id(t);
+    return u;
+}
+
+func Main() -> Void {
+    Log(Word());
+}

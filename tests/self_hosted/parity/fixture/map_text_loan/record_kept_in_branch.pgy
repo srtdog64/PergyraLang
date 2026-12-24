@@ -1,0 +1,21 @@
+// prints o2
+// leaves 79/6
+struct Note {
+    text: String;
+    n: Int;
+}
+
+func Word() -> String {
+    var out: Array<Note> = [];
+    for i in 0..5 {
+        let r: Note = Note(Concat("o", ToString(i)), i);
+        if i > 1 {
+            ArrayPush(out, r);
+        }
+    }
+    return out[0].text;
+}
+
+func Main() -> Void {
+    Log(Word());
+}

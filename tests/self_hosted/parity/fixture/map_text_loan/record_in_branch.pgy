@@ -1,0 +1,21 @@
+// prints o2|o3|o4|end
+// leaves 15/5
+struct Note {
+    text: String;
+    n: Int;
+}
+
+func Word() -> String {
+    for i in 0..5 {
+        let r: Note = Note(Concat("o", ToString(i)), i);
+        if i > 1 {
+            let t: String = r.text;
+            Log(t);
+        }
+    }
+    return "end";
+}
+
+func Main() -> Void {
+    Log(Word());
+}

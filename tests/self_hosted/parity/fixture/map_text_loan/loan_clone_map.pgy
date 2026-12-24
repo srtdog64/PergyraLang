@@ -1,0 +1,12 @@
+// prints one
+// leaves 278/5
+func Word() -> String {
+    var m: HashMap<String, String> = MapNew();
+    MapSet(m, "k", Concat("o", "ne"));
+    let c: HashMap<String, String> = Clone(m);
+    return MapGet(c, "k");
+}
+
+func Main() -> Void {
+    Log(Word());
+}

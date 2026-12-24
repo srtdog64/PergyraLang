@@ -1,0 +1,14 @@
+// prints one
+// leaves 278/5
+func Word() -> String {
+    var m: HashMap<String, String> = MapNew();
+    MapSet(m, "k", Concat("o", "ne"));
+    if MapHas(m, "k") {
+        return MapGet(m, "k");
+    }
+    return "none";
+}
+
+func Main() -> Void {
+    Log(Word());
+}

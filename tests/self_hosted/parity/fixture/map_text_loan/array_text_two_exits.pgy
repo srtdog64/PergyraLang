@@ -1,0 +1,14 @@
+// prints ab
+// leaves 35/2
+func Word() -> String {
+    let a: Array<String> = [Concat("a", "b")];
+    let t: String = a[0];
+    if t == "x" {
+        return "x";
+    }
+    return t;
+}
+
+func Main() -> Void {
+    Log(Word());
+}

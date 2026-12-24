@@ -1,0 +1,12 @@
+// prints v|key
+func Word() -> String {
+    let key: String = Concat("k", "ey");
+    var m: HashMap<String, String> = MapNew();
+    MapSet(m, key, "v");
+    Log(MapGet(m, key));
+    return key;
+}
+
+func Main() -> Void {
+    Log(Word());
+}

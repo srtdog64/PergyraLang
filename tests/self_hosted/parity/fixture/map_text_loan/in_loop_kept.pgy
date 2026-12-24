@@ -1,0 +1,18 @@
+// prints o0|end
+// leaves 831/15
+func Word() -> String {
+    var last: String = "none";
+    for i in 0..3 {
+        var m: HashMap<String, String> = MapNew();
+        MapSet(m, "k", Concat("o", ToString(i)));
+        if i == 0 {
+            last = MapGet(m, "k");
+        }
+    }
+    Log(last);
+    return "end";
+}
+
+func Main() -> Void {
+    Log(Word());
+}

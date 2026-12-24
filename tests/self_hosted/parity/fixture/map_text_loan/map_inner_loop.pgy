@@ -1,0 +1,16 @@
+// prints o0|o0|o1|o1|o2|o2|o3|o3|o4|o4|end
+func Word() -> String {
+    for i in 0..5 {
+        var m: HashMap<String, String> = MapNew();
+        MapSet(m, "k", Concat("o", ToString(i)));
+        for j in 0..2 {
+            let t: String = MapGet(m, "k");
+            Log(t);
+        }
+    }
+    return "end";
+}
+
+func Main() -> Void {
+    Log(Word());
+}

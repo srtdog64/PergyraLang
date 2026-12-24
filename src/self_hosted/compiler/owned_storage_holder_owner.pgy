@@ -137,14 +137,15 @@ func DirectMirOwnedHolderLeaves(ref plan: DirectMirScalarCfgGraphPlan, ref holde
             ArrayPush(callees, last);
             continue;
         }
-        if DirectMirOwnedHolderFreshNode(kind) { continue; }
+        if DirectMirOwnedHolderFreshNode(kind) && kind != DirectMirScalarProgramExprMapGet() { continue; }
         let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
         if !operands.valid { Die("owned storage holder operand identity is invalid"); }
         var ordinal: Int = 0;
         while ordinal < operands.count {
             let child: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, ordinal);
             var via: Int = last;
-            var hands_on: Bool = true;
+            // A text read out of a map is the map's own, never the key's.
+            var hands_on: Bool = kind != DirectMirScalarProgramExprMapGet() || ordinal == 0;
             if kind == DirectMirScalarProgramExprDirectCall() {
                 let callee: Int = plan.program.expressions.node_callable_rows[node];
                 let carriage: String = DirectMirOwnedHolderCarriage(plan, node, child, ordinal, routine, graph, preserving);
@@ -335,6 +336,23 @@ func DirectMirOwnedHoldersFromPlan(ref plan: DirectMirScalarCfgGraphPlan, ref gr
             node = node + 1;
         }
         graph = graph + 1;
+    }
+    // A String local an exit returns as it is names what it was made from,
+    // and that storage leaves with it. A record whose field leaves keeps the
+    // rest (owned_moved_field_exit_owner.pgy).
+    var block: Int = 0;
+    while block < ArrayLength(plan.program.block_return_expression_rows) {
+        let returned: Int = plan.program.block_return_expression_rows[block];
+        if returned >= 0 && returned_strings[returned] >= 0 &&
+            plan.local_types[returned_strings[returned]] == CompilerAbiLayoutStringTypeName() {
+            var edge: Int = holders.firsts_in[returned_strings[returned]];
+            while edge >= 0 {
+                DirectMirOwnedHolderLink(holders, holders.sources[edge], DirectMirOwnedHolderReturn(plan),
+                    holders.callees[edge], false, block);
+                edge = holders.nexts_in[edge];
+            }
+        }
+        block = block + 1;
     }
     DirectMirOwnedHoldersSettleWrites(holders);
     return holders;

@@ -1,0 +1,16 @@
+// prints one|two
+func Look(m: HashMap<String, String>) -> String {
+    return MapGet(m, "k");
+}
+
+func Word() -> String {
+    return "x";
+}
+
+func Main() -> Void {
+    var m: HashMap<String, String> = MapNew();
+    MapSet(m, "k", Concat("o", "ne"));
+    Log(Look(m));
+    MapSet(m, "k", "two");
+    Log(Look(m));
+}

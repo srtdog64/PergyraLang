@@ -1,0 +1,10 @@
+// prints 7
+func Word() -> Int {
+    var m: HashMap<String, Int> = MapNew();
+    MapSet(m, "k", 7);
+    return MapGet(m, "k");
+}
+
+func Main() -> Void {
+    Log(Word());
+}

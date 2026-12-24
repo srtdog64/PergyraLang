@@ -1,0 +1,14 @@
+// prints two|one
+// leaves 278/5
+func Word() -> String {
+    var m: HashMap<String, String> = MapNew();
+    MapSet(m, "k", Concat("o", "ne"));
+    var n: HashMap<String, String> = MapNew();
+    MapSet(n, "k", Concat("t", "wo"));
+    Log(MapGet(n, "k"));
+    return MapGet(m, "k");
+}
+
+func Main() -> Void {
+    Log(Word());
+}

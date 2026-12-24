@@ -1,0 +1,18 @@
+// prints one
+// leaves 278/5
+struct Holder {
+    words: HashMap<String, String>;
+    n: Int;
+}
+
+func Word() -> String {
+    var m: HashMap<String, String> = MapNew();
+    MapSet(m, "k", Concat("o", "ne"));
+    let h: Holder = Holder(m, 1);
+    let t: String = MapGet(h.words, "k");
+    return t;
+}
+
+func Main() -> Void {
+    Log(Word());
+}

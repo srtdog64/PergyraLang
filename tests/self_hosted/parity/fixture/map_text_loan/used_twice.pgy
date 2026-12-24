@@ -1,0 +1,13 @@
+// prints one|one|oneone
+func Word() -> String {
+    var m: HashMap<String, String> = MapNew();
+    MapSet(m, "k", Concat("o", "ne"));
+    Log(MapGet(m, "k"));
+    let t: String = MapGet(m, "k");
+    Log(t);
+    return Concat(t, t);
+}
+
+func Main() -> Void {
+    Log(Word());
+}
