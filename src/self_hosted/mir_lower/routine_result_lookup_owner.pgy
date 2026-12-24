@@ -1,0 +1,81 @@
+// One routine-owned result/block lookup. The original linear lookup is
+// retained as the independent reference for malformed-fact differential tests.
+import "routine_result_definition_fact_owner.pgy";
+
+struct MirRoutineResultLookup {
+    let shape_ready: Bool;
+    let block_ranges_ready: Bool;
+    let rows: HashMap<String, Int>;
+    let blocks: Array<Int>;
+}
+
+func MirRoutineResultLookupBuild(ref index: MirRoutineFactIndex, only_phi: Bool) -> MirRoutineResultLookup {
+    var rows: HashMap<String, Int> = MapNew();
+    var blocks: Array<Int> = [];
+    let count: Int = ArrayLength(index.block_starts);
+    if !index.valid || count != ArrayLength(index.block_instruction_starts) ||
+        count != ArrayLength(index.block_instruction_counts) ||
+        !MirRoutineInstructionFactBundleReady(index.instruction_facts, count) {
+        return MirRoutineResultLookup(false, false, rows, blocks);
+    }
+    if only_phi {
+        var has_phi: Bool = false; var b: Int = 0;
+        while b < count {
+            if index.instruction_facts.block_phi_prefix_counts[b] > 0 { has_phi = true; break; }
+            b = b + 1;
+        }
+        if !has_phi { return MirRoutineResultLookup(false, false, rows, blocks); }
+    }
+    let n: Int = ArrayLength(index.instruction_facts.results);
+    var row: Int = 0;
+    while row < n {
+        let name: String = index.instruction_facts.results[row];
+        if name != "" {
+            if MapHas(rows, name) { MapSet(rows, name, -2); }
+            else { MapSet(rows, name, row); }
+        }
+        ArrayPush(blocks, -1);
+        row = row + 1;
+    }
+    var ready: Bool = true; var block: Int = 0;
+    while block < count {
+        let start: Int = index.block_instruction_starts[block];
+        let size: Int = index.block_instruction_counts[block];
+        let end: Int = start + size;
+        // Match the old lookup's range contract, including its per-row
+        // overlap/gap behavior. A malformed range anywhere invalidates a
+        // unique name lookup, but not a missing/duplicate name result.
+        if start < 0 || size < 0 || end > n { ready = false; }
+        else {
+            row = start;
+            while row < end {
+                if blocks[row] == -1 { blocks[row] = block; }
+                else { blocks[row] = -2; }
+                row = row + 1;
+            }
+        }
+        block = block + 1;
+    }
+    return MirRoutineResultLookup(true, ready, rows, blocks);
+}
+
+func MirRoutineResultLookupAt(ref index: MirRoutineFactIndex, ref lookup: MirRoutineResultLookup,
+    wanted: String) -> MirRoutineResultDefinitionFact {
+    if wanted == "" || !lookup.shape_ready { return MirRoutineResultDefinitionFactMissing(false, false); }
+    if !MapHas(lookup.rows, wanted) { return MirRoutineResultDefinitionFactMissing(true, false); }
+    let row: Int = MapGet(lookup.rows, wanted);
+    if row == -2 { return MirRoutineResultDefinitionFactMissing(true, true); }
+    if !lookup.block_ranges_ready || row < 0 || row >= ArrayLength(lookup.blocks) ||
+        row >= ArrayLength(index.instruction_facts.results) ||
+        index.instruction_facts.results[row] != wanted {
+        return MirRoutineResultDefinitionFactMissing(false, true);
+    }
+    let block: Int = lookup.blocks[row];
+    let global_row: Int = index.instruction_facts.global_start + row;
+    if block < 0 || block >= ArrayLength(index.block_instruction_starts) || global_row < 0 {
+        return MirRoutineResultDefinitionFactMissing(false, true);
+    }
+    let block_row: Int = row - index.block_instruction_starts[block];
+    if block_row < 0 { return MirRoutineResultDefinitionFactMissing(false, true); }
+    return MirRoutineResultDefinitionFact(true, true, true, global_row, block, block_row);
+}

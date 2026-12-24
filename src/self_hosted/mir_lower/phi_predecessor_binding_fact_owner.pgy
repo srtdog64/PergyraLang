@@ -6,7 +6,7 @@
 // slots; distinct non-shadowed values remain ambiguous.
 
 import "phi_fact_owner.pgy";
-import "routine_result_definition_fact_owner.pgy";
+import "routine_result_lookup_owner.pgy";
 import "routine_definition_dominance_fact_owner.pgy";
 
 struct MirPhiPredecessorBindingFact {
@@ -21,7 +21,7 @@ func MirPhiPredecessorBindingFactEmpty() -> MirPhiPredecessorBindingFact {
 }
 
 func MirPhiPredecessorBindingFactFromOwners(
-    ref index: MirRoutineFactIndex,
+    ref index: MirRoutineFactIndex, ref lookup: MirRoutineResultLookup,
     ref phi: MirRoutinePhiFact
 ) -> MirPhiPredecessorBindingFact {
     if !phi.valid || phi.predecessor_count < 2 ||
@@ -59,8 +59,8 @@ func MirPhiPredecessorBindingFactFromOwners(
     var incoming: Int = 0;
     while incoming < incoming_count {
         let definition: MirRoutineResultDefinitionFact =
-            MirRoutineFactIndexUniqueResultDefinition(
-                index, phi.incoming_results[incoming]);
+            MirRoutineResultLookupAt(
+                index, lookup, phi.incoming_results[incoming]);
         if MirRoutineResultDefinitionFactReady(definition) {
             ArrayPush(known,
                 definition.global_row - index.instruction_facts.global_start);
@@ -77,8 +77,8 @@ func MirPhiPredecessorBindingFactFromOwners(
         if MirSsaNameMatches(
                 index.instruction_facts.results[version_row], phi.local_name, true) {
             let version: MirRoutineResultDefinitionFact =
-                MirRoutineFactIndexUniqueResultDefinition(
-                    index, index.instruction_facts.results[version_row]);
+                MirRoutineResultLookupAt(
+                    index, lookup, index.instruction_facts.results[version_row]);
             if MirRoutineResultDefinitionFactReady(version) {
                 ArrayPush(known, version_row);
                 ArrayPush(known, version.block_id);
@@ -182,7 +182,7 @@ func MirRoutinePhiPredecessorBindingsReady(
     ref use_facts: MirRoutineInstructionUseFacts,
     routine_row: Int
 ) -> Bool {
-    var block_id: Int = 0;
+    let lookup: MirRoutineResultLookup = MirRoutineResultLookupBuild(index, true); var block_id: Int = 0;
     while block_id < ArrayLength(index.block_starts) {
         let phi_prefix_count: Int =
             index.instruction_facts.block_phi_prefix_counts[block_id];
@@ -196,7 +196,7 @@ func MirRoutinePhiPredecessorBindingsReady(
                 return false;
             }
             let binding: MirPhiPredecessorBindingFact =
-                MirPhiPredecessorBindingFactFromOwners(index, phi);
+                MirPhiPredecessorBindingFactFromOwners(index, lookup, phi);
             if !MirPhiPredecessorBindingFactReady(
                 binding, phi.predecessor_count
             ) {

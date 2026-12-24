@@ -4,7 +4,7 @@ import "direct_mir_scalar_cfg_phi_operation_admission_owner.pgy";
 
 func DirectMirScalarCfgProgramOperationsAppendPhi(
     storage: DirectMirScalarCfgProgramOperationStorage,
-    ref index: MirRoutineFactIndex,
+    ref index: MirRoutineFactIndex, ref lookup: MirRoutineResultLookup,
     ref admitted: MirMachineLayerAdmittedJsonInput,
     ref uses: MirRoutineInstructionUseFacts,
     routine_row: Int, block: Int, instruction_row: Int,
@@ -20,7 +20,7 @@ func DirectMirScalarCfgProgramOperationsAppendPhi(
     let start: Int = ArrayLength(predecessors);
     let phi: DirectMirScalarCfgPhiOperationAdmission =
         DirectMirScalarCfgPhiOperationFromOwners(
-            index, admitted, uses, routine_row, block, instruction_row,
+            index, lookup, admitted, uses, routine_row, block, instruction_row,
             locals, types, logical_record, payload_free_enum,
             referenced_enum,
             predecessors, incoming);

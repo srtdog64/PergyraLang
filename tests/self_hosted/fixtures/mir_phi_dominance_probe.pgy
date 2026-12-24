@@ -44,6 +44,94 @@ func RoutineDominanceAgrees(ref index: MirRoutineFactIndex) -> Bool {
     return true;
 }
 
+// Compare all observable result-definition fields with the unchanged linear owner.
+func ResultLookupSame(ref index: MirRoutineFactIndex, ref lookup: MirRoutineResultLookup, name: String) -> Bool {
+    let a: MirRoutineResultDefinitionFact = MirRoutineFactIndexUniqueResultDefinition(index,name);
+    let b: MirRoutineResultDefinitionFact = MirRoutineResultLookupAt(index,lookup,name);
+    return a.valid == b.valid && a.found == b.found && a.unique == b.unique &&
+        a.global_row == b.global_row && a.block_id == b.block_id &&
+        a.block_instruction_row == b.block_instruction_row;
+}
+func ResultLookupAgrees(ref index: MirRoutineFactIndex) -> Bool {
+    let lookup: MirRoutineResultLookup = MirRoutineResultLookupBuild(index,false);
+    if !ResultLookupSame(index,lookup,"") || !ResultLookupSame(index,lookup,"lookup.missing") { return false; }
+    var row: Int = 0;
+    while row < ArrayLength(index.instruction_facts.results) {
+        if !ResultLookupSame(index,lookup,index.instruction_facts.results[row]) { return false; }
+        row = row + 1;
+    }
+    return true;
+}
+// Synthetic typed index controls: the ordinary MIR reader may reject these
+// earlier, so exercise the actual result lookup contract directly instead.
+func ResultLookupVariant(index: MirRoutineFactIndex, mode: Int) -> MirRoutineFactIndex {
+    let original: MirRoutineInstructionFactBundle = index.instruction_facts;
+    let n: Int = ArrayLength(original.results);
+    var results: Array<String> = []; var row: Int = 0;
+    while row < n {
+        var name: String = "lookup.unique." + ToString(row);
+        if row == 1 || row == 2 { name = "lookup.duplicate"; }
+        ArrayPush(results,name); row = row + 1;
+    }
+    let blocks: Int = ArrayLength(index.block_starts);
+    var starts: Array<Int> = []; var counts: Array<Int> = [];
+    var block: Int = 0;
+    while block < blocks {
+        ArrayPush(starts,0); ArrayPush(counts,0); block = block + 1;
+    }
+    ArraySet(counts,0,n);
+    if mode == 1 { ArraySet(counts,1,1); }
+    if mode == 2 { ArraySet(starts,0,1); ArraySet(counts,0,n-1); }
+    if mode == 3 { ArraySet(starts,1,-1); }
+    if mode == 4 { ArraySet(counts,1,-1); }
+    if mode == 5 { ArraySet(starts,1,n); ArraySet(counts,1,1); }
+    var global_start: Int = original.global_start;
+    if mode == 6 { global_start = 2147483647; }
+    if mode == 7 { global_start = -1; }
+    let instructions: MirRoutineInstructionFactBundle = MirRoutineInstructionFactBundle(
+        original.valid, global_start, original.starts,
+        original.ends, original.names, results,
+        original.expr0s, original.expr1s, original.arg0s,
+        original.arg1s, original.slot_anchors, original.abi_type_names,
+        original.abi_type_values_ready, original.abi_layout_bounds, original.match_variants,
+        original.runtime_abi_rows, original.runtime_abi_bounds, original.block_phi_prefix_counts, original.block_branch_global_rows, original.block_has_conditional_branch);
+    return MirRoutineFactIndex(
+        index.valid, index.validation_stage, index.loop_flow_facts_valid,
+        index.routine_start, index.routine_end, index.block_starts,
+        index.block_ends, index.block_reachable, index.backedge_headers,
+        index.block_succ_true, index.block_succ_false, index.block_has_conditional_branch,
+        index.block_structural_merges, index.block_immediate_dominators,
+        starts, counts,
+        instructions, index.source_local_names, index.source_local_types,
+        index.source_local_binding_syntax_ids,
+        index.declared_source_local_count, index.source_syntax_id,
+        index.iteration_type_facts, index.collection_ownership_facts,
+        index.collection_cleanup_facts,
+        index.match_binding_origins, index.function_param_flow_parameter_indices,
+        index.function_param_flow_masks,
+        index.function_param_flow_array_preserved,
+        index.resource_flow_symbol_declared_count, index.resource_flow_stable_indices, index.resource_flow_declaration_syntax_ids,
+        index.resource_flow_symbol_kinds, index.resource_flow_parameter_flags, index.resource_flow_parameter_indices,
+        index.resource_flow_names, index.loop_flow_summary_declared_count, index.loop_flow_summary_loop_ids,
+        index.loop_flow_summary_kinds, index.loop_flow_summary_effect_bases, index.loop_flow_summary_effect_deltas,
+        index.loop_flow_summary_flags, index.loop_flow_summary_entry_starts, index.loop_flow_summary_entry_counts,
+        index.loop_flow_summary_exit_starts, index.loop_flow_summary_exit_counts,
+        index.loop_flow_summary_header_blocks, index.loop_flow_state_declared_count,
+        index.loop_flow_state_stable_indices, index.loop_flow_state_consumed_flags, index.loop_flow_state_used_flags,
+        index.loop_flow_state_access_masks, index.loop_flow_state_slot_states, index.loop_flow_state_semantic_states,
+        index.loop_flow_state_pool_ids);
+}
+func ResultLookupMalformedControls(ref routines: MirProgramRoutineIndex, routine: Int) -> Bool {
+    var mode: Int = 0;
+    while mode < 8 {
+        let fresh: MirRoutineFactIndex = BuildMirRoutineFactIndex(routines,routine);
+        let changed: MirRoutineFactIndex = ResultLookupVariant(fresh,mode);
+        if !ResultLookupAgrees(changed) { return false; }
+        mode = mode + 1;
+    }
+    return true;
+}
+
 func Main() -> Void {
     if !CanonicalNamesReady() { Die("canonical SSA name mismatch"); }
     let args: Array<String> = Args();
@@ -51,7 +139,7 @@ func Main() -> Void {
     let routines: MirProgramRoutineIndex = BuildMirProgramRoutineIndex(
         ReadFile(args[0]));
     if !routines.valid { Die("probe MIR index invalid"); }
-    var phi_count: Int = 0;
+    var phi_count: Int = 0; var variants_checked: Bool = false;
     var routine: Int = 0;
     while routine < ArrayLength(routines.starts) {
         let index: MirRoutineFactIndex = BuildMirRoutineFactIndex(routines, routine);
@@ -61,7 +149,14 @@ func Main() -> Void {
         if !RoutineDominanceAgrees(index) {
             Die("dominance answer differs from the traversal");
         }
+        if !ResultLookupAgrees(index) { Die("result lookup differs from linear owner"); }
+        if !variants_checked && ArrayLength(index.instruction_facts.results) >= 4 &&
+                ArrayLength(index.block_starts) >= 2 {
+            if !ResultLookupMalformedControls(routines,routine) { Die("malformed result lookup differs from linear owner"); }
+            variants_checked = true;
+        }
         let count: Int = ArrayLength(index.block_starts);
+        let lookup: MirRoutineResultLookup = MirRoutineResultLookupBuild(index, true);
         var block: Int = 0;
         while block < count {
             var row: Int = 0;
@@ -69,7 +164,7 @@ func Main() -> Void {
                 let phi: MirRoutinePhiFact = MirRoutinePhiFactAt(
                     index, routines, uses, routine, block, row);
                 let binding: MirPhiPredecessorBindingFact =
-                    MirPhiPredecessorBindingFactFromOwners(index, phi);
+                    MirPhiPredecessorBindingFactFromOwners(index, lookup, phi);
                 if !MirPhiPredecessorBindingFactReady(binding, phi.predecessor_count) {
                     Die("probe phi invalid");
                 }
@@ -80,6 +175,6 @@ func Main() -> Void {
         }
         routine = routine + 1;
     }
-    if phi_count == 0 { Die("probe reached no phi"); }
+    if phi_count == 0 || !variants_checked { Die("probe reached no phi or no malformed lookup controls"); }
     Log("MIR PHI DOMINANCE PASS");
 }
