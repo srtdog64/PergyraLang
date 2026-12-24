@@ -130,12 +130,14 @@ for backend in c llvm; do
         # stored (docs/truth/decisions/2026-10-22_borrowed_storage_handed_on_is_copied.md);
         # safe copy landings are positive programs (2026-10-23). The native
         # program runs with the copy in MIR. The self-host analyzer does not
-        # land this copy yet and stays fail-closed on these inputs.
+        # land this copy yet and stays fail-closed on these inputs. A program
+        # that writes the copy of the whole value itself is admitted.
         copied_output=""
+        written_copy=""
         case "$name" in
             member_capture_constructor_negative) copied_output=true ;;
             member_capture_constructor_index_negative) copied_output=true ;;
-            member_capture_nominal_clone_negative) copied_output=true ;;
+            member_capture_nominal_clone_negative) copied_output=true; written_copy=1 ;;
             member_capture_struct_literal_negative) copied_output=1 ;;
         esac
         if [[ -n "$copied_output" ]]; then
@@ -147,8 +149,12 @@ for backend in c llvm; do
                     2>/dev/null || fail "native MIR of copy landing failed: $name"
                 grep -Fq '"Clone"' "$WORK/native-$name.mir.json" || fail "native copy landing has no Clone in MIR: $name"
             fi
-            grep -Fxq 'body_ok=false' "$WORK/$backend-$name.log" || fail "$backend self-host admitted uncopied capture: $name"
-            grep -Fxq 'body_diagnostic=borrow_boundary_escape' "$WORK/$backend-$name.log" || fail "$backend lost capture diagnosis: $name"
+            if [[ -n "$written_copy" ]]; then
+                grep -Fxq 'body_ok=true' "$WORK/$backend-$name.log" || fail "$backend self-host refused a written whole copy: $name"
+            else
+                grep -Fxq 'body_ok=false' "$WORK/$backend-$name.log" || fail "$backend self-host admitted uncopied capture: $name"
+                grep -Fxq 'body_diagnostic=borrow_boundary_escape' "$WORK/$backend-$name.log" || fail "$backend lost capture diagnosis: $name"
+            fi
         elif [[ "$name" == *_positive ]]; then
             [[ "$status" == 0 ]] || fail "$backend native positive did not compile: $name"
             grep -Fxq 'body_ok=true' "$WORK/$backend-$name.log" || fail "$backend refused capture control: $name"
