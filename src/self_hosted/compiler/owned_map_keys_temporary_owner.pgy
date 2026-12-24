@@ -39,10 +39,10 @@ func DirectMirOwnedMapKeysLengthRetirementType(
 
 func DirectMirOwnedMapKeysLengthCValue(key_type: String, left: String, fallback: String) -> String {
     if key_type == "Long" {
-        return "({ pgy_al pgy_keys_snapshot = (" + left + "); long long pgy_key_count = pgy_keys_snapshot.len; free(pgy_keys_snapshot.data); pgy_key_count; })";
+        return "({ " + CompilerAbiLayoutArrayLongCValueType() + " pgy_keys_snapshot = (" + left + "); long long pgy_key_count = pgy_keys_snapshot.len; free(pgy_keys_snapshot.data); pgy_key_count; })";
     }
     if key_type == "Bool" {
-        return "({ pgy_ab pgy_keys_snapshot = (" + left + "); long long pgy_key_count = pgy_keys_snapshot.length; free(pgy_keys_snapshot.data); pgy_key_count; })";
+        return "({ " + CompilerAbiLayoutArrayBoolCValueType() + " pgy_keys_snapshot = (" + left + "); long long pgy_key_count = pgy_keys_snapshot.length; free(pgy_keys_snapshot.data); pgy_key_count; })";
     }
     return Concat("", fallback);
 }

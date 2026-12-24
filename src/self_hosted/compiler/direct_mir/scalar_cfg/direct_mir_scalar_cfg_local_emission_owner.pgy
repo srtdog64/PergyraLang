@@ -58,7 +58,7 @@ func DirectMirScalarCfgCLocalDeclarationsInRange(
         } else if plan.local_types[row] == CompilerAbiLayoutArrayStringTypeName() { TextBuilderAppend(output, CompilerAbiLayoutArrayStringCValueType());
         } else if plan.local_types[row] == CompilerAbiLayoutArrayIntTypeName() { TextBuilderAppend(output, CompilerAbiLayoutArrayIntCValueType());
         } else if plan.local_types[row] == CompilerAbiLayoutArrayBoolTypeName() { TextBuilderAppend(output, CompilerAbiLayoutArrayBoolCValueType());
-        } else if plan.local_types[row] == CompilerAbiLayoutArrayLongTypeName() && local_modes[row] == DirectMirOwnedMapKeysLongLocalRecipe() { TextBuilderAppend(output, "pgy_al");
+        } else if plan.local_types[row] == CompilerAbiLayoutArrayLongTypeName() && local_modes[row] == DirectMirOwnedMapKeysLongLocalRecipe() { TextBuilderAppend(output, CompilerAbiLayoutArrayLongCValueType());
         } else if plan.local_types[row] == CompilerAbiLayoutSliceIntTypeName() { TextBuilderAppend(output, SliceRuntimeCTypeName("Int"));
         } else if plan.local_types[row] == CompilerAbiLayoutSliceStringTypeName() { TextBuilderAppend(output, SliceRuntimeCTypeName("String"));
         } else if enum_target_type != "" {
