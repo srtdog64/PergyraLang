@@ -1,0 +1,25 @@
+// Inline array literal constructor input.
+//
+// An `[Concat("a", "")]` written as a constructor argument names no binding,
+// so the record under construction is its one holder. It meets a demand for
+// owned elements when the owned literal rule proves every element
+// independently allocated, as it does for a literal that initializes a local.
+import "ast_collection_constructor_field_input_owner.pgy";
+import "../ast_owned_string_literal_ownership_fact_owner.pgy";
+
+func SemanticAstCollectionConstructorInlineLiteralOwned(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref locals: SemanticAstLocalBindingFacts, ref initializer_types: SemanticAstInitializerTypeFacts,
+    ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref owned_string_results: SemanticAstOwnedStringResultFacts,
+    ref numeric_string_allocations: SemanticAstNumericStringAllocationCalls,
+    ref inputs: SemanticAstCollectionConstructorFieldInputs, input: Int, root_slot: Int
+) -> Bool {
+    if input < 0 || input >= ArrayLength(inputs.producer_kinds) || inputs.producer_kinds[input] != 0 ||
+        inputs.surface_slots[input] != root_slot ||
+        root_slot / 3 >= ArrayLength(surfaces.node_ids) { return false; }
+    return SemanticAstCollectionOwnershipLiteralIsOwned(
+        artifact, signatures, locals, initializer_types, surfaces, owned_string_results,
+        numeric_string_allocations, surfaces.function_node_ids[root_slot / 3],
+        surfaces.node_ids[root_slot / 3], root_slot % 3, inputs.argument_nodes[input]);
+}

@@ -54,9 +54,9 @@ func DirectMirOwnedCollectionRowTracked(ref index: MirRoutineFactIndex, row: Int
          origin == "local-string-transfer" || origin == "binding") &&
         (ownership == "owned-elements" ||
          ownership == "map-keys-snapshot");
-    // A typed result or Clone can be born owning elements even when its
-    // incoming classification describes a completed transfer.
-    let retired_result: Bool = (origin == "call-result" || origin == "clone") &&
+    // A typed result, Clone or fresh literal can be born owning elements even
+    // when its incoming classification describes a completed transfer.
+    let retired_result: Bool = (origin == "call-result" || origin == "clone" || origin == "owned-literal") &&
         ownership == "retired" &&
         index.collection_ownership_facts.dispositions[row] == "retired";
     // A member move always needs an exact birth/terminal proof. UNKNOWN owns
@@ -147,7 +147,8 @@ func DirectMirOwnedCollectionDefinitionReady(
             index.collection_ownership_facts.source_binding_syntax_ids[row] == 0;
     }
     if origin == "owned-literal" { return definition.producer == 4 &&
-        index.collection_ownership_facts.element_ownerships[row] == "owned-elements" &&
+        (index.collection_ownership_facts.element_ownerships[row] == "owned-elements" ||
+         index.collection_ownership_facts.element_ownerships[row] == "retired") &&
         index.collection_ownership_facts.source_binding_syntax_ids[row] == 0; }
     if origin == "formal-string-transfer" ||
             origin == "local-string-transfer" {

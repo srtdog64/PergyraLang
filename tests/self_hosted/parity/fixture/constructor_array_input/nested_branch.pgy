@@ -1,0 +1,30 @@
+// prints 1|a|2
+// leaves 70/5
+struct Names { values: Array<String>; }
+struct State { names: Names; }
+struct Deep { state: State; }
+struct Two { first: Array<String>; second: Array<String>; }
+struct Mix { names: Names; count: Int; label: String; }
+func Append(state: State) -> State {
+    var names: Names = state.names;
+    var values: Array<String> = names.values;
+    ArrayPushOwnedString(values, Concat("b", ""));
+    names.values = values;
+    state.names = names;
+    return state;
+}
+func Count(state: State) -> Int { return ArrayLength(state.names.values); }
+func First(ref state: State) -> String { return Concat(state.names.values[0], ""); }
+func Make(flag: Bool) -> State {
+    var xs: Array<String> = [];
+    ArrayPushOwnedString(xs, Concat("a", ""));
+    if flag { return State(Names(xs)); }
+    ArrayPushOwnedString(xs, Concat("c", ""));
+    return State(Names(xs));
+}
+func Main() -> Void {
+    let state: State = Make(true);
+    Log(ArrayLength(state.names.values)); Log(state.names.values[0]);
+    let other: State = Make(false);
+    Log(ArrayLength(other.names.values));
+}

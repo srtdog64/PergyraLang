@@ -1,0 +1,22 @@
+// prints 2|w2
+// leaves 145/11
+struct Names { values: Array<String>; }
+struct State { names: Names; }
+func Word(n: Int) -> String { return Concat("w", ToString(n)); }
+func Append(state: State) -> State {
+    var names: Names = state.names;
+    var values: Array<String> = names.values;
+    ArrayPushOwnedString(values, Concat("b", ""));
+    names.values = values;
+    state.names = names;
+    return state;
+}
+func Take(state: State) -> Int { return ArrayLength(state.names.values); }
+func Size(ref state: State) -> Int { return ArrayLength(state.names.values); }
+func First(ref state: State) -> String { return Concat("", state.names.values[0]); }
+func Main() -> Void {
+    var s: State = State(Names([Concat("a", "")]));
+    var i: Int = 0;
+    while i < 3 { s = Append(State(Names([Word(i)]))); i = i + 1; }
+    Log(Size(s)); Log(First(s));
+}

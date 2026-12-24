@@ -1,0 +1,26 @@
+// unproduced borrow_boundary_escape
+struct Names { values: Array<String>; }
+struct State { names: Names; }
+func Word(n: Int) -> String { return Concat("w", ToString(n)); }
+func Append(state: State) -> State {
+    var names: Names = state.names;
+    var values: Array<String> = names.values;
+    ArrayPushOwnedString(values, Concat("b", ""));
+    names.values = values;
+    state.names = names;
+    return state;
+}
+func Take(state: State) -> Int { return ArrayLength(state.names.values); }
+func Size(ref state: State) -> Int { return ArrayLength(state.names.values); }
+func First(ref state: State) -> String { return Concat("", state.names.values[0]); }
+struct Two { a: Array<String>; b: Array<String>; }
+func Grow(two: Two) -> Two {
+    var a: Array<String> = two.a;
+    ArrayPushOwnedString(a, Concat("x", ""));
+    two.a = a;
+    return two;
+}
+func Main() -> Void {
+    let t: Two = Grow(Two([Word(1)], ["s", "t"]));
+    Log(ArrayLength(t.a)); Log(ArrayLength(t.b)); Log(t.b[1]);
+}

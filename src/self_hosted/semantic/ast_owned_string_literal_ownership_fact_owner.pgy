@@ -46,7 +46,7 @@ func SemanticAstCollectionOwnershipLiteralIsOwned(
     ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref owned_string_results: SemanticAstOwnedStringResultFacts,
     ref numeric_string_allocations: SemanticAstNumericStringAllocationCalls,
-    function_id: Int, use_id: Int, root_id: Int
+    function_id: Int, use_id: Int, lane: Int, root_id: Int
 ) -> Bool {
     let literal: SemanticArrayLiteralView =
         SemanticArrayLiteralViewFromGraph(
@@ -71,12 +71,12 @@ func SemanticAstCollectionOwnershipLiteralIsOwned(
                 owned_string_results.writes,
                 owned_string_results.domain_exposures,
                 owned_string_results, numeric_string_allocations,
-                function_id, use_id, AstExpressionLaneValue(), node, 0);
+                function_id, use_id, lane, node, 0);
         if domain.kind != 1 ||
             !SemanticAstOwnedStringLiteralTransferExpressionExclusive(
                 artifact, signatures, locals, initializer_types, surfaces,
                 owned_string_results, numeric_string_allocations,
-                function_id, use_id, AstExpressionLaneValue(), node, 0,
+                function_id, use_id, lane, node, 0,
                 use_id, root_id) {
             return false;
         }
@@ -119,7 +119,7 @@ func SemanticAstOwnedStringLiteralOwnershipFactsFromResolvedFacts(
                 artifact, signatures, locals, initializer_types, surfaces,
                 owned_string_results, numeric_string_allocations,
                 locals.function_node_ids[local_row],
-                locals.node_ids[local_row], UnwrapOption(root));
+                locals.node_ids[local_row], AstExpressionLaneValue(), UnwrapOption(root));
         }
         ArrayPush(facts.owned_by_local, owned);
         local_row = local_row + 1;

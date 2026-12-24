@@ -35,7 +35,7 @@ func MirCollectionOwnershipStateAdmitted(
     if ownership == "retired" {
         return retired && (origin == "empty-literal" ||
             origin == "member-move" || origin == "clone" ||
-            origin == "call-result");
+            origin == "call-result" || origin == "owned-literal");
     }
     if origin == "unknown" { return ownership == "unknown"; }
     if origin == "borrowed-literal" {

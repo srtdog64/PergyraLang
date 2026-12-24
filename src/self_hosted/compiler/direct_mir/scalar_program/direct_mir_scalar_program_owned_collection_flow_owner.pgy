@@ -4,6 +4,34 @@ import "direct_mir_scalar_program_owned_array_string_move_flow_owner.pgy";
 import "direct_mir_scalar_program_collection_ownership_transition_fact_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_program_routine_partition_owner.pgy";
 
+// The field input that names the local at the constructor of this type: the
+// constructor at this node, or one that it holds in a field. The storage has
+// one holder either way, the outermost record.
+func DirectMirCollectionOwnershipConstructorInput(
+    ref expressions: DirectMirScalarProgramExpressionSet,
+    node: Int, local_row: Int, constructor_type: String, field: Int
+) -> Int {
+    if expressions.node_kinds[node] != DirectMirScalarProgramExprLogicalRecordConstructor() { return -1; }
+    let args: DirectMirScalarProgramArgumentView =
+        DirectMirScalarProgramArgumentViewFromNode(expressions, node);
+    if !args.valid { return -1; }
+    if expressions.node_types[node] == constructor_type {
+        let input: Int = DirectMirScalarProgramArgumentViewAt(expressions, args, field);
+        if input >= 0 && input < node && expressions.node_kinds[input] == DirectMirScalarProgramExprLocal() &&
+            expressions.node_local_rows[input] == local_row { return input; }
+    }
+    var ordinal: Int = 0;
+    while ordinal < args.count {
+        let child: Int = DirectMirScalarProgramArgumentViewAt(expressions, args, ordinal);
+        if child < 0 || child >= node { return -1; }
+        let held: Int = DirectMirCollectionOwnershipConstructorInput(
+            expressions, child, local_row, constructor_type, field);
+        if held >= 0 { return held; }
+        ordinal = ordinal + 1;
+    }
+    return -1;
+}
+
 func DirectMirCollectionOwnershipConstructorHandoffOperation(
     ref storage: DirectMirScalarCfgProgramGraphStorage,
     ref expressions: DirectMirScalarProgramExpressionSet,
@@ -17,17 +45,15 @@ func DirectMirCollectionOwnershipConstructorHandoffOperation(
         if storage.operations.kinds[operation] == DirectMirScalarCfgOpExpressionDefinition() &&
             graph >= 0 && graph < ArrayLength(expressions.graph_roots) {
             let root: Int = expressions.graph_roots[graph];
-            if expressions.node_kinds[root] == DirectMirScalarProgramExprLogicalRecordConstructor() &&
-                expressions.node_types[root] == constructor_type &&
-                DirectMirScalarProgramExpressionGraphLocalUseCount(expressions, graph, local_row) > 0 {
-                let args: DirectMirScalarProgramArgumentView =
-                    DirectMirScalarProgramArgumentViewFromNode(expressions, root);
-                let input: Int = DirectMirScalarProgramArgumentViewAt(expressions, args, field);
+            let uses: Int = DirectMirScalarProgramExpressionGraphLocalUseCount(expressions, graph, local_row);
+            var input: Int = -1;
+            if uses > 0 {
+                input = DirectMirCollectionOwnershipConstructorInput(expressions, root, local_row, constructor_type, field);
+            }
+            if uses > 0 && (input >= 0 || (expressions.node_types[root] == constructor_type &&
+                    expressions.node_kinds[root] == DirectMirScalarProgramExprLogicalRecordConstructor())) {
                 let result: Int = storage.operations.result_values[operation];
-                if found >= 0 || input < 0 || input >= root ||
-                    expressions.node_kinds[input] != DirectMirScalarProgramExprLocal() ||
-                    expressions.node_local_rows[input] != local_row ||
-                    DirectMirScalarProgramExpressionGraphLocalUseCount(expressions, graph, local_row) != 1 ||
+                if found >= 0 || input < 0 || uses != 1 ||
                     result < 0 || result >= ArrayLength(storage.values.value_local_rows) ||
                     storage.values.value_local_rows[result] < 0 ||
                     storage.values.value_local_rows[result] == local_row { return -1; }

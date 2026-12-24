@@ -210,15 +210,15 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                         return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid(Concat("reentry-writeback binding=", ToString(binding)));
                     }
                 }
-                // A record takes a Clone's storage or an empty literal's at the
-                // constructor that names it. A literal without one is returned.
-                if retired && (origin == "clone" || origin == "empty-literal") && index.collection_ownership_facts.element_ownerships[ownership_row] == "retired" {
+                // A record takes a Clone's or a literal's storage at the constructor
+                // that names it. An empty literal without one is returned.
+                if retired && (origin == "clone" || origin == "owned-literal" || origin == "empty-literal") && index.collection_ownership_facts.element_ownerships[ownership_row] == "retired" {
                     let field: MirCallHandoffConstructorField = MirCallHandoffConstructorFieldForBinding(
                         json, json_extent, index.routine_start, index.routine_end, binding, true);
                     constructor = DirectMirCollectionOwnershipConstructorHandoffOperation(storage, expressions,
                         operation_offset, storage.routines.operation_counts[routine], matched_local, field.callee, field.ordinal);
-                    if constructor < 0 && origin == "clone" { return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid(Concat("clone-retired-constructor binding=", ToString(binding))); }
-                    if origin == "clone" { handoff_state = DirectMirCollectionOwnershipStateOwned(); }
+                    if constructor < 0 && origin != "empty-literal" { return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid(Concat("retired-constructor binding=", ToString(binding))); }
+                    if origin != "empty-literal" { handoff_state = DirectMirCollectionOwnershipStateOwned(); }
                 }
                 if owned {
                     let flow: DirectMirOwnedCollectionFlow = DirectMirOwnedCollectionFlowFrom(

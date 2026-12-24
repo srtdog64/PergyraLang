@@ -777,6 +777,7 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   -- subordinate initial-empty local and joint-constructor prefix evidence.
   Retains exact definition identity; readonly prior uses lose this narrow
   proof. It is not a general graph admission or drop-authority validator.
+- `src/self_hosted/semantic/ast_collection/ast_collection_constructor_inline_literal_owner.pgy` -- an array literal written as a constructor input that owns its elements
 - `src/self_hosted/semantic/ast_collection/ast_collection_constructor_vacant_copy_owner.pgy`
   -- a constructor input written `Clone(binding)` of a binding the named vacant
   owner proves still vacant at that call is a fresh empty input (producer 2),

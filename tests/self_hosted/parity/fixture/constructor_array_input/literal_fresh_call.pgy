@@ -1,0 +1,18 @@
+// prints 3|w1
+// leaves 61/4
+struct Names { values: Array<String>; }
+struct State { names: Names; }
+func Append(state: State) -> State {
+    var names: Names = state.names;
+    var values: Array<String> = names.values;
+    ArrayPushOwnedString(values, Concat("b", ""));
+    names.values = values;
+    state.names = names;
+    return state;
+}
+func Word(n: Int) -> String { return Concat("w", ToString(n)); }
+func Main() -> Void {
+    let state: State = State(Names([Word(1), ToString(4)]));
+    let changed: State = Append(state);
+    Log(ArrayLength(changed.names.values)); Log(changed.names.values[0]);
+}

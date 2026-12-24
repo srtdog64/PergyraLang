@@ -1,0 +1,18 @@
+// prints 1|b
+// leaves 34/2
+struct Names { values: Array<String>; }
+struct State { names: Names; }
+func Append(state: State) -> State {
+    var names: Names = state.names;
+    var values: Array<String> = names.values;
+    ArrayPushOwnedString(values, Concat("b", ""));
+    names.values = values;
+    state.names = names;
+    return state;
+}
+
+func Main() -> Void {
+    let state: State = State(Names([]));
+    let changed: State = Append(state);
+    Log(ArrayLength(changed.names.values)); Log(changed.names.values[0]);
+}

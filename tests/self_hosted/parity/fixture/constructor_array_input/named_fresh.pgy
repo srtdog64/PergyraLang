@@ -1,0 +1,18 @@
+// refused direct MIR scalar CFG program routine admission stage is invalid: stage=collection_ownership_transition ordinal=0 block=-1
+struct Names { values: Array<String>; }
+struct State { names: Names; }
+func Append(state: State) -> State {
+    var names: Names = state.names;
+    var values: Array<String> = names.values;
+    ArrayPushOwnedString(values, Concat("b", ""));
+    names.values = values;
+    state.names = names;
+    return state;
+}
+
+func Main() -> Void {
+    var xs: Array<String> = [Concat("a", "")];
+    let state: State = State(Names(xs));
+    let changed: State = Append(state);
+    Log(ArrayLength(changed.names.values)); Log(changed.names.values[0]);
+}

@@ -1,0 +1,18 @@
+// refused direct MIR storage is reached through a name after its backing was grown or released under another: operation=4 in routine Main
+struct Names { values: Array<String>; }
+struct State { names: Names; }
+func Append(state: State) -> State {
+    var names: Names = state.names;
+    var values: Array<String> = names.values;
+    ArrayPushOwnedString(values, Concat("b", ""));
+    names.values = values;
+    state.names = names;
+    return state;
+}
+
+func Main() -> Void {
+    let state: State = State(Names([Concat("a", "")]));
+    let changed: State = Append(state);
+    Log(ArrayLength(changed.names.values)); Log(changed.names.values[0]);
+    Log(ArrayLength(state.names.values));
+}

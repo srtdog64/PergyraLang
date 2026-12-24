@@ -253,15 +253,15 @@ func DirectMirOwnedConstructorHandoffs(
             let target: Int = plan.value_local_rows[plan.operation_result_values[operation]];
             let graph: Int = plan.program.operation_expression_rows[operation];
             let root: Int = plan.program.expressions.graph_roots[graph];
-            if target < 0 || definitions[target] != operation || blocked[target] ||
-                plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprLogicalRecordConstructor() {
-                Die("direct MIR constructor handoff does not have one confined record owner");
-            }
             // The CFG consumed a taken source at the constructor: from there on
             // only the record holds it. A record that leaves carries it into the
             // caller's frame; one whose release has no proof keeps it unreleased.
             let taken: Bool = plan.program.collection_ownership.handed_off[row] == 0;
-            if taken && transferred[target] {
+            if target < 0 || plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprLogicalRecordConstructor() ||
+                (!taken && (definitions[target] != operation || blocked[target])) {
+                Die("direct MIR constructor handoff does not have one confined record owner");
+            }
+            if taken && (transferred[target] || definitions[target] != operation || blocked[target]) {
                 ArraySet(transferred, source, true);
                 row = row + 1;
                 continue;

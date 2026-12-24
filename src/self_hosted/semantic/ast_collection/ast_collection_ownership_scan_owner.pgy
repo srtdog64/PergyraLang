@@ -287,7 +287,8 @@ func SemanticAstCollectionOwnershipScanIntoVerdict(
                     let aggregate_reservation:
                         SemanticAstCollectionOwnershipVerdict =
                         SemanticAstCollectionAggregateReleaseReserveAtCompletion(
-                            artifact, constructors, locals, initializer_types.inferred_type_names, surfaces, root_slot / 3,
+                            artifact, signatures, constructors, locals, initializer_types, surfaces,
+                            owned_string_results, numeric_string_allocations, root_slot,
                             step.completed_call, call_effects, storage,
                             definitions, current_definitions, ownership,
                             dispositions, origins, transition_states,
