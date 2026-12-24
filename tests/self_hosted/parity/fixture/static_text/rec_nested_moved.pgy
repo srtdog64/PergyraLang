@@ -1,0 +1,18 @@
+// prints []|t3
+struct In { name: String; rows: Array<Int>; }
+struct Out { inner: In; tag: String; }
+func E(n: Int) -> Out {
+    if n < 2 {
+        return Out(In("", []), "");
+    }
+    return Out(In(Concat("i", ToString(n)), [n]), Concat("t", ToString(n)));
+}
+func F(n: Int) -> String {
+    let r: Out = E(n);
+    return r.tag;
+}
+func Main() -> Void {
+    Log("[" + F(1) + "]");
+    let t: String = F(3);
+    Log(t);
+}

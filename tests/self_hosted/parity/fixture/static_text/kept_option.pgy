@@ -1,0 +1,24 @@
+// prints |g3
+// leaves 4/2
+func G(n: Int) -> String {
+    if n < 2 {
+        return "";
+    }
+    return Concat("g", ToString(n));
+}
+func O(n: Int) -> Option<String> {
+    if n < 1 {
+        return None();
+    }
+    return Some(G(n));
+}
+func F(n: Int) -> Void {
+    let o: Option<String> = O(n);
+    if IsSome(o) {
+        Log(UnwrapOption(o));
+    }
+}
+func Main() -> Void {
+    F(1);
+    F(3);
+}

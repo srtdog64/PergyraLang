@@ -1,0 +1,21 @@
+// prints []|[n3]
+struct Rec { name: String; other: String; count: Int; rows: Array<Int>; }
+func E(n: Int) -> Rec {
+    if n < 2 {
+        return Rec("", "", 0, []);
+    }
+    let rows: Array<Int> = [n, n + 1];
+    return Rec(Concat("n", ToString(n)), Concat("o", ToString(n)), n, rows);
+}
+func Same(own r: Rec) -> Rec {
+    return r;
+}
+func F(n: Int) -> Void {
+    let r: Rec = E(n);
+    let q: Rec = Same(r);
+    Log("[" + q.name + "]");
+}
+func Main() -> Void {
+    F(1);
+    F(3);
+}

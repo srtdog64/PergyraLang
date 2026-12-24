@@ -1,0 +1,15 @@
+// prints g1|g1|g4|g4
+struct Row { name: String; count: Int; }
+func F(n: Int) -> Void {
+    let t: String = G(n);
+    let r: Row = Row(ToString(t), n);
+    Log(r.name);
+    Log(t);
+}
+func Main() -> Void {
+    F(1);
+    F(4);
+}
+func G(k: Int) -> String {
+    return Concat("g", ToString(k));
+}

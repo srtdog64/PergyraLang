@@ -1,0 +1,21 @@
+// prints b.|b.
+func A2(k: Int) -> String {
+    if k < 1 {
+        return "a";
+    }
+    return B2(k - 1);
+}
+func B2(k: Int) -> String {
+    if k < 1 {
+        return "b";
+    }
+    return A2(k - 1);
+}
+func F(n: Int) -> Void {
+    let t: String = A2(n);
+    Log(t + ".");
+}
+func Main() -> Void {
+    F(1);
+    F(3);
+}

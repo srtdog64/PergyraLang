@@ -1,0 +1,20 @@
+// prints f1f3
+// leaves 6/2
+struct Rec { name: String; rows: Array<Int>; }
+func Fill(inout r: Rec, n: Int) -> Void {
+    r.name = Concat("f", ToString(n));
+}
+func Take(ref r: Rec, inout out: Array<String>) -> Void {
+    ArrayPush(out, r.name);
+}
+func F(n: Int, inout out: Array<String>) -> Void {
+    var r: Rec = Rec("", [n]);
+    Fill(r, n);
+    Take(r, out);
+}
+func Main() -> Void {
+    var out: Array<String> = [];
+    F(1, out);
+    F(3, out);
+    Log(out[0] + out[1]);
+}

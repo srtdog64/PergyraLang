@@ -1,0 +1,15 @@
+// prints []|3
+func F(n: Int) -> String {
+    var out: String = "";
+    if n > 2 {
+        out = ToString(n);
+    } else {
+        out = "";
+    }
+    return out;
+}
+func Main() -> Void {
+    Log("[" + F(1) + "]");
+    let t: String = F(3);
+    Log(t);
+}

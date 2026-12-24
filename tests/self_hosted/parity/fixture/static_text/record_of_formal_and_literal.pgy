@@ -1,0 +1,19 @@
+// prints nonelit|u1|u3lu3|u3
+// leaves 14/4
+struct Row { name: String; label: String; rows: Array<Int>; }
+func Mk(a: String, k: Int) -> Row {
+    if k < 2 {
+        return Row("none", "lit", []);
+    }
+    return Row(a, Concat("l", a), [k]);
+}
+func F(n: Int) -> Void {
+    let u: String = Concat("u", ToString(n));
+    let r: Row = Mk(u, n);
+    Log(r.name + r.label);
+    Log(u);
+}
+func Main() -> Void {
+    F(1);
+    F(3);
+}

@@ -1,0 +1,17 @@
+// prints 1|01|01101|10101101
+// leaves 25/5
+func F(n: Int) -> Void {
+    var a: String = "0";
+    var b: String = "1";
+    for i in 0..n {
+        let c: String = Concat(a, b);
+        a = b;
+        b = c;
+    }
+    Log(a);
+    Log(b);
+}
+func Main() -> Void {
+    F(1);
+    F(4);
+}

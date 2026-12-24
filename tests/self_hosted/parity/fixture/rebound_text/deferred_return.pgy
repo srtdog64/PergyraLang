@@ -1,0 +1,20 @@
+// prints g0x|s|g1x|s|g4x|g4x
+func F(n: Int) -> String {
+    var t: String = G(n);
+    defer {
+        Log(t);
+    };
+    t = Concat(t, "x");
+    if n > 2 {
+        return t;
+    }
+    return "s";
+}
+func Main() -> Void {
+    Log(F(0));
+    Log(F(1));
+    Log(F(4));
+}
+func G(k: Int) -> String {
+    return Concat("g", ToString(k));
+}

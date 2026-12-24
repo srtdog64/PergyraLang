@@ -1,5 +1,4 @@
 // prints m1|lit
-// leaves 14/4
 struct Rec { name: String; other: String; count: Int; rows: Array<Int>; }
 func Make(n: Int) -> Rec {
     let rows: Array<Int> = [n, n + 1];

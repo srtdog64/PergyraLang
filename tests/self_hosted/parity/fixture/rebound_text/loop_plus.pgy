@@ -1,0 +1,12 @@
+// prints s0,|s0,1,2,3,
+func F(n: Int) -> Void {
+    var out: String = "s";
+    for i in 0..n {
+        out = out + ToString(i) + ",";
+    }
+    Log(out);
+}
+func Main() -> Void {
+    F(1);
+    F(4);
+}

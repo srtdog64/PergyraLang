@@ -1,0 +1,18 @@
+// prints []|[t3]
+struct Bag { tag: String; names: HashMap<String, Int>; }
+func E(n: Int) -> Bag {
+    var m: HashMap<String, Int> = MapNew();
+    if n < 2 {
+        return Bag("", m);
+    }
+    MapSet(m, "k", n);
+    return Bag(Concat("t", ToString(n)), m);
+}
+func F(n: Int) -> Void {
+    let b: Bag = E(n);
+    Log("[" + b.tag + "]");
+}
+func Main() -> Void {
+    F(1);
+    F(3);
+}

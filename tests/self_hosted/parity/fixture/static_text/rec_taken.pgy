@@ -1,0 +1,18 @@
+// prints []|[i3]
+struct In { name: String; rows: Array<Int>; }
+struct Out { inner: In; tag: String; }
+func I(n: Int) -> In {
+    if n < 2 {
+        return In("", []);
+    }
+    return In(Concat("i", ToString(n)), [n]);
+}
+func F(n: Int) -> Void {
+    let i: In = I(n);
+    let r: Out = Out(i, "");
+    Log("[" + r.inner.name + r.tag + "]");
+}
+func Main() -> Void {
+    F(1);
+    F(3);
+}

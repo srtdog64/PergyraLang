@@ -1,0 +1,15 @@
+// prints ab1|ab4
+// leaves 14/4
+func Fill(inout s: String, k: Int) -> Void {
+    s = Concat(s, ToString(k));
+}
+func F(n: Int) -> Void {
+    var t: String = "a";
+    t = Concat(t, "b");
+    Fill(t, n);
+    Log(t);
+}
+func Main() -> Void {
+    F(1);
+    F(4);
+}

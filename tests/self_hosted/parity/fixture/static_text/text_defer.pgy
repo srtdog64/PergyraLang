@@ -1,0 +1,18 @@
+// prints bye|[]|bye|g3
+func G(n: Int) -> String {
+    if n < 2 {
+        return "";
+    }
+    return Concat("g", ToString(n));
+}
+func F(n: Int) -> String {
+    defer {
+        Log("bye");
+    };
+    return G(n);
+}
+func Main() -> Void {
+    Log("[" + F(1) + "]");
+    let t: String = F(3);
+    Log(t);
+}

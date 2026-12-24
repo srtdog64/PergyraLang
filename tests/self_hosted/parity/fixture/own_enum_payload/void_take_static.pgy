@@ -1,5 +1,4 @@
 // prints still|t7
-// leaves 3/1
 func Fresh(n: Int) -> String { return Concat("t", ToString(n)); }
 enum Req { Text(String), Count(Int), Nothing }
 enum Pair { Two(String, String), One(String), Zero }

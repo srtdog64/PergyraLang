@@ -1,0 +1,22 @@
+// prints z|zx|g4|g4x
+// leaves 13/4
+func Pick<T>(a: T, b: T, k: Int) -> T {
+    if k > 2 {
+        return a;
+    }
+    return b;
+}
+func F(n: Int) -> Void {
+    var t: String = G(n);
+    t = Pick<String>(t, "z", n);
+    Log(t);
+    t = Concat(t, "x");
+    Log(t);
+}
+func Main() -> Void {
+    F(1);
+    F(4);
+}
+func G(k: Int) -> String {
+    return Concat("g", ToString(k));
+}

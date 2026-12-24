@@ -1,0 +1,22 @@
+// prints same|same|same|same|g7
+// leaves 12/4
+func Work(inout a: String, inout b: String) -> Void {
+    a = "same";
+    b = "same";
+}
+func F(n: Int, u: String) -> String {
+    var a: String = G(n);
+    var b: String = G(n + 1);
+    Work(a, b);
+    Log(b);
+    return a;
+}
+func Main() -> Void {
+    let u: String = G(7);
+    Log(F(1, u));
+    Log(F(3, u));
+    Log(u);
+}
+func G(k: Int) -> String {
+    return Concat("g", ToString(k));
+}

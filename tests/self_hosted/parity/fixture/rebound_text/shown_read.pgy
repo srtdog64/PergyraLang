@@ -1,0 +1,14 @@
+// prints ag1b|xg1|ag4b|xg4
+func F(n: Int) -> Void {
+    let t: String = G(n);
+    Log("a${t}b");
+    let u: String = "x${t}";
+    Log(u);
+}
+func Main() -> Void {
+    F(1);
+    F(4);
+}
+func G(k: Int) -> String {
+    return Concat("g", ToString(k));
+}

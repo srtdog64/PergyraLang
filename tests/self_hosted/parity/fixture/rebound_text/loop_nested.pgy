@@ -1,0 +1,16 @@
+// prints ;|;0;01;012;
+func F(n: Int) -> Void {
+    var all: String = "";
+    for i in 0..n {
+        var line: String = "";
+        for j in 0..i {
+            line = line + ToString(j);
+        }
+        all = all + line + ";";
+    }
+    Log(all);
+}
+func Main() -> Void {
+    F(1);
+    F(4);
+}

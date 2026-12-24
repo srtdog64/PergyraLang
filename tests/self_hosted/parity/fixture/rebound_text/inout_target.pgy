@@ -1,0 +1,16 @@
+// prints a0|a0123
+// leaves 21/5
+func Fill(inout s: String, n: Int) -> Void {
+    for i in 0..n {
+        s = Concat(s, ToString(i));
+    }
+}
+func F(n: Int) -> Void {
+    var t: String = "a";
+    Fill(t, n);
+    Log(t);
+}
+func Main() -> Void {
+    F(1);
+    F(4);
+}

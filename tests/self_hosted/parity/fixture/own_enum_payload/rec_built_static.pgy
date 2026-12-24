@@ -1,5 +1,4 @@
 // prints 11
-// leaves 8/1
 func Fresh(n: Int) -> String { return Concat("t", ToString(n)); }
 struct Named { let name: String; let n: Int; }
 struct Box { var last: String; var rows: Array<String>; }

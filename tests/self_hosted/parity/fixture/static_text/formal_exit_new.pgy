@@ -1,0 +1,24 @@
+// prints newt3|t4|newt3
+// leaves 16/4
+struct Rec { name: String; rows: Array<Int>; }
+func Set2(inout r: Rec, a: String) -> Void {
+    r.name = a;
+}
+func Make(t: String, n: Int) -> Rec {
+    if n < 4 {
+        return Rec(Concat("new", t), []);
+    }
+    return Rec(t, [n]);
+}
+func F(n: Int) -> Rec {
+    let t: String = Concat("t", ToString(n));
+    let r: Rec = Make(t, n);
+    return r;
+}
+func Main() -> Void {
+    let r: Rec = F(3);
+    Log(r.name);
+    let q: Rec = F(4);
+    Log(q.name);
+    Log(r.name);
+}

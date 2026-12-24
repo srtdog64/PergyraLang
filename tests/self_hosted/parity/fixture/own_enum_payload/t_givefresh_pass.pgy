@@ -1,5 +1,4 @@
 // prints abc|5
-// leaves 24/1
 func Fresh(n: Int) -> String { return Concat("t", ToString(n)); }
 func Mixed(n: Int) -> String { if n > 5 { return Concat("m", ToString(n)); } return "none"; }
 enum Req { Text(String), Count(Int), Nothing }

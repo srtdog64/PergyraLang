@@ -1,0 +1,16 @@
+// prints 0|0|0|01|012|0123|0123
+// leaves 16/5
+struct Row { name: String; count: Int; }
+func F(n: Int) -> Void {
+    var t: String = "";
+    for i in 0..n {
+        t = Concat(t, ToString(i));
+        let r: Row = Row(t, i);
+        Log(r.name);
+    }
+    Log(t);
+}
+func Main() -> Void {
+    F(1);
+    F(4);
+}

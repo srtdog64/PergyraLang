@@ -1,0 +1,18 @@
+// prints true|true|twintwintwin|true|true|twintwintwin
+func G(n: Int) -> String {
+    if n == 1 {
+        return "twin";
+    }
+    return Concat("tw", "in");
+}
+func F(n: Int) -> Void {
+    let a: String = G(1);
+    let b: String = G(n);
+    Log(a == b);
+    Log("twin" == b);
+    Log(a + "twin" + b);
+}
+func Main() -> Void {
+    F(1);
+    F(3);
+}

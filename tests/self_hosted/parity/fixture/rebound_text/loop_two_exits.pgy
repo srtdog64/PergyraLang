@@ -1,0 +1,21 @@
+// prints !|one|012
+func F(n: Int) -> String {
+    var out: String = "";
+    var i: Int = 0;
+    while i < n {
+        out = Concat(out, ToString(i));
+        if i == 2 {
+            return out;
+        }
+        i = i + 1;
+    }
+    if n == 1 {
+        return "one";
+    }
+    return Concat(out, "!");
+}
+func Main() -> Void {
+    Log(F(0));
+    Log(F(1));
+    Log(F(4));
+}

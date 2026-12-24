@@ -1,0 +1,19 @@
+// prints xy|zw|t3|t3
+// leaves 3/1
+struct Two { a: String; b: String; rows: Array<Int>; }
+func E(n: Int) -> Two {
+    if n < 2 {
+        return Two(Concat("x", "y"), Concat("z", "w"), []);
+    }
+    let t: String = Concat("t", ToString(n));
+    return Two(t, t, [n]);
+}
+func F(n: Int) -> Void {
+    let r: Two = E(n);
+    Log(r.a);
+    Log(r.b);
+}
+func Main() -> Void {
+    F(1);
+    F(3);
+}

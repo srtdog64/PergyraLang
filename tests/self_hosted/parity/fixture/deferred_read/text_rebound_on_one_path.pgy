@@ -1,5 +1,4 @@
 // prints n9!|1|n4|2|plain|3
-// leaves 13/4
 func Pick(n: Int) -> Int {
     var name: String = Concat("n", ToString(n));
     defer {

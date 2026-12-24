@@ -1,0 +1,16 @@
+// prints |0|0123
+func Add(s: String, k: Int) -> String {
+    return Concat(s, ToString(k));
+}
+func F(n: Int) -> String {
+    var t: String = "";
+    for i in 0..n {
+        t = Add(t, i);
+    }
+    return t;
+}
+func Main() -> Void {
+    Log(F(0));
+    Log(F(1));
+    Log(F(4));
+}

@@ -1,0 +1,10 @@
+// prints ab1c|ab3c
+// leaves 6/2
+func F(n: Int) -> Void {
+    let xs: Array<String> = ["a", Concat("b", ToString(n)), "c"];
+    Log(xs[0] + xs[1] + xs[2]);
+}
+func Main() -> Void {
+    F(1);
+    F(3);
+}

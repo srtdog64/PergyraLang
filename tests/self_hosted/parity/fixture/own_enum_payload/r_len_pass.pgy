@@ -1,5 +1,4 @@
 // prints 3|6|4
-// leaves 3/1
 func Fresh(n: Int) -> String { return Concat("t", ToString(n)); }
 func Mixed(n: Int) -> String { if n > 5 { return Concat("m", ToString(n)); } return "none"; }
 struct Held { let name: String; let n: Int; }

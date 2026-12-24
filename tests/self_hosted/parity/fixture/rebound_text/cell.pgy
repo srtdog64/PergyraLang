@@ -1,0 +1,26 @@
+// prints g1|g1x|g4|g4x
+// leaves 14/4
+subject Lamp {
+    var name: String;
+    func Put(self, s: String) -> Void {
+        name = s;
+    }
+    func Get(self) -> String {
+        return name;
+    }
+}
+func F(n: Int) -> Void {
+    let l: Lamp = Lamp("a");
+    var t: String = G(n);
+    l.Put(t);
+    t = Concat(t, "x");
+    Log(l.Get());
+    Log(t);
+}
+func Main() -> Void {
+    F(1);
+    F(4);
+}
+func G(k: Int) -> String {
+    return Concat("g", ToString(k));
+}

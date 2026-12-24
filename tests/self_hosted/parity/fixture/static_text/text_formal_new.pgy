@@ -1,0 +1,19 @@
+// prints [ky]|litky
+// leaves 10/3
+func F2(a: String, n: Int) -> String {
+    if n < 2 {
+        return "";
+    }
+    if n < 4 {
+        return a;
+    }
+    return Concat(a, "y");
+}
+func F(n: Int) -> String {
+    return Concat(F2("lit", n), F2("k", n + 3));
+}
+func Main() -> Void {
+    Log("[" + F(1) + "]");
+    let t: String = F(3);
+    Log(t);
+}

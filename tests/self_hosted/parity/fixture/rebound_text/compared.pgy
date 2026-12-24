@@ -1,0 +1,16 @@
+// prints 2|8
+func F(n: Int) -> Void {
+    var t: String = "";
+    for i in 0..n {
+        let u: String = Concat(t, "a");
+        if u == t {
+            Log("same");
+        }
+        t = Concat(u, "b");
+    }
+    Log(StringLength(t));
+}
+func Main() -> Void {
+    F(1);
+    F(4);
+}

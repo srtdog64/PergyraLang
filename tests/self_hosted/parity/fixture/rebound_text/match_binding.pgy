@@ -1,0 +1,25 @@
+// prints mn.|g4.
+// leaves 14/4
+func O(n: Int) -> Option<String> {
+    if n < 2 {
+        return None();
+    }
+    return Some(G(n));
+}
+func F(n: Int) -> Void {
+    var t: String = "m";
+    let o: Option<String> = O(n);
+    match o {
+        case Some(v): t = v;
+        case None: t = Concat(t, "n");
+    }
+    t = Concat(t, ".");
+    Log(t);
+}
+func Main() -> Void {
+    F(1);
+    F(4);
+}
+func G(k: Int) -> String {
+    return Concat("g", ToString(k));
+}

@@ -1,0 +1,19 @@
+// prints []|[s3]
+// leaves 3/1
+enum Tok { Word(String), End }
+func O(n: Int) -> Tok {
+    if n < 2 {
+        return Tok.Word("");
+    }
+    return Tok.Word(Concat("s", ToString(n)));
+}
+func F(n: Int) -> Void {
+    match O(n) {
+        case Tok.Word(w): Log("[" + w + "]");
+        case Tok.End: Log("end");
+    }
+}
+func Main() -> Void {
+    F(1);
+    F(3);
+}

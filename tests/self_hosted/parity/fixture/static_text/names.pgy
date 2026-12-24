@@ -1,0 +1,31 @@
+// prints onenone|threel3
+func Nm(k: Int) -> String {
+    if k < 2 {
+        return "one";
+    }
+    if k < 3 {
+        return Nm2(k);
+    }
+    return "three";
+}
+func Nm2(k: Int) -> String {
+    if k > 9 {
+        return Nm2(k - 9);
+    }
+    return "two";
+}
+struct Row { name: String; label: String; count: Int; }
+func Mk(k: Int) -> Row {
+    if k < 2 {
+        return Row(Nm(k), "none", k);
+    }
+    return Row(Nm(k), Concat("l", ToString(k)), k);
+}
+func F(n: Int) -> Void {
+    let r: Row = Mk(n);
+    Log(r.name + r.label);
+}
+func Main() -> Void {
+    F(1);
+    F(3);
+}

@@ -1,0 +1,22 @@
+// prints []|t3
+struct Bag { tag: String; names: Array<String>; }
+func E(n: Int) -> Bag {
+    if n < 2 {
+        return Bag("", []);
+    }
+    var xs: Array<String> = [];
+    ArrayPush(xs, Concat("x", ToString(n)));
+    return Bag(Concat("t", ToString(n)), xs);
+}
+func F(n: Int) -> String {
+    let b: Bag = E(n);
+    if ArrayLength(b.names) == 0 {
+        return "";
+    }
+    return b.tag;
+}
+func Main() -> Void {
+    Log("[" + F(1) + "]");
+    let t: String = F(3);
+    Log(t);
+}

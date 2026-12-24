@@ -1,0 +1,16 @@
+// prints ;;g2|g3;;g4
+// leaves 10/4
+func G(n: Int) -> String {
+    if n < 2 {
+        return "";
+    }
+    return Concat("g", ToString(n));
+}
+func F(n: Int) -> Void {
+    let xs: Array<String> = [G(n), "", G(n + 1)];
+    Log(xs[0] + ";" + xs[1] + ";" + xs[2]);
+}
+func Main() -> Void {
+    F(1);
+    F(3);
+}

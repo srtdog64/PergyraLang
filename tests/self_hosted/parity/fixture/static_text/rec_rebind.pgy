@@ -1,0 +1,17 @@
+// refused direct MIR returned record has no complete return retirement proof
+struct Rec { name: String; rows: Array<Int>; }
+func Add(own r: Rec, n: Int) -> Rec {
+    ArrayPush(r.rows, n);
+    return r;
+}
+func F(n: Int) -> Void {
+    var r: Rec = Rec("", []);
+    r = Add(r, n);
+    r = Add(r, n + 1);
+    Log("[" + r.name + "]");
+    Log(ArrayLength(r.rows));
+}
+func Main() -> Void {
+    F(1);
+    F(3);
+}

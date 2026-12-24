@@ -1,0 +1,21 @@
+// prints t2
+// leaves 21/6
+struct Rec { name: String; rows: Array<Int>; }
+func Set2(inout r: Rec, a: String) -> Void {
+    r.name = a;
+}
+func Make(t: String, n: Int) -> Rec {
+    var r: Rec = Rec("", [n]);
+    Set2(r, t);
+    return r;
+}
+func Main() -> Void {
+    var keep: Rec = Rec("", []);
+    var i: Int = 0;
+    while i < 3 {
+        let t: String = Concat("t", ToString(i));
+        keep = Make(t, i);
+        i = i + 1;
+    }
+    Log(keep.name);
+}

@@ -1,0 +1,12 @@
+// prints []|
+func F(n: Int) -> String {
+    if n < 2 {
+        return "";
+    }
+    return "";
+}
+func Main() -> Void {
+    Log("[" + F(1) + "]");
+    let t: String = F(3);
+    Log(t);
+}

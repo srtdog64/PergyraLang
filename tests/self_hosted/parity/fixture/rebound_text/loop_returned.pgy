@@ -1,0 +1,15 @@
+// prints |0|0123
+func F(n: Int) -> String {
+    var out: String = "";
+    var i: Int = 0;
+    while i < n {
+        out = Concat(out, ToString(i));
+        i = i + 1;
+    }
+    return out;
+}
+func Main() -> Void {
+    Log(F(0));
+    Log(F(1));
+    Log(F(4));
+}

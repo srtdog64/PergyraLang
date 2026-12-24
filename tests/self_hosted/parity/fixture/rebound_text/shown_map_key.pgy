@@ -1,0 +1,14 @@
+// prints g1|g4
+func F(n: Int) -> Void {
+    var m: HashMap<String, String> = MapNew();
+    let t: String = G(n);
+    MapSet(m, "${t}", ToString(t));
+    Log(MapGet(m, t));
+}
+func Main() -> Void {
+    F(1);
+    F(4);
+}
+func G(k: Int) -> String {
+    return Concat("g", ToString(k));
+}

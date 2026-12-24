@@ -1,0 +1,16 @@
+// prints v0|z|v0|z
+func F(n: Int) -> Void {
+    var m: HashMap<String, String> = MapNew();
+    var t: String = "v";
+    for i in 0..n {
+        t = Concat(t, ToString(i));
+        MapSet(m, ToString(i), t);
+    }
+    t = "z";
+    Log(MapGet(m, "0"));
+    Log(t);
+}
+func Main() -> Void {
+    F(1);
+    F(4);
+}

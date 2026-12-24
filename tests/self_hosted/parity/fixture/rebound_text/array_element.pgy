@@ -1,0 +1,16 @@
+// prints g1b|g1|g4b|g4
+// leaves 14/4
+func F(n: Int) -> Void {
+    let xs: Array<String> = [G(n), "b"];
+    var t: String = xs[0];
+    t = Concat(t, xs[1]);
+    Log(t);
+    Log(xs[0]);
+}
+func Main() -> Void {
+    F(1);
+    F(4);
+}
+func G(k: Int) -> String {
+    return Concat("g", ToString(k));
+}

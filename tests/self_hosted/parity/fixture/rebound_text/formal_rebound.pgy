@@ -1,0 +1,20 @@
+// prints g0x|g1x|g4xy
+// leaves 13/4
+func F2(s: String, n: Int) -> String {
+    s = Concat(s, "x");
+    if n > 1 {
+        s = Concat(s, "y");
+    }
+    return s;
+}
+func F(n: Int) -> String {
+    return F2(G(n), n);
+}
+func Main() -> Void {
+    Log(F(0));
+    Log(F(1));
+    Log(F(4));
+}
+func G(k: Int) -> String {
+    return Concat("g", ToString(k));
+}

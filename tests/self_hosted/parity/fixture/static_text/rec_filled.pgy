@@ -1,0 +1,20 @@
+// prints []|0|[f4]|2
+// leaves 3/1
+struct Rec { name: String; rows: Array<Int>; }
+func Fill(inout r: Rec, n: Int) -> Void {
+    r.name = Concat("f", ToString(n));
+    ArrayPush(r.rows, n);
+}
+func F(n: Int) -> Void {
+    var r: Rec = Rec("", []);
+    if n > 2 {
+        Fill(r, n);
+        Fill(r, n + 1);
+    }
+    Log("[" + r.name + "]");
+    Log(ArrayLength(r.rows));
+}
+func Main() -> Void {
+    F(1);
+    F(3);
+}

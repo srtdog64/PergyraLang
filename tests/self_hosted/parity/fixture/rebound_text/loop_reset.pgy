@@ -1,0 +1,21 @@
+// prints g0|g0g1|g2g3
+func F(n: Int) -> Void {
+    var out: String = "";
+    var i: Int = 0;
+    while i < n {
+        out = Concat(out, G(i));
+        if i == 1 {
+            Log(out);
+            out = "";
+        }
+        i = i + 1;
+    }
+    Log(out);
+}
+func Main() -> Void {
+    F(1);
+    F(4);
+}
+func G(k: Int) -> String {
+    return Concat("g", ToString(k));
+}

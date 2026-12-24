@@ -1,0 +1,28 @@
+// prints g1|mb
+enum K { Aa, Bb, Cc }
+func Of(n: Int) -> K {
+    if n < 2 {
+        return K.Aa;
+    }
+    if n < 5 {
+        return K.Bb;
+    }
+    return K.Cc;
+}
+func F(n: Int) -> Void {
+    var t: String = "m";
+    let k: K = Of(n);
+    match k {
+        case Aa: t = G(n);
+        case Bb: t = Concat(t, "b");
+        case Cc: t = "c";
+    }
+    Log(t);
+}
+func Main() -> Void {
+    F(1);
+    F(4);
+}
+func G(k: Int) -> String {
+    return Concat("g", ToString(k));
+}

@@ -1,0 +1,12 @@
+// prints f1|f4
+func F(n: Int) -> Void {
+    var t: String = "abcdef" + ToString(n);
+    while StringLength(t) > 2 {
+        t = Substring(t, 1, StringLength(t) - 1);
+    }
+    Log(t);
+}
+func Main() -> Void {
+    F(1);
+    F(4);
+}

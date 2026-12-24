@@ -1,5 +1,4 @@
 // prints row 2|none
-// leaves 6/1
 func Made(n: Int) -> String {
     var text: String = "none";
     while true {

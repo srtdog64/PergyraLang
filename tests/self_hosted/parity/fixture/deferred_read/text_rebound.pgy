@@ -1,5 +1,4 @@
 // prints body|new!
-// leaves 10/2
 func Finish() -> Void {
     var text: String = Concat("se", "ed");
     defer { Log(text); };

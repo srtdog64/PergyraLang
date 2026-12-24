@@ -1,5 +1,5 @@
 // prints v7|n4
-// leaves 9/3
+// leaves 6/2
 struct Tag { var label: String; var note: String; }
 struct Rows { var names: Array<String>; var ids: Array<Int>; let size: Int; }
 struct Pair { var tag: Tag; var rows: Rows; }

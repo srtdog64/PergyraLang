@@ -1,0 +1,13 @@
+// prints [a1]|
+func F(n: Int) -> String {
+    var out: String = Concat("a", ToString(n));
+    if n > 2 {
+        out = "";
+    }
+    return out;
+}
+func Main() -> Void {
+    Log("[" + F(1) + "]");
+    let t: String = F(3);
+    Log(t);
+}

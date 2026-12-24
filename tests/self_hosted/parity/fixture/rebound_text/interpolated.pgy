@@ -1,0 +1,12 @@
+// prints [a-0]|[a-0-1-2-3]
+func F(n: Int) -> Void {
+    var t: String = "a";
+    for i in 0..n {
+        t = "${t}-${i}";
+    }
+    Log("[${t}]");
+}
+func Main() -> Void {
+    F(1);
+    F(4);
+}

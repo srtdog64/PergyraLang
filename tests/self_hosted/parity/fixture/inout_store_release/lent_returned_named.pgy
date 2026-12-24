@@ -1,0 +1,19 @@
+// refused direct MIR String result is text its routine may not own
+func Work(inout text: String, other: String) -> Void {
+    text = other;
+}
+func F(n: Int, u: String) -> String {
+    var text: String = G(n);
+    Work(text, u);
+    let same: String = text;
+    return same;
+}
+func Main() -> Void {
+    let u: String = G(7);
+    Log(F(1, u));
+    Log(F(3, u));
+    Log(u);
+}
+func G(k: Int) -> String {
+    return Concat("g", ToString(k));
+}

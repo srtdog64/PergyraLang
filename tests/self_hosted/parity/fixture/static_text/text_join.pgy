@@ -1,0 +1,13 @@
+// prints []|a,b
+func F(n: Int) -> String {
+    if n < 2 {
+        return "";
+    }
+    let xs: Array<String> = ["a", "b"];
+    return StringJoin(xs, ",");
+}
+func Main() -> Void {
+    Log("[" + F(1) + "]");
+    let t: String = F(3);
+    Log(t);
+}

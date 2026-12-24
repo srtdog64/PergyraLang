@@ -1,0 +1,5 @@
+// prints plain|plain
+func Main() -> Void {
+    Log("plain");
+    Log("plain");
+}

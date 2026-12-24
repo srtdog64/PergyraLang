@@ -1,0 +1,19 @@
+// prints |t1|t3|t3
+// leaves 10/3
+struct Rec { name: String; rows: Array<Int>; }
+func E(a: String, n: Int) -> Rec {
+    if n < 2 {
+        return Rec("", []);
+    }
+    return Rec(a, [n]);
+}
+func F(n: Int) -> Void {
+    let t: String = Concat("t", ToString(n));
+    let r: Rec = E(t, n);
+    Log(r.name);
+    Log(t);
+}
+func Main() -> Void {
+    F(1);
+    F(3);
+}

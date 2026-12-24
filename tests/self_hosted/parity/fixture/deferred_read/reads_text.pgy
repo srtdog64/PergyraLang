@@ -1,5 +1,4 @@
 // prints n9|n9!|n3-more|short|n1-more|n1-more
-// leaves 29/6
 func Q(x: Int) -> String {
     var name: String = "n" + ToString(x);
     defer {

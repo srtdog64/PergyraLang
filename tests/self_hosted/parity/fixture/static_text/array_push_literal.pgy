@@ -1,0 +1,14 @@
+// prints c1d|c3d
+// leaves 6/2
+func F(n: Int) -> Void {
+    var xs: Array<String> = [];
+    ArrayPush(xs, "a");
+    ArrayPush(xs, Concat("b", ToString(n)));
+    ArraySet(xs, 0, Concat("c", ToString(n)));
+    ArraySet(xs, 1, "d");
+    Log(xs[0] + xs[1]);
+}
+func Main() -> Void {
+    F(1);
+    F(3);
+}

@@ -1,5 +1,4 @@
 // prints early text-1|early text-2
-// leaves 14/2
 func Fresh(n: Int) -> String { return Concat("text-", ToString(n)); }
 func Bad(t: String) -> Bool { if StringLength(t) == 0 { return true; } if CharCode(t, StringLength(t), 0) == 120 { return true; } return false; }
 func Check(n: Int) -> String {

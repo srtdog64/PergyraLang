@@ -1,0 +1,20 @@
+// prints []|3
+enum Kind { None2, One(Int) }
+func K(n: Int) -> Kind {
+    if n < 2 {
+        return Kind.None2;
+    }
+    return Kind.One(n);
+}
+func F(n: Int) -> String {
+    match K(n) {
+        case Kind.None2: return "";
+        case Kind.One(v): return ToString(v);
+    }
+    return "";
+}
+func Main() -> Void {
+    Log("[" + F(1) + "]");
+    let t: String = F(3);
+    Log(t);
+}

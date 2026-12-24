@@ -1,0 +1,18 @@
+// prints t3|[]|t3
+// leaves 3/1
+func Same(own s: String, n: Int) -> String {
+    if n > 3 {
+        return "";
+    }
+    return s;
+}
+func F(n: Int) -> String {
+    let t: String = Concat("t", ToString(n));
+    return Same(t, n);
+}
+func Main() -> Void {
+    let a: String = F(3);
+    Log(a);
+    Log("[" + F(4) + "]");
+    Log(a);
+}

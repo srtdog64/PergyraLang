@@ -1,0 +1,16 @@
+// prints 0|z|0|z
+func F(n: Int) -> Void {
+    var xs: List<String> = ListNew();
+    var t: String = "";
+    for i in 0..n {
+        t = Concat(t, ToString(i));
+        ListPush(xs, t);
+    }
+    t = "z";
+    Log(ListGet(xs, 0));
+    Log(t);
+}
+func Main() -> Void {
+    F(1);
+    F(4);
+}

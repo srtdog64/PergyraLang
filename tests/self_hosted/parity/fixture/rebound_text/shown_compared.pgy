@@ -1,0 +1,13 @@
+// prints true|true|true|false
+func F(n: Int) -> Void {
+    let t: String = G(n);
+    Log("${t}" == t);
+    Log(ToString(t) == "g1");
+}
+func Main() -> Void {
+    F(1);
+    F(4);
+}
+func G(k: Int) -> String {
+    return Concat("g", ToString(k));
+}

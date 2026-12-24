@@ -1,0 +1,16 @@
+// refused direct MIR scalar runtime value lifecycle is invalid: program_readiness=22 local=1 type=Allocator
+func F(n: Int) -> Void {
+    let b: TextBuilder = TextBuilderNew(16);
+    let allocator: Allocator = AllocatorResult();
+    var t: String = "p";
+    for i in 0..n {
+        t = Concat(t, "q");
+        TextBuilderAppend(b, t);
+    }
+    t = TextBuilderFinish(b, allocator);
+    Log(t);
+}
+func Main() -> Void {
+    F(1);
+    F(4);
+}

@@ -1,0 +1,7 @@
+// prints 4
+func F(n: Int) -> String {
+    return ToString(n);
+}
+func Main() -> Void {
+    Log(F(4));
+}

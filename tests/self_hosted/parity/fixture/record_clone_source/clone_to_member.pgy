@@ -1,5 +1,5 @@
 // prints e1|2|e1
-// leaves 6/2
+// leaves 3/1
 struct Verdict { ok: Bool; code: String; }
 struct Flow { verdict: Verdict; count: Int; }
 func Fail(code: String) -> Verdict { return Verdict(false, code); }

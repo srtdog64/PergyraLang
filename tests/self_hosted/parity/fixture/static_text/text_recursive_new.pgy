@@ -1,0 +1,15 @@
+// prints [z1]|z1
+func F(n: Int) -> String {
+    if n < 1 {
+        return "";
+    }
+    if n == 1 {
+        return Concat("z", ToString(n));
+    }
+    return F(n - 1);
+}
+func Main() -> Void {
+    Log("[" + F(1) + "]");
+    let t: String = F(3);
+    Log(t);
+}

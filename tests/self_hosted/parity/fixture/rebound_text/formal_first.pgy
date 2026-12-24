@@ -1,0 +1,23 @@
+// prints g0|g0|g1|g1x|g4|g4xxxx
+// leaves 35/8
+func F2(s: String, n: Int) -> String {
+    var t: String = s;
+    for i in 0..n {
+        t = Concat(t, "x");
+    }
+    return t;
+}
+func F(n: Int) -> String {
+    let u: String = G(n);
+    let v: String = F2(u, n);
+    Log(u);
+    return v;
+}
+func Main() -> Void {
+    Log(F(0));
+    Log(F(1));
+    Log(F(4));
+}
+func G(k: Int) -> String {
+    return Concat("g", ToString(k));
+}

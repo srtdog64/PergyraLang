@@ -1,0 +1,17 @@
+// prints []|0|[]|1
+struct Rec { name: String; rows: Array<Int>; }
+func E(n: Int) -> Rec {
+    if n < 2 {
+        return Rec("", []);
+    }
+    return Rec("", [n]);
+}
+func F(n: Int) -> Void {
+    let r: Rec = E(n);
+    Log("[" + r.name + "]");
+    Log(ArrayLength(r.rows));
+}
+func Main() -> Void {
+    F(1);
+    F(3);
+}

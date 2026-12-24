@@ -1,5 +1,5 @@
 // prints a1|a2
-// leaves 41/12
+// leaves 35/10
 struct Rec { name: String; other: String; count: Int; rows: Array<Int>; }
 func Make(n: Int) -> Rec {
     let rows: Array<Int> = [n, n + 1];

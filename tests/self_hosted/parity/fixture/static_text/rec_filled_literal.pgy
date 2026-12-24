@@ -1,0 +1,17 @@
+// prints []|[lit]
+struct Rec { name: String; rows: Array<Int>; }
+func Fill(inout r: Rec, n: Int) -> Void {
+    r.name = "lit";
+    ArrayPush(r.rows, n);
+}
+func F(n: Int) -> Void {
+    var r: Rec = Rec("", []);
+    if n > 2 {
+        Fill(r, n);
+    }
+    Log("[" + r.name + "]");
+}
+func Main() -> Void {
+    F(1);
+    F(3);
+}

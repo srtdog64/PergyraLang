@@ -1,0 +1,22 @@
+// prints lit|u1|u1|u3|u3x|u3
+// leaves 6/2
+func P(a: String, k: Int) -> String {
+    if k < 2 {
+        return "lit";
+    }
+    if k < 4 {
+        return a;
+    }
+    return Concat(a, "x");
+}
+func F(n: Int) -> Void {
+    let u: String = Concat("u", ToString(n));
+    let t: String = P(u, n);
+    Log(t);
+    Log(P(u, n + 1));
+    Log(u);
+}
+func Main() -> Void {
+    F(1);
+    F(3);
+}

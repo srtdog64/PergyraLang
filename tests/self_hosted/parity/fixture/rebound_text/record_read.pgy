@@ -1,0 +1,17 @@
+// prints g1|g1x|g4|g4x
+// leaves 14/4
+struct Row { name: String; count: Int; }
+func F(n: Int) -> Void {
+    let r: Row = Row(G(n), n);
+    var t: String = r.name;
+    t = Concat(t, "x");
+    Log(r.name);
+    Log(t);
+}
+func Main() -> Void {
+    F(1);
+    F(4);
+}
+func G(k: Int) -> String {
+    return Concat("g", ToString(k));
+}

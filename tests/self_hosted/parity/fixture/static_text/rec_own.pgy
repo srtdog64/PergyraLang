@@ -1,0 +1,20 @@
+// prints 0|3
+struct Rec { name: String; other: String; count: Int; rows: Array<Int>; }
+func E(n: Int) -> Rec {
+    if n < 2 {
+        return Rec("", "", 0, []);
+    }
+    let rows: Array<Int> = [n, n + 1];
+    return Rec(Concat("n", ToString(n)), Concat("o", ToString(n)), n, rows);
+}
+func Eat(own r: Rec) -> Int {
+    return r.count;
+}
+func F(n: Int) -> Void {
+    let r: Rec = E(n);
+    Log(Eat(r));
+}
+func Main() -> Void {
+    F(1);
+    F(3);
+}

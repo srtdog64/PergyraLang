@@ -1,0 +1,15 @@
+// prints 0|k0|0|k0123
+func F(n: Int) -> Void {
+    var m: HashMap<String, Int> = MapNew();
+    var t: String = "k";
+    for i in 0..n {
+        t = Concat(t, ToString(i));
+        MapSet(m, t, i);
+    }
+    Log(MapGet(m, "k0"));
+    Log(t);
+}
+func Main() -> Void {
+    F(1);
+    F(4);
+}

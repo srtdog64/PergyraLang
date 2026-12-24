@@ -1,0 +1,21 @@
+// prints []|[]|[]|[]|[n2]|[n3]
+struct Rec { name: String; other: String; count: Int; rows: Array<Int>; }
+func E(n: Int) -> Rec {
+    if n < 2 {
+        return Rec("", "", 0, []);
+    }
+    let rows: Array<Int> = [n, n + 1];
+    return Rec(Concat("n", ToString(n)), Concat("o", ToString(n)), n, rows);
+}
+func F(n: Int) -> Void {
+    var i: Int = 0;
+    while i < n + 1 {
+        let r: Rec = E(i);
+        Log("[" + r.name + "]");
+        i = i + 1;
+    }
+}
+func Main() -> Void {
+    F(1);
+    F(3);
+}

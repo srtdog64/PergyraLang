@@ -1,0 +1,12 @@
+// prints three|three
+func F(n: Int) -> Void {
+    var m: HashMap<String, String> = MapNew();
+    MapSet(m, "a", "one");
+    MapSet(m, "a", Concat("t", ToString(n)));
+    MapSet(m, "a", "three");
+    Log(MapGet(m, "a"));
+}
+func Main() -> Void {
+    F(1);
+    F(3);
+}

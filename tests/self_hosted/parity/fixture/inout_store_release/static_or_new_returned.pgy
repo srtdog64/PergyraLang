@@ -1,0 +1,23 @@
+// prints static|n3|g7
+// leaves 6/2
+func Work(inout text: String, k: Int) -> Void {
+    if k < 2 {
+        text = "static";
+    } else {
+        text = Concat("n", ToString(k));
+    }
+}
+func F(n: Int, u: String) -> String {
+    var text: String = G(n);
+    Work(text, n);
+    return text;
+}
+func Main() -> Void {
+    let u: String = G(7);
+    Log(F(1, u));
+    Log(F(3, u));
+    Log(u);
+}
+func G(k: Int) -> String {
+    return Concat("g", ToString(k));
+}
