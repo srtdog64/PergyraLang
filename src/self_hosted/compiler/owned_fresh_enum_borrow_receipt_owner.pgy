@@ -141,11 +141,12 @@ func DirectMirFreshEnumBorrowChain(ref plan: DirectMirScalarCfgGraphPlan,
     fuel = fuel - 1;
     if depth > 16 || !DirectMirFreshEnumBorrowRoutineShape(plan, lifetime, routine, type_name) { return false; }
     for previous in active { if previous == routine { return false; } }
-    var path: Array<Int> = Clone(active);
-    ArrayPush(path, routine);
     var forwarded: Array<Int> = [];
     if !DirectMirFreshEnumBorrowRoutineGraphs(plan, owners, routine, type_name, forwarded) { return false; }
     for target in forwarded {
+        // Each outgoing branch owns a distinct ancestor path.
+        var path: Array<Int> = Clone(active);
+        ArrayPush(path, routine);
         if !DirectMirFreshEnumBorrowChain(plan, lifetime, owners, target, type_name, depth + 1, path, fuel) { return false; }
     }
     return true;
