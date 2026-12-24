@@ -55,7 +55,7 @@ pgy_selfhost_verify_driver_rung2_set_index_value_emitted_c() {
         'pgy_local_1 = pgy_owned_next_1;' \
         'pgy_set_add_string(&(pgy_local_1), (const char *)(pgy_as_get(pgy_local_0, pgy_local_2)));' \
         'pgy_set_size_string(&(pgy_local_1))' \
-        'pgy_set_has_string(&(pgy_local_1), (const char *)("red"))' \
+        'pgy_set_has_string(&(pgy_local_1), (const char *)(pgy_texts.pgy_t25))' \
         'pgy_set_drop_string(&pgy_local_1);'; do
         grep -Fq "$term" "$emitted_c" || {
             echo "[self-host-parity:driver-rung2] $backend Set index C missing: $term" >&2

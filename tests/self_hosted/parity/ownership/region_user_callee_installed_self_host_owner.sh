@@ -57,7 +57,7 @@ for backend in c llvm; do
 done
 require_text "$WORK_DIR/direct.c" 'static void pgy_scalar_routine_1(const char* pgy_param_0)'
 require_text "$WORK_DIR/direct.c" 'PgyRegion __pgy_region = pgy_region_create(0);'
-require_text "$WORK_DIR/direct.c" 'pgy_scalar_routine_1(pgy_region_string_concat(&__pgy_region, "left", "right"))'
+require_text "$WORK_DIR/direct.c" 'pgy_scalar_routine_1(pgy_region_string_concat(&__pgy_region, pgy_texts.pgy_t0, pgy_texts.pgy_t1))'
 require_text "$WORK_DIR/direct.c" 'pgy_region_destroy(&__pgy_region);'
 reject_text "$WORK_DIR/direct.c" 'pgy_scalar_routine_1(pgy_concat('
 require_text "$WORK_DIR/direct.ll" '%pgy.expr.0.2 = call ptr @pgy_region_string_concat_export(ptr %pgy.region, ptr @pgy.scalar.string.0, ptr @pgy.scalar.string.1)'
