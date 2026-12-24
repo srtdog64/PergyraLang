@@ -8,6 +8,8 @@
 #include "compiler/decl_field_model.h"
 
 bool type_is_constructed_named(const Type *type, const char *name);
+Type *type_check_contextual_none_type(const ASTNode *expr, SemanticContext *ctx);
+Type *type_check_constructor_field_at_typed_site(ASTNode *expr, Type *site_type, SemanticContext *ctx);
 bool type_is_qubit(const Type *type);
 bool type_is_slot_handle(const Type *type);
 bool type_is_owned_slot_handle(const Type *type);

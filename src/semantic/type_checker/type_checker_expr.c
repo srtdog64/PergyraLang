@@ -116,7 +116,8 @@ type_check_expression_dispatch(ASTNode *expr, SemanticContext *ctx)
         /* Special handling for Option value constructors used without parens */
         if (pgy_match_variant_lookup(expr_name)
                 == PGY_MATCH_VARIANT_NONE_CTOR) {
-            Type *none = wrap_constructed(TYPE_OPTION, TYPE_UNKNOWN);
+            Type *none = type_check_contextual_none_type(expr, ctx);
+            if (none == NULL) none = wrap_constructed(TYPE_OPTION, TYPE_UNKNOWN);
             if (semantic_param_publication_pending(ctx) &&
                 !semantic_param_publication_record_value(ctx, expr, none, true))
                 semantic_error(ctx, expr, "Checked None value publication failed");

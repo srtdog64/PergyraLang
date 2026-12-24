@@ -185,10 +185,10 @@ struct SemanticContext
     Type*        expected_collection_type; /* Contextual collection type for a
                                             * literal initializer: drives the
                                             * sequence ctor (Array/List/Queue). */
-    ASTNode*     expected_result_constructor; /* Exact Ok/Err expression whose
-                                               * typed site owns Result<T,E>. */
-    Type*        expected_result_type; /* Contextual Result type for that one
-                                        * constructor expression only. */
+    ASTNode*     expected_result_constructor; /* Exact Ok/Err expression or
+                                               * None at nominal field storage. */
+    Type*        expected_result_type; /* Contextual Result or field Option type
+                                        * for that exact expression only. */
     uint32_t     current_function_effects; /* Local diagnostic provenance */
     uint32_t     current_function_direct_effects; /* Call equations exclude callee summaries */
     uint32_t     current_function_capabilities; /* Inferred PGY_CAP_* mask */

@@ -1,5 +1,5 @@
 // prints ab|cd|bye|2
-// leaves 3/1
+// Fresh replacement temporary is retired.
 func Run() -> Int {
     var rows: Array<String> = [Concat("o", "ne"), Concat("t", "wo")];
     defer { Log("bye"); };
