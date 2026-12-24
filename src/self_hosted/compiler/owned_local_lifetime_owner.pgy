@@ -171,8 +171,9 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         if graph >= 0 && value >= 0 && value < ArrayLength(plan.value_local_rows) {
             graph_definitions[graph] = plan.value_local_rows[value];
         }
-        // Array mutations retain the target descriptor. A parameter target is
-        // an ordinal, not a local row, and therefore cannot block that row.
+        // Array mutations retain the target descriptor. A parameter target and
+        // the field of a cell store are ordinals, not local rows, and
+        // therefore cannot block that row.
         if operation_kind != DirectMirScalarCfgOpExpressionDefinition() &&
             operation_kind != DirectMirScalarCfgOpExpressionLog() && operation_kind != DirectMirScalarCfgOpExpressionStatement() {
             let left: Int = plan.operation_left_locals[operation];
@@ -190,7 +191,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
                     DirectMirScalarProgramArrayMutationTargetTypeReady(operation_kind, plan.local_types[left])) { blocked[left] = true; }
             }
             if right >= 0 && right < ArrayLength(blocked) && !(sibling_borrow && right == local_row) &&
-                !DirectMirScalarProgramArrayMutationParameterTargetKind(operation_kind) {
+                operation_kind != DirectMirScalarCfgOpIdentityCellStore() && !DirectMirScalarProgramArrayMutationParameterTargetKind(operation_kind) {
                 blocked[right] = true;
             }
         }
