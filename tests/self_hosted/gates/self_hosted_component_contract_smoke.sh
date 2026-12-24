@@ -1510,6 +1510,7 @@ require_max_lines "src/self_hosted/semantic/ast_owned_string_expression_domain_o
 require_max_lines "src/self_hosted/semantic/ast_owned_string_call_result_admission_owner.pgy" 30
 require_max_lines "src/self_hosted/semantic/ast_owned_string_member_actual_owner.pgy" 90
 require_max_lines "src/self_hosted/semantic/ast_owned_string_result_fact_owner.pgy" 70
+require_max_lines "src/self_hosted/semantic/ast_owned_string_result_heap_projection_owner.pgy" 24
 require_max_lines "src/self_hosted/semantic/ast_owned_string_result_return_domain_owner.pgy" 95
 require_max_lines "tests/self_hosted/fixtures/owned_string_allocator_domain_unit.pgy" 175
 require_max_lines \
