@@ -1,0 +1,4 @@
+func TableBuild() -> HashMap<String, Int> { var first: HashMap<String, Int> = MapNew(); MapSet(first, "k", 1); return first; }
+func Lookup(facts: Array<String>) -> Bool { let table: HashMap<String, Int> = TableBuild(); return MapHas(table, facts[0]); }
+func Render(facts: Array<String>) -> Bool { let found: Bool = Lookup(facts); return found; }
+func Main() -> Int { var facts: Array<String> = []; ArrayPush(facts, "k"); let result: Bool = Render(facts); return 0; }

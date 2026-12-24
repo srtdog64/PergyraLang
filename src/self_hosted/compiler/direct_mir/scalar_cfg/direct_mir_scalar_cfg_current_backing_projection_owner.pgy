@@ -1,0 +1,138 @@
+// Sole current-source to normalized graph-plan join. External MIR has no carrier.
+import "direct_mir_scalar_cfg_current_backing_plan_readiness_owner.pgy";
+import "../direct_mir_routine_instance_inventory_owner.pgy";
+import "../../../mir_lower/machine_layer_current_backing_owner.pgy";
+import "../../../mir_lower/program_sealed_member_read_owner.pgy";
+
+func DirectMirCurrentBackingRoutineOrdinal(ref plan: DirectMirScalarCfgGraphPlan,
+    routine_id: Int) -> Int {
+    var found: Int = -1; var r: Int = 0;
+    while r < ArrayLength(plan.routines.roles) {
+        if plan.routines.source_syntax_ids[r] == routine_id {
+            if found >= 0 { return -1; }
+            found = r;
+        }
+        r = r + 1;
+    }
+    return found;
+}
+func DirectMirCurrentBackingGlobalInstruction(ref index: MirProgramRoutineIndex,
+    routine: Int, ref row: SelfMirRequiredMapBackingRow) -> Int {
+    if !MirProgramRoutineIndexRowReady(index, routine) || row.lane != 0 { return -1; }
+    var b: Int = 0; var found: Int = -1;
+    while b < index.routine_block_counts[routine] {
+        let block: Int = index.routine_block_starts[routine] + b;
+        var i: Int = 0;
+        while i < index.block_instruction_counts[block] {
+            let g: Int = MirProgramRoutineIndexGlobalInstructionRow(index, routine, b, i);
+            if g < 0 { return -1; }
+            let instruction: JsonObjectFactTable = JsonObjectFactTable(true, index.source_json,
+                index.source_json_extent, index.instruction_starts[g], MirProgramInstructionObjectEnd(index, g));
+            if MirCurrentBackingWireNumber(instruction, "id", row.instruction_id) {
+                if found >= 0 || (row.required == 0 && index.instruction_kinds[g] != "return") ||
+                    (row.required == 1 && index.instruction_kinds[g] != "def") { return -1; }
+                found = g;
+            }
+            i = i + 1;
+        }
+        b = b + 1;
+    }
+    return found;
+}
+// Capture only the exact current formal identities before the route owner moves
+// the complete routine inventory into ABI sealing. No copied routine graph.
+struct DirectMirCurrentBackingRoutineIdentity {
+    let routine_ordinal: Int; let source_row: Int; let routine_id: Int;
+    let formal_id: Int; let signature_digest: Int;
+}
+struct DirectMirCurrentBackingRoutineIdentities {
+    let rows: Array<DirectMirCurrentBackingRoutineIdentity>;
+}
+func DirectMirCurrentBackingCaptureIdentities(ref admitted: MirMachineLayerAdmittedJsonInput,
+    ref instances: DirectMirRoutineInstanceInventory, ref partition: DirectMirScalarCfgRoutinePartitionFact
+) -> DirectMirCurrentBackingRoutineIdentities {
+    var unique: Array<Int> = [];
+    var result: Array<DirectMirCurrentBackingRoutineIdentity> = [];
+    if !SelfMirRequiredMapBackingWireUniqueRows(admitted.current_required_map_backing, unique) {
+        Die("current backing identity source shape is invalid"); }
+    if ArrayLength(unique) == 0 { return DirectMirCurrentBackingRoutineIdentities(result); }
+    if !DirectMirRoutineInstanceInventoryReady(instances) { Die("current backing routine inventory is invalid"); }
+    var i: Int = 0;
+    while i < ArrayLength(unique) {
+        let row: SelfMirRequiredMapBackingRow = SelfMirRequiredMapBackingOwnedRowAt(admitted.current_required_map_backing,unique[i]);
+        var r: Int = -1; var j: Int = 0;
+        while j < ArrayLength(partition.roles) {
+            if partition.source_syntax_ids[j] == row.routine_id {
+                if r >= 0 { Die("current backing routine is ambiguous"); }
+                r = j;
+            }
+            j = j + 1;
+        }
+        if r < 0 || r >= ArrayLength(instances.source_rows) || instances.instance_rows[r] != -1 ||
+            partition.instance_keys[r] != "" || instances.source_rows[r] != partition.source_rows[r] ||
+            partition.parameter_counts[r] != 1 { Die("current backing routine identity mismatch"); }
+        let signature: DirectMirRoutineSignatureFact = DirectMirRoutineInstanceSignatureAt(instances,r);
+        if !signature.valid || signature.kind != "function" || signature.row != instances.source_rows[r] ||
+            signature.source_syntax_id != row.routine_id || signature.source_parameter_offset != 0 ||
+            signature.param_count != 1 || signature.digest != partition.signature_digests[r] ||
+            signature.parameters.source_syntax_ids[0] != row.formal_id ||
+            signature.parameters.type_names[0] != "Array<String>" || signature.parameters.carriages[0] != "value" {
+            Die("current backing formal signature mismatch"); }
+        ArrayPush(result, DirectMirCurrentBackingRoutineIdentity(r,instances.source_rows[r],
+            row.routine_id,row.formal_id,signature.digest));
+        i = i + 1;
+    }
+    return DirectMirCurrentBackingRoutineIdentities(result);
+}
+func DirectMirCurrentBackingDependencyFlat(ref source: SelfMirRequiredMapBackingProjection,
+    ref plan: DirectMirScalarCfgGraphPlan, formal: Int) -> Int {
+    var found: Int = -1; var i: Int = 0;
+    while i < ArrayLength(source.rows) {
+        if source.rows[i].formal_id == formal && source.rows[i].required == 0 {
+            let r: Int = DirectMirCurrentBackingRoutineOrdinal(plan, source.rows[i].routine_id);
+            if r < 0 { return -1; }
+            let flat: Int = plan.routines.parameter_starts[r];
+            if found >= 0 && found != flat { return -1; }
+            found = flat;
+        }
+        i = i + 1;
+    }
+    return found;
+}
+func DirectMirCurrentBackingPlanOrDie(ref admitted: MirMachineLayerAdmittedJsonInput,
+    ref identities: DirectMirCurrentBackingRoutineIdentities, ref plan: DirectMirScalarCfgGraphPlan) -> DirectMirCurrentBackingPlanFacts {
+    var unique: Array<Int> = [];
+    if !SelfMirRequiredMapBackingWireUniqueRows(admitted.current_required_map_backing, unique) {
+        Die("current backing plan source shape is invalid"); }
+    if ArrayLength(unique) != ArrayLength(identities.rows) { Die("current backing identity count mismatch"); }
+    if ArrayLength(unique) == 0 { return DirectMirCurrentBackingPlanEmpty(); }
+    var rows: Array<DirectMirCurrentBackingPlanRow> = [];
+    var i: Int = 0;
+    while i < ArrayLength(unique) {
+        let row: SelfMirRequiredMapBackingRow =
+            SelfMirRequiredMapBackingOwnedRowAt(admitted.current_required_map_backing, unique[i]);
+        let r: Int = DirectMirCurrentBackingRoutineOrdinal(plan, row.routine_id);
+        if r < 0 || identities.rows[i].routine_ordinal != r || identities.rows[i].routine_id != row.routine_id ||
+            identities.rows[i].formal_id != row.formal_id || identities.rows[i].source_row != plan.routines.source_rows[r] ||
+            identities.rows[i].signature_digest != plan.routines.signature_digests[r] {
+            Die("current backing formal signature mismatch"); }
+        let flat: Int = plan.routines.parameter_starts[r];
+        let global: Int = DirectMirCurrentBackingGlobalInstruction(admitted.routines, identities.rows[i].source_row, row);
+        let graph: Int = DirectMirCurrentBackingNormalizedGraph(plan.program.expressions, global);
+        if global < 0 || graph < 0 { Die("current backing graph identity mismatch"); }
+        let node: Int = DirectMirCurrentBackingUniqueParameterNode(plan.program.expressions, graph);
+        var dependency: Int = -1;
+        if row.required == 1 {
+            dependency = DirectMirCurrentBackingDependencyFlat(admitted.current_required_map_backing, plan, row.dependency_formal);
+            if dependency < 0 { Die("current backing dependency mismatch"); }
+        }
+        if node < 0 { Die("current backing normalized formal mismatch"); }
+        ArrayPush(rows, DirectMirCurrentBackingPlanRow(r, row.routine_id, row.formal_id, flat,
+            row.instruction_id, global, row.lane, row.graph_digest, row.formal_leaf_offset,
+            graph, node, dependency, row.required, row.mask, row.array_preserved));
+        i = i + 1;
+    }
+    return DirectMirCurrentBackingPlanFacts(admitted.current_required_map_backing.source_digest,
+        admitted.current_required_map_backing.source_graph_count,
+        admitted.current_required_map_backing.collection_digest, rows);
+}

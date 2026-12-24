@@ -1,0 +1,55 @@
+// Current-source proof rows projected into the common sealed backend plan.
+// The separate receipt never changes the legacy native summary tables.
+import "direct_mir_scalar_cfg_hash_owner.pgy";
+
+struct DirectMirCurrentBackingPlanRow {
+    let routine_ordinal: Int; let routine_id: Int; let formal_id: Int;
+    let flat_parameter: Int; let instruction_id: Int; let global_row: Int;
+    let lane: Int; let graph_digest: Int; let source_leaf_offset: Int;
+    let normalized_graph: Int; let normalized_parameter_node: Int;
+    let dependency_flat: Int; let required: Int; let mask: Int; let array_preserved: Int;
+}
+struct DirectMirCurrentBackingPlanFacts {
+    let source_digest: Int; let source_graph_count: Int; let collection_digest: Int;
+    let rows: Array<DirectMirCurrentBackingPlanRow>;
+}
+func DirectMirCurrentBackingPlanEmpty() -> DirectMirCurrentBackingPlanFacts {
+    let rows: Array<DirectMirCurrentBackingPlanRow> = [];
+    return DirectMirCurrentBackingPlanFacts(0, 0, 0, rows);
+}
+func DirectMirCurrentBackingPlanOwnedRowAt(ref facts: DirectMirCurrentBackingPlanFacts,
+    i: Int) -> DirectMirCurrentBackingPlanRow {
+    return DirectMirCurrentBackingPlanRow(facts.rows[i].routine_ordinal,
+        facts.rows[i].routine_id, facts.rows[i].formal_id, facts.rows[i].flat_parameter,
+        facts.rows[i].instruction_id, facts.rows[i].global_row, facts.rows[i].lane,
+        facts.rows[i].graph_digest, facts.rows[i].source_leaf_offset,
+        facts.rows[i].normalized_graph, facts.rows[i].normalized_parameter_node,
+        facts.rows[i].dependency_flat, facts.rows[i].required, facts.rows[i].mask,
+        facts.rows[i].array_preserved);
+}
+func DirectMirCurrentBackingPlanDigest(seed: Long, ref facts: DirectMirCurrentBackingPlanFacts) -> Long {
+    var hash: Long = DirectMirCfgHashInt(seed, facts.source_digest);
+    hash = DirectMirCfgHashInt(hash, facts.source_graph_count);
+    hash = DirectMirCfgHashInt(hash, facts.collection_digest);
+    hash = DirectMirCfgHashInt(hash, ArrayLength(facts.rows));
+    var i: Int = 0;
+    while i < ArrayLength(facts.rows) {
+        hash = DirectMirCfgHashInt(hash, facts.rows[i].routine_ordinal);
+        hash = DirectMirCfgHashInt(hash, facts.rows[i].routine_id);
+        hash = DirectMirCfgHashInt(hash, facts.rows[i].formal_id);
+        hash = DirectMirCfgHashInt(hash, facts.rows[i].flat_parameter);
+        hash = DirectMirCfgHashInt(hash, facts.rows[i].instruction_id);
+        hash = DirectMirCfgHashInt(hash, facts.rows[i].global_row);
+        hash = DirectMirCfgHashInt(hash, facts.rows[i].lane);
+        hash = DirectMirCfgHashInt(hash, facts.rows[i].graph_digest);
+        hash = DirectMirCfgHashInt(hash, facts.rows[i].source_leaf_offset);
+        hash = DirectMirCfgHashInt(hash, facts.rows[i].normalized_graph);
+        hash = DirectMirCfgHashInt(hash, facts.rows[i].normalized_parameter_node);
+        hash = DirectMirCfgHashInt(hash, facts.rows[i].dependency_flat);
+        hash = DirectMirCfgHashInt(hash, facts.rows[i].required);
+        hash = DirectMirCfgHashInt(hash, facts.rows[i].mask);
+        hash = DirectMirCfgHashInt(hash, facts.rows[i].array_preserved);
+        i = i + 1;
+    }
+    return hash;
+}

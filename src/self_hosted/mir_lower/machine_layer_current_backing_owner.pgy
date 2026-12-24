@@ -1,0 +1,20 @@
+// Same-source backing carrier attachment, never an external MIR issuer.
+import "machine_layer_fact_owner.pgy";
+import "current_required_map_backing_claim_owner.pgy";
+
+// The only current backing issuer takes an independently typed source
+// producer receipt. Ordinary external MIR admission initializes Unknown.
+func MirMachineLayerAttachCurrentSourceBacking(
+    inout admitted: MirMachineLayerAdmittedJsonInput,
+    ref expected: SelfMirRequiredMapBackingProjection
+) -> Bool {
+    if admitted.current_required_map_backing.source_digest != 0 ||
+        admitted.current_required_map_backing.source_graph_count != 0 ||
+        admitted.current_required_map_backing.collection_digest != 0 ||
+        ArrayLength(admitted.current_required_map_backing.rows) != 0 ||
+        !MirCurrentBackingClaimReady(admitted.routines, expected) {
+        return false;
+    }
+    admitted.current_required_map_backing = SelfMirRequiredMapBackingProjectionOwnedCopy(expected);
+    return true;
+}

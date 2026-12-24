@@ -11,7 +11,8 @@ func DriverRung2PublishMirPayloadLlvmArtifactForIdentity(
     source_path: String,
     output_path: String,
     machine_declaration: SelfHostMachineLayerDeclaration,
-    source_request: DriverSourceMirRequest
+    source_request: DriverSourceMirRequest,
+    ref current_backing: SelfMirRequiredMapBackingProjection
 ) -> DriverLlvmPayloadPublicationOutcome with caps io_write {
     if execution_identity != DriverRung2ExecutionOwnerIdentity() {
         return DriverLlvmPayloadPublicationRejected(
@@ -44,9 +45,9 @@ func DriverRung2PublishMirPayloadLlvmArtifactForIdentity(
         );
     }
     let emission: CompilerEmissionOutcome =
-        CompileMirJsonTextToDirectBackendVerifiedObserved(
+        CompileMirJsonTextToDirectBackendVerifiedCurrentSourceObserved(
             source_receipt.payload, machine_declaration,
-            target_projection, false
+            target_projection, false, current_backing
         );
     match emission {
         case CompilerEmissionRouteRefused(refusal):
